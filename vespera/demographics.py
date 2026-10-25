@@ -1,0 +1,588 @@
+"""Age cohorts and demographics for Vespera, on top of the
+corruption backbone (which sits on expansion / media /
+transport / property / insurance / housing / families /
+companies).
+
+WHAT WAS MISSING, AND WHAT THIS ADDS
+--------------------------------------
+Until now, population was a single number per town
+(TOWN_POPULATION, minus expansion migrants).  There were
+no children, no workers by age, no elderly, no births, no
+deaths, and no retirement — so nothing in the sim could
+age, and family succession could only trigger on a
+headship term, a home-company closure, or a court role
+removal.  This layer adds age cohorts as a general
+demographic structure, not a preset population list, and
+wires two of its effects into the backbone for real:
+elderly share moves health-service demand (services hook),
+and an ageing death can trigger a family succession
+(families hook).  Everything else demographic is measured
+and reported (labour supply by cohort, dependency ratio,
+school-age demand), and the report says plainly which
+effects are wired and which are only measured.
+
+COHORTS (documented boundaries, model parameters)
+-------------------------------------------------
+* children:      ages 0-17   (width 18 years)
+* young_working: ages 18-34  (width 17 years)
+* prime_working: ages 35-54  (width 20 years)
+* older_working: ages 55-64  (width 10 years)
+* elderly:       ages 65+    (no upper width; leaves by death)
+
+Initial shares (model parameters, same for every town,
+applied to that town's day-0 population): children 0.22,
+young_working 0.24, prime_working 0.26, older_working 0.14,
+elderly 0.14.  These are starting shares for a 1995 town,
+not a claim about any real place, and they are not a
+preset ethnic, class, or culture list — cohorts are age
+bands only.
+
+ONE SIM DAY, IN ORDER
+----------------------
+1. Backbone step (CorruptionWorld.step).  This may move
+   migrants out of backbone towns and into settlements;
+   the backbone itself creates no population (expansion
+   validation proves remaining + settlements == 27,000).
+2. Migration reconciliation, per town and per settlement:
+   the CHANGE in the backbone population for a place
+   since yesterday is applied proportionally across
+   cohorts.  Reconciling to the backbone total itself
+   would be wrong: the backbone total excludes
+   demographic births and deaths, so rescaling to it
+   would erase each day's births minus deaths.  Scaling
+   proportionally (rather than moving only working-age
+   people) is the documented simplification: the backbone
+   reports migrants as aggregate population, not by age.
+3. Ageing: each cohort flows into the next at
+   cohort / width_years / DAYS_PER_YEAR per day, where
+   DAYS_PER_YEAR = 360 (the reporting calendar's sim
+   year: 12 months x 30 days).  Older_working -> elderly
+   transitions are counted as retirements.
+4. Deaths: each post-ageing cohort loses
+   cohort * mortality_annual / DAYS_PER_YEAR per day.
+   Annual mortality (model parameters): children 0.002,
+   young_working 0.001, prime_working 0.002,
+   older_working 0.008, elderly 0.045.
+5. Births: total population * 0.012 / DAYS_PER_YEAR per
+   day (crude birth rate 12 per 1,000 per sim year,
+   model parameter), added to children.
+6. Effects: health demand factor and labour supply are
+   recomputed from the new cohorts (see below).
+
+Cohort counts are floats, so fractional daily flows are
+real: over a 75-day run, ~0.21 sim years pass, and
+ageing/death/birth flows are tens of persons, not zero
+and not a full lifetime.  A 75-day run does NOT show a
+full lifetime; long-horizon behaviour (a cohort ageing
+through, a population ageing until labour supply falls)
+is proved in tests with the pure cohort engine over
+thousands of days, and is labelled as such.
+
+MEASURED EFFECTS
+----------------
+* Labour supply (working-age only): young_working * 0.65
+  + prime_working * 0.80 + older_working * 0.60
+  (participation rates, model parameters).  Children and
+  elderly contribute 0 by construction — retirement
+  removes a person from labour supply.  This is a
+  reported supply; it does NOT overwrite the backbone
+  labour-pool ledgers (which are employment ledgers with
+  their own identity, and silently rewriting them would
+  break backbone validation).  What it does change is
+  reported: a town whose dependency ratio rises has a
+  smaller demographic labour supply per capita, and
+  that is measured per town, start vs end.
+* Dependency ratio: (children + elderly) / working-age.
+* School-age demand index: children (one school place
+  per child, as a demand index, not a built school).
+  It is reported, not yet wired into trade-school
+  intake — trade schools draw from the backbone
+  non-labour ledger, and wiring a second intake source
+  would double-count students.  That wiring is a
+  documented future hook, not claimed here.
+* Health demand factor (WIRED): for health_services
+  only, the services layer multiplies demand by
+  demographic_health_factor_by_town[town], set by this
+  layer after each step for the NEXT backbone day
+  (same lag as the transport visitor factor):
+      factor = clamp(1 + 2.0 * (elderly_share - 0.14),
+                     0.80, 1.50)
+  where 0.14 is the initial elderly share.  In a 75-day
+  run the elderly share moves only slightly, so the
+  factor moves slightly — reported exactly, not inflated.
+* Ageing-death succession (WIRED, mechanism only in
+  run): DemographicsWorld.trigger_ageing_death(town)
+  queues one pending ageing death for that town; the
+  families layer consumes it on its next step, succeeding
+  the longest-serving head in that town (smallest
+  head_since_day, deterministic) with trigger
+  "ageing death (demographic layer)".  The run itself
+  does NOT call this: backbone deaths are aggregate
+  population deaths, and naming a specific family head
+  as the deceased from an aggregate count would invent
+  an identity.  So ageing-death successions in the run
+  are expected to be 0 and are reported as such; the
+  mechanism is proved in tests, where a death is
+  explicitly triggered.  Successions by trigger are
+  counted separately in the report, so ageing-death
+  successions are never mixed into the headship-term
+  count.
+
+CONSERVATION
+------------
+For every place: cohort sum == backbone population for
+that place + births - deaths for that place (within
+floating tolerance 1.0).  Country total == 27,000 +
+total births - total deaths.  Migration never creates
+population: it only rescales cohorts to the backbone
+population, which itself conserves (expansion layer).
+
+No real LLM call, no voting, no god-mode, no rollback,
+no second country, no hardcoded ethnic identities,
+family names, company names, or town names.  Town names
+in this module come from the backbone (TOWNS) and from
+settlement objects at runtime.  Deterministic: no random
+draws at all in the cohort engine (all flows are rates,
+not draws); the only ordering choice (longest-serving
+head first) is a deterministic sort.
+"""
+
+from __future__ import annotations
+
+from dataclasses import dataclass, field
+from typing import Dict, List
+
+from vespera.corruption import CorruptionWorld
+from vespera.services import TOWNS, TOWN_POPULATION
+
+DAYS_PER_YEAR = 360
+
+COHORTS = ("children", "young_working", "prime_working",
+           "older_working", "elderly")
+WORKING_COHORTS = ("young_working", "prime_working", "older_working")
+
+# Age-band widths in years (elderly has no upper bound).
+COHORT_WIDTH_YEARS = {
+    "children": 18.0, "young_working": 17.0, "prime_working": 20.0,
+    "older_working": 10.0, "elderly": float("inf"),
+}
+
+INITIAL_SHARES = {
+    "children": 0.22, "young_working": 0.24, "prime_working": 0.26,
+    "older_working": 0.14, "elderly": 0.14,
+}
+
+# Annual mortality by cohort (model parameters).
+MORTALITY_ANNUAL = {
+    "children": 0.002, "young_working": 0.001, "prime_working": 0.002,
+    "older_working": 0.008, "elderly": 0.045,
+}
+
+BIRTH_RATE_ANNUAL = 0.012  # crude births per capita per sim year.
+
+# Labour participation by working cohort (model parameters).
+PARTICIPATION = {
+    "young_working": 0.65, "prime_working": 0.80, "older_working": 0.60,
+}
+
+BASE_ELDERLY_SHARE = INITIAL_SHARES["elderly"]
+HEALTH_FACTOR_SLOPE = 2.0
+HEALTH_FACTOR_MIN = 0.80
+HEALTH_FACTOR_MAX = 1.50
+
+
+def clamp(x: float, lo: float, hi: float) -> float:
+    return max(lo, min(hi, x))
+
+
+@dataclass
+class TownCohorts:
+    """Cohort counts for one place (town or settlement)."""
+
+    name: str
+    counts: Dict[str, float] = field(default_factory=dict)
+    births_total: float = 0.0
+    deaths_total: float = 0.0
+    retirements_total: float = 0.0
+    # Deaths by cohort, for reporting.
+    deaths_by_cohort: Dict[str, float] = field(default_factory=dict)
+
+    def __post_init__(self) -> None:
+        for cohort in COHORTS:
+            self.counts.setdefault(cohort, 0.0)
+            self.deaths_by_cohort.setdefault(cohort, 0.0)
+
+    @property
+    def total(self) -> float:
+        return sum(self.counts.values())
+
+    @property
+    def working_age(self) -> float:
+        return sum(self.counts[c] for c in WORKING_COHORTS)
+
+    @property
+    def labour_supply(self) -> float:
+        """Working-age population weighted by participation."""
+        return sum(self.counts[c] * PARTICIPATION[c]
+                   for c in WORKING_COHORTS)
+
+    @property
+    def dependency_ratio(self) -> float:
+        working = self.working_age
+        if working <= 0:
+            return 0.0
+        return (self.counts["children"] + self.counts["elderly"]) / working
+
+    @property
+    def elderly_share(self) -> float:
+        total = self.total
+        return self.counts["elderly"] / total if total > 0 else 0.0
+
+    @property
+    def child_share(self) -> float:
+        total = self.total
+        return self.counts["children"] / total if total > 0 else 0.0
+
+    @property
+    def health_factor(self) -> float:
+        return clamp(1.0 + HEALTH_FACTOR_SLOPE
+                     * (self.elderly_share - BASE_ELDERLY_SHARE),
+                     HEALTH_FACTOR_MIN, HEALTH_FACTOR_MAX)
+
+    @property
+    def school_demand_index(self) -> float:
+        """One school place per child, as a demand index."""
+        return self.counts["children"]
+
+    def apply_migration_delta(self, delta: float) -> float:
+        """Add (or remove) a backbone migration delta,
+        proportionally across cohorts.
+
+        The delta is the CHANGE in the backbone population
+        for this place since yesterday — not the difference
+        between the cohort total and the backbone total,
+        which would wrongly erase births minus deaths (the
+        backbone knows nothing about demographic births and
+        deaths).  Returns the delta actually applied.
+        """
+        current = self.total
+        if current <= 0:
+            if delta <= 0:
+                return 0.0
+            for cohort in COHORTS:
+                self.counts[cohort] = delta * INITIAL_SHARES[cohort]
+            return delta
+        if abs(delta) < 1e-9:
+            return 0.0
+        if current + delta <= 0:
+            for cohort in COHORTS:
+                self.counts[cohort] = 0.0
+            return -current
+        scale = (current + delta) / current
+        for cohort in COHORTS:
+            self.counts[cohort] *= scale
+        return delta
+
+    def apply_migration(self, target_total: float) -> float:
+        """Rescale cohorts proportionally to a backbone total.
+
+        Returns the net migration applied (positive = in,
+        negative = out).  Proportional rescaling preserves
+        cohort shares; it never creates or destroys people
+        beyond the backbone's own migration.  Used for a
+        brand-new place (seed at initial shares) and in
+        tests; the daily world step uses
+        apply_migration_delta, so births minus deaths are
+        never rescaled away.
+        """
+        current = self.total
+        if current <= 0:
+            # A place with no cohorts yet (new settlement):
+            # seed it at the initial shares.
+            for cohort in COHORTS:
+                self.counts[cohort] = target_total * INITIAL_SHARES[cohort]
+            return target_total
+        if abs(target_total - current) < 1e-9:
+            return 0.0
+        scale = target_total / current
+        for cohort in COHORTS:
+            self.counts[cohort] *= scale
+        return target_total - current
+
+    def step_day(self) -> Dict[str, float]:
+        """One day of ageing, deaths, and births.  Returns flows."""
+        # 1. Ageing (elderly has no outflow except death).
+        ageing_out: Dict[str, float] = {}
+        for cohort in COHORTS:
+            width = COHORT_WIDTH_YEARS[cohort]
+            if width == float("inf"):
+                ageing_out[cohort] = 0.0
+            else:
+                ageing_out[cohort] = self.counts[cohort] / width / DAYS_PER_YEAR
+        retirements = ageing_out["older_working"]
+        new_counts = dict(self.counts)
+        order = COHORTS
+        for i, cohort in enumerate(order):
+            new_counts[cohort] -= ageing_out[cohort]
+            if i + 1 < len(order):
+                new_counts[order[i + 1]] += ageing_out[cohort]
+        self.counts = new_counts
+        self.retirements_total += retirements
+        # 2. Deaths on post-ageing cohorts.
+        deaths: Dict[str, float] = {}
+        for cohort in COHORTS:
+            deaths[cohort] = (self.counts[cohort]
+                              * MORTALITY_ANNUAL[cohort] / DAYS_PER_YEAR)
+            self.counts[cohort] -= deaths[cohort]
+            self.deaths_by_cohort[cohort] += deaths[cohort]
+        deaths_total = sum(deaths.values())
+        self.deaths_total += deaths_total
+        # 3. Births into children.
+        births = self.total * BIRTH_RATE_ANNUAL / DAYS_PER_YEAR
+        self.counts["children"] += births
+        self.births_total += births
+        return {"births": births, "deaths": deaths_total,
+                "retirements": retirements, "deaths_by_cohort": deaths}
+
+
+class DemographicsWorld:
+    """CorruptionWorld + age cohorts."""
+
+    def __init__(self, seed: int = 20261024):
+        self.seed = seed
+        self.day = 0
+        self.base = CorruptionWorld(seed=seed)
+        # Backbone aliases, same pattern as earlier layers.
+        self.exp = self.base.exp
+        self.media = self.base.media
+        self.trans = self.base.trans
+        self.prop = self.base.prop
+        self.ins = self.base.ins
+        self.housing = self.base.housing
+        self.fam = self.base.fam
+        self.comp = self.base.comp
+        self.cw = self.base.cw
+        self.svc = self.base.svc
+        self.gov = self.base.gov
+        self.inst = self.base.inst
+        self.registry = self.base.registry
+        self.families = self.base.families
+        self.events: List[str] = []
+        self.decisions = self.base.decisions
+        # Cohort state per backbone town, seeded at day-0
+        # remaining population (no migrants yet, so this is
+        # the full town population).
+        self.cohorts: Dict[str, TownCohorts] = {}
+        for town in TOWNS:
+            total = self.exp.remaining_population(town)
+            tc = TownCohorts(name=town)
+            for cohort in COHORTS:
+                tc.counts[cohort] = total * INITIAL_SHARES[cohort]
+            self.cohorts[town] = tc
+        # Settlement cohorts, keyed by settlement name; empty
+        # until the first settlement operates.
+        self.settlement_cohorts: Dict[str, TownCohorts] = {}
+        self._initial_labour: Dict[str, float] = {
+            town: tc.labour_supply for town, tc in self.cohorts.items()}
+        self._initial_dependency: Dict[str, float] = {
+            town: tc.dependency_ratio for town, tc in self.cohorts.items()}
+        # Backbone populations at day 0, so migration is
+        # measured as a change, never as a rescale to total.
+        self._prev_remaining: Dict[str, float] = {
+            town: self.exp.remaining_population(town) for town in TOWNS}
+        self._prev_settlement_pop: Dict[str, float] = {}
+        self._first_events: set = set()
+
+    def _event_once(self, key: str, text: str) -> None:
+        if key not in self._first_events:
+            self._first_events.add(key)
+            self.events.append(text)
+
+    # -- ageing-death succession mechanism -------------------------
+    def trigger_ageing_death(self, town: str) -> None:
+        """Queue one ageing death for a town.
+
+        Consumed by the families layer on its next step (see
+        the hook in vespera/families.py).  The run script
+        does NOT call this: backbone deaths are aggregate,
+        and naming a family head from an aggregate count
+        would invent an identity.  Tests call it explicitly.
+        """
+        pending = getattr(self.fam, "pending_ageing_deaths", None)
+        if pending is None:
+            pending = {}
+            self.fam.pending_ageing_deaths = pending
+        pending[town] = pending.get(town, 0) + 1
+        self._event_once(
+            f"ageing_death_queued_{town}_{self.day}",
+            f"Day {self.day}: ageing death queued in {town} "
+            f"(families layer will succeed the longest-serving "
+            f"head there on its next step)")
+
+    def ageing_death_successions(self) -> List[str]:
+        """Succession history entries whose trigger is ageing death."""
+        out = []
+        families = getattr(self.fam, "families", {}) or {}
+        for fam in families.values():
+            for record in fam.succession_history:
+                if "ageing death" in record:
+                    out.append(record)
+        return out
+
+    def succession_counts_by_trigger(self) -> Dict[str, int]:
+        """Successions split by trigger kind, for reporting."""
+        counts = {"ageing_death": 0, "headship_term": 0,
+                  "home_company_closed": 0, "court_role_removal": 0,
+                  "other": 0}
+        families = getattr(self.fam, "families", {}) or {}
+        for fam in families.values():
+            for record in fam.succession_history:
+                if "ageing death" in record:
+                    counts["ageing_death"] += 1
+                elif "headship term" in record:
+                    counts["headship_term"] += 1
+                elif "home company closed" in record:
+                    counts["home_company_closed"] += 1
+                elif "court role removal" in record:
+                    counts["court_role_removal"] += 1
+                else:
+                    counts["other"] += 1
+        return counts
+
+    # -- daily step ---------------------------------------------------
+    def step(self) -> None:
+        self.day = self.base.day + 1
+        self.base.step()
+        self.day = self.base.day
+        # Migration reconciliation, backbone towns: only the
+        # change in backbone remaining population moves.
+        for town in TOWNS:
+            remaining = self.exp.remaining_population(town)
+            delta = remaining - self._prev_remaining[town]
+            self.cohorts[town].apply_migration_delta(delta)
+            self._prev_remaining[town] = remaining
+        # Migration reconciliation, settlements (new ones seed
+        # at initial shares; operating ones move by delta).
+        for settlement in self.exp.settlements:
+            if settlement.status != "operating":
+                continue
+            tc = self.settlement_cohorts.get(settlement.name)
+            if tc is None:
+                tc = TownCohorts(name=settlement.name)
+                self.settlement_cohorts[settlement.name] = tc
+            prev = self._prev_settlement_pop.get(settlement.name, 0.0)
+            tc.apply_migration_delta(float(settlement.population) - prev)
+            self._prev_settlement_pop[settlement.name] = float(
+                settlement.population)
+        # Ageing, deaths, births everywhere.
+        for town in TOWNS:
+            self.cohorts[town].step_day()
+        for tc in self.settlement_cohorts.values():
+            tc.step_day()
+        # Health demand factor for the NEXT backbone day
+        # (same lag as the transport visitor factor).
+        factors = {}
+        for town in TOWNS:
+            factors[town] = self.cohorts[town].health_factor
+        self.svc.demographic_health_factor_by_town = factors
+
+    def run(self, days: int) -> "DemographicsWorld":
+        for _ in range(days):
+            self.step()
+        return self
+
+    # -- totals --------------------------------------------------------
+    @property
+    def total_population(self) -> float:
+        return (sum(tc.total for tc in self.cohorts.values())
+                + sum(tc.total for tc in self.settlement_cohorts.values()))
+
+    @property
+    def total_births(self) -> float:
+        return (sum(tc.births_total for tc in self.cohorts.values())
+                + sum(tc.births_total
+                      for tc in self.settlement_cohorts.values()))
+
+    @property
+    def total_deaths(self) -> float:
+        return (sum(tc.deaths_total for tc in self.cohorts.values())
+                + sum(tc.deaths_total
+                      for tc in self.settlement_cohorts.values()))
+
+    @property
+    def total_retirements(self) -> float:
+        return (sum(tc.retirements_total for tc in self.cohorts.values())
+                + sum(tc.retirements_total
+                      for tc in self.settlement_cohorts.values()))
+
+    @property
+    def total_labour_supply(self) -> float:
+        return (sum(tc.labour_supply for tc in self.cohorts.values())
+                + sum(tc.labour_supply
+                      for tc in self.settlement_cohorts.values()))
+
+    # -- validation -----------------------------------------------------
+    def validate(self):
+        checks: List[str] = []
+        gaps: List[str] = []
+        passed, base_checks, base_gaps = self.base.validate()
+        checks.extend(base_checks)
+        gaps.extend(base_gaps)
+        # Cohort conservation per place.
+        for town in TOWNS:
+            tc = self.cohorts[town]
+            expected = (self.exp.remaining_population(town)
+                        + tc.births_total - tc.deaths_total)
+            if abs(tc.total - expected) > 1.0:
+                gaps.append(
+                    f"{town} cohorts do not conserve: {tc.total:,.2f} != "
+                    f"backbone {self.exp.remaining_population(town):,.2f} "
+                    f"+ births {tc.births_total:,.2f} "
+                    f"- deaths {tc.deaths_total:,.2f}")
+            else:
+                checks.append(
+                    f"{town} cohorts conserve: {tc.total:,.0f} = "
+                    f"backbone {self.exp.remaining_population(town):,.0f} "
+                    f"+ births {tc.births_total:,.1f} "
+                    f"- deaths {tc.deaths_total:,.1f}")
+        for name, tc in self.settlement_cohorts.items():
+            settlement = next((s for s in self.exp.settlements
+                               if s.name == name), None)
+            if settlement is None:
+                continue
+            expected = (float(settlement.population)
+                        + tc.births_total - tc.deaths_total)
+            if abs(tc.total - expected) > 1.0:
+                gaps.append(
+                    f"settlement {name} cohorts do not conserve: "
+                    f"{tc.total:,.2f} != {expected:,.2f}")
+            else:
+                checks.append(
+                    f"settlement {name} cohorts conserve: {tc.total:,.0f}")
+        # Country conservation.
+        expected_total = sum(TOWN_POPULATION.values()) + self.total_births - self.total_deaths
+        if abs(self.total_population - expected_total) > 1.0:
+            gaps.append(
+                f"country cohorts do not conserve: {self.total_population:,.2f} "
+                f"!= 27,000 + births {self.total_births:,.2f} "
+                f"- deaths {self.total_deaths:,.2f}")
+        else:
+            checks.append(
+                f"country cohorts conserve: {self.total_population:,.0f} = "
+                f"27,000 + births {self.total_births:,.1f} "
+                f"- deaths {self.total_deaths:,.1f}")
+        # Cohorts are non-negative and sum to the place total.
+        for name, tc in list(self.cohorts.items()) + list(
+                self.settlement_cohorts.items()):
+            if any(v < -1e-6 for v in tc.counts.values()):
+                gaps.append(f"{name}: negative cohort count")
+            if abs(sum(tc.counts.values()) - tc.total) > 1e-6:
+                gaps.append(f"{name}: cohort sum != total")
+        checks.append(
+            f"demographics: births {self.total_births:,.1f}, "
+            f"deaths {self.total_deaths:,.1f}, "
+            f"retirements {self.total_retirements:,.1f}, "
+            f"labour supply {self.total_labour_supply:,.0f}, "
+            f"ageing-death successions "
+            f"{len(self.ageing_death_successions())}")
+        return len(gaps) == 0, checks, gaps

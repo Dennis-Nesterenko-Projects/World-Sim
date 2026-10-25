@@ -464,6 +464,30 @@ class FamiliesWorld:
                       "office": "", "gov_id": "", "town": comp.town,
                       "influence": 0.60, "tier": "medium", "faction": ""}
             self._form_family(person, "pop", home_company_id=comp.entity_id)
+        # HOOK (demographics layer): an ageing death queued by
+        # DemographicsWorld.trigger_ageing_death(town) is
+        # consumed here, on the next families step, by
+        # succeeding the longest-serving head in that town
+        # (smallest head_since_day, deterministic) with
+        # trigger "ageing death (demographic layer)".  Absent
+        # the hook (no pending deaths) this loop does nothing
+        # and all earlier runs and tests are unchanged.  The
+        # run script never queues a death from aggregate
+        # population counts — that would invent an identity —
+        # so run ageing-death successions are expected to be
+        # 0; the mechanism is proved in tests, where a death
+        # is explicitly triggered.
+        pending = getattr(self, "pending_ageing_deaths", {}) or {}
+        for town, count in list(pending.items()):
+            if count <= 0:
+                continue
+            eligible = sorted(
+                (f for f in self.families.values()
+                 if f.town == town and len(f.members) > 1),
+                key=lambda f: (f.head_since_day, f.entity_id))
+            for fam in eligible[:count]:
+                self._succeed(fam, "ageing death (demographic layer)")
+            pending[town] = max(0, count - len(eligible[:count]))
         # Daily budgets + succession + control.
         removed_entities = {r.entity for r in self.base.base.removed_roles}
         for fam in list(self.families.values()):

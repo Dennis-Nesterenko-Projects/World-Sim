@@ -458,6 +458,16 @@ class ServicesWorld:
         # hook the factor is 1.0 and demand is exactly the
         # original, so all earlier runs and tests are unchanged.
         d *= getattr(self, "visitor_factor_by_town", {}).get(town, 1.0)
+        # HOOK (demographics layer): the elderly share moves
+        # health-service demand.  The demographics layer sets
+        # demographic_health_factor_by_town each day from the
+        # previous day's cohorts (1 + 2.0 * (elderly share -
+        # 0.14), clamped [0.80, 1.50]); absent the hook the
+        # factor is 1.0 and demand is exactly the original,
+        # so all earlier runs and tests are unchanged.
+        if need.key == "health_services":
+            d *= getattr(self, "demographic_health_factor_by_town",
+                         {}).get(town, 1.0)
         return d
 
     def _power_factor(self, town: str) -> float:
