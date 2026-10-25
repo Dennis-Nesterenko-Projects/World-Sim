@@ -1,0 +1,3 @@
+# Policy — Ironbridge Fibre-to-Cloth Works #5
+
+- Policy: `policy_2005`, insurer: `company_0025`, holder: Ironbridge Fibre-to-Cloth Works #5 (company), town: Ironbridge, loss type: labour, coverage: $500.00, deductible: $50.00, premium: $2.56/day, term: days 74-104, status: active

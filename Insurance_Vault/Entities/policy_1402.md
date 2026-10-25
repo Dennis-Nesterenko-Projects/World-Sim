@@ -1,0 +1,3 @@
+# Policy — Ironbridge Coal-to-Fuel Works #2
+
+- Policy: `policy_1402`, insurer: `company_0025`, holder: Ironbridge Coal-to-Fuel Works #2 (company), town: Ironbridge, loss type: utility_shortfall, coverage: $100.00, deductible: $10.00, premium: $0.25/day, term: days 65-95, status: active

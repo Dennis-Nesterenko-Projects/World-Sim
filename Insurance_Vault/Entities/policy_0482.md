@@ -1,0 +1,3 @@
+# Policy — Marsh family — Ironbridge
+
+- Policy: `policy_0482`, insurer: `company_0025`, holder: Marsh family — Ironbridge (family), town: Ironbridge, loss type: contract, coverage: $500.00, deductible: $50.00, premium: $4.08/day, term: days 49-79, status: active

@@ -1,0 +1,3 @@
+# Policy — Thorne family — Ironbridge
+
+- Policy: `policy_1473`, insurer: `company_0025`, holder: Thorne family — Ironbridge (family), town: Ironbridge, loss type: construction_stall, coverage: $500.00, deductible: $50.00, premium: $5.67/day, term: days 66-96, status: active

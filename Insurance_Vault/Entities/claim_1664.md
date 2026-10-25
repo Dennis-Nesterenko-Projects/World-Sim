@@ -1,0 +1,3 @@
+# Claim — claim_1664
+
+- Claim: `claim_1664`, policy: `policy_0061`, loss: `loss_1652`, day: 48, claimed: $0.00, paid: $0.00, status: denied, reason: loss below deductible

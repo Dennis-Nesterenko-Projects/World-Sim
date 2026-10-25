@@ -1,0 +1,3 @@
+# Policy — Harrowfield Grain-to-Food Works #6
+
+- Policy: `policy_8284`, insurer: `company_0096`, holder: Harrowfield Grain-to-Food Works #6 (company), town: Harrowfield, loss type: construction_stall, coverage: $362.50, deductible: $36.25, premium: $1.04/day, term: days 75-105, status: active

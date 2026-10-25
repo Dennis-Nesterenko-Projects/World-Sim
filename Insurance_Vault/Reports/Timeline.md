@@ -1,0 +1,1972 @@
+# Timeline
+
+- Day 1: ops 0, capital $8,908, academia stage 0, losses 0 ($0), insurers operating 0, policies active 0, claims paid 0 ($0.00), premiums $0.00
+- Day 2: ops 0, capital $8,908, academia stage 0, losses 0 ($0), insurers operating 0, policies active 0, claims paid 0 ($0.00), premiums $0.00
+- Day 3: ops 0, capital $8,604, academia stage 0, losses 0 ($0), insurers operating 0, policies active 0, claims paid 0 ($0.00), premiums $0.00
+- Day 4: ops 0, capital $7,617, academia stage 0, losses 0 ($0), insurers operating 0, policies active 0, claims paid 0 ($0.00), premiums $0.00
+- Day 5: ops 1, capital $6,429, academia stage 0, losses 3 ($225), insurers operating 0, policies active 0, claims paid 0 ($0.00), premiums $0.00
+- Day 6: ops 1, capital $6,758, academia stage 0, losses 6 ($650), insurers operating 0, policies active 0, claims paid 0 ($0.00), premiums $0.00
+- Day 7: ops 1, capital $6,806, academia stage 0, losses 9 ($1,200), insurers operating 0, policies active 0, claims paid 0 ($0.00), premiums $0.00
+- Day 8: ops 1, capital $6,806, academia stage 0, losses 12 ($1,875), insurers operating 0, policies active 0, claims paid 0 ($0.00), premiums $0.00
+- Day 9: ops 1, capital $5,526, academia stage 0, losses 15 ($2,600), insurers operating 0, policies active 0, claims paid 0 ($0.00), premiums $0.00
+- Day 10: ops 1, capital $5,337, academia stage 0, losses 18 ($3,325), insurers operating 0, policies active 0, claims paid 0 ($0.00), premiums $0.00
+- Day 11: ops 1, capital $5,889, academia stage 0, losses 21 ($4,050), insurers operating 0, policies active 0, claims paid 0 ($0.00), premiums $0.00
+- Day 12: ops 2, capital $5,520, academia stage 0, losses 24 ($4,800), insurers operating 0, policies active 0, claims paid 0 ($0.00), premiums $0.00
+- Day 13: ops 2, capital $5,345, academia stage 0, losses 27 ($5,575), insurers operating 0, policies active 0, claims paid 0 ($0.00), premiums $0.00
+- Day 14: ops 2, capital $5,157, academia stage 0, losses 30 ($6,350), insurers operating 0, policies active 0, claims paid 0 ($0.00), premiums $0.00
+- Day 15: ops 5, capital $4,869, academia stage 0, losses 33 ($7,050), insurers operating 0, policies active 0, claims paid 0 ($0.00), premiums $0.00
+- Day 16: ops 6, capital $4,650, academia stage 0, losses 36 ($7,750), insurers operating 0, policies active 0, claims paid 0 ($0.00), premiums $0.00
+- Day 17: ops 7, capital $4,032, academia stage 0, losses 39 ($8,425), insurers operating 0, policies active 0, claims paid 0 ($0.00), premiums $0.00
+- Day 18: ops 7, capital $5,079, academia stage 0, losses 42 ($9,225), insurers operating 0, policies active 0, claims paid 0 ($0.00), premiums $0.00
+- Day 19: ops 7, capital $4,703, academia stage 0, losses 45 ($10,025), insurers operating 0, policies active 0, claims paid 0 ($0.00), premiums $0.00
+- Day 20: ops 7, capital $5,579, academia stage 0, losses 48 ($10,850), insurers operating 1, policies active 17, claims paid 0 ($0.00), premiums $0.00
+- Day 21: ops 7, capital $4,976, academia stage 0, losses 51 ($11,675), insurers operating 1, policies active 18, claims paid 0 ($0.00), premiums $106.25
+- Day 22: ops 7, capital $4,617, academia stage 0, losses 54 ($12,500), insurers operating 1, policies active 18, claims paid 0 ($0.00), premiums $219.07
+- Day 23: ops 7, capital $4,286, academia stage 0, losses 69 ($16,574), insurers operating 1, policies active 43, claims paid 0 ($0.00), premiums $331.89
+- Day 24: ops 8, capital $4,267, academia stage 0, losses 76 ($18,766), insurers operating 1, policies active 66, claims paid 0 ($0.00), premiums $477.07
+- Day 25: ops 9, capital $5,894, academia stage 0, losses 80 ($19,875), insurers operating 1, policies active 71, claims paid 0 ($0.00), premiums $670.09
+- Day 26: ops 10, capital $6,463, academia stage 1, losses 83 ($20,875), insurers operating 1, policies active 75, claims paid 0 ($0.00), premiums $891.34
+- Day 27: ops 12, capital $8,018, academia stage 1, losses 89 ($22,174), insurers operating 1, policies active 77, claims paid 0 ($0.00), premiums $1,118.27
+- Day 28: ops 13, capital $8,123, academia stage 1, losses 93 ($23,276), insurers operating 1, policies active 79, claims paid 0 ($0.00), premiums $1,347.96
+- Day 29: ops 13, capital $8,251, academia stage 1, losses 98 ($24,578), insurers operating 1, policies active 109, claims paid 0 ($0.00), premiums $1,587.63
+- Day 30: ops 13, capital $8,429, academia stage 1, losses 103 ($26,255), insurers operating 1, policies active 111, claims paid 1 ($450.00), premiums $1,840.64
+- Day 31: ops 13, capital $9,162, academia stage 1, losses 109 ($28,982), insurers operating 1, policies active 114, claims paid 2 ($900.00), premiums $2,096.85
+- Day 32: ops 14, capital $11,782, academia stage 1, losses 116 ($31,154), insurers operating 1, policies active 117, claims paid 3 ($1,350.00), premiums $2,356.83
+- Day 33: ops 14, capital $13,313, academia stage 1, losses 121 ($32,627), insurers operating 1, policies active 118, claims paid 4 ($1,495.66), premiums $2,617.81
+- Day 34: ops 15, capital $15,061, academia stage 1, losses 127 ($36,381), insurers operating 1, policies active 122, claims paid 4 ($1,495.66), premiums $2,882.00
+- Day 35: ops 15, capital $15,680, academia stage 1, losses 136 ($41,318), insurers operating 1, policies active 156, claims paid 5 ($1,665.74), premiums $3,151.22
+- Day 36: ops 15, capital $16,530, academia stage 1, losses 144 ($51,533), insurers operating 1, policies active 173, claims paid 6 ($1,728.81), premiums $3,448.50
+- Day 37: ops 15, capital $16,879, academia stage 1, losses 150 ($54,455), insurers operating 1, policies active 174, claims paid 6 ($1,728.81), premiums $3,915.05
+- Day 38: ops 15, capital $17,876, academia stage 1, losses 158 ($57,843), insurers operating 1, policies active 174, claims paid 7 ($2,178.81), premiums $4,391.33
+- Day 39: ops 15, capital $20,695, academia stage 1, losses 164 ($60,674), insurers operating 1, policies active 168, claims paid 7 ($2,178.81), premiums $4,849.45
+- Day 40: ops 18, capital $23,214, academia stage 1, losses 170 ($62,665), insurers operating 1, policies active 176, claims paid 8 ($2,628.81), premiums $5,307.11
+- Day 41: ops 19, capital $24,715, academia stage 1, losses 177 ($65,511), insurers operating 1, policies active 183, claims paid 8 ($2,628.81), premiums $5,765.58
+- Day 42: ops 19, capital $24,549, academia stage 1, losses 185 ($68,980), insurers operating 1, policies active 189, claims paid 9 ($3,078.81), premiums $6,271.43
+- Day 43: ops 21, capital $24,326, academia stage 1, losses 195 ($80,652), insurers operating 1, policies active 192, claims paid 13 ($4,626.56), premiums $6,794.17
+- Day 44: ops 22, capital $23,724, academia stage 2, losses 200 ($82,840), insurers operating 1, policies active 194, claims paid 13 ($4,626.56), premiums $7,336.62
+- Day 45: ops 22, capital $24,425, academia stage 2, losses 206 ($86,751), insurers operating 1, policies active 198, claims paid 13 ($4,626.56), premiums $7,911.02
+- Day 46: ops 23, capital $26,620, academia stage 2, losses 212 ($90,163), insurers operating 1, policies active 204, claims paid 13 ($4,626.56), premiums $8,484.75
+- Day 47: ops 27, capital $28,206, academia stage 2, losses 217 ($91,969), insurers operating 1, policies active 208, claims paid 14 ($5,126.56), premiums $9,076.67
+- Day 48: ops 29, capital $29,526, academia stage 2, losses 223 ($96,625), insurers operating 1, policies active 215, claims paid 14 ($5,126.56), premiums $9,687.65
+- Day 49: ops 31, capital $28,941, academia stage 2, losses 227 ($97,631), insurers operating 1, policies active 219, claims paid 14 ($5,126.56), premiums $10,350.08
+- Day 50: ops 32, capital $27,943, academia stage 2, losses 234 ($101,246), insurers operating 1, policies active 230, claims paid 14 ($5,126.56), premiums $11,038.60
+- Day 51: ops 36, capital $27,303, academia stage 2, losses 240 ($106,873), insurers operating 1, policies active 225, claims paid 16 ($6,076.56), premiums $11,713.71
+- Day 52: ops 36, capital $27,430, academia stage 2, losses 248 ($110,211), insurers operating 1, policies active 230, claims paid 18 ($6,699.34), premiums $12,464.69
+- Day 53: ops 26, capital $27,645, academia stage 3, losses 253 ($111,266), insurers operating 2, policies active 265, claims paid 19 ($6,767.59), premiums $13,252.94
+- Day 54: ops 27, capital $28,450, academia stage 3, losses 257 ($113,028), insurers operating 2, policies active 275, claims paid 23 ($7,517.59), premiums $14,205.88
+- Day 55: ops 30, capital $30,054, academia stage 3, losses 266 ($117,177), insurers operating 2, policies active 276, claims paid 31 ($8,448.06), premiums $15,230.52
+- Day 56: ops 33, capital $30,121, academia stage 3, losses 273 ($121,590), insurers operating 2, policies active 289, claims paid 35 ($8,823.06), premiums $16,322.34
+- Day 57: ops 38, capital $30,222, academia stage 3, losses 278 ($124,727), insurers operating 3, policies active 355, claims paid 43 ($9,398.06), premiums $17,541.66
+- Day 58: ops 41, capital $27,843, academia stage 3, losses 287 ($131,490), insurers operating 3, policies active 372, claims paid 48 ($10,134.20), premiums $19,046.76
+- Day 59: ops 47, capital $28,231, academia stage 3, losses 290 ($133,158), insurers operating 3, policies active 401, claims paid 51 ($10,477.06), premiums $20,702.95
+- Day 60: ops 51, capital $28,097, academia stage 3, losses 295 ($135,581), insurers operating 3, policies active 432, claims paid 60 ($11,527.06), premiums $22,395.62
+- Day 61: ops 58, capital $27,259, academia stage 3, losses 305 ($140,740), insurers operating 3, policies active 552, claims paid 72 ($12,645.81), premiums $24,343.07
+- Day 62: ops 66, capital $26,882, academia stage 3, losses 311 ($142,905), insurers operating 3, policies active 594, claims paid 79 ($13,374.00), premiums $26,631.43
+- Day 63: ops 75, capital $23,436, academia stage 3, losses 317 ($145,860), insurers operating 3, policies active 628, claims paid 93 ($14,524.00), premiums $29,117.82
+- Day 64: ops 83, capital $20,381, academia stage 3, losses 323 ($148,453), insurers operating 3, policies active 713, claims paid 95 ($15,174.00), premiums $31,765.86
+- Day 65: ops 98, capital $17,707, academia stage 4, losses 328 ($155,277), insurers operating 3, policies active 792, claims paid 111 ($16,274.00), premiums $34,627.81
+- Day 66: ops 106, capital $20,090, academia stage 4, losses 336 ($159,685), insurers operating 3, policies active 849, claims paid 131 ($16,931.44), premiums $37,763.42
+- Day 67: ops 110, capital $22,304, academia stage 4, losses 343 ($161,665), insurers operating 3, policies active 877, claims paid 134 ($17,664.16), premiums $40,992.81
+- Day 68: ops 114, capital $21,507, academia stage 4, losses 351 ($166,149), insurers operating 3, policies active 901, claims paid 153 ($18,730.67), premiums $44,499.82
+- Day 69: ops 118, capital $23,450, academia stage 4, losses 356 ($167,878), insurers operating 3, policies active 918, claims paid 153 ($18,730.67), premiums $48,164.24
+- Day 70: ops 124, capital $20,350, academia stage 4, losses 363 ($173,471), insurers operating 3, policies active 957, claims paid 154 ($19,230.67), premiums $51,891.24
+- Day 71: ops 128, capital $17,798, academia stage 4, losses 371 ($181,055), insurers operating 3, policies active 981, claims paid 154 ($19,230.67), premiums $55,775.85
+- Day 72: ops 133, capital $16,278, academia stage 4, losses 376 ($183,709), insurers operating 3, policies active 1020, claims paid 176 ($19,480.67), premiums $59,710.41
+- Day 73: ops 142, capital $19,183, academia stage 4, losses 385 ($192,215), insurers operating 3, policies active 1119, claims paid 178 ($20,430.67), premiums $63,779.56
+- Day 74: ops 151, capital $22,149, academia stage 4, losses 390 ($194,201), insurers operating 3, policies active 1167, claims paid 178 ($20,430.67), premiums $68,044.41
+- Day 75: ops 159, capital $22,857, academia stage 4, losses 396 ($198,305), insurers operating 3, policies active 1206, claims paid 179 ($20,930.67), premiums $72,403.78
+
+## Firsts
+
+- loss: day 5: construction_stall in Ironbridge: $75.00
+- insurer: day 20: Ironbridge Insurance — construction_stall in Ironbridge
+- policy: day 20: Ironbridge Housing — Rental covers construction_stall in Ironbridge
+- claim_paid: day 30: $450.00 on claim claim_0213
+- claim_denied: day 56: $116.67 denied on claim claim_0660: insurer cash short
+
+## Insurance events
+
+- day 17: insurer premises building in Ironbridge: Ironbridge Insurance — construction_stall (sponsor Ironbridge Steel Supply transferred $300.00 seed capital)
+- day 20: insurer operating in Ironbridge: Ironbridge Insurance — construction_stall (cause construction_stall, staff 5, seed $300.00)
+- day 20: POLICY SOLD: Ironbridge Housing — Rental (company) in Ironbridge covers construction_stall: coverage $500.00, deductible $50.00, premium $6.25/day, insurer Ironbridge Insurance — construction_stall
+- day 20: POLICY SOLD: Ironbridge Steel Supply (company) in Ironbridge covers construction_stall: coverage $500.00, deductible $50.00, premium $6.25/day, insurer Ironbridge Insurance — construction_stall
+- day 20: POLICY SOLD: Ironbridge Housing Works (company) in Ironbridge covers construction_stall: coverage $500.00, deductible $50.00, premium $6.25/day, insurer Ironbridge Insurance — construction_stall
+- day 20: POLICY SOLD: Ironbridge Fastener Works (company) in Ironbridge covers construction_stall: coverage $500.00, deductible $50.00, premium $6.25/day, insurer Ironbridge Insurance — construction_stall
+- day 20: POLICY SOLD: Ironbridge Assembly Plant (company) in Ironbridge covers construction_stall: coverage $500.00, deductible $50.00, premium $6.25/day, insurer Ironbridge Insurance — construction_stall
+- day 20: POLICY SOLD: Ironbridge -to-Power Distribution Works #1 (company) in Ironbridge covers construction_stall: coverage $500.00, deductible $50.00, premium $6.25/day, insurer Ironbridge Insurance — construction_stall
+- day 20: POLICY SOLD: Voss family — Ironbridge (family) in Ironbridge covers construction_stall: coverage $500.00, deductible $50.00, premium $6.25/day, insurer Ironbridge Insurance — construction_stall
+- day 20: POLICY SOLD: Marsh family — Ironbridge (family) in Ironbridge covers construction_stall: coverage $500.00, deductible $50.00, premium $6.25/day, insurer Ironbridge Insurance — construction_stall
+- day 20: POLICY SOLD: Whitfield family — Ironbridge (family) in Ironbridge covers construction_stall: coverage $500.00, deductible $50.00, premium $6.25/day, insurer Ironbridge Insurance — construction_stall
+- day 20: POLICY SOLD: Keller family — Ironbridge (family) in Ironbridge covers construction_stall: coverage $500.00, deductible $50.00, premium $6.25/day, insurer Ironbridge Insurance — construction_stall
+- day 20: POLICY SOLD: Thorne family — Ironbridge (family) in Ironbridge covers construction_stall: coverage $500.00, deductible $50.00, premium $6.25/day, insurer Ironbridge Insurance — construction_stall
+- day 20: POLICY SOLD: Lindqvist family — Ironbridge (family) in Ironbridge covers construction_stall: coverage $500.00, deductible $50.00, premium $6.25/day, insurer Ironbridge Insurance — construction_stall
+- day 20: POLICY SOLD: Reyes family — Ironbridge (family) in Ironbridge covers construction_stall: coverage $500.00, deductible $50.00, premium $6.25/day, insurer Ironbridge Insurance — construction_stall
+- day 20: POLICY SOLD: Okonkwo family — Ironbridge (family) in Ironbridge covers construction_stall: coverage $500.00, deductible $50.00, premium $6.25/day, insurer Ironbridge Insurance — construction_stall
+- day 20: POLICY SOLD: Berg family — Ironbridge (family) in Ironbridge covers construction_stall: coverage $500.00, deductible $50.00, premium $6.25/day, insurer Ironbridge Insurance — construction_stall
+- day 20: POLICY SOLD: Halvorsen family — Ironbridge (family) in Ironbridge covers construction_stall: coverage $500.00, deductible $50.00, premium $6.25/day, insurer Ironbridge Insurance — construction_stall
+- day 20: POLICY SOLD: Haddad family — Ironbridge (family) in Ironbridge covers construction_stall: coverage $500.00, deductible $50.00, premium $6.25/day, insurer Ironbridge Insurance — construction_stall
+- day 21: town-level construction_stall loss in Ironbridge ($375.00, share $22.06): 17 insured holders below deductible, no claim filed for them (logged, not dropped)
+- day 21: POLICY SOLD: Personal Care — Ironbridge — Care Shortage (company) in Ironbridge covers construction_stall: coverage $500.00, deductible $50.00, premium $6.57/day, insurer Ironbridge Insurance — construction_stall
+- day 22: town-level construction_stall loss in Ironbridge ($375.00, share $20.83): 18 insured holders below deductible, no claim filed for them (logged, not dropped)
+- day 23: town-level construction_stall loss in Ironbridge ($375.00, share $20.83): 18 insured holders below deductible, no claim filed for them (logged, not dropped)
+- day 23: POLICY SOLD: Entertainment — Ironbridge — Leisure Shortage (company) in Ironbridge covers construction_stall: coverage $500.00, deductible $50.00, premium $7.40/day, insurer Ironbridge Insurance — construction_stall
+- day 23: POLICY SOLD: Ironbridge Housing — Rental (company) in Ironbridge covers petty_crime: coverage $250.52, deductible $25.05, premium $1.04/day, insurer Ironbridge Insurance — construction_stall
+- day 23: POLICY SOLD: Ironbridge Steel Supply (company) in Ironbridge covers petty_crime: coverage $250.52, deductible $25.05, premium $1.04/day, insurer Ironbridge Insurance — construction_stall
+- day 23: POLICY SOLD: Ironbridge Housing Works (company) in Ironbridge covers petty_crime: coverage $250.52, deductible $25.05, premium $1.04/day, insurer Ironbridge Insurance — construction_stall
+- day 23: POLICY SOLD: Ironbridge Fastener Works (company) in Ironbridge covers petty_crime: coverage $250.52, deductible $25.05, premium $1.04/day, insurer Ironbridge Insurance — construction_stall
+- day 23: POLICY SOLD: Ironbridge Assembly Plant (company) in Ironbridge covers petty_crime: coverage $250.52, deductible $25.05, premium $1.04/day, insurer Ironbridge Insurance — construction_stall
+- day 23: POLICY SOLD: Ironbridge -to-Power Distribution Works #1 (company) in Ironbridge covers petty_crime: coverage $250.52, deductible $25.05, premium $1.04/day, insurer Ironbridge Insurance — construction_stall
+- day 23: POLICY SOLD: Ironbridge Waste Hauling (company) in Ironbridge covers petty_crime: coverage $250.52, deductible $25.05, premium $1.04/day, insurer Ironbridge Insurance — construction_stall
+- day 23: POLICY SOLD: Ironbridge Water Utility (company) in Ironbridge covers petty_crime: coverage $250.52, deductible $25.05, premium $1.04/day, insurer Ironbridge Insurance — construction_stall
+- day 23: POLICY SOLD: Ironbridge Sewage Utility (company) in Ironbridge covers petty_crime: coverage $250.52, deductible $25.05, premium $1.04/day, insurer Ironbridge Insurance — construction_stall
+- day 23: POLICY SOLD: Ironbridge Garbage Utility (company) in Ironbridge covers petty_crime: coverage $250.52, deductible $25.05, premium $1.04/day, insurer Ironbridge Insurance — construction_stall
+- day 23: POLICY SOLD: Ironbridge Telecom (company) in Ironbridge covers petty_crime: coverage $250.52, deductible $25.05, premium $1.04/day, insurer Ironbridge Insurance — construction_stall
+- day 23: POLICY SOLD: Personal Care — Ironbridge — Care Shortage (company) in Ironbridge covers petty_crime: coverage $250.52, deductible $25.05, premium $1.04/day, insurer Ironbridge Insurance — construction_stall
+- day 23: POLICY SOLD: Entertainment — Ironbridge — Leisure Shortage (company) in Ironbridge covers petty_crime: coverage $250.52, deductible $25.05, premium $1.04/day, insurer Ironbridge Insurance — construction_stall
+- day 23: POLICY SOLD: Voss family — Ironbridge (family) in Ironbridge covers petty_crime: coverage $250.52, deductible $25.05, premium $1.04/day, insurer Ironbridge Insurance — construction_stall
+- day 23: POLICY SOLD: Marsh family — Ironbridge (family) in Ironbridge covers petty_crime: coverage $250.52, deductible $25.05, premium $1.04/day, insurer Ironbridge Insurance — construction_stall
+- day 23: POLICY SOLD: Whitfield family — Ironbridge (family) in Ironbridge covers petty_crime: coverage $250.52, deductible $25.05, premium $1.04/day, insurer Ironbridge Insurance — construction_stall
+- day 23: POLICY SOLD: Keller family — Ironbridge (family) in Ironbridge covers petty_crime: coverage $250.52, deductible $25.05, premium $1.04/day, insurer Ironbridge Insurance — construction_stall
+- day 23: POLICY SOLD: Thorne family — Ironbridge (family) in Ironbridge covers petty_crime: coverage $250.52, deductible $25.05, premium $1.04/day, insurer Ironbridge Insurance — construction_stall
+- day 23: POLICY SOLD: Lindqvist family — Ironbridge (family) in Ironbridge covers petty_crime: coverage $250.52, deductible $25.05, premium $1.04/day, insurer Ironbridge Insurance — construction_stall
+- day 23: POLICY SOLD: Reyes family — Ironbridge (family) in Ironbridge covers petty_crime: coverage $250.52, deductible $25.05, premium $1.04/day, insurer Ironbridge Insurance — construction_stall
+- day 23: POLICY SOLD: Okonkwo family — Ironbridge (family) in Ironbridge covers petty_crime: coverage $250.52, deductible $25.05, premium $1.04/day, insurer Ironbridge Insurance — construction_stall
+- day 23: POLICY SOLD: Berg family — Ironbridge (family) in Ironbridge covers petty_crime: coverage $250.52, deductible $25.05, premium $1.04/day, insurer Ironbridge Insurance — construction_stall
+- day 23: POLICY SOLD: Halvorsen family — Ironbridge (family) in Ironbridge covers petty_crime: coverage $250.52, deductible $25.05, premium $1.04/day, insurer Ironbridge Insurance — construction_stall
+- day 23: POLICY SOLD: Haddad family — Ironbridge (family) in Ironbridge covers petty_crime: coverage $250.52, deductible $25.05, premium $1.04/day, insurer Ironbridge Insurance — construction_stall
+- day 24: town-level construction_stall loss in Ironbridge ($450.00, share $23.68): 19 insured holders below deductible, no claim filed for them (logged, not dropped)
+- day 24: POLICY SOLD: Ironbridge Housing — Rental (company) in Ironbridge covers contract: coverage $500.00, deductible $50.00, premium $2.08/day, insurer Ironbridge Insurance — construction_stall
+- day 24: POLICY SOLD: Ironbridge Steel Supply (company) in Ironbridge covers contract: coverage $500.00, deductible $50.00, premium $2.08/day, insurer Ironbridge Insurance — construction_stall
+- day 24: POLICY SOLD: Ironbridge Housing Works (company) in Ironbridge covers contract: coverage $500.00, deductible $50.00, premium $2.08/day, insurer Ironbridge Insurance — construction_stall
+- day 24: POLICY SOLD: Ironbridge Fastener Works (company) in Ironbridge covers contract: coverage $500.00, deductible $50.00, premium $2.08/day, insurer Ironbridge Insurance — construction_stall
+- day 24: POLICY SOLD: Ironbridge Assembly Plant (company) in Ironbridge covers contract: coverage $500.00, deductible $50.00, premium $2.08/day, insurer Ironbridge Insurance — construction_stall
+- day 24: POLICY SOLD: Ironbridge -to-Power Distribution Works #1 (company) in Ironbridge covers contract: coverage $500.00, deductible $50.00, premium $2.08/day, insurer Ironbridge Insurance — construction_stall
+- day 24: POLICY SOLD: Ironbridge Water Utility (company) in Ironbridge covers contract: coverage $500.00, deductible $50.00, premium $2.08/day, insurer Ironbridge Insurance — construction_stall
+- day 24: POLICY SOLD: Ironbridge Sewage Utility (company) in Ironbridge covers contract: coverage $500.00, deductible $50.00, premium $2.08/day, insurer Ironbridge Insurance — construction_stall
+- day 24: POLICY SOLD: Ironbridge Garbage Utility (company) in Ironbridge covers contract: coverage $500.00, deductible $50.00, premium $2.08/day, insurer Ironbridge Insurance — construction_stall
+- day 24: POLICY SOLD: Ironbridge Telecom (company) in Ironbridge covers contract: coverage $500.00, deductible $50.00, premium $2.08/day, insurer Ironbridge Insurance — construction_stall
+- day 24: POLICY SOLD: Personal Care — Ironbridge — Care Shortage (company) in Ironbridge covers contract: coverage $500.00, deductible $50.00, premium $2.08/day, insurer Ironbridge Insurance — construction_stall
+- day 24: POLICY SOLD: Entertainment — Ironbridge — Leisure Shortage (company) in Ironbridge covers contract: coverage $500.00, deductible $50.00, premium $2.08/day, insurer Ironbridge Insurance — construction_stall
+- day 24: POLICY SOLD: Voss family — Ironbridge (family) in Ironbridge covers contract: coverage $500.00, deductible $50.00, premium $2.08/day, insurer Ironbridge Insurance — construction_stall
+- day 24: POLICY SOLD: Marsh family — Ironbridge (family) in Ironbridge covers contract: coverage $500.00, deductible $50.00, premium $2.08/day, insurer Ironbridge Insurance — construction_stall
+- day 24: POLICY SOLD: Whitfield family — Ironbridge (family) in Ironbridge covers contract: coverage $500.00, deductible $50.00, premium $2.08/day, insurer Ironbridge Insurance — construction_stall
+- day 24: POLICY SOLD: Keller family — Ironbridge (family) in Ironbridge covers contract: coverage $500.00, deductible $50.00, premium $2.08/day, insurer Ironbridge Insurance — construction_stall
+- day 24: POLICY SOLD: Thorne family — Ironbridge (family) in Ironbridge covers contract: coverage $500.00, deductible $50.00, premium $2.08/day, insurer Ironbridge Insurance — construction_stall
+- day 24: POLICY SOLD: Lindqvist family — Ironbridge (family) in Ironbridge covers contract: coverage $500.00, deductible $50.00, premium $2.08/day, insurer Ironbridge Insurance — construction_stall
+- day 24: POLICY SOLD: Reyes family — Ironbridge (family) in Ironbridge covers contract: coverage $500.00, deductible $50.00, premium $2.08/day, insurer Ironbridge Insurance — construction_stall
+- day 24: POLICY SOLD: Okonkwo family — Ironbridge (family) in Ironbridge covers contract: coverage $500.00, deductible $50.00, premium $2.08/day, insurer Ironbridge Insurance — construction_stall
+- day 24: POLICY SOLD: Berg family — Ironbridge (family) in Ironbridge covers contract: coverage $500.00, deductible $50.00, premium $2.08/day, insurer Ironbridge Insurance — construction_stall
+- day 24: POLICY SOLD: Halvorsen family — Ironbridge (family) in Ironbridge covers contract: coverage $500.00, deductible $50.00, premium $2.08/day, insurer Ironbridge Insurance — construction_stall
+- day 24: POLICY SOLD: Haddad family — Ironbridge (family) in Ironbridge covers contract: coverage $500.00, deductible $50.00, premium $2.08/day, insurer Ironbridge Insurance — construction_stall
+- day 25: town-level construction_stall loss in Ironbridge ($475.00, share $25.00): 19 insured holders below deductible, no claim filed for them (logged, not dropped)
+- day 25: POLICY SOLD: Ironbridge Water Utility (company) in Ironbridge covers construction_stall: coverage $500.00, deductible $50.00, premium $8.40/day, insurer Ironbridge Insurance — construction_stall
+- day 25: POLICY SOLD: Ironbridge Telecom (company) in Ironbridge covers construction_stall: coverage $500.00, deductible $50.00, premium $8.40/day, insurer Ironbridge Insurance — construction_stall
+- day 25: POLICY SOLD: Repair Services — Ironbridge — Repair Shortage (company) in Ironbridge covers construction_stall: coverage $500.00, deductible $50.00, premium $8.40/day, insurer Ironbridge Insurance — construction_stall
+- day 25: POLICY SOLD: Repair Services — Ironbridge — Repair Shortage (company) in Ironbridge covers contract: coverage $500.00, deductible $50.00, premium $2.02/day, insurer Ironbridge Insurance — construction_stall
+- day 25: POLICY SOLD: Repair Services — Ironbridge — Repair Shortage (company) in Ironbridge covers petty_crime: coverage $250.52, deductible $25.05, premium $1.01/day, insurer Ironbridge Insurance — construction_stall
+- day 26: town-level construction_stall loss in Ironbridge ($500.00, share $22.73): 22 insured holders below deductible, no claim filed for them (logged, not dropped)
+- day 26: POLICY SOLD: Ironbridge Timber-to-Lumber Works #1 (company) in Ironbridge covers contract: coverage $500.00, deductible $50.00, premium $1.89/day, insurer Ironbridge Insurance — construction_stall
+- day 26: POLICY SOLD: Shortage family — Ironbridge (family) in Ironbridge covers contract: coverage $500.00, deductible $50.00, premium $1.89/day, insurer Ironbridge Insurance — construction_stall
+- day 26: POLICY SOLD: Ironbridge Timber-to-Lumber Works #1 (company) in Ironbridge covers petty_crime: coverage $250.52, deductible $25.05, premium $0.95/day, insurer Ironbridge Insurance — construction_stall
+- day 26: POLICY SOLD: Shortage family — Ironbridge (family) in Ironbridge covers petty_crime: coverage $250.52, deductible $25.05, premium $0.95/day, insurer Ironbridge Insurance — construction_stall
+- day 27: town-level construction_stall loss in Ironbridge ($525.00, share $23.86): 22 insured holders below deductible, no claim filed for them (logged, not dropped)
+- day 27: POLICY SOLD: Ironbridge Timber-to-Lumber Works #2 (company) in Ironbridge covers contract: coverage $500.00, deductible $50.00, premium $1.84/day, insurer Ironbridge Insurance — construction_stall
+- day 27: POLICY SOLD: Ironbridge Timber-to-Lumber Works #2 (company) in Ironbridge covers petty_crime: coverage $250.52, deductible $25.05, premium $0.92/day, insurer Ironbridge Insurance — construction_stall
+- day 28: town-level construction_stall loss in Ironbridge ($600.00, share $27.27): 22 insured holders below deductible, no claim filed for them (logged, not dropped)
+- day 28: POLICY SOLD: Ironbridge Timber-to-Lumber Works #1 (company) in Ironbridge covers construction_stall: coverage $500.00, deductible $50.00, premium $9.11/day, insurer Ironbridge Insurance — construction_stall
+- day 28: POLICY SOLD: Ironbridge Iron Ore+Coal-to-Metal Works #1 (company) in Ironbridge covers petty_crime: coverage $250.52, deductible $25.05, premium $0.87/day, insurer Ironbridge Insurance — construction_stall
+- day 29: town-level construction_stall loss in Ironbridge ($625.00, share $27.17): 23 insured holders below deductible, no claim filed for them (logged, not dropped)
+- day 29: POLICY SOLD: Ironbridge Timber-to-Lumber Works #2 (company) in Ironbridge covers construction_stall: coverage $500.00, deductible $50.00, premium $9.84/day, insurer Ironbridge Insurance — construction_stall
+- day 29: POLICY SOLD: Ironbridge Iron Ore+Coal-to-Metal Works #1 (company) in Ironbridge covers contract: coverage $500.00, deductible $50.00, premium $1.74/day, insurer Ironbridge Insurance — construction_stall
+- day 29: POLICY SOLD: Ironbridge Housing — Rental (company) in Ironbridge covers utility_shortfall: coverage $100.00, deductible $10.00, premium $0.10/day, insurer Ironbridge Insurance — construction_stall
+- day 29: POLICY SOLD: Ironbridge Steel Supply (company) in Ironbridge covers utility_shortfall: coverage $100.00, deductible $10.00, premium $0.10/day, insurer Ironbridge Insurance — construction_stall
+- day 29: POLICY SOLD: Ironbridge Housing Works (company) in Ironbridge covers utility_shortfall: coverage $100.00, deductible $10.00, premium $0.10/day, insurer Ironbridge Insurance — construction_stall
+- day 29: POLICY SOLD: Ironbridge Fastener Works (company) in Ironbridge covers utility_shortfall: coverage $100.00, deductible $10.00, premium $0.10/day, insurer Ironbridge Insurance — construction_stall
+- day 29: POLICY SOLD: Ironbridge Assembly Plant (company) in Ironbridge covers utility_shortfall: coverage $100.00, deductible $10.00, premium $0.10/day, insurer Ironbridge Insurance — construction_stall
+- day 29: POLICY SOLD: Ironbridge -to-Power Distribution Works #1 (company) in Ironbridge covers utility_shortfall: coverage $100.00, deductible $10.00, premium $0.10/day, insurer Ironbridge Insurance — construction_stall
+- day 29: POLICY SOLD: Ironbridge Water Utility (company) in Ironbridge covers utility_shortfall: coverage $100.00, deductible $10.00, premium $0.10/day, insurer Ironbridge Insurance — construction_stall
+- day 29: POLICY SOLD: Ironbridge Sewage Utility (company) in Ironbridge covers utility_shortfall: coverage $100.00, deductible $10.00, premium $0.10/day, insurer Ironbridge Insurance — construction_stall
+- day 29: POLICY SOLD: Ironbridge Garbage Utility (company) in Ironbridge covers utility_shortfall: coverage $100.00, deductible $10.00, premium $0.10/day, insurer Ironbridge Insurance — construction_stall
+- day 29: POLICY SOLD: Ironbridge Telecom (company) in Ironbridge covers utility_shortfall: coverage $100.00, deductible $10.00, premium $0.10/day, insurer Ironbridge Insurance — construction_stall
+- day 29: POLICY SOLD: Personal Care — Ironbridge — Care Shortage (company) in Ironbridge covers utility_shortfall: coverage $100.00, deductible $10.00, premium $0.10/day, insurer Ironbridge Insurance — construction_stall
+- day 29: POLICY SOLD: Entertainment — Ironbridge — Leisure Shortage (company) in Ironbridge covers utility_shortfall: coverage $100.00, deductible $10.00, premium $0.10/day, insurer Ironbridge Insurance — construction_stall
+- day 29: POLICY SOLD: Repair Services — Ironbridge — Repair Shortage (company) in Ironbridge covers utility_shortfall: coverage $100.00, deductible $10.00, premium $0.10/day, insurer Ironbridge Insurance — construction_stall
+- day 29: POLICY SOLD: Ironbridge Timber-to-Lumber Works #1 (company) in Ironbridge covers utility_shortfall: coverage $100.00, deductible $10.00, premium $0.10/day, insurer Ironbridge Insurance — construction_stall
+- day 29: POLICY SOLD: Ironbridge Timber-to-Lumber Works #2 (company) in Ironbridge covers utility_shortfall: coverage $100.00, deductible $10.00, premium $0.10/day, insurer Ironbridge Insurance — construction_stall
+- day 29: POLICY SOLD: Ironbridge Iron Ore+Coal-to-Metal Works #1 (company) in Ironbridge covers utility_shortfall: coverage $100.00, deductible $10.00, premium $0.10/day, insurer Ironbridge Insurance — construction_stall
+- day 29: POLICY SOLD: Voss family — Ironbridge (family) in Ironbridge covers utility_shortfall: coverage $100.00, deductible $10.00, premium $0.10/day, insurer Ironbridge Insurance — construction_stall
+- day 29: POLICY SOLD: Marsh family — Ironbridge (family) in Ironbridge covers utility_shortfall: coverage $100.00, deductible $10.00, premium $0.10/day, insurer Ironbridge Insurance — construction_stall
+- day 29: POLICY SOLD: Whitfield family — Ironbridge (family) in Ironbridge covers utility_shortfall: coverage $100.00, deductible $10.00, premium $0.10/day, insurer Ironbridge Insurance — construction_stall
+- day 29: POLICY SOLD: Keller family — Ironbridge (family) in Ironbridge covers utility_shortfall: coverage $100.00, deductible $10.00, premium $0.10/day, insurer Ironbridge Insurance — construction_stall
+- day 29: POLICY SOLD: Thorne family — Ironbridge (family) in Ironbridge covers utility_shortfall: coverage $100.00, deductible $10.00, premium $0.10/day, insurer Ironbridge Insurance — construction_stall
+- day 29: POLICY SOLD: Lindqvist family — Ironbridge (family) in Ironbridge covers utility_shortfall: coverage $100.00, deductible $10.00, premium $0.10/day, insurer Ironbridge Insurance — construction_stall
+- day 29: POLICY SOLD: Reyes family — Ironbridge (family) in Ironbridge covers utility_shortfall: coverage $100.00, deductible $10.00, premium $0.10/day, insurer Ironbridge Insurance — construction_stall
+- day 29: POLICY SOLD: Okonkwo family — Ironbridge (family) in Ironbridge covers utility_shortfall: coverage $100.00, deductible $10.00, premium $0.10/day, insurer Ironbridge Insurance — construction_stall
+- day 29: POLICY SOLD: Berg family — Ironbridge (family) in Ironbridge covers utility_shortfall: coverage $100.00, deductible $10.00, premium $0.10/day, insurer Ironbridge Insurance — construction_stall
+- day 29: POLICY SOLD: Halvorsen family — Ironbridge (family) in Ironbridge covers utility_shortfall: coverage $100.00, deductible $10.00, premium $0.10/day, insurer Ironbridge Insurance — construction_stall
+- day 29: POLICY SOLD: Haddad family — Ironbridge (family) in Ironbridge covers utility_shortfall: coverage $100.00, deductible $10.00, premium $0.10/day, insurer Ironbridge Insurance — construction_stall
+- day 29: POLICY SOLD: Shortage family — Ironbridge (family) in Ironbridge covers utility_shortfall: coverage $100.00, deductible $10.00, premium $0.10/day, insurer Ironbridge Insurance — construction_stall
+- day 30: policy policy_0095 lapsed: holder Ironbridge Waste Hauling cannot pay premium $1.04
+- day 30: CLAIM PAID: $450.00 to Ironbridge -to-Power Distribution Works #1 for contract loss $500.00 (coverage $500.00, deductible $50.00, holder cash before $565.02 -> $1,015.02)
+- day 30: town-level construction_stall loss in Ironbridge ($625.00, share $26.04): 24 insured holders below deductible, no claim filed for them (logged, not dropped)
+- day 30: town-level utility_shortfall loss in Ironbridge ($2.00, share $0.07): 28 insured holders below deductible, no claim filed for them (logged, not dropped)
+- day 30: POLICY SOLD: Shortage family II — Ironbridge (family) in Ironbridge covers contract: coverage $500.00, deductible $50.00, premium $2.25/day, insurer Ironbridge Insurance — construction_stall
+- day 30: POLICY SOLD: Shortage family II — Ironbridge (family) in Ironbridge covers petty_crime: coverage $250.52, deductible $25.05, premium $0.85/day, insurer Ironbridge Insurance — construction_stall
+- day 30: POLICY SOLD: Shortage family II — Ironbridge (family) in Ironbridge covers utility_shortfall: coverage $100.00, deductible $10.00, premium $0.10/day, insurer Ironbridge Insurance — construction_stall
+- day 31: CLAIM PAID: $450.00 to Ironbridge -to-Power Distribution Works #1 for contract loss $500.00 (coverage $500.00, deductible $50.00, holder cash before $992.55 -> $1,442.55)
+- day 31: town-level construction_stall loss in Ironbridge ($675.00, share $28.12): 24 insured holders below deductible, no claim filed for them (logged, not dropped)
+- day 31: town-level utility_shortfall loss in Ironbridge ($2.00, share $0.07): 29 insured holders below deductible, no claim filed for them (logged, not dropped)
+- day 31: POLICY SOLD: Shortage family III — Ironbridge (family) in Ironbridge covers contract: coverage $500.00, deductible $50.00, premium $2.82/day, insurer Ironbridge Insurance — construction_stall
+- day 31: POLICY SOLD: Shortage family III — Ironbridge (family) in Ironbridge covers petty_crime: coverage $250.52, deductible $25.05, premium $0.85/day, insurer Ironbridge Insurance — construction_stall
+- day 31: POLICY SOLD: Shortage family III — Ironbridge (family) in Ironbridge covers utility_shortfall: coverage $100.00, deductible $10.00, premium $0.10/day, insurer Ironbridge Insurance — construction_stall
+- day 32: CLAIM PAID: $450.00 to Ironbridge -to-Power Distribution Works #1 for contract loss $500.00 (coverage $500.00, deductible $50.00, holder cash before $1,420.08 -> $1,870.08)
+- day 32: town-level construction_stall loss in Ironbridge ($700.00, share $29.17): 24 insured holders below deductible, no claim filed for them (logged, not dropped)
+- day 32: town-level utility_shortfall loss in Ironbridge ($3.00, share $0.10): 30 insured holders below deductible, no claim filed for them (logged, not dropped)
+- day 32: POLICY SOLD: Ironbridge Iron Ore+Coal-to-Metal Works #2 (company) in Ironbridge covers petty_crime: coverage $250.52, deductible $25.05, premium $0.80/day, insurer Ironbridge Insurance — construction_stall
+- day 32: POLICY SOLD: Ironbridge Waste Hauling (company) in Ironbridge covers utility_shortfall: coverage $100.00, deductible $10.00, premium $0.10/day, insurer Ironbridge Insurance — construction_stall
+- day 32: POLICY SOLD: Ironbridge Iron Ore+Coal-to-Metal Works #2 (company) in Ironbridge covers utility_shortfall: coverage $100.00, deductible $10.00, premium $0.10/day, insurer Ironbridge Insurance — construction_stall
+- day 33: CLAIM PAID: $145.66 to Personal Care — Ironbridge — Care Shortage for petty_crime loss $170.71 (coverage $250.52, deductible $25.05, holder cash before $9,318.11 -> $9,463.77)
+- day 33: town-level construction_stall loss in Ironbridge ($750.00, share $31.25): 24 insured holders below deductible, no claim filed for them (logged, not dropped)
+- day 33: town-level utility_shortfall loss in Ironbridge ($3.00, share $0.09): 32 insured holders below deductible, no claim filed for them (logged, not dropped)
+- day 33: POLICY SOLD: Ironbridge Iron Ore+Coal-to-Metal Works #2 (company) in Ironbridge covers contract: coverage $500.00, deductible $50.00, premium $3.21/day, insurer Ironbridge Insurance — construction_stall
+- day 34: town-level construction_stall loss in Ironbridge ($800.00, share $33.33): 24 insured holders below deductible, no claim filed for them (logged, not dropped)
+- day 34: town-level utility_shortfall loss in Ironbridge ($4.00, share $0.12): 32 insured holders below deductible, no claim filed for them (logged, not dropped)
+- day 34: POLICY SOLD: Ironbridge Metal-to-Tools Works #1 (company) in Ironbridge covers contract: coverage $500.00, deductible $50.00, premium $3.05/day, insurer Ironbridge Insurance — construction_stall
+- day 34: POLICY SOLD: Ironbridge Waste Hauling (company) in Ironbridge covers petty_crime: coverage $263.50, deductible $26.35, premium $0.94/day, insurer Ironbridge Insurance — construction_stall
+- day 34: POLICY SOLD: Ironbridge Metal-to-Tools Works #1 (company) in Ironbridge covers petty_crime: coverage $263.50, deductible $26.35, premium $0.94/day, insurer Ironbridge Insurance — construction_stall
+- day 34: POLICY SOLD: Ironbridge Metal-to-Tools Works #1 (company) in Ironbridge covers utility_shortfall: coverage $100.00, deductible $10.00, premium $0.10/day, insurer Ironbridge Insurance — construction_stall
+- day 35: CLAIM PAID: $170.08 to Personal Care — Ironbridge — Care Shortage for petty_crime loss $195.13 (coverage $250.52, deductible $25.05, holder cash before $10,680.66 -> $10,850.74)
+- day 35: town-level construction_stall loss in Ironbridge ($700.00, share $29.17): 24 insured holders below deductible, no claim filed for them (logged, not dropped)
+- day 35: town-level utility_shortfall loss in Ironbridge ($4.00, share $0.12): 33 insured holders below deductible, no claim filed for them (logged, not dropped)
+- day 35: POLICY SOLD: Ironbridge Metal-to-Tools Works #1 (company) in Ironbridge covers construction_stall: coverage $500.00, deductible $50.00, premium $12.88/day, insurer Ironbridge Insurance — construction_stall
+- day 35: POLICY SOLD: Ironbridge Housing — Rental (company) in Ironbridge covers enterprise_closure: coverage $300.00, deductible $30.00, premium $0.46/day, insurer Ironbridge Insurance — construction_stall
+- day 35: POLICY SOLD: Ironbridge Steel Supply (company) in Ironbridge covers enterprise_closure: coverage $300.00, deductible $30.00, premium $0.46/day, insurer Ironbridge Insurance — construction_stall
+- day 35: POLICY SOLD: Ironbridge Housing Works (company) in Ironbridge covers enterprise_closure: coverage $300.00, deductible $30.00, premium $0.46/day, insurer Ironbridge Insurance — construction_stall
+- day 35: POLICY SOLD: Ironbridge Fastener Works (company) in Ironbridge covers enterprise_closure: coverage $300.00, deductible $30.00, premium $0.46/day, insurer Ironbridge Insurance — construction_stall
+- day 35: POLICY SOLD: Ironbridge Assembly Plant (company) in Ironbridge covers enterprise_closure: coverage $300.00, deductible $30.00, premium $0.46/day, insurer Ironbridge Insurance — construction_stall
+- day 35: POLICY SOLD: Ironbridge -to-Power Distribution Works #1 (company) in Ironbridge covers enterprise_closure: coverage $300.00, deductible $30.00, premium $0.46/day, insurer Ironbridge Insurance — construction_stall
+- day 35: POLICY SOLD: Ironbridge Waste Hauling (company) in Ironbridge covers enterprise_closure: coverage $300.00, deductible $30.00, premium $0.46/day, insurer Ironbridge Insurance — construction_stall
+- day 35: POLICY SOLD: Ironbridge Water Utility (company) in Ironbridge covers enterprise_closure: coverage $300.00, deductible $30.00, premium $0.46/day, insurer Ironbridge Insurance — construction_stall
+- day 35: POLICY SOLD: Ironbridge Sewage Utility (company) in Ironbridge covers enterprise_closure: coverage $300.00, deductible $30.00, premium $0.46/day, insurer Ironbridge Insurance — construction_stall
+- day 35: POLICY SOLD: Ironbridge Garbage Utility (company) in Ironbridge covers enterprise_closure: coverage $300.00, deductible $30.00, premium $0.46/day, insurer Ironbridge Insurance — construction_stall
+- day 35: POLICY SOLD: Ironbridge Telecom (company) in Ironbridge covers enterprise_closure: coverage $300.00, deductible $30.00, premium $0.46/day, insurer Ironbridge Insurance — construction_stall
+- day 35: POLICY SOLD: Personal Care — Ironbridge — Care Shortage (company) in Ironbridge covers enterprise_closure: coverage $300.00, deductible $30.00, premium $0.46/day, insurer Ironbridge Insurance — construction_stall
+- day 35: POLICY SOLD: Entertainment — Ironbridge — Leisure Shortage (company) in Ironbridge covers enterprise_closure: coverage $300.00, deductible $30.00, premium $0.46/day, insurer Ironbridge Insurance — construction_stall
+- day 35: POLICY SOLD: Repair Services — Ironbridge — Repair Shortage (company) in Ironbridge covers enterprise_closure: coverage $300.00, deductible $30.00, premium $0.46/day, insurer Ironbridge Insurance — construction_stall
+- day 35: POLICY SOLD: Ironbridge Timber-to-Lumber Works #1 (company) in Ironbridge covers enterprise_closure: coverage $300.00, deductible $30.00, premium $0.46/day, insurer Ironbridge Insurance — construction_stall
+- day 35: POLICY SOLD: Ironbridge Timber-to-Lumber Works #2 (company) in Ironbridge covers enterprise_closure: coverage $300.00, deductible $30.00, premium $0.46/day, insurer Ironbridge Insurance — construction_stall
+- day 35: POLICY SOLD: Ironbridge Iron Ore+Coal-to-Metal Works #1 (company) in Ironbridge covers enterprise_closure: coverage $300.00, deductible $30.00, premium $0.46/day, insurer Ironbridge Insurance — construction_stall
+- day 35: POLICY SOLD: Ironbridge Iron Ore+Coal-to-Metal Works #2 (company) in Ironbridge covers enterprise_closure: coverage $300.00, deductible $30.00, premium $0.46/day, insurer Ironbridge Insurance — construction_stall
+- day 35: POLICY SOLD: Ironbridge Metal-to-Tools Works #1 (company) in Ironbridge covers enterprise_closure: coverage $300.00, deductible $30.00, premium $0.46/day, insurer Ironbridge Insurance — construction_stall
+- day 35: POLICY SOLD: Voss family — Ironbridge (family) in Ironbridge covers enterprise_closure: coverage $300.00, deductible $30.00, premium $0.46/day, insurer Ironbridge Insurance — construction_stall
+- day 35: POLICY SOLD: Marsh family — Ironbridge (family) in Ironbridge covers enterprise_closure: coverage $300.00, deductible $30.00, premium $0.46/day, insurer Ironbridge Insurance — construction_stall
+- day 35: POLICY SOLD: Whitfield family — Ironbridge (family) in Ironbridge covers enterprise_closure: coverage $300.00, deductible $30.00, premium $0.46/day, insurer Ironbridge Insurance — construction_stall
+- day 35: POLICY SOLD: Keller family — Ironbridge (family) in Ironbridge covers enterprise_closure: coverage $300.00, deductible $30.00, premium $0.46/day, insurer Ironbridge Insurance — construction_stall
+- day 35: POLICY SOLD: Thorne family — Ironbridge (family) in Ironbridge covers enterprise_closure: coverage $300.00, deductible $30.00, premium $0.46/day, insurer Ironbridge Insurance — construction_stall
+- day 35: POLICY SOLD: Lindqvist family — Ironbridge (family) in Ironbridge covers enterprise_closure: coverage $300.00, deductible $30.00, premium $0.46/day, insurer Ironbridge Insurance — construction_stall
+- day 35: POLICY SOLD: Reyes family — Ironbridge (family) in Ironbridge covers enterprise_closure: coverage $300.00, deductible $30.00, premium $0.46/day, insurer Ironbridge Insurance — construction_stall
+- day 35: POLICY SOLD: Okonkwo family — Ironbridge (family) in Ironbridge covers enterprise_closure: coverage $300.00, deductible $30.00, premium $0.46/day, insurer Ironbridge Insurance — construction_stall
+- day 35: POLICY SOLD: Berg family — Ironbridge (family) in Ironbridge covers enterprise_closure: coverage $300.00, deductible $30.00, premium $0.46/day, insurer Ironbridge Insurance — construction_stall
+- day 35: POLICY SOLD: Halvorsen family — Ironbridge (family) in Ironbridge covers enterprise_closure: coverage $300.00, deductible $30.00, premium $0.46/day, insurer Ironbridge Insurance — construction_stall
+- day 35: POLICY SOLD: Haddad family — Ironbridge (family) in Ironbridge covers enterprise_closure: coverage $300.00, deductible $30.00, premium $0.46/day, insurer Ironbridge Insurance — construction_stall
+- day 35: POLICY SOLD: Shortage family — Ironbridge (family) in Ironbridge covers enterprise_closure: coverage $300.00, deductible $30.00, premium $0.46/day, insurer Ironbridge Insurance — construction_stall
+- day 35: POLICY SOLD: Shortage family II — Ironbridge (family) in Ironbridge covers enterprise_closure: coverage $300.00, deductible $30.00, premium $0.46/day, insurer Ironbridge Insurance — construction_stall
+- day 35: POLICY SOLD: Shortage family III — Ironbridge (family) in Ironbridge covers enterprise_closure: coverage $300.00, deductible $30.00, premium $0.46/day, insurer Ironbridge Insurance — construction_stall
+- day 36: CLAIM PAID: $63.07 to Personal Care — Ironbridge — Care Shortage for petty_crime loss $88.12 (coverage $250.52, deductible $25.05, holder cash before $11,405.99 -> $11,469.06)
+- day 36: town-level construction_stall loss in Ironbridge ($825.00, share $33.00): 25 insured holders below deductible, no claim filed for them (logged, not dropped)
+- day 36: town-level utility_shortfall loss in Ironbridge ($4.00, share $0.12): 33 insured holders below deductible, no claim filed for them (logged, not dropped)
+- day 36: POLICY SOLD: Ironbridge Iron Ore+Coal-to-Metal Works #1 (company) in Ironbridge covers construction_stall: coverage $500.00, deductible $50.00, premium $13.59/day, insurer Ironbridge Insurance — construction_stall
+- day 36: POLICY SOLD: Ironbridge Housing — Rental (company) in Ironbridge covers white_collar: coverage $500.00, deductible $50.00, premium $9.73/day, insurer Ironbridge Insurance — construction_stall
+- day 36: POLICY SOLD: Ironbridge Steel Supply (company) in Ironbridge covers white_collar: coverage $500.00, deductible $50.00, premium $9.73/day, insurer Ironbridge Insurance — construction_stall
+- day 36: POLICY SOLD: Ironbridge Housing Works (company) in Ironbridge covers white_collar: coverage $500.00, deductible $50.00, premium $9.73/day, insurer Ironbridge Insurance — construction_stall
+- day 36: POLICY SOLD: Ironbridge Fastener Works (company) in Ironbridge covers white_collar: coverage $500.00, deductible $50.00, premium $9.73/day, insurer Ironbridge Insurance — construction_stall
+- day 36: POLICY SOLD: Ironbridge Assembly Plant (company) in Ironbridge covers white_collar: coverage $500.00, deductible $50.00, premium $9.73/day, insurer Ironbridge Insurance — construction_stall
+- day 36: POLICY SOLD: Ironbridge -to-Power Distribution Works #1 (company) in Ironbridge covers white_collar: coverage $500.00, deductible $50.00, premium $9.73/day, insurer Ironbridge Insurance — construction_stall
+- day 36: POLICY SOLD: Ironbridge Water Utility (company) in Ironbridge covers white_collar: coverage $500.00, deductible $50.00, premium $9.73/day, insurer Ironbridge Insurance — construction_stall
+- day 36: POLICY SOLD: Ironbridge Sewage Utility (company) in Ironbridge covers white_collar: coverage $500.00, deductible $50.00, premium $9.73/day, insurer Ironbridge Insurance — construction_stall
+- day 36: POLICY SOLD: Ironbridge Telecom (company) in Ironbridge covers white_collar: coverage $500.00, deductible $50.00, premium $9.73/day, insurer Ironbridge Insurance — construction_stall
+- day 36: POLICY SOLD: Personal Care — Ironbridge — Care Shortage (company) in Ironbridge covers white_collar: coverage $500.00, deductible $50.00, premium $9.73/day, insurer Ironbridge Insurance — construction_stall
+- day 36: POLICY SOLD: Entertainment — Ironbridge — Leisure Shortage (company) in Ironbridge covers white_collar: coverage $500.00, deductible $50.00, premium $9.73/day, insurer Ironbridge Insurance — construction_stall
+- day 36: POLICY SOLD: Repair Services — Ironbridge — Repair Shortage (company) in Ironbridge covers white_collar: coverage $500.00, deductible $50.00, premium $9.73/day, insurer Ironbridge Insurance — construction_stall
+- day 36: POLICY SOLD: Ironbridge Timber-to-Lumber Works #1 (company) in Ironbridge covers white_collar: coverage $500.00, deductible $50.00, premium $9.73/day, insurer Ironbridge Insurance — construction_stall
+- day 36: POLICY SOLD: Ironbridge Timber-to-Lumber Works #2 (company) in Ironbridge covers white_collar: coverage $500.00, deductible $50.00, premium $9.73/day, insurer Ironbridge Insurance — construction_stall
+- day 36: POLICY SOLD: Ironbridge Iron Ore+Coal-to-Metal Works #1 (company) in Ironbridge covers white_collar: coverage $500.00, deductible $50.00, premium $9.73/day, insurer Ironbridge Insurance — construction_stall
+- day 36: POLICY SOLD: Ironbridge Metal-to-Tools Works #1 (company) in Ironbridge covers white_collar: coverage $500.00, deductible $50.00, premium $9.73/day, insurer Ironbridge Insurance — construction_stall
+- day 37: town-level construction_stall loss in Ironbridge ($825.00, share $31.73): 26 insured holders below deductible, no claim filed for them (logged, not dropped)
+- day 37: town-level utility_shortfall loss in Ironbridge ($4.00, share $0.12): 33 insured holders below deductible, no claim filed for them (logged, not dropped)
+- day 37: POLICY SOLD: Ironbridge Iron Ore+Coal-to-Metal Works #2 (company) in Ironbridge covers white_collar: coverage $500.00, deductible $50.00, premium $9.73/day, insurer Ironbridge Insurance — construction_stall
+- day 38: CLAIM PAID: $450.00 to Ironbridge -to-Power Distribution Works #1 for contract loss $500.00 (coverage $500.00, deductible $50.00, holder cash before $1,606.71 -> $2,056.71)
+- day 38: town-level construction_stall loss in Ironbridge ($825.00, share $31.73): 26 insured holders below deductible, no claim filed for them (logged, not dropped)
+- day 38: town-level utility_shortfall loss in Ironbridge ($4.00, share $0.12): 33 insured holders below deductible, no claim filed for them (logged, not dropped)
+- day 39: policy policy_0058 lapsed: family Keller family — Ironbridge cannot pay premium $6.25
+- day 39: policy policy_0062 lapsed: family Okonkwo family — Ironbridge cannot pay premium $6.25
+- day 39: policy policy_0109 lapsed: family Okonkwo family — Ironbridge cannot pay premium $1.04
+- day 39: policy policy_0137 lapsed: family Lindqvist family — Ironbridge cannot pay premium $2.08
+- day 39: policy policy_0139 lapsed: family Okonkwo family — Ironbridge cannot pay premium $2.08
+- day 39: policy policy_0292 lapsed: family Okonkwo family — Ironbridge cannot pay premium $0.46
+- day 39: town-level construction_stall loss in Ironbridge ($825.00, share $34.38): 24 insured holders below deductible, no claim filed for them (logged, not dropped)
+- day 39: town-level utility_shortfall loss in Ironbridge ($4.00, share $0.12): 33 insured holders below deductible, no claim filed for them (logged, not dropped)
+- day 40: policy policy_0290 lapsed: family Lindqvist family — Ironbridge cannot pay premium $0.46
+- day 40: CLAIM PAID: $450.00 to Ironbridge -to-Power Distribution Works #1 for contract loss $500.00 (coverage $500.00, deductible $50.00, holder cash before $1,996.39 -> $2,446.39)
+- day 40: town-level construction_stall loss in Ironbridge ($625.00, share $26.04): 24 insured holders below deductible, no claim filed for them (logged, not dropped)
+- day 40: town-level utility_shortfall loss in Ironbridge ($7.00, share $0.21): 33 insured holders below deductible, no claim filed for them (logged, not dropped)
+- day 40: POLICY SOLD: Ironbridge Lumber+Metal-to-Housing Material Works #1 (company) in Ironbridge covers enterprise_closure: coverage $300.00, deductible $30.00, premium $0.57/day, insurer Ironbridge Insurance — construction_stall
+- day 40: POLICY SOLD: Ironbridge Lumber+Metal-to-Housing Material Works #2 (company) in Ironbridge covers enterprise_closure: coverage $300.00, deductible $30.00, premium $0.57/day, insurer Ironbridge Insurance — construction_stall
+- day 40: POLICY SOLD: Ironbridge Lumber+Metal-to-Housing Material Works #3 (company) in Ironbridge covers enterprise_closure: coverage $300.00, deductible $30.00, premium $0.57/day, insurer Ironbridge Insurance — construction_stall
+- day 40: POLICY SOLD: Ironbridge Lumber+Metal-to-Housing Material Works #1 (company) in Ironbridge covers petty_crime: coverage $267.89, deductible $26.79, premium $1.14/day, insurer Ironbridge Insurance — construction_stall
+- day 40: POLICY SOLD: Ironbridge Lumber+Metal-to-Housing Material Works #2 (company) in Ironbridge covers petty_crime: coverage $267.89, deductible $26.79, premium $1.14/day, insurer Ironbridge Insurance — construction_stall
+- day 40: POLICY SOLD: Ironbridge Lumber+Metal-to-Housing Material Works #3 (company) in Ironbridge covers petty_crime: coverage $267.89, deductible $26.79, premium $1.14/day, insurer Ironbridge Insurance — construction_stall
+- day 40: POLICY SOLD: Ironbridge Lumber+Metal-to-Housing Material Works #1 (company) in Ironbridge covers utility_shortfall: coverage $100.00, deductible $10.00, premium $0.10/day, insurer Ironbridge Insurance — construction_stall
+- day 40: POLICY SOLD: Ironbridge Lumber+Metal-to-Housing Material Works #2 (company) in Ironbridge covers utility_shortfall: coverage $100.00, deductible $10.00, premium $0.10/day, insurer Ironbridge Insurance — construction_stall
+- day 40: POLICY SOLD: Ironbridge Lumber+Metal-to-Housing Material Works #3 (company) in Ironbridge covers utility_shortfall: coverage $100.00, deductible $10.00, premium $0.10/day, insurer Ironbridge Insurance — construction_stall
+- day 41: policy policy_0103 lapsed: family Marsh family — Ironbridge cannot pay premium $1.04
+- day 41: policy policy_0107 lapsed: family Lindqvist family — Ironbridge cannot pay premium $1.04
+- day 41: policy policy_0133 lapsed: family Marsh family — Ironbridge cannot pay premium $2.08
+- day 41: policy policy_0286 lapsed: family Marsh family — Ironbridge cannot pay premium $0.46
+- day 41: town-level construction_stall loss in Ironbridge ($525.00, share $21.88): 24 insured holders below deductible, no claim filed for them (logged, not dropped)
+- day 41: town-level utility_shortfall loss in Ironbridge ($8.00, share $0.22): 36 insured holders below deductible, no claim filed for them (logged, not dropped)
+- day 41: POLICY SOLD: Ironbridge Iron Ore+Coal-to-Metal Works #2 (company) in Ironbridge covers construction_stall: coverage $500.00, deductible $50.00, premium $14.58/day, insurer Ironbridge Insurance — construction_stall
+- day 41: POLICY SOLD: Ironbridge Lumber+Metal-to-Housing Material Works #1 (company) in Ironbridge covers contract: coverage $500.00, deductible $50.00, premium $3.70/day, insurer Ironbridge Insurance — construction_stall
+- day 41: POLICY SOLD: Ironbridge Lumber+Metal-to-Housing Material Works #2 (company) in Ironbridge covers contract: coverage $500.00, deductible $50.00, premium $3.70/day, insurer Ironbridge Insurance — construction_stall
+- day 41: POLICY SOLD: Ironbridge Lumber+Metal-to-Housing Material Works #3 (company) in Ironbridge covers contract: coverage $500.00, deductible $50.00, premium $3.70/day, insurer Ironbridge Insurance — construction_stall
+- day 41: POLICY SOLD: Ironbridge Metal-to-Tools Works #2 (company) in Ironbridge covers contract: coverage $500.00, deductible $50.00, premium $3.70/day, insurer Ironbridge Insurance — construction_stall
+- day 41: POLICY SOLD: Ironbridge Metal-to-Tools Works #2 (company) in Ironbridge covers enterprise_closure: coverage $300.00, deductible $30.00, premium $0.56/day, insurer Ironbridge Insurance — construction_stall
+- day 41: POLICY SOLD: Okonkwo family — Ironbridge (family) in Ironbridge covers enterprise_closure: coverage $300.00, deductible $30.00, premium $0.56/day, insurer Ironbridge Insurance — construction_stall
+- day 41: POLICY SOLD: Ironbridge Metal-to-Tools Works #2 (company) in Ironbridge covers petty_crime: coverage $267.89, deductible $26.79, premium $1.12/day, insurer Ironbridge Insurance — construction_stall
+- day 41: POLICY SOLD: Ironbridge Metal-to-Tools Works #2 (company) in Ironbridge covers utility_shortfall: coverage $100.00, deductible $10.00, premium $0.10/day, insurer Ironbridge Insurance — construction_stall
+- day 41: POLICY SOLD: Ironbridge Garbage Utility (company) in Ironbridge covers white_collar: coverage $500.00, deductible $50.00, premium $8.87/day, insurer Ironbridge Insurance — construction_stall
+- day 41: POLICY SOLD: Ironbridge Metal-to-Tools Works #2 (company) in Ironbridge covers white_collar: coverage $500.00, deductible $50.00, premium $8.87/day, insurer Ironbridge Insurance — construction_stall
+- day 42: policy policy_0132 lapsed: family Voss family — Ironbridge cannot pay premium $2.08
+- day 42: CLAIM PAID: $450.00 to Ironbridge -to-Power Distribution Works #1 for contract loss $500.00 (coverage $500.00, deductible $50.00, holder cash before $2,195.50 -> $2,645.50)
+- day 42: town-level construction_stall loss in Ironbridge ($700.00, share $28.00): 25 insured holders below deductible, no claim filed for them (logged, not dropped)
+- day 42: town-level utility_shortfall loss in Ironbridge ($8.00, share $0.22): 37 insured holders below deductible, no claim filed for them (logged, not dropped)
+- day 42: POLICY SOLD: Ironbridge Metal-to-Tools Works #2 (company) in Ironbridge covers construction_stall: coverage $500.00, deductible $50.00, premium $14.95/day, insurer Ironbridge Insurance — construction_stall
+- day 42: POLICY SOLD: Marsh family — Ironbridge (family) in Ironbridge covers contract: coverage $500.00, deductible $50.00, premium $4.17/day, insurer Ironbridge Insurance — construction_stall
+- day 42: POLICY SOLD: Marsh family — Ironbridge (family) in Ironbridge covers enterprise_closure: coverage $300.00, deductible $30.00, premium $0.56/day, insurer Ironbridge Insurance — construction_stall
+- day 42: POLICY SOLD: Lindqvist family — Ironbridge (family) in Ironbridge covers enterprise_closure: coverage $300.00, deductible $30.00, premium $0.56/day, insurer Ironbridge Insurance — construction_stall
+- day 42: POLICY SOLD: Marsh family — Ironbridge (family) in Ironbridge covers petty_crime: coverage $267.89, deductible $26.79, premium $1.12/day, insurer Ironbridge Insurance — construction_stall
+- day 42: POLICY SOLD: Lindqvist family — Ironbridge (family) in Ironbridge covers petty_crime: coverage $267.89, deductible $26.79, premium $1.12/day, insurer Ironbridge Insurance — construction_stall
+- day 42: POLICY SOLD: Okonkwo family — Ironbridge (family) in Ironbridge covers petty_crime: coverage $267.89, deductible $26.79, premium $1.12/day, insurer Ironbridge Insurance — construction_stall
+- day 43: policy policy_0063 lapsed: family Berg family — Ironbridge cannot pay premium $6.25
+- day 43: policy policy_0293 lapsed: family Berg family — Ironbridge cannot pay premium $0.46
+- day 43: CLAIM PAID: $500.00 to Ironbridge Timber-to-Lumber Works #1 for white_collar loss $1,721.59 (coverage $500.00, deductible $50.00, holder cash before $51.23 -> $551.23)
+- day 43: CLAIM PAID: $500.00 to Personal Care — Ironbridge — Care Shortage for white_collar loss $6,148.59 (coverage $500.00, deductible $50.00, holder cash before $9,545.70 -> $10,045.70)
+- day 43: CLAIM PAID: $450.00 to Ironbridge -to-Power Distribution Works #1 for contract loss $500.00 (coverage $500.00, deductible $50.00, holder cash before $2,612.84 -> $3,062.84)
+- day 43: CLAIM PAID: $97.75 to Personal Care — Ironbridge — Care Shortage for petty_crime loss $122.80 (coverage $250.52, deductible $25.05, holder cash before $10,045.70 -> $10,143.45)
+- day 43: town-level utility_shortfall loss in Ironbridge ($10.00, share $0.27): 37 insured holders below deductible, no claim filed for them (logged, not dropped)
+- day 43: POLICY SOLD: Ironbridge Sewage Utility (company) in Ironbridge covers construction_stall: coverage $500.00, deductible $50.00, premium $14.03/day, insurer Ironbridge Insurance — construction_stall
+- day 43: POLICY SOLD: Ironbridge Metal-to-Tools Works #3 (company) in Ironbridge covers contract: coverage $500.00, deductible $50.00, premium $4.43/day, insurer Ironbridge Insurance — construction_stall
+- day 43: POLICY SOLD: Ironbridge Metal-to-Tools Works #3 (company) in Ironbridge covers enterprise_closure: coverage $300.00, deductible $30.00, premium $0.53/day, insurer Ironbridge Insurance — construction_stall
+- day 43: POLICY SOLD: Ironbridge Metal-to-Tools Works #3 (company) in Ironbridge covers petty_crime: coverage $265.66, deductible $26.57, premium $1.18/day, insurer Ironbridge Insurance — construction_stall
+- day 43: POLICY SOLD: Ironbridge Metal-to-Tools Works #3 (company) in Ironbridge covers utility_shortfall: coverage $100.00, deductible $10.00, premium $0.10/day, insurer Ironbridge Insurance — construction_stall
+- day 44: policy policy_0206 lapsed: family Haddad family — Ironbridge cannot pay premium $0.10
+- day 44: policy policy_0295 lapsed: family Haddad family — Ironbridge cannot pay premium $0.46
+- day 44: town-level utility_shortfall loss in Ironbridge ($11.00, share $0.30): 37 insured holders below deductible, no claim filed for them (logged, not dropped)
+- day 44: POLICY SOLD: Ironbridge Metal-to-Tools Works #3 (company) in Ironbridge covers construction_stall: coverage $500.00, deductible $50.00, premium $13.45/day, insurer Ironbridge Insurance — construction_stall
+- day 44: POLICY SOLD: Ironbridge Waste Hauling (company) in Ironbridge covers contract: coverage $500.00, deductible $50.00, premium $4.34/day, insurer Ironbridge Insurance — construction_stall
+- day 44: POLICY SOLD: Okonkwo family — Ironbridge (family) in Ironbridge covers contract: coverage $500.00, deductible $50.00, premium $4.34/day, insurer Ironbridge Insurance — construction_stall
+- day 44: POLICY SOLD: Ironbridge Metal-to-Tools Works #3 (company) in Ironbridge covers white_collar: coverage $500.00, deductible $50.00, premium $16.07/day, insurer Ironbridge Insurance — construction_stall
+- day 45: policy policy_0060 lapsed: family Lindqvist family — Ironbridge cannot pay premium $6.25
+- day 45: town-level construction_stall loss in Ironbridge ($750.00, share $28.85): 26 insured holders below deductible, no claim filed for them (logged, not dropped)
+- day 45: town-level utility_shortfall loss in Ironbridge ($11.00, share $0.30): 37 insured holders below deductible, no claim filed for them (logged, not dropped)
+- day 45: POLICY SOLD: Voss family — Ironbridge (family) in Ironbridge covers contract: coverage $500.00, deductible $50.00, premium $4.34/day, insurer Ironbridge Insurance — construction_stall
+- day 45: POLICY SOLD: Berg family — Ironbridge (family) in Ironbridge covers enterprise_closure: coverage $300.00, deductible $30.00, premium $0.52/day, insurer Ironbridge Insurance — construction_stall
+- day 45: POLICY SOLD: Haddad family — Ironbridge (family) in Ironbridge covers enterprise_closure: coverage $300.00, deductible $30.00, premium $0.52/day, insurer Ironbridge Insurance — construction_stall
+- day 45: POLICY SOLD: Ironbridge -to-Energy Works #1 (company) in Ironbridge covers utility_shortfall: coverage $100.00, deductible $10.00, premium $0.10/day, insurer Ironbridge Insurance — construction_stall
+- day 45: POLICY SOLD: Haddad family — Ironbridge (family) in Ironbridge covers utility_shortfall: coverage $100.00, deductible $10.00, premium $0.10/day, insurer Ironbridge Insurance — construction_stall
+- day 46: policy policy_0057 lapsed: family Whitfield family — Ironbridge cannot pay premium $6.25
+- day 46: town-level construction_stall loss in Ironbridge ($350.00, share $14.00): 25 insured holders below deductible, no claim filed for them (logged, not dropped)
+- day 46: town-level utility_shortfall loss in Ironbridge ($12.00, share $0.31): 39 insured holders below deductible, no claim filed for them (logged, not dropped)
+- day 46: POLICY SOLD: Ironbridge Lumber+Metal-to-Housing Material Works #1 (company) in Ironbridge covers construction_stall: coverage $500.00, deductible $50.00, premium $13.69/day, insurer Ironbridge Insurance — construction_stall
+- day 46: POLICY SOLD: Ironbridge Lumber+Metal-to-Housing Material Works #3 (company) in Ironbridge covers construction_stall: coverage $500.00, deductible $50.00, premium $13.69/day, insurer Ironbridge Insurance — construction_stall
+- day 46: POLICY SOLD: Ironbridge -to-Energy Works #1 (company) in Ironbridge covers enterprise_closure: coverage $300.00, deductible $30.00, premium $0.51/day, insurer Ironbridge Insurance — construction_stall
+- day 46: POLICY SOLD: Ironbridge Timber-to-Lumber Works #3 (company) in Ironbridge covers enterprise_closure: coverage $300.00, deductible $30.00, premium $0.51/day, insurer Ironbridge Insurance — construction_stall
+- day 46: POLICY SOLD: Ironbridge Timber-to-Lumber Works #3 (company) in Ironbridge covers petty_crime: coverage $265.66, deductible $26.57, premium $1.13/day, insurer Ironbridge Insurance — construction_stall
+- day 46: POLICY SOLD: Ironbridge -to-Energy Works #2 (company) in Ironbridge covers utility_shortfall: coverage $100.00, deductible $10.00, premium $0.10/day, insurer Ironbridge Insurance — construction_stall
+- day 46: POLICY SOLD: Ironbridge Timber-to-Lumber Works #3 (company) in Ironbridge covers utility_shortfall: coverage $100.00, deductible $10.00, premium $0.10/day, insurer Ironbridge Insurance — construction_stall
+- day 47: policy policy_0056 lapsed: family Marsh family — Ironbridge cannot pay premium $6.25
+- day 47: policy policy_0391 lapsed: family Marsh family — Ironbridge cannot pay premium $4.17
+- day 47: policy policy_0394 lapsed: family Marsh family — Ironbridge cannot pay premium $1.12
+- day 47: CLAIM PAID: $500.00 to Ironbridge Timber-to-Lumber Works #1 for white_collar loss $896.27 (coverage $500.00, deductible $50.00, holder cash before $51.23 -> $551.23)
+- day 47: town-level construction_stall loss in Ironbridge ($500.00, share $19.23): 26 insured holders below deductible, no claim filed for them (logged, not dropped)
+- day 47: town-level utility_shortfall loss in Ironbridge ($13.00, share $0.32): 41 insured holders below deductible, no claim filed for them (logged, not dropped)
+- day 47: POLICY SOLD: Ironbridge Lumber+Metal-to-Housing Material Works #2 (company) in Ironbridge covers construction_stall: coverage $500.00, deductible $50.00, premium $13.65/day, insurer Ironbridge Insurance — construction_stall
+- day 47: POLICY SOLD: Ironbridge Timber-to-Lumber Works #3 (company) in Ironbridge covers contract: coverage $500.00, deductible $50.00, premium $4.17/day, insurer Ironbridge Insurance — construction_stall
+- day 47: POLICY SOLD: Ironbridge -to-Energy Works #2 (company) in Ironbridge covers enterprise_closure: coverage $300.00, deductible $30.00, premium $0.50/day, insurer Ironbridge Insurance — construction_stall
+- day 47: POLICY SOLD: Ironbridge Iron Ore+Coal-to-Metal Works #3 (company) in Ironbridge covers enterprise_closure: coverage $300.00, deductible $30.00, premium $0.50/day, insurer Ironbridge Insurance — construction_stall
+- day 47: POLICY SOLD: Ironbridge -to-Energy Works #1 (company) in Ironbridge covers petty_crime: coverage $265.66, deductible $26.57, premium $1.11/day, insurer Ironbridge Insurance — construction_stall
+- day 47: POLICY SOLD: Ironbridge Iron Ore+Coal-to-Metal Works #3 (company) in Ironbridge covers petty_crime: coverage $265.66, deductible $26.57, premium $1.11/day, insurer Ironbridge Insurance — construction_stall
+- day 47: POLICY SOLD: Ironbridge Iron Ore+Coal-to-Metal Works #3 (company) in Ironbridge covers utility_shortfall: coverage $100.00, deductible $10.00, premium $0.10/day, insurer Ironbridge Insurance — construction_stall
+- day 48: policy policy_0136 lapsed: family Thorne family — Ironbridge cannot pay premium $2.08
+- day 48: town-level construction_stall loss in Ironbridge ($525.00, share $19.44): 27 insured holders below deductible, no claim filed for them (logged, not dropped)
+- day 48: town-level utility_shortfall loss in Ironbridge ($14.00, share $0.33): 42 insured holders below deductible, no claim filed for them (logged, not dropped)
+- day 48: POLICY SOLD: Ironbridge Iron Ore+Coal-to-Metal Works #5 (company) in Ironbridge covers enterprise_closure: coverage $300.00, deductible $30.00, premium $0.49/day, insurer Ironbridge Insurance — construction_stall
+- day 48: POLICY SOLD: Ironbridge -to-Energy Works #2 (company) in Ironbridge covers petty_crime: coverage $265.66, deductible $26.57, premium $1.09/day, insurer Ironbridge Insurance — construction_stall
+- day 48: POLICY SOLD: Ironbridge Iron Ore+Coal-to-Metal Works #5 (company) in Ironbridge covers petty_crime: coverage $265.66, deductible $26.57, premium $1.09/day, insurer Ironbridge Insurance — construction_stall
+- day 48: POLICY SOLD: Marsh family — Ironbridge (family) in Ironbridge covers petty_crime: coverage $265.66, deductible $26.57, premium $1.09/day, insurer Ironbridge Insurance — construction_stall
+- day 48: POLICY SOLD: Ironbridge Iron Ore+Coal-to-Metal Works #5 (company) in Ironbridge covers utility_shortfall: coverage $100.00, deductible $10.00, premium $0.11/day, insurer Ironbridge Insurance — construction_stall
+- day 48: POLICY SOLD: Ironbridge Lumber+Metal-to-Housing Material Works #1 (company) in Ironbridge covers white_collar: coverage $500.00, deductible $50.00, premium $15.86/day, insurer Ironbridge Insurance — construction_stall
+- day 48: POLICY SOLD: Ironbridge Lumber+Metal-to-Housing Material Works #2 (company) in Ironbridge covers white_collar: coverage $500.00, deductible $50.00, premium $15.86/day, insurer Ironbridge Insurance — construction_stall
+- day 48: POLICY SOLD: Ironbridge Lumber+Metal-to-Housing Material Works #3 (company) in Ironbridge covers white_collar: coverage $500.00, deductible $50.00, premium $15.86/day, insurer Ironbridge Insurance — construction_stall
+- day 49: town-level construction_stall loss in Ironbridge ($750.00, share $27.78): 27 insured holders below deductible, no claim filed for them (logged, not dropped)
+- day 49: town-level utility_shortfall loss in Ironbridge ($14.00, share $0.33): 43 insured holders below deductible, no claim filed for them (logged, not dropped)
+- day 49: POLICY SOLD: Ironbridge Timber-to-Lumber Works #3 (company) in Ironbridge covers construction_stall: coverage $500.00, deductible $50.00, premium $13.85/day, insurer Ironbridge Insurance — construction_stall
+- day 49: POLICY SOLD: Ironbridge Iron Ore+Coal-to-Metal Works #3 (company) in Ironbridge covers contract: coverage $500.00, deductible $50.00, premium $4.08/day, insurer Ironbridge Insurance — construction_stall
+- day 49: POLICY SOLD: Marsh family — Ironbridge (family) in Ironbridge covers contract: coverage $500.00, deductible $50.00, premium $4.08/day, insurer Ironbridge Insurance — construction_stall
+- day 49: POLICY SOLD: Lindqvist family — Ironbridge (family) in Ironbridge covers contract: coverage $500.00, deductible $50.00, premium $4.08/day, insurer Ironbridge Insurance — construction_stall
+- day 50: insurer premises building in Lakeside: Lakeside Insurance — construction_stall (sponsor Lakeside General Store transferred $300.00 seed capital)
+- day 50: town-level construction_stall loss in Ironbridge ($525.00, share $18.75): 28 insured holders below deductible, no claim filed for them (logged, not dropped)
+- day 50: town-level utility_shortfall loss in Ironbridge ($15.00, share $0.35): 43 insured holders below deductible, no claim filed for them (logged, not dropped)
+- day 50: POLICY SOLD: Repair Services — Ironbridge — Repair Shortage (company) in Ironbridge covers construction_stall: coverage $500.00, deductible $50.00, premium $13.44/day, insurer Ironbridge Insurance — construction_stall
+- day 50: POLICY SOLD: Ironbridge Iron Ore+Coal-to-Metal Works #5 (company) in Ironbridge covers contract: coverage $500.00, deductible $50.00, premium $3.93/day, insurer Ironbridge Insurance — construction_stall
+- day 50: POLICY SOLD: Repair Services — Ironbridge — Repair Shortage (company) in Ironbridge covers contract: coverage $500.00, deductible $50.00, premium $3.93/day, insurer Ironbridge Insurance — construction_stall
+- day 50: POLICY SOLD: Ironbridge Iron Ore+Coal-to-Metal Works #4 (company) in Ironbridge covers enterprise_closure: coverage $300.00, deductible $30.00, premium $0.59/day, insurer Ironbridge Insurance — construction_stall
+- day 50: POLICY SOLD: Repair Services — Ironbridge — Repair Shortage (company) in Ironbridge covers enterprise_closure: coverage $300.00, deductible $30.00, premium $0.59/day, insurer Ironbridge Insurance — construction_stall
+- day 50: POLICY SOLD: Ironbridge Iron Ore+Coal-to-Metal Works #4 (company) in Ironbridge covers petty_crime: coverage $265.66, deductible $26.57, premium $1.04/day, insurer Ironbridge Insurance — construction_stall
+- day 50: POLICY SOLD: Repair Services — Ironbridge — Repair Shortage (company) in Ironbridge covers petty_crime: coverage $265.66, deductible $26.57, premium $1.04/day, insurer Ironbridge Insurance — construction_stall
+- day 50: POLICY SOLD: Ironbridge Iron Ore+Coal-to-Metal Works #4 (company) in Ironbridge covers utility_shortfall: coverage $100.00, deductible $10.00, premium $0.13/day, insurer Ironbridge Insurance — construction_stall
+- day 50: POLICY SOLD: Repair Services — Ironbridge — Repair Shortage (company) in Ironbridge covers utility_shortfall: coverage $100.00, deductible $10.00, premium $0.13/day, insurer Ironbridge Insurance — construction_stall
+- day 50: POLICY SOLD: Ironbridge Timber-to-Lumber Works #3 (company) in Ironbridge covers white_collar: coverage $500.00, deductible $50.00, premium $15.26/day, insurer Ironbridge Insurance — construction_stall
+- day 50: POLICY SOLD: Repair Services — Ironbridge — Repair Shortage (company) in Ironbridge covers white_collar: coverage $500.00, deductible $50.00, premium $15.26/day, insurer Ironbridge Insurance — construction_stall
+- day 51: CLAIM PAID: $500.00 to Ironbridge Timber-to-Lumber Works #2 for white_collar loss $2,112.06 (coverage $500.00, deductible $50.00, holder cash before $359.79 -> $859.79)
+- day 51: CLAIM PAID: $450.00 to Ironbridge -to-Power Distribution Works #1 for contract loss $500.00 (coverage $500.00, deductible $50.00, holder cash before $2,854.73 -> $3,304.73)
+- day 51: town-level construction_stall loss in Ironbridge ($750.00, share $41.67): 18 insured holders below deductible, no claim filed for them (logged, not dropped)
+- day 51: town-level utility_shortfall loss in Ironbridge ($15.00, share $0.33): 45 insured holders below deductible, no claim filed for them (logged, not dropped)
+- day 51: POLICY SOLD: Ironbridge Housing — Rental (company) in Ironbridge covers construction_stall: coverage $500.00, deductible $50.00, premium $13.74/day, insurer Ironbridge Insurance — construction_stall
+- day 51: POLICY SOLD: Ironbridge Steel Supply (company) in Ironbridge covers construction_stall: coverage $500.00, deductible $50.00, premium $13.74/day, insurer Ironbridge Insurance — construction_stall
+- day 51: POLICY SOLD: Ironbridge Housing Works (company) in Ironbridge covers construction_stall: coverage $500.00, deductible $50.00, premium $13.74/day, insurer Ironbridge Insurance — construction_stall
+- day 51: POLICY SOLD: Ironbridge Fastener Works (company) in Ironbridge covers construction_stall: coverage $500.00, deductible $50.00, premium $13.74/day, insurer Ironbridge Insurance — construction_stall
+- day 51: POLICY SOLD: Ironbridge Assembly Plant (company) in Ironbridge covers construction_stall: coverage $500.00, deductible $50.00, premium $13.74/day, insurer Ironbridge Insurance — construction_stall
+- day 51: POLICY SOLD: Ironbridge -to-Power Distribution Works #1 (company) in Ironbridge covers construction_stall: coverage $500.00, deductible $50.00, premium $13.74/day, insurer Ironbridge Insurance — construction_stall
+- day 52: CLAIM PAID: $450.00 to Ironbridge -to-Power Distribution Works #1 for contract loss $500.00 (coverage $500.00, deductible $50.00, holder cash before $3,302.43 -> $3,752.43)
+- day 52: CLAIM PAID: $172.78 to Personal Care — Ironbridge — Care Shortage for petty_crime loss $197.83 (coverage $250.52, deductible $25.05, holder cash before $13,700.21 -> $13,872.99)
+- day 52: town-level construction_stall loss in Ironbridge ($575.00, share $25.00): 23 insured holders below deductible, no claim filed for them (logged, not dropped)
+- day 52: town-level utility_shortfall loss in Ironbridge ($15.00, share $0.33): 45 insured holders below deductible, no claim filed for them (logged, not dropped)
+- day 52: POLICY SOLD: Personal Care — Ironbridge — Care Shortage (company) in Ironbridge covers construction_stall: coverage $500.00, deductible $50.00, premium $13.64/day, insurer Ironbridge Insurance — construction_stall
+- day 52: POLICY SOLD: Marsh family — Ironbridge (family) in Ironbridge covers construction_stall: coverage $500.00, deductible $50.00, premium $13.64/day, insurer Ironbridge Insurance — construction_stall
+- day 52: POLICY SOLD: Ironbridge Iron Ore+Coal-to-Metal Works #4 (company) in Ironbridge covers contract: coverage $500.00, deductible $50.00, premium $4.63/day, insurer Ironbridge Insurance — construction_stall
+- day 52: POLICY SOLD: Thorne family — Ironbridge (family) in Ironbridge covers contract: coverage $500.00, deductible $50.00, premium $4.63/day, insurer Ironbridge Insurance — construction_stall
+- day 52: POLICY SOLD: Professional Services — Ironbridge — Bookkeeping Shortage (company) in Ironbridge covers enterprise_closure: coverage $300.00, deductible $30.00, premium $0.58/day, insurer Ironbridge Insurance — construction_stall
+- day 52: POLICY SOLD: Professional Services — Ironbridge — Bookkeeping Shortage (company) in Ironbridge covers utility_shortfall: coverage $100.00, deductible $10.00, premium $0.15/day, insurer Ironbridge Insurance — construction_stall
+- day 53: insurer operating in Lakeside: Lakeside Insurance — construction_stall (cause construction_stall, staff 5, seed $300.00)
+- day 53: CLAIM PAID: $68.25 to Personal Care — Ironbridge — Care Shortage for petty_crime loss $93.30 (coverage $250.52, deductible $25.05, holder cash before $14,282.02 -> $14,350.27)
+- day 53: town-level construction_stall loss in Ironbridge ($500.00, share $20.00): 25 insured holders below deductible, no claim filed for them (logged, not dropped)
+- day 53: town-level utility_shortfall loss in Ironbridge ($12.00, share $0.26): 46 insured holders below deductible, no claim filed for them (logged, not dropped)
+- day 53: POLICY SOLD: Ironbridge -to-Energy Works #1 (company) in Ironbridge covers contract: coverage $500.00, deductible $50.00, premium $4.17/day, insurer Ironbridge Insurance — construction_stall
+- day 53: POLICY SOLD: Professional Services — Ironbridge — Bookkeeping Shortage (company) in Ironbridge covers petty_crime: coverage $289.30, deductible $28.93, premium $0.66/day, insurer Ironbridge Insurance — construction_stall
+- day 53: POLICY SOLD: Lakeside Housing — Rental (company) in Lakeside covers construction_stall: coverage $500.00, deductible $50.00, premium $21.01/day, insurer Lakeside Insurance — construction_stall
+- day 53: POLICY SOLD: Lakeside General Store (company) in Lakeside covers construction_stall: coverage $500.00, deductible $50.00, premium $21.01/day, insurer Lakeside Insurance — construction_stall
+- day 53: POLICY SOLD: Lakeside -to-Power Distribution Works #1 (company) in Lakeside covers construction_stall: coverage $500.00, deductible $50.00, premium $21.01/day, insurer Lakeside Insurance — construction_stall
+- day 53: POLICY SOLD: Lakeside Housing — Rental (company) in Lakeside covers contract: coverage $263.58, deductible $26.36, premium $2.14/day, insurer Lakeside Insurance — construction_stall
+- day 53: POLICY SOLD: Lakeside General Store (company) in Lakeside covers contract: coverage $263.58, deductible $26.36, premium $2.14/day, insurer Lakeside Insurance — construction_stall
+- day 53: POLICY SOLD: Lakeside Timber-to-Lumber Works #1 (company) in Lakeside covers contract: coverage $263.58, deductible $26.36, premium $2.14/day, insurer Lakeside Insurance — construction_stall
+- day 53: POLICY SOLD: Lakeside Timber-to-Lumber Works #2 (company) in Lakeside covers contract: coverage $263.58, deductible $26.36, premium $2.14/day, insurer Lakeside Insurance — construction_stall
+- day 53: POLICY SOLD: Lakeside Waste Hauling (company) in Lakeside covers contract: coverage $263.58, deductible $26.36, premium $2.14/day, insurer Lakeside Insurance — construction_stall
+- day 53: POLICY SOLD: Lakeside Timber-to-Lumber Works #3 (company) in Lakeside covers contract: coverage $263.58, deductible $26.36, premium $2.14/day, insurer Lakeside Insurance — construction_stall
+- day 53: POLICY SOLD: Lakeside Timber-to-Lumber Works #4 (company) in Lakeside covers contract: coverage $263.58, deductible $26.36, premium $2.14/day, insurer Lakeside Insurance — construction_stall
+- day 53: POLICY SOLD: Lakeside Timber-to-Lumber Works #5 (company) in Lakeside covers contract: coverage $263.58, deductible $26.36, premium $2.14/day, insurer Lakeside Insurance — construction_stall
+- day 53: POLICY SOLD: Lakeside -to-Power Distribution Works #1 (company) in Lakeside covers contract: coverage $263.58, deductible $26.36, premium $2.14/day, insurer Lakeside Insurance — construction_stall
+- day 53: POLICY SOLD: Lakeside Metal-to-Tools Works #1 (company) in Lakeside covers contract: coverage $263.58, deductible $26.36, premium $2.14/day, insurer Lakeside Insurance — construction_stall
+- day 53: POLICY SOLD: Fontaine family — Lakeside (family) in Lakeside covers contract: coverage $263.58, deductible $26.36, premium $2.14/day, insurer Lakeside Insurance — construction_stall
+- day 53: POLICY SOLD: Nair family — Lakeside (family) in Lakeside covers contract: coverage $263.58, deductible $26.36, premium $2.14/day, insurer Lakeside Insurance — construction_stall
+- day 53: POLICY SOLD: Tanaka family — Lakeside (family) in Lakeside covers contract: coverage $263.58, deductible $26.36, premium $2.14/day, insurer Lakeside Insurance — construction_stall
+- day 53: POLICY SOLD: Lakeside Housing — Rental (company) in Lakeside covers permit: coverage $500.00, deductible $50.00, premium $19.33/day, insurer Lakeside Insurance — construction_stall
+- day 53: POLICY SOLD: Lakeside General Store (company) in Lakeside covers permit: coverage $500.00, deductible $50.00, premium $19.33/day, insurer Lakeside Insurance — construction_stall
+- day 53: POLICY SOLD: Lakeside Timber-to-Lumber Works #1 (company) in Lakeside covers permit: coverage $500.00, deductible $50.00, premium $19.33/day, insurer Lakeside Insurance — construction_stall
+- day 53: POLICY SOLD: Lakeside -to-Power Distribution Works #1 (company) in Lakeside covers permit: coverage $500.00, deductible $50.00, premium $19.33/day, insurer Lakeside Insurance — construction_stall
+- day 53: POLICY SOLD: Lakeside Housing — Rental (company) in Lakeside covers petty_crime: coverage $263.88, deductible $26.39, premium $1.53/day, insurer Lakeside Insurance — construction_stall
+- day 53: POLICY SOLD: Lakeside General Store (company) in Lakeside covers petty_crime: coverage $263.88, deductible $26.39, premium $1.53/day, insurer Lakeside Insurance — construction_stall
+- day 53: POLICY SOLD: Lakeside Timber-to-Lumber Works #1 (company) in Lakeside covers petty_crime: coverage $263.88, deductible $26.39, premium $1.53/day, insurer Lakeside Insurance — construction_stall
+- day 53: POLICY SOLD: Lakeside Timber-to-Lumber Works #2 (company) in Lakeside covers petty_crime: coverage $263.88, deductible $26.39, premium $1.53/day, insurer Lakeside Insurance — construction_stall
+- day 53: POLICY SOLD: Lakeside Waste Hauling (company) in Lakeside covers petty_crime: coverage $263.88, deductible $26.39, premium $1.53/day, insurer Lakeside Insurance — construction_stall
+- day 53: POLICY SOLD: Lakeside Timber-to-Lumber Works #3 (company) in Lakeside covers petty_crime: coverage $263.88, deductible $26.39, premium $1.53/day, insurer Lakeside Insurance — construction_stall
+- day 53: POLICY SOLD: Lakeside Timber-to-Lumber Works #4 (company) in Lakeside covers petty_crime: coverage $263.88, deductible $26.39, premium $1.53/day, insurer Lakeside Insurance — construction_stall
+- day 53: POLICY SOLD: Lakeside Timber-to-Lumber Works #5 (company) in Lakeside covers petty_crime: coverage $263.88, deductible $26.39, premium $1.53/day, insurer Lakeside Insurance — construction_stall
+- day 53: POLICY SOLD: Lakeside -to-Power Distribution Works #1 (company) in Lakeside covers petty_crime: coverage $263.88, deductible $26.39, premium $1.53/day, insurer Lakeside Insurance — construction_stall
+- day 53: POLICY SOLD: Lakeside Metal-to-Tools Works #1 (company) in Lakeside covers petty_crime: coverage $263.88, deductible $26.39, premium $1.53/day, insurer Lakeside Insurance — construction_stall
+- day 53: POLICY SOLD: Fontaine family — Lakeside (family) in Lakeside covers petty_crime: coverage $263.88, deductible $26.39, premium $1.53/day, insurer Lakeside Insurance — construction_stall
+- day 53: POLICY SOLD: Nair family — Lakeside (family) in Lakeside covers petty_crime: coverage $263.88, deductible $26.39, premium $1.53/day, insurer Lakeside Insurance — construction_stall
+- day 53: POLICY SOLD: Tanaka family — Lakeside (family) in Lakeside covers petty_crime: coverage $263.88, deductible $26.39, premium $1.53/day, insurer Lakeside Insurance — construction_stall
+- day 54: insurer premises building in Harrowfield: Harrowfield Insurance — construction_stall (sponsor Harrowfield Housing — Rental transferred $300.00 seed capital)
+- day 54: CLAIM PAID: $450.00 to Ironbridge -to-Power Distribution Works #1 for contract loss $500.00 (coverage $500.00, deductible $50.00, holder cash before $3,750.68 -> $4,200.68)
+- day 54: town-level construction_stall loss in Ironbridge ($800.00, share $33.33): 24 insured holders below deductible, no claim filed for them (logged, not dropped)
+- day 54: CLAIM PAID: $100.00 to Lakeside Housing — Rental for construction_stall loss $450.00 (coverage $500.00, deductible $50.00, holder cash before $17,013.88 -> $17,113.88)
+- day 54: CLAIM PAID: $100.00 to Lakeside General Store for construction_stall loss $450.00 (coverage $500.00, deductible $50.00, holder cash before $591,317.71 -> $591,417.71)
+- day 54: CLAIM PAID: $100.00 to Lakeside -to-Power Distribution Works #1 for construction_stall loss $450.00 (coverage $500.00, deductible $50.00, holder cash before $867.59 -> $967.59)
+- day 54: town-level utility_shortfall loss in Ironbridge ($12.00, share $0.26): 46 insured holders below deductible, no claim filed for them (logged, not dropped)
+- day 54: POLICY SOLD: Entertainment — Ironbridge — Leisure Shortage (company) in Ironbridge covers construction_stall: coverage $500.00, deductible $50.00, premium $13.50/day, insurer Ironbridge Insurance — construction_stall
+- day 54: POLICY SOLD: Ironbridge -to-Energy Works #2 (company) in Ironbridge covers contract: coverage $500.00, deductible $50.00, premium $3.72/day, insurer Ironbridge Insurance — construction_stall
+- day 54: POLICY SOLD: Professional Services — Ironbridge — Bookkeeping Shortage (company) in Ironbridge covers contract: coverage $500.00, deductible $50.00, premium $3.72/day, insurer Ironbridge Insurance — construction_stall
+- day 54: POLICY SOLD: Ironbridge Housing — Rental (company) in Ironbridge covers petty_crime: coverage $289.30, deductible $28.93, premium $0.65/day, insurer Ironbridge Insurance — construction_stall
+- day 54: POLICY SOLD: Ironbridge Steel Supply (company) in Ironbridge covers petty_crime: coverage $289.30, deductible $28.93, premium $0.65/day, insurer Ironbridge Insurance — construction_stall
+- day 54: POLICY SOLD: Ironbridge Housing Works (company) in Ironbridge covers petty_crime: coverage $289.30, deductible $28.93, premium $0.65/day, insurer Ironbridge Insurance — construction_stall
+- day 54: POLICY SOLD: Ironbridge Fastener Works (company) in Ironbridge covers petty_crime: coverage $289.30, deductible $28.93, premium $0.65/day, insurer Ironbridge Insurance — construction_stall
+- day 54: POLICY SOLD: Ironbridge Assembly Plant (company) in Ironbridge covers petty_crime: coverage $289.30, deductible $28.93, premium $0.65/day, insurer Ironbridge Insurance — construction_stall
+- day 54: POLICY SOLD: Ironbridge -to-Power Distribution Works #1 (company) in Ironbridge covers petty_crime: coverage $289.30, deductible $28.93, premium $0.65/day, insurer Ironbridge Insurance — construction_stall
+- day 54: POLICY SOLD: Ironbridge Water Utility (company) in Ironbridge covers petty_crime: coverage $289.30, deductible $28.93, premium $0.65/day, insurer Ironbridge Insurance — construction_stall
+- day 54: POLICY SOLD: Ironbridge Sewage Utility (company) in Ironbridge covers petty_crime: coverage $289.30, deductible $28.93, premium $0.65/day, insurer Ironbridge Insurance — construction_stall
+- day 54: POLICY SOLD: Ironbridge Garbage Utility (company) in Ironbridge covers petty_crime: coverage $289.30, deductible $28.93, premium $0.65/day, insurer Ironbridge Insurance — construction_stall
+- day 54: POLICY SOLD: Ironbridge Telecom (company) in Ironbridge covers petty_crime: coverage $289.30, deductible $28.93, premium $0.65/day, insurer Ironbridge Insurance — construction_stall
+- day 54: POLICY SOLD: Personal Care — Ironbridge — Care Shortage (company) in Ironbridge covers petty_crime: coverage $289.30, deductible $28.93, premium $0.65/day, insurer Ironbridge Insurance — construction_stall
+- day 54: POLICY SOLD: Entertainment — Ironbridge — Leisure Shortage (company) in Ironbridge covers petty_crime: coverage $289.30, deductible $28.93, premium $0.65/day, insurer Ironbridge Insurance — construction_stall
+- day 54: POLICY SOLD: Voss family — Ironbridge (family) in Ironbridge covers petty_crime: coverage $289.30, deductible $28.93, premium $0.65/day, insurer Ironbridge Insurance — construction_stall
+- day 54: POLICY SOLD: Whitfield family — Ironbridge (family) in Ironbridge covers petty_crime: coverage $289.30, deductible $28.93, premium $0.65/day, insurer Ironbridge Insurance — construction_stall
+- day 54: POLICY SOLD: Keller family — Ironbridge (family) in Ironbridge covers petty_crime: coverage $289.30, deductible $28.93, premium $0.65/day, insurer Ironbridge Insurance — construction_stall
+- day 54: POLICY SOLD: Thorne family — Ironbridge (family) in Ironbridge covers petty_crime: coverage $289.30, deductible $28.93, premium $0.65/day, insurer Ironbridge Insurance — construction_stall
+- day 54: POLICY SOLD: Reyes family — Ironbridge (family) in Ironbridge covers petty_crime: coverage $289.30, deductible $28.93, premium $0.65/day, insurer Ironbridge Insurance — construction_stall
+- day 54: POLICY SOLD: Berg family — Ironbridge (family) in Ironbridge covers petty_crime: coverage $289.30, deductible $28.93, premium $0.65/day, insurer Ironbridge Insurance — construction_stall
+- day 54: POLICY SOLD: Halvorsen family — Ironbridge (family) in Ironbridge covers petty_crime: coverage $289.30, deductible $28.93, premium $0.65/day, insurer Ironbridge Insurance — construction_stall
+- day 54: POLICY SOLD: Haddad family — Ironbridge (family) in Ironbridge covers petty_crime: coverage $289.30, deductible $28.93, premium $0.65/day, insurer Ironbridge Insurance — construction_stall
+- day 54: POLICY SOLD: Lakeside Metal-to-Tools Works #1 (company) in Lakeside covers construction_stall: coverage $500.00, deductible $50.00, premium $19.38/day, insurer Lakeside Insurance — construction_stall
+- day 54: POLICY SOLD: Personal Care — Lakeside — Care Shortage (company) in Lakeside covers construction_stall: coverage $500.00, deductible $50.00, premium $19.38/day, insurer Lakeside Insurance — construction_stall
+- day 54: POLICY SOLD: Personal Care — Lakeside — Care Shortage (company) in Lakeside covers contract: coverage $263.58, deductible $26.36, premium $1.92/day, insurer Lakeside Insurance — construction_stall
+- day 54: POLICY SOLD: Lakeside Metal-to-Tools Works #1 (company) in Lakeside covers permit: coverage $500.00, deductible $50.00, premium $17.40/day, insurer Lakeside Insurance — construction_stall
+- day 54: POLICY SOLD: Personal Care — Lakeside — Care Shortage (company) in Lakeside covers permit: coverage $500.00, deductible $50.00, premium $17.40/day, insurer Lakeside Insurance — construction_stall
+- day 54: POLICY SOLD: Lakeside Water Utility (company) in Lakeside covers petty_crime: coverage $271.96, deductible $27.20, premium $1.13/day, insurer Lakeside Insurance — construction_stall
+- day 54: POLICY SOLD: Lakeside Telecom (company) in Lakeside covers petty_crime: coverage $271.96, deductible $27.20, premium $1.13/day, insurer Lakeside Insurance — construction_stall
+- day 54: POLICY SOLD: Personal Care — Lakeside — Care Shortage (company) in Lakeside covers petty_crime: coverage $271.96, deductible $27.20, premium $1.13/day, insurer Lakeside Insurance — construction_stall
+- day 55: policy policy_0546 lapsed: holder Lakeside Timber-to-Lumber Works #2 cannot pay premium $2.14
+- day 55: policy policy_0563 lapsed: holder Lakeside Timber-to-Lumber Works #2 cannot pay premium $1.53
+- day 55: CLAIM PAID: $123.72 to Lakeside Timber-to-Lumber Works #1 for contract loss $150.08 (coverage $263.58, deductible $26.36, holder cash before $487.95 -> $611.67)
+- day 55: CLAIM PAID: $500.00 to Repair Services — Ironbridge — Repair Shortage for white_collar loss $1,640.62 (coverage $500.00, deductible $50.00, holder cash before $334.29 -> $834.29)
+- day 55: CLAIM PAID: $106.75 to Personal Care — Ironbridge — Care Shortage for petty_crime loss $135.68 (coverage $289.30, deductible $28.93, holder cash before $13,759.68 -> $13,866.43)
+- day 55: town-level construction_stall loss in Ironbridge ($825.00, share $33.00): 25 insured holders below deductible, no claim filed for them (logged, not dropped)
+- day 55: CLAIM PAID: $40.00 to Lakeside Housing — Rental for construction_stall loss $450.00 (coverage $500.00, deductible $50.00, holder cash before $17,477.47 -> $17,517.47)
+- day 55: CLAIM PAID: $40.00 to Lakeside General Store for construction_stall loss $450.00 (coverage $500.00, deductible $50.00, holder cash before $593,036.92 -> $593,076.92)
+- day 55: CLAIM PAID: $40.00 to Lakeside -to-Power Distribution Works #1 for construction_stall loss $450.00 (coverage $500.00, deductible $50.00, holder cash before $915.58 -> $955.58)
+- day 55: CLAIM PAID: $40.00 to Lakeside Metal-to-Tools Works #1 for construction_stall loss $450.00 (coverage $500.00, deductible $50.00, holder cash before $516.39 -> $556.39)
+- day 55: CLAIM PAID: $40.00 to Personal Care — Lakeside — Care Shortage for construction_stall loss $450.00 (coverage $500.00, deductible $50.00, holder cash before $1,178.34 -> $1,218.34)
+- day 55: town-level utility_shortfall loss in Ironbridge ($12.00, share $0.26): 46 insured holders below deductible, no claim filed for them (logged, not dropped)
+- day 55: POLICY SOLD: Ironbridge Iron Ore+Coal-to-Metal Works #3 (company) in Ironbridge covers construction_stall: coverage $500.00, deductible $50.00, premium $13.76/day, insurer Ironbridge Insurance — construction_stall
+- day 55: POLICY SOLD: Ironbridge Housing — Rental (company) in Ironbridge covers contract: coverage $500.00, deductible $50.00, premium $3.72/day, insurer Ironbridge Insurance — construction_stall
+- day 55: POLICY SOLD: Ironbridge Steel Supply (company) in Ironbridge covers contract: coverage $500.00, deductible $50.00, premium $3.72/day, insurer Ironbridge Insurance — construction_stall
+- day 55: POLICY SOLD: Ironbridge Housing Works (company) in Ironbridge covers contract: coverage $500.00, deductible $50.00, premium $3.72/day, insurer Ironbridge Insurance — construction_stall
+- day 55: POLICY SOLD: Ironbridge Fastener Works (company) in Ironbridge covers contract: coverage $500.00, deductible $50.00, premium $3.72/day, insurer Ironbridge Insurance — construction_stall
+- day 55: POLICY SOLD: Ironbridge Assembly Plant (company) in Ironbridge covers contract: coverage $500.00, deductible $50.00, premium $3.72/day, insurer Ironbridge Insurance — construction_stall
+- day 55: POLICY SOLD: Ironbridge -to-Power Distribution Works #1 (company) in Ironbridge covers contract: coverage $500.00, deductible $50.00, premium $3.72/day, insurer Ironbridge Insurance — construction_stall
+- day 55: POLICY SOLD: Ironbridge Water Utility (company) in Ironbridge covers contract: coverage $500.00, deductible $50.00, premium $3.72/day, insurer Ironbridge Insurance — construction_stall
+- day 55: POLICY SOLD: Ironbridge Sewage Utility (company) in Ironbridge covers contract: coverage $500.00, deductible $50.00, premium $3.72/day, insurer Ironbridge Insurance — construction_stall
+- day 55: POLICY SOLD: Ironbridge Garbage Utility (company) in Ironbridge covers contract: coverage $500.00, deductible $50.00, premium $3.72/day, insurer Ironbridge Insurance — construction_stall
+- day 55: POLICY SOLD: Ironbridge Telecom (company) in Ironbridge covers contract: coverage $500.00, deductible $50.00, premium $3.72/day, insurer Ironbridge Insurance — construction_stall
+- day 55: POLICY SOLD: Personal Care — Ironbridge — Care Shortage (company) in Ironbridge covers contract: coverage $500.00, deductible $50.00, premium $3.72/day, insurer Ironbridge Insurance — construction_stall
+- day 55: POLICY SOLD: Entertainment — Ironbridge — Leisure Shortage (company) in Ironbridge covers contract: coverage $500.00, deductible $50.00, premium $3.72/day, insurer Ironbridge Insurance — construction_stall
+- day 55: POLICY SOLD: Whitfield family — Ironbridge (family) in Ironbridge covers contract: coverage $500.00, deductible $50.00, premium $3.72/day, insurer Ironbridge Insurance — construction_stall
+- day 55: POLICY SOLD: Reyes family — Ironbridge (family) in Ironbridge covers contract: coverage $500.00, deductible $50.00, premium $3.72/day, insurer Ironbridge Insurance — construction_stall
+- day 55: POLICY SOLD: Halvorsen family — Ironbridge (family) in Ironbridge covers contract: coverage $500.00, deductible $50.00, premium $3.72/day, insurer Ironbridge Insurance — construction_stall
+- day 55: POLICY SOLD: Lakeside Timber-to-Lumber Works #1 (company) in Lakeside covers construction_stall: coverage $500.00, deductible $50.00, premium $19.79/day, insurer Lakeside Insurance — construction_stall
+- day 55: POLICY SOLD: Lakeside Water Utility (company) in Lakeside covers contract: coverage $268.15, deductible $26.81, premium $2.23/day, insurer Lakeside Insurance — construction_stall
+- day 55: POLICY SOLD: Lakeside Telecom (company) in Lakeside covers contract: coverage $268.15, deductible $26.81, premium $2.23/day, insurer Lakeside Insurance — construction_stall
+- day 55: POLICY SOLD: Lakeside Sewage Utility (company) in Lakeside covers petty_crime: coverage $256.51, deductible $25.65, premium $0.80/day, insurer Lakeside Insurance — construction_stall
+- day 55: POLICY SOLD: Lakeside Garbage Utility (company) in Lakeside covers petty_crime: coverage $256.51, deductible $25.65, premium $0.80/day, insurer Lakeside Insurance — construction_stall
+- day 56: CLAIM PAID: $116.67 to Lakeside Housing — Rental for permit loss $1,000.00 (coverage $500.00, deductible $50.00, holder cash before $17,880.19 -> $17,996.86)
+- day 56: CLAIM PAID: $116.67 to Lakeside General Store for permit loss $1,000.00 (coverage $500.00, deductible $50.00, holder cash before $594,692.54 -> $594,809.21)
+- day 56: CLAIM PAID: $116.67 to Lakeside Timber-to-Lumber Works #1 for permit loss $1,000.00 (coverage $500.00, deductible $50.00, holder cash before $568.88 -> $685.55)
+- day 56: CLAIM DENIED: $116.67 for permit loss (insurer Lakeside Insurance — construction_stall cash $36.71 short)
+- day 56: CLAIM DENIED: $116.67 for permit loss (insurer Lakeside Insurance — construction_stall cash $36.71 short)
+- day 56: CLAIM DENIED: $116.67 for permit loss (insurer Lakeside Insurance — construction_stall cash $36.71 short)
+- day 56: town-level construction_stall loss in Ironbridge ($850.00, share $36.96): 23 insured holders below deductible, no claim filed for them (logged, not dropped)
+- day 56: CLAIM PAID: $25.00 to Lakeside Housing — Rental for construction_stall loss $450.00 (coverage $500.00, deductible $50.00, holder cash before $17,996.86 -> $18,021.86)
+- day 56: CLAIM DENIED: $25.00 for construction_stall loss (insurer Lakeside Insurance — construction_stall cash $11.71 short)
+- day 56: CLAIM DENIED: $25.00 for construction_stall loss (insurer Lakeside Insurance — construction_stall cash $11.71 short)
+- day 56: CLAIM DENIED: $25.00 for construction_stall loss (insurer Lakeside Insurance — construction_stall cash $11.71 short)
+- day 56: CLAIM DENIED: $25.00 for construction_stall loss (insurer Lakeside Insurance — construction_stall cash $11.71 short)
+- day 56: CLAIM DENIED: $25.00 for construction_stall loss (insurer Lakeside Insurance — construction_stall cash $11.71 short)
+- day 56: town-level utility_shortfall loss in Ironbridge ($12.00, share $0.26): 46 insured holders below deductible, no claim filed for them (logged, not dropped)
+- day 56: POLICY SOLD: Ironbridge Water Utility (company) in Ironbridge covers construction_stall: coverage $500.00, deductible $50.00, premium $14.03/day, insurer Ironbridge Insurance — construction_stall
+- day 56: POLICY SOLD: Ironbridge Telecom (company) in Ironbridge covers construction_stall: coverage $500.00, deductible $50.00, premium $14.03/day, insurer Ironbridge Insurance — construction_stall
+- day 56: POLICY SOLD: Repair Services — Ironbridge — Repair Shortage (company) in Ironbridge covers construction_stall: coverage $500.00, deductible $50.00, premium $14.03/day, insurer Ironbridge Insurance — construction_stall
+- day 56: POLICY SOLD: Professional Services — Ironbridge — Bookkeeping Shortage (company) in Ironbridge covers construction_stall: coverage $500.00, deductible $50.00, premium $14.03/day, insurer Ironbridge Insurance — construction_stall
+- day 56: POLICY SOLD: Repair Services — Ironbridge — Repair Shortage (company) in Ironbridge covers contract: coverage $500.00, deductible $50.00, premium $3.72/day, insurer Ironbridge Insurance — construction_stall
+- day 56: POLICY SOLD: Keller family — Ironbridge (family) in Ironbridge covers contract: coverage $500.00, deductible $50.00, premium $3.72/day, insurer Ironbridge Insurance — construction_stall
+- day 56: POLICY SOLD: Berg family — Ironbridge (family) in Ironbridge covers contract: coverage $500.00, deductible $50.00, premium $3.72/day, insurer Ironbridge Insurance — construction_stall
+- day 56: POLICY SOLD: Haddad family — Ironbridge (family) in Ironbridge covers contract: coverage $500.00, deductible $50.00, premium $3.72/day, insurer Ironbridge Insurance — construction_stall
+- day 56: POLICY SOLD: Ironbridge Waste Hauling (company) in Ironbridge covers enterprise_closure: coverage $300.00, deductible $30.00, premium $0.78/day, insurer Ironbridge Insurance — construction_stall
+- day 56: POLICY SOLD: Repair Services — Ironbridge — Repair Shortage (company) in Ironbridge covers petty_crime: coverage $286.73, deductible $28.67, premium $0.75/day, insurer Ironbridge Insurance — construction_stall
+- day 56: POLICY SOLD: Ironbridge Waste Hauling (company) in Ironbridge covers petty_crime: coverage $286.73, deductible $28.67, premium $0.75/day, insurer Ironbridge Insurance — construction_stall
+- day 56: POLICY SOLD: Ironbridge Waste Hauling (company) in Ironbridge covers utility_shortfall: coverage $100.00, deductible $10.00, premium $0.18/day, insurer Ironbridge Insurance — construction_stall
+- day 56: POLICY SOLD: Marsh family — Ironbridge (family) in Ironbridge covers white_collar: coverage $500.00, deductible $50.00, premium $18.27/day, insurer Ironbridge Insurance — construction_stall
+- day 56: POLICY SOLD: Entertainment — Lakeside — Leisure Shortage (company) in Lakeside covers construction_stall: coverage $500.00, deductible $50.00, premium $19.25/day, insurer Lakeside Insurance — construction_stall
+- day 56: POLICY SOLD: Entertainment — Lakeside — Leisure Shortage (company) in Lakeside covers contract: coverage $268.15, deductible $26.81, premium $2.13/day, insurer Lakeside Insurance — construction_stall
+- day 56: POLICY SOLD: Entertainment — Lakeside — Leisure Shortage (company) in Lakeside covers permit: coverage $500.00, deductible $50.00, premium $18.55/day, insurer Lakeside Insurance — construction_stall
+- day 56: POLICY SOLD: Lakeside Waste Hauling (company) in Lakeside covers petty_crime: coverage $256.51, deductible $25.65, premium $0.76/day, insurer Lakeside Insurance — construction_stall
+- day 56: POLICY SOLD: Entertainment — Lakeside — Leisure Shortage (company) in Lakeside covers petty_crime: coverage $256.51, deductible $25.65, premium $0.76/day, insurer Lakeside Insurance — construction_stall
+- day 57: insurer operating in Harrowfield: Harrowfield Insurance — construction_stall (cause construction_stall, staff 5, seed $300.00)
+- day 57: CLAIM PAID: $450.00 to Ironbridge -to-Power Distribution Works #1 for contract loss $500.00 (coverage $500.00, deductible $50.00, holder cash before $2,584.09 -> $3,034.09)
+- day 57: town-level construction_stall loss in Ironbridge ($900.00, share $33.33): 27 insured holders below deductible, no claim filed for them (logged, not dropped)
+- day 57: CLAIM PAID: $17.86 to Lakeside Housing — Rental for construction_stall loss $475.00 (coverage $500.00, deductible $50.00, holder cash before $18,349.40 -> $18,367.25)
+- day 57: CLAIM PAID: $17.86 to Lakeside General Store for construction_stall loss $475.00 (coverage $500.00, deductible $50.00, holder cash before $596,706.04 -> $596,723.89)
+- day 57: CLAIM PAID: $17.86 to Lakeside -to-Power Distribution Works #1 for construction_stall loss $475.00 (coverage $500.00, deductible $50.00, holder cash before $851.56 -> $869.42)
+- day 57: CLAIM PAID: $17.86 to Lakeside Metal-to-Tools Works #1 for construction_stall loss $475.00 (coverage $500.00, deductible $50.00, holder cash before $699.69 -> $717.55)
+- day 57: CLAIM PAID: $17.86 to Personal Care — Lakeside — Care Shortage for construction_stall loss $475.00 (coverage $500.00, deductible $50.00, holder cash before $2,737.86 -> $2,755.72)
+- day 57: CLAIM PAID: $17.86 to Lakeside Timber-to-Lumber Works #1 for construction_stall loss $475.00 (coverage $500.00, deductible $50.00, holder cash before $642.76 -> $660.62)
+- day 57: CLAIM PAID: $17.86 to Entertainment — Lakeside — Leisure Shortage for construction_stall loss $475.00 (coverage $500.00, deductible $50.00, holder cash before $667.94 -> $685.80)
+- day 57: town-level utility_shortfall loss in Ironbridge ($12.00, share $0.26): 47 insured holders below deductible, no claim filed for them (logged, not dropped)
+- day 57: POLICY SOLD: Ironbridge Timber-to-Lumber Works #1 (company) in Ironbridge covers contract: coverage $500.00, deductible $50.00, premium $4.09/day, insurer Ironbridge Insurance — construction_stall
+- day 57: POLICY SOLD: Ironbridge Waste Hauling (company) in Ironbridge covers enterprise_closure: coverage $300.00, deductible $30.00, premium $0.78/day, insurer Ironbridge Insurance — construction_stall
+- day 57: POLICY SOLD: Ironbridge Timber-to-Lumber Works #1 (company) in Ironbridge covers petty_crime: coverage $286.73, deductible $28.67, premium $0.75/day, insurer Ironbridge Insurance — construction_stall
+- day 57: POLICY SOLD: Ironbridge Waste Hauling (company) in Ironbridge covers petty_crime: coverage $286.73, deductible $28.67, premium $0.75/day, insurer Ironbridge Insurance — construction_stall
+- day 57: POLICY SOLD: Ironbridge Waste Hauling (company) in Ironbridge covers utility_shortfall: coverage $100.00, deductible $10.00, premium $0.19/day, insurer Ironbridge Insurance — construction_stall
+- day 57: POLICY SOLD: Professional Services — Ironbridge — Bookkeeping Shortage (company) in Ironbridge covers white_collar: coverage $500.00, deductible $50.00, premium $18.27/day, insurer Ironbridge Insurance — construction_stall
+- day 57: POLICY SOLD: Repair Services — Lakeside — Repair Shortage (company) in Lakeside covers construction_stall: coverage $500.00, deductible $50.00, premium $18.80/day, insurer Lakeside Insurance — construction_stall
+- day 57: POLICY SOLD: Lakeside Sewage Utility (company) in Lakeside covers contract: coverage $268.15, deductible $26.81, premium $2.03/day, insurer Lakeside Insurance — construction_stall
+- day 57: POLICY SOLD: Repair Services — Lakeside — Repair Shortage (company) in Lakeside covers contract: coverage $268.15, deductible $26.81, premium $2.03/day, insurer Lakeside Insurance — construction_stall
+- day 57: POLICY SOLD: Repair Services — Lakeside — Repair Shortage (company) in Lakeside covers permit: coverage $500.00, deductible $50.00, premium $17.71/day, insurer Lakeside Insurance — construction_stall
+- day 57: POLICY SOLD: Harrowfield Housing — Rental (company) in Harrowfield covers construction_stall: coverage $500.00, deductible $50.00, premium $9.01/day, insurer Harrowfield Insurance — construction_stall
+- day 57: POLICY SOLD: Harrowfield Timber-to-Lumber Works #1 (company) in Harrowfield covers construction_stall: coverage $500.00, deductible $50.00, premium $9.01/day, insurer Harrowfield Insurance — construction_stall
+- day 57: POLICY SOLD: Harrowfield Metal-to-Tools Works #1 (company) in Harrowfield covers construction_stall: coverage $500.00, deductible $50.00, premium $9.01/day, insurer Harrowfield Insurance — construction_stall
+- day 57: POLICY SOLD: Harrowfield Metal-to-Tools Works #2 (company) in Harrowfield covers construction_stall: coverage $500.00, deductible $50.00, premium $9.01/day, insurer Harrowfield Insurance — construction_stall
+- day 57: POLICY SOLD: Harrowfield Herbs-to-Medicine Works #1 (company) in Harrowfield covers construction_stall: coverage $500.00, deductible $50.00, premium $9.01/day, insurer Harrowfield Insurance — construction_stall
+- day 57: POLICY SOLD: Harrowfield Metal-to-Tools Works #3 (company) in Harrowfield covers construction_stall: coverage $500.00, deductible $50.00, premium $9.01/day, insurer Harrowfield Insurance — construction_stall
+- day 57: POLICY SOLD: Meals — Harrowfield — Meal Shortage (company) in Harrowfield covers construction_stall: coverage $500.00, deductible $50.00, premium $9.01/day, insurer Harrowfield Insurance — construction_stall
+- day 57: POLICY SOLD: Personal Care — Harrowfield — Care Shortage (company) in Harrowfield covers construction_stall: coverage $500.00, deductible $50.00, premium $9.01/day, insurer Harrowfield Insurance — construction_stall
+- day 57: POLICY SOLD: Harrowfield Housing — Rental (company) in Harrowfield covers contract: coverage $500.00, deductible $50.00, premium $1.96/day, insurer Harrowfield Insurance — construction_stall
+- day 57: POLICY SOLD: Harrowfield Timber-to-Lumber Works #1 (company) in Harrowfield covers contract: coverage $500.00, deductible $50.00, premium $1.96/day, insurer Harrowfield Insurance — construction_stall
+- day 57: POLICY SOLD: Harrowfield Waste Hauling (company) in Harrowfield covers contract: coverage $500.00, deductible $50.00, premium $1.96/day, insurer Harrowfield Insurance — construction_stall
+- day 57: POLICY SOLD: Harrowfield Timber-to-Lumber Works #2 (company) in Harrowfield covers contract: coverage $500.00, deductible $50.00, premium $1.96/day, insurer Harrowfield Insurance — construction_stall
+- day 57: POLICY SOLD: Harrowfield Timber-to-Lumber Works #4 (company) in Harrowfield covers contract: coverage $500.00, deductible $50.00, premium $1.96/day, insurer Harrowfield Insurance — construction_stall
+- day 57: POLICY SOLD: Harrowfield Metal-to-Tools Works #1 (company) in Harrowfield covers contract: coverage $500.00, deductible $50.00, premium $1.96/day, insurer Harrowfield Insurance — construction_stall
+- day 57: POLICY SOLD: Harrowfield Lumber+Metal-to-Housing Material Works #1 (company) in Harrowfield covers contract: coverage $500.00, deductible $50.00, premium $1.96/day, insurer Harrowfield Insurance — construction_stall
+- day 57: POLICY SOLD: Harrowfield Metal-to-Tools Works #2 (company) in Harrowfield covers contract: coverage $500.00, deductible $50.00, premium $1.96/day, insurer Harrowfield Insurance — construction_stall
+- day 57: POLICY SOLD: Harrowfield Herbs-to-Medicine Works #1 (company) in Harrowfield covers contract: coverage $500.00, deductible $50.00, premium $1.96/day, insurer Harrowfield Insurance — construction_stall
+- day 57: POLICY SOLD: Harrowfield Lumber+Metal-to-Housing Material Works #2 (company) in Harrowfield covers contract: coverage $500.00, deductible $50.00, premium $1.96/day, insurer Harrowfield Insurance — construction_stall
+- day 57: POLICY SOLD: Harrowfield Herbs-to-Medicine Works #2 (company) in Harrowfield covers contract: coverage $500.00, deductible $50.00, premium $1.96/day, insurer Harrowfield Insurance — construction_stall
+- day 57: POLICY SOLD: Harrowfield Herbs-to-Medicine Works #3 (company) in Harrowfield covers contract: coverage $500.00, deductible $50.00, premium $1.96/day, insurer Harrowfield Insurance — construction_stall
+- day 57: POLICY SOLD: Harrowfield Metal-to-Tools Works #3 (company) in Harrowfield covers contract: coverage $500.00, deductible $50.00, premium $1.96/day, insurer Harrowfield Insurance — construction_stall
+- day 57: POLICY SOLD: Harrowfield Fibre-to-Cloth Works #1 (company) in Harrowfield covers contract: coverage $500.00, deductible $50.00, premium $1.96/day, insurer Harrowfield Insurance — construction_stall
+- day 57: POLICY SOLD: Meals — Harrowfield — Meal Shortage (company) in Harrowfield covers contract: coverage $500.00, deductible $50.00, premium $1.96/day, insurer Harrowfield Insurance — construction_stall
+- day 57: POLICY SOLD: Harrowfield Grain-to-Food Works #1 (company) in Harrowfield covers contract: coverage $500.00, deductible $50.00, premium $1.96/day, insurer Harrowfield Insurance — construction_stall
+- day 57: POLICY SOLD: Harrowfield Fibre-to-Cloth Works #2 (company) in Harrowfield covers contract: coverage $500.00, deductible $50.00, premium $1.96/day, insurer Harrowfield Insurance — construction_stall
+- day 57: POLICY SOLD: Harrowfield Fibre-to-Cloth Works #3 (company) in Harrowfield covers contract: coverage $500.00, deductible $50.00, premium $1.96/day, insurer Harrowfield Insurance — construction_stall
+- day 57: POLICY SOLD: Personal Care — Harrowfield — Care Shortage (company) in Harrowfield covers contract: coverage $500.00, deductible $50.00, premium $1.96/day, insurer Harrowfield Insurance — construction_stall
+- day 57: POLICY SOLD: Ortiz family — Harrowfield (family) in Harrowfield covers contract: coverage $500.00, deductible $50.00, premium $1.96/day, insurer Harrowfield Insurance — construction_stall
+- day 57: POLICY SOLD: Fernandez family — Harrowfield (family) in Harrowfield covers contract: coverage $500.00, deductible $50.00, premium $1.96/day, insurer Harrowfield Insurance — construction_stall
+- day 57: POLICY SOLD: Adler family — Harrowfield (family) in Harrowfield covers contract: coverage $500.00, deductible $50.00, premium $1.96/day, insurer Harrowfield Insurance — construction_stall
+- day 57: POLICY SOLD: Harrowfield Housing — Rental (company) in Harrowfield covers permit: coverage $500.00, deductible $50.00, premium $24.19/day, insurer Harrowfield Insurance — construction_stall
+- day 57: POLICY SOLD: Harrowfield Timber-to-Lumber Works #1 (company) in Harrowfield covers permit: coverage $500.00, deductible $50.00, premium $24.19/day, insurer Harrowfield Insurance — construction_stall
+- day 57: POLICY SOLD: Harrowfield Metal-to-Tools Works #1 (company) in Harrowfield covers permit: coverage $500.00, deductible $50.00, premium $24.19/day, insurer Harrowfield Insurance — construction_stall
+- day 57: POLICY SOLD: Meals — Harrowfield — Meal Shortage (company) in Harrowfield covers permit: coverage $500.00, deductible $50.00, premium $24.19/day, insurer Harrowfield Insurance — construction_stall
+- day 57: POLICY SOLD: Harrowfield Housing — Rental (company) in Harrowfield covers petty_crime: coverage $211.55, deductible $21.15, premium $0.43/day, insurer Harrowfield Insurance — construction_stall
+- day 57: POLICY SOLD: Harrowfield Timber-to-Lumber Works #1 (company) in Harrowfield covers petty_crime: coverage $211.55, deductible $21.15, premium $0.43/day, insurer Harrowfield Insurance — construction_stall
+- day 57: POLICY SOLD: Harrowfield Waste Hauling (company) in Harrowfield covers petty_crime: coverage $211.55, deductible $21.15, premium $0.43/day, insurer Harrowfield Insurance — construction_stall
+- day 57: POLICY SOLD: Harrowfield Timber-to-Lumber Works #2 (company) in Harrowfield covers petty_crime: coverage $211.55, deductible $21.15, premium $0.43/day, insurer Harrowfield Insurance — construction_stall
+- day 57: POLICY SOLD: Harrowfield Timber-to-Lumber Works #4 (company) in Harrowfield covers petty_crime: coverage $211.55, deductible $21.15, premium $0.43/day, insurer Harrowfield Insurance — construction_stall
+- day 57: POLICY SOLD: Harrowfield Metal-to-Tools Works #1 (company) in Harrowfield covers petty_crime: coverage $211.55, deductible $21.15, premium $0.43/day, insurer Harrowfield Insurance — construction_stall
+- day 57: POLICY SOLD: Harrowfield Lumber+Metal-to-Housing Material Works #1 (company) in Harrowfield covers petty_crime: coverage $211.55, deductible $21.15, premium $0.43/day, insurer Harrowfield Insurance — construction_stall
+- day 57: POLICY SOLD: Harrowfield Metal-to-Tools Works #2 (company) in Harrowfield covers petty_crime: coverage $211.55, deductible $21.15, premium $0.43/day, insurer Harrowfield Insurance — construction_stall
+- day 57: POLICY SOLD: Harrowfield Waste Hauling (company) in Harrowfield covers petty_crime: coverage $211.55, deductible $21.15, premium $0.43/day, insurer Harrowfield Insurance — construction_stall
+- day 57: POLICY SOLD: Harrowfield Herbs-to-Medicine Works #1 (company) in Harrowfield covers petty_crime: coverage $211.55, deductible $21.15, premium $0.43/day, insurer Harrowfield Insurance — construction_stall
+- day 57: POLICY SOLD: Harrowfield Lumber+Metal-to-Housing Material Works #2 (company) in Harrowfield covers petty_crime: coverage $211.55, deductible $21.15, premium $0.43/day, insurer Harrowfield Insurance — construction_stall
+- day 57: POLICY SOLD: Harrowfield Herbs-to-Medicine Works #2 (company) in Harrowfield covers petty_crime: coverage $211.55, deductible $21.15, premium $0.43/day, insurer Harrowfield Insurance — construction_stall
+- day 57: POLICY SOLD: Harrowfield Herbs-to-Medicine Works #3 (company) in Harrowfield covers petty_crime: coverage $211.55, deductible $21.15, premium $0.43/day, insurer Harrowfield Insurance — construction_stall
+- day 57: POLICY SOLD: Harrowfield Metal-to-Tools Works #3 (company) in Harrowfield covers petty_crime: coverage $211.55, deductible $21.15, premium $0.43/day, insurer Harrowfield Insurance — construction_stall
+- day 57: POLICY SOLD: Harrowfield Lumber+Metal-to-Housing Material Works #3 (company) in Harrowfield covers petty_crime: coverage $211.55, deductible $21.15, premium $0.43/day, insurer Harrowfield Insurance — construction_stall
+- day 57: POLICY SOLD: Harrowfield Fibre-to-Cloth Works #1 (company) in Harrowfield covers petty_crime: coverage $211.55, deductible $21.15, premium $0.43/day, insurer Harrowfield Insurance — construction_stall
+- day 57: POLICY SOLD: Meals — Harrowfield — Meal Shortage (company) in Harrowfield covers petty_crime: coverage $211.55, deductible $21.15, premium $0.43/day, insurer Harrowfield Insurance — construction_stall
+- day 57: POLICY SOLD: Harrowfield Grain-to-Food Works #1 (company) in Harrowfield covers petty_crime: coverage $211.55, deductible $21.15, premium $0.43/day, insurer Harrowfield Insurance — construction_stall
+- day 57: POLICY SOLD: Harrowfield Grain-to-Food Works #2 (company) in Harrowfield covers petty_crime: coverage $211.55, deductible $21.15, premium $0.43/day, insurer Harrowfield Insurance — construction_stall
+- day 57: POLICY SOLD: Harrowfield Fibre-to-Cloth Works #2 (company) in Harrowfield covers petty_crime: coverage $211.55, deductible $21.15, premium $0.43/day, insurer Harrowfield Insurance — construction_stall
+- day 57: POLICY SOLD: Harrowfield Grain-to-Food Works #3 (company) in Harrowfield covers petty_crime: coverage $211.55, deductible $21.15, premium $0.43/day, insurer Harrowfield Insurance — construction_stall
+- day 57: POLICY SOLD: Harrowfield Fibre-to-Cloth Works #3 (company) in Harrowfield covers petty_crime: coverage $211.55, deductible $21.15, premium $0.43/day, insurer Harrowfield Insurance — construction_stall
+- day 57: POLICY SOLD: Personal Care — Harrowfield — Care Shortage (company) in Harrowfield covers petty_crime: coverage $211.55, deductible $21.15, premium $0.43/day, insurer Harrowfield Insurance — construction_stall
+- day 57: POLICY SOLD: Ortiz family — Harrowfield (family) in Harrowfield covers petty_crime: coverage $211.55, deductible $21.15, premium $0.43/day, insurer Harrowfield Insurance — construction_stall
+- day 57: POLICY SOLD: Fernandez family — Harrowfield (family) in Harrowfield covers petty_crime: coverage $211.55, deductible $21.15, premium $0.43/day, insurer Harrowfield Insurance — construction_stall
+- day 57: POLICY SOLD: Adler family — Harrowfield (family) in Harrowfield covers petty_crime: coverage $211.55, deductible $21.15, premium $0.43/day, insurer Harrowfield Insurance — construction_stall
+- day 58: CLAIM PAID: $223.64 to Lakeside -to-Power Distribution Works #1 for contract loss $250.00 (coverage $263.58, deductible $26.36, holder cash before $1,001.77 -> $1,225.41)
+- day 58: CLAIM PAID: $200.00 to Harrowfield Timber-to-Lumber Works #4 for contract loss $250.00 (coverage $500.00, deductible $50.00, holder cash before $390.12 -> $590.12)
+- day 58: CLAIM PAID: $118.75 to Lakeside Housing — Rental for permit loss $1,350.00 (coverage $500.00, deductible $50.00, holder cash before $18,724.17 -> $18,842.92)
+- day 58: CLAIM PAID: $118.75 to Lakeside General Store for permit loss $1,350.00 (coverage $500.00, deductible $50.00, holder cash before $598,608.00 -> $598,726.75)
+- day 58: CLAIM DENIED: $118.75 for permit loss (insurer Lakeside Insurance — construction_stall cash $107.26 short)
+- day 58: CLAIM DENIED: $118.75 for permit loss (insurer Lakeside Insurance — construction_stall cash $107.26 short)
+- day 58: CLAIM DENIED: $118.75 for permit loss (insurer Lakeside Insurance — construction_stall cash $107.26 short)
+- day 58: CLAIM DENIED: $118.75 for permit loss (insurer Lakeside Insurance — construction_stall cash $107.26 short)
+- day 58: CLAIM DENIED: $118.75 for permit loss (insurer Lakeside Insurance — construction_stall cash $107.26 short)
+- day 58: CLAIM DENIED: $118.75 for permit loss (insurer Lakeside Insurance — construction_stall cash $107.26 short)
+- day 58: CLAIM PAID: $75.00 to Lakeside Housing — Rental for permit loss $1,000.00 (coverage $500.00, deductible $50.00, holder cash before $18,842.92 -> $18,917.92)
+- day 58: CLAIM DENIED: $75.00 for permit loss (insurer Lakeside Insurance — construction_stall cash $32.26 short)
+- day 58: CLAIM DENIED: $75.00 for permit loss (insurer Lakeside Insurance — construction_stall cash $32.26 short)
+- day 58: CLAIM DENIED: $75.00 for permit loss (insurer Lakeside Insurance — construction_stall cash $32.26 short)
+- day 58: CLAIM DENIED: $75.00 for permit loss (insurer Lakeside Insurance — construction_stall cash $32.26 short)
+- day 58: CLAIM DENIED: $75.00 for permit loss (insurer Lakeside Insurance — construction_stall cash $32.26 short)
+- day 58: CLAIM DENIED: $75.00 for permit loss (insurer Lakeside Insurance — construction_stall cash $32.26 short)
+- day 58: CLAIM DENIED: $75.00 for permit loss (insurer Lakeside Insurance — construction_stall cash $32.26 short)
+- day 58: CLAIM DENIED: $75.00 for permit loss (insurer Lakeside Insurance — construction_stall cash $32.26 short)
+- day 58: CLAIM DENIED: $75.00 for permit loss (insurer Lakeside Insurance — construction_stall cash $32.26 short)
+- day 58: CLAIM DENIED: $75.00 for permit loss (insurer Lakeside Insurance — construction_stall cash $32.26 short)
+- day 58: CLAIM DENIED: $75.00 for permit loss (insurer Lakeside Insurance — construction_stall cash $32.26 short)
+- day 58: CLAIM DENIED: $75.00 for permit loss (insurer Lakeside Insurance — construction_stall cash $32.26 short)
+- day 58: CLAIM DENIED: $75.00 for permit loss (insurer Lakeside Insurance — construction_stall cash $32.26 short)
+- day 58: CLAIM DENIED: $75.00 for permit loss (insurer Lakeside Insurance — construction_stall cash $32.26 short)
+- day 58: CLAIM DENIED: $75.00 for permit loss (insurer Lakeside Insurance — construction_stall cash $32.26 short)
+- day 58: CLAIM DENIED: $75.00 for permit loss (insurer Lakeside Insurance — construction_stall cash $32.26 short)
+- day 58: CLAIM DENIED: $75.00 for permit loss (insurer Lakeside Insurance — construction_stall cash $32.26 short)
+- day 58: CLAIM DENIED: $75.00 for permit loss (insurer Lakeside Insurance — construction_stall cash $32.26 short)
+- day 58: CLAIM DENIED: $75.00 for permit loss (insurer Lakeside Insurance — construction_stall cash $32.26 short)
+- day 58: CLAIM DENIED: $75.00 for permit loss (insurer Lakeside Insurance — construction_stall cash $32.26 short)
+- day 58: CLAIM DENIED: $75.00 for permit loss (insurer Lakeside Insurance — construction_stall cash $32.26 short)
+- day 58: CLAIM DENIED: $75.00 for permit loss (insurer Lakeside Insurance — construction_stall cash $32.26 short)
+- day 58: CLAIM DENIED: $75.00 for permit loss (insurer Lakeside Insurance — construction_stall cash $32.26 short)
+- day 58: CLAIM DENIED: $118.75 for permit loss (insurer Lakeside Insurance — construction_stall cash $32.26 short)
+- day 58: CLAIM DENIED: $118.75 for permit loss (insurer Lakeside Insurance — construction_stall cash $32.26 short)
+- day 58: CLAIM DENIED: $118.75 for permit loss (insurer Lakeside Insurance — construction_stall cash $32.26 short)
+- day 58: CLAIM DENIED: $118.75 for permit loss (insurer Lakeside Insurance — construction_stall cash $32.26 short)
+- day 58: CLAIM DENIED: $118.75 for permit loss (insurer Lakeside Insurance — construction_stall cash $32.26 short)
+- day 58: CLAIM DENIED: $118.75 for permit loss (insurer Lakeside Insurance — construction_stall cash $32.26 short)
+- day 58: CLAIM DENIED: $118.75 for permit loss (insurer Lakeside Insurance — construction_stall cash $32.26 short)
+- day 58: CLAIM DENIED: $118.75 for permit loss (insurer Lakeside Insurance — construction_stall cash $32.26 short)
+- day 58: town-level construction_stall loss in Ironbridge ($550.00, share $20.37): 27 insured holders below deductible, no claim filed for them (logged, not dropped)
+- day 58: town-level utility_shortfall loss in Ironbridge ($13.00, share $0.27): 48 insured holders below deductible, no claim filed for them (logged, not dropped)
+- day 58: POLICY SOLD: Ironbridge Iron Ore+Coal-to-Metal Works #5 (company) in Ironbridge covers construction_stall: coverage $500.00, deductible $50.00, premium $14.02/day, insurer Ironbridge Insurance — construction_stall
+- day 58: POLICY SOLD: Ironbridge Iron Ore+Coal-to-Metal Works #4 (company) in Ironbridge covers construction_stall: coverage $500.00, deductible $50.00, premium $14.02/day, insurer Ironbridge Insurance — construction_stall
+- day 58: POLICY SOLD: Ironbridge Timber-to-Lumber Works #2 (company) in Ironbridge covers contract: coverage $500.00, deductible $50.00, premium $4.02/day, insurer Ironbridge Insurance — construction_stall
+- day 58: POLICY SOLD: Ironbridge Timber-to-Lumber Works #2 (company) in Ironbridge covers petty_crime: coverage $286.73, deductible $28.67, premium $0.73/day, insurer Ironbridge Insurance — construction_stall
+- day 58: POLICY SOLD: Lakeside Waste Hauling (company) in Lakeside covers contract: coverage $293.91, deductible $29.39, premium $2.30/day, insurer Lakeside Insurance — construction_stall
+- day 58: POLICY SOLD: Lakeside Metal-to-Tools Works #2 (company) in Lakeside covers contract: coverage $293.91, deductible $29.39, premium $2.30/day, insurer Lakeside Insurance — construction_stall
+- day 58: POLICY SOLD: Harrowfield Timber-to-Lumber Works #4 (company) in Harrowfield covers construction_stall: coverage $500.00, deductible $50.00, premium $8.67/day, insurer Harrowfield Insurance — construction_stall
+- day 58: POLICY SOLD: Harrowfield Herbs-to-Medicine Works #2 (company) in Harrowfield covers construction_stall: coverage $500.00, deductible $50.00, premium $8.67/day, insurer Harrowfield Insurance — construction_stall
+- day 58: POLICY SOLD: Harrowfield Fibre-to-Cloth Works #1 (company) in Harrowfield covers construction_stall: coverage $500.00, deductible $50.00, premium $8.67/day, insurer Harrowfield Insurance — construction_stall
+- day 58: POLICY SOLD: Harrowfield Fibre-to-Cloth Works #2 (company) in Harrowfield covers construction_stall: coverage $500.00, deductible $50.00, premium $8.67/day, insurer Harrowfield Insurance — construction_stall
+- day 58: POLICY SOLD: Harrowfield Fibre-to-Cloth Works #3 (company) in Harrowfield covers construction_stall: coverage $500.00, deductible $50.00, premium $8.67/day, insurer Harrowfield Insurance — construction_stall
+- day 58: POLICY SOLD: Harrowfield Lumber+Metal-to-Housing Material Works #3 (company) in Harrowfield covers contract: coverage $500.00, deductible $50.00, premium $2.30/day, insurer Harrowfield Insurance — construction_stall
+- day 58: POLICY SOLD: Harrowfield Grain-to-Food Works #2 (company) in Harrowfield covers contract: coverage $500.00, deductible $50.00, premium $2.30/day, insurer Harrowfield Insurance — construction_stall
+- day 58: POLICY SOLD: Harrowfield Grain-to-Food Works #3 (company) in Harrowfield covers contract: coverage $500.00, deductible $50.00, premium $2.30/day, insurer Harrowfield Insurance — construction_stall
+- day 58: POLICY SOLD: Harrowfield Timber-to-Lumber Works #4 (company) in Harrowfield covers permit: coverage $500.00, deductible $50.00, premium $24.19/day, insurer Harrowfield Insurance — construction_stall
+- day 58: POLICY SOLD: Harrowfield Metal-to-Tools Works #2 (company) in Harrowfield covers permit: coverage $500.00, deductible $50.00, premium $24.19/day, insurer Harrowfield Insurance — construction_stall
+- day 58: POLICY SOLD: Personal Care — Harrowfield — Care Shortage (company) in Harrowfield covers permit: coverage $500.00, deductible $50.00, premium $24.19/day, insurer Harrowfield Insurance — construction_stall
+- day 58: POLICY SOLD: Harrowfield Water Utility (company) in Harrowfield covers petty_crime: coverage $211.55, deductible $21.15, premium $0.43/day, insurer Harrowfield Insurance — construction_stall
+- day 58: POLICY SOLD: Harrowfield Telecom (company) in Harrowfield covers petty_crime: coverage $211.55, deductible $21.15, premium $0.43/day, insurer Harrowfield Insurance — construction_stall
+- day 59: CLAIM PAID: $114.29 to Harrowfield Housing — Rental for permit loss $1,150.00 (coverage $500.00, deductible $50.00, holder cash before $12,432.28 -> $12,546.56)
+- day 59: CLAIM PAID: $114.29 to Harrowfield Timber-to-Lumber Works #1 for permit loss $1,150.00 (coverage $500.00, deductible $50.00, holder cash before $628.13 -> $742.41)
+- day 59: CLAIM PAID: $114.29 to Harrowfield Metal-to-Tools Works #1 for permit loss $1,150.00 (coverage $500.00, deductible $50.00, holder cash before $796.05 -> $910.33)
+- day 59: CLAIM DENIED: $114.29 for permit loss (insurer Harrowfield Insurance — construction_stall cash $28.94 short)
+- day 59: CLAIM DENIED: $114.29 for permit loss (insurer Harrowfield Insurance — construction_stall cash $28.94 short)
+- day 59: CLAIM DENIED: $114.29 for permit loss (insurer Harrowfield Insurance — construction_stall cash $28.94 short)
+- day 59: CLAIM DENIED: $114.29 for permit loss (insurer Harrowfield Insurance — construction_stall cash $28.94 short)
+- day 59: town-level utility_shortfall loss in Ironbridge ($18.00, share $0.38): 48 insured holders below deductible, no claim filed for them (logged, not dropped)
+- day 59: POLICY SOLD: Ironbridge Timber-to-Lumber Works #1 (company) in Ironbridge covers construction_stall: coverage $500.00, deductible $50.00, premium $12.27/day, insurer Ironbridge Insurance — construction_stall
+- day 59: POLICY SOLD: Voss family — Ironbridge (family) in Ironbridge covers construction_stall: coverage $500.00, deductible $50.00, premium $12.27/day, insurer Ironbridge Insurance — construction_stall
+- day 59: POLICY SOLD: Health Services — Ironbridge — Clinic Shortage (company) in Ironbridge covers contract: coverage $500.00, deductible $50.00, premium $3.64/day, insurer Ironbridge Insurance — construction_stall
+- day 59: POLICY SOLD: Ironbridge Metal-to-Tools Works #4 (company) in Ironbridge covers contract: coverage $500.00, deductible $50.00, premium $3.64/day, insurer Ironbridge Insurance — construction_stall
+- day 59: POLICY SOLD: Ironbridge Metal-to-Tools Works #5 (company) in Ironbridge covers contract: coverage $500.00, deductible $50.00, premium $3.64/day, insurer Ironbridge Insurance — construction_stall
+- day 59: POLICY SOLD: Ironbridge Metal-to-Tools Works #6 (company) in Ironbridge covers contract: coverage $500.00, deductible $50.00, premium $3.64/day, insurer Ironbridge Insurance — construction_stall
+- day 59: POLICY SOLD: Ironbridge Herbs-to-Medicine Works #1 (company) in Ironbridge covers contract: coverage $500.00, deductible $50.00, premium $3.64/day, insurer Ironbridge Insurance — construction_stall
+- day 59: POLICY SOLD: Health Services — Ironbridge — Clinic Shortage (company) in Ironbridge covers enterprise_closure: coverage $300.00, deductible $30.00, premium $0.60/day, insurer Ironbridge Insurance — construction_stall
+- day 59: POLICY SOLD: Ironbridge Metal-to-Tools Works #4 (company) in Ironbridge covers enterprise_closure: coverage $300.00, deductible $30.00, premium $0.60/day, insurer Ironbridge Insurance — construction_stall
+- day 59: POLICY SOLD: Ironbridge Metal-to-Tools Works #5 (company) in Ironbridge covers enterprise_closure: coverage $300.00, deductible $30.00, premium $0.60/day, insurer Ironbridge Insurance — construction_stall
+- day 59: POLICY SOLD: Ironbridge Metal-to-Tools Works #6 (company) in Ironbridge covers enterprise_closure: coverage $300.00, deductible $30.00, premium $0.60/day, insurer Ironbridge Insurance — construction_stall
+- day 59: POLICY SOLD: Ironbridge Herbs-to-Medicine Works #1 (company) in Ironbridge covers enterprise_closure: coverage $300.00, deductible $30.00, premium $0.60/day, insurer Ironbridge Insurance — construction_stall
+- day 59: POLICY SOLD: Ironbridge Iron Ore+Coal-to-Metal Works #1 (company) in Ironbridge covers petty_crime: coverage $286.73, deductible $28.67, premium $0.66/day, insurer Ironbridge Insurance — construction_stall
+- day 59: POLICY SOLD: Health Services — Ironbridge — Clinic Shortage (company) in Ironbridge covers petty_crime: coverage $286.73, deductible $28.67, premium $0.66/day, insurer Ironbridge Insurance — construction_stall
+- day 59: POLICY SOLD: Ironbridge Metal-to-Tools Works #4 (company) in Ironbridge covers petty_crime: coverage $286.73, deductible $28.67, premium $0.66/day, insurer Ironbridge Insurance — construction_stall
+- day 59: POLICY SOLD: Ironbridge Metal-to-Tools Works #5 (company) in Ironbridge covers petty_crime: coverage $286.73, deductible $28.67, premium $0.66/day, insurer Ironbridge Insurance — construction_stall
+- day 59: POLICY SOLD: Ironbridge Metal-to-Tools Works #6 (company) in Ironbridge covers petty_crime: coverage $286.73, deductible $28.67, premium $0.66/day, insurer Ironbridge Insurance — construction_stall
+- day 59: POLICY SOLD: Ironbridge Herbs-to-Medicine Works #1 (company) in Ironbridge covers petty_crime: coverage $286.73, deductible $28.67, premium $0.66/day, insurer Ironbridge Insurance — construction_stall
+- day 59: POLICY SOLD: Shortage family — Ironbridge (family) in Ironbridge covers petty_crime: coverage $286.73, deductible $28.67, premium $0.66/day, insurer Ironbridge Insurance — construction_stall
+- day 59: POLICY SOLD: Health Services — Ironbridge — Clinic Shortage (company) in Ironbridge covers utility_shortfall: coverage $100.00, deductible $10.00, premium $0.18/day, insurer Ironbridge Insurance — construction_stall
+- day 59: POLICY SOLD: Ironbridge Metal-to-Tools Works #4 (company) in Ironbridge covers utility_shortfall: coverage $100.00, deductible $10.00, premium $0.18/day, insurer Ironbridge Insurance — construction_stall
+- day 59: POLICY SOLD: Ironbridge Metal-to-Tools Works #5 (company) in Ironbridge covers utility_shortfall: coverage $100.00, deductible $10.00, premium $0.18/day, insurer Ironbridge Insurance — construction_stall
+- day 59: POLICY SOLD: Ironbridge Metal-to-Tools Works #6 (company) in Ironbridge covers utility_shortfall: coverage $100.00, deductible $10.00, premium $0.18/day, insurer Ironbridge Insurance — construction_stall
+- day 59: POLICY SOLD: Ironbridge Herbs-to-Medicine Works #1 (company) in Ironbridge covers utility_shortfall: coverage $100.00, deductible $10.00, premium $0.18/day, insurer Ironbridge Insurance — construction_stall
+- day 59: POLICY SOLD: Ironbridge Iron Ore+Coal-to-Metal Works #3 (company) in Ironbridge covers white_collar: coverage $500.00, deductible $50.00, premium $16.24/day, insurer Ironbridge Insurance — construction_stall
+- day 59: POLICY SOLD: Lakeside Garbage Utility (company) in Lakeside covers contract: coverage $293.91, deductible $29.39, premium $2.20/day, insurer Lakeside Insurance — construction_stall
+- day 59: POLICY SOLD: Lakeside Waste Hauling (company) in Lakeside covers contract: coverage $293.91, deductible $29.39, premium $2.20/day, insurer Lakeside Insurance — construction_stall
+- day 59: POLICY SOLD: Lakeside Lumber+Metal-to-Housing Material Works #1 (company) in Lakeside covers contract: coverage $293.91, deductible $29.39, premium $2.20/day, insurer Lakeside Insurance — construction_stall
+- day 59: POLICY SOLD: Harrowfield Waste Hauling (company) in Harrowfield covers construction_stall: coverage $500.00, deductible $50.00, premium $8.33/day, insurer Harrowfield Insurance — construction_stall
+- day 59: POLICY SOLD: Ortiz family — Harrowfield (family) in Harrowfield covers construction_stall: coverage $500.00, deductible $50.00, premium $8.33/day, insurer Harrowfield Insurance — construction_stall
+- day 59: POLICY SOLD: Harrowfield Sewage Utility (company) in Harrowfield covers petty_crime: coverage $211.55, deductible $21.15, premium $0.43/day, insurer Harrowfield Insurance — construction_stall
+- day 60: policy policy_0835 lapsed: holder Harrowfield Timber-to-Lumber Works #4 cannot pay premium $24.19
+- day 60: policy policy_0874 lapsed: holder Ironbridge Iron Ore+Coal-to-Metal Works #3 cannot pay premium $16.24
+- day 60: CLAIM PAID: $450.00 to Ironbridge -to-Power Distribution Works #1 for contract loss $500.00 (coverage $500.00, deductible $50.00, holder cash before $3,031.46 -> $3,481.46)
+- day 60: CLAIM PAID: $75.00 to Lakeside Housing — Rental for permit loss $1,000.00 (coverage $500.00, deductible $50.00, holder cash before $17,732.18 -> $17,807.18)
+- day 60: CLAIM PAID: $75.00 to Lakeside General Store for permit loss $1,000.00 (coverage $500.00, deductible $50.00, holder cash before $602,459.38 -> $602,534.38)
+- day 60: CLAIM PAID: $75.00 to Lakeside Timber-to-Lumber Works #1 for permit loss $1,000.00 (coverage $500.00, deductible $50.00, holder cash before $532.25 -> $607.25)
+- day 60: CLAIM PAID: $75.00 to Lakeside -to-Power Distribution Works #1 for permit loss $1,000.00 (coverage $500.00, deductible $50.00, holder cash before $621.39 -> $696.39)
+- day 60: CLAIM PAID: $75.00 to Lakeside Metal-to-Tools Works #1 for permit loss $1,000.00 (coverage $500.00, deductible $50.00, holder cash before $660.21 -> $735.21)
+- day 60: CLAIM PAID: $75.00 to Personal Care — Lakeside — Care Shortage for permit loss $1,000.00 (coverage $500.00, deductible $50.00, holder cash before $5,038.44 -> $5,113.44)
+- day 60: CLAIM PAID: $75.00 to Entertainment — Lakeside — Leisure Shortage for permit loss $1,000.00 (coverage $500.00, deductible $50.00, holder cash before $1,927.71 -> $2,002.71)
+- day 60: CLAIM PAID: $75.00 to Repair Services — Lakeside — Repair Shortage for permit loss $1,000.00 (coverage $500.00, deductible $50.00, holder cash before $2,391.79 -> $2,466.79)
+- day 60: town-level utility_shortfall loss in Ironbridge ($19.00, share $0.73): 26 insured holders below deductible, no claim filed for them (logged, not dropped)
+- day 60: POLICY SOLD: Ironbridge Waste Hauling (company) in Ironbridge covers construction_stall: coverage $500.00, deductible $50.00, premium $11.49/day, insurer Ironbridge Insurance — construction_stall
+- day 60: POLICY SOLD: Ironbridge Timber-to-Lumber Works #2 (company) in Ironbridge covers construction_stall: coverage $500.00, deductible $50.00, premium $11.49/day, insurer Ironbridge Insurance — construction_stall
+- day 60: POLICY SOLD: Health Services — Ironbridge — Clinic Shortage (company) in Ironbridge covers construction_stall: coverage $500.00, deductible $50.00, premium $11.49/day, insurer Ironbridge Insurance — construction_stall
+- day 60: POLICY SOLD: Ironbridge Metal-to-Tools Works #4 (company) in Ironbridge covers construction_stall: coverage $500.00, deductible $50.00, premium $11.49/day, insurer Ironbridge Insurance — construction_stall
+- day 60: POLICY SOLD: Ironbridge Metal-to-Tools Works #5 (company) in Ironbridge covers construction_stall: coverage $500.00, deductible $50.00, premium $11.49/day, insurer Ironbridge Insurance — construction_stall
+- day 60: POLICY SOLD: Ironbridge Metal-to-Tools Works #6 (company) in Ironbridge covers construction_stall: coverage $500.00, deductible $50.00, premium $11.49/day, insurer Ironbridge Insurance — construction_stall
+- day 60: POLICY SOLD: Ironbridge Iron Ore+Coal-to-Metal Works #1 (company) in Ironbridge covers contract: coverage $500.00, deductible $50.00, premium $3.53/day, insurer Ironbridge Insurance — construction_stall
+- day 60: POLICY SOLD: Ironbridge Waste Hauling (company) in Ironbridge covers contract: coverage $500.00, deductible $50.00, premium $3.53/day, insurer Ironbridge Insurance — construction_stall
+- day 60: POLICY SOLD: Health Services — Ironbridge — Clinic Shortage (company) in Ironbridge covers contract: coverage $500.00, deductible $50.00, premium $3.53/day, insurer Ironbridge Insurance — construction_stall
+- day 60: POLICY SOLD: Health Services — Ironbridge — Clinic Shortage (company) in Ironbridge covers enterprise_closure: coverage $300.00, deductible $30.00, premium $0.58/day, insurer Ironbridge Insurance — construction_stall
+- day 60: POLICY SOLD: Health Services — Ironbridge — Clinic Shortage (company) in Ironbridge covers petty_crime: coverage $286.73, deductible $28.67, premium $0.64/day, insurer Ironbridge Insurance — construction_stall
+- day 60: POLICY SOLD: Ironbridge Housing — Rental (company) in Ironbridge covers utility_shortfall: coverage $100.00, deductible $10.00, premium $0.19/day, insurer Ironbridge Insurance — construction_stall
+- day 60: POLICY SOLD: Ironbridge Steel Supply (company) in Ironbridge covers utility_shortfall: coverage $100.00, deductible $10.00, premium $0.19/day, insurer Ironbridge Insurance — construction_stall
+- day 60: POLICY SOLD: Ironbridge Housing Works (company) in Ironbridge covers utility_shortfall: coverage $100.00, deductible $10.00, premium $0.19/day, insurer Ironbridge Insurance — construction_stall
+- day 60: POLICY SOLD: Ironbridge Fastener Works (company) in Ironbridge covers utility_shortfall: coverage $100.00, deductible $10.00, premium $0.19/day, insurer Ironbridge Insurance — construction_stall
+- day 60: POLICY SOLD: Ironbridge Assembly Plant (company) in Ironbridge covers utility_shortfall: coverage $100.00, deductible $10.00, premium $0.19/day, insurer Ironbridge Insurance — construction_stall
+- day 60: POLICY SOLD: Ironbridge -to-Power Distribution Works #1 (company) in Ironbridge covers utility_shortfall: coverage $100.00, deductible $10.00, premium $0.19/day, insurer Ironbridge Insurance — construction_stall
+- day 60: POLICY SOLD: Ironbridge Water Utility (company) in Ironbridge covers utility_shortfall: coverage $100.00, deductible $10.00, premium $0.19/day, insurer Ironbridge Insurance — construction_stall
+- day 60: POLICY SOLD: Ironbridge Sewage Utility (company) in Ironbridge covers utility_shortfall: coverage $100.00, deductible $10.00, premium $0.19/day, insurer Ironbridge Insurance — construction_stall
+- day 60: POLICY SOLD: Ironbridge Garbage Utility (company) in Ironbridge covers utility_shortfall: coverage $100.00, deductible $10.00, premium $0.19/day, insurer Ironbridge Insurance — construction_stall
+- day 60: POLICY SOLD: Ironbridge Telecom (company) in Ironbridge covers utility_shortfall: coverage $100.00, deductible $10.00, premium $0.19/day, insurer Ironbridge Insurance — construction_stall
+- day 60: POLICY SOLD: Personal Care — Ironbridge — Care Shortage (company) in Ironbridge covers utility_shortfall: coverage $100.00, deductible $10.00, premium $0.19/day, insurer Ironbridge Insurance — construction_stall
+- day 60: POLICY SOLD: Entertainment — Ironbridge — Leisure Shortage (company) in Ironbridge covers utility_shortfall: coverage $100.00, deductible $10.00, premium $0.19/day, insurer Ironbridge Insurance — construction_stall
+- day 60: POLICY SOLD: Repair Services — Ironbridge — Repair Shortage (company) in Ironbridge covers utility_shortfall: coverage $100.00, deductible $10.00, premium $0.19/day, insurer Ironbridge Insurance — construction_stall
+- day 60: POLICY SOLD: Ironbridge Timber-to-Lumber Works #1 (company) in Ironbridge covers utility_shortfall: coverage $100.00, deductible $10.00, premium $0.19/day, insurer Ironbridge Insurance — construction_stall
+- day 60: POLICY SOLD: Ironbridge Timber-to-Lumber Works #2 (company) in Ironbridge covers utility_shortfall: coverage $100.00, deductible $10.00, premium $0.19/day, insurer Ironbridge Insurance — construction_stall
+- day 60: POLICY SOLD: Ironbridge Iron Ore+Coal-to-Metal Works #1 (company) in Ironbridge covers utility_shortfall: coverage $100.00, deductible $10.00, premium $0.19/day, insurer Ironbridge Insurance — construction_stall
+- day 60: POLICY SOLD: Ironbridge Coal-to-Energy Works #3 (company) in Ironbridge covers utility_shortfall: coverage $100.00, deductible $10.00, premium $0.19/day, insurer Ironbridge Insurance — construction_stall
+- day 60: POLICY SOLD: Health Services — Ironbridge — Clinic Shortage (company) in Ironbridge covers utility_shortfall: coverage $100.00, deductible $10.00, premium $0.19/day, insurer Ironbridge Insurance — construction_stall
+- day 60: POLICY SOLD: Voss family — Ironbridge (family) in Ironbridge covers utility_shortfall: coverage $100.00, deductible $10.00, premium $0.19/day, insurer Ironbridge Insurance — construction_stall
+- day 60: POLICY SOLD: Marsh family — Ironbridge (family) in Ironbridge covers utility_shortfall: coverage $100.00, deductible $10.00, premium $0.19/day, insurer Ironbridge Insurance — construction_stall
+- day 60: POLICY SOLD: Whitfield family — Ironbridge (family) in Ironbridge covers utility_shortfall: coverage $100.00, deductible $10.00, premium $0.19/day, insurer Ironbridge Insurance — construction_stall
+- day 60: POLICY SOLD: Keller family — Ironbridge (family) in Ironbridge covers utility_shortfall: coverage $100.00, deductible $10.00, premium $0.19/day, insurer Ironbridge Insurance — construction_stall
+- day 60: POLICY SOLD: Thorne family — Ironbridge (family) in Ironbridge covers utility_shortfall: coverage $100.00, deductible $10.00, premium $0.19/day, insurer Ironbridge Insurance — construction_stall
+- day 60: POLICY SOLD: Lindqvist family — Ironbridge (family) in Ironbridge covers utility_shortfall: coverage $100.00, deductible $10.00, premium $0.19/day, insurer Ironbridge Insurance — construction_stall
+- day 60: POLICY SOLD: Reyes family — Ironbridge (family) in Ironbridge covers utility_shortfall: coverage $100.00, deductible $10.00, premium $0.19/day, insurer Ironbridge Insurance — construction_stall
+- day 60: POLICY SOLD: Okonkwo family — Ironbridge (family) in Ironbridge covers utility_shortfall: coverage $100.00, deductible $10.00, premium $0.19/day, insurer Ironbridge Insurance — construction_stall
+- day 60: POLICY SOLD: Berg family — Ironbridge (family) in Ironbridge covers utility_shortfall: coverage $100.00, deductible $10.00, premium $0.19/day, insurer Ironbridge Insurance — construction_stall
+- day 60: POLICY SOLD: Halvorsen family — Ironbridge (family) in Ironbridge covers utility_shortfall: coverage $100.00, deductible $10.00, premium $0.19/day, insurer Ironbridge Insurance — construction_stall
+- day 60: POLICY SOLD: Shortage family — Ironbridge (family) in Ironbridge covers utility_shortfall: coverage $100.00, deductible $10.00, premium $0.19/day, insurer Ironbridge Insurance — construction_stall
+- day 60: POLICY SOLD: Ironbridge Iron Ore+Coal-to-Metal Works #5 (company) in Ironbridge covers white_collar: coverage $500.00, deductible $50.00, premium $15.95/day, insurer Ironbridge Insurance — construction_stall
+- day 60: POLICY SOLD: Ironbridge Iron Ore+Coal-to-Metal Works #4 (company) in Ironbridge covers white_collar: coverage $500.00, deductible $50.00, premium $15.95/day, insurer Ironbridge Insurance — construction_stall
+- day 60: POLICY SOLD: Health Services — Ironbridge — Clinic Shortage (company) in Ironbridge covers white_collar: coverage $500.00, deductible $50.00, premium $15.95/day, insurer Ironbridge Insurance — construction_stall
+- day 60: POLICY SOLD: Ironbridge Metal-to-Tools Works #4 (company) in Ironbridge covers white_collar: coverage $500.00, deductible $50.00, premium $15.95/day, insurer Ironbridge Insurance — construction_stall
+- day 60: POLICY SOLD: Lakeside Metal-to-Tools Works #2 (company) in Lakeside covers construction_stall: coverage $500.00, deductible $50.00, premium $12.64/day, insurer Lakeside Insurance — construction_stall
+- day 60: POLICY SOLD: Health Services — Lakeside — Clinic Shortage (company) in Lakeside covers contract: coverage $293.91, deductible $29.39, premium $1.84/day, insurer Lakeside Insurance — construction_stall
+- day 60: POLICY SOLD: Lakeside Lumber+Metal-to-Housing Material Works #2 (company) in Lakeside covers contract: coverage $293.91, deductible $29.39, premium $1.84/day, insurer Lakeside Insurance — construction_stall
+- day 60: POLICY SOLD: Lakeside Metal-to-Tools Works #3 (company) in Lakeside covers contract: coverage $293.91, deductible $29.39, premium $1.84/day, insurer Lakeside Insurance — construction_stall
+- day 60: POLICY SOLD: Lakeside Herbs-to-Medicine Works #1 (company) in Lakeside covers contract: coverage $293.91, deductible $29.39, premium $1.84/day, insurer Lakeside Insurance — construction_stall
+- day 60: POLICY SOLD: Shortage family — Lakeside (family) in Lakeside covers contract: coverage $293.91, deductible $29.39, premium $1.84/day, insurer Lakeside Insurance — construction_stall
+- day 60: POLICY SOLD: Harrowfield Lumber+Metal-to-Housing Material Works #1 (company) in Harrowfield covers construction_stall: coverage $500.00, deductible $50.00, premium $7.51/day, insurer Harrowfield Insurance — construction_stall
+- day 60: POLICY SOLD: Harrowfield Grain-to-Food Works #1 (company) in Harrowfield covers construction_stall: coverage $500.00, deductible $50.00, premium $7.51/day, insurer Harrowfield Insurance — construction_stall
+- day 60: POLICY SOLD: Health Services — Harrowfield — Clinic Shortage (company) in Harrowfield covers construction_stall: coverage $500.00, deductible $50.00, premium $7.51/day, insurer Harrowfield Insurance — construction_stall
+- day 60: POLICY SOLD: Entertainment — Harrowfield — Leisure Shortage (company) in Harrowfield covers construction_stall: coverage $500.00, deductible $50.00, premium $7.51/day, insurer Harrowfield Insurance — construction_stall
+- day 60: POLICY SOLD: Harrowfield Telecom (company) in Harrowfield covers contract: coverage $500.00, deductible $50.00, premium $2.16/day, insurer Harrowfield Insurance — construction_stall
+- day 60: POLICY SOLD: Health Services — Harrowfield — Clinic Shortage (company) in Harrowfield covers contract: coverage $500.00, deductible $50.00, premium $2.16/day, insurer Harrowfield Insurance — construction_stall
+- day 60: POLICY SOLD: Entertainment — Harrowfield — Leisure Shortage (company) in Harrowfield covers contract: coverage $500.00, deductible $50.00, premium $2.16/day, insurer Harrowfield Insurance — construction_stall
+- day 60: POLICY SOLD: Harrowfield Metal-to-Tools Works #3 (company) in Harrowfield covers permit: coverage $500.00, deductible $50.00, premium $24.18/day, insurer Harrowfield Insurance — construction_stall
+- day 60: POLICY SOLD: Health Services — Harrowfield — Clinic Shortage (company) in Harrowfield covers permit: coverage $500.00, deductible $50.00, premium $24.18/day, insurer Harrowfield Insurance — construction_stall
+- day 60: POLICY SOLD: Harrowfield Garbage Utility (company) in Harrowfield covers petty_crime: coverage $211.55, deductible $21.15, premium $0.40/day, insurer Harrowfield Insurance — construction_stall
+- day 60: POLICY SOLD: Health Services — Harrowfield — Clinic Shortage (company) in Harrowfield covers petty_crime: coverage $211.55, deductible $21.15, premium $0.40/day, insurer Harrowfield Insurance — construction_stall
+- day 60: POLICY SOLD: Entertainment — Harrowfield — Leisure Shortage (company) in Harrowfield covers petty_crime: coverage $211.55, deductible $21.15, premium $0.40/day, insurer Harrowfield Insurance — construction_stall
+- day 61: CLAIM PAID: $118.75 to Harrowfield Housing — Rental for permit loss $1,350.00 (coverage $500.00, deductible $50.00, holder cash before $11,790.28 -> $11,909.03)
+- day 61: CLAIM PAID: $118.75 to Harrowfield Timber-to-Lumber Works #1 for permit loss $1,350.00 (coverage $500.00, deductible $50.00, holder cash before $650.55 -> $769.30)
+- day 61: CLAIM PAID: $118.75 to Harrowfield Metal-to-Tools Works #1 for permit loss $1,350.00 (coverage $500.00, deductible $50.00, holder cash before $990.26 -> $1,109.01)
+- day 61: CLAIM PAID: $118.75 to Meals — Harrowfield — Meal Shortage for permit loss $1,350.00 (coverage $500.00, deductible $50.00, holder cash before $2,087.87 -> $2,206.62)
+- day 61: CLAIM PAID: $118.75 to Harrowfield Metal-to-Tools Works #2 for permit loss $1,350.00 (coverage $500.00, deductible $50.00, holder cash before $737.47 -> $856.22)
+- day 61: CLAIM DENIED: $118.75 for permit loss (insurer Harrowfield Insurance — construction_stall cash $68.72 short)
+- day 61: CLAIM DENIED: $118.75 for permit loss (insurer Harrowfield Insurance — construction_stall cash $68.72 short)
+- day 61: CLAIM DENIED: $118.75 for permit loss (insurer Harrowfield Insurance — construction_stall cash $68.72 short)
+- day 61: CLAIM DENIED: $106.25 for permit loss (insurer Harrowfield Insurance — construction_stall cash $68.72 short)
+- day 61: CLAIM DENIED: $106.25 for permit loss (insurer Harrowfield Insurance — construction_stall cash $68.72 short)
+- day 61: CLAIM DENIED: $106.25 for permit loss (insurer Harrowfield Insurance — construction_stall cash $68.72 short)
+- day 61: CLAIM DENIED: $106.25 for permit loss (insurer Harrowfield Insurance — construction_stall cash $68.72 short)
+- day 61: CLAIM DENIED: $106.25 for permit loss (insurer Harrowfield Insurance — construction_stall cash $68.72 short)
+- day 61: CLAIM DENIED: $106.25 for permit loss (insurer Harrowfield Insurance — construction_stall cash $68.72 short)
+- day 61: CLAIM DENIED: $106.25 for permit loss (insurer Harrowfield Insurance — construction_stall cash $68.72 short)
+- day 61: CLAIM DENIED: $106.25 for permit loss (insurer Harrowfield Insurance — construction_stall cash $68.72 short)
+- day 61: CLAIM PAID: $75.00 to Lakeside Housing — Rental for permit loss $1,000.00 (coverage $500.00, deductible $50.00, holder cash before $18,158.97 -> $18,233.97)
+- day 61: CLAIM PAID: $75.00 to Lakeside General Store for permit loss $1,000.00 (coverage $500.00, deductible $50.00, holder cash before $604,148.72 -> $604,223.72)
+- day 61: CLAIM PAID: $75.00 to Lakeside Timber-to-Lumber Works #1 for permit loss $1,000.00 (coverage $500.00, deductible $50.00, holder cash before $564.46 -> $639.46)
+- day 61: CLAIM PAID: $75.00 to Lakeside -to-Power Distribution Works #1 for permit loss $1,000.00 (coverage $500.00, deductible $50.00, holder cash before $644.38 -> $719.38)
+- day 61: CLAIM PAID: $75.00 to Lakeside Metal-to-Tools Works #1 for permit loss $1,000.00 (coverage $500.00, deductible $50.00, holder cash before $806.86 -> $881.86)
+- day 61: CLAIM PAID: $75.00 to Personal Care — Lakeside — Care Shortage for permit loss $1,000.00 (coverage $500.00, deductible $50.00, holder cash before $5,877.59 -> $5,952.59)
+- day 61: CLAIM PAID: $75.00 to Entertainment — Lakeside — Leisure Shortage for permit loss $1,000.00 (coverage $500.00, deductible $50.00, holder cash before $2,463.52 -> $2,538.52)
+- day 61: CLAIM DENIED: $75.00 for permit loss (insurer Lakeside Insurance — construction_stall cash $39.49 short)
+- day 61: town-level construction_stall loss in Harrowfield ($25.00, share $1.32): 19 insured holders below deductible, no claim filed for them (logged, not dropped)
+- day 61: town-level utility_shortfall loss in Ironbridge ($2.00, share $0.04): 54 insured holders below deductible, no claim filed for them (logged, not dropped)
+- day 61: town-level utility_shortfall loss in Ironbridge ($23.00, share $0.43): 54 insured holders below deductible, no claim filed for them (logged, not dropped)
+- day 61: POLICY SOLD: Ironbridge Herbs-to-Medicine Works #1 (company) in Ironbridge covers construction_stall: coverage $500.00, deductible $50.00, premium $10.42/day, insurer Ironbridge Insurance — construction_stall
+- day 61: POLICY SOLD: Health Services — Ironbridge — Clinic Shortage (company) in Ironbridge covers construction_stall: coverage $500.00, deductible $50.00, premium $10.42/day, insurer Ironbridge Insurance — construction_stall
+- day 61: POLICY SOLD: Shortage family II — Ironbridge (family) in Ironbridge covers contract: coverage $500.00, deductible $50.00, premium $3.02/day, insurer Ironbridge Insurance — construction_stall
+- day 61: POLICY SOLD: Ironbridge Coal-to-Energy Works #3 (company) in Ironbridge covers enterprise_closure: coverage $300.00, deductible $30.00, premium $0.54/day, insurer Ironbridge Insurance — construction_stall
+- day 61: POLICY SOLD: Ironbridge Lumber+Metal-to-Housing Material Works #4 (company) in Ironbridge covers enterprise_closure: coverage $300.00, deductible $30.00, premium $0.54/day, insurer Ironbridge Insurance — construction_stall
+- day 61: POLICY SOLD: Ironbridge Lumber+Metal-to-Housing Material Works #5 (company) in Ironbridge covers enterprise_closure: coverage $300.00, deductible $30.00, premium $0.54/day, insurer Ironbridge Insurance — construction_stall
+- day 61: POLICY SOLD: Ironbridge Lumber+Metal-to-Housing Material Works #6 (company) in Ironbridge covers enterprise_closure: coverage $300.00, deductible $30.00, premium $0.54/day, insurer Ironbridge Insurance — construction_stall
+- day 61: POLICY SOLD: Ironbridge Housing — Rental (company) in Ironbridge covers labour: coverage $500.00, deductible $50.00, premium $1.22/day, insurer Ironbridge Insurance — construction_stall
+- day 61: POLICY SOLD: Ironbridge Steel Supply (company) in Ironbridge covers labour: coverage $500.00, deductible $50.00, premium $1.22/day, insurer Ironbridge Insurance — construction_stall
+- day 61: POLICY SOLD: Ironbridge Housing Works (company) in Ironbridge covers labour: coverage $500.00, deductible $50.00, premium $1.22/day, insurer Ironbridge Insurance — construction_stall
+- day 61: POLICY SOLD: Ironbridge Fastener Works (company) in Ironbridge covers labour: coverage $500.00, deductible $50.00, premium $1.22/day, insurer Ironbridge Insurance — construction_stall
+- day 61: POLICY SOLD: Ironbridge Assembly Plant (company) in Ironbridge covers labour: coverage $500.00, deductible $50.00, premium $1.22/day, insurer Ironbridge Insurance — construction_stall
+- day 61: POLICY SOLD: Ironbridge -to-Power Distribution Works #1 (company) in Ironbridge covers labour: coverage $500.00, deductible $50.00, premium $1.22/day, insurer Ironbridge Insurance — construction_stall
+- day 61: POLICY SOLD: Ironbridge Waste Hauling (company) in Ironbridge covers labour: coverage $500.00, deductible $50.00, premium $1.22/day, insurer Ironbridge Insurance — construction_stall
+- day 61: POLICY SOLD: Ironbridge Water Utility (company) in Ironbridge covers labour: coverage $500.00, deductible $50.00, premium $1.22/day, insurer Ironbridge Insurance — construction_stall
+- day 61: POLICY SOLD: Ironbridge Sewage Utility (company) in Ironbridge covers labour: coverage $500.00, deductible $50.00, premium $1.22/day, insurer Ironbridge Insurance — construction_stall
+- day 61: POLICY SOLD: Ironbridge Garbage Utility (company) in Ironbridge covers labour: coverage $500.00, deductible $50.00, premium $1.22/day, insurer Ironbridge Insurance — construction_stall
+- day 61: POLICY SOLD: Ironbridge Telecom (company) in Ironbridge covers labour: coverage $500.00, deductible $50.00, premium $1.22/day, insurer Ironbridge Insurance — construction_stall
+- day 61: POLICY SOLD: Personal Care — Ironbridge — Care Shortage (company) in Ironbridge covers labour: coverage $500.00, deductible $50.00, premium $1.22/day, insurer Ironbridge Insurance — construction_stall
+- day 61: POLICY SOLD: Entertainment — Ironbridge — Leisure Shortage (company) in Ironbridge covers labour: coverage $500.00, deductible $50.00, premium $1.22/day, insurer Ironbridge Insurance — construction_stall
+- day 61: POLICY SOLD: Repair Services — Ironbridge — Repair Shortage (company) in Ironbridge covers labour: coverage $500.00, deductible $50.00, premium $1.22/day, insurer Ironbridge Insurance — construction_stall
+- day 61: POLICY SOLD: Ironbridge Timber-to-Lumber Works #1 (company) in Ironbridge covers labour: coverage $500.00, deductible $50.00, premium $1.22/day, insurer Ironbridge Insurance — construction_stall
+- day 61: POLICY SOLD: Ironbridge Timber-to-Lumber Works #2 (company) in Ironbridge covers labour: coverage $500.00, deductible $50.00, premium $1.22/day, insurer Ironbridge Insurance — construction_stall
+- day 61: POLICY SOLD: Ironbridge Iron Ore+Coal-to-Metal Works #1 (company) in Ironbridge covers labour: coverage $500.00, deductible $50.00, premium $1.22/day, insurer Ironbridge Insurance — construction_stall
+- day 61: POLICY SOLD: Ironbridge Iron Ore+Coal-to-Metal Works #2 (company) in Ironbridge covers labour: coverage $500.00, deductible $50.00, premium $1.22/day, insurer Ironbridge Insurance — construction_stall
+- day 61: POLICY SOLD: Ironbridge Metal-to-Tools Works #1 (company) in Ironbridge covers labour: coverage $500.00, deductible $50.00, premium $1.22/day, insurer Ironbridge Insurance — construction_stall
+- day 61: POLICY SOLD: Ironbridge Lumber+Metal-to-Housing Material Works #1 (company) in Ironbridge covers labour: coverage $500.00, deductible $50.00, premium $1.22/day, insurer Ironbridge Insurance — construction_stall
+- day 61: POLICY SOLD: Ironbridge Lumber+Metal-to-Housing Material Works #2 (company) in Ironbridge covers labour: coverage $500.00, deductible $50.00, premium $1.22/day, insurer Ironbridge Insurance — construction_stall
+- day 61: POLICY SOLD: Ironbridge Lumber+Metal-to-Housing Material Works #3 (company) in Ironbridge covers labour: coverage $500.00, deductible $50.00, premium $1.22/day, insurer Ironbridge Insurance — construction_stall
+- day 61: POLICY SOLD: Ironbridge Metal-to-Tools Works #2 (company) in Ironbridge covers labour: coverage $500.00, deductible $50.00, premium $1.22/day, insurer Ironbridge Insurance — construction_stall
+- day 61: POLICY SOLD: Ironbridge -to-Energy Works #1 (company) in Ironbridge covers labour: coverage $500.00, deductible $50.00, premium $1.22/day, insurer Ironbridge Insurance — construction_stall
+- day 61: POLICY SOLD: Ironbridge Metal-to-Tools Works #3 (company) in Ironbridge covers labour: coverage $500.00, deductible $50.00, premium $1.22/day, insurer Ironbridge Insurance — construction_stall
+- day 61: POLICY SOLD: Ironbridge -to-Energy Works #2 (company) in Ironbridge covers labour: coverage $500.00, deductible $50.00, premium $1.22/day, insurer Ironbridge Insurance — construction_stall
+- day 61: POLICY SOLD: Ironbridge Timber-to-Lumber Works #3 (company) in Ironbridge covers labour: coverage $500.00, deductible $50.00, premium $1.22/day, insurer Ironbridge Insurance — construction_stall
+- day 61: POLICY SOLD: Ironbridge Iron Ore+Coal-to-Metal Works #3 (company) in Ironbridge covers labour: coverage $500.00, deductible $50.00, premium $1.22/day, insurer Ironbridge Insurance — construction_stall
+- day 61: POLICY SOLD: Ironbridge Iron Ore+Coal-to-Metal Works #5 (company) in Ironbridge covers labour: coverage $500.00, deductible $50.00, premium $1.22/day, insurer Ironbridge Insurance — construction_stall
+- day 61: POLICY SOLD: Ironbridge Iron Ore+Coal-to-Metal Works #4 (company) in Ironbridge covers labour: coverage $500.00, deductible $50.00, premium $1.22/day, insurer Ironbridge Insurance — construction_stall
+- day 61: POLICY SOLD: Health Services — Ironbridge — Clinic Shortage (company) in Ironbridge covers labour: coverage $500.00, deductible $50.00, premium $1.22/day, insurer Ironbridge Insurance — construction_stall
+- day 61: POLICY SOLD: Repair Services — Ironbridge — Repair Shortage (company) in Ironbridge covers labour: coverage $500.00, deductible $50.00, premium $1.22/day, insurer Ironbridge Insurance — construction_stall
+- day 61: POLICY SOLD: Professional Services — Ironbridge — Bookkeeping Shortage (company) in Ironbridge covers labour: coverage $500.00, deductible $50.00, premium $1.22/day, insurer Ironbridge Insurance — construction_stall
+- day 61: POLICY SOLD: Ironbridge Waste Hauling (company) in Ironbridge covers labour: coverage $500.00, deductible $50.00, premium $1.22/day, insurer Ironbridge Insurance — construction_stall
+- day 61: POLICY SOLD: Ironbridge Waste Hauling (company) in Ironbridge covers labour: coverage $500.00, deductible $50.00, premium $1.22/day, insurer Ironbridge Insurance — construction_stall
+- day 61: POLICY SOLD: Ironbridge Metal-to-Tools Works #4 (company) in Ironbridge covers labour: coverage $500.00, deductible $50.00, premium $1.22/day, insurer Ironbridge Insurance — construction_stall
+- day 61: POLICY SOLD: Ironbridge Metal-to-Tools Works #5 (company) in Ironbridge covers labour: coverage $500.00, deductible $50.00, premium $1.22/day, insurer Ironbridge Insurance — construction_stall
+- day 61: POLICY SOLD: Ironbridge Metal-to-Tools Works #6 (company) in Ironbridge covers labour: coverage $500.00, deductible $50.00, premium $1.22/day, insurer Ironbridge Insurance — construction_stall
+- day 61: POLICY SOLD: Ironbridge Herbs-to-Medicine Works #1 (company) in Ironbridge covers labour: coverage $500.00, deductible $50.00, premium $1.22/day, insurer Ironbridge Insurance — construction_stall
+- day 61: POLICY SOLD: Health Services — Ironbridge — Clinic Shortage (company) in Ironbridge covers labour: coverage $500.00, deductible $50.00, premium $1.22/day, insurer Ironbridge Insurance — construction_stall
+- day 61: POLICY SOLD: Ironbridge Lumber+Metal-to-Housing Material Works #4 (company) in Ironbridge covers labour: coverage $500.00, deductible $50.00, premium $1.22/day, insurer Ironbridge Insurance — construction_stall
+- day 61: POLICY SOLD: Ironbridge Lumber+Metal-to-Housing Material Works #5 (company) in Ironbridge covers labour: coverage $500.00, deductible $50.00, premium $1.22/day, insurer Ironbridge Insurance — construction_stall
+- day 61: POLICY SOLD: Ironbridge Lumber+Metal-to-Housing Material Works #6 (company) in Ironbridge covers labour: coverage $500.00, deductible $50.00, premium $1.22/day, insurer Ironbridge Insurance — construction_stall
+- day 61: POLICY SOLD: Voss family — Ironbridge (family) in Ironbridge covers labour: coverage $500.00, deductible $50.00, premium $1.22/day, insurer Ironbridge Insurance — construction_stall
+- day 61: POLICY SOLD: Marsh family — Ironbridge (family) in Ironbridge covers labour: coverage $500.00, deductible $50.00, premium $1.22/day, insurer Ironbridge Insurance — construction_stall
+- day 61: POLICY SOLD: Whitfield family — Ironbridge (family) in Ironbridge covers labour: coverage $500.00, deductible $50.00, premium $1.22/day, insurer Ironbridge Insurance — construction_stall
+- day 61: POLICY SOLD: Keller family — Ironbridge (family) in Ironbridge covers labour: coverage $500.00, deductible $50.00, premium $1.22/day, insurer Ironbridge Insurance — construction_stall
+- day 61: POLICY SOLD: Thorne family — Ironbridge (family) in Ironbridge covers labour: coverage $500.00, deductible $50.00, premium $1.22/day, insurer Ironbridge Insurance — construction_stall
+- day 61: POLICY SOLD: Lindqvist family — Ironbridge (family) in Ironbridge covers labour: coverage $500.00, deductible $50.00, premium $1.22/day, insurer Ironbridge Insurance — construction_stall
+- day 61: POLICY SOLD: Reyes family — Ironbridge (family) in Ironbridge covers labour: coverage $500.00, deductible $50.00, premium $1.22/day, insurer Ironbridge Insurance — construction_stall
+- day 61: POLICY SOLD: Okonkwo family — Ironbridge (family) in Ironbridge covers labour: coverage $500.00, deductible $50.00, premium $1.22/day, insurer Ironbridge Insurance — construction_stall
+- day 61: POLICY SOLD: Berg family — Ironbridge (family) in Ironbridge covers labour: coverage $500.00, deductible $50.00, premium $1.22/day, insurer Ironbridge Insurance — construction_stall
+- day 61: POLICY SOLD: Halvorsen family — Ironbridge (family) in Ironbridge covers labour: coverage $500.00, deductible $50.00, premium $1.22/day, insurer Ironbridge Insurance — construction_stall
+- day 61: POLICY SOLD: Haddad family — Ironbridge (family) in Ironbridge covers labour: coverage $500.00, deductible $50.00, premium $1.22/day, insurer Ironbridge Insurance — construction_stall
+- day 61: POLICY SOLD: Shortage family II — Ironbridge (family) in Ironbridge covers labour: coverage $500.00, deductible $50.00, premium $1.22/day, insurer Ironbridge Insurance — construction_stall
+- day 61: POLICY SOLD: Shortage family III — Ironbridge (family) in Ironbridge covers labour: coverage $500.00, deductible $50.00, premium $1.22/day, insurer Ironbridge Insurance — construction_stall
+- day 61: POLICY SOLD: Ironbridge Coal-to-Energy Works #3 (company) in Ironbridge covers petty_crime: coverage $286.73, deductible $28.67, premium $0.61/day, insurer Ironbridge Insurance — construction_stall
+- day 61: POLICY SOLD: Ironbridge Lumber+Metal-to-Housing Material Works #4 (company) in Ironbridge covers petty_crime: coverage $286.73, deductible $28.67, premium $0.61/day, insurer Ironbridge Insurance — construction_stall
+- day 61: POLICY SOLD: Ironbridge Lumber+Metal-to-Housing Material Works #5 (company) in Ironbridge covers petty_crime: coverage $286.73, deductible $28.67, premium $0.61/day, insurer Ironbridge Insurance — construction_stall
+- day 61: POLICY SOLD: Ironbridge Lumber+Metal-to-Housing Material Works #6 (company) in Ironbridge covers petty_crime: coverage $286.73, deductible $28.67, premium $0.61/day, insurer Ironbridge Insurance — construction_stall
+- day 61: POLICY SOLD: Shortage family II — Ironbridge (family) in Ironbridge covers petty_crime: coverage $286.73, deductible $28.67, premium $0.61/day, insurer Ironbridge Insurance — construction_stall
+- day 61: POLICY SOLD: Ironbridge Coal-to-Energy Works #4 (company) in Ironbridge covers utility_shortfall: coverage $100.00, deductible $10.00, premium $0.19/day, insurer Ironbridge Insurance — construction_stall
+- day 61: POLICY SOLD: Ironbridge Lumber+Metal-to-Housing Material Works #4 (company) in Ironbridge covers utility_shortfall: coverage $100.00, deductible $10.00, premium $0.19/day, insurer Ironbridge Insurance — construction_stall
+- day 61: POLICY SOLD: Ironbridge Lumber+Metal-to-Housing Material Works #5 (company) in Ironbridge covers utility_shortfall: coverage $100.00, deductible $10.00, premium $0.19/day, insurer Ironbridge Insurance — construction_stall
+- day 61: POLICY SOLD: Ironbridge Lumber+Metal-to-Housing Material Works #6 (company) in Ironbridge covers utility_shortfall: coverage $100.00, deductible $10.00, premium $0.19/day, insurer Ironbridge Insurance — construction_stall
+- day 61: POLICY SOLD: Shortage family II — Ironbridge (family) in Ironbridge covers utility_shortfall: coverage $100.00, deductible $10.00, premium $0.19/day, insurer Ironbridge Insurance — construction_stall
+- day 61: POLICY SOLD: Ironbridge Metal-to-Tools Works #5 (company) in Ironbridge covers white_collar: coverage $500.00, deductible $50.00, premium $15.02/day, insurer Ironbridge Insurance — construction_stall
+- day 61: POLICY SOLD: Ironbridge Metal-to-Tools Works #6 (company) in Ironbridge covers white_collar: coverage $500.00, deductible $50.00, premium $15.02/day, insurer Ironbridge Insurance — construction_stall
+- day 61: POLICY SOLD: Health Services — Ironbridge — Clinic Shortage (company) in Ironbridge covers white_collar: coverage $500.00, deductible $50.00, premium $15.02/day, insurer Ironbridge Insurance — construction_stall
+- day 61: POLICY SOLD: Lakeside Water Utility (company) in Lakeside covers construction_stall: coverage $500.00, deductible $50.00, premium $11.11/day, insurer Lakeside Insurance — construction_stall
+- day 61: POLICY SOLD: Health Services — Lakeside — Clinic Shortage (company) in Lakeside covers construction_stall: coverage $500.00, deductible $50.00, premium $11.11/day, insurer Lakeside Insurance — construction_stall
+- day 61: POLICY SOLD: Lakeside Metal-to-Tools Works #3 (company) in Lakeside covers construction_stall: coverage $500.00, deductible $50.00, premium $11.11/day, insurer Lakeside Insurance — construction_stall
+- day 61: POLICY SOLD: Lakeside Lumber+Metal-to-Housing Material Works #3 (company) in Lakeside covers contract: coverage $293.91, deductible $29.39, premium $1.67/day, insurer Lakeside Insurance — construction_stall
+- day 61: POLICY SOLD: Lakeside Grain-to-Food Works #1 (company) in Lakeside covers contract: coverage $293.91, deductible $29.39, premium $1.67/day, insurer Lakeside Insurance — construction_stall
+- day 61: POLICY SOLD: Lakeside Herbs-to-Medicine Works #2 (company) in Lakeside covers contract: coverage $293.91, deductible $29.39, premium $1.67/day, insurer Lakeside Insurance — construction_stall
+- day 61: POLICY SOLD: Health Services — Lakeside — Clinic Shortage (company) in Lakeside covers permit: coverage $500.00, deductible $50.00, premium $20.27/day, insurer Lakeside Insurance — construction_stall
+- day 61: POLICY SOLD: Lakeside Metal-to-Tools Works #2 (company) in Lakeside covers permit: coverage $500.00, deductible $50.00, premium $20.27/day, insurer Lakeside Insurance — construction_stall
+- day 61: POLICY SOLD: Harrowfield Grain-to-Food Works #2 (company) in Harrowfield covers construction_stall: coverage $500.00, deductible $50.00, premium $6.82/day, insurer Harrowfield Insurance — construction_stall
+- day 61: POLICY SOLD: Harrowfield Grain-to-Food Works #3 (company) in Harrowfield covers construction_stall: coverage $500.00, deductible $50.00, premium $6.82/day, insurer Harrowfield Insurance — construction_stall
+- day 61: POLICY SOLD: Meals — Harrowfield — Meal Shortage (company) in Harrowfield covers construction_stall: coverage $500.00, deductible $50.00, premium $6.82/day, insurer Harrowfield Insurance — construction_stall
+- day 61: POLICY SOLD: Harrowfield Water Utility (company) in Harrowfield covers contract: coverage $500.00, deductible $50.00, premium $2.03/day, insurer Harrowfield Insurance — construction_stall
+- day 61: POLICY SOLD: Meals — Harrowfield — Meal Shortage (company) in Harrowfield covers contract: coverage $500.00, deductible $50.00, premium $2.03/day, insurer Harrowfield Insurance — construction_stall
+- day 61: POLICY SOLD: Harrowfield Housing — Rental (company) in Harrowfield covers labour: coverage $500.00, deductible $50.00, premium $1.50/day, insurer Harrowfield Insurance — construction_stall
+- day 61: POLICY SOLD: Harrowfield Timber-to-Lumber Works #1 (company) in Harrowfield covers labour: coverage $500.00, deductible $50.00, premium $1.50/day, insurer Harrowfield Insurance — construction_stall
+- day 61: POLICY SOLD: Harrowfield Waste Hauling (company) in Harrowfield covers labour: coverage $500.00, deductible $50.00, premium $1.50/day, insurer Harrowfield Insurance — construction_stall
+- day 61: POLICY SOLD: Harrowfield Timber-to-Lumber Works #2 (company) in Harrowfield covers labour: coverage $500.00, deductible $50.00, premium $1.50/day, insurer Harrowfield Insurance — construction_stall
+- day 61: POLICY SOLD: Harrowfield Metal-to-Tools Works #1 (company) in Harrowfield covers labour: coverage $500.00, deductible $50.00, premium $1.50/day, insurer Harrowfield Insurance — construction_stall
+- day 61: POLICY SOLD: Harrowfield Lumber+Metal-to-Housing Material Works #1 (company) in Harrowfield covers labour: coverage $500.00, deductible $50.00, premium $1.50/day, insurer Harrowfield Insurance — construction_stall
+- day 61: POLICY SOLD: Harrowfield Metal-to-Tools Works #2 (company) in Harrowfield covers labour: coverage $500.00, deductible $50.00, premium $1.50/day, insurer Harrowfield Insurance — construction_stall
+- day 61: POLICY SOLD: Harrowfield Herbs-to-Medicine Works #1 (company) in Harrowfield covers labour: coverage $500.00, deductible $50.00, premium $1.50/day, insurer Harrowfield Insurance — construction_stall
+- day 61: POLICY SOLD: Harrowfield Water Utility (company) in Harrowfield covers labour: coverage $500.00, deductible $50.00, premium $1.50/day, insurer Harrowfield Insurance — construction_stall
+- day 61: POLICY SOLD: Harrowfield Sewage Utility (company) in Harrowfield covers labour: coverage $500.00, deductible $50.00, premium $1.50/day, insurer Harrowfield Insurance — construction_stall
+- day 61: POLICY SOLD: Harrowfield Telecom (company) in Harrowfield covers labour: coverage $500.00, deductible $50.00, premium $1.50/day, insurer Harrowfield Insurance — construction_stall
+- day 61: POLICY SOLD: Harrowfield Lumber+Metal-to-Housing Material Works #2 (company) in Harrowfield covers labour: coverage $500.00, deductible $50.00, premium $1.50/day, insurer Harrowfield Insurance — construction_stall
+- day 61: POLICY SOLD: Harrowfield Herbs-to-Medicine Works #2 (company) in Harrowfield covers labour: coverage $500.00, deductible $50.00, premium $1.50/day, insurer Harrowfield Insurance — construction_stall
+- day 61: POLICY SOLD: Harrowfield Herbs-to-Medicine Works #3 (company) in Harrowfield covers labour: coverage $500.00, deductible $50.00, premium $1.50/day, insurer Harrowfield Insurance — construction_stall
+- day 61: POLICY SOLD: Harrowfield Metal-to-Tools Works #3 (company) in Harrowfield covers labour: coverage $500.00, deductible $50.00, premium $1.50/day, insurer Harrowfield Insurance — construction_stall
+- day 61: POLICY SOLD: Harrowfield Lumber+Metal-to-Housing Material Works #3 (company) in Harrowfield covers labour: coverage $500.00, deductible $50.00, premium $1.50/day, insurer Harrowfield Insurance — construction_stall
+- day 61: POLICY SOLD: Harrowfield Fibre-to-Cloth Works #1 (company) in Harrowfield covers labour: coverage $500.00, deductible $50.00, premium $1.50/day, insurer Harrowfield Insurance — construction_stall
+- day 61: POLICY SOLD: Meals — Harrowfield — Meal Shortage (company) in Harrowfield covers labour: coverage $500.00, deductible $50.00, premium $1.50/day, insurer Harrowfield Insurance — construction_stall
+- day 61: POLICY SOLD: Harrowfield Grain-to-Food Works #1 (company) in Harrowfield covers labour: coverage $500.00, deductible $50.00, premium $1.50/day, insurer Harrowfield Insurance — construction_stall
+- day 61: POLICY SOLD: Harrowfield Grain-to-Food Works #2 (company) in Harrowfield covers labour: coverage $500.00, deductible $50.00, premium $1.50/day, insurer Harrowfield Insurance — construction_stall
+- day 61: POLICY SOLD: Harrowfield Fibre-to-Cloth Works #2 (company) in Harrowfield covers labour: coverage $500.00, deductible $50.00, premium $1.50/day, insurer Harrowfield Insurance — construction_stall
+- day 61: POLICY SOLD: Harrowfield Grain-to-Food Works #3 (company) in Harrowfield covers labour: coverage $500.00, deductible $50.00, premium $1.50/day, insurer Harrowfield Insurance — construction_stall
+- day 61: POLICY SOLD: Harrowfield Fibre-to-Cloth Works #3 (company) in Harrowfield covers labour: coverage $500.00, deductible $50.00, premium $1.50/day, insurer Harrowfield Insurance — construction_stall
+- day 61: POLICY SOLD: Personal Care — Harrowfield — Care Shortage (company) in Harrowfield covers labour: coverage $500.00, deductible $50.00, premium $1.50/day, insurer Harrowfield Insurance — construction_stall
+- day 61: POLICY SOLD: Health Services — Harrowfield — Clinic Shortage (company) in Harrowfield covers labour: coverage $500.00, deductible $50.00, premium $1.50/day, insurer Harrowfield Insurance — construction_stall
+- day 61: POLICY SOLD: Entertainment — Harrowfield — Leisure Shortage (company) in Harrowfield covers labour: coverage $500.00, deductible $50.00, premium $1.50/day, insurer Harrowfield Insurance — construction_stall
+- day 61: POLICY SOLD: Meals — Harrowfield — Meal Shortage (company) in Harrowfield covers labour: coverage $500.00, deductible $50.00, premium $1.50/day, insurer Harrowfield Insurance — construction_stall
+- day 61: POLICY SOLD: Ortiz family — Harrowfield (family) in Harrowfield covers labour: coverage $500.00, deductible $50.00, premium $1.50/day, insurer Harrowfield Insurance — construction_stall
+- day 61: POLICY SOLD: Fernandez family — Harrowfield (family) in Harrowfield covers labour: coverage $500.00, deductible $50.00, premium $1.50/day, insurer Harrowfield Insurance — construction_stall
+- day 61: POLICY SOLD: Adler family — Harrowfield (family) in Harrowfield covers labour: coverage $500.00, deductible $50.00, premium $1.50/day, insurer Harrowfield Insurance — construction_stall
+- day 61: POLICY SOLD: Harrowfield Herbs-to-Medicine Works #1 (company) in Harrowfield covers permit: coverage $500.00, deductible $50.00, premium $25.89/day, insurer Harrowfield Insurance — construction_stall
+- day 61: POLICY SOLD: Entertainment — Harrowfield — Leisure Shortage (company) in Harrowfield covers permit: coverage $500.00, deductible $50.00, premium $25.89/day, insurer Harrowfield Insurance — construction_stall
+- day 61: POLICY SOLD: Harrowfield Timber-to-Lumber Works #5 (company) in Harrowfield covers petty_crime: coverage $232.04, deductible $23.20, premium $0.55/day, insurer Harrowfield Insurance — construction_stall
+- day 61: POLICY SOLD: Meals — Harrowfield — Meal Shortage (company) in Harrowfield covers petty_crime: coverage $232.04, deductible $23.20, premium $0.55/day, insurer Harrowfield Insurance — construction_stall
+- day 62: CLAIM PAID: $278.19 to Ironbridge Iron Ore+Coal-to-Metal Works #4 for white_collar loss $328.19 (coverage $500.00, deductible $50.00, holder cash before $0.72 -> $278.91)
+- day 62: CLAIM PAID: $75.00 to Lakeside Housing — Rental for permit loss $1,250.00 (coverage $500.00, deductible $50.00, holder cash before $18,583.57 -> $18,658.57)
+- day 62: CLAIM PAID: $75.00 to Lakeside General Store for permit loss $1,250.00 (coverage $500.00, deductible $50.00, holder cash before $605,922.13 -> $605,997.13)
+- day 62: CLAIM PAID: $75.00 to Lakeside Timber-to-Lumber Works #1 for permit loss $1,250.00 (coverage $500.00, deductible $50.00, holder cash before $582.72 -> $657.72)
+- day 62: CLAIM PAID: $75.00 to Lakeside -to-Power Distribution Works #1 for permit loss $1,250.00 (coverage $500.00, deductible $50.00, holder cash before $667.37 -> $742.37)
+- day 62: CLAIM PAID: $75.00 to Lakeside Metal-to-Tools Works #1 for permit loss $1,250.00 (coverage $500.00, deductible $50.00, holder cash before $953.51 -> $1,028.51)
+- day 62: CLAIM PAID: $75.00 to Personal Care — Lakeside — Care Shortage for permit loss $1,250.00 (coverage $500.00, deductible $50.00, holder cash before $6,106.38 -> $6,181.38)
+- day 62: CLAIM DENIED: $75.00 for permit loss (insurer Lakeside Insurance — construction_stall cash $62.54 short)
+- day 62: CLAIM DENIED: $75.00 for permit loss (insurer Lakeside Insurance — construction_stall cash $62.54 short)
+- day 62: CLAIM DENIED: $75.00 for permit loss (insurer Lakeside Insurance — construction_stall cash $62.54 short)
+- day 62: CLAIM DENIED: $75.00 for permit loss (insurer Lakeside Insurance — construction_stall cash $62.54 short)
+- day 62: town-level permit loss in Harrowfield ($500.00, share $50.00): 10 insured holders below deductible, no claim filed for them (logged, not dropped)
+- day 62: town-level construction_stall loss in Harrowfield ($50.00, share $2.27): 22 insured holders below deductible, no claim filed for them (logged, not dropped)
+- day 62: town-level utility_shortfall loss in Ironbridge ($10.00, share $0.17): 58 insured holders below deductible, no claim filed for them (logged, not dropped)
+- day 62: town-level utility_shortfall loss in Ironbridge ($27.00, share $0.47): 58 insured holders below deductible, no claim filed for them (logged, not dropped)
+- day 62: POLICY SOLD: Ironbridge Garbage Utility (company) in Ironbridge covers construction_stall: coverage $500.00, deductible $50.00, premium $9.19/day, insurer Ironbridge Insurance — construction_stall
+- day 62: POLICY SOLD: Ironbridge Waste Hauling (company) in Ironbridge covers contract: coverage $500.00, deductible $50.00, premium $2.50/day, insurer Ironbridge Insurance — construction_stall
+- day 62: POLICY SOLD: Ironbridge Lumber+Metal-to-Housing Material Works #4 (company) in Ironbridge covers contract: coverage $500.00, deductible $50.00, premium $2.50/day, insurer Ironbridge Insurance — construction_stall
+- day 62: POLICY SOLD: Ironbridge Lumber+Metal-to-Housing Material Works #5 (company) in Ironbridge covers contract: coverage $500.00, deductible $50.00, premium $2.50/day, insurer Ironbridge Insurance — construction_stall
+- day 62: POLICY SOLD: Ironbridge Lumber+Metal-to-Housing Material Works #6 (company) in Ironbridge covers contract: coverage $500.00, deductible $50.00, premium $2.50/day, insurer Ironbridge Insurance — construction_stall
+- day 62: POLICY SOLD: Meals — Ironbridge — Meal Shortage (company) in Ironbridge covers contract: coverage $500.00, deductible $50.00, premium $2.50/day, insurer Ironbridge Insurance — construction_stall
+- day 62: POLICY SOLD: Ironbridge Fibre-to-Cloth Works #1 (company) in Ironbridge covers contract: coverage $500.00, deductible $50.00, premium $2.50/day, insurer Ironbridge Insurance — construction_stall
+- day 62: POLICY SOLD: Shortage family III — Ironbridge (family) in Ironbridge covers contract: coverage $500.00, deductible $50.00, premium $2.50/day, insurer Ironbridge Insurance — construction_stall
+- day 62: POLICY SOLD: Ironbridge Coal-to-Energy Works #4 (company) in Ironbridge covers enterprise_closure: coverage $300.00, deductible $30.00, premium $0.42/day, insurer Ironbridge Insurance — construction_stall
+- day 62: POLICY SOLD: Meals — Ironbridge — Meal Shortage (company) in Ironbridge covers enterprise_closure: coverage $300.00, deductible $30.00, premium $0.42/day, insurer Ironbridge Insurance — construction_stall
+- day 62: POLICY SOLD: Ironbridge Grain-to-Food Works #1 (company) in Ironbridge covers enterprise_closure: coverage $300.00, deductible $30.00, premium $0.42/day, insurer Ironbridge Insurance — construction_stall
+- day 62: POLICY SOLD: Ironbridge Fibre-to-Cloth Works #1 (company) in Ironbridge covers enterprise_closure: coverage $300.00, deductible $30.00, premium $0.42/day, insurer Ironbridge Insurance — construction_stall
+- day 62: POLICY SOLD: Ironbridge Coal-to-Energy Works #3 (company) in Ironbridge covers labour: coverage $500.00, deductible $50.00, premium $1.12/day, insurer Ironbridge Insurance — construction_stall
+- day 62: POLICY SOLD: Meals — Ironbridge — Meal Shortage (company) in Ironbridge covers labour: coverage $500.00, deductible $50.00, premium $1.12/day, insurer Ironbridge Insurance — construction_stall
+- day 62: POLICY SOLD: Ironbridge Grain-to-Food Works #1 (company) in Ironbridge covers labour: coverage $500.00, deductible $50.00, premium $1.12/day, insurer Ironbridge Insurance — construction_stall
+- day 62: POLICY SOLD: Ironbridge Fibre-to-Cloth Works #1 (company) in Ironbridge covers labour: coverage $500.00, deductible $50.00, premium $1.12/day, insurer Ironbridge Insurance — construction_stall
+- day 62: POLICY SOLD: Ironbridge Coal-to-Energy Works #4 (company) in Ironbridge covers petty_crime: coverage $286.73, deductible $28.67, premium $0.56/day, insurer Ironbridge Insurance — construction_stall
+- day 62: POLICY SOLD: Meals — Ironbridge — Meal Shortage (company) in Ironbridge covers petty_crime: coverage $286.73, deductible $28.67, premium $0.56/day, insurer Ironbridge Insurance — construction_stall
+- day 62: POLICY SOLD: Ironbridge Grain-to-Food Works #1 (company) in Ironbridge covers petty_crime: coverage $286.73, deductible $28.67, premium $0.56/day, insurer Ironbridge Insurance — construction_stall
+- day 62: POLICY SOLD: Ironbridge Fibre-to-Cloth Works #1 (company) in Ironbridge covers petty_crime: coverage $286.73, deductible $28.67, premium $0.56/day, insurer Ironbridge Insurance — construction_stall
+- day 62: POLICY SOLD: Shortage family III — Ironbridge (family) in Ironbridge covers petty_crime: coverage $286.73, deductible $28.67, premium $0.56/day, insurer Ironbridge Insurance — construction_stall
+- day 62: POLICY SOLD: Meals — Ironbridge — Meal Shortage (company) in Ironbridge covers utility_shortfall: coverage $100.00, deductible $10.00, premium $0.20/day, insurer Ironbridge Insurance — construction_stall
+- day 62: POLICY SOLD: Ironbridge Grain-to-Food Works #1 (company) in Ironbridge covers utility_shortfall: coverage $100.00, deductible $10.00, premium $0.20/day, insurer Ironbridge Insurance — construction_stall
+- day 62: POLICY SOLD: Ironbridge Fibre-to-Cloth Works #1 (company) in Ironbridge covers utility_shortfall: coverage $100.00, deductible $10.00, premium $0.20/day, insurer Ironbridge Insurance — construction_stall
+- day 62: POLICY SOLD: Shortage family III — Ironbridge (family) in Ironbridge covers utility_shortfall: coverage $100.00, deductible $10.00, premium $0.20/day, insurer Ironbridge Insurance — construction_stall
+- day 62: POLICY SOLD: Ironbridge Herbs-to-Medicine Works #1 (company) in Ironbridge covers white_collar: coverage $500.00, deductible $50.00, premium $14.00/day, insurer Ironbridge Insurance — construction_stall
+- day 62: POLICY SOLD: Lakeside Waste Hauling (company) in Lakeside covers construction_stall: coverage $500.00, deductible $50.00, premium $9.84/day, insurer Lakeside Insurance — construction_stall
+- day 62: POLICY SOLD: Lakeside Timber-to-Lumber Works #3 (company) in Lakeside covers construction_stall: coverage $500.00, deductible $50.00, premium $9.84/day, insurer Lakeside Insurance — construction_stall
+- day 62: POLICY SOLD: Lakeside Timber-to-Lumber Works #4 (company) in Lakeside covers construction_stall: coverage $500.00, deductible $50.00, premium $9.84/day, insurer Lakeside Insurance — construction_stall
+- day 62: POLICY SOLD: Lakeside Telecom (company) in Lakeside covers construction_stall: coverage $500.00, deductible $50.00, premium $9.84/day, insurer Lakeside Insurance — construction_stall
+- day 62: POLICY SOLD: Meals — Lakeside — Meal Shortage (company) in Lakeside covers contract: coverage $263.38, deductible $26.34, premium $1.22/day, insurer Lakeside Insurance — construction_stall
+- day 62: POLICY SOLD: Lakeside Timber-to-Lumber Works #7 (company) in Lakeside covers contract: coverage $263.38, deductible $26.34, premium $1.22/day, insurer Lakeside Insurance — construction_stall
+- day 62: POLICY SOLD: Lakeside Fibre-to-Cloth Works #1 (company) in Lakeside covers contract: coverage $263.38, deductible $26.34, premium $1.22/day, insurer Lakeside Insurance — construction_stall
+- day 62: POLICY SOLD: Lakeside Herbs-to-Medicine Works #3 (company) in Lakeside covers contract: coverage $263.38, deductible $26.34, premium $1.22/day, insurer Lakeside Insurance — construction_stall
+- day 62: POLICY SOLD: Lakeside Metal-to-Tools Works #3 (company) in Lakeside covers permit: coverage $500.00, deductible $50.00, premium $20.02/day, insurer Lakeside Insurance — construction_stall
+- day 62: POLICY SOLD: Harrowfield Herbs-to-Medicine Works #3 (company) in Harrowfield covers construction_stall: coverage $500.00, deductible $50.00, premium $6.22/day, insurer Harrowfield Insurance — construction_stall
+- day 62: POLICY SOLD: Repair Services — Harrowfield — Repair Shortage (company) in Harrowfield covers construction_stall: coverage $500.00, deductible $50.00, premium $6.22/day, insurer Harrowfield Insurance — construction_stall
+- day 62: POLICY SOLD: Repair Services — Harrowfield — Repair Shortage (company) in Harrowfield covers contract: coverage $500.00, deductible $50.00, premium $1.92/day, insurer Harrowfield Insurance — construction_stall
+- day 62: POLICY SOLD: Harrowfield Timber-to-Lumber Works #5 (company) in Harrowfield covers labour: coverage $500.00, deductible $50.00, premium $1.42/day, insurer Harrowfield Insurance — construction_stall
+- day 62: POLICY SOLD: Repair Services — Harrowfield — Repair Shortage (company) in Harrowfield covers labour: coverage $500.00, deductible $50.00, premium $1.42/day, insurer Harrowfield Insurance — construction_stall
+- day 62: POLICY SOLD: Harrowfield Fibre-to-Cloth Works #2 (company) in Harrowfield covers permit: coverage $500.00, deductible $50.00, premium $25.06/day, insurer Harrowfield Insurance — construction_stall
+- day 62: POLICY SOLD: Harrowfield Fibre-to-Cloth Works #3 (company) in Harrowfield covers permit: coverage $500.00, deductible $50.00, premium $25.06/day, insurer Harrowfield Insurance — construction_stall
+- day 62: POLICY SOLD: Meals — Harrowfield — Meal Shortage (company) in Harrowfield covers permit: coverage $500.00, deductible $50.00, premium $25.06/day, insurer Harrowfield Insurance — construction_stall
+- day 62: POLICY SOLD: Harrowfield Timber-to-Lumber Works #6 (company) in Harrowfield covers petty_crime: coverage $232.04, deductible $23.20, premium $0.52/day, insurer Harrowfield Insurance — construction_stall
+- day 62: POLICY SOLD: Repair Services — Harrowfield — Repair Shortage (company) in Harrowfield covers petty_crime: coverage $232.04, deductible $23.20, premium $0.52/day, insurer Harrowfield Insurance — construction_stall
+- day 63: policy policy_0752 lapsed: holder Harrowfield Waste Hauling cannot pay premium $0.43
+- day 63: policy policy_0828 lapsed: holder Harrowfield Herbs-to-Medicine Works #2 cannot pay premium $8.67
+- day 63: CLAIM PAID: $450.00 to Ironbridge -to-Power Distribution Works #1 for contract loss $500.00 (coverage $500.00, deductible $50.00, holder cash before $2,631.69 -> $3,081.69)
+- day 63: CLAIM PAID: $53.85 to Harrowfield Housing — Rental for permit loss $1,350.00 (coverage $500.00, deductible $50.00, holder cash before $12,350.02 -> $12,403.86)
+- day 63: CLAIM PAID: $53.85 to Harrowfield Timber-to-Lumber Works #1 for permit loss $1,350.00 (coverage $500.00, deductible $50.00, holder cash before $695.12 -> $748.97)
+- day 63: CLAIM PAID: $53.85 to Harrowfield Metal-to-Tools Works #1 for permit loss $1,350.00 (coverage $500.00, deductible $50.00, holder cash before $1,212.49 -> $1,266.34)
+- day 63: CLAIM PAID: $53.85 to Meals — Harrowfield — Meal Shortage for permit loss $1,350.00 (coverage $500.00, deductible $50.00, holder cash before $3,039.41 -> $3,093.26)
+- day 63: CLAIM PAID: $53.85 to Harrowfield Metal-to-Tools Works #2 for permit loss $1,350.00 (coverage $500.00, deductible $50.00, holder cash before $899.68 -> $953.52)
+- day 63: CLAIM PAID: $53.85 to Personal Care — Harrowfield — Care Shortage for permit loss $1,350.00 (coverage $500.00, deductible $50.00, holder cash before $3,302.58 -> $3,356.43)
+- day 63: CLAIM PAID: $53.85 to Harrowfield Metal-to-Tools Works #3 for permit loss $1,350.00 (coverage $500.00, deductible $50.00, holder cash before $810.46 -> $864.31)
+- day 63: CLAIM PAID: $53.85 to Health Services — Harrowfield — Clinic Shortage for permit loss $1,350.00 (coverage $500.00, deductible $50.00, holder cash before $2,104.21 -> $2,158.06)
+- day 63: CLAIM PAID: $53.85 to Harrowfield Herbs-to-Medicine Works #1 for permit loss $1,350.00 (coverage $500.00, deductible $50.00, holder cash before $611.62 -> $665.46)
+- day 63: CLAIM PAID: $53.85 to Entertainment — Harrowfield — Leisure Shortage for permit loss $1,350.00 (coverage $500.00, deductible $50.00, holder cash before $1,155.44 -> $1,209.28)
+- day 63: CLAIM PAID: $53.85 to Harrowfield Fibre-to-Cloth Works #2 for permit loss $1,350.00 (coverage $500.00, deductible $50.00, holder cash before $617.21 -> $671.06)
+- day 63: CLAIM PAID: $53.85 to Harrowfield Fibre-to-Cloth Works #3 for permit loss $1,350.00 (coverage $500.00, deductible $50.00, holder cash before $624.54 -> $678.38)
+- day 63: CLAIM PAID: $53.85 to Meals — Harrowfield — Meal Shortage for permit loss $1,350.00 (coverage $500.00, deductible $50.00, holder cash before $1,293.29 -> $1,347.14)
+- day 63: town-level construction_stall loss in Harrowfield ($50.00, share $2.17): 23 insured holders below deductible, no claim filed for them (logged, not dropped)
+- day 63: town-level utility_shortfall loss in Ironbridge ($22.00, share $0.37): 60 insured holders below deductible, no claim filed for them (logged, not dropped)
+- day 63: town-level utility_shortfall loss in Ironbridge ($33.00, share $0.55): 60 insured holders below deductible, no claim filed for them (logged, not dropped)
+- day 63: POLICY SOLD: Meals — Ironbridge — Meal Shortage (company) in Ironbridge covers construction_stall: coverage $500.00, deductible $50.00, premium $8.13/day, insurer Ironbridge Insurance — construction_stall
+- day 63: POLICY SOLD: Meals — Ironbridge — Meal Shortage (company) in Ironbridge covers contract: coverage $500.00, deductible $50.00, premium $2.57/day, insurer Ironbridge Insurance — construction_stall
+- day 63: POLICY SOLD: Ironbridge Grain-to-Food Works #1 (company) in Ironbridge covers contract: coverage $500.00, deductible $50.00, premium $2.57/day, insurer Ironbridge Insurance — construction_stall
+- day 63: POLICY SOLD: Ironbridge Timber-to-Lumber Works #4 (company) in Ironbridge covers contract: coverage $500.00, deductible $50.00, premium $2.57/day, insurer Ironbridge Insurance — construction_stall
+- day 63: POLICY SOLD: Ironbridge Herbs-to-Medicine Works #2 (company) in Ironbridge covers contract: coverage $500.00, deductible $50.00, premium $2.57/day, insurer Ironbridge Insurance — construction_stall
+- day 63: POLICY SOLD: Meals — Ironbridge — Meal Shortage (company) in Ironbridge covers enterprise_closure: coverage $300.00, deductible $30.00, premium $0.39/day, insurer Ironbridge Insurance — construction_stall
+- day 63: POLICY SOLD: Ironbridge Timber-to-Lumber Works #4 (company) in Ironbridge covers enterprise_closure: coverage $300.00, deductible $30.00, premium $0.39/day, insurer Ironbridge Insurance — construction_stall
+- day 63: POLICY SOLD: Ironbridge Herbs-to-Medicine Works #2 (company) in Ironbridge covers enterprise_closure: coverage $300.00, deductible $30.00, premium $0.39/day, insurer Ironbridge Insurance — construction_stall
+- day 63: POLICY SOLD: Meals — Ironbridge — Meal Shortage (company) in Ironbridge covers labour: coverage $500.00, deductible $50.00, premium $1.04/day, insurer Ironbridge Insurance — construction_stall
+- day 63: POLICY SOLD: Ironbridge Coal-to-Energy Works #4 (company) in Ironbridge covers labour: coverage $500.00, deductible $50.00, premium $1.04/day, insurer Ironbridge Insurance — construction_stall
+- day 63: POLICY SOLD: Ironbridge Timber-to-Lumber Works #4 (company) in Ironbridge covers labour: coverage $500.00, deductible $50.00, premium $1.04/day, insurer Ironbridge Insurance — construction_stall
+- day 63: POLICY SOLD: Ironbridge Herbs-to-Medicine Works #2 (company) in Ironbridge covers labour: coverage $500.00, deductible $50.00, premium $1.04/day, insurer Ironbridge Insurance — construction_stall
+- day 63: POLICY SOLD: Ironbridge Iron Ore+Coal-to-Metal Works #2 (company) in Ironbridge covers petty_crime: coverage $277.62, deductible $27.76, premium $0.43/day, insurer Ironbridge Insurance — construction_stall
+- day 63: POLICY SOLD: Meals — Ironbridge — Meal Shortage (company) in Ironbridge covers petty_crime: coverage $277.62, deductible $27.76, premium $0.43/day, insurer Ironbridge Insurance — construction_stall
+- day 63: POLICY SOLD: Ironbridge Timber-to-Lumber Works #4 (company) in Ironbridge covers petty_crime: coverage $277.62, deductible $27.76, premium $0.43/day, insurer Ironbridge Insurance — construction_stall
+- day 63: POLICY SOLD: Ironbridge Herbs-to-Medicine Works #2 (company) in Ironbridge covers petty_crime: coverage $277.62, deductible $27.76, premium $0.43/day, insurer Ironbridge Insurance — construction_stall
+- day 63: POLICY SOLD: Ironbridge Waste Hauling (company) in Ironbridge covers utility_shortfall: coverage $100.00, deductible $10.00, premium $0.21/day, insurer Ironbridge Insurance — construction_stall
+- day 63: POLICY SOLD: Ironbridge Iron Ore+Coal-to-Metal Works #2 (company) in Ironbridge covers utility_shortfall: coverage $100.00, deductible $10.00, premium $0.21/day, insurer Ironbridge Insurance — construction_stall
+- day 63: POLICY SOLD: Meals — Ironbridge — Meal Shortage (company) in Ironbridge covers utility_shortfall: coverage $100.00, deductible $10.00, premium $0.21/day, insurer Ironbridge Insurance — construction_stall
+- day 63: POLICY SOLD: Ironbridge Timber-to-Lumber Works #4 (company) in Ironbridge covers utility_shortfall: coverage $100.00, deductible $10.00, premium $0.21/day, insurer Ironbridge Insurance — construction_stall
+- day 63: POLICY SOLD: Ironbridge Herbs-to-Medicine Works #2 (company) in Ironbridge covers utility_shortfall: coverage $100.00, deductible $10.00, premium $0.21/day, insurer Ironbridge Insurance — construction_stall
+- day 63: POLICY SOLD: Meals — Lakeside — Meal Shortage (company) in Lakeside covers construction_stall: coverage $500.00, deductible $50.00, premium $8.76/day, insurer Lakeside Insurance — construction_stall
+- day 63: POLICY SOLD: Lakeside Lumber+Metal-to-Housing Material Works #1 (company) in Lakeside covers construction_stall: coverage $500.00, deductible $50.00, premium $8.76/day, insurer Lakeside Insurance — construction_stall
+- day 63: POLICY SOLD: Lakeside Herbs-to-Medicine Works #1 (company) in Lakeside covers construction_stall: coverage $500.00, deductible $50.00, premium $8.76/day, insurer Lakeside Insurance — construction_stall
+- day 63: POLICY SOLD: Lakeside Fibre-to-Cloth Works #1 (company) in Lakeside covers construction_stall: coverage $500.00, deductible $50.00, premium $8.76/day, insurer Lakeside Insurance — construction_stall
+- day 63: POLICY SOLD: Fontaine family — Lakeside (family) in Lakeside covers construction_stall: coverage $500.00, deductible $50.00, premium $8.76/day, insurer Lakeside Insurance — construction_stall
+- day 63: POLICY SOLD: Nair family — Lakeside (family) in Lakeside covers construction_stall: coverage $500.00, deductible $50.00, premium $8.76/day, insurer Lakeside Insurance — construction_stall
+- day 63: POLICY SOLD: Tanaka family — Lakeside (family) in Lakeside covers construction_stall: coverage $500.00, deductible $50.00, premium $8.76/day, insurer Lakeside Insurance — construction_stall
+- day 63: POLICY SOLD: Lakeside Grain-to-Food Works #2 (company) in Lakeside covers contract: coverage $263.38, deductible $26.34, premium $1.13/day, insurer Lakeside Insurance — construction_stall
+- day 63: POLICY SOLD: Lakeside Fibre-to-Cloth Works #2 (company) in Lakeside covers contract: coverage $263.38, deductible $26.34, premium $1.13/day, insurer Lakeside Insurance — construction_stall
+- day 63: POLICY SOLD: Lakeside Lumber-to-Furniture Works #1 (company) in Lakeside covers contract: coverage $263.38, deductible $26.34, premium $1.13/day, insurer Lakeside Insurance — construction_stall
+- day 63: POLICY SOLD: Meals — Lakeside — Meal Shortage (company) in Lakeside covers permit: coverage $500.00, deductible $50.00, premium $18.48/day, insurer Lakeside Insurance — construction_stall
+- day 63: POLICY SOLD: Fernandez family — Harrowfield (family) in Harrowfield covers construction_stall: coverage $500.00, deductible $50.00, premium $6.00/day, insurer Harrowfield Insurance — construction_stall
+- day 63: POLICY SOLD: Adler family — Harrowfield (family) in Harrowfield covers construction_stall: coverage $500.00, deductible $50.00, premium $6.00/day, insurer Harrowfield Insurance — construction_stall
+- day 63: POLICY SOLD: Harrowfield Sewage Utility (company) in Harrowfield covers contract: coverage $500.00, deductible $50.00, premium $1.92/day, insurer Harrowfield Insurance — construction_stall
+- day 63: POLICY SOLD: Harrowfield Timber-to-Lumber Works #5 (company) in Harrowfield covers contract: coverage $500.00, deductible $50.00, premium $1.92/day, insurer Harrowfield Insurance — construction_stall
+- day 63: POLICY SOLD: Harrowfield Timber-to-Lumber Works #6 (company) in Harrowfield covers labour: coverage $500.00, deductible $50.00, premium $1.42/day, insurer Harrowfield Insurance — construction_stall
+- day 63: POLICY SOLD: Harrowfield Fibre-to-Cloth Works #1 (company) in Harrowfield covers permit: coverage $500.00, deductible $50.00, premium $26.58/day, insurer Harrowfield Insurance — construction_stall
+- day 63: POLICY SOLD: Repair Services — Harrowfield — Repair Shortage (company) in Harrowfield covers permit: coverage $500.00, deductible $50.00, premium $26.58/day, insurer Harrowfield Insurance — construction_stall
+- day 64: policy policy_0500 lapsed: holder Ironbridge Timber-to-Lumber Works #3 cannot pay premium $15.26
+- day 64: town-level white_collar loss in Ironbridge ($772.86, share $22.73): 34 insured holders below deductible, no claim filed for them (logged, not dropped)
+- day 64: CLAIM PAID: $450.00 to Ironbridge -to-Power Distribution Works #1 for contract loss $500.00 (coverage $500.00, deductible $50.00, holder cash before $3,107.27 -> $3,557.27)
+- day 64: CLAIM PAID: $200.00 to Harrowfield Timber-to-Lumber Works #4 for contract loss $250.00 (coverage $500.00, deductible $50.00, holder cash before $274.52 -> $474.52)
+- day 64: town-level utility_shortfall loss in Ironbridge ($32.00, share $0.49): 65 insured holders below deductible, no claim filed for them (logged, not dropped)
+- day 64: town-level utility_shortfall loss in Ironbridge ($38.00, share $0.58): 65 insured holders below deductible, no claim filed for them (logged, not dropped)
+- day 64: POLICY SOLD: Ironbridge Lumber+Metal-to-Housing Material Works #4 (company) in Ironbridge covers construction_stall: coverage $500.00, deductible $50.00, premium $7.27/day, insurer Ironbridge Insurance — construction_stall
+- day 64: POLICY SOLD: Ironbridge Lumber+Metal-to-Housing Material Works #5 (company) in Ironbridge covers construction_stall: coverage $500.00, deductible $50.00, premium $7.27/day, insurer Ironbridge Insurance — construction_stall
+- day 64: POLICY SOLD: Ironbridge Lumber+Metal-to-Housing Material Works #6 (company) in Ironbridge covers construction_stall: coverage $500.00, deductible $50.00, premium $7.27/day, insurer Ironbridge Insurance — construction_stall
+- day 64: POLICY SOLD: Ironbridge Fibre-to-Cloth Works #1 (company) in Ironbridge covers construction_stall: coverage $500.00, deductible $50.00, premium $7.27/day, insurer Ironbridge Insurance — construction_stall
+- day 64: POLICY SOLD: Ironbridge Herbs-to-Medicine Works #2 (company) in Ironbridge covers construction_stall: coverage $500.00, deductible $50.00, premium $7.27/day, insurer Ironbridge Insurance — construction_stall
+- day 64: POLICY SOLD: Ironbridge Metal-to-Tools Works #7 (company) in Ironbridge covers construction_stall: coverage $500.00, deductible $50.00, premium $7.27/day, insurer Ironbridge Insurance — construction_stall
+- day 64: POLICY SOLD: Ironbridge Iron Ore+Coal-to-Metal Works #2 (company) in Ironbridge covers contract: coverage $500.00, deductible $50.00, premium $2.66/day, insurer Ironbridge Insurance — construction_stall
+- day 64: POLICY SOLD: Ironbridge Timber-to-Lumber Works #5 (company) in Ironbridge covers contract: coverage $500.00, deductible $50.00, premium $2.66/day, insurer Ironbridge Insurance — construction_stall
+- day 64: POLICY SOLD: Ironbridge Timber-to-Lumber Works #6 (company) in Ironbridge covers contract: coverage $500.00, deductible $50.00, premium $2.66/day, insurer Ironbridge Insurance — construction_stall
+- day 64: POLICY SOLD: Ironbridge Metal-to-Tools Works #7 (company) in Ironbridge covers contract: coverage $500.00, deductible $50.00, premium $2.66/day, insurer Ironbridge Insurance — construction_stall
+- day 64: POLICY SOLD: Ironbridge Fibre-to-Cloth Works #2 (company) in Ironbridge covers contract: coverage $500.00, deductible $50.00, premium $2.66/day, insurer Ironbridge Insurance — construction_stall
+- day 64: POLICY SOLD: Ironbridge Coal-to-Energy Works #5 (company) in Ironbridge covers enterprise_closure: coverage $300.00, deductible $30.00, premium $0.36/day, insurer Ironbridge Insurance — construction_stall
+- day 64: POLICY SOLD: Ironbridge Timber-to-Lumber Works #5 (company) in Ironbridge covers enterprise_closure: coverage $300.00, deductible $30.00, premium $0.36/day, insurer Ironbridge Insurance — construction_stall
+- day 64: POLICY SOLD: Ironbridge Timber-to-Lumber Works #6 (company) in Ironbridge covers enterprise_closure: coverage $300.00, deductible $30.00, premium $0.36/day, insurer Ironbridge Insurance — construction_stall
+- day 64: POLICY SOLD: Ironbridge Metal-to-Tools Works #7 (company) in Ironbridge covers enterprise_closure: coverage $300.00, deductible $30.00, premium $0.36/day, insurer Ironbridge Insurance — construction_stall
+- day 64: POLICY SOLD: Ironbridge Fibre-to-Cloth Works #2 (company) in Ironbridge covers enterprise_closure: coverage $300.00, deductible $30.00, premium $0.36/day, insurer Ironbridge Insurance — construction_stall
+- day 64: POLICY SOLD: Ironbridge Grain-to-Food Works #3 (company) in Ironbridge covers enterprise_closure: coverage $300.00, deductible $30.00, premium $0.36/day, insurer Ironbridge Insurance — construction_stall
+- day 64: POLICY SOLD: Ironbridge Timber-to-Lumber Works #5 (company) in Ironbridge covers labour: coverage $500.00, deductible $50.00, premium $0.98/day, insurer Ironbridge Insurance — construction_stall
+- day 64: POLICY SOLD: Ironbridge Timber-to-Lumber Works #6 (company) in Ironbridge covers labour: coverage $500.00, deductible $50.00, premium $0.98/day, insurer Ironbridge Insurance — construction_stall
+- day 64: POLICY SOLD: Ironbridge Metal-to-Tools Works #7 (company) in Ironbridge covers labour: coverage $500.00, deductible $50.00, premium $0.98/day, insurer Ironbridge Insurance — construction_stall
+- day 64: POLICY SOLD: Ironbridge Fibre-to-Cloth Works #2 (company) in Ironbridge covers labour: coverage $500.00, deductible $50.00, premium $0.98/day, insurer Ironbridge Insurance — construction_stall
+- day 64: POLICY SOLD: Ironbridge Grain-to-Food Works #3 (company) in Ironbridge covers labour: coverage $500.00, deductible $50.00, premium $0.98/day, insurer Ironbridge Insurance — construction_stall
+- day 64: POLICY SOLD: Ironbridge Coal-to-Energy Works #5 (company) in Ironbridge covers petty_crime: coverage $277.62, deductible $27.76, premium $0.40/day, insurer Ironbridge Insurance — construction_stall
+- day 64: POLICY SOLD: Ironbridge Timber-to-Lumber Works #5 (company) in Ironbridge covers petty_crime: coverage $277.62, deductible $27.76, premium $0.40/day, insurer Ironbridge Insurance — construction_stall
+- day 64: POLICY SOLD: Ironbridge Timber-to-Lumber Works #6 (company) in Ironbridge covers petty_crime: coverage $277.62, deductible $27.76, premium $0.40/day, insurer Ironbridge Insurance — construction_stall
+- day 64: POLICY SOLD: Ironbridge Metal-to-Tools Works #7 (company) in Ironbridge covers petty_crime: coverage $277.62, deductible $27.76, premium $0.40/day, insurer Ironbridge Insurance — construction_stall
+- day 64: POLICY SOLD: Ironbridge Fibre-to-Cloth Works #2 (company) in Ironbridge covers petty_crime: coverage $277.62, deductible $27.76, premium $0.40/day, insurer Ironbridge Insurance — construction_stall
+- day 64: POLICY SOLD: Ironbridge Grain-to-Food Works #3 (company) in Ironbridge covers petty_crime: coverage $277.62, deductible $27.76, premium $0.40/day, insurer Ironbridge Insurance — construction_stall
+- day 64: POLICY SOLD: Ironbridge Coal-to-Energy Works #5 (company) in Ironbridge covers utility_shortfall: coverage $100.00, deductible $10.00, premium $0.23/day, insurer Ironbridge Insurance — construction_stall
+- day 64: POLICY SOLD: Ironbridge Timber-to-Lumber Works #5 (company) in Ironbridge covers utility_shortfall: coverage $100.00, deductible $10.00, premium $0.23/day, insurer Ironbridge Insurance — construction_stall
+- day 64: POLICY SOLD: Ironbridge Timber-to-Lumber Works #6 (company) in Ironbridge covers utility_shortfall: coverage $100.00, deductible $10.00, premium $0.23/day, insurer Ironbridge Insurance — construction_stall
+- day 64: POLICY SOLD: Ironbridge Metal-to-Tools Works #7 (company) in Ironbridge covers utility_shortfall: coverage $100.00, deductible $10.00, premium $0.23/day, insurer Ironbridge Insurance — construction_stall
+- day 64: POLICY SOLD: Ironbridge Fibre-to-Cloth Works #2 (company) in Ironbridge covers utility_shortfall: coverage $100.00, deductible $10.00, premium $0.23/day, insurer Ironbridge Insurance — construction_stall
+- day 64: POLICY SOLD: Ironbridge Grain-to-Food Works #3 (company) in Ironbridge covers utility_shortfall: coverage $100.00, deductible $10.00, premium $0.23/day, insurer Ironbridge Insurance — construction_stall
+- day 64: POLICY SOLD: Meals — Ironbridge — Meal Shortage (company) in Ironbridge covers white_collar: coverage $500.00, deductible $50.00, premium $12.59/day, insurer Ironbridge Insurance — construction_stall
+- day 64: POLICY SOLD: Ironbridge Herbs-to-Medicine Works #2 (company) in Ironbridge covers white_collar: coverage $500.00, deductible $50.00, premium $12.59/day, insurer Ironbridge Insurance — construction_stall
+- day 64: POLICY SOLD: Lakeside Timber-to-Lumber Works #5 (company) in Lakeside covers construction_stall: coverage $500.00, deductible $50.00, premium $7.81/day, insurer Lakeside Insurance — construction_stall
+- day 64: POLICY SOLD: Lakeside Lumber+Metal-to-Housing Material Works #2 (company) in Lakeside covers construction_stall: coverage $500.00, deductible $50.00, premium $7.81/day, insurer Lakeside Insurance — construction_stall
+- day 64: POLICY SOLD: Lakeside Herbs-to-Medicine Works #2 (company) in Lakeside covers construction_stall: coverage $500.00, deductible $50.00, premium $7.81/day, insurer Lakeside Insurance — construction_stall
+- day 64: POLICY SOLD: Lakeside Herbs-to-Medicine Works #3 (company) in Lakeside covers construction_stall: coverage $500.00, deductible $50.00, premium $7.81/day, insurer Lakeside Insurance — construction_stall
+- day 64: POLICY SOLD: Meals — Lakeside — Meal Shortage (company) in Lakeside covers construction_stall: coverage $500.00, deductible $50.00, premium $7.81/day, insurer Lakeside Insurance — construction_stall
+- day 64: POLICY SOLD: Lakeside Timber-to-Lumber Works #6 (company) in Lakeside covers contract: coverage $263.38, deductible $26.34, premium $1.05/day, insurer Lakeside Insurance — construction_stall
+- day 64: POLICY SOLD: Lakeside Lumber-to-Furniture Works #2 (company) in Lakeside covers contract: coverage $263.38, deductible $26.34, premium $1.05/day, insurer Lakeside Insurance — construction_stall
+- day 64: POLICY SOLD: Meals — Lakeside — Meal Shortage (company) in Lakeside covers contract: coverage $263.38, deductible $26.34, premium $1.05/day, insurer Lakeside Insurance — construction_stall
+- day 64: POLICY SOLD: Lakeside Housing — Rental (company) in Lakeside covers labour: coverage $500.00, deductible $50.00, premium $2.48/day, insurer Lakeside Insurance — construction_stall
+- day 64: POLICY SOLD: Lakeside General Store (company) in Lakeside covers labour: coverage $500.00, deductible $50.00, premium $2.48/day, insurer Lakeside Insurance — construction_stall
+- day 64: POLICY SOLD: Lakeside Timber-to-Lumber Works #1 (company) in Lakeside covers labour: coverage $500.00, deductible $50.00, premium $2.48/day, insurer Lakeside Insurance — construction_stall
+- day 64: POLICY SOLD: Lakeside Waste Hauling (company) in Lakeside covers labour: coverage $500.00, deductible $50.00, premium $2.48/day, insurer Lakeside Insurance — construction_stall
+- day 64: POLICY SOLD: Lakeside Timber-to-Lumber Works #3 (company) in Lakeside covers labour: coverage $500.00, deductible $50.00, premium $2.48/day, insurer Lakeside Insurance — construction_stall
+- day 64: POLICY SOLD: Lakeside Timber-to-Lumber Works #4 (company) in Lakeside covers labour: coverage $500.00, deductible $50.00, premium $2.48/day, insurer Lakeside Insurance — construction_stall
+- day 64: POLICY SOLD: Lakeside Timber-to-Lumber Works #5 (company) in Lakeside covers labour: coverage $500.00, deductible $50.00, premium $2.48/day, insurer Lakeside Insurance — construction_stall
+- day 64: POLICY SOLD: Lakeside -to-Power Distribution Works #1 (company) in Lakeside covers labour: coverage $500.00, deductible $50.00, premium $2.48/day, insurer Lakeside Insurance — construction_stall
+- day 64: POLICY SOLD: Lakeside Water Utility (company) in Lakeside covers labour: coverage $500.00, deductible $50.00, premium $2.48/day, insurer Lakeside Insurance — construction_stall
+- day 64: POLICY SOLD: Lakeside Sewage Utility (company) in Lakeside covers labour: coverage $500.00, deductible $50.00, premium $2.48/day, insurer Lakeside Insurance — construction_stall
+- day 64: POLICY SOLD: Lakeside Garbage Utility (company) in Lakeside covers labour: coverage $500.00, deductible $50.00, premium $2.48/day, insurer Lakeside Insurance — construction_stall
+- day 64: POLICY SOLD: Lakeside Telecom (company) in Lakeside covers labour: coverage $500.00, deductible $50.00, premium $2.48/day, insurer Lakeside Insurance — construction_stall
+- day 64: POLICY SOLD: Lakeside Metal-to-Tools Works #1 (company) in Lakeside covers labour: coverage $500.00, deductible $50.00, premium $2.48/day, insurer Lakeside Insurance — construction_stall
+- day 64: POLICY SOLD: Meals — Lakeside — Meal Shortage (company) in Lakeside covers labour: coverage $500.00, deductible $50.00, premium $2.48/day, insurer Lakeside Insurance — construction_stall
+- day 64: POLICY SOLD: Lakeside Waste Hauling (company) in Lakeside covers labour: coverage $500.00, deductible $50.00, premium $2.48/day, insurer Lakeside Insurance — construction_stall
+- day 64: POLICY SOLD: Personal Care — Lakeside — Care Shortage (company) in Lakeside covers labour: coverage $500.00, deductible $50.00, premium $2.48/day, insurer Lakeside Insurance — construction_stall
+- day 64: POLICY SOLD: Health Services — Lakeside — Clinic Shortage (company) in Lakeside covers labour: coverage $500.00, deductible $50.00, premium $2.48/day, insurer Lakeside Insurance — construction_stall
+- day 64: POLICY SOLD: Entertainment — Lakeside — Leisure Shortage (company) in Lakeside covers labour: coverage $500.00, deductible $50.00, premium $2.48/day, insurer Lakeside Insurance — construction_stall
+- day 64: POLICY SOLD: Repair Services — Lakeside — Repair Shortage (company) in Lakeside covers labour: coverage $500.00, deductible $50.00, premium $2.48/day, insurer Lakeside Insurance — construction_stall
+- day 64: POLICY SOLD: Lakeside Lumber+Metal-to-Housing Material Works #1 (company) in Lakeside covers labour: coverage $500.00, deductible $50.00, premium $2.48/day, insurer Lakeside Insurance — construction_stall
+- day 64: POLICY SOLD: Lakeside Metal-to-Tools Works #2 (company) in Lakeside covers labour: coverage $500.00, deductible $50.00, premium $2.48/day, insurer Lakeside Insurance — construction_stall
+- day 64: POLICY SOLD: Lakeside Lumber+Metal-to-Housing Material Works #2 (company) in Lakeside covers labour: coverage $500.00, deductible $50.00, premium $2.48/day, insurer Lakeside Insurance — construction_stall
+- day 64: POLICY SOLD: Lakeside Metal-to-Tools Works #3 (company) in Lakeside covers labour: coverage $500.00, deductible $50.00, premium $2.48/day, insurer Lakeside Insurance — construction_stall
+- day 64: POLICY SOLD: Lakeside Lumber+Metal-to-Housing Material Works #3 (company) in Lakeside covers labour: coverage $500.00, deductible $50.00, premium $2.48/day, insurer Lakeside Insurance — construction_stall
+- day 64: POLICY SOLD: Lakeside Herbs-to-Medicine Works #1 (company) in Lakeside covers labour: coverage $500.00, deductible $50.00, premium $2.48/day, insurer Lakeside Insurance — construction_stall
+- day 64: POLICY SOLD: Lakeside Grain-to-Food Works #1 (company) in Lakeside covers labour: coverage $500.00, deductible $50.00, premium $2.48/day, insurer Lakeside Insurance — construction_stall
+- day 64: POLICY SOLD: Lakeside Herbs-to-Medicine Works #2 (company) in Lakeside covers labour: coverage $500.00, deductible $50.00, premium $2.48/day, insurer Lakeside Insurance — construction_stall
+- day 64: POLICY SOLD: Lakeside Timber-to-Lumber Works #7 (company) in Lakeside covers labour: coverage $500.00, deductible $50.00, premium $2.48/day, insurer Lakeside Insurance — construction_stall
+- day 64: POLICY SOLD: Lakeside Fibre-to-Cloth Works #1 (company) in Lakeside covers labour: coverage $500.00, deductible $50.00, premium $2.48/day, insurer Lakeside Insurance — construction_stall
+- day 64: POLICY SOLD: Lakeside Herbs-to-Medicine Works #3 (company) in Lakeside covers labour: coverage $500.00, deductible $50.00, premium $2.48/day, insurer Lakeside Insurance — construction_stall
+- day 64: POLICY SOLD: Lakeside Grain-to-Food Works #2 (company) in Lakeside covers labour: coverage $500.00, deductible $50.00, premium $2.48/day, insurer Lakeside Insurance — construction_stall
+- day 64: POLICY SOLD: Lakeside Fibre-to-Cloth Works #2 (company) in Lakeside covers labour: coverage $500.00, deductible $50.00, premium $2.48/day, insurer Lakeside Insurance — construction_stall
+- day 64: POLICY SOLD: Meals — Lakeside — Meal Shortage (company) in Lakeside covers labour: coverage $500.00, deductible $50.00, premium $2.48/day, insurer Lakeside Insurance — construction_stall
+- day 64: POLICY SOLD: Fontaine family — Lakeside (family) in Lakeside covers labour: coverage $500.00, deductible $50.00, premium $2.48/day, insurer Lakeside Insurance — construction_stall
+- day 64: POLICY SOLD: Nair family — Lakeside (family) in Lakeside covers labour: coverage $500.00, deductible $50.00, premium $2.48/day, insurer Lakeside Insurance — construction_stall
+- day 64: POLICY SOLD: Tanaka family — Lakeside (family) in Lakeside covers labour: coverage $500.00, deductible $50.00, premium $2.48/day, insurer Lakeside Insurance — construction_stall
+- day 64: POLICY SOLD: Shortage family — Lakeside (family) in Lakeside covers labour: coverage $500.00, deductible $50.00, premium $2.48/day, insurer Lakeside Insurance — construction_stall
+- day 64: POLICY SOLD: Harrowfield Lumber+Metal-to-Housing Material Works #3 (company) in Harrowfield covers construction_stall: coverage $500.00, deductible $50.00, premium $5.40/day, insurer Harrowfield Insurance — construction_stall
+- day 64: POLICY SOLD: Harrowfield Timber-to-Lumber Works #6 (company) in Harrowfield covers contract: coverage $500.00, deductible $50.00, premium $2.09/day, insurer Harrowfield Insurance — construction_stall
+- day 64: POLICY SOLD: Harrowfield Herbs-to-Medicine Works #4 (company) in Harrowfield covers contract: coverage $500.00, deductible $50.00, premium $2.09/day, insurer Harrowfield Insurance — construction_stall
+- day 64: POLICY SOLD: Harrowfield Timber-to-Lumber Works #4 (company) in Harrowfield covers labour: coverage $500.00, deductible $50.00, premium $1.35/day, insurer Harrowfield Insurance — construction_stall
+- day 64: POLICY SOLD: Harrowfield Herbs-to-Medicine Works #4 (company) in Harrowfield covers labour: coverage $500.00, deductible $50.00, premium $1.35/day, insurer Harrowfield Insurance — construction_stall
+- day 64: POLICY SOLD: Harrowfield Herbs-to-Medicine Works #4 (company) in Harrowfield covers petty_crime: coverage $232.04, deductible $23.20, premium $0.50/day, insurer Harrowfield Insurance — construction_stall
+- day 65: policy policy_0456 lapsed: holder Ironbridge Timber-to-Lumber Works #3 cannot pay premium $4.17
+- day 65: policy policy_0480 lapsed: holder Ironbridge Timber-to-Lumber Works #3 cannot pay premium $13.85
+- day 65: policy policy_1024 lapsed: holder Ironbridge Timber-to-Lumber Works #3 cannot pay premium $1.22
+- day 65: policy policy_1099 lapsed: holder Harrowfield Grain-to-Food Works #2 cannot pay premium $1.50
+- day 65: CLAIM PAID: $500.00 to Personal Care — Ironbridge — Care Shortage for white_collar loss $5,370.90 (coverage $500.00, deductible $50.00, holder cash before $12,566.31 -> $13,066.31)
+- day 65: CLAIM PAID: $40.00 to Harrowfield Housing — Rental for permit loss $1,350.00 (coverage $500.00, deductible $50.00, holder cash before $12,837.35 -> $12,877.35)
+- day 65: CLAIM PAID: $40.00 to Harrowfield Timber-to-Lumber Works #1 for permit loss $1,350.00 (coverage $500.00, deductible $50.00, holder cash before $674.79 -> $714.79)
+- day 65: CLAIM PAID: $40.00 to Harrowfield Metal-to-Tools Works #1 for permit loss $1,350.00 (coverage $500.00, deductible $50.00, holder cash before $1,193.27 -> $1,233.27)
+- day 65: CLAIM PAID: $40.00 to Meals — Harrowfield — Meal Shortage for permit loss $1,350.00 (coverage $500.00, deductible $50.00, holder cash before $3,720.22 -> $3,760.22)
+- day 65: CLAIM PAID: $40.00 to Harrowfield Metal-to-Tools Works #2 for permit loss $1,350.00 (coverage $500.00, deductible $50.00, holder cash before $1,096.97 -> $1,136.97)
+- day 65: CLAIM PAID: $40.00 to Personal Care — Harrowfield — Care Shortage for permit loss $1,350.00 (coverage $500.00, deductible $50.00, holder cash before $4,363.96 -> $4,403.96)
+- day 65: CLAIM PAID: $40.00 to Harrowfield Metal-to-Tools Works #3 for permit loss $1,350.00 (coverage $500.00, deductible $50.00, holder cash before $683.69 -> $723.69)
+- day 65: CLAIM PAID: $40.00 to Health Services — Harrowfield — Clinic Shortage for permit loss $1,350.00 (coverage $500.00, deductible $50.00, holder cash before $2,995.50 -> $3,035.50)
+- day 65: CLAIM PAID: $40.00 to Harrowfield Herbs-to-Medicine Works #1 for permit loss $1,350.00 (coverage $500.00, deductible $50.00, holder cash before $745.18 -> $785.18)
+- day 65: CLAIM PAID: $40.00 to Entertainment — Harrowfield — Leisure Shortage for permit loss $1,350.00 (coverage $500.00, deductible $50.00, holder cash before $1,809.11 -> $1,849.11)
+- day 65: CLAIM PAID: $40.00 to Harrowfield Fibre-to-Cloth Works #2 for permit loss $1,350.00 (coverage $500.00, deductible $50.00, holder cash before $582.81 -> $622.81)
+- day 65: CLAIM PAID: $40.00 to Harrowfield Fibre-to-Cloth Works #3 for permit loss $1,350.00 (coverage $500.00, deductible $50.00, holder cash before $806.08 -> $846.08)
+- day 65: CLAIM PAID: $40.00 to Meals — Harrowfield — Meal Shortage for permit loss $1,350.00 (coverage $500.00, deductible $50.00, holder cash before $2,095.64 -> $2,135.64)
+- day 65: CLAIM PAID: $40.00 to Harrowfield Fibre-to-Cloth Works #1 for permit loss $1,350.00 (coverage $500.00, deductible $50.00, holder cash before $385.71 -> $425.71)
+- day 65: CLAIM PAID: $40.00 to Repair Services — Harrowfield — Repair Shortage for permit loss $1,350.00 (coverage $500.00, deductible $50.00, holder cash before $1,794.96 -> $1,834.96)
+- day 65: town-level utility_shortfall loss in Ironbridge ($52.00, share $0.74): 70 insured holders below deductible, no claim filed for them (logged, not dropped)
+- day 65: town-level utility_shortfall loss in Ironbridge ($48.00, share $0.69): 70 insured holders below deductible, no claim filed for them (logged, not dropped)
+- day 65: town-level utility_shortfall loss in Ironbridge ($3.60, share $0.05): 70 insured holders below deductible, no claim filed for them (logged, not dropped)
+- day 65: POLICY SOLD: Ironbridge Waste Hauling (company) in Ironbridge covers construction_stall: coverage $500.00, deductible $50.00, premium $6.21/day, insurer Ironbridge Insurance — construction_stall
+- day 65: POLICY SOLD: Meals — Ironbridge — Meal Shortage (company) in Ironbridge covers construction_stall: coverage $500.00, deductible $50.00, premium $6.21/day, insurer Ironbridge Insurance — construction_stall
+- day 65: POLICY SOLD: Ironbridge Grain-to-Food Works #1 (company) in Ironbridge covers construction_stall: coverage $500.00, deductible $50.00, premium $6.21/day, insurer Ironbridge Insurance — construction_stall
+- day 65: POLICY SOLD: Ironbridge Timber-to-Lumber Works #4 (company) in Ironbridge covers construction_stall: coverage $500.00, deductible $50.00, premium $6.21/day, insurer Ironbridge Insurance — construction_stall
+- day 65: POLICY SOLD: Ironbridge Timber-to-Lumber Works #5 (company) in Ironbridge covers construction_stall: coverage $500.00, deductible $50.00, premium $6.21/day, insurer Ironbridge Insurance — construction_stall
+- day 65: POLICY SOLD: Ironbridge Timber-to-Lumber Works #6 (company) in Ironbridge covers construction_stall: coverage $500.00, deductible $50.00, premium $6.21/day, insurer Ironbridge Insurance — construction_stall
+- day 65: POLICY SOLD: Ironbridge Fibre-to-Cloth Works #2 (company) in Ironbridge covers construction_stall: coverage $500.00, deductible $50.00, premium $6.21/day, insurer Ironbridge Insurance — construction_stall
+- day 65: POLICY SOLD: Ironbridge Metal-to-Tools Works #8 (company) in Ironbridge covers construction_stall: coverage $500.00, deductible $50.00, premium $6.21/day, insurer Ironbridge Insurance — construction_stall
+- day 65: POLICY SOLD: Ironbridge Metal-to-Tools Works #1 (company) in Ironbridge covers contract: coverage $500.00, deductible $50.00, premium $2.39/day, insurer Ironbridge Insurance — construction_stall
+- day 65: POLICY SOLD: Ironbridge Coal-to-Energy Works #3 (company) in Ironbridge covers contract: coverage $500.00, deductible $50.00, premium $2.39/day, insurer Ironbridge Insurance — construction_stall
+- day 65: POLICY SOLD: Ironbridge Grain-to-Food Works #3 (company) in Ironbridge covers contract: coverage $500.00, deductible $50.00, premium $2.39/day, insurer Ironbridge Insurance — construction_stall
+- day 65: POLICY SOLD: Ironbridge Metal-to-Tools Works #8 (company) in Ironbridge covers contract: coverage $500.00, deductible $50.00, premium $2.39/day, insurer Ironbridge Insurance — construction_stall
+- day 65: POLICY SOLD: Ironbridge Herbs-to-Medicine Works #3 (company) in Ironbridge covers contract: coverage $500.00, deductible $50.00, premium $2.39/day, insurer Ironbridge Insurance — construction_stall
+- day 65: POLICY SOLD: Ironbridge Fibre-to-Cloth Works #3 (company) in Ironbridge covers contract: coverage $500.00, deductible $50.00, premium $2.39/day, insurer Ironbridge Insurance — construction_stall
+- day 65: POLICY SOLD: Ironbridge Lumber-to-Furniture Works #1 (company) in Ironbridge covers contract: coverage $500.00, deductible $50.00, premium $2.39/day, insurer Ironbridge Insurance — construction_stall
+- day 65: POLICY SOLD: Ironbridge Lumber-to-Furniture Works #2 (company) in Ironbridge covers contract: coverage $500.00, deductible $50.00, premium $2.39/day, insurer Ironbridge Insurance — construction_stall
+- day 65: POLICY SOLD: Shortage family — Ironbridge (family) in Ironbridge covers contract: coverage $500.00, deductible $50.00, premium $2.39/day, insurer Ironbridge Insurance — construction_stall
+- day 65: POLICY SOLD: Ironbridge Metal-to-Tools Works #8 (company) in Ironbridge covers enterprise_closure: coverage $300.00, deductible $30.00, premium $0.26/day, insurer Ironbridge Insurance — construction_stall
+- day 65: POLICY SOLD: Ironbridge Grain-to-Food Works #2 (company) in Ironbridge covers enterprise_closure: coverage $300.00, deductible $30.00, premium $0.26/day, insurer Ironbridge Insurance — construction_stall
+- day 65: POLICY SOLD: Ironbridge Herbs-to-Medicine Works #3 (company) in Ironbridge covers enterprise_closure: coverage $300.00, deductible $30.00, premium $0.26/day, insurer Ironbridge Insurance — construction_stall
+- day 65: POLICY SOLD: Ironbridge Fibre-to-Cloth Works #3 (company) in Ironbridge covers enterprise_closure: coverage $300.00, deductible $30.00, premium $0.26/day, insurer Ironbridge Insurance — construction_stall
+- day 65: POLICY SOLD: Ironbridge Coal-to-Fuel Works #1 (company) in Ironbridge covers enterprise_closure: coverage $300.00, deductible $30.00, premium $0.26/day, insurer Ironbridge Insurance — construction_stall
+- day 65: POLICY SOLD: Ironbridge Coal-to-Fuel Works #2 (company) in Ironbridge covers enterprise_closure: coverage $300.00, deductible $30.00, premium $0.26/day, insurer Ironbridge Insurance — construction_stall
+- day 65: POLICY SOLD: Ironbridge Lumber-to-Furniture Works #1 (company) in Ironbridge covers enterprise_closure: coverage $300.00, deductible $30.00, premium $0.26/day, insurer Ironbridge Insurance — construction_stall
+- day 65: POLICY SOLD: Ironbridge Lumber-to-Furniture Works #2 (company) in Ironbridge covers enterprise_closure: coverage $300.00, deductible $30.00, premium $0.26/day, insurer Ironbridge Insurance — construction_stall
+- day 65: POLICY SOLD: Ironbridge Coal-to-Energy Works #5 (company) in Ironbridge covers labour: coverage $500.00, deductible $50.00, premium $0.88/day, insurer Ironbridge Insurance — construction_stall
+- day 65: POLICY SOLD: Ironbridge Metal-to-Tools Works #8 (company) in Ironbridge covers labour: coverage $500.00, deductible $50.00, premium $0.88/day, insurer Ironbridge Insurance — construction_stall
+- day 65: POLICY SOLD: Ironbridge Grain-to-Food Works #2 (company) in Ironbridge covers labour: coverage $500.00, deductible $50.00, premium $0.88/day, insurer Ironbridge Insurance — construction_stall
+- day 65: POLICY SOLD: Ironbridge Herbs-to-Medicine Works #3 (company) in Ironbridge covers labour: coverage $500.00, deductible $50.00, premium $0.88/day, insurer Ironbridge Insurance — construction_stall
+- day 65: POLICY SOLD: Ironbridge Fibre-to-Cloth Works #3 (company) in Ironbridge covers labour: coverage $500.00, deductible $50.00, premium $0.88/day, insurer Ironbridge Insurance — construction_stall
+- day 65: POLICY SOLD: Ironbridge Coal-to-Fuel Works #1 (company) in Ironbridge covers labour: coverage $500.00, deductible $50.00, premium $0.88/day, insurer Ironbridge Insurance — construction_stall
+- day 65: POLICY SOLD: Ironbridge Coal-to-Fuel Works #2 (company) in Ironbridge covers labour: coverage $500.00, deductible $50.00, premium $0.88/day, insurer Ironbridge Insurance — construction_stall
+- day 65: POLICY SOLD: Ironbridge Lumber-to-Furniture Works #1 (company) in Ironbridge covers labour: coverage $500.00, deductible $50.00, premium $0.88/day, insurer Ironbridge Insurance — construction_stall
+- day 65: POLICY SOLD: Ironbridge Lumber-to-Furniture Works #2 (company) in Ironbridge covers labour: coverage $500.00, deductible $50.00, premium $0.88/day, insurer Ironbridge Insurance — construction_stall
+- day 65: POLICY SOLD: Shortage family — Ironbridge (family) in Ironbridge covers labour: coverage $500.00, deductible $50.00, premium $0.88/day, insurer Ironbridge Insurance — construction_stall
+- day 65: POLICY SOLD: Ironbridge Waste Hauling (company) in Ironbridge covers petty_crime: coverage $255.09, deductible $25.51, premium $0.28/day, insurer Ironbridge Insurance — construction_stall
+- day 65: POLICY SOLD: Ironbridge Metal-to-Tools Works #1 (company) in Ironbridge covers petty_crime: coverage $255.09, deductible $25.51, premium $0.28/day, insurer Ironbridge Insurance — construction_stall
+- day 65: POLICY SOLD: Ironbridge Metal-to-Tools Works #8 (company) in Ironbridge covers petty_crime: coverage $255.09, deductible $25.51, premium $0.28/day, insurer Ironbridge Insurance — construction_stall
+- day 65: POLICY SOLD: Ironbridge Grain-to-Food Works #2 (company) in Ironbridge covers petty_crime: coverage $255.09, deductible $25.51, premium $0.28/day, insurer Ironbridge Insurance — construction_stall
+- day 65: POLICY SOLD: Ironbridge Herbs-to-Medicine Works #3 (company) in Ironbridge covers petty_crime: coverage $255.09, deductible $25.51, premium $0.28/day, insurer Ironbridge Insurance — construction_stall
+- day 65: POLICY SOLD: Ironbridge Fibre-to-Cloth Works #3 (company) in Ironbridge covers petty_crime: coverage $255.09, deductible $25.51, premium $0.28/day, insurer Ironbridge Insurance — construction_stall
+- day 65: POLICY SOLD: Ironbridge Coal-to-Fuel Works #1 (company) in Ironbridge covers petty_crime: coverage $255.09, deductible $25.51, premium $0.28/day, insurer Ironbridge Insurance — construction_stall
+- day 65: POLICY SOLD: Ironbridge Coal-to-Fuel Works #2 (company) in Ironbridge covers petty_crime: coverage $255.09, deductible $25.51, premium $0.28/day, insurer Ironbridge Insurance — construction_stall
+- day 65: POLICY SOLD: Ironbridge Lumber-to-Furniture Works #1 (company) in Ironbridge covers petty_crime: coverage $255.09, deductible $25.51, premium $0.28/day, insurer Ironbridge Insurance — construction_stall
+- day 65: POLICY SOLD: Ironbridge Lumber-to-Furniture Works #2 (company) in Ironbridge covers petty_crime: coverage $255.09, deductible $25.51, premium $0.28/day, insurer Ironbridge Insurance — construction_stall
+- day 65: POLICY SOLD: Ironbridge Metal-to-Tools Works #1 (company) in Ironbridge covers utility_shortfall: coverage $100.00, deductible $10.00, premium $0.25/day, insurer Ironbridge Insurance — construction_stall
+- day 65: POLICY SOLD: Ironbridge Metal-to-Tools Works #8 (company) in Ironbridge covers utility_shortfall: coverage $100.00, deductible $10.00, premium $0.25/day, insurer Ironbridge Insurance — construction_stall
+- day 65: POLICY SOLD: Ironbridge Grain-to-Food Works #2 (company) in Ironbridge covers utility_shortfall: coverage $100.00, deductible $10.00, premium $0.25/day, insurer Ironbridge Insurance — construction_stall
+- day 65: POLICY SOLD: Ironbridge Herbs-to-Medicine Works #3 (company) in Ironbridge covers utility_shortfall: coverage $100.00, deductible $10.00, premium $0.25/day, insurer Ironbridge Insurance — construction_stall
+- day 65: POLICY SOLD: Ironbridge Fibre-to-Cloth Works #3 (company) in Ironbridge covers utility_shortfall: coverage $100.00, deductible $10.00, premium $0.25/day, insurer Ironbridge Insurance — construction_stall
+- day 65: POLICY SOLD: Ironbridge Coal-to-Fuel Works #1 (company) in Ironbridge covers utility_shortfall: coverage $100.00, deductible $10.00, premium $0.25/day, insurer Ironbridge Insurance — construction_stall
+- day 65: POLICY SOLD: Ironbridge Coal-to-Fuel Works #2 (company) in Ironbridge covers utility_shortfall: coverage $100.00, deductible $10.00, premium $0.25/day, insurer Ironbridge Insurance — construction_stall
+- day 65: POLICY SOLD: Ironbridge Lumber-to-Furniture Works #1 (company) in Ironbridge covers utility_shortfall: coverage $100.00, deductible $10.00, premium $0.25/day, insurer Ironbridge Insurance — construction_stall
+- day 65: POLICY SOLD: Ironbridge Lumber-to-Furniture Works #2 (company) in Ironbridge covers utility_shortfall: coverage $100.00, deductible $10.00, premium $0.25/day, insurer Ironbridge Insurance — construction_stall
+- day 65: POLICY SOLD: Meals — Ironbridge — Meal Shortage (company) in Ironbridge covers white_collar: coverage $500.00, deductible $50.00, premium $13.28/day, insurer Ironbridge Insurance — construction_stall
+- day 65: POLICY SOLD: Ironbridge Fibre-to-Cloth Works #1 (company) in Ironbridge covers white_collar: coverage $500.00, deductible $50.00, premium $13.28/day, insurer Ironbridge Insurance — construction_stall
+- day 65: POLICY SOLD: Ironbridge Metal-to-Tools Works #7 (company) in Ironbridge covers white_collar: coverage $500.00, deductible $50.00, premium $13.28/day, insurer Ironbridge Insurance — construction_stall
+- day 65: POLICY SOLD: Lakeside Sewage Utility (company) in Lakeside covers construction_stall: coverage $500.00, deductible $50.00, premium $6.82/day, insurer Lakeside Insurance — construction_stall
+- day 65: POLICY SOLD: Lakeside Lumber+Metal-to-Housing Material Works #3 (company) in Lakeside covers construction_stall: coverage $500.00, deductible $50.00, premium $6.82/day, insurer Lakeside Insurance — construction_stall
+- day 65: POLICY SOLD: Lakeside Grain-to-Food Works #1 (company) in Lakeside covers construction_stall: coverage $500.00, deductible $50.00, premium $6.82/day, insurer Lakeside Insurance — construction_stall
+- day 65: POLICY SOLD: Lakeside Timber-to-Lumber Works #7 (company) in Lakeside covers construction_stall: coverage $500.00, deductible $50.00, premium $6.82/day, insurer Lakeside Insurance — construction_stall
+- day 65: POLICY SOLD: Lakeside Fibre-to-Cloth Works #2 (company) in Lakeside covers construction_stall: coverage $500.00, deductible $50.00, premium $6.82/day, insurer Lakeside Insurance — construction_stall
+- day 65: POLICY SOLD: Lakeside Metal-to-Tools Works #4 (company) in Lakeside covers contract: coverage $263.38, deductible $26.34, premium $0.95/day, insurer Lakeside Insurance — construction_stall
+- day 65: POLICY SOLD: Lakeside Fibre-to-Cloth Works #3 (company) in Lakeside covers contract: coverage $263.38, deductible $26.34, premium $0.95/day, insurer Lakeside Insurance — construction_stall
+- day 65: POLICY SOLD: Lakeside Lumber-to-Furniture Works #3 (company) in Lakeside covers contract: coverage $263.38, deductible $26.34, premium $0.95/day, insurer Lakeside Insurance — construction_stall
+- day 65: POLICY SOLD: Shortage family II — Lakeside (family) in Lakeside covers contract: coverage $263.38, deductible $26.34, premium $0.95/day, insurer Lakeside Insurance — construction_stall
+- day 65: POLICY SOLD: Lakeside Lumber-to-Furniture Works #1 (company) in Lakeside covers labour: coverage $500.00, deductible $50.00, premium $2.26/day, insurer Lakeside Insurance — construction_stall
+- day 65: POLICY SOLD: Lakeside Timber-to-Lumber Works #6 (company) in Lakeside covers labour: coverage $500.00, deductible $50.00, premium $2.26/day, insurer Lakeside Insurance — construction_stall
+- day 65: POLICY SOLD: Lakeside Lumber-to-Furniture Works #2 (company) in Lakeside covers labour: coverage $500.00, deductible $50.00, premium $2.26/day, insurer Lakeside Insurance — construction_stall
+- day 65: POLICY SOLD: Lakeside Metal-to-Tools Works #4 (company) in Lakeside covers labour: coverage $500.00, deductible $50.00, premium $2.26/day, insurer Lakeside Insurance — construction_stall
+- day 65: POLICY SOLD: Lakeside Fibre-to-Cloth Works #3 (company) in Lakeside covers labour: coverage $500.00, deductible $50.00, premium $2.26/day, insurer Lakeside Insurance — construction_stall
+- day 65: POLICY SOLD: Shortage family II — Lakeside (family) in Lakeside covers labour: coverage $500.00, deductible $50.00, premium $2.26/day, insurer Lakeside Insurance — construction_stall
+- day 65: POLICY SOLD: Lakeside Water Utility (company) in Lakeside covers permit: coverage $500.00, deductible $50.00, premium $13.54/day, insurer Lakeside Insurance — construction_stall
+- day 65: POLICY SOLD: Lakeside Telecom (company) in Lakeside covers permit: coverage $500.00, deductible $50.00, premium $13.54/day, insurer Lakeside Insurance — construction_stall
+- day 65: POLICY SOLD: Lakeside Herbs-to-Medicine Works #1 (company) in Lakeside covers permit: coverage $500.00, deductible $50.00, premium $13.54/day, insurer Lakeside Insurance — construction_stall
+- day 65: POLICY SOLD: Lakeside Fibre-to-Cloth Works #1 (company) in Lakeside covers permit: coverage $500.00, deductible $50.00, premium $13.54/day, insurer Lakeside Insurance — construction_stall
+- day 65: POLICY SOLD: Lakeside Herbs-to-Medicine Works #3 (company) in Lakeside covers permit: coverage $500.00, deductible $50.00, premium $13.54/day, insurer Lakeside Insurance — construction_stall
+- day 65: POLICY SOLD: Meals — Lakeside — Meal Shortage (company) in Lakeside covers permit: coverage $500.00, deductible $50.00, premium $13.54/day, insurer Lakeside Insurance — construction_stall
+- day 65: POLICY SOLD: Harrowfield Water Utility (company) in Harrowfield covers construction_stall: coverage $500.00, deductible $50.00, premium $4.97/day, insurer Harrowfield Insurance — construction_stall
+- day 65: POLICY SOLD: Harrowfield Herbs-to-Medicine Works #4 (company) in Harrowfield covers construction_stall: coverage $500.00, deductible $50.00, premium $4.97/day, insurer Harrowfield Insurance — construction_stall
+- day 65: POLICY SOLD: Harrowfield Metal-to-Tools Works #5 (company) in Harrowfield covers contract: coverage $500.00, deductible $50.00, premium $2.04/day, insurer Harrowfield Insurance — construction_stall
+- day 65: POLICY SOLD: Harrowfield Herbs-to-Medicine Works #5 (company) in Harrowfield covers contract: coverage $500.00, deductible $50.00, premium $2.04/day, insurer Harrowfield Insurance — construction_stall
+- day 65: POLICY SOLD: Harrowfield Metal-to-Tools Works #5 (company) in Harrowfield covers labour: coverage $500.00, deductible $50.00, premium $1.31/day, insurer Harrowfield Insurance — construction_stall
+- day 65: POLICY SOLD: Harrowfield Herbs-to-Medicine Works #5 (company) in Harrowfield covers labour: coverage $500.00, deductible $50.00, premium $1.31/day, insurer Harrowfield Insurance — construction_stall
+- day 65: POLICY SOLD: Harrowfield Timber-to-Lumber Works #4 (company) in Harrowfield covers permit: coverage $500.00, deductible $50.00, premium $23.39/day, insurer Harrowfield Insurance — construction_stall
+- day 65: POLICY SOLD: Harrowfield Metal-to-Tools Works #5 (company) in Harrowfield covers petty_crime: coverage $232.04, deductible $23.20, premium $0.48/day, insurer Harrowfield Insurance — construction_stall
+- day 65: POLICY SOLD: Harrowfield Herbs-to-Medicine Works #5 (company) in Harrowfield covers petty_crime: coverage $232.04, deductible $23.20, premium $0.48/day, insurer Harrowfield Insurance — construction_stall
+- day 66: policy policy_0446 lapsed: holder Ironbridge Timber-to-Lumber Works #3 cannot pay premium $1.13
+- day 66: policy policy_0448 lapsed: holder Ironbridge Timber-to-Lumber Works #3 cannot pay premium $0.10
+- day 66: CLAIM PAID: $500.00 to Ironbridge Lumber+Metal-to-Housing Material Works #3 for white_collar loss $1,356.88 (coverage $500.00, deductible $50.00, holder cash before $10.02 -> $510.02)
+- day 66: town-level labour loss in Ironbridge ($1,350.00, share $17.31): 78 insured holders below deductible, no claim filed for them (logged, not dropped)
+- day 66: CLAIM PAID: $5.56 to Lakeside Housing — Rental for permit loss $1,000.00 (coverage $500.00, deductible $50.00, holder cash before $20,053.00 -> $20,058.56)
+- day 66: CLAIM PAID: $5.56 to Lakeside General Store for permit loss $1,000.00 (coverage $500.00, deductible $50.00, holder cash before $612,946.78 -> $612,952.33)
+- day 66: CLAIM PAID: $5.56 to Lakeside Timber-to-Lumber Works #1 for permit loss $1,000.00 (coverage $500.00, deductible $50.00, holder cash before $481.60 -> $487.16)
+- day 66: CLAIM PAID: $5.56 to Lakeside -to-Power Distribution Works #1 for permit loss $1,000.00 (coverage $500.00, deductible $50.00, holder cash before $516.33 -> $521.89)
+- day 66: CLAIM PAID: $5.56 to Lakeside Metal-to-Tools Works #1 for permit loss $1,000.00 (coverage $500.00, deductible $50.00, holder cash before $1,210.16 -> $1,215.71)
+- day 66: CLAIM PAID: $5.56 to Personal Care — Lakeside — Care Shortage for permit loss $1,000.00 (coverage $500.00, deductible $50.00, holder cash before $9,231.23 -> $9,236.79)
+- day 66: CLAIM PAID: $5.56 to Entertainment — Lakeside — Leisure Shortage for permit loss $1,000.00 (coverage $500.00, deductible $50.00, holder cash before $4,385.60 -> $4,391.16)
+- day 66: CLAIM PAID: $5.56 to Repair Services — Lakeside — Repair Shortage for permit loss $1,000.00 (coverage $500.00, deductible $50.00, holder cash before $5,581.16 -> $5,586.72)
+- day 66: CLAIM PAID: $5.56 to Health Services — Lakeside — Clinic Shortage for permit loss $1,000.00 (coverage $500.00, deductible $50.00, holder cash before $2,843.40 -> $2,848.96)
+- day 66: CLAIM PAID: $5.56 to Lakeside Metal-to-Tools Works #2 for permit loss $1,000.00 (coverage $500.00, deductible $50.00, holder cash before $975.42 -> $980.98)
+- day 66: CLAIM PAID: $5.56 to Lakeside Metal-to-Tools Works #3 for permit loss $1,000.00 (coverage $500.00, deductible $50.00, holder cash before $813.28 -> $818.83)
+- day 66: CLAIM PAID: $5.56 to Meals — Lakeside — Meal Shortage for permit loss $1,000.00 (coverage $500.00, deductible $50.00, holder cash before $1,371.36 -> $1,376.91)
+- day 66: CLAIM PAID: $5.56 to Lakeside Water Utility for permit loss $1,000.00 (coverage $500.00, deductible $50.00, holder cash before $330.32 -> $335.88)
+- day 66: CLAIM PAID: $5.56 to Lakeside Telecom for permit loss $1,000.00 (coverage $500.00, deductible $50.00, holder cash before $294.22 -> $299.77)
+- day 66: CLAIM PAID: $5.56 to Lakeside Herbs-to-Medicine Works #1 for permit loss $1,000.00 (coverage $500.00, deductible $50.00, holder cash before $333.96 -> $339.52)
+- day 66: CLAIM PAID: $5.56 to Lakeside Fibre-to-Cloth Works #1 for permit loss $1,000.00 (coverage $500.00, deductible $50.00, holder cash before $457.69 -> $463.24)
+- day 66: CLAIM PAID: $5.56 to Lakeside Herbs-to-Medicine Works #3 for permit loss $1,000.00 (coverage $500.00, deductible $50.00, holder cash before $354.24 -> $359.80)
+- day 66: CLAIM PAID: $5.56 to Meals — Lakeside — Meal Shortage for permit loss $1,000.00 (coverage $500.00, deductible $50.00, holder cash before $856.94 -> $862.50)
+- day 66: town-level permit loss in Harrowfield ($500.00, share $31.25): 16 insured holders below deductible, no claim filed for them (logged, not dropped)
+- day 66: CLAIM PAID: $57.44 to Personal Care — Ironbridge — Care Shortage for petty_crime loss $86.37 (coverage $289.30, deductible $28.93, holder cash before $13,519.28 -> $13,576.72)
+- day 66: town-level utility_shortfall loss in Ironbridge ($58.00, share $0.74): 78 insured holders below deductible, no claim filed for them (logged, not dropped)
+- day 66: town-level utility_shortfall loss in Ironbridge ($51.00, share $0.65): 78 insured holders below deductible, no claim filed for them (logged, not dropped)
+- day 66: town-level utility_shortfall loss in Ironbridge ($5.40, share $0.07): 78 insured holders below deductible, no claim filed for them (logged, not dropped)
+- day 66: POLICY SOLD: Ironbridge Metal-to-Tools Works #1 (company) in Ironbridge covers construction_stall: coverage $500.00, deductible $50.00, premium $5.67/day, insurer Ironbridge Insurance — construction_stall
+- day 66: POLICY SOLD: Ironbridge Herbs-to-Medicine Works #3 (company) in Ironbridge covers construction_stall: coverage $500.00, deductible $50.00, premium $5.67/day, insurer Ironbridge Insurance — construction_stall
+- day 66: POLICY SOLD: Ironbridge Fibre-to-Cloth Works #3 (company) in Ironbridge covers construction_stall: coverage $500.00, deductible $50.00, premium $5.67/day, insurer Ironbridge Insurance — construction_stall
+- day 66: POLICY SOLD: Ironbridge Lumber-to-Furniture Works #1 (company) in Ironbridge covers construction_stall: coverage $500.00, deductible $50.00, premium $5.67/day, insurer Ironbridge Insurance — construction_stall
+- day 66: POLICY SOLD: Ironbridge Lumber-to-Furniture Works #2 (company) in Ironbridge covers construction_stall: coverage $500.00, deductible $50.00, premium $5.67/day, insurer Ironbridge Insurance — construction_stall
+- day 66: POLICY SOLD: Ironbridge Metal-to-Tools Works #9 (company) in Ironbridge covers construction_stall: coverage $500.00, deductible $50.00, premium $5.67/day, insurer Ironbridge Insurance — construction_stall
+- day 66: POLICY SOLD: Keller family — Ironbridge (family) in Ironbridge covers construction_stall: coverage $500.00, deductible $50.00, premium $5.67/day, insurer Ironbridge Insurance — construction_stall
+- day 66: POLICY SOLD: Thorne family — Ironbridge (family) in Ironbridge covers construction_stall: coverage $500.00, deductible $50.00, premium $5.67/day, insurer Ironbridge Insurance — construction_stall
+- day 66: POLICY SOLD: Ironbridge Coal-to-Energy Works #4 (company) in Ironbridge covers contract: coverage $500.00, deductible $50.00, premium $2.31/day, insurer Ironbridge Insurance — construction_stall
+- day 66: POLICY SOLD: Ironbridge Grain-to-Food Works #2 (company) in Ironbridge covers contract: coverage $500.00, deductible $50.00, premium $2.31/day, insurer Ironbridge Insurance — construction_stall
+- day 66: POLICY SOLD: Ironbridge Metal-to-Tools Works #9 (company) in Ironbridge covers contract: coverage $500.00, deductible $50.00, premium $2.31/day, insurer Ironbridge Insurance — construction_stall
+- day 66: POLICY SOLD: Ironbridge Lumber-to-Furniture Works #3 (company) in Ironbridge covers contract: coverage $500.00, deductible $50.00, premium $2.31/day, insurer Ironbridge Insurance — construction_stall
+- day 66: POLICY SOLD: Ironbridge Housing — Rental (company) in Ironbridge covers enterprise_closure: coverage $300.00, deductible $30.00, premium $0.25/day, insurer Ironbridge Insurance — construction_stall
+- day 66: POLICY SOLD: Ironbridge Steel Supply (company) in Ironbridge covers enterprise_closure: coverage $300.00, deductible $30.00, premium $0.25/day, insurer Ironbridge Insurance — construction_stall
+- day 66: POLICY SOLD: Ironbridge Housing Works (company) in Ironbridge covers enterprise_closure: coverage $300.00, deductible $30.00, premium $0.25/day, insurer Ironbridge Insurance — construction_stall
+- day 66: POLICY SOLD: Ironbridge Fastener Works (company) in Ironbridge covers enterprise_closure: coverage $300.00, deductible $30.00, premium $0.25/day, insurer Ironbridge Insurance — construction_stall
+- day 66: POLICY SOLD: Ironbridge Assembly Plant (company) in Ironbridge covers enterprise_closure: coverage $300.00, deductible $30.00, premium $0.25/day, insurer Ironbridge Insurance — construction_stall
+- day 66: POLICY SOLD: Ironbridge -to-Power Distribution Works #1 (company) in Ironbridge covers enterprise_closure: coverage $300.00, deductible $30.00, premium $0.25/day, insurer Ironbridge Insurance — construction_stall
+- day 66: POLICY SOLD: Ironbridge Waste Hauling (company) in Ironbridge covers enterprise_closure: coverage $300.00, deductible $30.00, premium $0.25/day, insurer Ironbridge Insurance — construction_stall
+- day 66: POLICY SOLD: Ironbridge Water Utility (company) in Ironbridge covers enterprise_closure: coverage $300.00, deductible $30.00, premium $0.25/day, insurer Ironbridge Insurance — construction_stall
+- day 66: POLICY SOLD: Ironbridge Sewage Utility (company) in Ironbridge covers enterprise_closure: coverage $300.00, deductible $30.00, premium $0.25/day, insurer Ironbridge Insurance — construction_stall
+- day 66: POLICY SOLD: Ironbridge Garbage Utility (company) in Ironbridge covers enterprise_closure: coverage $300.00, deductible $30.00, premium $0.25/day, insurer Ironbridge Insurance — construction_stall
+- day 66: POLICY SOLD: Ironbridge Telecom (company) in Ironbridge covers enterprise_closure: coverage $300.00, deductible $30.00, premium $0.25/day, insurer Ironbridge Insurance — construction_stall
+- day 66: POLICY SOLD: Personal Care — Ironbridge — Care Shortage (company) in Ironbridge covers enterprise_closure: coverage $300.00, deductible $30.00, premium $0.25/day, insurer Ironbridge Insurance — construction_stall
+- day 66: POLICY SOLD: Entertainment — Ironbridge — Leisure Shortage (company) in Ironbridge covers enterprise_closure: coverage $300.00, deductible $30.00, premium $0.25/day, insurer Ironbridge Insurance — construction_stall
+- day 66: POLICY SOLD: Repair Services — Ironbridge — Repair Shortage (company) in Ironbridge covers enterprise_closure: coverage $300.00, deductible $30.00, premium $0.25/day, insurer Ironbridge Insurance — construction_stall
+- day 66: POLICY SOLD: Ironbridge Timber-to-Lumber Works #1 (company) in Ironbridge covers enterprise_closure: coverage $300.00, deductible $30.00, premium $0.25/day, insurer Ironbridge Insurance — construction_stall
+- day 66: POLICY SOLD: Ironbridge Timber-to-Lumber Works #2 (company) in Ironbridge covers enterprise_closure: coverage $300.00, deductible $30.00, premium $0.25/day, insurer Ironbridge Insurance — construction_stall
+- day 66: POLICY SOLD: Ironbridge Iron Ore+Coal-to-Metal Works #1 (company) in Ironbridge covers enterprise_closure: coverage $300.00, deductible $30.00, premium $0.25/day, insurer Ironbridge Insurance — construction_stall
+- day 66: POLICY SOLD: Ironbridge Iron Ore+Coal-to-Metal Works #2 (company) in Ironbridge covers enterprise_closure: coverage $300.00, deductible $30.00, premium $0.25/day, insurer Ironbridge Insurance — construction_stall
+- day 66: POLICY SOLD: Ironbridge Metal-to-Tools Works #1 (company) in Ironbridge covers enterprise_closure: coverage $300.00, deductible $30.00, premium $0.25/day, insurer Ironbridge Insurance — construction_stall
+- day 66: POLICY SOLD: Ironbridge Metal-to-Tools Works #9 (company) in Ironbridge covers enterprise_closure: coverage $300.00, deductible $30.00, premium $0.25/day, insurer Ironbridge Insurance — construction_stall
+- day 66: POLICY SOLD: Ironbridge Lumber-to-Furniture Works #3 (company) in Ironbridge covers enterprise_closure: coverage $300.00, deductible $30.00, premium $0.25/day, insurer Ironbridge Insurance — construction_stall
+- day 66: POLICY SOLD: Ironbridge Coal-to-Fuel Works #3 (company) in Ironbridge covers enterprise_closure: coverage $300.00, deductible $30.00, premium $0.25/day, insurer Ironbridge Insurance — construction_stall
+- day 66: POLICY SOLD: Voss family — Ironbridge (family) in Ironbridge covers enterprise_closure: coverage $300.00, deductible $30.00, premium $0.25/day, insurer Ironbridge Insurance — construction_stall
+- day 66: POLICY SOLD: Whitfield family — Ironbridge (family) in Ironbridge covers enterprise_closure: coverage $300.00, deductible $30.00, premium $0.25/day, insurer Ironbridge Insurance — construction_stall
+- day 66: POLICY SOLD: Keller family — Ironbridge (family) in Ironbridge covers enterprise_closure: coverage $300.00, deductible $30.00, premium $0.25/day, insurer Ironbridge Insurance — construction_stall
+- day 66: POLICY SOLD: Thorne family — Ironbridge (family) in Ironbridge covers enterprise_closure: coverage $300.00, deductible $30.00, premium $0.25/day, insurer Ironbridge Insurance — construction_stall
+- day 66: POLICY SOLD: Reyes family — Ironbridge (family) in Ironbridge covers enterprise_closure: coverage $300.00, deductible $30.00, premium $0.25/day, insurer Ironbridge Insurance — construction_stall
+- day 66: POLICY SOLD: Halvorsen family — Ironbridge (family) in Ironbridge covers enterprise_closure: coverage $300.00, deductible $30.00, premium $0.25/day, insurer Ironbridge Insurance — construction_stall
+- day 66: POLICY SOLD: Shortage family — Ironbridge (family) in Ironbridge covers enterprise_closure: coverage $300.00, deductible $30.00, premium $0.25/day, insurer Ironbridge Insurance — construction_stall
+- day 66: POLICY SOLD: Shortage family II — Ironbridge (family) in Ironbridge covers enterprise_closure: coverage $300.00, deductible $30.00, premium $0.25/day, insurer Ironbridge Insurance — construction_stall
+- day 66: POLICY SOLD: Shortage family III — Ironbridge (family) in Ironbridge covers enterprise_closure: coverage $300.00, deductible $30.00, premium $0.25/day, insurer Ironbridge Insurance — construction_stall
+- day 66: POLICY SOLD: Ironbridge Metal-to-Tools Works #9 (company) in Ironbridge covers labour: coverage $500.00, deductible $50.00, premium $1.42/day, insurer Ironbridge Insurance — construction_stall
+- day 66: POLICY SOLD: Ironbridge Lumber-to-Furniture Works #3 (company) in Ironbridge covers labour: coverage $500.00, deductible $50.00, premium $1.42/day, insurer Ironbridge Insurance — construction_stall
+- day 66: POLICY SOLD: Ironbridge Metal-to-Tools Works #9 (company) in Ironbridge covers petty_crime: coverage $254.39, deductible $25.44, premium $0.27/day, insurer Ironbridge Insurance — construction_stall
+- day 66: POLICY SOLD: Ironbridge Lumber-to-Furniture Works #3 (company) in Ironbridge covers petty_crime: coverage $254.39, deductible $25.44, premium $0.27/day, insurer Ironbridge Insurance — construction_stall
+- day 66: POLICY SOLD: Ironbridge Coal-to-Fuel Works #3 (company) in Ironbridge covers petty_crime: coverage $254.39, deductible $25.44, premium $0.27/day, insurer Ironbridge Insurance — construction_stall
+- day 66: POLICY SOLD: Ironbridge Metal-to-Tools Works #9 (company) in Ironbridge covers utility_shortfall: coverage $100.00, deductible $10.00, premium $0.29/day, insurer Ironbridge Insurance — construction_stall
+- day 66: POLICY SOLD: Ironbridge Lumber-to-Furniture Works #3 (company) in Ironbridge covers utility_shortfall: coverage $100.00, deductible $10.00, premium $0.29/day, insurer Ironbridge Insurance — construction_stall
+- day 66: POLICY SOLD: Ironbridge Coal-to-Fuel Works #3 (company) in Ironbridge covers utility_shortfall: coverage $100.00, deductible $10.00, premium $0.29/day, insurer Ironbridge Insurance — construction_stall
+- day 66: POLICY SOLD: Ironbridge Waste Hauling (company) in Ironbridge covers white_collar: coverage $500.00, deductible $50.00, premium $10.40/day, insurer Ironbridge Insurance — construction_stall
+- day 66: POLICY SOLD: Ironbridge Lumber+Metal-to-Housing Material Works #4 (company) in Ironbridge covers white_collar: coverage $500.00, deductible $50.00, premium $10.40/day, insurer Ironbridge Insurance — construction_stall
+- day 66: POLICY SOLD: Ironbridge Lumber+Metal-to-Housing Material Works #5 (company) in Ironbridge covers white_collar: coverage $500.00, deductible $50.00, premium $10.40/day, insurer Ironbridge Insurance — construction_stall
+- day 66: POLICY SOLD: Ironbridge Lumber+Metal-to-Housing Material Works #6 (company) in Ironbridge covers white_collar: coverage $500.00, deductible $50.00, premium $10.40/day, insurer Ironbridge Insurance — construction_stall
+- day 66: POLICY SOLD: Ironbridge Timber-to-Lumber Works #4 (company) in Ironbridge covers white_collar: coverage $500.00, deductible $50.00, premium $10.40/day, insurer Ironbridge Insurance — construction_stall
+- day 66: POLICY SOLD: Ironbridge Fibre-to-Cloth Works #2 (company) in Ironbridge covers white_collar: coverage $500.00, deductible $50.00, premium $10.40/day, insurer Ironbridge Insurance — construction_stall
+- day 66: POLICY SOLD: Ironbridge Metal-to-Tools Works #8 (company) in Ironbridge covers white_collar: coverage $500.00, deductible $50.00, premium $10.40/day, insurer Ironbridge Insurance — construction_stall
+- day 66: POLICY SOLD: Ironbridge Herbs-to-Medicine Works #3 (company) in Ironbridge covers white_collar: coverage $500.00, deductible $50.00, premium $10.40/day, insurer Ironbridge Insurance — construction_stall
+- day 66: POLICY SOLD: Ironbridge Fibre-to-Cloth Works #3 (company) in Ironbridge covers white_collar: coverage $500.00, deductible $50.00, premium $10.40/day, insurer Ironbridge Insurance — construction_stall
+- day 66: POLICY SOLD: Lakeside Grain-to-Food Works #2 (company) in Lakeside covers construction_stall: coverage $500.00, deductible $50.00, premium $5.98/day, insurer Lakeside Insurance — construction_stall
+- day 66: POLICY SOLD: Lakeside Timber-to-Lumber Works #6 (company) in Lakeside covers construction_stall: coverage $500.00, deductible $50.00, premium $5.98/day, insurer Lakeside Insurance — construction_stall
+- day 66: POLICY SOLD: Lakeside Metal-to-Tools Works #4 (company) in Lakeside covers construction_stall: coverage $500.00, deductible $50.00, premium $5.98/day, insurer Lakeside Insurance — construction_stall
+- day 66: POLICY SOLD: Lakeside Fibre-to-Cloth Works #3 (company) in Lakeside covers construction_stall: coverage $500.00, deductible $50.00, premium $5.98/day, insurer Lakeside Insurance — construction_stall
+- day 66: POLICY SOLD: Lakeside Metal-to-Tools Works #5 (company) in Lakeside covers construction_stall: coverage $500.00, deductible $50.00, premium $5.98/day, insurer Lakeside Insurance — construction_stall
+- day 66: POLICY SOLD: Health Services — Lakeside — Clinic Shortage (company) in Lakeside covers construction_stall: coverage $500.00, deductible $50.00, premium $5.98/day, insurer Lakeside Insurance — construction_stall
+- day 66: POLICY SOLD: Lakeside Timber-to-Lumber Works #8 (company) in Lakeside covers contract: coverage $263.38, deductible $26.34, premium $0.88/day, insurer Lakeside Insurance — construction_stall
+- day 66: POLICY SOLD: Lakeside Metal-to-Tools Works #5 (company) in Lakeside covers contract: coverage $263.38, deductible $26.34, premium $0.88/day, insurer Lakeside Insurance — construction_stall
+- day 66: POLICY SOLD: Lakeside Grain-to-Food Works #3 (company) in Lakeside covers contract: coverage $263.38, deductible $26.34, premium $0.88/day, insurer Lakeside Insurance — construction_stall
+- day 66: POLICY SOLD: Health Services — Lakeside — Clinic Shortage (company) in Lakeside covers contract: coverage $263.38, deductible $26.34, premium $0.88/day, insurer Lakeside Insurance — construction_stall
+- day 66: POLICY SOLD: Lakeside Lumber-to-Furniture Works #3 (company) in Lakeside covers labour: coverage $500.00, deductible $50.00, premium $2.08/day, insurer Lakeside Insurance — construction_stall
+- day 66: POLICY SOLD: Lakeside Timber-to-Lumber Works #8 (company) in Lakeside covers labour: coverage $500.00, deductible $50.00, premium $2.08/day, insurer Lakeside Insurance — construction_stall
+- day 66: POLICY SOLD: Lakeside Metal-to-Tools Works #5 (company) in Lakeside covers labour: coverage $500.00, deductible $50.00, premium $2.08/day, insurer Lakeside Insurance — construction_stall
+- day 66: POLICY SOLD: Lakeside Grain-to-Food Works #3 (company) in Lakeside covers labour: coverage $500.00, deductible $50.00, premium $2.08/day, insurer Lakeside Insurance — construction_stall
+- day 66: POLICY SOLD: Health Services — Lakeside — Clinic Shortage (company) in Lakeside covers labour: coverage $500.00, deductible $50.00, premium $2.08/day, insurer Lakeside Insurance — construction_stall
+- day 66: POLICY SOLD: Lakeside Fibre-to-Cloth Works #2 (company) in Lakeside covers permit: coverage $500.00, deductible $50.00, premium $13.29/day, insurer Lakeside Insurance — construction_stall
+- day 66: POLICY SOLD: Health Services — Lakeside — Clinic Shortage (company) in Lakeside covers permit: coverage $500.00, deductible $50.00, premium $13.29/day, insurer Lakeside Insurance — construction_stall
+- day 66: POLICY SOLD: Harrowfield Telecom (company) in Harrowfield covers construction_stall: coverage $500.00, deductible $50.00, premium $4.46/day, insurer Harrowfield Insurance — construction_stall
+- day 66: POLICY SOLD: Harrowfield Timber-to-Lumber Works #5 (company) in Harrowfield covers construction_stall: coverage $500.00, deductible $50.00, premium $4.46/day, insurer Harrowfield Insurance — construction_stall
+- day 66: POLICY SOLD: Harrowfield Metal-to-Tools Works #5 (company) in Harrowfield covers construction_stall: coverage $500.00, deductible $50.00, premium $4.46/day, insurer Harrowfield Insurance — construction_stall
+- day 66: POLICY SOLD: Harrowfield Herbs-to-Medicine Works #5 (company) in Harrowfield covers construction_stall: coverage $500.00, deductible $50.00, premium $4.46/day, insurer Harrowfield Insurance — construction_stall
+- day 66: POLICY SOLD: Harrowfield Metal-to-Tools Works #4 (company) in Harrowfield covers construction_stall: coverage $500.00, deductible $50.00, premium $4.46/day, insurer Harrowfield Insurance — construction_stall
+- day 66: POLICY SOLD: Harrowfield Metal-to-Tools Works #4 (company) in Harrowfield covers contract: coverage $500.00, deductible $50.00, premium $1.94/day, insurer Harrowfield Insurance — construction_stall
+- day 66: POLICY SOLD: Harrowfield Garbage Utility (company) in Harrowfield covers labour: coverage $500.00, deductible $50.00, premium $1.25/day, insurer Harrowfield Insurance — construction_stall
+- day 66: POLICY SOLD: Harrowfield Grain-to-Food Works #2 (company) in Harrowfield covers labour: coverage $500.00, deductible $50.00, premium $1.25/day, insurer Harrowfield Insurance — construction_stall
+- day 66: POLICY SOLD: Harrowfield Metal-to-Tools Works #4 (company) in Harrowfield covers labour: coverage $500.00, deductible $50.00, premium $1.25/day, insurer Harrowfield Insurance — construction_stall
+- day 66: POLICY SOLD: Harrowfield Metal-to-Tools Works #4 (company) in Harrowfield covers petty_crime: coverage $232.04, deductible $23.20, premium $0.46/day, insurer Harrowfield Insurance — construction_stall
+- day 66: POLICY SOLD: Harrowfield Lumber+Metal-to-Housing Material Works #4 (company) in Harrowfield covers petty_crime: coverage $232.04, deductible $23.20, premium $0.46/day, insurer Harrowfield Insurance — construction_stall
+- day 67: policy policy_0445 lapsed: holder Ironbridge Timber-to-Lumber Works #3 cannot pay premium $0.51
+- day 67: policy policy_0876 lapsed: holder Lakeside Waste Hauling cannot pay premium $2.20
+- day 67: CLAIM PAID: $450.00 to Ironbridge -to-Power Distribution Works #1 for contract loss $500.00 (coverage $500.00, deductible $50.00, holder cash before $3,664.71 -> $4,114.71)
+- day 67: town-level labour loss in Lakeside ($1,000.00, share $20.83): 48 insured holders below deductible, no claim filed for them (logged, not dropped)
+- day 67: CLAIM PAID: $200.00 to Harrowfield Timber-to-Lumber Works #4 for contract loss $250.00 (coverage $500.00, deductible $50.00, holder cash before $690.82 -> $890.82)
+- day 67: CLAIM PAID: $82.72 to Personal Care — Ironbridge — Care Shortage for petty_crime loss $111.65 (coverage $289.30, deductible $28.93, holder cash before $14,012.25 -> $14,094.97)
+- day 67: town-level utility_shortfall loss in Ironbridge ($60.00, share $0.74): 81 insured holders below deductible, no claim filed for them (logged, not dropped)
+- day 67: town-level utility_shortfall loss in Ironbridge ($52.00, share $0.64): 81 insured holders below deductible, no claim filed for them (logged, not dropped)
+- day 67: town-level utility_shortfall loss in Ironbridge ($6.00, share $0.07): 81 insured holders below deductible, no claim filed for them (logged, not dropped)
+- day 67: POLICY SOLD: Ironbridge Iron Ore+Coal-to-Metal Works #1 (company) in Ironbridge covers construction_stall: coverage $500.00, deductible $50.00, premium $5.27/day, insurer Ironbridge Insurance — construction_stall
+- day 67: POLICY SOLD: Ironbridge Grain-to-Food Works #3 (company) in Ironbridge covers construction_stall: coverage $500.00, deductible $50.00, premium $5.27/day, insurer Ironbridge Insurance — construction_stall
+- day 67: POLICY SOLD: Ironbridge Grain-to-Food Works #2 (company) in Ironbridge covers construction_stall: coverage $500.00, deductible $50.00, premium $5.27/day, insurer Ironbridge Insurance — construction_stall
+- day 67: POLICY SOLD: Ironbridge Lumber-to-Furniture Works #3 (company) in Ironbridge covers construction_stall: coverage $500.00, deductible $50.00, premium $5.27/day, insurer Ironbridge Insurance — construction_stall
+- day 67: POLICY SOLD: Ironbridge Coal-to-Fuel Works #1 (company) in Ironbridge covers contract: coverage $500.00, deductible $50.00, premium $2.50/day, insurer Ironbridge Insurance — construction_stall
+- day 67: POLICY SOLD: Ironbridge Coal-to-Fuel Works #2 (company) in Ironbridge covers contract: coverage $500.00, deductible $50.00, premium $2.50/day, insurer Ironbridge Insurance — construction_stall
+- day 67: POLICY SOLD: Ironbridge Herbs-to-Medicine Works #4 (company) in Ironbridge covers contract: coverage $500.00, deductible $50.00, premium $2.50/day, insurer Ironbridge Insurance — construction_stall
+- day 67: POLICY SOLD: Ironbridge Herbs-to-Medicine Works #4 (company) in Ironbridge covers enterprise_closure: coverage $300.00, deductible $30.00, premium $0.25/day, insurer Ironbridge Insurance — construction_stall
+- day 67: POLICY SOLD: Ironbridge Coal-to-Fuel Works #3 (company) in Ironbridge covers labour: coverage $500.00, deductible $50.00, premium $1.41/day, insurer Ironbridge Insurance — construction_stall
+- day 67: POLICY SOLD: Ironbridge Herbs-to-Medicine Works #4 (company) in Ironbridge covers labour: coverage $500.00, deductible $50.00, premium $1.41/day, insurer Ironbridge Insurance — construction_stall
+- day 67: POLICY SOLD: Ironbridge Herbs-to-Medicine Works #4 (company) in Ironbridge covers petty_crime: coverage $249.21, deductible $24.92, premium $0.31/day, insurer Ironbridge Insurance — construction_stall
+- day 67: POLICY SOLD: Ironbridge Herbs-to-Medicine Works #4 (company) in Ironbridge covers utility_shortfall: coverage $100.00, deductible $10.00, premium $0.33/day, insurer Ironbridge Insurance — construction_stall
+- day 67: POLICY SOLD: Ironbridge Housing — Rental (company) in Ironbridge covers white_collar: coverage $500.00, deductible $50.00, premium $10.29/day, insurer Ironbridge Insurance — construction_stall
+- day 67: POLICY SOLD: Ironbridge Steel Supply (company) in Ironbridge covers white_collar: coverage $500.00, deductible $50.00, premium $10.29/day, insurer Ironbridge Insurance — construction_stall
+- day 67: POLICY SOLD: Ironbridge Housing Works (company) in Ironbridge covers white_collar: coverage $500.00, deductible $50.00, premium $10.29/day, insurer Ironbridge Insurance — construction_stall
+- day 67: POLICY SOLD: Ironbridge Fastener Works (company) in Ironbridge covers white_collar: coverage $500.00, deductible $50.00, premium $10.29/day, insurer Ironbridge Insurance — construction_stall
+- day 67: POLICY SOLD: Ironbridge Assembly Plant (company) in Ironbridge covers white_collar: coverage $500.00, deductible $50.00, premium $10.29/day, insurer Ironbridge Insurance — construction_stall
+- day 67: POLICY SOLD: Ironbridge -to-Power Distribution Works #1 (company) in Ironbridge covers white_collar: coverage $500.00, deductible $50.00, premium $10.29/day, insurer Ironbridge Insurance — construction_stall
+- day 67: POLICY SOLD: Ironbridge Water Utility (company) in Ironbridge covers white_collar: coverage $500.00, deductible $50.00, premium $10.29/day, insurer Ironbridge Insurance — construction_stall
+- day 67: POLICY SOLD: Ironbridge Telecom (company) in Ironbridge covers white_collar: coverage $500.00, deductible $50.00, premium $10.29/day, insurer Ironbridge Insurance — construction_stall
+- day 67: POLICY SOLD: Personal Care — Ironbridge — Care Shortage (company) in Ironbridge covers white_collar: coverage $500.00, deductible $50.00, premium $10.29/day, insurer Ironbridge Insurance — construction_stall
+- day 67: POLICY SOLD: Entertainment — Ironbridge — Leisure Shortage (company) in Ironbridge covers white_collar: coverage $500.00, deductible $50.00, premium $10.29/day, insurer Ironbridge Insurance — construction_stall
+- day 67: POLICY SOLD: Repair Services — Ironbridge — Repair Shortage (company) in Ironbridge covers white_collar: coverage $500.00, deductible $50.00, premium $10.29/day, insurer Ironbridge Insurance — construction_stall
+- day 67: POLICY SOLD: Ironbridge Timber-to-Lumber Works #1 (company) in Ironbridge covers white_collar: coverage $500.00, deductible $50.00, premium $10.29/day, insurer Ironbridge Insurance — construction_stall
+- day 67: POLICY SOLD: Ironbridge Timber-to-Lumber Works #2 (company) in Ironbridge covers white_collar: coverage $500.00, deductible $50.00, premium $10.29/day, insurer Ironbridge Insurance — construction_stall
+- day 67: POLICY SOLD: Ironbridge Iron Ore+Coal-to-Metal Works #1 (company) in Ironbridge covers white_collar: coverage $500.00, deductible $50.00, premium $10.29/day, insurer Ironbridge Insurance — construction_stall
+- day 67: POLICY SOLD: Ironbridge Metal-to-Tools Works #1 (company) in Ironbridge covers white_collar: coverage $500.00, deductible $50.00, premium $10.29/day, insurer Ironbridge Insurance — construction_stall
+- day 67: POLICY SOLD: Ironbridge Timber-to-Lumber Works #5 (company) in Ironbridge covers white_collar: coverage $500.00, deductible $50.00, premium $10.29/day, insurer Ironbridge Insurance — construction_stall
+- day 67: POLICY SOLD: Ironbridge Timber-to-Lumber Works #6 (company) in Ironbridge covers white_collar: coverage $500.00, deductible $50.00, premium $10.29/day, insurer Ironbridge Insurance — construction_stall
+- day 67: POLICY SOLD: Ironbridge Metal-to-Tools Works #9 (company) in Ironbridge covers white_collar: coverage $500.00, deductible $50.00, premium $10.29/day, insurer Ironbridge Insurance — construction_stall
+- day 67: POLICY SOLD: Lakeside Lumber-to-Furniture Works #1 (company) in Lakeside covers construction_stall: coverage $500.00, deductible $50.00, premium $5.45/day, insurer Lakeside Insurance — construction_stall
+- day 67: POLICY SOLD: Lakeside Lumber-to-Furniture Works #3 (company) in Lakeside covers construction_stall: coverage $500.00, deductible $50.00, premium $5.45/day, insurer Lakeside Insurance — construction_stall
+- day 67: POLICY SOLD: Lakeside Timber-to-Lumber Works #8 (company) in Lakeside covers construction_stall: coverage $500.00, deductible $50.00, premium $5.45/day, insurer Lakeside Insurance — construction_stall
+- day 67: POLICY SOLD: Lakeside Herbs-to-Medicine Works #4 (company) in Lakeside covers contract: coverage $246.10, deductible $24.61, premium $0.69/day, insurer Lakeside Insurance — construction_stall
+- day 67: POLICY SOLD: Lakeside Herbs-to-Medicine Works #4 (company) in Lakeside covers labour: coverage $500.00, deductible $50.00, premium $2.80/day, insurer Lakeside Insurance — construction_stall
+- day 67: POLICY SOLD: Lakeside Herbs-to-Medicine Works #2 (company) in Lakeside covers permit: coverage $500.00, deductible $50.00, premium $12.78/day, insurer Lakeside Insurance — construction_stall
+- day 67: POLICY SOLD: Lakeside Metal-to-Tools Works #4 (company) in Lakeside covers permit: coverage $500.00, deductible $50.00, premium $12.78/day, insurer Lakeside Insurance — construction_stall
+- day 67: POLICY SOLD: Harrowfield Herbs-to-Medicine Works #2 (company) in Harrowfield covers construction_stall: coverage $500.00, deductible $50.00, premium $4.00/day, insurer Harrowfield Insurance — construction_stall
+- day 67: POLICY SOLD: Harrowfield Timber-to-Lumber Works #6 (company) in Harrowfield covers construction_stall: coverage $500.00, deductible $50.00, premium $4.00/day, insurer Harrowfield Insurance — construction_stall
+- day 67: POLICY SOLD: Harrowfield -to-Power Distribution Works #1 (company) in Harrowfield covers construction_stall: coverage $500.00, deductible $50.00, premium $4.00/day, insurer Harrowfield Insurance — construction_stall
+- day 67: POLICY SOLD: Harrowfield -to-Power Distribution Works #1 (company) in Harrowfield covers contract: coverage $500.00, deductible $50.00, premium $2.09/day, insurer Harrowfield Insurance — construction_stall
+- day 67: POLICY SOLD: Harrowfield Lumber+Metal-to-Housing Material Works #4 (company) in Harrowfield covers labour: coverage $500.00, deductible $50.00, premium $1.19/day, insurer Harrowfield Insurance — construction_stall
+- day 67: POLICY SOLD: Harrowfield -to-Power Distribution Works #1 (company) in Harrowfield covers labour: coverage $500.00, deductible $50.00, premium $1.19/day, insurer Harrowfield Insurance — construction_stall
+- day 67: POLICY SOLD: Harrowfield Grain-to-Food Works #4 (company) in Harrowfield covers labour: coverage $500.00, deductible $50.00, premium $1.19/day, insurer Harrowfield Insurance — construction_stall
+- day 67: POLICY SOLD: Harrowfield -to-Power Distribution Works #1 (company) in Harrowfield covers permit: coverage $500.00, deductible $50.00, premium $19.27/day, insurer Harrowfield Insurance — construction_stall
+- day 67: POLICY SOLD: Harrowfield -to-Power Distribution Works #1 (company) in Harrowfield covers petty_crime: coverage $232.04, deductible $23.20, premium $0.44/day, insurer Harrowfield Insurance — construction_stall
+- day 67: POLICY SOLD: Harrowfield Grain-to-Food Works #4 (company) in Harrowfield covers petty_crime: coverage $232.04, deductible $23.20, premium $0.44/day, insurer Harrowfield Insurance — construction_stall
+- day 68: policy policy_0423 lapsed: family Okonkwo family — Ironbridge cannot pay premium $4.34
+- day 68: policy policy_1048 lapsed: family Okonkwo family — Ironbridge cannot pay premium $1.22
+- day 68: policy policy_1280 lapsed: holder Lakeside Lumber+Metal-to-Housing Material Works #2 cannot pay premium $7.81
+- day 68: CLAIM PAID: $401.65 to Ironbridge Lumber+Metal-to-Housing Material Works #2 for white_collar loss $451.65 (coverage $500.00, deductible $50.00, holder cash before $6.36 -> $408.01)
+- day 68: CLAIM PAID: $164.86 to Ironbridge Lumber+Metal-to-Housing Material Works #6 for white_collar loss $214.86 (coverage $500.00, deductible $50.00, holder cash before $19.87 -> $184.73)
+- day 68: town-level labour loss in Ironbridge ($1,350.00, share $16.67): 81 insured holders below deductible, no claim filed for them (logged, not dropped)
+- day 68: town-level labour loss in Lakeside ($1,000.00, share $20.41): 49 insured holders below deductible, no claim filed for them (logged, not dropped)
+- day 68: CLAIM PAID: $29.41 to Harrowfield Housing — Rental for permit loss $1,350.00 (coverage $500.00, deductible $50.00, holder cash before $12,257.44 -> $12,286.85)
+- day 68: CLAIM PAID: $29.41 to Harrowfield Timber-to-Lumber Works #1 for permit loss $1,350.00 (coverage $500.00, deductible $50.00, holder cash before $589.46 -> $618.87)
+- day 68: CLAIM PAID: $29.41 to Harrowfield Metal-to-Tools Works #1 for permit loss $1,350.00 (coverage $500.00, deductible $50.00, holder cash before $1,248.67 -> $1,278.08)
+- day 68: CLAIM PAID: $29.41 to Meals — Harrowfield — Meal Shortage for permit loss $1,350.00 (coverage $500.00, deductible $50.00, holder cash before $4,163.63 -> $4,193.04)
+- day 68: CLAIM PAID: $29.41 to Harrowfield Metal-to-Tools Works #2 for permit loss $1,350.00 (coverage $500.00, deductible $50.00, holder cash before $1,278.91 -> $1,308.32)
+- day 68: CLAIM PAID: $29.41 to Personal Care — Harrowfield — Care Shortage for permit loss $1,350.00 (coverage $500.00, deductible $50.00, holder cash before $4,963.38 -> $4,992.79)
+- day 68: CLAIM PAID: $29.41 to Harrowfield Metal-to-Tools Works #3 for permit loss $1,350.00 (coverage $500.00, deductible $50.00, holder cash before $698.50 -> $727.91)
+- day 68: CLAIM PAID: $29.41 to Health Services — Harrowfield — Clinic Shortage for permit loss $1,350.00 (coverage $500.00, deductible $50.00, holder cash before $4,619.13 -> $4,648.54)
+- day 68: CLAIM PAID: $29.41 to Harrowfield Herbs-to-Medicine Works #1 for permit loss $1,350.00 (coverage $500.00, deductible $50.00, holder cash before $860.68 -> $890.09)
+- day 68: CLAIM PAID: $29.41 to Entertainment — Harrowfield — Leisure Shortage for permit loss $1,350.00 (coverage $500.00, deductible $50.00, holder cash before $2,718.62 -> $2,748.03)
+- day 68: CLAIM PAID: $29.41 to Harrowfield Fibre-to-Cloth Works #2 for permit loss $1,350.00 (coverage $500.00, deductible $50.00, holder cash before $406.38 -> $435.79)
+- day 68: CLAIM PAID: $29.41 to Harrowfield Fibre-to-Cloth Works #3 for permit loss $1,350.00 (coverage $500.00, deductible $50.00, holder cash before $578.58 -> $608.00)
+- day 68: CLAIM PAID: $29.41 to Meals — Harrowfield — Meal Shortage for permit loss $1,350.00 (coverage $500.00, deductible $50.00, holder cash before $3,458.13 -> $3,487.54)
+- day 68: CLAIM PAID: $29.41 to Harrowfield Fibre-to-Cloth Works #1 for permit loss $1,350.00 (coverage $500.00, deductible $50.00, holder cash before $118.09 -> $147.50)
+- day 68: CLAIM PAID: $29.41 to Repair Services — Harrowfield — Repair Shortage for permit loss $1,350.00 (coverage $500.00, deductible $50.00, holder cash before $2,964.92 -> $2,994.34)
+- day 68: CLAIM PAID: $29.41 to Harrowfield Timber-to-Lumber Works #4 for permit loss $1,350.00 (coverage $500.00, deductible $50.00, holder cash before $873.46 -> $902.88)
+- day 68: CLAIM PAID: $29.41 to Harrowfield -to-Power Distribution Works #1 for permit loss $1,350.00 (coverage $500.00, deductible $50.00, holder cash before $969.97 -> $999.38)
+- day 68: town-level utility_shortfall loss in Ironbridge ($60.00, share $0.73): 82 insured holders below deductible, no claim filed for them (logged, not dropped)
+- day 68: town-level utility_shortfall loss in Ironbridge ($52.00, share $0.63): 82 insured holders below deductible, no claim filed for them (logged, not dropped)
+- day 68: town-level utility_shortfall loss in Ironbridge ($6.00, share $0.07): 82 insured holders below deductible, no claim filed for them (logged, not dropped)
+- day 68: POLICY SOLD: Ironbridge Herbs-to-Medicine Works #4 (company) in Ironbridge covers construction_stall: coverage $500.00, deductible $50.00, premium $4.93/day, insurer Ironbridge Insurance — construction_stall
+- day 68: POLICY SOLD: Ironbridge Coal-to-Energy Works #5 (company) in Ironbridge covers contract: coverage $500.00, deductible $50.00, premium $2.29/day, insurer Ironbridge Insurance — construction_stall
+- day 68: POLICY SOLD: Ironbridge Coal-to-Fuel Works #3 (company) in Ironbridge covers contract: coverage $500.00, deductible $50.00, premium $2.29/day, insurer Ironbridge Insurance — construction_stall
+- day 68: POLICY SOLD: Ironbridge Iron Ore+Coal-to-Metal Works #2 (company) in Ironbridge covers white_collar: coverage $500.00, deductible $50.00, premium $10.57/day, insurer Ironbridge Insurance — construction_stall
+- day 68: POLICY SOLD: Ironbridge Grain-to-Food Works #1 (company) in Ironbridge covers white_collar: coverage $500.00, deductible $50.00, premium $10.57/day, insurer Ironbridge Insurance — construction_stall
+- day 68: POLICY SOLD: Ironbridge Lumber-to-Furniture Works #1 (company) in Ironbridge covers white_collar: coverage $500.00, deductible $50.00, premium $10.57/day, insurer Ironbridge Insurance — construction_stall
+- day 68: POLICY SOLD: Ironbridge Lumber-to-Furniture Works #2 (company) in Ironbridge covers white_collar: coverage $500.00, deductible $50.00, premium $10.57/day, insurer Ironbridge Insurance — construction_stall
+- day 68: POLICY SOLD: Lakeside Garbage Utility (company) in Lakeside covers construction_stall: coverage $500.00, deductible $50.00, premium $4.96/day, insurer Lakeside Insurance — construction_stall
+- day 68: POLICY SOLD: Lakeside Lumber-to-Furniture Works #2 (company) in Lakeside covers construction_stall: coverage $500.00, deductible $50.00, premium $4.96/day, insurer Lakeside Insurance — construction_stall
+- day 68: POLICY SOLD: Lakeside Grain-to-Food Works #3 (company) in Lakeside covers construction_stall: coverage $500.00, deductible $50.00, premium $4.96/day, insurer Lakeside Insurance — construction_stall
+- day 68: POLICY SOLD: Lakeside Herbs-to-Medicine Works #4 (company) in Lakeside covers construction_stall: coverage $500.00, deductible $50.00, premium $4.96/day, insurer Lakeside Insurance — construction_stall
+- day 68: POLICY SOLD: Lakeside Lumber+Metal-to-Housing Material Works #4 (company) in Lakeside covers contract: coverage $246.10, deductible $24.61, premium $0.66/day, insurer Lakeside Insurance — construction_stall
+- day 68: POLICY SOLD: Lakeside Herbs-to-Medicine Works #5 (company) in Lakeside covers contract: coverage $246.10, deductible $24.61, premium $0.66/day, insurer Lakeside Insurance — construction_stall
+- day 68: POLICY SOLD: Lakeside Lumber+Metal-to-Housing Material Works #3 (company) in Lakeside covers permit: coverage $500.00, deductible $50.00, premium $11.54/day, insurer Lakeside Insurance — construction_stall
+- day 68: POLICY SOLD: Lakeside Grain-to-Food Works #1 (company) in Lakeside covers permit: coverage $500.00, deductible $50.00, premium $11.54/day, insurer Lakeside Insurance — construction_stall
+- day 68: POLICY SOLD: Lakeside Timber-to-Lumber Works #7 (company) in Lakeside covers permit: coverage $500.00, deductible $50.00, premium $11.54/day, insurer Lakeside Insurance — construction_stall
+- day 68: POLICY SOLD: Lakeside Fibre-to-Cloth Works #3 (company) in Lakeside covers permit: coverage $500.00, deductible $50.00, premium $11.54/day, insurer Lakeside Insurance — construction_stall
+- day 68: POLICY SOLD: Lakeside Metal-to-Tools Works #5 (company) in Lakeside covers permit: coverage $500.00, deductible $50.00, premium $11.54/day, insurer Lakeside Insurance — construction_stall
+- day 68: POLICY SOLD: Harrowfield Lumber+Metal-to-Housing Material Works #2 (company) in Harrowfield covers construction_stall: coverage $500.00, deductible $50.00, premium $3.58/day, insurer Harrowfield Insurance — construction_stall
+- day 68: POLICY SOLD: Harrowfield Grain-to-Food Works #4 (company) in Harrowfield covers construction_stall: coverage $500.00, deductible $50.00, premium $3.58/day, insurer Harrowfield Insurance — construction_stall
+- day 68: POLICY SOLD: Harrowfield Garbage Utility (company) in Harrowfield covers contract: coverage $500.00, deductible $50.00, premium $1.77/day, insurer Harrowfield Insurance — construction_stall
+- day 68: POLICY SOLD: Harrowfield Lumber+Metal-to-Housing Material Works #4 (company) in Harrowfield covers contract: coverage $500.00, deductible $50.00, premium $1.77/day, insurer Harrowfield Insurance — construction_stall
+- day 68: POLICY SOLD: Harrowfield Grain-to-Food Works #4 (company) in Harrowfield covers contract: coverage $500.00, deductible $50.00, premium $1.77/day, insurer Harrowfield Insurance — construction_stall
+- day 68: POLICY SOLD: Harrowfield Grain-to-Food Works #5 (company) in Harrowfield covers contract: coverage $500.00, deductible $50.00, premium $1.77/day, insurer Harrowfield Insurance — construction_stall
+- day 68: POLICY SOLD: Harrowfield Grain-to-Food Works #5 (company) in Harrowfield covers labour: coverage $500.00, deductible $50.00, premium $1.14/day, insurer Harrowfield Insurance — construction_stall
+- day 68: POLICY SOLD: Harrowfield Metal-to-Tools Works #4 (company) in Harrowfield covers permit: coverage $500.00, deductible $50.00, premium $19.66/day, insurer Harrowfield Insurance — construction_stall
+- day 68: POLICY SOLD: Harrowfield Timber-to-Lumber Works #7 (company) in Harrowfield covers petty_crime: coverage $232.04, deductible $23.20, premium $0.42/day, insurer Harrowfield Insurance — construction_stall
+- day 68: POLICY SOLD: Harrowfield Grain-to-Food Works #5 (company) in Harrowfield covers petty_crime: coverage $232.04, deductible $23.20, premium $0.42/day, insurer Harrowfield Insurance — construction_stall
+- day 69: policy policy_0834 lapsed: holder Harrowfield Grain-to-Food Works #3 cannot pay premium $2.30
+- day 69: policy policy_1076 lapsed: holder Harrowfield Grain-to-Food Works #3 cannot pay premium $6.82
+- day 69: town-level permit loss in Lakeside ($750.00, share $27.78): 27 insured holders below deductible, no claim filed for them (logged, not dropped)
+- day 69: town-level permit loss in Harrowfield ($850.00, share $47.22): 18 insured holders below deductible, no claim filed for them (logged, not dropped)
+- day 69: town-level utility_shortfall loss in Ironbridge ($66.00, share $0.80): 82 insured holders below deductible, no claim filed for them (logged, not dropped)
+- day 69: town-level utility_shortfall loss in Ironbridge ($55.00, share $0.67): 82 insured holders below deductible, no claim filed for them (logged, not dropped)
+- day 69: town-level utility_shortfall loss in Ironbridge ($7.80, share $0.10): 82 insured holders below deductible, no claim filed for them (logged, not dropped)
+- day 69: POLICY SOLD: Ironbridge -to-Energy Works #2 (company) in Ironbridge covers construction_stall: coverage $500.00, deductible $50.00, premium $4.45/day, insurer Ironbridge Insurance — construction_stall
+- day 69: POLICY SOLD: Ironbridge Waste Hauling (company) in Ironbridge covers construction_stall: coverage $500.00, deductible $50.00, premium $4.45/day, insurer Ironbridge Insurance — construction_stall
+- day 69: POLICY SOLD: Ironbridge Coal-to-Fuel Works #1 (company) in Ironbridge covers construction_stall: coverage $500.00, deductible $50.00, premium $4.45/day, insurer Ironbridge Insurance — construction_stall
+- day 69: POLICY SOLD: Ironbridge Coal-to-Fuel Works #2 (company) in Ironbridge covers construction_stall: coverage $500.00, deductible $50.00, premium $4.45/day, insurer Ironbridge Insurance — construction_stall
+- day 69: POLICY SOLD: Ironbridge Lumber+Metal-to-Housing Material Works #7 (company) in Ironbridge covers enterprise_closure: coverage $300.00, deductible $30.00, premium $0.18/day, insurer Ironbridge Insurance — construction_stall
+- day 69: POLICY SOLD: Ironbridge Lumber+Metal-to-Housing Material Works #7 (company) in Ironbridge covers petty_crime: coverage $249.21, deductible $24.92, premium $0.30/day, insurer Ironbridge Insurance — construction_stall
+- day 69: POLICY SOLD: Ironbridge Lumber+Metal-to-Housing Material Works #7 (company) in Ironbridge covers utility_shortfall: coverage $100.00, deductible $10.00, premium $0.42/day, insurer Ironbridge Insurance — construction_stall
+- day 69: POLICY SOLD: Ironbridge Lumber-to-Furniture Works #3 (company) in Ironbridge covers white_collar: coverage $500.00, deductible $50.00, premium $10.26/day, insurer Ironbridge Insurance — construction_stall
+- day 69: POLICY SOLD: Ironbridge Herbs-to-Medicine Works #4 (company) in Ironbridge covers white_collar: coverage $500.00, deductible $50.00, premium $10.26/day, insurer Ironbridge Insurance — construction_stall
+- day 69: POLICY SOLD: Lakeside Herbs-to-Medicine Works #5 (company) in Lakeside covers construction_stall: coverage $500.00, deductible $50.00, premium $4.76/day, insurer Lakeside Insurance — construction_stall
+- day 69: POLICY SOLD: Lakeside Herbs-to-Medicine Works #5 (company) in Lakeside covers labour: coverage $500.00, deductible $50.00, premium $3.54/day, insurer Lakeside Insurance — construction_stall
+- day 69: POLICY SOLD: Harrowfield Sewage Utility (company) in Harrowfield covers construction_stall: coverage $500.00, deductible $50.00, premium $3.24/day, insurer Harrowfield Insurance — construction_stall
+- day 69: POLICY SOLD: Harrowfield Grain-to-Food Works #5 (company) in Harrowfield covers construction_stall: coverage $500.00, deductible $50.00, premium $3.24/day, insurer Harrowfield Insurance — construction_stall
+- day 69: POLICY SOLD: Harrowfield Timber-to-Lumber Works #7 (company) in Harrowfield covers contract: coverage $500.00, deductible $50.00, premium $1.73/day, insurer Harrowfield Insurance — construction_stall
+- day 69: POLICY SOLD: Harrowfield Herbs-to-Medicine Works #6 (company) in Harrowfield covers contract: coverage $500.00, deductible $50.00, premium $1.73/day, insurer Harrowfield Insurance — construction_stall
+- day 69: POLICY SOLD: Harrowfield Timber-to-Lumber Works #7 (company) in Harrowfield covers labour: coverage $500.00, deductible $50.00, premium $1.12/day, insurer Harrowfield Insurance — construction_stall
+- day 69: POLICY SOLD: Harrowfield Herbs-to-Medicine Works #6 (company) in Harrowfield covers labour: coverage $500.00, deductible $50.00, premium $1.12/day, insurer Harrowfield Insurance — construction_stall
+- day 69: POLICY SOLD: Harrowfield Metal-to-Tools Works #5 (company) in Harrowfield covers permit: coverage $500.00, deductible $50.00, premium $18.88/day, insurer Harrowfield Insurance — construction_stall
+- day 69: POLICY SOLD: Harrowfield Herbs-to-Medicine Works #6 (company) in Harrowfield covers petty_crime: coverage $232.04, deductible $23.20, premium $0.41/day, insurer Harrowfield Insurance — construction_stall
+- day 70: policy policy_0851 lapsed: family Voss family — Ironbridge cannot pay premium $12.27
+- day 70: policy policy_1052 lapsed: family Shortage family II — Ironbridge cannot pay premium $1.22
+- day 70: policy policy_1063 lapsed: family Shortage family II — Ironbridge cannot pay premium $0.19
+- day 70: policy policy_1306 lapsed: holder Lakeside Lumber+Metal-to-Housing Material Works #1 cannot pay premium $2.48
+- day 70: policy policy_1507 lapsed: family Shortage family II — Ironbridge cannot pay premium $0.25
+- day 70: CLAIM PAID: $500.00 to Meals — Ironbridge — Meal Shortage for white_collar loss $2,710.98 (coverage $500.00, deductible $50.00, holder cash before $338.15 -> $838.15)
+- day 70: town-level labour loss in Ironbridge ($1,350.00, share $16.88): 80 insured holders below deductible, no claim filed for them (logged, not dropped)
+- day 70: town-level permit loss in Lakeside ($1,250.00, share $46.30): 27 insured holders below deductible, no claim filed for them (logged, not dropped)
+- day 70: town-level utility_shortfall loss in Ironbridge ($72.00, share $0.88): 82 insured holders below deductible, no claim filed for them (logged, not dropped)
+- day 70: town-level utility_shortfall loss in Ironbridge ($58.00, share $0.71): 82 insured holders below deductible, no claim filed for them (logged, not dropped)
+- day 70: town-level utility_shortfall loss in Ironbridge ($9.60, share $0.12): 82 insured holders below deductible, no claim filed for them (logged, not dropped)
+- day 70: POLICY SOLD: Ironbridge Coal-to-Fuel Works #3 (company) in Ironbridge covers construction_stall: coverage $500.00, deductible $50.00, premium $4.04/day, insurer Ironbridge Insurance — construction_stall
+- day 70: POLICY SOLD: Ironbridge Herbs-to-Medicine Works #5 (company) in Ironbridge covers construction_stall: coverage $500.00, deductible $50.00, premium $4.04/day, insurer Ironbridge Insurance — construction_stall
+- day 70: POLICY SOLD: Whitfield family — Ironbridge (family) in Ironbridge covers construction_stall: coverage $500.00, deductible $50.00, premium $4.04/day, insurer Ironbridge Insurance — construction_stall
+- day 70: POLICY SOLD: Reyes family — Ironbridge (family) in Ironbridge covers construction_stall: coverage $500.00, deductible $50.00, premium $4.04/day, insurer Ironbridge Insurance — construction_stall
+- day 70: POLICY SOLD: Berg family — Ironbridge (family) in Ironbridge covers construction_stall: coverage $500.00, deductible $50.00, premium $4.04/day, insurer Ironbridge Insurance — construction_stall
+- day 70: POLICY SOLD: Halvorsen family — Ironbridge (family) in Ironbridge covers construction_stall: coverage $500.00, deductible $50.00, premium $4.04/day, insurer Ironbridge Insurance — construction_stall
+- day 70: POLICY SOLD: Ironbridge Lumber+Metal-to-Housing Material Works #7 (company) in Ironbridge covers contract: coverage $500.00, deductible $50.00, premium $1.95/day, insurer Ironbridge Insurance — construction_stall
+- day 70: POLICY SOLD: Ironbridge Herbs-to-Medicine Works #5 (company) in Ironbridge covers contract: coverage $500.00, deductible $50.00, premium $1.95/day, insurer Ironbridge Insurance — construction_stall
+- day 70: POLICY SOLD: Okonkwo family — Ironbridge (family) in Ironbridge covers contract: coverage $500.00, deductible $50.00, premium $1.95/day, insurer Ironbridge Insurance — construction_stall
+- day 70: POLICY SOLD: Shortage family IV — Ironbridge (family) in Ironbridge covers contract: coverage $500.00, deductible $50.00, premium $1.95/day, insurer Ironbridge Insurance — construction_stall
+- day 70: POLICY SOLD: Ironbridge Lumber+Metal-to-Housing Material Works #8 (company) in Ironbridge covers enterprise_closure: coverage $300.00, deductible $30.00, premium $0.18/day, insurer Ironbridge Insurance — construction_stall
+- day 70: POLICY SOLD: Ironbridge Herbs-to-Medicine Works #5 (company) in Ironbridge covers enterprise_closure: coverage $300.00, deductible $30.00, premium $0.18/day, insurer Ironbridge Insurance — construction_stall
+- day 70: POLICY SOLD: Shortage family IV — Ironbridge (family) in Ironbridge covers enterprise_closure: coverage $300.00, deductible $30.00, premium $0.18/day, insurer Ironbridge Insurance — construction_stall
+- day 70: POLICY SOLD: Ironbridge Herbs-to-Medicine Works #5 (company) in Ironbridge covers labour: coverage $500.00, deductible $50.00, premium $2.37/day, insurer Ironbridge Insurance — construction_stall
+- day 70: POLICY SOLD: Okonkwo family — Ironbridge (family) in Ironbridge covers labour: coverage $500.00, deductible $50.00, premium $2.37/day, insurer Ironbridge Insurance — construction_stall
+- day 70: POLICY SOLD: Shortage family IV — Ironbridge (family) in Ironbridge covers labour: coverage $500.00, deductible $50.00, premium $2.37/day, insurer Ironbridge Insurance — construction_stall
+- day 70: POLICY SOLD: Ironbridge Lumber+Metal-to-Housing Material Works #8 (company) in Ironbridge covers petty_crime: coverage $249.21, deductible $24.92, premium $0.29/day, insurer Ironbridge Insurance — construction_stall
+- day 70: POLICY SOLD: Ironbridge Herbs-to-Medicine Works #5 (company) in Ironbridge covers petty_crime: coverage $249.21, deductible $24.92, premium $0.29/day, insurer Ironbridge Insurance — construction_stall
+- day 70: POLICY SOLD: Shortage family IV — Ironbridge (family) in Ironbridge covers petty_crime: coverage $249.21, deductible $24.92, premium $0.29/day, insurer Ironbridge Insurance — construction_stall
+- day 70: POLICY SOLD: Ironbridge Lumber+Metal-to-Housing Material Works #8 (company) in Ironbridge covers utility_shortfall: coverage $100.00, deductible $10.00, premium $0.45/day, insurer Ironbridge Insurance — construction_stall
+- day 70: POLICY SOLD: Ironbridge Herbs-to-Medicine Works #5 (company) in Ironbridge covers utility_shortfall: coverage $100.00, deductible $10.00, premium $0.45/day, insurer Ironbridge Insurance — construction_stall
+- day 70: POLICY SOLD: Shortage family IV — Ironbridge (family) in Ironbridge covers utility_shortfall: coverage $100.00, deductible $10.00, premium $0.45/day, insurer Ironbridge Insurance — construction_stall
+- day 70: POLICY SOLD: Lakeside Metal-to-Tools Works #6 (company) in Lakeside covers construction_stall: coverage $500.00, deductible $50.00, premium $4.19/day, insurer Lakeside Insurance — construction_stall
+- day 70: POLICY SOLD: Professional Services — Lakeside — Bookkeeping Shortage (company) in Lakeside covers construction_stall: coverage $500.00, deductible $50.00, premium $4.19/day, insurer Lakeside Insurance — construction_stall
+- day 70: POLICY SOLD: Shortage family — Lakeside (family) in Lakeside covers construction_stall: coverage $500.00, deductible $50.00, premium $4.19/day, insurer Lakeside Insurance — construction_stall
+- day 70: POLICY SOLD: Lakeside Lumber+Metal-to-Housing Material Works #5 (company) in Lakeside covers contract: coverage $261.49, deductible $26.15, premium $0.58/day, insurer Lakeside Insurance — construction_stall
+- day 70: POLICY SOLD: Lakeside Metal-to-Tools Works #6 (company) in Lakeside covers contract: coverage $261.49, deductible $26.15, premium $0.58/day, insurer Lakeside Insurance — construction_stall
+- day 70: POLICY SOLD: Professional Services — Lakeside — Bookkeeping Shortage (company) in Lakeside covers contract: coverage $261.49, deductible $26.15, premium $0.58/day, insurer Lakeside Insurance — construction_stall
+- day 70: POLICY SOLD: Lakeside Metal-to-Tools Works #6 (company) in Lakeside covers labour: coverage $500.00, deductible $50.00, premium $3.35/day, insurer Lakeside Insurance — construction_stall
+- day 70: POLICY SOLD: Professional Services — Lakeside — Bookkeeping Shortage (company) in Lakeside covers labour: coverage $500.00, deductible $50.00, premium $3.35/day, insurer Lakeside Insurance — construction_stall
+- day 70: POLICY SOLD: Lakeside Grain-to-Food Works #2 (company) in Lakeside covers permit: coverage $500.00, deductible $50.00, premium $12.61/day, insurer Lakeside Insurance — construction_stall
+- day 70: POLICY SOLD: Lakeside Timber-to-Lumber Works #6 (company) in Lakeside covers permit: coverage $500.00, deductible $50.00, premium $12.61/day, insurer Lakeside Insurance — construction_stall
+- day 70: POLICY SOLD: Lakeside Timber-to-Lumber Works #8 (company) in Lakeside covers permit: coverage $500.00, deductible $50.00, premium $12.61/day, insurer Lakeside Insurance — construction_stall
+- day 70: POLICY SOLD: Harrowfield Lumber+Metal-to-Housing Material Works #4 (company) in Harrowfield covers construction_stall: coverage $500.00, deductible $50.00, premium $2.81/day, insurer Harrowfield Insurance — construction_stall
+- day 70: POLICY SOLD: Harrowfield Herbs-to-Medicine Works #6 (company) in Harrowfield covers construction_stall: coverage $500.00, deductible $50.00, premium $2.81/day, insurer Harrowfield Insurance — construction_stall
+- day 70: POLICY SOLD: Professional Services — Harrowfield — Bookkeeping Shortage (company) in Harrowfield covers construction_stall: coverage $500.00, deductible $50.00, premium $2.81/day, insurer Harrowfield Insurance — construction_stall
+- day 70: POLICY SOLD: Harrowfield Grain-to-Food Works #3 (company) in Harrowfield covers contract: coverage $500.00, deductible $50.00, premium $1.66/day, insurer Harrowfield Insurance — construction_stall
+- day 70: POLICY SOLD: Professional Services — Harrowfield — Bookkeeping Shortage (company) in Harrowfield covers contract: coverage $500.00, deductible $50.00, premium $1.66/day, insurer Harrowfield Insurance — construction_stall
+- day 70: POLICY SOLD: Professional Services — Harrowfield — Bookkeeping Shortage (company) in Harrowfield covers labour: coverage $500.00, deductible $50.00, premium $1.07/day, insurer Harrowfield Insurance — construction_stall
+- day 70: POLICY SOLD: Harrowfield Herbs-to-Medicine Works #3 (company) in Harrowfield covers permit: coverage $500.00, deductible $50.00, premium $18.11/day, insurer Harrowfield Insurance — construction_stall
+- day 70: POLICY SOLD: Harrowfield Herbs-to-Medicine Works #4 (company) in Harrowfield covers permit: coverage $500.00, deductible $50.00, premium $18.11/day, insurer Harrowfield Insurance — construction_stall
+- day 70: POLICY SOLD: Harrowfield Herbs-to-Medicine Works #5 (company) in Harrowfield covers permit: coverage $500.00, deductible $50.00, premium $18.11/day, insurer Harrowfield Insurance — construction_stall
+- day 70: POLICY SOLD: Harrowfield Lumber+Metal-to-Housing Material Works #5 (company) in Harrowfield covers petty_crime: coverage $253.90, deductible $25.39, premium $0.32/day, insurer Harrowfield Insurance — construction_stall
+- day 70: POLICY SOLD: Professional Services — Harrowfield — Bookkeeping Shortage (company) in Harrowfield covers petty_crime: coverage $253.90, deductible $25.39, premium $0.32/day, insurer Harrowfield Insurance — construction_stall
+- day 71: policy policy_0993 lapsed: family Shortage family II — Ironbridge cannot pay premium $3.02
+- day 71: policy policy_1301 lapsed: holder Lakeside Waste Hauling cannot pay premium $2.48
+- day 71: town-level labour loss in Ironbridge ($1,350.00, share $16.27): 83 insured holders below deductible, no claim filed for them (logged, not dropped)
+- day 71: town-level permit loss in Lakeside ($750.00, share $25.00): 30 insured holders below deductible, no claim filed for them (logged, not dropped)
+- day 71: town-level permit loss in Harrowfield ($500.00, share $22.73): 22 insured holders below deductible, no claim filed for them (logged, not dropped)
+- day 71: town-level utility_shortfall loss in Ironbridge ($74.00, share $0.90): 82 insured holders below deductible, no claim filed for them (logged, not dropped)
+- day 71: town-level utility_shortfall loss in Ironbridge ($59.00, share $0.72): 82 insured holders below deductible, no claim filed for them (logged, not dropped)
+- day 71: town-level utility_shortfall loss in Ironbridge ($10.20, share $0.12): 82 insured holders below deductible, no claim filed for them (logged, not dropped)
+- day 71: POLICY SOLD: Ironbridge -to-Energy Works #1 (company) in Ironbridge covers construction_stall: coverage $500.00, deductible $50.00, premium $3.80/day, insurer Ironbridge Insurance — construction_stall
+- day 71: POLICY SOLD: Ironbridge Coal-to-Energy Works #3 (company) in Ironbridge covers construction_stall: coverage $500.00, deductible $50.00, premium $3.80/day, insurer Ironbridge Insurance — construction_stall
+- day 71: POLICY SOLD: Ironbridge Lumber+Metal-to-Housing Material Works #8 (company) in Ironbridge covers contract: coverage $500.00, deductible $50.00, premium $1.93/day, insurer Ironbridge Insurance — construction_stall
+- day 71: POLICY SOLD: Ironbridge Lumber+Metal-to-Housing Material Works #1 (company) in Ironbridge covers enterprise_closure: coverage $300.00, deductible $30.00, premium $0.17/day, insurer Ironbridge Insurance — construction_stall
+- day 71: POLICY SOLD: Ironbridge Lumber+Metal-to-Housing Material Works #2 (company) in Ironbridge covers enterprise_closure: coverage $300.00, deductible $30.00, premium $0.17/day, insurer Ironbridge Insurance — construction_stall
+- day 71: POLICY SOLD: Ironbridge Lumber+Metal-to-Housing Material Works #3 (company) in Ironbridge covers enterprise_closure: coverage $300.00, deductible $30.00, premium $0.17/day, insurer Ironbridge Insurance — construction_stall
+- day 71: POLICY SOLD: Ironbridge Coal-to-Energy Works #6 (company) in Ironbridge covers enterprise_closure: coverage $300.00, deductible $30.00, premium $0.17/day, insurer Ironbridge Insurance — construction_stall
+- day 71: POLICY SOLD: Ironbridge Lumber+Metal-to-Housing Material Works #7 (company) in Ironbridge covers labour: coverage $500.00, deductible $50.00, premium $2.86/day, insurer Ironbridge Insurance — construction_stall
+- day 71: POLICY SOLD: Ironbridge Lumber+Metal-to-Housing Material Works #8 (company) in Ironbridge covers labour: coverage $500.00, deductible $50.00, premium $2.86/day, insurer Ironbridge Insurance — construction_stall
+- day 71: POLICY SOLD: Ironbridge Lumber+Metal-to-Housing Material Works #1 (company) in Ironbridge covers petty_crime: coverage $249.21, deductible $24.92, premium $0.29/day, insurer Ironbridge Insurance — construction_stall
+- day 71: POLICY SOLD: Ironbridge Lumber+Metal-to-Housing Material Works #2 (company) in Ironbridge covers petty_crime: coverage $249.21, deductible $24.92, premium $0.29/day, insurer Ironbridge Insurance — construction_stall
+- day 71: POLICY SOLD: Ironbridge Lumber+Metal-to-Housing Material Works #3 (company) in Ironbridge covers petty_crime: coverage $249.21, deductible $24.92, premium $0.29/day, insurer Ironbridge Insurance — construction_stall
+- day 71: POLICY SOLD: Ironbridge Coal-to-Energy Works #6 (company) in Ironbridge covers petty_crime: coverage $249.21, deductible $24.92, premium $0.29/day, insurer Ironbridge Insurance — construction_stall
+- day 71: POLICY SOLD: Ironbridge Lumber+Metal-to-Housing Material Works #1 (company) in Ironbridge covers utility_shortfall: coverage $100.00, deductible $10.00, premium $0.50/day, insurer Ironbridge Insurance — construction_stall
+- day 71: POLICY SOLD: Ironbridge Lumber+Metal-to-Housing Material Works #2 (company) in Ironbridge covers utility_shortfall: coverage $100.00, deductible $10.00, premium $0.50/day, insurer Ironbridge Insurance — construction_stall
+- day 71: POLICY SOLD: Ironbridge Lumber+Metal-to-Housing Material Works #3 (company) in Ironbridge covers utility_shortfall: coverage $100.00, deductible $10.00, premium $0.50/day, insurer Ironbridge Insurance — construction_stall
+- day 71: POLICY SOLD: Ironbridge Grain-to-Food Works #3 (company) in Ironbridge covers white_collar: coverage $500.00, deductible $50.00, premium $10.89/day, insurer Ironbridge Insurance — construction_stall
+- day 71: POLICY SOLD: Ironbridge Grain-to-Food Works #2 (company) in Ironbridge covers white_collar: coverage $500.00, deductible $50.00, premium $10.89/day, insurer Ironbridge Insurance — construction_stall
+- day 71: POLICY SOLD: Lakeside Lumber+Metal-to-Housing Material Works #2 (company) in Lakeside covers construction_stall: coverage $500.00, deductible $50.00, premium $3.78/day, insurer Lakeside Insurance — construction_stall
+- day 71: POLICY SOLD: Lakeside Lumber+Metal-to-Housing Material Works #4 (company) in Lakeside covers construction_stall: coverage $500.00, deductible $50.00, premium $3.78/day, insurer Lakeside Insurance — construction_stall
+- day 71: POLICY SOLD: Lakeside Fibre-to-Cloth Works #4 (company) in Lakeside covers construction_stall: coverage $500.00, deductible $50.00, premium $3.78/day, insurer Lakeside Insurance — construction_stall
+- day 71: POLICY SOLD: Shortage family II — Lakeside (family) in Lakeside covers construction_stall: coverage $500.00, deductible $50.00, premium $3.78/day, insurer Lakeside Insurance — construction_stall
+- day 71: POLICY SOLD: Lakeside Fibre-to-Cloth Works #4 (company) in Lakeside covers contract: coverage $283.04, deductible $28.30, premium $0.52/day, insurer Lakeside Insurance — construction_stall
+- day 71: POLICY SOLD: Lakeside Lumber+Metal-to-Housing Material Works #4 (company) in Lakeside covers labour: coverage $500.00, deductible $50.00, premium $3.29/day, insurer Lakeside Insurance — construction_stall
+- day 71: POLICY SOLD: Lakeside Fibre-to-Cloth Works #4 (company) in Lakeside covers labour: coverage $500.00, deductible $50.00, premium $3.29/day, insurer Lakeside Insurance — construction_stall
+- day 71: POLICY SOLD: Lakeside Herbs-to-Medicine Works #4 (company) in Lakeside covers permit: coverage $500.00, deductible $50.00, premium $12.94/day, insurer Lakeside Insurance — construction_stall
+- day 71: POLICY SOLD: Professional Services — Lakeside — Bookkeeping Shortage (company) in Lakeside covers permit: coverage $500.00, deductible $50.00, premium $12.94/day, insurer Lakeside Insurance — construction_stall
+- day 71: POLICY SOLD: Harrowfield Grain-to-Food Works #3 (company) in Harrowfield covers construction_stall: coverage $487.50, deductible $48.75, premium $2.39/day, insurer Harrowfield Insurance — construction_stall
+- day 71: POLICY SOLD: Harrowfield Timber-to-Lumber Works #7 (company) in Harrowfield covers construction_stall: coverage $487.50, deductible $48.75, premium $2.39/day, insurer Harrowfield Insurance — construction_stall
+- day 71: POLICY SOLD: Harrowfield Fibre-to-Cloth Works #4 (company) in Harrowfield covers construction_stall: coverage $487.50, deductible $48.75, premium $2.39/day, insurer Harrowfield Insurance — construction_stall
+- day 71: POLICY SOLD: Harrowfield Lumber+Metal-to-Housing Material Works #5 (company) in Harrowfield covers contract: coverage $500.00, deductible $50.00, premium $1.59/day, insurer Harrowfield Insurance — construction_stall
+- day 71: POLICY SOLD: Harrowfield Fibre-to-Cloth Works #4 (company) in Harrowfield covers contract: coverage $500.00, deductible $50.00, premium $1.59/day, insurer Harrowfield Insurance — construction_stall
+- day 71: POLICY SOLD: Harrowfield Lumber+Metal-to-Housing Material Works #5 (company) in Harrowfield covers labour: coverage $500.00, deductible $50.00, premium $1.03/day, insurer Harrowfield Insurance — construction_stall
+- day 71: POLICY SOLD: Harrowfield Timber-to-Lumber Works #8 (company) in Harrowfield covers labour: coverage $500.00, deductible $50.00, premium $1.03/day, insurer Harrowfield Insurance — construction_stall
+- day 71: POLICY SOLD: Harrowfield Fibre-to-Cloth Works #4 (company) in Harrowfield covers labour: coverage $500.00, deductible $50.00, premium $1.03/day, insurer Harrowfield Insurance — construction_stall
+- day 72: policy policy_1138 lapsed: family Shortage family III — Ironbridge cannot pay premium $2.50
+- day 72: town-level permit loss in Lakeside ($1,150.00, share $35.94): 32 insured holders below deductible, no claim filed for them (logged, not dropped)
+- day 72: CLAIM PAID: $11.36 to Harrowfield Housing — Rental for permit loss $1,350.00 (coverage $500.00, deductible $50.00, holder cash before $13,120.74 -> $13,132.10)
+- day 72: CLAIM PAID: $11.36 to Harrowfield Timber-to-Lumber Works #1 for permit loss $1,350.00 (coverage $500.00, deductible $50.00, holder cash before $470.51 -> $481.87)
+- day 72: CLAIM PAID: $11.36 to Harrowfield Metal-to-Tools Works #1 for permit loss $1,350.00 (coverage $500.00, deductible $50.00, holder cash before $1,541.58 -> $1,552.94)
+- day 72: CLAIM PAID: $11.36 to Meals — Harrowfield — Meal Shortage for permit loss $1,350.00 (coverage $500.00, deductible $50.00, holder cash before $5,380.77 -> $5,392.14)
+- day 72: CLAIM PAID: $11.36 to Harrowfield Metal-to-Tools Works #2 for permit loss $1,350.00 (coverage $500.00, deductible $50.00, holder cash before $1,595.23 -> $1,606.59)
+- day 72: CLAIM PAID: $11.36 to Personal Care — Harrowfield — Care Shortage for permit loss $1,350.00 (coverage $500.00, deductible $50.00, holder cash before $3,907.51 -> $3,918.88)
+- day 72: CLAIM PAID: $11.36 to Harrowfield Metal-to-Tools Works #3 for permit loss $1,350.00 (coverage $500.00, deductible $50.00, holder cash before $1,153.75 -> $1,165.12)
+- day 72: CLAIM PAID: $11.36 to Health Services — Harrowfield — Clinic Shortage for permit loss $1,350.00 (coverage $500.00, deductible $50.00, holder cash before $5,880.82 -> $5,892.19)
+- day 72: CLAIM PAID: $11.36 to Harrowfield Herbs-to-Medicine Works #1 for permit loss $1,350.00 (coverage $500.00, deductible $50.00, holder cash before $1,049.52 -> $1,060.88)
+- day 72: CLAIM PAID: $11.36 to Entertainment — Harrowfield — Leisure Shortage for permit loss $1,350.00 (coverage $500.00, deductible $50.00, holder cash before $3,685.10 -> $3,696.46)
+- day 72: CLAIM PAID: $11.36 to Harrowfield Fibre-to-Cloth Works #2 for permit loss $1,350.00 (coverage $500.00, deductible $50.00, holder cash before $133.42 -> $144.78)
+- day 72: CLAIM PAID: $11.36 to Harrowfield Fibre-to-Cloth Works #3 for permit loss $1,350.00 (coverage $500.00, deductible $50.00, holder cash before $152.23 -> $163.59)
+- day 72: CLAIM PAID: $11.36 to Meals — Harrowfield — Meal Shortage for permit loss $1,350.00 (coverage $500.00, deductible $50.00, holder cash before $4,817.59 -> $4,828.95)
+- day 72: CLAIM PAID: $11.36 to Harrowfield Fibre-to-Cloth Works #1 for permit loss $1,350.00 (coverage $500.00, deductible $50.00, holder cash before $349.38 -> $360.74)
+- day 72: CLAIM PAID: $11.36 to Repair Services — Harrowfield — Repair Shortage for permit loss $1,350.00 (coverage $500.00, deductible $50.00, holder cash before $4,823.88 -> $4,835.25)
+- day 72: CLAIM PAID: $11.36 to Harrowfield Timber-to-Lumber Works #4 for permit loss $1,350.00 (coverage $500.00, deductible $50.00, holder cash before $794.77 -> $806.14)
+- day 72: CLAIM PAID: $11.36 to Harrowfield -to-Power Distribution Works #1 for permit loss $1,350.00 (coverage $500.00, deductible $50.00, holder cash before $837.25 -> $848.62)
+- day 72: CLAIM PAID: $11.36 to Harrowfield Metal-to-Tools Works #4 for permit loss $1,350.00 (coverage $500.00, deductible $50.00, holder cash before $868.78 -> $880.14)
+- day 72: CLAIM PAID: $11.36 to Harrowfield Metal-to-Tools Works #5 for permit loss $1,350.00 (coverage $500.00, deductible $50.00, holder cash before $550.76 -> $562.13)
+- day 72: CLAIM PAID: $11.36 to Harrowfield Herbs-to-Medicine Works #3 for permit loss $1,350.00 (coverage $500.00, deductible $50.00, holder cash before $458.30 -> $469.66)
+- day 72: CLAIM PAID: $11.36 to Harrowfield Herbs-to-Medicine Works #4 for permit loss $1,350.00 (coverage $500.00, deductible $50.00, holder cash before $463.74 -> $475.10)
+- day 72: CLAIM PAID: $11.36 to Harrowfield Herbs-to-Medicine Works #5 for permit loss $1,350.00 (coverage $500.00, deductible $50.00, holder cash before $539.39 -> $550.76)
+- day 72: town-level utility_shortfall loss in Ironbridge ($80.00, share $0.95): 84 insured holders below deductible, no claim filed for them (logged, not dropped)
+- day 72: town-level utility_shortfall loss in Ironbridge ($62.00, share $0.74): 84 insured holders below deductible, no claim filed for them (logged, not dropped)
+- day 72: town-level utility_shortfall loss in Ironbridge ($12.00, share $0.14): 84 insured holders below deductible, no claim filed for them (logged, not dropped)
+- day 72: POLICY SOLD: Ironbridge Iron Ore+Coal-to-Metal Works #2 (company) in Ironbridge covers construction_stall: coverage $500.00, deductible $50.00, premium $3.43/day, insurer Ironbridge Insurance — construction_stall
+- day 72: POLICY SOLD: Ironbridge Coal-to-Energy Works #4 (company) in Ironbridge covers construction_stall: coverage $500.00, deductible $50.00, premium $3.43/day, insurer Ironbridge Insurance — construction_stall
+- day 72: POLICY SOLD: Ironbridge Coal-to-Energy Works #5 (company) in Ironbridge covers construction_stall: coverage $500.00, deductible $50.00, premium $3.43/day, insurer Ironbridge Insurance — construction_stall
+- day 72: POLICY SOLD: Ironbridge Lumber+Metal-to-Housing Material Works #7 (company) in Ironbridge covers construction_stall: coverage $500.00, deductible $50.00, premium $3.43/day, insurer Ironbridge Insurance — construction_stall
+- day 72: POLICY SOLD: Ironbridge Lumber+Metal-to-Housing Material Works #8 (company) in Ironbridge covers construction_stall: coverage $500.00, deductible $50.00, premium $3.43/day, insurer Ironbridge Insurance — construction_stall
+- day 72: POLICY SOLD: Ironbridge Fibre-to-Cloth Works #4 (company) in Ironbridge covers construction_stall: coverage $500.00, deductible $50.00, premium $3.43/day, insurer Ironbridge Insurance — construction_stall
+- day 72: POLICY SOLD: Okonkwo family — Ironbridge (family) in Ironbridge covers construction_stall: coverage $500.00, deductible $50.00, premium $3.43/day, insurer Ironbridge Insurance — construction_stall
+- day 72: POLICY SOLD: Shortage family IV — Ironbridge (family) in Ironbridge covers construction_stall: coverage $500.00, deductible $50.00, premium $3.43/day, insurer Ironbridge Insurance — construction_stall
+- day 72: POLICY SOLD: Ironbridge Lumber+Metal-to-Housing Material Works #1 (company) in Ironbridge covers contract: coverage $500.00, deductible $50.00, premium $1.69/day, insurer Ironbridge Insurance — construction_stall
+- day 72: POLICY SOLD: Ironbridge Lumber+Metal-to-Housing Material Works #2 (company) in Ironbridge covers contract: coverage $500.00, deductible $50.00, premium $1.69/day, insurer Ironbridge Insurance — construction_stall
+- day 72: POLICY SOLD: Ironbridge Lumber+Metal-to-Housing Material Works #3 (company) in Ironbridge covers contract: coverage $500.00, deductible $50.00, premium $1.69/day, insurer Ironbridge Insurance — construction_stall
+- day 72: POLICY SOLD: Ironbridge Metal-to-Tools Works #2 (company) in Ironbridge covers contract: coverage $500.00, deductible $50.00, premium $1.69/day, insurer Ironbridge Insurance — construction_stall
+- day 72: POLICY SOLD: Ironbridge Fibre-to-Cloth Works #4 (company) in Ironbridge covers contract: coverage $500.00, deductible $50.00, premium $1.69/day, insurer Ironbridge Insurance — construction_stall
+- day 72: POLICY SOLD: Shortage family II — Ironbridge (family) in Ironbridge covers contract: coverage $500.00, deductible $50.00, premium $1.69/day, insurer Ironbridge Insurance — construction_stall
+- day 72: POLICY SOLD: Ironbridge Metal-to-Tools Works #2 (company) in Ironbridge covers enterprise_closure: coverage $300.00, deductible $30.00, premium $0.17/day, insurer Ironbridge Insurance — construction_stall
+- day 72: POLICY SOLD: Ironbridge Coal-to-Energy Works #7 (company) in Ironbridge covers enterprise_closure: coverage $300.00, deductible $30.00, premium $0.17/day, insurer Ironbridge Insurance — construction_stall
+- day 72: POLICY SOLD: Ironbridge Fibre-to-Cloth Works #4 (company) in Ironbridge covers enterprise_closure: coverage $300.00, deductible $30.00, premium $0.17/day, insurer Ironbridge Insurance — construction_stall
+- day 72: POLICY SOLD: Ironbridge Lumber-to-Furniture Works #4 (company) in Ironbridge covers enterprise_closure: coverage $300.00, deductible $30.00, premium $0.17/day, insurer Ironbridge Insurance — construction_stall
+- day 72: POLICY SOLD: Okonkwo family — Ironbridge (family) in Ironbridge covers enterprise_closure: coverage $300.00, deductible $30.00, premium $0.17/day, insurer Ironbridge Insurance — construction_stall
+- day 72: POLICY SOLD: Shortage family II — Ironbridge (family) in Ironbridge covers enterprise_closure: coverage $300.00, deductible $30.00, premium $0.17/day, insurer Ironbridge Insurance — construction_stall
+- day 72: POLICY SOLD: Ironbridge Fibre-to-Cloth Works #4 (company) in Ironbridge covers labour: coverage $500.00, deductible $50.00, premium $2.79/day, insurer Ironbridge Insurance — construction_stall
+- day 72: POLICY SOLD: Shortage family II — Ironbridge (family) in Ironbridge covers labour: coverage $500.00, deductible $50.00, premium $2.79/day, insurer Ironbridge Insurance — construction_stall
+- day 72: POLICY SOLD: Ironbridge Metal-to-Tools Works #2 (company) in Ironbridge covers petty_crime: coverage $249.21, deductible $24.92, premium $0.28/day, insurer Ironbridge Insurance — construction_stall
+- day 72: POLICY SOLD: Ironbridge Coal-to-Energy Works #7 (company) in Ironbridge covers petty_crime: coverage $249.21, deductible $24.92, premium $0.28/day, insurer Ironbridge Insurance — construction_stall
+- day 72: POLICY SOLD: Ironbridge Fibre-to-Cloth Works #4 (company) in Ironbridge covers petty_crime: coverage $249.21, deductible $24.92, premium $0.28/day, insurer Ironbridge Insurance — construction_stall
+- day 72: POLICY SOLD: Ironbridge Lumber-to-Furniture Works #4 (company) in Ironbridge covers petty_crime: coverage $249.21, deductible $24.92, premium $0.28/day, insurer Ironbridge Insurance — construction_stall
+- day 72: POLICY SOLD: Ironbridge Metal-to-Tools Works #2 (company) in Ironbridge covers utility_shortfall: coverage $100.00, deductible $10.00, premium $0.54/day, insurer Ironbridge Insurance — construction_stall
+- day 72: POLICY SOLD: Ironbridge Coal-to-Energy Works #6 (company) in Ironbridge covers utility_shortfall: coverage $100.00, deductible $10.00, premium $0.54/day, insurer Ironbridge Insurance — construction_stall
+- day 72: POLICY SOLD: Ironbridge Fibre-to-Cloth Works #4 (company) in Ironbridge covers utility_shortfall: coverage $100.00, deductible $10.00, premium $0.54/day, insurer Ironbridge Insurance — construction_stall
+- day 72: POLICY SOLD: Ironbridge Lumber-to-Furniture Works #4 (company) in Ironbridge covers utility_shortfall: coverage $100.00, deductible $10.00, premium $0.54/day, insurer Ironbridge Insurance — construction_stall
+- day 72: POLICY SOLD: Shortage family II — Ironbridge (family) in Ironbridge covers utility_shortfall: coverage $100.00, deductible $10.00, premium $0.54/day, insurer Ironbridge Insurance — construction_stall
+- day 72: POLICY SOLD: Ironbridge Metal-to-Tools Works #2 (company) in Ironbridge covers white_collar: coverage $500.00, deductible $50.00, premium $10.60/day, insurer Ironbridge Insurance — construction_stall
+- day 72: POLICY SOLD: Ironbridge Herbs-to-Medicine Works #5 (company) in Ironbridge covers white_collar: coverage $500.00, deductible $50.00, premium $10.60/day, insurer Ironbridge Insurance — construction_stall
+- day 72: POLICY SOLD: Shortage family III — Lakeside (family) in Lakeside covers construction_stall: coverage $500.00, deductible $50.00, premium $3.41/day, insurer Lakeside Insurance — construction_stall
+- day 72: POLICY SOLD: Shortage family III — Lakeside (family) in Lakeside covers contract: coverage $334.57, deductible $33.46, premium $0.48/day, insurer Lakeside Insurance — construction_stall
+- day 72: POLICY SOLD: Lakeside Lumber+Metal-to-Housing Material Works #1 (company) in Lakeside covers labour: coverage $500.00, deductible $50.00, premium $3.23/day, insurer Lakeside Insurance — construction_stall
+- day 72: POLICY SOLD: Shortage family III — Lakeside (family) in Lakeside covers labour: coverage $500.00, deductible $50.00, premium $3.23/day, insurer Lakeside Insurance — construction_stall
+- day 72: POLICY SOLD: Lakeside Lumber-to-Furniture Works #3 (company) in Lakeside covers permit: coverage $500.00, deductible $50.00, premium $13.54/day, insurer Lakeside Insurance — construction_stall
+- day 72: POLICY SOLD: Lakeside Herbs-to-Medicine Works #5 (company) in Lakeside covers permit: coverage $500.00, deductible $50.00, premium $13.54/day, insurer Lakeside Insurance — construction_stall
+- day 72: POLICY SOLD: Lakeside Metal-to-Tools Works #6 (company) in Lakeside covers permit: coverage $500.00, deductible $50.00, premium $13.54/day, insurer Lakeside Insurance — construction_stall
+- day 72: POLICY SOLD: Harrowfield Garbage Utility (company) in Harrowfield covers construction_stall: coverage $463.64, deductible $46.36, premium $2.00/day, insurer Harrowfield Insurance — construction_stall
+- day 72: POLICY SOLD: Harrowfield Lumber+Metal-to-Housing Material Works #5 (company) in Harrowfield covers construction_stall: coverage $463.64, deductible $46.36, premium $2.00/day, insurer Harrowfield Insurance — construction_stall
+- day 72: POLICY SOLD: Harrowfield Timber-to-Lumber Works #8 (company) in Harrowfield covers construction_stall: coverage $463.64, deductible $46.36, premium $2.00/day, insurer Harrowfield Insurance — construction_stall
+- day 72: POLICY SOLD: Harrowfield Fibre-to-Cloth Works #5 (company) in Harrowfield covers construction_stall: coverage $463.64, deductible $46.36, premium $2.00/day, insurer Harrowfield Insurance — construction_stall
+- day 72: POLICY SOLD: Harrowfield Herbs-to-Medicine Works #7 (company) in Harrowfield covers construction_stall: coverage $463.64, deductible $46.36, premium $2.00/day, insurer Harrowfield Insurance — construction_stall
+- day 72: POLICY SOLD: Harrowfield Timber-to-Lumber Works #8 (company) in Harrowfield covers contract: coverage $500.00, deductible $50.00, premium $1.53/day, insurer Harrowfield Insurance — construction_stall
+- day 72: POLICY SOLD: Harrowfield Fibre-to-Cloth Works #5 (company) in Harrowfield covers contract: coverage $500.00, deductible $50.00, premium $1.53/day, insurer Harrowfield Insurance — construction_stall
+- day 72: POLICY SOLD: Harrowfield Herbs-to-Medicine Works #7 (company) in Harrowfield covers contract: coverage $500.00, deductible $50.00, premium $1.53/day, insurer Harrowfield Insurance — construction_stall
+- day 72: POLICY SOLD: Harrowfield Fibre-to-Cloth Works #5 (company) in Harrowfield covers labour: coverage $500.00, deductible $50.00, premium $0.99/day, insurer Harrowfield Insurance — construction_stall
+- day 72: POLICY SOLD: Harrowfield Herbs-to-Medicine Works #7 (company) in Harrowfield covers labour: coverage $500.00, deductible $50.00, premium $0.99/day, insurer Harrowfield Insurance — construction_stall
+- day 72: POLICY SOLD: Professional Services — Harrowfield — Bookkeeping Shortage (company) in Harrowfield covers permit: coverage $500.00, deductible $50.00, premium $16.16/day, insurer Harrowfield Insurance — construction_stall
+- day 73: CLAIM PAID: $500.00 to Health Services — Ironbridge — Clinic Shortage for white_collar loss $4,372.35 (coverage $500.00, deductible $50.00, holder cash before $2,588.21 -> $3,088.21)
+- day 73: CLAIM PAID: $450.00 to Ironbridge -to-Power Distribution Works #1 for contract loss $500.00 (coverage $500.00, deductible $50.00, holder cash before $4,042.03 -> $4,492.03)
+- day 73: town-level labour loss in Harrowfield ($680.00, share $13.33): 51 insured holders below deductible, no claim filed for them (logged, not dropped)
+- day 73: town-level utility_shortfall loss in Ironbridge ($90.00, share $1.01): 89 insured holders below deductible, no claim filed for them (logged, not dropped)
+- day 73: town-level utility_shortfall loss in Ironbridge ($67.00, share $0.75): 89 insured holders below deductible, no claim filed for them (logged, not dropped)
+- day 73: town-level utility_shortfall loss in Ironbridge ($15.00, share $0.17): 89 insured holders below deductible, no claim filed for them (logged, not dropped)
+- day 73: POLICY SOLD: Ironbridge Metal-to-Tools Works #2 (company) in Ironbridge covers construction_stall: coverage $500.00, deductible $50.00, premium $3.26/day, insurer Ironbridge Insurance — construction_stall
+- day 73: POLICY SOLD: Voss family — Ironbridge (family) in Ironbridge covers construction_stall: coverage $500.00, deductible $50.00, premium $3.26/day, insurer Ironbridge Insurance — construction_stall
+- day 73: POLICY SOLD: Lindqvist family — Ironbridge (family) in Ironbridge covers construction_stall: coverage $500.00, deductible $50.00, premium $3.26/day, insurer Ironbridge Insurance — construction_stall
+- day 73: POLICY SOLD: Shortage family — Ironbridge (family) in Ironbridge covers construction_stall: coverage $500.00, deductible $50.00, premium $3.26/day, insurer Ironbridge Insurance — construction_stall
+- day 73: POLICY SOLD: Shortage family II — Ironbridge (family) in Ironbridge covers construction_stall: coverage $500.00, deductible $50.00, premium $3.26/day, insurer Ironbridge Insurance — construction_stall
+- day 73: POLICY SOLD: Shortage family V — Ironbridge (family) in Ironbridge covers construction_stall: coverage $500.00, deductible $50.00, premium $3.26/day, insurer Ironbridge Insurance — construction_stall
+- day 73: POLICY SOLD: Ironbridge Coal-to-Energy Works #6 (company) in Ironbridge covers contract: coverage $500.00, deductible $50.00, premium $1.60/day, insurer Ironbridge Insurance — construction_stall
+- day 73: POLICY SOLD: Ironbridge Lumber-to-Furniture Works #4 (company) in Ironbridge covers contract: coverage $500.00, deductible $50.00, premium $1.60/day, insurer Ironbridge Insurance — construction_stall
+- day 73: POLICY SOLD: Ironbridge Timber-to-Lumber Works #7 (company) in Ironbridge covers contract: coverage $500.00, deductible $50.00, premium $1.60/day, insurer Ironbridge Insurance — construction_stall
+- day 73: POLICY SOLD: Ironbridge Grain-to-Food Works #4 (company) in Ironbridge covers contract: coverage $500.00, deductible $50.00, premium $1.60/day, insurer Ironbridge Insurance — construction_stall
+- day 73: POLICY SOLD: Ironbridge Herbs-to-Medicine Works #6 (company) in Ironbridge covers contract: coverage $500.00, deductible $50.00, premium $1.60/day, insurer Ironbridge Insurance — construction_stall
+- day 73: POLICY SOLD: Ironbridge Lumber-to-Furniture Works #5 (company) in Ironbridge covers contract: coverage $500.00, deductible $50.00, premium $1.60/day, insurer Ironbridge Insurance — construction_stall
+- day 73: POLICY SOLD: Shortage family V — Ironbridge (family) in Ironbridge covers contract: coverage $500.00, deductible $50.00, premium $1.60/day, insurer Ironbridge Insurance — construction_stall
+- day 73: POLICY SOLD: Ironbridge Timber-to-Lumber Works #7 (company) in Ironbridge covers enterprise_closure: coverage $300.00, deductible $30.00, premium $0.16/day, insurer Ironbridge Insurance — construction_stall
+- day 73: POLICY SOLD: Ironbridge Grain-to-Food Works #4 (company) in Ironbridge covers enterprise_closure: coverage $300.00, deductible $30.00, premium $0.16/day, insurer Ironbridge Insurance — construction_stall
+- day 73: POLICY SOLD: Ironbridge Herbs-to-Medicine Works #6 (company) in Ironbridge covers enterprise_closure: coverage $300.00, deductible $30.00, premium $0.16/day, insurer Ironbridge Insurance — construction_stall
+- day 73: POLICY SOLD: Ironbridge Lumber-to-Furniture Works #5 (company) in Ironbridge covers enterprise_closure: coverage $300.00, deductible $30.00, premium $0.16/day, insurer Ironbridge Insurance — construction_stall
+- day 73: POLICY SOLD: Marsh family — Ironbridge (family) in Ironbridge covers enterprise_closure: coverage $300.00, deductible $30.00, premium $0.16/day, insurer Ironbridge Insurance — construction_stall
+- day 73: POLICY SOLD: Lindqvist family — Ironbridge (family) in Ironbridge covers enterprise_closure: coverage $300.00, deductible $30.00, premium $0.16/day, insurer Ironbridge Insurance — construction_stall
+- day 73: POLICY SOLD: Shortage family V — Ironbridge (family) in Ironbridge covers enterprise_closure: coverage $300.00, deductible $30.00, premium $0.16/day, insurer Ironbridge Insurance — construction_stall
+- day 73: POLICY SOLD: Ironbridge Timber-to-Lumber Works #7 (company) in Ironbridge covers labour: coverage $500.00, deductible $50.00, premium $2.64/day, insurer Ironbridge Insurance — construction_stall
+- day 73: POLICY SOLD: Ironbridge Herbs-to-Medicine Works #6 (company) in Ironbridge covers labour: coverage $500.00, deductible $50.00, premium $2.64/day, insurer Ironbridge Insurance — construction_stall
+- day 73: POLICY SOLD: Shortage family V — Ironbridge (family) in Ironbridge covers labour: coverage $500.00, deductible $50.00, premium $2.64/day, insurer Ironbridge Insurance — construction_stall
+- day 73: POLICY SOLD: Ironbridge Timber-to-Lumber Works #7 (company) in Ironbridge covers petty_crime: coverage $249.93, deductible $24.99, premium $0.22/day, insurer Ironbridge Insurance — construction_stall
+- day 73: POLICY SOLD: Ironbridge Grain-to-Food Works #4 (company) in Ironbridge covers petty_crime: coverage $249.93, deductible $24.99, premium $0.22/day, insurer Ironbridge Insurance — construction_stall
+- day 73: POLICY SOLD: Ironbridge Herbs-to-Medicine Works #6 (company) in Ironbridge covers petty_crime: coverage $249.93, deductible $24.99, premium $0.22/day, insurer Ironbridge Insurance — construction_stall
+- day 73: POLICY SOLD: Ironbridge Lumber-to-Furniture Works #5 (company) in Ironbridge covers petty_crime: coverage $249.93, deductible $24.99, premium $0.22/day, insurer Ironbridge Insurance — construction_stall
+- day 73: POLICY SOLD: Lindqvist family — Ironbridge (family) in Ironbridge covers petty_crime: coverage $249.93, deductible $24.99, premium $0.22/day, insurer Ironbridge Insurance — construction_stall
+- day 73: POLICY SOLD: Okonkwo family — Ironbridge (family) in Ironbridge covers petty_crime: coverage $249.93, deductible $24.99, premium $0.22/day, insurer Ironbridge Insurance — construction_stall
+- day 73: POLICY SOLD: Shortage family V — Ironbridge (family) in Ironbridge covers petty_crime: coverage $249.93, deductible $24.99, premium $0.22/day, insurer Ironbridge Insurance — construction_stall
+- day 73: POLICY SOLD: Ironbridge Coal-to-Energy Works #7 (company) in Ironbridge covers utility_shortfall: coverage $100.00, deductible $10.00, premium $0.57/day, insurer Ironbridge Insurance — construction_stall
+- day 73: POLICY SOLD: Ironbridge Timber-to-Lumber Works #7 (company) in Ironbridge covers utility_shortfall: coverage $100.00, deductible $10.00, premium $0.57/day, insurer Ironbridge Insurance — construction_stall
+- day 73: POLICY SOLD: Ironbridge Grain-to-Food Works #4 (company) in Ironbridge covers utility_shortfall: coverage $100.00, deductible $10.00, premium $0.57/day, insurer Ironbridge Insurance — construction_stall
+- day 73: POLICY SOLD: Ironbridge Herbs-to-Medicine Works #6 (company) in Ironbridge covers utility_shortfall: coverage $100.00, deductible $10.00, premium $0.57/day, insurer Ironbridge Insurance — construction_stall
+- day 73: POLICY SOLD: Ironbridge Lumber-to-Furniture Works #5 (company) in Ironbridge covers utility_shortfall: coverage $100.00, deductible $10.00, premium $0.57/day, insurer Ironbridge Insurance — construction_stall
+- day 73: POLICY SOLD: Shortage family V — Ironbridge (family) in Ironbridge covers utility_shortfall: coverage $100.00, deductible $10.00, premium $0.57/day, insurer Ironbridge Insurance — construction_stall
+- day 73: POLICY SOLD: Ironbridge Waste Hauling (company) in Ironbridge covers white_collar: coverage $500.00, deductible $50.00, premium $9.28/day, insurer Ironbridge Insurance — construction_stall
+- day 73: POLICY SOLD: Ironbridge Fibre-to-Cloth Works #4 (company) in Ironbridge covers white_collar: coverage $500.00, deductible $50.00, premium $9.28/day, insurer Ironbridge Insurance — construction_stall
+- day 73: POLICY SOLD: Lakeside Lumber+Metal-to-Housing Material Works #5 (company) in Lakeside covers construction_stall: coverage $500.00, deductible $50.00, premium $2.94/day, insurer Lakeside Insurance — construction_stall
+- day 73: POLICY SOLD: Lakeside Fibre-to-Cloth Works #5 (company) in Lakeside covers construction_stall: coverage $500.00, deductible $50.00, premium $2.94/day, insurer Lakeside Insurance — construction_stall
+- day 73: POLICY SOLD: Lakeside Grain-to-Food Works #4 (company) in Lakeside covers contract: coverage $334.57, deductible $33.46, premium $0.46/day, insurer Lakeside Insurance — construction_stall
+- day 73: POLICY SOLD: Lakeside Grain-to-Food Works #5 (company) in Lakeside covers contract: coverage $334.57, deductible $33.46, premium $0.46/day, insurer Lakeside Insurance — construction_stall
+- day 73: POLICY SOLD: Lakeside Fibre-to-Cloth Works #5 (company) in Lakeside covers contract: coverage $334.57, deductible $33.46, premium $0.46/day, insurer Lakeside Insurance — construction_stall
+- day 73: POLICY SOLD: Lakeside Lumber+Metal-to-Housing Material Works #5 (company) in Lakeside covers labour: coverage $500.00, deductible $50.00, premium $3.07/day, insurer Lakeside Insurance — construction_stall
+- day 73: POLICY SOLD: Lakeside Fibre-to-Cloth Works #5 (company) in Lakeside covers labour: coverage $500.00, deductible $50.00, premium $3.07/day, insurer Lakeside Insurance — construction_stall
+- day 73: POLICY SOLD: Lakeside Fibre-to-Cloth Works #4 (company) in Lakeside covers permit: coverage $500.00, deductible $50.00, premium $12.19/day, insurer Lakeside Insurance — construction_stall
+- day 73: POLICY SOLD: Lakeside Housing — Rental (company) in Lakeside covers white_collar: coverage $500.00, deductible $50.00, premium $2.04/day, insurer Lakeside Insurance — construction_stall
+- day 73: POLICY SOLD: Lakeside General Store (company) in Lakeside covers white_collar: coverage $500.00, deductible $50.00, premium $2.04/day, insurer Lakeside Insurance — construction_stall
+- day 73: POLICY SOLD: Lakeside Timber-to-Lumber Works #1 (company) in Lakeside covers white_collar: coverage $500.00, deductible $50.00, premium $2.04/day, insurer Lakeside Insurance — construction_stall
+- day 73: POLICY SOLD: Lakeside Waste Hauling (company) in Lakeside covers white_collar: coverage $500.00, deductible $50.00, premium $2.04/day, insurer Lakeside Insurance — construction_stall
+- day 73: POLICY SOLD: Lakeside Timber-to-Lumber Works #4 (company) in Lakeside covers white_collar: coverage $500.00, deductible $50.00, premium $2.04/day, insurer Lakeside Insurance — construction_stall
+- day 73: POLICY SOLD: Lakeside Timber-to-Lumber Works #5 (company) in Lakeside covers white_collar: coverage $500.00, deductible $50.00, premium $2.04/day, insurer Lakeside Insurance — construction_stall
+- day 73: POLICY SOLD: Lakeside -to-Power Distribution Works #1 (company) in Lakeside covers white_collar: coverage $500.00, deductible $50.00, premium $2.04/day, insurer Lakeside Insurance — construction_stall
+- day 73: POLICY SOLD: Lakeside Water Utility (company) in Lakeside covers white_collar: coverage $500.00, deductible $50.00, premium $2.04/day, insurer Lakeside Insurance — construction_stall
+- day 73: POLICY SOLD: Lakeside Sewage Utility (company) in Lakeside covers white_collar: coverage $500.00, deductible $50.00, premium $2.04/day, insurer Lakeside Insurance — construction_stall
+- day 73: POLICY SOLD: Lakeside Garbage Utility (company) in Lakeside covers white_collar: coverage $500.00, deductible $50.00, premium $2.04/day, insurer Lakeside Insurance — construction_stall
+- day 73: POLICY SOLD: Lakeside Telecom (company) in Lakeside covers white_collar: coverage $500.00, deductible $50.00, premium $2.04/day, insurer Lakeside Insurance — construction_stall
+- day 73: POLICY SOLD: Lakeside Metal-to-Tools Works #1 (company) in Lakeside covers white_collar: coverage $500.00, deductible $50.00, premium $2.04/day, insurer Lakeside Insurance — construction_stall
+- day 73: POLICY SOLD: Meals — Lakeside — Meal Shortage (company) in Lakeside covers white_collar: coverage $500.00, deductible $50.00, premium $2.04/day, insurer Lakeside Insurance — construction_stall
+- day 73: POLICY SOLD: Personal Care — Lakeside — Care Shortage (company) in Lakeside covers white_collar: coverage $500.00, deductible $50.00, premium $2.04/day, insurer Lakeside Insurance — construction_stall
+- day 73: POLICY SOLD: Health Services — Lakeside — Clinic Shortage (company) in Lakeside covers white_collar: coverage $500.00, deductible $50.00, premium $2.04/day, insurer Lakeside Insurance — construction_stall
+- day 73: POLICY SOLD: Entertainment — Lakeside — Leisure Shortage (company) in Lakeside covers white_collar: coverage $500.00, deductible $50.00, premium $2.04/day, insurer Lakeside Insurance — construction_stall
+- day 73: POLICY SOLD: Repair Services — Lakeside — Repair Shortage (company) in Lakeside covers white_collar: coverage $500.00, deductible $50.00, premium $2.04/day, insurer Lakeside Insurance — construction_stall
+- day 73: POLICY SOLD: Lakeside Lumber+Metal-to-Housing Material Works #1 (company) in Lakeside covers white_collar: coverage $500.00, deductible $50.00, premium $2.04/day, insurer Lakeside Insurance — construction_stall
+- day 73: POLICY SOLD: Lakeside Metal-to-Tools Works #2 (company) in Lakeside covers white_collar: coverage $500.00, deductible $50.00, premium $2.04/day, insurer Lakeside Insurance — construction_stall
+- day 73: POLICY SOLD: Lakeside Lumber+Metal-to-Housing Material Works #2 (company) in Lakeside covers white_collar: coverage $500.00, deductible $50.00, premium $2.04/day, insurer Lakeside Insurance — construction_stall
+- day 73: POLICY SOLD: Lakeside Metal-to-Tools Works #3 (company) in Lakeside covers white_collar: coverage $500.00, deductible $50.00, premium $2.04/day, insurer Lakeside Insurance — construction_stall
+- day 73: POLICY SOLD: Lakeside Herbs-to-Medicine Works #1 (company) in Lakeside covers white_collar: coverage $500.00, deductible $50.00, premium $2.04/day, insurer Lakeside Insurance — construction_stall
+- day 73: POLICY SOLD: Lakeside Grain-to-Food Works #1 (company) in Lakeside covers white_collar: coverage $500.00, deductible $50.00, premium $2.04/day, insurer Lakeside Insurance — construction_stall
+- day 73: POLICY SOLD: Lakeside Herbs-to-Medicine Works #2 (company) in Lakeside covers white_collar: coverage $500.00, deductible $50.00, premium $2.04/day, insurer Lakeside Insurance — construction_stall
+- day 73: POLICY SOLD: Lakeside Timber-to-Lumber Works #7 (company) in Lakeside covers white_collar: coverage $500.00, deductible $50.00, premium $2.04/day, insurer Lakeside Insurance — construction_stall
+- day 73: POLICY SOLD: Lakeside Fibre-to-Cloth Works #1 (company) in Lakeside covers white_collar: coverage $500.00, deductible $50.00, premium $2.04/day, insurer Lakeside Insurance — construction_stall
+- day 73: POLICY SOLD: Lakeside Herbs-to-Medicine Works #3 (company) in Lakeside covers white_collar: coverage $500.00, deductible $50.00, premium $2.04/day, insurer Lakeside Insurance — construction_stall
+- day 73: POLICY SOLD: Lakeside Fibre-to-Cloth Works #2 (company) in Lakeside covers white_collar: coverage $500.00, deductible $50.00, premium $2.04/day, insurer Lakeside Insurance — construction_stall
+- day 73: POLICY SOLD: Lakeside Lumber-to-Furniture Works #1 (company) in Lakeside covers white_collar: coverage $500.00, deductible $50.00, premium $2.04/day, insurer Lakeside Insurance — construction_stall
+- day 73: POLICY SOLD: Lakeside Timber-to-Lumber Works #6 (company) in Lakeside covers white_collar: coverage $500.00, deductible $50.00, premium $2.04/day, insurer Lakeside Insurance — construction_stall
+- day 73: POLICY SOLD: Lakeside Lumber-to-Furniture Works #2 (company) in Lakeside covers white_collar: coverage $500.00, deductible $50.00, premium $2.04/day, insurer Lakeside Insurance — construction_stall
+- day 73: POLICY SOLD: Meals — Lakeside — Meal Shortage (company) in Lakeside covers white_collar: coverage $500.00, deductible $50.00, premium $2.04/day, insurer Lakeside Insurance — construction_stall
+- day 73: POLICY SOLD: Lakeside Metal-to-Tools Works #4 (company) in Lakeside covers white_collar: coverage $500.00, deductible $50.00, premium $2.04/day, insurer Lakeside Insurance — construction_stall
+- day 73: POLICY SOLD: Lakeside Fibre-to-Cloth Works #3 (company) in Lakeside covers white_collar: coverage $500.00, deductible $50.00, premium $2.04/day, insurer Lakeside Insurance — construction_stall
+- day 73: POLICY SOLD: Lakeside Lumber-to-Furniture Works #3 (company) in Lakeside covers white_collar: coverage $500.00, deductible $50.00, premium $2.04/day, insurer Lakeside Insurance — construction_stall
+- day 73: POLICY SOLD: Lakeside Timber-to-Lumber Works #8 (company) in Lakeside covers white_collar: coverage $500.00, deductible $50.00, premium $2.04/day, insurer Lakeside Insurance — construction_stall
+- day 73: POLICY SOLD: Lakeside Metal-to-Tools Works #5 (company) in Lakeside covers white_collar: coverage $500.00, deductible $50.00, premium $2.04/day, insurer Lakeside Insurance — construction_stall
+- day 73: POLICY SOLD: Lakeside Grain-to-Food Works #3 (company) in Lakeside covers white_collar: coverage $500.00, deductible $50.00, premium $2.04/day, insurer Lakeside Insurance — construction_stall
+- day 73: POLICY SOLD: Health Services — Lakeside — Clinic Shortage (company) in Lakeside covers white_collar: coverage $500.00, deductible $50.00, premium $2.04/day, insurer Lakeside Insurance — construction_stall
+- day 73: POLICY SOLD: Lakeside Herbs-to-Medicine Works #4 (company) in Lakeside covers white_collar: coverage $500.00, deductible $50.00, premium $2.04/day, insurer Lakeside Insurance — construction_stall
+- day 73: POLICY SOLD: Lakeside Lumber+Metal-to-Housing Material Works #4 (company) in Lakeside covers white_collar: coverage $500.00, deductible $50.00, premium $2.04/day, insurer Lakeside Insurance — construction_stall
+- day 73: POLICY SOLD: Lakeside Herbs-to-Medicine Works #5 (company) in Lakeside covers white_collar: coverage $500.00, deductible $50.00, premium $2.04/day, insurer Lakeside Insurance — construction_stall
+- day 73: POLICY SOLD: Lakeside Lumber+Metal-to-Housing Material Works #5 (company) in Lakeside covers white_collar: coverage $500.00, deductible $50.00, premium $2.04/day, insurer Lakeside Insurance — construction_stall
+- day 73: POLICY SOLD: Lakeside Metal-to-Tools Works #6 (company) in Lakeside covers white_collar: coverage $500.00, deductible $50.00, premium $2.04/day, insurer Lakeside Insurance — construction_stall
+- day 73: POLICY SOLD: Professional Services — Lakeside — Bookkeeping Shortage (company) in Lakeside covers white_collar: coverage $500.00, deductible $50.00, premium $2.04/day, insurer Lakeside Insurance — construction_stall
+- day 73: POLICY SOLD: Lakeside Fibre-to-Cloth Works #4 (company) in Lakeside covers white_collar: coverage $500.00, deductible $50.00, premium $2.04/day, insurer Lakeside Insurance — construction_stall
+- day 73: POLICY SOLD: Lakeside Grain-to-Food Works #4 (company) in Lakeside covers white_collar: coverage $500.00, deductible $50.00, premium $2.04/day, insurer Lakeside Insurance — construction_stall
+- day 73: POLICY SOLD: Lakeside Fibre-to-Cloth Works #5 (company) in Lakeside covers white_collar: coverage $500.00, deductible $50.00, premium $2.04/day, insurer Lakeside Insurance — construction_stall
+- day 73: POLICY SOLD: Fontaine family — Lakeside (family) in Lakeside covers white_collar: coverage $500.00, deductible $50.00, premium $2.04/day, insurer Lakeside Insurance — construction_stall
+- day 73: POLICY SOLD: Nair family — Lakeside (family) in Lakeside covers white_collar: coverage $500.00, deductible $50.00, premium $2.04/day, insurer Lakeside Insurance — construction_stall
+- day 73: POLICY SOLD: Tanaka family — Lakeside (family) in Lakeside covers white_collar: coverage $500.00, deductible $50.00, premium $2.04/day, insurer Lakeside Insurance — construction_stall
+- day 73: POLICY SOLD: Shortage family — Lakeside (family) in Lakeside covers white_collar: coverage $500.00, deductible $50.00, premium $2.04/day, insurer Lakeside Insurance — construction_stall
+- day 73: POLICY SOLD: Shortage family II — Lakeside (family) in Lakeside covers white_collar: coverage $500.00, deductible $50.00, premium $2.04/day, insurer Lakeside Insurance — construction_stall
+- day 73: POLICY SOLD: Shortage family III — Lakeside (family) in Lakeside covers white_collar: coverage $500.00, deductible $50.00, premium $2.04/day, insurer Lakeside Insurance — construction_stall
+- day 73: POLICY SOLD: Harrowfield Metal-to-Tools Works #6 (company) in Harrowfield covers construction_stall: coverage $435.00, deductible $43.50, premium $1.68/day, insurer Harrowfield Insurance — construction_stall
+- day 73: POLICY SOLD: Harrowfield Metal-to-Tools Works #6 (company) in Harrowfield covers contract: coverage $500.00, deductible $50.00, premium $1.29/day, insurer Harrowfield Insurance — construction_stall
+- day 73: POLICY SOLD: Harrowfield Metal-to-Tools Works #6 (company) in Harrowfield covers labour: coverage $500.00, deductible $50.00, premium $1.50/day, insurer Harrowfield Insurance — construction_stall
+- day 73: POLICY SOLD: Harrowfield Herbs-to-Medicine Works #2 (company) in Harrowfield covers permit: coverage $500.00, deductible $50.00, premium $15.86/day, insurer Harrowfield Insurance — construction_stall
+- day 74: policy policy_1819 lapsed: family Shortage family IV — Ironbridge cannot pay premium $3.43
+- day 74: town-level permit loss in Lakeside ($1,150.00, share $31.94): 36 insured holders below deductible, no claim filed for them (logged, not dropped)
+- day 74: town-level permit loss in Harrowfield ($650.00, share $27.08): 24 insured holders below deductible, no claim filed for them (logged, not dropped)
+- day 74: town-level utility_shortfall loss in Ironbridge ($98.00, share $1.04): 94 insured holders below deductible, no claim filed for them (logged, not dropped)
+- day 74: town-level utility_shortfall loss in Ironbridge ($71.00, share $0.76): 94 insured holders below deductible, no claim filed for them (logged, not dropped)
+- day 74: town-level utility_shortfall loss in Ironbridge ($17.40, share $0.19): 94 insured holders below deductible, no claim filed for them (logged, not dropped)
+- day 74: POLICY SOLD: Ironbridge Lumber-to-Furniture Works #4 (company) in Ironbridge covers construction_stall: coverage $500.00, deductible $50.00, premium $3.15/day, insurer Ironbridge Insurance — construction_stall
+- day 74: POLICY SOLD: Ironbridge Timber-to-Lumber Works #7 (company) in Ironbridge covers construction_stall: coverage $500.00, deductible $50.00, premium $3.15/day, insurer Ironbridge Insurance — construction_stall
+- day 74: POLICY SOLD: Ironbridge Grain-to-Food Works #4 (company) in Ironbridge covers construction_stall: coverage $500.00, deductible $50.00, premium $3.15/day, insurer Ironbridge Insurance — construction_stall
+- day 74: POLICY SOLD: Ironbridge Herbs-to-Medicine Works #6 (company) in Ironbridge covers construction_stall: coverage $500.00, deductible $50.00, premium $3.15/day, insurer Ironbridge Insurance — construction_stall
+- day 74: POLICY SOLD: Ironbridge Lumber-to-Furniture Works #5 (company) in Ironbridge covers construction_stall: coverage $500.00, deductible $50.00, premium $3.15/day, insurer Ironbridge Insurance — construction_stall
+- day 74: POLICY SOLD: Ironbridge Metal-to-Tools Works #10 (company) in Ironbridge covers construction_stall: coverage $500.00, deductible $50.00, premium $3.15/day, insurer Ironbridge Insurance — construction_stall
+- day 74: POLICY SOLD: Ironbridge Fibre-to-Cloth Works #5 (company) in Ironbridge covers construction_stall: coverage $500.00, deductible $50.00, premium $3.15/day, insurer Ironbridge Insurance — construction_stall
+- day 74: POLICY SOLD: Shortage family III — Ironbridge (family) in Ironbridge covers construction_stall: coverage $500.00, deductible $50.00, premium $3.15/day, insurer Ironbridge Insurance — construction_stall
+- day 74: POLICY SOLD: Ironbridge Metal-to-Tools Works #3 (company) in Ironbridge covers contract: coverage $500.00, deductible $50.00, premium $1.55/day, insurer Ironbridge Insurance — construction_stall
+- day 74: POLICY SOLD: Ironbridge Coal-to-Energy Works #7 (company) in Ironbridge covers contract: coverage $500.00, deductible $50.00, premium $1.55/day, insurer Ironbridge Insurance — construction_stall
+- day 74: POLICY SOLD: Ironbridge Lumber+Metal-to-Housing Material Works #9 (company) in Ironbridge covers contract: coverage $500.00, deductible $50.00, premium $1.55/day, insurer Ironbridge Insurance — construction_stall
+- day 74: POLICY SOLD: Ironbridge Metal-to-Tools Works #10 (company) in Ironbridge covers contract: coverage $500.00, deductible $50.00, premium $1.55/day, insurer Ironbridge Insurance — construction_stall
+- day 74: POLICY SOLD: Ironbridge Fibre-to-Cloth Works #5 (company) in Ironbridge covers contract: coverage $500.00, deductible $50.00, premium $1.55/day, insurer Ironbridge Insurance — construction_stall
+- day 74: POLICY SOLD: Shortage family III — Ironbridge (family) in Ironbridge covers contract: coverage $500.00, deductible $50.00, premium $1.55/day, insurer Ironbridge Insurance — construction_stall
+- day 74: POLICY SOLD: Ironbridge Metal-to-Tools Works #3 (company) in Ironbridge covers enterprise_closure: coverage $300.00, deductible $30.00, premium $0.15/day, insurer Ironbridge Insurance — construction_stall
+- day 74: POLICY SOLD: Ironbridge Lumber+Metal-to-Housing Material Works #9 (company) in Ironbridge covers enterprise_closure: coverage $300.00, deductible $30.00, premium $0.15/day, insurer Ironbridge Insurance — construction_stall
+- day 74: POLICY SOLD: Ironbridge Metal-to-Tools Works #10 (company) in Ironbridge covers enterprise_closure: coverage $300.00, deductible $30.00, premium $0.15/day, insurer Ironbridge Insurance — construction_stall
+- day 74: POLICY SOLD: Ironbridge Fibre-to-Cloth Works #5 (company) in Ironbridge covers enterprise_closure: coverage $300.00, deductible $30.00, premium $0.15/day, insurer Ironbridge Insurance — construction_stall
+- day 74: POLICY SOLD: Ironbridge Lumber-to-Furniture Works #4 (company) in Ironbridge covers labour: coverage $500.00, deductible $50.00, premium $2.56/day, insurer Ironbridge Insurance — construction_stall
+- day 74: POLICY SOLD: Ironbridge Grain-to-Food Works #4 (company) in Ironbridge covers labour: coverage $500.00, deductible $50.00, premium $2.56/day, insurer Ironbridge Insurance — construction_stall
+- day 74: POLICY SOLD: Ironbridge Lumber-to-Furniture Works #5 (company) in Ironbridge covers labour: coverage $500.00, deductible $50.00, premium $2.56/day, insurer Ironbridge Insurance — construction_stall
+- day 74: POLICY SOLD: Ironbridge Metal-to-Tools Works #10 (company) in Ironbridge covers labour: coverage $500.00, deductible $50.00, premium $2.56/day, insurer Ironbridge Insurance — construction_stall
+- day 74: POLICY SOLD: Ironbridge Fibre-to-Cloth Works #5 (company) in Ironbridge covers labour: coverage $500.00, deductible $50.00, premium $2.56/day, insurer Ironbridge Insurance — construction_stall
+- day 74: POLICY SOLD: Ironbridge Metal-to-Tools Works #3 (company) in Ironbridge covers petty_crime: coverage $249.93, deductible $24.99, premium $0.22/day, insurer Ironbridge Insurance — construction_stall
+- day 74: POLICY SOLD: Ironbridge Lumber+Metal-to-Housing Material Works #9 (company) in Ironbridge covers petty_crime: coverage $249.93, deductible $24.99, premium $0.22/day, insurer Ironbridge Insurance — construction_stall
+- day 74: POLICY SOLD: Ironbridge Metal-to-Tools Works #10 (company) in Ironbridge covers petty_crime: coverage $249.93, deductible $24.99, premium $0.22/day, insurer Ironbridge Insurance — construction_stall
+- day 74: POLICY SOLD: Ironbridge Fibre-to-Cloth Works #5 (company) in Ironbridge covers petty_crime: coverage $249.93, deductible $24.99, premium $0.22/day, insurer Ironbridge Insurance — construction_stall
+- day 74: POLICY SOLD: Ironbridge Metal-to-Tools Works #3 (company) in Ironbridge covers utility_shortfall: coverage $100.00, deductible $10.00, premium $0.61/day, insurer Ironbridge Insurance — construction_stall
+- day 74: POLICY SOLD: Ironbridge Lumber+Metal-to-Housing Material Works #9 (company) in Ironbridge covers utility_shortfall: coverage $100.00, deductible $10.00, premium $0.61/day, insurer Ironbridge Insurance — construction_stall
+- day 74: POLICY SOLD: Ironbridge Metal-to-Tools Works #10 (company) in Ironbridge covers utility_shortfall: coverage $100.00, deductible $10.00, premium $0.61/day, insurer Ironbridge Insurance — construction_stall
+- day 74: POLICY SOLD: Ironbridge Fibre-to-Cloth Works #5 (company) in Ironbridge covers utility_shortfall: coverage $100.00, deductible $10.00, premium $0.61/day, insurer Ironbridge Insurance — construction_stall
+- day 74: POLICY SOLD: Ironbridge Metal-to-Tools Works #10 (company) in Ironbridge covers white_collar: coverage $500.00, deductible $50.00, premium $8.97/day, insurer Ironbridge Insurance — construction_stall
+- day 74: POLICY SOLD: Lakeside Grain-to-Food Works #4 (company) in Lakeside covers construction_stall: coverage $500.00, deductible $50.00, premium $2.50/day, insurer Lakeside Insurance — construction_stall
+- day 74: POLICY SOLD: Lakeside Grain-to-Food Works #5 (company) in Lakeside covers construction_stall: coverage $500.00, deductible $50.00, premium $2.50/day, insurer Lakeside Insurance — construction_stall
+- day 74: POLICY SOLD: Lakeside Timber-to-Lumber Works #9 (company) in Lakeside covers construction_stall: coverage $500.00, deductible $50.00, premium $2.50/day, insurer Lakeside Insurance — construction_stall
+- day 74: POLICY SOLD: Lakeside Herbs-to-Medicine Works #7 (company) in Lakeside covers construction_stall: coverage $500.00, deductible $50.00, premium $2.50/day, insurer Lakeside Insurance — construction_stall
+- day 74: POLICY SOLD: Lakeside Timber-to-Lumber Works #9 (company) in Lakeside covers contract: coverage $394.85, deductible $39.48, premium $0.38/day, insurer Lakeside Insurance — construction_stall
+- day 74: POLICY SOLD: Lakeside Herbs-to-Medicine Works #6 (company) in Lakeside covers contract: coverage $394.85, deductible $39.48, premium $0.38/day, insurer Lakeside Insurance — construction_stall
+- day 74: POLICY SOLD: Lakeside Herbs-to-Medicine Works #7 (company) in Lakeside covers contract: coverage $394.85, deductible $39.48, premium $0.38/day, insurer Lakeside Insurance — construction_stall
+- day 74: POLICY SOLD: Lakeside Grain-to-Food Works #4 (company) in Lakeside covers labour: coverage $500.00, deductible $50.00, premium $2.88/day, insurer Lakeside Insurance — construction_stall
+- day 74: POLICY SOLD: Lakeside Grain-to-Food Works #5 (company) in Lakeside covers labour: coverage $500.00, deductible $50.00, premium $2.88/day, insurer Lakeside Insurance — construction_stall
+- day 74: POLICY SOLD: Lakeside Herbs-to-Medicine Works #7 (company) in Lakeside covers labour: coverage $500.00, deductible $50.00, premium $2.88/day, insurer Lakeside Insurance — construction_stall
+- day 74: POLICY SOLD: Fontaine family — Lakeside (family) in Lakeside covers permit: coverage $500.00, deductible $50.00, premium $12.18/day, insurer Lakeside Insurance — construction_stall
+- day 74: POLICY SOLD: Lakeside Lumber+Metal-to-Housing Material Works #3 (company) in Lakeside covers white_collar: coverage $500.00, deductible $50.00, premium $1.92/day, insurer Lakeside Insurance — construction_stall
+- day 74: POLICY SOLD: Lakeside Grain-to-Food Works #5 (company) in Lakeside covers white_collar: coverage $500.00, deductible $50.00, premium $1.92/day, insurer Lakeside Insurance — construction_stall
+- day 74: POLICY SOLD: Lakeside Timber-to-Lumber Works #9 (company) in Lakeside covers white_collar: coverage $500.00, deductible $50.00, premium $1.92/day, insurer Lakeside Insurance — construction_stall
+- day 74: POLICY SOLD: Lakeside Herbs-to-Medicine Works #6 (company) in Lakeside covers white_collar: coverage $500.00, deductible $50.00, premium $1.92/day, insurer Lakeside Insurance — construction_stall
+- day 74: POLICY SOLD: Lakeside Herbs-to-Medicine Works #7 (company) in Lakeside covers white_collar: coverage $500.00, deductible $50.00, premium $1.92/day, insurer Lakeside Insurance — construction_stall
+- day 74: POLICY SOLD: Harrowfield Metal-to-Tools Works #7 (company) in Harrowfield covers construction_stall: coverage $405.56, deductible $40.56, premium $1.38/day, insurer Harrowfield Insurance — construction_stall
+- day 74: POLICY SOLD: Harrowfield Metal-to-Tools Works #7 (company) in Harrowfield covers contract: coverage $500.00, deductible $50.00, premium $1.27/day, insurer Harrowfield Insurance — construction_stall
+- day 74: POLICY SOLD: Harrowfield Metal-to-Tools Works #7 (company) in Harrowfield covers labour: coverage $500.00, deductible $50.00, premium $1.47/day, insurer Harrowfield Insurance — construction_stall
+- day 74: POLICY SOLD: Harrowfield Water Utility (company) in Harrowfield covers permit: coverage $500.00, deductible $50.00, premium $15.04/day, insurer Harrowfield Insurance — construction_stall
+- day 74: POLICY SOLD: Harrowfield Telecom (company) in Harrowfield covers permit: coverage $500.00, deductible $50.00, premium $15.04/day, insurer Harrowfield Insurance — construction_stall
+- day 74: POLICY SOLD: Harrowfield Herbs-to-Medicine Works #6 (company) in Harrowfield covers permit: coverage $500.00, deductible $50.00, premium $15.04/day, insurer Harrowfield Insurance — construction_stall
+- day 75: policy policy_1158 lapsed: holder Lakeside Timber-to-Lumber Works #3 cannot pay premium $9.84
+- day 75: policy policy_1519 lapsed: holder Ironbridge Lumber+Metal-to-Housing Material Works #5 cannot pay premium $10.40
+- day 75: policy policy_1713 lapsed: family Shortage family IV — Ironbridge cannot pay premium $2.37
+- day 75: CLAIM PAID: $500.00 to Meals — Ironbridge — Meal Shortage for white_collar loss $1,703.07 (coverage $500.00, deductible $50.00, holder cash before $2,674.15 -> $3,174.15)
+- day 75: town-level labour loss in Ironbridge ($1,350.00, share $14.36): 94 insured holders below deductible, no claim filed for them (logged, not dropped)
+- day 75: town-level permit loss in Harrowfield ($850.00, share $31.48): 27 insured holders below deductible, no claim filed for them (logged, not dropped)
+- day 75: town-level utility_shortfall loss in Ironbridge ($106.00, share $1.08): 98 insured holders below deductible, no claim filed for them (logged, not dropped)
+- day 75: town-level utility_shortfall loss in Ironbridge ($75.00, share $0.77): 98 insured holders below deductible, no claim filed for them (logged, not dropped)
+- day 75: town-level utility_shortfall loss in Ironbridge ($19.80, share $0.20): 98 insured holders below deductible, no claim filed for them (logged, not dropped)
+- day 75: POLICY SOLD: Ironbridge Sewage Utility (company) in Ironbridge covers construction_stall: coverage $500.00, deductible $50.00, premium $2.80/day, insurer Ironbridge Insurance — construction_stall
+- day 75: POLICY SOLD: Ironbridge Metal-to-Tools Works #3 (company) in Ironbridge covers construction_stall: coverage $500.00, deductible $50.00, premium $2.80/day, insurer Ironbridge Insurance — construction_stall
+- day 75: POLICY SOLD: Ironbridge Lumber+Metal-to-Housing Material Works #9 (company) in Ironbridge covers construction_stall: coverage $500.00, deductible $50.00, premium $2.80/day, insurer Ironbridge Insurance — construction_stall
+- day 75: POLICY SOLD: Ironbridge Timber-to-Lumber Works #8 (company) in Ironbridge covers construction_stall: coverage $500.00, deductible $50.00, premium $2.80/day, insurer Ironbridge Insurance — construction_stall
+- day 75: POLICY SOLD: Ironbridge Waste Hauling (company) in Ironbridge covers contract: coverage $500.00, deductible $50.00, premium $1.50/day, insurer Ironbridge Insurance — construction_stall
+- day 75: POLICY SOLD: Ironbridge Timber-to-Lumber Works #8 (company) in Ironbridge covers contract: coverage $500.00, deductible $50.00, premium $1.50/day, insurer Ironbridge Insurance — construction_stall
+- day 75: POLICY SOLD: Ironbridge Grain-to-Food Works #5 (company) in Ironbridge covers contract: coverage $500.00, deductible $50.00, premium $1.50/day, insurer Ironbridge Insurance — construction_stall
+- day 75: POLICY SOLD: Ironbridge Timber-to-Lumber Works #8 (company) in Ironbridge covers enterprise_closure: coverage $300.00, deductible $30.00, premium $0.15/day, insurer Ironbridge Insurance — construction_stall
+- day 75: POLICY SOLD: Ironbridge Grain-to-Food Works #5 (company) in Ironbridge covers enterprise_closure: coverage $300.00, deductible $30.00, premium $0.15/day, insurer Ironbridge Insurance — construction_stall
+- day 75: POLICY SOLD: Ironbridge Lumber+Metal-to-Housing Material Works #9 (company) in Ironbridge covers labour: coverage $500.00, deductible $50.00, premium $2.92/day, insurer Ironbridge Insurance — construction_stall
+- day 75: POLICY SOLD: Ironbridge Timber-to-Lumber Works #8 (company) in Ironbridge covers labour: coverage $500.00, deductible $50.00, premium $2.92/day, insurer Ironbridge Insurance — construction_stall
+- day 75: POLICY SOLD: Ironbridge Timber-to-Lumber Works #8 (company) in Ironbridge covers petty_crime: coverage $249.93, deductible $24.99, premium $0.21/day, insurer Ironbridge Insurance — construction_stall
+- day 75: POLICY SOLD: Ironbridge Grain-to-Food Works #5 (company) in Ironbridge covers petty_crime: coverage $249.93, deductible $24.99, premium $0.21/day, insurer Ironbridge Insurance — construction_stall
+- day 75: POLICY SOLD: Ironbridge Timber-to-Lumber Works #8 (company) in Ironbridge covers utility_shortfall: coverage $100.00, deductible $10.00, premium $0.66/day, insurer Ironbridge Insurance — construction_stall
+- day 75: POLICY SOLD: Ironbridge Grain-to-Food Works #5 (company) in Ironbridge covers utility_shortfall: coverage $100.00, deductible $10.00, premium $0.66/day, insurer Ironbridge Insurance — construction_stall
+- day 75: POLICY SOLD: Ironbridge Metal-to-Tools Works #3 (company) in Ironbridge covers white_collar: coverage $500.00, deductible $50.00, premium $9.25/day, insurer Ironbridge Insurance — construction_stall
+- day 75: POLICY SOLD: Ironbridge Coal-to-Fuel Works #2 (company) in Ironbridge covers white_collar: coverage $500.00, deductible $50.00, premium $9.25/day, insurer Ironbridge Insurance — construction_stall
+- day 75: POLICY SOLD: Ironbridge Fibre-to-Cloth Works #5 (company) in Ironbridge covers white_collar: coverage $500.00, deductible $50.00, premium $9.25/day, insurer Ironbridge Insurance — construction_stall
+- day 75: POLICY SOLD: Lakeside Herbs-to-Medicine Works #6 (company) in Lakeside covers construction_stall: coverage $500.00, deductible $50.00, premium $2.16/day, insurer Lakeside Insurance — construction_stall
+- day 75: POLICY SOLD: Lakeside Metal-to-Tools Works #7 (company) in Lakeside covers construction_stall: coverage $500.00, deductible $50.00, premium $2.16/day, insurer Lakeside Insurance — construction_stall
+- day 75: POLICY SOLD: Shortage family IV — Lakeside (family) in Lakeside covers construction_stall: coverage $500.00, deductible $50.00, premium $2.16/day, insurer Lakeside Insurance — construction_stall
+- day 75: POLICY SOLD: Lakeside Metal-to-Tools Works #7 (company) in Lakeside covers contract: coverage $394.85, deductible $39.48, premium $0.37/day, insurer Lakeside Insurance — construction_stall
+- day 75: POLICY SOLD: Shortage family IV — Lakeside (family) in Lakeside covers contract: coverage $394.85, deductible $39.48, premium $0.37/day, insurer Lakeside Insurance — construction_stall
+- day 75: POLICY SOLD: Lakeside Timber-to-Lumber Works #9 (company) in Lakeside covers labour: coverage $500.00, deductible $50.00, premium $2.80/day, insurer Lakeside Insurance — construction_stall
+- day 75: POLICY SOLD: Lakeside Herbs-to-Medicine Works #6 (company) in Lakeside covers labour: coverage $500.00, deductible $50.00, premium $2.80/day, insurer Lakeside Insurance — construction_stall
+- day 75: POLICY SOLD: Lakeside Metal-to-Tools Works #7 (company) in Lakeside covers labour: coverage $500.00, deductible $50.00, premium $2.80/day, insurer Lakeside Insurance — construction_stall
+- day 75: POLICY SOLD: Shortage family IV — Lakeside (family) in Lakeside covers labour: coverage $500.00, deductible $50.00, premium $2.80/day, insurer Lakeside Insurance — construction_stall
+- day 75: POLICY SOLD: Lakeside Waste Hauling (company) in Lakeside covers permit: coverage $500.00, deductible $50.00, premium $11.19/day, insurer Lakeside Insurance — construction_stall
+- day 75: POLICY SOLD: Lakeside Sewage Utility (company) in Lakeside covers permit: coverage $500.00, deductible $50.00, premium $11.19/day, insurer Lakeside Insurance — construction_stall
+- day 75: POLICY SOLD: Lakeside Lumber-to-Furniture Works #1 (company) in Lakeside covers permit: coverage $500.00, deductible $50.00, premium $11.19/day, insurer Lakeside Insurance — construction_stall
+- day 75: POLICY SOLD: Lakeside Fibre-to-Cloth Works #5 (company) in Lakeside covers permit: coverage $500.00, deductible $50.00, premium $11.19/day, insurer Lakeside Insurance — construction_stall
+- day 75: POLICY SOLD: Lakeside Grain-to-Food Works #2 (company) in Lakeside covers white_collar: coverage $500.00, deductible $50.00, premium $1.86/day, insurer Lakeside Insurance — construction_stall
+- day 75: POLICY SOLD: Lakeside Metal-to-Tools Works #7 (company) in Lakeside covers white_collar: coverage $500.00, deductible $50.00, premium $1.86/day, insurer Lakeside Insurance — construction_stall
+- day 75: POLICY SOLD: Shortage family IV — Lakeside (family) in Lakeside covers white_collar: coverage $500.00, deductible $50.00, premium $1.86/day, insurer Lakeside Insurance — construction_stall
+- day 75: POLICY SOLD: Harrowfield Timber-to-Lumber Works #2 (company) in Harrowfield covers construction_stall: coverage $362.50, deductible $36.25, premium $1.04/day, insurer Harrowfield Insurance — construction_stall
+- day 75: POLICY SOLD: Harrowfield Timber-to-Lumber Works #9 (company) in Harrowfield covers construction_stall: coverage $362.50, deductible $36.25, premium $1.04/day, insurer Harrowfield Insurance — construction_stall
+- day 75: POLICY SOLD: Harrowfield Grain-to-Food Works #6 (company) in Harrowfield covers construction_stall: coverage $362.50, deductible $36.25, premium $1.04/day, insurer Harrowfield Insurance — construction_stall
+- day 75: POLICY SOLD: Harrowfield Lumber-to-Furniture Works #1 (company) in Harrowfield covers construction_stall: coverage $362.50, deductible $36.25, premium $1.04/day, insurer Harrowfield Insurance — construction_stall
+- day 75: POLICY SOLD: Harrowfield Timber-to-Lumber Works #9 (company) in Harrowfield covers contract: coverage $500.00, deductible $50.00, premium $1.20/day, insurer Harrowfield Insurance — construction_stall
+- day 75: POLICY SOLD: Harrowfield Grain-to-Food Works #6 (company) in Harrowfield covers contract: coverage $500.00, deductible $50.00, premium $1.20/day, insurer Harrowfield Insurance — construction_stall
+- day 75: POLICY SOLD: Harrowfield Lumber-to-Furniture Works #1 (company) in Harrowfield covers contract: coverage $500.00, deductible $50.00, premium $1.20/day, insurer Harrowfield Insurance — construction_stall
+- day 75: POLICY SOLD: Harrowfield Grain-to-Food Works #6 (company) in Harrowfield covers labour: coverage $500.00, deductible $50.00, premium $1.39/day, insurer Harrowfield Insurance — construction_stall
+- day 75: POLICY SOLD: Harrowfield Lumber-to-Furniture Works #1 (company) in Harrowfield covers labour: coverage $500.00, deductible $50.00, premium $1.39/day, insurer Harrowfield Insurance — construction_stall
+- day 75: POLICY SOLD: Harrowfield Grain-to-Food Works #4 (company) in Harrowfield covers permit: coverage $500.00, deductible $50.00, premium $13.90/day, insurer Harrowfield Insurance — construction_stall
+- day 75: POLICY SOLD: Harrowfield Fibre-to-Cloth Works #4 (company) in Harrowfield covers permit: coverage $500.00, deductible $50.00, premium $13.90/day, insurer Harrowfield Insurance — construction_stall

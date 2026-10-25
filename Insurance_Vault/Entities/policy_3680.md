@@ -1,0 +1,3 @@
+# Policy — Adler family — Harrowfield
+
+- Policy: `policy_3680`, insurer: `company_0096`, holder: Adler family — Harrowfield (family), town: Harrowfield, loss type: construction_stall, coverage: $500.00, deductible: $50.00, premium: $6.00/day, term: days 63-93, status: active

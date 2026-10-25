@@ -1,0 +1,3 @@
+# Policy — Ironbridge Lumber+Metal-to-Housing Material Works #7
+
+- Policy: `policy_1815`, insurer: `company_0025`, holder: Ironbridge Lumber+Metal-to-Housing Material Works #7 (company), town: Ironbridge, loss type: construction_stall, coverage: $500.00, deductible: $50.00, premium: $3.43/day, term: days 72-102, status: active
