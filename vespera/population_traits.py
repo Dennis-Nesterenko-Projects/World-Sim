@@ -552,14 +552,14 @@ class PopulationTraitsWorld:
         deployments_delta = 0
         oversight_delta = 0
         if sec is not None:
-            try:
-                cur_dep = int(sec.deployments_total())
-            except Exception:
-                cur_dep = 0
-            try:
-                cur_over = int(sec.oversight_total())
-            except Exception:
-                cur_over = 0
+            # Security totals are @property in security_forces.py, not
+            # methods: calling them raised TypeError, which the old
+            # try/except silently turned into 0, so deployment/oversight
+            # stimuli never fed traits. Handle property-or-method.
+            _dep = getattr(sec, "deployments_total", 0)
+            cur_dep = int(_dep() if callable(_dep) else _dep)
+            _over = getattr(sec, "oversight_total", 0)
+            cur_over = int(_over() if callable(_over) else _over)
             deployments_delta = max(0, cur_dep - self._prev_deployments)
             oversight_delta = max(0, cur_over - self._prev_oversight)
             self._prev_deployments = cur_dep

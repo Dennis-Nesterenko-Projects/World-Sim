@@ -6,16 +6,16 @@
 
 ## Backbone end state (for the old-vs-new comparison)
 
-- Operations: 139, construction investment capital $42,647.32, academia stage 4 (graduates 160).
+- Operations: 142, construction investment capital $41,408.82, academia stage 4 (graduates 160).
 - Settlements operating: 1, settlement population 964.0, migrants total 964.0, candidate in progress 0, counties promoted 0.
 - Demographics total: 27018.8; expansion-ledger total: 27000.0 (must be 27,000, separate ledger, never summed with demographics).
 - Capital fund: $6,500.00 (staff 12).
 
 ## Trait end state (town means)
 
-- Competence mean 0.5648 (max 0.6535), learning mean 0.4237, reactivity mean 0.4144, fear mean 0.4206, radicalisation mean 0.3801 (max 0.5008).
-- Trait groups: 2, group radicalisation mean 0.5982, max 0.5982.
-- Modifiers (next-day values): threshold shift mean -0.0628, media multiplier mean 1.3139, rescue bonus mean 0.0628.
+- Competence mean 0.5648 (max 0.6535), learning mean 0.4237, reactivity mean 0.4195, fear mean 0.4692, radicalisation mean 0.3961 (max 0.5551).
+- Trait groups: 2, group radicalisation mean 0.5785, max 0.5785.
+- Modifiers (next-day values): threshold shift mean -0.0679, media multiplier mean 1.3395, rescue bonus mean 0.0679.
 
 ## Honest caveats
 

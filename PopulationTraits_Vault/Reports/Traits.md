@@ -44,32 +44,32 @@ Per day: O(towns) trait updates + O(live cases + live disputes) live-id deltas +
 
 ## End-of-run trait state (per town)
 
-- Harrowfield: competence 0.6535, learning 0.5491, reactivity 0.4723, fear 0.4029, radicalisation 0.4782, grievance 0.9550, risk index 1.1278, corruption index 0.1362, threshold shift -0.0639, media x1.3195, rescue bonus 0.0639
-- Ironbridge: competence 0.5613, learning 0.4472, reactivity 0.5504, fear 0.6749, radicalisation 0.3982, grievance 0.8355, risk index 1.1900, corruption index 0.1370, threshold shift -0.0950, media x1.4750, rescue bonus 0.0950
-- Lakeside: competence 0.5860, learning 0.4597, reactivity 0.4572, fear 0.4021, radicalisation 0.5008, grievance 0.9550, risk index 1.1261, corruption index 0.1384, threshold shift -0.0631, media x1.3154, rescue bonus 0.0631
-- Northfield County New Town 1: competence 0.4584, learning 0.2387, reactivity 0.1776, fear 0.2025, radicalisation 0.1433, grievance 0.7123, risk index 1.0583, corruption index 0.0829, threshold shift -0.0291, media x1.1457, rescue bonus 0.0291
+- Harrowfield: competence 0.6535, learning 0.5491, reactivity 0.4546, fear 0.4249, radicalisation 0.4934, grievance 0.9550, risk index 1.1304, corruption index 0.1388, threshold shift -0.0652, media x1.3261, rescue bonus 0.0652
+- Ironbridge: competence 0.5613, learning 0.4472, reactivity 0.5166, fear 0.6666, radicalisation 0.3785, grievance 0.8340, risk index 1.1850, corruption index 0.1345, threshold shift -0.0925, media x1.4625, rescue bonus 0.0925
+- Lakeside: competence 0.5860, learning 0.4597, reactivity 0.5292, fear 0.5428, radicalisation 0.5551, grievance 0.9550, risk index 1.1615, corruption index 0.1508, threshold shift -0.0807, media x1.4037, rescue bonus 0.0807
+- Northfield County New Town 1: competence 0.4584, learning 0.2387, reactivity 0.1776, fear 0.2425, radicalisation 0.1572, grievance 0.7123, risk index 1.0663, corruption index 0.0863, threshold shift -0.0331, media x1.1657, rescue bonus 0.0331
 
 ## End-of-run trait state (per group)
 
-- Assembly Labourers — Quota Push, Shortage — Ironbridge (Ironbridge): effective grievance 0.9000, cohesion 0.8500, fear 0.6749, reactivity 0.5504, radicalisation 0.5982
-- Assembly Labourers (Ironbridge): effective grievance 0.9000, cohesion 0.8500, fear 0.6749, reactivity 0.5504, radicalisation 0.5982
+- Assembly Labourers — Quota Push, Shortage — Ironbridge (Ironbridge): effective grievance 0.9000, cohesion 0.8500, fear 0.6666, reactivity 0.5166, radicalisation 0.5785
+- Assembly Labourers (Ironbridge): effective grievance 0.9000, cohesion 0.8500, fear 0.6666, reactivity 0.5166, radicalisation 0.5785
 
 ## Cumulative stimuli (all towns)
 
 - corruption: 16
-- disputes: 157
+- disputes: 158
 - health_deaths: 0
 - hunger_days: 41
-- incidents: 336
-- permit_approved: 185
+- incidents: 337
+- permit_approved: 186
 - permit_denied: 328
-- security_cases: 89
+- security_cases: 92
 
 ## First crossings
 
 - Day 22: SCRIPTED RUN SCENARIO (labelled, not an LLM decision): Ironbridge coal potential 300 -> 100/day. No closure is scripted; closures follow from the starvation rule.
-- Day 34: fear >= 0.50 in Lakeside (fear 0.51)
-- Day 46: fear >= 0.50 in Ironbridge (fear 0.50)
-- Day 51: fear >= 0.50 in Harrowfield (fear 0.51)
-- Day 59: radicalisation pressure >= 0.50 in Harrowfield (0.50)
-- Day 65: radicalisation pressure >= 0.50 in Lakeside (0.50)
+- Day 29: fear >= 0.50 in Lakeside (fear 0.52)
+- Day 36: fear >= 0.50 in Harrowfield (fear 0.50)
+- Day 43: fear >= 0.50 in Ironbridge (fear 0.52)
+- Day 57: radicalisation pressure >= 0.50 in Harrowfield (0.51)
+- Day 58: radicalisation pressure >= 0.50 in Lakeside (0.50)

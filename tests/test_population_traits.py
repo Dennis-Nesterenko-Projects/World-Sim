@@ -111,6 +111,20 @@ def test_trait_determinism_and_validation():
     assert passed, gaps
 
 
+def test_security_totals_are_read_as_properties_not_methods():
+    # Regression: security_forces totals are @property, not methods.
+    # Calling them raised TypeError, which the old try/except turned
+    # into 0, so deployment/oversight stimuli never fed traits.
+    w = _world(75)
+    sec = w._find("SecurityForcesWorld")
+    assert sec is not None
+    assert isinstance(sec.deployments_total, int)
+    assert isinstance(sec.oversight_total, int)
+    assert sec.deployments_total > 0
+    assert w._prev_deployments == sec.deployments_total
+    assert w._prev_oversight == sec.oversight_total
+
+
 def test_no_radical_group_is_spawned_by_trait_layer():
     w = _world(20)
     # The trait layer tracks a continuous pressure score; it must
