@@ -1,0 +1,144 @@
+# Timeline
+
+- Day 1: ops 0, capital $8,908, academia stage 0, decisions 0, outcome-changed 0, detected 0, convicted 0, payments $0
+- Day 2: ops 0, capital $8,908, academia stage 0, decisions 0, outcome-changed 0, detected 0, convicted 0, payments $0
+- Day 3: ops 0, capital $8,604, academia stage 0, decisions 0, outcome-changed 0, detected 0, convicted 0, payments $0
+- Day 4: ops 0, capital $7,617, academia stage 0, decisions 0, outcome-changed 0, detected 0, convicted 0, payments $0
+- Day 5: ops 1, capital $6,529, academia stage 0, decisions 0, outcome-changed 0, detected 0, convicted 0, payments $0
+- Day 6: ops 1, capital $6,828, academia stage 0, decisions 0, outcome-changed 0, detected 0, convicted 0, payments $0
+- Day 7: ops 1, capital $6,861, academia stage 0, decisions 0, outcome-changed 0, detected 0, convicted 0, payments $0
+- Day 8: ops 1, capital $6,861, academia stage 0, decisions 0, outcome-changed 0, detected 0, convicted 0, payments $0
+- Day 9: ops 1, capital $5,581, academia stage 0, decisions 0, outcome-changed 0, detected 0, convicted 0, payments $0
+- Day 10: ops 1, capital $5,438, academia stage 0, decisions 0, outcome-changed 0, detected 0, convicted 0, payments $0
+- Day 11: ops 1, capital $5,764, academia stage 0, decisions 0, outcome-changed 0, detected 0, convicted 0, payments $0
+- Day 12: ops 2, capital $5,482, academia stage 0, decisions 2, outcome-changed 0, detected 0, convicted 0, payments $150
+- Day 13: ops 2, capital $5,205, academia stage 0, decisions 2, outcome-changed 0, detected 0, convicted 0, payments $150
+- Day 14: ops 2, capital $5,110, academia stage 0, decisions 2, outcome-changed 0, detected 0, convicted 0, payments $150
+- Day 15: ops 5, capital $4,870, academia stage 0, decisions 2, outcome-changed 0, detected 2, convicted 0, payments $150
+- Day 16: ops 6, capital $4,652, academia stage 0, decisions 2, outcome-changed 0, detected 2, convicted 0, payments $150
+- Day 17: ops 7, capital $4,069, academia stage 0, decisions 2, outcome-changed 0, detected 2, convicted 0, payments $150
+- Day 18: ops 7, capital $4,762, academia stage 0, decisions 2, outcome-changed 0, detected 2, convicted 2, payments $150
+- Day 19: ops 7, capital $4,662, academia stage 0, decisions 2, outcome-changed 2, detected 2, convicted 2, payments $150
+- Day 20: ops 7, capital $5,342, academia stage 0, decisions 2, outcome-changed 2, detected 2, convicted 2, payments $150
+- Day 21: ops 8, capital $5,316, academia stage 1, decisions 2, outcome-changed 2, detected 2, convicted 2, payments $150
+- Day 22: ops 8, capital $5,175, academia stage 1, decisions 2, outcome-changed 2, detected 2, convicted 2, payments $150
+- Day 23: ops 8, capital $5,101, academia stage 1, decisions 3, outcome-changed 3, detected 2, convicted 2, payments $225
+- Day 24: ops 9, capital $5,221, academia stage 1, decisions 3, outcome-changed 3, detected 2, convicted 2, payments $225
+- Day 25: ops 9, capital $6,666, academia stage 1, decisions 3, outcome-changed 3, detected 2, convicted 2, payments $225
+- Day 26: ops 10, capital $7,969, academia stage 1, decisions 3, outcome-changed 3, detected 2, convicted 2, payments $225
+- Day 27: ops 10, capital $9,386, academia stage 1, decisions 3, outcome-changed 3, detected 2, convicted 2, payments $225
+- Day 28: ops 10, capital $9,776, academia stage 1, decisions 5, outcome-changed 3, detected 2, convicted 2, payments $274
+- Day 29: ops 10, capital $9,967, academia stage 1, decisions 5, outcome-changed 5, detected 2, convicted 2, payments $274
+- Day 30: ops 12, capital $11,675, academia stage 1, decisions 5, outcome-changed 5, detected 2, convicted 2, payments $274
+- Day 31: ops 12, capital $12,206, academia stage 1, decisions 5, outcome-changed 5, detected 2, convicted 2, payments $274
+- Day 32: ops 12, capital $14,423, academia stage 1, decisions 6, outcome-changed 6, detected 3, convicted 2, payments $349
+- Day 33: ops 12, capital $16,939, academia stage 1, decisions 6, outcome-changed 6, detected 4, convicted 2, payments $349
+- Day 34: ops 12, capital $18,452, academia stage 1, decisions 6, outcome-changed 6, detected 4, convicted 2, payments $349
+- Day 35: ops 13, capital $19,578, academia stage 1, decisions 7, outcome-changed 6, detected 4, convicted 3, payments $387
+- Day 36: ops 13, capital $20,254, academia stage 1, decisions 8, outcome-changed 6, detected 5, convicted 4, payments $430
+- Day 37: ops 13, capital $21,280, academia stage 1, decisions 9, outcome-changed 6, detected 5, convicted 4, payments $505
+- Day 38: ops 13, capital $22,895, academia stage 1, decisions 9, outcome-changed 7, detected 6, convicted 4, payments $505
+- Day 39: ops 13, capital $25,079, academia stage 1, decisions 9, outcome-changed 7, detected 6, convicted 5, payments $505
+- Day 40: ops 13, capital $28,864, academia stage 1, decisions 9, outcome-changed 7, detected 8, convicted 5, payments $505
+- Day 41: ops 16, capital $31,347, academia stage 1, decisions 9, outcome-changed 7, detected 8, convicted 6, payments $505
+- Day 42: ops 16, capital $31,947, academia stage 1, decisions 9, outcome-changed 7, detected 8, convicted 6, payments $505
+- Day 43: ops 17, capital $31,676, academia stage 1, decisions 9, outcome-changed 7, detected 9, convicted 8, payments $505
+- Day 44: ops 17, capital $32,673, academia stage 1, decisions 9, outcome-changed 7, detected 9, convicted 8, payments $505
+- Day 45: ops 20, capital $33,938, academia stage 2, decisions 9, outcome-changed 7, detected 9, convicted 8, payments $505
+- Day 46: ops 20, capital $35,249, academia stage 2, decisions 9, outcome-changed 7, detected 9, convicted 9, payments $505
+- Day 47: ops 21, capital $38,287, academia stage 2, decisions 9, outcome-changed 7, detected 9, convicted 9, payments $505
+- Day 48: ops 22, capital $39,432, academia stage 2, decisions 9, outcome-changed 7, detected 9, convicted 9, payments $505
+- Day 49: ops 22, capital $39,220, academia stage 2, decisions 10, outcome-changed 7, detected 9, convicted 9, payments $580
+- Day 50: ops 24, capital $38,375, academia stage 2, decisions 10, outcome-changed 7, detected 9, convicted 9, payments $580
+- Day 51: ops 26, capital $39,129, academia stage 2, decisions 10, outcome-changed 7, detected 9, convicted 9, payments $580
+- Day 52: ops 29, capital $39,586, academia stage 2, decisions 10, outcome-changed 7, detected 9, convicted 9, payments $580
+- Day 53: ops 31, capital $40,831, academia stage 2, decisions 10, outcome-changed 7, detected 9, convicted 9, payments $580
+- Day 54: ops 33, capital $44,217, academia stage 3, decisions 12, outcome-changed 7, detected 9, convicted 9, payments $730
+- Day 55: ops 33, capital $44,822, academia stage 3, decisions 12, outcome-changed 7, detected 10, convicted 9, payments $730
+- Day 56: ops 24, capital $42,885, academia stage 3, decisions 12, outcome-changed 7, detected 10, convicted 9, payments $730
+- Day 57: ops 26, capital $43,486, academia stage 3, decisions 12, outcome-changed 7, detected 12, convicted 9, payments $730
+- Day 58: ops 28, capital $44,862, academia stage 3, decisions 12, outcome-changed 7, detected 12, convicted 10, payments $730
+- Day 59: ops 35, capital $45,044, academia stage 3, decisions 13, outcome-changed 7, detected 12, convicted 10, payments $805
+- Day 60: ops 37, capital $46,362, academia stage 3, decisions 13, outcome-changed 7, detected 12, convicted 12, payments $805
+- Day 61: ops 38, capital $49,998, academia stage 3, decisions 13, outcome-changed 7, detected 12, convicted 12, payments $805
+- Day 62: ops 43, capital $50,042, academia stage 3, decisions 13, outcome-changed 7, detected 12, convicted 12, payments $805
+- Day 63: ops 49, capital $47,290, academia stage 3, decisions 13, outcome-changed 8, detected 12, convicted 12, payments $805
+- Day 64: ops 62, capital $43,874, academia stage 3, decisions 13, outcome-changed 8, detected 12, convicted 12, payments $805
+- Day 65: ops 69, capital $41,814, academia stage 3, decisions 13, outcome-changed 8, detected 12, convicted 12, payments $805
+- Day 66: ops 80, capital $38,535, academia stage 3, decisions 13, outcome-changed 8, detected 13, convicted 12, payments $805
+- Day 67: ops 88, capital $37,040, academia stage 3, decisions 14, outcome-changed 10, detected 13, convicted 12, payments $880
+- Day 68: ops 104, capital $39,496, academia stage 4, decisions 14, outcome-changed 10, detected 13, convicted 12, payments $880
+- Day 69: ops 111, capital $40,106, academia stage 4, decisions 14, outcome-changed 10, detected 13, convicted 13, payments $880
+- Day 70: ops 113, capital $39,749, academia stage 4, decisions 15, outcome-changed 10, detected 13, convicted 13, payments $955
+- Day 71: ops 120, capital $37,098, academia stage 4, decisions 16, outcome-changed 11, detected 13, convicted 13, payments $1,030
+- Day 72: ops 125, capital $37,047, academia stage 4, decisions 16, outcome-changed 12, detected 15, convicted 13, payments $1,030
+- Day 73: ops 128, capital $36,184, academia stage 4, decisions 16, outcome-changed 12, detected 15, convicted 13, payments $1,030
+- Day 74: ops 130, capital $36,129, academia stage 4, decisions 16, outcome-changed 12, detected 15, convicted 13, payments $1,030
+- Day 75: ops 137, capital $39,520, academia stage 4, decisions 16, outcome-changed 12, detected 15, convicted 15, payments $1,030
+
+## Firsts
+
+- decision_permit_flip: day 12: permit_flip in Harrowfield: $75.00 from Harrowfield Housing — Rental to Mayor Samuel Ortiz of Harrowfield
+- conviction_permit_flip: day 18: permit_flip in Harrowfield: fine paid $75.00, unpaid $75.00
+- decision_utility_privatisation: day 23: utility_privatisation in Ironbridge: $75.00 from Ironbridge Steel Supply to Mayor Tomas Keller of Ironbridge
+- decision_tax_waiver: day 28: tax_waiver in Harrowfield: $20.00 from Harrowfield Timber-to-Lumber Works #1 to County Executive Nora Whitfield
+- conviction_utility_privatisation: day 35: utility_privatisation in Ironbridge: fine paid $150.00, unpaid $0.00
+- conviction_tax_waiver: day 39: tax_waiver in Lakeside: fine paid $66.88, unpaid $9.22
+
+## Corruption events
+
+- day 12: CORRUPT DECISION (permit_flip) in Harrowfield: Harrowfield Housing — Rental paid $75.00 to holder Mayor Samuel Ortiz of Harrowfield (Harrowfield Town Council); payer cash $2,447.87 -> $2,372.87. denied permit permit_harrowfield_coal_3_40 (coal) re-filed as permit_harrowfield_coal_12_86 with corrupt appeal bonus 0.30
+- day 12: CORRUPT DECISION (permit_flip) in Lakeside: Lakeside General Store paid $75.00 to holder Mayor Priya Nair of Lakeside (Lakeside Town Council); payer cash $532,153.66 -> $532,078.66. denied permit permit_lakeside_coal_3_43 (coal) re-filed as permit_lakeside_coal_12_87 with corrupt appeal bonus 0.30
+- day 15: CORRUPTION DETECTED in Harrowfield: permit_flip decision corrupt_0023 (payment $75.00, holder Mayor Samuel Ortiz of Harrowfield); investigation 3 days
+- day 15: CORRUPTION DETECTED in Lakeside: permit_flip decision corrupt_0024 (payment $75.00, holder Mayor Priya Nair of Lakeside); investigation 3 days
+- day 18: CORRUPTION CONVICTION in Harrowfield: permit_flip decision corrupt_0023: fine due $150.00, paid $75.00 from holder benefit ledger to Harrowfield Town Council treasury, unpaid $75.00; holder Mayor Samuel Ortiz of Harrowfield sanctioned (influence/approval/trust cut)
+- day 18: CORRUPTION CONVICTION in Lakeside: permit_flip decision corrupt_0024: fine due $150.00, paid $75.00 from holder benefit ledger to Lakeside Town Council treasury, unpaid $75.00; holder Mayor Priya Nair of Lakeside sanctioned (influence/approval/trust cut)
+- day 19: corrupt permit flip SUCCEEDED in Harrowfield: permit_harrowfield_coal_12_86 approved (source permit_harrowfield_coal_3_40 was denied)
+- day 19: corrupt permit flip SUCCEEDED in Lakeside: permit_lakeside_coal_12_87 approved (source permit_lakeside_coal_3_43 was denied)
+- day 23: CORRUPT DECISION (utility_privatisation) in Ironbridge: Ironbridge Steel Supply paid $75.00 to holder Mayor Tomas Keller of Ironbridge (Ironbridge Town Council); payer cash $498,265.59 -> $498,190.59. garbage utility in Ironbridge privatised by payment (price x1.20 from next billing); billed at flip $93.15
+- day 28: CORRUPT DECISION (tax_waiver) in Harrowfield: Harrowfield Timber-to-Lumber Works #1 paid $20.00 to holder County Executive Nora Whitfield (Northfield County); payer cash $130.44 -> $110.44. corporate tax waiver set for next backbone day
+- day 28: CORRUPT DECISION (tax_waiver) in Lakeside: Lakeside Timber-to-Lumber Works #1 paid $28.83 to holder County Executive Dario Fontaine (Southport County); payer cash $192.19 -> $163.36. corporate tax waiver set for next backbone day
+- day 29: corrupt tax waiver REALISED in Harrowfield: Harrowfield Timber-to-Lumber Works #1 tax waived $6.55
+- day 29: corrupt tax waiver REALISED in Lakeside: Lakeside Timber-to-Lumber Works #1 tax waived $11.59
+- day 32: CORRUPTION DETECTED in Ironbridge: utility_privatisation decision corrupt_0038 (payment $75.00, holder Mayor Tomas Keller of Ironbridge); investigation 3 days
+- day 32: CORRUPT DECISION (utility_privatisation) in Ironbridge: Ironbridge Steel Supply paid $75.00 to holder Mayor Tomas Keller of Ironbridge (Ironbridge Town Council); payer cash $500,152.76 -> $500,077.76. sewage utility in Ironbridge privatised by payment (price x1.20 from next billing); billed at flip $479.00
+- day 33: CORRUPTION DETECTED in Ironbridge: utility_privatisation decision corrupt_0041 (payment $75.00, holder Mayor Tomas Keller of Ironbridge); investigation 3 days
+- day 35: CORRUPTION CONVICTION in Ironbridge: utility_privatisation decision corrupt_0038: fine due $150.00, paid $150.00 from holder benefit ledger to Ironbridge Town Council treasury, unpaid $0.00; holder Mayor Tomas Keller of Ironbridge sanctioned (influence/approval/trust cut)
+- day 35: CORRUPT DECISION (tax_waiver) in Lakeside: Lakeside Timber-to-Lumber Works #1 paid $38.05 to holder County Executive Dario Fontaine (Southport County); payer cash $253.67 -> $215.62. corporate tax waiver set for next backbone day
+- day 36: CORRUPTION CONVICTION in Ironbridge: utility_privatisation decision corrupt_0041: fine due $150.00, paid $0.00 from holder benefit ledger to Ironbridge Town Council treasury, unpaid $150.00; holder Mayor Tomas Keller of Ironbridge sanctioned (influence/approval/trust cut)
+- day 36: CORRUPTION DETECTED in Lakeside: tax_waiver decision corrupt_0042 (payment $38.05, holder County Executive Dario Fontaine); investigation 3 days
+- day 36: CORRUPT DECISION (tax_waiver) in Harrowfield: Harrowfield Timber-to-Lumber Works #1 paid $43.10 to holder County Executive Nora Whitfield (Northfield County); payer cash $287.32 -> $244.23. corporate tax waiver set for next backbone day
+- day 37: CORRUPT DECISION (tax_waiver) in Ironbridge: Personal Care — Ironbridge — Care Shortage paid $75.00 to holder County Executive Nora Whitfield (Northfield County); payer cash $13,529.31 -> $13,454.31. corporate tax waiver set for next backbone day
+- day 38: CORRUPTION DETECTED in Ironbridge: tax_waiver decision corrupt_0044 (payment $75.00, holder County Executive Nora Whitfield); investigation 3 days
+- day 38: corrupt tax waiver REALISED in Ironbridge: Personal Care — Ironbridge — Care Shortage tax waived $337.77
+- day 39: CORRUPTION CONVICTION in Lakeside: tax_waiver decision corrupt_0042: fine due $76.10, paid $66.88 from holder benefit ledger to Southport County treasury, unpaid $9.22; holder County Executive Dario Fontaine sanctioned (influence/approval/trust cut)
+- day 40: CORRUPTION DETECTED in Lakeside: tax_waiver decision corrupt_0040 (payment $28.83, holder County Executive Dario Fontaine); investigation 3 days
+- day 40: CORRUPTION DETECTED in Harrowfield: tax_waiver decision corrupt_0043 (payment $43.10, holder County Executive Nora Whitfield); investigation 3 days
+- day 41: CORRUPTION CONVICTION in Ironbridge: tax_waiver decision corrupt_0044: fine due $150.00, paid $138.10 from holder benefit ledger to Northfield County treasury, unpaid $11.90; holder County Executive Nora Whitfield sanctioned (influence/approval/trust cut)
+- day 43: CORRUPTION DETECTED in Harrowfield: tax_waiver decision corrupt_0039 (payment $20.00, holder County Executive Nora Whitfield); investigation 3 days
+- day 43: CORRUPTION CONVICTION in Lakeside: tax_waiver decision corrupt_0040: fine due $57.66, paid $0.00 from holder benefit ledger to Southport County treasury, unpaid $57.66; holder County Executive Dario Fontaine sanctioned (influence/approval/trust cut)
+- day 43: CORRUPTION CONVICTION in Harrowfield: tax_waiver decision corrupt_0043: fine due $86.20, paid $0.00 from holder benefit ledger to Northfield County treasury, unpaid $86.20; holder County Executive Nora Whitfield sanctioned (influence/approval/trust cut)
+- day 46: CORRUPTION CONVICTION in Harrowfield: tax_waiver decision corrupt_0039: fine due $40.00, paid $0.00 from holder benefit ledger to Northfield County treasury, unpaid $40.00; holder County Executive Nora Whitfield sanctioned (influence/approval/trust cut)
+- day 49: CORRUPT DECISION (permit_flip) in Harrowfield: Harrowfield Housing — Rental paid $75.00 to holder Ortiz kin 1 (Harrowfield Town Council); payer cash $6,721.37 -> $6,646.37. denied permit permit_harrowfield_metal_40_274 (metal) re-filed as permit_harrowfield_metal_49_334 with corrupt appeal bonus 0.30
+- day 54: CORRUPT DECISION (permit_flip) in Harrowfield: Harrowfield Housing — Rental paid $75.00 to holder Ortiz kin 1 (Harrowfield Town Council); payer cash $6,484.49 -> $6,409.49. denied permit permit_harrowfield_metal_45_307 (metal) re-filed as permit_harrowfield_metal_54_354 with corrupt appeal bonus 0.30
+- day 54: CORRUPT DECISION (permit_flip) in Lakeside: Lakeside General Store paid $75.00 to holder Nair kin 2 (Lakeside Town Council); payer cash $589,790.48 -> $589,715.48. denied permit permit_lakeside_coal_45_303 (coal) re-filed as permit_lakeside_coal_54_355 with corrupt appeal bonus 0.30
+- day 55: CORRUPTION DETECTED in Harrowfield: permit_flip decision corrupt_0045 (payment $75.00, holder Ortiz kin 1); investigation 3 days
+- day 57: CORRUPTION DETECTED in Harrowfield: permit_flip decision corrupt_0047 (payment $75.00, holder Ortiz kin 1); investigation 3 days
+- day 57: CORRUPTION DETECTED in Lakeside: permit_flip decision corrupt_0048 (payment $75.00, holder Nair kin 2); investigation 3 days
+- day 58: CORRUPTION CONVICTION in Harrowfield: permit_flip decision corrupt_0045: fine due $150.00, paid $150.00 from holder benefit ledger to Harrowfield Town Council treasury, unpaid $0.00; holder Ortiz kin 1 sanctioned (influence/approval/trust cut)
+- day 59: CORRUPT DECISION (permit_flip) in Lakeside: Lakeside General Store paid $75.00 to holder Nair kin 2 (Lakeside Town Council); payer cash $598,043.82 -> $597,968.82. denied permit permit_lakeside_fuel_50_336 (fuel) re-filed as permit_lakeside_fuel_59_385 with corrupt appeal bonus 0.30
+- day 60: CORRUPTION CONVICTION in Harrowfield: permit_flip decision corrupt_0047: fine due $150.00, paid $0.00 from holder benefit ledger to Harrowfield Town Council treasury, unpaid $150.00; holder Ortiz kin 1 sanctioned (influence/approval/trust cut)
+- day 60: CORRUPTION CONVICTION in Lakeside: permit_flip decision corrupt_0048: fine due $150.00, paid $150.00 from holder benefit ledger to Lakeside Town Council treasury, unpaid $0.00; holder Nair kin 2 sanctioned (influence/approval/trust cut)
+- day 63: corrupt permit flip SUCCEEDED in Lakeside: permit_lakeside_coal_54_355 approved (source permit_lakeside_coal_45_303 was denied)
+- day 66: CORRUPTION DETECTED in Lakeside: permit_flip decision corrupt_0050 (payment $75.00, holder Nair kin 2); investigation 3 days
+- day 67: corrupt permit flip SUCCEEDED in Lakeside: permit_lakeside_fuel_59_385 approved (source permit_lakeside_fuel_50_336 was denied)
+- day 67: CORRUPT DECISION (utility_privatisation) in Ironbridge: Ironbridge Steel Supply paid $75.00 to holder Keller kin 3 (Ironbridge Town Council); payer cash $506,272.65 -> $506,197.65. water utility in Ironbridge privatised by payment (price x1.20 from next billing); billed at flip $3,200.00
+- day 69: CORRUPTION CONVICTION in Lakeside: permit_flip decision corrupt_0050: fine due $150.00, paid $0.00 from holder benefit ledger to Lakeside Town Council treasury, unpaid $150.00; holder Nair kin 2 sanctioned (influence/approval/trust cut)
+- day 70: CORRUPT DECISION (tax_waiver) in Lakeside: Personal Care — Lakeside — Care Shortage paid $75.00 to holder Fontaine kin 1 (Southport County); payer cash $1,887.63 -> $1,812.63. corporate tax waiver set for next backbone day
+- day 71: corrupt tax waiver REALISED in Lakeside: Personal Care — Lakeside — Care Shortage tax waived $257.76
+- day 71: CORRUPT DECISION (tax_waiver) in Harrowfield: Repair Services — Harrowfield — Repair Shortage paid $75.00 to holder Whitfield kin 2 (Northfield County); payer cash $4,128.93 -> $4,053.93. corporate tax waiver set for next backbone day
+- day 72: CORRUPTION DETECTED in Lakeside: tax_waiver decision corrupt_0053 (payment $75.00, holder Fontaine kin 1); investigation 3 days
+- day 72: CORRUPTION DETECTED in Harrowfield: tax_waiver decision corrupt_0054 (payment $75.00, holder Whitfield kin 2); investigation 3 days
+- day 72: corrupt tax waiver REALISED in Harrowfield: Repair Services — Harrowfield — Repair Shortage tax waived $153.76
+- day 75: CORRUPTION CONVICTION in Lakeside: tax_waiver decision corrupt_0053: fine due $150.00, paid $75.00 from holder benefit ledger to Southport County treasury, unpaid $75.00; holder Fontaine kin 1 sanctioned (influence/approval/trust cut)
+- day 75: CORRUPTION CONVICTION in Harrowfield: tax_waiver decision corrupt_0054: fine due $150.00, paid $75.00 from holder benefit ledger to Northfield County treasury, unpaid $75.00; holder Whitfield kin 2 sanctioned (influence/approval/trust cut)

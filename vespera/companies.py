@@ -623,6 +623,14 @@ class CompaniesWorld:
         self.investment_transfers_total: float = 0.0
         self.mine_subsidies_total: float = 0.0
         self.corporation_formed_days: List[int] = []
+        # Corruption-layer tax-waiver hook (vespera/corruption.py):
+        # company ids whose NEXT corporate tax levy is waived.
+        # Empty by default, so all earlier runs are unchanged.
+        # The waiver advances tax_paid_total as if paid (so the
+        # tax is waived, not merely deferred) but moves no cash
+        # and pays no government — see _levy_taxes.
+        self.corruption_tax_waivers: set = set()
+        self.corruption_tax_waived: Dict[str, float] = {}
         self._site_materials_snapshot: Dict[str, float] = {}
         self._site_town_snapshot: Dict[str, str] = {}
         self._op_capacity_snapshot: Dict[str, Tuple[float, str]] = {}
@@ -825,6 +833,16 @@ class CompaniesWorld:
             comp.profit_total += profit_day
         due = corporate_tax(comp.profit_total)
         tax_today = due - comp.tax_paid_total
+        if tax_today > 0 and comp.entity_id in self.corruption_tax_waivers:
+            # Corruption hook: corporate tax waived for one levy.
+            # tax_paid_total advances (waiver, not deferral), but
+            # no cash leaves the company and no government is
+            # paid; personal withholding below still applies.
+            self.corruption_tax_waived[comp.entity_id] = (
+                self.corruption_tax_waived.get(comp.entity_id, 0.0) + tax_today)
+            comp.tax_paid_total += tax_today
+            self.corruption_tax_waivers.discard(comp.entity_id)
+            tax_today = 0.0
         if tax_today > 0:
             # Tax is capped at available cash: a company with no
             # cash pays what it has, and the remainder stays due
