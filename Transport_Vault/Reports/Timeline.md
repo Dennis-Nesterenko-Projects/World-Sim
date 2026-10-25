@@ -1,0 +1,120 @@
+# Timeline
+
+- Day 1: ops 0, capital $8,908, academia stage 0, transport operating 0, accommodation operating 0, passengers delivered 0, freight delivered 0, arrivals today 0, room-nights delivered 0
+- Day 2: ops 0, capital $8,908, academia stage 0, transport operating 0, accommodation operating 0, passengers delivered 0, freight delivered 0, arrivals today 0, room-nights delivered 0
+- Day 3: ops 0, capital $8,604, academia stage 0, transport operating 0, accommodation operating 0, passengers delivered 0, freight delivered 0, arrivals today 0, room-nights delivered 0
+- Day 4: ops 0, capital $7,617, academia stage 0, transport operating 0, accommodation operating 0, passengers delivered 0, freight delivered 0, arrivals today 0, room-nights delivered 0
+- Day 5: ops 1, capital $6,529, academia stage 0, transport operating 1, accommodation operating 0, passengers delivered 0, freight delivered 0, arrivals today 0, room-nights delivered 0
+- Day 6: ops 1, capital $6,828, academia stage 0, transport operating 3, accommodation operating 0, passengers delivered 0, freight delivered 0, arrivals today 0, room-nights delivered 0
+- Day 7: ops 1, capital $6,861, academia stage 0, transport operating 3, accommodation operating 0, passengers delivered 5, freight delivered 0, arrivals today 5, room-nights delivered 0
+- Day 8: ops 1, capital $6,861, academia stage 0, transport operating 3, accommodation operating 0, passengers delivered 26, freight delivered 1, arrivals today 21, room-nights delivered 0
+- Day 9: ops 1, capital $5,581, academia stage 0, transport operating 3, accommodation operating 0, passengers delivered 45, freight delivered 1, arrivals today 19, room-nights delivered 0
+- Day 10: ops 1, capital $5,438, academia stage 0, transport operating 3, accommodation operating 0, passengers delivered 84, freight delivered 1, arrivals today 39, room-nights delivered 0
+- Day 11: ops 1, capital $5,764, academia stage 0, transport operating 3, accommodation operating 0, passengers delivered 172, freight delivered 1, arrivals today 88, room-nights delivered 0
+- Day 12: ops 2, capital $5,482, academia stage 0, transport operating 3, accommodation operating 0, passengers delivered 291, freight delivered 2, arrivals today 119, room-nights delivered 0
+- Day 13: ops 2, capital $5,205, academia stage 0, transport operating 3, accommodation operating 0, passengers delivered 490, freight delivered 2, arrivals today 199, room-nights delivered 0
+- Day 14: ops 2, capital $5,110, academia stage 0, transport operating 3, accommodation operating 0, passengers delivered 749, freight delivered 3, arrivals today 259, room-nights delivered 0
+- Day 15: ops 5, capital $4,870, academia stage 0, transport operating 3, accommodation operating 0, passengers delivered 1,060, freight delivered 3, arrivals today 311, room-nights delivered 0
+- Day 16: ops 6, capital $4,652, academia stage 0, transport operating 3, accommodation operating 0, passengers delivered 1,298, freight delivered 4, arrivals today 238, room-nights delivered 0
+- Day 17: ops 7, capital $4,069, academia stage 0, transport operating 3, accommodation operating 0, passengers delivered 1,445, freight delivered 5, arrivals today 147, room-nights delivered 0
+- Day 18: ops 7, capital $4,794, academia stage 0, transport operating 3, accommodation operating 2, passengers delivered 1,548, freight delivered 6, arrivals today 103, room-nights delivered 40
+- Day 19: ops 7, capital $4,717, academia stage 0, transport operating 3, accommodation operating 3, passengers delivered 1,651, freight delivered 9, arrivals today 103, room-nights delivered 93
+- Day 20: ops 7, capital $5,428, academia stage 0, transport operating 3, accommodation operating 3, passengers delivered 1,753, freight delivered 11, arrivals today 103, room-nights delivered 153
+- Day 21: ops 7, capital $5,055, academia stage 0, transport operating 3, accommodation operating 3, passengers delivered 1,856, freight delivered 14, arrivals today 103, room-nights delivered 212
+- Day 22: ops 7, capital $4,819, academia stage 0, transport operating 3, accommodation operating 3, passengers delivered 1,958, freight delivered 17, arrivals today 103, room-nights delivered 271
+- Day 23: ops 7, capital $4,919, academia stage 0, transport operating 3, accommodation operating 3, passengers delivered 2,061, freight delivered 20, arrivals today 103, room-nights delivered 331
+- Day 24: ops 8, capital $4,881, academia stage 0, transport operating 3, accommodation operating 3, passengers delivered 2,164, freight delivered 22, arrivals today 103, room-nights delivered 390
+- Day 25: ops 9, capital $6,211, academia stage 0, transport operating 3, accommodation operating 3, passengers delivered 2,266, freight delivered 25, arrivals today 103, room-nights delivered 449
+- Day 26: ops 10, capital $6,741, academia stage 1, transport operating 3, accommodation operating 3, passengers delivered 2,369, freight delivered 28, arrivals today 103, room-nights delivered 509
+- Day 27: ops 12, capital $8,136, academia stage 1, transport operating 3, accommodation operating 3, passengers delivered 2,471, freight delivered 32, arrivals today 103, room-nights delivered 568
+- Day 28: ops 13, capital $8,641, academia stage 1, transport operating 3, accommodation operating 3, passengers delivered 2,574, freight delivered 35, arrivals today 103, room-nights delivered 627
+- Day 29: ops 13, capital $9,362, academia stage 1, transport operating 3, accommodation operating 3, passengers delivered 2,677, freight delivered 39, arrivals today 103, room-nights delivered 687
+- Day 30: ops 13, capital $10,721, academia stage 1, transport operating 3, accommodation operating 3, passengers delivered 2,779, freight delivered 44, arrivals today 103, room-nights delivered 746
+- Day 31: ops 13, capital $11,394, academia stage 1, transport operating 3, accommodation operating 3, passengers delivered 2,882, freight delivered 49, arrivals today 103, room-nights delivered 805
+- Day 32: ops 14, capital $13,103, academia stage 1, transport operating 3, accommodation operating 3, passengers delivered 2,984, freight delivered 54, arrivals today 103, room-nights delivered 865
+- Day 33: ops 14, capital $14,916, academia stage 1, transport operating 3, accommodation operating 3, passengers delivered 3,087, freight delivered 59, arrivals today 103, room-nights delivered 924
+- Day 34: ops 15, capital $16,436, academia stage 1, transport operating 3, accommodation operating 3, passengers delivered 3,190, freight delivered 65, arrivals today 103, room-nights delivered 983
+- Day 35: ops 15, capital $17,470, academia stage 1, transport operating 3, accommodation operating 3, passengers delivered 3,292, freight delivered 70, arrivals today 103, room-nights delivered 1,043
+- Day 36: ops 15, capital $18,833, academia stage 1, transport operating 3, accommodation operating 3, passengers delivered 3,395, freight delivered 76, arrivals today 103, room-nights delivered 1,102
+- Day 37: ops 15, capital $20,907, academia stage 1, transport operating 3, accommodation operating 3, passengers delivered 3,497, freight delivered 81, arrivals today 103, room-nights delivered 1,161
+- Day 38: ops 15, capital $22,264, academia stage 1, transport operating 3, accommodation operating 3, passengers delivered 3,600, freight delivered 87, arrivals today 103, room-nights delivered 1,221
+- Day 39: ops 15, capital $24,781, academia stage 1, transport operating 3, accommodation operating 3, passengers delivered 3,703, freight delivered 93, arrivals today 103, room-nights delivered 1,280
+- Day 40: ops 18, capital $26,350, academia stage 1, transport operating 3, accommodation operating 3, passengers delivered 3,805, freight delivered 99, arrivals today 103, room-nights delivered 1,339
+- Day 41: ops 19, capital $27,454, academia stage 1, transport operating 3, accommodation operating 3, passengers delivered 3,908, freight delivered 105, arrivals today 103, room-nights delivered 1,399
+- Day 42: ops 19, capital $27,660, academia stage 1, transport operating 3, accommodation operating 3, passengers delivered 4,010, freight delivered 111, arrivals today 103, room-nights delivered 1,458
+- Day 43: ops 21, capital $28,312, academia stage 1, transport operating 3, accommodation operating 3, passengers delivered 4,113, freight delivered 118, arrivals today 103, room-nights delivered 1,517
+- Day 44: ops 22, capital $29,451, academia stage 2, transport operating 3, accommodation operating 3, passengers delivered 4,216, freight delivered 126, arrivals today 103, room-nights delivered 1,577
+- Day 45: ops 22, capital $30,228, academia stage 2, transport operating 3, accommodation operating 3, passengers delivered 4,318, freight delivered 133, arrivals today 103, room-nights delivered 1,636
+- Day 46: ops 23, capital $32,203, academia stage 2, transport operating 3, accommodation operating 3, passengers delivered 4,421, freight delivered 141, arrivals today 103, room-nights delivered 1,695
+- Day 47: ops 27, capital $33,144, academia stage 2, transport operating 3, accommodation operating 3, passengers delivered 4,523, freight delivered 150, arrivals today 103, room-nights delivered 1,755
+- Day 48: ops 29, capital $34,169, academia stage 2, transport operating 3, accommodation operating 3, passengers delivered 4,626, freight delivered 159, arrivals today 103, room-nights delivered 1,814
+- Day 49: ops 30, capital $33,961, academia stage 2, transport operating 3, accommodation operating 3, passengers delivered 4,729, freight delivered 169, arrivals today 103, room-nights delivered 1,873
+- Day 50: ops 31, capital $34,546, academia stage 2, transport operating 3, accommodation operating 3, passengers delivered 4,831, freight delivered 179, arrivals today 103, room-nights delivered 1,933
+- Day 51: ops 36, capital $35,908, academia stage 2, transport operating 3, accommodation operating 3, passengers delivered 4,934, freight delivered 191, arrivals today 103, room-nights delivered 1,992
+- Day 52: ops 36, capital $35,668, academia stage 2, transport operating 3, accommodation operating 3, passengers delivered 5,036, freight delivered 203, arrivals today 103, room-nights delivered 2,051
+- Day 53: ops 26, capital $35,755, academia stage 3, transport operating 3, accommodation operating 3, passengers delivered 5,139, freight delivered 216, arrivals today 103, room-nights delivered 2,111
+- Day 54: ops 27, capital $37,682, academia stage 3, transport operating 3, accommodation operating 3, passengers delivered 5,242, freight delivered 230, arrivals today 103, room-nights delivered 2,170
+- Day 55: ops 30, capital $38,865, academia stage 3, transport operating 3, accommodation operating 3, passengers delivered 5,344, freight delivered 243, arrivals today 103, room-nights delivered 2,229
+- Day 56: ops 33, capital $38,583, academia stage 3, transport operating 3, accommodation operating 3, passengers delivered 5,447, freight delivered 254, arrivals today 103, room-nights delivered 2,289
+- Day 57: ops 38, capital $40,139, academia stage 3, transport operating 3, accommodation operating 3, passengers delivered 5,549, freight delivered 266, arrivals today 103, room-nights delivered 2,348
+- Day 58: ops 41, capital $40,252, academia stage 3, transport operating 3, accommodation operating 3, passengers delivered 5,652, freight delivered 278, arrivals today 103, room-nights delivered 2,407
+- Day 59: ops 46, capital $39,789, academia stage 3, transport operating 3, accommodation operating 3, passengers delivered 5,755, freight delivered 292, arrivals today 103, room-nights delivered 2,467
+- Day 60: ops 51, capital $38,759, academia stage 3, transport operating 3, accommodation operating 3, passengers delivered 5,857, freight delivered 307, arrivals today 103, room-nights delivered 2,526
+- Day 61: ops 57, capital $37,263, academia stage 3, transport operating 3, accommodation operating 3, passengers delivered 5,960, freight delivered 324, arrivals today 103, room-nights delivered 2,585
+- Day 62: ops 65, capital $35,959, academia stage 3, transport operating 3, accommodation operating 3, passengers delivered 6,062, freight delivered 342, arrivals today 103, room-nights delivered 2,645
+- Day 63: ops 75, capital $32,755, academia stage 3, transport operating 3, accommodation operating 3, passengers delivered 6,165, freight delivered 363, arrivals today 103, room-nights delivered 2,704
+- Day 64: ops 86, capital $32,797, academia stage 3, transport operating 3, accommodation operating 3, passengers delivered 6,268, freight delivered 386, arrivals today 103, room-nights delivered 2,763
+- Day 65: ops 98, capital $33,461, academia stage 4, transport operating 3, accommodation operating 3, passengers delivered 6,370, freight delivered 412, arrivals today 103, room-nights delivered 2,823
+- Day 66: ops 105, capital $34,010, academia stage 4, transport operating 3, accommodation operating 3, passengers delivered 6,473, freight delivered 443, arrivals today 103, room-nights delivered 2,882
+- Day 67: ops 108, capital $35,172, academia stage 4, transport operating 3, accommodation operating 3, passengers delivered 6,575, freight delivered 476, arrivals today 103, room-nights delivered 2,941
+- Day 68: ops 114, capital $36,128, academia stage 4, transport operating 3, accommodation operating 3, passengers delivered 6,678, freight delivered 515, arrivals today 103, room-nights delivered 3,001
+- Day 69: ops 120, capital $36,429, academia stage 4, transport operating 3, accommodation operating 3, passengers delivered 6,781, freight delivered 557, arrivals today 103, room-nights delivered 3,060
+- Day 70: ops 126, capital $34,632, academia stage 4, transport operating 3, accommodation operating 3, passengers delivered 6,883, freight delivered 601, arrivals today 103, room-nights delivered 3,119
+- Day 71: ops 130, capital $36,373, academia stage 4, transport operating 3, accommodation operating 3, passengers delivered 6,986, freight delivered 647, arrivals today 103, room-nights delivered 3,179
+- Day 72: ops 136, capital $36,386, academia stage 4, transport operating 3, accommodation operating 3, passengers delivered 7,088, freight delivered 695, arrivals today 103, room-nights delivered 3,238
+- Day 73: ops 145, capital $36,857, academia stage 4, transport operating 3, accommodation operating 3, passengers delivered 7,191, freight delivered 745, arrivals today 103, room-nights delivered 3,297
+- Day 74: ops 153, capital $38,187, academia stage 4, transport operating 3, accommodation operating 3, passengers delivered 7,294, freight delivered 797, arrivals today 103, room-nights delivered 3,357
+- Day 75: ops 164, capital $40,984, academia stage 4, transport operating 3, accommodation operating 3, passengers delivered 7,396, freight delivered 852, arrivals today 103, room-nights delivered 3,416
+
+## Firsts
+
+- transport_Ironbridge: day 5: Ironbridge Transport in Ironbridge
+- transport_Harrowfield: day 6: Harrowfield Transport in Harrowfield
+- transport_Lakeside: day 6: Lakeside Transport in Lakeside
+- first_passenger: day 7: 5 passengers delivered cumulative
+- first_goods: day 7: 0 freight units delivered cumulative
+- accom_Harrowfield: day 18: Harrowfield Inn in Harrowfield
+- accom_Lakeside: day 18: Lakeside Inn in Lakeside
+- accom_Ironbridge: day 19: Ironbridge Inn in Ironbridge
+
+## Transport events
+
+- day 3: transport company premises building in Ironbridge: Ironbridge Transport (sponsor Ironbridge Steel Supply transferred $1,000.00 seed capital)
+- day 4: transport company premises building in Harrowfield: Harrowfield Transport (sponsor Harrowfield Housing — Rental transferred $1,000.00 seed capital)
+- day 4: transport company premises building in Lakeside: Lakeside Transport (sponsor Lakeside General Store transferred $1,000.00 seed capital)
+- day 5: transport company operating in Ironbridge: Ironbridge Transport (staff 3, first vehicle van)
+- day 5: first route Ironbridge -> Lakeside: Ironbridge Transport, fare $12.00, freight $1.62
+- day 5: first route Ironbridge -> Harrowfield: Ironbridge Transport, fare $12.00, freight $1.62
+- day 6: transport company operating in Harrowfield: Harrowfield Transport (staff 3, first vehicle van)
+- day 6: transport company operating in Lakeside: Lakeside Transport (staff 3, first vehicle van)
+- day 6: first route Harrowfield -> Ironbridge: Harrowfield Transport, fare $12.00, freight $2.40
+- day 6: first route Harrowfield -> Lakeside: Harrowfield Transport, fare $12.00, freight $2.40
+- day 6: first route Lakeside -> Ironbridge: Lakeside Transport, fare $12.00, freight $2.40
+- day 6: first route Lakeside -> Harrowfield: Lakeside Transport, fare $12.00, freight $2.40
+- day 7: Ironbridge Transport buys a bus ($600.00, fleet 2)
+- day 9: Ironbridge Transport buys a bus ($600.00, fleet 3)
+- day 9: Harrowfield Transport buys a bus ($600.00, fleet 2)
+- day 9: Lakeside Transport buys a bus ($600.00, fleet 2)
+- day 10: Ironbridge Transport buys a bus ($600.00, fleet 4)
+- day 11: Ironbridge Transport buys a bus ($600.00, fleet 5)
+- day 11: Harrowfield Transport buys a bus ($600.00, fleet 3)
+- day 11: Lakeside Transport buys a bus ($600.00, fleet 3)
+- day 12: Ironbridge Transport buys a van ($300.00, fleet 6)
+- day 12: Lakeside Transport buys a bus ($600.00, fleet 4)
+- day 13: Lakeside Transport buys a bus ($600.00, fleet 5)
+- day 16: accommodation premises building in Harrowfield: Harrowfield Inn (sponsor Harrowfield Housing — Rental transferred $500.00 seed capital)
+- day 16: accommodation premises building in Lakeside: Lakeside Inn (sponsor Lakeside General Store transferred $500.00 seed capital)
+- day 17: accommodation premises building in Ironbridge: Ironbridge Inn (sponsor Ironbridge Steel Supply transferred $500.00 seed capital)
+- day 18: accommodation operating in Harrowfield: Harrowfield Inn (staff 5, rooms 20)
+- day 18: accommodation operating in Lakeside: Lakeside Inn (staff 5, rooms 20)
+- day 19: accommodation operating in Ironbridge: Ironbridge Inn (staff 5, rooms 20)

@@ -451,6 +451,13 @@ class ServicesWorld:
         # and demand is exactly the original, so all earlier runs
         # and tests are unchanged.
         d *= getattr(self, "income_factor_by_town", {}).get(town, 1.0)
+        # HOOK (transport layer): visitors raise service demand
+        # in the destination town.  The transport layer sets
+        # visitor_factor_by_town each day from yesterday's
+        # arrivals (1 + min(0.20, arrivals * 0.005)); absent the
+        # hook the factor is 1.0 and demand is exactly the
+        # original, so all earlier runs and tests are unchanged.
+        d *= getattr(self, "visitor_factor_by_town", {}).get(town, 1.0)
         return d
 
     def _power_factor(self, town: str) -> float:
