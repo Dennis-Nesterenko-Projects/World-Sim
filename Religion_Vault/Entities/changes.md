@@ -1,0 +1,28 @@
+# Formations, splits, merges, dissolutions
+
+- Day 1: formed religious in Ironbridge (org_0001): demand 361.8, capacity 1200
+- Day 1: formed cultural in Ironbridge (org_0002): demand 361.8, capacity 960
+- Day 1: formed religious in Lakeside (org_0003): demand 271.3, capacity 900
+- Day 1: formed cultural in Lakeside (org_0004): demand 271.3, capacity 720
+- Day 1: formed religious in Harrowfield (org_0005): demand 180.9, capacity 600
+- Day 1: formed cultural in Harrowfield (org_0006): demand 180.9, capacity 480
+- Day 35: split religious in Harrowfield (org_0007): split from org_0005: 270 members, $1,209.51
+- Day 36: split cultural in Lakeside (org_0008): split from org_0004: 325 members, $1,131.06
+- Day 36: split cultural in Harrowfield (org_0009): split from org_0006: 217 members, $1,104.10
+- Day 37: split religious in Ironbridge (org_0010): split from org_0001: 542 members, $1,458.72
+- Day 37: split cultural in Ironbridge (org_0011): split from org_0002: 434 members, $1,190.99
+- Day 37: split religious in Lakeside (org_0012): split from org_0003: 408 members, $1,345.34
+- Day 57: split religious in Harrowfield (org_0013): split from org_0007: 272 members, $822.23
+- Day 58: split religious in Harrowfield (org_0014): split from org_0005: 272 members, $831.19
+- Day 59: split cultural in Harrowfield (org_0015): split from org_0006: 217 members, $666.39
+- Day 59: split cultural in Lakeside (org_0016): split from org_0008: 325 members, $727.61
+- Day 59: split cultural in Harrowfield (org_0017): split from org_0009: 218 members, $667.39
+- Day 60: formed religious in Southport County New Town 1 (org_0018): demand 20.0, capacity 92
+- Day 60: formed cultural in Southport County New Town 1 (org_0019): demand 20.0, capacity 73
+- Day 60: split cultural in Ironbridge (org_0020): split from org_0002: 432 members, $817.50
+- Day 60: split cultural in Lakeside (org_0021): split from org_0004: 327 members, $750.79
+- Day 60: split religious in Ironbridge (org_0022): split from org_0010: 544 members, $1,213.12
+- Day 60: split cultural in Ironbridge (org_0023): split from org_0011: 435 members, $821.19
+- Day 60: split religious in Lakeside (org_0024): split from org_0012: 408 members, $1,043.01
+- Day 61: split religious in Ironbridge (org_0025): split from org_0001: 544 members, $1,230.95
+- Day 61: split religious in Lakeside (org_0026): split from org_0003: 408 members, $1,056.24
