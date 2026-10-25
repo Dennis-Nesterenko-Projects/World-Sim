@@ -1,0 +1,70 @@
+# Timeline
+
+- Day 17: media formation recorded: Ironbridge print
+- Day 18: settlement enterprise promoted to registry: Southport County New Town 1 General Goods in Southport County New Town 1 (company company_0036, cash $534.95)
+- Day 20: media formation recorded: Ironbridge broadcast
+- Day 22: SCRIPTED RUN SCENARIO (labelled, not an LLM decision): Ironbridge coal potential 300 -> 100/day. No closure is scripted; closures follow from the starvation rule.
+- Day 23: media formation recorded: Ironbridge broadcast
+- Day 26: settlement enterprise promoted to registry: Southport County New Town 1 Transport Link in Southport County New Town 1 (company company_0052, cash $1,158.17)
+- Day 26: media formation recorded: Ironbridge broadcast
+- Day 29: media formation recorded: Ironbridge broadcast
+- Day 32: media formation recorded: Ironbridge broadcast
+- Day 35: media formation recorded: Ironbridge broadcast
+- Day 36: settlement enterprise promoted to registry: Northfield County New Town 2 General Goods in Northfield County New Town 2 (company company_0064, cash $534.95)
+- Day 38: media formation recorded: Ironbridge broadcast
+- Day 41: media formation recorded: Ironbridge broadcast
+- Day 42: settlement enterprise promoted to registry: Southport County New Town 1 General Services in Southport County New Town 1 (company company_0072, cash $534.95)
+- Day 44: settlement enterprise promoted to registry: Northfield County New Town 2 Transport Link in Northfield County New Town 2 (company company_0075, cash $1,158.17)
+- Day 44: media formation recorded: Ironbridge broadcast
+- Day 47: media formation recorded: Ironbridge broadcast
+- Day 50: media formation recorded: Ironbridge broadcast
+- Day 53: media formation recorded: Ironbridge broadcast
+- Day 54: trade-school intake in Ironbridge: Housing_Material — Ironbridge — Skilled Demand cohort 24 (target 24, children 2511)
+- Day 55: media formation recorded: Harrowfield print
+- Day 56: media formation recorded: Ironbridge broadcast
+- Day 58: media formation recorded: Harrowfield broadcast
+- Day 59: trade-school intake in Ironbridge: Lumber — Ironbridge — Skilled Demand cohort 24 (target 24, children 2503)
+- Day 59: media formation recorded: Ironbridge broadcast
+- Day 60: settlement enterprise promoted to registry: Northfield County New Town 2 General Services in Northfield County New Town 2 (company company_0136, cash $534.95)
+- Day 61: trade-school intake in Ironbridge: Metal — Ironbridge — Skilled Demand cohort 24 (target 24, children 2499)
+- Day 61: media formation recorded: Harrowfield broadcast
+- Day 62: media formation recorded: Ironbridge broadcast
+- Day 64: media formation recorded: Harrowfield broadcast
+- Day 65: trade-school intake in Ironbridge: Housing_Material — Ironbridge — Skilled Demand cohort 24 (target 24, children 2492)
+- Day 65: media formation recorded: Ironbridge broadcast
+- Day 65: media formation recorded: Lakeside print
+- Day 67: media formation recorded: Harrowfield broadcast
+- Day 68: media formation recorded: Ironbridge broadcast
+- Day 68: media formation recorded: Lakeside broadcast
+- Day 70: trade-school intake in Ironbridge: Lumber — Ironbridge — Skilled Demand cohort 24 (target 24, children 2483)
+- Day 70: media formation recorded: Harrowfield broadcast
+- Day 71: media formation recorded: Ironbridge broadcast
+- Day 71: media formation recorded: Lakeside broadcast
+- Day 72: trade-school intake in Ironbridge: Metal — Ironbridge — Skilled Demand cohort 24 (target 24, children 2479)
+- Day 73: trade-school intake in Lakeside: Housing_Material — Lakeside — Skilled Demand cohort 18 (target 18, children 1838)
+- Day 73: media formation recorded: Harrowfield broadcast
+- Day 74: media formation recorded: Ironbridge broadcast
+- Day 74: media formation recorded: Lakeside broadcast
+- Day 76: trade-school intake in Ironbridge: Housing_Material — Ironbridge — Skilled Demand cohort 24 (target 24, children 2472)
+- Day 76: media formation recorded: Harrowfield online
+- Day 76: media formation recorded: Ironbridge online
+- Day 76: media formation recorded: Lakeside online
+- Day 79: media formation recorded: Harrowfield online
+- Day 79: media formation recorded: Ironbridge online
+- Day 79: media formation recorded: Lakeside online
+- Day 81: trade-school intake in Ironbridge: Lumber — Ironbridge — Skilled Demand cohort 24 (target 24, children 2463)
+- Day 82: trade-school intake in Lakeside: Lumber — Lakeside — Skilled Demand cohort 18 (target 18, children 1822)
+- Day 82: media formation recorded: Harrowfield online
+- Day 82: media formation recorded: Ironbridge online
+- Day 82: media formation recorded: Lakeside online
+- Day 83: trade-school intake in Ironbridge: Metal — Ironbridge — Skilled Demand cohort 24 (target 24, children 2460)
+- Day 83: trade-school intake in Lakeside: Tools — Lakeside — Skilled Demand cohort 18 (target 18, children 1820)
+- Day 84: trade-school intake in Lakeside: Housing_Material — Lakeside — Skilled Demand cohort 18 (target 18, children 1818)
+- Day 85: media formation recorded: Harrowfield online
+- Day 85: media formation recorded: Ironbridge online
+- Day 85: media formation recorded: Lakeside online
+- Day 86: trade-school intake in Ironbridge: Cloth — Ironbridge — Skilled Demand cohort 24 (target 24, children 2455)
+- Day 87: trade-school intake in Ironbridge: Housing_Material — Ironbridge — Skilled Demand cohort 24 (target 24, children 2453)
+- Day 88: media formation recorded: Harrowfield online
+- Day 88: media formation recorded: Ironbridge online
+- Day 88: media formation recorded: Lakeside online

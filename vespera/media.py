@@ -345,9 +345,28 @@ class MediaWorld:
 
     # -- formation ------------------------------------------------------
     def _try_form(self, town: str) -> None:
-        if self._media_for_town(town) is not None:
-            return
-        if any(m.town == town and m.status == "building" for m in self.companies):
+        # WIRING HOOK (vespera/wiring.py): when allow_medium_upgrade
+        # is set, a town whose existing outlet uses an inferior
+        # medium may form a second outlet in the better medium the
+        # town's technology now allows (print -> broadcast once a
+        # telecom operates, broadcast -> online once broadband
+        # unlocks).  Default (flag absent/False) is exactly the old
+        # behaviour: one outlet per town, so earlier runs and
+        # tests are unchanged.
+        _rank = {"print": 0, "broadcast": 1, "online": 2}
+        _existing = self._media_for_town(town)
+        if _existing is not None:
+            if not getattr(self, "allow_medium_upgrade", False):
+                return
+            _new_medium = self._medium_for_town(town)
+            if _rank.get(_new_medium, 0) <= _rank.get(_existing.medium, 0):
+                return
+            if any(m.town == town and m.status == "building"
+                   and _rank.get(m.medium, 0) >= _rank.get(_new_medium, 0)
+                   for m in self.companies):
+                return
+        elif any(m.town == town and m.status == "building"
+                 for m in self.companies):
             return
         ops_here = sum(1 for e in self.cw.operations.values() if e.town == town)
         if ops_here < MEDIA_UNMET_OPS_MIN:

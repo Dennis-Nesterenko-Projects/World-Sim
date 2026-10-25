@@ -728,7 +728,19 @@ class TradesWorld:
             if wage > 0:
                 self.gov.governments[f"town_{town.lower()}"].add_spending(wage)
             if school.cohort_size <= 0:
-                intake = min(TRADE_COHORT_SIZE, max(0.0, led.non_labour_population))
+                # WIRING HOOK (vespera/wiring.py): when the wiring
+                # layer sets school_intake_target_by_town, intake is
+                # capped by that town's demand-driven target instead
+                # of the flat TRADE_COHORT_SIZE.  Default (no target
+                # set) is exactly the old behaviour.  Intake is
+                # still drawn from non_labour_population through
+                # the existing led.students path, so students are
+                # counted once — the child cohort is a demand
+                # index, never a second subtraction.
+                _target = getattr(
+                    self, "school_intake_target_by_town", {}).get(
+                    town, TRADE_COHORT_SIZE)
+                intake = min(_target, max(0.0, led.non_labour_population))
                 if intake > 0:
                     led.students += intake
                     school.students = intake
