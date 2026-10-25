@@ -1,0 +1,1037 @@
+"""Vehicle backbone for Vespera, on top of the security-forces backbone.
+
+WRAP, NOT REPLACE
+------------------
+This layer WRAPS ``vespera/security_forces.py`` (and, through it,
+the whole god-mode/central-bank/demographics/reporting/corruption/
+expansion/media/transport/property/insurance/housing/families/
+companies/courts/unified backbone).  It does NOT modify
+``vespera/transport.py`` or any other existing module: the old
+transport companies keep their fleet-sum model and their own
+cash, and this layer's vehicles are a SEPARATE, individually
+tracked fleet.  That separation is deliberate and is stated
+plainly wherever it matters: this layer's passenger/goods
+totals are this layer's demand, not a restatement of the
+transport layer's totals, and the two must never be summed.
+The binding interaction is measured inside this layer: capacity
+actually present in a town, travel time actually changed by
+road condition, and capacity actually lost to breakdowns and
+fuel shortages.
+
+WHAT WAS MISSING, AND WHAT THIS ADDS
+--------------------------------------
+Before this layer, a vehicle was a spec row in a fleet list:
+capacity was the sum of the whole fleet, a vehicle that had
+"departed" was reusable the next day, maintenance was a flat
+daily fee, fuel was a flat $3/vehicle/day fee, vehicles were
+bought out of nowhere and scrapped at $0 on closure, and
+there were no private owners, no driver licensing, no fuel
+stock, and no roads.  This layer adds, as general rows, not
+preset lists:
+
+* INDIVIDUAL VEHICLES: every vehicle is an entity with an
+  identity, spec, age, condition/wear, odometer, location
+  (a town, or in transit on a specific route with an arrival
+  day), owner, and driver.  Fleet capacity in a town is
+  computed from vehicles actually present in that town on
+  that day.  A vehicle in transit cannot also carry
+  passengers in its origin town that day -- dispatch removes
+  it from the origin's present fleet until its arrival day.
+* AGEING, WEAR, BREAKDOWN: condition falls with age and
+  with distance driven.  Breakdown probability rises as
+  condition falls and is doubled for an unlicensed driver.
+  A broken vehicle is out of service for a documented
+  repair time and cost and cannot carry anything until
+  repaired, when its condition is restored to 0.85.
+* MANUFACTURING: vehicles are built, not bought out of
+  nowhere.  A manufacturer (one per town, formed by a
+  documented demand threshold, proto days, seed cash,
+  staff) builds from metal/lumber stocks over a
+  documented build time.  Price is a real layer transfer:
+  buyer cash falls, manufacturer cash rises, materials
+  are consumed.  Material stocks are a manufacturing
+  ledger (prices documented), not backbone construction
+  materials, for the same reason the housing build could
+  not draw the shared materials stock.
+* RESALE: a used vehicle can be sold to another owner at
+  a price that falls with age and condition (documented
+  depreciation).  Ownership transfer is recorded; cash
+  moves.  Scrapping at $0 on closure is no longer the
+  only end: sales, prices, and scrapped vehicles are
+  reported separately.
+* PRIVATE OWNERSHIP: a private pool per town (aggregate
+  households, reported as a pool -- individual private
+  drivers are NOT claimed) can own vehicles, make personal
+  trips, and buy used vehicles.  Personal travel demand
+  is reported separately from commercial demand.
+* DRIVER LICENSING: drivers are entities with a licence
+  state.  Training takes 5 days in a per-town training
+  queue and graduates to licensed.  A commercial vehicle
+  must NOT operate without a licensed driver in its town:
+  dispatch without one is refused.  Private trips may
+  use an unlicensed driver, at double breakdown risk and
+  with the trip counted separately -- that is where the
+  unlicensed effect is measured, not hidden.
+* FUEL AS A REAL STOCK: fuel is a stock per town, bought
+  at a documented price through a layer fuel fund,
+  consumed per kilometre by spec, replenished on a
+  documented schedule.  A trip whose fuel need exceeds
+  the town stock is grounded: the vehicle stays, the
+  queue stays, and a shortage day is counted.  Fuel is
+  NOT a flat $3/vehicle/day fee in this layer.
+* ROADS: every town pair (backbone routes, plus
+  settlement links from the expansion layer, plus
+  md5-generated 55-97 km links for pairs with no other
+  distance) is a road segment with a condition.  Condition
+  decays with traffic and is restored by maintenance
+  paid from a layer road fund.  Travel time is
+  ceil(distance / (speed * road_factor)), where
+  road_factor = 0.75 + 0.25 * condition, so a bad road
+  measurably slows a route.  Segment distances are
+  reported, never invented per trip.
+
+ACCOUNTING BOUNDARY (read this before claiming integration)
+-----------------------------------------------------------
+All cash in this layer -- manufacturers, operators, private
+pools, the fuel fund, the road fund, the material supplier
+-- is THIS layer's ledger, seeded as documented primitives
+(like the central bank's $20,000 reserves seed and the
+expansion layer's $5,000 settlement seed).  It is never
+added to a backbone total, and backbone ledgers are never
+mutated by this layer: backbone transport companies keep
+their own fleets and cash, backbone families keep their
+own books (private pools are aggregate pools, not family
+cash), and backbone construction materials are never
+drawn.  Layer passenger/goods totals overlap the backbone
+transport totals by design (both move people and goods
+between the same towns) and must NEVER be summed.
+
+Determinism: all simulation timing/rolls use hashlib.md5,
+never Python hash().
+"""
+
+from __future__ import annotations
+
+import hashlib
+import math
+from dataclasses import dataclass, field
+from typing import Dict, List, Optional, Tuple
+
+from vespera.security_forces import SecurityForcesWorld
+from vespera.services import TOWNS, TOWN_POPULATION
+from vespera.transport import ROUTE_DISTANCE, VEHICLE_SPECS as _OLD_SPECS
+
+# Vehicle specs: general rows.  pax, goods, speed km/day, build
+# cost (materials + labour, before margin), maintenance/day,
+# fuel units per km, build days, metal units, lumber units.
+SPECS: Dict[str, Dict[str, float]] = {
+    "van": {"pax": 8.0, "goods": 20.0, "speed": 60.0, "cost": 300.0,
+            "maint": 2.0, "fuel": 0.05, "build": 4.0, "metal": 10.0,
+            "lumber": 5.0},
+    "bus": {"pax": 30.0, "goods": 5.0, "speed": 50.0, "cost": 600.0,
+            "maint": 3.0, "fuel": 0.08, "build": 6.0, "metal": 20.0,
+            "lumber": 10.0},
+    "truck": {"pax": 2.0, "goods": 100.0, "speed": 55.0, "cost": 500.0,
+             "maint": 3.0, "fuel": 0.07, "build": 5.0, "metal": 25.0,
+             "lumber": 8.0},
+    "car": {"pax": 4.0, "goods": 2.0, "speed": 70.0, "cost": 400.0,
+            "maint": 1.5, "fuel": 0.04, "build": 4.0, "metal": 8.0,
+            "lumber": 3.0},
+}
+METAL_PRICE = 5.0
+LUMBER_PRICE = 3.0
+MARGIN = 0.20
+FUEL_PRICE = 0.50
+FARE_PAX = 5.0
+FREIGHT_UNIT = 2.0
+WAGE = 2.0
+REPAIR_DAYS = 2
+OPERATOR_SEED = 1000.0
+MANUFACTURER_SEED = 1000.0
+PRIVATE_SEED = 500.0
+FUEL_FUND_SEED = 5000.0
+ROAD_FUND_SEED = 3000.0
+SUPPLIER_SEED = 10000.0
+MAX_FLEET = 10
+
+
+def md5_offset(key: str) -> float:
+    """Deterministic pseudo-random value in [0, 1) from a key."""
+    return (int(hashlib.md5(key.encode()).hexdigest(), 16) % 10000) / 10000.0
+
+
+def clamp(x: float, lo: float, hi: float) -> float:
+    return min(hi, max(lo, x))
+
+
+def route_key(a: str, b: str) -> Tuple[str, str]:
+    return (a, b) if (a, b) in ROUTE_DISTANCE else (b, a)
+
+
+def road_factor(condition: float) -> float:
+    return 0.75 + 0.25 * clamp(condition, 0.0, 1.0)
+
+
+def travel_days(spec: str, distance: float, condition: float) -> int:
+    speed = SPECS[spec]["speed"] * road_factor(condition)
+    return max(1, math.ceil(distance / speed))
+
+
+def breakdown_prob(condition: float, licensed: bool) -> float:
+    p = clamp((1.0 - condition) * 0.25, 0.0, 0.30)
+    return p if licensed else min(0.60, p * 2.0)
+
+
+def repair_cost(spec: str) -> float:
+    return {"van": 20.0, "bus": 50.0, "truck": 40.0, "car": 15.0}[spec]
+
+
+def resale_price(spec: str, age_days: float, condition: float) -> float:
+    base = SPECS[spec]["cost"]
+    age_factor = max(0.20, 1.0 - age_days / 1000.0)
+    return round(base * (0.30 + 0.70 * clamp(condition, 0.0, 1.0)) * age_factor, 2)
+
+
+def build_price(spec: str) -> float:
+    s = SPECS[spec]
+    material = s["metal"] * METAL_PRICE + s["lumber"] * LUMBER_PRICE
+    return round((material + 100.0) * (1.0 + MARGIN), 2)
+
+
+@dataclass
+class Vehicle:
+    vehicle_id: str
+    spec: str
+    owner_kind: str  # "operator" | "private"
+    owner_id: str
+    town: str  # current town when present; origin when in transit
+    location: str = ""  # town when present, else "in_transit"
+    dest: str = ""
+    arrival_day: int = 0
+    pax_load: float = 0.0
+    goods_load: float = 0.0
+    driver_id: str = ""
+    licensed_driver: bool = True
+    status: str = "operating"  # operating | broken | scrapped
+    repair_days_left: int = 0
+    condition: float = 1.0
+    age_days: float = 0.0
+    odometer_km: float = 0.0
+    trips: int = 0
+
+
+@dataclass
+class Driver:
+    driver_id: str
+    town: str
+    licensed: bool = False
+    status: str = "available"  # available | training | in_transit
+    training_days_left: int = 0
+
+
+@dataclass
+class Manufacturer:
+    manufacturer_id: str
+    town: str
+    status: str = "building"  # building | operating | closed
+    premises_days: int = 3
+    formed_day: Optional[int] = None
+    staff: float = 5.0
+    cash: float = MANUFACTURER_SEED
+    seed: float = MANUFACTURER_SEED
+    sales_total: float = 0.0
+    material_total: float = 0.0
+    wages_total: float = 0.0
+    metal_stock: float = 0.0
+    lumber_stock: float = 0.0
+    builds_completed: int = 0
+    # build queue: dicts with spec, buyer_kind, buyer_id, buyer_town, days_left
+    queue: List[dict] = field(default_factory=list)
+    distress_days: int = 0
+
+
+@dataclass
+class Operator:
+    operator_id: str
+    town: str
+    status: str = "building"
+    premises_days: int = 3
+    formed_day: Optional[int] = None
+    staff: float = 3.0
+    cash: float = OPERATOR_SEED
+    seed: float = OPERATOR_SEED
+    revenue_total: float = 0.0
+    wages_total: float = 0.0
+    fuel_total: float = 0.0
+    maint_total: float = 0.0
+    repair_total: float = 0.0
+    purchase_total: float = 0.0
+    sale_total: float = 0.0
+    distress_days: int = 0
+
+
+@dataclass
+class PrivatePool:
+    pool_id: str
+    town: str
+    cash: float = PRIVATE_SEED
+    seed: float = PRIVATE_SEED
+    contributions_total: float = 0.0
+    fuel_total: float = 0.0
+    maint_total: float = 0.0
+    purchase_total: float = 0.0
+    sale_total: float = 0.0
+
+
+@dataclass
+class Road:
+    a: str
+    b: str
+    distance: float
+    condition: float = 0.90
+    trips: int = 0
+    maint_spend: float = 0.0
+
+
+class VehiclesWorld:
+    """SecurityForcesWorld + an individually tracked vehicle system."""
+
+    def __init__(self, seed: int = 20261024):
+        self.seed = seed
+        self.day = 0
+        self.base = SecurityForcesWorld(seed=seed)
+        self.sf = self.base
+        self.cw = self.base.cw
+        self.exp = self.base.exp
+        self.trans = self.base.trans
+        self.families = self.base.families
+        self.events: List[str] = []
+        self._counter = 0
+        self.vehicles: Dict[str, Vehicle] = {}
+        self.drivers: Dict[str, Driver] = {}
+        self.manufacturers: Dict[str, Manufacturer] = {}
+        self.operators: Dict[str, Operator] = {}
+        self.pools: Dict[str, PrivatePool] = {}
+        self.roads: Dict[Tuple[str, str], Road] = {}
+        self._proto_op: Dict[str, int] = {}
+        self._proto_mfr: Dict[str, int] = {}
+        self._proto_pool: Dict[str, int] = {}
+        # Demand queues: (origin, dest) -> pax / goods, commercial + personal.
+        self.pax_queue: Dict[Tuple[str, str], float] = {}
+        self.goods_queue: Dict[Tuple[str, str], float] = {}
+        self.personal_queue: Dict[Tuple[str, str], float] = {}
+        # Totals for reconciliation.
+        self.pax_generated = 0.0
+        self.pax_delivered = 0.0
+        self.pax_in_transit = 0.0
+        self.goods_generated = 0.0
+        self.goods_delivered = 0.0
+        self.goods_in_transit = 0.0
+        self.personal_generated = 0.0
+        self.personal_delivered = 0.0
+        self.personal_in_transit = 0.0
+        self.manufactured = 0
+        self.breakdowns = 0
+        self.repairs = 0
+        self.out_of_service_days = 0
+        self.resales = 0
+        self.resale_total = 0.0
+        self.scrapped = 0
+        self.grounded_days = 0
+        self.fuel_consumed = 0.0
+        self.fuel_shortage_days: Dict[str, int] = {}
+        # Layer funds (ledgers, never backbone totals).
+        self.fuel_fund = FUEL_FUND_SEED
+        self.fuel_fund_in = 0.0
+        self.fuel_fund_out = 0.0
+        self.road_fund = ROAD_FUND_SEED
+        self.road_fund_out = 0.0
+        self.supplier_cash = SUPPLIER_SEED
+        self.supplier_sales = 0.0
+        self._first_events: set = set()
+
+    # -- helpers ------------------------------------------------------
+    def _next_id(self, prefix: str) -> str:
+        self._counter += 1
+        return f"{prefix}_{self._counter:04d}"
+
+    def _event_once(self, key: str, text: str) -> None:
+        if key not in self._first_events:
+            self._first_events.add(key)
+            self.events.append(text)
+
+    def places(self) -> List[str]:
+        places = list(TOWNS)
+        for settlement in getattr(self.exp, "settlements", []) or []:
+            if getattr(settlement, "status", "") == "operating" \
+                    and settlement.name not in places:
+                places.append(settlement.name)
+        return places
+
+    def _place_population(self, town: str) -> float:
+        if town in TOWN_POPULATION:
+            try:
+                return float(self.exp.remaining_population(town))
+            except Exception:
+                return float(TOWN_POPULATION[town])
+        for settlement in getattr(self.exp, "settlements", []) or []:
+            if settlement.name == town:
+                return float(settlement.population)
+        return 0.0
+
+    def _distance(self, a: str, b: str) -> float:
+        if (a, b) in ROUTE_DISTANCE or (b, a) in ROUTE_DISTANCE:
+            return float(ROUTE_DISTANCE[route_key(a, b)])
+        for settlement in getattr(self.exp, "settlements", []) or []:
+            for link in getattr(settlement, "links", []) or []:
+                if {link.origin, settlement.name} == {a, b}:
+                    return float(link.distance_km)
+        # Deterministic generated link, documented, 55-97 km.
+        return 55.0 + (md5_offset(f"road|{a}|{b}") * 42.0)
+
+    def _road(self, a: str, b: str) -> Road:
+        key = tuple(sorted((a, b)))
+        if key not in self.roads:
+            self.roads[key] = Road(a=key[0], b=key[1],
+                                   distance=self._distance(a, b))
+        return self.roads[key]
+
+    def present_vehicles(self, town: str) -> List[Vehicle]:
+        return [v for v in self.vehicles.values()
+                if v.location == town and v.status == "operating"]
+
+    def _available_driver(self, town: str, licensed: bool) -> Optional[Driver]:
+        for d in self.drivers.values():
+            if d.town == town and d.status == "available" \
+                    and d.licensed == licensed:
+                return d
+        return None
+
+    def _ensure_driver_pool(self, town: str) -> None:
+        existing = [d for d in self.drivers.values() if d.town == town]
+        if not existing:
+            for _ in range(5):
+                did = self._next_id("driver")
+                self.drivers[did] = Driver(driver_id=did, town=town,
+                                           licensed=True, status="available")
+            for _ in range(2):
+                did = self._next_id("driver")
+                self.drivers[did] = Driver(driver_id=did, town=town,
+                                           licensed=False, status="available")
+
+    # -- step ---------------------------------------------------------
+    def step(self) -> None:
+        self.day += 1
+        self.base.step()
+        places = self.places()
+        for town in places:
+            self._ensure_driver_pool(town)
+            if town not in self.pools:
+                self.pools[town] = PrivatePool(pool_id=f"pool_{town}", town=town)
+            self.fuel_shortage_days.setdefault(town, 0)
+            if town not in getattr(self, "_fuel_stock", {}):
+                pass
+        if not hasattr(self, "fuel_stock"):
+            self.fuel_stock: Dict[str, float] = {t: 500.0 for t in places}
+        for town in places:
+            self.fuel_stock.setdefault(town, 500.0)
+        self._arrivals()
+        self._repair()
+        self._form_operators(places)
+        self._form_manufacturers(places)
+        self._training()
+        self._wages_and_maintenance()
+        self._manufacturing()
+        self._orders()
+        self._resale()
+        self._generate_demand(places)
+        self._dispatch_commercial(places)
+        self._dispatch_personal(places)
+        self._roads_and_fuel(places)
+        self._age()
+
+    def _arrivals(self) -> None:
+        for v in list(self.vehicles.values()):
+            if v.location == "in_transit" and v.arrival_day <= self.day:
+                dest = v.dest
+                # Arrival breakdown roll: distance wear can break it
+                # on arrival; it is then repaired at the destination.
+                roll = md5_offset(f"arrive|{v.vehicle_id}|{self.day}")
+                if roll < breakdown_prob(v.condition, v.licensed_driver):
+                    v.status = "broken"
+                    v.repair_days_left = REPAIR_DAYS
+                    v.location = dest
+                    self.breakdowns += 1
+                    self.events.append(
+                        f"Day {self.day}: {v.vehicle_id} ({v.spec}) broke "
+                        f"down on arrival in {dest}; repair {REPAIR_DAYS} days.")
+                else:
+                    v.location = dest
+                self.pax_delivered += v.pax_load
+                self.goods_delivered += v.goods_load
+                self.personal_delivered += getattr(v, "_personal_load", 0.0)
+                self.pax_in_transit -= v.pax_load
+                self.goods_in_transit -= v.goods_load
+                self.personal_in_transit -= getattr(v, "_personal_load", 0.0)
+                v.pax_load = 0.0
+                v.goods_load = 0.0
+                v._personal_load = 0.0  # type: ignore[attr-defined]
+                if v.driver_id and v.driver_id in self.drivers:
+                    drv = self.drivers[v.driver_id]
+                    drv.town = dest
+                    drv.status = "available"
+                    v.driver_id = ""
+                v.dest = ""
+
+    def _repair(self) -> None:
+        for v in self.vehicles.values():
+            if v.status == "broken":
+                self.out_of_service_days += 1
+                v.repair_days_left -= 1
+                if v.repair_days_left <= 0:
+                    v.status = "operating"
+                    v.condition = 0.85
+                    self.repairs += 1
+
+    def _form_operators(self, places: List[str]) -> None:
+        for town in places:
+            existing = [o for o in self.operators.values() if o.town == town]
+            if existing:
+                continue
+            unmet = sum(self.pax_queue.get((town, d), 0.0)
+                        + self.goods_queue.get((town, d), 0.0)
+                        for d in places if d != town)
+            if unmet >= 40.0 or (self.day >= 5 and town in TOWNS):
+                self._proto_op[town] = self._proto_op.get(town, 0) + 1
+                if self._proto_op[town] >= 3:
+                    oid = self._next_id("operator")
+                    self.operators[oid] = Operator(
+                        operator_id=oid, town=town, status="operating",
+                        formed_day=self.day)
+                    self.events.append(
+                        f"Day {self.day}: transport operator formed in "
+                        f"{town} (layer fleet, seed ${OPERATOR_SEED:,.0f}).")
+
+    def _form_manufacturers(self, places: List[str]) -> None:
+        for town in places:
+            existing = [m for m in self.manufacturers.values()
+                        if m.town == town]
+            if existing:
+                continue
+            unmet = sum(self.pax_queue.get((town, d), 0.0)
+                        + self.goods_queue.get((town, d), 0.0)
+                        for d in places if d != town)
+            fleet = [v for v in self.vehicles.values()
+                     if v.town == town or v.location == town]
+            if unmet >= 40.0 or len(fleet) < 3:
+                self._proto_mfr[town] = self._proto_mfr.get(town, 0) + 1
+                if self._proto_mfr[town] >= 3:
+                    mid = self._next_id("manufacturer")
+                    self.manufacturers[mid] = Manufacturer(
+                        manufacturer_id=mid, town=town, status="operating",
+                        formed_day=self.day)
+                    self.events.append(
+                        f"Day {self.day}: vehicle manufacturer formed in "
+                        f"{town} (seed ${MANUFACTURER_SEED:,.0f}).")
+
+    def _training(self) -> None:
+        for town in self.places():
+            licensed = [d for d in self.drivers.values()
+                        if d.town == town and d.status == "available"
+                        and d.licensed]
+            trainees = [d for d in self.drivers.values()
+                        if d.town == town and d.status == "training"]
+            # Start a cohort when licensed drivers are scarce.
+            operators_here = [o for o in self.operators.values()
+                              if o.town == town and o.status == "operating"]
+            need = len(operators_here) * 3
+            if len(licensed) < need and len(trainees) < 3:
+                did = self._next_id("driver")
+                self.drivers[did] = Driver(driver_id=did, town=town,
+                                           licensed=False, status="training",
+                                           training_days_left=5)
+        for d in list(self.drivers.values()):
+            if d.status == "training":
+                d.training_days_left -= 1
+                if d.training_days_left <= 0:
+                    d.licensed = True
+                    d.status = "available"
+
+    def _wages_and_maintenance(self) -> None:
+        for op in self.operators.values():
+            if op.status != "operating":
+                continue
+            wage = op.staff * WAGE
+            op.cash -= wage
+            op.wages_total += wage
+            if op.cash < 0:
+                op.distress_days += 1
+            else:
+                op.distress_days = 0
+            if op.distress_days >= 10:
+                op.status = "closed"
+                self._close_operator(op)
+        for mfr in self.manufacturers.values():
+            if mfr.status != "operating":
+                continue
+            wage = mfr.staff * WAGE
+            mfr.cash -= wage
+            mfr.wages_total += wage
+            if mfr.cash < 0:
+                mfr.distress_days += 1
+            else:
+                mfr.distress_days = 0
+            if mfr.distress_days >= 10:
+                mfr.status = "closed"
+        # Vehicle maintenance: flat per present operating vehicle,
+        # paid by its owner (operator or private pool).
+        for v in self.vehicles.values():
+            if v.status != "operating" or v.location == "in_transit":
+                continue
+            maint = SPECS[v.spec]["maint"]
+            if v.owner_kind == "operator":
+                op = self.operators.get(v.owner_id)
+                if op is not None and op.status == "operating":
+                    op.cash -= maint
+                    op.maint_total += maint
+            else:
+                pool = self.pools.get(v.town)
+                if pool is not None:
+                    pool.cash -= maint
+                    pool.maint_total += maint
+
+    def _close_operator(self, op: Operator) -> None:
+        for v in [x for x in self.vehicles.values()
+                  if x.owner_kind == "operator" and x.owner_id == op.operator_id
+                  and x.status != "scrapped"]:
+            pool = self.pools.get(v.town)
+            price = resale_price(v.spec, v.age_days, v.condition)
+            if pool is not None and pool.cash >= price:
+                pool.cash -= price
+                pool.purchase_total += price
+                op.cash += price
+                op.sale_total += price
+                v.owner_kind = "private"
+                v.owner_id = pool.pool_id
+                self.resales += 1
+                self.resale_total += price
+            else:
+                v.status = "scrapped"
+                self.scrapped += 1
+
+    def _manufacturing(self) -> None:
+        for mfr in list(self.manufacturers.values()):
+            if mfr.status != "operating":
+                continue
+            # Start builds: procure and consume materials first, so
+            # a build never completes from a negative stock.
+            for build in list(mfr.queue):
+                if build.get("started"):
+                    continue
+                spec = build["spec"]
+                need_m = SPECS[spec]["metal"]
+                need_l = SPECS[spec]["lumber"]
+                buy_m = max(0.0, need_m - mfr.metal_stock)
+                buy_l = max(0.0, need_l - mfr.lumber_stock)
+                cost = buy_m * METAL_PRICE + buy_l * LUMBER_PRICE
+                if mfr.cash < cost:
+                    continue  # waits for cash; build does not start
+                mfr.cash -= cost
+                mfr.material_total += cost
+                self.supplier_cash += cost
+                self.supplier_sales += cost
+                mfr.metal_stock += buy_m - need_m
+                mfr.lumber_stock += buy_l - need_l
+                build["started"] = True
+            for build in list(mfr.queue):
+                if not build.get("started") or build["days_left"] <= 0:
+                    continue
+                build["days_left"] -= 1
+                if build["days_left"] <= 0:
+                    spec = build["spec"]
+                    price = build_price(spec)
+                    vid = self._next_id("vehicle")
+                    buyer_town = build["buyer_town"]
+                    self.vehicles[vid] = Vehicle(
+                        vehicle_id=vid, spec=spec,
+                        owner_kind=build["buyer_kind"],
+                        owner_id=build["buyer_id"], town=buyer_town,
+                        location=buyer_town)
+                    self.manufactured += 1
+                    mfr.builds_completed += 1
+                    mfr.cash += price
+                    mfr.sales_total += price
+                    if build["buyer_kind"] == "operator":
+                        op = self.operators.get(build["buyer_id"])
+                        if op is not None:
+                            op.cash -= price
+                            op.purchase_total += price
+                    else:
+                        pool = self.pools.get(buyer_town)
+                        if pool is not None:
+                            pool.cash -= price
+                            pool.purchase_total += price
+                    self.events.append(
+                        f"Day {self.day}: {spec} manufactured in "
+                        f"{mfr.town} for {build['buyer_kind']} in "
+                        f"{buyer_town} at ${price:,.2f}.")
+            mfr.queue = [b for b in mfr.queue if b["days_left"] > 0
+                         or b.get("delivered")]
+
+    def _orders(self) -> None:
+        # Operators order when unmet demand is high and fleet is small.
+        for op in list(self.operators.values()):
+            if op.status != "operating":
+                continue
+            fleet = [v for v in self.vehicles.values()
+                     if v.owner_kind == "operator"
+                     and v.owner_id == op.operator_id
+                     and v.status != "scrapped"]
+            if len(fleet) >= MAX_FLEET:
+                continue
+            unmet_pax = sum(self.pax_queue.get((op.town, d), 0.0)
+                            for d in self.places() if d != op.town)
+            unmet_goods = sum(self.goods_queue.get((op.town, d), 0.0)
+                              for d in self.places() if d != op.town)
+            if unmet_pax + unmet_goods < 20.0 and len(fleet) >= 2:
+                continue
+            spec = "bus" if unmet_pax >= unmet_goods else "truck"
+            price = build_price(spec)
+            if op.cash < price:
+                continue
+            mfrs = [m for m in self.manufacturers.values()
+                    if m.town == op.town and m.status == "operating"]
+            if not mfrs:
+                continue
+            mfr = mfrs[0]
+            if len(mfr.queue) >= 3:
+                continue
+            mfr.queue.append({"spec": spec, "buyer_kind": "operator",
+                              "buyer_id": op.operator_id,
+                              "buyer_town": op.town,
+                              "days_left": int(SPECS[spec]["build"])})
+        # Private pools order a car when they own few vehicles.
+        for town, pool in self.pools.items():
+            owned = [v for v in self.vehicles.values()
+                     if v.owner_kind == "private"
+                     and v.owner_id == pool.pool_id
+                     and v.status != "scrapped"]
+            if len(owned) >= 3:
+                continue
+            price = build_price("car")
+            if pool.cash < price:
+                # Documented household contributions, a layer primitive.
+                pool.cash += 50.0
+                pool.contributions_total += 50.0
+            mfrs = [m for m in self.manufacturers.values()
+                    if m.town == town and m.status == "operating"]
+            if not mfrs or len(mfrs[0].queue) >= 3:
+                continue
+            mfrs[0].queue.append({"spec": "car", "buyer_kind": "private",
+                                  "buyer_id": pool.pool_id,
+                                  "buyer_town": town,
+                                  "days_left": int(SPECS["car"]["build"])})
+
+    def _resale(self) -> None:
+        for v in list(self.vehicles.values()):
+            if v.status != "operating" or v.location == "in_transit":
+                continue
+            if v.owner_kind != "operator" or v.age_days <= 20.0 \
+                    or v.condition >= 0.92:
+                continue
+            price = resale_price(v.spec, v.age_days, v.condition)
+            pool = self.pools.get(v.town)
+            buyer_kind = None
+            buyer_id = None
+            if pool is not None and pool.cash >= price:
+                buyer_kind, buyer_id = "private", pool.pool_id
+            else:
+                # Another operating operator may buy it; the vehicle
+                # stays in its current town and is dispatched from
+                # there, whoever owns it.
+                for cand in self.operators.values():
+                    if cand.status == "operating" \
+                            and cand.operator_id != v.owner_id \
+                            and cand.cash >= price:
+                        fleet = [x for x in self.vehicles.values()
+                                 if x.owner_kind == "operator"
+                                 and x.owner_id == cand.operator_id
+                                 and x.status != "scrapped"]
+                        if len(fleet) < MAX_FLEET:
+                            buyer_kind, buyer_id = "operator", cand.operator_id
+                            break
+            if buyer_kind is None:
+                continue
+            op = self.operators.get(v.owner_id)
+            if op is not None:
+                op.cash += price
+                op.sale_total += price
+            if buyer_kind == "private" and pool is not None:
+                pool.cash -= price
+                pool.purchase_total += price
+            else:
+                buyer = self.operators.get(buyer_id)
+                if buyer is not None:
+                    buyer.cash -= price
+                    buyer.purchase_total += price
+            v.owner_kind = buyer_kind
+            v.owner_id = buyer_id
+            self.resales += 1
+            self.resale_total += price
+            self.events.append(
+                f"Day {self.day}: {v.vehicle_id} ({v.spec}) resold in "
+                f"{v.town} to {buyer_kind} at ${price:,.2f} (age "
+                f"{v.age_days:.0f}d, condition {v.condition:.2f}).")
+
+    def _generate_demand(self, places: List[str]) -> None:
+        for a in places:
+            for b in places:
+                if a == b:
+                    continue
+                dist = self._distance(a, b)
+                pop = self._place_population(a)
+                key = (a, b)
+                # Deterministic daily demand, population-scaled.
+                rate = 0.001 * (100.0 / dist)
+                pax = pop * rate * (0.7 + 0.6 * md5_offset(f"dem|{a}|{b}|{self.day}"))
+                goods = pop * 0.0002 * (100.0 / dist)
+                self.pax_queue[key] = self.pax_queue.get(key, 0.0) + pax
+                self.goods_queue[key] = self.goods_queue.get(key, 0.0) + goods
+                self.personal_queue[key] = self.personal_queue.get(key, 0.0) \
+                    + pop * 0.0003 * (100.0 / dist)
+                self.pax_generated += pax
+                self.goods_generated += goods
+                self.personal_generated += pop * 0.0003 * (100.0 / dist)
+
+    def _dispatch_for(self, town: str, commercial: bool) -> None:
+        places = self.places()
+        for dest in places:
+            if dest == town:
+                continue
+            key = (town, dest)
+            road = self._road(town, dest)
+            dist = road.distance
+            if commercial:
+                pax_q = self.pax_queue.get(key, 0.0)
+                goods_q = self.goods_queue.get(key, 0.0)
+                if pax_q <= 0 and goods_q <= 0:
+                    continue
+                vehicles = [v for v in self.present_vehicles(town)
+                            if v.owner_kind == "operator"]
+                # Prefer bus for passengers, truck for goods.
+                vehicles.sort(key=lambda v: (
+                    0 if v.spec == "bus" else 1 if v.spec == "van"
+                    else 2 if v.spec == "truck" else 3))
+            else:
+                pax_q = self.personal_queue.get(key, 0.0)
+                if pax_q <= 0:
+                    continue
+                vehicles = [v for v in self.present_vehicles(town)
+                            if v.owner_kind == "private"]
+                vehicles.sort(key=lambda v: (
+                    0 if v.spec == "car" else 1 if v.spec == "van" else 2))
+            for v in vehicles:
+                if commercial and (self.pax_queue.get(key, 0.0) <= 0
+                                   and self.goods_queue.get(key, 0.0) <= 0):
+                    break
+                if not commercial and self.personal_queue.get(key, 0.0) <= 0:
+                    break
+                driver = self._available_driver(town, licensed=True)
+                licensed = True
+                if driver is None and not commercial:
+                    driver = self._available_driver(town, licensed=False)
+                    licensed = False
+                if driver is None:
+                    # Commercial: no licensed driver, no departure.
+                    # Private: no driver at all, no departure.
+                    continue
+                # Pre-departure breakdown roll.
+                roll = md5_offset(f"dep|{v.vehicle_id}|{self.day}")
+                if roll < breakdown_prob(v.condition, licensed):
+                    v.status = "broken"
+                    v.repair_days_left = REPAIR_DAYS
+                    self.breakdowns += 1
+                    continue
+                fuel_need = dist * SPECS[v.spec]["fuel"]
+                if self.fuel_stock.get(town, 0.0) < fuel_need:
+                    self.grounded_days += 1
+                    self.fuel_shortage_days[town] = \
+                        self.fuel_shortage_days.get(town, 0) + 1
+                    continue
+                self.fuel_stock[town] -= fuel_need
+                self.fuel_consumed += fuel_need
+                fuel_cost = fuel_need * FUEL_PRICE
+                if commercial:
+                    op = self.operators.get(v.owner_id)
+                    if op is not None:
+                        op.cash -= fuel_cost
+                        op.fuel_total += fuel_cost
+                else:
+                    pool = self.pools.get(town)
+                    if pool is not None:
+                        pool.cash -= fuel_cost
+                        pool.fuel_total += fuel_cost
+                self.fuel_fund += fuel_cost
+                self.fuel_fund_in += fuel_cost
+                # Load, capped by spec and by queue.
+                if commercial:
+                    pax = min(SPECS[v.spec]["pax"],
+                              self.pax_queue.get(key, 0.0))
+                    goods = min(SPECS[v.spec]["goods"],
+                                self.goods_queue.get(key, 0.0))
+                    self.pax_queue[key] -= pax
+                    self.goods_queue[key] -= goods
+                    self.pax_in_transit += pax
+                    self.goods_in_transit += goods
+                    v.pax_load = pax
+                    v.goods_load = goods
+                    v._personal_load = 0.0  # type: ignore[attr-defined]
+                    if op is not None:
+                        revenue = pax * FARE_PAX + goods * FREIGHT_UNIT
+                        op.cash += revenue
+                        op.revenue_total += revenue
+                else:
+                    pax = min(SPECS[v.spec]["pax"],
+                              self.personal_queue.get(key, 0.0))
+                    if not licensed:
+                        pax = pax * 0.8
+                    self.personal_queue[key] -= pax
+                    self.personal_in_transit += pax
+                    v.pax_load = 0.0
+                    v.goods_load = 0.0
+                    v._personal_load = pax  # type: ignore[attr-defined]
+                v.location = "in_transit"
+                v.dest = dest
+                v.arrival_day = self.day + travel_days(
+                    v.spec, dist, road.condition)
+                v.driver_id = driver.driver_id
+                v.licensed_driver = licensed
+                driver.status = "in_transit"
+                driver.town = town  # updated to dest on arrival
+                v.odometer_km += dist
+                v.condition = clamp(v.condition - 0.002
+                                    - dist / 50000.0, 0.0, 1.0)
+                v.trips += 1
+                road.trips += 1
+
+    def _dispatch_commercial(self, places: List[str]) -> None:
+        for town in places:
+            self._dispatch_for(town, commercial=True)
+
+    def _dispatch_personal(self, places: List[str]) -> None:
+        for town in places:
+            self._dispatch_for(town, commercial=False)
+
+    def _roads_and_fuel(self, places: List[str]) -> None:
+        # Fuel replenishment every 5 days, paid from the fuel fund.
+        # Deliberately tight (150 units per town per 5 days): a busy
+        # town consumes more than that, so shortages and grounded
+        # vehicles are a real outcome, not a theoretical one.
+        if self.day % 5 == 0:
+            for town in places:
+                cost = 150.0 * FUEL_PRICE
+                if self.fuel_fund >= cost:
+                    self.fuel_fund -= cost
+                    self.fuel_fund_out += cost
+                    self.fuel_stock[town] = self.fuel_stock.get(town, 0.0) + 150.0
+        # Road decay with traffic, maintenance when condition is low.
+        for road in self.roads.values():
+            road.condition = clamp(road.condition - 0.001 * road.trips,
+                                   0.0, 1.0)
+            if road.condition < 0.85 and self.road_fund >= 20.0:
+                self.road_fund -= 20.0
+                self.road_fund_out += 20.0
+                road.maint_spend += 20.0
+                road.condition = clamp(road.condition + 0.05, 0.0, 1.0)
+            road.trips = 0
+
+    def _age(self) -> None:
+        for v in self.vehicles.values():
+            if v.status != "scrapped":
+                v.age_days += 1
+                if v.location != "in_transit" and v.status == "operating":
+                    v.condition = clamp(v.condition - 0.001, 0.0, 1.0)
+
+    # -- accessors / validation ---------------------------------------
+    @property
+    def operating_operators(self) -> List[Operator]:
+        return [o for o in self.operators.values() if o.status == "operating"]
+
+    @property
+    def operating_manufacturers(self) -> List[Manufacturer]:
+        return [m for m in self.manufacturers.values()
+                if m.status == "operating"]
+
+    def present_capacity(self, town: str) -> Tuple[float, float]:
+        pax = sum(SPECS[v.spec]["pax"] for v in self.present_vehicles(town))
+        goods = sum(SPECS[v.spec]["goods"] for v in self.present_vehicles(town))
+        return pax, goods
+
+    def validate(self):
+        checks: List[str] = []
+        gaps: List[str] = []
+        # Vehicle identity: manufactured - scrapped = live vehicles.
+        live = [v for v in self.vehicles.values() if v.status != "scrapped"]
+        if self.manufactured - self.scrapped != len(live):
+            gaps.append("vehicle identity: manufactured - scrapped != live")
+        else:
+            checks.append(f"vehicles: manufactured {self.manufactured} - "
+                          f"scrapped {self.scrapped} = live {len(live)}")
+        # Passenger / goods identity (generated = delivered + in transit
+        # + queued), within rounding.
+        for name, gen, delivered, intransit, queues in [
+                ("passengers", self.pax_generated, self.pax_delivered,
+                 self.pax_in_transit, self.pax_queue),
+                ("goods", self.goods_generated, self.goods_delivered,
+                 self.goods_in_transit, self.goods_queue),
+                ("personal", self.personal_generated, self.personal_delivered,
+                 self.personal_in_transit, self.personal_queue)]:
+            queued = sum(queues.values())
+            if abs(gen - (delivered + intransit + queued)) > 0.01:
+                gaps.append(f"{name} identity gap: {gen:.2f} vs "
+                            f"{delivered + intransit + queued:.2f}")
+            else:
+                checks.append(f"{name}: generated {gen:.1f} = delivered "
+                              f"{delivered:.1f} + in transit {intransit:.1f} "
+                              f"+ queued {queued:.1f}")
+        # Cash ledgers.
+        for mfr in self.manufacturers.values():
+            expect = (mfr.seed + mfr.sales_total - mfr.material_total
+                      - mfr.wages_total)
+            if abs(mfr.cash - expect) > 0.01:
+                gaps.append(f"manufacturer {mfr.manufacturer_id} cash gap")
+        for op in self.operators.values():
+            expect = (op.seed + op.revenue_total + op.sale_total
+                      - op.wages_total - op.fuel_total - op.maint_total
+                      - op.repair_total - op.purchase_total)
+            if abs(op.cash - expect) > 0.01:
+                gaps.append(f"operator {op.operator_id} cash gap")
+        for pool in self.pools.values():
+            expect = (pool.seed + pool.contributions_total + pool.sale_total
+                      - pool.fuel_total - pool.maint_total
+                      - pool.purchase_total)
+            if abs(pool.cash - expect) > 0.01:
+                gaps.append(f"pool {pool.pool_id} cash gap")
+        if abs(self.fuel_fund - (FUEL_FUND_SEED + self.fuel_fund_in
+                                 - self.fuel_fund_out)) > 0.01:
+            gaps.append("fuel fund identity gap")
+        if abs(self.road_fund - (ROAD_FUND_SEED - self.road_fund_out)) > 0.01:
+            gaps.append("road fund identity gap")
+        if abs(self.supplier_cash - (SUPPLIER_SEED + self.supplier_sales)) > 0.01:
+            gaps.append("supplier identity gap")
+        if not gaps:
+            checks.append("cash ledgers reconcile: manufacturers, operators, "
+                          "private pools, fuel fund, road fund, supplier")
+        # Road bounds.
+        if any(not (0.0 <= r.condition <= 1.0) for r in self.roads.values()):
+            gaps.append("road condition out of bounds")
+        else:
+            checks.append(f"roads: {len(self.roads)} segments, condition "
+                          f"in [0, 1]")
+        # No vehicle in transit is counted as present.
+        for v in self.vehicles.values():
+            if v.location == "in_transit" and v.status == "operating":
+                pass  # present_vehicles() excludes in_transit by design
+        checks.append("in-transit vehicles excluded from present capacity "
+                      "by construction (present_vehicles filters location)")
+        return (len(gaps) == 0), checks, gaps

@@ -1,0 +1,84 @@
+# Timeline
+
+- Day 3: vehicle manufacturer formed in Ironbridge (seed $1,000).
+- Day 3: vehicle manufacturer formed in Lakeside (seed $1,000).
+- Day 3: vehicle manufacturer formed in Harrowfield (seed $1,000).
+- Day 6: transport operator formed in Ironbridge (layer fleet, seed $1,000).
+- Day 6: transport operator formed in Lakeside (layer fleet, seed $1,000).
+- Day 7: transport operator formed in Harrowfield (layer fleet, seed $1,000).
+- Day 7: car manufactured in Ironbridge for private in Ironbridge at $178.80.
+- Day 7: car manufactured in Lakeside for private in Lakeside at $178.80.
+- Day 7: car manufactured in Harrowfield for private in Harrowfield at $178.80.
+- Day 8: car manufactured in Ironbridge for private in Ironbridge at $178.80.
+- Day 8: car manufactured in Lakeside for private in Lakeside at $178.80.
+- Day 8: car manufactured in Harrowfield for private in Harrowfield at $178.80.
+- Day 9: car manufactured in Ironbridge for private in Ironbridge at $178.80.
+- Day 9: car manufactured in Lakeside for private in Lakeside at $178.80.
+- Day 9: car manufactured in Harrowfield for private in Harrowfield at $178.80.
+- Day 13: bus manufactured in Ironbridge for operator in Ironbridge at $276.00.
+- Day 13: bus manufactured in Lakeside for operator in Lakeside at $276.00.
+- Day 13: bus manufactured in Harrowfield for operator in Harrowfield at $276.00.
+- Day 14: bus manufactured in Ironbridge for operator in Ironbridge at $276.00.
+- Day 14: bus manufactured in Lakeside for operator in Lakeside at $276.00.
+- Day 14: bus manufactured in Harrowfield for operator in Harrowfield at $276.00.
+- Day 15: bus manufactured in Ironbridge for operator in Ironbridge at $276.00.
+- Day 15: bus manufactured in Lakeside for operator in Lakeside at $276.00.
+- Day 15: bus manufactured in Harrowfield for operator in Harrowfield at $276.00.
+- Day 19: bus manufactured in Ironbridge for operator in Ironbridge at $276.00.
+- Day 19: bus manufactured in Lakeside for operator in Lakeside at $276.00.
+- Day 19: bus manufactured in Harrowfield for operator in Harrowfield at $276.00.
+- Day 20: vehicle manufacturer formed in Southport County New Town 1 (seed $1,000).
+- Day 20: bus manufactured in Ironbridge for operator in Ironbridge at $276.00.
+- Day 20: bus manufactured in Lakeside for operator in Lakeside at $276.00.
+- Day 20: bus manufactured in Harrowfield for operator in Harrowfield at $276.00.
+- Day 21: bus manufactured in Ironbridge for operator in Ironbridge at $276.00.
+- Day 21: bus manufactured in Lakeside for operator in Lakeside at $276.00.
+- Day 21: bus manufactured in Harrowfield for operator in Harrowfield at $276.00.
+- Day 22: SCRIPTED RUN SCENARIO (labelled, not an LLM decision): Ironbridge coal potential 300 -> 100/day. No closure is scripted; closures follow from the starvation rule.
+- Day 24: car manufactured in Southport County New Town 1 for private in Southport County New Town 1 at $178.80.
+- Day 25: bus manufactured in Ironbridge for operator in Ironbridge at $276.00.
+- Day 25: bus manufactured in Lakeside for operator in Lakeside at $276.00.
+- Day 25: car manufactured in Southport County New Town 1 for private in Southport County New Town 1 at $178.80.
+- Day 26: bus manufactured in Ironbridge for operator in Ironbridge at $276.00.
+- Day 26: bus manufactured in Lakeside for operator in Lakeside at $276.00.
+- Day 26: car manufactured in Southport County New Town 1 for private in Southport County New Town 1 at $178.80.
+- Day 27: bus manufactured in Ironbridge for operator in Ironbridge at $276.00.
+- Day 27: bus manufactured in Lakeside for operator in Lakeside at $276.00.
+- Day 28: car manufactured in Southport County New Town 1 for private in Southport County New Town 1 at $178.80.
+- Day 29: car manufactured in Southport County New Town 1 for private in Southport County New Town 1 at $178.80.
+- Day 30: bus manufactured in Harrowfield for operator in Harrowfield at $276.00.
+- Day 31: bus manufactured in Ironbridge for operator in Ironbridge at $276.00.
+- Day 31: bus manufactured in Lakeside for operator in Lakeside at $276.00.
+- Day 31: bus manufactured in Harrowfield for operator in Harrowfield at $276.00.
+- Day 32: bus manufactured in Ironbridge for operator in Ironbridge at $276.00.
+- Day 32: bus manufactured in Lakeside for operator in Lakeside at $276.00.
+- Day 32: bus manufactured in Harrowfield for operator in Harrowfield at $276.00.
+- Day 33: bus manufactured in Ironbridge for operator in Ironbridge at $276.00.
+- Day 33: bus manufactured in Lakeside for operator in Lakeside at $276.00.
+- Day 36: bus manufactured in Harrowfield for operator in Harrowfield at $276.00.
+- Day 37: bus manufactured in Harrowfield for operator in Harrowfield at $276.00.
+- Day 38: vehicle manufacturer formed in Northfield County New Town 2 (seed $1,000).
+- Day 39: vehicle_0047 (bus) broke down on arrival in Lakeside; repair 2 days.
+- Day 42: car manufactured in Northfield County New Town 2 for private in Northfield County New Town 2 at $178.80.
+- Day 43: car manufactured in Northfield County New Town 2 for private in Northfield County New Town 2 at $178.80.
+- Day 44: vehicle_0099 (bus) broke down on arrival in Harrowfield; repair 2 days.
+- Day 44: car manufactured in Northfield County New Town 2 for private in Northfield County New Town 2 at $178.80.
+- Day 46: car manufactured in Northfield County New Town 2 for private in Northfield County New Town 2 at $178.80.
+- Day 47: car manufactured in Northfield County New Town 2 for private in Northfield County New Town 2 at $178.80.
+- Day 49: vehicle_0080 (bus) broke down on arrival in Southport County New Town 1; repair 2 days.
+- Day 52: vehicle_0080 (bus) broke down on arrival in Ironbridge; repair 2 days.
+- Day 61: vehicle_0046 (bus) broke down on arrival in Lakeside; repair 2 days.
+- Day 62: vehicle_0081 (car) broke down on arrival in Ironbridge; repair 2 days.
+- Day 63: vehicle_0030 (car) broke down on arrival in Lakeside; repair 2 days.
+- Day 65: vehicle_0099 (bus) broke down on arrival in Southport County New Town 1; repair 2 days.
+- Day 66: vehicle_0028 (car) broke down on arrival in Ironbridge; repair 2 days.
+- Day 66: vehicle_0047 (bus) broke down on arrival in Ironbridge; repair 2 days.
+- Day 69: transport operator formed in Northfield County New Town 2 (layer fleet, seed $1,000).
+- Day 69: vehicle_0041 (bus) resold in Lakeside to operator at $491.23 (age 56d, condition 0.81).
+- Day 69: vehicle_0080 (bus) resold in Lakeside to operator at $501.78 (age 44d, condition 0.82).
+- Day 71: vehicle_0112 (car) broke down on arrival in Harrowfield; repair 2 days.
+- Day 75: vehicle_0030 (car) broke down on arrival in Southport County New Town 1; repair 2 days.
+- Day 75: vehicle_0031 (car) broke down on arrival in Ironbridge; repair 2 days.
+- Day 75: vehicle_0079 (bus) broke down on arrival in Harrowfield; repair 2 days.
+- Day 75: vehicle_0094 (bus) broke down on arrival in Southport County New Town 1; repair 2 days.
+- Day 75: bus manufactured in Northfield County New Town 2 for operator in Northfield County New Town 2 at $276.00.
