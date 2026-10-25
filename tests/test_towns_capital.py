@@ -57,13 +57,18 @@ def test_pressure_alone_never_starts_candidate_in_growth_mode():
 
 
 def test_third_town_can_form_under_growth_option():
-    # Short growth-mode run with the flag forced on every day:
-    # with one candidate at a time and 3 charter + 5 building
-    # days, three towns need ~27 days of candidate cycles.
+    # UPDATED for the 2026-10-25 town-spawn brake: a new
+    # growth candidate only starts once the youngest
+    # operating settlement reaches 1,000 people (~50 days
+    # at 12 migrants/day after its 400-person founding),
+    # plus 3 charter + 5 building days per cycle, so three
+    # towns now need ~125 days, not ~27.  The cap of 2 is
+    # still lifted under the growth option — the brake
+    # slows founding, it does not re-impose the cap.
     exp = _exp()
     exp.expansion_mode = "population_growth"
     exp.max_settlements_limit = float("inf")
-    for _ in range(40):
+    for _ in range(150):
         exp._pop_growth_ready = True
         exp.step()
     assert len(exp.settlements) >= 3
@@ -175,7 +180,12 @@ def test_full_run_mode_trigger_conservation_and_capital():
     world.run(75)
     tot = world.totals()
     assert world.expansion_mode == "population_growth"
-    assert tot["settlements_operating"] >= 3  # old cap of 2 lifted
+    # UPDATED for the 2026-10-25 town-spawn brake (old
+    # baseline: 6 operating in 75 days; new: 1, at 964
+    # people, just under the 1,000 fill-first threshold).
+    # The lifted cap is proved by test_third_town_can_form
+    # over a longer run, not by this 75-day run.
+    assert tot["settlements_operating"] == 1.0
     assert tot["growth_triggered_towns"] == tot["settlements_operating"]
     assert tot["pressure_triggered_towns"] == 0.0
     assert abs(tot["expansion_population_total"] - 27000.0) <= 1.0

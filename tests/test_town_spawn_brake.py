@@ -1,0 +1,114 @@
+"""Town-spawn brake (2026-10-25 RULE CHANGE, "brake first").
+
+Growth-triggered candidates only start when the youngest
+operating settlement has reached MIN_YOUNGEST_SETTLEMENT_POP
+(1,000) and at least INITIAL_MIGRANTS rental migrants are
+available.  Pressure-triggered starts bypass the brake, so
+pressure mode is preserved exactly.  A candidate that
+reaches building completion with no migrants available is
+held, not opened empty, and re-checked daily.
+"""
+
+from vespera.expansion import (
+    BUILDING_DAYS,
+    COUNTY_POP_MIN,
+    INITIAL_MIGRANTS,
+    MIN_YOUNGEST_SETTLEMENT_POP,
+    PRESSURE_DAYS,
+    ExpansionWorld,
+    Settlement,
+)
+from vespera.services import TOWNS
+from vespera.towns_capital import TownsCapitalWorld
+
+
+def _growth_world() -> ExpansionWorld:
+    w = ExpansionWorld(seed=20261024)
+    w.expansion_mode = "population_growth"
+    w.max_settlements_limit = float("inf")
+    w._pop_growth_ready = True
+    return w
+
+
+def _operating(name: str, population: float) -> Settlement:
+    return Settlement(
+        settlement_id="settlement_0001", name=name,
+        county_id="county_northfield", county_name="Northfield County",
+        origins=tuple(TOWNS), dominant_origin="Ironbridge",
+        status="operating", trigger="population_growth",
+        formed_day=1, population=population)
+
+
+def test_brake_blocks_below_threshold_and_allows_at_threshold():
+    w = _growth_world()
+    w.settlements.append(_operating("Northfield County New Town 1", 500.0))
+    w.step()
+    assert w._candidate is None
+    assert w._growth_brake_blocked_days >= 1
+    # Fill the existing town first: at the threshold it may start.
+    w.settlements[0].population = MIN_YOUNGEST_SETTLEMENT_POP
+    w.step()
+    assert w._candidate is not None
+    assert w._candidate.trigger == "population_growth"
+
+
+def test_zero_migrant_candidate_held_then_opens():
+    w = _growth_world()
+    w._start_candidate("Ironbridge", list(TOWNS), "population_growth")
+    cand = w._candidate
+    assert cand is not None
+    cand.status = "building"
+    cand.days_in_stage = BUILDING_DAYS - 1
+    for town in TOWNS:
+        w.housing.stocks[town].rental_pop = 0.0
+    w._step_candidate()
+    assert cand.status == "held"
+    assert cand not in w.settlements
+    assert w._candidate is cand  # held, not dropped
+    # Migrants appear: the held candidate opens, not re-founded.
+    for town in TOWNS:
+        w.housing.stocks[town].rental_pop = 100.0
+    w._step_candidate()
+    assert cand.status == "operating"
+    assert cand in w.settlements
+    assert cand.population > 0
+    assert w._candidate is None
+
+
+def test_pressure_mode_bypasses_brake():
+    w = ExpansionWorld(seed=20261024)  # pressure mode, the default
+    w.settlements.append(_operating("Northfield County New Town 1", 100.0))
+    w._pressured_towns = lambda: ["Ironbridge"]  # type: ignore[method-assign]
+    w._pressure_days["Ironbridge"] = PRESSURE_DAYS
+    w.step()
+    assert w._candidate is not None
+    assert w._candidate.trigger == "pressure"
+    assert w._growth_brake_blocked_days == 0
+
+
+def test_county_threshold_unchanged():
+    assert COUNTY_POP_MIN == 2_000.0
+    from vespera.towns_capital import COUNTY_POP_MIN as TC_COUNTY_POP_MIN
+    assert TC_COUNTY_POP_MIN == 2_000.0
+    assert INITIAL_MIGRANTS == 400.0
+    assert MIN_YOUNGEST_SETTLEMENT_POP == 1_000.0
+
+
+def test_75_day_new_baselines_after_brake():
+    # RULE CHANGE baselines (old: 6 operating, 3,904.7 people,
+    # populations 936/828/718/608/496/319).  One town, just
+    # under the 1,000 threshold at day 75, no candidate yet:
+    # the second candidate starts only once town 1 fills.
+    w = TownsCapitalWorld(seed=20261024)
+    w.run(75)
+    totals = w.totals()
+    assert totals["settlements_operating"] == 1.0
+    assert abs(totals["settlements_population"] - 964.0) <= 1.0
+    assert totals["capital_fund_balance"] == 6_500.0
+    assert totals["expansion_population_total"] == 27_000.0
+    assert totals["candidate_in_progress"] == 0.0
+    settlements = w.expansion_settlements()
+    assert len(settlements) == 1
+    assert settlements[0].population > 0
+    passed, _checks, gaps = w.validate()
+    assert passed and gaps == []

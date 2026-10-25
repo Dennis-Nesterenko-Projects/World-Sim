@@ -248,6 +248,32 @@ CORPORATE_TAX_RATE = 0.21
 DISTRESS_GRACE_DAYS = 10
 MAX_SETTLEMENTS = 2
 COUNTY_POP_MIN = 2_000.0
+# Town-spawn brake (2026-10-25 RULE CHANGE, "brake first"):
+# In population_growth mode the old trigger (demographics
+# total >= 27,005 and births > deaths) is permanently true
+# once population grows at all, and there was no total cap,
+# so a new town was founded roughly every 9 days from a
+# handful of net births — six new towns from ~19 net people
+# in a 75-day run, 37 settlements averaging ~109 people in
+# a 360-day pilot, 0 counties.  That is not how human
+# settlement works: people fill existing towns first, and a
+# new town needs enough migrants and a viable population to
+# support services before another town is founded.
+# The brake is grow-existing-towns-first, ONE mechanism:
+# a growth-triggered candidate only starts when the
+# youngest operating settlement has reached
+# MIN_YOUNGEST_SETTLEMENT_POP people AND enough rental
+# migrants are actually available to found it (at least
+# INITIAL_MIGRANTS persons).  1,000 is chosen because it
+# supports every settlement enterprise spec (general_goods
+# 400, transport_link 500, general_services 700) with
+# margin — below that, founding another town would spread
+# migrants thinner instead of filling the last town.
+# The brake applies ONLY to growth-triggered starts: a
+# pressure-triggered start in "pressure" (or "both") mode
+# bypasses it, so pressure mode is preserved exactly.
+# COUNTY_POP_MIN is unchanged at 2,000.
+MIN_YOUNGEST_SETTLEMENT_POP = 1_000.0
 COUNTY_SEED = 5_000.0
 FARE_PER_PAX = 5.0
 FREIGHT_PER_UNIT = 2.0
@@ -406,6 +432,7 @@ class ExpansionWorld:
         self.max_settlements_limit: float = float(MAX_SETTLEMENTS)
         self._pop_growth_ready: bool = False
         self._counter = 0
+        self._growth_brake_blocked_days: int = 0
         self._pressure_days: Dict[str, int] = {t: 0 for t in TOWNS}
         self._candidate: Optional[Settlement] = None
         self._candidate_proto_town: str = ""
@@ -481,9 +508,45 @@ class ExpansionWorld:
             f"{trigger}, charter routed to {level} authority "
             f"{authority_id})")
 
+    # -- town-spawn brake --------------------------------------------
+    def _available_rental_migrants(self) -> float:
+        """Persons actually available to migrate: rental units in
+        the origin stocks x PERSONS_PER_UNIT.  This is the
+        finite migration fuel; it is never replenished by this
+        layer (new housing builds go to vacant, not rental)."""
+        return sum(self.housing.stocks[t].rental_pop for t in TOWNS) * PERSONS_PER_UNIT
+
+    def _youngest_operating_settlement(self) -> Optional[Settlement]:
+        operating = [s for s in self.settlements if s.status == "operating"]
+        if not operating:
+            return None
+        return max(operating,
+                   key=lambda s: s.formed_day if s.formed_day is not None else 0)
+
+    def _growth_brake_pass(self) -> bool:
+        """True only if existing towns are filled first: no
+        operating settlement yet, or the youngest operating
+        settlement has reached MIN_YOUNGEST_SETTLEMENT_POP,
+        and at least INITIAL_MIGRANTS persons are available
+        to found the new town."""
+        youngest = self._youngest_operating_settlement()
+        if youngest is not None and youngest.population < MIN_YOUNGEST_SETTLEMENT_POP:
+            return False
+        if self._available_rental_migrants() < INITIAL_MIGRANTS:
+            return False
+        return True
+
     def _step_candidate(self) -> None:
         cand = self._candidate
         if cand is None:
+            return
+        # Held candidate (see _open_settlement): re-checked
+        # daily, opens as soon as migrants are available.
+        # It is held, not dropped, and it blocks the next
+        # candidate (one candidate at a time) while held.
+        if cand.status == "held":
+            if self._open_settlement(cand):
+                self._candidate = None
             return
         cand.days_in_stage += 1
         if cand.status == "charter":
@@ -513,8 +576,9 @@ class ExpansionWorld:
                     self._pressure_days = {t: 0 for t in TOWNS}
         elif cand.status == "building":
             if cand.days_in_stage >= BUILDING_DAYS:
-                self._open_settlement(cand)
-                self._candidate = None
+                if self._open_settlement(cand):
+                    self._candidate = None
+                # else: held, not cleared — see _step_candidate.
 
     def _initial_migrants(self, cand: Settlement) -> Dict[str, float]:
         total_pop = sum(TOWN_POPULATION[t] for t in cand.origins)
@@ -562,7 +626,27 @@ class ExpansionWorld:
             moved += amt
         return moved
 
-    def _open_settlement(self, cand: Settlement) -> None:
+    def _open_settlement(self, cand: Settlement) -> bool:
+        """Open a settlement.  Returns True on opening.
+        GUARD: if no migrants can move (migration fuel
+        exhausted), the settlement does NOT open empty:
+        it is held (status "held", not appended, no housing
+        paid for, no government spending started), kept as
+        the single candidate, and re-checked daily until
+        migrants are available.  Held is not dropped and
+        not silently retried as a new candidate.
+        Migrants are moved before the housing cost is
+        deducted (order only — final treasury is identical
+        to the old order: seed + contributions - cost)."""
+        moved = self._move_migrants(cand, self._initial_migrants(cand))
+        if moved <= 0:
+            cand.status = "held"
+            cand.days_in_stage = 0
+            self.events.append(
+                f"day {self.day}: SETTLEMENT PAUSED: {cand.name} "
+                f"has no migrants available; held, not opened, "
+                f"re-checked daily")
+            return False
         cand.status = "operating"
         cand.formed_day = self.day
         cand.days_in_stage = 0
@@ -572,7 +656,6 @@ class ExpansionWorld:
         cost = INITIAL_HOUSING_UNITS * UNIT_BUILD_COST
         cand.gov_treasury -= cost
         cand.gov_building_total += cost
-        moved = self._move_migrants(cand, self._initial_migrants(cand))
         self.settlements.append(cand)
         if not self._rent_at_first_operating:
             self._rent_at_first_operating = {
@@ -588,6 +671,7 @@ class ExpansionWorld:
         # Pressure counters reset so a second settlement needs a
         # fresh pressure run after this one charters.
         self._pressure_days = {t: 0 for t in TOWNS}
+        return True
 
     # -- operating settlements -------------------------------------------
     def _step_settlement(self, s: Settlement) -> None:
@@ -808,7 +892,15 @@ class ExpansionWorld:
                 else:  # "both"
                     start = bool(ready) or growth
                 if start:
-                    if self.expansion_mode == "population_growth" or (growth and not ready):
+                    growth_triggered = (
+                        self.expansion_mode == "population_growth"
+                        or (growth and not ready))
+                    # Town-spawn brake: growth-triggered starts
+                    # only.  Pressure-triggered starts bypass
+                    # it, so pressure mode is preserved exactly.
+                    if growth_triggered and not self._growth_brake_pass():
+                        self._growth_brake_blocked_days += 1
+                    elif growth_triggered:
                         # Population growth is country-wide:
                         # origins are all backbone towns, the
                         # dominant origin is the largest town,
