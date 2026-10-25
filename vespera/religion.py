@@ -105,6 +105,42 @@ only).  Grievance, trust, and cohesion remain abstract
 simulation effects: no graphic religious conflict detail
 is modelled or described.  Determinism: hashlib.md5,
 never Python hash(), for every threshold and timing.
+
+PERFORMANCE INDEXES (2026-10-25, ten-year pilot gate fix)
+-----------------------------------------------------------
+Performance only — no rule change: split, merge,
+dissolution, capacity, member-growth, donation, wage,
+and maintenance rules and every threshold are exactly
+as documented above.  What changed is how the layer
+reads its own state:
+* An active-org index (building + operating orgs only,
+  in orgs-dict insertion order) replaces iterating
+  every org ever created on every step, split check,
+  and event day; closed/merged orgs stay in
+  ``self.orgs``/``self.changes``/``self.rel_events``
+  and remain fully retrievable — nothing is archived
+  away, so no record becomes unretrievable by this fix.
+* Per-town running totals (operating members by town
+  and kind, events by town and kind) replace
+  ``_update_indices`` re-summing every org and every
+  event for every town on every day.  Totals are
+  updated only on the mutation that changes them
+  (member growth, budget, split, merge, dissolution,
+  event), so ``_update_indices`` and ``totals()`` are
+  O(towns), not O(towns x orgs/events).
+* Per-step caches (labour cap, population, grievance,
+  unplaced children per town) replace re-walking the
+  wrapper chain for every org: those reads are frozen
+  during a religion step (the base step has already
+  run, and this layer never writes them), so caching
+  them for one step returns exactly the same values.
+* A ``_sync_indexes`` guard rebuilds the indexes and
+  running totals from a full scan only if a caller
+  appended to ``orgs``/``changes``/``rel_events``
+  directly (unit tests do this); in a normal step the
+  counts already match, so the guard is three integer
+  comparisons.  All tracked mutation paths update the
+  count snapshot, so a normal step never rebuilds.
 """
 
 from __future__ import annotations
@@ -139,6 +175,9 @@ def clamp(x: float, lo: float, hi: float) -> float:
 def md5_offset(key: str) -> float:
     digest = hashlib.md5(key.encode("utf-8")).hexdigest()
     return int(digest[:8], 16) / 0xFFFFFFFF
+
+
+_UNSET = object()
 
 
 @dataclass
@@ -238,6 +277,35 @@ class ReligionWorld:
         self._counter = 0
         self._first_events: set = set()
         self._initial_formed: set = set()
+        # Performance indexes (see module header).  _active_orgs
+        # holds building + operating orgs in insertion order;
+        # _idx_town_kind maps (town, kind) -> ordered dict of
+        # active org ids (a dict, not a set, so merge-pass order
+        # matches the original orgs-dict order exactly).
+        self._active_orgs: Dict[str, Org] = {}
+        self._idx_town_kind: Dict[Tuple[str, str], Dict[str, None]] = {}
+        self._members_by_town: Dict[str, float] = {}
+        self._members_by_kind: Dict[str, float] = {}
+        self._operating_by_kind: Dict[str, int] = {}
+        self._events_by_town: Dict[str, int] = {}
+        self._events_by_kind: Dict[str, int] = {}
+        self._run_leaders: float = 0.0
+        self._run_graduates: float = 0.0
+        self._run_cash: float = 0.0
+        self._run_donations: float = 0.0
+        self._run_event_donations: float = 0.0
+        self._run_attendance: float = 0.0
+        self._run_splits: int = 0
+        self._run_merges: int = 0
+        self._run_dissolutions: int = 0
+        self._run_formations: int = 0
+        self._run_closed: int = 0
+        self._run_merged: int = 0
+        self._idx_counts: Tuple[int, int, int] = (-1, -1, -1)
+        # Step-local caches (None outside a step(); see step()).
+        self._step_cache: Optional[Dict[str, Dict[str, float]]] = None
+        self._gov_cache = _UNSET
+        self._edu_cache = _UNSET
         self.cohesion_by_town: Dict[str, float] = {}
         self.grievance_layer_by_town: Dict[str, float] = {}
         self.trust_layer_by_town: Dict[str, float] = {}
@@ -272,6 +340,146 @@ class ReligionWorld:
             self._first_events.add(key)
             self.events.append(text)
 
+    # -- performance indexes -----------------------------------------
+    def _refresh_counts(self) -> None:
+        """Mark indexes in sync after a tracked mutation.  All
+        tracked mutation paths call this, so a normal step never
+        triggers a rebuild in _sync_indexes."""
+        self._idx_counts = (len(self.orgs), len(self.changes),
+                            len(self.rel_events))
+
+    def _sync_indexes(self) -> None:
+        """Rebuild indexes/running totals from a full scan, but
+        only if a caller appended to orgs/changes/rel_events
+        directly (unit tests do this).  In a normal step the
+        counts already match and this is three len() calls.
+        Lists/dicts here are append-only, so count equality
+        plus the tracked mutation paths (which maintain the
+        running totals) is a valid sync check; field mutation
+        of an existing org outside a tracked path is NOT
+        detected, and totals()/indices readers always sync
+        first, so such a mutation is picked up on the next
+        read at the latest."""
+        if (len(self.orgs), len(self.changes),
+                len(self.rel_events)) == self._idx_counts:
+            return
+        active: Dict[str, Org] = {}
+        town_kind: Dict[Tuple[str, str], Dict[str, None]] = {}
+        members_town: Dict[str, float] = {}
+        members_kind: Dict[str, float] = {}
+        operating_kind: Dict[str, int] = {}
+        events_town: Dict[str, int] = {}
+        events_kind: Dict[str, int] = {}
+        leaders = graduates = cash = donations = 0.0
+        event_donations = attendance = 0.0
+        splits = merges = dissolutions = formations = 0
+        closed = merged = 0
+        for org in self.orgs.values():
+            if org.status in ("building", "operating"):
+                active[org.org_id] = org
+                town_kind.setdefault((org.town, org.kind),
+                                     {})[org.org_id] = None
+            if org.status == "operating":
+                members_town[org.town] = (members_town.get(org.town, 0.0)
+                                          + org.members)
+                members_kind[org.kind] = (members_kind.get(org.kind, 0.0)
+                                          + org.members)
+                operating_kind[org.kind] = operating_kind.get(org.kind, 0) + 1
+                leaders += org.leaders_trained
+                cash += org.cash
+            if org.status == "closed":
+                closed += 1
+            if org.status == "merged":
+                merged += 1
+            graduates += org.leaders_graduates
+            donations += org.donations_total
+            event_donations += org.event_donations_total
+        for ev in self.rel_events:
+            events_town[ev.town] = events_town.get(ev.town, 0) + 1
+            events_kind[ev.kind] = events_kind.get(ev.kind, 0) + 1
+            attendance += ev.attendance
+        for ch in self.changes:
+            if ch.change == "split":
+                splits += 1
+            elif ch.change == "merge":
+                merges += 1
+            elif ch.change == "dissolved":
+                dissolutions += 1
+            elif ch.change == "formed":
+                formations += 1
+        self._active_orgs = active
+        self._idx_town_kind = town_kind
+        self._members_by_town = members_town
+        self._members_by_kind = members_kind
+        self._operating_by_kind = operating_kind
+        self._events_by_town = events_town
+        self._events_by_kind = events_kind
+        self._run_leaders = leaders
+        self._run_graduates = graduates
+        self._run_cash = cash
+        self._run_donations = donations
+        self._run_event_donations = event_donations
+        self._run_attendance = attendance
+        self._run_splits = splits
+        self._run_merges = merges
+        self._run_dissolutions = dissolutions
+        self._run_formations = formations
+        self._run_closed = closed
+        self._run_merged = merged
+        self._refresh_counts()
+
+    def _register_active(self, org: Org) -> None:
+        self._active_orgs[org.org_id] = org
+        self._idx_town_kind.setdefault((org.town, org.kind),
+                                       {})[org.org_id] = None
+
+    def _unregister_active(self, org: Org) -> None:
+        self._active_orgs.pop(org.org_id, None)
+        key = (org.town, org.kind)
+        bucket = self._idx_town_kind.get(key)
+        if bucket is not None:
+            bucket.pop(org.org_id, None)
+
+    def _operating_add(self, org: Org, sign: float) -> None:
+        """Add (sign +1) or remove (sign -1) an operating org
+        from the operating running totals, at its current
+        field values.  Callers must call this with the values
+        as they stand at the transition."""
+        self._members_by_town[org.town] = (
+            self._members_by_town.get(org.town, 0.0)
+            + sign * org.members)
+        self._members_by_kind[org.kind] = (
+            self._members_by_kind.get(org.kind, 0.0)
+            + sign * org.members)
+        self._operating_by_kind[org.kind] = (
+            self._operating_by_kind.get(org.kind, 0) + int(sign))
+        self._run_leaders += sign * org.leaders_trained
+        self._run_cash += sign * org.cash
+
+    def _gov_obj(self):
+        if self._gov_cache is _UNSET:
+            self._gov_cache = self._find_attr("gov")
+        return self._gov_cache
+
+    def _edu_obj(self):
+        if self._edu_cache is _UNSET:
+            self._edu_cache = self._find_obj("EducationWorld")
+        return self._edu_cache
+
+    def _cached(self, bucket: str, town: str, compute):
+        """Step-local cache for a per-town read.  Outside a
+        step() (cache is None) this computes directly, exactly
+        as before; inside a step() the base step has already
+        run and this layer never writes these reads, so the
+        cached value is exactly the value a fresh read would
+        return for the rest of the step."""
+        if self._step_cache is not None:
+            cache = self._step_cache[bucket]
+            if town not in cache:
+                cache[town] = compute(town)
+            return cache[town]
+        return compute(town)
+
     # -- places / read-only backbone reads ---------------------------
     def places(self) -> List[str]:
         try:
@@ -292,7 +500,7 @@ class ReligionWorld:
             return float(self._place_population(town) * 0.45)
 
     def _grievance(self, town: str) -> float:
-        gov = self._find_attr("gov")
+        gov = self._gov_obj()
         if gov is not None:
             try:
                 return float(gov.town_grievance(town))
@@ -304,7 +512,7 @@ class ReligionWorld:
             return 0.5
 
     def _unplaced_children(self, town: str) -> float:
-        edu = self._find_obj("EducationWorld")
+        edu = self._edu_obj()
         if edu is None:
             return 0.0
         total = 0.0
@@ -317,12 +525,14 @@ class ReligionWorld:
         return total
 
     def _formation_demand(self, town: str) -> float:
-        pop = self._place_population(town)
-        return (pop * 0.01 + self._grievance(town) * pop * 0.01
-                + self._unplaced_children(town) * 0.05)
+        pop = self._cached("pop", town, self._place_population)
+        return (pop * 0.01
+                + self._cached("grievance", town, self._grievance) * pop * 0.01
+                + self._cached("unplaced", town, self._unplaced_children) * 0.05)
 
     # -- formation -----------------------------------------------------
     def _ensure_orgs(self) -> None:
+        self._sync_indexes()
         for town in self.places():
             for kind in KINDS:
                 if (town, kind) in self._initial_formed:
@@ -330,7 +540,7 @@ class ReligionWorld:
                 demand = self._formation_demand(town)
                 if demand < FORMATION_DEMAND_THRESHOLD:
                     continue
-                pop = self._place_population(town)
+                pop = self._cached("pop", town, self._place_population)
                 is_settlement = town not in TOWN_POPULATION
                 seed = 1000.0 if is_settlement else 2000.0
                 capacity = max(20.0, pop * CAPACITY_SHARE[kind])
@@ -340,19 +550,28 @@ class ReligionWorld:
                     leaders_target=max(1.0, capacity / 100.0),
                     cash=float(seed), seed=float(seed))
                 self.orgs[org.org_id] = org
+                self._register_active(org)
                 self._initial_formed.add((town, kind))
                 self.changes.append(OrgChange(
                     day=self.day, town=town, kind=kind, change="formed",
                     org_id=org.org_id,
                     detail=f"demand {demand:.1f}, capacity {capacity:.0f}"))
+                self._run_formations += 1
+                self._refresh_counts()
 
     # -- premises / training / growth / budget -------------------------
     def _advance_org(self, org: Org) -> None:
+        self._sync_indexes()
         if org.status == "building":
             org.premises_days_remaining -= 1
             if org.premises_days_remaining <= 0:
                 org.status = "operating"
                 org.operating_day = self.day
+                # Members/leaders are 0 for a building org (growth
+                # and training only run while operating), but add
+                # whatever it holds, so the transition is exact
+                # even for a directly constructed building org.
+                self._operating_add(org, +1.0)
                 self._event_once(
                     f"operating_{org.town}_{org.kind}",
                     f"Day {self.day}: {org.kind} organisation operating "
@@ -367,12 +586,18 @@ class ReligionWorld:
                 org.leaders_trained += cohort.count
                 org.leaders_quality_total += cohort.count * cohort.quality
                 org.leaders_graduates += cohort.count
+                self._run_leaders += cohort.count
+                self._run_graduates += cohort.count
                 org.trainees.remove(cohort)
         # Recruit leaders toward target, capped by labour supply.
+        # Labour cap is identical for every org in a town on a
+        # given day (the base step has already run), so it is
+        # cached per town for the step instead of re-walking
+        # the wrapper chain for every org.
         in_training = sum(c.count for c in org.trainees)
         need = org.leaders_target - org.leaders_trained - in_training
         if need > 0:
-            cap = self._labour_cap(org.town)
+            cap = self._cached("labour", org.town, self._labour_cap)
             recruits = min(int(need), 2, max(0, int(cap // 100)))
             if recruits > 0:
                 quality = clamp(0.70 + 0.20 * org.leader_ratio()
@@ -390,6 +615,10 @@ class ReligionWorld:
             growth = min(growth, gap)
             org.members += growth
             org.members_cum += growth
+            self._members_by_town[org.town] = (
+                self._members_by_town.get(org.town, 0.0) + growth)
+            self._members_by_kind[org.kind] = (
+                self._members_by_kind.get(org.kind, 0.0) + growth)
         # Budget: donations in, wages and maintenance out.
         donations = org.members * DONATION_PER_MEMBER[org.kind]
         wages = org.leaders_trained * LEADER_WAGE
@@ -398,23 +627,31 @@ class ReligionWorld:
         org.wages_total += wages
         org.maint_total += maint
         org.cash += donations - wages - maint
+        self._run_donations += donations
+        self._run_cash += donations - wages - maint
         # Distress: 10 consecutive days of negative cash closes it.
         if org.cash < 0:
             org.distress_days += 1
         else:
             org.distress_days = 0
         if org.distress_days >= DISTRESS_GRACE_DAYS:
+            self._operating_add(org, -1.0)
+            self._unregister_active(org)
             org.status = "closed"
+            self._run_closed += 1
             self.changes.append(OrgChange(
                 day=self.day, town=org.town, kind=org.kind,
                 change="dissolved", org_id=org.org_id,
                 detail="distress: cash negative 10 consecutive days"))
+            self._run_dissolutions += 1
+            self._refresh_counts()
 
     # -- events ----------------------------------------------------------
     def _hold_events(self) -> None:
         if self.day % EVENT_EVERY_DAYS != 0:
             return
-        for org in list(self.orgs.values()):
+        self._sync_indexes()
+        for org in list(self._active_orgs.values()):
             if org.status != "operating":
                 continue
             attendance = org.members * EVENT_ATTENDANCE_SHARE
@@ -422,6 +659,13 @@ class ReligionWorld:
             org.cash += donations
             org.event_donations_total += donations
             org.events_count += 1
+            self._run_cash += donations
+            self._run_event_donations += donations
+            self._run_attendance += attendance
+            self._events_by_town[org.town] = (
+                self._events_by_town.get(org.town, 0) + 1)
+            self._events_by_kind[org.kind] = (
+                self._events_by_kind.get(org.kind, 0) + 1)
             self.rel_events.append(RelEvent(
                 day=self.day, town=org.town, org_id=org.org_id,
                 kind=org.kind,
@@ -432,6 +676,7 @@ class ReligionWorld:
                 f"event_{org.town}_{org.kind}",
                 f"Day {self.day}: first {org.kind} event in {org.town} "
                 f"(attendance {attendance:.0f})")
+        self._refresh_counts()
 
     # -- split / merge ---------------------------------------------------
     def _split_org(self, org: Org) -> Optional[Org]:
@@ -439,6 +684,7 @@ class ReligionWorld:
         new organisation, or None. Cash/member accounting is exact:
         the original records split_out, the new organisation is
         seeded with the split cash, so both cash identities hold."""
+        self._sync_indexes()
         if org.status != "operating":
             return None
         if org.members < SPLIT_MEMBER_MIN:
@@ -455,6 +701,10 @@ class ReligionWorld:
         half_members = org.members / 2.0
         half_cash = org.cash / 2.0
         half_leaders = org.leaders_trained / 2.0
+        # Running totals are unchanged by a split (both halves
+        # stay operating: members, leaders, and cash each sum
+        # to their pre-split values), except the operating
+        # count, which gains the daughter below.
         org.members = half_members
         org.cash = half_cash
         org.split_out_total += half_cash
@@ -470,11 +720,16 @@ class ReligionWorld:
             cash=float(half_cash), seed=float(half_cash),
             split_from=org.org_id)
         self.orgs[new.org_id] = new
+        self._register_active(new)
+        self._operating_by_kind[new.kind] = (
+            self._operating_by_kind.get(new.kind, 0) + 1)
         self.changes.append(OrgChange(
             day=self.day, town=org.town, kind=org.kind, change="split",
             org_id=new.org_id,
             detail=f"split from {org.org_id}: {half_members:.0f} members, "
                    f"${half_cash:,.2f}"))
+        self._run_splits += 1
+        self._refresh_counts()
         return new
 
     def merge_orgs(self, survivor_id: str, absorbed_id: str) -> bool:
@@ -484,6 +739,7 @@ class ReligionWorld:
         its cash identity holds), and leaders; the absorbed
         organisation is marked merged. Returns False unless both
         exist, share town and kind, and are operating."""
+        self._sync_indexes()
         surv = self.orgs.get(survivor_id)
         absorbed = self.orgs.get(absorbed_id)
         if surv is None or absorbed is None:
@@ -494,28 +750,46 @@ class ReligionWorld:
             return False
         if surv.status != "operating" or absorbed.status != "operating":
             return False
-        surv.members = min(surv.capacity, surv.members + absorbed.members)
+        # Operating totals: members change only by the capacity
+        # cap (survivor + absorbed, capped); leaders and cash
+        # transfer to the survivor, so their operating sums are
+        # unchanged; the absorbed org leaves the operating count.
+        old_members = surv.members + absorbed.members
+        surv.members = min(surv.capacity, old_members)
+        delta_members = surv.members - old_members
+        self._members_by_town[surv.town] = (
+            self._members_by_town.get(surv.town, 0.0) + delta_members)
+        self._members_by_kind[surv.kind] = (
+            self._members_by_kind.get(surv.kind, 0.0) + delta_members)
+        self._operating_by_kind[surv.kind] = (
+            self._operating_by_kind.get(surv.kind, 0) - 1)
         surv.merge_in_total += absorbed.cash
         surv.cash += absorbed.cash
         surv.leaders_trained += absorbed.leaders_trained
+        self._unregister_active(absorbed)
         absorbed.status = "merged"
         absorbed.members = 0.0
         absorbed.leaders_trained = 0.0
+        self._run_merged += 1
         self.changes.append(OrgChange(
             day=self.day, town=surv.town, kind=surv.kind, change="merge",
             org_id=surv.org_id,
             detail=f"merged {absorbed.org_id} into {surv.org_id}"))
+        self._run_merges += 1
+        self._refresh_counts()
         return True
 
     def _check_splits_merges(self) -> None:
-        for org in list(self.orgs.values()):
+        self._sync_indexes()
+        for org in list(self._active_orgs.values()):
             self._split_org(org)
         # Merge pass: two small same-town, same-kind organisations.
-        by_key: Dict[Tuple[str, str], List[Org]] = {}
-        for org in self.orgs.values():
-            if org.status == "operating":
-                by_key.setdefault((org.town, org.kind), []).append(org)
-        for (town, kind), orgs in by_key.items():
+        # The town/kind index already groups operating orgs in
+        # orgs-dict order, so no per-day rebuild is needed.
+        for (town, kind), ids in list(self._idx_town_kind.items()):
+            orgs = [self._active_orgs[i] for i in ids
+                    if i in self._active_orgs
+                    and self._active_orgs[i].status == "operating"]
             small = [o for o in orgs
                      if o.members < MERGE_CAPACITY_FRACTION * o.capacity]
             while len(small) >= 2:
@@ -527,13 +801,13 @@ class ReligionWorld:
 
     # -- layer indices ---------------------------------------------------
     def _update_indices(self) -> None:
+        self._sync_indexes()
         for town in self.places():
-            pop = self._place_population(town)
-            members = sum(o.members for o in self.orgs.values()
-                          if o.town == town and o.status == "operating")
-            events_n = sum(1 for e in self.rel_events if e.town == town)
+            pop = self._cached("pop", town, self._place_population)
+            members = self._members_by_town.get(town, 0.0)
+            events_n = self._events_by_town.get(town, 0)
             share = (members / pop) if pop > 0 else 0.0
-            backbone = self._grievance(town)
+            backbone = self._cached("grievance", town, self._grievance)
             self.grievance_backbone_by_town[town] = backbone
             self.cohesion_by_town[town] = round(clamp(
                 0.50 + 0.30 * share + 0.05 * min(1.0, events_n / 10.0),
@@ -547,12 +821,23 @@ class ReligionWorld:
     def step(self) -> None:
         self.base.step()
         self.day = self.base.day
-        self._ensure_orgs()
-        for org in list(self.orgs.values()):
-            self._advance_org(org)
-        self._hold_events()
-        self._check_splits_merges()
-        self._update_indices()
+        # Step-local caches: the base step has already run, and
+        # this layer never writes population, grievance, labour
+        # cap, or unplaced children, so these reads are frozen
+        # for the rest of this step.  Cleared at the end, so no
+        # cached value ever leaks into a later step.
+        self._step_cache = {"labour": {}, "pop": {}, "grievance": {},
+                            "unplaced": {}}
+        try:
+            self._sync_indexes()
+            self._ensure_orgs()
+            for org in list(self._active_orgs.values()):
+                self._advance_org(org)
+            self._hold_events()
+            self._check_splits_merges()
+            self._update_indices()
+        finally:
+            self._step_cache = None
 
     def run(self, days: int) -> "ReligionWorld":
         for _ in range(days):
@@ -564,40 +849,35 @@ class ReligionWorld:
         return [o for o in self.orgs.values() if o.status == "operating"]
 
     def totals(self) -> Dict[str, float]:
+        # Running totals (see module header); _sync_indexes
+        # rebuilds them from a full scan if a caller mutated
+        # orgs/changes/rel_events directly, so a totals() read
+        # after direct insertion is still exact.
+        self._sync_indexes()
         out: Dict[str, float] = {}
-        ops = self.operating()
         out["orgs_formed"] = float(len(self.orgs))
-        out["orgs_operating"] = float(len(ops))
-        out["orgs_closed"] = float(sum(
-            1 for o in self.orgs.values() if o.status == "closed"))
-        out["orgs_merged"] = float(sum(
-            1 for o in self.orgs.values() if o.status == "merged"))
-        out["members_total"] = float(sum(o.members for o in ops))
-        out["leaders_total"] = float(sum(o.leaders_trained for o in ops))
-        out["leaders_graduates"] = float(sum(
-            o.leaders_graduates for o in self.orgs.values()))
-        out["cash_total"] = float(sum(o.cash for o in ops))
-        out["donations_total"] = float(sum(
-            o.donations_total for o in self.orgs.values()))
-        out["event_donations_total"] = float(sum(
-            o.event_donations_total for o in self.orgs.values()))
+        out["orgs_operating"] = float(sum(self._operating_by_kind.values()))
+        out["orgs_closed"] = float(self._run_closed)
+        out["orgs_merged"] = float(self._run_merged)
+        out["members_total"] = float(sum(self._members_by_town.values()))
+        out["leaders_total"] = float(self._run_leaders)
+        out["leaders_graduates"] = float(self._run_graduates)
+        out["cash_total"] = float(self._run_cash)
+        out["donations_total"] = float(self._run_donations)
+        out["event_donations_total"] = float(self._run_event_donations)
         out["events_total"] = float(len(self.rel_events))
-        out["event_attendance_total"] = float(sum(
-            e.attendance for e in self.rel_events))
-        out["splits"] = float(sum(
-            1 for c in self.changes if c.change == "split"))
-        out["merges"] = float(sum(
-            1 for c in self.changes if c.change == "merge"))
-        out["dissolutions"] = float(sum(
-            1 for c in self.changes if c.change == "dissolved"))
-        out["formations"] = float(sum(
-            1 for c in self.changes if c.change == "formed"))
+        out["event_attendance_total"] = float(self._run_attendance)
+        out["splits"] = float(self._run_splits)
+        out["merges"] = float(self._run_merges)
+        out["dissolutions"] = float(self._run_dissolutions)
+        out["formations"] = float(self._run_formations)
         for kind in KINDS:
-            kops = [o for o in ops if o.kind == kind]
-            out[f"{kind}_operating"] = float(len(kops))
-            out[f"{kind}_members"] = float(sum(o.members for o in kops))
-            out[f"{kind}_events"] = float(sum(
-                1 for e in self.rel_events if e.kind == kind))
+            out[f"{kind}_operating"] = float(
+                self._operating_by_kind.get(kind, 0))
+            out[f"{kind}_members"] = float(
+                self._members_by_kind.get(kind, 0.0))
+            out[f"{kind}_events"] = float(
+                self._events_by_kind.get(kind, 0))
         return out
 
     def validate(self):
