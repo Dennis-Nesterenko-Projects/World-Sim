@@ -1,0 +1,6 @@
+# Case — case_0045
+
+- Town: Northfield County New Town 2; kind: white_collar; source: patrol
+- Filed day: 38; stage: closed; outcome: closed_insufficient_evidence
+- Backbone dispute: -
+- Sentence: 0 days; release day: None; dismissed by bribe: False
