@@ -1,0 +1,23 @@
+# Timeline
+
+- Day 3: hospital operating in Ironbridge (24 beds)
+- Day 3: hospital operating in Lakeside (18 beds)
+- Day 3: hospital operating in Harrowfield (12 beds)
+- Day 5: outbreak strain_a emerged in Ironbridge (15 initial cases)
+- Day 5: outbreak strain_b emerged in Lakeside (8 initial cases)
+- Day 5: outbreak strain_c emerged in Lakeside (13 initial cases)
+- Day 7: outbreak strain_b emerged in Harrowfield (11 initial cases)
+- Day 8: outbreak strain_a emerged in Lakeside (10 initial cases)
+- Day 8: outbreak strain_c emerged in Harrowfield (8 initial cases)
+- Day 12: outbreak strain_c emerged in Ironbridge (11 initial cases)
+- Day 12: outbreak strain_a emerged in Harrowfield (13 initial cases)
+- Day 20: hospital operating in Southport County New Town 1 (10 beds)
+- Day 20: outbreak strain_b emerged in Ironbridge (15 initial cases)
+- Day 22: SCRIPTED RUN SCENARIO (labelled, not an LLM decision): Ironbridge coal potential 300 -> 100/day. No closure is scripted; closures follow from the starvation rule.
+- Day 23: outbreak strain_b emerged in Southport County New Town 1 (10 initial cases)
+- Day 32: outbreak strain_c emerged in Southport County New Town 1 (11 initial cases)
+- Day 38: hospital operating in Northfield County New Town 2 (10 beds)
+- Day 40: outbreak strain_b emerged in Northfield County New Town 2 (14 initial cases)
+- Day 41: outbreak strain_a emerged in Northfield County New Town 2 (12 initial cases)
+- Day 45: outbreak strain_a emerged in Southport County New Town 1 (11 initial cases)
+- Day 51: outbreak strain_c emerged in Northfield County New Town 2 (13 initial cases)
