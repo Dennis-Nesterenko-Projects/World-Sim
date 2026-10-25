@@ -1,0 +1,112 @@
+"""Tests for the 30-day situation-report run (run_situation.py).
+
+The run itself is fast (a 30-day IntegrationWorld run), so these
+tests run it into temporary vaults rather than asserting on a
+pre-existing vault: that proves the run completes, the daily files
+exist, the report has its required sections, and the same seed gives
+the same numbers.
+"""
+
+import sys
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+
+from run_situation import DAYS, SEED, run
+
+
+def test_thirty_day_run_completes_with_daily_files(tmp_path):
+    result = run(vault=tmp_path / "vault")
+    assert result["passed"] is True
+    assert result["gaps"] == []
+    assert len(result["snapshots"]) == DAYS
+    days_dir = tmp_path / "vault" / "Reports" / "Days"
+    files = sorted(days_dir.glob("Day_*.md"))
+    assert len(files) == DAYS
+    assert files[0].name == "Day_001.md"
+    assert files[-1].name == "Day_030.md"
+
+
+def test_situation_report_structure(tmp_path):
+    run(vault=tmp_path / "vault")
+    text = (tmp_path / "vault" / "Reports" / "Situation.md").read_text()
+    # Day-by-day: all 30 day headings.
+    for day in range(1, DAYS + 1):
+        assert f"### Day {day}\n" in text
+    # Town-by-town.
+    for town in ("Ironbridge", "Lakeside", "Harrowfield",
+                 "Southport County New Town 1"):
+        assert town in text
+    # System-by-system sections.
+    for section in ("Population and demographics",
+                    "Construction and operations",
+                    "Governments and factions",
+                    "Companies, corporations, and the stock exchange",
+                    "Taxes and utilities", "Housing", "Insurance",
+                    "Transport, vehicles, and infrastructure",
+                    "Media and communication",
+                    "Security, emergency, health, and education",
+                    "Safety net", "Environment and weather",
+                    "Religion and culture", "Innovation",
+                    "Individualisation", "Integration itself"):
+        assert f"### {section}" in text
+    # Comparison section with the run-length caveat, stated plainly.
+    assert "What changed vs the 75-day integration run" in text
+    assert "NOT directly comparable" in text
+    # The day-22 coal event is labelled, not moved earlier.
+    assert "day-22" in text.lower() or "day 22" in text.lower()
+    assert "300" in text and "100" in text
+
+
+def test_daily_totals_reconcile_with_end_totals(tmp_path):
+    result = run(vault=tmp_path / "vault")
+    snapshots = result["snapshots"]
+    last = snapshots[-1]
+    # Final-day snapshot equals the end state: operations, capital,
+    # and the integrated deaths register are cumulative, so the last
+    # snapshot is the end total, and cumulative counters never fall.
+    assert last["operations"] >= snapshots[0]["operations"]
+    assert last["integration"]["deaths_all_cause_total"] >= \
+        snapshots[0]["integration"]["deaths_all_cause_total"]
+    for key in ("cases",):
+        values = [s.get("HealthWorld", {}).get(key, 0.0) for s in snapshots]
+        assert values == sorted(values), "health cases must not decrease"
+    # Traveller accounting identity at day 30.
+    indiv = last["IndividualisationWorld"]
+    assert indiv["travellers_generated"] == (
+        indiv["travellers_delivered"] + indiv["travellers_in_transit"]
+        + indiv["travellers_queued"] + indiv["travellers_cancelled"])
+    # Deaths register identity at day 30.
+    integ = last["integration"]
+    assert abs((integ["deaths_disease_total"] + integ["deaths_emergency_total"]
+                + integ["deaths_other_total"])
+               - integ["deaths_all_cause_total"]) < 1e-6
+
+
+def test_same_seed_gives_same_situation_numbers(tmp_path):
+    first = run(vault=tmp_path / "first")
+    second = run(vault=tmp_path / "second")
+    text_first = (tmp_path / "first" / "Reports" / "Situation.md").read_text()
+    text_second = (tmp_path / "second" / "Reports" / "Situation.md").read_text()
+    assert text_first == text_second
+    assert first["snapshots"][-1]["operations"] == \
+        second["snapshots"][-1]["operations"]
+    assert first["snapshots"][-1]["capital"] == \
+        second["snapshots"][-1]["capital"]
+    assert SEED == 20261024
+    assert DAYS == 30
+
+
+def test_thirty_day_absences_are_reported_not_filled(tmp_path):
+    result = run(vault=tmp_path / "vault")
+    last = result["snapshots"][-1]
+    # These are window effects of a 30-day run, documented in the
+    # report: they must be zero here, not filled with 75-day numbers.
+    assert last["EducationWorld"]["graduates"] == 0.0
+    assert last["SafetyNetWorld"]["claimants_active"] == 0
+    assert last["EconomyWorld"]["debt_issued_total"] == 0.0
+    assert last["EconomyWorld"]["dissolutions"] == 0.0
+    text = (tmp_path / "vault" / "Reports" / "Situation.md").read_text()
+    assert "Northfield County New Town 2 does not form" in text
+    assert "first primary graduation is day 33" in text
+    assert "first claim is day 56" in text
