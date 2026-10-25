@@ -1,0 +1,98 @@
+# Timeline
+
+- Day 1: ops 0, capital $8,908, academia stage 0, media operating 0, coverage 0, news delivered 0, spread events 0, faction delta 0.0000, price adj $0.00
+- Day 2: ops 0, capital $8,908, academia stage 0, media operating 0, coverage 0, news delivered 0, spread events 0, faction delta 0.0000, price adj $0.00
+- Day 3: ops 0, capital $8,604, academia stage 0, media operating 0, coverage 0, news delivered 0, spread events 0, faction delta 0.0000, price adj $0.00
+- Day 4: ops 0, capital $7,617, academia stage 0, media operating 0, coverage 0, news delivered 0, spread events 0, faction delta 0.0000, price adj $0.00
+- Day 5: ops 1, capital $6,529, academia stage 0, media operating 0, coverage 0, news delivered 0, spread events 0, faction delta 0.0000, price adj $0.00
+- Day 6: ops 1, capital $6,828, academia stage 0, media operating 0, coverage 0, news delivered 0, spread events 0, faction delta 0.0000, price adj $0.00
+- Day 7: ops 1, capital $6,861, academia stage 0, media operating 0, coverage 0, news delivered 0, spread events 0, faction delta 0.0000, price adj $0.00
+- Day 8: ops 1, capital $6,861, academia stage 0, media operating 0, coverage 0, news delivered 0, spread events 0, faction delta 0.0000, price adj $0.00
+- Day 9: ops 1, capital $5,581, academia stage 0, media operating 0, coverage 0, news delivered 0, spread events 0, faction delta 0.0000, price adj $0.00
+- Day 10: ops 1, capital $5,438, academia stage 0, media operating 0, coverage 0, news delivered 0, spread events 0, faction delta 0.0000, price adj $0.00
+- Day 11: ops 1, capital $5,764, academia stage 0, media operating 0, coverage 0, news delivered 0, spread events 0, faction delta 0.0000, price adj $0.00
+- Day 12: ops 2, capital $5,482, academia stage 0, media operating 0, coverage 0, news delivered 0, spread events 0, faction delta 0.0000, price adj $0.00
+- Day 13: ops 2, capital $5,205, academia stage 0, media operating 0, coverage 0, news delivered 0, spread events 0, faction delta 0.0000, price adj $0.00
+- Day 14: ops 2, capital $5,110, academia stage 0, media operating 0, coverage 0, news delivered 0, spread events 0, faction delta 0.0000, price adj $0.00
+- Day 15: ops 5, capital $4,870, academia stage 0, media operating 0, coverage 0, news delivered 0, spread events 0, faction delta 0.0000, price adj $0.00
+- Day 16: ops 6, capital $4,652, academia stage 0, media operating 0, coverage 0, news delivered 0, spread events 0, faction delta 0.0000, price adj $0.00
+- Day 17: ops 7, capital $4,069, academia stage 0, media operating 0, coverage 0, news delivered 0, spread events 0, faction delta 0.0000, price adj $0.00
+- Day 18: ops 7, capital $4,794, academia stage 0, media operating 0, coverage 0, news delivered 0, spread events 0, faction delta 0.0000, price adj $0.00
+- Day 19: ops 7, capital $4,717, academia stage 0, media operating 1, coverage 1, news delivered 0, spread events 0, faction delta 0.0006, price adj $0.00
+- Day 20: ops 7, capital $5,428, academia stage 0, media operating 1, coverage 2, news delivered 2, spread events 2, faction delta 0.0012, price adj $0.00
+- Day 21: ops 7, capital $5,055, academia stage 0, media operating 1, coverage 3, news delivered 4, spread events 4, faction delta 0.0019, price adj $0.00
+- Day 22: ops 7, capital $4,819, academia stage 0, media operating 1, coverage 4, news delivered 6, spread events 6, faction delta 0.0025, price adj $0.00
+- Day 23: ops 7, capital $4,623, academia stage 0, media operating 1, coverage 5, news delivered 8, spread events 8, faction delta 0.0032, price adj $0.00
+- Day 24: ops 8, capital $4,585, academia stage 0, media operating 1, coverage 6, news delivered 10, spread events 10, faction delta 0.0038, price adj $0.01
+- Day 25: ops 9, capital $6,615, academia stage 0, media operating 1, coverage 7, news delivered 12, spread events 12, faction delta 0.0045, price adj $0.01
+- Day 26: ops 10, capital $7,145, academia stage 1, media operating 1, coverage 8, news delivered 14, spread events 14, faction delta 0.0052, price adj $0.02
+- Day 27: ops 12, capital $8,541, academia stage 1, media operating 1, coverage 9, news delivered 16, spread events 16, faction delta 0.0058, price adj $0.03
+- Day 28: ops 13, capital $9,046, academia stage 1, media operating 1, coverage 10, news delivered 18, spread events 18, faction delta 0.0065, price adj $0.04
+- Day 29: ops 13, capital $9,362, academia stage 1, media operating 1, coverage 11, news delivered 20, spread events 20, faction delta 0.0073, price adj $0.05
+- Day 30: ops 13, capital $9,778, academia stage 1, media operating 1, coverage 12, news delivered 22, spread events 22, faction delta 0.0080, price adj $0.06
+- Day 31: ops 13, capital $10,466, academia stage 1, media operating 1, coverage 13, news delivered 24, spread events 24, faction delta 0.0087, price adj $0.08
+- Day 32: ops 14, capital $13,816, academia stage 1, media operating 1, coverage 14, news delivered 26, spread events 26, faction delta 0.0094, price adj $0.10
+- Day 33: ops 14, capital $15,630, academia stage 1, media operating 1, coverage 15, news delivered 28, spread events 28, faction delta 0.0102, price adj $0.13
+- Day 34: ops 15, capital $17,150, academia stage 1, media operating 1, coverage 16, news delivered 30, spread events 30, faction delta 0.0110, price adj $0.16
+- Day 35: ops 15, capital $18,185, academia stage 1, media operating 1, coverage 17, news delivered 32, spread events 32, faction delta 0.0117, price adj $0.20
+- Day 36: ops 15, capital $19,252, academia stage 1, media operating 1, coverage 18, news delivered 34, spread events 34, faction delta 0.0125, price adj $0.24
+- Day 37: ops 15, capital $19,966, academia stage 1, media operating 1, coverage 19, news delivered 36, spread events 36, faction delta 0.0133, price adj $0.29
+- Day 38: ops 15, capital $21,324, academia stage 1, media operating 1, coverage 20, news delivered 38, spread events 38, faction delta 0.0141, price adj $0.33
+- Day 39: ops 15, capital $25,698, academia stage 1, media operating 1, coverage 21, news delivered 40, spread events 40, faction delta 0.0149, price adj $0.46
+- Day 40: ops 18, capital $27,273, academia stage 1, media operating 1, coverage 22, news delivered 42, spread events 42, faction delta 0.0157, price adj $0.60
+- Day 41: ops 19, capital $28,378, academia stage 1, media operating 1, coverage 23, news delivered 44, spread events 44, faction delta 0.0166, price adj $0.84
+- Day 42: ops 19, capital $28,584, academia stage 1, media operating 1, coverage 24, news delivered 46, spread events 46, faction delta 0.0174, price adj $1.13
+- Day 43: ops 21, capital $28,520, academia stage 1, media operating 1, coverage 25, news delivered 48, spread events 48, faction delta 0.0183, price adj $1.43
+- Day 44: ops 22, capital $28,513, academia stage 2, media operating 1, coverage 26, news delivered 50, spread events 50, faction delta 0.0191, price adj $1.76
+- Day 45: ops 22, capital $29,292, academia stage 2, media operating 1, coverage 27, news delivered 52, spread events 52, faction delta 0.0200, price adj $2.18
+- Day 46: ops 23, capital $33,311, academia stage 2, media operating 1, coverage 28, news delivered 54, spread events 54, faction delta 0.0209, price adj $2.64
+- Day 47: ops 27, capital $34,256, academia stage 2, media operating 1, coverage 29, news delivered 56, spread events 56, faction delta 0.0218, price adj $3.14
+- Day 48: ops 29, capital $35,283, academia stage 2, media operating 1, coverage 30, news delivered 58, spread events 58, faction delta 0.0227, price adj $3.67
+- Day 49: ops 30, capital $35,077, academia stage 2, media operating 1, coverage 31, news delivered 60, spread events 60, faction delta 0.0236, price adj $4.25
+- Day 50: ops 31, capital $34,561, academia stage 2, media operating 1, coverage 32, news delivered 62, spread events 62, faction delta 0.0245, price adj $4.88
+- Day 51: ops 36, capital $34,529, academia stage 2, media operating 1, coverage 33, news delivered 64, spread events 64, faction delta 0.0254, price adj $5.58
+- Day 52: ops 36, capital $34,250, academia stage 2, media operating 2, coverage 35, news delivered 66, spread events 66, faction delta 0.0270, price adj $6.39
+- Day 53: ops 26, capital $36,867, academia stage 3, media operating 2, coverage 37, news delivered 70, spread events 70, faction delta 0.0285, price adj $7.23
+- Day 54: ops 27, capital $39,037, academia stage 3, media operating 2, coverage 39, news delivered 74, spread events 74, faction delta 0.0301, price adj $8.14
+- Day 55: ops 30, capital $40,231, academia stage 3, media operating 2, coverage 41, news delivered 78, spread events 78, faction delta 0.0317, price adj $9.19
+- Day 56: ops 33, capital $40,001, academia stage 3, media operating 3, coverage 44, news delivered 82, spread events 82, faction delta 0.0339, price adj $10.30
+- Day 57: ops 38, capital $40,009, academia stage 3, media operating 3, coverage 47, news delivered 88, spread events 88, faction delta 0.0361, price adj $11.49
+- Day 58: ops 41, capital $38,470, academia stage 3, media operating 3, coverage 50, news delivered 94, spread events 94, faction delta 0.0384, price adj $12.86
+- Day 59: ops 46, capital $38,111, academia stage 3, media operating 3, coverage 53, news delivered 100, spread events 100, faction delta 0.0407, price adj $14.42
+- Day 60: ops 51, capital $40,223, academia stage 3, media operating 3, coverage 56, news delivered 106, spread events 106, faction delta 0.0429, price adj $16.12
+- Day 61: ops 57, capital $39,460, academia stage 3, media operating 3, coverage 59, news delivered 112, spread events 112, faction delta 0.0453, price adj $17.99
+- Day 62: ops 65, capital $38,112, academia stage 3, media operating 3, coverage 62, news delivered 118, spread events 118, faction delta 0.0476, price adj $20.01
+- Day 63: ops 74, capital $35,553, academia stage 3, media operating 3, coverage 65, news delivered 124, spread events 124, faction delta 0.0499, price adj $22.18
+- Day 64: ops 85, capital $32,539, academia stage 3, media operating 3, coverage 68, news delivered 130, spread events 130, faction delta 0.0523, price adj $24.59
+- Day 65: ops 99, capital $30,824, academia stage 4, media operating 3, coverage 71, news delivered 136, spread events 136, faction delta 0.0547, price adj $27.21
+- Day 66: ops 106, capital $32,874, academia stage 4, media operating 3, coverage 74, news delivered 142, spread events 142, faction delta 0.0571, price adj $30.21
+- Day 67: ops 109, capital $37,346, academia stage 4, media operating 3, coverage 77, news delivered 148, spread events 148, faction delta 0.0595, price adj $33.41
+- Day 68: ops 114, capital $38,138, academia stage 4, media operating 3, coverage 80, news delivered 154, spread events 154, faction delta 0.0620, price adj $36.84
+- Day 69: ops 120, capital $38,392, academia stage 4, media operating 3, coverage 83, news delivered 160, spread events 160, faction delta 0.0645, price adj $40.56
+- Day 70: ops 127, capital $37,517, academia stage 4, media operating 3, coverage 86, news delivered 166, spread events 166, faction delta 0.0670, price adj $44.54
+- Day 71: ops 131, capital $33,765, academia stage 4, media operating 3, coverage 89, news delivered 172, spread events 172, faction delta 0.0695, price adj $48.75
+- Day 72: ops 136, capital $30,950, academia stage 4, media operating 3, coverage 92, news delivered 178, spread events 178, faction delta 0.0720, price adj $53.22
+- Day 73: ops 145, capital $33,492, academia stage 4, media operating 3, coverage 95, news delivered 184, spread events 184, faction delta 0.0745, price adj $58.01
+- Day 74: ops 153, capital $39,461, academia stage 4, media operating 3, coverage 98, news delivered 190, spread events 190, faction delta 0.0771, price adj $63.02
+- Day 75: ops 164, capital $42,905, academia stage 4, media operating 3, coverage 101, news delivered 196, spread events 196, faction delta 0.0797, price adj $68.39
+
+## Firsts
+
+- media_Ironbridge: day 19: Ironbridge Print News in Ironbridge (print)
+- first_coverage: day 19: 1 coverage records
+- first_faction_delta: day 19: media faction delta 0.0006
+- first_news_delivered: day 20: 2 news signals delivered
+- media_Lakeside: day 52: Lakeside Print News in Lakeside (print)
+- media_Harrowfield: day 56: Harrowfield Print News in Harrowfield (print)
+
+## Media events
+
+- day 17: media premises building in Ironbridge: Ironbridge Print News (medium print, sponsor Ironbridge Steel Supply transferred $500.00 seed capital)
+- day 19: media operating in Ironbridge: Ironbridge Print News (medium print, staff 5, stance Industrial Bloc)
+- day 19: Ironbridge Print News files high-grievance news from Ironbridge (grievance 0.92, delay 1 days)
+- day 50: media premises building in Lakeside: Lakeside Print News (medium print, sponsor Lakeside General Store transferred $500.00 seed capital)
+- day 52: media operating in Lakeside: Lakeside Print News (medium print, staff 5, stance Industrial Bloc)
+- day 52: Lakeside Print News files high-grievance news from Lakeside (grievance 0.95, delay 1 days)
+- day 54: media premises building in Harrowfield: Harrowfield Print News (medium print, sponsor Harrowfield Housing — Rental transferred $500.00 seed capital)
+- day 56: media operating in Harrowfield: Harrowfield Print News (medium print, staff 5, stance Industrial Bloc)
+- day 56: Harrowfield Print News files high-grievance news from Harrowfield (grievance 0.95, delay 1 days)
