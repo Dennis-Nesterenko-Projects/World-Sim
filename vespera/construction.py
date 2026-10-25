@@ -442,6 +442,16 @@ class ConstructionWorld:
         self.grid_last_day: int = -1
         self.sites: Dict[str, CSite] = {}
         self.permits: List[PermitApplication] = []
+        # POPULATION TRAITS HOOK (2026-10-25): running per-town
+        # counts of final permit decisions (approved /
+        # approved_with_conditions / denied), incremented exactly
+        # once per application at its final decision.  Delayed
+        # decisions are NOT counted (they are re-decided later).
+        # This exists so a downstream layer can read today's
+        # permit stimulus as a delta of a running counter
+        # (O(towns)) instead of re-scanning the ever-growing
+        # permits list.  It changes no decision, price, or total.
+        self.permit_decisions_by_town: Dict[str, Dict[str, int]] = {}
         self.authorities: Dict[str, Authority] = {}
         for _i, _tname in enumerate(towns):
             self.authorities[_tname.name] = Authority(
@@ -1305,6 +1315,10 @@ class ConstructionWorld:
             if decision == "denied":
                 app.status = "denied"
                 app.denied_day = self.day
+                # POPULATION TRAITS HOOK: count the final decision.
+                _pc = self.permit_decisions_by_town.setdefault(
+                    app.town, {"approved": 0, "denied": 0})
+                _pc["denied"] += 1
                 reason = self._deny_reason(app, breakdown)
                 self.timeline.append(LogEntry(
                     self.day, "permit_denied", f"Permit for {app.town} {app.output}",
@@ -1357,6 +1371,10 @@ class ConstructionWorld:
                 self.sites[site.entity_id] = site
                 self.sites_started += 1
                 app.status = decision
+                # POPULATION TRAITS HOOK: count the final approval.
+                _pc = self.permit_decisions_by_town.setdefault(
+                    app.town, {"approved": 0, "denied": 0})
+                _pc["approved"] += 1
                 self.timeline.append(LogEntry(
                     self.day, "permit_approved" if decision == "approved" else "permit_conditions",
                     f"Permit for {app.town} academia stage {app.academia_stage}",
@@ -1408,6 +1426,10 @@ class ConstructionWorld:
                     self.sites[site.entity_id] = site
                     self.sites_started += 1
                     app.status = decision
+                    # POPULATION TRAITS HOOK: count the final approval.
+                    _pc = self.permit_decisions_by_town.setdefault(
+                        app.town, {"approved": 0, "denied": 0})
+                    _pc["approved"] += 1
                     self.timeline.append(LogEntry(
                         self.day, "permit_approved" if decision == "approved" else "permit_conditions",
                         f"Permit for {app.town} power_line",
@@ -1429,6 +1451,10 @@ class ConstructionWorld:
                         app.entity_id, app.town))
                     continue
                 app.status = decision
+                # POPULATION TRAITS HOOK: count the final approval.
+                _pc = self.permit_decisions_by_town.setdefault(
+                    app.town, {"approved": 0, "denied": 0})
+                _pc["approved"] += 1
                 # Approval can anger rival groups in proportion to
                 # identity distance: recorded, not just the applicant.
                 ident = self._identity_distance(app)

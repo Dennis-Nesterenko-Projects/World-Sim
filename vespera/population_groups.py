@@ -165,6 +165,13 @@ class EmergentGroupEngine:
         self.cohesion_min = cohesion_min
         self.min_size = min_size
         self.active: Dict[Tuple[str, str, Tuple[str, ...]], PopulationGroup] = {}
+        # POPULATION TRAITS HOOK (2026-10-25, tracking-first, NOT an
+        # operator dial): per-town shift of the formation threshold,
+        # set by vespera/population_traits.py before each wrapped
+        # step from the previous day's trait state.  Empty (the
+        # default, and the state of every existing test/world) means
+        # exactly the old rule: no shift, no behaviour change.
+        self.threshold_shift_by_town: Dict[str, float] = {}
 
     @staticmethod
     def _key(parent: PopulationGroup, tags: Set[str]) -> Tuple[str, str, Tuple[str, ...]]:
@@ -185,7 +192,12 @@ class EmergentGroupEngine:
         # 0.55 even when raw grievance alone would not. With
         # resentment 0 this is identical to the old rule.
         effective = parent.effective_grievance()
-        above = (effective >= self.grievance_threshold
+        # POPULATION TRAITS HOOK: shift is per parent town, bounded
+        # so the threshold stays in [0.05, 0.95]; 0.0 (default) is
+        # the old rule exactly.
+        _shift = float(self.threshold_shift_by_town.get(parent.location, 0.0))
+        _threshold = max(0.05, min(0.95, self.grievance_threshold + _shift))
+        above = (effective >= _threshold
                  and parent.cohesion >= self.cohesion_min
                  and candidate_size >= self.min_size)
         if above:

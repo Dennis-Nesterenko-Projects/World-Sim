@@ -258,6 +258,12 @@ class MediaWorld:
         self._first_events: set = set()
         # Measured effects, attributable to media only.
         self.faction_delta_by_faction: Dict[str, float] = {}
+        # POPULATION TRAITS HOOK (2026-10-25): per-town multiplier
+        # on the faction-influence delta, set by
+        # vespera/population_traits.py before each wrapped step
+        # from the previous day's trait state.  Absent (the default)
+        # means multiplier 1.0: exactly the old rule.
+        self.faction_delta_multiplier_by_town: Dict[str, float] = {}
         self.spread_events = 0
         self.spread_grievance_total = 0.0
         self.price_adjustment_total = 0.0
@@ -507,7 +513,9 @@ class MediaWorld:
                                       CREDIBILITY_MIN, CREDIBILITY_MAX)
             # Faction influence amplification (stance faction).
             if m.stance_faction and m.stance_faction in self.gov.factions:
-                delta = FACTION_DELTA_BASE * m.credibility
+                # POPULATION TRAITS HOOK: multiplier 1.0 by default.
+                _mult = float(self.faction_delta_multiplier_by_town.get(m.town, 1.0))
+                delta = FACTION_DELTA_BASE * m.credibility * _mult
                 fac = self.gov.factions[m.stance_faction]
                 fac["influence"] = min(1.0, fac["influence"] + delta)
                 self.faction_delta_by_faction[m.stance_faction] = (

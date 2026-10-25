@@ -340,6 +340,12 @@ class EmergencyWorld:
         self._archived_by_outcome: Dict[str, int] = {}
         self._archived_response_sum = 0.0
         self._archived_response_count = 0
+        # POPULATION TRAITS HOOK (2026-10-25): per-town bonus added
+        # to the rescue incident probability, set by
+        # vespera/population_traits.py before each wrapped step
+        # from the previous day's trait state.  Absent (default)
+        # means bonus 0.0: exactly the old rule.
+        self.rescue_risk_bonus_by_town: Dict[str, float] = {}
         # Layer totals (ledgers, never backbone totals).
         self.fire_damage_total = 0.0
         self.fire_damage_prevented = 0.0
@@ -446,7 +452,11 @@ class EmergencyWorld:
             road = self._road_condition(town, town)
             return 0.15 + min(0.20, in_transit / 200.0) + (1.0 - road) * 0.3
         # rescue
-        return 0.10 + clamp(self._grievance(town), 0.0, 1.0) * 0.10
+        # POPULATION TRAITS HOOK: bonus 0.0 by default; the total
+        # is clamped to [0, 1] so it stays a probability.
+        _bonus = float(self.rescue_risk_bonus_by_town.get(town, 0.0))
+        return clamp(0.10 + clamp(self._grievance(town), 0.0, 1.0) * 0.10 + _bonus,
+                     0.0, 1.0)
 
     def _generate_incidents(self) -> None:
         for town in self.places():
