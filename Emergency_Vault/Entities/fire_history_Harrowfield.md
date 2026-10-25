@@ -1,0 +1,23 @@
+# Fire history — Harrowfield (created by this layer)
+
+- Fires: 20; damage: 1050.0; contained: 13
+- Day 1: severity 1, damage 70.0, contained False
+- Day 3: severity 3, damage 150.0, contained False
+- Day 7: severity 2, damage 100.0, contained False
+- Day 11: severity 2, damage 100.0, contained False
+- Day 17: severity 1, damage 10.0, contained True
+- Day 18: severity 3, damage 150.0, contained False
+- Day 23: severity 1, damage 10.0, contained True
+- Day 24: severity 1, damage 10.0, contained True
+- Day 30: severity 2, damage 20.0, contained True
+- Day 31: severity 3, damage 150.0, contained False
+- Day 46: severity 1, damage 10.0, contained True
+- Day 50: severity 1, damage 10.0, contained True
+- Day 54: severity 2, damage 20.0, contained True
+- Day 56: severity 1, damage 10.0, contained True
+- Day 59: severity 2, damage 20.0, contained True
+- Day 67: severity 3, damage 150.0, contained False
+- Day 69: severity 2, damage 20.0, contained True
+- Day 71: severity 1, damage 10.0, contained True
+- Day 72: severity 1, damage 10.0, contained True
+- Day 73: severity 2, damage 20.0, contained True
