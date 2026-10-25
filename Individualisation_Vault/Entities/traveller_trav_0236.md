@@ -1,0 +1,4 @@
+# Traveller — Harrowfield -> Lakeside (trav_0236)
+
+- Purpose: work; status: delivered
+- Generated day 31; departure day 32; arrival day 34; delivered day 34; travel days 2
