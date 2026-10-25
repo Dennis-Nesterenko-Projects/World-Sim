@@ -437,7 +437,20 @@ class MissingGapsWorld:
         if sec is None or courts is None:
             return
         linked = set()
-        reg: Dict[str, RegisterCase] = {}
+        # ARCHIVAL HOOK (required by vespera/security_forces.py
+        # and vespera/courts.py forward archival): the register
+        # starts from its previous entries instead of rebuilding
+        # from scratch, because archived cases/disputes have left
+        # the live lists.  This is exact, not approximate:
+        # archived records are terminal/final (closed security
+        # cases, decided disputes that can no longer change
+        # stage), so a stale copy equals the record's final
+        # state, and live records overwrite their copy below
+        # each day.  Archived backbone ids are added to `linked`
+        # so a live courts dispute whose security case was
+        # archived is still not double-entered as courts-only.
+        reg: Dict[str, RegisterCase] = dict(self.register)
+        linked.update(getattr(sec, "_archived_backbone_dispute_ids", set()))
         for case in sec.cases.values():
             stage = case.stage
             if stage in ("closed", "acquitted", "dismissed"):
@@ -620,8 +633,10 @@ class MissingGapsWorld:
         t["food_labour_lost"] = float(sum(f.labour_lost_cum for f in self.food.values()))
         sec = self._find_obj("SecurityForcesWorld")
         courts = self._find_obj("CourtsWorld")
-        t["security_cases"] = float(len(sec.cases)) if sec is not None else 0.0
-        t["courts_disputes"] = float(len(courts.disputes)) if courts is not None else 0.0
+        # Generated totals (live + archived) so the register
+        # identity holds after archival; see _step_register.
+        t["security_cases"] = float(getattr(sec, "cases_total", len(sec.cases)) if sec is not None else 0.0)
+        t["courts_disputes"] = float(getattr(courts, "disputes_total", len(courts.disputes)) if courts is not None else 0.0)
         t["register_cases"] = float(len(self.register))
         t["register_duplicate_eliminated"] = t["security_cases"] + t["courts_disputes"] - t["register_cases"]
         t["register_prison"] = float(self.register_prison_count())

@@ -275,6 +275,13 @@ class IntegrationWorld:
         self.deaths_other_by_town: Dict[str, float] = {}
         self.deaths_excess_by_town: Dict[str, float] = {}
         self._counted_incidents: set = set()
+        # Running emergency-death total per town, added once when
+        # an incident is first counted.  This is REQUIRED by the
+        # emergency archival in vespera/emergency.py: the old code
+        # recomputed the cumulative from live incidents each day,
+        # which would silently lose deaths for archived
+        # incidents.  The running total preserves them exactly.
+        self._emerg_cum_by_town: Dict[str, float] = {}
         self._prev_demo_deaths: Dict[str, float] = {}
         self._prev_health_deaths: Dict[str, float] = {}
         # --- unified graduates ---
@@ -546,18 +553,17 @@ class IntegrationWorld:
                 if getattr(inc, "kind", "") == "medical" and \
                         str(getattr(inc, "outcome", "")).startswith("failed"):
                     self._counted_incidents.add(inc.incident_id)
-                    emerg_now[inc.town] = emerg_now.get(inc.town, 0.0) + float(
-                        getattr(inc, "persons", 0) or 0)
-        # Cumulative emergency deaths per town = previously counted
-        # plus today's newly terminal incidents.  Recompute the
-        # cumulative from the counted set each day (cheap at this
-        # scale, and exact: an incident is counted once, by id).
-        emerg_cum: Dict[str, float] = {}
-        if emerg is not None:
-            for inc in (getattr(emerg, "incidents", {}) or {}).values():
-                if inc.incident_id in self._counted_incidents:
-                    emerg_cum[inc.town] = emerg_cum.get(inc.town, 0.0) + float(
-                        getattr(inc, "persons", 0) or 0)
+                    persons = float(getattr(inc, "persons", 0) or 0)
+                    emerg_now[inc.town] = emerg_now.get(inc.town, 0.0) + persons
+                    # Running total (see __init__ comment): an
+                    # incident counted once stays counted even
+                    # after emergency archival removes its record.
+                    self._emerg_cum_by_town[inc.town] = \
+                        self._emerg_cum_by_town.get(inc.town, 0.0) + persons
+        # Cumulative emergency deaths per town = the running
+        # total above (exact: an incident is counted once, by
+        # id, and never removed by archival).
+        emerg_cum: Dict[str, float] = dict(self._emerg_cum_by_town)
         for town in self.places():
             all_cause = demo_now.get(town, 0.0)
             disease_raw = health_now.get(town, 0.0)

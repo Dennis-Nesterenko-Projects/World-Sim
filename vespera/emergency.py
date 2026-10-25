@@ -104,6 +104,7 @@ from vespera.transport import ROUTE_DISTANCE, VEHICLE_SPECS, route_key
 TRAINING_DAYS = 5
 STATION_PREMISES_DAYS = 3
 MAX_WAIT_DAYS = 4
+ARCHIVE_WINDOW_DAYS = 90
 WAGE_TRAINED = 2.0
 WAGE_TRAINEE = 1.0
 BASE_GRANT_PER_DAY = 20.0
@@ -316,6 +317,29 @@ class EmergencyWorld:
         self.fire_history: List[FireRecord] = []
         self._counter = 0
         self._first_events: set = set()
+        # -- forward archival (forward pruning, NOT rollback) ----
+        # Same 90-day window as courts/security: 3x the 30-day
+        # fire pricing window, and an incident's lifespan before
+        # terminal status is bounded (queued at most
+        # MAX_WAIT_DAYS + 1, then responded/failed the same day
+        # it is dispatched), so filed+90 is safely post-terminal.
+        # Terminal incidents (responded/failed) past the window
+        # leave self.incidents and are counted in the archived
+        # totals below; their individual records are then NO
+        # LONGER individually retrievable.  Queued incidents are
+        # NEVER archived.  fire_history is NOT pruned: it is
+        # already a compact FireRecord list, and downstream fire
+        # pricing (30-day window filter) and the integration
+        # fire-housing index depend on its order and length;
+        # incidents_by_kind (live + archived) still equals
+        # len(fire_history) for fire.  No verdict, outcome, or
+        # money total is changed by archival.
+        self._archived_incidents = 0
+        self._archived_by_kind: Dict[str, int] = {}
+        self._archived_by_town: Dict[str, int] = {}
+        self._archived_by_outcome: Dict[str, int] = {}
+        self._archived_response_sum = 0.0
+        self._archived_response_count = 0
         # Layer totals (ledgers, never backbone totals).
         self.fire_damage_total = 0.0
         self.fire_damage_prevented = 0.0
@@ -702,6 +726,32 @@ class EmergencyWorld:
             inc.persons = inc.severity
             self.failed_rescue_persons += inc.persons
 
+    def _archive_incidents(self) -> None:
+        """Forward-archive terminal incidents past the window."""
+        kept: Dict[str, Incident] = {}
+        for inc in self.incidents.values():
+            if (inc.status in ("responded", "failed")
+                    and self.day - inc.filed_day >= ARCHIVE_WINDOW_DAYS):
+                self._archived_incidents += 1
+                self._archived_by_kind[inc.kind] = \
+                    self._archived_by_kind.get(inc.kind, 0) + 1
+                self._archived_by_town[inc.town] = \
+                    self._archived_by_town.get(inc.town, 0) + 1
+                key = inc.outcome or inc.status
+                self._archived_by_outcome[key] = \
+                    self._archived_by_outcome.get(key, 0) + 1
+                if inc.response_day is not None:
+                    self._archived_response_sum += inc.response_hours
+                    self._archived_response_count += 1
+            else:
+                kept[inc.incident_id] = inc
+        self.incidents = kept
+
+    @property
+    def incidents_total(self) -> int:
+        """Generated incidents: live + archived (exact)."""
+        return len(self.incidents) + self._archived_incidents
+
     # -- step / run ------------------------------------------------------
     def step(self) -> None:
         self.day += 1
@@ -714,6 +764,7 @@ class EmergencyWorld:
         self._dispatch()
         for st in list(self.stations.values()):
             self._daily_costs(st)
+        self._archive_incidents()
 
     def run(self, days: int) -> "EmergencyWorld":
         for _ in range(days):
@@ -730,6 +781,8 @@ class EmergencyWorld:
         out: Dict[str, int] = {}
         for inc in self.incidents.values():
             out[inc.kind] = out.get(inc.kind, 0) + 1
+        for kind, count in self._archived_by_kind.items():
+            out[kind] = out.get(kind, 0) + count
         return out
 
     @property
@@ -737,6 +790,8 @@ class EmergencyWorld:
         out: Dict[str, int] = {}
         for inc in self.incidents.values():
             out[inc.town] = out.get(inc.town, 0) + 1
+        for town, count in self._archived_by_town.items():
+            out[town] = out.get(town, 0) + count
         return out
 
     @property
@@ -744,15 +799,19 @@ class EmergencyWorld:
         out: Dict[str, int] = {}
         for inc in self.incidents.values():
             out[inc.outcome or inc.status] = out.get(inc.outcome or inc.status, 0) + 1
+        for outcome, count in self._archived_by_outcome.items():
+            out[outcome] = out.get(outcome, 0) + count
         return out
 
     @property
     def avg_response_hours(self) -> float:
         responded = [i.response_hours for i in self.incidents.values()
                      if i.response_day is not None]
-        if not responded:
+        total = sum(responded) + self._archived_response_sum
+        count = len(responded) + self._archived_response_count
+        if not count:
             return 0.0
-        return round(sum(responded) / len(responded), 2)
+        return round(total / count, 2)
 
     @property
     def queued_incidents(self) -> int:
@@ -789,17 +848,23 @@ class EmergencyWorld:
                     gaps.append(
                         f"station {st.station_id} supply {supply} negative")
         # Incident accounting: every incident is responded,
-        # failed, or still queued — nothing lost.
-        total = len(self.incidents)
+        # failed, or still queued — nothing lost.  Archived
+        # incidents are all responded/failed, so they count
+        # toward both total and accounted.
+        total = self.incidents_total
         accounted = (sum(1 for i in self.incidents.values()
                          if i.status in ("responded", "failed"))
+                     + self._archived_incidents
                      + self.queued_incidents)
         if accounted != total:
             gaps.append(
                 f"incident accounting: {accounted} accounted of {total}")
         else:
-            checks.append(f"incidents accounted: {total} total, "
-                          f"{self.queued_incidents} still queued")
+            checks.append(f"incidents accounted: {total} total "
+                          f"(live {len(self.incidents)}, archived "
+                          f"{self._archived_incidents}), "
+                          f"{self.queued_incidents} still queued; archived "
+                          f"records are no longer individually retrievable")
         # Fire history matches fire incidents exactly.
         fires = self.incidents_by_kind.get("fire", 0)
         if len(self.fire_history) != fires:

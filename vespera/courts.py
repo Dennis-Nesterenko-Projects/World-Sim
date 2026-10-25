@@ -195,6 +195,7 @@ COUNTY_CLAIM_MAX = 10000.0
 APPEAL_CLAIM_MIN = 2000.0
 CASE_WAIT_FALLBACK_DAYS = 5
 CASE_WAIT_DISMISS_DAYS = 20
+ARCHIVE_WINDOW_DAYS = 90
 
 # Crime constants (documented).
 PETTY_AMOUNT_MIN = 50.0
@@ -304,6 +305,7 @@ class Dispute:
     clash_factor: float = 0.0
     status: str = "filed"  # filed | heard | appealed | decided
     outcome: Optional[str] = None
+    decided_day: int = 0  # day of the latest decision; 0 = never decided
     amount_paid: float = 0.0
     court_id: Optional[str] = None
     court_name: str = ""
@@ -353,6 +355,27 @@ class CourtsWorld:
         self._dispute_counter = 0
         self._challenged_permits: set = set()
         self._used_loans: set = set()
+        # -- forward archival (forward pruning, NOT rollback) ----
+        # ARCHIVE_WINDOW_DAYS = 90: three times the 30-day
+        # insurance pricing window and the 30-day fire pricing
+        # window, and beyond every live rule's lookback (5-day
+        # court fallback, 20-day dismissal-on-delay, daily
+        # appeal attempts, which make an eligible dispute appeal
+        # within ~2 days on average).  A decided dispute older
+        # than the window leaves self.disputes and is counted in
+        # the archived totals below; its individual record is
+        # then NO LONGER individually retrievable (decided_cases()
+        # returns live decided disputes only).  Open disputes
+        # (filed/appealed) are NEVER archived.  One stated
+        # consequence: a decided dispute that had not appealed
+        # within 90 days can no longer appeal after archival;
+        # in practice eligible disputes appeal within days, and
+        # no verdict, sentence, money, or threshold is changed.
+        self._archived_disputes = 0
+        self._archived_by_kind: Dict[str, int] = {}
+        self._archived_by_status: Dict[str, int] = {}
+        self._archived_by_outcome: Dict[str, int] = {}
+        self._archived_by_town: Dict[str, int] = {}
         self.transfer_total_in: float = 0.0
         self.transfer_total_out: float = 0.0
         self.fees_total: float = 0.0
@@ -997,6 +1020,7 @@ class CourtsWorld:
                 # Dismiss on delay.
                 if self.day - dispute.filed_day >= CASE_WAIT_DISMISS_DAYS:
                     dispute.status = "decided"
+                    dispute.decided_day = self.day
                     dispute.outcome = "dismissed_on_delay"
                     court.legitimacy = max(0.0, court.legitimacy - 0.02)
                     self.events.append(CourtEvent(
@@ -1061,6 +1085,7 @@ class CourtsWorld:
         dispute.court_id = court.entity_id
         dispute.court_name = court.name
         dispute.status = "decided"
+        dispute.decided_day = self.day
         court.cases_heard += 0  # counted in _hear_cases
         # Crime cases: punishment, not civil award.
         if dispute.is_crime:
@@ -1292,6 +1317,47 @@ class CourtsWorld:
                 "quick_started_entities": len(self.quick_started_entities)}
 
     # -- one day --------------------------------------------------------------
+    def _archive_disputes(self) -> None:
+        """Forward-archive decided disputes past the window.
+
+        Only decided disputes with decided_day > 0 and
+        day - decided_day >= ARCHIVE_WINDOW_DAYS leave the live
+        list.  Their counts (by kind/status/outcome/town) are
+        kept, so generated = live + archived holds exactly.
+        The individual Dispute record is then no longer
+        retrievable; open (filed/appealed) disputes are never
+        archived.  See the __init__ comment for the one stated
+        consequence (a post-window appeal can no longer occur).
+        """
+        kept: List[Dispute] = []
+        for dispute in self.disputes:
+            if (dispute.status == "decided" and dispute.decided_day > 0
+                    and self.day - dispute.decided_day >= ARCHIVE_WINDOW_DAYS):
+                self._archived_disputes += 1
+                self._archived_by_kind[dispute.kind] = \
+                    self._archived_by_kind.get(dispute.kind, 0) + 1
+                self._archived_by_status[dispute.status] = \
+                    self._archived_by_status.get(dispute.status, 0) + 1
+                if dispute.outcome:
+                    self._archived_by_outcome[dispute.outcome] = \
+                        self._archived_by_outcome.get(dispute.outcome, 0) + 1
+                self._archived_by_town[dispute.town] = \
+                    self._archived_by_town.get(dispute.town, 0) + 1
+            else:
+                kept.append(dispute)
+        self.disputes = kept
+
+    @property
+    def disputes_total(self) -> int:
+        """Generated disputes: live + archived (exact)."""
+        return len(self.disputes) + self._archived_disputes
+
+    @property
+    def decided_total(self) -> int:
+        """Decided disputes: live decided + archived (all archived
+        disputes are decided, so this is exact)."""
+        return len(self.decided_cases()) + self._archived_disputes
+
     def step(self) -> None:
         self.trades.step()
         self.day = self.trades.day
@@ -1304,6 +1370,7 @@ class CourtsWorld:
         self._appeals()
         self._update_detained()
         self._check_reversed_sites()
+        self._archive_disputes()
 
     def run(self, days: int) -> "CourtsWorld":
         for _ in range(days):
@@ -1348,6 +1415,10 @@ class CourtsWorld:
                               f"{dispute.plaintiff} vs {dispute.defendant}, claim "
                               f"${dispute.claim:,.0f}, outcome {dispute.outcome}, "
                               f"paid ${dispute.amount_paid:,.0f}, court {dispute.court_name}")
+        checks.append(f"archived disputes: {self._archived_disputes} "
+                      f"(live {len(self.disputes)}, generated "
+                      f"{self.disputes_total}); archived records are "
+                      f"no longer individually retrievable")
         # Transfer balance: in == out by construction in _pay.
         if abs(self.transfer_total_in - self.transfer_total_out) > 1e-6:
             gaps.append("court transfers do not conserve money")

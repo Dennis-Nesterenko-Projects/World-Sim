@@ -151,6 +151,7 @@ BASE_PREMISES_DAYS = 3
 TRAINING_DAYS = 5
 INVESTIGATION_DAYS = 3
 COURT_DAYS = 2
+ARCHIVE_WINDOW_DAYS = 90
 OVERSIGHT_DAYS = 5
 RECRUIT_POLICE_PER_DAY = 2
 RECRUIT_MILITARY_PER_DAY = 3
@@ -430,6 +431,34 @@ class SecurityForcesWorld:
         self.shipments: List[Shipment] = []
         self._counter = 0
         self._imported_dispute_ids: set = set()
+        # -- forward archival (forward pruning, NOT rollback) ----
+        # Same 90-day window as courts/emergency: 3x the 30-day
+        # insurance pricing window, beyond every live lookback
+        # (7-day crackdown recency, 10/14-day deployment
+        # cooldowns).  Terminal records only: security cases in
+        # stage closed/acquitted/dismissed (no future transition
+        # exists for them; oversight flips target only
+        # arrested/court/prison cases), oversight cases with a
+        # decided outcome, completed deployments, delivered
+        # shipments.  Archived records are counted in the
+        # totals below and are then NO LONGER individually
+        # retrievable; open records are never archived.  Prison
+        # admissions/releases live on Prison objects, not on
+        # case records, so archiving a closed case changes no
+        # prison total.  Archived case backbone ids are kept
+        # (a small string set) so the downstream case register
+        # still suppresses the courts-only duplicate for a
+        # dispute whose security case has been archived.
+        self._archived_cases = 0
+        self._archived_cases_by_stage: Dict[str, int] = {}
+        self._archived_cases_by_kind: Dict[str, int] = {}
+        self._archived_cases_by_source: Dict[str, int] = {}
+        self._archived_backbone_dispute_ids: set = set()
+        self._archived_oversight = 0
+        self._archived_deployments = 0
+        self._archived_shipments = 0
+        self._archived_shipped_qty = 0.0
+        self._archived_delivered_qty = 0.0
         self._last_crackdown_day: Dict[str, int] = {}
         self._last_relief_day: Dict[str, int] = {}
         self._engineering_done: set = set()
@@ -1041,6 +1070,75 @@ class SecurityForcesWorld:
             else:
                 case.outcome = "cleared"
 
+    def _archive(self) -> None:
+        """Forward-archive terminal records past the window.
+
+        Cases: terminal stage and filed >= 90 days ago.  A case's
+        lifespan before terminal status is bounded (3-day
+        investigation + 2-day court + 5-15-day sentence), so
+        filed+90 is safely post-terminal.  Oversight: decided
+        outcome and filed >= 90 days ago.  Deployments:
+        completed and started >= 90 days ago (duration 2-3
+        days).  Shipments: delivered and dispatched >= 90 days
+        ago (travel is a few days).  Counts/quantities are kept
+        in the archived totals below; individual records are
+        then no longer retrievable.
+        """
+        for case_id in list(self.cases):
+            case = self.cases[case_id]
+            if (case.stage in ("closed", "acquitted", "dismissed")
+                    and self.day - case.filed_day >= ARCHIVE_WINDOW_DAYS):
+                del self.cases[case_id]
+                self._archived_cases += 1
+                self._archived_cases_by_stage[case.stage] = \
+                    self._archived_cases_by_stage.get(case.stage, 0) + 1
+                self._archived_cases_by_kind[case.kind] = \
+                    self._archived_cases_by_kind.get(case.kind, 0) + 1
+                self._archived_cases_by_source[case.source] = \
+                    self._archived_cases_by_source.get(case.source, 0) + 1
+                if case.backbone_dispute_id:
+                    self._archived_backbone_dispute_ids.add(
+                        case.backbone_dispute_id)
+        kept_over: List[OversightCase] = []
+        for case in self.oversight_cases:
+            if (case.outcome != "pending"
+                    and self.day - case.filed_day >= ARCHIVE_WINDOW_DAYS):
+                self._archived_oversight += 1
+            else:
+                kept_over.append(case)
+        self.oversight_cases = kept_over
+        kept_dep: List[Deployment] = []
+        for dep in self.deployments:
+            if (dep.status == "completed"
+                    and self.day - dep.start_day >= ARCHIVE_WINDOW_DAYS):
+                self._archived_deployments += 1
+            else:
+                kept_dep.append(dep)
+        self.deployments = kept_dep
+        kept_ship: List[Shipment] = []
+        for ship in self.shipments:
+            if (ship.status == "delivered"
+                    and self.day - ship.dispatched_day >= ARCHIVE_WINDOW_DAYS):
+                self._archived_shipments += 1
+                self._archived_shipped_qty += ship.quantity
+                self._archived_delivered_qty += ship.quantity
+            else:
+                kept_ship.append(ship)
+        self.shipments = kept_ship
+
+    @property
+    def cases_total(self) -> int:
+        """Generated cases: live + archived (exact)."""
+        return len(self.cases) + self._archived_cases
+
+    @property
+    def oversight_total(self) -> int:
+        return len(self.oversight_cases) + self._archived_oversight
+
+    @property
+    def deployments_total(self) -> int:
+        return len(self.deployments) + self._archived_deployments
+
     # -- daily step ---------------------------------------------------------------
     def step(self) -> None:
         self.day = self.base.day + 1
@@ -1059,6 +1157,7 @@ class SecurityForcesWorld:
         self._advance_deployments()
         self._trigger_oversight()
         self._advance_oversight()
+        self._archive()
 
     def run(self, days: int) -> "SecurityForcesWorld":
         for _ in range(days):
@@ -1076,6 +1175,8 @@ class SecurityForcesWorld:
         out: Dict[str, int] = {}
         for case in self.cases.values():
             out[case.stage] = out.get(case.stage, 0) + 1
+        for stage, count in self._archived_cases_by_stage.items():
+            out[stage] = out.get(stage, 0) + count
         return out
 
     @property
@@ -1128,16 +1229,20 @@ class SecurityForcesWorld:
                 f"prison {force.town}: population {pop} / capacity "
                 f"{prison.capacity:.0f}, admissions {prison.admissions}, "
                 f"releases {prison.releases}")
-        shipped = sum(s.quantity for s in self.shipments)
-        delivered = sum(s.quantity for s in self.shipments
-                        if s.status == "delivered")
+        shipped = (sum(s.quantity for s in self.shipments)
+                   + self._archived_shipped_qty)
+        delivered = (sum(s.quantity for s in self.shipments
+                         if s.status == "delivered")
+                     + self._archived_delivered_qty)
         in_transit = shipped - delivered
         checks.append(
             f"security forces: {len(self.forces)} forces, "
             f"{len(self.operating_forces)} operating/distressed, "
-            f"{len(self.cases)} cases, prison population "
-            f"{self.total_prison_population}, shipments {len(self.shipments)} "
+            f"{self.cases_total} cases (live {len(self.cases)}, archived "
+            f"{self._archived_cases}), prison population "
+            f"{self.total_prison_population}, shipments {len(self.shipments) + self._archived_shipments} "
             f"({delivered:.0f} delivered, {in_transit:.0f} in transit), "
-            f"deployments {len(self.deployments)}, oversight "
-            f"{len(self.oversight_cases)}")
+            f"deployments {self.deployments_total}, oversight "
+            f"{self.oversight_total}; archived records are no longer "
+            f"individually retrievable")
         return len(gaps) == 0, checks, gaps
