@@ -252,6 +252,18 @@ class BudgetLayer:
                 self.baseline_per_capita[town] = per_capita
             self.income_factor_by_town[town] = income_factor(
                 per_capita, self.baseline_per_capita[town])
+            # HOUSING HOOK (vespera/housing.py, minimal and
+            # backward-compatible): the housing layer stores a
+            # per-town factor on the backbone (default 1.0 when
+            # absent) reflecting rent burden, condition, and
+            # overcrowding; it multiplies the income factor for
+            # the NEXT day's service demand, so housing genuinely
+            # constrains demand instead of being a label.
+            housing_factor = getattr(self.base, "housing_factor_by_town", {})
+            hf = housing_factor.get(town, 1.0)
+            if hf != 1.0:
+                self.income_factor_by_town[town] = max(
+                    0.75, min(1.0, self.income_factor_by_town[town] * hf))
         # Push the factor into the services hook for today's step.
         try:
             self.base.svc.income_factor_by_town = dict(

@@ -1,0 +1,147 @@
+# Timeline
+
+- Day 1: ops 0, capital $8,908, academia stage 0, families 0, stock 7,088, vacant 676, rent {'Ironbridge': 2.494345238095238, 'Lakeside': 2.4943213076597543, 'Harrowfield': 2.494345238095238}, mortgages active 0, foreclosures 0, projects completed 0
+- Day 2: ops 0, capital $8,908, academia stage 0, families 17, stock 7,088, vacant 658, rent {'Ironbridge': 2.488446349163832, 'Lakeside': 2.488398599243498, 'Harrowfield': 2.488446349163832}, mortgages active 0, foreclosures 0, projects completed 0
+- Day 3: ops 0, capital $8,604, academia stage 0, families 17, stock 7,088, vacant 658, rent {'Ironbridge': 2.482993412728994, 'Lakeside': 2.482645425894317, 'Harrowfield': 2.4827959169869973}, mortgages active 0, foreclosures 0, projects completed 0
+- Day 4: ops 0, capital $7,617, academia stage 0, families 17, stock 7,148, vacant 718, rent {'Ironbridge': 2.477549942329009, 'Lakeside': 2.476903071226755, 'Harrowfield': 2.477155832262242}, mortgages active 0, foreclosures 0, projects completed 3
+- Day 5: ops 1, capital $6,429, academia stage 0, families 17, stock 7,148, vacant 718, rent {'Ironbridge': 2.4714060717777007, 'Lakeside': 2.470229986688871, 'Harrowfield': 2.4701179607545276}, mortgages active 0, foreclosures 0, projects completed 3
+- Day 6: ops 1, capital $6,758, academia stage 0, families 17, stock 7,148, vacant 718, rent {'Ironbridge': 2.4652749654951727, 'Lakeside': 2.463572410039631, 'Harrowfield': 2.463097614493986}, mortgages active 0, foreclosures 0, projects completed 3
+- Day 7: ops 1, capital $6,806, academia stage 0, families 17, stock 7,148, vacant 718, rent {'Ironbridge': 2.4591566040905866, 'Lakeside': 2.4569303128140088, 'Harrowfield': 2.4560947577301593}, mortgages active 0, foreclosures 0, projects completed 3
+- Day 8: ops 1, capital $6,806, academia stage 0, families 17, stock 7,208, vacant 778, rent {'Ironbridge': 2.453050968182955, 'Lakeside': 2.45030366657723, 'Harrowfield': 2.4491093547616933}, mortgages active 0, foreclosures 0, projects completed 6
+- Day 9: ops 1, capital $5,526, academia stage 0, families 17, stock 7,208, vacant 778, rent {'Ironbridge': 2.446264014408633, 'Lakeside': 2.4427765233749623, 'Harrowfield': 2.440783671960427}, mortgages active 0, foreclosures 0, projects completed 6
+- Day 10: ops 1, capital $5,337, academia stage 0, families 17, stock 7,208, vacant 778, rent {'Ironbridge': 2.439493392105506, 'Lakeside': 2.435270060197463, 'Harrowfield': 2.432483851315075}, mortgages active 0, foreclosures 0, projects completed 6
+- Day 11: ops 1, capital $5,889, academia stage 0, families 17, stock 7,208, vacant 778, rent {'Ironbridge': 2.4327390696298865, 'Lakeside': 2.4277842285302236, 'Harrowfield': 2.4242098215075596}, mortgages active 0, foreclosures 0, projects completed 6
+- Day 12: ops 2, capital $5,520, academia stage 0, families 17, stock 7,268, vacant 838, rent {'Ironbridge': 2.4260010153767384, 'Lakeside': 2.420318979945873, 'Harrowfield': 2.4159615113848756}, mortgages active 0, foreclosures 0, projects completed 9
+- Day 13: ops 2, capital $5,345, academia stage 0, families 17, stock 7,268, vacant 838, rent {'Ironbridge': 2.4186013797438743, 'Lakeside': 2.4119844901728675, 'Harrowfield': 2.4064322942404384}, mortgages active 0, foreclosures 0, projects completed 9
+- Day 14: ops 2, capital $5,157, academia stage 0, families 17, stock 7,268, vacant 838, rent {'Ironbridge': 2.4112218954125915, 'Lakeside': 2.4036762886488336, 'Harrowfield': 2.396938256518845}, mortgages active 0, foreclosures 0, projects completed 9
+- Day 15: ops 5, capital $4,869, academia stage 0, families 17, stock 7,268, vacant 838, rent {'Ironbridge': 2.403862515677626, 'Lakeside': 2.395394301465271, 'Harrowfield': 2.3874792784508445}, mortgages active 0, foreclosures 0, projects completed 9
+- Day 16: ops 6, capital $4,650, academia stage 0, families 17, stock 7,308, vacant 878, rent {'Ironbridge': 2.396523193915858, 'Lakeside': 2.3871384548895436, 'Harrowfield': 2.3780552406344104}, mortgages active 0, foreclosures 0, projects completed 11
+- Day 17: ops 7, capital $4,032, academia stage 0, families 17, stock 7,308, vacant 878, rent {'Ironbridge': 2.3885425936102833, 'Lakeside': 2.3780454663639965, 'Harrowfield': 2.368666024033769}, mortgages active 0, foreclosures 0, projects completed 11
+- Day 18: ops 7, capital $5,079, academia stage 0, families 17, stock 7,308, vacant 878, rent {'Ironbridge': 2.3805861807541184, 'Lakeside': 2.3689847364267136, 'Harrowfield': 2.359311509978431}, mortgages active 0, foreclosures 0, projects completed 11
+- Day 19: ops 7, capital $4,703, academia stage 0, families 17, stock 7,308, vacant 878, rent {'Ironbridge': 2.372653890714185, 'Lakeside': 2.3599561603210817, 'Harrowfield': 2.3499915801622246}, mortgages active 0, foreclosures 0, projects completed 11
+- Day 20: ops 7, capital $5,579, academia stage 0, families 17, stock 7,328, vacant 898, rent {'Ironbridge': 2.3647456590001705, 'Lakeside': 2.3509596335930607, 'Harrowfield': 2.3407061166423304}, mortgages active 0, foreclosures 0, projects completed 12
+- Day 21: ops 7, capital $4,976, academia stage 0, families 17, stock 7,328, vacant 898, rent {'Ironbridge': 2.356216930925718, 'Lakeside': 2.3419950520904496, 'Harrowfield': 2.3314550018383184}, mortgages active 0, foreclosures 0, projects completed 12
+- Day 22: ops 7, capital $4,617, academia stage 0, families 17, stock 7,328, vacant 898, rent {'Ironbridge': 2.347716606476219, 'Lakeside': 2.333062311962151, 'Harrowfield': 2.3222381185311884}, mortgages active 0, foreclosures 0, projects completed 12
+- Day 23: ops 7, capital $4,537, academia stage 0, families 17, stock 7,328, vacant 898, rent {'Ironbridge': 2.339244600211372, 'Lakeside': 2.324161309657441, 'Harrowfield': 2.31305534986241}, mortgages active 0, foreclosures 0, projects completed 12
+- Day 24: ops 8, capital $4,507, academia stage 0, families 17, stock 7,348, vacant 918, rent {'Ironbridge': 2.3308008269140705, 'Lakeside': 2.3152919419252376, 'Harrowfield': 2.3038190717465814}, mortgages active 0, foreclosures 0, projects completed 13
+- Day 25: ops 9, capital $6,135, academia stage 0, families 17, stock 7,348, vacant 918, rent {'Ironbridge': 2.321757733119858, 'Lakeside': 2.306454105813371, 'Harrowfield': 2.294530434019445}, mortgages active 0, foreclosures 0, projects completed 13
+- Day 26: ops 10, capital $6,069, academia stage 1, families 18, stock 7,348, vacant 918, rent {'Ironbridge': 2.31274740316786, 'Lakeside': 2.2976431045758243, 'Harrowfield': 2.2853035485747966}, mortgages active 0, foreclosures 0, projects completed 13
+- Day 27: ops 12, capital $7,629, academia stage 1, families 18, stock 7,348, vacant 918, rent {'Ironbridge': 2.30380509107098, 'Lakeside': 2.288773856574772, 'Harrowfield': 2.2762323779456897}, mortgages active 0, foreclosures 0, projects completed 13
+- Day 28: ops 13, capital $7,740, academia stage 1, families 18, stock 7,348, vacant 918, rent {'Ironbridge': 2.294828614523231, 'Lakeside': 2.279859573374878, 'Harrowfield': 2.267220147475427}, mortgages active 0, foreclosures 0, projects completed 13
+- Day 29: ops 13, capital $7,869, academia stage 1, families 18, stock 7,348, vacant 918, rent {'Ironbridge': 2.2859165815251314, 'Lakeside': 2.270905313697984, 'Harrowfield': 2.258241331685879}, mortgages active 0, foreclosures 0, projects completed 13
+- Day 30: ops 13, capital $8,866, academia stage 1, families 19, stock 7,348, vacant 916, rent {'Ironbridge': 2.2769878146693414, 'Lakeside': 2.2619193167685503, 'Harrowfield': 2.24929581623676}, mortgages active 0, foreclosures 0, projects completed 13
+- Day 31: ops 13, capital $9,968, academia stage 1, families 19, stock 7,348, vacant 916, rent {'Ironbridge': 2.268084681499036, 'Lakeside': 2.2529232520190337, 'Harrowfield': 2.240317140688419}, mortgages active 0, foreclosures 0, projects completed 13
+- Day 32: ops 14, capital $12,590, academia stage 1, families 20, stock 7,348, vacant 916, rent {'Ironbridge': 2.2591745704397317, 'Lakeside': 2.2440131867783535, 'Harrowfield': 2.2312552479821335}, mortgages active 0, foreclosures 0, projects completed 13
+- Day 33: ops 14, capital $12,574, academia stage 1, families 20, stock 7,348, vacant 916, rent {'Ironbridge': 2.2502399051520126, 'Lakeside': 2.2350834648464604, 'Harrowfield': 2.222237024672686}, mortgages active 0, foreclosures 0, projects completed 13
+- Day 34: ops 15, capital $14,315, academia stage 1, families 20, stock 7,348, vacant 916, rent {'Ironbridge': 2.241238750089886, 'Lakeside': 2.2261634656581712, 'Harrowfield': 2.2132170505803392}, mortgages active 0, foreclosures 0, projects completed 13
+- Day 35: ops 15, capital $14,806, academia stage 1, families 20, stock 7,348, vacant 916, rent {'Ironbridge': 2.232156744963094, 'Lakeside': 2.2173647315569522, 'Harrowfield': 2.2041872201398256}, mortgages active 0, foreclosures 0, projects completed 13
+- Day 36: ops 15, capital $15,656, academia stage 1, families 20, stock 7,348, vacant 916, rent {'Ironbridge': 2.2231453733248876, 'Lakeside': 2.208773795998983, 'Harrowfield': 2.1952177671726685}, mortgages active 0, foreclosures 0, projects completed 13
+- Day 37: ops 15, capital $17,217, academia stage 1, families 20, stock 7,348, vacant 916, rent {'Ironbridge': 2.214030880158385, 'Lakeside': 2.200316051238295, 'Harrowfield': 2.1862374473462163}, mortgages active 0, foreclosures 0, projects completed 13
+- Day 38: ops 15, capital $18,928, academia stage 1, families 20, stock 7,348, vacant 916, rent {'Ironbridge': 2.2048880428550808, 'Lakeside': 2.1918884922060506, 'Harrowfield': 2.177312598136363}, mortgages active 0, foreclosures 0, projects completed 13
+- Day 39: ops 15, capital $21,716, academia stage 1, families 20, stock 7,348, vacant 916, rent {'Ironbridge': 2.195839484092982, 'Lakeside': 2.183491020171432, 'Harrowfield': 2.16858223318173}, mortgages active 0, foreclosures 0, projects completed 13
+- Day 40: ops 18, capital $22,125, academia stage 1, families 20, stock 7,348, vacant 916, rent {'Ironbridge': 2.1868144677740196, 'Lakeside': 2.1751235366914172, 'Harrowfield': 2.1599701962762703}, mortgages active 0, foreclosures 0, projects completed 13
+- Day 41: ops 19, capital $23,597, academia stage 1, families 20, stock 7,348, vacant 916, rent {'Ironbridge': 2.1777826576323656, 'Lakeside': 2.1667859436100687, 'Harrowfield': 2.151390200169451}, mortgages active 0, foreclosures 0, projects completed 13
+- Day 42: ops 19, capital $23,198, academia stage 1, families 20, stock 7,348, vacant 916, rent {'Ironbridge': 2.1687702960725885, 'Lakeside': 2.1584781430578306, 'Harrowfield': 2.1428421347784345}, mortgages active 0, foreclosures 0, projects completed 13
+- Day 43: ops 21, capital $22,977, academia stage 1, families 20, stock 7,348, vacant 916, rent {'Ironbridge': 2.159959031248593, 'Lakeside': 2.15020003745082, 'Harrowfield': 2.1343258903617603}, mortgages active 0, foreclosures 0, projects completed 13
+- Day 44: ops 22, capital $23,500, academia stage 2, families 20, stock 7,348, vacant 916, rent {'Ironbridge': 2.1511411162860035, 'Lakeside': 2.141951529490125, 'Harrowfield': 2.125841357518428}, mortgages active 0, foreclosures 0, projects completed 13
+- Day 45: ops 22, capital $25,138, academia stage 2, families 20, stock 7,348, vacant 916, rent {'Ironbridge': 2.1423511355291005, 'Lakeside': 2.133732522161098, 'Harrowfield': 2.117388427186983}, mortgages active 0, foreclosures 0, projects completed 13
+- Day 46: ops 23, capital $27,319, academia stage 2, families 20, stock 7,348, vacant 916, rent {'Ironbridge': 2.1337165078158087, 'Lakeside': 2.125542918732658, 'Harrowfield': 2.108966990644604}, mortgages active 0, foreclosures 0, projects completed 13
+- Day 47: ops 27, capital $26,809, academia stage 2, families 20, stock 7,348, vacant 916, rent {'Ironbridge': 2.1250903694054104, 'Lakeside': 2.1173826227565877, 'Harrowfield': 2.100576939506189}, mortgages active 0, foreclosures 0, projects completed 13
+- Day 48: ops 29, capital $28,186, academia stage 2, families 20, stock 7,348, vacant 916, rent {'Ironbridge': 2.116408783133245, 'Lakeside': 2.1092515380668337, 'Harrowfield': 2.0922181657234518}, mortgages active 0, foreclosures 0, projects completed 13
+- Day 49: ops 31, capital $27,187, academia stage 2, families 20, stock 7,348, vacant 916, rent {'Ironbridge': 2.1077314878586417, 'Lakeside': 2.1011495687788098, 'Harrowfield': 2.08389056158401}, mortgages active 0, foreclosures 0, projects completed 13
+- Day 50: ops 32, capital $26,192, academia stage 2, families 20, stock 7,348, vacant 916, rent {'Ironbridge': 2.0991743750284657, 'Lakeside': 2.0930766192887, 'Harrowfield': 2.075594019710483}, mortgages active 0, foreclosures 0, projects completed 13
+- Day 51: ops 36, capital $27,034, academia stage 2, families 20, stock 7,348, vacant 916, rent {'Ironbridge': 2.0905488299775423, 'Lakeside': 2.0849893287309285, 'Harrowfield': 2.0672906996121356}, mortgages active 0, foreclosures 0, projects completed 13
+- Day 52: ops 36, capital $27,756, academia stage 2, families 20, stock 7,348, vacant 916, rent {'Ironbridge': 2.081903866708345, 'Lakeside': 2.076849332566201, 'Harrowfield': 2.0589960599334804}, mortgages active 0, foreclosures 0, projects completed 13
+- Day 53: ops 26, capital $28,139, academia stage 3, families 20, stock 7,348, vacant 916, rent {'Ironbridge': 2.073330937658589, 'Lakeside': 2.068766554974498, 'Harrowfield': 2.050742550750565}, mortgages active 0, foreclosures 0, projects completed 13
+- Day 54: ops 27, capital $26,586, academia stage 3, families 20, stock 7,348, vacant 916, rent {'Ironbridge': 2.0647848693526285, 'Lakeside': 2.0607187281727395, 'Harrowfield': 2.0425483183000837}, mortgages active 0, foreclosures 0, projects completed 13
+- Day 55: ops 30, capital $28,278, academia stage 3, families 20, stock 7,348, vacant 916, rent {'Ironbridge': 2.05625477173223, 'Lakeside': 2.0526844057237086, 'Harrowfield': 2.0343971231485662}, mortgages active 0, foreclosures 0, projects completed 13
+- Day 56: ops 33, capital $27,181, academia stage 3, families 20, stock 7,348, vacant 916, rent {'Ironbridge': 2.047750672550474, 'Lakeside': 2.0446683884352064, 'Harrowfield': 2.026273274073273}, mortgages active 1, foreclosures 0, projects completed 13
+- Day 57: ops 38, capital $26,798, academia stage 3, families 20, stock 7,348, vacant 916, rent {'Ironbridge': 2.039415649116601, 'Lakeside': 2.0367424569345816, 'Harrowfield': 2.018191938566377}, mortgages active 2, foreclosures 0, projects completed 13
+- Day 58: ops 41, capital $26,335, academia stage 3, families 20, stock 7,348, vacant 916, rent {'Ironbridge': 2.0310520716520624, 'Lakeside': 2.0288662302119174, 'Harrowfield': 2.0101408154577647}, mortgages active 2, foreclosures 0, projects completed 13
+- Day 59: ops 47, capital $27,088, academia stage 3, families 20, stock 7,348, vacant 916, rent {'Ironbridge': 2.0227283346203118, 'Lakeside': 2.0210002691304383, 'Harrowfield': 2.0021198003543224}, mortgages active 2, foreclosures 0, projects completed 13
+- Day 60: ops 51, capital $27,195, academia stage 3, families 21, stock 7,348, vacant 914, rent {'Ironbridge': 2.0145644122028177, 'Lakeside': 2.0131851128264806, 'Harrowfield': 1.9941287891889614}, mortgages active 2, foreclosures 0, projects completed 13
+- Day 61: ops 58, capital $23,660, academia stage 3, families 21, stock 7,348, vacant 914, rent {'Ironbridge': 2.0064725761414826, 'Lakeside': 2.00543320635231, 'Harrowfield': 1.9861676782197333}, mortgages active 3, foreclosures 0, projects completed 13
+- Day 62: ops 66, capital $23,325, academia stage 3, families 21, stock 7,348, vacant 914, rent {'Ironbridge': 1.9983607002010229, 'Lakeside': 1.997715509359534, 'Harrowfield': 1.9782363640289473}, mortgages active 3, foreclosures 0, projects completed 13
+- Day 63: ops 75, capital $19,257, academia stage 3, families 21, stock 7,348, vacant 914, rent {'Ironbridge': 1.990312325315736, 'Lakeside': 1.9900128920647628, 'Harrowfield': 1.9703347435222915}, mortgages active 3, foreclosures 0, projects completed 13
+- Day 64: ops 83, capital $16,164, academia stage 3, families 21, stock 7,348, vacant 914, rent {'Ironbridge': 1.9824595627756711, 'Lakeside': 1.9823798159876784, 'Harrowfield': 1.9624627139279538}, mortgages active 3, foreclosures 0, projects completed 13
+- Day 65: ops 98, capital $15,547, academia stage 4, families 22, stock 7,348, vacant 914, rent {'Ironbridge': 1.9746067500406912, 'Lakeside': 1.974774035657885, 'Harrowfield': 1.9546201727957453}, mortgages active 3, foreclosures 0, projects completed 13
+- Day 66: ops 106, capital $17,836, academia stage 4, families 22, stock 7,348, vacant 914, rent {'Ironbridge': 1.966757913754821, 'Lakeside': 1.9672229806841899, 'Harrowfield': 1.9468070179962258}, mortgages active 3, foreclosures 0, projects completed 13
+- Day 67: ops 110, capital $20,720, academia stage 4, families 22, stock 7,348, vacant 914, rent {'Ironbridge': 1.9590562279320105, 'Lakeside': 1.9597116804570611, 'Harrowfield': 1.9390231477198316}, mortgages active 3, foreclosures 0, projects completed 13
+- Day 68: ops 114, capital $17,128, academia stage 4, families 22, stock 7,348, vacant 914, rent {'Ironbridge': 1.9514180629555262, 'Lakeside': 1.952227100353561, 'Harrowfield': 1.9312684604760042}, mortgages active 5, foreclosures 0, projects completed 13
+- Day 69: ops 118, capital $19,008, academia stage 4, families 22, stock 7,348, vacant 914, rent {'Ironbridge': 1.9437735288581015, 'Lakeside': 1.9447691533194018, 'Harrowfield': 1.9235428550923221}, mortgages active 5, foreclosures 0, projects completed 13
+- Day 70: ops 124, capital $15,395, academia stage 4, families 23, stock 7,348, vacant 912, rent {'Ironbridge': 1.9361757276068738, 'Lakeside': 1.9373300797465711, 'Harrowfield': 1.915846230713633}, mortgages active 5, foreclosures 0, projects completed 13
+- Day 71: ops 128, capital $12,375, academia stage 4, families 23, stock 7,348, vacant 912, rent {'Ironbridge': 1.9286930656536359, 'Lakeside': 1.9299251680247826, 'Harrowfield': 1.9081784868011893}, mortgages active 5, foreclosures 0, projects completed 13
+- Day 72: ops 133, capital $12,900, academia stage 4, families 24, stock 7,348, vacant 912, rent {'Ironbridge': 1.9212373929557953, 'Lakeside': 1.922546629617517, 'Harrowfield': 1.9005395231317845}, mortgages active 5, foreclosures 0, projects completed 13
+- Day 73: ops 142, capital $15,848, academia stage 4, families 25, stock 7,348, vacant 910, rent {'Ironbridge': 1.9138379968389339, 'Lakeside': 1.9151943784771055, 'Harrowfield': 1.8929292397968924}, mortgages active 6, foreclosures 0, projects completed 13
+- Day 74: ops 151, capital $18,700, academia stage 4, families 25, stock 7,348, vacant 910, rent {'Ironbridge': 1.9064651846965244, 'Lakeside': 1.9079075263985938, 'Harrowfield': 1.885347537201807}, mortgages active 6, foreclosures 0, projects completed 13
+- Day 75: ops 159, capital $16,583, academia stage 4, families 26, stock 7,348, vacant 910, rent {'Ironbridge': 1.8991188688894687, 'Lakeside': 1.9006464911248933, 'Harrowfield': 1.8777943160647845}, mortgages active 8, foreclosures 0, projects completed 13
+
+## Firsts
+
+- housing_built: day 1: 20 units in Ironbridge
+- mortgage: day 56: day 56: MORTGAGE: Shortage family III — Ironbridge buys a small unit in Ironbridge for $289.67 (down $57.93, loan $231.74 at 3.00% from Credit — Ironbridge — Capital Shortage, payment $3.98/day over 60 days)
+- inheritance: day 71: day 71: HOUSING INHERITED: housing_unit_0016 in Ironbridge passes to new head Shortage kin 1 of Shortage family — Ironbridge (family-level ownership, control passes, unit owner unchanged)
+
+## Housing events
+
+- day 1: housing build started in Ironbridge: 20 units, 3 days, cost $364.00
+- day 1: housing build started in Lakeside: 20 units, 3 days, cost $364.00
+- day 1: housing build started in Harrowfield: 20 units, 3 days, cost $364.00
+- day 2: Voss family — Ironbridge rents a unit in Ironbridge (rent $2.36/day)
+- day 2: Marsh family — Ironbridge rents a unit in Ironbridge (rent $2.36/day)
+- day 2: Whitfield family — Ironbridge rents a unit in Ironbridge (rent $2.36/day)
+- day 2: Fontaine family — Lakeside rents a unit in Lakeside (rent $2.36/day)
+- day 2: Keller family — Ironbridge rents a unit in Ironbridge (rent $2.36/day)
+- day 2: Nair family — Lakeside rents a unit in Lakeside (rent $2.36/day)
+- day 2: Ortiz family — Harrowfield rents a unit in Harrowfield (rent $2.36/day)
+- day 2: Thorne family — Ironbridge rents a unit in Ironbridge (rent $2.36/day)
+- day 2: Lindqvist family — Ironbridge rents a unit in Ironbridge (rent $2.36/day)
+- day 2: Reyes family — Ironbridge rents a unit in Ironbridge (rent $2.36/day)
+- day 2: Okonkwo family — Ironbridge rents a unit in Ironbridge (rent $2.36/day)
+- day 2: Berg family — Ironbridge rents a unit in Ironbridge (rent $2.36/day)
+- day 2: Halvorsen family — Ironbridge rents a unit in Ironbridge (rent $2.36/day)
+- day 2: Tanaka family — Lakeside rents a unit in Lakeside (rent $2.36/day)
+- day 2: Fernandez family — Harrowfield rents a unit in Harrowfield (rent $2.36/day)
+- day 2: Haddad family — Ironbridge rents a unit in Ironbridge (rent $2.36/day)
+- day 2: Adler family — Harrowfield rents a unit in Harrowfield (rent $2.36/day)
+- day 4: HOUSING BUILT: 20 standard units in Ironbridge (project housing_project_0001, cost $364.00, vacancy now 9.7%)
+- day 4: HOUSING BUILT: 20 standard units in Lakeside (project housing_project_0002, cost $364.00, vacancy now 10.2%)
+- day 4: HOUSING BUILT: 20 standard units in Harrowfield (project housing_project_0003, cost $364.00, vacancy now 10.5%)
+- day 5: housing build started in Ironbridge: 20 units, 3 days, cost $364.00
+- day 5: housing build started in Lakeside: 20 units, 3 days, cost $364.00
+- day 5: housing build started in Harrowfield: 20 units, 3 days, cost $364.00
+- day 8: HOUSING BUILT: 20 standard units in Ironbridge (project housing_project_0004, cost $364.00, vacancy now 10.3%)
+- day 8: HOUSING BUILT: 20 standard units in Lakeside (project housing_project_0005, cost $364.00, vacancy now 10.9%)
+- day 8: HOUSING BUILT: 20 standard units in Harrowfield (project housing_project_0006, cost $364.00, vacancy now 11.6%)
+- day 9: housing build started in Ironbridge: 20 units, 3 days, cost $364.00
+- day 9: housing build started in Lakeside: 20 units, 3 days, cost $364.00
+- day 9: housing build started in Harrowfield: 20 units, 3 days, cost $364.00
+- day 12: HOUSING BUILT: 20 standard units in Ironbridge (project housing_project_0007, cost $364.00, vacancy now 10.9%)
+- day 12: HOUSING BUILT: 20 standard units in Lakeside (project housing_project_0008, cost $364.00, vacancy now 11.7%)
+- day 12: HOUSING BUILT: 20 standard units in Harrowfield (project housing_project_0009, cost $364.00, vacancy now 12.7%)
+- day 13: housing build started in Ironbridge: 20 units, 3 days, cost $364.00
+- day 13: housing build started in Lakeside: 20 units, 3 days, cost $364.00
+- day 16: HOUSING BUILT: 20 standard units in Ironbridge (project housing_project_0010, cost $364.00, vacancy now 11.4%)
+- day 16: HOUSING BUILT: 20 standard units in Lakeside (project housing_project_0011, cost $364.00, vacancy now 12.4%)
+- day 17: housing build started in Ironbridge: 20 units, 3 days, cost $364.00
+- day 20: HOUSING BUILT: 20 standard units in Ironbridge (project housing_project_0012, cost $364.00, vacancy now 12.0%)
+- day 21: housing build started in Ironbridge: 20 units, 3 days, cost $364.00
+- day 24: HOUSING BUILT: 20 standard units in Ironbridge (project housing_project_0013, cost $364.00, vacancy now 12.5%)
+- day 26: Shortage family — Ironbridge rents a unit in Ironbridge (rent $2.16/day)
+- day 30: Shortage family II — Ironbridge rents a unit in Ironbridge (rent $2.13/day)
+- day 32: Shortage family III — Ironbridge rents a unit in Ironbridge (rent $2.11/day)
+- day 56: MORTGAGE: Shortage family III — Ironbridge buys a small unit in Ironbridge for $289.67 (down $57.93, loan $231.74 at 3.00% from Credit — Ironbridge — Capital Shortage, payment $3.98/day over 60 days)
+- day 57: MORTGAGE: Shortage family — Ironbridge buys a small unit in Ironbridge for $288.14 (down $57.63, loan $230.51 at 5.59% from Credit — Ironbridge — Capital Shortage, payment $4.06/day over 60 days)
+- day 60: Shortage family — Lakeside rents a unit in Lakeside (rent $1.85/day)
+- day 61: MORTGAGE: Voss family — Ironbridge buys a large unit in Ironbridge for $523.98 (down $104.80, loan $419.18 at 6.36% from Credit — Ironbridge — Capital Shortage, payment $7.43/day over 60 days)
+- day 65: Shortage family II — Lakeside rents a unit in Lakeside (rent $1.81/day)
+- day 68: MORTGAGE: Marsh family — Ironbridge buys a large unit in Ironbridge for $505.34 (down $101.07, loan $404.27 at 6.37% from Credit — Ironbridge — Capital Shortage, payment $7.17/day over 60 days)
+- day 68: MORTGAGE: Whitfield family — Ironbridge buys a standard unit in Ironbridge for $388.72 (down $77.74, loan $310.98 at 7.63% from Credit — Ironbridge — Capital Shortage, payment $5.58/day over 60 days)
+- day 70: Shortage family IV — Ironbridge rents a unit in Ironbridge (rent $1.77/day)
+- day 71: HOUSING INHERITED: housing_unit_0016 in Ironbridge passes to new head Shortage kin 1 of Shortage family — Ironbridge (family-level ownership, control passes, unit owner unchanged)
+- day 72: Shortage family V — Ironbridge rents a unit in Ironbridge (rent $1.75/day)
+- day 73: MORTGAGE: Shortage family IV — Ironbridge buys a small unit in Ironbridge for $265.26 (down $53.05, loan $212.21 at 6.94% from Credit — Ironbridge — Capital Shortage, payment $3.78/day over 60 days)
+- day 73: Shortage family III — Lakeside rents a unit in Lakeside (rent $1.75/day)
+- day 75: MORTGAGE: Keller family — Ironbridge buys a standard unit in Ironbridge for $375.11 (down $75.02, loan $300.09 at 6.93% from Credit — Ironbridge — Capital Shortage, payment $5.35/day over 60 days)
+- day 75: MORTGAGE: Thorne family — Ironbridge buys a standard unit in Ironbridge for $375.11 (down $75.02, loan $300.09 at 7.49% from Credit — Ironbridge — Capital Shortage, payment $5.38/day over 60 days)
+- day 75: Shortage family IV — Lakeside rents a unit in Lakeside (rent $1.73/day)
