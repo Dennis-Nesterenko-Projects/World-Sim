@@ -1,6 +1,6 @@
-# Lakeside Fibre-to-Cloth Works #1
+# Repair Services — Lakeside — Repair Shortage
 
 - Entity: `company_0147`
-- Kind: company (construction), town: Lakeside, sector: Textiles
-- Source: ent_lakeside_cloth_1, formed day 62, status: operating
+- Kind: company (service), town: Lakeside, sector: repair_services
+- Source: svc_033, formed day 66, status: operating
 - Cash start: $0.00

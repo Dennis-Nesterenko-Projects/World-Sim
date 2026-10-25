@@ -1,6 +1,6 @@
-# Ironbridge Grain-to-Food Works #3
+# Lakeside Timber-to-Lumber Works #8
 
 - Entity: `company_0157`
-- Kind: company (construction), town: Ironbridge, sector: Food
-- Source: ent_ironbridge_food_3, formed day 63, status: operating
+- Kind: company (construction), town: Lakeside, sector: Timber
+- Source: ent_lakeside_lumber_8, formed day 71, status: operating
 - Cash start: $0.00

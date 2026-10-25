@@ -1,6 +1,6 @@
-# Lakeside Lumber-to-Furniture Works #1
+# Meals — Lakeside — Meal Shortage
 
 - Entity: `company_0133`
-- Kind: company (construction), town: Lakeside, sector: Furniture
-- Source: ent_lakeside_furniture_1, formed day 61, status: operating
+- Kind: company (service), town: Lakeside, sector: meals_out
+- Source: svc_029, formed day 64, status: distressed
 - Cash start: $0.00

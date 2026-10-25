@@ -1,5 +1,5 @@
-# HAR-HAR2
+# LAK-LAK2
 
 - Entity: `listing_0009`
-- Kind: listing, town: Harrowfield, listed day 61, company
+- Kind: listing, town: Lakeside, listed day 60, corporation
 - Shares issued: 1000

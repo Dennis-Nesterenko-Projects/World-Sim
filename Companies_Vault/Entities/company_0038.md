@@ -1,6 +1,6 @@
-# Ironbridge Metal-to-Tools Works #1
+# Library — Ironbridge — Reading Shortage
 
 - Entity: `company_0038`
-- Kind: company (construction), town: Ironbridge, sector: Tools
-- Source: ent_ironbridge_tools_1, formed day 34, status: operating
+- Kind: company (service), town: Ironbridge, sector: library
+- Source: svc_009, formed day 33, status: operating
 - Cash start: $0.00

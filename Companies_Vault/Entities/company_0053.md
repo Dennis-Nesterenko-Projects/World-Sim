@@ -1,3 +1,6 @@
-# Waste hauling — Harrowfield
+# Health Services — Ironbridge — Clinic Shortage
 
-- Town: Harrowfield, formed day 46
+- Entity: `company_0053`
+- Kind: company (service), town: Ironbridge, sector: health_services
+- Source: svc_012, formed day 44, status: distressed
+- Cash start: $0.00

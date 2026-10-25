@@ -1,6 +1,6 @@
-# Lakeside Lumber+Metal-to-Housing Material Works #1
+# Entertainment — Lakeside — Leisure Shortage
 
 - Entity: `company_0104`
-- Kind: company (construction), town: Lakeside, sector: Construction
-- Source: ent_lakeside_housing_material_1, formed day 58, status: operating
+- Kind: company (service), town: Lakeside, sector: entertainment_leisure
+- Source: svc_020, formed day 56, status: operating
 - Cash start: $0.00

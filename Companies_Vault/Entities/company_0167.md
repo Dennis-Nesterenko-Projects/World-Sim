@@ -1,6 +1,6 @@
-# Lakeside Lumber-to-Furniture Works #3
+# Ironbridge Metal-to-Tools Works #9
 
 - Entity: `company_0167`
-- Kind: company (construction), town: Lakeside, sector: Furniture
-- Source: ent_lakeside_furniture_3, formed day 64, status: operating
+- Kind: company (construction), town: Ironbridge, sector: Tools
+- Source: ent_ironbridge_tools_9, formed day 72, status: operating
 - Cash start: $0.00

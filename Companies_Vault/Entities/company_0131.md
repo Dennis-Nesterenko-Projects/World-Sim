@@ -1,6 +1,6 @@
-# Lakeside Herbs-to-Medicine Works #2
+# Repair Services — Harrowfield — Repair Shortage
 
 - Entity: `company_0131`
-- Kind: company (construction), town: Lakeside, sector: Health
-- Source: ent_lakeside_medicine_2, formed day 61, status: operating
+- Kind: company (service), town: Harrowfield, sector: repair_services
+- Source: svc_028, formed day 63, status: operating
 - Cash start: $0.00

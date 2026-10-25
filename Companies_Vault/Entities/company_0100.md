@@ -1,6 +1,6 @@
-# Meals — Ironbridge — Meal Shortage
+# Harrowfield Grain-to-Food Works #3
 
 - Entity: `company_0100`
-- Kind: company (service), town: Ironbridge, sector: meals_out
-- Source: svc_019, formed day 56, status: distressed
+- Kind: company (construction), town: Harrowfield, sector: Food
+- Source: ent_harrowfield_food_3, formed day 56, status: operating
 - Cash start: $0.00

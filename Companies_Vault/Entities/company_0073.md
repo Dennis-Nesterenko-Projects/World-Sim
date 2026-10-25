@@ -1,6 +1,6 @@
-# Lakeside Metal-to-Tools Works #1
+# Lakeside Garbage Utility
 
 - Entity: `company_0073`
-- Kind: company (construction), town: Lakeside, sector: Tools
-- Source: ent_lakeside_tools_1, formed day 51, status: operating
+- Kind: company (utility_garbage), town: Lakeside, sector: utilities
+- Source: , formed day 50, status: operating
 - Cash start: $0.00

@@ -1,6 +1,6 @@
-# Library — Ironbridge — Reading Shortage
+# Ironbridge Iron Ore+Coal-to-Metal Works #2
 
 - Entity: `company_0037`
-- Kind: company (service), town: Ironbridge, sector: library
-- Source: svc_009, formed day 33, status: operating
+- Kind: company (construction), town: Ironbridge, sector: Metal
+- Source: ent_ironbridge_metal_2, formed day 32, status: operating
 - Cash start: $0.00

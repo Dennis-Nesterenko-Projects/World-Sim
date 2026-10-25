@@ -1,6 +1,6 @@
-# Harrowfield Fibre-to-Cloth Works #2
+# Harrowfield Garbage Utility
 
 - Entity: `company_0096`
-- Kind: company (construction), town: Harrowfield, sector: Textiles
-- Source: ent_harrowfield_cloth_2, formed day 56, status: operating
+- Kind: company (utility_garbage), town: Harrowfield, sector: utilities
+- Source: , formed day 55, status: operating
 - Cash start: $0.00

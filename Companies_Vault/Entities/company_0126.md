@@ -1,6 +1,6 @@
-# Ironbridge Timber-to-Timber Works #3
+# Meals — Harrowfield — Meal Shortage
 
 - Entity: `company_0126`
-- Kind: company (construction), town: Ironbridge, sector: Timber Camp
-- Source: ent_ironbridge_timber_3, formed day 61, status: operating
+- Kind: company (service), town: Harrowfield, sector: meals_out
+- Source: svc_026, formed day 61, status: operating
 - Cash start: $0.00

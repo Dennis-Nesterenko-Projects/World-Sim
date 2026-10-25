@@ -1,6 +1,6 @@
-# Ironbridge Grain-to-Food Works #1
+# Ironbridge Timber-to-Lumber Works #6
 
 - Entity: `company_0144`
-- Kind: company (construction), town: Ironbridge, sector: Food
-- Source: ent_ironbridge_food_1, formed day 62, status: operating
+- Kind: company (construction), town: Ironbridge, sector: Timber
+- Source: ent_ironbridge_lumber_6, formed day 66, status: operating
 - Cash start: $0.00

@@ -136,3 +136,46 @@ def test_exchange_run_short():
     for listing in w.listings:
         if listing.status == "listed":
             assert w._register_reconciles(listing)
+
+
+def test_run_listings_are_corporations_only():
+    # Listing policy: in a run, only corporations list; a
+    # standalone company is incorporated first, never listed
+    # directly.  No exception is used in this build.
+    w = ExchangeWorld(seed=20261024)
+    w.run(30)
+    assert len(w.listings) > 0
+    assert all(l.is_corporation for l in w.listings
+               if l.status == "listed")
+    assert all(c.legal_form == "incorporated"
+               for c in w.registry.companies.values()
+               if c.corporation_id)
+
+
+def test_pop_wealth_pools_seed_and_trade():
+    # Pop pools: aggregate proxy, one per town per tier, seeded
+    # at $2 per capita split by tier mix, with reconciled cash.
+    w = ExchangeWorld(seed=20261024)
+    assert len(w.pop_pools) == 12  # 3 towns x 4 tiers
+    total_seeded = sum(p.cash_start for p in w.pop_pools)
+    assert total_seeded == (12000 + 9000 + 6000) * 2.0
+    # A pop pool can buy shares: cash falls by value + fee,
+    # holdings rise, register still reconciles.
+    comp = _company("company_0001", "Big Works", cash=5000.0,
+                    profit=1000.0, workforce=20.0)
+    w.registry.add(comp)
+    listing = w._list(comp)
+    pool = next(p for p in w.pop_pools
+                if p.town == "Ironbridge" and p.tier == "low")
+    before = pool.cash
+    trade = w._trade(listing, "POP:Ironbridge:low",
+                     "Pop wealth pool — Ironbridge (low)",
+                     f"TREASURY:{comp.entity_id}",
+                     comp.name + " (treasury)", 100)
+    assert trade is not None
+    assert pool.cash == before - trade.value - trade.fee
+    assert w.holdings[listing.ticker]["POP:Ironbridge:low"] == 100
+    assert w._register_reconciles(listing)
+    # Pop holdings are reported separately from company/bank.
+    pop = w.pop_holdings()
+    assert pop[listing.ticker]["POP:Ironbridge:low"] == 100

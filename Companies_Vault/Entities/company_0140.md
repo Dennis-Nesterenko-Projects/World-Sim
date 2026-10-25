@@ -1,6 +1,6 @@
-# Ironbridge Timber-to-Lumber Works #5
+# Library — Harrowfield — Reading Shortage
 
 - Entity: `company_0140`
-- Kind: company (construction), town: Ironbridge, sector: Timber
-- Source: ent_ironbridge_lumber_5, formed day 62, status: operating
+- Kind: company (service), town: Harrowfield, sector: library
+- Source: svc_030, formed day 65, status: operating
 - Cash start: $0.00

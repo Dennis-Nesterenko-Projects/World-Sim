@@ -1,6 +1,6 @@
-# Lakeside Timber-to-Lumber Works #2
+# Repair Services — Ironbridge — Repair Shortage
 
 - Entity: `company_0027`
-- Kind: company (construction), town: Lakeside, sector: Timber
-- Source: ent_lakeside_lumber_2, formed day 25, status: operating
+- Kind: company (service), town: Ironbridge, sector: repair_services
+- Source: svc_005, formed day 24, status: operating
 - Cash start: $0.00

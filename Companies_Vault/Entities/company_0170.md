@@ -1,6 +1,6 @@
-# Lakeside Timber-to-Lumber Works #8
+# Lakeside Metal-to-Tools Works #6
 
 - Entity: `company_0170`
-- Kind: company (construction), town: Lakeside, sector: Timber
-- Source: ent_lakeside_lumber_8, formed day 65, status: operating
+- Kind: company (construction), town: Lakeside, sector: Tools
+- Source: ent_lakeside_tools_6, formed day 72, status: operating
 - Cash start: $0.00

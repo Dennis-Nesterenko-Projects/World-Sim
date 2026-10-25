@@ -1,6 +1,6 @@
-# Ironbridge Coal-to-Coal Works #5
+# Ironbridge Iron Ore-to-Iron Ore Works #4
 
 - Entity: `company_0173`
 - Kind: company (construction), town: Ironbridge, sector: Mine
-- Source: ent_ironbridge_coal_5, formed day 65, status: distressed
+- Source: ent_ironbridge_iron_ore_4, formed day 72, status: distressed
 - Cash start: $0.00

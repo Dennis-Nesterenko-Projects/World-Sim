@@ -1,6 +1,6 @@
-# Lakeside Lumber-to-Furniture Works #2
+# Health Services — Ironbridge — Clinic Shortage
 
 - Entity: `company_0148`
-- Kind: company (construction), town: Lakeside, sector: Furniture
-- Source: ent_lakeside_furniture_2, formed day 62, status: operating
+- Kind: company (service), town: Ironbridge, sector: health_services
+- Source: svc_031, formed day 66, status: distressed
 - Cash start: $0.00

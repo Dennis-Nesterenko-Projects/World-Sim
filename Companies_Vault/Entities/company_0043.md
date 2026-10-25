@@ -1,6 +1,6 @@
-# Ironbridge Metal-to-Tools Works #2
+# Ironbridge Lumber+Metal-to-Housing Material Works #1
 
 - Entity: `company_0043`
-- Kind: company (construction), town: Ironbridge, sector: Tools
-- Source: ent_ironbridge_tools_2, formed day 41, status: operating
+- Kind: company (construction), town: Ironbridge, sector: Construction
+- Source: ent_ironbridge_housing_material_1, formed day 40, status: operating
 - Cash start: $0.00

@@ -1,5 +1,5 @@
-# IRO-IRO7
+# IRO-IRO13
 
 - Entity: `listing_0020`
-- Kind: listing, town: Ironbridge, listed day 70, company
+- Kind: listing, town: Ironbridge, listed day 73, corporation
 - Shares issued: 1000

@@ -1,6 +1,6 @@
-# Lakeside Fibre-to-Cloth Works #3
+# Ironbridge Metal-to-Tools Works #8
 
 - Entity: `company_0158`
-- Kind: company (construction), town: Lakeside, sector: Textiles
-- Source: ent_lakeside_cloth_3, formed day 63, status: operating
+- Kind: company (construction), town: Ironbridge, sector: Tools
+- Source: ent_ironbridge_tools_8, formed day 71, status: operating
 - Cash start: $0.00

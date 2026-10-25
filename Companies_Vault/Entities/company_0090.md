@@ -1,6 +1,6 @@
-# Harrowfield Fibre-to-Cloth Works #1
+# Personal Care — Lakeside — Care Shortage
 
 - Entity: `company_0090`
-- Kind: company (construction), town: Harrowfield, sector: Textiles
-- Source: ent_harrowfield_cloth_1, formed day 55, status: operating
+- Kind: company (service), town: Lakeside, sector: personal_care
+- Source: svc_017, formed day 54, status: operating
 - Cash start: $0.00

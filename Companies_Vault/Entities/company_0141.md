@@ -1,6 +1,6 @@
-# Ironbridge Timber-to-Lumber Works #6
+# Repair Services — Harrowfield — Repair Shortage
 
 - Entity: `company_0141`
-- Kind: company (construction), town: Ironbridge, sector: Timber
-- Source: ent_ironbridge_lumber_6, formed day 62, status: operating
+- Kind: company (service), town: Harrowfield, sector: repair_services
+- Source: svc_028, formed day 63, status: operating
 - Cash start: $0.00

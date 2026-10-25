@@ -1,6 +1,6 @@
-# Harrowfield Metal-to-Tools Works #1
+# Lakeside Water Utility
 
 - Entity: `company_0071`
-- Kind: company (construction), town: Harrowfield, sector: Tools
-- Source: ent_harrowfield_tools_1, formed day 51, status: operating
+- Kind: company (utility_water), town: Lakeside, sector: utilities
+- Source: , formed day 50, status: operating
 - Cash start: $0.00

@@ -1,6 +1,6 @@
-# Ironbridge Metal-to-Tools Works #7
+# Ironbridge Coal-to-Energy Works #8
 
 - Entity: `company_0163`
-- Kind: company (construction), town: Ironbridge, sector: Tools
-- Source: ent_ironbridge_tools_7, formed day 64, status: operating
+- Kind: company (generator), town: Ironbridge, sector: Energy
+- Source: ent_ironbridge_energy_8, formed day 72, status: operating
 - Cash start: $0.00

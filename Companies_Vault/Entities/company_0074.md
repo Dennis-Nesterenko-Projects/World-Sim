@@ -1,6 +1,6 @@
-# Harrowfield Metal-to-Tools Works #2
+# Harrowfield Metal-to-Tools Works #1
 
 - Entity: `company_0074`
 - Kind: company (construction), town: Harrowfield, sector: Tools
-- Source: ent_harrowfield_tools_2, formed day 52, status: operating
+- Source: ent_harrowfield_tools_1, formed day 51, status: operating
 - Cash start: $0.00

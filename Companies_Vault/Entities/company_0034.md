@@ -1,6 +1,6 @@
-# Health Services — Ironbridge — Clinic Shortage
+# Library — Ironbridge — Reading Shortage
 
 - Entity: `company_0034`
-- Kind: company (service), town: Ironbridge, sector: health_services
-- Source: svc_008, formed day 29, status: distressed
+- Kind: company (service), town: Ironbridge, sector: library
+- Source: svc_007, formed day 27, status: operating
 - Cash start: $0.00

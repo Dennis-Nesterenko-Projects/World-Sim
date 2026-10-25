@@ -34,6 +34,34 @@ DESIGN (all documented, all reconciled)
   group) pays $0 -- assessed but unpaid -- never from shared capital.
   Payments to untracked payees are held in the shared pool as
   unallocated, not created or destroyed (courts _pay, "none" branch).
+* CORPORATION vs COMPANY, per US law: a company is the generic
+  business entity (including unincorporated / LLC-like entities,
+  documented as such); a corporation is an incorporated, legally
+  separate entity, owned by shareholders, with limited liability,
+  board management, and perpetual existence.  Corporations form
+  by merger (2+ companies, same town/sector, thresholds) or by
+  single-company incorporation (a standalone company meeting
+  listing thresholds incorporates into a new corporation); they
+  are the normal listing entities on the exchange, and a
+  standalone company must incorporate before listing -- no
+  exception is used in this build.
+* COMPANY BUDGETS (Dennis: budgets = all three -- household/family,
+  company, government budget planning; THIS build does company
+  budgets only): every company/corporation has a documented
+  daily budget plan (planned revenue, wages, maintenance, tax,
+  investment) against which actual daily averages are reported,
+  with variance, in Companies.md.  Household/family budgets and
+  full government budget planning are next-milestone work (with
+  families/dynasties) and are NOT built here.
+* UTILITIES, public-leaning by default: utilities are town
+  government-owned or government-chartered (town government funds
+  their premises, they operate as public service companies).
+  A government policy change via faction influence (NOT voting)
+  can convert a utility to private operation (billing price
+  x1.20, reported as private); corruption as a mechanism is NOT
+  modelled -- the privatisation trigger is faction influence +
+  low town trust as a policy-pressure factor, and a full
+  corruption model is next-milestone work.
 
 TAXES WITH BRACKETS (replaces the flat 11% for company taxation)
 ---------------------------------------------------------------
@@ -217,7 +245,7 @@ from dataclasses import dataclass, field
 from typing import Dict, List, Optional, Tuple
 
 from vespera.courts import CourtsWorld
-from vespera.services import TOWN_POPULATION, TOWNS
+from vespera.services import SERVICE_NEEDS, TOWN_POPULATION, TOWNS
 
 # ---------------------------------------------------------------- taxes
 # US-law structure, simplified (see module docstring for the full
@@ -605,6 +633,7 @@ class CompaniesWorld:
         self._op_cash_snapshot: Dict[str, float] = {}
         self._lantern_cash_snapshot: Dict[str, float] = {}
         self._corp_merges_today: int = 0
+        self._incorporations_today: int = 0
 
     # -- passthroughs -------------------------------------------------
     @property
@@ -916,7 +945,10 @@ class CompaniesWorld:
                 corp.cash += contrib
                 corp.transfers_total += contrib
                 m.corporation_id = corp.entity_id
+                m.legal_form = "incorporated"
             corp.cash_start = corp.cash
+            corp.board = [a.name, b.name]
+            corp.incorporated_day = self.day
             self.registry.corporations[corp.entity_id] = corp
             self.corporation_formed_days.append(self.day)
             self._corp_merges_today = 1
@@ -924,6 +956,58 @@ class CompaniesWorld:
                 f"day {self.day}: corporation formed: {corp.name} "
                 f"from {a.name} + {b.name} (cash ${corp.cash:,.2f})")
             return
+
+    def _incorporate_company(self, comp: Company) -> Optional[Corporation]:
+        """Incorporate a single standalone company into a new
+        corporation, so it can list on the exchange (US-law
+        distinction: standalone companies must incorporate before
+        listing; no exception is used in this build).
+
+        Rule: the company must be operating, standalone, NOT a
+        utility/waste/lantern company (those are excluded from
+        corporation mergers for the same reasons as above), with
+        cash >= $1,000, cumulative profit >= $500, and workforce
+        >= 10 -- the same thresholds as listing eligibility, so
+        incorporation is the step that turns an eligible company
+        into a listable corporation.  At most 2 incorporations
+        per day (separate from the 1 merger per day).  The
+        corporation is a new legal entity owned by shareholders,
+        board-managed (board = the founding company), with limited
+        liability and perpetual existence (see Corporation).
+        Its cash is funded by the same documented member transfer
+        as mergers: 10% of the member's cash above $500.
+        """
+        if self._incorporations_today >= 2:
+            return None
+        if (comp.status != "operating" or comp.corporation_id
+                or comp.kind in ("utility_water", "utility_sewage",
+                                 "utility_garbage", "waste_hauling",
+                                 "lantern")):
+            return None
+        if not (comp.cash >= 1000.0 and comp.profit_total >= 500.0
+                and comp.workforce >= 10):
+            return None
+        corp = Corporation(
+            entity_id=self.registry._next_id("corp"),
+            name=f"{comp.town} {comp.sector} Corporation — {comp.name}",
+            town=comp.town, sector=comp.sector,
+            member_ids=[comp.entity_id], formed_day=self.day)
+        contrib = 0.10 * max(0.0, comp.cash - 500.0)
+        comp.cash -= contrib
+        corp.cash += contrib
+        corp.transfers_total += contrib
+        comp.corporation_id = corp.entity_id
+        comp.legal_form = "incorporated"
+        corp.cash_start = corp.cash
+        corp.board = [comp.name]
+        corp.incorporated_day = self.day
+        self.registry.corporations[corp.entity_id] = corp
+        self.corporation_formed_days.append(self.day)
+        self._incorporations_today += 1
+        self.events.append(
+            f"day {self.day}: incorporated: {comp.name} -> "
+            f"{corp.name} (cash ${corp.cash:,.2f})")
+        return corp
 
     def _corp_cash_moves(self) -> None:
         """Corporations move cash between member companies.
@@ -1111,10 +1195,86 @@ class CompaniesWorld:
 
         self._try_form_corporations()
         self._investment_transfers()
+        self._update_budgets()
         # Bankruptcies in this merge closed backbone operations
         # after the pre-merge closure record: record their
         # demolition debris now (deduplicated by _record_closures).
         self._record_closures()
+
+    def _update_budgets(self) -> None:
+        """Company budget plans (daily) and corporation sums.
+
+        Planned revenue: construction = capacity x margin;
+        service = staff x rate_per_worker x base_price (from
+        SERVICE_NEEDS); utility/waste = staff x rate x price
+        (utility specs / $2 per hauled unit); grid = current cash
+        delta is volatile, so grid budgets use 0 revenue with a
+        note in Companies.md; lantern = 0 (pre-existing chain,
+        its own planning, not this layer).  Planned wages =
+        workforce/staff x $2/day; maintenance = $5/day for
+        utilities, else 0; planned tax = 21% of max(0, revenue -
+        wages - maintenance) for taxable companies; planned
+        investment = daily equivalent of the weekly reinvestment
+        rule (10% of cash above $500, /7) when cash > $500.
+        Actuals in Companies.md are daily averages (totals /
+        days operating), variance = actual - planned.
+        """
+        for comp in self.registry.companies.values():
+            if comp.status == "closed":
+                continue
+            revenue = 0.0
+            wages = 0.0
+            maintenance = 0.0
+            if comp.kind == "construction":
+                op = self.cw.operations.get(comp.source_id)
+                if op is not None:
+                    revenue = op.capacity * op.margin
+                wages = comp.workforce * WAGE_PER_DAY
+            elif comp.kind == "service":
+                biz = next((b for b in self.svc.businesses
+                            if b.entity_id == comp.source_id), None)
+                if biz is not None:
+                    need = SERVICE_NEEDS.get(biz.need)
+                    if need is not None:
+                        revenue = biz.staff * need.rate_per_worker * need.base_price
+                    wages = biz.staff * WAGE_PER_DAY
+            elif comp.kind.startswith("utility_"):
+                spec = self._utility_specs().get(
+                    comp.kind.replace("utility_", ""))
+                if spec is not None:
+                    revenue = comp.capacity * spec["price"]
+                wages = comp.staff * WAGE_PER_DAY
+                maintenance = 5.0
+            elif comp.kind == "waste_hauling":
+                revenue = comp.staff * 5.0 * 2.0
+                wages = comp.staff * WAGE_PER_DAY
+            comp.budget_revenue_day = revenue
+            comp.budget_wages_day = wages
+            comp.budget_maintenance_day = maintenance
+            _biz = next((b for b in self.svc.businesses
+                         if b.entity_id == comp.source_id), None)
+            _is_public_service = (
+                comp.kind == "service" and _biz is not None
+                and SERVICE_NEEDS.get(_biz.need) is not None
+                and SERVICE_NEEDS[_biz.need].funding == "public")
+            if comp.kind in ("lantern",) or _is_public_service:
+                # Libraries pay no profit tax; lantern companies
+                # are not bracket-taxed in this build.
+                comp.budget_tax_day = 0.0
+            else:
+                comp.budget_tax_day = CORPORATE_TAX_RATE * max(
+                    0.0, revenue - wages - maintenance)
+            comp.budget_investment_day = (
+                0.10 * max(0.0, comp.cash - 500.0) / 7.0
+                if comp.cash > 500.0 and comp.kind != "lantern" else 0.0)
+        for corp in self.registry.corporations.values():
+            members = [self.registry.companies[m] for m in corp.member_ids
+                       if m in self.registry.companies]
+            corp.budget_revenue_day = sum(m.budget_revenue_day for m in members)
+            corp.budget_wages_day = sum(m.budget_wages_day for m in members)
+            corp.budget_maintenance_day = sum(m.budget_maintenance_day for m in members)
+            corp.budget_tax_day = sum(m.budget_tax_day for m in members)
+            corp.budget_investment_day = sum(m.budget_investment_day for m in members)
 
     def _bankrupt(self, comp: Company, reason: str) -> None:
         """Close a company: workers displaced (not deleted),
@@ -1229,7 +1389,10 @@ class CompaniesWorld:
                 demand = self._utility_demand(kind, town)
                 delivered = min(comp.capacity, demand)
                 shortfall = max(0.0, demand - delivered)
-                price = spec["price"]
+                # Privatised utilities charge a 20% private markup
+                # (see _step_privatisation); public utilities charge
+                # the spec price.
+                price = spec["price"] * util.price_multiplier
                 revenue = delivered * price
                 wages = comp.staff * WAGE_PER_DAY
                 maintenance = 5.0
@@ -1287,6 +1450,47 @@ class CompaniesWorld:
                             f"closed insolvent; staff released, delivered 0")
                 else:
                     comp.negative_days = 0
+
+    def _step_privatisation(self) -> None:
+        """Utility privatisation via government policy change.
+
+        Utilities default to public-leaning (town government-owned
+        or government-chartered, town government funded the
+        premises).  A policy change -- via faction influence, NOT
+        voting -- can convert a utility to private company
+        operation.  Trigger (documented, policy-pressure factor,
+        NOT a corruption model): the strongest faction's
+        influence is >= 0.80 AND the town authority's trust is
+        < 0.40.  Corruption as a mechanism is NOT modelled here:
+        no bribe, no corrupt actor, no corruption transfer; a
+        full corruption model is next-milestone work, and this
+        trigger must not be described as corruption.
+        Effect: ownership public -> private, billing price x1.20
+        (private markup, applied from the next day's billing in
+        _step_utilities), and the utility is reported as private
+        thereafter.  Privatisation is one-way in this build (no
+        renationalisation mechanism is built).
+        """
+        factions = getattr(self.gov, "factions", {}) or {}
+        max_influence = 0.0
+        for f in factions.values():
+            if isinstance(f, dict):
+                max_influence = max(max_influence, f.get("influence", 0.0))
+        for util in self.utilities:
+            if util.status != "operating" or util.ownership != "public":
+                continue
+            auth = self.cw.authorities.get(util.town)
+            trust = auth.trust if auth is not None else 1.0
+            if max_influence >= 0.80 and trust < 0.40:
+                util.ownership = "private"
+                util.privatised_day = self.day
+                util.price_multiplier = 1.20
+                self.events.append(
+                    f"day {self.day}: {util.kind} utility in "
+                    f"{util.town} privatised by policy change "
+                    f"(faction influence {max_influence:.2f}, town "
+                    f"trust {trust:.2f}; policy, NOT voting; "
+                    f"corruption NOT modelled)")
 
     # -- waste hauling / refuse ----------------------------------------------
     def _generate_industrial_waste(self) -> None:
@@ -1567,6 +1771,7 @@ class CompaniesWorld:
             oid: (op.capacity, op.town)
             for oid, op in self.cw.operations.items()}
         self._corp_merges_today = 0
+        self._incorporations_today = 0
         self.base.step()
         self.day = self.base.day
         self._sync_companies_from_backbone()
@@ -1574,6 +1779,7 @@ class CompaniesWorld:
         self._refuse_from_sites()
         self._merge_day()
         self._step_utilities()
+        self._step_privatisation()
         self._generate_industrial_waste()
         self._step_waste_hauling()
         # Refuse-stall confirmation: backbone timeline entries
@@ -1596,13 +1802,15 @@ class CompaniesWorld:
         gaps: List[str] = []
         # Share-register reconciliation is the exchange layer's
         # job; here: company cash is never NaN, corporations own
-        # 2+ companies, utilities/junk have a company each.
+        # 1+ companies (1-member corporations are single-company
+        # incorporations, 2+ are mergers -- see _incorporate_
+        # company), utilities/waste have a company each.
         for comp in self.registry.companies.values():
             if comp.cash != comp.cash:  # NaN
                 gaps.append(f"{comp.name}: cash is NaN")
         for corp in self.registry.corporations.values():
-            if len(corp.member_ids) < 2:
-                gaps.append(f"{corp.name}: corporation with fewer than 2 members")
+            if len(corp.member_ids) < 1:
+                gaps.append(f"{corp.name}: corporation with no members")
             else:
                 checks.append(f"{corp.name} ({corp.town}, {corp.sector}): "
                               f"{len(corp.member_ids)} members, cash "

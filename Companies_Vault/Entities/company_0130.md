@@ -1,6 +1,6 @@
-# Lakeside Grain-to-Food Works #1
+# Meals — Ironbridge — Meal Shortage
 
 - Entity: `company_0130`
-- Kind: company (construction), town: Lakeside, sector: Food
-- Source: ent_lakeside_food_1, formed day 61, status: operating
+- Kind: company (service), town: Ironbridge, sector: meals_out
+- Source: svc_025, formed day 61, status: distressed
 - Cash start: $0.00

@@ -1,6 +1,6 @@
-# Ironbridge Coal-to-Fuel Works #3
+# Harrowfield Lumber+Metal-to-Housing Material Works #5
 
 - Entity: `company_0188`
-- Kind: company (construction), town: Ironbridge, sector: Energy
-- Source: ent_ironbridge_fuel_3, formed day 67, status: operating
+- Kind: company (construction), town: Harrowfield, sector: Construction
+- Source: ent_harrowfield_housing_material_5, formed day 75, status: operating
 - Cash start: $0.00

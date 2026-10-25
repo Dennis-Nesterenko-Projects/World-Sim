@@ -1,6 +1,6 @@
-# Harrowfield Fibre-to-Cloth Works #3
+# Harrowfield Grain-to-Food Works #2
 
 - Entity: `company_0098`
-- Kind: company (construction), town: Harrowfield, sector: Textiles
-- Source: ent_harrowfield_cloth_3, formed day 56, status: operating
+- Kind: company (construction), town: Harrowfield, sector: Food
+- Source: ent_harrowfield_food_2, formed day 56, status: operating
 - Cash start: $0.00

@@ -1,6 +1,6 @@
-# Lakeside Timber-to-Lumber Works #4
+# Meals — Ironbridge — Meal Shortage
 
 - Entity: `company_0057`
-- Kind: company (construction), town: Lakeside, sector: Timber
-- Source: ent_lakeside_lumber_4, formed day 47, status: operating
+- Kind: company (service), town: Ironbridge, sector: meals_out
+- Source: svc_013, formed day 46, status: distressed
 - Cash start: $0.00

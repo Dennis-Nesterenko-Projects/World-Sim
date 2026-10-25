@@ -1,6 +1,6 @@
-# Lakeside Lumber+Metal-to-Housing Material Works #4
+# Lakeside Fibre-to-Cloth Works #1
 
 - Entity: `company_0194`
-- Kind: company (construction), town: Lakeside, sector: Construction
-- Source: ent_lakeside_housing_material_4, formed day 70, status: operating
+- Kind: company (construction), town: Lakeside, sector: Textiles
+- Source: ent_lakeside_cloth_1, formed day 75, status: operating
 - Cash start: $0.00

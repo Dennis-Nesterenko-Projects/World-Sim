@@ -1,6 +1,6 @@
-# Harrowfield Sewage Utility
+# Harrowfield Lumber+Metal-to-Housing Material Works #3
 
 - Entity: `company_0092`
-- Kind: company (utility_sewage), town: Harrowfield, sector: utilities
-- Source: , formed day 55, status: operating
+- Kind: company (construction), town: Harrowfield, sector: Construction
+- Source: ent_harrowfield_housing_material_3, formed day 55, status: operating
 - Cash start: $0.00

@@ -1,3 +1,6 @@
-# Waste hauling — Harrowfield
+# Professional Services — Ironbridge — Bookkeeping Shortage
 
-- Town: Harrowfield, formed day 54
+- Entity: `company_0078`
+- Kind: company (service), town: Ironbridge, sector: professional_services
+- Source: svc_015, formed day 52, status: operating
+- Cash start: $0.00

@@ -1,6 +1,6 @@
-# Lakeside Metal-to-Tools Works #3
+# Ironbridge Metal-to-Tools Works #4
 
 - Entity: `company_0111`
-- Kind: company (construction), town: Lakeside, sector: Tools
-- Source: ent_lakeside_tools_3, formed day 59, status: operating
+- Kind: company (construction), town: Ironbridge, sector: Tools
+- Source: ent_ironbridge_tools_4, formed day 59, status: operating
 - Cash start: $0.00

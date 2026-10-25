@@ -1,6 +1,6 @@
-# Ironbridge Herbs-to-Medicine Works #2
+# Harrowfield Metal-to-Tools Works #4
 
 - Entity: `company_0155`
-- Kind: company (construction), town: Ironbridge, sector: Health
-- Source: ent_ironbridge_medicine_2, formed day 63, status: operating
+- Kind: company (construction), town: Harrowfield, sector: Tools
+- Source: ent_harrowfield_tools_4, formed day 70, status: operating
 - Cash start: $0.00

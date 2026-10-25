@@ -126,6 +126,10 @@ def run() -> None:
             if u.status == "operating":
                 note_first(f"utility_{u.kind}", u.formed_day,
                            f"{u.town} {u.kind}")
+            if u.ownership == "private":
+                note_first("utility_privatised", u.privatised_day,
+                           f"{u.town} {u.kind} (policy, NOT voting; "
+                           f"corruption NOT modelled)")
         for h in comp.waste_haulers:
             if h.status == "operating":
                 note_first("waste_hauler", h.formed_day, h.town)
@@ -232,14 +236,34 @@ def run() -> None:
                 held = world.holdings.get(listing.ticker, {})
                 holders = (f"; listing {listing.ticker}: holders "
                            f"{held}")
+        days_op = max(1, DAYS - c.formed_day + 1) if c.formed_day else DAYS
         lines.append(
-            f"- {c.name} ({c.kind}, {c.town}, {c.status}): cash start "
+            f"- {c.name} ({c.kind}, {c.town}, {c.status}, legal form "
+            f"{c.legal_form}): cash start "
             f"${c.cash_start:,.2f}, cash end ${c.cash:,.2f}, revenue "
             f"${c.revenue_total:,.2f}, wages ${c.wages_total:,.2f}, taxes "
             f"${c.taxes_total:,.2f}, fines ${c.fines_total:,.2f}, dividends "
             f"${c.dividends_total:,.2f}, workforce {c.workforce:.0f}"
-            f"{holders}\n")
-    lines.append("\n# Corporations\n\n")
+            f"{holders}\n"
+            f"  Budget plan (daily, end of run): revenue "
+            f"${c.budget_revenue_day:,.2f}, wages "
+            f"${c.budget_wages_day:,.2f}, maintenance "
+            f"${c.budget_maintenance_day:,.2f}, tax "
+            f"${c.budget_tax_day:,.2f}, investment "
+            f"${c.budget_investment_day:,.2f}; actual daily averages: "
+            f"revenue ${c.revenue_total / days_op:,.2f}, wages "
+            f"${c.wages_total / days_op:,.2f}, taxes "
+            f"${c.taxes_total / days_op:,.2f}; variance (actual - planned "
+            f"revenue/day): ${c.revenue_total / days_op - c.budget_revenue_day:,.2f}\n")
+    lines.append("\n# Corporations\n\n"
+                 "US-law distinction: a corporation is an incorporated, "
+                 "legally separate entity, owned by shareholders, with "
+                 "limited liability, board management, and perpetual "
+                 "existence; a standalone company is the generic business "
+                 "entity (including unincorporated / LLC-like entities). "
+                 "Corporations are the normal listing entities; a "
+                 "standalone company must incorporate before listing, "
+                 "and no exception is used in this build.\n\n")
     for corp in sorted(comp.registry.corporations.values(),
                        key=lambda x: x.name):
         members = ", ".join(comp.registry.companies[m].name
@@ -250,11 +274,18 @@ def run() -> None:
                           if m in comp.registry.companies)
         lines.append(
             f"- {corp.name} ({corp.town}, {corp.sector}, formed day "
-            f"{corp.formed_day}): corporation cash ${corp.cash:,.2f} "
+            f"{corp.formed_day}, incorporated day {corp.incorporated_day}, "
+            f"board: {corp.board}, limited liability {corp.limited_liability}, "
+            f"perpetual {corp.perpetual}): corporation cash ${corp.cash:,.2f} "
             f"(start ${corp.cash_start:,.2f}), member cash total "
             f"${member_cash:,.2f}, consolidated ${corp.cash + member_cash:,.2f}, "
             f"members: {members}, court liabilities paid from corp cash "
-            f"${corp.fines_paid:,.2f}, transfers ${corp.transfers_total:,.2f}\n")
+            f"${corp.fines_paid:,.2f}, transfers ${corp.transfers_total:,.2f}, "
+            f"budget plan (daily, sum of members): revenue "
+            f"${corp.budget_revenue_day:,.2f}, wages "
+            f"${corp.budget_wages_day:,.2f}, tax "
+            f"${corp.budget_tax_day:,.2f}, investment "
+            f"${corp.budget_investment_day:,.2f}\n")
     (VAULT / "Reports" / "Companies.md").write_text("".join(lines))
 
     # Exchange report.
@@ -268,10 +299,34 @@ def run() -> None:
             f"- Proto trading days: {world.proto_trading_days}\n\n")
     else:
         lines.append("- Exchange: not formed in this run (see Run_Summary).\n\n")
-    lines.append("Traders in this build are cash-holding entities only "
-                 "(companies, corporations, banks).  There are NO household "
-                 "retail investors: there are no household budgets/savings "
-                 "yet, so pops do not buy shares individually.\n\n")
+    lines.append("Traders in this build are cash-holding entities plus "
+                 "pop investor wealth pools (companies, corporations, "
+                 "banks, and pop pools).  Pops do NOT buy shares "
+                 "individually: there are no household budgets/savings "
+                 "yet, so pop investing runs through aggregate pools "
+                 "(one per town per class tier, seeded at $2 per capita "
+                 "split by tier mix, clearly labelled as an aggregate "
+                 "proxy, NOT individual household accounts -- individual "
+                 "household/family investing comes in the next milestone "
+                 "with budgets and families).  Pop holdings are reported "
+                 "separately below.\n\n")
+    lines.append("## Pop investor holdings (aggregate proxy, separate)\n\n")
+    pop_holdings = world.pop_holdings()
+    if not pop_holdings:
+        lines.append("- No pop pool holdings at end of run.\n")
+    else:
+        for ticker, pop in sorted(pop_holdings.items()):
+            listing = next((l for l in world.listings if l.ticker == ticker), None)
+            price = listing.price if listing else 0.0
+            lines.append(
+                f"- {ticker}: pop holdings {pop}, value at last price "
+                f"${sum(v * price for v in pop.values()):,.2f}\n")
+    lines.append(
+        f"\n- Pop pool cash at end: "
+        f"${sum(p.cash for p in world.pop_pools):,.2f} "
+        f"(seeded total ${sum(p.cash_start for p in world.pop_pools):,.2f}); "
+        f"per pool: " + ", ".join(
+            f"{p.town}/{p.tier} ${p.cash:,.2f}" for p in world.pop_pools) + "\n\n")
     for listing in world.listings:
         held = world.holdings.get(listing.ticker, {})
         outstanding = listing.shares_issued - held.get(
@@ -303,11 +358,24 @@ def run() -> None:
     for u in comp.utilities:
         c = comp.registry.companies[u.company_id]
         lines.append(
-            f"- {u.town} {u.kind} ({u.status}, formed day {u.formed_day}): "
+            f"- {u.town} {u.kind} ({u.status}, formed day {u.formed_day}, "
+            f"ownership {u.ownership}"
+            f"{', privatised day ' + str(u.privatised_day) if u.privatised_day else ''}, "
+            f"price multiplier {u.price_multiplier:.2f}): "
             f"delivered today {u.delivered_today:.1f} vs demand "
             f"{u.demand_today:.1f}, delivered total {c.delivered_total:.1f}, "
             f"demand total {c.demand_total:.1f}, billed total "
             f"${u.billed_total:,.2f}, company cash ${c.cash:,.2f}\n")
+    lines.append(
+        "\nUtilities default to public-leaning (town government-owned or "
+        "government-chartered; town government funded their premises). "
+        "A government policy change via faction influence (NOT voting) "
+        "can convert a utility to private operation (billing price "
+        "x1.20); corruption as a mechanism is NOT modelled in this "
+        "build, and the privatisation trigger (faction influence "
+        ">= 0.80 + town trust < 0.40) is a policy-pressure factor, "
+        "not a corruption model.  A full corruption model is "
+        "next-milestone work.\n")
     lines.append("\n## Shortfall effects\n\n")
     lines.append(
         f"- Water factors by town (applied next day via the grid hook): "
@@ -445,14 +513,20 @@ def run() -> None:
         "documented production margins (operating revenue, utility billing, service "
         "revenue) and government spending/taxation.  Lantern company cash deltas are "
         "their own supply-chain flows, not bracket-taxed (see Caveats).\n\n"
-        "## Bracket taxes (replacing the flat 11%)\n\n"
-        "- Profit brackets (invented for this simulation, NOT a real country's code), "
-        "on cumulative profit: first $500 at 5%, $500-$2,000 at 10%, $2,000-$5,000 at 15%, "
-        "above $5,000 at 20%.  Tax due on cumulative profit is levied incrementally, "
-        "capped at available cash (the remainder stays due).\n"
-        "- Personal/wage brackets by class tier (proxy, because individual wage data "
-        "does not exist yet -- no household budgets): low 0% (exempt), medium 5%, "
-        "high 10%, elite 15%, withheld by the employer company using the town's tier mix.\n"
+        "## Bracket taxes (replacing the flat 11%) — US-inspired schedules\n\n"
+        "- Corporate income tax: FLAT 21% on cumulative profit.  Current US federal "
+        "corporate tax is a flat 21% rate, NOT a graduated schedule, so this build does "
+        "NOT claim a graduated corporate bracket exists in current US federal law; the "
+        "21% is the combined-rate benchmark, split across levels by the 5/3/2/1 sharing "
+        "rule (not a claim that US federal + state + local combined rates equal exactly "
+        "21% in any particular state).  Tax due is levied incrementally, capped at "
+        "available cash (the remainder stays due).\n"
+        "- Personal/wage income tax: graduated brackets, US-inspired, on income by class "
+        "tier (proxy, because individual wage data does not exist yet -- no household "
+        "budgets): tier daily incomes low $2, medium $4, high $10, elite $30, annualised "
+        "and taxed by a simplified US-inspired schedule (first $1,000 at 10%, "
+        "$1,000-$3,000 at 12%, $3,000-$10,000 at 22%, above $10,000 at 24%) -- NOT current "
+        "US federal law in full.  Withheld by the employer company using the town's tier mix.\n"
         "- Split across government levels in the old 5/3/2/1 ratio (shares 5/11, 3/11, "
         "2/11, 1/11 of the bracket total).  The backbone's flat 11% for the day is "
         "reversed out of government revenue and back into investment capital before "
@@ -471,12 +545,26 @@ def run() -> None:
         f"- Listings: {len(world.listings)} total, {len(world.operating_listings())} "
         f"operating at end; trades: {len(world.trades_list)}; dividends total: "
         f"${sum(l.dividends_total for l in world.listings):,.2f}; delisted: {world.delisted}.\n"
-        "- Traders are cash-holding entities only (companies, corporations, banks). "
-        "There are NO household retail investors in this build: there are no household "
-        "budgets/savings yet, so pops do not buy shares individually.  An aggregate "
-        "elite pool was NOT invented as a substitute.\n"
+        "- Corporations are the normal listing entities (US-law distinction): a "
+        "standalone company must incorporate before listing, and no exception is used "
+        "in this build.  Every listing in this run is a corporation listing; "
+        "standalone companies are never listed directly by the run step.\n"
+        "- Traders are cash-holding entities plus pop investor wealth pools "
+        "(companies, corporations, banks, and pop pools).  Pops do NOT buy shares "
+        "individually: there are no household budgets/savings yet, so pop investing "
+        "runs through aggregate pools (one per town per class tier, seeded at $2 per "
+        "capita split by tier mix, clearly labelled as an aggregate proxy, NOT "
+        "individual household accounts).  Pop holdings are reported separately in "
+        f"Exchange.md; pop pool cash at end: ${sum(p.cash for p in world.pop_pools):,.2f} "
+        f"(seeded ${sum(p.cash_start for p in world.pop_pools):,.2f}).\n"
         "- Shareholder register reconciles for every operating listing at end of run "
         f"(see Exchange.md; validation passed: {passed}).\n\n"
+        "## Company budgets\n\n"
+        "- Every company/corporation has a documented daily budget plan (planned "
+        "revenue, wages, maintenance, tax, investment) against which actual daily "
+        "averages are reported, with variance, in Companies.md.  Household/family "
+        "budgets and full government budget planning are NEXT-milestone work (with "
+        "families/dynasties) and are NOT built here.\n\n"
         "## Utilities\n\n"
         f"- Utilities operating at end: {len([u for u in comp.utilities if u.status == 'operating'])} "
         f"(see Utilities.md for delivered vs demand by town and kind).\n"
@@ -484,6 +572,15 @@ def run() -> None:
         "multiplies the power factor); sewage shortfall raises next-day health-service "
         "demand; garbage shortfall raises the utility-grievance overlay and, above 50% "
         "shortfall, lowers authority trust.\n"
+        "- Utilities default to public-leaning (town government-owned or "
+        "government-chartered; town government funded their premises).  A government "
+        "policy change via faction influence (NOT voting) can convert a utility to "
+        "private operation (billing price x1.20); corruption as a mechanism is NOT "
+        "modelled in this build -- the privatisation trigger (faction influence "
+        ">= 0.80 + town trust < 0.40) is a policy-pressure factor, not a corruption "
+        "model, and a full corruption model is next-milestone work.  Privatised "
+        f"utilities at end: {len([u for u in comp.utilities if u.ownership == 'private'])} "
+        f"(see Utilities.md).\n"
         "- Within-town pipe/network detail is NOT modelled (as with within-town grid "
         "distribution) -- a stated simplification.\n\n"
         "## Waste hauling, generalised (not junk-only)\n\n"
@@ -531,6 +628,14 @@ def run() -> None:
         "- Some service businesses bankrupted in the run (market businesses with no "
         "goods input, e.g. meals with no food supply yet) -- bankruptcy is proved in "
         "the run as well as in tests, and workers were displaced, not deleted.\n"
+        "- Delisting of a listed company is proved in tests only, not in the run "
+        "(delisted [] in the previous run; see Exchange.md for this run's delisted list).\n"
+        "- Pop investor pools are an aggregate proxy, NOT individual household accounts; "
+        "individual household/family investing comes in the next milestone with budgets "
+        "and families.  Pop dividends are untaxed in this build (personal tax on pop "
+        "investment income awaits household budgets).\n"
+        "- Corporations persist even if all their members close (perpetual existence); "
+        "no dissolution mechanism is built in this run.\n"
         "- Validation: "
         f"{'passed' if passed else 'FAILED'}; gaps: {gaps}\n"
         "- No LLM call, no voting, no families/dynasties, no god-mode, no rollback, "

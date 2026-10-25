@@ -1,6 +1,6 @@
-# Lakeside Sewage Utility
+# Health Services — Ironbridge — Clinic Shortage
 
 - Entity: `company_0069`
-- Kind: company (utility_sewage), town: Lakeside, sector: utilities
-- Source: , formed day 50, status: operating
+- Kind: company (service), town: Ironbridge, sector: health_services
+- Source: svc_014, formed day 50, status: distressed
 - Cash start: $0.00

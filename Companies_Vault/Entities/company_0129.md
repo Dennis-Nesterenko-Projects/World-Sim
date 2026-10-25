@@ -1,6 +1,6 @@
-# Ironbridge Iron Ore-to-Iron Ore Works #5
+# Entertainment — Harrowfield — Leisure Shortage
 
 - Entity: `company_0129`
-- Kind: company (construction), town: Ironbridge, sector: Mine
-- Source: ent_ironbridge_iron_ore_5, formed day 61, status: operating
+- Kind: company (service), town: Harrowfield, sector: entertainment_leisure
+- Source: svc_027, formed day 62, status: operating
 - Cash start: $0.00

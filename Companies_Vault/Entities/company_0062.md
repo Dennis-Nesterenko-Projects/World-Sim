@@ -1,6 +1,6 @@
-# Harrowfield Timber-to-Lumber Works #2
+# Ironbridge Iron Ore+Coal-to-Metal Works #3
 
 - Entity: `company_0062`
-- Kind: company (construction), town: Harrowfield, sector: Timber
-- Source: ent_harrowfield_lumber_2, formed day 48, status: operating
+- Kind: company (construction), town: Ironbridge, sector: Metal
+- Source: ent_ironbridge_metal_3, formed day 47, status: operating
 - Cash start: $0.00

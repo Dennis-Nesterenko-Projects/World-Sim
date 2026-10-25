@@ -1,6 +1,6 @@
-# Ironbridge -to-Energy Works #1
+# Meals — Ironbridge — Meal Shortage
 
 - Entity: `company_0047`
-- Kind: company (generator), town: Ironbridge, sector: Energy
-- Source: ent_ironbridge_energy_1, formed day 43, status: operating
+- Kind: company (service), town: Ironbridge, sector: meals_out
+- Source: svc_010, formed day 41, status: distressed
 - Cash start: $0.00

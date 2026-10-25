@@ -1,6 +1,6 @@
-# Ironbridge Coal-to-Energy Works #5
+# Ironbridge Timber-to-Lumber Works #4
 
 - Entity: `company_0138`
-- Kind: company (generator), town: Ironbridge, sector: Energy
-- Source: ent_ironbridge_energy_5, formed day 62, status: operating
+- Kind: company (construction), town: Ironbridge, sector: Timber
+- Source: ent_ironbridge_lumber_4, formed day 65, status: operating
 - Cash start: $0.00

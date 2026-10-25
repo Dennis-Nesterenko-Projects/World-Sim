@@ -1,6 +1,6 @@
-# Harrowfield Lumber+Metal-to-Housing Material Works #1
+# Lakeside Sewage Utility
 
 - Entity: `company_0072`
-- Kind: company (construction), town: Harrowfield, sector: Construction
-- Source: ent_harrowfield_housing_material_1, formed day 51, status: operating
+- Kind: company (utility_sewage), town: Lakeside, sector: utilities
+- Source: , formed day 50, status: operating
 - Cash start: $0.00

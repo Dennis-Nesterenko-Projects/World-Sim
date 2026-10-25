@@ -1,6 +1,6 @@
-# Health Services — Ironbridge — Clinic Shortage
+# Repair Services — Ironbridge — Repair Shortage
 
 - Entity: `company_0052`
-- Kind: company (service), town: Ironbridge, sector: health_services
-- Source: svc_012, formed day 44, status: distressed
+- Kind: company (service), town: Ironbridge, sector: repair_services
+- Source: svc_011, formed day 43, status: operating
 - Cash start: $0.00

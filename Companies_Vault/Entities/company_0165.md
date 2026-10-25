@@ -1,6 +1,6 @@
-# Ironbridge Lumber-to-Furniture Works #1
+# Harrowfield Timber-to-Lumber Works #7
 
 - Entity: `company_0165`
-- Kind: company (construction), town: Ironbridge, sector: Furniture
-- Source: ent_ironbridge_furniture_1, formed day 64, status: operating
+- Kind: company (construction), town: Harrowfield, sector: Timber
+- Source: ent_harrowfield_lumber_7, formed day 72, status: operating
 - Cash start: $0.00

@@ -19,12 +19,19 @@ EMERGENCE (not day 0)
   half to the exchange town government as revenue).  All fees
   are reconciled to the exchange / government accounts.
 
-LISTING
--------
-A company/corporation may list only when: cash >= $1,000,
-cumulative profit >= $500, workforce >= 10, and it is not in
-distress or closed.  (Corporations list as a whole; their member
-companies do not list separately while in the corporation.)
+LISTING (US-law distinction)
+----------------------------
+Corporations are the normal listing entities: a corporation
+lists as a whole when it meets cash >= $1,000, cumulative member
+profit >= $500, member workforce >= 10, and at least one member
+operating.  A standalone company must INCORPORATE before it can
+list (see CompaniesWorld._incorporate_company): it is not
+listed directly, and no exception is used in this build.  A
+corporation's member companies do not list separately while in
+the corporation.  (The low-level _list() helper still lists a
+company when called directly in tests; the policy that only
+corporations list is enforced in _step_exchange, which is the
+only path that lists in a run.)
 Listing issues 1,000 shares.  Initial price = clamp(
 (cash + cumulative profit) / 1,000, $1, $100) -- from earnings
 and cash, not a fixed price.  The issuer initially holds all
@@ -41,14 +48,18 @@ outstanding, where outstanding = issued - treasury.
 
 TRADING AND PRICE DISCOVERY
 ---------------------------
-Traders in THIS build are cash-holding entities only: other
-companies/corporations, banks, and governments (where documented:
-the exchange town government may buy, as a public investor, up
-to $500 per listing).  There are NO household retail investors:
-there are no household budgets/savings yet (stated in the
-services/courts caveats), so pops do not buy shares individually.
-That limitation is stated plainly in the run summary; an
-aggregate elite pool is NOT invented as a substitute.
+Traders in THIS build are cash-holding entities plus pop
+investor wealth pools: other companies/corporations, banks,
+governments (where documented: the exchange town government may
+buy, as a public investor, up to $500 per listing), and pop
+wealth pools (PopWealthPool: one aggregate pool per town per
+class tier, with its own reconciled cash account, labelled as
+an aggregate proxy in every report -- NOT individual household
+accounts, which come in the next milestone with household
+budgets and families).  Pops do NOT buy shares individually in
+this build; they invest only through their town/tier aggregate
+pool, and pop holdings are reported separately from company and
+bank holdings.
 Each day, for each listing, up to 2 trades are attempted:
 a buyer is chosen deterministically (by day and listing, from
 eligible traders with cash), a seller is a current holder other
@@ -137,6 +148,38 @@ class Exchange:
     fees_total: float = 0.0
 
 
+@dataclass
+class PopWealthPool:
+    """A pop investor wealth pool: an AGGREGATE proxy, NOT
+    individual household accounts.
+
+    Because pops have wealth they can spend, they should be able
+    to invest -- but household budgets do not exist yet (next
+    milestone, with families/dynasties), so there are no
+    individual household savings accounts to draw from.  Each
+    pool is therefore one town's wealth aggregate for one class
+    tier, with its own reconciled cash account, clearly labelled
+    as an aggregate proxy in every report.  Seeding: $2 per capita
+    in the town, split by the fallback tier mix (70% low / 29%
+    medium / 0.9% high / 0.1% elite, matching the courts-run
+    class shape), as a proxy for pre-existing household savings
+    that sits outside the tracked cash system before this layer
+    (the same justification as service revenue, which is also
+    paid by customers whose income is outside the tracked cash
+    system until household budgets exist).  After seeding, every
+    movement is a real cash transfer: pool cash falls on buys
+    (plus fee), rises on sells and dividends, and never goes
+    negative (trades check cash first).  Individual household /
+    family investing comes in the next milestone with budgets
+    and families; this pool must not be presented as that.
+    """
+    town: str
+    tier: str
+    cash: float = 0.0
+    cash_start: float = 0.0
+    seeded_day: int = 0
+
+
 class ExchangeWorld:
     """CompaniesWorld plus an emergent stock exchange."""
 
@@ -172,6 +215,40 @@ class ExchangeWorld:
         self._prev_fines: Dict[str, float] = {}
         self._profit_day: Dict[str, float] = {}
         self._fines_day: Dict[str, bool] = {}
+        # Pop investor wealth pools (aggregate proxy, see
+        # PopWealthPool): one per town per class tier.
+        self.pop_pools: List[PopWealthPool] = self._seed_pop_pools()
+
+    def _seed_pop_pools(self) -> List[PopWealthPool]:
+        from vespera.services import TOWN_POPULATION
+        pools: List[PopWealthPool] = []
+        mix = {"low": 0.70, "medium": 0.29, "high": 0.009, "elite": 0.001}
+        for town, pop in TOWN_POPULATION.items():
+            for tier, share in mix.items():
+                cash = pop * 2.0 * share
+                pools.append(PopWealthPool(town=town, tier=tier,
+                                           cash=cash, cash_start=cash))
+        return pools
+
+    def _pop_pool(self, key: str) -> Optional[PopWealthPool]:
+        # key format: "POP:<town>:<tier>"
+        parts = key.split(":")
+        if len(parts) != 3:
+            return None
+        for pool in self.pop_pools:
+            if pool.town == parts[1] and pool.tier == parts[2]:
+                return pool
+        return None
+
+    def pop_holdings(self) -> Dict[str, Dict[str, int]]:
+        """Pop investor holdings, separately from company/bank
+        holdings: ticker -> pop pool key -> shares."""
+        out: Dict[str, Dict[str, int]] = {}
+        for ticker, held in self.holdings.items():
+            pop = {k: v for k, v in held.items() if k.startswith("POP:")}
+            if pop:
+                out[ticker] = pop
+        return out
 
     # -- passthroughs -------------------------------------------------
     @property
@@ -238,10 +315,14 @@ class ExchangeWorld:
         return [l for l in self.listings if l.status == "listed"]
 
     def eligible(self, comp: Company) -> bool:
-        """Listing eligibility for a standalone company: size,
-        profitability, workforce, and not in a corporation (a
-        corporation's members do not list separately; the
-        corporation itself lists via eligible_corporation())."""
+        """Incorporation eligibility for a standalone company:
+        size, profitability, workforce, and not in a corporation.
+        Meeting this means the company can incorporate (and the
+        resulting corporation can then list); it does NOT mean
+        the standalone company itself lists -- see the listing
+        policy in _step_exchange.  A corporation's members do
+        not list separately; the corporation itself lists via
+        eligible_corporation()."""
         return (comp.status == "operating" and comp.cash >= 1000.0
                 and comp.profit_total >= 500.0 and comp.workforce >= 10
                 and comp.corporation_id == "")
@@ -256,12 +337,26 @@ class ExchangeWorld:
                    for m in corp.member_ids
                    if m in self.registry.companies)
 
+    def _corp_consolidated_cash(self, corp) -> float:
+        """Consolidated corporation cash: the corporation's own
+        cash plus its members' cash.  A corporation is a
+        consolidated entity, so listing eligibility and initial
+        price use the consolidated figure, not the corporation's
+        own cash alone (which is only the 10%-of-excess member
+        transfer at formation, typically a few hundred dollars,
+        and would make almost no corporation listable)."""
+        return corp.cash + sum(
+            self.registry.companies[m].cash
+            for m in corp.member_ids if m in self.registry.companies)
+
     def eligible_corporation(self, corp) -> bool:
-        """Listing eligibility for a corporation as a whole."""
+        """Listing eligibility for a corporation as a whole,
+        on consolidated cash / profit / workforce."""
         members_operating = any(
             self.registry.companies[m].status == "operating"
             for m in corp.member_ids if m in self.registry.companies)
-        return (members_operating and corp.cash >= 1000.0
+        return (members_operating
+                and self._corp_consolidated_cash(corp) >= 1000.0
                 and self._corp_profit(corp) >= 500.0
                 and self._corp_workforce(corp) >= 10)
 
@@ -269,15 +364,34 @@ class ExchangeWorld:
     def _entity_cash(self, listing: Listing) -> float:
         if listing.is_corporation:
             corp = self.registry.corporations.get(listing.company_id)
-            return corp.cash if corp is not None else 0.0
+            return (self._corp_consolidated_cash(corp)
+                    if corp is not None else 0.0)
         comp = self.registry.companies.get(listing.company_id)
         return comp.cash if comp is not None else 0.0
 
     def _entity_add_cash(self, listing: Listing, amount: float) -> None:
         if listing.is_corporation:
             corp = self.registry.corporations.get(listing.company_id)
-            if corp is not None:
+            if corp is None:
+                return
+            if amount >= 0:
                 corp.cash += amount
+            else:
+                # Dividend payment: from corporation cash first,
+                # then member cash, so no single account goes
+                # negative on its own.
+                remaining = -amount
+                take = min(remaining, max(0.0, corp.cash))
+                corp.cash -= take
+                remaining -= take
+                for mid in corp.member_ids:
+                    if remaining <= 0:
+                        break
+                    m = self.registry.companies.get(mid)
+                    if m is not None and m.cash > 0:
+                        t = min(remaining, m.cash)
+                        m.cash -= t
+                        remaining -= t
         else:
             comp = self.registry.companies.get(listing.company_id)
             if comp is not None:
@@ -330,8 +444,10 @@ class ExchangeWorld:
             return None
         profit = self._corp_profit(entity) if is_corp else entity.profit_total
         workforce = self._corp_workforce(entity) if is_corp else entity.workforce
+        cash_for_price = (self._corp_consolidated_cash(entity)
+                          if is_corp else entity.cash)
         self._listing_counter += 1
-        price = min(100.0, max(1.0, (entity.cash + profit) / 1000.0))
+        price = min(100.0, max(1.0, (cash_for_price + profit) / 1000.0))
         ticker = self._ticker_for(entity)
         listing = Listing(
             entity_id=f"listing_{self._listing_counter:04d}",
@@ -343,9 +459,25 @@ class ExchangeWorld:
         # Issuer holds all shares as treasury at listing.
         self.holdings[ticker] = {f"TREASURY:{entity.entity_id}": 1000}
         # Listing fee: $100 to the exchange (or to the town gov
-        # before the exchange operates).
+        # before the exchange operates).  For a corporation, the
+        # fee is paid from corporation cash first, then from
+        # member cash if corporation cash is short, so the fee
+        # never drives corporation cash negative on its own.
         fee = 100.0
-        entity.cash -= fee
+        if is_corp:
+            from_corp = min(fee, max(0.0, entity.cash))
+            entity.cash -= from_corp
+            remaining = fee - from_corp
+            for mid in entity.member_ids:
+                if remaining <= 0:
+                    break
+                m = self.registry.companies.get(mid)
+                if m is not None and m.cash > 0:
+                    take = min(remaining, m.cash)
+                    m.cash -= take
+                    remaining -= take
+        else:
+            entity.cash -= fee
         if self.exchange is not None and self.exchange.status == "operating":
             self.exchange.cash += fee
             self.exchange.fees_total += fee
@@ -378,7 +510,12 @@ class ExchangeWorld:
         value = shares * listing.price
         fee = 0.01 * value
         # Buyer pays.
-        if buyer_id.startswith("CORP:"):
+        if buyer_id.startswith("POP:"):
+            pool = self._pop_pool(buyer_id)
+            if pool is None or pool.cash < value + fee:
+                return None
+            pool.cash -= value + fee
+        elif buyer_id.startswith("CORP:"):
             corp = self.registry.corporations.get(buyer_id[5:])
             if corp is None or corp.cash < value + fee:
                 return None
@@ -405,6 +542,10 @@ class ExchangeWorld:
             # Treasury proceeds go to the listed entity itself:
             # a company, or a corporation for a corp listing.
             self._entity_add_cash(listing, value)
+        elif seller_key.startswith("POP:"):
+            pool = self._pop_pool(seller_key)
+            if pool is not None:
+                pool.cash += value
         elif seller_key.startswith("CORP:"):
             corp = self.registry.corporations.get(seller_key[5:])
             if corp is not None:
@@ -481,6 +622,10 @@ class ExchangeWorld:
             for inst in self.inst.institutions:
                 if inst.status == "operating" and inst.cash > listing.price * 10:
                     buyers.append((f"BANK:{inst.entity_id}", inst.name))
+            for pool in self.pop_pools:
+                if pool.cash > listing.price * 10:
+                    buyers.append((f"POP:{pool.town}:{pool.tier}",
+                                   f"Pop wealth pool — {pool.town} ({pool.tier})"))
             if not buyers:
                 continue
             idx = (self.day + self.listings.index(listing)) % len(buyers)
@@ -491,6 +636,8 @@ class ExchangeWorld:
             seller_key, seller_shares = sellers[0]
             if seller_key.startswith("TREASURY:"):
                 seller_name = entity_name + " (treasury)"
+            elif seller_key.startswith("POP:"):
+                seller_name = f"Pop wealth pool — {seller_key[4:]}"
             elif seller_key.startswith("CORP:"):
                 seller_name = self.registry.corporations[seller_key[5:]].name
             elif seller_key.startswith("BANK:"):
@@ -545,7 +692,11 @@ class ExchangeWorld:
                 if holder.startswith("TREASURY:") or shares <= 0:
                     continue
                 amt = per_share * shares
-                if holder.startswith("CORP:"):
+                if holder.startswith("POP:"):
+                    pool = self._pop_pool(holder)
+                    if pool is not None:
+                        pool.cash += amt
+                elif holder.startswith("CORP:"):
                     corp = self.registry.corporations.get(holder[5:])
                     if corp is not None:
                         corp.cash += amt
@@ -641,12 +792,20 @@ class ExchangeWorld:
         if self.exchange is None:
             if len(eligible) + len(eligible_corps) >= 5 and corps >= 1 and ops >= 20:
                 self.proto_trading_days += 1
-        # List eligible entities even before the formal exchange
-        # operates (proto listings, traded in proto rounds below).
+        # LISTING POLICY (US-law distinction): only corporations
+        # list in a run.  An eligible standalone company is
+        # INCORPORATED first (via CompaniesWorld._incorporate_
+        # company, up to 2 per day), and the resulting corporation
+        # is listed the same day if it meets corporation
+        # eligibility.  Standalone companies are never listed
+        # directly by this step, and no exception is used.
+        # Corporations formed by merger list directly.
         for comp in eligible:
             if not any(l.company_id == comp.entity_id and l.status == "listed"
                        for l in self.listings):
-                self._list(comp)
+                corp = self.comp._incorporate_company(comp)
+                if corp is not None and self.eligible_corporation(corp):
+                    self._list_corp(corp)
         for corp in eligible_corps:
             if not any(l.company_id == corp.entity_id and l.status == "listed"
                        for l in self.listings):
@@ -751,6 +910,17 @@ class ExchangeWorld:
                           f"since day {self.exchange.formed_day}, staff "
                           f"{self.exchange.staff:.0f}, fees "
                           f"${self.exchange.fees_total:,.2f}")
+        for pool in self.pop_pools:
+            if pool.cash < -1e-9:
+                gaps.append(f"pop pool {pool.town}/{pool.tier} negative cash")
+            else:
+                checks.append(f"pop pool {pool.town}/{pool.tier}: "
+                              f"cash ${pool.cash:,.2f} (seeded "
+                              f"${pool.cash_start:,.2f}, aggregate proxy)")
+        for listing in self.listings:
+            if listing.status == "listed" and not listing.is_corporation:
+                gaps.append(f"{listing.ticker}: standalone company listed "
+                            f"without incorporation (policy violation)")
         passed, cchecks, cgaps = self.comp.validate()
         checks.extend(cchecks)
         gaps.extend(cgaps)

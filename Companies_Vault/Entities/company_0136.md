@@ -1,6 +1,6 @@
-# Meals — Harrowfield — Meal Shortage
+# Ironbridge Lumber+Metal-to-Housing Material Works #5
 
 - Entity: `company_0136`
-- Kind: company (service), town: Harrowfield, sector: meals_out
-- Source: svc_026, formed day 61, status: operating
+- Kind: company (construction), town: Ironbridge, sector: Construction
+- Source: ent_ironbridge_housing_material_5, formed day 65, status: operating
 - Cash start: $0.00

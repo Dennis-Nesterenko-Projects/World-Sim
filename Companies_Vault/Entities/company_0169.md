@@ -1,6 +1,6 @@
-# Meals — Lakeside — Meal Shortage
+# Harrowfield Timber-to-Lumber Works #8
 
 - Entity: `company_0169`
-- Kind: company (service), town: Lakeside, sector: meals_out
-- Source: svc_029, formed day 64, status: operating
+- Kind: company (construction), town: Harrowfield, sector: Timber
+- Source: ent_harrowfield_lumber_8, formed day 72, status: operating
 - Cash start: $0.00

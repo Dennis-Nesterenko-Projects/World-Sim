@@ -1,6 +1,6 @@
-# Repair Services — Ironbridge — Repair Shortage
+# Ironbridge -to-Energy Works #2
 
 - Entity: `company_0050`
-- Kind: company (service), town: Ironbridge, sector: repair_services
-- Source: svc_011, formed day 43, status: operating
+- Kind: company (generator), town: Ironbridge, sector: Energy
+- Source: ent_ironbridge_energy_2, formed day 43, status: operating
 - Cash start: $0.00

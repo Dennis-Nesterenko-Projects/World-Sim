@@ -1,6 +1,6 @@
-# Harrowfield Water Utility
+# Harrowfield Metal-to-Tools Works #3
 
 - Entity: `company_0091`
-- Kind: company (utility_water), town: Harrowfield, sector: utilities
-- Source: , formed day 55, status: operating
+- Kind: company (construction), town: Harrowfield, sector: Tools
+- Source: ent_harrowfield_tools_3, formed day 55, status: operating
 - Cash start: $0.00

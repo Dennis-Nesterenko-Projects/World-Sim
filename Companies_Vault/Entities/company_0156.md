@@ -1,6 +1,6 @@
-# Ironbridge Fibre-to-Cloth Works #2
+# Ironbridge Coal-to-Energy Works #7
 
 - Entity: `company_0156`
-- Kind: company (construction), town: Ironbridge, sector: Textiles
-- Source: ent_ironbridge_cloth_2, formed day 63, status: operating
+- Kind: company (generator), town: Ironbridge, sector: Energy
+- Source: ent_ironbridge_energy_7, formed day 71, status: operating
 - Cash start: $0.00

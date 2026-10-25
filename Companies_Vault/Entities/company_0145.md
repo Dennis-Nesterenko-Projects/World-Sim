@@ -1,6 +1,6 @@
-# Ironbridge Herbs-to-Medicine Works #1
+# Health Services — Ironbridge — Clinic Shortage
 
 - Entity: `company_0145`
-- Kind: company (construction), town: Ironbridge, sector: Health
-- Source: ent_ironbridge_medicine_1, formed day 62, status: operating
+- Kind: company (service), town: Ironbridge, sector: health_services
+- Source: svc_031, formed day 66, status: distressed
 - Cash start: $0.00

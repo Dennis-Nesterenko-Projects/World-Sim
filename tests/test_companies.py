@@ -2,24 +2,38 @@
 
 from vespera.companies import (
     Company, CompanyRegistry, CompaniesWorld, bracket_tax,
+    corporate_tax, personal_daily_tax_per_worker,
     personal_tax_rate_for_town, DISTRESS_GRACE_DAYS,
 )
 
 
-def test_bracket_tax_bands():
+def test_personal_bracket_tax_bands():
+    # Simplified US-inspired graduated schedule: 10% to $1,000,
+    # 12% to $3,000, 22% to $10,000, 24% above.
     assert bracket_tax(0) == 0.0
-    assert bracket_tax(500) == 25.0
-    assert bracket_tax(2000) == 25.0 + 150.0
-    assert bracket_tax(5000) == 25.0 + 150.0 + 450.0
-    assert bracket_tax(6000) == 25.0 + 150.0 + 450.0 + 200.0
+    assert bracket_tax(1000) == 100.0
+    assert bracket_tax(3000) == 100.0 + 240.0
+    assert bracket_tax(10000) == 100.0 + 240.0 + 1540.0
+    assert bracket_tax(11000) == 100.0 + 240.0 + 1540.0 + 240.0
+
+
+def test_corporate_tax_flat():
+    # US federal corporate tax is flat 21%, not graduated.
+    assert corporate_tax(0) == 0.0
+    assert corporate_tax(10000) == 2100.0
 
 
 def test_personal_tax_rate_tier_mix():
-    # Low tier exempt, so a town of only low-tier workers pays 0.
-    assert personal_tax_rate_for_town({"low": 100.0}) == 0.0
-    # Half medium (5%) -> weighted rate 2.5%.
-    assert abs(personal_tax_rate_for_town(
-        {"low": 50.0, "medium": 50.0}) - 0.025) < 1e-9
+    # Low tier: $2/day income, 10% bracket -> effective 10%.
+    assert abs(personal_tax_rate_for_town({"low": 100.0}) - 0.10) < 1e-9
+    # Half low (10%) + half medium (~10.63%) -> ~10.32%.
+    rate = personal_tax_rate_for_town({"low": 50.0, "medium": 50.0})
+    assert abs(rate - (0.10 + bracket_tax(1460) / 1460) / 2) < 1e-9
+    # Daily tax per worker rises with tier income (graduated).
+    assert (personal_daily_tax_per_worker("low")
+            < personal_daily_tax_per_worker("medium")
+            < personal_daily_tax_per_worker("high")
+            < personal_daily_tax_per_worker("elite"))
 
 
 def test_registry_party_mapping():
@@ -120,12 +134,13 @@ def test_tax_capped_at_cash():
     comp = Company(entity_id="company_0001", name="Poor Works",
                    town="Ironbridge", kind="construction", cash=10.0,
                    profit_total=0.0, tax_paid_total=0.0)
-    # Profit of $10,000 would owe $1,625 in bracket tax, but the
-    # company only has $10 cash: it pays $10, the rest stays due.
+    # Profit of $10,000 would owe $2,100 in flat corporate tax
+    # (21%), but the company only has $10 cash: it pays $10,
+    # the rest stays due.
     w._levy_taxes(comp, 10000.0, 0.0, 0.0)
     assert comp.cash == 0.0
     assert comp.tax_paid_total == 10.0
-    assert comp.tax_paid_total < bracket_tax(10000.0)
+    assert comp.tax_paid_total < corporate_tax(10000.0)
 
 
 def test_bankruptcy_displaces_not_deletes():
@@ -219,3 +234,79 @@ def test_companies_run_short():
     # At least one waste hauler or utility is forming by day 20
     # in the standard run (formation thresholds are met early).
     assert len(w.waste_haulers) + len(w.utilities) > 0
+
+
+def test_incorporation_creates_corporation():
+    # US-law distinction: a standalone company meeting listing
+    # thresholds incorporates into a new corporation (board,
+    # limited liability, perpetual), rather than listing directly.
+    w = CompaniesWorld(seed=20261024)
+    comp = Company(entity_id="company_0001", name="Solo Works",
+                   town="Ironbridge", kind="construction",
+                   sector="Tools", cash=5000.0, profit_total=1000.0,
+                   workforce=20.0)
+    w.registry.add(comp)
+    corp = w._incorporate_company(comp)
+    assert corp is not None
+    assert comp.corporation_id == corp.entity_id
+    assert comp.legal_form == "incorporated"
+    assert corp.board == ["Solo Works"]
+    assert corp.limited_liability is True
+    assert corp.perpetual is True
+    assert corp.incorporated_day == w.day
+    # Member transfer: 10% of cash above $500.
+    assert corp.cash == 0.10 * (5000.0 - 500.0)
+    # Below thresholds: no incorporation.
+    small = Company(entity_id="company_0002", name="Tiny Works",
+                    town="Ironbridge", kind="construction",
+                    sector="Tools", cash=100.0, profit_total=0.0,
+                    workforce=5.0)
+    w.registry.add(small)
+    assert w._incorporate_company(small) is None
+
+
+def test_utility_privatisation_policy_not_corruption():
+    # Policy change via faction influence (NOT voting): high
+    # faction influence + low town trust converts a public
+    # utility to private, price x1.20.  No corruption mechanism
+    # is involved or asserted.
+    w = CompaniesWorld(seed=20261024)
+    from vespera.companies import Utility
+    comp = Company(entity_id="company_0001", name="Ironbridge Water Utility",
+                   town="Ironbridge", kind="utility_water",
+                   sector="utilities", cash=1000.0)
+    w.registry.add(comp)
+    util = Utility(company_id=comp.entity_id, kind="water",
+                   town="Ironbridge", status="operating")
+    w.utilities.append(util)
+    w.gov.factions["faction_industrial"]["influence"] = 0.90
+    auth = w.cw.authorities.get("Ironbridge")
+    if auth is not None:
+        auth.trust = 0.20
+    w._step_privatisation()
+    assert util.ownership == "private"
+    assert util.privatised_day == w.day
+    assert util.price_multiplier == 1.20
+    assert any("privatised" in e and "corruption NOT modelled" in e
+               for e in w.events)
+
+
+def test_company_budget_plan():
+    # Company budgets: a daily plan (revenue, wages, maintenance,
+    # tax, investment) is set from capacity/workforce, and is
+    # non-negative for operating companies after a run.
+    w = CompaniesWorld(seed=20261024)
+    w.run(20)
+    operating = [c for c in w.registry.companies.values()
+                 if c.status == "operating"]
+    assert operating
+    for comp in operating:
+        # Planned revenue may be negative for mines (cost centres
+        # with negative margins, subsidised from investment
+        # capital); wages and tax plans are never negative.
+        assert comp.budget_wages_day >= 0.0
+        assert comp.budget_tax_day >= 0.0
+    # At least one company has a positive planned revenue
+    # (e.g. a waste hauler billing $2/unit, or a service
+    # business billing at a positive price).
+    assert any(c.budget_revenue_day > 0.0 for c in operating)

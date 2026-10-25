@@ -1,6 +1,6 @@
-# Entertainment — Lakeside — Leisure Shortage
+# Harrowfield Fibre-to-Cloth Works #3
 
 - Entity: `company_0101`
-- Kind: company (service), town: Lakeside, sector: entertainment_leisure
-- Source: svc_020, formed day 56, status: operating
+- Kind: company (construction), town: Harrowfield, sector: Textiles
+- Source: ent_harrowfield_cloth_3, formed day 56, status: operating
 - Cash start: $0.00

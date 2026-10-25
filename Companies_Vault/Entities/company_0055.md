@@ -1,6 +1,6 @@
-# Meals — Ironbridge — Meal Shortage
+# Ironbridge Timber-to-Lumber Works #3
 
 - Entity: `company_0055`
-- Kind: company (service), town: Ironbridge, sector: meals_out
-- Source: svc_013, formed day 46, status: distressed
+- Kind: company (construction), town: Ironbridge, sector: Timber
+- Source: ent_ironbridge_lumber_3, formed day 45, status: operating
 - Cash start: $0.00

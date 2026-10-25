@@ -1,5 +1,5 @@
-# LAK-LAK
+# IRO-IRO6
 
 - Entity: `listing_0007`
-- Kind: listing, town: Lakeside, listed day 58, company
+- Kind: listing, town: Ironbridge, listed day 46, corporation
 - Shares issued: 1000

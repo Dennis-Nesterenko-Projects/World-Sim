@@ -1,6 +1,6 @@
-# Harrowfield Grain-to-Food Works #2
+# Harrowfield Sewage Utility
 
 - Entity: `company_0095`
-- Kind: company (construction), town: Harrowfield, sector: Food
-- Source: ent_harrowfield_food_2, formed day 56, status: operating
+- Kind: company (utility_sewage), town: Harrowfield, sector: utilities
+- Source: , formed day 55, status: operating
 - Cash start: $0.00

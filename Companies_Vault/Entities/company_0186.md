@@ -1,6 +1,6 @@
-# Lakeside Grain-to-Food Works #3
+# Lakeside Lumber-to-Furniture Works #1
 
 - Entity: `company_0186`
-- Kind: company (construction), town: Lakeside, sector: Food
-- Source: ent_lakeside_food_3, formed day 67, status: operating
+- Kind: company (construction), town: Lakeside, sector: Furniture
+- Source: ent_lakeside_furniture_1, formed day 74, status: operating
 - Cash start: $0.00
