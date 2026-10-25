@@ -50,13 +50,19 @@ expansion settlements):
   with attendance, donations, and a measured layer
   effect on grievance and trust (see below).
 * Emergence and change: organisations grow toward
-  capacity, split when they outgrow it (the daughter
-  gets its own premises at the parent's capacity, so
-  both halves sit at ~45% of capacity and do not
-  re-split immediately), merge when two small
-  organisations of the same kind in the same town
-  are both below 20% of capacity, and dissolve after
-  10 consecutive days of negative cash (distress).
+  capacity, split when they outgrow it (RULE CHANGE
+  2026-10-25, approved by Dennis as the most
+  human-faithful split rule: the split DIVIDES
+  capacity — parent and daughter each get HALF the
+  parent's previous capacity, because a splinter group
+  does not magically acquire a second full-size
+  premises — and both halves are then under a split
+  cooldown, because a schism is costly and a group
+  needs stabilisation time before another split is
+  conceivable), merge when two small organisations
+  of the same kind in the same town are both below
+  20% of capacity, and dissolve after 10 consecutive
+  days of negative cash (distress).
   Splits and merges are layer operations with exact
   cash/member accounting (split_out / merge_in fields,
   so the cash identity still holds); dissolutions in
@@ -163,6 +169,28 @@ EVENT_DONATION_PER_ATTENDEE = 0.10
 DISTRESS_GRACE_DAYS = 10
 SPLIT_MEMBER_MIN = 200.0
 SPLIT_CAPACITY_FRACTION = 0.90
+# RULE CHANGE 2026-10-25 (approved by Dennis): after a split,
+# neither half may split again for 90 days.  Human terms: a
+# schism divides people, premises, cash, and leaders, and the
+# resulting groups need time to stabilise — rebuild trust,
+# train leaders to the new (halved) target, and settle into
+# their premises — before another doctrinal break is
+# conceivable; real groups do not schism every few weeks.
+# Sim terms: halving capacity alone cannot prevent a
+# recursive re-split, because members and capacity both
+# halve, so the members/capacity ratio stays ~0.90, exactly
+# the split threshold — without a cooldown the same org
+# would split again on the next step (the bug the original
+# full-capacity daughter was papering over).  90 days is one
+# sim season (seasons are 90-day blocks of the 360-day year),
+# long enough to exceed the ~20-day regrowth time by several
+# times, short enough that splits still occur in a 75-day run
+# (first splits are by orgs that have never split, so the
+# cooldown does not gate them) and repeatedly over a year.
+# The daughter inherits the split day as its last-split day,
+# so a lineage cannot dodge the cooldown by splitting
+# through the daughter.
+SPLIT_COOLDOWN_DAYS = 90
 MERGE_CAPACITY_FRACTION = 0.20
 FORMATION_DEMAND_THRESHOLD = 20.0
 KINDS = ("religious", "cultural")
@@ -215,6 +243,10 @@ class Org:
     events_count: int = 0
     distress_days: int = 0
     split_from: Optional[str] = None
+    # Day of this org's most recent split (as parent or as
+    # daughter); None if it has never split.  Enforces
+    # SPLIT_COOLDOWN_DAYS.  New formations start at None.
+    last_split_day: Optional[int] = None
 
     def leader_ratio(self) -> float:
         if self.leaders_target <= 0:
@@ -691,34 +723,52 @@ class ReligionWorld:
             return None
         if org.members < SPLIT_CAPACITY_FRACTION * org.capacity:
             return None
-        # A split founds a daughter organisation with its OWN
-        # premises at the parent's capacity, so both halves sit
-        # at ~45% of capacity afterwards.  Halving capacity as
-        # well would leave the member/capacity ratio unchanged
-        # (0.90) and make the same organisation split again on
-        # the next step, recursively — that bug produced 30
-        # splits in the first run and is fixed here.
+        # Split cooldown (rule change 2026-10-25): neither half
+        # may split again until SPLIT_COOLDOWN_DAYS have passed
+        # since the last split.  Without this, halving capacity
+        # below would leave the member/capacity ratio unchanged
+        # (~0.90, the split threshold) and the same org would
+        # split again on the next step, recursively.
+        if (org.last_split_day is not None
+                and self.day - org.last_split_day < SPLIT_COOLDOWN_DAYS):
+            return None
+        # RULE CHANGE 2026-10-25: a split DIVIDES capacity.
+        # The daughter does NOT get a second full-size
+        # premises for free; parent and daughter each keep
+        # half the parent's previous capacity, and each
+        # leader target is recomputed from its new capacity
+        # (capacity/100).  Members, cash, and leaders are
+        # halved exactly as before, so those running totals
+        # are unchanged by a split (both halves stay
+        # operating and sum to their pre-split values);
+        # capacity itself is not a running total, so no
+        # totals bookkeeping is needed for the capacity
+        # change, only the operating count gaining the
+        # daughter below.  Halving leaders and halving the
+        # leaders target together keeps the leader ratio
+        # (and hence leader effectiveness) continuous.
         half_members = org.members / 2.0
         half_cash = org.cash / 2.0
         half_leaders = org.leaders_trained / 2.0
-        # Running totals are unchanged by a split (both halves
-        # stay operating: members, leaders, and cash each sum
-        # to their pre-split values), except the operating
-        # count, which gains the daughter below.
+        half_capacity = org.capacity / 2.0
         org.members = half_members
         org.cash = half_cash
         org.split_out_total += half_cash
         org.leaders_trained = half_leaders
+        org.capacity = float(half_capacity)
+        org.leaders_target = max(1.0, half_capacity / 100.0)
+        org.last_split_day = self.day
         new = Org(
             org_id=self._next_id("org"), town=org.town, kind=org.kind,
-            capacity=float(org.capacity), status="operating",
+            capacity=float(half_capacity), status="operating",
             formed_day=self.day, operating_day=self.day,
             premises_days_remaining=0, members=float(half_members),
             members_cum=float(half_members),
             leaders_trained=float(half_leaders),
-            leaders_target=max(1.0, org.capacity / 100.0),
+            leaders_target=max(1.0, half_capacity / 100.0),
             cash=float(half_cash), seed=float(half_cash),
-            split_from=org.org_id)
+            split_from=org.org_id,
+            last_split_day=self.day)
         self.orgs[new.org_id] = new
         self._register_active(new)
         self._operating_by_kind[new.kind] = (

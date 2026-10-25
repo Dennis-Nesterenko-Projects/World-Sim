@@ -102,6 +102,8 @@ def test_sync_after_direct_insertion():
     assert world.totals()["splits"] == 1.0
     # Split halves sum to the pre-split members; totals unchanged.
     assert world.totals()["members_total"] == 390.0
+    # RULE CHANGE 2026-10-25: capacity is halved for both halves.
+    assert org.capacity == 200.0 and new.capacity == 200.0
 
 
 def test_closed_and_merged_orgs_stay_retrievable():
@@ -123,26 +125,34 @@ def test_closed_and_merged_orgs_stay_retrievable():
     assert world.totals()["members_total"] == 70.0
 
 
-def test_75_day_baselines_unchanged():
+def test_75_day_baselines_after_split_rule_change():
+    # RULE CHANGE 2026-10-25 (supersedes the performance-fix
+    # baselines in this test's original form): the numbers
+    # below are the NEW split-rule baselines — 14 operating
+    # (8 formations + 6 splits), not 26 / 18 splits.  This is
+    # a rule change, not a regression: halving capacity on
+    # split conserves total capacity per lineage instead of
+    # duplicating it, so memberships no longer grow past the
+    # towns' formation capacities.
     world = ReligionWorld(seed=20261024)
     world.run(75)
     t = world.totals()
-    assert t["orgs_formed"] == 26.0
-    assert t["orgs_operating"] == 26.0
+    assert t["orgs_formed"] == 14.0
+    assert t["orgs_operating"] == 14.0
     assert t["orgs_closed"] == 0.0
     assert t["orgs_merged"] == 0.0
-    assert t["splits"] == 18.0
+    assert t["splits"] == 6.0
     assert t["merges"] == 0.0
     assert t["dissolutions"] == 0.0
-    assert t["religious_operating"] == 13.0
-    assert t["cultural_operating"] == 13.0
-    assert abs(t["religious_members"] - 8891.24) < 0.01
-    assert abs(t["cultural_members"] - 7108.73) < 0.01
-    assert abs(t["members_total"] - 15999.97) < 0.01
-    assert t["leaders_total"] == 183.0
-    assert t["events_total"] == 67.0
-    assert t["religious_events"] == 33.0
-    assert t["cultural_events"] == 34.0
+    assert t["religious_operating"] == 7.0
+    assert t["cultural_operating"] == 7.0
+    assert abs(t["religious_members"] - 2759.09) < 0.01
+    assert abs(t["cultural_members"] - 2208.84) < 0.01
+    assert abs(t["members_total"] - 4967.93) < 0.01
+    assert t["leaders_total"] == 49.0
+    assert t["events_total"] == 50.0
+    assert t["religious_events"] == 25.0
+    assert t["cultural_events"] == 25.0
     # Northfield's honest zero is locked in: demand ~19.1, just
     # under the unchanged threshold 20 — no threshold was tuned.
     assert not any(o.town == "Northfield County New Town 2"

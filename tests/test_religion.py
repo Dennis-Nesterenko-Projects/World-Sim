@@ -41,11 +41,17 @@ def test_growth_split_exact_accounting():
     new = world._split_org(org)
     assert new is not None
     assert org.members == 195.0 and new.members == 195.0
-    # Both halves keep the parent's capacity (daughter gets its
-    # own premises), so neither re-splits immediately.
-    assert org.capacity == 400.0 and new.capacity == 400.0
-    assert org.members / org.capacity < 0.90
-    assert new.members / new.capacity < 0.90
+    # RULE CHANGE 2026-10-25: a split DIVIDES capacity. Both
+    # halves get half the parent's previous capacity (200),
+    # so the member/capacity ratio stays 0.975 — above the
+    # 0.90 split threshold — and only the 90-day split
+    # cooldown stops an immediate re-split.
+    assert org.capacity == 200.0 and new.capacity == 200.0
+    assert org.leaders_target == 2.0 and new.leaders_target == 2.0
+    assert org.leaders_trained == 2.0 and new.leaders_trained == 2.0
+    assert org.last_split_day == 0 and new.last_split_day == 0
+    assert world._split_org(org) is None
+    assert world._split_org(new) is None
     assert org.cash == 500.0 and new.cash == 500.0
     assert org.cash_identity_ok() and new.cash_identity_ok()
     assert world.totals()["splits"] == 1.0
