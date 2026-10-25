@@ -1,0 +1,104 @@
+# Timeline
+
+- Day 1: ops 0, capital $8,908, academia stage 0, settlements operating 0, settlement pop 0, migrants 0, link pax delivered 0
+- Day 2: ops 0, capital $8,908, academia stage 0, settlements operating 0, settlement pop 0, migrants 0, link pax delivered 0
+- Day 3: ops 0, capital $8,604, academia stage 0, settlements operating 0, settlement pop 0, migrants 0, link pax delivered 0
+- Day 4: ops 0, capital $7,617, academia stage 0, settlements operating 0, settlement pop 0, migrants 0, link pax delivered 0
+- Day 5: ops 1, capital $6,529, academia stage 0, settlements operating 0, settlement pop 0, migrants 0, link pax delivered 0
+- Day 6: ops 1, capital $6,828, academia stage 0, settlements operating 0, settlement pop 0, migrants 0, link pax delivered 0
+- Day 7: ops 1, capital $6,861, academia stage 0, settlements operating 0, settlement pop 0, migrants 0, link pax delivered 0
+- Day 8: ops 1, capital $6,861, academia stage 0, settlements operating 0, settlement pop 0, migrants 0, link pax delivered 0
+- Day 9: ops 1, capital $5,581, academia stage 0, settlements operating 0, settlement pop 0, migrants 0, link pax delivered 0
+- Day 10: ops 1, capital $5,438, academia stage 0, settlements operating 0, settlement pop 0, migrants 0, link pax delivered 0
+- Day 11: ops 1, capital $5,764, academia stage 0, settlements operating 0, settlement pop 0, migrants 0, link pax delivered 0
+- Day 12: ops 2, capital $5,482, academia stage 0, settlements operating 0, settlement pop 0, migrants 0, link pax delivered 0
+- Day 13: ops 2, capital $5,205, academia stage 0, settlements operating 0, settlement pop 0, migrants 0, link pax delivered 0
+- Day 14: ops 2, capital $5,110, academia stage 0, settlements operating 0, settlement pop 0, migrants 0, link pax delivered 0
+- Day 15: ops 5, capital $4,870, academia stage 0, settlements operating 0, settlement pop 0, migrants 0, link pax delivered 0
+- Day 16: ops 6, capital $4,652, academia stage 0, settlements operating 0, settlement pop 0, migrants 0, link pax delivered 0
+- Day 17: ops 7, capital $4,069, academia stage 0, settlements operating 0, settlement pop 0, migrants 0, link pax delivered 0
+- Day 18: ops 7, capital $4,794, academia stage 0, settlements operating 1, settlement pop 412, migrants 412, link pax delivered 0
+- Day 19: ops 7, capital $4,717, academia stage 0, settlements operating 1, settlement pop 424, migrants 424, link pax delivered 0
+- Day 20: ops 7, capital $5,421, academia stage 0, settlements operating 1, settlement pop 436, migrants 436, link pax delivered 17
+- Day 21: ops 7, capital $5,412, academia stage 0, settlements operating 1, settlement pop 448, migrants 448, link pax delivered 35
+- Day 22: ops 7, capital $5,173, academia stage 0, settlements operating 1, settlement pop 460, migrants 460, link pax delivered 52
+- Day 23: ops 7, capital $4,978, academia stage 0, settlements operating 1, settlement pop 472, migrants 472, link pax delivered 70
+- Day 24: ops 8, capital $4,940, academia stage 0, settlements operating 1, settlement pop 484, migrants 484, link pax delivered 89
+- Day 25: ops 9, capital $6,909, academia stage 0, settlements operating 1, settlement pop 496, migrants 496, link pax delivered 107
+- Day 26: ops 10, capital $7,435, academia stage 1, settlements operating 1, settlement pop 508, migrants 508, link pax delivered 126
+- Day 27: ops 12, capital $8,771, academia stage 1, settlements operating 1, settlement pop 520, migrants 520, link pax delivered 145
+- Day 28: ops 13, capital $9,275, academia stage 1, settlements operating 1, settlement pop 532, migrants 532, link pax delivered 164
+- Day 29: ops 13, capital $9,583, academia stage 1, settlements operating 1, settlement pop 544, migrants 544, link pax delivered 183
+- Day 30: ops 13, capital $9,999, academia stage 1, settlements operating 1, settlement pop 556, migrants 556, link pax delivered 203
+- Day 31: ops 13, capital $10,687, academia stage 1, settlements operating 1, settlement pop 568, migrants 568, link pax delivered 223
+- Day 32: ops 14, capital $13,897, academia stage 1, settlements operating 1, settlement pop 580, migrants 580, link pax delivered 243
+- Day 33: ops 14, capital $15,701, academia stage 1, settlements operating 1, settlement pop 592, migrants 592, link pax delivered 263
+- Day 34: ops 15, capital $17,108, academia stage 1, settlements operating 1, settlement pop 604, migrants 604, link pax delivered 284
+- Day 35: ops 15, capital $18,143, academia stage 1, settlements operating 1, settlement pop 616, migrants 616, link pax delivered 305
+- Day 36: ops 15, capital $19,196, academia stage 1, settlements operating 2, settlement pop 1040, migrants 1040, link pax delivered 326
+- Day 37: ops 15, capital $19,910, academia stage 1, settlements operating 2, settlement pop 1064, migrants 1064, link pax delivered 353
+- Day 38: ops 15, capital $21,268, academia stage 1, settlements operating 2, settlement pop 1088, migrants 1088, link pax delivered 392
+- Day 39: ops 15, capital $25,397, academia stage 1, settlements operating 2, settlement pop 1112, migrants 1112, link pax delivered 431
+- Day 40: ops 18, capital $26,955, academia stage 1, settlements operating 2, settlement pop 1136, migrants 1136, link pax delivered 471
+- Day 41: ops 19, capital $27,866, academia stage 1, settlements operating 2, settlement pop 1160, migrants 1160, link pax delivered 511
+- Day 42: ops 19, capital $28,073, academia stage 1, settlements operating 2, settlement pop 1184, migrants 1184, link pax delivered 552
+- Day 43: ops 21, capital $27,982, academia stage 1, settlements operating 2, settlement pop 1208, migrants 1208, link pax delivered 593
+- Day 44: ops 22, capital $27,975, academia stage 2, settlements operating 2, settlement pop 1232, migrants 1232, link pax delivered 635
+- Day 45: ops 22, capital $28,754, academia stage 2, settlements operating 2, settlement pop 1256, migrants 1256, link pax delivered 677
+- Day 46: ops 23, capital $32,368, academia stage 2, settlements operating 2, settlement pop 1280, migrants 1280, link pax delivered 720
+- Day 47: ops 27, capital $33,287, academia stage 2, settlements operating 2, settlement pop 1304, migrants 1304, link pax delivered 763
+- Day 48: ops 29, capital $34,015, academia stage 2, settlements operating 2, settlement pop 1328, migrants 1328, link pax delivered 807
+- Day 49: ops 30, capital $33,810, academia stage 2, settlements operating 2, settlement pop 1352, migrants 1352, link pax delivered 851
+- Day 50: ops 31, capital $33,256, academia stage 2, settlements operating 2, settlement pop 1376, migrants 1376, link pax delivered 896
+- Day 51: ops 36, capital $33,224, academia stage 2, settlements operating 2, settlement pop 1400, migrants 1400, link pax delivered 941
+- Day 52: ops 36, capital $32,945, academia stage 2, settlements operating 2, settlement pop 1424, migrants 1424, link pax delivered 986
+- Day 53: ops 26, capital $34,986, academia stage 3, settlements operating 2, settlement pop 1448, migrants 1448, link pax delivered 1032
+- Day 54: ops 27, capital $37,120, academia stage 3, settlements operating 2, settlement pop 1472, migrants 1472, link pax delivered 1079
+- Day 55: ops 30, capital $37,909, academia stage 3, settlements operating 2, settlement pop 1496, migrants 1496, link pax delivered 1126
+- Day 56: ops 33, capital $37,679, academia stage 3, settlements operating 2, settlement pop 1520, migrants 1520, link pax delivered 1174
+- Day 57: ops 38, capital $37,636, academia stage 3, settlements operating 2, settlement pop 1544, migrants 1544, link pax delivered 1222
+- Day 58: ops 41, capital $36,097, academia stage 3, settlements operating 2, settlement pop 1568, migrants 1568, link pax delivered 1270
+- Day 59: ops 46, capital $35,738, academia stage 3, settlements operating 2, settlement pop 1592, migrants 1592, link pax delivered 1319
+- Day 60: ops 51, capital $37,097, academia stage 3, settlements operating 2, settlement pop 1616, migrants 1616, link pax delivered 1368
+- Day 61: ops 57, capital $36,295, academia stage 3, settlements operating 2, settlement pop 1640, migrants 1640, link pax delivered 1418
+- Day 62: ops 65, capital $34,452, academia stage 3, settlements operating 2, settlement pop 1664, migrants 1664, link pax delivered 1469
+- Day 63: ops 74, capital $31,986, academia stage 3, settlements operating 2, settlement pop 1688, migrants 1688, link pax delivered 1520
+- Day 64: ops 85, capital $28,772, academia stage 3, settlements operating 2, settlement pop 1712, migrants 1712, link pax delivered 1571
+- Day 65: ops 99, capital $27,057, academia stage 4, settlements operating 2, settlement pop 1736, migrants 1736, link pax delivered 1623
+- Day 66: ops 106, capital $28,656, academia stage 4, settlements operating 2, settlement pop 1760, migrants 1760, link pax delivered 1675
+- Day 67: ops 109, capital $33,048, academia stage 4, settlements operating 2, settlement pop 1784, migrants 1784, link pax delivered 1728
+- Day 68: ops 114, capital $33,960, academia stage 4, settlements operating 2, settlement pop 1808, migrants 1808, link pax delivered 1781
+- Day 69: ops 120, capital $33,497, academia stage 4, settlements operating 2, settlement pop 1832, migrants 1832, link pax delivered 1835
+- Day 70: ops 127, capital $32,360, academia stage 4, settlements operating 2, settlement pop 1856, migrants 1856, link pax delivered 1889
+- Day 71: ops 131, capital $28,391, academia stage 4, settlements operating 2, settlement pop 1880, migrants 1880, link pax delivered 1944
+- Day 72: ops 136, capital $25,581, academia stage 4, settlements operating 2, settlement pop 1904, migrants 1904, link pax delivered 1999
+- Day 73: ops 145, capital $28,701, academia stage 4, settlements operating 2, settlement pop 1928, migrants 1928, link pax delivered 2055
+- Day 74: ops 153, capital $33,229, academia stage 4, settlements operating 2, settlement pop 1952, migrants 1952, link pax delivered 2111
+- Day 75: ops 164, capital $37,172, academia stage 4, settlements operating 2, settlement pop 1976, migrants 1976, link pax delivered 2168
+
+## Firsts
+
+- settlement_Southport County New Town 1: day 18: Southport County New Town 1 operating, population 412
+- enterprise_Southport County New Town 1_general_goods: day 18: Southport County New Town 1 General Goods in Southport County New Town 1
+- first_settlement: day 18: 1 settlement(s)
+- enterprise_Southport County New Town 1_transport_link: day 26: Southport County New Town 1 Transport Link in Southport County New Town 1
+- settlement_Northfield County New Town 2: day 36: Northfield County New Town 2 operating, population 412
+- enterprise_Northfield County New Town 2_general_goods: day 36: Northfield County New Town 2 General Goods in Northfield County New Town 2
+- enterprise_Southport County New Town 1_general_services: day 42: Southport County New Town 1 General Services in Southport County New Town 1
+- enterprise_Northfield County New Town 2_transport_link: day 44: Northfield County New Town 2 Transport Link in Northfield County New Town 2
+- enterprise_Northfield County New Town 2_general_services: day 60: Northfield County New Town 2 General Services in Northfield County New Town 2
+
+## Expansion events
+
+- day 10: expansion candidate Southport County New Town 1: proto complete in Lakeside (origins ['Ironbridge', 'Lakeside', 'Harrowfield'], charter routed to state authority state_central_province)
+- day 13: CHARTER APPROVED for Southport County New Town 1 by state authority state_central_province (score 0.61 >= 0.50)
+- day 18: SETTLEMENT OPERATING: Southport County New Town 1 in Southport County (origins ['Ironbridge', 'Lakeside', 'Harrowfield'], migrants moved 400, population 400, housing 110 units, gov treasury $4,818.00)
+- day 18: settlement enterprise in Southport County New Town 1: Southport County New Town 1 General Goods (seed $500.00 from settlement government)
+- day 26: settlement enterprise in Southport County New Town 1: Southport County New Town 1 Transport Link (seed $500.00 from settlement government)
+- day 28: expansion candidate Northfield County New Town 2: proto complete in Harrowfield (origins ['Ironbridge', 'Lakeside', 'Harrowfield'], charter routed to state authority state_central_province)
+- day 31: CHARTER APPROVED for Northfield County New Town 2 by state authority state_central_province (score 0.62 >= 0.50)
+- day 36: SETTLEMENT OPERATING: Northfield County New Town 2 in Northfield County (origins ['Ironbridge', 'Lakeside', 'Harrowfield'], migrants moved 400, population 400, housing 110 units, gov treasury $4,818.00)
+- day 36: settlement enterprise in Northfield County New Town 2: Northfield County New Town 2 General Goods (seed $500.00 from settlement government)
+- day 42: settlement enterprise in Southport County New Town 1: Southport County New Town 1 General Services (seed $500.00 from settlement government)
+- day 44: settlement enterprise in Northfield County New Town 2: Northfield County New Town 2 Transport Link (seed $500.00 from settlement government)
+- day 60: settlement enterprise in Northfield County New Town 2: Northfield County New Town 2 General Services (seed $500.00 from settlement government)

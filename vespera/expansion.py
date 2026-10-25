@@ -1,0 +1,848 @@
+"""In-country expansion for Vespera, on top of the media backbone.
+
+WHAT WAS MISSING, AND WHAT THIS ADDS
+--------------------------------------
+Valdris had exactly three towns for every milestone, and no
+way to grow: population pressure, unmet service demand, and
+crowding had nowhere to go.  This layer adds expansion
+*inside* Valdris only — a new town, and (where the run
+reaches it) a new county — under the same country
+government, the same currency, and the same national
+systems.  There are NO borders, customs, tariffs, exchange
+rates, interconnectors, or inter-country trade here, and
+none is built: a new town inside Valdris is a new
+administrative/geographic unit of Valdris, not a new
+country, and the existing country/state/county governments
+remain the only national-scale governments.
+
+FORMATION IS A PROCESS, NOT AN APPEARANCE
+------------------------------------------
+A settlement goes proto -> charter -> building ->
+operating, exactly as insurers, transport companies, and
+media outlets formed before it:
+
+  * Pressure.  Each day, for each original town, pressure
+    is measured from backbone state, not invented: crowding
+    (town population / occupied housing units) >= 4.0
+    persons per occupied unit, unmet service demand
+    (services layer last_stats, summed over needs) >= 40
+    units/day, and town grievance (governments layer)
+    >= 0.50.  A town counts as pressured only when all
+    three hold; a candidate starts only after a town has
+    been pressured for PRESSURE_DAYS consecutive days.
+    (Housing vacancy alone is NOT the trigger: in the
+    media run vacancy sits near 12%, above the 5% housing
+    target, while occupied units still hold ~4.2 persons
+    each and service unmet demand runs ~60-90/day per
+    town — the pressure is crowding plus unmet demand,
+    not a vacant-stock shortage, and the thresholds say
+    so.)
+  * Charter, routed by scale, as in the governments
+    layer: if the settlement's origin towns all sit in
+    one county, the county government charters it; if
+    they span counties, the state (Central Province)
+    charters it.  The charter score is
+    0.5 * authority trust + 0.5 * holder approval, and
+    the bar is 0.50.  A denied charter resets the
+    pressure counters and is logged, not retried silently
+    the next day.  This is a permit/charter decision by
+    an existing government, never a vote.
+  * Building.  Premises/infrastructure take BUILDING_DAYS
+    days; the settlement government (below) pays the
+    initial housing build cost, so a settlement cannot
+    open with houses it never paid for.
+  * Operating.  Migrants arrive daily from the origin
+    towns.  Migrants are aggregate population, not named
+    individuals, and they are NOT created population:
+    every migrant is subtracted from an origin town's
+    remaining population in the expansion ledger, so
+    origin-remaining + settlement populations sum exactly
+    to the original 27,000 (validated).
+
+MIGRATION HAS A REAL BACKBONE EFFECT — AND A STATED LIMIT
+------------------------------------------------------------
+When migrants leave an origin town, the rental units they
+occupied become vacant in the backbone housing stock:
+origin stock rental_pop falls by migrants / 4 (the
+backbone's 4-person household proxy) and vacant rises by
+the same amount, total stock unchanged, so the housing
+stock check (components sum to total) still passes and
+the next day's backbone rent update sees the higher
+vacancy rate.  That is a real effect on the backbone
+ledger, not a shadow number.
+
+The stated limit is the other direction: backbone town
+populations are the constant TOWN_POPULATION tuple, and
+backbone service demand, transport demand, and media
+audience are computed from those constants, not from
+the expansion ledger's remaining population.  So the
+relief measured in this layer is the backbone vacancy
+rate and rent path in the origin towns (vacancy rises
+because freed units stay vacant in the backbone stock,
+and the next day's rent update sees it), NOT a
+backbone service-demand fall — feeding remaining
+population back into backbone demand is a documented
+future hook, and it is not claimed here.  Crowding in
+the expansion ledger (remaining population per
+occupied unit) is reported but is NOT claimed as
+relief: migrants leave at exactly 4 persons per freed
+unit, so that ratio barely moves; the relief is the
+vacant units and the rent path, and the run summary
+says so.
+
+SETTLEMENT LEDGERS, NOT REGISTRY COMPANIES — WHY
+--------------------------------------------------
+Settlement enterprises, the settlement government, and
+transport links are expansion-layer ledgers with their
+own reconciled cash, NOT Company objects in the shared
+registry.  The registry's town-keyed lookups assume the
+three backbone towns (TOWN_POPULATION, county maps,
+service demand), and registering a company in a fourth
+town would silently feed it into backbone sponsor,
+advertiser, and party selections that were never built
+for it.  Promoting settlement enterprises to registry
+Companies once the registry is town-agnostic is a
+documented future hook; in this build their balances
+reconcile exactly in the expansion validation instead,
+and that limitation is stated, not hidden.
+
+  * Settlement government: a standalone ledger, seeded
+    at $5,000 — the same scale as an existing town
+    council's seed treasury, a primitive like every other
+    seed in this codebase, NOT deducted from a backbone
+    county treasury (deducting it would break the
+    backbone governments' exact budget reconciliation,
+    which checks treasury = start + revenue - spending
+    on its own treasuries).  Revenue is settlement
+    enterprise tax (1% of revenue town tax + 21%
+    corporate tax on cumulative profit, incremental,
+    both credited to the settlement government in this
+    layer; splitting the corporate share up to county /
+    state / country is the same future hook as the
+    registry promotion) plus housing contributions:
+    each arriving household (4 migrants) contributes
+    one unit's build cost ($18.20) to the government,
+    which is exactly what its unit costs to build — so
+    housing builds are funded by arrivals, not by
+    draining the services budget, and the contribution
+    is tracked separately in the government balance.
+    Spending is $30/day town services (the backbone
+    town spending line) plus housing build costs plus
+    enterprise seeds.  The government balance is
+    validated exactly.
+  * Settlement enterprises: general spec rows
+    (general_goods, general_services, transport_link),
+    not a preset business list.  They form at population
+    thresholds (goods 400, services 700, transport
+    500 — the transport link enterprise is the link
+    operator), with a $500 seed from the settlement
+    government, 5 staff drawn from settlement residents,
+    revenue = staff x $12/day (goods/services) or fares
+    + freight (transport), wages $2/staff/day,
+    maintenance $5/day, and distress/closure after 10
+    negative-cash days (staff released to residents,
+    which changes nothing about population — staff are
+    residents, not extra people).
+  * Settlement housing: units are built, not conjured.
+    Initial stock at opening is 110 units for the 400
+    opening migrants (4 persons/unit, 10 vacant), paid
+    at the backbone housing build unit cost
+    ($364 / 20 units = $18.20/unit).  Thereafter units
+    are built up to 10/day when migrants make them
+    needed (needed = ceil(population / 4) - stock),
+    if the government treasury covers the cost; if it
+    cannot, building stalls and the shortfall is
+    reported as unhoused residents (population - 4 x
+    stock), not hidden by inflating the stock.
+  * Transport links: one link per origin town, with a
+    distance generated deterministically from the
+    settlement/origin pair (md5, 50-99 km — a spec row,
+    not a preset route list).  Daily passenger demand is
+    settlement population x 0.02 plus origin population
+    x 0.001; freight demand is enterprises x 2/day.
+    Travel time is ceil(distance / 60) days, capacity
+    100 passengers/day per link; passengers/freight
+    reconcile as generated = delivered + in transit +
+    queued.  Fares ($5/passenger) and freight ($2/unit)
+    are the transport enterprise's revenue, reconciled
+    in its balance.
+  * Media/communication coverage: the settlement has
+    no backbone media company (the media layer iterates
+    the three backbone towns), so coverage is reported
+    honestly as coverage via origin-town outlets:
+    settlement audience share = population x print
+    penetration (0.08) when any origin town has an
+    operating outlet, otherwise 0.  It is a derived
+    coverage figure, not a fabricated outlet.
+
+NEW COUNTY — TESTS ONLY IN A 75-DAY RUN
+-----------------------------------------
+A settlement may be promoted to a new county (a
+standalone ledger, named from the settlement, seeded
+like a town government) when its population reaches
+COUNTY_POP_MIN = 2,000.  No settlement reaches that in
+75 days at the migration rates above, so county
+formation is proved in tests only and reported as a
+zero in the run — not filled with a county that never
+formed.  A new state layer is not reached at all: the
+settlement sits inside an existing county (or, for a
+multi-county settlement, under the existing state),
+and creating a second state inside Valdris would need
+a population and administrative scale this run does
+not reach; it is not built here.
+
+LIMITATIONS, STATED PLAINLY
+----------------------------
+- Migrants and settlement residents are aggregate
+  population, not named individuals; no family moves
+  to a settlement in this build (families stay in their
+  backbone towns), and individual pop landlords /
+  family migration are not claimed.
+- One candidate settlement at a time; at most two
+  settlements in a run (the second needs a fresh
+  10-day pressure run after the first charters).
+- Backbone service/transport/media demand still uses
+  the constant backbone town populations (see above).
+- No real LLM call, no voting, no second country, no
+  god-mode, no rollback, no ageing, no hardcoded ethnic
+  identities, family names, company names, or town /
+  county / state names.  Settlement names are generated
+  from the parent county + an ordinal, not a preset
+  list.  Deterministic offsets use hashlib.md5, never
+  Python hash().
+"""
+
+from __future__ import annotations
+
+import hashlib
+import math
+from dataclasses import dataclass, field
+from typing import Dict, List, Optional, Tuple
+
+from vespera.governments import COUNTY_TOWNS, STATE_ID, TOWN_COUNTY
+from vespera.media import MediaWorld
+from vespera.services import TOWNS, TOWN_POPULATION
+
+PERSONS_PER_UNIT = 4.0
+CROWDING_MIN = 4.0
+UNMET_MIN = 40.0
+GRIEVANCE_MIN = 0.50
+PRESSURE_DAYS = 10
+CHARTER_DAYS = 3
+CHARTER_SCORE_MIN = 0.50
+BUILDING_DAYS = 5
+INITIAL_MIGRANTS = 400.0
+DAILY_MIGRANTS_PER_ORIGIN = 4.0
+INITIAL_HOUSING_UNITS = 110
+UNIT_BUILD_COST = 18.20  # backbone housing build: $364 / 20 units
+MAX_BUILDS_PER_DAY = 10
+GOV_SEED = 5_000.0
+GOV_SERVICES_PER_DAY = 30.0
+ENTERPRISE_SEED = 500.0
+ENTERPRISE_STAFF = 5
+ENTERPRISE_REV_PER_STAFF = 12.0
+WAGE_PER_DAY = 2.0
+MAINT_PER_DAY = 5.0
+TOWN_TAX_RATE = 0.01
+CORPORATE_TAX_RATE = 0.21
+DISTRESS_GRACE_DAYS = 10
+MAX_SETTLEMENTS = 2
+COUNTY_POP_MIN = 2_000.0
+COUNTY_SEED = 5_000.0
+FARE_PER_PAX = 5.0
+FREIGHT_PER_UNIT = 2.0
+LINK_CAPACITY_PER_DAY = 100.0
+LINK_SPEED_KM_PER_DAY = 60.0
+PRINT_PENETRATION = 0.08
+
+# Enterprise spec rows: (population threshold, kind label).
+ENTERPRISE_SPECS: Dict[str, Dict[str, float]] = {
+    "general_goods": {"pop_min": 400.0},
+    "general_services": {"pop_min": 700.0},
+    "transport_link": {"pop_min": 500.0},
+}
+
+
+def clamp(x: float, lo: float, hi: float) -> float:
+    return max(lo, min(hi, x))
+
+
+def md5_offset(key: str) -> int:
+    return int(hashlib.md5(key.encode()).hexdigest(), 16)
+
+
+@dataclass
+class SettlementEnterprise:
+    name: str
+    spec: str
+    status: str = "operating"  # operating | distressed | closed
+    staff: float = ENTERPRISE_STAFF
+    seed_capital: float = ENTERPRISE_SEED
+    cash: float = ENTERPRISE_SEED
+    revenue_total: float = 0.0
+    wages_total: float = 0.0
+    maint_total: float = 0.0
+    taxes_total: float = 0.0
+    profit_total: float = 0.0
+    tax_paid_total: float = 0.0
+    distress_days: int = 0
+    formed_day: Optional[int] = None
+
+
+@dataclass
+class LinkInTransit:
+    origin: str
+    pax: float
+    goods: float
+    days_remaining: int
+
+
+@dataclass
+class SettlementLink:
+    origin: str
+    distance_km: float = 0.0
+    travel_days: int = 1
+    pax_generated: float = 0.0
+    pax_delivered: float = 0.0
+    goods_generated: float = 0.0
+    goods_delivered: float = 0.0
+    fare_revenue: float = 0.0
+    freight_revenue: float = 0.0
+    in_transit: List[LinkInTransit] = field(default_factory=list)
+    queue_pax: float = 0.0
+    queue_goods: float = 0.0
+
+
+@dataclass
+class NewCounty:
+    name: str
+    settlement_name: str
+    seed_capital: float = COUNTY_SEED
+    treasury: float = COUNTY_SEED
+    formed_day: Optional[int] = None
+
+
+@dataclass
+class Settlement:
+    settlement_id: str
+    name: str
+    county_id: str
+    county_name: str
+    origins: Tuple[str, ...]
+    dominant_origin: str
+    status: str = "proto"  # proto | charter | building | operating
+    charter_authority_id: str = ""
+    charter_level: str = ""
+    charter_score: float = 0.0
+    charter_day: Optional[int] = None
+    formed_day: Optional[int] = None
+    days_in_stage: int = 0
+    population: float = 0.0
+    migrants_total: float = 0.0
+    migrants_by_origin: Dict[str, float] = field(default_factory=dict)
+    housing_total: float = 0.0
+    housing_built: float = 0.0
+    gov_treasury: float = GOV_SEED
+    gov_revenue_total: float = 0.0
+    gov_contrib_total: float = 0.0
+    gov_spending_total: float = 0.0
+    gov_building_total: float = 0.0
+    gov_seeds_total: float = 0.0
+    enterprises: List[SettlementEnterprise] = field(default_factory=list)
+    links: List[SettlementLink] = field(default_factory=list)
+    counties: List[NewCounty] = field(default_factory=list)
+
+    @property
+    def occupied_units(self) -> float:
+        return min(self.housing_total, math.ceil(self.population / PERSONS_PER_UNIT))
+
+    @property
+    def vacant_units(self) -> float:
+        return max(0.0, self.housing_total - self.occupied_units)
+
+    @property
+    def unhoused(self) -> float:
+        return max(0.0, self.population - PERSONS_PER_UNIT * self.housing_total)
+
+    @property
+    def vacancy_rate(self) -> float:
+        return self.vacant_units / self.housing_total if self.housing_total > 0 else 0.0
+
+
+class ExpansionWorld:
+    """MediaWorld + in-country settlement expansion."""
+
+    def __init__(self, seed: int = 20261024):
+        self.seed = seed
+        self.day = 0
+        self.media = MediaWorld(seed=seed)
+        self.trans = self.media.trans
+        self.prop = self.media.prop
+        self.ins = self.media.ins
+        self.housing = self.media.housing
+        self.fam = self.media.fam
+        self.comp = self.media.comp
+        self.cw = self.media.cw
+        self.svc = self.media.svc
+        self.gov = self.media.gov
+        self.inst = self.media.inst
+        self.registry = self.media.registry
+        self.families = self.media.families
+        self.events: List[str] = []
+        self.settlements: List[Settlement] = []
+        self._counter = 0
+        self._pressure_days: Dict[str, int] = {t: 0 for t in TOWNS}
+        self._candidate: Optional[Settlement] = None
+        self._candidate_proto_town: str = ""
+        self.total_migrants: float = 0.0
+        self.migrants_by_origin: Dict[str, float] = {t: 0.0 for t in TOWNS}
+        self.origin_vacant_freed: Dict[str, float] = {t: 0.0 for t in TOWNS}
+        self._rent_at_first_operating: Dict[str, float] = {}
+        self._crowding_at_first_operating: Dict[str, float] = {}
+
+    def _next_id(self, prefix: str) -> str:
+        self._counter += 1
+        return f"{prefix}_{self._counter:04d}"
+
+    # -- pressure -------------------------------------------------------
+    def _crowding(self, town: str) -> float:
+        stock = self.housing.stocks[town]
+        occupied = stock.total - stock.vacant
+        if occupied <= 0:
+            return 0.0
+        return TOWN_POPULATION[town] / occupied
+
+    def _unmet(self, town: str) -> float:
+        stats = getattr(self.svc, "last_stats", {}) or {}
+        total = 0.0
+        for (t, _need), s in stats.items():
+            if t == town:
+                total += s.get("unmet", 0.0)
+        return total
+
+    def _grievance(self, town: str) -> float:
+        try:
+            return float(self.gov.town_grievance(town))
+        except Exception:
+            return 0.0
+
+    def _pressured_towns(self) -> List[str]:
+        out = []
+        for town in TOWNS:
+            if (self._crowding(town) >= CROWDING_MIN
+                    and self._unmet(town) >= UNMET_MIN
+                    and self._grievance(town) >= GRIEVANCE_MIN):
+                out.append(town)
+        return out
+
+    def _county_name(self, county_id: str) -> str:
+        gov = self.gov.governments.get(county_id)
+        return gov.name if gov is not None else county_id
+
+    # -- candidate lifecycle --------------------------------------------
+    def _start_candidate(self, dominant: str, pressured: List[str]) -> None:
+        counties = {TOWN_COUNTY[t] for t in pressured}
+        if len(counties) == 1:
+            county_id = next(iter(counties))
+            level, authority_id = "county", county_id
+        else:
+            county_id = TOWN_COUNTY[dominant]
+            level, authority_id = "state", STATE_ID
+        n = len(self.settlements) + 1
+        name = f"{self._county_name(county_id)} New Town {n}"
+        cand = Settlement(
+            settlement_id=self._next_id("settlement"),
+            name=name, county_id=county_id,
+            county_name=self._county_name(county_id),
+            origins=tuple(pressured), dominant_origin=dominant,
+            status="charter", charter_level=level,
+            charter_authority_id=authority_id)
+        self._candidate = cand
+        self.events.append(
+            f"day {self.day}: expansion candidate {name}: proto complete "
+            f"in {dominant} (origins {list(pressured)}, charter routed "
+            f"to {level} authority {authority_id})")
+
+    def _step_candidate(self) -> None:
+        cand = self._candidate
+        if cand is None:
+            return
+        cand.days_in_stage += 1
+        if cand.status == "charter":
+            if cand.days_in_stage >= CHARTER_DAYS:
+                auth = self.gov.governments.get(cand.charter_authority_id)
+                if auth is not None:
+                    cand.charter_score = 0.5 * auth.trust + 0.5 * auth.holder.approval
+                else:
+                    cand.charter_score = 0.0
+                if cand.charter_score >= CHARTER_SCORE_MIN:
+                    cand.status = "building"
+                    cand.days_in_stage = 0
+                    cand.charter_day = self.day
+                    self.events.append(
+                        f"day {self.day}: CHARTER APPROVED for {cand.name} "
+                        f"by {cand.charter_level} authority "
+                        f"{cand.charter_authority_id} (score "
+                        f"{cand.charter_score:.2f} >= {CHARTER_SCORE_MIN:.2f})")
+                else:
+                    self.events.append(
+                        f"day {self.day}: CHARTER DENIED for {cand.name} "
+                        f"by {cand.charter_level} authority "
+                        f"{cand.charter_authority_id} (score "
+                        f"{cand.charter_score:.2f} < {CHARTER_SCORE_MIN:.2f}); "
+                        f"pressure counters reset")
+                    self._candidate = None
+                    self._pressure_days = {t: 0 for t in TOWNS}
+        elif cand.status == "building":
+            if cand.days_in_stage >= BUILDING_DAYS:
+                self._open_settlement(cand)
+                self._candidate = None
+
+    def _initial_migrants(self, cand: Settlement) -> Dict[str, float]:
+        total_pop = sum(TOWN_POPULATION[t] for t in cand.origins)
+        shares: Dict[str, float] = {}
+        assigned = 0.0
+        for town in cand.origins:
+            share = round(INITIAL_MIGRANTS * TOWN_POPULATION[town] / total_pop, 2)
+            shares[town] = share
+            assigned += share
+        # Remainder (rounding) goes to the dominant origin.
+        shares[cand.dominant_origin] = round(
+            shares[cand.dominant_origin] + (INITIAL_MIGRANTS - assigned), 2)
+        return shares
+
+    def _move_migrants(self, settlement: Settlement, migrants: Dict[str, float]) -> float:
+        """Move migrants into a settlement; free their origin rental
+        units in the backbone housing stock.  Returns migrants moved."""
+        moved = 0.0
+        for town, amt in migrants.items():
+            if amt <= 0:
+                continue
+            units = amt / PERSONS_PER_UNIT
+            stock = self.housing.stocks[town]
+            # Aggregate migrants occupied rental units; never take
+            # more rental units than the origin stock holds.
+            units = min(units, max(0.0, stock.rental_pop))
+            amt = units * PERSONS_PER_UNIT
+            if amt <= 0:
+                continue
+            stock.rental_pop -= units
+            stock.vacant += units
+            # Arriving households fund their unit: one unit
+            # build cost per 4 migrants, to the settlement
+            # government (tracked, see module docstring).
+            contrib = units * UNIT_BUILD_COST
+            settlement.gov_treasury += contrib
+            settlement.gov_contrib_total += contrib
+            settlement.population += amt
+            settlement.migrants_total += amt
+            settlement.migrants_by_origin[town] = (
+                settlement.migrants_by_origin.get(town, 0.0) + amt)
+            self.total_migrants += amt
+            self.migrants_by_origin[town] += amt
+            self.origin_vacant_freed[town] += units
+            moved += amt
+        return moved
+
+    def _open_settlement(self, cand: Settlement) -> None:
+        cand.status = "operating"
+        cand.formed_day = self.day
+        cand.days_in_stage = 0
+        # Initial housing, paid by the settlement government.
+        cand.housing_total = float(INITIAL_HOUSING_UNITS)
+        cand.housing_built = float(INITIAL_HOUSING_UNITS)
+        cost = INITIAL_HOUSING_UNITS * UNIT_BUILD_COST
+        cand.gov_treasury -= cost
+        cand.gov_building_total += cost
+        moved = self._move_migrants(cand, self._initial_migrants(cand))
+        self.settlements.append(cand)
+        if not self._rent_at_first_operating:
+            self._rent_at_first_operating = {
+                t: self.housing.stocks[t].rent for t in TOWNS}
+            self._crowding_at_first_operating = {
+                t: self._crowding(t) for t in TOWNS}
+        self.events.append(
+            f"day {self.day}: SETTLEMENT OPERATING: {cand.name} in "
+            f"{cand.county_name} (origins {list(cand.origins)}, "
+            f"migrants moved {moved:,.0f}, population "
+            f"{cand.population:,.0f}, housing {cand.housing_total:.0f} "
+            f"units, gov treasury ${cand.gov_treasury:,.2f})")
+        # Pressure counters reset so a second settlement needs a
+        # fresh pressure run after this one charters.
+        self._pressure_days = {t: 0 for t in TOWNS}
+
+    # -- operating settlements -------------------------------------------
+    def _step_settlement(self, s: Settlement) -> None:
+        # Daily migration from each origin town.
+        daily = {t: DAILY_MIGRANTS_PER_ORIGIN for t in s.origins}
+        self._move_migrants(s, daily)
+        # Housing builds: keep 4 persons/unit, if the treasury
+        # covers the backbone unit cost.
+        needed = math.ceil(s.population / PERSONS_PER_UNIT) - s.housing_total
+        if needed > 0:
+            affordable = int(s.gov_treasury // UNIT_BUILD_COST)
+            build = min(int(needed), MAX_BUILDS_PER_DAY, affordable)
+            if build > 0:
+                cost = build * UNIT_BUILD_COST
+                s.housing_total += build
+                s.housing_built += build
+                s.gov_treasury -= cost
+                s.gov_building_total += cost
+        # Town services spending (backbone town spending line).
+        # Spending is a real outflow even into debt, as in the
+        # backbone (treasuries may go negative = debt).
+        s.gov_treasury -= GOV_SERVICES_PER_DAY
+        s.gov_spending_total += GOV_SERVICES_PER_DAY
+        # Enterprises: form at population thresholds.
+        for spec, cfg in ENTERPRISE_SPECS.items():
+            if s.population < cfg["pop_min"]:
+                continue
+            if any(e.spec == spec and e.status != "closed" for e in s.enterprises):
+                continue
+            if s.gov_treasury < ENTERPRISE_SEED:
+                continue
+            s.gov_treasury -= ENTERPRISE_SEED
+            s.gov_seeds_total += ENTERPRISE_SEED
+            ent = SettlementEnterprise(
+                name=f"{s.name} {spec.replace('_', ' ').title()}",
+                spec=spec, formed_day=self.day)
+            s.enterprises.append(ent)
+            self.events.append(
+                f"day {self.day}: settlement enterprise in {s.name}: "
+                f"{ent.name} (seed ${ENTERPRISE_SEED:,.2f} from "
+                f"settlement government)")
+        # Links: one per origin town, created at opening.
+        if not s.links:
+            for origin in s.origins:
+                dist = 50 + (md5_offset(f"{s.name}|{origin}") % 50)
+                s.links.append(SettlementLink(
+                    origin=origin, distance_km=float(dist),
+                    travel_days=max(1, math.ceil(dist / LINK_SPEED_KM_PER_DAY))))
+        # Generate link demand first, so the transport enterprise
+        # books the same day's fares/freight (no end-of-run lag
+        # between link revenue and enterprise revenue).
+        self._step_links(s)
+        # Operate enterprises.
+        for ent in list(s.enterprises):
+            if ent.status == "closed":
+                continue
+            if ent.spec == "transport_link":
+                self._operate_link_enterprise(s, ent)
+            else:
+                revenue = ent.staff * ENTERPRISE_REV_PER_STAFF
+                self._operate_enterprise(s, ent, revenue)
+        # New county promotion (tests only at 75-day scale).
+        if s.population >= COUNTY_POP_MIN and not s.counties:
+            county = NewCounty(
+                name=f"{s.name} County", settlement_name=s.name,
+                formed_day=self.day)
+            s.counties.append(county)
+            self.events.append(
+                f"day {self.day}: NEW COUNTY formed: {county.name} "
+                f"(settlement {s.name} population {s.population:,.0f} "
+                f">= {COUNTY_POP_MIN:,.0f})")
+
+    def _tax_enterprise(self, s: Settlement, ent: SettlementEnterprise,
+                        revenue: float, profit_day: float) -> float:
+        """Town tax 1% of revenue + corporate 21% on cumulative
+        profit (incremental), both to the settlement government."""
+        town_tax = TOWN_TAX_RATE * revenue
+        if profit_day != 0:
+            ent.profit_total += profit_day
+        due = CORPORATE_TAX_RATE * max(0.0, ent.profit_total)
+        corp = max(0.0, due - ent.tax_paid_total)
+        total_tax = town_tax + corp
+        ent.taxes_total += total_tax
+        ent.tax_paid_total += corp
+        s.gov_treasury += total_tax
+        s.gov_revenue_total += total_tax
+        return total_tax
+
+    def _operate_enterprise(self, s: Settlement, ent: SettlementEnterprise,
+                            revenue: float) -> None:
+        wages = ent.staff * WAGE_PER_DAY
+        maint = MAINT_PER_DAY
+        ent.cash += revenue - wages - maint
+        ent.revenue_total += revenue
+        ent.wages_total += wages
+        ent.maint_total += maint
+        tax = self._tax_enterprise(s, ent, revenue, revenue - wages - maint)
+        ent.cash -= tax
+        self._distress_check(s, ent)
+
+    def _operate_link_enterprise(self, s: Settlement, ent: SettlementEnterprise) -> None:
+        revenue = sum(l.fare_revenue + l.freight_revenue for l in s.links)
+        # Link revenue is cumulative on the links; take only
+        # today's increment via the enterprise's own tracker:
+        # links report cumulative, so compute the increment
+        # against what this enterprise has already booked.
+        booked = getattr(ent, "_link_revenue_booked", 0.0)
+        today_revenue = revenue - booked
+        ent._link_revenue_booked = revenue  # type: ignore[attr-defined]
+        wages = ent.staff * WAGE_PER_DAY
+        maint = MAINT_PER_DAY
+        ent.cash += today_revenue - wages - maint
+        ent.revenue_total += today_revenue
+        ent.wages_total += wages
+        ent.maint_total += maint
+        tax = self._tax_enterprise(s, ent, today_revenue,
+                                   today_revenue - wages - maint)
+        ent.cash -= tax
+        self._distress_check(s, ent)
+
+    def _distress_check(self, s: Settlement, ent: SettlementEnterprise) -> None:
+        if ent.cash < 0:
+            ent.distress_days += 1
+            ent.status = "distressed"
+            if ent.distress_days >= DISTRESS_GRACE_DAYS:
+                ent.status = "closed"
+                self.events.append(
+                    f"day {self.day}: settlement enterprise CLOSED in "
+                    f"{s.name}: {ent.name}")
+        else:
+            ent.distress_days = 0
+            ent.status = "operating"
+
+    def _step_links(self, s: Settlement) -> None:
+        # Deliver in-transit passengers/freight first.
+        for link in s.links:
+            still = []
+            for item in link.in_transit:
+                item.days_remaining -= 1
+                if item.days_remaining <= 0:
+                    link.pax_delivered += item.pax
+                    link.goods_delivered += item.goods
+                else:
+                    still.append(item)
+            link.in_transit = still
+        # Generate today's demand, subject to link capacity.
+        n_links = max(1, len(s.links))
+        for link in s.links:
+            pax_demand = (s.population * 0.02 + TOWN_POPULATION[link.origin] * 0.001) / n_links
+            goods_demand = (len([e for e in s.enterprises if e.status != "closed"]) * 2.0) / n_links
+            pax_room = max(0.0, LINK_CAPACITY_PER_DAY - link.queue_pax)
+            goods_room = max(0.0, LINK_CAPACITY_PER_DAY - link.queue_goods)
+            pax_send = min(pax_demand + link.queue_pax, LINK_CAPACITY_PER_DAY)
+            goods_send = min(goods_demand + link.queue_goods, LINK_CAPACITY_PER_DAY)
+            link.queue_pax = max(0.0, pax_demand + link.queue_pax - pax_send)
+            link.queue_goods = max(0.0, goods_demand + link.queue_goods - goods_send)
+            link.pax_generated += pax_send
+            link.goods_generated += goods_send
+            link.fare_revenue += pax_send * FARE_PER_PAX
+            link.freight_revenue += goods_send * FREIGHT_PER_UNIT
+            if pax_send > 0 or goods_send > 0:
+                link.in_transit.append(LinkInTransit(
+                    origin=link.origin, pax=pax_send, goods=goods_send,
+                    days_remaining=link.travel_days))
+
+    # -- coverage ---------------------------------------------------------
+    def media_coverage_for(self, s: Settlement) -> float:
+        """Settlement audience share via origin-town outlets:
+        population x print penetration when any origin town has
+        an operating media outlet, else 0.  Derived, not an
+        outlet in the settlement."""
+        if any(m.town in s.origins and m.status == "operating"
+               for m in self.media.companies):
+            return s.population * PRINT_PENETRATION
+        return 0.0
+
+    def remaining_population(self, town: str) -> float:
+        return TOWN_POPULATION[town] - self.migrants_by_origin.get(town, 0.0)
+
+    def crowding_remaining(self, town: str) -> float:
+        stock = self.housing.stocks[town]
+        occupied = stock.total - stock.vacant
+        if occupied <= 0:
+            return 0.0
+        return self.remaining_population(town) / occupied
+
+    # -- one day ----------------------------------------------------------
+    def step(self) -> None:
+        self.day = self.media.day + 1
+        self.media.step()
+        self.day = self.media.day
+        # Pressure tracking (all towns, every day).
+        pressured = self._pressured_towns()
+        for town in TOWNS:
+            if town in pressured:
+                self._pressure_days[town] += 1
+            else:
+                self._pressure_days[town] = 0
+        # Candidate lifecycle.
+        if self._candidate is None:
+            if len(self.settlements) < MAX_SETTLEMENTS:
+                ready = [t for t in TOWNS if self._pressure_days[t] >= PRESSURE_DAYS]
+                if ready:
+                    dominant = max(ready, key=lambda t: self._crowding(t))
+                    self._start_candidate(dominant, pressured)
+        else:
+            self._step_candidate()
+        # Operating settlements.
+        for s in list(self.settlements):
+            if s.status == "operating":
+                self._step_settlement(s)
+
+    def run(self, days: int) -> "ExpansionWorld":
+        for _ in range(days):
+            self.step()
+        return self
+
+    # -- validation -------------------------------------------------------
+    def validate(self):
+        checks: List[str] = []
+        gaps: List[str] = []
+        passed, base_checks, base_gaps = self.media.validate()
+        checks.extend(base_checks)
+        gaps.extend(base_gaps)
+        # Population conservation: no created population.
+        total = sum(self.remaining_population(t) for t in TOWNS) + sum(
+            s.population for s in self.settlements)
+        if abs(total - sum(TOWN_POPULATION.values())) > 1.0:
+            gaps.append(f"population does not conserve: {total:,.2f} != "
+                        f"{sum(TOWN_POPULATION.values()):,.2f}")
+        else:
+            checks.append(f"population conserves: remaining "
+                          f"{sum(self.remaining_population(t) for t in TOWNS):,.0f} + "
+                          f"settlements {sum(s.population for s in self.settlements):,.0f} = "
+                          f"{total:,.0f}")
+        # Origin housing stocks still sum to total.
+        for town in TOWNS:
+            stock = self.housing.stocks[town]
+            err = stock.check()
+            if err:
+                gaps.append(f"origin housing {err}")
+        # Settlement balances.
+        for s in self.settlements:
+            expected_gov = (GOV_SEED + s.gov_revenue_total + s.gov_contrib_total
+                            - s.gov_spending_total
+                            - s.gov_building_total - s.gov_seeds_total)
+            if abs(s.gov_treasury - expected_gov) > 1.0:
+                gaps.append(f"{s.name}: gov balance off by "
+                            f"${s.gov_treasury - expected_gov:,.2f}")
+            else:
+                checks.append(f"{s.name} gov: treasury ${s.gov_treasury:,.2f} = "
+                              f"seed ${GOV_SEED:,.2f} + revenue "
+                              f"${s.gov_revenue_total:,.2f} + housing contributions "
+                              f"${s.gov_contrib_total:,.2f} - services "
+                              f"${s.gov_spending_total:,.2f} - building "
+                              f"${s.gov_building_total:,.2f} - seeds "
+                              f"${s.gov_seeds_total:,.2f}")
+            if abs(s.vacant_units - (s.housing_total - s.occupied_units)) > 1e-6:
+                gaps.append(f"{s.name}: housing vacancy accounting off")
+            for ent in s.enterprises:
+                expected = (ent.seed_capital + ent.revenue_total - ent.wages_total
+                            - ent.maint_total - ent.taxes_total)
+                if ent.status != "closed" and abs(ent.cash - expected) > 1.0:
+                    gaps.append(f"{ent.name}: enterprise balance off by "
+                                f"${ent.cash - expected:,.2f}")
+            for link in s.links:
+                in_transit_pax = sum(i.pax for i in link.in_transit)
+                in_transit_goods = sum(i.goods for i in link.in_transit)
+                if abs(link.pax_generated - (link.pax_delivered + in_transit_pax + link.queue_pax)) > 1.0:
+                    gaps.append(f"{s.name} link {link.origin}: passengers do not reconcile")
+                if abs(link.goods_generated - (link.goods_delivered + in_transit_goods + link.queue_goods)) > 1.0:
+                    gaps.append(f"{s.name} link {link.origin}: freight does not reconcile")
+        checks.append(f"settlements operating: "
+                      f"{len([s for s in self.settlements if s.status == 'operating'])}")
+        checks.append(f"total migrants: {self.total_migrants:,.0f}")
+        return len(gaps) == 0, checks, gaps
