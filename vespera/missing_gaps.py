@@ -284,10 +284,30 @@ class MissingGapsWorld:
                     stack.append(child)
 
     def _find_obj(self, type_name: str):
+        # PERFORMANCE (2026-10-25 refactor, no rule change):
+        # the wrap chain is built once at construction and its
+        # objects are never replaced, so cache the walk result
+        # by type name instead of re-traversing ~40 objects x
+        # 15 attributes on every lookup (called many times per
+        # day by step() helpers).  The cache is keyed also on
+        # the base object's identity, so if a caller ever
+        # replaced the chain root (tests do this on fresh
+        # worlds), it rebuilds instead of returning a stale
+        # object.  A miss is cached as None only for this base.
+        cache = getattr(self, "_find_cache", None)
+        if cache is None:
+            cache = {}
+            self._find_cache = cache
+        key = (id(getattr(self, "base", None)), type_name)
+        if key in cache:
+            return cache[key]
+        found = None
         for obj in self._walk():
             if type(obj).__name__ == type_name:
-                return obj
-        return None
+                found = obj
+                break
+        cache[key] = found
+        return found
 
     def places(self) -> List[str]:
         try:

@@ -204,6 +204,12 @@ class ExchangeWorld:
         self.listings: List[Listing] = []
         self.holdings: Dict[str, Dict[str, int]] = {}  # ticker -> holder -> shares
         self.trades_list: List[Trade] = []
+        # Per-ticker holdings version, bumped ONLY when a trade
+        # or listing changes that ticker's holdings (see _trade,
+        # _list_entity, families _family_trade).  Families'
+        # control check caches top-two holders per ticker at a
+        # version and recomputes only when that ticker changed.
+        self._holdings_version: Dict[str, int] = {}
         self.events: List[str] = []
         self.charter_pending = False
         self.charter_app_id: Optional[str] = None
@@ -219,6 +225,8 @@ class ExchangeWorld:
         # Pop investor wealth pools (aggregate proxy, see
         # PopWealthPool): one per town per class tier.
         self.pop_pools: List[PopWealthPool] = self._seed_pop_pools()
+        self._pop_pool_by_key: Dict[str, PopWealthPool] = {
+            f"POP:{pool.town}:{pool.tier}": pool for pool in self.pop_pools}
 
     def _seed_pop_pools(self) -> List[PopWealthPool]:
         from vespera.services import TOWN_POPULATION
@@ -232,7 +240,12 @@ class ExchangeWorld:
         return pools
 
     def _pop_pool(self, key: str) -> Optional[PopWealthPool]:
-        # key format: "POP:<town>:<tier>"
+        # key format: "POP:<town>:<tier>"; pools are seeded once
+        # and never replaced, so the dict is exact (scan fallback
+        # only for a caller that appended a pool directly).
+        pool = getattr(self, "_pop_pool_by_key", {}).get(key)
+        if pool is not None:
+            return pool
         parts = key.split(":")
         if len(parts) != 3:
             return None
@@ -459,6 +472,7 @@ class ExchangeWorld:
         self.listings.append(listing)
         # Issuer holds all shares as treasury at listing.
         self.holdings[ticker] = {f"TREASURY:{entity.entity_id}": 1000}
+        self._holdings_version[ticker] = 0
         # Listing fee: $100 to the exchange (or to the town gov
         # before the exchange operates).  For a corporation, the
         # fee is paid from corporation cash first, then from
@@ -492,6 +506,17 @@ class ExchangeWorld:
             f"${profit:,.2f}, workforce {workforce:.0f}, "
             f"{'corporation' if is_corp else 'company'})")
         return listing
+
+    def _inst_by_id(self) -> Dict[str, object]:
+        """Institutions by entity_id, rebuilt when the list changes
+        (formation appends) or the day changes; the list itself is
+        tiny, so this is a lookup cache, not a totals change."""
+        ids = tuple(i.entity_id for i in self.inst.institutions)
+        cached = getattr(self, "_inst_by_id_cache", None)
+        if cached is None or cached[0] != ids:
+            cached = (ids, {i.entity_id: i for i in self.inst.institutions})
+            self._inst_by_id_cache = cached
+        return cached[1]
 
     def _trade(self, listing: Listing, buyer_id: str, buyer_name: str,
                seller_key: str, seller_name: str, shares: int) -> Optional[Trade]:
@@ -532,8 +557,7 @@ class ExchangeWorld:
                 return None
             corp.cash -= value + fee
         elif buyer_id.startswith("BANK:"):
-            inst = next((i for i in self.inst.institutions
-                         if i.entity_id == buyer_id[5:]), None)
+            inst = self._inst_by_id().get(buyer_id[5:])
             if inst is None or inst.cash < value + fee:
                 return None
             inst.cash -= value + fee
@@ -567,8 +591,7 @@ class ExchangeWorld:
             if corp is not None:
                 corp.cash += value
         elif seller_key.startswith("BANK:"):
-            inst = next((i for i in self.inst.institutions
-                         if i.entity_id == seller_key[5:]), None)
+            inst = self._inst_by_id().get(seller_key[5:])
             if inst is not None:
                 before = inst.share_assets
                 inst.cash += value
@@ -603,6 +626,7 @@ class ExchangeWorld:
         if held[seller_key] <= 0:
             del held[seller_key]
         held[buyer_id] = held.get(buyer_id, 0) + shares
+        self._holdings_version[listing.ticker] = self._holdings_version.get(listing.ticker, 0) + 1
         trade = Trade(day=self.day, ticker=listing.ticker, buyer=buyer_name,
                       seller=seller_name, shares=shares,
                       price=listing.price, value=value, fee=fee)
@@ -620,52 +644,87 @@ class ExchangeWorld:
         fine today, -0.25 if it closed -- closed entities delist
         instead of trading, so the -0.25 shock is for a member
         closure inside a corporation listing).
+
+        PERFORMANCE (2026-10-25 incremental-totals refactor, no
+        rule change): the buyer order is built ONCE per trading
+        day, in exactly the original order (companies, then
+        corporations, then banks, then pop pools, then families),
+        and each listing then counts eligible buyers from that
+        order with live cash reads (cash changes during the
+        round as trades settle, so eligibility is still read at
+        the listing's turn, exactly as before).  The original
+        rebuilt the full buyer tuple list per listing and called
+        self.listings.index(listing) per listing (O(listings)
+        each); both are gone.  The buyer index formula is
+        unchanged: (day + full-list index) % len(buyers), where
+        the full-list index is the listing's index in
+        self.listings (not in the operating subset).
         """
-        for listing in self.operating_listings():
+        # Buyer order, once per day.  Each entry: (buyer_id,
+        # buyer_name, cash object, exclude_id).  exclude_id is
+        # the id that must not equal the listing's company_id
+        # (companies and corporations only; banks, pools, and
+        # families had no exclusion in the original loops).
+        order = []
+        for c in self.registry.companies.values():
+            if c.status == "operating":
+                order.append((c.entity_id, c.name, c, c.entity_id))
+        for corp in self.registry.corporations.values():
+            order.append((f"CORP:{corp.entity_id}", corp.name, corp, corp.entity_id))
+        inst_by_id = {}
+        for inst in self.inst.institutions:
+            inst_by_id[inst.entity_id] = inst
+            if inst.status == "operating":
+                order.append((f"BANK:{inst.entity_id}", inst.name, inst, None))
+        for pool in self.pop_pools:
+            order.append((f"POP:{pool.town}:{pool.tier}",
+                          f"Pop wealth pool — {pool.town} ({pool.tier})", pool, None))
+        fam_accounts = getattr(self, "family_accounts", {})
+        for fid, fam in fam_accounts.items():
+            order.append((f"FAM:{fid}", fam.name, fam, None))
+        for full_idx, listing in enumerate(self.listings):
+            if listing.status != "listed":
+                continue
             if self._entity_status(listing) != "operating":
                 continue
             entity_name = self._entity_name(listing)
             held = self.holdings.get(listing.ticker, {})
-            buyers = []
-            for c in self.registry.companies.values():
-                if (c.status == "operating" and c.entity_id != listing.company_id
-                        and c.cash > listing.price * 10):
-                    buyers.append((c.entity_id, c.name))
-            for corp in self.registry.corporations.values():
-                if (corp.entity_id != listing.company_id
-                        and corp.cash > listing.price * 10):
-                    buyers.append((f"CORP:{corp.entity_id}", corp.name))
-            for inst in self.inst.institutions:
-                if inst.status == "operating" and inst.cash > listing.price * 10:
-                    buyers.append((f"BANK:{inst.entity_id}", inst.name))
-            for pool in self.pop_pools:
-                if pool.cash > listing.price * 10:
-                    buyers.append((f"POP:{pool.town}:{pool.tier}",
-                                   f"Pop wealth pool — {pool.town} ({pool.tier})"))
-            # HOOK (families layer): families with cash may buy.
-            for fid, fam in getattr(self, "family_accounts", {}).items():
-                if fam.cash > listing.price * 10:
-                    buyers.append((f"FAM:{fid}", fam.name))
-            if not buyers:
+            threshold = listing.price * 10
+            # Single pass: collect the positions of eligible
+            # buyers in the fixed order (ints only, no tuples),
+            # then pick by the unchanged rotation formula.
+            # Cash is read live at this listing's turn, exactly
+            # as the original per-listing rebuild did.
+            eligible = []
+            for _pos, (bid, _bname, obj, excl) in enumerate(order):
+                if excl is not None and excl == listing.company_id:
+                    continue
+                if obj.cash > threshold:
+                    eligible.append(_pos)
+            if not eligible:
                 continue
-            idx = (self.day + self.listings.index(listing)) % len(buyers)
-            buyer_id, buyer_name = buyers[idx]
-            sellers = [(k, v) for k, v in held.items() if k != buyer_id and v > 0]
-            if not sellers:
+            idx = (self.day + full_idx) % len(eligible)
+            buyer_id, buyer_name, _obj, _excl = order[eligible[idx]]
+            seller_key = None
+            seller_shares = 0
+            for k, v in held.items():
+                if k != buyer_id and v > 0:
+                    seller_key, seller_shares = k, v
+                    break
+            if seller_key is None:
                 continue
-            seller_key, seller_shares = sellers[0]
             if seller_key.startswith("TREASURY:"):
                 seller_name = entity_name + " (treasury)"
             elif seller_key.startswith("FAM:"):
-                fam = getattr(self, "family_accounts", {}).get(seller_key[4:])
+                fam = fam_accounts.get(seller_key[4:])
                 seller_name = fam.name if fam is not None else seller_key
             elif seller_key.startswith("POP:"):
                 seller_name = f"Pop wealth pool — {seller_key[4:]}"
             elif seller_key.startswith("CORP:"):
                 seller_name = self.registry.corporations[seller_key[5:]].name
             elif seller_key.startswith("BANK:"):
-                seller_name = next((i.name for i in self.inst.institutions
-                                    if i.entity_id == seller_key[5:]), seller_key)
+                inst = inst_by_id.get(seller_key[5:])
+                seller_name = inst.name if inst is not None else seller_key
             elif seller_key.startswith("GOV:"):
                 seller_name = self.gov.governments[seller_key[4:]].name
             else:

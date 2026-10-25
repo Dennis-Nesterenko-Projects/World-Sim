@@ -457,6 +457,11 @@ class MediaWorld:
                 min(1.0, max(old_gr, add)), min(1.0, old_res + add * 0.5))
             self.spread_events += 1
             self.spread_grievance_total += add
+        # Companies by town, once per media day (same objects as
+        # the registry scan; cash/status are read live per outlet).
+        _companies_by_town = {}
+        for _c in self.registry.companies.values():
+            _companies_by_town.setdefault(_c.town, []).append(_c)
         # Operate each outlet: coverage, revenue, costs, effects.
         for m in list(self.companies):
             if m.status not in ("operating", "distressed"):
@@ -511,8 +516,14 @@ class MediaWorld:
             # (real transfer from up to 3 richest operating companies
             # in town, excluding media companies themselves).
             sub_rev = audience * MEDIUM_SPECS[m.medium]["sub_price"]
-            advertisers = [c for c in self.registry.companies.values()
-                           if c.town == m.town and c.status == "operating"
+            # PERFORMANCE (2026-10-25 refactor, no rule change):
+            # advertisers are town-scoped by the original filter,
+            # so scan only this town's companies (built once per
+            # media day below, same objects, live cash/status
+            # reads at this outlet's turn) instead of the whole
+            # registry per outlet, then sort exactly as before.
+            advertisers = [c for c in _companies_by_town.get(m.town, ())
+                           if c.status == "operating"
                            and c.kind not in EXCLUDED_ADVERTISER_KINDS
                            and c.cash >= AD_PRICE]
             advertisers.sort(key=lambda c: (-c.cash, c.entity_id))
@@ -546,8 +557,16 @@ class MediaWorld:
         listed = [l for l in self.listings if l.status == "listed"]
         if listed and operating:
             country_mean = sum(l.price for l in listed) / len(listed)
+            # Group once by town (same listings, same order per
+            # town as the original per-outlet filter) instead of
+            # re-scanning all listings per outlet.  country_mean
+            # stays fixed for the whole loop, as before, so two
+            # outlets in one town still apply convergence twice.
+            _listed_by_town = {}
+            for _l in listed:
+                _listed_by_town.setdefault(_l.town, []).append(_l)
             for m in operating:
-                town_listings = [l for l in listed if l.town == m.town]
+                town_listings = _listed_by_town.get(m.town)
                 if not town_listings:
                     continue
                 rate = PRICE_CONVERGE_RATE * m.credibility
@@ -561,15 +580,18 @@ class MediaWorld:
             self.price_gap_end = self._price_gap()
 
     def _price_gap(self) -> float:
+        # Single pass: country mean and per-town sums in listed
+        # order, so every sum adds in exactly the original order.
         listed = [l for l in self.listings if l.status == "listed"]
         if not listed:
             return 0.0
         country_mean = sum(l.price for l in listed) / len(listed)
-        town_means = []
-        for town in TOWNS:
-            here = [l.price for l in listed if l.town == town]
-            if here:
-                town_means.append(sum(here) / len(here))
+        town_sums = {}
+        town_counts = {}
+        for l in listed:
+            town_sums[l.town] = town_sums.get(l.town, 0.0) + l.price
+            town_counts[l.town] = town_counts.get(l.town, 0) + 1
+        town_means = [town_sums[t] / town_counts[t] for t in town_sums]
         if len(town_means) < 2:
             return 0.0
         return max(town_means) - min(town_means)

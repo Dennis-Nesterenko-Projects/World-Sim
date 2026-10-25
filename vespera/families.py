@@ -395,14 +395,19 @@ class FamiliesWorld:
         self.base.step()
         self.day = self.base.day
         # Account family trades from the exchange trades list.
+        # Name -> families index (usually one family per name;
+        # the list preserves the original behaviour if two
+        # families ever shared a name, crediting both).
+        _by_name = {}
+        for _fam in self.families.values():
+            _by_name.setdefault(_fam.name, []).append(_fam)
         for trade in self.base.trades_list[trades_before:]:
-            for fam in self.families.values():
-                if trade.buyer == fam.name:
-                    fam.share_purchases += trade.value + trade.fee
-                    self.family_trades_count += 1
-                if trade.seller == fam.name:
-                    fam.share_sales += trade.value
-                    self.family_trades_count += 1
+            for fam in _by_name.get(trade.buyer, ()):
+                fam.share_purchases += trade.value + trade.fee
+                self.family_trades_count += 1
+            for fam in _by_name.get(trade.seller, ()):
+                fam.share_sales += trade.value
+                self.family_trades_count += 1
         # 3. Communication layer.
         self.comm.step(self.day)
         # 4. Families layer.
@@ -410,12 +415,17 @@ class FamiliesWorld:
         # Delayed-signal drift: latest delivered faction signal
         # for the family's town moves member relationships a
         # little (documented: delayed signals only).
+        # Today's delivered faction signal per town, indexed
+        # once (the original scanned the whole ever-growing
+        # signals_delivered list per family); iterating in list
+        # order and overwriting keeps the LAST signal, as before.
+        _today_faction = {}
+        for _sig in self.comm.signals_delivered:
+            if _sig.kind == "faction" and _sig.day_delivered == self.day:
+                _today_faction[_sig.to_town] = _sig.value
         for fam in self.families.values():
-            delivered = [s for s in self.comm.signals_delivered
-                         if s.to_town == fam.town and s.kind == "faction"
-                         and s.day_delivered == self.day]
-            if delivered:
-                sig = delivered[-1].value
+            if fam.town in _today_faction:
+                sig = _today_faction[fam.town]
                 fam.trust_signal = sig
                 for member in fam.members[1:]:
                     member.relationship = max(
@@ -423,10 +433,17 @@ class FamiliesWorld:
                                  + (sig - 0.5) * 0.01))
 
     def _step_families(self) -> None:
+        # PERFORMANCE (2026-10-25 refactor, no rule change):
+        # founder and home-company sets, built once per call
+        # instead of an any() scan over all families per person
+        # and per company.  Families form during this call, so
+        # the sets are refreshed after formation below (the
+        # qualifying-company loop re-reads them via _home_ids).
+        _founder_ids = {f.founder_person_id for f in self.families.values()}
+        _home_ids = {f.home_company_id for f in self.families.values() if f.home_company_id}
         # Important-character families by threshold.
         for person in self._persons:
-            if any(f.founder_person_id == person["person_id"]
-                   for f in self.families.values()):
+            if person["person_id"] in _founder_ids:
                 continue
             if person["influence"] >= 0.60:
                 self._proto_days[person["person_id"]] = \
@@ -435,6 +452,10 @@ class FamiliesWorld:
                     self._form_family(person, "important")
         # Pop-produced families: at most one per day, first
         # qualifying company by cash (deterministic order).
+        # Refresh the home-company set after important-family
+        # formation above, so a company that just gained a
+        # family is not also used for a pop family this day.
+        _home_ids = {f.home_company_id for f in self.families.values() if f.home_company_id}
         qualifying = []
         for comp in self.registry.companies.values():
             if comp.status != "operating":
@@ -449,8 +470,7 @@ class FamiliesWorld:
                 continue
             if comp.town not in TOWNS:
                 continue
-            if any(f.home_company_id == comp.entity_id
-                   for f in self.families.values()):
+            if comp.entity_id in _home_ids:
                 continue
             if (comp.cash >= POP_CASH_THRESHOLD
                     and comp.profit_total >= POP_PROFIT_THRESHOLD
@@ -489,11 +509,27 @@ class FamiliesWorld:
                 self._succeed(fam, "ageing death (demographic layer)")
             pending[town] = max(0, count - len(eligible[:count]))
         # Daily budgets + succession + control.
+        _control_cache: Dict[str, tuple] = {}
         removed_entities = {r.entity for r in self.base.base.removed_roles}
         for fam in list(self.families.values()):
             self.budgets.family_day(fam, members=len(fam.members))
             self._family_trade(fam)
             # Control: largest holder + >= 10% of outstanding.
+            # Top-two holders per ticker are cached at the
+            # ticker's holdings version (see exchange
+            # _holdings_version): a trade on one ticker does not
+            # invalidate another ticker's cache, and the cache
+            # is recomputed from the live holdings dict whenever
+            # that ticker's version changed, so the result is
+            # identical to scanning held.items() at this point
+            # in the family loop (after this family's trade).
+            # others = max shares among non-treasury holders
+            # other than this family: if the family is a top
+            # holder, that is the second-largest share count
+            # (equal to the family's own count on a tie); if
+            # not, it is the largest share count.  Only the
+            # share VALUES matter for the comparison, so
+            # tracking the two largest values is exact.
             fam.controls = []
             for listing in self.base.listings:
                 if listing.status != "listed":
@@ -502,14 +538,27 @@ class FamiliesWorld:
                 fam_shares = held.get(f"FAM:{fam.entity_id}", 0)
                 if fam_shares <= 0:
                     continue
-                outstanding = listing.shares_issued - held.get(
-                    f"TREASURY:{listing.company_id}", 0)
+                _ver = getattr(self.base, "_holdings_version", {}).get(listing.ticker, 0)
+                _cached = _control_cache.get(listing.ticker)
+                if _cached is None or _cached[0] != _ver:
+                    _out = listing.shares_issued - held.get(
+                        f"TREASURY:{listing.company_id}", 0)
+                    _top1 = 0
+                    _top2 = 0
+                    for _k, _v in held.items():
+                        if _k.startswith("TREASURY:"):
+                            continue
+                        if _v > _top1:
+                            _top2 = _top1
+                            _top1 = _v
+                        elif _v > _top2:
+                            _top2 = _v
+                    _cached = (_ver, _out, _top1, _top2)
+                    _control_cache[listing.ticker] = _cached
+                _, outstanding, _top1, _top2 = _cached
                 if outstanding <= 0:
                     continue
-                others = max([v for k, v in held.items()
-                              if not k.startswith("TREASURY:")
-                              and k != f"FAM:{fam.entity_id}"]
-                             or [0])
+                others = _top2 if fam_shares >= _top1 else _top1
                 if (fam_shares / outstanding >= CONTROL_SHARE_THRESHOLD
                         and fam_shares >= others):
                     fam.controls.append(
@@ -612,6 +661,9 @@ class FamiliesWorld:
             del held[seller_key]
         held[f"FAM:{fam.entity_id}"] = held.get(
             f"FAM:{fam.entity_id}", 0) + shares
+        _hv = getattr(self.base, "_holdings_version", None)
+        if isinstance(_hv, dict):
+            _hv[listing.ticker] = _hv.get(listing.ticker, 0) + 1
         # Small demand signal (+0.2%), not +1%: with ~17
         # families trading daily, +1% per trade compounded
         # mechanically into triple-digit prices in the first

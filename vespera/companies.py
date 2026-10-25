@@ -756,10 +756,24 @@ class CompaniesWorld:
 
     # -- taxes ----------------------------------------------------------
     def _gov_ids_for_town(self, town: str) -> Dict[str, str]:
-        return {"country": "country_valdris",
-                "state": "state_central_province",
-                "county": TOWN_COUNTY[town],
-                "town": f"town_{town.lower()}"}
+        # PERFORMANCE (2026-10-25 refactor, no rule change):
+        # this mapping is static per town (TOWN_COUNTY is a
+        # module constant) but was rebuilt as a fresh dict on
+        # every tax payment (~600k calls in the 360-day
+        # profile).  Cache per town; a town not in TOWN_COUNTY
+        # still raises KeyError exactly as before.
+        cache = getattr(self, "_gov_ids_cache", None)
+        if cache is None:
+            cache = {}
+            self._gov_ids_cache = cache
+        ids = cache.get(town)
+        if ids is None:
+            ids = {"country": "country_valdris",
+                   "state": "state_central_province",
+                   "county": TOWN_COUNTY[town],
+                   "town": f"town_{town.lower()}"}
+            cache[town] = ids
+        return ids
 
     def _pay_tax_to_governments(self, town: str, amount: float,
                                 bracket_key: Optional[str] = None,

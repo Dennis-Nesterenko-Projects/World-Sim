@@ -419,6 +419,24 @@ class ConstructionWorld:
         self.distances = distances or {}
         self.import_enabled = import_enabled
         self.operations: Dict[str, COperation] = {}
+        # SUPPLY CACHE (2026-10-25 refactor, no rule change):
+        # local_supply/country_supply previously re-scanned all
+        # operations (and recomputed effective_capacity per op)
+        # on every call, ~3,200 calls/day in the 360-day run.
+        # The cache is rebuilt in step() after grid allocation,
+        # closures, and site advancement (i.e. after every
+        # within-step change to existing operations' effective
+        # capacity), then updated incrementally by _open_site /
+        # _close_operation, and rebuilt on demand whenever the
+        # operation count changed (e.g. a caller that added an
+        # operation directly).  Direct field mutation of an
+        # existing operation's capacity inputs bypasses the
+        # cache until the next step() rebuild -- no production
+        # code does that between rebuild and use; step() always
+        # rebuilds before formation decisions.
+        self._supply_local = None
+        self._supply_country = None
+        self._supply_ops_len = -1
         self.lines: Dict[str, CLine] = {}
         self.grid_state: Dict[str, Dict[str, float]] = {}
         self.grid_last_day: int = -1
@@ -479,13 +497,47 @@ class ConstructionWorld:
     def total_workforce(self) -> float:
         return sum(self.town_workforce(t) for t in self.towns)
 
+    def _rebuild_supply(self) -> None:
+        # One pass over operations, computing effective_capacity
+        # once per operation; per-key accumulation order is the
+        # operations dict order, exactly as the original per-key
+        # sums, so floats match to the last bit.
+        local = {}
+        country = {}
+        for e in self.operations.values():
+            cap = e.effective_capacity
+            key = (e.town, e.output)
+            local[key] = local.get(key, 0.0) + cap
+            country[e.output] = country.get(e.output, 0.0) + cap
+        self._supply_local = local
+        self._supply_country = country
+        self._supply_ops_len = len(self.operations)
+
+    def _supply_add(self, op) -> None:
+        if self._supply_local is not None:
+            cap = op.effective_capacity
+            key = (op.town, op.output)
+            self._supply_local[key] = self._supply_local.get(key, 0.0) + cap
+            self._supply_country[op.output] = self._supply_country.get(op.output, 0.0) + cap
+            self._supply_ops_len = len(self.operations)
+
+    def _supply_remove(self, op) -> None:
+        if self._supply_local is not None:
+            cap = op.effective_capacity
+            key = (op.town, op.output)
+            self._supply_local[key] = self._supply_local.get(key, 0.0) - cap
+            self._supply_country[op.output] = self._supply_country.get(op.output, 0.0) - cap
+            self._supply_ops_len = len(self.operations) - 1
+
     def local_supply(self, town: str, good: str) -> float:
-        return sum(e.effective_capacity for e in self.operations.values()
-                   if e.town == town and e.output == good)
+        if self._supply_local is None or self._supply_ops_len != len(self.operations):
+            self._rebuild_supply()
+        return self._supply_local.get((town, good), 0.0)
 
     def country_supply(self, good: str) -> float:
-        return sum(e.effective_capacity for e in self.operations.values()
-                   if e.output == good)
+        if self._supply_country is None or self._supply_ops_len != len(self.operations):
+            self._rebuild_supply()
+        return self._supply_country.get(good, 0.0)
 
     def final_demand(self, town: str, good: str) -> float:
         per_capita, _, _ = NEEDS[good]
@@ -1829,6 +1881,7 @@ class ConstructionWorld:
             generator_type=site.generator_type,
             cash=1000.0 if site.kind == "distributor" else 0.0)
         self.operations[eid] = op
+        self._supply_add(op)
         self.timeline.append(LogEntry(
             self.day, "construction_opened", op.name,
             f"opened after {site.duration} days: capacity {op.capacity:.0f}, "
@@ -1893,6 +1946,7 @@ class ConstructionWorld:
 
     # -- closures / factions / academia --------------------------------------
     def _close_operation(self, op: COperation, reason: str) -> None:
+        self._supply_remove(op)
         del self.operations[op.entity_id]
         led = self.ledgers[op.town]
         led.employed_lab = max(0.0, led.employed_lab - op.labourers)
@@ -2101,6 +2155,11 @@ class ConstructionWorld:
         self._grid_allocate()
         self._allocation_and_closures()
         self._advance_sites()
+        # Supply cache is fresh from here: tool wear, training,
+        # and grid power factors for existing operations are
+        # all set above, and formation below updates it
+        # incrementally via _open_site.
+        self._rebuild_supply()
         # Mines first (supply must exist before dependents), then energy,
         # then intermediates, then finals.
         for town in sorted(self.towns):
