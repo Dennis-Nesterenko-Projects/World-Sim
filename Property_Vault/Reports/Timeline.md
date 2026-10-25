@@ -1,0 +1,99 @@
+# Timeline
+
+- Day 1: ops 0, capital $8,908, academia stage 0, management firms operating 0, brokers operating 0, landlord units rented 0, brokered sales 0, direct sales 0, fees $0.00, commissions $0.00
+- Day 2: ops 0, capital $8,908, academia stage 0, management firms operating 0, brokers operating 0, landlord units rented 0, brokered sales 0, direct sales 0, fees $0.00, commissions $0.00
+- Day 3: ops 0, capital $8,604, academia stage 0, management firms operating 0, brokers operating 0, landlord units rented 0, brokered sales 0, direct sales 0, fees $0.00, commissions $0.00
+- Day 4: ops 0, capital $7,617, academia stage 0, management firms operating 0, brokers operating 0, landlord units rented 0, brokered sales 0, direct sales 0, fees $0.00, commissions $0.00
+- Day 5: ops 1, capital $6,479, academia stage 0, management firms operating 0, brokers operating 0, landlord units rented 0, brokered sales 0, direct sales 0, fees $0.00, commissions $0.00
+- Day 6: ops 1, capital $6,778, academia stage 0, management firms operating 3, brokers operating 0, landlord units rented 0, brokered sales 0, direct sales 0, fees $240.12, commissions $0.00
+- Day 7: ops 1, capital $6,778, academia stage 0, management firms operating 3, brokers operating 0, landlord units rented 0, brokered sales 0, direct sales 0, fees $479.48, commissions $0.00
+- Day 8: ops 1, capital $6,778, academia stage 0, management firms operating 3, brokers operating 0, landlord units rented 0, brokered sales 0, direct sales 0, fees $718.08, commissions $0.00
+- Day 9: ops 1, capital $5,497, academia stage 0, management firms operating 3, brokers operating 0, landlord units rented 0, brokered sales 0, direct sales 0, fees $955.84, commissions $0.00
+- Day 10: ops 1, capital $5,309, academia stage 0, management firms operating 3, brokers operating 0, landlord units rented 0, brokered sales 0, direct sales 0, fees $1,192.76, commissions $0.00
+- Day 11: ops 1, capital $5,753, academia stage 0, management firms operating 3, brokers operating 0, landlord units rented 0, brokered sales 0, direct sales 0, fees $1,428.84, commissions $0.00
+- Day 12: ops 2, capital $5,423, academia stage 0, management firms operating 3, brokers operating 0, landlord units rented 0, brokered sales 0, direct sales 0, fees $1,664.08, commissions $0.00
+- Day 13: ops 2, capital $5,147, academia stage 0, management firms operating 3, brokers operating 0, landlord units rented 0, brokered sales 0, direct sales 0, fees $1,898.41, commissions $0.00
+- Day 14: ops 2, capital $4,928, academia stage 0, management firms operating 3, brokers operating 0, landlord units rented 0, brokered sales 0, direct sales 0, fees $2,131.82, commissions $0.00
+- Day 15: ops 5, capital $4,668, academia stage 0, management firms operating 3, brokers operating 0, landlord units rented 0, brokered sales 0, direct sales 0, fees $2,364.32, commissions $0.00
+- Day 16: ops 6, capital $4,449, academia stage 0, management firms operating 3, brokers operating 0, landlord units rented 0, brokered sales 0, direct sales 0, fees $2,595.91, commissions $0.00
+- Day 17: ops 7, capital $3,831, academia stage 0, management firms operating 3, brokers operating 0, landlord units rented 0, brokered sales 0, direct sales 0, fees $2,826.53, commissions $0.00
+- Day 18: ops 7, capital $4,744, academia stage 0, management firms operating 3, brokers operating 0, landlord units rented 0, brokered sales 0, direct sales 0, fees $3,056.20, commissions $0.00
+- Day 19: ops 7, capital $4,397, academia stage 0, management firms operating 3, brokers operating 0, landlord units rented 0, brokered sales 0, direct sales 0, fees $3,284.92, commissions $0.00
+- Day 20: ops 7, capital $5,109, academia stage 0, management firms operating 3, brokers operating 0, landlord units rented 0, brokered sales 0, direct sales 0, fees $3,512.68, commissions $0.00
+- Day 21: ops 7, capital $4,504, academia stage 0, management firms operating 3, brokers operating 0, landlord units rented 0, brokered sales 0, direct sales 0, fees $3,739.47, commissions $0.00
+- Day 22: ops 7, capital $4,207, academia stage 0, management firms operating 3, brokers operating 0, landlord units rented 0, brokered sales 0, direct sales 0, fees $3,965.29, commissions $0.00
+- Day 23: ops 7, capital $3,876, academia stage 0, management firms operating 3, brokers operating 0, landlord units rented 0, brokered sales 0, direct sales 0, fees $4,190.14, commissions $0.00
+- Day 24: ops 8, capital $4,114, academia stage 0, management firms operating 3, brokers operating 0, landlord units rented 0, brokered sales 0, direct sales 0, fees $4,414.03, commissions $0.00
+- Day 25: ops 9, capital $5,581, academia stage 0, management firms operating 3, brokers operating 0, landlord units rented 0, brokered sales 0, direct sales 0, fees $4,636.93, commissions $0.00
+- Day 26: ops 10, capital $5,740, academia stage 1, management firms operating 3, brokers operating 0, landlord units rented 0, brokered sales 0, direct sales 0, fees $4,859.06, commissions $0.00
+- Day 27: ops 12, capital $7,141, academia stage 1, management firms operating 3, brokers operating 0, landlord units rented 0, brokered sales 0, direct sales 0, fees $5,080.20, commissions $0.00
+- Day 28: ops 13, capital $7,280, academia stage 1, management firms operating 3, brokers operating 0, landlord units rented 0, brokered sales 0, direct sales 0, fees $5,300.37, commissions $0.00
+- Day 29: ops 13, capital $7,499, academia stage 1, management firms operating 3, brokers operating 0, landlord units rented 0, brokered sales 0, direct sales 0, fees $5,519.55, commissions $0.00
+- Day 30: ops 13, capital $8,072, academia stage 1, management firms operating 3, brokers operating 0, landlord units rented 0, brokered sales 0, direct sales 0, fees $5,737.97, commissions $0.00
+- Day 31: ops 13, capital $9,036, academia stage 1, management firms operating 3, brokers operating 0, landlord units rented 0, brokered sales 0, direct sales 0, fees $5,955.41, commissions $0.00
+- Day 32: ops 14, capital $11,470, academia stage 1, management firms operating 3, brokers operating 0, landlord units rented 0, brokered sales 0, direct sales 0, fees $6,172.07, commissions $0.00
+- Day 33: ops 14, capital $12,227, academia stage 1, management firms operating 3, brokers operating 0, landlord units rented 0, brokered sales 0, direct sales 0, fees $6,387.76, commissions $0.00
+- Day 34: ops 15, capital $13,761, academia stage 1, management firms operating 3, brokers operating 0, landlord units rented 0, brokered sales 0, direct sales 0, fees $6,602.45, commissions $0.00
+- Day 35: ops 15, capital $14,332, academia stage 1, management firms operating 3, brokers operating 0, landlord units rented 0, brokered sales 0, direct sales 0, fees $6,816.17, commissions $0.00
+- Day 36: ops 15, capital $15,298, academia stage 1, management firms operating 3, brokers operating 0, landlord units rented 0, brokered sales 0, direct sales 0, fees $7,028.91, commissions $0.00
+- Day 37: ops 15, capital $16,411, academia stage 1, management firms operating 3, brokers operating 0, landlord units rented 0, brokered sales 0, direct sales 0, fees $7,240.68, commissions $0.00
+- Day 38: ops 15, capital $17,987, academia stage 1, management firms operating 3, brokers operating 0, landlord units rented 0, brokered sales 0, direct sales 0, fees $7,451.48, commissions $0.00
+- Day 39: ops 15, capital $20,626, academia stage 1, management firms operating 3, brokers operating 0, landlord units rented 0, brokered sales 0, direct sales 0, fees $7,661.31, commissions $0.00
+- Day 40: ops 18, capital $21,698, academia stage 1, management firms operating 3, brokers operating 0, landlord units rented 0, brokered sales 0, direct sales 0, fees $7,870.17, commissions $0.00
+- Day 41: ops 19, capital $23,037, academia stage 1, management firms operating 3, brokers operating 0, landlord units rented 0, brokered sales 0, direct sales 0, fees $8,078.06, commissions $0.00
+- Day 42: ops 19, capital $22,793, academia stage 1, management firms operating 3, brokers operating 0, landlord units rented 0, brokered sales 0, direct sales 0, fees $8,284.98, commissions $0.00
+- Day 43: ops 21, capital $22,801, academia stage 1, management firms operating 3, brokers operating 0, landlord units rented 0, brokered sales 0, direct sales 0, fees $8,490.94, commissions $0.00
+- Day 44: ops 22, capital $23,204, academia stage 2, management firms operating 3, brokers operating 0, landlord units rented 0, brokered sales 0, direct sales 0, fees $8,695.93, commissions $0.00
+- Day 45: ops 22, capital $23,853, academia stage 2, management firms operating 3, brokers operating 0, landlord units rented 0, brokered sales 0, direct sales 0, fees $8,899.97, commissions $0.00
+- Day 46: ops 23, capital $25,920, academia stage 2, management firms operating 3, brokers operating 0, landlord units rented 0, brokered sales 0, direct sales 0, fees $9,103.05, commissions $0.00
+- Day 47: ops 27, capital $26,675, academia stage 2, management firms operating 3, brokers operating 0, landlord units rented 0, brokered sales 0, direct sales 0, fees $9,305.18, commissions $0.00
+- Day 48: ops 29, capital $27,977, academia stage 2, management firms operating 3, brokers operating 0, landlord units rented 0, brokered sales 0, direct sales 0, fees $9,506.36, commissions $0.00
+- Day 49: ops 31, capital $27,051, academia stage 2, management firms operating 3, brokers operating 0, landlord units rented 0, brokered sales 0, direct sales 0, fees $9,706.58, commissions $0.00
+- Day 50: ops 32, capital $26,439, academia stage 2, management firms operating 3, brokers operating 0, landlord units rented 0, brokered sales 0, direct sales 0, fees $9,905.85, commissions $0.00
+- Day 51: ops 36, capital $26,825, academia stage 2, management firms operating 3, brokers operating 0, landlord units rented 0, brokered sales 0, direct sales 0, fees $10,104.18, commissions $0.00
+- Day 52: ops 36, capital $26,421, academia stage 2, management firms operating 3, brokers operating 0, landlord units rented 0, brokered sales 0, direct sales 0, fees $10,301.56, commissions $0.00
+- Day 53: ops 26, capital $26,394, academia stage 3, management firms operating 3, brokers operating 0, landlord units rented 0, brokered sales 0, direct sales 0, fees $10,498.00, commissions $0.00
+- Day 54: ops 27, capital $26,629, academia stage 3, management firms operating 3, brokers operating 0, landlord units rented 0, brokered sales 0, direct sales 0, fees $10,693.52, commissions $0.00
+- Day 55: ops 30, capital $28,335, academia stage 3, management firms operating 3, brokers operating 0, landlord units rented 0, brokered sales 0, direct sales 0, fees $10,888.11, commissions $0.00
+- Day 56: ops 33, capital $27,913, academia stage 3, management firms operating 3, brokers operating 0, landlord units rented 0, brokered sales 0, direct sales 0, fees $11,081.78, commissions $0.00
+- Day 57: ops 38, capital $27,872, academia stage 3, management firms operating 3, brokers operating 0, landlord units rented 0, brokered sales 0, direct sales 0, fees $11,274.36, commissions $0.00
+- Day 58: ops 41, capital $26,740, academia stage 3, management firms operating 3, brokers operating 0, landlord units rented 0, brokered sales 0, direct sales 0, fees $11,465.86, commissions $0.00
+- Day 59: ops 47, capital $26,453, academia stage 3, management firms operating 3, brokers operating 0, landlord units rented 0, brokered sales 0, direct sales 0, fees $11,656.46, commissions $0.00
+- Day 60: ops 51, capital $25,727, academia stage 3, management firms operating 3, brokers operating 0, landlord units rented 0, brokered sales 0, direct sales 0, fees $11,846.17, commissions $0.00
+- Day 61: ops 58, capital $24,807, academia stage 3, management firms operating 3, brokers operating 1, landlord units rented 0, brokered sales 0, direct sales 0, fees $12,035.00, commissions $0.00
+- Day 62: ops 66, capital $24,367, academia stage 3, management firms operating 3, brokers operating 1, landlord units rented 0, brokered sales 0, direct sales 0, fees $12,222.95, commissions $0.00
+- Day 63: ops 75, capital $20,187, academia stage 3, management firms operating 3, brokers operating 1, landlord units rented 0, brokered sales 0, direct sales 0, fees $12,410.22, commissions $0.00
+- Day 64: ops 83, capital $17,501, academia stage 3, management firms operating 3, brokers operating 1, landlord units rented 0, brokered sales 0, direct sales 0, fees $12,596.62, commissions $0.00
+- Day 65: ops 98, capital $16,294, academia stage 4, management firms operating 3, brokers operating 1, landlord units rented 0, brokered sales 0, direct sales 0, fees $12,782.35, commissions $0.00
+- Day 66: ops 106, capital $18,288, academia stage 4, management firms operating 3, brokers operating 1, landlord units rented 0, brokered sales 0, direct sales 0, fees $12,967.40, commissions $0.00
+- Day 67: ops 110, capital $19,604, academia stage 4, management firms operating 3, brokers operating 1, landlord units rented 0, brokered sales 0, direct sales 0, fees $13,151.61, commissions $0.00
+- Day 68: ops 114, capital $18,650, academia stage 4, management firms operating 3, brokers operating 1, landlord units rented 1, brokered sales 2, direct sales 0, fees $13,334.98, commissions $23.30
+- Day 69: ops 118, capital $20,546, academia stage 4, management firms operating 3, brokers operating 1, landlord units rented 1, brokered sales 2, direct sales 0, fees $13,517.50, commissions $23.30
+- Day 70: ops 124, capital $17,354, academia stage 4, management firms operating 3, brokers operating 1, landlord units rented 1, brokered sales 2, direct sales 0, fees $13,699.37, commissions $23.30
+- Day 71: ops 128, capital $15,166, academia stage 4, management firms operating 3, brokers operating 1, landlord units rented 1, brokered sales 2, direct sales 0, fees $13,880.42, commissions $23.30
+- Day 72: ops 133, capital $14,547, academia stage 4, management firms operating 3, brokers operating 0, landlord units rented 1, brokered sales 2, direct sales 0, fees $14,060.82, commissions $23.30
+- Day 73: ops 142, capital $17,100, academia stage 4, management firms operating 3, brokers operating 1, landlord units rented 1, brokered sales 3, direct sales 0, fees $14,240.57, commissions $31.24
+- Day 74: ops 151, capital $17,825, academia stage 4, management firms operating 3, brokers operating 1, landlord units rented 1, brokered sales 3, direct sales 0, fees $14,419.33, commissions $31.24
+- Day 75: ops 159, capital $18,540, academia stage 4, management firms operating 3, brokers operating 1, landlord units rented 1, brokered sales 5, direct sales 0, fees $14,597.46, commissions $57.08
+
+## Firsts
+
+- management_firm: day 6: Harrowfield Property Management in Harrowfield
+- broker_firm: day 61: Ironbridge Realty in Ironbridge
+- landlord: day 68: Marsh family — Ironbridge in Ironbridge (large, $504.74)
+- brokered_sale: day 68: home_purchase in Ironbridge: $271.78, commission $8.15
+
+## Property events
+
+- day 4: management firm premises building in Harrowfield: Harrowfield Property Management (sponsor Harrowfield Housing — Rental transferred $300.00 seed capital)
+- day 4: management firm premises building in Ironbridge: Ironbridge Property Management (sponsor Ironbridge Housing — Rental transferred $300.00 seed capital)
+- day 4: management firm premises building in Lakeside: Lakeside Property Management (sponsor Lakeside Housing — Rental transferred $300.00 seed capital)
+- day 6: management firm operating in Harrowfield: Harrowfield Property Management (staff 5, seed $300.00)
+- day 6: management firm operating in Ironbridge: Ironbridge Property Management (staff 5, seed $300.00)
+- day 6: management firm operating in Lakeside: Lakeside Property Management (staff 5, seed $300.00)
+- day 6: first management fee in Ironbridge: Ironbridge Property Management collected $107.57 (10% of $1,075.68 landlord rent)
+- day 6: first management fee in Lakeside: Lakeside Property Management collected $79.40 (10% of $793.96 landlord rent)
+- day 6: first management fee in Harrowfield: Harrowfield Property Management collected $53.15 (10% of $531.54 landlord rent)
+- day 59: broker firm premises building in Ironbridge: Ironbridge Realty (sponsor Ironbridge Housing — Rental transferred $1,000.00 seed capital)
+- day 61: broker firm operating in Ironbridge: Ironbridge Realty (staff 2, seed $1,000.00)
+- day 68: INDIVIDUAL LANDLORD: Marsh family — Ironbridge buys a large unit in Ironbridge for $504.74 (down $100.95, loan $403.79 at 3.00%, brokered, broker commission $15.14) to rent out

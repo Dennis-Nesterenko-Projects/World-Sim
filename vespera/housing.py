@@ -440,6 +440,18 @@ class HousingWorld:
         self._prev_succession: Dict[str, int] = {}
         self._purchase_next_day: Dict[str, int] = {}
         self._low_cash_days: Dict[str, int] = {}
+        # PROPERTY HOOK (minimal, backward-compatible): an
+        # optional broker callback set by the property layer
+        # (vespera/property.py), called as
+        # broker_callback(town, price, buyer_name) -> commission.
+        # When set and a broker operates in town, a home
+        # purchase is brokered: the seller (town landlord
+        # company) receives price minus commission, the
+        # broker receives the commission, the buyer still
+        # pays the full price.  When None (housing and
+        # insurance runs, all housing tests), behaviour is
+        # exactly as before: the seller receives the price.
+        self.broker_callback = None
         # Per-family housing cash flows, for the adjusted book.
         self.fam_down: Dict[str, float] = {}
         self.fam_mortgage_paid: Dict[str, float] = {}
@@ -718,12 +730,21 @@ class HousingWorld:
             self._purchase_next_day[fam.entity_id] = self.day + 7
             return
         # Execute: family pays down, bank lends, landlord receives price.
+        # With a broker callback (property layer), the sale is
+        # brokered: seller receives price minus commission.
         landlord = self.landlords[fam.town]
+        commission = 0.0
+        if self.broker_callback is not None:
+            try:
+                commission = float(self.broker_callback(fam.town, price, fam.name) or 0.0)
+            except Exception:
+                commission = 0.0
+            commission = max(0.0, min(commission, price))
         fam.cash -= down
         bank.cash -= loan
         bank.loans_outstanding += loan
-        landlord.cash += price
-        landlord.revenue_total += price
+        landlord.cash += price - commission
+        landlord.revenue_total += price - commission
         self._free_rental(fam)
         stock.vacant -= 1.0
         stock.owner_family += 1.0
@@ -746,7 +767,9 @@ class HousingWorld:
             f"day {self.day}: MORTGAGE: {fam.name} buys a {spec} unit in "
             f"{fam.town} for ${price:,.2f} (down ${down:,.2f}, loan "
             f"${loan:,.2f} at {rate:.2%} from {bank.name}, payment "
-            f"${daily_pay:,.2f}/day over {MORTGAGE_TERM_DAYS} days)")
+            f"${daily_pay:,.2f}/day over {MORTGAGE_TERM_DAYS} days"
+            + (f", broker commission ${commission:,.2f}" if commission > 0 else "")
+            + ")")
         self._purchase_next_day[fam.entity_id] = 10 ** 9
 
     def _step_family_mortgages(self, fam) -> None:
