@@ -146,25 +146,48 @@ def generated_name(function: str, town: str, cause: str) -> str:
     return f"{function} — {town} — {cause}"
 
 
-def interest_rate(borrowing_demand: float, supply: float) -> float:
-    """Interest rate emerging from capital supply vs demand.
+# CENTRAL BANK HOOK (minimal, backward-compatible): the central
+# bank layer (vespera/central_bank.py) sets the policy rate
+# through set_policy_rate() after each backbone day, and the
+# rate applies to loan originations on the NEXT backbone day
+# (the same one-day lag as the transport visitor factor and
+# the demographics health factor).  The baseline policy rate
+# is 0.03, at which the formula below is exactly the original
+# one, so every earlier run and test is unchanged.
+POLICY_RATE_BASELINE = 0.03
+_POLICY_RATE = POLICY_RATE_BASELINE
 
-    rate = 0.03 + 0.15 * demand / (demand + supply), floored
-    at 0.03 and capped at 0.25.  The share form is used
-    deliberately instead of a raw demand/supply ratio: total
-    remaining capital need for all stalled sites in a town is
-    routinely tens of thousands of dollars, so a raw ratio
-    would saturate at the cap on every loan and the rate
-    would never move.  With the share form, plentiful deposits
-    relative to demand push the rate toward the floor, and
-    scarce deposits push it up, and it moves as deposits and
-    demand change.  It is a per-loan total rate over the loan
-    term, not an annual rate, and it is recorded at origination
-    for each loan, so the run shows the rate moving.
+
+def set_policy_rate(rate: float) -> None:
+    """Set the central bank policy rate used by interest_rate()."""
+    global _POLICY_RATE
+    _POLICY_RATE = float(rate)
+
+
+def policy_rate() -> float:
+    """Current central bank policy rate (default 0.03)."""
+    return _POLICY_RATE
+
+
+def interest_rate(borrowing_demand: float, supply: float) -> float:
+    """Interest rate emerging from capital supply vs demand,
+    shifted by the central bank policy rate.
+
+    Base rate = 0.03 + 0.15 * demand / (demand + supply),
+    floored at 0.03 and capped at 0.25 (original formula; see
+    the original docstring reasoning for the share form).  The
+    lending rate is then base + (policy rate - 0.03), clamped
+    to [0.03, 0.30]: at the baseline policy rate of 0.03 the
+    result is exactly the original rate, and a policy move of
+    +0.05 moves every new loan's rate by +0.05.  It is a
+    per-loan total rate over the loan term, not an annual
+    rate, and it is recorded at origination for each loan, so
+    the run shows the rate moving with policy.
     """
     total = borrowing_demand + max(0.0, supply)
     share = borrowing_demand / total if total > 0 else 0.0
-    return round(min(0.25, max(0.03, 0.03 + 0.15 * share)), 4)
+    base = min(0.25, max(0.03, 0.03 + 0.15 * share))
+    return round(min(0.30, max(0.03, base + (_POLICY_RATE - POLICY_RATE_BASELINE))), 4)
 
 
 @dataclass
@@ -244,6 +267,13 @@ class Institution:
     # share assets = deposits + equity.  Absent the exchange
     # layer this stays 0 and the original identity is unchanged.
     share_assets: float = 0.0
+    # HOOK (central bank layer): loans from the central bank
+    # (lender of last resort), principal plus accrued interest.
+    # The balance sheet becomes cash + loans + share assets =
+    # deposits + equity + central_bank_loans.  Absent the
+    # central bank layer this stays 0 and the original identity
+    # is unchanged.
+    central_bank_loans: float = 0.0
     loans: List[Loan] = field(default_factory=list)
     defaults: int = 0
     default_loss_total: float = 0.0
@@ -259,7 +289,8 @@ class Institution:
         if self.kind != "bank":
             return True
         return abs((self.cash + self.loans_outstanding + self.share_assets)
-                   - (self.deposits + self.equity)) <= tol
+                   - (self.deposits + self.equity
+                      + self.central_bank_loans)) <= tol
 
 
 @dataclass
