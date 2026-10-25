@@ -1,0 +1,398 @@
+# Validation
+
+- Passed: True
+- Gaps: 0
+
+## Gaps
+
+- none
+
+## Checks
+
+- Voss family — Ironbridge (important, Ironbridge): cash $2,818.42 + deposits $128.99 + shares $5,727.03 = wealth $8,674.44; controls: none; office: Chancellor of Valdris; successions: 1
+- Marsh family — Ironbridge (important, Ironbridge): cash $991.18 + deposits $128.99 + shares $14,767.80 = wealth $15,887.96; controls: ['IRO-IRO (207/1000 = 21%)', 'IRO-IRO3 (114/1000 = 11%)']; office: none; successions: 1
+- Whitfield family — Ironbridge (important, Ironbridge): cash $541.75 + deposits $67.07 + shares $12,892.24 = wealth $13,501.06; controls: ['IRO-IRO2 (114/1000 = 11%)']; office: County Executive of Northfield County; successions: 1
+- Fontaine family — Lakeside (important, Lakeside): cash $397.39 + deposits $0.00 + shares $9,899.85 = wealth $10,297.24; controls: none; office: County Executive of Southport County; successions: 1
+- Keller family — Ironbridge (important, Ironbridge): cash $113.97 + deposits $67.07 + shares $11,134.22 = wealth $11,315.27; controls: none; office: Mayor of Ironbridge; successions: 1
+- Nair family — Lakeside (important, Lakeside): cash $970.73 + deposits $0.00 + shares $7,865.19 = wealth $8,835.92; controls: none; office: Mayor of Lakeside; successions: 1
+- Ortiz family — Harrowfield (important, Harrowfield): cash $83.04 + deposits $0.00 + shares $9,203.54 = wealth $9,286.59; controls: none; office: Mayor of Harrowfield; successions: 1
+- Thorne family — Ironbridge (important, Ironbridge): cash $93.24 + deposits $67.07 + shares $9,789.18 = wealth $9,949.49; controls: none; office: none; successions: 1
+- Lindqvist family — Ironbridge (important, Ironbridge): cash $72.87 + deposits $67.07 + shares $9,139.20 = wealth $9,279.15; controls: ['IRO-IRO4 (100/1000 = 10%)']; office: none; successions: 1
+- Reyes family — Ironbridge (important, Ironbridge): cash $92.88 + deposits $67.07 + shares $9,716.61 = wealth $9,876.55; controls: none; office: none; successions: 1
+- Okonkwo family — Ironbridge (important, Ironbridge): cash $142.62 + deposits $67.07 + shares $9,513.80 = wealth $9,723.49; controls: none; office: none; successions: 1
+- Berg family — Ironbridge (important, Ironbridge): cash $27.34 + deposits $67.07 + shares $9,507.07 = wealth $9,601.47; controls: none; office: none; successions: 1
+- Halvorsen family — Ironbridge (important, Ironbridge): cash $65.25 + deposits $67.07 + shares $7,918.11 = wealth $8,050.44; controls: none; office: none; successions: 1
+- Tanaka family — Lakeside (important, Lakeside): cash $156.26 + deposits $0.00 + shares $8,498.40 = wealth $8,654.66; controls: ['LAK-LAK (210/1000 = 21%)']; office: none; successions: 1
+- Fernandez family — Harrowfield (important, Harrowfield): cash $96.92 + deposits $0.00 + shares $7,775.59 = wealth $7,872.51; controls: none; office: none; successions: 1
+- Haddad family — Ironbridge (important, Ironbridge): cash $97.57 + deposits $67.07 + shares $8,429.62 = wealth $8,594.27; controls: none; office: none; successions: 1
+- Adler family — Harrowfield (important, Harrowfield): cash $64.37 + deposits $0.00 + shares $8,117.93 = wealth $8,182.29; controls: none; office: none; successions: 1
+- Shortage family — Ironbridge (pop, Ironbridge): cash $71.73 + deposits $30.99 + shares $3,206.36 = wealth $3,309.08; controls: none; office: none; successions: 1
+- Shortage family II — Ironbridge (pop, Ironbridge): cash $81.01 + deposits $30.99 + shares $1,433.68 = wealth $1,545.68; controls: none; office: none; successions: 0
+- Shortage family III — Ironbridge (pop, Ironbridge): cash $72.41 + deposits $30.99 + shares $2,137.50 = wealth $2,240.90; controls: none; office: none; successions: 0
+- Shortage family — Lakeside (pop, Lakeside): cash $42.88 + deposits $0.00 + shares $220.67 = wealth $263.55; controls: none; office: none; successions: 0
+- Shortage family II — Lakeside (pop, Lakeside): cash $72.73 + deposits $0.00 + shares $148.29 = wealth $221.02; controls: none; office: none; successions: 0
+- Shortage family IV — Ironbridge (pop, Ironbridge): cash $87.40 + deposits $87.40 + shares $0.00 = wealth $174.79; controls: none; office: none; successions: 0
+- telecom (Ironbridge, operating): delivered 204.0 vs demand 204.0 today, billed $4,441.00 total
+- telecom (Lakeside, operating): delivered 136.0 vs demand 136.0 today, billed $1,197.00 total
+- telecom (Harrowfield, operating): delivered 116.0 vs demand 116.0 today, billed $879.00 total
+- tech Broadband Internet unlocked day 75
+- tech Mobile Internet not unlocked: research output 0.5/10.0
+- tech Smartphone Mobile not unlocked: research output 0.0/10.0
+- tech Recycling Efficiency unlocked day 71
+- delayed signals delivered: 900, queued: 0
+- country_valdris: treasury $144,269.51 reconciles (start $120,000.00 + revenue $73,469.51 - spending $49,200.00)
+- state_central_province: treasury $55,731.70 reconciles (start $30,000.00 + revenue $44,481.70 - spending $18,750.00)
+- county_northfield: treasury $30,537.13 reconciles (start $15,000.00 + revenue $24,537.13 - spending $9,000.00)
+- county_southport: treasury $11,450.67 reconciles (start $15,000.00 + revenue $5,450.67 - spending $9,000.00)
+- town_ironbridge: treasury $43,129.68 reconciles (start $5,000.00 + revenue $49,738.14 - spending $11,608.47)
+- town_lakeside: treasury $3,381.32 reconciles (start $5,000.00 + revenue $8,119.12 - spending $9,737.80)
+- town_harrowfield: treasury $2,744.65 reconciles (start $5,000.00 + revenue $6,988.64 - spending $9,244.00)
+- IRO-IRO (corp_0024, listed day 21): price $41.34, outstanding 1000, market cap $41,336.10, trades 55, dividends $8,223.24
+- IRO-IRO2 (corp_0032, listed day 26): price $81.94, outstanding 1000, market cap $81,943.75, trades 47, dividends $6,167.92
+- IRO-IRO3 (corp_0039, listed day 33): price $10.91, outstanding 1000, market cap $10,907.68, trades 29, dividends $259.99
+- LAK-LAK (corp_0042, listed day 37): price $6.77, outstanding 1000, market cap $6,770.98, trades 34, dividends $100.56
+- IRO-IRO4 (corp_0046, listed day 40): price $14.16, outstanding 1000, market cap $14,157.09, trades 29, dividends $1,005.22
+- IRO-IRO5 (corp_0054, listed day 45): price $12.41, outstanding 1000, market cap $12,411.41, trades 28, dividends $756.66
+- IRO-IRO6 (corp_0058, listed day 46): price $17.27, outstanding 977, market cap $16,868.86, trades 23, dividends $1,935.44
+- IRO-IRO7 (corp_0070, listed day 50): price $6.68, outstanding 962, market cap $6,424.08, trades 22, dividends $329.63
+- HAR-HAR (corp_0133, listed day 61): price $4.94, outstanding 595, market cap $2,940.35, trades 10, dividends $229.31
+- IRO-IRO8 (corp_0132, listed day 61): price $4.71, outstanding 681, market cap $3,208.22, trades 12, dividends $162.81
+- IRO-IRO9 (corp_0135, listed day 62): price $3.64, outstanding 410, market cap $1,490.91, trades 6, dividends $253.15
+- LAK-LAK2 (corp_0136, listed day 62): price $3.79, outstanding 540, market cap $2,049.28, trades 7, dividends $89.78
+- HAR-HAR2 (corp_0138, listed day 63): price $4.55, outstanding 570, market cap $2,591.71, trades 10, dividends $94.87
+- HAR-HAR3 (corp_0139, listed day 63): price $4.01, outstanding 510, market cap $2,042.91, trades 8, dividends $137.49
+- HAR-HAR4 (corp_0137, listed day 63): price $4.66, outstanding 480, market cap $2,236.96, trades 8, dividends $131.10
+- IRO-IRO10 (corp_0143, listed day 64): price $3.73, outstanding 460, market cap $1,717.46, trades 7, dividends $63.94
+- IRO-IRO11 (corp_0144, listed day 64): price $7.55, outstanding 659, market cap $4,977.38, trades 12, dividends $218.24
+- LAK-LAK3 (corp_0142, listed day 64): price $7.24, outstanding 638, market cap $4,618.25, trades 10, dividends $106.95
+- IRO-IRO12 (corp_0148, listed day 65): price $3.83, outstanding 520, market cap $1,993.47, trades 9, dividends $37.26
+- HAR-HAR5 (corp_0163, listed day 70): price $3.77, outstanding 330, market cap $1,243.90, trades 6, dividends $52.78
+- IRO-IRO13 (corp_0169, listed day 71): price $3.37, outstanding 280, market cap $943.60, trades 5, dividends $32.16
+- IRO-IRO14 (corp_0184, listed day 73): price $3.07, outstanding 180, market cap $553.23, trades 3, dividends $7.41
+- IRO-IRO15 (corp_0194, listed day 74): price $4.56, outstanding 100, market cap $456.29, trades 2, dividends $0.00
+- IRO-IRO16 (corp_0203, listed day 75): price $3.45, outstanding 60, market cap $206.82, trades 1, dividends $0.00
+- exchange operating in Ironbridge since day 52, staff 5, fees $1,830.53
+- pop pool Ironbridge/low: cash $16,200.10 (seeded $16,800.00, aggregate proxy)
+- pop pool Ironbridge/medium: cash $2,582.69 (seeded $6,960.00, aggregate proxy)
+- pop pool Ironbridge/high: cash $0.00 (seeded $216.00, aggregate proxy)
+- pop pool Ironbridge/elite: cash $0.00 (seeded $24.00, aggregate proxy)
+- pop pool Lakeside/low: cash $12,558.03 (seeded $12,600.00, aggregate proxy)
+- pop pool Lakeside/medium: cash $3,744.20 (seeded $5,220.00, aggregate proxy)
+- pop pool Lakeside/high: cash $0.00 (seeded $162.00, aggregate proxy)
+- pop pool Lakeside/elite: cash $0.00 (seeded $18.00, aggregate proxy)
+- pop pool Harrowfield/low: cash $8,678.49 (seeded $8,400.00, aggregate proxy)
+- pop pool Harrowfield/medium: cash $2,986.96 (seeded $3,480.00, aggregate proxy)
+- pop pool Harrowfield/high: cash $0.00 (seeded $108.00, aggregate proxy)
+- pop pool Harrowfield/elite: cash $0.00 (seeded $12.00, aggregate proxy)
+- Ironbridge personal_care Corporation — Personal Care — Ironbridge — Care Shortage (Ironbridge, personal_care): 1 members, cash $21,313.05
+- Ironbridge repair_services Corporation — Repair Services — Ironbridge — Repair Shortage (Ironbridge, repair_services): 1 members, cash $15,520.48
+- Ironbridge Timber Corporation — Ironbridge Timber-to-Lumber Works #1 (Ironbridge, Timber): 2 members, cash $560.71
+- Lakeside Timber Corporation — Lakeside Timber-to-Lumber Works #1 (Lakeside, Timber): 1 members, cash $641.95
+- Ironbridge Tools Corporation — Ironbridge Metal-to-Tools Works #1 (Ironbridge, Tools): 1 members, cash $4,601.15
+- Ironbridge Metal Corporation — Ironbridge Iron Ore+Coal-to-Metal Works #1 (Ironbridge, Metal): 2 members, cash $2,925.82
+- Ironbridge Tools Corporation — Ironbridge Metal-to-Tools Works #2 (Ironbridge, Tools): 2 members, cash $6,989.37
+- Ironbridge Construction Corporation — Ironbridge Lumber+Metal-to-Housing Material Works #1 (Ironbridge, Construction): 2 members, cash $801.94
+- Ironbridge Tools Corporation — Ironbridge Metal-to-Tools Works #4 (Ironbridge, Tools): 2 members, cash $2,028.19
+- Harrowfield Tools Corporation — Harrowfield Metal-to-Tools Works #1 (Harrowfield, Tools): 1 members, cash $2,066.51
+- Ironbridge health_services Corporation — Health Services — Ironbridge — Clinic Shortage (Ironbridge, health_services): 1 members, cash $1,846.54
+- Lakeside Tools Corporation — Lakeside Metal-to-Tools Works #1 (Lakeside, Tools): 1 members, cash $1,619.92
+- Harrowfield Textiles Corporation — Harrowfield Fibre-to-Cloth Works #2 (Harrowfield, Textiles): 2 members, cash $1,624.64
+- Harrowfield Tools Corporation — Harrowfield Metal-to-Tools Works #2 (Harrowfield, Tools): 1 members, cash $1,901.43
+- Harrowfield Tools Corporation — Harrowfield Metal-to-Tools Works #3 (Harrowfield, Tools): 1 members, cash $1,495.48
+- Lakeside Tools Corporation — Lakeside Metal-to-Tools Works #2 (Lakeside, Tools): 2 members, cash $3,164.57
+- Ironbridge Construction Corporation — Ironbridge Lumber+Metal-to-Housing Material Works #2 (Ironbridge, Construction): 1 members, cash $1,348.16
+- Ironbridge health_services Corporation — Health Services — Ironbridge — Clinic Shortage (Ironbridge, health_services): 1 members, cash $3,803.12
+- Ironbridge Tools Corporation — Ironbridge Metal-to-Tools Works #6 (Ironbridge, Tools): 1 members, cash $1,444.60
+- Harrowfield Textiles Corporation — Harrowfield Fibre-to-Cloth Works #1 (Harrowfield, Textiles): 1 members, cash $994.45
+- Ironbridge Construction Corporation — Ironbridge Lumber+Metal-to-Housing Material Works #4 (Ironbridge, Construction): 2 members, cash $780.29
+- Ironbridge Tools Corporation — Ironbridge Metal-to-Tools Works #7 (Ironbridge, Tools): 1 members, cash $493.41
+- Ironbridge Metal Corporation — Ironbridge Iron Ore+Coal-to-Metal Works #3 (Ironbridge, Metal): 2 members, cash $424.21
+- Ironbridge Tools Corporation — Ironbridge Metal-to-Tools Works #8 (Ironbridge, Tools): 2 members, cash $198.22
+- water utility (Ironbridge, operating): delivered 150.0 vs demand 162.0 today, billed $3,833.50 total
+- sewage utility (Ironbridge, operating): delivered 100.0 vs demand 117.0 today, billed $2,199.00 total
+- garbage utility (Ironbridge, operating): delivered 72.6 vs demand 72.6 today, billed $1,821.15 total
+- water utility (Lakeside, operating): delivered 113.0 vs demand 113.0 today, billed $1,312.20 total
+- sewage utility (Lakeside, operating): delivered 83.5 vs demand 83.5 today, billed $810.00 total
+- garbage utility (Lakeside, operating): delivered 51.9 vs demand 51.9 today, billed $631.26 total
+- water utility (Harrowfield, operating): delivered 88.0 vs demand 88.0 today, billed $851.40 total
+- sewage utility (Harrowfield, operating): delivered 62.0 vs demand 62.0 today, billed $496.08 total
+- garbage utility (Harrowfield, operating): delivered 38.4 vs demand 38.4 today, billed $385.02 total
+- waste hauling (Ironbridge, operating): hauled 594.3 units total
+- waste hauling (Lakeside, operating): hauled 313.8 units total
+- waste hauling (Harrowfield, operating): hauled 275.6 units total
+- waste hauling (Ironbridge, operating): hauled 212.9 units total
+- waste hauling (Lakeside, operating): hauled 120.0 units total
+- waste hauling (Harrowfield, operating): hauled 106.6 units total
+- waste hauling (Ironbridge, operating): hauled 169.9 units total
+- waste hauling (Lakeside, operating): hauled 99.0 units total
+- waste hauling (Ironbridge, operating): hauled 15.0 units total
+- waste stream construction: generated 849.2, hauled 849.2
+- waste stream demolition: generated 808.0, hauled 708.8
+- waste stream industrial: generated 381.4, hauled 349.0
+- waste stream household_overflow: generated 0.0, hauled 0.0
+- court payments from shared capital: $0.00 (registry active)
+- court payments from company/corp cash: $55,851.27; assessed but unpaid (no cash account): $18,716.21
+- Town Court — Ironbridge — petty_crime (town, Ironbridge, operating): formed day 23, staff 6, legitimacy 1.00, cases heard 117
+- Town Court — Lakeside — permit (town, Lakeside, operating): formed day 58, staff 6, legitimacy 0.87, cases heard 22
+- Town Court — Harrowfield — permit (town, Harrowfield, operating): formed day 61, staff 6, legitimacy 0.83, cases heard 18
+- dispute_0001 (petty_crime, Ironbridge): Store — Ironbridge vs Offender — Ironbridge, claim $184, outcome dismissed_on_delay, paid $0, court 
+- dispute_0002 (petty_crime, Ironbridge): Store — Ironbridge vs Offender — Ironbridge, claim $153, outcome punished_petty, paid $0, court Town Court — Ironbridge — petty_crime
+- dispute_0003 (petty_crime, Ironbridge): Store — Ironbridge vs Offender — Ironbridge, claim $80, outcome punished_petty, paid $0, court Town Court — Ironbridge — petty_crime
+- dispute_0004 (petty_crime, Harrowfield): Store — Harrowfield vs Offender — Harrowfield, claim $136, outcome punished_petty, paid $0, court Town Court — Ironbridge — petty_crime
+- dispute_0005 (contract, Ironbridge): Ironbridge -to-Power Distribution Works #1 vs Ironbridge -to-Power Distribution Works #1, claim $500, outcome settle, paid $250, court Town Court — Ironbridge — petty_crime
+- dispute_0006 (petty_crime, Ironbridge): Store — Ironbridge vs Offender — Ironbridge, claim $51, outcome punished_petty, paid $0, court Town Court — Ironbridge — petty_crime
+- dispute_0007 (contract, Ironbridge): Ironbridge -to-Power Distribution Works #1 vs Ironbridge -to-Power Distribution Works #1, claim $500, outcome settle, paid $250, court Town Court — Ironbridge — petty_crime
+- dispute_0008 (petty_crime, Ironbridge): Store — Ironbridge vs Offender — Ironbridge, claim $179, outcome punished_petty, paid $0, court Town Court — Ironbridge — petty_crime
+- dispute_0009 (petty_crime, Harrowfield): Store — Harrowfield vs Offender — Harrowfield, claim $163, outcome punished_petty, paid $0, court Town Court — Ironbridge — petty_crime
+- dispute_0010 (petty_crime, Ironbridge): Store — Ironbridge vs Offender — Ironbridge, claim $103, outcome punished_petty, paid $0, court Town Court — Ironbridge — petty_crime
+- dispute_0011 (white_collar, Ironbridge): Ironbridge Coal-to-Coal Works #1 vs Manager — Ironbridge Coal-to-Coal Works #1, claim $1,573, outcome punished_white_collar, paid $0, court Town Court — Ironbridge — petty_crime
+- dispute_0012 (petty_crime, Harrowfield): Store — Harrowfield vs Offender — Harrowfield, claim $125, outcome punished_petty, paid $0, court Town Court — Ironbridge — petty_crime
+- dispute_0013 (petty_crime, Lakeside): Store — Lakeside vs Offender — Lakeside, claim $116, outcome punished_petty, paid $0, court Town Court — Ironbridge — petty_crime
+- dispute_0014 (petty_crime, Harrowfield): Store — Harrowfield vs Offender — Harrowfield, claim $176, outcome punished_petty, paid $0, court Town Court — Ironbridge — petty_crime
+- dispute_0015 (petty_crime, Lakeside): Store — Lakeside vs Offender — Lakeside, claim $159, outcome punished_petty, paid $0, court Town Court — Ironbridge — petty_crime
+- dispute_0016 (contract, Ironbridge): Ironbridge -to-Power Distribution Works #1 vs Ironbridge Iron Ore-to-Iron Ore Works #1, claim $500, outcome settle, paid $0, court Town Court — Ironbridge — petty_crime
+- dispute_0017 (petty_crime, Lakeside): Store — Lakeside vs Offender — Lakeside, claim $126, outcome punished_petty, paid $0, court Town Court — Ironbridge — petty_crime
+- dispute_0018 (petty_crime, Harrowfield): Store — Harrowfield vs Offender — Harrowfield, claim $147, outcome punished_petty, paid $0, court Town Court — Ironbridge — petty_crime
+- dispute_0019 (contract, Ironbridge): Ironbridge -to-Power Distribution Works #1 vs Ironbridge Iron Ore-to-Iron Ore Works #1, claim $500, outcome settle, paid $0, court Town Court — Ironbridge — petty_crime
+- dispute_0020 (permit, Lakeside): Mine applicants — Lakeside vs Lakeside Town Council, claim $1,000, outcome permit_reversed, paid $0, court Town Court — Ironbridge — petty_crime
+- dispute_0021 (contract, Lakeside): Lakeside Timber-to-Lumber Works #1 vs Lakeside Timber-to-Lumber Works #2, claim $800, outcome settle, paid $269, court Town Court — Ironbridge — petty_crime
+- dispute_0022 (permit, Lakeside): Mine applicants — Lakeside vs Lakeside Town Council, claim $1,000, outcome permit_reversed, paid $0, court Town Court — Ironbridge — petty_crime
+- dispute_0023 (permit, Harrowfield): Mine applicants — Harrowfield vs Harrowfield Town Council, claim $1,350, outcome permit_reversed, paid $0, court Town Court — Ironbridge — petty_crime
+- dispute_0024 (contract, Ironbridge): Ironbridge -to-Power Distribution Works #1 vs Ironbridge Iron Ore-to-Iron Ore Works #1, claim $500, outcome settle, paid $0, court Town Court — Ironbridge — petty_crime
+- dispute_0025 (permit, Lakeside): Timber Camp applicants — Lakeside vs Lakeside Town Council, claim $1,350, outcome permit_reversed, paid $0, court Town Court — Ironbridge — petty_crime
+- dispute_0026 (permit, Harrowfield): Mine applicants — Harrowfield vs Harrowfield Town Council, claim $1,150, outcome permit_reversed, paid $0, court Town Court — Ironbridge — petty_crime
+- dispute_0027 (white_collar, Ironbridge): Ironbridge Iron Ore-to-Iron Ore Works #2 vs Manager — Ironbridge Iron Ore-to-Iron Ore Works #2, claim $762, outcome punished_white_collar, paid $0, court Town Court — Ironbridge — petty_crime
+- dispute_0028 (contract, Ironbridge): Ironbridge -to-Power Distribution Works #1 vs Ironbridge Iron Ore-to-Iron Ore Works #1, claim $500, outcome settle, paid $0, court Town Court — Ironbridge — petty_crime
+- dispute_0029 (permit, Harrowfield): Timber Camp applicants — Harrowfield vs Harrowfield Town Council, claim $1,350, outcome permit_reversed, paid $0, court Town Court — Ironbridge — petty_crime
+- dispute_0030 (white_collar, Ironbridge): Entertainment — Ironbridge — Leisure Shortage vs Manager — Entertainment — Ironbridge — Leisure Shortage, claim $2,413, outcome punished_white_collar, paid $7,240, court Town Court — Ironbridge — petty_crime
+- dispute_0031 (petty_crime, Lakeside): Store — Lakeside vs Offender — Lakeside, claim $84, outcome punished_petty, paid $0, court Town Court — Ironbridge — petty_crime
+- dispute_0032 (contract, Ironbridge): Ironbridge -to-Power Distribution Works #1 vs Ironbridge Iron Ore-to-Iron Ore Works #1, claim $500, outcome settle, paid $0, court Town Court — Ironbridge — petty_crime
+- dispute_0033 (contract, Lakeside): Lakeside Timber-to-Lumber Works #1 vs Lakeside Timber-to-Lumber Works #2, claim $800, outcome settle, paid $192, court Town Court — Ironbridge — petty_crime
+- dispute_0034 (permit, Harrowfield): Mine applicants — Harrowfield vs Harrowfield Town Council, claim $1,250, outcome permit_reversed, paid $0, court Town Court — Ironbridge — petty_crime
+- dispute_0035 (permit, Lakeside): Mine applicants — Lakeside vs Lakeside Town Council, claim $1,000, outcome permit_reversed, paid $0, court Town Court — Ironbridge — petty_crime
+- dispute_0036 (contract, Harrowfield): Harrowfield Timber-to-Lumber Works #1 vs Harrowfield Timber-to-Lumber Works #1, claim $544, outcome settle, paid $260, court Town Court — Ironbridge — petty_crime
+- dispute_0037 (petty_crime, Ironbridge): Personal Care — Ironbridge — Care Shortage vs Offender — Ironbridge, claim $171, outcome punished_petty, paid $0, court Town Court — Ironbridge — petty_crime
+- dispute_0038 (contract, Lakeside): Lakeside Timber-to-Lumber Works #1 vs Lakeside Timber-to-Lumber Works #2, claim $800, outcome settle, paid $77, court Town Court — Ironbridge — petty_crime
+- dispute_0039 (permit, Harrowfield): Mine applicants — Harrowfield vs Harrowfield Town Council, claim $1,250, outcome permit_reversed, paid $0, court Town Court — Ironbridge — petty_crime
+- dispute_0040 (petty_crime, Ironbridge): Personal Care — Ironbridge — Care Shortage vs Offender — Ironbridge, claim $195, outcome punished_petty, paid $0, court Town Court — Ironbridge — petty_crime
+- dispute_0041 (petty_crime, Harrowfield): Store — Harrowfield vs Offender — Harrowfield, claim $83, outcome punished_petty, paid $0, court Town Court — Ironbridge — petty_crime
+- dispute_0042 (contract, Lakeside): Lakeside Timber-to-Lumber Works #1 vs Lakeside Timber-to-Lumber Works #2, claim $800, outcome settle, paid $77, court Town Court — Ironbridge — petty_crime
+- dispute_0043 (permit, Harrowfield): Mine applicants — Harrowfield vs Harrowfield Town Council, claim $1,250, outcome permit_reversed, paid $0, court Town Court — Ironbridge — petty_crime
+- dispute_0044 (petty_crime, Ironbridge): Personal Care — Ironbridge — Care Shortage vs Offender — Ironbridge, claim $88, outcome punished_petty, paid $0, court Town Court — Ironbridge — petty_crime
+- dispute_0045 (petty_crime, Harrowfield): Store — Harrowfield vs Offender — Harrowfield, claim $161, outcome punished_petty, paid $0, court Town Court — Ironbridge — petty_crime
+- dispute_0046 (contract, Lakeside): Lakeside Timber-to-Lumber Works #1 vs Lakeside Timber-to-Lumber Works #2, claim $800, outcome settle, paid $38, court Town Court — Ironbridge — petty_crime
+- dispute_0047 (permit, Harrowfield): Mine applicants — Harrowfield vs Harrowfield Town Council, claim $1,350, outcome permit_reversed, paid $0, court Town Court — Ironbridge — petty_crime
+- dispute_0048 (petty_crime, Harrowfield): Store — Harrowfield vs Offender — Harrowfield, claim $73, outcome punished_petty, paid $0, court Town Court — Ironbridge — petty_crime
+- dispute_0049 (contract, Ironbridge): Ironbridge -to-Power Distribution Works #1 vs Ironbridge Iron Ore-to-Iron Ore Works #1, claim $500, outcome settle, paid $0, court Town Court — Ironbridge — petty_crime
+- dispute_0050 (permit, Lakeside): Mine applicants — Lakeside vs Lakeside Town Council, claim $1,000, outcome permit_reversed, paid $0, court Town Court — Ironbridge — petty_crime
+- dispute_0051 (contract, Harrowfield): Harrowfield Timber-to-Lumber Works #1 vs Harrowfield Timber-to-Lumber Works #1, claim $544, outcome settle, paid $272, court Town Court — Ironbridge — petty_crime
+- dispute_0052 (white_collar, Ironbridge): Ironbridge Timber-to-Timber Works #1 vs Manager — Ironbridge Timber-to-Timber Works #1, claim $1,072, outcome punished_white_collar, paid $0, court Town Court — Ironbridge — petty_crime
+- dispute_0053 (white_collar, Ironbridge): Ironbridge Timber-to-Lumber Works #1 vs Manager — Ironbridge Timber-to-Lumber Works #1, claim $1,143, outcome punished_white_collar, paid $2,174, court Town Court — Ironbridge — petty_crime
+- dispute_0054 (white_collar, Ironbridge): Personal Care — Ironbridge — Care Shortage vs Manager — Personal Care — Ironbridge — Care Shortage, claim $2,050, outcome punished_white_collar, paid $6,149, court Town Court — Ironbridge — petty_crime
+- dispute_0055 (contract, Lakeside): Lakeside Timber-to-Lumber Works #1 vs Lakeside Timber-to-Lumber Works #2, claim $800, outcome settle, paid $77, court Town Court — Ironbridge — petty_crime
+- dispute_0056 (permit, Harrowfield): Timber Camp applicants — Harrowfield vs Harrowfield Town Council, claim $1,350, outcome permit_reversed, paid $0, court Town Court — Ironbridge — petty_crime
+- dispute_0057 (contract, Ironbridge): Ironbridge -to-Power Distribution Works #1 vs Ironbridge Iron Ore-to-Iron Ore Works #1, claim $500, outcome settle, paid $0, court Town Court — Ironbridge — petty_crime
+- dispute_0058 (permit, Lakeside): Mine applicants — Lakeside vs Lakeside Town Council, claim $1,000, outcome permit_reversed, paid $0, court Town Court — Ironbridge — petty_crime
+- dispute_0059 (permit, Harrowfield): Mine applicants — Harrowfield vs Harrowfield Town Council, claim $1,350, outcome permit_upheld, paid $0, court Town Court — Ironbridge — petty_crime
+- dispute_0060 (permit, Lakeside): Mine applicants — Lakeside vs Lakeside Town Council, claim $1,000, outcome permit_reversed, paid $0, court Town Court — Ironbridge — petty_crime
+- dispute_0061 (permit, Harrowfield): Mine applicants — Harrowfield vs Harrowfield Town Council, claim $1,250, outcome permit_upheld, paid $0, court Town Court — Ironbridge — petty_crime
+- dispute_0062 (contract, Ironbridge): Ironbridge -to-Power Distribution Works #1 vs Ironbridge Iron Ore-to-Iron Ore Works #1, claim $500, outcome settle, paid $0, court Town Court — Ironbridge — petty_crime
+- dispute_0063 (contract, Harrowfield): Harrowfield Timber-to-Lumber Works #1 vs Harrowfield Timber-to-Lumber Works #1, claim $544, outcome settle, paid $272, court Town Court — Ironbridge — petty_crime
+- dispute_0064 (white_collar, Ironbridge): Ironbridge Timber-to-Lumber Works #1 vs Manager — Ironbridge Timber-to-Lumber Works #1, claim $2,439, outcome punished_white_collar, paid $568, court Town Court — Ironbridge — petty_crime
+- dispute_0065 (contract, Ironbridge): Ironbridge -to-Power Distribution Works #1 vs Ironbridge Iron Ore-to-Iron Ore Works #1, claim $500, outcome settle, paid $0, court Town Court — Ironbridge — petty_crime
+- dispute_0066 (permit, Harrowfield): Timber Camp applicants — Harrowfield vs Harrowfield Town Council, claim $1,250, outcome permit_upheld, paid $0, court Town Court — Ironbridge — petty_crime
+- dispute_0067 (petty_crime, Ironbridge): Personal Care — Ironbridge — Care Shortage vs Offender — Ironbridge, claim $123, outcome punished_petty, paid $0, court Town Court — Ironbridge — petty_crime
+- dispute_0068 (white_collar, Lakeside): Lakeside Timber-to-Lumber Works #1 vs Manager — Lakeside Timber-to-Lumber Works #1, claim $1,570, outcome punished_white_collar, paid $2,582, court Town Court — Ironbridge — petty_crime
+- dispute_0069 (contract, Lakeside): Lakeside Timber-to-Lumber Works #1 vs Lakeside Timber-to-Lumber Works #2, claim $800, outcome settle, paid $192, court Town Court — Ironbridge — petty_crime
+- dispute_0070 (permit, Lakeside): Mine applicants — Lakeside vs Lakeside Town Council, claim $1,000, outcome permit_upheld, paid $0, court Town Court — Ironbridge — petty_crime
+- dispute_0071 (permit, Harrowfield): Mine applicants — Harrowfield vs Harrowfield Town Council, claim $1,350, outcome permit_upheld, paid $0, court Town Court — Ironbridge — petty_crime
+- dispute_0072 (white_collar, Ironbridge): Ironbridge Coal-to-Coal Works #1 vs Manager — Ironbridge Coal-to-Coal Works #1, claim $2,075, outcome punished_white_collar, paid $0, court Town Court — Ironbridge — petty_crime
+- dispute_0073 (white_collar, Ironbridge): Ironbridge Timber-to-Lumber Works #2 vs Manager — Ironbridge Timber-to-Lumber Works #2, claim $901, outcome punished_white_collar, paid $2,317, court Town Court — Ironbridge — petty_crime
+- dispute_0074 (permit, Harrowfield): Mine applicants — Harrowfield vs Harrowfield Town Council, claim $1,250, outcome permit_upheld, paid $0, court Town Court — Ironbridge — petty_crime
+- dispute_0075 (petty_crime, Lakeside): Store — Lakeside vs Offender — Lakeside, claim $175, outcome punished_petty, paid $0, court Town Court — Ironbridge — petty_crime
+- dispute_0076 (contract, Lakeside): Lakeside Timber-to-Lumber Works #1 vs Lakeside Timber-to-Lumber Works #2, claim $800, outcome settle, paid $154, court Town Court — Ironbridge — petty_crime
+- dispute_0077 (contract, Harrowfield): Harrowfield Timber-to-Lumber Works #1 vs Harrowfield Timber-to-Lumber Works #3, claim $544, outcome settle, paid $111, court Town Court — Ironbridge — petty_crime
+- dispute_0078 (white_collar, Ironbridge): Repair Services — Ironbridge — Repair Shortage vs Manager — Repair Services — Ironbridge — Repair Shortage, claim $1,880, outcome punished_white_collar, paid $1,953, court Town Court — Ironbridge — petty_crime
+- dispute_0079 (contract, Ironbridge): Ironbridge -to-Power Distribution Works #1 vs Ironbridge Iron Ore-to-Iron Ore Works #1, claim $500, outcome settle, paid $0, court Town Court — Ironbridge — petty_crime
+- dispute_0080 (permit, Lakeside): Mine applicants — Lakeside vs Lakeside Town Council, claim $1,000, outcome permit_upheld, paid $0, court Town Court — Ironbridge — petty_crime
+- dispute_0081 (contract, Harrowfield): Harrowfield Timber-to-Lumber Works #1 vs Harrowfield Timber-to-Lumber Works #3, claim $544, outcome settle, paid $0, court Town Court — Ironbridge — petty_crime
+- dispute_0082 (white_collar, Ironbridge): Ironbridge Coal-to-Coal Works #1 vs Manager — Ironbridge Coal-to-Coal Works #1, claim $881, outcome punished_white_collar, paid $0, court Town Court — Ironbridge — petty_crime
+- dispute_0083 (contract, Ironbridge): Ironbridge -to-Power Distribution Works #1 vs Ironbridge Iron Ore-to-Iron Ore Works #1, claim $500, outcome settle, paid $0, court Town Court — Ironbridge — petty_crime
+- dispute_0084 (permit, Harrowfield): Mine applicants — Harrowfield vs Harrowfield Town Council, claim $1,250, outcome permit_upheld, paid $0, court Town Court — Ironbridge — petty_crime
+- dispute_0085 (petty_crime, Ironbridge): Personal Care — Ironbridge — Care Shortage vs Offender — Ironbridge, claim $198, outcome punished_petty, paid $0, court Town Court — Ironbridge — petty_crime
+- dispute_0086 (contract, Lakeside): Lakeside -to-Power Distribution Works #1 vs Lakeside Metal-to-Tools Works #1, claim $500, outcome settle, paid $250, court Town Court — Lakeside — permit
+- dispute_0087 (contract, Harrowfield): Harrowfield Timber-to-Lumber Works #4 vs Harrowfield Metal-to-Tools Works #1, claim $500, outcome settle, paid $250, court Town Court — Ironbridge — petty_crime
+- dispute_0088 (petty_crime, Ironbridge): Personal Care — Ironbridge — Care Shortage vs Offender — Ironbridge, claim $93, outcome punished_petty, paid $0, court Town Court — Ironbridge — petty_crime
+- dispute_0089 (contract, Ironbridge): Ironbridge -to-Power Distribution Works #1 vs Ironbridge Iron Ore-to-Iron Ore Works #1, claim $500, outcome settle, paid $0, court Town Court — Ironbridge — petty_crime
+- dispute_0090 (permit, Lakeside): Timber Camp applicants — Lakeside vs Lakeside Town Council, claim $1,350, outcome permit_upheld, paid $0, court Town Court — Lakeside — permit
+- dispute_0091 (permit, Harrowfield): Mine applicants — Harrowfield vs Harrowfield Town Council, claim $1,150, outcome permit_upheld, paid $0, court Town Court — Ironbridge — petty_crime
+- dispute_0092 (labour, Ironbridge): Displaced Ironbridge Timber-to-Lumber Works #1 vs Ironbridge -to-Power Distribution Works #1, claim $1,350, outcome settle, paid $675, court Town Court — Ironbridge — petty_crime
+- dispute_0093 (permit, Lakeside): Mine applicants — Lakeside vs Lakeside Town Council, claim $1,000, outcome permit_upheld, paid $0, court Town Court — Lakeside — permit
+- dispute_0094 (labour, Harrowfield): Displaced Harrowfield Timber-to-Lumber Works #1 vs Harrowfield Timber-to-Lumber Works #4, claim $680, outcome award, paid $411, court Town Court — Ironbridge — petty_crime
+- dispute_0095 (petty_crime, Ironbridge): Personal Care — Ironbridge — Care Shortage vs Offender — Ironbridge, claim $136, outcome punished_petty, paid $0, court Town Court — Ironbridge — petty_crime
+- dispute_0096 (white_collar, Ironbridge): Ironbridge Iron Ore+Coal-to-Metal Works #3 vs Manager — Ironbridge Iron Ore+Coal-to-Metal Works #3, claim $1,370, outcome punished_white_collar, paid $447, court Town Court — Ironbridge — petty_crime
+- dispute_0097 (labour, Ironbridge): Displaced Ironbridge Timber-to-Lumber Works #1 vs Ironbridge -to-Power Distribution Works #1, claim $1,350, outcome settle, paid $111, court Town Court — Ironbridge — petty_crime
+- dispute_0098 (permit, Lakeside): Mine applicants — Lakeside vs Lakeside Town Council, claim $1,000, outcome permit_upheld, paid $0, court Town Court — Lakeside — permit
+- dispute_0099 (permit, Harrowfield): Mine applicants — Harrowfield vs Harrowfield Town Council, claim $1,350, outcome permit_upheld, paid $0, court Town Court — Harrowfield — permit
+- dispute_0100 (contract, Ironbridge): Ironbridge -to-Power Distribution Works #1 vs Ironbridge Iron Ore-to-Iron Ore Works #1, claim $500, outcome settle, paid $0, court Town Court — Ironbridge — petty_crime
+- dispute_0101 (permit, Lakeside): Mine applicants — Lakeside vs Lakeside Town Council, claim $1,000, outcome permit_upheld, paid $0, court Town Court — Lakeside — permit
+- dispute_0102 (white_collar, Ironbridge): Ironbridge Iron Ore+Coal-to-Metal Works #4 vs Manager — Ironbridge Iron Ore+Coal-to-Metal Works #4, claim $1,233, outcome punished_white_collar, paid $447, court Town Court — Ironbridge — petty_crime
+- dispute_0103 (petty_crime, Harrowfield): Meals — Harrowfield — Meal Shortage vs Offender — Harrowfield, claim $147, outcome punished_petty, paid $0, court Town Court — Harrowfield — permit
+- dispute_0104 (permit, Lakeside): Energy applicants — Lakeside vs Lakeside Town Council, claim $1,350, outcome permit_upheld, paid $0, court Town Court — Lakeside — permit
+- dispute_0105 (labour, Harrowfield): Displaced Harrowfield Timber-to-Lumber Works #1 vs Harrowfield Timber-to-Lumber Works #4, claim $680, outcome settle, paid $18, court Town Court — Harrowfield — permit
+- dispute_0106 (labour, Lakeside): Displaced Lakeside Timber-to-Lumber Works #1 vs Lakeside -to-Power Distribution Works #1, claim $1,000, outcome settle, paid $500, court Town Court — Lakeside — permit
+- dispute_0107 (permit, Harrowfield): Timber Camp applicants — Harrowfield vs Harrowfield Town Council, claim $1,250, outcome permit_upheld, paid $0, court Town Court — Harrowfield — permit
+- dispute_0108 (white_collar, Ironbridge): Credit — Ironbridge — Capital Shortage vs Manager — Credit — Ironbridge — Capital Shortage, claim $773, outcome punished_white_collar, paid $0, court Town Court — Ironbridge — petty_crime
+- dispute_0109 (contract, Ironbridge): Ironbridge -to-Power Distribution Works #1 vs Ironbridge Iron Ore-to-Iron Ore Works #1, claim $500, outcome settle, paid $0, court Town Court — Ironbridge — petty_crime
+- dispute_0110 (permit, Lakeside): Mine applicants — Lakeside vs Lakeside Town Council, claim $1,000, outcome permit_upheld, paid $0, court Town Court — Lakeside — permit
+- dispute_0111 (white_collar, Ironbridge): Personal Care — Ironbridge — Care Shortage vs Manager — Personal Care — Ironbridge — Care Shortage, claim $1,790, outcome punished_white_collar, paid $5,371, court Town Court — Ironbridge — petty_crime
+- dispute_0112 (labour, Ironbridge): Displaced Ironbridge Timber-to-Lumber Works #1 vs Ironbridge -to-Power Distribution Works #1, claim $1,350, outcome settle, paid $112, court Town Court — Ironbridge — petty_crime
+- dispute_0113 (permit, Lakeside): Mine applicants — Lakeside vs Lakeside Town Council, claim $1,000, outcome permit_upheld, paid $0, court Town Court — Lakeside — permit
+- dispute_0114 (labour, Harrowfield): Displaced Harrowfield Timber-to-Lumber Works #1 vs Harrowfield Timber-to-Lumber Works #4, claim $680, outcome settle, paid $0, court Town Court — Harrowfield — permit
+- dispute_0115 (white_collar, Ironbridge): Ironbridge Lumber+Metal-to-Housing Material Works #3 vs Manager — Ironbridge Lumber+Metal-to-Housing Material Works #3, claim $2,360, outcome punished_white_collar, paid $3,064, court Town Court — Ironbridge — petty_crime
+- dispute_0116 (permit, Lakeside): Metal applicants — Lakeside vs Lakeside Town Council, claim $1,250, outcome permit_upheld, paid $0, court Town Court — Lakeside — permit
+- dispute_0117 (permit, Harrowfield): Energy applicants — Harrowfield vs Harrowfield Town Council, claim $500, outcome permit_reversed, paid $0, court Town Court — Harrowfield — permit
+- dispute_0118 (petty_crime, Harrowfield): Meals — Harrowfield — Meal Shortage vs Offender — Harrowfield, claim $105, outcome punished_petty, paid $0, court Town Court — Harrowfield — permit
+- dispute_0119 (contract, Lakeside): Lakeside -to-Power Distribution Works #1 vs Lakeside Metal-to-Tools Works #1, claim $500, outcome settle, paid $250, court Town Court — Lakeside — permit
+- dispute_0120 (labour, Harrowfield): Displaced Harrowfield Timber-to-Lumber Works #1 vs Harrowfield Timber-to-Lumber Works #4, claim $680, outcome dismiss, paid $0, court Town Court — Harrowfield — permit
+- dispute_0121 (white_collar, Ironbridge): Ironbridge Lumber+Metal-to-Housing Material Works #3 vs Manager — Ironbridge Lumber+Metal-to-Housing Material Works #3, claim $1,409, outcome punished_white_collar, paid $277, court Town Court — Ironbridge — petty_crime
+- dispute_0122 (white_collar, Ironbridge): Personal Care — Ironbridge — Care Shortage vs Manager — Personal Care — Ironbridge — Care Shortage, claim $2,324, outcome punished_white_collar, paid $6,971, court Town Court — Ironbridge — petty_crime
+- dispute_0123 (permit, Harrowfield): Mine applicants — Harrowfield vs Harrowfield Town Council, claim $1,150, outcome permit_upheld, paid $0, court Town Court — Harrowfield — permit
+- dispute_0124 (contract, Lakeside): Lakeside -to-Power Distribution Works #1 vs Lakeside Metal-to-Tools Works #1, claim $500, outcome settle, paid $250, court Town Court — Lakeside — permit
+- dispute_0125 (labour, Ironbridge): Displaced Ironbridge Timber-to-Lumber Works #1 vs Ironbridge -to-Power Distribution Works #1, claim $1,350, outcome dismiss, paid $0, court Town Court — Ironbridge — petty_crime
+- dispute_0126 (permit, Lakeside): Mine applicants — Lakeside vs Lakeside Town Council, claim $1,000, outcome permit_upheld, paid $0, court Town Court — Lakeside — permit
+- dispute_0127 (labour, Harrowfield): Displaced Harrowfield Timber-to-Lumber Works #1 vs Harrowfield Timber-to-Lumber Works #4, claim $680, outcome dismiss, paid $0, court Town Court — Harrowfield — permit
+- dispute_0128 (white_collar, Ironbridge): Ironbridge Iron Ore-to-Iron Ore Works #3 vs Manager — Ironbridge Iron Ore-to-Iron Ore Works #3, claim $2,152, outcome punished_white_collar, paid $0, court Town Court — Ironbridge — petty_crime
+- dispute_0129 (petty_crime, Harrowfield): Meals — Harrowfield — Meal Shortage vs Offender — Harrowfield, claim $69, outcome punished_petty, paid $0, court Town Court — Harrowfield — permit
+- dispute_0130 (labour, Ironbridge): Displaced Ironbridge Timber-to-Lumber Works #1 vs Ironbridge -to-Power Distribution Works #1, claim $1,350, outcome dismiss, paid $0, court Town Court — Ironbridge — petty_crime
+- dispute_0131 (permit, Lakeside): Mine applicants — Lakeside vs Lakeside Town Council, claim $1,000, outcome permit_upheld, paid $0, court Town Court — Lakeside — permit
+- dispute_0132 (labour, Harrowfield): Displaced Harrowfield Timber-to-Lumber Works #1 vs Harrowfield Timber-to-Lumber Works #4, claim $680, outcome dismiss, paid $0, court Town Court — Harrowfield — permit
+- dispute_0133 (white_collar, Harrowfield): Meals — Harrowfield — Meal Shortage vs Manager — Meals — Harrowfield — Meal Shortage, claim $1,102, outcome punished_white_collar, paid $3,307, court Town Court — Ironbridge — petty_crime
+- dispute_0134 (permit, Lakeside): Mine applicants — Lakeside vs Lakeside Town Council, claim $1,000, outcome permit_upheld, paid $0, court Town Court — Lakeside — permit
+- dispute_0135 (permit, Harrowfield): Energy applicants — Harrowfield vs Harrowfield Town Council, claim $1,350, outcome permit_upheld, paid $0, court Town Court — Harrowfield — permit
+- dispute_0136 (white_collar, Ironbridge): Credit — Ironbridge — Capital Shortage vs Manager — Credit — Ironbridge — Capital Shortage, claim $2,212, outcome punished_white_collar, paid $0, court Town Court — Ironbridge — petty_crime
+- dispute_0137 (labour, Ironbridge): Displaced Ironbridge Timber-to-Lumber Works #1 vs Ironbridge -to-Power Distribution Works #1, claim $1,350, outcome dismiss, paid $0, court Town Court — Ironbridge — petty_crime
+- dispute_0138 (permit, Lakeside): Energy applicants — Lakeside vs Lakeside Town Council, claim $750, outcome permit_reversed, paid $0, court Town Court — Lakeside — permit
+- dispute_0139 (labour, Ironbridge): Displaced Ironbridge Timber-to-Lumber Works #1 vs Ironbridge -to-Power Distribution Works #1, claim $1,350, outcome dismiss, paid $0, court Town Court — Ironbridge — petty_crime
+- dispute_0140 (permit, Lakeside): Energy applicants — Lakeside vs Lakeside Town Council, claim $1,250, outcome permit_upheld, paid $0, court Town Court — Lakeside — permit
+- dispute_0141 (permit, Harrowfield): Mine applicants — Harrowfield vs Harrowfield Town Council, claim $1,250, outcome permit_upheld, paid $0, court Town Court — Harrowfield — permit
+- dispute_0142 (white_collar, Ironbridge): Ironbridge Coal-to-Coal Works #2 vs Manager — Ironbridge Coal-to-Coal Works #2, claim $2,394, outcome punished_white_collar, paid $0, court Town Court — Ironbridge — petty_crime
+- dispute_0143 (white_collar, Ironbridge): Ironbridge Iron Ore+Coal-to-Metal Works #4 vs Manager — Ironbridge Iron Ore+Coal-to-Metal Works #4, claim $1,457, outcome punished_white_collar, paid $483, court Town Court — Ironbridge — petty_crime
+- dispute_0144 (white_collar, Ironbridge): Repair Services — Ironbridge — Repair Shortage vs Manager — Repair Services — Ironbridge — Repair Shortage, claim $2,230, outcome punished_white_collar, paid $6,691, court Town Court — Ironbridge — petty_crime
+- dispute_0145 (labour, Lakeside): Displaced Lakeside Timber-to-Lumber Works #1 vs Lakeside -to-Power Distribution Works #1, claim $1,000, outcome dismiss, paid $0, court Town Court — Lakeside — permit
+- dispute_0146 (permit, Harrowfield): Furniture applicants — Harrowfield vs Harrowfield Town Council, claim $500, outcome permit_reversed, paid $0, court Town Court — Harrowfield — permit
+- dispute_0147 (contract, Ironbridge): Ironbridge -to-Power Distribution Works #1 vs Ironbridge Iron Ore-to-Iron Ore Works #1, claim $500, outcome settle, paid $0, court Town Court — Ironbridge — petty_crime
+- dispute_0148 (permit, Lakeside): Energy applicants — Lakeside vs Lakeside Town Council, claim $1,150, outcome permit_upheld, paid $0, court Town Court — Lakeside — permit
+- dispute_0149 (petty_crime, Ironbridge): Personal Care — Ironbridge — Care Shortage vs Offender — Ironbridge, claim $59, outcome punished_petty, paid $0, court Town Court — Ironbridge — petty_crime
+- dispute_0150 (contract, Ironbridge): Ironbridge -to-Power Distribution Works #1 vs Ironbridge Iron Ore-to-Iron Ore Works #1, claim $500, outcome settle, paid $0, court Town Court — Ironbridge — petty_crime
+- dispute_0151 (permit, Lakeside): Timber Camp applicants — Lakeside vs Lakeside Town Council, claim $1,350, outcome permit_upheld, paid $0, court Town Court — Lakeside — permit
+- dispute_0152 (permit, Harrowfield): Furniture applicants — Harrowfield vs Harrowfield Town Council, claim $500, outcome permit_reversed, paid $0, court Town Court — Harrowfield — permit
+- dispute_0155 (labour, Ironbridge): Displaced Ironbridge Timber-to-Lumber Works #1 vs Ironbridge -to-Power Distribution Works #1, claim $1,350, outcome dismiss, paid $0, court Town Court — Ironbridge — petty_crime
+- dispute_0156 (permit, Lakeside): Metal applicants — Lakeside vs Lakeside Town Council, claim $1,150, outcome permit_upheld, paid $0, court Town Court — Lakeside — permit
+- dispute_0157 (permit, Harrowfield): Metal applicants — Harrowfield vs Harrowfield Town Council, claim $650, outcome permit_upheld, paid $0, court Town Court — Harrowfield — permit
+- dispute_0158 (labour, Lakeside): Displaced Lakeside Timber-to-Lumber Works #1 vs Lakeside -to-Power Distribution Works #1, claim $1,000, outcome dismiss, paid $0, court Town Court — Lakeside — permit
+- dispute_0159 (permit, Harrowfield): Metal applicants — Harrowfield vs Harrowfield Town Council, claim $850, outcome permit_upheld, paid $0, court Town Court — Harrowfield — permit
+- court transfers conserve: in $63,381 = out $63,381
+- Lakeside lumber: trade stock 27 = school + informal
+- Ironbridge lumber: trade stock 41 = school + informal
+- Harrowfield lumber: trade stock 7 = school + informal
+- Ironbridge metal: trade stock 43 = school + informal
+- Ironbridge tools: trade stock 22 = school + informal
+- Ironbridge housing_material: trade stock 60 = school + informal
+- Lakeside tools: trade stock 7 = school + informal
+- Harrowfield tools: trade stock 7 = school + informal
+- Harrowfield housing_material: trade stock 6 = school + informal
+- Harrowfield cloth: trade stock 6 = school + informal
+- Lakeside housing_material: trade stock 8 = school + informal
+- Lakeside furniture: trade stock 0 = school + informal
+- Lakeside cloth: trade stock 1 = school + informal
+- Ironbridge cloth: trade stock 0 = school + informal
+- Housing_Material — Ironbridge — Skilled Demand (housing_material, Ironbridge, operating): graduates 24, cohorts 2, instructors 4
+- Lumber — Ironbridge — Skilled Demand (lumber, Ironbridge, operating): graduates 24, cohorts 2, instructors 4
+- Lumber — Lakeside — Skilled Demand (lumber, Lakeside, operating): graduates 12, cohorts 1, instructors 4
+- Metal — Ironbridge — Skilled Demand (metal, Ironbridge, operating): graduates 12, cohorts 1, instructors 4
+- Tools — Ironbridge — Skilled Demand (tools, Ironbridge, operating): graduates 0, cohorts 0, instructors 4
+- Housing_Material — Lakeside — Skilled Demand (housing_material, Lakeside, operating): graduates 0, cohorts 0, instructors 4
+- Ironbridge tiers: low 3800, medium 1792, high 45, elite 3, total 5640
+- Lakeside tiers: low 2835, medium 1203, high 23, elite 1, total 4062
+- Harrowfield tiers: low 1909, medium 781, high 28, elite 1, total 2719
+- culture Ironbridge — Local Provision (Ironbridge): size 792, dominant Local Provision, sectors ['Construction', 'Energy', 'Metal', 'Mine', 'Timber', 'Timber Camp', 'Tools']
+- culture Harrowfield — Intertown Exchange (Harrowfield): size 542, dominant Intertown Exchange, sectors ['Construction', 'Health', 'Textiles', 'Timber', 'Tools']
+- culture Lakeside — Intertown Exchange (Lakeside): size 105, dominant Intertown Exchange, sectors ['Energy', 'Timber', 'Tools']
+- Personal Care — Ironbridge — Care Shortage (personal_care, Ironbridge, operating): formed day 21, staff 12, quality 1.00, delivered 4102, revenue $78,018, cost $10,102
+- Entertainment — Ironbridge — Leisure Shortage (entertainment_leisure, Ironbridge, operating): formed day 23, staff 8, quality 1.00, delivered 4947, revenue $47,023, cost $6,220
+- Repair Services — Ironbridge — Repair Shortage (repair_services, Ironbridge, operating): formed day 25, staff 10, quality 0.99, delivered 1611, revenue $42,652, cost $5,912
+- Library — Ironbridge — Reading Shortage (library, Ironbridge, operating): formed day 28, staff 7, quality 1.00, delivered 7806, revenue $0, cost $2,172
+- Library — Ironbridge — Reading Shortage (library, Ironbridge, operating): formed day 34, staff 3, quality 1.00, delivered 2941, revenue $0, cost $1,602
+- Health Services — Ironbridge — Clinic Shortage (health_services, Ironbridge, operating): formed day 50, staff 11, quality 0.79, delivered 345, revenue $8,547, cost $1,712
+- Repair Services — Ironbridge — Repair Shortage (repair_services, Ironbridge, operating): formed day 50, staff 8, quality 1.00, delivered 605, revenue $14,348, cost $2,194
+- Professional Services — Ironbridge — Bookkeeping Shortage (professional_services, Ironbridge, operating): formed day 52, staff 3, quality 1.00, delivered 178, revenue $6,067, cost $1,011
+- Personal Care — Lakeside — Care Shortage (personal_care, Lakeside, operating): formed day 54, staff 9, quality 1.00, delivered 1188, revenue $22,914, cost $3,117
+- Health Services — Lakeside — Clinic Shortage (health_services, Lakeside, operating): formed day 56, staff 8, quality 0.84, delivered 209, revenue $5,731, cost $1,150
+- Entertainment — Lakeside — Leisure Shortage (entertainment_leisure, Lakeside, operating): formed day 56, staff 6, quality 1.00, delivered 1350, revenue $13,027, cost $1,873
+- Meals — Harrowfield — Meal Shortage (meals_out, Harrowfield, operating): formed day 56, staff 6, quality 0.98, delivered 1070, revenue $11,434, cost $1,698
+- Repair Services — Lakeside — Repair Shortage (repair_services, Lakeside, operating): formed day 57, staff 8, quality 1.00, delivered 570, revenue $16,108, cost $2,276
+- Personal Care — Harrowfield — Care Shortage (personal_care, Harrowfield, operating): formed day 57, staff 6, quality 1.00, delivered 695, revenue $13,281, cost $1,889
+- Health Services — Ironbridge — Clinic Shortage (health_services, Ironbridge, operating): formed day 60, staff 11, quality 0.84, delivered 327, revenue $8,158, cost $1,449
+- Health Services — Harrowfield — Clinic Shortage (health_services, Harrowfield, operating): formed day 60, staff 5, quality 1.00, delivered 367, revenue $11,677, cost $1,644
+- Entertainment — Harrowfield — Leisure Shortage (entertainment_leisure, Harrowfield, operating): formed day 60, staff 4, quality 1.00, delivered 733, revenue $7,007, cost $1,099
+- Meals — Harrowfield — Meal Shortage (meals_out, Harrowfield, operating): formed day 61, staff 6, quality 1.00, delivered 906, revenue $9,281, cost $1,401
+- Repair Services — Harrowfield — Repair Shortage (repair_services, Harrowfield, operating): formed day 62, staff 6, quality 1.00, delivered 321, revenue $8,840, cost $1,340
+- Library — Harrowfield — Reading Shortage (library, Harrowfield, operating): formed day 64, staff 4, quality 1.00, delivered 1102, revenue $0, cost $696
+- Meals — Lakeside — Meal Shortage (meals_out, Lakeside, operating): formed day 64, staff 9, quality 0.88, delivered 101, revenue $1,031, cost $529
+- Health Services — Lakeside — Clinic Shortage (health_services, Lakeside, operating): formed day 66, staff 6, quality 0.97, delivered 149, revenue $3,924, cost $752
+- Library — Lakeside — Reading Shortage (library, Lakeside, operating): formed day 67, staff 6, quality 1.00, delivered 1215, revenue $0, cost $633
+- Meals — Lakeside — Meal Shortage (meals_out, Lakeside, operating): formed day 69, staff 9, quality 0.93, delivered 101, revenue $1,040, cost $440
+- Meals — Ironbridge — Meal Shortage (meals_out, Ironbridge, operating): formed day 71, staff 10, quality 0.95, delivered 20, revenue $266, cost $329
+- Ironbridge meals_out: demand 240, delivered 20, unmet 220, price $12.18
+- Ironbridge personal_care: demand 96, delivered 81, unmet 15, price $16.84
+- Ironbridge professional_services: demand 11, delivered 10, unmet 1, price $33.72
+- Ironbridge health_services: demand 64, delivered 46, unmet 18, price $23.00
+- Ironbridge entertainment_leisure: demand 120, delivered 101, unmet 19, price $8.42
+- Ironbridge repair_services: demand 54, delivered 54, unmet 0, price $21.55
+- Ironbridge library: demand 240, delivered 240, unmet 0, price $0.00
+- Lakeside meals_out: demand 180, delivered 64, unmet 116, price $9.46
+- Lakeside personal_care: demand 72, delivered 54, unmet 18, price $17.60
+- Lakeside professional_services: demand 6, delivered 0, unmet 6, price $42.80
+- Lakeside health_services: demand 45, delivered 45, unmet 0, price $24.20
+- Lakeside entertainment_leisure: demand 90, delivered 67, unmet 22, price $8.80
+- Lakeside repair_services: demand 39, delivered 30, unmet 9, price $26.25
+- Lakeside library: demand 180, delivered 135, unmet 45, price $0.00
+- Harrowfield meals_out: demand 120, delivered 120, unmet 0, price $9.33
+- Harrowfield personal_care: demand 48, delivered 37, unmet 11, price $17.41
+- Harrowfield professional_services: demand 7, delivered 0, unmet 7, price $42.80
+- Harrowfield health_services: demand 30, delivered 23, unmet 7, price $29.02
+- Harrowfield entertainment_leisure: demand 60, delivered 46, unmet 14, price $8.71
+- Harrowfield repair_services: demand 28, delivered 23, unmet 5, price $25.50
+- Harrowfield library: demand 120, delivered 92, unmet 27, price $0.00
+- Labour — Ironbridge — Shortage (union, Ironbridge, operating): proto day 2, charter day 17, formed day 19, staff 5
+- Credit — Ironbridge — Capital Shortage (bank, Ironbridge, operating): proto day 27, charter day 53, formed day 56, staff 10
+- Credit — Ironbridge — Capital Shortage: deposits $2,307, loans $742, equity $1,017, cash $2,518, defaults 0
+- Labour — Lakeside — Shortage (union, Lakeside, operating): proto day 56, charter day 65, formed day 67, staff 5
+- Labour — Harrowfield — Shortage (union, Harrowfield, operating): proto day 57, charter day 66, formed day 68, staff 5
+- Government of Valdris: $120,000 + $73,470 - $49,200 = $144,270
+- Central Province: $30,000 + $44,482 - $18,750 = $55,732
+- Northfield County: $15,000 + $24,537 - $9,000 = $30,537
+- Southport County: $15,000 + $5,451 - $9,000 = $11,451
+- Ironbridge Town Council: $5,000 + $49,738 - $11,608 = $43,130
+- Lakeside Town Council: $5,000 + $8,119 - $9,738 = $3,381
+- Harrowfield Town Council: $5,000 + $6,989 - $9,244 = $2,745
+- Northfield County grievance 0.853 (towns Ironbridge, Harrowfield)
+- Southport County grievance 0.955 (towns Lakeside)
+- country grievance 0.887
+- policy change day 4: state env_standard 0.1 -> 0.25 (Green Accord influence 0.22 >= 0.2)
+- Ironbridge: grid demand 209, delivered 76, shortfall 133
+- Lakeside: grid demand 151, delivered 0, shortfall 151
+- Harrowfield: grid demand 142, delivered 10, shortfall 132
+- operations: 93
+- sites pending: 38
+- factions: 0
+- academia stage: 4
+- graduates: 160 with destinations {'skilled_workforce': 160.0, 'further_study': 0.0, 'unemployed': 0.0}
+- capital: $1,958 (earned $119,888, spent $89,899)
+- Harrowfield: grid demand 142, delivered 10, shortfall 132
+- Ironbridge: grid demand 209, delivered 76, shortfall 133
+- Lakeside: grid demand 151, delivered 0, shortfall 151
+- workforce reconciliation: accounted 27232 vs expected 27271 (relative difference 0.001)
+- operations: 93, lantern nodes: 9, permits: 512, graduates: 160
+- routed permits: 72, governments: 7

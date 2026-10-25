@@ -240,6 +240,7 @@ generated from town + sector + founding enterprise.
 
 from __future__ import annotations
 
+import hashlib
 import random
 from dataclasses import dataclass, field
 from typing import Dict, List, Optional, Tuple
@@ -882,7 +883,9 @@ class CompaniesWorld:
                 continue
             if comp.cash <= 500.0:
                 continue
-            if (self.day + hash(comp.entity_id) % 7) % 7 != 0:
+            # Deterministic offset: Python hash() is randomised per process.
+            comp_offset = int(hashlib.md5(comp.entity_id.encode()).hexdigest(), 16) % 7
+            if (self.day + comp_offset) % 7 != 0:
                 continue
             amt = 0.10 * (comp.cash - 500.0)
             if amt <= 0:

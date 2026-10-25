@@ -148,6 +148,7 @@ loan age).  History is incremental only.
 
 from __future__ import annotations
 
+import hashlib
 import math
 import random
 import re
@@ -320,7 +321,9 @@ class CultureEngine:
         # different starting cluster, hence different cultures.
         # The seed is the only source of the difference; no preset
         # culture is assigned to a town/sector pair.
-        r = random.Random(self.seed + hash((town, sector)) % 100000)
+        # Deterministic seed: Python hash() is randomised per process.
+        trait_seed = int(hashlib.md5(f"{town}|{sector}".encode()).hexdigest(), 16) % 100000
+        r = random.Random(self.seed + trait_seed)
         return [round(r.random(), 4) for _ in TRAIT_DIMENSIONS]
 
     def ensure_unit(self, town: str, sector: str, size: float) -> TraitUnit:

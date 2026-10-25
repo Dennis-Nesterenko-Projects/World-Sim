@@ -443,6 +443,14 @@ class ServicesWorld:
         if need.key == "health_services":
             mult = getattr(self, "health_demand_multiplier", {}).get(town, 1.0)
             d *= mult
+        # HOOK (families/budgets layer): household income constrains
+        # service demand.  The budgets layer sets
+        # income_factor_by_town each day from spendable wealth per
+        # capita (family cash + deposits + pop-pool cash, against
+        # the day-1 baseline); absent the hook the factor is 1.0
+        # and demand is exactly the original, so all earlier runs
+        # and tests are unchanged.
+        d *= getattr(self, "income_factor_by_town", {}).get(town, 1.0)
         return d
 
     def _power_factor(self, town: str) -> float:

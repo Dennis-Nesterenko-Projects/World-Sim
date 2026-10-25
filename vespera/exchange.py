@@ -98,6 +98,7 @@ rollback, no second country, no hardcoded names or tickers.
 
 from __future__ import annotations
 
+import hashlib
 import random
 from dataclasses import dataclass, field
 from typing import Dict, List, Optional
@@ -510,7 +511,17 @@ class ExchangeWorld:
         value = shares * listing.price
         fee = 0.01 * value
         # Buyer pays.
-        if buyer_id.startswith("POP:"):
+        # HOOK (families layer, vespera/families.py): a family
+        # holder "FAM:<family_id>" pays from that family's cash.
+        # FamiliesWorld sets self.family_accounts = {family_id:
+        # Family}; absent the hook (all earlier runs/tests) no
+        # FAM holder exists, so behaviour is unchanged.
+        if buyer_id.startswith("FAM:"):
+            fam = getattr(self, "family_accounts", {}).get(buyer_id[4:])
+            if fam is None or fam.cash < value + fee:
+                return None
+            fam.cash -= value + fee
+        elif buyer_id.startswith("POP:"):
             pool = self._pop_pool(buyer_id)
             if pool is None or pool.cash < value + fee:
                 return None
@@ -542,6 +553,11 @@ class ExchangeWorld:
             # Treasury proceeds go to the listed entity itself:
             # a company, or a corporation for a corp listing.
             self._entity_add_cash(listing, value)
+        elif seller_key.startswith("FAM:"):
+            # HOOK (families layer): a family seller receives cash.
+            fam = getattr(self, "family_accounts", {}).get(seller_key[4:])
+            if fam is not None:
+                fam.cash += value
         elif seller_key.startswith("POP:"):
             pool = self._pop_pool(seller_key)
             if pool is not None:
@@ -626,6 +642,10 @@ class ExchangeWorld:
                 if pool.cash > listing.price * 10:
                     buyers.append((f"POP:{pool.town}:{pool.tier}",
                                    f"Pop wealth pool — {pool.town} ({pool.tier})"))
+            # HOOK (families layer): families with cash may buy.
+            for fid, fam in getattr(self, "family_accounts", {}).items():
+                if fam.cash > listing.price * 10:
+                    buyers.append((f"FAM:{fid}", fam.name))
             if not buyers:
                 continue
             idx = (self.day + self.listings.index(listing)) % len(buyers)
@@ -636,6 +656,9 @@ class ExchangeWorld:
             seller_key, seller_shares = sellers[0]
             if seller_key.startswith("TREASURY:"):
                 seller_name = entity_name + " (treasury)"
+            elif seller_key.startswith("FAM:"):
+                fam = getattr(self, "family_accounts", {}).get(seller_key[4:])
+                seller_name = fam.name if fam is not None else seller_key
             elif seller_key.startswith("POP:"):
                 seller_name = f"Pop wealth pool — {seller_key[4:]}"
             elif seller_key.startswith("CORP:"):
@@ -671,7 +694,10 @@ class ExchangeWorld:
         for listing in self.operating_listings():
             if self._entity_status(listing) != "operating":
                 continue
-            if (self.day + hash(listing.ticker) % 7) % 7 != 0:
+            # Deterministic ticker offset: Python's hash() is randomised
+            # per process, which made same-seed runs differ. Use md5.
+            ticker_offset = int(hashlib.md5(listing.ticker.encode()).hexdigest(), 16) % 7
+            if (self.day + ticker_offset) % 7 != 0:
                 continue
             cash = self._entity_cash(listing)
             profit = self._corp_profit(self.registry.corporations[listing.company_id]) \
@@ -692,7 +718,13 @@ class ExchangeWorld:
                 if holder.startswith("TREASURY:") or shares <= 0:
                     continue
                 amt = per_share * shares
-                if holder.startswith("POP:"):
+                if holder.startswith("FAM:"):
+                    # HOOK (families layer): family dividends.
+                    fam = getattr(self, "family_accounts", {}).get(holder[4:])
+                    if fam is not None:
+                        fam.cash += amt
+                        fam.dividends_total += amt
+                elif holder.startswith("POP:"):
                     pool = self._pop_pool(holder)
                     if pool is not None:
                         pool.cash += amt
