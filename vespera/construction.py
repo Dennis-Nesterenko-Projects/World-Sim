@@ -1,0 +1,2205 @@
+"""Construction loop for Vespera's emergent generator.
+
+This closes a documented gap in ``vespera/emergent_generation.py``:
+there, enterprises appeared instantly at full capacity when demand /
+margin / labour / energy / water / resource checks passed, wealth
+was only a threshold, tools were only a population final good, and
+energy/water were town supply numbers with no producer behind them.
+
+Here, nothing operating appears instantly.  The rules, all documented
+so they can be tuned rather than hidden:
+
+* CONSTRUCTION PHASE.  A candidate that passes the old formation
+  checks becomes a construction SITE, not an operating enterprise.
+  Required materials per unit of planned capacity:
+  lumber 0.40, metal 0.30, housing_material 0.50.
+  Required tools: 0.50 per planned worker.
+  Required construction labour: the planned workforce itself, split
+  70% labourers / 30% skilled, recruited from the town pool
+  (displaced workers first, then free labour).
+  Build duration by planned capacity: <=10 -> 2 days, <=20 -> 4 days,
+  >20 -> 6 days.  Each day a site may advance one day only if it
+  can take that day's share of materials and tools from the country
+  materials stock and can pay that day's material + wage cost from
+  capital.  Otherwise it STALLS: progress pauses, the site remains,
+  and the stall reason is logged.  On completion the construction
+  workers transfer to operating workers.
+* CAPITAL, ACTUALLY SPENT.  Capital starts at $10,000 (community
+  savings, a primitive, not a free lunch).  It is increased each day
+  by operating margins (capacity x margin, exactly as in the old
+  generator, where margin already nets the $2/day wage) and
+  decreased by construction material costs (at transform prices:
+  lumber $7, metal $8, housing_material $16, tools $25), construction
+  wages ($2/worker/day while building), and operating tool
+  replenishment ($25/tool).  Wealth is therefore no longer only a
+  threshold: the same pool is spent and replenished, and the run
+  summary reports both totals.
+* TOOLS AS A REAL INPUT.  An operating enterprise needs a tool
+  stock of 0.50 tools per worker.  Tools wear at 0.02 tools per unit
+  of capacity per day.  Tool factor: 1.0 if stock >= 25% of required,
+  0.75 if stock is positive but below that, 0.50 if stock is zero.
+  Tool stock is replenished daily from the country tools stock,
+  which is itself replenished by operating tool-making enterprises
+  (capacity = tools produced per day), limited by capital.
+  BOOTSTRAP: the first tool-making enterprise in a country needs
+  no construction tools (primitive hand tools) and opens with 5
+  primitive tools, operating at 0.75 until its own production
+  replenishes its stock.  Without this, no toolmaker could ever
+  form, because no toolmaker would yet exist.
+* WORKERS, STUDENTS, FACULTY FROM POPULATION.  A town's labour pool
+  is 45% of its population, split 70% labourers / 30% skilled at
+  the start.  Construction and operating workers are recruited
+  from that pool, displaced workers first.  Newly opened
+  enterprises train: training factor 0.50 on opening day, +0.15/day
+  to 1.0 (about 4 days to full productivity).  Students are drawn
+  from the non-labour population (population minus labour pool)
+  and are NOT counted as workforce while studying.  Faculty are
+  hired from the skilled pool (displaced skilled first, then free
+  skilled, then graduates).  Graduates expand the skilled pool.
+* MINES AND ENERGY AS ENTERPRISES.  Iron ore, coal and timber
+  supply is no longer just a town dict: it is the sum of operating
+  mine / timber-camp capacities, capped by total geological
+  potential.  If a mine closes, its supply goes with it.  Energy
+  usable supply in a town is 50 primitive units plus 20 units per
+  unit of operating energy-enterprise capacity in that town.
+  Energy enterprises burn coal (supplier: mine or coal potential).
+  Mines and energy sites are exempt from the energy-cap check
+  themselves (primitive extraction / generation), otherwise the
+  first mine could never form.  Water remains a town potential cap
+  -- honestly not yet produced by a water enterprise; see the run
+  summary caveats.  Grain, herbs and fibre likewise remain
+  potential-capped (farms / foraging), not mine-produced.
+* ACADEMIA CONSTRUCTION.  Tutoring (stage 1) is informal and needs
+  no site.  School, college and university stages each require a
+  construction site: materials per student (lumber 0.05, metal
+  0.02, housing_material 0.08), tools (faculty x 0.50 + students x
+  0.01), construction workers (20 / 30 / 50), durations 4 / 6 /
+  8 days.  On opening, students are drawn from the non-labour
+  population and faculty are hired from the skilled pool, as above.
+  Graduates and research then work as in the old generator, with
+  Engineering research boosting tools productivity x1.10 after a
+  3-day lag once output >= 10; other research loses 10% funding
+  after 8 days unused.
+* MATERIALS STOCK, SEEDED NOT FREE.  The country starts with a
+  finite primitive stockpile -- lumber 120, metal 80,
+  housing_material 100, tools 30 -- representing pre-existing
+  hand tools and scavenged / primitive material.  It is consumed
+  by construction and tool replenishment and replenished only by
+  operating material / tool enterprises.  Later sites stall when
+  it runs out until those enterprises open.  That is the intended
+  stall mechanism, not a bug.
+
+No voting system, no LLM call, no hardcoded ethnic / union /
+faction names.  Names are generated from place + input/output or
+sector + town + cause, as before.
+"""
+
+from __future__ import annotations
+
+import math
+import random
+import re
+from dataclasses import dataclass, field
+from typing import Dict, List, Optional, Set, Tuple
+
+from vespera.emergent_generation import (
+    ENERGY_PER_UNIT, FINAL_GOODS, LABOUR_SHARE, NEEDS, PROBLEM_FIELDS,
+    RESEARCH_APPLY_AT, RESEARCH_FUNDING_FALL_AGE, RESEARCH_LAG,
+    RESEARCH_RATE, RESOURCE_PRICES, STARVED_DAYS_TO_CLOSE, STARVED_RATIO,
+    TOOLS_PRODUCTIVITY_BOOST, TRANSFORMS, UNMET_THRESHOLD, WAGE_PER_DAY,
+    Department, LogEntry, ResearchGroup, Town, ValidationReport,
+    _slug, _title,
+)
+from vespera.population_groups import PopulationGroup
+
+# ---------------------------------------------------------------- constants
+CAPITAL_SEED = 10000.0
+SEED_STOCK = {"lumber": 150.0, "metal": 120.0, "housing_material": 150.0, "tools": 50.0}
+# Materials per unit of planned capacity.
+MAT_PER_CAP = {"lumber": 0.40, "metal": 0.30, "housing_material": 0.50}
+MAT_PRICES = {"lumber": 7.0, "metal": 8.0, "housing_material": 16.0, "tools": 25.0}
+TOOLS_PER_WORKER = 0.50
+TOOL_WEAR_PER_CAP = 0.02
+SKILLED_SHARE = 0.30
+TRAINING_START = 0.50
+TRAINING_STEP = 0.15
+MINED_RESOURCES = {"iron_ore", "coal", "timber"}
+MINE_OUTPUTS = {"iron_ore": "Mine", "coal": "Mine", "timber": "Timber Camp"}
+ENERGY_PER_ENERGY_CAP = 20.0
+ENERGY_BASELINE = 50.0
+# --- energy grid constants (documented in run summary) ---
+WHOLESALE_PRICE = 4.0  # $/energy unit, generator -> distributor
+RETAIL_PRICE = 6.0  # $/energy unit, distributor -> consumers
+POP_POWER_PER_CAPITA = 0.001  # town consumer power demand per person/day
+GRID_MAINTENANCE_THRESHOLD = 0.35  # condition at/below which maintenance is attempted
+GRID_CONDITION_DECAY_GEN = 0.04  # condition/day for generators
+GRID_CONDITION_DECAY_LINE = 0.02  # condition/day for lines
+# Generator types: fuel, fuel_per_output, average capacity factor, construction metal per capacity.
+# solar/wind/hydro are renewable (no fuel); coal is non-renewable.
+# gas is listed but has no gas potential in these towns, so it never scores.
+GENERATOR_TYPES = {
+    "coal": {"fuel": "coal", "fuel_per_output": 0.5, "cf_avg": 1.0, "metal_per_cap": 0.30, "renewable": False},
+    "solar": {"fuel": None, "fuel_per_output": 0.0, "cf_avg": 0.55, "metal_per_cap": 0.30, "renewable": True},
+    "wind": {"fuel": None, "fuel_per_output": 0.0, "cf_avg": 0.50, "metal_per_cap": 0.30, "renewable": True},
+    "hydro": {"fuel": None, "fuel_per_output": 0.0, "cf_avg": 0.75, "metal_per_cap": 0.50, "renewable": True},
+    "gas": {"fuel": "gas", "fuel_per_output": 0.5, "cf_avg": 1.0, "metal_per_cap": 0.30, "renewable": False},
+}
+WATER_PER_UNIT = 0.3
+ACADEMIA_SITE = {
+    # stage: (students, faculty, construction workers, duration days)
+    2: (100.0, 10.0, 20.0, 4),
+    3: (300.0, 30.0, 30.0, 6),
+    4: (600.0, 60.0, 50.0, 8),
+}
+# Construction-world academia thresholds: lower than the old
+# generator's (15 enterprises / 300 workforce), because enterprises
+# here take permit + build days instead of appearing instantly.
+# Documented here and in the run summary, not hidden.
+ACADEMIA_THRESHOLDS = {
+    1: {"enterprises": 8, "workforce": 150, "wealth": 5000.0},
+    2: {"wealth": 10000.0, "stage_age": 3},
+    3: {"wealth": 20000.0, "stage_age": 3, "skilled_demand": 50.0},
+    4: {"wealth": 30000.0, "stage_age": 3, "problems": 2},
+}
+
+
+def _duration_for(capacity: float) -> int:
+    if capacity <= 10:
+        return 2
+    if capacity <= 20:
+        return 4
+    return 6
+
+
+def _capacity_for(unmet: float, rng: random.Random) -> float:
+    if unmet > 150:
+        base = 25.0
+    elif unmet > 50:
+        base = 15.0
+    else:
+        base = 8.0
+    return float(max(6.0, base + rng.choice([-2, 0, 2])))
+
+
+# ---------------------------------------------------------------- entities
+@dataclass
+class COperation:
+    """An operating enterprise in the construction world."""
+    entity_id: str
+    name: str
+    town: str
+    output: str
+    inputs: Dict[str, float]
+    capacity: float
+    workforce: float
+    labourers: float
+    skilled: float
+    price: float
+    margin: float
+    sector: str
+    suppliers: Dict[str, str] = field(default_factory=dict)
+    transport: str = ""
+    age: int = 0
+    starved_days: int = 0
+    productivity_factor: float = 1.0
+    training_factor: float = 1.0
+    opened_day: int = 0
+    tool_stock: float = 0.0
+    tool_required: float = 0.0
+    kind: str = "enterprise"  # enterprise | mine | energy | generator | distributor
+    resource: str = ""  # for mines: the resource produced
+    formed_reason: str = ""
+    generator_type: str = ""  # coal | solar | wind | hydro | gas, for generators
+    power_factor: float = 1.0  # grid-delivered power factor, set daily by grid allocation
+    condition: float = 1.0  # generator condition, 1.0 = new, falls with use
+    cash: float = 0.0  # company cash for generator/distributor operations
+
+    @property
+    def tool_factor(self) -> float:
+        if self.tool_required <= 0:
+            return 1.0
+        if self.tool_stock <= 0:
+            return 0.50
+        if self.tool_stock < 0.25 * self.tool_required:
+            return 0.75
+        return 1.0
+
+    @property
+    def effective_capacity(self) -> float:
+        pf = self.power_factor if self.kind not in ("mine", "generator", "distributor", "energy") else 1.0
+        return self.capacity * self.productivity_factor * self.training_factor * self.tool_factor * pf
+
+
+@dataclass
+class CSite:
+    """A construction site: not yet operating."""
+    entity_id: str
+    name: str
+    town: str
+    output: str
+    planned_capacity: float
+    planned_workforce: float
+    labourers: float
+    skilled: float
+    price: float
+    margin: float
+    sector: str
+    suppliers: Dict[str, str]
+    transport: str
+    materials_required: Dict[str, float]
+    materials_delivered: Dict[str, float] = field(default_factory=dict)
+    tools_required: float = 0.0
+    tools_delivered: float = 0.0
+    duration: int = 4
+    progress: int = 0
+    stalled_days: int = 0
+    stall_reasons: List[str] = field(default_factory=list)
+    capital_cost: float = 0.0
+    capital_spent: float = 0.0
+    kind: str = "enterprise"  # enterprise | mine | energy | academia | generator | distributor | power_line
+    resource: str = ""
+    generator_type: str = ""
+    source_town: str = ""
+    dest_town: str = ""
+    line_capacity: float = 0.0
+    line_length: float = 0.0
+    academia_stage: int = 0
+    students: float = 0.0
+    faculty: float = 0.0
+    generator_type: str = ""
+    source_town: str = ""
+    dest_town: str = ""
+    line_capacity: float = 0.0
+    line_length: float = 0.0
+    started_day: int = 0
+    formed_reason: str = ""
+
+    def materials_total(self) -> float:
+        return sum(self.materials_required.values())
+
+
+@dataclass
+class CLine:
+    """A built power line: generator town -> consuming town."""
+    entity_id: str
+    name: str
+    source_town: str
+    dest_town: str
+    capacity: float  # MW it can carry per day
+    length: float  # distance units, from town distances
+    loss: float = 0.0  # fraction lost in transmission, by distance
+    condition: float = 1.0
+    opened_day: int = 0
+    flow: float = 0.0  # power carried today (before losses)
+
+    @property
+    def effective_capacity(self) -> float:
+        return self.capacity * (0.5 + 0.5 * self.condition)
+
+
+@dataclass
+class Authority:
+    """Approving authority for a town (council / government).
+
+    Motivation traits are weights, not outcomes: economic (jobs,
+    tax, growth), safety/environmental (risk, pollution, water),
+    political (faction alignment, constituency support), trust
+    (public trust in the authority, moves with approvals/denials),
+    precedent_fear (reluctance to approve many similar sites)."""
+    town: str
+    economic_weight: float = 0.65
+    safety_weight: float = 0.55
+    political_weight: float = 0.60
+    trust: float = 0.60
+    precedent_fear: float = 0.40
+
+
+@dataclass
+class PermitApplication:
+    """A permit application.  No construction starts until status
+    is approved / approved_with_conditions."""
+    entity_id: str
+    town: str
+    output: str
+    kind: str  # enterprise | mine | energy | academia
+    resource: str
+    sector: str
+    capacity: float
+    workforce: float
+    inputs: Dict[str, float]
+    price: float
+    margin: float
+    suppliers: Dict[str, Tuple[str, float]]
+    reason: str
+    applicant_sector: str
+    applicant_origin: str
+    submitted_day: int
+    review_days: int
+    decision_day: int
+    status: str = "pending"  # pending | delayed | approved | approved_with_conditions | denied
+    score: float = 0.0
+    score_breakdown: Dict[str, float] = field(default_factory=dict)
+    delay_count: int = 0
+    denied_day: Optional[int] = None
+    appeal_bonus: float = 0.0
+    conditions: Dict[str, float] = field(default_factory=dict)
+    support: float = 0.0
+    opposition: float = 0.0
+    academia_stage: int = 0
+    students: float = 0.0
+    faculty: float = 0.0
+    generator_type: str = ""
+    source_town: str = ""
+    dest_town: str = ""
+    line_capacity: float = 0.0
+    line_length: float = 0.0
+
+
+@dataclass
+class CFaction:
+    entity_id: str
+    name: str
+    sector: str
+    town: str
+    cause: str
+    constituency_size: float
+    share: float
+    influence: float
+    demands: List[str]
+    formed_day: int
+
+
+@dataclass
+class TownLedger:
+    """Population accounting for one town. All counts are people."""
+    population: float
+    employed_lab: float = 0.0
+    employed_skilled: float = 0.0
+    construction_lab: float = 0.0
+    construction_skilled: float = 0.0
+    faculty: float = 0.0
+    students: float = 0.0
+    displaced_lab: float = 0.0
+    displaced_skilled: float = 0.0
+    graduates_skilled_pool: float = 0.0
+
+    @property
+    def labour_pool(self) -> float:
+        return self.population * LABOUR_SHARE
+
+    @property
+    def free_lab(self) -> float:
+        return max(0.0, self.labour_pool * (1 - SKILLED_SHARE)
+                   - self.employed_lab - self.construction_lab)
+
+    @property
+    def free_skilled(self) -> float:
+        return max(0.0, self.labour_pool * SKILLED_SHARE
+                   + self.graduates_skilled_pool
+                   - self.employed_skilled - self.construction_skilled
+                   - self.faculty)
+
+    @property
+    def non_labour_population(self) -> float:
+        return max(0.0, self.population - self.labour_pool - self.students)
+
+
+# ---------------------------------------------------------------- world
+class ConstructionWorld:
+    """Emergent world with a real construction loop."""
+
+    def __init__(self, towns: List[Town], seed: int = 20261024,
+                 distances: Optional[Dict[Tuple[str, str], float]] = None,
+                 import_enabled: bool = False):
+        self.towns: Dict[str, Town] = {t.name: t for t in towns}
+        self.ledgers: Dict[str, TownLedger] = {
+            t.name: TownLedger(population=t.population) for t in towns}
+        self.seed = seed
+        self.rng = random.Random(seed)
+        self.distances = distances or {}
+        self.import_enabled = import_enabled
+        self.operations: Dict[str, COperation] = {}
+        self.lines: Dict[str, CLine] = {}
+        self.grid_state: Dict[str, Dict[str, float]] = {}
+        self.grid_last_day: int = -1
+        self.sites: Dict[str, CSite] = {}
+        self.permits: List[PermitApplication] = []
+        self.authorities: Dict[str, Authority] = {}
+        for _i, _tname in enumerate(towns):
+            self.authorities[_tname.name] = Authority(
+                town=_tname.name,
+                economic_weight=0.75 - 0.10 * _i,
+                safety_weight=0.50 + 0.10 * _i,
+                political_weight=0.60, trust=0.60, precedent_fear=0.40)
+        self.applicant_reputation: Dict[Tuple[str, str], float] = {}
+        self._trust_dropped_day: Dict[str, int] = {}
+        self.applicant_grievance: Dict[Tuple[str, str], Tuple[float, float]] = {}
+        self.rival_grievance: Dict[Tuple[str, str], float] = {}
+        self.factions: List[CFaction] = []
+        self.displaced: List[PopulationGroup] = []
+        self.timeline: List[LogEntry] = []
+        self.day: int = 0
+        self.capital: float = CAPITAL_SEED
+        self.capital_spent_total: float = 0.0
+        self.capital_earned_total: float = 0.0
+        self.materials_stock: Dict[str, float] = dict(SEED_STOCK)
+        self.materials_consumed: Dict[str, float] = {k: 0.0 for k in SEED_STOCK}
+        self.tools_consumed_total: float = 0.0
+        self.tools_replenished_total: float = 0.0
+        self.sites_started: int = 0
+        self.sites_opened: int = 0
+        self.sites_stalled_days: int = 0
+        # Academia state, mirroring the old generator's stages.
+        self.academia_stage: int = 0
+        self.academia_stage_age: int = 0
+        self.academia_town: str = ""
+        self.academia_students: float = 0.0
+        self.academia_faculty: float = 0.0
+        self.academia_departments: List[Department] = []
+        self.academia_research: List[ResearchGroup] = []
+        self.academia_university_id: str = ""
+        self.graduates_total: float = 0.0
+        self.graduate_destinations: Dict[str, float] = {}
+        self.graduates_skilled_placed: float = 0.0
+        self._counters: Dict[Tuple[str, str], int] = {}
+        self._blocked_log: List[str] = []
+        self._first_toolmaker_opened: bool = False
+        self._first_mine_opened: bool = False
+
+    # -- basic helpers --------------------------------------------------
+    def distance(self, a: str, b: str) -> float:
+        if a == b:
+            return 0.0
+        return self.distances.get((a, b), self.distances.get((b, a), 1.0))
+
+    def town_workforce(self, town: str) -> float:
+        led = self.ledgers[town]
+        return led.employed_lab + led.employed_skilled
+
+    def total_workforce(self) -> float:
+        return sum(self.town_workforce(t) for t in self.towns)
+
+    def local_supply(self, town: str, good: str) -> float:
+        return sum(e.effective_capacity for e in self.operations.values()
+                   if e.town == town and e.output == good)
+
+    def country_supply(self, good: str) -> float:
+        return sum(e.effective_capacity for e in self.operations.values()
+                   if e.output == good)
+
+    def final_demand(self, town: str, good: str) -> float:
+        per_capita, _, _ = NEEDS[good]
+        return self.towns[town].population * per_capita
+
+    def _mine_supply(self, resource: str) -> float:
+        """Usable supply of a mined resource: mine capacities, capped
+        by total geological potential. A closed mine contributes 0."""
+        caps = sum(e.capacity for e in self.operations.values()
+                   if e.kind == "mine" and e.resource == resource)
+        potential = sum(t.resources.get(resource, 0.0) for t in self.towns.values())
+        return min(caps, potential)
+
+    def _resource_supply(self, resource: str) -> float:
+        if resource in MINED_RESOURCES:
+            return self._mine_supply(resource)
+        return sum(t.resources.get(resource, 0.0) for t in self.towns.values())
+
+    def _resource_demand(self, resource: str) -> float:
+        total = 0.0
+        for e in self.operations.values():
+            if resource in e.inputs:
+                total += e.effective_capacity * e.inputs[resource]
+        return total
+
+    def usable_energy(self, town: str) -> float:
+        # Legacy helper, kept for compatibility: primitive baseline
+        # plus old energy enterprises plus grid generators.  The
+        # grid allocation (delivered power) is the authoritative
+        # figure in reports; this helper is no longer a formation
+        # blocker (see try_form_site: energy is a power factor,
+        # not a hard cap).
+        return ENERGY_BASELINE + sum(
+            e.capacity * ENERGY_PER_ENERGY_CAP for e in self.operations.values()
+            if e.town == town and e.kind in ("energy", "generator"))
+
+    def energy_used(self, town: str) -> float:
+        return sum(e.capacity for e in self.operations.values()
+                   if e.town == town and e.kind not in ("mine", "energy", "generator", "distributor")) * ENERGY_PER_UNIT
+
+    def water_used(self, town: str) -> float:
+        return sum(e.capacity for e in self.operations.values()
+                   if e.town == town) * WATER_PER_UNIT
+
+    def town_grievance(self, town: str) -> float:
+        food_demand = self.final_demand(town, "food")
+        food_unmet = max(0.0, food_demand - self.local_supply(town, "food"))
+        food_share = (food_unmet / food_demand) if food_demand else 0.0
+        displaced = sum(g.size for g in self.displaced if g.location == town)
+        disp_share = displaced / max(1.0, self.towns[town].population)
+        # Denied applicants add to town grievance, long-lived via
+        # applicant_grievance (decayed in step()).
+        app_griev = max([v[0] for k, v in self.applicant_grievance.items()
+                         if k[0] == town] or [0.0])
+        grid = self.grid_state.get(town, {})
+        short_share = 0.0
+        if grid.get("demand", 0.0) > 0:
+            short_share = grid["shortfall"] / grid["demand"]
+        return round(min(1.0, food_share * 0.5 + disp_share * 0.3 + 0.1
+                         + app_griev * 0.2 + short_share * 0.3), 4)
+
+    def research_problems(self) -> List[str]:
+        problems = []
+        for good in NEEDS:
+            demand = sum(self.final_demand(t, good) for t in self.towns)
+            supply = self.country_supply(good)
+            if demand - supply > (100.0 if good in ("food", "fuel") else 50.0):
+                problems.append(good)
+        return problems
+
+    def _skilled_demand(self) -> float:
+        return max(0.0, self.total_workforce() * 0.3 - self.graduates_skilled_placed)
+
+    # -- recruitment ------------------------------------------------------
+    def _recruit(self, town: str, total: float, skilled_share: float,
+                 bucket: str) -> Optional[Tuple[float, float]]:
+        """Recruit (labourers, skilled) for `bucket` ('construction' or
+        'operating' or 'faculty'). Displaced workers first. Returns
+        None if the free + displaced pool is insufficient; on success
+        the counters are updated and displaced counts fall."""
+        led = self.ledgers[town]
+        need_lab = total * (1 - skilled_share)
+        need_sk = total * skilled_share
+        # Displaced first.
+        from_disp_lab = min(need_lab, led.displaced_lab)
+        from_disp_sk = min(need_sk, led.displaced_skilled)
+        rem_lab = need_lab - from_disp_lab
+        rem_sk = need_sk - from_disp_sk
+        if rem_lab > led.free_lab + 1e-9 or rem_sk > led.free_skilled + 1e-9:
+            return None
+        led.displaced_lab -= from_disp_lab
+        led.displaced_skilled -= from_disp_sk
+        # Remove displaced PopulationGroup sizes proportionally is
+        # approximated in the ledger; the group objects remain as a
+        # record of displacement, with size reduced in step() reporting
+        # via the ledger totals, not by editing every group here.
+        if bucket == "construction":
+            led.construction_lab += need_lab
+            led.construction_skilled += need_sk
+        elif bucket == "operating":
+            led.employed_lab += need_lab
+            led.employed_skilled += need_sk
+        elif bucket == "faculty":
+            led.faculty += need_sk + need_lab  # faculty counted as skilled pool use
+            # faculty counter is a headcount; skilled pool accounting
+            # in free_skilled subtracts led.faculty as a whole.
+        return (need_lab, need_sk)
+
+    def _release_construction_to_operating(self, town: str, lab: float, sk: float) -> None:
+        led = self.ledgers[town]
+        led.construction_lab = max(0.0, led.construction_lab - lab)
+        led.construction_skilled = max(0.0, led.construction_skilled - sk)
+        led.employed_lab += lab
+        led.employed_skilled += sk
+
+    # -- suppliers / margin ----------------------------------------------
+    def find_supplier(self, input_item: str, town: str) -> Optional[Tuple[str, float]]:
+        if input_item in RESOURCE_PRICES:
+            if input_item in MINED_RESOURCES:
+                if self._mine_supply(input_item) > 0:
+                    # Nearest town with a mine for this resource.
+                    cands = []
+                    for e in self.operations.values():
+                        if e.kind == "mine" and e.resource == input_item:
+                            cands.append((self.distance(town, e.town), e.town))
+                    src = min(cands)[1] if cands else town
+                    dist = self.distance(town, src)
+                    return (f"mine:{src}:{input_item}", round(0.2 + dist * 0.4, 2))
+                # No mine yet: geological potential is the supplier
+                # for the purpose of forming the FIRST mine, and for
+                # energy works burning coal potential. Ordinary
+                # enterprises must wait for a mine; see try_form.
+                cands = [(self.distance(town, tname), tname)
+                         for tname, t in self.towns.items()
+                         if t.resources.get(input_item, 0.0) > 0]
+                if cands:
+                    dist, src = min(cands)
+                    return (f"resource:{src}:{input_item}", round(0.2 + dist * 0.4, 2))
+                if self.import_enabled:
+                    return ("external_market:" + input_item, 2.0)
+                return None
+            cands = [(self.distance(town, tname), tname)
+                     for tname, t in self.towns.items()
+                     if t.resources.get(input_item, 0.0) > 0]
+            if cands:
+                dist, src = min(cands)
+                return (f"resource:{src}:{input_item}", round(0.2 + dist * 0.4, 2))
+            if self.import_enabled:
+                return ("external_market:" + input_item, 2.0)
+            return None
+        best = None
+        for e in self.operations.values():
+            if e.output != input_item:
+                continue
+            if self.country_supply(input_item) > 0:
+                dist = self.distance(town, e.town)
+                cand = (dist, e.entity_id)
+                if best is None or cand < best[0]:
+                    best = (cand, f"enterprise:{e.entity_id}", round(0.2 + dist * 0.4, 2))
+        return best[1:] if best else None
+
+    def _margin(self, output: str, suppliers: Dict[str, Tuple[str, float]],
+                inputs: Dict[str, float], price: float) -> float:
+        cost = 0.0
+        transport = 0.0
+        for item, qty in inputs.items():
+            if item in RESOURCE_PRICES:
+                cost += qty * RESOURCE_PRICES[item]
+            elif item in TRANSFORMS:
+                cost += qty * TRANSFORMS[item][1]
+            transport += qty * suppliers[item][1]
+        return round(price - cost - WAGE_PER_DAY - transport, 2)
+
+    # -- energy grid ------------------------------------------------------
+    def generator_cf(self, op: COperation) -> float:
+        """Daily capacity factor for a generator.  Renewables vary,
+        never flat 100%; coal is flat 1.0 before fuel limiting."""
+        t = op.generator_type
+        if t == "solar":
+            return max(0.30, min(0.80, 0.55 + 0.25 * math.sin(self.day * 0.9)))
+        if t == "wind":
+            return max(0.20, min(0.80, 0.50 + 0.30 * math.cos(self.day * 0.6)))
+        if t == "hydro":
+            base = min(0.90, 0.50 + self.towns[op.town].water_supply / 1000.0)
+            return max(0.50, min(0.95, base + 0.10 * math.sin(self.day * 0.4)))
+        return 1.0
+
+    def grid_demand(self, town: str) -> float:
+        """Power demand: enterprise demand + town consumer demand."""
+        return self.energy_used(town) + self.towns[town].population * POP_POWER_PER_CAPITA
+
+    def _maintain(self, kind: str, obj) -> bool:
+        """Maintenance: restores condition to 1.0 if tools, metal
+        and cash are available.  Returns True on success."""
+        deficit = 1.0 - obj.condition
+        if deficit <= 0.01:
+            return False
+        cap = obj.capacity if hasattr(obj, "capacity") else 0.0
+        tools_need = deficit * cap * 0.05
+        metal_need = deficit * cap * 0.02
+        cost = tools_need * MAT_PRICES["tools"] + metal_need * MAT_PRICES["metal"]
+        cash = obj.cash if hasattr(obj, "cash") else None
+        if self.materials_stock.get("tools", 0.0) + 1e-9 < tools_need:
+            return False
+        if self.materials_stock.get("metal", 0.0) + 1e-9 < metal_need:
+            return False
+        if cash is not None and cash + 1e-9 < cost:
+            return False
+        self.materials_stock["tools"] = max(0.0, self.materials_stock["tools"] - tools_need)
+        self.materials_stock["metal"] = max(0.0, self.materials_stock["metal"] - metal_need)
+        if cash is not None:
+            obj.cash -= cost
+        obj.condition = 1.0
+        return True
+
+    def _grid_maintenance(self) -> None:
+        """Condition falls with use; at/below threshold, maintenance
+        is attempted (tools/metal/cash).  If tools are absent,
+        maintenance fails and the generator/line stays degraded --
+        the neglected case, logged, not hidden."""
+        for op in self.operations.values():
+            if op.kind == "generator":
+                op.condition = max(0.0, op.condition - GRID_CONDITION_DECAY_GEN)
+                if op.condition <= GRID_MAINTENANCE_THRESHOLD:
+                    if self._maintain("generator", op):
+                        self.timeline.append(LogEntry(
+                            self.day, "grid_maintenance", op.name,
+                            f"generator maintenance: condition restored to 1.00, "
+                            f"output recovers (cash ${op.cash:,.0f})",
+                            op.entity_id, op.town))
+                    else:
+                        self.timeline.append(LogEntry(
+                            self.day, "grid_maintenance_failed", op.name,
+                            f"generator maintenance FAILED (tools stock "
+                            f"{self.materials_stock.get('tools', 0.0):.1f}, cash "
+                            f"${op.cash:,.0f}): condition stays {op.condition:.2f}, "
+                            f"output stays degraded",
+                            op.entity_id, op.town))
+        for line in self.lines.values():
+            line.condition = max(0.0, line.condition - GRID_CONDITION_DECAY_LINE)
+            if line.condition <= GRID_MAINTENANCE_THRESHOLD:
+                # Lines are owned by the destination town's distributor
+                # if one exists, else by the country (world capital).
+                dist = next((o for o in self.operations.values()
+                             if o.kind == "distributor" and o.town == line.dest_town), None)
+                owner = dist if dist is not None else None
+                # _maintain uses obj.cash if present; lines have no
+                # cash, so pay from distributor cash or world capital.
+                deficit = 1.0 - line.condition
+                tools_need = deficit * line.capacity * 0.05
+                metal_need = deficit * line.capacity * 0.02
+                cost = tools_need * MAT_PRICES["tools"] + metal_need * MAT_PRICES["metal"]
+                ok = (self.materials_stock.get("tools", 0.0) >= tools_need - 1e-9
+                      and self.materials_stock.get("metal", 0.0) >= metal_need - 1e-9)
+                if ok and dist is not None and dist.cash < cost - 1e-9:
+                    ok = False
+                if ok and dist is None and self.capital < cost - 1e-9:
+                    ok = False
+                if ok:
+                    self.materials_stock["tools"] = max(0.0, self.materials_stock["tools"] - tools_need)
+                    self.materials_stock["metal"] = max(0.0, self.materials_stock["metal"] - metal_need)
+                    if dist is not None:
+                        dist.cash -= cost
+                    else:
+                        self.capital -= cost
+                        self.capital_spent_total += cost
+                    line.condition = 1.0
+                    self.timeline.append(LogEntry(
+                        self.day, "grid_maintenance", line.name,
+                        f"line maintenance: condition restored to 1.00",
+                        line.entity_id, line.dest_town))
+
+    def _grid_allocate(self) -> None:
+        """Generate, allocate via lines, sell via distributors.
+        Ownership (documented): generator companies own generators
+        and are paid wholesale for power actually allocated;
+        distributors (one per town, when formed) own lines to their
+        town, buy wholesale, sell retail.  Construction sites are
+        paid from world capital; company cash is operating cash
+        only.  Within-town distribution is simplified: local
+        generation supplies its own town without a line."""
+        if self.grid_last_day == self.day:
+            return
+        self.grid_last_day = self.day
+        # Generator outputs.
+        gen_output: Dict[str, float] = {}
+        fuel_avail = self._mine_supply("coal")
+        fuel_used_total = 0.0
+        for op in self.operations.values():
+            if op.kind != "generator":
+                continue
+            spec = GENERATOR_TYPES.get(op.generator_type, GENERATOR_TYPES["coal"])
+            cf = self.generator_cf(op)
+            cond_factor = 0.5 + 0.5 * op.condition
+            desired = op.capacity * cf * cond_factor * op.training_factor * op.tool_factor
+            if spec["fuel"] == "coal":
+                fuel_need = desired * spec["fuel_per_output"]
+                fuel_left = max(0.0, fuel_avail - fuel_used_total)
+                if fuel_need > fuel_left + 1e-9 and fuel_need > 0:
+                    desired = fuel_left / spec["fuel_per_output"] if fuel_left > 0 else 0.0
+                    fuel_need = fuel_left
+                fuel_used_total += fuel_need
+                op.power_factor = 1.0
+            gen_output[op.entity_id] = desired
+            op._grid_output = desired  # type: ignore[attr-defined]
+        # Per-town allocation, pro-rata: a town's generation is
+        # shared between local demand and export commitments in
+        # proportion to demand vs line capacity, so a line never
+        # starves its home town to zero (the old first-town-first
+        # loop did exactly that: after a Lakeside->Ironbridge line
+        # opened, Lakeside delivered fell from ~17 to 0 because
+        # Ironbridge, processed first, took all of Lakeside's
+        # generation), and never gets zero when source generation
+        # and destination demand both exist.  Local pool is
+        # reserved first for every town, then lines draw only
+        # from the export pool.
+        gen_total: Dict[str, float] = {}
+        demand_by_town: Dict[str, float] = {}
+        export_cap: Dict[str, float] = {}
+        for town in self.towns:
+            gen_total[town] = sum(gen_output[op.entity_id] for op in self.operations.values()
+                                  if op.kind == "generator" and op.town == town)
+            demand_by_town[town] = self.grid_demand(town)
+            export_cap[town] = sum(line.effective_capacity for line in self.lines.values()
+                                   if line.source_town == town)
+        surplus: Dict[str, float] = {}
+        delivered_by_town: Dict[str, float] = {}
+        allocated_cost: Dict[str, float] = {}
+        for town in self.towns:
+            demand = demand_by_town[town]
+            total_claim = demand + export_cap[town]
+            if total_claim > 0:
+                local = min(demand, gen_total[town] * demand / total_claim)
+            else:
+                local = 0.0
+            surplus[town] = gen_total[town] - local
+            delivered_by_town[town] = local
+            allocated_cost[town] = local
+        for line in self.lines.values():
+            dest = line.dest_town
+            src = line.source_town
+            if dest not in self.towns or src not in surplus:
+                continue
+            need = demand_by_town[dest] - delivered_by_town[dest]
+            if need <= 0 or surplus[src] <= 0:
+                line.flow = 0.0
+                continue
+            flow_cap = line.effective_capacity
+            max_delivered = min(flow_cap, need, surplus[src] * (1.0 - line.loss))
+            src_needed = max_delivered / (1.0 - line.loss) if line.loss < 1 else max_delivered
+            line.flow = max_delivered
+            delivered_by_town[dest] += max_delivered
+            allocated_cost[dest] += src_needed
+            surplus[src] -= src_needed
+        for town in self.towns:
+            demand = demand_by_town[town]
+            delivered = delivered_by_town[town]
+            shortfall = max(0.0, demand - delivered)
+            power_factor = 0.5 + 0.5 * (delivered / demand) if demand > 0 else 1.0
+            # HOOK (companies/utilities layer, vespera/companies.py):
+            # yesterday's water-delivery factor multiplies the grid
+            # power factor, so a water shortfall slows production
+            # the same 0.5-floor way power does.  Absent the hook
+            # (water_factor_by_town unset) the factor is 1.0 and
+            # behaviour is exactly the original grid-only factor.
+            water_factor = getattr(self, "water_factor_by_town", {}).get(town, 1.0)
+            combined_factor = power_factor * water_factor
+            self.grid_state[town] = {
+                "demand": demand, "delivered": delivered, "shortfall": shortfall,
+                "power_factor": power_factor, "allocated": allocated_cost[town],
+                "water_factor": water_factor, "combined_factor": combined_factor,
+            }
+            for op in self.operations.values():
+                if op.town == town and op.kind not in ("mine", "generator", "distributor", "energy"):
+                    op.power_factor = combined_factor
+                    op.power_cost = delivered * 0.0  # placeholder, set below per-op
+            # Enterprise power cost: demand share * retail price.
+            town_ops = [o for o in self.operations.values()
+                        if o.town == town and o.kind not in ("mine", "generator", "distributor", "energy")]
+            town_ent_demand = sum(o.capacity * ENERGY_PER_UNIT for o in town_ops)
+            for op in town_ops:
+                share = (op.capacity * ENERGY_PER_UNIT / town_ent_demand) if town_ent_demand > 0 else 0.0
+                # Power actually delivered to enterprises (pro-rata).
+                ent_delivered = delivered * (town_ent_demand / demand) if demand > 0 else 0.0
+                op.power_cost = share * ent_delivered * RETAIL_PRICE  # type: ignore[attr-defined]
+        # Cash flows: generators paid wholesale on allocated output,
+        # distributors sell retail on delivered power in their town.
+        # Allocate generator output to towns in the order towns were
+        # processed: local first, then exports already consumed
+        # surplus, so wholesale revenue = allocated output per
+        # generator.  Recompute per-generator allocated amount by
+        # tracking surplus consumption is complex; use a simple
+        # pro-rata: each generator in a town is paid for the share
+        # of that town's total generation that was used (local +
+        # exports).  Exports are tracked via line flows: total
+        # exported from a town = sum of line flows / (1-loss).
+        exported: Dict[str, float] = {t: 0.0 for t in self.towns}
+        for line in self.lines.values():
+            if line.flow > 0:
+                exported[line.source_town] += line.flow / (1.0 - line.loss) if line.loss < 1 else line.flow
+        for op in self.operations.values():
+            if op.kind != "generator":
+                continue
+            town_gen_total = sum(gen_output[o.entity_id] for o in self.operations.values()
+                                 if o.kind == "generator" and o.town == op.town)
+            # Town used = generation actually used (local pool
+            # + exports), i.e. total generation minus the curtailed
+            # surplus left after pro-rata allocation.
+            town_used_total = town_gen_total - surplus.get(op.town, 0.0)
+            share = (gen_output[op.entity_id] / town_gen_total) if town_gen_total > 0 else 0.0
+            wholesale_rev = share * town_used_total * WHOLESALE_PRICE
+            spec = GENERATOR_TYPES.get(op.generator_type, GENERATOR_TYPES["coal"])
+            fuel_cost = 0.0
+            if spec["fuel"] == "coal":
+                fuel_cost = share * town_used_total * spec["fuel_per_output"] * RESOURCE_PRICES["coal"]
+            wage = op.workforce * WAGE_PER_DAY
+            op.cash += wholesale_rev - fuel_cost - wage
+        for op in self.operations.values():
+            if op.kind != "distributor":
+                continue
+            st = self.grid_state.get(op.town, {})
+            delivered = st.get("delivered", 0.0)
+            allocated = st.get("allocated", 0.0)
+            retail_rev = delivered * RETAIL_PRICE
+            wholesale_cost = allocated * WHOLESALE_PRICE
+            wage = op.workforce * WAGE_PER_DAY
+            op.cash += retail_rev - wholesale_cost - wage
+
+    def _generator_score(self, town: str, gtype: str) -> float:
+        """Score a generator type for a town: (wholesale - fuel -
+        wage) * average capacity factor - construction cost / 50
+        (amortised over 50 days).  Fuel transport: coal from the
+        nearest coal-mine town adds distance * $0.40 per fuel unit."""
+        spec = GENERATOR_TYPES[gtype]
+        if gtype == "gas":
+            return -1.0  # no gas potential in these towns
+        if gtype == "hydro" and self.towns[town].water_supply < 400:
+            return -1.0
+        if gtype == "coal":
+            # Coal must be supplied by a mine somewhere in the country.
+            if self._mine_supply("coal") <= 0:
+                return -1.0
+            mine_towns = [o.town for o in self.operations.values()
+                          if o.kind == "mine" and o.resource == "coal"]
+            dist = min([self.distance(town, mt) for mt in mine_towns] or [0.0])
+            fuel_cost = (RESOURCE_PRICES["coal"] + dist * 0.40) * spec["fuel_per_output"]
+        else:
+            fuel_cost = 0.0
+        margin = (WHOLESALE_PRICE - fuel_cost - WAGE_PER_DAY) * spec["cf_avg"]
+        cost_per_cap = (MAT_PER_CAP["lumber"] * MAT_PRICES["lumber"]
+                        + spec["metal_per_cap"] * MAT_PRICES["metal"]
+                        + MAT_PER_CAP["housing_material"] * MAT_PRICES["housing_material"]
+                        + TOOLS_PER_WORKER * MAT_PRICES["tools"])
+        return margin - cost_per_cap / 50.0
+
+    def try_form_generator(self, town: str) -> Optional[PermitApplication]:
+        """Form a generator via permit when grid shortfall > 10.
+        Type is chosen by score (resource, fuel cost, construction
+        cost, demand), not hardcoded to one type."""
+        st = self.grid_state.get(town)
+        demand = self.grid_demand(town)
+        delivered = st["delivered"] if st else 0.0
+        if demand - delivered <= 10.0:
+            return None
+        if sum(1 for a in self.permits if a.town == town and a.kind == "generator"
+               and a.status in ("pending", "delayed")) >= 2:
+            return None
+        if sum(1 for stt in self.sites.values() if stt.town == town and stt.kind == "generator") >= 2:
+            return None
+        best = None
+        best_score = 0.0
+        for gtype in GENERATOR_TYPES:
+            sc = self._generator_score(town, gtype)
+            if sc > best_score:
+                best_score = sc
+                best = gtype
+        if best is None:
+            return None
+        # Generators are sized at least 15 MW: a 6 MW generator is
+        # too small to be viable and scores too low on jobs/power
+        # to ever be permitted, which would deadlock the grid.
+        capacity = max(15.0, _capacity_for(demand - delivered, self.rng))
+        workforce = capacity
+        led = self.ledgers[town]
+        if (led.employed_lab + led.employed_skilled + led.construction_lab
+                + led.construction_skilled + workforce > led.labour_pool + 1e-9):
+            return None
+        spec = GENERATOR_TYPES[best]
+        inputs = {"coal": spec["fuel_per_output"]} if spec["fuel"] == "coal" else {}
+        suppliers = {}
+        if spec["fuel"] == "coal":
+            sup = self.find_supplier("coal", town)
+            if sup is None:
+                return None
+            suppliers = {"coal": sup}
+        app = self._apply_for_permit(town, "energy", inputs, WHOLESALE_PRICE,
+                                     round(best_score, 2), "Energy", suppliers,
+                                     capacity, workforce, "generator", "coal" if best == "coal" else "",
+                                     f"grid shortfall {demand - delivered:.0f} in {town}; "
+                                     f"generator type {best} scored {best_score:.2f}")
+        if app is not None:
+            app.generator_type = best
+        return app
+
+    def try_form_line(self, source: str, dest: str) -> Optional[PermitApplication]:
+        """Form a power line via permit when the destination is
+        short and the source has a generator.  No line = no power
+        from that source to that destination."""
+        if source == dest:
+            return None
+        if not any(o.kind == "generator" and o.town == source for o in self.operations.values()):
+            return None
+        st = self.grid_state.get(dest)
+        demand = self.grid_demand(dest)
+        delivered = st["delivered"] if st else 0.0
+        if demand - delivered <= 10.0:
+            return None
+        if any(ln.source_town == source and ln.dest_town == dest for ln in self.lines.values()):
+            return None
+        if any(a.kind == "power_line" and a.source_town == source and a.dest_town == dest
+               and a.status in ("pending", "delayed") for a in self.permits):
+            return None
+        if any(stt.kind == "power_line" and stt.source_town == source and stt.dest_town == dest
+               for stt in self.sites.values()):
+            return None
+        length = self.distance(source, dest)
+        capacity = min(25.0, max(8.0, demand - delivered))
+        workforce = max(5.0, capacity / 2.0)
+        app = self._apply_for_permit(dest, "power_line", {}, RETAIL_PRICE, 2.0, "Energy", {},
+                                     capacity, workforce, "power_line", "",
+                                     f"line {source} -> {dest}, length {length:.0f}, "
+                                     f"capacity {capacity:.0f}, dest shortfall {demand - delivered:.0f}")
+        if app is not None:
+            app.source_town = source
+            app.dest_town = dest
+            app.line_capacity = capacity
+            app.line_length = length
+        return app
+
+    def try_form_distributor(self, town: str) -> Optional[PermitApplication]:
+        """Form a distributor via permit when town power shortfall
+        > 10 and no distributor yet in that town."""
+        if any(o.kind == "distributor" and o.town == town for o in self.operations.values()):
+            return None
+        if any(a.kind == "distributor" and a.town == town
+               and a.status in ("pending", "delayed") for a in self.permits):
+            return None
+        if any(stt.kind == "distributor" and stt.town == town for stt in self.sites.values()):
+            return None
+        demand = self.grid_demand(town)
+        st = self.grid_state.get(town)
+        delivered = st["delivered"] if st else 0.0
+        if demand - delivered <= 10.0:
+            return None
+        capacity = demand
+        workforce = max(5.0, demand / 10.0)
+        led = self.ledgers[town]
+        if (led.employed_lab + led.employed_skilled + led.construction_lab
+                + led.construction_skilled + workforce > led.labour_pool + 1e-9):
+            return None
+        return self._apply_for_permit(town, "power_distribution", {}, RETAIL_PRICE, 2.0,
+                                      "Energy", {}, capacity, workforce, "distributor", "",
+                                      f"distributor for {town}: demand {demand:.0f}, delivered {delivered:.0f}")
+
+    # -- permits ------------------------------------------------------------
+    def _apply_for_permit(self, town: str, output: str, inputs: Dict[str, float],
+                          price: float, margin: float, sector: str,
+                          suppliers: Dict[str, Tuple[str, float]],
+                          capacity: float, workforce: float,
+                          kind: str, resource: str, reason: str,
+                          academia_stage: int = 0, students: float = 0.0,
+                          faculty: float = 0.0) -> Optional[PermitApplication]:
+        """Create a permit application.  No site, no materials, no
+        building until approval.  Review time grows with backlog:
+        2 days + 1 day per 3 pending applications in the town."""
+        pending_town = sum(1 for a in self.permits
+                           if a.town == town and a.status in ("pending", "delayed"))
+        if sum(1 for a in self.permits if a.town == town and a.output == output
+               and a.kind == kind and a.status in ("pending", "delayed")) >= 2:
+            return None
+        review = 1 + pending_town // 4
+        eid = f"permit_{_slug(town)}_{_slug(output)}_{self.day}_{len(self.permits)}"
+        app = PermitApplication(
+            entity_id=eid, town=town, output=output, kind=kind,
+            resource=resource, sector=sector, capacity=capacity,
+            workforce=workforce, inputs=dict(inputs), price=price,
+            margin=margin, suppliers=dict(suppliers), reason=reason,
+            applicant_sector=sector, applicant_origin=town,
+            submitted_day=self.day, review_days=review,
+            decision_day=self.day + review,
+            academia_stage=academia_stage, students=students, faculty=faculty)
+        self.permits.append(app)
+        self.timeline.append(LogEntry(
+            self.day, "permit_applied", f"Permit for {town} {output}",
+            f"permit applied: {output} in {town}, capacity {capacity:.0f}, "
+            f"review {review} days (backlog {pending_town} pending in town), "
+            f"decision day {app.decision_day}; {reason}",
+            eid, town))
+        return app
+
+    def _interested_parties(self, app: PermitApplication) -> Tuple[float, float]:
+        """Support / opposition influence points, general channels:
+        same-sector incumbents oppose, downstream buyers support,
+        same-sector factions support, other-sector factions oppose
+        slightly, high-risk sites draw resident opposition.  Competitor
+        lobbying is only the first channel, not the system."""
+        town = app.town
+        # Sector scale 500 workers: influence is meaningful for a
+        # sector of tens/hundreds of workers, not diluted by the
+        # whole town labour pool of thousands.
+        same = sum(e.workforce for e in self.operations.values()
+                   if e.town == town and e.sector == app.sector)
+        opposition = min(0.30, same / 500.0 * 0.20)
+        downstream = sum(e.workforce for e in self.operations.values()
+                         if app.output in e.inputs)
+        support = min(0.30, downstream / 500.0 * 0.20)
+        for fac in self.factions:
+            if fac.town != town:
+                continue
+            if fac.sector == app.sector:
+                support = min(0.30, support + fac.influence * 0.10)
+            else:
+                opposition = min(0.30, opposition + fac.influence * 0.05)
+        if app.kind == "generator":
+            risk = {"coal": 0.30, "hydro": 0.15, "solar": 0.05, "wind": 0.10, "gas": 0.20}.get(app.generator_type, 0.15)
+        else:
+            risk = 0.30 if app.output in ("metal", "fuel", "energy") or app.kind in ("mine", "energy") else 0.15 if app.output in ("tools", "housing_material", "furniture") else 0.05
+        if risk >= 0.30:
+            opposition = min(0.30, opposition + 0.05 * self.authorities[town].safety_weight)
+        return support, opposition
+
+    def _identity_distance(self, app: PermitApplication) -> float:
+        """Sector-constituency tension, NOT an ethnic list: the largest
+        faction influence in the town for a DIFFERENT sector, plus
+        0.40 if the applicant comes from another town."""
+        dist = 0.0
+        for fac in self.factions:
+            if fac.town == app.town and fac.sector != app.sector:
+                dist = max(dist, fac.influence * 0.5)
+        if app.applicant_origin != app.town:
+            dist = max(dist, 0.40)
+        return min(0.50, dist)
+
+    def evaluate_application(self, app: PermitApplication) -> Tuple[str, float, Dict[str, float]]:
+        """Deterministic approval score.  Returns (decision, score,
+        breakdown).  Thresholds: >=0.70 approve, >=0.55 conditions,
+        >=0.40 delay (first time), else deny; after 2 delays,
+        >=0.40 becomes conditions, else deny."""
+        auth = self.authorities[app.town]
+        sector_wf = sum(e.workforce for e in self.operations.values()
+                        if e.town == app.town and e.sector == app.sector)
+        applicant_influence = min(1.0, sector_wf / 500.0)
+        identity = self._identity_distance(app)
+        if app.kind == "generator":
+            risk = {"coal": 0.30, "hydro": 0.15, "solar": 0.05, "wind": 0.10, "gas": 0.20}.get(app.generator_type, 0.15)
+        else:
+            risk = 0.30 if app.output in ("metal", "fuel", "energy") or app.kind in ("mine", "energy") else 0.15 if app.output in ("tools", "housing_material", "furniture") else 0.05
+        economic = min(1.0, app.workforce / 50.0) * 0.5 + min(1.0, max(0.0, app.margin) / 10.0) * 0.5
+        support, opposition = self._interested_parties(app)
+        net = max(-0.30, min(0.30, support - opposition))
+        reputation = self.applicant_reputation.get((app.town, app.sector), 0.60)
+        same_count = sum(1 for e in self.operations.values()
+                         if e.town == app.town and e.sector == app.sector)
+        saturation = -auth.precedent_fear * 0.05 if same_count >= 5 else 0.0
+        score = (0.50
+                 + economic * auth.economic_weight * 0.30
+                 - risk * auth.safety_weight * 1.20
+                 + applicant_influence * auth.political_weight * 0.40
+                 - identity * auth.political_weight * 0.40
+                 + (reputation - 0.5) * 0.40
+                 + net
+                 + (auth.trust - 0.5) * 0.20
+                 + saturation
+                 + app.appeal_bonus)
+        score = max(0.0, min(1.0, score))
+        breakdown = {
+            "baseline": 0.50, "economic": round(economic * auth.economic_weight * 0.30, 3),
+            "safety_risk": round(-risk * auth.safety_weight * 1.20, 3),
+            "applicant_influence": round(applicant_influence * auth.political_weight * 0.40, 3),
+            "identity_distance": round(-identity * auth.political_weight * 0.40, 3),
+            "reputation": round((reputation - 0.5) * 0.40, 3),
+            "net_interested": round(net, 3),
+            "support": round(support, 3), "opposition": round(opposition, 3),
+            "trust": round((auth.trust - 0.5) * 0.20, 3),
+            "saturation": round(saturation, 3),
+        }
+        if score >= 0.70:
+            decision = "approved"
+        elif score >= 0.55:
+            decision = "approved_with_conditions"
+        elif score >= 0.40 and app.delay_count < 2:
+            decision = "delayed"
+        elif score >= 0.40:
+            decision = "approved_with_conditions"
+        else:
+            decision = "denied"
+        return decision, score, breakdown
+
+    def _deny_reason(self, app: PermitApplication, breakdown: Dict[str, float]) -> str:
+        """Main negative contributor, for the denial log."""
+        negatives = {k: v for k, v in breakdown.items() if v < 0}
+        if not negatives:
+            return "low overall score"
+        worst = min(negatives, key=lambda k: negatives[k])
+        mapping = {
+            "safety_risk": "safety/environmental risk",
+            "identity_distance": "identity/constituency tension with the authority",
+            "net_interested": "net opposition from interested parties",
+            "applicant_influence": "low applicant influence",
+            "economic": "low economic benefit",
+        }
+        return mapping.get(worst, worst)
+
+    def _deny_ripple(self, app: PermitApplication) -> None:
+        key = (app.town, app.sector)
+        gr, res = self.applicant_grievance.get(key, (0.0, 0.0))
+        self.applicant_grievance[key] = (min(1.0, gr + 0.25), min(1.0, res + 0.15))
+        for fac in self.factions:
+            if fac.town == app.town and fac.sector == app.sector:
+                fac.influence = min(1.0, fac.influence + 0.10)
+        # Market scarcity: the denied good stays scarce.
+        if app.output in NEEDS:
+            unmet = self.final_demand(app.town, app.output) - self.local_supply(app.town, app.output)
+            price = NEEDS[app.output][1]
+        else:
+            unmet = 0.0
+            price = app.price
+        auth = self.authorities[app.town]
+        # Trust drops at most once per town per day, however many
+        # denials that day: otherwise a safety-conscious council
+        # collapses to zero trust in a single day and never recovers.
+        if self._trust_dropped_day.get(app.town) != self.day:
+            auth.trust = max(0.0, auth.trust - (0.05 if app.opposition > app.support else 0.02))
+            self._trust_dropped_day[app.town] = self.day
+        # Reputation floor: repeated denials alone cannot drive
+        # reputation to zero and lock a town out permanently.
+        self.applicant_reputation[key] = max(0.30, self.applicant_reputation.get(key, 0.60) - 0.02)
+        self.timeline.append(LogEntry(
+            self.day, "permit_denied_ripple", f"Ripple from denial of {app.output} in {app.town}",
+            f"applicant grievance {self.applicant_grievance[key][0]:.2f}, resentment "
+            f"{self.applicant_grievance[key][1]:.2f}; market scarcity for {app.output}: "
+            f"unmet demand {unmet:.0f}, price ${price:.0f}; authority trust now {auth.trust:.2f}; "
+            f"other suppliers of {app.output} gain market power while supply stays low",
+            app.entity_id, app.town))
+
+    def _process_permits(self) -> None:
+        for app in list(self.permits):
+            if app.status not in ("pending", "delayed") or self.day < app.decision_day:
+                continue
+            decision, score, breakdown = self.evaluate_application(app)
+            app.score = score
+            app.score_breakdown = breakdown
+            support, opposition = self._interested_parties(app)
+            app.support, app.opposition = support, opposition
+            if decision == "delayed":
+                app.delay_count += 1
+                app.status = "delayed"
+                app.decision_day = self.day + 3
+                self.timeline.append(LogEntry(
+                    self.day, "permit_delayed", f"Permit for {app.town} {app.output}",
+                    f"delayed for further review (+3 days): score {score:.2f}, "
+                    f"breakdown {breakdown}",
+                    app.entity_id, app.town))
+                continue
+            if decision == "denied":
+                app.status = "denied"
+                app.denied_day = self.day
+                reason = self._deny_reason(app, breakdown)
+                self.timeline.append(LogEntry(
+                    self.day, "permit_denied", f"Permit for {app.town} {app.output}",
+                    f"DENIED: {reason}; score {score:.2f}, breakdown {breakdown}; "
+                    f"support {support:.2f}, opposition {opposition:.2f}",
+                    app.entity_id, app.town))
+                self._deny_ripple(app)
+                continue
+            # Approved / approved with conditions: build the site.
+            factor = 1.0
+            fee = 0.0
+            if decision == "approved_with_conditions":
+                factor = 0.8
+                fee = 500.0
+            if app.kind == "academia":
+                students, faculty, cworkers, duration = ACADEMIA_SITE[app.academia_stage]
+                recruited = self._recruit(app.town, cworkers, SKILLED_SHARE, "construction")
+                if recruited is None:
+                    app.status = "delayed"
+                    app.delay_count += 1
+                    app.decision_day = self.day + 3
+                    self.timeline.append(LogEntry(
+                        self.day, "permit_delayed", f"Permit for {app.town} academia",
+                        "delayed: construction labour unavailable at approval",
+                        app.entity_id, app.town))
+                    continue
+                lab, sk = recruited
+                materials = {
+                    "lumber": round(students * 0.05, 2),
+                    "metal": round(students * 0.02, 2),
+                    "housing_material": round(students * 0.08, 2),
+                }
+                tools_required = round(faculty * 0.50 + students * 0.01, 2)
+                capital_cost = (sum(materials[k] * MAT_PRICES[k] for k in materials)
+                                + tools_required * MAT_PRICES["tools"]
+                                + cworkers * WAGE_PER_DAY * duration + fee)
+                site = CSite(
+                    entity_id=f"site_{_slug(app.town)}_academia_{app.academia_stage}",
+                    name=f"{app.town} Academia Stage {app.academia_stage} Construction Site",
+                    town=app.town, output="academia", planned_capacity=students,
+                    planned_workforce=cworkers, labourers=lab, skilled=sk,
+                    price=0.0, margin=0.0, sector="Academia", suppliers={},
+                    transport="", materials_required=materials,
+                    materials_delivered={k: 0.0 for k in materials},
+                    tools_required=tools_required, duration=duration,
+                    capital_cost=round(capital_cost, 2), kind="academia",
+                    academia_stage=app.academia_stage, students=students,
+                    faculty=faculty, started_day=self.day,
+                    formed_reason=f"permit {decision}, score {score:.2f}")
+                self.sites[site.entity_id] = site
+                self.sites_started += 1
+                app.status = decision
+                self.timeline.append(LogEntry(
+                    self.day, "permit_approved" if decision == "approved" else "permit_conditions",
+                    f"Permit for {app.town} academia stage {app.academia_stage}",
+                    f"{decision}: score {score:.2f}, breakdown {breakdown}, "
+                    f"site started, capacity factor {factor}, fee ${fee:,.0f}",
+                    app.entity_id, app.town))
+            else:
+                cap = app.capacity * factor
+                wf = app.workforce * factor
+                if app.kind == "power_line":
+                    # Line site: built by the distributor model, materials
+                    # metal (conductors) + lumber (poles), tools, labour,
+                    # duration by length.
+                    recruited = self._recruit(app.town, wf, SKILLED_SHARE, "construction")
+                    if recruited is None:
+                        app.status = "delayed"
+                        app.delay_count += 1
+                        app.decision_day = self.day + 3
+                        self.timeline.append(LogEntry(
+                            self.day, "permit_delayed", f"Permit for {app.town} power_line",
+                            "delayed: construction labour unavailable at approval",
+                            app.entity_id, app.town))
+                        continue
+                    lab, sk = recruited
+                    materials = {
+                        "lumber": round(app.line_capacity * 0.20, 2),
+                        "metal": round(app.line_capacity * 1.0, 2),
+                        "housing_material": 0.0,
+                    }
+                    tools_required = round(wf * TOOLS_PER_WORKER, 2)
+                    duration = max(2, int(2 + app.line_length))
+                    capital_cost = (sum(materials[k] * MAT_PRICES[k] for k in materials)
+                                    + tools_required * MAT_PRICES["tools"]
+                                    + wf * WAGE_PER_DAY * duration + fee)
+                    site = CSite(
+                        entity_id=f"site_line_{_slug(app.source_town)}_{_slug(app.dest_town)}",
+                        name=f"{app.source_town} -> {app.dest_town} Power Line Construction Site",
+                        town=app.dest_town, output="power_line", planned_capacity=app.line_capacity,
+                        planned_workforce=wf, labourers=lab, skilled=sk,
+                        price=app.price, margin=app.margin, sector="Energy", suppliers={},
+                        transport="", materials_required=materials,
+                        materials_delivered={k: 0.0 for k in materials},
+                        tools_required=tools_required, duration=duration,
+                        capital_cost=round(capital_cost, 2), kind="power_line",
+                        source_town=app.source_town, dest_town=app.dest_town,
+                        line_capacity=app.line_capacity, line_length=app.line_length,
+                        started_day=self.day,
+                        formed_reason=f"permit {decision}, score {score:.2f}")
+                    self.sites[site.entity_id] = site
+                    self.sites_started += 1
+                    app.status = decision
+                    self.timeline.append(LogEntry(
+                        self.day, "permit_approved" if decision == "approved" else "permit_conditions",
+                        f"Permit for {app.town} power_line",
+                        f"{decision}: score {score:.2f}, breakdown {breakdown}, "
+                        f"line site started, capacity {app.line_capacity:.0f}, fee ${fee:,.0f}",
+                        app.entity_id, app.town))
+                    continue
+                site = self._make_site(
+                    app.town, app.output, app.inputs, app.price, app.margin,
+                    app.sector, app.suppliers, cap, wf, app.kind, app.resource,
+                    app.reason, fee=fee, generator_type=app.generator_type)
+                if site is None:
+                    app.status = "delayed"
+                    app.delay_count += 1
+                    app.decision_day = self.day + 3
+                    self.timeline.append(LogEntry(
+                        self.day, "permit_delayed", f"Permit for {app.town} {app.output}",
+                        "delayed: construction labour unavailable at approval",
+                        app.entity_id, app.town))
+                    continue
+                app.status = decision
+                # Approval can anger rival groups in proportion to
+                # identity distance: recorded, not just the applicant.
+                ident = self._identity_distance(app)
+                if ident > 0.2:
+                    for sec in {e.sector for e in self.operations.values() if e.town == app.town}:
+                        if sec != app.sector:
+                            self.rival_grievance[(app.town, sec)] = (
+                                self.rival_grievance.get((app.town, sec), 0.0) + 0.05)
+                key = (app.town, app.sector)
+                self.applicant_reputation[key] = min(1.0, self.applicant_reputation.get(key, 0.60) + 0.02)
+                auth = self.authorities[app.town]
+                auth.trust = min(1.0, auth.trust + (0.02 if decision == "approved" else 0.01))
+                self.timeline.append(LogEntry(
+                    self.day, "permit_approved" if decision == "approved" else "permit_conditions",
+                    f"Permit for {app.town} {app.output}",
+                    f"{decision}: score {score:.2f}, breakdown {breakdown}, "
+                    f"site started at capacity {cap:.0f} (factor {factor}), fee ${fee:,.0f}",
+                    app.entity_id, app.town))
+
+    def reapply_permit(self, app_id: str) -> Optional[PermitApplication]:
+        """Appeal / reapply after a 5-day cooldown. Returns the new
+        application, or None if not denied yet or cooldown unmet."""
+        old = next((a for a in self.permits if a.entity_id == app_id), None)
+        if old is None or old.status != "denied":
+            return None
+        if old.denied_day is None or self.day < old.denied_day + 5:
+            return None
+        new = self._apply_for_permit(
+            old.town, old.output, old.inputs, old.price, old.margin,
+            old.sector, old.suppliers, old.capacity, old.workforce,
+            old.kind, old.resource, old.reason + " (appeal/reapplication)",
+            academia_stage=old.academia_stage, students=old.students,
+            faculty=old.faculty)
+        if new is not None:
+            new.appeal_bonus = 0.05
+        return new
+
+    # -- formation -> site --------------------------------------------------
+    def _site_materials(self, capacity: float) -> Dict[str, float]:
+        return {k: round(v * capacity, 2) for k, v in MAT_PER_CAP.items()}
+
+    def _site_materials_for(self, output: str, capacity: float, kind: str = "enterprise") -> Dict[str, float]:
+        mats = self._site_materials(capacity)
+        if kind == "mine":
+            # Mine / timber camp: a camp, not a building; built
+            # from lumber + metal, not housing material.  This
+            # avoids mines consuming the housing stock that
+            # housing enterprises themselves need to replenish.
+            mats["housing_material"] = 0.0
+        if output == "housing_material":
+            # Bootstrap exception: a housing-material works cannot
+            # require housing material to build itself, otherwise
+            # housing production could never start once the seed
+            # stockpile is spent.  It is built from lumber + metal.
+            mats["housing_material"] = 0.0
+        return mats
+
+    def _make_site(self, town: str, output: str, inputs: Dict[str, float],
+                   price: float, margin: float, sector: str,
+                   suppliers: Dict[str, Tuple[str, float]],
+                   capacity: float, workforce: float,
+                   kind: str, resource: str, reason: str,
+                   academia_stage: int = 0, students: float = 0.0,
+                   faculty: float = 0.0, fee: float = 0.0,
+                   generator_type: str = "") -> Optional[CSite]:
+        # Recruit construction labour first; if it fails, no site.
+        recruited = self._recruit(town, workforce, SKILLED_SHARE, "construction")
+        if recruited is None:
+            self._blocked_log.append(
+                f"day {self.day}: {output} site in {town} blocked: labour pool exhausted")
+            return None
+        lab, sk = recruited
+        materials = self._site_materials_for(output, capacity, kind) if kind != "academia" else {}
+        if kind == "academia":
+            materials = {
+                "lumber": round(students * 0.05, 2),
+                "metal": round(students * 0.02, 2),
+                "housing_material": round(students * 0.08, 2),
+            }
+            tools_required = round(faculty * 0.50 + students * 0.01, 2)
+            duration = {2: 4, 3: 6, 4: 8}[academia_stage]
+            workforce_for_site = workforce  # construction workers, passed in
+        else:
+            is_first_toolmaker = (output == "tools" and not self._first_toolmaker_opened
+                                  and self.country_supply("tools") <= 0)
+            is_first_mine = (kind == "mine" and not self._first_mine_opened)
+            # Primitive hand tools: the first mine, like the first
+            # toolmaker, needs no construction tools it cannot yet obtain.
+            tools_required = 0.0 if (is_first_toolmaker or is_first_mine) else round(workforce * TOOLS_PER_WORKER, 2)
+            # Primitive construction bootstrap: the first lumber and
+            # first metal works in a country are built from raw
+            # timber/iron directly, not from stockpiled lumber/metal
+            # that does not exist yet.  Without this, lumber/metal
+            # sites stall for lumber/metal stock that only lumber/
+            # metal enterprises can replenish.
+            is_first_material = output in ("lumber", "metal") and not any(
+                e.output == output for e in self.operations.values())
+            if is_first_material:
+                materials = {k: 0.0 for k in materials}
+                tools_required = 0.0
+            duration = _duration_for(capacity)
+        key = (town, output if kind != "academia" else f"academia_{academia_stage}")
+        n = self._counters.get(key, 0) + 1
+        self._counters[key] = n
+        if kind == "academia":
+            name = f"{town} Academia Stage {academia_stage} Construction Site"
+            eid = f"site_{_slug(town)}_academia_{academia_stage}"
+        else:
+            input_phrase = "+".join(_title(i) for i in inputs) if inputs else _title(resource)
+            name = f"{town} {input_phrase}-to-{_title(output)} Construction Site #{n}"
+            eid = f"site_{_slug(town)}_{_slug(output)}_{n}"
+        transport = "; ".join(f"{k} via {v[0]} (${v[1]}/unit)"
+                              for k, v in suppliers.items())
+        capital_cost = (sum(materials[k] * MAT_PRICES[k] for k in materials)
+                        + tools_required * MAT_PRICES["tools"]
+                        + workforce * WAGE_PER_DAY * duration + fee)
+        site = CSite(
+            entity_id=eid, name=name, town=town, output=output,
+            planned_capacity=capacity, planned_workforce=workforce,
+            labourers=lab, skilled=sk, price=price, margin=margin,
+            sector=sector, suppliers={k: v[0] for k, v in suppliers.items()},
+            transport=transport, materials_required=materials,
+            materials_delivered={k: 0.0 for k in materials},
+            tools_required=tools_required, duration=duration,
+            capital_cost=round(capital_cost, 2), kind=kind, resource=resource,
+            generator_type=generator_type,
+            academia_stage=academia_stage, students=students, faculty=faculty,
+            started_day=self.day, formed_reason=reason)
+        self.sites[eid] = site
+        self.sites_started += 1
+        self.timeline.append(LogEntry(
+            self.day, "construction_started", name,
+            f"site started: capacity {capacity:.0f}, workforce {workforce:.0f} "
+            f"(labourers {lab:.0f}, skilled {sk:.0f}), materials {materials}, "
+            f"tools {tools_required:.1f}, duration {duration} days, "
+            f"capital cost ${capital_cost:,.0f}; {reason}",
+            eid, town))
+        return site
+
+    def try_form_site(self, town: str, output: str, reason_kind: str) -> Optional[PermitApplication]:
+        """Candidate formation, old checks, but the result is a PERMIT
+        application.  No site starts until approval (see _process_permits)."""
+        if output in TRANSFORMS:
+            inputs, price, sector = TRANSFORMS[output]
+        else:
+            return None
+        # Do not flood: at most 2 pending permits AND at most 2
+        # sites under construction per town/output.
+        pending = sum(1 for a in self.permits
+                      if a.town == town and a.output == output and a.kind == "enterprise"
+                      and a.status in ("pending", "delayed"))
+        if pending >= 2:
+            return None
+        if sum(1 for st in self.sites.values()
+               if st.town == town and st.output == output and st.kind == "enterprise") >= 2:
+            return None
+        suppliers: Dict[str, Tuple[str, float]] = {}
+        for item in inputs:
+            found = self.find_supplier(item, town)
+            if found is None:
+                self._blocked_log.append(
+                    f"day {self.day}: {output} in {town} blocked: no supplier for {item}")
+                return None
+            # Mined resources: an ordinary enterprise may not form on
+            # geological potential alone once the country has demand
+            # for a mine; it must wait for a mine, unless it IS a mine
+            # (handled separately) or an energy work.  The first
+            # enterprises in a fresh country are allowed potential
+            # supply, because otherwise nothing could ever start --
+            # this is the same bootstrap as tools, and it is logged
+            # by the supplier string (resource: vs mine:).
+            suppliers[item] = found
+        if output in NEEDS:
+            unmet = self.final_demand(town, output) - self.local_supply(town, output)
+        else:
+            # Projected intermediate demand, as in the old generator.
+            total = 0.0
+            for downstream, (dinputs, _p, _s) in TRANSFORMS.items():
+                if output not in dinputs or downstream not in NEEDS:
+                    continue
+                total += self.final_demand(town, downstream) * dinputs[output]
+            unmet = total - self.local_supply(town, output)
+        if unmet <= UNMET_THRESHOLD:
+            return None
+        capacity = _capacity_for(unmet, self.rng)
+        workforce = capacity
+        led = self.ledgers[town]
+        if (led.employed_lab + led.employed_skilled + led.construction_lab
+                + led.construction_skilled + workforce > led.labour_pool + 1e-9):
+            self._blocked_log.append(
+                f"day {self.day}: {output} in {town} blocked: labour pool exhausted")
+            return None
+        # Energy: NOT a hard cap in the grid world.  A site can form
+        # even if grid power is short; it will operate at a reduced
+        # power factor (0.5 + 0.5 * delivered/demand) until generators
+        # and lines catch up.  Mines/generators/distributors are
+        # exempt from this factor in effective_capacity anyway.
+        if self.water_used(town) + capacity * WATER_PER_UNIT > self.towns[town].water_supply + 1e-9:
+            self._blocked_log.append(
+                f"day {self.day}: {output} in {town} blocked: water capacity")
+            return None
+        # Raw-resource availability: mined resources use mine supply
+        # once mines exist; if no mine exists yet, potential caps it.
+        for item, qty in inputs.items():
+            if item in RESOURCE_PRICES:
+                supply = self._resource_supply(item)
+                demand = self._resource_demand(item)
+                if demand + capacity * qty > supply + 1e-9:
+                    self._blocked_log.append(
+                        f"day {self.day}: {output} in {town} blocked: {item} supply exhausted")
+                    return None
+        margin = self._margin(output, suppliers, inputs, price)
+        if margin <= 0:
+            self._blocked_log.append(
+                f"day {self.day}: {output} in {town} blocked: margin {margin} <= 0")
+            return None
+        for item, qty in inputs.items():
+            if item in ("metal", "lumber"):
+                remaining = self.country_supply(item) - sum(
+                    e.effective_capacity * e.inputs[item] for e in self.operations.values()
+                    if item in e.inputs)
+                if remaining < capacity * qty * 0.5 and self.country_supply(item) > 0:
+                    # Only block when there is an existing downstream
+                    # market that would be starved; a first downstream
+                    # plant may form on projected supply (bootstrap).
+                    pass
+        return self._apply_for_permit(town, output, inputs, price, margin, sector,
+                                      suppliers, capacity, workforce, "enterprise",
+                                      "", f"{reason_kind}; unmet {unmet:.0f}, margin ${margin:.2f}/unit")
+
+    def _projected_mined_demand(self, resource: str) -> float:
+        """Projected demand for a mined resource from population needs
+        through the transform chain (e.g. tools -> metal -> iron_ore).
+        This is what lets the FIRST mine form: operating demand is
+        zero before any metal/tool enterprise exists, but population
+        need for tools and housing already implies iron/coal/timber
+        demand.  Recursive, depth-limited, over TRANSFORMS."""
+        def indirect(good: str, res: str, depth: int) -> float:
+            if depth <= 0 or good not in TRANSFORMS:
+                return 0.0
+            total = 0.0
+            for inp, qty in TRANSFORMS[good][0].items():
+                if inp == res:
+                    total += qty
+                elif inp in TRANSFORMS:
+                    total += qty * indirect(inp, res, depth - 1)
+            return total
+
+        total = 0.0
+        for good in NEEDS:
+            demand = sum(self.final_demand(t, good) for t in self.towns)
+            total += demand * indirect(good, resource, 3)
+        return total
+
+    def try_form_mine(self, town: str, resource: str) -> Optional[CSite]:
+        """Form a mine / timber camp site if demand for that resource
+        exceeds current mine supply and geological potential exists.
+        Demand is operating demand, or projected population-need
+        demand if that is larger (the first-mine bootstrap)."""
+        if self.towns[town].resources.get(resource, 0.0) <= 0:
+            return None
+        pending = sum(1 for a in self.permits
+                      if a.town == town and a.resource == resource and a.kind == "mine"
+                      and a.status in ("pending", "delayed"))
+        if pending >= 2:
+            return None
+        if sum(1 for st in self.sites.values()
+               if st.town == town and st.resource == resource and st.kind == "mine") >= 2:
+            return None
+        demand = max(self._resource_demand(resource),
+                     self._projected_mined_demand(resource))
+        supply = self._mine_supply(resource)
+        if demand <= supply:
+            return None
+        gap = demand - supply
+        if gap <= UNMET_THRESHOLD:
+            return None
+        capacity = _capacity_for(gap, self.rng)
+        # Cap mine capacity by that town's potential (a mine cannot
+        # extract more per day than the seam / stand allows).
+        capacity = min(capacity, max(6.0, self.towns[town].resources.get(resource, 0.0)))
+        workforce = capacity
+        led = self.ledgers[town]
+        if (led.employed_lab + led.employed_skilled + led.construction_lab
+                + led.construction_skilled + workforce > led.labour_pool + 1e-9):
+            return None
+        price = RESOURCE_PRICES[resource]
+        # Mines are community extraction in this primitive economy:
+        # their gate price is the raw price, which does not cover the
+        # $2 wage alone (iron $2, coal/timber $1).  They are allowed
+        # with a negative margin, because their value is in enabling
+        # downstream production; the shared capital pool absorbs the
+        # deficit, and downstream margins (metal $2.80/unit, etc.)
+        # replenish it.  Blocking on margin > 0 would make mines
+        # impossible and deadlock the whole chain.
+        margin = round(price - WAGE_PER_DAY - 0.2, 2)
+        kind_label = MINE_OUTPUTS.get(resource, "Mine")
+        suppliers = {resource: (f"resource:{town}:{resource}", 0.2)}
+        return self._apply_for_permit(town, resource, {}, price, margin, kind_label,
+                                      suppliers, capacity, workforce, "mine", resource,
+                                      f"resource demand {demand:.0f} exceeds mine supply {supply:.0f}")
+
+    def try_form_energy(self, town: str) -> Optional[PermitApplication]:
+        """Legacy name, now a grid generator (see try_form_generator)."""
+        return self.try_form_generator(town)
+
+
+    # -- construction progress ----------------------------------------------
+    def _advance_sites(self) -> None:
+        # Priority: academia first (public works), then grid
+        # infrastructure (generators, power lines) -- a generator
+        # unlocks power for every enterprise, so it must not wait
+        # behind an endless queue of material/mine sites consuming
+        # the daily tool output before it -- then material producers,
+        # then mines, then distributors, then final-goods sites, so
+        # a stalled final-goods site cannot consume the last
+        # housing/tools stock that a material site needs to open
+        # and replenish.
+        def _prio(site):
+            if site.kind == "academia":
+                return 0  # public works priority: school sites get tools/materials first
+            if site.kind in ("energy", "generator", "power_line"):
+                return 1
+            if site.output in ("lumber", "metal", "housing_material", "tools"):
+                return 2
+            if site.kind == "mine":
+                return 3
+            if site.kind == "distributor":
+                return 4
+            return 5
+        for site in sorted(self.sites.values(), key=_prio):
+            # Daily shares.
+            mat_daily = {k: v / site.duration for k, v in site.materials_required.items()}
+            tools_daily = site.tools_required / site.duration if site.duration else 0.0
+            wage_daily = site.planned_workforce * WAGE_PER_DAY
+            mat_cost = sum(mat_daily[k] * MAT_PRICES[k] for k in mat_daily)
+            tools_cost = tools_daily * MAT_PRICES["tools"]
+            daily_cost = mat_cost + tools_cost + wage_daily
+            reasons = []
+            # HOOK (companies/junk-hauling layer): a site whose
+            # refuse stock is at/above threshold, or whose town's
+            # demolition-refuse stock is at/above threshold, stalls
+            # until the refuse is hauled.  Absent the hook the sets
+            # are empty and behaviour is exactly the original.
+            if site.entity_id in getattr(self, "refuse_blocked_sites", set()):
+                reasons.append("refuse unhauled at site (above haul threshold)")
+            if site.town in getattr(self, "refuse_blocked_towns", set()):
+                reasons.append("demolition refuse unhauled in town (above threshold)")
+            for k, need in mat_daily.items():
+                if self.materials_stock.get(k, 0.0) + 1e-9 < need:
+                    reasons.append(f"{k} short (need {need:.1f}, stock {self.materials_stock.get(k, 0.0):.1f})")
+            if tools_daily > 0 and self.materials_stock.get("tools", 0.0) + 1e-9 < tools_daily:
+                reasons.append(f"tools short (need {tools_daily:.1f}, stock {self.materials_stock.get('tools', 0.0):.1f})")
+            if self.capital + 1e-9 < daily_cost:
+                reasons.append(f"capital short (need ${daily_cost:,.0f}, capital ${self.capital:,.0f})")
+            if reasons:
+                site.stalled_days += 1
+                self.sites_stalled_days += 1
+                site.stall_reasons.append("; ".join(reasons))
+                self.timeline.append(LogEntry(
+                    self.day, "construction_stalled", site.name,
+                    f"stalled: {'; '.join(reasons)}; progress {site.progress}/{site.duration}",
+                    site.entity_id, site.town))
+                continue
+            # Consume materials/tools, pay wages/materials.
+            for k, need in mat_daily.items():
+                self.materials_stock[k] = max(0.0, self.materials_stock[k] - need)
+                self.materials_consumed[k] = self.materials_consumed.get(k, 0.0) + need
+                site.materials_delivered[k] = site.materials_delivered.get(k, 0.0) + need
+            if tools_daily > 0:
+                self.materials_stock["tools"] = max(0.0, self.materials_stock["tools"] - tools_daily)
+                self.materials_consumed["tools"] = self.materials_consumed.get("tools", 0.0) + tools_daily
+                site.tools_delivered += tools_daily
+                self.tools_consumed_total += tools_daily
+            self.capital -= daily_cost
+            self.capital_spent_total += daily_cost
+            site.capital_spent += daily_cost
+            site.progress += 1
+            if site.progress >= site.duration:
+                self._open_site(site)
+
+    def _open_site(self, site: CSite) -> None:
+        del self.sites[site.entity_id]
+        self.sites_opened += 1
+        if site.kind == "power_line":
+            # Construction workers released back to the free pool.
+            led = self.ledgers[site.dest_town]
+            led.construction_lab = max(0.0, led.construction_lab - site.labourers)
+            led.construction_skilled = max(0.0, led.construction_skilled - site.skilled)
+            loss = min(0.25, site.line_length * 0.05)
+            line = CLine(
+                entity_id=site.entity_id.replace("site_", "line_", 1),
+                name=site.name.replace(" Construction Site", ""),
+                source_town=site.source_town, dest_town=site.dest_town,
+                capacity=site.line_capacity, length=site.line_length,
+                loss=loss, condition=1.0, opened_day=self.day)
+            self.lines[line.entity_id] = line
+            self.timeline.append(LogEntry(
+                self.day, "power_line_opened", line.name,
+                f"line opened: {line.source_town} -> {line.dest_town}, "
+                f"capacity {line.capacity:.0f}, loss {line.loss:.0%}, "
+                f"capital spent on site ${site.capital_spent:,.0f}",
+                line.entity_id, site.dest_town))
+            return
+        if site.kind == "academia":
+            self._open_academia_site(site)
+            return
+        # Transfer construction workers to operating workers.
+        self._release_construction_to_operating(site.town, site.labourers, site.skilled)
+        is_first_toolmaker = (site.output == "tools" and not self._first_toolmaker_opened)
+        is_first_mine = (site.kind == "mine" and not self._first_mine_opened)
+        if site.output == "tools":
+            self._first_toolmaker_opened = True
+        if site.kind == "mine":
+            self._first_mine_opened = True
+        if is_first_toolmaker or is_first_mine:
+            tool_stock = 5.0  # primitive hand tools
+            training = 0.75 if is_first_toolmaker else TRAINING_START
+        else:
+            tool_stock = site.tools_delivered
+            training = TRAINING_START
+        inputs = {}
+        if site.kind == "mine":
+            inputs = {}
+        elif site.kind in ("energy", "generator"):
+            spec = GENERATOR_TYPES.get(site.generator_type, GENERATOR_TYPES["coal"])
+            inputs = {"coal": spec["fuel_per_output"]} if spec["fuel"] == "coal" else {}
+        elif site.kind == "distributor":
+            inputs = {}
+        else:
+            inputs, _, _ = TRANSFORMS[site.output]
+        # Entity id: site-derived, unique per site.  The old code
+        # reused a creation counter here, so a later opening could
+        # overwrite an earlier operation with the same id (11 openings
+        # counted as 7 operations in one run).  Site ids are unique
+        # by construction, so this cannot collide.
+        eid = site.entity_id.replace("site_", "ent_", 1)
+        op = COperation(
+            entity_id=eid, name=site.name.replace(" Construction Site", " Works"),
+            town=site.town, output=site.output, inputs=dict(inputs),
+            capacity=site.planned_capacity, workforce=site.planned_workforce,
+            labourers=site.labourers, skilled=site.skilled,
+            price=site.price, margin=site.margin, sector=site.sector,
+            suppliers=dict(site.suppliers), transport=site.transport,
+            training_factor=training, opened_day=self.day,
+            tool_stock=tool_stock,
+            tool_required=round(site.planned_workforce * TOOLS_PER_WORKER, 2)
+            if not is_first_toolmaker else round(site.planned_workforce * TOOLS_PER_WORKER, 2),
+            kind=site.kind, resource=site.resource, formed_reason=site.formed_reason,
+            generator_type=site.generator_type,
+            cash=1000.0 if site.kind == "distributor" else 0.0)
+        self.operations[eid] = op
+        self.timeline.append(LogEntry(
+            self.day, "construction_opened", op.name,
+            f"opened after {site.duration} days: capacity {op.capacity:.0f}, "
+            f"workforce {op.workforce:.0f}, tool stock {op.tool_stock:.1f}, "
+            f"capital spent on site ${site.capital_spent:,.0f}",
+            eid, site.town))
+
+    def _open_academia_site(self, site: CSite) -> None:
+        led = self.ledgers[site.town]
+        # Construction workers are released back to the free pool:
+        # they were builders, not permanent faculty/staff.
+        led.construction_lab = max(0.0, led.construction_lab - site.labourers)
+        led.construction_skilled = max(0.0, led.construction_skilled - site.skilled)
+        # Students from the non-labour population; faculty from skilled pool.
+        students = site.students
+        faculty = site.faculty
+        if led.non_labour_population < students:
+            students = led.non_labour_population
+        led.students += students
+        recruited = self._recruit(site.town, faculty, 1.0, "faculty")
+        if recruited is None:
+            # Faculty shortfall: open with fewer faculty, logged.
+            faculty = max(0.0, led.free_skilled)
+            if faculty > 0:
+                self._recruit(site.town, faculty, 1.0, "faculty")
+        self.academia_stage = site.academia_stage
+        self.academia_stage_age = 0
+        self.academia_town = site.town
+        self.academia_students = students
+        self.academia_faculty = faculty
+        if site.academia_stage == 4:
+            # Departments from current research problems.
+            problems = self.research_problems()
+            fields: Dict[str, str] = {}
+            for prob in problems:
+                fields[PROBLEM_FIELDS.get(prob, _title(prob))] = prob
+            if not fields:
+                fields["General Studies"] = "knowledge"
+            self.academia_university_id = f"uni_{_slug(site.town)}"
+            per_student = students / max(1, len(fields))
+            per_faculty = faculty / max(1, len(fields))
+            self.academia_departments = []
+            self.academia_research = []
+            for field_name, prob in sorted(fields.items()):
+                dep = Department(
+                    entity_id=f"dept_{_slug(site.town)}_{_slug(field_name)}",
+                    name=f"{field_name} Department", field=field_name, problem=prob,
+                    university_id=self.academia_university_id,
+                    students=per_student, faculty=per_faculty)
+                self.academia_departments.append(dep)
+                self.academia_research.append(ResearchGroup(
+                    entity_id=f"research_{_slug(site.town)}_{_slug(field_name)}",
+                    name=f"{field_name} Research Group", department_id=dep.entity_id,
+                    field=field_name, problem=prob, funding=5000.0))
+        self.timeline.append(LogEntry(
+            self.day, "academia_opened",
+            f"{site.town} Academia Stage {site.academia_stage}",
+            f"opened after {site.duration} days: students {students:.0f} drawn from "
+            f"non-labour population, faculty {faculty:.0f} hired from skilled pool, "
+            f"capital spent on site ${site.capital_spent:,.0f}",
+            site.entity_id, site.town))
+
+    # -- closures / factions / academia --------------------------------------
+    def _close_operation(self, op: COperation, reason: str) -> None:
+        del self.operations[op.entity_id]
+        led = self.ledgers[op.town]
+        led.employed_lab = max(0.0, led.employed_lab - op.labourers)
+        led.employed_skilled = max(0.0, led.employed_skilled - op.skilled)
+        led.displaced_lab += op.labourers
+        led.displaced_skilled += op.skilled
+        # Salvage half the tool stock back to the country stock.
+        salvaged = op.tool_stock * 0.5
+        self.materials_stock["tools"] += salvaged
+        displaced = PopulationGroup(
+            entity_id=f"pop_displaced_{op.entity_id}",
+            name=f"Displaced {op.name}", size=float(op.workforce),
+            grievance=0.85, cohesion=0.6,
+            tags={"displaced", _slug(op.sector), _slug(op.output)},
+            location=op.town, employer_node_id=None,
+            parent_ids=[op.entity_id],
+            affiliations=[f"resides_in:{op.town}", f"former_employer:{op.entity_id}"],
+            resentment=0.5, status="displaced")
+        self.displaced.append(displaced)
+        self.timeline.append(LogEntry(
+            self.day, "closure", op.name,
+            reason + f"; {op.workforce:.0f} workers displaced in {op.town}, not deleted; "
+            f"{salvaged:.1f} tools salvaged",
+            op.entity_id, op.town))
+
+    def _allocation_and_closures(self) -> None:
+        ratios: Dict[str, float] = {}
+        for resource in RESOURCE_PRICES:
+            demand = self._resource_demand(resource)
+            supply = self._resource_supply(resource)
+            ratios[resource] = 1.0 if demand <= 0 else min(1.0, supply / demand)
+        for op in list(self.operations.values()):
+            direct = [r for r in op.inputs if r in RESOURCE_PRICES]
+            if not direct:
+                continue
+            ratio = min(ratios[r] for r in direct)
+            if ratio < STARVED_RATIO:
+                op.starved_days += 1
+                if op.starved_days >= STARVED_DAYS_TO_CLOSE:
+                    self._close_operation(
+                        op, f"input-starved: allocation {ratio:.2f} < {STARVED_RATIO} "
+                            f"for {STARVED_DAYS_TO_CLOSE} days")
+            else:
+                op.starved_days = 0
+
+    def _check_factions(self) -> None:
+        groups: Dict[Tuple[str, str], float] = {}
+        for e in self.operations.values():
+            groups[(e.sector, e.town)] = groups.get((e.sector, e.town), 0.0) + e.workforce
+        existing = {(f.sector, f.town, f.cause) for f in self.factions}
+        for (sector, town), workforce in sorted(groups.items()):
+            if workforce < 150.0:
+                continue
+            grievance = self.town_grievance(town)
+            sector_goods = [o for o, (_, _, s) in TRANSFORMS.items() if s == sector]
+            unmet_share = 0.0
+            for g in sector_goods:
+                if g in NEEDS:
+                    d = self.final_demand(town, g)
+                    if d:
+                        unmet_share = max(unmet_share, max(0.0, d - self.local_supply(town, g)) / d)
+            cause = "Shortage" if unmet_share > 0.4 else "Wage Pressure"
+            influence = round(grievance * min(1.0, workforce / 400.0), 4)
+            if influence < 0.15:
+                continue
+            key = (sector, town, cause)
+            if key in existing:
+                continue
+            share = round(workforce / max(1.0, self.ledgers[town].labour_pool), 4)
+            name = f"{sector} — {town} — {cause}"
+            eid = f"faction_{_slug(sector)}_{_slug(town)}_{_slug(cause)}"
+            demands = (["Secure supply of scarce goods"] if cause == "Shortage"
+                      else ["Raise wages", "Improve working conditions"])
+            self.factions.append(CFaction(
+                entity_id=eid, name=name, sector=sector, town=town, cause=cause,
+                constituency_size=workforce, share=share, influence=influence,
+                demands=demands, formed_day=self.day))
+            self.timeline.append(LogEntry(
+                self.day, "faction", name,
+                f"constituency {workforce:.0f} {sector} workers in {town} "
+                f"(share {share:.2f} of labour pool), grievance {grievance:.2f}, "
+                f"influence {influence:.2f}; demands: {', '.join(demands)}",
+                eid, town))
+
+    def _advance_academia(self) -> None:
+        """Stage 1 tutoring is informal; stages 2-4 require a site."""
+        self.academia_stage_age += 1
+        largest = max(self.towns.values(), key=lambda t: t.population)
+        if self.academia_stage == 0:
+            th = ACADEMIA_THRESHOLDS[1]
+            if (len(self.operations) >= th["enterprises"]
+                    and self.total_workforce() >= th["workforce"]
+                    and self.capital >= th["wealth"]):
+                self.academia_stage, self.academia_stage_age = 1, 0
+                self.academia_town = largest.name
+                self.timeline.append(LogEntry(
+                    self.day, "academia", f"{largest.name} Tutoring Groups",
+                    f"stage 1 tutoring (informal, no site): enterprises "
+                    f"{len(self.operations)} >= {th['enterprises']}, workforce "
+                    f"{self.total_workforce():.0f} >= {th['workforce']}, capital ${self.capital:,.0f} >= ${th['wealth']:,.0f}",
+                    "academia_stage1", largest.name))
+        elif self.academia_stage in (1, 2, 3):
+            nxt = self.academia_stage + 1
+            th = ACADEMIA_THRESHOLDS[nxt]
+            # Construction-world: do NOT gate on capital level here.
+            # Capital is spent on construction, so a capital-level
+            # gate would block schools precisely when building is
+            # under way.  Gate on stage age (plus skilled demand /
+            # research problems for college / university).
+            ready = self.academia_stage_age >= th["stage_age"]
+            if nxt == 3:
+                ready = ready and self._skilled_demand() >= th["skilled_demand"]
+            if nxt == 4:
+                ready = ready and len(self.research_problems()) >= th["problems"]
+            if not ready:
+                return
+            # No duplicate academia permit/site pending.
+            if any(s.kind == "academia" for s in self.sites.values()):
+                return
+            if any(a.kind == "academia" and a.status in ("pending", "delayed")
+                   for a in self.permits):
+                return
+            students, faculty, cworkers, _duration = ACADEMIA_SITE[nxt]
+            # Permit first: construction workers are recruited only
+            # on approval, in _process_permits, not at application.
+            self._apply_for_permit(
+                largest.name, "academia", {}, 0.0, 0.0, "Academia", {},
+                students, cworkers, "academia", "",
+                f"academia stage {nxt} threshold met",
+                academia_stage=nxt, students=students, faculty=faculty)
+
+    def _graduates_and_research(self) -> None:
+        if self.academia_stage != 4:
+            return
+        students = self.academia_students
+        grads = max(5.0, students / 30.0)
+        skilled = self._skilled_demand()
+        to_skilled = min(grads, skilled) if skilled > 0 else 0.0
+        remaining = grads - to_skilled
+        to_study = remaining * 0.5
+        to_unemployed = remaining - to_study
+        self.graduates_total += grads
+        self.graduates_skilled_placed += to_skilled
+        # Skilled graduates expand the skilled pool of the university town.
+        self.ledgers[self.academia_town].graduates_skilled_pool += to_skilled
+        for dest, n in (("skilled_workforce", to_skilled),
+                        ("further_study", to_study),
+                        ("unemployed", to_unemployed)):
+            self.graduate_destinations[dest] = self.graduate_destinations.get(dest, 0.0) + n
+        for rg in self.academia_research:
+            rg.age += 1
+            rg.output += rg.funding / 1000.0 * RESEARCH_RATE
+            if (not rg.applied and rg.age >= RESEARCH_LAG
+                    and rg.output >= RESEARCH_APPLY_AT):
+                if rg.field == "Engineering":
+                    rg.applied = True
+                    for e in self.operations.values():
+                        if e.output == "tools":
+                            e.productivity_factor *= TOOLS_PRODUCTIVITY_BOOST
+                    self.timeline.append(LogEntry(
+                        self.day, "research", rg.name,
+                        f"funded research applied after {RESEARCH_LAG}-day lag: "
+                        f"tools productivity x{TOOLS_PRODUCTIVITY_BOOST} (output {rg.output:.1f})",
+                        rg.entity_id, self.academia_town))
+                elif rg.age >= RESEARCH_FUNDING_FALL_AGE and rg.funding_consequence is None:
+                    rg.funding *= 0.9
+                    rg.funding_consequence = (
+                        f"funding fell 10% to ${rg.funding:,.0f} after {rg.age} days "
+                        f"without an applied effect")
+                    self.timeline.append(LogEntry(
+                        self.day, "research", rg.name, rg.funding_consequence,
+                        rg.entity_id, self.academia_town))
+
+    # -- one day ---------------------------------------------------------------
+    def step(self) -> None:
+        self.day += 1
+        for op in self.operations.values():
+            op.age += 1
+            # Training ramp for newly opened operations.
+            if op.training_factor < 1.0:
+                op.training_factor = min(1.0, op.training_factor + TRAINING_STEP)
+            # Tool wear and replenishment.
+            if op.tool_required > 0:
+                wear = op.capacity * TOOL_WEAR_PER_CAP
+                op.tool_stock = max(0.0, op.tool_stock - wear)
+                if op.tool_stock < op.tool_required:
+                    deficit = op.tool_required - op.tool_stock
+                    affordable = self.capital / MAT_PRICES["tools"] if MAT_PRICES["tools"] else 0.0
+                    take = min(deficit, self.materials_stock.get("tools", 0.0), affordable)
+                    if take > 0:
+                        op.tool_stock += take
+                        self.tools_replenished_total += take
+                        self.materials_stock["tools"] -= take
+                        cost = take * MAT_PRICES["tools"]
+                        self.capital -= cost
+                        self.capital_spent_total += cost
+        # Material / tool production replenishes the country stock.
+        for op in self.operations.values():
+            if op.output in ("lumber", "metal", "housing_material", "tools"):
+                self.materials_stock[op.output] = (
+                    self.materials_stock.get(op.output, 0.0)
+                    + op.effective_capacity)
+        # Grid: maintenance first (existing infrastructure before new
+        # construction), then generation/allocation for today.
+        self._grid_maintenance()
+        self._grid_allocate()
+        self._allocation_and_closures()
+        self._advance_sites()
+        # Mines first (supply must exist before dependents), then energy,
+        # then intermediates, then finals.
+        for town in sorted(self.towns):
+            for resource in ("iron_ore", "coal", "timber"):
+                self.try_form_mine(town, resource)
+        for town in sorted(self.towns):
+            self.try_form_generator(town)
+        for src in sorted(self.towns):
+            for dst in sorted(self.towns):
+                self.try_form_line(src, dst)
+        for town in sorted(self.towns):
+            self.try_form_distributor(town)
+        for town in sorted(self.towns):
+            for output in ("metal", "lumber"):
+                self.try_form_site(town, output, "intermediate demand from downstream enterprises")
+        for town in sorted(self.towns):
+            for good in FINAL_GOODS:
+                self.try_form_site(town, good, "population need minus local supply")
+        self._check_factions()
+        # Operating margins replenish capital (margin already nets wage).
+        # Generator/distributor operations are excluded: they have
+        # their own company cash (wholesale/retail), counted in
+        # _grid_allocate, not in world capital.
+        earned = sum(e.capacity * e.margin for e in self.operations.values()
+                     if e.kind not in ("generator", "distributor"))
+        self.capital += earned
+        self.capital_earned_total += earned
+        self._advance_academia()
+        self._graduates_and_research()
+        self._process_permits()
+        # Authority trust mean-reverts toward 0.60 (+0.02/day):
+        # denials lower trust temporarily, they do not permanently
+        # lock a town out of all future permits.
+        for auth in self.authorities.values():
+            if auth.trust < 0.60:
+                auth.trust = min(0.60, auth.trust + 0.02)
+        for g in self.displaced:
+            g.decay_day()
+        # Applicant resentment is long-lived: decays x0.98/day, grievance x0.90.
+        for key in list(self.applicant_grievance):
+            gr, res = self.applicant_grievance[key]
+            self.applicant_grievance[key] = (gr * 0.90, res * 0.98)
+
+    def run(self, days: int) -> "ConstructionWorld":
+        for _ in range(days):
+            self.step()
+        return self
+
+    # -- validation --------------------------------------------------------------
+    def validate(self) -> ValidationReport:
+        checks: List[str] = []
+        gaps: List[str] = []
+        for op in self.operations.values():
+            for item in op.inputs:
+                sup = op.suppliers.get(item)
+                if not sup:
+                    gaps.append(f"{op.entity_id}: no supplier for {item}")
+            if op.output in NEEDS:
+                if self.final_demand(op.town, op.output) <= 0:
+                    gaps.append(f"{op.entity_id}: final good {op.output} has no town market")
+            elif op.kind not in ("mine", "energy", "generator", "distributor") and op.output not in ("academia",):
+                buyers = [e for e in self.operations.values() if op.output in e.inputs]
+                # Sites under construction also count: a lumber works
+                # whose furniture/housing site is being built is not
+                # an orphan, it is awaiting its buyer.
+                site_buyers = [st for st in self.sites.values()
+                               if st.output in TRANSFORMS and op.output in TRANSFORMS[st.output][0]]
+                if not buyers and not site_buyers and op.output not in NEEDS:
+                    gaps.append(f"{op.entity_id}: intermediate {op.output} has no downstream buyer")
+            if op.tool_required < 0:
+                gaps.append(f"{op.entity_id}: negative tool requirement")
+        for town, led in self.ledgers.items():
+            employed = led.employed_lab + led.employed_skilled
+            construction = led.construction_lab + led.construction_skilled
+            if employed + construction > led.labour_pool + 1e-9:
+                gaps.append(f"{town}: employed+construction {employed + construction:.0f} exceeds labour pool {led.labour_pool:.0f}")
+            if led.students > max(0.0, led.population - led.labour_pool) + 1e-9:
+                gaps.append(f"{town}: students exceed non-labour population")
+            # Grid shortfall is a recorded sim outcome (grievance,
+            # power factor), not a validation failure: a town can be
+            # short of grid power while generators/lines are built.
+            grid = self.grid_state.get(town, {})
+            if grid:
+                checks.append(f"{town}: grid demand {grid.get('demand', 0.0):.0f}, "
+                              f"delivered {grid.get('delivered', 0.0):.0f}, "
+                              f"shortfall {grid.get('shortfall', 0.0):.0f}")
+        dest_sum = sum(self.graduate_destinations.values())
+        if abs(dest_sum - self.graduates_total) > 1e-6 and self.graduates_total > 0:
+            gaps.append(f"graduates: destinations sum {dest_sum:.0f} != total {self.graduates_total:.0f}")
+        for fac in self.factions:
+            if fac.constituency_size <= 0 or fac.share <= 0:
+                gaps.append(f"faction {fac.entity_id}: empty constituency")
+        for site in self.sites.values():
+            if site.capital_cost < 0:
+                gaps.append(f"site {site.entity_id}: negative capital cost")
+        checks.append(f"operations: {len(self.operations)}")
+        checks.append(f"sites pending: {len(self.sites)}")
+        checks.append(f"factions: {len(self.factions)}")
+        checks.append(f"academia stage: {self.academia_stage}")
+        checks.append(f"graduates: {self.graduates_total:.0f} with destinations {self.graduate_destinations}")
+        checks.append(f"capital: ${self.capital:,.0f} (earned ${self.capital_earned_total:,.0f}, spent ${self.capital_spent_total:,.0f})")
+        return ValidationReport(passed=len(gaps) == 0, checks=checks, gaps=gaps)

@@ -1,0 +1,102 @@
+# Validation / causal closure report (services)
+
+- Passed: True
+
+## Checks
+- Meals — Ironbridge — Meal Shortage (meals_out, Ironbridge, operating): formed day 20, staff 10, quality 0.56, delivered 677, revenue $7,401, cost $2,134
+- Personal Care — Ironbridge — Care Shortage (personal_care, Ironbridge, operating): formed day 21, staff 12, quality 1.00, delivered 4137, revenue $78,718, cost $10,179
+- Health Services — Ironbridge — Clinic Shortage (health_services, Ironbridge, operating): formed day 23, staff 10, quality 0.71, delivered 361, revenue $9,025, cost $2,253
+- Entertainment — Ironbridge — Leisure Shortage (entertainment_leisure, Ironbridge, operating): formed day 23, staff 8, quality 1.00, delivered 4991, revenue $47,458, cost $6,268
+- Repair Services — Ironbridge — Repair Shortage (repair_services, Ironbridge, operating): formed day 24, staff 10, quality 1.00, delivered 2042, revenue $59,622, cost $7,798
+- Meals — Ironbridge — Meal Shortage (meals_out, Ironbridge, operating): formed day 25, staff 10, quality 0.57, delivered 677, revenue $7,449, cost $2,039
+- Library — Ironbridge — Reading Shortage (library, Ironbridge, operating): formed day 27, staff 7, quality 1.00, delivered 8076, revenue $0, cost $2,211
+- Health Services — Ironbridge — Clinic Shortage (health_services, Ironbridge, operating): formed day 29, staff 10, quality 0.77, delivered 414, revenue $10,446, cost $2,289
+- Library — Ironbridge — Reading Shortage (library, Ironbridge, operating): formed day 33, staff 3, quality 1.00, delivered 3056, revenue $0, cost $1,633
+- Professional Services — Ironbridge — Bookkeeping Shortage (professional_services, Ironbridge, operating): formed day 50, staff 3, quality 1.00, delivered 231, revenue $9,420, cost $1,392
+- Meals — Lakeside — Meal Shortage (meals_out, Lakeside, operating): formed day 54, staff 9, quality 0.84, delivered 783, revenue $8,304, cost $1,509
+- Personal Care — Lakeside — Care Shortage (personal_care, Lakeside, operating): formed day 55, staff 9, quality 1.00, delivered 1155, revenue $22,199, cost $3,020
+- Health Services — Lakeside — Clinic Shortage (health_services, Lakeside, operating): formed day 57, staff 8, quality 0.94, delivered 370, revenue $10,007, cost $1,605
+- Meals — Harrowfield — Meal Shortage (meals_out, Harrowfield, operating): formed day 56, staff 6, quality 0.89, delivered 648, revenue $6,610, cost $1,167
+- Entertainment — Lakeside — Leisure Shortage (entertainment_leisure, Lakeside, operating): formed day 58, staff 6, quality 1.00, delivered 1235, revenue $11,878, cost $1,723
+- Meals — Lakeside — Meal Shortage (meals_out, Lakeside, operating): formed day 59, staff 8, quality 0.90, delivered 690, revenue $7,178, cost $1,262
+- Personal Care — Harrowfield — Care Shortage (personal_care, Harrowfield, operating): formed day 59, staff 6, quality 1.00, delivered 612, revenue $11,848, cost $1,707
+- Repair Services — Lakeside — Repair Shortage (repair_services, Lakeside, operating): formed day 60, staff 8, quality 1.00, delivered 487, revenue $13,969, cost $1,993
+- Health Services — Harrowfield — Clinic Shortage (health_services, Harrowfield, operating): formed day 61, staff 5, quality 1.00, delivered 330, revenue $10,634, cost $1,520
+- Library — Lakeside — Reading Shortage (library, Lakeside, operating): formed day 62, staff 6, quality 1.00, delivered 1914, revenue $0, cost $818
+- Meals — Harrowfield — Meal Shortage (meals_out, Harrowfield, operating): formed day 61, staff 6, quality 0.94, delivered 667, revenue $6,866, cost $1,135
+- Health Services — Lakeside — Clinic Shortage (health_services, Lakeside, operating): formed day 63, staff 6, quality 1.00, delivered 259, revenue $6,823, cost $1,106
+- Entertainment — Harrowfield — Leisure Shortage (entertainment_leisure, Harrowfield, operating): formed day 62, staff 4, quality 1.00, delivered 630, revenue $6,098, cost $983
+- Repair Services — Harrowfield — Repair Shortage (repair_services, Harrowfield, operating): formed day 63, staff 6, quality 1.00, delivered 292, revenue $8,225, cost $1,261
+- Library — Harrowfield — Reading Shortage (library, Harrowfield, operating): formed day 65, staff 4, quality 1.00, delivered 990, revenue $0, cost $663
+- Professional Services — Lakeside — Bookkeeping Shortage (professional_services, Lakeside, operating): formed day 72, staff 3, quality 1.00, delivered 32, revenue $1,140, cost $349
+- Professional Services — Harrowfield — Bookkeeping Shortage (professional_services, Harrowfield, operating): formed day 72, staff 3, quality 1.00, delivered 30, revenue $1,029, cost $337
+- Ironbridge meals_out: demand 240, delivered 140, unmet 100, price $10.83
+- Ironbridge personal_care: demand 96, delivered 76, unmet 20, price $17.23
+- Ironbridge professional_services: demand 23, delivered 9, unmet 13, price $44.00
+- Ironbridge health_services: demand 60, delivered 60, unmet 0, price $23.98
+- Ironbridge entertainment_leisure: demand 120, delivered 95, unmet 25, price $8.62
+- Ironbridge repair_services: demand 62, delivered 40, unmet 22, price $28.18
+- Ironbridge library: demand 240, delivered 237, unmet 3, price $0.00
+- Lakeside meals_out: demand 180, delivered 125, unmet 55, price $9.65
+- Lakeside personal_care: demand 72, delivered 54, unmet 18, price $17.56
+- Lakeside professional_services: demand 8, delivered 8, unmet 0, price $32.33
+- Lakeside health_services: demand 45, delivered 45, unmet 0, price $23.94
+- Lakeside entertainment_leisure: demand 90, delivered 68, unmet 22, price $8.78
+- Lakeside repair_services: demand 41, delivered 30, unmet 11, price $26.63
+- Lakeside library: demand 180, delivered 136, unmet 44, price $0.00
+- Harrowfield meals_out: demand 120, delivered 120, unmet 0, price $9.46
+- Harrowfield personal_care: demand 48, delivered 36, unmet 12, price $17.60
+- Harrowfield professional_services: demand 8, delivered 8, unmet 0, price $31.78
+- Harrowfield health_services: demand 30, delivered 22, unmet 8, price $29.33
+- Harrowfield entertainment_leisure: demand 60, delivered 45, unmet 15, price $8.80
+- Harrowfield repair_services: demand 29, delivered 22, unmet 6, price $25.98
+- Harrowfield library: demand 120, delivered 90, unmet 30, price $0.00
+- Labour — Ironbridge — Shortage (union, Ironbridge, operating): proto day 2, charter day 17, formed day 19, staff 5
+- Credit — Ironbridge — Capital Shortage (bank, Ironbridge, operating): proto day 25, charter day 53, formed day 56, staff 10
+- Credit — Ironbridge — Capital Shortage: deposits $2,132, loans $2,296, equity $1,289, cash $1,124, defaults 0
+- Labour — Lakeside — Shortage (union, Lakeside, operating): proto day 52, charter day 67, formed day 69, staff 5
+- Government of Valdris: $120,000 + $27,402 - $49,800 = $97,602
+- Central Province: $30,000 + $16,841 - $18,750 = $28,091
+- Northfield County: $15,000 + $9,097 - $9,000 = $15,097
+- Southport County: $15,000 + $2,464 - $9,000 = $8,464
+- Ironbridge Town Council: $5,000 + $7,029 - $6,094 = $5,935
+- Lakeside Town Council: $5,000 + $3,232 - $3,068 = $5,164
+- Harrowfield Town Council: $5,000 + $2,419 - $2,913 = $4,506
+- Northfield County grievance 0.870 (towns Ironbridge, Harrowfield)
+- Southport County grievance 0.955 (towns Lakeside)
+- country grievance 0.898
+- policy change day 4: state env_standard 0.1 -> 0.25 (Green Accord influence 0.22 >= 0.2)
+- Ironbridge: grid demand 496, delivered 82, shortfall 414
+- Lakeside: grid demand 237, delivered 4, shortfall 233
+- Harrowfield: grid demand 185, delivered 0, shortfall 185
+- operations: 157
+- sites pending: 20
+- factions: 5
+- academia stage: 3
+- graduates: 0 with destinations {}
+- capital: $43,747 (earned $165,701, spent $123,131)
+- Harrowfield: grid demand 185, delivered 0, shortfall 185
+- Ironbridge: grid demand 496, delivered 82, shortfall 414
+- Lakeside: grid demand 237, delivered 4, shortfall 233
+- workforce reconciliation: accounted 27000 vs expected 27000 (relative difference 0.000)
+- operations: 157, lantern nodes: 9, permits: 549, graduates: 0
+- routed permits: 53, governments: 7
+
+## Operations by output (construction world)
+- cloth: 11
+- coal: 10
+- energy: 8
+- food: 11
+- fuel: 3
+- furniture: 8
+- housing_material: 20
+- iron_ore: 10
+- lumber: 15
+- medicine: 17
+- metal: 8
+- power_distribution: 2
+- timber: 7
+- tools: 27
+
+## Gaps
+- None

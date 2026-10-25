@@ -1,0 +1,199 @@
+# Timeline (institutions + governments)
+
+- Day 01 [routed_permit_applied] Ironbridge Workshop: Ironbridge Workshop applied at town level to Ironbridge Town Council (Mayor Tomas Keller of Ironbridge), towns Ironbridge, decision day 4
+- Day 01 [routed_permit_applied] Northfield Inter-town Road: Northfield Inter-town Road applied at county level to Northfield County (County Executive Nora Whitfield), towns Ironbridge, Harrowfield, decision day 4
+- Day 01 [routed_permit_applied] Ironbridge-Lakeside Power Line: Ironbridge-Lakeside Power Line applied at state level to Central Province (Governor Helena Marsh), towns Ironbridge, Lakeside, decision day 4
+- Day 01 [routed_permit_applied] Valdris National Grid Backbone: Valdris National Grid Backbone applied at country level to Government of Valdris (Chancellor Elena Voss), towns Ironbridge, Lakeside, Harrowfield, decision day 4
+- Day 01 [country_subsidy] Government of Valdris: country grievance above 0.65: subsidy $400 paid, town grievance effect -0.10 today
+- Day 02 [proto_started] Labour — Ironbridge — Shortage: proto-union practice in Ironbridge: cause Shortage
+- Day 02 [country_subsidy] Government of Valdris: country grievance above 0.65: subsidy $400 paid, town grievance effect -0.10 today
+- Day 03 [country_subsidy] Government of Valdris: country grievance above 0.65: subsidy $400 paid, town grievance effect -0.10 today
+- Day 04 [policy_change] Central Province env_standard: Green Accord influence 0.22 reached 0.2: env_standard 0.1 -> 0.25; reference high-risk score 0.499 -> 0.472
+- Day 04 [routed_permit_approved_with_conditions] Ironbridge Workshop: decided at town level by Ironbridge Town Council (Mayor Tomas Keller of Ironbridge, influence 0.65, approval 0.58): score 0.67, breakdown {'baseline': 0.5, 'economic': 0.076, 'safety_risk': -0.037, 'applicant_influence': 0.0, 'identity_distance': -0.0, 'reputation': 0.04, 'net_interested': 0.044, 'support': 0.044, 'opposition': 0.0, 'trust': 0.02, 'saturation': 0.0, 'office_holder': 0.03, 'country_backing': 0.0, 'effective_safety': 0.625}
+- Day 04 [routed_permit_approved_with_conditions] Northfield Inter-town Road: decided at county level by Northfield County (County Executive Nora Whitfield, influence 0.62, approval 0.59): score 0.60, breakdown {'baseline': 0.5, 'economic': 0.095, 'safety_risk': -0.121, 'applicant_influence': 0.0, 'identity_distance': -0.0, 'reputation': 0.04, 'net_interested': 0.044, 'support': 0.044, 'opposition': 0.0, 'trust': 0.02, 'saturation': 0.0, 'office_holder': 0.024, 'country_backing': 0.0, 'effective_safety': 0.675}
+- Day 04 [routed_permit_approved_with_conditions] Ironbridge-Lakeside Power Line: decided at state level by Central Province (Governor Helena Marsh, influence 0.68, approval 0.61): score 0.59, breakdown {'baseline': 0.5, 'economic': 0.079, 'safety_risk': -0.131, 'applicant_influence': 0.0, 'identity_distance': -0.0, 'reputation': 0.04, 'net_interested': 0.044, 'support': 0.044, 'opposition': 0.0, 'trust': 0.02, 'saturation': 0.0, 'office_holder': 0.036, 'country_backing': 0.0, 'effective_safety': 0.725}
+- Day 04 [routed_permit_approved_with_conditions] Valdris National Grid Backbone: decided at country level by Government of Valdris (Chancellor Elena Voss, influence 0.90, approval 0.63): score 0.64, breakdown {'baseline': 0.5, 'economic': 0.135, 'safety_risk': -0.174, 'applicant_influence': 0.0, 'identity_distance': -0.0, 'reputation': 0.04, 'net_interested': 0.044, 'support': 0.044, 'opposition': 0.0, 'trust': 0.02, 'saturation': 0.0, 'office_holder': 0.08, 'country_backing': 0.0, 'effective_safety': 0.725}
+- Day 04 [country_subsidy] Government of Valdris: country grievance above 0.65: subsidy $400 paid, town grievance effect -0.10 today
+- Day 05 [country_subsidy] Government of Valdris: country grievance above 0.65: subsidy $400 paid, town grievance effect -0.10 today
+- Day 06 [country_subsidy] Government of Valdris: country grievance above 0.65: subsidy $400 paid, town grievance effect -0.10 today
+- Day 07 [country_subsidy] Government of Valdris: country grievance above 0.65: subsidy $400 paid, town grievance effect -0.10 today
+- Day 08 [charter_applied] Labour — Ironbridge — Shortage: charter applied at town level to Ironbridge Town Council: proto active 7 days, 7 transactions, pooled $98, decision day 11
+- Day 08 [country_subsidy] Government of Valdris: country grievance above 0.65: subsidy $400 paid, town grievance effect -0.10 today
+- Day 08 [routed_permit_applied] Labour — Ironbridge — Shortage Charter: Labour — Ironbridge — Shortage Charter applied at town level to Ironbridge Town Council (Mayor Tomas Keller of Ironbridge), towns Ironbridge, decision day 11
+- Day 09 [country_subsidy] Government of Valdris: country grievance above 0.65: subsidy $400 paid, town grievance effect -0.10 today
+- Day 10 [country_subsidy] Government of Valdris: country grievance above 0.65: subsidy $400 paid, town grievance effect -0.10 today
+- Day 11 [routed_permit_delayed] Labour — Ironbridge — Shortage Charter: delayed at town level (Ironbridge Town Council): score 0.54
+- Day 11 [country_subsidy] Government of Valdris: country grievance above 0.65: subsidy $400 paid, town grievance effect -0.10 today
+- Day 12 [country_subsidy] Government of Valdris: country grievance above 0.65: subsidy $400 paid, town grievance effect -0.10 today
+- Day 13 [country_subsidy] Government of Valdris: country grievance above 0.65: subsidy $400 paid, town grievance effect -0.10 today
+- Day 14 [routed_permit_delayed] Labour — Ironbridge — Shortage Charter: delayed at town level (Ironbridge Town Council): score 0.54
+- Day 14 [country_subsidy] Government of Valdris: country grievance above 0.65: subsidy $400 paid, town grievance effect -0.10 today
+- Day 15 [routed_permit_applied] Ironbridge Workshop: Ironbridge Workshop applied at town level to Ironbridge Town Council (Mayor Tomas Keller of Ironbridge), towns Ironbridge, decision day 18
+- Day 15 [routed_permit_applied] Northfield Inter-town Road: Northfield Inter-town Road applied at county level to Northfield County (County Executive Nora Whitfield), towns Ironbridge, Harrowfield, decision day 18
+- Day 15 [routed_permit_applied] Ironbridge-Lakeside Power Line: Ironbridge-Lakeside Power Line applied at state level to Central Province (Governor Helena Marsh), towns Ironbridge, Lakeside, decision day 18
+- Day 15 [routed_permit_applied] Valdris National Grid Backbone: Valdris National Grid Backbone applied at country level to Government of Valdris (Chancellor Elena Voss), towns Ironbridge, Lakeside, Harrowfield, decision day 18
+- Day 15 [country_subsidy] Government of Valdris: country grievance above 0.65: subsidy $400 paid, town grievance effect -0.10 today
+- Day 16 [country_subsidy] Government of Valdris: country grievance above 0.65: subsidy $400 paid, town grievance effect -0.10 today
+- Day 17 [charter_approved] Labour — Ironbridge — Shortage: charter approved (score 0.54 by Ironbridge Town Council); premises building starts: 3 days, materials {'lumber': 10.0, 'metal': 5.0, 'housing_material': 10.0}, cost $300
+- Day 17 [routed_permit_approved_with_conditions] Labour — Ironbridge — Shortage Charter: decided at town level by Ironbridge Town Council (Mayor Tomas Keller of Ironbridge, influence 0.65, approval 0.59): score 0.54, breakdown {'baseline': 0.5, 'economic': 0.023, 'safety_risk': -0.075, 'applicant_influence': 0.0, 'identity_distance': -0.0, 'reputation': 0.04, 'net_interested': 0.0, 'support': 0.0, 'opposition': 0.0, 'trust': 0.022, 'saturation': 0.0, 'office_holder': 0.03, 'country_backing': 0.0, 'effective_safety': 0.625}
+- Day 17 [country_subsidy] Government of Valdris: country grievance above 0.65: subsidy $400 paid, town grievance effect -0.10 today
+- Day 18 [routed_permit_approved] Ironbridge Workshop: decided at town level by Ironbridge Town Council (Mayor Tomas Keller of Ironbridge, influence 0.65, approval 0.60): score 0.71, breakdown {'baseline': 0.5, 'economic': 0.076, 'safety_risk': -0.037, 'applicant_influence': 0.0, 'identity_distance': -0.0, 'reputation': 0.04, 'net_interested': 0.076, 'support': 0.076, 'opposition': 0.0, 'trust': 0.024, 'saturation': 0.0, 'office_holder': 0.03, 'country_backing': 0.0, 'effective_safety': 0.625}
+- Day 18 [routed_permit_approved_with_conditions] Northfield Inter-town Road: decided at county level by Northfield County (County Executive Nora Whitfield, influence 0.62, approval 0.60): score 0.64, breakdown {'baseline': 0.5, 'economic': 0.095, 'safety_risk': -0.121, 'applicant_influence': 0.0, 'identity_distance': -0.0, 'reputation': 0.04, 'net_interested': 0.076, 'support': 0.076, 'opposition': 0.0, 'trust': 0.022, 'saturation': 0.0, 'office_holder': 0.024, 'country_backing': 0.0, 'effective_safety': 0.675}
+- Day 18 [routed_permit_approved_with_conditions] Ironbridge-Lakeside Power Line: decided at state level by Central Province (Governor Helena Marsh, influence 0.68, approval 0.62): score 0.62, breakdown {'baseline': 0.5, 'economic': 0.079, 'safety_risk': -0.131, 'applicant_influence': 0.002, 'identity_distance': -0.0, 'reputation': 0.04, 'net_interested': 0.076, 'support': 0.076, 'opposition': 0.0, 'trust': 0.022, 'saturation': 0.0, 'office_holder': 0.036, 'country_backing': 0.0, 'effective_safety': 0.725}
+- Day 18 [routed_permit_approved] Valdris National Grid Backbone: decided at country level by Government of Valdris (Chancellor Elena Voss, influence 0.90, approval 0.64): score 0.73, breakdown {'baseline': 0.5, 'economic': 0.135, 'safety_risk': -0.174, 'applicant_influence': 0.002, 'identity_distance': -0.0, 'reputation': 0.04, 'net_interested': 0.076, 'support': 0.076, 'opposition': 0.0, 'trust': 0.022, 'saturation': 0.0, 'office_holder': 0.08, 'country_backing': 0.05, 'effective_safety': 0.725}
+- Day 18 [country_subsidy] Government of Valdris: country grievance above 0.65: subsidy $400 paid, town grievance effect -0.10 today
+- Day 19 [institution_opened] Labour — Ironbridge — Shortage: formal union opened in Ironbridge: staff 5 hired from Ironbridge labour pool, premises cost $300, stalled 0 days, legitimacy 0.60
+- Day 19 [country_subsidy] Government of Valdris: country grievance above 0.65: subsidy $400 paid, town grievance effect -0.10 today
+- Day 20 [country_subsidy] Government of Valdris: country grievance above 0.65: subsidy $400 paid, town grievance effect -0.10 today
+- Day 21 [proto_started] Credit — Lakeside — Capital Shortage: proto-bank practice in Lakeside: cause Capital Shortage
+- Day 21 [country_subsidy] Government of Valdris: country grievance above 0.65: subsidy $400 paid, town grievance effect -0.10 today
+- Day 22 [country_subsidy] Government of Valdris: country grievance above 0.65: subsidy $400 paid, town grievance effect -0.10 today
+- Day 23 [country_subsidy] Government of Valdris: country grievance above 0.65: subsidy $400 paid, town grievance effect -0.10 today
+- Day 24 [country_subsidy] Government of Valdris: country grievance above 0.65: subsidy $400 paid, town grievance effect -0.10 today
+- Day 25 [proto_started] Credit — Ironbridge — Capital Shortage: proto-bank practice in Ironbridge: cause Capital Shortage
+- Day 25 [country_subsidy] Government of Valdris: country grievance above 0.65: subsidy $400 paid, town grievance effect -0.10 today
+- Day 26 [country_subsidy] Government of Valdris: country grievance above 0.65: subsidy $400 paid, town grievance effect -0.10 today
+- Day 27 [country_subsidy] Government of Valdris: country grievance above 0.65: subsidy $400 paid, town grievance effect -0.10 today
+- Day 28 [country_subsidy] Government of Valdris: country grievance above 0.65: subsidy $400 paid, town grievance effect -0.10 today
+- Day 29 [country_subsidy] Government of Valdris: country grievance above 0.65: subsidy $400 paid, town grievance effect -0.10 today
+- Day 30 [routed_permit_applied] Ironbridge Workshop: Ironbridge Workshop applied at town level to Ironbridge Town Council (Mayor Tomas Keller of Ironbridge), towns Ironbridge, decision day 33
+- Day 30 [routed_permit_applied] Northfield Inter-town Road: Northfield Inter-town Road applied at county level to Northfield County (County Executive Nora Whitfield), towns Ironbridge, Harrowfield, decision day 33
+- Day 30 [routed_permit_applied] Ironbridge-Lakeside Power Line: Ironbridge-Lakeside Power Line applied at state level to Central Province (Governor Helena Marsh), towns Ironbridge, Lakeside, decision day 33
+- Day 30 [routed_permit_applied] Valdris National Grid Backbone: Valdris National Grid Backbone applied at country level to Government of Valdris (Chancellor Elena Voss), towns Ironbridge, Lakeside, Harrowfield, decision day 33
+- Day 30 [country_subsidy] Government of Valdris: country grievance above 0.65: subsidy $400 paid, town grievance effect -0.10 today
+- Day 31 [country_subsidy] Government of Valdris: country grievance above 0.65: subsidy $400 paid, town grievance effect -0.10 today
+- Day 32 [country_subsidy] Government of Valdris: country grievance above 0.65: subsidy $400 paid, town grievance effect -0.10 today
+- Day 33 [routed_permit_approved] Ironbridge Workshop: decided at town level by Ironbridge Town Council (Mayor Tomas Keller of Ironbridge, influence 0.65, approval 0.61): score 0.73, breakdown {'baseline': 0.5, 'economic': 0.076, 'safety_risk': -0.037, 'applicant_influence': 0.0, 'identity_distance': -0.0, 'reputation': 0.04, 'net_interested': 0.095, 'support': 0.095, 'opposition': 0.0, 'trust': 0.026, 'saturation': 0.0, 'office_holder': 0.03, 'country_backing': 0.0, 'effective_safety': 0.625}
+- Day 33 [routed_permit_approved_with_conditions] Northfield Inter-town Road: decided at county level by Northfield County (County Executive Nora Whitfield, influence 0.62, approval 0.61): score 0.66, breakdown {'baseline': 0.5, 'economic': 0.095, 'safety_risk': -0.121, 'applicant_influence': 0.0, 'identity_distance': -0.0, 'reputation': 0.04, 'net_interested': 0.095, 'support': 0.095, 'opposition': 0.0, 'trust': 0.024, 'saturation': 0.0, 'office_holder': 0.024, 'country_backing': 0.0, 'effective_safety': 0.675}
+- Day 33 [routed_permit_approved_with_conditions] Ironbridge-Lakeside Power Line: decided at state level by Central Province (Governor Helena Marsh, influence 0.68, approval 0.63): score 0.65, breakdown {'baseline': 0.5, 'economic': 0.079, 'safety_risk': -0.131, 'applicant_influence': 0.002, 'identity_distance': -0.0, 'reputation': 0.04, 'net_interested': 0.095, 'support': 0.095, 'opposition': 0.0, 'trust': 0.024, 'saturation': 0.0, 'office_holder': 0.036, 'country_backing': 0.0, 'effective_safety': 0.725}
+- Day 33 [routed_permit_approved] Valdris National Grid Backbone: decided at country level by Government of Valdris (Chancellor Elena Voss, influence 0.90, approval 0.65): score 0.75, breakdown {'baseline': 0.5, 'economic': 0.135, 'safety_risk': -0.174, 'applicant_influence': 0.002, 'identity_distance': -0.0, 'reputation': 0.04, 'net_interested': 0.095, 'support': 0.095, 'opposition': 0.0, 'trust': 0.024, 'saturation': 0.0, 'office_holder': 0.08, 'country_backing': 0.05, 'effective_safety': 0.725}
+- Day 33 [country_subsidy] Government of Valdris: country grievance above 0.65: subsidy $400 paid, town grievance effect -0.10 today
+- Day 34 [country_subsidy] Government of Valdris: country grievance above 0.65: subsidy $400 paid, town grievance effect -0.10 today
+- Day 35 [country_subsidy] Government of Valdris: country grievance above 0.65: subsidy $400 paid, town grievance effect -0.10 today
+- Day 36 [country_subsidy] Government of Valdris: country grievance above 0.65: subsidy $400 paid, town grievance effect -0.10 today
+- Day 37 [country_subsidy] Government of Valdris: country grievance above 0.65: subsidy $400 paid, town grievance effect -0.10 today
+- Day 38 [proto_started] Credit — Harrowfield — Capital Shortage: proto-bank practice in Harrowfield: cause Capital Shortage
+- Day 38 [country_subsidy] Government of Valdris: country grievance above 0.65: subsidy $400 paid, town grievance effect -0.10 today
+- Day 39 [country_subsidy] Government of Valdris: country grievance above 0.65: subsidy $400 paid, town grievance effect -0.10 today
+- Day 40 [country_subsidy] Government of Valdris: country grievance above 0.65: subsidy $400 paid, town grievance effect -0.10 today
+- Day 41 [country_subsidy] Government of Valdris: country grievance above 0.65: subsidy $400 paid, town grievance effect -0.10 today
+- Day 42 [country_subsidy] Government of Valdris: country grievance above 0.65: subsidy $400 paid, town grievance effect -0.10 today
+- Day 43 [country_subsidy] Government of Valdris: country grievance above 0.65: subsidy $400 paid, town grievance effect -0.10 today
+- Day 44 [country_subsidy] Government of Valdris: country grievance above 0.65: subsidy $400 paid, town grievance effect -0.10 today
+- Day 45 [routed_permit_applied] Ironbridge Workshop: Ironbridge Workshop applied at town level to Ironbridge Town Council (Mayor Tomas Keller of Ironbridge), towns Ironbridge, decision day 48
+- Day 45 [routed_permit_applied] Northfield Inter-town Road: Northfield Inter-town Road applied at county level to Northfield County (County Executive Nora Whitfield), towns Ironbridge, Harrowfield, decision day 48
+- Day 45 [routed_permit_applied] Ironbridge-Lakeside Power Line: Ironbridge-Lakeside Power Line applied at state level to Central Province (Governor Helena Marsh), towns Ironbridge, Lakeside, decision day 48
+- Day 45 [routed_permit_applied] Valdris National Grid Backbone: Valdris National Grid Backbone applied at country level to Government of Valdris (Chancellor Elena Voss), towns Ironbridge, Lakeside, Harrowfield, decision day 48
+- Day 45 [country_subsidy] Government of Valdris: country grievance above 0.65: subsidy $400 paid, town grievance effect -0.10 today
+- Day 46 [country_subsidy] Government of Valdris: country grievance above 0.65: subsidy $400 paid, town grievance effect -0.10 today
+- Day 47 [country_subsidy] Government of Valdris: country grievance above 0.65: subsidy $400 paid, town grievance effect -0.10 today
+- Day 48 [routed_permit_approved] Ironbridge Workshop: decided at town level by Ironbridge Town Council (Mayor Tomas Keller of Ironbridge, influence 0.65, approval 0.62): score 0.76, breakdown {'baseline': 0.5, 'economic': 0.076, 'safety_risk': -0.037, 'applicant_influence': 0.019, 'identity_distance': -0.0, 'reputation': 0.04, 'net_interested': 0.106, 'support': 0.106, 'opposition': 0.0, 'trust': 0.028, 'saturation': 0.0, 'office_holder': 0.03, 'country_backing': 0.0, 'effective_safety': 0.625}
+- Day 48 [routed_permit_approved] Northfield Inter-town Road: decided at county level by Northfield County (County Executive Nora Whitfield, influence 0.62, approval 0.62): score 0.70, breakdown {'baseline': 0.5, 'economic': 0.095, 'safety_risk': -0.121, 'applicant_influence': 0.036, 'identity_distance': -0.0, 'reputation': 0.04, 'net_interested': 0.106, 'support': 0.106, 'opposition': 0.0, 'trust': 0.026, 'saturation': 0.0, 'office_holder': 0.024, 'country_backing': 0.0, 'effective_safety': 0.675}
+- Day 48 [routed_permit_approved_with_conditions] Ironbridge-Lakeside Power Line: decided at state level by Central Province (Governor Helena Marsh, influence 0.68, approval 0.64): score 0.67, breakdown {'baseline': 0.5, 'economic': 0.079, 'safety_risk': -0.131, 'applicant_influence': 0.015, 'identity_distance': -0.0, 'reputation': 0.04, 'net_interested': 0.106, 'support': 0.106, 'opposition': 0.0, 'trust': 0.026, 'saturation': 0.0, 'office_holder': 0.036, 'country_backing': 0.0, 'effective_safety': 0.725}
+- Day 48 [routed_permit_approved] Valdris National Grid Backbone: decided at country level by Government of Valdris (Chancellor Elena Voss, influence 0.90, approval 0.66): score 0.78, breakdown {'baseline': 0.5, 'economic': 0.135, 'safety_risk': -0.174, 'applicant_influence': 0.015, 'identity_distance': -0.0, 'reputation': 0.04, 'net_interested': 0.106, 'support': 0.106, 'opposition': 0.0, 'trust': 0.026, 'saturation': 0.0, 'office_holder': 0.08, 'country_backing': 0.05, 'effective_safety': 0.725}
+- Day 48 [country_subsidy] Government of Valdris: country grievance above 0.65: subsidy $400 paid, town grievance effect -0.10 today
+- Day 49 [country_subsidy] Government of Valdris: country grievance above 0.65: subsidy $400 paid, town grievance effect -0.10 today
+- Day 50 [charter_applied] Credit — Ironbridge — Capital Shortage: charter applied at town level to Ironbridge Town Council: proto active 26 days, 825 transactions, pooled $1,585, decision day 53
+- Day 50 [union_support] Labour — Ironbridge — Shortage: union paid $81 support to 81 displaced workers in Ironbridge from its fund (fund now $1,545)
+- Day 50 [country_subsidy] Government of Valdris: country grievance above 0.65: subsidy $400 paid, town grievance effect -0.10 today
+- Day 50 [routed_permit_applied] Credit — Ironbridge — Capital Shortage Charter: Credit — Ironbridge — Capital Shortage Charter applied at town level to Ironbridge Town Council (Mayor Tomas Keller of Ironbridge), towns Ironbridge, decision day 53
+- Day 51 [union_support] Labour — Ironbridge — Shortage: union paid $81 support to 81 displaced workers in Ironbridge from its fund (fund now $1,514)
+- Day 51 [country_subsidy] Government of Valdris: country grievance above 0.65: subsidy $400 paid, town grievance effect -0.10 today
+- Day 52 [union_support] Labour — Ironbridge — Shortage: union paid $81 support to 81 displaced workers in Ironbridge from its fund (fund now $1,484)
+- Day 52 [country_subsidy] Government of Valdris: country grievance above 0.65: subsidy $400 paid, town grievance effect -0.10 today
+- Day 53 [proto_started] Labour — Lakeside — Shortage: proto-union practice in Lakeside: cause Shortage
+- Day 53 [charter_approved] Credit — Ironbridge — Capital Shortage: charter approved (score 0.60 by Ironbridge Town Council); premises building starts: 4 days, materials {'lumber': 20.0, 'metal': 15.0, 'housing_material': 25.0}, cost $1,000
+- Day 53 [union_support] Labour — Ironbridge — Shortage: union paid $81 support to 81 displaced workers in Ironbridge from its fund (fund now $1,454)
+- Day 53 [routed_permit_approved_with_conditions] Credit — Ironbridge — Capital Shortage Charter: decided at town level by Ironbridge Town Council (Mayor Tomas Keller of Ironbridge, influence 0.65, approval 0.63): score 0.60, breakdown {'baseline': 0.5, 'economic': 0.034, 'safety_risk': -0.037, 'applicant_influence': 0.0, 'identity_distance': -0.0, 'reputation': 0.04, 'net_interested': 0.0, 'support': 0.0, 'opposition': 0.0, 'trust': 0.03, 'saturation': 0.0, 'office_holder': 0.03, 'country_backing': 0.0, 'effective_safety': 0.625}
+- Day 53 [country_subsidy] Government of Valdris: country grievance above 0.65: subsidy $400 paid, town grievance effect -0.10 today
+- Day 54 [union_support] Labour — Ironbridge — Shortage: union paid $81 support to 81 displaced workers in Ironbridge from its fund (fund now $1,424)
+- Day 54 [country_subsidy] Government of Valdris: country grievance above 0.65: subsidy $400 paid, town grievance effect -0.10 today
+- Day 55 [union_support] Labour — Ironbridge — Shortage: union paid $81 support to 81 displaced workers in Ironbridge from its fund (fund now $1,394)
+- Day 55 [country_subsidy] Government of Valdris: country grievance above 0.65: subsidy $400 paid, town grievance effect -0.10 today
+- Day 56 [institution_opened] Credit — Ironbridge — Capital Shortage: formal bank opened in Ironbridge: staff 10 hired from Ironbridge labour pool, premises cost $1,000, stalled 0 days, legitimacy 0.60
+- Day 56 [loan_made] Credit — Ironbridge — Capital Shortage: loan loan_001 to Ironbridge Grain-to-Food Construction Site #1 in Ironbridge: $518 at rate 17.31% over 20 days, town grievance 0.83
+- Day 56 [union_support] Labour — Ironbridge — Shortage: union paid $81 support to 81 displaced workers in Ironbridge from its fund (fund now $1,363)
+- Day 56 [country_subsidy] Government of Valdris: country grievance above 0.65: subsidy $400 paid, town grievance effect -0.10 today
+- Day 57 [loan_funded_opening] Credit — Ironbridge — Capital Shortage: loan-funded opening: Ironbridge Grain-to-Food Construction Site #1 opened 1 days after loan loan_001 ($518 at 17.31%)
+- Day 57 [union_support] Labour — Ironbridge — Shortage: union paid $81 support to 81 displaced workers in Ironbridge from its fund (fund now $1,333)
+- Day 57 [country_subsidy] Government of Valdris: country grievance above 0.65: subsidy $400 paid, town grievance effect -0.10 today
+- Day 58 [proto_started] Labour — Harrowfield — Shortage: proto-union practice in Harrowfield: cause Shortage
+- Day 58 [union_support] Labour — Ironbridge — Shortage: union paid $81 support to 81 displaced workers in Ironbridge from its fund (fund now $1,303)
+- Day 58 [country_subsidy] Government of Valdris: country grievance above 0.65: subsidy $400 paid, town grievance effect -0.10 today
+- Day 59 [charter_applied] Labour — Lakeside — Shortage: charter applied at town level to Lakeside Town Council: proto active 7 days, 7 transactions, pooled $65, decision day 62
+- Day 59 [union_support] Labour — Ironbridge — Shortage: union paid $81 support to 81 displaced workers in Ironbridge from its fund (fund now $1,273)
+- Day 59 [country_subsidy] Government of Valdris: country grievance above 0.65: subsidy $400 paid, town grievance effect -0.10 today
+- Day 59 [routed_permit_applied] Labour — Lakeside — Shortage Charter: Labour — Lakeside — Shortage Charter applied at town level to Lakeside Town Council (Mayor Priya Nair of Lakeside), towns Lakeside, decision day 62
+- Day 60 [union_support] Labour — Ironbridge — Shortage: union paid $81 support to 81 displaced workers in Ironbridge from its fund (fund now $1,243)
+- Day 60 [routed_permit_applied] Ironbridge Workshop: Ironbridge Workshop applied at town level to Ironbridge Town Council (Mayor Tomas Keller of Ironbridge), towns Ironbridge, decision day 63
+- Day 60 [routed_permit_applied] Northfield Inter-town Road: Northfield Inter-town Road applied at county level to Northfield County (County Executive Nora Whitfield), towns Ironbridge, Harrowfield, decision day 63
+- Day 60 [routed_permit_applied] Ironbridge-Lakeside Power Line: Ironbridge-Lakeside Power Line applied at state level to Central Province (Governor Helena Marsh), towns Ironbridge, Lakeside, decision day 63
+- Day 60 [routed_permit_applied] Valdris National Grid Backbone: Valdris National Grid Backbone applied at country level to Government of Valdris (Chancellor Elena Voss), towns Ironbridge, Lakeside, Harrowfield, decision day 63
+- Day 60 [country_subsidy] Government of Valdris: country grievance above 0.65: subsidy $400 paid, town grievance effect -0.10 today
+- Day 61 [loan_made] Credit — Ironbridge — Capital Shortage: loan loan_002 to Ironbridge Herbs-to-Medicine Construction Site #3 in Ironbridge: $526 at rate 16.75% over 20 days, town grievance 0.84
+- Day 61 [union_support] Labour — Ironbridge — Shortage: union paid $81 support to 81 displaced workers in Ironbridge from its fund (fund now $1,212)
+- Day 61 [country_subsidy] Government of Valdris: country grievance above 0.65: subsidy $400 paid, town grievance effect -0.10 today
+- Day 62 [union_support] Labour — Ironbridge — Shortage: union paid $81 support to 81 displaced workers in Ironbridge from its fund (fund now $1,182)
+- Day 62 [routed_permit_delayed] Labour — Lakeside — Shortage Charter: delayed at town level (Lakeside Town Council): score 0.52
+- Day 62 [country_subsidy] Government of Valdris: country grievance above 0.65: subsidy $400 paid, town grievance effect -0.10 today
+- Day 63 [union_support] Labour — Ironbridge — Shortage: union paid $81 support to 81 displaced workers in Ironbridge from its fund (fund now $1,152)
+- Day 63 [routed_permit_approved] Ironbridge Workshop: decided at town level by Ironbridge Town Council (Mayor Tomas Keller of Ironbridge, influence 0.65, approval 0.64): score 0.76, breakdown {'baseline': 0.5, 'economic': 0.076, 'safety_risk': -0.037, 'applicant_influence': 0.062, 'identity_distance': -0.05, 'reputation': 0.04, 'net_interested': 0.126, 'support': 0.126, 'opposition': 0.0, 'trust': 0.032, 'saturation': -0.02, 'office_holder': 0.03, 'country_backing': 0.0, 'effective_safety': 0.625}
+- Day 63 [routed_permit_approved_with_conditions] Northfield Inter-town Road: decided at county level by Northfield County (County Executive Nora Whitfield, influence 0.62, approval 0.63): score 0.70, breakdown {'baseline': 0.5, 'economic': 0.095, 'safety_risk': -0.121, 'applicant_influence': 0.077, 'identity_distance': -0.05, 'reputation': 0.04, 'net_interested': 0.126, 'support': 0.126, 'opposition': 0.0, 'trust': 0.028, 'saturation': -0.02, 'office_holder': 0.024, 'country_backing': 0.0, 'effective_safety': 0.675}
+- Day 63 [routed_permit_approved_with_conditions] Ironbridge-Lakeside Power Line: decided at state level by Central Province (Governor Helena Marsh, influence 0.68, approval 0.65): score 0.65, breakdown {'baseline': 0.5, 'economic': 0.079, 'safety_risk': -0.131, 'applicant_influence': 0.039, 'identity_distance': -0.05, 'reputation': 0.04, 'net_interested': 0.126, 'support': 0.126, 'opposition': 0.0, 'trust': 0.028, 'saturation': -0.02, 'office_holder': 0.036, 'country_backing': 0.0, 'effective_safety': 0.725}
+- Day 63 [routed_permit_approved] Valdris National Grid Backbone: decided at country level by Government of Valdris (Chancellor Elena Voss, influence 0.90, approval 0.67): score 0.75, breakdown {'baseline': 0.5, 'economic': 0.135, 'safety_risk': -0.174, 'applicant_influence': 0.039, 'identity_distance': -0.05, 'reputation': 0.04, 'net_interested': 0.126, 'support': 0.126, 'opposition': 0.0, 'trust': 0.028, 'saturation': -0.02, 'office_holder': 0.08, 'country_backing': 0.05, 'effective_safety': 0.725}
+- Day 63 [country_subsidy] Government of Valdris: country grievance above 0.65: subsidy $400 paid, town grievance effect -0.10 today
+- Day 64 [charter_applied] Labour — Harrowfield — Shortage: charter applied at town level to Harrowfield Town Council: proto active 7 days, 7 transactions, pooled $66, decision day 67
+- Day 64 [union_support] Labour — Ironbridge — Shortage: union paid $81 support to 81 displaced workers in Ironbridge from its fund (fund now $1,122)
+- Day 64 [country_subsidy] Government of Valdris: country grievance above 0.65: subsidy $400 paid, town grievance effect -0.10 today
+- Day 64 [routed_permit_applied] Labour — Harrowfield — Shortage Charter: Labour — Harrowfield — Shortage Charter applied at town level to Harrowfield Town Council (Mayor Samuel Ortiz of Harrowfield), towns Harrowfield, decision day 67
+- Day 65 [loan_made] Credit — Ironbridge — Capital Shortage: loan loan_003 to Ironbridge Coal-to-Fuel Construction Site #3 in Ironbridge: $590 at rate 15.36% over 20 days, town grievance 0.83
+- Day 65 [loan_funded_opening] Credit — Ironbridge — Capital Shortage: loan-funded opening: Ironbridge Herbs-to-Medicine Construction Site #3 opened 4 days after loan loan_002 ($526 at 16.75%)
+- Day 65 [union_support] Labour — Ironbridge — Shortage: union paid $81 support to 81 displaced workers in Ironbridge from its fund (fund now $1,092)
+- Day 65 [routed_permit_delayed] Labour — Lakeside — Shortage Charter: delayed at town level (Lakeside Town Council): score 0.52
+- Day 65 [country_subsidy] Government of Valdris: country grievance above 0.65: subsidy $400 paid, town grievance effect -0.10 today
+- Day 66 [union_support] Labour — Ironbridge — Shortage: union paid $81 support to 81 displaced workers in Ironbridge from its fund (fund now $1,061)
+- Day 66 [country_subsidy] Government of Valdris: country grievance above 0.65: subsidy $400 paid, town grievance effect -0.10 today
+- Day 67 [union_support] Labour — Ironbridge — Shortage: union paid $81 support to 81 displaced workers in Ironbridge from its fund (fund now $1,031)
+- Day 67 [routed_permit_delayed] Labour — Harrowfield — Shortage Charter: delayed at town level (Harrowfield Town Council): score 0.50
+- Day 67 [country_subsidy] Government of Valdris: country grievance above 0.65: subsidy $400 paid, town grievance effect -0.10 today
+- Day 68 [charter_approved] Labour — Lakeside — Shortage: charter approved (score 0.52 by Lakeside Town Council); premises building starts: 3 days, materials {'lumber': 10.0, 'metal': 5.0, 'housing_material': 10.0}, cost $300
+- Day 68 [loan_made] Credit — Ironbridge — Capital Shortage: loan loan_004 to Ironbridge Coal-to-Coal Construction Site #8 in Ironbridge: $634 at rate 14.77% over 20 days, town grievance 0.84
+- Day 68 [loan_funded_opening] Credit — Ironbridge — Capital Shortage: loan-funded opening: Ironbridge Coal-to-Fuel Construction Site #3 opened 3 days after loan loan_003 ($590 at 15.36%)
+- Day 68 [union_support] Labour — Ironbridge — Shortage: union paid $81 support to 81 displaced workers in Ironbridge from its fund (fund now $1,001)
+- Day 68 [routed_permit_approved_with_conditions] Labour — Lakeside — Shortage Charter: decided at town level by Lakeside Town Council (Mayor Priya Nair of Lakeside, influence 0.65, approval 0.65): score 0.52, breakdown {'baseline': 0.5, 'economic': 0.019, 'safety_risk': -0.087, 'applicant_influence': 0.0, 'identity_distance': -0.0, 'reputation': 0.04, 'net_interested': 0.0, 'support': 0.0, 'opposition': 0.0, 'trust': 0.02, 'saturation': 0.0, 'office_holder': 0.03, 'country_backing': 0.0, 'effective_safety': 0.725}
+- Day 68 [country_subsidy] Government of Valdris: country grievance above 0.65: subsidy $400 paid, town grievance effect -0.10 today
+- Day 69 [loan_funded_opening] Credit — Ironbridge — Capital Shortage: loan-funded opening: Ironbridge Coal-to-Coal Construction Site #8 opened 1 days after loan loan_004 ($634 at 14.77%)
+- Day 69 [union_support] Labour — Ironbridge — Shortage: union paid $81 support to 81 displaced workers in Ironbridge from its fund (fund now $971)
+- Day 69 [country_subsidy] Government of Valdris: country grievance above 0.65: subsidy $400 paid, town grievance effect -0.10 today
+- Day 70 [institution_opened] Labour — Lakeside — Shortage: formal union opened in Lakeside: staff 5 hired from Lakeside labour pool, premises cost $300, stalled 0 days, legitimacy 0.60
+- Day 70 [loan_made] Credit — Ironbridge — Capital Shortage: loan loan_005 to Ironbridge Coal-to-Energy Construction Site #8 in Ironbridge: $602 at rate 13.80% over 20 days, town grievance 0.84
+- Day 70 [union_support] Labour — Ironbridge — Shortage: union paid $81 support to 81 displaced workers in Ironbridge from its fund (fund now $941)
+- Day 70 [union_support] Labour — Lakeside — Shortage: union paid $63 support to 97 displaced workers in Lakeside from its fund (fund now $0)
+- Day 70 [routed_permit_delayed] Labour — Harrowfield — Shortage Charter: delayed at town level (Harrowfield Town Council): score 0.50
+- Day 70 [country_subsidy] Government of Valdris: country grievance above 0.65: subsidy $400 paid, town grievance effect -0.10 today
+- Day 71 [loan_funded_opening] Credit — Ironbridge — Capital Shortage: loan-funded opening: Ironbridge Coal-to-Energy Construction Site #8 opened 1 days after loan loan_005 ($602 at 13.80%)
+- Day 71 [union_support] Labour — Ironbridge — Shortage: union paid $81 support to 81 displaced workers in Ironbridge from its fund (fund now $910)
+- Day 71 [union_support] Labour — Lakeside — Shortage: union paid $63 support to 97 displaced workers in Lakeside from its fund (fund now $0)
+- Day 71 [country_subsidy] Government of Valdris: country grievance above 0.65: subsidy $400 paid, town grievance effect -0.10 today
+- Day 72 [loan_made] Credit — Ironbridge — Capital Shortage: loan loan_006 to Ironbridge Grain-to-Food Construction Site #4 in Ironbridge: $629 at rate 12.02% over 20 days, town grievance 0.83
+- Day 72 [union_support] Labour — Ironbridge — Shortage: union paid $81 support to 81 displaced workers in Ironbridge from its fund (fund now $880)
+- Day 72 [union_support] Labour — Lakeside — Shortage: union paid $63 support to 97 displaced workers in Lakeside from its fund (fund now $0)
+- Day 72 [country_subsidy] Government of Valdris: country grievance above 0.65: subsidy $400 paid, town grievance effect -0.10 today
+- Day 73 [charter_approved] Labour — Harrowfield — Shortage: charter approved (score 0.50 by Harrowfield Town Council); premises building starts: 3 days, materials {'lumber': 10.0, 'metal': 5.0, 'housing_material': 10.0}, cost $300
+- Day 73 [loan_made] Credit — Ironbridge — Capital Shortage: loan loan_007 to Ironbridge Iron Ore-to-Iron Ore Construction Site #9 in Ironbridge: $503 at rate 12.58% over 20 days, town grievance 0.83
+- Day 73 [loan_funded_opening] Credit — Ironbridge — Capital Shortage: loan-funded opening: Ironbridge Grain-to-Food Construction Site #4 opened 1 days after loan loan_006 ($629 at 12.02%)
+- Day 73 [union_support] Labour — Ironbridge — Shortage: union paid $81 support to 81 displaced workers in Ironbridge from its fund (fund now $850)
+- Day 73 [union_support] Labour — Lakeside — Shortage: union paid $63 support to 97 displaced workers in Lakeside from its fund (fund now $0)
+- Day 73 [routed_permit_approved_with_conditions] Labour — Harrowfield — Shortage Charter: decided at town level by Harrowfield Town Council (Mayor Samuel Ortiz of Harrowfield, influence 0.62, approval 0.60): score 0.50, breakdown {'baseline': 0.5, 'economic': 0.017, 'safety_risk': -0.099, 'applicant_influence': 0.0, 'identity_distance': -0.0, 'reputation': 0.04, 'net_interested': 0.0, 'support': 0.0, 'opposition': 0.0, 'trust': 0.02, 'saturation': 0.0, 'office_holder': 0.024, 'country_backing': 0.0, 'effective_safety': 0.825}
+- Day 73 [country_subsidy] Government of Valdris: country grievance above 0.65: subsidy $400 paid, town grievance effect -0.10 today
+- Day 74 [loan_funded_opening] Credit — Ironbridge — Capital Shortage: loan-funded opening: Ironbridge Iron Ore-to-Iron Ore Construction Site #9 opened 1 days after loan loan_007 ($503 at 12.58%)
+- Day 74 [union_support] Labour — Ironbridge — Shortage: union paid $81 support to 81 displaced workers in Ironbridge from its fund (fund now $820)
+- Day 74 [union_support] Labour — Lakeside — Shortage: union paid $63 support to 97 displaced workers in Lakeside from its fund (fund now $0)
+- Day 74 [country_subsidy] Government of Valdris: country grievance above 0.65: subsidy $400 paid, town grievance effect -0.10 today
+- Day 75 [institution_opened] Labour — Harrowfield — Shortage: formal union opened in Harrowfield: staff 5 hired from Harrowfield labour pool, premises cost $300, stalled 0 days, legitimacy 0.60
+- Day 75 [loan_made] Credit — Ironbridge — Capital Shortage: loan loan_008 to Ironbridge Iron Ore-to-Iron Ore Construction Site #11 in Ironbridge: $660 at rate 12.19% over 20 days, town grievance 0.83
+- Day 75 [loan_repaid] Credit — Ironbridge — Capital Shortage: loan loan_001 repaid in full: principal $518, interest $90
+- Day 75 [union_support] Labour — Ironbridge — Shortage: union paid $81 support to 81 displaced workers in Ironbridge from its fund (fund now $790)
+- Day 75 [union_support] Labour — Lakeside — Shortage: union paid $63 support to 97 displaced workers in Lakeside from its fund (fund now $0)
+- Day 75 [union_support] Labour — Harrowfield — Shortage: union paid $34 support to 34 displaced workers in Harrowfield from its fund (fund now $16)
+- Day 75 [country_subsidy] Government of Valdris: country grievance above 0.65: subsidy $400 paid, town grievance effect -0.10 today

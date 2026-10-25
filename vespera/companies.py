@@ -1,0 +1,1639 @@
+"""Companies, corporations, bracket taxes, and utilities for Vespera.
+
+BACKGROUND (why this layer exists)
+----------------------------------
+Before this module, companies existed only in fragments: lantern
+supply-chain nodes had Company cash, service businesses had business
+cash, grid generators/distributors had operating cash, and banks had
+cash/deposits/loans -- but construction enterprises had NO individual
+cash account.  They shared one construction-capital pool, and court
+fines/damages ($51,068 in the courts run) were paid largely from that
+pool, draining every enterprise at once: the courts run ended with
+29 operations and capital $1,753, against 157 operations and $43,747
+in the services run.  This module is the fix, not a decoration layer.
+
+DESIGN (all documented, all reconciled)
+---------------------------------------
+* Every operating enterprise gets a Company with its OWN cash:
+  construction operations, service businesses, lantern node companies,
+  generators, and distributors, plus utility and waste-hauling
+  companies created by this layer.
+* The shared construction-capital pool becomes INVESTMENT capital
+  only: seed $10,000 plus documented investment inflows (company
+  reinvestment transfers, bank loans disbursed for construction,
+  share issuance for expansion -- see investment_transfer()).
+  It pays for construction sites, materials, and premises.  Operating
+  margins go to the operating company's cash first; only a documented
+  investment transfer moves money from operating cash into
+  investment capital.  In this build the investment channel that
+  actually fires is company reinvestment: see _investment_transfers().
+* Court payments come from the defendant's company/corporation cash
+  first (hook in vespera/courts.py _account/_pay, active only when
+  CompaniesWorld sets courts.company_registry).  A party with no
+  tracked cash account (pop group, "Offender -- <town>", applicant
+  group) pays $0 -- assessed but unpaid -- never from shared capital.
+  Payments to untracked payees are held in the shared pool as
+  unallocated, not created or destroyed (courts _pay, "none" branch).
+
+TAXES WITH BRACKETS (replaces the flat 11% for company taxation)
+---------------------------------------------------------------
+The old system was flat 11% only: country 5% + state 3% + county 2%
++ town 1% on construction margins and service revenue, deducted from
+construction capital / business cash, plus $200 per routed permit
+approval; no brackets, no progressive rates.
+
+(a) Company/corporation income tax -- FLAT 21% on cumulative
+profit (revenue minus wages, maintenance, interest, fines, as
+tracked per company).  Current US federal corporate tax is a
+flat 21% rate, NOT a graduated schedule, so this build does NOT
+claim a graduated corporate bracket exists in current US federal
+law.  The 21% is used as the combined-rate benchmark, split
+across levels by the simulation's 5/3/2/1 sharing rule (see
+below) -- that split is NOT a claim that US federal + state +
+local combined rates equal exactly 21% in any particular state.
+Tax due on cumulative profit is computed each day and only the
+increment over tax already paid is levied that day.
+(b) Personal/wage income tax -- graduated brackets, US-inspired,
+on income by CLASS TIER, because individual wage data does not
+exist yet (no household budgets): wages are $2/worker/day in the
+backbone, so a per-person income bracket on the backbone wage
+alone would put every worker in the same bracket and be useless.
+Tier daily incomes are the income proxy until household budgets
+exist (next milestone): low $2/day, medium $4/day, high $10/day,
+elite $30/day.  Annualised (x365) and taxed by a simplified
+US-inspired graduated schedule -- first $1,000 at 10%,
+$1,000-$3,000 at 12%, $3,000-$10,000 at 22%, above $10,000 at 24%
+-- which is NOT current US federal law in full (more brackets,
+deductions, and state schedules exist in reality).  Effective
+daily tax per worker: low $0.20, medium ~$0.43, high ~$1.32,
+elite ~$5.78 (from the bracket calculation, not flat tier rates).
+The tax is withheld by the employer company, using the town's
+tier mix (from the trades class tiers) as the weight, and paid
+to governments.  This is documented as a proxy, not as
+individual household taxation.
+
+Split across government levels: bracket-tax revenue (both systems)
+is split country/state/county/town in the SAME 5/3/2/1 ratio as the
+old flat tax (shares 5/11, 3/11, 2/11, 1/11 of the bracket total).
+Budgets reconcile exactly: the backbone's flat tax for the day is
+reversed out of government revenue/treasuries and back into
+investment capital before the bracket tax is levied from company
+cash, so no company pays both the flat and the bracket tax, and no
+government receives both.  The $200 routed-permit fee is unchanged
+(it is a fee, not a profit tax).
+
+UTILITIES (water, sewage, garbage -- plus waste hauling, separate)
+----------------------------------------------------------------
+Electricity was the only utility: generators, lines, distributors,
+wholesale $4 / retail $6.  Water was only a town water_supply number
+gating hydro formation; sewage and garbage did not exist at all.
+Each utility here is a Company with its own cash (billing revenue
+minus wages/maintenance), staff from the town labour pool, and a
+simplified premises build (3 days, lumber 6 / metal 3 / housing 6,
+$200 paid by the town government for municipal utilities -- public
+works, like academia -- not by investment capital).  Within-town
+pipe/network detail is NOT modelled, as with within-town grid
+distribution; that simplification is stated plainly.
+
+* WATER: per town.  Demand = population x 0.01 + enterprises x 1.0
+  units/day.  Capacity = staff x 30 units/day.  Price $0.50/unit
+  delivered.  Shortfall factor = 0.5 + 0.5 x delivered/demand,
+  applied the NEXT day through the construction grid hook
+  (water_factor_by_town multiplies the grid power factor), so a
+  water shortfall genuinely slows production.  The 0.5 floor is
+  justified the same way as the grid floor: a town never loses
+  ALL production to a utility shortfall, it runs degraded.
+* SEWAGE: per town.  Wastewater = population x 0.008 + enterprises
+  x 0.5 units/day.  Capacity = staff x 20.  Price $0.40/unit treated.
+  Untreated sewage raises next-day health-service demand via the
+  services hook: multiplier = 1 + 0.5 x shortfall share, and adds
+  to a tracked utility-grievance overlay for the town.
+* GARBAGE (municipal): per town.  Waste = population x 0.005 +
+  enterprises x 0.3 units/day.  Capacity = staff x 15.  Price
+  $0.50/unit collected (raised from $0.30: at $0.30 a small-town
+  garbage utility's revenue did not cover wages + maintenance
+  and it closed every time).  Uncollected waste raises the town's
+  utility-grievance overlay and, when shortfall share > 0.50,
+  lowers authority trust by 0.005/day (a real permit effect).
+* Utility billing revenue is a documented production margin (a
+  service produced and paid for by customers whose income is
+  outside the tracked cash system, exactly as service-business
+  revenue is treated), NOT a transfer from a tracked account --
+  because household budgets do not exist yet.  Wages and
+  maintenance are paid out of it.  A utility whose cash is
+  negative for 5 consecutive days closes: staff are released to
+  the labour pool, delivered goes to 0, and shortfall effects
+  follow.  In the run this is a failure mode, not a script.
+
+WASTE HAULING, GENERALISED (not a "junk" type)
+----------------------------------------------
+There was NO demolition, NO refuse/debris generation, and NO
+waste hauling anywhere before this module: closures only
+salvaged half the tool stock and displaced workers.  Dennis's
+junk-hauling example was an instance of a general principle --
+ANY by-product waste stream creates hauling demand -- not a
+junk-only business type, and this layer implements the general
+mechanism.  Construction/demolition refuse is one stream among
+those modelled, reported by stream, not a special category.
+Municipal garbage collection remains a separate public utility
+(see above); only its uncollected overflow enters hauling demand.
+
+Streams modelled (all through the same hauling-demand mechanism,
+same threshold, same $2/unit price, same disposal destination):
+  construction ....... sites generate refuse while building at
+                       0.50 x materials consumed that day
+                       (materials-delivered delta, per site)
+  demolition ......... a closure/demolition generates debris at
+                       closure of 2.0 x capacity (a documented
+                       proxy for built materials; tools already
+                       salvaged separately are NOT double-counted)
+  industrial ......... every operating enterprise generates
+                       0.2 units/day of generic by-product waste
+                       (offcuts, slag, packaging -- a rate, not
+                       a preset product list) in its town
+  household_overflow . household waste the municipal garbage
+                       utility did not collect (its shortfall);
+                       the garbage utility remains the primary
+                       collector, haulers handle overflow
+Waste is a stock with a location (per site, per town pool, per
+town stream stock), not a number that vanishes.
+* Formation: a waste-hauling business forms ONLY when TOTAL
+  unmet hauling demand in its town (all streams summed)
+  crosses 20 units, plus a 3-day premises build (lumber 2 /
+  metal 2, $150 from investment capital as a documented
+  investment transfer) and staff (3) from the town labour pool.
+  A second hauler forms at 50 units.  It is a private market
+  business (a Company with its own cash), capacity = staff x 5
+  units/day, price $2/unit hauled.  Payer: the construction
+  site's investment capital for site/site-pool refuse, the town
+  government for demolition, industrial, and household-overflow
+  refuse -- all real transfers, reconciled.  Hauling priority:
+  site refuse first (it blocks construction), then site pool,
+  demolition, industrial, household overflow.
+* Consequence (binding, not just grievance): a site whose refuse
+  stock is >= 5 units stalls the NEXT day (construction hook:
+  refuse_blocked_sites), and a town whose demolition-refuse stock
+  is >= 100 units blocks all its sites (refuse_blocked_towns).
+  Hauled waste goes to a town disposal stock (counted, not
+  recycled: recovery rate 0% in this build, so no free materials).
+* If no site is refuse-stalled in the run, the stall effect is
+  proved in tests and stated plainly -- it is not invented.
+
+GENERALISATION RULE FOR THIS WHOLE BUILD
+----------------------------------------
+Where Dennis gave an example, this build implements the general
+mechanism and uses the example only as a test case: companies
+are not a preset list (every enterprise gets one); tax brackets
+are a general schedule, not a real country's code; utilities are
+a spec table (kind -> demand rates, capacity, price, staff), so
+a new utility type is a new spec row, not a code change; tickers
+and corporation names are generated, not listed.  A business
+type previously audited as "blocked" is treated as blocked UNTIL
+its prerequisites exist, not as a standing ban: e.g. bail bonds
+was blocked for lack of courts/bail/prisons -- courts now exist,
+so bail bonds is no longer blocked by courts, but it is still
+unformed because bail and prison prerequisites still do not
+exist; insurance is likewise unformed because a full loss-history
+model for insurable events does not yet exist.  The run summary
+says this where it matters, instead of repeating "blocked" as if
+it were permanent.
+
+CORPORATIONS AND THE EXCHANGE live in vespera/exchange.py;
+this module owns the company registry, taxes, utilities, and
+waste hauling.  Communication/tech trees are NOT built here:
+they are recorded as the next milestone after companies (see
+MEMORY.md) and are deliberately excluded from this build.
+
+No real LLM call, no voting, no families/dynasties, no god-mode
+force/spawn, no rollback, no second country, no hardcoded ethnic
+identities, company/corporation names, or ticker lists.  Names are
+generated from town + sector + founding enterprise.
+"""
+
+from __future__ import annotations
+
+import random
+from dataclasses import dataclass, field
+from typing import Dict, List, Optional, Tuple
+
+from vespera.courts import CourtsWorld
+from vespera.services import TOWN_POPULATION, TOWNS
+
+# ---------------------------------------------------------------- taxes
+# US-law structure, simplified (see module docstring for the full
+# note -- these are NOT a claim of current US federal/state law
+# in full, and the corporate rate is NOT a graduated schedule).
+#
+# CORPORATE income tax: FLAT 21% on cumulative profit.  Current
+# US federal corporate tax is a flat 21% rate (not a graduated
+# schedule), so this build uses the flat rate as its combined-rate
+# benchmark, split across country/state/county/town by the
+# simulation's 5/3/2/1 sharing rule.  That split is the
+# simulation's intergovernmental sharing, NOT a claim that US
+# federal + state + local combined rates equal exactly 21% in any
+# particular state.
+CORPORATE_TAX_RATE = 0.21
+
+# PERSONAL/wage income tax: graduated brackets, US-inspired.
+# Brackets are on ANNUAL income (upper bound of band, rate):
+# a simplified US-inspired graduated schedule (10%, 12%, 22%,
+# 24%), NOT current US federal law in full (which has more
+# brackets, deductions, and state schedules).
+PERSONAL_BRACKETS: List[Tuple[float, float]] = [
+    (1000.0, 0.10),
+    (3000.0, 0.12),
+    (10000.0, 0.22),
+    (float("inf"), 0.24),
+]
+
+# Personal income by class tier (documented proxy, because
+# individual wage data does not exist yet -- no household
+# budgets): daily income per worker by tier.  The backbone wage
+# is $2/day for all workers, so a per-person income bracket on
+# the backbone wage alone would put every worker in the same
+# bracket and be useless; tier income is the income proxy until
+# household budgets exist (next milestone).
+PERSONAL_INCOME_BY_TIER: Dict[str, float] = {
+    "low": 2.0, "medium": 4.0, "high": 10.0, "elite": 30.0,
+}
+
+# Government split of bracket-tax revenue, in the old 5/3/2/1 ratio.
+GOV_SPLIT = {"country": 5.0 / 11.0, "state": 3.0 / 11.0,
+             "county": 2.0 / 11.0, "town": 1.0 / 11.0}
+TOWN_COUNTY = {"Ironbridge": "county_northfield",
+               "Harrowfield": "county_northfield",
+               "Lakeside": "county_southport"}
+WAGE_PER_DAY = 2.0
+# Distress grace period for market companies and junk haulers:
+# 10 days of negative cash before bankruptcy (utilities keep a
+# 5-day failure rule, as documented in their section).  The grace
+# exists because a company can be temporarily unprofitable while
+# its inputs (food, materials) are short, and recover when supply
+# arrives; bankruptcy is for sustained insolvency, not one bad day.
+DISTRESS_GRACE_DAYS = 10
+
+
+def bracket_tax(annual_income: float) -> float:
+    """Total personal tax due on an annual income, by the
+    graduated PERSONAL_BRACKETS.  (Kept under the name
+    bracket_tax because earlier code and tests use it for the
+    personal schedule; corporate tax is corporate_tax(), flat.)"""
+    if annual_income <= 0:
+        return 0.0
+    tax = 0.0
+    lower = 0.0
+    for upper, rate in PERSONAL_BRACKETS:
+        if annual_income <= lower:
+            break
+        tax += (min(annual_income, upper) - lower) * rate
+        lower = upper
+    return tax
+
+
+def corporate_tax(cumulative_profit: float) -> float:
+    """Corporate tax due on a cumulative profit: flat 21%."""
+    if cumulative_profit <= 0:
+        return 0.0
+    return CORPORATE_TAX_RATE * cumulative_profit
+
+
+def personal_daily_tax_per_worker(tier: str) -> float:
+    """Daily personal tax for one worker in a tier, from the
+    graduated brackets applied to that tier's annualised income
+    (daily income x 365), divided back to a daily amount."""
+    daily_income = PERSONAL_INCOME_BY_TIER[tier]
+    annual = daily_income * 365.0
+    return bracket_tax(annual) / 365.0
+
+
+def personal_tax_rate_for_town(tier_counts: Dict[str, float]) -> float:
+    """Weighted personal-tax effective rate for a town's tier mix:
+    for each tier, (daily tax per worker / daily income), weighted
+    by tier population.  Low tier: $0.20/$2 = 10%; medium:
+    ~$0.43/$4 = 10.6%; high: ~$1.32/$10 = 13.2%; elite:
+    ~$5.78/$30 = 19.3% (from the graduated brackets)."""
+    total = sum(tier_counts.values())
+    if total <= 0:
+        return 0.0
+    weighted = 0.0
+    for tier, income in PERSONAL_INCOME_BY_TIER.items():
+        share = tier_counts.get(tier, 0.0) / total
+        weighted += share * (personal_daily_tax_per_worker(tier) / income)
+    return weighted
+
+
+# ---------------------------------------------------------------- entities
+
+@dataclass
+class Company:
+    entity_id: str
+    name: str
+    town: str
+    kind: str  # construction | service | lantern | generator |
+               # distributor | utility_water | utility_sewage |
+               # utility_garbage | junk
+    source_id: str = ""  # operation / business / node id, if any
+    sector: str = ""
+    cash: float = 0.0
+    cash_start: float = 0.0
+    revenue_total: float = 0.0
+    wages_total: float = 0.0
+    taxes_total: float = 0.0
+    fines_total: float = 0.0
+    dividends_total: float = 0.0
+    profit_total: float = 0.0  # cumulative profit for bracket tax
+    tax_paid_total: float = 0.0  # bracket tax already paid
+    workforce: float = 0.0
+    status: str = "operating"  # operating | distressed | closed
+    formed_day: int = 0
+    corporation_id: str = ""
+    distress_days: int = 0
+    # Utility fields (only for utility/waste companies).
+    staff: float = 0.0
+    staff_lab: float = 0.0
+    staff_skilled: float = 0.0
+    capacity: float = 0.0
+    delivered_total: float = 0.0
+    demand_total: float = 0.0
+    negative_days: int = 0
+    # COMPANY BUDGET PLAN (daily, documented in the module
+    # docstring): planned revenue, wages, maintenance, tax, and
+    # investment for a typical day, set from current capacity /
+    # workforce in _merge_day.  Companies.md reports actual daily
+    # averages against this plan, with variance.  Household/family
+    # budgets and full government budget planning are NEXT-
+    # milestone work (with families/dynasties) and are NOT built
+    # here; company budgets are built so they do not contradict
+    # them (a company budget is a plan for the company's own cash,
+    # not a household or government budget).
+    budget_revenue_day: float = 0.0
+    budget_wages_day: float = 0.0
+    budget_maintenance_day: float = 0.0
+    budget_tax_day: float = 0.0
+    budget_investment_day: float = 0.0
+    # Legal form (US-law distinction): "standalone" is the generic
+    # business entity (including unincorporated / LLC-like
+    # entities); a company in a corporation is incorporated via
+    # that corporation.  Standalone companies must incorporate
+    # before listing (see _incorporate_company).
+    legal_form: str = "standalone"
+
+
+@dataclass
+class Corporation:
+    """A corporation under the US-law distinction (see module
+    docstring): an incorporated, legally separate entity, owned
+    by shareholders, with limited liability, board management,
+    and perpetual existence.  A standalone Company is the generic
+    business entity (including unincorporated / LLC-like entities,
+    documented as such); a Corporation is the incorporated form,
+    and corporations are the normal listing entities on the
+    exchange -- a standalone company must incorporate before it
+    can list (no exception is used in this build).
+    - limited_liability: a member company's court liabilities are
+      paid from that company's cash plus corporation cash, never
+      from another member's cash, and never beyond the
+      corporation's own cash (no unlimited parent bailout).
+    - perpetual: the corporation does NOT automatically close when
+      a member company closes; it persists with its cash and can
+      acquire new members.  No dissolution mechanism is built in
+      this run, so corporations persist to the end of the run.
+    - board: the managing board, recorded as the founding member
+      company names (board management at corporation level: cash
+      moves, listings, and dividends for a corporation listing are
+      decided at corporation level, not by individual members).
+    """
+    entity_id: str
+    name: str
+    town: str
+    sector: str
+    member_ids: List[str] = field(default_factory=list)
+    cash: float = 0.0
+    cash_start: float = 0.0
+    fines_paid: float = 0.0  # court liabilities paid from corp cash
+    transfers_total: float = 0.0
+    formed_day: int = 0
+    board: List[str] = field(default_factory=list)
+    incorporated_day: int = 0
+    limited_liability: bool = True
+    perpetual: bool = True
+    # Budget plan (daily, see Company budget fields): sum of
+    # member companies' daily budget plans, recomputed in
+    # _merge_day.
+    budget_revenue_day: float = 0.0
+    budget_wages_day: float = 0.0
+    budget_maintenance_day: float = 0.0
+    budget_tax_day: float = 0.0
+    budget_investment_day: float = 0.0
+
+
+@dataclass
+class Utility:
+    """A municipal utility company, tracked alongside its Company.
+
+    Ownership defaults to public-leaning: town government-owned
+    or government-chartered (town government funds the premises,
+    the utility operates as a public service company).  A
+    government policy change via faction influence (NOT voting)
+    can convert it to private operation (see
+    _step_privatisation): billing price rises 20% (private
+    markup) and the utility is then reported as private.
+    Corruption as a mechanism is NOT modelled in this build --
+    the privatisation trigger is faction influence + low town
+    trust as a policy-pressure factor, explicitly NOT a corruption
+    model; a full corruption model is next-milestone work.
+    """
+    company_id: str
+    kind: str  # water | sewage | garbage
+    town: str
+    status: str = "building"  # building | operating | closed
+    proto_day: int = 0
+    premises_days_remaining: int = 3
+    formed_day: Optional[int] = None
+    delivered_today: float = 0.0
+    demand_today: float = 0.0
+    shortfall_today: float = 0.0
+    billed_total: float = 0.0
+    ownership: str = "public"  # public | private
+    privatised_day: Optional[int] = None
+    price_multiplier: float = 1.0
+
+
+@dataclass
+class WasteHauler:
+    company_id: str
+    town: str
+    status: str = "building"  # building | operating | closed
+    premises_days_remaining: int = 3
+    formed_day: Optional[int] = None
+    hauled_total: float = 0.0
+    hauled_today: float = 0.0
+    revenue_total: float = 0.0
+
+
+# ---------------------------------------------------------------- registry
+
+class CompanyRegistry:
+    """The unified company registry, also the courts payment hook.
+
+    CourtsWorld.company_registry points here.  company_for_party()
+    is what courts._account uses; court_payments_today /
+    court_unpaid_today / court_to_untracked_today are filled by
+    courts._pay and read (then cleared) by CompaniesWorld each day.
+    """
+
+    def __init__(self) -> None:
+        self.companies: Dict[str, Company] = {}
+        self.corporations: Dict[str, Corporation] = {}
+        self.by_name: Dict[str, str] = {}
+        self.by_source: Dict[str, str] = {}
+        self.court_payments_today: List[Tuple[str, float, str]] = []
+        self.court_unpaid_today: List[Tuple[str, float, str]] = []
+        self.court_to_untracked_today: List[Tuple[str, float, str]] = []
+        self._counter = 0
+
+    def _next_id(self, prefix: str) -> str:
+        self._counter += 1
+        return f"{prefix}_{self._counter:04d}"
+
+    def add(self, comp: Company) -> Company:
+        self.companies[comp.entity_id] = comp
+        self.by_name[comp.name] = comp.entity_id
+        if comp.source_id:
+            self.by_source[comp.source_id] = comp.entity_id
+        return comp
+
+    def company_for_party(self, party: str) -> Optional[Company]:
+        """Company for a court party name, or None.
+
+        Exact company name, or "Manager -- <company name>" (the
+        white-collar defendant form).  Service-business and
+        operation names are company names in this layer, because
+        every operating enterprise gets a Company of the same name.
+        """
+        cid = self.by_name.get(party)
+        if cid is not None:
+            return self.companies.get(cid)
+        if party.startswith("Manager — "):
+            cid = self.by_name.get(party[len("Manager — "):])
+            if cid is not None:
+                return self.companies.get(cid)
+        return None
+
+    def company_for_source(self, source_id: str) -> Optional[Company]:
+        cid = self.by_source.get(source_id)
+        return self.companies.get(cid) if cid else None
+
+
+# ---------------------------------------------------------------- world
+
+class CompaniesWorld:
+    """CourtsWorld plus companies, bracket taxes, utilities, junk."""
+
+    def __init__(self, seed: int = 20261024):
+        self.seed = seed
+        self.day = 0
+        self.base = CourtsWorld(seed=seed)
+        self.base.company_registry = CompanyRegistry()  # type: ignore[attr-defined]
+        self.registry = self.base.company_registry
+        self.rng = random.Random(seed + 23)
+        # Backwards-compatible passthroughs for the backbone.
+        self.cw = self.base.cw
+        self.svc = self.base.svc
+        self.gov = self.base.gov
+        self.inst = self.base.inst
+        self.trades = self.base.trades
+        # Taxes.
+        self.tax_by_bracket: Dict[str, float] = {
+            "corporate_flat_21pct": 0.0,
+            "personal_low": 0.0, "personal_medium": 0.0,
+            "personal_high": 0.0, "personal_elite": 0.0}
+        self.tax_by_level: Dict[str, float] = {
+            "country": 0.0, "state": 0.0, "county": 0.0, "town": 0.0}
+        self.tax_events: List[str] = []
+        # Utilities.
+        self.utilities: List[Utility] = []
+        self.utility_proto_days: Dict[Tuple[str, str], int] = {}
+        self.utility_grievance: Dict[str, float] = {t: 0.0 for t in TOWNS}
+        self.water_factor_by_town: Dict[str, float] = {t: 1.0 for t in TOWNS}
+        # Waste hauling, GENERALISED (see module docstring): ANY
+        # by-product waste stream creates hauling demand through
+        # the same mechanism.  Streams modelled here:
+        #   construction -- refuse generated by building sites
+        #   demolition -- debris generated by enterprise closures
+        #   industrial -- by-products of operating enterprises
+        #   household_overflow -- household waste the municipal
+        #     garbage utility did not collect (its shortfall)
+        # Construction/demolition refuse was Dennis's example;
+        # it is one stream among these, not a special category,
+        # and the hauler is a generic waste hauler, not a
+        # "junk" type.  Municipal garbage collection itself
+        # remains a separate public utility (see _step_utilities);
+        # only its uncollected overflow enters hauling demand.
+        self.site_refuse: Dict[str, float] = {}  # site id -> units
+        self.town_site_pool: Dict[str, float] = {t: 0.0 for t in TOWNS}  # construction refuse from opened sites
+        self.town_demolition_refuse: Dict[str, float] = {t: 0.0 for t in TOWNS}
+        self.town_industrial_waste: Dict[str, float] = {t: 0.0 for t in TOWNS}
+        self.town_household_overflow: Dict[str, float] = {t: 0.0 for t in TOWNS}
+        self.town_disposal: Dict[str, float] = {t: 0.0 for t in TOWNS}
+        self.waste_haulers: List[WasteHauler] = []
+        self.refuse_generated_total: float = 0.0
+        self.refuse_hauled_total: float = 0.0
+        self.waste_generated_by_stream: Dict[str, float] = {
+            "construction": 0.0, "demolition": 0.0,
+            "industrial": 0.0, "household_overflow": 0.0}
+        self.waste_hauled_by_stream: Dict[str, float] = {
+            "construction": 0.0, "demolition": 0.0,
+            "industrial": 0.0, "household_overflow": 0.0}
+        self.refuse_stalled_sites: List[str] = []  # site ids stalled by refuse
+        self.events: List[str] = []
+        self.court_paid_from_company_total: float = 0.0
+        self.court_unpaid_total: float = 0.0
+        self.court_to_untracked_total: float = 0.0
+        self.capital_court_payments_total: float = 0.0  # always 0 with registry
+        self.investment_transfers_total: float = 0.0
+        self.mine_subsidies_total: float = 0.0
+        self.corporation_formed_days: List[int] = []
+        self._site_materials_snapshot: Dict[str, float] = {}
+        self._site_town_snapshot: Dict[str, str] = {}
+        self._op_capacity_snapshot: Dict[str, Tuple[float, str]] = {}
+        self._recorded_closures: set = set()
+        self._op_ids_snapshot: set = set()
+        self._biz_cash_snapshot: Dict[str, float] = {}
+        self._biz_cost_snapshot: Dict[str, float] = {}
+        self._biz_rev_snapshot: Dict[str, float] = {}
+        self._op_cash_snapshot: Dict[str, float] = {}
+        self._lantern_cash_snapshot: Dict[str, float] = {}
+        self._corp_merges_today: int = 0
+
+    # -- passthroughs -------------------------------------------------
+    @property
+    def courts(self):
+        return self.base.courts
+
+    @property
+    def disputes(self):
+        return self.base.disputes
+
+    def operating_companies(self) -> List[Company]:
+        return [c for c in self.registry.companies.values()
+                if c.status in ("operating", "distressed")]
+
+    # -- snapshots before the backbone step ---------------------------
+    def _snapshot(self) -> None:
+        cw = self.cw
+        self._site_materials_snapshot = {
+            sid: sum(s.materials_delivered.values())
+            for sid, s in cw.sites.items()}
+        self._site_town_snapshot = {sid: s.town for sid, s in cw.sites.items()}
+        self._op_ids_snapshot = set(cw.operations.keys())
+        self._biz_cash_snapshot = {b.entity_id: b.cash
+                                   for b in self.svc.businesses}
+        self._biz_cost_snapshot = {b.entity_id: b.cost_total
+                                   for b in self.svc.businesses}
+        self._biz_rev_snapshot = {b.entity_id: b.revenue_total
+                                  for b in self.svc.businesses}
+        self._op_cash_snapshot = {oid: op.cash
+                                  for oid, op in cw.operations.items()}
+        # Lantern companies live in the unified world's lantern
+        # supply-chain world (uw.lantern.companies), if present.
+        lan = getattr(self.base.uw, "lantern", None)
+        companies = getattr(lan, "companies", {}) if lan is not None else {}
+        if isinstance(companies, dict):
+            self._lantern_cash_snapshot = {
+                cid: getattr(c, "cash", 0.0) for cid, c in companies.items()}
+        else:
+            self._lantern_cash_snapshot = {}
+
+    def _sync_companies_from_backbone(self) -> None:
+        """Create a Company for every new operating enterprise.
+
+        Construction operations, service businesses, and grid
+        generator/distributor operations are created here with the
+        SAME name as the backbone entity, so court party names map
+        to them.  Lantern node companies are created lazily from
+        the unified world's node dict when it is available; if the
+        unified world exposes no nodes, lantern companies are
+        simply absent and that is reported, not invented.
+        """
+        cw = self.cw
+        for op in cw.operations.values():
+            if self.registry.company_for_source(op.entity_id) is not None:
+                continue
+            kind = ("generator" if op.kind == "generator" else
+                    "distributor" if op.kind == "distributor" else
+                    "construction")
+            comp = Company(
+                entity_id=self.registry._next_id("company"),
+                name=op.name, town=op.town, kind=kind,
+                source_id=op.entity_id, sector=op.sector,
+                cash=op.cash if kind in ("generator", "distributor") else 0.0,
+                workforce=op.workforce, formed_day=self.day)
+            comp.cash_start = comp.cash
+            self.registry.add(comp)
+        for biz in self.svc.businesses:
+            if biz.status != "operating":
+                continue
+            if self.registry.company_for_source(biz.entity_id) is not None:
+                continue
+            # Cash starts at 0, NOT biz.cash: _merge_day adds
+            # today's revenue minus wages (net of the reversed flat
+            # tax) to company cash, so starting at biz.cash would
+            # double-count the opening day's net.
+            comp = Company(
+                entity_id=self.registry._next_id("company"),
+                name=biz.name, town=biz.town, kind="service",
+                source_id=biz.entity_id, sector=biz.need,
+                cash=0.0, workforce=biz.staff, formed_day=self.day)
+            comp.cash_start = comp.cash
+            self.registry.add(comp)
+        # Lantern companies: only if the unified world exposes
+        # them (uw.lantern.companies).  Town is derived from the
+        # company name where it names a town, else "" (documented:
+        # lantern companies predate town attribution in the
+        # supply-chain layer); workforce is the sum of required
+        # workers over that company's nodes.
+        lan = getattr(self.base.uw, "lantern", None)
+        companies = getattr(lan, "companies", {}) if lan is not None else {}
+        nodes = getattr(lan, "nodes", {}) if lan is not None else {}
+        if isinstance(companies, dict):
+            for cid, lco in companies.items():
+                if self.registry.company_for_source(str(cid)) is not None:
+                    continue
+                name = getattr(lco, "name", str(cid))
+                town = next((t for t in TOWNS if t in name), "")
+                wf = 0.0
+                if isinstance(nodes, dict):
+                    wf = sum(getattr(n, "required_workers", 0.0)
+                             for n in nodes.values()
+                             if getattr(n, "company_id", "") == cid)
+                comp = Company(
+                    entity_id=self.registry._next_id("company"),
+                    name=name, town=town, kind="lantern",
+                    source_id=str(cid), sector="lantern",
+                    cash=getattr(lco, "cash", 0.0),
+                    workforce=wf, formed_day=self.day)
+                comp.cash_start = comp.cash
+                self.registry.add(comp)
+
+    # -- taxes ----------------------------------------------------------
+    def _gov_ids_for_town(self, town: str) -> Dict[str, str]:
+        return {"country": "country_valdris",
+                "state": "state_central_province",
+                "county": TOWN_COUNTY[town],
+                "town": f"town_{town.lower()}"}
+
+    def _pay_tax_to_governments(self, town: str, amount: float,
+                                bracket_key: Optional[str] = None,
+                                tier_key: Optional[str] = None) -> None:
+        """Split a tax payment to governments in the 5/3/2/1 ratio."""
+        if amount <= 0:
+            return
+        ids = self._gov_ids_for_town(town)
+        for level, share in GOV_SPLIT.items():
+            gid = ids[level]
+            gov = self.gov.governments.get(gid)
+            if gov is not None:
+                gov.add_revenue(amount * share)
+            self.tax_by_level[level] += amount * share
+        if bracket_key:
+            self.tax_by_bracket[bracket_key] += amount
+        if tier_key:
+            self.tax_by_bracket[tier_key] += amount
+
+    def _reverse_flat_tax(self, town: str, amount: float) -> None:
+        """Reverse the backbone's flat 11% for one company: money
+        back to investment capital, revenue out of treasuries."""
+        if amount <= 0:
+            return
+        ids = self._gov_ids_for_town(town)
+        # Flat split was country 5%, state 3%, county 2%, town 1%.
+        for level, pct in (("country", 0.05), ("state", 0.03),
+                           ("county", 0.02), ("town", 0.01)):
+            gov = self.gov.governments.get(ids[level])
+            if gov is not None:
+                gov.add_revenue(-amount * pct)
+        self.cw.capital += amount
+
+    def _tier_counts(self, town: str) -> Dict[str, float]:
+        """Class-tier counts for a town, from the trades layer."""
+        try:
+            tiers = self.trades.class_tiers(town)  # type: ignore[attr-defined]
+        except Exception:
+            tiers = {}
+        if isinstance(tiers, dict) and tiers:
+            out = {}
+            for k, v in tiers.items():
+                if isinstance(v, dict):
+                    out[k] = float(v.get("count", v.get("size", 0.0)))
+                else:
+                    out[k] = float(v)
+            return out
+        # Fallback tier mix (documented): 70% low / 29% medium /
+        # under 1% high/elite, matching the courts-run class shape.
+        pop = TOWN_POPULATION[town]
+        return {"low": pop * 0.70, "medium": pop * 0.29,
+                "high": pop * 0.009, "elite": pop * 0.001}
+
+    def _levy_taxes(self, comp: Company, profit_day: float,
+                    wage_bill_day: float, flat_tax_day: float) -> None:
+        """Bracket profit tax + personal withholding for one company.
+
+        flat_tax_day is the flat tax the backbone already took for
+        this company today (construction margins / service revenue);
+        it is reversed first, so the company never pays twice.
+        Lantern/generator/distributor companies have flat_tax_day 0
+        in the backbone and are taxed on their cash-flow profit
+        through the same brackets (their profit_day is their
+        source-cash delta, which is already net of wages).
+        """
+        if flat_tax_day:
+            self._reverse_flat_tax(comp.town, flat_tax_day)
+        # Corporate tax: flat 21% on cumulative profit, levied
+        # incrementally (due minus already paid), capped at cash.
+        if profit_day != 0:
+            comp.profit_total += profit_day
+        due = corporate_tax(comp.profit_total)
+        tax_today = due - comp.tax_paid_total
+        if tax_today > 0:
+            # Tax is capped at available cash: a company with no
+            # cash pays what it has, and the remainder stays due
+            # (tax_paid_total only advances by what was paid), so
+            # tax alone never drives a company into bankruptcy.
+            tax_today = min(tax_today, max(0.0, comp.cash))
+            comp.cash -= tax_today
+            comp.taxes_total += tax_today
+            comp.tax_paid_total += tax_today
+            self._pay_tax_to_governments(comp.town, tax_today,
+                                         bracket_key="corporate_flat_21pct")
+            self.tax_events.append(
+                f"day {self.day}: {comp.name} corporate tax ${tax_today:,.2f} "
+                f"(cumulative profit ${comp.profit_total:,.2f}, flat 21%)")
+        # Personal withholding: graduated brackets on tier income.
+        # Workforce = wage bill / $2 (backbone wage), split by
+        # the town's tier mix; each tier's workers pay that tier's
+        # daily tax per worker.  Capped at available cash.
+        if wage_bill_day > 0:
+            tiers = self._tier_counts(comp.town)
+            total = sum(tiers.values()) or 1.0
+            workforce = wage_bill_day / WAGE_PER_DAY if WAGE_PER_DAY else 0.0
+            for tier in PERSONAL_INCOME_BY_TIER:
+                share = tiers.get(tier, 0.0) / total
+                amt = workforce * share * personal_daily_tax_per_worker(tier)
+                amt = min(amt, max(0.0, comp.cash))
+                if amt > 0:
+                    comp.cash -= amt
+                    comp.taxes_total += amt
+                    self._pay_tax_to_governments(
+                        comp.town, amt, tier_key=f"personal_{tier}")
+
+    # -- investment capital ---------------------------------------------
+    def _investment_transfers(self) -> None:
+        """Companies reinvest profit into investment capital.
+
+        Rule: an operating company with cash above $500 transfers
+        10% of the excess into investment capital, at most once
+        per company per week (tracked by a 7-day cadence on the
+        company id hash -- deterministic, no scripted company).
+        This is the documented channel that moves money from
+        operating cash into investment capital; bank-loan and
+        share-issuance channels exist in the exchange layer and
+        are reported there when they fire.
+        """
+        for comp in self.operating_companies():
+            # Lantern companies are excluded: their $500,000
+            # starting balances are pre-existing supply-chain
+            # working capital, not operating profit earned in
+            # this layer.  Reinvesting them would flood
+            # investment capital with money that was never
+            # construction investment (an early version did
+            # exactly that: capital $2.17M, mostly lantern
+            # starting balances).
+            if comp.kind == "lantern":
+                continue
+            if comp.cash <= 500.0:
+                continue
+            if (self.day + hash(comp.entity_id) % 7) % 7 != 0:
+                continue
+            amt = 0.10 * (comp.cash - 500.0)
+            if amt <= 0:
+                continue
+            comp.cash -= amt
+            self.cw.capital += amt
+            self.investment_transfers_total += amt
+            self.events.append(
+                f"day {self.day}: {comp.name} reinvested ${amt:,.2f} "
+                f"of operating cash into investment capital")
+
+    # -- corporations -----------------------------------------------------
+    def _try_form_corporations(self) -> None:
+        """Emergent corporation formation (no preset list).
+
+        Rule: two operating companies in the SAME town and SAME
+        sector, each with cash >= $500 and combined workforce
+        >= 25, merge into a corporation named from town + sector
+        + founding enterprise.  At most one corporation per day
+        (deterministic order: town, then sector, then name), so
+        formation is organic but bounded.  The corporation's own
+        cash is funded by a documented member transfer: 10% of
+        each member's cash above $500.
+        """
+        if self._corp_merges_today >= 1:
+            return
+        by_key: Dict[Tuple[str, str], List[Company]] = {}
+        for comp in self.operating_companies():
+            if comp.corporation_id or comp.kind in ("utility_water",
+                                                    "utility_sewage",
+                                                    "utility_garbage",
+                                                    "waste_hauling",
+                                                    "lantern"):
+                # Lantern companies are excluded: they are a
+                # pre-existing integrated supply chain, not
+                # independent enterprises seeking a merger; letting
+                # them merge on day 1 (their $500,000 starting
+                # balances meet every threshold instantly) would
+                # make "emergent" corporation formation trivial.
+                continue
+            by_key.setdefault((comp.town, comp.sector), []).append(comp)
+        for (town, sector), members in sorted(by_key.items()):
+            ready = [c for c in members if c.cash >= 500.0]
+            if len(ready) < 2:
+                continue
+            ready.sort(key=lambda c: c.name)
+            a, b = ready[0], ready[1]
+            if a.workforce + b.workforce < 25:
+                continue
+            founder = a.name
+            corp = Corporation(
+                entity_id=self.registry._next_id("corp"),
+                name=f"{town} {sector} Corporation — {founder}",
+                town=town, sector=sector,
+                member_ids=[a.entity_id, b.entity_id],
+                formed_day=self.day)
+            for m in (a, b):
+                contrib = 0.10 * max(0.0, m.cash - 500.0)
+                m.cash -= contrib
+                corp.cash += contrib
+                corp.transfers_total += contrib
+                m.corporation_id = corp.entity_id
+            corp.cash_start = corp.cash
+            self.registry.corporations[corp.entity_id] = corp
+            self.corporation_formed_days.append(self.day)
+            self._corp_merges_today = 1
+            self.events.append(
+                f"day {self.day}: corporation formed: {corp.name} "
+                f"from {a.name} + {b.name} (cash ${corp.cash:,.2f})")
+            return
+
+    def _corp_cash_moves(self) -> None:
+        """Corporations move cash between member companies.
+
+        Rule: if a member is distressed (cash < 0) and the
+        corporation has cash, the corporation covers up to its
+        cash to bring the member to $0; if a member has cash
+        above $2,000 it contributes 5% of the excess to the
+        corporation.  No unlimited bailout: moves are capped at
+        the corporation's (or member's) actual cash.
+        """
+        for corp in self.registry.corporations.values():
+            for mid in list(corp.member_ids):
+                m = self.registry.companies.get(mid)
+                if m is None or m.status == "closed":
+                    continue
+                if m.cash < 0 and corp.cash > 0:
+                    amt = min(-m.cash, corp.cash)
+                    corp.cash -= amt
+                    m.cash += amt
+                    corp.transfers_total += amt
+                    self.events.append(
+                        f"day {self.day}: {corp.name} covered "
+                        f"${amt:,.2f} of {m.name}'s shortfall")
+                elif m.cash > 2000.0:
+                    amt = 0.05 * (m.cash - 2000.0)
+                    m.cash -= amt
+                    corp.cash += amt
+                    corp.transfers_total += amt
+
+    # -- daily merge after the backbone step ------------------------------
+    def _merge_day(self) -> None:
+        """Sweep today's backbone flows into company cash, levy
+        bracket taxes, and record court payments.
+
+        Court payments were already deducted from company cash by
+        the courts hook during the backbone step; they are NOT
+        re-deducted here.  This method adds only the day's
+        operating flows (margins, service revenue/wages, grid
+        cash deltas, lantern cash deltas) and the tax adjustments.
+        """
+        cw = self.cw
+        # Court payments recorded by the hook this day.
+        for cid, paid, _town in self.registry.court_payments_today:
+            self.court_paid_from_company_total += paid
+        for _party, amt, _town in self.registry.court_unpaid_today:
+            self.court_unpaid_total += amt
+        for _party, paid, _town in self.registry.court_to_untracked_today:
+            self.court_to_untracked_total += paid
+        self.registry.court_payments_today.clear()
+        self.registry.court_unpaid_today.clear()
+        self.registry.court_to_untracked_today.clear()
+
+        # Construction + grid companies: margin / cash delta.
+        for op in list(cw.operations.values()):
+            comp = self.registry.company_for_source(op.entity_id)
+            if comp is None:
+                continue
+            comp.workforce = op.workforce
+            if op.kind in ("generator", "distributor"):
+                delta = op.cash - self._op_cash_snapshot.get(op.entity_id, op.cash)
+                # op.cash already includes wholesale/retail flows;
+                # wages/maintenance for grid ops are inside the
+                # backbone's grid cash handling, so delta IS profit.
+                comp.cash += delta
+                comp.revenue_total += max(0.0, delta)
+                self._levy_taxes(comp, delta, 0.0, 0.0)
+            else:
+                margin = op.capacity * op.margin
+                wage_bill = op.workforce * WAGE_PER_DAY
+                comp.wages_total += wage_bill
+                # INVESTMENT-CAPITAL SEPARATION: the backbone
+                # already added this margin to construction capital
+                # (ConstructionWorld.step: capital += earned).  The
+                # margin belongs to the operating company, not to
+                # investment capital, so it is subtracted from
+                # capital here at the same time it is paid to the
+                # company.  Without this subtraction, capital is
+                # double-counted (it keeps the margin AND the
+                # company receives it) and balloons -- an early
+                # version of this layer did exactly that.
+                self.cw.capital -= margin
+                if op.kind == "mine" and margin < 0:
+                    # Mines are cost centres by backbone design
+                    # (construction.py: "their value is in enabling
+                    # downstream production; the shared capital pool
+                    # absorbs the deficit").  The deficit is
+                    # therefore a documented investment-capital
+                    # subsidy, not company insolvency: investment
+                    # capital pays the shortfall, the mine's cash
+                    # stays at 0, and downstream profits reinvest
+                    # into capital to fund it (see
+                    # _investment_transfers).  Without this, every
+                    # mine bankrupts in days and the material chain
+                    # collapses -- which is exactly what an early
+                    # version of this layer did.
+                    subsidy = min(-margin, max(0.0, self.cw.capital))
+                    self.cw.capital -= subsidy
+                    self.mine_subsidies_total += subsidy
+                    comp.cash += margin + subsidy
+                    comp.revenue_total += max(0.0, margin + subsidy)
+                    self._levy_taxes(comp, margin + subsidy, wage_bill,
+                                     margin * 0.11)
+                else:
+                    comp.cash += margin
+                    comp.revenue_total += margin
+                    flat = margin * 0.11
+                    self._levy_taxes(comp, margin, wage_bill, flat)
+        # Service companies.
+        from vespera.services import SERVICE_NEEDS as _NEEDS
+        for biz in self.svc.businesses:
+            comp = self.registry.company_for_source(biz.entity_id)
+            if comp is None:
+                continue
+            if biz.status != "operating":
+                comp.status = "closed" if biz.status == "closed" else comp.status
+                continue
+            # Public service businesses (libraries) are
+            # government-funded: their cost is paid by the town
+            # government in the backbone, their cash never moves,
+            # they pay no profit tax, and they are exempt from
+            # bankruptcy (they close only via the backbone's
+            # low-days rule).  Treating their government cost as
+            # a company wage bill would bankrupt every library.
+            if _NEEDS[biz.need].funding == "public":
+                comp.workforce = biz.staff
+                continue
+            comp.workforce = biz.staff
+            rev_day = biz.revenue_total - self._biz_rev_snapshot.get(biz.entity_id, 0.0)
+            cost_day = biz.cost_total - self._biz_cost_snapshot.get(biz.entity_id, 0.0)
+            flat_day = rev_day * 0.11
+            wage_day = max(0.0, cost_day - flat_day)
+            # biz.cash already moved by revenue - wages - flat tax,
+            # but company cash is separate: it receives revenue
+            # minus wages (the flat tax is reversed out of
+            # government revenue in _levy_taxes, not paid again).
+            # Net: company cash += revenue - wages - bracket - personal.
+            comp.cash += rev_day - wage_day
+            comp.revenue_total += rev_day
+            comp.wages_total += wage_day
+            profit_day = rev_day - wage_day
+            self._levy_taxes(comp, profit_day, wage_day, flat_day)
+        # Lantern companies: cash delta is their operating flow.
+        # They are NOT bracket-taxed in this build (their cash
+        # model predates the tax layer and includes large starting
+        # balances); this limitation is stated in the run summary.
+        lan = getattr(self.base.uw, "lantern", None)
+        companies = getattr(lan, "companies", {}) if lan is not None else {}
+        if isinstance(companies, dict):
+            for cid, lco in companies.items():
+                comp = self.registry.company_for_source(str(cid))
+                if comp is None:
+                    continue
+                delta = getattr(lco, "cash", 0.0) - self._lantern_cash_snapshot.get(str(cid), 0.0)
+                comp.cash += delta
+                comp.revenue_total += max(0.0, delta)
+
+        # Corporation cover BEFORE distress: a member with a
+        # corporation that has cash is rescued by the corporation
+        # first, and only bankrupts if the corporation cannot cover
+        # it either.  (Running this after distress would bankrupt
+        # members that their own corporation could have saved.)
+        self._corp_cash_moves()
+        # Distress / bankruptcy (proved in tests; may fire in run).
+        # Grid generator/distributor companies are exempt from
+        # bankruptcy: their cash is backbone grid cash, and the
+        # backbone already has a maintenance fallback for them;
+        # closing a distributor would break the grid, not fix it.
+        for comp in self.operating_companies():
+            if comp.kind in ("generator", "distributor"):
+                continue
+            if comp.cash < 0:
+                comp.distress_days += 1
+                if comp.distress_days == 1:
+                    comp.status = "distressed"
+                    self.events.append(
+                        f"day {self.day}: {comp.name} in distress "
+                        f"(cash ${comp.cash:,.2f})")
+            else:
+                comp.distress_days = 0
+                if comp.status == "distressed":
+                    comp.status = "operating"
+            if comp.distress_days >= DISTRESS_GRACE_DAYS:
+                self._bankrupt(comp, f"insolvent for {DISTRESS_GRACE_DAYS} days")
+
+        self._try_form_corporations()
+        self._investment_transfers()
+        # Bankruptcies in this merge closed backbone operations
+        # after the pre-merge closure record: record their
+        # demolition debris now (deduplicated by _record_closures).
+        self._record_closures()
+
+    def _bankrupt(self, comp: Company, reason: str) -> None:
+        """Close a company: workers displaced (not deleted),
+        shareholders lose remaining value (logged by the
+        exchange layer, which delists it), listing removed there.
+        """
+        comp.status = "closed"
+        # Close the underlying backbone entity too, so it stops
+        # generating margins/revenue and its workers are displaced
+        # by the backbone's own closure machinery (not deleted).
+        if comp.kind in ("construction", "generator", "distributor"):
+            op = self.cw.operations.get(comp.source_id)
+            if op is not None:
+                self.cw._close_operation(op, "bankruptcy: company insolvent")
+        elif comp.kind == "service":
+            biz = next((b for b in self.svc.businesses
+                        if b.entity_id == comp.source_id), None)
+            if biz is not None and biz.status == "operating":
+                self.svc._close_business(biz, "bankruptcy: company insolvent")
+        led = self.cw.ledgers.get(comp.town)
+        if led is not None and comp.kind == "service":
+            led.employed_lab = max(0.0, led.employed_lab - comp.staff_lab)
+            led.employed_skilled = max(0.0, led.employed_skilled - comp.staff_skilled)
+        self.events.append(
+            f"day {self.day}: BANKRUPTCY: {comp.name} ({comp.town}) "
+            f"closed: {reason}; workforce {comp.workforce:.0f} displaced, "
+            f"not deleted; remaining cash ${comp.cash:,.2f} written off")
+        # Exchange delisting is handled by the exchange layer's
+        # own bankruptcy hook (it reads company status each day).
+
+    # -- utilities ----------------------------------------------------------
+    def _utility_specs(self) -> Dict[str, dict]:
+        return {
+            "water": {"per_capita": 0.01, "per_enterprise": 1.0,
+                      "rate": 30.0, "price": 0.50, "staff": 5},
+            "sewage": {"per_capita": 0.008, "per_enterprise": 0.5,
+                       "rate": 20.0, "price": 0.40, "staff": 5},
+            "garbage": {"per_capita": 0.005, "per_enterprise": 0.3,
+                        "rate": 15.0, "price": 0.50, "staff": 5},
+        }
+
+    def _utility_demand(self, kind: str, town: str) -> float:
+        spec = self._utility_specs()[kind]
+        ops = sum(1 for e in self.cw.operations.values() if e.town == town)
+        return TOWN_POPULATION[town] * spec["per_capita"] + ops * spec["per_enterprise"]
+
+    def _step_utilities(self) -> None:
+        specs = self._utility_specs()
+        for town in TOWNS:
+            ops_here = sum(1 for e in self.cw.operations.values() if e.town == town)
+            for kind, spec in specs.items():
+                util = next((u for u in self.utilities
+                             if u.town == town and u.kind == kind), None)
+                # A closed utility is removed so a replacement can
+                # form organically (same proto + premises rules);
+                # otherwise a town that lost its garbage utility
+                # could never get another one.
+                if util is not None and util.status == "closed":
+                    self.utilities.remove(util)
+                    self.utility_proto_days[(town, kind)] = 0
+                    util = None
+                if util is None:
+                    if ops_here >= 5:
+                        key = (town, kind)
+                        self.utility_proto_days[key] = self.utility_proto_days.get(key, 0) + 1
+                        if self.utility_proto_days[key] >= 3:
+                            # Municipal public works: premises paid
+                            # by the town government, staff from
+                            # the town labour pool.
+                            gov = self.gov.governments.get(f"town_{town.lower()}")
+                            comp = Company(
+                                entity_id=self.registry._next_id("company"),
+                                name=f"{town} {kind.title()} Utility",
+                                town=town, kind=f"utility_{kind}",
+                                sector="utilities", formed_day=self.day)
+                            self.registry.add(comp)
+                            util = Utility(company_id=comp.entity_id, kind=kind,
+                                           town=town, status="building",
+                                           proto_day=self.day)
+                            self.utilities.append(util)
+                            self.events.append(
+                                f"day {self.day}: {kind} utility premises "
+                                f"building in {town} (public works, "
+                                f"town government funded)")
+                    continue
+                if util.status == "building":
+                    gov = self.gov.governments.get(f"town_{town.lower()}")
+                    if gov is not None:
+                        gov.add_spending(200.0 / 3.0)
+                    for mat, amt in (("lumber", 2.0), ("metal", 1.0),
+                                     ("housing_material", 2.0)):
+                        self.cw.materials_stock[mat] = max(
+                            0.0, self.cw.materials_stock.get(mat, 0.0) - amt)
+                    util.premises_days_remaining -= 1
+                    if util.premises_days_remaining <= 0:
+                        comp = self.registry.companies[util.company_id]
+                        lab, sk = self.svc._hire_staff(town, spec["staff"], 0.30)
+                        comp.staff_lab, comp.staff_skilled = lab, sk
+                        comp.staff = lab + sk
+                        comp.workforce = comp.staff
+                        comp.capacity = comp.staff * spec["rate"]
+                        util.status = "operating" if comp.staff > 0 else "closed"
+                        util.formed_day = self.day
+                        self.events.append(
+                            f"day {self.day}: {kind} utility operating in "
+                            f"{town}: staff {comp.staff:.0f}, capacity "
+                            f"{comp.capacity:.0f} units/day")
+                    continue
+                if util.status != "operating":
+                    continue
+                comp = self.registry.companies[util.company_id]
+                demand = self._utility_demand(kind, town)
+                delivered = min(comp.capacity, demand)
+                shortfall = max(0.0, demand - delivered)
+                price = spec["price"]
+                revenue = delivered * price
+                wages = comp.staff * WAGE_PER_DAY
+                maintenance = 5.0
+                comp.cash += revenue - wages - maintenance
+                comp.revenue_total += revenue
+                comp.wages_total += wages
+                # Municipal utilities pay bracket profit tax like
+                # other companies (maintenance is a cost, so
+                # profit = revenue - wages - maintenance).
+                self._levy_taxes(comp, revenue - wages - maintenance,
+                                 wages, 0.0)
+                comp.delivered_total += delivered
+                comp.demand_total += demand
+                util.delivered_today = delivered
+                util.demand_today = demand
+                util.shortfall_today = shortfall
+                util.billed_total += revenue
+                # Shortfall effects (documented, next-day hooks).
+                share = (shortfall / demand) if demand > 0 else 0.0
+                if kind == "water":
+                    self.water_factor_by_town[town] = 0.5 + 0.5 * (delivered / demand) if demand > 0 else 1.0
+                if kind == "sewage":
+                    self.svc.health_demand_multiplier = getattr(
+                        self.svc, "health_demand_multiplier", {})
+                    self.svc.health_demand_multiplier[town] = 1.0 + 0.5 * share
+                    self.utility_grievance[town] += share * 0.02
+                if kind == "garbage":
+                    self.utility_grievance[town] += share * 0.02
+                    # GENERALISED HAULING: uncollected household
+                    # waste does not vanish -- it becomes hauling
+                    # demand (household_overflow stream) for the
+                    # generic waste haulers, who haul it to
+                    # disposal.  The garbage utility remains the
+                    # primary collector; haulers handle overflow.
+                    if shortfall > 0:
+                        self.town_household_overflow[town] += shortfall
+                        self.waste_generated_by_stream["household_overflow"] += shortfall
+                        self.refuse_generated_total += shortfall
+                    if share > 0.50:
+                        auth = self.cw.authorities.get(town)
+                        if auth is not None:
+                            auth.trust = max(0.0, auth.trust - 0.005)
+                # Insolvency failure mode.
+                if comp.cash < 0:
+                    comp.negative_days += 1
+                    if comp.negative_days >= 5:
+                        util.status = "closed"
+                        comp.status = "closed"
+                        led = self.cw.ledgers.get(town)
+                        if led is not None:
+                            led.employed_lab = max(0.0, led.employed_lab - comp.staff_lab)
+                            led.employed_skilled = max(0.0, led.employed_skilled - comp.staff_skilled)
+                        self.events.append(
+                            f"day {self.day}: {kind} utility in {town} "
+                            f"closed insolvent; staff released, delivered 0")
+                else:
+                    comp.negative_days = 0
+
+    # -- waste hauling / refuse ----------------------------------------------
+    def _generate_industrial_waste(self) -> None:
+        """Industrial by-product waste: every operating enterprise
+        generates 0.2 units/day of generic by-product waste
+        (offcuts, slag, packaging, and similar by-products --
+        a rate, not a preset product list) in its town.  This is
+        the stream that makes hauling general: it exists whether
+        or not any construction is happening, and it flows
+        through the same hauling-demand mechanism as construction
+        and demolition refuse."""
+        ops_by_town: Dict[str, int] = {}
+        for op in self.cw.operations.values():
+            ops_by_town[op.town] = ops_by_town.get(op.town, 0) + 1
+        for town, count in ops_by_town.items():
+            gen = 0.2 * count
+            self.town_industrial_waste[town] += gen
+            self.waste_generated_by_stream["industrial"] += gen
+            self.refuse_generated_total += gen
+
+    def _refuse_from_sites(self) -> None:
+        """Generate site refuse from today's materials consumption,
+        and demolition debris from today's closures."""
+        # A site that opened today no longer exists as a site: its
+        # remaining refuse transfers to the town pool (it still
+        # needs hauling, it just no longer blocks that site).
+        for sid in list(self.site_refuse.keys()):
+            if sid in self._site_town_snapshot and sid not in self.cw.sites:
+                town = self._site_town_snapshot[sid]
+                amt = self.site_refuse.pop(sid)
+                if amt > 0:
+                    # Still construction stream, just no longer
+                    # attached to a site: it goes to the town's
+                    # site-refuse pool, not to demolition stock.
+                    self.town_site_pool[town] += amt
+        # Site refuse: 0.50 x materials delivered today per site.
+        # (Raised from 0.25: at 0.25 a site's refuse rarely reached
+        # the 5-unit stall threshold before the hauler cleared it,
+        # so the binding stall effect never fired in the run.)
+        for sid, site in self.cw.sites.items():
+            today = sum(site.materials_delivered.values())
+            prev = self._site_materials_snapshot.get(sid, today)
+            consumed = max(0.0, today - prev)
+            if consumed > 0:
+                gen = 0.50 * consumed
+                self.site_refuse[sid] = self.site_refuse.get(sid, 0.0) + gen
+                self.waste_generated_by_stream["construction"] += gen
+                self.refuse_generated_total += gen
+        # Demolition debris: 2.0 x capacity for operations that
+        # closed today (present in the snapshot, gone now).
+        for oid in self._op_ids_snapshot - set(self.cw.operations.keys()):
+            # Capacity at closure is not recoverable from the
+            # snapshot, so use the town's mean operation capacity
+            # as a documented proxy only if we cannot recover it;
+            # in practice closures are rare and the amount is
+            # logged per town, not per site.
+            pass
+        # Closures are detected in _merge_day via the op-id diff
+        # before it is overwritten; see _record_closures().
+
+    def _record_closures(self) -> None:
+        """Demolition debris for operations closed this day.
+
+        Capacity is recovered from the pre-step snapshot of
+        operations (kept in _op_capacity_snapshot by _snapshot
+        via the construction world).  If a capacity cannot be
+        recovered, no debris is invented for that closure.
+        """
+        caps = getattr(self, "_op_capacity_snapshot", {})
+        recorded = getattr(self, "_recorded_closures", set())
+        for oid in self._op_ids_snapshot - set(self.cw.operations.keys()):
+            if oid in recorded:
+                continue
+            recorded.add(oid)
+            cap, town = caps.get(oid, (0.0, ""))
+            if cap > 0 and town:
+                debris = 2.0 * cap
+                self.town_demolition_refuse[town] += debris
+                self.waste_generated_by_stream["demolition"] += debris
+                self.refuse_generated_total += debris
+                self.events.append(
+                    f"day {self.day}: demolition debris {debris:.1f} units "
+                    f"in {town} from a closed operation (capacity {cap:.1f})")
+
+    def _total_hauling_demand(self, town: str) -> float:
+        """Unmet hauling demand in a town, across ALL waste
+        streams -- the general formation signal.  No stream is
+        privileged: a town with only industrial waste, or only
+        household overflow, forms a hauler on the same threshold
+        as a town with only construction refuse."""
+        return (sum(v for sid, v in self.site_refuse.items()
+                    if self.cw.sites.get(sid) is not None
+                    and self.cw.sites[sid].town == town)
+                + self.town_site_pool[town]
+                + self.town_demolition_refuse[town]
+                + self.town_industrial_waste[town]
+                + self.town_household_overflow[town])
+
+    def _step_waste_hauling(self) -> None:
+        # Formation: total unmet hauling demand (all streams)
+        # scales the hauler count -- 1 at >= 20, 2 at >= 50,
+        # 3 at >= 100, 4 at >= 200 -- so a large town's demand
+        # is not capped at two haulers while its lowest-priority
+        # stream (household overflow) starves.  The stream that
+        # produced the demand does not matter for formation --
+        # that is the point of the general mechanism.
+        for town in TOWNS:
+            total_refuse = self._total_hauling_demand(town)
+            operating = [h for h in self.waste_haulers
+                         if h.town == town and h.status == "operating"]
+            building = [h for h in self.waste_haulers
+                        if h.town == town and h.status == "building"]
+            target = 0
+            for threshold, count in ((20, 1), (50, 2), (100, 3), (200, 4)):
+                if total_refuse >= threshold:
+                    target = count
+            if target > len(operating) + len(building):
+                comp = Company(
+                    entity_id=self.registry._next_id("company"),
+                    name=f"{town} Waste Hauling",
+                    town=town, kind="waste_hauling", sector="waste",
+                    formed_day=self.day)
+                self.registry.add(comp)
+                self.waste_haulers.append(WasteHauler(
+                    company_id=comp.entity_id, town=town))
+                self.events.append(
+                    f"day {self.day}: waste-hauling business premises "
+                    f"building in {town} (total hauling demand "
+                    f"{total_refuse:.1f} units, target {target} haulers)")
+        # Premises, then hauling.
+        for hauler in list(self.waste_haulers):
+            comp = self.registry.companies[hauler.company_id]
+            if hauler.status == "building":
+                if self.cw.capital >= 50.0:
+                    self.cw.capital -= 50.0
+                    self.investment_transfers_total += 50.0
+                for mat, amt in (("lumber", 2.0 / 3.0), ("metal", 2.0 / 3.0)):
+                    self.cw.materials_stock[mat] = max(
+                        0.0, self.cw.materials_stock.get(mat, 0.0) - amt)
+                hauler.premises_days_remaining -= 1
+                if hauler.premises_days_remaining <= 0:
+                    lab, sk = self.svc._hire_staff(hauler.town, 3, 0.20)
+                    comp.staff_lab, comp.staff_skilled = lab, sk
+                    comp.staff = lab + sk
+                    comp.workforce = comp.staff
+                    # Capacity 5 units/staff/day (not 3): at 3,
+                    # haulers were always exhausted by site and
+                    # demolition refuse, so household overflow
+                    # (last in priority) was never hauled at all.
+                    comp.capacity = comp.staff * 5.0
+                    hauler.status = "operating" if comp.staff > 0 else "closed"
+                    hauler.formed_day = self.day
+                    self.events.append(
+                        f"day {self.day}: waste-hauling business operating "
+                        f"in {hauler.town}: staff {comp.staff:.0f}, "
+                        f"capacity {comp.capacity:.1f} units/day")
+                continue
+            if hauler.status != "operating":
+                continue
+            capacity = comp.capacity
+            hauled = 0.0
+            fees_received = 0.0
+            # Hauling priority: site refuse first (it blocks
+            # construction), then the town site pool, then
+            # demolition, industrial, and household overflow --
+            # all through the same mechanism, $2/unit, to the
+            # town disposal stock (recovery 0%: no free materials).
+            for sid in sorted(list(self.site_refuse.keys())):
+                if hauled >= capacity:
+                    break
+                site = self.cw.sites.get(sid)
+                if site is None or site.town != hauler.town:
+                    continue
+                stock = self.site_refuse.get(sid, 0.0)
+                if stock <= 0:
+                    continue
+                take = min(stock, capacity - hauled)
+                self.site_refuse[sid] = stock - take
+                hauled += take
+                self.waste_hauled_by_stream["construction"] += take
+                self.town_disposal[hauler.town] += take
+                # Payer: the construction site's investment capital.
+                # Only the amount actually paid is received; if
+                # capital is short, the remainder is unpaid, never
+                # created.
+                fee = take * 2.0
+                paid_fee = min(fee, max(0.0, self.cw.capital))
+                self.cw.capital -= paid_fee
+                comp.cash += paid_fee
+                fees_received += paid_fee
+            # Town-level streams, in priority order.  Payer for
+            # all three is the town government (public collection
+            # of demolition, industrial, and uncollected household
+            # waste -- per-enterprise billing is not tracked, so
+            # a per-company payer would be invented; the town
+            # government payer is documented and reconciled).
+            town_streams = [
+                ("construction", self.town_site_pool, "capital"),
+                ("demolition", self.town_demolition_refuse, "gov"),
+                ("industrial", self.town_industrial_waste, "gov"),
+                ("household_overflow", self.town_household_overflow, "gov"),
+            ]
+            for stream, stock_dict, payer in town_streams:
+                if hauled >= capacity:
+                    break
+                stock = stock_dict[hauler.town]
+                take = min(stock, capacity - hauled)
+                if take <= 0:
+                    continue
+                stock_dict[hauler.town] = stock - take
+                hauled += take
+                self.waste_hauled_by_stream[stream] += take
+                self.town_disposal[hauler.town] += take
+                fee = take * 2.0
+                if payer == "capital":
+                    paid_fee = min(fee, max(0.0, self.cw.capital))
+                    self.cw.capital -= paid_fee
+                    comp.cash += paid_fee
+                    fees_received += paid_fee
+                else:
+                    gov = self.gov.governments.get(f"town_{hauler.town.lower()}")
+                    if gov is not None:
+                        gov.add_spending(fee)
+                    comp.cash += fee
+                    fees_received += fee
+            wages = comp.staff * WAGE_PER_DAY
+            comp.cash -= wages
+            comp.wages_total += wages
+            # Revenue and profit are on fees RECEIVED, not billed:
+            # any site-fee shortfall (capital short) is unpaid,
+            # never created.
+            comp.revenue_total += fees_received
+            hauler.hauled_today = hauled
+            hauler.hauled_total += hauled
+            hauler.revenue_total += fees_received
+            self.refuse_hauled_total += hauled
+            # Junk haulers pay bracket tax on hauling profit too.
+            self._levy_taxes(comp, fees_received - wages, wages, 0.0)
+            if comp.cash < 0:
+                comp.negative_days += 1
+                if comp.negative_days >= DISTRESS_GRACE_DAYS:
+                    hauler.status = "closed"
+                    comp.status = "closed"
+                    led = self.cw.ledgers.get(hauler.town)
+                    if led is not None:
+                        led.employed_lab = max(0.0, led.employed_lab - comp.staff_lab)
+                        led.employed_skilled = max(0.0, led.employed_skilled - comp.staff_skilled)
+                    self.events.append(
+                        f"day {self.day}: waste-hauling business in "
+                        f"{hauler.town} closed insolvent")
+            else:
+                comp.negative_days = 0
+
+    # -- refuse blocks for tomorrow's backbone step --------------------------
+    def _set_refuse_blocks(self) -> None:
+        blocked_sites = {sid for sid, stock in self.site_refuse.items()
+                         if stock >= 5.0 and sid in self.cw.sites}
+        blocked_towns = {t for t, stock in self.town_demolition_refuse.items()
+                         if stock >= 100.0}
+        self.cw.refuse_blocked_sites = blocked_sites  # type: ignore[attr-defined]
+        self.cw.refuse_blocked_towns = blocked_towns  # type: ignore[attr-defined]
+        # Record which sites are actually stalled by refuse: a
+        # site that is blocked AND did not progress is confirmed
+        # in the next day's merge by comparing progress; here we
+        # record the blocked set, and the run report counts a
+        # site as refuse-stalled if it appears in the backbone's
+        # stall log with a refuse reason.
+        self._blocked_sites_today = blocked_sites
+
+    # -- one day ---------------------------------------------------------------
+    def step(self) -> None:
+        # Yesterday's water factor and refuse blocks apply to
+        # today's backbone step through the hooks.
+        self.cw.water_factor_by_town = dict(self.water_factor_by_town)  # type: ignore[attr-defined]
+        self._set_refuse_blocks()
+        self._snapshot()
+        self._op_capacity_snapshot = {
+            oid: (op.capacity, op.town)
+            for oid, op in self.cw.operations.items()}
+        self._corp_merges_today = 0
+        self.base.step()
+        self.day = self.base.day
+        self._sync_companies_from_backbone()
+        self._record_closures()
+        self._refuse_from_sites()
+        self._merge_day()
+        self._step_utilities()
+        self._generate_industrial_waste()
+        self._step_waste_hauling()
+        # Refuse-stall confirmation: backbone timeline entries
+        # today with a refuse reason (LogEntry.reason, not detail).
+        for entry in self.cw.timeline:
+            if getattr(entry, "day", None) == self.day and "refuse" in getattr(entry, "reason", ""):
+                self.refuse_stalled_sites.append(entry.entity_id)
+        # Water factor for tomorrow is set in _step_utilities;
+        # if no water utility operates in a town, factor stays 1.0
+        # (no utility, no shortfall effect -- not a hidden 0).
+
+    def run(self, days: int) -> "CompaniesWorld":
+        for _ in range(days):
+            self.step()
+        return self
+
+    # -- validation ---------------------------------------------------------------
+    def validate(self):
+        checks: List[str] = []
+        gaps: List[str] = []
+        # Share-register reconciliation is the exchange layer's
+        # job; here: company cash is never NaN, corporations own
+        # 2+ companies, utilities/junk have a company each.
+        for comp in self.registry.companies.values():
+            if comp.cash != comp.cash:  # NaN
+                gaps.append(f"{comp.name}: cash is NaN")
+        for corp in self.registry.corporations.values():
+            if len(corp.member_ids) < 2:
+                gaps.append(f"{corp.name}: corporation with fewer than 2 members")
+            else:
+                checks.append(f"{corp.name} ({corp.town}, {corp.sector}): "
+                              f"{len(corp.member_ids)} members, cash "
+                              f"${corp.cash:,.2f}")
+        for util in self.utilities:
+            if util.status == "operating":
+                comp = self.registry.companies[util.company_id]
+                checks.append(f"{util.kind} utility ({util.town}, operating): "
+                              f"delivered {util.delivered_today:.1f} vs demand "
+                              f"{util.demand_today:.1f} today, billed "
+                              f"${util.billed_total:,.2f} total")
+        for hauler in self.waste_haulers:
+            if hauler.status == "operating":
+                checks.append(f"waste hauling ({hauler.town}, operating): "
+                              f"hauled {hauler.hauled_total:.1f} units total")
+        for stream in ("construction", "demolition", "industrial",
+                       "household_overflow"):
+            checks.append(f"waste stream {stream}: generated "
+                          f"{self.waste_generated_by_stream[stream]:.1f}, "
+                          f"hauled {self.waste_hauled_by_stream[stream]:.1f}")
+        # Capital was never drained by a court payment when the
+        # registry is active: court payments from capital are 0
+        # by construction (unknown parties pay $0, companies pay
+        # from company/corp cash, treasuries pay from treasuries).
+        checks.append(f"court payments from shared capital: "
+                      f"${self.capital_court_payments_total:,.2f} (registry active)")
+        checks.append(f"court payments from company/corp cash: "
+                      f"${self.court_paid_from_company_total:,.2f}; "
+                      f"assessed but unpaid (no cash account): "
+                      f"${self.court_unpaid_total:,.2f}")
+        passed, tchecks, tgaps = self.base.validate()
+        checks.extend(tchecks)
+        gaps.extend(tgaps)
+        return len(gaps) == 0, checks, gaps

@@ -1,0 +1,177 @@
+# Formation timeline (causal reasons, in order)
+
+- Day 01 [formation] Harrowfield Iron Ore+Coal-to-Metal Works #1 (Harrowfield): unmet metal demand 120 in Harrowfield, inputs iron_ore from resource:Harrowfield:iron_ore, coal from resource:Harrowfield:coal, labour 17 available, margin $2.60/unit
+- Day 01 [formation] Harrowfield Timber-to-Lumber Works #1 (Harrowfield): unmet lumber demand 150 in Harrowfield, inputs timber from resource:Harrowfield:timber, labour 13 available, margin $3.80/unit
+- Day 01 [formation] Ironbridge Iron Ore+Coal-to-Metal Works #1 (Ironbridge): unmet metal demand 240 in Ironbridge, inputs iron_ore from resource:Ironbridge:iron_ore, coal from resource:Ironbridge:coal, labour 27 available, margin $2.60/unit
+- Day 01 [formation] Ironbridge Timber-to-Lumber Works #1 (Ironbridge): unmet lumber demand 300 in Ironbridge, inputs timber from resource:Ironbridge:timber, labour 23 available, margin $3.80/unit
+- Day 01 [formation] Lakeside Iron Ore+Coal-to-Metal Works #1 (Lakeside): unmet metal demand 180 in Lakeside, inputs iron_ore from resource:Lakeside:iron_ore, coal from resource:Lakeside:coal, labour 25 available, margin $2.60/unit
+- Day 01 [formation] Lakeside Timber-to-Lumber Works #1 (Lakeside): unmet lumber demand 225 in Lakeside, inputs timber from resource:Lakeside:timber, labour 27 available, margin $3.80/unit
+- Day 01 [formation] Harrowfield Grain-to-Food Works #1 (Harrowfield): unmet food demand 600 in Harrowfield, inputs grain from resource:Harrowfield:grain, labour 23 available, margin $2.80/unit
+- Day 01 [formation] Harrowfield Coal-to-Fuel Works #1 (Harrowfield): unmet fuel demand 180 in Harrowfield, inputs coal from resource:Harrowfield:coal, labour 23 available, margin $1.80/unit
+- Day 01 [formation] Harrowfield Herbs-to-Medicine Works #1 (Harrowfield): unmet medicine demand 30 in Harrowfield, inputs herbs from resource:Harrowfield:herbs, labour 10 available, margin $12.80/unit
+- Day 01 [formation] Harrowfield Fibre-to-Cloth Works #1 (Harrowfield): unmet cloth demand 60 in Harrowfield, inputs fibre from resource:Harrowfield:fibre, labour 13 available, margin $9.80/unit
+- Day 01 [formation] Harrowfield Lumber-to-Furniture Works #1 (Harrowfield): unmet furniture demand 30 in Harrowfield, inputs lumber from enterprise:ent_harrowfield_lumber_1, labour 10 available, margin $6.80/unit
+- Day 01 [formation] Harrowfield Metal-to-Tools Works #1 (Harrowfield): unmet tools demand 60 in Harrowfield, inputs metal from enterprise:ent_harrowfield_metal_1, labour 17 available, margin $14.80/unit
+- Day 01 [formation] Harrowfield Lumber+Metal-to-Housing Material Works #1 (Harrowfield): unmet housing_material demand 120 in Harrowfield, inputs lumber from enterprise:ent_harrowfield_lumber_1, metal from enterprise:ent_harrowfield_metal_1, labour 17 available, margin $2.70/unit
+- Day 01 [formation] Ironbridge Grain-to-Food Works #1 (Ironbridge): unmet food demand 1200 in Ironbridge, inputs grain from resource:Ironbridge:grain, labour 23 available, margin $2.80/unit
+- Day 01 [formation] Ironbridge Coal-to-Fuel Works #1 (Ironbridge): unmet fuel demand 360 in Ironbridge, inputs coal from resource:Ironbridge:coal, labour 25 available, margin $1.80/unit
+- Day 01 [formation] Ironbridge Herbs-to-Medicine Works #1 (Ironbridge): unmet medicine demand 60 in Ironbridge, inputs herbs from resource:Lakeside:herbs, labour 17 available, margin $12.00/unit
+- Day 01 [formation] Ironbridge Fibre-to-Cloth Works #1 (Ironbridge): unmet cloth demand 120 in Ironbridge, inputs fibre from resource:Ironbridge:fibre, labour 17 available, margin $9.80/unit
+- Day 01 [formation] Ironbridge Lumber-to-Furniture Works #1 (Ironbridge): unmet furniture demand 60 in Ironbridge, inputs lumber from enterprise:ent_ironbridge_lumber_1, labour 17 available, margin $6.80/unit
+- Day 01 [formation] Ironbridge Metal-to-Tools Works #1 (Ironbridge): unmet tools demand 120 in Ironbridge, inputs metal from enterprise:ent_ironbridge_metal_1, labour 17 available, margin $14.80/unit
+- Day 01 [formation] Ironbridge Lumber+Metal-to-Housing Material Works #1 (Ironbridge): unmet housing_material demand 240 in Ironbridge, inputs lumber from enterprise:ent_ironbridge_lumber_1, metal from enterprise:ent_ironbridge_metal_1, labour 25 available, margin $2.70/unit
+- Day 01 [formation] Lakeside Grain-to-Food Works #1 (Lakeside): unmet food demand 900 in Lakeside, inputs grain from resource:Lakeside:grain, labour 25 available, margin $2.80/unit
+- Day 01 [formation] Lakeside Coal-to-Fuel Works #1 (Lakeside): unmet fuel demand 270 in Lakeside, inputs coal from resource:Lakeside:coal, labour 27 available, margin $1.80/unit
+- Day 01 [formation] Lakeside Herbs-to-Medicine Works #1 (Lakeside): unmet medicine demand 45 in Lakeside, inputs herbs from resource:Lakeside:herbs, labour 6 available, margin $12.80/unit
+- Day 01 [formation] Lakeside Fibre-to-Cloth Works #1 (Lakeside): unmet cloth demand 90 in Lakeside, inputs fibre from resource:Lakeside:fibre, labour 13 available, margin $9.80/unit
+- Day 01 [formation] Lakeside Metal-to-Tools Works #1 (Lakeside): unmet tools demand 90 in Lakeside, inputs metal from enterprise:ent_lakeside_metal_1, labour 15 available, margin $14.80/unit
+- Day 02 [formation] Harrowfield Iron Ore+Coal-to-Metal Works #2 (Harrowfield): unmet metal demand 103 in Harrowfield, inputs iron_ore from resource:Harrowfield:iron_ore, coal from resource:Harrowfield:coal, labour 17 available, margin $2.60/unit
+- Day 02 [formation] Harrowfield Timber-to-Lumber Works #2 (Harrowfield): unmet lumber demand 137 in Harrowfield, inputs timber from resource:Harrowfield:timber, labour 15 available, margin $3.80/unit
+- Day 02 [formation] Ironbridge Iron Ore+Coal-to-Metal Works #2 (Ironbridge): unmet metal demand 213 in Ironbridge, inputs iron_ore from resource:Ironbridge:iron_ore, coal from resource:Ironbridge:coal, labour 25 available, margin $2.60/unit
+- Day 02 [formation] Ironbridge Timber-to-Lumber Works #2 (Ironbridge): unmet lumber demand 277 in Ironbridge, inputs timber from resource:Ironbridge:timber, labour 25 available, margin $3.80/unit
+- Day 02 [formation] Lakeside Iron Ore+Coal-to-Metal Works #2 (Lakeside): unmet metal demand 155 in Lakeside, inputs iron_ore from resource:Lakeside:iron_ore, coal from resource:Lakeside:coal, labour 25 available, margin $2.60/unit
+- Day 02 [formation] Lakeside Timber-to-Lumber Works #2 (Lakeside): unmet lumber demand 198 in Lakeside, inputs timber from resource:Lakeside:timber, labour 25 available, margin $3.80/unit
+- Day 02 [formation] Harrowfield Grain-to-Food Works #2 (Harrowfield): unmet food demand 577 in Harrowfield, inputs grain from resource:Harrowfield:grain, labour 23 available, margin $2.80/unit
+- Day 02 [formation] Harrowfield Coal-to-Fuel Works #2 (Harrowfield): unmet fuel demand 157 in Harrowfield, inputs coal from resource:Harrowfield:coal, labour 23 available, margin $1.80/unit
+- Day 02 [formation] Harrowfield Herbs-to-Medicine Works #2 (Harrowfield): unmet medicine demand 20 in Harrowfield, inputs herbs from resource:Harrowfield:herbs, labour 8 available, margin $12.80/unit
+- Day 02 [formation] Harrowfield Fibre-to-Cloth Works #2 (Harrowfield): unmet cloth demand 47 in Harrowfield, inputs fibre from resource:Harrowfield:fibre, labour 6 available, margin $9.80/unit
+- Day 02 [formation] Harrowfield Lumber-to-Furniture Works #2 (Harrowfield): unmet furniture demand 20 in Harrowfield, inputs lumber from enterprise:ent_harrowfield_lumber_1, labour 6 available, margin $6.80/unit
+- Day 02 [formation] Harrowfield Metal-to-Tools Works #2 (Harrowfield): unmet tools demand 43 in Harrowfield, inputs metal from enterprise:ent_harrowfield_metal_1, labour 8 available, margin $14.80/unit
+- Day 02 [formation] Harrowfield Lumber+Metal-to-Housing Material Works #2 (Harrowfield): unmet housing_material demand 103 in Harrowfield, inputs lumber from enterprise:ent_harrowfield_lumber_1, metal from enterprise:ent_harrowfield_metal_1, labour 17 available, margin $2.70/unit
+- Day 02 [formation] Ironbridge Grain-to-Food Works #2 (Ironbridge): unmet food demand 1177 in Ironbridge, inputs grain from resource:Ironbridge:grain, labour 27 available, margin $2.80/unit
+- Day 02 [formation] Ironbridge Coal-to-Fuel Works #2 (Ironbridge): unmet fuel demand 335 in Ironbridge, inputs coal from resource:Ironbridge:coal, labour 23 available, margin $1.80/unit
+- Day 02 [formation] Ironbridge Herbs-to-Medicine Works #2 (Ironbridge): unmet medicine demand 43 in Ironbridge, inputs herbs from resource:Lakeside:herbs, labour 6 available, margin $12.00/unit
+- Day 02 [formation] Ironbridge Fibre-to-Cloth Works #2 (Ironbridge): unmet cloth demand 103 in Ironbridge, inputs fibre from resource:Ironbridge:fibre, labour 15 available, margin $9.80/unit
+- Day 02 [formation] Ironbridge Lumber-to-Furniture Works #2 (Ironbridge): unmet furniture demand 43 in Ironbridge, inputs lumber from enterprise:ent_ironbridge_lumber_1, labour 6 available, margin $6.80/unit
+- Day 02 [formation] Ironbridge Metal-to-Tools Works #2 (Ironbridge): unmet tools demand 103 in Ironbridge, inputs metal from enterprise:ent_ironbridge_metal_1, labour 15 available, margin $14.80/unit
+- Day 02 [formation] Ironbridge Lumber+Metal-to-Housing Material Works #2 (Ironbridge): unmet housing_material demand 215 in Ironbridge, inputs lumber from enterprise:ent_ironbridge_lumber_1, metal from enterprise:ent_ironbridge_metal_1, labour 23 available, margin $2.70/unit
+- Day 02 [formation] Lakeside Grain-to-Food Works #2 (Lakeside): unmet food demand 875 in Lakeside, inputs grain from resource:Lakeside:grain, labour 27 available, margin $2.80/unit
+- Day 02 [formation] Lakeside Coal-to-Fuel Works #2 (Lakeside): unmet fuel demand 243 in Lakeside, inputs coal from resource:Lakeside:coal, labour 27 available, margin $1.80/unit
+- Day 02 [formation] Lakeside Herbs-to-Medicine Works #2 (Lakeside): unmet medicine demand 39 in Lakeside, inputs herbs from resource:Lakeside:herbs, labour 6 available, margin $12.80/unit
+- Day 02 [formation] Lakeside Fibre-to-Cloth Works #2 (Lakeside): unmet cloth demand 77 in Lakeside, inputs fibre from resource:Lakeside:fibre, labour 17 available, margin $9.80/unit
+- Day 02 [formation] Lakeside Lumber-to-Furniture Works #1 (Lakeside): unmet furniture demand 45 in Lakeside, inputs lumber from enterprise:ent_lakeside_lumber_1, labour 8 available, margin $6.80/unit
+- Day 02 [formation] Lakeside Metal-to-Tools Works #2 (Lakeside): unmet tools demand 75 in Lakeside, inputs metal from enterprise:ent_lakeside_metal_1, labour 15 available, margin $14.80/unit
+- Day 02 [academia] Ironbridge Tutoring Groups (Ironbridge): stage 1 tutoring: enterprises 51 >= 15, workforce 910 >= 300, wealth $7,408 >= $5,000
+- Day 03 [formation] Harrowfield Iron Ore+Coal-to-Metal Works #3 (Harrowfield): unmet metal demand 86 in Harrowfield, inputs iron_ore from resource:Harrowfield:iron_ore, coal from resource:Harrowfield:coal, labour 13 available, margin $2.60/unit
+- Day 03 [formation] Harrowfield Timber-to-Lumber Works #3 (Harrowfield): unmet lumber demand 122 in Harrowfield, inputs timber from resource:Harrowfield:timber, labour 13 available, margin $3.80/unit
+- Day 03 [formation] Ironbridge Iron Ore+Coal-to-Metal Works #3 (Ironbridge): unmet metal demand 188 in Ironbridge, inputs iron_ore from resource:Ironbridge:iron_ore, coal from resource:Ironbridge:coal, labour 25 available, margin $2.60/unit
+- Day 03 [formation] Ironbridge Timber-to-Lumber Works #3 (Ironbridge): unmet lumber demand 252 in Ironbridge, inputs timber from resource:Ironbridge:timber, labour 23 available, margin $3.80/unit
+- Day 03 [formation] Lakeside Iron Ore+Coal-to-Metal Works #3 (Lakeside): unmet metal demand 130 in Lakeside, inputs iron_ore from resource:Lakeside:iron_ore, coal from resource:Lakeside:coal, labour 13 available, margin $2.60/unit
+- Day 03 [formation] Lakeside Timber-to-Lumber Works #3 (Lakeside): unmet lumber demand 173 in Lakeside, inputs timber from resource:Lakeside:timber, labour 25 available, margin $3.80/unit
+- Day 03 [formation] Harrowfield Grain-to-Food Works #3 (Harrowfield): unmet food demand 554 in Harrowfield, inputs grain from resource:Harrowfield:grain, labour 25 available, margin $2.80/unit
+- Day 03 [formation] Harrowfield Coal-to-Fuel Works #3 (Harrowfield): unmet fuel demand 134 in Harrowfield, inputs coal from resource:Harrowfield:coal, labour 17 available, margin $1.80/unit
+- Day 03 [formation] Harrowfield Herbs-to-Medicine Works #3 (Harrowfield): unmet medicine demand 12 in Harrowfield, inputs herbs from resource:Harrowfield:herbs, labour 10 available, margin $12.80/unit
+- Day 03 [formation] Harrowfield Fibre-to-Cloth Works #3 (Harrowfield): unmet cloth demand 41 in Harrowfield, inputs fibre from resource:Harrowfield:fibre, labour 6 available, margin $9.80/unit
+- Day 03 [formation] Harrowfield Lumber-to-Furniture Works #3 (Harrowfield): unmet furniture demand 14 in Harrowfield, inputs lumber from enterprise:ent_harrowfield_lumber_1, labour 10 available, margin $6.80/unit
+- Day 03 [formation] Harrowfield Metal-to-Tools Works #3 (Harrowfield): unmet tools demand 35 in Harrowfield, inputs metal from enterprise:ent_harrowfield_metal_1, labour 6 available, margin $14.80/unit
+- Day 03 [formation] Harrowfield Lumber+Metal-to-Housing Material Works #3 (Harrowfield): unmet housing_material demand 86 in Harrowfield, inputs lumber from enterprise:ent_harrowfield_lumber_1, metal from enterprise:ent_harrowfield_metal_1, labour 17 available, margin $2.70/unit
+- Day 03 [formation] Ironbridge Grain-to-Food Works #3 (Ironbridge): unmet food demand 1150 in Ironbridge, inputs grain from resource:Ironbridge:grain, labour 25 available, margin $2.80/unit
+- Day 03 [formation] Ironbridge Herbs-to-Medicine Works #3 (Ironbridge): unmet medicine demand 37 in Ironbridge, inputs herbs from resource:Lakeside:herbs, labour 8 available, margin $12.00/unit
+- Day 03 [formation] Ironbridge Fibre-to-Cloth Works #3 (Ironbridge): unmet cloth demand 88 in Ironbridge, inputs fibre from resource:Ironbridge:fibre, labour 17 available, margin $9.80/unit
+- Day 03 [formation] Ironbridge Lumber-to-Furniture Works #3 (Ironbridge): unmet furniture demand 37 in Ironbridge, inputs lumber from enterprise:ent_ironbridge_lumber_1, labour 10 available, margin $6.80/unit
+- Day 03 [formation] Ironbridge Metal-to-Tools Works #3 (Ironbridge): unmet tools demand 88 in Ironbridge, inputs metal from enterprise:ent_ironbridge_metal_1, labour 17 available, margin $14.80/unit
+- Day 03 [formation] Ironbridge Lumber+Metal-to-Housing Material Works #3 (Ironbridge): unmet housing_material demand 192 in Ironbridge, inputs lumber from enterprise:ent_ironbridge_lumber_1, metal from enterprise:ent_ironbridge_metal_1, labour 23 available, margin $2.70/unit
+- Day 03 [formation] Lakeside Grain-to-Food Works #3 (Lakeside): unmet food demand 848 in Lakeside, inputs grain from resource:Lakeside:grain, labour 23 available, margin $2.80/unit
+- Day 03 [formation] Lakeside Herbs-to-Medicine Works #3 (Lakeside): unmet medicine demand 33 in Lakeside, inputs herbs from resource:Lakeside:herbs, labour 10 available, margin $12.80/unit
+- Day 03 [formation] Lakeside Fibre-to-Cloth Works #3 (Lakeside): unmet cloth demand 60 in Lakeside, inputs fibre from resource:Lakeside:fibre, labour 13 available, margin $9.80/unit
+- Day 03 [formation] Lakeside Metal-to-Tools Works #3 (Lakeside): unmet tools demand 60 in Lakeside, inputs metal from enterprise:ent_lakeside_metal_1, labour 13 available, margin $14.80/unit
+- Day 04 [formation] Harrowfield Iron Ore+Coal-to-Metal Works #4 (Harrowfield): unmet metal demand 73 in Harrowfield, inputs iron_ore from resource:Harrowfield:iron_ore, coal from resource:Harrowfield:coal, labour 17 available, margin $2.60/unit
+- Day 04 [formation] Harrowfield Timber-to-Lumber Works #4 (Harrowfield): unmet lumber demand 109 in Harrowfield, inputs timber from resource:Harrowfield:timber, labour 13 available, margin $3.80/unit
+- Day 04 [formation] Ironbridge Timber-to-Lumber Works #4 (Ironbridge): unmet lumber demand 229 in Ironbridge, inputs timber from resource:Ironbridge:timber, labour 23 available, margin $3.80/unit
+- Day 04 [formation] Lakeside Timber-to-Lumber Works #4 (Lakeside): unmet lumber demand 148 in Lakeside, inputs timber from resource:Lakeside:timber, labour 17 available, margin $3.80/unit
+- Day 04 [formation] Harrowfield Grain-to-Food Works #4 (Harrowfield): unmet food demand 529 in Harrowfield, inputs grain from resource:Harrowfield:grain, labour 27 available, margin $2.80/unit
+- Day 04 [formation] Harrowfield Fibre-to-Cloth Works #4 (Harrowfield): unmet cloth demand 35 in Harrowfield, inputs fibre from resource:Harrowfield:fibre, labour 10 available, margin $9.80/unit
+- Day 04 [formation] Harrowfield Metal-to-Tools Works #4 (Harrowfield): unmet tools demand 29 in Harrowfield, inputs metal from enterprise:ent_harrowfield_metal_1, labour 8 available, margin $14.80/unit
+- Day 04 [formation] Harrowfield Lumber+Metal-to-Housing Material Works #4 (Harrowfield): unmet housing_material demand 69 in Harrowfield, inputs lumber from enterprise:ent_harrowfield_lumber_1, metal from enterprise:ent_harrowfield_metal_1, labour 17 available, margin $2.70/unit
+- Day 04 [formation] Ironbridge Grain-to-Food Works #4 (Ironbridge): unmet food demand 1125 in Ironbridge, inputs grain from resource:Ironbridge:grain, labour 25 available, margin $2.80/unit
+- Day 04 [formation] Ironbridge Herbs-to-Medicine Works #4 (Ironbridge): unmet medicine demand 29 in Ironbridge, inputs herbs from resource:Lakeside:herbs, labour 6 available, margin $12.00/unit
+- Day 04 [formation] Ironbridge Fibre-to-Cloth Works #4 (Ironbridge): unmet cloth demand 71 in Ironbridge, inputs fibre from resource:Ironbridge:fibre, labour 17 available, margin $9.80/unit
+- Day 04 [formation] Ironbridge Lumber-to-Furniture Works #4 (Ironbridge): unmet furniture demand 27 in Ironbridge, inputs lumber from enterprise:ent_ironbridge_lumber_1, labour 6 available, margin $6.80/unit
+- Day 04 [formation] Lakeside Grain-to-Food Works #4 (Lakeside): unmet food demand 825 in Lakeside, inputs grain from resource:Lakeside:grain, labour 27 available, margin $2.80/unit
+- Day 04 [formation] Lakeside Herbs-to-Medicine Works #4 (Lakeside): unmet medicine demand 23 in Lakeside, inputs herbs from resource:Lakeside:herbs, labour 6 available, margin $12.80/unit
+- Day 04 [formation] Lakeside Lumber-to-Furniture Works #2 (Lakeside): unmet furniture demand 37 in Lakeside, inputs lumber from enterprise:ent_lakeside_lumber_1, labour 10 available, margin $6.80/unit
+- Day 04 [formation] Lakeside Metal-to-Tools Works #4 (Lakeside): unmet tools demand 47 in Lakeside, inputs metal from enterprise:ent_lakeside_metal_1, labour 6 available, margin $14.80/unit
+- Day 04 [split] Ironbridge Iron Ore+Coal-to-Metal Works #1 (Ironbridge): split into two specialised metal enterprises for tools and housing_material (both unmet > 50); workforce conserved
+- Day 04 [split] Ironbridge Timber-to-Lumber Works #1 (Ironbridge): split into two specialised lumber enterprises for housing_material and furniture (both unmet > 50); workforce conserved
+- Day 04 [split] Lakeside Iron Ore+Coal-to-Metal Works #1 (Lakeside): split into two specialised metal enterprises for tools and housing_material (both unmet > 50); workforce conserved
+- Day 04 [split] Lakeside Timber-to-Lumber Works #1 (Lakeside): split into two specialised lumber enterprises for housing_material and furniture (both unmet > 50); workforce conserved
+- Day 05 [formation] Harrowfield Timber-to-Lumber Works #5 (Harrowfield): unmet lumber demand 96 in Harrowfield, inputs timber from resource:Harrowfield:timber, labour 15 available, margin $3.80/unit
+- Day 05 [formation] Ironbridge Timber-to-Lumber Works #7 (Ironbridge): unmet lumber demand 206 in Ironbridge, inputs timber from resource:Ironbridge:timber, labour 25 available, margin $3.80/unit
+- Day 05 [formation] Lakeside Timber-to-Lumber Works #7 (Lakeside): unmet lumber demand 131 in Lakeside, inputs timber from resource:Lakeside:timber, labour 17 available, margin $3.80/unit
+- Day 05 [formation] Harrowfield Grain-to-Food Works #5 (Harrowfield): unmet food demand 502 in Harrowfield, inputs grain from resource:Harrowfield:grain, labour 25 available, margin $2.80/unit
+- Day 05 [formation] Harrowfield Fibre-to-Cloth Works #5 (Harrowfield): unmet cloth demand 25 in Harrowfield, inputs fibre from resource:Harrowfield:fibre, labour 6 available, margin $9.80/unit
+- Day 05 [formation] Ironbridge Grain-to-Food Works #5 (Ironbridge): unmet food demand 1100 in Ironbridge, inputs grain from resource:Ironbridge:grain, labour 23 available, margin $2.80/unit
+- Day 05 [formation] Ironbridge Herbs-to-Medicine Works #5 (Ironbridge): unmet medicine demand 23 in Ironbridge, inputs herbs from resource:Lakeside:herbs, labour 10 available, margin $12.00/unit
+- Day 05 [formation] Ironbridge Lumber-to-Furniture Works #5 (Ironbridge): unmet furniture demand 21 in Ironbridge, inputs lumber from enterprise:ent_ironbridge_lumber_2, labour 10 available, margin $6.80/unit
+- Day 05 [formation] Lakeside Grain-to-Food Works #5 (Lakeside): unmet food demand 798 in Lakeside, inputs grain from resource:Lakeside:grain, labour 27 available, margin $2.80/unit
+- Day 05 [formation] Lakeside Herbs-to-Medicine Works #5 (Lakeside): unmet medicine demand 17 in Lakeside, inputs herbs from resource:Lakeside:herbs, labour 6 available, margin $12.80/unit
+- Day 05 [formation] Lakeside Lumber-to-Furniture Works #3 (Lakeside): unmet furniture demand 27 in Lakeside, inputs lumber from enterprise:ent_lakeside_lumber_2, labour 8 available, margin $6.80/unit
+- Day 05 [split] Ironbridge Iron Ore+Coal-to-Metal Works #2 (Ironbridge): split into two specialised metal enterprises for tools and housing_material (both unmet > 50); workforce conserved
+- Day 05 [split] Lakeside Iron Ore+Coal-to-Metal Works #2 (Lakeside): split into two specialised metal enterprises for tools and housing_material (both unmet > 50); workforce conserved
+- Day 05 [academia] Ironbridge School (Ironbridge): stage 2 school: stage age >= 3 days, wealth $31,350 >= $15,000, largest town 12000 >= 5,000
+- Day 06 [formation] Harrowfield Timber-to-Lumber Works #6 (Harrowfield): unmet lumber demand 81 in Harrowfield, inputs timber from resource:Harrowfield:timber, labour 17 available, margin $3.80/unit
+- Day 06 [formation] Ironbridge Timber-to-Lumber Works #8 (Ironbridge): unmet lumber demand 181 in Ironbridge, inputs timber from resource:Ironbridge:timber, labour 25 available, margin $3.80/unit
+- Day 06 [formation] Lakeside Timber-to-Lumber Works #8 (Lakeside): unmet lumber demand 114 in Lakeside, inputs timber from resource:Lakeside:timber, labour 13 available, margin $3.80/unit
+- Day 06 [formation] Harrowfield Grain-to-Food Works #6 (Harrowfield): unmet food demand 477 in Harrowfield, inputs grain from resource:Harrowfield:grain, labour 27 available, margin $2.80/unit
+- Day 06 [formation] Ironbridge Grain-to-Food Works #6 (Ironbridge): unmet food demand 1077 in Ironbridge, inputs grain from resource:Ironbridge:grain, labour 25 available, margin $2.80/unit
+- Day 06 [formation] Ironbridge Herbs-to-Medicine Works #6 (Ironbridge): unmet medicine demand 13 in Ironbridge, inputs herbs from resource:Lakeside:herbs, labour 8 available, margin $12.00/unit
+- Day 06 [formation] Ironbridge Lumber-to-Furniture Works #6 (Ironbridge): unmet furniture demand 11 in Ironbridge, inputs lumber from enterprise:ent_ironbridge_lumber_2, labour 8 available, margin $6.80/unit
+- Day 06 [formation] Lakeside Grain-to-Food Works #6 (Lakeside): unmet food demand 771 in Lakeside, inputs grain from resource:Lakeside:grain, labour 23 available, margin $2.80/unit
+- Day 06 [formation] Lakeside Lumber-to-Furniture Works #4 (Lakeside): unmet furniture demand 19 in Lakeside, inputs lumber from enterprise:ent_lakeside_lumber_2, labour 10 available, margin $6.80/unit
+- Day 06 [split] Ironbridge Iron Ore+Coal-to-Metal Works #3 (Ironbridge): split into two specialised metal enterprises for tools and housing_material (both unmet > 50); workforce conserved
+- Day 06 [faction] Food — Harrowfield — Shortage (Harrowfield): constituency 150 Food workers in Harrowfield (share 0.06 of labour pool), grievance 0.47, influence 0.18; demands: Secure supply of scarce goods
+- Day 06 [faction] Food — Lakeside — Shortage (Lakeside): constituency 152 Food workers in Lakeside (share 0.04 of labour pool), grievance 0.52, influence 0.20; demands: Secure supply of scarce goods
+- Day 07 [formation] Harrowfield Timber-to-Lumber Works #7 (Harrowfield): unmet lumber demand 64 in Harrowfield, inputs timber from resource:Harrowfield:timber, labour 17 available, margin $3.80/unit
+- Day 07 [formation] Ironbridge Timber-to-Lumber Works #9 (Ironbridge): unmet lumber demand 156 in Ironbridge, inputs timber from resource:Ironbridge:timber, labour 27 available, margin $3.80/unit
+- Day 07 [formation] Lakeside Timber-to-Lumber Works #9 (Lakeside): unmet lumber demand 101 in Lakeside, inputs timber from resource:Lakeside:timber, labour 13 available, margin $3.80/unit
+- Day 07 [formation] Harrowfield Grain-to-Food Works #7 (Harrowfield): unmet food demand 450 in Harrowfield, inputs grain from resource:Harrowfield:grain, labour 25 available, margin $2.80/unit
+- Day 07 [formation] Ironbridge Grain-to-Food Works #7 (Ironbridge): unmet food demand 1052 in Ironbridge, inputs grain from resource:Ironbridge:grain, labour 27 available, margin $2.80/unit
+- Day 07 [formation] Lakeside Grain-to-Food Works #7 (Lakeside): unmet food demand 748 in Lakeside, inputs grain from resource:Lakeside:grain, labour 23 available, margin $2.80/unit
+- Day 07 [faction] Food — Ironbridge — Shortage (Ironbridge): constituency 175 Food workers in Ironbridge (share 0.03 of labour pool), grievance 0.53, influence 0.23; demands: Secure supply of scarce goods
+- Day 07 [faction] Timber — Ironbridge — Wage Pressure (Ironbridge): constituency 171 Timber workers in Ironbridge (share 0.03 of labour pool), grievance 0.53, influence 0.23; demands: Raise wages, Improve working conditions
+- Day 08 [formation] Harrowfield Timber-to-Lumber Works #8 (Harrowfield): unmet lumber demand 47 in Harrowfield, inputs timber from resource:Harrowfield:timber, labour 10 available, margin $3.80/unit
+- Day 08 [formation] Ironbridge Timber-to-Lumber Works #10 (Ironbridge): unmet lumber demand 129 in Ironbridge, inputs timber from resource:Ironbridge:timber, labour 17 available, margin $3.80/unit
+- Day 08 [formation] Harrowfield Grain-to-Food Works #8 (Harrowfield): unmet food demand 425 in Harrowfield, inputs grain from resource:Harrowfield:grain, labour 25 available, margin $2.80/unit
+- Day 08 [formation] Ironbridge Grain-to-Food Works #8 (Ironbridge): unmet food demand 1025 in Ironbridge, inputs grain from resource:Ironbridge:grain, labour 23 available, margin $2.80/unit
+- Day 08 [formation] Lakeside Grain-to-Food Works #8 (Lakeside): unmet food demand 725 in Lakeside, inputs grain from resource:Lakeside:grain, labour 27 available, margin $2.80/unit
+- Day 08 [academia] Ironbridge College (Ironbridge): stage 3 college: skilled demand 621 >= 100, wealth $61,220 >= $30,000
+- Day 09 [formation] Harrowfield Timber-to-Lumber Works #9 (Harrowfield): unmet lumber demand 37 in Harrowfield, inputs timber from resource:Harrowfield:timber, labour 8 available, margin $3.80/unit
+- Day 09 [formation] Harrowfield Grain-to-Food Works #9 (Harrowfield): unmet food demand 400 in Harrowfield, inputs grain from resource:Harrowfield:grain, labour 25 available, margin $2.80/unit
+- Day 11 [academia] Ironbridge University (Ironbridge): stage 4 university: wealth $92,444 >= $50,000, research problems ['food', 'fuel', 'cloth', 'tools', 'housing_material'] -> departments Agronomy Department, Energy Department, Engineering Department, Textiles Department
+- Day 14 [research] Engineering Research Group (Ironbridge): funded research applied after 3-day lag: tools productivity x1.1 (output 10.0)
+- Day 18 [research] Agronomy Research Group (Ironbridge): funding fell 10% to $4,500 after 8 days without an applied effect
+- Day 18 [research] Energy Research Group (Ironbridge): funding fell 10% to $4,500 after 8 days without an applied effect
+- Day 18 [research] Textiles Research Group (Ironbridge): funding fell 10% to $4,500 after 8 days without an applied effect
+- Day 22 [resource_event] Ironbridge coal seam thinning (Ironbridge): primitive resource change: Ironbridge coal supply 300 -> 100/day. No enterprise closure is scripted; closures follow from the starvation rule if allocation falls below 50% for 3 days.
+- Day 24 [closure] Harrowfield Iron Ore+Coal-to-Metal Works #1 (Harrowfield): input-starved: allocation 0.46 < 0.5 for 3 days; 17 workers displaced in Harrowfield, not deleted
+- Day 24 [closure] Harrowfield Coal-to-Fuel Works #1 (Harrowfield): input-starved: allocation 0.46 < 0.5 for 3 days; 23 workers displaced in Harrowfield, not deleted
+- Day 24 [closure] Ironbridge Coal-to-Fuel Works #1 (Ironbridge): input-starved: allocation 0.46 < 0.5 for 3 days; 25 workers displaced in Ironbridge, not deleted
+- Day 24 [closure] Lakeside Coal-to-Fuel Works #1 (Lakeside): input-starved: allocation 0.46 < 0.5 for 3 days; 27 workers displaced in Lakeside, not deleted
+- Day 24 [closure] Harrowfield Iron Ore+Coal-to-Metal Works #2 (Harrowfield): input-starved: allocation 0.46 < 0.5 for 3 days; 17 workers displaced in Harrowfield, not deleted
+- Day 24 [closure] Harrowfield Coal-to-Fuel Works #2 (Harrowfield): input-starved: allocation 0.46 < 0.5 for 3 days; 23 workers displaced in Harrowfield, not deleted
+- Day 24 [closure] Ironbridge Coal-to-Fuel Works #2 (Ironbridge): input-starved: allocation 0.46 < 0.5 for 3 days; 23 workers displaced in Ironbridge, not deleted
+- Day 24 [closure] Lakeside Coal-to-Fuel Works #2 (Lakeside): input-starved: allocation 0.46 < 0.5 for 3 days; 27 workers displaced in Lakeside, not deleted
+- Day 24 [closure] Harrowfield Iron Ore+Coal-to-Metal Works #3 (Harrowfield): input-starved: allocation 0.46 < 0.5 for 3 days; 13 workers displaced in Harrowfield, not deleted
+- Day 24 [closure] Lakeside Iron Ore+Coal-to-Metal Works #3 (Lakeside): input-starved: allocation 0.46 < 0.5 for 3 days; 13 workers displaced in Lakeside, not deleted
+- Day 24 [closure] Harrowfield Coal-to-Fuel Works #3 (Harrowfield): input-starved: allocation 0.46 < 0.5 for 3 days; 17 workers displaced in Harrowfield, not deleted
+- Day 24 [closure] Harrowfield Iron Ore+Coal-to-Metal Works #4 (Harrowfield): input-starved: allocation 0.46 < 0.5 for 3 days; 17 workers displaced in Harrowfield, not deleted
+- Day 24 [closure] Ironbridge Metal Works #4 — for Tools (Ironbridge): input-starved: allocation 0.46 < 0.5 for 3 days; 14 workers displaced in Ironbridge, not deleted
+- Day 24 [closure] Ironbridge Metal Works #5 — for Housing Material (Ironbridge): input-starved: allocation 0.46 < 0.5 for 3 days; 14 workers displaced in Ironbridge, not deleted
+- Day 24 [closure] Lakeside Metal Works #4 — for Tools (Lakeside): input-starved: allocation 0.46 < 0.5 for 3 days; 12 workers displaced in Lakeside, not deleted
+- Day 24 [closure] Lakeside Metal Works #5 — for Housing Material (Lakeside): input-starved: allocation 0.46 < 0.5 for 3 days; 12 workers displaced in Lakeside, not deleted
+- Day 24 [closure] Ironbridge Metal Works #6 — for Tools (Ironbridge): input-starved: allocation 0.46 < 0.5 for 3 days; 12 workers displaced in Ironbridge, not deleted
+- Day 24 [closure] Ironbridge Metal Works #7 — for Housing Material (Ironbridge): input-starved: allocation 0.46 < 0.5 for 3 days; 12 workers displaced in Ironbridge, not deleted
+- Day 24 [closure] Lakeside Metal Works #6 — for Tools (Lakeside): input-starved: allocation 0.46 < 0.5 for 3 days; 12 workers displaced in Lakeside, not deleted
+- Day 24 [closure] Lakeside Metal Works #7 — for Housing Material (Lakeside): input-starved: allocation 0.46 < 0.5 for 3 days; 12 workers displaced in Lakeside, not deleted
+- Day 24 [closure] Ironbridge Metal Works #8 — for Tools (Ironbridge): input-starved: allocation 0.46 < 0.5 for 3 days; 12 workers displaced in Ironbridge, not deleted
+- Day 24 [closure] Ironbridge Metal Works #9 — for Housing Material (Ironbridge): input-starved: allocation 0.46 < 0.5 for 3 days; 12 workers displaced in Ironbridge, not deleted
+- Day 24 [formation] Harrowfield Iron Ore+Coal-to-Metal Works #5 (Harrowfield): unmet metal demand 120 in Harrowfield, inputs iron_ore from resource:Harrowfield:iron_ore, coal from resource:Harrowfield:coal, labour 15 available, margin $2.60/unit
+- Day 24 [formation] Ironbridge Iron Ore+Coal-to-Metal Works #10 (Ironbridge): unmet metal demand 240 in Ironbridge, inputs iron_ore from resource:Ironbridge:iron_ore, coal from resource:Ironbridge:coal, labour 23 available, margin $2.60/unit
+- Day 24 [formation] Lakeside Iron Ore+Coal-to-Metal Works #8 (Lakeside): unmet metal demand 180 in Lakeside, inputs iron_ore from resource:Lakeside:iron_ore, coal from resource:Lakeside:coal, labour 27 available, margin $2.60/unit
+- Day 24 [formation] Harrowfield Coal-to-Fuel Works #4 (Harrowfield): unmet fuel demand 180 in Harrowfield, inputs coal from resource:Harrowfield:coal, labour 27 available, margin $1.80/unit
+- Day 24 [formation] Ironbridge Coal-to-Fuel Works #3 (Ironbridge): unmet fuel demand 360 in Ironbridge, inputs coal from resource:Ironbridge:coal, labour 23 available, margin $1.80/unit
+- Day 24 [formation] Lakeside Coal-to-Fuel Works #3 (Lakeside): unmet fuel demand 270 in Lakeside, inputs coal from resource:Lakeside:coal, labour 27 available, margin $1.80/unit
+- Day 25 [formation] Harrowfield Iron Ore+Coal-to-Metal Works #6 (Harrowfield): unmet metal demand 105 in Harrowfield, inputs iron_ore from resource:Harrowfield:iron_ore, coal from resource:Harrowfield:coal, labour 15 available, margin $2.60/unit
+- Day 27 [split] Ironbridge Iron Ore+Coal-to-Metal Works #10 (Ironbridge): split into two specialised metal enterprises for tools and housing_material (both unmet > 50); workforce conserved
+- Day 27 [split] Lakeside Iron Ore+Coal-to-Metal Works #8 (Lakeside): split into two specialised metal enterprises for tools and housing_material (both unmet > 50); workforce conserved
+- Day 28 [formation] Harrowfield Iron Ore+Coal-to-Metal Works #7 (Harrowfield): unmet metal demand 90 in Harrowfield, inputs iron_ore from resource:Harrowfield:iron_ore, coal from resource:Harrowfield:coal, labour 13 available, margin $2.60/unit

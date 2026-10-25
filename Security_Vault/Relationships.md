@@ -1,0 +1,48 @@
+# Relationships
+
+- pop_steel_labourers --employed_by--> node_steel
+- pop_steel_technicians --employed_by--> node_steel
+- pop_steel_management --employed_by--> node_steel
+- pop_cardboard_labourers --employed_by--> node_cardboard
+- pop_cardboard_management --employed_by--> node_cardboard
+- pop_housing_labourers --employed_by--> node_housing
+- pop_housing_technicians --employed_by--> node_housing
+- pop_housing_management --employed_by--> node_housing
+- pop_spring_labourers --employed_by--> node_spring
+- pop_spring_technicians --employed_by--> node_spring
+- pop_spring_management --employed_by--> node_spring
+- pop_fastener_labourers --employed_by--> node_fastener
+- pop_fastener_technicians --employed_by--> node_fastener
+- pop_fastener_management --employed_by--> node_fastener
+- pop_packaging_labourers --employed_by--> node_packaging
+- pop_packaging_technicians --employed_by--> node_packaging
+- pop_packaging_management --employed_by--> node_packaging
+- pop_assembly_labourers --employed_by--> node_assembly
+- pop_assembly_technicians --employed_by--> node_assembly
+- pop_assembly_management --employed_by--> node_assembly
+- pop_dist_loaders --employed_by--> node_distribution
+- pop_dist_drivers --employed_by--> node_distribution
+- pop_dist_dispatch --employed_by--> node_distribution
+- pop_store_sales --employed_by--> node_store
+- pop_store_management --employed_by--> node_store
+- co_steel --owns--> node_steel
+- co_cardboard --owns--> node_cardboard
+- co_housing --owns--> node_housing
+- co_spring --owns--> node_spring
+- co_fastener --owns--> node_fastener
+- co_packaging --owns--> node_packaging
+- co_assembly --owns--> node_assembly
+- co_distribution --owns--> node_distribution
+- co_store --owns--> node_store
+- node_steel --ships_to--> node_housing (steel_stock)
+- node_steel --ships_to--> node_spring (steel_stock)
+- node_steel --ships_to--> node_fastener (steel_stock)
+- node_cardboard --ships_to--> node_packaging (cardboard)
+- node_housing --ships_to--> node_assembly (housing)
+- node_spring --ships_to--> node_assembly (spring)
+- node_fastener --ships_to--> node_assembly (fastener)
+- node_packaging --ships_to--> node_assembly (box)
+- node_assembly --ships_to--> node_distribution (packaged_lantern)
+- node_distribution --ships_to--> node_store (packaged_lantern)
+- force_police_ironbridge --protects--> Ironbridge
+- force_army_valdris --deployed_to--> Valdris

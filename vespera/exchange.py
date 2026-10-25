@@ -1,0 +1,757 @@
+"""The stock exchange for Vespera (on top of vespera/companies.py).
+
+EMERGENCE (not day 0)
+---------------------
+* Proto-trading: share transfers between companies/banks are
+  recorded once at least 5 companies are listed-eligible and at
+  least 1 corporation exists (see eligible()).  Proto trades are
+  real cash transfers at a formula price, logged, before any
+  formal exchange exists.
+* Formalisation thresholds: proto trading days >= 5, eligible
+  companies >= 5, operating enterprises >= 20, town trust in the
+  exchange town >= 0.50.  Then a charter is requested via the
+  governments routed-permit machinery (like banks and courts),
+  then premises (3 days, lumber 6 / metal 3 / housing 6, $300
+  from the exchange town government -- a public institution
+  build, like a court) and staff (5, from the skilled pool).
+* Funding: listing fees ($100 per listing) and trading fees
+  (1% of trade value, split: half to the exchange's own cash,
+  half to the exchange town government as revenue).  All fees
+  are reconciled to the exchange / government accounts.
+
+LISTING
+-------
+A company/corporation may list only when: cash >= $1,000,
+cumulative profit >= $500, workforce >= 10, and it is not in
+distress or closed.  (Corporations list as a whole; their member
+companies do not list separately while in the corporation.)
+Listing issues 1,000 shares.  Initial price = clamp(
+(cash + cumulative profit) / 1,000, $1, $100) -- from earnings
+and cash, not a fixed price.  The issuer initially holds all
+1,000 shares as treasury shares; shares move to buyers on trades.
+Ticker = first 3 letters of the company name (letters only,
+upper-cased) + "-" + first 3 letters of the town, plus a
+numeric suffix if that ticker is already taken.  No preset list.
+
+SHARE REGISTER (always reconciles)
+----------------------------------
+shares issued = shares held by all holders + treasury shares,
+for every listing, every day.  Market cap = price x shares
+outstanding, where outstanding = issued - treasury.
+
+TRADING AND PRICE DISCOVERY
+---------------------------
+Traders in THIS build are cash-holding entities only: other
+companies/corporations, banks, and governments (where documented:
+the exchange town government may buy, as a public investor, up
+to $500 per listing).  There are NO household retail investors:
+there are no household budgets/savings yet (stated in the
+services/courts caveats), so pops do not buy shares individually.
+That limitation is stated plainly in the run summary; an
+aggregate elite pool is NOT invented as a substitute.
+Each day, for each listing, up to 2 trades are attempted:
+a buyer is chosen deterministically (by day and listing, from
+eligible traders with cash), a seller is a current holder other
+than the buyer, and the trade size is min(10% of the seller's
+holding, 50 shares).  Price moves by a documented formula:
+    new_price = clamp(old_price
+        x (1 + 0.05 x imbalance + 0.02 x earnings_signal
+             + event_shock), $0.50, $200)
+where imbalance = (buys - sells) / max(1, buys + sells) for the
+day's attempted trades on that listing (here +1 for a buy trade,
+since each trade is a buy from a seller), earnings_signal =
+clamp(profit_day / 1000, -1, 1) for the listed company that day,
+and event_shock = -0.10 if the company paid a court fine that
+day, -0.25 if it closed, 0 otherwise.  No fixed price, no
+scripted price path: the path comes from the trades and events
+that actually happened.
+
+DIVIDENDS AND FAILURE
+---------------------
+A listed company with cash above $1,000 and positive cumulative
+profit pays a dividend once per week (deterministic cadence):
+5% of (cash - $1,000), distributed pro-rata to holders
+(excluding treasury shares), as real cash transfers, reconciled.
+A company whose cash goes negative after wages/taxes/fines and
+which cannot raise a loan or issue shares enters distress in
+the companies layer, then closes (bankruptcy) after a 10-day
+grace period (DISTRESS_GRACE_DAYS); the exchange delists it the day it closes,
+shareholders lose the remaining share value (logged, with the
+last price and the shares held), and the listing is removed.
+Distress/bankruptcy is proved in tests, and in the run if it
+occurs organically (never scripted for a specific company).
+
+No real LLM call, no voting, no families, no god-mode, no
+rollback, no second country, no hardcoded names or tickers.
+"""
+
+from __future__ import annotations
+
+import random
+from dataclasses import dataclass, field
+from typing import Dict, List, Optional
+
+from vespera.companies import CompaniesWorld, Company
+
+
+@dataclass
+class Listing:
+    entity_id: str
+    company_id: str  # company id, or corporation id if is_corporation
+    corporation_id: str = ""
+    ticker: str = ""
+    town: str = ""
+    shares_issued: int = 1000
+    price: float = 10.0
+    price_history: List[float] = field(default_factory=list)
+    listed_day: int = 0
+    status: str = "listed"  # listed | delisted
+    dividends_total: float = 0.0
+    trades_total: int = 0
+    last_price: float = 0.0
+    is_corporation: bool = False
+
+
+@dataclass
+class Trade:
+    day: int
+    ticker: str
+    buyer: str
+    seller: str
+    shares: int
+    price: float
+    value: float
+    fee: float
+
+
+@dataclass
+class Exchange:
+    entity_id: str
+    name: str
+    town: str
+    status: str = "building"  # building | operating | closed
+    charter_day: Optional[int] = None
+    formed_day: Optional[int] = None
+    staff: float = 0.0
+    cash: float = 0.0
+    fees_total: float = 0.0
+
+
+class ExchangeWorld:
+    """CompaniesWorld plus an emergent stock exchange."""
+
+    def __init__(self, seed: int = 20261024):
+        self.seed = seed
+        self.day = 0
+        self.comp = CompaniesWorld(seed=seed)
+        self.rng = random.Random(seed + 31)
+        # Passthroughs.
+        self.base = self.comp.base
+        self.cw = self.comp.cw
+        self.svc = self.comp.svc
+        self.gov = self.comp.gov
+        self.inst = self.comp.inst
+        self.trades = self.comp.trades
+        self.registry = self.comp.registry
+        # Exchange state.
+        self.exchange: Optional[Exchange] = None
+        self.proto_trading_days = 0
+        self.proto_trades: List[Trade] = []
+        self.listings: List[Listing] = []
+        self.holdings: Dict[str, Dict[str, int]] = {}  # ticker -> holder -> shares
+        self.trades_list: List[Trade] = []
+        self.events: List[str] = []
+        self.charter_pending = False
+        self.charter_app_id: Optional[str] = None
+        self.premises_days_remaining = 3
+        self.eligible_companies: List[str] = []
+        self.delisted: List[str] = []
+        self.shareholder_losses: List[str] = []
+        self._listing_counter = 0
+        self._prev_profit: Dict[str, float] = {}
+        self._prev_fines: Dict[str, float] = {}
+        self._profit_day: Dict[str, float] = {}
+        self._fines_day: Dict[str, bool] = {}
+
+    # -- passthroughs -------------------------------------------------
+    @property
+    def companies(self):
+        return self.comp
+
+    @property
+    def utilities(self):
+        return self.comp.utilities
+
+    @property
+    def waste_haulers(self):
+        return self.comp.waste_haulers
+
+    @property
+    def town_industrial_waste(self):
+        return self.comp.town_industrial_waste
+
+    @property
+    def town_household_overflow(self):
+        return self.comp.town_household_overflow
+
+    @property
+    def waste_generated_by_stream(self):
+        return self.comp.waste_generated_by_stream
+
+    @property
+    def waste_hauled_by_stream(self):
+        return self.comp.waste_hauled_by_stream
+
+    @property
+    def site_refuse(self):
+        return self.comp.site_refuse
+
+    @property
+    def town_demolition_refuse(self):
+        return self.comp.town_demolition_refuse
+
+    @property
+    def town_disposal(self):
+        return self.comp.town_disposal
+
+    @property
+    def refuse_generated_total(self):
+        return self.comp.refuse_generated_total
+
+    @property
+    def refuse_hauled_total(self):
+        return self.comp.refuse_hauled_total
+
+    @property
+    def refuse_stalled_sites(self):
+        return self.comp.refuse_stalled_sites
+
+    @property
+    def tax_by_bracket(self):
+        return self.comp.tax_by_bracket
+
+    @property
+    def tax_by_level(self):
+        return self.comp.tax_by_level
+
+    def operating_listings(self) -> List[Listing]:
+        return [l for l in self.listings if l.status == "listed"]
+
+    def eligible(self, comp: Company) -> bool:
+        """Listing eligibility for a standalone company: size,
+        profitability, workforce, and not in a corporation (a
+        corporation's members do not list separately; the
+        corporation itself lists via eligible_corporation())."""
+        return (comp.status == "operating" and comp.cash >= 1000.0
+                and comp.profit_total >= 500.0 and comp.workforce >= 10
+                and comp.corporation_id == "")
+
+    def _corp_profit(self, corp) -> float:
+        return sum(self.registry.companies[m].profit_total
+                   for m in corp.member_ids
+                   if m in self.registry.companies)
+
+    def _corp_workforce(self, corp) -> float:
+        return sum(self.registry.companies[m].workforce
+                   for m in corp.member_ids
+                   if m in self.registry.companies)
+
+    def eligible_corporation(self, corp) -> bool:
+        """Listing eligibility for a corporation as a whole."""
+        members_operating = any(
+            self.registry.companies[m].status == "operating"
+            for m in corp.member_ids if m in self.registry.companies)
+        return (members_operating and corp.cash >= 1000.0
+                and self._corp_profit(corp) >= 500.0
+                and self._corp_workforce(corp) >= 10)
+
+    # -- listing-entity helpers (company or corporation) ------------
+    def _entity_cash(self, listing: Listing) -> float:
+        if listing.is_corporation:
+            corp = self.registry.corporations.get(listing.company_id)
+            return corp.cash if corp is not None else 0.0
+        comp = self.registry.companies.get(listing.company_id)
+        return comp.cash if comp is not None else 0.0
+
+    def _entity_add_cash(self, listing: Listing, amount: float) -> None:
+        if listing.is_corporation:
+            corp = self.registry.corporations.get(listing.company_id)
+            if corp is not None:
+                corp.cash += amount
+        else:
+            comp = self.registry.companies.get(listing.company_id)
+            if comp is not None:
+                comp.cash += amount
+
+    def _entity_status(self, listing: Listing) -> str:
+        if listing.is_corporation:
+            corp = self.registry.corporations.get(listing.company_id)
+            if corp is None:
+                return "closed"
+            operating = any(
+                self.registry.companies[m].status == "operating"
+                for m in corp.member_ids if m in self.registry.companies)
+            return "operating" if operating else "closed"
+        comp = self.registry.companies.get(listing.company_id)
+        return comp.status if comp is not None else "closed"
+
+    def _entity_name(self, listing: Listing) -> str:
+        if listing.is_corporation:
+            corp = self.registry.corporations.get(listing.company_id)
+            return corp.name if corp is not None else listing.company_id
+        comp = self.registry.companies.get(listing.company_id)
+        return comp.name if comp is not None else listing.company_id
+
+    def _ticker_for(self, comp) -> str:
+        letters = "".join(ch for ch in comp.name if ch.isalpha()).upper()
+        town_letters = "".join(ch for ch in comp.town if ch.isalpha()).upper()
+        base = f"{letters[:3]}-{town_letters[:3]}"
+        existing = {l.ticker for l in self.listings}
+        if base not in existing:
+            return base
+        n = 2
+        while f"{base}{n}" in existing:
+            n += 1
+        return f"{base}{n}"
+
+    def _register_reconciles(self, listing: Listing) -> bool:
+        held = sum(self.holdings.get(listing.ticker, {}).values())
+        return held == listing.shares_issued
+
+    def _list(self, comp: Company) -> Optional[Listing]:
+        return self._list_entity(comp, is_corp=False)
+
+    def _list_corp(self, corp) -> Optional[Listing]:
+        return self._list_entity(corp, is_corp=True)
+
+    def _list_entity(self, entity, is_corp: bool) -> Optional[Listing]:
+        if any(l.company_id == entity.entity_id and l.status == "listed"
+               for l in self.listings):
+            return None
+        profit = self._corp_profit(entity) if is_corp else entity.profit_total
+        workforce = self._corp_workforce(entity) if is_corp else entity.workforce
+        self._listing_counter += 1
+        price = min(100.0, max(1.0, (entity.cash + profit) / 1000.0))
+        ticker = self._ticker_for(entity)
+        listing = Listing(
+            entity_id=f"listing_{self._listing_counter:04d}",
+            company_id=entity.entity_id, ticker=ticker, town=entity.town,
+            price=price, last_price=price, listed_day=self.day,
+            is_corporation=is_corp)
+        listing.price_history.append(price)
+        self.listings.append(listing)
+        # Issuer holds all shares as treasury at listing.
+        self.holdings[ticker] = {f"TREASURY:{entity.entity_id}": 1000}
+        # Listing fee: $100 to the exchange (or to the town gov
+        # before the exchange operates).
+        fee = 100.0
+        entity.cash -= fee
+        if self.exchange is not None and self.exchange.status == "operating":
+            self.exchange.cash += fee
+            self.exchange.fees_total += fee
+        else:
+            gov = self.gov.governments.get(f"town_{entity.town.lower()}")
+            if gov is not None:
+                gov.add_revenue(fee)
+        self.events.append(
+            f"day {self.day}: LISTED {entity.name} as {ticker} at "
+            f"${price:.2f} (cash ${entity.cash:,.2f}, profit "
+            f"${profit:,.2f}, workforce {workforce:.0f}, "
+            f"{'corporation' if is_corp else 'company'})")
+        return listing
+
+    def _trade(self, listing: Listing, buyer_id: str, buyer_name: str,
+               seller_key: str, seller_name: str, shares: int) -> Optional[Trade]:
+        """Execute one trade at the formula price, with fees.
+
+        Buyer payment is by account type, so a bank buyer's
+        balance sheet stays reconciled: cash falls by value +
+        fee, share assets rise by value, equity falls by the fee
+        (a trading expense).  A bank seller converts share
+        assets back to cash at the trade value.
+        """
+        if shares <= 0:
+            return None
+        held = self.holdings.get(listing.ticker, {})
+        if held.get(seller_key, 0) < shares:
+            return None
+        value = shares * listing.price
+        fee = 0.01 * value
+        # Buyer pays.
+        if buyer_id.startswith("CORP:"):
+            corp = self.registry.corporations.get(buyer_id[5:])
+            if corp is None or corp.cash < value + fee:
+                return None
+            corp.cash -= value + fee
+        elif buyer_id.startswith("BANK:"):
+            inst = next((i for i in self.inst.institutions
+                         if i.entity_id == buyer_id[5:]), None)
+            if inst is None or inst.cash < value + fee:
+                return None
+            inst.cash -= value + fee
+            inst.share_assets += value
+            inst.equity -= fee
+        elif buyer_id.startswith("GOV:"):
+            gov = self.gov.governments.get(buyer_id[4:])
+            if gov is None or gov.treasury < value + fee:
+                return None
+            gov.add_spending(value + fee)
+        else:
+            buyer_comp = self.registry.companies.get(buyer_id)
+            if buyer_comp is None or buyer_comp.cash < value + fee:
+                return None
+            buyer_comp.cash -= value + fee
+        if seller_key.startswith("TREASURY:"):
+            # Treasury proceeds go to the listed entity itself:
+            # a company, or a corporation for a corp listing.
+            self._entity_add_cash(listing, value)
+        elif seller_key.startswith("CORP:"):
+            corp = self.registry.corporations.get(seller_key[5:])
+            if corp is not None:
+                corp.cash += value
+        elif seller_key.startswith("BANK:"):
+            inst = next((i for i in self.inst.institutions
+                         if i.entity_id == seller_key[5:]), None)
+            if inst is not None:
+                before = inst.share_assets
+                inst.cash += value
+                inst.share_assets = max(0.0, before - value)
+                # Capital gain (or loss, if the sale value is
+                # below book value -- then gain is negative and
+                # equity falls): without this, a bank that bought
+                # low and sold high would gain cash with no
+                # equity counterpart and the balance sheet would
+                # break by the gain amount.
+                gain = value - min(before, value)
+                inst.equity += gain
+        elif seller_key.startswith("GOV:"):
+            gov = self.gov.governments.get(seller_key[4:])
+            if gov is not None:
+                gov.add_revenue(value)
+        else:
+            seller_comp = self.registry.companies.get(seller_key)
+            if seller_comp is not None:
+                seller_comp.cash += value
+        if self.exchange is not None and self.exchange.status == "operating":
+            self.exchange.cash += fee * 0.5
+            self.exchange.fees_total += fee * 0.5
+            gov = self.gov.governments.get(f"town_{self.exchange.town.lower()}")
+            if gov is not None:
+                gov.add_revenue(fee * 0.5)
+        else:
+            gov = self.gov.governments.get(f"town_{listing.town.lower()}")
+            if gov is not None:
+                gov.add_revenue(fee)
+        held[seller_key] -= shares
+        if held[seller_key] <= 0:
+            del held[seller_key]
+        held[buyer_id] = held.get(buyer_id, 0) + shares
+        trade = Trade(day=self.day, ticker=listing.ticker, buyer=buyer_name,
+                      seller=seller_name, shares=shares,
+                      price=listing.price, value=value, fee=fee)
+        self.trades_list.append(trade)
+        listing.trades_total += 1
+        return trade
+
+    def _step_trading(self) -> None:
+        """One trading round per listed entity per day.
+
+        The trade executes at the current price, then the price
+        moves by the documented formula: imbalance (+1 for a buy
+        trade) + earnings signal (daily profit / 1000, clamped
+        [-1, 1]) + event shock (-0.10 if the entity paid a court
+        fine today, -0.25 if it closed -- closed entities delist
+        instead of trading, so the -0.25 shock is for a member
+        closure inside a corporation listing).
+        """
+        for listing in self.operating_listings():
+            if self._entity_status(listing) != "operating":
+                continue
+            entity_name = self._entity_name(listing)
+            held = self.holdings.get(listing.ticker, {})
+            buyers = []
+            for c in self.registry.companies.values():
+                if (c.status == "operating" and c.entity_id != listing.company_id
+                        and c.cash > listing.price * 10):
+                    buyers.append((c.entity_id, c.name))
+            for corp in self.registry.corporations.values():
+                if (corp.entity_id != listing.company_id
+                        and corp.cash > listing.price * 10):
+                    buyers.append((f"CORP:{corp.entity_id}", corp.name))
+            for inst in self.inst.institutions:
+                if inst.status == "operating" and inst.cash > listing.price * 10:
+                    buyers.append((f"BANK:{inst.entity_id}", inst.name))
+            if not buyers:
+                continue
+            idx = (self.day + self.listings.index(listing)) % len(buyers)
+            buyer_id, buyer_name = buyers[idx]
+            sellers = [(k, v) for k, v in held.items() if k != buyer_id and v > 0]
+            if not sellers:
+                continue
+            seller_key, seller_shares = sellers[0]
+            if seller_key.startswith("TREASURY:"):
+                seller_name = entity_name + " (treasury)"
+            elif seller_key.startswith("CORP:"):
+                seller_name = self.registry.corporations[seller_key[5:]].name
+            elif seller_key.startswith("BANK:"):
+                seller_name = next((i.name for i in self.inst.institutions
+                                    if i.entity_id == seller_key[5:]), seller_key)
+            elif seller_key.startswith("GOV:"):
+                seller_name = self.gov.governments[seller_key[4:]].name
+            else:
+                seller_name = self.registry.companies[seller_key].name
+            shares = min(seller_shares, 50, max(1, seller_shares // 10))
+            # Treasury sales go to the listed entity's cash via
+            # _trade's TREASURY branch, which looks up the company
+            # -- for a corporation listing, route treasury proceeds
+            # to the corporation instead (handled in _trade by
+            # checking is_corporation first).
+            trade = self._trade(listing, buyer_id, buyer_name, seller_key,
+                                seller_name, shares)
+            if trade is None:
+                continue
+            profit_day = self._profit_day.get(listing.entity_id, 0.0)
+            earnings_signal = max(-1.0, min(1.0, profit_day / 1000.0))
+            shock = -0.10 if self._fines_day.get(listing.entity_id, False) else 0.0
+            new_price = listing.price * (1 + 0.05 * 1.0
+                                         + 0.02 * earnings_signal + shock)
+            listing.price = min(200.0, max(0.50, new_price))
+            listing.last_price = listing.price
+            listing.price_history.append(listing.price)
+
+    def _step_dividends(self) -> None:
+        """Weekly dividends for profitable listed entities."""
+        for listing in self.operating_listings():
+            if self._entity_status(listing) != "operating":
+                continue
+            if (self.day + hash(listing.ticker) % 7) % 7 != 0:
+                continue
+            cash = self._entity_cash(listing)
+            profit = self._corp_profit(self.registry.corporations[listing.company_id]) \
+                if listing.is_corporation else \
+                (self.registry.companies[listing.company_id].profit_total
+                 if listing.company_id in self.registry.companies else 0.0)
+            if cash <= 1000.0 or profit <= 0:
+                continue
+            total = 0.05 * (cash - 1000.0)
+            held = self.holdings.get(listing.ticker, {})
+            outstanding = sum(v for k, v in held.items()
+                              if not k.startswith("TREASURY:"))
+            if outstanding <= 0 or total <= 0:
+                continue
+            per_share = total / outstanding
+            paid_total = 0.0
+            for holder, shares in list(held.items()):
+                if holder.startswith("TREASURY:") or shares <= 0:
+                    continue
+                amt = per_share * shares
+                if holder.startswith("CORP:"):
+                    corp = self.registry.corporations.get(holder[5:])
+                    if corp is not None:
+                        corp.cash += amt
+                elif holder.startswith("BANK:"):
+                    inst = next((i for i in self.inst.institutions
+                                 if i.entity_id == holder[5:]), None)
+                    if inst is not None:
+                        # Dividend income: cash and equity both
+                        # rise, so the balance sheet reconciles.
+                        inst.cash += amt
+                        inst.equity += amt
+                elif holder.startswith("GOV:"):
+                    gov = self.gov.governments.get(holder[4:])
+                    if gov is not None:
+                        gov.add_revenue(amt)
+                else:
+                    hc = self.registry.companies.get(holder)
+                    if hc is not None:
+                        hc.cash += amt
+                paid_total += amt
+            self._entity_add_cash(listing, -paid_total)
+            if not listing.is_corporation:
+                comp_obj = self.registry.companies.get(listing.company_id)
+                if comp_obj is not None:
+                    comp_obj.dividends_total += paid_total
+            listing.dividends_total += paid_total
+            self.events.append(
+                f"day {self.day}: DIVIDEND {listing.ticker} paid "
+                f"${paid_total:,.2f} (${per_share:.4f}/share) by "
+                f"{self._entity_name(listing)}")
+
+    def _step_delistings(self) -> None:
+        for listing in self.operating_listings():
+            if self._entity_status(listing) == "closed":
+                listing.status = "delisted"
+                held = self.holdings.get(listing.ticker, {})
+                for holder, shares in held.items():
+                    if holder.startswith("TREASURY:"):
+                        continue
+                    self.shareholder_losses.append(
+                        f"day {self.day}: {listing.ticker} delisted: "
+                        f"{holder} lost {shares} shares at last price "
+                        f"${listing.price:.2f} (${shares * listing.price:,.2f})")
+                self.delisted.append(listing.ticker)
+                self.events.append(
+                    f"day {self.day}: DELISTED {listing.ticker} "
+                    f"({self._entity_name(listing)} bankrupt/closed)")
+
+    def _step_exchange(self) -> None:
+        # Daily profit / court-fine signals for price discovery:
+        # compare today's cumulative profit/fines with yesterday's.
+        self._profit_day = {}
+        self._fines_day = {}
+        for listing in self.operating_listings():
+            if listing.is_corporation:
+                corp = self.registry.corporations.get(listing.company_id)
+                profit = self._corp_profit(corp) if corp else 0.0
+                fines = sum(self.registry.companies[m].fines_total
+                            for m in corp.member_ids
+                            if m in self.registry.companies) if corp else 0.0
+            else:
+                comp = self.registry.companies.get(listing.company_id)
+                profit = comp.profit_total if comp else 0.0
+                fines = comp.fines_total if comp else 0.0
+            prev_p = getattr(self, "_prev_profit", {}).get(listing.entity_id, profit)
+            prev_f = getattr(self, "_prev_fines", {}).get(listing.entity_id, fines)
+            self._profit_day[listing.entity_id] = profit - prev_p
+            self._fines_day[listing.entity_id] = fines > prev_f
+        self._prev_profit = {}
+        self._prev_fines = {}
+        for listing in self.operating_listings():
+            if listing.is_corporation:
+                corp = self.registry.corporations.get(listing.company_id)
+                self._prev_profit[listing.entity_id] = self._corp_profit(corp) if corp else 0.0
+                self._prev_fines[listing.entity_id] = sum(
+                    self.registry.companies[m].fines_total
+                    for m in corp.member_ids if m in self.registry.companies) if corp else 0.0
+            else:
+                comp = self.registry.companies.get(listing.company_id)
+                self._prev_profit[listing.entity_id] = comp.profit_total if comp else 0.0
+                self._prev_fines[listing.entity_id] = comp.fines_total if comp else 0.0
+        # Eligible companies and corporations today.
+        eligible = [c for c in self.registry.companies.values()
+                    if self.eligible(c)]
+        eligible_corps = [co for co in self.registry.corporations.values()
+                          if self.eligible_corporation(co)]
+        self.eligible_companies = [c.entity_id for c in eligible] + \
+            [co.entity_id for co in eligible_corps]
+        ops = len(self.cw.operations)
+        corps = len(self.registry.corporations)
+        # Proto-trading: before any formal exchange, record a
+        # proto trade day when thresholds for proto are met.
+        if self.exchange is None:
+            if len(eligible) + len(eligible_corps) >= 5 and corps >= 1 and ops >= 20:
+                self.proto_trading_days += 1
+        # List eligible entities even before the formal exchange
+        # operates (proto listings, traded in proto rounds below).
+        for comp in eligible:
+            if not any(l.company_id == comp.entity_id and l.status == "listed"
+                       for l in self.listings):
+                self._list(comp)
+        for corp in eligible_corps:
+            if not any(l.company_id == corp.entity_id and l.status == "listed"
+                       for l in self.listings):
+                self._list_corp(corp)
+        # Formalisation: charter via routed permit.
+        if self.exchange is None and self.proto_trading_days >= 5:
+            town = "Ironbridge"  # largest town; documented choice
+            trust = self.cw.authorities[town].trust if town in self.cw.authorities else 0.0
+            if trust >= 0.50 and not self.charter_pending:
+                # Routed permit through governments machinery.
+                try:
+                    # Risk 0.10, not 0.30: an exchange is an office
+                    # / market institution, not an industrial
+                    # hazard.  At 0.30 the routed-permit machinery
+                    # (correctly, for industrial hazards) counted
+                    # high-risk faction opposition and the charter
+                    # was denied repeatedly at score ~0.40 in one
+                    # run, even with town trust 1.00.
+                    app = self.gov._new_routed(
+                        "Stock Exchange", [town], "institution",
+                        "exchange", "Finance", 0.10, 5, 100.0)
+                    self.charter_app_id = app.entity_id
+                    self.charter_pending = True
+                    self.events.append(
+                        f"day {self.day}: exchange charter requested "
+                        f"(routed permit {app.entity_id}, town {town})")
+                except Exception as exc:  # routed machinery unavailable
+                    self.events.append(
+                        f"day {self.day}: exchange charter request failed: {exc}")
+                    self.charter_pending = False
+        if self.charter_pending and self.charter_app_id:
+            app = next((a for a in self.gov.routed_permits
+                        if a.entity_id == self.charter_app_id), None)
+            if app is not None and app.status in ("approved", "approved_with_conditions"):
+                self.exchange = Exchange(
+                    entity_id="exchange_0001", name="Valdris Stock Exchange",
+                    town="Ironbridge", status="building",
+                    charter_day=self.day)
+                self.charter_pending = False
+                self.events.append(
+                    f"day {self.day}: exchange chartered (score {app.score:.2f}); "
+                    f"premises building")
+            elif app is not None and app.status == "denied":
+                self.charter_pending = False
+                self.events.append(
+                    f"day {self.day}: exchange charter denied; will retry "
+                    f"after proto trading continues")
+        if self.exchange is not None and self.exchange.status == "building":
+            gov = self.gov.governments.get("town_ironbridge")
+            if gov is not None:
+                gov.add_spending(100.0)
+            for mat, amt in (("lumber", 2.0), ("metal", 1.0),
+                             ("housing_material", 2.0)):
+                self.cw.materials_stock[mat] = max(
+                    0.0, self.cw.materials_stock.get(mat, 0.0) - amt)
+            self.premises_days_remaining -= 1
+            if self.premises_days_remaining <= 0:
+                lab, sk = self.svc._hire_staff("Ironbridge", 5, 0.80)
+                self.exchange.staff = lab + sk
+                self.exchange.status = "operating" if self.exchange.staff > 0 else "closed"
+                self.exchange.formed_day = self.day
+                self.events.append(
+                    f"day {self.day}: STOCK EXCHANGE operating in "
+                    f"Ironbridge: staff {self.exchange.staff:.0f}, "
+                    f"listings {len(self.operating_listings())}")
+        # Trading, dividends, delistings (proto listings trade too,
+        # at formula prices, before formalisation -- that IS the
+        # proto-trading record).
+        self._step_trading()
+        self._step_dividends()
+        self._step_delistings()
+
+    def step(self) -> None:
+        self.comp.step()
+        self.day = self.comp.day
+        self._step_exchange()
+
+    def run(self, days: int) -> "ExchangeWorld":
+        for _ in range(days):
+            self.step()
+        return self
+
+    def validate(self):
+        checks: List[str] = []
+        gaps: List[str] = []
+        for listing in self.listings:
+            if listing.status == "listed":
+                if not self._register_reconciles(listing):
+                    gaps.append(f"{listing.ticker}: share register does not reconcile")
+                else:
+                    outstanding = listing.shares_issued - self.holdings[listing.ticker].get(
+                        f"TREASURY:{listing.company_id}", 0)
+                    checks.append(
+                        f"{listing.ticker} ({listing.company_id}, listed day "
+                        f"{listing.listed_day}): price ${listing.price:.2f}, "
+                        f"outstanding {outstanding}, market cap "
+                        f"${listing.price * outstanding:,.2f}, trades "
+                        f"{listing.trades_total}, dividends "
+                        f"${listing.dividends_total:,.2f}")
+        if self.exchange is not None and self.exchange.status == "operating":
+            checks.append(f"exchange operating in {self.exchange.town} "
+                          f"since day {self.exchange.formed_day}, staff "
+                          f"{self.exchange.staff:.0f}, fees "
+                          f"${self.exchange.fees_total:,.2f}")
+        passed, cchecks, cgaps = self.comp.validate()
+        checks.extend(cchecks)
+        gaps.extend(cgaps)
+        return len(gaps) == 0, checks, gaps

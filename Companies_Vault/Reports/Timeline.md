@@ -1,0 +1,504 @@
+# Timeline
+
+- Day 1: ops 0, capital $10,000, academia stage 0, companies 9 operating, corps 0, listings 0, trades 0, utilities 0 operating, haulers 0 operating
+- Day 2: ops 0, capital $10,000, academia stage 0, companies 9 operating, corps 0, listings 0, trades 0, utilities 0 operating, haulers 0 operating
+- Day 3: ops 0, capital $9,696, academia stage 0, companies 9 operating, corps 0, listings 0, trades 0, utilities 0 operating, haulers 0 operating
+- Day 4: ops 0, capital $8,522, academia stage 0, companies 9 operating, corps 0, listings 0, trades 0, utilities 0 operating, haulers 0 operating
+- Day 5: ops 1, capital $8,476, academia stage 0, companies 10 operating, corps 0, listings 0, trades 0, utilities 0 operating, haulers 0 operating
+- Day 6: ops 1, capital $8,476, academia stage 0, companies 10 operating, corps 0, listings 0, trades 0, utilities 0 operating, haulers 0 operating
+- Day 7: ops 1, capital $8,476, academia stage 0, companies 10 operating, corps 0, listings 0, trades 0, utilities 0 operating, haulers 0 operating
+- Day 8: ops 1, capital $8,476, academia stage 0, companies 10 operating, corps 0, listings 0, trades 0, utilities 0 operating, haulers 0 operating
+- Day 9: ops 1, capital $8,287, academia stage 0, companies 10 operating, corps 0, listings 0, trades 0, utilities 0 operating, haulers 0 operating
+- Day 10: ops 1, capital $8,098, academia stage 0, companies 10 operating, corps 0, listings 0, trades 0, utilities 0 operating, haulers 0 operating
+- Day 11: ops 1, capital $7,860, academia stage 0, companies 11 operating, corps 0, listings 0, trades 0, utilities 0 operating, haulers 0 operating
+- Day 12: ops 2, capital $7,530, academia stage 0, companies 12 operating, corps 0, listings 0, trades 0, utilities 0 operating, haulers 0 operating
+- Day 13: ops 2, capital $7,284, academia stage 0, companies 12 operating, corps 0, listings 0, trades 0, utilities 0 operating, haulers 1 operating
+- Day 14: ops 2, capital $7,058, academia stage 0, companies 12 operating, corps 0, listings 0, trades 0, utilities 0 operating, haulers 1 operating
+- Day 15: ops 5, capital $6,770, academia stage 0, companies 15 operating, corps 0, listings 0, trades 0, utilities 0 operating, haulers 1 operating
+- Day 16: ops 6, capital $6,552, academia stage 0, companies 16 operating, corps 0, listings 0, trades 0, utilities 0 operating, haulers 1 operating
+- Day 17: ops 7, capital $6,297, academia stage 0, companies 20 operating, corps 0, listings 0, trades 0, utilities 0 operating, haulers 1 operating
+- Day 18: ops 7, capital $6,038, academia stage 0, companies 20 operating, corps 0, listings 0, trades 0, utilities 0 operating, haulers 1 operating
+- Day 19: ops 7, capital $5,691, academia stage 0, companies 20 operating, corps 0, listings 0, trades 0, utilities 0 operating, haulers 1 operating
+- Day 20: ops 7, capital $5,365, academia stage 0, companies 20 operating, corps 0, listings 0, trades 0, utilities 3 operating, haulers 1 operating
+- Day 21: ops 7, capital $5,097, academia stage 0, companies 21 operating, corps 0, listings 1, trades 1, utilities 3 operating, haulers 1 operating
+- Day 22: ops 7, capital $4,739, academia stage 0, companies 21 operating, corps 0, listings 1, trades 2, utilities 3 operating, haulers 1 operating
+- Day 23: ops 7, capital $4,410, academia stage 0, companies 22 operating, corps 0, listings 1, trades 3, utilities 3 operating, haulers 1 operating
+- Day 24: ops 8, capital $4,731, academia stage 0, companies 24 operating, corps 0, listings 1, trades 4, utilities 3 operating, haulers 1 operating
+- Day 25: ops 9, capital $4,680, academia stage 0, companies 25 operating, corps 0, listings 2, trades 6, utilities 3 operating, haulers 1 operating
+- Day 26: ops 10, capital $4,693, academia stage 0, companies 26 operating, corps 0, listings 2, trades 8, utilities 3 operating, haulers 1 operating
+- Day 27: ops 12, capital $5,027, academia stage 0, companies 29 operating, corps 0, listings 2, trades 10, utilities 3 operating, haulers 1 operating
+- Day 28: ops 13, capital $5,581, academia stage 1, companies 30 operating, corps 0, listings 2, trades 11, utilities 3 operating, haulers 1 operating
+- Day 29: ops 13, capital $5,713, academia stage 1, companies 30 operating, corps 0, listings 2, trades 12, utilities 3 operating, haulers 1 operating
+- Day 30: ops 13, capital $5,894, academia stage 1, companies 30 operating, corps 0, listings 2, trades 14, utilities 3 operating, haulers 1 operating
+- Day 31: ops 13, capital $7,234, academia stage 1, companies 30 operating, corps 0, listings 2, trades 16, utilities 3 operating, haulers 1 operating
+- Day 32: ops 14, capital $7,212, academia stage 1, companies 31 operating, corps 1, listings 2, trades 16, utilities 3 operating, haulers 1 operating
+- Day 33: ops 14, capital $8,191, academia stage 1, companies 32 operating, corps 1, listings 2, trades 17, utilities 3 operating, haulers 1 operating
+- Day 34: ops 15, capital $8,872, academia stage 1, companies 33 operating, corps 2, listings 2, trades 17, utilities 3 operating, haulers 1 operating
+- Day 35: ops 15, capital $10,256, academia stage 1, companies 33 operating, corps 2, listings 2, trades 19, utilities 3 operating, haulers 1 operating
+- Day 36: ops 15, capital $11,112, academia stage 1, companies 33 operating, corps 2, listings 2, trades 20, utilities 3 operating, haulers 1 operating
+- Day 37: ops 15, capital $11,499, academia stage 1, companies 33 operating, corps 2, listings 2, trades 22, utilities 3 operating, haulers 1 operating
+- Day 38: ops 15, capital $13,673, academia stage 1, companies 33 operating, corps 2, listings 2, trades 24, utilities 3 operating, haulers 1 operating
+- Day 39: ops 15, capital $14,106, academia stage 1, companies 33 operating, corps 2, listings 3, trades 27, utilities 3 operating, haulers 1 operating
+- Day 40: ops 18, capital $14,470, academia stage 1, companies 36 operating, corps 2, listings 3, trades 29, utilities 3 operating, haulers 1 operating
+- Day 41: ops 19, capital $14,473, academia stage 1, companies 37 operating, corps 3, listings 3, trades 32, utilities 3 operating, haulers 1 operating
+- Day 42: ops 19, capital $15,724, academia stage 1, companies 38 operating, corps 3, listings 3, trades 35, utilities 3 operating, haulers 1 operating
+- Day 43: ops 22, capital $15,491, academia stage 2, companies 42 operating, corps 4, listings 3, trades 37, utilities 3 operating, haulers 1 operating
+- Day 44: ops 22, capital $14,945, academia stage 2, companies 43 operating, corps 4, listings 3, trades 40, utilities 3 operating, haulers 2 operating
+- Day 45: ops 23, capital $16,530, academia stage 2, companies 44 operating, corps 4, listings 3, trades 43, utilities 3 operating, haulers 2 operating
+- Day 46: ops 23, capital $15,985, academia stage 2, companies 44 operating, corps 4, listings 3, trades 46, utilities 3 operating, haulers 3 operating
+- Day 47: ops 28, capital $15,494, academia stage 2, companies 49 operating, corps 5, listings 4, trades 48, utilities 3 operating, haulers 3 operating
+- Day 48: ops 30, capital $15,469, academia stage 2, companies 51 operating, corps 5, listings 4, trades 51, utilities 3 operating, haulers 3 operating
+- Day 49: ops 32, capital $16,586, academia stage 2, companies 53 operating, corps 5, listings 4, trades 55, utilities 3 operating, haulers 3 operating
+- Day 50: ops 33, capital $15,907, academia stage 2, companies 57 operating, corps 5, listings 4, trades 59, utilities 3 operating, haulers 3 operating
+- Day 51: ops 36, capital $15,809, academia stage 2, companies 60 operating, corps 5, listings 4, trades 63, utilities 3 operating, haulers 3 operating
+- Day 52: ops 25, capital $15,854, academia stage 3, companies 65 operating, corps 5, listings 4, trades 67, utilities 3 operating, haulers 3 operating
+- Day 53: ops 26, capital $14,315, academia stage 3, companies 69 operating, corps 5, listings 5, trades 72, utilities 6 operating, haulers 3 operating
+- Day 54: ops 29, capital $12,875, academia stage 3, companies 73 operating, corps 5, listings 5, trades 77, utilities 6 operating, haulers 6 operating
+- Day 55: ops 32, capital $13,161, academia stage 3, companies 79 operating, corps 5, listings 5, trades 82, utilities 6 operating, haulers 9 operating
+- Day 56: ops 37, capital $14,841, academia stage 3, companies 86 operating, corps 5, listings 5, trades 86, utilities 6 operating, haulers 9 operating
+- Day 57: ops 37, capital $14,043, academia stage 3, companies 86 operating, corps 5, listings 5, trades 90, utilities 6 operating, haulers 9 operating
+- Day 58: ops 40, capital $13,141, academia stage 3, companies 89 operating, corps 5, listings 7, trades 95, utilities 9 operating, haulers 9 operating
+- Day 59: ops 48, capital $13,851, academia stage 3, companies 98 operating, corps 6, listings 7, trades 100, utilities 9 operating, haulers 9 operating
+- Day 60: ops 51, capital $8,759, academia stage 3, companies 102 operating, corps 7, listings 8, trades 107, utilities 9 operating, haulers 9 operating
+- Day 61: ops 64, capital $4,506, academia stage 3, companies 118 operating, corps 8, listings 9, trades 115, utilities 9 operating, haulers 9 operating
+- Day 62: ops 76, capital $3,297, academia stage 3, companies 133 operating, corps 9, listings 10, trades 122, utilities 9 operating, haulers 9 operating
+- Day 63: ops 86, capital $4,159, academia stage 3, companies 144 operating, corps 9, listings 11, trades 130, utilities 9 operating, haulers 9 operating
+- Day 64: ops 92, capital $1,677, academia stage 4, companies 151 operating, corps 9, listings 12, trades 138, utilities 9 operating, haulers 9 operating
+- Day 65: ops 96, capital $2,984, academia stage 4, companies 154 operating, corps 9, listings 13, trades 145, utilities 9 operating, haulers 9 operating
+- Day 66: ops 101, capital $5,125, academia stage 4, companies 162 operating, corps 10, listings 14, trades 155, utilities 9 operating, haulers 9 operating
+- Day 67: ops 106, capital $2,349, academia stage 4, companies 167 operating, corps 11, listings 16, trades 167, utilities 9 operating, haulers 9 operating
+- Day 68: ops 106, capital $3,205, academia stage 4, companies 168 operating, corps 12, listings 17, trades 177, utilities 9 operating, haulers 9 operating
+- Day 69: ops 106, capital $5,432, academia stage 4, companies 168 operating, corps 13, listings 18, trades 187, utilities 9 operating, haulers 9 operating
+- Day 70: ops 109, capital $5,364, academia stage 4, companies 172 operating, corps 14, listings 22, trades 204, utilities 9 operating, haulers 9 operating
+- Day 71: ops 118, capital $2,914, academia stage 4, companies 181 operating, corps 15, listings 24, trades 226, utilities 9 operating, haulers 9 operating
+- Day 72: ops 120, capital $4,299, academia stage 4, companies 182 operating, corps 16, listings 26, trades 247, utilities 9 operating, haulers 9 operating
+- Day 73: ops 126, capital $6,073, academia stage 4, companies 186 operating, corps 17, listings 27, trades 267, utilities 9 operating, haulers 8 operating
+- Day 74: ops 133, capital $3,727, academia stage 4, companies 194 operating, corps 18, listings 30, trades 292, utilities 9 operating, haulers 8 operating
+- Day 75: ops 143, capital $4,890, academia stage 4, companies 203 operating, corps 19, listings 31, trades 318, utilities 9 operating, haulers 8 operating
+
+## Firsts
+
+- waste_hauler: day 13: Ironbridge
+- utility_water: day 20: Ironbridge water
+- utility_sewage: day 20: Ironbridge sewage
+- utility_garbage: day 20: Ironbridge garbage
+- listing: day 21: PER-IRO
+- trade: day 21: PER-IRO
+- dividend: day 22: day 22: DIVIDEND PER-IRO paid $77.58 ($0.7758/share) by Personal Care — Ironbridge — Care Shortage
+- corporation: day 32: Ironbridge Timber Corporation — Ironbridge Timber-to-Lumber Works #1
+- exchange: day 67: Valdris Stock Exchange
+
+## Company / corporation / exchange events (selected)
+
+- day 5: Ironbridge -to-Power Distribution Works #1 reinvested $50.00 of operating cash into investment capital
+- day 11: waste-hauling business premises building in Ironbridge (total hauling demand 24.3 units, target 1 haulers)
+- day 12: Ironbridge -to-Power Distribution Works #1 reinvested $39.40 of operating cash into investment capital
+- day 13: waste-hauling business operating in Ironbridge: staff 3, capacity 15.0 units/day
+- day 17: water utility premises building in Ironbridge (public works, town government funded)
+- day 17: sewage utility premises building in Ironbridge (public works, town government funded)
+- day 17: garbage utility premises building in Ironbridge (public works, town government funded)
+- day 19: Ironbridge -to-Power Distribution Works #1 reinvested $29.86 of operating cash into investment capital
+- day 20: Meals — Ironbridge — Meal Shortage in distress (cash $-86.67)
+- day 20: water utility operating in Ironbridge: staff 5, capacity 150 units/day
+- day 20: sewage utility operating in Ironbridge: staff 5, capacity 100 units/day
+- day 20: garbage utility operating in Ironbridge: staff 5, capacity 75 units/day
+- day 23: Health Services — Ironbridge — Clinic Shortage in distress (cash $-70.00)
+- day 24: Personal Care — Ironbridge — Care Shortage reinvested $441.93 of operating cash into investment capital
+- day 25: Meals — Ironbridge — Meal Shortage in distress (cash $-86.67)
+- day 26: Ironbridge -to-Power Distribution Works #1 reinvested $10.53 of operating cash into investment capital
+- day 27: Entertainment — Ironbridge — Leisure Shortage reinvested $320.07 of operating cash into investment capital
+- day 28: Repair Services — Ironbridge — Repair Shortage reinvested $458.67 of operating cash into investment capital
+- day 29: BANKRUPTCY: Meals — Ironbridge — Meal Shortage (Ironbridge) closed: insolvent for 10 days; workforce 10 displaced, not deleted; remaining cash $-266.67 written off
+- day 29: Health Services — Ironbridge — Clinic Shortage in distress (cash $-70.00)
+- day 31: Personal Care — Ironbridge — Care Shortage reinvested $1,242.18 of operating cash into investment capital
+- day 32: BANKRUPTCY: Health Services — Ironbridge — Clinic Shortage (Ironbridge) closed: insolvent for 10 days; workforce 10 displaced, not deleted; remaining cash $-250.00 written off
+- day 32: corporation formed: Ironbridge Timber Corporation — Ironbridge Timber-to-Lumber Works #1 from Ironbridge Timber-to-Lumber Works #1 + Ironbridge Timber-to-Lumber Works #2 (cash $23.95)
+- day 32: Ironbridge Timber-to-Lumber Works #1 reinvested $14.90 of operating cash into investment capital
+- day 34: BANKRUPTCY: Meals — Ironbridge — Meal Shortage (Ironbridge) closed: insolvent for 10 days; workforce 10 displaced, not deleted; remaining cash $-266.67 written off
+- day 34: corporation formed: Lakeside Timber Corporation — Lakeside Timber-to-Lumber Works #1 from Lakeside Timber-to-Lumber Works #1 + Lakeside Timber-to-Lumber Works #2 (cash $12.82)
+- day 34: Entertainment — Ironbridge — Leisure Shortage reinvested $770.75 of operating cash into investment capital
+- day 34: Lakeside Timber-to-Lumber Works #1 reinvested $10.09 of operating cash into investment capital
+- day 35: Repair Services — Ironbridge — Repair Shortage reinvested $1,005.43 of operating cash into investment capital
+- day 35: Ironbridge Timber-to-Lumber Works #2 reinvested $34.11 of operating cash into investment capital
+- day 37: Ironbridge Metal-to-Tools Works #1 reinvested $32.23 of operating cash into investment capital
+- day 38: BANKRUPTCY: Health Services — Ironbridge — Clinic Shortage (Ironbridge) closed: insolvent for 10 days; workforce 10 displaced, not deleted; remaining cash $-250.00 written off
+- day 38: Personal Care — Ironbridge — Care Shortage reinvested $1,818.00 of operating cash into investment capital
+- day 39: Ironbridge Timber-to-Lumber Works #1 reinvested $77.46 of operating cash into investment capital
+- day 41: Meals — Ironbridge — Meal Shortage in distress (cash $-86.67)
+- day 41: corporation formed: Ironbridge Metal Corporation — Ironbridge Iron Ore+Coal-to-Metal Works #1 from Ironbridge Iron Ore+Coal-to-Metal Works #1 + Ironbridge Iron Ore+Coal-to-Metal Works #2 (cash $14.35)
+- day 41: Entertainment — Ironbridge — Leisure Shortage reinvested $589.20 of operating cash into investment capital
+- day 41: Lakeside Timber-to-Lumber Works #1 reinvested $126.24 of operating cash into investment capital
+- day 42: Repair Services — Ironbridge — Repair Shortage reinvested $1,615.96 of operating cash into investment capital
+- day 42: Ironbridge Timber-to-Lumber Works #2 reinvested $94.75 of operating cash into investment capital
+- day 42: waste-hauling business premises building in Lakeside (total hauling demand 25.4 units, target 1 haulers)
+- day 43: corporation formed: Ironbridge Tools Corporation — Ironbridge Metal-to-Tools Works #1 from Ironbridge Metal-to-Tools Works #1 + Ironbridge Metal-to-Tools Works #2 (cash $209.44)
+- day 43: Ironbridge Water Utility reinvested $3.25 of operating cash into investment capital
+- day 43: Ironbridge Metal-to-Tools Works #2 reinvested $18.25 of operating cash into investment capital
+- day 44: Health Services — Ironbridge — Clinic Shortage in distress (cash $-72.00)
+- day 44: Ironbridge Metal-to-Tools Works #1 reinvested $201.79 of operating cash into investment capital
+- day 44: waste-hauling business premises building in Harrowfield (total hauling demand 20.6 units, target 1 haulers)
+- day 44: waste-hauling business operating in Lakeside: staff 3, capacity 15.0 units/day
+- day 45: Personal Care — Ironbridge — Care Shortage reinvested $2,011.58 of operating cash into investment capital
+- day 45: Ironbridge Iron Ore+Coal-to-Metal Works #1 reinvested $27.77 of operating cash into investment capital
+- day 45: Ironbridge Iron Ore+Coal-to-Metal Works #2 reinvested $22.08 of operating cash into investment capital
+- day 46: Meals — Ironbridge — Meal Shortage in distress (cash $-86.67)
+- day 46: Harrowfield Timber-to-Lumber Works #1 reinvested $14.21 of operating cash into investment capital
+- day 46: waste-hauling business operating in Harrowfield: staff 3, capacity 15.0 units/day
+- day 47: corporation formed: Ironbridge Construction Corporation — Ironbridge Lumber+Metal-to-Housing Material Works #1 from Ironbridge Lumber+Metal-to-Housing Material Works #1 + Ironbridge Lumber+Metal-to-Housing Material Works #3 (cash $0.96)
+- day 47: Ironbridge -to-Power Distribution Works #1 reinvested $8.45 of operating cash into investment capital
+- day 47: Ironbridge Lumber+Metal-to-Housing Material Works #1 reinvested $0.43 of operating cash into investment capital
+- day 48: Entertainment — Ironbridge — Leisure Shortage reinvested $846.10 of operating cash into investment capital
+- day 48: Ironbridge Lumber+Metal-to-Housing Material Works #2 reinvested $2.16 of operating cash into investment capital
+- day 48: Repair Services — Ironbridge — Repair Shortage reinvested $17.19 of operating cash into investment capital
+- day 49: Repair Services — Ironbridge — Repair Shortage reinvested $1,825.92 of operating cash into investment capital
+- day 49: Ironbridge Timber-to-Lumber Works #2 reinvested $147.53 of operating cash into investment capital
+- day 49: Ironbridge Lumber+Metal-to-Housing Material Works #3 reinvested $12.42 of operating cash into investment capital
+- day 50: BANKRUPTCY: Meals — Ironbridge — Meal Shortage (Ironbridge) closed: insolvent for 10 days; workforce 10 displaced, not deleted; remaining cash $-266.67 written off
+- day 50: Health Services — Ironbridge — Clinic Shortage in distress (cash $-72.00)
+- day 50: Ironbridge Water Utility reinvested $53.73 of operating cash into investment capital
+- day 50: Ironbridge Metal-to-Tools Works #2 reinvested $170.85 of operating cash into investment capital
+- day 50: water utility premises building in Lakeside (public works, town government funded)
+- day 50: sewage utility premises building in Lakeside (public works, town government funded)
+- day 50: garbage utility premises building in Lakeside (public works, town government funded)
+- day 51: Ironbridge Sewage Utility reinvested $3.62 of operating cash into investment capital
+- day 51: Ironbridge Metal-to-Tools Works #1 reinvested $363.55 of operating cash into investment capital
+- day 51: Ironbridge Metal-to-Tools Works #3 reinvested $166.19 of operating cash into investment capital
+- day 51: Ironbridge Timber-to-Lumber Works #3 reinvested $16.55 of operating cash into investment capital
+- day 51: Lakeside -to-Power Distribution Works #1 reinvested $48.40 of operating cash into investment capital
+- day 52: demolition debris 24.0 units in Harrowfield from a closed operation (capacity 12.0)
+- day 52: demolition debris 40.0 units in Lakeside from a closed operation (capacity 20.0)
+- day 52: demolition debris 40.0 units in Lakeside from a closed operation (capacity 20.0)
+- day 52: demolition debris 20.8 units in Harrowfield from a closed operation (capacity 10.4)
+- day 52: demolition debris 54.0 units in Ironbridge from a closed operation (capacity 27.0)
+- day 52: demolition debris 36.8 units in Lakeside from a closed operation (capacity 18.4)
+- day 52: demolition debris 27.2 units in Harrowfield from a closed operation (capacity 13.6)
+- day 52: demolition debris 54.0 units in Ironbridge from a closed operation (capacity 27.0)
+- day 52: demolition debris 40.0 units in Lakeside from a closed operation (capacity 20.0)
+- day 52: demolition debris 20.8 units in Harrowfield from a closed operation (capacity 10.4)
+- day 52: demolition debris 54.0 units in Ironbridge from a closed operation (capacity 27.0)
+- day 52: demolition debris 36.8 units in Lakeside from a closed operation (capacity 18.4)
+- day 52: Personal Care — Ironbridge — Care Shortage reinvested $2,517.48 of operating cash into investment capital
+- day 52: Ironbridge Iron Ore+Coal-to-Metal Works #1 reinvested $54.73 of operating cash into investment capital
+- day 52: Ironbridge Iron Ore+Coal-to-Metal Works #2 reinvested $54.79 of operating cash into investment capital
+- day 52: waste-hauling business premises building in Ironbridge (total hauling demand 192.6 units, target 3 haulers)
+- day 52: waste-hauling business premises building in Lakeside (total hauling demand 202.8 units, target 4 haulers)
+- day 52: waste-hauling business premises building in Harrowfield (total hauling demand 97.5 units, target 2 haulers)
+- day 53: BANKRUPTCY: Health Services — Ironbridge — Clinic Shortage (Ironbridge) closed: insolvent for 10 days; workforce 11 displaced, not deleted; remaining cash $-270.00 written off
+- day 53: Meals — Lakeside — Meal Shortage in distress (cash $-84.67)
+- day 53: Harrowfield Timber-to-Lumber Works #1 reinvested $27.95 of operating cash into investment capital
+- day 53: water utility operating in Lakeside: staff 5, capacity 150 units/day
+- day 53: sewage utility operating in Lakeside: staff 5, capacity 100 units/day
+- day 53: garbage utility operating in Lakeside: staff 5, capacity 75 units/day
+- day 53: waste-hauling business premises building in Ironbridge (total hauling demand 181.6 units, target 3 haulers)
+- day 53: waste-hauling business premises building in Lakeside (total hauling demand 188.2 units, target 3 haulers)
+- day 53: waste-hauling business premises building in Harrowfield (total hauling demand 104.4 units, target 3 haulers)
+- day 54: Ironbridge Lumber+Metal-to-Housing Material Works #1 reinvested $42.37 of operating cash into investment capital
+- day 54: waste-hauling business operating in Ironbridge: staff 3, capacity 15.0 units/day
+- day 54: waste-hauling business operating in Lakeside: staff 3, capacity 15.0 units/day
+- day 54: waste-hauling business operating in Harrowfield: staff 3, capacity 15.0 units/day
+- day 55: BANKRUPTCY: Meals — Ironbridge — Meal Shortage (Ironbridge) closed: insolvent for 10 days; workforce 10 displaced, not deleted; remaining cash $-266.67 written off
+- day 55: Entertainment — Ironbridge — Leisure Shortage reinvested $1,257.27 of operating cash into investment capital
+- day 55: Lakeside Timber-to-Lumber Works #1 reinvested $5.87 of operating cash into investment capital
+- day 55: Ironbridge Lumber+Metal-to-Housing Material Works #2 reinvested $40.56 of operating cash into investment capital
+- day 55: Personal Care — Lakeside — Care Shortage reinvested $131.28 of operating cash into investment capital
+- day 55: water utility premises building in Harrowfield (public works, town government funded)
+- day 55: sewage utility premises building in Harrowfield (public works, town government funded)
+- day 55: garbage utility premises building in Harrowfield (public works, town government funded)
+- day 55: waste-hauling business operating in Ironbridge: staff 3, capacity 15.0 units/day
+- day 55: waste-hauling business operating in Lakeside: staff 3, capacity 15.0 units/day
+- day 55: waste-hauling business operating in Harrowfield: staff 3, capacity 15.0 units/day
+- day 56: Health Services — Lakeside — Clinic Shortage in distress (cash $-66.00)
+- day 56: Meals — Ironbridge — Meal Shortage in distress (cash $-86.67)
+- day 56: Repair Services — Ironbridge — Repair Shortage reinvested $2,210.61 of operating cash into investment capital
+- day 56: Ironbridge Lumber+Metal-to-Housing Material Works #3 reinvested $53.16 of operating cash into investment capital
+- day 56: Professional Services — Ironbridge — Bookkeeping Shortage reinvested $12.58 of operating cash into investment capital
+- day 56: Entertainment — Lakeside — Leisure Shortage reinvested $4.10 of operating cash into investment capital
+- day 57: Ironbridge Water Utility reinvested $50.80 of operating cash into investment capital
+- day 57: Ironbridge Metal-to-Tools Works #2 reinvested $274.90 of operating cash into investment capital
+- day 58: Ironbridge Sewage Utility reinvested $5.69 of operating cash into investment capital
+- day 58: Ironbridge Metal-to-Tools Works #1 reinvested $446.98 of operating cash into investment capital
+- day 58: Ironbridge Metal-to-Tools Works #3 reinvested $358.83 of operating cash into investment capital
+- day 58: Ironbridge Timber-to-Lumber Works #3 reinvested $14.90 of operating cash into investment capital
+- day 58: Ironbridge Iron Ore+Coal-to-Metal Works #3 reinvested $7.91 of operating cash into investment capital
+- day 58: Lakeside Metal-to-Tools Works #1 reinvested $57.07 of operating cash into investment capital
+- day 58: Harrowfield Metal-to-Tools Works #2 reinvested $41.38 of operating cash into investment capital
+- day 58: Harrowfield Herbs-to-Medicine Works #1 reinvested $7.65 of operating cash into investment capital
+- day 58: water utility operating in Harrowfield: staff 5, capacity 150 units/day
+- day 58: sewage utility operating in Harrowfield: staff 5, capacity 100 units/day
+- day 58: garbage utility operating in Harrowfield: staff 5, capacity 75 units/day
+- day 59: BANKRUPTCY: Health Services — Ironbridge — Clinic Shortage (Ironbridge) closed: insolvent for 10 days; workforce 11 displaced, not deleted; remaining cash $-270.00 written off
+- day 59: corporation formed: Harrowfield Textiles Corporation — Harrowfield Fibre-to-Cloth Works #2 from Harrowfield Fibre-to-Cloth Works #2 + Harrowfield Fibre-to-Cloth Works #3 (cash $0.62)
+- day 59: Personal Care — Ironbridge — Care Shortage reinvested $2,989.13 of operating cash into investment capital
+- day 59: Ironbridge Iron Ore+Coal-to-Metal Works #1 reinvested $79.00 of operating cash into investment capital
+- day 59: Ironbridge Iron Ore+Coal-to-Metal Works #2 reinvested $84.22 of operating cash into investment capital
+- day 59: Harrowfield Fibre-to-Cloth Works #3 reinvested $0.28 of operating cash into investment capital
+- day 60: Health Services — Ironbridge — Clinic Shortage in distress (cash $-72.00)
+- day 60: corporation formed: Ironbridge Metal Corporation — Ironbridge Iron Ore+Coal-to-Metal Works #3 from Ironbridge Iron Ore+Coal-to-Metal Works #3 + Ironbridge Iron Ore+Coal-to-Metal Works #5 (cash $19.84)
+- day 60: Ironbridge Timber-to-Lumber Works #1 reinvested $4.68 of operating cash into investment capital
+- day 60: Harrowfield Timber-to-Lumber Works #1 reinvested $37.29 of operating cash into investment capital
+- day 60: Harrowfield Metal-to-Tools Works #1 reinvested $31.01 of operating cash into investment capital
+- day 60: Harrowfield Metal-to-Tools Works #3 reinvested $33.99 of operating cash into investment capital
+- day 60: Harrowfield Fibre-to-Cloth Works #2 reinvested $12.23 of operating cash into investment capital
+- day 60: Personal Care — Harrowfield — Care Shortage reinvested $69.97 of operating cash into investment capital
+- day 61: Meals — Ironbridge — Meal Shortage in distress (cash $-86.67)
+- day 61: corporation formed: Ironbridge Tools Corporation — Ironbridge Metal-to-Tools Works #3 from Ironbridge Metal-to-Tools Works #3 + Ironbridge Metal-to-Tools Works #4 (cash $436.92)
+- day 61: Ironbridge Lumber+Metal-to-Housing Material Works #1 reinvested $80.11 of operating cash into investment capital
+- day 61: Meals — Harrowfield — Meal Shortage reinvested $217.38 of operating cash into investment capital
+- day 61: Ironbridge Metal-to-Tools Works #6 reinvested $12.30 of operating cash into investment capital
+- day 62: Ironbridge Iron Ore-to-Iron Ore Works #4 in distress (cash $-4.32)
+- day 62: corporation formed: Ironbridge Tools Corporation — Ironbridge Metal-to-Tools Works #5 from Ironbridge Metal-to-Tools Works #5 + Ironbridge Metal-to-Tools Works #6 (cash $58.61)
+- day 62: Entertainment — Ironbridge — Leisure Shortage reinvested $1,681.23 of operating cash into investment capital
+- day 62: Lakeside Timber-to-Lumber Works #1 reinvested $16.78 of operating cash into investment capital
+- day 62: Ironbridge Lumber+Metal-to-Housing Material Works #2 reinvested $99.99 of operating cash into investment capital
+- day 62: Repair Services — Ironbridge — Repair Shortage reinvested $229.94 of operating cash into investment capital
+- day 62: Ironbridge Iron Ore+Coal-to-Metal Works #5 reinvested $11.63 of operating cash into investment capital
+- day 62: Personal Care — Lakeside — Care Shortage reinvested $691.24 of operating cash into investment capital
+- day 63: Repair Services — Ironbridge — Repair Shortage reinvested $2,512.23 of operating cash into investment capital
+- day 63: Ironbridge Lumber+Metal-to-Housing Material Works #3 reinvested $89.83 of operating cash into investment capital
+- day 63: Professional Services — Ironbridge — Bookkeeping Shortage reinvested $164.68 of operating cash into investment capital
+- day 63: Entertainment — Lakeside — Leisure Shortage reinvested $392.00 of operating cash into investment capital
+- day 63: Ironbridge Metal-to-Tools Works #5 reinvested $39.49 of operating cash into investment capital
+- day 63: Health Services — Ironbridge — Clinic Shortage reinvested $131.34 of operating cash into investment capital
+- day 64: Ironbridge Water Utility reinvested $104.31 of operating cash into investment capital
+- day 64: Ironbridge Metal-to-Tools Works #2 reinvested $335.74 of operating cash into investment capital
+- day 64: Health Services — Harrowfield — Clinic Shortage reinvested $204.02 of operating cash into investment capital
+- day 64: Meals — Harrowfield — Meal Shortage reinvested $114.82 of operating cash into investment capital
+- day 64: Repair Services — Harrowfield — Repair Shortage reinvested $57.75 of operating cash into investment capital
+- day 65: Harrowfield Waste Hauling in distress (cash $-3.19)
+- day 65: Ironbridge Coal-to-Coal Works #5 in distress (cash $-25.92)
+- day 65: Ironbridge Sewage Utility reinvested $33.72 of operating cash into investment capital
+- day 65: Ironbridge Metal-to-Tools Works #1 reinvested $475.44 of operating cash into investment capital
+- day 65: Ironbridge Metal-to-Tools Works #3 reinvested $408.12 of operating cash into investment capital
+- day 65: Ironbridge Timber-to-Lumber Works #3 reinvested $13.41 of operating cash into investment capital
+- day 65: Ironbridge Iron Ore+Coal-to-Metal Works #3 reinvested $37.81 of operating cash into investment capital
+- day 65: Lakeside Metal-to-Tools Works #1 reinvested $173.81 of operating cash into investment capital
+- day 65: Harrowfield Metal-to-Tools Works #2 reinvested $162.61 of operating cash into investment capital
+- day 65: Harrowfield Herbs-to-Medicine Works #1 reinvested $71.22 of operating cash into investment capital
+- day 65: Harrowfield Herbs-to-Medicine Works #3 reinvested $40.73 of operating cash into investment capital
+- day 65: Ironbridge Metal-to-Tools Works #4 reinvested $78.38 of operating cash into investment capital
+- day 65: Lakeside Metal-to-Tools Works #3 reinvested $73.12 of operating cash into investment capital
+- day 65: Lakeside Fibre-to-Cloth Works #1 reinvested $0.31 of operating cash into investment capital
+- day 66: corporation formed: Ironbridge Health Corporation — Ironbridge Herbs-to-Medicine Works #1 from Ironbridge Herbs-to-Medicine Works #1 + Ironbridge Herbs-to-Medicine Works #2 (cash $34.23)
+- day 66: Personal Care — Ironbridge — Care Shortage reinvested $3,381.91 of operating cash into investment capital
+- day 66: Ironbridge Iron Ore+Coal-to-Metal Works #1 reinvested $100.84 of operating cash into investment capital
+- day 66: Ironbridge Iron Ore+Coal-to-Metal Works #2 reinvested $110.71 of operating cash into investment capital
+- day 66: Harrowfield Herbs-to-Medicine Works #2 reinvested $24.19 of operating cash into investment capital
+- day 66: Harrowfield Fibre-to-Cloth Works #3 reinvested $47.40 of operating cash into investment capital
+- day 66: Health Services — Lakeside — Clinic Shortage reinvested $349.93 of operating cash into investment capital
+- day 66: Lakeside Metal-to-Tools Works #2 reinvested $49.03 of operating cash into investment capital
+- day 66: Ironbridge Herbs-to-Medicine Works #1 reinvested $7.65 of operating cash into investment capital
+- day 67: corporation formed: Ironbridge Textiles Corporation — Ironbridge Fibre-to-Cloth Works #1 from Ironbridge Fibre-to-Cloth Works #1 + Ironbridge Fibre-to-Cloth Works #2 (cash $25.76)
+- day 67: Ironbridge Timber-to-Lumber Works #1 reinvested $10.39 of operating cash into investment capital
+- day 67: Harrowfield Timber-to-Lumber Works #1 reinvested $33.56 of operating cash into investment capital
+- day 67: Harrowfield Metal-to-Tools Works #1 reinvested $214.18 of operating cash into investment capital
+- day 67: Meals — Lakeside — Meal Shortage reinvested $155.31 of operating cash into investment capital
+- day 67: Harrowfield Metal-to-Tools Works #3 reinvested $190.18 of operating cash into investment capital
+- day 67: Personal Care — Harrowfield — Care Shortage reinvested $471.69 of operating cash into investment capital
+- day 68: corporation formed: Ironbridge Construction Corporation — Ironbridge Lumber+Metal-to-Housing Material Works #2 from Ironbridge Lumber+Metal-to-Housing Material Works #2 + Ironbridge Lumber+Metal-to-Housing Material Works #4 (cash $191.97)
+- day 68: Ironbridge -to-Power Distribution Works #1 reinvested $37.77 of operating cash into investment capital
+- day 68: Ironbridge Garbage Utility reinvested $20.02 of operating cash into investment capital
+- day 68: Ironbridge Lumber+Metal-to-Housing Material Works #1 reinvested $114.08 of operating cash into investment capital
+- day 68: Harrowfield Fibre-to-Cloth Works #1 reinvested $48.90 of operating cash into investment capital
+- day 68: Meals — Harrowfield — Meal Shortage reinvested $499.38 of operating cash into investment capital
+- day 68: Ironbridge Metal-to-Tools Works #6 reinvested $110.63 of operating cash into investment capital
+- day 68: Meals — Ironbridge — Meal Shortage reinvested $182.98 of operating cash into investment capital
+- day 68: Ironbridge Fibre-to-Cloth Works #2 reinvested $29.76 of operating cash into investment capital
+- day 68: Meals — Lakeside — Meal Shortage reinvested $144.55 of operating cash into investment capital
+- day 68: Health Services — Ironbridge — Clinic Shortage reinvested $171.89 of operating cash into investment capital
+- day 68: Repair Services — Lakeside — Repair Shortage reinvested $173.69 of operating cash into investment capital
+- day 69: corporation formed: Ironbridge Construction Corporation — Ironbridge Lumber+Metal-to-Housing Material Works #5 from Ironbridge Lumber+Metal-to-Housing Material Works #5 + Ironbridge Lumber+Metal-to-Housing Material Works #6 (cash $12.95)
+- day 69: Entertainment — Ironbridge — Leisure Shortage reinvested $1,908.52 of operating cash into investment capital
+- day 69: Lakeside Timber-to-Lumber Works #1 reinvested $27.46 of operating cash into investment capital
+- day 69: Ironbridge Lumber+Metal-to-Housing Material Works #2 reinvested $192.11 of operating cash into investment capital
+- day 69: Repair Services — Ironbridge — Repair Shortage reinvested $472.18 of operating cash into investment capital
+- day 69: Ironbridge Iron Ore+Coal-to-Metal Works #5 reinvested $40.20 of operating cash into investment capital
+- day 69: Lakeside Water Utility reinvested $1.27 of operating cash into investment capital
+- day 69: Personal Care — Lakeside — Care Shortage reinvested $1,198.64 of operating cash into investment capital
+- day 69: Lakeside Herbs-to-Medicine Works #1 reinvested $26.03 of operating cash into investment capital
+- day 69: Lakeside Herbs-to-Medicine Works #3 reinvested $20.94 of operating cash into investment capital
+- day 69: Entertainment — Harrowfield — Leisure Shortage reinvested $249.49 of operating cash into investment capital
+- day 69: Ironbridge Herbs-to-Medicine Works #2 reinvested $78.08 of operating cash into investment capital
+- day 69: Lakeside Fibre-to-Cloth Works #3 reinvested $16.48 of operating cash into investment capital
+- day 69: Ironbridge Herbs-to-Medicine Works #3 reinvested $50.50 of operating cash into investment capital
+- day 69: Ironbridge Metal-to-Tools Works #8 reinvested $52.17 of operating cash into investment capital
+- day 70: corporation formed: Ironbridge Furniture Corporation — Ironbridge Lumber-to-Furniture Works #1 from Ironbridge Lumber-to-Furniture Works #1 + Ironbridge Lumber-to-Furniture Works #2 (cash $7.22)
+- day 70: Repair Services — Ironbridge — Repair Shortage reinvested $2,788.63 of operating cash into investment capital
+- day 70: Professional Services — Ironbridge — Bookkeeping Shortage reinvested $51.25 of operating cash into investment capital
+- day 70: Meals — Ironbridge — Meal Shortage reinvested $241.36 of operating cash into investment capital
+- day 70: Entertainment — Lakeside — Leisure Shortage reinvested $164.72 of operating cash into investment capital
+- day 70: Ironbridge Metal-to-Tools Works #5 reinvested $34.56 of operating cash into investment capital
+- day 70: Health Services — Ironbridge — Clinic Shortage reinvested $732.87 of operating cash into investment capital
+- day 70: Ironbridge Lumber+Metal-to-Housing Material Works #5 reinvested $16.19 of operating cash into investment capital
+- day 70: Ironbridge Timber-to-Lumber Works #5 reinvested $34.85 of operating cash into investment capital
+- day 70: Ironbridge Fibre-to-Cloth Works #3 reinvested $57.97 of operating cash into investment capital
+- day 70: Ironbridge Metal-to-Tools Works #7 reinvested $112.70 of operating cash into investment capital
+- day 70: Lakeside Metal-to-Tools Works #5 reinvested $27.91 of operating cash into investment capital
+- day 71: Lakeside Waste Hauling in distress (cash $-4.91)
+- day 71: BANKRUPTCY: Ironbridge Iron Ore-to-Iron Ore Works #4 (Ironbridge) closed: insolvent for 10 days; workforce 22 displaced, not deleted; remaining cash $-4.32 written off
+- day 71: Ironbridge Coal-to-Coal Works #6 in distress (cash $-24.00)
+- day 71: corporation formed: Harrowfield Food Corporation — Harrowfield Grain-to-Food Works #1 from Harrowfield Grain-to-Food Works #1 + Harrowfield Grain-to-Food Works #2 (cash $4.61)
+- day 71: Ironbridge Water Utility reinvested $155.27 of operating cash into investment capital
+- day 71: Ironbridge Metal-to-Tools Works #2 reinvested $371.33 of operating cash into investment capital
+- day 71: Ironbridge Lumber+Metal-to-Housing Material Works #4 reinvested $7.48 of operating cash into investment capital
+- day 71: Ironbridge Lumber+Metal-to-Housing Material Works #6 reinvested $12.98 of operating cash into investment capital
+- day 71: Health Services — Harrowfield — Clinic Shortage reinvested $597.58 of operating cash into investment capital
+- day 71: Meals — Harrowfield — Meal Shortage reinvested $382.00 of operating cash into investment capital
+- day 71: Ironbridge Timber-to-Lumber Works #4 reinvested $3.55 of operating cash into investment capital
+- day 71: Repair Services — Harrowfield — Repair Shortage reinvested $424.20 of operating cash into investment capital
+- day 71: Ironbridge Lumber-to-Furniture Works #1 reinvested $10.55 of operating cash into investment capital
+- day 71: demolition debris 43.2 units in Ironbridge from a closed operation (capacity 21.6)
+- day 72: Ironbridge Iron Ore-to-Iron Ore Works #6 in distress (cash $-4.32)
+- day 72: corporation formed: Ironbridge Timber Corporation — Ironbridge Timber-to-Lumber Works #3 from Ironbridge Timber-to-Lumber Works #3 + Ironbridge Timber-to-Lumber Works #4 (cash $23.98)
+- day 72: Ironbridge Sewage Utility reinvested $60.11 of operating cash into investment capital
+- day 72: Ironbridge Metal-to-Tools Works #1 reinvested $480.70 of operating cash into investment capital
+- day 72: Ironbridge Metal-to-Tools Works #3 reinvested $449.58 of operating cash into investment capital
+- day 72: Ironbridge Timber-to-Lumber Works #3 reinvested $10.86 of operating cash into investment capital
+- day 72: Ironbridge Iron Ore+Coal-to-Metal Works #3 reinvested $66.35 of operating cash into investment capital
+- day 72: Lakeside Metal-to-Tools Works #1 reinvested $322.19 of operating cash into investment capital
+- day 72: Harrowfield Metal-to-Tools Works #2 reinvested $265.99 of operating cash into investment capital
+- day 72: Harrowfield Herbs-to-Medicine Works #1 reinvested $128.20 of operating cash into investment capital
+- day 72: Harrowfield Herbs-to-Medicine Works #3 reinvested $88.13 of operating cash into investment capital
+- day 72: Ironbridge Metal-to-Tools Works #4 reinvested $94.51 of operating cash into investment capital
+- day 72: Lakeside Metal-to-Tools Works #3 reinvested $96.26 of operating cash into investment capital
+- day 72: Lakeside Fibre-to-Cloth Works #1 reinvested $96.95 of operating cash into investment capital
+- day 72: Lakeside Fibre-to-Cloth Works #2 reinvested $43.90 of operating cash into investment capital
+- day 72: Harrowfield Herbs-to-Medicine Works #4 reinvested $18.68 of operating cash into investment capital
+- day 72: Health Services — Lakeside — Clinic Shortage reinvested $259.69 of operating cash into investment capital
+- day 72: Ironbridge Metal-to-Tools Works #9 reinvested $72.76 of operating cash into investment capital
+- day 73: Ironbridge Iron Ore-to-Iron Ore Works #7 in distress (cash $-4.00)
+- day 73: Ironbridge Iron Ore-to-Iron Ore Works #8 in distress (cash $-3.68)
+- day 73: corporation formed: Ironbridge Food Corporation — Ironbridge Grain-to-Food Works #1 from Ironbridge Grain-to-Food Works #1 + Ironbridge Grain-to-Food Works #3 (cash $15.11)
+- day 73: Personal Care — Ironbridge — Care Shortage reinvested $3,703.10 of operating cash into investment capital
+- day 73: Ironbridge Iron Ore+Coal-to-Metal Works #1 reinvested $119.49 of operating cash into investment capital
+- day 73: Ironbridge Iron Ore+Coal-to-Metal Works #2 reinvested $132.75 of operating cash into investment capital
+- day 73: Harrowfield Herbs-to-Medicine Works #2 reinvested $60.37 of operating cash into investment capital
+- day 73: Harrowfield Grain-to-Food Works #2 reinvested $10.83 of operating cash into investment capital
+- day 73: Harrowfield Fibre-to-Cloth Works #3 reinvested $113.05 of operating cash into investment capital
+- day 73: Health Services — Lakeside — Clinic Shortage reinvested $659.60 of operating cash into investment capital
+- day 73: Lakeside Metal-to-Tools Works #2 reinvested $25.31 of operating cash into investment capital
+- day 73: Ironbridge Herbs-to-Medicine Works #1 reinvested $71.59 of operating cash into investment capital
+- day 73: Ironbridge Fibre-to-Cloth Works #1 reinvested $61.45 of operating cash into investment capital
+- day 73: Lakeside Grain-to-Food Works #2 reinvested $7.26 of operating cash into investment capital
+- day 73: Lakeside Metal-to-Tools Works #4 reinvested $101.38 of operating cash into investment capital
+- day 73: Harrowfield Metal-to-Tools Works #4 reinvested $54.08 of operating cash into investment capital
+- day 73: waste-hauling business in Harrowfield closed insolvent
+- day 74: BANKRUPTCY: Ironbridge Coal-to-Coal Works #5 (Ironbridge) closed: insolvent for 10 days; workforce 22 displaced, not deleted; remaining cash $-51.84 written off
+- day 74: corporation formed: Ironbridge Tools Corporation — Ironbridge Metal-to-Tools Works #7 from Ironbridge Metal-to-Tools Works #7 + Ironbridge Metal-to-Tools Works #8 (cash $399.15)
+- day 74: Ironbridge Waste Hauling reinvested $1.48 of operating cash into investment capital
+- day 74: Ironbridge Timber-to-Lumber Works #1 reinvested $15.98 of operating cash into investment capital
+- day 74: Harrowfield Timber-to-Lumber Works #1 reinvested $30.21 of operating cash into investment capital
+- day 74: Lakeside Waste Hauling reinvested $0.02 of operating cash into investment capital
+- day 74: Harrowfield Metal-to-Tools Works #1 reinvested $358.34 of operating cash into investment capital
+- day 74: Meals — Lakeside — Meal Shortage reinvested $485.45 of operating cash into investment capital
+- day 74: Harrowfield Metal-to-Tools Works #3 reinvested $361.23 of operating cash into investment capital
+- day 74: Harrowfield Fibre-to-Cloth Works #2 reinvested $84.98 of operating cash into investment capital
+- day 74: Personal Care — Harrowfield — Care Shortage reinvested $614.14 of operating cash into investment capital
+- day 74: Lakeside Timber-to-Lumber Works #7 reinvested $27.44 of operating cash into investment capital
+- day 74: Harrowfield Herbs-to-Medicine Works #5 reinvested $24.19 of operating cash into investment capital
+- day 74: Harrowfield Metal-to-Tools Works #5 reinvested $96.83 of operating cash into investment capital
+- day 74: demolition debris 43.2 units in Ironbridge from a closed operation (capacity 21.6)
+- day 75: Ironbridge Coal-to-Coal Works #7 in distress (cash $-27.60)
+- day 75: corporation formed: Ironbridge Timber Corporation — Ironbridge Timber-to-Lumber Works #5 from Ironbridge Timber-to-Lumber Works #5 + Ironbridge Timber-to-Lumber Works #6 (cash $60.97)
+- day 75: Ironbridge -to-Power Distribution Works #1 reinvested $131.16 of operating cash into investment capital
+- day 75: Ironbridge Garbage Utility reinvested $43.33 of operating cash into investment capital
+- day 75: Ironbridge Lumber+Metal-to-Housing Material Works #1 reinvested $142.50 of operating cash into investment capital
+- day 75: Harrowfield Fibre-to-Cloth Works #1 reinvested $185.05 of operating cash into investment capital
+- day 75: Meals — Harrowfield — Meal Shortage reinvested $859.47 of operating cash into investment capital
+- day 75: Ironbridge Metal-to-Tools Works #6 reinvested $119.23 of operating cash into investment capital
+- day 75: Meals — Ironbridge — Meal Shortage reinvested $594.74 of operating cash into investment capital
+- day 75: Ironbridge Grain-to-Food Works #1 reinvested $20.97 of operating cash into investment capital
+- day 75: Ironbridge Fibre-to-Cloth Works #2 reinvested $119.07 of operating cash into investment capital
+- day 75: Meals — Lakeside — Meal Shortage reinvested $489.78 of operating cash into investment capital
+- day 75: Health Services — Ironbridge — Clinic Shortage reinvested $698.84 of operating cash into investment capital
+- day 75: Repair Services — Lakeside — Repair Shortage reinvested $357.45 of operating cash into investment capital
+- day 75: Harrowfield -to-Power Distribution Works #1 reinvested $51.55 of operating cash into investment capital
+- day 21: LISTED Personal Care — Ironbridge — Care Shortage as PER-IRO at $2.50 (cash $1,096.52, profit $1,303.25, workforce 12, company)
+- day 22: DIVIDEND PER-IRO paid $77.58 ($0.7758/share) by Personal Care — Ironbridge — Care Shortage
+- day 25: LISTED Repair Services — Ironbridge — Repair Shortage as REP-IRO at $3.92 (cash $1,769.95, profit $2,054.83, workforce 10, company)
+- day 29: DIVIDEND PER-IRO paid $500.50 ($1.1122/share) by Personal Care — Ironbridge — Care Shortage
+- day 29: DIVIDEND REP-IRO paid $223.96 ($1.4931/share) by Repair Services — Ironbridge — Repair Shortage
+- day 36: DIVIDEND PER-IRO paid $814.82 ($1.2832/share) by Personal Care — Ironbridge — Care Shortage
+- day 36: DIVIDEND REP-IRO paid $497.56 ($1.4216/share) by Repair Services — Ironbridge — Repair Shortage
+- day 39: LISTED Ironbridge Metal-to-Tools Works #1 as IRO-IRO at $2.52 (cash $1,088.77, profit $1,332.00, workforce 15, company)
+- day 40: DIVIDEND IRO-IRO paid $27.32 ($0.2732/share) by Ironbridge Metal-to-Tools Works #1
+- day 43: DIVIDEND PER-IRO paid $898.13 ($1.0926/share) by Personal Care — Ironbridge — Care Shortage
+- day 43: DIVIDEND REP-IRO paid $755.16 ($1.2692/share) by Repair Services — Ironbridge — Repair Shortage
+- day 47: LISTED Ironbridge Metal-to-Tools Works #3 as IRO-IRO2 at $2.13 (cash $921.67, profit $1,110.00, workforce 15, company)
+- day 47: DIVIDEND IRO-IRO paid $112.40 ($0.2810/share) by Ironbridge Metal-to-Tools Works #1
+- day 48: DIVIDEND IRO-IRO2 paid $16.97 ($0.1697/share) by Ironbridge Metal-to-Tools Works #3
+- day 50: DIVIDEND PER-IRO paid $1,163.18 ($1.2754/share) by Personal Care — Ironbridge — Care Shortage
+- day 50: DIVIDEND REP-IRO paid $860.71 ($1.1355/share) by Repair Services — Ironbridge — Repair Shortage
+- day 53: LISTED Ironbridge Tools Corporation — Ironbridge Metal-to-Tools Works #1 as IRO-IRO3 at $8.76 (cash $951.28, profit $7,710.80, workforce 32, corporation)
+- day 54: DIVIDEND IRO-IRO paid $185.54 ($0.2639/share) by Ironbridge Metal-to-Tools Works #1
+- day 55: DIVIDEND IRO-IRO2 paid $123.86 ($0.2752/share) by Ironbridge Metal-to-Tools Works #3
+- day 57: DIVIDEND PER-IRO paid $1,411.98 ($1.4785/share) by Personal Care — Ironbridge — Care Shortage
+- day 57: DIVIDEND REP-IRO paid $1,027.06 ($1.1645/share) by Repair Services — Ironbridge — Repair Shortage
+- day 57: DIVIDEND IRO-IRO3 paid $158.59 ($0.6344/share) by Ironbridge Tools Corporation — Ironbridge Metal-to-Tools Works #1
+- day 58: LISTED Ironbridge Lumber+Metal-to-Housing Material Works #2 as IRO-IRO4 at $2.21 (cash $930.60, profit $1,179.90, workforce 23, company)
+- day 58: LISTED Lakeside Metal-to-Tools Works #1 as LAK-LAK at $2.18 (cash $913.66, profit $1,164.80, workforce 10, company)
+- day 60: LISTED Harrowfield Metal-to-Tools Works #2 as HAR-HAR at $2.40 (cash $1,026.37, profit $1,272.96, workforce 10, company)
+- day 61: LISTED Harrowfield Metal-to-Tools Works #1 as HAR-HAR2 at $2.95 (cash $1,056.24, profit $1,795.20, workforce 12, company)
+- day 61: DIVIDEND IRO-IRO paid $201.79 ($0.2455/share) by Ironbridge Metal-to-Tools Works #1
+- day 62: LISTED Harrowfield Metal-to-Tools Works #3 as HAR-HAR3 at $2.62 (cash $1,037.97, profit $1,479.68, workforce 14, company)
+- day 62: exchange charter requested (routed permit routed_066, town Ironbridge)
+- day 62: DIVIDEND IRO-IRO2 paid $171.68 ($0.2704/share) by Ironbridge Metal-to-Tools Works #3
+- day 62: DIVIDEND IRO-IRO4 paid $26.41 ($0.1320/share) by Ironbridge Lumber+Metal-to-Housing Material Works #2
+- day 63: LISTED Health Services — Ironbridge — Clinic Shortage as HEA-IRO at $3.67 (cash $1,582.07, profit $1,987.88, workforce 11, company)
+- day 63: DIVIDEND LAK-LAK paid $51.89 ($0.2594/share) by Lakeside Metal-to-Tools Works #1
+- day 63: DIVIDEND HAR-HAR3 paid $24.29 ($0.2429/share) by Harrowfield Metal-to-Tools Works #3
+- day 64: LISTED Lakeside Metal-to-Tools Works #3 as LAK-LAK2 at $2.19 (cash $950.62, profit $1,142.40, workforce 14, company)
+- day 64: DIVIDEND PER-IRO paid $1,619.24 ($1.6591/share) by Personal Care — Ironbridge — Care Shortage
+- day 64: DIVIDEND REP-IRO paid $1,162.03 ($1.2349/share) by Repair Services — Ironbridge — Repair Shortage
+- day 64: DIVIDEND IRO-IRO3 paid $290.83 ($0.8310/share) by Ironbridge Tools Corporation — Ironbridge Metal-to-Tools Works #1
+- day 64: DIVIDEND HAR-HAR paid $52.59 ($0.2629/share) by Harrowfield Metal-to-Tools Works #2
+- day 65: LISTED Meals — Ironbridge — Meal Shortage as MEA-IRO at $2.13 (cash $919.22, profit $1,106.07, workforce 10, company)
+- day 65: exchange chartered (score 0.66); premises building
+- day 65: DIVIDEND HAR-HAR2 paid $71.85 ($0.2874/share) by Harrowfield Metal-to-Tools Works #1
+- day 66: LISTED Ironbridge Tools Corporation — Ironbridge Metal-to-Tools Works #3 as IRO-IRO5 at $8.18 (cash $974.26, profit $7,104.00, workforce 30, corporation)
+- day 67: LISTED Meals — Ironbridge — Meal Shortage as MEA-IRO2 at $3.32 (cash $1,188.14, profit $2,031.69, workforce 10, company)
+- day 67: LISTED Health Services — Ironbridge — Clinic Shortage as HEA-IRO2 at $3.03 (cash $1,347.48, profit $1,582.16, workforce 11, company)
+- day 67: STOCK EXCHANGE operating in Ironbridge: staff 5, listings 16
+- day 68: LISTED Ironbridge Metal-to-Tools Works #7 as IRO-IRO6 at $2.41 (cash $1,054.56, profit $1,258.00, workforce 17, company)
+- day 68: DIVIDEND IRO-IRO paid $211.21 ($0.2316/share) by Ironbridge Metal-to-Tools Works #1
+- day 68: DIVIDEND HEA-IRO paid $290.13 ($1.9342/share) by Health Services — Ironbridge — Clinic Shortage
+- day 69: LISTED Harrowfield Fibre-to-Cloth Works #1 as HAR-HAR4 at $2.81 (cash $945.57, profit $1,764.00, workforce 12, company)
+- day 69: DIVIDEND IRO-IRO2 paid $194.27 ($0.2484/share) by Ironbridge Metal-to-Tools Works #3
+- day 69: DIVIDEND IRO-IRO4 paid $61.45 ($0.1366/share) by Ironbridge Lumber+Metal-to-Housing Material Works #2
+- day 69: DIVIDEND LAK-LAK2 paid $23.78 ($0.2378/share) by Lakeside Metal-to-Tools Works #3
+- day 70: LISTED Lakeside Fibre-to-Cloth Works #1 as LAK-LAK3 at $2.30 (cash $1,000.45, profit $1,199.52, workforce 14, company)
+- day 70: LISTED Ironbridge Herbs-to-Medicine Works #3 as IRO-IRO7 at $2.34 (cash $994.47, profit $1,248.00, workforce 13, company)
+- day 70: LISTED Ironbridge Fibre-to-Cloth Works #3 as IRO-IRO8 at $2.20 (cash $921.70, profit $1,176.00, workforce 15, company)
+- day 70: LISTED Ironbridge Metal-to-Tools Works #8 as IRO-IRO9 at $2.50 (cash $1,068.83, profit $1,332.00, workforce 15, company)
+- day 70: DIVIDEND LAK-LAK paid $121.17 ($0.2693/share) by Lakeside Metal-to-Tools Works #1
+- day 70: DIVIDEND HAR-HAR3 paid $101.17 ($0.3372/share) by Harrowfield Metal-to-Tools Works #3
+- day 70: DIVIDEND MEA-IRO paid $126.26 ($0.8417/share) by Meals — Ironbridge — Meal Shortage
+- day 70: DIVIDEND LAK-LAK3 paid $5.77 ($0.1154/share) by Lakeside Fibre-to-Cloth Works #1
+- day 70: DIVIDEND IRO-IRO8 paid $1.58 ($0.0316/share) by Ironbridge Fibre-to-Cloth Works #3
+- day 71: LISTED Lakeside Metal-to-Tools Works #4 as LAK-LAK4 at $2.26 (cash $980.79, profit $1,176.00, workforce 12, company)
+- day 71: LISTED Ironbridge Metal-to-Tools Works #9 as IRO-IRO10 at $2.13 (cash $921.67, profit $1,110.00, workforce 15, company)
+- day 71: DIVIDEND PER-IRO paid $1,787.41 ($1.8128/share) by Personal Care — Ironbridge — Care Shortage
+- day 71: DIVIDEND REP-IRO paid $1,283.70 ($1.3248/share) by Repair Services — Ironbridge — Repair Shortage
+- day 71: DIVIDEND IRO-IRO3 paid $510.03 ($0.9273/share) by Ironbridge Tools Corporation — Ironbridge Metal-to-Tools Works #1
+- day 71: DIVIDEND HAR-HAR paid $107.37 ($0.3068/share) by Harrowfield Metal-to-Tools Works #2
+- day 71: DIVIDEND MEA-IRO2 paid $131.19 ($0.6559/share) by Meals — Ironbridge — Meal Shortage
+- day 71: DIVIDEND HAR-HAR4 paid $24.29 ($0.2429/share) by Harrowfield Fibre-to-Cloth Works #1
+- day 72: LISTED Harrowfield Metal-to-Tools Works #5 as HAR-HAR5 at $2.19 (cash $950.55, profit $1,142.40, workforce 12, company)
+- day 72: LISTED Lakeside Metal-to-Tools Works #5 as LAK-LAK5 at $2.23 (cash $952.87, profit $1,176.00, workforce 12, company)
+- day 72: DIVIDEND HAR-HAR2 paid $136.03 ($0.3401/share) by Harrowfield Metal-to-Tools Works #1
+- day 72: DIVIDEND IRO-IRO5 paid $130.55 ($0.6528/share) by Ironbridge Tools Corporation — Ironbridge Metal-to-Tools Works #3
+- day 72: DIVIDEND HEA-IRO2 paid $215.80 ($1.0790/share) by Health Services — Ironbridge — Clinic Shortage
+- day 72: DIVIDEND IRO-IRO7 paid $32.18 ($0.2146/share) by Ironbridge Herbs-to-Medicine Works #3
+- day 72: DIVIDEND IRO-IRO9 paid $43.08 ($0.2872/share) by Ironbridge Metal-to-Tools Works #8
+- day 72: DIVIDEND LAK-LAK5 paid $3.22 ($0.0643/share) by Lakeside Metal-to-Tools Works #5
+- day 73: LISTED Lakeside Fibre-to-Cloth Works #3 as LAK-LAK6 at $2.14 (cash $913.97, profit $1,121.12, workforce 10, company)
+- day 73: DIVIDEND LAK-LAK6 paid $1.04 ($0.0207/share) by Lakeside Fibre-to-Cloth Works #3
+- day 74: LISTED Ironbridge Timber-to-Lumber Works #5 as IRO-IRO11 at $2.39 (cash $955.63, profit $1,333.80, workforce 27, company)
+- day 74: LISTED Lakeside Fibre-to-Cloth Works #2 as LAK-LAK7 at $2.30 (cash $977.95, profit $1,223.04, workforce 10, company)
+- day 74: LISTED Harrowfield Metal-to-Tools Works #4 as HAR-HAR6 at $2.39 (cash $1,013.67, profit $1,272.96, workforce 10, company)
+- day 74: DIVIDEND IRO-IRO6 paid $78.34 ($0.3917/share) by Ironbridge Metal-to-Tools Works #7
+- day 74: DIVIDEND HAR-HAR6 paid $6.65 ($0.1330/share) by Harrowfield Metal-to-Tools Works #4
+- day 75: LISTED Lakeside Metal-to-Tools Works #2 as LAK-LAK8 at $4.48 (cash $950.65, profit $3,427.20, workforce 14, company)
+- day 75: DIVIDEND IRO-IRO paid $207.34 ($0.2171/share) by Ironbridge Metal-to-Tools Works #1
+- day 75: DIVIDEND HEA-IRO paid $398.63 ($1.3288/share) by Health Services — Ironbridge — Clinic Shortage
+- day 75: DIVIDEND LAK-LAK4 paid $48.47 ($0.2424/share) by Lakeside Metal-to-Tools Works #4
+- day 75: DIVIDEND IRO-IRO10 paid $61.84 ($0.2474/share) by Ironbridge Metal-to-Tools Works #9
