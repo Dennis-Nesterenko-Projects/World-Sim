@@ -301,6 +301,24 @@ class InsuranceWorld:
         self.events: List[str] = []
         self.losses: List[LossEvent] = []
         self.policies: List[Policy] = []
+        # PERFORMANCE INDEXES (2026-10-25, ten-year pilot gate fix).
+        # Forward-only indexes, not a rule change and not rollback:
+        # _sell_policies previously ran any(...) over the whole
+        # policies list per insurer x loss type x holder, and
+        # _history scanned the whole losses list per pricing call,
+        # so step cost grew quadratically with run age (at 90 days
+        # _sell_policies was ~67% of profiled time, 57M genexpr
+        # calls).  These indexes return exactly the same sets, in
+        # the same append order, as the original scans; policy /
+        # loss objects are never removed from the lists, so an
+        # index entry is never stale, and status changes (active
+        # -> expired/lapsed/terminated) are still read from the
+        # policy object itself at use time, never from the index.
+        self._policies_by_key: Dict[Tuple[str, str, str], List[Policy]] = {}
+        self._policies_by_town_type: Dict[Tuple[str, str], List[Policy]] = {}
+        self._losses_by_key: Dict[Tuple[str, str], List[LossEvent]] = {}
+        self._losses_by_town: Dict[str, int] = {}
+        self._losses_indexed: int = 0
         self.claims: List[Claim] = []
         self.insurers: List[Insurer] = []
         self._counter = 0
@@ -318,6 +336,25 @@ class InsuranceWorld:
     def _next_id(self, prefix: str) -> str:
         self._counter += 1
         return f"{prefix}_{self._counter:04d}"
+
+    def _sync_indexes(self) -> None:
+        """Rebuild indexes only if a caller appended to the lists
+        directly (unit tests do this for pricing/claims).  In a
+        normal step the counts already match, so this is two
+        integer comparisons and nothing is rebuilt."""
+        if self._losses_indexed != len(self.losses):
+            self._losses_by_key = {}
+            self._losses_by_town = {}
+            for loss in self.losses:
+                self._losses_by_key.setdefault((loss.town, loss.loss_type), []).append(loss)
+                self._losses_by_town[loss.town] = self._losses_by_town.get(loss.town, 0) + 1
+            self._losses_indexed = len(self.losses)
+        if sum(len(v) for v in self._policies_by_key.values()) != len(self.policies):
+            self._policies_by_key = {}
+            self._policies_by_town_type = {}
+            for pol in self.policies:
+                self._policies_by_key.setdefault((pol.town, pol.loss_type, pol.holder_id), []).append(pol)
+                self._policies_by_town_type.setdefault((pol.town, pol.loss_type), []).append(pol)
 
     # -- loss history -------------------------------------------------
     def _record_losses(self, before: Dict) -> None:
@@ -402,10 +439,17 @@ class InsuranceWorld:
                     source_id=util.company_id, holder_kind="",
                     holder_id="", holder_name="",
                     description=f"{util.kind} shortfall {util.shortfall_today:.1f} units in {util.town}"))
+        # Index only the losses appended by this call, in append
+        # order — the same set _history used to scan for.
+        for loss in self.losses[self._losses_indexed:]:
+            self._losses_by_key.setdefault((loss.town, loss.loss_type), []).append(loss)
+            self._losses_by_town[loss.town] = self._losses_by_town.get(loss.town, 0) + 1
+        self._losses_indexed = len(self.losses)
 
     def _history(self, town: str, loss_type: str, window: int = PRICE_WINDOW_DAYS) -> List[LossEvent]:
+        self._sync_indexes()
         lo = self.day - window
-        return [l for l in self.losses if l.town == town and l.loss_type == loss_type and l.day > lo]
+        return [l for l in self._losses_by_key.get((town, loss_type), []) if l.day > lo]
 
     def price_spec(self, town: str, loss_type: str) -> Optional[Dict[str, float]]:
         """Priced spec for (town, loss_type), or None if unpriced
@@ -445,7 +489,7 @@ class InsuranceWorld:
             existing = next((i for i in self.insurers
                              if i.town == town and i.status in ("building", "operating", "distressed")), None)
             if existing is None:
-                losses_here = sum(1 for l in self.losses if l.town == town)
+                losses_here = self._losses_by_town.get(town, 0)
                 ops_here = sum(1 for e in self.cw.operations.values() if e.town == town)
                 fams_here = sum(1 for f in self.families.values() if f.town == town)
                 if losses_here >= PROTO_LOSSES_MIN and ops_here >= PROTO_COMPANIES_MIN and fams_here >= PROTO_FAMILIES_MIN:
@@ -642,6 +686,7 @@ class InsuranceWorld:
         return True
 
     def _process_claims(self, todays_losses: List[LossEvent]) -> None:
+        self._sync_indexes()
         for loss in todays_losses:
             if not loss.holder_id:
                 # Town-level loss (utility shortfall, construction
@@ -651,9 +696,8 @@ class InsuranceWorld:
                 # divided by the number of active policies for
                 # that (town, type); a share below the deductible
                 # is denied on that ground, as for holder losses.
-                matches = [p for p in self.policies
-                           if p.status == "active" and p.town == loss.town
-                           and p.loss_type == loss.loss_type and p.start_day < loss.day]
+                matches = [p for p in self._policies_by_town_type.get((loss.town, loss.loss_type), [])
+                           if p.status == "active" and p.start_day < loss.day]
                 if not matches:
                     continue
                 matches.sort(key=lambda p: p.entity_id)
@@ -680,10 +724,9 @@ class InsuranceWorld:
                         f"(${loss.amount:,.2f}, share ${share:,.2f}): {below} insured holders "
                         f"below deductible, no claim filed for them (logged, not dropped)")
                 continue
-            matches = [p for p in self.policies
+            matches = [p for p in self._policies_by_key.get((loss.town, loss.loss_type, loss.holder_id), [])
                        if p.status == "active" and p.holder_kind == loss.holder_kind
-                       and p.holder_id == loss.holder_id and p.town == loss.town
-                       and p.loss_type == loss.loss_type and p.start_day < loss.day]
+                       and p.start_day < loss.day]
             if not matches:
                 continue
             matches.sort(key=lambda p: p.entity_id)
@@ -737,14 +780,19 @@ class InsuranceWorld:
                     f"(insurer {comp.name} cash ${comp.cash:,.2f} short)")
 
     def _sell_policies(self) -> None:
+        self._sync_indexes()
+        # Holders are computed once per town per day, not once per
+        # loss type per insurer: _sell_policies moves no cash, so
+        # the holder list and cash snapshot are identical across
+        # loss types within a day, and the order (companies sorted
+        # by entity_id, then families sorted by entity_id) is the
+        # original order.
+        holders_by_town: Dict[str, List[Tuple[str, str, str, float]]] = {}
         for ins in [i for i in self.insurers if i.status == "operating"]:
             comp = self.registry.companies[ins.company_id]
             town = ins.town
-            loss_types = sorted({l.loss_type for l in self.losses if l.town == town})
-            for lt in loss_types:
-                spec = self.price_spec(town, lt)
-                if spec is None:
-                    continue
+            loss_types = sorted({lt for (t, lt) in self._losses_by_key if t == town})
+            if town not in holders_by_town:
                 holders: List[Tuple[str, str, str, float]] = []
                 for c in sorted(self.registry.companies.values(), key=lambda x: x.entity_id):
                     if c.town == town and c.status == "operating" and c.kind != "insurance":
@@ -752,8 +800,13 @@ class InsuranceWorld:
                 for f in sorted(self.families.values(), key=lambda x: x.entity_id):
                     if f.town == town:
                         holders.append(("family", f.entity_id, f.name, f.cash))
-                for hk, hid, hn, cash in holders:
-                    if any(p.status == "active" and p.holder_id == hid and p.loss_type == lt and p.town == town for p in self.policies):
+                holders_by_town[town] = holders
+            for lt in loss_types:
+                spec = self.price_spec(town, lt)
+                if spec is None:
+                    continue
+                for hk, hid, hn, cash in holders_by_town[town]:
+                    if any(p.status == "active" for p in self._policies_by_key.get((town, lt, hid), [])):
                         continue
                     if cash < spec["premium_day"] * AFFORD_DAYS:
                         continue
@@ -765,6 +818,8 @@ class InsuranceWorld:
                         premium_day=spec["premium_day"], start_day=self.day,
                         end_day=self.day + POLICY_TERM_DAYS)
                     self.policies.append(pol)
+                    self._policies_by_key.setdefault((town, lt, hid), []).append(pol)
+                    self._policies_by_town_type.setdefault((town, lt), []).append(pol)
                     self.events.append(
                         f"day {self.day}: POLICY SOLD: {hn} ({hk}) in {town} covers {lt}: "
                         f"coverage ${pol.coverage:,.2f}, deductible ${pol.deductible:,.2f}, "
