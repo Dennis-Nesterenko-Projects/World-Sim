@@ -331,6 +331,7 @@ class Settlement:
     origins: Tuple[str, ...]
     dominant_origin: str
     status: str = "proto"  # proto | charter | building | operating
+    trigger: str = "pressure"  # 'pressure' | 'population_growth'
     charter_authority_id: str = ""
     charter_level: str = ""
     charter_score: float = 0.0
@@ -390,6 +391,20 @@ class ExpansionWorld:
         self.families = self.media.families
         self.events: List[str] = []
         self.settlements: List[Settlement] = []
+        # Towns + capital hook (2026-10-25): expansion mode is a
+        # documented setting, NOT a code rewrite.  "pressure" is
+        # the original behaviour and the default, preserved
+        # exactly.  "population_growth" starts candidates on
+        # population growth alone (flag set by the wrapping
+        # layer from demographics state, see vespera/
+        # towns_capital.py); "both" allows either trigger.
+        # max_settlements_limit is the cap for this world:
+        # MAX_SETTLEMENTS (2) by default; the population-
+        # growth option sets it to float("inf") — no total
+        # cap, one candidate at a time still.
+        self.expansion_mode: str = "pressure"
+        self.max_settlements_limit: float = float(MAX_SETTLEMENTS)
+        self._pop_growth_ready: bool = False
         self._counter = 0
         self._pressure_days: Dict[str, int] = {t: 0 for t in TOWNS}
         self._candidate: Optional[Settlement] = None
@@ -440,7 +455,8 @@ class ExpansionWorld:
         return gov.name if gov is not None else county_id
 
     # -- candidate lifecycle --------------------------------------------
-    def _start_candidate(self, dominant: str, pressured: List[str]) -> None:
+    def _start_candidate(self, dominant: str, pressured: List[str],
+                         trigger: str = "pressure") -> None:
         counties = {TOWN_COUNTY[t] for t in pressured}
         if len(counties) == 1:
             county_id = next(iter(counties))
@@ -455,13 +471,15 @@ class ExpansionWorld:
             name=name, county_id=county_id,
             county_name=self._county_name(county_id),
             origins=tuple(pressured), dominant_origin=dominant,
-            status="charter", charter_level=level,
+            status="charter", trigger=trigger,
+            charter_level=level,
             charter_authority_id=authority_id)
         self._candidate = cand
         self.events.append(
             f"day {self.day}: expansion candidate {name}: proto complete "
-            f"in {dominant} (origins {list(pressured)}, charter routed "
-            f"to {level} authority {authority_id})")
+            f"in {dominant} (origins {list(pressured)}, trigger "
+            f"{trigger}, charter routed to {level} authority "
+            f"{authority_id})")
 
     def _step_candidate(self) -> None:
         cand = self._candidate
@@ -563,7 +581,7 @@ class ExpansionWorld:
                 t: self._crowding(t) for t in TOWNS}
         self.events.append(
             f"day {self.day}: SETTLEMENT OPERATING: {cand.name} in "
-            f"{cand.county_name} (origins {list(cand.origins)}, "
+            f"{cand.county_name} (trigger {cand.trigger}, origins {list(cand.origins)}, "
             f"migrants moved {moved:,.0f}, population "
             f"{cand.population:,.0f}, housing {cand.housing_total:.0f} "
             f"units, gov treasury ${cand.gov_treasury:,.2f})")
@@ -768,13 +786,40 @@ class ExpansionWorld:
                 self._pressure_days[town] += 1
             else:
                 self._pressure_days[town] = 0
-        # Candidate lifecycle.
+        # Candidate lifecycle.  In "pressure" mode this is the
+        # original behaviour exactly.  In "population_growth"
+        # mode pressure alone never starts a candidate: only
+        # the growth flag (set by the wrapping layer from
+        # demographics state) does.  In "both" mode either
+        # trigger starts one; a candidate started while
+        # pressure is also ready is attributed to pressure
+        # (the conservative attribution — growth-only
+        # attribution is proved in population_growth mode,
+        # where pressure cannot start a candidate at all).
         if self._candidate is None:
-            if len(self.settlements) < MAX_SETTLEMENTS:
+            if len(self.settlements) < self.max_settlements_limit:
                 ready = [t for t in TOWNS if self._pressure_days[t] >= PRESSURE_DAYS]
-                if ready:
-                    dominant = max(ready, key=lambda t: self._crowding(t))
-                    self._start_candidate(dominant, pressured)
+                growth = (self._pop_growth_ready
+                          and self.expansion_mode in ("population_growth", "both"))
+                if self.expansion_mode == "pressure":
+                    start = bool(ready)
+                elif self.expansion_mode == "population_growth":
+                    start = growth
+                else:  # "both"
+                    start = bool(ready) or growth
+                if start:
+                    if self.expansion_mode == "population_growth" or (growth and not ready):
+                        # Population growth is country-wide:
+                        # origins are all backbone towns, the
+                        # dominant origin is the largest town,
+                        # and the charter therefore routes to
+                        # the state (origins span counties).
+                        origins = list(TOWNS)
+                        dominant = max(origins, key=lambda t: TOWN_POPULATION[t])
+                        self._start_candidate(dominant, origins, "population_growth")
+                    else:
+                        dominant = max(ready, key=lambda t: self._crowding(t))
+                        self._start_candidate(dominant, pressured, "pressure")
         else:
             self._step_candidate()
         # Operating settlements.
