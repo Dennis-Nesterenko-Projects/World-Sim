@@ -1,0 +1,43 @@
+# Timeline
+
+- Day 3: transit operating in Ironbridge
+- Day 3: postal operating in Ironbridge
+- Day 3: transit operating in Lakeside
+- Day 3: postal operating in Lakeside
+- Day 3: transit operating in Harrowfield
+- Day 3: postal operating in Harrowfield
+- Day 4: rail operating in Ironbridge — Lakeside
+- Day 4: rail operating in Ironbridge — Harrowfield
+- Day 4: rail operating in Lakeside — Harrowfield
+- Day 5: port operating in Ironbridge
+- Day 5: port operating in Lakeside
+- Day 5: port operating in Harrowfield
+- Day 5: air operating in Ironbridge — Lakeside
+- Day 5: air operating in Ironbridge — Harrowfield
+- Day 5: air operating in Lakeside — Harrowfield
+- Day 6: airport operating in Ironbridge
+- Day 6: airport operating in Lakeside
+- Day 6: airport operating in Harrowfield
+- Day 21: rail operating in Ironbridge — Southport County New Town 1
+- Day 21: rail operating in Lakeside — Southport County New Town 1
+- Day 21: rail operating in Harrowfield — Southport County New Town 1
+- Day 22: SCRIPTED RUN SCENARIO (labelled, not an LLM decision): Ironbridge coal potential 300 -> 100/day. No closure is scripted; closures follow from the starvation rule.
+- Day 22: air operating in Ironbridge — Southport County New Town 1
+- Day 22: air operating in Lakeside — Southport County New Town 1
+- Day 22: air operating in Harrowfield — Southport County New Town 1
+- Day 28: transit operating in Southport County New Town 1
+- Day 28: postal operating in Southport County New Town 1
+- Day 30: port operating in Southport County New Town 1
+- Day 31: airport operating in Southport County New Town 1
+- Day 39: rail operating in Ironbridge — Northfield County New Town 2
+- Day 39: rail operating in Lakeside — Northfield County New Town 2
+- Day 39: rail operating in Harrowfield — Northfield County New Town 2
+- Day 39: rail operating in Southport County New Town 1 — Northfield County New Town 2
+- Day 40: air operating in Ironbridge — Northfield County New Town 2
+- Day 40: air operating in Lakeside — Northfield County New Town 2
+- Day 40: air operating in Harrowfield — Northfield County New Town 2
+- Day 40: air operating in Southport County New Town 1 — Northfield County New Town 2
+- Day 46: transit operating in Northfield County New Town 2
+- Day 46: postal operating in Northfield County New Town 2
+- Day 48: port operating in Northfield County New Town 2
+- Day 49: airport operating in Northfield County New Town 2
