@@ -1,0 +1,22 @@
+# Timeline
+
+- Day 3: primary school operating in Harrowfield (capacity 748)
+- Day 3: secondary school operating in Harrowfield (capacity 352)
+- Day 3: primary school operating in Ironbridge (capacity 1496)
+- Day 3: secondary school operating in Ironbridge (capacity 704)
+- Day 3: primary school operating in Lakeside (capacity 1122)
+- Day 3: secondary school operating in Lakeside (capacity 528)
+- Day 20: primary school operating in Southport County New Town 1 (capacity 51)
+- Day 20: secondary school operating in Southport County New Town 1 (capacity 24)
+- Day 22: SCRIPTED RUN SCENARIO (labelled, not an LLM decision): Ironbridge coal potential 300 -> 100/day. No closure is scripted; closures follow from the starvation rule.
+- Day 33: first primary graduation in Harrowfield (748 pupils, skill factor 0.73)
+- Day 33: first primary graduation in Ironbridge (1496 pupils, skill factor 0.57)
+- Day 33: first primary graduation in Lakeside (1122 pupils, skill factor 0.63)
+- Day 38: primary school operating in Northfield County New Town 2 (capacity 51)
+- Day 38: secondary school operating in Northfield County New Town 2 (capacity 24)
+- Day 48: first secondary graduation in Harrowfield (352 pupils, skill factor 0.90)
+- Day 48: first secondary graduation in Ironbridge (704 pupils, skill factor 0.91)
+- Day 48: first secondary graduation in Lakeside (528 pupils, skill factor 0.89)
+- Day 50: first primary graduation in Southport County New Town 1 (51 pupils, skill factor 0.88)
+- Day 65: first secondary graduation in Southport County New Town 1 (24 pupils, skill factor 0.91)
+- Day 68: first primary graduation in Northfield County New Town 2 (51 pupils, skill factor 0.91)
