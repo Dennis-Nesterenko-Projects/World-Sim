@@ -480,6 +480,18 @@ class DemographicsWorld:
         # Settlement cohorts, keyed by settlement name; empty
         # until the first settlement operates.
         self.settlement_cohorts: Dict[str, TownCohorts] = {}
+        # Retirement register: one entry per settlement whose
+        # cohorts were removed from live accounting when it
+        # left "operating" (merge or closure).  The ghost-gap
+        # fix: without this removal the closed settlement's
+        # cohorts kept stepping forever while the backbone
+        # read 0.0, leaving a constant residual equal to its
+        # day-before-close population (358.57 in the 10-year
+        # run).  Entries are plain dicts so they pickle with
+        # the world; a retired settlement is never re-created
+        # (closed is terminal) and a resumed run finds the
+        # entry already gone, so removal happens exactly once.
+        self.settlement_retirements: List[dict] = []
         self._initial_labour: Dict[str, float] = {
             town: tc.labour_supply for town, tc in self.cohorts.items()}
         self._initial_dependency: Dict[str, float] = {
@@ -547,6 +559,65 @@ class DemographicsWorld:
                     counts["other"] += 1
         return counts
 
+    def _retire_settlement_cohorts(self, settlement) -> None:
+        """Remove one departed settlement from live cohorts.
+
+        Applies the final shrinking delta once — backbone
+        population (0.0 after close/merge) minus the previous
+        day's backbone population — then deletes the entry
+        from settlement_cohorts so step_day() stops running
+        for it, and records the removal.  Exactly once: a
+        retired name is absent from settlement_cohorts, so a
+        later step (including after checkpoint/resume) finds
+        nothing to retire; the register entry is the guard
+        and the audit trail.  No fudge: the delta is the
+        measured backbone change, and the receivers' gains
+        are accounted by their own deltas in the same step.
+        """
+        name = settlement.name
+        tc = self.settlement_cohorts.get(name)
+        prev = self._prev_settlement_pop.pop(name, None)
+        if tc is None:
+            return
+        total_before = tc.total
+        births = tc.births_total
+        deaths = tc.deaths_total
+        if prev is not None:
+            delta = float(settlement.population) - prev
+            applied = tc.apply_migration_delta(delta)
+        else:
+            # No previous backbone population recorded (cannot
+            # happen for a settlement that ever operated, since
+            # _prev is set in the same step its cohorts are
+            # created): remove without a delta rather than
+            # inventing one, and say so in the record.
+            delta = 0.0
+            applied = 0.0
+        record = {
+            "day": self.day,
+            "settlement": name,
+            "closure_reason": getattr(settlement, "closure_reason", ""),
+            "merged_into": getattr(settlement, "merged_into", ""),
+            "closed_day": getattr(settlement, "closed_day", self.day),
+            "cohort_total_before": total_before,
+            "backbone_population_before": prev,
+            "final_delta": delta,
+            "delta_applied": applied,
+            "cohort_total_at_removal": tc.total,
+            "births_total": births,
+            "deaths_total": deaths,
+        }
+        self.settlement_retirements.append(record)
+        del self.settlement_cohorts[name]
+        self._event_once(
+            f"settlement_cohorts_retired_{name}_{self.day}",
+            f"Day {self.day}: settlement cohorts retired: {name} "
+            f"({record['closure_reason'] or 'closed'}"
+            f"{' into ' + record['merged_into'] if record['merged_into'] else ''}); "
+            f"cohort total {total_before:,.2f} -> "
+            f"{tc.total:,.2f} after final delta {applied:,.2f}, "
+            f"entry removed from live accounting.")
+
     # -- daily step ---------------------------------------------------
     def step(self) -> None:
         self.day = self.base.day + 1
@@ -570,6 +641,16 @@ class DemographicsWorld:
         # carry that town's own mix.
         for settlement in self.exp.settlements:
             if settlement.status != "operating":
+                # A settlement that leaves "operating" (merge
+                # or closure) must leave the cohort books in
+                # the same step: its people are already gained
+                # by the host (merge) or the origins (closure)
+                # through their own deltas this step, so the
+                # final shrinking delta is applied here once
+                # and the entry is then removed, so it stops
+                # stepping.  Skipping it instead orphaned its
+                # cohorts at the day-before-close population.
+                self._retire_settlement_cohorts(settlement)
                 continue
             tc = self.settlement_cohorts.get(settlement.name)
             newly_created = tc is None
@@ -684,6 +765,19 @@ class DemographicsWorld:
             else:
                 checks.append(
                     f"settlement {name} cohorts conserve: {tc.total:,.0f}")
+        # Retired settlements must never reappear in live
+        # cohorts: a live entry for a retired name would be
+        # the ghost returning (double-counted people).
+        for record in self.settlement_retirements:
+            if record["settlement"] in self.settlement_cohorts:
+                gaps.append(
+                    f"retired settlement {record['settlement']} "
+                    f"cohorts still live (retired day "
+                    f"{record['day']})")
+            else:
+                checks.append(
+                    f"retired settlement {record['settlement']} "
+                    f"cohorts absent from live accounting")
         # Country conservation.
         expected_total = sum(TOWN_POPULATION.values()) + self.total_births - self.total_deaths
         if abs(self.total_population - expected_total) > 1.0:
