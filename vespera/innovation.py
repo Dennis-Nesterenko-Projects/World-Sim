@@ -245,6 +245,35 @@ class InnovationWorld:
         self._first_events: set = set()
         self._formed_towns: set = set()
         self.productivity_by_town: Dict[str, float] = {}
+        # -- performance indexes (optimisation Tier A item 3, pure
+        # engineering, no rule change) ---------------------------
+        # patents_by_lab: per-lab patent lists in global insertion
+        # order, so iterating one lab's list visits exactly the
+        # patents the old all-patents loop visited for that lab,
+        # in the same order. active_project_by_lab holds the one
+        # active project per lab (code states one at a time).
+        # granted_plus_expired_by_town only increments (a patent
+        # is counted when granted; expiring keeps it counted),
+        # which is exactly what _update_productivity counted.
+        # The remaining counters are the totals() patent/project
+        # figures, maintained at the mutation that changes them.
+        # All containers are dicts/lists in insertion order,
+        # never a set of strings, so determinism does not depend
+        # on hash seed. Patents/projects are never deleted, so
+        # these indexes only grow; pruning is Tier B, not here.
+        self._patents_by_lab: Dict[str, List[Patent]] = {}
+        self._active_project_by_lab: Dict[str, Project] = {}
+        self._granted_plus_expired_by_town: Dict[str, int] = {}
+        self._projects_completed = 0
+        self._projects_active = 0
+        self._projects_outcome: Dict[str, int] = {
+            "breakthrough": 0, "incremental": 0, "failure": 0}
+        self._patents_status: Dict[str, int] = {
+            "pending": 0, "granted": 0, "rejected": 0, "expired": 0}
+        self._licensing_total = 0.0
+        self._breakthroughs_branch: Dict[str, int] = {
+            b: 0 for b in BRANCHES}
+        self._idx_counts = (0, 0)
 
     def _find_attr(self, attr: str):
         obj = self.base
@@ -265,6 +294,121 @@ class InnovationWorld:
                 return obj
             obj = getattr(obj, "base", None)
         return None
+
+    # -- performance indexes (Tier A item 3) ----------------------
+    def _refresh_counts(self) -> None:
+        """Mark indexes in sync after a tracked mutation.
+
+        All tracked mutation paths (project start/complete, patent
+        creation) call this, so a normal step never triggers a
+        rebuild in _sync_indexes."""
+        self._idx_counts = (len(self.patents), len(self.projects))
+
+    def _rebuild_indexes(self) -> None:
+        """Rebuild every index/counter from a full scan.
+
+        Used only when _sync_indexes detects a divergence, or
+        when a world unpickled from a pre-index checkpoint has
+        no index attributes at all. Insertion order is preserved
+        throughout, so a rebuilt index is identical to one
+        maintained incrementally."""
+        patents_by_lab: Dict[str, List[Patent]] = {}
+        for patent in self.patents.values():
+            patents_by_lab.setdefault(patent.lab_id, []).append(patent)
+        active: Dict[str, Project] = {}
+        for proj in self.projects.values():
+            if proj.status == "active" and proj.lab_id not in active:
+                active[proj.lab_id] = proj
+        granted_town: Dict[str, int] = {}
+        for patent in self.patents.values():
+            if patent.status in ("granted", "expired"):
+                granted_town[patent.town] = (
+                    granted_town.get(patent.town, 0) + 1)
+        status: Dict[str, int] = {
+            "pending": 0, "granted": 0, "rejected": 0, "expired": 0}
+        for patent in self.patents.values():
+            if patent.status in status:
+                status[patent.status] += 1
+        outcome: Dict[str, int] = {
+            "breakthrough": 0, "incremental": 0, "failure": 0}
+        breakthroughs: Dict[str, int] = {b: 0 for b in BRANCHES}
+        completed = 0
+        active_count = 0
+        for proj in self.projects.values():
+            if proj.status == "completed":
+                completed += 1
+                if proj.outcome in outcome:
+                    outcome[proj.outcome] += 1
+                if (proj.outcome == "breakthrough"
+                        and proj.branch in breakthroughs):
+                    breakthroughs[proj.branch] += 1
+            elif proj.status == "active":
+                active_count += 1
+        self._patents_by_lab = patents_by_lab
+        self._active_project_by_lab = active
+        self._granted_plus_expired_by_town = granted_town
+        self._patents_status = status
+        self._projects_completed = completed
+        self._projects_active = active_count
+        self._projects_outcome = outcome
+        self._breakthroughs_branch = breakthroughs
+        self._licensing_total = float(sum(
+            p.royalties_total for p in self.patents.values()))
+        self._refresh_counts()
+
+    def _sync_indexes(self) -> None:
+        """Rebuild indexes/counters only if they diverge.
+
+        In a normal step the counts already match, so this is a
+        few len() calls plus O(towns) and O(1) counter-sum
+        checks. A direct append to patents/projects (unit tests
+        do this, including tests that then call _advance_lab or
+        _update_productivity directly) changes a length and
+        triggers a rebuild, which is why those two methods sync
+        first as well as step() and totals(). A direct field
+        mutation of an existing patent or project outside a
+        tracked path is NOT detected here (same limitation as
+        religion's _sync_indexes); validate() still full-scans,
+        so such a mutation is picked up there.
+        Worlds unpickled from pre-index checkpoints have no
+        index attributes and rebuild on first use."""
+        try:
+            patents_by_lab = self._patents_by_lab
+            active = self._active_project_by_lab
+            status = self._patents_status
+            outcome = self._projects_outcome
+            breakthroughs = self._breakthroughs_branch
+            idx_counts = self._idx_counts
+            projects_completed = self._projects_completed
+            projects_active = self._projects_active
+        except AttributeError:
+            self._rebuild_indexes()
+            return
+        if ((len(self.patents), len(self.projects)) != idx_counts
+                or sum(status.values()) != len(self.patents)
+                or sum(
+                    getattr(self, "_granted_plus_expired_by_town",
+                            {}).values())
+                != status.get("granted", 0) + status.get("expired", 0)
+                or (projects_completed + projects_active)
+                != len(self.projects)
+                or sum(outcome.values()) != projects_completed
+                or sum(breakthroughs.values())
+                != outcome.get("breakthrough", 0)
+                or len(active) != projects_active):
+            self._rebuild_indexes()
+
+    def _patents_for_lab(self, lab_id: str) -> List[Patent]:
+        """Per-lab patent list, rebuilding indexes if absent.
+
+        Used on the step path after step() has synced; this
+        fallback only covers direct _advance_lab calls on a
+        pre-index (unpickled) world."""
+        patents_by_lab = getattr(self, "_patents_by_lab", None)
+        if patents_by_lab is None:
+            self._rebuild_indexes()
+            patents_by_lab = self._patents_by_lab
+        return patents_by_lab.get(lab_id, [])
 
     def _next_id(self, prefix: str) -> str:
         self._counter += 1
@@ -338,12 +482,20 @@ class InnovationWorld:
             lab_id=lab.lab_id, town=lab.town, branch=branch,
             started_day=self.day)
         self.projects[proj.project_id] = proj
+        self._sync_indexes()
+        self._active_project_by_lab[lab.lab_id] = proj
+        self._projects_active += 1
+        self._refresh_counts()
         return proj
 
     def _active_project(self, lab: Lab) -> Optional[Project]:
-        for proj in self.projects.values():
-            if proj.lab_id == lab.lab_id and proj.status == "active":
-                return proj
+        active = getattr(self, "_active_project_by_lab", None)
+        if active is None:
+            self._rebuild_indexes()
+            active = self._active_project_by_lab
+        proj = active.get(lab.lab_id)
+        if proj is not None and proj.status == "active":
+            return proj
         return None
 
     def _complete_project(self, lab: Lab, proj: Project) -> None:
@@ -357,6 +509,15 @@ class InnovationWorld:
         proj.status = "completed"
         proj.outcome = outcome
         proj.completed_day = self.day
+        self._sync_indexes()
+        self._active_project_by_lab.pop(lab.lab_id, None)
+        self._projects_active -= 1
+        self._projects_completed += 1
+        if outcome in self._projects_outcome:
+            self._projects_outcome[outcome] += 1
+        if outcome == "breakthrough" and proj.branch in (
+                self._breakthroughs_branch):
+            self._breakthroughs_branch[proj.branch] += 1
         self._event_once(
             f"first_{outcome}",
             f"Day {self.day}: first {outcome} research outcome "
@@ -369,9 +530,16 @@ class InnovationWorld:
                 filed_day=self.day,
                 novelty=md5_offset(f"patent:{self._patent_counter}"))
             self.patents[patent.patent_id] = patent
+            self._patents_by_lab.setdefault(lab.lab_id, []).append(patent)
+            self._patents_status["pending"] += 1
+        self._refresh_counts()
 
     # -- premises / training / budget / research / patents ------------
     def _advance_lab(self, lab: Lab) -> None:
+        # Sync first: direct appends to patents (existing tests do
+        # this, then call _advance_lab directly) must be indexed
+        # before the per-lab loop runs. Normally a no-op check.
+        self._sync_indexes()
         if lab.status == "building":
             lab.premises_days_remaining -= 1
             if lab.premises_days_remaining <= 0:
@@ -411,28 +579,41 @@ class InnovationWorld:
         wages = lab.researchers_trained * RESEARCHER_WAGE
         maint = lab.equipment * MAINT_PER_EQUIPMENT
         licensing = 0.0
-        for patent in list(self.patents.values()):
-            if patent.lab_id != lab.lab_id:
-                continue
+        # Tier A item 3: per-lab list, in the same order the old
+        # all-patents loop visited this lab's patents. Status
+        # counters and the granted-plus-expired town counter are
+        # maintained at each transition below.
+        for patent in list(self._patents_for_lab(lab.lab_id)):
             if patent.status == "pending":
                 patent.examination_days_remaining -= 1
                 if patent.examination_days_remaining <= 0:
                     if patent.novelty >= NOVELTY_GRANT_THRESHOLD:
                         patent.status = "granted"
                         patent.granted_day = self.day
+                        self._patents_status["pending"] -= 1
+                        self._patents_status["granted"] += 1
+                        self._granted_plus_expired_by_town[
+                            patent.town] = (
+                            self._granted_plus_expired_by_town.get(
+                                patent.town, 0) + 1)
                         self._event_once(
                             f"first_granted",
                             f"Day {self.day}: first patent granted "
                             f"in {lab.town} ({patent.branch})")
                     else:
                         patent.status = "rejected"
+                        self._patents_status["pending"] -= 1
+                        self._patents_status["rejected"] += 1
             elif patent.status == "granted":
                 if patent.term_remaining > 0:
                     licensing += ROYALTY_PER_DAY
                     patent.royalties_total += ROYALTY_PER_DAY
+                    self._licensing_total += ROYALTY_PER_DAY
                     patent.term_remaining -= 1
                     if patent.term_remaining <= 0:
                         patent.status = "expired"
+                        self._patents_status["granted"] -= 1
+                        self._patents_status["expired"] += 1
         lab.grants_total += grant
         lab.licensing_total += licensing
         lab.wages_total += wages
@@ -458,10 +639,16 @@ class InnovationWorld:
                 f"(distress: cash negative 10 consecutive days)")
 
     def _update_productivity(self) -> None:
+        # Tier A item 3: the granted-plus-expired counter per town
+        # is exactly the count the old scan computed (counted at
+        # grant, kept through expiry), so this is O(towns).
+        # Sync first for the same direct-append reason as
+        # _advance_lab (existing tests append granted patents,
+        # then call this directly).
+        self._sync_indexes()
+        granted_town = self._granted_plus_expired_by_town
         for town in self.places():
-            granted = sum(
-                1 for p in self.patents.values()
-                if p.town == town and p.status in ("granted", "expired"))
+            granted = granted_town.get(town, 0)
             self.productivity_by_town[town] = round(
                 1.0 + min(0.20, 0.02 * granted), 4)
 
@@ -469,6 +656,7 @@ class InnovationWorld:
     def step(self) -> None:
         self.base.step()
         self.day = self.base.day
+        self._sync_indexes()
         self._ensure_labs()
         for lab in list(self.labs.values()):
             self._advance_lab(lab)
@@ -484,6 +672,13 @@ class InnovationWorld:
         return [l for l in self.labs.values() if l.status == "operating"]
 
     def totals(self) -> Dict[str, float]:
+        # Tier A item 3: sync first (a few len/counter checks in
+        # the normal case), then read the patent/project counters
+        # O(1) instead of ~14 full scans. Lab figures still scan
+        # labs (few, one per town), which is out of this item's
+        # scope. validate() still full-scans as an independent
+        # cross-check on these counters.
+        self._sync_indexes()
         out: Dict[str, float] = {}
         ops = self.operating()
         out["labs_formed"] = float(len(self.labs))
@@ -495,27 +690,22 @@ class InnovationWorld:
         out["researchers_graduates"] = float(sum(
             l.researchers_graduates for l in self.labs.values()))
         out["projects_started"] = float(len(self.projects))
-        out["projects_completed"] = float(sum(
-            1 for p in self.projects.values() if p.status == "completed"))
-        out["projects_active"] = float(sum(
-            1 for p in self.projects.values() if p.status == "active"))
+        out["projects_completed"] = float(self._projects_completed)
+        out["projects_active"] = float(self._projects_active)
         for outcome in ("breakthrough", "incremental", "failure"):
-            out[f"projects_{outcome}"] = float(sum(
-                1 for p in self.projects.values()
-                if p.outcome == outcome))
+            out[f"projects_{outcome}"] = float(
+                self._projects_outcome[outcome])
         out["patents_filed"] = float(len(self.patents))
         for status in ("pending", "granted", "rejected", "expired"):
-            out[f"patents_{status}"] = float(sum(
-                1 for p in self.patents.values() if p.status == status))
-        out["licensing_total"] = float(sum(
-            p.royalties_total for p in self.patents.values()))
+            out[f"patents_{status}"] = float(
+                self._patents_status[status])
+        out["licensing_total"] = float(self._licensing_total)
         out["grants_total"] = float(sum(
             l.grants_total for l in self.labs.values()))
         out["cash_total"] = float(sum(l.cash for l in ops))
         for branch in BRANCHES:
-            out[f"breakthroughs_{branch}"] = float(sum(
-                1 for p in self.projects.values()
-                if p.branch == branch and p.outcome == "breakthrough"))
+            out[f"breakthroughs_{branch}"] = float(
+                self._breakthroughs_branch[branch])
         return out
 
     def validate(self):
