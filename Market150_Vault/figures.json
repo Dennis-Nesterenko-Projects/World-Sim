@@ -1,0 +1,179 @@
+{
+ "days": 150,
+ "ops": 406,
+ "capital": 235029.86,
+ "demographics": 27037.164387198347,
+ "settlements_operating": 3.0,
+ "bail_set": 181.0,
+ "bail_posted": 47.0,
+ "register_prison": 13.0,
+ "security_prison": 13.0,
+ "market": {
+  "markets": 3,
+  "market_days": 4050,
+  "contracts_live": 17,
+  "contracts_total": 32,
+  "contracts_by_status": {
+   "live": 17,
+   "expired": 0,
+   "terminated": 14,
+   "declined": 1
+  },
+  "distributors_operating": 0,
+  "distributors_total": 1,
+  "distributors_by_town_good": {
+   "Ironbridge:metal": "closed"
+  },
+  "transfer_paid": 7950.52,
+  "transfer_received_net": 7250.38,
+  "transfer_tax": 700.14,
+  "storage_total": 0.0,
+  "seed_out": 500.0,
+  "seed_in": 500.0,
+  "breach_fees": 57.28,
+  "shortfall_fees": 0.0,
+  "shadow_expenditure": 1937930.66,
+  "spoiled_total": 0.0,
+  "niche_scans": 3228,
+  "niche_formed": 1,
+  "quality_enterprises": 260,
+  "quality_min": 0.8199829975180639,
+  "quality_max": 0.8782778858218754
+ },
+ "packages": [
+  {
+   "package_id": "pkg_001",
+   "gov": "country_valdris",
+   "status": "enacted",
+   "day_agreed": 30,
+   "day_enacted": 39,
+   "entries": [
+    {
+     "policy": "safety_standard_floor",
+     "old": 0.1,
+     "new": 0.2
+    },
+    {
+     "policy": "staff_target",
+     "old": 2.0,
+     "new": 3.0
+    },
+    {
+     "policy": "subsidy_threshold",
+     "old": 0.65,
+     "new": 0.55
+    },
+    {
+     "policy": "base_tax_rate",
+     "old": 0.05,
+     "new": 0.03
+    }
+   ]
+  },
+  {
+   "package_id": "pkg_002",
+   "gov": "state_central_province",
+   "status": "enacted",
+   "day_agreed": 31,
+   "day_enacted": 36,
+   "entries": [
+    {
+     "policy": "building_code",
+     "old": 0.1,
+     "new": 0.2
+    },
+    {
+     "policy": "staff_target",
+     "old": 2.0,
+     "new": 3.0
+    }
+   ]
+  },
+  {
+   "package_id": "pkg_003",
+   "gov": "county_northfield",
+   "status": "enacted",
+   "day_agreed": 32,
+   "day_enacted": 37,
+   "entries": [
+    {
+     "policy": "road_policy",
+     "old": 1.0,
+     "new": 1.2
+    },
+    {
+     "policy": "sheriff_policy",
+     "old": 1.0,
+     "new": 1.2
+    },
+    {
+     "policy": "staff_target",
+     "old": 2.0,
+     "new": 3.0
+    }
+   ]
+  },
+  {
+   "package_id": "pkg_004",
+   "gov": "county_southport",
+   "status": "enacted",
+   "day_agreed": 33,
+   "day_enacted": 37,
+   "entries": [
+    {
+     "policy": "road_policy",
+     "old": 1.0,
+     "new": 1.2
+    },
+    {
+     "policy": "sheriff_policy",
+     "old": 1.0,
+     "new": 1.2
+    }
+   ]
+  },
+  {
+   "package_id": "pkg_005",
+   "gov": "town_ironbridge",
+   "status": "enacted",
+   "day_agreed": 34,
+   "day_enacted": 39,
+   "entries": [
+    {
+     "policy": "local_fee",
+     "old": 0.01,
+     "new": 0.005
+    },
+    {
+     "policy": "staff_target",
+     "old": 2.0,
+     "new": 3.0
+    }
+   ]
+  },
+  {
+   "package_id": "pkg_006",
+   "gov": "country_valdris",
+   "status": "queued",
+   "day_agreed": 150,
+   "day_enacted": null,
+   "entries": [
+    {
+     "policy": "safety_standard_floor",
+     "old": 0.2,
+     "new": 0.3
+    }
+   ]
+  }
+ ],
+ "validation_passed": true,
+ "validation_gaps": [],
+ "checkpoint_day30": {
+  "path": "/home/hatch/workspace/projects/valiant-hopper-wt-market/Market150_Vault/checkpoints/ckpt_day000030.pkl",
+  "sidecar": "/home/hatch/workspace/projects/valiant-hopper-wt-market/Market150_Vault/checkpoints/ckpt_day000030.json",
+  "day": 30,
+  "size_bytes": 1746935,
+  "write_seconds": 0.1018009819999861
+ },
+ "resumed_from_day": null
+}
