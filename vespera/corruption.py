@@ -393,6 +393,25 @@ class CorruptionWorld:
                 return cand, new
         return None, None
 
+    def _backlog_discretion(self, authority) -> float:
+        """Discretion from one authority's queue: queued staff-days
+        as a fraction of 3x its daily capacity (the stagnation
+        line), capped at 0.10; zero capacity with a non-empty queue
+        is the full 0.10. Read via getattr so pre-capacity
+        checkpoints and standalone layers without a governments
+        queue still run (discretion 0.0 there).
+        """
+        if authority is None:
+            return 0.0
+        queue_cost = sum(float(getattr(i, "cost", 0.0))
+                         for i in getattr(authority, "queue", []) or [])
+        if queue_cost <= 0:
+            return 0.0
+        cap = float(getattr(authority, "staff", 0.0))
+        if cap <= 0:
+            return 0.10
+        return min(0.10, queue_cost / (3.0 * cap) * 0.10)
+
     def _try_form(self, town: str) -> None:
         if self.day - self._last_decision_day.get(town, -99) < FORMATION_COOLDOWN_DAYS:
             return
@@ -404,7 +423,14 @@ class CorruptionWorld:
         # Formation probability from authority trust (all kinds
         # share the town's discretion climate, documented).
         trust = self._authority_trust(town, "permit_flip")
-        p_form = clamp(0.10 + 0.50 * (1.0 - trust), 0.05, 0.40)
+        # Bureaucratic discretion (D8 step 7, design §3.1/§6 B6):
+        # a backlogged authority's discretion feeds corruption
+        # FORMATION — it never buys queue position. The cap rises
+        # 0.40 -> 0.50 so discretion is load-bearing at the top of
+        # the range, stated here and in the vault.
+        authority = self._authority_gov(town, "permit_flip")
+        discretion = self._backlog_discretion(authority)
+        p_form = clamp(0.10 + 0.50 * (1.0 - trust) + discretion, 0.05, 0.50)
         if md5_draw(f"corrupt-form|{town}|{self.day}") >= p_form:
             return
         for kind in order:

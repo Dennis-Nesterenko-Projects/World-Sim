@@ -163,6 +163,7 @@ from typing import Dict, List, Optional, Tuple
 from vespera.unified_world import (
     CHARACTERS, GEOGRAPHY, TOWNS, VALDRIS_FACTIONS, UnifiedWorld,
 )
+from vespera.wage_service import published_blended_wage as _wage_for
 
 # ------------------------------------------------------------------ mapping
 TOWN_COUNTY = {
@@ -213,6 +214,104 @@ TRUST_CLEAN_DAYS_TO_LIFT_CAP = 90
 # non-payment = sanction_day + 60. The unpaid amount stays a permanent
 # ledger entry (fines_unpaid_total); only the freeze expires.
 TRUST_FINE_FREEZE_CAP_DAYS = 60
+
+# Bureaucratic capacity + multi-policy bargaining (D8 step 7).
+# Capacity unit is staff-days, ported from the courts template
+# (courts.py: staff x cases-per-staff-day): a government has staff,
+# hired from the town skilled pool, and a daily throughput of
+# staff x BUR_STAFF_DAYS_PER_STAFF staff-days. Item weights are the
+# design §6 C1 proposed starting values (permit 1, enactment 3,
+# package record 1); if the evidence run never queues, the weights
+# are too low and the build has proven nothing (calibration gate).
+BUR_STAFF_DAYS_PER_STAFF = 1.0
+BUR_STAFF_TARGET_START = 2.0
+BUR_PERMIT_COST = 1.0
+BUR_ENACTMENT_COST = 3.0
+BUR_PACKAGE_RECORD_COST = 1.0
+BUR_STAGNATION_MULT = 3.0
+BUR_STAGNATION_DAYS = 10
+BUR_STAGNATION_DURATION = 30
+BUR_ROUND_DAYS = 30
+BUR_BREAKDOWN_COOLDOWN_EXTRA = 30
+BUR_LOSS_CAP_MULT = 2.0
+BUR_AGREE_THRESHOLD = 0.0
+BUR_BREAKDOWN_APPROVAL_COST = 0.02
+BUR_BREAKDOWN_INFLUENCE_SHIFT = 0.005
+BUR_UNILATERAL_APPROVAL_COST = 0.05
+BUR_UNILATERAL_TRUST_COST = 0.05
+BUR_UNILATERAL_GRIEVANCE = 0.02
+BUR_UNILATERAL_GRIEVANCE_DECAY = 0.001
+BUR_UNILATERAL_SUPPORT_MARGIN = 0.05
+BUR_DISCRETION_MAX = 0.10
+# One staff step is worth one policy-step unit in stance terms:
+# policy deltas are 0.10-0.20, so an unscaled staff stance
+# (influence x share, up to ~0.9) would swamp every policy stance
+# and every package would be "staff + one policy". 0.10 keeps a
+# staff step comparable to a band step without inventing a sector
+# alignment for staffing (the share IS the alignment).
+BUR_STAFF_STANCE_SCALE = 0.10
+# Per-policy hysteresis bands (design §6 B8, build-time table published
+# here and in the vault; the tribunal may override any band). Every
+# live policy value today sits inside its band, so no enactment moves
+# a value on day 1 by construction.
+POLICY_BANDS = {
+    "env_standard": [0.10, 0.25, 0.40],
+    "building_code": [0.10, 0.20, 0.30],
+    "safety_standard_floor": [0.10, 0.20, 0.30],
+    "road_policy": [0.80, 1.00, 1.20],
+    "sheriff_policy": [0.80, 1.00, 1.20],
+    "base_tax_rate": [0.03, 0.05, 0.07],
+    "local_fee": [0.005, 0.01, 0.02],
+    "subsidy_threshold": [0.55, 0.65, 0.75],
+}
+# Per-policy alignment sign for an INCREASE in the policy value,
+# derived ONLY from existing faction fields (design §3.2):
+# opposes_high_risk -> +1 on safety/risk-reducing increases;
+# supported_sectors -> -1 on cost/tax/fee increases falling on those
+# sectors, +1 on employment-expanding increases (roads) in them;
+# supports_workforce -> +1 on safety, employment, and subsidy
+# expansions. Fiscal Conservatives carry no field that supplies a
+# stance, so their alignment is 0 everywhere: they are bystanders in
+# this build, never givers or takers, and their influence still counts
+# as 0 in weighted support. staff_target alignment is dynamic (share
+# of queued-permit workforce in supported sectors), computed at
+# round time, never a table entry. tariff_schedule has NO entry: it
+# is a named slot only (design §6 B7) and is never a candidate.
+POLICY_ALIGNMENT = {
+    "env_standard": {"faction_green": 1, "faction_industrial": -1},
+    "building_code": {"faction_green": 1, "faction_industrial": -1,
+                      "faction_labour": 1},
+    "safety_standard_floor": {"faction_green": 1, "faction_labour": 1,
+                              "faction_industrial": -1},
+    "road_policy": {"faction_industrial": 1, "faction_labour": 1},
+    "sheriff_policy": {"faction_green": 1},
+    "base_tax_rate": {"faction_industrial": -1, "faction_agrarian": -1},
+    "local_fee": {"faction_industrial": -1, "faction_agrarian": -1},
+    "subsidy_threshold": {"faction_labour": -1},
+}
+# Policies whose stance weight grows with town grievance (design
+# §3.2: a high-grievance town's factions weigh employment and safety
+# policies more heavily). Multiplier = 1 + 0.5 x mean grievance of the
+# government's towns, applied to stance magnitude for these policies.
+BUR_GRIEVANCE_WEIGHTED_POLICIES = (
+    "env_standard", "building_code", "safety_standard_floor",
+    "road_policy", "subsidy_threshold")
+
+# Vault-facing effect text per policy (design §2.3): where a dial
+# was disconnected, this is where its wiring is stated.
+_POLICY_EFFECTS = {
+    "env_standard": "later high-risk routed permit scores move with "
+                    "state environmental standard for all permits in Central Province",
+    "building_code": "Construction-sector routed permits score "
+                      "(building_code - 0.10) x 0.5 higher safety",
+    "safety_standard_floor": "floor under every authority's safety "
+                               "weight in routed permit scoring",
+    "road_policy": "county road_factor = road_base x road_policy (cap 1.2)",
+    "sheriff_policy": "county sheriff_factor = sheriff_base x sheriff_policy (cap 1.2)",
+    "base_tax_rate": "country share of daily construction margins",
+    "local_fee": "town share of that town's daily construction margins",
+    "subsidy_threshold": "country grievance level that triggers the $400/day subsidy",
+}
 
 
 def trust_state(gov: "Government", day: int) -> str:
@@ -282,6 +381,40 @@ class Government:
     precedent_fear: float = 0.40
     reputation: float = 0.60
     policies: Dict[str, float] = field(default_factory=dict)
+    # Bureaucratic capacity (D8 step 7): staff hired from the town
+    # skilled pool (employed_skilled moves with hiring/release, so
+    # staffing genuinely competes with enterprises for labour).
+    # staff_target is bargainable (§3.3); staff moves toward it at
+    # most 1/day. staff_by_town tracks where hires sit, so release
+    # returns exactly the hired headcount to the pool.
+    staff: float = 0.0
+    staff_target: float = BUR_STAFF_TARGET_START
+    staff_by_town: Dict[str, float] = field(default_factory=dict)
+    wages_total: float = 0.0
+    queue: List["QueueItem"] = field(default_factory=list)
+    queue_enqueued: int = 0
+    queue_executed: int = 0
+    backlog_days_over: int = 0
+    stagnated: bool = False
+    stagnation_until: int = 0
+    stagnation_count: int = 0
+
+    def daily_capacity(self) -> float:
+        """Staff-days of decisions per day (0 while stagnated)."""
+        if getattr(self, "stagnated", False):
+            return 0.0
+        return float(getattr(self, "staff", 0.0)) * BUR_STAFF_DAYS_PER_STAFF
+
+    def queue_cost(self) -> float:
+        """Outstanding staff-days waiting in this authority's queue
+        (remaining work, not original cost — a half-worked package
+        counts its unworked half, so the stagnation line reads the
+        backlog that is actually still waiting)."""
+        total = 0.0
+        for item in getattr(self, "queue", []) or []:
+            rem = getattr(item, "cost_remaining", None)
+            total += float(rem if rem is not None else getattr(item, "cost", 0.0))
+        return total
 
     def record_sanction(self, day: int, holder_name: str,
                         fine_unpaid: float) -> None:
@@ -360,6 +493,49 @@ class GovEvent:
     reason: str
 
 
+@dataclass
+class QueueItem:
+    """One unit of government work waiting in an authority's queue.
+
+    kind: "permit" (ref is a RoutedPermit), "package" or "unilateral"
+    (ref is a package dict). cost is staff-days. Work accumulates
+    on the head item day by day (cost_remaining falls by the day's
+    spare capacity); the item executes only when its remaining
+    work hits zero. This matters because a package costs 7-13
+    staff-days while a 2-person authority has capacity 2/day: a
+    package that had to fit in one day could NEVER execute and
+    would block its whole queue forever (found in the first 75-day
+    run: all 5 packages stuck queued, institution charters starved
+    behind them). A permit's decision day is read live from the
+    permit itself, so a delayed permit re-enqueued with a new
+    decision_day is eligible only from that day; review work may
+    accumulate before the day, but the decision fires no earlier
+    than it. Pre-capacity checkpoints lack cost_remaining; it
+    defaults to the full cost on first touch (see _decide_routed).
+    """
+    kind: str
+    cost: float
+    ref: object
+    enqueued_day: int = 0
+    cost_remaining: Optional[float] = None
+
+    def __post_init__(self):
+        if self.cost_remaining is None:
+            self.cost_remaining = self.cost
+
+
+@dataclass
+class PackageRecord:
+    """A bargained package: agreed whole, enacted whole, or not at all."""
+    package_id: str
+    gov_id: str
+    entries: List[Dict]  # {kind: policy|staff, policy?, old, new}
+    day_agreed: int
+    status: str = "queued"  # queued | enacted | dropped
+    day_enacted: Optional[int] = None
+    unilateral: bool = False
+
+
 class GovernmentsWorld:
     """UnifiedWorld plus county / state / country governments."""
 
@@ -383,9 +559,34 @@ class GovernmentsWorld:
         self.policy_changes: List[Dict] = []
         self._policy_changed = False
         self._last_policy_change_day: Optional[int] = None
+        # Per-policy cooldowns (generalised _maybe_policy_change):
+        # (gov_id, policy) -> day the policy may next change.
+        self._policy_cooldown_until: Dict[Tuple[str, str], int] = {}
+        # Bargaining state (D8 step 7): rounds, packages, log.
+        self.bargaining_log: List[Dict] = []
+        self.packages: List[PackageRecord] = []
+        self._package_counter: int = 0
+        # Unilateral-action grievance penalty by town (decays
+        # BUR_UNILATERAL_GRIEVANCE_DECAY/day in step()).
+        self.unilateral_penalty: Dict[str, float] = {}
+        self._queues_reconciled: bool = False
+        # Bargaining rounds: every 30 days per government, staggered
+        # by government order so not every authority bargains the
+        # same day (design §6 B1).
+        self._next_round_day: Dict[str, int] = {
+            gid: BUR_ROUND_DAYS + idx
+            for idx, gid in enumerate(self.governments)}
         self.road_factor: Dict[str, float] = {
             "county_northfield": 1.0, "county_southport": 1.0}
         self.sheriff_factor: Dict[str, float] = {
+            "county_northfield": 1.0, "county_southport": 1.0}
+        # Factor BASES (from approvals / austerity); the effective
+        # factors above are base x policy, refreshed in _fiscal_step
+        # and after road approvals, so a policy change moves the
+        # live factor without compounding daily.
+        self.road_base: Dict[str, float] = {
+            "county_northfield": 1.0, "county_southport": 1.0}
+        self.sheriff_base: Dict[str, float] = {
             "county_northfield": 1.0, "county_southport": 1.0}
         self.state_service_factor: float = 1.0
         self.grid_backing: float = 0.10  # unified world's line backing
@@ -410,7 +611,14 @@ class GovernmentsWorld:
             tax_rate=TAX_RATES["country"], economic_weight=0.75,
             safety_weight=0.60, political_weight=0.60,
             policies={"base_tax_rate": 0.05, "safety_standard_floor": 0.10,
-                      "subsidy_threshold": 0.65})
+                      "subsidy_threshold": 0.65,
+                      # Tariff slot (design §6 B7): NAMED here, a
+                      # country-level policy starting at 0% per D4,
+                      # but NEVER a bargaining candidate in this
+                      # build — tariffs without a customs mechanism
+                      # are decorative, and its bargaining and
+                      # enactment arrive with the border core.
+                      "tariff_schedule": 0.0})
         # State: one Central Province covering both counties.
         self.governments[STATE_ID] = Government(
             STATE_ID, STATE_NAME, "state", all_towns,
@@ -487,7 +695,23 @@ class GovernmentsWorld:
                 identity = max(identity, fac.influence * 0.5)
         identity = min(0.50, identity)
         env = self.governments[STATE_ID].policies["env_standard"]
-        effective_safety = gov.safety_weight + env * 0.5
+        # Policy connections (D8 step 7): the country safety floor
+        # binds under the authority's safety weight (at today's
+        # bands 0.10-0.30 vs weights >= 0.50 it never binds yet —
+        # connected, not yet load-bearing, stated in the vault);
+        # the state building code tightens the safety term for
+        # Construction-sector facilities only. At default values
+        # (floor 0.10, building_code 0.10) both terms are exactly
+        # the old formula, so no baseline figure moves through
+        # this path alone.
+        safety_floor = self.governments["country_valdris"].policies.get(
+            "safety_standard_floor", 0.10)
+        effective_safety = max(gov.safety_weight, safety_floor) + env * 0.5
+        building_adj = 0.0
+        if app.sector == "Construction":
+            building_adj = (self.governments[STATE_ID].policies.get(
+                "building_code", 0.10) - 0.10) * 0.5
+            effective_safety += building_adj
         economic = min(1.0, app.workforce / 50.0) * 0.5 + min(1.0, max(0.0, app.margin) / 10.0) * 0.5
         support, opposition = self._faction_support_opposition(app)
         net = max(-0.30, min(0.30, support - opposition))
@@ -519,6 +743,8 @@ class GovernmentsWorld:
             "office_holder": round(holder_term, 3),
             "country_backing": round(backing, 3),
             "effective_safety": round(effective_safety, 3),
+            "safety_floor": round(safety_floor, 3),
+            "building_code_adj": round(building_adj, 3),
         }
         if score >= 0.70:
             decision = "approved"
@@ -547,6 +773,16 @@ class GovernmentsWorld:
             decision_day=self.day + 3, routing_level=level,
             authority_id=gid, authority_name=gov.name)
         self.routed_permits.append(app)
+        # Bureaucratic capacity: the permit ENTERS the authority's
+        # queue; its decision day is the day the queue reaches it,
+        # never earlier than the scheduled review day. The queue
+        # item's eligibility is read live from decision_day, so a
+        # delayed permit re-enqueued with a new decision_day waits
+        # for that day, and a test that overrides decision_day is
+        # honoured exactly as the old direct path honoured it.
+        gov.queue.append(QueueItem("permit", BUR_PERMIT_COST, app,
+                                   enqueued_day=self.day))
+        gov.queue_enqueued += 1
         self.gov_events.append(GovEvent(
             self.day, "routed_permit_applied", facility,
             f"{facility} applied at {level} level to {gov.name} "
@@ -566,60 +802,196 @@ class GovernmentsWorld:
                          "national_grid", "energy", "Energy", 0.20, 50.0, 2.0,
                          national=True)
 
+    # -- bureaucratic capacity: queue processing ----------------------
+    def _reconcile_queues(self) -> None:
+        """Enqueue any decided-pending permit not in a queue.
+
+        Covers pre-capacity checkpoints (whose permits predate the
+        queue) and permits constructed directly in tests: a permit
+        with status pending/delayed that no queue holds is enqueued
+        at its authority with its live decision_day as eligibility.
+        Runs once per world; later permits enqueue at creation.
+        """
+        if getattr(self, "_queues_reconciled", False):
+            return
+        self._queues_reconciled = True
+        queued_ids = set()
+        for gov in self.governments.values():
+            for item in getattr(gov, "queue", []) or []:
+                if item.kind == "permit":
+                    queued_ids.add(id(item.ref))
+        for app in self.routed_permits:
+            if app.status in ("pending", "delayed") \
+                    and id(app) not in queued_ids:
+                gov = self.governments[app.authority_id]
+                gov.queue.append(QueueItem("permit", BUR_PERMIT_COST, app,
+                                           enqueued_day=self.day))
+                gov.queue_enqueued += 1
+
     def _decide_routed(self) -> None:
-        for app in list(self.routed_permits):
-            if app.status not in ("pending", "delayed") or self.day < app.decision_day:
+        """Process every authority's queue (capacity-gated decisions).
+
+        Strict FIFO within an authority, in government order. Work
+        accumulates on the head item: each day's spare capacity
+        reduces its cost_remaining, and it executes only when the
+        remainder hits zero (a multi-day package takes several days
+        at small capacity — it is never required to fit one day).
+        A permit's decision fires only once its work is done AND
+        its decision day has arrived; capacity delays a decision,
+        it never changes its score (design §3.4). A package at the
+        head whose entries are blocked (cooldown, or a live value
+        moved since agreement) stays at the head, consumes no
+        capacity, and stops that authority for the day — packages
+        enact whole or not at all. Stagnated authorities process
+        nothing (see _stagnation_check). Queue identity (validate):
+        enqueued == executed + queued, per authority, no item lost
+        or duplicated.
+        """
+        self._reconcile_queues()
+        for gov in self.governments.values():
+            if getattr(gov, "stagnated", False):
+                self._stagnation_recovery(gov)
                 continue
-            gov = self.governments[app.authority_id]
-            decision, score, breakdown = self.score_routed(app, gov)
-            app.score, app.score_breakdown = score, breakdown
-            app.support, app.opposition = breakdown["support"], breakdown["opposition"]
-            if decision == "delayed":
-                app.status = "delayed"
-                app.delay_count += 1
-                app.decision_day = self.day + 3
-                self.gov_events.append(GovEvent(
-                    self.day, "routed_permit_delayed", app.facility,
-                    f"delayed at {app.routing_level} level ({gov.name}): score {score:.2f}"))
+            self._stagnation_check(gov)
+            if getattr(gov, "stagnated", False):
                 continue
-            app.status = decision
-            # D16/O5: a frozen government moves no trust at all — not
-            # the approval bonus, not the denial dip (holder approval
-            # and reputation still move; they are not trust). In
-            # scarred recovery the approval bonus already exists, so
-            # it applies, clamped at the scar cap so it cannot buy
-            # the authority out of its own scar.
-            frozen = trust_state(gov, self.day) == "frozen"
-            if decision in ("approved", "approved_with_conditions"):
-                gov.add_revenue(ROUTED_PERMIT_FEE)
-                gov.holder.approval = min(1.0, gov.holder.approval + 0.01)
-                if not frozen:
-                    cap = getattr(gov, "trust_scar_cap", None)
-                    new_trust = gov.trust + 0.01
-                    if cap is not None:
-                        new_trust = min(cap, new_trust)
-                    gov.trust = min(1.0, new_trust)
-                if app.kind == "road":
-                    for town in app.towns:
-                        cid = TOWN_COUNTY[town]
-                        self.road_factor[cid] = min(1.2, self.road_factor[cid] + 0.05)
-                if app.kind == "national_grid":
-                    self.grid_backing = min(0.30, self.grid_backing + 0.05)
-                    gov.add_spending(500.0)  # national infrastructure outlay
-            else:
-                gov.holder.approval = max(0.0, gov.holder.approval - 0.02)
-                if not frozen:
-                    gov.trust = max(0.0, gov.trust - 0.02)
-                gov.reputation = max(0.30, gov.reputation - 0.02)
-                if app.risk >= 0.30:
-                    self.factions["faction_green"]["influence"] = min(
-                        1.0, self.factions["faction_green"]["influence"] + 0.01)
+            remaining = gov.daily_capacity()
+            while gov.queue and remaining > 0:
+                item = gov.queue[0]
+                if item.kind != "permit" \
+                        and not self._package_enactable(gov, item.ref):
+                    break
+                rem = getattr(item, "cost_remaining", None)
+                if rem is None:
+                    rem = float(item.cost)
+                    item.cost_remaining = rem
+                work = min(remaining, rem)
+                remaining -= work
+                rem -= work
+                item.cost_remaining = rem
+                if rem > 0:
+                    break
+                if item.kind == "permit" \
+                        and self.day < item.ref.decision_day:
+                    # Review done, decision day not yet reached:
+                    # wait at the head, consuming no more capacity.
+                    break
+                gov.queue.pop(0)
+                gov.queue_executed += 1
+                if item.kind == "permit":
+                    self._decide_one(item.ref, gov)
+                else:
+                    self._enact_package(gov, item.ref)
+
+    def _stagnation_check(self, gov: Government) -> None:
+        """Courts-ported stagnation: backlog over 3x capacity, 10 days.
+
+        Backlog is staff-days waiting; capacity is staff-days/day.
+        On stagnation the authority's staff is released to the
+        skilled pool (employed_skilled falls by exactly the hired
+        headcount, per town), trust and reputation each fall 0.05
+        once, and the authority processes nothing for
+        BUR_STAGNATION_DURATION days. Recovery (see
+        _stagnation_recovery) is time + treasury based: with zero
+        processing while stagnated, a backlog can never fall on its
+        own, so the design's literal "backlog falls below capacity"
+        condition is unimplementable as written — this deviation is
+        stated here and in the vault, not hidden.
+        """
+        cap = float(getattr(gov, "staff", 0.0)) * BUR_STAFF_DAYS_PER_STAFF
+        cost = gov.queue_cost()
+        if cost > BUR_STAGNATION_MULT * cap:
+            gov.backlog_days_over = getattr(gov, "backlog_days_over", 0) + 1
+        else:
+            gov.backlog_days_over = 0
+        if gov.backlog_days_over >= BUR_STAGNATION_DAYS \
+                and not getattr(gov, "stagnated", False):
+            self._release_staff(gov)
+            gov.stagnated = True
+            gov.stagnation_until = self.day + BUR_STAGNATION_DURATION
+            gov.stagnation_count = getattr(gov, "stagnation_count", 0) + 1
+            gov.trust = max(0.0, gov.trust - 0.05)
+            gov.reputation = max(0.30, gov.reputation - 0.05)
             self.gov_events.append(GovEvent(
-                self.day, f"routed_permit_{decision}", app.facility,
-                f"decided at {app.routing_level} level by {gov.name} "
-                f"({gov.holder.name}, influence {gov.holder.influence:.2f}, "
-                f"approval {gov.holder.approval:.2f}): score {score:.2f}, "
-                f"breakdown {breakdown}"))
+                self.day, "government_stagnant", gov.name,
+                f"{gov.name} stagnated: backlog {cost:.1f} staff-days "
+                f"over 3x capacity for {BUR_STAGNATION_DAYS} days; "
+                f"staff released, trust and reputation -0.05"))
+
+    def _stagnation_recovery(self, gov: Government) -> None:
+        if self.day < getattr(gov, "stagnation_until", 0):
+            return
+        if gov.treasury >= 0:
+            gov.stagnated = False
+            gov.backlog_days_over = 0
+            self.gov_events.append(GovEvent(
+                self.day, "government_recovered", gov.name,
+                f"{gov.name} recovers from stagnation (treasury "
+                f"non-negative after {BUR_STAGNATION_DURATION} days); "
+                f"hiring resumes toward target {gov.staff_target:.0f}"))
+        else:
+            gov.stagnation_until = self.day + BUR_STAGNATION_DURATION
+            self.gov_events.append(GovEvent(
+                self.day, "government_stagnation_extended", gov.name,
+                f"{gov.name} stagnation extended 30 days: treasury "
+                f"still negative (${gov.treasury:,.2f})"))
+
+    def _decide_one(self, app: RoutedPermit, gov: Government) -> None:
+        decision, score, breakdown = self.score_routed(app, gov)
+        app.score, app.score_breakdown = score, breakdown
+        app.support, app.opposition = breakdown["support"], breakdown["opposition"]
+        if decision == "delayed":
+            app.status = "delayed"
+            app.delay_count += 1
+            app.decision_day = self.day + 3
+            # Re-review costs work: the delayed permit re-enters
+            # the queue tail at full permit cost.
+            gov.queue.append(QueueItem("permit", BUR_PERMIT_COST, app,
+                                       enqueued_day=self.day))
+            gov.queue_enqueued += 1
+            self.gov_events.append(GovEvent(
+                self.day, "routed_permit_delayed", app.facility,
+                f"delayed at {app.routing_level} level ({gov.name}): score {score:.2f}"))
+            return
+        app.status = decision
+        # D16/O5: a frozen government moves no trust at all — not
+        # the approval bonus, not the denial dip (holder approval
+        # and reputation still move; they are not trust). In
+        # scarred recovery the approval bonus already exists, so
+        # it applies, clamped at the scar cap so it cannot buy
+        # the authority out of its own scar.
+        frozen = trust_state(gov, self.day) == "frozen"
+        if decision in ("approved", "approved_with_conditions"):
+            gov.add_revenue(ROUTED_PERMIT_FEE)
+            gov.holder.approval = min(1.0, gov.holder.approval + 0.01)
+            if not frozen:
+                cap = getattr(gov, "trust_scar_cap", None)
+                new_trust = gov.trust + 0.01
+                if cap is not None:
+                    new_trust = min(cap, new_trust)
+                gov.trust = min(1.0, new_trust)
+            if app.kind == "road":
+                for town in app.towns:
+                    cid = TOWN_COUNTY[town]
+                    self.road_base[cid] = min(1.2, self.road_base[cid] + 0.05)
+                self._refresh_factors()
+            if app.kind == "national_grid":
+                self.grid_backing = min(0.30, self.grid_backing + 0.05)
+                gov.add_spending(500.0)  # national infrastructure outlay
+        else:
+            gov.holder.approval = max(0.0, gov.holder.approval - 0.02)
+            if not frozen:
+                gov.trust = max(0.0, gov.trust - 0.02)
+            gov.reputation = max(0.30, gov.reputation - 0.02)
+            if app.risk >= 0.30:
+                self.factions["faction_green"]["influence"] = min(
+                    1.0, self.factions["faction_green"]["influence"] + 0.01)
+        self.gov_events.append(GovEvent(
+            self.day, f"routed_permit_{decision}", app.facility,
+            f"decided at {app.routing_level} level by {gov.name} "
+            f"({gov.holder.name}, influence {gov.holder.influence:.2f}, "
+            f"approval {gov.holder.approval:.2f}): score {score:.2f}, "
+            f"breakdown {breakdown}"))
 
     # -- factions / policy --------------------------------------------
     def _update_factions_from_cw_permits(self) -> None:
@@ -655,10 +1027,21 @@ class GovernmentsWorld:
 
     def _maybe_policy_change(self) -> None:
         # ECONOMIC INTEGRITY: repeatable with cooldown + hysteresis.
-        # _policy_changed is kept as a "has ever changed" flag only;
-        # it no longer gates further changes.
-        if self._last_policy_change_day is not None \
-                and self.day - self._last_policy_change_day < POLICY_COOLDOWN_DAYS:
+        # Generalised (D8 step 7): the cooldown is now per policy,
+        # shared with bargaining enactments, so a policy moved by a
+        # package cannot also move by trigger within 90 days. The
+        # env_standard trigger itself is UNCHANGED — same thresholds,
+        # same bands, same reference-score record — so when no
+        # package is agreed, env behaviour is byte-identical to the
+        # pre-bargaining run. _policy_changed is kept as a "has ever
+        # changed" flag only; it no longer gates further changes.
+        # _last_policy_change_day is kept for compat and still tracks
+        # the env change day; the gate itself reads the per-policy
+        # dict (the old global gate would block a county policy
+        # because the state env policy moved, which is wrong once
+        # policies are per-government).
+        if self.day < self._policy_cooldown_until.get(
+                (STATE_ID, "env_standard"), 0):
             return
         green = self.factions["faction_green"]["influence"]
         state = self.governments[STATE_ID]
@@ -677,37 +1060,583 @@ class GovernmentsWorld:
                 new, trigger = GREEN_ENV_OLD, f"Green Accord influence {green:.2f} < {GREEN_LOOSEN_LOW}"
         if new is None or new == old:
             return
-        # Reference high-risk score before / after, all else equal.
-        ref = RoutedPermit("ref", "Reference High-risk Site", ("Ironbridge",),
-                           "town_facility", "metal", "Metal", 0.30, 25.0, 2.6,
-                           submitted_day=self.day, decision_day=self.day)
-        _, before, _ = self.score_routed(ref, self.governments["town_ironbridge"])
-        state.policies["env_standard"] = new
-        _, after, _ = self.score_routed(ref, self.governments["town_ironbridge"])
+        self._apply_policy_change(state, "env_standard", new, trigger, None)
+
+    def _apply_policy_change(self, gov: Government, policy: str, new: float,
+                             trigger: str, package_id: Optional[str]) -> None:
+        """Enact one policy entry: value, cooldown, vault record, event.
+
+        For env_standard the reference high-risk score before/after
+        is computed exactly as the old trigger path computed it. For
+        other policies the record carries the policy-table effect
+        text instead (no reference score exists for a dial that
+        steers treasuries or factors, and inventing one would be a
+        false precision). package_id is None for trigger and
+        unilateral-adjacent changes, else the package's id, so a
+        package is auditable as one deal.
+        """
+        old = gov.policies[policy]
+        ref_before = ref_after = None
+        if policy == "env_standard":
+            ref = RoutedPermit("ref", "Reference High-risk Site", ("Ironbridge",),
+                               "town_facility", "metal", "Metal", 0.30, 25.0, 2.6,
+                               submitted_day=self.day, decision_day=self.day)
+            _, ref_before, _ = self.score_routed(
+                ref, self.governments["town_ironbridge"])
+        gov.policies[policy] = new
+        if policy == "env_standard":
+            ref = RoutedPermit("ref", "Reference High-risk Site", ("Ironbridge",),
+                               "town_facility", "metal", "Metal", 0.30, 25.0, 2.6,
+                               submitted_day=self.day, decision_day=self.day)
+            _, ref_after, _ = self.score_routed(
+                ref, self.governments["town_ironbridge"])
         self._policy_changed = True
         self._last_policy_change_day = self.day
+        self._policy_cooldown_until[(gov.entity_id, policy)] = (
+            self.day + POLICY_COOLDOWN_DAYS)
         change = {"day": self.day, "trigger": trigger,
-                  "policy": "state env_standard", "old": old, "new": new,
-                  "reference_score_before": round(before, 3),
-                  "reference_score_after": round(after, 3),
-                  "effect": "later high-risk routed permit scores move with "
-                            "state environmental standard for all permits in Central Province"}
+                  "policy": f"{gov.level} {policy}", "old": old, "new": new,
+                  "package_id": package_id,
+                  "effect": _POLICY_EFFECTS.get(policy, "policy dial moved")}
+        if ref_before is not None:
+            change["reference_score_before"] = round(ref_before, 3)
+            change["reference_score_after"] = round(ref_after, 3)
         self.policy_changes.append(change)
         self.gov_events.append(GovEvent(
-            self.day, "policy_change", "Central Province env_standard",
-            f"Green Accord influence {green:.2f}: "
-            f"env_standard {old} -> {new}; reference high-risk "
-            f"score {before:.3f} -> {after:.3f}"))
+            self.day, "policy_change", f"{gov.name} {policy}",
+            f"{trigger}: {policy} {old} -> {new}"
+            + (f" (package {package_id})" if package_id else "")
+            + (f"; reference high-risk score {ref_before:.3f} -> "
+               f"{ref_after:.3f}" if ref_before is not None else "")))
+
+    # -- bargaining -------------------------------------------------------
+    def _policy_signal(self, gov: Government, policy: str) -> float:
+        """Candidate signal for one policy at one government (vault).
+
+        Signals are diagnostic, not gates: every in-band step is a
+        candidate regardless of its signal. Signals that live in
+        another layer (sheriff case volume lives in courts) are
+        reported as proxies and labelled so in the vault, never
+        faked from an unrelated count.
+        """
+        if policy == "env_standard":
+            return round(self.factions["faction_green"]["influence"], 4)
+        if policy == "building_code":
+            return float(sum(
+                1 for p in self.routed_permits
+                if p.sector == "Construction"
+                and p.status in ("denied", "delayed")
+                and p.submitted_day >= self.day - 30))
+        if policy == "safety_standard_floor":
+            return float(sum(
+                1 for p in self.routed_permits
+                if p.risk >= 0.30 and p.status in ("denied", "delayed")
+                and p.submitted_day >= self.day - 30))
+        if policy == "road_policy":
+            return round(getattr(self, "road_base", {}).get(
+                "county_northfield" if gov.entity_id == "county_northfield"
+                else "county_southport", 1.0), 4) \
+                if gov.level == "county" else 0.0
+        if policy == "sheriff_policy":
+            # PROXY, labelled: case volume lives in the courts layer,
+            # which this layer cannot see; county grievance is the
+            # visible demand-side signal for patrol pressure.
+            return round(self.county_grievance(gov.entity_id), 4) \
+                if gov.level == "county" else 0.0
+        if policy == "base_tax_rate":
+            return round(gov.treasury, 2)
+        if policy == "local_fee":
+            return round(gov.treasury, 2)
+        if policy == "subsidy_threshold":
+            return round(self.country_grievance(), 4)
+        if policy == "staff_target":
+            return round(gov.queue_cost(), 2)
+        return 0.0
+
+    def _staff_alignment(self, gov: Government) -> Dict[str, float]:
+        """Dynamic staff-target alignment: share of queued-permit
+        workforce in each faction's supported sectors. A faction
+        with pending permits in its sectors wants faster decisions
+        (+ share); with an empty queue every faction's staff stance
+        is 0 and staff cannot join a package that round. This is
+        derived from queue state, not a table entry.
+        """
+        queued = [item.ref for item in getattr(gov, "queue", []) or []
+                  if item.kind == "permit"]
+        total_wf = sum(float(getattr(p, "workforce", 0.0)) for p in queued)
+        if total_wf <= 0:
+            return {}
+        out: Dict[str, float] = {}
+        for fid, fac in self.factions.items():
+            share = sum(float(getattr(p, "workforce", 0.0)) for p in queued
+                        if p.sector in fac["supported_sectors"]) / total_wf
+            if share > 0:
+                out[fid] = round(share, 6)
+        return out
+
+    def _round_entries(self, gov: Government) -> List[Dict]:
+        """Candidate entries for one bargaining round at one government.
+
+        One step inside the policy's band per direction, per policy
+        (cooldown-expired, not already in a queued package, tariff
+        slot excluded), plus staff-target steps. Stance for faction f
+        on entry e = influence_f x alignment_f(e) x |delta| x
+        grievance multiplier (safety/employment policies only).
+        Entries are sorted by (policy, new) so pair scanning is
+        deterministic and hash-seed independent.
+        """
+        entries: List[Dict] = []
+        queued_policies = set()
+        for item in getattr(gov, "queue", []) or []:
+            if item.kind in ("package", "unilateral"):
+                for e in item.ref.entries:
+                    if e["kind"] == "policy":
+                        queued_policies.add(e["policy"])
+        mean_griev = 0.0
+        if gov.towns:
+            mean_griev = sum(self.town_grievance(t) for t in gov.towns) \
+                / len(gov.towns)
+        for policy in sorted(gov.policies):
+            if policy == "tariff_schedule":
+                continue
+            if policy not in POLICY_BANDS or policy in queued_policies:
+                continue
+            if self.day < self._policy_cooldown_until.get(
+                    (gov.entity_id, policy), 0):
+                continue
+            old = gov.policies[policy]
+            bands = POLICY_BANDS[policy]
+            if old not in bands:
+                # Off-band values (e.g. a test fixture) cannot step
+                # adjacently; skip rather than crash on index().
+                continue
+            for new in (b for b in bands if b != old):
+                # Only ADJACENT band steps are candidates: a package
+                # moves a dial one step, never jumps the whole band.
+                if bands.index(new) not in (bands.index(old) - 1,
+                                            bands.index(old) + 1):
+                    continue
+                direction = 1 if new > old else -1
+                mult = (1.0 + 0.5 * mean_griev) \
+                    if policy in BUR_GRIEVANCE_WEIGHTED_POLICIES else 1.0
+                stances = {}
+                for fid, fac in self.factions.items():
+                    align = POLICY_ALIGNMENT.get(policy, {}).get(fid, 0)
+                    if align:
+                        stances[fid] = round(
+                            fac["influence"] * align * direction
+                            * abs(new - old) * mult, 6)
+                entries.append({"kind": "policy", "policy": policy,
+                                "old": old, "new": new,
+                                "stances": stances,
+                                "signal": self._policy_signal(gov, policy)})
+        # Staff target: steps of 1, no upper cap (design §6 C2: no cap
+        # beyond the skilled pool and the wage bill). Stance scaled
+        # by BUR_STAFF_STANCE_SCALE (see the constant's comment).
+        staff_align = self._staff_alignment(gov)
+        for new_target in (gov.staff_target - 1.0, gov.staff_target + 1.0):
+            if new_target < 0:
+                continue
+            direction = 1 if new_target > gov.staff_target else -1
+            stances = {fid: round(self.factions[fid]["influence"] * share
+                                  * direction * BUR_STAFF_STANCE_SCALE, 6)
+                       for fid, share in staff_align.items()}
+            entries.append({"kind": "staff", "policy": "staff_target",
+                            "old": gov.staff_target, "new": new_target,
+                            "stances": stances,
+                            "signal": self._policy_signal(gov, "staff_target")})
+        entries.sort(key=lambda e: (e["policy"], e["new"]))
+        return entries
+
+    @staticmethod
+    def _package_agrees(entries: List[Dict], factions: Dict) -> Tuple[bool, float, Dict[str, float]]:
+        """Agreement test: weighted support > 0 AND loss cap.
+
+        Weighted support = sum over factions of (net gain x
+        influence). Loss cap: no faction's net loss may exceed 2x
+        its largest single gain in the package (a faction with no
+        gain may lose nothing). Returns (agrees, weighted, nets).
+        """
+        nets: Dict[str, float] = {}
+        for e in entries:
+            for fid, s in e["stances"].items():
+                nets[fid] = round(nets.get(fid, 0.0) + s, 6)
+        weighted = round(sum(nets.get(fid, 0.0) * fac["influence"]
+                             for fid, fac in factions.items()), 6)
+        if weighted <= BUR_AGREE_THRESHOLD:
+            return False, weighted, nets
+        for fid, net in nets.items():
+            if net >= 0:
+                continue
+            best_gain = max([e["stances"].get(fid, 0.0) for e in entries
+                             if e["stances"].get(fid, 0.0) > 0] or [0.0])
+            if -net > BUR_LOSS_CAP_MULT * best_gain + 1e-9:
+                return False, weighted, nets
+        return True, weighted, nets
+
+    def _assemble_package(self, gov: Government,
+                          entries: List[Dict]) -> Optional[List[Dict]]:
+        """Largest-weight agreeing package from complementary pairs.
+
+        Scans every pair of entries from different policies; a pair
+        agrees only under _package_agrees. The best agreeing pair
+        (highest weighted support, ties broken by the sorted entry
+        order) is then greedily extended with further entries while
+        agreement holds and weighted support rises. A round with no
+        agreeing pair produces no package — that is a correct
+        outcome (breakdown), never patched with a fallback deal.
+        """
+        best: Optional[Tuple[float, Tuple[Dict, ...]]] = None
+        for i in range(len(entries)):
+            for j in range(i + 1, len(entries)):
+                if entries[i]["policy"] == entries[j]["policy"]:
+                    continue
+                pair = [entries[i], entries[j]]
+                agrees, weighted, _ = self._package_agrees(
+                    pair, self.factions)
+                if not agrees:
+                    continue
+                key = (weighted, tuple((e["policy"], e["new"])
+                                       for e in pair))
+                if best is None or key > best[0]:
+                    best = (key, tuple(pair))
+        if best is None:
+            return None
+        chosen = list(best[1])
+        _, weighted, _ = self._package_agrees(chosen, self.factions)
+        while True:
+            used = {e["policy"] for e in chosen}
+            improved = None
+            for e in entries:
+                if e["policy"] in used:
+                    continue
+                trial = chosen + [e]
+                agrees, w2, _ = self._package_agrees(trial, self.factions)
+                if agrees and w2 > weighted + 1e-9:
+                    if improved is None or w2 > improved[0]:
+                        improved = (w2, e)
+            if improved is None:
+                break
+            chosen.append(improved[1])
+            weighted = improved[0]
+        return chosen
+
+    def _bargaining_round(self, gov: Government) -> None:
+        """One bargaining round at one government (design §3.2).
+
+        Frozen authorities sign no package (D16/O5: frozen moves no
+        trust, and a frozen holder signs nothing new); unilateral
+        action remains available at enactment with doubled approval
+        cost and no trust move. Breakdown: approval -0.02, +0.005
+        influence to the largest loser of the best pair, next round
+        in 60 days (30-day cadence + 30-day cooldown). Agreement:
+        the package enters the capacity queue whole; bargaining
+        never gates on queue length (design §3.3: propose freely,
+        queue honestly).
+        """
+        frozen = trust_state(gov, self.day) == "frozen"
+        entries = [] if frozen else self._round_entries(gov)
+        chosen = self._assemble_package(gov, entries) if entries else None
+        if chosen is not None:
+            self._enqueue_package(gov, chosen, unilateral=False)
+            self._next_round_day[gov.entity_id] = self.day + BUR_ROUND_DAYS
+            return
+        # No package: a BREAKDOWN (with its costs) only when at
+        # least one cross-policy pair was actually considered and
+        # none agreed. A round with candidates but no cross-policy
+        # pair at all — e.g. every policy locked in a queued package
+        # so only staff steps remain — is not a breakdown: charging
+        # approval for failing to agree a second package while the
+        # first is still being worked would be double punishment.
+        # It logs as round_no_pair, costs nothing, next round +30.
+        cross_pairs = [(entries[i], entries[j])
+                       for i in range(len(entries))
+                       for j in range(i + 1, len(entries))
+                       if entries[i]["policy"] != entries[j]["policy"]]
+        if frozen:
+            self.bargaining_log.append({
+                "day": self.day, "gov": gov.entity_id,
+                "kind": "round_skipped_frozen"})
+            self._next_round_day[gov.entity_id] = self.day + BUR_ROUND_DAYS
+        elif cross_pairs:
+            best_pair, best_weighted = None, None
+            for a, b in cross_pairs:
+                _, w, nets = self._package_agrees([a, b], self.factions)
+                if best_weighted is None or w > best_weighted:
+                    best_weighted, best_pair = w, nets
+            loser = None
+            if best_pair:
+                loser = min(best_pair, key=lambda f: best_pair[f])
+            gov.holder.approval = max(
+                0.0, gov.holder.approval - BUR_BREAKDOWN_APPROVAL_COST)
+            if loser is not None and best_pair[loser] < 0:
+                self.factions[loser]["influence"] = min(
+                    1.0, self.factions[loser]["influence"]
+                    + BUR_BREAKDOWN_INFLUENCE_SHIFT)
+            self.bargaining_log.append({
+                "day": self.day, "gov": gov.entity_id, "kind": "breakdown",
+                "largest_loser": loser,
+                "approval_cost": BUR_BREAKDOWN_APPROVAL_COST,
+                "influence_shift": BUR_BREAKDOWN_INFLUENCE_SHIFT
+                if loser is not None and best_pair[loser] < 0 else 0.0})
+            self.gov_events.append(GovEvent(
+                self.day, "bargaining_breakdown", gov.name,
+                f"bargaining broke down at {gov.name}: holder approval "
+                f"-{BUR_BREAKDOWN_APPROVAL_COST}, largest loser "
+                f"{loser} influence +{BUR_BREAKDOWN_INFLUENCE_SHIFT}; "
+                f"next round in 60 days"))
+            self._next_round_day[gov.entity_id] = (
+                self.day + BUR_ROUND_DAYS + BUR_BREAKDOWN_COOLDOWN_EXTRA)
+        elif entries:
+            self.bargaining_log.append({
+                "day": self.day, "gov": gov.entity_id,
+                "kind": "round_no_pair"})
+            self._next_round_day[gov.entity_id] = self.day + BUR_ROUND_DAYS
+        else:
+            self._next_round_day[gov.entity_id] = self.day + BUR_ROUND_DAYS
+        # Unilateral action (design §3.2): the holder may enact ONE
+        # entry outside a package when its weighted support clears
+        # a margin. It queues like any enactment (capacity gates
+        # enactment, never the proposal); costs are paid at
+        # enactment, doubled approval + no trust move while frozen.
+        singles = [e for e in entries
+                   if sum(s * self.factions[f]["influence"]
+                          for f, s in e["stances"].items())
+                   > BUR_UNILATERAL_SUPPORT_MARGIN]
+        if singles:
+            best = max(singles, key=lambda e: (
+                sum(s * self.factions[f]["influence"]
+                    for f, s in e["stances"].items()),
+                e["policy"], e["new"]))
+            self._enqueue_package(gov, [best], unilateral=True)
+
+    def _enqueue_package(self, gov: Government, entries: List[Dict],
+                         unilateral: bool) -> PackageRecord:
+        self._package_counter += 1
+        pid = f"pkg_{self._package_counter:03d}"
+        cost = sum(BUR_ENACTMENT_COST for _ in entries) \
+            + BUR_PACKAGE_RECORD_COST
+        rec = PackageRecord(pid, gov.entity_id, entries, self.day,
+                            unilateral=unilateral)
+        self.packages.append(rec)
+        gov.queue.append(QueueItem("unilateral" if unilateral else "package",
+                                   cost, rec, enqueued_day=self.day))
+        gov.queue_enqueued += 1
+        givers = {f: round(n, 4) for f, n in
+                  self._package_agrees(entries, self.factions)[2].items()}
+        self.bargaining_log.append({
+            "day": self.day, "gov": gov.entity_id,
+            "kind": "unilateral_queued" if unilateral else "package_agreed",
+            "package_id": pid, "entries": [
+                {"kind": e["kind"], "policy": e["policy"],
+                 "old": e["old"], "new": e["new"]} for e in entries],
+            "cost": cost, "nets": givers})
+        self.gov_events.append(GovEvent(
+            self.day, "unilateral_queued" if unilateral else "package_agreed",
+            gov.name,
+            f"{'unilateral action' if unilateral else 'package'} {pid} "
+            f"agreed at {gov.name} (cost {cost:.0f} staff-days, queued): "
+            f"{[(e['policy'], e['old'], e['new']) for e in entries]}"))
+        return rec
+
+    def _package_enactable(self, gov: Government, pkg: PackageRecord) -> bool:
+        """A package enacts whole or not at all: every policy entry
+        must be out of cooldown and still at its agreed old value
+        (a policy moved meanwhile holds the whole package at the
+        head of the queue, consuming no capacity, until it clears).
+        Staff entries have no cooldown and never block.
+        """
+        for e in pkg.entries:
+            if e["kind"] != "policy":
+                continue
+            if self.day < self._policy_cooldown_until.get(
+                    (gov.entity_id, e["policy"]), 0):
+                return False
+            if gov.policies.get(e["policy"]) != e["old"]:
+                return False
+        return True
+
+    def _enact_package(self, gov: Government, pkg: PackageRecord) -> None:
+        for e in pkg.entries:
+            if e["kind"] == "policy":
+                self._apply_policy_change(
+                    gov, e["policy"], e["new"],
+                    f"package {pkg.package_id} enacted"
+                    + (" (unilateral)" if pkg.unilateral else ""),
+                    pkg.package_id)
+            else:
+                gov.staff_target = float(e["new"])
+                self.gov_events.append(GovEvent(
+                    self.day, "staff_target_changed", gov.name,
+                    f"staff target {e['old']:.0f} -> {e['new']:.0f} at "
+                    f"{gov.name} via package {pkg.package_id}"))
+        if pkg.unilateral:
+            frozen = trust_state(gov, self.day) == "frozen"
+            appr_cost = BUR_UNILATERAL_APPROVAL_COST * (2 if frozen else 1)
+            gov.holder.approval = max(0.0, gov.holder.approval - appr_cost)
+            if not frozen:
+                gov.trust = max(0.0, gov.trust - BUR_UNILATERAL_TRUST_COST)
+            for town in gov.towns:
+                self.unilateral_penalty[town] = round(
+                    self.unilateral_penalty.get(town, 0.0)
+                    + BUR_UNILATERAL_GRIEVANCE, 4)
+            self.gov_events.append(GovEvent(
+                self.day, "unilateral_enacted", gov.name,
+                f"unilateral action {pkg.package_id} enacted at "
+                f"{gov.name}: approval -{appr_cost:.2f}"
+                + (" (frozen: trust unmoved, approval doubled)"
+                   if frozen else f", trust -{BUR_UNILATERAL_TRUST_COST:.2f}")
+                + f", town grievance +{BUR_UNILATERAL_GRIEVANCE:.2f}"))
+        pkg.status = "enacted"
+        pkg.day_enacted = self.day
+        self.bargaining_log.append({
+            "day": self.day, "gov": gov.entity_id,
+            "kind": "unilateral_enacted" if pkg.unilateral
+            else "package_enacted",
+            "package_id": pkg.package_id})
+
+    def _bargaining_rounds(self) -> None:
+        for gid, gov in self.governments.items():
+            if self.day >= self._next_round_day.get(gid, BUR_ROUND_DAYS):
+                self._bargaining_round(gov)
+
+    # -- staffing, wages, factors ---------------------------------------
+    def _release_staff(self, gov: Government) -> None:
+        """Return hired headcount to the skilled pool, exactly."""
+        cw = self.unified.cw
+        for town, n in list(getattr(gov, "staff_by_town", {}).items()):
+            if n <= 0:
+                continue
+            led = cw.ledgers.get(town)
+            if led is not None:
+                led.employed_skilled = max(0.0, led.employed_skilled - n)
+        gov.staff_by_town = {}
+        gov.staff = 0.0
+
+    def _staffing_and_wages(self) -> None:
+        """Hiring, austerity attrition, and wages (design §3.1, §4).
+
+        Runs at the START of _fiscal_step, before the spending
+        lines: attrition under a negative treasury reduces staff
+        first, so the wage bill in the same step is already the
+        post-attrition bill (wages for staff who no longer exist
+        would break the treasury identity). Hiring is at most
+        1/day toward target, only from free skilled labour in the
+        government's towns, and only while the treasury is
+        non-negative. Wages are staff x the clearing blended wage
+        (mean over the government's towns; the $2.00 fallback in
+        wage_service applies ONLY when EconomyWorld has not
+        published a wage yet, e.g. a standalone GovernmentsWorld
+        test without the economy layer — in the chain the clearing
+        wage is published). Wages go through add_spending, so the
+        treasury identity reconciles exactly.
+        """
+        cw = self.unified.cw
+        for gov in self.governments.values():
+            if gov.treasury < 0 and gov.staff > 0:
+                # Attrition: release 1 staff, last-hired town first.
+                for town in reversed(list(gov.staff_by_town)):
+                    n = gov.staff_by_town[town]
+                    if n <= 0:
+                        continue
+                    take = min(1.0, n)
+                    led = cw.ledgers.get(town)
+                    if led is not None:
+                        led.employed_skilled = max(
+                            0.0, led.employed_skilled - take)
+                    gov.staff_by_town[town] = n - take
+                    gov.staff = max(0.0, gov.staff - take)
+                    break
+            if gov.treasury >= 0 and gov.staff < gov.staff_target:
+                need = min(1.0, gov.staff_target - gov.staff)
+                for town in gov.towns:
+                    if need <= 0:
+                        break
+                    led = cw.ledgers.get(town)
+                    if led is None:
+                        continue
+                    take = min(need, max(0.0, led.free_skilled))
+                    if take <= 0:
+                        continue
+                    led.employed_skilled += take
+                    gov.staff_by_town[town] = \
+                        gov.staff_by_town.get(town, 0.0) + take
+                    gov.staff += take
+                    need -= take
+            if gov.staff > 0:
+                rate = sum(_wage_for(cw, t) for t in gov.towns) \
+                    / len(gov.towns)
+                wage = gov.staff * rate
+                gov.add_spending(wage)
+                gov.wages_total += wage
+
+    def _refresh_factors(self) -> None:
+        """Effective road/sheriff factors = base x policy (cap 1.2).
+
+        At default policies (1.0) the effective factors are exactly
+        the old factors, so no baseline figure moves through this
+        path alone; a bargained policy change moves the live factor
+        from the next refresh (fiscal step, or immediately after a
+        road approval).
+        """
+        for cid in COUNTY_TOWNS:
+            gov = self.governments[cid]
+            self.road_factor[cid] = min(
+                1.2, self.road_base[cid] * gov.policies.get("road_policy", 1.0))
+            self.sheriff_factor[cid] = min(
+                1.2, self.sheriff_base[cid] * gov.policies.get("sheriff_policy", 1.0))
+
+    def _effective_tax_rates(self) -> Dict[str, float]:
+        """Country rate from policy, state/county fixed, towns per fee."""
+        rates = {"country": self.governments["country_valdris"].policies.get(
+            "base_tax_rate", TAX_RATES["country"]),
+            "state": TAX_RATES["state"], "county": TAX_RATES["county"]}
+        for town in TOWN_POPULATION:
+            rates[f"town_{town}"] = self.governments[
+                f"town_{town.lower()}"].policies.get(
+                    "local_fee", TAX_RATES["town"])
+        return rates
+
+    def bureaucracy_register(self) -> Dict[str, Dict]:
+        """Per-government capacity/bargaining state for the vault."""
+        out = {}
+        for gid, gov in self.governments.items():
+            out[gid] = {
+                "name": gov.name, "level": gov.level,
+                "staff": round(gov.staff, 2),
+                "staff_target": round(gov.staff_target, 2),
+                "daily_capacity": round(gov.daily_capacity(), 2),
+                "queue_items": len(gov.queue),
+                "queue_cost": round(gov.queue_cost(), 2),
+                "queue_enqueued": gov.queue_enqueued,
+                "queue_executed": gov.queue_executed,
+                "backlog_days_over": gov.backlog_days_over,
+                "stagnated": gov.stagnated,
+                "stagnation_count": gov.stagnation_count,
+                "wages_total": round(gov.wages_total, 2),
+                "treasury": round(gov.treasury, 2),
+                "next_round_day": self._next_round_day.get(gid),
+            }
+        return out
 
     # -- grievance ------------------------------------------------------
     def town_grievance(self, town: str) -> float:
         base = self.unified.cw.town_grievance(town)
-        tax_effect = sum(TAX_RATES.values()) * 0.5  # 0.11 x 0.5 = 0.055
+        # Per-town tax effect (D8 step 7): country base_tax_rate +
+        # state 0.03 + county 0.02 + this town's local_fee, all x
+        # 0.5. At defaults (0.05/0.01) this is exactly the old
+        # 0.11 x 0.5 = 0.055; a bargained tax/fee change moves the
+        # town's grievance through the same channel.
+        rates = self._effective_tax_rates()
+        tax_effect = (rates["country"] + rates["state"]
+                      + rates["county"] + rates[f"town_{town}"]) * 0.5
         subsidy_effect = 0.10 if self.subsidy_active else 0.0
         road = self.road_factor[TOWN_COUNTY[town]]
         service_penalty = max(0.0, (1.0 - road) * 0.10) + max(
             0.0, (1.0 - self.state_service_factor) * 0.05)
-        return round(min(1.0, max(0.0, base + tax_effect - subsidy_effect + service_penalty)), 4)
+        penalty = getattr(self, "unilateral_penalty", {}).get(town, 0.0)
+        return round(min(1.0, max(0.0, base + tax_effect - subsidy_effect
+                                  + service_penalty + penalty)), 4)
 
     def county_grievance(self, county_id: str) -> float:
         towns = COUNTY_TOWNS[county_id]
@@ -800,25 +1729,47 @@ class GovernmentsWorld:
     # -- fiscal step ----------------------------------------------------
     def _fiscal_step(self) -> None:
         cw = self.unified.cw
+        # Staffing and wages FIRST: attrition under a negative
+        # treasury shrinks staff before the wage bill is computed
+        # (design §4 proof), and hiring is gated on the treasury
+        # before today's spending lines are applied.
+        self._staffing_and_wages()
         margins = sum(e.capacity * e.margin for e in cw.operations.values()
                       if e.kind not in ("generator", "distributor"))
-        # Country grievance before subsidy decides the subsidy.
-        self.subsidy_active = self._country_grievance_before_subsidy() > 0.65
-        # Taxes: total deducted from construction capital once.
-        total_tax = margins * sum(TAX_RATES.values())
+        # Country grievance before subsidy decides the subsidy,
+        # against the country's own subsidy_threshold policy (was a
+        # hardcoded 0.65; default 0.65, so no baseline figure moves).
+        threshold = self.governments["country_valdris"].policies.get(
+            "subsidy_threshold", 0.65)
+        self.subsidy_active = self._country_grievance_before_subsidy() > threshold
+        # Taxes: total deducted from construction capital once,
+        # now the sum of the per-level revenues (country rate and
+        # each town's fee are policy-driven; at defaults the sum is
+        # exactly the old 0.11).
+        rates = self._effective_tax_rates()
+        total_tax = margins * rates["country"] \
+            + margins * rates["state"] \
+            + sum(sum(e.capacity * e.margin for e in cw.operations.values()
+                      if e.town in towns
+                      and e.kind not in ("generator", "distributor"))
+                  * rates["county"] for towns in COUNTY_TOWNS.values()) \
+            + sum(sum(e.capacity * e.margin for e in cw.operations.values()
+                      if e.town == town
+                      and e.kind not in ("generator", "distributor"))
+                  * rates[f"town_{town}"] for town in TOWN_POPULATION)
         cw.capital -= total_tax
         cw.capital_spent_total += total_tax
         # Per-level revenue.
-        self.governments["country_valdris"].add_revenue(margins * TAX_RATES["country"])
-        self.governments[STATE_ID].add_revenue(margins * TAX_RATES["state"])
+        self.governments["country_valdris"].add_revenue(margins * rates["country"])
+        self.governments[STATE_ID].add_revenue(margins * rates["state"])
         for cid, towns in COUNTY_TOWNS.items():
             cm = sum(e.capacity * e.margin for e in cw.operations.values()
                      if e.town in towns and e.kind not in ("generator", "distributor"))
-            self.governments[cid].add_revenue(cm * TAX_RATES["county"])
+            self.governments[cid].add_revenue(cm * rates["county"])
         for town in TOWN_POPULATION:
             tm = sum(e.capacity * e.margin for e in cw.operations.values()
                      if e.town == town and e.kind not in ("generator", "distributor"))
-            self.governments[f"town_{town.lower()}"].add_revenue(tm * TAX_RATES["town"])
+            self.governments[f"town_{town.lower()}"].add_revenue(tm * rates[f"town_{town}"])
         # Spending (austerity halves spending if treasury negative).
         country = self.governments["country_valdris"]
         grid_spend = 100.0 if cw.lines else 0.0
@@ -844,13 +1795,19 @@ class GovernmentsWorld:
             spend = 120.0
             if gov.treasury < 0:
                 spend *= 0.5
-                self.road_factor[cid] = 0.5
-                self.sheriff_factor[cid] = 0.5
+                # Austerity halves the BASES (the old code wrote the
+                # effective factors directly, which a policy refresh
+                # would have overwritten; bases survive refresh).
+                self.road_base[cid] = 0.5
+                self.sheriff_base[cid] = 0.5
             else:
-                # Road/sheriff factors stay at their approved-road
+                # Road/sheriff bases stay at their approved-road
                 # level (1.0 base, +0.05 per approved road, cap 1.2).
-                self.sheriff_factor[cid] = 1.0
+                self.sheriff_base[cid] = 1.0
             gov.add_spending(spend)
+        # Effective factors = base x policy, refreshed every day so
+        # a bargained policy change lands in the live factor.
+        self._refresh_factors()
         for town in TOWN_POPULATION:
             self.governments[f"town_{town.lower()}"].add_spending(30.0)
         # Trust persistence (D16 state machine). Construction
@@ -867,7 +1824,21 @@ class GovernmentsWorld:
         self._maybe_policy_change()
         self._generate_routed()
         self._decide_routed()
+        # Bargaining AFTER queue processing, BEFORE fiscal: agreed
+        # packages wait from the next day's processing, and any
+        # staff-target change lands in the fiscal step only after
+        # its package is enacted, never at agreement time.
+        self._bargaining_rounds()
         self._fiscal_step()
+        # Unilateral grievance penalties decay after the day's
+        # grievance reads (20 days to clear a 0.02 penalty).
+        for town in list(self.unilateral_penalty):
+            v = round(self.unilateral_penalty[town]
+                      - BUR_UNILATERAL_GRIEVANCE_DECAY, 4)
+            if v <= 0:
+                del self.unilateral_penalty[town]
+            else:
+                self.unilateral_penalty[town] = v
 
     def run(self, days: int) -> "GovernmentsWorld":
         for _ in range(days):
@@ -941,6 +1912,36 @@ class GovernmentsWorld:
                 gaps.append("policy change missing trigger/effect")
             checks.append(f"policy change day {ch['day']}: {ch['policy']} "
                           f"{ch['old']} -> {ch['new']} ({ch['trigger']})")
+        # Bureaucracy: queue identity per authority — every item
+        # enqueued is either executed or still queued, none lost,
+        # none duplicated (delayed re-reviews count as both an
+        # execution of the old item and an enqueue of the new one).
+        # Package identity: an enacted package's entries are all
+        # applied (whole or not at all), and every package_id in a
+        # policy change names a recorded package.
+        pkg_ids = {p.package_id for p in self.packages}
+        for gid, gov in self.governments.items():
+            if gov.queue_enqueued != gov.queue_executed + len(gov.queue):
+                gaps.append(f"{gid}: queue identity broken "
+                            f"(enqueued {gov.queue_enqueued} != "
+                            f"executed {gov.queue_executed} + queued "
+                            f"{len(gov.queue)})")
+            if gov.staff < 0 or gov.staff_target < 0:
+                gaps.append(f"{gid}: negative staff")
+            checks.append(f"{gov.name}: staff {gov.staff:.0f}/{gov.staff_target:.0f}, "
+                          f"queue {len(gov.queue)} items "
+                          f"({gov.queue_cost():.0f} staff-days), "
+                          f"enqueued {gov.queue_enqueued}, "
+                          f"executed {gov.queue_executed}, "
+                          f"wages ${gov.wages_total:,.0f}")
+        for pkg in self.packages:
+            if pkg.status == "enacted" and pkg.day_enacted is None:
+                gaps.append(f"{pkg.package_id}: enacted without a day")
+        for ch in self.policy_changes:
+            pid = ch.get("package_id")
+            if pid is not None and pid not in pkg_ids:
+                gaps.append(f"policy change day {ch['day']}: unknown "
+                            f"package_id {pid}")
         # Unified backbone validation (permits, grid, graduates, workforce).
         passed, uchecks, ugaps = self.unified.validate()
         checks.extend(uchecks)

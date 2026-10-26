@@ -142,8 +142,16 @@ def test_towns_75_day_totals_and_forced_archival_register():
     # BailPrison chain, not a register break (validate still
     # passes, and the archival totals below move with the
     # live counts, as designed).
-    assert len(courts.disputes) == 157
-    assert len(sec.cases) == 88
+    # BUREAUCRACY UPDATE (D8 step 7, Class R, 2026-10-26):
+    # disputes 157 -> 166, cases 88 -> 93, incidents UNCHANGED
+    # at 317.  Queue delays re-roll routed-permit timing
+    # (institution charters decide on different days, so faction
+    # influence and hence court/security outcomes re-roll) --
+    # the same re-roll class as above, not a register break
+    # (validate still passes, and the archival totals below move
+    # with the live counts, as designed).
+    assert len(courts.disputes) == 166
+    assert len(sec.cases) == 93
     assert len(emerg.incidents) == 317
     # Force archival by moving the layer days past the window.
     courts.day = 200
@@ -154,8 +162,8 @@ def test_towns_75_day_totals_and_forced_archival_register():
     emerg._archive_incidents()
     # Generated totals are unchanged; live lists shrank.
     # (TRUST RULE UPDATE: totals move with the live counts above.)
-    assert courts.disputes_total == 157
-    assert sec.cases_total == 88
+    assert courts.disputes_total == 166
+    assert sec.cases_total == 93
     assert emerg.incidents_total == 317
     assert len(courts.disputes) < 161
     assert len(sec.cases) < 89

@@ -100,19 +100,31 @@ def test_75_day_validate_and_trust_remeasurement():
     # trust builder's day-75 snapshot for every government.
     from vespera.governments import trust_state
     govw = world._find_obj("GovernmentsWorld")
+    # BUREAUCRACY UPDATE (D8 step 7, Class R, 2026-10-26):
+    # Harrowfield 0.30 -> 0.25 and Lakeside 0.15 -> 0.10: each
+    # town stagnated once in this chain, and stagnation cuts
+    # trust 0.05 once. All other governments unchanged, and
+    # the trust state machine itself is untouched (frozen
+    # states still frozen, clean states still clean).
     expected = {
         "country_valdris": (0.65, "clean"),
         "county_northfield": (0.0, "frozen"),
         "county_southport": (0.3, "frozen"),
         "state_central_province": (0.65, "clean"),
-        "town_harrowfield": (0.3, "frozen"),
+        "town_harrowfield": (0.25, "frozen"),
         "town_ironbridge": (0.46, "frozen"),
-        "town_lakeside": (0.15, "frozen"),
+        "town_lakeside": (0.10, "frozen"),
     }
     for gid, (trust, state) in expected.items():
         gov = govw.governments[gid]
         assert round(gov.trust, 4) == trust, gid
         assert trust_state(gov, govw.day) == state, gid
     tot = world.totals()
-    assert tot["bail_set"] == 40.0 and tot["bail_posted"] == 15.0
-    assert tot["register_prison"] == tot["security_prison"] == 5.0
+    # BUREAUCRACY UPDATE (D8 step 7, Class R, 2026-10-26):
+    # bail 40/15 -> 44/14, prison 5 = 5 -> 4 = 4.  Queue delays
+    # re-roll court timing (when charters decide, which cases
+    # land where), so bail/prison counts move by a few cases --
+    # the same re-roll class as the trust moves above, and the
+    # register/security identity still holds exactly.
+    assert tot["bail_set"] == 44.0 and tot["bail_posted"] == 14.0
+    assert tot["register_prison"] == tot["security_prison"] == 4.0

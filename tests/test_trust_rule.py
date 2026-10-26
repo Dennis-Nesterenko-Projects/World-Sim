@@ -151,6 +151,10 @@ def test_routed_permit_trust_frozen_skip():
                            "town_facility", "tools", "Tools",
                            0.05, 20.0, 2.8)
     app.decision_day = 3
+    # Bureaucracy (D8 step 7): decisions are capacity-gated, so the
+    # authority needs staff before the queue processor can decide.
+    # The substance here is the frozen-trust skip, unchanged.
+    gov.staff = 2.0
     govw._decide_routed()
     assert app.status != "pending"
     assert gov.trust == pytest.approx(0.45)  # no approval bonus, no dip
@@ -162,6 +166,7 @@ def test_routed_permit_trust_frozen_skip():
                              "town_facility", "tools", "Tools",
                              0.05, 20.0, 2.8)
     app2.decision_day = 3
+    gov2.staff = 2.0
     govw2._decide_routed()
     assert gov2.trust != pytest.approx(0.60)
 
