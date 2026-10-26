@@ -312,6 +312,9 @@ class EmergencyWorld:
         self.gov = self._find("gov")
         self.vehicles = self.base.base  # VehiclesWorld
         self.events: List[str] = []
+        # GRIEVANCE-TRUTH AUDIT: fallback flag (see _grievance).
+        self.grievance_fallback_used: bool = False
+        self.grievance_fallback_towns: List[str] = []
         self.stations: Dict[str, Station] = {}
         self.incidents: Dict[str, Incident] = {}
         self.fire_history: List[FireRecord] = []
@@ -412,16 +415,31 @@ class EmergencyWorld:
             return 0.14
 
     def _grievance(self, town: str) -> float:
-        # Governments layer exposes town grievance helpers in
-        # some builds; fall back to a neutral 0.5.
+        # GRIEVANCE-TRUTH AUDIT (D8 step 4): fallback is 0.0
+        # with a flag, never a silent 0.5 (see health.py).
+        # Settlement towns read the migration layer's MEASURED
+        # value via the security hook (single truth, §2.1).
         try:
             return float(self.gov.town_grievance(town))
         except Exception:
             pass
         try:
+            hook = self._find("settlement_grievance_by_town")
+            if hook is not None and town in hook:
+                return float(hook[town])
+        except Exception:
+            pass
+        try:
             return float(self.cw.town_grievance(town))
         except Exception:
-            return 0.5
+            self.grievance_fallback_used = True
+            towns = getattr(self, "grievance_fallback_towns", None)
+            if towns is None:
+                towns = []
+                self.grievance_fallback_towns = towns
+            if town not in towns:
+                towns.append(town)
+            return 0.0
 
     def _road_condition(self, origin: str, dest: str) -> float:
         try:

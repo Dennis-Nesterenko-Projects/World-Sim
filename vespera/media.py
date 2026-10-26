@@ -267,6 +267,9 @@ class MediaWorld:
         self.families = self.trans.families
         self.listings = self.fam.listings
         self.events: List[str] = []
+        # GRIEVANCE-TRUTH AUDIT: fallback flag (see news emission).
+        self.grievance_fallback_used: bool = False
+        self.grievance_fallback_towns: List[str] = []
         self.companies: List[MediaCompany] = []
         self.coverage: List[Coverage] = []
         self.news_queued: List[NewsSignal] = []
@@ -581,11 +584,23 @@ class MediaWorld:
             comp = self.registry.companies[m.company_id]
             audience = self._audience(m.town, m.medium)
             m.audience_total += audience
+            # GRIEVANCE-TRUTH AUDIT (D8 step 4): this reader
+            # already points at the audited single truth --
+            # GovernmentsWorld.town_grievance -- so no source
+            # change is needed here. Only the fallback is now
+            # labelled. Media audience choice (D8 step 5) is a
+            # separate build and is NOT built in this lane.
             home_grievance = 0.0
             try:
                 home_grievance = self.gov.town_grievance(m.town)
             except Exception:
-                pass
+                self.grievance_fallback_used = True
+                towns = getattr(self, "grievance_fallback_towns", None)
+                if towns is None:
+                    towns = []
+                    self.grievance_fallback_towns = towns
+                if m.town not in towns:
+                    towns.append(m.town)
             is_news = home_grievance >= GRIEVANCE_NEWS_MIN
             topic = "high_grievance" if is_news else "general_news"
             self.coverage.append(Coverage(

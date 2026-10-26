@@ -135,10 +135,18 @@ def test_settlement_formation_honest_zero():
                    and o.status == "operating" for o in world.orgs.values())
     assert not any(o.town == "Northfield County New Town 2"
                    for o in world.orgs.values())
-    # Settlement grievance is the documented 0.50 fallback: the
-    # governments layer tracks only backbone towns.
+    # GRIEVANCE-TRUTH AUDIT UPDATE (D8 step 4, Class R,
+    # 2026-10-26): settlement grievance is NO LONGER the
+    # documented 0.50 fallback. Northfield County New Town 2
+    # never forms, so it is in no hook dict, and the fallback
+    # is now 0.0 WITH a flag -- the 0.50 fallback was deleted
+    # precisely because it sat on decision thresholds and
+    # manufactured pressure in unmeasured layers.
     assert world.grievance_backbone_by_town[
-        "Northfield County New Town 2"] == 0.50
+        "Northfield County New Town 2"] == 0.0
+    assert world.grievance_fallback_used is True
+    assert "Northfield County New Town 2" in \
+        world.grievance_fallback_towns
 
 
 def test_md5_determinism():

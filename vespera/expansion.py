@@ -487,6 +487,9 @@ class ExpansionWorld:
         self.registry = self.media.registry
         self.families = self.media.families
         self.events: List[str] = []
+        # GRIEVANCE-TRUTH AUDIT: fallback flag (see _grievance).
+        self.grievance_fallback_used: bool = False
+        self.grievance_fallback_towns: List[str] = []
         self.settlements: List[Settlement] = []
         # Towns + capital hook (2026-10-25): expansion mode is a
         # documented setting, NOT a code rewrite.  "pressure" is
@@ -544,9 +547,19 @@ class ExpansionWorld:
         return total
 
     def _grievance(self, town: str) -> float:
+        # GRIEVANCE-TRUTH AUDIT (D8 step 4): 0.0 was already
+        # the correct fallback value; only the labelling is
+        # new, so a reader can tell measured 0.0 from fallback.
         try:
             return float(self.gov.town_grievance(town))
         except Exception:
+            self.grievance_fallback_used = True
+            towns = getattr(self, "grievance_fallback_towns", None)
+            if towns is None:
+                towns = []
+                self.grievance_fallback_towns = towns
+            if town not in towns:
+                towns.append(town)
             return 0.0
 
     def _pressured_towns(self) -> List[str]:

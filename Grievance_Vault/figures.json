@@ -1,0 +1,604 @@
+{
+ "bail_posted": 15.0,
+ "bail_set": 40.0,
+ "capital": 45336.72,
+ "convictions": [
+  {
+   "authority_id": "town_harrowfield",
+   "day": 18,
+   "fine_paid": 75.0,
+   "fine_unpaid": 75.0,
+   "holder": "Mayor Samuel Ortiz of Harrowfield",
+   "kind": "standalone",
+   "town": "Harrowfield"
+  },
+  {
+   "authority_id": "town_lakeside",
+   "day": 18,
+   "fine_paid": 75.0,
+   "fine_unpaid": 75.0,
+   "holder": "Mayor Priya Nair of Lakeside",
+   "kind": "standalone",
+   "town": "Lakeside"
+  },
+  {
+   "authority_id": "town_ironbridge",
+   "day": 35,
+   "fine_paid": 150.0,
+   "fine_unpaid": 0.0,
+   "holder": "Mayor Tomas Keller of Ironbridge",
+   "kind": "standalone",
+   "town": "Ironbridge"
+  },
+  {
+   "authority_id": "county_northfield",
+   "day": 46,
+   "fine_paid": 0.0,
+   "fine_unpaid": 42.95127057534246,
+   "holder": "County Executive Nora Whitfield",
+   "kind": "standalone",
+   "town": "Harrowfield"
+  },
+  {
+   "authority_id": "county_southport",
+   "day": 43,
+   "fine_paid": 0.0,
+   "fine_unpaid": 71.82915123287674,
+   "holder": "County Executive Dario Fontaine",
+   "kind": "standalone",
+   "town": "Lakeside"
+  },
+  {
+   "authority_id": "town_ironbridge",
+   "day": 36,
+   "fine_paid": 0.0,
+   "fine_unpaid": 150.0,
+   "holder": "Mayor Tomas Keller of Ironbridge",
+   "kind": "standalone",
+   "town": "Ironbridge"
+  },
+  {
+   "authority_id": "county_southport",
+   "day": 39,
+   "fine_paid": 81.54004334532095,
+   "fine_unpaid": 9.710892112444228,
+   "holder": "Fontaine kin 1",
+   "kind": "standalone",
+   "town": "Lakeside"
+  },
+  {
+   "authority_id": "county_northfield",
+   "day": 43,
+   "fine_paid": 9.15361078661914,
+   "fine_unpaid": 116.20234021127669,
+   "holder": "County Executive Nora Whitfield",
+   "kind": "standalone",
+   "town": "Harrowfield"
+  },
+  {
+   "authority_id": "county_northfield",
+   "day": 41,
+   "fine_paid": 150.0,
+   "fine_unpaid": 0.0,
+   "holder": "County Executive Nora Whitfield",
+   "kind": "standalone",
+   "town": "Ironbridge"
+  },
+  {
+   "authority_id": "town_harrowfield",
+   "day": 54,
+   "fine_paid": 75.0,
+   "fine_unpaid": 75.0,
+   "holder": "Ortiz kin 1",
+   "kind": "standalone",
+   "town": "Harrowfield"
+  },
+  {
+   "authority_id": "town_lakeside",
+   "day": 60,
+   "fine_paid": 150.0,
+   "fine_unpaid": 0.0,
+   "holder": "Mayor Priya Nair of Lakeside",
+   "kind": "standalone",
+   "town": "Lakeside"
+  },
+  {
+   "authority_id": "town_lakeside",
+   "day": 64,
+   "fine_paid": 0.0,
+   "fine_unpaid": 150.0,
+   "holder": "Mayor Priya Nair of Lakeside",
+   "kind": "standalone",
+   "town": "Lakeside"
+  }
+ ],
+ "decomposition_day75": {
+  "Harrowfield": {
+   "applicant_x0.2": 0.1761,
+   "constant": 0.1,
+   "cw_total": 1.0,
+   "displaced_share_x0.3": 0.0029,
+   "food_share_x0.5": 0.4666,
+   "gov_total": 0.955,
+   "grid_short_x0.3": 0.2679,
+   "subsidy_effect": -0.1,
+   "tax_effect": 0.055
+  },
+  "Ironbridge": {
+   "applicant_x0.2": 0.0382,
+   "constant": 0.1,
+   "cw_total": 0.8695,
+   "displaced_share_x0.3": 0.002,
+   "food_share_x0.5": 0.4867,
+   "gov_total": 0.8245,
+   "grid_short_x0.3": 0.2426,
+   "subsidy_effect": -0.1,
+   "tax_effect": 0.055
+  },
+  "Lakeside": {
+   "applicant_x0.2": 0.1735,
+   "constant": 0.1,
+   "cw_total": 1.0,
+   "displaced_share_x0.3": 0.0027,
+   "food_share_x0.5": 0.4829,
+   "gov_total": 0.955,
+   "grid_short_x0.3": 0.3,
+   "subsidy_effect": -0.1,
+   "tax_effect": 0.055
+  }
+ },
+ "demographics": 27018.8,
+ "fallback_flags_day75": {
+  "CorruptionWorld": {
+   "fallback_towns": [],
+   "fallback_used": false,
+   "trust_fallback_used": false
+  },
+  "EmergencyWorld": {
+   "fallback_towns": [
+    "Northfield County New Town 1"
+   ],
+   "fallback_used": true
+  },
+  "ExpansionWorld": {
+   "fallback_towns": [],
+   "fallback_used": false
+  },
+  "FertilityWorld_in_chain": false,
+  "HealthWorld": {
+   "fallback_towns": [],
+   "fallback_used": false
+  },
+  "MediaWorld": {
+   "fallback_towns": [],
+   "fallback_used": false
+  },
+  "PopulationTraitsWorld": {
+   "fallback_towns": [
+    "Northfield County New Town 1"
+   ],
+   "fallback_used": true
+  },
+  "ReligionWorld": {
+   "fallback_towns": [
+    "Northfield County New Town 1"
+   ],
+   "fallback_used": true
+  },
+  "SecurityForcesWorld": {
+   "fallback_towns": [],
+   "fallback_used": false
+  }
+ },
+ "gaps": [],
+ "grievance_day75": {
+  "backbone_towns": {
+   "Harrowfield": {
+    "cw": 1.0,
+    "gov": 0.955
+   },
+   "Ironbridge": {
+    "cw": 0.8695,
+    "gov": 0.8245
+   },
+   "Lakeside": {
+    "cw": 1.0,
+    "gov": 0.955
+   }
+  },
+  "settlements": {
+   "Northfield County New Town 1": {
+    "integration_fallback": false,
+    "integration_passthrough": 0.0088,
+    "migration_current": 0.0101,
+    "migration_prev": 0.0088,
+    "security_hook": 0.0101,
+    "traits_stored": 0.0088
+   }
+  }
+ },
+ "grievance_snapshots": {
+  "15": {
+   "backbone_towns": {
+    "Harrowfield": {
+     "cw": 1.0,
+     "gov": 0.955
+    },
+    "Ironbridge": {
+     "cw": 0.96,
+     "gov": 0.915
+    },
+    "Lakeside": {
+     "cw": 1.0,
+     "gov": 0.955
+    }
+   },
+   "settlements": {}
+  },
+  "30": {
+   "backbone_towns": {
+    "Harrowfield": {
+     "cw": 1.0,
+     "gov": 0.955
+    },
+    "Ironbridge": {
+     "cw": 0.96,
+     "gov": 0.915
+    },
+    "Lakeside": {
+     "cw": 1.0,
+     "gov": 0.955
+    }
+   },
+   "settlements": {
+    "Northfield County New Town 1": {
+     "integration_fallback": false,
+     "integration_passthrough": 0.3298,
+     "migration_current": 0.3298,
+     "migration_prev": 0.3298,
+     "security_hook": 0.3298,
+     "traits_stored": 0.3298
+    }
+   }
+  },
+  "45": {
+   "backbone_towns": {
+    "Harrowfield": {
+     "cw": 1.0,
+     "gov": 0.955
+    },
+    "Ironbridge": {
+     "cw": 0.96,
+     "gov": 0.915
+    },
+    "Lakeside": {
+     "cw": 1.0,
+     "gov": 0.955
+    }
+   },
+   "settlements": {
+    "Northfield County New Town 1": {
+     "integration_fallback": false,
+     "integration_passthrough": 0.0413,
+     "migration_current": 0.043,
+     "migration_prev": 0.0413,
+     "security_hook": 0.043,
+     "traits_stored": 0.0413
+    }
+   }
+  },
+  "60": {
+   "backbone_towns": {
+    "Harrowfield": {
+     "cw": 1.0,
+     "gov": 0.955
+    },
+    "Ironbridge": {
+     "cw": 0.8963,
+     "gov": 0.8513
+    },
+    "Lakeside": {
+     "cw": 1.0,
+     "gov": 0.955
+    }
+   },
+   "settlements": {
+    "Northfield County New Town 1": {
+     "integration_fallback": false,
+     "integration_passthrough": 0.0052,
+     "migration_current": 0.0068,
+     "migration_prev": 0.0052,
+     "security_hook": 0.0068,
+     "traits_stored": 0.0052
+    }
+   }
+  },
+  "75": {
+   "backbone_towns": {
+    "Harrowfield": {
+     "cw": 1.0,
+     "gov": 0.955
+    },
+    "Ironbridge": {
+     "cw": 0.8695,
+     "gov": 0.8245
+    },
+    "Lakeside": {
+     "cw": 1.0,
+     "gov": 0.955
+    }
+   },
+   "settlements": {
+    "Northfield County New Town 1": {
+     "integration_fallback": false,
+     "integration_passthrough": 0.0088,
+     "migration_current": 0.0101,
+     "migration_prev": 0.0088,
+     "security_hook": 0.0101,
+     "traits_stored": 0.0088
+    }
+   }
+  }
+ },
+ "media_spread_events": 362,
+ "media_spread_total": 65.9333,
+ "ops": 145,
+ "prison_register": 5.0,
+ "prison_security": 5.0,
+ "settlement_convictions": [
+  {
+   "authority_id": "county_northfield",
+   "day": 36,
+   "fine_paid": 75.0,
+   "fine_unpaid": 75.0,
+   "holder": "County Executive Nora Whitfield",
+   "kind": "settlement",
+   "town": "Northfield County New Town 1"
+  },
+  {
+   "authority_id": "county_northfield",
+   "day": 74,
+   "fine_paid": 75.0,
+   "fine_unpaid": 75.0,
+   "holder": "County Executive Nora Whitfield",
+   "kind": "settlement",
+   "town": "Northfield County New Town 1"
+  }
+ ],
+ "settlements_operating": 1.0,
+ "settlements_population": 964.0,
+ "totals": {
+  "bail_bondsman_posted": 5.0,
+  "bail_escrow_held": -1.1368683772161603e-13,
+  "bail_expired": 24.0,
+  "bail_fees_total": 112.61,
+  "bail_forfeited": 2.0,
+  "bail_forfeited_total": 387.37,
+  "bail_forfeiture_fund": 387.37,
+  "bail_pending_posted": 0.0,
+  "bail_pending_set": 1.0,
+  "bail_posted": 15.0,
+  "bail_posted_total": 3077.73,
+  "bail_refunded": 13.0,
+  "bail_refunded_total": 2690.36,
+  "bail_released_days": 29.0,
+  "bail_remanded_days": 49.0,
+  "bail_self_posted": 10.0,
+  "bail_set": 40.0,
+  "bondsmen_cash": 612.6099999999999,
+  "bondsmen_operating": 1.0,
+  "bondsmen_total": 1.0,
+  "candidate_in_progress": 0.0,
+  "capital_admin_days": 75.0,
+  "capital_allocations": 3750.0,
+  "capital_fund_balance": 6500.0,
+  "capital_labour_supply": 5206.924780677439,
+  "capital_spending": 2250.0,
+  "capital_staff": 12.0,
+  "counties_promoted": 0.0,
+  "demo_pkg_ageing_retirements": 6.0,
+  "demo_pkg_births": 67.47802287246817,
+  "demo_pkg_births_per_fertile": 0.0050015907518374935,
+  "demo_pkg_deaths": 48.685084748672104,
+  "demo_pkg_dependency": 0.5654414716162546,
+  "demo_pkg_dormant_families": 0.0,
+  "demo_pkg_elderly_share": 0.1414934348153871,
+  "demo_pkg_families": 23.0,
+  "demo_pkg_families_dissolved": 0.0,
+  "demo_pkg_families_merged": 0.0,
+  "demo_pkg_family_members": 92.0,
+  "demo_pkg_fertile_population": 13491.312308524637,
+  "demo_pkg_fertile_share": 0.49933068214488047,
+  "demo_pkg_labour_claims": 4113.95867260716,
+  "demo_pkg_labour_shortage": 0.0,
+  "demo_pkg_labour_shortage_streak_max": 0.0,
+  "demo_pkg_labour_supply": 12083.777775269404,
+  "demo_pkg_labour_utilisation": 0.3404530229798472,
+  "demo_pkg_member_joins": 0.0,
+  "demo_pkg_member_leaves": 0.0,
+  "demo_pkg_origin_dev_Northfield County New Town 1": 0.0009330905333507222,
+  "demo_pkg_primary_completions": 4030.5936179621035,
+  "demo_pkg_retirements": 78.62844327300608,
+  "demo_pkg_school_capacity": 6356.607575986833,
+  "demo_pkg_school_enrolled": 134.06515254141615,
+  "demo_pkg_school_enrolled_cum": 6113.980562391581,
+  "demo_pkg_school_expansion_spend": 67557.68526087144,
+  "demo_pkg_school_expansions": 20.0,
+  "demo_pkg_school_graduates": 5979.915409850165,
+  "demo_pkg_school_skill_index": 0.6908824013070831,
+  "demo_pkg_school_skill_points": 4131.418317970512,
+  "demo_pkg_secondary_graduates": 1949.3217918880614,
+  "demo_pkg_succ_ageing_death": 0.0,
+  "demo_pkg_succ_ageing_retirement": 6.0,
+  "demo_pkg_succ_court_role_removal": 0.0,
+  "demo_pkg_succ_home_company_closed": 0.0,
+  "demo_pkg_succ_kin_alienation": 0.0,
+  "demo_pkg_succ_other": 0.0,
+  "demo_pkg_succ_retirement_backstop": 0.0,
+  "demo_pkg_successions": 6.0,
+  "demo_pkg_successions_per_family": 0.2608695652173913,
+  "demo_pkg_total_population": 27018.792938123803,
+  "demo_pkg_unplaced_days": 16607.449539406185,
+  "demo_pkg_unplaced_today": 6.4632396156452785,
+  "demographics_total": 27018.792938123803,
+  "expansion_population_total": 27000.0,
+  "growth_triggered_towns": 1.0,
+  "mach_agricultural": 1.0,
+  "mach_agricultural_delivered": 1.0,
+  "mach_agricultural_in_transit": 0.0,
+  "mach_breakdowns": 21.0,
+  "mach_broken": 2.0,
+  "mach_delivered": 51.0,
+  "mach_earthmoving": 9.0,
+  "mach_earthmoving_delivered": 7.0,
+  "mach_earthmoving_in_transit": 2.0,
+  "mach_eligible_enterprises": 131.0,
+  "mach_extraction": 12.0,
+  "mach_extraction_delivered": 11.0,
+  "mach_extraction_in_transit": 1.0,
+  "mach_fuel_consumed": 311.40000000000003,
+  "mach_haul_fund": 3840.2999999999993,
+  "mach_in_transit": 6.0,
+  "mach_live": 57.0,
+  "mach_manufactured": 57.0,
+  "mach_manufacturers": 3.0,
+  "mach_manufacturers_total": 3.0,
+  "mach_operating": 55.0,
+  "mach_out_of_service_days": 39.0,
+  "mach_owner_accounts": 143.0,
+  "mach_plant": 35.0,
+  "mach_plant_delivered": 32.0,
+  "mach_plant_in_transit": 3.0,
+  "mach_present_Harrowfield": 18.0,
+  "mach_present_Ironbridge": 27.0,
+  "mach_present_Lakeside": 6.0,
+  "mach_present_Northfield County New Town 1": 0.0,
+  "mach_repairs": 19.0,
+  "mach_replacements_ordered": 0.0,
+  "mach_resale_total": 8913.560000000003,
+  "mach_resales": 29.0,
+  "mach_scrap_total": 0.0,
+  "mach_scrapped": 0.0,
+  "mach_supplier_cash": 20728.0,
+  "migset_closed_settlements": 0.0,
+  "migset_corruption_convicted": 2.0,
+  "migset_corruption_decisions": 2.0,
+  "migset_court_decided": 0.0,
+  "migset_court_register": 0.0,
+  "migset_courts_operating": 1.0,
+  "migset_debt_written_off": 0.0,
+  "migset_fuel_available": 3468.4380625447093,
+  "migset_media_operating": 0.0,
+  "migset_merged_settlements": 0.0,
+  "migset_replenished_persons": 382.43806254470843,
+  "migset_replenished_units": 95.60951563617711,
+  "migset_returned_total": 0.0,
+  "migset_services_operating": 0.0,
+  "migset_surplus_on_close": 0.0,
+  "migset_telecom_operating": 1.0,
+  "migset_telecom_subsidy": 228.54000660706134,
+  "migset_utilities_operating": 3.0,
+  "migset_utility_subsidy": 986.516819821184,
+  "pressure_triggered_towns": 0.0,
+  "register_prison": 5.0,
+  "security_prison": 5.0,
+  "settlements_operating": 1.0,
+  "settlements_population": 964.0,
+  "total_migrants": 964.0,
+  "trait_competence_max": 0.6134,
+  "trait_competence_mean": 0.5078,
+  "trait_corruption_index_max": 0.1441,
+  "trait_corruption_index_mean": 0.119125,
+  "trait_days": 75.0,
+  "trait_fear_max": 0.7148,
+  "trait_fear_mean": 0.48714999999999997,
+  "trait_grievance_max": 0.955,
+  "trait_grievance_mean": 0.685825,
+  "trait_group_fear_mean": 0.7148,
+  "trait_group_rad_max": 0.6119,
+  "trait_group_rad_mean": 0.6119,
+  "trait_groups": 2.0,
+  "trait_learning_capacity_max": 0.5274,
+  "trait_learning_capacity_mean": 0.393325,
+  "trait_media_multiplier_max": 1.5064,
+  "trait_media_multiplier_mean": 1.348725,
+  "trait_radicalisation_pressure_max": 0.5193,
+  "trait_radicalisation_pressure_mean": 0.37329999999999997,
+  "trait_reactivity_max": 0.5961,
+  "trait_reactivity_mean": 0.42067499999999997,
+  "trait_rescue_bonus_max": 0.1013,
+  "trait_rescue_bonus_mean": 0.06975,
+  "trait_risk_index_max": 1.2026,
+  "trait_risk_index_mean": 1.1395,
+  "trait_stimulus_corruption": 13.0,
+  "trait_stimulus_disputes": 166.0,
+  "trait_stimulus_health_deaths": 0.0,
+  "trait_stimulus_hunger_days": 41.0,
+  "trait_stimulus_incidents": 333.0,
+  "trait_stimulus_permit_approved": 189.0,
+  "trait_stimulus_permit_denied": 332.0,
+  "trait_stimulus_security_cases": 90.0,
+  "trait_threshold_shift_max": -0.0358,
+  "trait_threshold_shift_mean": -0.069425,
+  "trait_towns": 4.0
+ },
+ "traits_settlement": {
+  "Northfield County New Town 1": {
+   "fear": 0.2721,
+   "grievance": 0.0088,
+   "radicalisation": 0.0655
+  }
+ },
+ "trust_day75": {
+  "country_valdris": {
+   "clean_days": 0,
+   "sanction_day": null,
+   "scar_cap": null,
+   "state": "clean",
+   "trust": 0.65
+  },
+  "county_northfield": {
+   "clean_days": 0,
+   "sanction_day": 74,
+   "scar_cap": 0.0,
+   "state": "frozen",
+   "trust": 0.0
+  },
+  "county_southport": {
+   "clean_days": 0,
+   "sanction_day": 43,
+   "scar_cap": 0.39999999999999997,
+   "state": "frozen",
+   "trust": 0.3
+  },
+  "state_central_province": {
+   "clean_days": 0,
+   "sanction_day": null,
+   "scar_cap": null,
+   "state": "clean",
+   "trust": 0.65
+  },
+  "town_harrowfield": {
+   "clean_days": 0,
+   "sanction_day": 54,
+   "scar_cap": 0.39999999999999997,
+   "state": "frozen",
+   "trust": 0.3
+  },
+  "town_ironbridge": {
+   "clean_days": 0,
+   "sanction_day": 36,
+   "scar_cap": 0.56,
+   "state": "frozen",
+   "trust": 0.46
+  },
+  "town_lakeside": {
+   "clean_days": 0,
+   "sanction_day": 64,
+   "scar_cap": 0.24999999999999994,
+   "state": "frozen",
+   "trust": 0.15
+  }
+ },
+ "validate": true
+}

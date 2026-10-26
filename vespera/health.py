@@ -246,6 +246,9 @@ class HealthWorld:
         self.housing = self.base.housing
         self.gov = self.base.gov
         self.events: List[str] = []
+        # GRIEVANCE-TRUTH AUDIT: fallback flag (see _grievance).
+        self.grievance_fallback_used: bool = False
+        self.grievance_fallback_towns: List[str] = []
         self.hospitals: Dict[str, Hospital] = {}
         self.outbreaks: Dict[Tuple[str, str], Outbreak] = {}
         self._counter = 0
@@ -308,14 +311,36 @@ class HealthWorld:
             return 0.14
 
     def _grievance(self, town: str) -> float:
+        # GRIEVANCE-TRUTH AUDIT (D8 step 4): fallback is 0.0
+        # with a flag, never a silent 0.5 (0.5 sits on decision
+        # thresholds and manufactures pressure in unmeasured
+        # layers). Measured 0.0 and fallback 0.0 differ only by
+        # the flag -- see grievance_fallback_towns.
+        # Settlement towns read the migration layer's MEASURED
+        # value via the security hook (single truth, §2.1):
+        # gov/cw raise KeyError for settlements, so the hook
+        # must come before the cw attempt.
         try:
             return float(self.gov.town_grievance(town))
         except Exception:
             pass
         try:
+            hook = self._find("settlement_grievance_by_town")
+            if hook is not None and town in hook:
+                return float(hook[town])
+        except Exception:
+            pass
+        try:
             return float(self.cw.town_grievance(town))
         except Exception:
-            return 0.5
+            self.grievance_fallback_used = True
+            towns = getattr(self, "grievance_fallback_towns", None)
+            if towns is None:
+                towns = []
+                self.grievance_fallback_towns = towns
+            if town not in towns:
+                towns.append(town)
+            return 0.0
 
     def _labour_cap(self, town: str) -> float:
         try:
