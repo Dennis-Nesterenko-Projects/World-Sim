@@ -261,6 +261,10 @@ class CorruptionWorld:
         self.registry = self.exp.registry
         self.families = self.exp.families
         self.events: List[str] = []
+        # GRIEVANCE-TRUTH AUDIT: fallback flags (G8 trust, G6 grievance).
+        self.trust_fallback_used: bool = False
+        self.grievance_fallback_used: bool = False
+        self.grievance_fallback_towns: List[str] = []
         self.decisions: List[CorruptDecision] = []
         self._counter = 0
         self._last_decision_day: Dict[str, int] = {}
@@ -295,9 +299,20 @@ class CorruptionWorld:
         return self.gov.governments.get(self._town_gov_id(town))
 
     def _authority_trust(self, town: str, kind: str) -> float:
+        # GRIEVANCE-TRUTH AUDIT (D8 step 4, G8): the 0.60
+        # fallback is legitimate -- it IS the seeded trust
+        # value for both authority kinds -- but it is now
+        # labelled (trust_fallback_used), and FIREWALLED from
+        # the scar machinery: this function only READS, it
+        # never writes a Government.trust field, and a missing
+        # government never acquires a scar record through it.
         gov = self._authority_gov(town, kind)
+        if gov is None:
+            self.trust_fallback_used = True
         gov_trust = gov.trust if gov is not None else 0.60
         cw_auth = self.cw.authorities.get(town)
+        if cw_auth is None:
+            self.trust_fallback_used = True
         cw_trust = cw_auth.trust if cw_auth is not None else 0.60
         return (gov_trust + cw_trust) / 2.0
 
@@ -318,6 +333,14 @@ class CorruptionWorld:
         try:
             grievance = self.gov.town_grievance(town)
         except Exception:
+            # GRIEVANCE-TRUTH AUDIT: 0.0 fallback, now labelled.
+            self.grievance_fallback_used = True
+            towns = getattr(self, "grievance_fallback_towns", None)
+            if towns is None:
+                towns = []
+                self.grievance_fallback_towns = towns
+            if town not in towns:
+                towns.append(town)
             grievance = 0.0
         p = (0.03 + 0.12 * (1.0 - oversight)
              + 0.08 * self._media_credibility(town)

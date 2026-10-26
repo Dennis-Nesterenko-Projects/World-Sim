@@ -303,6 +303,9 @@ class ReligionWorld:
         self.base = EconomyWorld(seed=seed)
         self.cw = self.base.cw
         self.events: List[str] = []
+        # GRIEVANCE-TRUTH AUDIT: fallback flag (see _grievance).
+        self.grievance_fallback_used: bool = False
+        self.grievance_fallback_towns: List[str] = []
         self.orgs: Dict[str, Org] = {}
         self.rel_events: List[RelEvent] = []
         self.changes: List[OrgChange] = []
@@ -532,6 +535,10 @@ class ReligionWorld:
             return float(self._place_population(town) * 0.45)
 
     def _grievance(self, town: str) -> float:
+        # GRIEVANCE-TRUTH AUDIT (D8 step 4): fallback is 0.0
+        # with a flag, never a silent 0.5 (see health.py).
+        # Settlement towns read the migration layer's MEASURED
+        # value via the security hook (single truth, §2.1).
         gov = self._gov_obj()
         if gov is not None:
             try:
@@ -539,9 +546,23 @@ class ReligionWorld:
             except Exception:
                 pass
         try:
+            sec = self._find_obj("SecurityForcesWorld")
+            hook = getattr(sec, "settlement_grievance_by_town", {}) or {}
+            if town in hook:
+                return float(hook[town])
+        except Exception:
+            pass
+        try:
             return float(self.cw.town_grievance(town))
         except Exception:
-            return 0.5
+            self.grievance_fallback_used = True
+            towns = getattr(self, "grievance_fallback_towns", None)
+            if towns is None:
+                towns = []
+                self.grievance_fallback_towns = towns
+            if town not in towns:
+                towns.append(town)
+            return 0.0
 
     def _unplaced_children(self, town: str) -> float:
         edu = self._edu_obj()

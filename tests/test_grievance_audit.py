@@ -1,0 +1,118 @@
+"""Grievance-truth audit (D8 step 4) tests.
+
+Rules pinned here:
+- No silent 0.5 fallback anywhere: an unmeasured grievance read
+  returns 0.0 WITH a flag (grievance_fallback_used + town list).
+- One grievance per settlement: migration measured is the single
+  truth; integration is a pass-through of the security hook
+  (one-day lagged vintage); traits reads the hook, never the
+  integration dict; security reads the hook. On the operative
+  vintage all three agree exactly.
+- The 0.50 integration proxy is deleted: a settlement with zero
+  welfare/unplaced pressure does not read 0.50.
+- Trust state-machine code is untouched by the audit: day-75
+  trust values match the trust build exactly.
+"""
+
+from vespera.bail_prison import BailPrisonWorld
+from vespera.corruption import CorruptionWorld
+from vespera.emergency import EmergencyWorld
+from vespera.health import HealthWorld
+from vespera.population_traits import PopulationTraitsWorld
+from vespera.religion import ReligionWorld
+
+
+def _run(days):
+    world = BailPrisonWorld(seed=20261024)
+    cw = world.cw
+    for day in range(1, days + 1):
+        if day == 22:
+            cw.towns["Ironbridge"].resources["coal"] = 100
+        world.step()
+    return world
+
+
+def test_fallback_is_zero_with_flag_not_silent_half():
+    # Unknown town: gov raises, hook misses, cw raises -> fallback.
+    for world in (HealthWorld(seed=20261024),
+                  EmergencyWorld(seed=20261024),
+                  ReligionWorld(seed=20261024),
+                  PopulationTraitsWorld(seed=20261024)):
+        assert world._grievance("Nowhere Town") == 0.0
+        assert world.grievance_fallback_used is True
+        assert "Nowhere Town" in world.grievance_fallback_towns
+
+
+def test_corruption_trust_fallback_labelled_and_read_only():
+    world = CorruptionWorld(seed=20261024)
+    assert world._authority_trust("Nowhere Town", "town") == 0.60
+    assert world.trust_fallback_used is True
+    # No government object was created or mutated by the fallback.
+    assert world._authority_gov("Nowhere Town", "town") is None
+
+
+def test_settlement_readers_agree_on_operative_vintage():
+    world = _run(35)
+    mig = world._find_obj("MigrationSettlementWorld")
+    integ = world._find_obj("IntegrationWorld")
+    traits = world._find_obj("PopulationTraitsWorld")
+    sec = world._find_obj("SecurityForcesWorld")
+    assert mig.settlement_grievance_by_town, "settlement must exist by day 35"
+    for town, prev in mig.settlement_grievance_prev_by_town.items():
+        # Integration pass-through == traits stored == prev vintage,
+        # at the 4-decimal rounding town_grievance uses (traits
+        # stores its grievance rounded to 4dp; integration stores
+        # the full float, so it matches exactly).
+        assert integ.settlement_grievance_by_town[town] == prev
+        stored = {getattr(tr, "town", None): float(getattr(tr, "grievance", 0.0))
+                  for tr in traits.traits.values()}
+        assert round(stored[town], 4) == round(prev, 4)
+        # Security hook == current measured dict (next day's vintage).
+        assert sec.settlement_grievance_by_town[town] == \
+            mig.settlement_grievance_by_town[town]
+        # The deleted proxy can never produce this: no 0.50 baseline.
+        assert integ.settlement_grievance_fallback_used[town] is False
+
+
+def test_zero_pressure_settlement_reads_zero_not_half():
+    # Direct unit check of the deleted proxy: integration with an
+    # empty hook and no gov reads 0.0 flagged, not 0.50 + shares.
+    from vespera.integration import IntegrationWorld
+    world = IntegrationWorld(seed=20261024)
+    world.step()
+    for town, value in world.settlement_grievance_by_town.items():
+        assert 0.0 <= value <= 1.0
+        # Standalone integration has no migration layer, so every
+        # non-backbone entry is the labelled fallback -- and no
+        # entry carries the old 0.50 baseline.
+        if town not in ("Ironbridge", "Lakeside", "Harrowfield"):
+            assert value == 0.0
+            assert world.settlement_grievance_fallback_used[town] is True
+
+
+def test_75_day_validate_and_trust_remeasurement():
+    world = _run(75)
+    valid, checks, gaps = world.validate()
+    assert valid is True
+    assert gaps == []
+    assert any("grievance three-reader equality" in c for c in checks)
+    # Trust re-measurement on the audited chain: identical to the
+    # trust builder's day-75 snapshot for every government.
+    from vespera.governments import trust_state
+    govw = world._find_obj("GovernmentsWorld")
+    expected = {
+        "country_valdris": (0.65, "clean"),
+        "county_northfield": (0.0, "frozen"),
+        "county_southport": (0.3, "frozen"),
+        "state_central_province": (0.65, "clean"),
+        "town_harrowfield": (0.3, "frozen"),
+        "town_ironbridge": (0.46, "frozen"),
+        "town_lakeside": (0.15, "frozen"),
+    }
+    for gid, (trust, state) in expected.items():
+        gov = govw.governments[gid]
+        assert round(gov.trust, 4) == trust, gid
+        assert trust_state(gov, govw.day) == state, gid
+    tot = world.totals()
+    assert tot["bail_set"] == 40.0 and tot["bail_posted"] == 15.0
+    assert tot["register_prison"] == tot["security_prison"] == 5.0

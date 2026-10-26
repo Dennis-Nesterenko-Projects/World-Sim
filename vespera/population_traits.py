@@ -329,6 +329,9 @@ class PopulationTraitsWorld:
         self.cw = self.base.cw
         self.traits: Dict[str, TownTrait] = {}
         self.group_traits: Dict[str, GroupTrait] = {}
+        # GRIEVANCE-TRUTH AUDIT: fallback flag (see _grievance).
+        self.grievance_fallback_used: bool = False
+        self.grievance_fallback_towns: List[str] = []
         self.events: List[str] = []
         self._first_events: Set[str] = set()
         # Previous-day running counters (deltas, O(towns)).
@@ -372,21 +375,45 @@ class PopulationTraitsWorld:
             return None
 
     def _grievance(self, town: str) -> float:
+        # GRIEVANCE-TRUTH AUDIT (D8 step 4): ONE grievance per
+        # place. Backbone towns read the governments layer.
+        # Settlements read the migration layer's MEASURED value
+        # via the security hook (the migration layer itself is
+        # outward of this layer and unreachable via _find). The
+        # hook holds the previous day's vintage at this layer's
+        # step time -- the same vintage the integration
+        # pass-through and the security reader use. The
+        # integration dict is REMOVED from this read path
+        # entirely: it must not remain as a second source a
+        # future reader can prefer by accident. No measured
+        # source -> 0.0 with a fallback flag, never a silent
+        # 0.5 (0.5 sits exactly on the radicalisation-gain
+        # threshold > 0.50 and the media news threshold >= 0.50,
+        # so an unmeasured layer used to manufacture pressure).
         gov = self._find("GovernmentsWorld")
         if gov is not None:
             try:
                 return float(gov.town_grievance(town))
             except Exception:
                 pass
-        integ = self._find("IntegrationWorld")
-        if integ is not None:
-            val = (getattr(integ, "settlement_grievance_by_town", {}) or {}).get(town)
+        sec = self._find("SecurityForcesWorld")
+        if sec is not None:
+            val = (getattr(sec, "settlement_grievance_by_town", {})
+                   or {}).get(town)
             if val is not None:
                 return float(val)
         try:
             return float(self.cw.town_grievance(town))
         except Exception:
-            return 0.5
+            pass
+        self.grievance_fallback_used = True
+        towns = getattr(self, "grievance_fallback_towns", None)
+        if towns is None:
+            towns = []
+            self.grievance_fallback_towns = towns
+        if town not in towns:
+            towns.append(town)
+        return 0.0
 
     def _trait_for(self, town: str) -> TownTrait:
         tr = self.traits.get(town)

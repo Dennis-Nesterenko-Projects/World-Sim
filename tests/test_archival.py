@@ -130,9 +130,21 @@ def test_towns_75_day_totals_and_forced_archival_register():
     # as above, not a register break (validate still passes,
     # and the archival totals below move with the live counts,
     # as designed).
+    # GRIEVANCE-TRUTH AUDIT UPDATE (D8 step 4, Class R,
+    # 2026-10-26): disputes 157 and cases 88 UNCHANGED;
+    # incidents 322 -> 317.  Emergency incident generation
+    # for settlement towns now reads the migration measured
+    # grievance (or the labelled 0.0 fallback pre-formation)
+    # instead of the deleted 0.5 fallback, so the settlement
+    # emergency-risk term is lower and five fewer incidents
+    # accumulate over 75 days -- the same mechanism as the
+    # trait_stimulus_incidents 337 -> 333 move in the
+    # BailPrison chain, not a register break (validate still
+    # passes, and the archival totals below move with the
+    # live counts, as designed).
     assert len(courts.disputes) == 157
     assert len(sec.cases) == 88
-    assert len(emerg.incidents) == 322
+    assert len(emerg.incidents) == 317
     # Force archival by moving the layer days past the window.
     courts.day = 200
     courts._archive_disputes()
@@ -144,7 +156,7 @@ def test_towns_75_day_totals_and_forced_archival_register():
     # (TRUST RULE UPDATE: totals move with the live counts above.)
     assert courts.disputes_total == 157
     assert sec.cases_total == 88
-    assert emerg.incidents_total == 322
+    assert emerg.incidents_total == 317
     assert len(courts.disputes) < 161
     assert len(sec.cases) < 89
     assert len(emerg.incidents) < 322

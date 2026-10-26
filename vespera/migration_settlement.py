@@ -371,6 +371,17 @@ class MigrationSettlementWorld:
         self.events: List[str] = []
         # Settlement backbone state.
         self.settlement_grievance_by_town: Dict[str, float] = {}
+        # GRIEVANCE-TRUTH AUDIT (D8 step 4): the previous day's
+        # measured settlement grievance. Inward readers (integration
+        # pass-through, traits, security) step BEFORE this layer
+        # publishes the current day's value, so on any step they
+        # all read the previous day's vintage -- the same uniform
+        # one-day lag as the wage backbone. The validate check
+        # below compares readers against this vintage, not the
+        # current dict, because comparing against the current
+        # dict would fail whenever the value moved overnight
+        # even though every reader read the same true value.
+        self.settlement_grievance_prev_by_town: Dict[str, float] = {}
         self.settlement_courts: List[SettlementCourt] = []
         self.settlement_court_register: List[SettlementCourtCase] = []
         self._court_tracked: Dict[str, SettlementCourtCase] = {}
@@ -443,10 +454,12 @@ class MigrationSettlementWorld:
         and unplaced come from the safety-net and education
         layers (which already cover settlements); utility
         and service shares come from this layer's own
-        facilities.  This replaces the security layer's 0.0
-        settlement fallback and the integration layer's
-        0.50-baseline proxy for the security hook only;
-        neither backbone dict is overwritten."""
+        facilities.  GRIEVANCE-TRUTH AUDIT (D8 step 4): this is
+        the SINGLE TRUTH for settlement grievance. It is
+        published to the security hook each day; the integration
+        layer pass-through and the traits reader read that hook
+        (one-day lagged, see settlement_grievance_prev_by_town).
+        Neither backbone dict is overwritten."""
         safety = self._find_obj("SafetyNetWorld")
         edu = self._find_obj("EducationWorld")
         welfare_by_town: Dict[str, float] = {}
@@ -480,6 +493,8 @@ class MigrationSettlementWorld:
             out[s.name] = clamp(
                 welfare_share + unplaced_share + 0.5 * util_share
                 + 0.5 * svc_share, 0.0, 1.0)
+        self.settlement_grievance_prev_by_town = dict(
+            self.settlement_grievance_by_town)
         self.settlement_grievance_by_town = out
         sec = self._find_obj("SecurityForcesWorld")
         if sec is not None:
@@ -1219,6 +1234,58 @@ class MigrationSettlementWorld:
                           f"${self.payments_total:,.2f} = held "
                           f"${held:,.2f} + fines paid "
                           f"${self.fines_paid_total:,.2f}")
+        # GRIEVANCE-TRUTH AUDIT (D8 step 4, design O10): three-reader
+        # equality at 4 decimals, on the vintage inward readers
+        # actually used on the last step (prev dict, one-day lag).
+        # Integration pass-through and traits stored grievance must
+        # equal prev; the security hook must equal the current
+        # measured dict. Only towns present in prev are checked
+        # (a settlement's first day has no prev vintage, and both
+        # inward readers fall back to labelled 0.0 that day).
+        # Skipped, not gapped, when a reader layer is absent
+        # (standalone migration tests without the full chain).
+        try:
+            integ = self._find_obj("IntegrationWorld")
+            traits = self._find_obj("PopulationTraitsWorld")
+            sec = self._find_obj("SecurityForcesWorld")
+            # getattr for pre-audit checkpoints: a world pickled
+            # before this audit has no prev dict until its first
+            # post-resume step populates it; that is a skip,
+            # never a gap.
+            prev_d = dict(getattr(
+                self, "settlement_grievance_prev_by_town", {}) or {})
+            if integ is not None and traits is not None:
+                int_d = dict(getattr(
+                    integ, "settlement_grievance_by_town", {}) or {})
+                tr_d = {getattr(tr, "town", None): float(
+                    getattr(tr, "grievance", 0.0))
+                    for tr in (getattr(traits, "traits", {}) or {}).values()}
+                for town, prev in prev_d.items():
+                    iv = int_d.get(town)
+                    if iv is not None and round(iv, 4) != round(prev, 4):
+                        gaps.append(f"grievance readers disagree for "
+                                    f"{town}: integration {iv:.4f} != "
+                                    f"migration prev {prev:.4f}")
+                    tv = tr_d.get(town)
+                    if tv is not None and round(tv, 4) != round(prev, 4):
+                        gaps.append(f"grievance readers disagree for "
+                                    f"{town}: traits {tv:.4f} != "
+                                    f"migration prev {prev:.4f}")
+                if int_d or tr_d:
+                    checks.append("grievance three-reader equality: "
+                                  "integration and traits match migration "
+                                  "prev vintage at 4 decimals")
+            if sec is not None:
+                hook = dict(getattr(
+                    sec, "settlement_grievance_by_town", {}) or {})
+                for town, cur in self.settlement_grievance_by_town.items():
+                    hv = hook.get(town)
+                    if hv is not None and round(hv, 4) != round(cur, 4):
+                        gaps.append(f"grievance readers disagree for "
+                                    f"{town}: security hook {hv:.4f} != "
+                                    f"migration current {cur:.4f}")
+        except Exception as exc:  # audit must never break validate
+            gaps.append(f"grievance equality check error: {exc}")
         # Facility cash identities.
         for u in self.settlement_utilities:
             if u.status in ("operating", "closed"):

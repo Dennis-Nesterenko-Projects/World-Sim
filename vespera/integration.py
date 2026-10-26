@@ -296,6 +296,9 @@ class IntegrationWorld:
         self.disease_risk_base_by_town: Dict[str, float] = {}
         self.debt_treasury_by_gov: Dict[str, Dict[str, float]] = {}
         self.settlement_grievance_by_town: Dict[str, float] = {}
+        # GRIEVANCE-TRUTH AUDIT: fallback flag (see
+        # _update_settlement_grievance).
+        self.settlement_grievance_fallback_used: Dict[str, bool] = {}
         self._prev_fire_records: int = 0
         # --- Tier A item 10 step-local fusion caches ---
         # Built once per step() after base.step(), discarded in
@@ -828,40 +831,44 @@ class IntegrationWorld:
             }
 
     def _update_settlement_grievance(self) -> None:
-        # Backbone towns: grievance read from the governments layer.
-        # Settlements: no backbone grievance exists, so a proxy
-        # index from welfare recipients and unplaced children.
+        # GRIEVANCE-TRUTH AUDIT (D8 step 4): ONE grievance per
+        # place. Backbone towns read the governments layer.
+        # Settlements PASS THROUGH the migration layer's measured
+        # value, read via the security hook this layer can reach
+        # (the migration layer itself is outward of this layer
+        # and unreachable via _find_obj). The hook holds the
+        # previous day's vintage at this layer's step time, so
+        # this dict is one-day lagged by construction -- the
+        # same uniform lag as the wage backbone, and the same
+        # vintage the traits and security readers use. The old
+        # 0.50-baseline proxy (welfare + unplaced + 0.50) is
+        # DELETED, not commented out: a settlement with zero
+        # welfare and zero unplaced children reads 0.50 no
+        # longer. Any town with no measured source reads 0.0
+        # with settlement_grievance_fallback_used[town] = True.
         gov = self._find_obj("GovernmentsWorld")
-        safety = self._find_obj("SafetyNetWorld")
-        edu = self._find_obj("EducationWorld")
-        welfare_by_town: Dict[str, float] = {}
-        if safety is not None:
-            welfare_by_town = dict(getattr(safety, "_welfare_today", {}) or {})
-        # Unplaced: fused step-local pass when step() built one
-        # (same per-town addition sequence, all schools — the
-        # original loop had no status filter).
-        unplaced_by_town: Dict[str, float] = {}
-        schools_cache = getattr(self, "_step_schools", None)
-        if schools_cache is not None:
-            for town, row in schools_cache.items():
-                unplaced_by_town[town] = row["unplaced"]
-        elif edu is not None:
-            for (town, _band), school in (getattr(edu, "schools", {}) or {}).items():
-                unplaced_by_town[town] = unplaced_by_town.get(town, 0.0) + float(
-                    getattr(school, "unplaced_today", 0.0))
+        sec = self._find_obj("SecurityForcesWorld")
+        hook = dict(getattr(sec, "settlement_grievance_by_town", {})
+                    or {}) if sec is not None else {}
+        fallback = getattr(self, "settlement_grievance_fallback_used", None)
+        if fallback is None:
+            fallback = {}
+            self.settlement_grievance_fallback_used = fallback
         for town in self._step_towns():
             if town in TOWN_POPULATION and gov is not None:
                 try:
                     self.settlement_grievance_by_town[town] = float(
                         gov.town_grievance(town))
+                    fallback[town] = False
                     continue
                 except Exception:
                     pass
-            pop = self._place_population(town)
-            welfare_share = (welfare_by_town.get(town, 0.0) / pop) if pop > 0 else 0.0
-            unplaced_share = (unplaced_by_town.get(town, 0.0) / pop) if pop > 0 else 0.0
-            self.settlement_grievance_by_town[town] = clamp(
-                0.50 + welfare_share + unplaced_share, 0.0, 1.0)
+            if town in hook:
+                self.settlement_grievance_by_town[town] = float(hook[town])
+                fallback[town] = False
+            else:
+                self.settlement_grievance_by_town[town] = 0.0
+                fallback[town] = True
 
     # -- step / run ----------------------------------------------------------
     def step(self) -> None:

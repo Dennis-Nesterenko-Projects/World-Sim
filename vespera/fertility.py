@@ -189,6 +189,10 @@ class FertilityWorld:
         self.base = BailPrisonWorld(seed=seed)
         self.cw = self.base.cw
         self.events: List[str] = []
+        # GRIEVANCE-TRUTH AUDIT (G9): fallback flags for the
+        # cohesion 0.75 and trust 0.60 neutrals (see _signals).
+        self.cohesion_fallback_used: bool = False
+        self.trust_fallback_used: bool = False
         self.history: List[FertilityDay] = []
         self._income_ref: Optional[float] = None
         self._wealth_ref: Optional[float] = None
@@ -349,6 +353,8 @@ class FertilityWorld:
             if groups:
                 signals["cohesion"] = sum(float(g.cohesion) for g in groups) / len(groups)
             else:
+                # G9: 0.75 neutral kept, now flagged.
+                self.cohesion_fallback_used = True
                 signals["cohesion"] = 0.75
             if towns:
                 signals["fear"] = sum(float(t.fear) for t in towns) / len(towns)
@@ -358,6 +364,8 @@ class FertilityWorld:
                 signals["fear"] = 0.30
                 signals["radicalisation"] = 0.25
         else:
+            # G9: 0.75 neutral kept, now flagged.
+            self.cohesion_fallback_used = True
             signals["cohesion"] = 0.75
             signals["fear"] = 0.30
             signals["radicalisation"] = 0.25
@@ -371,8 +379,11 @@ class FertilityWorld:
                 appr = sum(float(getattr(g.holder, "approval", 0.6)) for g in govs) / len(govs)
                 signals["trust"] = (trust + appr) / 2.0
             else:
+                # G9: 0.60 seeded-trust neutral kept, now flagged.
+                self.trust_fallback_used = True
                 signals["trust"] = 0.60
         else:
+            self.trust_fallback_used = True
             signals["trust"] = 0.60
 
         # Dependency ratio from cohorts.

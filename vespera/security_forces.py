@@ -422,6 +422,9 @@ class SecurityForcesWorld:
         self.families = self.base.families
         self.cohorts = self.base.cohorts
         self.events: List[str] = []
+        # GRIEVANCE-TRUTH AUDIT: fallback flags (see _town_grievance).
+        self.grievance_fallback_used: bool = False
+        self.grievance_fallback_towns: List[str] = []
         self.forces: Dict[str, Force] = {}
         self.bases: Dict[str, Base] = {}
         self.prisons: Dict[str, Prison] = {}
@@ -507,19 +510,35 @@ class SecurityForcesWorld:
         return max(0.0, self._place_population(town) * 0.45)
 
     def _town_grievance(self, town: str) -> float:
+        # GRIEVANCE-TRUTH AUDIT (D8 step 4): backbone towns read
+        # the governments layer; settlements read the migration
+        # layer's MEASURED value via this hook (welfare +
+        # unplaced + 0.5 x utility + 0.5 x service, no baseline
+        # -- NOT the old integration proxy, which is deleted).
+        # Fallback 0.0 is now labelled, not silent.
         if town in TOWNS:
             try:
                 return float(self.gov.town_grievance(town))
             except Exception:
+                self.grievance_fallback_used = True
+                towns = getattr(self, "grievance_fallback_towns", None)
+                if towns is None:
+                    towns = []
+                    self.grievance_fallback_towns = towns
+                if town not in towns:
+                    towns.append(town)
                 return 0.0
-        # HOOK (ranks 1-2 settlement backbone): the wrapping
-        # layer sets settlement_grievance_by_town each day
-        # from real settlement data (welfare recipients and
-        # unplaced schoolchildren in the settlement, the same
-        # proxy the integration layer uses); absent the hook
-        # the fallback is 0.0 exactly as before, so all
-        # earlier runs and tests are unchanged.
-        return float(getattr(self, "settlement_grievance_by_town", {}).get(town, 0.0))
+        hook = getattr(self, "settlement_grievance_by_town", {}) or {}
+        if town in hook:
+            return float(hook[town])
+        self.grievance_fallback_used = True
+        towns = getattr(self, "grievance_fallback_towns", None)
+        if towns is None:
+            towns = []
+            self.grievance_fallback_towns = towns
+        if town not in towns:
+            towns.append(town)
+        return 0.0
 
     def _operating_court(self, town: str) -> bool:
         # HOOK (ranks 1-2 settlement backbone): the wrapping
