@@ -247,6 +247,16 @@ class MissingGapsWorld:
         # case register
         self.register: Dict[str, RegisterCase] = {}
         self.register_end_to_end: int = 0
+        # Register stage counters (optimisation Tier A item 2, pure
+        # engineering, no rule change): counted during
+        # _step_register's rebuild pass so totals() and
+        # register_prison_count() read integers in O(1) instead of
+        # re-scanning the register (~5 full scans/day over a
+        # register that only grows). Integer counts only; a dict,
+        # never a set of strings, so order is insertion order.
+        # Worlds unpickled from pre-counter checkpoints get them
+        # rebuilt on first use via _register_counts_sync().
+        self._register_stage_counts: Dict[str, int] = {}
         self._first_e2e_day: Optional[int] = None
         # income welfare
         self.income_funds: Dict[str, Dict[str, float]] = {}
@@ -482,11 +492,39 @@ class MissingGapsWorld:
         return 1.0 + HUNGER_HEALTH_FACTOR * share
 
     # -- case register --------------------------------------------------
+    def _register_counts_rebuild(self) -> None:
+        """Recompute stage/end-to-end counters from a full scan.
+
+        Used once for worlds unpickled from pre-counter
+        checkpoints (where _register_stage_counts does not exist)
+        and by tests as the independent full-scan cross-check.
+        The step path never calls this after the first sync:
+        _step_register maintains the counters incrementally.
+        """
+        counts: Dict[str, int] = {}
+        e2e = 0
+        for c in self.register.values():
+            counts[c.stage] = counts.get(c.stage, 0) + 1
+            if c.end_to_end:
+                e2e += 1
+        self._register_stage_counts = counts
+        self.register_end_to_end = e2e
+
+    def _register_counts_sync(self) -> None:
+        if getattr(self, "_register_stage_counts", None) is None:
+            self._register_counts_rebuild()
+
+    def register_stage_count(self, stage: str) -> int:
+        """O(1) stage count, maintained during _step_register."""
+        self._register_counts_sync()
+        return int(self._register_stage_counts.get(stage, 0))
+
     def _step_register(self) -> None:
         sec = self._find_obj("SecurityForcesWorld")
         courts = self._find_obj("CourtsWorld")
         if sec is None or courts is None:
             return
+        self._register_counts_sync()
         linked = set()
         # ARCHIVAL HOOK (required by vespera/security_forces.py
         # and vespera/courts.py forward archival): the register
@@ -501,6 +539,27 @@ class MissingGapsWorld:
         # so a live courts dispute whose security case was
         # archived is still not double-entered as courts-only.
         reg: Dict[str, RegisterCase] = dict(self.register)
+        # Tier A item 2: maintain the stage/end-to-end counters
+        # during this rebuild pass. Each assignment subtracts the
+        # entry it replaces (carried-over copy, or an earlier
+        # assignment in this same pass) and adds the new one, so
+        # untouched entries — including frozen archived entries —
+        # keep their counts exactly, and a stage-changing
+        # overwrite moves one count between stages. Integer
+        # arithmetic only; no scan of reg is done here.
+        counts = self._register_stage_counts
+
+        def _apply(case_id: str, new: RegisterCase) -> None:
+            old = reg.get(case_id)
+            if old is not None:
+                counts[old.stage] = counts.get(old.stage, 0) - 1
+                if old.end_to_end:
+                    self.register_end_to_end -= 1
+            reg[case_id] = new
+            counts[new.stage] = counts.get(new.stage, 0) + 1
+            if new.end_to_end:
+                self.register_end_to_end += 1
+
         linked.update(getattr(sec, "_archived_backbone_dispute_ids", set()))
         for case in sec.cases.values():
             stage = case.stage
@@ -515,11 +574,11 @@ class MissingGapsWorld:
             e2e = bool(case.sentence_days and case.sentence_days > 0
                        and case.release_day is not None and case.release_day <= self.day
                        and reg_stage == "closed")
-            reg[case.case_id] = RegisterCase(
+            _apply(case.case_id, RegisterCase(
                 case_id=case.case_id, town=case.town,
                 origin="backbone_dispute" if case.source == "backbone_dispute" else "patrol",
                 stage=reg_stage, outcome=case.outcome or "pending",
-                filed_day=case.filed_day, end_to_end=e2e)
+                filed_day=case.filed_day, end_to_end=e2e))
             if case.backbone_dispute_id:
                 linked.add(case.backbone_dispute_id)
             if e2e and self._first_e2e_day is None:
@@ -531,15 +590,16 @@ class MissingGapsWorld:
             if dispute.entity_id in linked:
                 continue
             stage = "closed" if dispute.status == "decided" else "court"
-            reg[dispute.entity_id] = RegisterCase(
+            _apply(dispute.entity_id, RegisterCase(
                 case_id=dispute.entity_id, town=dispute.town,
                 origin="courts_only", stage=stage,
-                outcome=dispute.outcome or "pending", filed_day=dispute.filed_day)
+                outcome=dispute.outcome or "pending", filed_day=dispute.filed_day))
         self.register = reg
-        self.register_end_to_end = sum(1 for c in reg.values() if c.end_to_end)
+        # register_end_to_end and _register_stage_counts were
+        # maintained incrementally above; no full scan here.
 
     def register_prison_count(self) -> int:
-        return sum(1 for c in self.register.values() if c.stage == "prison")
+        return self.register_stage_count("prison")
 
     def security_prison_count(self) -> int:
         sec = self._find_obj("SecurityForcesWorld")
@@ -789,9 +849,9 @@ class MissingGapsWorld:
         t["register_prison"] = float(self.register_prison_count())
         t["security_prison"] = float(self.security_prison_count())
         t["register_end_to_end"] = float(self.register_end_to_end)
-        t["register_investigation"] = float(sum(1 for c in self.register.values() if c.stage == "investigation"))
-        t["register_court"] = float(sum(1 for c in self.register.values() if c.stage == "court"))
-        t["register_closed"] = float(sum(1 for c in self.register.values() if c.stage == "closed"))
+        t["register_investigation"] = float(self.register_stage_count("investigation"))
+        t["register_court"] = float(self.register_stage_count("court"))
+        t["register_closed"] = float(self.register_stage_count("closed"))
         t["income_recipients"] = float(sum(r["recipients"] for r in self.income_funds.values()))
         t["income_payments"] = float(sum(r["payments"] for r in self.income_funds.values()))
         t["income_balance"] = float(sum(r["balance"] for r in self.income_funds.values()))
