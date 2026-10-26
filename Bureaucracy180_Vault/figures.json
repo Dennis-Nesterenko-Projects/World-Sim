@@ -1,0 +1,5482 @@
+{
+ "bail_posted": 62.0,
+ "bail_set": 262.0,
+ "bargaining_log": [
+  {
+   "cost": 13.0,
+   "day": 30,
+   "entries": [
+    {
+     "kind": "policy",
+     "new": 0.2,
+     "old": 0.1,
+     "policy": "safety_standard_floor"
+    },
+    {
+     "kind": "staff",
+     "new": 3.0,
+     "old": 2.0,
+     "policy": "staff_target"
+    },
+    {
+     "kind": "policy",
+     "new": 0.55,
+     "old": 0.65,
+     "policy": "subsidy_threshold"
+    },
+    {
+     "kind": "policy",
+     "new": 0.03,
+     "old": 0.05,
+     "policy": "base_tax_rate"
+    }
+   ],
+   "gov": "country_valdris",
+   "kind": "package_agreed",
+   "nets": {
+    "faction_agrarian": 0.0044,
+    "faction_green": 0.147,
+    "faction_industrial": -0.0119,
+    "faction_labour": 0.294
+   },
+   "package_id": "pkg_001"
+  },
+  {
+   "cost": 7.0,
+   "day": 31,
+   "entries": [
+    {
+     "kind": "policy",
+     "new": 0.2,
+     "old": 0.1,
+     "policy": "building_code"
+    },
+    {
+     "kind": "staff",
+     "new": 3.0,
+     "old": 2.0,
+     "policy": "staff_target"
+    }
+   ],
+   "gov": "state_central_province",
+   "kind": "package_agreed",
+   "nets": {
+    "faction_green": 0.147,
+    "faction_industrial": -0.0213,
+    "faction_labour": 0.147
+   },
+   "package_id": "pkg_002"
+  },
+  {
+   "cost": 10.0,
+   "day": 32,
+   "entries": [
+    {
+     "kind": "policy",
+     "new": 1.2,
+     "old": 1.0,
+     "policy": "road_policy"
+    },
+    {
+     "kind": "policy",
+     "new": 1.2,
+     "old": 1.0,
+     "policy": "sheriff_policy"
+    },
+    {
+     "kind": "staff",
+     "new": 3.0,
+     "old": 2.0,
+     "policy": "staff_target"
+    }
+   ],
+   "gov": "county_northfield",
+   "kind": "package_agreed",
+   "nets": {
+    "faction_green": 0.2,
+    "faction_industrial": 0.1803,
+    "faction_labour": 0.2932
+   },
+   "package_id": "pkg_003"
+  },
+  {
+   "cost": 7.0,
+   "day": 33,
+   "entries": [
+    {
+     "kind": "policy",
+     "new": 1.2,
+     "old": 1.0,
+     "policy": "road_policy"
+    },
+    {
+     "kind": "policy",
+     "new": 1.2,
+     "old": 1.0,
+     "policy": "sheriff_policy"
+    }
+   ],
+   "gov": "county_southport",
+   "kind": "package_agreed",
+   "nets": {
+    "faction_green": 0.2,
+    "faction_industrial": 0.1402,
+    "faction_labour": 0.2955
+   },
+   "package_id": "pkg_004"
+  },
+  {
+   "cost": 7.0,
+   "day": 34,
+   "entries": [
+    {
+     "kind": "policy",
+     "new": 0.005,
+     "old": 0.01,
+     "policy": "local_fee"
+    },
+    {
+     "kind": "staff",
+     "new": 3.0,
+     "old": 2.0,
+     "policy": "staff_target"
+    }
+   ],
+   "gov": "town_ironbridge",
+   "kind": "package_agreed",
+   "nets": {
+    "faction_agrarian": 0.0011,
+    "faction_industrial": 0.0024
+   },
+   "package_id": "pkg_005"
+  },
+  {
+   "day": 35,
+   "gov": "town_lakeside",
+   "kind": "round_skipped_frozen"
+  },
+  {
+   "day": 36,
+   "gov": "state_central_province",
+   "kind": "package_enacted",
+   "package_id": "pkg_002"
+  },
+  {
+   "day": 36,
+   "gov": "town_harrowfield",
+   "kind": "round_skipped_frozen"
+  },
+  {
+   "day": 37,
+   "gov": "county_northfield",
+   "kind": "package_enacted",
+   "package_id": "pkg_003"
+  },
+  {
+   "day": 37,
+   "gov": "county_southport",
+   "kind": "package_enacted",
+   "package_id": "pkg_004"
+  },
+  {
+   "day": 39,
+   "gov": "country_valdris",
+   "kind": "package_enacted",
+   "package_id": "pkg_001"
+  },
+  {
+   "day": 39,
+   "gov": "town_ironbridge",
+   "kind": "package_enacted",
+   "package_id": "pkg_005"
+  },
+  {
+   "day": 60,
+   "gov": "country_valdris",
+   "kind": "round_no_pair"
+  },
+  {
+   "day": 61,
+   "gov": "state_central_province",
+   "kind": "round_no_pair"
+  },
+  {
+   "day": 62,
+   "gov": "county_northfield",
+   "kind": "round_skipped_frozen"
+  },
+  {
+   "day": 63,
+   "gov": "county_southport",
+   "kind": "round_skipped_frozen"
+  },
+  {
+   "day": 64,
+   "gov": "town_ironbridge",
+   "kind": "round_skipped_frozen"
+  },
+  {
+   "day": 65,
+   "gov": "town_lakeside",
+   "kind": "round_skipped_frozen"
+  },
+  {
+   "day": 66,
+   "gov": "town_harrowfield",
+   "kind": "round_skipped_frozen"
+  },
+  {
+   "day": 90,
+   "gov": "country_valdris",
+   "kind": "round_no_pair"
+  },
+  {
+   "day": 91,
+   "gov": "state_central_province",
+   "kind": "round_no_pair"
+  },
+  {
+   "day": 92,
+   "gov": "county_northfield",
+   "kind": "round_skipped_frozen"
+  },
+  {
+   "day": 93,
+   "gov": "county_southport",
+   "kind": "round_skipped_frozen"
+  },
+  {
+   "day": 94,
+   "gov": "town_ironbridge",
+   "kind": "round_skipped_frozen"
+  },
+  {
+   "day": 95,
+   "gov": "town_lakeside",
+   "kind": "round_skipped_frozen"
+  },
+  {
+   "day": 96,
+   "gov": "town_harrowfield",
+   "kind": "round_skipped_frozen"
+  },
+  {
+   "day": 120,
+   "gov": "country_valdris",
+   "kind": "round_no_pair"
+  },
+  {
+   "day": 121,
+   "gov": "state_central_province",
+   "kind": "round_no_pair"
+  },
+  {
+   "day": 122,
+   "gov": "county_northfield",
+   "kind": "round_skipped_frozen"
+  },
+  {
+   "day": 123,
+   "gov": "county_southport",
+   "kind": "round_skipped_frozen"
+  },
+  {
+   "day": 124,
+   "gov": "town_ironbridge",
+   "kind": "round_skipped_frozen"
+  },
+  {
+   "day": 125,
+   "gov": "town_lakeside",
+   "kind": "round_skipped_frozen"
+  },
+  {
+   "day": 126,
+   "gov": "town_harrowfield",
+   "kind": "round_skipped_frozen"
+  },
+  {
+   "approval_cost": 0.02,
+   "day": 150,
+   "gov": "country_valdris",
+   "influence_shift": 0.005,
+   "kind": "breakdown",
+   "largest_loser": "faction_industrial"
+  },
+  {
+   "cost": 4.0,
+   "day": 150,
+   "entries": [
+    {
+     "kind": "policy",
+     "new": 0.3,
+     "old": 0.2,
+     "policy": "safety_standard_floor"
+    }
+   ],
+   "gov": "country_valdris",
+   "kind": "unilateral_queued",
+   "nets": {
+    "faction_green": 0.1361,
+    "faction_industrial": -0.1361,
+    "faction_labour": 0.1361
+   },
+   "package_id": "pkg_006"
+  },
+  {
+   "approval_cost": 0.02,
+   "day": 151,
+   "gov": "state_central_province",
+   "influence_shift": 0.005,
+   "kind": "breakdown",
+   "largest_loser": "faction_industrial"
+  },
+  {
+   "cost": 4.0,
+   "day": 151,
+   "entries": [
+    {
+     "kind": "policy",
+     "new": 0.3,
+     "old": 0.2,
+     "policy": "building_code"
+    }
+   ],
+   "gov": "state_central_province",
+   "kind": "unilateral_queued",
+   "nets": {
+    "faction_green": 0.1362,
+    "faction_industrial": -0.1362,
+    "faction_labour": 0.1362
+   },
+   "package_id": "pkg_007"
+  },
+  {
+   "day": 152,
+   "gov": "country_valdris",
+   "kind": "unilateral_enacted",
+   "package_id": "pkg_006"
+  },
+  {
+   "day": 152,
+   "gov": "county_northfield",
+   "kind": "round_skipped_frozen"
+  },
+  {
+   "day": 153,
+   "gov": "state_central_province",
+   "kind": "unilateral_enacted",
+   "package_id": "pkg_007"
+  },
+  {
+   "day": 153,
+   "gov": "county_southport",
+   "kind": "round_skipped_frozen"
+  },
+  {
+   "approval_cost": 0.02,
+   "day": 154,
+   "gov": "town_ironbridge",
+   "influence_shift": 0.005,
+   "kind": "breakdown",
+   "largest_loser": "faction_industrial"
+  },
+  {
+   "day": 155,
+   "gov": "town_lakeside",
+   "kind": "round_skipped_frozen"
+  },
+  {
+   "day": 156,
+   "gov": "town_harrowfield",
+   "kind": "round_skipped_frozen"
+  }
+ ],
+ "capital": 437319.63,
+ "days": 180,
+ "demographics": 27044.39610918294,
+ "gaps": [],
+ "ops": 456,
+ "packages": [
+  {
+   "day_agreed": 30,
+   "day_enacted": 39,
+   "entries": [
+    {
+     "kind": "policy",
+     "new": 0.2,
+     "old": 0.1,
+     "policy": "safety_standard_floor"
+    },
+    {
+     "kind": "staff",
+     "new": 3.0,
+     "old": 2.0,
+     "policy": "staff_target"
+    },
+    {
+     "kind": "policy",
+     "new": 0.55,
+     "old": 0.65,
+     "policy": "subsidy_threshold"
+    },
+    {
+     "kind": "policy",
+     "new": 0.03,
+     "old": 0.05,
+     "policy": "base_tax_rate"
+    }
+   ],
+   "gov": "country_valdris",
+   "package_id": "pkg_001",
+   "status": "enacted",
+   "unilateral": false
+  },
+  {
+   "day_agreed": 31,
+   "day_enacted": 36,
+   "entries": [
+    {
+     "kind": "policy",
+     "new": 0.2,
+     "old": 0.1,
+     "policy": "building_code"
+    },
+    {
+     "kind": "staff",
+     "new": 3.0,
+     "old": 2.0,
+     "policy": "staff_target"
+    }
+   ],
+   "gov": "state_central_province",
+   "package_id": "pkg_002",
+   "status": "enacted",
+   "unilateral": false
+  },
+  {
+   "day_agreed": 32,
+   "day_enacted": 37,
+   "entries": [
+    {
+     "kind": "policy",
+     "new": 1.2,
+     "old": 1.0,
+     "policy": "road_policy"
+    },
+    {
+     "kind": "policy",
+     "new": 1.2,
+     "old": 1.0,
+     "policy": "sheriff_policy"
+    },
+    {
+     "kind": "staff",
+     "new": 3.0,
+     "old": 2.0,
+     "policy": "staff_target"
+    }
+   ],
+   "gov": "county_northfield",
+   "package_id": "pkg_003",
+   "status": "enacted",
+   "unilateral": false
+  },
+  {
+   "day_agreed": 33,
+   "day_enacted": 37,
+   "entries": [
+    {
+     "kind": "policy",
+     "new": 1.2,
+     "old": 1.0,
+     "policy": "road_policy"
+    },
+    {
+     "kind": "policy",
+     "new": 1.2,
+     "old": 1.0,
+     "policy": "sheriff_policy"
+    }
+   ],
+   "gov": "county_southport",
+   "package_id": "pkg_004",
+   "status": "enacted",
+   "unilateral": false
+  },
+  {
+   "day_agreed": 34,
+   "day_enacted": 39,
+   "entries": [
+    {
+     "kind": "policy",
+     "new": 0.005,
+     "old": 0.01,
+     "policy": "local_fee"
+    },
+    {
+     "kind": "staff",
+     "new": 3.0,
+     "old": 2.0,
+     "policy": "staff_target"
+    }
+   ],
+   "gov": "town_ironbridge",
+   "package_id": "pkg_005",
+   "status": "enacted",
+   "unilateral": false
+  },
+  {
+   "day_agreed": 150,
+   "day_enacted": 152,
+   "entries": [
+    {
+     "kind": "policy",
+     "new": 0.3,
+     "old": 0.2,
+     "policy": "safety_standard_floor"
+    }
+   ],
+   "gov": "country_valdris",
+   "package_id": "pkg_006",
+   "status": "enacted",
+   "unilateral": true
+  },
+  {
+   "day_agreed": 151,
+   "day_enacted": 153,
+   "entries": [
+    {
+     "kind": "policy",
+     "new": 0.3,
+     "old": 0.2,
+     "policy": "building_code"
+    }
+   ],
+   "gov": "state_central_province",
+   "package_id": "pkg_007",
+   "status": "enacted",
+   "unilateral": true
+  }
+ ],
+ "policies": {
+  "country_valdris": {
+   "base_tax_rate": 0.03,
+   "safety_standard_floor": 0.3,
+   "subsidy_threshold": 0.55,
+   "tariff_schedule": 0.0
+  },
+  "county_northfield": {
+   "road_policy": 1.2,
+   "sheriff_policy": 1.2
+  },
+  "county_southport": {
+   "road_policy": 1.2,
+   "sheriff_policy": 1.2
+  },
+  "state_central_province": {
+   "building_code": 0.3,
+   "env_standard": 0.4
+  },
+  "town_harrowfield": {
+   "local_fee": 0.01
+  },
+  "town_ironbridge": {
+   "local_fee": 0.005
+  },
+  "town_lakeside": {
+   "local_fee": 0.01
+  }
+ },
+ "policy_changes": [
+  {
+   "day": 4,
+   "effect": "later high-risk routed permit scores move with state environmental standard for all permits in Central Province",
+   "new": 0.25,
+   "old": 0.1,
+   "package_id": null,
+   "policy": "state env_standard",
+   "reference_score_after": 0.472,
+   "reference_score_before": 0.499,
+   "trigger": "Green Accord influence 0.22 >= 0.2"
+  },
+  {
+   "day": 36,
+   "effect": "Construction-sector routed permits score (building_code - 0.10) x 0.5 higher safety",
+   "new": 0.2,
+   "old": 0.1,
+   "package_id": "pkg_002",
+   "policy": "state building_code",
+   "trigger": "package pkg_002 enacted"
+  },
+  {
+   "day": 37,
+   "effect": "county road_factor = road_base x road_policy (cap 1.2)",
+   "new": 1.2,
+   "old": 1.0,
+   "package_id": "pkg_003",
+   "policy": "county road_policy",
+   "trigger": "package pkg_003 enacted"
+  },
+  {
+   "day": 37,
+   "effect": "county sheriff_factor = sheriff_base x sheriff_policy (cap 1.2)",
+   "new": 1.2,
+   "old": 1.0,
+   "package_id": "pkg_003",
+   "policy": "county sheriff_policy",
+   "trigger": "package pkg_003 enacted"
+  },
+  {
+   "day": 37,
+   "effect": "county road_factor = road_base x road_policy (cap 1.2)",
+   "new": 1.2,
+   "old": 1.0,
+   "package_id": "pkg_004",
+   "policy": "county road_policy",
+   "trigger": "package pkg_004 enacted"
+  },
+  {
+   "day": 37,
+   "effect": "county sheriff_factor = sheriff_base x sheriff_policy (cap 1.2)",
+   "new": 1.2,
+   "old": 1.0,
+   "package_id": "pkg_004",
+   "policy": "county sheriff_policy",
+   "trigger": "package pkg_004 enacted"
+  },
+  {
+   "day": 39,
+   "effect": "floor under every authority's safety weight in routed permit scoring",
+   "new": 0.2,
+   "old": 0.1,
+   "package_id": "pkg_001",
+   "policy": "country safety_standard_floor",
+   "trigger": "package pkg_001 enacted"
+  },
+  {
+   "day": 39,
+   "effect": "country grievance level that triggers the $400/day subsidy",
+   "new": 0.55,
+   "old": 0.65,
+   "package_id": "pkg_001",
+   "policy": "country subsidy_threshold",
+   "trigger": "package pkg_001 enacted"
+  },
+  {
+   "day": 39,
+   "effect": "country share of daily construction margins",
+   "new": 0.03,
+   "old": 0.05,
+   "package_id": "pkg_001",
+   "policy": "country base_tax_rate",
+   "trigger": "package pkg_001 enacted"
+  },
+  {
+   "day": 39,
+   "effect": "town share of that town's daily construction margins",
+   "new": 0.005,
+   "old": 0.01,
+   "package_id": "pkg_005",
+   "policy": "town local_fee",
+   "trigger": "package pkg_005 enacted"
+  },
+  {
+   "day": 94,
+   "effect": "later high-risk routed permit scores move with state environmental standard for all permits in Central Province",
+   "new": 0.4,
+   "old": 0.25,
+   "package_id": null,
+   "policy": "state env_standard",
+   "reference_score_after": 0.276,
+   "reference_score_before": 0.303,
+   "trigger": "Green Accord influence 1.00 >= 0.35"
+  },
+  {
+   "day": 152,
+   "effect": "floor under every authority's safety weight in routed permit scoring",
+   "new": 0.3,
+   "old": 0.2,
+   "package_id": "pkg_006",
+   "policy": "country safety_standard_floor",
+   "trigger": "package pkg_006 enacted (unilateral)"
+  },
+  {
+   "day": 153,
+   "effect": "Construction-sector routed permits score (building_code - 0.10) x 0.5 higher safety",
+   "new": 0.3,
+   "old": 0.2,
+   "package_id": "pkg_007",
+   "policy": "state building_code",
+   "trigger": "package pkg_007 enacted (unilateral)"
+  }
+ ],
+ "prison_register": 19.0,
+ "prison_security": 19.0,
+ "register": {
+  "country_valdris": {
+   "backlog_days_over": 0,
+   "daily_capacity": 3.0,
+   "level": "country",
+   "name": "Government of Valdris",
+   "next_round_day": 210,
+   "queue_cost": 0.0,
+   "queue_enqueued": 7,
+   "queue_executed": 7,
+   "queue_items": 0,
+   "staff": 3.0,
+   "staff_target": 3.0,
+   "stagnated": false,
+   "stagnation_count": 0,
+   "treasury": 617558.05,
+   "wages_total": 1056.07
+  },
+  "county_northfield": {
+   "backlog_days_over": 0,
+   "daily_capacity": 3.0,
+   "level": "county",
+   "name": "Northfield County",
+   "next_round_day": 182,
+   "queue_cost": 0.0,
+   "queue_enqueued": 10,
+   "queue_executed": 10,
+   "queue_items": 0,
+   "staff": 3.0,
+   "staff_target": 3.0,
+   "stagnated": false,
+   "stagnation_count": 0,
+   "treasury": 193018.44,
+   "wages_total": 1059.52
+  },
+  "county_southport": {
+   "backlog_days_over": 0,
+   "daily_capacity": 2.0,
+   "level": "county",
+   "name": "Southport County",
+   "next_round_day": 183,
+   "queue_cost": 0.0,
+   "queue_enqueued": 1,
+   "queue_executed": 1,
+   "queue_items": 0,
+   "staff": 2.0,
+   "staff_target": 2.0,
+   "stagnated": false,
+   "stagnation_count": 0,
+   "treasury": 58756.82,
+   "wages_total": 740.34
+  },
+  "state_central_province": {
+   "backlog_days_over": 0,
+   "daily_capacity": 3.0,
+   "level": "state",
+   "name": "Central Province",
+   "next_round_day": 211,
+   "queue_cost": 0.0,
+   "queue_enqueued": 10,
+   "queue_executed": 10,
+   "queue_items": 0,
+   "staff": 3.0,
+   "staff_target": 3.0,
+   "stagnated": false,
+   "stagnation_count": 0,
+   "treasury": 622475.05,
+   "wages_total": 1061.51
+  },
+  "town_harrowfield": {
+   "backlog_days_over": 0,
+   "daily_capacity": 2.0,
+   "level": "town",
+   "name": "Harrowfield Town Council",
+   "next_round_day": 186,
+   "queue_cost": 4.0,
+   "queue_enqueued": 112,
+   "queue_executed": 107,
+   "queue_items": 5,
+   "staff": 2.0,
+   "staff_target": 2.0,
+   "stagnated": false,
+   "stagnation_count": 1,
+   "treasury": 8183.81,
+   "wages_total": 611.0
+  },
+  "town_ironbridge": {
+   "backlog_days_over": 0,
+   "daily_capacity": 3.0,
+   "level": "town",
+   "name": "Ironbridge Town Council",
+   "next_round_day": 214,
+   "queue_cost": 0.0,
+   "queue_enqueued": 62,
+   "queue_executed": 62,
+   "queue_items": 0,
+   "staff": 3.0,
+   "staff_target": 3.0,
+   "stagnated": false,
+   "stagnation_count": 0,
+   "treasury": 86383.97,
+   "wages_total": 1030.78
+  },
+  "town_lakeside": {
+   "backlog_days_over": 0,
+   "daily_capacity": 2.0,
+   "level": "town",
+   "name": "Lakeside Town Council",
+   "next_round_day": 185,
+   "queue_cost": 3.0,
+   "queue_enqueued": 72,
+   "queue_executed": 68,
+   "queue_items": 4,
+   "staff": 2.0,
+   "staff_target": 2.0,
+   "stagnated": false,
+   "stagnation_count": 1,
+   "treasury": 18425.57,
+   "wages_total": 542.61
+  }
+ },
+ "routed_permits": [
+  {
+   "authority": "town_ironbridge",
+   "decision_day": 4,
+   "delay_count": 0,
+   "facility": "Ironbridge Workshop",
+   "score": 0.673,
+   "status": "approved_with_conditions",
+   "submitted_day": 1
+  },
+  {
+   "authority": "county_northfield",
+   "decision_day": 4,
+   "delay_count": 0,
+   "facility": "Northfield Inter-town Road",
+   "score": 0.601,
+   "status": "approved_with_conditions",
+   "submitted_day": 1
+  },
+  {
+   "authority": "state_central_province",
+   "decision_day": 4,
+   "delay_count": 0,
+   "facility": "Ironbridge-Lakeside Power Line",
+   "score": 0.588,
+   "status": "approved_with_conditions",
+   "submitted_day": 1
+  },
+  {
+   "authority": "country_valdris",
+   "decision_day": 4,
+   "delay_count": 0,
+   "facility": "Valdris National Grid Backbone",
+   "score": 0.645,
+   "status": "approved_with_conditions",
+   "submitted_day": 1
+  },
+  {
+   "authority": "town_ironbridge",
+   "decision_day": 17,
+   "delay_count": 2,
+   "facility": "Labour \u2014 Ironbridge \u2014 Shortage Charter",
+   "score": 0.539,
+   "status": "approved_with_conditions",
+   "submitted_day": 8
+  },
+  {
+   "authority": "town_ironbridge",
+   "decision_day": 18,
+   "delay_count": 0,
+   "facility": "Ironbridge Workshop",
+   "score": 0.708,
+   "status": "approved",
+   "submitted_day": 15
+  },
+  {
+   "authority": "county_northfield",
+   "decision_day": 18,
+   "delay_count": 0,
+   "facility": "Northfield Inter-town Road",
+   "score": 0.634,
+   "status": "approved_with_conditions",
+   "submitted_day": 15
+  },
+  {
+   "authority": "state_central_province",
+   "decision_day": 18,
+   "delay_count": 0,
+   "facility": "Ironbridge-Lakeside Power Line",
+   "score": 0.623,
+   "status": "approved_with_conditions",
+   "submitted_day": 15
+  },
+  {
+   "authority": "country_valdris",
+   "decision_day": 18,
+   "delay_count": 0,
+   "facility": "Valdris National Grid Backbone",
+   "score": 0.73,
+   "status": "approved",
+   "submitted_day": 15
+  },
+  {
+   "authority": "town_ironbridge",
+   "decision_day": 18,
+   "delay_count": 0,
+   "facility": "Meals \u2014 Ironbridge \u2014 Meal Shortage",
+   "score": 0.599,
+   "status": "approved_with_conditions",
+   "submitted_day": 15
+  },
+  {
+   "authority": "town_ironbridge",
+   "decision_day": 19,
+   "delay_count": 0,
+   "facility": "Personal Care \u2014 Ironbridge \u2014 Care Shortage",
+   "score": 0.621,
+   "status": "approved_with_conditions",
+   "submitted_day": 16
+  },
+  {
+   "authority": "town_ironbridge",
+   "decision_day": 20,
+   "delay_count": 0,
+   "facility": "Health Services \u2014 Ironbridge \u2014 Clinic Shortage",
+   "score": 0.635,
+   "status": "approved_with_conditions",
+   "submitted_day": 17
+  },
+  {
+   "authority": "town_ironbridge",
+   "decision_day": 20,
+   "delay_count": 0,
+   "facility": "Town Court \u2014 Ironbridge \u2014 petty_crime Charter",
+   "score": 0.589,
+   "status": "approved_with_conditions",
+   "submitted_day": 17
+  },
+  {
+   "authority": "town_ironbridge",
+   "decision_day": 21,
+   "delay_count": 0,
+   "facility": "Entertainment \u2014 Ironbridge \u2014 Leisure Shortage",
+   "score": 0.603,
+   "status": "approved_with_conditions",
+   "submitted_day": 18
+  },
+  {
+   "authority": "town_ironbridge",
+   "decision_day": 22,
+   "delay_count": 0,
+   "facility": "Repair Services \u2014 Ironbridge \u2014 Repair Shortage",
+   "score": 0.634,
+   "status": "approved_with_conditions",
+   "submitted_day": 19
+  },
+  {
+   "authority": "town_ironbridge",
+   "decision_day": 23,
+   "delay_count": 0,
+   "facility": "Meals \u2014 Ironbridge \u2014 Meal Shortage",
+   "score": 0.611,
+   "status": "approved_with_conditions",
+   "submitted_day": 20
+  },
+  {
+   "authority": "town_ironbridge",
+   "decision_day": 24,
+   "delay_count": 0,
+   "facility": "Library \u2014 Ironbridge \u2014 Reading Shortage",
+   "score": 0.594,
+   "status": "approved_with_conditions",
+   "submitted_day": 21
+  },
+  {
+   "authority": "town_ironbridge",
+   "decision_day": 26,
+   "delay_count": 0,
+   "facility": "Health Services \u2014 Ironbridge \u2014 Clinic Shortage",
+   "score": 0.644,
+   "status": "approved_with_conditions",
+   "submitted_day": 23
+  },
+  {
+   "authority": "town_ironbridge",
+   "decision_day": 30,
+   "delay_count": 0,
+   "facility": "Library \u2014 Ironbridge \u2014 Reading Shortage",
+   "score": 0.591,
+   "status": "approved_with_conditions",
+   "submitted_day": 27
+  },
+  {
+   "authority": "town_ironbridge",
+   "decision_day": 31,
+   "delay_count": 0,
+   "facility": "Repair Services \u2014 Ironbridge \u2014 Repair Shortage",
+   "score": 0.642,
+   "status": "approved_with_conditions",
+   "submitted_day": 28
+  },
+  {
+   "authority": "town_ironbridge",
+   "decision_day": 33,
+   "delay_count": 0,
+   "facility": "Ironbridge Workshop",
+   "score": 0.754,
+   "status": "approved",
+   "submitted_day": 30
+  },
+  {
+   "authority": "county_northfield",
+   "decision_day": 33,
+   "delay_count": 0,
+   "facility": "Northfield Inter-town Road",
+   "score": 0.658,
+   "status": "approved_with_conditions",
+   "submitted_day": 30
+  },
+  {
+   "authority": "state_central_province",
+   "decision_day": 33,
+   "delay_count": 0,
+   "facility": "Ironbridge-Lakeside Power Line",
+   "score": 0.648,
+   "status": "approved_with_conditions",
+   "submitted_day": 30
+  },
+  {
+   "authority": "country_valdris",
+   "decision_day": 33,
+   "delay_count": 0,
+   "facility": "Valdris National Grid Backbone",
+   "score": 0.736,
+   "status": "approved",
+   "submitted_day": 30
+  },
+  {
+   "authority": "town_ironbridge",
+   "decision_day": 33,
+   "delay_count": 0,
+   "facility": "Meals \u2014 Ironbridge \u2014 Meal Shortage",
+   "score": 0.623,
+   "status": "approved_with_conditions",
+   "submitted_day": 30
+  },
+  {
+   "authority": "town_ironbridge",
+   "decision_day": 36,
+   "delay_count": 0,
+   "facility": "Health Services \u2014 Ironbridge \u2014 Clinic Shortage",
+   "score": 0.584,
+   "status": "approved_with_conditions",
+   "submitted_day": 33
+  },
+  {
+   "authority": "town_ironbridge",
+   "decision_day": 51,
+   "delay_count": 2,
+   "facility": "Meals \u2014 Ironbridge \u2014 Meal Shortage",
+   "score": 0.485,
+   "status": "approved_with_conditions",
+   "submitted_day": 42
+  },
+  {
+   "authority": "town_ironbridge",
+   "decision_day": 48,
+   "delay_count": 0,
+   "facility": "Ironbridge Workshop",
+   "score": 0.649,
+   "status": "approved_with_conditions",
+   "submitted_day": 45
+  },
+  {
+   "authority": "county_northfield",
+   "decision_day": 54,
+   "delay_count": 2,
+   "facility": "Northfield Inter-town Road",
+   "score": 0.464,
+   "status": "approved_with_conditions",
+   "submitted_day": 45
+  },
+  {
+   "authority": "state_central_province",
+   "decision_day": 48,
+   "delay_count": 0,
+   "facility": "Ironbridge-Lakeside Power Line",
+   "score": 0.671,
+   "status": "approved_with_conditions",
+   "submitted_day": 45
+  },
+  {
+   "authority": "country_valdris",
+   "decision_day": 48,
+   "delay_count": 0,
+   "facility": "Valdris National Grid Backbone",
+   "score": 0.76,
+   "status": "approved",
+   "submitted_day": 45
+  },
+  {
+   "authority": "town_ironbridge",
+   "decision_day": 54,
+   "delay_count": 2,
+   "facility": "Health Services \u2014 Ironbridge \u2014 Clinic Shortage",
+   "score": 0.514,
+   "status": "approved_with_conditions",
+   "submitted_day": 45
+  },
+  {
+   "authority": "town_ironbridge",
+   "decision_day": 54,
+   "delay_count": 2,
+   "facility": "Housing_Material \u2014 Ironbridge \u2014 Skilled Demand Charter",
+   "score": 0.465,
+   "status": "approved_with_conditions",
+   "submitted_day": 45
+  },
+  {
+   "authority": "town_harrowfield",
+   "decision_day": 92,
+   "delay_count": 1,
+   "facility": "Meals \u2014 Harrowfield \u2014 Meal Shortage",
+   "score": 0.353,
+   "status": "denied",
+   "submitted_day": 48
+  },
+  {
+   "authority": "town_ironbridge",
+   "decision_day": 58,
+   "delay_count": 2,
+   "facility": "Professional Services \u2014 Ironbridge \u2014 Bookkeeping Shortage",
+   "score": 0.507,
+   "status": "approved_with_conditions",
+   "submitted_day": 49
+  },
+  {
+   "authority": "town_harrowfield",
+   "decision_day": 92,
+   "delay_count": 1,
+   "facility": "Personal Care \u2014 Harrowfield \u2014 Care Shortage",
+   "score": 0.347,
+   "status": "denied",
+   "submitted_day": 49
+  },
+  {
+   "authority": "town_ironbridge",
+   "decision_day": 58,
+   "delay_count": 2,
+   "facility": "Stock Exchange",
+   "score": 0.531,
+   "status": "approved_with_conditions",
+   "submitted_day": 49
+  },
+  {
+   "authority": "town_harrowfield",
+   "decision_day": 93,
+   "delay_count": 1,
+   "facility": "Health Services \u2014 Harrowfield \u2014 Clinic Shortage",
+   "score": 0.351,
+   "status": "denied",
+   "submitted_day": 50
+  },
+  {
+   "authority": "town_harrowfield",
+   "decision_day": 93,
+   "delay_count": 1,
+   "facility": "Town Court \u2014 Harrowfield \u2014 permit Charter",
+   "score": 0.258,
+   "status": "denied",
+   "submitted_day": 50
+  },
+  {
+   "authority": "town_ironbridge",
+   "decision_day": 60,
+   "delay_count": 2,
+   "facility": "Credit \u2014 Ironbridge \u2014 Capital Shortage Charter",
+   "score": 0.478,
+   "status": "approved_with_conditions",
+   "submitted_day": 51
+  },
+  {
+   "authority": "town_harrowfield",
+   "decision_day": 94,
+   "delay_count": 1,
+   "facility": "Entertainment \u2014 Harrowfield \u2014 Leisure Shortage",
+   "score": 0.25,
+   "status": "denied",
+   "submitted_day": 51
+  },
+  {
+   "authority": "town_harrowfield",
+   "decision_day": 94,
+   "delay_count": 1,
+   "facility": "Repair Services \u2014 Harrowfield \u2014 Repair Shortage",
+   "score": 0.263,
+   "status": "denied",
+   "submitted_day": 52
+  },
+  {
+   "authority": "town_lakeside",
+   "decision_day": 56,
+   "delay_count": 0,
+   "facility": "Meals \u2014 Lakeside \u2014 Meal Shortage",
+   "score": 0.288,
+   "status": "denied",
+   "submitted_day": 53
+  },
+  {
+   "authority": "town_harrowfield",
+   "decision_day": 56,
+   "delay_count": 0,
+   "facility": "Library \u2014 Harrowfield \u2014 Reading Shortage",
+   "score": 0.365,
+   "status": "denied",
+   "submitted_day": 53
+  },
+  {
+   "authority": "town_lakeside",
+   "decision_day": 57,
+   "delay_count": 0,
+   "facility": "Personal Care \u2014 Lakeside \u2014 Care Shortage",
+   "score": 0.29,
+   "status": "denied",
+   "submitted_day": 54
+  },
+  {
+   "authority": "town_ironbridge",
+   "decision_day": 63,
+   "delay_count": 2,
+   "facility": "Lumber \u2014 Ironbridge \u2014 Skilled Demand Charter",
+   "score": 0.465,
+   "status": "approved_with_conditions",
+   "submitted_day": 54
+  },
+  {
+   "authority": "town_ironbridge",
+   "decision_day": 64,
+   "delay_count": 2,
+   "facility": "Meals \u2014 Ironbridge \u2014 Meal Shortage",
+   "score": 0.485,
+   "status": "approved_with_conditions",
+   "submitted_day": 55
+  },
+  {
+   "authority": "town_lakeside",
+   "decision_day": 58,
+   "delay_count": 0,
+   "facility": "Health Services \u2014 Lakeside \u2014 Clinic Shortage",
+   "score": 0.294,
+   "status": "denied",
+   "submitted_day": 55
+  },
+  {
+   "authority": "town_lakeside",
+   "decision_day": 58,
+   "delay_count": 0,
+   "facility": "Town Court \u2014 Lakeside \u2014 permit Charter",
+   "score": 0.251,
+   "status": "denied",
+   "submitted_day": 55
+  },
+  {
+   "authority": "town_ironbridge",
+   "decision_day": 66,
+   "delay_count": 2,
+   "facility": "Health Services \u2014 Ironbridge \u2014 Clinic Shortage",
+   "score": 0.46,
+   "status": "approved_with_conditions",
+   "submitted_day": 57
+  },
+  {
+   "authority": "town_ironbridge",
+   "decision_day": 66,
+   "delay_count": 2,
+   "facility": "Metal \u2014 Ironbridge \u2014 Skilled Demand Charter",
+   "score": 0.41,
+   "status": "approved_with_conditions",
+   "submitted_day": 57
+  },
+  {
+   "authority": "town_ironbridge",
+   "decision_day": 63,
+   "delay_count": 0,
+   "facility": "Ironbridge Workshop",
+   "score": 0.664,
+   "status": "approved_with_conditions",
+   "submitted_day": 60
+  },
+  {
+   "authority": "county_northfield",
+   "decision_day": 69,
+   "delay_count": 2,
+   "facility": "Northfield Inter-town Road",
+   "score": 0.464,
+   "status": "approved_with_conditions",
+   "submitted_day": 60
+  },
+  {
+   "authority": "state_central_province",
+   "decision_day": 63,
+   "delay_count": 0,
+   "facility": "Ironbridge-Lakeside Power Line",
+   "score": 0.679,
+   "status": "approved_with_conditions",
+   "submitted_day": 60
+  },
+  {
+   "authority": "country_valdris",
+   "decision_day": 63,
+   "delay_count": 0,
+   "facility": "Valdris National Grid Backbone",
+   "score": 0.77,
+   "status": "approved",
+   "submitted_day": 60
+  },
+  {
+   "authority": "town_lakeside",
+   "decision_day": 65,
+   "delay_count": 0,
+   "facility": "Entertainment \u2014 Lakeside \u2014 Leisure Shortage",
+   "score": 0.248,
+   "status": "denied",
+   "submitted_day": 62
+  },
+  {
+   "authority": "town_lakeside",
+   "decision_day": 66,
+   "delay_count": 0,
+   "facility": "Repair Services \u2014 Lakeside \u2014 Repair Shortage",
+   "score": 0.266,
+   "status": "denied",
+   "submitted_day": 63
+  },
+  {
+   "authority": "town_harrowfield",
+   "decision_day": 66,
+   "delay_count": 0,
+   "facility": "Professional Services \u2014 Harrowfield \u2014 Bookkeeping Shortage",
+   "score": 0.39,
+   "status": "denied",
+   "submitted_day": 63
+  },
+  {
+   "authority": "town_lakeside",
+   "decision_day": 67,
+   "delay_count": 0,
+   "facility": "Library \u2014 Lakeside \u2014 Reading Shortage",
+   "score": 0.224,
+   "status": "denied",
+   "submitted_day": 64
+  },
+  {
+   "authority": "town_lakeside",
+   "decision_day": 68,
+   "delay_count": 0,
+   "facility": "Labour \u2014 Lakeside \u2014 Shortage Charter",
+   "score": 0.169,
+   "status": "denied",
+   "submitted_day": 65
+  },
+  {
+   "authority": "town_harrowfield",
+   "decision_day": 68,
+   "delay_count": 0,
+   "facility": "Labour \u2014 Harrowfield \u2014 Shortage Charter",
+   "score": 0.303,
+   "status": "denied",
+   "submitted_day": 65
+  },
+  {
+   "authority": "town_lakeside",
+   "decision_day": 69,
+   "delay_count": 0,
+   "facility": "Professional Services \u2014 Lakeside \u2014 Bookkeeping Shortage",
+   "score": 0.244,
+   "status": "denied",
+   "submitted_day": 66
+  },
+  {
+   "authority": "town_ironbridge",
+   "decision_day": 75,
+   "delay_count": 2,
+   "facility": "Tools \u2014 Ironbridge \u2014 Skilled Demand Charter",
+   "score": 0.41,
+   "status": "approved_with_conditions",
+   "submitted_day": 66
+  },
+  {
+   "authority": "town_lakeside",
+   "decision_day": 71,
+   "delay_count": 0,
+   "facility": "Housing_Material \u2014 Lakeside \u2014 Skilled Demand Charter",
+   "score": 0.199,
+   "status": "denied",
+   "submitted_day": 68
+  },
+  {
+   "authority": "town_lakeside",
+   "decision_day": 77,
+   "delay_count": 0,
+   "facility": "Tools \u2014 Lakeside \u2014 Skilled Demand Charter",
+   "score": 0.191,
+   "status": "denied",
+   "submitted_day": 74
+  },
+  {
+   "authority": "town_ironbridge",
+   "decision_day": 78,
+   "delay_count": 0,
+   "facility": "Professional Services \u2014 Ironbridge \u2014 Bookkeeping Shortage",
+   "score": 0.383,
+   "status": "denied",
+   "submitted_day": 75
+  },
+  {
+   "authority": "town_lakeside",
+   "decision_day": 78,
+   "delay_count": 0,
+   "facility": "Lumber \u2014 Lakeside \u2014 Skilled Demand Charter",
+   "score": 0.183,
+   "status": "denied",
+   "submitted_day": 75
+  },
+  {
+   "authority": "state_central_province",
+   "decision_day": 87,
+   "delay_count": 2,
+   "facility": "State Court \u2014 Lakeside \u2014 Large Claims Charter",
+   "score": 0.531,
+   "status": "approved_with_conditions",
+   "submitted_day": 78
+  },
+  {
+   "authority": "town_lakeside",
+   "decision_day": 84,
+   "delay_count": 0,
+   "facility": "Credit \u2014 Lakeside \u2014 Capital Shortage Charter",
+   "score": 0.186,
+   "status": "denied",
+   "submitted_day": 81
+  },
+  {
+   "authority": "town_ironbridge",
+   "decision_day": 85,
+   "delay_count": 0,
+   "facility": "Cloth \u2014 Ironbridge \u2014 Skilled Demand Charter",
+   "score": 0.332,
+   "status": "denied",
+   "submitted_day": 82
+  },
+  {
+   "authority": "town_ironbridge",
+   "decision_day": 86,
+   "delay_count": 0,
+   "facility": "Professional Services \u2014 Ironbridge \u2014 Bookkeeping Shortage",
+   "score": 0.371,
+   "status": "denied",
+   "submitted_day": 83
+  },
+  {
+   "authority": "town_lakeside",
+   "decision_day": 93,
+   "delay_count": 0,
+   "facility": "Cloth \u2014 Lakeside \u2014 Skilled Demand Charter",
+   "score": 0.171,
+   "status": "denied",
+   "submitted_day": 90
+  },
+  {
+   "authority": "town_harrowfield",
+   "decision_day": 94,
+   "delay_count": 0,
+   "facility": "Credit \u2014 Harrowfield \u2014 Capital Shortage Charter",
+   "score": 0.24,
+   "status": "denied",
+   "submitted_day": 91
+  },
+  {
+   "authority": "town_ironbridge",
+   "decision_day": 94,
+   "delay_count": 0,
+   "facility": "Professional Services \u2014 Ironbridge \u2014 Bookkeeping Shortage",
+   "score": 0.361,
+   "status": "denied",
+   "submitted_day": 91
+  },
+  {
+   "authority": "town_harrowfield",
+   "decision_day": 100,
+   "delay_count": 0,
+   "facility": "Professional Services \u2014 Harrowfield \u2014 Bookkeeping Shortage",
+   "score": 0.257,
+   "status": "denied",
+   "submitted_day": 97
+  },
+  {
+   "authority": "town_harrowfield",
+   "decision_day": 101,
+   "delay_count": 0,
+   "facility": "Meals \u2014 Harrowfield \u2014 Meal Shortage",
+   "score": 0.224,
+   "status": "denied",
+   "submitted_day": 98
+  },
+  {
+   "authority": "town_ironbridge",
+   "decision_day": 108,
+   "delay_count": 2,
+   "facility": "Professional Services \u2014 Ironbridge \u2014 Bookkeeping Shortage",
+   "score": 0.527,
+   "status": "approved_with_conditions",
+   "submitted_day": 99
+  },
+  {
+   "authority": "town_harrowfield",
+   "decision_day": 102,
+   "delay_count": 0,
+   "facility": "Personal Care \u2014 Harrowfield \u2014 Care Shortage",
+   "score": 0.223,
+   "status": "denied",
+   "submitted_day": 99
+  },
+  {
+   "authority": "town_harrowfield",
+   "decision_day": 103,
+   "delay_count": 0,
+   "facility": "Labour \u2014 Harrowfield \u2014 Shortage Charter",
+   "score": 0.15,
+   "status": "denied",
+   "submitted_day": 100
+  },
+  {
+   "authority": "town_harrowfield",
+   "decision_day": 103,
+   "delay_count": 0,
+   "facility": "Health Services \u2014 Harrowfield \u2014 Clinic Shortage",
+   "score": 0.231,
+   "status": "denied",
+   "submitted_day": 100
+  },
+  {
+   "authority": "town_harrowfield",
+   "decision_day": 103,
+   "delay_count": 0,
+   "facility": "Town Court \u2014 Harrowfield \u2014 permit Charter",
+   "score": 0.206,
+   "status": "denied",
+   "submitted_day": 100
+  },
+  {
+   "authority": "town_harrowfield",
+   "decision_day": 104,
+   "delay_count": 0,
+   "facility": "Entertainment \u2014 Harrowfield \u2014 Leisure Shortage",
+   "score": 0.206,
+   "status": "denied",
+   "submitted_day": 101
+  },
+  {
+   "authority": "town_harrowfield",
+   "decision_day": 105,
+   "delay_count": 0,
+   "facility": "Repair Services \u2014 Harrowfield \u2014 Repair Shortage",
+   "score": 0.232,
+   "status": "denied",
+   "submitted_day": 102
+  },
+  {
+   "authority": "town_harrowfield",
+   "decision_day": 106,
+   "delay_count": 0,
+   "facility": "Library \u2014 Harrowfield \u2014 Reading Shortage",
+   "score": 0.2,
+   "status": "denied",
+   "submitted_day": 103
+  },
+  {
+   "authority": "town_harrowfield",
+   "decision_day": 108,
+   "delay_count": 0,
+   "facility": "Professional Services \u2014 Harrowfield \u2014 Bookkeeping Shortage",
+   "score": 0.239,
+   "status": "denied",
+   "submitted_day": 105
+  },
+  {
+   "authority": "town_harrowfield",
+   "decision_day": 109,
+   "delay_count": 0,
+   "facility": "Credit \u2014 Harrowfield \u2014 Capital Shortage Charter",
+   "score": 0.212,
+   "status": "denied",
+   "submitted_day": 106
+  },
+  {
+   "authority": "town_harrowfield",
+   "decision_day": 109,
+   "delay_count": 0,
+   "facility": "Meals \u2014 Harrowfield \u2014 Meal Shortage",
+   "score": 0.212,
+   "status": "denied",
+   "submitted_day": 106
+  },
+  {
+   "authority": "town_harrowfield",
+   "decision_day": 110,
+   "delay_count": 0,
+   "facility": "Personal Care \u2014 Harrowfield \u2014 Care Shortage",
+   "score": 0.219,
+   "status": "denied",
+   "submitted_day": 107
+  },
+  {
+   "authority": "town_harrowfield",
+   "decision_day": 111,
+   "delay_count": 0,
+   "facility": "Health Services \u2014 Harrowfield \u2014 Clinic Shortage",
+   "score": 0.231,
+   "status": "denied",
+   "submitted_day": 108
+  },
+  {
+   "authority": "town_harrowfield",
+   "decision_day": 111,
+   "delay_count": 0,
+   "facility": "Town Court \u2014 Harrowfield \u2014 permit Charter",
+   "score": 0.206,
+   "status": "denied",
+   "submitted_day": 108
+  },
+  {
+   "authority": "town_harrowfield",
+   "decision_day": 112,
+   "delay_count": 0,
+   "facility": "Entertainment \u2014 Harrowfield \u2014 Leisure Shortage",
+   "score": 0.206,
+   "status": "denied",
+   "submitted_day": 109
+  },
+  {
+   "authority": "town_harrowfield",
+   "decision_day": 113,
+   "delay_count": 0,
+   "facility": "Labour \u2014 Harrowfield \u2014 Shortage Charter",
+   "score": 0.15,
+   "status": "denied",
+   "submitted_day": 110
+  },
+  {
+   "authority": "town_harrowfield",
+   "decision_day": 113,
+   "delay_count": 0,
+   "facility": "Repair Services \u2014 Harrowfield \u2014 Repair Shortage",
+   "score": 0.232,
+   "status": "denied",
+   "submitted_day": 110
+  },
+  {
+   "authority": "town_harrowfield",
+   "decision_day": 114,
+   "delay_count": 0,
+   "facility": "Library \u2014 Harrowfield \u2014 Reading Shortage",
+   "score": 0.2,
+   "status": "denied",
+   "submitted_day": 111
+  },
+  {
+   "authority": "town_harrowfield",
+   "decision_day": 116,
+   "delay_count": 0,
+   "facility": "Professional Services \u2014 Harrowfield \u2014 Bookkeeping Shortage",
+   "score": 0.24,
+   "status": "denied",
+   "submitted_day": 113
+  },
+  {
+   "authority": "town_harrowfield",
+   "decision_day": 117,
+   "delay_count": 0,
+   "facility": "Meals \u2014 Harrowfield \u2014 Meal Shortage",
+   "score": 0.212,
+   "status": "denied",
+   "submitted_day": 114
+  },
+  {
+   "authority": "town_harrowfield",
+   "decision_day": 118,
+   "delay_count": 0,
+   "facility": "Personal Care \u2014 Harrowfield \u2014 Care Shortage",
+   "score": 0.219,
+   "status": "denied",
+   "submitted_day": 115
+  },
+  {
+   "authority": "town_harrowfield",
+   "decision_day": 119,
+   "delay_count": 0,
+   "facility": "Health Services \u2014 Harrowfield \u2014 Clinic Shortage",
+   "score": 0.231,
+   "status": "denied",
+   "submitted_day": 116
+  },
+  {
+   "authority": "town_harrowfield",
+   "decision_day": 119,
+   "delay_count": 0,
+   "facility": "Town Court \u2014 Harrowfield \u2014 permit Charter",
+   "score": 0.206,
+   "status": "denied",
+   "submitted_day": 116
+  },
+  {
+   "authority": "town_harrowfield",
+   "decision_day": 120,
+   "delay_count": 0,
+   "facility": "Entertainment \u2014 Harrowfield \u2014 Leisure Shortage",
+   "score": 0.206,
+   "status": "denied",
+   "submitted_day": 117
+  },
+  {
+   "authority": "town_harrowfield",
+   "decision_day": 121,
+   "delay_count": 0,
+   "facility": "Repair Services \u2014 Harrowfield \u2014 Repair Shortage",
+   "score": 0.234,
+   "status": "denied",
+   "submitted_day": 118
+  },
+  {
+   "authority": "town_harrowfield",
+   "decision_day": 122,
+   "delay_count": 0,
+   "facility": "Credit \u2014 Harrowfield \u2014 Capital Shortage Charter",
+   "score": 0.212,
+   "status": "denied",
+   "submitted_day": 119
+  },
+  {
+   "authority": "town_harrowfield",
+   "decision_day": 122,
+   "delay_count": 0,
+   "facility": "Library \u2014 Harrowfield \u2014 Reading Shortage",
+   "score": 0.2,
+   "status": "denied",
+   "submitted_day": 119
+  },
+  {
+   "authority": "town_harrowfield",
+   "decision_day": 123,
+   "delay_count": 0,
+   "facility": "Labour \u2014 Harrowfield \u2014 Shortage Charter",
+   "score": 0.15,
+   "status": "denied",
+   "submitted_day": 120
+  },
+  {
+   "authority": "town_harrowfield",
+   "decision_day": 124,
+   "delay_count": 0,
+   "facility": "Professional Services \u2014 Harrowfield \u2014 Bookkeeping Shortage",
+   "score": 0.242,
+   "status": "denied",
+   "submitted_day": 121
+  },
+  {
+   "authority": "town_harrowfield",
+   "decision_day": 125,
+   "delay_count": 0,
+   "facility": "Meals \u2014 Harrowfield \u2014 Meal Shortage",
+   "score": 0.212,
+   "status": "denied",
+   "submitted_day": 122
+  },
+  {
+   "authority": "town_harrowfield",
+   "decision_day": 126,
+   "delay_count": 0,
+   "facility": "Personal Care \u2014 Harrowfield \u2014 Care Shortage",
+   "score": 0.219,
+   "status": "denied",
+   "submitted_day": 123
+  },
+  {
+   "authority": "town_harrowfield",
+   "decision_day": 127,
+   "delay_count": 0,
+   "facility": "Health Services \u2014 Harrowfield \u2014 Clinic Shortage",
+   "score": 0.231,
+   "status": "denied",
+   "submitted_day": 124
+  },
+  {
+   "authority": "town_harrowfield",
+   "decision_day": 127,
+   "delay_count": 0,
+   "facility": "Town Court \u2014 Harrowfield \u2014 permit Charter",
+   "score": 0.206,
+   "status": "denied",
+   "submitted_day": 124
+  },
+  {
+   "authority": "town_harrowfield",
+   "decision_day": 128,
+   "delay_count": 0,
+   "facility": "Entertainment \u2014 Harrowfield \u2014 Leisure Shortage",
+   "score": 0.206,
+   "status": "denied",
+   "submitted_day": 125
+  },
+  {
+   "authority": "town_harrowfield",
+   "decision_day": 129,
+   "delay_count": 0,
+   "facility": "Repair Services \u2014 Harrowfield \u2014 Repair Shortage",
+   "score": 0.234,
+   "status": "denied",
+   "submitted_day": 126
+  },
+  {
+   "authority": "town_harrowfield",
+   "decision_day": 130,
+   "delay_count": 0,
+   "facility": "Library \u2014 Harrowfield \u2014 Reading Shortage",
+   "score": 0.2,
+   "status": "denied",
+   "submitted_day": 127
+  },
+  {
+   "authority": "town_lakeside",
+   "decision_day": 132,
+   "delay_count": 0,
+   "facility": "Meals \u2014 Lakeside \u2014 Meal Shortage",
+   "score": 0.188,
+   "status": "denied",
+   "submitted_day": 129
+  },
+  {
+   "authority": "town_harrowfield",
+   "decision_day": 132,
+   "delay_count": 0,
+   "facility": "Professional Services \u2014 Harrowfield \u2014 Bookkeeping Shortage",
+   "score": 0.244,
+   "status": "denied",
+   "submitted_day": 129
+  },
+  {
+   "authority": "town_harrowfield",
+   "decision_day": 133,
+   "delay_count": 0,
+   "facility": "Labour \u2014 Harrowfield \u2014 Shortage Charter",
+   "score": 0.15,
+   "status": "denied",
+   "submitted_day": 130
+  },
+  {
+   "authority": "town_lakeside",
+   "decision_day": 133,
+   "delay_count": 0,
+   "facility": "Personal Care \u2014 Lakeside \u2014 Care Shortage",
+   "score": 0.198,
+   "status": "denied",
+   "submitted_day": 130
+  },
+  {
+   "authority": "town_harrowfield",
+   "decision_day": 133,
+   "delay_count": 0,
+   "facility": "Meals \u2014 Harrowfield \u2014 Meal Shortage",
+   "score": 0.212,
+   "status": "denied",
+   "submitted_day": 130
+  },
+  {
+   "authority": "town_lakeside",
+   "decision_day": 133,
+   "delay_count": 0,
+   "facility": "Town Court \u2014 Lakeside \u2014 permit Charter",
+   "score": 0.175,
+   "status": "denied",
+   "submitted_day": 130
+  },
+  {
+   "authority": "town_lakeside",
+   "decision_day": 134,
+   "delay_count": 0,
+   "facility": "Health Services \u2014 Lakeside \u2014 Clinic Shortage",
+   "score": 0.214,
+   "status": "denied",
+   "submitted_day": 131
+  },
+  {
+   "authority": "town_harrowfield",
+   "decision_day": 134,
+   "delay_count": 0,
+   "facility": "Personal Care \u2014 Harrowfield \u2014 Care Shortage",
+   "score": 0.179,
+   "status": "denied",
+   "submitted_day": 131
+  },
+  {
+   "authority": "town_lakeside",
+   "decision_day": 135,
+   "delay_count": 0,
+   "facility": "Entertainment \u2014 Lakeside \u2014 Leisure Shortage",
+   "score": 0.18,
+   "status": "denied",
+   "submitted_day": 132
+  },
+  {
+   "authority": "town_harrowfield",
+   "decision_day": 135,
+   "delay_count": 0,
+   "facility": "Health Services \u2014 Harrowfield \u2014 Clinic Shortage",
+   "score": 0.191,
+   "status": "denied",
+   "submitted_day": 132
+  },
+  {
+   "authority": "town_harrowfield",
+   "decision_day": 135,
+   "delay_count": 0,
+   "facility": "Town Court \u2014 Harrowfield \u2014 permit Charter",
+   "score": 0.166,
+   "status": "denied",
+   "submitted_day": 132
+  },
+  {
+   "authority": "town_lakeside",
+   "decision_day": 136,
+   "delay_count": 0,
+   "facility": "Professional Services \u2014 Lakeside \u2014 Bookkeeping Shortage",
+   "score": 0.223,
+   "status": "denied",
+   "submitted_day": 133
+  },
+  {
+   "authority": "town_harrowfield",
+   "decision_day": 136,
+   "delay_count": 0,
+   "facility": "Entertainment \u2014 Harrowfield \u2014 Leisure Shortage",
+   "score": 0.166,
+   "status": "denied",
+   "submitted_day": 133
+  },
+  {
+   "authority": "town_lakeside",
+   "decision_day": 137,
+   "delay_count": 0,
+   "facility": "Labour \u2014 Lakeside \u2014 Shortage Charter",
+   "score": 0.124,
+   "status": "denied",
+   "submitted_day": 134
+  },
+  {
+   "authority": "town_lakeside",
+   "decision_day": 137,
+   "delay_count": 0,
+   "facility": "Repair Services \u2014 Lakeside \u2014 Repair Shortage",
+   "score": 0.215,
+   "status": "denied",
+   "submitted_day": 134
+  },
+  {
+   "authority": "town_harrowfield",
+   "decision_day": 137,
+   "delay_count": 0,
+   "facility": "Repair Services \u2014 Harrowfield \u2014 Repair Shortage",
+   "score": 0.194,
+   "status": "denied",
+   "submitted_day": 134
+  },
+  {
+   "authority": "town_lakeside",
+   "decision_day": 138,
+   "delay_count": 0,
+   "facility": "Library \u2014 Lakeside \u2014 Reading Shortage",
+   "score": 0.171,
+   "status": "denied",
+   "submitted_day": 135
+  },
+  {
+   "authority": "town_harrowfield",
+   "decision_day": 138,
+   "delay_count": 0,
+   "facility": "Library \u2014 Harrowfield \u2014 Reading Shortage",
+   "score": 0.16,
+   "status": "denied",
+   "submitted_day": 135
+  },
+  {
+   "authority": "town_lakeside",
+   "decision_day": 140,
+   "delay_count": 0,
+   "facility": "Meals \u2014 Lakeside \u2014 Meal Shortage",
+   "score": 0.188,
+   "status": "denied",
+   "submitted_day": 137
+  },
+  {
+   "authority": "town_harrowfield",
+   "decision_day": 140,
+   "delay_count": 0,
+   "facility": "Professional Services \u2014 Harrowfield \u2014 Bookkeeping Shortage",
+   "score": 0.204,
+   "status": "denied",
+   "submitted_day": 137
+  },
+  {
+   "authority": "town_lakeside",
+   "decision_day": 141,
+   "delay_count": 0,
+   "facility": "Personal Care \u2014 Lakeside \u2014 Care Shortage",
+   "score": 0.186,
+   "status": "denied",
+   "submitted_day": 138
+  },
+  {
+   "authority": "town_harrowfield",
+   "decision_day": 141,
+   "delay_count": 0,
+   "facility": "Meals \u2014 Harrowfield \u2014 Meal Shortage",
+   "score": 0.172,
+   "status": "denied",
+   "submitted_day": 138
+  },
+  {
+   "authority": "town_lakeside",
+   "decision_day": 141,
+   "delay_count": 0,
+   "facility": "Town Court \u2014 Lakeside \u2014 permit Charter",
+   "score": 0.162,
+   "status": "denied",
+   "submitted_day": 138
+  },
+  {
+   "authority": "town_lakeside",
+   "decision_day": 142,
+   "delay_count": 0,
+   "facility": "Health Services \u2014 Lakeside \u2014 Clinic Shortage",
+   "score": 0.201,
+   "status": "denied",
+   "submitted_day": 139
+  },
+  {
+   "authority": "town_harrowfield",
+   "decision_day": 142,
+   "delay_count": 0,
+   "facility": "Personal Care \u2014 Harrowfield \u2014 Care Shortage",
+   "score": 0.179,
+   "status": "denied",
+   "submitted_day": 139
+  },
+  {
+   "authority": "town_harrowfield",
+   "decision_day": 143,
+   "delay_count": 0,
+   "facility": "Labour \u2014 Harrowfield \u2014 Shortage Charter",
+   "score": 0.11,
+   "status": "denied",
+   "submitted_day": 140
+  },
+  {
+   "authority": "town_lakeside",
+   "decision_day": 143,
+   "delay_count": 0,
+   "facility": "Entertainment \u2014 Lakeside \u2014 Leisure Shortage",
+   "score": 0.168,
+   "status": "denied",
+   "submitted_day": 140
+  },
+  {
+   "authority": "town_harrowfield",
+   "decision_day": 143,
+   "delay_count": 0,
+   "facility": "Health Services \u2014 Harrowfield \u2014 Clinic Shortage",
+   "score": 0.191,
+   "status": "denied",
+   "submitted_day": 140
+  },
+  {
+   "authority": "town_harrowfield",
+   "decision_day": 143,
+   "delay_count": 0,
+   "facility": "Town Court \u2014 Harrowfield \u2014 permit Charter",
+   "score": 0.166,
+   "status": "denied",
+   "submitted_day": 140
+  },
+  {
+   "authority": "town_lakeside",
+   "decision_day": 144,
+   "delay_count": 0,
+   "facility": "Professional Services \u2014 Lakeside \u2014 Bookkeeping Shortage",
+   "score": 0.211,
+   "status": "denied",
+   "submitted_day": 141
+  },
+  {
+   "authority": "town_harrowfield",
+   "decision_day": 144,
+   "delay_count": 0,
+   "facility": "Entertainment \u2014 Harrowfield \u2014 Leisure Shortage",
+   "score": 0.166,
+   "status": "denied",
+   "submitted_day": 141
+  },
+  {
+   "authority": "town_lakeside",
+   "decision_day": 145,
+   "delay_count": 0,
+   "facility": "Repair Services \u2014 Lakeside \u2014 Repair Shortage",
+   "score": 0.203,
+   "status": "denied",
+   "submitted_day": 142
+  },
+  {
+   "authority": "town_harrowfield",
+   "decision_day": 145,
+   "delay_count": 0,
+   "facility": "Repair Services \u2014 Harrowfield \u2014 Repair Shortage",
+   "score": 0.194,
+   "status": "denied",
+   "submitted_day": 142
+  },
+  {
+   "authority": "town_lakeside",
+   "decision_day": 146,
+   "delay_count": 0,
+   "facility": "Library \u2014 Lakeside \u2014 Reading Shortage",
+   "score": 0.159,
+   "status": "denied",
+   "submitted_day": 143
+  },
+  {
+   "authority": "town_harrowfield",
+   "decision_day": 146,
+   "delay_count": 0,
+   "facility": "Library \u2014 Harrowfield \u2014 Reading Shortage",
+   "score": 0.16,
+   "status": "denied",
+   "submitted_day": 143
+  },
+  {
+   "authority": "town_lakeside",
+   "decision_day": 147,
+   "delay_count": 0,
+   "facility": "Labour \u2014 Lakeside \u2014 Shortage Charter",
+   "score": 0.112,
+   "status": "denied",
+   "submitted_day": 144
+  },
+  {
+   "authority": "town_lakeside",
+   "decision_day": 148,
+   "delay_count": 0,
+   "facility": "Meals \u2014 Lakeside \u2014 Meal Shortage",
+   "score": 0.176,
+   "status": "denied",
+   "submitted_day": 145
+  },
+  {
+   "authority": "town_harrowfield",
+   "decision_day": 148,
+   "delay_count": 0,
+   "facility": "Professional Services \u2014 Harrowfield \u2014 Bookkeeping Shortage",
+   "score": 0.204,
+   "status": "denied",
+   "submitted_day": 145
+  },
+  {
+   "authority": "town_lakeside",
+   "decision_day": 149,
+   "delay_count": 0,
+   "facility": "Personal Care \u2014 Lakeside \u2014 Care Shortage",
+   "score": 0.186,
+   "status": "denied",
+   "submitted_day": 146
+  },
+  {
+   "authority": "town_harrowfield",
+   "decision_day": 149,
+   "delay_count": 0,
+   "facility": "Meals \u2014 Harrowfield \u2014 Meal Shortage",
+   "score": 0.172,
+   "status": "denied",
+   "submitted_day": 146
+  },
+  {
+   "authority": "town_lakeside",
+   "decision_day": 149,
+   "delay_count": 0,
+   "facility": "Town Court \u2014 Lakeside \u2014 permit Charter",
+   "score": 0.162,
+   "status": "denied",
+   "submitted_day": 146
+  },
+  {
+   "authority": "town_lakeside",
+   "decision_day": 150,
+   "delay_count": 0,
+   "facility": "Health Services \u2014 Lakeside \u2014 Clinic Shortage",
+   "score": 0.201,
+   "status": "denied",
+   "submitted_day": 147
+  },
+  {
+   "authority": "town_harrowfield",
+   "decision_day": 150,
+   "delay_count": 0,
+   "facility": "Personal Care \u2014 Harrowfield \u2014 Care Shortage",
+   "score": 0.179,
+   "status": "denied",
+   "submitted_day": 147
+  },
+  {
+   "authority": "town_lakeside",
+   "decision_day": 151,
+   "delay_count": 0,
+   "facility": "Entertainment \u2014 Lakeside \u2014 Leisure Shortage",
+   "score": 0.168,
+   "status": "denied",
+   "submitted_day": 148
+  },
+  {
+   "authority": "town_harrowfield",
+   "decision_day": 151,
+   "delay_count": 0,
+   "facility": "Health Services \u2014 Harrowfield \u2014 Clinic Shortage",
+   "score": 0.191,
+   "status": "denied",
+   "submitted_day": 148
+  },
+  {
+   "authority": "town_harrowfield",
+   "decision_day": 151,
+   "delay_count": 0,
+   "facility": "Town Court \u2014 Harrowfield \u2014 permit Charter",
+   "score": 0.166,
+   "status": "denied",
+   "submitted_day": 148
+  },
+  {
+   "authority": "town_lakeside",
+   "decision_day": 152,
+   "delay_count": 0,
+   "facility": "Professional Services \u2014 Lakeside \u2014 Bookkeeping Shortage",
+   "score": 0.211,
+   "status": "denied",
+   "submitted_day": 149
+  },
+  {
+   "authority": "town_harrowfield",
+   "decision_day": 152,
+   "delay_count": 0,
+   "facility": "Entertainment \u2014 Harrowfield \u2014 Leisure Shortage",
+   "score": 0.166,
+   "status": "denied",
+   "submitted_day": 149
+  },
+  {
+   "authority": "town_harrowfield",
+   "decision_day": 153,
+   "delay_count": 0,
+   "facility": "Labour \u2014 Harrowfield \u2014 Shortage Charter",
+   "score": 0.11,
+   "status": "denied",
+   "submitted_day": 150
+  },
+  {
+   "authority": "town_lakeside",
+   "decision_day": 153,
+   "delay_count": 0,
+   "facility": "Repair Services \u2014 Lakeside \u2014 Repair Shortage",
+   "score": 0.203,
+   "status": "denied",
+   "submitted_day": 150
+  },
+  {
+   "authority": "town_harrowfield",
+   "decision_day": 153,
+   "delay_count": 0,
+   "facility": "Repair Services \u2014 Harrowfield \u2014 Repair Shortage",
+   "score": 0.194,
+   "status": "denied",
+   "submitted_day": 150
+  },
+  {
+   "authority": "town_lakeside",
+   "decision_day": 154,
+   "delay_count": 0,
+   "facility": "Library \u2014 Lakeside \u2014 Reading Shortage",
+   "score": 0.159,
+   "status": "denied",
+   "submitted_day": 151
+  },
+  {
+   "authority": "town_harrowfield",
+   "decision_day": 154,
+   "delay_count": 0,
+   "facility": "Library \u2014 Harrowfield \u2014 Reading Shortage",
+   "score": 0.16,
+   "status": "denied",
+   "submitted_day": 151
+  },
+  {
+   "authority": "town_lakeside",
+   "decision_day": 156,
+   "delay_count": 0,
+   "facility": "Meals \u2014 Lakeside \u2014 Meal Shortage",
+   "score": 0.176,
+   "status": "denied",
+   "submitted_day": 153
+  },
+  {
+   "authority": "town_harrowfield",
+   "decision_day": 156,
+   "delay_count": 0,
+   "facility": "Professional Services \u2014 Harrowfield \u2014 Bookkeeping Shortage",
+   "score": 0.204,
+   "status": "denied",
+   "submitted_day": 153
+  },
+  {
+   "authority": "town_lakeside",
+   "decision_day": 157,
+   "delay_count": 0,
+   "facility": "Labour \u2014 Lakeside \u2014 Shortage Charter",
+   "score": 0.112,
+   "status": "denied",
+   "submitted_day": 154
+  },
+  {
+   "authority": "town_lakeside",
+   "decision_day": 157,
+   "delay_count": 0,
+   "facility": "Personal Care \u2014 Lakeside \u2014 Care Shortage",
+   "score": 0.186,
+   "status": "denied",
+   "submitted_day": 154
+  },
+  {
+   "authority": "town_harrowfield",
+   "decision_day": 157,
+   "delay_count": 0,
+   "facility": "Meals \u2014 Harrowfield \u2014 Meal Shortage",
+   "score": 0.172,
+   "status": "denied",
+   "submitted_day": 154
+  },
+  {
+   "authority": "town_lakeside",
+   "decision_day": 157,
+   "delay_count": 0,
+   "facility": "Town Court \u2014 Lakeside \u2014 permit Charter",
+   "score": 0.162,
+   "status": "denied",
+   "submitted_day": 154
+  },
+  {
+   "authority": "town_lakeside",
+   "decision_day": 158,
+   "delay_count": 0,
+   "facility": "Health Services \u2014 Lakeside \u2014 Clinic Shortage",
+   "score": 0.201,
+   "status": "denied",
+   "submitted_day": 155
+  },
+  {
+   "authority": "town_harrowfield",
+   "decision_day": 158,
+   "delay_count": 0,
+   "facility": "Personal Care \u2014 Harrowfield \u2014 Care Shortage",
+   "score": 0.179,
+   "status": "denied",
+   "submitted_day": 155
+  },
+  {
+   "authority": "town_lakeside",
+   "decision_day": 159,
+   "delay_count": 0,
+   "facility": "Entertainment \u2014 Lakeside \u2014 Leisure Shortage",
+   "score": 0.166,
+   "status": "denied",
+   "submitted_day": 156
+  },
+  {
+   "authority": "town_harrowfield",
+   "decision_day": 159,
+   "delay_count": 0,
+   "facility": "Health Services \u2014 Harrowfield \u2014 Clinic Shortage",
+   "score": 0.191,
+   "status": "denied",
+   "submitted_day": 156
+  },
+  {
+   "authority": "town_harrowfield",
+   "decision_day": 159,
+   "delay_count": 0,
+   "facility": "Town Court \u2014 Harrowfield \u2014 permit Charter",
+   "score": 0.166,
+   "status": "denied",
+   "submitted_day": 156
+  },
+  {
+   "authority": "town_lakeside",
+   "decision_day": 160,
+   "delay_count": 0,
+   "facility": "Professional Services \u2014 Lakeside \u2014 Bookkeeping Shortage",
+   "score": 0.211,
+   "status": "denied",
+   "submitted_day": 157
+  },
+  {
+   "authority": "town_harrowfield",
+   "decision_day": 160,
+   "delay_count": 0,
+   "facility": "Entertainment \u2014 Harrowfield \u2014 Leisure Shortage",
+   "score": 0.166,
+   "status": "denied",
+   "submitted_day": 157
+  },
+  {
+   "authority": "town_lakeside",
+   "decision_day": 161,
+   "delay_count": 0,
+   "facility": "Repair Services \u2014 Lakeside \u2014 Repair Shortage",
+   "score": 0.203,
+   "status": "denied",
+   "submitted_day": 158
+  },
+  {
+   "authority": "town_harrowfield",
+   "decision_day": 161,
+   "delay_count": 0,
+   "facility": "Repair Services \u2014 Harrowfield \u2014 Repair Shortage",
+   "score": 0.194,
+   "status": "denied",
+   "submitted_day": 158
+  },
+  {
+   "authority": "town_lakeside",
+   "decision_day": 162,
+   "delay_count": 0,
+   "facility": "Library \u2014 Lakeside \u2014 Reading Shortage",
+   "score": 0.159,
+   "status": "denied",
+   "submitted_day": 159
+  },
+  {
+   "authority": "town_harrowfield",
+   "decision_day": 162,
+   "delay_count": 0,
+   "facility": "Library \u2014 Harrowfield \u2014 Reading Shortage",
+   "score": 0.16,
+   "status": "denied",
+   "submitted_day": 159
+  },
+  {
+   "authority": "town_harrowfield",
+   "decision_day": 163,
+   "delay_count": 0,
+   "facility": "Labour \u2014 Harrowfield \u2014 Shortage Charter",
+   "score": 0.11,
+   "status": "denied",
+   "submitted_day": 160
+  },
+  {
+   "authority": "town_lakeside",
+   "decision_day": 164,
+   "delay_count": 0,
+   "facility": "Meals \u2014 Lakeside \u2014 Meal Shortage",
+   "score": 0.176,
+   "status": "denied",
+   "submitted_day": 161
+  },
+  {
+   "authority": "town_harrowfield",
+   "decision_day": 164,
+   "delay_count": 0,
+   "facility": "Professional Services \u2014 Harrowfield \u2014 Bookkeeping Shortage",
+   "score": 0.204,
+   "status": "denied",
+   "submitted_day": 161
+  },
+  {
+   "authority": "town_lakeside",
+   "decision_day": 165,
+   "delay_count": 0,
+   "facility": "Personal Care \u2014 Lakeside \u2014 Care Shortage",
+   "score": 0.186,
+   "status": "denied",
+   "submitted_day": 162
+  },
+  {
+   "authority": "town_harrowfield",
+   "decision_day": 165,
+   "delay_count": 0,
+   "facility": "Meals \u2014 Harrowfield \u2014 Meal Shortage",
+   "score": 0.172,
+   "status": "denied",
+   "submitted_day": 162
+  },
+  {
+   "authority": "town_lakeside",
+   "decision_day": 165,
+   "delay_count": 0,
+   "facility": "Town Court \u2014 Lakeside \u2014 permit Charter",
+   "score": 0.162,
+   "status": "denied",
+   "submitted_day": 162
+  },
+  {
+   "authority": "town_lakeside",
+   "decision_day": 166,
+   "delay_count": 0,
+   "facility": "Health Services \u2014 Lakeside \u2014 Clinic Shortage",
+   "score": 0.201,
+   "status": "denied",
+   "submitted_day": 163
+  },
+  {
+   "authority": "town_harrowfield",
+   "decision_day": 166,
+   "delay_count": 0,
+   "facility": "Personal Care \u2014 Harrowfield \u2014 Care Shortage",
+   "score": 0.178,
+   "status": "denied",
+   "submitted_day": 163
+  },
+  {
+   "authority": "town_lakeside",
+   "decision_day": 167,
+   "delay_count": 0,
+   "facility": "Labour \u2014 Lakeside \u2014 Shortage Charter",
+   "score": 0.112,
+   "status": "denied",
+   "submitted_day": 164
+  },
+  {
+   "authority": "town_lakeside",
+   "decision_day": 167,
+   "delay_count": 0,
+   "facility": "Entertainment \u2014 Lakeside \u2014 Leisure Shortage",
+   "score": 0.166,
+   "status": "denied",
+   "submitted_day": 164
+  },
+  {
+   "authority": "town_harrowfield",
+   "decision_day": 167,
+   "delay_count": 0,
+   "facility": "Health Services \u2014 Harrowfield \u2014 Clinic Shortage",
+   "score": 0.19,
+   "status": "denied",
+   "submitted_day": 164
+  },
+  {
+   "authority": "town_harrowfield",
+   "decision_day": 167,
+   "delay_count": 0,
+   "facility": "Town Court \u2014 Harrowfield \u2014 permit Charter",
+   "score": 0.165,
+   "status": "denied",
+   "submitted_day": 164
+  },
+  {
+   "authority": "town_lakeside",
+   "decision_day": 168,
+   "delay_count": 0,
+   "facility": "Professional Services \u2014 Lakeside \u2014 Bookkeeping Shortage",
+   "score": 0.364,
+   "status": "denied",
+   "submitted_day": 165
+  },
+  {
+   "authority": "town_harrowfield",
+   "decision_day": 168,
+   "delay_count": 0,
+   "facility": "Entertainment \u2014 Harrowfield \u2014 Leisure Shortage",
+   "score": 0.165,
+   "status": "denied",
+   "submitted_day": 165
+  },
+  {
+   "authority": "town_lakeside",
+   "decision_day": 169,
+   "delay_count": 0,
+   "facility": "Repair Services \u2014 Lakeside \u2014 Repair Shortage",
+   "score": 0.356,
+   "status": "denied",
+   "submitted_day": 166
+  },
+  {
+   "authority": "town_harrowfield",
+   "decision_day": 169,
+   "delay_count": 0,
+   "facility": "Repair Services \u2014 Harrowfield \u2014 Repair Shortage",
+   "score": 0.181,
+   "status": "denied",
+   "submitted_day": 166
+  },
+  {
+   "authority": "town_lakeside",
+   "decision_day": 170,
+   "delay_count": 0,
+   "facility": "Library \u2014 Lakeside \u2014 Reading Shortage",
+   "score": 0.312,
+   "status": "denied",
+   "submitted_day": 167
+  },
+  {
+   "authority": "town_harrowfield",
+   "decision_day": 170,
+   "delay_count": 0,
+   "facility": "Library \u2014 Harrowfield \u2014 Reading Shortage",
+   "score": 0.135,
+   "status": "denied",
+   "submitted_day": 167
+  },
+  {
+   "authority": "town_lakeside",
+   "decision_day": 172,
+   "delay_count": 0,
+   "facility": "Meals \u2014 Lakeside \u2014 Meal Shortage",
+   "score": 0.328,
+   "status": "denied",
+   "submitted_day": 169
+  },
+  {
+   "authority": "town_harrowfield",
+   "decision_day": 172,
+   "delay_count": 0,
+   "facility": "Professional Services \u2014 Harrowfield \u2014 Bookkeeping Shortage",
+   "score": 0.179,
+   "status": "denied",
+   "submitted_day": 169
+  },
+  {
+   "authority": "town_harrowfield",
+   "decision_day": 173,
+   "delay_count": 0,
+   "facility": "Labour \u2014 Harrowfield \u2014 Shortage Charter",
+   "score": 0.073,
+   "status": "denied",
+   "submitted_day": 170
+  },
+  {
+   "authority": "town_lakeside",
+   "decision_day": 173,
+   "delay_count": 0,
+   "facility": "Personal Care \u2014 Lakeside \u2014 Care Shortage",
+   "score": 0.338,
+   "status": "denied",
+   "submitted_day": 170
+  },
+  {
+   "authority": "town_harrowfield",
+   "decision_day": 173,
+   "delay_count": 0,
+   "facility": "Meals \u2014 Harrowfield \u2014 Meal Shortage",
+   "score": 0.136,
+   "status": "denied",
+   "submitted_day": 170
+  },
+  {
+   "authority": "town_lakeside",
+   "decision_day": 173,
+   "delay_count": 0,
+   "facility": "Town Court \u2014 Lakeside \u2014 permit Charter",
+   "score": 0.315,
+   "status": "denied",
+   "submitted_day": 170
+  },
+  {
+   "authority": "town_lakeside",
+   "decision_day": 174,
+   "delay_count": 0,
+   "facility": "Health Services \u2014 Lakeside \u2014 Clinic Shortage",
+   "score": 0.354,
+   "status": "denied",
+   "submitted_day": 171
+  },
+  {
+   "authority": "town_harrowfield",
+   "decision_day": 174,
+   "delay_count": 0,
+   "facility": "Personal Care \u2014 Harrowfield \u2014 Care Shortage",
+   "score": 0.142,
+   "status": "denied",
+   "submitted_day": 171
+  },
+  {
+   "authority": "town_lakeside",
+   "decision_day": 175,
+   "delay_count": 0,
+   "facility": "Entertainment \u2014 Lakeside \u2014 Leisure Shortage",
+   "score": 0.319,
+   "status": "denied",
+   "submitted_day": 172
+  },
+  {
+   "authority": "town_harrowfield",
+   "decision_day": 175,
+   "delay_count": 0,
+   "facility": "Health Services \u2014 Harrowfield \u2014 Clinic Shortage",
+   "score": 0.154,
+   "status": "denied",
+   "submitted_day": 172
+  },
+  {
+   "authority": "town_harrowfield",
+   "decision_day": 175,
+   "delay_count": 0,
+   "facility": "Town Court \u2014 Harrowfield \u2014 permit Charter",
+   "score": 0.129,
+   "status": "denied",
+   "submitted_day": 172
+  },
+  {
+   "authority": "town_lakeside",
+   "decision_day": 176,
+   "delay_count": 0,
+   "facility": "Professional Services \u2014 Lakeside \u2014 Bookkeeping Shortage",
+   "score": 0.364,
+   "status": "denied",
+   "submitted_day": 173
+  },
+  {
+   "authority": "town_harrowfield",
+   "decision_day": 176,
+   "delay_count": 0,
+   "facility": "Entertainment \u2014 Harrowfield \u2014 Leisure Shortage",
+   "score": 0.129,
+   "status": "denied",
+   "submitted_day": 173
+  },
+  {
+   "authority": "town_lakeside",
+   "decision_day": 177,
+   "delay_count": 0,
+   "facility": "Labour \u2014 Lakeside \u2014 Shortage Charter",
+   "score": 0.265,
+   "status": "denied",
+   "submitted_day": 174
+  },
+  {
+   "authority": "town_lakeside",
+   "decision_day": 177,
+   "delay_count": 0,
+   "facility": "Repair Services \u2014 Lakeside \u2014 Repair Shortage",
+   "score": 0.356,
+   "status": "denied",
+   "submitted_day": 174
+  },
+  {
+   "authority": "town_harrowfield",
+   "decision_day": 177,
+   "delay_count": 0,
+   "facility": "Repair Services \u2014 Harrowfield \u2014 Repair Shortage",
+   "score": 0.145,
+   "status": "denied",
+   "submitted_day": 174
+  },
+  {
+   "authority": "town_lakeside",
+   "decision_day": 178,
+   "delay_count": 0,
+   "facility": "Library \u2014 Lakeside \u2014 Reading Shortage",
+   "score": 0.312,
+   "status": "denied",
+   "submitted_day": 175
+  },
+  {
+   "authority": "town_harrowfield",
+   "decision_day": 178,
+   "delay_count": 0,
+   "facility": "Library \u2014 Harrowfield \u2014 Reading Shortage",
+   "score": 0.111,
+   "status": "denied",
+   "submitted_day": 175
+  },
+  {
+   "authority": "town_lakeside",
+   "decision_day": 180,
+   "delay_count": 0,
+   "facility": "Meals \u2014 Lakeside \u2014 Meal Shortage",
+   "score": 0.328,
+   "status": "denied",
+   "submitted_day": 177
+  },
+  {
+   "authority": "town_harrowfield",
+   "decision_day": 180,
+   "delay_count": 0,
+   "facility": "Professional Services \u2014 Harrowfield \u2014 Bookkeeping Shortage",
+   "score": 0.123,
+   "status": "denied",
+   "submitted_day": 177
+  },
+  {
+   "authority": "town_lakeside",
+   "decision_day": 181,
+   "delay_count": 0,
+   "facility": "Personal Care \u2014 Lakeside \u2014 Care Shortage",
+   "score": 0.0,
+   "status": "pending",
+   "submitted_day": 178
+  },
+  {
+   "authority": "town_harrowfield",
+   "decision_day": 181,
+   "delay_count": 0,
+   "facility": "Meals \u2014 Harrowfield \u2014 Meal Shortage",
+   "score": 0.0,
+   "status": "pending",
+   "submitted_day": 178
+  },
+  {
+   "authority": "town_lakeside",
+   "decision_day": 181,
+   "delay_count": 0,
+   "facility": "Town Court \u2014 Lakeside \u2014 permit Charter",
+   "score": 0.0,
+   "status": "pending",
+   "submitted_day": 178
+  },
+  {
+   "authority": "town_lakeside",
+   "decision_day": 182,
+   "delay_count": 0,
+   "facility": "Health Services \u2014 Lakeside \u2014 Clinic Shortage",
+   "score": 0.0,
+   "status": "pending",
+   "submitted_day": 179
+  },
+  {
+   "authority": "town_harrowfield",
+   "decision_day": 182,
+   "delay_count": 0,
+   "facility": "Personal Care \u2014 Harrowfield \u2014 Care Shortage",
+   "score": 0.0,
+   "status": "pending",
+   "submitted_day": 179
+  },
+  {
+   "authority": "town_harrowfield",
+   "decision_day": 183,
+   "delay_count": 0,
+   "facility": "Labour \u2014 Harrowfield \u2014 Shortage Charter",
+   "score": 0.0,
+   "status": "pending",
+   "submitted_day": 180
+  },
+  {
+   "authority": "town_lakeside",
+   "decision_day": 183,
+   "delay_count": 0,
+   "facility": "Entertainment \u2014 Lakeside \u2014 Leisure Shortage",
+   "score": 0.0,
+   "status": "pending",
+   "submitted_day": 180
+  },
+  {
+   "authority": "town_harrowfield",
+   "decision_day": 183,
+   "delay_count": 0,
+   "facility": "Health Services \u2014 Harrowfield \u2014 Clinic Shortage",
+   "score": 0.0,
+   "status": "pending",
+   "submitted_day": 180
+  },
+  {
+   "authority": "town_harrowfield",
+   "decision_day": 183,
+   "delay_count": 0,
+   "facility": "Town Court \u2014 Harrowfield \u2014 permit Charter",
+   "score": 0.0,
+   "status": "pending",
+   "submitted_day": 180
+  }
+ ],
+ "settlements_operating": 3.0,
+ "settlements_population": 4469.153049183612,
+ "snapshots": {
+  "15": {
+   "bargaining_log_tail": [],
+   "packages": [],
+   "policies": {
+    "country_valdris": {
+     "base_tax_rate": 0.05,
+     "safety_standard_floor": 0.1,
+     "subsidy_threshold": 0.65,
+     "tariff_schedule": 0.0
+    },
+    "county_northfield": {
+     "road_policy": 1.0,
+     "sheriff_policy": 1.0
+    },
+    "county_southport": {
+     "road_policy": 1.0,
+     "sheriff_policy": 1.0
+    },
+    "state_central_province": {
+     "building_code": 0.1,
+     "env_standard": 0.25
+    },
+    "town_harrowfield": {
+     "local_fee": 0.01
+    },
+    "town_ironbridge": {
+     "local_fee": 0.01
+    },
+    "town_lakeside": {
+     "local_fee": 0.01
+    }
+   },
+   "policy_changes": [
+    {
+     "day": 4,
+     "effect": "later high-risk routed permit scores move with state environmental standard for all permits in Central Province",
+     "new": 0.25,
+     "old": 0.1,
+     "package_id": null,
+     "policy": "state env_standard",
+     "reference_score_after": 0.472,
+     "reference_score_before": 0.499,
+     "trigger": "Green Accord influence 0.22 >= 0.2"
+    }
+   ],
+   "queued_permits": [
+    {
+     "authority": "town_ironbridge",
+     "decision_day": 17,
+     "delay_count": 2,
+     "facility": "Labour \u2014 Ironbridge \u2014 Shortage Charter",
+     "status": "delayed"
+    },
+    {
+     "authority": "town_ironbridge",
+     "decision_day": 18,
+     "delay_count": 0,
+     "facility": "Ironbridge Workshop",
+     "status": "pending"
+    },
+    {
+     "authority": "county_northfield",
+     "decision_day": 18,
+     "delay_count": 0,
+     "facility": "Northfield Inter-town Road",
+     "status": "pending"
+    },
+    {
+     "authority": "state_central_province",
+     "decision_day": 18,
+     "delay_count": 0,
+     "facility": "Ironbridge-Lakeside Power Line",
+     "status": "pending"
+    },
+    {
+     "authority": "country_valdris",
+     "decision_day": 18,
+     "delay_count": 0,
+     "facility": "Valdris National Grid Backbone",
+     "status": "pending"
+    },
+    {
+     "authority": "town_ironbridge",
+     "decision_day": 18,
+     "delay_count": 0,
+     "facility": "Meals \u2014 Ironbridge \u2014 Meal Shortage",
+     "status": "pending"
+    }
+   ],
+   "register": {
+    "country_valdris": {
+     "backlog_days_over": 0,
+     "daily_capacity": 2.0,
+     "level": "country",
+     "name": "Government of Valdris",
+     "next_round_day": 30,
+     "queue_cost": 0.0,
+     "queue_enqueued": 2,
+     "queue_executed": 1,
+     "queue_items": 1,
+     "staff": 2.0,
+     "staff_target": 2.0,
+     "stagnated": false,
+     "stagnation_count": 0,
+     "treasury": 115758.0,
+     "wages_total": 40.65
+    },
+    "county_northfield": {
+     "backlog_days_over": 0,
+     "daily_capacity": 2.0,
+     "level": "county",
+     "name": "Northfield County",
+     "next_round_day": 32,
+     "queue_cost": 0.0,
+     "queue_enqueued": 2,
+     "queue_executed": 1,
+     "queue_items": 1,
+     "staff": 2.0,
+     "staff_target": 2.0,
+     "stagnated": false,
+     "stagnation_count": 0,
+     "treasury": 14785.85,
+     "wages_total": 40.65
+    },
+    "county_southport": {
+     "backlog_days_over": 0,
+     "daily_capacity": 2.0,
+     "level": "county",
+     "name": "Southport County",
+     "next_round_day": 33,
+     "queue_cost": 0.0,
+     "queue_enqueued": 0,
+     "queue_executed": 0,
+     "queue_items": 0,
+     "staff": 2.0,
+     "staff_target": 2.0,
+     "stagnated": false,
+     "stagnation_count": 0,
+     "treasury": 13772.31,
+     "wages_total": 40.65
+    },
+    "state_central_province": {
+     "backlog_days_over": 0,
+     "daily_capacity": 2.0,
+     "level": "state",
+     "name": "Central Province",
+     "next_round_day": 31,
+     "queue_cost": 0.0,
+     "queue_enqueued": 2,
+     "queue_executed": 1,
+     "queue_items": 1,
+     "staff": 2.0,
+     "staff_target": 2.0,
+     "stagnated": false,
+     "stagnation_count": 0,
+     "treasury": 29468.54,
+     "wages_total": 40.65
+    },
+    "town_harrowfield": {
+     "backlog_days_over": 0,
+     "daily_capacity": 2.0,
+     "level": "town",
+     "name": "Harrowfield Town Council",
+     "next_round_day": 36,
+     "queue_cost": 0.0,
+     "queue_enqueued": 0,
+     "queue_executed": 0,
+     "queue_items": 0,
+     "staff": 2.0,
+     "staff_target": 2.0,
+     "stagnated": false,
+     "stagnation_count": 0,
+     "treasury": 4717.6,
+     "wages_total": 40.65
+    },
+    "town_ironbridge": {
+     "backlog_days_over": 0,
+     "daily_capacity": 2.0,
+     "level": "town",
+     "name": "Ironbridge Town Council",
+     "next_round_day": 34,
+     "queue_cost": 2.0,
+     "queue_enqueued": 6,
+     "queue_executed": 3,
+     "queue_items": 3,
+     "staff": 2.0,
+     "staff_target": 2.0,
+     "stagnated": false,
+     "stagnation_count": 0,
+     "treasury": 5214.35,
+     "wages_total": 40.65
+    },
+    "town_lakeside": {
+     "backlog_days_over": 0,
+     "daily_capacity": 2.0,
+     "level": "town",
+     "name": "Lakeside Town Council",
+     "next_round_day": 35,
+     "queue_cost": 0.0,
+     "queue_enqueued": 0,
+     "queue_executed": 0,
+     "queue_items": 0,
+     "staff": 2.0,
+     "staff_target": 2.0,
+     "stagnated": false,
+     "stagnation_count": 0,
+     "treasury": 4815.83,
+     "wages_total": 40.65
+    }
+   }
+  },
+  "30": {
+   "bargaining_log_tail": [
+    {
+     "cost": 13.0,
+     "day": 30,
+     "entries": [
+      {
+       "kind": "policy",
+       "new": 0.2,
+       "old": 0.1,
+       "policy": "safety_standard_floor"
+      },
+      {
+       "kind": "staff",
+       "new": 3.0,
+       "old": 2.0,
+       "policy": "staff_target"
+      },
+      {
+       "kind": "policy",
+       "new": 0.55,
+       "old": 0.65,
+       "policy": "subsidy_threshold"
+      },
+      {
+       "kind": "policy",
+       "new": 0.03,
+       "old": 0.05,
+       "policy": "base_tax_rate"
+      }
+     ],
+     "gov": "country_valdris",
+     "kind": "package_agreed",
+     "nets": {
+      "faction_agrarian": 0.0044,
+      "faction_green": 0.147,
+      "faction_industrial": -0.0119,
+      "faction_labour": 0.294
+     },
+     "package_id": "pkg_001"
+    }
+   ],
+   "packages": [
+    {
+     "day_agreed": 30,
+     "day_enacted": null,
+     "entries": [
+      {
+       "kind": "policy",
+       "new": 0.2,
+       "old": 0.1,
+       "policy": "safety_standard_floor"
+      },
+      {
+       "kind": "staff",
+       "new": 3.0,
+       "old": 2.0,
+       "policy": "staff_target"
+      },
+      {
+       "kind": "policy",
+       "new": 0.55,
+       "old": 0.65,
+       "policy": "subsidy_threshold"
+      },
+      {
+       "kind": "policy",
+       "new": 0.03,
+       "old": 0.05,
+       "policy": "base_tax_rate"
+      }
+     ],
+     "gov": "country_valdris",
+     "package_id": "pkg_001",
+     "status": "queued",
+     "unilateral": false
+    }
+   ],
+   "policies": {
+    "country_valdris": {
+     "base_tax_rate": 0.05,
+     "safety_standard_floor": 0.1,
+     "subsidy_threshold": 0.65,
+     "tariff_schedule": 0.0
+    },
+    "county_northfield": {
+     "road_policy": 1.0,
+     "sheriff_policy": 1.0
+    },
+    "county_southport": {
+     "road_policy": 1.0,
+     "sheriff_policy": 1.0
+    },
+    "state_central_province": {
+     "building_code": 0.1,
+     "env_standard": 0.25
+    },
+    "town_harrowfield": {
+     "local_fee": 0.01
+    },
+    "town_ironbridge": {
+     "local_fee": 0.01
+    },
+    "town_lakeside": {
+     "local_fee": 0.01
+    }
+   },
+   "policy_changes": [
+    {
+     "day": 4,
+     "effect": "later high-risk routed permit scores move with state environmental standard for all permits in Central Province",
+     "new": 0.25,
+     "old": 0.1,
+     "package_id": null,
+     "policy": "state env_standard",
+     "reference_score_after": 0.472,
+     "reference_score_before": 0.499,
+     "trigger": "Green Accord influence 0.22 >= 0.2"
+    }
+   ],
+   "queued_permits": [
+    {
+     "authority": "town_ironbridge",
+     "decision_day": 31,
+     "delay_count": 0,
+     "facility": "Repair Services \u2014 Ironbridge \u2014 Repair Shortage",
+     "status": "pending"
+    },
+    {
+     "authority": "town_ironbridge",
+     "decision_day": 33,
+     "delay_count": 0,
+     "facility": "Ironbridge Workshop",
+     "status": "pending"
+    },
+    {
+     "authority": "county_northfield",
+     "decision_day": 33,
+     "delay_count": 0,
+     "facility": "Northfield Inter-town Road",
+     "status": "pending"
+    },
+    {
+     "authority": "state_central_province",
+     "decision_day": 33,
+     "delay_count": 0,
+     "facility": "Ironbridge-Lakeside Power Line",
+     "status": "pending"
+    },
+    {
+     "authority": "country_valdris",
+     "decision_day": 33,
+     "delay_count": 0,
+     "facility": "Valdris National Grid Backbone",
+     "status": "pending"
+    },
+    {
+     "authority": "town_ironbridge",
+     "decision_day": 33,
+     "delay_count": 0,
+     "facility": "Meals \u2014 Ironbridge \u2014 Meal Shortage",
+     "status": "pending"
+    }
+   ],
+   "register": {
+    "country_valdris": {
+     "backlog_days_over": 0,
+     "daily_capacity": 2.0,
+     "level": "country",
+     "name": "Government of Valdris",
+     "next_round_day": 60,
+     "queue_cost": 13.0,
+     "queue_enqueued": 4,
+     "queue_executed": 2,
+     "queue_items": 2,
+     "staff": 2.0,
+     "staff_target": 2.0,
+     "stagnated": false,
+     "stagnation_count": 0,
+     "treasury": 116208.52,
+     "wages_total": 81.74
+    },
+    "county_northfield": {
+     "backlog_days_over": 0,
+     "daily_capacity": 2.0,
+     "level": "county",
+     "name": "Northfield County",
+     "next_round_day": 32,
+     "queue_cost": 0.0,
+     "queue_enqueued": 3,
+     "queue_executed": 2,
+     "queue_items": 1,
+     "staff": 2.0,
+     "staff_target": 2.0,
+     "stagnated": false,
+     "stagnation_count": 0,
+     "treasury": 16430.46,
+     "wages_total": 81.74
+    },
+    "county_southport": {
+     "backlog_days_over": 0,
+     "daily_capacity": 2.0,
+     "level": "county",
+     "name": "Southport County",
+     "next_round_day": 33,
+     "queue_cost": 0.0,
+     "queue_enqueued": 0,
+     "queue_executed": 0,
+     "queue_items": 0,
+     "staff": 2.0,
+     "staff_target": 2.0,
+     "stagnated": false,
+     "stagnation_count": 0,
+     "treasury": 12562.17,
+     "wages_total": 81.74
+    },
+    "state_central_province": {
+     "backlog_days_over": 0,
+     "daily_capacity": 2.0,
+     "level": "state",
+     "name": "Central Province",
+     "next_round_day": 31,
+     "queue_cost": 0.0,
+     "queue_enqueued": 3,
+     "queue_executed": 2,
+     "queue_items": 1,
+     "staff": 2.0,
+     "staff_target": 2.0,
+     "stagnated": false,
+     "stagnation_count": 0,
+     "treasury": 31752.42,
+     "wages_total": 81.74
+    },
+    "town_harrowfield": {
+     "backlog_days_over": 0,
+     "daily_capacity": 2.0,
+     "level": "town",
+     "name": "Harrowfield Town Council",
+     "next_round_day": 36,
+     "queue_cost": 0.0,
+     "queue_enqueued": 0,
+     "queue_executed": 0,
+     "queue_items": 0,
+     "staff": 2.0,
+     "staff_target": 2.0,
+     "stagnated": false,
+     "stagnation_count": 0,
+     "treasury": 4051.91,
+     "wages_total": 81.74
+    },
+    "town_ironbridge": {
+     "backlog_days_over": 0,
+     "daily_capacity": 2.0,
+     "level": "town",
+     "name": "Ironbridge Town Council",
+     "next_round_day": 34,
+     "queue_cost": 2.0,
+     "queue_enqueued": 18,
+     "queue_executed": 15,
+     "queue_items": 3,
+     "staff": 2.0,
+     "staff_target": 2.0,
+     "stagnated": false,
+     "stagnation_count": 0,
+     "treasury": 6779.83,
+     "wages_total": 81.74
+    },
+    "town_lakeside": {
+     "backlog_days_over": 0,
+     "daily_capacity": 2.0,
+     "level": "town",
+     "name": "Lakeside Town Council",
+     "next_round_day": 35,
+     "queue_cost": 0.0,
+     "queue_enqueued": 0,
+     "queue_executed": 0,
+     "queue_items": 0,
+     "staff": 2.0,
+     "staff_target": 2.0,
+     "stagnated": false,
+     "stagnation_count": 0,
+     "treasury": 4215.21,
+     "wages_total": 81.74
+    }
+   }
+  },
+  "45": {
+   "bargaining_log_tail": [
+    {
+     "cost": 13.0,
+     "day": 30,
+     "entries": [
+      {
+       "kind": "policy",
+       "new": 0.2,
+       "old": 0.1,
+       "policy": "safety_standard_floor"
+      },
+      {
+       "kind": "staff",
+       "new": 3.0,
+       "old": 2.0,
+       "policy": "staff_target"
+      },
+      {
+       "kind": "policy",
+       "new": 0.55,
+       "old": 0.65,
+       "policy": "subsidy_threshold"
+      },
+      {
+       "kind": "policy",
+       "new": 0.03,
+       "old": 0.05,
+       "policy": "base_tax_rate"
+      }
+     ],
+     "gov": "country_valdris",
+     "kind": "package_agreed",
+     "nets": {
+      "faction_agrarian": 0.0044,
+      "faction_green": 0.147,
+      "faction_industrial": -0.0119,
+      "faction_labour": 0.294
+     },
+     "package_id": "pkg_001"
+    },
+    {
+     "cost": 7.0,
+     "day": 31,
+     "entries": [
+      {
+       "kind": "policy",
+       "new": 0.2,
+       "old": 0.1,
+       "policy": "building_code"
+      },
+      {
+       "kind": "staff",
+       "new": 3.0,
+       "old": 2.0,
+       "policy": "staff_target"
+      }
+     ],
+     "gov": "state_central_province",
+     "kind": "package_agreed",
+     "nets": {
+      "faction_green": 0.147,
+      "faction_industrial": -0.0213,
+      "faction_labour": 0.147
+     },
+     "package_id": "pkg_002"
+    },
+    {
+     "cost": 10.0,
+     "day": 32,
+     "entries": [
+      {
+       "kind": "policy",
+       "new": 1.2,
+       "old": 1.0,
+       "policy": "road_policy"
+      },
+      {
+       "kind": "policy",
+       "new": 1.2,
+       "old": 1.0,
+       "policy": "sheriff_policy"
+      },
+      {
+       "kind": "staff",
+       "new": 3.0,
+       "old": 2.0,
+       "policy": "staff_target"
+      }
+     ],
+     "gov": "county_northfield",
+     "kind": "package_agreed",
+     "nets": {
+      "faction_green": 0.2,
+      "faction_industrial": 0.1803,
+      "faction_labour": 0.2932
+     },
+     "package_id": "pkg_003"
+    },
+    {
+     "cost": 7.0,
+     "day": 33,
+     "entries": [
+      {
+       "kind": "policy",
+       "new": 1.2,
+       "old": 1.0,
+       "policy": "road_policy"
+      },
+      {
+       "kind": "policy",
+       "new": 1.2,
+       "old": 1.0,
+       "policy": "sheriff_policy"
+      }
+     ],
+     "gov": "county_southport",
+     "kind": "package_agreed",
+     "nets": {
+      "faction_green": 0.2,
+      "faction_industrial": 0.1402,
+      "faction_labour": 0.2955
+     },
+     "package_id": "pkg_004"
+    },
+    {
+     "cost": 7.0,
+     "day": 34,
+     "entries": [
+      {
+       "kind": "policy",
+       "new": 0.005,
+       "old": 0.01,
+       "policy": "local_fee"
+      },
+      {
+       "kind": "staff",
+       "new": 3.0,
+       "old": 2.0,
+       "policy": "staff_target"
+      }
+     ],
+     "gov": "town_ironbridge",
+     "kind": "package_agreed",
+     "nets": {
+      "faction_agrarian": 0.0011,
+      "faction_industrial": 0.0024
+     },
+     "package_id": "pkg_005"
+    },
+    {
+     "day": 35,
+     "gov": "town_lakeside",
+     "kind": "round_skipped_frozen"
+    },
+    {
+     "day": 36,
+     "gov": "state_central_province",
+     "kind": "package_enacted",
+     "package_id": "pkg_002"
+    },
+    {
+     "day": 36,
+     "gov": "town_harrowfield",
+     "kind": "round_skipped_frozen"
+    },
+    {
+     "day": 37,
+     "gov": "county_northfield",
+     "kind": "package_enacted",
+     "package_id": "pkg_003"
+    },
+    {
+     "day": 37,
+     "gov": "county_southport",
+     "kind": "package_enacted",
+     "package_id": "pkg_004"
+    },
+    {
+     "day": 39,
+     "gov": "country_valdris",
+     "kind": "package_enacted",
+     "package_id": "pkg_001"
+    },
+    {
+     "day": 39,
+     "gov": "town_ironbridge",
+     "kind": "package_enacted",
+     "package_id": "pkg_005"
+    }
+   ],
+   "packages": [
+    {
+     "day_agreed": 30,
+     "day_enacted": 39,
+     "entries": [
+      {
+       "kind": "policy",
+       "new": 0.2,
+       "old": 0.1,
+       "policy": "safety_standard_floor"
+      },
+      {
+       "kind": "staff",
+       "new": 3.0,
+       "old": 2.0,
+       "policy": "staff_target"
+      },
+      {
+       "kind": "policy",
+       "new": 0.55,
+       "old": 0.65,
+       "policy": "subsidy_threshold"
+      },
+      {
+       "kind": "policy",
+       "new": 0.03,
+       "old": 0.05,
+       "policy": "base_tax_rate"
+      }
+     ],
+     "gov": "country_valdris",
+     "package_id": "pkg_001",
+     "status": "enacted",
+     "unilateral": false
+    },
+    {
+     "day_agreed": 31,
+     "day_enacted": 36,
+     "entries": [
+      {
+       "kind": "policy",
+       "new": 0.2,
+       "old": 0.1,
+       "policy": "building_code"
+      },
+      {
+       "kind": "staff",
+       "new": 3.0,
+       "old": 2.0,
+       "policy": "staff_target"
+      }
+     ],
+     "gov": "state_central_province",
+     "package_id": "pkg_002",
+     "status": "enacted",
+     "unilateral": false
+    },
+    {
+     "day_agreed": 32,
+     "day_enacted": 37,
+     "entries": [
+      {
+       "kind": "policy",
+       "new": 1.2,
+       "old": 1.0,
+       "policy": "road_policy"
+      },
+      {
+       "kind": "policy",
+       "new": 1.2,
+       "old": 1.0,
+       "policy": "sheriff_policy"
+      },
+      {
+       "kind": "staff",
+       "new": 3.0,
+       "old": 2.0,
+       "policy": "staff_target"
+      }
+     ],
+     "gov": "county_northfield",
+     "package_id": "pkg_003",
+     "status": "enacted",
+     "unilateral": false
+    },
+    {
+     "day_agreed": 33,
+     "day_enacted": 37,
+     "entries": [
+      {
+       "kind": "policy",
+       "new": 1.2,
+       "old": 1.0,
+       "policy": "road_policy"
+      },
+      {
+       "kind": "policy",
+       "new": 1.2,
+       "old": 1.0,
+       "policy": "sheriff_policy"
+      }
+     ],
+     "gov": "county_southport",
+     "package_id": "pkg_004",
+     "status": "enacted",
+     "unilateral": false
+    },
+    {
+     "day_agreed": 34,
+     "day_enacted": 39,
+     "entries": [
+      {
+       "kind": "policy",
+       "new": 0.005,
+       "old": 0.01,
+       "policy": "local_fee"
+      },
+      {
+       "kind": "staff",
+       "new": 3.0,
+       "old": 2.0,
+       "policy": "staff_target"
+      }
+     ],
+     "gov": "town_ironbridge",
+     "package_id": "pkg_005",
+     "status": "enacted",
+     "unilateral": false
+    }
+   ],
+   "policies": {
+    "country_valdris": {
+     "base_tax_rate": 0.03,
+     "safety_standard_floor": 0.2,
+     "subsidy_threshold": 0.55,
+     "tariff_schedule": 0.0
+    },
+    "county_northfield": {
+     "road_policy": 1.2,
+     "sheriff_policy": 1.2
+    },
+    "county_southport": {
+     "road_policy": 1.2,
+     "sheriff_policy": 1.2
+    },
+    "state_central_province": {
+     "building_code": 0.2,
+     "env_standard": 0.25
+    },
+    "town_harrowfield": {
+     "local_fee": 0.01
+    },
+    "town_ironbridge": {
+     "local_fee": 0.005
+    },
+    "town_lakeside": {
+     "local_fee": 0.01
+    }
+   },
+   "policy_changes": [
+    {
+     "day": 4,
+     "effect": "later high-risk routed permit scores move with state environmental standard for all permits in Central Province",
+     "new": 0.25,
+     "old": 0.1,
+     "package_id": null,
+     "policy": "state env_standard",
+     "reference_score_after": 0.472,
+     "reference_score_before": 0.499,
+     "trigger": "Green Accord influence 0.22 >= 0.2"
+    },
+    {
+     "day": 36,
+     "effect": "Construction-sector routed permits score (building_code - 0.10) x 0.5 higher safety",
+     "new": 0.2,
+     "old": 0.1,
+     "package_id": "pkg_002",
+     "policy": "state building_code",
+     "trigger": "package pkg_002 enacted"
+    },
+    {
+     "day": 37,
+     "effect": "county road_factor = road_base x road_policy (cap 1.2)",
+     "new": 1.2,
+     "old": 1.0,
+     "package_id": "pkg_003",
+     "policy": "county road_policy",
+     "trigger": "package pkg_003 enacted"
+    },
+    {
+     "day": 37,
+     "effect": "county sheriff_factor = sheriff_base x sheriff_policy (cap 1.2)",
+     "new": 1.2,
+     "old": 1.0,
+     "package_id": "pkg_003",
+     "policy": "county sheriff_policy",
+     "trigger": "package pkg_003 enacted"
+    },
+    {
+     "day": 37,
+     "effect": "county road_factor = road_base x road_policy (cap 1.2)",
+     "new": 1.2,
+     "old": 1.0,
+     "package_id": "pkg_004",
+     "policy": "county road_policy",
+     "trigger": "package pkg_004 enacted"
+    },
+    {
+     "day": 37,
+     "effect": "county sheriff_factor = sheriff_base x sheriff_policy (cap 1.2)",
+     "new": 1.2,
+     "old": 1.0,
+     "package_id": "pkg_004",
+     "policy": "county sheriff_policy",
+     "trigger": "package pkg_004 enacted"
+    },
+    {
+     "day": 39,
+     "effect": "floor under every authority's safety weight in routed permit scoring",
+     "new": 0.2,
+     "old": 0.1,
+     "package_id": "pkg_001",
+     "policy": "country safety_standard_floor",
+     "trigger": "package pkg_001 enacted"
+    },
+    {
+     "day": 39,
+     "effect": "country grievance level that triggers the $400/day subsidy",
+     "new": 0.55,
+     "old": 0.65,
+     "package_id": "pkg_001",
+     "policy": "country subsidy_threshold",
+     "trigger": "package pkg_001 enacted"
+    },
+    {
+     "day": 39,
+     "effect": "country share of daily construction margins",
+     "new": 0.03,
+     "old": 0.05,
+     "package_id": "pkg_001",
+     "policy": "country base_tax_rate",
+     "trigger": "package pkg_001 enacted"
+    },
+    {
+     "day": 39,
+     "effect": "town share of that town's daily construction margins",
+     "new": 0.005,
+     "old": 0.01,
+     "package_id": "pkg_005",
+     "policy": "town local_fee",
+     "trigger": "package pkg_005 enacted"
+    }
+   ],
+   "queued_permits": [
+    {
+     "authority": "town_ironbridge",
+     "decision_day": 48,
+     "delay_count": 1,
+     "facility": "Meals \u2014 Ironbridge \u2014 Meal Shortage",
+     "status": "delayed"
+    },
+    {
+     "authority": "town_ironbridge",
+     "decision_day": 48,
+     "delay_count": 0,
+     "facility": "Ironbridge Workshop",
+     "status": "pending"
+    },
+    {
+     "authority": "county_northfield",
+     "decision_day": 48,
+     "delay_count": 0,
+     "facility": "Northfield Inter-town Road",
+     "status": "pending"
+    },
+    {
+     "authority": "state_central_province",
+     "decision_day": 48,
+     "delay_count": 0,
+     "facility": "Ironbridge-Lakeside Power Line",
+     "status": "pending"
+    },
+    {
+     "authority": "country_valdris",
+     "decision_day": 48,
+     "delay_count": 0,
+     "facility": "Valdris National Grid Backbone",
+     "status": "pending"
+    },
+    {
+     "authority": "town_ironbridge",
+     "decision_day": 48,
+     "delay_count": 0,
+     "facility": "Health Services \u2014 Ironbridge \u2014 Clinic Shortage",
+     "status": "pending"
+    },
+    {
+     "authority": "town_ironbridge",
+     "decision_day": 48,
+     "delay_count": 0,
+     "facility": "Housing_Material \u2014 Ironbridge \u2014 Skilled Demand Charter",
+     "status": "pending"
+    }
+   ],
+   "register": {
+    "country_valdris": {
+     "backlog_days_over": 0,
+     "daily_capacity": 3.0,
+     "level": "country",
+     "name": "Government of Valdris",
+     "next_round_day": 60,
+     "queue_cost": 0.0,
+     "queue_enqueued": 5,
+     "queue_executed": 4,
+     "queue_items": 1,
+     "staff": 3.0,
+     "staff_target": 3.0,
+     "stagnated": false,
+     "stagnation_count": 0,
+     "treasury": 121740.09,
+     "wages_total": 146.46
+    },
+    "county_northfield": {
+     "backlog_days_over": 0,
+     "daily_capacity": 3.0,
+     "level": "county",
+     "name": "Northfield County",
+     "next_round_day": 62,
+     "queue_cost": 0.0,
+     "queue_enqueued": 5,
+     "queue_executed": 4,
+     "queue_items": 1,
+     "staff": 3.0,
+     "staff_target": 3.0,
+     "stagnated": false,
+     "stagnation_count": 0,
+     "treasury": 20422.4,
+     "wages_total": 150.24
+    },
+    "county_southport": {
+     "backlog_days_over": 0,
+     "daily_capacity": 2.0,
+     "level": "county",
+     "name": "Southport County",
+     "next_round_day": 63,
+     "queue_cost": 0.0,
+     "queue_enqueued": 1,
+     "queue_executed": 1,
+     "queue_items": 0,
+     "staff": 2.0,
+     "staff_target": 2.0,
+     "stagnated": false,
+     "stagnation_count": 0,
+     "treasury": 11367.2,
+     "wages_total": 133.5
+    },
+    "state_central_province": {
+     "backlog_days_over": 0,
+     "daily_capacity": 3.0,
+     "level": "state",
+     "name": "Central Province",
+     "next_round_day": 61,
+     "queue_cost": 0.0,
+     "queue_enqueued": 5,
+     "queue_executed": 4,
+     "queue_items": 1,
+     "staff": 3.0,
+     "staff_target": 3.0,
+     "stagnated": false,
+     "stagnation_count": 0,
+     "treasury": 37143.4,
+     "wages_total": 151.9
+    },
+    "town_harrowfield": {
+     "backlog_days_over": 0,
+     "daily_capacity": 2.0,
+     "level": "town",
+     "name": "Harrowfield Town Council",
+     "next_round_day": 66,
+     "queue_cost": 0.0,
+     "queue_enqueued": 0,
+     "queue_executed": 0,
+     "queue_items": 0,
+     "staff": 2.0,
+     "staff_target": 2.0,
+     "stagnated": false,
+     "stagnation_count": 0,
+     "treasury": 409.83,
+     "wages_total": 134.84
+    },
+    "town_ironbridge": {
+     "backlog_days_over": 0,
+     "daily_capacity": 3.0,
+     "level": "town",
+     "name": "Ironbridge Town Council",
+     "next_round_day": 64,
+     "queue_cost": 3.0,
+     "queue_enqueued": 25,
+     "queue_executed": 21,
+     "queue_items": 4,
+     "staff": 3.0,
+     "staff_target": 3.0,
+     "stagnated": false,
+     "stagnation_count": 0,
+     "treasury": 15048.32,
+     "wages_total": 145.3
+    },
+    "town_lakeside": {
+     "backlog_days_over": 0,
+     "daily_capacity": 1.0,
+     "level": "town",
+     "name": "Lakeside Town Council",
+     "next_round_day": 65,
+     "queue_cost": 0.0,
+     "queue_enqueued": 0,
+     "queue_executed": 0,
+     "queue_items": 0,
+     "staff": 1.0,
+     "staff_target": 2.0,
+     "stagnated": false,
+     "stagnation_count": 0,
+     "treasury": -982.2,
+     "wages_total": 131.67
+    }
+   }
+  },
+  "60": {
+   "bargaining_log_tail": [
+    {
+     "cost": 13.0,
+     "day": 30,
+     "entries": [
+      {
+       "kind": "policy",
+       "new": 0.2,
+       "old": 0.1,
+       "policy": "safety_standard_floor"
+      },
+      {
+       "kind": "staff",
+       "new": 3.0,
+       "old": 2.0,
+       "policy": "staff_target"
+      },
+      {
+       "kind": "policy",
+       "new": 0.55,
+       "old": 0.65,
+       "policy": "subsidy_threshold"
+      },
+      {
+       "kind": "policy",
+       "new": 0.03,
+       "old": 0.05,
+       "policy": "base_tax_rate"
+      }
+     ],
+     "gov": "country_valdris",
+     "kind": "package_agreed",
+     "nets": {
+      "faction_agrarian": 0.0044,
+      "faction_green": 0.147,
+      "faction_industrial": -0.0119,
+      "faction_labour": 0.294
+     },
+     "package_id": "pkg_001"
+    },
+    {
+     "cost": 7.0,
+     "day": 31,
+     "entries": [
+      {
+       "kind": "policy",
+       "new": 0.2,
+       "old": 0.1,
+       "policy": "building_code"
+      },
+      {
+       "kind": "staff",
+       "new": 3.0,
+       "old": 2.0,
+       "policy": "staff_target"
+      }
+     ],
+     "gov": "state_central_province",
+     "kind": "package_agreed",
+     "nets": {
+      "faction_green": 0.147,
+      "faction_industrial": -0.0213,
+      "faction_labour": 0.147
+     },
+     "package_id": "pkg_002"
+    },
+    {
+     "cost": 10.0,
+     "day": 32,
+     "entries": [
+      {
+       "kind": "policy",
+       "new": 1.2,
+       "old": 1.0,
+       "policy": "road_policy"
+      },
+      {
+       "kind": "policy",
+       "new": 1.2,
+       "old": 1.0,
+       "policy": "sheriff_policy"
+      },
+      {
+       "kind": "staff",
+       "new": 3.0,
+       "old": 2.0,
+       "policy": "staff_target"
+      }
+     ],
+     "gov": "county_northfield",
+     "kind": "package_agreed",
+     "nets": {
+      "faction_green": 0.2,
+      "faction_industrial": 0.1803,
+      "faction_labour": 0.2932
+     },
+     "package_id": "pkg_003"
+    },
+    {
+     "cost": 7.0,
+     "day": 33,
+     "entries": [
+      {
+       "kind": "policy",
+       "new": 1.2,
+       "old": 1.0,
+       "policy": "road_policy"
+      },
+      {
+       "kind": "policy",
+       "new": 1.2,
+       "old": 1.0,
+       "policy": "sheriff_policy"
+      }
+     ],
+     "gov": "county_southport",
+     "kind": "package_agreed",
+     "nets": {
+      "faction_green": 0.2,
+      "faction_industrial": 0.1402,
+      "faction_labour": 0.2955
+     },
+     "package_id": "pkg_004"
+    },
+    {
+     "cost": 7.0,
+     "day": 34,
+     "entries": [
+      {
+       "kind": "policy",
+       "new": 0.005,
+       "old": 0.01,
+       "policy": "local_fee"
+      },
+      {
+       "kind": "staff",
+       "new": 3.0,
+       "old": 2.0,
+       "policy": "staff_target"
+      }
+     ],
+     "gov": "town_ironbridge",
+     "kind": "package_agreed",
+     "nets": {
+      "faction_agrarian": 0.0011,
+      "faction_industrial": 0.0024
+     },
+     "package_id": "pkg_005"
+    },
+    {
+     "day": 35,
+     "gov": "town_lakeside",
+     "kind": "round_skipped_frozen"
+    },
+    {
+     "day": 36,
+     "gov": "state_central_province",
+     "kind": "package_enacted",
+     "package_id": "pkg_002"
+    },
+    {
+     "day": 36,
+     "gov": "town_harrowfield",
+     "kind": "round_skipped_frozen"
+    },
+    {
+     "day": 37,
+     "gov": "county_northfield",
+     "kind": "package_enacted",
+     "package_id": "pkg_003"
+    },
+    {
+     "day": 37,
+     "gov": "county_southport",
+     "kind": "package_enacted",
+     "package_id": "pkg_004"
+    },
+    {
+     "day": 39,
+     "gov": "country_valdris",
+     "kind": "package_enacted",
+     "package_id": "pkg_001"
+    },
+    {
+     "day": 39,
+     "gov": "town_ironbridge",
+     "kind": "package_enacted",
+     "package_id": "pkg_005"
+    },
+    {
+     "day": 60,
+     "gov": "country_valdris",
+     "kind": "round_no_pair"
+    }
+   ],
+   "packages": [
+    {
+     "day_agreed": 30,
+     "day_enacted": 39,
+     "entries": [
+      {
+       "kind": "policy",
+       "new": 0.2,
+       "old": 0.1,
+       "policy": "safety_standard_floor"
+      },
+      {
+       "kind": "staff",
+       "new": 3.0,
+       "old": 2.0,
+       "policy": "staff_target"
+      },
+      {
+       "kind": "policy",
+       "new": 0.55,
+       "old": 0.65,
+       "policy": "subsidy_threshold"
+      },
+      {
+       "kind": "policy",
+       "new": 0.03,
+       "old": 0.05,
+       "policy": "base_tax_rate"
+      }
+     ],
+     "gov": "country_valdris",
+     "package_id": "pkg_001",
+     "status": "enacted",
+     "unilateral": false
+    },
+    {
+     "day_agreed": 31,
+     "day_enacted": 36,
+     "entries": [
+      {
+       "kind": "policy",
+       "new": 0.2,
+       "old": 0.1,
+       "policy": "building_code"
+      },
+      {
+       "kind": "staff",
+       "new": 3.0,
+       "old": 2.0,
+       "policy": "staff_target"
+      }
+     ],
+     "gov": "state_central_province",
+     "package_id": "pkg_002",
+     "status": "enacted",
+     "unilateral": false
+    },
+    {
+     "day_agreed": 32,
+     "day_enacted": 37,
+     "entries": [
+      {
+       "kind": "policy",
+       "new": 1.2,
+       "old": 1.0,
+       "policy": "road_policy"
+      },
+      {
+       "kind": "policy",
+       "new": 1.2,
+       "old": 1.0,
+       "policy": "sheriff_policy"
+      },
+      {
+       "kind": "staff",
+       "new": 3.0,
+       "old": 2.0,
+       "policy": "staff_target"
+      }
+     ],
+     "gov": "county_northfield",
+     "package_id": "pkg_003",
+     "status": "enacted",
+     "unilateral": false
+    },
+    {
+     "day_agreed": 33,
+     "day_enacted": 37,
+     "entries": [
+      {
+       "kind": "policy",
+       "new": 1.2,
+       "old": 1.0,
+       "policy": "road_policy"
+      },
+      {
+       "kind": "policy",
+       "new": 1.2,
+       "old": 1.0,
+       "policy": "sheriff_policy"
+      }
+     ],
+     "gov": "county_southport",
+     "package_id": "pkg_004",
+     "status": "enacted",
+     "unilateral": false
+    },
+    {
+     "day_agreed": 34,
+     "day_enacted": 39,
+     "entries": [
+      {
+       "kind": "policy",
+       "new": 0.005,
+       "old": 0.01,
+       "policy": "local_fee"
+      },
+      {
+       "kind": "staff",
+       "new": 3.0,
+       "old": 2.0,
+       "policy": "staff_target"
+      }
+     ],
+     "gov": "town_ironbridge",
+     "package_id": "pkg_005",
+     "status": "enacted",
+     "unilateral": false
+    }
+   ],
+   "policies": {
+    "country_valdris": {
+     "base_tax_rate": 0.03,
+     "safety_standard_floor": 0.2,
+     "subsidy_threshold": 0.55,
+     "tariff_schedule": 0.0
+    },
+    "county_northfield": {
+     "road_policy": 1.2,
+     "sheriff_policy": 1.2
+    },
+    "county_southport": {
+     "road_policy": 1.2,
+     "sheriff_policy": 1.2
+    },
+    "state_central_province": {
+     "building_code": 0.2,
+     "env_standard": 0.25
+    },
+    "town_harrowfield": {
+     "local_fee": 0.01
+    },
+    "town_ironbridge": {
+     "local_fee": 0.005
+    },
+    "town_lakeside": {
+     "local_fee": 0.01
+    }
+   },
+   "policy_changes": [
+    {
+     "day": 4,
+     "effect": "later high-risk routed permit scores move with state environmental standard for all permits in Central Province",
+     "new": 0.25,
+     "old": 0.1,
+     "package_id": null,
+     "policy": "state env_standard",
+     "reference_score_after": 0.472,
+     "reference_score_before": 0.499,
+     "trigger": "Green Accord influence 0.22 >= 0.2"
+    },
+    {
+     "day": 36,
+     "effect": "Construction-sector routed permits score (building_code - 0.10) x 0.5 higher safety",
+     "new": 0.2,
+     "old": 0.1,
+     "package_id": "pkg_002",
+     "policy": "state building_code",
+     "trigger": "package pkg_002 enacted"
+    },
+    {
+     "day": 37,
+     "effect": "county road_factor = road_base x road_policy (cap 1.2)",
+     "new": 1.2,
+     "old": 1.0,
+     "package_id": "pkg_003",
+     "policy": "county road_policy",
+     "trigger": "package pkg_003 enacted"
+    },
+    {
+     "day": 37,
+     "effect": "county sheriff_factor = sheriff_base x sheriff_policy (cap 1.2)",
+     "new": 1.2,
+     "old": 1.0,
+     "package_id": "pkg_003",
+     "policy": "county sheriff_policy",
+     "trigger": "package pkg_003 enacted"
+    },
+    {
+     "day": 37,
+     "effect": "county road_factor = road_base x road_policy (cap 1.2)",
+     "new": 1.2,
+     "old": 1.0,
+     "package_id": "pkg_004",
+     "policy": "county road_policy",
+     "trigger": "package pkg_004 enacted"
+    },
+    {
+     "day": 37,
+     "effect": "county sheriff_factor = sheriff_base x sheriff_policy (cap 1.2)",
+     "new": 1.2,
+     "old": 1.0,
+     "package_id": "pkg_004",
+     "policy": "county sheriff_policy",
+     "trigger": "package pkg_004 enacted"
+    },
+    {
+     "day": 39,
+     "effect": "floor under every authority's safety weight in routed permit scoring",
+     "new": 0.2,
+     "old": 0.1,
+     "package_id": "pkg_001",
+     "policy": "country safety_standard_floor",
+     "trigger": "package pkg_001 enacted"
+    },
+    {
+     "day": 39,
+     "effect": "country grievance level that triggers the $400/day subsidy",
+     "new": 0.55,
+     "old": 0.65,
+     "package_id": "pkg_001",
+     "policy": "country subsidy_threshold",
+     "trigger": "package pkg_001 enacted"
+    },
+    {
+     "day": 39,
+     "effect": "country share of daily construction margins",
+     "new": 0.03,
+     "old": 0.05,
+     "package_id": "pkg_001",
+     "policy": "country base_tax_rate",
+     "trigger": "package pkg_001 enacted"
+    },
+    {
+     "day": 39,
+     "effect": "town share of that town's daily construction margins",
+     "new": 0.005,
+     "old": 0.01,
+     "package_id": "pkg_005",
+     "policy": "town local_fee",
+     "trigger": "package pkg_005 enacted"
+    }
+   ],
+   "queued_permits": [
+    {
+     "authority": "town_harrowfield",
+     "decision_day": 51,
+     "delay_count": 0,
+     "facility": "Meals \u2014 Harrowfield \u2014 Meal Shortage",
+     "status": "pending"
+    },
+    {
+     "authority": "town_harrowfield",
+     "decision_day": 52,
+     "delay_count": 0,
+     "facility": "Personal Care \u2014 Harrowfield \u2014 Care Shortage",
+     "status": "pending"
+    },
+    {
+     "authority": "town_harrowfield",
+     "decision_day": 53,
+     "delay_count": 0,
+     "facility": "Health Services \u2014 Harrowfield \u2014 Clinic Shortage",
+     "status": "pending"
+    },
+    {
+     "authority": "town_harrowfield",
+     "decision_day": 53,
+     "delay_count": 0,
+     "facility": "Town Court \u2014 Harrowfield \u2014 permit Charter",
+     "status": "pending"
+    },
+    {
+     "authority": "town_harrowfield",
+     "decision_day": 54,
+     "delay_count": 0,
+     "facility": "Entertainment \u2014 Harrowfield \u2014 Leisure Shortage",
+     "status": "pending"
+    },
+    {
+     "authority": "town_harrowfield",
+     "decision_day": 55,
+     "delay_count": 0,
+     "facility": "Repair Services \u2014 Harrowfield \u2014 Repair Shortage",
+     "status": "pending"
+    },
+    {
+     "authority": "town_lakeside",
+     "decision_day": 56,
+     "delay_count": 0,
+     "facility": "Meals \u2014 Lakeside \u2014 Meal Shortage",
+     "status": "pending"
+    },
+    {
+     "authority": "town_harrowfield",
+     "decision_day": 56,
+     "delay_count": 0,
+     "facility": "Library \u2014 Harrowfield \u2014 Reading Shortage",
+     "status": "pending"
+    },
+    {
+     "authority": "town_lakeside",
+     "decision_day": 57,
+     "delay_count": 0,
+     "facility": "Personal Care \u2014 Lakeside \u2014 Care Shortage",
+     "status": "pending"
+    },
+    {
+     "authority": "town_ironbridge",
+     "decision_day": 63,
+     "delay_count": 2,
+     "facility": "Lumber \u2014 Ironbridge \u2014 Skilled Demand Charter",
+     "status": "delayed"
+    },
+    {
+     "authority": "town_ironbridge",
+     "decision_day": 61,
+     "delay_count": 1,
+     "facility": "Meals \u2014 Ironbridge \u2014 Meal Shortage",
+     "status": "delayed"
+    },
+    {
+     "authority": "town_lakeside",
+     "decision_day": 58,
+     "delay_count": 0,
+     "facility": "Health Services \u2014 Lakeside \u2014 Clinic Shortage",
+     "status": "pending"
+    },
+    {
+     "authority": "town_lakeside",
+     "decision_day": 58,
+     "delay_count": 0,
+     "facility": "Town Court \u2014 Lakeside \u2014 permit Charter",
+     "status": "pending"
+    },
+    {
+     "authority": "town_ironbridge",
+     "decision_day": 63,
+     "delay_count": 1,
+     "facility": "Health Services \u2014 Ironbridge \u2014 Clinic Shortage",
+     "status": "delayed"
+    },
+    {
+     "authority": "town_ironbridge",
+     "decision_day": 63,
+     "delay_count": 1,
+     "facility": "Metal \u2014 Ironbridge \u2014 Skilled Demand Charter",
+     "status": "delayed"
+    },
+    {
+     "authority": "town_ironbridge",
+     "decision_day": 63,
+     "delay_count": 0,
+     "facility": "Ironbridge Workshop",
+     "status": "pending"
+    },
+    {
+     "authority": "county_northfield",
+     "decision_day": 63,
+     "delay_count": 0,
+     "facility": "Northfield Inter-town Road",
+     "status": "pending"
+    },
+    {
+     "authority": "state_central_province",
+     "decision_day": 63,
+     "delay_count": 0,
+     "facility": "Ironbridge-Lakeside Power Line",
+     "status": "pending"
+    },
+    {
+     "authority": "country_valdris",
+     "decision_day": 63,
+     "delay_count": 0,
+     "facility": "Valdris National Grid Backbone",
+     "status": "pending"
+    }
+   ],
+   "register": {
+    "country_valdris": {
+     "backlog_days_over": 0,
+     "daily_capacity": 3.0,
+     "level": "country",
+     "name": "Government of Valdris",
+     "next_round_day": 90,
+     "queue_cost": 0.0,
+     "queue_enqueued": 6,
+     "queue_executed": 5,
+     "queue_items": 1,
+     "staff": 3.0,
+     "staff_target": 3.0,
+     "stagnated": false,
+     "stagnation_count": 0,
+     "treasury": 129921.26,
+     "wages_total": 231.8
+    },
+    "county_northfield": {
+     "backlog_days_over": 0,
+     "daily_capacity": 3.0,
+     "level": "county",
+     "name": "Northfield County",
+     "next_round_day": 62,
+     "queue_cost": 0.0,
+     "queue_enqueued": 8,
+     "queue_executed": 7,
+     "queue_items": 1,
+     "staff": 3.0,
+     "staff_target": 3.0,
+     "stagnated": false,
+     "stagnation_count": 0,
+     "treasury": 25224.31,
+     "wages_total": 235.6
+    },
+    "county_southport": {
+     "backlog_days_over": 0,
+     "daily_capacity": 2.0,
+     "level": "county",
+     "name": "Southport County",
+     "next_round_day": 63,
+     "queue_cost": 0.0,
+     "queue_enqueued": 1,
+     "queue_executed": 1,
+     "queue_items": 0,
+     "staff": 2.0,
+     "staff_target": 2.0,
+     "stagnated": false,
+     "stagnation_count": 0,
+     "treasury": 10289.74,
+     "wages_total": 190.37
+    },
+    "state_central_province": {
+     "backlog_days_over": 0,
+     "daily_capacity": 3.0,
+     "level": "state",
+     "name": "Central Province",
+     "next_round_day": 61,
+     "queue_cost": 0.0,
+     "queue_enqueued": 6,
+     "queue_executed": 5,
+     "queue_items": 1,
+     "staff": 3.0,
+     "staff_target": 3.0,
+     "stagnated": false,
+     "stagnation_count": 0,
+     "treasury": 44403.8,
+     "wages_total": 237.24
+    },
+    "town_harrowfield": {
+     "backlog_days_over": 10,
+     "daily_capacity": 0.0,
+     "level": "town",
+     "name": "Harrowfield Town Council",
+     "next_round_day": 66,
+     "queue_cost": 7.0,
+     "queue_enqueued": 7,
+     "queue_executed": 0,
+     "queue_items": 7,
+     "staff": 0.0,
+     "staff_target": 2.0,
+     "stagnated": true,
+     "stagnation_count": 1,
+     "treasury": -833.44,
+     "wages_total": 140.53
+    },
+    "town_ironbridge": {
+     "backlog_days_over": 0,
+     "daily_capacity": 3.0,
+     "level": "town",
+     "name": "Ironbridge Town Council",
+     "next_round_day": 64,
+     "queue_cost": 5.0,
+     "queue_enqueued": 49,
+     "queue_executed": 44,
+     "queue_items": 5,
+     "staff": 3.0,
+     "staff_target": 3.0,
+     "stagnated": false,
+     "stagnation_count": 0,
+     "treasury": 21864.53,
+     "wages_total": 228.59
+    },
+    "town_lakeside": {
+     "backlog_days_over": 7,
+     "daily_capacity": 0.0,
+     "level": "town",
+     "name": "Lakeside Town Council",
+     "next_round_day": 65,
+     "queue_cost": 4.0,
+     "queue_enqueued": 4,
+     "queue_executed": 0,
+     "queue_items": 4,
+     "staff": 0.0,
+     "staff_target": 2.0,
+     "stagnated": false,
+     "stagnation_count": 0,
+     "treasury": -3799.82,
+     "wages_total": 131.67
+    }
+   }
+  },
+  "75": {
+   "bargaining_log_tail": [
+    {
+     "cost": 13.0,
+     "day": 30,
+     "entries": [
+      {
+       "kind": "policy",
+       "new": 0.2,
+       "old": 0.1,
+       "policy": "safety_standard_floor"
+      },
+      {
+       "kind": "staff",
+       "new": 3.0,
+       "old": 2.0,
+       "policy": "staff_target"
+      },
+      {
+       "kind": "policy",
+       "new": 0.55,
+       "old": 0.65,
+       "policy": "subsidy_threshold"
+      },
+      {
+       "kind": "policy",
+       "new": 0.03,
+       "old": 0.05,
+       "policy": "base_tax_rate"
+      }
+     ],
+     "gov": "country_valdris",
+     "kind": "package_agreed",
+     "nets": {
+      "faction_agrarian": 0.0044,
+      "faction_green": 0.147,
+      "faction_industrial": -0.0119,
+      "faction_labour": 0.294
+     },
+     "package_id": "pkg_001"
+    },
+    {
+     "cost": 7.0,
+     "day": 31,
+     "entries": [
+      {
+       "kind": "policy",
+       "new": 0.2,
+       "old": 0.1,
+       "policy": "building_code"
+      },
+      {
+       "kind": "staff",
+       "new": 3.0,
+       "old": 2.0,
+       "policy": "staff_target"
+      }
+     ],
+     "gov": "state_central_province",
+     "kind": "package_agreed",
+     "nets": {
+      "faction_green": 0.147,
+      "faction_industrial": -0.0213,
+      "faction_labour": 0.147
+     },
+     "package_id": "pkg_002"
+    },
+    {
+     "cost": 10.0,
+     "day": 32,
+     "entries": [
+      {
+       "kind": "policy",
+       "new": 1.2,
+       "old": 1.0,
+       "policy": "road_policy"
+      },
+      {
+       "kind": "policy",
+       "new": 1.2,
+       "old": 1.0,
+       "policy": "sheriff_policy"
+      },
+      {
+       "kind": "staff",
+       "new": 3.0,
+       "old": 2.0,
+       "policy": "staff_target"
+      }
+     ],
+     "gov": "county_northfield",
+     "kind": "package_agreed",
+     "nets": {
+      "faction_green": 0.2,
+      "faction_industrial": 0.1803,
+      "faction_labour": 0.2932
+     },
+     "package_id": "pkg_003"
+    },
+    {
+     "cost": 7.0,
+     "day": 33,
+     "entries": [
+      {
+       "kind": "policy",
+       "new": 1.2,
+       "old": 1.0,
+       "policy": "road_policy"
+      },
+      {
+       "kind": "policy",
+       "new": 1.2,
+       "old": 1.0,
+       "policy": "sheriff_policy"
+      }
+     ],
+     "gov": "county_southport",
+     "kind": "package_agreed",
+     "nets": {
+      "faction_green": 0.2,
+      "faction_industrial": 0.1402,
+      "faction_labour": 0.2955
+     },
+     "package_id": "pkg_004"
+    },
+    {
+     "cost": 7.0,
+     "day": 34,
+     "entries": [
+      {
+       "kind": "policy",
+       "new": 0.005,
+       "old": 0.01,
+       "policy": "local_fee"
+      },
+      {
+       "kind": "staff",
+       "new": 3.0,
+       "old": 2.0,
+       "policy": "staff_target"
+      }
+     ],
+     "gov": "town_ironbridge",
+     "kind": "package_agreed",
+     "nets": {
+      "faction_agrarian": 0.0011,
+      "faction_industrial": 0.0024
+     },
+     "package_id": "pkg_005"
+    },
+    {
+     "day": 35,
+     "gov": "town_lakeside",
+     "kind": "round_skipped_frozen"
+    },
+    {
+     "day": 36,
+     "gov": "state_central_province",
+     "kind": "package_enacted",
+     "package_id": "pkg_002"
+    },
+    {
+     "day": 36,
+     "gov": "town_harrowfield",
+     "kind": "round_skipped_frozen"
+    },
+    {
+     "day": 37,
+     "gov": "county_northfield",
+     "kind": "package_enacted",
+     "package_id": "pkg_003"
+    },
+    {
+     "day": 37,
+     "gov": "county_southport",
+     "kind": "package_enacted",
+     "package_id": "pkg_004"
+    },
+    {
+     "day": 39,
+     "gov": "country_valdris",
+     "kind": "package_enacted",
+     "package_id": "pkg_001"
+    },
+    {
+     "day": 39,
+     "gov": "town_ironbridge",
+     "kind": "package_enacted",
+     "package_id": "pkg_005"
+    },
+    {
+     "day": 60,
+     "gov": "country_valdris",
+     "kind": "round_no_pair"
+    },
+    {
+     "day": 61,
+     "gov": "state_central_province",
+     "kind": "round_no_pair"
+    },
+    {
+     "day": 62,
+     "gov": "county_northfield",
+     "kind": "round_skipped_frozen"
+    },
+    {
+     "day": 63,
+     "gov": "county_southport",
+     "kind": "round_skipped_frozen"
+    },
+    {
+     "day": 64,
+     "gov": "town_ironbridge",
+     "kind": "round_skipped_frozen"
+    },
+    {
+     "day": 65,
+     "gov": "town_lakeside",
+     "kind": "round_skipped_frozen"
+    },
+    {
+     "day": 66,
+     "gov": "town_harrowfield",
+     "kind": "round_skipped_frozen"
+    }
+   ],
+   "packages": [
+    {
+     "day_agreed": 30,
+     "day_enacted": 39,
+     "entries": [
+      {
+       "kind": "policy",
+       "new": 0.2,
+       "old": 0.1,
+       "policy": "safety_standard_floor"
+      },
+      {
+       "kind": "staff",
+       "new": 3.0,
+       "old": 2.0,
+       "policy": "staff_target"
+      },
+      {
+       "kind": "policy",
+       "new": 0.55,
+       "old": 0.65,
+       "policy": "subsidy_threshold"
+      },
+      {
+       "kind": "policy",
+       "new": 0.03,
+       "old": 0.05,
+       "policy": "base_tax_rate"
+      }
+     ],
+     "gov": "country_valdris",
+     "package_id": "pkg_001",
+     "status": "enacted",
+     "unilateral": false
+    },
+    {
+     "day_agreed": 31,
+     "day_enacted": 36,
+     "entries": [
+      {
+       "kind": "policy",
+       "new": 0.2,
+       "old": 0.1,
+       "policy": "building_code"
+      },
+      {
+       "kind": "staff",
+       "new": 3.0,
+       "old": 2.0,
+       "policy": "staff_target"
+      }
+     ],
+     "gov": "state_central_province",
+     "package_id": "pkg_002",
+     "status": "enacted",
+     "unilateral": false
+    },
+    {
+     "day_agreed": 32,
+     "day_enacted": 37,
+     "entries": [
+      {
+       "kind": "policy",
+       "new": 1.2,
+       "old": 1.0,
+       "policy": "road_policy"
+      },
+      {
+       "kind": "policy",
+       "new": 1.2,
+       "old": 1.0,
+       "policy": "sheriff_policy"
+      },
+      {
+       "kind": "staff",
+       "new": 3.0,
+       "old": 2.0,
+       "policy": "staff_target"
+      }
+     ],
+     "gov": "county_northfield",
+     "package_id": "pkg_003",
+     "status": "enacted",
+     "unilateral": false
+    },
+    {
+     "day_agreed": 33,
+     "day_enacted": 37,
+     "entries": [
+      {
+       "kind": "policy",
+       "new": 1.2,
+       "old": 1.0,
+       "policy": "road_policy"
+      },
+      {
+       "kind": "policy",
+       "new": 1.2,
+       "old": 1.0,
+       "policy": "sheriff_policy"
+      }
+     ],
+     "gov": "county_southport",
+     "package_id": "pkg_004",
+     "status": "enacted",
+     "unilateral": false
+    },
+    {
+     "day_agreed": 34,
+     "day_enacted": 39,
+     "entries": [
+      {
+       "kind": "policy",
+       "new": 0.005,
+       "old": 0.01,
+       "policy": "local_fee"
+      },
+      {
+       "kind": "staff",
+       "new": 3.0,
+       "old": 2.0,
+       "policy": "staff_target"
+      }
+     ],
+     "gov": "town_ironbridge",
+     "package_id": "pkg_005",
+     "status": "enacted",
+     "unilateral": false
+    }
+   ],
+   "policies": {
+    "country_valdris": {
+     "base_tax_rate": 0.03,
+     "safety_standard_floor": 0.2,
+     "subsidy_threshold": 0.55,
+     "tariff_schedule": 0.0
+    },
+    "county_northfield": {
+     "road_policy": 1.2,
+     "sheriff_policy": 1.2
+    },
+    "county_southport": {
+     "road_policy": 1.2,
+     "sheriff_policy": 1.2
+    },
+    "state_central_province": {
+     "building_code": 0.2,
+     "env_standard": 0.25
+    },
+    "town_harrowfield": {
+     "local_fee": 0.01
+    },
+    "town_ironbridge": {
+     "local_fee": 0.005
+    },
+    "town_lakeside": {
+     "local_fee": 0.01
+    }
+   },
+   "policy_changes": [
+    {
+     "day": 4,
+     "effect": "later high-risk routed permit scores move with state environmental standard for all permits in Central Province",
+     "new": 0.25,
+     "old": 0.1,
+     "package_id": null,
+     "policy": "state env_standard",
+     "reference_score_after": 0.472,
+     "reference_score_before": 0.499,
+     "trigger": "Green Accord influence 0.22 >= 0.2"
+    },
+    {
+     "day": 36,
+     "effect": "Construction-sector routed permits score (building_code - 0.10) x 0.5 higher safety",
+     "new": 0.2,
+     "old": 0.1,
+     "package_id": "pkg_002",
+     "policy": "state building_code",
+     "trigger": "package pkg_002 enacted"
+    },
+    {
+     "day": 37,
+     "effect": "county road_factor = road_base x road_policy (cap 1.2)",
+     "new": 1.2,
+     "old": 1.0,
+     "package_id": "pkg_003",
+     "policy": "county road_policy",
+     "trigger": "package pkg_003 enacted"
+    },
+    {
+     "day": 37,
+     "effect": "county sheriff_factor = sheriff_base x sheriff_policy (cap 1.2)",
+     "new": 1.2,
+     "old": 1.0,
+     "package_id": "pkg_003",
+     "policy": "county sheriff_policy",
+     "trigger": "package pkg_003 enacted"
+    },
+    {
+     "day": 37,
+     "effect": "county road_factor = road_base x road_policy (cap 1.2)",
+     "new": 1.2,
+     "old": 1.0,
+     "package_id": "pkg_004",
+     "policy": "county road_policy",
+     "trigger": "package pkg_004 enacted"
+    },
+    {
+     "day": 37,
+     "effect": "county sheriff_factor = sheriff_base x sheriff_policy (cap 1.2)",
+     "new": 1.2,
+     "old": 1.0,
+     "package_id": "pkg_004",
+     "policy": "county sheriff_policy",
+     "trigger": "package pkg_004 enacted"
+    },
+    {
+     "day": 39,
+     "effect": "floor under every authority's safety weight in routed permit scoring",
+     "new": 0.2,
+     "old": 0.1,
+     "package_id": "pkg_001",
+     "policy": "country safety_standard_floor",
+     "trigger": "package pkg_001 enacted"
+    },
+    {
+     "day": 39,
+     "effect": "country grievance level that triggers the $400/day subsidy",
+     "new": 0.55,
+     "old": 0.65,
+     "package_id": "pkg_001",
+     "policy": "country subsidy_threshold",
+     "trigger": "package pkg_001 enacted"
+    },
+    {
+     "day": 39,
+     "effect": "country share of daily construction margins",
+     "new": 0.03,
+     "old": 0.05,
+     "package_id": "pkg_001",
+     "policy": "country base_tax_rate",
+     "trigger": "package pkg_001 enacted"
+    },
+    {
+     "day": 39,
+     "effect": "town share of that town's daily construction margins",
+     "new": 0.005,
+     "old": 0.01,
+     "package_id": "pkg_005",
+     "policy": "town local_fee",
+     "trigger": "package pkg_005 enacted"
+    }
+   ],
+   "queued_permits": [
+    {
+     "authority": "town_harrowfield",
+     "decision_day": 51,
+     "delay_count": 0,
+     "facility": "Meals \u2014 Harrowfield \u2014 Meal Shortage",
+     "status": "pending"
+    },
+    {
+     "authority": "town_harrowfield",
+     "decision_day": 52,
+     "delay_count": 0,
+     "facility": "Personal Care \u2014 Harrowfield \u2014 Care Shortage",
+     "status": "pending"
+    },
+    {
+     "authority": "town_harrowfield",
+     "decision_day": 53,
+     "delay_count": 0,
+     "facility": "Health Services \u2014 Harrowfield \u2014 Clinic Shortage",
+     "status": "pending"
+    },
+    {
+     "authority": "town_harrowfield",
+     "decision_day": 53,
+     "delay_count": 0,
+     "facility": "Town Court \u2014 Harrowfield \u2014 permit Charter",
+     "status": "pending"
+    },
+    {
+     "authority": "town_harrowfield",
+     "decision_day": 54,
+     "delay_count": 0,
+     "facility": "Entertainment \u2014 Harrowfield \u2014 Leisure Shortage",
+     "status": "pending"
+    },
+    {
+     "authority": "town_harrowfield",
+     "decision_day": 55,
+     "delay_count": 0,
+     "facility": "Repair Services \u2014 Harrowfield \u2014 Repair Shortage",
+     "status": "pending"
+    },
+    {
+     "authority": "town_lakeside",
+     "decision_day": 56,
+     "delay_count": 0,
+     "facility": "Meals \u2014 Lakeside \u2014 Meal Shortage",
+     "status": "pending"
+    },
+    {
+     "authority": "town_harrowfield",
+     "decision_day": 56,
+     "delay_count": 0,
+     "facility": "Library \u2014 Harrowfield \u2014 Reading Shortage",
+     "status": "pending"
+    },
+    {
+     "authority": "town_lakeside",
+     "decision_day": 57,
+     "delay_count": 0,
+     "facility": "Personal Care \u2014 Lakeside \u2014 Care Shortage",
+     "status": "pending"
+    },
+    {
+     "authority": "town_lakeside",
+     "decision_day": 58,
+     "delay_count": 0,
+     "facility": "Health Services \u2014 Lakeside \u2014 Clinic Shortage",
+     "status": "pending"
+    },
+    {
+     "authority": "town_lakeside",
+     "decision_day": 58,
+     "delay_count": 0,
+     "facility": "Town Court \u2014 Lakeside \u2014 permit Charter",
+     "status": "pending"
+    },
+    {
+     "authority": "town_lakeside",
+     "decision_day": 65,
+     "delay_count": 0,
+     "facility": "Entertainment \u2014 Lakeside \u2014 Leisure Shortage",
+     "status": "pending"
+    },
+    {
+     "authority": "town_lakeside",
+     "decision_day": 66,
+     "delay_count": 0,
+     "facility": "Repair Services \u2014 Lakeside \u2014 Repair Shortage",
+     "status": "pending"
+    },
+    {
+     "authority": "town_harrowfield",
+     "decision_day": 66,
+     "delay_count": 0,
+     "facility": "Professional Services \u2014 Harrowfield \u2014 Bookkeeping Shortage",
+     "status": "pending"
+    },
+    {
+     "authority": "town_lakeside",
+     "decision_day": 67,
+     "delay_count": 0,
+     "facility": "Library \u2014 Lakeside \u2014 Reading Shortage",
+     "status": "pending"
+    },
+    {
+     "authority": "town_lakeside",
+     "decision_day": 68,
+     "delay_count": 0,
+     "facility": "Labour \u2014 Lakeside \u2014 Shortage Charter",
+     "status": "pending"
+    },
+    {
+     "authority": "town_harrowfield",
+     "decision_day": 68,
+     "delay_count": 0,
+     "facility": "Labour \u2014 Harrowfield \u2014 Shortage Charter",
+     "status": "pending"
+    },
+    {
+     "authority": "town_lakeside",
+     "decision_day": 69,
+     "delay_count": 0,
+     "facility": "Professional Services \u2014 Lakeside \u2014 Bookkeeping Shortage",
+     "status": "pending"
+    },
+    {
+     "authority": "town_lakeside",
+     "decision_day": 71,
+     "delay_count": 0,
+     "facility": "Housing_Material \u2014 Lakeside \u2014 Skilled Demand Charter",
+     "status": "pending"
+    },
+    {
+     "authority": "town_lakeside",
+     "decision_day": 77,
+     "delay_count": 0,
+     "facility": "Tools \u2014 Lakeside \u2014 Skilled Demand Charter",
+     "status": "pending"
+    },
+    {
+     "authority": "town_ironbridge",
+     "decision_day": 78,
+     "delay_count": 0,
+     "facility": "Professional Services \u2014 Ironbridge \u2014 Bookkeeping Shortage",
+     "status": "pending"
+    },
+    {
+     "authority": "town_lakeside",
+     "decision_day": 78,
+     "delay_count": 0,
+     "facility": "Lumber \u2014 Lakeside \u2014 Skilled Demand Charter",
+     "status": "pending"
+    }
+   ],
+   "register": {
+    "country_valdris": {
+     "backlog_days_over": 0,
+     "daily_capacity": 3.0,
+     "level": "country",
+     "name": "Government of Valdris",
+     "next_round_day": 90,
+     "queue_cost": 0.0,
+     "queue_enqueued": 6,
+     "queue_executed": 6,
+     "queue_items": 0,
+     "staff": 3.0,
+     "staff_target": 3.0,
+     "stagnated": false,
+     "stagnation_count": 0,
+     "treasury": 155667.14,
+     "wages_total": 321.29
+    },
+    "county_northfield": {
+     "backlog_days_over": 0,
+     "daily_capacity": 3.0,
+     "level": "county",
+     "name": "Northfield County",
+     "next_round_day": 92,
+     "queue_cost": 0.0,
+     "queue_enqueued": 10,
+     "queue_executed": 10,
+     "queue_items": 0,
+     "staff": 3.0,
+     "staff_target": 3.0,
+     "stagnated": false,
+     "stagnation_count": 0,
+     "treasury": 36748.48,
+     "wages_total": 325.05
+    },
+    "county_southport": {
+     "backlog_days_over": 0,
+     "daily_capacity": 2.0,
+     "level": "county",
+     "name": "Southport County",
+     "next_round_day": 93,
+     "queue_cost": 0.0,
+     "queue_enqueued": 1,
+     "queue_executed": 1,
+     "queue_items": 0,
+     "staff": 2.0,
+     "staff_target": 2.0,
+     "stagnated": false,
+     "stagnation_count": 0,
+     "treasury": 10857.58,
+     "wages_total": 250.07
+    },
+    "state_central_province": {
+     "backlog_days_over": 0,
+     "daily_capacity": 3.0,
+     "level": "state",
+     "name": "Central Province",
+     "next_round_day": 91,
+     "queue_cost": 0.0,
+     "queue_enqueued": 6,
+     "queue_executed": 6,
+     "queue_items": 0,
+     "staff": 3.0,
+     "staff_target": 3.0,
+     "stagnated": false,
+     "stagnation_count": 0,
+     "treasury": 64113.56,
+     "wages_total": 326.72
+    },
+    "town_harrowfield": {
+     "backlog_days_over": 10,
+     "daily_capacity": 0.0,
+     "level": "town",
+     "name": "Harrowfield Town Council",
+     "next_round_day": 96,
+     "queue_cost": 9.0,
+     "queue_enqueued": 9,
+     "queue_executed": 0,
+     "queue_items": 9,
+     "staff": 0.0,
+     "staff_target": 2.0,
+     "stagnated": true,
+     "stagnation_count": 1,
+     "treasury": -427.59,
+     "wages_total": 140.53
+    },
+    "town_ironbridge": {
+     "backlog_days_over": 0,
+     "daily_capacity": 3.0,
+     "level": "town",
+     "name": "Ironbridge Town Council",
+     "next_round_day": 94,
+     "queue_cost": 1.0,
+     "queue_enqueued": 56,
+     "queue_executed": 55,
+     "queue_items": 1,
+     "staff": 3.0,
+     "staff_target": 3.0,
+     "stagnated": false,
+     "stagnation_count": 0,
+     "treasury": 32113.24,
+     "wages_total": 315.9
+    },
+    "town_lakeside": {
+     "backlog_days_over": 10,
+     "daily_capacity": 0.0,
+     "level": "town",
+     "name": "Lakeside Town Council",
+     "next_round_day": 95,
+     "queue_cost": 12.0,
+     "queue_enqueued": 12,
+     "queue_executed": 0,
+     "queue_items": 12,
+     "staff": 0.0,
+     "staff_target": 2.0,
+     "stagnated": true,
+     "stagnation_count": 1,
+     "treasury": -2731.14,
+     "wages_total": 131.67
+    }
+   }
+  }
+ },
+ "validate": true
+}

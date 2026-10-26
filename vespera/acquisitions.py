@@ -802,7 +802,24 @@ class AcquisitionsWorld:
         lst = self._listing_for_corp(corp_target.entity_id)
         if lst is None:
             return False
-        price = valuation(True, lst.price, self._shares_outstanding(lst),
+        # BUREAUCRACY UPDATE (D8 step 7, 2026-10-26): outstanding
+        # shares are shares_issued minus treasury holdings, and a
+        # newly listed corporation holds ALL its shares in treasury
+        # until its first trade -- so a corporation acquired on its
+        # listing day used to price at exactly $0.00 (observed:
+        # acq_0298, day 70, gain_capacity, target listed day 70,
+        # price 0.0, while the same listing priced 5.87 by day 75).
+        # A $0 control transfer violates the test's structural
+        # invariant (price > 0) and the design's economics, so
+        # fall back to shares_issued when nothing is outstanding
+        # yet: the corporation's equity does not vanish because
+        # its shares have not traded yet. Only listing-day (or
+        # fully-treasury) attempts move; all other valuations are
+        # unchanged.
+        outstanding = self._shares_outstanding(lst)
+        if outstanding <= 0:
+            outstanding = lst.shares_issued
+        price = valuation(True, lst.price, outstanding,
                           0.0, 0.0, False)
         integ = integration_cost(price)
         wf = sum(reg.companies[m].workforce for m in corp_target.member_ids
