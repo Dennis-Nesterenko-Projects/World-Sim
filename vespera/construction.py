@@ -410,7 +410,8 @@ class ConstructionWorld:
 
     def __init__(self, towns: List[Town], seed: int = 20261024,
                  distances: Optional[Dict[Tuple[str, str], float]] = None,
-                 import_enabled: bool = False):
+                 import_enabled: bool = False,
+                 academia_start_stage: int = 0):
         self.towns: Dict[str, Town] = {t.name: t for t in towns}
         self.ledgers: Dict[str, TownLedger] = {
             t.name: TownLedger(population=t.population) for t in towns}
@@ -520,6 +521,22 @@ class ConstructionWorld:
         self.academia_departments: List[Department] = []
         self.academia_research: List[ResearchGroup] = []
         self.academia_university_id: str = ""
+        # GROUND-TRUTH ACADEMIA-START HOOK (main-agent approved):
+        # academia_start_stage > 0 starts the world at that academia
+        # stage on the first step (see _apply_academia_start, which
+        # mirrors _open_academia_site). Default 0 = every
+        # pre-existing run unchanged: the branch never runs.
+        # A bare setattr to academia_stage is UNSAFE and must never
+        # be used instead: it leaves students, faculty, town, and
+        # university id at defaults — crashing the graduate ledger
+        # lookup on the empty town, or yielding 5.0 graduates from
+        # nothing if the town were patched in (both pinned in
+        # tests/test_gt_academia_hook.py).
+        if academia_start_stage not in (0, 1, 2, 3, 4):
+            raise ValueError(
+                f"academia_start_stage must be 0-4, got {academia_start_stage}")
+        self.academia_start_stage: int = academia_start_stage
+        self._academia_start_applied: bool = False
         self.graduates_total: float = 0.0
         self.graduate_destinations: Dict[str, float] = {}
         self.graduates_skilled_placed: float = 0.0
@@ -2398,6 +2415,88 @@ class ConstructionWorld:
                 f"influence {influence:.2f}; demands: {', '.join(demands)}",
                 eid, town))
 
+    def _apply_academia_start(self) -> None:
+        """Apply the academia-start hook once, on the first step.
+
+        Only runs when academia_start_stage > 0, the hook has not
+        applied yet, and no academia stage is already live (a fresh
+        world always starts at stage 0). With the default stage 0
+        this method returns immediately and changes nothing.
+
+        The initialisation mirrors _open_academia_site, minus the
+        site itself: no site is built, no construction labour is
+        released, no capital is spent, and no site duration elapses.
+        Students are drawn from the town's non-labour population
+        (capped by it) and faculty are recruited from the skilled
+        pool, exactly as site completion does; for stage 4 the
+        university id and departments come from the current
+        research problems (General Studies if none). Stage 1 is
+        informal tutoring, so it sets town only, with 0 students
+        and 0 faculty, as _advance_academia does for stage 1.
+        EmergentGenerationWorld AcademiaState is untouched.
+        The timeline entry says "start overlay" so the vault never
+        mistakes this for a completed site.
+        """
+        stage = getattr(self, "academia_start_stage", 0)
+        if stage == 0 or getattr(self, "_academia_start_applied", False):
+            return
+        if self.academia_stage != 0:
+            return
+        largest = max(self.towns.values(), key=lambda t: t.population)
+        town = largest.name
+        if stage == 1:
+            students, faculty = 0.0, 0.0
+        else:
+            students, faculty, _cworkers, _duration = ACADEMIA_SITE[stage]
+            led = self.ledgers[town]
+            if led.non_labour_population < students:
+                students = led.non_labour_population
+            led.students += students
+            recruited = self._recruit(town, faculty, 1.0, "faculty")
+            if recruited is None:
+                # Faculty shortfall: open with fewer faculty, logged
+                # in _open_academia_site's terms (same fallback).
+                faculty = max(0.0, led.free_skilled)
+                if faculty > 0:
+                    self._recruit(town, faculty, 1.0, "faculty")
+        self.academia_stage = stage
+        self.academia_stage_age = 0
+        self.academia_town = town
+        self.academia_students = students
+        self.academia_faculty = faculty
+        if stage == 4:
+            # Departments from current research problems.
+            problems = self.research_problems()
+            fields: Dict[str, str] = {}
+            for prob in problems:
+                fields[PROBLEM_FIELDS.get(prob, _title(prob))] = prob
+            if not fields:
+                fields["General Studies"] = "knowledge"
+            self.academia_university_id = f"uni_{_slug(town)}"
+            per_student = students / max(1, len(fields))
+            per_faculty = faculty / max(1, len(fields))
+            self.academia_departments = []
+            self.academia_research = []
+            for field_name, prob in sorted(fields.items()):
+                dep = Department(
+                    entity_id=f"dept_{_slug(town)}_{_slug(field_name)}",
+                    name=f"{field_name} Department", field=field_name, problem=prob,
+                    university_id=self.academia_university_id,
+                    students=per_student, faculty=per_faculty)
+                self.academia_departments.append(dep)
+                self.academia_research.append(ResearchGroup(
+                    entity_id=f"research_{_slug(town)}_{_slug(field_name)}",
+                    name=f"{field_name} Research Group", department_id=dep.entity_id,
+                    field=field_name, problem=prob, funding=5000.0))
+        self.timeline.append(LogEntry(
+            self.day, "academia", f"{town} Academia Stage {stage} (start overlay)",
+            f"academia start overlay: stage {stage} initialised on day 1 "
+            f"without a site (students {students:.0f}, faculty {faculty:.0f}); "
+            f"no site built, no capital spent, earlier stages skipped as an "
+            f"overlay consequence, not an emergent completion",
+            f"academia_start_{stage}", town))
+        self._academia_start_applied = True
+
     def _advance_academia(self) -> None:
         """Stage 1 tutoring is informal; stages 2-4 require a site."""
         self.academia_stage_age += 1
@@ -2489,6 +2588,12 @@ class ConstructionWorld:
     # -- one day ---------------------------------------------------------------
     def step(self) -> None:
         self.day += 1
+        # Academia-start hook runs before _advance_academia so day 1
+        # already uses real start state (and so _advance_academia
+        # cannot spuriously fire stage 1 tutoring on day 1 first).
+        # With the default stage 0 this is a no-op. Stage age is 0
+        # at hook time and becomes 1 after _advance_academia below.
+        self._apply_academia_start()
         for op in self.operations.values():
             op.age += 1
             # Training ramp for newly opened operations.
