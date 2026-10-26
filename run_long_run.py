@@ -20,13 +20,30 @@ IntegrationWorld) in memory and exports PERIODS ONLY:
   * A progress log is flushed after every month and every
     year, and on every threshold crossing, to a workspace
     path (default ~/workspace/vespera_long_run_progress.log,
-    NOT /tmp).  That log is REPORTING for a running sim:
-    if the VM restarts, at most one month of reporting is
-    lost from the log's point of view, but the run itself
-    does NOT resume -- Dennis decided a sim runs until it
-    is paused and stopped, and there is NO world save/load
-    or resume checkpointing in this harness, and none is
-    implied by the progress log.
+    NOT /tmp).  That log is REPORTING for a running sim.
+
+Checkpoint / resume (forward-only, added 2026-10-25):
+  Dennis's earlier NO-save/load decision is SUPERSEDED
+  for this purpose only, by his instruction to continue
+  a simulation after system loss.  The harness now
+  checkpoints the FULL world + harness state at month
+  boundaries (default every 30 days, --checkpoint-every)
+  into a workspace checkpoint directory (CLI default
+  <output-dir>/checkpoints, never /tmp for a real run),
+  and resumes forward from the latest checkpoint with
+  --resume-from <dir-or-file>.  See vespera/checkpoint.py
+  for the full design: pickle of one world+harness graph,
+  sidecar metadata verified BEFORE loading, config
+  mismatch refuses, --days is an absolute target day,
+  period export is rewritten from checkpoint state on
+  resume (so months are never duplicated), and no
+  rollback / branch-restore feature is provided.  The
+  progress log alone still does NOT resume a run; only
+  a checkpoint does.  If /tmp is wiped, recreate the
+  venv first (python3 -m venv /tmp/vespera-venv +
+  pip install pytest pydantic, or a venv under
+  ~/workspace, which persists) -- checkpoint files
+  themselves must not live in /tmp.
 
 Full-run file target: monthly aggregates (1 CSV, 120 rows
 for 3,600 days) + year files (10) + threshold log (1) +
@@ -102,6 +119,14 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent
 sys.path.insert(0, str(ROOT))
 
+from vespera.checkpoint import (
+    CheckpointConfigError,
+    DEFAULT_CHECKPOINT_EVERY,
+    load_checkpoint,
+    metadata_for,
+    resolve_resume_path,
+    save_checkpoint,
+)
 from vespera.population_traits import PopulationTraitsWorld
 
 SEED = 20261024
@@ -979,28 +1004,81 @@ def _year_md(snap, identity_row):
     return "".join(lines)
 
 
+def _harness_state(initial_trade_stock, initial_stage, monthly_rows,
+                   year_snaps, identity_rows, thresholds, threshold_log,
+                   timings, prev_collapsed, prev_settlements, acc,
+                   elapsed_prior=0.0):
+    """The harness state that must travel with a checkpoint.
+    It is pickled in ONE graph with the world (see
+    vespera/checkpoint.py), so prev_settlements objects are
+    the same objects as in the world, not copies."""
+    return {
+        "initial_trade_stock": initial_trade_stock,
+        "initial_stage": initial_stage,
+        "monthly_rows": monthly_rows,
+        "year_snaps": year_snaps,
+        "identity_rows": identity_rows,
+        "thresholds": thresholds,
+        "threshold_log": threshold_log,
+        "timings": timings,
+        "prev_collapsed": prev_collapsed,
+        "prev_settlements": prev_settlements,
+        "acc_sums": dict(acc.sums),
+        "acc_count": acc.count,
+        "acc_last": acc.last,
+        "elapsed_prior": elapsed_prior,
+    }
+
+
 def run_long_run(days, output_dir, progress_path=None, seed=SEED,
-                 verbose=True, _force_collapse=None):
-    """Run `days` days of PopulationTraitsWorld with period
-    export only.  Returns a result dict containing the world
-    (for independent validation by the caller), monthly
-    rows, year snapshots, identity rows, threshold log,
-    timings, and the list of files written.
+                 verbose=True, _force_collapse=None,
+                 checkpoint_dir=None, checkpoint_every=DEFAULT_CHECKPOINT_EVERY,
+                 resume_from=None):
+    """Run to day `days` (ABSOLUTE target day, not additional
+    days) of PopulationTraitsWorld with period export only.
+    Returns a result dict containing the world (for
+    independent validation by the caller), monthly rows,
+    year snapshots, identity rows, threshold log, timings,
+    and the list of files written.
 
     `_force_collapse` is a TEST-ONLY hook: (town, type) to
     mark collapsed in the environment layer before stepping,
     so a test can prove the harness records town/type
     end-to-end without waiting for a natural collapse.
     It is not exposed by the CLI and is not a sim rule.
+    It is ignored on resume (a forced collapse before a
+    checkpoint is already in the checkpoint state).
+
+    Checkpoint / resume (forward-only, see
+    vespera/checkpoint.py): if `checkpoint_dir` is given,
+    the full world + harness state is checkpointed at
+    every `checkpoint_every` days, but only at month
+    boundaries in practice (the harness checkpoints after
+    the month/year blocks for a day, and the default
+    checkpoint_every is 30).  If `resume_from` is given
+    (a checkpoint directory or file), the latest / named
+    checkpoint is loaded, its config is verified against
+    `seed` / population_growth / Ironbridge, period CSVs
+    are rewritten from checkpoint state (so months are
+    never duplicated), and stepping continues from
+    checkpoint day + 1 to `days`.  Config mismatch, a
+    missing checkpoint, or a checkpoint day already at
+    or beyond `days` raises instead of silently
+    continuing a different world.  Library default is
+    NO checkpointing (checkpoint_dir=None); the CLI
+    defaults checkpoint_dir to <output-dir>/checkpoints.
     """
+    if checkpoint_every is not None and int(checkpoint_every) <= 0:
+        raise ValueError("checkpoint_every must be positive or None")
     output_dir = Path(output_dir)
     output_dir.mkdir(parents=True, exist_ok=True)
     monthly_path = output_dir / "MonthlyAggregates.csv"
     threshold_path = output_dir / "ThresholdLog.csv"
     identity_path = output_dir / "IdentitySeries.csv"
-    for p in (monthly_path, threshold_path, identity_path):
-        if p.exists():
-            p.unlink()
+    if resume_from is None:
+        for p in (monthly_path, threshold_path, identity_path):
+            if p.exists():
+                p.unlink()
     monthly_fields = ["month", "month_end_day", "days_in_month", "partial"] + \
         [f"{k}_mean" for k in MONTHLY_KEYS] + [f"{k}_end" for k in MONTHLY_KEYS]
     threshold_fields = ["day", "name", "label", "town", "type", "identity", "status"]
@@ -1015,52 +1093,121 @@ def run_long_run(days, output_dir, progress_path=None, seed=SEED,
                        "capital", "operations", "capital_per_operation",
                        "capital_per_capita", "float_forward", "float_reverse",
                        "float_diff"]
-    _append_csv_row(monthly_path, monthly_fields, {})  # header only, via empty row trick
-    # Rewrite header-only files cleanly (the trick above wrote
-    # an empty row; replace with header only).
-    for path, fields in ((monthly_path, monthly_fields),
-                         (threshold_path, threshold_fields),
-                         (identity_path, identity_fields)):
-        with open(path, "w", newline="") as fh:
-            csv.DictWriter(fh, fieldnames=fields).writeheader()
+    if resume_from is not None:
+        # -- Resume branch: load, verify BEFORE unpickling
+        # is impossible for the world itself (pickle), so
+        # verify the sidecar metadata first, then load.
+        # Only checkpoints from the user's own directory
+        # may be loaded; see vespera/checkpoint.py header.
+        pkl_path = resolve_resume_path(resume_from)
+        meta = metadata_for(pkl_path)
+        if meta is None or meta.get("seed") is None:
+            raise CheckpointConfigError(
+                f"checkpoint {pkl_path} has no verifiable sidecar metadata; "
+                "refusing to resume without a seed/mode/capital check")
+        from vespera.checkpoint import verify_config as _verify_config
+        _verify_config(meta, seed=seed, expansion_mode="population_growth",
+                       capital_town="Ironbridge")
+        ckpt_day = int(meta.get("day", -1))
+        if ckpt_day >= int(days):
+            raise ValueError(
+                f"checkpoint day {ckpt_day} is already at or beyond target days {days}; "
+                "nothing to resume")
+        world, hs, _meta = load_checkpoint(pkl_path)
+        if int(getattr(world, "day", -1)) != ckpt_day:
+            raise ValueError(
+                f"checkpoint world day {getattr(world, 'day', None)} != metadata day {ckpt_day}; "
+                "refusing to resume a mismatched checkpoint")
+        refs = Refs(world)
+        initial_trade_stock = _f(hs.get("initial_trade_stock", 0.0))
+        initial_stage = _f(hs.get("initial_stage", 0.0))
+        acc = MonthlyAccumulator()
+        acc.sums = dict(hs.get("acc_sums", {k: 0.0 for k in MONTHLY_KEYS}))
+        acc.count = int(hs.get("acc_count", 0))
+        acc.last = hs.get("acc_last")
+        monthly_rows = list(hs.get("monthly_rows", []))
+        year_snaps = list(hs.get("year_snaps", []))
+        identity_rows = list(hs.get("identity_rows", []))
+        thresholds = dict(hs.get("thresholds", {}))
+        threshold_log = list(hs.get("threshold_log", []))
+        timings = list(hs.get("timings", []))
+        prev_collapsed = set(hs.get("prev_collapsed", set()))
+        prev_settlements = dict(hs.get("prev_settlements", {}))
+        elapsed_prior = float(hs.get("elapsed_prior", 0.0))
+        # Rewrite period CSVs from checkpoint state: this
+        # truncates any months/years/thresholds after the
+        # checkpoint day (the named-older case) and makes
+        # the latest-checkpoint case idempotent.  Year
+        # files after the checkpoint year are deleted;
+        # year files at or before it are already correct
+        # and are left in place.
+        _write_csv(monthly_path, monthly_fields, monthly_rows)
+        _write_csv(threshold_path, threshold_fields, threshold_log)
+        _id_rows = []
+        for ident in identity_rows:
+            _id_rows.append({k: ident.get(k, "") for k in identity_fields})
+        _write_csv(identity_path, identity_fields, _id_rows)
+        keep_year = ckpt_day // YEAR_DAYS
+        for yf in output_dir.glob("Year_*.md"):
+            try:
+                yn = int(yf.stem.split("_")[1])
+            except Exception:
+                continue
+            if yn > keep_year:
+                yf.unlink()
+        _append_progress(progress_path,
+                         f"RESUME from checkpoint day {ckpt_day} "
+                         f"file={pkl_path} target_days={days} seed={seed}")
+        checkpoint_files = []
+    else:
+        _append_csv_row(monthly_path, monthly_fields, {})  # header only, via empty row trick
+        # Rewrite header-only files cleanly (the trick above wrote
+        # an empty row; replace with header only).
+        for path, fields in ((monthly_path, monthly_fields),
+                             (threshold_path, threshold_fields),
+                             (identity_path, identity_fields)):
+            with open(path, "w", newline="") as fh:
+                csv.DictWriter(fh, fieldnames=fields).writeheader()
 
-    world = PopulationTraitsWorld(seed=seed, expansion_mode="population_growth",
-                                  capital_town="Ironbridge")
-    refs = Refs(world)
-    integ = refs.get("IntegrationWorld")
-    initial_trade_stock = 0.0
-    if integ is not None:
-        try:
-            initial_trade_stock = _f(integ.totals().get("trade_stock_total", 0.0))
-        except Exception:
-            initial_trade_stock = 0.0
-    initial_stage = _f(getattr(world.cw, "academia_stage", 0))
-    if _force_collapse is not None:
-        env = refs.get("EnvironmentWorld")
-        if env is not None:
-            town, type_ = _force_collapse
-            te = env._ensure(town)
-            te.eco_collapsed[type_] = True
+        world = PopulationTraitsWorld(seed=seed, expansion_mode="population_growth",
+                                      capital_town="Ironbridge")
+        refs = Refs(world)
+        integ = refs.get("IntegrationWorld")
+        initial_trade_stock = 0.0
+        if integ is not None:
+            try:
+                initial_trade_stock = _f(integ.totals().get("trade_stock_total", 0.0))
+            except Exception:
+                initial_trade_stock = 0.0
+        initial_stage = _f(getattr(world.cw, "academia_stage", 0))
+        if _force_collapse is not None:
+            env = refs.get("EnvironmentWorld")
+            if env is not None:
+                town, type_ = _force_collapse
+                te = env._ensure(town)
+                te.eco_collapsed[type_] = True
 
-    _append_progress(progress_path,
-                     f"RUN START days={days} seed={seed} mode=population_growth "
-                     f"capital=Ironbridge Valdris-only day-22-coal-only")
-    acc = MonthlyAccumulator()
-    monthly_rows = []
-    year_snaps = []
-    identity_rows = []
-    thresholds = {}
-    threshold_log = []
-    timings = []
-    # Day-0 collapsed set is empty by construction (the
-    # environment layer only ensures towns on its first
-    # step).  Do NOT seed it from the post-force state:
-    # a test-forced collapse must be recorded as new on
-    # day 1, and a natural day-1 collapse is new as well.
-    prev_collapsed = set()
-    prev_settlements = _current_settlements(world)
+        _append_progress(progress_path,
+                         f"RUN START days={days} seed={seed} mode=population_growth "
+                         f"capital=Ironbridge Valdris-only day-22-coal-only")
+        acc = MonthlyAccumulator()
+        monthly_rows = []
+        year_snaps = []
+        identity_rows = []
+        thresholds = {}
+        threshold_log = []
+        timings = []
+        elapsed_prior = 0.0
+        # Day-0 collapsed set is empty by construction (the
+        # environment layer only ensures towns on its first
+        # step).  Do NOT seed it from the post-force state:
+        # a test-forced collapse must be recorded as new on
+        # day 1, and a natural day-1 collapse is new as well.
+        prev_collapsed = set()
+        prev_settlements = _current_settlements(world)
+        checkpoint_files = []
     t_start = time.perf_counter()
-    for _ in range(days):
+    while world.day < days:
         day = world.day + 1
         if day == 22:
             try:
@@ -1123,6 +1270,27 @@ def run_long_run(days, output_dir, progress_path=None, seed=SEED,
                 print(f"Year {world.day // YEAR_DAYS} (day {world.day}): "
                       f"pop {snap['population']:,.1f}, ops {snap['operations']}, "
                       f"capital ${snap['capital']:,.2f}", flush=True)
+        # Checkpoint AFTER the month row and the year row
+        # for this day are written, so a resumed run never
+        # re-emits a completed month or year.  Default
+        # every 30 days (month boundaries); a checkpoint
+        # at a non-month day would still be valid, because
+        # the accumulator state travels with it, but the
+        # harness only checkpoints here, at period ends.
+        if checkpoint_dir is not None and checkpoint_every is not None \
+                and world.day % int(checkpoint_every) == 0:
+            hs = _harness_state(initial_trade_stock, initial_stage, monthly_rows,
+                                year_snaps, identity_rows, thresholds, threshold_log,
+                                timings, prev_collapsed, prev_settlements, acc,
+                                elapsed_prior=elapsed_prior + (time.perf_counter() - t_start))
+            info = save_checkpoint(checkpoint_dir, world, hs, seed=seed,
+                                   expansion_mode="population_growth",
+                                   capital_town="Ironbridge")
+            checkpoint_files.append(info["path"])
+            _append_progress(progress_path,
+                             f"CHECKPOINT day {world.day}: {info['path']} "
+                             f"size={info['size_bytes']} bytes "
+                             f"write={info['write_seconds']:.3f}s")
     if acc.count > 0:
         row = acc.row(world.day, partial=True)
         monthly_rows.append(row)
@@ -1138,7 +1306,11 @@ def run_long_run(days, output_dir, progress_path=None, seed=SEED,
             _append_csv_row(threshold_path, threshold_fields, row)
             threshold_log.append(row)
     step_wall = sum(dt for _, dt in timings)
-    total_wall = time.perf_counter() - t_start
+    # Cumulative across segments on a resumed run (timings
+    # are already cumulative, so total_wall must be too,
+    # or a resumed RunSummary would show step_wall >
+    # total_wall, which is impossible for one segment).
+    total_wall = elapsed_prior + (time.perf_counter() - t_start)
     # Timing blocks (15-day blocks, step time only, as in
     # prior pilots, so the main agent's gate re-measurement
     # is comparable).
@@ -1157,8 +1329,9 @@ def run_long_run(days, output_dir, progress_path=None, seed=SEED,
         f"- Step wall time (world.step only): {step_wall:.1f} s; total harness wall: {total_wall:.1f} s.\n",
         f"- Monthly rows: {len(monthly_rows)}; year files: {len(year_snaps)}; "
         f"identity rows: {len(identity_rows)}; threshold log entries: {len(threshold_log)}.\n",
-        "- No daily snapshot, no daily files, no per-entity files.  Progress log is "
-        "reporting for a running sim, NOT a resume capability; there is no save/load.\n",
+        "- No daily snapshot, no daily files, no per-entity files.  Progress log alone "
+        "does not resume a run; forward-only checkpoint/resume (vespera/checkpoint.py) "
+        "does, from the last month-boundary checkpoint.  No rollback / branch-restore.\n",
         "\n## Timing blocks (step time only, 15-day blocks)\n\n",
     ]
     for b in blocks:
@@ -1185,8 +1358,8 @@ def run_long_run(days, output_dir, progress_path=None, seed=SEED,
         "- Graduates-injected minus trades-stock change is expected to be non-zero: graduates do not "
         "write into the trades ledger (a known ledger gap, recorded, not hidden).\n"
         "- Layer ledgers are never added to backbone totals.\n"
-        "- No LLM call, no voting, no god-mode interventions, no rollback, no second country, "
-        "no save/load.\n")
+        "- No LLM call, no voting, no god-mode interventions, no rollback, no second country. "
+        "Checkpoint/resume is forward-only, from the user's own checkpoint directory.\n")
     (output_dir / "RunSummary.md").write_text("".join(summary_lines))
     _append_progress(progress_path,
                      f"RUN END days={days} step_wall={step_wall:.1f}s total_wall={total_wall:.1f}s "
@@ -1200,6 +1373,8 @@ def run_long_run(days, output_dir, progress_path=None, seed=SEED,
         "blocks": blocks, "step_wall": step_wall, "total_wall": total_wall,
         "files": files, "output_dir": str(output_dir),
         "initial_trade_stock": initial_trade_stock,
+        "checkpoint_dir": str(checkpoint_dir) if checkpoint_dir is not None else None,
+        "checkpoint_files": checkpoint_files,
     }
 
 
@@ -1209,10 +1384,23 @@ def main():
     ap.add_argument("--output-dir", type=Path, default=DEFAULT_OUTPUT)
     ap.add_argument("--progress-path", type=Path, default=DEFAULT_PROGRESS)
     ap.add_argument("--seed", type=int, default=SEED)
+    ap.add_argument("--checkpoint-dir", type=Path, default=None,
+                    help="Directory for month-boundary checkpoints; "
+                         "default <output-dir>/checkpoints (workspace, never /tmp for a real run).")
+    ap.add_argument("--checkpoint-every", type=int, default=DEFAULT_CHECKPOINT_EVERY,
+                    help="Checkpoint every N days (default 30, month boundaries).")
+    ap.add_argument("--resume-from", type=Path, default=None,
+                    help="Checkpoint directory (latest inside it) or a single "
+                         "checkpoint file to resume forward from. Config must match.")
     ap.add_argument("--quiet", action="store_true")
     args = ap.parse_args()
+    ckpt_dir = args.checkpoint_dir if args.checkpoint_dir is not None \
+        else (args.output_dir / "checkpoints")
     result = run_long_run(args.days, args.output_dir, progress_path=args.progress_path,
-                          seed=args.seed, verbose=not args.quiet)
+                          seed=args.seed, verbose=not args.quiet,
+                          checkpoint_dir=ckpt_dir,
+                          checkpoint_every=args.checkpoint_every,
+                          resume_from=args.resume_from)
     print(f"LONG RUN DONE: {args.days} days, step wall {result['step_wall']:.1f}s, "
           f"files {len(result['files'])} in {args.output_dir}")
     print(f"Files: {', '.join(result['files'])}")
