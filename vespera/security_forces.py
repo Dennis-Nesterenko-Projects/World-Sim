@@ -512,9 +512,23 @@ class SecurityForcesWorld:
                 return float(self.gov.town_grievance(town))
             except Exception:
                 return 0.0
-        return 0.0
+        # HOOK (ranks 1-2 settlement backbone): the wrapping
+        # layer sets settlement_grievance_by_town each day
+        # from real settlement data (welfare recipients and
+        # unplaced schoolchildren in the settlement, the same
+        # proxy the integration layer uses); absent the hook
+        # the fallback is 0.0 exactly as before, so all
+        # earlier runs and tests are unchanged.
+        return float(getattr(self, "settlement_grievance_by_town", {}).get(town, 0.0))
 
     def _operating_court(self, town: str) -> bool:
+        # HOOK (ranks 1-2 settlement backbone): the wrapping
+        # layer registers operating settlement courts here;
+        # a settlement case then takes the court guilty
+        # probability (0.70) instead of the no-court rate
+        # (0.60).  Absent the hook, behaviour is unchanged.
+        if town in getattr(self, "settlement_court_towns", set()):
+            return True
         try:
             courts = self.comp.base.courts
         except Exception:

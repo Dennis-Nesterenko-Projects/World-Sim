@@ -248,6 +248,55 @@ CORPORATE_TAX_RATE = 0.21
 DISTRESS_GRACE_DAYS = 10
 MAX_SETTLEMENTS = 2
 COUNTY_POP_MIN = 2_000.0
+# Migration-fuel replenishment (2026-10-26, ranks 1-2 package):
+# rental_pop is a HOUSING STOCK category, not population, so
+# converting vacant units back to rental units creates no
+# persons: the people who later move are still subtracted
+# from origin-remaining population, and the expansion ledger
+# still sums to exactly 27,000 (see validate()).  The source
+# is real: origin towns build housing (housing layer builds
+# 20 units/project when vacancy < 12%) and migration itself
+# frees rental units to vacant, so vacant stock is a real,
+# growing pool; a small daily share is re-let as households
+# re-form in origin towns (children leaving home, new
+# households forming).  The rate is a flow rate on a real
+# stock, not a preset persons/day: 0.2% of vacant units/day,
+# capped at each origin's initial rental stock (15% of
+# households), so rental_pop can cycle vacant -> rental ->
+# migrant -> vacant indefinitely but never exceed its day-1
+# ceiling.  Daily migration pauses when fuel hits 0 (the
+# _move_migrants cap) and resumes as fuel rebuilds, so
+# settlements grow in pulses rather than stopping dead at
+# the old 4,050-person exhaustion point.
+VACANT_TO_RENTAL_RATE = 0.002
+# Settlement lifecycle (2026-10-26, ranks 1-2 package):
+# a settlement can CLOSE (abandonment / return migration)
+# or MERGE into a larger settlement in the same county.
+# Closure trigger: settlement government treasury below
+# -$5,000 for 30 consecutive days (spending $30/day with
+# enterprise tax revenue below it) AND no county promotion
+# (a county seat cannot close without orphaning its county).
+# Merger trigger: population below 400 for 30 consecutive
+# days while another operating settlement in the same county
+# has population above 1,000.  On closure, population returns
+# to origins in proportion to that settlement's net migrant
+# shares (migrants_by_origin is net, so origin-remaining
+# rises by exactly the returned amount and the ledger still
+# sums to 27,000); enterprises close; a negative treasury is
+# written off (recorded, not transferred to the backbone,
+# because backbone treasuries are separate ledgers) and a
+# positive treasury is recorded as closed surplus, likewise
+# not transferred.  On merger, population, enterprises and
+# treasury move to the absorbing settlement, whose county
+# and name are unchanged.  Both rules are tested by forced
+# trigger; in-run settlement populations only grow (there
+# is no settlement population-decline mechanism in the
+# expansion model), so in-run closures/mergers are expected
+# to be 0 and are reported as such.
+SETTLEMENT_CLOSURE_DEBT = -5_000.0
+SETTLEMENT_CLOSURE_DAYS = 30
+SETTLEMENT_MERGER_POP_MAX = 400.0
+SETTLEMENT_MERGER_HOST_POP_MIN = 1_000.0
 # Town-spawn brake (2026-10-25 RULE CHANGE, "brake first"):
 # In population_growth mode the old trigger (demographics
 # total >= 27,005 and births > deaths) is permanently true
@@ -311,6 +360,12 @@ class SettlementEnterprise:
     taxes_total: float = 0.0
     profit_total: float = 0.0
     tax_paid_total: float = 0.0
+    # Settlement-backbone outflows tracked so the enterprise
+    # cash identity stays exact (ranks 1-2): advertising paid
+    # to a settlement media outlet, and corruption payments
+    # to a county authority holder.
+    ad_spend_total: float = 0.0
+    corrupt_payment_total: float = 0.0
     distress_days: int = 0
     formed_day: Optional[int] = None
 
@@ -375,9 +430,24 @@ class Settlement:
     gov_spending_total: float = 0.0
     gov_building_total: float = 0.0
     gov_seeds_total: float = 0.0
+    gov_merged_total: float = 0.0  # treasury absorbed via merger
     enterprises: List[SettlementEnterprise] = field(default_factory=list)
     links: List[SettlementLink] = field(default_factory=list)
     counties: List[NewCounty] = field(default_factory=list)
+    # Lifecycle (2026-10-26, ranks 1-2): closure/merger state.
+    # migrants_by_origin (world and per-settlement) is NET
+    # (gross moved minus returned) and drives
+    # remaining_population(), so returning people restores
+    # origin-remaining exactly.  migrants_total stays the
+    # gross history for a closed settlement; returned_total
+    # is the gross returned amount.
+    returned_total: float = 0.0
+    closed_day: Optional[int] = None
+    closure_reason: str = ""
+    debt_written_off: float = 0.0
+    surplus_on_close: float = 0.0
+    lifecycle_distress_days: int = 0
+    merged_into: str = ""
 
     @property
     def occupied_units(self) -> float:
@@ -439,6 +509,16 @@ class ExpansionWorld:
         self.total_migrants: float = 0.0
         self.migrants_by_origin: Dict[str, float] = {t: 0.0 for t in TOWNS}
         self.origin_vacant_freed: Dict[str, float] = {t: 0.0 for t in TOWNS}
+        # Rank 1 replenishment: day-1 rental ceiling per origin
+        # (15% of households), captured before any migration.
+        self.rental_cap: Dict[str, float] = {
+            t: self.housing.stocks[t].rental_pop for t in TOWNS}
+        self.replenished_units_total: float = 0.0
+        self.returned_total: float = 0.0
+        self.closed_settlements: int = 0
+        self.merged_settlements: int = 0
+        self.debt_written_off_total: float = 0.0
+        self.surplus_on_close_total: float = 0.0
         self._rent_at_first_operating: Dict[str, float] = {}
         self._crowding_at_first_operating: Dict[str, float] = {}
 
@@ -511,10 +591,34 @@ class ExpansionWorld:
     # -- town-spawn brake --------------------------------------------
     def _available_rental_migrants(self) -> float:
         """Persons actually available to migrate: rental units in
-        the origin stocks x PERSONS_PER_UNIT.  This is the
-        finite migration fuel; it is never replenished by this
-        layer (new housing builds go to vacant, not rental)."""
+        the origin stocks x PERSONS_PER_UNIT.  This is finite
+        at any moment but replenishes as vacant units are
+        re-let (see _replenish_rental); it is never replenished
+        by invented persons."""
         return sum(self.housing.stocks[t].rental_pop for t in TOWNS) * PERSONS_PER_UNIT
+
+    def _replenish_rental(self) -> float:
+        """Re-let a share of vacant origin units as rental units.
+        Source: real vacant stock — day-1 vacancy plus units
+        freed by migration itself plus units built by the
+        housing layer (which builds into vacant).  Capped at
+        each origin's day-1 rental ceiling, so rental stock
+        cycles but never grows beyond its initial share.
+        Returns units replenished."""
+        total = 0.0
+        for town in TOWNS:
+            stock = self.housing.stocks[town]
+            headroom = max(0.0, self.rental_cap[town] - stock.rental_pop)
+            if headroom <= 0 or stock.vacant <= 0:
+                continue
+            units = min(headroom, stock.vacant * VACANT_TO_RENTAL_RATE)
+            if units <= 0:
+                continue
+            stock.vacant -= units
+            stock.rental_pop += units
+            total += units
+        self.replenished_units_total += total
+        return total
 
     def _youngest_operating_settlement(self) -> Optional[Settlement]:
         operating = [s for s in self.settlements if s.status == "operating"]
@@ -603,9 +707,15 @@ class ExpansionWorld:
             units = amt / PERSONS_PER_UNIT
             stock = self.housing.stocks[town]
             # Aggregate migrants occupied rental units; never take
-            # more rental units than the origin stock holds.
+            # more rental units than the origin stock holds, and
+            # never take more people than remain in the origin
+            # (the remaining-population guard: migration cannot
+            # empty an origin below zero even if rental units
+            # were replenished past the remaining population).
             units = min(units, max(0.0, stock.rental_pop))
             amt = units * PERSONS_PER_UNIT
+            amt = min(amt, max(0.0, self.remaining_population(town)))
+            units = amt / PERSONS_PER_UNIT
             if amt <= 0:
                 continue
             stock.rental_pop -= units
@@ -747,7 +857,27 @@ class ExpansionWorld:
     def _tax_enterprise(self, s: Settlement, ent: SettlementEnterprise,
                         revenue: float, profit_day: float) -> float:
         """Town tax 1% of revenue + corporate 21% on cumulative
-        profit (incremental), both to the settlement government."""
+        profit (incremental), both to the settlement government.
+        HOOK (ranks 1-2 settlement corruption): the wrapping
+        layer sets settlement_tax_waivers (enterprise name ->
+        expiry day) for enterprises whose tax was bought off;
+        a waived enterprise pays 0 today and the waived amount
+        is recorded on settlement_tax_waived for the wrapper
+        to read.  Absent the hook the dict is empty and
+        taxation is exactly as before."""
+        waivers = getattr(self, "settlement_tax_waivers", {}) or {}
+        if ent.name in waivers and self.day <= waivers[ent.name]:
+            town_tax = TOWN_TAX_RATE * revenue
+            if profit_day != 0:
+                ent.profit_total += profit_day
+            due = CORPORATE_TAX_RATE * max(0.0, ent.profit_total)
+            corp = max(0.0, due - ent.tax_paid_total)
+            waived = town_tax + corp
+            if not hasattr(self, "settlement_tax_waived"):
+                self.settlement_tax_waived = {}
+            self.settlement_tax_waived[ent.name] = (
+                self.settlement_tax_waived.get(ent.name, 0.0) + waived)
+            return 0.0
         town_tax = TOWN_TAX_RATE * revenue
         if profit_day != 0:
             ent.profit_total += profit_day
@@ -863,6 +993,10 @@ class ExpansionWorld:
         self.day = self.media.day + 1
         self.media.step()
         self.day = self.media.day
+        # Rank 1: re-let vacant origin units before any
+        # migration today, so today's fuel includes today's
+        # replenishment.
+        self._replenish_step()
         # Pressure tracking (all towns, every day).
         pressured = self._pressured_towns()
         for town in TOWNS:
@@ -918,6 +1052,121 @@ class ExpansionWorld:
         for s in list(self.settlements):
             if s.status == "operating":
                 self._step_settlement(s)
+                self._check_settlement_lifecycle(s)
+
+    # -- settlement lifecycle (ranks 1-2) -----------------------------
+    def _replenish_step(self) -> None:
+        """Daily replenishment call, placed before candidate /
+        settlement steps so today's re-let units are available
+        to today's migration.  Kept as its own method so tests
+        can drive it without a full step."""
+        self._replenish_rental()
+
+    def _close_settlement(self, s: Settlement, reason: str) -> None:
+        """Close a settlement: population returns to origins by
+        net migrant share, enterprises close, treasury settles
+        (debt written off / surplus recorded, neither
+        transferred to the backbone).  Ledger-conserving:
+        migrants_by_origin falls by the returned amount, so
+        origin-remaining rises by exactly that amount."""
+        returned = s.population
+        shares = dict(s.migrants_by_origin)
+        for town, amt in shares.items():
+            back = min(amt, self.migrants_by_origin.get(town, 0.0))
+            self.migrants_by_origin[town] -= back
+        s.migrants_by_origin = {t: 0.0 for t in TOWNS}
+        s.population = 0.0
+        for ent in s.enterprises:
+            ent.status = "closed"
+        if s.gov_treasury < 0:
+            s.debt_written_off = -s.gov_treasury
+            self.debt_written_off_total += s.debt_written_off
+        elif s.gov_treasury > 0:
+            s.surplus_on_close = s.gov_treasury
+            self.surplus_on_close_total += s.surplus_on_close
+        s.gov_treasury = 0.0
+        s.returned_total += returned
+        self.returned_total += returned
+        s.closed_day = self.day
+        s.closure_reason = reason
+        s.status = "closed"
+        self.closed_settlements += 1
+        self.events.append(
+            f"day {self.day}: SETTLEMENT CLOSED: {s.name} ({reason}); "
+            f"{returned:,.0f} people returned to origins; "
+            f"debt written off ${s.debt_written_off:,.2f}, "
+            f"surplus recorded ${s.surplus_on_close:,.2f}")
+
+    def _merge_settlement(self, s: Settlement, host: Settlement) -> None:
+        """Merge a small settlement into a larger one in the
+        same county: population, net migrant shares, treasury
+        and enterprises move to the host; the small settlement
+        closes with reason 'merged' and no population returns
+        to origins (it moves, it does not disperse).  The
+        transferred treasury is recorded on the host as
+        gov_merged_total (a separate line, so the host's
+        treasury identity stays exact); the host's own
+        revenue/spending history is not polluted with the
+        absorbed settlement's history."""
+        moved = s.population
+        for town, amt in s.migrants_by_origin.items():
+            host.migrants_by_origin[town] = (
+                host.migrants_by_origin.get(town, 0.0) + amt)
+        host.population += moved
+        host.migrants_total += moved
+        host.gov_treasury += s.gov_treasury
+        host.gov_merged_total += s.gov_treasury
+        moved_ents = [e for e in s.enterprises if e.status != "closed"]
+        host.enterprises.extend(moved_ents)
+        s.migrants_by_origin = {t: 0.0 for t in TOWNS}
+        s.population = 0.0
+        s.gov_treasury = 0.0
+        for ent in s.enterprises:
+            if ent not in moved_ents:
+                ent.status = "closed"
+        s.closed_day = self.day
+        s.closure_reason = "merged"
+        s.merged_into = host.name
+        s.status = "closed"
+        self.merged_settlements += 1
+        self.events.append(
+            f"day {self.day}: SETTLEMENT MERGED: {s.name} into "
+            f"{host.name} ({moved:,.0f} people)")
+
+    def _check_settlement_lifecycle(self, s: Settlement) -> None:
+        """Daily lifecycle check for an operating settlement.
+        A county seat (s.counties non-empty) cannot close, so
+        it never accrues closure distress.  Distress accrues
+        only while the trigger condition holds continuously;
+        it resets when the condition clears."""
+        if s.status != "operating":
+            return
+        distress = False
+        reason = ""
+        if not s.counties and s.gov_treasury < SETTLEMENT_CLOSURE_DEBT:
+            distress = True
+            reason = "treasury distress"
+        host = None
+        if s.population < SETTLEMENT_MERGER_POP_MAX:
+            for other in self.settlements:
+                if (other is not s and other.status == "operating"
+                        and other.county_id == s.county_id
+                        and other.population >= SETTLEMENT_MERGER_HOST_POP_MIN):
+                    host = other
+                    distress = True
+                    reason = "merger"
+                    break
+        if distress:
+            s.lifecycle_distress_days += 1
+        else:
+            s.lifecycle_distress_days = 0
+            return
+        if s.lifecycle_distress_days >= SETTLEMENT_CLOSURE_DAYS:
+            if reason == "merger" and host is not None:
+                self._merge_settlement(s, host)
+            elif reason == "treasury distress":
+                self._close_settlement(s, reason)
+            s.lifecycle_distress_days = 0
 
     def run(self, days: int) -> "ExpansionWorld":
         for _ in range(days):
@@ -950,7 +1199,20 @@ class ExpansionWorld:
                 gaps.append(f"origin housing {err}")
         # Settlement balances.
         for s in self.settlements:
+            if s.status == "closed":
+                # Closed settlements settle outside the gov
+                # identity: treasury is 0, debt written off or
+                # surplus recorded, population 0.
+                if s.population != 0.0 or s.gov_treasury != 0.0:
+                    gaps.append(f"{s.name}: closed settlement still "
+                                f"holds population/treasury")
+                else:
+                    checks.append(f"{s.name} closed ({s.closure_reason}): "
+                                  f"population 0, treasury 0, returned "
+                                  f"{s.returned_total:,.0f}")
+                continue
             expected_gov = (GOV_SEED + s.gov_revenue_total + s.gov_contrib_total
+                            + s.gov_merged_total
                             - s.gov_spending_total
                             - s.gov_building_total - s.gov_seeds_total)
             if abs(s.gov_treasury - expected_gov) > 1.0:
@@ -960,7 +1222,8 @@ class ExpansionWorld:
                 checks.append(f"{s.name} gov: treasury ${s.gov_treasury:,.2f} = "
                               f"seed ${GOV_SEED:,.2f} + revenue "
                               f"${s.gov_revenue_total:,.2f} + housing contributions "
-                              f"${s.gov_contrib_total:,.2f} - services "
+                              f"${s.gov_contrib_total:,.2f} + merged "
+                              f"${s.gov_merged_total:,.2f} - services "
                               f"${s.gov_spending_total:,.2f} - building "
                               f"${s.gov_building_total:,.2f} - seeds "
                               f"${s.gov_seeds_total:,.2f}")
@@ -968,7 +1231,8 @@ class ExpansionWorld:
                 gaps.append(f"{s.name}: housing vacancy accounting off")
             for ent in s.enterprises:
                 expected = (ent.seed_capital + ent.revenue_total - ent.wages_total
-                            - ent.maint_total - ent.taxes_total)
+                            - ent.maint_total - ent.taxes_total
+                            - ent.ad_spend_total - ent.corrupt_payment_total)
                 if ent.status != "closed" and abs(ent.cash - expected) > 1.0:
                     gaps.append(f"{ent.name}: enterprise balance off by "
                                 f"${ent.cash - expected:,.2f}")

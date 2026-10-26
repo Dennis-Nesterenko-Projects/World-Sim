@@ -588,7 +588,21 @@ class MissingGapsWorld:
         by_town: Dict[str, List] = {}
         for rec in history:
             by_town.setdefault(rec.town, []).append(rec)
-        for town in self.places():
+        # STALENESS PRUNE (ranks 1-2 settlement lifecycle):
+        # a settlement that closed or merged away is no longer
+        # a place, so its frozen fire pricing would otherwise
+        # fail validation's recomputation (the window slides
+        # but the stored premium never updates).  Pruning the
+        # entry for a place that no longer exists is forward
+        # archival, not rollback: the pricing history is not
+        # restored, the dead place simply stops being priced.
+        # Backbone towns never leave places(), so this only
+        # ever prunes closed settlements.
+        current_places = set(self.places())
+        for town in list(self.fire_pricing):
+            if town not in current_places:
+                del self.fire_pricing[town]
+        for town in current_places:
             records = by_town.get(town, [])
             window = [r for r in records if r.day > self.day - FIRE_WINDOW]
             spec = fire_price(len(window), sum(r.damage for r in window), self._holders(town))

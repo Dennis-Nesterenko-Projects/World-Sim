@@ -1,0 +1,262 @@
+"""Tests for audit ranks 1-2: migration replenishment +
+settlement lifecycle (expansion.py) and settlement backbone
+(vespera/migration_settlement.py).
+
+Rule-change tests: these assert the NEW rules, not the old
+baselines.  Existing tests are not modified here.
+"""
+
+import pytest
+
+from vespera.expansion import (
+    COUNTY_POP_MIN,
+    INITIAL_MIGRANTS,
+    MIN_YOUNGEST_SETTLEMENT_POP,
+    PERSONS_PER_UNIT,
+    Settlement,
+    VACANT_TO_RENTAL_RATE,
+    ExpansionWorld,
+)
+from vespera.migration_settlement import MigrationSettlementWorld
+from vespera.services import TOWNS
+
+
+def _fake_settlement(name="Test Settlement", county_id="county_northfield",
+                     county_name="Northfield County", population=1000.0):
+    return Settlement(
+        settlement_id="test_0001", name=name, county_id=county_id,
+        county_name=county_name, origins=tuple(TOWNS),
+        dominant_origin="Ironbridge", status="operating",
+        population=population,
+        migrants_by_origin={t: population / 3.0 for t in TOWNS})
+
+
+# -- rank 1: replenishment ----------------------------------------------
+
+def test_replenishment_moves_vacant_to_rental_and_is_capped():
+    w = ExpansionWorld(seed=20261024)
+    # Drain rental to near zero, leave a large vacant pool.
+    for town in TOWNS:
+        stock = w.housing.stocks[town]
+        stock.vacant += stock.rental_pop
+        stock.rental_pop = 0.0
+    units = w._replenish_rental()
+    assert units > 0.0
+    for town in TOWNS:
+        stock = w.housing.stocks[town]
+        assert stock.rental_pop <= w.rental_cap[town] + 1e-9
+        assert stock.check() is None
+    # Replenishment is a share of vacant, not a preset persons/day.
+    assert units <= sum(
+        w.housing.stocks[t].vacant for t in TOWNS) * VACANT_TO_RENTAL_RATE + 1.0
+
+
+def test_replenishment_creates_no_population():
+    w = ExpansionWorld(seed=20261024)
+    w.expansion_mode = "population_growth"
+    w.max_settlements_limit = float("inf")
+    for _ in range(75):
+        w._pop_growth_ready = True
+        w.step()
+    total = sum(w.remaining_population(t) for t in TOWNS) + sum(
+        s.population for s in w.settlements)
+    assert abs(total - 27000.0) <= 1.0
+    assert w.replenished_units_total > 0.0
+    passed, _checks, gaps = w.validate()
+    assert passed, gaps
+
+
+def test_migration_never_exceeds_remaining_population():
+    w = ExpansionWorld(seed=20261024)
+    s = _fake_settlement(population=0.0)
+    w.settlements.append(s)
+    # Almost the whole origin population already migrated.
+    w.migrants_by_origin["Ironbridge"] = 11990.0
+    moved = w._move_migrants(s, {"Ironbridge": 400.0})
+    assert moved <= 10.0 + 1e-9
+    assert w.remaining_population("Ironbridge") >= -1e-9
+
+
+def test_brake_thresholds_unchanged():
+    assert MIN_YOUNGEST_SETTLEMENT_POP == 1000.0
+    assert INITIAL_MIGRANTS == 400.0
+    assert COUNTY_POP_MIN == 2000.0
+
+
+# -- rank 1: closure / merger --------------------------------------------
+
+def test_closure_returns_population_and_reconciles():
+    w = ExpansionWorld(seed=20261024)
+    s = _fake_settlement(population=900.0)
+    s.gov_treasury = -6000.0
+    w.settlements.append(s)
+    w.migrants_by_origin = {t: 300.0 for t in TOWNS}
+    before_remaining = sum(w.remaining_population(t) for t in TOWNS)
+    for _ in range(31):
+        w._check_settlement_lifecycle(s)
+    assert s.status == "closed"
+    assert s.population == 0.0
+    assert s.gov_treasury == 0.0
+    assert s.returned_total == 900.0
+    assert s.debt_written_off == 6000.0
+    after_remaining = sum(w.remaining_population(t) for t in TOWNS)
+    assert abs((after_remaining - before_remaining) - 900.0) < 1e-9
+    total = after_remaining + sum(x.population for x in w.settlements)
+    assert abs(total - 27000.0) <= 1.0
+
+
+def test_closure_blocked_for_county_seat():
+    w = ExpansionWorld(seed=20261024)
+    s = _fake_settlement(population=2100.0)
+    s.gov_treasury = -6000.0
+    # Simulate a promoted county seat.
+    from vespera.expansion import NewCounty
+    s.counties.append(NewCounty(name="Test County",
+                                settlement_name=s.name))
+    for _ in range(40):
+        w._check_settlement_lifecycle(s)
+    assert s.status == "operating"
+
+
+def test_merger_moves_population_and_treasury():
+    w = ExpansionWorld(seed=20261024)
+    small = _fake_settlement(name="Small Settlement", population=300.0)
+    small.gov_treasury = 1000.0
+    host = _fake_settlement(name="Host Settlement", population=1500.0)
+    # Host treasury left at its seed ($5,000) so its treasury
+    # identity holds; merger adds the small settlement's $1,000.
+    w.settlements.extend([small, host])
+    for _ in range(31):
+        w._check_settlement_lifecycle(small)
+    assert small.status == "closed"
+    assert small.closure_reason == "merged"
+    assert small.merged_into == "Host Settlement"
+    assert host.population == 1800.0
+    assert host.gov_treasury == 6000.0
+    assert host.gov_merged_total == 1000.0
+    # Host treasury identity: seed + revenue + contrib + merged
+    # - spending - building - seeds == treasury.
+    from vespera.expansion import GOV_SEED
+    expected = (GOV_SEED + host.gov_revenue_total + host.gov_contrib_total
+                + host.gov_merged_total - host.gov_spending_total
+                - host.gov_building_total - host.gov_seeds_total)
+    assert abs(host.gov_treasury - expected) <= 1.0
+
+
+# -- rank 2: settlement backbone in-run ----------------------------------
+
+def test_settlement_backbone_75_days():
+    w = MigrationSettlementWorld(seed=20261024)
+    w.run(75)
+    s = w.settlement_backbone_summary()
+    assert s["settlements_operating"] == 1
+    # Courts, utilities and telecom reach the settlement in-run.
+    assert s["courts_operating"] == 1
+    assert s["court_register_total"] >= 1
+    assert s["court_decided"] + s["court_pending"] + \
+        s["court_archived_pending"] == s["court_register_total"]
+    assert s["utilities_operating"] == 3
+    assert s["telecom_operating"] == 1
+    # Subsidies are real settlement-government spending.
+    assert s["utility_subsidy_total"] > 0.0
+    assert s["telecom_subsidy_total"] > 0.0
+    # Services/media: backbone thresholds/viability not met at
+    # ~1,000 people, and they were NOT lowered to force a form.
+    assert s["services_operating"] == 0
+    assert s["media_operating"] == 0
+    # Corruption: at least one decision, identity reconciles.
+    assert s["corruption_decisions"] >= 1
+    # Grievance is measured, not the 0.50 baseline.
+    for g in s["grievance_by_town"].values():
+        assert 0.0 <= g < 0.50
+    # County map: settlement sits in an existing county.
+    for info in s["county_map"].values():
+        assert info["county_id"] == "county_northfield"
+        assert info["state"] == "Central Province"
+        assert info["country"] == "Valdris"
+    passed, _checks, gaps = w.validate()
+    assert passed, gaps
+
+
+def test_settlement_court_hook_registered():
+    w = MigrationSettlementWorld(seed=20261024)
+    w.run(75)
+    sec = w._find_obj("SecurityForcesWorld")
+    assert sec is not None
+    operating_courts = [c for c in w.settlement_courts
+                        if c.status == "operating"]
+    assert len(operating_courts) == 1
+    assert operating_courts[0].town in sec.settlement_court_towns
+
+
+# -- rank 2: forced formation (tests only) -------------------------------
+
+def test_service_forms_for_large_settlement():
+    w = MigrationSettlementWorld(seed=20261024)
+    exp = w._find_obj("ExpansionWorld")
+    s = _fake_settlement(population=5000.0)
+    exp.settlements.append(s)
+    w._step_services()
+    # Meals demand 5000*0.02 = 100 > threshold 25: forms.
+    meals = [b for b in w.settlement_services
+             if b.town == s.name and b.need == "meals_out"]
+    assert len(meals) == 1
+    # Advance premises: 3 days, then operating.
+    for _ in range(3):
+        w._step_services()
+    assert meals[0].status == "operating"
+    assert meals[0].staff > 0
+
+
+def test_media_forms_for_large_settlement():
+    w = MigrationSettlementWorld(seed=20261024)
+    exp = w._find_obj("ExpansionWorld")
+    s = _fake_settlement(population=5000.0)
+    exp.settlements.append(s)
+    w._step_media()
+    outlets = [m for m in w.settlement_media if m.town == s.name]
+    assert len(outlets) == 1
+    for _ in range(3):
+        w._step_media()
+    assert outlets[0].status == "operating"
+
+
+def test_court_forms_for_settlement_above_pop_min():
+    w = MigrationSettlementWorld(seed=20261024)
+    exp = w._find_obj("ExpansionWorld")
+    s = _fake_settlement(population=600.0)
+    exp.settlements.append(s)
+    for _ in range(7):
+        w._step_courts()
+    courts = [c for c in w.settlement_courts if c.town == s.name]
+    assert len(courts) == 1
+    assert courts[0].status == "operating"
+    assert courts[0].county_id == "county_northfield"
+
+
+def test_corruption_waiver_hook_records_waived_tax():
+    w = MigrationSettlementWorld(seed=20261024)
+    w.run(75)
+    # Deterministic run: waivers were realised in-run.
+    assert w.waived_total > 0.0
+    assert w.payments_total > 0.0
+    held = sum(w.benefit_ledger.values())
+    assert abs(w.payments_total - (held + w.fines_paid_total)) <= 1.0
+
+
+# -- rank 1 follow-on: stale records for closed settlements -----------
+
+def test_fire_pricing_prunes_closed_settlements():
+    """A settlement that closed/merged must not leave a frozen
+    fire-pricing entry behind: the validation recomputation
+    slides its window, so a frozen premium fails.  This is
+    the regression test for the 360-day diagnostic gap
+    ('fire pricing recomputation failed in Northfield
+    County New Town 4' after that settlement merged)."""
+    from vespera.missing_gaps import MissingGapsWorld
+    w = MissingGapsWorld(seed=20261024)
+    w.fire_pricing["Ghost Town"] = {"premium_day": 1.23,
+                                    "coverage": 100.0,
+                                    "deductible": 10.0}
+    w._step_fire()
+    assert "Ghost Town" not in w.fire_pricing
