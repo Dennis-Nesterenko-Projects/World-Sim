@@ -116,6 +116,7 @@ from typing import Dict, List, Optional, Tuple
 from vespera.companies import Company, corporate_tax
 from vespera.property import PropertyWorld
 from vespera.services import TOWNS, TOWN_POPULATION
+from vespera.wage_service import published_blended_wage as _wage_for
 
 # Routes: unordered town pairs -> distance (sim km).
 ROUTE_DISTANCE: Dict[Tuple[str, str], float] = {
@@ -665,7 +666,8 @@ class TransportWorld:
             price = clamp(BASE_ROOM_PRICE * (0.8 + 0.4 * (demand / acc.rooms if acc.rooms > 0 else 1.0)), 5.0, 14.0)
             revenue = delivered * price
             maint = acc.rooms * ACCOM_MAINT_PER_ROOM
-            wages = comp.staff * WAGE_PER_DAY
+            # Wage backbone: accommodation town's operative wage.
+            wages = comp.staff * _wage_for(self.cw, acc.town)
             comp.cash += revenue - wages - maint
             comp.revenue_total += revenue
             acc.revenue_total += revenue
@@ -729,7 +731,8 @@ class TransportWorld:
             if tc.status not in ("operating", "distressed"):
                 continue
             comp = self.registry.companies[tc.company_id]
-            wages = comp.staff * WAGE_PER_DAY
+            # Wage backbone: carrier town's operative wage.
+            wages = comp.staff * _wage_for(self.cw, tc.town)
             maint = sum(VEHICLE_SPECS[v.spec]["maint"] for v in tc.vehicles)
             fuel = len(tc.vehicles) * FUEL_PER_VEHICLE_DAY
             comp.cash -= wages + maint + fuel

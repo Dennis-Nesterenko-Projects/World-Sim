@@ -162,6 +162,7 @@ from typing import Dict, List, Optional, Tuple
 from vespera.companies import Company
 from vespera.housing import HousingWorld
 from vespera.services import TOWNS
+from vespera.wage_service import published_blended_wage as _wage_for
 
 PROTO_LOSSES_MIN = 10
 PROTO_COMPANIES_MIN = 5
@@ -616,7 +617,8 @@ class InsuranceWorld:
                 continue
             # Operating / distressed: wages, loan repayment, distress.
             comp = self.registry.companies[existing.company_id]
-            wages = comp.staff * WAGE_PER_DAY
+            # Wage backbone: town's operative blended wage.
+            wages = comp.staff * _wage_for(self.cw, town)
             comp.cash -= wages
             comp.wages_total += wages
             existing.wages_total += wages

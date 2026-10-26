@@ -128,6 +128,7 @@ from typing import Dict, List, Optional, Tuple
 
 from vespera.governments import TAX_RATES, TOWN_COUNTY
 from vespera.institutions import InstitutionsWorld
+from vespera.wage_service import published_blended_wage as _wage_for
 
 TOWNS = ("Ironbridge", "Lakeside", "Harrowfield")
 TOWN_POPULATION = {"Ironbridge": 12000.0, "Lakeside": 9000.0,
@@ -692,7 +693,9 @@ class ServicesWorld:
                         if need.funding == "market" else 0.0
                     if need.funding == "market":
                         revenue = delivered * biz.price_last
-                        wages = biz.staff * WAGE_PER_WORKER_DAY
+                        # Wage backbone: town's operative blended
+                        # wage (cash deduction, clearing wage).
+                        wages = biz.staff * _wage_for(self.cw, town)
                         tax = revenue * TAX_TOTAL
                         # Business cash, NOT construction capital:
                         # service revenue must not inflate the
@@ -715,7 +718,9 @@ class ServicesWorld:
                         revenue_town += revenue
                         cost_town += wages + tax
                     else:
-                        cost = biz.staff * WAGE_PER_WORKER_DAY + 25.0
+                        # Wage backbone: town's operative blended
+                        # wage, + $25/day public-service overhead.
+                        cost = biz.staff * _wage_for(self.cw, town) + 25.0
                         self.gov.governments[f"town_{town.lower()}"].add_spending(cost)
                         biz.cost_total += cost
                         cost_town += cost

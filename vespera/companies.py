@@ -247,6 +247,7 @@ from typing import Dict, List, Optional, Tuple
 
 from vespera.courts import CourtsWorld
 from vespera.services import SERVICE_NEEDS, TOWN_POPULATION, TOWNS
+from vespera.wage_service import published_blended_wage as _wage_for
 
 # ---------------------------------------------------------------- taxes
 # US-law structure, simplified (see module docstring for the full
@@ -889,13 +890,23 @@ class CompaniesWorld:
                 f"day {self.day}: {comp.name} corporate tax ${tax_today:,.2f} "
                 f"(cumulative profit ${comp.profit_total:,.2f}, flat 21%)")
         # Personal withholding: graduated brackets on tier income.
-        # Workforce = wage bill / $2 (backbone wage), split by
-        # the town's tier mix; each tier's workers pay that tier's
-        # daily tax per worker.  Capped at available cash.
+        # WAGE-BACKBONE FIX: workforce is the company's ACTUAL
+        # headcount (comp.workforce, set from operation workforce
+        # or business staff immediately before _levy_taxes is
+        # called), split by the town's tier mix; each tier's
+        # workers pay that tier's daily tax per worker.  Capped at
+        # available cash.  The old derivation (wage bill / $2.00)
+        # was only correct at exactly $2.00: at a $2.50 skilled
+        # wage it invented 25% phantom workers, at $1.50 it
+        # deleted 25%.  Grid companies still pay no personal
+        # withholding here: their wage_bill_day is 0.0 (wages are
+        # inside backbone grid cash), so the guard below skips
+        # them exactly as before — the fix changes the headcount
+        # derivation, not which paths are withheld on.
         if wage_bill_day > 0:
             tiers = self._tier_counts(comp.town)
             total = sum(tiers.values()) or 1.0
-            workforce = wage_bill_day / WAGE_PER_DAY if WAGE_PER_DAY else 0.0
+            workforce = float(getattr(comp, "workforce", 0.0) or 0.0)
             for tier in PERSONAL_INCOME_BY_TIER:
                 share = tiers.get(tier, 0.0) / total
                 amt = workforce * share * personal_daily_tax_per_worker(tier)
@@ -1129,7 +1140,10 @@ class CompaniesWorld:
                 self._levy_taxes(comp, delta, 0.0, 0.0)
             else:
                 margin = op.capacity * op.margin
-                wage_bill = op.workforce * WAGE_PER_DAY
+                # Wage backbone: operation wage bill at the town's
+                # operative blended wage (yesterday's published
+                # wage), not the flat $2.00 constant.
+                wage_bill = op.workforce * _wage_for(self.cw, op.town)
                 comp.wages_total += wage_bill
                 # INVESTMENT-CAPITAL SEPARATION: the backbone
                 # already added this margin to construction capital
@@ -1263,7 +1277,16 @@ class CompaniesWorld:
         delta is volatile, so grid budgets use 0 revenue with a
         note in Companies.md; lantern = 0 (pre-existing chain,
         its own planning, not this layer).  Planned wages =
-        workforce/staff x $2/day; maintenance = $5/day for
+        workforce/staff x $2/day — DELIBERATELY kept at the flat
+        rate under the wage backbone (design §1e): the plan is
+        the flat-wage baseline, so the budget variance check
+        (actual > planned x 1.20 triggers hiring restraint) now
+        also fires on wage-driven variance, which is the
+        intended interaction, not a bug.  Actual wage bills in
+        the merge use the clearing wage; only the plan stays
+        flat.  The waste-hauling revenue formula (staff x 5.0 x
+        2.0) is a fee formula, not a wage — never converted.
+        Maintenance = $5/day for
         utilities, else 0; planned tax = 21% of max(0, revenue -
         wages - maintenance) for taxable companies; planned
         investment = daily equivalent of the weekly reinvestment
@@ -1446,7 +1469,9 @@ class CompaniesWorld:
                 # the spec price.
                 price = spec["price"] * util.price_multiplier
                 revenue = delivered * price
-                wages = comp.staff * WAGE_PER_DAY
+                # Wage backbone: operative blended wage for the
+                # utility's town (cash deduction, clearing wage).
+                wages = comp.staff * _wage_for(self.cw, town)
                 maintenance = 5.0
                 comp.cash += revenue - wages - maintenance
                 comp.revenue_total += revenue
@@ -1768,7 +1793,9 @@ class CompaniesWorld:
                         gov.add_spending(fee)
                     comp.cash += fee
                     fees_received += fee
-            wages = comp.staff * WAGE_PER_DAY
+            # Wage backbone: operative blended wage for the
+            # hauler's town (cash deduction, clearing wage).
+            wages = comp.staff * _wage_for(self.cw, hauler.town)
             comp.cash -= wages
             comp.wages_total += wages
             # Revenue and profit are on fees RECEIVED, not billed:

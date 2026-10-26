@@ -222,6 +222,7 @@ from typing import Dict, List, Optional, Tuple
 from vespera.governments import COUNTY_TOWNS, STATE_ID, TOWN_COUNTY
 from vespera.media import MediaWorld
 from vespera.services import TOWNS, TOWN_POPULATION
+from vespera.wage_service import published_blended_wage as _wage_for
 
 PERSONS_PER_UNIT = 4.0
 CROWDING_MIN = 4.0
@@ -892,7 +893,9 @@ class ExpansionWorld:
 
     def _operate_enterprise(self, s: Settlement, ent: SettlementEnterprise,
                             revenue: float) -> None:
-        wages = ent.staff * WAGE_PER_DAY
+        # Wage backbone: settlement pays the mean published
+        # blended wage (settlements are not in the signal).
+        wages = ent.staff * _wage_for(self.cw, s.name)
         maint = MAINT_PER_DAY
         ent.cash += revenue - wages - maint
         ent.revenue_total += revenue
@@ -911,7 +914,9 @@ class ExpansionWorld:
         booked = getattr(ent, "_link_revenue_booked", 0.0)
         today_revenue = revenue - booked
         ent._link_revenue_booked = revenue  # type: ignore[attr-defined]
-        wages = ent.staff * WAGE_PER_DAY
+        # Wage backbone: settlement pays the mean published
+        # blended wage (settlements are not in the signal).
+        wages = ent.staff * _wage_for(self.cw, s.name)
         maint = MAINT_PER_DAY
         ent.cash += today_revenue - wages - maint
         ent.revenue_total += today_revenue

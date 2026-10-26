@@ -13,6 +13,12 @@ from vespera.economy import (
 
 def test_wage_band_identity_and_ordering():
     world = EconomyWorld(seed=20261024)
+    # Day 1 (before any step) the operative bands ARE the base
+    # bands -- the wage backbone publishes base bands on day 1
+    # and moves them only from day 2, by at most 1% per day.
+    assert world.band_wage["unskilled"] == pytest.approx(1.50)
+    assert world.band_wage["skilled"] == pytest.approx(2.50)
+    assert world.band_wage["professional"] == pytest.approx(4.00)
     world.run(10)
     assert world.employed_by_town
     for town, emp in world.employed_by_town.items():
@@ -21,9 +27,15 @@ def test_wage_band_identity_and_ordering():
         assert abs(band_sum - emp) <= 1.0
     assert world.band_wage["unskilled"] < world.band_wage["skilled"] \
         < world.band_wage["professional"]
-    assert world.band_wage["unskilled"] == pytest.approx(1.50)
-    assert world.band_wage["skilled"] == pytest.approx(2.50)
-    assert world.band_wage["professional"] == pytest.approx(4.00)
+    # WAGE BACKBONE (D8 step 2, Class R): bands now CLEAR from the
+    # measured free shares instead of staying fixed, so after 10
+    # slack days they sit below base but inside the [0.60, 1.60]
+    # floor/cap -- the old fixed-band assertions are obsolete and
+    # are replaced by ordering + bounds, not deleted silently.
+    for band, base in (("unskilled", 1.50), ("skilled", 2.50),
+                       ("professional", 4.00)):
+        assert 0.60 * base <= world.band_wage[band] <= 1.60 * base
+    assert world.band_wage["unskilled"] < 1.50  # slack early: below base
 
 
 def test_wage_bill_differs_from_flat_when_skill_present():
@@ -32,13 +44,21 @@ def test_wage_bill_differs_from_flat_when_skill_present():
     tot = world.totals()
     # At day 10 no school has graduated yet (primary term is 30
     # days), so every town's skill index is 0, every worker is
-    # unskilled at 0.75x, and the bill is exactly 75% of flat.
-    # Later, as skill rises, skilled/professional shares lift
-    # the mean above the unskilled rate (see the run's end
-    # mean wages); the point here is differentiation, not a
-    # higher bill at every date.
-    assert tot["wage_bill_total"] == pytest.approx(
-        0.75 * tot["flat_bill_total"])
+    # unskilled -- but at the CLEARING unskilled wage, not the
+    # fixed $1.50.  WAGE BACKBONE (D8 step 2, Class R): the bill
+    # total is cumulative over 10 days, each day at that day's
+    # operative unskilled wage; since early slack pushes the
+    # unskilled band below $1.50 from day 2 on (day 1 is exactly
+    # $1.50), the cumulative bill is BELOW 75% of flat but ABOVE
+    # the 45% floor (0.60 floor x 0.75 base share).  Later, as
+    # skill rises, skilled/professional shares lift the mean
+    # above the unskilled rate (see the run's end mean wages);
+    # the point here is differentiation, not a higher bill at
+    # every date.
+    assert world.band_wage["unskilled"] < 1.50
+    assert 0.45 * tot["flat_bill_total"] < tot["wage_bill_total"] \
+        < 0.75 * tot["flat_bill_total"]
+    assert tot["wage_bill_total"] != pytest.approx(tot["flat_bill_total"])
 
 
 def test_price_index_base_and_positive():
