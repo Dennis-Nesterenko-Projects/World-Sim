@@ -452,6 +452,40 @@ class ConstructionWorld:
         # (O(towns)) instead of re-scanning the ever-growing
         # permits list.  It changes no decision, price, or total.
         self.permit_decisions_by_town: Dict[str, Dict[str, int]] = {}
+        # PERMITS INDEX (optimisation Tier A, pure engineering, no
+        # rule change): `permits` is append-only and was fully
+        # scanned ~50 times/day by the formation guards and by
+        # _apply_for_permit (pending counts per town / per
+        # town+output+kind / per town+kind / per town+resource+kind /
+        # per power-line leg).  The counts below are integers
+        # maintained at the only production mutation kinds:
+        # append in _apply_for_permit, and status change via
+        # _set_permit_status (used by _process_permits and by the
+        # one external transition, court reversal in courts.py).
+        # "Pending" everywhere means status in ("pending",
+        # "delayed"), exactly as the old scans counted it, so a
+        # pending<->delayed change moves no count.  _process_permits
+        # still iterates list(self.permits) in original order --
+        # its decisions interact within a day (trust, reputation,
+        # grievance), so its order is never re-derived from a bucket.
+        # Courts/corruption denied and by-id scans are left as full
+        # scans: they run a few times/day and their order matters
+        # (courts takes denied[0] in list order), so they keep
+        # reading the live list.  The sync guard catches direct
+        # appends (tests do this) by length, and worlds unpickled
+        # from pre-index checkpoints by missing attributes; a
+        # direct status mutation of an existing application outside
+        # _set_permit_status is NOT detected (same limitation as
+        # the innovation index) -- no production code does it, and
+        # validate() full-scans and reports any divergence.
+        self._permit_by_id: Dict[str, PermitApplication] = {}
+        self._permit_pending_town: Dict[str, int] = {}
+        self._permit_pending_town_output_kind: Dict[Tuple[str, str, str], int] = {}
+        self._permit_pending_town_kind: Dict[Tuple[str, str], int] = {}
+        self._permit_pending_kind: Dict[str, int] = {}
+        self._permit_pending_town_resource_kind: Dict[Tuple[str, str, str], int] = {}
+        self._permit_pending_line: Dict[Tuple[str, str], int] = {}
+        self._permit_index_len: int = 0
         self.authorities: Dict[str, Authority] = {}
         for _i, _tname in enumerate(towns):
             self.authorities[_tname.name] = Authority(
@@ -1012,8 +1046,7 @@ class ConstructionWorld:
         delivered = st["delivered"] if st else 0.0
         if demand - delivered <= 10.0:
             return None
-        if sum(1 for a in self.permits if a.town == town and a.kind == "generator"
-               and a.status in ("pending", "delayed")) >= 2:
+        if self._pending_town_kind(town, "generator") >= 2:
             return None
         if sum(1 for stt in self.sites.values() if stt.town == town and stt.kind == "generator") >= 2:
             return None
@@ -1067,8 +1100,7 @@ class ConstructionWorld:
             return None
         if any(ln.source_town == source and ln.dest_town == dest for ln in self.lines.values()):
             return None
-        if any(a.kind == "power_line" and a.source_town == source and a.dest_town == dest
-               and a.status in ("pending", "delayed") for a in self.permits):
+        if self._pending_line(source, dest) >= 1:
             return None
         if any(stt.kind == "power_line" and stt.source_town == source and stt.dest_town == dest
                for stt in self.sites.values()):
@@ -1076,13 +1108,15 @@ class ConstructionWorld:
         length = self.distance(source, dest)
         capacity = min(25.0, max(8.0, demand - delivered))
         workforce = max(5.0, capacity / 2.0)
+        # source/dest are passed through _apply_for_permit (not set
+        # afterwards) so the permits index records the power-line
+        # leg under its real key at append time.
         app = self._apply_for_permit(dest, "power_line", {}, RETAIL_PRICE, 2.0, "Energy", {},
                                      capacity, workforce, "power_line", "",
                                      f"line {source} -> {dest}, length {length:.0f}, "
-                                     f"capacity {capacity:.0f}, dest shortfall {demand - delivered:.0f}")
+                                     f"capacity {capacity:.0f}, dest shortfall {demand - delivered:.0f}",
+                                     source_town=source, dest_town=dest)
         if app is not None:
-            app.source_town = source
-            app.dest_town = dest
             app.line_capacity = capacity
             app.line_length = length
         return app
@@ -1092,8 +1126,7 @@ class ConstructionWorld:
         > 10 and no distributor yet in that town."""
         if any(o.kind == "distributor" and o.town == town for o in self.operations.values()):
             return None
-        if any(a.kind == "distributor" and a.town == town
-               and a.status in ("pending", "delayed") for a in self.permits):
+        if self._pending_town_kind(town, "distributor") >= 1:
             return None
         if any(stt.kind == "distributor" and stt.town == town for stt in self.sites.values()):
             return None
@@ -1112,6 +1145,117 @@ class ConstructionWorld:
                                       "Energy", {}, capacity, workforce, "distributor", "",
                                       f"distributor for {town}: demand {demand:.0f}, delivered {delivered:.0f}")
 
+    # -- permits index (Tier A, pure engineering) -----------------------
+    @staticmethod
+    def _permit_is_pending(app: PermitApplication) -> bool:
+        return app.status in ("pending", "delayed")
+
+    def _permit_index_add(self, app: PermitApplication) -> None:
+        """Record a newly appended application in the index."""
+        self._permit_by_id[app.entity_id] = app
+        if self._permit_is_pending(app):
+            self._permit_pending_town[app.town] = self._permit_pending_town.get(app.town, 0) + 1
+            key = (app.town, app.output, app.kind)
+            self._permit_pending_town_output_kind[key] = self._permit_pending_town_output_kind.get(key, 0) + 1
+            tkey = (app.town, app.kind)
+            self._permit_pending_town_kind[tkey] = self._permit_pending_town_kind.get(tkey, 0) + 1
+            self._permit_pending_kind[app.kind] = self._permit_pending_kind.get(app.kind, 0) + 1
+            rkey = (app.town, app.resource, app.kind)
+            self._permit_pending_town_resource_kind[rkey] = self._permit_pending_town_resource_kind.get(rkey, 0) + 1
+            if app.kind == "power_line":
+                lkey = (app.source_town, app.dest_town)
+                self._permit_pending_line[lkey] = self._permit_pending_line.get(lkey, 0) + 1
+
+    def _permit_index_remove_pending(self, app: PermitApplication) -> None:
+        """Remove a leaving-pending application from the counts."""
+        self._permit_pending_town[app.town] = self._permit_pending_town.get(app.town, 0) - 1
+        key = (app.town, app.output, app.kind)
+        self._permit_pending_town_output_kind[key] = self._permit_pending_town_output_kind.get(key, 0) - 1
+        tkey = (app.town, app.kind)
+        self._permit_pending_town_kind[tkey] = self._permit_pending_town_kind.get(tkey, 0) - 1
+        self._permit_pending_kind[app.kind] = self._permit_pending_kind.get(app.kind, 0) - 1
+        rkey = (app.town, app.resource, app.kind)
+        self._permit_pending_town_resource_kind[rkey] = self._permit_pending_town_resource_kind.get(rkey, 0) - 1
+        if app.kind == "power_line":
+            lkey = (app.source_town, app.dest_town)
+            self._permit_pending_line[lkey] = self._permit_pending_line.get(lkey, 0) - 1
+
+    def _rebuild_permit_index(self) -> None:
+        """Full-scan rebuild of every permit count and the by-id map."""
+        self._permit_by_id = {}
+        self._permit_pending_town = {}
+        self._permit_pending_town_output_kind = {}
+        self._permit_pending_town_kind = {}
+        self._permit_pending_kind = {}
+        self._permit_pending_town_resource_kind = {}
+        self._permit_pending_line = {}
+        for app in self.permits:
+            self._permit_index_add(app)
+        self._permit_index_len = len(self.permits)
+
+    def _permits_sync(self) -> None:
+        """Rebuild the index only if it diverged (length change or
+        pre-index checkpoint).  Otherwise O(1): the normal step
+        path never rescans here."""
+        if (getattr(self, "_permit_index_len", None) is None
+                or getattr(self, "_permit_by_id", None) is None
+                or self._permit_index_len != len(self.permits)):
+            self._rebuild_permit_index()
+
+    def _set_permit_status(self, app: PermitApplication, new_status: str) -> None:
+        """The only production path that changes a permit's status.
+        Updates the pending counts when the application enters or
+        leaves the pending bucket, then sets the status.  A
+        pending<->delayed change moves no count, by design."""
+        self._permits_sync()
+        was_pending = self._permit_is_pending(app)
+        app.status = new_status
+        now_pending = self._permit_is_pending(app)
+        if was_pending and not now_pending:
+            self._permit_index_remove_pending(app)
+        elif now_pending and not was_pending:
+            # By-id already holds a reinstated app; only the
+            # pending counts need restoring.
+            self._permit_pending_town[app.town] = self._permit_pending_town.get(app.town, 0) + 1
+            key = (app.town, app.output, app.kind)
+            self._permit_pending_town_output_kind[key] = self._permit_pending_town_output_kind.get(key, 0) + 1
+            tkey = (app.town, app.kind)
+            self._permit_pending_town_kind[tkey] = self._permit_pending_town_kind.get(tkey, 0) + 1
+            self._permit_pending_kind[app.kind] = self._permit_pending_kind.get(app.kind, 0) + 1
+            rkey = (app.town, app.resource, app.kind)
+            self._permit_pending_town_resource_kind[rkey] = self._permit_pending_town_resource_kind.get(rkey, 0) + 1
+            if app.kind == "power_line":
+                lkey = (app.source_town, app.dest_town)
+                self._permit_pending_line[lkey] = self._permit_pending_line.get(lkey, 0) + 1
+
+    def _pending_town(self, town: str) -> int:
+        self._permits_sync()
+        return self._permit_pending_town.get(town, 0)
+
+    def _pending_town_output_kind(self, town: str, output: str, kind: str) -> int:
+        self._permits_sync()
+        return self._permit_pending_town_output_kind.get((town, output, kind), 0)
+
+    def _pending_town_kind(self, town: str, kind: str) -> int:
+        self._permits_sync()
+        return self._permit_pending_town_kind.get((town, kind), 0)
+
+    def _pending_kind(self, kind: str) -> int:
+        self._permits_sync()
+        return self._permit_pending_kind.get(kind, 0)
+
+    def _pending_town_resource_kind(self, town: str, resource: str, kind: str) -> int:
+        self._permits_sync()
+        return self._permit_pending_town_resource_kind.get((town, resource, kind), 0)
+
+    def _pending_line(self, source: str, dest: str) -> int:
+        self._permits_sync()
+        return self._permit_pending_line.get((source, dest), 0)
+
+    def _permit_by_id_lookup(self, app_id: str) -> Optional[PermitApplication]:
+        self._permits_sync()
+        return self._permit_by_id.get(app_id)
+
     # -- permits ------------------------------------------------------------
     def _apply_for_permit(self, town: str, output: str, inputs: Dict[str, float],
                           price: float, margin: float, sector: str,
@@ -1119,14 +1263,13 @@ class ConstructionWorld:
                           capacity: float, workforce: float,
                           kind: str, resource: str, reason: str,
                           academia_stage: int = 0, students: float = 0.0,
-                          faculty: float = 0.0) -> Optional[PermitApplication]:
+                          faculty: float = 0.0,
+                          source_town: str = "", dest_town: str = "") -> Optional[PermitApplication]:
         """Create a permit application.  No site, no materials, no
         building until approval.  Review time grows with backlog:
         2 days + 1 day per 3 pending applications in the town."""
-        pending_town = sum(1 for a in self.permits
-                           if a.town == town and a.status in ("pending", "delayed"))
-        if sum(1 for a in self.permits if a.town == town and a.output == output
-               and a.kind == kind and a.status in ("pending", "delayed")) >= 2:
+        pending_town = self._pending_town(town)
+        if self._pending_town_output_kind(town, output, kind) >= 2:
             return None
         review = 1 + pending_town // 4
         eid = f"permit_{_slug(town)}_{_slug(output)}_{self.day}_{len(self.permits)}"
@@ -1138,8 +1281,11 @@ class ConstructionWorld:
             applicant_sector=sector, applicant_origin=town,
             submitted_day=self.day, review_days=review,
             decision_day=self.day + review,
-            academia_stage=academia_stage, students=students, faculty=faculty)
+            academia_stage=academia_stage, students=students, faculty=faculty,
+            source_town=source_town, dest_town=dest_town)
         self.permits.append(app)
+        self._permit_index_add(app)
+        self._permit_index_len = len(self.permits)
         self.timeline.append(LogEntry(
             self.day, "permit_applied", f"Permit for {town} {output}",
             f"permit applied: {output} in {town}, capacity {capacity:.0f}, "
@@ -1294,6 +1440,7 @@ class ConstructionWorld:
             app.entity_id, app.town))
 
     def _process_permits(self) -> None:
+        self._permits_sync()
         for app in list(self.permits):
             if app.status not in ("pending", "delayed") or self.day < app.decision_day:
                 continue
@@ -1304,7 +1451,7 @@ class ConstructionWorld:
             app.support, app.opposition = support, opposition
             if decision == "delayed":
                 app.delay_count += 1
-                app.status = "delayed"
+                self._set_permit_status(app, "delayed")
                 app.decision_day = self.day + 3
                 self.timeline.append(LogEntry(
                     self.day, "permit_delayed", f"Permit for {app.town} {app.output}",
@@ -1313,7 +1460,7 @@ class ConstructionWorld:
                     app.entity_id, app.town))
                 continue
             if decision == "denied":
-                app.status = "denied"
+                self._set_permit_status(app, "denied")
                 app.denied_day = self.day
                 # POPULATION TRAITS HOOK: count the final decision.
                 _pc = self.permit_decisions_by_town.setdefault(
@@ -1337,7 +1484,7 @@ class ConstructionWorld:
                 students, faculty, cworkers, duration = ACADEMIA_SITE[app.academia_stage]
                 recruited = self._recruit(app.town, cworkers, SKILLED_SHARE, "construction")
                 if recruited is None:
-                    app.status = "delayed"
+                    self._set_permit_status(app, "delayed")
                     app.delay_count += 1
                     app.decision_day = self.day + 3
                     self.timeline.append(LogEntry(
@@ -1370,7 +1517,7 @@ class ConstructionWorld:
                     formed_reason=f"permit {decision}, score {score:.2f}")
                 self.sites[site.entity_id] = site
                 self.sites_started += 1
-                app.status = decision
+                self._set_permit_status(app, decision)
                 # POPULATION TRAITS HOOK: count the final approval.
                 _pc = self.permit_decisions_by_town.setdefault(
                     app.town, {"approved": 0, "denied": 0})
@@ -1390,7 +1537,7 @@ class ConstructionWorld:
                     # duration by length.
                     recruited = self._recruit(app.town, wf, SKILLED_SHARE, "construction")
                     if recruited is None:
-                        app.status = "delayed"
+                        self._set_permit_status(app, "delayed")
                         app.delay_count += 1
                         app.decision_day = self.day + 3
                         self.timeline.append(LogEntry(
@@ -1425,7 +1572,7 @@ class ConstructionWorld:
                         formed_reason=f"permit {decision}, score {score:.2f}")
                     self.sites[site.entity_id] = site
                     self.sites_started += 1
-                    app.status = decision
+                    self._set_permit_status(app, decision)
                     # POPULATION TRAITS HOOK: count the final approval.
                     _pc = self.permit_decisions_by_town.setdefault(
                         app.town, {"approved": 0, "denied": 0})
@@ -1442,7 +1589,7 @@ class ConstructionWorld:
                     app.sector, app.suppliers, cap, wf, app.kind, app.resource,
                     app.reason, fee=fee, generator_type=app.generator_type)
                 if site is None:
-                    app.status = "delayed"
+                    self._set_permit_status(app, "delayed")
                     app.delay_count += 1
                     app.decision_day = self.day + 3
                     self.timeline.append(LogEntry(
@@ -1450,7 +1597,7 @@ class ConstructionWorld:
                         "delayed: construction labour unavailable at approval",
                         app.entity_id, app.town))
                     continue
-                app.status = decision
+                self._set_permit_status(app, decision)
                 # POPULATION TRAITS HOOK: count the final approval.
                 _pc = self.permit_decisions_by_town.setdefault(
                     app.town, {"approved": 0, "denied": 0})
@@ -1477,7 +1624,7 @@ class ConstructionWorld:
     def reapply_permit(self, app_id: str) -> Optional[PermitApplication]:
         """Appeal / reapply after a 5-day cooldown. Returns the new
         application, or None if not denied yet or cooldown unmet."""
-        old = next((a for a in self.permits if a.entity_id == app_id), None)
+        old = self._permit_by_id_lookup(app_id)
         if old is None or old.status != "denied":
             return None
         if old.denied_day is None or self.day < old.denied_day + 5:
@@ -1603,9 +1750,7 @@ class ConstructionWorld:
             return None
         # Do not flood: at most 2 pending permits AND at most 2
         # sites under construction per town/output.
-        pending = sum(1 for a in self.permits
-                      if a.town == town and a.output == output and a.kind == "enterprise"
-                      and a.status in ("pending", "delayed"))
+        pending = self._pending_town_output_kind(town, output, "enterprise")
         if pending >= 2:
             return None
         if sum(1 for st in self.sites.values()
@@ -1713,9 +1858,7 @@ class ConstructionWorld:
         demand if that is larger (the first-mine bootstrap)."""
         if self.towns[town].resources.get(resource, 0.0) <= 0:
             return None
-        pending = sum(1 for a in self.permits
-                      if a.town == town and a.resource == resource and a.kind == "mine"
-                      and a.status in ("pending", "delayed"))
+        pending = self._pending_town_resource_kind(town, resource, "mine")
         if pending >= 2:
             return None
         if sum(1 for st in self.sites.values()
@@ -2089,8 +2232,7 @@ class ConstructionWorld:
             # No duplicate academia permit/site pending.
             if any(s.kind == "academia" for s in self.sites.values()):
                 return
-            if any(a.kind == "academia" and a.status in ("pending", "delayed")
-                   for a in self.permits):
+            if self._pending_kind("academia") >= 1:
                 return
             students, faculty, cworkers, _duration = ACADEMIA_SITE[nxt]
             # Permit first: construction workers are recruited only
@@ -2284,4 +2426,37 @@ class ConstructionWorld:
         checks.append(f"academia stage: {self.academia_stage}")
         checks.append(f"graduates: {self.graduates_total:.0f} with destinations {self.graduate_destinations}")
         checks.append(f"capital: ${self.capital:,.0f} (earned ${self.capital_earned_total:,.0f}, spent ${self.capital_spent_total:,.0f})")
+        # PERMITS INDEX SELF-CHECK (validate only, never step):
+        # recompute every indexed count from the full list and
+        # report, never silently repair, any divergence.
+        _idx_town: Dict[str, int] = {}
+        _idx_tok: Dict[Tuple[str, str, str], int] = {}
+        _idx_tk: Dict[Tuple[str, str], int] = {}
+        _idx_kind: Dict[str, int] = {}
+        _idx_trk: Dict[Tuple[str, str, str], int] = {}
+        _idx_line: Dict[Tuple[str, str], int] = {}
+        for _a in self.permits:
+            if _a.status in ("pending", "delayed"):
+                _idx_town[_a.town] = _idx_town.get(_a.town, 0) + 1
+                _idx_tok[(_a.town, _a.output, _a.kind)] = _idx_tok.get((_a.town, _a.output, _a.kind), 0) + 1
+                _idx_tk[(_a.town, _a.kind)] = _idx_tk.get((_a.town, _a.kind), 0) + 1
+                _idx_kind[_a.kind] = _idx_kind.get(_a.kind, 0) + 1
+                _idx_trk[(_a.town, _a.resource, _a.kind)] = _idx_trk.get((_a.town, _a.resource, _a.kind), 0) + 1
+                if _a.kind == "power_line":
+                    _idx_line[(_a.source_town, _a.dest_town)] = _idx_line.get((_a.source_town, _a.dest_town), 0) + 1
+        _strip = lambda d: {k: v for k, v in d.items() if v != 0}
+        _indexed = (
+            _strip(getattr(self, "_permit_pending_town", {})),
+            _strip(getattr(self, "_permit_pending_town_output_kind", {})),
+            _strip(getattr(self, "_permit_pending_town_kind", {})),
+            _strip(getattr(self, "_permit_pending_kind", {})),
+            _strip(getattr(self, "_permit_pending_town_resource_kind", {})),
+            _strip(getattr(self, "_permit_pending_line", {})),
+        )
+        _recomputed = (_idx_town, _idx_tok, _idx_tk, _idx_kind, _idx_trk, _idx_line)
+        if _indexed != _recomputed:
+            gaps.append("permits index diverged from full-scan recomputation")
+        if set(getattr(self, "_permit_by_id", {}).keys()) != {a.entity_id for a in self.permits}:
+            gaps.append("permits by-id index diverged from permits list")
+        checks.append(f"permits index: {len(self.permits)} permits, pending {sum(_idx_town.values())}")
         return ValidationReport(passed=len(gaps) == 0, checks=checks, gaps=gaps)

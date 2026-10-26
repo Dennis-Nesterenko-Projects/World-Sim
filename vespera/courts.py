@@ -1153,7 +1153,11 @@ class CourtsWorld:
                             if a.entity_id == dispute.permit_app_id), None)
                 site_started = False
                 if app is not None:
-                    app.status = "pending"
+                    # Route through the backbone index setter: a
+                    # denied->pending reinstatement re-enters the
+                    # pending counts, or later formation guards
+                    # would read a stale backlog.
+                    self.cw._set_permit_status(app, "pending")
                     app.decision_day = self.day + 1
                     # appeal_bonus is added in evaluate_application?
                     # It is stored on the app; the backbone's
