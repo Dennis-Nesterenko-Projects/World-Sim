@@ -236,6 +236,13 @@ class NewsSignal:
     from_town: str
     to_town: str
     grievance: float
+    seq: int = 0
+    # Emission sequence (Tier A item 10, media buckets): assigned by
+    # _queue_news in append order. Delivery re-sorts due signals by
+    # seq so bucket drainage reproduces the old scan's emission
+    # order exactly (grievance-spread float accumulation depends on
+    # it). _news_buckets_sync renumbers by list position on
+    # rebuild, which is the same order for append-only queues.
 
 
 class MediaWorld:
@@ -263,6 +270,20 @@ class MediaWorld:
         self.coverage: List[Coverage] = []
         self.news_queued: List[NewsSignal] = []
         self.news_delivered: List[NewsSignal] = []
+        # -- performance buckets (Tier A item 10, media part only) --
+        # news_queued stays the canonical list (tests and validate()
+        # read len() off it), and _news_buckets is a delivery-day
+        # index into it: day_delivered -> signals in emission order.
+        # Delivery drains buckets for days <= today and re-sorts the
+        # due signals by seq, which reproduces the old
+        # scan-in-list-order exactly. Buckets are drained at the
+        # START of _step_media, exactly as the old delivery pass
+        # ran before emission in the same step: a delay-0 signal
+        # emitted today is therefore first deliverable tomorrow,
+        # as before. (The think tank note's "drained after emission"
+        # reading would change that timing and is NOT followed.)
+        self._news_buckets: Dict[int, List[NewsSignal]] = {}
+        self._news_seq = 0
         self._counter = 0
         self._proto: Dict[str, int] = {}
         self._first_events: set = set()
@@ -467,6 +488,48 @@ class MediaWorld:
         self.events.append(
             f"day {self.day}: media CLOSED in {m.town}: {comp.name}")
 
+    # -- news queue buckets (Tier A item 10, media part) -----------
+    def _news_buckets_sync(self) -> None:
+        """Rebuild buckets from news_queued iff they are missing or
+        their total length disagrees with the list (pre-bucket
+        checkpoint unpickle, or a direct append bypassing
+        _queue_news). In normal operation lengths always agree and
+        this is a cheap O(#bucket-days) check. Rebuild preserves
+        list (emission) order inside each bucket; signals lacking a
+        seq (old pickles) get fresh ones after the existing maximum,
+        in list order, and _news_seq advances past every seq."""
+        buckets = getattr(self, "_news_buckets", None)
+        queued = self.news_queued
+        if (buckets is not None
+                and sum(len(b) for b in buckets.values()) == len(queued)
+                and getattr(self, "_news_seq", None) is not None):
+            return
+        # Rebuild: renumber by list position. This is always
+        # correct because news_queued is append-only, so list order
+        # IS emission order -- and it sidesteps a dataclass trap:
+        # a signal unpickled from a pre-bucket checkpoint lacks seq
+        # in its __dict__ but still reads the class default 0, so
+        # "seq is None" cannot detect it. Position numbering needs
+        # no detection. Delivered signals are never re-sorted, so
+        # renumbering only the queued ones is safe.
+        buckets = {}
+        for i, sig in enumerate(queued):
+            sig.seq = i
+            buckets.setdefault(sig.day_delivered, []).append(sig)
+        self._news_seq = len(queued)
+        self._news_buckets = buckets
+
+    def _queue_news(self, sig: NewsSignal) -> None:
+        """Append a signal to the queue and its delivery-day bucket,
+        in emission order. The ONLY append path for news_queued."""
+        if getattr(self, "_news_buckets", None) is None \
+                or getattr(self, "_news_seq", None) is None:
+            self._news_buckets_sync()
+        sig.seq = self._news_seq
+        self._news_seq += 1
+        self.news_queued.append(sig)
+        self._news_buckets.setdefault(sig.day_delivered, []).append(sig)
+
     # -- one media day --------------------------------------------------
     def _step_media(self) -> None:
         self._media_delta_today: Dict[str, float] = {}
@@ -476,9 +539,21 @@ class MediaWorld:
             self.price_gap_first = self._price_gap()
             self._gap_recorded = True
         # Deliver due news signals first: grievance spread.
-        due = [s for s in self.news_queued if s.day_delivered <= self.day]
+        # Bucket drainage (Tier A item 10): pop every bucket for a
+        # day <= today, then re-sort by emission seq so the delivery
+        # order -- and therefore the float accumulation in the
+        # grievance spread below -- is exactly the old scan's
+        # list order. Drained here, before emission in this step,
+        # exactly as the old pass ran: a delay-0 signal emitted
+        # below is first deliverable tomorrow, as before.
+        self._news_buckets_sync()
+        due: List[NewsSignal] = []
+        for _d in [d for d in self._news_buckets if d <= self.day]:
+            due.extend(self._news_buckets.pop(_d))
+        due.sort(key=lambda s: getattr(s, "seq", 0))
+        _delivered_ids = set()
         for sig in due:
-            self.news_queued.remove(sig)
+            _delivered_ids.add(id(sig))
             self.news_delivered.append(sig)
             key = (sig.to_town, f"media_news_{sig.from_town}")
             old_gr, old_res = self.cw.applicant_grievance.get(key, (0.0, 0.0))
@@ -487,6 +562,12 @@ class MediaWorld:
                 min(1.0, max(old_gr, add)), min(1.0, old_res + add * 0.5))
             self.spread_events += 1
             self.spread_grievance_total += add
+        if _delivered_ids:
+            # One filtering pass replaces the old per-signal
+            # list.remove (O(n) each); order of the survivors is
+            # unchanged, and the bucket index already dropped them.
+            self.news_queued = [s for s in self.news_queued
+                                if id(s) not in _delivered_ids]
         # Companies by town, once per media day (same objects as
         # the registry scan; cash/status are read live per outlet).
         _companies_by_town = {}
@@ -523,7 +604,7 @@ class MediaWorld:
                 for other in TOWNS:
                     if other == m.town:
                         continue
-                    self.news_queued.append(NewsSignal(
+                    self._queue_news(NewsSignal(
                         day_sent=self.day, day_delivered=self.day + delay,
                         from_town=m.town, to_town=other,
                         grievance=home_grievance))
