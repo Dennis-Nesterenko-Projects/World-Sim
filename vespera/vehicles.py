@@ -407,6 +407,18 @@ class VehiclesWorld:
                 return d
         return None
 
+    def _available_driver_snapshot(self, snapshot: List[Driver], town: str,
+                                   licensed: bool) -> Optional[Driver]:
+        # Tier A item 7: first live match in snapshot (dict) order,
+        # with the original _available_driver predicates re-checked
+        # live, so a driver dispatched earlier in this phase (status
+        # now "in_transit") is never returned twice.
+        for d in snapshot:
+            if d.town == town and d.status == "available" \
+                    and d.licensed == licensed:
+                return d
+        return None
+
     def _ensure_driver_pool(self, town: str) -> None:
         existing = [d for d in self.drivers.values() if d.town == town]
         if not existing:
@@ -805,6 +817,34 @@ class VehiclesWorld:
 
     def _dispatch_for(self, town: str, commercial: bool) -> None:
         places = self.places()
+        # -- Tier A item 7: snapshot + live re-filter (pure
+        # engineering, no rule change) ---------------------------
+        # The old code called present_vehicles(town) — a full
+        # vehicle scan — per destination, and _available_driver —
+        # a full driver scan — per vehicle considered. The
+        # snapshots below are built once per town per phase, in
+        # dict order (identical to the original scan order), and
+        # every use re-checks the live fields with the original
+        # predicates verbatim (location == town, status ==
+        # "operating", owner_kind; town, status == "available",
+        # licensed). This is exact because dispatch only ever
+        # moves vehicles/drivers OUT of the usable set within a
+        # phase (present -> in_transit, operating -> broken,
+        # available -> in_transit); nothing becomes present or
+        # available mid-phase, and no arrival or repair runs
+        # during dispatch. A vehicle that fails a fuel check or
+        # finds no driver keeps its live fields, so the re-filter
+        # still offers it for the next destination, exactly as
+        # the old per-destination scan did. The snapshots are
+        # locals, never stored on self, so there is no stale
+        # state for a pre-index checkpoint to resurrect and no
+        # pickle fallback is needed. present_vehicles() itself
+        # is unchanged and remains the canonical full scan for
+        # present_capacity() and tests.
+        veh_snapshot = [v for v in self.vehicles.values()
+                        if v.location == town and v.status == "operating"]
+        drv_snapshot = [d for d in self.drivers.values()
+                        if d.town == town]
         for dest in places:
             if dest == town:
                 continue
@@ -816,8 +856,10 @@ class VehiclesWorld:
                 goods_q = self.goods_queue.get(key, 0.0)
                 if pax_q <= 0 and goods_q <= 0:
                     continue
-                vehicles = [v for v in self.present_vehicles(town)
-                            if v.owner_kind == "operator"]
+                vehicles = [v for v in veh_snapshot
+                            if v.location == town
+                            and v.status == "operating"
+                            and v.owner_kind == "operator"]
                 # Prefer bus for passengers, truck for goods.
                 vehicles.sort(key=lambda v: (
                     0 if v.spec == "bus" else 1 if v.spec == "van"
@@ -826,8 +868,10 @@ class VehiclesWorld:
                 pax_q = self.personal_queue.get(key, 0.0)
                 if pax_q <= 0:
                     continue
-                vehicles = [v for v in self.present_vehicles(town)
-                            if v.owner_kind == "private"]
+                vehicles = [v for v in veh_snapshot
+                            if v.location == town
+                            and v.status == "operating"
+                            and v.owner_kind == "private"]
                 vehicles.sort(key=lambda v: (
                     0 if v.spec == "car" else 1 if v.spec == "van" else 2))
             for v in vehicles:
@@ -836,10 +880,12 @@ class VehiclesWorld:
                     break
                 if not commercial and self.personal_queue.get(key, 0.0) <= 0:
                     break
-                driver = self._available_driver(town, licensed=True)
+                driver = self._available_driver_snapshot(
+                    drv_snapshot, town, licensed=True)
                 licensed = True
                 if driver is None and not commercial:
-                    driver = self._available_driver(town, licensed=False)
+                    driver = self._available_driver_snapshot(
+                        drv_snapshot, town, licensed=False)
                     licensed = False
                 if driver is None:
                     # Commercial: no licensed driver, no departure.
