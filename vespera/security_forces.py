@@ -850,14 +850,22 @@ class SecurityForcesWorld:
             disputes = self.comp.base.disputes
         except Exception:
             return
+        # Tier A item 8 pre-pass (method-local): first OPERATING
+        # police force per town, in forces order. Forces are not
+        # mutated by this method (it only grows the imported-id
+        # set and appends cases), so the map cannot go stale.
+        # Note the status filter here: _advance_cases below has
+        # none, and the two maps must not be confused.
+        operating_police_by_town = {}
+        for f in self.forces.values():
+            if f.kind == "police" and f.status == "operating":
+                operating_police_by_town.setdefault(f.town, f)
         for dispute in disputes:
             if dispute.entity_id in self._imported_dispute_ids:
                 continue
             if not getattr(dispute, "is_crime", False):
                 continue
-            force = next((f for f in self.forces.values()
-                          if f.kind == "police" and f.town == dispute.town
-                          and f.status == "operating"), None)
+            force = operating_police_by_town.get(dispute.town)
             if force is None:
                 # Do NOT mark as imported: retry on a later day,
                 # once a force in this town is operating.
@@ -889,11 +897,34 @@ class SecurityForcesWorld:
                 self.cases[case.case_id] = case
 
     def _advance_cases(self) -> None:
+        # Tier A item 8 pre-pass (method-local): first police
+        # force per town in forces order, and first prison per
+        # town in prisons order. Deliberately NO status filter
+        # on the force lookup — the original next() has none,
+        # unlike _import_backbone_crimes. Forces, prisons, and
+        # courts are not mutated by this method (only case
+        # stages/outcomes and prison admission/release counters),
+        # so the maps cannot go stale. _operating_court is
+        # memoised per town for the same reason (courts are
+        # frozen during this method).
+        police_by_town = {}
+        for f in self.forces.values():
+            if f.kind == "police":
+                police_by_town.setdefault(f.town, f)
+        prison_by_town = {}
+        for p in self.prisons.values():
+            prison_by_town.setdefault(p.town, p)
+        operating_court_by_town: Dict[str, bool] = {}
+
+        def _has_operating_court(town: str) -> bool:
+            if town not in operating_court_by_town:
+                operating_court_by_town[town] = self._operating_court(town)
+            return operating_court_by_town[town]
+
         for case in list(self.cases.values()):
             if case.stage in ("closed", "acquitted", "dismissed"):
                 continue
-            force = next((f for f in self.forces.values()
-                          if f.kind == "police" and f.town == case.town), None)
+            force = police_by_town.get(case.town)
             base = self.bases.get(force.force_id) if force else None
             patrol = force.patrol_effectiveness(base) if force else 0.0
             if case.stage == "detected":
@@ -916,7 +947,7 @@ class SecurityForcesWorld:
             elif case.stage == "court":
                 case.court_remaining -= 1
                 if case.court_remaining <= 0:
-                    guilty_p = 0.70 if self._operating_court(case.town) else 0.60
+                    guilty_p = 0.70 if _has_operating_court(case.town) else 0.60
                     if md5_offset(f"verdict-{case.case_id}") < guilty_p:
                         case.stage = "prison"
                         case.stage_day = self.day
@@ -924,8 +955,7 @@ class SecurityForcesWorld:
                             f"sentence-{case.case_id}") * 11)
                         case.release_day = self.day + case.sentence_days
                         case.outcome = "convicted"
-                        prison = next((p for p in self.prisons.values()
-                                       if p.town == case.town), None)
+                        prison = prison_by_town.get(case.town)
                         if prison is not None:
                             prison.admissions += 1
                     else:
@@ -935,8 +965,7 @@ class SecurityForcesWorld:
                 if case.release_day is not None and self.day >= case.release_day:
                     case.stage = "closed"
                     case.outcome = "released"
-                    prison = next((p for p in self.prisons.values()
-                                   if p.town == case.town), None)
+                    prison = prison_by_town.get(case.town)
                     if prison is not None:
                         prison.releases += 1
 

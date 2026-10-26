@@ -647,14 +647,41 @@ class CourtsWorld:
         return "medium"
 
     def _generate_disputes(self) -> None:
+        # Tier A item 8 pre-pass (method-local, discarded on
+        # return): candidates grouped by town in original order.
+        # Every original predicate (status, denied-day window,
+        # challenged/used sets, delinquency, operating status) is
+        # still applied live at use below, so the challenged/used
+        # sets growing as disputes are filed mid-method cannot
+        # stale the grouping, and denied[0] / delinq[0] /
+        # displaced[0] first-in-list semantics are unchanged.
+        # Grouped sources are never mutated by _file_dispute.
+        permits_by_town: Dict[str, List] = {}
+        for a in self.cw.permits:
+            permits_by_town.setdefault(a.town, []).append(a)
+        ops_by_town: Dict[str, List] = {}
+        for op in self.cw.operations.values():
+            ops_by_town.setdefault(op.town, []).append(op)
+        inst_by_town: Dict[str, List] = {}
+        for inst in self.inst.institutions:
+            inst_by_town.setdefault(inst.town, []).append(inst)
+        displaced_by_town: Dict[str, List] = {}
+        for g in self.cw.displaced:
+            displaced_by_town.setdefault(g.location, []).append(g)
+        sites_by_town: Dict[str, List] = {}
+        for s in self.cw.sites.values():
+            sites_by_town.setdefault(s.town, []).append(s)
+        unmet_by_town: Dict[str, List[float]] = {}
+        for (t, _n), s in self.svc.last_stats.items():
+            unmet_by_town.setdefault(t, []).append(s["unmet"])
         for town in TOWNS:
             grievance = self.cw.town_grievance(town)
-            ops = [op for op in self.cw.operations.values() if op.town == town]
+            ops = ops_by_town.get(town, [])
             if not ops:
                 continue
             # Permit challenge first, if a denied permit is unchallenged.
-            denied = [a for a in self.cw.permits
-                      if a.town == town and a.status == "denied"
+            denied = [a for a in permits_by_town.get(town, [])
+                      if a.status == "denied"
                       and a.entity_id not in self._challenged_permits
                       and a.denied_day is not None and self.day - a.denied_day <= 30]
             if denied and self.rng.random() < 0.35 + grievance * 0.2:
@@ -671,8 +698,8 @@ class CourtsWorld:
                 continue
             # Loan dispute: delinquent bank loan in town.
             delinq = []
-            for inst in self.inst.institutions:
-                if inst.kind == "bank" and inst.town == town and inst.status == "operating":
+            for inst in inst_by_town.get(town, []):
+                if inst.kind == "bank" and inst.status == "operating":
                     for loan in inst.loans:
                         if loan.status == "active" and loan.delinquent_days >= 1 \
                                 and loan.entity_id not in self._used_loans:
@@ -688,7 +715,7 @@ class CourtsWorld:
                                    clash=self._clash_factor(town, "Finance", "Construction"))
                 continue
             # Labour dispute: displaced workers in town.
-            displaced = [g for g in self.cw.displaced if g.location == town]
+            displaced = displaced_by_town.get(town, [])
             if displaced and self.rng.random() < 0.30 + grievance * 0.2:
                 group = displaced[0]
                 defendant_op = ops[0]
@@ -701,8 +728,11 @@ class CourtsWorld:
                                    clash=self._clash_factor(town, "Labour", defendant_op.sector))
                 continue
             # Contract dispute: stalled sites or unmet service demand.
-            stalled = [s for s in self.cw.sites.values() if s.town == town]
-            unmet = sum(s["unmet"] for (t, _n), s in self.svc.last_stats.items() if t == town)
+            stalled = sites_by_town.get(town, [])
+            # Same sum() over the same per-town subsequence in the
+            # same order as the original scan, so compensated
+            # summation gives the identical float (item-4 lesson).
+            unmet = sum(unmet_by_town.get(town, []))
             if (len(stalled) >= 3 or unmet > 100) and self.rng.random() < 0.30:
                 plaintiff_op = ops[0]
                 defendant_op = ops[1] if len(ops) > 1 else ops[0]
@@ -747,15 +777,32 @@ class CourtsWorld:
         # Police patrol effectiveness (security machinery).
         police = self.uw.police
         patrol_eff = police.patrol_effectiveness() if police is not None else 0.0
+        # Tier A item 8 pre-pass (method-local): candidates
+        # grouped by town in original order. Cash / status /
+        # workforce thresholds are still applied live per town
+        # below, because an uncaught loss deducts victim cash
+        # mid-method; only the town partition is precomputed.
+        displaced_size_by_town: Dict[str, List[float]] = {}
+        for g in self.cw.displaced:
+            displaced_size_by_town.setdefault(g.location, []).append(g.size)
+        biz_by_town: Dict[str, List] = {}
+        for b in self.svc.businesses:
+            biz_by_town.setdefault(b.town, []).append(b)
+        inst_by_town_crimes: Dict[str, List] = {}
+        for inst in self.inst.institutions:
+            inst_by_town_crimes.setdefault(inst.town, []).append(inst)
+        ops_by_town_crimes: Dict[str, List] = {}
+        for op in self.cw.operations.values():
+            ops_by_town_crimes.setdefault(op.town, []).append(op)
         for town in TOWNS:
             grievance = self.cw.town_grievance(town)
-            displaced = sum(g.size for g in self.cw.displaced if g.location == town)
+            displaced = sum(displaced_size_by_town.get(town, []))
             trust = self.cw.authorities[town].trust if town in self.cw.authorities else 0.60
             # Petty crime: driven by grievance, displaced, low trust.
             if grievance > 0.4 and self.rng.random() < 0.25 + grievance * 0.30:
                 amount = round(self.rng.uniform(PETTY_AMOUNT_MIN, PETTY_AMOUNT_MAX), 2)
-                victim_biz = next((b for b in self.svc.businesses
-                                   if b.town == town and b.status == "operating"), None)
+                victim_biz = next((b for b in biz_by_town.get(town, [])
+                                   if b.status == "operating"), None)
                 victim = victim_biz.name if victim_biz is not None else f"Store — {town}"
                 from vespera.governments import TOWN_COUNTY
                 sheriff = self.gov.sheriff_factor.get(TOWN_COUNTY.get(town, ""), 1.0)
@@ -789,14 +836,14 @@ class CourtsWorld:
                         f"victim {victim}, detection probability {prob:.2f}"))
             # White-collar crime: large entities, audit detection.
             entities = []
-            for inst in self.inst.institutions:
-                if inst.kind == "bank" and inst.town == town and inst.status == "operating":
+            for inst in inst_by_town_crimes.get(town, []):
+                if inst.kind == "bank" and inst.status == "operating":
                     entities.append((inst.name, max(0.0, inst.cash + inst.loans_outstanding)))
-            for op in self.cw.operations.values():
-                if op.town == town and op.workforce >= 20:
+            for op in ops_by_town_crimes.get(town, []):
+                if op.workforce >= 20:
                     entities.append((op.name, op.workforce * 10.0))
-            for biz in self.svc.businesses:
-                if biz.town == town and biz.status == "operating" \
+            for biz in biz_by_town.get(town, []):
+                if biz.status == "operating" \
                         and (biz.cash >= 1000.0 or biz.revenue_total >= 5000.0):
                     entities.append((biz.name, max(biz.cash, biz.revenue_total)))
             for entity_name, holdings in entities:
@@ -831,19 +878,49 @@ class CourtsWorld:
 
     # -- court formation ------------------------------------------------------
     def _update_protos(self) -> None:
+        # Tier A item 8 pre-pass (method-local, discarded on return):
+        # one pass over disputes/operations/courts replaces the
+        # per-town scans below. Exact: _request_charter (the only
+        # side effect in this loop) creates a routed permit, never
+        # a dispute, operation, or court, so the pre-pass cannot
+        # go stale within the method. Kinds lists are per-town
+        # dispute-order lists, and the dominant-kind expression
+        # below is verbatim the old one, so tie behaviour is
+        # unchanged.
+        unresolved_by_town: Dict[str, int] = {}
+        kinds_by_town: Dict[str, List[str]] = {}
+        waiting_by_town_juris: Dict[Tuple[str, str], int] = {}
+        for d in self.disputes:
+            if d.status in ("filed", "appealed"):
+                unresolved_by_town[d.town] = unresolved_by_town.get(d.town, 0) + 1
+                for jurisdiction, threshold in (("county", TOWN_CLAIM_MAX),
+                                                ("state", COUNTY_CLAIM_MAX)):
+                    if d.claim >= threshold or (jurisdiction == "state"
+                                                and d.is_white_collar):
+                        waiting_by_town_juris[(d.town, jurisdiction)] = \
+                            waiting_by_town_juris.get((d.town, jurisdiction), 0) + 1
+            kinds_by_town.setdefault(d.town, []).append(d.kind)
+        ops_by_town: Dict[str, int] = {}
+        for op in self.cw.operations.values():
+            ops_by_town[op.town] = ops_by_town.get(op.town, 0) + 1
+        town_court_present: Dict[str, bool] = {}
+        court_present: Dict[Tuple[str, str], bool] = {}
+        for c in self.courts:
+            if c.status in ("building", "operating"):
+                court_present[(c.town, c.jurisdiction)] = True
+                if c.jurisdiction == "town":
+                    town_court_present[c.town] = True
         for town in TOWNS:
-            unresolved = sum(1 for d in self.disputes
-                             if d.town == town and d.status in ("filed", "appealed"))
-            ops = sum(1 for op in self.cw.operations.values() if op.town == town)
-            if any(c.town == town and c.jurisdiction == "town" and c.status in ("building", "operating")
-                   for c in self.courts):
+            unresolved = unresolved_by_town.get(town, 0)
+            ops = ops_by_town.get(town, 0)
+            if town_court_present.get(town, False):
                 continue
             key = (town, "town")
             proto = self.protos.get(key)
             if unresolved >= COURT_MIN_UNRESOLVED and ops >= COURT_MIN_OPERATIONS:
                 if proto is None:
                     # Cause is the dominant dispute kind in this town.
-                    kinds = [d.kind for d in self.disputes if d.town == town]
+                    kinds = kinds_by_town.get(town, [])
                     cause = max(set(kinds), key=kinds.count) if kinds else "Disputes"
                     proto = CourtProto(town=town, jurisdiction="town", cause=cause,
                                        first_day=self.day)
@@ -859,10 +936,8 @@ class CourtsWorld:
                     self._request_charter(proto, town, "town")
             # Higher jurisdictions: proto when large claims wait.
             for jurisdiction, threshold in (("county", TOWN_CLAIM_MAX), ("state", COUNTY_CLAIM_MAX)):
-                waiting = [d for d in self.disputes
-                           if d.town == town and d.status in ("filed", "appealed")
-                           and (d.claim >= threshold or (jurisdiction == "state" and d.is_white_collar))]
-                if len(waiting) >= 2:
+                waiting_count = waiting_by_town_juris.get((town, jurisdiction), 0)
+                if waiting_count >= 2:
                     key2 = (town, jurisdiction)
                     proto2 = self.protos.get(key2)
                     if proto2 is None:
@@ -870,10 +945,9 @@ class CourtsWorld:
                                             cause="Large Claims", first_day=self.day)
                         self.protos[key2] = proto2
                     proto2.active_days += 1
-                    proto2.unresolved = len(waiting)
+                    proto2.unresolved = waiting_count
                     if proto2.charter_status == "none" and proto2.active_days >= 3 \
-                            and not any(c.town == town and c.jurisdiction == jurisdiction
-                                        and c.status in ("building", "operating") for c in self.courts) \
+                            and not court_present.get((town, jurisdiction), False) \
                             and (proto2.denied_day is None or self.day >= proto2.denied_day + 5):
                         self._request_charter(proto2, town, jurisdiction)
 
@@ -900,11 +974,16 @@ class CourtsWorld:
             f"decision day {app.decision_day}"))
 
     def _process_charters(self) -> None:
+        # Tier A item 8 pre-pass (method-local): routed permits
+        # by id. Permits are not mutated by this method (it only
+        # appends courts), so the map cannot go stale.
+        routed_by_id = {}
+        for a in self.gov.routed_permits:
+            routed_by_id.setdefault(a.entity_id, a)  # first wins, like next()
         for proto in list(self.protos.values()):
             if proto.charter_status != "pending" or proto.charter_app_id is None:
                 continue
-            app = next((a for a in self.gov.routed_permits
-                        if a.entity_id == proto.charter_app_id), None)
+            app = routed_by_id.get(proto.charter_app_id)
             if app is None or app.status in ("pending", "delayed"):
                 continue
             if app.status in ("approved", "approved_with_conditions"):
@@ -994,6 +1073,26 @@ class CourtsWorld:
                 from vespera.governments import STATE_ID
                 self.gov.governments[STATE_ID].add_spending(wage)
             capacity = int(court.daily_capacity)
+            # Tier A item 8 pre-pass (per-court, discarded at the
+            # end of this court's iteration): _court_for and
+            # _any_operating_court are memoised here, not rebuilt
+            # once per method, because a court going stagnant at
+            # the end of one court's iteration changes operating
+            # status for later courts — a method-start map would
+            # be stale. Within one court's queue build nothing
+            # mutates courts or their status, so the memo is
+            # exact; the memo calls the original methods, so
+            # first-match and jurisdiction-order semantics are
+            # unchanged by construction.
+            _court_for_cache: Dict[Tuple[str, str], Optional[Court]] = {}
+
+            def _target_for(juris: str, town: str) -> Optional[Court]:
+                key = (juris, town)
+                if key not in _court_for_cache:
+                    _court_for_cache[key] = self._court_for(juris, town)
+                return _court_for_cache[key]
+
+            _fallback = self._any_operating_court()
             # Cases assigned to this court: jurisdiction match, or
             # fallback after 5 waiting days.
             queue = []
@@ -1004,12 +1103,12 @@ class CourtsWorld:
                 if dispute.appeal_count > 0:
                     # Appeal goes to next jurisdiction up.
                     juris = {"town": "county", "county": "state", "state": "state"}[juris]
-                target = self._court_for(juris, dispute.town)
+                target = _target_for(juris, dispute.town)
                 if target is not None and target.entity_id == court.entity_id:
                     queue.append(dispute)
                 elif target is None and self.day - dispute.filed_day >= CASE_WAIT_FALLBACK_DAYS:
                     # Fallback: highest operating court available.
-                    fallback = self._any_operating_court()
+                    fallback = _fallback
                     if fallback is not None and fallback.entity_id == court.entity_id:
                         queue.append(dispute)
             queue.sort(key=lambda d: d.filed_day)
@@ -1217,13 +1316,19 @@ class CourtsWorld:
 
     def _appeals(self) -> None:
         """One appeal per case, to the next jurisdiction up."""
+        # Tier A item 8 pre-pass (method-local): courts by id.
+        # Courts are not mutated by this method (only dispute
+        # status/outcome/appeal_count), so the map cannot go stale.
+        courts_by_id = {}
+        for c in self.courts:
+            courts_by_id.setdefault(c.entity_id, c)  # first wins, like next()
         for dispute in list(self.disputes):
             if dispute.status != "decided" or dispute.appeal_count >= 1:
                 continue
             if dispute.outcome in ("award", "punished_petty", "punished_white_collar"):
                 continue
             # Appeal only if claim is large or legitimacy was low.
-            court = next((c for c in self.courts if c.entity_id == dispute.court_id), None)
+            court = courts_by_id.get(dispute.court_id)
             low_leg = court is not None and court.legitimacy < 0.50
             if dispute.claim >= APPEAL_CLAIM_MIN or low_leg:
                 if self.rng.random() < 0.5:
@@ -1248,13 +1353,19 @@ class CourtsWorld:
 
     def _check_reversed_sites(self) -> None:
         """Update reversed-permit records: did a site start for it?"""
+        # Tier A item 8 pre-pass (method-local): permits by id.
+        # Permits are not mutated by this method (_pay only moves
+        # money), so the map cannot go stale.
+        permits_by_id = {}
+        for a in self.cw.permits:
+            permits_by_id.setdefault(a.entity_id, a)  # first wins, like next()
         for rec in self.reversed_permits:
             if rec["site_started"]:
                 continue
             # A site started after reversal for the same town/output
             # counts as the reversal leading to a site, if the
             # permit itself was approved (status changed from pending).
-            app = next((a for a in self.cw.permits if a.entity_id == rec["permit"]), None)
+            app = permits_by_id.get(rec["permit"])
             if app is not None and app.status in ("approved", "approved_with_conditions"):
                 rec["site_started"] = True
                 rec["note"] = "permit approved after court reversal; site started by backbone permit machinery"
