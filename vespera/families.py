@@ -293,6 +293,29 @@ class FamiliesWorld:
         self._counter = 0
         self._proto_days: Dict[str, int] = {}
         self._trades_seen = 0
+        # PERFORMANCE (Tier A item 6, no rule change): cursor into
+        # the communication layer's signals_delivered list for the
+        # delayed-signal drift in step(). The list is append-only
+        # (CommunicationLayer.step extends it with due signals,
+        # all with day_delivered <= the delivery day), so entries
+        # before the cursor — all delivered on earlier days, hence
+        # with day_delivered < the day being scanned — cannot
+        # match today's filter. _signals_cursor is the index just
+        # past the last scanned entry, advanced at the end of each
+        # step's scan; it therefore also sees entries appended
+        # between steps (e.g. a test appending a signal directly),
+        # which a "record len before comm.step()" cursor would
+        # miss. _signals_cursor_start / _signals_cursor_day
+        # remember where the current day's scan started, so a
+        # repeat scan for the same day (not a run path —
+        # base.step() advances the day) re-scans from the same
+        # start, exactly as the old full scan did. Plain ints,
+        # pickled with the world; pre-cursor checkpoints fall
+        # back via getattr to 0 / None, which degrades to a full
+        # scan for one step.
+        self._signals_cursor = 0
+        self._signals_cursor_start = 0
+        self._signals_cursor_day = None
         self._persons = self._build_persons()
 
     # -- persons ------------------------------------------------------
@@ -454,9 +477,43 @@ class FamiliesWorld:
         # signals_delivered list per family); iterating in list
         # order and overwriting keeps the LAST signal, as before.
         _today_faction = {}
-        for _sig in self.comm.signals_delivered:
+        # CURSOR (Tier A item 6): scan only the slice appended
+        # since the previous scan, not the whole ever-growing
+        # list. Iterating in list order and overwriting keeps the
+        # LAST signal, as before. Fallback: if any sliced entry
+        # is dated after today (out-of-order delivery, never in a
+        # run — the communication layer only delivers
+        # day_delivered <= day), fall back to a full scan that day
+        # and park the cursor at the first future-dated entry, so
+        # a later day's slice still sees it.
+        _sig_list = self.comm.signals_delivered
+        _sig_cursor = getattr(self, "_signals_cursor", 0)
+        if _sig_cursor > len(_sig_list):
+            _sig_cursor = len(_sig_list)
+        if getattr(self, "_signals_cursor_day", None) == self.day:
+            _sig_start = getattr(self, "_signals_cursor_start", _sig_cursor)
+        else:
+            _sig_start = _sig_cursor
+            self._signals_cursor_start = _sig_start
+            self._signals_cursor_day = self.day
+        if _sig_start > len(_sig_list):
+            _sig_start = len(_sig_list)
+        _sig_slice = _sig_list[_sig_start:]
+        _sig_scan = _sig_slice
+        _sig_future_at = None
+        for _i, _sig in enumerate(_sig_slice):
+            if _sig.day_delivered > self.day:
+                _sig_future_at = _sig_start + _i
+                break
+        if _sig_future_at is not None:
+            _sig_scan = _sig_list
+        for _sig in _sig_scan:
             if _sig.kind == "faction" and _sig.day_delivered == self.day:
                 _today_faction[_sig.to_town] = _sig.value
+        if _sig_future_at is not None:
+            self._signals_cursor = _sig_future_at
+        else:
+            self._signals_cursor = len(_sig_list)
         for fam in self.families.values():
             if fam.town in _today_faction:
                 sig = _today_faction[fam.town]

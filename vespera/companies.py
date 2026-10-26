@@ -615,6 +615,23 @@ class CompaniesWorld:
             "construction": 0.0, "demolition": 0.0,
             "industrial": 0.0, "household_overflow": 0.0}
         self.refuse_stalled_sites: List[str] = []  # site ids stalled by refuse
+        # PERFORMANCE (Tier A item 6, no rule change): cursor into
+        # the backbone timeline for the refuse-stall scan in
+        # step(). The timeline is append-only and every append
+        # uses the construction day at append time, so entries
+        # before the cursor all have day < the day being scanned
+        # and cannot match it. _timeline_cursor is the index just
+        # past the last scanned entry; _timeline_cursor_start /
+        # _timeline_cursor_day remember where the current day's
+        # scan started, so a repeat scan for the same day (not a
+        # run path — base.step() advances the day) re-scans from
+        # the same start, exactly as the old full scan did.
+        # Plain ints, pickled with the world; pre-cursor
+        # checkpoints fall back via getattr to 0 / None, which
+        # degrades to a full scan for one step.
+        self._timeline_cursor = 0
+        self._timeline_cursor_start = 0
+        self._timeline_cursor_day = None
         self.events: List[str] = []
         self.court_paid_from_company_total: float = 0.0
         self.court_unpaid_total: float = 0.0
@@ -1819,9 +1836,44 @@ class CompaniesWorld:
         self._step_waste_hauling()
         # Refuse-stall confirmation: backbone timeline entries
         # today with a refuse reason (LogEntry.reason, not detail).
-        for entry in self.cw.timeline:
+        # CURSOR (Tier A item 6): scan only the slice appended
+        # since the previous scan, not the whole ever-growing
+        # timeline. Entries before the cursor have day < self.day
+        # (append-only, every append dated at append time), so
+        # they cannot match the day filter. Fallback: if any
+        # sliced entry is dated after today (out-of-order append,
+        # never in a run), fall back to a full scan that day and
+        # park the cursor at the first future-dated entry, so a
+        # later day's slice still sees it.
+        _timeline = self.cw.timeline
+        _cursor = getattr(self, "_timeline_cursor", 0)
+        if _cursor > len(_timeline):
+            _cursor = len(_timeline)
+        if getattr(self, "_timeline_cursor_day", None) == self.day:
+            _start = getattr(self, "_timeline_cursor_start", _cursor)
+        else:
+            _start = _cursor
+            self._timeline_cursor_start = _start
+            self._timeline_cursor_day = self.day
+        if _start > len(_timeline):
+            _start = len(_timeline)
+        _slice = _timeline[_start:]
+        _scan = _slice
+        _future_at = None
+        for _i, _entry in enumerate(_slice):
+            _eday = getattr(_entry, "day", None)
+            if _eday is not None and _eday > self.day:
+                _future_at = _start + _i
+                break
+        if _future_at is not None:
+            _scan = _timeline
+        for entry in _scan:
             if getattr(entry, "day", None) == self.day and "refuse" in getattr(entry, "reason", ""):
                 self.refuse_stalled_sites.append(entry.entity_id)
+        if _future_at is not None:
+            self._timeline_cursor = _future_at
+        else:
+            self._timeline_cursor = len(_timeline)
         # Water factor for tomorrow is set in _step_utilities;
         # if no water utility operates in a town, factor stays 1.0
         # (no utility, no shortfall effect -- not a hidden 0).
