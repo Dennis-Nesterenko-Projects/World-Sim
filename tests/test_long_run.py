@@ -34,9 +34,12 @@ from run_long_run import (
 
 
 def _step_world(days):
-    from vespera.population_traits import PopulationTraitsWorld
-    world = PopulationTraitsWorld(seed=20261024, expansion_mode="population_growth",
-                                  capital_town="Ironbridge")
+    # BailPrisonWorld is the current top world: it takes seed
+    # only, and its MigrationSettlementWorld base defaults to
+    # expansion_mode="population_growth" and capital_town=
+    # "Ironbridge" (the harness's fixed config).
+    from vespera.bail_prison import BailPrisonWorld
+    world = BailPrisonWorld(seed=20261024)
     for day in range(1, days + 1):
         if day == 22:
             try:
@@ -85,9 +88,8 @@ def test_monthly_aggregates_match_daily_snapshot_control(tmp_path):
     # _step_world(0) gives a day-0 world; step day by day
     # here so the snapshot is taken after each step, exactly
     # as the harness samples after its step.
-    from vespera.population_traits import PopulationTraitsWorld
-    world = PopulationTraitsWorld(seed=20261024, expansion_mode="population_growth",
-                                  capital_town="Ironbridge")
+    from vespera.bail_prison import BailPrisonWorld
+    world = BailPrisonWorld(seed=20261024)
     refs = Refs(world)
     control_months = []
     sums = {k: 0.0 for k in MONTHLY_KEYS}

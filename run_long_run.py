@@ -1,9 +1,11 @@
 """Long-run harness for Vespera's 10-year run -- HARNESS ONLY.
 
 This script changes NO simulation rule.  It steps the current
-top world (PopulationTraitsWorld, which wraps
-TownsCapitalWorld, which wraps MissingGapsWorld, which wraps
-IntegrationWorld) in memory and exports PERIODS ONLY:
+top world (BailPrisonWorld, which wraps
+MigrationSettlementWorld, which wraps DemographicsPackageWorld,
+which wraps MachineryWorld, which wraps PopulationTraitsWorld,
+which wraps TownsCapitalWorld, which wraps MissingGapsWorld,
+which wraps IntegrationWorld) in memory and exports PERIODS ONLY:
 
   * NO daily snapshot, NO daily vault files, NO per-entity files.
   * Monthly aggregates are accumulated incrementally: each day
@@ -127,7 +129,7 @@ from vespera.checkpoint import (
     resolve_resume_path,
     save_checkpoint,
 )
-from vespera.population_traits import PopulationTraitsWorld
+from vespera.bail_prison import BailPrisonWorld
 
 SEED = 20261024
 MONTH_DAYS = 30
@@ -173,6 +175,19 @@ MONTHLY_KEYS = [
     "religion_dissolutions",
     "landlord_sales", "hospital_turned_away",
     "trait_fear_mean", "trait_radicalisation_mean",
+    # Ranks 1-2 / 6-8 / bail (package chain, added with the
+    # BailPrisonWorld harness update; settlements and
+    # settlements_population above already cover the
+    # settlement count/population minimum):
+    "settlement_courts_operating", "settlement_utilities_operating",
+    "settlement_telecom_operating", "settlement_media_operating",
+    "migset_fuel_available",
+    "media_influence_stock_total", "media_companies_operating",
+    "policy_changes",
+    "exchange_listings", "exchange_max_price", "exchange_at_200",
+    "debt_principal_total", "debt_net_position_total",
+    "bail_set", "bail_posted", "bail_refunded", "bail_forfeited",
+    "bail_expired", "prison_register", "prison_security", "prison_gap",
 ]
 
 # Threshold families: (name, label).  The check itself is in
@@ -218,18 +233,79 @@ def _prop(obj, name, default=0.0):
         return default
 
 
+def _chain_objects(world, limit=60):
+    """Yield world, then its .base chain, capped and
+    cycle-guarded.  The cap also makes this safe on a
+    mock world (whose .base chain never terminates in a
+    real layer type): the caller then simply finds
+    nothing, instead of looping forever."""
+    seen = set()
+    obj = world
+    for _ in range(limit):
+        if obj is None or id(obj) in seen:
+            return
+        seen.add(id(obj))
+        yield obj
+        try:
+            obj = getattr(obj, "base", None)
+        except Exception:
+            return
+
+
+def _find_in_chain(world, type_name):
+    for obj in _chain_objects(world):
+        if type(obj).__name__ == type_name:
+            return obj
+    return None
+
+
+def _layer_obj(world, refs, type_name):
+    """Layer object by type, via Refs if present, else via
+    the .base chain.  Refs is preferred (it is built once
+    and reaches sub-worlds held under non-'base' names);
+    the chain is the fallback for objects Refs does not
+    register (the top world and its immediate base)."""
+    obj = None
+    try:
+        obj = refs.get(type_name) if refs is not None else None
+    except Exception:
+        obj = None
+    if obj is not None:
+        return obj
+    return _find_in_chain(world, type_name)
+
+
+def _layer_totals(world, refs, type_name):
+    obj = _layer_obj(world, refs, type_name)
+    if obj is None:
+        return {}
+    try:
+        t = obj.totals()
+    except Exception:
+        return {}
+    return t if isinstance(t, dict) else {}
+
+
 class Refs:
     """Stable references to wrapped layer objects, found once.
 
-    PopulationTraitsWorld itself has no _walk; its base
-    (TownsCapitalWorld) does, and that walk reaches every
-    wrapped layer.  Lookups are therefore through
-    world.base._walk(), cached by TownsCapitalWorld.
+    Lookups are through world.base._walk(), which reaches
+    every wrapped layer, PLUS the top world and its
+    immediate base registered by type first (the walk
+    starts at the base, so it never yields those two).
+    That is what makes BailPrisonWorld and
+    MigrationSettlementWorld findable, and what makes
+    the harness independent of how many wrappers sit
+    between the top world and any inner layer: no
+    .base.base.base indexing anywhere in this file.
     """
 
     def __init__(self, world):
         self.world = world
         self.by_type = {}
+        for obj in (world, getattr(world, "base", None)):
+            if obj is not None:
+                self.by_type.setdefault(type(obj).__name__, obj)
         base = getattr(world, "base", world)
         walk = getattr(base, "_walk", None)
         if walk is not None:
@@ -255,11 +331,85 @@ def _current_collapsed(refs):
 
 
 def _current_settlements(world):
-    """{name: settlement} for operating settlements."""
+    """{name: settlement} for operating settlements, from
+    TownsCapitalWorld's expansion list (found by chain
+    walk, not by a fixed .base offset, so it survives
+    any number of wrappers above TownsCapitalWorld)."""
     try:
-        return {s.name: s for s in world.base.expansion_settlements()}
+        towns = _find_in_chain(world, "TownsCapitalWorld")
+        if towns is None:
+            return {}
+        return {s.name: s for s in towns.expansion_settlements()}
     except Exception:
         return {}
+
+
+def _new_package_sample(world, refs, top_totals):
+    """Ranks 1-2 / 6-8 / bail light values, from the same
+    sources in light_sample() and year_snapshot(), so
+    the harness-vs-control test compares identical
+    definitions.  Returns a dict keyed by the new
+    MONTHLY_KEYS (settlement backbone, media, policy,
+    exchange, debt, bail, prison)."""
+    out = {}
+    # Ranks 1-2 settlement backbone + fuel: merged into
+    # the top world's totals() by MigrationSettlementWorld.
+    out["settlement_courts_operating"] = _f(top_totals.get("migset_courts_operating", 0.0))
+    out["settlement_utilities_operating"] = _f(top_totals.get("migset_utilities_operating", 0.0))
+    out["settlement_telecom_operating"] = _f(top_totals.get("migset_telecom_operating", 0.0))
+    out["settlement_media_operating"] = _f(top_totals.get("migset_media_operating", 0.0))
+    out["migset_fuel_available"] = _f(top_totals.get("migset_fuel_available", 0.0))
+    # Rank 6 media stock + policy changes.
+    med = _layer_obj(world, refs, "MediaWorld")
+    stock = 0.0
+    companies = 0
+    if med is not None:
+        try:
+            stock = sum(_f(v) for v in (getattr(med, "media_influence_stock_by_faction", {}) or {}).values())
+        except Exception:
+            stock = 0.0
+        try:
+            companies = sum(1 for c in (getattr(med, "companies", []) or [])
+                            if getattr(c, "status", "") == "operating")
+        except Exception:
+            companies = 0
+    out["media_influence_stock_total"] = stock
+    out["media_companies_operating"] = float(companies)
+    gov = _layer_obj(world, refs, "GovernmentsWorld")
+    try:
+        out["policy_changes"] = float(len(getattr(gov, "policy_changes", []) or [])) if gov is not None else 0.0
+    except Exception:
+        out["policy_changes"] = 0.0
+    # Rank 7 exchange: listed listings only, price field.
+    ex = _layer_obj(world, refs, "ExchangeWorld")
+    listings = []
+    if ex is not None:
+        try:
+            listings = ex.operating_listings()
+        except Exception:
+            listings = []
+    prices = [_f(getattr(l, "price", 0.0)) for l in listings]
+    out["exchange_listings"] = float(len(listings))
+    out["exchange_max_price"] = max(prices) if prices else 0.0
+    out["exchange_at_200"] = float(sum(1 for p in prices if p >= 200.0 - 1e-9))
+    # Rank 8 debt: EconomyWorld totals (same keys as the
+    # economy layer's own totals, including the corrected
+    # net position treasury - interest_due).
+    eco_t = _layer_totals(world, refs, "EconomyWorld")
+    out["debt_principal_total"] = _f(eco_t.get("debt_principal_total", 0.0))
+    out["debt_net_position_total"] = _f(eco_t.get("debt_net_position_total", 0.0))
+    # Bail + prison: top world's totals() (BailPrisonWorld
+    # merges MigrationSettlement totals and overwrites
+    # register/security with MissingGaps counts).
+    out["bail_set"] = _f(top_totals.get("bail_set", 0.0))
+    out["bail_posted"] = _f(top_totals.get("bail_posted", 0.0))
+    out["bail_refunded"] = _f(top_totals.get("bail_refunded", 0.0))
+    out["bail_forfeited"] = _f(top_totals.get("bail_forfeited", 0.0))
+    out["bail_expired"] = _f(top_totals.get("bail_expired", 0.0))
+    out["prison_register"] = _f(top_totals.get("register_prison", 0.0))
+    out["prison_security"] = _f(top_totals.get("security_prison", 0.0))
+    out["prison_gap"] = out["prison_security"] - out["prison_register"]
+    return out
 
 
 def light_sample(world, refs):
@@ -301,7 +451,7 @@ def light_sample(world, refs):
         "backbone_graduates": _f(getattr(cw, "graduates_total", 0.0)),
     })
     try:
-        tt = world.base.totals()
+        tt = world.totals()
     except Exception:
         tt = {}
     s.update({
@@ -332,10 +482,7 @@ def light_sample(world, refs):
                                    "unemployment_balance", "unemployment_active",
                                    "unemployment_expired", "welfare_recipients",
                                    "welfare_balance")})
-    try:
-        it = world.base.base.base.totals()
-    except Exception:
-        it = {}
+    it = _layer_totals(world, refs, "IntegrationWorld")
     s.update({
         "labour_supply_int": _f(it.get("labour_supply_total", 0.0)),
         "labour_allocated": _f(it.get("labour_allocated_total", 0.0)),
@@ -379,10 +526,7 @@ def light_sample(world, refs):
     else:
         s.update({k: 0.0 for k in ("water", "timber", "soil",
                                    "pollution_avg", "ecology_collapsed")})
-    try:
-        mt = world.base.base.totals()
-    except Exception:
-        mt = {}
+    mt = _layer_totals(world, refs, "MissingGapsWorld")
     s.update({
         "food_stock": _f(mt.get("food_stock", 0.0)),
         "food_hunger_days": _f(mt.get("food_hunger_days", 0.0)),
@@ -404,10 +548,10 @@ def light_sample(world, refs):
         "fire_claims": _f(mt.get("fire_claims", 0.0)),
         "fire_funds": _f(mt.get("fire_funds", 0.0)),
     })
-    mg = world.base.base
+    mg = _layer_obj(world, refs, "MissingGapsWorld")
     care_closed = 0
     try:
-        care_closed = sum(1 for h in mg.care_homes.values() if getattr(h, "closed", False))
+        care_closed = sum(1 for h in mg.care_homes.values() if getattr(h, "closed", False)) if mg is not None else 0
     except Exception:
         care_closed = 0
     s["care_closed"] = float(care_closed)
@@ -511,23 +655,24 @@ def light_sample(world, refs):
         s["hospital_turned_away"] = _f(ht.get("turned_away", 0.0))
     else:
         s["hospital_turned_away"] = 0.0
-    traits = list(getattr(world, "traits", {}).values())
+    traits_obj = _layer_obj(world, refs, "PopulationTraitsWorld")
+    traits = list(getattr(traits_obj, "traits", {}).values()) if traits_obj is not None else []
     if traits:
         s["trait_fear_mean"] = sum(_f(t.fear) for t in traits) / len(traits)
         s["trait_radicalisation_mean"] = sum(_f(t.radicalisation_pressure) for t in traits) / len(traits)
     else:
         s["trait_fear_mean"] = 0.0
         s["trait_radicalisation_mean"] = 0.0
+    s.update(_new_package_sample(world, refs, tt))
     # Guarantee every monthly key is present, in order.
     return {k: _f(s.get(k, 0.0)) for k in MONTHLY_KEYS}
 
 
 def year_snapshot(world, refs):
     """Full snapshot at a year boundary ONLY (adapted from
-    run_ten_year.snapshot for the PopulationTraitsWorld
-    chain: Towns totals, then MissingGaps, then Integration
-    -- the old script's world.base / world.base.base
-    mapping does not hold for the traits wrapper).
+    run_ten_year.snapshot for the BailPrisonWorld chain:
+    top-world totals, then MissingGaps, then Integration,
+    each found by type, never by a fixed .base offset).
     This is the independent control path used in tests:
     it does NOT call light_sample().  It is never called
     daily by the harness.
@@ -537,9 +682,9 @@ def year_snapshot(world, refs):
     # by reusing light_sample, so a light-sample bug is
     # visible in the harness-vs-control test.
     cw = world.cw
-    tt = world.base.totals()
-    mt = world.base.base.totals()
-    it = world.base.base.base.totals()
+    tt = world.totals()
+    mt = _layer_totals(world, refs, "MissingGapsWorld")
+    it = _layer_totals(world, refs, "IntegrationWorld")
     demo = refs.get("DemographicsWorld")
     sn = refs.get("SafetyNetWorld")
     edu = refs.get("EducationWorld")
@@ -645,8 +790,8 @@ def year_snapshot(world, refs):
     if hea is not None:
         turned_away = sum(_f(getattr(o, "turned_away_cum", 0.0)) for o in (getattr(hea, "outbreaks", {}) or {}).values())
     care_closed = 0
-    mg = world.base.base
-    if hasattr(mg, "care_homes"):
+    mg = _layer_obj(world, refs, "MissingGapsWorld")
+    if mg is not None and hasattr(mg, "care_homes"):
         care_closed = sum(1 for h in mg.care_homes.values() if getattr(h, "closed", False))
     out = {
         "day": world.day, "population": pop, "births": births, "deaths": deaths,
@@ -708,7 +853,9 @@ def year_snapshot(world, refs):
         "religion_merges": rel_merges, "religion_dissolutions": rel_diss,
         "landlord_sales": landlord_sales, "hospital_turned_away": turned_away,
     }
-    traits = list(getattr(world, "traits", {}).values())
+    out.update(_new_package_sample(world, refs, tt))
+    traits_obj = _layer_obj(world, refs, "PopulationTraitsWorld")
+    traits = list(getattr(traits_obj, "traits", {}).values()) if traits_obj is not None else []
     if traits:
         out["trait_fear_mean"] = sum(_f(t.fear) for t in traits) / len(traits)
         out["trait_radicalisation_mean"] = sum(_f(t.radicalisation_pressure) for t in traits) / len(traits)
@@ -764,9 +911,9 @@ def identity_at_year(world, refs, initial_trade_stock):
     if integ is not None:
         values.extend(float(v) for v in (getattr(integ, "labour_supply_by_town", {}) or {}).values())
         values.extend(float(f.balance) for f in (getattr(integ, "funds", {}) or {}).values())
-    mg = world.base.base
+    mg = _layer_obj(world, refs, "MissingGapsWorld")
     try:
-        values.extend(float(f.stock) for f in (getattr(mg, "food", {}) or {}).values())
+        values.extend(float(f.stock) for f in (getattr(mg, "food", {}) or {}).values()) if mg is not None else []
     except Exception:
         pass
     forward = sum(values)
@@ -898,9 +1045,15 @@ def check_thresholds(sample, day, thresholds, log, refs, world,
                identity=f"fund={fund}")
     if sample.get("care_closed", 0) > 0:
         ident = ""
-        mg = world.base.base
+        mg = None
         try:
-            closed_towns = [t for t, h in mg.care_homes.items() if getattr(h, "closed", False)]
+            mg = refs.get("MissingGapsWorld") if hasattr(refs, "get") else None
+        except Exception:
+            mg = None
+        if mg is None:
+            mg = _find_in_chain(world, "MissingGapsWorld")
+        try:
+            closed_towns = [t for t, h in mg.care_homes.items() if getattr(h, "closed", False)] if mg is not None else []
             ident = ",".join(sorted(closed_towns))
         except Exception:
             pass
@@ -1035,7 +1188,7 @@ def run_long_run(days, output_dir, progress_path=None, seed=SEED,
                  checkpoint_dir=None, checkpoint_every=DEFAULT_CHECKPOINT_EVERY,
                  resume_from=None):
     """Run to day `days` (ABSOLUTE target day, not additional
-    days) of PopulationTraitsWorld with period export only.
+    days) of BailPrisonWorld with period export only.
     Returns a result dict containing the world (for
     independent validation by the caller), monthly rows,
     year snapshots, identity rows, threshold log, timings,
@@ -1169,8 +1322,14 @@ def run_long_run(days, output_dir, progress_path=None, seed=SEED,
             with open(path, "w", newline="") as fh:
                 csv.DictWriter(fh, fieldnames=fields).writeheader()
 
-        world = PopulationTraitsWorld(seed=seed, expansion_mode="population_growth",
-                                      capital_town="Ironbridge")
+        # BailPrisonWorld takes seed only: its MigrationSettlementWorld
+        # base defaults to expansion_mode="population_growth" and
+        # capital_town="Ironbridge", which is exactly the harness's
+        # fixed config (and exactly what checkpoint metadata
+        # verifies on resume).  Passing those kwargs here would
+        # raise TypeError; the config is not changed, only the
+        # constructor surface is narrower.
+        world = BailPrisonWorld(seed=seed)
         refs = Refs(world)
         integ = refs.get("IntegrationWorld")
         initial_trade_stock = 0.0
