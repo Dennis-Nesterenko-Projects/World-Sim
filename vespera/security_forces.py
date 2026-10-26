@@ -1070,17 +1070,33 @@ class SecurityForcesWorld:
                 if case.kind == "bribe_influence":
                     # Flip the most recent arrested/court/prison
                     # case in this town: dismissed, inmate released.
+                    # PRISON FIX (bail + prison package): when the
+                    # flipped case was in prison, its release must
+                    # be counted, or admissions - releases keeps
+                    # counting an inmate the stage count no longer
+                    # counts (register vs security gap, proved
+                    # case-by-case: 3 prison flips = gap of 3 at
+                    # day 360 on the pre-fix chain).  Arrested /
+                    # court flips were never admitted, so they
+                    # correctly add no release.
                     candidates = [c for c in self.cases.values()
                                   if c.town == case.town
                                   and c.stage in ("arrested", "court", "prison")]
                     if candidates:
                         target = max(candidates, key=lambda c: c.filed_day)
                         case.associated_case_id = target.case_id
+                        was_prison = target.stage == "prison"
                         target.stage = "dismissed"
                         target.outcome = "dismissed_bribe"
                         target.dismissed_bribe = True
                         if target.release_day is not None:
                             target.release_day = self.day
+                        if was_prison:
+                            prison = next(
+                                (p for p in self.prisons.values()
+                                 if p.town == target.town), None)
+                            if prison is not None:
+                                prison.releases += 1
             else:
                 case.outcome = "cleared"
 

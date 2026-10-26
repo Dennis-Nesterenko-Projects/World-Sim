@@ -1,0 +1,41 @@
+# Bail records at end of run
+
+- bail_0001 case case_0012 (Ironbridge, petty_crime, set day 6, setter police, flight 0.62): amount $243.22, status expired, poster -, fee $0.00, court day 7, released 0d, remanded 2d, resolved day 9
+- bail_0002 case case_0015 (Ironbridge, petty_crime, set day 9, setter police, flight 0.23): amount $183.96, status forfeited, poster self, fee $0.00, court day 10, released 2d, remanded 0d, resolved day 12
+- bail_0003 case case_0016 (Harrowfield, petty_crime, set day 10, setter police, flight 0.68): amount $252.55, status expired, poster -, fee $0.00, court day 11, released 0d, remanded 1d, resolved day 12
+- bail_0004 case case_0017 (Ironbridge, petty_crime, set day 10, setter police, flight 0.35): amount $202.44, status refunded, poster self, fee $0.00, court day 11, released 2d, remanded 0d, resolved day 13
+- bail_0005 case case_0020 (Ironbridge, petty_crime, set day 12, setter police, flight 0.27): amount $190.20, status refunded, poster self, fee $0.00, court day 13, released 2d, remanded 0d, resolved day 15
+- bail_0006 case case_0036 (Ironbridge, petty_crime, set day 16, setter police, flight 0.34): amount $200.72, status refunded, poster self, fee $0.00, court day 17, released 2d, remanded 0d, resolved day 19
+- bail_0007 case case_0041 (Harrowfield, white_collar, set day 19, setter police, flight 0.52): amount $1,140.92, status expired, poster -, fee $0.00, court day 20, released 0d, remanded 2d, resolved day 22
+- bail_0008 case case_0042 (Lakeside, petty_crime, set day 20, setter police, flight 0.79): amount $267.91, status expired, poster -, fee $0.00, court day 21, released 0d, remanded 2d, resolved day 23
+- bail_0009 case case_0046 (Harrowfield, petty_crime, set day 22, setter police, flight 0.93): amount $289.38, status expired, poster -, fee $0.00, court day 23, released 0d, remanded 2d, resolved day 25
+- bail_0010 case case_0053 (Lakeside, petty_crime, set day 23, setter police, flight 0.49): amount $223.38, status refunded, poster self, fee $0.00, court day 24, released 2d, remanded 0d, resolved day 26
+- bail_0011 case case_0054 (Lakeside, petty_crime, set day 23, setter police, flight 0.36): amount $203.41, status forfeited, poster self, fee $0.00, court day 24, released 2d, remanded 0d, resolved day 26
+- bail_0012 case case_0059 (Ironbridge, petty_crime, set day 29, setter court, flight 0.89): amount $282.81, status expired, poster -, fee $0.00, court day 30, released 0d, remanded 2d, resolved day 32
+- bail_0013 case case_0077 (Ironbridge, white_collar, set day 33, setter court, flight 0.52): amount $1,139.87, status expired, poster -, fee $0.00, court day 34, released 0d, remanded 2d, resolved day 36
+- bail_0014 case case_0078 (Ironbridge, white_collar, set day 34, setter court, flight 0.04): amount $778.06, status expired, poster -, fee $0.00, court day 35, released 0d, remanded 2d, resolved day 37
+- bail_0015 case case_0080 (Lakeside, petty_crime, set day 34, setter police, flight 0.81): amount $271.32, status expired, poster -, fee $0.00, court day 35, released 0d, remanded 2d, resolved day 37
+- bail_0016 case case_0081 (Harrowfield, petty_crime, set day 38, setter police, flight 0.80): amount $269.50, status expired, poster -, fee $0.00, court day 39, released 0d, remanded 2d, resolved day 41
+- bail_0017 case case_0082 (Harrowfield, white_collar, set day 39, setter police, flight 0.12): amount $837.97, status expired, poster -, fee $0.00, court day 40, released 0d, remanded 2d, resolved day 42
+- bail_0018 case case_0087 (Ironbridge, petty_crime, set day 42, setter court, flight 0.58): amount $236.61, status refunded, poster self, fee $0.00, court day 43, released 2d, remanded 0d, resolved day 45
+- bail_0019 case case_0088 (Ironbridge, white_collar, set day 42, setter court, flight 0.31): amount $983.21, status expired, poster -, fee $0.00, court day 43, released 0d, remanded 2d, resolved day 45
+- bail_0020 case case_0089 (Ironbridge, petty_crime, set day 42, setter court, flight 0.24): amount $185.65, status refunded, poster self, fee $0.00, court day 43, released 2d, remanded 0d, resolved day 45
+- bail_0021 case case_0100 (Ironbridge, petty_crime, set day 46, setter court, flight 0.84): amount $276.10, status expired, poster -, fee $0.00, court day 47, released 0d, remanded 2d, resolved day 49
+- bail_0022 case case_0103 (Ironbridge, petty_crime, set day 49, setter court, flight 0.35): amount $202.29, status refunded, poster self, fee $0.00, court day 50, released 2d, remanded 0d, resolved day 52
+- bail_0023 case case_0105 (Ironbridge, white_collar, set day 50, setter court, flight 0.61): amount $1,204.36, status expired, poster -, fee $0.00, court day 51, released 0d, remanded 2d, resolved day 53
+- bail_0024 case case_0107 (Ironbridge, petty_crime, set day 50, setter court, flight 0.42): amount $212.45, status refunded, poster bondsman, fee $21.25, court day 51, released 2d, remanded 0d, resolved day 53
+- bail_0026 case case_0108 (Harrowfield, petty_crime, set day 51, setter police, flight 0.85): amount $277.74, status expired, poster -, fee $0.00, court day 52, released 0d, remanded 2d, resolved day 54
+- bail_0027 case case_0118 (Lakeside, petty_crime, set day 53, setter police, flight 0.12): amount $168.74, status refunded, poster self, fee $0.00, court day 54, released 2d, remanded 0d, resolved day 56
+- bail_0028 case case_0121 (Ironbridge, white_collar, set day 55, setter court, flight 0.10): amount $826.70, status expired, poster -, fee $0.00, court day 56, released 0d, remanded 2d, resolved day 58
+- bail_0029 case case_0132 (Lakeside, petty_crime, set day 61, setter police, flight 0.09): amount $163.41, status refunded, poster self, fee $0.00, court day 62, released 2d, remanded 0d, resolved day 64
+- bail_0030 case case_0133 (Northfield County New Town 1, petty_crime, set day 61, setter court, flight 0.54): amount $230.86, status refunded, poster self, fee $0.00, court day 62, released 2d, remanded 0d, resolved day 64
+- bail_0031 case case_0143 (Ironbridge, white_collar, set day 64, setter court, flight 0.80): amount $1,346.60, status expired, poster -, fee $0.00, court day 65, released 0d, remanded 2d, resolved day 67
+- bail_0032 case case_0150 (Ironbridge, white_collar, set day 68, setter court, flight 0.64): amount $1,230.09, status expired, poster -, fee $0.00, court day 69, released 0d, remanded 2d, resolved day 71
+- bail_0033 case case_0152 (Ironbridge, white_collar, set day 69, setter court, flight 0.95): amount $1,464.79, status expired, poster -, fee $0.00, court day 70, released 0d, remanded 2d, resolved day 72
+- bail_0034 case case_0153 (Lakeside, petty_crime, set day 70, setter police, flight 0.84): amount $275.68, status expired, poster -, fee $0.00, court day 71, released 0d, remanded 2d, resolved day 73
+- bail_0035 case case_0154 (Ironbridge, white_collar, set day 70, setter court, flight 0.14): amount $857.04, status expired, poster -, fee $0.00, court day 71, released 0d, remanded 2d, resolved day 73
+- bail_0036 case case_0161 (Ironbridge, white_collar, set day 72, setter court, flight 0.06): amount $792.84, status expired, poster -, fee $0.00, court day 73, released 0d, remanded 2d, resolved day 75
+- bail_0037 case case_0162 (Harrowfield, petty_crime, set day 72, setter court, flight 0.26): amount $189.63, status refunded, poster self, fee $0.00, court day 73, released 2d, remanded 0d, resolved day 75
+- bail_0038 case case_0171 (Ironbridge, white_collar, set day 73, setter court, flight 0.20): amount $900.03, status set, poster -, fee $0.00, court day 74, released 0d, remanded 2d, resolved day -
+- bail_0039 case case_0172 (Lakeside, white_collar, set day 74, setter court, flight 0.30): amount $972.35, status set, poster -, fee $0.00, court day 75, released 0d, remanded 1d, resolved day -
+- bail_0040 case case_0173 (Harrowfield, white_collar, set day 74, setter court, flight 0.67): amount $1,254.12, status set, poster -, fee $0.00, court day 75, released 0d, remanded 1d, resolved day -
