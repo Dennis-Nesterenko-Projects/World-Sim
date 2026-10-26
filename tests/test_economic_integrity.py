@@ -80,12 +80,17 @@ def test_media_best_outlet_blocks_repeated_upgrade():
                              medium="broadcast", stance_faction="faction_green",
                              status="operating", formed_day=2, seed_capital=500.0)
     w.companies.append(broadcast)
-    assert w._media_for_town("Ironbridge").medium == "broadcast"
-    # The upgrade check must now see broadcast as the existing
-    # outlet and refuse to start another broadcast proto cycle.
+    # MEDIA AUDIENCE CHOICE (D8 step 6): the best-outlet helper
+    # was removed by design -- the upgrade gate now scans
+    # operating outlets directly.  The substance asserted here
+    # is unchanged: with a broadcast outlet operating, the
+    # upgrade check must see it as the existing outlet and
+    # refuse to start another broadcast proto cycle.
     w.allow_medium_upgrade = True
     w._try_form("Ironbridge")
     assert w._proto.get("Ironbridge", 0) == 0
+    assert not any(c.status == "building" for c in w.companies
+                   if c.town == "Ironbridge" and c is not comp)
 
 
 def test_policy_repeatable_with_cooldown_and_hysteresis():
