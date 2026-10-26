@@ -557,6 +557,11 @@ class GovernmentsWorld:
         self.routed_permits: List[RoutedPermit] = []
         self.gov_events: List[GovEvent] = []
         self.policy_changes: List[Dict] = []
+        # RED-TEAM AUDIT 2, F1: env-trigger skips, one per skipped
+        # move, each {day, gov, policy, package_id, would_be,
+        # current}. Read by the vault note; never a policy change
+        # itself (skipped moves must not appear in policy_changes).
+        self.trigger_skips: List[Dict] = []
         self._policy_changed = False
         self._last_policy_change_day: Optional[int] = None
         # Per-policy cooldowns (generalised _maybe_policy_change):
@@ -1025,6 +1030,25 @@ class GovernmentsWorld:
             if fac.entity_id in self.factions:
                 fac.influence = self.factions[fac.entity_id]["influence"]
 
+    def _queued_package_id(self, gov: Government,
+                           policy: str) -> Optional[str]:
+        """Package id if `policy` sits in a queued package or
+        unilateral item at `gov`, else None. Mirrors the exclusion
+        scan in _round_entries (same kinds, same entry shape) so
+        the trigger and the rounds agree on what counts as queued.
+        getattr fallbacks cover pre-bargaining checkpoints, whose
+        queue items carry no package records.
+        """
+        for item in getattr(gov, "queue", []) or []:
+            if item.kind in ("package", "unilateral"):
+                for e in getattr(item.ref, "entries", []) or []:
+                    if e.get("kind") == "policy" \
+                            and e.get("policy") == policy:
+                        pid = getattr(item.ref, "package_id", None)
+                        return pid if pid is not None \
+                            else "unknown-package"
+        return None
+
     def _maybe_policy_change(self) -> None:
         # ECONOMIC INTEGRITY: repeatable with cooldown + hysteresis.
         # Generalised (D8 step 7): the cooldown is now per policy,
@@ -1033,7 +1057,11 @@ class GovernmentsWorld:
         # env_standard trigger itself is UNCHANGED — same thresholds,
         # same bands, same reference-score record — so when no
         # package is agreed, env behaviour is byte-identical to the
-        # pre-bargaining run. _policy_changed is kept as a "has ever
+        # pre-bargaining run. RED-TEAM AUDIT 2, F1 adds exactly one
+        # guard below: a trigger move that would hit a policy in a
+        # queued package is skipped and logged, mirroring
+        # _round_entries (see the guard comment at the skip).
+        # _policy_changed is kept as a "has ever
         # changed" flag only; it no longer gates further changes.
         # _last_policy_change_day is kept for compat and still tracks
         # the env change day; the gate itself reads the per-policy
@@ -1059,6 +1087,36 @@ class GovernmentsWorld:
             elif old > GREEN_ENV_OLD:
                 new, trigger = GREEN_ENV_OLD, f"Green Accord influence {green:.2f} < {GREEN_LOOSEN_LOW}"
         if new is None or new == old:
+            return
+        # RED-TEAM AUDIT 2, F1: the env trigger is a second writer
+        # on queued packages. _round_entries already excludes
+        # queued policies from bargaining rounds; the trigger must
+        # mirror that exclusion, or a trigger move while a state
+        # package containing env_standard is queued head-blocks
+        # the package for at least 90 days (fresh cooldown) plus
+        # until env returns to exactly the agreed old value,
+        # starving every state permit behind it in FIFO and
+        # enacting a stale deal on clearance. So: skip the move,
+        # log it, leave the package untouched. The trigger may
+        # fire for this policy again once it is no longer queued.
+        # (Alternatives — packages dropping stale entries, trigger
+        # moves queued behind packages — are tabled for tribunal
+        # override, not implemented here.)
+        queued_pid = self._queued_package_id(state, "env_standard")
+        if queued_pid is not None:
+            skips = getattr(self, "trigger_skips", None)
+            if skips is None:
+                skips = self.trigger_skips = []
+            skips.append({"day": self.day, "gov": STATE_ID,
+                          "policy": "env_standard",
+                          "package_id": queued_pid,
+                          "would_be": new, "current": old})
+            self.gov_events.append(GovEvent(
+                self.day, "trigger_skipped_queued", state.name,
+                f"env_standard trigger skipped: env_standard in "
+                f"queued package {queued_pid} at {state.name} "
+                f"(would move {old} -> {new}); package entry "
+                f"untouched"))
             return
         self._apply_policy_change(state, "env_standard", new, trigger, None)
 
