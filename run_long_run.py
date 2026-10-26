@@ -344,7 +344,7 @@ def _current_settlements(world):
         return {}
 
 
-def _new_package_sample(world, refs, top_totals):
+def _new_package_sample(world, refs, top_totals, eco_totals=None):
     """Ranks 1-2 / 6-8 / bail light values, from the same
     sources in light_sample() and year_snapshot(), so
     the harness-vs-control test compares identical
@@ -395,7 +395,21 @@ def _new_package_sample(world, refs, top_totals):
     # Rank 8 debt: EconomyWorld totals (same keys as the
     # economy layer's own totals, including the corrected
     # net position treasury - interest_due).
-    eco_t = _layer_totals(world, refs, "EconomyWorld")
+    # Phase reuse (Tier A item 9): light_sample() already
+    # computed EconomyWorld.totals() in its own body, at the
+    # same moment with no step interleaved, so it may pass
+    # that dict in; year_snapshot() passes None and keeps
+    # the independent _layer_totals() call, so the control
+    # path is untouched. NOTE — audited 2026-10-26: do NOT
+    # extend this reuse to other layers. BailPrisonWorld.
+    # totals() does not carry Integration, MissingGaps,
+    # Education, Environment, Innovation, or Economy keys
+    # (only register_prison among the audited keys), so
+    # reading those layers' values from top_totals would
+    # zero them; their _layer_totals() calls are the only
+    # source and must stay.
+    eco_t = eco_totals if eco_totals is not None else _layer_totals(
+        world, refs, "EconomyWorld")
     out["debt_principal_total"] = _f(eco_t.get("debt_principal_total", 0.0))
     out["debt_net_position_total"] = _f(eco_t.get("debt_net_position_total", 0.0))
     # Bail + prison: top world's totals() (BailPrisonWorld
@@ -580,11 +594,20 @@ def light_sample(world, refs):
                                    "patents_expired", "patents_pending",
                                    "patents_rejected", "labs", "projects_completed")})
     eco = refs.get("EconomyWorld")
+    ect_for_pkg = None
     if eco is not None:
         try:
             ect = eco.totals()
         except Exception:
             ect = {}
+        # Phase reuse (Tier A item 9): this is the dict
+        # _new_package_sample() needs for its debt keys, so
+        # pass it in rather than recomputing EconomyWorld.
+        # totals() a second time in the same sample. If
+        # totals() raised, ect is {} and the debt keys read
+        # 0.0 — exactly what _layer_totals()' own except
+        # handler would have produced.
+        ect_for_pkg = ect
         s.update({
             "price_index": _f(ect.get("index_end", 0.0)),
             "debt_defaults": _f(ect.get("debt_defaults", 0.0)),
@@ -663,7 +686,7 @@ def light_sample(world, refs):
     else:
         s["trait_fear_mean"] = 0.0
         s["trait_radicalisation_mean"] = 0.0
-    s.update(_new_package_sample(world, refs, tt))
+    s.update(_new_package_sample(world, refs, tt, eco_totals=ect_for_pkg))
     # Guarantee every monthly key is present, in order.
     return {k: _f(s.get(k, 0.0)) for k in MONTHLY_KEYS}
 
