@@ -221,6 +221,18 @@ class SafetyNetWorld:
                                       balance=UNEMPLOYMENT_SEED)
         self.welfare_funds: Dict[str, Fund] = {}
         self.claims: List[ClaimCohort] = []
+        # Tier A item 10 (safety-net totals): active claimant
+        # count per town, maintained at the only two mutating
+        # paths (add_claimants +=, _expire_claims -=), so the
+        # per-town active computation is O(1) instead of
+        # O(towns x claims) per day.  Worlds unpickled from
+        # pre-index checkpoints lack this attribute;
+        # _sync_active() rebuilds it from self.claims on
+        # first use.  validate() deliberately keeps its own
+        # live full-scan identity check (active + expired ==
+        # ever) as an independent cross-check — it is NOT
+        # replaced by this index.
+        self._active_by_town: Dict[str, float] = {}
         self.claimants_cum: Dict[str, float] = {}
         self.expired_cum: Dict[str, float] = {}
         self.rehired_cum: Dict[str, float] = {}
@@ -297,6 +309,20 @@ class SafetyNetWorld:
                                  f"in {town} ({pensioners:.0f} pensioners)")
 
     # -- unemployment ----------------------------------------------------
+    def _sync_active(self) -> Dict[str, float]:
+        """Active-claimant index, rebuilt once from self.claims
+        for pre-index checkpoints (getattr fallback).  The
+        claims list is the only writer besides add_claimants /
+        _expire_claims, so the maintained totals stay exact
+        after the rebuild."""
+        active = getattr(self, "_active_by_town", None)
+        if active is None:
+            active = {}
+            for c in self.claims:
+                active[c.town] = active.get(c.town, 0.0) + c.count
+            self._active_by_town = active
+        return active
+
     def add_claimants(self, town: str, count: float) -> None:
         """Register new claimants (used by step() and by tests)."""
         if count <= 0:
@@ -304,6 +330,8 @@ class SafetyNetWorld:
         self.claims.append(ClaimCohort(town=town, entered_day=self.day,
                                       count=float(count)))
         self.claimants_cum[town] = self.claimants_cum.get(town, 0.0) + float(count)
+        active = self._sync_active()
+        active[town] = active.get(town, 0.0) + float(count)
         if self._first_claim_day is None:
             self._first_claim_day = self.day
             self._event_once("first_claim",
@@ -311,11 +339,25 @@ class SafetyNetWorld:
                              f"in {town} ({count:.0f})")
 
     def _expire_claims(self) -> None:
-        for cohort in list(self.claims):
+        # Tier A item 10: filter in list order instead of
+        # list.remove() per expired cohort (a value scan per
+        # removal, and dataclass equality means remove() takes
+        # the first EQUAL cohort, not necessarily this one —
+        # identical in counts, but the filter is exact in
+        # both counts and order).  Expiry is purely
+        # day-based, so list order is already entered_day
+        # order for step-added cohorts; no deque reordering
+        # is assumed or needed.
+        active = self._sync_active()
+        kept: List[ClaimCohort] = []
+        for cohort in self.claims:
             if self.day - cohort.entered_day >= UNEMPLOYMENT_DURATION:
-                self.claims.remove(cohort)
+                active[cohort.town] = active.get(cohort.town, 0.0) - cohort.count
                 self.expired_cum[cohort.town] = self.expired_cum.get(cohort.town, 0.0) + cohort.count
                 self.long_term[cohort.town] = self.long_term.get(cohort.town, 0.0) + cohort.count
+            else:
+                kept.append(cohort)
+        self.claims = kept
 
     def _unemployment(self) -> None:
         displaced = self._displaced_by_town()
@@ -329,8 +371,18 @@ class SafetyNetWorld:
         self._expire_claims()
         fund = self.unemployment_fund
         for town in self.places():
-            active = sum(c.count for c in self.claims if c.town == town)
-            self._claimants_today[town] = active
+            # Tier A item 10: maintained total, not a rescan.
+            # _expire_claims() just synced it; the sum below
+            # would be identical, and validate() still checks
+            # that identity with a live scan.  One type
+            # fidelity note: sum() over an empty claims list
+            # returns int 0, while a maintained float total
+            # that has decayed to zero is float 0.0 — equal
+            # numerically, but different in JSON/check
+            # strings, so a zero total is written as int 0
+            # here, exactly as the original sum produced.
+            active = self._sync_active().get(town, 0)
+            self._claimants_today[town] = active if active != 0 else 0
             desired = active * UNEMPLOYMENT_RATE
             contribution = self._labour_cap(town) * UNEMPLOYMENT_CONTRIBUTION
             paid = fund.settle(desired, contribution=contribution)
