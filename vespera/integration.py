@@ -297,6 +297,19 @@ class IntegrationWorld:
         self.debt_treasury_by_gov: Dict[str, Dict[str, float]] = {}
         self.settlement_grievance_by_town: Dict[str, float] = {}
         self._prev_fire_records: int = 0
+        # --- Tier A item 10 step-local fusion caches ---
+        # Built once per step() after base.step(), discarded in
+        # finally.  NEVER persisted across steps: upper layers
+        # (DemographicsPackage labour claims, PopulationTraits
+        # grievance/graduates) read this layer's by-town dicts
+        # after each step, so a stale aggregate would be read
+        # as current.  None means "no cache" (direct _update_*
+        # calls fall back to their original scans).  Old
+        # checkpoints lack these attributes; every reader uses
+        # getattr with a None default for exactly that reason.
+        self._step_places: Optional[List[str]] = None
+        self._step_schools: Optional[Dict[str, Dict[str, float]]] = None
+        self._step_outbreaks: Optional[Dict[str, Dict[str, float]]] = None
 
     # -- chain walking ------------------------------------------------
     # The wrap chain is not a single .base spine: HousingWorld
@@ -356,6 +369,68 @@ class IntegrationWorld:
             if hasattr(obj, attr):
                 return getattr(obj, attr)
         return None
+
+    # -- Tier A item 10: step-local fusion caches -------------------
+    # One schools pass and one outbreaks pass per step, replacing
+    # 3 schools scans (labour claims, graduates, settlement
+    # grievance) and 2 outbreaks scans (deaths, pollution risk).
+    # Exactness argument, per accumulator: each fused loop
+    # iterates the source dict in its original order and applies
+    # the original per-item computation, accumulating per town
+    # in the same order the original loop did — so every
+    # per-town addition sequence is unchanged, and no sum()
+    # is replaced by += (or vice versa) anywhere in this file.
+    # Cache validity: built after base.step(); no updater
+    # between the build and the last read mutates edu.schools
+    # or health.outbreaks (labour/money/deaths/graduates read
+    # only; fire_housing writes housing condition only, which
+    # no later updater reads), so the aggregates stay exact
+    # for the whole step and are then discarded.
+    def _schools_pass(self) -> Optional[Dict[str, Dict[str, float]]]:
+        edu = self._find_obj("EducationWorld")
+        if edu is None:
+            return None
+        agg: Dict[str, Dict[str, float]] = {}
+        for (town, _band), school in (getattr(edu, "schools", {}) or {}).items():
+            row = agg.setdefault(town, {"edu_claim": 0.0, "grads": 0.0,
+                                        "skill": 0.0, "unplaced": 0.0})
+            # Graduates + unplaced: original loops had NO status
+            # filter, so these accumulate for every school.
+            row["grads"] += float(school.graduates_cum)
+            row["skill"] += float(school.skill_points_cum)
+            row["unplaced"] += float(getattr(school, "unplaced_today", 0.0))
+            # Labour claim: original loop counted OPERATING
+            # schools only, per school as float(trained + trainees).
+            if getattr(school, "status", "") == "operating":
+                trained = sum((getattr(school, "trained", {}) or {}).values())
+                trainees = sum(c.count for c in getattr(school, "trainees", []))
+                row["edu_claim"] += float(trained + trainees)
+        return agg
+
+    def _outbreaks_pass(self) -> Optional[Dict[str, Dict[str, float]]]:
+        health = self._find_obj("HealthWorld")
+        if health is None:
+            return None
+        agg: Dict[str, Dict[str, float]] = {}
+        for (town, _strain), ob in (getattr(health, "outbreaks", {}) or {}).items():
+            row = agg.setdefault(town, {"deaths": 0.0, "cases": 0.0})
+            row["deaths"] += float(ob.deaths_cum)
+            row["cases"] += float(ob.cases_cum)
+        return agg
+
+    def _step_begin(self) -> None:
+        self._step_places = self.places()
+        self._step_schools = self._schools_pass()
+        self._step_outbreaks = self._outbreaks_pass()
+
+    def _step_end(self) -> None:
+        self._step_places = None
+        self._step_schools = None
+        self._step_outbreaks = None
+
+    def _step_towns(self) -> List[str]:
+        places = getattr(self, "_step_places", None)
+        return places if places is not None else self.places()
 
     def _event_once(self, key: str, text: str) -> None:
         if key not in self._first_events:
@@ -424,8 +499,19 @@ class IntegrationWorld:
             for hosp in (getattr(health, "hospitals", {}) or {}).values():
                 if hosp.town in claims and getattr(hosp, "status", "") == "operating":
                     claims[hosp.town]["health"] += _staff_total(hosp)
-        # Education schools.
-        edu = self._find_obj("EducationWorld")
+        # Education schools: fused step-local pass when step()
+        # built one (same per-town addition sequence as the
+        # original scan: operating schools, dict order, each
+        # contribution float(trained + trainees)); direct calls
+        # without a cache fall back to the original scan.
+        schools_cache = getattr(self, "_step_schools", None)
+        if schools_cache is not None:
+            for town, row in schools_cache.items():
+                if town in claims:
+                    claims[town]["education"] += row["edu_claim"]
+            edu = None
+        else:
+            edu = self._find_obj("EducationWorld")
         if edu is not None:
             for school in (getattr(edu, "schools", {}) or {}).values():
                 if school.town in claims and getattr(school, "status", "") == "operating":
@@ -482,21 +568,26 @@ class IntegrationWorld:
         self.military_claim = military
         country_supply = 0.0
         country_allocated = 0.0
-        for town in self.places():
+        for town in self._step_towns():
             supply = self._labour_supply(town)
             country_supply += supply
             self.labour_supply_by_town[town] = supply
             self.labour_claims_by_town[town] = dict(claims[town])
-            allocated, _shortage = self._allocate(claims[town], supply)
-            remaining = supply - sum(allocated.values())
+            # _allocate already computes shortage as
+            # sum(claims) - sum(allocated) over these exact
+            # dicts; recomputing both sums a second time (and
+            # a third for country_allocated) can only return
+            # the same floats.  Compute each sum once, reuse.
+            allocated, shortage = self._allocate(claims[town], supply)
+            allocated_total = sum(allocated.values())
+            remaining = supply - allocated_total
             self.labour_allocated_by_town[town] = allocated
-            shortage = sum(claims[town].values()) - sum(allocated.values())
             self.labour_shortage_by_town[town] = shortage
             if shortage > 0:
                 self.labour_shortage_days_by_town[town] = \
                     self.labour_shortage_days_by_town.get(town, 0) + 1
             self.labour_remaining_by_town[town] = remaining
-            country_allocated += sum(allocated.values())
+            country_allocated += allocated_total
         # National military from the country remainder.
         country_remaining = max(0.0, country_supply - country_allocated)
         self.military_allocated = min(military, country_remaining)
@@ -516,28 +607,53 @@ class IntegrationWorld:
                 self.funds["unemployment"].check(
                     float(uf.contributions_total), float(uf.payments_total),
                     float(uf.balance), seed_net_now=float(uf.seed))
+            # Fused: one pass over welfare funds collecting the
+            # four value lists in original order, then sum()
+            # over each list — the same values, same order,
+            # same compensated summation as the four separate
+            # generator sums were.  No sum() is replaced by +=.
             wfunds = getattr(safety, "welfare_funds", {}) or {}
+            w_alloc, w_pay, w_bal, w_seed = [], [], [], []
+            for f in wfunds.values():
+                w_alloc.append(float(f.allocations_total))
+                w_pay.append(float(f.payments_total))
+                w_bal.append(float(f.balance))
+                w_seed.append(float(f.seed))
             self.funds["welfare"].check(
-                sum(float(f.allocations_total) for f in wfunds.values()),
-                sum(float(f.payments_total) for f in wfunds.values()),
-                sum(float(f.balance) for f in wfunds.values()),
-                seed_net_now=sum(float(f.seed) for f in wfunds.values()))
+                sum(w_alloc), sum(w_pay), sum(w_bal),
+                seed_net_now=sum(w_seed))
         econ = self._find_obj("EconomyWorld")
         if econ is not None:
+            # Fused the same way: one pass over debts, three
+            # lists in original order (repaid + written_off is
+            # summed per debt first, exactly as before).
             debts = getattr(econ, "debts", {}) or {}
+            d_issued, d_repaid, d_principal = [], [], []
+            for d in debts.values():
+                d_issued.append(float(d.issued_total))
+                d_repaid.append(float(d.repaid_total) + float(d.written_off_total))
+                d_principal.append(float(d.principal))
             self.funds["debt"].check(
-                sum(float(d.issued_total) for d in debts.values()),
-                sum(float(d.repaid_total) + float(d.written_off_total)
-                    for d in debts.values()),
-                sum(float(d.principal) for d in debts.values()))
+                sum(d_issued), sum(d_repaid), sum(d_principal))
         # Landlord fund: cash identity per landlord, summed.
+        # Fused: one pass over landlords, six lists in order,
+        # then sum() over each list — identical to the six
+        # separate generator sums.
         landlords = list(self.base.landlords.values())
-        rent = sum(l.rent_total for l in landlords)
-        tax = sum(l.tax_total for l in landlords)
-        mort = sum(l.mortgage_paid_total for l in landlords)
-        maint = sum(l.maintenance_total for l in landlords)
-        cash = sum(l.cash for l in landlords)
-        seed_net = sum(l.seed - l.down_payment for l in landlords)
+        l_rent, l_tax, l_mort, l_maint, l_cash, l_seed = [], [], [], [], [], []
+        for l in landlords:
+            l_rent.append(l.rent_total)
+            l_tax.append(l.tax_total)
+            l_mort.append(l.mortgage_paid_total)
+            l_maint.append(l.maintenance_total)
+            l_cash.append(l.cash)
+            l_seed.append(l.seed - l.down_payment)
+        rent = sum(l_rent)
+        tax = sum(l_tax)
+        mort = sum(l_mort)
+        maint = sum(l_maint)
+        cash = sum(l_cash)
+        seed_net = sum(l_seed)
         self.funds["landlord"].check(rent, tax + mort + maint, cash, seed_net)
         # Royalties flow (income to labs, counted once).
         innov = self._find_obj("InnovationWorld")
@@ -559,11 +675,19 @@ class IntegrationWorld:
                 demo_now[town] = float(tc.deaths_total)
             for town, tc in (getattr(demo, "settlement_cohorts", {}) or {}).items():
                 demo_now[town] = demo_now.get(town, 0.0) + float(tc.deaths_total)
-        health = self._find_obj("HealthWorld")
+        # Health deaths: fused step-local outbreaks pass when
+        # step() built one (same per-town addition sequence);
+        # direct calls fall back to the original scan.
+        outbreaks_cache = getattr(self, "_step_outbreaks", None)
         health_now: Dict[str, float] = {}
-        if health is not None:
-            for (town, _strain), ob in (getattr(health, "outbreaks", {}) or {}).items():
-                health_now[town] = health_now.get(town, 0.0) + float(ob.deaths_cum)
+        if outbreaks_cache is not None:
+            for town, row in outbreaks_cache.items():
+                health_now[town] = row["deaths"]
+        else:
+            health = self._find_obj("HealthWorld")
+            if health is not None:
+                for (town, _strain), ob in (getattr(health, "outbreaks", {}) or {}).items():
+                    health_now[town] = health_now.get(town, 0.0) + float(ob.deaths_cum)
         emerg = self._find_obj("EmergencyWorld")
         emerg_now: Dict[str, float] = {}
         if emerg is not None:
@@ -584,7 +708,7 @@ class IntegrationWorld:
         # total above (exact: an incident is counted once, by
         # id, and never removed by archival).
         emerg_cum: Dict[str, float] = dict(self._emerg_cum_by_town)
-        for town in self.places():
+        for town in self._step_towns():
             all_cause = demo_now.get(town, 0.0)
             disease_raw = health_now.get(town, 0.0)
             emerg_raw = emerg_cum.get(town, 0.0)
@@ -609,13 +733,21 @@ class IntegrationWorld:
             for (town, _trade), val in (getattr(trades, "trade_stock", {}) or {}).items():
                 trade_stock[town] = trade_stock.get(town, 0.0) + float(val)
         if edu is not None:
-            # Sum per town (schools are keyed by (town, band)).
-            grads: Dict[str, float] = {}
-            skill: Dict[str, float] = {}
-            for (town, _band), school in (getattr(edu, "schools", {}) or {}).items():
-                grads[town] = grads.get(town, 0.0) + float(school.graduates_cum)
-                skill[town] = skill.get(town, 0.0) + float(school.skill_points_cum)
-            for town in self.places():
+            # Sum per town (schools are keyed by (town, band)):
+            # fused step-local pass when step() built one
+            # (same per-town addition sequence, all schools —
+            # the original loop had no status filter).
+            schools_cache = getattr(self, "_step_schools", None)
+            if schools_cache is not None:
+                grads = {t: r["grads"] for t, r in schools_cache.items()}
+                skill = {t: r["skill"] for t, r in schools_cache.items()}
+            else:
+                grads = {}
+                skill = {}
+                for (town, _band), school in (getattr(edu, "schools", {}) or {}).items():
+                    grads[town] = grads.get(town, 0.0) + float(school.graduates_cum)
+                    skill[town] = skill.get(town, 0.0) + float(school.skill_points_cum)
+            for town in self._step_towns():
                 self.graduates_injected_by_town[town] = grads.get(town, 0.0)
                 self.skill_weighted_by_town[town] = skill.get(town, 0.0)
                 self.trade_stock_by_town[town] = trade_stock.get(town, 0.0)
@@ -646,12 +778,19 @@ class IntegrationWorld:
 
     def _update_pollution_risk(self) -> None:
         env = self._find_obj("EnvironmentWorld")
-        health = self._find_obj("HealthWorld")
+        # Cases: fused step-local outbreaks pass when step()
+        # built one (same per-town addition sequence).
+        outbreaks_cache = getattr(self, "_step_outbreaks", None)
         cases: Dict[str, float] = {}
-        if health is not None:
-            for (town, _strain), ob in (getattr(health, "outbreaks", {}) or {}).items():
-                cases[town] = cases.get(town, 0.0) + float(ob.cases_cum)
-        for town in self.places():
+        if outbreaks_cache is not None:
+            for town, row in outbreaks_cache.items():
+                cases[town] = row["cases"]
+        else:
+            health = self._find_obj("HealthWorld")
+            if health is not None:
+                for (town, _strain), ob in (getattr(health, "outbreaks", {}) or {}).items():
+                    cases[town] = cases.get(town, 0.0) + float(ob.cases_cum)
+        for town in self._step_towns():
             pop = self._place_population(town)
             base_rate = (cases.get(town, 0.0) / pop * 1000.0) if pop > 0 else 0.0
             factor = 1.0
@@ -698,12 +837,19 @@ class IntegrationWorld:
         welfare_by_town: Dict[str, float] = {}
         if safety is not None:
             welfare_by_town = dict(getattr(safety, "_welfare_today", {}) or {})
+        # Unplaced: fused step-local pass when step() built one
+        # (same per-town addition sequence, all schools — the
+        # original loop had no status filter).
         unplaced_by_town: Dict[str, float] = {}
-        if edu is not None:
+        schools_cache = getattr(self, "_step_schools", None)
+        if schools_cache is not None:
+            for town, row in schools_cache.items():
+                unplaced_by_town[town] = row["unplaced"]
+        elif edu is not None:
             for (town, _band), school in (getattr(edu, "schools", {}) or {}).items():
                 unplaced_by_town[town] = unplaced_by_town.get(town, 0.0) + float(
                     getattr(school, "unplaced_today", 0.0))
-        for town in self.places():
+        for town in self._step_towns():
             if town in TOWN_POPULATION and gov is not None:
                 try:
                     self.settlement_grievance_by_town[town] = float(
@@ -721,14 +867,28 @@ class IntegrationWorld:
     def step(self) -> None:
         self.base.step()
         self.day = self.base.day
-        self._update_labour()
-        self._update_money()
-        self._update_deaths()
-        self._update_graduates()
-        self._update_fire_housing()
-        self._update_pollution_risk()
-        self._update_debt_treasury()
-        self._update_settlement_grievance()
+        # Step order is UNCHANGED (Tier A item 10 constraint):
+        # labour, money, deaths, graduates, fire_housing,
+        # pollution, debt, settlement grievance.  In
+        # particular _update_fire_housing() stays exactly
+        # where it was — after graduates, before pollution —
+        # because it is the layer's only real backbone write
+        # and upper layers read housing condition afterwards.
+        # The fusion caches are built here, after base.step(),
+        # and discarded in finally: no updater is reordered,
+        # and no aggregate survives into the next step.
+        self._step_begin()
+        try:
+            self._update_labour()
+            self._update_money()
+            self._update_deaths()
+            self._update_graduates()
+            self._update_fire_housing()
+            self._update_pollution_risk()
+            self._update_debt_treasury()
+            self._update_settlement_grievance()
+        finally:
+            self._step_end()
 
     def run(self, days: int) -> "IntegrationWorld":
         for _ in range(days):
