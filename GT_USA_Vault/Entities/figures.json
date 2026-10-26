@@ -1,0 +1,729 @@
+{
+  "control_diff_keys": [],
+  "control_exact": true,
+  "overlay_diff_vs_bail": {
+    "capital": [
+      40263.03,
+      44469.96
+    ],
+    "demographics": [
+      27018.8,
+      27018.8
+    ],
+    "graduates_total": [
+      1500.0,
+      160.0
+    ],
+    "operations": [
+      158,
+      136
+    ]
+  },
+  "snapshots": {
+    "15": {
+      "academia_faculty": 60.0,
+      "academia_stage": 4,
+      "academia_students": 600.0,
+      "bail_posted": 3.0,
+      "bail_set": 5.0,
+      "bank_deposits": 0.0,
+      "bank_loans": 0.0,
+      "banks_operating": 0.0,
+      "capital": 4869.32,
+      "county_divergences": 0.0,
+      "day": 15,
+      "demographics": 27003.8,
+      "expansion_total": 27000.0,
+      "graduates_total": 300.0,
+      "media_operating": 0.0,
+      "operation_kinds": {
+        "distributor": 1,
+        "mine": 4
+      },
+      "operations": 5,
+      "payer_billed": 147.1,
+      "register_prison": 4.0,
+      "resource_mix": {
+        "Harrowfield": {
+          "coal": 50,
+          "fibre": 50,
+          "grain": 200,
+          "herbs": 100,
+          "iron_ore": 50,
+          "timber": 300
+        },
+        "Ironbridge": {
+          "coal": 300,
+          "fibre": 20,
+          "grain": 30,
+          "herbs": 0,
+          "iron_ore": 400,
+          "timber": 50
+        },
+        "Lakeside": {
+          "coal": 20,
+          "fibre": 80,
+          "grain": 400,
+          "herbs": 20,
+          "iron_ore": 20,
+          "timber": 100
+        }
+      },
+      "schools": {
+        "Harrowfield": {
+          "allocations_total": 9559.93,
+          "enrolled_cum": 1210.0,
+          "per_pupil_cum_allocation": 7.9,
+          "schools": 2
+        },
+        "Ironbridge": {
+          "allocations_total": 17919.86,
+          "enrolled_cum": 2420.0,
+          "per_pupil_cum_allocation": 7.4,
+          "schools": 2
+        },
+        "Lakeside": {
+          "allocations_total": 13739.9,
+          "enrolled_cum": 1815.0,
+          "per_pupil_cum_allocation": 7.57,
+          "schools": 2
+        }
+      },
+      "sector_workforce_shares": {
+        "Energy": 0.0495,
+        "Mine": 0.7228,
+        "Timber Camp": 0.2277
+      },
+      "sectors_workforce": {
+        "Energy": 4.0,
+        "Mine": 58.4,
+        "Timber Camp": 18.4
+      },
+      "security_prison": 4.0,
+      "settlements_operating": 0.0,
+      "settlements_population": 0.0,
+      "tax_shadow_total": 11946.64,
+      "telecom_nodes_operating": 0.0,
+      "telecom_unlocked": {
+        "broadband_internet": null,
+        "mobile_internet": null,
+        "recycling_efficiency": null,
+        "smartphone_mobile": null
+      },
+      "transfer_shadow_total": 984.55
+    },
+    "30": {
+      "academia_faculty": 60.0,
+      "academia_stage": 4,
+      "academia_students": 600.0,
+      "bail_posted": 6.0,
+      "bail_set": 12.0,
+      "bank_deposits": 0.0,
+      "bank_loans": 0.0,
+      "banks_operating": 0.0,
+      "capital": 11900.21,
+      "county_divergences": 0.0,
+      "day": 30,
+      "demographics": 27007.6,
+      "expansion_total": 27000.0,
+      "graduates_total": 600.0,
+      "media_operating": 2.0,
+      "operation_kinds": {
+        "distributor": 1,
+        "enterprise": 5,
+        "mine": 6
+      },
+      "operations": 12,
+      "payer_billed": 377.69,
+      "register_prison": 3.0,
+      "resource_mix": {
+        "Harrowfield": {
+          "coal": 50,
+          "fibre": 50,
+          "grain": 200,
+          "herbs": 100,
+          "iron_ore": 50,
+          "timber": 300
+        },
+        "Ironbridge": {
+          "coal": 300,
+          "fibre": 20,
+          "grain": 30,
+          "herbs": 0,
+          "iron_ore": 400,
+          "timber": 50
+        },
+        "Lakeside": {
+          "coal": 20,
+          "fibre": 80,
+          "grain": 400,
+          "herbs": 20,
+          "iron_ore": 20,
+          "timber": 100
+        }
+      },
+      "schools": {
+        "Harrowfield": {
+          "allocations_total": 20503.74,
+          "enrolled_cum": 1312.9,
+          "per_pupil_cum_allocation": 15.62,
+          "schools": 2
+        },
+        "Ironbridge": {
+          "allocations_total": 38525.19,
+          "enrolled_cum": 2626.1,
+          "per_pupil_cum_allocation": 14.67,
+          "schools": 2
+        },
+        "Lakeside": {
+          "allocations_total": 29555.6,
+          "enrolled_cum": 1969.5,
+          "per_pupil_cum_allocation": 15.01,
+          "schools": 2
+        }
+      },
+      "sector_workforce_shares": {
+        "Energy": 0.0184,
+        "Metal": 0.1837,
+        "Mine": 0.36,
+        "Timber": 0.2544,
+        "Timber Camp": 0.1837
+      },
+      "sectors_workforce": {
+        "Energy": 4.0,
+        "Metal": 40.0,
+        "Mine": 78.4,
+        "Timber": 55.4,
+        "Timber Camp": 40.0
+      },
+      "security_prison": 3.0,
+      "settlements_operating": 1.0,
+      "settlements_population": 424.0,
+      "tax_shadow_total": 36471.6,
+      "telecom_nodes_operating": 1.0,
+      "telecom_unlocked": {
+        "broadband_internet": null,
+        "mobile_internet": null,
+        "recycling_efficiency": null,
+        "smartphone_mobile": null
+      },
+      "transfer_shadow_total": 2802.22
+    },
+    "45": {
+      "academia_faculty": 60.0,
+      "academia_stage": 4,
+      "academia_students": 600.0,
+      "bail_posted": 8.0,
+      "bail_set": 20.0,
+      "bank_deposits": 0.0,
+      "bank_loans": 0.0,
+      "banks_operating": 0.0,
+      "capital": 35068.82,
+      "county_divergences": 0.0,
+      "day": 45,
+      "demographics": 27011.3,
+      "expansion_total": 27000.0,
+      "graduates_total": 900.0,
+      "media_operating": 3.0,
+      "operation_kinds": {
+        "distributor": 1,
+        "enterprise": 11,
+        "generator": 2,
+        "mine": 6
+      },
+      "operations": 20,
+      "payer_billed": 587.84,
+      "register_prison": 5.0,
+      "resource_mix": {
+        "Harrowfield": {
+          "coal": 50,
+          "fibre": 50,
+          "grain": 200,
+          "herbs": 100,
+          "iron_ore": 50,
+          "timber": 300
+        },
+        "Ironbridge": {
+          "coal": 300,
+          "fibre": 20,
+          "grain": 30,
+          "herbs": 0,
+          "iron_ore": 400,
+          "timber": 50
+        },
+        "Lakeside": {
+          "coal": 20,
+          "fibre": 80,
+          "grain": 400,
+          "herbs": 20,
+          "iron_ore": 20,
+          "timber": 100
+        }
+      },
+      "schools": {
+        "Harrowfield": {
+          "allocations_total": 32005.59,
+          "enrolled_cum": 1312.9,
+          "per_pupil_cum_allocation": 24.38,
+          "schools": 2
+        },
+        "Ironbridge": {
+          "allocations_total": 60328.9,
+          "enrolled_cum": 2626.1,
+          "per_pupil_cum_allocation": 22.97,
+          "schools": 2
+        },
+        "Lakeside": {
+          "allocations_total": 46208.39,
+          "enrolled_cum": 1969.5,
+          "per_pupil_cum_allocation": 23.46,
+          "schools": 2
+        }
+      },
+      "sector_workforce_shares": {
+        "Construction": 0.2073,
+        "Energy": 0.0774,
+        "Metal": 0.1106,
+        "Mine": 0.2167,
+        "Timber": 0.1531,
+        "Timber Camp": 0.1106,
+        "Tools": 0.1244
+      },
+      "sectors_workforce": {
+        "Construction": 75.0,
+        "Energy": 28.0,
+        "Metal": 40.0,
+        "Mine": 78.4,
+        "Timber": 55.4,
+        "Timber Camp": 40.0,
+        "Tools": 45.0
+      },
+      "security_prison": 5.0,
+      "settlements_operating": 1.0,
+      "settlements_population": 604.0,
+      "tax_shadow_total": 77633.91,
+      "telecom_nodes_operating": 1.0,
+      "telecom_unlocked": {
+        "broadband_internet": 42,
+        "mobile_internet": null,
+        "recycling_efficiency": 31,
+        "smartphone_mobile": null
+      },
+      "transfer_shadow_total": 5579.53
+    },
+    "60": {
+      "academia_faculty": 60.0,
+      "academia_stage": 4,
+      "academia_students": 600.0,
+      "bail_posted": 11.0,
+      "bail_set": 28.0,
+      "bank_deposits": 161.63,
+      "bank_loans": 218.73,
+      "banks_operating": 1.0,
+      "capital": 45037.7,
+      "county_divergences": 0.0,
+      "day": 60,
+      "demographics": 27015.1,
+      "expansion_total": 27000.0,
+      "graduates_total": 1200.0,
+      "media_operating": 4.0,
+      "operation_kinds": {
+        "distributor": 2,
+        "enterprise": 36,
+        "generator": 3,
+        "mine": 10
+      },
+      "operations": 51,
+      "payer_billed": 735.89,
+      "register_prison": 3.0,
+      "resource_mix": {
+        "Harrowfield": {
+          "coal": 50,
+          "fibre": 50,
+          "grain": 200,
+          "herbs": 100,
+          "iron_ore": 50,
+          "timber": 300
+        },
+        "Ironbridge": {
+          "coal": 300,
+          "fibre": 20,
+          "grain": 30,
+          "herbs": 0,
+          "iron_ore": 400,
+          "timber": 50
+        },
+        "Lakeside": {
+          "coal": 20,
+          "fibre": 80,
+          "grain": 400,
+          "herbs": 20,
+          "iron_ore": 20,
+          "timber": 100
+        }
+      },
+      "schools": {
+        "Harrowfield": {
+          "allocations_total": 43507.44,
+          "enrolled_cum": 1312.9,
+          "per_pupil_cum_allocation": 33.14,
+          "schools": 2
+        },
+        "Ironbridge": {
+          "allocations_total": 82132.61,
+          "enrolled_cum": 2626.1,
+          "per_pupil_cum_allocation": 31.28,
+          "schools": 2
+        },
+        "Lakeside": {
+          "allocations_total": 62861.17,
+          "enrolled_cum": 1969.5,
+          "per_pupil_cum_allocation": 31.92,
+          "schools": 2
+        }
+      },
+      "sector_workforce_shares": {
+        "Construction": 0.1939,
+        "Energy": 0.0571,
+        "Food": 0.1017,
+        "Furniture": 0.0187,
+        "Health": 0.0332,
+        "Metal": 0.1277,
+        "Mine": 0.1983,
+        "Textiles": 0.0509,
+        "Timber Camp": 0.0519,
+        "Tools": 0.1666
+      },
+      "sectors_workforce": {
+        "Construction": 149.4,
+        "Energy": 44.0,
+        "Food": 78.4,
+        "Furniture": 14.4,
+        "Health": 25.6,
+        "Metal": 98.4,
+        "Mine": 152.8,
+        "Textiles": 39.2,
+        "Timber Camp": 40.0,
+        "Tools": 128.4
+      },
+      "security_prison": 3.0,
+      "settlements_operating": 1.0,
+      "settlements_population": 784.0,
+      "tax_shadow_total": 128141.77,
+      "telecom_nodes_operating": 2.0,
+      "telecom_unlocked": {
+        "broadband_internet": 42,
+        "mobile_internet": null,
+        "recycling_efficiency": 31,
+        "smartphone_mobile": null
+      },
+      "transfer_shadow_total": 9209.61
+    },
+    "75": {
+      "academia_faculty": 60.0,
+      "academia_stage": 4,
+      "academia_students": 600.0,
+      "bail_posted": 12.0,
+      "bail_set": 41.0,
+      "bank_deposits": 2664.56,
+      "bank_loans": 3226.08,
+      "banks_operating": 1.0,
+      "capital": 40263.03,
+      "county_divergences": 0.0,
+      "day": 75,
+      "demographics": 27018.8,
+      "expansion_total": 27000.0,
+      "graduates_total": 1500.0,
+      "media_operating": 5.0,
+      "operation_kinds": {
+        "distributor": 3,
+        "enterprise": 123,
+        "generator": 9,
+        "mine": 23
+      },
+      "operations": 158,
+      "payer_billed": 819.18,
+      "register_prison": 2.0,
+      "resource_mix": {
+        "Harrowfield": {
+          "coal": 50,
+          "fibre": 50,
+          "grain": 200,
+          "herbs": 100,
+          "iron_ore": 50,
+          "timber": 300
+        },
+        "Ironbridge": {
+          "coal": 300,
+          "fibre": 20,
+          "grain": 30,
+          "herbs": 0,
+          "iron_ore": 400,
+          "timber": 50
+        },
+        "Lakeside": {
+          "coal": 20,
+          "fibre": 80,
+          "grain": 400,
+          "herbs": 20,
+          "iron_ore": 20,
+          "timber": 100
+        }
+      },
+      "schools": {
+        "Harrowfield": {
+          "allocations_total": 55009.3,
+          "enrolled_cum": 1312.9,
+          "per_pupil_cum_allocation": 41.9,
+          "schools": 2
+        },
+        "Ironbridge": {
+          "allocations_total": 103936.32,
+          "enrolled_cum": 2626.1,
+          "per_pupil_cum_allocation": 39.58,
+          "schools": 2
+        },
+        "Lakeside": {
+          "allocations_total": 79513.95,
+          "enrolled_cum": 1969.5,
+          "per_pupil_cum_allocation": 40.37,
+          "schools": 2
+        }
+      },
+      "sector_workforce_shares": {
+        "Construction": 0.1367,
+        "Energy": 0.0834,
+        "Food": 0.1247,
+        "Furniture": 0.0361,
+        "Health": 0.0583,
+        "Metal": 0.0717,
+        "Mine": 0.1523,
+        "Textiles": 0.0753,
+        "Timber": 0.106,
+        "Timber Camp": 0.0427,
+        "Tools": 0.1128
+      },
+      "sectors_workforce": {
+        "Construction": 330.4,
+        "Energy": 201.6,
+        "Food": 301.4,
+        "Furniture": 87.2,
+        "Health": 140.8,
+        "Metal": 173.4,
+        "Mine": 368.2,
+        "Textiles": 182.0,
+        "Timber": 256.2,
+        "Timber Camp": 103.2,
+        "Tools": 272.6
+      },
+      "security_prison": 2.0,
+      "settlements_operating": 1.0,
+      "settlements_population": 964.0,
+      "tax_shadow_total": 259485.95,
+      "telecom_nodes_operating": 3.0,
+      "telecom_unlocked": {
+        "broadband_internet": 42,
+        "mobile_internet": 64,
+        "recycling_efficiency": 31,
+        "smartphone_mobile": null
+      },
+      "transfer_shadow_total": 19491.28
+    }
+  },
+  "totals": {
+    "bail_bondsman_posted": 2.0,
+    "bail_escrow_held": -1.1368683772161603e-13,
+    "bail_expired": 24.0,
+    "bail_fees_total": 50.55,
+    "bail_forfeited": 2.0,
+    "bail_forfeited_total": 387.37,
+    "bail_forfeiture_fund": 387.37,
+    "bail_pending_posted": 0.0,
+    "bail_pending_set": 5.0,
+    "bail_posted": 12.0,
+    "bail_posted_total": 2502.81,
+    "bail_refunded": 10.0,
+    "bail_refunded_total": 2115.44,
+    "bail_released_days": 24.0,
+    "bail_remanded_days": 51.0,
+    "bail_self_posted": 10.0,
+    "bail_set": 41.0,
+    "bondsmen_cash": 550.55,
+    "bondsmen_operating": 1.0,
+    "bondsmen_total": 1.0,
+    "candidate_in_progress": 0.0,
+    "capital_admin_days": 75.0,
+    "capital_allocations": 3750.0,
+    "capital_fund_balance": 6500.0,
+    "capital_labour_supply": 5206.924780677439,
+    "capital_spending": 2250.0,
+    "capital_staff": 12.0,
+    "counties_promoted": 0.0,
+    "demo_pkg_ageing_retirements": 6.0,
+    "demo_pkg_births": 67.47802287246817,
+    "demo_pkg_births_per_fertile": 0.0050015907518374935,
+    "demo_pkg_deaths": 48.685084748672104,
+    "demo_pkg_dependency": 0.5654414716162546,
+    "demo_pkg_dormant_families": 0.0,
+    "demo_pkg_elderly_share": 0.1414934348153871,
+    "demo_pkg_families": 23.0,
+    "demo_pkg_families_dissolved": 0.0,
+    "demo_pkg_families_merged": 0.0,
+    "demo_pkg_family_members": 92.0,
+    "demo_pkg_fertile_population": 13491.312308524637,
+    "demo_pkg_fertile_share": 0.49933068214488047,
+    "demo_pkg_labour_claims": 4338.371024734982,
+    "demo_pkg_labour_shortage": 0.0,
+    "demo_pkg_labour_shortage_streak_max": 0.0,
+    "demo_pkg_labour_supply": 12083.777775269404,
+    "demo_pkg_labour_utilisation": 0.3590243966265144,
+    "demo_pkg_member_joins": 0.0,
+    "demo_pkg_member_leaves": 0.0,
+    "demo_pkg_origin_dev_Northfield County New Town 1": 0.0009330905333507222,
+    "demo_pkg_primary_completions": 4030.5936179621035,
+    "demo_pkg_retirements": 78.62844327300608,
+    "demo_pkg_school_capacity": 6356.607575986833,
+    "demo_pkg_school_enrolled": 134.06515254141615,
+    "demo_pkg_school_enrolled_cum": 6113.980562391581,
+    "demo_pkg_school_expansion_spend": 67557.68526087144,
+    "demo_pkg_school_expansions": 20.0,
+    "demo_pkg_school_graduates": 5979.915409850165,
+    "demo_pkg_school_skill_index": 0.6908824013070831,
+    "demo_pkg_school_skill_points": 4131.418317970512,
+    "demo_pkg_secondary_graduates": 1949.3217918880614,
+    "demo_pkg_succ_ageing_death": 0.0,
+    "demo_pkg_succ_ageing_retirement": 6.0,
+    "demo_pkg_succ_court_role_removal": 0.0,
+    "demo_pkg_succ_home_company_closed": 0.0,
+    "demo_pkg_succ_kin_alienation": 0.0,
+    "demo_pkg_succ_other": 0.0,
+    "demo_pkg_succ_retirement_backstop": 0.0,
+    "demo_pkg_successions": 6.0,
+    "demo_pkg_successions_per_family": 0.2608695652173913,
+    "demo_pkg_total_population": 27018.792938123803,
+    "demo_pkg_unplaced_days": 16607.449539406185,
+    "demo_pkg_unplaced_today": 6.4632396156452785,
+    "demographics_total": 27018.792938123803,
+    "expansion_population_total": 27000.0,
+    "growth_triggered_towns": 1.0,
+    "gt_usa_academia_faculty": 60.0,
+    "gt_usa_academia_stage": 4.0,
+    "gt_usa_academia_students": 600.0,
+    "gt_usa_bank_deposits": 2664.5610630136944,
+    "gt_usa_bank_loans": 3226.081663734,
+    "gt_usa_banks_operating": 1.0,
+    "gt_usa_county_divergence_value": 0.0,
+    "gt_usa_county_divergences": 0.0,
+    "gt_usa_graduates_total": 1500.0,
+    "gt_usa_payer_billed": 819.1825970400513,
+    "gt_usa_payer_medicaid_chip": 85.19499009216524,
+    "gt_usa_payer_medicare": 210.5299274392931,
+    "gt_usa_payer_other_payers_residual": 78.64152931584492,
+    "gt_usa_payer_out_of_pocket_household": 116.32392877968726,
+    "gt_usa_payer_private_insurance": 328.4922214130608,
+    "gt_usa_pension_paid": 285137.3605112725,
+    "gt_usa_shadow_gaps": 0.0,
+    "gt_usa_tax_shadow_total": 259485.94829193797,
+    "gt_usa_telecom_nodes": 3.0,
+    "gt_usa_transfer_shadow_total": 19491.280116167578,
+    "gt_usa_unemployment_paid": 3615.0400000000013,
+    "mach_agricultural": 3.0,
+    "mach_agricultural_delivered": 3.0,
+    "mach_agricultural_in_transit": 0.0,
+    "mach_breakdowns": 21.0,
+    "mach_broken": 2.0,
+    "mach_delivered": 49.0,
+    "mach_earthmoving": 9.0,
+    "mach_earthmoving_delivered": 7.0,
+    "mach_earthmoving_in_transit": 2.0,
+    "mach_eligible_enterprises": 146.0,
+    "mach_extraction": 11.0,
+    "mach_extraction_delivered": 11.0,
+    "mach_extraction_in_transit": 0.0,
+    "mach_fuel_consumed": 298.80000000000007,
+    "mach_haul_fund": 3798.6,
+    "mach_in_transit": 5.0,
+    "mach_live": 54.0,
+    "mach_manufactured": 54.0,
+    "mach_manufacturers": 3.0,
+    "mach_manufacturers_total": 3.0,
+    "mach_operating": 52.0,
+    "mach_out_of_service_days": 39.0,
+    "mach_owner_accounts": 157.0,
+    "mach_plant": 31.0,
+    "mach_plant_delivered": 28.0,
+    "mach_plant_in_transit": 3.0,
+    "mach_present_Harrowfield": 18.0,
+    "mach_present_Ironbridge": 26.0,
+    "mach_present_Lakeside": 5.0,
+    "mach_present_Northfield County New Town 1": 0.0,
+    "mach_repairs": 19.0,
+    "mach_replacements_ordered": 0.0,
+    "mach_resale_total": 8048.4100000000035,
+    "mach_resales": 26.0,
+    "mach_scrap_total": 0.0,
+    "mach_scrapped": 0.0,
+    "mach_supplier_cash": 20746.0,
+    "migset_closed_settlements": 0.0,
+    "migset_corruption_convicted": 2.0,
+    "migset_corruption_decisions": 2.0,
+    "migset_court_decided": 0.0,
+    "migset_court_register": 0.0,
+    "migset_courts_operating": 1.0,
+    "migset_debt_written_off": 0.0,
+    "migset_fuel_available": 3468.3195158495546,
+    "migset_media_operating": 0.0,
+    "migset_merged_settlements": 0.0,
+    "migset_replenished_persons": 382.31951584955425,
+    "migset_replenished_units": 95.57987896238856,
+    "migset_returned_total": 0.0,
+    "migset_services_operating": 0.0,
+    "migset_surplus_on_close": 0.0,
+    "migset_telecom_operating": 1.0,
+    "migset_telecom_subsidy": 278.62,
+    "migset_utilities_operating": 3.0,
+    "migset_utility_subsidy": 1136.7568,
+    "pressure_triggered_towns": 0.0,
+    "register_prison": 2.0,
+    "security_prison": 2.0,
+    "settlements_operating": 1.0,
+    "settlements_population": 964.0,
+    "total_migrants": 964.0,
+    "trait_competence_max": 0.6134,
+    "trait_competence_mean": 0.5078,
+    "trait_corruption_index_max": 0.143,
+    "trait_corruption_index_mean": 0.123025,
+    "trait_days": 75.0,
+    "trait_fear_max": 0.7497,
+    "trait_fear_mean": 0.47235,
+    "trait_grievance_max": 0.955,
+    "trait_grievance_mean": 0.8108,
+    "trait_group_fear_mean": 0.7497,
+    "trait_group_rad_max": 0.6198,
+    "trait_group_rad_mean": 0.6198,
+    "trait_groups": 2.0,
+    "trait_learning_capacity_max": 0.5274,
+    "trait_learning_capacity_mean": 0.393325,
+    "trait_media_multiplier_max": 1.5227,
+    "trait_media_multiplier_mean": 1.34035,
+    "trait_radicalisation_pressure_max": 0.508,
+    "trait_radicalisation_pressure_mean": 0.36985,
+    "trait_reactivity_max": 0.5913,
+    "trait_reactivity_mean": 0.4166,
+    "trait_rescue_bonus_max": 0.1045,
+    "trait_rescue_bonus_mean": 0.06805,
+    "trait_risk_index_max": 1.2091,
+    "trait_risk_index_mean": 1.13615,
+    "trait_stimulus_corruption": 16.0,
+    "trait_stimulus_disputes": 164.0,
+    "trait_stimulus_health_deaths": 0.0,
+    "trait_stimulus_hunger_days": 41.0,
+    "trait_stimulus_incidents": 337.0,
+    "trait_stimulus_permit_approved": 199.0,
+    "trait_stimulus_permit_denied": 321.0,
+    "trait_stimulus_security_cases": 90.0,
+    "trait_threshold_shift_max": -0.0352,
+    "trait_threshold_shift_mean": -0.066925,
+    "trait_towns": 4.0
+  }
+}
