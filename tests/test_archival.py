@@ -96,7 +96,15 @@ def test_towns_75_day_totals_and_forced_archival_register():
     emerg = w._find_obj("EmergencyWorld")
     mg = w._find_obj("MissingGapsWorld")
     tot_before = mg.totals()
-    assert len(courts.disputes) == 156
+    # DEMOGRAPHIC PACKAGE UPDATE (ranks 3-5, 2026-10-25):
+    # disputes 156 -> 159, moved by the rank-5 families
+    # redesign as a whole (succession timing / drift / churn
+    # changing office holders, re-rolling permit scores),
+    # NOT by approval inheritance alone — isolated in a
+    # HEAD copy: families.py alone gives 159, an
+    # approval-only patch gives 156, and reverting approval
+    # alone in the new families.py still gives 159.
+    assert len(courts.disputes) == 159
     assert len(sec.cases) == 89
     assert len(emerg.incidents) == 322
     # Force archival by moving the layer days past the window.
@@ -107,10 +115,10 @@ def test_towns_75_day_totals_and_forced_archival_register():
     emerg.day = 200
     emerg._archive_incidents()
     # Generated totals are unchanged; live lists shrank.
-    assert courts.disputes_total == 156
+    assert courts.disputes_total == 159
     assert sec.cases_total == 89
     assert emerg.incidents_total == 322
-    assert len(courts.disputes) < 156
+    assert len(courts.disputes) < 159
     assert len(sec.cases) < 89
     assert len(emerg.incidents) < 322
     # The case register still reconciles after archival: it

@@ -75,6 +75,43 @@ def test_debt_identity_and_top_up_not_double_issue():
         assert d.identity_ok()
 
 
+def test_debt_interest_repaid_tracked_separately_from_principal():
+    # DEBT-IDENTITY FIX regression: a repayment that is partly
+    # interest must not break the principal identity.  Before
+    # the fix, repaid_total counted the full cash repayment
+    # while principal fell only by the principal portion, so
+    # issued - repaid - written != principal by exactly the
+    # interest repaid (Harrowfield, traveller test world:
+    # -1.33).  Now repaid_total is the principal portion only
+    # and interest repaid is tracked separately; total cash
+    # repaid is the sum of the two, and no amount changes.
+    debt = Debt(gov_id="town_z", level="town", name="Town Z")
+    debt.issued_total = 598.38
+    debt.principal = 598.38
+    # Simulate the repayment branch on a $390.59 cash repayment
+    # of which $1.33 is interest: principal falls by $389.26.
+    repay, interest_part = 390.59, 1.33
+    principal_part = repay - interest_part
+    debt.interest_due = 0.0  # interest fully repaid in this step
+    debt.principal -= principal_part
+    debt.repaid_total += principal_part
+    debt.interest_repaid_total += interest_part
+    assert debt.principal == pytest.approx(209.12)
+    assert debt.repaid_total == pytest.approx(389.26)
+    assert debt.interest_repaid_total == pytest.approx(1.33)
+    assert debt.repaid_total + debt.interest_repaid_total \
+        == pytest.approx(390.59)
+    assert debt.identity_ok()
+    # A run must also satisfy the identity for every debt,
+    # including any debt that has repaid interest.
+    world = EconomyWorld(seed=20261024)
+    world.run(75)
+    for d in world.debts.values():
+        assert d.identity_ok()
+        assert abs(d.issued_total - d.repaid_total
+                   - d.written_off_total - d.principal) <= 1.0
+
+
 def test_debt_default_after_30_negative_days():
     debt = Debt(gov_id="town_y", level="town", name="Town Y")
     debt.issued_total = 1000.0

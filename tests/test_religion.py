@@ -122,13 +122,17 @@ def test_leader_shortage_lowers_growth():
 
 
 def test_settlement_formation_honest_zero():
-    # Southport's demand clears 20 late in the run (day 60) and it
-    # forms both kinds; Northfield's demand ends at ~19.1, just
-    # under the threshold, so it forms neither.  This test locks
-    # that honest zero in instead of tuning the threshold away.
+    # DEMOGRAPHIC PACKAGE UPDATE (ranks 3-5, 2026-10-25):
+    # Southport no longer forms. Rank 4 education drives
+    # unplaced children to ~0, and formation demand is
+    # pop*0.01 + grievance*pop*0.01 + unplaced*0.05, so
+    # Southport demand falls 24.71 -> 16.44, below the
+    # unchanged threshold 20. Northfield's demand is 13.22,
+    # also below 20, so it forms neither. The threshold was
+    # not tuned away; the demand itself moved.
     world = _world(75)
-    assert any(o.town == "Southport County New Town 1"
-               and o.status == "operating" for o in world.orgs.values())
+    assert not any(o.town == "Southport County New Town 1"
+                   and o.status == "operating" for o in world.orgs.values())
     assert not any(o.town == "Northfield County New Town 2"
                    for o in world.orgs.values())
     # Settlement grievance is the documented 0.50 fallback: the

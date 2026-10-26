@@ -114,6 +114,12 @@ PROGRAMME_DAYS = {"primary": 30, "secondary": 45}
 BAND_SHARE = {"primary": 12.0 / 18.0, "secondary": 6.0 / 18.0}
 CAPACITY_FRACTION = {"primary": 0.85, "secondary": 0.80}
 TEACHER_RATIO = {"primary": 25.0, "secondary": 20.0}  # pupils per teacher
+# DEMOGRAPHIC PACKAGE (rank 4): capacity expansion.
+EXPANSION_STREAK_DAYS = 7      # consecutive unplaced days before expansion
+EXPANSION_LAG_DAYS = 5         # building lag before new places open
+EXPANSION_COST_PER_PLACE = 50.0  # $ per new place, paid from school cash
+EXPANSION_MIN_ADD = 20.0       # minimum expansion, places
+EXPANSION_FRACTION = 0.10      # expansion as a fraction of capacity
 SUPPLY_PRICES = {"books": 1.0, "materials": 0.8, "consumables": 0.5}
 SUPPLIES = tuple(SUPPLY_PRICES.keys())
 BANDS = ("primary", "secondary")
@@ -176,6 +182,16 @@ class School:
     unplaced_today: float = 0.0
     unplaced_days_cum: float = 0.0
     attendance_today: float = 0.0
+    # DEMOGRAPHIC PACKAGE: capacity-expansion state and history.
+    # capacity_history is (day, capacity) on formation and on
+    # every completed expansion, so capacity over time is
+    # reported, not just formation-time capacity.
+    unplaced_streak: int = 0
+    expansion_pending_days: int = 0
+    expansion_pending_add: float = 0.0
+    expansion_total: float = 0.0
+    expansions_cum: int = 0
+    capacity_history: List[Tuple[int, float]] = field(default_factory=list)
 
     def staff_total(self) -> float:
         return sum(self.trained.values()) + sum(
@@ -214,7 +230,7 @@ class School:
     def cash_identity_ok(self, tol: float = 1.0) -> bool:
         expected = (self.seed + self.allocations_total
                     - self.wages_total - self.procurement_total
-                    - self.maint_total)
+                    - self.maint_total - self.expansion_total)
         return abs(self.cash - expected) <= tol
 
 
@@ -323,6 +339,7 @@ class EducationWorld:
                             "materials": capacity * 0.3,
                             "consumables": 50.0})
                 school.initial_stocks = dict(school.stocks)
+                school.capacity_history = [(0, float(capacity))]
                 school.procured = {s: 0.0 for s in SUPPLIES}
                 school.consumed = {s: 0.0 for s in SUPPLIES}
                 self.schools[(town, band)] = school
@@ -369,10 +386,45 @@ class EducationWorld:
                                                              entered_day=self.day, quality=quality))
                         town_staff[school.town] = town_staff.get(school.town, 0.0) + n
 
+    def _effective_demand(self, town: str, band: str,
+                          primary_grads_by_town: Dict[str, float]) -> float:
+        """Demand for a ONCE-THROUGH pupil pipeline.
+
+        Demand is the town's band demand (primary 0-11,
+        secondary 12-17), as before.  Primary graduates
+        are NOT added to secondary demand today: a
+        primary graduate is still a 0-11 child by age,
+        and progression to secondary happens when
+        demographics ages them into the 12-17 band
+        (12 sim years, not 30 compressed days) — adding
+        all primary graduates to secondary demand at
+        once would teleport 5-year-olds into secondary
+        school and make secondary capacity chase a
+        burst that is an artefact of the compressed
+        programme lengths.  Primary graduates are
+        therefore reported separately as primary alumni
+        awaiting secondary by age (see the demographic
+        package report), and secondary demand stays
+        age-band demand.  The once-through property is
+        per band: a pupil enrols in primary once and in
+        secondary once, and never re-enrols in either.
+        """
+        return self._band_demand(town, band)
+
     def _enrol_and_progress(self) -> None:
+        # Primary graduates by town, BEFORE today's
+        # graduations, so secondary demand today counts
+        # pupils who completed primary on earlier days.
+        primary_grads_by_town: Dict[str, float] = {}
+        for school in self.schools.values():
+            if school.band == "primary":
+                primary_grads_by_town[school.town] = (
+                    primary_grads_by_town.get(school.town, 0.0)
+                    + school.graduates_cum)
         for school in sorted(self.schools.values(), key=lambda s: (s.town, s.band)):
             if school.status not in ("operating", "distressed"):
-                school.unplaced_today = self._band_demand(school.town, school.band)
+                school.unplaced_today = self._effective_demand(
+                    school.town, school.band, primary_grads_by_town)
                 school.attendance_today = 0.0
                 continue
             # 1) graduations first, freeing places the same day.
@@ -387,17 +439,72 @@ class EducationWorld:
                         f"Day {self.day}: first {school.band} graduation in "
                         f"{school.town} ({cohort.count:.0f} pupils, "
                         f"skill factor {factor:.2f})")
-            # 2) enrolment up to capacity, from today's band demand.
-            demand = self._band_demand(school.town, school.band)
+            # 2) UNIQUE enrolment: a pupil enrols once.
+            #    Old rule enrolled from demand minus currently
+            #    enrolled, so a graduated pupil re-enrolled
+            #    every 30/45 days and graduates_cum grew
+            #    without bound (8,367 graduates in 75 days
+            #    against ~5,940 children).  New rule enrols
+            #    only from the never-enrolled pool:
+            #    effective demand minus enrolled_cum (which
+            #    is enrolled + graduates by identity, so
+            #    graduates are never re-enrolled and never
+            #    counted as unplaced).  New entrants arrive
+            #    only as band demand grows (births, ageing
+            #    into the band, primary graduates entering
+            #    secondary) — the pipeline is once-through.
+            demand = self._effective_demand(
+                school.town, school.band, primary_grads_by_town)
             room = max(0.0, school.capacity - school.enrolled())
-            new = min(room, max(0.0, demand - school.enrolled()))
+            new = min(room, max(0.0, demand - school.enrolled_cum))
             if new >= 1:
                 school.enrolled_cohorts.append(
                     EnrolledCohort(entered_day=self.day, count=float(new)))
                 school.enrolled_cum += float(new)
-            school.unplaced_today = max(0.0, demand - school.enrolled())
+            # Unplaced = never-enrolled pool still waiting
+            # after today's enrolment (graduates are done,
+            # currently enrolled are placed).
+            school.unplaced_today = max(0.0, demand - school.enrolled_cum)
             school.unplaced_days_cum += school.unplaced_today
             school.attendance_today = school.attendance_rate()
+            # 3) Capacity expansion: persistent unplaced
+            #    demand (7 consecutive days) starts a
+            #    5-day build, paid from school cash at
+            #    $50 per new place, +10% (min 20 places).
+            #    Labour gate: no expansion if the town's
+            #    school staff already meet the labour cap
+            #    (staff cannot be recruited for new places).
+            if school.unplaced_today > 0:
+                school.unplaced_streak += 1
+            else:
+                school.unplaced_streak = 0
+            if school.expansion_pending_days > 0:
+                school.expansion_pending_days -= 1
+                if school.expansion_pending_days <= 0:
+                    add = school.expansion_pending_add
+                    school.capacity += add
+                    school.expansion_pending_add = 0.0
+                    school.expansions_cum += 1
+                    teachers = max(2.0, school.capacity / TEACHER_RATIO[school.band])
+                    school.targets = {"teacher": float(teachers),
+                                      "support": max(1.0, teachers / 2.0)}
+                    school.capacity_history.append((self.day, float(school.capacity)))
+                    self.events.append(
+                        f"Day {self.day}: {school.band} school in "
+                        f"{school.town} expanded by {add:.0f} places "
+                        f"to capacity {school.capacity:.0f}")
+            elif school.unplaced_streak >= EXPANSION_STREAK_DAYS:
+                add = max(EXPANSION_MIN_ADD, EXPANSION_FRACTION * school.capacity)
+                cost = add * EXPANSION_COST_PER_PLACE
+                town_staff = sum(
+                    s.staff_total() for s in self.schools.values()
+                    if s.town == school.town)
+                if school.cash >= cost and town_staff < self._labour_cap(school.town):
+                    school.cash -= cost
+                    school.expansion_total += cost
+                    school.expansion_pending_days = EXPANSION_LAG_DAYS
+                    school.expansion_pending_add = float(add)
+                    school.unplaced_streak = 0
 
     def _daily_costs(self, school: School) -> None:
         if school.status == "closed":
@@ -488,6 +595,17 @@ class EducationWorld:
             "teachers": sum(s.trained.get("teacher", 0.0) for s in self.schools.values()),
             "teacher_graduates": sum(s.graduates_total.get("teacher", 0) for s in self.schools.values()),
             "support": sum(s.trained.get("support", 0.0) for s in self.schools.values()),
+            "primary_completions": sum(s.graduates_cum for s in self.schools.values()
+                                       if s.band == "primary"),
+            "secondary_graduates": sum(s.graduates_cum for s in self.schools.values()
+                                       if s.band == "secondary"),
+            "primary_alumni_awaiting_secondary": sum(
+                s.graduates_cum for s in self.schools.values()
+                if s.band == "primary"),
+            "expansions": sum(s.expansions_cum for s in self.schools.values()),
+            "expansion_spend": sum(s.expansion_total for s in self.schools.values()),
+            "expansion_pending": sum(1 for s in self.schools.values()
+                                     if s.expansion_pending_days > 0),
         }
 
     def skill_index_by_town(self) -> Dict[str, float]:

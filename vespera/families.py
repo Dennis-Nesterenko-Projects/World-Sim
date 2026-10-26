@@ -143,7 +143,31 @@ from vespera.unified_world import CHARACTERS, NAMED_PLACES
 
 IMPORTANT_SEED = 300.0
 POP_SEED = 150.0
-HEADSIP_TERM_DAYS = 45
+HEADSIP_TERM_DAYS = 45  # LEGACY, no longer a succession trigger
+# DEMOGRAPHIC PACKAGE (rank 5): the 45-day headship metronome
+# is REMOVED.  Succession triggers, in order, are:
+#   1. home company closed (existing)
+#   2. court role removal naming the home company (existing)
+#   3. ageing retirement, driven by the demographic package
+#      layer from elderly mortality pressure (package calls
+#      _succeed directly; it is a retirement, NOT a death —
+#      the outgoing head stays a member, and the
+#      demographic death itself is already counted in the
+#      cohort counts, so it is never double-counted)
+#   4. retirement backstop: headship >= 180 days (half a sim
+#      year) — a maximum tenure, not a metronome, and in
+#      package runs ageing/home/court usually fire first
+#   5. kin alienation: every non-head kin's relationship
+#      < 0.50 (loss of confidence in the head)
+# The old pending-ageing-death mechanism (trigger_ageing_death
+# in demographics.py, consumed below) is KEPT for its test:
+# it is an explicitly triggered mechanism, not a run rule,
+# and package runs do not queue ageing deaths.
+RETIREMENT_BACKSTOP_DAYS = 180
+DRIFT_ALIENATION_THRESHOLD = 0.50
+LEAVE_RELATIONSHIP_THRESHOLD = 0.30
+JOIN_RELATIONSHIP = 0.60
+MAX_MEMBERS_BEFORE_MERGE = 2
 POP_CASH_THRESHOLD = 5000.0
 POP_PROFIT_THRESHOLD = 1000.0
 POP_WORKFORCE_THRESHOLD = 8.0
@@ -261,6 +285,11 @@ class FamiliesWorld:
         self.events: List[str] = []
         self.family_trades_count = 0  # exchange-round appearances
         self.family_direct_trades = 0  # direct family trades
+        # DEMOGRAPHIC PACKAGE lifecycle counters.
+        self.families_dissolved = 0
+        self.families_merged = 0
+        self.member_leaves = 0
+        self.member_joins = 0
         self._counter = 0
         self._proto_days: Dict[str, int] = {}
         self._trades_seen = 0
@@ -427,10 +456,23 @@ class FamiliesWorld:
             if fam.town in _today_faction:
                 sig = _today_faction[fam.town]
                 fam.trust_signal = sig
-                for member in fam.members[1:]:
+                # DEMOGRAPHIC PACKAGE: drift every member
+                # except the CURRENT head (by person_id, not
+                # by list position).  Old code drifted
+                # members[1:], which permanently excluded
+                # whoever sat at index 0 — usually the
+                # founder, even after they stopped being
+                # head.  The founder now drifts like any
+                # other non-head member.
+                for member in fam.members:
+                    if member.person_id == fam.head_person_id:
+                        continue
                     member.relationship = max(
                         0.0, min(1.0, member.relationship
                                  + (sig - 0.5) * 0.01))
+        # 5. Member churn, dissolution, and merger (package).
+        self._member_churn()
+        self._dissolve_and_merge()
 
     def _step_families(self) -> None:
         # PERFORMANCE (2026-10-25 refactor, no rule change):
@@ -565,18 +607,204 @@ class FamiliesWorld:
                         f"{listing.ticker} "
                         f"({fam_shares}/{outstanding} = "
                         f"{fam_shares / outstanding:.0%})")
-            # Succession triggers.
+            # Succession triggers (DEMOGRAPHIC PACKAGE):
+            # home closure, court removal, retirement
+            # backstop (180 days), kin alienation — in
+            # that order.  NO 45-day term trigger: a
+            # succession is now caused by an event or by
+            # retirement/alienation, not by the calendar
+            # alone.  Ageing retirement is triggered by
+            # the demographic package layer (above this
+            # layer, where elderly mortality is visible),
+            # not here, because this layer cannot see
+            # demographic cohorts.
             trigger = None
-            if self.day - fam.head_since_day >= HEADSIP_TERM_DAYS:
-                trigger = f"headship term ended ({HEADSIP_TERM_DAYS} days)"
-            elif fam.home_company_id:
+            if fam.home_company_id:
                 home = self.registry.companies.get(fam.home_company_id)
                 if home is not None and home.status == "closed":
                     trigger = "home company closed"
                 elif home is not None and home.name in removed_entities:
                     trigger = "court role removal naming home company"
+            if trigger is None and self.day - fam.head_since_day >= RETIREMENT_BACKSTOP_DAYS:
+                trigger = f"retirement backstop ({RETIREMENT_BACKSTOP_DAYS} days headship)"
+            if trigger is None and len(fam.members) > 1:
+                kin = [m for m in fam.members
+                       if m.person_id != fam.head_person_id]
+                if kin and all(m.relationship < DRIFT_ALIENATION_THRESHOLD
+                               for m in kin):
+                    trigger = "kin alienation (all kin relationships below 0.50)"
             if trigger is not None and len(fam.members) > 1:
                 self._succeed(fam, trigger)
+
+    def _holdings_for(self, fam: Family) -> int:
+        """Share holdings for a family, 0 if none."""
+        try:
+            held = self.base.holdings.get("", {})
+            total = 0
+            for listing in self.base.listings:
+                held = self.base.holdings.get(listing.ticker, {})
+                total += held.get(f"FAM:{fam.entity_id}", 0)
+            return total
+        except Exception:
+            return 0
+
+    def _member_churn(self) -> None:
+        """Kin whose relationship to the head falls below
+        0.30 leave the family.  A leaver joins another
+        family in the same town with fewer than 6 members
+        (fewest members first, deterministic), at
+        relationship 0.60 — a new household, not a
+        deletion from the sim.  If no recipient family
+        exists in that town, the leaver is counted as
+        left and is removed (the only case where total
+        membership falls).  The head never leaves by
+        churn; a head leaves only by succession.
+        """
+        for fam in list(self.families.values()):
+            leavers = [m for m in fam.members
+                       if m.person_id != fam.head_person_id
+                       and m.relationship < LEAVE_RELATIONSHIP_THRESHOLD]
+            for leaver in leavers:
+                fam.members.remove(leaver)
+                self.member_leaves += 1
+                recipients = [g for g in self.families.values()
+                              if g.entity_id != fam.entity_id
+                              and g.town == fam.town
+                              and len(g.members) < 6]
+                if recipients:
+                    recipients.sort(key=lambda g: (len(g.members), g.entity_id))
+                    dest = recipients[0]
+                    dest.members.append(Member(
+                        leaver.person_id, leaver.name, JOIN_RELATIONSHIP))
+                    self.member_joins += 1
+                    self.events.append(
+                        f"day {self.day}: MEMBER LEFT {fam.name}: "
+                        f"{leaver.name} joined {dest.name} "
+                        f"(relationship {leaver.relationship:.2f} < 0.30)")
+                else:
+                    self.events.append(
+                        f"day {self.day}: MEMBER LEFT {fam.name}: "
+                        f"{leaver.name} left with no recipient family "
+                        f"in {fam.town} (relationship "
+                        f"{leaver.relationship:.2f} < 0.30)")
+
+    def _transfer_family_cash(self, source: Family, dest_pool_town: str,
+                              amount: float) -> None:
+        """Move a family's cash+deposit to a pop pool in
+        town, withdrawing any bank deposit first.  Used
+        only by dissolution/merger, where the family
+        leaves the families dict afterwards."""
+        if source.deposit > 0:
+            bank = next((i for i in self.base.inst.institutions
+                         if i.kind == "bank" and i.status == "operating"
+                         and i.town == source.town), None)
+            if bank is not None:
+                bank.cash -= source.deposit
+                bank.deposits -= source.deposit
+            source.cash += source.deposit
+            source.deposit = 0.0
+        amount = source.cash
+        if amount <= 0:
+            return
+        pool = next((p for p in self.pop_pools
+                     if p.town == dest_pool_town), None)
+        if pool is not None:
+            pool.cash += amount
+        source.cash = 0.0
+
+    def _dissolve_and_merge(self) -> None:
+        """Dissolution and merger, only where they cannot
+        strand a book or a share register:
+        - Dissolve: <= 1 member, no office, no share
+          holdings, no controls.  Cash+deposit go to a
+          pop pool in town (budget spending_total is
+          increased by the transfer, so the dissolved
+          family's book reconciles to 0 before it is
+          removed from families, family_accounts, and
+          household budgets).
+        - Merge: <= 2 members, no office, no holdings,
+          no controls, same town, same non-empty
+          faction as a larger family.  Members join the
+          survivor at 0.60, cash+deposit transfer to the
+          survivor (merged spending += transfer,
+          survivor income += transfer, so both books
+          reconcile), merged family is removed.
+        Families that do not meet these conditions are
+        NOT dissolved or merged — in particular, a
+        family with share holdings or an office is
+        never deleted, because that would strand the
+        register or the government holder.  Such a
+        family with <= 1 member simply has no
+        succession (len > 1 is required) and is
+        reported as dormant by the package layer.
+        """
+        # Dissolution.
+        for fam in list(self.families.values()):
+            if len(fam.members) > 1 or fam.office:
+                continue
+            if self._holdings_for(fam) > 0 or fam.controls:
+                continue
+            transfer = fam.cash + fam.deposit
+            self._transfer_family_cash(fam, fam.town, transfer)
+            budget = self.budgets.household.get(fam.entity_id)
+            if budget is not None:
+                budget.spending_total += transfer
+            self.events.append(
+                f"day {self.day}: FAMILY DISSOLVED: {fam.name} "
+                f"({fam.town}, 1 member, ${transfer:,.2f} to pop pools)")
+            self.families.pop(fam.entity_id, None)
+            self.base.family_accounts.pop(fam.entity_id, None)
+            self.budgets.household.pop(fam.entity_id, None)
+            self.families_dissolved += 1
+        # Merger.
+        for fam in list(self.families.values()):
+            if len(fam.members) > MAX_MEMBERS_BEFORE_MERGE or fam.office:
+                continue
+            if self._holdings_for(fam) > 0 or fam.controls:
+                continue
+            if not fam.faction:
+                continue
+            survivors = [g for g in self.families.values()
+                         if g.entity_id != fam.entity_id
+                         and g.town == fam.town
+                         and g.faction == fam.faction
+                         and len(g.members) > len(fam.members)]
+            if not survivors:
+                continue
+            survivors.sort(key=lambda g: (-len(g.members), g.entity_id))
+            dest = survivors[0]
+            transfer = fam.cash + fam.deposit
+            # Deposit withdrawal first (bank, if any).
+            if fam.deposit > 0:
+                bank = next((i for i in self.base.inst.institutions
+                             if i.kind == "bank" and i.status == "operating"
+                             and i.town == fam.town), None)
+                if bank is not None:
+                    bank.cash -= fam.deposit
+                    bank.deposits -= fam.deposit
+                fam.cash += fam.deposit
+                fam.deposit = 0.0
+            dest.cash += fam.cash
+            fam.cash = 0.0
+            budget_src = self.budgets.household.get(fam.entity_id)
+            if budget_src is not None:
+                budget_src.spending_total += transfer
+            budget_dst = self.budgets.household.get(dest.entity_id)
+            if budget_dst is not None:
+                budget_dst.income_total += transfer
+            for member in list(fam.members):
+                if member.person_id == dest.head_person_id:
+                    continue
+                dest.members.append(Member(
+                    member.person_id, member.name, JOIN_RELATIONSHIP))
+            self.events.append(
+                f"day {self.day}: FAMILY MERGED: {fam.name} into "
+                f"{dest.name} ({fam.town}, faction {fam.faction}, "
+                f"${transfer:,.2f} transferred)")
+            self.families.pop(fam.entity_id, None)
+            self.base.family_accounts.pop(fam.entity_id, None)
+            self.budgets.household.pop(fam.entity_id, None)
+            self.families_merged += 1
 
     def _family_trade(self, fam: Family) -> None:
         """One direct family trade per day, in addition to the
@@ -688,11 +916,22 @@ class FamiliesWorld:
         office_after = before_office
         if fam.office and heir.relationship >= 0.60:
             # Real succession in the backbone government holder.
+            # DEMOGRAPHIC PACKAGE: approval is INHERITED,
+            # not hard-reset to 0.60.  New approval blends
+            # the outgoing holder's approval with the
+            # heir's relationship: 0.5 * old + 0.5 * heir.
+            # A popular outgoing holder does not become
+            # exactly average overnight, and an unpopular
+            # one does not get a free reset.
             gov = self.gov.governments.get(fam.office_gov_id)
             if gov is not None:
+                old_approval = float(getattr(gov.holder, "approval", 0.60)) \
+                    if getattr(gov, "holder", None) is not None else 0.60
+                new_approval = max(0.0, min(1.0,
+                    0.5 * old_approval + 0.5 * heir.relationship))
                 gov.holder = OfficeHolder(
                     heir.person_id, heir.name, fam.office,
-                    heir.relationship, 0.60)
+                    heir.relationship, new_approval)
         elif fam.office:
             office_after = ""
             fam.office = ""

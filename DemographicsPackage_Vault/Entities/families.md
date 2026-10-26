@@ -1,0 +1,24 @@
+# Families at end of run
+
+- Voss family — Ironbridge (Ironbridge, important): head Voss kin 3 since day 24, members 4, successions 1, cash $267.98, deposit $103.19, office Chancellor of Valdris
+- Marsh family — Ironbridge (Ironbridge, important): head Marsh kin 1 since day 48, members 4, successions 1, cash $56.02, deposit $103.19, office Governor of Central Province
+- Whitfield family — Ironbridge (Ironbridge, important): head Whitfield kin 2 since day 73, members 4, successions 1, cash $37.23, deposit $53.65, office County Executive of Northfield County
+- Fontaine family — Lakeside (Lakeside, important): head Fontaine kin 1 since day 32, members 4, successions 1, cash $185.21, deposit $0.00, office County Executive of Southport County
+- Keller family — Ironbridge (Ironbridge, important): head Mayor Tomas Keller of Ironbridge since day 2, members 4, successions 0, cash $24.72, deposit $53.65, office Mayor of Ironbridge
+- Nair family — Lakeside (Lakeside, important): head Nair kin 2 since day 65, members 4, successions 1, cash $81.16, deposit $0.00, office Mayor of Lakeside
+- Ortiz family — Harrowfield (Harrowfield, important): head Ortiz kin 1 since day 48, members 4, successions 1, cash $58.34, deposit $0.00, office Mayor of Harrowfield
+- Thorne family — Ironbridge (Ironbridge, important): head Marcus Thorne, Industrial Bloc Leader since day 2, members 4, successions 0, cash $40.04, deposit $53.65, office none
+- Lindqvist family — Ironbridge (Ironbridge, important): head Ada Lindqvist, Agrarian League Leader since day 2, members 4, successions 0, cash $23.11, deposit $53.65, office none
+- Reyes family — Ironbridge (Ironbridge, important): head Hugo Reyes, Fiscal Conservative Leader since day 2, members 4, successions 0, cash $16.69, deposit $53.65, office none
+- Okonkwo family — Ironbridge (Ironbridge, important): head Mara Okonkwo, Labour Alliance Leader since day 2, members 4, successions 0, cash $5.06, deposit $53.65, office none
+- Berg family — Ironbridge (Ironbridge, important): head Jonas Berg, Green Accord Leader since day 2, members 4, successions 0, cash $21.05, deposit $53.65, office none
+- Halvorsen family — Ironbridge (Ironbridge, important): head Ingrid Halvorsen, Steel Works Director since day 2, members 4, successions 0, cash $6.32, deposit $53.65, office none
+- Tanaka family — Lakeside (Lakeside, important): head Kenji Tanaka, Bottling Plant Director since day 2, members 4, successions 0, cash $117.11, deposit $0.00, office none
+- Fernandez family — Harrowfield (Harrowfield, important): head Lucia Fernandez, Farm Cooperative Director since day 2, members 4, successions 0, cash $78.08, deposit $0.00, office none
+- Haddad family — Ironbridge (Ironbridge, important): head Dr. Amara Haddad, Hospital Director since day 2, members 4, successions 0, cash $9.34, deposit $53.65, office none
+- Adler family — Harrowfield (Harrowfield, important): head Principal Ruth Adler, Harrowfield High since day 2, members 4, successions 0, cash $1.74, deposit $0.00, office none
+- Shortage family — Ironbridge (Ironbridge, pop): head Founder — Personal Care — Ironbridge — Care Shortage since day 25, members 4, successions 0, cash $67.29, deposit $24.79, office none
+- Shortage family II — Ironbridge (Ironbridge, pop): head Founder — Entertainment — Ironbridge — Leisure Shortage since day 31, members 4, successions 0, cash $57.75, deposit $24.79, office none
+- Shortage family III — Ironbridge (Ironbridge, pop): head Founder — Repair Services — Ironbridge — Repair Shortage since day 35, members 4, successions 0, cash $61.82, deposit $24.79, office none
+- Shortage family IV — Ironbridge (Ironbridge, pop): head Founder — Repair Services — Ironbridge — Repair Shortage since day 64, members 4, successions 0, cash $49.26, deposit $93.60, office none
+- Shortage family — Lakeside (Lakeside, pop): head Founder — Personal Care — Lakeside — Care Shortage since day 75, members 4, successions 0, cash $112.09, deposit $0.00, office none

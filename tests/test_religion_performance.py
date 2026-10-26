@@ -134,25 +134,33 @@ def test_75_day_baselines_after_split_rule_change():
     # split conserves total capacity per lineage instead of
     # duplicating it, so memberships no longer grow past the
     # towns' formation capacities.
+    # DEMOGRAPHIC PACKAGE UPDATE (ranks 3-5, 2026-10-25): baselines
+    # moved by rank 4 education, NOT by approval inheritance —
+    # isolated in a HEAD copy: education.py alone reproduces
+    # exactly these values, approval-only does not. Rank 4
+    # capacity expansion / pupil pipeline drives unplaced
+    # children to ~0, and formation demand is pop*0.01 +
+    # grievance*pop*0.01 + unplaced*0.05, so two fewer
+    # formations clear the unchanged threshold 20.
     world = ReligionWorld(seed=20261024)
     world.run(75)
     t = world.totals()
-    assert t["orgs_formed"] == 14.0
-    assert t["orgs_operating"] == 14.0
+    assert t["orgs_formed"] == 12.0
+    assert t["orgs_operating"] == 12.0
     assert t["orgs_closed"] == 0.0
     assert t["orgs_merged"] == 0.0
     assert t["splits"] == 6.0
     assert t["merges"] == 0.0
     assert t["dissolutions"] == 0.0
-    assert t["religious_operating"] == 7.0
-    assert t["cultural_operating"] == 7.0
-    assert abs(t["religious_members"] - 2759.09) < 0.01
-    assert abs(t["cultural_members"] - 2208.84) < 0.01
-    assert abs(t["members_total"] - 4967.93) < 0.01
-    assert t["leaders_total"] == 49.0
-    assert t["events_total"] == 50.0
-    assert t["religious_events"] == 25.0
-    assert t["cultural_events"] == 25.0
+    assert t["religious_operating"] == 6.0
+    assert t["cultural_operating"] == 6.0
+    assert abs(t["religious_members"] - 2700.00) < 0.01
+    assert abs(t["cultural_members"] - 2160.00) < 0.01
+    assert abs(t["members_total"] - 4860.00) < 0.01
+    assert t["leaders_total"] == 47.0
+    assert t["events_total"] == 48.0
+    assert t["religious_events"] == 24.0
+    assert t["cultural_events"] == 24.0
     # Northfield's honest zero is locked in: demand ~19.1, just
     # under the unchanged threshold 20 — no threshold was tuned.
     assert not any(o.town == "Northfield County New Town 2"

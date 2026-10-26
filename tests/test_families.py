@@ -27,15 +27,25 @@ def test_pop_family_threshold():
 
 
 def test_succession_occurs():
+    # DEMOGRAPHIC PACKAGE (rank 5): the 45-day headship
+    # metronome is removed, so a 75-day run has no
+    # succession in the families layer alone (ageing
+    # retirement needs the demographic package layer,
+    # which sits above this layer and can see cohorts).
+    # The retirement backstop is 180 days, so this test
+    # runs 200 days and asserts successions occur
+    # without any headship-term record.
     w = FamiliesWorld(seed=20261024)
-    for _ in range(75):
+    for _ in range(200):
         w.step()
     total = sum(f.succession_count for f in w.families.values())
-    assert total >= 1, "no succession in 75 days"
+    assert total >= 1, "no succession in 200 days"
     # Succession passes control, not cash between persons:
     # family wealth is still tracked at family level.
     succ = [f for f in w.families.values() if f.succession_count > 0]
     assert succ[0].succession_history
+    assert not any("headship term" in r for f in w.families.values()
+                   for r in f.succession_history)
 
 
 def test_family_wealth_reconciliation():

@@ -63,9 +63,16 @@ ONE SIM DAY, IN ORDER
    Annual mortality (model parameters): children 0.002,
    young_working 0.001, prime_working 0.002,
    older_working 0.008, elderly 0.045.
-5. Births: total population * 0.012 / DAYS_PER_YEAR per
-   day (crude birth rate 12 per 1,000 per sim year,
-   model parameter), added to children.
+5. Births: fertile-age population (young + prime working)
+   * 0.024 / DAYS_PER_YEAR per day (24 per 1,000
+   fertile-age persons per sim year; at the initial
+   fertile share of 0.50 this reproduces the old crude
+   rate of 12 per 1,000 total population exactly),
+   added to children.  DEMOGRAPHIC PACKAGE change:
+   births were total population * 0.012 before.
+   Settlement migration (step 2 for settlements) now
+   carries the origin towns' cohort mix, not
+   INITIAL_SHARES and not the settlement's own mix.
 6. Effects: health demand factor and labour supply are
    recomputed from the new cohorts (see below).
 
@@ -179,6 +186,23 @@ MORTALITY_ANNUAL = {
 }
 
 BIRTH_RATE_ANNUAL = 0.012  # crude births per capita per sim year.
+# DEMOGRAPHIC PACKAGE (ranks 3-5): births are NOT from total
+# population any more.  The fertile-age band is young_working
+# (18-34) + prime_working (35-54).  At the initial shares
+# (0.24 + 0.26 = 0.50 of the population) the fertile rate that
+# reproduces the old crude rate exactly is 0.012 / 0.50 = 0.024
+# births per fertile person per sim year (24 per 1,000
+# fertile-age persons per year).  Day-1 births are therefore
+# unchanged, and births then fall as the fertile share falls
+# with ageing — which is the point: ageing becomes visible
+# in the birth rate, not just in the elderly share.  The
+# formula below derives the fertile rate from
+# BIRTH_RATE_ANNUAL / INITIAL_FERTILE_SHARE, so patching
+# BIRTH_RATE_ANNUAL to 0 (as the no-births ageing test does)
+# still suppresses births entirely.
+FERTILE_COHORTS = ("young_working", "prime_working")
+INITIAL_FERTILE_SHARE = INITIAL_SHARES["young_working"] + INITIAL_SHARES["prime_working"]
+FERTILE_BIRTH_RATE_ANNUAL = BIRTH_RATE_ANNUAL / INITIAL_FERTILE_SHARE
 
 # Labour participation by working cohort (model parameters).
 PARTICIPATION = {
@@ -204,6 +228,16 @@ class TownCohorts:
     births_total: float = 0.0
     deaths_total: float = 0.0
     retirements_total: float = 0.0
+    # Formation seed mix, for settlements only: the origin
+    # cohort shares on the day the settlement cohort was
+    # first created (empty for backbone towns, which are
+    # initialised at INITIAL_SHARES, not seeded by
+    # migration).  The demographic package compares the
+    # current mix against this, so the reported deviation
+    # is drift SINCE FORMATION, not a comparison against
+    # the origins' current mix (which drifts in step and
+    # would read ~0 even after real drift).
+    seed_mix: Dict[str, float] = field(default_factory=dict)
     # Deaths by cohort, for reporting.
     deaths_by_cohort: Dict[str, float] = field(default_factory=dict)
 
@@ -283,6 +317,54 @@ class TownCohorts:
             self.counts[cohort] *= scale
         return delta
 
+    def apply_migration_with_mix(self, delta: float,
+                                 shares: Dict[str, float]) -> float:
+        """Apply a migration delta carrying an ORIGIN cohort mix,
+        not the destination's own mix.
+
+        - New place (current total 0, delta > 0): seed at the
+          given shares, not INITIAL_SHARES.  This is the
+          settlement-seeding fix: a settlement founded in
+          year 9 must carry its origins' age mix, not the
+          day-0 mix.
+        - Existing place, delta > 0 (arrivals): add
+          delta * shares to the cohorts.  Total rises by
+          exactly delta, and the mix shifts toward the
+          origin mix by exactly the migrant fraction.
+        - Existing place, delta <= 0 (departures): fall back
+          to proportional scaling — leavers carry the
+          place's own mix, which IS the origin mix for
+          that place.
+        Shares are normalised defensively; a missing or
+        empty shares dict falls back to INITIAL_SHARES.
+        """
+        if not shares or abs(sum(shares.values()) - 1.0) > 1e-6:
+            norm = {c: INITIAL_SHARES[c] for c in COHORTS}
+        else:
+            norm = {c: float(shares.get(c, 0.0)) for c in COHORTS}
+        current = self.total
+        if current <= 0:
+            if delta <= 0:
+                return 0.0
+            for cohort in COHORTS:
+                self.counts[cohort] = delta * norm[cohort]
+            return delta
+        if abs(delta) < 1e-9:
+            return 0.0
+        if delta > 0:
+            for cohort in COHORTS:
+                self.counts[cohort] += delta * norm[cohort]
+            return delta
+        # Departures: proportional scaling (own mix).
+        if current + delta <= 0:
+            for cohort in COHORTS:
+                self.counts[cohort] = 0.0
+            return -current
+        scale = (current + delta) / current
+        for cohort in COHORTS:
+            self.counts[cohort] *= scale
+        return delta
+
     def apply_migration(self, target_total: float) -> float:
         """Rescale cohorts proportionally to a backbone total.
 
@@ -337,8 +419,14 @@ class TownCohorts:
             self.deaths_by_cohort[cohort] += deaths[cohort]
         deaths_total = sum(deaths.values())
         self.deaths_total += deaths_total
-        # 3. Births into children.
-        births = self.total * BIRTH_RATE_ANNUAL / DAYS_PER_YEAR
+        # 3. Births into children, from the FERTILE band only
+        # (young + prime working-age), not total population.
+        # Fertile rate = crude rate / initial fertile share,
+        # so day-1 births match the old model exactly and
+        # then move with the fertile share.
+        fertile = sum(self.counts[c] for c in FERTILE_COHORTS)
+        births = (fertile * BIRTH_RATE_ANNUAL / INITIAL_FERTILE_SHARE
+                  / DAYS_PER_YEAR)
         self.counts["children"] += births
         self.births_total += births
         return {"births": births, "deaths": deaths_total,
@@ -461,17 +549,44 @@ class DemographicsWorld:
             delta = remaining - self._prev_remaining[town]
             self.cohorts[town].apply_migration_delta(delta)
             self._prev_remaining[town] = remaining
-        # Migration reconciliation, settlements (new ones seed
-        # at initial shares; operating ones move by delta).
+        # Migration reconciliation, settlements: arrivals carry
+        # the ORIGIN mix, not the settlement's own mix and not
+        # INITIAL_SHARES.  Origin mix = backbone-town cohort
+        # shares weighted by the settlement's origin towns'
+        # initial populations (the same weights expansion
+        # uses for its initial migrants).  Backbone towns
+        # themselves are unchanged: their delta is a loss,
+        # and proportional scaling already means leavers
+        # carry that town's own mix.
         for settlement in self.exp.settlements:
             if settlement.status != "operating":
                 continue
             tc = self.settlement_cohorts.get(settlement.name)
-            if tc is None:
+            newly_created = tc is None
+            if newly_created:
                 tc = TownCohorts(name=settlement.name)
                 self.settlement_cohorts[settlement.name] = tc
             prev = self._prev_settlement_pop.get(settlement.name, 0.0)
-            tc.apply_migration_delta(float(settlement.population) - prev)
+            delta = float(settlement.population) - prev
+            origins = list(getattr(settlement, "origins", []) or [])
+            origin_shares = None
+            if origins:
+                total_pop = sum(TOWN_POPULATION.get(t, 0.0) for t in origins)
+                if total_pop > 0:
+                    origin_shares = {c: 0.0 for c in COHORTS}
+                    for origin in origins:
+                        oc = self.cohorts.get(origin)
+                        if oc is None or oc.total <= 0:
+                            continue
+                        w = TOWN_POPULATION.get(origin, 0.0) / total_pop
+                        for c in COHORTS:
+                            origin_shares[c] += w * (oc.counts[c] / oc.total)
+            if origin_shares is not None:
+                tc.apply_migration_with_mix(delta, origin_shares)
+                if newly_created and not tc.seed_mix:
+                    tc.seed_mix = dict(origin_shares)
+            else:
+                tc.apply_migration_delta(delta)
             self._prev_settlement_pop[settlement.name] = float(
                 settlement.population)
         # Ageing, deaths, births everywhere.

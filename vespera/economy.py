@@ -85,8 +85,10 @@ This layer adds, per town and per government level:
   never issued twice.  Interest accrues daily at the
   central-bank government borrowing rate that day
   divided by 360, tracked as interest_due (not
-  capitalised, so the identity issued - repaid -
-  written_off = principal holds exactly).  When the
+  capitalised, and interest repaid tracked separately
+  from principal repaid, so the identity issued -
+  principal_repaid - written_off = principal holds
+  exactly even when interest has been repaid).  When the
   treasury returns positive, the layer repays 10% of
   total owed per day, recorded against the recovery
   (not deducted from the backbone treasury, for the
@@ -189,7 +191,19 @@ class Debt:
     level: str
     name: str
     issued_total: float = 0.0
+    # DEBT-IDENTITY FIX: repaid_total tracks the PRINCIPAL portion
+    # of repayments only.  Previously it tracked the full cash
+    # repayment (interest-first portion included) while principal
+    # fell only by the principal portion, so the identity
+    # issued - repaid - written = principal was exact only when
+    # interest repaid was ~0 (Harrowfield: -1.33, exactly the
+    # interest repaid).  Interest repaid is now tracked
+    # separately in interest_repaid_total; total cash repaid is
+    # repaid_total + interest_repaid_total.  No amount, rate,
+    # or default rule changes: issue, write-off, and repayment
+    # amounts are identical, only the accounting split changes.
     repaid_total: float = 0.0
+    interest_repaid_total: float = 0.0
     written_off_total: float = 0.0
     interest_accrued_total: float = 0.0
     interest_forgiven_total: float = 0.0
@@ -492,10 +506,18 @@ class EconomyWorld:
                     repay = min(debt.total_owed,
                                 debt.total_owed * REPAY_FRACTION)
                     # Interest is repaid first, then principal.
+                    # Only the principal portion counts against
+                    # repaid_total (see Debt field comment);
+                    # the interest portion is tracked separately.
                     interest_part = min(repay, debt.interest_due)
+                    principal_part = repay - interest_part
                     debt.interest_due -= interest_part
-                    debt.principal -= (repay - interest_part)
-                    debt.repaid_total += repay
+                    debt.principal -= principal_part
+                    debt.repaid_total += principal_part
+                    # getattr: a Debt unpickled from a pre-fix
+                    # checkpoint has no interest_repaid_total yet.
+                    debt.interest_repaid_total = getattr(
+                        debt, "interest_repaid_total", 0.0) + interest_part
             self._gov_snapshot[gov_id] = (level, name, treasury, start)
 
     # -- tax recomputation ----------------------------------------------
@@ -694,6 +716,13 @@ class EconomyWorld:
             sum(d.total_owed for d in self.debts.values()))
         out["debt_repaid_total"] = float(
             sum(d.repaid_total for d in self.debts.values()))
+        # Principal portion only (see Debt field comment); total
+        # cash repaid is debt_repaid_total + this figure.
+        out["debt_interest_repaid_total"] = float(
+            sum(getattr(d, "interest_repaid_total", 0.0)
+                for d in self.debts.values()))
+        out["debt_cash_repaid_total"] = float(
+            out["debt_repaid_total"] + out["debt_interest_repaid_total"])
         out["debt_written_off_total"] = float(
             sum(d.written_off_total for d in self.debts.values()))
         out["debt_defaults"] = float(
