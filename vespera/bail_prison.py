@@ -205,6 +205,15 @@ class BailPrisonWorld:
         self._counter = 0
         self.bail_records: Dict[str, BailRecord] = {}
         self.bondsmen: List[Bondsman] = []
+        # _find_obj cache (optimisation Tier A item 1, pure
+        # engineering, no rule change): see _find_obj below.
+        # A plain dict, never a set of strings, so lookup
+        # order is insertion order and determinism does not
+        # depend on hash seed.  Counters are diagnostics
+        # only and never feed any rule or total.
+        self._find_cache: Dict[object, object] = {}
+        self._find_cache_hits = 0
+        self._find_cache_misses = 0
         # Counters (floats, for totals()).
         self.bail_set_count = 0.0
         self.bail_posted_count = 0.0
@@ -249,10 +258,60 @@ class BailPrisonWorld:
                     stack.append(v)
 
     def _find_obj(self, type_name: str):
+        # PERFORMANCE (optimisation Tier A item 1, no rule
+        # change): the wrap chain is built once at
+        # construction and its layer objects are never
+        # replaced, so cache the walk result by type name
+        # instead of re-traversing the whole object graph
+        # on every lookup (called >=2x/day by step(), plus
+        # totals()).  This follows the existing pattern in
+        # IntegrationWorld / MissingGapsWorld /
+        # TownsCapitalWorld: the cache is keyed also on
+        # the base object's identity, so if a caller ever
+        # replaces the chain root it rebuilds instead of
+        # returning a stale object, and a miss is cached
+        # as None only for this base.  The cache holds
+        # references into the same object graph, so after
+        # a pickle round-trip it still points at the
+        # resumed graph's layer objects; and worlds
+        # unpickled from pre-cache checkpoints get an
+        # empty cache via the getattr fallback below and
+        # rebuild on first lookup.  The walk itself is
+        # unchanged (first match in walk order), so a
+        # cached result is exactly the uncached result.
+        # The cache is a dict (insertion order), never a
+        # set of strings, and no md5 draw is replaced.
+        cache = getattr(self, "_find_cache", None)
+        if cache is None:
+            cache = {}
+            self._find_cache = cache
+        key = (id(getattr(self, "base", None)), type_name)
+        if key in cache:
+            self._find_cache_hits = getattr(
+                self, "_find_cache_hits", 0) + 1
+            return cache[key]
+        self._find_cache_misses = getattr(
+            self, "_find_cache_misses", 0) + 1
+        found = None
         for obj in self._walk():
             if type(obj).__name__ == type_name:
-                return obj
-        return None
+                found = obj
+                break
+        cache[key] = found
+        return found
+
+    def _invalidate_find_cache(self) -> None:
+        """Drop all cached _find_obj results.
+
+        Not used on the step path (the chain is never
+        rebuilt mid-run); provided for tests and for any
+        caller that replaces the chain root and wants an
+        explicit rebuild rather than relying on the
+        id(base) key change.
+        """
+        self._find_cache = {}
+        self._find_cache_hits = 0
+        self._find_cache_misses = 0
 
     def _sec(self):
         return self._find_obj("SecurityForcesWorld")
