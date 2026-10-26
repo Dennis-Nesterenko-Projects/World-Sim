@@ -176,6 +176,7 @@ from vespera.media import (
     MEDIUM_SPECS,
 )
 from vespera.services import SERVICE_NEEDS
+from vespera.wage_service import published_blended_wage as _wage_for
 
 # Settlement facility constants, mirroring the backbone
 # layers they mirror (see module docstring for sources).
@@ -655,7 +656,9 @@ class MigrationSettlementWorld:
                         served = min(demand, cap)
                         unmet_today = max(0.0, demand - served)
                         revenue = served * need.base_price
-                        wages = biz.staff * WAGE_PER_DAY
+                        # Wage backbone: mean published wage
+                        # (settlement, not in the signal).
+                        wages = biz.staff * _wage_for(self.cw, s.name)
                         biz.demand_today = demand
                         biz.served_today = served
                         biz.unmet_today = unmet_today
@@ -714,7 +717,8 @@ class MigrationSettlementWorld:
                 delivered = min(capacity, demand)
                 shortfall = max(0.0, demand - delivered)
                 revenue = delivered * spec["price"]
-                wages = util.staff * WAGE_PER_DAY
+                # Wage backbone: mean published wage.
+                wages = util.staff * _wage_for(self.cw, s.name)
                 maint = MAINT_PER_DAY
                 net = revenue - wages - maint
                 util.demand_today = demand
@@ -786,7 +790,8 @@ class MigrationSettlementWorld:
                 continue
             delivered = min(node.capacity, demand)
             revenue = delivered * TELECOM_PRICE
-            wages = node.staff * WAGE_PER_DAY
+            # Wage backbone: mean published wage.
+            wages = node.staff * _wage_for(self.cw, s.name)
             maint = MAINT_PER_DAY
             net = revenue - wages - maint
             node.demand_today = demand
@@ -825,7 +830,11 @@ class MigrationSettlementWorld:
                 spec = MEDIUM_SPECS["print"]
                 audience = s.population * spec["penetration"]
                 projected = audience * spec["sub_price"] + 3 * 2.0
-                if projected >= MEDIA_STAFF * WAGE_PER_DAY + MAINT_PER_DAY:
+                # Wage backbone: viability at the mean published
+                # wage — a rising wage makes settlement media
+                # formation harder by construction (real
+                # consequence, reported, not patched away).
+                if projected >= MEDIA_STAFF * _wage_for(self.cw, s.name) + MAINT_PER_DAY:
                     outlet = SettlementMediaOutlet(town=s.name)
                     self.settlement_media.append(outlet)
                     self.events.append(
@@ -869,7 +878,8 @@ class MigrationSettlementWorld:
                     adv.cash -= pay
                     adv.ad_spend_total += pay
                     ad_rev += pay
-            wages = outlet.staff * WAGE_PER_DAY
+            # Wage backbone: mean published wage.
+            wages = outlet.staff * _wage_for(self.cw, s.name)
             maint = MAINT_PER_DAY
             outlet.sub_revenue_total += sub_rev
             outlet.ad_revenue_total += ad_rev

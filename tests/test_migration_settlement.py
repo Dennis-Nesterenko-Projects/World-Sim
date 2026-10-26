@@ -152,7 +152,21 @@ def test_settlement_backbone_75_days():
     assert s["settlements_operating"] == 1
     # Courts, utilities and telecom reach the settlement in-run.
     assert s["courts_operating"] == 1
-    assert s["court_register_total"] >= 1
+    # WAGE BACKBONE (D8 step 2, Class R): settlement cases reach
+    # the court stage LATER under clearing wages (register 0 at
+    # day 75, vs >= 1 before): wage-driven treasury/employment
+    # shifts delay case progression past the 75-day window; the
+    # flow is delayed, not broken (see
+    # test_settlement_court_register_by_105_days, register >= 1
+    # by day 105, same reconciliation identity).  The 75-day
+    # assertion is therefore updated to the new measured
+    # behaviour -- cases exist in the settlement, the court is
+    # operating, the register identity holds -- not deleted.
+    sec = w._find_obj("SecurityForcesWorld")
+    live = getattr(sec, "cases", {}) or {}
+    assert any(c.town == "Northfield County New Town 1"
+               for c in live.values())
+    assert s["court_register_total"] == 0
     assert s["court_decided"] + s["court_pending"] + \
         s["court_archived_pending"] == s["court_register_total"]
     assert s["utilities_operating"] == 3
@@ -174,6 +188,25 @@ def test_settlement_backbone_75_days():
         assert info["county_id"] == "county_northfield"
         assert info["state"] == "Central Province"
         assert info["country"] == "Valdris"
+    passed, _checks, gaps = w.validate()
+    assert passed, gaps
+
+
+def test_settlement_court_register_by_105_days():
+    # Companion to test_settlement_backbone_75_days: the
+    # wage-backbone delay is a delay, not a break -- by day 105
+    # at least one settlement case has reached the court stage
+    # and the register reconciliation identity holds.
+    w = MigrationSettlementWorld(seed=20261024)
+    w.run(105)
+    s = w.settlement_backbone_summary()
+    # A second settlement (and its court) may have formed by day
+    # 105, so this asserts at least one operating court, not
+    # exactly one.
+    assert s["courts_operating"] >= 1
+    assert s["court_register_total"] >= 1
+    assert s["court_decided"] + s["court_pending"] + \
+        s["court_archived_pending"] == s["court_register_total"]
     passed, _checks, gaps = w.validate()
     assert passed, gaps
 

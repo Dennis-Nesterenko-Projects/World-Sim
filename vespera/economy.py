@@ -173,6 +173,24 @@ from typing import Dict, List, Optional, Tuple
 
 from vespera.infrastructure import InfrastructureWorld
 from vespera.services import SERVICE_NEEDS
+from vespera.wage_service import (
+    FALLBACK_SKILL as _WAGE_FALLBACK_SKILL,
+)
+from vespera.wage_service import (
+    BASE_BAND_WAGE as _WAGE_BASE_BANDS,
+)
+from vespera.wage_service import (
+    adjust_wage as _wage_adjust,
+)
+from vespera.wage_service import (
+    blended_wage as _wage_blended,
+)
+from vespera.wage_service import (
+    free_shares_from_ledgers as _wage_free_shares,
+)
+from vespera.wage_service import (
+    target_wage as _wage_target,
+)
 
 FLAT_WAGE = 2.0
 BAND_MULTIPLIERS = {"unskilled": 0.75, "skilled": 1.25, "professional": 2.00}
@@ -283,6 +301,43 @@ class EconomyWorld:
         self.band_workers: Dict[Tuple[str, str], float] = {}
         self.band_wage: Dict[str, float] = {
             b: FLAT_WAGE * m for b, m in BAND_MULTIPLIERS.items()}
+        # WAGE BACKBONE (D8 step 2, Class R): EconomyWorld owns the
+        # wage.  band_wage is the OPERATIVE wage for the current day
+        # (promoted at the start of step() from the wage computed at
+        # the end of the previous day).  wage_next_* hold the wage
+        # computed at the end of today, promoted tomorrow — they are
+        # never read by any layer until promotion, which is what
+        # makes the one-day lag uniform (inner layers, the economy
+        # bill, and outer layers all read yesterday's published
+        # wage on a given day).  wage_history records, per day, the
+        # free shares, the operative bands, and the next bands, so
+        # the wage path is auditable and checkpoint-resumable.
+        self.wage_next_bands: Optional[Dict[str, float]] = None
+        self.wage_next_blended: Optional[Dict[str, float]] = None
+        self.wage_history: List[Dict[str, object]] = []
+        try:
+            cw = self.cw
+            cw.wage_bands = dict(self.band_wage)  # type: ignore[attr-defined]
+            # Day-1 blended uses the construction-time skill mix
+            # (0.0 in this chain before schools graduate, so the
+            # day-1 blended is the unskilled base $1.50, NOT the
+            # $1.85 fallback-skill figure: the fallback applies
+            # only when no education skill exists at all).  Using
+            # the same mix as _publish_clearing keeps day 1 -> 2
+            # smooth instead of stepping $1.85 -> ~$1.49 on the
+            # first publish.
+            _skill0 = {}
+            try:
+                _skill0 = self._skill_by_town()
+            except Exception:
+                _skill0 = {}
+            cw.wage_blended_by_town = {  # type: ignore[attr-defined]
+                t: _wage_blended(self.band_wage,
+                                 _skill0.get(t, _WAGE_FALLBACK_SKILL))
+                for t in getattr(cw, "towns", {})}
+            cw.wage_published_day = 0  # type: ignore[attr-defined]
+        except Exception:
+            pass
         self.index_history: List[Tuple[int, float]] = []
         self._index_base: Dict[str, float] = {}
         self._prev_rent_total: Dict[str, float] = {}
@@ -685,8 +740,89 @@ class EconomyWorld:
         self._dissolved_ids.add(corp_id)
         return record
 
+    # -- wage backbone: promote (start) / publish (end) ----------------
+    def _promote_wage(self) -> None:
+        """Promote yesterday's computed wage to today's operative wage.
+
+        Runs BEFORE base.step(), so inner layers stepping inside
+        base.step() read the promoted wage from cw, the economy bill
+        below reads band_wage (now operative), and outer layers
+        stepping after this step read the same vintage.  With no
+        next wage yet (day 1, or a pre-backbone checkpoint), the
+        base bands stay operative and cw keeps its init publish.
+        getattr fallbacks cover unpickled pre-backbone worlds,
+        whose __init__ never ran this code.
+        """
+        nxt = getattr(self, "wage_next_bands", None)
+        nxt_blended = getattr(self, "wage_next_blended", None)
+        if not nxt:
+            return
+        self.band_wage = dict(nxt)
+        try:
+            cw = self.cw
+            cw.wage_bands = dict(nxt)  # type: ignore[attr-defined]
+            if nxt_blended:
+                cw.wage_blended_by_town = dict(nxt_blended)  # type: ignore[attr-defined]
+            cw.wage_published_day = self.day  # type: ignore[attr-defined]
+        except Exception:
+            pass
+        self.wage_next_bands = None
+        self.wage_next_blended = None
+
+    def _publish_clearing(self) -> None:
+        """Compute tomorrow's wage from today's ledgers; hold, don't apply.
+
+        Rule ported VERBATIM from the wrapper (wage_service):
+        pool-weighted free shares from the construction ledgers of
+        the backbone towns (settlements have no ledgers and are
+        excluded from the signal), target = base x (1 + 0.60 x
+        (0.75 - free share)) clipped to [0.60, 1.60] x base, move at
+        most 1% of the current operative wage per day, rounded 4dp.
+        Skilled and professional use the skilled share; unskilled
+        uses the lab share.  The computed wage is stored as
+        wage_next_* and promoted at the start of tomorrow's step —
+        it is NOT written to band_wage or cw here, or outer layers
+        stepping after the economy today would read a same-day
+        wage and the lag would no longer be uniform.
+        """
+        ledgers = getattr(self.cw, "ledgers", {}) or {}
+        shares = _wage_free_shares(ledgers)
+        operative = dict(self.band_wage)
+        nxt: Dict[str, float] = {}
+        for band in ("unskilled", "skilled", "professional"):
+            signal = shares["lab"] if band == "unskilled" else shares["skilled"]
+            nxt[band] = _wage_adjust(
+                operative[band], _wage_target(band, signal))
+        skill = self._skill_by_town()
+        places = self.places()
+        blended: Dict[str, float] = {}
+        for town in places:
+            blended[town] = _wage_blended(
+                nxt, skill.get(town, _WAGE_FALLBACK_SKILL))
+        self.wage_next_bands = nxt
+        self.wage_next_blended = blended
+        history = getattr(self, "wage_history", None)
+        if history is None:
+            history = self.wage_history = []
+        history.append({
+            "day": self.day,
+            "free_skilled_share": shares["skilled"],
+            "free_lab_share": shares["lab"],
+            "operative": dict(operative),
+            # Operative blended for THIS day: cw still holds the
+            # wage promoted at the start of today (promotion for
+            # tomorrow happens at tomorrow's step start), so this
+            # snapshot is today's operative blended per town, and
+            # the vault wage series needs no reconstruction.
+            "operative_blended": dict(
+                getattr(self.cw, "wage_blended_by_town", {}) or {}),
+            "next": dict(nxt),
+            "next_blended": dict(blended),
+        })
+
     # -- step / run --------------------------------------------------------
     def step(self) -> None:
+        self._promote_wage()
         self.base.step()
         self.day = self.base.day
         places = self.places()
@@ -694,6 +830,7 @@ class EconomyWorld:
         self._step_borrowing()
         self._step_tax()
         self._step_dissolution()
+        self._publish_clearing()
 
     def run(self, days: int) -> "EconomyWorld":
         for _ in range(days):
@@ -713,6 +850,35 @@ class EconomyWorld:
             out[f"mean_wage_{town}"] = float(bill / emp_days) if emp_days > 0 else 0.0
         for band in BAND_MULTIPLIERS:
             out[f"band_wage_{band}"] = float(self.band_wage[band])
+        # Wage backbone: operative bands (today), next bands (held
+        # for tomorrow), published blended wages per town, and the
+        # wage-history endpoints.  The economy wage bill above is a
+        # REPORTING aggregate: it must never be added to company
+        # wage bills (overlapping populations, not disjoint sets).
+        nxt = getattr(self, "wage_next_bands", None) or {}
+        for band in BAND_MULTIPLIERS:
+            out[f"wage_next_{band}"] = float(nxt.get(band, 0.0))
+        try:
+            blended = dict(getattr(self.cw, "wage_blended_by_town", {}) or {})
+        except Exception:
+            blended = {}
+        for town, wage in blended.items():
+            out[f"wage_blended_{town}"] = float(wage)
+        history = getattr(self, "wage_history", None) or []
+        if history:
+            first = history[0]
+            last = history[-1]
+            out["wage_free_skilled_start"] = float(first["free_skilled_share"])
+            out["wage_free_skilled_end"] = float(last["free_skilled_share"])
+            out["wage_free_lab_start"] = float(first["free_lab_share"])
+            out["wage_free_lab_end"] = float(last["free_lab_share"])
+            for band in BAND_MULTIPLIERS:
+                out[f"wage_operative_{band}_start"] = float(
+                    first["operative"][band])
+                out[f"wage_operative_{band}_end"] = float(
+                    last["operative"][band])
+                out[f"wage_next_{band}_end"] = float(last["next"][band])
+            out["wage_history_days"] = float(len(history))
         if self.index_history:
             out["index_end"] = float(self.index_history[-1][1])
             out["index_start"] = float(self.index_history[0][1])
@@ -787,6 +953,36 @@ class EconomyWorld:
             passed, base_checks, base_gaps = False, [], [f"base validate: {exc}"]
         checks.extend(base_checks)
         gaps.extend(base_gaps)
+        # Wage backbone identity: history length, bands within
+        # floor/cap, daily operative move at most 1% (+ rounding),
+        # published cw bands equal operative bands.
+        history = getattr(self, "wage_history", None) or []
+        if history and len(history) != self.day:
+            gaps.append(f"wage history {len(history)} != days {self.day}")
+        prev_operative = None
+        for rec in history:
+            for band, wage in rec["operative"].items():
+                base = FLAT_WAGE * BAND_MULTIPLIERS[band]
+                if not (0.60 * base - 1e-9 <= wage <= 1.60 * base + 1e-9):
+                    gaps.append(f"wage day {rec['day']}: {band} "
+                                f"${wage} outside floor/cap")
+            if prev_operative is not None:
+                for band in BAND_MULTIPLIERS:
+                    old = prev_operative[band]
+                    cur = rec["operative"][band]
+                    if old > 0 and abs(cur - old) / old > 0.01 + 0.001:
+                        gaps.append(f"wage day {rec['day']}: {band} move "
+                                    f"exceeds 1% cap")
+            prev_operative = rec["operative"]
+        try:
+            cw_bands = getattr(self.cw, "wage_bands", None) or {}
+            for band in BAND_MULTIPLIERS:
+                if abs(float(cw_bands.get(band, 0.0))
+                       - float(self.band_wage[band])) > 1e-9:
+                    gaps.append(f"wage: cw published {band} != "
+                                f"operative band_wage")
+        except Exception:
+            pass
         # Wage identity: band workers sum to employed, per town.
         for town, emp in self.employed_by_town.items():
             band_sum = sum(self.band_workers.get((town, b), 0.0)

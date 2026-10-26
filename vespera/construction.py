@@ -106,11 +106,13 @@ from vespera.emergent_generation import (
     ENERGY_PER_UNIT, FINAL_GOODS, LABOUR_SHARE, NEEDS, PROBLEM_FIELDS,
     RESEARCH_APPLY_AT, RESEARCH_FUNDING_FALL_AGE, RESEARCH_LAG,
     RESEARCH_RATE, RESOURCE_PRICES, STARVED_DAYS_TO_CLOSE, STARVED_RATIO,
-    TOOLS_PRODUCTIVITY_BOOST, TRANSFORMS, UNMET_THRESHOLD, WAGE_PER_DAY,
+    TOOLS_PRODUCTIVITY_BOOST, TRANSFORMS, UNMET_THRESHOLD,
     Department, LogEntry, ResearchGroup, Town, ValidationReport,
     _slug, _title,
 )
 from vespera.population_groups import PopulationGroup
+from vespera.wage_service import published_blended_wage as _wage_for
+from vespera.wage_service import published_mean_wage as _wage_mean
 
 # ---------------------------------------------------------------- constants
 CAPITAL_SEED = 10000.0
@@ -900,7 +902,8 @@ class ConstructionWorld:
         return best[1:] if best else None
 
     def _margin(self, output: str, suppliers: Dict[str, Tuple[str, float]],
-                inputs: Dict[str, float], price: float) -> float:
+                inputs: Dict[str, float], price: float,
+                town: Optional[str] = None) -> float:
         cost = 0.0
         transport = 0.0
         for item, qty in inputs.items():
@@ -909,7 +912,12 @@ class ConstructionWorld:
             elif item in TRANSFORMS:
                 cost += qty * TRANSFORMS[item][1]
             transport += qty * suppliers[item][1]
-        return round(price - cost - WAGE_PER_DAY - transport, 2)
+        # Wage backbone: the margin embeds one day of labour at the
+        # operative blended wage.  The formation caller knows the
+        # town, so pass it; with no town, the published mean (the
+        # same fallback the town-less readers use).
+        wage = _wage_for(self, town) if town else _wage_mean(self)
+        return round(price - cost - wage - transport, 2)
 
     # -- energy grid ------------------------------------------------------
     def generator_cf(self, op: COperation) -> float:
@@ -1192,7 +1200,7 @@ class ConstructionWorld:
             fuel_cost = 0.0
             if spec["fuel"] == "coal":
                 fuel_cost = share * town_used_total * spec["fuel_per_output"] * RESOURCE_PRICES["coal"]
-            wage = op.workforce * WAGE_PER_DAY
+            wage = op.workforce * _wage_for(self, op.town)
             op.cash += wholesale_rev - fuel_cost - wage
         for op in self.operations.values():
             if op.kind != "distributor":
@@ -1202,7 +1210,7 @@ class ConstructionWorld:
             allocated = st.get("allocated", 0.0)
             retail_rev = delivered * RETAIL_PRICE
             wholesale_cost = allocated * WHOLESALE_PRICE
-            wage = op.workforce * WAGE_PER_DAY
+            wage = op.workforce * _wage_for(self, op.town)
             op.cash += retail_rev - wholesale_cost - wage
 
     def _generator_score(self, town: str, gtype: str) -> float:
@@ -1225,7 +1233,7 @@ class ConstructionWorld:
             fuel_cost = (RESOURCE_PRICES["coal"] + dist * 0.40) * spec["fuel_per_output"]
         else:
             fuel_cost = 0.0
-        margin = (WHOLESALE_PRICE - fuel_cost - WAGE_PER_DAY) * spec["cf_avg"]
+        margin = (WHOLESALE_PRICE - fuel_cost - _wage_for(self, town)) * spec["cf_avg"]
         cost_per_cap = (MAT_PER_CAP["lumber"] * MAT_PRICES["lumber"]
                         + spec["metal_per_cap"] * MAT_PRICES["metal"]
                         + MAT_PER_CAP["housing_material"] * MAT_PRICES["housing_material"]
@@ -1696,7 +1704,7 @@ class ConstructionWorld:
                 tools_required = round(faculty * 0.50 + students * 0.01, 2)
                 capital_cost = (sum(materials[k] * MAT_PRICES[k] for k in materials)
                                 + tools_required * MAT_PRICES["tools"]
-                                + cworkers * WAGE_PER_DAY * duration + fee)
+                                + cworkers * _wage_for(self, app.town) * duration + fee)
                 site = CSite(
                     entity_id=f"site_{_slug(app.town)}_academia_{app.academia_stage}",
                     name=f"{app.town} Academia Stage {app.academia_stage} Construction Site",
@@ -1750,7 +1758,7 @@ class ConstructionWorld:
                     duration = max(2, int(2 + app.line_length))
                     capital_cost = (sum(materials[k] * MAT_PRICES[k] for k in materials)
                                     + tools_required * MAT_PRICES["tools"]
-                                    + wf * WAGE_PER_DAY * duration + fee)
+                                    + wf * _wage_for(self, app.dest_town) * duration + fee)
                     site = CSite(
                         entity_id=f"site_line_{_slug(app.source_town)}_{_slug(app.dest_town)}",
                         name=f"{app.source_town} -> {app.dest_town} Power Line Construction Site",
@@ -1912,7 +1920,7 @@ class ConstructionWorld:
                               for k, v in suppliers.items())
         capital_cost = (sum(materials[k] * MAT_PRICES[k] for k in materials)
                         + tools_required * MAT_PRICES["tools"]
-                        + workforce * WAGE_PER_DAY * duration + fee)
+                        + workforce * _wage_for(self, town) * duration + fee)
         site = CSite(
             entity_id=eid, name=name, town=town, output=output,
             planned_capacity=capacity, planned_workforce=workforce,
@@ -2006,7 +2014,7 @@ class ConstructionWorld:
                     self._blocked_log.append(
                         f"day {self.day}: {output} in {town} blocked: {item} supply exhausted")
                     return None
-        margin = self._margin(output, suppliers, inputs, price)
+        margin = self._margin(output, suppliers, inputs, price, town)
         if margin <= 0:
             self._blocked_log.append(
                 f"day {self.day}: {output} in {town} blocked: margin {margin} <= 0")
@@ -2085,7 +2093,7 @@ class ConstructionWorld:
         # deficit, and downstream margins (metal $2.80/unit, etc.)
         # replenish it.  Blocking on margin > 0 would make mines
         # impossible and deadlock the whole chain.
-        margin = round(price - WAGE_PER_DAY - 0.2, 2)
+        margin = round(price - _wage_for(self, town) - 0.2, 2)
         kind_label = MINE_OUTPUTS.get(resource, "Mine")
         suppliers = {resource: (f"resource:{town}:{resource}", 0.2)}
         return self._apply_for_permit(town, resource, {}, price, margin, kind_label,
@@ -2124,7 +2132,7 @@ class ConstructionWorld:
             # Daily shares.
             mat_daily = {k: v / site.duration for k, v in site.materials_required.items()}
             tools_daily = site.tools_required / site.duration if site.duration else 0.0
-            wage_daily = site.planned_workforce * WAGE_PER_DAY
+            wage_daily = site.planned_workforce * _wage_for(self, site.town)
             mat_cost = sum(mat_daily[k] * MAT_PRICES[k] for k in mat_daily)
             tools_cost = tools_daily * MAT_PRICES["tools"]
             daily_cost = mat_cost + tools_cost + wage_daily

@@ -156,6 +156,7 @@ from dataclasses import dataclass, field
 from typing import Dict, List, Optional, Tuple
 
 from vespera.services import ServicesWorld, TOWNS, TOWN_POPULATION
+from vespera.wage_service import published_blended_wage as _wage_for
 
 # Physical-goods outputs that are trades in the backbone taxonomy.
 # Not an occupation list: these are construction outputs that
@@ -724,7 +725,9 @@ class TradesWorld:
             town = school.town
             led = self.cw.ledgers[town]
             # Instructor wages: town government pays.
-            wage = school.instructors * 2.0
+            # Wage backbone: school town's operative blended
+            # wage (was a literal $2.00 a constant grep misses).
+            wage = school.instructors * _wage_for(self.cw, town)
             if wage > 0:
                 self.gov.governments[f"town_{town.lower()}"].add_spending(wage)
             if school.cohort_size <= 0:

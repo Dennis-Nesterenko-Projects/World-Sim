@@ -71,58 +71,81 @@ def test_free_shares_pool_weighted_and_zero_pool_neutral():
     assert empty["lab"] == NEUTRAL_FREE_SHARE
 
 
+def test_wrapper_retired():
+    # The wrapper is retired, not kept as a second authority:
+    # instantiation must fail loudly, directing to the backbone.
+    import pytest
+
+    from vespera.bail_prison import BailPrisonWorld
+
+    with pytest.raises(RuntimeError):
+        WageClearingWorld(seed=20261024)
+    # The backbone chain itself carries the wage now.
+    world = BailPrisonWorld(seed=20261024)
+    assert world._find_obj("EconomyWorld") is not None
+
+
 def _world_days(days):
-    world = WageClearingWorld(seed=20261024)
-    for day in range(1, days + 1):
-        if day == 22:
-            try:
-                world.cw.towns["Ironbridge"].resources["coal"] = 100
-            except Exception:
-                pass
+    # Backbone chain (BailPrisonWorld): the economy layer owns the
+    # wage, publishes it on cw, and records wage_history per day.
+    from vespera.bail_prison import BailPrisonWorld
+
+    world = BailPrisonWorld(seed=20261024)
+    for _day in range(1, days + 1):
         world.step()
     return world
 
 
-def test_wrapper_sets_economy_band_wage_after_step():
+def _economy(world):
+    return world._find_obj("EconomyWorld")
+
+
+def test_backbone_economy_publishes_wage_after_step():
     world = _world_days(5)
-    econ = world._economy()
+    econ = _economy(world)
     assert econ is not None
-    for band, wage in world.wages.items():
-        assert econ.band_wage[band] == wage
-    # Day 1 free shares are very high (slack), so wages fall at first.
-    assert world.history[0].wage_skilled < BASE_BAND_WAGE["skilled"]
-    assert len(world.history) == 5
+    # cw published bands equal the operative bands (one vintage).
+    cw_bands = econ.cw.wage_bands
+    assert cw_bands is not None
+    for band in ("unskilled", "skilled", "professional"):
+        assert cw_bands[band] == econ.band_wage[band]
+    # Day 1 free shares are very high (slack), so the day-1 NEXT
+    # wage falls below base; history has one record per day.
+    assert len(econ.wage_history) == 5
+    assert econ.wage_history[0]["next"]["skilled"] < BASE_BAND_WAGE["skilled"]
+    # Blended wages are published per backbone town.
+    blended = econ.cw.wage_blended_by_town
+    assert set(blended) == {"Ironbridge", "Lakeside", "Harrowfield"}
 
 
-def test_wages_stay_within_floor_cap_and_daily_move_cap_15_days():
+def test_backbone_wages_within_floor_cap_and_daily_move_cap_15_days():
     world = _world_days(15)
+    econ = _economy(world)
     prev = None
-    for h in world.history:
-        assert 0.0 <= h.free_skilled_share <= 1.0
-        assert 0.0 <= h.free_lab_share <= 1.0
-        for wage, base in ((h.wage_skilled, 2.50),
-                           (h.wage_unskilled, 1.50),
-                           (h.wage_professional, 4.00)):
+    for h in econ.wage_history:
+        assert 0.0 <= h["free_skilled_share"] <= 1.0
+        assert 0.0 <= h["free_lab_share"] <= 1.0
+        for band, base in (("unskilled", 1.50), ("skilled", 2.50),
+                           ("professional", 4.00)):
+            wage = h["operative"][band]
             assert 0.60 * base <= wage <= 1.60 * base
         if prev is not None:
-            for cur, old in ((h.wage_skilled, prev.wage_skilled),
-                             (h.wage_unskilled, prev.wage_unskilled),
-                             (h.wage_professional, prev.wage_professional)):
+            for band in ("unskilled", "skilled", "professional"):
+                cur, old = h["operative"][band], prev["operative"][band]
                 assert abs(cur - old) / old <= MAX_DAILY_MOVE + 0.001
         prev = h
 
 
-def test_determinism_15_days():
+def test_backbone_determinism_15_days():
     a = _world_days(15)
     b = _world_days(15)
-    assert a.wages == b.wages
-    assert [(h.day, h.wage_skilled, h.free_skilled_share) for h in a.history] == \
-           [(h.day, h.wage_skilled, h.free_skilled_share) for h in b.history]
+    ea, eb = _economy(a), _economy(b)
+    assert ea.wage_history == eb.wage_history
+    assert ea.band_wage == eb.band_wage
 
 
-def test_validate_passes_15_days():
+def test_backbone_validate_passes_15_days():
     world = _world_days(15)
     passed, checks, gaps = world.validate()
     assert passed, gaps
-    assert any("wage history reconciles" in c for c in checks)
-    assert any("economy band_wage equals clearing wage" in c for c in checks)
+    assert not [g for g in gaps if g.startswith("wage")]

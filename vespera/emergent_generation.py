@@ -411,7 +411,8 @@ class EmergentWorld:
     def _resource_supply(self, resource: str) -> float:
         return sum(t.resources.get(resource, 0.0) for t in self.towns.values())
 
-    def _margin(self, output: str, suppliers: Dict[str, Tuple[str, float]]) -> float:
+    def _margin(self, output: str, suppliers: Dict[str, Tuple[str, float]],
+                town: Optional[str] = None) -> float:
         inputs, price, _ = TRANSFORMS[output]
         cost = 0.0
         transport = 0.0
@@ -421,7 +422,25 @@ class EmergentWorld:
             else:
                 cost += qty * TRANSFORMS[item][1]
             transport += qty * suppliers[item][1]
-        return round(price - cost - WAGE_PER_DAY - transport, 2)
+        # Wage backbone, limited scope: EmergentWorld is a standalone
+        # primitive world, NOT in the live chain (the live chain's
+        # construction world is ConstructionWorld), and it has no
+        # cw to publish onto.  It therefore reads a published wage
+        # only if a wrapper attaches one (wage_blended_by_town, or
+        # wage_published_mean); with nothing attached it keeps the
+        # flat $2.00.  No live-chain figure moves through this path.
+        wage = WAGE_PER_DAY
+        blended = getattr(self, "wage_blended_by_town", None)
+        if isinstance(blended, dict) and blended:
+            if town and town in blended:
+                wage = float(blended[town])
+            else:
+                wage = sum(float(v) for v in blended.values()) / len(blended)
+        else:
+            mean = getattr(self, "wage_published_mean", None)
+            if mean is not None:
+                wage = float(mean)
+        return round(price - cost - wage - transport, 2)
 
     # -- formation ------------------------------------------------------
     def _capacity_for(self, unmet: float) -> float:
@@ -488,7 +507,7 @@ class EmergentWorld:
                     self._blocked_log.append(
                         f"day {self.day}: {output} in {town} blocked: {item} supply exhausted")
                     return None
-        margin = self._margin(output, suppliers)
+        margin = self._margin(output, suppliers, town)
         if margin <= 0:
             self._blocked_log.append(
                 f"day {self.day}: {output} in {town} blocked: margin {margin} <= 0")

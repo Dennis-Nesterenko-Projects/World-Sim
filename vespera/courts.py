@@ -176,6 +176,7 @@ from dataclasses import dataclass, field
 from typing import Dict, List, Optional, Tuple
 
 from vespera.services import TOWNS
+from vespera.wage_service import published_blended_wage as _wage_for
 from vespera.trades import TradesWorld, fee_factor_for_tier
 
 # Court thresholds (documented).
@@ -1066,7 +1067,9 @@ class CourtsWorld:
             if court.status != "operating":
                 continue
             # Staff wages.
-            wage = court.staff * 2.0
+            # Wage backbone: court town's operative blended
+            # wage (was a literal $2.00 a constant grep misses).
+            wage = court.staff * _wage_for(self.cw, court.town)
             if court.jurisdiction == "town":
                 self.gov.governments[f"town_{court.town.lower()}"].add_spending(wage)
             else:

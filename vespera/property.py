@@ -188,6 +188,7 @@ from vespera.housing import (
 from vespera.insurance import InsuranceWorld
 from vespera.institutions import interest_rate
 from vespera.services import TOWNS
+from vespera.wage_service import published_blended_wage as _wage_for
 
 MGMT_FEE_RATE = 0.10
 BROKER_COMMISSION_RATE = 0.03
@@ -536,7 +537,7 @@ class PropertyWorld:
             if firm.status not in ("operating", "distressed"):
                 continue
             comp = self.registry.companies[firm.company_id]
-            wages = comp.staff * WAGE_PER_DAY
+            wages = comp.staff * _wage_for(self.cw, firm.town)
             comp.cash -= wages
             comp.wages_total += wages
             firm.wages_total += wages

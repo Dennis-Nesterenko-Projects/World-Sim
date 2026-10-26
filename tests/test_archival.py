@@ -113,8 +113,16 @@ def test_towns_75_day_totals_and_forced_archival_register():
     # stock (not a permanent ratchet) and outlets no longer
     # multiply by repeated upgrade, so faction influence and
     # hence permit/court outcomes re-roll by two disputes.
-    assert len(courts.disputes) == 161
-    assert len(sec.cases) == 89
+    # WAGE BACKBONE UPDATE (D8 step 2, Class R, 2026-10-26):
+    # disputes 161 -> 165, cases 89 -> 92, incidents unchanged
+    # at 322.  Clearing wages in company/service/court cash
+    # flows and construction margins re-roll faction influence
+    # and hence court/security outcomes by a few cases, the
+    # same re-roll class as the rank-6 change above -- not a
+    # register break (validate still passes, and the archival
+    # totals below move with the live counts, as designed).
+    assert len(courts.disputes) == 165
+    assert len(sec.cases) == 92
     assert len(emerg.incidents) == 322
     # Force archival by moving the layer days past the window.
     courts.day = 200
@@ -124,8 +132,8 @@ def test_towns_75_day_totals_and_forced_archival_register():
     emerg.day = 200
     emerg._archive_incidents()
     # Generated totals are unchanged; live lists shrank.
-    assert courts.disputes_total == 161
-    assert sec.cases_total == 89
+    assert courts.disputes_total == 165
+    assert sec.cases_total == 92
     assert emerg.incidents_total == 322
     assert len(courts.disputes) < 161
     assert len(sec.cases) < 89

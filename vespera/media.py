@@ -133,6 +133,7 @@ from typing import Dict, List, Optional, Tuple
 
 from vespera.companies import Company, corporate_tax
 from vespera.services import TOWNS, TOWN_POPULATION
+from vespera.wage_service import published_blended_wage as _wage_for
 from vespera.transport import TransportWorld
 
 # Medium specs: general rows, not a preset outlet list.
@@ -650,7 +651,8 @@ class MediaWorld:
                 if pay > 0:
                     adv.cash -= pay
                     ad_rev += pay
-            wages = comp.staff * WAGE_PER_DAY
+            # Wage backbone: outlet town's operative wage.
+            wages = comp.staff * _wage_for(self.cw, m.town)
             maint = MAINT_PER_DAY
             comp.cash += sub_rev + ad_rev - wages - maint
             comp.revenue_total += sub_rev + ad_rev

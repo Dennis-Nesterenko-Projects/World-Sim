@@ -95,6 +95,7 @@ from typing import Dict, List, Optional, Tuple
 
 from vespera.companies import Company
 from vespera.services import TOWN_POPULATION, TOWNS
+from vespera.wage_service import published_blended_wage as _wage_for
 
 # 1995 baseline tiers: already present at world start.
 BASELINE_1995 = ("landline_1995", "early_cell_1995",
@@ -321,7 +322,9 @@ class CommunicationLayer:
             demand = self._telecom_demand(town)
             delivered = min(comp.capacity, demand)
             revenue = delivered * TELECOM_PRICE
-            wages = comp.staff * 2.0
+            # Wage backbone: town's operative blended wage
+            # (was a literal $2.00 a constant grep misses).
+            wages = comp.staff * _wage_for(self.cw, town)
             maintenance = 5.0
             comp.cash += revenue - wages - maintenance
             comp.revenue_total += revenue

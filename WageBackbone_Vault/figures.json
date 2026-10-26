@@ -1,0 +1,5594 @@
+{
+  "bail_escrow_held": -1.1368683772161603e-13,
+  "bail_expired": 25.0,
+  "bail_forfeited": 2.0,
+  "bail_posted": 12.0,
+  "bail_refunded": 10.0,
+  "bail_set": 38.0,
+  "capital": 45139.874383686925,
+  "capital_earned_total": 156273.75600000002,
+  "capital_spent_total": 120864.5539365419,
+  "companies": {
+    "company_0001": {
+      "cash": 22115.531061597063,
+      "kind": "housing",
+      "name": "Ironbridge Housing \u2014 Rental",
+      "profit_total": 53546.91098759825,
+      "revenue_total": 69274.1460875984,
+      "staff": 0.0,
+      "status": "operating",
+      "tax_paid_total": 11244.851307395631,
+      "taxes_total": 11244.851307395631,
+      "town": "Ironbridge",
+      "wages_total": 0.0,
+      "workforce": 0.0
+    },
+    "company_0002": {
+      "cash": 13717.942237368987,
+      "kind": "housing",
+      "name": "Lakeside Housing \u2014 Rental",
+      "profit_total": 38655.32670403698,
+      "revenue_total": 48027.726704037006,
+      "staff": 0.0,
+      "status": "operating",
+      "tax_paid_total": 8117.618607847766,
+      "taxes_total": 8117.618607847766,
+      "town": "Lakeside",
+      "wages_total": 0.0,
+      "workforce": 0.0
+    },
+    "company_0003": {
+      "cash": 7029.641656531369,
+      "kind": "housing",
+      "name": "Harrowfield Housing \u2014 Rental",
+      "profit_total": 24902.989607505533,
+      "revenue_total": 31256.989607505548,
+      "staff": 0.0,
+      "status": "operating",
+      "tax_paid_total": 5229.627817576162,
+      "taxes_total": 5229.627817576162,
+      "town": "Harrowfield",
+      "wages_total": 0.0,
+      "workforce": 0.0
+    },
+    "company_0004": {
+      "cash": 506433.486492448,
+      "kind": "lantern",
+      "name": "Ironbridge Steel Supply",
+      "profit_total": 0.0,
+      "revenue_total": 14722.792779205949,
+      "staff": 0.0,
+      "status": "operating",
+      "tax_paid_total": 0.0,
+      "taxes_total": 0.0,
+      "town": "Ironbridge",
+      "wages_total": 0.0,
+      "workforce": 40.0
+    },
+    "company_0005": {
+      "cash": 494053.6319711208,
+      "kind": "lantern",
+      "name": "Meridian Cardboard Supply",
+      "profit_total": 0.0,
+      "revenue_total": 288.0,
+      "staff": 0.0,
+      "status": "operating",
+      "tax_paid_total": 0.0,
+      "taxes_total": 0.0,
+      "town": "",
+      "wages_total": 0.0,
+      "workforce": 16.0
+    },
+    "company_0006": {
+      "cash": 463789.25813567376,
+      "kind": "lantern",
+      "name": "Ironbridge Housing Works",
+      "profit_total": 0.0,
+      "revenue_total": 0.0,
+      "staff": 0.0,
+      "status": "operating",
+      "tax_paid_total": 0.0,
+      "taxes_total": 0.0,
+      "town": "Ironbridge",
+      "wages_total": 0.0,
+      "workforce": 52.0
+    },
+    "company_0007": {
+      "cash": 470864.5712294651,
+      "kind": "lantern",
+      "name": "Meridian Spring Works",
+      "profit_total": 0.0,
+      "revenue_total": 7.0,
+      "staff": 0.0,
+      "status": "operating",
+      "tax_paid_total": 0.0,
+      "taxes_total": 0.0,
+      "town": "",
+      "wages_total": 0.0,
+      "workforce": 43.0
+    },
+    "company_0008": {
+      "cash": 470364.92432325974,
+      "kind": "lantern",
+      "name": "Ironbridge Fastener Works",
+      "profit_total": 0.0,
+      "revenue_total": 0.0,
+      "staff": 0.0,
+      "status": "operating",
+      "tax_paid_total": 0.0,
+      "taxes_total": 0.0,
+      "town": "Ironbridge",
+      "wages_total": 0.0,
+      "workforce": 39.0
+    },
+    "company_0009": {
+      "cash": 474566.2856147314,
+      "kind": "lantern",
+      "name": "Meridian Packaging Company",
+      "profit_total": 0.0,
+      "revenue_total": 0.0,
+      "staff": 0.0,
+      "status": "operating",
+      "tax_paid_total": 0.0,
+      "taxes_total": 0.0,
+      "town": "",
+      "wages_total": 0.0,
+      "workforce": 34.0
+    },
+    "company_0010": {
+      "cash": 432171.49751876795,
+      "kind": "lantern",
+      "name": "Ironbridge Assembly Plant",
+      "profit_total": 0.0,
+      "revenue_total": 0.0,
+      "staff": 0.0,
+      "status": "operating",
+      "tax_paid_total": 0.0,
+      "taxes_total": 0.0,
+      "town": "Ironbridge",
+      "wages_total": 0.0,
+      "workforce": 69.0
+    },
+    "company_0011": {
+      "cash": 484081.418029835,
+      "kind": "lantern",
+      "name": "Meridian Distribution",
+      "profit_total": 0.0,
+      "revenue_total": 6098.483931925846,
+      "staff": 0.0,
+      "status": "operating",
+      "tax_paid_total": 0.0,
+      "taxes_total": 0.0,
+      "town": "",
+      "wages_total": 0.0,
+      "workforce": 0.0
+    },
+    "company_0012": {
+      "cash": 627596.1082176078,
+      "kind": "lantern",
+      "name": "Lakeside General Store",
+      "profit_total": 0.0,
+      "revenue_total": 126947.46690193273,
+      "staff": 0.0,
+      "status": "operating",
+      "tax_paid_total": 0.0,
+      "taxes_total": 0.0,
+      "town": "Lakeside",
+      "wages_total": 0.0,
+      "workforce": 0.0
+    },
+    "company_0013": {
+      "cash": 6294.8322466834115,
+      "kind": "transport",
+      "name": "Ironbridge Transport",
+      "profit_total": 16143.27414530575,
+      "revenue_total": 19332.326650084055,
+      "staff": 7.999999999999999,
+      "status": "operating",
+      "tax_paid_total": 3390.0875705142075,
+      "taxes_total": 3390.0875705142075,
+      "town": "Ironbridge",
+      "wages_total": 912.0525047783034,
+      "workforce": 7.999999999999999
+    },
+    "company_0014": {
+      "cash": 971.9041413289108,
+      "kind": "property_management",
+      "name": "Harrowfield Property Management",
+      "profit_total": 2255.1109260943263,
+      "revenue_total": 2858.181430689919,
+      "staff": 5.0,
+      "status": "operating",
+      "tax_paid_total": 473.5732944798085,
+      "taxes_total": 473.5732944798085,
+      "town": "Harrowfield",
+      "wages_total": 603.0705045955913,
+      "workforce": 5.0
+    },
+    "company_0015": {
+      "cash": 2213.880135272283,
+      "kind": "property_management",
+      "name": "Ironbridge Property Management",
+      "profit_total": 5488.437376902187,
+      "revenue_total": 6072.408004888625,
+      "staff": 5.0,
+      "status": "operating",
+      "tax_paid_total": 1152.5718491494592,
+      "taxes_total": 1152.5718491494592,
+      "town": "Ironbridge",
+      "wages_total": 583.9706279864395,
+      "workforce": 5.0
+    },
+    "company_0016": {
+      "cash": 1567.2236547183925,
+      "kind": "property_management",
+      "name": "Lakeside Property Management",
+      "profit_total": 3810.0372564907652,
+      "revenue_total": 4402.823826726765,
+      "staff": 5.0,
+      "status": "operating",
+      "tax_paid_total": 800.1078238630606,
+      "taxes_total": 800.1078238630606,
+      "town": "Lakeside",
+      "wages_total": 592.7865702360006,
+      "workforce": 5.0
+    },
+    "company_0017": {
+      "cash": 3036.664880818231,
+      "kind": "transport",
+      "name": "Harrowfield Transport",
+      "profit_total": 7908.921981678921,
+      "revenue_total": 9642.764486274513,
+      "staff": 5.0,
+      "status": "operating",
+      "tax_paid_total": 1660.8736161525733,
+      "taxes_total": 1660.8736161525733,
+      "town": "Harrowfield",
+      "wages_total": 591.8425045955912,
+      "workforce": 5.0
+    },
+    "company_0018": {
+      "cash": 3931.7825093248016,
+      "kind": "transport",
+      "name": "Lakeside Transport",
+      "profit_total": 11256.295526669604,
+      "revenue_total": 13960.929925000006,
+      "staff": 7.0,
+      "status": "operating",
+      "tax_paid_total": 2363.8220606006166,
+      "taxes_total": 2363.8220606006166,
+      "town": "Lakeside",
+      "wages_total": 800.6343983304008,
+      "workforce": 7.0
+    },
+    "company_0019": {
+      "cash": 1713.1306646503476,
+      "kind": "distributor",
+      "name": "Ironbridge -to-Power Distribution Works #1",
+      "profit_total": 1487.0898623014605,
+      "revenue_total": 1726.20549120146,
+      "staff": 0.0,
+      "status": "operating",
+      "tax_paid_total": 312.2888710833067,
+      "taxes_total": 312.2888710833067,
+      "town": "Ironbridge",
+      "wages_total": 0.0,
+      "workforce": 4.0
+    },
+    "company_0020": {
+      "cash": 58.84756951250971,
+      "kind": "waste_hauling",
+      "name": "Ironbridge Waste Hauling",
+      "profit_total": 871.610823208136,
+      "revenue_total": 1188.89,
+      "staff": 3.0000000000000004,
+      "status": "operating",
+      "tax_paid_total": 183.03827287370856,
+      "taxes_total": 235.3032536956267,
+      "town": "Ironbridge",
+      "wages_total": 317.27917679186396,
+      "workforce": 3.0000000000000004
+    },
+    "company_0021": {
+      "cash": 0.0,
+      "kind": "construction",
+      "name": "Ironbridge Iron Ore-to-Iron Ore Works #1",
+      "profit_total": 353.2799999999999,
+      "revenue_total": 353.2799999999999,
+      "staff": 0.0,
+      "status": "operating",
+      "tax_paid_total": 74.18879999999999,
+      "taxes_total": 353.28000000000037,
+      "town": "Ironbridge",
+      "wages_total": 1995.412390990099,
+      "workforce": 18.400000000000002
+    },
+    "company_0022": {
+      "cash": 0.0,
+      "kind": "construction",
+      "name": "Ironbridge Coal-to-Coal Works #1",
+      "profit_total": 0.0,
+      "revenue_total": 0.0,
+      "staff": 0.0,
+      "status": "operating",
+      "tax_paid_total": 0.0,
+      "taxes_total": 0.0,
+      "town": "Ironbridge",
+      "wages_total": 2088.32051194576,
+      "workforce": 20.0
+    },
+    "company_0023": {
+      "cash": 0.0,
+      "kind": "construction",
+      "name": "Ironbridge Coal-to-Coal Works #2",
+      "profit_total": 0.0,
+      "revenue_total": 0.0,
+      "staff": 0.0,
+      "status": "operating",
+      "tax_paid_total": 0.0,
+      "taxes_total": 0.0,
+      "town": "Ironbridge",
+      "wages_total": 2088.32051194576,
+      "workforce": 20.0
+    },
+    "company_0024": {
+      "cash": 0.0,
+      "kind": "construction",
+      "name": "Ironbridge Timber-to-Timber Works #2",
+      "profit_total": 0.0,
+      "revenue_total": 0.0,
+      "staff": 0.0,
+      "status": "operating",
+      "tax_paid_total": 0.0,
+      "taxes_total": 0.0,
+      "town": "Ironbridge",
+      "wages_total": 1921.254870990099,
+      "workforce": 18.400000000000002
+    },
+    "company_0025": {
+      "cash": 0.0,
+      "kind": "construction",
+      "name": "Ironbridge Iron Ore-to-Iron Ore Works #2",
+      "profit_total": 371.9999999999996,
+      "revenue_total": 371.9999999999996,
+      "staff": 0.0,
+      "status": "operating",
+      "tax_paid_total": 78.11999999999992,
+      "taxes_total": 372.000000000001,
+      "town": "Ironbridge",
+      "wages_total": 2061.4465119457595,
+      "workforce": 20.0
+    },
+    "company_0026": {
+      "cash": 6006.031598382872,
+      "kind": "accommodation",
+      "name": "Harrowfield Inn",
+      "profit_total": 11450.187566832981,
+      "revenue_total": 12551.204571428561,
+      "staff": 5.0,
+      "status": "operating",
+      "tax_paid_total": 2404.539389034926,
+      "taxes_total": 2404.539389034926,
+      "town": "Harrowfield",
+      "wages_total": 0.0,
+      "workforce": 5.0
+    },
+    "company_0027": {
+      "cash": 6694.401057483519,
+      "kind": "accommodation",
+      "name": "Lakeside Inn",
+      "profit_total": 12090.706929764,
+      "revenue_total": 13181.439999999999,
+      "staff": 5.0,
+      "status": "operating",
+      "tax_paid_total": 2539.04845525044,
+      "taxes_total": 2539.04845525044,
+      "town": "Lakeside",
+      "wages_total": 0.0,
+      "workforce": 5.0
+    },
+    "company_0028": {
+      "cash": 0.0,
+      "kind": "construction",
+      "name": "Ironbridge Timber-to-Timber Works #1",
+      "profit_total": 0.0,
+      "revenue_total": 0.0,
+      "staff": 0.0,
+      "status": "operating",
+      "tax_paid_total": 0.0,
+      "taxes_total": 0.0,
+      "town": "Ironbridge",
+      "wages_total": 2197.33831290142,
+      "workforce": 21.6
+    },
+    "company_0029": {
+      "cash": 1166.1257972170497,
+      "kind": "utility_water",
+      "name": "Ironbridge Water Utility",
+      "profit_total": 3161.8568720135595,
+      "revenue_total": 3918.5,
+      "staff": 5.0,
+      "status": "operating",
+      "tax_paid_total": 663.9899431228474,
+      "taxes_total": 741.2634362735329,
+      "town": "Ironbridge",
+      "wages_total": 481.6431279864399,
+      "workforce": 5.0
+    },
+    "company_0030": {
+      "cash": 327.09843574002815,
+      "kind": "utility_sewage",
+      "name": "Ironbridge Sewage Utility",
+      "profit_total": 1786.35687201356,
+      "revenue_total": 2543.0,
+      "staff": 5.0,
+      "status": "operating",
+      "tax_paid_total": 375.1349431228476,
+      "taxes_total": 452.4084362735315,
+      "town": "Ironbridge",
+      "wages_total": 481.6431279864399,
+      "workforce": 5.0
+    },
+    "company_0031": {
+      "cash": 123.14833574002817,
+      "kind": "utility_garbage",
+      "name": "Ironbridge Garbage Utility",
+      "profit_total": 1422.1668720135601,
+      "revenue_total": 2178.8099999999995,
+      "staff": 5.0,
+      "status": "operating",
+      "tax_paid_total": 298.6550431228476,
+      "taxes_total": 375.92853627353196,
+      "town": "Ironbridge",
+      "wages_total": 481.6431279864399,
+      "workforce": 5.0
+    },
+    "company_0032": {
+      "cash": 1773.544635604272,
+      "kind": "telecom",
+      "name": "Ironbridge Telecom",
+      "profit_total": 3856.3568720135595,
+      "revenue_total": 4613.0,
+      "staff": 5.0,
+      "status": "operating",
+      "tax_paid_total": 809.8349431228474,
+      "taxes_total": 887.1084362735332,
+      "town": "Ironbridge",
+      "wages_total": 481.6431279864399,
+      "workforce": 5.0
+    },
+    "company_0033": {
+      "cash": 25528.143713236066,
+      "kind": "insurance",
+      "name": "Ironbridge Insurance \u2014 construction_stall",
+      "profit_total": 0.0,
+      "revenue_total": 0.0,
+      "staff": 5.0,
+      "status": "operating",
+      "tax_paid_total": 0.0,
+      "taxes_total": 0.0,
+      "town": "Ironbridge",
+      "wages_total": 481.6431279864399,
+      "workforce": 5.0
+    },
+    "company_0034": {
+      "cash": 5052.241230258911,
+      "kind": "accommodation",
+      "name": "Ironbridge Inn",
+      "profit_total": 9324.841531197235,
+      "revenue_total": 10390.013159183685,
+      "staff": 5.0,
+      "status": "operating",
+      "tax_paid_total": 1958.2167215514191,
+      "taxes_total": 1958.2167215514191,
+      "town": "Ironbridge",
+      "wages_total": 0.0,
+      "workforce": 5.0
+    },
+    "company_0035": {
+      "cash": 1733.5009321752277,
+      "kind": "media",
+      "name": "Ironbridge Print News",
+      "profit_total": 2297.828372013559,
+      "revenue_total": 3078.0,
+      "staff": 5.0,
+      "status": "operating",
+      "tax_paid_total": 482.5439581228474,
+      "taxes_total": 482.5439581228474,
+      "town": "Ironbridge",
+      "wages_total": 0.0,
+      "workforce": 5.0
+    },
+    "company_0036": {
+      "cash": -204.3066666666666,
+      "kind": "service",
+      "name": "Meals \u2014 Ironbridge \u2014 Meal Shortage",
+      "profit_total": -204.3066666666666,
+      "revenue_total": 0.0,
+      "staff": 0.0,
+      "status": "closed",
+      "tax_paid_total": 0.0,
+      "taxes_total": 0.0,
+      "town": "Ironbridge",
+      "wages_total": 204.3066666666666,
+      "workforce": 10.0
+    },
+    "company_0037": {
+      "cash": 242.51383933577716,
+      "kind": "media",
+      "name": "Ironbridge Broadcast News",
+      "profit_total": 875.1653720135605,
+      "revenue_total": 1620.0,
+      "staff": 5.0,
+      "status": "operating",
+      "tax_paid_total": 183.7847281228477,
+      "taxes_total": 183.7847281228477,
+      "town": "Ironbridge",
+      "wages_total": 0.0,
+      "workforce": 5.0
+    },
+    "company_0038": {
+      "cash": 596.8658387799791,
+      "kind": "construction",
+      "name": "Harrowfield Timber-to-Lumber Works #1",
+      "profit_total": 1369.1999999999991,
+      "revenue_total": 1369.1999999999991,
+      "staff": 0.0,
+      "status": "operating",
+      "tax_paid_total": 287.5319999999998,
+      "taxes_total": 397.334498630137,
+      "town": "Harrowfield",
+      "wages_total": 715.7878761868154,
+      "workforce": 12.0
+    },
+    "company_0039": {
+      "cash": 20347.96918584409,
+      "kind": "service",
+      "name": "Personal Care \u2014 Ironbridge \u2014 Care Shortage",
+      "profit_total": 90547.47219232791,
+      "revenue_total": 92059.06824295392,
+      "staff": 0.0,
+      "status": "operating",
+      "tax_paid_total": 19014.96916038886,
+      "taxes_total": 18908.713862115008,
+      "town": "Ironbridge",
+      "wages_total": 1511.5960506259873,
+      "workforce": 15.0
+    },
+    "company_0041": {
+      "cash": 0.0,
+      "kind": "construction",
+      "name": "Harrowfield Timber-to-Lumber Works #2",
+      "profit_total": 1118.8319999999999,
+      "revenue_total": 1118.8319999999999,
+      "staff": 0.0,
+      "status": "operating",
+      "tax_paid_total": 234.95471999999995,
+      "taxes_total": 324.2721994520548,
+      "town": "Harrowfield",
+      "wages_total": 591.96893269524,
+      "workforce": 10.4
+    },
+    "company_0042": {
+      "cash": -216.42079999999999,
+      "kind": "service",
+      "name": "Health Services \u2014 Ironbridge \u2014 Clinic Shortage",
+      "profit_total": -216.42079999999999,
+      "revenue_total": 0.0,
+      "staff": 0.0,
+      "status": "closed",
+      "tax_paid_total": 0.0,
+      "taxes_total": 0.0,
+      "town": "Ironbridge",
+      "wages_total": 216.42079999999999,
+      "workforce": 12.0
+    },
+    "company_0043": {
+      "cash": 12442.78241926197,
+      "kind": "service",
+      "name": "Entertainment \u2014 Ironbridge \u2014 Leisure Shortage",
+      "profit_total": 54458.31048620888,
+      "revenue_total": 55460.97440884839,
+      "staff": 0.0,
+      "status": "operating",
+      "tax_paid_total": 11436.245202103864,
+      "taxes_total": 11585.172297994272,
+      "town": "Ironbridge",
+      "wages_total": 1002.663922639545,
+      "workforce": 10.0
+    },
+    "company_0044": {
+      "cash": 428.1911498540108,
+      "kind": "construction",
+      "name": "Lakeside Timber-to-Lumber Works #1",
+      "profit_total": 2149.120000000001,
+      "revenue_total": 2149.120000000001,
+      "staff": 0.0,
+      "status": "operating",
+      "tax_paid_total": 451.3152000000002,
+      "taxes_total": 588.55757369863,
+      "town": "Lakeside",
+      "wages_total": 1001.0780436594117,
+      "workforce": 18.400000000000002
+    },
+    "company_0045": {
+      "cash": 7691.210509949776,
+      "kind": "service",
+      "name": "Repair Services \u2014 Ironbridge \u2014 Repair Shortage",
+      "profit_total": 29767.84474241323,
+      "revenue_total": 30849.06589065007,
+      "staff": 0.0,
+      "status": "operating",
+      "tax_paid_total": 6251.2473959067775,
+      "taxes_total": 6411.976261660205,
+      "town": "Ironbridge",
+      "wages_total": 1081.2211482368355,
+      "workforce": 11.0
+    },
+    "company_0047": {
+      "cash": -209.60399481666664,
+      "kind": "service",
+      "name": "Meals \u2014 Ironbridge \u2014 Meal Shortage",
+      "profit_total": -209.60399481666664,
+      "revenue_total": 0.0,
+      "staff": 0.0,
+      "status": "closed",
+      "tax_paid_total": 0.0,
+      "taxes_total": 0.0,
+      "town": "Ironbridge",
+      "wages_total": 209.60399481666664,
+      "workforce": 10.0
+    },
+    "company_0049": {
+      "cash": 470.502285766117,
+      "kind": "construction",
+      "name": "Ironbridge Timber-to-Lumber Works #1",
+      "profit_total": 3337.5,
+      "revenue_total": 3337.5,
+      "staff": 0.0,
+      "status": "operating",
+      "tax_paid_total": 700.875,
+      "taxes_total": 911.6208904109594,
+      "town": "Ironbridge",
+      "wages_total": 1272.174868814871,
+      "workforce": 25.0
+    },
+    "company_0050": {
+      "cash": 0.0,
+      "kind": "service",
+      "name": "Library \u2014 Ironbridge \u2014 Reading Shortage",
+      "profit_total": 0.0,
+      "revenue_total": 0.0,
+      "staff": 0.0,
+      "status": "operating",
+      "tax_paid_total": 0.0,
+      "taxes_total": 0.0,
+      "town": "Ironbridge",
+      "wages_total": 0.0,
+      "workforce": 7.0
+    },
+    "company_0051": {
+      "cash": 2157.581012860257,
+      "kind": "settlement_enterprise",
+      "name": "Northfield County New Town 1 General Goods",
+      "profit_total": 0.0,
+      "revenue_total": 0.0,
+      "staff": 0.0,
+      "status": "operating",
+      "tax_paid_total": 0.0,
+      "taxes_total": 0.0,
+      "town": "Northfield County New Town 1",
+      "wages_total": 0.0,
+      "workforce": 0.0
+    },
+    "company_0052": {
+      "cash": 967.4782625191032,
+      "kind": "construction",
+      "name": "Ironbridge Iron Ore+Coal-to-Metal Works #1",
+      "profit_total": 3239.1360000000013,
+      "revenue_total": 3239.1360000000013,
+      "staff": 0.0,
+      "status": "operating",
+      "tax_paid_total": 680.2185600000003,
+      "taxes_total": 959.414715616441,
+      "town": "Ironbridge",
+      "wages_total": 1812.6833529014204,
+      "workforce": 21.6
+    },
+    "company_0053": {
+      "cash": 1156.6186347616413,
+      "kind": "construction",
+      "name": "Ironbridge Iron Ore+Coal-to-Metal Works #2",
+      "profit_total": 2750.800000000001,
+      "revenue_total": 2750.800000000001,
+      "staff": 0.0,
+      "status": "operating",
+      "tax_paid_total": 577.6680000000002,
+      "taxes_total": 815.5017621917798,
+      "town": "Ironbridge",
+      "wages_total": 1544.1376709900987,
+      "workforce": 18.400000000000002
+    },
+    "company_0054": {
+      "cash": -232.51444882000004,
+      "kind": "service",
+      "name": "Health Services \u2014 Ironbridge \u2014 Clinic Shortage",
+      "profit_total": -232.51444882000004,
+      "revenue_total": 0.0,
+      "staff": 0.0,
+      "status": "closed",
+      "tax_paid_total": 0.0,
+      "taxes_total": 0.0,
+      "town": "Ironbridge",
+      "wages_total": 232.51444882000004,
+      "workforce": 11.0
+    },
+    "company_0055": {
+      "cash": 4990.907700478039,
+      "kind": "service",
+      "name": "Repair Services \u2014 Ironbridge \u2014 Repair Shortage",
+      "profit_total": 15918.121544892967,
+      "revenue_total": 16782.101467532513,
+      "staff": 0.0,
+      "status": "operating",
+      "tax_paid_total": 3342.805524427523,
+      "taxes_total": 3463.6331682631403,
+      "town": "Ironbridge",
+      "wages_total": 863.9799226395463,
+      "workforce": 10.0
+    },
+    "company_0056": {
+      "cash": 0.0,
+      "kind": "service",
+      "name": "Library \u2014 Ironbridge \u2014 Reading Shortage",
+      "profit_total": 0.0,
+      "revenue_total": 0.0,
+      "staff": 0.0,
+      "status": "operating",
+      "tax_paid_total": 0.0,
+      "taxes_total": 0.0,
+      "town": "Ironbridge",
+      "wages_total": 0.0,
+      "workforce": 4.0
+    },
+    "company_0057": {
+      "cash": 3685.742235289515,
+      "kind": "construction",
+      "name": "Ironbridge Metal-to-Tools Works #1",
+      "profit_total": 9477.149999999992,
+      "revenue_total": 9477.149999999992,
+      "staff": 0.0,
+      "status": "operating",
+      "tax_paid_total": 1990.2014999999983,
+      "taxes_total": 2163.0131301369834,
+      "town": "Ironbridge",
+      "wages_total": 1148.4793917343195,
+      "workforce": 15.0
+    },
+    "company_0059": {
+      "cash": 4706.752438515308,
+      "kind": "settlement_enterprise",
+      "name": "Northfield County New Town 1 Transport Link",
+      "profit_total": 0.0,
+      "revenue_total": 0.0,
+      "staff": 0.0,
+      "status": "operating",
+      "tax_paid_total": 0.0,
+      "taxes_total": 0.0,
+      "town": "Northfield County New Town 1",
+      "wages_total": 0.0,
+      "workforce": 0.0
+    },
+    "company_0060": {
+      "cash": 549.0707465753425,
+      "kind": "construction",
+      "name": "Ironbridge Lumber+Metal-to-Housing Material Works #1",
+      "profit_total": 2896.25,
+      "revenue_total": 2896.25,
+      "staff": 0.0,
+      "status": "operating",
+      "tax_paid_total": 608.2125,
+      "taxes_total": 854.082705479453,
+      "town": "Ironbridge",
+      "wages_total": 1648.347574432199,
+      "workforce": 25.0
+    },
+    "company_0061": {
+      "cash": 702.2828876712339,
+      "kind": "construction",
+      "name": "Ironbridge Lumber+Metal-to-Housing Material Works #2",
+      "profit_total": 3118.499999999998,
+      "revenue_total": 3118.499999999998,
+      "staff": 0.0,
+      "status": "operating",
+      "tax_paid_total": 654.8849999999996,
+      "taxes_total": 920.4248219178066,
+      "town": "Ironbridge",
+      "wages_total": 1780.2153803867752,
+      "workforce": 27.0
+    },
+    "company_0062": {
+      "cash": 866.1926063616436,
+      "kind": "construction",
+      "name": "Ironbridge Lumber+Metal-to-Housing Material Works #3",
+      "profit_total": 2656.500000000002,
+      "revenue_total": 2656.500000000002,
+      "staff": 0.0,
+      "status": "operating",
+      "tax_paid_total": 557.8650000000004,
+      "taxes_total": 784.0655890410962,
+      "town": "Ironbridge",
+      "wages_total": 1516.4797684776227,
+      "workforce": 23.0
+    },
+    "company_0063": {
+      "cash": -247.83508318524687,
+      "kind": "service",
+      "name": "Meals \u2014 Ironbridge \u2014 Meal Shortage",
+      "profit_total": -247.83508318524687,
+      "revenue_total": 0.0,
+      "staff": 0.0,
+      "status": "closed",
+      "tax_paid_total": 0.0,
+      "taxes_total": 0.0,
+      "town": "Ironbridge",
+      "wages_total": 247.83508318524687,
+      "workforce": 10.0
+    },
+    "company_0064": {
+      "cash": 223.96853297255524,
+      "kind": "waste_hauling",
+      "name": "Harrowfield Waste Hauling",
+      "profit_total": 481.83673846014517,
+      "revenue_total": 666.9599999999999,
+      "staff": 3.0000000000000004,
+      "status": "operating",
+      "tax_paid_total": 101.18571507663049,
+      "taxes_total": 127.31820548758942,
+      "town": "Harrowfield",
+      "wages_total": 185.12326153985478,
+      "workforce": 3.0000000000000004
+    },
+    "company_0066": {
+      "cash": 3283.524002949296,
+      "kind": "construction",
+      "name": "Ironbridge Metal-to-Tools Works #2",
+      "profit_total": 7623.0,
+      "revenue_total": 7623.0,
+      "staff": 0.0,
+      "status": "operating",
+      "tax_paid_total": 1600.83,
+      "taxes_total": 1739.9222876712313,
+      "town": "Ironbridge",
+      "wages_total": 935.7642173218193,
+      "workforce": 15.0
+    },
+    "company_0067": {
+      "cash": 62.870043033469656,
+      "kind": "generator",
+      "name": "Ironbridge -to-Energy Works #1",
+      "profit_total": 322.7722063714806,
+      "revenue_total": 322.7722063714806,
+      "staff": 0.0,
+      "status": "operating",
+      "tax_paid_total": 67.78216333801092,
+      "taxes_total": 67.78216333801092,
+      "town": "Ironbridge",
+      "wages_total": 0.0,
+      "workforce": 12.0
+    },
+    "company_0068": {
+      "cash": 62.870043033469656,
+      "kind": "generator",
+      "name": "Ironbridge -to-Energy Works #2",
+      "profit_total": 322.7722063714806,
+      "revenue_total": 322.7722063714806,
+      "staff": 0.0,
+      "status": "operating",
+      "tax_paid_total": 67.78216333801092,
+      "taxes_total": 67.78216333801092,
+      "town": "Ironbridge",
+      "wages_total": 0.0,
+      "workforce": 12.0
+    },
+    "company_0069": {
+      "cash": 2834.9810212903,
+      "kind": "construction",
+      "name": "Ironbridge Metal-to-Tools Works #3",
+      "profit_total": 6206.199999999997,
+      "revenue_total": 6206.199999999997,
+      "staff": 0.0,
+      "status": "operating",
+      "tax_paid_total": 1303.3019999999995,
+      "taxes_total": 1416.5427917808192,
+      "town": "Ironbridge",
+      "wages_total": 764.5141719122435,
+      "workforce": 13.0
+    },
+    "company_0070": {
+      "cash": -251.80584159634412,
+      "kind": "service",
+      "name": "Health Services \u2014 Ironbridge \u2014 Clinic Shortage",
+      "profit_total": -251.80584159634412,
+      "revenue_total": 0.0,
+      "staff": 0.0,
+      "status": "closed",
+      "tax_paid_total": 0.0,
+      "taxes_total": 0.0,
+      "town": "Ironbridge",
+      "wages_total": 251.80584159634412,
+      "workforce": 11.0
+    },
+    "company_0071": {
+      "cash": 32.980657534246454,
+      "kind": "construction",
+      "name": "Harrowfield Timber-to-Lumber Works #3",
+      "profit_total": 390.0,
+      "revenue_total": 390.0,
+      "staff": 0.0,
+      "status": "operating",
+      "tax_paid_total": 81.89999999999999,
+      "taxes_total": 115.6193424657534,
+      "town": "Harrowfield",
+      "wages_total": 231.95767628681543,
+      "workforce": 12.0
+    },
+    "company_0072": {
+      "cash": 270.4215810052139,
+      "kind": "waste_hauling",
+      "name": "Lakeside Waste Hauling",
+      "profit_total": 553.8761229994906,
+      "revenue_total": 712.695,
+      "staff": 3.0000000000000004,
+      "status": "operating",
+      "tax_paid_total": 116.31398582989301,
+      "taxes_total": 139.07454199427661,
+      "town": "Lakeside",
+      "wages_total": 158.81887700050936,
+      "workforce": 3.0000000000000004
+    },
+    "company_0074": {
+      "cash": 19.538032876712283,
+      "kind": "construction",
+      "name": "Harrowfield Timber-to-Lumber Works #5",
+      "profit_total": 302.3279999999999,
+      "revenue_total": 302.3279999999999,
+      "staff": 0.0,
+      "status": "operating",
+      "tax_paid_total": 63.48887999999998,
+      "taxes_total": 89.78996712328762,
+      "town": "Harrowfield",
+      "wages_total": 181.35545248324007,
+      "workforce": 10.4
+    },
+    "company_0075": {
+      "cash": -251.62114897335235,
+      "kind": "service",
+      "name": "Meals \u2014 Ironbridge \u2014 Meal Shortage",
+      "profit_total": -251.62114897335235,
+      "revenue_total": 0.0,
+      "staff": 0.0,
+      "status": "closed",
+      "tax_paid_total": 0.0,
+      "taxes_total": 0.0,
+      "town": "Ironbridge",
+      "wages_total": 251.62114897335235,
+      "workforce": 10.0
+    },
+    "company_0076": {
+      "cash": 54.912276164383435,
+      "kind": "construction",
+      "name": "Harrowfield Timber-to-Lumber Works #4",
+      "profit_total": 352.5120000000001,
+      "revenue_total": 352.5120000000001,
+      "staff": 0.0,
+      "status": "operating",
+      "tax_paid_total": 74.02752000000002,
+      "taxes_total": 104.59972383561644,
+      "town": "Harrowfield",
+      "wages_total": 211.40500134180905,
+      "workforce": 13.600000000000001
+    },
+    "company_0078": {
+      "cash": 1.2354789484477804,
+      "kind": "construction",
+      "name": "Ironbridge Timber-to-Lumber Works #2",
+      "profit_total": 841.05,
+      "revenue_total": 841.05,
+      "staff": 0.0,
+      "status": "operating",
+      "tax_paid_total": 176.6205,
+      "taxes_total": 229.72846438356174,
+      "town": "Ironbridge",
+      "wages_total": 351.4070161502421,
+      "workforce": 27.0
+    },
+    "company_0079": {
+      "cash": 2.944596243172262,
+      "kind": "construction",
+      "name": "Ironbridge Timber-to-Lumber Works #3",
+      "profit_total": 719.2800000000001,
+      "revenue_total": 719.2800000000001,
+      "staff": 0.0,
+      "status": "operating",
+      "tax_paid_total": 151.0488,
+      "taxes_total": 196.56991232876717,
+      "town": "Ironbridge",
+      "wages_total": 301.34975942080393,
+      "workforce": 27.0
+    },
+    "company_0080": {
+      "cash": 1446.6832100773263,
+      "kind": "construction",
+      "name": "Harrowfield Metal-to-Tools Works #1",
+      "profit_total": 4433.52,
+      "revenue_total": 4433.52,
+      "staff": 0.0,
+      "status": "operating",
+      "tax_paid_total": 931.0392,
+      "taxes_total": 1018.7094904109596,
+      "town": "Harrowfield",
+      "wages_total": 626.4801456819052,
+      "workforce": 12.0
+    },
+    "company_0081": {
+      "cash": 354.3876993874547,
+      "kind": "utility_water",
+      "name": "Harrowfield Water Utility",
+      "profit_total": 756.2748058832007,
+      "revenue_total": 1088.3999999999999,
+      "staff": 5.0,
+      "status": "operating",
+      "tax_paid_total": 158.81770923547214,
+      "taxes_total": 189.7271064957461,
+      "town": "Harrowfield",
+      "wages_total": 222.12519411679938,
+      "workforce": 5.0
+    },
+    "company_0082": {
+      "cash": 140.18929938745435,
+      "kind": "utility_sewage",
+      "name": "Harrowfield Sewage Utility",
+      "profit_total": 293.3148058832006,
+      "revenue_total": 625.4399999999998,
+      "staff": 5.0,
+      "status": "operating",
+      "tax_paid_total": 61.59610923547213,
+      "taxes_total": 92.50550649574616,
+      "town": "Harrowfield",
+      "wages_total": 222.12519411679938,
+      "workforce": 5.0
+    },
+    "company_0083": {
+      "cash": 65.26849938745441,
+      "kind": "utility_garbage",
+      "name": "Harrowfield Garbage Utility",
+      "profit_total": 152.79480588320058,
+      "revenue_total": 484.92,
+      "staff": 5.0,
+      "status": "operating",
+      "tax_paid_total": 32.08690923547212,
+      "taxes_total": 62.996306495746154,
+      "town": "Harrowfield",
+      "wages_total": 222.12519411679938,
+      "workforce": 5.0
+    },
+    "company_0085": {
+      "cash": 406.211699387455,
+      "kind": "telecom",
+      "name": "Harrowfield Telecom",
+      "profit_total": 821.8748058832006,
+      "revenue_total": 1154.0,
+      "staff": 5.0,
+      "status": "operating",
+      "tax_paid_total": 172.59370923547212,
+      "taxes_total": 203.5031064957461,
+      "town": "Harrowfield",
+      "wages_total": 222.12519411679938,
+      "workforce": 5.0
+    },
+    "company_0086": {
+      "cash": 12417.900276969674,
+      "kind": "insurance",
+      "name": "Harrowfield Insurance \u2014 construction_stall",
+      "profit_total": 0.0,
+      "revenue_total": 0.0,
+      "staff": 5.0,
+      "status": "operating",
+      "tax_paid_total": 0.0,
+      "taxes_total": 0.0,
+      "town": "Harrowfield",
+      "wages_total": 222.12519411679938,
+      "workforce": 5.0
+    },
+    "company_0087": {
+      "cash": 267.1977770772115,
+      "kind": "media",
+      "name": "Harrowfield Print News",
+      "profit_total": 358.3977364872586,
+      "revenue_total": 720.0,
+      "staff": 5.0,
+      "status": "operating",
+      "tax_paid_total": 75.2635246623243,
+      "taxes_total": 75.2635246623243,
+      "town": "Harrowfield",
+      "wages_total": 0.0,
+      "workforce": 5.0
+    },
+    "company_0089": {
+      "cash": 13.001155321856206,
+      "kind": "construction",
+      "name": "Lakeside Timber-to-Lumber Works #2",
+      "profit_total": 315.36,
+      "revenue_total": 315.36,
+      "staff": 0.0,
+      "status": "operating",
+      "tax_paid_total": 66.2256,
+      "taxes_total": 90.50352657534246,
+      "town": "Lakeside",
+      "wages_total": 165.16054045081066,
+      "workforce": 21.6
+    },
+    "company_0090": {
+      "cash": 55.56052453020309,
+      "kind": "construction",
+      "name": "Lakeside Timber-to-Lumber Works #3",
+      "profit_total": 291.2,
+      "revenue_total": 291.2,
+      "staff": 0.0,
+      "status": "operating",
+      "tax_paid_total": 61.151999999999994,
+      "taxes_total": 83.6315616438356,
+      "town": "Lakeside",
+      "wages_total": 152.9264263433432,
+      "workforce": 20.0
+    },
+    "company_0091": {
+      "cash": 1177.26333819895,
+      "kind": "construction",
+      "name": "Lakeside Metal-to-Tools Works #1",
+      "profit_total": 3646.6559999999995,
+      "revenue_total": 3646.6559999999995,
+      "staff": 0.0,
+      "status": "operating",
+      "tax_paid_total": 765.7977599999998,
+      "taxes_total": 835.9339923287662,
+      "town": "Lakeside",
+      "wages_total": 491.2473274601868,
+      "workforce": 10.4
+    },
+    "company_0092": {
+      "cash": -255.5469362837992,
+      "kind": "service",
+      "name": "Health Services \u2014 Ironbridge \u2014 Clinic Shortage",
+      "profit_total": -255.5469362837992,
+      "revenue_total": 0.0,
+      "staff": 0.0,
+      "status": "closed",
+      "tax_paid_total": 0.0,
+      "taxes_total": 0.0,
+      "town": "Ironbridge",
+      "wages_total": 255.5469362837992,
+      "workforce": 11.0
+    },
+    "company_0093": {
+      "cash": 27.85836430882847,
+      "kind": "construction",
+      "name": "Lakeside Timber-to-Lumber Works #4",
+      "profit_total": 235.224,
+      "revenue_total": 235.224,
+      "staff": 0.0,
+      "status": "operating",
+      "tax_paid_total": 49.39704,
+      "taxes_total": 67.60548493150684,
+      "town": "Lakeside",
+      "wages_total": 124.09462955970054,
+      "workforce": 21.6
+    },
+    "company_0094": {
+      "cash": 473.1232829618728,
+      "kind": "construction",
+      "name": "Ironbridge Iron Ore+Coal-to-Metal Works #3",
+      "profit_total": 1599.6959999999995,
+      "revenue_total": 1599.6959999999995,
+      "staff": 0.0,
+      "status": "operating",
+      "tax_paid_total": 335.93615999999986,
+      "taxes_total": 475.53423780821896,
+      "town": "Ironbridge",
+      "wages_total": 954.5165333114802,
+      "workforce": 21.6
+    },
+    "company_0095": {
+      "cash": 342.7860416034803,
+      "kind": "construction",
+      "name": "Ironbridge Iron Ore+Coal-to-Metal Works #4",
+      "profit_total": 1594.728,
+      "revenue_total": 1594.728,
+      "staff": 0.0,
+      "status": "operating",
+      "tax_paid_total": 334.89288,
+      "taxes_total": 474.49095780821915,
+      "town": "Ironbridge",
+      "wages_total": 954.5165333114802,
+      "workforce": 21.6
+    },
+    "company_0096": {
+      "cash": 314.47320782060245,
+      "kind": "construction",
+      "name": "Harrowfield Lumber+Metal-to-Housing Material Works #1",
+      "profit_total": 847.688,
+      "revenue_total": 847.688,
+      "staff": 0.0,
+      "status": "operating",
+      "tax_paid_total": 178.01448,
+      "taxes_total": 265.90956602739726,
+      "town": "Harrowfield",
+      "wages_total": 630.7366528263603,
+      "workforce": 13.600000000000001
+    },
+    "company_0098": {
+      "cash": 74.84567359865117,
+      "kind": "media",
+      "name": "Harrowfield Broadcast News",
+      "profit_total": 60.68221143148528,
+      "revenue_total": 378.0,
+      "staff": 5.0,
+      "status": "operating",
+      "tax_paid_total": 12.743264400611908,
+      "taxes_total": 12.743264400611908,
+      "town": "Harrowfield",
+      "wages_total": 0.0,
+      "workforce": 5.0
+    },
+    "company_0099": {
+      "cash": 1320.375152860256,
+      "kind": "settlement_enterprise",
+      "name": "Northfield County New Town 1 General Services",
+      "profit_total": 0.0,
+      "revenue_total": 0.0,
+      "staff": 0.0,
+      "status": "operating",
+      "tax_paid_total": 0.0,
+      "taxes_total": 0.0,
+      "town": "Northfield County New Town 1",
+      "wages_total": 0.0,
+      "workforce": 0.0
+    },
+    "company_0100": {
+      "cash": 1349.1612976403153,
+      "kind": "construction",
+      "name": "Harrowfield Metal-to-Tools Works #2",
+      "profit_total": 3748.800000000001,
+      "revenue_total": 3748.800000000001,
+      "staff": 0.0,
+      "status": "operating",
+      "tax_paid_total": 787.2480000000002,
+      "taxes_total": 861.4305534246582,
+      "town": "Harrowfield",
+      "wages_total": 533.1004658803186,
+      "workforce": 12.0
+    },
+    "company_0101": {
+      "cash": 138.25885759594746,
+      "kind": "construction",
+      "name": "Harrowfield Lumber+Metal-to-Housing Material Works #2",
+      "profit_total": 589.6800000000001,
+      "revenue_total": 589.6800000000001,
+      "staff": 0.0,
+      "status": "operating",
+      "tax_paid_total": 123.8328,
+      "taxes_total": 185.20200328767115,
+      "town": "Harrowfield",
+      "wages_total": 441.6210002225107,
+      "workforce": 10.4
+    },
+    "company_0102": {
+      "cash": 109.83872750582623,
+      "kind": "distributor",
+      "name": "Harrowfield -to-Power Distribution Works #1",
+      "profit_total": 187.93027260075996,
+      "revenue_total": 242.80259163135747,
+      "staff": 0.0,
+      "status": "operating",
+      "tax_paid_total": 39.46535724615959,
+      "taxes_total": 39.46535724615959,
+      "town": "Harrowfield",
+      "wages_total": 0.0,
+      "workforce": 4.0
+    },
+    "company_0103": {
+      "cash": 5030.4934975971355,
+      "kind": "service",
+      "name": "Meals \u2014 Harrowfield \u2014 Meal Shortage",
+      "profit_total": 7945.448252752713,
+      "revenue_total": 8309.3598234153,
+      "staff": 0.0,
+      "status": "operating",
+      "tax_paid_total": 1668.5441330780698,
+      "taxes_total": 1696.0815960917687,
+      "town": "Harrowfield",
+      "wages_total": 363.91157066258734,
+      "workforce": 7.0
+    },
+    "company_0104": {
+      "cash": 329.5523439332991,
+      "kind": "utility_water",
+      "name": "Lakeside Water Utility",
+      "profit_total": 874.3360628006237,
+      "revenue_total": 1128.6000000000001,
+      "staff": 5.0,
+      "status": "operating",
+      "tax_paid_total": 183.61057318813099,
+      "taxes_total": 207.49510743470634,
+      "town": "Lakeside",
+      "wages_total": 169.2639371993761,
+      "workforce": 5.0
+    },
+    "company_0105": {
+      "cash": 237.3173553659176,
+      "kind": "utility_sewage",
+      "name": "Lakeside Sewage Utility",
+      "profit_total": 417.4960628006238,
+      "revenue_total": 671.7600000000001,
+      "staff": 5.0,
+      "status": "operating",
+      "tax_paid_total": 87.674173188131,
+      "taxes_total": 111.55870743470642,
+      "town": "Lakeside",
+      "wages_total": 169.2639371993761,
+      "workforce": 5.0
+    },
+    "company_0106": {
+      "cash": 108.48150415747087,
+      "kind": "utility_garbage",
+      "name": "Lakeside Garbage Utility",
+      "profit_total": 267.9160628006239,
+      "revenue_total": 522.18,
+      "staff": 5.0,
+      "status": "operating",
+      "tax_paid_total": 56.262373188131015,
+      "taxes_total": 80.14690743470645,
+      "town": "Lakeside",
+      "wages_total": 169.2639371993761,
+      "workforce": 5.0
+    },
+    "company_0108": {
+      "cash": 433.68969588871585,
+      "kind": "telecom",
+      "name": "Lakeside Telecom",
+      "profit_total": 861.7360628006237,
+      "revenue_total": 1116.0,
+      "staff": 5.0,
+      "status": "operating",
+      "tax_paid_total": 180.96457318813097,
+      "taxes_total": 204.84910743470633,
+      "town": "Lakeside",
+      "wages_total": 169.2639371993761,
+      "workforce": 5.0
+    },
+    "company_0109": {
+      "cash": 10183.319769430123,
+      "kind": "insurance",
+      "name": "Lakeside Insurance \u2014 construction_stall",
+      "profit_total": 0.0,
+      "revenue_total": 0.0,
+      "staff": 5.0,
+      "status": "operating",
+      "tax_paid_total": 0.0,
+      "taxes_total": 0.0,
+      "town": "Lakeside",
+      "wages_total": 169.2639371993761,
+      "workforce": 5.0
+    },
+    "company_0110": {
+      "cash": 91.04494235091059,
+      "kind": "media",
+      "name": "Lakeside Print News",
+      "profit_total": 514.6672054099247,
+      "revenue_total": 798.0,
+      "staff": 5.0,
+      "status": "operating",
+      "tax_paid_total": 108.08011313608418,
+      "taxes_total": 108.08011313608418,
+      "town": "Lakeside",
+      "wages_total": 0.0,
+      "workforce": 5.0
+    },
+    "company_0111": {
+      "cash": 38.266103252648115,
+      "kind": "generator",
+      "name": "Ironbridge Coal-to-Energy Works #3",
+      "profit_total": 204.6670322205671,
+      "revenue_total": 204.6670322205671,
+      "staff": 0.0,
+      "status": "operating",
+      "tax_paid_total": 42.980076766319094,
+      "taxes_total": 42.980076766319094,
+      "town": "Ironbridge",
+      "wages_total": 0.0,
+      "workforce": 12.0
+    },
+    "company_0112": {
+      "cash": 1204.9402159673255,
+      "kind": "construction",
+      "name": "Lakeside Metal-to-Tools Works #2",
+      "profit_total": 3971.1999999999994,
+      "revenue_total": 3971.1999999999994,
+      "staff": 0.0,
+      "status": "operating",
+      "tax_paid_total": 833.9519999999999,
+      "taxes_total": 910.3825095890419,
+      "town": "Lakeside",
+      "wages_total": 538.4103813806171,
+      "workforce": 13.600000000000001
+    },
+    "company_0113": {
+      "cash": 95.10078640004694,
+      "kind": "waste_hauling",
+      "name": "Ironbridge Waste Hauling",
+      "profit_total": 410.9943197948675,
+      "revenue_total": 510.00000000000006,
+      "staff": 3.0000000000000004,
+      "status": "operating",
+      "tax_paid_total": 86.30880715692217,
+      "taxes_total": 100.63952770486739,
+      "town": "Ironbridge",
+      "wages_total": 99.00568020513255,
+      "workforce": 3.0000000000000004
+    },
+    "company_0114": {
+      "cash": 54.29560880733495,
+      "kind": "waste_hauling",
+      "name": "Lakeside Waste Hauling",
+      "profit_total": 117.87663768037434,
+      "revenue_total": 219.435,
+      "staff": 3.0000000000000004,
+      "status": "operating",
+      "tax_paid_total": 25.37026605718935,
+      "taxes_total": 39.700986605134624,
+      "town": "Lakeside",
+      "wages_total": 101.55836231962569,
+      "workforce": 3.0000000000000004
+    },
+    "company_0115": {
+      "cash": -17.602861997822174,
+      "kind": "waste_hauling",
+      "name": "Harrowfield Waste Hauling",
+      "profit_total": 28.09179055598542,
+      "revenue_total": 131.98,
+      "staff": 3.0000000000000004,
+      "status": "distressed",
+      "tax_paid_total": 20.212882690793872,
+      "taxes_total": 32.01465255380759,
+      "town": "Harrowfield",
+      "wages_total": 103.88820944401458,
+      "workforce": 3.0000000000000004
+    },
+    "company_0116": {
+      "cash": 2997.5831952652675,
+      "kind": "service",
+      "name": "Professional Services \u2014 Ironbridge \u2014 Bookkeeping Shortage",
+      "profit_total": 6153.873880703195,
+      "revenue_total": 6330.696389314719,
+      "staff": 0.0,
+      "status": "operating",
+      "tax_paid_total": 1292.313514947671,
+      "taxes_total": 1308.3302026189042,
+      "town": "Ironbridge",
+      "wages_total": 176.82250861152488,
+      "workforce": 3.0
+    },
+    "company_0117": {
+      "cash": 8332.003770360681,
+      "kind": "service",
+      "name": "Personal Care \u2014 Harrowfield \u2014 Care Shortage",
+      "profit_total": 15263.051657127075,
+      "revenue_total": 15599.444590161804,
+      "staff": 0.0,
+      "status": "operating",
+      "tax_paid_total": 3205.2408479966857,
+      "taxes_total": 3070.272486661224,
+      "town": "Harrowfield",
+      "wages_total": 336.3929330347279,
+      "workforce": 7.0
+    },
+    "company_0118": {
+      "cash": 4942.9567831217155,
+      "kind": "service",
+      "name": "Entertainment \u2014 Harrowfield \u2014 Leisure Shortage",
+      "profit_total": 9912.500380978945,
+      "revenue_total": 10171.828666479942,
+      "staff": 0.0,
+      "status": "operating",
+      "tax_paid_total": 2081.625080005578,
+      "taxes_total": 2108.3195594576327,
+      "town": "Harrowfield",
+      "wages_total": 259.32828550099657,
+      "workforce": 5.0
+    },
+    "company_0119": {
+      "cash": 137.7406017088641,
+      "kind": "waste_hauling",
+      "name": "Ironbridge Waste Hauling",
+      "profit_total": 367.43115399653675,
+      "revenue_total": 460.83000000000004,
+      "staff": 3.0000000000000004,
+      "status": "operating",
+      "tax_paid_total": 77.16054233927271,
+      "taxes_total": 90.64827932557412,
+      "town": "Ironbridge",
+      "wages_total": 93.39884600346325,
+      "workforce": 3.0000000000000004
+    },
+    "company_0120": {
+      "cash": -34.86857581360227,
+      "kind": "waste_hauling",
+      "name": "Lakeside Waste Hauling",
+      "profit_total": -5.804512852874644,
+      "revenue_total": 90.00000000000001,
+      "staff": 3.0000000000000004,
+      "status": "distressed",
+      "tax_paid_total": 15.234227344289229,
+      "taxes_total": 23.6640629607276,
+      "town": "Lakeside",
+      "wages_total": 95.80451285287465,
+      "workforce": 3.0000000000000004
+    },
+    "company_0121": {
+      "cash": -46.11805362475628,
+      "kind": "waste_hauling",
+      "name": "Harrowfield Waste Hauling",
+      "profit_total": -20.107314503251445,
+      "revenue_total": 77.89199999999997,
+      "staff": 3.0000000000000004,
+      "status": "distressed",
+      "tax_paid_total": 12.606870628354127,
+      "taxes_total": 19.350739121504816,
+      "town": "Harrowfield",
+      "wages_total": 97.99931450325143,
+      "workforce": 3.0000000000000004
+    },
+    "company_0122": {
+      "cash": 393.37473430390594,
+      "kind": "construction",
+      "name": "Harrowfield Herbs-to-Medicine Works #1",
+      "profit_total": 1915.2000000000007,
+      "revenue_total": 1915.2000000000007,
+      "staff": 0.0,
+      "status": "operating",
+      "tax_paid_total": 402.1920000000001,
+      "taxes_total": 442.6552109589046,
+      "town": "Harrowfield",
+      "wages_total": 292.67765709402187,
+      "workforce": 8.0
+    },
+    "company_0123": {
+      "cash": 217.90600435063982,
+      "kind": "construction",
+      "name": "Harrowfield Herbs-to-Medicine Works #2",
+      "profit_total": 1150.8480000000004,
+      "revenue_total": 1150.8480000000004,
+      "staff": 0.0,
+      "status": "operating",
+      "tax_paid_total": 241.67808000000008,
+      "taxes_total": 265.9560065753426,
+      "town": "Harrowfield",
+      "wages_total": 175.6065942564131,
+      "workforce": 4.800000000000001
+    },
+    "company_0124": {
+      "cash": 7463.538725044813,
+      "kind": "service",
+      "name": "Health Services \u2014 Harrowfield \u2014 Clinic Shortage",
+      "profit_total": 15063.972445903848,
+      "revenue_total": 15333.480688724363,
+      "staff": 0.0,
+      "status": "operating",
+      "tax_paid_total": 3163.434213639808,
+      "taxes_total": 3193.7816218589896,
+      "town": "Harrowfield",
+      "wages_total": 269.5082428205169,
+      "workforce": 6.0
+    },
+    "company_0125": {
+      "cash": 1480.937937534777,
+      "kind": "service",
+      "name": "Meals \u2014 Ironbridge \u2014 Meal Shortage",
+      "profit_total": 6321.145770984138,
+      "revenue_total": 6736.449797974264,
+      "staff": 0.0,
+      "status": "operating",
+      "tax_paid_total": 1327.440611906669,
+      "taxes_total": 1361.1599543724226,
+      "town": "Ironbridge",
+      "wages_total": 415.30402699012586,
+      "workforce": 10.0
+    },
+    "company_0126": {
+      "cash": 570.7214990475595,
+      "kind": "service",
+      "name": "Repair Services \u2014 Harrowfield \u2014 Repair Shortage",
+      "profit_total": 3990.4071733329693,
+      "revenue_total": 4276.582082820152,
+      "staff": 0.0,
+      "status": "operating",
+      "tax_paid_total": 837.9855063999236,
+      "taxes_total": 868.3329146191012,
+      "town": "Harrowfield",
+      "wages_total": 286.1749094871831,
+      "workforce": 6.0
+    },
+    "company_0127": {
+      "cash": 331.7094481181642,
+      "kind": "construction",
+      "name": "Harrowfield Metal-to-Tools Works #3",
+      "profit_total": 3176.6880000000006,
+      "revenue_total": 3176.6880000000006,
+      "staff": 0.0,
+      "status": "operating",
+      "tax_paid_total": 667.1044800000001,
+      "taxes_total": 732.0704131506857,
+      "town": "Harrowfield",
+      "wages_total": 470.959882812866,
+      "workforce": 13.600000000000001
+    },
+    "company_0128": {
+      "cash": 155.06312216426934,
+      "kind": "construction",
+      "name": "Harrowfield Lumber+Metal-to-Housing Material Works #3",
+      "profit_total": 396.0319999999999,
+      "revenue_total": 396.0319999999999,
+      "staff": 0.0,
+      "status": "operating",
+      "tax_paid_total": 83.16671999999998,
+      "taxes_total": 132.84655123287664,
+      "town": "Harrowfield",
+      "wages_total": 360.1457927392505,
+      "workforce": 10.4
+    },
+    "company_0129": {
+      "cash": 98.83046584657829,
+      "kind": "construction",
+      "name": "Harrowfield Herbs-to-Medicine Works #3",
+      "profit_total": 1451.3919999999998,
+      "revenue_total": 1451.3919999999998,
+      "staff": 0.0,
+      "status": "operating",
+      "tax_paid_total": 304.79231999999996,
+      "taxes_total": 335.3645238356163,
+      "town": "Harrowfield",
+      "wages_total": 221.62818014723106,
+      "workforce": 6.4
+    },
+    "company_0130": {
+      "cash": 54.22004632173411,
+      "kind": "construction",
+      "name": "Harrowfield Lumber-to-Furniture Works #1",
+      "profit_total": 607.104,
+      "revenue_total": 607.104,
+      "staff": 0.0,
+      "status": "operating",
+      "tax_paid_total": 127.49184000000001,
+      "taxes_total": 150.42099287671235,
+      "town": "Harrowfield",
+      "wages_total": 166.22113511042332,
+      "workforce": 4.800000000000001
+    },
+    "company_0131": {
+      "cash": 156.3987531348338,
+      "kind": "construction",
+      "name": "Harrowfield Lumber-to-Furniture Works #2",
+      "profit_total": 1010.4800000000005,
+      "revenue_total": 1010.4800000000005,
+      "staff": 0.0,
+      "status": "operating",
+      "tax_paid_total": 212.2008000000001,
+      "taxes_total": 250.4160547945207,
+      "town": "Harrowfield",
+      "wages_total": 277.03522518403884,
+      "workforce": 8.0
+    },
+    "company_0132": {
+      "cash": 110.44262385102674,
+      "kind": "construction",
+      "name": "Harrowfield Lumber-to-Furniture Works #3",
+      "profit_total": 1006.4000000000003,
+      "revenue_total": 1006.4000000000003,
+      "staff": 0.0,
+      "status": "operating",
+      "tax_paid_total": 211.34400000000005,
+      "taxes_total": 249.55925479452065,
+      "town": "Harrowfield",
+      "wages_total": 277.03522518403884,
+      "workforce": 8.0
+    },
+    "company_0133": {
+      "cash": 9276.800057380231,
+      "kind": "service",
+      "name": "Personal Care \u2014 Lakeside \u2014 Care Shortage",
+      "profit_total": 20845.820671494712,
+      "revenue_total": 21284.868,
+      "staff": 0.0,
+      "status": "operating",
+      "tax_paid_total": 4377.622341013889,
+      "taxes_total": 4172.189218327551,
+      "town": "Lakeside",
+      "wages_total": 439.0473285052944,
+      "workforce": 11.0
+    },
+    "company_0134": {
+      "cash": 18.664199562376897,
+      "kind": "construction",
+      "name": "Lakeside Lumber+Metal-to-Housing Material Works #1",
+      "profit_total": 1005.696,
+      "revenue_total": 1005.696,
+      "staff": 0.0,
+      "status": "operating",
+      "tax_paid_total": 211.19616,
+      "taxes_total": 308.3078663013698,
+      "town": "Lakeside",
+      "wages_total": 689.7924925406974,
+      "workforce": 21.6
+    },
+    "company_0135": {
+      "cash": 0.0,
+      "kind": "construction",
+      "name": "Harrowfield Coal-to-Coal Works #1",
+      "profit_total": 0.0,
+      "revenue_total": 0.0,
+      "staff": 0.0,
+      "status": "operating",
+      "tax_paid_total": 0.0,
+      "taxes_total": 0.0,
+      "town": "Harrowfield",
+      "wages_total": 601.0624622866087,
+      "workforce": 18.400000000000002
+    },
+    "company_0136": {
+      "cash": 110.3892520266056,
+      "kind": "construction",
+      "name": "Harrowfield Fibre-to-Cloth Works #1",
+      "profit_total": 1977.5999999999995,
+      "revenue_total": 1977.5999999999995,
+      "staff": 0.0,
+      "status": "operating",
+      "tax_paid_total": 415.2959999999999,
+      "taxes_total": 469.24694794520536,
+      "town": "Harrowfield",
+      "wages_total": 391.99725801300553,
+      "workforce": 12.0
+    },
+    "company_0137": {
+      "cash": 166.3563052295235,
+      "kind": "construction",
+      "name": "Lakeside Herbs-to-Medicine Works #1",
+      "profit_total": 1361.9199999999996,
+      "revenue_total": 1361.9199999999996,
+      "staff": 0.0,
+      "status": "operating",
+      "tax_paid_total": 286.00319999999994,
+      "taxes_total": 314.77703890410936,
+      "town": "Lakeside",
+      "wages_total": 204.38296075279925,
+      "workforce": 6.4
+    },
+    "company_0138": {
+      "cash": 0.0,
+      "kind": "service",
+      "name": "Library \u2014 Harrowfield \u2014 Reading Shortage",
+      "profit_total": 0.0,
+      "revenue_total": 0.0,
+      "staff": 0.0,
+      "status": "operating",
+      "tax_paid_total": 0.0,
+      "taxes_total": 0.0,
+      "town": "Harrowfield",
+      "wages_total": 0.0,
+      "workforce": 5.0
+    },
+    "company_0139": {
+      "cash": 1508.7296968701912,
+      "kind": "service",
+      "name": "Meals \u2014 Harrowfield \u2014 Meal Shortage",
+      "profit_total": 8339.328823264374,
+      "revenue_total": 8634.660557105291,
+      "staff": 0.0,
+      "status": "operating",
+      "tax_paid_total": 1751.2590528855185,
+      "taxes_total": 1778.7965158992176,
+      "town": "Harrowfield",
+      "wages_total": 295.33173384091964,
+      "workforce": 7.0
+    },
+    "company_0141": {
+      "cash": 66.87327986192558,
+      "kind": "generator",
+      "name": "Ironbridge Coal-to-Energy Works #4",
+      "profit_total": 147.05478463534888,
+      "revenue_total": 147.05478463534888,
+      "staff": 0.0,
+      "status": "operating",
+      "tax_paid_total": 30.881504773423263,
+      "taxes_total": 30.881504773423263,
+      "town": "Ironbridge",
+      "wages_total": 0.0,
+      "workforce": 12.0
+    },
+    "company_0142": {
+      "cash": 27.01305575352502,
+      "kind": "construction",
+      "name": "Lakeside Lumber+Metal-to-Housing Material Works #2",
+      "profit_total": 939.5999999999999,
+      "revenue_total": 939.5999999999999,
+      "staff": 0.0,
+      "status": "operating",
+      "tax_paid_total": 197.31599999999997,
+      "taxes_total": 288.35822465753427,
+      "town": "Lakeside",
+      "wages_total": 648.0856627226925,
+      "workforce": 21.6
+    },
+    "company_0143": {
+      "cash": 809.9669064912559,
+      "kind": "construction",
+      "name": "Ironbridge Metal-to-Tools Works #4",
+      "profit_total": 2926.9500000000007,
+      "revenue_total": 2926.9500000000007,
+      "staff": 0.0,
+      "status": "operating",
+      "tax_paid_total": 614.6595000000001,
+      "taxes_total": 669.4534315068494,
+      "town": "Ironbridge",
+      "wages_total": 380.2706388520006,
+      "workforce": 13.0
+    },
+    "company_0144": {
+      "cash": 370.7622042403542,
+      "kind": "construction",
+      "name": "Lakeside Metal-to-Tools Works #3",
+      "profit_total": 2213.64,
+      "revenue_total": 2213.64,
+      "staff": 0.0,
+      "status": "operating",
+      "tax_paid_total": 464.86439999999993,
+      "taxes_total": 508.69954520547947,
+      "town": "Lakeside",
+      "wages_total": 312.04124501462974,
+      "workforce": 10.4
+    },
+    "company_0145": {
+      "cash": 8.931643835616432,
+      "kind": "construction",
+      "name": "Ironbridge Iron Ore-to-Iron Ore Works #3",
+      "profit_total": 126.00000000000004,
+      "revenue_total": 126.00000000000004,
+      "staff": 0.0,
+      "status": "operating",
+      "tax_paid_total": 26.460000000000008,
+      "taxes_total": 110.75835616438353,
+      "town": "Ironbridge",
+      "wages_total": 585.0317520800008,
+      "workforce": 20.0
+    },
+    "company_0146": {
+      "cash": 6418.4001111479165,
+      "kind": "service",
+      "name": "Health Services \u2014 Ironbridge \u2014 Clinic Shortage",
+      "profit_total": 13190.590738155843,
+      "revenue_total": 13562.358201799843,
+      "staff": 0.0,
+      "status": "operating",
+      "tax_paid_total": 2770.024055012727,
+      "taxes_total": 2810.206271451083,
+      "town": "Ironbridge",
+      "wages_total": 371.7674636440005,
+      "workforce": 11.0
+    },
+    "company_0147": {
+      "cash": 7272.989389202041,
+      "kind": "service",
+      "name": "Health Services \u2014 Lakeside \u2014 Clinic Shortage",
+      "profit_total": 11452.436431619462,
+      "revenue_total": 11772.472124420581,
+      "staff": 0.0,
+      "status": "operating",
+      "tax_paid_total": 2405.011650640087,
+      "taxes_total": 2442.9459109140603,
+      "town": "Lakeside",
+      "wages_total": 320.0356928011216,
+      "workforce": 9.0
+    },
+    "company_0148": {
+      "cash": 237.79678147585793,
+      "kind": "media",
+      "name": "Lakeside Broadcast News",
+      "profit_total": 116.41924568735791,
+      "revenue_total": 312.0,
+      "staff": 5.0,
+      "status": "operating",
+      "tax_paid_total": 24.44804159434516,
+      "taxes_total": 24.44804159434516,
+      "town": "Lakeside",
+      "wages_total": 0.0,
+      "workforce": 5.0
+    },
+    "company_0149": {
+      "cash": 1541.673798540409,
+      "kind": "construction",
+      "name": "Ironbridge Metal-to-Tools Works #5",
+      "profit_total": 3152.100000000001,
+      "revenue_total": 3152.100000000001,
+      "staff": 0.0,
+      "status": "operating",
+      "tax_paid_total": 661.9410000000001,
+      "taxes_total": 720.9498493150686,
+      "town": "Ironbridge",
+      "wages_total": 410.37651920581385,
+      "workforce": 15.0
+    },
+    "company_0150": {
+      "cash": 1835.591461705029,
+      "kind": "construction",
+      "name": "Ironbridge Metal-to-Tools Works #6",
+      "profit_total": 3152.100000000001,
+      "revenue_total": 3152.100000000001,
+      "staff": 0.0,
+      "status": "operating",
+      "tax_paid_total": 661.9410000000001,
+      "taxes_total": 720.9498493150686,
+      "town": "Ironbridge",
+      "wages_total": 410.37651920581385,
+      "workforce": 15.0
+    },
+    "company_0151": {
+      "cash": 0.0,
+      "kind": "construction",
+      "name": "Ironbridge Coal-to-Coal Works #3",
+      "profit_total": 0.0,
+      "revenue_total": 0.0,
+      "staff": 0.0,
+      "status": "operating",
+      "tax_paid_total": 0.0,
+      "taxes_total": 0.0,
+      "town": "Ironbridge",
+      "wages_total": 547.1686922744185,
+      "workforce": 20.0
+    },
+    "company_0152": {
+      "cash": 0.0,
+      "kind": "construction",
+      "name": "Lakeside Coal-to-Coal Works #1",
+      "profit_total": 0.0,
+      "revenue_total": 0.0,
+      "staff": 0.0,
+      "status": "operating",
+      "tax_paid_total": 0.0,
+      "taxes_total": 0.0,
+      "town": "Lakeside",
+      "wages_total": 448.99689016411514,
+      "workforce": 16.0
+    },
+    "company_0153": {
+      "cash": 145.183464421638,
+      "kind": "construction",
+      "name": "Harrowfield Grain-to-Food Works #1",
+      "profit_total": 997.9199999999997,
+      "revenue_total": 997.9199999999997,
+      "staff": 0.0,
+      "status": "operating",
+      "tax_paid_total": 209.56319999999994,
+      "taxes_total": 294.53594301369856,
+      "town": "Harrowfield",
+      "wages_total": 620.0078940559363,
+      "workforce": 21.6
+    },
+    "company_0154": {
+      "cash": 113.56550406412855,
+      "kind": "construction",
+      "name": "Lakeside Grain-to-Food Works #1",
+      "profit_total": 924.0,
+      "revenue_total": 924.0,
+      "staff": 0.0,
+      "status": "operating",
+      "tax_paid_total": 194.04,
+      "taxes_total": 272.7184657534249,
+      "town": "Lakeside",
+      "wages_total": 561.2461127051439,
+      "workforce": 20.0
+    },
+    "company_0155": {
+      "cash": 426.4840515068489,
+      "kind": "construction",
+      "name": "Harrowfield Grain-to-Food Works #2",
+      "profit_total": 852.6560000000001,
+      "revenue_total": 852.6560000000001,
+      "staff": 0.0,
+      "status": "operating",
+      "tax_paid_total": 179.05776,
+      "taxes_total": 251.44194849315065,
+      "town": "Harrowfield",
+      "wages_total": 528.1548727143161,
+      "workforce": 18.400000000000002
+    },
+    "company_0156": {
+      "cash": 1107.9598051501532,
+      "kind": "construction",
+      "name": "Harrowfield Fibre-to-Cloth Works #2",
+      "profit_total": 1964.928000000001,
+      "revenue_total": 1964.928000000001,
+      "staff": 0.0,
+      "status": "operating",
+      "tax_paid_total": 412.6348800000002,
+      "taxes_total": 466.1362367123291,
+      "town": "Harrowfield",
+      "wages_total": 390.37534070188576,
+      "workforce": 13.600000000000001
+    },
+    "company_0157": {
+      "cash": 434.6179383561644,
+      "kind": "construction",
+      "name": "Ironbridge Lumber+Metal-to-Housing Material Works #4",
+      "profit_total": 876.0699999999999,
+      "revenue_total": 876.0699999999999,
+      "staff": 0.0,
+      "status": "operating",
+      "tax_paid_total": 183.97469999999998,
+      "taxes_total": 267.99206164383565,
+      "town": "Ironbridge",
+      "wages_total": 585.6034613405574,
+      "workforce": 23.0
+    },
+    "company_0158": {
+      "cash": 359.0211561643838,
+      "kind": "construction",
+      "name": "Ironbridge Lumber+Metal-to-Housing Material Works #5",
+      "profit_total": 873.0799999999997,
+      "revenue_total": 873.0799999999997,
+      "staff": 0.0,
+      "status": "operating",
+      "tax_paid_total": 183.34679999999992,
+      "taxes_total": 267.36416164383564,
+      "town": "Ironbridge",
+      "wages_total": 585.6034613405574,
+      "workforce": 23.0
+    },
+    "company_0159": {
+      "cash": 429.89373835616476,
+      "kind": "construction",
+      "name": "Ironbridge Lumber+Metal-to-Housing Material Works #6",
+      "profit_total": 870.0900000000004,
+      "revenue_total": 870.0900000000004,
+      "staff": 0.0,
+      "status": "operating",
+      "tax_paid_total": 182.71890000000008,
+      "taxes_total": 266.73626164383575,
+      "town": "Ironbridge",
+      "wages_total": 585.6034613405574,
+      "workforce": 23.0
+    },
+    "company_0160": {
+      "cash": 353.67841863013683,
+      "kind": "construction",
+      "name": "Lakeside Lumber+Metal-to-Housing Material Works #3",
+      "profit_total": 699.192,
+      "revenue_total": 699.192,
+      "staff": 0.0,
+      "status": "operating",
+      "tax_paid_total": 146.83032,
+      "taxes_total": 225.733581369863,
+      "town": "Lakeside",
+      "wages_total": 564.1088586306138,
+      "workforce": 21.6
+    },
+    "company_0161": {
+      "cash": 406.9034246575336,
+      "kind": "construction",
+      "name": "Lakeside Timber-to-Lumber Works #5",
+      "profit_total": 800.8000000000002,
+      "revenue_total": 800.8000000000002,
+      "staff": 0.0,
+      "status": "operating",
+      "tax_paid_total": 168.16800000000003,
+      "taxes_total": 241.22657534246596,
+      "town": "Lakeside",
+      "wages_total": 522.3230172505683,
+      "workforce": 20.0
+    },
+    "company_0162": {
+      "cash": 1226.5641782549462,
+      "kind": "construction",
+      "name": "Lakeside Metal-to-Tools Works #4",
+      "profit_total": 2196.48,
+      "revenue_total": 2196.48,
+      "staff": 0.0,
+      "status": "operating",
+      "tax_paid_total": 461.26079999999996,
+      "taxes_total": 505.09594520547944,
+      "town": "Lakeside",
+      "wages_total": 313.393810350341,
+      "workforce": 12.0
+    },
+    "company_0163": {
+      "cash": 0.0,
+      "kind": "construction",
+      "name": "Ironbridge Timber-to-Timber Works #3",
+      "profit_total": 0.0,
+      "revenue_total": 0.0,
+      "staff": 0.0,
+      "status": "operating",
+      "tax_paid_total": 0.0,
+      "taxes_total": 0.0,
+      "town": "Ironbridge",
+      "wages_total": 509.22040116570207,
+      "workforce": 20.0
+    },
+    "company_0164": {
+      "cash": 896.4583615013712,
+      "kind": "construction",
+      "name": "Ironbridge Herbs-to-Medicine Works #1",
+      "profit_total": 1690.0,
+      "revenue_total": 1690.0,
+      "staff": 0.0,
+      "status": "operating",
+      "tax_paid_total": 354.9,
+      "taxes_total": 392.8904591780822,
+      "town": "Ironbridge",
+      "wages_total": 264.79460860616507,
+      "workforce": 10.4
+    },
+    "company_0165": {
+      "cash": 872.3304880159433,
+      "kind": "construction",
+      "name": "Lakeside Fibre-to-Cloth Works #1",
+      "profit_total": 1821.0399999999997,
+      "revenue_total": 1821.0399999999997,
+      "staff": 0.0,
+      "status": "operating",
+      "tax_paid_total": 382.4183999999999,
+      "taxes_total": 432.0982312328767,
+      "town": "Lakeside",
+      "wages_total": 355.17965173038647,
+      "workforce": 13.600000000000001
+    },
+    "company_0166": {
+      "cash": 486.41866191780775,
+      "kind": "construction",
+      "name": "Lakeside Herbs-to-Medicine Works #2",
+      "profit_total": 831.1680000000003,
+      "revenue_total": 831.1680000000003,
+      "staff": 0.0,
+      "status": "operating",
+      "tax_paid_total": 174.54528000000008,
+      "taxes_total": 192.07933808219187,
+      "town": "Lakeside",
+      "wages_total": 125.3575241401364,
+      "workforce": 4.800000000000001
+    },
+    "company_0167": {
+      "cash": 415.22955068493144,
+      "kind": "construction",
+      "name": "Harrowfield Grain-to-Food Works #3",
+      "profit_total": 796.5360000000002,
+      "revenue_total": 796.5360000000002,
+      "staff": 0.0,
+      "status": "operating",
+      "tax_paid_total": 167.27256000000003,
+      "taxes_total": 234.48644931506848,
+      "town": "Harrowfield",
+      "wages_total": 491.52552825758653,
+      "workforce": 18.400000000000002
+    },
+    "company_0168": {
+      "cash": 1041.8335011506842,
+      "kind": "construction",
+      "name": "Harrowfield Fibre-to-Cloth Works #3",
+      "profit_total": 1828.1120000000003,
+      "revenue_total": 1828.1120000000003,
+      "staff": 0.0,
+      "status": "operating",
+      "tax_paid_total": 383.90352000000007,
+      "taxes_total": 433.5833512328769,
+      "town": "Harrowfield",
+      "wages_total": 363.30147740778136,
+      "workforce": 13.600000000000001
+    },
+    "company_0169": {
+      "cash": 635.7494063416837,
+      "kind": "construction",
+      "name": "Lakeside Herbs-to-Medicine Works #3",
+      "profit_total": 1387.3600000000001,
+      "revenue_total": 1387.3600000000001,
+      "staff": 0.0,
+      "status": "operating",
+      "tax_paid_total": 291.3456,
+      "taxes_total": 320.56903013698644,
+      "town": "Lakeside",
+      "wages_total": 208.92920690022734,
+      "workforce": 8.0
+    },
+    "company_0171": {
+      "cash": 69.4305241174049,
+      "kind": "generator",
+      "name": "Ironbridge Coal-to-Energy Works #5",
+      "profit_total": 122.22851154101885,
+      "revenue_total": 122.22851154101885,
+      "staff": 0.0,
+      "status": "operating",
+      "tax_paid_total": 25.66798742361396,
+      "taxes_total": 25.66798742361396,
+      "town": "Ironbridge",
+      "wages_total": 0.0,
+      "workforce": 12.0
+    },
+    "company_0172": {
+      "cash": 1420.5478659506846,
+      "kind": "construction",
+      "name": "Harrowfield Metal-to-Tools Works #4",
+      "profit_total": 2229.3120000000004,
+      "revenue_total": 2229.3120000000004,
+      "staff": 0.0,
+      "status": "operating",
+      "tax_paid_total": 468.1555200000001,
+      "taxes_total": 514.013825753425,
+      "town": "Harrowfield",
+      "wages_total": 336.22288599866124,
+      "workforce": 13.600000000000001
+    },
+    "company_0173": {
+      "cash": 986.8321797904923,
+      "kind": "construction",
+      "name": "Lakeside Metal-to-Tools Works #5",
+      "profit_total": 1759.6800000000005,
+      "revenue_total": 1759.6800000000005,
+      "staff": 0.0,
+      "status": "operating",
+      "tax_paid_total": 369.5328000000001,
+      "taxes_total": 404.60091616438376,
+      "town": "Lakeside",
+      "wages_total": 251.36506396957418,
+      "workforce": 10.4
+    },
+    "company_0174": {
+      "cash": 180.89884383561665,
+      "kind": "construction",
+      "name": "Harrowfield Timber-to-Lumber Works #6",
+      "profit_total": 328.22399999999993,
+      "revenue_total": 328.22399999999993,
+      "staff": 0.0,
+      "status": "operating",
+      "tax_paid_total": 68.92703999999998,
+      "taxes_total": 103.99515616438354,
+      "town": "Harrowfield",
+      "wages_total": 257.11161870485864,
+      "workforce": 10.4
+    },
+    "company_0175": {
+      "cash": 4.1198334246575365,
+      "kind": "construction",
+      "name": "Ironbridge Iron Ore-to-Iron Ore Works #4",
+      "profit_total": 119.23200000000004,
+      "revenue_total": 119.23200000000004,
+      "staff": 0.0,
+      "status": "operating",
+      "tax_paid_total": 25.03872000000001,
+      "taxes_total": 97.87249972602741,
+      "town": "Ironbridge",
+      "wages_total": 508.9695012710973,
+      "workforce": 21.6
+    },
+    "company_0176": {
+      "cash": 409.87131506849244,
+      "kind": "construction",
+      "name": "Ironbridge Grain-to-Food Works #1",
+      "profit_total": 792.0,
+      "revenue_total": 792.0,
+      "staff": 0.0,
+      "status": "operating",
+      "tax_paid_total": 166.32,
+      "taxes_total": 233.75868493150702,
+      "town": "Ironbridge",
+      "wages_total": 471.2680567324975,
+      "workforce": 20.0
+    },
+    "company_0177": {
+      "cash": 706.7683681369863,
+      "kind": "construction",
+      "name": "Ironbridge Fibre-to-Cloth Works #1",
+      "profit_total": 1285.44,
+      "revenue_total": 1285.44,
+      "staff": 0.0,
+      "status": "operating",
+      "tax_paid_total": 269.9424,
+      "taxes_total": 305.0105161643836,
+      "town": "Ironbridge",
+      "wages_total": 245.05938950089865,
+      "workforce": 10.4
+    },
+    "company_0178": {
+      "cash": 423.95731506849273,
+      "kind": "construction",
+      "name": "Lakeside Grain-to-Food Works #2",
+      "profit_total": 794.4000000000002,
+      "revenue_total": 794.4000000000002,
+      "staff": 0.0,
+      "status": "operating",
+      "tax_paid_total": 166.82400000000004,
+      "taxes_total": 234.262684931507,
+      "town": "Lakeside",
+      "wages_total": 483.3943537876427,
+      "workforce": 20.0
+    },
+    "company_0179": {
+      "cash": 244.22127561643828,
+      "kind": "construction",
+      "name": "Lakeside Lumber-to-Furniture Works #1",
+      "profit_total": 382.4640000000001,
+      "revenue_total": 382.4640000000001,
+      "staff": 0.0,
+      "status": "operating",
+      "tax_paid_total": 80.31744000000002,
+      "taxes_total": 96.50272438356166,
+      "town": "Lakeside",
+      "wages_total": 116.01464490903425,
+      "workforce": 4.800000000000001
+    },
+    "company_0180": {
+      "cash": 357.02372602739706,
+      "kind": "construction",
+      "name": "Lakeside Lumber-to-Furniture Works #2",
+      "profit_total": 636.48,
+      "revenue_total": 636.48,
+      "staff": 0.0,
+      "status": "operating",
+      "tax_paid_total": 133.6608,
+      "taxes_total": 160.63627397260277,
+      "town": "Lakeside",
+      "wages_total": 193.35774151505706,
+      "workforce": 8.0
+    },
+    "company_0182": {
+      "cash": 595.2371030621321,
+      "kind": "real_estate_broker",
+      "name": "Ironbridge Realty",
+      "profit_total": 19.123108435421972,
+      "revenue_total": 58.6149,
+      "staff": 2.0,
+      "status": "operating",
+      "tax_paid_total": 4.015852771438614,
+      "taxes_total": 4.015852771438614,
+      "town": "Ironbridge",
+      "wages_total": 39.49179156457803,
+      "workforce": 2.0
+    },
+    "company_0183": {
+      "cash": 172.3706268493152,
+      "kind": "construction",
+      "name": "Harrowfield Timber-to-Lumber Works #7",
+      "profit_total": 303.15999999999997,
+      "revenue_total": 303.15999999999997,
+      "staff": 0.0,
+      "status": "operating",
+      "tax_paid_total": 63.66359999999999,
+      "taxes_total": 95.8093731506849,
+      "town": "Harrowfield",
+      "wages_total": 236.3101157585952,
+      "workforce": 10.4
+    },
+    "company_0184": {
+      "cash": 713.974125260274,
+      "kind": "construction",
+      "name": "Lakeside Fibre-to-Cloth Works #2",
+      "profit_total": 1180.608,
+      "revenue_total": 1180.608,
+      "staff": 0.0,
+      "status": "operating",
+      "tax_paid_total": 247.92767999999998,
+      "taxes_total": 280.0734531506849,
+      "town": "Lakeside",
+      "wages_total": 231.03067902189593,
+      "workforce": 10.4
+    },
+    "company_0185": {
+      "cash": 698.7018601643832,
+      "kind": "construction",
+      "name": "Lakeside Fibre-to-Cloth Works #3",
+      "profit_total": 1182.8960000000004,
+      "revenue_total": 1182.8960000000004,
+      "staff": 0.0,
+      "status": "operating",
+      "tax_paid_total": 248.40816000000007,
+      "taxes_total": 280.553933150685,
+      "town": "Lakeside",
+      "wages_total": 231.03067902189593,
+      "workforce": 10.4
+    },
+    "company_0186": {
+      "cash": 415.50556931506827,
+      "kind": "construction",
+      "name": "Harrowfield Herbs-to-Medicine Works #4",
+      "profit_total": 677.9520000000002,
+      "revenue_total": 677.9520000000002,
+      "staff": 0.0,
+      "status": "operating",
+      "tax_paid_total": 142.36992000000004,
+      "taxes_total": 157.20643068493155,
+      "town": "Harrowfield",
+      "wages_total": 109.06620727319779,
+      "workforce": 4.800000000000001
+    },
+    "company_0188": {
+      "cash": 412.8471986262964,
+      "kind": "construction",
+      "name": "Ironbridge Timber-to-Lumber Works #4",
+      "profit_total": 982.5,
+      "revenue_total": 982.5,
+      "staff": 0.0,
+      "status": "operating",
+      "tax_paid_total": 206.325,
+      "taxes_total": 276.57363013698637,
+      "town": "Ironbridge",
+      "wages_total": 493.64739455722537,
+      "workforce": 25.0
+    },
+    "company_0189": {
+      "cash": 526.3761712876718,
+      "kind": "construction",
+      "name": "Ironbridge Timber-to-Lumber Works #5",
+      "profit_total": 1066.5,
+      "revenue_total": 1066.5,
+      "staff": 0.0,
+      "status": "operating",
+      "tax_paid_total": 223.965,
+      "taxes_total": 299.8335205479452,
+      "town": "Ironbridge",
+      "wages_total": 533.1391861218034,
+      "workforce": 27.0
+    },
+    "company_0190": {
+      "cash": 454.040045687756,
+      "kind": "construction",
+      "name": "Ironbridge Timber-to-Lumber Works #6",
+      "profit_total": 1063.8,
+      "revenue_total": 1063.8,
+      "staff": 0.0,
+      "status": "operating",
+      "tax_paid_total": 223.398,
+      "taxes_total": 299.2665205479452,
+      "town": "Ironbridge",
+      "wages_total": 533.1391861218034,
+      "workforce": 27.0
+    },
+    "company_0191": {
+      "cash": 413.0910630136988,
+      "kind": "construction",
+      "name": "Harrowfield Metal-to-Tools Works #5",
+      "profit_total": 654.7199999999999,
+      "revenue_total": 654.7199999999999,
+      "staff": 0.0,
+      "status": "operating",
+      "tax_paid_total": 137.49119999999996,
+      "taxes_total": 150.97893698630136,
+      "town": "Harrowfield",
+      "wages_total": 99.4380933302624,
+      "workforce": 4.800000000000001
+    },
+    "company_0192": {
+      "cash": 0.0,
+      "kind": "construction",
+      "name": "Ironbridge Coal-to-Coal Works #4",
+      "profit_total": 0.0,
+      "revenue_total": 0.0,
+      "staff": 0.0,
+      "status": "operating",
+      "tax_paid_total": 0.0,
+      "taxes_total": 0.0,
+      "town": "Ironbridge",
+      "wages_total": 426.5113488974427,
+      "workforce": 21.6
+    },
+    "company_0193": {
+      "cash": 0.0,
+      "kind": "construction",
+      "name": "Ironbridge Timber-to-Timber Works #4",
+      "profit_total": 0.0,
+      "revenue_total": 0.0,
+      "staff": 0.0,
+      "status": "operating",
+      "tax_paid_total": 0.0,
+      "taxes_total": 0.0,
+      "town": "Ironbridge",
+      "wages_total": 426.5113488974427,
+      "workforce": 21.6
+    },
+    "company_0194": {
+      "cash": 10.953183561643833,
+      "kind": "construction",
+      "name": "Ironbridge Iron Ore-to-Iron Ore Works #5",
+      "profit_total": 97.2,
+      "revenue_total": 97.2,
+      "staff": 0.0,
+      "status": "operating",
+      "tax_paid_total": 20.412,
+      "taxes_total": 81.10681643835618,
+      "town": "Ironbridge",
+      "wages_total": 426.5113488974427,
+      "workforce": 21.6
+    },
+    "company_0195": {
+      "cash": 0.0,
+      "kind": "construction",
+      "name": "Ironbridge Coal-to-Coal Works #5",
+      "profit_total": 0.0,
+      "revenue_total": 0.0,
+      "staff": 0.0,
+      "status": "operating",
+      "tax_paid_total": 0.0,
+      "taxes_total": 0.0,
+      "town": "Ironbridge",
+      "wages_total": 426.5113488974427,
+      "workforce": 21.6
+    },
+    "company_0196": {
+      "cash": 1390.550098136985,
+      "kind": "construction",
+      "name": "Ironbridge Herbs-to-Medicine Works #2",
+      "profit_total": 2128.3999999999996,
+      "revenue_total": 2128.3999999999996,
+      "staff": 0.0,
+      "status": "operating",
+      "tax_paid_total": 446.9639999999999,
+      "taxes_total": 494.7330684931504,
+      "town": "Ironbridge",
+      "wages_total": 335.6802282989132,
+      "workforce": 17.0
+    },
+    "company_0197": {
+      "cash": 1041.8112808219173,
+      "kind": "construction",
+      "name": "Ironbridge Fibre-to-Cloth Works #2",
+      "profit_total": 1547.9999999999998,
+      "revenue_total": 1547.9999999999998,
+      "staff": 0.0,
+      "status": "operating",
+      "tax_paid_total": 325.0799999999999,
+      "taxes_total": 367.2291780821917,
+      "town": "Ironbridge",
+      "wages_total": 296.1884367343352,
+      "workforce": 15.0
+    },
+    "company_0198": {
+      "cash": 314.3894082191782,
+      "kind": "construction",
+      "name": "Ironbridge Grain-to-Food Works #3",
+      "profit_total": 614.5600000000001,
+      "revenue_total": 614.5600000000001,
+      "staff": 0.0,
+      "status": "operating",
+      "tax_paid_total": 129.0576,
+      "taxes_total": 180.76059178082187,
+      "town": "Ironbridge",
+      "wages_total": 363.32448239411787,
+      "workforce": 18.400000000000002
+    },
+    "company_0199": {
+      "cash": 975.9664153424656,
+      "kind": "construction",
+      "name": "Ironbridge Herbs-to-Medicine Works #3",
+      "profit_total": 1630.1999999999998,
+      "revenue_total": 1630.1999999999998,
+      "staff": 0.0,
+      "status": "operating",
+      "tax_paid_total": 342.3419999999999,
+      "taxes_total": 378.87128767123284,
+      "town": "Ironbridge",
+      "wages_total": 256.6966451697572,
+      "workforce": 13.0
+    },
+    "company_0200": {
+      "cash": 944.0627808219173,
+      "kind": "construction",
+      "name": "Ironbridge Fibre-to-Cloth Works #3",
+      "profit_total": 1550.9999999999998,
+      "revenue_total": 1550.9999999999998,
+      "staff": 0.0,
+      "status": "operating",
+      "tax_paid_total": 325.7099999999999,
+      "taxes_total": 367.8591780821917,
+      "town": "Ironbridge",
+      "wages_total": 296.1884367343352,
+      "workforce": 15.0
+    },
+    "company_0201": {
+      "cash": 217.27260821917807,
+      "kind": "construction",
+      "name": "Ironbridge Coal-to-Fuel Works #1",
+      "profit_total": 452.64000000000004,
+      "revenue_total": 452.64000000000004,
+      "staff": 0.0,
+      "status": "operating",
+      "tax_paid_total": 95.0544,
+      "taxes_total": 146.75739178082188,
+      "town": "Ironbridge",
+      "wages_total": 363.32448239411787,
+      "workforce": 18.400000000000002
+    },
+    "company_0202": {
+      "cash": 392.6979397260276,
+      "kind": "construction",
+      "name": "Ironbridge Lumber-to-Furniture Works #1",
+      "profit_total": 848.6400000000002,
+      "revenue_total": 848.6400000000002,
+      "staff": 0.0,
+      "status": "operating",
+      "tax_paid_total": 178.21440000000004,
+      "taxes_total": 216.42965479452056,
+      "town": "Ironbridge",
+      "wages_total": 268.5441826391306,
+      "workforce": 13.600000000000001
+    },
+    "company_0203": {
+      "cash": 489.8683506849316,
+      "kind": "construction",
+      "name": "Ironbridge Lumber-to-Furniture Works #2",
+      "profit_total": 847.2800000000002,
+      "revenue_total": 847.2800000000002,
+      "staff": 0.0,
+      "status": "operating",
+      "tax_paid_total": 177.92880000000002,
+      "taxes_total": 216.1440547945205,
+      "town": "Ironbridge",
+      "wages_total": 268.5441826391306,
+      "workforce": 13.600000000000001
+    },
+    "company_0204": {
+      "cash": 300.6303506849317,
+      "kind": "construction",
+      "name": "Lakeside Lumber-to-Furniture Works #3",
+      "profit_total": 473.6000000000001,
+      "revenue_total": 473.6000000000001,
+      "staff": 0.0,
+      "status": "operating",
+      "tax_paid_total": 99.45600000000002,
+      "taxes_total": 117.43964931506855,
+      "town": "Lakeside",
+      "wages_total": 129.62401132175358,
+      "workforce": 6.4
+    },
+    "company_0205": {
+      "cash": 522.4410756164384,
+      "kind": "construction",
+      "name": "Harrowfield Herbs-to-Medicine Works #5",
+      "profit_total": 821.7600000000001,
+      "revenue_total": 821.7600000000001,
+      "staff": 0.0,
+      "status": "operating",
+      "tax_paid_total": 172.5696,
+      "taxes_total": 190.55324931506846,
+      "town": "Harrowfield",
+      "wages_total": 132.58412444034985,
+      "workforce": 6.4
+    },
+    "company_0206": {
+      "cash": 4006.7999875548567,
+      "kind": "service",
+      "name": "Meals \u2014 Ironbridge \u2014 Meal Shortage",
+      "profit_total": 6069.567332723994,
+      "revenue_total": 6333.6929572135505,
+      "staff": 0.0,
+      "status": "operating",
+      "tax_paid_total": 1274.6091398720387,
+      "taxes_total": 1302.7085919268332,
+      "town": "Ironbridge",
+      "wages_total": 264.1256244895567,
+      "workforce": 10.0
+    },
+    "company_0208": {
+      "cash": 51.23617867657925,
+      "kind": "generator",
+      "name": "Harrowfield -to-Energy Works #1",
+      "profit_total": 79.65339072984713,
+      "revenue_total": 79.65339072984713,
+      "staff": 0.0,
+      "status": "operating",
+      "tax_paid_total": 16.7272120532679,
+      "taxes_total": 16.7272120532679,
+      "town": "Harrowfield",
+      "wages_total": 0.0,
+      "workforce": 12.0
+    },
+    "company_0209": {
+      "cash": 60.593381684521106,
+      "kind": "generator",
+      "name": "Ironbridge Coal-to-Energy Works #6",
+      "profit_total": 90.52326795508998,
+      "revenue_total": 90.52326795508998,
+      "staff": 0.0,
+      "status": "operating",
+      "tax_paid_total": 19.009886270568895,
+      "taxes_total": 19.009886270568895,
+      "town": "Ironbridge",
+      "wages_total": 0.0,
+      "workforce": 12.0
+    },
+    "company_0210": {
+      "cash": 376.33713424657543,
+      "kind": "construction",
+      "name": "Lakeside Timber-to-Lumber Works #6",
+      "profit_total": 641.6999999999999,
+      "revenue_total": 641.6999999999999,
+      "staff": 0.0,
+      "status": "operating",
+      "tax_paid_total": 134.75699999999998,
+      "taxes_total": 192.92286575342467,
+      "town": "Lakeside",
+      "wages_total": 420.5528966513258,
+      "workforce": 23.0
+    },
+    "company_0211": {
+      "cash": 131.17059178082184,
+      "kind": "construction",
+      "name": "Harrowfield Lumber+Metal-to-Housing Material Works #4",
+      "profit_total": 232.20000000000005,
+      "revenue_total": 232.20000000000005,
+      "staff": 0.0,
+      "status": "operating",
+      "tax_paid_total": 48.76200000000001,
+      "taxes_total": 79.10940821917809,
+      "town": "Harrowfield",
+      "wages_total": 224.42435223105593,
+      "workforce": 12.0
+    },
+    "company_0212": {
+      "cash": 1406.4141385330947,
+      "kind": "construction",
+      "name": "Ironbridge Metal-to-Tools Works #7",
+      "profit_total": 2279.7,
+      "revenue_total": 2279.7,
+      "staff": 0.0,
+      "status": "operating",
+      "tax_paid_total": 478.73699999999997,
+      "taxes_total": 521.7291616438355,
+      "town": "Ironbridge",
+      "wages_total": 303.05384044397704,
+      "workforce": 17.0
+    },
+    "company_0213": {
+      "cash": 0.0,
+      "kind": "construction",
+      "name": "Ironbridge Timber-to-Timber Works #5",
+      "profit_total": 0.0,
+      "revenue_total": 0.0,
+      "staff": 0.0,
+      "status": "operating",
+      "tax_paid_total": 0.0,
+      "taxes_total": 0.0,
+      "town": "Ironbridge",
+      "wages_total": 385.056644328818,
+      "workforce": 21.6
+    },
+    "company_0214": {
+      "cash": 0.0,
+      "kind": "construction",
+      "name": "Lakeside Coal-to-Coal Works #2",
+      "profit_total": 0.0,
+      "revenue_total": 0.0,
+      "staff": 0.0,
+      "status": "operating",
+      "tax_paid_total": 0.0,
+      "taxes_total": 0.0,
+      "town": "Lakeside",
+      "wages_total": 292.5585368009223,
+      "workforce": 16.0
+    },
+    "company_0215": {
+      "cash": 43.07363835616439,
+      "kind": "construction",
+      "name": "Lakeside Grain-to-Food Works #3",
+      "profit_total": 647.3520000000001,
+      "revenue_total": 647.3520000000001,
+      "staff": 0.0,
+      "status": "operating",
+      "tax_paid_total": 135.94392000000002,
+      "taxes_total": 190.56925479452056,
+      "town": "Lakeside",
+      "wages_total": 394.95402468124513,
+      "workforce": 21.6
+    },
+    "company_0216": {
+      "cash": 216.90298630136994,
+      "kind": "construction",
+      "name": "Ironbridge Coal-to-Fuel Works #2",
+      "profit_total": 442.79999999999995,
+      "revenue_total": 442.79999999999995,
+      "staff": 0.0,
+      "status": "operating",
+      "tax_paid_total": 92.98799999999999,
+      "taxes_total": 143.56701369863012,
+      "town": "Ironbridge",
+      "wages_total": 356.5339299340907,
+      "workforce": 20.0
+    },
+    "company_0217": {
+      "cash": 486.9384116164382,
+      "kind": "construction",
+      "name": "Ironbridge Lumber-to-Furniture Works #3",
+      "profit_total": 810.2880000000002,
+      "revenue_total": 810.2880000000002,
+      "staff": 0.0,
+      "status": "operating",
+      "tax_paid_total": 170.16048000000004,
+      "taxes_total": 204.5542093150685,
+      "town": "Ironbridge",
+      "wages_total": 242.4430723551817,
+      "workforce": 13.600000000000001
+    },
+    "company_0218": {
+      "cash": 200.85962739726057,
+      "kind": "construction",
+      "name": "Ironbridge Coal-to-Fuel Works #3",
+      "profit_total": 402.408,
+      "revenue_total": 402.408,
+      "staff": 0.0,
+      "status": "operating",
+      "tax_paid_total": 84.50568,
+      "taxes_total": 131.03837260273966,
+      "town": "Ironbridge",
+      "wages_total": 328.01121553936343,
+      "workforce": 18.400000000000002
+    },
+    "company_0219": {
+      "cash": 4227.477084267184,
+      "kind": "service",
+      "name": "Meals \u2014 Lakeside \u2014 Meal Shortage",
+      "profit_total": 6760.894689432757,
+      "revenue_total": 7010.4104416,
+      "staff": 0.0,
+      "status": "operating",
+      "tax_paid_total": 1419.787884780879,
+      "taxes_total": 1445.0773916301944,
+      "town": "Lakeside",
+      "wages_total": 249.5157521672429,
+      "workforce": 10.0
+    },
+    "company_0221": {
+      "cash": 1089.8834407293027,
+      "kind": "construction",
+      "name": "Ironbridge Metal-to-Tools Works #8",
+      "profit_total": 1788.0,
+      "revenue_total": 1788.0,
+      "staff": 0.0,
+      "status": "operating",
+      "tax_paid_total": 375.47999999999996,
+      "taxes_total": 409.19934246575343,
+      "town": "Ironbridge",
+      "wages_total": 238.4909150561375,
+      "workforce": 15.0
+    },
+    "company_0222": {
+      "cash": 313.5388668493149,
+      "kind": "construction",
+      "name": "Ironbridge Grain-to-Food Works #2",
+      "profit_total": 571.968,
+      "revenue_total": 571.968,
+      "staff": 0.0,
+      "status": "operating",
+      "tax_paid_total": 120.11327999999999,
+      "taxes_total": 168.66913315068493,
+      "town": "Ironbridge",
+      "wages_total": 343.4269176808381,
+      "workforce": 21.6
+    },
+    "company_0225": {
+      "cash": 87.05927890410959,
+      "kind": "construction",
+      "name": "Harrowfield Lumber+Metal-to-Housing Material Works #5",
+      "profit_total": 155.79200000000003,
+      "revenue_total": 155.79200000000003,
+      "staff": 0.0,
+      "status": "operating",
+      "tax_paid_total": 32.71632,
+      "taxes_total": 53.17272109589044,
+      "town": "Harrowfield",
+      "wages_total": 152.26860337341228,
+      "workforce": 10.4
+    },
+    "company_0226": {
+      "cash": 167.6550753424658,
+      "kind": "construction",
+      "name": "Harrowfield Timber-to-Lumber Works #8",
+      "profit_total": 274.05,
+      "revenue_total": 274.05,
+      "staff": 0.0,
+      "status": "operating",
+      "tax_paid_total": 57.5505,
+      "taxes_total": 87.05492465753424,
+      "town": "Harrowfield",
+      "wages_total": 219.61817794242157,
+      "workforce": 15.0
+    },
+    "company_0227": {
+      "cash": 0.0,
+      "kind": "construction",
+      "name": "Ironbridge Iron Ore-to-Iron Ore Works #6",
+      "profit_total": 0.0,
+      "revenue_total": 0.0,
+      "staff": 0.0,
+      "status": "operating",
+      "tax_paid_total": 0.0,
+      "taxes_total": 0.0,
+      "town": "Ironbridge",
+      "wages_total": 256.7722591017457,
+      "workforce": 18.400000000000002
+    },
+    "company_0228": {
+      "cash": 499.4902150904781,
+      "kind": "distributor",
+      "name": "Lakeside -to-Power Distribution Works #1",
+      "profit_total": -49.23296590462894,
+      "revenue_total": 0.0,
+      "staff": 0.0,
+      "status": "operating",
+      "tax_paid_total": 0.0,
+      "taxes_total": 0.0,
+      "town": "Lakeside",
+      "wages_total": 0.0,
+      "workforce": 4.0
+    },
+    "company_0229": {
+      "cash": 397.34864547945216,
+      "kind": "construction",
+      "name": "Lakeside Herbs-to-Medicine Works #4",
+      "profit_total": 575.6800000000001,
+      "revenue_total": 575.6800000000001,
+      "staff": 0.0,
+      "status": "operating",
+      "tax_paid_total": 120.89280000000001,
+      "taxes_total": 133.48135452054797,
+      "town": "Lakeside",
+      "wages_total": 91.61162946203977,
+      "workforce": 6.4
+    },
+    "company_0230": {
+      "cash": 1354.297448858612,
+      "kind": "service",
+      "name": "Repair Services \u2014 Harrowfield \u2014 Repair Shortage",
+      "profit_total": 1943.8294941911417,
+      "revenue_total": 2112.984643897605,
+      "staff": 0.0,
+      "status": "operating",
+      "tax_paid_total": 408.20419378013975,
+      "taxes_total": 421.972925286989,
+      "town": "Harrowfield",
+      "wages_total": 169.15514970646342,
+      "workforce": 7.0
+    },
+    "company_0231": {
+      "cash": 1439.5409711129323,
+      "kind": "service",
+      "name": "Professional Services \u2014 Harrowfield \u2014 Bookkeeping Shortage",
+      "profit_total": 2305.149662769103,
+      "revenue_total": 2415.739965024254,
+      "staff": 0.0,
+      "status": "operating",
+      "tax_paid_total": 484.0814291815116,
+      "taxes_total": 489.98231411301833,
+      "town": "Harrowfield",
+      "wages_total": 110.590302255151,
+      "workforce": 3.0
+    },
+    "company_0232": {
+      "cash": 4659.079073867689,
+      "kind": "service",
+      "name": "Repair Services \u2014 Lakeside \u2014 Repair Shortage",
+      "profit_total": 6369.215359261546,
+      "revenue_total": 6564.710879859205,
+      "staff": 0.0,
+      "status": "operating",
+      "tax_paid_total": 1337.5352254449247,
+      "taxes_total": 1355.237880239445,
+      "town": "Lakeside",
+      "wages_total": 195.49552059766017,
+      "workforce": 9.0
+    },
+    "company_0233": {
+      "cash": 1395.2247004059318,
+      "kind": "service",
+      "name": "Professional Services \u2014 Lakeside \u2014 Bookkeeping Shortage",
+      "profit_total": 2013.147710358006,
+      "revenue_total": 2122.757328335004,
+      "staff": 0.0,
+      "status": "operating",
+      "tax_paid_total": 422.7610191751812,
+      "taxes_total": 428.661904106688,
+      "town": "Lakeside",
+      "wages_total": 109.60961797699778,
+      "workforce": 3.0
+    },
+    "company_0237": {
+      "cash": 324.1374876712328,
+      "kind": "construction",
+      "name": "Lakeside Timber-to-Lumber Works #7",
+      "profit_total": 497.34,
+      "revenue_total": 497.34,
+      "staff": 0.0,
+      "status": "operating",
+      "tax_paid_total": 104.44139999999999,
+      "taxes_total": 149.96251232876713,
+      "town": "Lakeside",
+      "wages_total": 332.3225198562458,
+      "workforce": 27.0
+    },
+    "company_0238": {
+      "cash": 949.0550184931506,
+      "kind": "construction",
+      "name": "Ironbridge Metal-to-Tools Works #9",
+      "profit_total": 1340.1,
+      "revenue_total": 1340.1,
+      "staff": 0.0,
+      "status": "operating",
+      "tax_paid_total": 281.421,
+      "taxes_total": 306.71050684931504,
+      "town": "Ironbridge",
+      "wages_total": 179.98192863380729,
+      "workforce": 15.0
+    },
+    "company_0239": {
+      "cash": 2697.458784223251,
+      "kind": "service",
+      "name": "Health Services \u2014 Lakeside \u2014 Clinic Shortage",
+      "profit_total": 3678.3127077645904,
+      "revenue_total": 3826.7786395738485,
+      "staff": 0.0,
+      "status": "operating",
+      "tax_paid_total": 772.445668630564,
+      "taxes_total": 785.9334056168655,
+      "town": "Lakeside",
+      "wages_total": 148.46593180925788,
+      "workforce": 8.0
+    },
+    "company_0240": {
+      "cash": 3661.474818514372,
+      "kind": "service",
+      "name": "Health Services \u2014 Ironbridge \u2014 Clinic Shortage",
+      "profit_total": 5506.625633038733,
+      "revenue_total": 5688.612380703526,
+      "staff": 0.0,
+      "status": "operating",
+      "tax_paid_total": 1156.391382938134,
+      "taxes_total": 1174.9370212942983,
+      "town": "Ironbridge",
+      "wages_total": 181.98674766479195,
+      "workforce": 11.0
+    },
+    "company_0241": {
+      "cash": 3302.8403522985723,
+      "kind": "service",
+      "name": "Entertainment \u2014 Lakeside \u2014 Leisure Shortage",
+      "profit_total": 4406.249393000234,
+      "revenue_total": 4559.0737500000005,
+      "staff": 0.0,
+      "status": "operating",
+      "tax_paid_total": 925.3123725300491,
+      "taxes_total": 937.1141423930627,
+      "town": "Lakeside",
+      "wages_total": 152.82435699976747,
+      "workforce": 7.0
+    },
+    "company_0245": {
+      "cash": 19.09698088318686,
+      "kind": "generator",
+      "name": "Harrowfield -to-Energy Works #2",
+      "profit_total": 24.7936466875783,
+      "revenue_total": 24.7936466875783,
+      "staff": 0.0,
+      "status": "operating",
+      "tax_paid_total": 5.206665804391442,
+      "taxes_total": 5.206665804391442,
+      "town": "Harrowfield",
+      "wages_total": 0.0,
+      "workforce": 12.0
+    },
+    "company_0246": {
+      "cash": 19.09698088318686,
+      "kind": "generator",
+      "name": "Harrowfield -to-Energy Works #3",
+      "profit_total": 24.7936466875783,
+      "revenue_total": 24.7936466875783,
+      "staff": 0.0,
+      "status": "operating",
+      "tax_paid_total": 5.206665804391442,
+      "taxes_total": 5.206665804391442,
+      "town": "Harrowfield",
+      "wages_total": 0.0,
+      "workforce": 12.0
+    },
+    "company_0247": {
+      "cash": 137.26568493150685,
+      "kind": "construction",
+      "name": "Ironbridge Lumber+Metal-to-Housing Material Works #7",
+      "profit_total": 250.0,
+      "revenue_total": 250.0,
+      "staff": 0.0,
+      "status": "operating",
+      "tax_paid_total": 52.5,
+      "taxes_total": 87.62431506849316,
+      "town": "Ironbridge",
+      "wages_total": 250.65207687512986,
+      "workforce": 25.0
+    },
+    "company_0248": {
+      "cash": 594.3503287671233,
+      "kind": "construction",
+      "name": "Lakeside Metal-to-Tools Works #6",
+      "profit_total": 843.0000000000001,
+      "revenue_total": 843.0000000000001,
+      "staff": 0.0,
+      "status": "operating",
+      "tax_paid_total": 177.03000000000003,
+      "taxes_total": 193.8896712328768,
+      "town": "Lakeside",
+      "wages_total": 123.4200006929692,
+      "workforce": 12.0
+    },
+    "company_0249": {
+      "cash": 387.556219178082,
+      "kind": "construction",
+      "name": "Harrowfield Metal-to-Tools Works #6",
+      "profit_total": 544.4,
+      "revenue_total": 544.4,
+      "staff": 0.0,
+      "status": "operating",
+      "tax_paid_total": 114.324,
+      "taxes_total": 125.56378082191782,
+      "town": "Harrowfield",
+      "wages_total": 84.16440574449028,
+      "workforce": 8.0
+    },
+    "company_0250": {
+      "cash": 0.0,
+      "kind": "construction",
+      "name": "Ironbridge Iron Ore-to-Iron Ore Works #7",
+      "profit_total": 0.0,
+      "revenue_total": 0.0,
+      "staff": 0.0,
+      "status": "operating",
+      "tax_paid_total": 0.0,
+      "taxes_total": 0.0,
+      "town": "Ironbridge",
+      "wages_total": 184.4799285800956,
+      "workforce": 18.400000000000002
+    },
+    "company_0251": {
+      "cash": 362.27621917808204,
+      "kind": "construction",
+      "name": "Harrowfield Herbs-to-Medicine Works #6",
+      "profit_total": 512.4,
+      "revenue_total": 512.4,
+      "staff": 0.0,
+      "status": "operating",
+      "tax_paid_total": 107.60399999999998,
+      "taxes_total": 118.84378082191782,
+      "town": "Harrowfield",
+      "wages_total": 84.16440574449028,
+      "workforce": 8.0
+    },
+    "company_0252": {
+      "cash": 224.94497534246585,
+      "kind": "construction",
+      "name": "Harrowfield Fibre-to-Cloth Works #4",
+      "profit_total": 313.92,
+      "revenue_total": 313.92,
+      "staff": 0.0,
+      "status": "operating",
+      "tax_paid_total": 65.9232,
+      "taxes_total": 74.91502465753425,
+      "town": "Harrowfield",
+      "wages_total": 67.33152459559223,
+      "workforce": 6.4
+    },
+    "company_0253": {
+      "cash": 363.044219178082,
+      "kind": "construction",
+      "name": "Lakeside Herbs-to-Medicine Works #5",
+      "profit_total": 513.6,
+      "revenue_total": 513.6,
+      "staff": 0.0,
+      "status": "operating",
+      "tax_paid_total": 107.856,
+      "taxes_total": 119.09578082191783,
+      "town": "Lakeside",
+      "wages_total": 82.28000046197945,
+      "workforce": 8.0
+    },
+    "company_0254": {
+      "cash": 0.0,
+      "kind": "service",
+      "name": "Library \u2014 Lakeside \u2014 Reading Shortage",
+      "profit_total": 0.0,
+      "revenue_total": 0.0,
+      "staff": 0.0,
+      "status": "operating",
+      "tax_paid_total": 0.0,
+      "taxes_total": 0.0,
+      "town": "Lakeside",
+      "wages_total": 0.0,
+      "workforce": 7.0
+    },
+    "company_0257": {
+      "cash": 21.038864254040206,
+      "kind": "generator",
+      "name": "Ironbridge Coal-to-Energy Works #7",
+      "profit_total": 27.188435764607853,
+      "revenue_total": 27.188435764607853,
+      "staff": 0.0,
+      "status": "operating",
+      "tax_paid_total": 5.709571510567649,
+      "taxes_total": 5.709571510567649,
+      "town": "Ironbridge",
+      "wages_total": 0.0,
+      "workforce": 13.600000000000001
+    },
+    "company_0258": {
+      "cash": 138.7107134246575,
+      "kind": "construction",
+      "name": "Ironbridge Iron Ore+Coal-to-Metal Works #5",
+      "profit_total": 232.416,
+      "revenue_total": 232.416,
+      "staff": 0.0,
+      "status": "operating",
+      "tax_paid_total": 48.807359999999996,
+      "taxes_total": 73.08528657534245,
+      "town": "Ironbridge",
+      "wages_total": 173.63249416139786,
+      "workforce": 21.6
+    },
+    "company_0259": {
+      "cash": 115.33054794520547,
+      "kind": "construction",
+      "name": "Ironbridge Lumber+Metal-to-Housing Material Works #8",
+      "profit_total": 199.0,
+      "revenue_total": 199.0,
+      "staff": 0.0,
+      "status": "operating",
+      "tax_paid_total": 41.79,
+      "taxes_total": 69.88945205479452,
+      "town": "Ironbridge",
+      "wages_total": 200.96353490902527,
+      "workforce": 25.0
+    },
+    "company_0260": {
+      "cash": 0.0,
+      "kind": "construction",
+      "name": "Ironbridge Iron Ore-to-Iron Ore Works #8",
+      "profit_total": 0.0,
+      "revenue_total": 0.0,
+      "staff": 0.0,
+      "status": "operating",
+      "tax_paid_total": 0.0,
+      "taxes_total": 0.0,
+      "town": "Ironbridge",
+      "wages_total": 160.77082792722024,
+      "workforce": 20.0
+    },
+    "company_0261": {
+      "cash": 134.4129852054795,
+      "kind": "construction",
+      "name": "Harrowfield Fibre-to-Cloth Works #5",
+      "profit_total": 188.35200000000003,
+      "revenue_total": 188.35200000000003,
+      "staff": 0.0,
+      "status": "operating",
+      "tax_paid_total": 39.553920000000005,
+      "taxes_total": 44.949014794520544,
+      "town": "Harrowfield",
+      "wages_total": 40.48910427909354,
+      "workforce": 4.800000000000001
+    },
+    "company_0262": {
+      "cash": 194.52293150684932,
+      "kind": "construction",
+      "name": "Ironbridge Herbs-to-Medicine Works #4",
+      "profit_total": 289.92,
+      "revenue_total": 289.92,
+      "staff": 0.0,
+      "status": "operating",
+      "tax_paid_total": 60.8832,
+      "taxes_total": 67.6270684931507,
+      "town": "Ironbridge",
+      "wages_total": 48.231248378166065,
+      "workforce": 6.0
+    },
+    "company_0263": {
+      "cash": 90.68074520547945,
+      "kind": "construction",
+      "name": "Ironbridge Lumber-to-Furniture Works #4",
+      "profit_total": 132.096,
+      "revenue_total": 132.096,
+      "staff": 0.0,
+      "status": "operating",
+      "tax_paid_total": 27.74016,
+      "taxes_total": 33.13525479452055,
+      "town": "Ironbridge",
+      "wages_total": 38.58499870253286,
+      "workforce": 4.800000000000001
+    },
+    "company_0264": {
+      "cash": 2469.191978786142,
+      "kind": "service",
+      "name": "Meals \u2014 Lakeside \u2014 Meal Shortage",
+      "profit_total": 3048.5258271438943,
+      "revenue_total": 3181.1625999999997,
+      "staff": 0.0,
+      "status": "operating",
+      "tax_paid_total": 640.1904237002178,
+      "taxes_total": 649.1822483577521,
+      "town": "Lakeside",
+      "wages_total": 132.6367728561054,
+      "workforce": 8.0
+    },
+    "company_0266": {
+      "cash": 139.65687808219175,
+      "kind": "construction",
+      "name": "Lakeside Timber-to-Lumber Works #8",
+      "profit_total": 210.45,
+      "revenue_total": 210.45,
+      "staff": 0.0,
+      "status": "operating",
+      "tax_paid_total": 44.1945,
+      "taxes_total": 63.58312191780821,
+      "town": "Lakeside",
+      "wages_total": 142.6018858291983,
+      "workforce": 23.0
+    },
+    "company_0267": {
+      "cash": 120.86107506849315,
+      "kind": "construction",
+      "name": "Harrowfield Grain-to-Food Works #4",
+      "profit_total": 182.08800000000002,
+      "revenue_total": 182.08800000000002,
+      "staff": 0.0,
+      "status": "operating",
+      "tax_paid_total": 38.23848,
+      "taxes_total": 56.44692493150685,
+      "town": "Harrowfield",
+      "wages_total": 136.99144201889402,
+      "workforce": 21.6
+    },
+    "company_0268": {
+      "cash": 110.54632876712331,
+      "kind": "construction",
+      "name": "Lakeside Grain-to-Food Works #4",
+      "profit_total": 170.39999999999998,
+      "revenue_total": 170.39999999999998,
+      "staff": 0.0,
+      "status": "operating",
+      "tax_paid_total": 35.78399999999999,
+      "taxes_total": 52.64367123287669,
+      "town": "Lakeside",
+      "wages_total": 124.00163985147678,
+      "workforce": 20.0
+    },
+    "company_0271": {
+      "cash": 77.46535671232876,
+      "kind": "construction",
+      "name": "Ironbridge Iron Ore+Coal-to-Metal Works #6",
+      "profit_total": 116.208,
+      "revenue_total": 116.208,
+      "staff": 0.0,
+      "status": "operating",
+      "tax_paid_total": 24.403679999999998,
+      "taxes_total": 36.54264328767123,
+      "town": "Ironbridge",
+      "wages_total": 87.20623942517796,
+      "workforce": 21.6
+    },
+    "company_0272": {
+      "cash": 45.60814246575343,
+      "kind": "construction",
+      "name": "Harrowfield Timber-to-Lumber Works #9",
+      "profit_total": 67.60000000000001,
+      "revenue_total": 67.60000000000001,
+      "staff": 0.0,
+      "status": "operating",
+      "tax_paid_total": 14.196000000000002,
+      "taxes_total": 21.501857534246575,
+      "town": "Harrowfield",
+      "wages_total": 55.07645382994026,
+      "workforce": 13.0
+    },
+    "company_0273": {
+      "cash": 288.8684690410958,
+      "kind": "construction",
+      "name": "Lakeside Metal-to-Tools Works #7",
+      "profit_total": 381.88800000000003,
+      "revenue_total": 381.88800000000003,
+      "staff": 0.0,
+      "status": "operating",
+      "tax_paid_total": 80.19648000000001,
+      "taxes_total": 87.8395309589041,
+      "town": "Lakeside",
+      "wages_total": 56.32728077130277,
+      "workforce": 13.600000000000001
+    },
+    "company_0274": {
+      "cash": 60.87421917808219,
+      "kind": "construction",
+      "name": "Lakeside Lumber+Metal-to-Housing Material Works #4",
+      "profit_total": 93.6,
+      "revenue_total": 93.6,
+      "staff": 0.0,
+      "status": "operating",
+      "tax_paid_total": 19.656,
+      "taxes_total": 30.895780821917807,
+      "town": "Lakeside",
+      "wages_total": 82.83423642838642,
+      "workforce": 20.0
+    },
+    "company_0275": {
+      "cash": 163.66168767123284,
+      "kind": "construction",
+      "name": "Harrowfield Metal-to-Tools Works #7",
+      "profit_total": 217.44,
+      "revenue_total": 217.44,
+      "staff": 0.0,
+      "status": "operating",
+      "tax_paid_total": 45.6624,
+      "taxes_total": 50.15831232876712,
+      "town": "Harrowfield",
+      "wages_total": 33.89320235688632,
+      "workforce": 8.0
+    },
+    "company_0276": {
+      "cash": 25.04183671232877,
+      "kind": "construction",
+      "name": "Lakeside Coal-to-Fuel Works #1",
+      "profit_total": 47.52000000000001,
+      "revenue_total": 47.52000000000001,
+      "staff": 0.0,
+      "status": "operating",
+      "tax_paid_total": 9.979200000000002,
+      "taxes_total": 22.118163287671237,
+      "town": "Lakeside",
+      "wages_total": 89.46097534265732,
+      "workforce": 21.6
+    },
+    "company_0277": {
+      "cash": 80.1407167123288,
+      "kind": "construction",
+      "name": "Harrowfield Grain-to-Food Works #5",
+      "profit_total": 121.39200000000001,
+      "revenue_total": 121.39200000000001,
+      "staff": 0.0,
+      "status": "operating",
+      "tax_paid_total": 25.49232,
+      "taxes_total": 37.63128328767123,
+      "town": "Harrowfield",
+      "wages_total": 91.51164636359306,
+      "workforce": 21.6
+    },
+    "company_0278": {
+      "cash": 216.52616438356165,
+      "kind": "construction",
+      "name": "Ironbridge Fibre-to-Cloth Works #4",
+      "profit_total": 296.40000000000003,
+      "revenue_total": 296.40000000000003,
+      "staff": 0.0,
+      "status": "operating",
+      "tax_paid_total": 62.24400000000001,
+      "taxes_total": 70.67383561643835,
+      "town": "Ironbridge",
+      "wages_total": 60.55988848970691,
+      "workforce": 15.0
+    },
+    "company_0279": {
+      "cash": 90.68181260273974,
+      "kind": "construction",
+      "name": "Harrowfield Herbs-to-Medicine Works #7",
+      "profit_total": 122.784,
+      "revenue_total": 122.784,
+      "staff": 0.0,
+      "status": "operating",
+      "tax_paid_total": 25.78464,
+      "taxes_total": 28.482187397260276,
+      "town": "Harrowfield",
+      "wages_total": 20.335921414131793,
+      "workforce": 4.800000000000001
+    },
+    "company_0281": {
+      "cash": 75.17354794520547,
+      "kind": "construction",
+      "name": "Ironbridge Timber-to-Lumber Works #7",
+      "profit_total": 104.75999999999999,
+      "revenue_total": 104.75999999999999,
+      "staff": 0.0,
+      "status": "operating",
+      "tax_paid_total": 21.999599999999997,
+      "taxes_total": 29.58645205479452,
+      "town": "Ironbridge",
+      "wages_total": 54.619335670428484,
+      "workforce": 27.0
+    },
+    "company_0282": {
+      "cash": 0.0,
+      "kind": "construction",
+      "name": "Ironbridge Coal-to-Coal Works #6",
+      "profit_total": 0.0,
+      "revenue_total": 0.0,
+      "staff": 0.0,
+      "status": "operating",
+      "tax_paid_total": 0.0,
+      "taxes_total": 0.0,
+      "town": "Ironbridge",
+      "wages_total": 54.619335670428484,
+      "workforce": 27.0
+    },
+    "company_0283": {
+      "cash": 49.855136986301375,
+      "kind": "construction",
+      "name": "Ironbridge Grain-to-Food Works #4",
+      "profit_total": 72.0,
+      "revenue_total": 72.0,
+      "staff": 0.0,
+      "status": "operating",
+      "tax_paid_total": 15.12,
+      "taxes_total": 22.14486301369863,
+      "town": "Ironbridge",
+      "wages_total": 50.573458954100445,
+      "workforce": 25.0
+    },
+    "company_0284": {
+      "cash": 55.525832876712336,
+      "kind": "construction",
+      "name": "Ironbridge Herbs-to-Medicine Works #5",
+      "profit_total": 72.42,
+      "revenue_total": 72.42,
+      "staff": 0.0,
+      "status": "operating",
+      "tax_paid_total": 15.2082,
+      "taxes_total": 16.894167123287673,
+      "town": "Ironbridge",
+      "wages_total": 12.137630148984108,
+      "workforce": 6.0
+    },
+    "company_0285": {
+      "cash": 24.702266301369864,
+      "kind": "construction",
+      "name": "Ironbridge Lumber-to-Furniture Works #5",
+      "profit_total": 32.976000000000006,
+      "revenue_total": 32.976000000000006,
+      "staff": 0.0,
+      "status": "operating",
+      "tax_paid_total": 6.924960000000001,
+      "taxes_total": 8.273733698630137,
+      "town": "Ironbridge",
+      "wages_total": 9.710104119187287,
+      "workforce": 4.800000000000001
+    }
+  },
+  "company_cash_total": 4762877.660732666,
+  "company_revenue_total": 945364.0226966871,
+  "company_taxes_total": 162958.21209752953,
+  "company_wages_total": 87948.68035055026,
+  "days": 75,
+  "demographics_total": 27018.792938123803,
+  "economy_totals": {
+    "band_wage_professional": 4.268,
+    "band_wage_skilled": 2.6675,
+    "band_wage_unskilled": 1.5152,
+    "employed_total": 3195.4908588108788,
+    "flat_bill_total": 157774.48964460296,
+    "index_end": 115.412,
+    "index_start": 100.0,
+    "mean_wage_Harrowfield": 1.9830503497071872,
+    "mean_wage_Ironbridge": 1.7687221443877954,
+    "mean_wage_Lakeside": 1.8526676032978557,
+    "mean_wage_Northfield County New Town 1": 1.838600015681233,
+    "wage_bill_Harrowfield": 18532.002128083604,
+    "wage_bill_Ironbridge": 96448.77227789542,
+    "wage_bill_Lakeside": 24368.878053218014,
+    "wage_bill_Northfield County New Town 1": 3416.9366794261496,
+    "wage_bill_diff": -15007.900505979778,
+    "wage_bill_total": 142766.58913862318,
+    "wage_blended_Harrowfield": 2.1225758557612853,
+    "wage_blended_Ironbridge": 2.022938358164018,
+    "wage_blended_Lakeside": 2.075130228228428,
+    "wage_blended_Northfield County New Town 1": 2.159467084211407,
+    "wage_free_lab_end": 0.7247543322951545,
+    "wage_free_lab_start": 0.9700018896447468,
+    "wage_free_skilled_end": 0.6269767389647212,
+    "wage_free_skilled_start": 0.9754739858906526,
+    "wage_history_days": 75.0,
+    "wage_next_professional": 4.2953,
+    "wage_next_professional_end": 4.2953,
+    "wage_next_skilled": 2.6845,
+    "wage_next_skilled_end": 2.6845,
+    "wage_next_unskilled": 1.5227,
+    "wage_next_unskilled_end": 1.5227,
+    "wage_operative_professional_end": 4.268,
+    "wage_operative_professional_start": 4.0,
+    "wage_operative_skilled_end": 2.6675,
+    "wage_operative_skilled_start": 2.5,
+    "wage_operative_unskilled_end": 1.5152,
+    "wage_operative_unskilled_start": 1.5
+  },
+  "operations": 150,
+  "prison_register": 2.0,
+  "prison_security": 2.0,
+  "seed": 20261024,
+  "settlement_media": [],
+  "settlements_operating": 1.0,
+  "settlements_population": 964.0,
+  "validation_gaps": [],
+  "validation_passed": true,
+  "wage_history": [
+    {
+      "day": 1,
+      "free_lab_share": 0.9700018896447468,
+      "free_skilled_share": 0.9754739858906526,
+      "next": {
+        "professional": 3.96,
+        "skilled": 2.475,
+        "unskilled": 1.485
+      },
+      "next_blended": {
+        "Harrowfield": 1.485,
+        "Ironbridge": 1.485,
+        "Lakeside": 1.485
+      },
+      "operative": {
+        "professional": 4.0,
+        "skilled": 2.5,
+        "unskilled": 1.5
+      },
+      "operative_blended": {
+        "Harrowfield": 1.5,
+        "Ironbridge": 1.5,
+        "Lakeside": 1.5
+      }
+    },
+    {
+      "day": 2,
+      "free_lab_share": 0.9665622838392564,
+      "free_skilled_share": 0.9720344541161041,
+      "next": {
+        "professional": 3.9204,
+        "skilled": 2.4503,
+        "unskilled": 1.4702
+      },
+      "next_blended": {
+        "Harrowfield": 1.4702,
+        "Ironbridge": 1.4702,
+        "Lakeside": 1.4702
+      },
+      "operative": {
+        "professional": 3.96,
+        "skilled": 2.475,
+        "unskilled": 1.485
+      },
+      "operative_blended": {
+        "Harrowfield": 1.485,
+        "Ironbridge": 1.485,
+        "Lakeside": 1.485
+      }
+    },
+    {
+      "day": 3,
+      "free_lab_share": 0.9595510598199426,
+      "free_skilled_share": 0.9650233041213402,
+      "next": {
+        "professional": 3.8812,
+        "skilled": 2.4258,
+        "unskilled": 1.4555
+      },
+      "next_blended": {
+        "Harrowfield": 1.4555,
+        "Ironbridge": 1.4555,
+        "Lakeside": 1.4555
+      },
+      "operative": {
+        "professional": 3.9204,
+        "skilled": 2.4503,
+        "unskilled": 1.4702
+      },
+      "operative_blended": {
+        "Harrowfield": 1.4702,
+        "Ironbridge": 1.4702,
+        "Lakeside": 1.4702
+      }
+    },
+    {
+      "day": 4,
+      "free_lab_share": 0.9595505127032568,
+      "free_skilled_share": 0.9650228310228154,
+      "next": {
+        "professional": 3.8424,
+        "skilled": 2.4015,
+        "unskilled": 1.4409
+      },
+      "next_blended": {
+        "Harrowfield": 1.4409,
+        "Ironbridge": 1.4409,
+        "Lakeside": 1.4409
+      },
+      "operative": {
+        "professional": 3.8812,
+        "skilled": 2.4258,
+        "unskilled": 1.4555
+      },
+      "operative_blended": {
+        "Harrowfield": 1.4555,
+        "Ironbridge": 1.4555,
+        "Lakeside": 1.4555
+      }
+    },
+    {
+      "day": 5,
+      "free_lab_share": 0.9513295662180707,
+      "free_skilled_share": 0.9569200677364119,
+      "next": {
+        "professional": 3.804,
+        "skilled": 2.3775,
+        "unskilled": 1.4265
+      },
+      "next_blended": {
+        "Harrowfield": 1.4265,
+        "Ironbridge": 1.4265,
+        "Lakeside": 1.4265
+      },
+      "operative": {
+        "professional": 3.8424,
+        "skilled": 2.4015,
+        "unskilled": 1.4409
+      },
+      "operative_blended": {
+        "Harrowfield": 1.4409,
+        "Ironbridge": 1.4409,
+        "Lakeside": 1.4409
+      }
+    },
+    {
+      "day": 6,
+      "free_lab_share": 0.9417831944451992,
+      "free_skilled_share": 0.9476099931346633,
+      "next": {
+        "professional": 3.766,
+        "skilled": 2.3537,
+        "unskilled": 1.4122
+      },
+      "next_blended": {
+        "Harrowfield": 1.4122,
+        "Ironbridge": 1.4122,
+        "Lakeside": 1.4122
+      },
+      "operative": {
+        "professional": 3.804,
+        "skilled": 2.3775,
+        "unskilled": 1.4265
+      },
+      "operative_blended": {
+        "Harrowfield": 1.4265,
+        "Ironbridge": 1.4265,
+        "Lakeside": 1.4265
+      }
+    },
+    {
+      "day": 7,
+      "free_lab_share": 0.936991769046687,
+      "free_skilled_share": 0.9428580173202494,
+      "next": {
+        "professional": 3.7283,
+        "skilled": 2.3302,
+        "unskilled": 1.3981
+      },
+      "next_blended": {
+        "Harrowfield": 1.3981,
+        "Ironbridge": 1.3981,
+        "Lakeside": 1.3981
+      },
+      "operative": {
+        "professional": 3.766,
+        "skilled": 2.3537,
+        "unskilled": 1.4122
+      },
+      "operative_blended": {
+        "Harrowfield": 1.4122,
+        "Ironbridge": 1.4122,
+        "Lakeside": 1.4122
+      }
+    },
+    {
+      "day": 8,
+      "free_lab_share": 0.9297150960666914,
+      "free_skilled_share": 0.9355814236561013,
+      "next": {
+        "professional": 3.691,
+        "skilled": 2.3069,
+        "unskilled": 1.3841
+      },
+      "next_blended": {
+        "Harrowfield": 1.3841,
+        "Ironbridge": 1.3841,
+        "Lakeside": 1.3841
+      },
+      "operative": {
+        "professional": 3.7283,
+        "skilled": 2.3302,
+        "unskilled": 1.3981
+      },
+      "operative_blended": {
+        "Harrowfield": 1.3981,
+        "Ironbridge": 1.3981,
+        "Lakeside": 1.3981
+      }
+    },
+    {
+      "day": 9,
+      "free_lab_share": 0.9294306684791909,
+      "free_skilled_share": 0.9354151909527529,
+      "next": {
+        "professional": 3.6541,
+        "skilled": 2.2838,
+        "unskilled": 1.3703
+      },
+      "next_blended": {
+        "Harrowfield": 1.3703,
+        "Ironbridge": 1.3703,
+        "Lakeside": 1.3703
+      },
+      "operative": {
+        "professional": 3.691,
+        "skilled": 2.3069,
+        "unskilled": 1.3841
+      },
+      "operative_blended": {
+        "Harrowfield": 1.3841,
+        "Ironbridge": 1.3841,
+        "Lakeside": 1.3841
+      }
+    },
+    {
+      "day": 10,
+      "free_lab_share": 0.9293352207843193,
+      "free_skilled_share": 0.9353591965473651,
+      "next": {
+        "professional": 3.6176,
+        "skilled": 2.261,
+        "unskilled": 1.3566
+      },
+      "next_blended": {
+        "Harrowfield": 1.3566,
+        "Ironbridge": 1.3566,
+        "Lakeside": 1.3566
+      },
+      "operative": {
+        "professional": 3.6541,
+        "skilled": 2.2838,
+        "unskilled": 1.3703
+      },
+      "operative_blended": {
+        "Harrowfield": 1.3703,
+        "Ironbridge": 1.3703,
+        "Lakeside": 1.3703
+      }
+    },
+    {
+      "day": 11,
+      "free_lab_share": 0.9242220853364852,
+      "free_skilled_share": 0.9303642612920029,
+      "next": {
+        "professional": 3.5814,
+        "skilled": 2.2384,
+        "unskilled": 1.3432
+      },
+      "next_blended": {
+        "Harrowfield": 1.3432,
+        "Ironbridge": 1.3432,
+        "Lakeside": 1.3432
+      },
+      "operative": {
+        "professional": 3.6176,
+        "skilled": 2.261,
+        "unskilled": 1.3566
+      },
+      "operative_blended": {
+        "Harrowfield": 1.3566,
+        "Ironbridge": 1.3566,
+        "Lakeside": 1.3566
+      }
+    },
+    {
+      "day": 12,
+      "free_lab_share": 0.924032068589668,
+      "free_skilled_share": 0.93025307446855,
+      "next": {
+        "professional": 3.5674,
+        "skilled": 2.2296,
+        "unskilled": 1.3434
+      },
+      "next_blended": {
+        "Harrowfield": 1.3434,
+        "Ironbridge": 1.3434,
+        "Lakeside": 1.3434
+      },
+      "operative": {
+        "professional": 3.5814,
+        "skilled": 2.2384,
+        "unskilled": 1.3432
+      },
+      "operative_blended": {
+        "Harrowfield": 1.3432,
+        "Ironbridge": 1.3432,
+        "Lakeside": 1.3432
+      }
+    },
+    {
+      "day": 13,
+      "free_lab_share": 0.9236530516851379,
+      "free_skilled_share": 0.9300316375826571,
+      "next": {
+        "professional": 3.5679,
+        "skilled": 2.23,
+        "unskilled": 1.3437
+      },
+      "next_blended": {
+        "Harrowfield": 1.3437,
+        "Ironbridge": 1.3437,
+        "Lakeside": 1.3437
+      },
+      "operative": {
+        "professional": 3.5674,
+        "skilled": 2.2296,
+        "unskilled": 1.3434
+      },
+      "operative_blended": {
+        "Harrowfield": 1.3434,
+        "Ironbridge": 1.3434,
+        "Lakeside": 1.3434
+      }
+    },
+    {
+      "day": 14,
+      "free_lab_share": 0.9236520200366231,
+      "free_skilled_share": 0.9300306921256509,
+      "next": {
+        "professional": 3.5679,
+        "skilled": 2.23,
+        "unskilled": 1.3437
+      },
+      "next_blended": {
+        "Harrowfield": 1.3437,
+        "Ironbridge": 1.3437,
+        "Lakeside": 1.3437
+      },
+      "operative": {
+        "professional": 3.5679,
+        "skilled": 2.23,
+        "unskilled": 1.3437
+      },
+      "operative_blended": {
+        "Harrowfield": 1.3437,
+        "Ironbridge": 1.3437,
+        "Lakeside": 1.3437
+      }
+    },
+    {
+      "day": 15,
+      "free_lab_share": 0.9236509884767559,
+      "free_skilled_share": 0.9300297467498863,
+      "next": {
+        "professional": 3.5679,
+        "skilled": 2.23,
+        "unskilled": 1.3437
+      },
+      "next_blended": {
+        "Harrowfield": 1.3437,
+        "Ironbridge": 1.3437,
+        "Lakeside": 1.3437
+      },
+      "operative": {
+        "professional": 3.5679,
+        "skilled": 2.23,
+        "unskilled": 1.3437
+      },
+      "operative_blended": {
+        "Harrowfield": 1.3437,
+        "Ironbridge": 1.3437,
+        "Lakeside": 1.3437
+      }
+    },
+    {
+      "day": 16,
+      "free_lab_share": 0.9219961825185002,
+      "free_skilled_share": 0.9283750269683305,
+      "next": {
+        "professional": 3.5719,
+        "skilled": 2.2324,
+        "unskilled": 1.3452
+      },
+      "next_blended": {
+        "Harrowfield": 1.3452,
+        "Ironbridge": 1.3452,
+        "Lakeside": 1.3452
+      },
+      "operative": {
+        "professional": 3.5679,
+        "skilled": 2.23,
+        "unskilled": 1.3437
+      },
+      "operative_blended": {
+        "Harrowfield": 1.3437,
+        "Ironbridge": 1.3437,
+        "Lakeside": 1.3437
+      }
+    },
+    {
+      "day": 17,
+      "free_lab_share": 0.9176952570449362,
+      "free_skilled_share": 0.9240741876640671,
+      "next": {
+        "professional": 3.5822,
+        "skilled": 2.2389,
+        "unskilled": 1.3491
+      },
+      "next_blended": {
+        "Harrowfield": 1.3491,
+        "Ironbridge": 1.3491,
+        "Lakeside": 1.3491
+      },
+      "operative": {
+        "professional": 3.5719,
+        "skilled": 2.2324,
+        "unskilled": 1.3452
+      },
+      "operative_blended": {
+        "Harrowfield": 1.3452,
+        "Ironbridge": 1.3452,
+        "Lakeside": 1.3452
+      }
+    },
+    {
+      "day": 18,
+      "free_lab_share": 0.9168672357502481,
+      "free_skilled_share": 0.9232462525312843,
+      "next": {
+        "professional": 3.5842,
+        "skilled": 2.2401,
+        "unskilled": 1.3498
+      },
+      "next_blended": {
+        "Harrowfield": 1.3498,
+        "Ironbridge": 1.3498,
+        "Lakeside": 1.3498
+      },
+      "operative": {
+        "professional": 3.5822,
+        "skilled": 2.2389,
+        "unskilled": 1.3491
+      },
+      "operative_blended": {
+        "Harrowfield": 1.3491,
+        "Ironbridge": 1.3491,
+        "Lakeside": 1.3491
+      }
+    },
+    {
+      "day": 19,
+      "free_lab_share": 0.9101349780531194,
+      "free_skilled_share": 0.9165140809886694,
+      "next": {
+        "professional": 3.6004,
+        "skilled": 2.2502,
+        "unskilled": 1.3559
+      },
+      "next_blended": {
+        "Harrowfield": 1.3559,
+        "Ironbridge": 1.3559,
+        "Lakeside": 1.3559
+      },
+      "operative": {
+        "professional": 3.5842,
+        "skilled": 2.2401,
+        "unskilled": 1.3498
+      },
+      "operative_blended": {
+        "Harrowfield": 1.3498,
+        "Ironbridge": 1.3498,
+        "Lakeside": 1.3498
+      }
+    },
+    {
+      "day": 20,
+      "free_lab_share": 0.9036506182253727,
+      "free_skilled_share": 0.910029807308048,
+      "next": {
+        "professional": 3.6159,
+        "skilled": 2.26,
+        "unskilled": 1.3617
+      },
+      "next_blended": {
+        "Harrowfield": 1.3617,
+        "Ironbridge": 1.3617,
+        "Lakeside": 1.3617
+      },
+      "operative": {
+        "professional": 3.6004,
+        "skilled": 2.2502,
+        "unskilled": 1.3559
+      },
+      "operative_blended": {
+        "Harrowfield": 1.3559,
+        "Ironbridge": 1.3559,
+        "Lakeside": 1.3559
+      }
+    },
+    {
+      "day": 21,
+      "free_lab_share": 0.8975847528848111,
+      "free_skilled_share": 0.9033402767521462,
+      "next": {
+        "professional": 3.632,
+        "skilled": 2.27,
+        "unskilled": 1.3672
+      },
+      "next_blended": {
+        "Harrowfield": 1.3672,
+        "Ironbridge": 1.3672,
+        "Lakeside": 1.3672
+      },
+      "operative": {
+        "professional": 3.6159,
+        "skilled": 2.26,
+        "unskilled": 1.3617
+      },
+      "operative_blended": {
+        "Harrowfield": 1.3617,
+        "Ironbridge": 1.3617,
+        "Lakeside": 1.3617
+      }
+    },
+    {
+      "day": 22,
+      "free_lab_share": 0.8971798330675657,
+      "free_skilled_share": 0.9029023009507571,
+      "next": {
+        "professional": 3.633,
+        "skilled": 2.2706,
+        "unskilled": 1.3675
+      },
+      "next_blended": {
+        "Harrowfield": 1.3675,
+        "Ironbridge": 1.3675,
+        "Lakeside": 1.3675
+      },
+      "operative": {
+        "professional": 3.632,
+        "skilled": 2.27,
+        "unskilled": 1.3672
+      },
+      "operative_blended": {
+        "Harrowfield": 1.3672,
+        "Ironbridge": 1.3672,
+        "Lakeside": 1.3672
+      }
+    },
+    {
+      "day": 23,
+      "free_lab_share": 0.8908506622877056,
+      "free_skilled_share": 0.8929671158931133,
+      "next": {
+        "professional": 3.6569,
+        "skilled": 2.2855,
+        "unskilled": 1.3732
+      },
+      "next_blended": {
+        "Harrowfield": 1.3732,
+        "Ironbridge": 1.3732,
+        "Lakeside": 1.3732
+      },
+      "operative": {
+        "professional": 3.633,
+        "skilled": 2.2706,
+        "unskilled": 1.3675
+      },
+      "operative_blended": {
+        "Harrowfield": 1.3675,
+        "Ironbridge": 1.3675,
+        "Lakeside": 1.3675
+      }
+    },
+    {
+      "day": 24,
+      "free_lab_share": 0.883565488374981,
+      "free_skilled_share": 0.884269566482064,
+      "next": {
+        "professional": 3.6778,
+        "skilled": 2.2986,
+        "unskilled": 1.3798
+      },
+      "next_blended": {
+        "Harrowfield": 1.3798,
+        "Ironbridge": 1.3798,
+        "Lakeside": 1.3798
+      },
+      "operative": {
+        "professional": 3.6569,
+        "skilled": 2.2855,
+        "unskilled": 1.3732
+      },
+      "operative_blended": {
+        "Harrowfield": 1.3732,
+        "Ironbridge": 1.3732,
+        "Lakeside": 1.3732
+      }
+    },
+    {
+      "day": 25,
+      "free_lab_share": 0.8788675053212619,
+      "free_skilled_share": 0.8794583981368933,
+      "next": {
+        "professional": 3.6893,
+        "skilled": 2.3058,
+        "unskilled": 1.384
+      },
+      "next_blended": {
+        "Harrowfield": 1.384,
+        "Ironbridge": 1.384,
+        "Lakeside": 1.384
+      },
+      "operative": {
+        "professional": 3.6778,
+        "skilled": 2.2986,
+        "unskilled": 1.3798
+      },
+      "operative_blended": {
+        "Harrowfield": 1.3798,
+        "Ironbridge": 1.3798,
+        "Lakeside": 1.3798
+      }
+    },
+    {
+      "day": 26,
+      "free_lab_share": 0.875612605860183,
+      "free_skilled_share": 0.876021069932805,
+      "next": {
+        "professional": 3.6975,
+        "skilled": 2.311,
+        "unskilled": 1.3869
+      },
+      "next_blended": {
+        "Harrowfield": 1.3869,
+        "Ironbridge": 1.3869,
+        "Lakeside": 1.3869
+      },
+      "operative": {
+        "professional": 3.6893,
+        "skilled": 2.3058,
+        "unskilled": 1.384
+      },
+      "operative_blended": {
+        "Harrowfield": 1.384,
+        "Ironbridge": 1.384,
+        "Lakeside": 1.384
+      }
+    },
+    {
+      "day": 27,
+      "free_lab_share": 0.8693309312858952,
+      "free_skilled_share": 0.8684537170065711,
+      "next": {
+        "professional": 3.7157,
+        "skilled": 2.3223,
+        "unskilled": 1.3926
+      },
+      "next_blended": {
+        "Harrowfield": 1.3926,
+        "Ironbridge": 1.3926,
+        "Lakeside": 1.3926
+      },
+      "operative": {
+        "professional": 3.6975,
+        "skilled": 2.311,
+        "unskilled": 1.3869
+      },
+      "operative_blended": {
+        "Harrowfield": 1.3869,
+        "Ironbridge": 1.3869,
+        "Lakeside": 1.3869
+      }
+    },
+    {
+      "day": 28,
+      "free_lab_share": 0.8664731246057922,
+      "free_skilled_share": 0.8654123276486992,
+      "next": {
+        "professional": 3.723,
+        "skilled": 2.3269,
+        "unskilled": 1.3952
+      },
+      "next_blended": {
+        "Harrowfield": 1.3952,
+        "Ironbridge": 1.3952,
+        "Lakeside": 1.3952
+      },
+      "operative": {
+        "professional": 3.7157,
+        "skilled": 2.3223,
+        "unskilled": 1.3926
+      },
+      "operative_blended": {
+        "Harrowfield": 1.3926,
+        "Ironbridge": 1.3926,
+        "Lakeside": 1.3926
+      }
+    },
+    {
+      "day": 29,
+      "free_lab_share": 0.8673535967344278,
+      "free_skilled_share": 0.8661086475779189,
+      "next": {
+        "professional": 3.7213,
+        "skilled": 2.3258,
+        "unskilled": 1.3944
+      },
+      "next_blended": {
+        "Harrowfield": 1.3944,
+        "Ironbridge": 1.3944,
+        "Lakeside": 1.3944,
+        "Northfield County New Town 1": 1.3944
+      },
+      "operative": {
+        "professional": 3.723,
+        "skilled": 2.3269,
+        "unskilled": 1.3952
+      },
+      "operative_blended": {
+        "Harrowfield": 1.3952,
+        "Ironbridge": 1.3952,
+        "Lakeside": 1.3952
+      }
+    },
+    {
+      "day": 30,
+      "free_lab_share": 0.8653867391405835,
+      "free_skilled_share": 0.8638229396264786,
+      "next": {
+        "professional": 3.7268,
+        "skilled": 2.3293,
+        "unskilled": 1.3962
+      },
+      "next_blended": {
+        "Harrowfield": 1.3962,
+        "Ironbridge": 1.3962,
+        "Lakeside": 1.3962,
+        "Northfield County New Town 1": 1.3962
+      },
+      "operative": {
+        "professional": 3.7213,
+        "skilled": 2.3258,
+        "unskilled": 1.3944
+      },
+      "operative_blended": {
+        "Harrowfield": 1.3944,
+        "Ironbridge": 1.3944,
+        "Lakeside": 1.3944,
+        "Northfield County New Town 1": 1.3944
+      }
+    },
+    {
+      "day": 31,
+      "free_lab_share": 0.8626152018806258,
+      "free_skilled_share": 0.8589892740103432,
+      "next": {
+        "professional": 3.7384,
+        "skilled": 2.3365,
+        "unskilled": 1.3986
+      },
+      "next_blended": {
+        "Harrowfield": 1.3986,
+        "Ironbridge": 1.3986,
+        "Lakeside": 1.3986,
+        "Northfield County New Town 1": 1.3986
+      },
+      "operative": {
+        "professional": 3.7268,
+        "skilled": 2.3293,
+        "unskilled": 1.3962
+      },
+      "operative_blended": {
+        "Harrowfield": 1.3962,
+        "Ironbridge": 1.3962,
+        "Lakeside": 1.3962,
+        "Northfield County New Town 1": 1.3962
+      }
+    },
+    {
+      "day": 32,
+      "free_lab_share": 0.8596276868186482,
+      "free_skilled_share": 0.8576193035361541,
+      "next": {
+        "professional": 3.7417,
+        "skilled": 2.3386,
+        "unskilled": 1.4013
+      },
+      "next_blended": {
+        "Harrowfield": 1.4013,
+        "Ironbridge": 1.4013,
+        "Lakeside": 1.4013,
+        "Northfield County New Town 1": 1.4013
+      },
+      "operative": {
+        "professional": 3.7384,
+        "skilled": 2.3365,
+        "unskilled": 1.3986
+      },
+      "operative_blended": {
+        "Harrowfield": 1.3986,
+        "Ironbridge": 1.3986,
+        "Lakeside": 1.3986,
+        "Northfield County New Town 1": 1.3986
+      }
+    },
+    {
+      "day": 33,
+      "free_lab_share": 0.854093043080933,
+      "free_skilled_share": 0.8505786907601106,
+      "next": {
+        "professional": 3.7586,
+        "skilled": 2.3491,
+        "unskilled": 1.4063
+      },
+      "next_blended": {
+        "Harrowfield": 1.847828555,
+        "Ironbridge": 1.7647328150000001,
+        "Lakeside": 1.79276114,
+        "Northfield County New Town 1": 1.4063
+      },
+      "operative": {
+        "professional": 3.7417,
+        "skilled": 2.3386,
+        "unskilled": 1.4013
+      },
+      "operative_blended": {
+        "Harrowfield": 1.4013,
+        "Ironbridge": 1.4013,
+        "Lakeside": 1.4013,
+        "Northfield County New Town 1": 1.4013
+      }
+    },
+    {
+      "day": 34,
+      "free_lab_share": 0.8500849930223798,
+      "free_skilled_share": 0.8456230156033196,
+      "next": {
+        "professional": 3.7705,
+        "skilled": 2.3566,
+        "unskilled": 1.4099
+      },
+      "next_blended": {
+        "Harrowfield": 1.8531592125,
+        "Ironbridge": 1.7697377625,
+        "Lakeside": 1.79787595,
+        "Northfield County New Town 1": 1.4099
+      },
+      "operative": {
+        "professional": 3.7586,
+        "skilled": 2.3491,
+        "unskilled": 1.4063
+      },
+      "operative_blended": {
+        "Harrowfield": 1.847828555,
+        "Ironbridge": 1.7647328150000001,
+        "Lakeside": 1.79276114,
+        "Northfield County New Town 1": 1.4063
+      }
+    },
+    {
+      "day": 35,
+      "free_lab_share": 0.8481835131748522,
+      "free_skilled_share": 0.843371116879038,
+      "next": {
+        "professional": 3.7759,
+        "skilled": 2.3599,
+        "unskilled": 1.4116
+      },
+      "next_blended": {
+        "Harrowfield": 1.8555889675,
+        "Ironbridge": 1.7720301775,
+        "Lakeside": 1.80021469,
+        "Northfield County New Town 1": 1.4116
+      },
+      "operative": {
+        "professional": 3.7705,
+        "skilled": 2.3566,
+        "unskilled": 1.4099
+      },
+      "operative_blended": {
+        "Harrowfield": 1.8531592125,
+        "Ironbridge": 1.7697377625,
+        "Lakeside": 1.79787595,
+        "Northfield County New Town 1": 1.4099
+      }
+    },
+    {
+      "day": 36,
+      "free_lab_share": 0.8482177196324412,
+      "free_skilled_share": 0.8430532884921521,
+      "next": {
+        "professional": 3.7767,
+        "skilled": 2.3604,
+        "unskilled": 1.4116
+      },
+      "next_blended": {
+        "Harrowfield": 1.855793165,
+        "Ironbridge": 1.772195945,
+        "Lakeside": 1.8003934199999998,
+        "Northfield County New Town 1": 1.4116
+      },
+      "operative": {
+        "professional": 3.7759,
+        "skilled": 2.3599,
+        "unskilled": 1.4116
+      },
+      "operative_blended": {
+        "Harrowfield": 1.8555889675,
+        "Ironbridge": 1.7720301775,
+        "Lakeside": 1.80021469,
+        "Northfield County New Town 1": 1.4116
+      }
+    },
+    {
+      "day": 37,
+      "free_lab_share": 0.84825234765819,
+      "free_skilled_share": 0.8427342637253097,
+      "next": {
+        "professional": 3.7774,
+        "skilled": 2.3609,
+        "unskilled": 1.4116
+      },
+      "next_blended": {
+        "Harrowfield": 1.8559906675,
+        "Ironbridge": 1.7723562775000001,
+        "Lakeside": 1.80056629,
+        "Northfield County New Town 1": 1.4116
+      },
+      "operative": {
+        "professional": 3.7767,
+        "skilled": 2.3604,
+        "unskilled": 1.4116
+      },
+      "operative_blended": {
+        "Harrowfield": 1.855793165,
+        "Ironbridge": 1.772195945,
+        "Lakeside": 1.8003934199999998,
+        "Northfield County New Town 1": 1.4116
+      }
+    },
+    {
+      "day": 38,
+      "free_lab_share": 0.8482873977500477,
+      "free_skilled_share": 0.8424140411296923,
+      "next": {
+        "professional": 3.7782,
+        "skilled": 2.3614,
+        "unskilled": 1.4115
+      },
+      "next_blended": {
+        "Harrowfield": 1.8561316875,
+        "Ironbridge": 1.7724519375,
+        "Lakeside": 1.80067725,
+        "Northfield County New Town 1": 1.4115
+      },
+      "operative": {
+        "professional": 3.7774,
+        "skilled": 2.3609,
+        "unskilled": 1.4116
+      },
+      "operative_blended": {
+        "Harrowfield": 1.8559906675,
+        "Ironbridge": 1.7723562775000001,
+        "Lakeside": 1.80056629,
+        "Northfield County New Town 1": 1.4116
+      }
+    },
+    {
+      "day": 39,
+      "free_lab_share": 0.8483228703957639,
+      "free_skilled_share": 0.8420926192797605,
+      "next": {
+        "professional": 3.779,
+        "skilled": 2.3619,
+        "unskilled": 1.4115
+      },
+      "next_blended": {
+        "Harrowfield": 1.856335885,
+        "Ironbridge": 1.772617705,
+        "Lakeside": 1.80085598,
+        "Northfield County New Town 1": 1.4115
+      },
+      "operative": {
+        "professional": 3.7782,
+        "skilled": 2.3614,
+        "unskilled": 1.4115
+      },
+      "operative_blended": {
+        "Harrowfield": 1.8561316875,
+        "Ironbridge": 1.7724519375,
+        "Lakeside": 1.80067725,
+        "Northfield County New Town 1": 1.4115
+      }
+    },
+    {
+      "day": 40,
+      "free_lab_share": 0.847744014962586,
+      "free_skilled_share": 0.8429231573526935,
+      "next": {
+        "professional": 3.777,
+        "skilled": 2.3606,
+        "unskilled": 1.412
+      },
+      "next_blended": {
+        "Harrowfield": 1.8561262149999997,
+        "Ironbridge": 1.7725415949999999,
+        "Lakeside": 1.8007348199999997,
+        "Northfield County New Town 1": 1.412
+      },
+      "operative": {
+        "professional": 3.779,
+        "skilled": 2.3619,
+        "unskilled": 1.4115
+      },
+      "operative_blended": {
+        "Harrowfield": 1.856335885,
+        "Ironbridge": 1.772617705,
+        "Lakeside": 1.80085598,
+        "Northfield County New Town 1": 1.4115
+      }
+    },
+    {
+      "day": 41,
+      "free_lab_share": 0.8439939447004161,
+      "free_skilled_share": 0.8386027263090716,
+      "next": {
+        "professional": 3.7874,
+        "skilled": 2.3671,
+        "unskilled": 1.4154
+      },
+      "next_blended": {
+        "Harrowfield": 1.8609288175,
+        "Ironbridge": 1.7770802275,
+        "Lakeside": 1.80536249,
+        "Northfield County New Town 1": 1.4154
+      },
+      "operative": {
+        "professional": 3.777,
+        "skilled": 2.3606,
+        "unskilled": 1.412
+      },
+      "operative_blended": {
+        "Harrowfield": 1.8561262149999997,
+        "Ironbridge": 1.7725415949999999,
+        "Lakeside": 1.8007348199999997,
+        "Northfield County New Town 1": 1.412
+      }
+    },
+    {
+      "day": 42,
+      "free_lab_share": 0.8364408834327979,
+      "free_skilled_share": 0.830475275092373,
+      "next": {
+        "professional": 3.8069,
+        "skilled": 2.3793,
+        "unskilled": 1.4222
+      },
+      "next_blended": {
+        "Harrowfield": 1.8702059675,
+        "Ironbridge": 1.7858911775,
+        "Lakeside": 1.81433069,
+        "Northfield County New Town 1": 1.4222
+      },
+      "operative": {
+        "professional": 3.7874,
+        "skilled": 2.3671,
+        "unskilled": 1.4154
+      },
+      "operative_blended": {
+        "Harrowfield": 1.8609288175,
+        "Ironbridge": 1.7770802275,
+        "Lakeside": 1.80536249,
+        "Northfield County New Town 1": 1.4154
+      }
+    },
+    {
+      "day": 43,
+      "free_lab_share": 0.83338988386906,
+      "free_skilled_share": 0.8268028945887094,
+      "next": {
+        "professional": 3.8157,
+        "skilled": 2.3848,
+        "unskilled": 1.4249
+      },
+      "next_blended": {
+        "Harrowfield": 1.8741579325000002,
+        "Ironbridge": 1.7896075225,
+        "Lakeside": 1.81812651,
+        "Northfield County New Town 1": 1.4249
+      },
+      "operative": {
+        "professional": 3.8069,
+        "skilled": 2.3793,
+        "unskilled": 1.4222
+      },
+      "operative_blended": {
+        "Harrowfield": 1.8702059675,
+        "Ironbridge": 1.7858911775,
+        "Lakeside": 1.81433069,
+        "Northfield County New Town 1": 1.4222
+      }
+    },
+    {
+      "day": 44,
+      "free_lab_share": 0.830165677496653,
+      "free_skilled_share": 0.8230737278129746,
+      "next": {
+        "professional": 3.8246,
+        "skilled": 2.3904,
+        "unskilled": 1.4279
+      },
+      "next_blended": {
+        "Harrowfield": 1.8783362525,
+        "Ironbridge": 1.7935640824999999,
+        "Lakeside": 1.8221578699999998,
+        "Northfield County New Town 1": 1.4279
+      },
+      "operative": {
+        "professional": 3.8157,
+        "skilled": 2.3848,
+        "unskilled": 1.4249
+      },
+      "operative_blended": {
+        "Harrowfield": 1.8741579325000002,
+        "Ironbridge": 1.7896075225,
+        "Lakeside": 1.81812651,
+        "Northfield County New Town 1": 1.4249
+      }
+    },
+    {
+      "day": 45,
+      "free_lab_share": 0.8303096918298307,
+      "free_skilled_share": 0.8179589424585034,
+      "next": {
+        "professional": 3.8369,
+        "skilled": 2.3981,
+        "unskilled": 1.4277
+      },
+      "next_blended": {
+        "Harrowfield": 1.89178208,
+        "Ironbridge": 1.80115616,
+        "Lakeside": 1.8316481599999999,
+        "Northfield County New Town 1": 1.4277
+      },
+      "operative": {
+        "professional": 3.8246,
+        "skilled": 2.3904,
+        "unskilled": 1.4279
+      },
+      "operative_blended": {
+        "Harrowfield": 1.8783362525,
+        "Ironbridge": 1.7935640824999999,
+        "Lakeside": 1.8221578699999998,
+        "Northfield County New Town 1": 1.4279
+      }
+    },
+    {
+      "day": 46,
+      "free_lab_share": 0.8291726097869335,
+      "free_skilled_share": 0.8161109686704839,
+      "next": {
+        "professional": 3.8413,
+        "skilled": 2.4008,
+        "unskilled": 1.4287
+      },
+      "next_blended": {
+        "Harrowfield": 1.8935388844545455,
+        "Ironbridge": 1.8027651757272727,
+        "Lakeside": 1.8333069007272726,
+        "Northfield County New Town 1": 1.4287
+      },
+      "operative": {
+        "professional": 3.8369,
+        "skilled": 2.3981,
+        "unskilled": 1.4277
+      },
+      "operative_blended": {
+        "Harrowfield": 1.89178208,
+        "Ironbridge": 1.80115616,
+        "Lakeside": 1.8316481599999999,
+        "Northfield County New Town 1": 1.4277
+      }
+    },
+    {
+      "day": 47,
+      "free_lab_share": 0.8284685666901658,
+      "free_skilled_share": 0.8146592689892631,
+      "next": {
+        "professional": 3.8448,
+        "skilled": 2.403,
+        "unskilled": 1.4294
+      },
+      "next_blended": {
+        "Harrowfield": 1.8948929552727274,
+        "Ironbridge": 1.8039915196363636,
+        "Lakeside": 1.8345762196363635,
+        "Northfield County New Town 1": 1.4294
+      },
+      "operative": {
+        "professional": 3.8413,
+        "skilled": 2.4008,
+        "unskilled": 1.4287
+      },
+      "operative_blended": {
+        "Harrowfield": 1.8935388844545455,
+        "Ironbridge": 1.8027651757272727,
+        "Lakeside": 1.8333069007272726,
+        "Northfield County New Town 1": 1.4287
+      }
+    },
+    {
+      "day": 48,
+      "free_lab_share": 0.8257935430809296,
+      "free_skilled_share": 0.811310447711901,
+      "next": {
+        "professional": 3.8529,
+        "skilled": 2.408,
+        "unskilled": 1.4318
+      },
+      "next_blended": {
+        "Harrowfield": 1.9425248675655433,
+        "Ironbridge": 1.8539724714606742,
+        "Lakeside": 1.9010911538576778,
+        "Northfield County New Town 1": 1.4318
+      },
+      "operative": {
+        "professional": 3.8448,
+        "skilled": 2.403,
+        "unskilled": 1.4294
+      },
+      "operative_blended": {
+        "Harrowfield": 1.8948929552727274,
+        "Ironbridge": 1.8039915196363636,
+        "Lakeside": 1.8345762196363635,
+        "Northfield County New Town 1": 1.4294
+      }
+    },
+    {
+      "day": 49,
+      "free_lab_share": 0.8259748292856187,
+      "free_skilled_share": 0.8106086060021926,
+      "next": {
+        "professional": 3.8545,
+        "skilled": 2.4091,
+        "unskilled": 1.4316
+      },
+      "next_blended": {
+        "Harrowfield": 1.9428982525430714,
+        "Ironbridge": 1.8542464396741574,
+        "Lakeside": 1.9014180216779024,
+        "Northfield County New Town 1": 1.4316
+      },
+      "operative": {
+        "professional": 3.8529,
+        "skilled": 2.408,
+        "unskilled": 1.4318
+      },
+      "operative_blended": {
+        "Harrowfield": 1.9425248675655433,
+        "Ironbridge": 1.8539724714606742,
+        "Lakeside": 1.9010911538576778,
+        "Northfield County New Town 1": 1.4318
+      }
+    },
+    {
+      "day": 50,
+      "free_lab_share": 0.8261931773070114,
+      "free_skilled_share": 0.8098200360293232,
+      "next": {
+        "professional": 3.8564,
+        "skilled": 2.4103,
+        "unskilled": 1.4314
+      },
+      "next_blended": {
+        "Harrowfield": 1.9433278517340826,
+        "Ironbridge": 1.8545668753595506,
+        "Lakeside": 1.9017965432059922,
+        "Northfield County New Town 1": 1.4314
+      },
+      "operative": {
+        "professional": 3.8545,
+        "skilled": 2.4091,
+        "unskilled": 1.4316
+      },
+      "operative_blended": {
+        "Harrowfield": 1.9428982525430714,
+        "Ironbridge": 1.8542464396741574,
+        "Lakeside": 1.9014180216779024,
+        "Northfield County New Town 1": 1.4316
+      }
+    },
+    {
+      "day": 51,
+      "free_lab_share": 0.8272621183852538,
+      "free_skilled_share": 0.8098735947489406,
+      "next": {
+        "professional": 3.8563,
+        "skilled": 2.4102,
+        "unskilled": 1.4305
+      },
+      "next_blended": {
+        "Harrowfield": 1.942757641786517,
+        "Ironbridge": 1.85393948452809,
+        "Lakeside": 1.9011995782921347,
+        "Northfield County New Town 1": 1.4305
+      },
+      "operative": {
+        "professional": 3.8564,
+        "skilled": 2.4103,
+        "unskilled": 1.4314
+      },
+      "operative_blended": {
+        "Harrowfield": 1.9433278517340826,
+        "Ironbridge": 1.8545668753595506,
+        "Lakeside": 1.9017965432059922,
+        "Northfield County New Town 1": 1.4314
+      }
+    },
+    {
+      "day": 52,
+      "free_lab_share": 0.8245359436729643,
+      "free_skilled_share": 0.804190161642544,
+      "next": {
+        "professional": 3.8699,
+        "skilled": 2.4187,
+        "unskilled": 1.4329
+      },
+      "next_blended": {
+        "Harrowfield": 1.9526562374018994,
+        "Ironbridge": 1.858734108247191,
+        "Lakeside": 1.908657647763601,
+        "Northfield County New Town 1": 1.4329
+      },
+      "operative": {
+        "professional": 3.8563,
+        "skilled": 2.4102,
+        "unskilled": 1.4305
+      },
+      "operative_blended": {
+        "Harrowfield": 1.942757641786517,
+        "Ironbridge": 1.85393948452809,
+        "Lakeside": 1.9011995782921347,
+        "Northfield County New Town 1": 1.4305
+      }
+    },
+    {
+      "day": 53,
+      "free_lab_share": 0.8181400357426133,
+      "free_skilled_share": 0.7963616879254667,
+      "next": {
+        "professional": 3.8887,
+        "skilled": 2.4305,
+        "unskilled": 1.4387
+      },
+      "next_blended": {
+        "Harrowfield": 1.9614811096569338,
+        "Ironbridge": 1.8690492825343559,
+        "Lakeside": 1.9172264574579956,
+        "Northfield County New Town 1": 1.4387
+      },
+      "operative": {
+        "professional": 3.8699,
+        "skilled": 2.4187,
+        "unskilled": 1.4329
+      },
+      "operative_blended": {
+        "Harrowfield": 1.9526562374018994,
+        "Ironbridge": 1.858734108247191,
+        "Lakeside": 1.908657647763601,
+        "Northfield County New Town 1": 1.4329
+      }
+    },
+    {
+      "day": 54,
+      "free_lab_share": 0.8213226994751268,
+      "free_skilled_share": 0.7903392750178428,
+      "next": {
+        "professional": 3.9032,
+        "skilled": 2.4395,
+        "unskilled": 1.4358
+      },
+      "next_blended": {
+        "Harrowfield": 1.9639464768193007,
+        "Ironbridge": 1.87056601042717,
+        "Lakeside": 1.919237633653428,
+        "Northfield County New Town 1": 1.4358
+      },
+      "operative": {
+        "professional": 3.8887,
+        "skilled": 2.4305,
+        "unskilled": 1.4387
+      },
+      "operative_blended": {
+        "Harrowfield": 1.9614811096569338,
+        "Ironbridge": 1.8690492825343559,
+        "Lakeside": 1.9172264574579956,
+        "Northfield County New Town 1": 1.4387
+      }
+    },
+    {
+      "day": 55,
+      "free_lab_share": 0.8194696856884823,
+      "free_skilled_share": 0.7869590793620669,
+      "next": {
+        "professional": 3.9113,
+        "skilled": 2.4446,
+        "unskilled": 1.4375
+      },
+      "next_blended": {
+        "Harrowfield": 1.9672874700176568,
+        "Ironbridge": 1.8736168630737389,
+        "Lakeside": 1.9224397129126372,
+        "Northfield County New Town 1": 1.4375
+      },
+      "operative": {
+        "professional": 3.9032,
+        "skilled": 2.4395,
+        "unskilled": 1.4358
+      },
+      "operative_blended": {
+        "Harrowfield": 1.9639464768193007,
+        "Ironbridge": 1.87056601042717,
+        "Lakeside": 1.919237633653428,
+        "Northfield County New Town 1": 1.4358
+      }
+    },
+    {
+      "day": 56,
+      "free_lab_share": 0.8391101703296832,
+      "free_skilled_share": 0.8057258657969394,
+      "next": {
+        "professional": 3.8722,
+        "skilled": 2.4202,
+        "unskilled": 1.4231
+      },
+      "next_blended": {
+        "Harrowfield": 1.9476166301132596,
+        "Ironbridge": 1.854877949273469,
+        "Lakeside": 1.9032150620201547,
+        "Northfield County New Town 1": 1.4231
+      },
+      "operative": {
+        "professional": 3.9113,
+        "skilled": 2.4446,
+        "unskilled": 1.4375
+      },
+      "operative_blended": {
+        "Harrowfield": 1.9672874700176568,
+        "Ironbridge": 1.8736168630737389,
+        "Lakeside": 1.9224397129126372,
+        "Northfield County New Town 1": 1.4375
+      }
+    },
+    {
+      "day": 57,
+      "free_lab_share": 0.8314996383707794,
+      "free_skilled_share": 0.7951487383947413,
+      "next": {
+        "professional": 3.8916,
+        "skilled": 2.4323,
+        "unskilled": 1.4267
+      },
+      "next_blended": {
+        "Harrowfield": 1.955303988747875,
+        "Ironbridge": 1.8618426306350844,
+        "Lakeside": 1.9105564161197055,
+        "Northfield County New Town 1": 1.4267
+      },
+      "operative": {
+        "professional": 3.8722,
+        "skilled": 2.4202,
+        "unskilled": 1.4231
+      },
+      "operative_blended": {
+        "Harrowfield": 1.9476166301132596,
+        "Ironbridge": 1.854877949273469,
+        "Lakeside": 1.9032150620201547,
+        "Northfield County New Town 1": 1.4231
+      }
+    },
+    {
+      "day": 58,
+      "free_lab_share": 0.8264669844628635,
+      "free_skilled_share": 0.7878900572928624,
+      "next": {
+        "professional": 3.9091,
+        "skilled": 2.4432,
+        "unskilled": 1.4312
+      },
+      "next_blended": {
+        "Harrowfield": 1.9629649802543856,
+        "Ironbridge": 1.8689447338897653,
+        "Lakeside": 1.917949822250348,
+        "Northfield County New Town 1": 1.4312
+      },
+      "operative": {
+        "professional": 3.8916,
+        "skilled": 2.4323,
+        "unskilled": 1.4267
+      },
+      "operative_blended": {
+        "Harrowfield": 1.955303988747875,
+        "Ironbridge": 1.8618426306350844,
+        "Lakeside": 1.9105564161197055,
+        "Northfield County New Town 1": 1.4267
+      }
+    },
+    {
+      "day": 59,
+      "free_lab_share": 0.8176877347044408,
+      "free_skilled_share": 0.7751668617020941,
+      "next": {
+        "professional": 3.9396,
+        "skilled": 2.4622,
+        "unskilled": 1.4391
+      },
+      "next_blended": {
+        "Harrowfield": 1.9763513423069539,
+        "Ironbridge": 1.8813610638210363,
+        "Lakeside": 1.9308717508335564,
+        "Northfield County New Town 1": 1.4391
+      },
+      "operative": {
+        "professional": 3.9091,
+        "skilled": 2.4432,
+        "unskilled": 1.4312
+      },
+      "operative_blended": {
+        "Harrowfield": 1.9629649802543856,
+        "Ironbridge": 1.8689447338897653,
+        "Lakeside": 1.917949822250348,
+        "Northfield County New Town 1": 1.4312
+      }
+    },
+    {
+      "day": 60,
+      "free_lab_share": 0.8132041510266824,
+      "free_skilled_share": 0.7687422695777164,
+      "next": {
+        "professional": 3.955,
+        "skilled": 2.4719,
+        "unskilled": 1.4431
+      },
+      "next_blended": {
+        "Harrowfield": 1.986017656187207,
+        "Ironbridge": 1.8931529902791213,
+        "Lakeside": 1.9416602315341254,
+        "Northfield County New Town 1": 1.4431
+      },
+      "operative": {
+        "professional": 3.9396,
+        "skilled": 2.4622,
+        "unskilled": 1.4391
+      },
+      "operative_blended": {
+        "Harrowfield": 1.9763513423069539,
+        "Ironbridge": 1.8813610638210363,
+        "Lakeside": 1.9308717508335564,
+        "Northfield County New Town 1": 1.4391
+      }
+    },
+    {
+      "day": 61,
+      "free_lab_share": 0.8109028823632801,
+      "free_skilled_share": 0.7637085809635884,
+      "next": {
+        "professional": 3.9671,
+        "skilled": 2.4794,
+        "unskilled": 1.4452
+      },
+      "next_blended": {
+        "Harrowfield": 1.9907252422135628,
+        "Ironbridge": 1.8974145554358213,
+        "Lakeside": 1.9461547727287793,
+        "Northfield County New Town 1": 2.002687902
+      },
+      "operative": {
+        "professional": 3.955,
+        "skilled": 2.4719,
+        "unskilled": 1.4431
+      },
+      "operative_blended": {
+        "Harrowfield": 1.986017656187207,
+        "Ironbridge": 1.8931529902791213,
+        "Lakeside": 1.9416602315341254,
+        "Northfield County New Town 1": 1.4431
+      }
+    },
+    {
+      "day": 62,
+      "free_lab_share": 0.8114436500016787,
+      "free_skilled_share": 0.7628323380973708,
+      "next": {
+        "professional": 3.9692,
+        "skilled": 2.4808,
+        "unskilled": 1.4447
+      },
+      "next_blended": {
+        "Harrowfield": 1.9910728977294192,
+        "Ironbridge": 1.8976172216602296,
+        "Lakeside": 1.9464331731462834,
+        "Northfield County New Town 1": 2.0030541455
+      },
+      "operative": {
+        "professional": 3.9671,
+        "skilled": 2.4794,
+        "unskilled": 1.4452
+      },
+      "operative_blended": {
+        "Harrowfield": 1.9907252422135628,
+        "Ironbridge": 1.8974145554358213,
+        "Lakeside": 1.9461547727287793,
+        "Northfield County New Town 1": 2.002687902
+      }
+    },
+    {
+      "day": 63,
+      "free_lab_share": 0.805062745150443,
+      "free_skilled_share": 0.7545435046985004,
+      "next": {
+        "professional": 3.9891,
+        "skilled": 2.4932,
+        "unskilled": 1.4504
+      },
+      "next_blended": {
+        "Harrowfield": 2.000144514063789,
+        "Ironbridge": 1.906112131709782,
+        "Lakeside": 1.9552293218921404,
+        "Northfield County New Town 1": 2.012199697
+      },
+      "operative": {
+        "professional": 3.9692,
+        "skilled": 2.4808,
+        "unskilled": 1.4447
+      },
+      "operative_blended": {
+        "Harrowfield": 1.9910728977294192,
+        "Ironbridge": 1.8976172216602296,
+        "Lakeside": 1.9464331731462834,
+        "Northfield County New Town 1": 2.0030541455
+      }
+    },
+    {
+      "day": 64,
+      "free_lab_share": 0.8015998082496705,
+      "free_skilled_share": 0.7489815220894872,
+      "next": {
+        "professional": 4.0024,
+        "skilled": 2.5015,
+        "unskilled": 1.4536
+      },
+      "next_blended": {
+        "Harrowfield": 2.0058570714448694,
+        "Ironbridge": 1.9113949226260776,
+        "Lakeside": 1.960736598465998,
+        "Northfield County New Town 1": 2.0179673515000003
+      },
+      "operative": {
+        "professional": 3.9891,
+        "skilled": 2.4932,
+        "unskilled": 1.4504
+      },
+      "operative_blended": {
+        "Harrowfield": 2.000144514063789,
+        "Ironbridge": 1.906112131709782,
+        "Lakeside": 1.9552293218921404,
+        "Northfield County New Town 1": 2.012199697
+      }
+    },
+    {
+      "day": 65,
+      "free_lab_share": 0.7959476438427032,
+      "free_skilled_share": 0.741115867897486,
+      "next": {
+        "professional": 4.0213,
+        "skilled": 2.5133,
+        "unskilled": 1.4586
+      },
+      "next_blended": {
+        "Harrowfield": 2.0142400912166725,
+        "Ironbridge": 1.9191992855844786,
+        "Lakeside": 1.9688432189663505,
+        "Northfield County New Town 1": 2.0264245565
+      },
+      "operative": {
+        "professional": 4.0024,
+        "skilled": 2.5015,
+        "unskilled": 1.4536
+      },
+      "operative_blended": {
+        "Harrowfield": 2.0058570714448694,
+        "Ironbridge": 1.9113949226260776,
+        "Lakeside": 1.960736598465998,
+        "Northfield County New Town 1": 2.0179673515000003
+      }
+    },
+    {
+      "day": 66,
+      "free_lab_share": 0.7903642047552952,
+      "free_skilled_share": 0.732842224983093,
+      "next": {
+        "professional": 4.0412,
+        "skilled": 2.5257,
+        "unskilled": 1.4637
+      },
+      "next_blended": {
+        "Harrowfield": 2.0229625831745692,
+        "Ironbridge": 1.9273021596286992,
+        "Lakeside": 1.9772697463111102,
+        "Northfield County New Town 1": 2.035226485
+      },
+      "operative": {
+        "professional": 4.0213,
+        "skilled": 2.5133,
+        "unskilled": 1.4586
+      },
+      "operative_blended": {
+        "Harrowfield": 2.0142400912166725,
+        "Ironbridge": 1.9191992855844786,
+        "Lakeside": 1.9688432189663505,
+        "Northfield County New Town 1": 2.0264245565
+      }
+    },
+    {
+      "day": 67,
+      "free_lab_share": 0.7813075888973205,
+      "free_skilled_share": 0.7226420969366117,
+      "next": {
+        "professional": 4.0657,
+        "skilled": 2.541,
+        "unskilled": 1.4718
+      },
+      "next_blended": {
+        "Harrowfield": 2.03785490658532,
+        "Ironbridge": 1.9443802554592222,
+        "Lakeside": 1.9933217003028214,
+        "Northfield County New Town 1": 2.047117757
+      },
+      "operative": {
+        "professional": 4.0412,
+        "skilled": 2.5257,
+        "unskilled": 1.4637
+      },
+      "operative_blended": {
+        "Harrowfield": 2.0229625831745692,
+        "Ironbridge": 1.9273021596286992,
+        "Lakeside": 1.9772697463111102,
+        "Northfield County New Town 1": 2.035226485
+      }
+    },
+    {
+      "day": 68,
+      "free_lab_share": 0.777993204903594,
+      "free_skilled_share": 0.7009643589812903,
+      "next": {
+        "professional": 4.1064,
+        "skilled": 2.5664,
+        "unskilled": 1.4748
+      },
+      "next_blended": {
+        "Harrowfield": 2.051441730152504,
+        "Ironbridge": 1.9562188393627915,
+        "Lakeside": 2.00607562728646,
+        "Northfield County New Town 1": 2.060877822
+      },
+      "operative": {
+        "professional": 4.0657,
+        "skilled": 2.541,
+        "unskilled": 1.4718
+      },
+      "operative_blended": {
+        "Harrowfield": 2.03785490658532,
+        "Ironbridge": 1.9443802554592222,
+        "Lakeside": 1.9933217003028214,
+        "Northfield County New Town 1": 2.047117757
+      }
+    },
+    {
+      "day": 69,
+      "free_lab_share": 0.7669093706009983,
+      "free_skilled_share": 0.6862541140432654,
+      "next": {
+        "professional": 4.1475,
+        "skilled": 2.5921,
+        "unskilled": 1.4848
+      },
+      "next_blended": {
+        "Harrowfield": 2.0692194146143157,
+        "Ironbridge": 1.9727121672486265,
+        "Lakeside": 2.0232414184098193,
+        "Northfield County New Town 1": 2.0787827795
+      },
+      "operative": {
+        "professional": 4.1064,
+        "skilled": 2.5664,
+        "unskilled": 1.4748
+      },
+      "operative_blended": {
+        "Harrowfield": 2.051441730152504,
+        "Ironbridge": 1.9562188393627915,
+        "Lakeside": 2.00607562728646,
+        "Northfield County New Town 1": 2.060877822
+      }
+    },
+    {
+      "day": 70,
+      "free_lab_share": 0.7575324932101543,
+      "free_skilled_share": 0.6725163586040066,
+      "next": {
+        "professional": 4.186,
+        "skilled": 2.6162,
+        "unskilled": 1.4932
+      },
+      "next_blended": {
+        "Harrowfield": 2.085320659916798,
+        "Ironbridge": 1.9875416786441837,
+        "Lakeside": 2.0387367840675927,
+        "Northfield County New Town 1": 2.095010047
+      },
+      "operative": {
+        "professional": 4.1475,
+        "skilled": 2.5921,
+        "unskilled": 1.4848
+      },
+      "operative_blended": {
+        "Harrowfield": 2.0692194146143157,
+        "Ironbridge": 1.9727121672486265,
+        "Lakeside": 2.0232414184098193,
+        "Northfield County New Town 1": 2.0787827795
+      }
+    },
+    {
+      "day": 71,
+      "free_lab_share": 0.7527838026343068,
+      "free_skilled_share": 0.6650591076489639,
+      "next": {
+        "professional": 4.2039,
+        "skilled": 2.6274,
+        "unskilled": 1.4975
+      },
+      "next_blended": {
+        "Harrowfield": 2.0930336683808757,
+        "Ironbridge": 1.9946910849351178,
+        "Lakeside": 2.0461812811060005,
+        "Northfield County New Town 1": 2.1027789055
+      },
+      "operative": {
+        "professional": 4.186,
+        "skilled": 2.6162,
+        "unskilled": 1.4932
+      },
+      "operative_blended": {
+        "Harrowfield": 2.085320659916798,
+        "Ironbridge": 1.9875416786441837,
+        "Lakeside": 2.0387367840675927,
+        "Northfield County New Town 1": 2.095010047
+      }
+    },
+    {
+      "day": 72,
+      "free_lab_share": 0.7434649370056096,
+      "free_skilled_share": 0.6541406813442832,
+      "next": {
+        "professional": 4.2301,
+        "skilled": 2.6438,
+        "unskilled": 1.5059
+      },
+      "next_blended": {
+        "Harrowfield": 2.1055460951528215,
+        "Ironbridge": 2.0065244121120998,
+        "Lakeside": 2.058370171154519,
+        "Northfield County New Town 1": 2.1153586275
+      },
+      "operative": {
+        "professional": 4.2039,
+        "skilled": 2.6274,
+        "unskilled": 1.4975
+      },
+      "operative_blended": {
+        "Harrowfield": 2.0930336683808757,
+        "Ironbridge": 1.9946910849351178,
+        "Lakeside": 2.0461812811060005,
+        "Northfield County New Town 1": 2.1027789055
+      }
+    },
+    {
+      "day": 73,
+      "free_lab_share": 0.7384044950553444,
+      "free_skilled_share": 0.6456602190204431,
+      "next": {
+        "professional": 4.2504,
+        "skilled": 2.6565,
+        "unskilled": 1.5104
+      },
+      "next_blended": {
+        "Harrowfield": 2.1140744388495043,
+        "Ironbridge": 2.014387541149776,
+        "Lakeside": 2.0665815931908926,
+        "Northfield County New Town 1": 2.1513638371919623
+      },
+      "operative": {
+        "professional": 4.2301,
+        "skilled": 2.6438,
+        "unskilled": 1.5059
+      },
+      "operative_blended": {
+        "Harrowfield": 2.1055460951528215,
+        "Ironbridge": 2.0065244121120998,
+        "Lakeside": 2.058370171154519,
+        "Northfield County New Town 1": 2.1153586275
+      }
+    },
+    {
+      "day": 74,
+      "free_lab_share": 0.7330822172768209,
+      "free_skilled_share": 0.6383215294725346,
+      "next": {
+        "professional": 4.268,
+        "skilled": 2.6675,
+        "unskilled": 1.5152
+      },
+      "next_blended": {
+        "Harrowfield": 2.1225758557612853,
+        "Ironbridge": 2.022938358164018,
+        "Lakeside": 2.075130228228428,
+        "Northfield County New Town 1": 2.159467084211407
+      },
+      "operative": {
+        "professional": 4.2504,
+        "skilled": 2.6565,
+        "unskilled": 1.5104
+      },
+      "operative_blended": {
+        "Harrowfield": 2.1140744388495043,
+        "Ironbridge": 2.014387541149776,
+        "Lakeside": 2.0665815931908926,
+        "Northfield County New Town 1": 2.1513638371919623
+      }
+    },
+    {
+      "day": 75,
+      "free_lab_share": 0.7247543322951545,
+      "free_skilled_share": 0.6269767389647212,
+      "next": {
+        "professional": 4.2953,
+        "skilled": 2.6845,
+        "unskilled": 1.5227
+      },
+      "next_blended": {
+        "Harrowfield": 2.1348617768862157,
+        "Ironbridge": 2.034439168718512,
+        "Lakeside": 2.087042293479864,
+        "Northfield County New Town 1": 2.172043696031217
+      },
+      "operative": {
+        "professional": 4.268,
+        "skilled": 2.6675,
+        "unskilled": 1.5152
+      },
+      "operative_blended": {
+        "Harrowfield": 2.1225758557612853,
+        "Ironbridge": 2.022938358164018,
+        "Lakeside": 2.075130228228428,
+        "Northfield County New Town 1": 2.159467084211407
+      }
+    }
+  ]
+}
