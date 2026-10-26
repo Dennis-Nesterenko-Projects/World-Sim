@@ -203,7 +203,7 @@ def run() -> None:
         "# Economic integrity -- design, rules, and what was NOT built\n\n"
         "## Rank 6 decisions\n\n"
         "- Media influence stock: decay 2%/day, cap 0.25 per faction, applied after the outlet loop (gross delta still reported in faction_delta_by_faction).  Stance stays frozen at formation (not changed in this package).\n"
-        "- Best-medium outlet selection: _media_for_town returns the highest-rank operating outlet, so wiring upgrades add at most one outlet per medium step instead of one every 3 days.\n"
+        "- Best-medium outlet selection: the upgrade gate scans operating outlets directly for the highest-rank medium, so wiring upgrades add at most one outlet per medium step instead of one every 3 days. (Media audience choice, D8 step 6, removed the old best-outlet helper; the gate behaviour is unchanged.)\n"
         "- Policy: 90-day cooldown, tighten 0.10 -> 0.25 at Green >= 0.20 (original first change preserved), then to 0.40 at >= 0.35, loosen one step below 0.10.  _policy_changed is now a has-ever-changed flag only, not a gate.\n"
         "- NOT built: decay of non-media faction influence (permit-driven influence in governments.py still only rises, capped at 1.0) -- so total faction influence can still reach 1.0 from permits alone; only the media-attributable part is now bounded and fading.  Stated, not hidden.\n\n"
         "## Rank 7 decisions\n\n"

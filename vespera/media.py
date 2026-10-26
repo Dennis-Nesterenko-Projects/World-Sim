@@ -29,11 +29,15 @@ lists:
     needs no telecom).  An online outlet therefore cannot
     operate before the broadband tier unlocks; if broadband
     never unlocks in a run, online is proved in tests only.
-  * Audience — aggregate readers/viewers/listeners by town
-    (population x medium penetration), reported separately
-    from resident population.  Audience members are NOT
-    named individuals in this build; individual reader
-    identities are not claimed.
+  * Audience — aggregate readers/viewers/listeners by town,
+    SPLIT BY CHOICE (D8 step 6): the town's readers choose
+    among its outlets by credibility, stance fit, and price;
+    the addressable audience (population x best penetration
+    present) is split by weight, never one full penetration
+    per outlet.  Audience members are NOT named individuals
+    in this build; individual reader identities are not
+    claimed, and shares are per town, not per population
+    group (no town-population partition exists yet).
   * Advertising — a reconciled transfer, not created money:
     up to 3 of the richest operating companies in the outlet's
     town pay $2/day each; advertiser cash falls by exactly
@@ -111,10 +115,19 @@ names are generated from town + medium.
 
 LIMITATIONS, STATED PLAINLY
 ----------------------------
-- Audience is aggregate, not named readers.
-- One media company per town at a time in this build (a
-  replacement may form if the first closes), documented
-  simplification, not a market claim.
+- Audience is aggregate, not named readers; shares are per
+  town, not per population group (group extension is a
+  follow-up once a town-population partition exists).
+- One MAIN media company per town at a time, plus medium
+  upgrades (print -> broadcast -> online) when the wiring
+  flag allows, plus at most one niche outlet serving an
+  unfilled stance.  A replacement may form if the first
+  closes.  Settlements get no outlets: formation iterates
+  the three backbone towns only, as before.
+- Credibility is a newsworthiness proxy (covers real
+  high-grievance stories -> up, quiet days -> down), not
+  verified accuracy against story outcomes, which the
+  engine does not record per story.
 - Subscription revenue is an external flow, like service
   revenue; advertising is a real transfer from advertisers.
 - Price-gap change is observed, not solely attributable;
@@ -163,6 +176,20 @@ EXCLUDED_ADVERTISER_KINDS = frozenset({
     "property_management", "real_estate_broker", "media",
 })
 DISTRESS_GRACE_DAYS = 10
+# MEDIA AUDIENCE CHOICE (D8 step 6, 2026-10-26): the people of a
+# town choose among its outlets; the town does not pick a "best"
+# outlet for them.  Shares are computed per town per day (see
+# audience_split) from measured outlet attributes; the group
+# extension (shares per population group) is a follow-up, because
+# no population partition of a town's population exists yet to
+# split by -- groups today are emergent trait groups, not a
+# partition of TOWN_POPULATION.
+AUDIENCE_CLOSURE_SHARE = 0.10
+AUDIENCE_CLOSURE_GRACE_DAYS = 14
+PRICE_ELASTICITY = 10.0
+NICHE_AFFINITY_MIN = 0.25
+DEMAND_MIN_SHARE = 0.05
+STANCE_AFFINITY_FLOOR = 0.20
 GRIEVANCE_NEWS_MIN = 0.50
 GRIEVANCE_SPREAD_FACTOR = 0.20
 GRIEVANCE_SPREAD_CAP = 0.30
@@ -193,6 +220,70 @@ def md5_offset(key: str) -> int:
     return int(hashlib.md5(key.encode()).hexdigest(), 16)
 
 
+def price_factor(sub_price: float, wage: float) -> float:
+    """Price drag on readership: 1.0 when free, falling as the
+    subscription eats a larger share of a day's wage.  The
+    0.50 floor keeps price a drag, never a veto: even the
+    dearest medium keeps half its weight on price alone.
+    PRICE_ELASTICITY is a chosen constant, not a measured
+    elasticity -- stated, not hidden."""
+    if wage <= 0:
+        return 1.0
+    return clamp(1.0 - min(0.50, PRICE_ELASTICITY * sub_price / wage),
+                 0.0, 1.0)
+
+
+def stance_affinity(sector_share: float, has_sector_data: bool) -> float:
+    """How well an outlet's stance fits its town: the share of
+    the town's operating enterprises in sectors its stance
+    faction supports, floored at 0.20 (general-news readership:
+    a mismatched outlet still finds some readers) and stretched
+    to 1.0 at full sector match.  With no sector data at all
+    (fresh world, nothing operating) there is nothing to
+    contradict the stance, so affinity is 1.0 -- otherwise a
+    single outlet in a fresh world would read zero audience,
+    which would be an artefact of the test setup, not a
+    readership fact."""
+    if not has_sector_data:
+        return 1.0
+    return STANCE_AFFINITY_FLOOR + (1.0 - STANCE_AFFINITY_FLOOR) * clamp(
+        sector_share, 0.0, 1.0)
+
+
+def audience_split(addressable: float, weights: Dict[str, float]) -> Dict[str, float]:
+    """Split an addressable audience among outlets by weight.
+    Fractions sum to exactly 1.0 when any weight is positive
+    (pure function, unit-tested); zero total weight splits
+    nothing, it does not invent readers.  The identity the
+    run must hold is: sum of outlet audiences == addressable
+    whenever weights are positive, so no reader is created or
+    lost by the split -- a closed outlet's audience returns
+    to the pool and redistributes the next day."""
+    total = sum(weights.values())
+    if total <= 0:
+        return {k: 0.0 for k in weights}
+    return {k: addressable * w / total for k, w in weights.items()}
+
+
+def audience_closure_due(fraction: float, low_days: int) -> bool:
+    """Audience-loss closure predicate: share below threshold
+    for the full grace period, consecutively."""
+    return fraction < AUDIENCE_CLOSURE_SHARE and low_days >= AUDIENCE_CLOSURE_GRACE_DAYS
+
+
+def unserved_niches(affinities: Dict[str, float], served: set,
+                    min_affinity: float = NICHE_AFFINITY_MIN) -> list:
+    """Stance niches with real local demand that no operating
+    outlet serves, best affinity first.  Factions with no
+    supported sectors (Fiscal Conservatives, Labour Alliance
+    in the Valdris five) can never clear the sector bar --
+    their niches are unmeasurable by this signal and are a
+    stated follow-up, not silently scored zero and forgotten."""
+    return sorted((fid for fid, aff in affinities.items()
+                   if aff >= min_affinity and fid not in served),
+                  key=lambda fid: -affinities[fid])
+
+
 @dataclass
 class MediaCompany:
     company_id: str
@@ -218,6 +309,16 @@ class MediaCompany:
     distress_days: int = 0
     coverage_total: int = 0
     news_total: int = 0
+    # AUDIENCE CHOICE (D8 step 6): today's split audience and
+    # share fraction (0.0 when the outlet holds no audience);
+    # consecutive days below the closure share; why it closed
+    # ("distress" | "audience" | "no_staff" | ""); whether this
+    # outlet formed to serve an unfilled stance niche.
+    audience_today: float = 0.0
+    audience_share: float = 0.0
+    low_share_days: int = 0
+    close_reason: str = ""
+    niche: bool = False
 
 
 @dataclass
@@ -290,6 +391,7 @@ class MediaWorld:
         self._news_seq = 0
         self._counter = 0
         self._proto: Dict[str, int] = {}
+        self._niche_proto: Dict[str, int] = {}
         self._first_events: set = set()
         # Measured effects, attributable to media only.
         self.faction_delta_by_faction: Dict[str, float] = {}
@@ -318,22 +420,23 @@ class MediaWorld:
             self.events.append(text)
 
     # -- helpers ------------------------------------------------------
-    def _media_for_town(self, town: str) -> Optional[MediaCompany]:
-        # ECONOMIC INTEGRITY: return the BEST-medium operating outlet,
-        # not the earliest.  The old earliest-first choice made the
-        # wiring upgrade check re-fire every 3 days (print still
-        # operating, broadcast still "better"), spawning a new
-        # broadcast outlet every proto cycle -- 19 Ironbridge
-        # broadcasts in a 75-day full-chain run.  Best-first means
-        # at most one upgrade per medium step (print -> broadcast
-        # -> online), which is what the wiring hook documents.
-        _rank = {"print": 0, "broadcast": 1, "online": 2}
-        best: Optional[MediaCompany] = None
-        for m in self.companies:
-            if m.town == town and m.status in ("operating", "distressed"):
-                if best is None or _rank.get(m.medium, 0) > _rank.get(best.medium, 0):
-                    best = m
-        return best
+    # AUDIENCE CHOICE (D8 step 6): the old best-outlet helper
+    # is REMOVED, not demoted.  It was a system-level pick
+    # presented as the town choosing, and formation gating now
+    # scans operating outlets directly (see _try_form).  The
+    # reporting-only ranking below is read by the run script
+    # and vault only; no production rule calls it -- a test
+    # greps this file to prove that.
+    def ranked_outlets_for_town(self, town: str) -> List[MediaCompany]:
+        """Reporting only: the town's operating outlets ranked
+        by today's audience share, largest first.  No rule
+        reads this ranking; readers choose via _audience_shares,
+        and formation gates on the outlet list directly."""
+        day = getattr(self, "_audience_day", {}).get(town, {})
+        fracs = day.get("fraction", {}) if isinstance(day, dict) else {}
+        live = [m for m in self.companies
+                if m.town == town and m.status in ("operating", "distressed")]
+        return sorted(live, key=lambda m: -fracs.get(m.company_id, 0.0))
 
     def _pay_tax(self, comp: Company, profit_day: float) -> float:
         if profit_day != 0:
@@ -370,13 +473,37 @@ class MediaWorld:
             pass
         return "print"
 
+    def _sector_counts(self, town: str) -> Dict[str, float]:
+        """Operating construction enterprises per sector, town."""
+        counts: Dict[str, float] = {}
+        for e in self.cw.operations.values():
+            if e.town == town:
+                counts[e.sector] = counts.get(e.sector, 0.0) + 1.0
+        return counts
+
+    def _stance_affinities(self, town: str) -> Dict[str, float]:
+        """Per-faction stance affinity for this town's readers:
+        sector share of the town's operating enterprises in
+        sectors the faction supports, floored (see
+        stance_affinity).  This is the reader population's
+        stance distribution as the engine can measure it --
+        faction influences themselves are country-wide, not
+        per-town, so there is no per-town faction-influence
+        distribution to read instead."""
+        counts = self._sector_counts(town)
+        total = sum(counts.values())
+        out: Dict[str, float] = {}
+        for fid, fac in self.gov.factions.items():
+            share = (sum(counts.get(s, 0.0)
+                         for s in fac.get("supported_sectors", ())) / total
+                     if total > 0 else 0.0)
+            out[fid] = stance_affinity(share, total > 0)
+        return out
+
     def _stance_for_town(self, town: str) -> str:
         """Faction whose supported sectors best match the town's
         operating construction enterprises (counted, not preset)."""
-        sector_counts: Dict[str, float] = {}
-        for e in self.cw.operations.values():
-            if e.town == town:
-                sector_counts[e.sector] = sector_counts.get(e.sector, 0.0) + 1.0
+        sector_counts = self._sector_counts(town)
         best_faction = ""
         best_score = 0.0
         for fid, fac in self.gov.factions.items():
@@ -395,7 +522,66 @@ class MediaWorld:
         return ""
 
     def _audience(self, town: str, medium: str) -> float:
+        # Kept for backward-compatible single-outlet reporting:
+        # the flat penetration audience an outlet would hold
+        # alone.  The live rule is _audience_shares, which splits
+        # the addressable audience among competing outlets.
         return TOWN_POPULATION[town] * MEDIUM_SPECS[medium]["penetration"]
+
+    def _outlet_weight(self, m: MediaCompany, affinities: Dict[str, float]) -> float:
+        """One outlet's readership weight: credibility x stance
+        affinity x price factor.  Credibility is the existing
+        moving value (0.60 start, +0.01 on a high-grievance
+        news day, -0.005 otherwise, [0.30, 0.95]) -- a stated
+        proxy, not verified accuracy: the engine records no
+        per-story outcome to score coverage against, so
+        accuracy-vs-outcomes is a follow-up, not a claim made
+        here.  A new outlet starts at CREDIBILITY_START, the
+        same as every outlet before it; it earns or loses
+        credibility by covering, not by being new."""
+        try:
+            wage = float(_wage_for(self.cw, m.town))
+        except Exception:
+            wage = WAGE_PER_DAY
+        return (float(m.credibility)
+                * affinities.get(m.stance_faction, 0.0)
+                * price_factor(MEDIUM_SPECS[m.medium]["sub_price"], wage))
+
+    def _audience_shares(self, town: str):
+        """The day's audience split for one town.  Returns
+        (addressable, {company_id: audience}, {company_id:
+        share fraction}).  Addressable is the town's
+        population x the best penetration among its operating
+        outlets: readers choose AMONG outlets, so total reach
+        is set by the best medium present, and the split sums
+        to exactly that -- never to one full penetration per
+        outlet, which was the old per-outlet accounting.  A
+        lone outlet keeps its full flat audience (fraction
+        1.0), so single-outlet towns are unchanged by the
+        split itself; only multi-outlet towns move."""
+        live = [m for m in self.companies
+                if m.town == town and m.status in ("operating", "distressed")]
+        if not live:
+            return 0.0, {}, {}
+        addressable = (TOWN_POPULATION[town]
+                       * max(MEDIUM_SPECS[m.medium]["penetration"] for m in live))
+        affinities = self._stance_affinities(town)
+        weights = {m.company_id: self._outlet_weight(m, affinities) for m in live}
+        split = audience_split(addressable, weights)
+        fractions = {cid: (aud / addressable if addressable > 0 else 0.0)
+                     for cid, aud in split.items()}
+        return addressable, split, fractions
+
+    def _unserved_audience(self, town: str) -> float:
+        """Audience no operating outlet reaches: town
+        population minus current addressable reach.  The
+        formation demand gate (see _try_form)."""
+        live = [m for m in self.companies
+                if m.town == town and m.status in ("operating", "distressed")]
+        if not live:
+            return float(TOWN_POPULATION[town])
+        reach = max(MEDIUM_SPECS[m.medium]["penetration"] for m in live)
+        return float(TOWN_POPULATION[town]) * (1.0 - reach)
 
     # -- formation ------------------------------------------------------
     def _try_form(self, town: str) -> None:
@@ -408,7 +594,12 @@ class MediaWorld:
         # behaviour: one outlet per town, so earlier runs and
         # tests are unchanged.
         _rank = {"print": 0, "broadcast": 1, "online": 2}
-        _existing = self._media_for_town(town)
+        # AUDIENCE CHOICE: formation gating scans operating
+        # outlets directly -- no "best outlet" helper is read.
+        _live = [m for m in self.companies
+                 if m.town == town and m.status in ("operating", "distressed")]
+        _existing = (max(_live, key=lambda m: _rank.get(m.medium, 0))
+                     if _live else None)
         if _existing is not None:
             if not getattr(self, "allow_medium_upgrade", False):
                 return
@@ -421,6 +612,16 @@ class MediaWorld:
                 return
         elif any(m.town == town and m.status == "building"
                  for m in self.companies):
+            return
+        # FORMATION FROM DEMAND: no outlet forms into a
+        # saturated town.  On the current three-medium ladder
+        # this gate is always satisfied whenever formation is
+        # otherwise allowed (best penetration 0.35 leaves
+        # 0.65 of the town unserved), so it bites only if the
+        # ladder extends or a duplicate is attempted -- it is
+        # stated as an invariant and unit-tested, not sold as
+        # a binding constraint in this run.
+        if self._unserved_audience(town) < DEMAND_MIN_SHARE * TOWN_POPULATION[town]:
             return
         ops_here = sum(1 for e in self.cw.operations.values() if e.town == town)
         if ops_here < MEDIA_UNMET_OPS_MIN:
@@ -453,9 +654,67 @@ class MediaWorld:
             f"{name} (medium {medium}, sponsor {sponsor.name} "
             f"transferred ${MEDIA_SEED:,.2f} seed capital)")
 
+    def _try_niche_form(self, town: str) -> None:
+        """FORMATION FROM DEMAND, stance niches: a town with
+        an operating outlet may still gain one niche outlet
+        when a faction with real local sector demand
+        (affinity >= NICHE_AFFINITY_MIN) has no operating or
+        building outlet serving it.  At most one niche outlet
+        per town: a niche that finds no unfilled stance does
+        not form, and a second niche does not stack.  Same
+        sponsor / proto / premises mechanics as main
+        formation, so a niche outlet is a real company, not a
+        label.  This path is how formation stops being purely
+        company-driven: the trigger is unserved reader demand
+        for a stance, measured from town sectors."""
+        _live = [m for m in self.companies
+                 if m.town == town and m.status in ("operating", "distressed")]
+        if not _live:
+            return
+        if any(m.town == town and m.niche and m.status in ("operating", "distressed", "building")
+               for m in self.companies):
+            return
+        served = {m.stance_faction for m in self.companies
+                  if m.town == town and m.status in ("operating", "distressed", "building")}
+        niches = unserved_niches(self._stance_affinities(town), served)
+        if not niches:
+            return
+        ops_here = sum(1 for e in self.cw.operations.values() if e.town == town)
+        if ops_here < MEDIA_UNMET_OPS_MIN:
+            return
+        self._niche_proto[town] = self._niche_proto.get(town, 0) + 1
+        if self._niche_proto[town] < PROTO_DAYS:
+            return
+        cands = [c for c in self.registry.companies.values()
+                 if c.town == town and c.status == "operating"
+                 and c.kind != "insurance" and c.cash >= MEDIA_SEED]
+        if not cands:
+            return
+        cands.sort(key=lambda c: (-c.cash, c.entity_id))
+        sponsor = cands[0]
+        sponsor.cash -= MEDIA_SEED
+        medium = self._medium_for_town(town)
+        stance = niches[0]
+        name = f"{town} {medium.capitalize()} News ({stance})"
+        comp = Company(
+            entity_id=self.registry._next_id("company"), name=name,
+            town=town, kind="media", sector="media",
+            cash=MEDIA_SEED, cash_start=MEDIA_SEED,
+            formed_day=self.day)
+        self.registry.add(comp)
+        self.companies.append(MediaCompany(
+            company_id=comp.entity_id, town=town, medium=medium,
+            stance_faction=stance, status="building",
+            seed_capital=MEDIA_SEED, niche=True))
+        self.events.append(
+            f"day {self.day}: niche media premises building in {town}: "
+            f"{name} (stance niche {stance}, sponsor {sponsor.name} "
+            f"transferred ${MEDIA_SEED:,.2f} seed capital)")
+
     def _step_formation(self) -> None:
         for town in sorted(TOWNS):
             self._try_form(town)
+            self._try_niche_form(town)
         for m in list(self.companies):
             if m.status != "building":
                 continue
@@ -478,9 +737,10 @@ class MediaWorld:
             else:
                 m.status = "closed"
                 m.failed_day = self.day
+                m.close_reason = "no_staff"
                 comp.status = "closed"
 
-    def _close(self, m: MediaCompany) -> None:
+    def _close(self, m: MediaCompany, reason: str = "distress") -> None:
         comp = self.registry.companies[m.company_id]
         try:
             self.svc._release_staff(m.town, m.staff_lab, m.staff_skilled)
@@ -489,8 +749,16 @@ class MediaWorld:
         comp.status = "closed"
         m.status = "closed"
         m.failed_day = self.day
+        # AUDIENCE CHOICE: the reason is recorded, not just
+        # the fact.  An audience closure frees its readers to
+        # the surviving outlets the next day (the split
+        # renormalises over survivors); it never vanishes
+        # them, and it never pays or charges anything -- the
+        # cash-distress path is the only one that touches
+        # money, and it is unchanged.
+        m.close_reason = reason
         self.events.append(
-            f"day {self.day}: media CLOSED in {m.town}: {comp.name}")
+            f"day {self.day}: media CLOSED in {m.town}: {comp.name} ({reason})")
 
     # -- news queue buckets (Tier A item 10, media part) -----------
     def _news_buckets_sync(self) -> None:
@@ -539,6 +807,25 @@ class MediaWorld:
         self._media_delta_today: Dict[str, float] = {}
         # Record the price gap on the first day any outlet operates.
         operating = [m for m in self.companies if m.status in ("operating", "distressed")]
+        # AUDIENCE CHOICE: the day's split, computed ONCE per
+        # town before the outlet loop, so revenue, coverage,
+        # faction delta, and price convergence all read the
+        # same shares -- no outlet reads a different split
+        # from another.  Leaders (largest share per town) are
+        # the only outlets that file inter-town news: a town's
+        # voice abroad is its most-read outlet, not every
+        # outlet shouting the same story (the old per-outlet
+        # filing duplicated signals; the delivery stock is
+        # max-based, so duplicates never stacked, but the
+        # event counts overstated the town's voice).
+        self._audience_day: Dict[str, Dict] = {}
+        _leaders: Dict[str, str] = {}
+        for _town in TOWNS:
+            _addr, _split, _frac = self._audience_shares(_town)
+            self._audience_day[_town] = {
+                "addressable": _addr, "audience": _split, "fraction": _frac}
+            if _frac:
+                _leaders[_town] = max(_frac.items(), key=lambda kv: kv[1])[0]
         if operating and not self._gap_recorded:
             self.price_gap_first = self._price_gap()
             self._gap_recorded = True
@@ -582,14 +869,21 @@ class MediaWorld:
             if m.status not in ("operating", "distressed"):
                 continue
             comp = self.registry.companies[m.company_id]
-            audience = self._audience(m.town, m.medium)
+            # AUDIENCE CHOICE: the split audience, not the
+            # flat penetration audience.  A lone outlet keeps
+            # fraction 1.0 and its old audience exactly.
+            _day = self._audience_day.get(m.town, {})
+            audience = _day.get("audience", {}).get(m.company_id, 0.0)
+            m.audience_today = audience
+            m.audience_share = _day.get("fraction", {}).get(m.company_id, 0.0)
             m.audience_total += audience
             # GRIEVANCE-TRUTH AUDIT (D8 step 4): this reader
             # already points at the audited single truth --
             # GovernmentsWorld.town_grievance -- so no source
             # change is needed here. Only the fallback is now
-            # labelled. Media audience choice (D8 step 5) is a
-            # separate build and is NOT built in this lane.
+            # labelled. Audience choice (this build) does not
+            # touch the grievance source: the spread term
+            # reads the audited single grievance, as before.
             home_grievance = 0.0
             try:
                 home_grievance = self.gov.town_grievance(m.town)
@@ -608,27 +902,35 @@ class MediaWorld:
                 topic=topic, source_town=m.town, audience=audience))
             m.coverage_total += 1
             if is_news:
-                m.news_total += 1
+                # Credibility moves on COVERAGE, not on filing:
+                # every outlet that covers a real high-grievance
+                # story gains, whether or not it is the town's
+                # filing leader -- otherwise leadership would
+                # entrench itself through credibility alone.
                 m.credibility = clamp(m.credibility + CREDIBILITY_UP,
                                       CREDIBILITY_MIN, CREDIBILITY_MAX)
-                # Queue the story to every other town, delivered
-                # after the source town's communication delay.
-                try:
-                    delay = self.fam.comm.delay_days.get(m.town, 1)
-                except Exception:
-                    delay = 1
-                for other in TOWNS:
-                    if other == m.town:
-                        continue
-                    self._queue_news(NewsSignal(
-                        day_sent=self.day, day_delivered=self.day + delay,
-                        from_town=m.town, to_town=other,
-                        grievance=home_grievance))
-                self._event_once(
-                    f"news_{m.town}",
-                    f"day {self.day}: {comp.name} files high-grievance "
-                    f"news from {m.town} (grievance {home_grievance:.2f}, "
-                    f"delay {delay} days)")
+                # Filing is leader-only (see _step_media head).
+                if _leaders.get(m.town) == m.company_id:
+                    m.news_total += 1
+                    # Queue the story to every other town,
+                    # delivered after the source town's
+                    # communication delay.
+                    try:
+                        delay = self.fam.comm.delay_days.get(m.town, 1)
+                    except Exception:
+                        delay = 1
+                    for other in TOWNS:
+                        if other == m.town:
+                            continue
+                        self._queue_news(NewsSignal(
+                            day_sent=self.day, day_delivered=self.day + delay,
+                            from_town=m.town, to_town=other,
+                            grievance=home_grievance))
+                    self._event_once(
+                        f"news_{m.town}",
+                        f"day {self.day}: {comp.name} files high-grievance "
+                        f"news from {m.town} (grievance {home_grievance:.2f}, "
+                        f"delay {delay} days)")
             else:
                 m.credibility = clamp(m.credibility - CREDIBILITY_DOWN,
                                       CREDIBILITY_MIN, CREDIBILITY_MAX)
@@ -638,8 +940,18 @@ class MediaWorld:
             # below), NOT added permanently per outlet per day.
             if m.stance_faction and m.stance_faction in self.gov.factions:
                 # POPULATION TRAITS HOOK: multiplier 1.0 by default.
+                # AUDIENCE CHOICE: the delta scales with the
+                # outlet's actual audience share.  The old rule
+                # added the full delta per outlet per day, so
+                # two outlets in one town moved a faction twice
+                # as far as one (logic-audit finding 2:
+                # per-outlet, not per-town).  Now a town's
+                # outlets together contribute at most one
+                # outlet's worth, split by share; a lone outlet
+                # keeps fraction 1.0 and its old delta exactly.
                 _mult = float(self.faction_delta_multiplier_by_town.get(m.town, 1.0))
-                delta = FACTION_DELTA_BASE * m.credibility * _mult
+                delta = (FACTION_DELTA_BASE * m.credibility * _mult
+                         * m.audience_share)
                 self._media_delta_today = getattr(self, "_media_delta_today", {})
                 self._media_delta_today[m.stance_faction] = (
                     self._media_delta_today.get(m.stance_faction, 0.0) + delta)
@@ -702,30 +1014,54 @@ class MediaWorld:
                 fac = self.gov.factions[_fid]
                 fac["influence"] = clamp(fac["influence"] + _net, 0.0, 1.0)
             self.media_influence_stock_by_faction[_fid] = _after
-        # Price discovery: towns with an operating outlet move
-        # their listed prices toward the country mean.
+        # Price discovery, AUDIENCE CHOICE: once per town, not
+        # once per outlet (same logic-audit finding 2 as the
+        # faction delta -- the old loop applied convergence
+        # once per outlet, so two outlets moved prices twice
+        # as far).  The town's rate uses its outlets'
+        # audience-weighted mean credibility; a lone outlet
+        # keeps its old rate exactly.
         listed = [l for l in self.listings if l.status == "listed"]
         if listed and operating:
             country_mean = sum(l.price for l in listed) / len(listed)
-            # Group once by town (same listings, same order per
-            # town as the original per-outlet filter) instead of
-            # re-scanning all listings per outlet.  country_mean
-            # stays fixed for the whole loop, as before, so two
-            # outlets in one town still apply convergence twice.
             _listed_by_town = {}
             for _l in listed:
                 _listed_by_town.setdefault(_l.town, []).append(_l)
-            for m in operating:
-                town_listings = _listed_by_town.get(m.town)
+            for _town in TOWNS:
+                town_listings = _listed_by_town.get(_town)
                 if not town_listings:
                     continue
-                rate = PRICE_CONVERGE_RATE * m.credibility
+                _town_outlets = [m for m in operating if m.town == _town]
+                if not _town_outlets:
+                    continue
+                _wsum = sum(m.audience_share for m in _town_outlets)
+                if _wsum > 0:
+                    _cred = sum(m.credibility * m.audience_share
+                                for m in _town_outlets) / _wsum
+                else:
+                    _cred = sum(m.credibility for m in _town_outlets) / len(_town_outlets)
+                rate = PRICE_CONVERGE_RATE * _cred
                 for l in town_listings:
                     adj = (country_mean - l.price) * rate
                     if adj != 0.0:
                         l.price = clamp(l.price + adj, 0.50, 200.0)
                         l.last_price = l.price
                         self.price_adjustment_total += abs(adj)
+        # AUDIENCE-LOSS CLOSURE, end of day: an outlet whose
+        # share stays below threshold for the full grace
+        # period closes for audience loss (not cash distress).
+        # Its readers redistribute the next day, because the
+        # split renormalises over the survivors -- closure
+        # never deletes audience, it only removes a voice.
+        for m in list(self.companies):
+            if m.status not in ("operating", "distressed"):
+                continue
+            if m.audience_share < AUDIENCE_CLOSURE_SHARE:
+                m.low_share_days += 1
+            else:
+                m.low_share_days = 0
+            if audience_closure_due(m.audience_share, m.low_share_days):
+                self._close(m, reason="audience")
         if operating:
             self.price_gap_end = self._price_gap()
 
@@ -817,6 +1153,28 @@ class MediaWorld:
                           f"${self.price_adjustment_total:,.2f}, gap first "
                           f"${self.price_gap_first if self.price_gap_first is not None else 0.0:,.2f}, "
                           f"gap end ${self.price_gap_end if self.price_gap_end is not None else 0.0:,.2f}")
+        # AUDIENCE CHOICE identity: the last computed day's
+        # split sums to its addressable audience per town
+        # (fractions to 1.0), and close reasons are from the
+        # known set.  Worlds that never stepped carry no
+        # audience day and skip this check.
+        for _town, _day in getattr(self, "_audience_day", {}).items():
+            if not isinstance(_day, dict) or "fraction" not in _day:
+                continue
+            _fsum = sum(_day["fraction"].values())
+            _asum = sum(_day["audience"].values())
+            if abs(_fsum - 1.0) > 1e-9 and _day["audience"]:
+                gaps.append(f"audience fractions in {_town} sum to {_fsum:.6f}, not 1.0")
+            elif abs(_asum - _day["addressable"]) > 1e-6 and _day["audience"]:
+                gaps.append(f"audience in {_town} sums to {_asum:.2f}, "
+                            f"addressable {_day['addressable']:.2f}")
+            else:
+                checks.append(f"audience identity {_town}: shares sum to "
+                              f"{_fsum:.4f}, audience {_asum:.1f} = "
+                              f"addressable {_day['addressable']:.1f}")
+        for m in self.companies:
+            if m.close_reason not in ("", "distress", "audience", "no_staff"):
+                gaps.append(f"{m.company_id}: unknown close reason {m.close_reason!r}")
         checks.append(f"media companies operating: "
                       f"{len([m for m in self.companies if m.status == 'operating'])}")
         checks.append(f"media faction delta total: "

@@ -1,0 +1,447 @@
+{
+ "bail_posted": 15.0,
+ "bail_set": 40.0,
+ "capital": 45329.96,
+ "demographics": 27018.792938123803,
+ "gaps": [],
+ "media_closed": [
+  [
+   "Harrowfield Broadcast News",
+   "distress"
+  ]
+ ],
+ "media_companies": 8,
+ "media_faction_delta": {
+  "faction_green": 0.0061,
+  "faction_industrial": 0.0989
+ },
+ "media_influence_stock": {
+  "faction_green": 0.0055,
+  "faction_industrial": 0.0695
+ },
+ "media_niche": 2,
+ "media_operating": 6,
+ "media_spread_events": 194,
+ "media_spread_total": 35.4266,
+ "ops": 145,
+ "prison_register": 5.0,
+ "prison_security": 5.0,
+ "settlements_operating": 1.0,
+ "settlements_population": 964.0,
+ "snapshots": {
+  "15": {
+   "faction_delta": {},
+   "spread_events": 0,
+   "spread_total": 0.0,
+   "towns": {
+    "Harrowfield": {
+     "addressable": 0.0,
+     "audience_sum": 0,
+     "outlets": [],
+     "share_sum": 0
+    },
+    "Ironbridge": {
+     "addressable": 0.0,
+     "audience_sum": 0,
+     "outlets": [],
+     "share_sum": 0
+    },
+    "Lakeside": {
+     "addressable": 0.0,
+     "audience_sum": 0,
+     "outlets": [],
+     "share_sum": 0
+    }
+   }
+  },
+  "30": {
+   "faction_delta": {
+    "faction_industrial": 0.008856922491553015
+   },
+   "spread_events": 22,
+   "spread_total": 4.026,
+   "towns": {
+    "Harrowfield": {
+     "addressable": 0.0,
+     "audience_sum": 0,
+     "outlets": [],
+     "share_sum": 0
+    },
+    "Ironbridge": {
+     "addressable": 2400.0,
+     "audience_sum": 2400.0,
+     "outlets": [
+      {
+       "ad_total": 72.0,
+       "audience_flat_old": 960.0,
+       "audience_split": 1005.84,
+       "close_reason": "",
+       "credibility": 0.72,
+       "low_share_days": 0,
+       "medium": "print",
+       "name": "Ironbridge Print News",
+       "niche": false,
+       "share": 0.4191,
+       "stance": "faction_industrial",
+       "status": "operating",
+       "sub_total": 596.22
+      },
+      {
+       "ad_total": 54.0,
+       "audience_flat_old": 2400.0,
+       "audience_split": 1394.16,
+       "close_reason": "",
+       "credibility": 0.69,
+       "low_share_days": 0,
+       "medium": "broadcast",
+       "name": "Ironbridge Broadcast News",
+       "niche": false,
+       "share": 0.5809,
+       "stance": "faction_industrial",
+       "status": "operating",
+       "sub_total": 125.56
+      }
+     ],
+     "share_sum": 1.0
+    },
+    "Lakeside": {
+     "addressable": 0.0,
+     "audience_sum": 0,
+     "outlets": [],
+     "share_sum": 0
+    }
+   }
+  },
+  "45": {
+   "faction_delta": {
+    "faction_industrial": 0.02342104698899126
+   },
+   "spread_events": 52,
+   "spread_total": 9.516,
+   "towns": {
+    "Harrowfield": {
+     "addressable": 0.0,
+     "audience_sum": 0,
+     "outlets": [],
+     "share_sum": 0
+    },
+    "Ironbridge": {
+     "addressable": 2400.0,
+     "audience_sum": 2400.0,
+     "outlets": [
+      {
+       "ad_total": 162.0,
+       "audience_flat_old": 960.0,
+       "audience_split": 1060.28,
+       "close_reason": "",
+       "credibility": 0.87,
+       "low_share_days": 0,
+       "medium": "print",
+       "name": "Ironbridge Print News",
+       "niche": false,
+       "share": 0.4418,
+       "stance": "faction_industrial",
+       "status": "operating",
+       "sub_total": 1383.05
+      },
+      {
+       "ad_total": 144.0,
+       "audience_flat_old": 2400.0,
+       "audience_split": 1339.72,
+       "close_reason": "",
+       "credibility": 0.84,
+       "low_share_days": 0,
+       "medium": "broadcast",
+       "name": "Ironbridge Broadcast News",
+       "niche": false,
+       "share": 0.5582,
+       "stance": "faction_industrial",
+       "status": "operating",
+       "sub_total": 328.19
+      }
+     ],
+     "share_sum": 1.0
+    },
+    "Lakeside": {
+     "addressable": 0.0,
+     "audience_sum": 0,
+     "outlets": [],
+     "share_sum": 0
+    }
+   }
+  },
+  "60": {
+   "faction_delta": {
+    "faction_green": 0.0001958567528497285,
+    "faction_industrial": 0.05438981478883591
+   },
+   "spread_events": 104,
+   "spread_total": 18.9379,
+   "towns": {
+    "Harrowfield": {
+     "addressable": 1200.0,
+     "audience_sum": 1200.0,
+     "outlets": [
+      {
+       "ad_total": 54.0,
+       "audience_flat_old": 480.0,
+       "audience_split": 418.05,
+       "close_reason": "",
+       "credibility": 0.69,
+       "low_share_days": 0,
+       "medium": "print",
+       "name": "Harrowfield Print News",
+       "niche": false,
+       "share": 0.3484,
+       "stance": "faction_industrial",
+       "status": "operating",
+       "sub_total": 228.31
+      },
+      {
+       "ad_total": 36.0,
+       "audience_flat_old": 1200.0,
+       "audience_split": 508.27,
+       "close_reason": "",
+       "credibility": 0.66,
+       "low_share_days": 0,
+       "medium": "broadcast",
+       "name": "Harrowfield Broadcast News",
+       "niche": false,
+       "share": 0.4236,
+       "stance": "faction_industrial",
+       "status": "distressed",
+       "sub_total": 38.0
+      },
+      {
+       "ad_total": 6.0,
+       "audience_flat_old": 1200.0,
+       "audience_split": 273.68,
+       "close_reason": "",
+       "credibility": 0.61,
+       "low_share_days": 0,
+       "medium": "broadcast",
+       "name": "Harrowfield Broadcast News (faction_green)",
+       "niche": true,
+       "share": 0.2281,
+       "stance": "faction_green",
+       "status": "operating",
+       "sub_total": 2.74
+      }
+     ],
+     "share_sum": 1.0
+    },
+    "Ironbridge": {
+     "addressable": 2400.0,
+     "audience_sum": 2400.0,
+     "outlets": [
+      {
+       "ad_total": 252.0,
+       "audience_flat_old": 960.0,
+       "audience_split": 1047.77,
+       "close_reason": "",
+       "credibility": 0.95,
+       "low_share_days": 0,
+       "medium": "print",
+       "name": "Ironbridge Print News",
+       "niche": false,
+       "share": 0.4366,
+       "stance": "faction_industrial",
+       "status": "operating",
+       "sub_total": 2176.71
+      },
+      {
+       "ad_total": 234.0,
+       "audience_flat_old": 2400.0,
+       "audience_split": 1352.23,
+       "close_reason": "",
+       "credibility": 0.95,
+       "low_share_days": 0,
+       "medium": "broadcast",
+       "name": "Ironbridge Broadcast News",
+       "niche": false,
+       "share": 0.5634,
+       "stance": "faction_industrial",
+       "status": "operating",
+       "sub_total": 529.46
+      }
+     ],
+     "share_sum": 1.0
+    },
+    "Lakeside": {
+     "addressable": 720.0,
+     "audience_sum": 720.0,
+     "outlets": [
+      {
+       "ad_total": 24.0,
+       "audience_flat_old": 720.0,
+       "audience_split": 720.0,
+       "close_reason": "",
+       "credibility": 0.64,
+       "low_share_days": 0,
+       "medium": "print",
+       "name": "Lakeside Print News",
+       "niche": false,
+       "share": 1.0,
+       "stance": "faction_industrial",
+       "status": "operating",
+       "sub_total": 144.0
+      }
+     ],
+     "share_sum": 1.0
+    }
+   }
+  },
+  "75": {
+   "faction_delta": {
+    "faction_green": 0.00613965367666992,
+    "faction_industrial": 0.09892187997484198
+   },
+   "spread_events": 194,
+   "spread_total": 35.4266,
+   "towns": {
+    "Harrowfield": {
+     "addressable": 1200.0,
+     "audience_sum": 1200.0,
+     "outlets": [
+      {
+       "ad_total": 144.0,
+       "audience_flat_old": 480.0,
+       "audience_split": 755.83,
+       "close_reason": "",
+       "credibility": 0.84,
+       "low_share_days": 0,
+       "medium": "print",
+       "name": "Harrowfield Print News",
+       "niche": false,
+       "share": 0.6299,
+       "stance": "faction_industrial",
+       "status": "operating",
+       "sub_total": 643.61
+      },
+      {
+       "ad_total": 90.0,
+       "audience_flat_old": 1200.0,
+       "audience_split": 0.0,
+       "close_reason": "distress",
+       "credibility": 0.75,
+       "low_share_days": 0,
+       "medium": "broadcast",
+       "name": "Harrowfield Broadcast News",
+       "niche": false,
+       "share": 0.0,
+       "stance": "faction_industrial",
+       "status": "closed",
+       "sub_total": 84.15
+      },
+      {
+       "ad_total": 96.0,
+       "audience_flat_old": 1200.0,
+       "audience_split": 444.17,
+       "close_reason": "",
+       "credibility": 0.76,
+       "low_share_days": 0,
+       "medium": "broadcast",
+       "name": "Harrowfield Broadcast News (faction_green)",
+       "niche": true,
+       "share": 0.3701,
+       "stance": "faction_green",
+       "status": "distressed",
+       "sub_total": 53.52
+      }
+     ],
+     "share_sum": 1.0
+    },
+    "Ironbridge": {
+     "addressable": 2400.0,
+     "audience_sum": 2400.0,
+     "outlets": [
+      {
+       "ad_total": 342.0,
+       "audience_flat_old": 960.0,
+       "audience_split": 1060.29,
+       "close_reason": "",
+       "credibility": 0.95,
+       "low_share_days": 0,
+       "medium": "print",
+       "name": "Ironbridge Print News",
+       "niche": false,
+       "share": 0.4418,
+       "stance": "faction_industrial",
+       "status": "operating",
+       "sub_total": 2967.13
+      },
+      {
+       "ad_total": 324.0,
+       "audience_flat_old": 2400.0,
+       "audience_split": 1339.71,
+       "close_reason": "",
+       "credibility": 0.95,
+       "low_share_days": 0,
+       "medium": "broadcast",
+       "name": "Ironbridge Broadcast News",
+       "niche": false,
+       "share": 0.5582,
+       "stance": "faction_industrial",
+       "status": "operating",
+       "sub_total": 731.37
+      }
+     ],
+     "share_sum": 1.0
+    },
+    "Lakeside": {
+     "addressable": 1800.0,
+     "audience_sum": 1800.0,
+     "outlets": [
+      {
+       "ad_total": 114.0,
+       "audience_flat_old": 720.0,
+       "audience_split": 667.36,
+       "close_reason": "",
+       "credibility": 0.79,
+       "low_share_days": 0,
+       "medium": "print",
+       "name": "Lakeside Print News",
+       "niche": false,
+       "share": 0.3708,
+       "stance": "faction_industrial",
+       "status": "operating",
+       "sub_total": 666.62
+      },
+      {
+       "ad_total": 72.0,
+       "audience_flat_old": 1800.0,
+       "audience_split": 762.25,
+       "close_reason": "",
+       "credibility": 0.72,
+       "low_share_days": 0,
+       "medium": "broadcast",
+       "name": "Lakeside Broadcast News",
+       "niche": false,
+       "share": 0.4235,
+       "stance": "faction_industrial",
+       "status": "operating",
+       "sub_total": 94.79
+      },
+      {
+       "ad_total": 60.0,
+       "audience_flat_old": 1800.0,
+       "audience_split": 370.39,
+       "close_reason": "",
+       "credibility": 0.7,
+       "low_share_days": 0,
+       "medium": "broadcast",
+       "name": "Lakeside Broadcast News (faction_green)",
+       "niche": true,
+       "share": 0.2058,
+       "stance": "faction_green",
+       "status": "operating",
+       "sub_total": 38.29
+      }
+     ],
+     "share_sum": 1.0
+    }
+   }
+  }
+ },
+ "validate": true
+}
