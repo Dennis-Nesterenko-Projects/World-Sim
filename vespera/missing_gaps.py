@@ -120,8 +120,9 @@ stated reason (both backbone identities are exact).
 from __future__ import annotations
 
 import hashlib
+from collections import deque
 from dataclasses import dataclass, field
-from typing import Dict, List, Optional
+from typing import Dict, List, Optional, Tuple
 
 from vespera.integration import IntegrationWorld
 
@@ -259,6 +260,36 @@ class MissingGapsWorld:
         self.fire_shortfall_days: Dict[str, int] = {}
         self._prev_fire_count: int = 0
         self._prev_fire_by_town: Dict[str, int] = {}
+        # Fire-pricing window deque (optimisation Tier A item 10).
+        # _step_fire used to rebuild the by-town grouping over the
+        # ENTIRE fire_history every day and then filter a 30-day
+        # window per town. The history itself is untouched (other
+        # consumers use positional watermarks over it, and
+        # validate() still recomputes pricing from the full
+        # history as an independent cross-check). Instead:
+        # - _fire_records_by_town is built incrementally from a
+        #   global history watermark (_fire_history_seen), so the
+        #   per-town record lists are the same lists the old
+        #   grouping built, in the same order.
+        # - _fire_window[town] is a deque of (day, damage) for the
+        #   town's records inside the current 30-day window, in
+        #   day order, with _fire_window_total[town] as its running
+        #   damage sum; _fire_window_seen[town] counts how many of
+        #   the town's records have been consumed into the deque,
+        #   and _fire_window_last_day[town] is the greatest day
+        #   consumed so far. Any inconsistency (missing state, a
+        #   shrunk history, or non-monotonic days, which would
+        #   break front-pruning) falls back to a full rebuild
+        #   from that town's record list, filtered and sorted by
+        #   day — the same window the old filter produced.
+        # All four structures are plain dicts/deques (insertion
+        # order preserved, no Python set of strings, no hash()).
+        self._fire_records_by_town: Dict[str, List] = {}
+        self._fire_history_seen: int = 0
+        self._fire_window: Dict[str, deque] = {}
+        self._fire_window_total: Dict[str, float] = {}
+        self._fire_window_seen: Dict[str, int] = {}
+        self._fire_window_last_day: Dict[str, int] = {}
 
     # -- chain helpers ------------------------------------------------
     def _walk(self):
@@ -580,14 +611,96 @@ class MissingGapsWorld:
                          if b.town == town and b.status == "operating")
         return max(1, count)
 
+    def _fire_window_for(self, town: str, records: List, day: int) -> Tuple[int, float]:
+        """(count, damage total) for `records` with day > day - FIRE_WINDOW.
+
+        Pure engineering: this is exactly the window the old code
+        computed with `[r for r in records if r.day > self.day -
+        FIRE_WINDOW]` and `sum(r.damage for r in window)`, but kept
+        incrementally in a per-town deque instead of rescanning the
+        town's whole record list every day. Appends are accepted
+        only while days stay non-decreasing and at or above the
+        greatest day consumed so far (front-pruning stays valid);
+        anything else — missing state, a shrunk record list, or
+        non-monotonic days — rebuilds the deque from the town's
+        record list, filtered by the window and sorted by day.
+        """
+        threshold = day - FIRE_WINDOW
+        dq = self._fire_window.get(town)
+        seen = self._fire_window_seen.get(town)
+        total = self._fire_window_total.get(town, 0.0)
+        last_day = self._fire_window_last_day.get(town)
+        rebuild = dq is None or seen is None or seen > len(records)
+        new: List = []
+        if not rebuild:
+            new = records[seen:]
+            if last_day is not None and any(r.day < last_day for r in new):
+                rebuild = True
+            elif any(new[i].day < new[i - 1].day for i in range(1, len(new))):
+                rebuild = True
+        if rebuild:
+            windowed = sorted((r for r in records if r.day > threshold),
+                              key=lambda r: r.day)
+            dq = deque((r.day, r.damage) for r in windowed)
+            total = 0.0
+            for _, dmg in dq:
+                total += dmg
+            seen = len(records)
+            if records:
+                last_day = max(r.day for r in records)
+            else:
+                last_day = None
+        else:
+            for r in new:
+                dq.append((r.day, r.damage))
+                total += r.damage
+            seen = len(records)
+            if new:
+                last_day = new[-1].day
+        while dq and dq[0][0] <= threshold:
+            total -= dq.popleft()[1]
+        self._fire_window[town] = dq
+        self._fire_window_total[town] = total
+        self._fire_window_seen[town] = seen
+        if last_day is None:
+            self._fire_window_last_day.pop(town, None)
+        else:
+            self._fire_window_last_day[town] = last_day
+        return len(dq), total
+
     def _step_fire(self) -> None:
         emerg = self._find_obj("EmergencyWorld")
         if emerg is None:
             return
+        # Worlds unpickled from a pre-deque checkpoint lack the
+        # incremental state; rebuild it from scratch on first use
+        # rather than failing (the per-town fallback below would
+        # rebuild each window anyway, but the grouping watermark
+        # must exist before it can be consumed).
+        if not hasattr(self, "_fire_records_by_town"):
+            self._fire_records_by_town = {}
+            self._fire_history_seen = 0
+            self._fire_window = {}
+            self._fire_window_total = {}
+            self._fire_window_seen = {}
+            self._fire_window_last_day = {}
         history = getattr(emerg, "fire_history", []) or []
-        by_town: Dict[str, List] = {}
-        for rec in history:
+        # Incremental by-town grouping: only records appended since
+        # the last _step_fire call are new. The history is
+        # append-only by construction (emergency.py never prunes
+        # it); if it ever shrank, the whole incremental state is
+        # discarded and rebuilt from the full history.
+        if self._fire_history_seen > len(history):
+            self._fire_records_by_town = {}
+            self._fire_history_seen = 0
+            self._fire_window = {}
+            self._fire_window_total = {}
+            self._fire_window_seen = {}
+            self._fire_window_last_day = {}
+        by_town = self._fire_records_by_town
+        for rec in history[self._fire_history_seen:]:
             by_town.setdefault(rec.town, []).append(rec)
+        self._fire_history_seen = len(history)
         # STALENESS PRUNE (ranks 1-2 settlement lifecycle):
         # a settlement that closed or merged away is no longer
         # a place, so its frozen fire pricing would otherwise
@@ -604,8 +717,8 @@ class MissingGapsWorld:
                 del self.fire_pricing[town]
         for town in current_places:
             records = by_town.get(town, [])
-            window = [r for r in records if r.day > self.day - FIRE_WINDOW]
-            spec = fire_price(len(window), sum(r.damage for r in window), self._holders(town))
+            count, window_total = self._fire_window_for(town, records, self.day)
+            spec = fire_price(count, window_total, self._holders(town))
             prev_count = self._prev_fire_by_town.get(town, 0)
             new_records = records[prev_count:]
             self._prev_fire_by_town[town] = len(records)

@@ -1671,16 +1671,13 @@ class ConstructionWorld:
             self._blocked_log.append(
                 f"day {self.day}: {output} in {town} blocked: margin {margin} <= 0")
             return None
-        for item, qty in inputs.items():
-            if item in ("metal", "lumber"):
-                remaining = self.country_supply(item) - sum(
-                    e.effective_capacity * e.inputs[item] for e in self.operations.values()
-                    if item in e.inputs)
-                if remaining < capacity * qty * 0.5 and self.country_supply(item) > 0:
-                    # Only block when there is an existing downstream
-                    # market that would be starved; a first downstream
-                    # plant may form on projected supply (bootstrap).
-                    pass
+        # (Optimisation Tier A item 10: a dead computation used to live
+        # here — for each metal/lumber input it computed `remaining`
+        # supply and then did `pass` on the comparison, so the result
+        # was never used and no block ever followed. It scanned all
+        # operations per site formation for literally no effect, so
+        # it was deleted, not replaced. No arithmetic, RNG, or state
+        # is removed by this deletion: `remaining` was a local.)
         return self._apply_for_permit(town, output, inputs, price, margin, sector,
                                       suppliers, capacity, workforce, "enterprise",
                                       "", f"{reason_kind}; unmet {unmet:.0f}, margin ${margin:.2f}/unit")
