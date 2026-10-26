@@ -525,6 +525,26 @@ class ConstructionWorld:
         self.graduates_skilled_placed: float = 0.0
         self._counters: Dict[Tuple[str, str], int] = {}
         self._blocked_log: List[str] = []
+        # FORMATION-PHASE INDEX (optimisation Tier A item 4, pure
+        # engineering, no rule change): built by
+        # _build_formation_ctx() immediately before the formation
+        # loops in step() and discarded (set back to None) the
+        # moment those loops end, so it is never read outside the
+        # formation phase.  During formation the operations set
+        # is stable -- try_form_* only append permits, sites open
+        # later in _process_permits -- and effective_capacity is
+        # stable (training, tool wear and grid power factors are
+        # all set earlier in step()), so one fused pass over
+        # operations can answer find_supplier / _resource_demand /
+        # _resource_supply / _mine_supply / energy_used /
+        # water_used / grid_demand exactly as the live scans did.
+        # Helpers use getattr(..., None) so worlds unpickled from
+        # pre-index checkpoints (which lack the attribute) fall
+        # back to the live scans.  Deliberately NOT moved: the
+        # unmet check in try_form_site stays after the supplier
+        # search, because moving it would change _blocked_log
+        # contents for no-supplier + low-unmet candidates.
+        self._formation_ctx = None
         self._first_toolmaker_opened: bool = False
         self._first_mine_opened: bool = False
 
@@ -590,17 +610,26 @@ class ConstructionWorld:
     def _mine_supply(self, resource: str) -> float:
         """Usable supply of a mined resource: mine capacities, capped
         by total geological potential. A closed mine contributes 0."""
+        _ctx = getattr(self, "_formation_ctx", None)
+        if _ctx is not None:
+            return _ctx["mine_supply"].get(resource, 0.0)
         caps = sum(e.capacity for e in self.operations.values()
                    if e.kind == "mine" and e.resource == resource)
         potential = sum(t.resources.get(resource, 0.0) for t in self.towns.values())
         return min(caps, potential)
 
     def _resource_supply(self, resource: str) -> float:
+        _ctx = getattr(self, "_formation_ctx", None)
+        if _ctx is not None and resource in _ctx["supply"]:
+            return _ctx["supply"][resource]
         if resource in MINED_RESOURCES:
             return self._mine_supply(resource)
         return sum(t.resources.get(resource, 0.0) for t in self.towns.values())
 
     def _resource_demand(self, resource: str) -> float:
+        _ctx = getattr(self, "_formation_ctx", None)
+        if _ctx is not None:
+            return _ctx["demand"].get(resource, 0.0)
         total = 0.0
         for e in self.operations.values():
             if resource in e.inputs:
@@ -619,10 +648,16 @@ class ConstructionWorld:
             if e.town == town and e.kind in ("energy", "generator"))
 
     def energy_used(self, town: str) -> float:
+        _ctx = getattr(self, "_formation_ctx", None)
+        if _ctx is not None:
+            return _ctx["energy"].get(town, 0.0) * ENERGY_PER_UNIT
         return sum(e.capacity for e in self.operations.values()
                    if e.town == town and e.kind not in ("mine", "energy", "generator", "distributor")) * ENERGY_PER_UNIT
 
     def water_used(self, town: str) -> float:
+        _ctx = getattr(self, "_formation_ctx", None)
+        if _ctx is not None:
+            return _ctx["water"].get(town, 0.0) * WATER_PER_UNIT
         return sum(e.capacity for e in self.operations.values()
                    if e.town == town) * WATER_PER_UNIT
 
@@ -698,7 +733,111 @@ class ConstructionWorld:
         led.employed_skilled += sk
 
     # -- suppliers / margin ----------------------------------------------
+    def _build_formation_ctx(self) -> None:
+        """Build the phase-scoped formation index (one fused pass).
+
+        Every value is accumulated in exactly the order the live
+        scans accumulated it, so floats are bit-identical:
+        per-resource demand additions in operations dict order
+        (the live _resource_demand loop is a plain += loop, so
+        the fused loop is too), and every value the live code
+        computed with sum() is accumulated as a per-key list in
+        operations order and then summed with sum() itself --
+        which matters, because CPython 3.12's sum() uses
+        compensated (Neumaier) summation and a naive += loop
+        over the same values can differ in the last bits (seen
+        in the gate pilot: 119.20000000000002 vs 119.2 for one
+        town's energy sum).  Town resource potentials use sum()
+        directly, and supplier minima use the same (distance,
+        town) / (distance, entity_id) tuples with first-wins on
+        ties (strict <).  The supply cache is consulted for the
+        enterprise-supplier country-supply gate, exactly as
+        find_supplier does."""
+        resource_supplier: Dict[Tuple[str, str], Optional[Tuple[str, float]]] = {}
+        enterprise_supplier: Dict[Tuple[str, str], Tuple[str, float]] = {}
+        demand: Dict[str, float] = {}
+        # Per-key value lists, summed with sum() below: the live
+        # _mine_supply / energy_used / water_used all use sum(),
+        # so a naive += loop here would differ in the last bits.
+        mine_cap_lists: Dict[str, List[float]] = {r: [] for r in MINED_RESOURCES}
+        energy_lists: Dict[str, List[float]] = {t: [] for t in self.towns}
+        water_lists: Dict[str, List[float]] = {t: [] for t in self.towns}
+        mine_towns: Dict[str, List[str]] = {r: [] for r in MINED_RESOURCES}
+        supply_ok: Dict[str, bool] = {}
+        for e in self.operations.values():
+            cap = e.effective_capacity
+            for item, qty in e.inputs.items():
+                demand[item] = demand.get(item, 0.0) + cap * qty
+            if e.kind == "mine" and e.resource in mine_cap_lists:
+                mine_cap_lists[e.resource].append(e.capacity)
+                if e.town not in mine_towns[e.resource]:
+                    mine_towns[e.resource].append(e.town)
+            if e.town in energy_lists:
+                water_lists[e.town].append(e.capacity)
+                if e.kind not in ("mine", "energy", "generator", "distributor"):
+                    energy_lists[e.town].append(e.capacity)
+            if e.output not in RESOURCE_PRICES:
+                if e.output not in supply_ok:
+                    supply_ok[e.output] = self.country_supply(e.output) > 0
+                if supply_ok[e.output]:
+                    for tname in self.towns:
+                        dist = self.distance(tname, e.town)
+                        cand = (dist, e.entity_id)
+                        key = (e.output, tname)
+                        cur = enterprise_supplier.get(key)
+                        if cur is None or cand < cur[0]:
+                            enterprise_supplier[key] = (
+                                cand, (f"enterprise:{e.entity_id}",
+                                       round(0.2 + dist * 0.4, 2)))
+        # Strip the comparison tuple out of the stored value.
+        enterprise_supplier = {k: v[1] for k, v in enterprise_supplier.items()}
+        potentials: Dict[str, float] = {}
+        for r in RESOURCE_PRICES:
+            potentials[r] = sum(t.resources.get(r, 0.0) for t in self.towns.values())
+        mine_supply: Dict[str, float] = {}
+        supply: Dict[str, float] = {}
+        for r in RESOURCE_PRICES:
+            if r in MINED_RESOURCES:
+                mine_supply[r] = min(sum(mine_cap_lists[r]), potentials[r])
+                supply[r] = mine_supply[r]
+            else:
+                supply[r] = potentials[r]
+        for r in RESOURCE_PRICES:
+            for tname in self.towns:
+                if r in MINED_RESOURCES and mine_supply[r] > 0 and mine_towns[r]:
+                    cands = [(self.distance(tname, mt), mt) for mt in mine_towns[r]]
+                    src = min(cands)[1]
+                    dist = self.distance(tname, src)
+                    resource_supplier[(r, tname)] = (
+                        f"mine:{src}:{r}", round(0.2 + dist * 0.4, 2))
+                    continue
+                cands = [(self.distance(tname, tn), tn)
+                         for tn, t in self.towns.items()
+                         if t.resources.get(r, 0.0) > 0]
+                if cands:
+                    dist, src = min(cands)
+                    resource_supplier[(r, tname)] = (
+                        f"resource:{src}:{r}", round(0.2 + dist * 0.4, 2))
+                elif self.import_enabled:
+                    resource_supplier[(r, tname)] = ("external_market:" + r, 2.0)
+                else:
+                    resource_supplier[(r, tname)] = None
+        self._formation_ctx = {
+            "resource_supplier": resource_supplier,
+            "enterprise_supplier": enterprise_supplier,
+            "demand": demand,
+            "supply": supply,
+            "mine_supply": mine_supply,
+            "energy": {t: sum(v) for t, v in energy_lists.items()},
+            "water": {t: sum(v) for t, v in water_lists.items()},
+        }
+
     def find_supplier(self, input_item: str, town: str) -> Optional[Tuple[str, float]]:
+        _ctx = getattr(self, "_formation_ctx", None)
+        if _ctx is not None:
+            if input_item in RESOURCE_PRICES:
+                return _ctx["resource_supplier"].get((input_item, town))
+            return _ctx["enterprise_supplier"].get((input_item, town))
         if input_item in RESOURCE_PRICES:
             if input_item in MINED_RESOURCES:
                 if self._mine_supply(input_item) > 0:
@@ -820,13 +959,19 @@ class ConstructionWorld:
                             f"${op.cash:,.0f}): condition stays {op.condition:.2f}, "
                             f"output stays degraded",
                             op.entity_id, op.town))
+        # GRID FUSION (Tier A item 4, local to this method): the
+        # first distributor per destination town, in operations
+        # order -- exactly what the per-line next() scan returned.
+        _dist_by_town: Dict[str, object] = {}
+        for _o in self.operations.values():
+            if _o.kind == "distributor" and _o.town not in _dist_by_town:
+                _dist_by_town[_o.town] = _o
         for line in self.lines.values():
             line.condition = max(0.0, line.condition - GRID_CONDITION_DECAY_LINE)
             if line.condition <= GRID_MAINTENANCE_THRESHOLD:
                 # Lines are owned by the destination town's distributor
                 # if one exists, else by the country (world capital).
-                dist = next((o for o in self.operations.values()
-                             if o.kind == "distributor" and o.town == line.dest_town), None)
+                dist = _dist_by_town.get(line.dest_town)
                 owner = dist if dist is not None else None
                 # _maintain uses obj.cash if present; lines have no
                 # cash, so pay from distributor cash or world capital.
@@ -898,15 +1043,35 @@ class ConstructionWorld:
         # and destination demand both exist.  Local pool is
         # reserved first for every town, then lines draw only
         # from the export pool.
-        gen_total: Dict[str, float] = {}
+        # GRID FUSION (Tier A item 4, local to this method, no
+        # persistent state): one pass over operations for
+        # per-town generation and enterprise energy use, and one
+        # pass over lines for export capacity.  Each per-key
+        # value is collected as a list in operations/lines order
+        # and summed with sum() itself, because the live code
+        # computed these with sum() (compensated summation in
+        # CPython 3.12) and a naive += loop differs in the last
+        # bits.  grid_demand's energy component is the same
+        # fused energy sum.
+        _gen_lists: Dict[str, List[float]] = {}
+        _energy_lists: Dict[str, List[float]] = {}
+        for op in self.operations.values():
+            if op.kind == "generator":
+                _gen_lists.setdefault(op.town, []).append(gen_output[op.entity_id])
+            if op.kind not in ("mine", "energy", "generator", "distributor"):
+                _energy_lists.setdefault(op.town, []).append(op.capacity)
+        gen_total: Dict[str, float] = {t: sum(v) for t, v in _gen_lists.items()}
+        for t in self.towns:
+            gen_total.setdefault(t, 0)
+        energy_by_town: Dict[str, float] = {t: sum(_energy_lists.get(t, [])) for t in self.towns}
         demand_by_town: Dict[str, float] = {}
-        export_cap: Dict[str, float] = {}
+        _export_lists: Dict[str, List[float]] = {}
+        for line in self.lines.values():
+            _export_lists.setdefault(line.source_town, []).append(line.effective_capacity)
+        export_cap: Dict[str, float] = {t: sum(_export_lists.get(t, [])) for t in self.towns}
         for town in self.towns:
-            gen_total[town] = sum(gen_output[op.entity_id] for op in self.operations.values()
-                                  if op.kind == "generator" and op.town == town)
-            demand_by_town[town] = self.grid_demand(town)
-            export_cap[town] = sum(line.effective_capacity for line in self.lines.values()
-                                   if line.source_town == town)
+            demand_by_town[town] = (energy_by_town.get(town, 0.0) * ENERGY_PER_UNIT
+                                    + self.towns[town].population * POP_POWER_PER_CAPITA)
         surplus: Dict[str, float] = {}
         delivered_by_town: Dict[str, float] = {}
         allocated_cost: Dict[str, float] = {}
@@ -936,6 +1101,19 @@ class ConstructionWorld:
             delivered_by_town[dest] += max_delivered
             allocated_cost[dest] += src_needed
             surplus[src] -= src_needed
+        # GRID FUSION (continued): one pass for the per-town
+        # enterprise lists and their energy demand, in operations
+        # order -- exactly the lists the two per-town scans built.
+        # Demand products are collected as lists and summed with
+        # sum(), as the live code did.
+        ops_by_town: Dict[str, List] = {t: [] for t in self.towns}
+        _ent_lists: Dict[str, List[float]] = {}
+        for op in self.operations.values():
+            if op.kind not in ("mine", "generator", "distributor", "energy"):
+                ops_by_town.setdefault(op.town, []).append(op)
+                _ent_lists.setdefault(op.town, []).append(op.capacity * ENERGY_PER_UNIT)
+        town_ent_demand_by_town: Dict[str, float] = {
+            t: sum(_ent_lists.get(t, [])) for t in self.towns}
         for town in self.towns:
             demand = demand_by_town[town]
             delivered = delivered_by_town[town]
@@ -954,14 +1132,12 @@ class ConstructionWorld:
                 "power_factor": power_factor, "allocated": allocated_cost[town],
                 "water_factor": water_factor, "combined_factor": combined_factor,
             }
-            for op in self.operations.values():
-                if op.town == town and op.kind not in ("mine", "generator", "distributor", "energy"):
-                    op.power_factor = combined_factor
-                    op.power_cost = delivered * 0.0  # placeholder, set below per-op
+            for op in ops_by_town.get(town, []):
+                op.power_factor = combined_factor
+                op.power_cost = delivered * 0.0  # placeholder, set below per-op
             # Enterprise power cost: demand share * retail price.
-            town_ops = [o for o in self.operations.values()
-                        if o.town == town and o.kind not in ("mine", "generator", "distributor", "energy")]
-            town_ent_demand = sum(o.capacity * ENERGY_PER_UNIT for o in town_ops)
+            town_ops = ops_by_town.get(town, [])
+            town_ent_demand = town_ent_demand_by_town.get(town, 0.0)
             for op in town_ops:
                 share = (op.capacity * ENERGY_PER_UNIT / town_ent_demand) if town_ent_demand > 0 else 0.0
                 # Power actually delivered to enterprises (pro-rata).
@@ -985,8 +1161,10 @@ class ConstructionWorld:
         for op in self.operations.values():
             if op.kind != "generator":
                 continue
-            town_gen_total = sum(gen_output[o.entity_id] for o in self.operations.values()
-                                 if o.kind == "generator" and o.town == op.town)
+            # GRID FUSION: the fused per-town generation total from
+            # above, accumulated in the same operations order as
+            # this per-generator sum was.
+            town_gen_total = gen_total.get(op.town, 0.0)
             # Town used = generation actually used (local pool
             # + exports), i.e. total generation minus the curtailed
             # surplus left after pro-rata allocation.
@@ -2139,10 +2317,33 @@ class ConstructionWorld:
             op.entity_id, op.town))
 
     def _allocation_and_closures(self) -> None:
+        # ALLOCATION FUSION (Tier A item 4, local to this method):
+        # one pass over operations for per-resource demand (in
+        # operations order, exactly as _resource_demand summed it)
+        # and mine capacities, plus one pass over towns for
+        # potentials -- instead of a full operations scan per
+        # RESOURCE_PRICES key.  No persistent state.
+        # Demand uses a plain += loop, exactly as _resource_demand
+        # does; mine capacities are collected as lists and summed
+        # with sum(), exactly as _mine_supply does.
+        _demand: Dict[str, float] = {}
+        _mine_cap_lists: Dict[str, List[float]] = {r: [] for r in MINED_RESOURCES}
+        for _op in self.operations.values():
+            _cap = _op.effective_capacity
+            for _item, _qty in _op.inputs.items():
+                _demand[_item] = _demand.get(_item, 0.0) + _cap * _qty
+            if _op.kind == "mine" and _op.resource in _mine_cap_lists:
+                _mine_cap_lists[_op.resource].append(_op.capacity)
+        _potentials: Dict[str, float] = {
+            r: sum(t.resources.get(r, 0.0) for t in self.towns.values())
+            for r in RESOURCE_PRICES}
         ratios: Dict[str, float] = {}
         for resource in RESOURCE_PRICES:
-            demand = self._resource_demand(resource)
-            supply = self._resource_supply(resource)
+            demand = _demand.get(resource, 0.0)
+            if resource in MINED_RESOURCES:
+                supply = min(sum(_mine_cap_lists[resource]), _potentials[resource])
+            else:
+                supply = _potentials[resource]
             ratios[resource] = 1.0 if demand <= 0 else min(1.0, supply / demand)
         for op in list(self.operations.values()):
             direct = [r for r in op.inputs if r in RESOURCE_PRICES]
@@ -2325,24 +2526,32 @@ class ConstructionWorld:
         # all set above, and formation below updates it
         # incrementally via _open_site.
         self._rebuild_supply()
+        # FORMATION PHASE (Tier A item 4): build the phase-scoped
+        # index, run the formation loops, discard it -- in a
+        # finally so it can never leak into _process_permits or
+        # the next day, whatever happens inside the loops.
         # Mines first (supply must exist before dependents), then energy,
         # then intermediates, then finals.
-        for town in sorted(self.towns):
-            for resource in ("iron_ore", "coal", "timber"):
-                self.try_form_mine(town, resource)
-        for town in sorted(self.towns):
-            self.try_form_generator(town)
-        for src in sorted(self.towns):
-            for dst in sorted(self.towns):
-                self.try_form_line(src, dst)
-        for town in sorted(self.towns):
-            self.try_form_distributor(town)
-        for town in sorted(self.towns):
-            for output in ("metal", "lumber"):
-                self.try_form_site(town, output, "intermediate demand from downstream enterprises")
-        for town in sorted(self.towns):
-            for good in FINAL_GOODS:
-                self.try_form_site(town, good, "population need minus local supply")
+        self._build_formation_ctx()
+        try:
+            for town in sorted(self.towns):
+                for resource in ("iron_ore", "coal", "timber"):
+                    self.try_form_mine(town, resource)
+            for town in sorted(self.towns):
+                self.try_form_generator(town)
+            for src in sorted(self.towns):
+                for dst in sorted(self.towns):
+                    self.try_form_line(src, dst)
+            for town in sorted(self.towns):
+                self.try_form_distributor(town)
+            for town in sorted(self.towns):
+                for output in ("metal", "lumber"):
+                    self.try_form_site(town, output, "intermediate demand from downstream enterprises")
+            for town in sorted(self.towns):
+                for good in FINAL_GOODS:
+                    self.try_form_site(town, good, "population need minus local supply")
+        finally:
+            self._formation_ctx = None
         self._check_factions()
         # Operating margins replenish capital (margin already nets wage).
         # Generator/distributor operations are excluded: they have
@@ -2459,4 +2668,9 @@ class ConstructionWorld:
         if set(getattr(self, "_permit_by_id", {}).keys()) != {a.entity_id for a in self.permits}:
             gaps.append("permits by-id index diverged from permits list")
         checks.append(f"permits index: {len(self.permits)} permits, pending {sum(_idx_town.values())}")
+        # FORMATION INDEX SELF-CHECK (validate only, never step):
+        # the phase-scoped index must not survive the formation
+        # phase; a non-None value here means it leaked.
+        if getattr(self, "_formation_ctx", None) is not None:
+            gaps.append("formation index leaked outside formation phase")
         return ValidationReport(passed=len(gaps) == 0, checks=checks, gaps=gaps)
