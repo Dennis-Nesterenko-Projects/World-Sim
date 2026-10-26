@@ -1,0 +1,260 @@
+"""Tests for the D8 step 8 market build (vespera/market.py).
+
+A module-scoped 75-day MarketWorld fixture carries the in-run
+assertions (contracts, distributor formation, identities, policy
+readers); unit tests cover the pure rules. No test touches the main
+tree, no test commits anything, and no threshold is tuned to force a
+firing: the niche scan is asserted exactly as the engine produced it.
+"""
+
+import pickle
+from collections import deque
+
+import pytest
+
+from vespera.bail_prison import BailPrisonWorld
+from vespera.market import (
+    BASE_HANDLING,
+    CONTRACT_TERM_DAYS,
+    MarketWorld,
+    QUALITY_MAX,
+    QUALITY_MIN,
+    SPOILAGE_RATE,
+    _md5_unit,
+    is_backlog_clearing_day,
+)
+
+
+def test_backlog_clearing_day_predicate():
+    # Strict >: exactly covering is not clearing.
+    assert is_backlog_clearing_day(150.0, 100.0, 49.0)
+    assert not is_backlog_clearing_day(150.0, 100.0, 50.0)
+    assert not is_backlog_clearing_day(150.0, 100.0, 60.0)
+    # Zero-demand artifact: no buyers at all is an empty market,
+    # not a clearing, however large the flow.
+    assert not is_backlog_clearing_day(150.0, 0.0, 0.0)
+    assert not is_backlog_clearing_day(150.0, 0.0, 100.0)
+    # No backlog at all with real demand: any flow surplus clears.
+    assert is_backlog_clearing_day(150.0, 100.0, 0.0)
+
+
+def _run(world, days, coal_day=22):
+    for day in range(1, days + 1):
+        if day == coal_day:
+            world.cw.towns["Ironbridge"].resources["coal"] = 100
+        world.step()
+    return world
+
+
+@pytest.fixture(scope="module")
+def world75():
+    return _run(MarketWorld(seed=20261024), 75)
+
+
+# ---------------------------------------------------------------- pure rules
+def test_md5_draw_deterministic_and_bounded():
+    assert _md5_unit("quality:op_x") == _md5_unit("quality:op_x")
+    assert 0.0 <= _md5_unit("quality:op_x") < 1.0
+    assert _md5_unit("quality:op_x") != _md5_unit("quality:op_y")
+
+
+def test_spoilage_rates():
+    assert SPOILAGE_RATE["food"] == 0.02
+    assert SPOILAGE_RATE["medicine"] == 0.01
+    assert SPOILAGE_RATE.get("tools", 0.0) == 0.0
+
+
+def test_base_handling_positive():
+    assert BASE_HANDLING > 0.0
+
+
+# ---------------------------------------------------------------- layer-off
+def test_layer_off_control_exact():
+    base = _run(BailPrisonWorld(seed=20261024), 30)
+    off = _run(MarketWorld(seed=20261024, market_enabled=False), 30)
+    tb, to = base.totals(), off.totals()
+    assert set(tb) == set(to)
+    for k in tb:
+        assert tb[k] == to[k], f"layer-off differs on {k}"
+    assert off.day_records == []
+    assert off.contracts == {}
+    assert off.distributors == {}
+
+
+# ---------------------------------------------------------------- validation
+def test_validation_passes(world75):
+    passed, _checks, gaps = world75.validate()
+    assert passed, gaps
+
+
+def test_flow_stock_demand_identities(world75):
+    for r in world75.day_records:
+        assert abs(r.gap_flow) < 1e-6, (r.day, r.town, r.good, r.gap_flow)
+        assert abs(r.gap_demand) < 1e-6, (r.day, r.town, r.good, r.gap_demand)
+        assert abs(r.gap_stock) < 1e-6, (r.day, r.town, r.good, r.gap_stock)
+        assert r.demand_unmatched == 0.0
+
+
+def test_transfer_identity(world75):
+    assert abs(world75.mkt_paid_total - (
+        world75.mkt_received_net_total + world75.mkt_tax_total)) < 1e-6
+    assert abs(world75.mkt_seed_out_total
+               - world75.mkt_seed_in_total) < 1e-6
+
+
+def test_no_tariff_or_sheriff_transfer_kinds(world75):
+    kinds = {t["kind"] for t in world75.transfer_log}
+    assert kinds <= {"contract_delivery", "distributor_buy",
+                     "distributor_sale", "closure_sale", "breach_fee",
+                     "shortfall_fee"}
+
+
+# ---------------------------------------------------------------- quality
+def test_quality_in_band_and_not_preset(world75):
+    qs = list(world75.quality.values())
+    assert len(qs) > 50
+    assert all(QUALITY_MIN <= q <= QUALITY_MAX for q in qs)
+    # Starting spread: enterprises in one town are not identical.
+    assert len(set(round(q, 4) for q in qs)) > 10
+
+
+def test_quality_drifts_toward_competence_target(world75):
+    # Competence sits ~0.22-0.27, so the target 0.50 + 0.50 x
+    # competence is ~0.61-0.64: mean quality must fall from its 0.85
+    # start toward the target over the run, not sit at the start.
+    firsts, lasts = [], []
+    for path in world75.quality_path.values():
+        if len(path) >= 10:
+            firsts.append(path[0][1])
+            lasts.append(path[-1][1])
+    assert firsts and lasts
+    assert sum(lasts) / len(lasts) < sum(firsts) / len(firsts)
+
+
+# ---------------------------------------------------------------- clearing
+def test_shortage_days_price_above_surplus_days(world75):
+    recs = [r for r in world75.day_records
+            if r.town == "Ironbridge" and r.good == "metal"
+            and r.clearing_price is not None]
+    shortage = [r.clearing_price for r in recs if r.supply < r.demand]
+    surplus = [r.clearing_price for r in recs if r.supply > r.demand]
+    assert shortage and surplus
+    assert sum(shortage) / len(shortage) > sum(surplus) / len(surplus)
+
+
+# ---------------------------------------------------------------- contracts
+def test_contracts_form_and_hold_identity(world75):
+    assert len(world75.contracts) >= 1
+    for c in world75.contracts.values():
+        total = c.delivered + c.outstanding + c.breached + c.released
+        assert abs(total - c.volume) < 1e-6
+        if c.status == "live":
+            assert c.released == 0.0
+    # At least one contract actually delivered volume.
+    assert any(c.delivered > 0 for c in world75.contracts.values())
+    # Terms are the tabled O3 values.
+    for c in world75.contracts.values():
+        assert c.term_days == CONTRACT_TERM_DAYS
+
+
+# ---------------------------------------------------------------- niche scan
+def test_distributor_formation_evidence(world75):
+    formed = [s for s in world75.niche_scans if s["formed"]]
+    assert len(formed) == 1
+    s = formed[0]
+    assert s["cond1"] and s["cond2"] and s["cond3"] and s["cond4"]
+    assert s["clearing_days"] >= 1
+    assert s["unmet_days"] >= 10
+    assert s["surplus_days"] >= 1
+    assert s["spread"] is not None and s["cost"] is not None
+    assert s["spread"] >= s["cost"]
+    dists = [d for d in world75.distributors.values()]
+    assert len(dists) == 1
+    assert dists[0].town == s["town"] and dists[0].good == s["good"]
+    assert dists[0].staff >= 2.0
+    assert dists[0].staff_hired == dists[0].staff
+
+
+def test_distributor_formed_and_trades(world75):
+    # Hard gate (fix build): a formed distributor that never trades
+    # is a FAIL, not a limitation. The 75-day distributor must have
+    # bought and sold at least one unit in the live run.
+    dists = [d for d in world75.distributors.values()]
+    assert len(dists) == 1
+    d = dists[0]
+    assert d.bought_total > 0, "distributor never bought"
+    assert d.sold_total > 0, "distributor never sold"
+    # Bought stock is resold into unfilled demand (backlog first in
+    # Phase 4), so sold stock to backlog is recorded, not assumed.
+    assert d.sold_total <= d.bought_total + 1e-6
+
+
+def test_strict_formation_blocks_non_clearing_scans(world75):
+    # Condition 4 must actually bite: scans passing cond1-3 without
+    # a backlog-clearing day must never form, and at least one such
+    # scan must exist in the run (otherwise the test is vacuous).
+    blocked = [s for s in world75.niche_scans
+               if s["cond1"] and s["cond2"] and s["cond3"]
+               and not s["cond4"]]
+    assert blocked, "no scan exercised the strict condition"
+    assert all(not s["formed"] for s in blocked)
+    assert all(s["formed"] == (s["cond1"] and s["cond2"] and s["cond3"]
+                               and s["cond4"])
+               for s in world75.niche_scans if s["formed"])
+
+
+def test_no_distributor_without_surplus_days(world75):
+    # Condition 2 cannot pass with zero surplus days: the spread is
+    # unmeasurable, so the scan must fail. This is the negative
+    # control, proved over every scan in the run.
+    for s in world75.niche_scans:
+        if s["surplus_days"] == 0:
+            assert not s["formed"], s
+    # And no distributor exists for a pair that never had surplus.
+    assert all(d.good != "food" or d.town != "Lakeside"
+               for d in world75.distributors.values())
+
+
+# ---------------------------------------------------------------- policy readers
+def test_bargained_tax_moves_market_tax_rate(world75):
+    # pkg_001 (enacted day 39) cuts country base_tax_rate 0.05 ->
+    # 0.03; pkg_005 (enacted day 39) cuts Ironbridge local_fee
+    # 0.01 -> 0.005. Ironbridge transfers from day 40 on must
+    # therefore be taxed at 0.03 + 0.03 + 0.02 + 0.005 = 0.085
+    # (transfer-log amounts are rounded to 4dp, so allow 1e-3).
+    post = [(t["amount"], t["tax"]) for t in world75.transfer_log
+            if t["town"] == "Ironbridge" and t["day"] >= 40
+            and t["amount"] > 0]
+    assert post, "no Ironbridge transfers after the tax package"
+    amt = sum(a for a, _ in post)
+    tax = sum(x for _, x in post)
+    assert abs(tax / amt - 0.085) < 1e-3
+
+
+def test_road_policy_moves_handling_cost(world75):
+    # The formed scan's cost term must equal local_fee x shortage
+    # price x holding days + BASE_HANDLING / road_factor, with the
+    # post-package road_factor 1.2 and Ironbridge local_fee 0.005.
+    s = [x for x in world75.niche_scans if x["formed"]][0]
+    assert s["town"] == "Ironbridge"
+    expect = (0.005 * s["mean_shortage_price"] * s["holding_days"]
+              + BASE_HANDLING / 1.2)
+    assert abs(s["cost"] - expect) < 1e-3
+
+
+# ---------------------------------------------------------------- checkpoint
+def test_checkpoint_roundtrip_resume():
+    a = _run(MarketWorld(seed=20261024), 35)
+    b = _run(MarketWorld(seed=20261024), 30)
+    blob = pickle.dumps(b)
+    b2 = pickle.loads(blob)
+    for _ in range(5):
+        b2.step()
+    assert b2.day == 35
+    sa, sb = a.market_summary(), b2.market_summary()
+    assert sa == sb, {k: (sa[k], sb[k]) for k in sa if sa[k] != sb[k]}
+    ta, tb = a.totals(), b2.totals()
+    for k in ta:
+        assert abs(ta[k] - tb[k]) < 1e-6, (k, ta[k], tb[k])
+    passed, _c, gaps = b2.validate()
+    assert passed, gaps

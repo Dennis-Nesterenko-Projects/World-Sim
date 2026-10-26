@@ -1,0 +1,159 @@
+{
+ "days": 75,
+ "ops": 148,
+ "capital": 35173.53,
+ "demographics": 27018.792938123803,
+ "settlements_operating": 1.0,
+ "bail_set": 44.0,
+ "bail_posted": 14.0,
+ "register_prison": 4.0,
+ "security_prison": 4.0,
+ "market": {
+  "markets": 3,
+  "market_days": 2025,
+  "contracts_live": 5,
+  "contracts_total": 5,
+  "contracts_by_status": {
+   "live": 5,
+   "expired": 0,
+   "terminated": 0,
+   "declined": 0
+  },
+  "distributors_operating": 1,
+  "distributors_total": 1,
+  "distributors_by_town_good": {
+   "Ironbridge:metal": "operating"
+  },
+  "transfer_paid": 477.0,
+  "transfer_received_net": 435.77,
+  "transfer_tax": 41.22,
+  "storage_total": 0.0,
+  "seed_out": 500.0,
+  "seed_in": 500.0,
+  "breach_fees": 0.0,
+  "shortfall_fees": 0.0,
+  "shadow_expenditure": 186910.86,
+  "spoiled_total": 0.0,
+  "niche_scans": 1216,
+  "niche_formed": 1,
+  "quality_enterprises": 113,
+  "quality_min": 0.7207411214220016,
+  "quality_max": 0.8736387866589855
+ },
+ "packages": [
+  {
+   "package_id": "pkg_001",
+   "gov": "country_valdris",
+   "status": "enacted",
+   "day_agreed": 30,
+   "day_enacted": 39,
+   "entries": [
+    {
+     "policy": "safety_standard_floor",
+     "old": 0.1,
+     "new": 0.2
+    },
+    {
+     "policy": "staff_target",
+     "old": 2.0,
+     "new": 3.0
+    },
+    {
+     "policy": "subsidy_threshold",
+     "old": 0.65,
+     "new": 0.55
+    },
+    {
+     "policy": "base_tax_rate",
+     "old": 0.05,
+     "new": 0.03
+    }
+   ]
+  },
+  {
+   "package_id": "pkg_002",
+   "gov": "state_central_province",
+   "status": "enacted",
+   "day_agreed": 31,
+   "day_enacted": 36,
+   "entries": [
+    {
+     "policy": "building_code",
+     "old": 0.1,
+     "new": 0.2
+    },
+    {
+     "policy": "staff_target",
+     "old": 2.0,
+     "new": 3.0
+    }
+   ]
+  },
+  {
+   "package_id": "pkg_003",
+   "gov": "county_northfield",
+   "status": "enacted",
+   "day_agreed": 32,
+   "day_enacted": 37,
+   "entries": [
+    {
+     "policy": "road_policy",
+     "old": 1.0,
+     "new": 1.2
+    },
+    {
+     "policy": "sheriff_policy",
+     "old": 1.0,
+     "new": 1.2
+    },
+    {
+     "policy": "staff_target",
+     "old": 2.0,
+     "new": 3.0
+    }
+   ]
+  },
+  {
+   "package_id": "pkg_004",
+   "gov": "county_southport",
+   "status": "enacted",
+   "day_agreed": 33,
+   "day_enacted": 37,
+   "entries": [
+    {
+     "policy": "road_policy",
+     "old": 1.0,
+     "new": 1.2
+    },
+    {
+     "policy": "sheriff_policy",
+     "old": 1.0,
+     "new": 1.2
+    }
+   ]
+  },
+  {
+   "package_id": "pkg_005",
+   "gov": "town_ironbridge",
+   "status": "enacted",
+   "day_agreed": 34,
+   "day_enacted": 39,
+   "entries": [
+    {
+     "policy": "local_fee",
+     "old": 0.01,
+     "new": 0.005
+    },
+    {
+     "policy": "staff_target",
+     "old": 2.0,
+     "new": 3.0
+    }
+   ]
+  }
+ ],
+ "validation_passed": true,
+ "validation_gaps": [],
+ "checkpoint_day30": null,
+ "resumed_from_day": 30
+}

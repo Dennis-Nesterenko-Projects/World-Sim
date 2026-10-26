@@ -1,0 +1,1875 @@
+"""Town markets, contracts, and distributor firms (D8 step 8, one build).
+
+Built once, for Valdris, as one system. It reads bargaining outcomes
+from D8 step 7 and fills master-index group 5 (distribution/trade),
+whose emptiness was the finding: no general-goods distributor formed
+at all before this build.
+
+WHAT THIS LAYER IS
+------------------
+A wrapper on BailPrisonWorld in the AcquisitionsWorld/FertilityWorld
+pattern: base.step() runs first, then the market step reads the day's
+flows and never rewrites a backbone figure. The one deliberate
+exception, mirroring the step-7 bureaucracy precedent, is distributor
+staff: hired staff increment the town ledger's employed_skilled
+(and release decrements it), so distributor hiring genuinely
+competes with enterprises for labour. Everything else the market
+touches is market-layer state or company cash / government
+treasuries through named transfers.
+
+FOUR PARTS, AND THEIR HONEST LIMITS
+-----------------------------------
+1. Town market per backbone town (Ironbridge, Lakeside, Harrowfield).
+   Settlements get no market in Phase 1 (design O11): settlement
+   enterprises are layer spec rows, not an exposable register.
+2. Contracts between Company-cash holders, earned from measured
+   delivery history, never assigned. Household pools hold no
+   contracts: they hold no cash account to pay a breach fee from.
+3. Distributor firms: real Company objects (kind "distributor",
+   which the registry already supports -- no preset kind list was
+   needed), forming ONLY when all four niche conditions hold (fix
+   build: the fourth is a backlog-clearing day in the window).
+
+FIX BUILD (owner decision, Dennis 2026-10-26: BOTH fixes, not one)
+------------------------------------------------------------------
+The first build formed a distributor that never traded: its niche
+scan counted flow-surplus days, but its buy rule required supply to
+beat demand PLUS outstanding backlog, and backlog is enormous and
+permanent for most goods -- so the buy condition could never fire
+and formed distributors died of cash distress with zero revenue.
+Two changes, with opposite strictness by design:
+- FORMATION IS STRICT: the O4 niche test gains condition 4 -- at
+  least one backlog-clearing day in the trailing-30 window, i.e. a
+  day with demand > 0 whose flow covers all carried backlog plus
+  all of that day's demand (is_backlog_clearing_day; history tuples
+  carry backlog_open at index 7 for this). A transient window of
+  surplus days while downstream demand is still 0 never counts.
+- TRADING IS POSSIBLE ONCE FORMED: the buy rule no longer requires
+  supply to beat backlog + today. A formed distributor may buy the
+  flow surplus above today's remaining demand (after contract
+  deliveries), even while backlog remains. Backlog keeps priority
+  for the units it claims -- Phase 3 fills backlog lots before
+  today's orders from remaining flow, and Phase 4 sells distributor
+  stock to still-unfilled items, backlog lots first -- so the
+  distributor time-shifts units from surplus days to shortage days
+  rather than removing them. Bounds: staff handling cap, cash
+  affordability, clearing price; it never buys today's demand
+  itself. The old "backlog before any distributor buy" rule is
+  REVERSED by this decision and the vault Decisions text says so.
+4. Price/quality competition: per-enterprise quality in [0.50, 1.00],
+   starting 0.85 +/- 0.05 by md5 over the enterprise id, drifting
+   5%/day toward 0.50 + 0.50 x town competence (traits).
+
+BUILD-TIME RESOLUTIONS OF DESIGN section 10 (all tabled in the vault
+Decisions report; nothing invented silently)
+---------------------------------------------
+- LIVE SUPPLY/DEMAND SOURCE. The design cited emergent_generation
+  local_supply/final_demand/intermediate_demand, but that module is
+  NOT in the live chain: the live enterprises are ConstructionWorld
+  operations (cw.operations). The market therefore reads
+  cw.local_supply / cw.final_demand, and intermediate demand as the
+  live-operation form of the emergent formula: sum over town
+  operations of effective_capacity x op.inputs[good]. (The projected
+  formula in construction.py -- final demand of downstream goods x
+  input qty -- is NOT used: it assumes all final demand is produced
+  locally, which the run disproves by an order of magnitude.)
+- INTERMEDIATE-INPUT CONSUMPTION. No backbone step consumes
+  intermediate inputs: operations are capacity flows, and the
+  lantern supply chain (the one consuming layer) is a separate
+  chain, not the backbone. Market allocations are therefore
+  quantity allocations of the day's flow, not withdrawals from a
+  stock -- and the missing backbone consumption step is itself a
+  gap to log, not filled inside this build.
+- DISTRIBUTOR PREMISES. No premises path exists for a registry
+  Company: premises belong to service businesses and facilities,
+  not to companies. A distributor therefore forms WITHOUT a
+  premises grant (stated, not assumed): it is a Company with cash,
+  staff, and inventory, and premises-via-construction-permit is a
+  named follow-up. Formation does not proceed "on an assumed
+  premises grant" -- it proceeds with no grant at all.
+- COMPANY-REGISTRY PATH. Resolved, not a gap: Company.kind already
+  includes "distributor", and CompaniesWorld._sync_companies_from_
+  backbone creates a Company for every operation, so producer and
+  downstream companies exist for every enterprise. A market
+  distributor is registry.add()ed directly with kind "distributor",
+  sector "Distribution", and its own cash account.
+- SUBSIDY RECIPIENT. Not traced, and the market does not touch the
+  subsidy: no market report claims a subsidy effect on demand.
+- EXCHANGE FEE SINK. Not used: market fees use named sinks only
+  (tier treasuries for tax, town treasury for storage).
+- SETTLEMENT REGISTER. Settlement enterprises are spec rows in the
+  migration layer, not an exposable register: Phase-2 settlement
+  markets stay conditional on that register existing.
+- DEMAND SCALE. Tabulated in the first evidence run: at day 75,
+  supply is ~4-35% of demand for final goods in every town, and
+  surplus days are ZERO for every (town, good) in the trailing 30
+  days. The niche spread test (condition 2) is therefore
+  unmeasurable in a 75-day run -- see the negative result in the
+  vault and the 150-day demonstration run, which is the design's
+  own demonstration rule, not threshold tuning.
+- HOLDING DAYS (spread test). The design's "mean holding days" is
+  undefined before any distributor exists. Build-time definition,
+  measured not invented: the mean gap, in days, from a surplus day
+  to the next shortage day inside the trailing-30 window. If no
+  surplus day is followed by a shortage day, the spread test
+  cannot be computed and FAILS (it never defaults to a pass).
+- BASE HANDLING. The design's "base handling" has no value. Adopted
+  and tabled: BASE_HANDLING = $0.50/unit, so handling cost per unit
+  = 0.50 / road_factor. This is an O4-adjacent constant the
+  tribunal may override.
+- SPOT "ORDERED" (contract history). A spot market has no per-seller
+  orders, so "ordered" for a pair is defined as
+  min(buyer demand that day, seller capacity that day) -- the
+  servable amount. Reliability = fulfilled / ordered on that
+  definition, over the trailing 30 days.
+- QUANTITY IDENTITY (design section 5). The headline formula as
+  literally written -- opening + allocated + bought = sold +
+  closing + spoiled + backlog_increase -- does NOT balance when
+  backlog moves: backlog is a demand-side quantity, not a physical
+  outflow, and the formula double-counts it against sold. The
+  market instead proves FOUR exact identities, which jointly
+  imply everything the headline formula was meant to prove:
+  (a) flow: supply = to_buyers + to_distributor + unsold;
+  (b) stock: closing = opening + bought - sold_from_stock - spoiled;
+  (c) backlog: closing = opening + new_unfilled - filled_from_backlog;
+  (d) demand: demand + backlog_open = filled_today + filled_backlog
+  + backlog_close. Each is checked per (town, good) per day in
+  validate() at 1e-6. The vault states this correction plainly.
+- BUYER CREDIT. No affordability constraint is enforced on any
+  market purchase: a company buyer may go negative (machinery
+  precedent: owner accounts can go negative). A credit/arrears
+  rule is a follow-up build, not a silent assumption here.
+- CONTRACT TERMINATION AND THE CONTRACT IDENTITY. The design's
+  three-term identity (contracted = delivered + outstanding +
+  breached) cannot survive a termination or a clean expiry, which
+  forfeit remaining volume. The market keeps a fourth field,
+  `released` (volume forfeited at termination/expiry), so the
+  identity contracted = delivered + outstanding + breached +
+  released holds at all times, and the three-term form holds
+  exactly for every LIVE contract. No history is rewritten.
+- POLICY LAG. A package enacted on day D changes market costs
+  from day D+1: the market step uses the policy snapshot taken at
+  the end of the previous day's market step (day 1 uses current
+  values), the same one-day-lag pattern as the wage backbone.
+- TARIFF. tariff_schedule is never read (0%, excluded until the
+  border core). sheriff_policy has NO READER (its only in-engine
+  signal is a labelled grievance proxy; inventing a market cost
+  from it would be fabrication).
+
+MONEY DISCIPLINE
+----------------
+Every market cash transfer is buyer -X = seller +(X - tax) +
+treasuries +tax, where tax = X x (country + state + county + town
+rates) from the lagged policy snapshot, split to the four tier
+treasuries on the services.py pattern. Storage fees go to the town
+treasury only, untaxed. Breach/shortfall fees are penalty transfers,
+untaxed. Sponsor seeds are buyer -500 = distributor +500, untaxed.
+Wages are costs (services precedent: deducted, credited nowhere).
+Household final-demand expenditure is a SHADOW ledger only
+(price x quantity, labelled "shadow -- never summed with backbone
+totals"): households hold no goods-checkout cash account, and this
+build does not invent one. Market figures are never summed with
+backbone margins: margins are value-added, market transfers are
+gross flows, exactly as exchange trades move cash without creating
+value-added.
+
+No voting, no LLM calls, no preset lists, no scripted outcomes.
+Determinism: md5 draws only, never hash(). Dict iteration follows
+insertion order (construction operations, registry companies).
+"""
+
+from __future__ import annotations
+
+import hashlib
+from collections import deque
+from dataclasses import dataclass, field
+from typing import Dict, List, Optional, Tuple
+
+from vespera.bail_prison import BailPrisonWorld
+from vespera.emergent_generation import TRANSFORMS
+
+# ---------------------------------------------------------------- constants
+# All proposed values, tabled for Dennis/tribunal override (design s7).
+GOODS = list(TRANSFORMS.keys())
+REF_PRICE = {g: TRANSFORMS[g][1] for g in GOODS}
+TOWNS_BACKBONE = ("Ironbridge", "Lakeside", "Harrowfield")
+
+WINDOW_DAYS = 30
+CONTRACT_MIN_FULFILLED_DAYS = 5
+CONTRACT_MIN_RELIABILITY = 0.80
+CONTRACT_MIN_PRICE_DAYS_SHARE = 0.50
+CONTRACT_TERM_DAYS = 60
+CONTRACT_MIN_ORDER_SHARE = 0.50
+CONTRACT_SHORTFALL_FEE_RATE = 0.10
+CONTRACT_BREACH_FEE_RATE = 0.10
+CONTRACT_BREACHES_TO_TERMINATE = 3
+CONTRACT_RENEGOTIATION_BAND = 0.20
+CONTRACT_SHARE_ROLLOVER_DAYS = 7
+
+NICHE_MIN_UNMET_DAYS = 10
+NICHE_MIN_UNFILLED_SHARE = 0.05
+DISTRIBUTOR_SEED = 500.0
+DISTRIBUTOR_MIN_STAFF = 2
+DISTRIBUTOR_UNITS_PER_STAFF = 200.0
+DISTRIBUTOR_CLOSE_CASH = 100.0
+DISTRIBUTOR_CLOSE_DAYS = 30
+DISTRIBUTOR_CLOSURE_SALE_DISCOUNT = 0.50
+BASE_HANDLING = 0.50  # $/unit, tabled (design leaves it undefined)
+SPOILAGE_RATE = {"food": 0.02, "medicine": 0.01}  # others 0.0
+
+QUALITY_START = 0.85
+QUALITY_START_SPREAD = 0.05
+QUALITY_DRIFT = 0.05
+QUALITY_MIN = 0.50
+QUALITY_MAX = 1.00
+
+TOL = 1e-6
+
+
+def _md5_unit(key: str) -> float:
+    """Deterministic draw in [0, 1) from an md5 hash, never hash()."""
+    return int(hashlib.md5(key.encode()).hexdigest()[:8], 16) / 0xFFFFFFFF
+
+
+def _clamp(x: float, lo: float, hi: float) -> float:
+    return max(lo, min(hi, x))
+
+
+def is_backlog_clearing_day(supply: float, demand: float,
+                            backlog_open: float) -> bool:
+    """True when one day's flow covers ALL carried backlog plus ALL of
+    today's demand, with real demand present. The demand > 0 clause
+    excludes the zero-demand artifact: a day with no buyers at all is
+    not a market clearing, it is an empty market, and a transient
+    window of surplus days while downstream demand is still 0 must
+    not count as a niche on its own. Strict >: exactly covering is
+    not clearing (nothing would remain to stock)."""
+    return demand > 0 and supply > demand + backlog_open
+
+
+def _hist_backlog_open(h) -> Optional[float]:
+    """Backlog open carried in history tuple index 7 (added by the
+    fix build). Pre-fix tuples have 7 elements; they carry no
+    backlog evidence and therefore never count as clearing days,
+    rather than crashing a resume of an old checkpoint."""
+    return float(h[7]) if len(h) > 7 else None
+
+
+def _is_clearing_tuple(h) -> bool:
+    """History-tuple form of is_backlog_clearing_day: h = (day,
+    balance, unmet, demand, clearing, shortage, surplus,
+    backlog_open)."""
+    bopen = _hist_backlog_open(h)
+    if bopen is None:
+        return False
+    # balance = supply - demand, so supply = balance + demand.
+    return is_backlog_clearing_day(h[1] + h[3], h[3], bopen)
+
+
+# ---------------------------------------------------------------- records
+@dataclass
+class BacklogLot:
+    qty: float
+    age: int = 0
+    buyer: str = ""  # "household" or company entity_id
+
+
+@dataclass
+class PairDay:
+    day: int
+    ordered: float = 0.0
+    fulfilled: float = 0.0
+    price_below: bool = False  # seller ask/quality <= clearing that day
+
+
+@dataclass
+class Contract:
+    contract_id: str
+    buyer_id: str
+    buyer_name: str
+    seller_id: str
+    seller_name: str
+    town: str
+    good: str
+    start_day: int
+    end_day: int
+    term_days: int = CONTRACT_TERM_DAYS
+    price: float = 0.0
+    volume: float = 0.0
+    daily_share: float = 0.0
+    delivered: float = 0.0
+    outstanding: float = 0.0
+    breached: float = 0.0
+    released: float = 0.0
+    breaches: int = 0
+    status: str = "live"  # live | expired | terminated | declined
+    renegotiations: int = 0
+    formation_price: float = 0.0
+    formation_volume: float = 0.0
+    # shortfall windows: list of (window_start_day, ordered, share_total)
+    shortfall_windows: List[Tuple[int, float, float]] = field(default_factory=list)
+    shortfall_fees_paid: float = 0.0
+    breach_fees_paid: float = 0.0
+    tax_on_deliveries: float = 0.0
+    # per-term ordered/share accumulators for the current 30-day window
+    window_start: int = 0
+    window_ordered: float = 0.0
+    window_share: float = 0.0
+
+
+@dataclass
+class Distributor:
+    dist_id: str
+    company_id: str
+    name: str
+    town: str
+    good: str
+    formed_day: int
+    status: str = "operating"  # operating | closed
+    stock: float = 0.0
+    staff: float = 0.0
+    staff_hired: float = 0.0
+    low_cash_days: int = 0
+    closed_day: Optional[int] = None
+    close_reason: str = ""
+    niche_evidence: Dict[str, float] = field(default_factory=dict)
+    sponsor_id: str = ""
+    sponsor_name: str = ""
+    # cash ledger: cash must equal cash_ledger at all times
+    cash_ledger: float = 0.0
+    bought_total: float = 0.0
+    sold_total: float = 0.0
+    sold_value: float = 0.0
+    bought_value: float = 0.0
+    spoiled_total: float = 0.0
+    storage_paid: float = 0.0
+    wages_paid: float = 0.0
+    tax_withheld_on_sales: float = 0.0
+    handled_total: float = 0.0
+
+
+@dataclass
+class MarketDayRecord:
+    day: int
+    town: str
+    good: str
+    supply: float = 0.0
+    demand_final: float = 0.0
+    demand_interm: float = 0.0
+    demand: float = 0.0
+    clearing_price: Optional[float] = None
+    bid_price: Optional[float] = None
+    ask_mean: Optional[float] = None
+    flow_to_buyers: float = 0.0
+    flow_to_distributor: float = 0.0
+    flow_to_distributor_contract: float = 0.0
+    unsold_flow: float = 0.0
+    filled_today: float = 0.0
+    filled_backlog: float = 0.0
+    sold_from_stock: float = 0.0
+    new_unfilled: float = 0.0
+    backlog_open: float = 0.0
+    backlog_close: float = 0.0
+    backlog_mean_age: float = 0.0
+    stock_open: float = 0.0
+    stock_close: float = 0.0
+    spoiled: float = 0.0
+    shadow_expenditure: float = 0.0
+    demand_items: float = 0.0  # today's demand carried by buyer items
+    demand_unmatched: float = 0.0  # downstream demand with no company
+    # identity gaps, all must be 0.0 at 1e-6
+    gap_flow: float = 0.0
+    gap_stock: float = 0.0
+    gap_backlog: float = 0.0
+    gap_demand: float = 0.0
+
+
+# ---------------------------------------------------------------- world
+class MarketWorld:
+    """BailPrisonWorld + town markets, contracts, distributors."""
+
+    def __init__(self, seed: int = 20261024, market_enabled: bool = True):
+        self.seed = seed
+        self.day = 0
+        self.base = BailPrisonWorld(seed=seed)
+        self.cw = self.base.cw
+        self.events: List[str] = []
+        self.market_enabled = market_enabled
+        self._counter = 0
+        self._init_state()
+
+    # -- state ------------------------------------------------------
+    def _init_state(self) -> None:
+        self.quality: Dict[str, float] = {}  # enterprise entity_id -> quality
+        self.quality_path: Dict[str, List[Tuple[int, float]]] = {}
+        self.backlog: Dict[Tuple[str, str], List[BacklogLot]] = {}
+        self.history: Dict[Tuple[str, str], deque] = {}
+        self.pair_history: Dict[Tuple[str, str, str, str], deque] = {}
+        self.contracts: Dict[str, Contract] = {}
+        self.distributors: Dict[str, Distributor] = {}
+        self.day_records: List[MarketDayRecord] = []
+        self.transfer_log: List[Dict[str, object]] = []
+        self.niche_scans: List[Dict[str, object]] = []
+        self.policy_records: List[Dict[str, object]] = []
+        self.market_cash_gaps: List[Tuple[int, str, float]] = []
+        self._policy_snapshot: Optional[Dict[str, Dict[str, float]]] = None
+        self._policy_snapshot_day: int = 0
+        # global money counters (transfers only; wages/fees separate)
+        self.mkt_paid_total = 0.0
+        self.mkt_received_net_total = 0.0
+        self.mkt_tax_total = 0.0
+        self.mkt_storage_total = 0.0
+        self.mkt_seed_out_total = 0.0
+        self.mkt_seed_in_total = 0.0
+        self.mkt_breach_fees_total = 0.0
+        self.mkt_shortfall_fees_total = 0.0
+        self.mkt_shadow_total = 0.0
+        self.mkt_spoiled_total = 0.0
+        self.competence_fallback_used = False
+        self.traits_fallback_used = False
+        self._cache: Dict[str, object] = {}
+
+    def _ensure_state(self) -> None:
+        """getattr fallbacks for pre-market checkpoints (defensive)."""
+        if getattr(self, "quality", None) is None:
+            self._init_state()
+
+    def _next_id(self, prefix: str) -> str:
+        self._counter += 1
+        return f"{prefix}_{self._counter:04d}"
+
+    # -- chain walk ---------------------------------------------------
+    def _walk(self):
+        seen = set()
+        stack = [self.base]
+        while stack:
+            obj = stack.pop()
+            if obj is None or id(obj) in seen:
+                continue
+            seen.add(id(obj))
+            yield obj
+            try:
+                vals = list(vars(obj).values())
+            except Exception:
+                continue
+            for v in vals:
+                if isinstance(v, dict):
+                    stack.extend(v.values())
+                elif isinstance(v, list):
+                    stack.extend(v)
+                elif hasattr(v, "__dict__"):
+                    stack.append(v)
+
+    def _find_obj(self, type_name: str):
+        cache = getattr(self, "_cache", None)
+        if cache is None:
+            cache = {}
+            self._cache = cache
+        if type_name in cache:
+            return cache[type_name]
+        found = None
+        for obj in self._walk():
+            if type(obj).__name__ == type_name:
+                found = obj
+                break
+        cache[type_name] = found
+        return found
+
+    def _refresh_cache(self) -> None:
+        self._cache = {}
+        for obj in self._walk():
+            name = type(obj).__name__
+            if name in ("CompaniesWorld", "GovernmentsWorld",
+                        "PopulationTraitsWorld") and name not in self._cache:
+                self._cache[name] = obj
+
+    def _registry(self):
+        cw_ = self._find_obj("CompaniesWorld")
+        return cw_.registry if cw_ is not None else None
+
+    def _governments(self):
+        return self._find_obj("GovernmentsWorld")
+
+    def _traits(self):
+        return self._find_obj("PopulationTraitsWorld")
+
+    # -- policy snapshot (one-day lag) --------------------------------
+    def _read_policies(self) -> Dict[str, Dict[str, float]]:
+        """Current policy values per town, from government objects."""
+        from vespera.governments import STATE_ID, TOWN_COUNTY
+        govw = self._governments()
+        out: Dict[str, Dict[str, float]] = {}
+        if govw is None:
+            return out
+        govs = govw.governments
+        country_rate = float(govs["country_valdris"].policies.get(
+            "base_tax_rate", 0.05)) if "country_valdris" in govs else 0.05
+        for town in TOWNS_BACKBONE:
+            tgov = govs.get(f"town_{town.lower()}")
+            local_fee = float(tgov.policies.get("local_fee", 0.01)) \
+                if tgov is not None else 0.01
+            county = TOWN_COUNTY[town]
+            road = float(getattr(govw, "road_factor", {}).get(county, 1.0))
+            out[town] = {
+                "country": country_rate,
+                "state": 0.03,
+                "county": 0.02,
+                "town_fee": local_fee,
+                "road_factor": road,
+            }
+        return out
+
+    def _tax_rate_total(self, town: str) -> Tuple[float, Dict[str, float]]:
+        snap = self._policy_snapshot or {}
+        pol = snap.get(town)
+        if pol is None:
+            pol = self._read_policies().get(town, {
+                "country": 0.05, "state": 0.03, "county": 0.02,
+                "town_fee": 0.01, "road_factor": 1.0})
+        rates = {"country": pol["country"], "state": pol["state"],
+                 "county": pol["county"], "town": pol["town_fee"]}
+        return sum(rates.values()), rates
+
+    def _latest_package_for(self, policy: str) -> Optional[str]:
+        govw = self._governments()
+        if govw is None:
+            return None
+        best_day = -1
+        best_id = None
+        for pkg in getattr(govw, "packages", []):
+            if getattr(pkg, "status", "") != "enacted":
+                continue
+            for entry in getattr(pkg, "entries", []):
+                if isinstance(entry, dict) and entry.get("policy") == policy:
+                    d = getattr(pkg, "day_enacted", -1)
+                    if d is not None and d > best_day:
+                        best_day = d
+                        best_id = getattr(pkg, "package_id", None)
+        return best_id
+
+    # -- money ---------------------------------------------------------
+    def _transfer(self, buyer, seller, amount: float, town: str,
+                  kind: str) -> float:
+        """Company -> company sale at `amount`, tax split to tiers.
+
+        Buyer pays the full amount; seller receives amount - tax;
+        treasuries receive the tax split. Returns the tax charged.
+        """
+        if amount <= 0.0 or buyer is None or seller is None:
+            return 0.0
+        total_rate, rates = self._tax_rate_total(town)
+        tax = amount * total_rate
+        buyer.cash -= amount
+        seller.cash += amount - tax
+        govw = self._governments()
+        if govw is not None:
+            from vespera.governments import STATE_ID, TOWN_COUNTY
+            govs = govw.governments
+            govs["country_valdris"].add_revenue(amount * rates["country"])
+            govs[STATE_ID].add_revenue(amount * rates["state"])
+            govs[TOWN_COUNTY[town]].add_revenue(amount * rates["county"])
+            govs[f"town_{town.lower()}"].add_revenue(amount * rates["town"])
+        self.mkt_paid_total += amount
+        self.mkt_received_net_total += amount - tax
+        self.mkt_tax_total += tax
+        self.transfer_log.append({
+            "day": self.day, "kind": kind, "town": town,
+            "buyer": getattr(buyer, "name", "?"),
+            "seller": getattr(seller, "name", "?"),
+            "amount": round(amount, 4), "tax": round(tax, 4)})
+        return tax
+
+    def _penalty(self, payer, payee, amount: float, kind: str) -> None:
+        """Untaxed penalty transfer (breach / shortfall fee)."""
+        if amount <= 0.0 or payer is None or payee is None:
+            return
+        payer.cash -= amount
+        payee.cash += amount
+        # Distributor cash ledgers track every distributor cash
+        # movement, including penalties, so the ledger identity
+        # in validate() holds.
+        for d in self.distributors.values():
+            if d.company_id == getattr(payer, "entity_id", None):
+                d.cash_ledger -= amount
+            if d.company_id == getattr(payee, "entity_id", None):
+                d.cash_ledger += amount
+        if kind == "breach_fee":
+            self.mkt_breach_fees_total += amount
+        elif kind == "shortfall_fee":
+            self.mkt_shortfall_fees_total += amount
+        self.transfer_log.append({
+            "day": self.day, "kind": kind, "town": "",
+            "buyer": getattr(payer, "name", "?"),
+            "seller": getattr(payee, "name", "?"),
+            "amount": round(amount, 4), "tax": 0.0})
+
+    # -- step ----------------------------------------------------------
+    def step(self) -> None:
+        self.day = self.base.day + 1
+        self.base.step()
+        self.day = self.base.day
+        if not self.market_enabled:
+            return
+        self._ensure_state()
+        self._step_market()
+
+    def run(self, days: int) -> "MarketWorld":
+        for _ in range(days):
+            self.step()
+        return self
+
+    def _towns(self) -> List[str]:
+        present = [t for t in TOWNS_BACKBONE if t in self.cw.towns]
+        return present if present else list(self.cw.towns.keys())
+
+    def _producers(self, town: str, good: str):
+        return [op for op in self.cw.operations.values()
+                if op.town == town and op.output == good]
+
+    def _downstream_buyers(self, town: str, good: str):
+        """(operation, demand) for ops in town consuming `good`."""
+        out = []
+        for op in self.cw.operations.values():
+            if op.town != town:
+                continue
+            qty = (op.inputs or {}).get(good, 0.0)
+            if qty > 0.0:
+                out.append((op, op.effective_capacity * qty))
+        return out
+
+    def _competence(self, town: str) -> float:
+        tr = self._traits()
+        if tr is None:
+            self.traits_fallback_used = True
+            return 0.0
+        try:
+            return float(tr._trait_for(town).competence)
+        except Exception:
+            self.competence_fallback_used = True
+            return 0.0
+
+    def _blended_wage(self, town: str) -> float:
+        blended = getattr(self.cw, "wage_blended_by_town", None) or {}
+        val = blended.get(town)
+        if val is None:
+            bands = getattr(self.cw, "wage_bands", None) or {}
+            vals = [v for v in bands.values() if isinstance(v, (int, float))]
+            val = sum(vals) / len(vals) if vals else 2.0
+        return float(val)
+
+    def _step_market(self) -> None:
+        self._refresh_cache()
+        day = self.day
+        # Policy snapshot from the PREVIOUS day governs today's costs
+        # (one-day lag); day 1 uses current values.
+        if self._policy_snapshot is None:
+            self._policy_snapshot = self._read_policies()
+            self._policy_snapshot_day = day
+        snap = self._policy_snapshot
+        reg = self._registry()
+        # Cash window check: snapshot every operating distributor's
+        # company cash and ledger BEFORE the market step (post-base
+        # step), so backbone moves during base.step() (insurance
+        # premiums, court payments, reinvestment) are isolated from
+        # market-step bookkeeping. The market step's own cash delta
+        # must equal its ledger delta exactly; see validate().
+        cash_before: Dict[str, Tuple[float, float, float, float]] = {}
+        if reg is not None:
+            for d in self.distributors.values():
+                if d.status != "operating":
+                    continue
+                comp = reg.companies.get(d.company_id)
+                if comp is not None:
+                    cash_before[d.dist_id] = (
+                        comp.cash, d.cash_ledger, d.storage_paid,
+                        d.wages_paid)
+
+        # 1. Contract expiries / shortfall windows, before ordering.
+        self._maintain_contracts(day, reg)
+        # 2. Quality drift for producing enterprises.
+        self._drift_quality(day)
+        # 3. Per-town, per-good market day.
+        for town in self._towns():
+            for good in GOODS:
+                self._market_day(town, good, day, snap, reg)
+        # 4. Contract formation from measured history.
+        self._form_contracts(day, reg)
+        # 5. Distributor niche scan.
+        self._scan_distributors(day, reg)
+        # 6. Distributor end-of-day: spoilage, storage, wages, closure.
+        self._close_distributor_day(day, snap, reg)
+        # 7. Close the cash window: market-step cash delta must equal
+        # market-step ledger delta (minus storage and wages, which
+        # leave company cash but not the ledger) for every
+        # distributor that was operating at any point today.
+        if reg is not None:
+            for d in self.distributors.values():
+                comp = reg.companies.get(d.company_id)
+                if comp is None:
+                    continue
+                before = cash_before.get(d.dist_id)
+                if before is None:
+                    if d.formed_day == day:
+                        before = (DISTRIBUTOR_SEED, DISTRIBUTOR_SEED,
+                                  0.0, 0.0)
+                    else:
+                        continue
+                cash_delta = comp.cash - before[0]
+                ledger_delta = (d.cash_ledger - before[1]) \
+                    - (d.storage_paid - before[2]) \
+                    - (d.wages_paid - before[3])
+                gap = cash_delta - ledger_delta
+                self.market_cash_gaps.append((day, d.dist_id, gap))
+        # 8. Snapshot today's policies for tomorrow's costs.
+        self._policy_snapshot = self._read_policies()
+        self._policy_snapshot_day = day
+        # 9. Policy record for the vault (values + enacting package).
+        self.policy_records.append({
+            "day": day,
+            "policies": {t: dict(v) for t, v in snap.items()},
+            "package_base_tax_rate": self._latest_package_for("base_tax_rate"),
+            "package_local_fee": self._latest_package_for("local_fee"),
+            "package_road_policy": self._latest_package_for("road_policy"),
+        })
+
+    # -- quality ---------------------------------------------------------
+    def _drift_quality(self, day: int) -> None:
+        seen = set()
+        for op in self.cw.operations.values():
+            if op.output not in TRANSFORMS:
+                continue
+            seen.add(op.entity_id)
+            if op.entity_id not in self.quality:
+                var = (_md5_unit(f"quality:{op.entity_id}") - 0.5) * 2.0 \
+                    * QUALITY_START_SPREAD
+                self.quality[op.entity_id] = _clamp(
+                    QUALITY_START + var, QUALITY_MIN, QUALITY_MAX)
+            target = 0.50 + 0.50 * self._competence(op.town)
+            new_q = _clamp(
+                self.quality[op.entity_id]
+                + QUALITY_DRIFT * (target - self.quality[op.entity_id]),
+                QUALITY_MIN, QUALITY_MAX)
+            self.quality[op.entity_id] = new_q
+            self.quality_path.setdefault(op.entity_id, []).append((day, new_q))
+        for eid in list(self.quality.keys()):
+            if eid not in seen:
+                del self.quality[eid]
+
+    # -- contracts: maintenance -----------------------------------------
+    def _maintain_contracts(self, day: int, reg) -> None:
+        for cid, c in list(self.contracts.items()):
+            if c.status != "live":
+                continue
+            if day >= c.end_day:
+                self._expire_contract(c, day, reg)
+                continue
+            # 30-day shortfall window check.
+            if day > c.window_start and (day - c.window_start) >= 30:
+                self._check_shortfall(c, day, reg)
+                c.window_start = day
+                c.window_ordered = 0.0
+                c.window_share = 0.0
+
+    def _check_shortfall(self, c: Contract, day: int, reg) -> None:
+        if c.window_share <= 0.0:
+            return
+        required = CONTRACT_MIN_ORDER_SHARE * c.window_share
+        if c.window_ordered < required:
+            missing = required - c.window_ordered
+            fee = CONTRACT_SHORTFALL_FEE_RATE * missing * c.price
+            buyer = reg.companies.get(c.buyer_id) if reg else None
+            seller = reg.companies.get(c.seller_id) if reg else None
+            self._penalty(buyer, seller, fee, "shortfall_fee")
+            c.shortfall_fees_paid += fee
+            c.shortfall_windows.append(
+                (c.window_start, c.window_ordered, c.window_share))
+
+    def _expire_contract(self, c: Contract, day: int, reg) -> None:
+        # Final shortfall window.
+        if c.window_share > 0.0:
+            self._check_shortfall(c, day, reg)
+        # Renegotiation: re-base from trailing-30 history.
+        key = (c.buyer_id, c.seller_id, c.good, c.town)
+        hist = self.pair_history.get(key, deque())
+        recent = [d for d in hist if d.day > day - WINDOW_DAYS]
+        mean_fulfilled = (sum(d.fulfilled for d in recent) / WINDOW_DAYS
+                          if recent else 0.0)
+        town_good_hist = self.history.get((c.town, c.good), deque())
+        prices = [h[4] for h in town_good_hist
+                  if h[4] is not None and h[0] > day - WINDOW_DAYS]
+        new_price = sum(prices) / len(prices) if prices else c.price
+        new_volume = mean_fulfilled * CONTRACT_TERM_DAYS
+        moved = (new_price - c.price) / c.price if c.price > 0 else 0.0
+        buyer_declines = moved > CONTRACT_RENEGOTIATION_BAND
+        seller_declines = moved < -CONTRACT_RENEGOTIATION_BAND
+        if buyer_declines or seller_declines or new_volume <= 0.0:
+            c.status = "declined" if (buyer_declines or seller_declines) \
+                else "expired"
+            c.released = c.outstanding
+            c.outstanding = 0.0
+            self.events.append(
+                f"Day {day}: contract {c.contract_id} ends "
+                f"({c.status}); price {c.price:.2f} -> {new_price:.2f}.")
+            return
+        # Renew in place: new term, re-based price and volume.
+        c.renegotiations += 1
+        c.start_day = day
+        c.end_day = day + CONTRACT_TERM_DAYS
+        c.price = new_price
+        c.volume = new_volume
+        c.daily_share = new_volume / CONTRACT_TERM_DAYS
+        c.delivered = 0.0
+        c.outstanding = new_volume
+        c.breached = 0.0
+        c.released = 0.0
+        c.breaches = 0
+        c.window_start = day
+        c.window_ordered = 0.0
+        c.window_share = 0.0
+        self.events.append(
+            f"Day {day}: contract {c.contract_id} renegotiated: "
+            f"price {new_price:.2f}, volume {new_volume:.1f}.")
+
+    # -- one market day ---------------------------------------------------
+    def _market_day(self, town: str, good: str, day: int, snap, reg) -> None:
+        """One (town, good) market day.
+
+        Order of business: (1) contract deliveries, (2) distributor
+        buys the flow surplus above today's remaining demand (fix
+        build: backlog does NOT block this buy -- see Phase 2),
+        (3) spot allocation -- backlog lots oldest-first, then
+        today's orders pro-rata, (4) distributor sells from stock
+        to what is still unfilled, backlog lots first, (5) the rest
+        becomes new backlog lots. Every fill is recorded against a
+        demand item, so the four identities in validate() are exact
+        by construction, not by fitting.
+        """
+        from vespera.emergent_generation import NEEDS
+        cw = self.cw
+        ref = REF_PRICE[good]
+        sellers = self._producers(town, good)
+        seller_cap: Dict[str, float] = {}   # op entity_id -> capacity
+        seller_ask: Dict[str, float] = {}
+        seller_q: Dict[str, float] = {}
+        seller_comp: Dict[str, object] = {}  # op entity_id -> Company
+        for op in sellers:
+            q = self.quality.get(op.entity_id, QUALITY_START)
+            seller_cap[op.entity_id] = op.effective_capacity
+            seller_q[op.entity_id] = q
+            seller_ask[op.entity_id] = ref * (0.9 + 0.2 * q)
+            if reg is not None:
+                seller_comp[op.entity_id] = reg.company_for_source(
+                    op.entity_id)
+        supply = sum(seller_cap.values())
+        demand_final = cw.final_demand(town, good) if good in NEEDS else 0.0
+        buyers_down = self._downstream_buyers(town, good)
+        demand_interm = sum(d for _op, d in buyers_down)
+        demand = demand_final + demand_interm
+        unfilled = max(0.0, demand - supply)
+        premium = min(unfilled / demand, 1.0) if demand > 0 else 0.0
+        bid = ref * (1.0 + premium)
+        # Clearing price: volume-weighted matched asks + bid, halved.
+        matched_vol = min(supply, demand)
+        ask_mean: Optional[float] = None
+        if matched_vol > 0:
+            order = sorted(seller_cap,
+                           key=lambda e: seller_ask[e] / seller_q[e])
+            rem = matched_vol
+            ask_sum = 0.0
+            ask_vol = 0.0
+            for eid in order:
+                take = min(seller_cap[eid], rem)
+                ask_sum += seller_ask[eid] * take
+                ask_vol += take
+                rem -= take
+                if rem <= 0:
+                    break
+            ask_mean = ask_sum / ask_vol if ask_vol > 0 else bid
+            clearing = (ask_mean + bid) / 2.0 if demand > 0 else ask_mean
+        elif supply > 0:
+            ask_mean = (sum(seller_ask[e] * seller_cap[e]
+                            for e in seller_cap) / supply)
+            clearing = ask_mean
+        elif demand > 0:
+            clearing = bid
+        else:
+            clearing = None
+
+        # Demand items, in fill priority order: backlog lots oldest
+        # first, then today's orders (household, then downstream
+        # companies in operation order). Each item: [buyer, qty,
+        # vintage] with buyer "household" or a company entity_id.
+        lots = self.backlog.setdefault((town, good), [])
+        for lot in lots:
+            lot.age += 1
+        backlog_open = sum(lot.qty for lot in lots)
+        items: List[List[object]] = []
+        for lot in lots:
+            items.append([lot.buyer, lot.qty, "backlog"])
+        buyer_demand: Dict[str, float] = {}
+        today_items_demand = 0.0
+        demand_unmatched = 0.0
+        if demand_final > 0:
+            items.append(["household", demand_final, "today"])
+            today_items_demand += demand_final
+        for op, d in buyers_down:
+            comp = reg.company_for_source(op.entity_id) if reg else None
+            if comp is None:
+                # No cash account: demand exists but no buyer item
+                # can carry it. Tracked, never silently dropped.
+                demand_unmatched += d
+                continue
+            items.append([comp.entity_id, d, "today"])
+            today_items_demand += d
+            buyer_demand[comp.entity_id] = buyer_demand.get(
+                comp.entity_id, 0.0) + d
+
+        dist = self._distributor_for(town, good)
+        dist_comp = (reg.companies.get(dist.company_id)
+                     if (reg is not None and dist is not None) else None)
+        stock_open = dist.stock if dist is not None else 0.0
+        seller_remaining = dict(seller_cap)
+        pair_fulfilled: Dict[Tuple[str, str], float] = {}
+        pair_ordered: Dict[Tuple[str, str], float] = {}
+        flow_to_buyers = 0.0
+        flow_to_distributor = 0.0
+        flow_to_distributor_contract = 0.0
+        sold_from_stock = 0.0
+        sold_stock_to_backlog = 0.0
+        sold_stock_to_today = 0.0
+        shadow = 0.0
+
+        def company_of_op(op_id: str):
+            return seller_comp.get(op_id)
+
+        def fill_from_sellers(buyer_key: str, qty: float,
+                              vintage: str) -> float:
+            """Fill `qty` of one demand item from flow sellers, in
+            ask/quality order. Returns the filled amount."""
+            nonlocal flow_to_buyers
+            filled = 0.0
+            for eid in sorted(seller_remaining,
+                              key=lambda e: seller_ask[e] / seller_q[e]):
+                if qty <= 0:
+                    break
+                avail = seller_remaining.get(eid, 0.0)
+                if avail <= 0:
+                    continue
+                take = min(avail, qty)
+                seller_remaining[eid] = avail - take
+                flow_to_buyers += take
+                filled += take
+                qty -= take
+                sc = company_of_op(eid)
+                if sc is not None:
+                    key = (buyer_key, sc.entity_id)
+                    pair_fulfilled[key] = pair_fulfilled.get(key, 0.0) + take
+            return filled
+
+        # --- Phase 1: contract deliveries. ---
+        live_contracts = [c for c in self.contracts.values()
+                          if c.status == "live" and c.town == town
+                          and c.good == good and c.start_day <= day]
+        for c in live_contracts:
+            buyer_comp = reg.companies.get(c.buyer_id) if reg else None
+            seller_comp_obj = reg.companies.get(c.seller_id) if reg else None
+            if buyer_comp is None or seller_comp_obj is None:
+                continue
+            # Seller source: an operation (flow) or a distributor
+            # (stock). A distributor seller has no flow capacity.
+            seller_dist = None
+            for d in self.distributors.values():
+                if d.company_id == c.seller_id and d.status == "operating":
+                    seller_dist = d
+                    break
+            buyer_is_dist = (dist is not None
+                             and c.buyer_id == dist.company_id)
+            if buyer_is_dist:
+                assert dist is not None
+                cap_room = max(0.0, dist.staff * DISTRIBUTOR_UNITS_PER_STAFF
+                               - getattr(dist, "_handled_today", 0.0))
+                order = min(c.daily_share, cap_room)
+            else:
+                # Buyer's remaining demand today (across items).
+                rem_dem = sum(float(it[1]) for it in items
+                              if it[0] == c.buyer_id and it[2] == "today")
+                order = min(c.daily_share, rem_dem)
+            c.window_share += c.daily_share
+            if order <= 0:
+                continue
+            c.window_ordered += order
+            if seller_dist is not None:
+                avail = seller_dist.stock
+                delivered = min(order, avail)
+                shortfall = order - delivered
+                if delivered > 0:
+                    seller_dist.stock -= delivered
+                    seller_dist.sold_total += delivered
+                    seller_dist.sold_value += delivered * c.price
+                    seller_dist.handled_total += delivered
+                    setattr(seller_dist, "_handled_today",
+                            getattr(seller_dist, "_handled_today", 0.0)
+                            + delivered)
+                    tax = self._transfer(buyer_comp, seller_comp_obj,
+                                         delivered * c.price, town,
+                                         "contract_delivery")
+                    seller_dist.tax_withheld_on_sales += tax
+                    seller_dist.cash_ledger += delivered * c.price - tax
+                    sold_from_stock += (order - shortfall)
+                    sold_stock_to_today += (order - shortfall)
+                    # Attribute to today's demand of the buyer.
+                    for it in items:
+                        if it[0] == c.buyer_id and it[2] == "today" \
+                                and it[1] > 0:
+                            cut = min(float(it[1]), delivered)
+                            it[1] = float(it[1]) - cut
+                            delivered -= cut
+                            if delivered <= 0:
+                                break
+                    c.delivered += (order - shortfall)
+                    c.outstanding -= (order - shortfall)
+                pair_ordered[(c.buyer_id, c.seller_id)] = \
+                    pair_ordered.get((c.buyer_id, c.seller_id), 0.0) + order
+                pair_fulfilled[(c.buyer_id, c.seller_id)] = \
+                    pair_fulfilled.get((c.buyer_id, c.seller_id), 0.0) \
+                    + (order - shortfall)
+            else:
+                op_id = getattr(seller_comp_obj, "source_id", "")
+                avail = seller_remaining.get(op_id, 0.0)
+                delivered = min(order, avail)
+                shortfall = order - delivered
+                if delivered > 0:
+                    seller_remaining[op_id] = avail - delivered
+                    flow_to_buyers += delivered
+                    tax = self._transfer(buyer_comp, seller_comp_obj,
+                                         delivered * c.price, town,
+                                         "contract_delivery")
+                    c.tax_on_deliveries += tax
+                    c.delivered += delivered
+                    c.outstanding -= delivered
+                    for it in items:
+                        if it[0] == c.buyer_id and it[2] == "today" \
+                                and it[1] > 0:
+                            cut = min(float(it[1]), delivered)
+                            it[1] = float(it[1]) - cut
+                            delivered -= cut
+                            if delivered <= 0:
+                                break
+                    pair_fulfilled[(c.buyer_id, c.seller_id)] = \
+                        pair_fulfilled.get((c.buyer_id, c.seller_id), 0.0) \
+                        + (order - shortfall)
+                    if buyer_is_dist:
+                        assert dist is not None
+                        dist.stock += (order - shortfall)
+                        dist.bought_total += (order - shortfall)
+                        dist.bought_value += (order - shortfall) * c.price
+                        dist.cash_ledger -= (order - shortfall) * c.price
+                        dist.handled_total += (order - shortfall)
+                        setattr(dist, "_handled_today",
+                                getattr(dist, "_handled_today", 0.0)
+                                + (order - shortfall))
+                        flow_to_distributor_contract += (order - shortfall)
+                        flow_to_buyers -= (order - shortfall)
+                pair_ordered[(c.buyer_id, c.seller_id)] = \
+                    pair_ordered.get((c.buyer_id, c.seller_id), 0.0) + order
+            if shortfall > 0:
+                fee = CONTRACT_BREACH_FEE_RATE * shortfall * c.price
+                self._penalty(seller_comp_obj, buyer_comp, fee, "breach_fee")
+                c.breach_fees_paid += fee
+                c.breached += shortfall
+                c.outstanding -= shortfall
+                c.breaches += 1
+                if c.breaches >= CONTRACT_BREACHES_TO_TERMINATE:
+                    c.status = "terminated"
+                    c.released = c.outstanding
+                    c.outstanding = 0.0
+                    self.events.append(
+                        f"Day {day}: contract {c.contract_id} terminated "
+                        f"after {c.breaches} breaches.")
+
+        # --- Phase 2: distributor buys the flow surplus above
+        # today's remaining demand (fix build, owner decision).
+        # Ordering: contract deliveries (Phase 1) claim first; then
+        # the distributor may buy supply_remaining minus
+        # today_remaining, EVEN WHILE BACKLOG REMAINS. Backlog keeps
+        # priority for the units it claims -- in Phase 3, backlog
+        # lots fill before today's orders from the remaining flow,
+        # and in Phase 4 distributor stock sells to still-unfilled
+        # items, backlog lots first. The distributor therefore
+        # time-shifts units from surplus days to shortage days; it
+        # does not remove them from the market. Why this is not
+        # starvation: the buy is bounded to the surplus ABOVE
+        # today's demand (today's buyers keep exactly their demand
+        # in remaining flow), capped by staff handling capacity and
+        # cash affordability, bought at the clearing price -- and
+        # the bought stock is resold into the same backlog on
+        # shortage days. The old rule (supply must beat backlog +
+        # today) made buying impossible in a permanent-shortage
+        # world, which is why formed distributors starved with zero
+        # revenue; the new rule keeps backlog priority where it
+        # bites (Phase 3/4 allocation order) instead of as a veto
+        # on buying. ---
+        today_remaining = sum(float(it[1]) for it in items
+                              if it[2] == "today")
+        supply_remaining = sum(seller_remaining.values())
+        if (dist is not None and dist.status == "operating"
+                and dist_comp is not None
+                and supply_remaining > today_remaining
+                and clearing is not None and clearing > 0):
+            surplus = supply_remaining - today_remaining
+            cap_room = max(0.0, dist.staff * DISTRIBUTOR_UNITS_PER_STAFF
+                           - getattr(dist, "_handled_today", 0.0))
+            affordable = max(0.0, (dist_comp.cash + 10000.0) / clearing)
+            buy_target = min(surplus, cap_room, affordable)
+            for eid in sorted(seller_remaining,
+                              key=lambda e: seller_ask[e] / seller_q[e]):
+                if buy_target <= 0:
+                    break
+                take = min(seller_remaining[eid], buy_target)
+                if take <= 0:
+                    continue
+                sc = company_of_op(eid)
+                self._transfer(dist_comp, sc, take * clearing,
+                               town, "distributor_buy")
+                dist.stock += take
+                dist.bought_total += take
+                dist.bought_value += take * clearing
+                dist.cash_ledger -= take * clearing
+                dist.handled_total += take
+                setattr(dist, "_handled_today",
+                        getattr(dist, "_handled_today", 0.0) + take)
+                seller_remaining[eid] -= take
+                flow_to_distributor += take
+                buy_target -= take
+                if sc is not None:
+                    key = (dist.company_id, sc.entity_id)
+                    pair_fulfilled[key] = pair_fulfilled.get(key, 0.0) + take
+                    pair_ordered[key] = pair_ordered.get(key, 0.0) + take
+
+        # --- Phase 3: spot allocation. Backlog items first (in
+        # order), then today's items pro-rata. ---
+        backlog_items = [it for it in items if it[2] == "backlog"]
+        today_items = [it for it in items if it[2] == "today"]
+        for it in backlog_items:
+            if float(it[1]) <= 0:
+                continue
+            filled = fill_from_sellers(str(it[0]), float(it[1]), "backlog")
+            it[1] = float(it[1]) - filled
+        total_today = sum(float(it[1]) for it in today_items)
+        supply_left = sum(seller_remaining.values())
+        if total_today > 0 and supply_left > 0:
+            for it in today_items:
+                if float(it[1]) <= 0:
+                    continue
+                if supply_left >= total_today:
+                    want = float(it[1])
+                else:
+                    want = float(it[1]) * supply_left / total_today
+                filled = fill_from_sellers(str(it[0]), want, "today")
+                it[1] = float(it[1]) - filled
+                supply_left -= filled
+
+        # --- Phase 4: distributor sells from stock to unfilled. ---
+        if (dist is not None and dist.status == "operating"
+                and dist_comp is not None and dist.stock > 0
+                and clearing is not None):
+            cap_room = max(0.0, dist.staff * DISTRIBUTOR_UNITS_PER_STAFF
+                           - getattr(dist, "_handled_today", 0.0))
+            for it in items:
+                if dist.stock <= 0 or cap_room <= 0:
+                    break
+                qty = float(it[1])
+                if qty <= 0:
+                    continue
+                take = min(dist.stock, qty, cap_room)
+                buyer_key = str(it[0])
+                if buyer_key == "household":
+                    shadow += take * clearing
+                    self.mkt_shadow_total += take * clearing
+                else:
+                    buyer_c = reg.companies.get(buyer_key) if reg else None
+                    tax = self._transfer(buyer_c, dist_comp,
+                                         take * clearing, town,
+                                         "distributor_sale")
+                    dist.tax_withheld_on_sales += tax
+                    dist.cash_ledger += take * clearing - tax
+                    key = (buyer_key, dist.company_id)
+                    pair_fulfilled[key] = pair_fulfilled.get(key, 0.0) + take
+                dist.stock -= take
+                dist.sold_total += take
+                dist.sold_value += take * clearing
+                dist.handled_total += take
+                setattr(dist, "_handled_today",
+                        getattr(dist, "_handled_today", 0.0) + take)
+                cap_room -= take
+                sold_from_stock += take
+                if it[2] == "backlog":
+                    sold_stock_to_backlog += take
+                else:
+                    sold_stock_to_today += take
+                it[1] = qty - take
+
+        # --- Phase 5: remaining unfilled becomes backlog lots. ---
+        # Exact per-vintage fills, from measured item remainders:
+        # filled_today = today's item demand - today's remainder;
+        # filled_backlog = backlog_open - backlog remainder.
+        today_remaining = sum(float(it[1]) for it in items
+                              if it[2] == "today")
+        backlog_remaining = sum(float(it[1]) for it in items
+                                if it[2] == "backlog")
+        filled_today = today_items_demand - today_remaining
+        filled_backlog = backlog_open - backlog_remaining
+        # Rebuild backlog lots with correct ages: source lots were
+        # aged at day start, in order, one per backlog item.
+        aged_lots: List[BacklogLot] = []
+        lot_idx = 0
+        for it in items:
+            qty = float(it[1])
+            if it[2] == "backlog":
+                age = 0
+                while lot_idx < len(lots):
+                    src_lot = lots[lot_idx]
+                    lot_idx += 1
+                    if src_lot.buyer == str(it[0]):
+                        age = src_lot.age
+                        break
+                if qty > 0:
+                    aged_lots.append(BacklogLot(qty=qty, age=age,
+                                                buyer=str(it[0])))
+            elif qty > 0:
+                aged_lots.append(BacklogLot(qty=qty, age=0,
+                                            buyer=str(it[0])))
+        self.backlog[(town, good)] = aged_lots
+        backlog_close = sum(lot.qty for lot in aged_lots)
+        unsold_flow = sum(seller_remaining.values())
+        stock_close = dist.stock if dist is not None else 0.0
+        # Household shadow from spot fills: household pair fills at
+        # clearing (stock sales to households already added above).
+        if clearing is not None:
+            hh_flow = sum(q for (b, _s), q in pair_fulfilled.items()
+                          if b == "household")
+            shadow += hh_flow * clearing
+            self.mkt_shadow_total += hh_flow * clearing
+        rec = MarketDayRecord(
+            day=day, town=town, good=good, supply=supply,
+            demand_final=demand_final, demand_interm=demand_interm,
+            demand=demand, clearing_price=clearing, bid_price=bid,
+            ask_mean=ask_mean, flow_to_buyers=flow_to_buyers,
+            flow_to_distributor=flow_to_distributor,
+            flow_to_distributor_contract=flow_to_distributor_contract,
+            unsold_flow=unsold_flow, filled_today=filled_today,
+            filled_backlog=filled_backlog, sold_from_stock=sold_from_stock,
+            new_unfilled=today_remaining,
+            backlog_open=backlog_open, backlog_close=backlog_close,
+            backlog_mean_age=(sum(l.qty * l.age for l in aged_lots)
+                              / backlog_close if backlog_close > 0 else 0.0),
+            stock_open=stock_open, stock_close=stock_close,
+            spoiled=0.0, shadow_expenditure=shadow,
+            demand_items=today_items_demand,
+            demand_unmatched=demand_unmatched)
+        # Flow identity: contract flow to a distributor buyer was
+        # netted out of flow_to_buyers at fill time, so it appears
+        # as its own term here.
+        rec.gap_flow = supply - (flow_to_buyers + flow_to_distributor
+                                 + flow_to_distributor_contract
+                                 + unsold_flow)
+        rec.gap_stock = 0.0  # finalised in _close_distributor_day
+        rec.gap_backlog = 0.0
+        rec.gap_demand = ((today_items_demand + backlog_open)
+                          - (filled_today + filled_backlog + backlog_close))
+        self.day_records.append(rec)
+        # Trailing-30 history: (day, balance, unmet, demand, clearing,
+        # shortage, surplus, backlog_open). Index 7 was added by the
+        # fix build: the strict niche condition needs the backlog
+        # open on each day, not just the day's flow balance.
+        hist = self.history.setdefault((town, good), deque())
+        hist.append((day, supply - demand, max(0.0, demand - supply),
+                     demand, clearing, supply < demand, supply > demand,
+                     backlog_open))
+        while hist and hist[0][0] <= day - WINDOW_DAYS:
+            hist.popleft()
+        # Pair history. Ordered for spot pairs = servable amount
+        # min(buyer demand today, seller capacity today); contract
+        # and distributor-buy pairs already recorded their order.
+        for (buyer_key, seller_id), fulfilled in pair_fulfilled.items():
+            if buyer_key == "household":
+                bdemand = demand_final
+            elif buyer_key in buyer_demand:
+                bdemand = buyer_demand[buyer_key]
+            elif dist is not None and buyer_key == dist.company_id:
+                bdemand = None
+            else:
+                bdemand = None
+            if (buyer_key, seller_id) in pair_ordered:
+                ordered = pair_ordered[(buyer_key, seller_id)]
+            elif bdemand is not None:
+                # Seller capacity today, via company -> operation.
+                sc = reg.companies.get(seller_id) if reg else None
+                cap = 0.0
+                if sc is not None:
+                    cap = seller_cap.get(getattr(sc, "source_id", ""), 0.0)
+                ordered = min(bdemand, cap)
+            else:
+                ordered = fulfilled
+            # Price-below: seller ask/quality <= clearing today.
+            below = False
+            if clearing is not None:
+                sc = reg.companies.get(seller_id) if reg else None
+                if sc is not None:
+                    op_id = getattr(sc, "source_id", "")
+                    if op_id in seller_ask:
+                        below = (seller_ask[op_id]
+                                 / max(seller_q[op_id], 1e-9)) <= clearing
+            ph = self.pair_history.setdefault(
+                (buyer_key, seller_id, good, town), deque())
+            ph.append(PairDay(day=day, ordered=ordered,
+                              fulfilled=fulfilled, price_below=below))
+            while ph and ph[0].day <= day - WINDOW_DAYS:
+                ph.popleft()
+
+    def _distributor_for(self, town: str, good: str) -> Optional[Distributor]:
+        for d in self.distributors.values():
+            if d.town == town and d.good == good and d.status == "operating":
+                return d
+        return None
+
+    # -- contract formation ----------------------------------------------
+    def _form_contracts(self, day: int, reg) -> None:
+        if reg is None:
+            return
+        for key, ph in list(self.pair_history.items()):
+            buyer_id, seller_id, good, town = key
+            if buyer_id == "household":
+                continue
+            if buyer_id not in reg.companies or seller_id not in reg.companies:
+                continue
+            # Skip if a live contract already covers this pair/good.
+            if any(c.status == "live" and c.buyer_id == buyer_id
+                   and c.seller_id == seller_id and c.good == good
+                   and c.town == town for c in self.contracts.values()):
+                continue
+            recent = [d for d in ph if d.day > day - WINDOW_DAYS]
+            fulfilled_days = sum(1 for d in recent if d.fulfilled > 0)
+            ordered = sum(d.ordered for d in recent)
+            fulfilled = sum(d.fulfilled for d in recent)
+            reliability = fulfilled / ordered if ordered > 0 else 0.0
+            price_days = sum(1 for d in recent
+                             if d.fulfilled > 0 and d.price_below)
+            if (fulfilled_days >= CONTRACT_MIN_FULFILLED_DAYS
+                    and reliability >= CONTRACT_MIN_RELIABILITY
+                    and fulfilled_days > 0
+                    and price_days / fulfilled_days
+                    >= CONTRACT_MIN_PRICE_DAYS_SHARE):
+                mean_fulfilled = fulfilled / WINDOW_DAYS
+                prices = [h[4] for h in self.history.get((town, good), deque())
+                          if h[4] is not None]
+                price = sum(prices) / len(prices) if prices else REF_PRICE[good]
+                volume = mean_fulfilled * CONTRACT_TERM_DAYS
+                if volume <= 0:
+                    continue
+                buyer = reg.companies[buyer_id]
+                seller = reg.companies[seller_id]
+                c = Contract(
+                    contract_id=self._next_id("contract"),
+                    buyer_id=buyer_id, buyer_name=buyer.name,
+                    seller_id=seller_id, seller_name=seller.name,
+                    town=town, good=good, start_day=day + 1,
+                    end_day=day + 1 + CONTRACT_TERM_DAYS,
+                    price=price, volume=volume,
+                    daily_share=volume / CONTRACT_TERM_DAYS,
+                    outstanding=volume, formation_price=price,
+                    formation_volume=volume, window_start=day + 1)
+                self.contracts[c.contract_id] = c
+                self.events.append(
+                    f"Day {day}: contract {c.contract_id} forms "
+                    f"{buyer.name} <- {seller.name} ({town} {good}): "
+                    f"price {price:.2f}, volume {volume:.1f}, "
+                    f"reliability {reliability:.2f} over "
+                    f"{fulfilled_days} fulfilled days.")
+
+    # -- distributor scan / formation --------------------------------------
+    def _scan_distributors(self, day: int, reg) -> None:
+        if reg is None:
+            return
+        for town in self._towns():
+            for good in GOODS:
+                if self._distributor_for(town, good) is not None:
+                    continue
+                hist = self.history.get((town, good), deque())
+                if len(hist) < WINDOW_DAYS:
+                    continue
+                # h = (day, balance, unmet, demand, clearing, shortage, surplus)
+                unmet_days = sum(1 for h in hist if h[5])
+                surplus_days = sum(1 for h in hist if h[6])
+                mean_unfilled = sum(h[2] for h in hist) / len(hist)
+                mean_demand = sum(h[3] for h in hist) / len(hist)
+                cond1 = (unmet_days >= NICHE_MIN_UNMET_DAYS
+                         and mean_demand > 0
+                         and mean_unfilled >= NICHE_MIN_UNFILLED_SHARE
+                         * mean_demand)
+                # Condition 2: spread across shortage/surplus days.
+                shortage_prices = [h[4] for h in hist
+                                   if h[5] and h[4] is not None]
+                surplus_prices = [h[4] for h in hist
+                                  if h[6] and h[4] is not None]
+                # Mean surplus -> next shortage gap (holding days).
+                holding_days = None
+                last_surplus = None
+                gaps = []
+                for h in hist:
+                    if h[6]:
+                        last_surplus = h[0]
+                    elif h[5] and last_surplus is not None:
+                        gaps.append(h[0] - last_surplus)
+                        last_surplus = None
+                if gaps:
+                    holding_days = sum(gaps) / len(gaps)
+                snap = self._policy_snapshot or {}
+                pol = snap.get(town, {})
+                local_fee = pol.get("town_fee", 0.01)
+                road = pol.get("road_factor", 1.0)
+                mean_shortage_price = (sum(shortage_prices) / len(shortage_prices)
+                                       if shortage_prices else None)
+                mean_surplus_price = (sum(surplus_prices) / len(surplus_prices)
+                                      if surplus_prices else None)
+                spread = None
+                cost = None
+                cond2 = False
+                if (mean_shortage_price is not None
+                        and mean_surplus_price is not None
+                        and holding_days is not None):
+                    spread = mean_shortage_price - mean_surplus_price
+                    storage_unit = local_fee * mean_shortage_price
+                    handling = BASE_HANDLING / road if road > 0 else BASE_HANDLING
+                    cost = storage_unit * holding_days + handling
+                    cond2 = spread >= cost
+                # Condition 3: a producing enterprise with live
+                # allocation history in this town for this good
+                # (pair history is keyed by company ids).
+                sellers = self._producers(town, good)
+                cond3 = False
+                for op in sellers:
+                    sc = reg.company_for_source(op.entity_id) \
+                        if reg is not None else None
+                    if sc is None:
+                        continue
+                    for k, ph in self.pair_history.items():
+                        if (k[1] == sc.entity_id and k[2] == good
+                                and k[3] == town and len(ph) > 0
+                                and sum(d.fulfilled for d in ph) > 0):
+                            cond3 = True
+                            break
+                    if cond3:
+                        break
+                # Condition 4 (fix build, owner decision): a
+                # BACKLOG-CLEARING day in the window -- a day with
+                # real demand whose flow covers all carried backlog
+                # plus all of that day's demand. This is what makes
+                # formation strict: flow-surplus days alone (or a
+                # transient window while downstream demand is still
+                # 0) do not form a distributor. Clearing days are
+                # counted from the same trailing-30 history; a day
+                # with no recorded backlog_open never counts.
+                clearing_days = sum(1 for h in hist
+                                    if _is_clearing_tuple(h))
+                cond4 = clearing_days >= 1
+                scan = {
+                    "day": day, "town": town, "good": good,
+                    "unmet_days": unmet_days, "surplus_days": surplus_days,
+                    "mean_unfilled": round(mean_unfilled, 2),
+                    "mean_demand": round(mean_demand, 2),
+                    "mean_shortage_price": round(mean_shortage_price, 4)
+                    if mean_shortage_price is not None else None,
+                    "mean_surplus_price": round(mean_surplus_price, 4)
+                    if mean_surplus_price is not None else None,
+                    "cond1": cond1, "cond2": cond2, "cond3": cond3,
+                    "cond4": cond4, "clearing_days": clearing_days,
+                    "spread": round(spread, 4) if spread is not None else None,
+                    "cost": round(cost, 4) if cost is not None else None,
+                    "holding_days": holding_days,
+                    "formed": False}
+                if cond1 and cond2 and cond3 and cond4:
+                    formed = self._form_distributor(
+                        town, good, day, reg, scan)
+                    scan["formed"] = formed
+                self.niche_scans.append(scan)
+
+    def _form_distributor(self, town: str, good: str, day: int, reg,
+                          scan: Dict[str, object]) -> bool:
+        sellers = self._producers(town, good)
+        if not sellers:
+            return False
+        sponsor_op = max(sellers, key=lambda op: op.effective_capacity)
+        sponsor = reg.company_for_source(sponsor_op.entity_id) if reg else None
+        if sponsor is None or sponsor.cash < DISTRIBUTOR_SEED:
+            self.events.append(
+                f"Day {day}: niche passes for {town} {good} but no "
+                f"sponsor holds ${DISTRIBUTOR_SEED:.0f} spare; formation waits.")
+            return False
+        from vespera.companies import Company
+        dist_id = self._next_id("mktdist")
+        name = f"{town} {good} Distribution D{day}"
+        comp = Company(
+            entity_id=reg._next_id("company"), name=name, town=town,
+            kind="distributor", sector="Distribution",
+            cash=DISTRIBUTOR_SEED, cash_start=DISTRIBUTOR_SEED,
+            formed_day=day)
+        reg.add(comp)
+        sponsor.cash -= DISTRIBUTOR_SEED
+        self.mkt_seed_out_total += DISTRIBUTOR_SEED
+        self.mkt_seed_in_total += DISTRIBUTOR_SEED
+        # Staff: minimum 2, 1 per 200 units/day handled (day-1 need
+        # uses the niche mean unfilled as the handled estimate).
+        need = max(DISTRIBUTOR_MIN_STAFF,
+                   float(scan.get("mean_unfilled", 0.0))
+                   / DISTRIBUTOR_UNITS_PER_STAFF)
+        need = int(need) if need == int(need) else int(need) + 1
+        hired = self._hire_staff(town, float(need))
+        d = Distributor(
+            dist_id=dist_id, company_id=comp.entity_id, name=name,
+            town=town, good=good, formed_day=day, staff=hired,
+            staff_hired=hired, cash_ledger=DISTRIBUTOR_SEED,
+            niche_evidence={k: float(v) for k, v in scan.items()
+                            if isinstance(v, (int, float))},
+            sponsor_id=sponsor.entity_id, sponsor_name=sponsor.name)
+        self.distributors[dist_id] = d
+        self.events.append(
+            f"Day {day}: distributor {name} forms on niche "
+            f"(unmet {scan['unmet_days']}d, spread {scan['spread']} vs "
+            f"cost {scan['cost']}, sponsor {sponsor.name}).")
+        return True
+
+    def _hire_staff(self, town: str, need: float) -> float:
+        """Draw staff from the town skilled pool, bounded by headroom."""
+        try:
+            led = self.cw.ledgers[town]
+            pool = float(getattr(led, "labour_pool", 0.0))
+            employed = float(getattr(led, "employed_lab", 0.0)) \
+                + float(getattr(led, "employed_skilled", 0.0)) \
+                + float(getattr(led, "construction_lab", 0.0)) \
+                + float(getattr(led, "construction_skilled", 0.0))
+            headroom = max(0.0, pool - employed)
+            hired = min(need, headroom) if pool > 0 else need
+        except Exception:
+            hired = need
+        if hired > 0:
+            try:
+                self.cw.ledgers[town].employed_skilled += hired
+            except Exception:
+                pass
+        return hired
+
+    def _release_staff(self, town: str, n: float) -> None:
+        try:
+            led = self.cw.ledgers[town]
+            led.employed_skilled = max(
+                0.0, float(led.employed_skilled) - n)
+        except Exception:
+            pass
+
+    # -- distributor end-of-day ---------------------------------------------
+    def _close_distributor_day(self, day: int, snap, reg) -> None:
+        for d in list(self.distributors.values()):
+            if d.status != "operating":
+                continue
+            comp = reg.companies.get(d.company_id) if reg else None
+            if comp is None:
+                continue
+            # Spoilage on closing stock (before storage fee).
+            rate = SPOILAGE_RATE.get(d.good, 0.0)
+            spoiled = d.stock * rate
+            if spoiled > 0:
+                d.stock -= spoiled
+                d.spoiled_total += spoiled
+                self.mkt_spoiled_total += spoiled
+            # Storage fee on closing stock at today's clearing price.
+            recs = [r for r in self.day_records
+                    if r.day == day and r.town == d.town and r.good == d.good]
+            clearing = recs[0].clearing_price if recs else None
+            pol = (snap or {}).get(d.town, {})
+            local_fee = pol.get("town_fee", 0.01)
+            if clearing is not None and d.stock > 0:
+                fee = local_fee * clearing * d.stock
+                govw = self._governments()
+                if govw is not None:
+                    govw.governments[f"town_{d.town.lower()}"].add_revenue(fee)
+                comp.cash -= fee
+                d.storage_paid += fee
+                self.mkt_storage_total += fee
+            # Wages at the town blended wage.
+            wage = self._blended_wage(d.town)
+            wage_bill = d.staff * wage
+            comp.cash -= wage_bill
+            d.wages_paid += wage_bill
+            # Update today's day record with final stock + spoilage.
+            if recs:
+                recs[0].stock_close = d.stock
+                recs[0].spoiled = spoiled
+            # Closure: cash < $100 for 30 days with zero inventory.
+            if comp.cash < DISTRIBUTOR_CLOSE_CASH and d.stock <= 0:
+                d.low_cash_days += 1
+            else:
+                d.low_cash_days = 0
+            if d.low_cash_days >= DISTRIBUTOR_CLOSE_DAYS:
+                self._close_distributor(d, day, reg)
+            setattr(d, "_handled_today", 0.0)
+
+    def _close_distributor(self, d: Distributor, day: int, reg) -> None:
+        comp = reg.companies.get(d.company_id) if reg else None
+        recs = [r for r in self.day_records
+                if r.day == day and r.town == d.town and r.good == d.good]
+        rec = recs[0] if recs else None
+        # Remaining inventory: sell at 50% of clearing to backlog
+        # buyers, else spoil after the sale attempt. The day record
+        # is updated so every identity still closes exactly.
+        closure_sold = 0.0
+        if d.stock > 0 and comp is not None:
+            clearing = rec.clearing_price if rec is not None else None
+            if clearing is not None:
+                lots = self.backlog.get((d.town, d.good), [])
+                price = DISTRIBUTOR_CLOSURE_SALE_DISCOUNT * clearing
+                kept: List[BacklogLot] = []
+                for lot in lots:
+                    if d.stock <= 0:
+                        kept.append(lot)
+                        continue
+                    take = min(d.stock, lot.qty)
+                    if lot.buyer != "household":
+                        buyer = reg.companies.get(lot.buyer)
+                        tax = self._transfer(buyer, comp, take * price,
+                                             d.town, "closure_sale")
+                        d.tax_withheld_on_sales += tax
+                        d.cash_ledger += take * price - tax
+                    else:
+                        self.mkt_shadow_total += take * price
+                    d.stock -= take
+                    d.sold_total += take
+                    d.sold_value += take * price
+                    closure_sold += take
+                    if lot.qty - take > 0:
+                        kept.append(BacklogLot(qty=lot.qty - take,
+                                               age=lot.age, buyer=lot.buyer))
+                self.backlog[(d.town, d.good)] = kept
+                if rec is not None:
+                    rec.backlog_close -= closure_sold
+                    rec.filled_backlog += closure_sold
+                    rec.sold_from_stock += closure_sold
+        closure_spoiled = 0.0
+        if d.stock > 0:
+            closure_spoiled = d.stock
+            d.spoiled_total += d.stock
+            self.mkt_spoiled_total += d.stock
+            d.stock = 0.0
+        if rec is not None:
+            rec.stock_close = 0.0
+            rec.spoiled += closure_spoiled
+        self._release_staff(d.town, d.staff_hired)
+        d.staff = 0.0
+        d.status = "closed"
+        d.closed_day = day
+        d.close_reason = "cash_distress"
+        self.events.append(f"Day {day}: distributor {d.name} closes "
+                           f"(cash distress, inventory cleared).")
+
+    # -- reporting ------------------------------------------------------------
+    def market_summary(self) -> Dict[str, object]:
+        live_contracts = [c for c in self.contracts.values()
+                          if c.status == "live"]
+        op_dists = [d for d in self.distributors.values()
+                    if d.status == "operating"]
+        return {
+            "markets": len(self._towns()) if self.market_enabled else 0,
+            "market_days": len(self.day_records),
+            "contracts_live": len(live_contracts),
+            "contracts_total": len(self.contracts),
+            "contracts_by_status": {
+                s: sum(1 for c in self.contracts.values()
+                       if c.status == s)
+                for s in ("live", "expired", "terminated", "declined")},
+            "distributors_operating": len(op_dists),
+            "distributors_total": len(self.distributors),
+            "distributors_by_town_good": {
+                f"{d.town}:{d.good}": d.status
+                for d in self.distributors.values()},
+            "transfer_paid": round(self.mkt_paid_total, 2),
+            "transfer_received_net": round(self.mkt_received_net_total, 2),
+            "transfer_tax": round(self.mkt_tax_total, 2),
+            "storage_total": round(self.mkt_storage_total, 2),
+            "seed_out": round(self.mkt_seed_out_total, 2),
+            "seed_in": round(self.mkt_seed_in_total, 2),
+            "breach_fees": round(self.mkt_breach_fees_total, 2),
+            "shortfall_fees": round(self.mkt_shortfall_fees_total, 2),
+            "shadow_expenditure": round(self.mkt_shadow_total, 2),
+            "spoiled_total": round(self.mkt_spoiled_total, 2),
+            "niche_scans": len(self.niche_scans),
+            "niche_formed": sum(1 for s in self.niche_scans if s["formed"]),
+            "quality_enterprises": len(self.quality),
+            "quality_min": min(self.quality.values()) if self.quality else None,
+            "quality_max": max(self.quality.values()) if self.quality else None,
+        }
+
+    def totals(self) -> Dict[str, float]:
+        t: Dict[str, float] = dict(self.base.totals())
+        if not self.market_enabled:
+            return t
+        s = self.market_summary()
+        for k, v in s.items():
+            if isinstance(v, (int, float)):
+                t[f"market_{k}"] = float(v)
+        t["market_distributor_stock"] = float(sum(
+            d.stock for d in self.distributors.values()))
+        t["market_backlog_qty"] = float(sum(
+            lot.qty for lots in self.backlog.values() for lot in lots))
+        return t
+
+    def validate(self):
+        checks: List[str] = []
+        gaps: List[str] = []
+        passed, base_checks, base_gaps = self.base.validate()
+        checks.extend(base_checks)
+        gaps.extend(base_gaps)
+        if not self.market_enabled:
+            checks.append("market disabled: layer-off control, base only")
+            return len(gaps) == 0, checks, gaps
+        self._ensure_state()
+        # Flow identity per day record (contract flow to a
+        # distributor buyer is its own term: it was netted out of
+        # flow_to_buyers at fill time).
+        worst_flow = 0.0
+        for r in self.day_records:
+            gap = abs(r.supply - (r.flow_to_buyers + r.flow_to_distributor
+                                  + r.flow_to_distributor_contract
+                                  + r.unsold_flow))
+            worst_flow = max(worst_flow, gap)
+            r.gap_flow = gap
+        if worst_flow > TOL:
+            gaps.append(f"market flow identity worst gap {worst_flow:.6f}")
+        else:
+            checks.append(
+                f"market flow identity holds on {len(self.day_records)} "
+                f"market-days (worst gap {worst_flow:.2e})")
+        # Stock identity per day record: closing = opening + bought
+        # (spot + contract) - sold_from_stock - spoiled. Only
+        # records with distributor activity can be non-trivial.
+        worst_stock = 0.0
+        for r in self.day_records:
+            expect = (r.stock_open + r.flow_to_distributor
+                      + r.flow_to_distributor_contract
+                      - r.sold_from_stock - r.spoiled)
+            gap = abs(r.stock_close - expect)
+            worst_stock = max(worst_stock, gap)
+            r.gap_stock = gap
+        if worst_stock > TOL:
+            gaps.append(f"market stock identity worst gap {worst_stock:.6f}")
+        else:
+            checks.append(
+                f"market stock identity holds on {len(self.day_records)} "
+                f"market-days (worst gap {worst_stock:.2e})")
+        # Demand identity per day record (exact, items-based):
+        # items demand + backlog_open = filled_today + filled_backlog
+        # + backlog_close. Downstream demand with no company is a
+        # coverage gap, not a rounding error.
+        worst_demand = 0.0
+        worst_unmatched = 0.0
+        for r in self.day_records:
+            gap = abs(r.gap_demand)
+            worst_demand = max(worst_demand, gap)
+            worst_unmatched = max(worst_unmatched, r.demand_unmatched)
+        if worst_demand > TOL:
+            gaps.append(f"market demand identity worst gap {worst_demand:.6f}")
+        else:
+            checks.append(
+                f"market demand identity holds on {len(self.day_records)} "
+                f"market-days (worst gap {worst_demand:.2e})")
+        if worst_unmatched > TOL:
+            gaps.append(
+                f"market demand without a buyer company: {worst_unmatched:.2f}")
+        else:
+            checks.append("market demand fully carried by buyer items")
+        # Stock identity per distributor (recomputed from day records
+        # is not available per distributor, so check the stock
+        # conservation fields directly: bought - sold - spoiled must
+        # equal current stock for operating distributors, since
+        # stock starts at 0 and only those three move it, except
+        # closure sales which count as sold and closure spoil which
+        # counts as spoiled).
+        for d in self.distributors.values():
+            expect = d.bought_total - d.sold_total - d.spoiled_total
+            if d.status == "closed":
+                expect = 0.0
+            if abs(d.stock - expect) > TOL:
+                gaps.append(f"distributor {d.name} stock off by "
+                            f"{d.stock - expect:.6f}")
+        checks.append(
+            f"distributor stock identity checked on "
+            f"{len(self.distributors)} distributors")
+        # Demand/backlog account is proved exactly per record above
+        # (gap_demand); this block is intentionally removed, not
+        # weakened: the residual form it replaced is not an identity.
+        # Contract identity (4-term; 3-term for live contracts).
+        for c in self.contracts.values():
+            total = c.delivered + c.outstanding + c.breached + c.released
+            if abs(total - c.volume) > TOL:
+                gaps.append(f"contract {c.contract_id} identity off by "
+                            f"{total - c.volume:.6f}")
+            if c.status == "live" and (c.released != 0.0):
+                gaps.append(f"live contract {c.contract_id} has released "
+                            f"volume {c.released:.6f}")
+        checks.append(
+            f"contract identity holds on {len(self.contracts)} contracts")
+        # Transfer identity.
+        if abs(self.mkt_paid_total - (self.mkt_received_net_total
+                                      + self.mkt_tax_total)) > TOL:
+            gaps.append("market transfer identity broken: paid != "
+                        "received + tax")
+        else:
+            checks.append(
+                f"market transfers reconcile: paid "
+                f"${self.mkt_paid_total:,.2f} = received "
+                f"${self.mkt_received_net_total:,.2f} + tax "
+                f"${self.mkt_tax_total:,.2f}")
+        # Sponsor seed identity.
+        if abs(self.mkt_seed_out_total - self.mkt_seed_in_total) > TOL:
+            gaps.append("distributor sponsor seed identity broken")
+        else:
+            checks.append(
+                f"sponsor seeds reconcile: "
+                f"${self.mkt_seed_out_total:,.2f} out = in")
+        # Distributor cash: the market layer does NOT own a
+        # distributor company's cash exclusively -- backbone layers
+        # move it too (insurance premiums are the observed case:
+        # policies are sold to every registry company, including a
+        # market distributor). A whole-run ledger identity would
+        # therefore fail on legitimate backbone moves. What is
+        # proved instead is the market-step window identity: for
+        # every distributor-day, the company cash delta across the
+        # market step alone equals the ledger delta across the
+        # same step (minus storage and wages). Backbone moves fall
+        # strictly inside base steps and are reported in the vault
+        # as a measured backbone interaction, not hidden.
+        worst_cash = 0.0
+        for _day, _did, gap in self.market_cash_gaps:
+            worst_cash = max(worst_cash, abs(gap))
+        if worst_cash > TOL:
+            gaps.append(
+                f"market-step distributor cash worst gap {worst_cash:.6f}")
+        else:
+            checks.append(
+                f"market-step distributor cash identity holds on "
+                f"{len(self.market_cash_gaps)} distributor-days "
+                f"(worst gap {worst_cash:.2e})")
+        for d in self.distributors.values():
+            reg = self._registry()
+            comp = reg.companies.get(d.company_id) if reg else None
+            if comp is None:
+                gaps.append(f"distributor {d.name} company missing")
+        # Quality bounds.
+        bad_q = [q for q in self.quality.values()
+                 if q < QUALITY_MIN - TOL or q > QUALITY_MAX + TOL]
+        if bad_q:
+            gaps.append(f"{len(bad_q)} enterprise qualities out of band")
+        else:
+            checks.append(
+                f"enterprise quality in [{QUALITY_MIN}, {QUALITY_MAX}] "
+                f"on {len(self.quality)} enterprises")
+        return len(gaps) == 0, checks, gaps
