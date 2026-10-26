@@ -1,0 +1,60 @@
+# Per-route demand table (measured, day 75)
+
+Backlog = destination unfilled demand (units). Signal = destination 30-day shortage signal (unmet >= 10/30 and mean unfilled >= 5% of mean demand). Unsold = origin latest-day unsold flow. Distributor stock = operating distributor stock in origin town.
+
+| dest | good | backlog | signal | origin | unsold | dist_stock |
+|---|---|---|---|---|---|---|
+| Ironbridge | food | 89686.8 | True | Lakeside | 0.0 | 0.0 |
+| Ironbridge | food | 89686.8 | True | Harrowfield | 0.0 | 0.0 |
+| Ironbridge | fuel | 26744.9 | True | Lakeside | 0.0 | 0.0 |
+| Ironbridge | fuel | 26744.9 | True | Harrowfield | 0.0 | 0.0 |
+| Ironbridge | medicine | 4249.2 | True | Lakeside | 0.0 | 0.0 |
+| Ironbridge | medicine | 4249.2 | True | Harrowfield | 0.0 | 0.0 |
+| Ironbridge | cloth | 8778.0 | True | Lakeside | 0.0 | 0.0 |
+| Ironbridge | cloth | 8778.0 | True | Harrowfield | 0.0 | 0.0 |
+| Ironbridge | furniture | 4304.6 | True | Lakeside | 0.0 | 0.0 |
+| Ironbridge | furniture | 4304.6 | True | Harrowfield | 0.0 | 0.0 |
+| Ironbridge | metal | 887.7 | True | Lakeside | 0.0 | 0.0 |
+| Ironbridge | metal | 887.7 | True | Harrowfield | 0.0 | 0.0 |
+| Ironbridge | lumber | 1444.6 | True | Lakeside | 0.0 | 0.0 |
+| Ironbridge | lumber | 1444.6 | True | Harrowfield | 0.0 | 0.0 |
+| Ironbridge | tools | 7873.1 | True | Lakeside | 0.0 | 0.0 |
+| Ironbridge | tools | 7873.1 | True | Harrowfield | 0.0 | 0.0 |
+| Ironbridge | housing_material | 16101.8 | True | Lakeside | 0.0 | 0.0 |
+| Ironbridge | housing_material | 16101.8 | True | Harrowfield | 0.0 | 0.0 |
+| Lakeside | food | 67182.9 | True | Ironbridge | 0.0 | 0.0 |
+| Lakeside | food | 67182.9 | True | Harrowfield | 0.0 | 0.0 |
+| Lakeside | fuel | 20250.0 | True | Ironbridge | 0.0 | 0.0 |
+| Lakeside | fuel | 20250.0 | True | Harrowfield | 0.0 | 0.0 |
+| Lakeside | medicine | 3227.2 | True | Ironbridge | 0.0 | 0.0 |
+| Lakeside | medicine | 3227.2 | True | Harrowfield | 0.0 | 0.0 |
+| Lakeside | cloth | 6579.6 | True | Ironbridge | 0.0 | 0.0 |
+| Lakeside | cloth | 6579.6 | True | Harrowfield | 0.0 | 0.0 |
+| Lakeside | furniture | 3278.9 | True | Ironbridge | 0.0 | 0.0 |
+| Lakeside | furniture | 3278.9 | True | Harrowfield | 0.0 | 0.0 |
+| Lakeside | metal | 653.4 | True | Ironbridge | 0.0 | 0.0 |
+| Lakeside | metal | 653.4 | True | Harrowfield | 0.0 | 0.0 |
+| Lakeside | lumber | 298.1 | True | Ironbridge | 0.0 | 0.0 |
+| Lakeside | lumber | 298.1 | True | Harrowfield | 0.0 | 0.0 |
+| Lakeside | tools | 6239.6 | True | Ironbridge | 0.0 | 0.0 |
+| Lakeside | tools | 6239.6 | True | Harrowfield | 0.0 | 0.0 |
+| Lakeside | housing_material | 13057.5 | True | Ironbridge | 0.0 | 0.0 |
+| Lakeside | housing_material | 13057.5 | True | Harrowfield | 0.0 | 0.0 |
+| Harrowfield | food | 44550.9 | True | Ironbridge | 0.0 | 0.0 |
+| Harrowfield | food | 44550.9 | True | Lakeside | 0.0 | 0.0 |
+| Harrowfield | fuel | 13500.0 | True | Ironbridge | 0.0 | 0.0 |
+| Harrowfield | fuel | 13500.0 | True | Lakeside | 0.0 | 0.0 |
+| Harrowfield | medicine | 1978.3 | True | Ironbridge | 0.0 | 0.0 |
+| Harrowfield | medicine | 1978.3 | True | Lakeside | 0.0 | 0.0 |
+| Harrowfield | cloth | 4219.1 | True | Ironbridge | 0.0 | 0.0 |
+| Harrowfield | cloth | 4219.1 | True | Lakeside | 0.0 | 0.0 |
+| Harrowfield | furniture | 2069.7 | True | Ironbridge | 0.0 | 0.0 |
+| Harrowfield | furniture | 2069.7 | True | Lakeside | 0.0 | 0.0 |
+| Harrowfield | metal | 773.8 | True | Ironbridge | 0.0 | 0.0 |
+| Harrowfield | metal | 773.8 | True | Lakeside | 0.0 | 0.0 |
+| Harrowfield | lumber | 434.5 | True | Ironbridge | 0.0 | 0.0 |
+| Harrowfield | lumber | 434.5 | True | Lakeside | 0.0 | 0.0 |
+| Harrowfield | tools | 3947.7 | True | Ironbridge | 0.0 | 0.0 |
+| Harrowfield | tools | 3947.7 | True | Lakeside | 0.0 | 0.0 |
+| Harrowfield | housing_material | 8557.0 | True | Ironbridge | 0.0 | 0.0 |
+| Harrowfield | housing_material | 8557.0 | True | Lakeside | 0.0 | 0.0 |

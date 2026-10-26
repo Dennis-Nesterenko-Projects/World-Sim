@@ -940,6 +940,86 @@ class VehiclesWorld:
                         if v.location == town and v.status == "operating"]
         drv_snapshot = [d for d in self.drivers.values()
                         if d.town == town]
+        # -- Transport leg (D8 step 9): published queue first. --
+        # Leg shipments published onto cw at the previous leg step
+        # end load here, in queue order, before layer demand. Leg
+        # goods are NOT layer goods: they ride via marker attributes
+        # (_leg_shipment/_leg_qty), never goods_load, so layer
+        # counters (goods_delivered/in_transit/queue) are untouched
+        # and freight is charged by the leg step on confirmation.
+        # A shipment that cannot load (no vehicle, no driver, fuel
+        # short, failed roll) stays in the queue, aged, for the
+        # next day -- it is never split, never dropped.
+        if commercial:
+            leg_queue = list(
+                getattr(self.cw, "leg_shipments_next", None) or [])
+            for entry in leg_queue:
+                if entry.get("origin") != town:
+                    continue
+                sid = entry.get("shipment_id")
+                qty = float(entry.get("qty", 0.0))
+                leg_dest = entry.get("dest")
+                if qty <= 0 or leg_dest is None or leg_dest == town:
+                    continue
+                leg_road = self._road(town, leg_dest)
+                leg_dist = leg_road.distance
+                cands = [v for v in veh_snapshot
+                         if v.location == town
+                         and v.status == "operating"
+                         and v.owner_kind == "operator"
+                         and getattr(v, "_leg_shipment", None) is None
+                         and getattr(v, "_leg_empty", None) is None
+                         and SPECS[v.spec]["goods"] >= qty]
+                if not cands:
+                    continue
+                cands.sort(key=lambda v: -SPECS[v.spec]["goods"])
+                lv = cands[0]
+                ldriver = self._available_driver_snapshot(
+                    drv_snapshot, town, licensed=True)
+                if ldriver is None:
+                    continue
+                lroll = md5_offset(f"dep|{lv.vehicle_id}|{self.day}")
+                if lroll < breakdown_prob(lv.condition, True):
+                    lv.status = "broken"
+                    lv.repair_days_left = REPAIR_DAYS
+                    self.breakdowns += 1
+                    continue
+                lfuel_need = leg_dist * SPECS[lv.spec]["fuel"]
+                if self.fuel_stock.get(town, 0.0) < lfuel_need:
+                    self.grounded_days += 1
+                    self.fuel_shortage_days[town] = \
+                        self.fuel_shortage_days.get(town, 0) + 1
+                    continue
+                self.fuel_stock[town] -= lfuel_need
+                self.fuel_consumed += lfuel_need
+                lfuel_cost = lfuel_need * FUEL_PRICE
+                lop = self.operators.get(lv.owner_id)
+                if lop is not None:
+                    lop.cash -= lfuel_cost
+                    lop.fuel_total += lfuel_cost
+                self.fuel_fund += lfuel_cost
+                self.fuel_fund_in += lfuel_cost
+                lv.location = "in_transit"
+                lv.dest = leg_dest
+                lv.arrival_day = self.day + travel_days(
+                    lv.spec, leg_dist, leg_road.condition)
+                lv.driver_id = ldriver.driver_id
+                lv.licensed_driver = True
+                ldriver.status = "in_transit"
+                ldriver.town = town
+                lv.odometer_km += leg_dist
+                lv.condition = clamp(lv.condition - 0.002
+                                     - leg_dist / 50000.0, 0.0, 1.0)
+                lv.trips += 1
+                leg_road.trips += 1
+                lv._leg_shipment = sid  # type: ignore[attr-defined]
+                lv._leg_qty = qty  # type: ignore[attr-defined]
+                if hasattr(lv, "_leg_waiting"):
+                    delattr(lv, "_leg_waiting")
+                try:
+                    self.cw.leg_shipments_next.remove(entry)
+                except ValueError:
+                    pass
         for dest in places:
             if dest == town:
                 continue
@@ -954,7 +1034,10 @@ class VehiclesWorld:
                 vehicles = [v for v in veh_snapshot
                             if v.location == town
                             and v.status == "operating"
-                            and v.owner_kind == "operator"]
+                            and v.owner_kind == "operator"
+                            and getattr(v, "_leg_shipment", None) is None
+                            and getattr(v, "_leg_empty", None) is None
+                            and getattr(v, "_leg_waiting", None) is None]
                 # Prefer bus for passengers, truck for goods.
                 vehicles.sort(key=lambda v: (
                     0 if v.spec == "bus" else 1 if v.spec == "van"
