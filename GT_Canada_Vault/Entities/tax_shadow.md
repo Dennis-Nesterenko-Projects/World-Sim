@@ -1,0 +1,6 @@
+# Tax shadow snapshots (vault table only, NOT ledger entries — summing them would double-count)
+- Day 15: total $11,946.64 shadow; federal=$5,266.66, provincial=$3,239.99, county=$2,226.66, municipal=$1,213.33; basis: cumulative backbone tier revenue, relabelled under Canadian tier names; computed off pre-N1 revenue; GST/HST NOT separable
+- Day 30: total $36,471.60 shadow; federal=$14,989.94, provincial=$9,153.96, county=$6,235.98, municipal=$6,091.73; basis: cumulative backbone tier revenue, relabelled under Canadian tier names; computed off pre-N1 revenue; GST/HST NOT separable
+- Day 45: total $77,633.91 shadow; federal=$29,846.60, provincial=$18,147.96, county=$12,584.42, municipal=$17,054.92; basis: cumulative backbone tier revenue, relabelled under Canadian tier names; computed off pre-N1 revenue; GST/HST NOT separable
+- Day 60: total $128,141.77 shadow; federal=$49,264.99, provincial=$29,878.99, county=$20,471.77, municipal=$28,526.01; basis: cumulative backbone tier revenue, relabelled under Canadian tier names; computed off pre-N1 revenue; GST/HST NOT separable
+- Day 75: total $259,485.95 shadow; federal=$104,264.80, provincial=$62,958.88, county=$42,816.70, municipal=$49,445.57; basis: cumulative backbone tier revenue, relabelled under Canadian tier names; computed off pre-N1 revenue; GST/HST NOT separable
