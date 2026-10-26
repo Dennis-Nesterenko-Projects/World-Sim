@@ -478,15 +478,24 @@ class ExchangeWorld:
         held = sum(self.holdings.get(listing.ticker, {}).values())
         return held == listing.shares_issued
 
-    def _list(self, comp: Company) -> Optional[Listing]:
-        return self._list_entity(comp, is_corp=False)
+    def _list(self, comp: Company, listed_ids=None) -> Optional[Listing]:
+        return self._list_entity(comp, is_corp=False, listed_ids=listed_ids)
 
-    def _list_corp(self, corp) -> Optional[Listing]:
-        return self._list_entity(corp, is_corp=True)
+    def _list_corp(self, corp, listed_ids=None) -> Optional[Listing]:
+        return self._list_entity(corp, is_corp=True, listed_ids=listed_ids)
 
-    def _list_entity(self, entity, is_corp: bool) -> Optional[Listing]:
-        if any(l.company_id == entity.entity_id and l.status == "listed"
-               for l in self.listings):
+    def _list_entity(self, entity, is_corp: bool,
+                     listed_ids=None) -> Optional[Listing]:
+        # Phase reuse (Tier A item 9): when _step_exchange passes
+        # the step-local listed-company set, membership replaces
+        # the O(listings) scan; the set is updated on append
+        # below, so the check stays exact. Direct callers (no
+        # set) keep the original scan.
+        if listed_ids is not None:
+            if entity.entity_id in listed_ids:
+                return None
+        elif any(l.company_id == entity.entity_id and l.status == "listed"
+                 for l in self.listings):
             return None
         profit = self._corp_profit(entity) if is_corp else entity.profit_total
         workforce = self._corp_workforce(entity) if is_corp else entity.workforce
@@ -502,6 +511,8 @@ class ExchangeWorld:
             is_corporation=is_corp)
         listing.price_history.append(price)
         self.listings.append(listing)
+        if listed_ids is not None:
+            listed_ids.add(entity.entity_id)
         # Issuer holds all shares as treasury at listing.
         self.holdings[ticker] = {f"TREASURY:{entity.entity_id}": 1000}
         self._holdings_version[ticker] = 0
@@ -765,8 +776,17 @@ class ExchangeWorld:
         listing.trades_total += 1
         return trade
 
-    def _step_trading(self) -> None:
+    def _step_trading(self, op_entries=None, status_map=None) -> None:
         """One trading round per listed entity per day.
+
+        Phase reuse (Tier A item 9): _step_exchange may pass the
+        operating entries built after the listing phase — a list
+        of (full-list index, listing) in full-list order — plus
+        the entity-status map. Trading changes cash only, never
+        listing or entity status, so the entries and the map
+        stay exact through the round; the buyer-rotation formula
+        still uses the full-list index, carried in the tuple.
+        Direct callers (no entries) keep the original scan.
 
         The trade executes at the current price, then the price
         moves by the documented formula: imbalance (+1 for a buy
@@ -813,10 +833,16 @@ class ExchangeWorld:
         fam_accounts = getattr(self, "family_accounts", {})
         for fid, fam in fam_accounts.items():
             order.append((f"FAM:{fid}", fam.name, fam, None))
-        for full_idx, listing in enumerate(self.listings):
-            if listing.status != "listed":
-                continue
-            if self._entity_status(listing) != "operating":
+        if op_entries is not None:
+            entries = op_entries
+        else:
+            entries = [(i, l) for i, l in enumerate(self.listings)
+                       if l.status == "listed"]
+        for full_idx, listing in entries:
+            if status_map is not None:
+                if status_map.get(listing.entity_id) != "operating":
+                    continue
+            elif self._entity_status(listing) != "operating":
                 continue
             entity_name = self._entity_name(listing)
             held = self.holdings.get(listing.ticker, {})
@@ -895,10 +921,21 @@ class ExchangeWorld:
             listing.last_price = listing.price
             listing.price_history.append(listing.price)
 
-    def _step_dividends(self) -> None:
-        """Weekly dividends for profitable listed entities."""
-        for listing in self.operating_listings():
-            if self._entity_status(listing) != "operating":
+    def _step_dividends(self, op_list=None, status_map=None) -> None:
+        """Weekly dividends for profitable listed entities.
+
+        Phase reuse (Tier A item 9): _step_exchange may pass the
+        operating list and entity-status map built after the
+        listing phase. Dividends change cash only, never listing
+        or entity status, so both stay exact; direct callers
+        keep the original scans.
+        """
+        for listing in (op_list if op_list is not None
+                        else self.operating_listings()):
+            if status_map is not None:
+                if status_map.get(listing.entity_id) != "operating":
+                    continue
+            elif self._entity_status(listing) != "operating":
                 continue
             # Deterministic ticker offset: Python's hash() is randomised
             # per process, which made same-seed runs differ. Use md5.
@@ -960,8 +997,12 @@ class ExchangeWorld:
                     if corp is not None:
                         corp.cash += _net
                 elif holder.startswith("BANK:"):
-                    inst = next((i for i in self.inst.institutions
-                                 if i.entity_id == holder[5:]), None)
+                    # Phase reuse (Tier A item 9): the cached
+                    # _inst_by_id dict replaces the per-holder
+                    # institutions scan; it rebuilds whenever
+                    # the institution list changes, so it is
+                    # exact, and _step_trading already uses it.
+                    inst = self._inst_by_id().get(holder[5:])
                     if inst is not None:
                         # Dividend income: cash and equity both
                         # rise by the NET amount, so the balance
@@ -988,28 +1029,53 @@ class ExchangeWorld:
                 f"${paid_total:,.2f} (${per_share:.4f}/share) by "
                 f"{self._entity_name(listing)}")
 
-    def _step_delistings(self) -> None:
-        for listing in self.operating_listings():
-            if self._entity_status(listing) == "closed":
-                listing.status = "delisted"
-                held = self.holdings.get(listing.ticker, {})
-                for holder, shares in held.items():
-                    if holder.startswith("TREASURY:"):
-                        continue
-                    self.shareholder_losses.append(
-                        f"day {self.day}: {listing.ticker} delisted: "
-                        f"{holder} lost {shares} shares at last price "
-                        f"${listing.price:.2f} (${shares * listing.price:,.2f})")
-                self.delisted.append(listing.ticker)
-                self.events.append(
-                    f"day {self.day}: DELISTED {listing.ticker} "
-                    f"({self._entity_name(listing)} bankrupt/closed)")
+    def _step_delistings(self, op_list=None, status_map=None) -> None:
+        """Delist listings whose entity has closed.
+
+        Phase reuse (Tier A item 9): _step_exchange may pass the
+        operating list and entity-status map built after the
+        listing phase. Delisting changes listing status only,
+        never entity status, so the map stays exact through
+        this loop; direct callers keep the original scans.
+        """
+        for listing in (op_list if op_list is not None
+                        else self.operating_listings()):
+            if status_map is not None:
+                if status_map.get(listing.entity_id) != "closed":
+                    continue
+            elif self._entity_status(listing) != "closed":
+                continue
+            listing.status = "delisted"
+            held = self.holdings.get(listing.ticker, {})
+            for holder, shares in held.items():
+                if holder.startswith("TREASURY:"):
+                    continue
+                self.shareholder_losses.append(
+                    f"day {self.day}: {listing.ticker} delisted: "
+                    f"{holder} lost {shares} shares at last price "
+                    f"${listing.price:.2f} (${shares * listing.price:,.2f})")
+            self.delisted.append(listing.ticker)
+            self.events.append(
+                f"day {self.day}: DELISTED {listing.ticker} "
+                f"({self._entity_name(listing)} bankrupt/closed)")
 
     def _step_exchange(self) -> None:
         # Daily profit / court-fine signals for price discovery:
         # compare today's cumulative profit/fines with yesterday's.
+        # Phase reuse (Tier A item 9): the old code ran TWO loops
+        # over operating_listings() — one to compute profit_day /
+        # fines_day from yesterday's prev dicts, one to rebuild
+        # the prev dicts from today's values (recomputing every
+        # _corp_profit sum). The loops are merged into one: each
+        # listing's profit/fines are read once, yesterday's prev
+        # values are read from the untouched old dicts, and the
+        # new prev dicts are built locally and assigned at the
+        # end. No listing's computation reads another listing's
+        # result, so the merge is exact.
         self._profit_day = {}
         self._fines_day = {}
+        _prev_profit_new = {}
+        _prev_fines_new = {}
         for listing in self.operating_listings():
             if listing.is_corporation:
                 corp = self.registry.corporations.get(listing.company_id)
@@ -1025,6 +1091,8 @@ class ExchangeWorld:
             prev_f = getattr(self, "_prev_fines", {}).get(listing.entity_id, fines)
             self._profit_day[listing.entity_id] = profit - prev_p
             self._fines_day[listing.entity_id] = fines > prev_f
+            _prev_profit_new[listing.entity_id] = profit
+            _prev_fines_new[listing.entity_id] = fines
             # ECONOMIC INTEGRITY: 30-day profit history (dividend
             # eligibility + fundamental price).  On a listing's
             # first day prev == current, so profit_day is 0 and
@@ -1034,19 +1102,8 @@ class ExchangeWorld:
                 _h = _hist.setdefault(listing.entity_id, [])
                 _h.append(self._profit_day[listing.entity_id])
                 del _h[:-30]
-        self._prev_profit = {}
-        self._prev_fines = {}
-        for listing in self.operating_listings():
-            if listing.is_corporation:
-                corp = self.registry.corporations.get(listing.company_id)
-                self._prev_profit[listing.entity_id] = self._corp_profit(corp) if corp else 0.0
-                self._prev_fines[listing.entity_id] = sum(
-                    self.registry.companies[m].fines_total
-                    for m in corp.member_ids if m in self.registry.companies) if corp else 0.0
-            else:
-                comp = self.registry.companies.get(listing.company_id)
-                self._prev_profit[listing.entity_id] = comp.profit_total if comp else 0.0
-                self._prev_fines[listing.entity_id] = comp.fines_total if comp else 0.0
+        self._prev_profit = _prev_profit_new
+        self._prev_fines = _prev_fines_new
         # Eligible companies and corporations today.
         eligible = [c for c in self.registry.companies.values()
                     if self.eligible(c)]
@@ -1069,16 +1126,22 @@ class ExchangeWorld:
         # eligibility.  Standalone companies are never listed
         # directly by this step, and no exception is used.
         # Corporations formed by merger list directly.
+        # Phase reuse (Tier A item 9): one set of listed
+        # company ids replaces the O(listings) any() scan per
+        # eligible company/corporation (and inside _list_entity);
+        # _list_entity adds to the set on append, so a
+        # corporation listed by the first loop is correctly
+        # seen as listed by the second.
+        listed_ids = {l.company_id for l in self.listings
+                      if l.status == "listed"}
         for comp in eligible:
-            if not any(l.company_id == comp.entity_id and l.status == "listed"
-                       for l in self.listings):
+            if comp.entity_id not in listed_ids:
                 corp = self.comp._incorporate_company(comp)
                 if corp is not None and self.eligible_corporation(corp):
-                    self._list_corp(corp)
+                    self._list_corp(corp, listed_ids=listed_ids)
         for corp in eligible_corps:
-            if not any(l.company_id == corp.entity_id and l.status == "listed"
-                       for l in self.listings):
-                self._list_corp(corp)
+            if corp.entity_id not in listed_ids:
+                self._list_corp(corp, listed_ids=listed_ids)
         # Formalisation: charter via routed permit.
         if self.exchange is None and self.proto_trading_days >= 5:
             town = "Ironbridge"  # largest town; documented choice
@@ -1143,9 +1206,27 @@ class ExchangeWorld:
         # Trading, dividends, delistings (proto listings trade too,
         # at formula prices, before formalisation -- that IS the
         # proto-trading record).
-        self._step_trading()
-        self._step_dividends()
-        self._step_delistings()
+        # Phase reuse (Tier A item 9): one operating list, one
+        # entity-status map, and one (full-list index, listing)
+        # entry list, built AFTER the listing phase (charter and
+        # premises append no listings) and passed to all three
+        # phases. Trading changes cash only, dividends change
+        # cash only, and delisting changes listing status only
+        # — none changes entity status — so the map stays exact
+        # through all three phases, and the entries preserve
+        # full-list order and the buyer-rotation index. These
+        # are step locals, never stored on self. The trading
+        # eligible-buyer scan is deliberately NOT cached: cash
+        # is read live per listing, and a seller in an earlier
+        # trade becomes a richer buyer later in the same round.
+        op_list = self.operating_listings()
+        status_map = {l.entity_id: self._entity_status(l)
+                      for l in op_list}
+        op_entries = [(i, l) for i, l in enumerate(self.listings)
+                      if l.status == "listed"]
+        self._step_trading(op_entries=op_entries, status_map=status_map)
+        self._step_dividends(op_list=op_list, status_map=status_map)
+        self._step_delistings(op_list=op_list, status_map=status_map)
 
     def step(self) -> None:
         self.comp.step()
