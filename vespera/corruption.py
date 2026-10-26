@@ -502,15 +502,22 @@ class CorruptionWorld:
         self.fines_paid_total += dec.fine_paid
         self.fines_unpaid_total += dec.fine_unpaid
         gov = self.gov.governments.get(dec.authority_id)
+        # D16 unification, split: fine REVENUE stays pot-capped
+        # (only paid fines reach the treasury); the SANCTION is
+        # unconditional on conviction, regardless of fine_paid —
+        # a conviction against an empty benefit pot previously
+        # imposed no sanction at all. The bribery-eligibility
+        # cooldown below and the trust cooldown in record_sanction
+        # are both day + 30 and are set together, so the two clocks
+        # agree by construction.
         if gov is not None and dec.fine_paid > 0:
             gov.add_revenue(dec.fine_paid)
             self.gov_fine_revenue[dec.authority_id] = (
                 self.gov_fine_revenue.get(dec.authority_id, 0.0) + dec.fine_paid)
-            # Sanction: holder influence/approval and authority
-            # trust fall — real backbone state, not a label.
+        if gov is not None:
             gov.holder.influence = max(0.0, gov.holder.influence - 0.20)
             gov.holder.approval = max(0.0, gov.holder.approval - 0.30)
-            gov.trust = max(0.0, gov.trust - 0.15)
+            gov.record_sanction(self.day, dec.holder_name, dec.fine_unpaid)
             self._sanctioned_until[dec.authority_id] = self.day + SANCTION_COOLDOWN_DAYS
         self.events.append(
             f"day {self.day}: CORRUPTION CONVICTION in {dec.town}: "
@@ -518,7 +525,8 @@ class CorruptionWorld:
             f"${dec.fine_due:,.2f}, paid ${dec.fine_paid:,.2f} "
             f"from holder benefit ledger to {gov.name if gov is not None else dec.authority_id} "
             f"treasury, unpaid ${dec.fine_unpaid:,.2f}; holder "
-            f"{dec.holder_name} sanctioned (influence/approval/trust cut)")
+            f"{dec.holder_name} sanctioned unconditionally "
+            f"(influence/approval/trust cut, scar recorded)")
 
     # -- outcome tracking ----------------------------------------------
     def _track_outcomes(self) -> None:

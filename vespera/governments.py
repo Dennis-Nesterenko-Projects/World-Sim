@@ -204,6 +204,39 @@ GREEN_TIGHTEN_HIGH = 0.35
 GREEN_LOOSEN_LOW = 0.10
 GREEN_ENV_MAX = 0.40
 ROUTED_DAYS = (1, 15, 30, 45, 60)
+# D16 trust persistence. Construction-authority trust keeps its own
+# +0.02/day reversion (construction.py) and is NOT scarred by this rule.
+TRUST_SCAR_RECOVERY_PER_DAY = 0.005
+TRUST_CLEAN_DAYS_TO_LIFT_CAP = 90
+# O4 (adopted design recommendation): a fine that is never paid stops
+# freezing the authority at sanction_day + cooldown (30) + 30 days of
+# non-payment = sanction_day + 60. The unpaid amount stays a permanent
+# ledger entry (fines_unpaid_total); only the freeze expires.
+TRUST_FINE_FREEZE_CAP_DAYS = 60
+
+
+def trust_state(gov: "Government", day: int) -> str:
+    """One of clean | frozen | scarred | cap_lifted for a government.
+
+    getattr fallbacks cover pre-rule checkpoints: an object without
+    scar attributes is clean. The 0.60 trust fallback used by
+    corruption detection (G8) never reaches this function, because it
+    is only ever called with a real Government object — a missing
+    government acquires no scar record.
+    """
+    if getattr(gov, "trust_cap_lifted", False):
+        return "cap_lifted"
+    sday = getattr(gov, "trust_sanction_day", None)
+    if sday is None:
+        return "clean"
+    if day < getattr(gov, "trust_cooldown_until", 0):
+        return "frozen"
+    if getattr(gov, "trust_fine_open", False) \
+            and day < sday + TRUST_FINE_FREEZE_CAP_DAYS:
+        return "frozen"
+    if getattr(gov, "trust_scar_cap", None) is not None:
+        return "scarred"
+    return "clean"
 
 
 @dataclass
@@ -231,9 +264,54 @@ class Government:
     safety_weight: float = 0.60
     political_weight: float = 0.60
     trust: float = 0.60
+    # Trust scar state (D16 trust rule, government trust only).
+    # Every field lives on the Government object (authority-attached),
+    # never on the holder, so holder succession inherits the scar:
+    # the office was disgraced, not just the person. Construction-
+    # authority trust (construction.py) is untouched by this rule.
+    trust_sanction_day: Optional[int] = None
+    trust_cooldown_until: int = 0
+    trust_pre_sanction: Optional[float] = None
+    trust_scar_cap: Optional[float] = None
+    trust_fine_open: bool = False
+    trust_fine_writeoff_day: Optional[int] = None
+    trust_clean_days: int = 0
+    trust_scar_holder: Optional[str] = None
+    trust_scar_day: Optional[int] = None
+    trust_cap_lifted: bool = False
     precedent_fear: float = 0.40
     reputation: float = 0.60
     policies: Dict[str, float] = field(default_factory=dict)
+
+    def record_sanction(self, day: int, holder_name: str,
+                        fine_unpaid: float) -> None:
+        """D16 unconditional sanction, authority-attached.
+
+        Applies the -0.15 trust cut and records the scar. The caller
+        still owns the holder influence/approval cuts and the fine
+        revenue (pot-capped); this method owns only the trust stock
+        and its scar clock, so both sanction paths (standalone and
+        settlement) write the same record. Second sanction ratchets
+        the cap via min(): a second sanction never raises the cap.
+        getattr fallbacks cover pre-rule checkpoints, whose
+        Government objects lack these attributes entirely.
+        """
+        pre = float(getattr(self, "trust", 0.60))
+        new_cap = pre - 0.05
+        old_cap = getattr(self, "trust_scar_cap", None)
+        if old_cap is not None:
+            new_cap = min(old_cap, new_cap)
+        self.trust = max(0.0, pre - 0.15)
+        self.trust_pre_sanction = pre
+        self.trust_scar_cap = max(0.0, min(1.0, new_cap))
+        self.trust_sanction_day = day
+        self.trust_scar_day = day
+        self.trust_cooldown_until = day + 30
+        self.trust_clean_days = 0
+        self.trust_cap_lifted = False
+        self.trust_scar_holder = holder_name
+        self.trust_fine_open = fine_unpaid > 0
+        self.trust_fine_writeoff_day = None
 
     def add_revenue(self, amount: float) -> None:
         self.treasury += amount
@@ -505,10 +583,22 @@ class GovernmentsWorld:
                     f"delayed at {app.routing_level} level ({gov.name}): score {score:.2f}"))
                 continue
             app.status = decision
+            # D16/O5: a frozen government moves no trust at all — not
+            # the approval bonus, not the denial dip (holder approval
+            # and reputation still move; they are not trust). In
+            # scarred recovery the approval bonus already exists, so
+            # it applies, clamped at the scar cap so it cannot buy
+            # the authority out of its own scar.
+            frozen = trust_state(gov, self.day) == "frozen"
             if decision in ("approved", "approved_with_conditions"):
                 gov.add_revenue(ROUTED_PERMIT_FEE)
                 gov.holder.approval = min(1.0, gov.holder.approval + 0.01)
-                gov.trust = min(1.0, gov.trust + 0.01)
+                if not frozen:
+                    cap = getattr(gov, "trust_scar_cap", None)
+                    new_trust = gov.trust + 0.01
+                    if cap is not None:
+                        new_trust = min(cap, new_trust)
+                    gov.trust = min(1.0, new_trust)
                 if app.kind == "road":
                     for town in app.towns:
                         cid = TOWN_COUNTY[town]
@@ -518,7 +608,8 @@ class GovernmentsWorld:
                     gov.add_spending(500.0)  # national infrastructure outlay
             else:
                 gov.holder.approval = max(0.0, gov.holder.approval - 0.02)
-                gov.trust = max(0.0, gov.trust - 0.02)
+                if not frozen:
+                    gov.trust = max(0.0, gov.trust - 0.02)
                 gov.reputation = max(0.30, gov.reputation - 0.02)
                 if app.risk >= 0.30:
                     self.factions["faction_green"]["influence"] = min(
@@ -637,6 +728,75 @@ class GovernmentsWorld:
         self.subsidy_active = saved
         return val
 
+    # -- trust persistence (D16) --------------------------------------
+    def _advance_government_trust(self, gov: Government) -> None:
+        """One day of the trust state machine for one government.
+
+        Clean: old behaviour, +0.02/day toward 0.60 (the only state
+        in which the old rule survives). Frozen: no movement at all
+        — not reversion, not routed-permit approval/denial trust
+        movement (those are skipped in _decide_routed for frozen
+        governments); only a new sanction moves trust, via
+        record_sanction. Scarred: +0.005/day toward the scar cap,
+        clean days accumulate. Cap lifted (90 clean days): +0.005/day
+        toward 0.60; on reaching 0.60 all scar fields reset (Clean).
+        Denial dips in _decide_routed are NOT negative trust events
+        for clean days: only convictions reset clean days, and a
+        conviction re-enters Frozen via record_sanction anyway.
+        """
+        day = self.day
+        # O4 write-off, recorded once: a fine still unpaid at
+        # sanction_day + 60 stops freezing the authority. The unpaid
+        # amount stays in the fines_unpaid_total ledger; only the
+        # freeze expires, and clean days begin from here.
+        sday = getattr(gov, "trust_sanction_day", None)
+        if getattr(gov, "trust_fine_open", False) and sday is not None \
+                and day >= sday + TRUST_FINE_FREEZE_CAP_DAYS \
+                and getattr(gov, "trust_fine_writeoff_day", None) is None:
+            gov.trust_fine_open = False
+            gov.trust_fine_writeoff_day = day
+            self.gov_events.append(GovEvent(
+                day, "trust_fine_writeoff", gov.name,
+                f"unpaid fine from day {sday} sanction stops freezing "
+                f"{gov.name} (O4 cap: cooldown + 30 days non-payment); "
+                f"unpaid amount remains a ledger entry, clean days "
+                f"begin"))
+        state = trust_state(gov, day)
+        if state == "clean":
+            if gov.trust < 0.60:
+                gov.trust = min(0.60, gov.trust + 0.02)
+            return
+        if state == "frozen":
+            return
+        if state == "scarred":
+            cap = getattr(gov, "trust_scar_cap", None)
+            gov.trust = min(cap, gov.trust + TRUST_SCAR_RECOVERY_PER_DAY)
+            gov.trust_clean_days = getattr(gov, "trust_clean_days", 0) + 1
+            if gov.trust_clean_days >= TRUST_CLEAN_DAYS_TO_LIFT_CAP:
+                gov.trust_scar_cap = None
+                gov.trust_cap_lifted = True
+                self.gov_events.append(GovEvent(
+                    day, "trust_cap_lifted", gov.name,
+                    f"90 clean days reached: scar cap lifted for "
+                    f"{gov.name}, recovery toward 0.60 resumes at "
+                    f"+0.005/day"))
+            return
+        # cap_lifted: slower forgiveness, not a return to 8-day
+        # forgiveness — the post-lift rate stays +0.005/day.
+        if gov.trust < 0.60:
+            gov.trust = min(0.60, gov.trust + TRUST_SCAR_RECOVERY_PER_DAY)
+        if gov.trust >= 0.60:
+            gov.trust_sanction_day = None
+            gov.trust_cooldown_until = 0
+            gov.trust_pre_sanction = None
+            gov.trust_scar_cap = None
+            gov.trust_fine_open = False
+            gov.trust_fine_writeoff_day = None
+            gov.trust_clean_days = 0
+            gov.trust_scar_holder = None
+            gov.trust_scar_day = None
+            gov.trust_cap_lifted = False
+
     # -- fiscal step ----------------------------------------------------
     def _fiscal_step(self) -> None:
         cw = self.unified.cw
@@ -693,10 +853,11 @@ class GovernmentsWorld:
             gov.add_spending(spend)
         for town in TOWN_POPULATION:
             self.governments[f"town_{town.lower()}"].add_spending(30.0)
-        # Trust mean-reversion, as in the construction authorities.
+        # Trust persistence (D16 state machine). Construction
+        # authorities keep their own +0.02/day reversion; this loop
+        # is government trust only.
         for gov in self.governments.values():
-            if gov.trust < 0.60:
-                gov.trust = min(0.60, gov.trust + 0.02)
+            self._advance_government_trust(gov)
 
     # -- one day --------------------------------------------------------
     def step(self) -> None:

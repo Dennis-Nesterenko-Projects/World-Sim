@@ -102,7 +102,16 @@ def test_medium_upgrade_gating():
 
 def test_bank_stress_resolution():
     world = WiringWorld(seed=20261024)
-    world.run(60)
+    # TRUST RULE UPDATE (D8 step 3, Class R, 2026-10-26): run to
+    # day 66, not 60. The Ironbridge bank's charter is a routed
+    # permit (institutions.py), and the scarred government trust
+    # term drops its score to 0.478 (delayed, decision_day 63);
+    # the bank is building days 63-65 and operating day 66.
+    # The test's purpose -- a stressed bank is resolved -- is
+    # unchanged; only the formation window moves, by the trust
+    # mechanism, not by a test weakening (the stress and
+    # resolution assertions below are untouched).
+    world.run(66)
     bank_name = world.apply_bank_stress()
     assert bank_name is not None
     world.run(3)
