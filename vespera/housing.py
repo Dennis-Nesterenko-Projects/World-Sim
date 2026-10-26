@@ -436,6 +436,23 @@ class HousingWorld:
         self.projects: List[BuildProject] = []
         self.landlords: Dict[str, Company] = {}
         self._counter = 0
+        # Tier A item 10 (housing indexes): persistent indexes,
+        # maintained at every mutating path below.  A family owns
+        # at most one unit by construction, and holds at most one
+        # ACTIVE mortgage (a second purchase is blocked while it
+        # owns a unit, and the old mortgage is repaid /
+        # foreclosed / sold before a new one can originate), so
+        # each index holds at most one entry per family.  Worlds
+        # unpickled from pre-index checkpoints lack these
+        # attributes; every reader below rebuilds them via
+        # getattr fallback instead of assuming they exist.
+        self._units_by_family: Dict[str, HousingUnit] = {}
+        self._mortgages_by_family: Dict[str, Mortgage] = {}
+        # Phase-scoped bank indexes for one housing step only
+        # (built in _housing_step, discarded in its finally).
+        # Direct calls outside a step fall back to live scans.
+        self._step_banks_by_town = None
+        self._step_banks_by_id = None
         self._prev_housing_spending: Dict[str, float] = {}
         self._prev_succession: Dict[str, int] = {}
         self._purchase_next_day: Dict[str, int] = {}
@@ -492,16 +509,97 @@ class HousingWorld:
             self.landlords[town] = comp
 
     # -- helpers ------------------------------------------------------
+    # Tier A item 10 index helpers.  _bank_for_town / _bank_by_id
+    # use the phase-scoped step indexes when a housing step is
+    # running (institutions are not created and bank status does
+    # not change during the housing step — purchases, mortgage
+    # payments, foreclosures and sales move cash, loans and
+    # equity only), and fall back to live scans for direct calls
+    # outside a step, so direct-call semantics never change.
     def _bank_for_town(self, town: str):
+        idx = getattr(self, "_step_banks_by_town", None)
+        if idx is not None:
+            return idx.get(town)
         return next((i for i in self.inst.institutions
                      if i.kind == "bank" and i.status == "operating"
                      and i.town == town), None)
 
+    def _bank_by_id(self, bank_id: str):
+        idx = getattr(self, "_step_banks_by_id", None)
+        if idx is not None:
+            return idx.get(bank_id)
+        return next((i for i in self.inst.institutions
+                     if i.entity_id == bank_id), None)
+
+    def _units_index(self) -> Dict[str, HousingUnit]:
+        idx = getattr(self, "_units_by_family", None)
+        if idx is None:
+            idx = {}
+            for unit in self.units.values():
+                if unit.status == "owned" and unit.owner_family_id:
+                    idx[unit.owner_family_id] = unit
+            self._units_by_family = idx
+        return idx
+
+    def _mortgages_index(self) -> Dict[str, Mortgage]:
+        idx = getattr(self, "_mortgages_by_family", None)
+        if idx is None:
+            idx = {}
+            for mort in self.mortgages.values():
+                if mort.status == "active":
+                    idx.setdefault(mort.borrower_family_id, mort)
+            self._mortgages_by_family = idx
+        return idx
+
     def _family_unit(self, family_id: str) -> Optional[HousingUnit]:
-        for unit in self.units.values():
-            if unit.owner_family_id == family_id and unit.status == "owned":
-                return unit
-        return None
+        # Index hit, validated against the unit itself (so a
+        # unit whose status or owner changed behind the index
+        # is never returned stale).  On a miss or a stale
+        # entry, fall back to the original full scan in dict
+        # order and repair this family's entry — this is also
+        # what makes units inserted by an outside writer (the
+        # property layer inserts "rented" units, which this
+        # owned-only lookup never matches) and pre-index
+        # checkpoints correct without a scan on every call.
+        idx = self._units_index()
+        unit = idx.get(family_id)
+        if unit is not None and self.units.get(unit.entity_id) is unit \
+                and unit.owner_family_id == family_id \
+                and unit.status == "owned":
+            return unit
+        found = None
+        for u in self.units.values():
+            if u.owner_family_id == family_id and u.status == "owned":
+                found = u
+                break
+        if found is not None:
+            idx[family_id] = found
+        else:
+            idx.pop(family_id, None)
+        return found
+
+    def _active_mortgages_for(self, family_id: str) -> List[Mortgage]:
+        # At most one active mortgage per family by
+        # construction (see __init__ note), so a validated
+        # index hit is the whole answer.  On a miss or stale
+        # entry, fall back to the original full scan in dict
+        # order, returning every active mortgage for the
+        # family (the original loop's semantics), and repair
+        # the index to the first of them.
+        idx = self._mortgages_index()
+        mort = idx.get(family_id)
+        if mort is not None and self.mortgages.get(mort.entity_id) is mort \
+                and mort.borrower_family_id == family_id \
+                and mort.status == "active":
+            return [mort]
+        found = [m for m in self.mortgages.values()
+                 if m.borrower_family_id == family_id
+                 and m.status == "active"]
+        if found:
+            idx[family_id] = found[0]
+        else:
+            idx.pop(family_id, None)
+        return found
 
     def _family_renting(self, family_id: str) -> bool:
         stock = None
@@ -563,6 +661,31 @@ class HousingWorld:
         return self
 
     def _housing_step(self) -> None:
+        # Tier A item 10 (bank indexes, phase-scoped): build the
+        # first-operating-bank-per-town and by-id indexes once
+        # for this step — _bank_for_town is otherwise called
+        # once per purchase attempt and the mortgage bank
+        # lookups once per family — and discard them in the
+        # finally, so no step's indexes can leak into the next
+        # day or into a checkpoint.  Safe because no housing
+        # step path creates an institution or changes a bank's
+        # status (see _bank_for_town note above).
+        banks_by_town: Dict[str, object] = {}
+        banks_by_id: Dict[str, object] = {}
+        for inst in self.inst.institutions:
+            banks_by_id[inst.entity_id] = inst
+            if (inst.kind == "bank" and inst.status == "operating"
+                    and inst.town not in banks_by_town):
+                banks_by_town[inst.town] = inst
+        self._step_banks_by_town = banks_by_town
+        self._step_banks_by_id = banks_by_id
+        try:
+            self._housing_step_body()
+        finally:
+            self._step_banks_by_town = None
+            self._step_banks_by_id = None
+
+    def _housing_step_body(self) -> None:
         # 1. Rent moves, maintenance, condition, builds.
         for town in TOWNS:
             stock = self.stocks[town]
@@ -761,6 +884,11 @@ class HousingWorld:
         unit.mortgage_id = mort.entity_id
         self.units[unit.entity_id] = unit
         self.mortgages[mort.entity_id] = mort
+        # Tier A item 10: maintain the family indexes at the
+        # originating path (inheritance does not change the
+        # owner, so no update there).
+        self._units_index()[fam.entity_id] = unit
+        self._mortgages_index()[fam.entity_id] = mort
         fam.housing_status = "owned"  # type: ignore[attr-defined]
         self.fam_down[fam.entity_id] = self.fam_down.get(fam.entity_id, 0.0) + down
         self.events.append(
@@ -773,12 +901,13 @@ class HousingWorld:
         self._purchase_next_day[fam.entity_id] = 10 ** 9
 
     def _step_family_mortgages(self, fam) -> None:
-        for mort in list(self.mortgages.values()):
-            if mort.borrower_family_id != fam.entity_id or mort.status != "active":
-                continue
+        # Tier A item 10: the per-family mortgage lookup is the
+        # index (at most one active mortgage per family); the
+        # bank lookup is the step index when a step is running,
+        # else a live scan — see _bank_by_id.
+        for mort in self._active_mortgages_for(fam.entity_id):
             mort.age += 1
-            bank = next((i for i in self.inst.institutions
-                         if i.entity_id == mort.bank_id), None)
+            bank = self._bank_by_id(mort.bank_id)
             if bank is None:
                 continue
             due = mort.daily_payment
@@ -797,6 +926,9 @@ class HousingWorld:
                     self.fam_mortgage_paid.get(fam.entity_id, 0.0) + due
                 if mort.balance <= 1e-6 or mort.age >= mort.term:
                     mort.status = "repaid"
+                    # Tier A item 10: repaid is no longer active.
+                    if self._mortgages_index().get(fam.entity_id) is mort:
+                        self._mortgages_index().pop(fam.entity_id, None)
                     self.events.append(
                         f"day {self.day}: mortgage {mort.entity_id} repaid by "
                         f"{fam.name} (principal ${mort.principal:,.2f}, interest "
@@ -826,9 +958,14 @@ class HousingWorld:
             bank.loans_outstanding = max(0.0, bank.loans_outstanding - balance)
             bank.equity -= balance
         mort.status = "foreclosed"
+        # Tier A item 10: foreclosed is no longer owned/active.
+        if self._mortgages_index().get(fam.entity_id) is mort:
+            self._mortgages_index().pop(fam.entity_id, None)
         if unit is not None:
             unit.status = "foreclosed"
             unit.owner_family_id = ""
+            if self._units_index().get(fam.entity_id) is unit:
+                self._units_index().pop(fam.entity_id, None)
             stock.owner_family -= 1.0
             stock.vacant += 1.0
         fam.housing_status = ""  # type: ignore[attr-defined]
@@ -861,18 +998,23 @@ class HousingWorld:
         landlord.cash -= market
         bank = None
         if mort is not None and mort.status == "active":
-            bank = next((i for i in self.inst.institutions
-                         if i.entity_id == mort.bank_id), None)
+            bank = self._bank_by_id(mort.bank_id)
             if bank is not None:
                 bank.cash += balance
                 bank.loans_outstanding = max(0.0, bank.loans_outstanding - balance)
             mort.status = "sold"
+            # Tier A item 10: sold is no longer active.
+            if self._mortgages_index().get(fam.entity_id) is mort:
+                self._mortgages_index().pop(fam.entity_id, None)
         net = market - balance
         fam.cash += net
         self.fam_sale_proceeds[fam.entity_id] = \
             self.fam_sale_proceeds.get(fam.entity_id, 0.0) + net
         unit.status = "vacant"
         unit.owner_family_id = ""
+        # Tier A item 10: vacant is no longer owned.
+        if self._units_index().get(fam.entity_id) is unit:
+            self._units_index().pop(fam.entity_id, None)
         stock.owner_family -= 1.0
         stock.vacant += 1.0
         fam.housing_status = ""  # type: ignore[attr-defined]

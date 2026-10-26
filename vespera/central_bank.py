@@ -387,6 +387,19 @@ class CentralBankWorld:
         self.resolutions: List[Resolution] = []
         self._resolved_bank_ids: set = set()
         self._prev_bank_snapshot: Dict[str, BankSnapshot] = {}
+        # Tier A item 10 (bank index, phase-scoped): the
+        # operating-bank list for one step, built after
+        # base.step() (bank failures land in the base step)
+        # and discarded in step()'s finally.  After the base
+        # step, no central-bank phase creates a bank or
+        # changes a bank's status — resolution closes books
+        # but leaves status "failed", premiums and CB loans
+        # move cash/equity only, policy and town-credit are
+        # reads — so the list is exact for the whole
+        # post-base phase sequence.  Direct calls outside a
+        # step fall back to the live scan, and pre-index
+        # checkpoints lack the attribute (getattr fallback).
+        self._step_operating_banks = None
         self.policy_history: List = []  # (day, policy, gov_rate, credit, rent_inf)
         self.policy_rate_value: float = POLICY_BASE
         self.gov_borrowing_rate: float = POLICY_BASE + GOV_BORROWING_SPREAD
@@ -415,18 +428,37 @@ class CentralBankWorld:
         return sum(rents) / len(rents) if rents else 0.0
 
     def _operating_banks(self):
+        # Tier A item 10: step-local list when a step is
+        # running, live scan otherwise (see __init__ note).
+        # Callers never append to or remove from the returned
+        # list (survivors are a filtered copy), so sharing it
+        # across the step's phases is safe.
+        memo = getattr(self, "_step_operating_banks", None)
+        if memo is not None:
+            return memo
         return [b for b in self.inst.institutions
                 if b.kind == "bank" and b.status == "operating"]
 
     def _snapshot_banks(self) -> None:
+        # Tier A item 10: group families by town once instead
+        # of scanning every family for every bank.  Grouping
+        # preserves families-dict order within each town, so
+        # each bank's family_deposits list is identical to
+        # the old per-bank scan's list, in the same order.
+        fam_by_town: Dict[str, list] = {}
+        for fid, fam in (self.families or {}).items():
+            if float(getattr(fam, "deposit", 0.0)) > 0:
+                fam_by_town.setdefault(getattr(fam, "town", None),
+                                       []).append((fid, float(fam.deposit)))
         snap = {}
         for bank in self.inst.institutions:
             if bank.kind != "bank":
                 continue
-            fam_deps = [(fid, float(fam.deposit))
-                        for fid, fam in (self.families or {}).items()
-                        if getattr(fam, "town", None) == bank.town
-                        and float(getattr(fam, "deposit", 0.0)) > 0]
+            # Copy per bank: the grouping is shared across
+            # same-town banks, but no snapshot may alias
+            # another bank's list if a future reader mutates
+            # it.  Copying is still O(families) total.
+            fam_deps = list(fam_by_town.get(bank.town, []))
             snap[bank.entity_id] = BankSnapshot(
                 entity_id=bank.entity_id, name=bank.name, town=bank.town,
                 status=bank.status, cash=float(bank.cash),
@@ -697,11 +729,21 @@ class CentralBankWorld:
         self.day = self.base.day + 1
         self.base.step()
         self.day = self.base.day
-        self._process_failures()
-        self._collect_premiums()
-        self._process_cb_loans()
-        self._update_policy()
-        self._track_town_credit()
+        # Tier A item 10: build the step's operating-bank list
+        # once, after the base step (failures land there), and
+        # discard it in the finally.  See __init__ note for
+        # why the post-base phases cannot change the set.
+        self._step_operating_banks = [
+            b for b in self.inst.institutions
+            if b.kind == "bank" and b.status == "operating"]
+        try:
+            self._process_failures()
+            self._collect_premiums()
+            self._process_cb_loans()
+            self._update_policy()
+            self._track_town_credit()
+        finally:
+            self._step_operating_banks = None
 
     def run(self, days: int) -> "CentralBankWorld":
         for _ in range(days):
