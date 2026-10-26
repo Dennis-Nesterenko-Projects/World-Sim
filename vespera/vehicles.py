@@ -360,7 +360,16 @@ class VehiclesWorld:
             self._first_events.add(key)
             self.events.append(text)
 
-    def places(self) -> List[str]:
+    def _step_memo(self):
+        # The step-local memo, or None outside step() (direct calls,
+        # tests, pre-memo checkpoints, and any stale memo whose day
+        # no longer matches this step all fall back to live values).
+        memo = getattr(self, "_step_memo_state", None)
+        if memo is not None and memo.get("day") == self.day:
+            return memo
+        return None
+
+    def _places_live(self) -> List[str]:
         places = list(TOWNS)
         for settlement in getattr(self.exp, "settlements", []) or []:
             if getattr(settlement, "status", "") == "operating" \
@@ -368,7 +377,16 @@ class VehiclesWorld:
                 places.append(settlement.name)
         return places
 
-    def _place_population(self, town: str) -> float:
+    def places(self) -> List[str]:
+        memo = self._step_memo()
+        if memo is None:
+            return self._places_live()
+        if memo["places"] is None:
+            memo["places"] = self._places_live()
+        # A copy: callers must never mutate the memoised list.
+        return list(memo["places"])
+
+    def _place_population_live(self, town: str) -> float:
         if town in TOWN_POPULATION:
             try:
                 return float(self.exp.remaining_population(town))
@@ -379,7 +397,15 @@ class VehiclesWorld:
                 return float(settlement.population)
         return 0.0
 
-    def _distance(self, a: str, b: str) -> float:
+    def _place_population(self, town: str) -> float:
+        memo = self._step_memo()
+        if memo is None:
+            return self._place_population_live(town)
+        if town not in memo["pop"]:
+            memo["pop"][town] = self._place_population_live(town)
+        return memo["pop"][town]
+
+    def _distance_live(self, a: str, b: str) -> float:
         if (a, b) in ROUTE_DISTANCE or (b, a) in ROUTE_DISTANCE:
             return float(ROUTE_DISTANCE[route_key(a, b)])
         for settlement in getattr(self.exp, "settlements", []) or []:
@@ -388,6 +414,19 @@ class VehiclesWorld:
                     return float(link.distance_km)
         # Deterministic generated link, documented, 55-97 km.
         return 55.0 + (md5_offset(f"road|{a}|{b}") * 42.0)
+
+    def _distance(self, a: str, b: str) -> float:
+        memo = self._step_memo()
+        if memo is None:
+            return self._distance_live(a, b)
+        # Ordered (a, b) key, NOT the sorted route key: the fallback
+        # link is md5 over the ordered pair, so dist(a, b) can
+        # differ from dist(b, a) for non-core pairs, and _generate_
+        # demand calls both directions. A sorted key would change
+        # those values.
+        if (a, b) not in memo["dist"]:
+            memo["dist"][(a, b)] = self._distance_live(a, b)
+        return memo["dist"][(a, b)]
 
     def _road(self, a: str, b: str) -> Road:
         key = tuple(sorted((a, b)))
@@ -435,32 +474,49 @@ class VehiclesWorld:
     def step(self) -> None:
         self.day += 1
         self.base.step()
-        places = self.places()
-        for town in places:
-            self._ensure_driver_pool(town)
-            if town not in self.pools:
-                self.pools[town] = PrivatePool(pool_id=f"pool_{town}", town=town)
-            self.fuel_shortage_days.setdefault(town, 0)
-            if town not in getattr(self, "_fuel_stock", {}):
-                pass
-        if not hasattr(self, "fuel_stock"):
-            self.fuel_stock: Dict[str, float] = {t: 500.0 for t in places}
-        for town in places:
-            self.fuel_stock.setdefault(town, 500.0)
-        self._arrivals()
-        self._repair()
-        self._form_operators(places)
-        self._form_manufacturers(places)
-        self._training()
-        self._wages_and_maintenance()
-        self._manufacturing()
-        self._orders()
-        self._resale()
-        self._generate_demand(places)
-        self._dispatch_commercial(places)
-        self._dispatch_personal(places)
-        self._roads_and_fuel(places)
-        self._age()
+        # Tier A item-7 follow-up: step-local memoisation of places(),
+        # _place_population(), and _distance(). Exact because expansion
+        # runs inside base.step() before any vehicles logic, so
+        # settlements, populations, and links are frozen for the step
+        # (mirrors the step-local _step_cache precedent in religion).
+        # The memo is created after base.step(), carries the step's
+        # day (so a stale memo can never be reused after a step or a
+        # checkpoint round-trip), and is discarded in a finally, so
+        # no memoised value ever crosses a step boundary. Helpers
+        # called outside step() (direct calls, tests) fall back to
+        # live computation via _step_memo().
+        self._step_memo_state = {"day": self.day, "places": None,
+                           "pop": {}, "dist": {}}
+        try:
+            places = self.places()
+            for town in places:
+                self._ensure_driver_pool(town)
+                if town not in self.pools:
+                    self.pools[town] = PrivatePool(pool_id=f"pool_{town}",
+                                                   town=town)
+                self.fuel_shortage_days.setdefault(town, 0)
+                if town not in getattr(self, "_fuel_stock", {}):
+                    pass
+            if not hasattr(self, "fuel_stock"):
+                self.fuel_stock: Dict[str, float] = {t: 500.0 for t in places}
+            for town in places:
+                self.fuel_stock.setdefault(town, 500.0)
+            self._arrivals()
+            self._repair()
+            self._form_operators(places)
+            self._form_manufacturers(places)
+            self._training()
+            self._wages_and_maintenance()
+            self._manufacturing()
+            self._orders()
+            self._resale()
+            self._generate_demand(places)
+            self._dispatch_commercial(places)
+            self._dispatch_personal(places)
+            self._roads_and_fuel(places)
+            self._age()
+        finally:
+            self._step_memo_state = None
 
     def _arrivals(self) -> None:
         for v in list(self.vehicles.values()):
@@ -547,17 +603,31 @@ class VehiclesWorld:
                         f"{town} (seed ${MANUFACTURER_SEED:,.0f}).")
 
     def _training(self) -> None:
+        # Tier A item-7 follow-up: one grouping pass instead of three
+        # full driver/operator scans per town. Exact: a trainee added
+        # for one town can never affect another town's counts (the
+        # original scans filtered by town), and _training changes no
+        # operator, so the grouped counts hold for the whole loop.
+        # Only counts are used (need = operators * 3, trainees < 3),
+        # so lists are not needed. The graduation loop below is
+        # unchanged and still scans once: it must see trainees added
+        # above (they train from day one, as before).
+        licensed_count: Dict[str, int] = {}
+        trainee_count: Dict[str, int] = {}
+        for d in self.drivers.values():
+            if d.status == "available" and d.licensed:
+                licensed_count[d.town] = licensed_count.get(d.town, 0) + 1
+            elif d.status == "training":
+                trainee_count[d.town] = trainee_count.get(d.town, 0) + 1
+        operator_count: Dict[str, int] = {}
+        for o in self.operators.values():
+            if o.status == "operating":
+                operator_count[o.town] = operator_count.get(o.town, 0) + 1
         for town in self.places():
-            licensed = [d for d in self.drivers.values()
-                        if d.town == town and d.status == "available"
-                        and d.licensed]
-            trainees = [d for d in self.drivers.values()
-                        if d.town == town and d.status == "training"]
             # Start a cohort when licensed drivers are scarce.
-            operators_here = [o for o in self.operators.values()
-                              if o.town == town and o.status == "operating"]
-            need = len(operators_here) * 3
-            if len(licensed) < need and len(trainees) < 3:
+            need = operator_count.get(town, 0) * 3
+            if licensed_count.get(town, 0) < need \
+                    and trainee_count.get(town, 0) < 3:
                 did = self._next_id("driver")
                 self.drivers[did] = Driver(driver_id=did, town=town,
                                            licensed=False, status="training",
@@ -691,14 +761,30 @@ class VehiclesWorld:
                          or b.get("delivered")]
 
     def _orders(self) -> None:
+        # Tier A item-7 follow-up: one by-owner grouping pass instead
+        # of a full vehicle scan per operator and per pool, and one
+        # by-town operating-manufacturer grouping instead of a scan
+        # per order. Exact: _orders changes no vehicle ownership,
+        # status, operator, or manufacturer set (it only appends to
+        # manufacturer queues, whose lengths are read live below),
+        # so the groupings hold for the whole method, in dict order.
+        # Only lengths are used for fleets, so the grouping lists
+        # could be counts; lists are kept to preserve the original
+        # fleet/owned membership semantics exactly.
+        fleet_by_owner: Dict[tuple, list] = {}
+        for v in self.vehicles.values():
+            if v.status != "scrapped":
+                fleet_by_owner.setdefault(
+                    (v.owner_kind, v.owner_id), []).append(v)
+        mfrs_by_town: Dict[str, list] = {}
+        for m in self.manufacturers.values():
+            if m.status == "operating":
+                mfrs_by_town.setdefault(m.town, []).append(m)
         # Operators order when unmet demand is high and fleet is small.
         for op in list(self.operators.values()):
             if op.status != "operating":
                 continue
-            fleet = [v for v in self.vehicles.values()
-                     if v.owner_kind == "operator"
-                     and v.owner_id == op.operator_id
-                     and v.status != "scrapped"]
+            fleet = fleet_by_owner.get(("operator", op.operator_id), [])
             if len(fleet) >= MAX_FLEET:
                 continue
             unmet_pax = sum(self.pax_queue.get((op.town, d), 0.0)
@@ -711,8 +797,7 @@ class VehiclesWorld:
             price = build_price(spec)
             if op.cash < price:
                 continue
-            mfrs = [m for m in self.manufacturers.values()
-                    if m.town == op.town and m.status == "operating"]
+            mfrs = mfrs_by_town.get(op.town, [])
             if not mfrs:
                 continue
             mfr = mfrs[0]
@@ -724,10 +809,7 @@ class VehiclesWorld:
                               "days_left": int(SPECS[spec]["build"])})
         # Private pools order a car when they own few vehicles.
         for town, pool in self.pools.items():
-            owned = [v for v in self.vehicles.values()
-                     if v.owner_kind == "private"
-                     and v.owner_id == pool.pool_id
-                     and v.status != "scrapped"]
+            owned = fleet_by_owner.get(("private", pool.pool_id), [])
             if len(owned) >= 3:
                 continue
             price = build_price("car")
@@ -735,8 +817,7 @@ class VehiclesWorld:
                 # Documented household contributions, a layer primitive.
                 pool.cash += 50.0
                 pool.contributions_total += 50.0
-            mfrs = [m for m in self.manufacturers.values()
-                    if m.town == town and m.status == "operating"]
+            mfrs = mfrs_by_town.get(town, [])
             if not mfrs or len(mfrs[0].queue) >= 3:
                 continue
             mfrs[0].queue.append({"spec": "car", "buyer_kind": "private",
@@ -745,6 +826,20 @@ class VehiclesWorld:
                                   "days_left": int(SPECS["car"]["build"])})
 
     def _resale(self) -> None:
+        # Tier A item-7 follow-up: one by-owner fleet-count pass
+        # instead of a full vehicle scan per candidate buyer. Exact:
+        # only the count is ever read (len(fleet) < MAX_FLEET), and
+        # the count is maintained through the loop — the seller's
+        # count decrements and an operator buyer's count increments
+        # at each resale — so a later vehicle in the same loop sees
+        # exactly the fleet sizes the original scans would have
+        # seen. No vehicle changes status during _resale and no
+        # operator set changes, so no other maintenance is needed.
+        # Cash is always read live, never grouped.
+        fleet_count: Dict[str, int] = {}
+        for v in self.vehicles.values():
+            if v.owner_kind == "operator" and v.status != "scrapped":
+                fleet_count[v.owner_id] = fleet_count.get(v.owner_id, 0) + 1
         for v in list(self.vehicles.values()):
             if v.status != "operating" or v.location == "in_transit":
                 continue
@@ -765,11 +860,7 @@ class VehiclesWorld:
                     if cand.status == "operating" \
                             and cand.operator_id != v.owner_id \
                             and cand.cash >= price:
-                        fleet = [x for x in self.vehicles.values()
-                                 if x.owner_kind == "operator"
-                                 and x.owner_id == cand.operator_id
-                                 and x.status != "scrapped"]
-                        if len(fleet) < MAX_FLEET:
+                        if fleet_count.get(cand.operator_id, 0) < MAX_FLEET:
                             buyer_kind, buyer_id = "operator", cand.operator_id
                             break
             if buyer_kind is None:
@@ -786,6 +877,10 @@ class VehiclesWorld:
                 if buyer is not None:
                     buyer.cash -= price
                     buyer.purchase_total += price
+            seller_id = v.owner_id
+            fleet_count[seller_id] = fleet_count.get(seller_id, 0) - 1
+            if buyer_kind == "operator":
+                fleet_count[buyer_id] = fleet_count.get(buyer_id, 0) + 1
             v.owner_kind = buyer_kind
             v.owner_id = buyer_id
             self.resales += 1
