@@ -240,6 +240,14 @@ class TownCohorts:
     seed_mix: Dict[str, float] = field(default_factory=dict)
     # Deaths by cohort, for reporting.
     deaths_by_cohort: Dict[str, float] = field(default_factory=dict)
+    # Fertility multiplier (fertility.py): 1.0 by default, i.e. the
+    # historical fixed formula is unchanged unless a wrapper sets
+    # this from measured indices before the day's step.  It is a
+    # per-place scalar so a wrapper can apply one country-wide
+    # multiplier by setting every cohort's field to the same value.
+    # The step clamps it to [0, 2] as a safety bound; the wrapper
+    # itself clamps its combined multiplier much tighter.
+    fertility_multiplier: float = 1.0
 
     def __post_init__(self) -> None:
         for cohort in COHORTS:
@@ -426,7 +434,9 @@ class TownCohorts:
         # then move with the fertile share.
         fertile = sum(self.counts[c] for c in FERTILE_COHORTS)
         births = (fertile * BIRTH_RATE_ANNUAL / INITIAL_FERTILE_SHARE
-                  / DAYS_PER_YEAR)
+                  / DAYS_PER_YEAR
+                  * clamp(float(getattr(self, "fertility_multiplier", 1.0)),
+                          0.0, 2.0))
         self.counts["children"] += births
         self.births_total += births
         return {"births": births, "deaths": deaths_total,
