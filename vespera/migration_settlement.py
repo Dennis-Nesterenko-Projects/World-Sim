@@ -967,8 +967,12 @@ class MigrationSettlementWorld:
                                 0.0, authority.holder.influence - 0.20)
                             authority.holder.approval = max(
                                 0.0, authority.holder.approval - 0.30)
-                            authority.trust = max(
-                                0.0, authority.trust - 0.05)
+                            # D16 unification: same record as the
+                            # standalone path — trust cut raised
+                            # from -0.05 to -0.15, scar recorded,
+                            # fine revenue still pot-capped above.
+                            authority.record_sanction(
+                                self.day, dec.holder_name, dec.fine_unpaid)
                     self._sanctioned_until[dec.authority_id] = (
                         self.day + SANCTION_COOLDOWN_DAYS)
                     self.events.append(

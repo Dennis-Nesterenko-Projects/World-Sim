@@ -121,8 +121,17 @@ def test_towns_75_day_totals_and_forced_archival_register():
     # same re-roll class as the rank-6 change above -- not a
     # register break (validate still passes, and the archival
     # totals below move with the live counts, as designed).
-    assert len(courts.disputes) == 165
-    assert len(sec.cases) == 92
+    # TRUST RULE UPDATE (D8 step 3, Class R, 2026-10-26):
+    # disputes 165 -> 157, cases 92 -> 88, incidents unchanged
+    # at 322.  Unconditional sanctions scar government trust
+    # (12 convictions fire in this chain), routed-permit scores
+    # fall, faction influence re-rolls, and court/security
+    # outcomes move by a few cases -- the same re-roll class
+    # as above, not a register break (validate still passes,
+    # and the archival totals below move with the live counts,
+    # as designed).
+    assert len(courts.disputes) == 157
+    assert len(sec.cases) == 88
     assert len(emerg.incidents) == 322
     # Force archival by moving the layer days past the window.
     courts.day = 200
@@ -132,8 +141,9 @@ def test_towns_75_day_totals_and_forced_archival_register():
     emerg.day = 200
     emerg._archive_incidents()
     # Generated totals are unchanged; live lists shrank.
-    assert courts.disputes_total == 165
-    assert sec.cases_total == 92
+    # (TRUST RULE UPDATE: totals move with the live counts above.)
+    assert courts.disputes_total == 157
+    assert sec.cases_total == 88
     assert emerg.incidents_total == 322
     assert len(courts.disputes) < 161
     assert len(sec.cases) < 89
