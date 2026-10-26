@@ -435,7 +435,12 @@ class FamiliesWorld:
                 fam.share_purchases += trade.value + trade.fee
                 self.family_trades_count += 1
             for fam in _by_name.get(trade.seller, ()):
-                fam.share_sales += trade.value
+                # ECONOMIC INTEGRITY: share_sales is cash
+                # actually received, i.e. value NET of any
+                # capital-gain tax withheld in _trade (0 for
+                # exempt / no-gain trades, and for trades
+                # recorded before this package).
+                fam.share_sales += trade.value - getattr(trade, "gain_tax", 0.0)
                 self.family_trades_count += 1
         # 3. Communication layer.
         self.comm.step(self.day)

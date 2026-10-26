@@ -81,8 +81,14 @@ This layer adds, per town and per government level:
   government's backbone treasury is negative, the
   layer tops the government's debt up to the
   shortfall (new issue = max(0, -treasury -
-  principal_outstanding)), so the same shortfall is
-  never issued twice.  Interest accrues daily at the
+  principal_outstanding - written_off_total)), so the
+  same shortfall is never issued twice AND a default
+  is not undone the next day: after a 50% write-off,
+  the written-off amount stays shielded, and new
+  borrowing covers only shortfall above the original
+  principal (new deficit, or re-borrowing of amounts
+  actually repaid), never the written-off shortfall
+  itself.  Interest accrues daily at the
   central-bank government borrowing rate that day
   divided by 360, tracked as interest_due (not
   capitalised, and interest repaid tracked separately
@@ -96,8 +102,12 @@ This layer adds, per town and per government level:
   negative for 30 consecutive days, the debt defaults:
   50% of principal is written off and interest is
   forgiven, recorded as a default.  The binding
-  outcome is the net position (treasury - total
-  owed), reported alongside the treasury.
+  outcome is the net position treasury - interest_due
+  (the integrated net: backbone treasury + loan
+  principal - total owed), reported alongside the
+  treasury.  The old report treasury - total_owed
+  double-counted the shortfall when principal was
+  approximately the shortfall, and is no longer used.
 * TAX GAPS — recomputed, and closed or stated plainly:
   (a) Corporate tax: the layer recomputes 21% on
   positive registry profit for non-lantern companies
@@ -473,7 +483,10 @@ class EconomyWorld:
             if treasury < 0:
                 debt.negative_days += 1
                 need = -treasury
-                issue = max(0.0, need - debt.principal)
+                # ECONOMIC INTEGRITY: written-off principal
+                # stays shielded -- see module docstring.
+                issue = max(0.0, need - debt.principal
+                            - debt.written_off_total)
                 if issue > ISSUE_CAP:
                     debt.capped_days += 1
                     issue = ISSUE_CAP
@@ -727,6 +740,19 @@ class EconomyWorld:
             sum(d.written_off_total for d in self.debts.values()))
         out["debt_defaults"] = float(
             sum(d.defaulted_episodes for d in self.debts.values()))
+        # ECONOMIC INTEGRITY: corrected net position, per
+        # government and total: treasury - interest_due, NOT
+        # treasury - total_owed (which double-counts the
+        # shortfall when principal ~= shortfall).  Snapshots
+        # are the last borrowing-step treasuries.
+        _net_total = 0.0
+        for gov_id, (_level, _name, _treasury, _start) in self._gov_snapshot.items():
+            _d = self.debts.get(gov_id)
+            _interest = float(_d.interest_due) if _d is not None else 0.0
+            _net = float(_treasury) - _interest
+            out[f"debt_net_{gov_id}"] = _net
+            _net_total += _net
+        out["debt_net_position_total"] = float(_net_total)
         out["tax_paid_registry"] = float(self.tax_paid_registry)
         out["tax_recomputed_positive"] = float(self.tax_recomputed_positive)
         out["tax_recomputed_all"] = float(self.tax_recomputed_all)

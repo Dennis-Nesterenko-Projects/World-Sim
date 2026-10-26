@@ -1,0 +1,28 @@
+# Exchange listings at end of run
+
+- IRO-IRO (Ironbridge, listed day 21): price $78.50, trades 52, dividends $10,609.27, dividend tax $1,230.19, gain tax $279.38
+- IRO-IRO2 (Ironbridge, listed day 24): price $52.80, trades 51, dividends $6,090.92, dividend tax $859.85, gain tax $261.86
+- IRO-IRO3 (Ironbridge, listed day 25): price $35.17, trades 50, dividends $4,888.51, dividend tax $720.34, gain tax $236.85
+- IRO-IRO4 (Ironbridge, listed day 35): price $23.46, trades 38, dividends $1,929.52, dividend tax $334.31, gain tax $130.77
+- IRO-IRO5 (Ironbridge, listed day 43): price $15.54, trades 23, dividends $1,342.48, dividend tax $220.97, gain tax $0.00
+- IRO-IRO6 (Ironbridge, listed day 47): price $17.65, trades 13, dividends $1,399.16, dividend tax $234.93, gain tax $0.00
+- IRO-IRO7 (Ironbridge, listed day 55): price $9.19, trades 10, dividends $0.00, dividend tax $0.00, gain tax $0.00
+- HAR-HAR (Harrowfield, listed day 62): price $8.96, trades 6, dividends $262.85, dividend tax $42.73, gain tax $0.00
+- IRO-IRO8 (Ironbridge, listed day 63): price $6.48, trades 9, dividends $89.57, dividend tax $17.75, gain tax $0.00
+- IRO-IRO9 (Ironbridge, listed day 65): price $7.13, trades 3, dividends $49.48, dividend tax $9.48, gain tax $0.00
+- IRO-IRO10 (Ironbridge, listed day 66): price $8.76, trades 4, dividends $190.96, dividend tax $35.25, gain tax $0.00
+- IRO-IRO11 (Ironbridge, listed day 68): price $7.13, trades 3, dividends $0.00, dividend tax $0.00, gain tax $0.00
+- IRO-IRO12 (Ironbridge, listed day 69): price $5.77, trades 3, dividends $95.56, dividend tax $20.07, gain tax $0.00
+- IRO-IRO13 (Ironbridge, listed day 69): price $5.77, trades 4, dividends $112.72, dividend tax $23.08, gain tax $0.00
+- HAR-HAR2 (Harrowfield, listed day 69): price $4.70, trades 6, dividends $0.00, dividend tax $0.00, gain tax $0.00
+- IRO-IRO14 (Ironbridge, listed day 70): price $4.59, trades 4, dividends $0.00, dividend tax $0.00, gain tax $0.00
+- LAK-LAK (Lakeside, listed day 70): price $4.53, trades 3, dividends $113.99, dividend tax $21.30, gain tax $0.00
+- IRO-IRO15 (Ironbridge, listed day 70): price $5.06, trades 4, dividends $0.00, dividend tax $0.00, gain tax $0.00
+- LAK-LAK2 (Lakeside, listed day 71): price $3.22, trades 4, dividends $0.00, dividend tax $0.00, gain tax $0.00
+- LAK-LAK3 (Lakeside, listed day 71): price $7.73, trades 4, dividends $0.00, dividend tax $0.00, gain tax $0.00
+- IRO-IRO16 (Ironbridge, listed day 71): price $5.49, trades 5, dividends $65.46, dividend tax $13.40, gain tax $0.00
+- IRO-IRO17 (Ironbridge, listed day 72): price $4.44, trades 4, dividends $83.84, dividend tax $17.61, gain tax $0.00
+- IRO-IRO18 (Ironbridge, listed day 73): price $3.71, trades 3, dividends $40.08, dividend tax $8.42, gain tax $0.00
+- LAK-LAK4 (Lakeside, listed day 74): price $2.98, trades 2, dividends $0.00, dividend tax $0.00, gain tax $0.00
+- LAK-LAK5 (Lakeside, listed day 75): price $3.67, trades 1, dividends $0.00, dividend tax $0.00, gain tax $0.00
+- IRO-IRO19 (Ironbridge, listed day 75): price $3.22, trades 1, dividends $0.00, dividend tax $0.00, gain tax $0.00

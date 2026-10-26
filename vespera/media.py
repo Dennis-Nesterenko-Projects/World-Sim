@@ -166,6 +166,16 @@ GRIEVANCE_NEWS_MIN = 0.50
 GRIEVANCE_SPREAD_FACTOR = 0.20
 GRIEVANCE_SPREAD_CAP = 0.30
 FACTION_DELTA_BASE = 0.001
+# ECONOMIC INTEGRITY (ranks 6-8, 2026-10-25): media influence is a
+# decaying stock, not a permanent ratchet.  Each media day the
+# stock for a stance faction decays by 2% (half-life ~35 days)
+# and then gains that day's outlet deltas; the stock is capped
+# at 0.25, so media alone can never push a faction to 1.0 or
+# permanently arm a privatisation trigger.  faction_delta_by_faction
+# remains the cumulative GROSS media delta for reporting; the live
+# stock is media_influence_stock_by_faction.
+MEDIA_INFLUENCE_DECAY = 0.02
+MEDIA_INFLUENCE_CAP = 0.25
 PRICE_CONVERGE_RATE = 0.02
 CREDIBILITY_START = 0.60
 CREDIBILITY_UP = 0.01
@@ -258,6 +268,8 @@ class MediaWorld:
         self._first_events: set = set()
         # Measured effects, attributable to media only.
         self.faction_delta_by_faction: Dict[str, float] = {}
+        # Live media-attributable influence stock (decaying, capped).
+        self.media_influence_stock_by_faction: Dict[str, float] = {}
         # POPULATION TRAITS HOOK (2026-10-25): per-town multiplier
         # on the faction-influence delta, set by
         # vespera/population_traits.py before each wrapped step
@@ -282,10 +294,21 @@ class MediaWorld:
 
     # -- helpers ------------------------------------------------------
     def _media_for_town(self, town: str) -> Optional[MediaCompany]:
+        # ECONOMIC INTEGRITY: return the BEST-medium operating outlet,
+        # not the earliest.  The old earliest-first choice made the
+        # wiring upgrade check re-fire every 3 days (print still
+        # operating, broadcast still "better"), spawning a new
+        # broadcast outlet every proto cycle -- 19 Ironbridge
+        # broadcasts in a 75-day full-chain run.  Best-first means
+        # at most one upgrade per medium step (print -> broadcast
+        # -> online), which is what the wiring hook documents.
+        _rank = {"print": 0, "broadcast": 1, "online": 2}
+        best: Optional[MediaCompany] = None
         for m in self.companies:
             if m.town == town and m.status in ("operating", "distressed"):
-                return m
-        return None
+                if best is None or _rank.get(m.medium, 0) > _rank.get(best.medium, 0):
+                    best = m
+        return best
 
     def _pay_tax(self, comp: Company, profit_day: float) -> float:
         if profit_day != 0:
@@ -446,6 +469,7 @@ class MediaWorld:
 
     # -- one media day --------------------------------------------------
     def _step_media(self) -> None:
+        self._media_delta_today: Dict[str, float] = {}
         # Record the price gap on the first day any outlet operates.
         operating = [m for m in self.companies if m.status in ("operating", "distressed")]
         if operating and not self._gap_recorded:
@@ -511,13 +535,17 @@ class MediaWorld:
             else:
                 m.credibility = clamp(m.credibility - CREDIBILITY_DOWN,
                                       CREDIBILITY_MIN, CREDIBILITY_MAX)
-            # Faction influence amplification (stance faction).
+            # Faction influence amplification (stance faction) --
+            # ECONOMIC INTEGRITY: collected here, applied as a
+            # decaying capped stock after the outlet loop (see
+            # below), NOT added permanently per outlet per day.
             if m.stance_faction and m.stance_faction in self.gov.factions:
                 # POPULATION TRAITS HOOK: multiplier 1.0 by default.
                 _mult = float(self.faction_delta_multiplier_by_town.get(m.town, 1.0))
                 delta = FACTION_DELTA_BASE * m.credibility * _mult
-                fac = self.gov.factions[m.stance_faction]
-                fac["influence"] = min(1.0, fac["influence"] + delta)
+                self._media_delta_today = getattr(self, "_media_delta_today", {})
+                self._media_delta_today[m.stance_faction] = (
+                    self._media_delta_today.get(m.stance_faction, 0.0) + delta)
                 self.faction_delta_by_faction[m.stance_faction] = (
                     self.faction_delta_by_faction.get(m.stance_faction, 0.0) + delta)
             # Revenue: subscriptions (external flow) + advertising
@@ -560,6 +588,22 @@ class MediaWorld:
             else:
                 m.distress_days = 0
                 m.status = "operating"
+        # ECONOMIC INTEGRITY: apply today's media deltas as a
+        # decaying, capped stock.  Factions with a stock but no
+        # outlet today still decay, so a closed outlet's media
+        # effect fades instead of persisting forever.
+        for _fid in set(self._media_delta_today) | set(self.media_influence_stock_by_faction):
+            if _fid not in self.gov.factions:
+                continue
+            _before = self.media_influence_stock_by_faction.get(_fid, 0.0)
+            _after = min(MEDIA_INFLUENCE_CAP,
+                         _before * (1.0 - MEDIA_INFLUENCE_DECAY)
+                         + self._media_delta_today.get(_fid, 0.0))
+            _net = _after - _before
+            if _net != 0.0:
+                fac = self.gov.factions[_fid]
+                fac["influence"] = clamp(fac["influence"] + _net, 0.0, 1.0)
+            self.media_influence_stock_by_faction[_fid] = _after
         # Price discovery: towns with an operating outlet move
         # their listed prices toward the country mean.
         listed = [l for l in self.listings if l.status == "listed"]
@@ -679,6 +723,8 @@ class MediaWorld:
                       f"{len([m for m in self.companies if m.status == 'operating'])}")
         checks.append(f"media faction delta total: "
                       f"{sum(self.faction_delta_by_faction.values()):.4f}")
+        checks.append(f"media influence stock (decaying, capped): "
+                      f"{self.media_influence_stock_by_faction}")
         checks.append(f"grievance spread events: {self.spread_events}, "
                       f"points applied: {self.spread_grievance_total:.3f}")
         return len(gaps) == 0, checks, gaps

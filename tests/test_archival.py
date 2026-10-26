@@ -104,7 +104,16 @@ def test_towns_75_day_totals_and_forced_archival_register():
     # HEAD copy: families.py alone gives 159, an
     # approval-only patch gives 156, and reverting approval
     # alone in the new families.py still gives 159.
-    assert len(courts.disputes) == 159
+    # ECONOMIC INTEGRITY UPDATE (ranks 6-8, 2026-10-25):
+    # disputes 159 -> 161, moved by the rank-6 media changes
+    # alone -- isolated in a /tmp copy: reverting media.py
+    # alone restores 159, while reverting governments.py,
+    # exchange.py, economy.py, or families.py alone still
+    # gives 161.  Media influence is now a decaying capped
+    # stock (not a permanent ratchet) and outlets no longer
+    # multiply by repeated upgrade, so faction influence and
+    # hence permit/court outcomes re-roll by two disputes.
+    assert len(courts.disputes) == 161
     assert len(sec.cases) == 89
     assert len(emerg.incidents) == 322
     # Force archival by moving the layer days past the window.
@@ -115,10 +124,10 @@ def test_towns_75_day_totals_and_forced_archival_register():
     emerg.day = 200
     emerg._archive_incidents()
     # Generated totals are unchanged; live lists shrank.
-    assert courts.disputes_total == 159
+    assert courts.disputes_total == 161
     assert sec.cases_total == 89
     assert emerg.incidents_total == 322
-    assert len(courts.disputes) < 159
+    assert len(courts.disputes) < 161
     assert len(sec.cases) < 89
     assert len(emerg.incidents) < 322
     # The case register still reconciles after archival: it

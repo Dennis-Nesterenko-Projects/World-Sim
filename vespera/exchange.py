@@ -64,25 +64,35 @@ Each day, for each listing, up to 2 trades are attempted:
 a buyer is chosen deterministically (by day and listing, from
 eligible traders with cash), a seller is a current holder other
 than the buyer, and the trade size is min(10% of the seller's
-holding, 50 shares).  Price moves by a documented formula:
+holding, 50 shares).  Price moves by a documented formula
+(ECONOMIC INTEGRITY, ranks 6-8: the old +5% per buy trade was
+a pure upward drift, since every trade here is a buy, and
+drove regularly traded listings to the $200 clamp):
     new_price = clamp(old_price
-        x (1 + 0.05 x imbalance + 0.02 x earnings_signal
-             + event_shock), $0.50, $200)
-where imbalance = (buys - sells) / max(1, buys + sells) for the
-day's attempted trades on that listing (here +1 for a buy trade,
-since each trade is a buy from a seller), earnings_signal =
+        x (1 + 0.02 x earnings_signal + event_shock)
+        + 0.10 x (fundamental - old_price), $0.50, $200)
+where fundamental = clamp((entity cash + last-30-days profit)
+    / 1000, $0.50, $200), earnings_signal =
 clamp(profit_day / 1000, -1, 1) for the listed company that day,
 and event_shock = -0.10 if the company paid a court fine that
-day, -0.25 if it closed, 0 otherwise.  No fixed price, no
-scripted price path: the path comes from the trades and events
-that actually happened.
+day, 0 otherwise.  No fixed price, no scripted price path: the
+path comes from fundamentals, earnings, and events.
 
 DIVIDENDS AND FAILURE
 ---------------------
-A listed company with cash above $1,000 and positive cumulative
-profit pays a dividend once per week (deterministic cadence):
+A listed company with cash above $1,000 and positive profit
+over the last 30 days (ECONOMIC INTEGRITY: not cumulative-ever
+profit) pays a dividend once per week (deterministic cadence):
 5% of (cash - $1,000), distributed pro-rata to holders
 (excluding treasury shares), as real cash transfers, reconciled.
+Dividends and trading gains are taxed at the holder's existing
+rate (corporate flat 21%, pop-pool personal tier rate, family
+10%, government exempt), withheld from the holder's receipt and
+routed to governments; trading gains use average-cost basis
+per (ticker, holder), with current price as the fallback basis
+when no basis was recorded.  Family direct trades (families
+layer) are not taxed in this package: they bypass _trade, so
+their gains have no cost-basis record here -- stated, not hidden.
 A company whose cash goes negative after wages/taxes/fines and
 which cannot raise a loan or issue shares enters distress in
 the companies layer, then closes (bankruptcy) after a 10-day
@@ -103,7 +113,10 @@ import random
 from dataclasses import dataclass, field
 from typing import Dict, List, Optional
 
-from vespera.companies import CompaniesWorld, Company
+from vespera.companies import (CompaniesWorld, Company,
+                               CORPORATE_TAX_RATE,
+                               personal_daily_tax_per_worker,
+                               PERSONAL_INCOME_BY_TIER)
 
 
 @dataclass
@@ -122,6 +135,9 @@ class Listing:
     trades_total: int = 0
     last_price: float = 0.0
     is_corporation: bool = False
+    # ECONOMIC INTEGRITY: tax actually withheld on this listing.
+    dividends_tax_total: float = 0.0
+    gain_tax_total: float = 0.0
 
 
 @dataclass
@@ -134,6 +150,11 @@ class Trade:
     price: float
     value: float
     fee: float
+    # ECONOMIC INTEGRITY: capital-gain tax withheld from the
+    # seller on this trade (0 for exempt / no-gain trades).
+    # Families layer records share_sales NET of this tax, so
+    # the family book (cash received) reconciles.
+    gain_tax: float = 0.0
 
 
 @dataclass
@@ -222,6 +243,17 @@ class ExchangeWorld:
         self._prev_fines: Dict[str, float] = {}
         self._profit_day: Dict[str, float] = {}
         self._fines_day: Dict[str, bool] = {}
+        # ECONOMIC INTEGRITY: last-30-day profit history per
+        # listing entity (for dividend eligibility + fundamental
+        # price), average-cost basis per (ticker, holder), and
+        # tax totals.  getattr guards are used at read sites so
+        # a world unpickled from a pre-package checkpoint (which
+        # lacks these fields) does not crash; its history simply
+        # starts empty and its basis falls back to current price.
+        self._profit_history: Dict[str, List[float]] = {}
+        self._cost_basis: Dict[tuple, List[float]] = {}  # (ticker, holder) -> [shares, total_cost]
+        self.dividend_tax_total: float = 0.0
+        self.gain_tax_total: float = 0.0
         # Pop investor wealth pools (aggregate proxy, see
         # PopWealthPool): one per town per class tier.
         self.pop_pools: List[PopWealthPool] = self._seed_pop_pools()
@@ -518,6 +550,63 @@ class ExchangeWorld:
             self._inst_by_id_cache = cached
         return cached[1]
 
+    # -- ECONOMIC INTEGRITY: investment-income tax ------------------
+    def _holder_tax_rate(self, holder_key: str) -> float:
+        """Tax rate for investment income, from EXISTING rules only:
+        companies / corporations / banks pay the corporate flat
+        21%; pop pools pay their tier's personal effective rate
+        (low 10%, medium ~10.6%, high ~13.2%, elite ~19.3% from the
+        graduated personal brackets); families pay 10% (first
+        bracket, family tier is not tracked in this layer);
+        governments are exempt (government to government)."""
+        if holder_key.startswith("GOV:") or holder_key.startswith("TREASURY:"):
+            return 0.0
+        if holder_key.startswith("POP:"):
+            try:
+                tier = holder_key.rsplit(":", 1)[1]
+                inc = PERSONAL_INCOME_BY_TIER.get(tier, 2.0)
+                return personal_daily_tax_per_worker(tier) / inc if inc else 0.10
+            except Exception:
+                return 0.10
+        if holder_key.startswith("FAM:"):
+            return 0.10
+        return CORPORATE_TAX_RATE
+
+    def _deduct_holder_tax(self, holder_key: str, tax: float, town: str) -> None:
+        """Deduct tax from a holder's cash and route it to
+        governments (5/3/2/1 split, existing machinery).  For a
+        bank, equity falls by the tax as well, so its balance
+        sheet stays reconciled."""
+        if tax <= 0:
+            return
+        if holder_key.startswith("FAM:"):
+            fam = getattr(self, "family_accounts", {}).get(holder_key[4:])
+            if fam is not None:
+                fam.cash -= tax
+        elif holder_key.startswith("POP:"):
+            pool = self._pop_pool(holder_key)
+            if pool is not None:
+                pool.cash -= tax
+        elif holder_key.startswith("CORP:"):
+            corp = self.registry.corporations.get(holder_key[5:])
+            if corp is not None:
+                corp.cash -= tax
+        elif holder_key.startswith("BANK:"):
+            inst = self._inst_by_id().get(holder_key[5:])
+            if inst is not None:
+                inst.cash -= tax
+                inst.equity -= tax
+        elif holder_key.startswith("GOV:"):
+            return
+        else:
+            comp = self.registry.companies.get(holder_key)
+            if comp is not None:
+                comp.cash -= tax
+        try:
+            self.comp._pay_tax_to_governments(town, tax, bracket_key="investment_income_tax")
+        except Exception:
+            pass
+
     def _trade(self, listing: Listing, buyer_id: str, buyer_name: str,
                seller_key: str, seller_name: str, shares: int) -> Optional[Trade]:
         """Execute one trade at the formula price, with fees.
@@ -535,6 +624,15 @@ class ExchangeWorld:
             return None
         value = shares * listing.price
         fee = 0.01 * value
+        # ECONOMIC INTEGRITY: seller cost basis before the trade
+        # (average cost, for capital-gain tax).  Missing basis
+        # (holdings created before this package, or in a test
+        # by direct dict edit) falls back to the current price,
+        # i.e. zero gain -- never a fabricated gain.
+        _basis = getattr(self, "_cost_basis", {})
+        _seller_basis = _basis.get((listing.ticker, seller_key))
+        _seller_shares_before = held.get(seller_key, 0)
+        _seller_cost_before = float(_seller_basis[1]) if _seller_basis else 0.0
         # Buyer pays.
         # HOOK (families layer, vespera/families.py): a family
         # holder "FAM:<family_id>" pays from that family's cash.
@@ -627,9 +725,42 @@ class ExchangeWorld:
             del held[seller_key]
         held[buyer_id] = held.get(buyer_id, 0) + shares
         self._holdings_version[listing.ticker] = self._holdings_version.get(listing.ticker, 0) + 1
+        # ECONOMIC INTEGRITY: capital-gain tax + cost-basis update.
+        # Treasury (issuer proceeds) and governments are exempt;
+        # a seller who is also the buyer gains nothing.
+        _trade_gain_tax = 0.0
+        _basis = getattr(self, "_cost_basis", None)
+        if _basis is not None:
+            if seller_key != buyer_id and not seller_key.startswith("TREASURY:") \
+                    and not seller_key.startswith("GOV:"):
+                if _seller_basis is not None and _seller_shares_before > 0:
+                    _avg = _seller_cost_before / _seller_shares_before
+                else:
+                    _avg = listing.price
+                _gain = max(0.0, value - _avg * shares)
+                _tax = _gain * self._holder_tax_rate(seller_key)
+                _trade_gain_tax = _tax
+                if _tax > 0:
+                    self._deduct_holder_tax(seller_key, _tax, listing.town)
+                    listing.gain_tax_total += _tax
+                    self.gain_tax_total += _tax
+                _rem_shares = _seller_shares_before - shares
+                if _rem_shares > 0 and _seller_basis is not None:
+                    _basis[(listing.ticker, seller_key)] = [
+                        float(_rem_shares),
+                        _seller_cost_before - _avg * shares]
+                else:
+                    _basis.pop((listing.ticker, seller_key), None)
+            _bkey = (listing.ticker, buyer_id)
+            _old = _basis.get(_bkey)
+            if _old is not None:
+                _basis[_bkey] = [float(_old[0] + shares), float(_old[1] + value)]
+            else:
+                _basis[_bkey] = [float(shares), float(value)]
         trade = Trade(day=self.day, ticker=listing.ticker, buyer=buyer_name,
                       seller=seller_name, shares=shares,
-                      price=listing.price, value=value, fee=fee)
+                      price=listing.price, value=value, fee=fee,
+                      gain_tax=_trade_gain_tax)
         self.trades_list.append(trade)
         listing.trades_total += 1
         return trade
@@ -742,8 +873,24 @@ class ExchangeWorld:
             profit_day = self._profit_day.get(listing.entity_id, 0.0)
             earnings_signal = max(-1.0, min(1.0, profit_day / 1000.0))
             shock = -0.10 if self._fines_day.get(listing.entity_id, False) else 0.0
-            new_price = listing.price * (1 + 0.05 * 1.0
-                                         + 0.02 * earnings_signal + shock)
+            # ECONOMIC INTEGRITY: the old +5% per buy trade was a
+            # pure upward drift (every trade here is a buy, so
+            # imbalance was always +1) and drove any regularly
+            # traded listing to the $200 clamp in ~60 traded days,
+            # after which price could not move.  It is replaced
+            # by mean reversion to a fundamental value: cash +
+            # last-30-days profit, per 1,000 shares, clamped to
+            # the same $0.50-$200 band.  Price still moves with
+            # earnings and court-fine shocks, but it can fall
+            # again when fundamentals fall, and it sits at $200
+            # only when fundamentals are at $200 -- not because
+            # trades pushed it there.  The clamp is kept, not
+            # raised to a bigger dead number.
+            _hist = getattr(self, "_profit_history", {}).get(listing.entity_id, [])
+            _fundamental = min(200.0, max(0.50, (self._entity_cash(listing)
+                                                + sum(_hist)) / 1000.0))
+            new_price = (listing.price * (1 + 0.02 * earnings_signal + shock)
+                         + 0.10 * (_fundamental - listing.price))
             listing.price = min(200.0, max(0.50, new_price))
             listing.last_price = listing.price
             listing.price_history.append(listing.price)
@@ -759,10 +906,14 @@ class ExchangeWorld:
             if (self.day + ticker_offset) % 7 != 0:
                 continue
             cash = self._entity_cash(listing)
-            profit = self._corp_profit(self.registry.corporations[listing.company_id]) \
-                if listing.is_corporation else \
-                (self.registry.companies[listing.company_id].profit_total
-                 if listing.company_id in self.registry.companies else 0.0)
+            # ECONOMIC INTEGRITY: eligibility is on RECENT profit
+            # (last 30 days), not cumulative-ever profit -- a
+            # company that was profitable once no longer pays
+            # dividends forever on that basis.  Direct calls in
+            # tests with no profit history pay nothing (history
+            # is built by _step_exchange).
+            profit = sum(getattr(self, "_profit_history", {}).get(
+                listing.entity_id, []))
             if cash <= 1000.0 or profit <= 0:
                 continue
             total = 0.05 * (cash - 1000.0)
@@ -777,36 +928,54 @@ class ExchangeWorld:
                 if holder.startswith("TREASURY:") or shares <= 0:
                     continue
                 amt = per_share * shares
+                # ECONOMIC INTEGRITY: dividend withholding at the
+                # holder's existing tax rate (corporate 21% /
+                # personal tier rate / family 10%, government
+                # exempt), routed to governments.  Holders receive
+                # the NET amount, so holder cash identities hold;
+                # paid_total stays GROSS (what the issuer paid),
+                # and tax is tracked separately below.
+                _tax = amt * self._holder_tax_rate(holder)
+                _net = amt - _tax
+                if _tax > 0:
+                    try:
+                        self.comp._pay_tax_to_governments(
+                            listing.town, _tax, bracket_key="investment_income_tax")
+                    except Exception:
+                        pass
+                    listing.dividends_tax_total += _tax
+                    self.dividend_tax_total += _tax
                 if holder.startswith("FAM:"):
                     # HOOK (families layer): family dividends.
                     fam = getattr(self, "family_accounts", {}).get(holder[4:])
                     if fam is not None:
-                        fam.cash += amt
-                        fam.dividends_total += amt
+                        fam.cash += _net
+                        fam.dividends_total += _net
                 elif holder.startswith("POP:"):
                     pool = self._pop_pool(holder)
                     if pool is not None:
-                        pool.cash += amt
+                        pool.cash += _net
                 elif holder.startswith("CORP:"):
                     corp = self.registry.corporations.get(holder[5:])
                     if corp is not None:
-                        corp.cash += amt
+                        corp.cash += _net
                 elif holder.startswith("BANK:"):
                     inst = next((i for i in self.inst.institutions
                                  if i.entity_id == holder[5:]), None)
                     if inst is not None:
                         # Dividend income: cash and equity both
-                        # rise, so the balance sheet reconciles.
-                        inst.cash += amt
-                        inst.equity += amt
+                        # rise by the NET amount, so the balance
+                        # sheet reconciles.
+                        inst.cash += _net
+                        inst.equity += _net
                 elif holder.startswith("GOV:"):
                     gov = self.gov.governments.get(holder[4:])
                     if gov is not None:
-                        gov.add_revenue(amt)
+                        gov.add_revenue(_net)
                 else:
                     hc = self.registry.companies.get(holder)
                     if hc is not None:
-                        hc.cash += amt
+                        hc.cash += _net
                 paid_total += amt
             self._entity_add_cash(listing, -paid_total)
             if not listing.is_corporation:
@@ -856,6 +1025,15 @@ class ExchangeWorld:
             prev_f = getattr(self, "_prev_fines", {}).get(listing.entity_id, fines)
             self._profit_day[listing.entity_id] = profit - prev_p
             self._fines_day[listing.entity_id] = fines > prev_f
+            # ECONOMIC INTEGRITY: 30-day profit history (dividend
+            # eligibility + fundamental price).  On a listing's
+            # first day prev == current, so profit_day is 0 and
+            # the history starts cleanly.
+            _hist = getattr(self, "_profit_history", None)
+            if _hist is not None:
+                _h = _hist.setdefault(listing.entity_id, [])
+                _h.append(self._profit_day[listing.entity_id])
+                del _h[:-30]
         self._prev_profit = {}
         self._prev_fines = {}
         for listing in self.operating_listings():

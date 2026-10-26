@@ -192,6 +192,17 @@ ROUTED_PERMIT_FEE = 200.0
 GREEN_THRESHOLD = 0.20
 GREEN_ENV_OLD = 0.10
 GREEN_ENV_NEW = 0.25
+# ECONOMIC INTEGRITY (ranks 6-8): policy is repeatable, not
+# once-ever.  A change requires 90 days since the last change
+# (cooldown, so daily noise cannot flip policy), tightening to
+# 0.25 at >= 0.20 (the original first change, preserved exactly),
+# then to 0.40 only at >= 0.35, and loosening only below 0.10
+# (hysteresis: 0.20 up / 0.10 down, so influence hovering at a
+# threshold cannot oscillate policy).
+POLICY_COOLDOWN_DAYS = 90
+GREEN_TIGHTEN_HIGH = 0.35
+GREEN_LOOSEN_LOW = 0.10
+GREEN_ENV_MAX = 0.40
 ROUTED_DAYS = (1, 15, 30, 45, 60)
 
 
@@ -293,6 +304,7 @@ class GovernmentsWorld:
         self.gov_events: List[GovEvent] = []
         self.policy_changes: List[Dict] = []
         self._policy_changed = False
+        self._last_policy_change_day: Optional[int] = None
         self.road_factor: Dict[str, float] = {
             "county_northfield": 1.0, "county_southport": 1.0}
         self.sheriff_factor: Dict[str, float] = {
@@ -551,32 +563,50 @@ class GovernmentsWorld:
                 fac.influence = self.factions[fac.entity_id]["influence"]
 
     def _maybe_policy_change(self) -> None:
-        if self._policy_changed:
+        # ECONOMIC INTEGRITY: repeatable with cooldown + hysteresis.
+        # _policy_changed is kept as a "has ever changed" flag only;
+        # it no longer gates further changes.
+        if self._last_policy_change_day is not None \
+                and self.day - self._last_policy_change_day < POLICY_COOLDOWN_DAYS:
             return
         green = self.factions["faction_green"]["influence"]
+        state = self.governments[STATE_ID]
+        old = state.policies["env_standard"]
+        new = None
+        trigger = ""
         if green >= GREEN_THRESHOLD:
-            state = self.governments[STATE_ID]
-            old = state.policies["env_standard"]
-            # Reference high-risk score before / after, all else equal.
-            ref = RoutedPermit("ref", "Reference High-risk Site", ("Ironbridge",),
-                               "town_facility", "metal", "Metal", 0.30, 25.0, 2.6,
-                               submitted_day=self.day, decision_day=self.day)
-            _, before, _ = self.score_routed(ref, self.governments["town_ironbridge"])
-            state.policies["env_standard"] = GREEN_ENV_NEW
-            _, after, _ = self.score_routed(ref, self.governments["town_ironbridge"])
-            self._policy_changed = True
-            change = {"day": self.day, "trigger": f"Green Accord influence {green:.2f} >= {GREEN_THRESHOLD}",
-                      "policy": "state env_standard", "old": old, "new": GREEN_ENV_NEW,
-                      "reference_score_before": round(before, 3),
-                      "reference_score_after": round(after, 3),
-                      "effect": "later high-risk routed permit scores fall; "
-                                "state environmental standard tightens for all permits in Central Province"}
-            self.policy_changes.append(change)
-            self.gov_events.append(GovEvent(
-                self.day, "policy_change", "Central Province env_standard",
-                f"Green Accord influence {green:.2f} reached {GREEN_THRESHOLD}: "
-                f"env_standard {old} -> {GREEN_ENV_NEW}; reference high-risk "
-                f"score {before:.3f} -> {after:.3f}"))
+            if old < GREEN_ENV_NEW:
+                new, trigger = GREEN_ENV_NEW, f"Green Accord influence {green:.2f} >= {GREEN_THRESHOLD}"
+            elif green >= GREEN_TIGHTEN_HIGH and old < GREEN_ENV_MAX:
+                new, trigger = GREEN_ENV_MAX, f"Green Accord influence {green:.2f} >= {GREEN_TIGHTEN_HIGH}"
+        elif green < GREEN_LOOSEN_LOW:
+            if old > GREEN_ENV_NEW:
+                new, trigger = GREEN_ENV_NEW, f"Green Accord influence {green:.2f} < {GREEN_LOOSEN_LOW}"
+            elif old > GREEN_ENV_OLD:
+                new, trigger = GREEN_ENV_OLD, f"Green Accord influence {green:.2f} < {GREEN_LOOSEN_LOW}"
+        if new is None or new == old:
+            return
+        # Reference high-risk score before / after, all else equal.
+        ref = RoutedPermit("ref", "Reference High-risk Site", ("Ironbridge",),
+                           "town_facility", "metal", "Metal", 0.30, 25.0, 2.6,
+                           submitted_day=self.day, decision_day=self.day)
+        _, before, _ = self.score_routed(ref, self.governments["town_ironbridge"])
+        state.policies["env_standard"] = new
+        _, after, _ = self.score_routed(ref, self.governments["town_ironbridge"])
+        self._policy_changed = True
+        self._last_policy_change_day = self.day
+        change = {"day": self.day, "trigger": trigger,
+                  "policy": "state env_standard", "old": old, "new": new,
+                  "reference_score_before": round(before, 3),
+                  "reference_score_after": round(after, 3),
+                  "effect": "later high-risk routed permit scores move with "
+                            "state environmental standard for all permits in Central Province"}
+        self.policy_changes.append(change)
+        self.gov_events.append(GovEvent(
+            self.day, "policy_change", "Central Province env_standard",
+            f"Green Accord influence {green:.2f}: "
+            f"env_standard {old} -> {new}; reference high-risk "
+            f"score {before:.3f} -> {after:.3f}"))
 
     # -- grievance ------------------------------------------------------
     def town_grievance(self, town: str) -> float:
