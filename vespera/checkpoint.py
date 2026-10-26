@@ -35,7 +35,7 @@ Why pickle, and why it survives a VM replacement:
     graph by hand, field by field, across ~40 layer
     objects, and any field missed would silently diverge
     a resumed run.  Pickle captures the whole graph,
-    including shared references, in one dumps call.
+    including shared references, in one pickle stream (Tier A item 11 streams it to disk; the graph is still one payload).
   * Pickle files live under ~/workspace (persistent),
     never /tmp (ephemeral, wiped on a VM replacement).
     The checkpoint directory is therefore a workspace
@@ -59,7 +59,7 @@ What a checkpoint contains (one pickle, one graph):
     sub-worlds, counters, indexes, running totals, trait
     state and its one-day-lag modifiers, permit counters,
     archived counts, and per-layer RNG states.  Because
-    world and harness state are pickled in ONE dumps
+    world and harness state are pickled in ONE pickle stream
     call, shared references are preserved: a settlement
     object in the harness prev_settlements dict is the
     SAME object as in the world, not a copy that could
@@ -250,15 +250,23 @@ def save_checkpoint(checkpoint_dir, world, harness_state: dict,
     day = int(getattr(world, "day", 0))
     t0 = time.perf_counter()
     payload = {"version": FORMAT_VERSION, "world": world, "harness": harness_state}
-    data = pickle.dumps(payload, protocol=4)
+    # Optimisation Tier A item 11 — checkpoint streaming (RAM
+    # only, NOT a step-time fix): pickle.dump() streams the
+    # payload straight to the temp file instead of
+    # pickle.dumps() building the full ~hundreds-of-MB bytes
+    # object in RAM first.  For protocol 4 the bytes
+    # produced are identical to dumps + write, so the
+    # checkpoint format, loader, and byte content are
+    # unchanged; only the transient RAM spike goes away.
     # Atomic write: temp file in the same directory, then rename.
     tmp_path = checkpoint_dir / f".{checkpoint_filename(day)}.tmp"
     with open(tmp_path, "wb") as fh:
-        fh.write(data)
+        pickle.dump(payload, fh, protocol=4)
+    size_bytes = tmp_path.stat().st_size
     os.replace(tmp_path, checkpoint_dir / checkpoint_filename(day))
     write_seconds = time.perf_counter() - t0
     metadata = _metadata(day, seed, expansion_mode, capital_town, write_seconds)
-    metadata["size_bytes"] = len(data)
+    metadata["size_bytes"] = size_bytes
     # Sidecar after the pickle is in place, so a sidecar
     # never points at a half-written pickle.
     with open(checkpoint_dir / sidecar_filename(day), "w") as fh:
@@ -266,7 +274,7 @@ def save_checkpoint(checkpoint_dir, world, harness_state: dict,
     prune_old(checkpoint_dir, keep=KEEP_CHECKPOINTS)
     return {"path": str(checkpoint_dir / checkpoint_filename(day)),
             "sidecar": str(checkpoint_dir / sidecar_filename(day)),
-            "day": day, "size_bytes": len(data), "write_seconds": write_seconds}
+            "day": day, "size_bytes": size_bytes, "write_seconds": write_seconds}
 
 
 def _sidecar_for(pkl_path: Path) -> dict | None:
