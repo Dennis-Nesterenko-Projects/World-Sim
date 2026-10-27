@@ -1,0 +1,123 @@
+{
+ "countries": {
+  "valdris": {
+   "towns": [
+    "Ironbridge",
+    "Lakeside",
+    "Harrowfield"
+   ],
+   "governments": {
+    "country_valdris": {
+     "treasury": 127898.36,
+     "identity_gap": -0.0
+    },
+    "state_central_province": {
+     "treasury": 46420.74,
+     "identity_gap": -0.0
+    },
+    "county_northfield": {
+     "treasury": 27422.87,
+     "identity_gap": -0.0
+    },
+    "county_southport": {
+     "treasury": 8557.18,
+     "identity_gap": -0.0
+    },
+    "town_ironbridge": {
+     "treasury": 16797.11,
+     "identity_gap": -0.0
+    },
+    "town_lakeside": {
+     "treasury": 4069.33,
+     "identity_gap": -0.0
+    },
+    "town_harrowfield": {
+     "treasury": -1049.19,
+     "identity_gap": -0.0
+    }
+   },
+   "gov_identity_worst": 0.0,
+   "policy_rate": 0.12,
+   "cb_reserves": 20000.29,
+   "cb_loans": 0.0,
+   "dif_fund": 2.88,
+   "exchange": {
+    "town": "Ironbridge",
+    "status": "operating",
+    "cash": 163.85
+   },
+   "listings": 7,
+   "trades": 225,
+   "companies": 110,
+   "companies_cash": 2701757.29,
+   "families": 20,
+   "families_cash": 4008.19,
+   "banks_operating": 1,
+   "settlements": 2,
+   "shipments": 54
+  },
+  "aldenmark": {
+   "towns": [
+    "Aldenmark City",
+    "Eastmarch"
+   ],
+   "governments": {
+    "country_aldenmark": {
+     "treasury": 85145.34,
+     "identity_gap": -0.0
+    },
+    "state_aldenmark_province": {
+     "treasury": 18735.2,
+     "identity_gap": -0.0
+    },
+    "county_aldenmark": {
+     "treasury": 10905.12,
+     "identity_gap": 0.0
+    },
+    "town_aldenmark city": {
+     "treasury": 3370.04,
+     "identity_gap": -0.0
+    },
+    "town_eastmarch": {
+     "treasury": 3252.55,
+     "identity_gap": -0.0
+    }
+   },
+   "gov_identity_worst": 0.0,
+   "policy_rate": 0.03350570556033912,
+   "cb_reserves": 20000.0,
+   "cb_loans": 0.0,
+   "dif_fund": 0.0,
+   "exchange": null,
+   "listings": 2,
+   "trades": 7,
+   "companies": 31,
+   "companies_cash": 52882.63,
+   "families": 5,
+   "families_cash": 4130.01,
+   "banks_operating": 0,
+   "settlements": 0,
+   "shipments": 0
+  }
+ },
+ "unclaimed": {},
+ "leakage": {
+  "cross_country_shipments": 0
+ },
+ "region_companies": [
+  "Meridian Cardboard Supply",
+  "Meridian Spring Works",
+  "Meridian Packaging Company",
+  "Meridian Distribution"
+ ],
+ "operations_by_country": {
+  "valdris": 27,
+  "aldenmark": 16
+ },
+ "operations_total": 43,
+ "construction_capital_global": 84401.5,
+ "construction_opened": 70,
+ "construction_stalled": 5872,
+ "construction_started": 164,
+ "sites_remaining": 96
+}

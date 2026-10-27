@@ -160,35 +160,30 @@ from __future__ import annotations
 from dataclasses import dataclass, field
 from typing import Dict, List, Optional, Tuple
 
+from vespera.country_registry import VALDRIS_ENTRY, default_registry
 from vespera.unified_world import (
     CHARACTERS, GEOGRAPHY, TOWNS, VALDRIS_FACTIONS, UnifiedWorld,
 )
 from vespera.wage_service import published_blended_wage as _wage_for
 
 # ------------------------------------------------------------------ mapping
-TOWN_COUNTY = {
-    "Ironbridge": "county_northfield",
-    "Harrowfield": "county_northfield",
-    "Lakeside": "county_southport",
-}
-COUNTY_TOWNS = {
-    "county_northfield": ["Ironbridge", "Harrowfield"],
-    "county_southport": ["Lakeside"],
-}
-COUNTY_NAME = {
-    "county_northfield": "Northfield County",
-    "county_southport": "Southport County",
-}
-STATE_ID = "state_central_province"
-STATE_NAME = "Central Province"
-TOWN_POPULATION = {t.name: float(t.population) for t in TOWNS}
+# REGISTRY (D8 step 10): these names are views onto the single-source
+# Valdris registry entry — same objects, same values, same insertion
+# order as the old literals. Do NOT reintroduce literal copies here;
+# the entry in vespera/country_registry.py is the only source.
+TOWN_COUNTY = VALDRIS_ENTRY.town_county
+COUNTY_TOWNS = VALDRIS_ENTRY.county_towns
+COUNTY_NAME = VALDRIS_ENTRY.county_names
+STATE_ID = VALDRIS_ENTRY.state_id
+STATE_NAME = VALDRIS_ENTRY.state_name
+TOWN_POPULATION = VALDRIS_ENTRY.town_population
 
 # Fiscal constants (see module docstring).
-COUNTRY_TREASURY_START = 120000.0
-STATE_TREASURY_START = 30000.0
-COUNTY_TREASURY_START = 15000.0
-TOWN_TREASURY_START = 5000.0
-TAX_RATES = {"country": 0.05, "state": 0.03, "county": 0.02, "town": 0.01}
+COUNTRY_TREASURY_START = VALDRIS_ENTRY.treasury_starts["country"]
+STATE_TREASURY_START = VALDRIS_ENTRY.treasury_starts["state"]
+COUNTY_TREASURY_START = VALDRIS_ENTRY.treasury_starts["county"]
+TOWN_TREASURY_START = VALDRIS_ENTRY.treasury_starts["town"]
+TAX_RATES = VALDRIS_ENTRY.tax_rates
 ROUTED_PERMIT_FEE = 200.0
 GREEN_THRESHOLD = 0.20
 GREEN_ENV_OLD = 0.10
@@ -539,10 +534,20 @@ class PackageRecord:
 class GovernmentsWorld:
     """UnifiedWorld plus county / state / country governments."""
 
-    def __init__(self, seed: int = 20261024):
+    def __init__(self, seed: int = 20261024, countries=None):
         self.seed = seed
         self.day = 0
-        self.unified = UnifiedWorld(seed=seed)
+        # REGISTRY (D8 step 10, phase 2): one registry object for
+        # the world, Valdris plus any extra entries (collision-
+        # checked at add_country). countries=None is the legacy
+        # Valdris-only world; UnifiedWorld receives the SAME
+        # object so town/ledger construction and government
+        # construction cannot disagree about the country set.
+        reg = default_registry()
+        for extra in countries or []:
+            reg.add_country(extra)
+        self.registry = reg
+        self.unified = UnifiedWorld(seed=seed, registry=reg)
         # Mutable faction influences (copies of the Valdris five).
         self.factions: Dict[str, Dict] = {}
         for fac in VALDRIS_FACTIONS:
@@ -554,6 +559,13 @@ class GovernmentsWorld:
             }
         self.governments: Dict[str, Government] = {}
         self._build_governments()
+        # REGISTRY (D8 step 10): publish the world's registry onto
+        # the shared cw object (wage-publish and StaffRegister
+        # precedent). Outer wrappers alias this same cw, so every
+        # layer reads one registry. UnifiedWorld already published
+        # this same object; re-asserting it here keeps the
+        # publication in one visible place.
+        assert self.unified.cw.country_registry is self.registry
         self.routed_permits: List[RoutedPermit] = []
         self.gov_events: List[GovEvent] = []
         self.policy_changes: List[Dict] = []
@@ -582,20 +594,24 @@ class GovernmentsWorld:
             gid: BUR_ROUND_DAYS + idx
             for idx, gid in enumerate(self.governments)}
         self.road_factor: Dict[str, float] = {
-            "county_northfield": 1.0, "county_southport": 1.0}
+            cid: 1.0 for cid in self.registry.counties_in_order()}
         self.sheriff_factor: Dict[str, float] = {
-            "county_northfield": 1.0, "county_southport": 1.0}
+            cid: 1.0 for cid in self.registry.counties_in_order()}
         # Factor BASES (from approvals / austerity); the effective
         # factors above are base x policy, refreshed in _fiscal_step
         # and after road approvals, so a policy change moves the
         # live factor without compounding daily.
         self.road_base: Dict[str, float] = {
-            "county_northfield": 1.0, "county_southport": 1.0}
+            cid: 1.0 for cid in self.registry.counties_in_order()}
         self.sheriff_base: Dict[str, float] = {
-            "county_northfield": 1.0, "county_southport": 1.0}
+            cid: 1.0 for cid in self.registry.counties_in_order()}
         self.state_service_factor: float = 1.0
+        self.state_service_factor_by_country: Dict[str, float] = {
+            cid: 1.0 for cid in self.registry.entries}
         self.grid_backing: float = 0.10  # unified world's line backing
         self.subsidy_active: bool = False
+        self.subsidy_active_by_country: Dict[str, bool] = {
+            cid: False for cid in self.registry.entries}
         # Permits decided so far, by id: construction permits are
         # CREATED pending and DECIDED days later, so tracking by
         # list length would miss every decision (the original bug
@@ -604,16 +620,107 @@ class GovernmentsWorld:
         self._routed_counter: int = 0
 
     # -- setup --------------------------------------------------------
+    def _registry(self):
+        """This world's registry, or a default one-entry registry
+        for objects unpickled from pre-registry checkpoints (whose
+        __init__ never ran the phase-2 code)."""
+        reg = getattr(self, "registry", None)
+        return reg if reg is not None else default_registry()
+
     def _build_governments(self) -> None:
-        all_towns = ("Ironbridge", "Lakeside", "Harrowfield")
+        # REGISTRY (D8 step 10, phase 2): one government set per
+        # registry entry, in registry order. Valdris keeps its
+        # inline holders/weights verbatim (moved to
+        # _build_valdris_governments); any other entry builds
+        # from its own holder/weight fields, which its generator
+        # must supply — a missing field refuses loudly rather
+        # than mirroring a Valdris holder into another country.
+        for entry in self._registry().entries.values():
+            if entry.country_id == "valdris":
+                self._build_valdris_governments(entry)
+            else:
+                self._build_entry_governments(entry)
+
+    def _build_entry_governments(self, entry) -> None:
+        def _holder(tup, what):
+            if not tup or not tup[0]:
+                raise ValueError(
+                    f"country entry {entry.country_id!r} is missing "
+                    f"its {what} holder; refusing to mirror Valdris")
+            return OfficeHolder(tup[0], tup[1], tup[2], tup[3], tup[4])
+        for cid in entry.county_towns:
+            if cid not in entry.county_holders:
+                raise ValueError(
+                    f"country entry {entry.country_id!r} is missing "
+                    f"a holder for county {cid!r}")
+            if cid not in entry.county_safety:
+                raise ValueError(
+                    f"country entry {entry.country_id!r} is missing "
+                    f"a safety weight for county {cid!r}")
+        for town in entry.towns:
+            if town not in entry.town_holders:
+                raise ValueError(
+                    f"country entry {entry.country_id!r} is missing "
+                    f"a holder for town {town!r}")
+            if town not in entry.town_weights:
+                raise ValueError(
+                    f"country entry {entry.country_id!r} is missing "
+                    f"weights for town {town!r}")
+        all_towns = entry.towns
+        self.governments[entry.government_id] = Government(
+            entry.government_id, f"Government of {entry.name}", "country",
+            all_towns, _holder(entry.country_holder, "country"),
+            entry.treasury_starts["country"],
+            entry.treasury_starts["country"],
+            tax_rate=entry.tax_rates["country"], economic_weight=0.75,
+            safety_weight=0.60, political_weight=0.60,
+            policies={"base_tax_rate": entry.tax_rates["country"],
+                      "safety_standard_floor": 0.10,
+                      "subsidy_threshold": 0.65,
+                      "tariff_schedule": 0.0})
+        self.governments[entry.state_id] = Government(
+            entry.state_id, entry.state_name, "state", all_towns,
+            _holder(entry.state_holder, "state"),
+            entry.treasury_starts["state"],
+            entry.treasury_starts["state"],
+            tax_rate=entry.tax_rates["state"], economic_weight=0.70,
+            safety_weight=0.60, political_weight=0.60,
+            policies={"env_standard": GREEN_ENV_OLD, "building_code": 0.10})
+        for cid, towns in entry.county_towns.items():
+            self.governments[cid] = Government(
+                cid, entry.county_names[cid], "county", tuple(towns),
+                _holder(entry.county_holders[cid], "county"),
+                entry.treasury_starts["county"],
+                entry.treasury_starts["county"],
+                tax_rate=entry.tax_rates["county"], economic_weight=0.70,
+                safety_weight=entry.county_safety[cid],
+                political_weight=0.60,
+                policies={"road_policy": 1.0, "sheriff_policy": 1.0})
+        for town in entry.towns:
+            (eid, name, title, infl, appr) = entry.town_holders[town]
+            (econ, safe) = entry.town_weights[town]
+            self.governments[entry.town_government_id(town)] = Government(
+                entry.town_government_id(town), f"{town} Town Council",
+                "town", (town,),
+                OfficeHolder(eid, name, title, infl, appr),
+                entry.treasury_starts["town"],
+                entry.treasury_starts["town"],
+                tax_rate=entry.tax_rates["town"], economic_weight=econ,
+                safety_weight=safe, political_weight=0.60,
+                policies={"local_fee": 0.01})
+
+    def _build_valdris_governments(self, entry) -> None:
+        all_towns = entry.towns
         # Country: existing holder, Chancellor Elena Voss.
         voss = next(c for c in CHARACTERS if c[0] == "person_elena_voss")
-        self.governments["country_valdris"] = Government(
-            "country_valdris", "Government of Valdris", "country", all_towns,
+        self.governments[entry.government_id] = Government(
+            entry.government_id, f"Government of {entry.name}", "country",
+            all_towns,
             OfficeHolder("person_elena_voss", voss[1], "Chancellor of Valdris",
                          voss[3], voss[4]),
-            COUNTRY_TREASURY_START, COUNTRY_TREASURY_START,
-            tax_rate=TAX_RATES["country"], economic_weight=0.75,
+            entry.treasury_starts["country"],
+            entry.treasury_starts["country"],
+            tax_rate=entry.tax_rates["country"], economic_weight=0.75,
             safety_weight=0.60, political_weight=0.60,
             policies={"base_tax_rate": 0.05, "safety_standard_floor": 0.10,
                       "subsidy_threshold": 0.65,
@@ -625,57 +732,96 @@ class GovernmentsWorld:
                       # enactment arrive with the border core.
                       "tariff_schedule": 0.0})
         # State: one Central Province covering both counties.
-        self.governments[STATE_ID] = Government(
-            STATE_ID, STATE_NAME, "state", all_towns,
+        self.governments[entry.state_id] = Government(
+            entry.state_id, entry.state_name, "state", all_towns,
             OfficeHolder("person_helena_marsh", "Governor Helena Marsh",
-                         "Governor of Central Province", 0.68, 0.60),
-            STATE_TREASURY_START, STATE_TREASURY_START,
-            tax_rate=TAX_RATES["state"], economic_weight=0.70,
+                         f"Governor of {entry.state_name}", 0.68, 0.60),
+            entry.treasury_starts["state"],
+            entry.treasury_starts["state"],
+            tax_rate=entry.tax_rates["state"], economic_weight=0.70,
             safety_weight=0.60, political_weight=0.60,
             policies={"env_standard": GREEN_ENV_OLD, "building_code": 0.10})
         # Counties: new named executives, not reused mayors.
-        for cid, towns, holder in (
-            ("county_northfield", ("Ironbridge", "Harrowfield"),
-             OfficeHolder("person_nora_whitfield", "County Executive Nora Whitfield",
-                          "County Executive of Northfield County", 0.62, 0.58)),
-            ("county_southport", ("Lakeside",),
-             OfficeHolder("person_dario_fontaine", "County Executive Dario Fontaine",
-                          "County Executive of Southport County", 0.60, 0.57)),
-        ):
+        _county_holders = {
+            "county_northfield": OfficeHolder(
+                "person_nora_whitfield",
+                "County Executive Nora Whitfield",
+                "County Executive of Northfield County", 0.62, 0.58),
+            "county_southport": OfficeHolder(
+                "person_dario_fontaine",
+                "County Executive Dario Fontaine",
+                "County Executive of Southport County", 0.60, 0.57),
+        }
+        _county_safety = {"county_northfield": 0.55,
+                          "county_southport": 0.60}
+        for cid, towns in entry.county_towns.items():
             self.governments[cid] = Government(
-                cid, COUNTY_NAME[cid], "county", towns, holder,
-                COUNTY_TREASURY_START, COUNTY_TREASURY_START,
-                tax_rate=TAX_RATES["county"], economic_weight=0.70,
-                safety_weight=0.55 if cid == "county_northfield" else 0.60,
+                cid, entry.county_names[cid], "county", tuple(towns),
+                _county_holders[cid],
+                entry.treasury_starts["county"],
+                entry.treasury_starts["county"],
+                tax_rate=entry.tax_rates["county"], economic_weight=0.70,
+                safety_weight=_county_safety[cid],
                 political_weight=0.60,
                 policies={"road_policy": 1.0, "sheriff_policy": 1.0})
         # Towns: existing mayors, traits from the construction authorities.
         mayor = {"Ironbridge": ("person_tomas_keller", "Mayor Tomas Keller of Ironbridge", 0.65, 0.57, 0.75, 0.50),
                  "Lakeside": ("person_priya_nair", "Mayor Priya Nair of Lakeside", 0.65, 0.64, 0.65, 0.60),
                  "Harrowfield": ("person_samuel_ortiz", "Mayor Samuel Ortiz of Harrowfield", 0.62, 0.59, 0.55, 0.70)}
-        for town, (eid, name, infl, appr, econ, safe) in mayor.items():
-            self.governments[f"town_{town.lower()}"] = Government(
-                f"town_{town.lower()}", f"{town} Town Council", "town", (town,),
+        for town in entry.towns:
+            (eid, name, infl, appr, econ, safe) = mayor[town]
+            self.governments[entry.town_government_id(town)] = Government(
+                entry.town_government_id(town), f"{town} Town Council",
+                "town", (town,),
                 OfficeHolder(eid, name, f"Mayor of {town}", infl, appr),
-                TOWN_TREASURY_START, TOWN_TREASURY_START,
-                tax_rate=TAX_RATES["town"], economic_weight=econ,
+                entry.treasury_starts["town"],
+                entry.treasury_starts["town"],
+                tax_rate=entry.tax_rates["town"], economic_weight=econ,
                 safety_weight=safe, political_weight=0.60,
                 policies={"local_fee": 0.01})
 
     # -- routing ------------------------------------------------------
     def route_permit(self, towns: Tuple[str, ...], national: bool = False,
                      kind: str = "") -> Tuple[str, str]:
-        """Return (routing level, government id) for a facility."""
-        if national or kind in ("national_grid", "army", "water_authority"):
-            return "country", "country_valdris"
+        """Return (routing level, government id) for a facility.
+
+        Registry-scoped (D8 step 10, phase 2): a town set spanning
+        two countries REFUSES (ValueError) instead of guessing a
+        routing authority — the border core must attribute such a
+        facility, this layer must not silently route it to Valdris.
+        A national kind with towns routes to those towns' country;
+        a national kind with NO towns keeps the legacy Valdris
+        default (unattributed national applications predate the
+        registry; the border core must attribute them).
+        """
+        reg = self._registry()
         towns = tuple(towns)
+        if national or kind in ("national_grid", "army", "water_authority"):
+            if towns:
+                cids = {reg.country_of_town(t) for t in towns}
+                cids.discard(None)
+                if len(cids) > 1:
+                    raise ValueError(
+                        "route_permit refuses a national facility "
+                        f"spanning countries: {towns}")
+                if cids:
+                    return "country", reg.entries[next(iter(cids))].government_id
+            return "country", "country_valdris"
         if len(towns) <= 1:
             town = towns[0] if towns else "Ironbridge"
             return "town", f"town_{town.lower()}"
-        counties = {TOWN_COUNTY[t] for t in towns}
+        cids = {reg.country_of_town(t) for t in towns}
+        if len(cids) > 1:
+            raise ValueError(
+                f"route_permit refuses a facility spanning countries: {towns}")
+        counties = {reg.town_county(t) for t in towns}
+        if None in counties:
+            raise ValueError(
+                f"route_permit refuses unknown towns: {towns}")
         if len(counties) == 1:
             return "county", next(iter(counties))
-        return "state", STATE_ID
+        cid = next(iter(cids)) if cids else "valdris"
+        return "state", reg.entries[cid].state_id
 
     def _faction_support_opposition(self, app: RoutedPermit) -> Tuple[float, float]:
         support, opposition = 0.0, 0.0
@@ -699,7 +845,16 @@ class GovernmentsWorld:
             if fac.town in app.towns and fac.sector != app.sector:
                 identity = max(identity, fac.influence * 0.5)
         identity = min(0.50, identity)
-        env = self.governments[STATE_ID].policies["env_standard"]
+        # REGISTRY (phase 2): the state env standard and country
+        # safety floor come from the application's own country
+        # (single-country by route_permit); empty town lists keep
+        # the Valdris legacy. Reading Valdris policy for an
+        # Aldenmark facility would be cross-country leakage.
+        _entry = self._registry().entry_for_town(app.towns[0]) \
+            if app.towns else None
+        _state_id = _entry.state_id if _entry else STATE_ID
+        _country_id = _entry.government_id if _entry else "country_valdris"
+        env = self.governments[_state_id].policies["env_standard"]
         # Policy connections (D8 step 7): the country safety floor
         # binds under the authority's safety weight (at today's
         # bands 0.10-0.30 vs weights >= 0.50 it never binds yet —
@@ -709,12 +864,12 @@ class GovernmentsWorld:
         # (floor 0.10, building_code 0.10) both terms are exactly
         # the old formula, so no baseline figure moves through
         # this path alone.
-        safety_floor = self.governments["country_valdris"].policies.get(
+        safety_floor = self.governments[_country_id].policies.get(
             "safety_standard_floor", 0.10)
         effective_safety = max(gov.safety_weight, safety_floor) + env * 0.5
         building_adj = 0.0
         if app.sector == "Construction":
-            building_adj = (self.governments[STATE_ID].policies.get(
+            building_adj = (self.governments[_state_id].policies.get(
                 "building_code", 0.10) - 0.10) * 0.5
             effective_safety += building_adj
         economic = min(1.0, app.workforce / 50.0) * 0.5 + min(1.0, max(0.0, app.margin) / 10.0) * 0.5
@@ -977,7 +1132,7 @@ class GovernmentsWorld:
                 gov.trust = min(1.0, new_trust)
             if app.kind == "road":
                 for town in app.towns:
-                    cid = TOWN_COUNTY[town]
+                    cid = self._registry().town_county(town)
                     self.road_base[cid] = min(1.2, self.road_base[cid] + 0.05)
                 self._refresh_factors()
             if app.kind == "national_grid":
@@ -1380,6 +1535,17 @@ class GovernmentsWorld:
         return chosen
 
     def _bargaining_round(self, gov: Government) -> None:
+        # REGISTRY (phase 2): bargaining is faction-driven, and
+        # factions exist only for Valdris (D3: Aldenmark factions
+        # are emergent, none at start). A non-Valdris government
+        # therefore holds no faction round — its round day still
+        # advances so the schedule stays live for the day emergent
+        # factions arrive. Its queue still executes via
+        # _decide_routed; only round assembly is skipped.
+        if self._registry().government_country(gov.entity_id) not in (
+                None, "valdris"):
+            self._next_round_day[gov.entity_id] = self.day + BUR_ROUND_DAYS
+            return
         """One bargaining round at one government (design §3.2).
 
         Frozen authorities sign no package (D16/O5: frozen moves no
@@ -1637,22 +1803,31 @@ class GovernmentsWorld:
         from the next refresh (fiscal step, or immediately after a
         road approval).
         """
-        for cid in COUNTY_TOWNS:
+        for cid in self._registry().counties_in_order():
             gov = self.governments[cid]
             self.road_factor[cid] = min(
                 1.2, self.road_base[cid] * gov.policies.get("road_policy", 1.0))
             self.sheriff_factor[cid] = min(
                 1.2, self.sheriff_base[cid] * gov.policies.get("sheriff_policy", 1.0))
 
-    def _effective_tax_rates(self) -> Dict[str, float]:
-        """Country rate from policy, state/county fixed, towns per fee."""
-        rates = {"country": self.governments["country_valdris"].policies.get(
-            "base_tax_rate", TAX_RATES["country"]),
-            "state": TAX_RATES["state"], "county": TAX_RATES["county"]}
-        for town in TOWN_POPULATION:
+    def _effective_tax_rates(self, country_id=None) -> Dict[str, float]:
+        """Country rate from policy, state/county fixed, towns per fee.
+
+        country_id=None is the legacy Valdris call (same dict, same
+        order, same values: the entry's tax_rates IS the old
+        TAX_RATES view object). A country_id scopes every leg to
+        that entry's governments and towns.
+        """
+        reg = self._registry()
+        entry = reg.entries[country_id or "valdris"]
+        rates = {"country": self.governments[entry.government_id].policies.get(
+            "base_tax_rate", entry.tax_rates["country"]),
+            "state": entry.tax_rates["state"],
+            "county": entry.tax_rates["county"]}
+        for town in entry.towns:
             rates[f"town_{town}"] = self.governments[
-                f"town_{town.lower()}"].policies.get(
-                    "local_fee", TAX_RATES["town"])
+                entry.town_government_id(town)].policies.get(
+                    "local_fee", entry.tax_rates["town"])
         return rates
 
     def bureaucracy_register(self) -> Dict[str, Dict]:
@@ -1685,34 +1860,85 @@ class GovernmentsWorld:
         # 0.5. At defaults (0.05/0.01) this is exactly the old
         # 0.11 x 0.5 = 0.055; a bargained tax/fee change moves the
         # town's grievance through the same channel.
-        rates = self._effective_tax_rates()
+        # REGISTRY (phase 2): every leg reads the town's OWN
+        # country — rates, subsidy flag, service factor, and road
+        # county all resolve through the registry. For Valdris
+        # towns this is the old computation exactly.
+        reg = self._registry()
+        cid = reg.country_of_town(town) or "valdris"
+        rates = self._effective_tax_rates(cid)
         tax_effect = (rates["country"] + rates["state"]
                       + rates["county"] + rates[f"town_{town}"]) * 0.5
-        subsidy_effect = 0.10 if self.subsidy_active else 0.0
-        road = self.road_factor[TOWN_COUNTY[town]]
+        # REGISTRY (phase 2, legacy-API rule): for Valdris the
+        # plain attrs stay authoritative (tests and old callers
+        # set subsidy_active / state_service_factor directly;
+        # _fiscal_step_country syncs them from the dict, so the
+        # live run agrees either way). Other countries read
+        # their dict entries.
+        subsidy_by = getattr(self, "subsidy_active_by_country", None)
+        if cid == "valdris":
+            _sub = self.subsidy_active
+        elif subsidy_by is not None:
+            _sub = subsidy_by.get(cid, False)
+        else:
+            _sub = False
+        subsidy_effect = 0.10 if _sub else 0.0
+        road = self.road_factor[reg.town_county(town)]
+        ssf_by = getattr(self, "state_service_factor_by_country", None)
+        if cid == "valdris":
+            ssf = self.state_service_factor
+        elif ssf_by is not None:
+            ssf = ssf_by.get(cid, 1.0)
+        else:
+            ssf = 1.0
         service_penalty = max(0.0, (1.0 - road) * 0.10) + max(
-            0.0, (1.0 - self.state_service_factor) * 0.05)
+            0.0, (1.0 - ssf) * 0.05)
         penalty = getattr(self, "unilateral_penalty", {}).get(town, 0.0)
         return round(min(1.0, max(0.0, base + tax_effect - subsidy_effect
                                   + service_penalty + penalty)), 4)
 
     def county_grievance(self, county_id: str) -> float:
-        towns = COUNTY_TOWNS[county_id]
-        total = sum(TOWN_POPULATION[t] for t in towns)
-        return round(sum(self.town_grievance(t) * TOWN_POPULATION[t] for t in towns) / total, 4)
+        reg = self._registry()
+        entry = reg.entry_for_county(county_id)
+        if entry is None:
+            towns = COUNTY_TOWNS[county_id]
+            pops = TOWN_POPULATION
+        else:
+            towns = entry.county_towns[county_id]
+            pops = entry.town_population
+        total = sum(pops[t] for t in towns)
+        return round(sum(self.town_grievance(t) * pops[t] for t in towns) / total, 4)
 
-    def country_grievance(self) -> float:
-        total = sum(TOWN_POPULATION.values())
-        return round(sum(self.town_grievance(t) * TOWN_POPULATION[t]
-                         for t in TOWN_POPULATION) / total, 4)
+    def country_grievance(self, country_id=None) -> float:
+        # country_id=None is the legacy Valdris aggregate (same
+        # towns, same weights). A country_id scopes the aggregate
+        # to that entry's towns.
+        reg = self._registry()
+        entry = reg.entries[country_id or "valdris"]
+        pops = entry.town_population
+        total = sum(pops.values())
+        return round(sum(self.town_grievance(t) * pops[t]
+                         for t in entry.towns) / total, 4)
 
-    def _country_grievance_before_subsidy(self) -> float:
+    def _country_grievance_before_subsidy(self, country_id=None) -> float:
         # Same aggregation, without the subsidy effect (which is
         # decided from this figure, so it cannot be circular).
-        saved = self.subsidy_active
-        self.subsidy_active = False
-        val = self.country_grievance()
-        self.subsidy_active = saved
+        # Per-country flag: Valdris legacy callers pass None.
+        cid = country_id or "valdris"
+        # Valdris reads the legacy attr (see town_grievance), so
+        # the before-subsidy figure must clear that attr, not
+        # just the dict entry (which town_grievance would ignore).
+        by = getattr(self, "subsidy_active_by_country", None)
+        if cid == "valdris" or by is None:
+            saved = self.subsidy_active
+            self.subsidy_active = False
+            val = self.country_grievance(cid)
+            self.subsidy_active = saved
+        else:
+            saved = by.get(cid, False)
+            by[cid] = False
+            val = self.country_grievance(cid)
+            by[cid] = saved
         return val
 
     # -- trust persistence (D16) --------------------------------------
@@ -1787,68 +2013,113 @@ class GovernmentsWorld:
     # -- fiscal step ----------------------------------------------------
     def _fiscal_step(self) -> None:
         cw = self.unified.cw
+        # Pre-registry checkpoints lack the per-country dicts;
+        # rebuild them from the legacy single-value attrs.
+        if not hasattr(self, "subsidy_active_by_country"):
+            self.subsidy_active_by_country = {
+                "valdris": self.subsidy_active}
+        if not hasattr(self, "state_service_factor_by_country"):
+            self.state_service_factor_by_country = {
+                "valdris": self.state_service_factor}
         # Staffing and wages FIRST: attrition under a negative
         # treasury shrinks staff before the wage bill is computed
         # (design §4 proof), and hiring is gated on the treasury
-        # before today's spending lines are applied.
+        # before today's spending lines are applied. Staffing
+        # iterates ALL governments (each hires from its own towns'
+        # pools), so it is already per-country by construction.
         self._staffing_and_wages()
+        # REGISTRY (phase 2): the money half of the fiscal step runs
+        # once per country, over that country's operations and
+        # governments only. The old code taxed every operation at
+        # Valdris rates into Valdris treasuries; in a two-country
+        # world that is cross-country leakage, so each entry taxes
+        # its own towns' margins at its own rates into its own
+        # treasuries. For the Valdris entry the arithmetic is the
+        # old arithmetic exactly (same margins, same rates, same
+        # fixed spending lines, same grid rule: every line is a
+        # Valdris line when only Valdris exists).
+        reg = self._registry()
+        for entry in reg.entries.values():
+            self._fiscal_step_country(entry, cw)
+        # Legacy single-value attrs track the Valdris entry.
+        self.subsidy_active = self.subsidy_active_by_country.get(
+            "valdris", False)
+        self.state_service_factor = self.state_service_factor_by_country.get(
+            "valdris", 1.0)
+        # Trust persistence (D16 state machine). Construction
+        # authorities keep their own +0.02/day reversion; this loop
+        # is government trust only.
+        for gov in self.governments.values():
+            self._advance_government_trust(gov)
+
+    def _fiscal_step_country(self, entry, cw) -> None:
+        towns = set(entry.towns)
         margins = sum(e.capacity * e.margin for e in cw.operations.values()
-                      if e.kind not in ("generator", "distributor"))
+                      if e.town in towns
+                      and e.kind not in ("generator", "distributor"))
         # Country grievance before subsidy decides the subsidy,
         # against the country's own subsidy_threshold policy (was a
         # hardcoded 0.65; default 0.65, so no baseline figure moves).
-        threshold = self.governments["country_valdris"].policies.get(
+        threshold = self.governments[entry.government_id].policies.get(
             "subsidy_threshold", 0.65)
-        self.subsidy_active = self._country_grievance_before_subsidy() > threshold
+        subsidy = self._country_grievance_before_subsidy(
+            entry.country_id) > threshold
+        self.subsidy_active_by_country[entry.country_id] = subsidy
         # Taxes: total deducted from construction capital once,
         # now the sum of the per-level revenues (country rate and
         # each town's fee are policy-driven; at defaults the sum is
         # exactly the old 0.11).
-        rates = self._effective_tax_rates()
+        rates = self._effective_tax_rates(entry.country_id)
         total_tax = margins * rates["country"] \
             + margins * rates["state"] \
             + sum(sum(e.capacity * e.margin for e in cw.operations.values()
                       if e.town in towns
                       and e.kind not in ("generator", "distributor"))
-                  * rates["county"] for towns in COUNTY_TOWNS.values()) \
+                  * rates["county"] for towns in entry.county_towns.values()) \
             + sum(sum(e.capacity * e.margin for e in cw.operations.values()
                       if e.town == town
                       and e.kind not in ("generator", "distributor"))
-                  * rates[f"town_{town}"] for town in TOWN_POPULATION)
+                  * rates[f"town_{town}"] for town in entry.towns)
         cw.capital -= total_tax
         cw.capital_spent_total += total_tax
         # Per-level revenue.
-        self.governments["country_valdris"].add_revenue(margins * rates["country"])
-        self.governments[STATE_ID].add_revenue(margins * rates["state"])
-        for cid, towns in COUNTY_TOWNS.items():
+        self.governments[entry.government_id].add_revenue(
+            margins * rates["country"])
+        self.governments[entry.state_id].add_revenue(margins * rates["state"])
+        for cid, ct_towns in entry.county_towns.items():
             cm = sum(e.capacity * e.margin for e in cw.operations.values()
-                     if e.town in towns and e.kind not in ("generator", "distributor"))
+                     if e.town in ct_towns and e.kind not in ("generator", "distributor"))
             self.governments[cid].add_revenue(cm * rates["county"])
-        for town in TOWN_POPULATION:
+        for town in entry.towns:
             tm = sum(e.capacity * e.margin for e in cw.operations.values()
                      if e.town == town and e.kind not in ("generator", "distributor"))
-            self.governments[f"town_{town.lower()}"].add_revenue(tm * rates[f"town_{town}"])
+            self.governments[entry.town_government_id(town)].add_revenue(
+                tm * rates[f"town_{town}"])
         # Spending (austerity halves spending if treasury negative).
-        country = self.governments["country_valdris"]
-        grid_spend = 100.0 if cw.lines else 0.0
-        country_spend = 200.0 + grid_spend + (400.0 if self.subsidy_active else 0.0)
+        country = self.governments[entry.government_id]
+        # Grid spend: $100 if this country has any power line
+        # (lines are single-country by route_permit refusal).
+        grid_spend = 100.0 if any(
+            getattr(ln, "source_town", None) in towns
+            for ln in cw.lines.values()) else 0.0
+        country_spend = 200.0 + grid_spend + (400.0 if subsidy else 0.0)
         if country.treasury < 0:
             country_spend *= 0.5
         country.add_spending(country_spend)
-        if self.subsidy_active:
+        if subsidy:
             self.gov_events.append(GovEvent(
-                self.day, "country_subsidy", "Government of Valdris",
-                f"country grievance above 0.65: subsidy $400 paid, "
+                self.day, "country_subsidy", country.name,
+                f"country grievance above {threshold}: subsidy $400 paid, "
                 f"town grievance effect -0.10 today"))
-        state = self.governments[STATE_ID]
+        state = self.governments[entry.state_id]
         state_spend = 250.0
         if state.treasury < 0:
             state_spend *= 0.5
-            self.state_service_factor = 0.5
+            self.state_service_factor_by_country[entry.country_id] = 0.5
         else:
-            self.state_service_factor = 1.0
+            self.state_service_factor_by_country[entry.country_id] = 1.0
         state.add_spending(state_spend)
-        for cid in COUNTY_TOWNS:
+        for cid in entry.county_towns:
             gov = self.governments[cid]
             spend = 120.0
             if gov.treasury < 0:
@@ -1866,13 +2137,9 @@ class GovernmentsWorld:
         # Effective factors = base x policy, refreshed every day so
         # a bargained policy change lands in the live factor.
         self._refresh_factors()
-        for town in TOWN_POPULATION:
-            self.governments[f"town_{town.lower()}"].add_spending(30.0)
-        # Trust persistence (D16 state machine). Construction
-        # authorities keep their own +0.02/day reversion; this loop
-        # is government trust only.
-        for gov in self.governments.values():
-            self._advance_government_trust(gov)
+        for town in entry.towns:
+            self.governments[entry.town_government_id(town)].add_spending(30.0)
+
 
     # -- one day --------------------------------------------------------
     def step(self) -> None:
@@ -1928,14 +2195,16 @@ class GovernmentsWorld:
             checks.append(f"{gov.name}: ${gov.start_treasury:,.0f} + "
                           f"${gov.revenue_total:,.0f} - ${gov.spending_total:,.0f} "
                           f"= ${gov.treasury:,.0f}")
-        # Every town exactly one county / state / country.
-        for town, cid in TOWN_COUNTY.items():
-            if town not in COUNTY_TOWNS[cid]:
-                gaps.append(f"{town}: county mapping inconsistent")
-            if town not in self.governments[STATE_ID].towns:
-                gaps.append(f"{town}: not in Central Province")
-            if town not in self.governments["country_valdris"].towns:
-                gaps.append(f"{town}: not in Valdris")
+        # Every town exactly one county / state / country, per
+        # registry entry (Valdris checks read exactly as before).
+        for entry in self._registry().entries.values():
+            for town, cid in entry.town_county.items():
+                if town not in entry.county_towns[cid]:
+                    gaps.append(f"{town}: county mapping inconsistent")
+                if town not in self.governments[entry.state_id].towns:
+                    gaps.append(f"{town}: not in {entry.state_name}")
+                if town not in self.governments[entry.government_id].towns:
+                    gaps.append(f"{town}: not in {entry.name}")
         # No duplicated names across geography + characters + new holders.
         names = [g[2] for g in GEOGRAPHY] + [c[1] for c in CHARACTERS] + \
                 [gov.holder.name for gov in self.governments.values()

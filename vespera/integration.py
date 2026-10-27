@@ -245,10 +245,10 @@ class FundLedger:
 class IntegrationWorld:
     """IndividualisationWorld + unified labour, money, deaths, graduates."""
 
-    def __init__(self, seed: int = 20261024):
+    def __init__(self, seed: int = 20261024, countries=None):
         self.seed = seed
         self.day = 0
-        self.base = IndividualisationWorld(seed=seed)
+        self.base = IndividualisationWorld(seed=seed, countries=countries)
         self.cw = self.base.cw
         self.events: List[str] = []
         self._first_events: set = set()

@@ -355,10 +355,10 @@ class CentralBankWorld:
     """DemographicsWorld + one central bank, deposit insurance,
     lender of last resort, and failure resolution."""
 
-    def __init__(self, seed: int = 20261024):
+    def __init__(self, seed: int = 20261024, countries=None):
         self.seed = seed
         self.day = 0
-        self.base = DemographicsWorld(seed=seed)
+        self.base = DemographicsWorld(seed=seed, countries=countries)
         # Backbone aliases, same pattern as earlier layers.
         self.demo = self.base
         self.exp = self.base.exp
@@ -377,8 +377,21 @@ class CentralBankWorld:
         self.families = self.base.families
         self.cohorts = self.base.cohorts
         self.events: List[str] = []
-        self.cb = CBLedger()
-        self.dif = DepositInsuranceFund()
+        # REGISTRY (phase 2): one central-bank ledger and one
+        # deposit-insurance fund PER COUNTRY. A shared ledger
+        # would pool Aldenmark premiums/reserves with Valdris
+        # ones (a payout to one country's depositors drawing on
+        # the other's premiums). self.cb / self.dif stay as the
+        # Valdris aliases so legacy readers and tests keep
+        # working; Valdris-only worlds have exactly one entry,
+        # so every figure is identical to the old single ledger.
+        from vespera.country_registry import get_registry
+        _reg = get_registry(self.cw)
+        self.cb_by_country = {cid: CBLedger() for cid in _reg.entries}
+        self.dif_by_country = {cid: DepositInsuranceFund()
+                               for cid in _reg.entries}
+        self.cb = self.cb_by_country["valdris"]
+        self.dif = self.dif_by_country["valdris"]
         # Per-bank central bank loan records: bank_id -> amount
         # owed (principal + accrued interest, kept in step with
         # the bank's central_bank_loans field).
@@ -403,28 +416,85 @@ class CentralBankWorld:
         self.policy_history: List = []  # (day, policy, gov_rate, credit, rent_inf)
         self.policy_rate_value: float = POLICY_BASE
         self.gov_borrowing_rate: float = POLICY_BASE + GOV_BORROWING_SPREAD
+        self.policy_rate_by_country: Dict[str, float] = {
+            cid: POLICY_BASE for cid in _reg.entries}
+        self.gov_borrowing_by_country: Dict[str, float] = {
+            cid: POLICY_BASE + GOV_BORROWING_SPREAD
+            for cid in _reg.entries}
+        self.policy_history_by_country: Dict[str, list] = {
+            cid: [] for cid in _reg.entries}
         self._prev_country_treasury: Optional[float] = None
+        self._prev_country_treasury_by_country: Dict[str, Optional[float]] = {
+            cid: None for cid in _reg.entries}
         self._initial_mean_rent: Optional[float] = None
-        self.days_without_bank: Dict[str, int] = {t: 0 for t in TOWNS}
-        self.mortgages_issued_by_town: Dict[str, int] = {t: 0 for t in TOWNS}
+        self._initial_mean_rent_by_country: Dict[str, Optional[float]] = {
+            cid: None for cid in _reg.entries}
+        self.days_without_bank: Dict[str, int] = {
+            t: 0 for t in self.cw.towns}
+        self.mortgages_issued_by_town: Dict[str, int] = {
+            t: 0 for t in self.cw.towns}
         self._known_mortgage_ids: set = set()
         self.cb_loans_total: float = 0.0
         self.cb_interest_total: float = 0.0
         self.premiums_total: float = 0.0
         # Reset the institutions policy hook to baseline at
         # construction, so a previous test/world cannot leak a
-        # rate into this run.
-        set_policy_rate(POLICY_BASE)
+        # rate into this run (every registered country, so a
+        # previous two-country run cannot leak a rate either).
+        for _cid in _reg.entries:
+            set_policy_rate(POLICY_BASE, _cid)
 
     # -- snapshots ------------------------------------------------------
-    def _country_treasury(self) -> float:
+    def _country_registry(self):
+        from vespera.country_registry import get_registry
+        return get_registry(self.cw)
+
+    def _bank_country(self, bank) -> str:
+        """A bank's country from its town; unattributed towns
+        (settlement banks, old fixtures) fall back to Valdris,
+        the legacy single-country behavior."""
+        return (self._country_registry().country_of_town(
+            getattr(bank, "town", "")) or "valdris")
+
+    def _cb_for(self, country_id: str):
+        by = getattr(self, "cb_by_country", None)
+        if by is not None and country_id in by:
+            return by[country_id]
+        return self.cb
+
+    def _dif_for(self, country_id: str):
+        by = getattr(self, "dif_by_country", None)
+        if by is not None and country_id in by:
+            return by[country_id]
+        return self.dif
+
+    def _policy_for(self, country_id: str) -> float:
+        # Legacy-API rule (see governments.town_grievance): for
+        # Valdris the plain attr stays authoritative (direct
+        # assignment, as old tests do, must price loans);
+        # _update_policy writes both, so the live run agrees.
+        if country_id == "valdris":
+            return self.policy_rate_value
+        by = getattr(self, "policy_rate_by_country", None)
+        if by is not None and country_id in by:
+            return by[country_id]
+        return self.policy_rate_value
+
+    def _country_treasury(self, country_id: str = "valdris") -> float:
         govs = getattr(self.gov, "governments", {}) or {}
-        country = govs.get("country_valdris")
+        entry = self._country_registry().entries.get(country_id)
+        gid = entry.government_id if entry is not None else "country_valdris"
+        country = govs.get(gid)
         return float(country.treasury) if country is not None else 0.0
 
-    def _mean_rent(self) -> float:
+    def _mean_rent(self, towns=None) -> float:
+        # towns=None is the legacy all-stocks mean; a town list
+        # scopes the mean to that country's housing stocks.
         stocks = getattr(self.housing, "stocks", {}) or {}
-        rents = [s.rent for s in stocks.values()] if stocks else []
+        if towns is None:
+            rents = [s.rent for s in stocks.values()]
+        else:
+            rents = [stocks[t].rent for t in towns if t in stocks]
         return sum(rents) / len(rents) if rents else 0.0
 
     def _operating_banks(self):
@@ -480,19 +550,24 @@ class CentralBankWorld:
         remaining cash.  Closes the bank's books to zero
         after the payout is computed.
         """
-        fund_before = self.dif.fund
+        # REGISTRY (phase 2): payout, write-off, and recovery all
+        # run on the FAILED bank's own country's fund and ledger.
+        _bcountry = self._bank_country(bank)
+        _dif = self._dif_for(_bcountry)
+        _cb = self._cb_for(_bcountry)
+        fund_before = _dif.fund
         family_sum = sum(a for _i, a in snap.family_deposits)
         aggregate = max(0.0, snap.deposits - family_sum)
-        result = self.dif.payout(snap.family_deposits, aggregate)
+        result = _dif.payout(snap.family_deposits, aggregate)
         paid = result["payout_paid"]
-        self.dif.fund -= paid
-        self.dif.payouts_total += paid
+        _dif.fund -= paid
+        _dif.payouts_total += paid
         # Central bank loan write-off.
         cb_written = float(getattr(bank, "central_bank_loans", 0.0))
         if cb_written > 0:
-            self.cb.loans_outstanding = max(
-                0.0, self.cb.loans_outstanding - cb_written)
-            self.cb.writeoffs += cb_written
+            _cb.loans_outstanding = max(
+                0.0, _cb.loans_outstanding - cb_written)
+            _cb.writeoffs += cb_written
             self.cb_loans.pop(bank.entity_id, None)
         # Mortgage sale to a surviving operating bank, if one
         # can pay: survivor cash falls, loans rise, fund
@@ -503,8 +578,12 @@ class CentralBankWorld:
         held_balance = 0.0
         recovery = 0.0
         mortgages = getattr(self.housing, "mortgages", {}) or {}
+        # Same-country survivors only: a Valdris bank buying an
+        # Aldenmark failed bank's mortgages would move assets
+        # across the border with no trade mechanism.
         survivors = [b for b in self._operating_banks()
-                     if b.entity_id != bank.entity_id]
+                     if b.entity_id != bank.entity_id
+                     and self._bank_country(b) == _bcountry]
         survivors.sort(key=lambda b: -float(b.cash))
         for mort in list(mortgages.values()):
             if mort.bank_id != bank.entity_id or mort.status != "active":
@@ -514,8 +593,8 @@ class CentralBankWorld:
                 if float(survivor.cash) >= float(mort.balance) > 0:
                     survivor.cash -= float(mort.balance)
                     survivor.loans_outstanding += float(mort.balance)
-                    self.dif.fund += float(mort.balance)
-                    self.dif.recoveries_total += float(mort.balance)
+                    _dif.fund += float(mort.balance)
+                    _dif.recoveries_total += float(mort.balance)
                     recovery += float(mort.balance)
                     mort.bank_id = survivor.entity_id
                     transferred += 1
@@ -542,7 +621,7 @@ class CentralBankWorld:
             insured_total=result["insured_total"],
             uninsured_total=result["uninsured_total"],
             payout_paid=paid, payout_shortfall=result["payout_shortfall"],
-            fund_before=fund_before, fund_after=self.dif.fund,
+            fund_before=fund_before, fund_after=_dif.fund,
             loans_written_off=snap.loans_outstanding,
             cb_loan_written_off=cb_written,
             mortgages_transferred=transferred,
@@ -599,35 +678,41 @@ class CentralBankWorld:
     # -- premiums, lender of last resort ---------------------------------
     def _collect_premiums(self) -> None:
         for bank in self._operating_banks():
-            due = self.dif.premium_due(float(bank.deposits))
+            _dif = self._dif_for(self._bank_country(bank))
+            due = _dif.premium_due(float(bank.deposits))
             if due <= 0:
                 continue
             paid = min(due, max(0.0, float(bank.cash)))
             if paid <= 0:
-                self.dif.premium_shortfall_total += due
+                _dif.premium_shortfall_total += due
                 continue
             bank.cash -= paid
             bank.equity -= paid
-            self.dif.fund += paid
-            self.dif.premiums_total += paid
+            _dif.fund += paid
+            _dif.premiums_total += paid
             self.premiums_total += paid
             if paid < due:
-                self.dif.premium_shortfall_total += (due - paid)
+                _dif.premium_shortfall_total += (due - paid)
 
     def _process_cb_loans(self) -> None:
         """Accrue interest, repay, and lend (see docstring)."""
         for bank in self._operating_banks():
+            # REGISTRY (phase 2): interest and lending run on the
+            # bank's own country's ledger at its own policy rate.
+            _bcountry = self._bank_country(bank)
+            _cb = self._cb_for(_bcountry)
+            _rate = self._policy_for(_bcountry)
             # Accrue interest on the outstanding balance.
             owed = self.cb_loans.get(bank.entity_id, 0.0)
             if owed > 0:
-                interest = owed * self.policy_rate_value / 360.0
+                interest = owed * _rate / 360.0
                 if interest > 0:
                     bank.central_bank_loans = float(
                         getattr(bank, "central_bank_loans", 0.0)) + interest
                     bank.equity -= interest
                     self.cb_loans[bank.entity_id] = owed + interest
-                    self.cb.loans_outstanding += interest
-                    self.cb.interest_accrued += interest
+                    _cb.loans_outstanding += interest
+                    _cb.interest_accrued += interest
                     self.cb_interest_total += interest
             # Repay if cash is comfortably above the floor.
             owed = self.cb_loans.get(bank.entity_id, 0.0)
@@ -639,9 +724,9 @@ class CentralBankWorld:
                         0.0, float(getattr(bank, "central_bank_loans", 0.0))
                         - repay)
                     self.cb_loans[bank.entity_id] = owed - repay
-                    self.cb.loans_outstanding = max(
-                        0.0, self.cb.loans_outstanding - repay)
-                    self.cb.reserves += repay
+                    _cb.loans_outstanding = max(
+                        0.0, _cb.loans_outstanding - repay)
+                    _cb.reserves += repay
                     if self.cb_loans[bank.entity_id] <= 1e-9:
                         self.cb_loans.pop(bank.entity_id, None)
             # Lend to a distressed bank.
@@ -656,56 +741,89 @@ class CentralBankWorld:
                 outstanding = self.cb_loans.get(bank.entity_id, 0.0)
                 room = CB_LOAN_MAX_OUTSTANDING - outstanding
                 need = max(0.0, CB_LOAN_CASH_TARGET - float(bank.cash))
-                amount = min(room, need, self.cb.reserves)
+                amount = min(room, need, _cb.reserves)
                 if amount > 0:
                     bank.cash += amount
                     bank.central_bank_loans = float(
                         getattr(bank, "central_bank_loans", 0.0)) + amount
                     self.cb_loans[bank.entity_id] = outstanding + amount
-                    self.cb.loans_outstanding += amount
-                    self.cb.reserves -= amount
+                    _cb.loans_outstanding += amount
+                    _cb.reserves -= amount
                     self.cb_loans_total += amount
                     self.events.append(
                         f"Day {self.day}: LENDER OF LAST RESORT: "
                         f"central bank lends ${amount:,.2f} to "
                         f"{bank.name} in {bank.town} at policy "
-                        f"{self.policy_rate_value:.2%} (cash was "
+                        f"{_rate:.2%} (cash was "
                         f"${float(bank.cash) - amount:,.2f}, equity "
                         f"${float(bank.equity):,.2f}, deposits "
                         f"${float(bank.deposits):,.2f})")
 
     def _update_policy(self) -> None:
-        banks = self._operating_banks()
-        total_loans = sum(float(b.loans_outstanding) for b in banks)
-        total_deposits = sum(float(b.deposits) for b in banks)
-        credit_ratio = (total_loans / total_deposits
-                        if total_deposits > 0 else 0.0)
-        mean_rent = self._mean_rent()
-        if self._initial_mean_rent is None:
-            self._initial_mean_rent = mean_rent
-        rent_inflation = 0.0
-        if self._initial_mean_rent:
-            rent_inflation = mean_rent / self._initial_mean_rent - 1.0
-        distressed = sum(1 for b in banks
-                         if is_distressed(float(b.cash), float(b.equity),
-                                          float(b.deposits)))
-        treasury = self._country_treasury()
-        deficit_proxy = 0.0
-        if self._prev_country_treasury is not None:
-            deficit_proxy = max(0.0, self._prev_country_treasury - treasury) / 1000.0
-        self._prev_country_treasury = treasury
-        policy = policy_rate(credit_ratio, rent_inflation, distressed,
-                             deficit_proxy)
-        self.policy_rate_value = policy
-        self.gov_borrowing_rate = policy + GOV_BORROWING_SPREAD
-        set_policy_rate(policy)
-        self.policy_history.append(
-            (self.day, policy, self.gov_borrowing_rate, credit_ratio,
-             rent_inflation))
+        # Pre-registry checkpoints lack the per-country dicts;
+        # rebuild them from the legacy single-value attrs.
+        if not hasattr(self, "_initial_mean_rent_by_country"):
+            self._initial_mean_rent_by_country = {
+                "valdris": self._initial_mean_rent}
+            self._prev_country_treasury_by_country = {
+                "valdris": self._prev_country_treasury}
+            self.policy_rate_by_country = {
+                "valdris": self.policy_rate_value}
+            self.gov_borrowing_by_country = {
+                "valdris": self.gov_borrowing_rate}
+            self.policy_history_by_country = {
+                "valdris": list(self.policy_history)}
+        # REGISTRY (phase 2): one policy per country, from that
+        # country's banks, rents, distress, and treasury only.
+        # The old global computation is exactly the Valdris entry's
+        # computation (same banks, same rents, same treasury).
+        reg = self._country_registry()
+        for entry in reg.entries.values():
+            cid = entry.country_id
+            banks = [b for b in self._operating_banks()
+                     if self._bank_country(b) == cid]
+            total_loans = sum(float(b.loans_outstanding) for b in banks)
+            total_deposits = sum(float(b.deposits) for b in banks)
+            credit_ratio = (total_loans / total_deposits
+                            if total_deposits > 0 else 0.0)
+            mean_rent = self._mean_rent(entry.towns)
+            init = self._initial_mean_rent_by_country.get(cid)
+            if init is None:
+                self._initial_mean_rent_by_country[cid] = mean_rent
+                init = mean_rent
+            rent_inflation = 0.0
+            if init:
+                rent_inflation = mean_rent / init - 1.0
+            distressed = sum(1 for b in banks
+                             if is_distressed(float(b.cash), float(b.equity),
+                                              float(b.deposits)))
+            treasury = self._country_treasury(cid)
+            deficit_proxy = 0.0
+            prev = self._prev_country_treasury_by_country.get(cid)
+            if prev is not None:
+                deficit_proxy = max(0.0, prev - treasury) / 1000.0
+            self._prev_country_treasury_by_country[cid] = treasury
+            policy = policy_rate(credit_ratio, rent_inflation, distressed,
+                                 deficit_proxy)
+            self.policy_rate_by_country[cid] = policy
+            self.gov_borrowing_by_country[cid] = policy + GOV_BORROWING_SPREAD
+            set_policy_rate(policy, cid)
+            self.policy_history_by_country[cid].append(
+                (self.day, policy, self.gov_borrowing_by_country[cid],
+                 credit_ratio, rent_inflation))
+            if cid == "valdris":
+                # Legacy single-value attrs + history shape.
+                self._initial_mean_rent = init
+                self._prev_country_treasury = treasury
+                self.policy_rate_value = policy
+                self.gov_borrowing_rate = policy + GOV_BORROWING_SPREAD
+                self.policy_history.append(
+                    (self.day, policy, self.gov_borrowing_rate, credit_ratio,
+                     rent_inflation))
 
     def _track_town_credit(self) -> None:
         operating_towns = {b.town for b in self._operating_banks()}
-        for town in TOWNS:
+        for town in self.cw.towns:
             if town in operating_towns:
                 self.days_without_bank[town] = 0
             else:
@@ -800,19 +918,51 @@ class CentralBankWorld:
                 f"${self.dif.premiums_total:,.2f} - payouts "
                 f"${self.dif.payouts_total:,.2f} + recoveries "
                 f"${self.dif.recoveries_total:,.2f}")
-        # Central bank loans on banks must match the ledger total.
-        bank_cb_total = sum(float(getattr(b, "central_bank_loans", 0.0))
-                            for b in self.inst.institutions
-                            if b.kind == "bank" and b.status == "operating")
-        if abs(bank_cb_total - self.cb.loans_outstanding) > 1.0:
-            gaps.append(
-                f"central bank loans on banks ${bank_cb_total:,.2f} != "
-                f"ledger ${self.cb.loans_outstanding:,.2f}")
-        else:
-            checks.append(
-                f"central bank loans on operating banks "
-                f"${bank_cb_total:,.2f} = ledger "
-                f"${self.cb.loans_outstanding:,.2f}")
+        # REGISTRY (phase 2): the same two reconciliations for
+        # every non-Valdris country's ledger and fund (Valdris
+        # rows above keep their legacy text).
+        for _cid, _cb in getattr(self, "cb_by_country", {}).items():
+            if _cid == "valdris":
+                continue
+            if not _cb.balance_reconciles():
+                gaps.append(
+                    f"central bank ({_cid}) ledger does not reconcile")
+            else:
+                checks.append(f"central bank ({_cid}) reconciles")
+        for _cid, _df in getattr(self, "dif_by_country", {}).items():
+            if _cid == "valdris":
+                continue
+            if not _df.balance_reconciles():
+                gaps.append(
+                    f"deposit insurance fund ({_cid}) does not reconcile")
+            else:
+                checks.append(f"deposit insurance fund ({_cid}) reconciles")
+        # Central bank loans on banks must match the ledger total,
+        # PER COUNTRY (the old global sum would count Aldenmark
+        # banks' loans against the Valdris ledger).
+        for _cid in self._country_registry().entries:
+            _cb = self._cb_for(_cid)
+            bank_cb_total = sum(float(getattr(b, "central_bank_loans", 0.0))
+                                for b in self.inst.institutions
+                                if b.kind == "bank" and b.status == "operating"
+                                and self._bank_country(b) == _cid)
+            if abs(bank_cb_total - _cb.loans_outstanding) > 1.0:
+                gaps.append(
+                    f"central bank loans on banks ${bank_cb_total:,.2f} != "
+                    f"ledger ${self.cb.loans_outstanding:,.2f}"
+                    if _cid == "valdris" else
+                    f"central bank loans ({_cid}) on banks "
+                    f"${bank_cb_total:,.2f} != ledger "
+                    f"${_cb.loans_outstanding:,.2f}")
+            else:
+                checks.append(
+                    f"central bank loans on operating banks "
+                    f"${bank_cb_total:,.2f} = ledger "
+                    f"${self.cb.loans_outstanding:,.2f}"
+                    if _cid == "valdris" else
+                    f"central bank loans ({_cid}) on operating banks "
+                    f"${bank_cb_total:,.2f} = ledger "
+                    f"${_cb.loans_outstanding:,.2f}")
         for res in self.resolutions:
             checks.append(
                 f"resolution day {res.day}: {res.bank_name} in "

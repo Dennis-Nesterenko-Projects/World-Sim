@@ -296,10 +296,10 @@ class Road:
 class VehiclesWorld:
     """SecurityForcesWorld + an individually tracked vehicle system."""
 
-    def __init__(self, seed: int = 20261024):
+    def __init__(self, seed: int = 20261024, countries=None):
         self.seed = seed
         self.day = 0
-        self.base = SecurityForcesWorld(seed=seed)
+        self.base = SecurityForcesWorld(seed=seed, countries=countries)
         self.sf = self.base
         self.cw = self.base.cw
         self.exp = self.base.exp
@@ -412,6 +412,18 @@ class VehiclesWorld:
             for link in getattr(settlement, "links", []) or []:
                 if {link.origin, settlement.name} == {a, b}:
                     return float(link.distance_km)
+        # REGISTRY (phase 2): a registry route beats the generated
+        # fallback, so the vehicle road and the leg freight agree
+        # on the same km for registry towns. Valdris pairs never
+        # reach here (ROUTE_DISTANCE hits first).
+        try:
+            from vespera.country_registry import get_registry
+            reg = get_registry(self.cw)
+            leg = reg.routes.get((a, b)) or reg.routes.get((b, a))
+            if leg is not None:
+                return float(leg.km)
+        except Exception:
+            pass
         # Deterministic generated link, documented, 55-97 km.
         return 55.0 + (md5_offset(f"road|{a}|{b}") * 42.0)
 

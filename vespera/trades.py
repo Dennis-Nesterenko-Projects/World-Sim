@@ -555,10 +555,10 @@ class TradeEvent:
 class TradesWorld:
     """ServicesWorld plus trade schools, informal skill, class, culture."""
 
-    def __init__(self, seed: int = 20261024):
+    def __init__(self, seed: int = 20261024, countries=None):
         self.seed = seed
         self.day = 0
-        self.svc = ServicesWorld(seed=seed)
+        self.svc = ServicesWorld(seed=seed, countries=countries)
         self.rng = random.Random(seed + 5)
         self.schools: List[TradeSchool] = []
         self.protos: Dict[Tuple[str, str], TradeSchoolProto] = {}

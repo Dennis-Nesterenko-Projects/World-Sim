@@ -298,10 +298,10 @@ class EmergencyWorld:
     """WiringWorld + emergency services (fire / ambulance /
     rescue).  Backbone ledgers are never mutated."""
 
-    def __init__(self, seed: int = 20261024):
+    def __init__(self, seed: int = 20261024, countries=None):
         self.seed = seed
         self.day = 0
-        self.base = WiringWorld(seed=seed)
+        self.base = WiringWorld(seed=seed, countries=countries)
         self.cw = self.base.cw
         self.exp = self.base.exp
         self.trans = self.base.trans

@@ -170,8 +170,9 @@ class BudgetLayer:
         self.household: Dict[str, HouseholdBudget] = {}
         self.company_budgets: Dict[str, CompanyBudget] = {}
         self.gov_budgets: Dict[str, GovernmentBudget] = {}
+        # Registry (phase 2): union towns (Valdris-only: same).
         self.income_factor_by_town: Dict[str, float] = {
-            t: 1.0 for t in TOWNS}
+            t: 1.0 for t in base.cw.towns}
         self.baseline_per_capita: Dict[str, float] = {}
         self.events: List[str] = []
         # Government plans, set from start treasuries.
@@ -211,14 +212,29 @@ class BudgetLayer:
         budget.savings_total += savings
         # Real tax transfer to governments, 5/3/2/1 split.
         if tax > 0:
+            # REGISTRY (phase 2): family tax pays the family's own
+            # country's governments at its own split. The legacy
+            # map below is for towns no entry claims (old behavior,
+            # including the KeyError for unknown towns).
+            from vespera.country_registry import get_registry
             town = family.town
-            county = {"Ironbridge": "county_northfield",
-                      "Harrowfield": "county_northfield",
-                      "Lakeside": "county_southport"}[town]
-            targets = [("country_valdris", GOV_SPLIT["country"]),
-                       ("state_central_province", GOV_SPLIT["state"]),
-                       (county, GOV_SPLIT["county"]),
-                       (f"town_{town.lower()}", GOV_SPLIT["town"])]
+            _entry = get_registry(self.base.cw).entry_for_town(town)
+            if _entry is None:
+                county = {"Ironbridge": "county_northfield",
+                          "Harrowfield": "county_northfield",
+                          "Lakeside": "county_southport"}[town]
+                targets = [("country_valdris", GOV_SPLIT["country"]),
+                           ("state_central_province", GOV_SPLIT["state"]),
+                           (county, GOV_SPLIT["county"]),
+                           (f"town_{town.lower()}", GOV_SPLIT["town"])]
+            else:
+                targets = [(_entry.government_id,
+                            _entry.gov_split["country"]),
+                           (_entry.state_id, _entry.gov_split["state"]),
+                           (_entry.town_county[town],
+                            _entry.gov_split["county"]),
+                           (_entry.town_government_id(town),
+                            _entry.gov_split["town"])]
             for gid, share in targets:
                 gov = self.gov.governments.get(gid)
                 if gov is not None:
@@ -242,12 +258,13 @@ class BudgetLayer:
 
     # -- income factor (before the backbone step) ---------------------
     def compute_income_factor(self, families, pop_pools) -> None:
-        for town in TOWNS:
+        # Registry (phase 2): union towns, cw Town populations.
+        for town, _tobj in self.base.cw.towns.items():
             fam_wealth = sum(f.cash + f.deposit for f in families
                              if f.town == town)
             pool_wealth = sum(p.cash for p in pop_pools
                               if p.town == town)
-            per_capita = (fam_wealth + pool_wealth) / TOWN_POPULATION[town]
+            per_capita = (fam_wealth + pool_wealth) / _tobj.population
             if town not in self.baseline_per_capita:
                 self.baseline_per_capita[town] = per_capita
             self.income_factor_by_town[town] = income_factor(

@@ -470,10 +470,10 @@ class Settlement:
 class ExpansionWorld:
     """MediaWorld + in-country settlement expansion."""
 
-    def __init__(self, seed: int = 20261024):
+    def __init__(self, seed: int = 20261024, countries=None):
         self.seed = seed
         self.day = 0
-        self.media = MediaWorld(seed=seed)
+        self.media = MediaWorld(seed=seed, countries=countries)
         self.trans = self.media.trans
         self.prop = self.media.prop
         self.ins = self.media.ins
@@ -507,16 +507,16 @@ class ExpansionWorld:
         self._pop_growth_ready: bool = False
         self._counter = 0
         self._growth_brake_blocked_days: int = 0
-        self._pressure_days: Dict[str, int] = {t: 0 for t in TOWNS}
+        self._pressure_days: Dict[str, int] = {t: 0 for t in self._union_towns()}
         self._candidate: Optional[Settlement] = None
         self._candidate_proto_town: str = ""
         self.total_migrants: float = 0.0
-        self.migrants_by_origin: Dict[str, float] = {t: 0.0 for t in TOWNS}
-        self.origin_vacant_freed: Dict[str, float] = {t: 0.0 for t in TOWNS}
+        self.migrants_by_origin: Dict[str, float] = {t: 0.0 for t in self._union_towns()}
+        self.origin_vacant_freed: Dict[str, float] = {t: 0.0 for t in self._union_towns()}
         # Rank 1 replenishment: day-1 rental ceiling per origin
         # (15% of households), captured before any migration.
         self.rental_cap: Dict[str, float] = {
-            t: self.housing.stocks[t].rental_pop for t in TOWNS}
+            t: self.housing.stocks[t].rental_pop for t in self._union_towns()}
         self.replenished_units_total: float = 0.0
         self.returned_total: float = 0.0
         self.closed_settlements: int = 0
@@ -536,7 +536,7 @@ class ExpansionWorld:
         occupied = stock.total - stock.vacant
         if occupied <= 0:
             return 0.0
-        return TOWN_POPULATION[town] / occupied
+        return self._town_population(town) / occupied
 
     def _unmet(self, town: str) -> float:
         stats = getattr(self.svc, "last_stats", {}) or {}
@@ -564,7 +564,7 @@ class ExpansionWorld:
 
     def _pressured_towns(self) -> List[str]:
         out = []
-        for town in TOWNS:
+        for town in self._union_towns():
             if (self._crowding(town) >= CROWDING_MIN
                     and self._unmet(town) >= UNMET_MIN
                     and self._grievance(town) >= GRIEVANCE_MIN):
@@ -578,13 +578,26 @@ class ExpansionWorld:
     # -- candidate lifecycle --------------------------------------------
     def _start_candidate(self, dominant: str, pressured: List[str],
                          trigger: str = "pressure") -> None:
-        counties = {TOWN_COUNTY[t] for t in pressured}
+        # REGISTRY (phase 2): pressure origins are filtered to
+        # the dominant town's country — a settlement never
+        # mixes origins across countries (no cross-border
+        # migration mechanism exists yet). County/state come
+        # from the registry, not the Valdris literals.
+        from vespera.country_registry import get_registry
+        _reg = get_registry(self.cw)
+        if trigger == "pressure":
+            _dc = _reg.country_of_town(dominant) or "valdris"
+            pressured = [t for t in pressured
+                         if (_reg.country_of_town(t) or "valdris") == _dc]
+        counties = {_reg.town_county(t) for t in pressured}
         if len(counties) == 1:
             county_id = next(iter(counties))
             level, authority_id = "county", county_id
         else:
-            county_id = TOWN_COUNTY[dominant]
-            level, authority_id = "state", STATE_ID
+            county_id = _reg.town_county(dominant)
+            _entry = _reg.entry_for_town(dominant)
+            level, authority_id = "state", (
+                _entry.state_id if _entry is not None else STATE_ID)
         n = len(self.settlements) + 1
         name = f"{self._county_name(county_id)} New Town {n}"
         cand = Settlement(
@@ -609,7 +622,9 @@ class ExpansionWorld:
         at any moment but replenishes as vacant units are
         re-let (see _replenish_rental); it is never replenished
         by invented persons."""
-        return sum(self.housing.stocks[t].rental_pop for t in TOWNS) * PERSONS_PER_UNIT
+        # Reporting total over union towns (migration_settlement
+        # totals only); fuel itself is drawn per origin town.
+        return sum(self.housing.stocks[t].rental_pop for t in self._union_towns()) * PERSONS_PER_UNIT
 
     def _replenish_rental(self) -> float:
         """Re-let a share of vacant origin units as rental units.
@@ -620,7 +635,7 @@ class ExpansionWorld:
         cycles but never grows beyond its initial share.
         Returns units replenished."""
         total = 0.0
-        for town in TOWNS:
+        for town in self._union_towns():
             stock = self.housing.stocks[town]
             headroom = max(0.0, self.rental_cap[town] - stock.rental_pop)
             if headroom <= 0 or stock.vacant <= 0:
@@ -691,7 +706,7 @@ class ExpansionWorld:
                         f"{cand.charter_score:.2f} < {CHARTER_SCORE_MIN:.2f}); "
                         f"pressure counters reset")
                     self._candidate = None
-                    self._pressure_days = {t: 0 for t in TOWNS}
+                    self._pressure_days = {t: 0 for t in self._union_towns()}
         elif cand.status == "building":
             if cand.days_in_stage >= BUILDING_DAYS:
                 if self._open_settlement(cand):
@@ -699,7 +714,7 @@ class ExpansionWorld:
                 # else: held, not cleared — see _step_candidate.
 
     def _initial_migrants(self, cand: Settlement) -> Dict[str, float]:
-        total_pop = sum(TOWN_POPULATION[t] for t in cand.origins)
+        total_pop = sum(self._town_population(t) for t in cand.origins)
         shares: Dict[str, float] = {}
         assigned = 0.0
         for town in cand.origins:
@@ -783,9 +798,9 @@ class ExpansionWorld:
         self.settlements.append(cand)
         if not self._rent_at_first_operating:
             self._rent_at_first_operating = {
-                t: self.housing.stocks[t].rent for t in TOWNS}
+                t: self.housing.stocks[t].rent for t in self._union_towns()}
             self._crowding_at_first_operating = {
-                t: self._crowding(t) for t in TOWNS}
+                t: self._crowding(t) for t in self._union_towns()}
         self.events.append(
             f"day {self.day}: SETTLEMENT OPERATING: {cand.name} in "
             f"{cand.county_name} (trigger {cand.trigger}, origins {list(cand.origins)}, "
@@ -794,7 +809,7 @@ class ExpansionWorld:
             f"units, gov treasury ${cand.gov_treasury:,.2f})")
         # Pressure counters reset so a second settlement needs a
         # fresh pressure run after this one charters.
-        self._pressure_days = {t: 0 for t in TOWNS}
+        self._pressure_days = {t: 0 for t in self._union_towns()}
         return True
 
     # -- operating settlements -------------------------------------------
@@ -996,8 +1011,48 @@ class ExpansionWorld:
             return s.population * PRINT_PENETRATION
         return 0.0
 
+    def _union_towns(self):
+        # REGISTRY (phase 2): backbone towns in registry order
+        # (Valdris-only: the services TOWNS literal, same order).
+        try:
+            return list(self.cw.towns)
+        except Exception:
+            return list(TOWNS)
+
+    def _reg_entries(self):
+        # Registry entries in order (Valdris-only: [valdris]).
+        from vespera.country_registry import get_registry
+        try:
+            return get_registry(self.cw).entries_in_order()
+        except Exception:
+            return []
+
+    def _town_population(self, town: str) -> float:
+        try:
+            return float(self.cw.towns[town].population)
+        except Exception:
+            return float(TOWN_POPULATION[town])
+
+    def _settlement_country(self, settlement) -> str:
+        # Country of a settlement = country of its first origin
+        # town (origins are same-country by the formation
+        # guards in step()/_start_candidate); fallback to its
+        # county's entry, else Valdris for legacy objects.
+        from vespera.country_registry import get_registry
+        reg = get_registry(self.cw)
+        for origin in (getattr(settlement, "origins", []) or []):
+            c = reg.country_of_town(origin)
+            if c is not None:
+                return c
+        entry = reg.entry_for_county(
+            getattr(settlement, "county_id", ""))
+        return entry.country_id if entry is not None else "valdris"
+
     def remaining_population(self, town: str) -> float:
-        return TOWN_POPULATION[town] - self.migrants_by_origin.get(town, 0.0)
+        # REGISTRY (phase 2): day-1 population from the cw Town
+        # (Aldenmark towns have no services TOWN_POPULATION
+        # entry — the old lookup KeyErrored on them).
+        return self._town_population(town) - self.migrants_by_origin.get(town, 0.0)
 
     def crowding_remaining(self, town: str) -> float:
         stock = self.housing.stocks[town]
@@ -1011,13 +1066,24 @@ class ExpansionWorld:
         self.day = self.media.day + 1
         self.media.step()
         self.day = self.media.day
+        # REGISTRY (phase 2): settlement -> country map on the
+        # shared cw, so inner layers (exchange buyer
+        # attribution) can place settlement-town buyers without
+        # guessing. Settlements never change country, so a
+        # one-day lag for a brand-new settlement is harmless.
+        try:
+            self.cw.settlement_country = {
+                s.name: self._settlement_country(s)
+                for s in self.settlements}
+        except Exception:
+            pass
         # Rank 1: re-let vacant origin units before any
         # migration today, so today's fuel includes today's
         # replenishment.
         self._replenish_step()
         # Pressure tracking (all towns, every day).
         pressured = self._pressured_towns()
-        for town in TOWNS:
+        for town in self._union_towns():
             if town in pressured:
                 self._pressure_days[town] += 1
             else:
@@ -1034,7 +1100,7 @@ class ExpansionWorld:
         # where pressure cannot start a candidate at all).
         if self._candidate is None:
             if len(self.settlements) < self.max_settlements_limit:
-                ready = [t for t in TOWNS if self._pressure_days[t] >= PRESSURE_DAYS]
+                ready = [t for t in self._union_towns() if self._pressure_days[t] >= PRESSURE_DAYS]
                 growth = (self._pop_growth_ready
                           and self.expansion_mode in ("population_growth", "both"))
                 if self.expansion_mode == "pressure":
@@ -1058,6 +1124,15 @@ class ExpansionWorld:
                         # dominant origin is the largest town,
                         # and the charter therefore routes to
                         # the state (origins span counties).
+                        # REGISTRY LIMITATION (phase 2): the
+                        # growth flag is world-global
+                        # (towns_capital reads global
+                        # demographics totals), so growth
+                        # settlements still form in Valdris
+                        # only. Per-country growth flags and
+                        # per-country growth settlements are
+                        # future work; Aldenmark growth
+                        # settlements are evidenced zero.
                         origins = list(TOWNS)
                         dominant = max(origins, key=lambda t: TOWN_POPULATION[t])
                         self._start_candidate(dominant, origins, "population_growth")
@@ -1092,7 +1167,7 @@ class ExpansionWorld:
         for town, amt in shares.items():
             back = min(amt, self.migrants_by_origin.get(town, 0.0))
             self.migrants_by_origin[town] -= back
-        s.migrants_by_origin = {t: 0.0 for t in TOWNS}
+        s.migrants_by_origin = {t: 0.0 for t in self._union_towns()}
         s.population = 0.0
         for ent in s.enterprises:
             ent.status = "closed"
@@ -1136,7 +1211,7 @@ class ExpansionWorld:
         host.gov_merged_total += s.gov_treasury
         moved_ents = [e for e in s.enterprises if e.status != "closed"]
         host.enterprises.extend(moved_ents)
-        s.migrants_by_origin = {t: 0.0 for t in TOWNS}
+        s.migrants_by_origin = {t: 0.0 for t in self._union_towns()}
         s.population = 0.0
         s.gov_treasury = 0.0
         for ent in s.enterprises:
@@ -1199,18 +1274,38 @@ class ExpansionWorld:
         checks.extend(base_checks)
         gaps.extend(base_gaps)
         # Population conservation: no created population.
-        total = sum(self.remaining_population(t) for t in TOWNS) + sum(
+        # REGISTRY (phase 2): partitioned per country (a
+        # settlement counts toward its origins' country) plus
+        # the global union check. Valdris-only: the global
+        # check is identical to the old one.
+        from vespera.country_registry import get_registry
+        _reg = get_registry(self.cw)
+        for _entry in _reg.entries_in_order():
+            _etowns = _entry.towns
+            _eset = [s for s in self.settlements
+                     if self._settlement_country(s) == _entry.country_id]
+            _etotal = (sum(self.remaining_population(t) for t in _etowns)
+                       + sum(s.population for s in _eset))
+            _eday1 = sum(self._town_population(t) for t in _etowns)
+            if abs(_etotal - _eday1) > 1.0:
+                gaps.append(f"population does not conserve in "
+                            f"{_entry.country_id}: {_etotal:,.2f} != {_eday1:,.2f}")
+            else:
+                checks.append(f"population conserves in "
+                              f"{_entry.country_id}: {_etotal:,.0f} = {_eday1:,.0f}")
+        total = sum(self.remaining_population(t) for t in self._union_towns()) + sum(
             s.population for s in self.settlements)
-        if abs(total - sum(TOWN_POPULATION.values())) > 1.0:
+        _day1 = sum(self._town_population(t) for t in self._union_towns())
+        if abs(total - _day1) > 1.0:
             gaps.append(f"population does not conserve: {total:,.2f} != "
-                        f"{sum(TOWN_POPULATION.values()):,.2f}")
+                        f"{_day1:,.2f}")
         else:
             checks.append(f"population conserves: remaining "
-                          f"{sum(self.remaining_population(t) for t in TOWNS):,.0f} + "
+                          f"{sum(self.remaining_population(t) for t in self._union_towns()):,.0f} + "
                           f"settlements {sum(s.population for s in self.settlements):,.0f} = "
                           f"{total:,.0f}")
         # Origin housing stocks still sum to total.
-        for town in TOWNS:
+        for town in self._union_towns():
             stock = self.housing.stocks[town]
             err = stock.check()
             if err:

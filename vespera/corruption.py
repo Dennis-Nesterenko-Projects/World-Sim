@@ -243,10 +243,10 @@ class CorruptionWorld:
     """ExpansionWorld + corruption: payments, decisions,
     detection, and consequences, all reconciled."""
 
-    def __init__(self, seed: int = 20261024):
+    def __init__(self, seed: int = 20261024, countries=None):
         self.seed = seed
         self.day = 0
-        self.exp = ExpansionWorld(seed=seed)
+        self.exp = ExpansionWorld(seed=seed, countries=countries)
         self.media = self.exp.media
         self.trans = self.exp.trans
         self.prop = self.exp.prop

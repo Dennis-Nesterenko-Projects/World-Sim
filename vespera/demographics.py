@@ -446,10 +446,10 @@ class TownCohorts:
 class DemographicsWorld:
     """CorruptionWorld + age cohorts."""
 
-    def __init__(self, seed: int = 20261024):
+    def __init__(self, seed: int = 20261024, countries=None):
         self.seed = seed
         self.day = 0
-        self.base = CorruptionWorld(seed=seed)
+        self.base = CorruptionWorld(seed=seed, countries=countries)
         # Backbone aliases, same pattern as earlier layers.
         self.exp = self.base.exp
         self.media = self.base.media
@@ -470,8 +470,9 @@ class DemographicsWorld:
         # Cohort state per backbone town, seeded at day-0
         # remaining population (no migrants yet, so this is
         # the full town population).
+        # REGISTRY (phase 2): union towns (Valdris-only: same).
         self.cohorts: Dict[str, TownCohorts] = {}
-        for town in TOWNS:
+        for town in self.exp._union_towns():
             total = self.exp.remaining_population(town)
             tc = TownCohorts(name=town)
             for cohort in COHORTS:
@@ -499,7 +500,8 @@ class DemographicsWorld:
         # Backbone populations at day 0, so migration is
         # measured as a change, never as a rescale to total.
         self._prev_remaining: Dict[str, float] = {
-            town: self.exp.remaining_population(town) for town in TOWNS}
+            town: self.exp.remaining_population(town)
+            for town in self.exp._union_towns()}
         self._prev_settlement_pop: Dict[str, float] = {}
         self._first_events: set = set()
 
@@ -625,7 +627,7 @@ class DemographicsWorld:
         self.day = self.base.day
         # Migration reconciliation, backbone towns: only the
         # change in backbone remaining population moves.
-        for town in TOWNS:
+        for town in self.exp._union_towns():
             remaining = self.exp.remaining_population(town)
             delta = remaining - self._prev_remaining[town]
             self.cohorts[town].apply_migration_delta(delta)
@@ -662,14 +664,14 @@ class DemographicsWorld:
             origins = list(getattr(settlement, "origins", []) or [])
             origin_shares = None
             if origins:
-                total_pop = sum(TOWN_POPULATION.get(t, 0.0) for t in origins)
+                total_pop = sum(self.exp._town_population(t) for t in origins)
                 if total_pop > 0:
                     origin_shares = {c: 0.0 for c in COHORTS}
                     for origin in origins:
                         oc = self.cohorts.get(origin)
                         if oc is None or oc.total <= 0:
                             continue
-                        w = TOWN_POPULATION.get(origin, 0.0) / total_pop
+                        w = self.exp._town_population(origin) / total_pop
                         for c in COHORTS:
                             origin_shares[c] += w * (oc.counts[c] / oc.total)
             if origin_shares is not None:
@@ -681,14 +683,14 @@ class DemographicsWorld:
             self._prev_settlement_pop[settlement.name] = float(
                 settlement.population)
         # Ageing, deaths, births everywhere.
-        for town in TOWNS:
+        for town in self.exp._union_towns():
             self.cohorts[town].step_day()
         for tc in self.settlement_cohorts.values():
             tc.step_day()
         # Health demand factor for the NEXT backbone day
         # (same lag as the transport visitor factor).
         factors = {}
-        for town in TOWNS:
+        for town in self.exp._union_towns():
             factors[town] = self.cohorts[town].health_factor
         self.svc.demographic_health_factor_by_town = factors
 
@@ -735,7 +737,7 @@ class DemographicsWorld:
         checks.extend(base_checks)
         gaps.extend(base_gaps)
         # Cohort conservation per place.
-        for town in TOWNS:
+        for town in self.exp._union_towns():
             tc = self.cohorts[town]
             expected = (self.exp.remaining_population(town)
                         + tc.births_total - tc.deaths_total)
@@ -778,17 +780,43 @@ class DemographicsWorld:
                 checks.append(
                     f"retired settlement {record['settlement']} "
                     f"cohorts absent from live accounting")
-        # Country conservation.
-        expected_total = sum(TOWN_POPULATION.values()) + self.total_births - self.total_deaths
+        # Country conservation, partitioned per country (a
+        # settlement's cohorts count toward its origins'
+        # country), plus the global union check. Valdris-only:
+        # the global check is identical to the old one.
+        for _entry in self.exp._reg_entries():
+            _etowns = _entry.towns
+            _ecoh = sum(self.cohorts[t].total for t in _etowns)
+            _ebir = sum(self.cohorts[t].births_total for t in _etowns)
+            _edea = sum(self.cohorts[t].deaths_total for t in _etowns)
+            for _name, _tc in self.settlement_cohorts.items():
+                _s = next((s for s in self.exp.settlements
+                           if s.name == _name), None)
+                if _s is not None and self.exp._settlement_country(_s) == _entry.country_id:
+                    _ecoh += _tc.total
+                    _ebir += _tc.births_total
+                    _edea += _tc.deaths_total
+            _eday1 = sum(self.exp._town_population(t) for t in _etowns)
+            _eexp = _eday1 + _ebir - _edea
+            if abs(_ecoh - _eexp) > 1.0:
+                gaps.append(
+                    f"{_entry.country_id} cohorts do not conserve: "
+                    f"{_ecoh:,.2f} != {_eexp:,.2f}")
+            else:
+                checks.append(
+                    f"{_entry.country_id} cohorts conserve: {_ecoh:,.0f} = "
+                    f"{_eday1:,.0f} + births {_ebir:,.1f} "
+                    f"- deaths {_edea:,.1f}")
+        expected_total = sum(self.exp._town_population(t) for t in self.exp._union_towns()) + self.total_births - self.total_deaths
         if abs(self.total_population - expected_total) > 1.0:
             gaps.append(
                 f"country cohorts do not conserve: {self.total_population:,.2f} "
-                f"!= 27,000 + births {self.total_births:,.2f} "
+                f"!= {expected_total - self.total_births + self.total_deaths:,.0f} + births {self.total_births:,.2f} "
                 f"- deaths {self.total_deaths:,.2f}")
         else:
             checks.append(
                 f"country cohorts conserve: {self.total_population:,.0f} = "
-                f"27,000 + births {self.total_births:,.1f} "
+                f"{expected_total - self.total_births + self.total_deaths:,.0f} + births {self.total_births:,.1f} "
                 f"- deaths {self.total_deaths:,.1f}")
         # Cohorts are non-negative and sum to the place total.
         for name, tc in list(self.cohorts.items()) + list(

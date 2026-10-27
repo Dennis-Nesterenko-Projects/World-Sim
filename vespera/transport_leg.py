@@ -100,6 +100,7 @@ from typing import Dict, List, Optional, Tuple
 
 from vespera.market import MarketWorld, REF_PRICE, TOWNS_BACKBONE
 from vespera.transport import ROUTE_DISTANCE
+from vespera.country_registry import get_registry
 
 # ---------------------------------------------------------------- constants
 # Design s7 open decisions, adopted as proposed unless noted above.
@@ -268,9 +269,14 @@ class StaffRegister:
         return {"moved_lab": moved_lab, "moved_skilled": moved_sk,
                 "backed_lab": backed_lab, "backed_skilled": backed_sk}
 
-    def validate(self) -> Tuple[List[str], List[str]]:
+    def validate(self, cw=None, country_of=None) -> Tuple[List[str], List[str]]:
         """Converted-holder identity (D-S1): net ledger moves made by
-        this register == sum of ledger_moved entries, per town."""
+        this register == sum of ledger_moved entries, per town.
+        REGISTRY (phase 2): with cw given, the same identity is
+        also checked partitioned per country (a per-town pass
+        implies the per-country sums, so the partition guards
+        country attribution of towns, not arithmetic). Towns no
+        entry claims are reported as unclaimed, not guessed."""
         checks, gaps = [], []
         for town, mv in self.ledger_moves.items():
             tot = self.town_totals(town)
@@ -279,6 +285,65 @@ class StaffRegister:
                 gaps.append(
                     f"staff identity gap in {town}: moves "
                     f"{mv} vs entries {tot}")
+        if cw is not None:
+            from vespera.country_registry import get_registry
+            _reg = get_registry(cw)
+            # country_of (call site) resolves settlement towns
+            # via expansion origins; the registry alone knows
+            # backbone towns only, so settlement staff would
+            # otherwise land in "unclaimed".
+            def _country(_town: str) -> str:
+                _c = _reg.country_of_town(_town)
+                if _c is not None:
+                    return _c
+                if country_of is not None:
+                    _c = country_of(_town)
+                    if _c is not None:
+                        return _c
+                return "unclaimed"
+            _cm: dict = {}
+            _ce: dict = {}
+            for _town, _mv in self.ledger_moves.items():
+                _c = _country(_town)
+                _d = _cm.setdefault(_c, {"lab": 0.0, "skilled": 0.0})
+                _d["lab"] += _mv["lab"]
+                _d["skilled"] += _mv["skilled"]
+            for (_h, _t), _e in self.entries.items():
+                if not _e["ledger_move"]:
+                    continue
+                _c = _country(_t)
+                _d = _ce.setdefault(_c, {"lab": 0.0, "skilled": 0.0})
+                _d["lab"] += _e["lab"]
+                _d["skilled"] += _e["skilled"]
+            for _c in sorted(set(_cm) | set(_ce)):
+                _mv = _cm.get(_c, {"lab": 0.0, "skilled": 0.0})
+                _et = _ce.get(_c, {"lab": 0.0, "skilled": 0.0})
+                if _c == "unclaimed" and (_mv["lab"] or _mv["skilled"]
+                                         or _et["lab"] or _et["skilled"]):
+                    gaps.append(
+                        f"staff entries in unclaimed towns for country "
+                        f"partition: moves {_mv} vs entries {_et}")
+                elif abs(_mv["lab"] - _et["lab"]) > TOL or \
+                        abs(_mv["skilled"] - _et["skilled"]) > TOL:
+                    gaps.append(
+                        f"staff identity gap in country {_c}: moves "
+                        f"{_mv} vs entries {_et}")
+                else:
+                    checks.append(
+                        f"staff register country {_c}: moves == entries "
+                        f"(lab {_mv['lab']:.1f}, skilled {_mv['skilled']:.1f})")
+        if cw is not None:
+            # Entry counts per country, all backing kinds
+            # (informational: backed claims never touch the
+            # identity above, so an Aldenmark staff presence
+            # with no ledger moves still shows here).
+            _cnt: dict = {}
+            for (_h, _t), _e in self.entries.items():
+                _cnt[_country(_t)] = _cnt.get(_country(_t), 0) + 1
+            for _c in sorted(_cnt):
+                checks.append(
+                    f"staff register country {_c}: "
+                    f"{_cnt[_c]} entries total")
         checks.append(
             f"staff register: {len(self.entries)} entries, "
             f"{len(self.unbacked)} un-backed claims listed")
@@ -331,10 +396,10 @@ class Shipment:
 class TransportLegWorld:
     """MarketWorld + cross-town transport leg, backhaul, buffers."""
 
-    def __init__(self, seed: int = 20261024, leg_enabled: bool = True):
+    def __init__(self, seed: int = 20261024, leg_enabled: bool = True, countries=None):
         self.seed = seed
         self.day = 0
-        self.base = MarketWorld(seed=seed)
+        self.base = MarketWorld(seed=seed, countries=countries)
         self.cw = self.base.cw
         self.events: List[str] = []
         self.leg_enabled = leg_enabled
@@ -431,6 +496,19 @@ class TransportLegWorld:
     def _registry(self):
         cw_ = self._find_obj("CompaniesWorld")
         return cw_.registry if cw_ is not None else None
+
+    def _route_km(self, a: str, b: str) -> Optional[float]:
+        """Route km for a leg: the country registry's route table
+        first (covers Aldenmark pairs), then the legacy Valdris
+        ROUTE_DISTANCE view. Cross-country pairs have no route
+        (None) — the border core must supply crossings, this layer
+        must not invent a km for them."""
+        from vespera.country_registry import get_registry
+        reg = get_registry(self.cw)
+        leg = reg.routes.get((a, b)) or reg.routes.get((b, a))
+        if leg is not None:
+            return float(leg.km)
+        return route_distance(a, b)
 
     def _transport_world(self):
         return self._find_obj("TransportWorld")
@@ -596,7 +674,8 @@ class TransportLegWorld:
             "counts": {t: sum(1 for d in veh.drivers.values()
                               if d.town == t and d.status == "available"
                               and d.licensed)
-                       for t in TOWNS_BACKBONE}})
+                       for t in get_registry(self.cw).towns_in_order()
+                       if t in self.cw.towns}})
 
     # -- staff conversion ----------------------------------------------
     def _unbacked(self, holder: str, town: str, claimed_lab: float,
@@ -716,7 +795,8 @@ class TransportLegWorld:
                 town = getattr(gov, "town", None)
                 if town is None:
                     # Government ids carry the town for town govs.
-                    for t in TOWNS_BACKBONE:
+                    from vespera.country_registry import get_registry
+                    for t in get_registry(self.cw).towns_in_order():
                         if gid == f"town_{t.lower()}":
                             town = t
                             break
@@ -767,7 +847,7 @@ class TransportLegWorld:
                 f"Day {self.day}: freight uncharged for {s.shipment_id}: "
                 f"shipper or operator missing.")
             return False
-        dist = route_distance(s.origin, s.dest)
+        dist = self._route_km(s.origin, s.dest)
         if dist is None:
             return False
         travel = max(1, int(vehicle.arrival_day) - int(self.day))
@@ -1049,12 +1129,19 @@ class TransportLegWorld:
             s.buffer_wait_days += 1
             if s.buffer_wait_days <= BUFFER_WAIT_BOUND:
                 continue
-            # Redirect to the nearest backbone town with room.
+            # Redirect to the nearest backbone town with room, in
+            # the SAME country: redirecting a buffer across a
+            # border would move goods between countries with no
+            # customs mechanism (phase-2 refusal by construction).
+            from vespera.country_registry import get_registry
+            _dest_country = get_registry(self.cw).country_of_town(s.dest)
             cands = []
-            for t in TOWNS_BACKBONE:
+            for t in get_registry(self.cw).towns_in_order():
                 if t == s.dest:
                     continue
-                dist = route_distance(s.dest, t)
+                if get_registry(self.cw).country_of_town(t) != _dest_country:
+                    continue
+                dist = self._route_km(s.dest, t)
                 if dist is None:
                     continue
                 if self._inbound_stock(t, s.good) + s.loaded_qty \
@@ -1116,7 +1203,7 @@ class TransportLegWorld:
                 break
         if driver is None:
             return False
-        dist = route_distance(origin, dest)
+        dist = self._route_km(origin, dest)
         if dist is None:
             return False
         road = veh._road(origin, dest)
@@ -1212,7 +1299,7 @@ class TransportLegWorld:
         empty multiplier (the backhaul cover test, D-B1)."""
         from vespera.vehicles import SPECS, FUEL_PRICE
         from vespera.wage_service import published_blended_wage
-        dist = route_distance(origin, dest)
+        dist = self._route_km(origin, dest)
         if dist is None:
             return None
         fuel = dist * SPECS[spec]["fuel"] * FUEL_PRICE
@@ -1408,7 +1495,13 @@ class TransportLegWorld:
         cap = self._fleet_cap()
         if cap <= 0:
             return
-        for dest in TOWNS_BACKBONE:
+        # REGISTRY (phase 2): destinations are the registry towns
+        # in cw.towns; every source below is filtered to the
+        # destination's country (no cross-border shipments before
+        # the border core builds crossings/customs).
+        from vespera.country_registry import get_registry
+        _creg = get_registry(self.cw)
+        for dest in _creg.towns_in_order():
             if dest not in self.cw.towns:
                 continue
             for good in REF_PRICE:
@@ -1434,7 +1527,8 @@ class TransportLegWorld:
                     if buyer is None or seller is None:
                         continue
                     if buyer.town == dest and seller.town != dest \
-                            and seller.town in TOWNS_BACKBONE:
+                            and _creg.country_of_town(seller.town) == \
+                            _creg.country_of_town(dest):
                         origin = seller.town
                         avail = 0.0
                         source = ""
@@ -1476,6 +1570,9 @@ class TransportLegWorld:
                         if d.town == dest or d.status != "operating" \
                                 or d.good != good or d.stock <= 0:
                             continue
+                        if _creg.country_of_town(d.town) != \
+                                _creg.country_of_town(dest):
+                            continue
                         qty = min(d.stock, need, cap)
                         if qty <= 0:
                             continue
@@ -1493,8 +1590,11 @@ class TransportLegWorld:
                 # (c) Spot backlog from the largest-surplus town.
                 best_origin = None
                 best_flow = 0.0
-                for origin in TOWNS_BACKBONE:
+                for origin in _creg.towns_in_order():
                     if origin == dest or origin not in self.cw.towns:
+                        continue
+                    if _creg.country_of_town(origin) != \
+                            _creg.country_of_town(dest):
                         continue
                     flow = self._unsold_remaining(origin, good)
                     if flow > best_flow:
@@ -1614,7 +1714,14 @@ class TransportLegWorld:
                     f"scrapped {scrapped}")
         # Staff identity (converted-holder, D-S1).
         reg = self._register()
-        schecks, sgaps = reg.validate()
+        _exp = self._find_obj("ExpansionWorld")
+        def _country_of(_town: str):
+            if _exp is not None:
+                for _s in _exp.settlements:
+                    if _s.name == _town:
+                        return _exp._settlement_country(_s)
+            return None
+        schecks, sgaps = reg.validate(cw=self.cw, country_of=_country_of)
         checks.extend(schecks)
         gaps.extend(sgaps)
         # Buffer identities, per (town, good).

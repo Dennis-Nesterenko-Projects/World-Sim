@@ -205,10 +205,10 @@ class PopWealthPool:
 class ExchangeWorld:
     """CompaniesWorld plus an emergent stock exchange."""
 
-    def __init__(self, seed: int = 20261024):
+    def __init__(self, seed: int = 20261024, countries=None):
         self.seed = seed
         self.day = 0
-        self.comp = CompaniesWorld(seed=seed)
+        self.comp = CompaniesWorld(seed=seed, countries=countries)
         self.rng = random.Random(seed + 31)
         # Passthroughs.
         self.base = self.comp.base
@@ -220,6 +220,15 @@ class ExchangeWorld:
         self.registry = self.comp.registry
         # Exchange state.
         self.exchange: Optional[Exchange] = None
+        # REGISTRY (phase 2): one exchange per country. The
+        # legacy self.exchange / charter_pending /
+        # charter_app_id / premises_days_remaining attrs mirror
+        # the Valdris entry so old readers and tests keep
+        # working; Valdris-only worlds have exactly one entry.
+        self.exchanges_by_country: Dict[str, Optional[Exchange]] = {}
+        self.charter_pending_by_country: Dict[str, bool] = {}
+        self.charter_app_by_country: Dict[str, Optional[str]] = {}
+        self.premises_by_exchange: Dict[str, int] = {}
         self.proto_trading_days = 0
         self.proto_trades: List[Trade] = []
         self.listings: List[Listing] = []
@@ -260,11 +269,63 @@ class ExchangeWorld:
         self._pop_pool_by_key: Dict[str, PopWealthPool] = {
             f"POP:{pool.town}:{pool.tier}": pool for pool in self.pop_pools}
 
+    def _country_registry(self):
+        from vespera.country_registry import get_registry
+        return get_registry(self.cw)
+
+    def _town_country(self, town) -> Optional[str]:
+        # Town -> country: registry backbone towns first, then
+        # the settlement map published by ExpansionWorld on
+        # cw, then the legacy fallback for town-less region
+        # companies (Meridian *), which predate the registry
+        # and traded as Valdris-economy entities. Anything
+        # else stays unattributed (excluded, never guessed).
+        reg = self._country_registry()
+        c = reg.country_of_town(town) if town else None
+        if c is not None:
+            return c
+        try:
+            c = (getattr(self.cw, "settlement_country", {}) or {}).get(town)
+        except Exception:
+            c = None
+        if c is not None:
+            return c
+        if town == "":
+            return "valdris"
+        return None
+
+    def _listing_country(self, listing) -> str:
+        return self._town_country(listing.town) or "valdris"
+
+    def _exchange_for_country(self, country_id: str):
+        by = getattr(self, "exchanges_by_country", None)
+        if by is not None and country_id in by:
+            return by[country_id]
+        return self.exchange if country_id == "valdris" else None
+
+    def _buyer_country(self, buyer_id: str, obj) -> Optional[str]:
+        """A buyer's country, or None if it cannot be attributed
+        (unattributed buyers are EXCLUDED from a listing's
+        eligible set — refusing beats guessing a country)."""
+        reg = self._country_registry()
+        if buyer_id.startswith("POP:"):
+            parts = buyer_id.split(":")
+            return reg.country_of_town(parts[1]) if len(parts) > 1 else None
+        if buyer_id.startswith("GOV:"):
+            return reg.government_country(buyer_id[4:])
+        town = getattr(obj, "town", None)
+        if town is not None:
+            return self._town_country(town)
+        return None
+
     def _seed_pop_pools(self) -> List[PopWealthPool]:
-        from vespera.services import TOWN_POPULATION
+        # REGISTRY (phase 2): one pool per town per tier for
+        # every registry town (Valdris-only: the same three
+        # towns, same pops, same order as the old literal).
         pools: List[PopWealthPool] = []
         mix = {"low": 0.70, "medium": 0.29, "high": 0.009, "elite": 0.001}
-        for town, pop in TOWN_POPULATION.items():
+        for town, tobj in self.cw.towns.items():
+            pop = tobj.population
             for tier, share in mix.items():
                 cash = pop * 2.0 * share
                 pools.append(PopWealthPool(town=town, tier=tier,
@@ -536,9 +597,15 @@ class ExchangeWorld:
                     remaining -= take
         else:
             entity.cash -= fee
-        if self.exchange is not None and self.exchange.status == "operating":
-            self.exchange.cash += fee
-            self.exchange.fees_total += fee
+        # REGISTRY (phase 2): the listing fee goes to the
+        # listing town's own country's operating exchange, or
+        # to its town government before that exchange operates.
+        _ex = self._exchange_for_country(
+            self._country_registry().country_of_town(entity.town)
+            or "valdris")
+        if _ex is not None and _ex.status == "operating":
+            _ex.cash += fee
+            _ex.fees_total += fee
         else:
             gov = self.gov.governments.get(f"town_{entity.town.lower()}")
             if gov is not None:
@@ -721,10 +788,17 @@ class ExchangeWorld:
             seller_comp = self.registry.companies.get(seller_key)
             if seller_comp is not None:
                 seller_comp.cash += value
-        if self.exchange is not None and self.exchange.status == "operating":
-            self.exchange.cash += fee * 0.5
-            self.exchange.fees_total += fee * 0.5
-            gov = self.gov.governments.get(f"town_{self.exchange.town.lower()}")
+        # REGISTRY (phase 2): the trade fee follows the listing's
+        # country — half to that country's operating exchange
+        # (and half to its town government), or the whole fee
+        # to the listing town government before it operates.
+        # Sending an Aldenmark trade's fee to the Valdris
+        # exchange town government would be cross-country flow.
+        _ex = self._exchange_for_country(self._listing_country(listing))
+        if _ex is not None and _ex.status == "operating":
+            _ex.cash += fee * 0.5
+            _ex.fees_total += fee * 0.5
+            gov = self.gov.governments.get(f"town_{_ex.town.lower()}")
             if gov is not None:
                 gov.add_revenue(fee * 0.5)
         else:
@@ -852,9 +926,19 @@ class ExchangeWorld:
             # then pick by the unchanged rotation formula.
             # Cash is read live at this listing's turn, exactly
             # as the original per-listing rebuild did.
+            # REGISTRY (phase 2): domestic-only matching — a
+            # buyer trades a listing only when the buyer's
+            # country is the listing's country. Holdings stay
+            # domestic by construction (treasury is domestic,
+            # every trade is filtered), so no cross-border
+            # principal ever moves. Valdris-only: every buyer
+            # is Valdris, so eligibility is unchanged.
+            _lc = self._listing_country(listing)
             eligible = []
             for _pos, (bid, _bname, obj, excl) in enumerate(order):
                 if excl is not None and excl == listing.company_id:
+                    continue
+                if self._buyer_country(bid, obj) != _lc:
                     continue
                 if obj.cash > threshold:
                     eligible.append(_pos)
@@ -1060,6 +1144,25 @@ class ExchangeWorld:
                 f"({self._entity_name(listing)} bankrupt/closed)")
 
     def _step_exchange(self) -> None:
+        # Pre-registry checkpoints lack the per-country attrs;
+        # rebuild them from the legacy single-exchange attrs.
+        if not hasattr(self, "exchanges_by_country"):
+            self.exchanges_by_country = {}
+            if self.exchange is not None:
+                self.exchanges_by_country["valdris"] = self.exchange
+        if not hasattr(self, "charter_pending_by_country"):
+            self.charter_pending_by_country = {}
+            if self.charter_pending:
+                self.charter_pending_by_country["valdris"] = True
+        if not hasattr(self, "charter_app_by_country"):
+            self.charter_app_by_country = {}
+            if self.charter_app_id:
+                self.charter_app_by_country["valdris"] = self.charter_app_id
+        if not hasattr(self, "premises_by_exchange"):
+            self.premises_by_exchange = {}
+            if self.exchange is not None:
+                self.premises_by_exchange[self.exchange.entity_id] = \
+                    self.premises_days_remaining
         # Daily profit / court-fine signals for price discovery:
         # compare today's cumulative profit/fines with yesterday's.
         # Phase reuse (Tier A item 9): the old code ran TWO loops
@@ -1142,11 +1245,23 @@ class ExchangeWorld:
         for corp in eligible_corps:
             if corp.entity_id not in listed_ids:
                 self._list_corp(corp, listed_ids=listed_ids)
-        # Formalisation: charter via routed permit.
-        if self.exchange is None and self.proto_trading_days >= 5:
-            town = "Ironbridge"  # largest town; documented choice
+        # Formalisation: charter via routed permit, one exchange
+        # per country, chartered in that country's largest town
+        # (Valdris: Ironbridge, the documented choice; the loop
+        # is registry order, so Valdris charters first and
+        # keeps entity_id exchange_0001).
+        for _entry in self._country_registry().entries.values():
+            _cid = _entry.country_id
+            if self._exchange_for_country(_cid) is not None:
+                continue
+            if self.charter_pending_by_country.get(_cid):
+                continue
+            if self.proto_trading_days < 5:
+                continue
+            town = max(_entry.towns,
+                       key=lambda t: _entry.town_population[t])
             trust = self.cw.authorities[town].trust if town in self.cw.authorities else 0.0
-            if trust >= 0.50 and not self.charter_pending:
+            if trust >= 0.50:
                 # Routed permit through governments machinery.
                 try:
                     # Risk 0.10, not 0.30: an exchange is an office
@@ -1159,49 +1274,82 @@ class ExchangeWorld:
                     app = self.gov._new_routed(
                         "Stock Exchange", [town], "institution",
                         "exchange", "Finance", 0.10, 5, 100.0)
-                    self.charter_app_id = app.entity_id
-                    self.charter_pending = True
+                    self.charter_app_by_country[_cid] = app.entity_id
+                    self.charter_pending_by_country[_cid] = True
+                    if _cid == "valdris":
+                        self.charter_app_id = app.entity_id
+                        self.charter_pending = True
                     self.events.append(
                         f"day {self.day}: exchange charter requested "
                         f"(routed permit {app.entity_id}, town {town})")
                 except Exception as exc:  # routed machinery unavailable
                     self.events.append(
                         f"day {self.day}: exchange charter request failed: {exc}")
-                    self.charter_pending = False
-        if self.charter_pending and self.charter_app_id:
+                    self.charter_pending_by_country[_cid] = False
+                    if _cid == "valdris":
+                        self.charter_pending = False
+        for _cid, _app_id in list(self.charter_app_by_country.items()):
+            if not self.charter_pending_by_country.get(_cid):
+                continue
             app = next((a for a in self.gov.routed_permits
-                        if a.entity_id == self.charter_app_id), None)
-            if app is not None and app.status in ("approved", "approved_with_conditions"):
-                self.exchange = Exchange(
-                    entity_id="exchange_0001", name="Valdris Stock Exchange",
-                    town="Ironbridge", status="building",
+                        if a.entity_id == _app_id), None)
+            if app is None:
+                continue
+            _entry = self._country_registry().entries[_cid]
+            _town = max(_entry.towns,
+                        key=lambda t: _entry.town_population[t])
+            if app.status in ("approved", "approved_with_conditions"):
+                _n = len([e for e in self.exchanges_by_country.values()
+                          if e is not None]) + 1
+                _ex = Exchange(
+                    entity_id=f"exchange_{_n:04d}",
+                    name=f"{_entry.name} Stock Exchange",
+                    town=_town, status="building",
                     charter_day=self.day)
-                self.charter_pending = False
+                self.exchanges_by_country[_cid] = _ex
+                self.premises_by_exchange[_ex.entity_id] = 3
+                self.charter_pending_by_country[_cid] = False
+                if _cid == "valdris":
+                    self.exchange = _ex
+                    self.charter_pending = False
+                    self.premises_days_remaining = 3
                 self.events.append(
                     f"day {self.day}: exchange chartered (score {app.score:.2f}); "
                     f"premises building")
-            elif app is not None and app.status == "denied":
-                self.charter_pending = False
+            elif app.status == "denied":
+                self.charter_pending_by_country[_cid] = False
+                if _cid == "valdris":
+                    self.charter_pending = False
                 self.events.append(
                     f"day {self.day}: exchange charter denied; will retry "
                     f"after proto trading continues")
-        if self.exchange is not None and self.exchange.status == "building":
-            gov = self.gov.governments.get("town_ironbridge")
+        # REGISTRY (phase 2): each building exchange spends from
+        # its own town government and hires in its own town; the
+        # shared materials stock is backbone stock, not country
+        # money. Valdris-only: the single Ironbridge exchange,
+        # same spending, same hiring, same countdown.
+        for _ex in list(self.exchanges_by_country.values()):
+            if _ex is None or _ex.status != "building":
+                continue
+            gov = self.gov.governments.get(f"town_{_ex.town.lower()}")
             if gov is not None:
                 gov.add_spending(100.0)
             for mat, amt in (("lumber", 2.0), ("metal", 1.0),
                              ("housing_material", 2.0)):
                 self.cw.materials_stock[mat] = max(
                     0.0, self.cw.materials_stock.get(mat, 0.0) - amt)
-            self.premises_days_remaining -= 1
-            if self.premises_days_remaining <= 0:
-                lab, sk = self.svc._hire_staff("Ironbridge", 5, 0.80)
-                self.exchange.staff = lab + sk
-                self.exchange.status = "operating" if self.exchange.staff > 0 else "closed"
-                self.exchange.formed_day = self.day
+            _left = self.premises_by_exchange.get(_ex.entity_id, 3) - 1
+            self.premises_by_exchange[_ex.entity_id] = _left
+            if _ex is self.exchange:
+                self.premises_days_remaining = _left
+            if _left <= 0:
+                lab, sk = self.svc._hire_staff(_ex.town, 5, 0.80)
+                _ex.staff = lab + sk
+                _ex.status = "operating" if _ex.staff > 0 else "closed"
+                _ex.formed_day = self.day
                 self.events.append(
                     f"day {self.day}: STOCK EXCHANGE operating in "
-                    f"Ironbridge: staff {self.exchange.staff:.0f}, "
+                    f"{_ex.town}: staff {_ex.staff:.0f}, "
                     f"listings {len(self.operating_listings())}")
         # Trading, dividends, delistings (proto listings trade too,
         # at formula prices, before formalisation -- that IS the
@@ -1255,11 +1403,12 @@ class ExchangeWorld:
                         f"${listing.price * outstanding:,.2f}, trades "
                         f"{listing.trades_total}, dividends "
                         f"${listing.dividends_total:,.2f}")
-        if self.exchange is not None and self.exchange.status == "operating":
-            checks.append(f"exchange operating in {self.exchange.town} "
-                          f"since day {self.exchange.formed_day}, staff "
-                          f"{self.exchange.staff:.0f}, fees "
-                          f"${self.exchange.fees_total:,.2f}")
+        for _ex in self.exchanges_by_country.values():
+            if _ex is not None and _ex.status == "operating":
+                checks.append(f"exchange operating in {_ex.town} "
+                              f"since day {_ex.formed_day}, staff "
+                              f"{_ex.staff:.0f}, fees "
+                              f"${_ex.fees_total:,.2f}")
         for pool in self.pop_pools:
             if pool.cash < -1e-9:
                 gaps.append(f"pop pool {pool.town}/{pool.tier} negative cash")

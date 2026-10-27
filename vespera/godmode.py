@@ -257,10 +257,10 @@ class WeatherState:
 class GodModeWorld:
     """CentralBankWorld + a validated operator intervention API."""
 
-    def __init__(self, seed: int = 20261024):
+    def __init__(self, seed: int = 20261024, countries=None):
         self.seed = seed
         self.day = 0
-        self.base = CentralBankWorld(seed=seed)
+        self.base = CentralBankWorld(seed=seed, countries=countries)
         # Backbone aliases, same pattern as earlier layers.
         self.cb_world = self.base
         self.demo = self.base.demo

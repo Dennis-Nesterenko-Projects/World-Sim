@@ -230,10 +230,10 @@ class Patent:
 class InnovationWorld:
     """ReligionWorld + R&D labs, research projects, patents."""
 
-    def __init__(self, seed: int = 20261024):
+    def __init__(self, seed: int = 20261024, countries=None):
         self.seed = seed
         self.day = 0
-        self.base = ReligionWorld(seed=seed)
+        self.base = ReligionWorld(seed=seed, countries=countries)
         self.cw = self.base.cw
         self.events: List[str] = []
         self.labs: Dict[str, Lab] = {}

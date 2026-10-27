@@ -263,10 +263,10 @@ def _town_name(town_id: str) -> str:
 class FamiliesWorld:
     """ExchangeWorld + communication + budgets + families."""
 
-    def __init__(self, seed: int = 20261024):
+    def __init__(self, seed: int = 20261024, countries=None):
         self.seed = seed
         self.day = 0
-        self.base = ExchangeWorld(seed=seed)
+        self.base = ExchangeWorld(seed=seed, countries=countries)
         self.base.family_accounts = {}  # exchange hook (FAM:)
         self.comp = self.base.comp
         self.cw = self.base.cw
@@ -889,8 +889,23 @@ class FamiliesWorld:
                     if l.status == "listed"]
         if not listings:
             return
+        # REGISTRY (phase 2): a family trades listings from its OWN
+        # country only. The old fallback (any listing when no
+        # same-town listing existed) would let an Aldenmark family
+        # buy Valdris shares — cross-border principal with no
+        # trade mechanism. Valdris-only: same-country is every
+        # listing, so the fallback is unchanged.
+        from vespera.country_registry import get_registry
+        _reg = get_registry(self.base.cw)
+        _fc = _reg.country_of_town(fam.town) or "valdris"
         town_listings = [l for l in listings if l.town == fam.town]
-        candidates = town_listings or listings
+        same_country = [l for l in listings
+                        if (_reg.country_of_town(l.town) or "valdris") == _fc]
+        candidates = town_listings or same_country
+        if not candidates:
+            # No listing in this family's country yet (a young
+            # Aldenmark market): no trade, not a cross-border one.
+            return
         # Prefer a listing with treasury shares to sell, then
         # rotate by family and day so all families do not pile
         # onto the first ticker every day (which would push
@@ -933,12 +948,13 @@ class FamiliesWorld:
             pool = self.base._pop_pool(seller_key)
             if pool is not None:
                 pool.cash += value
-        if self.base.exchange is not None \
-                and self.base.exchange.status == "operating":
-            self.base.exchange.cash += fee * 0.5
-            self.base.exchange.fees_total += fee * 0.5
+        _fex = self.base._exchange_for_country(_fc)
+        if _fex is not None \
+                and _fex.status == "operating":
+            _fex.cash += fee * 0.5
+            _fex.fees_total += fee * 0.5
             gov = self.gov.governments.get(
-                f"town_{self.base.exchange.town.lower()}")
+                f"town_{_fex.town.lower()}")
             if gov is not None:
                 gov.add_revenue(fee * 0.5)
         else:

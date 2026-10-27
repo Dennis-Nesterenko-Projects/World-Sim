@@ -340,10 +340,10 @@ class RemovedRole:
 class CourtsWorld:
     """TradesWorld plus emergent courts, disputes, and crime."""
 
-    def __init__(self, seed: int = 20261024):
+    def __init__(self, seed: int = 20261024, countries=None):
         self.seed = seed
         self.day = 0
-        self.trades = TradesWorld(seed=seed)
+        self.trades = TradesWorld(seed=seed, countries=countries)
         self.rng = random.Random(seed + 11)
         self.courts: List[Court] = []
         self.protos: Dict[Tuple[str, str], CourtProto] = {}
