@@ -840,7 +840,7 @@ class CompaniesWorld:
             gov = self.gov.governments.get(ids[level])
             if gov is not None:
                 gov.add_revenue(-amount * pct)
-        self.cw.capital += amount
+        self.cw.add_capital(town, amount)
 
     def _tier_counts(self, town: str) -> Dict[str, float]:
         """Class-tier counts for a town, from the trades layer."""
@@ -970,7 +970,7 @@ class CompaniesWorld:
             if amt <= 0:
                 continue
             comp.cash -= amt
-            self.cw.capital += amt
+            self.cw.add_capital(comp.town, amt)
             self.investment_transfers_total += amt
             self.events.append(
                 f"day {self.day}: {comp.name} reinvested ${amt:,.2f} "
@@ -1174,7 +1174,7 @@ class CompaniesWorld:
                 # double-counted (it keeps the margin AND the
                 # company receives it) and balloons -- an early
                 # version of this layer did exactly that.
-                self.cw.capital -= margin
+                self.cw.add_capital(op.town, -margin)
                 if op.kind == "mine" and margin < 0:
                     # Mines are cost centres by backbone design
                     # (construction.py: "their value is in enabling
@@ -1189,8 +1189,8 @@ class CompaniesWorld:
                     # mine bankrupts in days and the material chain
                     # collapses -- which is exactly what an early
                     # version of this layer did.
-                    subsidy = min(-margin, max(0.0, self.cw.capital))
-                    self.cw.capital -= subsidy
+                    subsidy = min(-margin, max(0.0, self.cw.capital_of(op.town)))
+                    self.cw.add_capital(op.town, -subsidy)
                     self.mine_subsidies_total += subsidy
                     comp.cash += margin + subsidy
                     comp.revenue_total += max(0.0, margin + subsidy)
@@ -1464,8 +1464,8 @@ class CompaniesWorld:
                         gov.add_spending(200.0 / 3.0)
                     for mat, amt in (("lumber", 2.0), ("metal", 1.0),
                                      ("housing_material", 2.0)):
-                        self.cw.materials_stock[mat] = max(
-                            0.0, self.cw.materials_stock.get(mat, 0.0) - amt)
+                        self.cw.materials_of(town)[mat] = max(
+                            0.0, self.cw.materials_of(town).get(mat, 0.0) - amt)
                     util.premises_days_remaining -= 1
                     if util.premises_days_remaining <= 0:
                         comp = self.registry.companies[util.company_id]
@@ -1724,12 +1724,12 @@ class CompaniesWorld:
         for hauler in list(self.waste_haulers):
             comp = self.registry.companies[hauler.company_id]
             if hauler.status == "building":
-                if self.cw.capital >= 50.0:
-                    self.cw.capital -= 50.0
+                if self.cw.capital_of(hauler.town) >= 50.0:
+                    self.cw.add_capital(hauler.town, -50.0)
                     self.investment_transfers_total += 50.0
                 for mat, amt in (("lumber", 2.0 / 3.0), ("metal", 2.0 / 3.0)):
-                    self.cw.materials_stock[mat] = max(
-                        0.0, self.cw.materials_stock.get(mat, 0.0) - amt)
+                    self.cw.materials_of(hauler.town)[mat] = max(
+                        0.0, self.cw.materials_of(hauler.town).get(mat, 0.0) - amt)
                 hauler.premises_days_remaining -= 1
                 if hauler.premises_days_remaining <= 0:
                     lab, sk = self.svc._hire_staff(hauler.town, 3, 0.20)
@@ -1777,8 +1777,8 @@ class CompaniesWorld:
                 # capital is short, the remainder is unpaid, never
                 # created.
                 fee = take * 2.0
-                paid_fee = min(fee, max(0.0, self.cw.capital))
-                self.cw.capital -= paid_fee
+                paid_fee = min(fee, max(0.0, self.cw.capital_of(hauler.town)))
+                self.cw.add_capital(hauler.town, -paid_fee)
                 comp.cash += paid_fee
                 fees_received += paid_fee
             # Town-level streams, in priority order.  Payer for
@@ -1806,8 +1806,8 @@ class CompaniesWorld:
                 self.town_disposal[hauler.town] += take
                 fee = take * 2.0
                 if payer == "capital":
-                    paid_fee = min(fee, max(0.0, self.cw.capital))
-                    self.cw.capital -= paid_fee
+                    paid_fee = min(fee, max(0.0, self.cw.capital_of(hauler.town)))
+                    self.cw.add_capital(hauler.town, -paid_fee)
                     comp.cash += paid_fee
                     fees_received += paid_fee
                 else:

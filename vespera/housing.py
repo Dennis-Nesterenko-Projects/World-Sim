@@ -801,21 +801,22 @@ class HousingWorld:
         # Capital gate only (materials are priced into the cost
         # and recorded in the housing ledger, not drawn from the
         # shared enterprise materials stock — see module
-        # docstring for the bisect that forced this).
+        # docstring for the bisect that forced this). S0: the
+        # build debits the build town's country's capital pool.
         mat_cost = {"lumber": 7.0, "metal": 8.0, "housing_material": 16.0,
                     "tools": 25.0}
         cost = sum(BUILD_MATERIALS[m] * mat_cost[m] for m in BUILD_MATERIALS) \
             + BUILD_LABOUR_COST
-        if self.cw.capital < cost:
+        build_country = self.cw._country_of_town(town)
+        if self.cw.pool_capital(build_country) < cost:
             self.events.append(
                 f"day {self.day}: housing build in {town} stalled: "
                 f"investment capital short (need ${cost:,.2f}, have "
-                f"${self.cw.capital:,.2f})")
+                f"${self.cw.pool_capital(build_country):,.2f})")
             return
         for mat, need in BUILD_MATERIALS.items():
             self.materials_consumed[mat] = self.materials_consumed.get(mat, 0.0) + need
-        self.cw.capital -= cost
-        self.cw.capital_spent_total += cost
+        self.cw.charge_capital(build_country, cost)
         proj = BuildProject(
             entity_id=self._next_id("housing_project"), town=town,
             cost=cost, started_day=self.day)

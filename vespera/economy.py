@@ -511,10 +511,25 @@ class EconomyWorld:
         self.index_history.append((self.day, round(index, 4)))
 
     # -- government borrowing -------------------------------------------
-    def _gov_borrow_rate(self) -> float:
+    def _gov_borrow_rate(self, gov_id=None) -> float:
+        """Borrowing rate for one government (border core R2).
+
+        Per-country: the rate is the borrowing rate of the
+        government's own country (policy + spread, written per
+        country by the central bank). The legacy scalar is the
+        Valdris fallback only — applying it to Aldenmark's
+        governments priced their borrowing at Valdris's rate.
+        With no gov_id, or no per-country rate, the legacy
+        scalar is returned (the Valdris-only behaviour)."""
         cb = self._find_obj("CentralBankWorld")
         if cb is not None:
             try:
+                if gov_id is not None:
+                    from vespera.country_registry import get_registry
+                    cid = get_registry(self.cw).government_country(gov_id)
+                    by = getattr(cb, "gov_borrowing_by_country", None) or {}
+                    if cid is not None and cid in by:
+                        return float(by[cid])
                 return float(cb.gov_borrowing_rate)
             except Exception:
                 pass
@@ -525,8 +540,10 @@ class EconomyWorld:
         governments = {}
         if gov is not None:
             governments = getattr(gov, "governments", {}) or {}
-        rate = self._gov_borrow_rate()
         for gov_id, g in governments.items():
+            # R2: the rate is per government (its country's rate),
+            # not one global rate for every government.
+            rate = self._gov_borrow_rate(gov_id)
             treasury = float(getattr(g, "treasury", 0.0))
             start = float(getattr(g, "start_treasury", 0.0))
             level = str(getattr(g, "level", ""))

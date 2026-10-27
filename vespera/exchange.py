@@ -1336,8 +1336,8 @@ class ExchangeWorld:
                 gov.add_spending(100.0)
             for mat, amt in (("lumber", 2.0), ("metal", 1.0),
                              ("housing_material", 2.0)):
-                self.cw.materials_stock[mat] = max(
-                    0.0, self.cw.materials_stock.get(mat, 0.0) - amt)
+                self.cw.materials_of(_ex.town)[mat] = max(
+                    0.0, self.cw.materials_of(_ex.town).get(mat, 0.0) - amt)
             _left = self.premises_by_exchange.get(_ex.entity_id, 3) - 1
             self.premises_by_exchange[_ex.entity_id] = _left
             if _ex is self.exchange:

@@ -249,11 +249,11 @@ class CommunicationLayer:
                 recovered = 0.05 * disposal
                 if recovered > 0:
                     self.comp.town_disposal[town] = disposal - recovered
-                    self.cw.materials_stock["lumber"] = (
-                        self.cw.materials_stock.get("lumber", 0.0)
+                    self.cw.materials_of(town)["lumber"] = (
+                        self.cw.materials_of(town).get("lumber", 0.0)
                         + recovered * 0.5)
-                    self.cw.materials_stock["metal"] = (
-                        self.cw.materials_stock.get("metal", 0.0)
+                    self.cw.materials_of(town)["metal"] = (
+                        self.cw.materials_of(town).get("metal", 0.0)
                         + recovered * 0.5)
         self.events.append(
             f"day {self.day}: TECH UNLOCKED {tech.name} ({tech.branch}): "
@@ -297,8 +297,8 @@ class CommunicationLayer:
                     gov.add_spending(200.0 / 3.0)
                 for mat, amt in (("lumber", 2.0), ("metal", 1.0),
                                  ("housing_material", 2.0)):
-                    self.cw.materials_stock[mat] = max(
-                        0.0, self.cw.materials_stock.get(mat, 0.0) - amt)
+                    self.cw.materials_of(town)[mat] = max(
+                        0.0, self.cw.materials_of(town).get(mat, 0.0) - amt)
                 node.premises_days_remaining -= 1
                 if node.premises_days_remaining <= 0:
                     comp = self.registry.companies[node.company_id]

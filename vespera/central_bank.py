@@ -437,6 +437,12 @@ class CentralBankWorld:
         self.cb_loans_total: float = 0.0
         self.cb_interest_total: float = 0.0
         self.premiums_total: float = 0.0
+        # R3: genuinely unattributed banks (town in neither the
+        # registry nor the settlement map) keep the legacy
+        # Valdris fallback, but flagged here by bank id — never
+        # silent. Keyed by bank id so validate() re-reads cannot
+        # duplicate an entry.
+        self.unattributed_bank_fallbacks: Dict[str, tuple] = {}
         # Reset the institutions policy hook to baseline at
         # construction, so a previous test/world cannot leak a
         # rate into this run (every registered country, so a
@@ -450,11 +456,23 @@ class CentralBankWorld:
         return get_registry(self.cw)
 
     def _bank_country(self, bank) -> str:
-        """A bank's country from its town; unattributed towns
-        (settlement banks, old fixtures) fall back to Valdris,
-        the legacy single-country behavior."""
-        return (self._country_registry().country_of_town(
-            getattr(bank, "town", "")) or "valdris")
+        """A bank's country (border core R3): the settlement map
+        first (a settlement-town bank belongs to its settlement's
+        country — the old code never consulted it and defaulted
+        such banks to Valdris), then the registry, then — only
+        for genuinely unattributed banks — the legacy Valdris
+        fallback, recorded in unattributed_bank_fallbacks."""
+        town = getattr(bank, "town", "")
+        smap = getattr(self.cw, "settlement_country", None) or {}
+        if town in smap:
+            return smap[town]
+        cid = self._country_registry().country_of_town(town)
+        if cid:
+            return cid
+        fb = getattr(self, "unattributed_bank_fallbacks", None)
+        if fb is not None:
+            fb[getattr(bank, "entity_id", town)] = (self.day, town, "valdris")
+        return "valdris"
 
     def _cb_for(self, country_id: str):
         by = getattr(self, "cb_by_country", None)

@@ -411,6 +411,11 @@ class MarketWorld:
         self.distributors: Dict[str, Distributor] = {}
         self.day_records: List[MarketDayRecord] = []
         self.transfer_log: List[Dict[str, object]] = []
+        # R7: transfer-tax shares that could not be paid to any
+        # government (town in neither registry nor settlement
+        # map, or a missing county/town government) are recorded
+        # here, never silently defaulted to Valdris.
+        self.transfer_tax_skipped: List[Dict[str, object]] = []
         self.niche_scans: List[Dict[str, object]] = []
         self.policy_records: List[Dict[str, object]] = []
         self.market_cash_gaps: List[Tuple[int, str, float]] = []
@@ -584,24 +589,59 @@ class MarketWorld:
         seller.cash += amount - tax
         govw = self._governments()
         if govw is not None:
-            # REGISTRY (phase 2): the tax split pays the
-            # transaction town's OWN governments. Paying an
-            # Aldenmark sale's tax to Valdris treasuries would be
-            # cross-country leakage; the legacy mapping below is
-            # for towns no entry claims (old behavior).
+            # REGISTRY (phase 2) + BORDER CORE R7: the tax split
+            # pays the transaction town's OWN governments. Paying
+            # an Aldenmark sale's tax to Valdris treasuries would
+            # be cross-country leakage. Resolution order: registry
+            # town, then the settlement map (a settlement town's
+            # country, plus its county from the settlement object
+            # when findable), then a FLAGGED SKIP — a share with
+            # no government to pay is recorded in
+            # transfer_tax_skipped, never silently defaulted to
+            # Valdris and never a KeyError on TOWN_COUNTY.
             from vespera.country_registry import get_registry
             govs = govw.governments
-            entry = get_registry(self.cw).entry_for_town(town)
+            reg = get_registry(self.cw)
+            entry = reg.entry_for_town(town)
+            county_gov = entry.town_county[town] if entry is not None else None
             if entry is None:
-                from vespera.governments import STATE_ID, TOWN_COUNTY
-                govs["country_valdris"].add_revenue(amount * rates["country"])
-                govs[STATE_ID].add_revenue(amount * rates["state"])
-                govs[TOWN_COUNTY[town]].add_revenue(amount * rates["county"])
+                smap = getattr(self.cw, "settlement_country", None) or {}
+                scountry = smap.get(town)
+                if scountry is not None:
+                    entry = reg.entries.get(scountry)
+                    exp = self._find_obj("ExpansionWorld")
+                    if exp is not None:
+                        for s in getattr(exp, "settlements", []) or []:
+                            if getattr(s, "name", None) == town:
+                                county_gov = getattr(s, "county_id", None)
+                                break
+            skipped = getattr(self, "transfer_tax_skipped", None)
+            if skipped is None:
+                skipped = self.transfer_tax_skipped = []
+
+            def _pay(gid, share, level):
+                if gid is not None and gid in govs:
+                    govs[gid].add_revenue(amount * share)
+                else:
+                    skipped.append({
+                        "day": self.day, "kind": kind, "town": town,
+                        "level": level, "amount": amount,
+                        "tax_share": amount * share,
+                        "reason": "no government for town share"})
+
+            if entry is not None:
+                _pay(entry.government_id, rates["country"], "country")
+                _pay(entry.state_id, rates["state"], "state")
             else:
-                govs[entry.government_id].add_revenue(amount * rates["country"])
-                govs[entry.state_id].add_revenue(amount * rates["state"])
-                govs[entry.town_county[town]].add_revenue(amount * rates["county"])
-            govs[f"town_{town.lower()}"].add_revenue(amount * rates["town"])
+                for _level, _share in (("country", rates["country"]),
+                                       ("state", rates["state"])):
+                    skipped.append({
+                        "day": self.day, "kind": kind, "town": town,
+                        "level": _level, "amount": amount,
+                        "tax_share": amount * _share,
+                        "reason": "town in neither registry nor settlement map"})
+            _pay(county_gov, rates["county"], "county")
+            _pay(f"town_{town.lower()}", rates["town"], "town")
         self.mkt_paid_total += amount
         self.mkt_received_net_total += amount - tax
         self.mkt_tax_total += tax

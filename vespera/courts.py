@@ -531,9 +531,9 @@ class CourtsWorld:
             if gov is not None:
                 gov.add_spending(amount)
         else:
-            avail = max(0.0, self.cw.capital)
+            avail = max(0.0, self.cw.capital_of(town))
             paid = min(amount, avail)
-            self.cw.capital -= paid
+            self.cw.add_capital(town, -paid)
         # Payee.
         # HOOK (companies layer): a company payee receives into its
         # own cash, not into the service/business or capital pool.
@@ -549,7 +549,7 @@ class CourtsWorld:
             reg = getattr(self, "company_registry", None)
             if reg is not None:
                 reg.court_to_untracked_today.append((to_party, paid, town))
-            self.cw.capital += paid
+            self.cw.add_capital(town, paid)
         elif tk == "service":
             biz = next((b for b in self.svc.businesses if b.entity_id == tid), None)
             if biz is not None:
@@ -568,7 +568,7 @@ class CourtsWorld:
             if gov is not None:
                 gov.add_revenue(paid)
         else:
-            self.cw.capital += paid
+            self.cw.add_capital(town, paid)
         self.transfer_total_out += paid
         self.transfer_total_in += paid
         return paid
@@ -1025,7 +1025,7 @@ class CourtsWorld:
             daily_mats = {k: v / total_days for k, v in court.premises_materials_total.items()} \
                 if total_days else {}
             short = [k for k, need in daily_mats.items()
-                     if self.cw.materials_stock.get(k, 0.0) + 1e-9 < need]
+                     if self.cw.materials_of(court.town).get(k, 0.0) + 1e-9 < need]
             daily_cost = court.premises_cost / total_days if total_days else court.premises_cost
             if short:
                 court.premises_stalled_days += 1
@@ -1034,7 +1034,8 @@ class CourtsWorld:
                     f"premises stalled: materials short {short}"))
                 continue
             for k, need in daily_mats.items():
-                self.cw.materials_stock[k] = max(0.0, self.cw.materials_stock[k] - need)
+                self.cw.materials_of(court.town)[k] = max(
+                    0.0, self.cw.materials_of(court.town)[k] - need)
                 court.premises_materials_done[k] = court.premises_materials_done.get(k, 0.0) + need
             # Chartering government pays: town gov for town court,
             # county/state gov by jurisdiction (via routed authority

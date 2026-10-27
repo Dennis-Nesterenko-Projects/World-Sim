@@ -568,7 +568,7 @@ class InstitutionsWorld:
             # Materials are physical: stall if the country stock
             # cannot supply today's share (same rule as sites).
             short = [k for k, need in daily_mats.items()
-                     if self.cw.materials_stock.get(k, 0.0) + 1e-9 < need]
+                     if self.cw.materials_of(inst.town).get(k, 0.0) + 1e-9 < need]
             daily_cost = inst.premises_cost / total_days if total_days else inst.premises_cost
             if short:
                 inst.premises_stalled_days += 1
@@ -578,7 +578,8 @@ class InstitutionsWorld:
                     f"{inst.premises_days_remaining} days remaining"))
                 continue
             for k, need in daily_mats.items():
-                self.cw.materials_stock[k] = max(0.0, self.cw.materials_stock[k] - need)
+                self.cw.materials_of(inst.town)[k] = max(
+                    0.0, self.cw.materials_of(inst.town)[k] - need)
                 inst.premises_materials_done[k] = inst.premises_materials_done.get(k, 0.0) + need
             # Premises cost is paid from bank equity / union fund
             # seed (bank) or from construction capital for a union
@@ -587,7 +588,8 @@ class InstitutionsWorld:
                 inst.equity = max(0.0, inst.equity - daily_cost)
                 inst.cash = max(0.0, inst.cash - daily_cost)
             else:
-                self.cw.capital = max(0.0, self.cw.capital - daily_cost)
+                self.cw.set_capital(inst.town, max(
+                    0.0, self.cw.capital_of(inst.town) - daily_cost))
             inst.premises_days_remaining -= 1
             if inst.premises_days_remaining <= 0:
                 lab, sk = self._hire_staff(inst.town, inst.staff)
@@ -651,7 +653,7 @@ class InstitutionsWorld:
         # Loan money enters construction capital: the borrower can
         # now pay site costs that were capital-stalled.  This is
         # the transfer that makes a loan-funded opening possible.
-        self.cw.capital += amount
+        self.cw.add_capital(town, amount)
         self.events.append(InstEvent(
             self.day, "loan_made", bank.name,
             f"loan {loan.entity_id} to {site.name} in {town}: "
@@ -683,9 +685,9 @@ class InstitutionsWorld:
             # transfer from construction capital (not created money).
             margins = self._town_margins(town)
             deposit = min(300.0, max(0.0, margins * 0.03),
-                          max(0.0, self.cw.capital * 0.05))
+                          max(0.0, self.cw.capital_of(town) * 0.05))
             if deposit > 0:
-                self.cw.capital -= deposit
+                self.cw.add_capital(town, -deposit)
                 bank.deposits += deposit
                 bank.cash += deposit
                 bank.members = bank.deposits / 100.0  # depositor count proxy, documented
@@ -716,8 +718,8 @@ class InstitutionsWorld:
                 principal_daily = loan.principal / loan.term
                 interest_daily = loan.principal * loan.rate / loan.term
                 due = principal_daily + interest_daily
-                if self.cw.capital >= due:
-                    self.cw.capital -= due
+                if self.cw.capital_of(town) >= due:
+                    self.cw.add_capital(town, -due)
                     bank.cash += due
                     bank.loans_outstanding = max(0.0, bank.loans_outstanding - principal_daily)
                     bank.equity += interest_daily
@@ -776,9 +778,9 @@ class InstitutionsWorld:
             union.members = min(max(20.0, workforce * 0.25),
                                 max(union.members, 20.0)) if workforce else union.members
             dues = union.members * UNION_DUES_PER_MEMBER
-            dues = min(dues, max(0.0, self.cw.capital * 0.02))
+            dues = min(dues, max(0.0, self.cw.capital_of(town) * 0.02))
             if dues > 0:
-                self.cw.capital -= dues
+                self.cw.add_capital(town, -dues)
                 union.fund += dues
                 union.dues_total += dues
             # Support to displaced workers in town: a real effect

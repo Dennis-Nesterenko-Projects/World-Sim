@@ -2068,7 +2068,9 @@ class GovernmentsWorld:
         # Taxes: total deducted from construction capital once,
         # now the sum of the per-level revenues (country rate and
         # each town's fee are policy-driven; at defaults the sum is
-        # exactly the old 0.11).
+        # exactly the old 0.11). S0: each country's tax debits its
+        # OWN construction-capital pool — debiting Aldenmark's tax
+        # from the Valdris pool would be cross-country leakage.
         rates = self._effective_tax_rates(entry.country_id)
         total_tax = margins * rates["country"] \
             + margins * rates["state"] \
@@ -2080,8 +2082,7 @@ class GovernmentsWorld:
                       if e.town == town
                       and e.kind not in ("generator", "distributor"))
                   * rates[f"town_{town}"] for town in entry.towns)
-        cw.capital -= total_tax
-        cw.capital_spent_total += total_tax
+        cw.charge_capital(entry.country_id, total_tax)
         # Per-level revenue.
         self.governments[entry.government_id].add_revenue(
             margins * rates["country"])

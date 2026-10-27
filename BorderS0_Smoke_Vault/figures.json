@@ -1,0 +1,128 @@
+{
+ "days": 75,
+ "ops": 139,
+ "capital": 51836.43611386384,
+ "capital_rounded": 51836.44,
+ "demographics": 46400.1136277057,
+ "settlements_operating": 2.0,
+ "settlements_population": 1688.0,
+ "bail_set": 50.0,
+ "bail_posted": 19.0,
+ "register_prison": 6.0,
+ "security_prison": 6.0,
+ "leg": {
+  "shipments": 81.0,
+  "shipped_qty": 181.7792827273279,
+  "delivered_qty": 175.29586645543571,
+  "damaged_qty": 0.14232879485806063,
+  "freight_gross": 986.8751538869233,
+  "freight_tax": 88.81876384982309,
+  "freight_net": 898.0563900371001,
+  "buffer_sales": 2097.337305373571,
+  "holding_fees": 0.3598078772556923,
+  "spoiled": 0.0,
+  "leg_wages": 448.4103181216686,
+  "leg_shadow": 0.0,
+  "empty_returns": 36.0,
+  "empty_completed": 26.0,
+  "layer_backhaul_loads": 0.0,
+  "layer_backhaul_qty": 0.0,
+  "redirects": 0.0,
+  "broken_arrivals": 1.0,
+  "register_entries": 211.0,
+  "unbacked_claims": 18.0,
+  "stockout_days": 49.0,
+  "vehicles": 52.0,
+  "layer_taken": 0.0
+ },
+ "validation_passed": true,
+ "validation_gaps": [],
+ "governments": {
+  "country_valdris": {
+   "treasury": 152455.60346252949,
+   "start_treasury": 120000.0,
+   "revenue_total": 82791.73518525744,
+   "spending_total": 50336.131722713195
+  },
+  "state_central_province": {
+   "treasury": 62491.5932050126,
+   "start_treasury": 30000.0,
+   "revenue_total": 51583.0325596223,
+   "spending_total": 19091.439354608174
+  },
+  "county_northfield": {
+   "treasury": 36088.50041279863,
+   "start_treasury": 15000.0,
+   "revenue_total": 30333.05115564523,
+   "spending_total": 9244.550742846483
+  },
+  "county_southport": {
+   "treasury": 10504.505833387359,
+   "start_treasury": 15000.0,
+   "revenue_total": 4748.776821522341,
+   "spending_total": 9244.270988135027
+  },
+  "town_ironbridge": {
+   "treasury": 31768.448703353642,
+   "start_treasury": 5000.0,
+   "revenue_total": 37015.80587222287,
+   "spending_total": 10247.35716887022
+  },
+  "town_lakeside": {
+   "treasury": -159.76653806476148,
+   "start_treasury": 5000.0,
+   "revenue_total": 3518.4284328824115,
+   "spending_total": 8678.194970947176
+  },
+  "town_harrowfield": {
+   "treasury": 3836.4588276969494,
+   "start_treasury": 5000.0,
+   "revenue_total": 7965.920537997377,
+   "spending_total": 9129.461710300395
+  },
+  "country_aldenmark": {
+   "treasury": 89099.4300873959,
+   "start_treasury": 120000.0,
+   "revenue_total": 14355.671242397915,
+   "spending_total": 45256.24115500002
+  },
+  "state_aldenmark_province": {
+   "treasury": 19607.161590437598,
+   "start_treasury": 30000.0,
+   "revenue_total": 8613.4027454389,
+   "spending_total": 19006.241155
+  },
+  "county_aldenmark": {
+   "treasury": 11486.027341959396,
+   "start_treasury": 15000.0,
+   "revenue_total": 5742.268496959148,
+   "spending_total": 9256.241155000002
+  },
+  "town_aldenmark city": {
+   "treasury": 3901.9521130703515,
+   "start_treasury": 5000.0,
+   "revenue_total": 1521.393268070323,
+   "spending_total": 2619.4411550000004
+  },
+  "town_eastmarch": {
+   "treasury": 4063.276472321337,
+   "start_treasury": 5000.0,
+   "revenue_total": 1749.9176273212677,
+   "spending_total": 2686.6411549999966
+  }
+ },
+ "registry_metadata": {
+  "countries": [
+   "valdris",
+   "aldenmark"
+  ]
+ },
+ "checkpoint_day30": {
+  "path": "/home/hatch/workspace/projects/valiant-hopper-wt-border/BorderS0_Smoke_Vault/checkpoints/ckpt_day000030.pkl",
+  "sidecar": "/home/hatch/workspace/projects/valiant-hopper-wt-border/BorderS0_Smoke_Vault/checkpoints/ckpt_day000030.json",
+  "day": 30,
+  "size_bytes": 2568878,
+  "write_seconds": 0.07562531999974453
+ },
+ "resumed_from_day": null
+}

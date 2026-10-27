@@ -504,6 +504,20 @@ class ConstructionWorld:
         self.displaced: List[PopulationGroup] = []
         self.timeline: List[LogEntry] = []
         self.day: int = 0
+        # PER-COUNTRY CONSTRUCTION POOLS (border core S0): capital
+        # and materials are partitioned by country (full seed per
+        # country, design §2.1). The plain attributes below are
+        # properties aliasing the Valdris pool, so every legacy
+        # reader keeps working and a Valdris-only run is
+        # bit-identical. Per-country dicts are created lazily by
+        # _ensure_pools() (the registry is published on cw only
+        # after this world is constructed), and old-checkpoint
+        # __dict__ values migrate into the Valdris pool there.
+        self.capital_by_country: Dict[str, float] = {}
+        self.capital_spent_by_country: Dict[str, float] = {}
+        self.capital_earned_by_country: Dict[str, float] = {}
+        self.materials_stock_by_country: Dict[str, Dict[str, float]] = {}
+        self.materials_consumed_by_country: Dict[str, Dict[str, float]] = {}
         self.capital: float = CAPITAL_SEED
         self.capital_spent_total: float = 0.0
         self.capital_earned_total: float = 0.0
@@ -566,6 +580,173 @@ class ConstructionWorld:
         self._formation_ctx = None
         self._first_toolmaker_opened: bool = False
         self._first_mine_opened: bool = False
+
+    # -- per-country construction pools (border core S0) -----------
+    def _ensure_pools(self) -> None:
+        """Create per-country pool dicts (full seed per country).
+
+        Called from every pool accessor, so pools exist even when
+        the registry is published after construction. A world
+        unpickled from a pre-border checkpoint has no by_country
+        dicts but has legacy __dict__ values: those migrate into
+        the Valdris pool and the legacy keys are dropped, so the
+        class-level properties below (which shadow __dict__) do
+        not silently discard them.
+        """
+        d = self.__dict__
+        by_cap = d.get("capital_by_country")
+        if by_cap is None:
+            by_cap = d["capital_by_country"] = {}
+            d["capital_spent_by_country"] = {}
+            d["capital_earned_by_country"] = {}
+            d["materials_stock_by_country"] = {}
+            d["materials_consumed_by_country"] = {}
+            if "capital" in d:
+                by_cap["valdris"] = float(d.pop("capital"))
+            if "capital_spent_total" in d:
+                d["capital_spent_by_country"]["valdris"] = float(
+                    d.pop("capital_spent_total"))
+            if "capital_earned_total" in d:
+                d["capital_earned_by_country"]["valdris"] = float(
+                    d.pop("capital_earned_total"))
+            if "materials_stock" in d:
+                d["materials_stock_by_country"]["valdris"] = d.pop(
+                    "materials_stock")
+            if "materials_consumed" in d:
+                d["materials_consumed_by_country"]["valdris"] = d.pop(
+                    "materials_consumed")
+        d.setdefault("capital_spent_by_country", {})
+        d.setdefault("capital_earned_by_country", {})
+        d.setdefault("materials_stock_by_country", {})
+        d.setdefault("materials_consumed_by_country", {})
+        from vespera.country_registry import get_registry
+        reg = get_registry(self)
+        cids = [e.country_id for e in reg.entries_in_order()] or ["valdris"]
+        for cid in cids:
+            if cid not in by_cap:
+                by_cap[cid] = CAPITAL_SEED
+                d["capital_spent_by_country"][cid] = 0.0
+                d["capital_earned_by_country"][cid] = 0.0
+                d["materials_stock_by_country"][cid] = dict(SEED_STOCK)
+                d["materials_consumed_by_country"][cid] = {
+                    k: 0.0 for k in SEED_STOCK}
+
+    def _country_of_town(self, town: str) -> str:
+        """A town's construction-pool country: registry town, then
+        the settlement map published on cw, then Valdris (the
+        legacy single-country answer for unattributed towns)."""
+        from vespera.country_registry import get_registry
+        cid = get_registry(self).country_of_town(town)
+        if cid:
+            return cid
+        smap = getattr(self, "settlement_country", None) or {}
+        if town in smap:
+            return smap[town]
+        return "valdris"
+
+    def pool_capital(self, country_id: str) -> float:
+        self._ensure_pools()
+        return self.capital_by_country[country_id]
+
+    def pool_stock(self, country_id: str) -> Dict[str, float]:
+        self._ensure_pools()
+        return self.materials_stock_by_country[country_id]
+
+    def charge_capital(self, country_id: str, amount: float) -> None:
+        """Debit a country's capital pool and its spent total."""
+        self._ensure_pools()
+        self.capital_by_country[country_id] -= amount
+        self.capital_spent_by_country[country_id] += amount
+
+    def credit_capital(self, country_id: str, amount: float) -> None:
+        """Credit a country's capital pool and its earned total."""
+        self._ensure_pools()
+        self.capital_by_country[country_id] += amount
+        self.capital_earned_by_country[country_id] += amount
+
+    @property
+    def capital(self) -> float:  # Valdris-pool alias (legacy readers)
+        self._ensure_pools()
+        return self.capital_by_country["valdris"]
+
+    @capital.setter
+    def capital(self, value: float) -> None:
+        self._ensure_pools()
+        self.capital_by_country["valdris"] = float(value)
+
+    @property
+    def capital_spent_total(self) -> float:
+        self._ensure_pools()
+        return self.capital_spent_by_country["valdris"]
+
+    @capital_spent_total.setter
+    def capital_spent_total(self, value: float) -> None:
+        self._ensure_pools()
+        self.capital_spent_by_country["valdris"] = float(value)
+
+    @property
+    def capital_earned_total(self) -> float:
+        self._ensure_pools()
+        return self.capital_earned_by_country["valdris"]
+
+    @capital_earned_total.setter
+    def capital_earned_total(self, value: float) -> None:
+        self._ensure_pools()
+        self.capital_earned_by_country["valdris"] = float(value)
+
+    @property
+    def materials_stock(self) -> Dict[str, float]:
+        # Returns the Valdris dict object itself, so in-place
+        # mutations by legacy readers still land in the pool.
+        self._ensure_pools()
+        return self.materials_stock_by_country["valdris"]
+
+    @materials_stock.setter
+    def materials_stock(self, value: Dict[str, float]) -> None:
+        self._ensure_pools()
+        self.materials_stock_by_country["valdris"] = value
+
+    @property
+    def materials_consumed(self) -> Dict[str, float]:
+        self._ensure_pools()
+        return self.materials_consumed_by_country["valdris"]
+
+    @materials_consumed.setter
+    def materials_consumed(self, value: Dict[str, float]) -> None:
+        self._ensure_pools()
+        self.materials_consumed_by_country["valdris"] = value
+
+    # -- town-routed pool access (border S0) -----------------------
+    # External layers (companies, courts, exchange, institutions,
+    # services, trades, communication) consume construction capital
+    # and materials for town-scoped premises. Each such site routes
+    # through these helpers so an Aldenmark town draws Aldenmark's
+    # pool, never the Valdris legacy property. Semantics mirror the
+    # legacy properties exactly (plain get/set, no spent/earned
+    # bookkeeping — the old code paths never touched those totals).
+    # The lantern tools draw (unified_world) is the one exception:
+    # the lantern is a Valdris-only legacy system with no town in
+    # scope, so it keeps the Valdris pool by correctness, not by
+    # fallback.
+    def capital_of(self, town: str) -> float:
+        self._ensure_pools()
+        return self.capital_by_country[self._country_of_town(town)]
+
+    def set_capital(self, town: str, value: float) -> None:
+        self._ensure_pools()
+        self.capital_by_country[self._country_of_town(town)] = float(value)
+
+    def add_capital(self, town: str, delta: float) -> None:
+        self._ensure_pools()
+        cid = self._country_of_town(town)
+        self.capital_by_country[cid] = float(
+            self.capital_by_country[cid]) + float(delta)
+
+    def materials_of(self, town: str) -> Dict[str, float]:
+        # Returns the country's dict object itself, so in-place
+        # mutations by callers land in the right pool.
+        self._ensure_pools()
+        return self.materials_stock_by_country[self._country_of_town(town)]
 
     # -- basic helpers --------------------------------------------------
     def distance(self, a: str, b: str) -> float:
@@ -939,7 +1120,8 @@ class ConstructionWorld:
 
     def _maintain(self, kind: str, obj) -> bool:
         """Maintenance: restores condition to 1.0 if tools, metal
-        and cash are available.  Returns True on success."""
+        and cash are available.  Returns True on success.
+        Materials come from the object's own country's pool (S0)."""
         deficit = 1.0 - obj.condition
         if deficit <= 0.01:
             return False
@@ -948,14 +1130,15 @@ class ConstructionWorld:
         metal_need = deficit * cap * 0.02
         cost = tools_need * MAT_PRICES["tools"] + metal_need * MAT_PRICES["metal"]
         cash = obj.cash if hasattr(obj, "cash") else None
-        if self.materials_stock.get("tools", 0.0) + 1e-9 < tools_need:
+        stock = self.pool_stock(self._country_of_town(obj.town))
+        if stock.get("tools", 0.0) + 1e-9 < tools_need:
             return False
-        if self.materials_stock.get("metal", 0.0) + 1e-9 < metal_need:
+        if stock.get("metal", 0.0) + 1e-9 < metal_need:
             return False
         if cash is not None and cash + 1e-9 < cost:
             return False
-        self.materials_stock["tools"] = max(0.0, self.materials_stock["tools"] - tools_need)
-        self.materials_stock["metal"] = max(0.0, self.materials_stock["metal"] - metal_need)
+        stock["tools"] = max(0.0, stock["tools"] - tools_need)
+        stock["metal"] = max(0.0, stock["metal"] - metal_need)
         if cash is not None:
             obj.cash -= cost
         obj.condition = 1.0
@@ -980,7 +1163,7 @@ class ConstructionWorld:
                         self.timeline.append(LogEntry(
                             self.day, "grid_maintenance_failed", op.name,
                             f"generator maintenance FAILED (tools stock "
-                            f"{self.materials_stock.get('tools', 0.0):.1f}, cash "
+                            f"{self.pool_stock(self._country_of_town(op.town)).get('tools', 0.0):.1f}, cash "
                             f"${op.cash:,.0f}): condition stays {op.condition:.2f}, "
                             f"output stays degraded",
                             op.entity_id, op.town))
@@ -996,28 +1179,32 @@ class ConstructionWorld:
             if line.condition <= GRID_MAINTENANCE_THRESHOLD:
                 # Lines are owned by the destination town's distributor
                 # if one exists, else by the country (world capital).
+                # Materials/capital come from the destination town's
+                # country's pool (S0); a line's towns are
+                # intra-country in every formed case.
                 dist = _dist_by_town.get(line.dest_town)
-                owner = dist if dist is not None else None
+                line_stock = self.pool_stock(
+                    self._country_of_town(line.dest_town))
+                line_country = self._country_of_town(line.dest_town)
                 # _maintain uses obj.cash if present; lines have no
                 # cash, so pay from distributor cash or world capital.
                 deficit = 1.0 - line.condition
                 tools_need = deficit * line.capacity * 0.05
                 metal_need = deficit * line.capacity * 0.02
                 cost = tools_need * MAT_PRICES["tools"] + metal_need * MAT_PRICES["metal"]
-                ok = (self.materials_stock.get("tools", 0.0) >= tools_need - 1e-9
-                      and self.materials_stock.get("metal", 0.0) >= metal_need - 1e-9)
+                ok = (line_stock.get("tools", 0.0) >= tools_need - 1e-9
+                      and line_stock.get("metal", 0.0) >= metal_need - 1e-9)
                 if ok and dist is not None and dist.cash < cost - 1e-9:
                     ok = False
-                if ok and dist is None and self.capital < cost - 1e-9:
+                if ok and dist is None and self.pool_capital(line_country) < cost - 1e-9:
                     ok = False
                 if ok:
-                    self.materials_stock["tools"] = max(0.0, self.materials_stock["tools"] - tools_need)
-                    self.materials_stock["metal"] = max(0.0, self.materials_stock["metal"] - metal_need)
+                    line_stock["tools"] = max(0.0, line_stock["tools"] - tools_need)
+                    line_stock["metal"] = max(0.0, line_stock["metal"] - metal_need)
                     if dist is not None:
                         dist.cash -= cost
                     else:
-                        self.capital -= cost
-                        self.capital_spent_total += cost
+                        self.charge_capital(line_country, cost)
                     line.condition = 1.0
                     self.timeline.append(LogEntry(
                         self.day, "grid_maintenance", line.name,
@@ -2129,6 +2316,9 @@ class ConstructionWorld:
                 return 4
             return 5
         for site in sorted(self.sites.values(), key=_prio):
+            # S0: this site draws on its own town's country's pool.
+            site_country = self._country_of_town(site.town)
+            site_stock = self.pool_stock(site_country)
             # Daily shares.
             mat_daily = {k: v / site.duration for k, v in site.materials_required.items()}
             tools_daily = site.tools_required / site.duration if site.duration else 0.0
@@ -2147,12 +2337,12 @@ class ConstructionWorld:
             if site.town in getattr(self, "refuse_blocked_towns", set()):
                 reasons.append("demolition refuse unhauled in town (above threshold)")
             for k, need in mat_daily.items():
-                if self.materials_stock.get(k, 0.0) + 1e-9 < need:
-                    reasons.append(f"{k} short (need {need:.1f}, stock {self.materials_stock.get(k, 0.0):.1f})")
-            if tools_daily > 0 and self.materials_stock.get("tools", 0.0) + 1e-9 < tools_daily:
-                reasons.append(f"tools short (need {tools_daily:.1f}, stock {self.materials_stock.get('tools', 0.0):.1f})")
-            if self.capital + 1e-9 < daily_cost:
-                reasons.append(f"capital short (need ${daily_cost:,.0f}, capital ${self.capital:,.0f})")
+                if site_stock.get(k, 0.0) + 1e-9 < need:
+                    reasons.append(f"{k} short (need {need:.1f}, stock {site_stock.get(k, 0.0):.1f})")
+            if tools_daily > 0 and site_stock.get("tools", 0.0) + 1e-9 < tools_daily:
+                reasons.append(f"tools short (need {tools_daily:.1f}, stock {site_stock.get('tools', 0.0):.1f})")
+            if self.pool_capital(site_country) + 1e-9 < daily_cost:
+                reasons.append(f"capital short (need ${daily_cost:,.0f}, capital ${self.pool_capital(site_country):,.0f})")
             if reasons:
                 site.stalled_days += 1
                 self.sites_stalled_days += 1
@@ -2162,18 +2352,20 @@ class ConstructionWorld:
                     f"stalled: {'; '.join(reasons)}; progress {site.progress}/{site.duration}",
                     site.entity_id, site.town))
                 continue
-            # Consume materials/tools, pay wages/materials.
+            # Consume materials/tools, pay wages/materials, from
+            # the site town's country's pool (S0).
             for k, need in mat_daily.items():
-                self.materials_stock[k] = max(0.0, self.materials_stock[k] - need)
-                self.materials_consumed[k] = self.materials_consumed.get(k, 0.0) + need
+                site_stock[k] = max(0.0, site_stock[k] - need)
+                self.materials_consumed_by_country[site_country][k] = (
+                    self.materials_consumed_by_country[site_country].get(k, 0.0) + need)
                 site.materials_delivered[k] = site.materials_delivered.get(k, 0.0) + need
             if tools_daily > 0:
-                self.materials_stock["tools"] = max(0.0, self.materials_stock["tools"] - tools_daily)
-                self.materials_consumed["tools"] = self.materials_consumed.get("tools", 0.0) + tools_daily
+                site_stock["tools"] = max(0.0, site_stock["tools"] - tools_daily)
+                self.materials_consumed_by_country[site_country]["tools"] = (
+                    self.materials_consumed_by_country[site_country].get("tools", 0.0) + tools_daily)
                 site.tools_delivered += tools_daily
                 self.tools_consumed_total += tools_daily
-            self.capital -= daily_cost
-            self.capital_spent_total += daily_cost
+            self.charge_capital(site_country, daily_cost)
             site.capital_spent += daily_cost
             site.progress += 1
             if site.progress >= site.duration:
@@ -2322,9 +2514,10 @@ class ConstructionWorld:
         led.employed_skilled = max(0.0, led.employed_skilled - op.skilled)
         led.displaced_lab += op.labourers
         led.displaced_skilled += op.skilled
-        # Salvage half the tool stock back to the country stock.
+        # Salvage half the tool stock back to the operation town's
+        # country's stock (S0).
         salvaged = op.tool_stock * 0.5
-        self.materials_stock["tools"] += salvaged
+        self.pool_stock(self._country_of_town(op.town))["tools"] += salvaged
         displaced = PopulationGroup(
             entity_id=f"pop_displaced_{op.entity_id}",
             name=f"Displaced {op.name}", size=float(op.workforce),
@@ -2607,26 +2800,30 @@ class ConstructionWorld:
             # Training ramp for newly opened operations.
             if op.training_factor < 1.0:
                 op.training_factor = min(1.0, op.training_factor + TRAINING_STEP)
-            # Tool wear and replenishment.
+            # Tool wear and replenishment, from the operation
+            # town's country's pool (S0).
             if op.tool_required > 0:
                 wear = op.capacity * TOOL_WEAR_PER_CAP
                 op.tool_stock = max(0.0, op.tool_stock - wear)
                 if op.tool_stock < op.tool_required:
                     deficit = op.tool_required - op.tool_stock
-                    affordable = self.capital / MAT_PRICES["tools"] if MAT_PRICES["tools"] else 0.0
-                    take = min(deficit, self.materials_stock.get("tools", 0.0), affordable)
+                    op_country = self._country_of_town(op.town)
+                    op_stock = self.pool_stock(op_country)
+                    affordable = self.pool_capital(op_country) / MAT_PRICES["tools"] if MAT_PRICES["tools"] else 0.0
+                    take = min(deficit, op_stock.get("tools", 0.0), affordable)
                     if take > 0:
                         op.tool_stock += take
                         self.tools_replenished_total += take
-                        self.materials_stock["tools"] -= take
+                        op_stock["tools"] -= take
                         cost = take * MAT_PRICES["tools"]
-                        self.capital -= cost
-                        self.capital_spent_total += cost
-        # Material / tool production replenishes the country stock.
+                        self.charge_capital(op_country, cost)
+        # Material / tool production replenishes each producing
+        # operation town's country's stock (S0).
         for op in self.operations.values():
             if op.output in ("lumber", "metal", "housing_material", "tools"):
-                self.materials_stock[op.output] = (
-                    self.materials_stock.get(op.output, 0.0)
+                op_stock = self.pool_stock(self._country_of_town(op.town))
+                op_stock[op.output] = (
+                    op_stock.get(op.output, 0.0)
                     + op.effective_capacity)
         # Grid: maintenance first (existing infrastructure before new
         # construction), then generation/allocation for today.
@@ -2669,11 +2866,19 @@ class ConstructionWorld:
         # Operating margins replenish capital (margin already nets wage).
         # Generator/distributor operations are excluded: they have
         # their own company cash (wholesale/retail), counted in
-        # _grid_allocate, not in world capital.
-        earned = sum(e.capacity * e.margin for e in self.operations.values()
-                     if e.kind not in ("generator", "distributor"))
-        self.capital += earned
-        self.capital_earned_total += earned
+        # _grid_allocate, not in world capital. Margins accrue to
+        # each operation town's country's pool (S0); per-country
+        # lists are summed with sum() in operation order and added
+        # once, so a one-country run is bit-identical to the old
+        # single sum (never replace sum() with += — CPython sum()
+        # uses compensated summation).
+        earned_lists: Dict[str, List[float]] = {}
+        for e in self.operations.values():
+            if e.kind not in ("generator", "distributor"):
+                ec = self._country_of_town(e.town)
+                earned_lists.setdefault(ec, []).append(e.capacity * e.margin)
+        for ec, vals in earned_lists.items():
+            self.credit_capital(ec, sum(vals))
         self._advance_academia()
         self._graduates_and_research()
         self._process_permits()
@@ -2748,6 +2953,16 @@ class ConstructionWorld:
         checks.append(f"academia stage: {self.academia_stage}")
         checks.append(f"graduates: {self.graduates_total:.0f} with destinations {self.graduate_destinations}")
         checks.append(f"capital: ${self.capital:,.0f} (earned ${self.capital_earned_total:,.0f}, spent ${self.capital_spent_total:,.0f})")
+        # S0: per-country pools (Valdris line above is the legacy
+        # alias; these lines carry the other countries' pools).
+        self._ensure_pools()
+        for _cid in self.capital_by_country:
+            if _cid == "valdris":
+                continue
+            checks.append(
+                f"capital[{_cid}]: ${self.capital_by_country[_cid]:,.0f} "
+                f"(earned ${self.capital_earned_by_country[_cid]:,.0f}, "
+                f"spent ${self.capital_spent_by_country[_cid]:,.0f})")
         # PERMITS INDEX SELF-CHECK (validate only, never step):
         # recompute every indexed count from the full list and
         # report, never silently repair, any divergence.

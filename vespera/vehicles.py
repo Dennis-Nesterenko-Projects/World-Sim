@@ -524,8 +524,20 @@ class VehiclesWorld:
             self._resale()
             self._generate_demand(places)
             self._dispatch_commercial(places)
+            # Border core: dispatch border-queue legs from
+            # crossing nodes (not places, so the town loop never
+            # reaches them). Nodes get a fuel stock entry like
+            # towns, replenished with them in _roads_and_fuel.
+            for _node in list(
+                    getattr(self.cw, "border_crossing_nodes", None) or []):
+                self.fuel_stock.setdefault(_node, 500.0)
+                self.fuel_shortage_days.setdefault(_node, 0)
+                self._dispatch_for(_node, commercial=True)
             self._dispatch_personal(places)
-            self._roads_and_fuel(places)
+            self._roads_and_fuel(
+                places + [n for n in list(
+                    getattr(self.cw, "border_crossing_nodes", None) or [])
+                    if n not in places])
             self._age()
         finally:
             self._step_memo_state = None
@@ -1030,6 +1042,103 @@ class VehiclesWorld:
                     delattr(lv, "_leg_waiting")
                 try:
                     self.cw.leg_shipments_next.remove(entry)
+                except ValueError:
+                    pass
+        # -- Border core (D8 step 11): published border queue. --
+        # Same pattern as the leg queue (marker attributes, never
+        # goods_load, so layer counters are untouched; freight is
+        # accrued by the border step on confirmation, cash moves
+        # at delivery settlement). Border markers are _border_*
+        # (never _leg_*): the leg's confirm/arrival passes ignore
+        # them, and the border step confirms/arrives them. A
+        # shipment that cannot load stays in the queue, aged,
+        # for the next day — never split, never dropped.
+        # Carrier-country preference (border D-B4): a leg-2 entry
+        # prefers an importer-country operator vehicle present at
+        # the origin; otherwise the leg-1 vehicle carries through.
+        if commercial:
+            border_queue = list(
+                getattr(self.cw, "border_shipments_next", None) or [])
+            for entry in border_queue:
+                if entry.get("origin") != town:
+                    continue
+                sid = entry.get("shipment_id")
+                qty = float(entry.get("qty", 0.0))
+                border_dest = entry.get("dest")
+                if qty <= 0 or border_dest is None or border_dest == town:
+                    continue
+                border_road = self._road(town, border_dest)
+                border_dist = border_road.distance
+                cands = [v for v in veh_snapshot
+                         if v.location == town
+                         and v.status == "operating"
+                         and v.owner_kind == "operator"
+                         and getattr(v, "_leg_shipment", None) is None
+                         and getattr(v, "_leg_empty", None) is None
+                         and getattr(v, "_border_shipment", None) is None
+                         and SPECS[v.spec]["goods"] >= qty]
+                if not cands:
+                    continue
+                carrier_country = entry.get("carrier_country")
+                if carrier_country:
+                    try:
+                        from vespera.country_registry import get_registry
+                        reg = get_registry(self.cw)
+                        matching = []
+                        for v in cands:
+                            op = self.operators.get(v.owner_id)
+                            if op is not None and reg.country_of_town(
+                                    op.town) == carrier_country:
+                                matching.append(v)
+                        if matching:
+                            cands = matching
+                    except Exception:
+                        pass
+                cands.sort(key=lambda v: -SPECS[v.spec]["goods"])
+                lv = cands[0]
+                ldriver = self._available_driver_snapshot(
+                    drv_snapshot, town, licensed=True)
+                if ldriver is None:
+                    continue
+                lroll = md5_offset(f"dep_border|{lv.vehicle_id}|{self.day}")
+                if lroll < breakdown_prob(lv.condition, True):
+                    lv.status = "broken"
+                    lv.repair_days_left = REPAIR_DAYS
+                    self.breakdowns += 1
+                    continue
+                lfuel_need = border_dist * SPECS[lv.spec]["fuel"]
+                if self.fuel_stock.get(town, 0.0) < lfuel_need:
+                    self.grounded_days += 1
+                    self.fuel_shortage_days[town] = \
+                        self.fuel_shortage_days.get(town, 0) + 1
+                    continue
+                self.fuel_stock[town] -= lfuel_need
+                self.fuel_consumed += lfuel_need
+                lfuel_cost = lfuel_need * FUEL_PRICE
+                lop = self.operators.get(lv.owner_id)
+                if lop is not None:
+                    lop.cash -= lfuel_cost
+                    lop.fuel_total += lfuel_cost
+                self.fuel_fund += lfuel_cost
+                self.fuel_fund_in += lfuel_cost
+                lv.location = "in_transit"
+                lv.dest = border_dest
+                lv.arrival_day = self.day + travel_days(
+                    lv.spec, border_dist, border_road.condition)
+                lv.driver_id = ldriver.driver_id
+                lv.licensed_driver = True
+                ldriver.status = "in_transit"
+                ldriver.town = town
+                lv.odometer_km += border_dist
+                lv.condition = clamp(lv.condition - 0.002
+                                     - border_dist / 50000.0, 0.0, 1.0)
+                lv.trips += 1
+                border_road.trips += 1
+                lv._border_shipment = sid  # type: ignore[attr-defined]
+                lv._border_qty = qty  # type: ignore[attr-defined]
+                lv._border_leg = entry.get("leg", 1)  # type: ignore[attr-defined]
+                try:
+                    self.cw.border_shipments_next.remove(entry)
                 except ValueError:
                     pass
         for dest in places:

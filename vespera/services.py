@@ -581,7 +581,7 @@ class ServicesWorld:
             daily_mats = {k: v / total_days for k, v in biz.premises_materials_total.items()} \
                 if total_days else {}
             short = [k for k, need_amt in daily_mats.items()
-                     if self.cw.materials_stock.get(k, 0.0) + 1e-9 < need_amt]
+                     if self.cw.materials_of(biz.town).get(k, 0.0) + 1e-9 < need_amt]
             daily_cost = biz.premises_cost / total_days if total_days else biz.premises_cost
             if short:
                 biz.premises_stalled_days += 1
@@ -597,16 +597,17 @@ class ServicesWorld:
                 gov.add_spending(daily_cost)
                 biz.cost_total += daily_cost
             else:
-                if self.cw.capital < daily_cost:
+                if self.cw.capital_of(biz.town) < daily_cost:
                     biz.premises_stalled_days += 1
                     self.events.append(ServiceEvent(
                         self.day, "service_premises_stalled", biz.name,
                         "premises stalled: construction capital short"))
                     continue
-                self.cw.capital -= daily_cost
+                self.cw.add_capital(biz.town, -daily_cost)
                 biz.cost_total += daily_cost
             for k, need_amt in daily_mats.items():
-                self.cw.materials_stock[k] = max(0.0, self.cw.materials_stock[k] - need_amt)
+                self.cw.materials_of(biz.town)[k] = max(
+                    0.0, self.cw.materials_of(biz.town)[k] - need_amt)
                 biz.premises_materials_done[k] = biz.premises_materials_done.get(k, 0.0) + need_amt
             biz.premises_days_remaining -= 1
             if biz.premises_days_remaining <= 0:
@@ -675,13 +676,13 @@ class ServicesWorld:
                     # Goods-input constraint, only where genuine.
                     if need.goods_input == "metal":
                         need_metal = delivered * need.goods_per_unit
-                        stock = self.cw.materials_stock.get("metal", 0.0)
+                        stock = self.cw.materials_of(town).get("metal", 0.0)
                         if stock < need_metal and need_metal > 0:
                             factor = stock / need_metal if need_metal else 1.0
                             delivered *= factor
-                            self.cw.materials_stock["metal"] = 0.0
+                            self.cw.materials_of(town)["metal"] = 0.0
                         else:
-                            self.cw.materials_stock["metal"] = max(0.0, stock - need_metal)
+                            self.cw.materials_of(town)["metal"] = max(0.0, stock - need_metal)
                     elif need.goods_input in ("food", "medicine"):
                         supply = self.cw.local_supply(town, need.goods_input)
                         need_goods = delivered * need.goods_per_unit

@@ -690,7 +690,7 @@ class TradesWorld:
             daily_mats = {k: v / total_days for k, v in school.premises_materials_total.items()} \
                 if total_days else {}
             short = [k for k, need in daily_mats.items()
-                     if self.cw.materials_stock.get(k, 0.0) + 1e-9 < need]
+                     if self.cw.materials_of(school.town).get(k, 0.0) + 1e-9 < need]
             daily_cost = school.premises_cost / total_days if total_days else school.premises_cost
             if short:
                 school.premises_stalled_days += 1
@@ -699,7 +699,8 @@ class TradesWorld:
                     f"premises stalled: materials short {short}"))
                 continue
             for k, need in daily_mats.items():
-                self.cw.materials_stock[k] = max(0.0, self.cw.materials_stock[k] - need)
+                self.cw.materials_of(school.town)[k] = max(
+                    0.0, self.cw.materials_of(school.town)[k] - need)
                 school.premises_materials_done[k] = school.premises_materials_done.get(k, 0.0) + need
             # Government-funded premises: town government pays.
             self.gov.governments[f"town_{school.town.lower()}"].add_spending(daily_cost)
