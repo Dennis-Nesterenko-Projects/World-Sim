@@ -1,0 +1,97 @@
+{
+ "days": 75,
+ "ops": 148,
+ "capital": 36003.22522656329,
+ "capital_rounded": 36003.23,
+ "demographics": 27018.792938123803,
+ "settlements_operating": 1.0,
+ "settlements_population": 964.0,
+ "bail_set": 44.0,
+ "bail_posted": 18.0,
+ "register_prison": 4.0,
+ "security_prison": 4.0,
+ "leg": {
+  "shipments": 30.0,
+  "shipped_qty": 75.0,
+  "delivered_qty": 75.0,
+  "damaged_qty": 0.0,
+  "freight_gross": 358.73171983841655,
+  "freight_tax": 32.285854785457495,
+  "freight_net": 326.4458650529591,
+  "buffer_sales": 781.3181385197264,
+  "holding_fees": 0.36945157655684374,
+  "spoiled": 0.0,
+  "leg_wages": 212.36606357308423,
+  "leg_shadow": 0.0,
+  "empty_returns": 15.0,
+  "empty_completed": 15.0,
+  "layer_backhaul_loads": 0.0,
+  "layer_backhaul_qty": 0.0,
+  "redirects": 0.0,
+  "broken_arrivals": 0.0,
+  "register_entries": 80.0,
+  "unbacked_claims": 9.0,
+  "stockout_days": 30.0,
+  "vehicles": 49.0,
+  "layer_taken": 0.0
+ },
+ "validation_passed": true,
+ "validation_gaps": [],
+ "governments": {
+  "country_valdris": {
+   "treasury": 155612.2955502525,
+   "start_treasury": 120000.0,
+   "revenue_total": 84935.01269627274,
+   "spending_total": 49322.71714600139
+  },
+  "state_central_province": {
+   "treasury": 64098.31347541393,
+   "start_treasury": 30000.0,
+   "revenue_total": 53176.4956765621,
+   "spending_total": 19078.182201146403
+  },
+  "county_northfield": {
+   "treasury": 36729.12960107615,
+   "start_treasury": 15000.0,
+   "revenue_total": 31055.628526580094,
+   "spending_total": 9326.498925503747
+  },
+  "county_southport": {
+   "treasury": 10861.976723211195,
+   "start_treasury": 15000.0,
+   "revenue_total": 5113.027591465519,
+   "spending_total": 9251.050868254466
+  },
+  "town_ironbridge": {
+   "treasury": 33275.750186550526,
+   "start_treasury": 5000.0,
+   "revenue_total": 39637.41109133536,
+   "spending_total": 11361.660904785867
+  },
+  "town_lakeside": {
+   "treasury": -3021.335950833693,
+   "start_treasury": 5000.0,
+   "revenue_total": 3193.7615164263357,
+   "spending_total": 11215.09746725999
+  },
+  "town_harrowfield": {
+   "treasury": -421.74303019294626,
+   "start_treasury": 5000.0,
+   "revenue_total": 2774.6848307852633,
+   "spending_total": 8196.427860978183
+  }
+ },
+ "registry_metadata": {
+  "countries": [
+   "valdris"
+  ]
+ },
+ "checkpoint_day30": {
+  "path": "/home/hatch/workspace/projects/valiant-hopper-wt-registry/Registry_Vault_Gate2/checkpoints/ckpt_day000030.pkl",
+  "sidecar": "/home/hatch/workspace/projects/valiant-hopper-wt-registry/Registry_Vault_Gate2/checkpoints/ckpt_day000030.json",
+  "day": 30,
+  "size_bytes": 1763411,
+  "write_seconds": 0.04599947700035045
+ },
+ "resumed_from_day": null
+}

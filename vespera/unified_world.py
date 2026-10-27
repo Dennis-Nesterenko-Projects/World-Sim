@@ -157,16 +157,18 @@ from vespera.security import make_military, make_police
 from vespera.supply_chain import SupplyChainWorld
 
 # ------------------------------------------------------------------ geography
+# REGISTRY (D8 step 10): the town list is built from the single-source
+# Valdris registry entry (same names, populations, resources, and
+# supplies, in the same order as the old literals); TOWN_OF_COUNTY is
+# a view onto the entry's county map, not a third copy.
+from vespera.country_registry import VALDRIS_ENTRY as _VALDRIS_ENTRY
+
 TOWNS = [
-    Town("Ironbridge", 12000,
-         {"iron_ore": 400, "coal": 300, "timber": 50, "grain": 30,
-          "herbs": 0, "fibre": 20}, energy_supply=600, water_supply=400),
-    Town("Lakeside", 9000,
-         {"iron_ore": 20, "coal": 20, "timber": 100, "grain": 400,
-          "herbs": 20, "fibre": 80}, energy_supply=500, water_supply=600),
-    Town("Harrowfield", 6000,
-         {"iron_ore": 50, "coal": 50, "timber": 300, "grain": 200,
-          "herbs": 100, "fibre": 50}, energy_supply=400, water_supply=400),
+    Town(t, _VALDRIS_ENTRY.town_population[t],
+         dict(_VALDRIS_ENTRY.town_resources[t]),
+         energy_supply=_VALDRIS_ENTRY.energy_supply[t],
+         water_supply=_VALDRIS_ENTRY.water_supply[t])
+    for t in _VALDRIS_ENTRY.towns
 ]
 DISTANCES = {("Ironbridge", "Lakeside"): 2.0,
              ("Ironbridge", "Harrowfield"): 3.0,
@@ -187,8 +189,7 @@ GEOGRAPHY = [
     ("suburb_harbourview", "suburb", "Harbourview Suburb", "town_lakeside"),
     ("suburb_greenfield", "suburb", "Greenfield Suburb", "town_harrowfield"),
 ]
-TOWN_OF_COUNTY = {"county_northfield": ["Ironbridge", "Harrowfield"],
-                  "county_southport": ["Lakeside"]}
+TOWN_OF_COUNTY = _VALDRIS_ENTRY.county_towns
 
 CHARACTERS = [
     ("person_elena_voss", "Chancellor Elena Voss", "government_valdris", 0.90, 0.62),
@@ -357,14 +358,37 @@ class UnifiedEvent:
 class UnifiedWorld:
     """One world: construction + lantern + population + security + seam."""
 
-    def __init__(self, seed: int = 20261024):
+    def __init__(self, seed: int = 20261024, registry=None):
         self.seed = seed
         self.day = 0
+        # REGISTRY (D8 step 10, phase 2): towns, populations,
+        # resources, supplies, and abstract distances come from the
+        # registry entries in registry order — Valdris first, then
+        # any extra country. registry=None is the legacy
+        # Valdris-only world (same Town list, same order, same
+        # distances object values as the old module literals).
+        from vespera.country_registry import default_registry
+        reg = registry if registry is not None else default_registry()
+        self.registry = reg
+        self.town_list = []
+        for entry in reg.entries.values():
+            for t in entry.towns:
+                self.town_list.append(Town(
+                    t, entry.town_population[t],
+                    dict(entry.town_resources[t]),
+                    energy_supply=entry.energy_supply[t],
+                    water_supply=entry.water_supply[t]))
+        distances = {}
+        for entry in reg.entries.values():
+            distances.update(entry.abstract_distances)
         self.cw = UnifiedConstructionWorld(
             [Town(t.name, t.population, dict(t.resources),
                   energy_supply=t.energy_supply, water_supply=t.water_supply)
-             for t in TOWNS], seed=seed, distances=dict(DISTANCES),
+             for t in self.town_list], seed=seed, distances=distances,
             import_enabled=False)
+        # Publish the registry on the shared cw (same object
+        # GovernmentsWorld publishes; see its __init__).
+        self.cw.country_registry = reg
         # Lantern chain, reused (not rebuilt): importing the run
         # script is safe -- its run() is guarded by __main__.
         from run_supply_chain import build_world as build_lantern
@@ -414,6 +438,11 @@ class UnifiedWorld:
 
     # -- helpers ------------------------------------------------------
     def town_names(self) -> List[str]:
+        # Registry towns in registry order; pre-registry pickles
+        # (no town_list attr) fall back to the Valdris module list.
+        towns = getattr(self, "town_list", None)
+        if towns is not None:
+            return [t.name for t in towns]
         return [t.name for t in TOWNS]
 
     def lantern_tool_factor(self) -> float:
@@ -457,7 +486,11 @@ class UnifiedWorld:
         free_labour = sum(l.free_lab + l.free_skilled for l in ledgers.values())
         graduates_pool = sum(l.graduates_skilled_pool for l in ledgers.values())
         displaced_ledger = sum(l.displaced_lab + l.displaced_skilled for l in ledgers.values())
-        population = sum(t.population for t in TOWNS)
+        # Registry (phase 2): ledger towns are the union, so the
+        # population baseline must be the union too — cw.towns
+        # carries exactly the registry towns. Valdris-only: the
+        # same three populations, the same sum.
+        population = sum(t.population for t in self.cw.towns.values())
         labour_pool = sum(l.labour_pool for l in ledgers.values())
         non_labour = sum(l.non_labour_population for l in ledgers.values())
         accounted = employed + construction + faculty + students + non_labour + free_labour

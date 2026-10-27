@@ -351,10 +351,10 @@ class MediaWorld:
     """TransportWorld + media companies, audience, and the three
     measured information effects."""
 
-    def __init__(self, seed: int = 20261024):
+    def __init__(self, seed: int = 20261024, countries=None):
         self.seed = seed
         self.day = 0
-        self.trans = TransportWorld(seed=seed)
+        self.trans = TransportWorld(seed=seed, countries=countries)
         self.prop = self.trans.prop
         self.ins = self.trans.ins
         self.housing = self.trans.housing

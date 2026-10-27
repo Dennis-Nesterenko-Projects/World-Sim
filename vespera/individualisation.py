@@ -316,10 +316,10 @@ class Traveller:
 class IndividualisationWorld:
     """InnovationWorld + pop landlords, tenants, individual travellers."""
 
-    def __init__(self, seed: int = 20261024):
+    def __init__(self, seed: int = 20261024, countries=None):
         self.seed = seed
         self.day = 0
-        self.base = InnovationWorld(seed=seed)
+        self.base = InnovationWorld(seed=seed, countries=countries)
         self.cw = self.base.cw
         self.events: List[str] = []
         self.landlords: Dict[str, PopLandlord] = {}

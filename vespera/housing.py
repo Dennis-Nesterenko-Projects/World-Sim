@@ -415,10 +415,10 @@ class BuildProject:
 class HousingWorld:
     """FamiliesWorld + a housing market."""
 
-    def __init__(self, seed: int = 20261024):
+    def __init__(self, seed: int = 20261024, countries=None):
         self.seed = seed
         self.day = 0
-        self.fam = FamiliesWorld(seed=seed)
+        self.fam = FamiliesWorld(seed=seed, countries=countries)
         self.base = self.fam.base
         self.comp = self.fam.comp
         self.cw = self.fam.cw
@@ -475,10 +475,10 @@ class HousingWorld:
         self.fam_sale_proceeds: Dict[str, float] = {}
         self.fam_rent_received: Dict[str, float] = {}
         self.fam_rent_paid: Dict[str, float] = {}
-        self.rent_total_by_town: Dict[str, float] = {t: 0.0 for t in TOWNS}
-        self.maintenance_total_by_town: Dict[str, float] = {t: 0.0 for t in TOWNS}
-        self.housing_factor_by_town: Dict[str, float] = {t: 1.0 for t in TOWNS}
-        self.housing_grievance_by_town: Dict[str, float] = {t: 0.0 for t in TOWNS}
+        self.rent_total_by_town: Dict[str, float] = {t: 0.0 for t in self.cw.towns}
+        self.maintenance_total_by_town: Dict[str, float] = {t: 0.0 for t in self.cw.towns}
+        self.housing_factor_by_town: Dict[str, float] = {t: 1.0 for t in self.cw.towns}
+        self.housing_grievance_by_town: Dict[str, float] = {t: 0.0 for t in self.cw.towns}
         self.materials_consumed: Dict[str, float] = {}
         self._init_stocks_and_landlords()
 
@@ -487,8 +487,11 @@ class HousingWorld:
         return f"{prefix}_{self._counter:04d}"
 
     def _init_stocks_and_landlords(self) -> None:
-        for town in TOWNS:
-            pop = TOWN_POPULATION[town]
+        # REGISTRY (phase 2): one stock + landlord company per
+        # registry town (Valdris-only: same three towns, same
+        # pops, same formula; Lakeside keeps its rounded 2363.0).
+        for town, _tobj in self.cw.towns.items():
+            pop = _tobj.population
             households = pop / HOUSEHOLD_SIZE
             total = households * 1.05
             if town == "Lakeside":
@@ -687,7 +690,10 @@ class HousingWorld:
 
     def _housing_step_body(self) -> None:
         # 1. Rent moves, maintenance, condition, builds.
-        for town in TOWNS:
+        # Registry (phase 2): every stock town (union), not the
+        # Valdris literal — otherwise Aldenmark rents, condition,
+        # and builds would freeze at construction values.
+        for town in self.stocks:
             stock = self.stocks[town]
             income_factor = self.fam.budgets.income_factor_by_town.get(town, 1.0)
             stock.rent = rent_update(stock.rent, stock.vacancy_rate,
@@ -847,7 +853,11 @@ class HousingWorld:
         demand = sum(m.balance for m in self.mortgages.values()
                      if m.town == fam.town and m.status == "active")
         supply = bank.deposits + bank.equity
-        rate = interest_rate(demand, supply)
+        # Registry (phase 2): the borrowing family's own country's
+        # policy rate prices the mortgage, not Valdris's.
+        from vespera.country_registry import get_registry
+        _country = get_registry(self.cw).country_of_town(fam.town) or "valdris"
+        rate = interest_rate(demand, supply, _country)
         daily_pay = mortgage_daily_payment(loan, rate)
         if fam.cash < down or daily_income < 2.0 * daily_pay or bank.cash < loan:
             self._purchase_next_day[fam.entity_id] = self.day + 7

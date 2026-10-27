@@ -399,10 +399,10 @@ class SecurityForcesWorld:
     training, supply, logistics, pipeline, prison, military
     roles, oversight).  Backbone ledgers are never mutated."""
 
-    def __init__(self, seed: int = 20261024):
+    def __init__(self, seed: int = 20261024, countries=None):
         self.seed = seed
         self.day = 0
-        self.base = GodModeWorld(seed=seed)
+        self.base = GodModeWorld(seed=seed, countries=countries)
         # Backbone aliases, same pattern as earlier layers.
         self.cb_world = self.base
         self.demo = self.base.demo

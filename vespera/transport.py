@@ -115,15 +115,13 @@ from typing import Dict, List, Optional, Tuple
 
 from vespera.companies import Company, corporate_tax
 from vespera.property import PropertyWorld
+from vespera.country_registry import VALDRIS_ENTRY
 from vespera.services import TOWNS, TOWN_POPULATION
 from vespera.wage_service import published_blended_wage as _wage_for
 
 # Routes: unordered town pairs -> distance (sim km).
-ROUTE_DISTANCE: Dict[Tuple[str, str], float] = {
-    ("Ironbridge", "Lakeside"): 120.0,
-    ("Ironbridge", "Harrowfield"): 180.0,
-    ("Lakeside", "Harrowfield"): 90.0,
-}
+# REGISTRY (D8 step 10): view onto the Valdris entry, not a literal.
+ROUTE_DISTANCE = VALDRIS_ENTRY.route_km
 
 # Passenger demand per capita per day, by purpose.
 PURPOSE_RATES: Dict[str, float] = {
@@ -261,10 +259,10 @@ class StayingGuest:
 class TransportWorld:
     """PropertyWorld + transport companies, routes, travellers, lodging."""
 
-    def __init__(self, seed: int = 20261024):
+    def __init__(self, seed: int = 20261024, countries=None):
         self.seed = seed
         self.day = 0
-        self.prop = PropertyWorld(seed=seed)
+        self.prop = PropertyWorld(seed=seed, countries=countries)
         self.ins = self.prop.ins
         self.housing = self.prop.housing
         self.fam = self.prop.fam

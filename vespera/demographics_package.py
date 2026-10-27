@@ -166,12 +166,12 @@ class DemographicsPackageWorld:
 
     def __init__(self, seed: int = 20261024,
                  expansion_mode: str = "population_growth",
-                 capital_town: str = "Ironbridge"):
+                 capital_town: str = "Ironbridge", countries=None):
         self.seed = seed
         self.day = 0
         self.base = MachineryWorld(seed=seed,
                                    expansion_mode=expansion_mode,
-                                   capital_town=capital_town)
+                                   capital_town=capital_town, countries=countries)
         self.cw = self.base.cw
         self.events: List[str] = []
         # Ageing-retirement state, per town.

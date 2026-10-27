@@ -280,10 +280,10 @@ class _CorpMirror:
 class EconomyWorld:
     """InfrastructureWorld + wage, price-index, debt, tax, dissolution."""
 
-    def __init__(self, seed: int = 20261024):
+    def __init__(self, seed: int = 20261024, countries=None):
         self.seed = seed
         self.day = 0
-        self.base = InfrastructureWorld(seed=seed)
+        self.base = InfrastructureWorld(seed=seed, countries=countries)
         self.cw = self.base.cw
         self.events: List[str] = []
         self._first_events: set = set()
@@ -795,6 +795,14 @@ class EconomyWorld:
                 operative[band], _wage_target(band, signal))
         skill = self._skill_by_town()
         places = self.places()
+        # REGISTRY (phase 2): places() is the backbone's towns +
+        # settlements (Valdris-only in a two-country world), so
+        # Aldenmark towns would publish no blended wage and
+        # readers would fall back to a world mean. Append any
+        # cw town missing from places (Valdris-only: none).
+        for _t in getattr(self.cw, "towns", {}):
+            if _t not in places:
+                places = places + [_t]
         blended: Dict[str, float] = {}
         for town in places:
             blended[town] = _wage_blended(

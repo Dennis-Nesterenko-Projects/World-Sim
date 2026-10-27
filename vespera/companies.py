@@ -287,12 +287,11 @@ PERSONAL_INCOME_BY_TIER: Dict[str, float] = {
     "low": 2.0, "medium": 4.0, "high": 10.0, "elite": 30.0,
 }
 
+from vespera.country_registry import VALDRIS_ENTRY, get_registry
 # Government split of bracket-tax revenue, in the old 5/3/2/1 ratio.
-GOV_SPLIT = {"country": 5.0 / 11.0, "state": 3.0 / 11.0,
-             "county": 2.0 / 11.0, "town": 1.0 / 11.0}
-TOWN_COUNTY = {"Ironbridge": "county_northfield",
-               "Harrowfield": "county_northfield",
-               "Lakeside": "county_southport"}
+# REGISTRY (D8 step 10): views onto the Valdris entry, not literals.
+GOV_SPLIT = VALDRIS_ENTRY.gov_split
+TOWN_COUNTY = VALDRIS_ENTRY.town_county
 WAGE_PER_DAY = 2.0
 # Distress grace period for market companies and junk haulers:
 # 10 days of negative cash before bankruptcy (utilities keep a
@@ -560,10 +559,10 @@ class CompanyRegistry:
 class CompaniesWorld:
     """CourtsWorld plus companies, bracket taxes, utilities, junk."""
 
-    def __init__(self, seed: int = 20261024):
+    def __init__(self, seed: int = 20261024, countries=None):
         self.seed = seed
         self.day = 0
-        self.base = CourtsWorld(seed=seed)
+        self.base = CourtsWorld(seed=seed, countries=countries)
         self.base.company_registry = CompanyRegistry()  # type: ignore[attr-defined]
         self.registry = self.base.company_registry
         self.rng = random.Random(seed + 23)
@@ -584,8 +583,8 @@ class CompaniesWorld:
         # Utilities.
         self.utilities: List[Utility] = []
         self.utility_proto_days: Dict[Tuple[str, str], int] = {}
-        self.utility_grievance: Dict[str, float] = {t: 0.0 for t in TOWNS}
-        self.water_factor_by_town: Dict[str, float] = {t: 1.0 for t in TOWNS}
+        self.utility_grievance: Dict[str, float] = {t: 0.0 for t in self.cw.towns}
+        self.water_factor_by_town: Dict[str, float] = {t: 1.0 for t in self.cw.towns}
         # Waste hauling, GENERALISED (see module docstring): ANY
         # by-product waste stream creates hauling demand through
         # the same mechanism.  Streams modelled here:
@@ -601,11 +600,11 @@ class CompaniesWorld:
         # remains a separate public utility (see _step_utilities);
         # only its uncollected overflow enters hauling demand.
         self.site_refuse: Dict[str, float] = {}  # site id -> units
-        self.town_site_pool: Dict[str, float] = {t: 0.0 for t in TOWNS}  # construction refuse from opened sites
-        self.town_demolition_refuse: Dict[str, float] = {t: 0.0 for t in TOWNS}
-        self.town_industrial_waste: Dict[str, float] = {t: 0.0 for t in TOWNS}
-        self.town_household_overflow: Dict[str, float] = {t: 0.0 for t in TOWNS}
-        self.town_disposal: Dict[str, float] = {t: 0.0 for t in TOWNS}
+        self.town_site_pool: Dict[str, float] = {t: 0.0 for t in self.cw.towns}  # construction refuse from opened sites (registry towns, not the Valdris literal)
+        self.town_demolition_refuse: Dict[str, float] = {t: 0.0 for t in self.cw.towns}
+        self.town_industrial_waste: Dict[str, float] = {t: 0.0 for t in self.cw.towns}
+        self.town_household_overflow: Dict[str, float] = {t: 0.0 for t in self.cw.towns}
+        self.town_disposal: Dict[str, float] = {t: 0.0 for t in self.cw.towns}
         self.waste_haulers: List[WasteHauler] = []
         self.refuse_generated_total: float = 0.0
         self.refuse_hauled_total: float = 0.0
@@ -786,10 +785,23 @@ class CompaniesWorld:
             self._gov_ids_cache = cache
         ids = cache.get(town)
         if ids is None:
-            ids = {"country": "country_valdris",
-                   "state": "state_central_province",
-                   "county": TOWN_COUNTY[town],
-                   "town": f"town_{town.lower()}"}
+            # REGISTRY (phase 2): a town's governments come from
+            # its own entry; the Valdris mapping below is the
+            # legacy fallback for towns no entry claims (which
+            # still raises KeyError on TOWN_COUNTY exactly as
+            # before). Paying an Aldenmark company's tax to
+            # Valdris treasuries would be cross-country leakage.
+            entry = get_registry(self.cw).entry_for_town(town)
+            if entry is None:
+                ids = {"country": "country_valdris",
+                       "state": "state_central_province",
+                       "county": TOWN_COUNTY[town],
+                       "town": f"town_{town.lower()}"}
+            else:
+                ids = {"country": entry.government_id,
+                       "state": entry.state_id,
+                       "county": entry.town_county[town],
+                       "town": entry.town_government_id(town)}
             cache[town] = ids
         return ids
 
@@ -800,7 +812,12 @@ class CompaniesWorld:
         if amount <= 0:
             return
         ids = self._gov_ids_for_town(town)
-        for level, share in GOV_SPLIT.items():
+        # Registry (phase 2): the split shares come from the
+        # town's own entry (same 5/3/2/1 values today, but the
+        # entry is the owner of the mapping, not the Valdris view).
+        _entry = get_registry(self.cw).entry_for_town(town)
+        _split = _entry.gov_split if _entry is not None else GOV_SPLIT
+        for level, share in _split.items():
             gid = ids[level]
             gov = self.gov.governments.get(gid)
             if gov is not None:
@@ -841,7 +858,9 @@ class CompaniesWorld:
             return out
         # Fallback tier mix (documented): 70% low / 29% medium /
         # under 1% high/elite, matching the courts-run class shape.
-        pop = TOWN_POPULATION[town]
+        # Registry (phase 2): cw Town population (union towns).
+        pop = self.cw.towns[town].population if town in self.cw.towns \
+            else TOWN_POPULATION[town]
         return {"low": pop * 0.70, "medium": pop * 0.29,
                 "high": pop * 0.009, "elite": pop * 0.001}
 
@@ -1394,11 +1413,15 @@ class CompaniesWorld:
     def _utility_demand(self, kind: str, town: str) -> float:
         spec = self._utility_specs()[kind]
         ops = sum(1 for e in self.cw.operations.values() if e.town == town)
-        return TOWN_POPULATION[town] * spec["per_capita"] + ops * spec["per_enterprise"]
+        # Registry (phase 2): town population from the cw Town
+        # object (union towns), not the Valdris literal view.
+        pop = self.cw.towns[town].population if town in self.cw.towns \
+            else TOWN_POPULATION[town]
+        return pop * spec["per_capita"] + ops * spec["per_enterprise"]
 
     def _step_utilities(self) -> None:
         specs = self._utility_specs()
-        for town in TOWNS:
+        for town in self.cw.towns:
             ops_here = sum(1 for e in self.cw.operations.values() if e.town == town)
             for kind, spec in specs.items():
                 util = next((u for u in self.utilities
@@ -1674,7 +1697,7 @@ class CompaniesWorld:
         # stream (household overflow) starves.  The stream that
         # produced the demand does not matter for formation --
         # that is the point of the general mechanism.
-        for town in TOWNS:
+        for town in self.cw.towns:
             total_refuse = self._total_hauling_demand(town)
             operating = [h for h in self.waste_haulers
                          if h.town == town and h.status == "operating"]

@@ -126,13 +126,14 @@ import re
 from dataclasses import dataclass, field
 from typing import Dict, List, Optional, Tuple
 
+from vespera.country_registry import VALDRIS_ENTRY
 from vespera.governments import TAX_RATES, TOWN_COUNTY
 from vespera.institutions import InstitutionsWorld
 from vespera.wage_service import published_blended_wage as _wage_for
 
-TOWNS = ("Ironbridge", "Lakeside", "Harrowfield")
-TOWN_POPULATION = {"Ironbridge": 12000.0, "Lakeside": 9000.0,
-                   "Harrowfield": 6000.0}
+# REGISTRY (D8 step 10): views onto the Valdris entry, not literals.
+TOWNS = VALDRIS_ENTRY.towns
+TOWN_POPULATION = VALDRIS_ENTRY.town_population
 
 WAGE_PER_WORKER_DAY = 2.0
 TAX_TOTAL = sum(TAX_RATES.values())  # 0.11
@@ -382,10 +383,10 @@ class ServiceEvent:
 class ServicesWorld:
     """InstitutionsWorld plus emergent service businesses."""
 
-    def __init__(self, seed: int = 20261024):
+    def __init__(self, seed: int = 20261024, countries=None):
         self.seed = seed
         self.day = 0
-        self.inst = InstitutionsWorld(seed=seed)
+        self.inst = InstitutionsWorld(seed=seed, countries=countries)
         self.businesses: List[ServiceBusiness] = []
         self.events: List[ServiceEvent] = []
         self.blocked: List[str] = []

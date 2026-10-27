@@ -218,10 +218,10 @@ class TownsCapitalWorld:
 
     def __init__(self, seed: int = 20261024,
                  expansion_mode: str = EXPANSION_MODE,
-                 capital_town: str = CAPITAL_TOWN):
+                 capital_town: str = CAPITAL_TOWN, countries=None):
         self.seed = seed
         self.day = 0
-        self.base = MissingGapsWorld(seed=seed)
+        self.base = MissingGapsWorld(seed=seed, countries=countries)
         self.cw = self.base.cw
         self.expansion_mode = expansion_mode
         self.capital_town = capital_town

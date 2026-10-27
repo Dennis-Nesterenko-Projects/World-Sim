@@ -286,10 +286,10 @@ class Insurer:
 class InsuranceWorld:
     """HousingWorld + loss history, insurers, policies, claims."""
 
-    def __init__(self, seed: int = 20261024):
+    def __init__(self, seed: int = 20261024, countries=None):
         self.seed = seed
         self.day = 0
-        self.housing = HousingWorld(seed=seed)
+        self.housing = HousingWorld(seed=seed, countries=countries)
         # Passthroughs, mirroring the housing layer's style.
         self.fam = self.housing.fam
         self.comp = self.housing.comp

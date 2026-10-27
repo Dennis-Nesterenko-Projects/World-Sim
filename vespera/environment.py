@@ -238,10 +238,10 @@ class EnvironmentWorld:
     Backbone ledgers are never mutated.
     """
 
-    def __init__(self, seed: int = 20261024):
+    def __init__(self, seed: int = 20261024, countries=None):
         self.seed = seed
         self.day = 0
-        self.base = SafetyNetWorld(seed=seed)
+        self.base = SafetyNetWorld(seed=seed, countries=countries)
         self.cw = self.base.cw
         self.exp = self.base.exp
         self.demo = self.base.demo

@@ -314,10 +314,10 @@ class PropSale:
 class PropertyWorld:
     """InsuranceWorld + property management, brokerage, landlords."""
 
-    def __init__(self, seed: int = 20261024):
+    def __init__(self, seed: int = 20261024, countries=None):
         self.seed = seed
         self.day = 0
-        self.ins = InsuranceWorld(seed=seed)
+        self.ins = InsuranceWorld(seed=seed, countries=countries)
         self.housing = self.ins.housing
         self.fam = self.ins.fam
         self.comp = self.ins.comp
@@ -653,7 +653,11 @@ class PropertyWorld:
             demand = sum(m.balance for m in self.prop_mortgages.values()
                          if m.town == fam.town and m.status == "active")
             supply = bank.deposits + bank.equity
-            rate = interest_rate(demand, supply)
+            # Registry (phase 2): the borrowing family's own country's
+            # policy rate prices the mortgage, not Valdris's.
+            from vespera.country_registry import get_registry
+            _country = get_registry(self.cw).country_of_town(fam.town) or "valdris"
+            rate = interest_rate(demand, supply, _country)
             daily = mortgage_daily_payment(loan, rate)
             daily_income = PERSONAL_INCOME_BY_TIER.get(fam.tier, 2.0) * len(fam.members)
             if fam.cash < down or daily_income < 2.0 * daily or bank.cash < loan:

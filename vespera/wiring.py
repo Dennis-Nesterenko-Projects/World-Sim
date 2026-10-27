@@ -188,10 +188,10 @@ class WiringWorld:
     promotion.  Main run is organic; see run_wiring.py for the
     separately labelled stressed bank run."""
 
-    def __init__(self, seed: int = 20261024):
+    def __init__(self, seed: int = 20261024, countries=None):
         self.seed = seed
         self.day = 0
-        self.base = VehiclesWorld(seed=seed)
+        self.base = VehiclesWorld(seed=seed, countries=countries)
         self.sf = self.base.base
         self.demo = self.sf.demo
         self.media = self.sf.media

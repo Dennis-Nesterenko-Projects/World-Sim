@@ -297,10 +297,10 @@ class ReligionWorld:
     """EconomyWorld + emergent religion/culture institutions.
     Backbone ledgers are never mutated."""
 
-    def __init__(self, seed: int = 20261024):
+    def __init__(self, seed: int = 20261024, countries=None):
         self.seed = seed
         self.day = 0
-        self.base = EconomyWorld(seed=seed)
+        self.base = EconomyWorld(seed=seed, countries=countries)
         self.cw = self.base.cw
         self.events: List[str] = []
         # GRIEVANCE-TRUTH AUDIT: fallback flag (see _grievance).

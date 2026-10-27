@@ -186,13 +186,15 @@ from dataclasses import dataclass, field
 from typing import Dict, List, Optional, Tuple
 
 from vespera.bail_prison import BailPrisonWorld
+from vespera.country_registry import VALDRIS_ENTRY
 from vespera.emergent_generation import TRANSFORMS
 
 # ---------------------------------------------------------------- constants
 # All proposed values, tabled for Dennis/tribunal override (design s7).
 GOODS = list(TRANSFORMS.keys())
 REF_PRICE = {g: TRANSFORMS[g][1] for g in GOODS}
-TOWNS_BACKBONE = ("Ironbridge", "Lakeside", "Harrowfield")
+# REGISTRY (D8 step 10): view onto the Valdris entry, not a literal.
+TOWNS_BACKBONE = VALDRIS_ENTRY.towns
 
 WINDOW_DAYS = 30
 CONTRACT_MIN_FULFILLED_DAYS = 5
@@ -388,10 +390,10 @@ class MarketDayRecord:
 class MarketWorld:
     """BailPrisonWorld + town markets, contracts, distributors."""
 
-    def __init__(self, seed: int = 20261024, market_enabled: bool = True):
+    def __init__(self, seed: int = 20261024, market_enabled: bool = True, countries=None):
         self.seed = seed
         self.day = 0
-        self.base = BailPrisonWorld(seed=seed)
+        self.base = BailPrisonWorld(seed=seed, countries=countries)
         self.cw = self.base.cw
         self.events: List[str] = []
         self.market_enabled = market_enabled
@@ -495,25 +497,44 @@ class MarketWorld:
 
     # -- policy snapshot (one-day lag) --------------------------------
     def _read_policies(self) -> Dict[str, Dict[str, float]]:
-        """Current policy values per town, from government objects."""
-        from vespera.governments import STATE_ID, TOWN_COUNTY
+        """Current policy values per town, from government objects.
+
+        REGISTRY (phase 2): each town reads its OWN country's
+        policy — country rate from its country government, state /
+        county rates from its entry, road factor from its county.
+        Valdris towns read exactly the old values.
+        """
+        from vespera.country_registry import get_registry
         govw = self._governments()
         out: Dict[str, Dict[str, float]] = {}
         if govw is None:
             return out
         govs = govw.governments
-        country_rate = float(govs["country_valdris"].policies.get(
-            "base_tax_rate", 0.05)) if "country_valdris" in govs else 0.05
-        for town in TOWNS_BACKBONE:
+        reg = get_registry(self.cw)
+        for town in self._towns():
+            entry = reg.entry_for_town(town)
+            if entry is None:
+                country_rate = float(govs["country_valdris"].policies.get(
+                    "base_tax_rate", 0.05)) if "country_valdris" in govs else 0.05
+                state_rate, county_rate = 0.03, 0.02
+                county = None
+            else:
+                cgov = govs.get(entry.government_id)
+                country_rate = float(cgov.policies.get(
+                    "base_tax_rate", entry.tax_rates["country"])) \
+                    if cgov is not None else entry.tax_rates["country"]
+                state_rate = entry.tax_rates["state"]
+                county_rate = entry.tax_rates["county"]
+                county = entry.town_county[town]
             tgov = govs.get(f"town_{town.lower()}")
             local_fee = float(tgov.policies.get("local_fee", 0.01)) \
                 if tgov is not None else 0.01
-            county = TOWN_COUNTY[town]
-            road = float(getattr(govw, "road_factor", {}).get(county, 1.0))
+            road = float(getattr(govw, "road_factor", {}).get(county, 1.0)) \
+                if county is not None else 1.0
             out[town] = {
                 "country": country_rate,
-                "state": 0.03,
-                "county": 0.02,
+                "state": state_rate,
+                "county": county_rate,
                 "town_fee": local_fee,
                 "road_factor": road,
             }
@@ -563,11 +584,23 @@ class MarketWorld:
         seller.cash += amount - tax
         govw = self._governments()
         if govw is not None:
-            from vespera.governments import STATE_ID, TOWN_COUNTY
+            # REGISTRY (phase 2): the tax split pays the
+            # transaction town's OWN governments. Paying an
+            # Aldenmark sale's tax to Valdris treasuries would be
+            # cross-country leakage; the legacy mapping below is
+            # for towns no entry claims (old behavior).
+            from vespera.country_registry import get_registry
             govs = govw.governments
-            govs["country_valdris"].add_revenue(amount * rates["country"])
-            govs[STATE_ID].add_revenue(amount * rates["state"])
-            govs[TOWN_COUNTY[town]].add_revenue(amount * rates["county"])
+            entry = get_registry(self.cw).entry_for_town(town)
+            if entry is None:
+                from vespera.governments import STATE_ID, TOWN_COUNTY
+                govs["country_valdris"].add_revenue(amount * rates["country"])
+                govs[STATE_ID].add_revenue(amount * rates["state"])
+                govs[TOWN_COUNTY[town]].add_revenue(amount * rates["county"])
+            else:
+                govs[entry.government_id].add_revenue(amount * rates["country"])
+                govs[entry.state_id].add_revenue(amount * rates["state"])
+                govs[entry.town_county[town]].add_revenue(amount * rates["county"])
             govs[f"town_{town.lower()}"].add_revenue(amount * rates["town"])
         self.mkt_paid_total += amount
         self.mkt_received_net_total += amount - tax
@@ -619,7 +652,13 @@ class MarketWorld:
         return self
 
     def _towns(self) -> List[str]:
-        present = [t for t in TOWNS_BACKBONE if t in self.cw.towns]
+        # REGISTRY (phase 2): market towns are the registry towns
+        # present in cw.towns, in registry order — Valdris first,
+        # then any extra country. Valdris-only: identical to the
+        # old TOWNS_BACKBONE filter (same list, same order).
+        from vespera.country_registry import get_registry
+        reg = get_registry(self.cw)
+        present = [t for t in reg.towns_in_order() if t in self.cw.towns]
         return present if present else list(self.cw.towns.keys())
 
     def _producers(self, town: str, good: str):
