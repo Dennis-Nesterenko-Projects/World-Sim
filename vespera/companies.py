@@ -1158,7 +1158,20 @@ class CompaniesWorld:
                 comp.revenue_total += max(0.0, delta)
                 self._levy_taxes(comp, delta, 0.0, 0.0)
             else:
-                margin = op.capacity * op.margin
+                # FOOD CHAIN (D8 step 11a): grain/food operations
+                # earn on yesterday's published actual output, not
+                # capacity -- the same actuals construction booked
+                # that morning, so the investment-capital separation
+                # (capital -= margin as the company += margin) stays
+                # exact instead of drifting by (capacity - actual)
+                # x margin every day.  Without a food layer (or on
+                # day 1, before the first publish) the booking is
+                # exactly the old capacity x margin.
+                _actual_prev = getattr(cw, "food_actual_prev", None) or {}
+                if op.output in ("grain", "food") and op.entity_id in _actual_prev:
+                    margin = float(_actual_prev[op.entity_id]) * op.margin
+                else:
+                    margin = op.capacity * op.margin
                 # Wage backbone: operation wage bill at the town's
                 # operative blended wage (yesterday's published
                 # wage), not the flat $2.00 constant.
@@ -1175,20 +1188,26 @@ class CompaniesWorld:
                 # company receives it) and balloons -- an early
                 # version of this layer did exactly that.
                 self.cw.add_capital(op.town, -margin)
-                if op.kind == "mine" and margin < 0:
-                    # Mines are cost centres by backbone design
-                    # (construction.py: "their value is in enabling
-                    # downstream production; the shared capital pool
-                    # absorbs the deficit").  The deficit is
-                    # therefore a documented investment-capital
-                    # subsidy, not company insolvency: investment
-                    # capital pays the shortfall, the mine's cash
-                    # stays at 0, and downstream profits reinvest
-                    # into capital to fund it (see
-                    # _investment_transfers).  Without this, every
-                    # mine bankrupts in days and the material chain
-                    # collapses -- which is exactly what an early
-                    # version of this layer did.
+                if op.kind in ("mine", "farm") and margin < 0:
+                    # Mines and farms are cost centres by backbone
+                    # design (construction.py: "their value is in
+                    # enabling downstream production; the shared
+                    # capital pool absorbs the deficit").  The
+                    # deficit is therefore a documented
+                    # investment-capital subsidy, not company
+                    # insolvency: investment capital pays the
+                    # shortfall, the mine's / farm's cash stays at
+                    # 0, and downstream profits reinvest into
+                    # capital to fund it (see _investment_transfers).
+                    # Without this, every mine bankrupts in days and
+                    # the material chain collapses -- which is
+                    # exactly what an early version of this layer
+                    # did, and what farms did before this branch
+                    # was extended to them (day-57 farms bankrupting
+                    # by day 70 in the first food-chain run).
+                    # S0 routing: the subsidy comes from the
+                    # operation town's country's pool, never the
+                    # Valdris legacy property.
                     subsidy = min(-margin, max(0.0, self.cw.capital_of(op.town)))
                     self.cw.add_capital(op.town, -subsidy)
                     self.mine_subsidies_total += subsidy

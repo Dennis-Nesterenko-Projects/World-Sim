@@ -119,7 +119,6 @@ stated reason (both backbone identities are exact).
 
 from __future__ import annotations
 
-import hashlib
 from collections import deque
 from dataclasses import dataclass, field
 from typing import Dict, List, Optional, Tuple
@@ -137,12 +136,12 @@ CARE_ALLOCATION_BASE = 40.0   # $/day per home
 CARE_ALLOCATION_PER_RESIDENT = 1.0
 CARE_WAGE = 2.0               # $/carer/day (backbone flat wage)
 CARE_SUPPLY_PER_RESIDENT = 0.20
-FOOD_NEED_PER_PERSON = 0.50   # units/person/day
-FOOD_SEED_PER_PERSON = 1.2    # days of stock at seed, per person
-FOOD_INFLOW_LO = 0.46         # inflow factor range (per person/day)
-FOOD_INFLOW_HI = 0.50
-HUNGER_HEALTH_FACTOR = 0.20   # health multiplier per hunger share
-HUNGER_LABOUR_PER_PERSON = 0.10
+# FOOD CHAIN (D8 step 11a): the conjured-inflow food constants are
+# DELETED, not zeroed.  Food need is now the NEEDS scale
+# (0.10/person/day, see food_chain.py); the hunger factors live
+# in food_chain.py (HUNGER_HEALTH_FACTOR 0.20, HUNGER_LABOUR_PER_
+# PERSON 0.10).  FoodTown below is a DERIVED VIEW over the food
+# layer's published state, never a source of stock.
 WELFARE_THRESHOLD = 2.00      # $/day (old flat wage)
 WELFARE_TAKEUP = 0.10
 WELFARE_RATE = 0.50           # $/day per income-paid recipient
@@ -161,11 +160,6 @@ FIRE_DEDUCTIBLE_MIN, FIRE_DEDUCTIBLE_MAX = 10.0, 50.0
 
 def clamp(x: float, lo: float, hi: float) -> float:
     return max(lo, min(hi, x))
-
-
-def md5_offset(key: str) -> float:
-    """Deterministic offset in [0, 1) from a key (never Python hash())."""
-    return int(hashlib.md5(key.encode()).hexdigest()[:8], 16) / 0xFFFFFFFF
 
 
 def fire_price(count: int, total: float, holders: int) -> Optional[Dict[str, float]]:
@@ -206,15 +200,22 @@ class CareHome:
 
 @dataclass
 class FoodTown:
+    """Derived view over the food layer's published state (D8 step
+    11a).  This dataclass never creates stock: _step_food copies
+    the food layer's previous-day published values into it.  The
+    old inflow_factor / inflow_cum fields are DELETED -- the
+    conjured 0.46-0.50/person/day inflow that drained to 0.0 by
+    construction is gone, not zeroed."""
+
     town: str
     stock: float = 0.0
-    inflow_factor: float = 0.48
-    inflow_cum: float = 0.0
     consumption_cum: float = 0.0
     unmet_cum: float = 0.0
     hunger_days: int = 0
     hungry_cum: float = 0.0
+    hungry_today: float = 0.0
     labour_lost_cum: float = 0.0
+    labour_lost_today: float = 0.0
 
 
 @dataclass
@@ -454,42 +455,45 @@ class MissingGapsWorld:
 
     # -- food ---------------------------------------------------------
     def _step_food(self) -> None:
+        """Derived view (D8 step 11a): copy the food layer's
+        previous-day published state (cw.food_derived) into the
+        FoodTown entries.  The food layer steps AFTER this world
+        each day, so the view lags reality by one day (publish
+        pattern, same as the transport leg).  Without a food layer
+        there is no published state: entries are created empty
+        and left untouched -- no conjured inflow, no consumption,
+        no stock.  A standalone MissingGapsWorld therefore reports
+        food stock 0.0 and says so in its totals, rather than
+        manufacturing food.  The old food_health_multiplier method
+        is DELETED: the hunger -> outbreak concept is wired
+        directly (food layer publishes cw.food_hunger_share_prev,
+        health reads it), and a method no caller could reach
+        (health is deeper in the chain than this world) does not
+        survive as a dead ledger."""
+        con = self._find_obj("ConstructionWorld")
+        published = getattr(con, "food_derived", None) if con is not None else None
+        if published is None:
+            published = getattr(self.cw, "food_derived", None)
         for town in self.places():
             pop = self._place_population(town)
             if pop <= 0:
                 continue
             if town not in self.food:
-                factor = FOOD_INFLOW_LO + (FOOD_INFLOW_HI - FOOD_INFLOW_LO) * md5_offset(town)
-                self.food[town] = FoodTown(town=town, stock=pop * FOOD_SEED_PER_PERSON,
-                                           inflow_factor=factor)
+                self.food[town] = FoodTown(town=town, stock=0.0)
             ft = self.food[town]
-            inflow = ft.inflow_factor * pop
-            desired = FOOD_NEED_PER_PERSON * pop
-            actual = min(desired, ft.stock + inflow)
-            unmet = desired - actual
-            ft.stock = ft.stock + inflow - actual
-            ft.inflow_cum += inflow
-            ft.consumption_cum += actual
-            ft.unmet_cum += unmet
-            if unmet > 0:
-                ft.hunger_days += 1
-                hungry = unmet / FOOD_NEED_PER_PERSON
-                ft.hungry_cum += hungry
-                ft.labour_lost_cum += hungry * HUNGER_LABOUR_PER_PERSON
-                self._event_once(f"hunger_{town}",
-                                 f"Day {self.day}: first hunger day in {town} "
-                                 f"(unmet {unmet:.1f} units)")
-
-    def food_health_multiplier(self, town: str) -> float:
-        ft = self.food.get(town)
-        if ft is None:
-            return 1.0
-        pop = self._place_population(town)
-        if pop <= 0 or self.day <= 0:
-            return 1.0
-        # hunger share averaged over the run so far
-        share = (ft.hungry_cum / max(1, self.day)) / pop if pop else 0.0
-        return 1.0 + HUNGER_HEALTH_FACTOR * share
+            if published is not None and town in published:
+                d = published[town]
+                ft.stock = float(d["stock"])
+                ft.consumption_cum = float(d["consumption_cum"])
+                ft.unmet_cum = float(d["unmet_cum"])
+                ft.hunger_days = int(d["hunger_days"])
+                ft.hungry_cum = float(d["hungry_cum"])
+                ft.hungry_today = float(d["hungry_today"])
+                ft.labour_lost_cum = float(d["labour_lost_cum"])
+                ft.labour_lost_today = float(d["labour_lost_today"])
+                if float(d["unmet_cum"]) > 0 and ft.hunger_days == 1:
+                    self._event_once(f"hunger_{town}",
+                                     f"Day {self.day}: first hunger day in {town}")
 
     # -- case register --------------------------------------------------
     def _register_counts_rebuild(self) -> None:
@@ -832,7 +836,9 @@ class MissingGapsWorld:
         t["care_wages"] = float(sum(h.wages_total for h in self.care_homes.values()))
         t["care_supplies"] = float(sum(h.supplies_total for h in self.care_homes.values()))
         t["food_stock"] = float(sum(f.stock for f in self.food.values()))
-        t["food_inflow"] = float(sum(f.inflow_cum for f in self.food.values()))
+        # No food_inflow total: the conjured inflow is deleted, not
+        # zeroed.  Without a food layer these FoodTown entries are
+        # an empty derived view (stock 0.0, no consumption).
         t["food_consumption"] = float(sum(f.consumption_cum for f in self.food.values()))
         t["food_unmet"] = float(sum(f.unmet_cum for f in self.food.values()))
         t["food_hunger_days"] = float(sum(f.hunger_days for f in self.food.values()))
@@ -881,7 +887,8 @@ class MissingGapsWorld:
         checks.append(f"care homes: {sum(1 for h in self.care_homes.values() if not h.closed)} operating, "
                       f"residents {sum(h.residents for h in self.care_homes.values() if not h.closed):.1f}, "
                       f"carers {sum(h.trained_carers for h in self.care_homes.values() if not h.closed):.1f}")
-        # food stock non-negative and inflow identity
+        # food stock non-negative (derived view; the food layer
+        # validates its own stock/flow identities)
         for town, f in self.food.items():
             if f.stock < -0.01:
                 gaps.append(f"food stock negative in {town}: {f.stock}")
