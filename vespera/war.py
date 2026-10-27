@@ -86,22 +86,29 @@ value. Band stays effectiveness-based in Stage A (audit
 §16 item M-C4: the band-to-CP move is a later restructure,
 not a Stage A change).
 
-Gap-7 wiring and its honest limit (stated, not hidden):
-the daily formation check runs inside
-``SecurityForcesWorld.step`` over (a) ``cw.displaced`` and
-(b) groups registered via the hook attribute
-``war_parent_groups`` (same hook pattern as
-``settlement_grievance_by_town``). In the live BorderCore
-chain, ``cw.displaced`` is permanently empty -- only the
-demo world ever calls ``cw.step()`` (``unified_world.py:653``)
--- and no live-chain layer forms emergent groups, so an
-unmodified live run supplies NO parents and no engagement
-fires. The wiring is complete and proven in a live-chain
-step (see tests); the parent SUPPLY is the remaining hole
-and belongs to live-chain group formation (a separate
-build: either step ``cw`` in the live chain or land a
-live-chain group-formation layer). Stage A must not fake
-supply by lowering thresholds or fabricating groups.
+Gap-7 wiring (corrected by the parent-supply build, 2026-10-27
+-- the earlier claim that ``cw.displaced`` is permanently
+empty was WRONG, proven by probe): the daily formation check
+runs inside ``SecurityForcesWorld.step`` over (a)
+``cw.displaced`` and (b) groups registered via the hook
+attribute ``war_parent_groups`` (same hook pattern as
+``settlement_grievance_by_town``). In the SecurityForcesWorld
+chain ``cw`` IS stepped daily and construction closures DO
+feed ``cw.displaced`` -- in the standard 75-day run, 11 lumber
+works close on day 56 (input-starved: allocation 0.44 < 0.5
+for 3 days) and all 11 groups are visible to parent_groups.
+The BorderCore chain does not run this layer at all, so its
+``cw.displaced`` state is moot here. The real Stage A hole
+was never the pipe: it was QUALIFICATION -- closure groups
+seed at grievance 0.85 / resentment 0.50 / cohesion 0.60 and
+only decayed, so they could never reach the try_form
+minima. The parent-supply build closes it with displacement
+hardening (construction.py step loop, harden_day in
+population_groups.py): standing displaced groups hold
+grievance and grow resentment/cohesion 0.01/day, reaching
+the UNCHANGED minima after 10 days. Stage A must not fake
+supply by lowering thresholds or fabricating groups -- and
+this build does neither.
 
 Casualty flow (People-team interface):
 ``war_deaths`` records ``{town, cohort, count, day,
@@ -371,9 +378,10 @@ class WarLayer:
         attribute ``war_parent_groups`` (outer layers feed
         groups the same way they publish
         ``settlement_grievance_by_town``). Deduped by id.
-        In the live BorderCore chain ``cw.displaced`` is empty
-        (cw is never stepped there), so today the hook is the
-        only live supply -- see the module docstring.
+        In the SecurityForcesWorld chain ``cw.displaced`` is
+        the PRIMARY live supply (construction closures feed it
+        daily; see the module docstring) and the hook is the
+        secondary supply for outer-layer sources.
         """
         out: List[PopulationGroup] = []
         seen: Set[str] = set()

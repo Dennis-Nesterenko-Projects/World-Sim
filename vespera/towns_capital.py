@@ -317,9 +317,28 @@ class TownsCapitalWorld:
             total = float(demo.total_population)
             births = float(demo.total_births)
             deaths = float(demo.total_deaths)
+            # Ruling (a), Dennis 2026-10-27: the gate tests NATURAL
+            # increase, not war deaths. Cumulative war deaths are
+            # the DURABLE applied figure (the war_deaths_applied
+            # log, whose applied_total is exactly what was debited
+            # into deaths_total), so pending (unapplied) deaths
+            # affect neither leg, and a no-war chain (empty log,
+            # or no log at all) behaves exactly as the old gate.
+            # The 27,005 bar is UNCHANGED; only which deaths count
+            # changes. Day 74 failed on the TOTAL leg (27004.24 <
+            # 27,005 with natural net still +18.55), so both legs
+            # must use natural figures — a births-only fix would
+            # have fixed nothing.
+            war = 0.0
+            for rec in getattr(demo, "war_deaths_applied", []) or []:
+                war += float(rec.get("applied_total",
+                                     rec.get("count", 0.0)))
+            natural_total = total + war
+            natural_deaths = deaths - war
         except Exception:
             return False
-        return total >= POP_GROWTH_TOTAL_MIN and births > deaths
+        return (natural_total >= POP_GROWTH_TOTAL_MIN
+                and births > natural_deaths)
 
     # -- capital --------------------------------------------------------
     def _capital_staff_target(self) -> float:

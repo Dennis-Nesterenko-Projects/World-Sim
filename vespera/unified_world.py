@@ -821,7 +821,8 @@ class UnifiedWorld:
                 f"now hireable by construction and lantern enterprises",
                 self.cw.academia_town))
         # Displaced groups from construction closures are already in
-        # cw.displaced; their decay is handled inside cw.step().
+        # cw.displaced; their lifecycle (hardening while standing
+        # displaced, decay otherwise) is handled inside cw.step().
 
     def run(self, days: int) -> "UnifiedWorld":
         for _ in range(days):

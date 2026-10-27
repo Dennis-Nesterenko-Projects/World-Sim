@@ -3135,8 +3135,25 @@ class ConstructionWorld:
         for auth in self.authorities.values():
             if auth.trust < 0.60:
                 auth.trust = min(0.60, auth.trust + 0.02)
+        # Displaced-group lifecycle (parent-supply build): a group
+        # standing in cw.displaced HARDENS (grievance held, resentment
+        # and cohesion grow -- see harden_day in population_groups.py)
+        # instead of decaying, because its cause -- joblessness
+        # without rehire -- persists. After 10 standing days a
+        # closure group (0.85 / 0.50 / 0.60) reaches the UNCHANGED
+        # try_form_insurgent minima and can form; a fresh closure
+        # group cannot. Anything else in this list (dissolved, or
+        # size 0 -- neither occurs from _close_operation) decays.
+        # Sizes and ledger counters are untouched here: rehire is
+        # tracked in the counters, town grievance reads sizes only,
+        # so this change moves no existing vault figure except
+        # war-layer outcomes.
         for g in self.displaced:
-            g.decay_day()
+            if (g.status == "displaced" and not g.dissolved
+                    and g.size > 0):
+                g.harden_day()
+            else:
+                g.decay_day()
         # Applicant resentment is long-lived: decays x0.98/day, grievance x0.90.
         for key in list(self.applicant_grievance):
             gr, res = self.applicant_grievance[key]

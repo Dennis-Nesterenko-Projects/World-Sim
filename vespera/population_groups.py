@@ -76,6 +76,30 @@ RESENTMENT_DECAY = 0.98
 RESENTMENT_AMPLIFICATION = 0.50
 REFUSAL_RESENTMENT = 0.15   # resentment added per refused day
 DISPLACEMENT_RESENTMENT = 0.35  # resentment added on displacement
+# Displacement hardening (parent-supply build, 2026-10-27): the
+# daily dynamic for a group that REMAINS displaced. Decay models
+# grievance fading after its cause passes; for a displaced group
+# the cause -- loss of livelihood without rehire -- is ongoing,
+# so grievance is HELD (not decayed) while displaced, resentment
+# grows 0.01/day (each further day without income deepens it),
+# and cohesion grows 0.01/day (shared hardship binds the cohort),
+# capped at 0.85 (the unified-world parent cohesion cap).
+# Consequence, not a threshold change: a closure group seeded at
+# grievance 0.85 / resentment 0.50 / cohesion 0.60 reaches the
+# UNCHANGED try_form_insurgent minima (effective 0.85 /
+# resentment 0.60 / cohesion 0.70, security.py) after 10 standing
+# days. Rates are conservative against existing stock moves
+# (0.05/day support drift, 15%/day radical regrowth, up to 0.12
+# single-event backlash resentment). Counterweights that still
+# bind: union support lowers grievance/resentment where unions
+# pay (institutions.py), the response ladder suppresses formed
+# groups, and the war band check gates engagements. Rehire is
+# tracked in ledger counters, not per group, so a group object
+# hardens while it stands in cw.displaced; that record-keeping
+# limit is stated, not hidden.
+HARDENING_RESENTMENT_PER_DAY = 0.01
+HARDENING_COHESION_PER_DAY = 0.01
+HARDENING_COHESION_CAP = 0.85
 
 
 def _slug(text: str) -> str:
@@ -126,6 +150,19 @@ class PopulationGroup:
         """One day of decay: grievance falls fast, resentment slowly."""
         self.grievance = round(self.grievance * GRIEVANCE_DECAY, 4)
         self.resentment = round(self.resentment * RESENTMENT_DECAY, 4)
+
+    def harden_day(self) -> None:
+        """One day of displacement hardening: grievance HELD (its
+        cause -- joblessness without rehire -- persists), resentment
+        +0.01 (capped 1.0), cohesion +0.01 (capped 0.85). Called by
+        ConstructionWorld.step for groups standing in cw.displaced;
+        it never changes size, status, or location, and never
+        touches the try_form_insurgent minima."""
+        self.resentment = round(
+            min(1.0, self.resentment + HARDENING_RESENTMENT_PER_DAY), 4)
+        self.cohesion = round(
+            min(HARDENING_COHESION_CAP,
+                self.cohesion + HARDENING_COHESION_PER_DAY), 4)
 
     def split(self, fraction: float, new_entity_id: str, new_name: str) -> "PopulationGroup":
         """Split off a fraction as a new group.
