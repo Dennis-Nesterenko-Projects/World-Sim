@@ -427,10 +427,14 @@ def test_gap7_formation_fires_in_live_chain_step():
     # Same step: size 25 >= floor + act + police -> skirmish.
     assert len(layer.engagements) >= 1
     assert layer.engagements[0].scale == "skirmish"
-    # Casualty records exist (fallback list: this worktree has
-    # no People-builder queue yet) with real cohort names.
-    assert layer.pending_war_deaths_local != []
-    for rec in layer.pending_war_deaths_local:
+    # Casualty records exist. On merged master the People half's
+    # DemographicsWorld queue exists, so the war layer routes there
+    # (war.py:460 duck-type); the local list is only the fallback
+    # when no demo queue is present (as in the Gov&law worktree).
+    demo_queue = getattr(getattr(sec, "demo", None), "pending_war_deaths", None)
+    records = demo_queue if demo_queue else layer.pending_war_deaths_local
+    assert records != []
+    for rec in records:
         assert rec["cohort"] in COHORTS
         assert rec["town"] == "Ironbridge"
         assert rec["engagement_id"] == layer.engagements[0].engagement_id
