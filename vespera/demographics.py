@@ -168,6 +168,30 @@ COHORTS = ("children", "young_working", "prime_working",
            "older_working", "elderly")
 WORKING_COHORTS = ("young_working", "prime_working", "older_working")
 
+
+class WarDeathIdentityError(ValueError):
+    """deaths_total != ageing_deaths + war_deaths for a town.
+
+    Raised loudly (never a silent gap entry) when the war-death
+    identity fails, so a double-counted or dropped war death
+    cannot hide inside an aggregate death figure.
+    """
+
+
+# War deaths (War Stage A, demographic side): debit order in REAL
+# cohort names. Audit C2 governs: the design's "working-age
+# cohorts first, then young-adult cohorts" at 80/20 is
+# incoherent because young_working IS a working cohort
+# (WORKING_COHORTS above), so the 80/20 split is dropped
+# entirely. Restated order: prime_working, older_working,
+# young_working (the working cohorts, most-established first),
+# then children, then elderly last — never elderly-first by
+# accident. The debit exhausts each cohort in order; it is
+# not a percentage split, so every death is attributed to
+# exactly one cohort and the total is exact.
+WAR_DEBIT_ORDER = ("prime_working", "older_working", "young_working",
+                   "children", "elderly")
+
 # Age-band widths in years (elderly has no upper bound).
 COHORT_WIDTH_YEARS = {
     "children": 18.0, "young_working": 17.0, "prime_working": 20.0,
@@ -228,6 +252,14 @@ class TownCohorts:
     births_total: float = 0.0
     deaths_total: float = 0.0
     retirements_total: float = 0.0
+    # War deaths (War Stage A, demographic side): cumulative
+    # ageing deaths and war deaths are tracked separately so
+    # the identity deaths_total == ageing + war can be
+    # checked loudly instead of assumed. deaths_total is
+    # the sum of both, and deaths_by_cohort counts both.
+    ageing_deaths_total: float = 0.0
+    war_deaths_total: float = 0.0
+    war_deaths_by_cohort: Dict[str, float] = field(default_factory=dict)
     # Formation seed mix, for settlements only: the origin
     # cohort shares on the day the settlement cohort was
     # first created (empty for backbone towns, which are
@@ -253,6 +285,7 @@ class TownCohorts:
         for cohort in COHORTS:
             self.counts.setdefault(cohort, 0.0)
             self.deaths_by_cohort.setdefault(cohort, 0.0)
+            self.war_deaths_by_cohort.setdefault(cohort, 0.0)
 
     @property
     def total(self) -> float:
@@ -427,6 +460,7 @@ class TownCohorts:
             self.deaths_by_cohort[cohort] += deaths[cohort]
         deaths_total = sum(deaths.values())
         self.deaths_total += deaths_total
+        self.ageing_deaths_total += deaths_total
         # 3. Births into children, from the FERTILE band only
         # (young + prime working-age), not total population.
         # Fertile rate = crude rate / initial fertile share,
@@ -441,6 +475,89 @@ class TownCohorts:
         self.births_total += births
         return {"births": births, "deaths": deaths_total,
                 "retirements": retirements, "deaths_by_cohort": deaths}
+
+    def apply_war_deaths(self, count: float, day: int,
+                         engagement_id: str,
+                         cohort: str | None = None) -> Dict[str, float]:
+        """Debit war deaths from cohorts, exactly once.
+
+        War deaths are NEVER also ageing deaths, migration,
+        or a Town.population edit: this is the single debit,
+        and it counts in deaths_total and deaths_by_cohort
+        so the place + births - deaths identity still holds
+        (validate() conservation is unchanged by war deaths).
+        A serving soldier is never deducted here or at
+        recruitment — recruitment is a roster count on the
+        force side, not a population debit — so a soldier
+        stays counted in town population until killed, and
+        only the killed count arrives here.
+
+        Debit order is WAR_DEBIT_ORDER when no cohort is
+        given; an explicit cohort debits that cohort only.
+        Requesting more than the place holds raises
+        ValueError (fail loudly) instead of silently
+        dropping deaths or driving a cohort negative.
+        Returns the per-cohort breakdown actually debited.
+        """
+        if count < 0:
+            raise ValueError(
+                f"war deaths count must be >= 0, got {count} "
+                f"for {self.name} day {day} engagement {engagement_id}")
+        if count == 0:
+            return {}
+        if cohort is not None:
+            if cohort not in COHORTS:
+                raise ValueError(
+                    f"unknown cohort {cohort!r} for war deaths in "
+                    f"{self.name} day {day} engagement {engagement_id}")
+            order = (cohort,)
+        else:
+            order = WAR_DEBIT_ORDER
+        remaining = float(count)
+        breakdown: Dict[str, float] = {}
+        for c in order:
+            if remaining <= 1e-9:
+                break
+            take = min(self.counts[c], remaining)
+            if take > 0:
+                breakdown[c] = take
+                remaining -= take
+        if remaining > 1e-9:
+            raise ValueError(
+                f"war deaths {count} exceed {self.name} population "
+                f"{self.total} on day {day} engagement "
+                f"{engagement_id}: shortfall {remaining}")
+        for c, take in breakdown.items():
+            self.counts[c] -= take
+            if self.counts[c] < 0 and self.counts[c] > -1e-9:
+                self.counts[c] = 0.0
+            self.deaths_by_cohort[c] += take
+            self.war_deaths_by_cohort[c] += take
+        applied = sum(breakdown.values())
+        self.deaths_total += applied
+        self.war_deaths_total += applied
+        return breakdown
+
+    def check_war_death_identity(self, tol: float = 1e-6) -> None:
+        """Fail loudly unless deaths == ageing + war, by cohort sum too.
+
+        Raises WarDeathIdentityError on any mismatch, so a
+        double-counted, dropped, or tampered war death cannot
+        hide inside an aggregate. Safe to call on any town:
+        towns with no war deaths satisfy it trivially, since
+        step_day tracks ageing deaths exactly.
+        """
+        expected = self.ageing_deaths_total + self.war_deaths_total
+        if abs(self.deaths_total - expected) > tol:
+            raise WarDeathIdentityError(
+                f"{self.name}: deaths_total {self.deaths_total} != "
+                f"ageing {self.ageing_deaths_total} + war "
+                f"{self.war_deaths_total}")
+        cohort_sum = sum(self.deaths_by_cohort.values())
+        if abs(cohort_sum - self.deaths_total) > tol:
+            raise WarDeathIdentityError(
+                f"{self.name}: deaths_by_cohort sum {cohort_sum} != "
+                f"deaths_total {self.deaths_total}")
 
 
 class DemographicsWorld:
@@ -504,6 +621,18 @@ class DemographicsWorld:
             for town in self.exp._union_towns()}
         self._prev_settlement_pop: Dict[str, float] = {}
         self._first_events: set = set()
+        # War deaths (War Stage A, demographic side): the
+        # queue the war module appends to. Records are
+        # {town, cohort, count, day, engagement_id}; cohort
+        # is None when the war module leaves allocation to
+        # demographics (WAR_DEBIT_ORDER), or a real cohort
+        # name when it debits one cohort directly. Applied
+        # records (with their per-cohort breakdown) land in
+        # war_deaths_applied, so every death is attributable
+        # to its engagement. The queue is plain dicts/lists,
+        # so it pickles with the world for checkpoint/resume.
+        self.pending_war_deaths: List[dict] = []
+        self.war_deaths_applied: List[dict] = []
 
     def _event_once(self, key: str, text: str) -> None:
         if key not in self._first_events:
@@ -620,6 +749,83 @@ class DemographicsWorld:
             f"{tc.total:,.2f} after final delta {applied:,.2f}, "
             f"entry removed from live accounting.")
 
+    # -- war deaths (War Stage A, demographic side) --------------
+    def queue_war_deaths(self, town: str, count: float, day: int,
+                         engagement_id: str,
+                         cohort: str | None = None) -> dict:
+        """Append one war-death record for the war module.
+
+        This only queues; nothing is debited until
+        consume_pending_war_deaths runs inside step(),
+        after that day's mortality deaths — so a war death
+        can never be counted as an ageing death. A
+        negative count or an unknown cohort raises
+        immediately; an unknown town raises at consumption
+        (settlement cohorts appear over the run, so town
+        existence is checked when the record is applied,
+        not when it is queued).
+        """
+        if count < 0:
+            raise ValueError(
+                f"war deaths count must be >= 0, got {count} "
+                f"for {town} day {day} engagement {engagement_id}")
+        if cohort is not None and cohort not in COHORTS:
+            raise ValueError(
+                f"unknown cohort {cohort!r} for war deaths in "
+                f"{town} day {day} engagement {engagement_id}")
+        record = {"town": town, "cohort": cohort, "count": float(count),
+                  "day": day, "engagement_id": engagement_id}
+        self.pending_war_deaths.append(record)
+        return record
+
+    def consume_pending_war_deaths(self) -> List[dict]:
+        """Apply every queued war death, then check the identity.
+
+        Consumed in step() after the cohort step_day calls
+        (mortality deaths), before the health-factor update.
+        Records are applied in queue order and removed as
+        they succeed; on any failure the remaining records
+        stay queued and the error propagates loudly. Every
+        applied record is identity-checked for its town
+        before the next record is applied.
+        """
+        applied: List[dict] = []
+        for record in list(self.pending_war_deaths):
+            town = record["town"]
+            tc = self.cohorts.get(town)
+            if tc is None:
+                tc = self.settlement_cohorts.get(town)
+            if tc is None:
+                raise ValueError(
+                    f"war deaths for unknown place {town!r} "
+                    f"day {record['day']} engagement "
+                    f"{record['engagement_id']}: no cohort set")
+            breakdown = tc.apply_war_deaths(
+                record["count"], record["day"],
+                record["engagement_id"], record["cohort"])
+            tc.check_war_death_identity()
+            applied_record = dict(record)
+            applied_record["applied"] = breakdown
+            applied_record["applied_total"] = sum(breakdown.values())
+            self.war_deaths_applied.append(applied_record)
+            applied.append(applied_record)
+            self.pending_war_deaths.remove(record)
+        return applied
+
+    def check_war_death_identity(self) -> None:
+        """Check the war-death identity for every war-affected place.
+
+        Towns with no war deaths are skipped, so pre-existing
+        direct manipulation of deaths_total in tests that
+        never involve war deaths cannot trip this check;
+        every town that has taken war deaths is checked
+        loudly on every step.
+        """
+        for tc in list(self.cohorts.values()) + list(
+                self.settlement_cohorts.values()):
+            if tc.war_deaths_total > 0:
+                tc.check_war_death_identity()
+
     # -- daily step ---------------------------------------------------
     def step(self) -> None:
         self.day = self.base.day + 1
@@ -687,6 +893,14 @@ class DemographicsWorld:
             self.cohorts[town].step_day()
         for tc in self.settlement_cohorts.values():
             tc.step_day()
+        # War deaths (War Stage A): consume the war module's
+        # queue AFTER mortality deaths, so the day's identity
+        # is deaths_total == ageing_deaths + war_deaths.
+        # War deaths are never also ageing deaths, migration,
+        # or a Town.population edit, and the identity check
+        # inside consumption fails loudly on any mismatch.
+        self.consume_pending_war_deaths()
+        self.check_war_death_identity()
         # Health demand factor for the NEXT backbone day
         # (same lag as the transport visitor factor).
         factors = {}
@@ -716,6 +930,22 @@ class DemographicsWorld:
         return (sum(tc.deaths_total for tc in self.cohorts.values())
                 + sum(tc.deaths_total
                       for tc in self.settlement_cohorts.values()))
+
+    @property
+    def total_war_deaths(self) -> float:
+        """Cumulative war deaths consumed (Stage A acceptance figure)."""
+        return (sum(tc.war_deaths_total for tc in self.cohorts.values())
+                + sum(tc.war_deaths_total
+                      for tc in self.settlement_cohorts.values()))
+
+    def war_deaths_by_town(self) -> Dict[str, float]:
+        """War deaths consumed per place (towns + settlements, nonzero)."""
+        out: Dict[str, float] = {}
+        for name, tc in list(self.cohorts.items()) + list(
+                self.settlement_cohorts.items()):
+            if tc.war_deaths_total > 0:
+                out[name] = tc.war_deaths_total
+        return out
 
     @property
     def total_retirements(self) -> float:
@@ -825,6 +1055,21 @@ class DemographicsWorld:
                 gaps.append(f"{name}: negative cohort count")
             if abs(sum(tc.counts.values()) - tc.total) > 1e-6:
                 gaps.append(f"{name}: cohort sum != total")
+        # War-death identity (War Stage A): deaths == ageing
+        # + war for every war-affected place. A failure here
+        # is reported as a gap; the same failure inside
+        # step() raises WarDeathIdentityError loudly.
+        for name, tc in list(self.cohorts.items()) + list(
+                self.settlement_cohorts.items()):
+            if tc.war_deaths_total > 0:
+                try:
+                    tc.check_war_death_identity()
+                except WarDeathIdentityError as exc:
+                    gaps.append(f"{name}: war-death identity failed: {exc}")
+                else:
+                    checks.append(
+                        f"{name}: war-death identity holds "
+                        f"(war {tc.war_deaths_total:,.1f})")
         checks.append(
             f"demographics: births {self.total_births:,.1f}, "
             f"deaths {self.total_deaths:,.1f}, "
