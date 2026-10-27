@@ -592,9 +592,27 @@ class EmergencyWorld:
         st.stocks["food"] = st.stocks.get("food", 0.0) - take
         st.consumed["food"] = st.consumed.get("food", 0.0) + take
         # Procurement: buy up to target stocks.
+        # FOOD CHAIN (D8 step 11a): food is ordered against the
+        # town food stock, not bought from the void -- same rule
+        # as hospitals (see health.py _daily_costs).  Without a
+        # food layer the old void purchase is unchanged.
+        food_have = st.stocks.get("food", 0.0)
+        if food_have < 100.0:
+            buy = 100.0 - food_have
+            orders = getattr(self.cw, "food_institution_orders", None) \
+                if getattr(self.cw, "food_layer_active", False) else None
+            if orders is not None:
+                orders.setdefault(st.town, []).append((st, buy))
+            else:
+                cost = buy * SUPPLY_PRICES["food"]
+                if st.cash >= cost:
+                    st.stocks["food"] = food_have + buy
+                    st.procured["food"] = st.procured.get("food", 0.0) + buy
+                    st.procurement_total += cost
+                    st.cash -= cost
         targets = {"equipment": st.target_staff * 2.0,
                    "medical_supplies": st.target_staff * 2.0,
-                   "fuel": 200.0, "food": 100.0,
+                   "fuel": 200.0,
                    "uniforms": st.target_staff * 1.0,
                    "consumables": 50.0}
         for supply, target in targets.items():
@@ -609,7 +627,8 @@ class EmergencyWorld:
                     st.cash -= cost
         # Shortage factor: essential supply at zero cuts effectiveness.
         essential = ESSENTIAL[st.service]
-        if st.stocks.get(essential, 0.0) <= 0.0 or st.stocks.get("fuel", 0.0) <= 0.0:
+        if st.stocks.get(essential, 0.0) <= 0.0 or st.stocks.get("fuel", 0.0) <= 0.0 \
+                or st.stocks.get("food", 0.0) <= 0.0:
             st.shortage_factor_today = 0.7
             for supply in SUPPLIES:
                 if st.stocks.get(supply, 0.0) <= 0.0:

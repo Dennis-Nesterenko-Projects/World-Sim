@@ -542,6 +542,12 @@ class ConstructionWorld:
         self.capital: float = CAPITAL_SEED
         self.capital_spent_total: float = 0.0
         self.capital_earned_total: float = 0.0
+        # FOOD CHAIN (D8 step 11a): output-based earnings booked for
+        # grain/food operations once the food layer publishes
+        # actuals (see step() earned loop).  Zero without a food
+        # layer; the food layer validates it against its own
+        # published actuals (one-day lag + opening-day capacity).
+        self.food_earned_booked_total: float = 0.0
         self.materials_stock: Dict[str, float] = dict(SEED_STOCK)
         self.materials_consumed: Dict[str, float] = {k: 0.0 for k in SEED_STOCK}
         self.tools_consumed_total: float = 0.0
@@ -915,6 +921,15 @@ class ConstructionWorld:
             return _ctx["supply"][resource]
         if resource in MINED_RESOURCES:
             return self._mine_supply(resource)
+        # FOOD CHAIN (D8 step 11a): once the food layer is active,
+        # grain supply for formation is farm capacity (delivered
+        # supply infrastructure), not town potential.  Potential
+        # becomes a land ceiling (farm capacity cap), not supply:
+        # without this, food-processor formation would stay capped
+        # at the 630 potential even with abundant grain stocks.
+        if resource == "grain" and getattr(self, "food_layer_active", False):
+            return sum(e.capacity for e in self.operations.values()
+                       if e.kind == "farm")
         return sum(t.resources.get(resource, 0.0) for t in self.towns.values())
 
     def _resource_demand(self, resource: str) -> float:
@@ -955,6 +970,16 @@ class ConstructionWorld:
     def town_grievance(self, town: str) -> float:
         food_demand = self.final_demand(town, "food")
         food_unmet = max(0.0, food_demand - self.local_supply(town, "food"))
+        # FOOD CHAIN (D8 step 11a): once the food layer publishes
+        # yesterday's DELIVERED supply (physical household
+        # consumption, not capacity flow), grievance reads that
+        # instead of local_supply.  Formula and thresholds are
+        # FROZEN; only the supply input switches, with a one-day
+        # lag (publish pattern).  Without a food layer this branch
+        # never runs and the formula is exactly the old one.
+        delivered = getattr(self, "food_delivered_prev", None)
+        if delivered is not None and town in delivered:
+            food_unmet = max(0.0, food_demand - float(delivered[town]))
         food_share = (food_unmet / food_demand) if food_demand else 0.0
         displaced = sum(g.size for g in self.displaced if g.location == town)
         disp_share = displaced / max(1.0, self.towns[town].population)
@@ -1093,6 +1118,13 @@ class ConstructionWorld:
                 supply[r] = mine_supply[r]
             else:
                 supply[r] = potentials[r]
+        # FOOD CHAIN (D8 step 11a): formation-phase supply for grain
+        # is farm capacity when the food layer is active (same rule
+        # as _resource_supply; the ctx overrides that method during
+        # the formation phase, so both touch points are needed).
+        if getattr(self, "food_layer_active", False):
+            supply["grain"] = sum(e.capacity for e in self.operations.values()
+                                  if e.kind == "farm")
         for r in RESOURCE_PRICES:
             for tname in self.towns:
                 if r in MINED_RESOURCES and mine_supply[r] > 0 and mine_towns[r]:
@@ -2126,11 +2158,12 @@ class ConstructionWorld:
 
     def _site_materials_for(self, output: str, capacity: float, kind: str = "enterprise") -> Dict[str, float]:
         mats = self._site_materials(capacity)
-        if kind == "mine":
-            # Mine / timber camp: a camp, not a building; built
-            # from lumber + metal, not housing material.  This
-            # avoids mines consuming the housing stock that
-            # housing enterprises themselves need to replenish.
+        if kind in ("mine", "farm"):
+            # Mine / timber camp / farm: a camp / fields, not a
+            # building; built from lumber + metal, not housing
+            # material.  This avoids mines and farms consuming the
+            # housing stock that housing enterprises themselves
+            # need to replenish.
             mats["housing_material"] = 0.0
         if output == "housing_material":
             # Bootstrap exception: a housing-material works cannot
@@ -2200,6 +2233,9 @@ class ConstructionWorld:
         if kind == "academia":
             name = f"{town} Academia Stage {academia_stage} Construction Site"
             eid = f"site_{_slug(town)}_academia_{academia_stage}"
+        elif kind == "farm":
+            name = f"{town} Farm Construction Site #{n}"
+            eid = f"site_{_slug(town)}_farm_{n}"
         else:
             input_phrase = "+".join(_title(i) for i in inputs) if inputs else _title(resource)
             name = f"{town} {input_phrase}-to-{_title(output)} Construction Site #{n}"
@@ -2388,6 +2424,66 @@ class ConstructionWorld:
                                       suppliers, capacity, workforce, "mine", resource,
                                       f"resource demand {demand:.0f} exceeds mine supply {supply:.0f}")
 
+    def try_form_farm(self, town: str) -> Optional[PermitApplication]:
+        """Form a farm site if projected unmet grain demand exceeds
+        current farm supply and the town has grain potential.
+        Mine pattern, not the enterprise pattern: farms are
+        allowed with a negative margin (grain $1.00 does not cover
+        the wage alone), because their value is in enabling
+        downstream food production; the shared capital pool
+        absorbs the deficit, and food margins replenish it.
+        Demand is operating food-processor grain need (effective
+        capacity x 1.0) plus food sites under construction;
+        supply is farm capacity in the town (delivered supply
+        infrastructure, not potential).  Bootstrap: a town with
+        no food operation and no food site uses population food
+        need as projected demand (first-mine pattern), so a town
+        is never deadlocked with no processor and no farm.
+        Capacity is capped by the town grain potential (a land
+        CEILING, not supply -- food-chain design s2)."""
+        if self.towns[town].resources.get("grain", 0.0) <= 0:
+            return None
+        pending = self._pending_town_resource_kind(town, "grain", "farm")
+        if pending >= 2:
+            return None
+        if sum(1 for st in self.sites.values()
+               if st.town == town and st.resource == "grain" and st.kind == "farm") >= 2:
+            return None
+        demand = 0.0
+        for e in self.operations.values():
+            if e.town == town and e.output == "food":
+                demand += e.effective_capacity * 1.0
+        for st in self.sites.values():
+            if st.town == town and st.output == "food":
+                demand += st.planned_capacity * 1.0
+        if demand <= 0:
+            # No processor, no food site: projected population need.
+            demand = self.final_demand(town, "food") * 1.0
+        supply = sum(e.capacity for e in self.operations.values()
+                     if e.town == town and e.kind == "farm")
+        gap = demand - supply
+        if gap <= UNMET_THRESHOLD:
+            return None
+        capacity = _capacity_for(gap, self.rng)
+        # Land ceiling: a farm cannot work more land per day than
+        # the town's grain potential allows (mine pattern).
+        capacity = min(capacity, max(6.0, self.towns[town].resources.get("grain", 0.0)))
+        workforce = capacity
+        led = self.ledgers[town]
+        if (led.employed_lab + led.employed_skilled + led.construction_lab
+                + led.construction_skilled + workforce > led.labour_pool + 1e-9):
+            return None
+        if self.water_used(town) + capacity * WATER_PER_UNIT > self.towns[town].water_supply + 1e-9:
+            self._blocked_log.append(
+                f"day {self.day}: farm in {town} blocked: water capacity")
+            return None
+        price = RESOURCE_PRICES["grain"]
+        margin = round(price - _wage_for(self, town) - 0.2, 2)
+        suppliers = {"grain": (f"resource:{town}:grain", 0.2)}
+        return self._apply_for_permit(town, "grain", {}, price, margin, "Food",
+                                      suppliers, capacity, workforce, "farm", "grain",
+                                      f"grain demand {demand:.0f} exceeds farm supply {supply:.0f}")
+
     def try_form_energy(self, town: str) -> Optional[PermitApplication]:
         """Legacy name, now a grid generator (see try_form_generator)."""
         return self.try_form_generator(town)
@@ -2411,7 +2507,13 @@ class ConstructionWorld:
                 return 1
             if site.output in ("lumber", "metal", "housing_material", "tools"):
                 return 2
-            if site.kind == "mine":
+            if site.kind in ("mine", "farm"):
+                # FOOD CHAIN: farms are supply infrastructure, like
+                # mines -- the formation phase already orders them
+                # with mines ("supply must exist before
+                # dependents"), and the site queue matches, so a
+                # farm site is not starved behind every final-goods
+                # site during tool scarcity.
                 return 3
             if site.kind == "distributor":
                 return 4
@@ -2517,7 +2619,10 @@ class ConstructionWorld:
             tool_stock = site.tools_delivered
             training = TRAINING_START
         inputs = {}
-        if site.kind == "mine":
+        if site.kind in ("mine", "farm"):
+            # Farms consume no transform inputs: labour + soil +
+            # water + season (food_chain.py yield).  Grain is not
+            # in TRANSFORMS, so the enterprise branch would KeyError.
             inputs = {}
         elif site.kind in ("energy", "generator"):
             spec = GENERATOR_TYPES.get(site.generator_type, GENERATOR_TYPES["coal"])
@@ -2668,6 +2773,14 @@ class ConstructionWorld:
             else:
                 supply = _potentials[resource]
             ratios[resource] = 1.0 if demand <= 0 else min(1.0, supply / demand)
+        # FOOD CHAIN (D8 step 11a): once the food layer is active,
+        # grain starvation is owned by the food layer (real stocks,
+        # 3-day zero-output closure) and the potential-based grain
+        # ratio must not close processors that hold grain stocks.
+        # The ratio is forced to 1.0 so the allocator never fires
+        # on grain; other resources are untouched.
+        if getattr(self, "food_layer_active", False):
+            ratios["grain"] = 1.0
         for op in list(self.operations.values()):
             direct = [r for r in op.inputs if r in RESOURCE_PRICES]
             if not direct:
@@ -2952,6 +3065,17 @@ class ConstructionWorld:
             for town in sorted(self.towns):
                 for resource in ("iron_ore", "coal", "timber"):
                     self.try_form_mine(town, resource)
+            # FOOD CHAIN: farm formation ONLY when the food layer is
+            # active (FoodChainWorld sets food_layer_active at init).
+            # Ungated, farms would form in every plain chain -- towns
+            # have food operations and grain potential there too --
+            # shifting ops, capital, and RNG in worlds that never
+            # asked for a food chain (regression caught by the full
+            # suite: market tax/road, safety-net, and wiring bank
+            # tests all failed until this gate was added).
+            if getattr(self, "food_layer_active", False):
+                for town in sorted(self.towns):
+                    self.try_form_farm(town)
             for town in sorted(self.towns):
                 self.try_form_generator(town)
             for src in sorted(self.towns):
@@ -2977,11 +3101,29 @@ class ConstructionWorld:
         # once, so a one-country run is bit-identical to the old
         # single sum (never replace sum() with += — CPython sum()
         # uses compensated summation).
+        # FOOD CHAIN (D8 step 11a): grain/food operations earn on
+        # yesterday's ACTUAL output once the food layer publishes
+        # it (food_actual_prev), not on capacity -- a processor
+        # that produced nothing earns nothing.  Without a food
+        # layer (no published actuals) the booking is exactly the
+        # old capacity x margin, including day 1 of a food run
+        # (before the first publish).
         earned_lists: Dict[str, List[float]] = {}
+        actual_prev = getattr(self, "food_actual_prev", None) or {}
         for e in self.operations.values():
-            if e.kind not in ("generator", "distributor"):
-                ec = self._country_of_town(e.town)
-                earned_lists.setdefault(ec, []).append(e.capacity * e.margin)
+            if e.kind in ("generator", "distributor"):
+                continue
+            if e.output in ("grain", "food") and e.entity_id in actual_prev:
+                booked = float(actual_prev[e.entity_id]) * e.margin
+            else:
+                booked = e.capacity * e.margin
+            # The counter covers grain/food bookings only (the
+            # food layer validates it); other operations'
+            # capacity bookings are not food earnings.
+            if e.output in ("grain", "food"):
+                self.food_earned_booked_total += booked
+            ec = self._country_of_town(e.town)
+            earned_lists.setdefault(ec, []).append(booked)
         for ec, vals in earned_lists.items():
             self.credit_capital(ec, sum(vals))
         self._advance_academia()

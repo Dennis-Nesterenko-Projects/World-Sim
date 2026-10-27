@@ -119,7 +119,10 @@ FACTOR_SPECS = {
 
 # Signal sources, for the vault report (all measured, none invented):
 #  food: MissingGapsWorld.food stock vs one day's need
-#        (missing_gaps.py:452-466, FOOD_NEED_PER_PERSON = 0.50)
+#        (FOOD CHAIN, D8 step 11a: NEEDS scale 0.10/person/day;
+#        the old 0.50 FoodTown scale is retired -- stock cover
+#        now divides by 0.10 x pop, so the food factor unpins
+#        from its 0.85 floor as real stocks grow)
 #  income: EconomyWorld band_wage x band_workers / price index
 #        (economy.py:284-285 bands, :392-428 wage bill, index_history)
 #  wealth: FamiliesWorld families' cash + deposit per capita
@@ -181,12 +184,16 @@ class FertilityDay:
 
 
 class FertilityWorld:
-    """BailPrisonWorld + fertility responding to measured conditions."""
+    """BailPrisonWorld + fertility responding to measured conditions.
 
-    def __init__(self, seed: int = 20261024):
+    `base` is optional: re-validation on a newer chain passes the
+    chain in (e.g. FoodChainWorld for the food-chain fertility
+    re-validation).  Default is exactly the old construction."""
+
+    def __init__(self, seed: int = 20261024, base=None):
         self.seed = seed
         self.day = 0
-        self.base = BailPrisonWorld(seed=seed)
+        self.base = base if base is not None else BailPrisonWorld(seed=seed)
         self.cw = self.base.cw
         self.events: List[str] = []
         # GRIEVANCE-TRUTH AUDIT (G9): fallback flags for the
@@ -239,6 +246,9 @@ class FertilityWorld:
         signals: Dict[str, float] = {}
 
         # Food: population-weighted insecurity from stock cover.
+        # FOOD CHAIN: one day's need is NEEDS food 0.10 x pop
+        # (not the retired 0.50 FoodTown scale); insecurity hits 0
+        # at the 2.0-day stock-cover target (design O2).
         mg = self._find_obj("MissingGapsWorld")
         if mg is not None and getattr(mg, "food", None):
             wsum = isum = 0.0
@@ -249,7 +259,7 @@ class FertilityWorld:
                     pop = 0.0
                 if pop <= 0:
                     continue
-                stock_days = float(getattr(ft, "stock", 0.0)) / (0.50 * pop)
+                stock_days = float(getattr(ft, "stock", 0.0)) / (0.10 * pop)
                 insecurity = clamp(1.0 - stock_days / 2.0, 0.0, 1.0)
                 wsum += pop
                 isum += pop * insecurity

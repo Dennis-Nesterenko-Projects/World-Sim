@@ -1,101 +1,65 @@
-# Vespera MVP
+# Vespera
 
-Vespera is a small causal simulation core with typed state, relationship and
-causal graphs, deterministic propagation, agent decisions, and an Obsidian
-exporter.
+Vespera is a very detailed civilisation simulator. Deterministic code drives
+hard data (money, weather, populations); cheap LLMs handle fuzzy reactions
+through a bounded, validated seam. Obsidian is the interface to the world
+itself: governments, towns, enterprises, groups, and characters are tracked
+as linked notes, with daily, monthly, quarterly, and yearly reports.
 
-## Run the existing cascade demo
+This is NOT a government voting simulation. Policy changes come through
+faction influence, never ballots. There is no in-sim rollback or
+branch-restore; project history lives in git, and forward-only
+checkpoint/resume exists for continuation after a system loss.
 
-```powershell
-python run_demo.py
-```
+## The world
 
-## Run the stochastic Obsidian demo
+- **Valdris** (Aurelia > Meridian Region), towns Ironbridge, Lakeside,
+  Harrowfield, plus a second country, **Aldenmark**, with a customs border,
+  trade, and a separate currency whose rate moves on trade flows.
+- Default technology start: **1995** (landlines, early cell, early internet,
+  satellites already existing), progressing forward.
+- Groups, cultures, factions, institutions, and businesses form
+  algorithmically from events, shared conditions, and unmet demand — then
+  grow, split, merge, or dissolve. Nothing is a preset list.
+- Standard evidence run: seed `20261024`, Ironbridge capital, one labelled
+  day-22 coal-seam event, no god-mode. A year is 360 days.
 
-```powershell
-python run_stochastic_demo.py
-```
+## Start here (documentation)
 
-This creates four reproducible weather-stress events in `Vespera_Vault` using
-world seed `20260909`. Open the event notes in Obsidian and inspect the
-**Stochastic Audit Trail** section for the world/event seeds, probability,
-eligibility condition, distribution, sampled magnitude, and model version.
-The script does not delete the vault or its welcome note.
+The living reference docs are the front door — read them before building:
 
-## Add a stochastic hazard
+- [Documentation index](../../your_files/vespera-docs/index.md) — every
+  facet, its status, and its source files
+- [Architecture](../../your_files/vespera-docs/architecture.md)
+- [Verification, gates, merge protocol](../../your_files/vespera-docs/verification-merge-protocol.md)
+- [Org structure and delegation](../../your_files/vespera-docs/org-delegation.md)
+- [Decision-log index](../../your_files/vespera-docs/decision-log-index.md)
 
-```python
-from vespera.engine.stochastic import StochasticEventTemplate
+Design docs, the ground-truth list, the gaps log, and the build queue live
+alongside the docs under `~/workspace/your_files/` and the goal workspace.
+Markdown is canonical (LLM-readable); each doc also has a PDF twin for
+human reading.
 
-world = VesperaWorld(world_seed=1234)
-world.register_stochastic_event(StochasticEventTemplate(
-    template_id="drought",
-    event_type="drought",
-    affected_entities=["reservoir_g"],
-    probability=lambda entities, time: 0.2,
-    condition=lambda entities, time: True,
-    effect_factory=lambda draw: [StateMutation(...)],
-))
-```
+## Layout
 
-Each template is evaluated once per simulation tick. A stable hash of the
-world seed, template id, and simulation time creates an independent event
-stream, so the same world seed produces the same history.
+- `vespera/` — the simulator package (one module per system, plus
+  `vespera/core/` for the shared backbone and `vespera/agents/` for
+  rule-based agent handlers).
+- `run_<system>.py` — evidence runs per system; each writes a `*_Vault/`
+  directory with `figures.json`, reports, and checkpoints.
+- `tests/` — pytest suite. Full suite: create a venv, install
+  `pytest pydantic`, run `python -m pytest -q`.
 
-## Checkpoints and recovery
+## Standing rules for contributors
 
-When a world has a `vault_path` (or explicit `checkpoint_path`), it can persist
-the settled canonical state and later restore it into a newly created world
-with the same seed:
-
-```python
-world.create_checkpoint("day_0004_settled")
-
-recovered = VesperaWorld(vault_path="Vespera_Vault", world_seed=20260909)
-recovered.restore_checkpoint("day_0004_settled")
-```
-
-Checkpoint JSON is stored under `.vespera/checkpoints/`; an inspectable note is
-created in `Checkpoints/` in the Obsidian vault. Runtime models and agent
-callbacks are deliberately registered by the host after restore, keeping the
-persisted world state separate from executable configuration.
-
-## Test
-
-```powershell
-python -m pytest -q
-```
-
-## MVP roadmap
-
-The next bounded MVP milestone is a spatial weather-field layer:
-
-1. **Climate cells** - simple regional cells holding temperature, humidity, and precipitation state.
-2. **Spatial adjacency** - neighboring cells exchange weather influence through a graph.
-3. **Distance falloff** - a weather shock weakens with distance instead of mutating every nearby entity directly.
-4. **Containment propagation** - cell effects aggregate into cities, regions, and countries through explicit containment links.
-5. **Extreme user forces** - a user-forced temperature shock remains auditable while downstream health, agriculture, water, and infrastructure models enforce their own bounds.
-6. **Obsidian visibility** - source events, affected cells, causal effects, and regional summaries are linked in the vault.
-
-This is intentionally not a full atmospheric or planetary climate model. It is the smallest reusable spatial framework that lets one localized weather event produce explainable consequences in nearby places.
-
-### Spatial weather example
-
-```python
-from vespera import ClimateCell
-
-world.add_climate_cell(ClimateCell(
-    cell_id="city_a_cell", name="City A Climate Cell", x=0, y=0,
-    region_id="region_a", country_id="country_a", host_entity_ids=["city_a"],
-))
-world.add_climate_cell(ClimateCell(cell_id="neighbor_cell", name="Neighbor Cell", x=5, y=0))
-world.connect_climate_cells("city_a_cell", "neighbor_cell")
-world.force_temperature_shock(
-    event_id="user_heatwave_001",
-    source_cell_id="city_a_cell",
-    delta_c=1_000_000_000,
-    radius=10,
-)
-```
-
-The shock is recorded as a forced event, falls off by geometric distance, and affects only registered climate cells and their explicitly registered host entities.
+- One code builder at a time on this codebase; analysis may run in parallel.
+- Builders never commit; the main agent commits verified work, then merges.
+- Every build ships an evidence pack (baseline + new `figures.json`,
+  file:line claims, `Decisions.md`) and passes its gates table — see the
+  verification doc above. A failed gate is fixed or the item is requeued,
+  never waived.
+- A gap identified is a gap queued for building, in the owner's order.
+- Law/prison is one minor part of the sim; lead with population, economy,
+  settlements, and the system being built.
+- Planet scale is on hold until the owner lifts it; god-mode work stays
+  behind core simulation work.
