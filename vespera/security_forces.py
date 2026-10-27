@@ -269,6 +269,13 @@ class Force:
     premises_days_remaining: int = BASE_PREMISES_DAYS
     trained: float = 0.0
     trainees: List[TraineeCohort] = field(default_factory=list)
+    # War Stage A broken stock (audit §14.3: Force carried
+    # trained + trainees only before this). Broken staff leave
+    # trained, wait BROKEN_RECOVERY_DAYS, then split into
+    # rejoining trainees and deserters (vespera/war.py).
+    # Counts only (audit C3), never identities.
+    broken: float = 0.0
+    broken_entries: List[dict] = field(default_factory=list)
     loyalty: float = 0.90
     readiness: float = 0.65
     equipment_condition: float = 0.90
@@ -468,6 +475,10 @@ class SecurityForcesWorld:
         self._resupply_done_days: set = set()
         self.layer_grievance_effect: float = 0.0
         self.layer_trust_effect: float = 0.0
+        # War Stage A layer (lazy: created on first _step_war).
+        # Holds radicals, engagements, and the gap-7 formation
+        # check; see vespera/war.py for the full contract.
+        self.war_layer = None
 
     # -- helpers ------------------------------------------------------
     def _next_id(self, prefix: str) -> str:
@@ -1218,6 +1229,20 @@ class SecurityForcesWorld:
         return len(self.deployments) + self._archived_deployments
 
     # -- daily step ---------------------------------------------------------------
+    def _step_war(self) -> None:
+        """War Stage A daily step (gap-7 wiring + shootouts +
+        skirmishes). Called after _advance_deployments so
+        force steps (trained counts, shortage factors) are
+        current for the day. With no radicals and no parents
+        the layer no-ops, so existing worlds step unchanged.
+        Lazy import avoids an import cycle (war.py imports
+        security.py, not this module, but the layer is only
+        needed once a parent group exists)."""
+        from vespera.war import WarLayer
+        if self.war_layer is None:
+            self.war_layer = WarLayer()
+        self.war_layer.step(self)
+
     def step(self) -> None:
         self.day = self.base.day + 1
         self.base.step()
@@ -1233,6 +1258,7 @@ class SecurityForcesWorld:
         self._advance_cases()
         self._trigger_deployments()
         self._advance_deployments()
+        self._step_war()
         self._trigger_oversight()
         self._advance_oversight()
         self._archive()
