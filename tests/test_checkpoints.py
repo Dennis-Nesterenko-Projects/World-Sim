@@ -53,7 +53,8 @@ class TestCheckpoints(unittest.TestCase):
             checkpoint_path = Path(original.create_checkpoint("before_second_loss"))
 
             saved = json.loads(checkpoint_path.read_text(encoding="utf-8"))
-            self.assertEqual(saved["schema_version"], 1)
+            # Step 2 tribunal Q-3: JSON schema bumped 1 -> 2.
+            self.assertEqual(saved["schema_version"], 2)
             self.assertEqual(len(saved["event_queue"]["pending"]), 1)
             self.assertTrue(Path(vault_path, "Checkpoints", "before_second_loss.md").exists())
 

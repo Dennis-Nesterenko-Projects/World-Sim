@@ -414,7 +414,21 @@ class HistorySkeleton:
 class HistoryStore:
     """What a world carries: skeleton + chronicle + report.
     Attached to the world as ``world.history``. Texture lives
-    here only; nothing in the sim reads ``chronicle``."""
+    here only; nothing in the sim reads ``chronicle``.
+
+    Step 2 (P-T1): ``to_dict`` also serialises ``archive``
+    (None when the store carries no archive, else the
+    entries list exactly as stored), and ``from_dict``
+    restores it.  Restore preserves stored salience
+    VERBATIM: entries that carry a salience are inserted
+    without routing through the band-defaulting branch,
+    so a later change to the SALIENCE mapping can never
+    silently rewrite the archived past.  Only entries
+    that carry NO salience fall back to the band mapping
+    at restore, documented here as a legacy fallback,
+    not the rule.  Each ``from_dict`` call builds a fresh
+    ChronicleArchive, so a double restore cannot
+    duplicate entries."""
 
     skeleton: HistorySkeleton
     chronicle: Dict[str, str]  # event_id -> chronicle text
@@ -444,11 +458,66 @@ class HistoryStore:
         return "\n".join(lines) + "\n"
 
     def to_dict(self) -> dict:
+        archive = None
+        if self.archive is not None:
+            archive = json.loads(json.dumps(
+                self.archive.entries, default=str))
         return {
             "skeleton": self.skeleton.to_dict(),
             "chronicle": dict(self.chronicle),
             "report": json.loads(json.dumps(self.report, default=str)),
+            "archive": archive,
         }
+
+    @classmethod
+    def from_dict(cls, data: dict) -> "HistoryStore":
+        """Restore a store serialised by ``to_dict`` (P-T1).
+
+        The skeleton is rebuilt from its own ``to_dict``
+        output (no skeleton code is changed by this path);
+        the archive is rebuilt as a FRESH ChronicleArchive
+        whose entries are inserted verbatim — salience
+        values exactly as stored.  ``bulk_insert_history``
+        only defaults salience for entries that carry
+        none, so salience-carrying entries never pass
+        through the defaulting branch.  A store whose
+        serialised archive is None restores with no
+        archive, preserving the no-archive / empty-archive
+        distinction."""
+        skel = data["skeleton"]
+        events = []
+        for ev in skel["events"]:
+            events.append(HistoryEvent(
+                event_id=ev["event_id"], kind=ev["kind"],
+                start_year=ev["start_year"], end_year=ev["end_year"],
+                places=tuple(ev.get("places", ())),
+                actors=tuple(ev.get("actors", ())),
+                cause_links=tuple(tuple(c)
+                                  for c in ev.get("cause_links", ())),
+                magnitude_band=ev.get("magnitude_band", "LOW"),
+                effects=ev.get("effects", {}),
+                trace_refs=ev.get("trace_refs", {})))
+        skeleton = HistorySkeleton(
+            seed=skel["seed"], depth_years=skel["depth_years"],
+            events=events,
+            base_populations=skel["base_populations"],
+            base_resources=skel["base_resources"],
+            base_influences=skel["base_influences"],
+            influence_values=skel["influence_values"],
+            population_deltas=skel["population_deltas"],
+            tariff_levels=skel["tariff_levels"],
+            depletion=skel["depletion"],
+            country_founding_year=skel["country_founding_year"],
+            generation_attempts=skel.get("generation_attempts", 1))
+        raw_archive = data.get("archive")
+        if raw_archive is None:
+            archive = None
+        else:
+            archive = ChronicleArchive()
+            entries = json.loads(json.dumps(raw_archive, default=str))
+            archive.bulk_insert_history(entries)
+        return cls(skeleton=skeleton, chronicle=dict(data["chronicle"]),
+                   report=data["report"], archive=archive)
 
 
 # ---------------------------------------------------------------- generator

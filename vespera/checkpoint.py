@@ -159,11 +159,63 @@ What is NOT checkpointed, and why it does not matter:
     compare snapshot FILES from separate subprocesses,
     never two live worlds in one process.
 
+STEP 2 — Earth persistence (2026-10-27, tribunal Q-1–Q-6
+settled, main-agent filing decisions confirmed).  The
+two-checkpoint-stores rule, stated here and in
+``vespera/persistence/checkpoint.py``:
+  * Run-resume (forward-only, after system loss) uses
+    THIS module — pickle + sidecar JSON.  The Step 1 grid
+    rides this path: attach it to a world with
+    ``attach_earth_grid`` (attribute ``world.earth_grid``)
+    and it pickles inside the world graph (plain lists +
+    str + int, protocol-4 streaming, payload keys
+    unchanged: {"version", "world", "harness"}, so
+    FORMAT_VERSION stays 1 — see Q-3 in the Step 2
+    tribunal rulings).  The grid restores from the
+    checkpoint itself, never from the seed artifact.
+  * Inspectable committed-world JSON snapshots use
+    ``vespera/persistence/checkpoint.py``.  The JSON
+    snapshot is the named-fields RECORD of a checkpoint,
+    NOT a second resume path (filing decision P1).
+  * ``world_mode`` is a SEPARATE sidecar field (and a
+    separate JSON snapshot field), never ``expansion_mode``
+    and never its values.  Values are exactly "earth" /
+    "generated", case-sensitive; unknown values are
+    refused, and a missing ``world_mode`` on a sidecar
+    means legacy, never silently "earth".
+  * Mode-conditional capital rule (one ``verify_config``,
+    no second verifier): legacy sidecars require and
+    match ``capital_town``; earth sidecars MUST carry no
+    capital (absent or null — any string is refused
+    before any pickle load) and no "day-22" coal-event
+    claim; generated sidecars carry a nullable capital
+    that must match the caller's expected value when
+    present.  ``EXPECTED_CAPITAL = "Ironbridge"`` stays
+    the LEGACY constant only and is never written into
+    an Earth sidecar.  An Earth run saved without a
+    ``world_mode`` produces a legacy sidecar that demands
+    Ironbridge and is therefore refused at resume —
+    fail-loud, not silently repaired.  For generated
+    mode the "day-22" coal_event value is left at its
+    legacy value: generated-world coal-event semantics
+    are undecided (generated programme), not settled here.
+  * PL-3 stamp-first deferred to Step 7; Step 2 schema
+    carries no tier stamp; pre-tier snapshots must not
+    be cited as tier-stamped planet figures.  Step 2
+    adds no tier field, value, or mapping anywhere.
+  * No Step 6 wiring (no formation gate reads a grid
+    field), no RQ-9 coastal move, no Q-B-3 geometry, no
+    Q-B-4 exception, no map-generator dependency, no
+    forcing.  Persistence stores what the world object
+    carries; it creates no towns, factions, cultures,
+    deposits, or events.
+
 NO voting, NO second country, NO rollback/branch
-feature, NO planet scale, NO LLM call, NO hardcoded
-ethnic/culture names, NO sim rule change: this module
-changes no threshold, rate, price, or capacity, and
-touches no sim module at all.
+feature, NO Step 6 wiring, NO tier stamp (Step 7 owns
+it), NO LLM call, NO hardcoded ethnic/culture names,
+NO sim rule change: this module changes no threshold,
+rate, price, or capacity, and touches no sim module
+at all.
 """
 
 from __future__ import annotations
@@ -181,7 +233,14 @@ KEEP_CHECKPOINTS = 2
 # The fixed long-run config.  Resume refuses any other.
 EXPECTED_SEED = 20261024
 EXPECTED_MODE = "population_growth"
+# Legacy constant ONLY: the Valdris capital.  Never written
+# into an Earth sidecar (Step 2 tribunal Q-1).
 EXPECTED_CAPITAL = "Ironbridge"
+
+# The only world_mode values Step 2 recognises (tribunal
+# Q-2).  Anything else — including wrong case — is refused
+# at every boundary that reads it.
+WORLD_MODES = ("earth", "generated")
 
 
 class CheckpointConfigError(ValueError):
@@ -197,24 +256,44 @@ def sidecar_filename(day: int) -> str:
 
 
 def _metadata(day: int, seed: int, expansion_mode: str, capital_town: str,
-              write_seconds: float = 0.0) -> dict:
+              write_seconds: float = 0.0, world_mode: str | None = None) -> dict:
+    if world_mode is not None and world_mode not in WORLD_MODES:
+        raise CheckpointConfigError(
+            f"unknown world_mode {world_mode!r}; refusing to write "
+            "a checkpoint with an unrecognised world mode")
     return {
         "format_version": FORMAT_VERSION,
         "day": int(day),
         "seed": int(seed),
         "expansion_mode": expansion_mode,
         "capital_town": capital_town,
-        "coal_event": "day-22",
+        # An Earth sidecar carries no day-22 claim: the
+        # day-22 coal seam is a Valdris narrative event,
+        # not an Earth fact (tribunal Q-1 corollary).
+        "coal_event": None if world_mode == "earth" else "day-22",
+        "world_mode": world_mode,
         "write_seconds": float(write_seconds),
     }
 
 
 def verify_config(metadata: dict, seed: int = EXPECTED_SEED,
                   expansion_mode: str = EXPECTED_MODE,
-                  capital_town: str = EXPECTED_CAPITAL) -> None:
+                  capital_town: str = EXPECTED_CAPITAL,
+                  world_mode: str | None = None) -> None:
     """Refuse a config mismatch.  Call BEFORE loading the
     pickle, using the sidecar metadata.  This does not make
-    an untrusted pickle safe; see the module header."""
+    an untrusted pickle safe; see the module header.
+
+    ``world_mode=None`` means LEGACY only: a sidecar with
+    no ``world_mode`` field follows the legacy capital
+    rule, and a sidecar WITH a ``world_mode`` resumed by
+    a legacy caller is refused outright — a legacy-only
+    caller must never silently resume an earth or
+    generated world; it must pass ``world_mode``
+    explicitly.  New Earth/generated callers pass
+    ``world_mode`` explicitly; a mismatch between the
+    caller's mode and the sidecar's mode refuses,
+    exactly as seed/mode/capital mismatches do."""
     if int(metadata.get("seed", -1)) != int(seed):
         raise CheckpointConfigError(
             f"checkpoint seed {metadata.get('seed')} != run seed {seed}; "
@@ -223,20 +302,77 @@ def verify_config(metadata: dict, seed: int = EXPECTED_SEED,
         raise CheckpointConfigError(
             f"checkpoint mode {metadata.get('expansion_mode')} != run mode {expansion_mode}; "
             "refusing to resume a different world")
-    if metadata.get("capital_town") != capital_town:
+    sidecar_mode = metadata.get("world_mode")
+    if sidecar_mode is not None and sidecar_mode not in WORLD_MODES:
         raise CheckpointConfigError(
-            f"checkpoint capital {metadata.get('capital_town')} != run capital {capital_town}; "
+            f"checkpoint world_mode {sidecar_mode!r} is not a recognised "
+            "world mode; refusing to resume an unknown world")
+    if world_mode is None and sidecar_mode is not None:
+        raise CheckpointConfigError(
+            f"checkpoint carries world_mode {sidecar_mode!r} but the "
+            "caller is legacy-only; pass world_mode explicitly to "
+            "resume a world-mode checkpoint")
+    if world_mode is not None and sidecar_mode != world_mode:
+        raise CheckpointConfigError(
+            f"checkpoint world_mode {sidecar_mode!r} != run world_mode {world_mode!r}; "
             "refusing to resume a different world")
+    if sidecar_mode == "earth":
+        # Earth has many countries and capitals; a single
+        # capital town is a Valdris-world concept, and
+        # stamping one onto Earth is false provenance.
+        if metadata.get("capital_town") is not None:
+            raise CheckpointConfigError(
+                f"earth checkpoint carries capital "
+                f"{metadata.get('capital_town')!r}; refusing to resume "
+                "an Earth world with a capital stamp")
+        if metadata.get("coal_event") is not None:
+            raise CheckpointConfigError(
+                f"earth checkpoint carries coal_event "
+                f"{metadata.get('coal_event')!r}; refusing to resume "
+                "an Earth world with a Valdris narrative claim")
+    elif sidecar_mode == "generated":
+        # Nullable: absent is accepted; present must match.
+        if (metadata.get("capital_town") is not None
+                and metadata.get("capital_town") != capital_town):
+            raise CheckpointConfigError(
+                f"checkpoint capital {metadata.get('capital_town')} != run capital {capital_town}; "
+                "refusing to resume a different world")
+    else:
+        # Legacy: today's behaviour unchanged.
+        if metadata.get("capital_town") != capital_town:
+            raise CheckpointConfigError(
+                f"checkpoint capital {metadata.get('capital_town')} != run capital {capital_town}; "
+                "refusing to resume a different world")
     if int(metadata.get("format_version", -1)) != FORMAT_VERSION:
         raise CheckpointConfigError(
             f"checkpoint format {metadata.get('format_version')} != {FORMAT_VERSION}; "
             "refusing to load an unknown checkpoint format")
 
 
+def attach_earth_grid(world, grid):
+    """Attach a Step 1 EarthGrid to a world object, as
+    ``world.earth_grid``.  The grid then rides the pickle
+    path inside the world graph; this is a persistence
+    attachment only — no formation gate reads it (Step 6
+    owns gates), and it creates no town, faction, or
+    deposit.  A world with no grid simply has no
+    ``earth_grid`` attribute (see ``grid_of``)."""
+    world.earth_grid = grid
+    return world
+
+
+def grid_of(world):
+    """The EarthGrid attached to a world, or None when
+    the world carries no grid (all pre-Step-2 worlds, and
+    any world whose grid was never attached)."""
+    return getattr(world, "earth_grid", None)
+
+
 def save_checkpoint(checkpoint_dir, world, harness_state: dict,
                     seed: int = EXPECTED_SEED,
                     expansion_mode: str = EXPECTED_MODE,
-                    capital_town: str = EXPECTED_CAPITAL) -> dict:
+                    capital_town: str = EXPECTED_CAPITAL,
+                    world_mode: str | None = None) -> dict:
     """Atomically save one checkpoint pair (pickle + sidecar
     JSON) for `world` at world.day, with `harness_state`
     pickled in the SAME graph as the world.  Prunes older
@@ -244,7 +380,15 @@ def save_checkpoint(checkpoint_dir, world, harness_state: dict,
     {"path", "sidecar", "day", "size_bytes", "write_seconds"}.
     The caller must pass a world whose day is a period
     boundary (the harness only calls this at month end,
-    after month and year rows are written)."""
+    after month and year rows are written).
+    ``world_mode`` is None for legacy checkpoints; Earth
+    callers pass "earth" AND capital_town=None (an earth
+    checkpoint with a capital is refused at verify time,
+    so it is refused at write time instead, fail-loud)."""
+    if world_mode == "earth" and capital_town is not None:
+        raise CheckpointConfigError(
+            "earth checkpoints carry no capital_town; pass "
+            "capital_town=None with world_mode='earth'")
     checkpoint_dir = Path(checkpoint_dir)
     checkpoint_dir.mkdir(parents=True, exist_ok=True)
     day = int(getattr(world, "day", 0))
@@ -265,7 +409,8 @@ def save_checkpoint(checkpoint_dir, world, harness_state: dict,
     size_bytes = tmp_path.stat().st_size
     os.replace(tmp_path, checkpoint_dir / checkpoint_filename(day))
     write_seconds = time.perf_counter() - t0
-    metadata = _metadata(day, seed, expansion_mode, capital_town, write_seconds)
+    metadata = _metadata(day, seed, expansion_mode, capital_town,
+                         write_seconds, world_mode)
     metadata["size_bytes"] = size_bytes
     # Sidecar after the pickle is in place, so a sidecar
     # never points at a half-written pickle.

@@ -1,13 +1,125 @@
-"""Versioned, file-backed snapshots for recoverable Vespera worlds."""
+"""Versioned, file-backed snapshots for recoverable Vespera worlds.
+
+STEP 2 — two-checkpoint-stores rule (stated here and in
+``vespera/checkpoint.py``):
+  * Run-resume (forward-only, after system loss) uses
+    ``vespera/checkpoint.py`` — pickle + sidecar JSON.
+    The Step 1 grid rides THAT path, inside the world
+    graph.
+  * THIS module is the inspectable committed-world JSON
+    snapshot: the named-fields RECORD of a checkpoint,
+    NOT a second resume path (filing decision P1).  Nothing
+    here loads a world, and no code path may turn a
+    snapshot's grid record into a file read: the record
+    is provenance and identity only (tribunal Q-5).
+  * ``world_mode`` is a SEPARATE snapshot field, never
+    ``expansion_mode`` and never its values.  Values are
+    exactly "earth" / "generated", case-sensitive.
+    ``validate_snapshot_world_mode`` is the restore-side
+    validation layer: ``load`` calls it on every document
+    it reads, refusing unknown values and, when the caller
+    passes an expected mode, any mismatch or any missing
+    value.  A document that carries no ``world_mode`` at
+    all (entity snapshots, pre-Step-2 callers) still loads
+    when no mode is expected — absence is not a value.
+  * Schema version 2 (tribunal Q-3): the snapshot gains
+    the named fields (``world_mode`` + the grid record,
+    see ``grid_reference_record``).  ``load`` rejects any
+    other schema version, so pre-Step-2 schema-1
+    documents are UNLOADABLE after Step 2.  No migration
+    is built in Step 2; refusal is the policy, and the
+    Step 2 evidence pack states this consequence plainly.
+    (Step 2 sets the precedent of refusal, not migration;
+    a general migration policy is a future decision.)
+  * PL-3 stamp-first deferred to Step 7; Step 2 schema
+    carries no tier stamp; pre-tier snapshots must not
+    be cited as tier-stamped planet figures.  No tier
+    field, value, or mapping exists in this module.
+  * No Step 6 wiring, no RQ-9 coastal move, no Q-B-3
+    geometry, no Q-B-4 exception, no map-generator
+    dependency, no forcing.  Snapshots record what a
+    world carries; they create nothing.
+"""
 from __future__ import annotations
 
 from datetime import datetime, timezone
 import json
 from pathlib import Path
-from typing import Any, Dict
+from typing import Any, Dict, Optional
 
 
-CHECKPOINT_SCHEMA_VERSION = 1
+CHECKPOINT_SCHEMA_VERSION = 2
+
+# The only world_mode values Step 2 recognises (tribunal
+# Q-2).  Anything else — including wrong case — is refused
+# at every boundary that reads it.
+WORLD_MODES = ("earth", "generated")
+
+
+def grid_reference_record(grid, world_mode: str) -> Dict[str, Any]:
+    """Build the Q-5 JSON grid record for a checkpoint.
+
+    Reference + fingerprint, NOT the full static arrays:
+    ``world_mode``, ``seed_version`` (copied at runtime off
+    the grid object — never a hardcoded literal, so this
+    module never names the seed artifact and never imports
+    its reader), grid day, the grid's ``field_snapshot_hash``
+    for that day, and land/coastline cell counts.  NO
+    filesystem path, NO directory name, NO artifact
+    location: the record is provenance and identity only
+    and must never be used as a load path.  For a world
+    with no grid the caller stores the ``grid`` key with
+    value None instead of calling this function — never a
+    fabricated reference.  Duck-typed: the grid argument
+    only needs ``seed_version``, ``day``, ``mask``,
+    ``coastline``, and ``field_snapshot_hash()``.
+    """
+    if world_mode not in WORLD_MODES:
+        raise ValueError(f"unknown world_mode {world_mode!r}")
+    return {
+        "world_mode": world_mode,
+        "seed_version": grid.seed_version,
+        "grid_day": int(grid.day),
+        "field_snapshot_hash": grid.field_snapshot_hash(),
+        "land_cells": sum(1 for v in grid.mask if v == 1),
+        "coastline_cells": sum(1 for v in grid.coastline if v == 1),
+    }
+
+
+def validate_snapshot_world_mode(document: Dict[str, Any],
+                                 expected_world_mode: Optional[str] = None) -> None:
+    """The restore-side world_mode validation layer (Q-2).
+
+    Refuses: any present ``world_mode`` value (top-level
+    or inside the ``grid`` record) that is not "earth" /
+    "generated"; a top-level value that disagrees with the
+    grid record's value; and, when ``expected_world_mode``
+    is given, a document whose effective mode is missing
+    or different.  Called by ``load`` on every document
+    and by ``save`` on every payload, so an unknown mode
+    cannot be written either.
+    """
+    if (expected_world_mode is not None
+            and expected_world_mode not in WORLD_MODES):
+        raise ValueError(f"unknown expected world_mode {expected_world_mode!r}")
+    top = document.get("world_mode")
+    grid = document.get("grid")
+    grid_mode = grid.get("world_mode") if isinstance(grid, dict) else None
+    for value in (top, grid_mode):
+        if value is not None and value not in WORLD_MODES:
+            raise ValueError(f"unknown world_mode {value!r} in snapshot")
+    if top is not None and grid_mode is not None and top != grid_mode:
+        raise ValueError(
+            f"snapshot world_mode {top!r} != grid record world_mode {grid_mode!r}")
+    if expected_world_mode is not None:
+        effective = top if top is not None else grid_mode
+        if effective is None:
+            raise ValueError(
+                "snapshot carries no world_mode but the caller expects "
+                f"{expected_world_mode!r}")
+        if effective != expected_world_mode:
+            raise ValueError(
+                f"snapshot world_mode {effective!r} != expected {expected_world_mode!r}")
 
 
 class CheckpointStore:
@@ -23,6 +135,7 @@ class CheckpointStore:
         return self.directory / f"{checkpoint_id}.json"
 
     def save(self, checkpoint_id: str, payload: Dict[str, Any]) -> Path:
+        validate_snapshot_world_mode(payload)
         path = self.path_for(checkpoint_id)
         document = {
             "schema_version": CHECKPOINT_SCHEMA_VERSION,
@@ -33,13 +146,15 @@ class CheckpointStore:
         path.write_text(json.dumps(document, indent=2, sort_keys=True), encoding="utf-8")
         return path
 
-    def load(self, checkpoint_id: str) -> Dict[str, Any]:
+    def load(self, checkpoint_id: str,
+             expected_world_mode: Optional[str] = None) -> Dict[str, Any]:
         path = self.path_for(checkpoint_id)
         if not path.exists():
             raise KeyError(f"Checkpoint '{checkpoint_id}' does not exist.")
         document = json.loads(path.read_text(encoding="utf-8"))
         if document.get("schema_version") != CHECKPOINT_SCHEMA_VERSION:
             raise ValueError(f"Unsupported checkpoint schema {document.get('schema_version')}.")
+        validate_snapshot_world_mode(document, expected_world_mode)
         return document
 
     def list_ids(self) -> list[str]:
