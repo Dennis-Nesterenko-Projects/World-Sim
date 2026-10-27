@@ -294,9 +294,11 @@ class UnifiedConstructionWorld(ConstructionWorld):
     """
 
     def __init__(self, towns, seed=20261024, distances=None,
-                 import_enabled=False, valdris_factions=None):
+                 import_enabled=False, valdris_factions=None,
+                 town_country=None):
         super().__init__(towns, seed=seed, distances=distances,
-                         import_enabled=import_enabled)
+                         import_enabled=import_enabled,
+                         town_country=town_country)
         self.valdris_factions: List[ValdrisFaction] = (
             list(valdris_factions) if valdris_factions is not None
             else [ValdrisFaction(f.entity_id, f.name, f.influence,
@@ -385,7 +387,13 @@ class UnifiedWorld:
             [Town(t.name, t.population, dict(t.resources),
                   energy_supply=t.energy_supply, water_supply=t.water_supply)
              for t in self.town_list], seed=seed, distances=distances,
-            import_enabled=False)
+            import_enabled=False,
+            # Border-trade fix F1b: per-country authority ramp
+            # (see ConstructionWorld.__init__).  The registry is
+            # the town->country map, in registry order.
+            town_country={t: entry.country_id
+                          for entry in reg.entries.values()
+                          for t in entry.towns})
         # Publish the registry on the shared cw (same object
         # GovernmentsWorld publishes; see its __init__).
         self.cw.country_registry = reg

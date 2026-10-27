@@ -29,7 +29,10 @@ from dataclasses import dataclass, field
 from typing import Dict, List, Optional, Tuple
 
 from vespera.country_registry import get_registry
-from vespera.market import GOODS, REF_PRICE
+from vespera.market import (
+    GOODS, REF_PRICE, DISTRIBUTOR_SEED, DISTRIBUTOR_MIN_STAFF,
+    DISTRIBUTOR_UNITS_PER_STAFF, Distributor,
+)
 from vespera.emergent_generation import TRANSFORMS
 from vespera.transport_leg import (
     TransportLegWorld, FUEL_PRICE, EMPTY_SHARE_CAP, DAMAGE_SHARE,
@@ -56,6 +59,13 @@ FX_RATE_COEF = 0.10             # §6.2
 FX_DAILY_CAP = 0.02             # §6.2
 FX_FLOOR = 0.01                 # §6.2
 FX_WINDOW = 30                  # §6.2: trailing-30-day flow window
+# Border-trade fix F2 (cross-border distributor rule, design
+# §5.3/§5.4 gap): sustained spread-pass demand for a good the
+# importer town cannot buy through any company (household-only
+# backlog) forms a real market distributor in the importer town.
+CB_WINDOW = 30                  # trailing scan window, days
+CB_MIN_SPREAD_DAYS = 10         # distinct spread-pass days in window
+CB_SEED = DISTRIBUTOR_SEED      # $500, mirrors the domestic seed
 
 # Stage-1 site legs (design §3.1, §9 O2 — provisional calibration
 # constants, not measured values). Keyed by (country, town) so a
@@ -215,6 +225,11 @@ class BorderCoreWorld:
         self.cw.fx_rate_by_pair = dict(self.fx_rate)
         self.cw.border_crossing_nodes = []
         self.cw.border_shipments_next = []
+        # Border-trade fix F2: cross-border distributor formations
+        # + the seed mirror pair (validated: out must equal in).
+        self.cb_distributors: List[dict] = []
+        self.cb_seed_out_total = 0.0
+        self.cb_seed_in_total = 0.0
 
     # -- state ------------------------------------------------------
     def _init_state(self) -> None:
@@ -723,6 +738,8 @@ class BorderCoreWorld:
         if importer.cash < amount:
             return False
         importer.cash -= amount
+        # F2 mirror: a distributor importer's ledger tracks the debit.
+        self._mirror_distributor_cash(importer.entity_id, -amount)
         self._customs_pay(crossing, s.imp_country, duty, "duty")
         self._customs_pay(crossing, s.imp_country, s.storage_accrued,
                           "storage")
@@ -760,6 +777,10 @@ class BorderCoreWorld:
                     break
         if importer is not None:
             importer.cash -= (s.leg1_gross + s.storage_accrued + duty_owed)
+            # F2 mirror: a distributor importer's ledger tracks the debit.
+            self._mirror_distributor_cash(
+                importer.entity_id,
+                -(s.leg1_gross + s.storage_accrued + duty_owed))
             s.importer_paid_total += (s.leg1_gross + s.storage_accrued
                                       + duty_owed)
         if carrier is not None:
@@ -840,6 +861,10 @@ class BorderCoreWorld:
                     carrier2 = veh.operators.get(v.owner_id)
         if importer is not None:
             importer.cash -= landed
+            # F2 mirror: a distributor importer's ledger tracks the
+            # landed payment (its stock is valued separately, in
+            # _deliver_goods, at the importer clearing price).
+            self._mirror_distributor_cash(importer.entity_id, -landed)
             s.importer_paid_total += landed
         if exporter is not None:
             exporter.cash += s.price_foreign * delivered
@@ -905,6 +930,16 @@ class BorderCoreWorld:
                 and reg.companies.get(dist.company_id) is not None
                 and dist.company_id == s.importer_id):
             dist.stock += qty
+            # Border-trade fix F2 mirror: border stock arrives
+            # outside market buys, so it must count as bought or
+            # the per-distributor stock identity (bought - sold -
+            # spoiled = stock) breaks by exactly the delivered
+            # quantity. Valued at the importer clearing price, the
+            # domestic valuation of the incoming stock; the actual
+            # landed payment is tracked on cash_ledger by the
+            # settlement mirror below.
+            dist.bought_total += qty
+            dist.bought_value += qty * s.price_import
             return
         lots = market.backlog.get((s.dest, s.good), [])
         remaining = qty
@@ -924,6 +959,23 @@ class BorderCoreWorld:
                 f"to {s.importer_id} in {s.dest}; {remaining:.1f} over "
                 f"backlog, held as importer-owned stock (no stock "
                 f"system in S2)")
+
+    def _mirror_distributor_cash(self, company_id: str, delta: float) -> None:
+        """Keep a distributor's cash_ledger truthful for border cash
+        moves (same convention as market._penalty: the ledger tracks
+        every distributor cash movement). Border moves land between
+        market steps, so the market-step window identity is
+        unaffected; this only keeps the ledger a true mirror of
+        company cash. No-op when the company is not a distributor.
+        """
+        if delta == 0.0:
+            return
+        market = self._market()
+        if market is None:
+            return
+        for d in market.distributors.values():
+            if d.company_id == company_id:
+                d.cash_ledger += delta
 
     # -- scan -------------------------------------------------------------
     def _day_record(self, town: str, good: str):
@@ -1297,6 +1349,116 @@ class BorderCoreWorld:
                 best_mean, best = mean, (ta, ca, tb, cb)
         if best is not None and best_mean > FORMATION_THRESHOLD:
             self._form_crossing(*best, best_mean)
+
+    def _maybe_form_cross_border_distributor(self) -> None:
+        """Border-trade fix F2 (design §5.3/§5.4 gap): the importer
+        of record for household-driven demand. _stage() needs a
+        company importer, but household-only shortage has none
+        (design §5.3: pop pools do not trade), so a good the
+        importer town can only buy as households could never
+        stage even with a crossing. When one (exporter town,
+        importer town, good) triple passes BOTH spread legs on at
+        least CB_MIN_SPREAD_DAYS distinct days in the trailing
+        CB_WINDOW days, with surplus and shortage above the scan
+        threshold, and the importer town still has no operating
+        distributor for the good and a household backlog lot for
+        it, a real market Distributor forms in the importer town,
+        seeded $500 by the exporter-side sponsor company (the
+        largest-capacity producer's company in the exporter town),
+        exactly mirroring market._form_distributor's seed/staff/
+        ledger pattern. It is then found by _importer_company as
+        a class-distributor importer, and its stock is sold
+        domestically by the next market day.
+
+        Deviation D-F2: domestic cond4 (a backlog-clearing day)
+        has no cross-border analogue. A backlog-clearing day is
+        circular before any import exists; sustained spread-pass
+        cells plus sustained shortage are the viability evidence
+        instead. Company buyers are already served by the spot
+        importer path, so this rule fires only for household
+        backlog -- it does not displace the domestic distributor
+        rule, which still skips a (town, good) that already has
+        one (and vice versa: this rule skips one that has one).
+        """
+        if len(self._countries()) < 2:
+            return
+        market = self._market()
+        reg = market._registry() if market is not None else None
+        if market is None or reg is None:
+            return
+        spread_days: Dict[Tuple[str, str, str, str, str], set] = {}
+        shortages: Dict[Tuple[str, str, str, str, str], List[float]] = {}
+        for entry in self.scan_log:
+            if entry["day"] <= self.day - CB_WINDOW:
+                continue
+            if not (entry.get("importer_pass")
+                    and entry.get("exporter_pass")):
+                continue
+            if (entry["surplus"] <= SCAN_THRESHOLD
+                    or entry["shortage"] <= SCAN_THRESHOLD):
+                continue
+            key = (entry["exp"], entry["exp_town"], entry["imp"],
+                   entry["imp_town"], entry["good"])
+            spread_days.setdefault(key, set()).add(entry["day"])
+            shortages.setdefault(key, []).append(entry["shortage"])
+        for key, dayset in spread_days.items():
+            if len(dayset) < CB_MIN_SPREAD_DAYS:
+                continue
+            exp_c, exp_town, imp_c, imp_town, good = key
+            if (hasattr(market, "_distributor_for")
+                    and market._distributor_for(imp_town, good)
+                    is not None):
+                continue
+            lots = market.backlog.get((imp_town, good), [])
+            if not any(str(lot.buyer) == "household" for lot in lots):
+                continue
+            sponsor = self._exporter_company(exp_town, good)
+            if sponsor is None or sponsor.cash < CB_SEED:
+                continue
+            from vespera.companies import Company
+            dist_id = market._next_id("mktdist")
+            name = (f"{imp_town} {good} Cross-Border "
+                    f"Distribution D{self.day}")
+            comp = Company(
+                entity_id=reg._next_id("company"), name=name,
+                town=imp_town, kind="distributor",
+                sector="Distribution", cash=CB_SEED,
+                cash_start=CB_SEED, formed_day=self.day)
+            reg.add(comp)
+            sponsor.cash -= CB_SEED
+            self._mirror_distributor_cash(sponsor.entity_id, -CB_SEED)
+            self.cb_seed_out_total += CB_SEED
+            self.cb_seed_in_total += CB_SEED
+            mean_short = (sum(shortages[key]) / len(shortages[key])
+                          if shortages[key] else 0.0)
+            need = max(DISTRIBUTOR_MIN_STAFF,
+                       mean_short / DISTRIBUTOR_UNITS_PER_STAFF)
+            need = int(need) if need == int(need) else int(need) + 1
+            hired = market._hire_staff(imp_town, float(need))
+            d = Distributor(
+                dist_id=dist_id, company_id=comp.entity_id, name=name,
+                town=imp_town, good=good, formed_day=self.day,
+                staff=hired, staff_hired=hired, cash_ledger=CB_SEED,
+                niche_evidence={"spread_days": float(len(dayset)),
+                                "mean_shortage": mean_short},
+                sponsor_id=sponsor.entity_id, sponsor_name=sponsor.name)
+            # Plain attrs, read via getattr elsewhere, never
+            # required: provenance for the cross-border origin.
+            d.cross_border = True
+            d.origin_town = exp_town
+            d.origin_country = exp_c
+            market.distributors[dist_id] = d
+            self.cb_distributors.append({
+                "day": self.day, "dist_id": dist_id,
+                "company_id": comp.entity_id, "town": imp_town,
+                "good": good, "origin_town": exp_town,
+                "origin_country": exp_c, "sponsor_id": sponsor.entity_id,
+                "seed": CB_SEED})
+            self.events.append(
+                f"Day {self.day}: cross-border distributor {name} "
+                f"forms on {len(dayset)} spread-pass days "
+                f"(mean shortage {mean_short:.1f}, sponsor "
+                f"{sponsor.name}).")
 
     def _form_crossing(self, ta: str, ca: str, tb: str, cb: str,
                        mean_demand: float) -> None:
@@ -1716,6 +1878,12 @@ class BorderCoreWorld:
             if key in last and m["day"] - last[key] < TARIFF_COOLDOWN_DAYS:
                 gaps.append(f"tariff cooldown break {key} day {m['day']}")
             last[key] = m["day"]
+        # F2 seed mirror: every cross-border distributor seed out
+        # of a sponsor is a seed into the new distributor company.
+        if abs(self.cb_seed_out_total - self.cb_seed_in_total) > 1e-6:
+            gaps.append(
+                f"cross-border seed identity gap "
+                f"{self.cb_seed_out_total - self.cb_seed_in_total:.6f}")
         # Legacy tariff scalar stays 0.0 whenever the border table
         # is live (two countries registered).
         if len(self._countries()) >= 2:
@@ -1742,6 +1910,9 @@ class BorderCoreWorld:
         self._process_border_arrivals()
         self._process_queues()
         self._scan()
+        # F2: importer of record for household-driven demand,
+        # formed from sustained spread-pass scan evidence.
+        self._maybe_form_cross_border_distributor()
         self._formation_check()
         self._staff_posts()
         self._pay_post_wages()

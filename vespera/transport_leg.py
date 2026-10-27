@@ -1374,6 +1374,18 @@ class TransportLegWorld:
                     if cost is not None and value < cost:
                         continue
                     d.stock -= qty
+                    # Border-trade fix F1c: goods leaving a
+                    # distributor's stock on a leg shipment are
+                    # sold out of that distributor (the leg system
+                    # accounts for them in transit/buffer/delivered
+                    # and sells them from the destination buffer,
+                    # never from a distributor).  Without this the
+                    # distributor stock identity (bought - sold -
+                    # spoiled = stock) breaks by exactly the shipped
+                    # quantity -- proved by Aldenmark City metal
+                    # D57: 5.0 + 3.2029 staged = 8.202884 off.
+                    d.sold_total += qty
+                    d.handled_total += qty
                     self._new_shipment(
                         d.good, qty, town, home, d.company_id, d.name,
                         "distributor", "distributor_stock",
@@ -1549,6 +1561,11 @@ class TransportLegWorld:
                             continue
                         if source == "distributor_stock":
                             dist_seller.stock -= qty
+                            # F1c (see backhaul path): a leg draw
+                            # from distributor stock is a sale out
+                            # of that distributor.
+                            dist_seller.sold_total += qty
+                            dist_seller.handled_total += qty
                         else:
                             self.staged_flow[(origin, good, self.day)] = \
                                 self.staged_flow.get(
@@ -1577,6 +1594,11 @@ class TransportLegWorld:
                         if qty <= 0:
                             continue
                         d.stock -= qty
+                        # F1c (see backhaul path): a leg draw
+                        # from distributor stock is a sale out
+                        # of that distributor.
+                        d.sold_total += qty
+                        d.handled_total += qty
                         self._new_shipment(
                             good, qty, d.town, dest, d.company_id, d.name,
                             "distributor", "distributor_stock")

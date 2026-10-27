@@ -413,7 +413,8 @@ class ConstructionWorld:
     def __init__(self, towns: List[Town], seed: int = 20261024,
                  distances: Optional[Dict[Tuple[str, str], float]] = None,
                  import_enabled: bool = False,
-                 academia_start_stage: int = 0):
+                 academia_start_stage: int = 0,
+                 town_country: Optional[Dict[str, str]] = None):
         self.towns: Dict[str, Town] = {t.name: t for t in towns}
         self.ledgers: Dict[str, TownLedger] = {
             t.name: TownLedger(population=t.population) for t in towns}
@@ -490,7 +491,27 @@ class ConstructionWorld:
         self._permit_pending_line: Dict[Tuple[str, str], int] = {}
         self._permit_index_len: int = 0
         self.authorities: Dict[str, Authority] = {}
-        for _i, _tname in enumerate(towns):
+        # Border-trade fix F1b (per-country authority ramp): the
+        # economic/safety weight ramp restarts at each country's
+        # first town when the caller supplies town_country.  The
+        # old code enumerated the GLOBAL town list, so a second
+        # country's towns inherited the tail of the first
+        # country's ramp (Aldenmark City 0.45/0.80, Eastmarch
+        # 0.35/0.90) and every high-risk permit there — mines,
+        # metal, fuel — scored 0.07-0.29 and denied 244 times in
+        # 75 days, while low-risk permits approved: a second
+        # country could never mine its own ore.  Without the map
+        # the loop below is exactly the old global enumeration
+        # (len(self.authorities) == the enumerate index), so
+        # standalone Valdris-only construction is bit-identical.
+        _country_idx: Dict[str, int] = {}
+        for _tname in towns:
+            if town_country is not None:
+                _cid = town_country.get(_tname.name, "valdris")
+                _i = _country_idx.get(_cid, 0)
+                _country_idx[_cid] = _i + 1
+            else:
+                _i = len(self.authorities)
             self.authorities[_tname.name] = Authority(
                 town=_tname.name,
                 economic_weight=0.75 - 0.10 * _i,
@@ -578,6 +599,19 @@ class ConstructionWorld:
         # search, because moving it would change _blocked_log
         # contents for no-supplier + low-unmet candidates.
         self._formation_ctx = None
+        # Bootstrap flags, PER COUNTRY (border-trade fix F1): the
+        # documented rule is "the first tool-making enterprise IN A
+        # COUNTRY needs no construction tools", but these were
+        # single world-global bools, so in two-country mode
+        # Valdris opening its first toolmaker/mine consumed the
+        # exemption for Aldenmark too, and Aldenmark could never
+        # bootstrap tools production (its pool tools sit at 0.0
+        # with no replenishment path). Dicts keyed by country id;
+        # the helpers below also honour the legacy bool (a
+        # pre-fix checkpoint's single-country state) and live
+        # operations, so resumed worlds cannot regress.
+        self._first_toolmaker_by_country: Dict[str, bool] = {}
+        self._first_mine_by_country: Dict[str, bool] = {}
         self._first_toolmaker_opened: bool = False
         self._first_mine_opened: bool = False
 
@@ -643,6 +677,63 @@ class ConstructionWorld:
         if town in smap:
             return smap[town]
         return "valdris"
+
+    # -- per-country bootstrap flags (border-trade fix F1) ---------
+    def _bootstrap_dict(self, kind: str) -> Dict[str, bool]:
+        """The per-country opened dict for "tools" or "mine",
+        migrated in place from a pre-fix checkpoint if needed:
+        a legacy bool names the single (Valdris) country's state,
+        and any live operation of the kind proves its country
+        opened one even if the flag itself was never recorded."""
+        attr = ("_first_toolmaker_by_country" if kind == "tools"
+                else "_first_mine_by_country")
+        d = getattr(self, attr, None)
+        if not isinstance(d, dict):
+            d = {}
+            setattr(self, attr, d)
+            legacy = getattr(self, "_first_toolmaker_opened"
+                             if kind == "tools" else "_first_mine_opened",
+                             False)
+            if legacy:
+                d["valdris"] = True
+        for e in self.operations.values():
+            if (e.output == "tools" if kind == "tools"
+                    else e.kind == "mine"):
+                d.setdefault(self._country_of_town(e.town), True)
+        return d
+
+    def _bootstrap_opened(self, kind: str, country: str) -> bool:
+        return bool(self._bootstrap_dict(kind).get(country, False))
+
+    def _bootstrap_mark(self, kind: str, country: str) -> None:
+        self._bootstrap_dict(kind)[country] = True
+        if country == "valdris":
+            if kind == "tools":
+                self._first_toolmaker_opened = True
+            else:
+                self._first_mine_opened = True
+
+    def _supply_for_country(self, country: str, good: str) -> float:
+        """Operating production of `good` inside one country only.
+        Unlike country_supply (a world-global sum, kept for its
+        other callers), this is what the per-country bootstrap
+        exemption must test: Valdris tools output must not mask
+        Aldenmark having no tools production at all."""
+        total = 0.0
+        for e in self.operations.values():
+            if (e.output == good
+                    and self._country_of_town(e.town) == country):
+                total += e.effective_capacity
+        return total
+
+    def _first_material_for(self, country: str, output: str) -> bool:
+        """True when no operation in `country` yet produces
+        `output` — the primitive-bootstrap predicate for lumber /
+        metal, scoped per country like the toolmaker flag."""
+        return not any(
+            e.output == output
+            and self._country_of_town(e.town) == country
+            for e in self.operations.values())
 
     def pool_capital(self, country_id: str) -> float:
         self._ensure_pools()
@@ -2075,9 +2166,17 @@ class ConstructionWorld:
             duration = {2: 4, 3: 6, 4: 8}[academia_stage]
             workforce_for_site = workforce  # construction workers, passed in
         else:
-            is_first_toolmaker = (output == "tools" and not self._first_toolmaker_opened
-                                  and self.country_supply("tools") <= 0)
-            is_first_mine = (kind == "mine" and not self._first_mine_opened)
+            # Per-country bootstrap (fix F1): the exemption tests
+            # THIS town's country's production and opened state,
+            # not the world-global flag/supply Valdris already set.
+            _site_country = self._country_of_town(town)
+            is_first_toolmaker = (output == "tools"
+                                  and not self._bootstrap_opened(
+                                      "tools", _site_country)
+                                  and self._supply_for_country(
+                                      _site_country, "tools") <= 0)
+            is_first_mine = (kind == "mine" and not self._bootstrap_opened(
+                "mine", _site_country))
             # Primitive hand tools: the first mine, like the first
             # toolmaker, needs no construction tools it cannot yet obtain.
             tools_required = 0.0 if (is_first_toolmaker or is_first_mine) else round(workforce * TOOLS_PER_WORKER, 2)
@@ -2086,9 +2185,11 @@ class ConstructionWorld:
             # timber/iron directly, not from stockpiled lumber/metal
             # that does not exist yet.  Without this, lumber/metal
             # sites stall for lumber/metal stock that only lumber/
-            # metal enterprises can replenish.
-            is_first_material = output in ("lumber", "metal") and not any(
-                e.output == output for e in self.operations.values())
+            # metal enterprises can replenish. Per-country, as
+            # above: Valdris having a metal works must not deny
+            # Aldenmark its own first one.
+            is_first_material = output in ("lumber", "metal") \
+                and self._first_material_for(_site_country, output)
             if is_first_material:
                 materials = {k: 0.0 for k in materials}
                 tools_required = 0.0
@@ -2399,12 +2500,16 @@ class ConstructionWorld:
             return
         # Transfer construction workers to operating workers.
         self._release_construction_to_operating(site.town, site.labourers, site.skilled)
-        is_first_toolmaker = (site.output == "tools" and not self._first_toolmaker_opened)
-        is_first_mine = (site.kind == "mine" and not self._first_mine_opened)
+        _open_country = self._country_of_town(site.town)
+        is_first_toolmaker = (site.output == "tools"
+                              and not self._bootstrap_opened(
+                                  "tools", _open_country))
+        is_first_mine = (site.kind == "mine" and not self._bootstrap_opened(
+            "mine", _open_country))
         if site.output == "tools":
-            self._first_toolmaker_opened = True
+            self._bootstrap_mark("tools", _open_country)
         if site.kind == "mine":
-            self._first_mine_opened = True
+            self._bootstrap_mark("mine", _open_country)
         if is_first_toolmaker or is_first_mine:
             tool_stock = 5.0  # primitive hand tools
             training = 0.75 if is_first_toolmaker else TRAINING_START

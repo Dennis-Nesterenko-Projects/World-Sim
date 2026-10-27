@@ -117,6 +117,10 @@ def _border_figures(world):
             f"{ta}|{ca}|{tb}|{cb}": per_day
             for (ta, ca, tb, cb), per_day in world.formation_demand.items()},
         "transfer_tax_skipped": world.transfer_tax_skipped,
+        # F2: cross-border distributor formations + seed mirror.
+        "cb_distributors": world.cb_distributors,
+        "cb_seed": {"out": world.cb_seed_out_total,
+                    "in": world.cb_seed_in_total},
     }
     for s in world.shipments.values():
         out["shipments_by_status"][s.status] = \
@@ -324,6 +328,10 @@ def run(days: int, vault: Path, resume_from=None, baseline_json=None,
                  f"{border['permits_pending']}/"
                  f"{border['permits_denied']}\n")
         fh.write(f"- Scan outcomes: {border['scan_outcomes']}\n")
+        fh.write(f"- Cross-border distributors (F2): "
+                 f"{border['cb_distributors']}\n")
+        fh.write(f"- Cross-border seed out/in (F2): "
+                 f"{border['cb_seed']}\n")
         fx = border["fx_history"]
         fh.write(f"- FX final rate: {fx[-1]['rate'] if fx else 'n/a'} "
                  f"(series length {len(fx)})\n")

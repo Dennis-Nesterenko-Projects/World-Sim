@@ -1,0 +1,128 @@
+{
+ "days": 75,
+ "ops": 148,
+ "capital": 34585.93001065279,
+ "capital_rounded": 34585.93,
+ "capital_by_country": {
+  "valdris": 34585.93
+ },
+ "demographics": 27018.792938123803,
+ "settlements_operating": 1.0,
+ "settlements_population": 964.0,
+ "bail_set": 44.0,
+ "bail_posted": 15.0,
+ "register_prison": 4.0,
+ "security_prison": 4.0,
+ "leg": {
+  "shipments": 30.0,
+  "shipped_qty": 75.0,
+  "delivered_qty": 75.0,
+  "damaged_qty": 0.0,
+  "freight_gross": 358.73171983841655,
+  "freight_tax": 32.285854785457495,
+  "freight_net": 326.4458650529591,
+  "buffer_sales": 781.3181385197264,
+  "holding_fees": 0.36945157655684374,
+  "spoiled": 0.0,
+  "leg_wages": 212.3674506576018,
+  "leg_shadow": 0.0,
+  "empty_returns": 15.0,
+  "empty_completed": 15.0,
+  "layer_backhaul_loads": 0.0,
+  "layer_backhaul_qty": 0.0,
+  "redirects": 0.0,
+  "broken_arrivals": 0.0,
+  "register_entries": 80.0,
+  "unbacked_claims": 9.0,
+  "stockout_days": 30.0,
+  "vehicles": 49.0,
+  "layer_taken": 0.0
+ },
+ "validation_passed": true,
+ "base_validation_passed": true,
+ "base_validation_gaps": [],
+ "border_validation_passed": true,
+ "border_validation_gaps": [],
+ "validation_gaps": [],
+ "governments": {
+  "country_valdris": {
+   "treasury": 155690.5058332425,
+   "start_treasury": 120000.0,
+   "revenue_total": 85013.22477885075,
+   "spending_total": 49322.71894558839
+  },
+  "state_central_province": {
+   "treasury": 64145.23892537352,
+   "start_treasury": 30000.0,
+   "revenue_total": 53223.42292610851,
+   "spending_total": 19078.184000733392
+  },
+  "county_northfield": {
+   "treasury": 36770.04642120204,
+   "start_treasury": 15000.0,
+   "revenue_total": 31096.547147167075,
+   "spending_total": 9326.500725964952
+  },
+  "county_southport": {
+   "treasury": 10855.669457865128,
+   "start_treasury": 15000.0,
+   "revenue_total": 5106.721524678467,
+   "spending_total": 9251.052066813518
+  },
+  "town_ironbridge": {
+   "treasury": 32184.518010656528,
+   "start_treasury": 5000.0,
+   "revenue_total": 38496.19495192556,
+   "spending_total": 11311.676941270262
+  },
+  "town_lakeside": {
+   "treasury": -2715.8624400430435,
+   "start_treasury": 5000.0,
+   "revenue_total": 3499.2350272169847,
+   "spending_total": 11215.09746725999
+  },
+  "town_harrowfield": {
+   "treasury": -525.6496562298697,
+   "start_treasury": 5000.0,
+   "revenue_total": 2670.77820474834,
+   "spending_total": 8196.427860978183
+  }
+ },
+ "registry_metadata": {
+  "countries": [
+   "valdris"
+  ]
+ },
+ "checkpoint_day30": {
+  "path": "BorderFix4_ValdrisOnly_H0/checkpoints/ckpt_day000030.pkl",
+  "sidecar": "BorderFix4_ValdrisOnly_H0/checkpoints/ckpt_day000030.json",
+  "day": 30,
+  "size_bytes": 1764376,
+  "write_seconds": 0.03049652099980449
+ },
+ "resumed_from_day": null,
+ "border": {
+  "crossings": {},
+  "shipments_by_status": {},
+  "shipments_by_class": {},
+  "volumes": {},
+  "tariff_revenue": {},
+  "queue_stats": {},
+  "fx_history": [],
+  "tariff_moves": [],
+  "tariffs": {},
+  "permits_granted": 0,
+  "permits_pending": 0,
+  "permits_denied": 0,
+  "permit_refusals": [],
+  "seizures": [],
+  "scan_outcomes": {},
+  "formation_demand": {},
+  "transfer_tax_skipped": [],
+  "cb_distributors": [],
+  "cb_seed": {
+   "out": 0.0,
+   "in": 0.0
+  }
+ }
+}
