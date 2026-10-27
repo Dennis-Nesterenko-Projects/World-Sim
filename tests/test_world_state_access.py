@@ -1,0 +1,149 @@
+"""Contract tests for the P0 world-state access interface (studio Phase 1).
+
+Part 1 — accessor behaviour (unit level, fixture Town):
+  town_population / town_resource / town_water_supply / town_stock_cover
+  return the town's own numbers; adjust_resource applies deltas,
+  refuses a negative resulting stock unless allow_shortfall is set,
+  and records shortfall events.
+
+Part 2 — grep guard (the migration contract):
+  * The pilot caller is migrated: food_chain.py holds NO direct
+    ``towns[...].population`` read (its two population helpers route
+    through town_population).
+  * No direct town-resource WRITE exists anywhere (``towns[...].
+    resources[...] =`` or ``.resources.update``) — writes go through
+    adjust_resource.
+  * Every other direct ``towns[...].(population|resources|water_supply)``
+    read is PINNED in UNMIGRATED as an (file, snippet) count.  These
+    are unmigrated, NOT failures and NOT waived: if a new direct read
+    appears, or an old one is migrated without updating this list,
+    the test fails naming the change.  Migrating a site means moving
+    its count out of UNMIGRATED in the same change.
+  * Scope limit, stated plainly: this guard covers the ``towns[...]``
+    pattern only.  Loop-variable reads (``t.population``,
+    ``tobj.population`` in exchange.py / emergent_generation.py loops)
+    are NOT covered, because the same attribute names belong to
+    settlement and ledger objects too and a naive pattern would false
+    -positive.  Extending the guard to loop variables is follow-up
+    work, not a silent waiver.
+"""
+
+import re
+from collections import Counter
+from pathlib import Path
+
+import pytest
+
+from vespera.world_state import (
+    SHORTFALL_EVENTS,
+    adjust_resource,
+    town_population,
+    town_resource,
+    town_stock_cover,
+    town_water_supply,
+)
+
+
+class _Town:
+    def __init__(self, name="Ironbridge", population=12000.0,
+                 resources=None, water_supply=500.0):
+        self.name = name
+        self.population = population
+        self.resources = dict(resources or {"grain": 100.0, "metal": 50.0})
+        self.water_supply = water_supply
+
+
+def test_reads_return_town_numbers():
+    t = _Town()
+    assert town_population(t) == 12000.0
+    assert town_resource(t, "grain") == 100.0
+    assert town_resource(t, "absent") == 0.0
+    assert town_water_supply(t) == 500.0
+    assert town_stock_cover(t, "grain") == pytest.approx(100.0 / 12000.0)
+
+
+def test_reads_tolerate_missing_town():
+    assert town_population(None) == 0.0
+    assert town_resource(None, "grain") == 0.0
+    assert town_water_supply(None) == 0.0
+    assert town_stock_cover(None, "grain") == 0.0
+
+
+def test_adjust_resource_applies_delta():
+    t = _Town()
+    adjust_resource(t, "grain", -30.0, reason="test draw", actor="test")
+    assert t.resources["grain"] == 70.0
+    adjust_resource(t, "lumber", 25.0, reason="test gain", actor="test")
+    assert t.resources["lumber"] == 25.0
+
+
+def test_adjust_resource_refuses_negative_stock():
+    t = _Town()
+    with pytest.raises(ValueError, match="would go negative"):
+        adjust_resource(t, "grain", -101.0, reason="test", actor="test")
+    assert t.resources["grain"] == 100.0  # refused write leaves stock intact
+
+
+def test_adjust_resource_shortfall_flag_records_event():
+    SHORTFALL_EVENTS.clear()
+    t = _Town()
+    adjust_resource(t, "grain", -150.0, reason="test shortfall",
+                    actor="test", allow_shortfall=True)
+    assert t.resources["grain"] == -50.0
+    assert ("Ironbridge", "grain", -150.0, "test shortfall", "test") \
+        in SHORTFALL_EVENTS
+    SHORTFALL_EVENTS.clear()
+
+
+# ---------------------------------------------------------------- guard
+
+VESPERA_DIR = Path(__file__).resolve().parent.parent / "vespera"
+READ_RE = re.compile(r"towns\[[^\]]+\]\.(population|resources|water_supply)\b")
+WRITE_RE = re.compile(
+    r"towns\[[^\]]+\]\.resources\[[^\]]+\]\s*=|\.resources\.update\(")
+
+# Pinned unmigrated direct reads, counted at pilot time (studio-phase1).
+# Each entry is (file, matched snippet) -> number of sites.  These are
+# NOT failures; the guard fails only when this inventory CHANGES.
+UNMIGRATED = Counter({
+    ("companies.py", "towns[town].population"): 2,
+    ("construction.py", "towns[town].population"): 4,
+    ("construction.py", "towns[town].water_supply"): 3,
+    ("construction.py", "towns[op.town].water_supply"): 1,
+    ("construction.py", "towns[town].resources"): 4,
+    ("emergent_generation.py", "towns[town].population"): 2,
+    ("expansion.py", "towns[town].population"): 1,
+    ("food_chain.py", "towns[e.town].resources"): 1,
+})
+
+
+def _scan(pattern):
+    found = Counter()
+    for path in sorted(VESPERA_DIR.glob("*.py")):
+        for line in path.read_text().splitlines():
+            for m in pattern.finditer(line):
+                found[(path.name, m.group(0))] += 1
+    return found
+
+
+def test_pilot_caller_migrated():
+    found = _scan(READ_RE)
+    assert found[("food_chain.py", "towns[town].population")] == 0
+    assert found[("food_chain.py", "towns[place].population")] == 0
+    assert "town_population(" in (VESPERA_DIR / "food_chain.py").read_text()
+
+
+def test_no_direct_town_resource_writes():
+    assert _scan(WRITE_RE) == Counter()
+
+
+def test_unmigrated_inventory_unchanged():
+    found = _scan(READ_RE)
+    # The pilot caller contributes nothing to the inventory (migrated);
+    # everything else must match the pinned list exactly.
+    assert found == UNMIGRATED, (
+        "Direct town-read inventory changed. Added: "
+        f"{dict(found - UNMIGRATED)}; removed/migrated: "
+        f"{dict(UNMIGRATED - found)}. If you migrated a site, move its "
+        "count out of UNMIGRATED in the same change; if you added a "
+        "direct read, route it through vespera.world_state instead.")

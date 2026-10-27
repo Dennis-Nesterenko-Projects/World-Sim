@@ -84,6 +84,7 @@ from typing import Dict, List, Optional, Tuple
 
 from vespera.transport_leg import TransportLegWorld
 from vespera.wage_service import published_blended_wage as _wage_for
+from vespera.world_state import town_population
 
 # ---------------------------------------------------------------- constants
 # Design s10 open decisions, adopted as proposed unless noted in
@@ -240,7 +241,7 @@ class FoodChainWorld:
                 pass
         con = self._construction()
         if con is not None and place in getattr(con, "towns", {}):
-            return float(con.towns[place].population)
+            return town_population(con.towns[place])
         return 0.0
 
     def _backbone_towns(self) -> List[str]:
@@ -252,7 +253,7 @@ class FoodChainWorld:
     def _town_population(self, town: str) -> float:
         con = self._construction()
         if con is not None and town in getattr(con, "towns", {}):
-            return float(con.towns[town].population)
+            return town_population(con.towns[town])
         return self._place_population(town)
 
     # -- one day ---------------------------------------------------
