@@ -219,7 +219,8 @@ def _parse_shock(spec: str):
 
 
 def run(days: int, vault: Path, resume_from=None, baseline_json=None,
-        aldenmark: bool = False, shocks=()) -> None:
+        aldenmark: bool = False, shocks=(), history: bool = False,
+        history_depth: int = 100) -> None:
     vault.mkdir(exist_ok=True)
     (vault / "Reports").mkdir(exist_ok=True)
     (vault / "checkpoints").mkdir(exist_ok=True)
@@ -229,6 +230,10 @@ def run(days: int, vault: Path, resume_from=None, baseline_json=None,
         shock_map.setdefault(day, []).append((town, resource, value))
 
     if resume_from is not None:
+        if history:
+            raise ValueError(
+                "history cannot be combined with --resume-from: "
+                "history applies at world creation, pre-day-1")
         from vespera.checkpoint import (
             load_checkpoint,
             resolve_resume_path,
@@ -247,6 +252,20 @@ def run(days: int, vault: Path, resume_from=None, baseline_json=None,
         else:
             world = BorderCoreWorld(seed=SEED)
         start_day = 0
+
+    # Generated pre-sim history (vespera/history_gen.py): OFF by
+    # default, so existing runs are unchanged. When ON, the
+    # skeleton is generated + reconciled + applied pre-day-1
+    # (traces land before the first step() call); a failed
+    # reconciliation raises and no run ships.
+    history_store = None
+    if history:
+        from vespera.history_gen import generate_history_for_world
+        history_store = generate_history_for_world(
+            world, seed=SEED, depth_years=history_depth)
+        print(f"history: depth={history_depth} "
+              f"events={len(history_store.skeleton.events)} "
+              f"attempts={history_store.report['attempts']}")
 
     ckpt_info = None
     for day in range(start_day + 1, days + 1):
@@ -270,8 +289,30 @@ def run(days: int, vault: Path, resume_from=None, baseline_json=None,
                 vault / "checkpoints", world, {"run": "border"})
 
     figures = _figures(world, days, ckpt_info, start_day)
+    if history_store is not None:
+        skel = history_store.skeleton
+        figures["history"] = {
+            "enabled": True,
+            "seed": skel.seed,
+            "depth_years": skel.depth_years,
+            "attempts": history_store.report["attempts"],
+            "counts_per_kind": history_store.report["counts"],
+            "population_deltas": skel.population_deltas,
+            "influence_values": skel.influence_values,
+            "tariff_levels": skel.tariff_levels,
+            "checks_passed": all(
+                c["passed"] for c in history_store.report["checks"]),
+            "application": history_store.report["application"],
+            "deferred": history_store.report["application"]["deferred"],
+        }
     with open(vault / "figures.json", "w") as fh:
         json.dump(figures, fh, indent=1, default=str)
+    if history_store is not None:
+        with open(vault / "Reports" / "History_Timeline.md", "w") as fh:
+            fh.write(history_store.timeline_dump())
+        with open(vault / "Reports"
+                  / "History_Reconciliation.json", "w") as fh:
+            json.dump(history_store.report, fh, indent=1, default=str)
 
     diffs = None
     if baseline_json is not None:
@@ -353,10 +394,16 @@ def main() -> None:
     ap.add_argument("--aldenmark", action="store_true")
     ap.add_argument("--shock", action="append", default=[],
                     help="DAY:TOWN:RESOURCE:VALUE labelled supply shock")
+    ap.add_argument("--history", action="store_true", default=False,
+                    help="generate + apply pre-sim history at creation "
+                         "(default OFF; see vespera/history_gen.py)")
+    ap.add_argument("--history-depth", type=int, default=100,
+                    help="history depth in years (default 100)")
     args = ap.parse_args()
     run(args.days, Path(args.vault), resume_from=args.resume_from,
         baseline_json=args.baseline_json, aldenmark=args.aldenmark,
-        shocks=args.shock)
+        shocks=args.shock, history=args.history,
+        history_depth=args.history_depth)
 
 
 if __name__ == "__main__":

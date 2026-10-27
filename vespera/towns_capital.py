@@ -555,11 +555,25 @@ class TownsCapitalWorld:
                           f"{self.capital.seat_government_name})")
         if self.capital.designation_day is None:
             gaps.append("capital never designated in the run")
-        # Expansion-ledger population conservation.
+        # Expansion-ledger population conservation. Baseline is
+        # the geography constant, unless generated pre-sim
+        # history ran and recorded its post-trace day-0
+        # populations on the expansion object (history_gen.py)
+        # — history legitimately redefines day 0 (§6.7 net
+        # deltas), so the check must conserve against THAT
+        # total, not the constant. No history => old path.
         total = self.expansion_population_total()
-        if abs(total - sum(TOWN_POPULATION.values())) > 1.0:
+        exp = self._find_obj("ExpansionWorld")
+        day0 = getattr(exp, "history_day0_populations", None) \
+            if exp is not None else None
+        if day0:
+            baseline = sum(day0.get(t, TOWN_POPULATION.get(t, 0.0))
+                           for t in TOWNS)
+        else:
+            baseline = sum(TOWN_POPULATION.values())
+        if abs(total - baseline) > 1.0:
             gaps.append(f"expansion population does not conserve: {total:,.2f} != "
-                        f"{sum(TOWN_POPULATION.values()):,.2f}")
+                        f"{baseline:,.2f}")
         else:
             checks.append(f"expansion population conserves: {total:,.0f} "
                           f"(origin-remaining + settlements, no created population)")
