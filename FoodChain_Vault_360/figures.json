@@ -1,0 +1,751 @@
+{
+ "days": 360,
+ "ops": 470,
+ "capital": 2620215.25,
+ "demographics": 27086.327624712583,
+ "settlements_operating": 4.0,
+ "settlements_population": 8194.734325393492,
+ "bail_set": 699.0,
+ "bail_posted": 165.0,
+ "register_prison": 15.0,
+ "security_prison": 15.0,
+ "contracts": 130.0,
+ "food": {
+  "fc_grain_stock": 7761.664460676502,
+  "fc_food_stock": 2.0889956431346945e-14,
+  "fc_grain_produced": 69841.95651001146,
+  "fc_grain_consumed": 56351.09447764731,
+  "fc_grain_spoiled": 5729.1975716873685,
+  "fc_grain_overflow": 5582.925991284883,
+  "fc_food_produced": 56351.09447764731,
+  "fc_food_consumed_hh": 80095.64810989003,
+  "fc_food_consumed_inst": 5537.5301326477165,
+  "fc_food_dist_buys": -1.1141310096718371e-13,
+  "fc_food_dist_buys_unbacked": 1.1141310096718371e-13,
+  "fc_food_dist_sales": 0.0,
+  "fc_food_dist_spoiled": 0.0,
+  "fc_food_spoiled": 3117.9162351095474,
+  "fc_food_overflow": 0.0,
+  "fc_food_transfer_out": 2253.372252850004,
+  "fc_food_transfer_in": 2253.3722528500034,
+  "fc_food_hungry_today": 33572.66095418692,
+  "fc_food_hungry_cum": 10430918.224918822,
+  "fc_food_unmet": 1043091.822491883,
+  "fc_food_hunger_days": 1901.0,
+  "fc_food_labour_lost": 1043091.822491883,
+  "fc_food_idle_wages": 5294.71050180788,
+  "fc_farms": 30.0,
+  "fc_farm_capacity": 330.8,
+  "fc_food_ops": 16.0,
+  "fc_food_capacity": 214.6824660372294,
+  "fc_closures": 29.0
+ },
+ "validation_passed": true,
+ "validation_gaps": [],
+ "checkpoint_day30": {
+  "path": "FoodChain_Vault_360/checkpoints/ckpt_day000030.pkl",
+  "sidecar": "FoodChain_Vault_360/checkpoints/ckpt_day000030.json",
+  "day": 30,
+  "size_bytes": 1774636,
+  "write_seconds": 0.04943194099996617
+ },
+ "resumed_from_day": null,
+ "grain_potentials": {
+  "Ironbridge": 30,
+  "Lakeside": 400,
+  "Harrowfield": 200
+ },
+ "closures": [
+  {
+   "day": 71,
+   "town": "Lakeside",
+   "entity_id": "ent_lakeside_food_3",
+   "name": "Lakeside Grain-to-Food Works #3",
+   "reason": "grain-starved: zero output for 3 days with a farm operating in Lakeside"
+  },
+  {
+   "day": 72,
+   "town": "Ironbridge",
+   "entity_id": "ent_ironbridge_food_3",
+   "name": "Ironbridge Grain-to-Food Works #3",
+   "reason": "grain-starved: zero output for 3 days with a farm operating in Ironbridge"
+  },
+  {
+   "day": 77,
+   "town": "Lakeside",
+   "entity_id": "ent_lakeside_food_4",
+   "name": "Lakeside Grain-to-Food Works #4",
+   "reason": "grain-starved: zero output for 3 days with a farm operating in Lakeside"
+  },
+  {
+   "day": 79,
+   "town": "Ironbridge",
+   "entity_id": "ent_ironbridge_food_4",
+   "name": "Ironbridge Grain-to-Food Works #4",
+   "reason": "grain-starved: zero output for 3 days with a farm operating in Ironbridge"
+  },
+  {
+   "day": 79,
+   "town": "Lakeside",
+   "entity_id": "ent_lakeside_food_5",
+   "name": "Lakeside Grain-to-Food Works #5",
+   "reason": "grain-starved: zero output for 3 days with a farm operating in Lakeside"
+  },
+  {
+   "day": 81,
+   "town": "Ironbridge",
+   "entity_id": "ent_ironbridge_food_5",
+   "name": "Ironbridge Grain-to-Food Works #5",
+   "reason": "grain-starved: zero output for 3 days with a farm operating in Ironbridge"
+  },
+  {
+   "day": 86,
+   "town": "Lakeside",
+   "entity_id": "ent_lakeside_food_6",
+   "name": "Lakeside Grain-to-Food Works #6",
+   "reason": "grain-starved: zero output for 3 days with a farm operating in Lakeside"
+  },
+  {
+   "day": 87,
+   "town": "Lakeside",
+   "entity_id": "ent_lakeside_food_7",
+   "name": "Lakeside Grain-to-Food Works #7",
+   "reason": "grain-starved: zero output for 3 days with a farm operating in Lakeside"
+  },
+  {
+   "day": 89,
+   "town": "Harrowfield",
+   "entity_id": "ent_harrowfield_food_4",
+   "name": "Harrowfield Grain-to-Food Works #4",
+   "reason": "grain-starved: zero output for 3 days with a farm operating in Harrowfield"
+  },
+  {
+   "day": 89,
+   "town": "Harrowfield",
+   "entity_id": "ent_harrowfield_food_6",
+   "name": "Harrowfield Grain-to-Food Works #6",
+   "reason": "grain-starved: zero output for 3 days with a farm operating in Harrowfield"
+  },
+  {
+   "day": 90,
+   "town": "Harrowfield",
+   "entity_id": "ent_harrowfield_food_7",
+   "name": "Harrowfield Grain-to-Food Works #7",
+   "reason": "grain-starved: zero output for 3 days with a farm operating in Harrowfield"
+  },
+  {
+   "day": 92,
+   "town": "Lakeside",
+   "entity_id": "ent_lakeside_food_8",
+   "name": "Lakeside Grain-to-Food Works #8",
+   "reason": "grain-starved: zero output for 3 days with a farm operating in Lakeside"
+  },
+  {
+   "day": 93,
+   "town": "Harrowfield",
+   "entity_id": "ent_harrowfield_food_8",
+   "name": "Harrowfield Grain-to-Food Works #8",
+   "reason": "grain-starved: zero output for 3 days with a farm operating in Harrowfield"
+  },
+  {
+   "day": 95,
+   "town": "Lakeside",
+   "entity_id": "ent_lakeside_food_9",
+   "name": "Lakeside Grain-to-Food Works #9",
+   "reason": "grain-starved: zero output for 3 days with a farm operating in Lakeside"
+  },
+  {
+   "day": 96,
+   "town": "Lakeside",
+   "entity_id": "ent_lakeside_food_10",
+   "name": "Lakeside Grain-to-Food Works #10",
+   "reason": "grain-starved: zero output for 3 days with a farm operating in Lakeside"
+  },
+  {
+   "day": 101,
+   "town": "Lakeside",
+   "entity_id": "ent_lakeside_food_11",
+   "name": "Lakeside Grain-to-Food Works #11",
+   "reason": "grain-starved: zero output for 3 days with a farm operating in Lakeside"
+  },
+  {
+   "day": 102,
+   "town": "Harrowfield",
+   "entity_id": "ent_harrowfield_food_10",
+   "name": "Harrowfield Grain-to-Food Works #10",
+   "reason": "grain-starved: zero output for 3 days with a farm operating in Harrowfield"
+  },
+  {
+   "day": 103,
+   "town": "Lakeside",
+   "entity_id": "ent_lakeside_food_12",
+   "name": "Lakeside Grain-to-Food Works #12",
+   "reason": "grain-starved: zero output for 3 days with a farm operating in Lakeside"
+  },
+  {
+   "day": 108,
+   "town": "Harrowfield",
+   "entity_id": "ent_harrowfield_food_12",
+   "name": "Harrowfield Grain-to-Food Works #12",
+   "reason": "grain-starved: zero output for 3 days with a farm operating in Harrowfield"
+  },
+  {
+   "day": 108,
+   "town": "Lakeside",
+   "entity_id": "ent_lakeside_food_13",
+   "name": "Lakeside Grain-to-Food Works #13",
+   "reason": "grain-starved: zero output for 3 days with a farm operating in Lakeside"
+  },
+  {
+   "day": 111,
+   "town": "Lakeside",
+   "entity_id": "ent_lakeside_food_14",
+   "name": "Lakeside Grain-to-Food Works #14",
+   "reason": "grain-starved: zero output for 3 days with a farm operating in Lakeside"
+  },
+  {
+   "day": 114,
+   "town": "Harrowfield",
+   "entity_id": "ent_harrowfield_food_14",
+   "name": "Harrowfield Grain-to-Food Works #14",
+   "reason": "grain-starved: zero output for 3 days with a farm operating in Harrowfield"
+  },
+  {
+   "day": 118,
+   "town": "Lakeside",
+   "entity_id": "ent_lakeside_food_16",
+   "name": "Lakeside Grain-to-Food Works #16",
+   "reason": "grain-starved: zero output for 3 days with a farm operating in Lakeside"
+  },
+  {
+   "day": 121,
+   "town": "Harrowfield",
+   "entity_id": "ent_harrowfield_food_16",
+   "name": "Harrowfield Grain-to-Food Works #16",
+   "reason": "grain-starved: zero output for 3 days with a farm operating in Harrowfield"
+  },
+  {
+   "day": 122,
+   "town": "Lakeside",
+   "entity_id": "ent_lakeside_food_17",
+   "name": "Lakeside Grain-to-Food Works #17",
+   "reason": "grain-starved: zero output for 3 days with a farm operating in Lakeside"
+  },
+  {
+   "day": 124,
+   "town": "Harrowfield",
+   "entity_id": "ent_harrowfield_food_17",
+   "name": "Harrowfield Grain-to-Food Works #17",
+   "reason": "grain-starved: zero output for 3 days with a farm operating in Harrowfield"
+  },
+  {
+   "day": 125,
+   "town": "Lakeside",
+   "entity_id": "ent_lakeside_food_18",
+   "name": "Lakeside Grain-to-Food Works #18",
+   "reason": "grain-starved: zero output for 3 days with a farm operating in Lakeside"
+  },
+  {
+   "day": 128,
+   "town": "Lakeside",
+   "entity_id": "ent_lakeside_food_19",
+   "name": "Lakeside Grain-to-Food Works #19",
+   "reason": "grain-starved: zero output for 3 days with a farm operating in Lakeside"
+  },
+  {
+   "day": 136,
+   "town": "Lakeside",
+   "entity_id": "ent_lakeside_food_21",
+   "name": "Lakeside Grain-to-Food Works #21",
+   "reason": "grain-starved: zero output for 3 days with a farm operating in Lakeside"
+  }
+ ],
+ "snaps": {
+  "15": {
+   "day": 15,
+   "ops": 5,
+   "capital": 5438.29,
+   "grain_stock": 0.0,
+   "food_stock": 0.0,
+   "farms": 0.0,
+   "farm_capacity": 0.0,
+   "food_ops": 0.0,
+   "food_capacity": 0.0,
+   "grain_produced": 0.0,
+   "food_produced": 0.0,
+   "food_consumed_hh": 29120.9,
+   "food_consumed_inst": 161.2,
+   "hungry_today": 27000.0,
+   "hungry_cum": 113791.3,
+   "closures": 0.0,
+   "idle_wages": 0.0,
+   "per_town": {
+    "Ironbridge": {
+     "grain_stock": 0.0,
+     "food_stock": 0.0,
+     "grain_produced": 0.0,
+     "food_produced": 0.0,
+     "food_consumed_hh": 12955.4,
+     "hungry_today": 12000.0,
+     "grievance": 0.96,
+     "farms": 0,
+     "food_ops": 0
+    },
+    "Lakeside": {
+     "grain_stock": 0.0,
+     "food_stock": 0.0,
+     "grain_produced": 0.0,
+     "food_produced": 0.0,
+     "food_consumed_hh": 9707.7,
+     "hungry_today": 9000.0,
+     "grievance": 1.0,
+     "farms": 0,
+     "food_ops": 0
+    },
+    "Harrowfield": {
+     "grain_stock": 0.0,
+     "food_stock": 0.0,
+     "grain_produced": 0.0,
+     "food_produced": 0.0,
+     "food_consumed_hh": 6457.8,
+     "hungry_today": 6000.0,
+     "grievance": 1.0,
+     "farms": 0,
+     "food_ops": 0
+    }
+   }
+  },
+  "30": {
+   "day": 30,
+   "ops": 11,
+   "capital": 14014.17,
+   "grain_stock": 0.0,
+   "food_stock": 0.0,
+   "farms": 0.0,
+   "farm_capacity": 0.0,
+   "food_ops": 0.0,
+   "food_capacity": 0.0,
+   "grain_produced": 0.0,
+   "food_produced": 0.0,
+   "food_consumed_hh": 29120.9,
+   "food_consumed_inst": 161.2,
+   "hungry_today": 27424.0,
+   "hungry_cum": 519627.3,
+   "closures": 0.0,
+   "idle_wages": 0.0,
+   "per_town": {
+    "Ironbridge": {
+     "grain_stock": 0.0,
+     "food_stock": 0.0,
+     "grain_produced": 0.0,
+     "food_produced": 0.0,
+     "food_consumed_hh": 12955.4,
+     "hungry_today": 12000.0,
+     "grievance": 0.96,
+     "farms": 0,
+     "food_ops": 0
+    },
+    "Lakeside": {
+     "grain_stock": 0.0,
+     "food_stock": 0.0,
+     "grain_produced": 0.0,
+     "food_produced": 0.0,
+     "food_consumed_hh": 9707.7,
+     "hungry_today": 9000.0,
+     "grievance": 1.0,
+     "farms": 0,
+     "food_ops": 0
+    },
+    "Harrowfield": {
+     "grain_stock": 0.0,
+     "food_stock": 0.0,
+     "grain_produced": 0.0,
+     "food_produced": 0.0,
+     "food_consumed_hh": 6457.8,
+     "hungry_today": 6000.0,
+     "grievance": 1.0,
+     "farms": 0,
+     "food_ops": 0
+    }
+   }
+  },
+  "45": {
+   "day": 45,
+   "ops": 25,
+   "capital": 33555.79,
+   "grain_stock": 76.6,
+   "food_stock": 0.0,
+   "farms": 1.0,
+   "farm_capacity": 18.4,
+   "food_ops": 0.0,
+   "food_capacity": 0.0,
+   "grain_produced": 78.6,
+   "food_produced": 0.0,
+   "food_consumed_hh": 29120.9,
+   "food_consumed_inst": 161.2,
+   "hungry_today": 27604.0,
+   "hungry_cum": 932427.3,
+   "closures": 0.0,
+   "idle_wages": 0.0,
+   "per_town": {
+    "Ironbridge": {
+     "grain_stock": 0.0,
+     "food_stock": 0.0,
+     "grain_produced": 0.0,
+     "food_produced": 0.0,
+     "food_consumed_hh": 12955.4,
+     "hungry_today": 12000.0,
+     "grievance": 0.9158,
+     "farms": 0,
+     "food_ops": 0
+    },
+    "Lakeside": {
+     "grain_stock": 0.0,
+     "food_stock": 0.0,
+     "grain_produced": 0.0,
+     "food_produced": 0.0,
+     "food_consumed_hh": 9707.7,
+     "hungry_today": 9000.0,
+     "grievance": 1.0,
+     "farms": 0,
+     "food_ops": 0
+    },
+    "Harrowfield": {
+     "grain_stock": 76.6,
+     "food_stock": 0.0,
+     "grain_produced": 78.6,
+     "food_produced": 0.0,
+     "food_consumed_hh": 6457.8,
+     "hungry_today": 6000.0,
+     "grievance": 1.0,
+     "farms": 1,
+     "food_ops": 0
+    }
+   }
+  },
+  "60": {
+   "day": 60,
+   "ops": 77,
+   "capital": 33717.73,
+   "grain_stock": 308.1,
+   "food_stock": 0.0,
+   "farms": 8.0,
+   "farm_capacity": 158.4,
+   "food_ops": 0.0,
+   "food_capacity": 0.0,
+   "grain_produced": 322.5,
+   "food_produced": 0.0,
+   "food_consumed_hh": 29120.9,
+   "food_consumed_inst": 161.2,
+   "hungry_today": 27784.0,
+   "hungry_cum": 1347927.3,
+   "closures": 0.0,
+   "idle_wages": 0.0,
+   "per_town": {
+    "Ironbridge": {
+     "grain_stock": 59.6,
+     "food_stock": 0.0,
+     "grain_produced": 61.0,
+     "food_produced": 0.0,
+     "food_consumed_hh": 12955.4,
+     "hungry_today": 12000.0,
+     "grievance": 0.9142,
+     "farms": 3,
+     "food_ops": 0
+    },
+    "Lakeside": {
+     "grain_stock": 23.9,
+     "food_stock": 0.0,
+     "grain_produced": 24.2,
+     "food_produced": 0.0,
+     "food_consumed_hh": 9707.7,
+     "hungry_today": 9000.0,
+     "grievance": 1.0,
+     "farms": 2,
+     "food_ops": 0
+    },
+    "Harrowfield": {
+     "grain_stock": 224.6,
+     "food_stock": 0.0,
+     "grain_produced": 237.3,
+     "food_produced": 0.0,
+     "food_consumed_hh": 6457.8,
+     "hungry_today": 6000.0,
+     "grievance": 1.0,
+     "farms": 3,
+     "food_ops": 0
+    }
+   }
+  },
+  "75": {
+   "day": 75,
+   "ops": 185,
+   "capital": 10327.49,
+   "grain_stock": 262.0,
+   "food_stock": -0.0,
+   "farms": 14.0,
+   "farm_capacity": 212.0,
+   "food_ops": 8.0,
+   "food_capacity": 89.7,
+   "grain_produced": 1122.2,
+   "food_produced": 819.5,
+   "food_consumed_hh": 29724.4,
+   "food_consumed_inst": 377.2,
+   "hungry_today": 27507.8,
+   "hungry_cum": 1760091.6,
+   "closures": 2.0,
+   "idle_wages": 328.86,
+   "per_town": {
+    "Ironbridge": {
+     "grain_stock": 0.0,
+     "food_stock": -0.0,
+     "grain_produced": 291.0,
+     "food_produced": 286.7,
+     "food_consumed_hh": 13160.8,
+     "hungry_today": 11881.6,
+     "grievance": 0.8827,
+     "farms": 7,
+     "food_ops": 2
+    },
+    "Lakeside": {
+     "grain_stock": 0.0,
+     "food_stock": 0.0,
+     "grain_produced": 205.8,
+     "food_produced": 204.2,
+     "food_consumed_hh": 9855.2,
+     "hungry_today": 8917.8,
+     "grievance": 1.0,
+     "farms": 4,
+     "food_ops": 3
+    },
+    "Harrowfield": {
+     "grain_stock": 262.0,
+     "food_stock": 0.0,
+     "grain_produced": 625.4,
+     "food_produced": 328.6,
+     "food_consumed_hh": 6693.1,
+     "hungry_today": 5753.9,
+     "grievance": 1.0,
+     "farms": 3,
+     "food_ops": 3
+    }
+   }
+  },
+  "150": {
+   "day": 150,
+   "ops": 434,
+   "capital": 181312.76,
+   "grain_stock": 591.5,
+   "food_stock": 0.0,
+   "farms": 30.0,
+   "farm_capacity": 330.8,
+   "food_ops": 15.0,
+   "food_capacity": 199.9,
+   "grain_produced": 11596.4,
+   "food_produced": 10916.7,
+   "food_consumed_hh": 38397.8,
+   "food_consumed_inst": 1801.0,
+   "hungry_today": 28721.7,
+   "hungry_cum": 3858070.2,
+   "closures": 29.0,
+   "idle_wages": 5294.71,
+   "per_town": {
+    "Ironbridge": {
+     "grain_stock": 525.8,
+     "food_stock": 0.0,
+     "grain_produced": 2721.1,
+     "food_produced": 2153.4,
+     "food_consumed_hh": 14387.4,
+     "hungry_today": 11805.0,
+     "grievance": 0.7372,
+     "farms": 7,
+     "food_ops": 2
+    },
+    "Lakeside": {
+     "grain_stock": 0.0,
+     "food_stock": 0.0,
+     "grain_produced": 2064.3,
+     "food_produced": 2062.7,
+     "food_consumed_hh": 11210.1,
+     "hungry_today": 8651.9,
+     "grievance": 0.9255,
+     "farms": 8,
+     "food_ops": 4
+    },
+    "Harrowfield": {
+     "grain_stock": 65.8,
+     "food_stock": 0.0,
+     "grain_produced": 6810.9,
+     "food_produced": 6700.6,
+     "food_consumed_hh": 12550.9,
+     "hungry_today": 4817.7,
+     "grievance": 0.9101,
+     "farms": 15,
+     "food_ops": 9
+    }
+   }
+  },
+  "210": {
+   "day": 210,
+   "ops": 470,
+   "capital": 633084.01,
+   "grain_stock": 4633.2,
+   "food_stock": 0.0,
+   "farms": 30.0,
+   "farm_capacity": 330.8,
+   "food_ops": 16.0,
+   "food_capacity": 221.5,
+   "grain_produced": 29294.6,
+   "food_produced": 23812.9,
+   "food_consumed_hh": 50097.8,
+   "food_consumed_inst": 2997.2,
+   "hungry_today": 30259.1,
+   "hungry_cum": 5628902.0,
+   "closures": 29.0,
+   "idle_wages": 5294.71,
+   "per_town": {
+    "Ironbridge": {
+     "grain_stock": 2941.3,
+     "food_stock": 0.0,
+     "grain_produced": 7654.7,
+     "food_produced": 4163.2,
+     "food_consumed_hh": 15569.7,
+     "hungry_today": 11799.2,
+     "grievance": 0.6584,
+     "farms": 7,
+     "food_ops": 2
+    },
+    "Lakeside": {
+     "grain_stock": 544.4,
+     "food_stock": 0.0,
+     "grain_produced": 6132.2,
+     "food_produced": 5524.1,
+     "food_consumed_hh": 14139.1,
+     "hungry_today": 8472.9,
+     "grievance": 0.9849,
+     "farms": 8,
+     "food_ops": 5
+    },
+    "Harrowfield": {
+     "grain_stock": 1147.5,
+     "food_stock": 0.0,
+     "grain_produced": 15507.7,
+     "food_produced": 14125.6,
+     "food_consumed_hh": 19699.5,
+     "hungry_today": 4784.4,
+     "grievance": 0.8946,
+     "farms": 15,
+     "food_ops": 9
+    }
+   }
+  },
+  "270": {
+   "day": 270,
+   "ops": 470,
+   "capital": 1310280.92,
+   "grain_stock": 6245.0,
+   "food_stock": -0.0,
+   "farms": 30.0,
+   "farm_capacity": 330.8,
+   "food_ops": 16.0,
+   "food_capacity": 221.0,
+   "grain_produced": 45606.4,
+   "food_produced": 36829.1,
+   "food_consumed_hh": 62081.2,
+   "food_consumed_inst": 4030.0,
+   "hungry_today": 32166.0,
+   "hungry_cum": 7503526.5,
+   "closures": 29.0,
+   "idle_wages": 5294.71,
+   "per_town": {
+    "Ironbridge": {
+     "grain_stock": 3129.8,
+     "food_stock": -0.0,
+     "grain_produced": 10842.8,
+     "food_produced": 6217.2,
+     "food_consumed_hh": 16681.5,
+     "hungry_today": 11811.8,
+     "grievance": 0.6546,
+     "farms": 7,
+     "food_ops": 2
+    },
+    "Lakeside": {
+     "grain_stock": 1141.4,
+     "food_stock": 0.0,
+     "grain_produced": 10525.5,
+     "food_produced": 9060.5,
+     "food_consumed_hh": 17273.5,
+     "hungry_today": 8469.6,
+     "grievance": 1.0,
+     "farms": 8,
+     "food_ops": 5
+    },
+    "Harrowfield": {
+     "grain_stock": 1973.8,
+     "food_stock": 0.0,
+     "grain_produced": 24238.2,
+     "food_produced": 21551.4,
+     "food_consumed_hh": 26859.2,
+     "hungry_today": 4787.8,
+     "grievance": 0.897,
+     "farms": 15,
+     "food_ops": 9
+    }
+   }
+  },
+  "360": {
+   "day": 360,
+   "ops": 470,
+   "capital": 2620215.25,
+   "grain_stock": 7761.7,
+   "food_stock": 0.0,
+   "farms": 30.0,
+   "farm_capacity": 330.8,
+   "food_ops": 16.0,
+   "food_capacity": 214.7,
+   "grain_produced": 69842.0,
+   "food_produced": 56351.1,
+   "food_consumed_hh": 80095.6,
+   "food_consumed_inst": 5537.5,
+   "hungry_today": 33572.7,
+   "hungry_cum": 10430918.2,
+   "closures": 29.0,
+   "idle_wages": 5294.71,
+   "per_town": {
+    "Ironbridge": {
+     "grain_stock": 3150.7,
+     "food_stock": 0.0,
+     "grain_produced": 15368.0,
+     "food_produced": 9299.9,
+     "food_consumed_hh": 18255.5,
+     "hungry_today": 11837.6,
+     "grievance": 0.7053,
+     "farms": 7,
+     "food_ops": 2
+    },
+    "Lakeside": {
+     "grain_stock": 1767.4,
+     "food_stock": 0.0,
+     "grain_produced": 17126.4,
+     "food_produced": 14365.8,
+     "food_consumed_hh": 21997.2,
+     "hungry_today": 8481.6,
+     "grievance": 0.9981,
+     "farms": 8,
+     "food_ops": 5
+    },
+    "Harrowfield": {
+     "grain_stock": 2843.6,
+     "food_stock": 0.0,
+     "grain_produced": 37347.6,
+     "food_produced": 32685.4,
+     "food_consumed_hh": 37589.6,
+     "hungry_today": 4811.0,
+     "grievance": 0.8945,
+     "farms": 15,
+     "food_ops": 9
+    }
+   }
+  }
+ }
+}

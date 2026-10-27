@@ -1,0 +1,786 @@
+"""Food chain: farms, grain stocks, processors, consumption (D8 step 11a).
+
+TransportLegWorld + a real food supply chain.  This is a Class R
+build: backbone outcomes INTENTIONALLY change where food becomes
+real (processor/farm earnings follow actual output, not capacity;
+grievance reads delivered supply; institutions draw from town
+stocks; fertility's food signal reads real stock cover).  The gate
+is the attributed diff, not a zero diff.
+
+What was wrong before (design s1): three food accountings never
+met.  Backbone local_supply was a capacity flow, never
+materialised, stocked, or consumed.  MissingGapsWorld FoodTown
+stock was conjured inflow of 0.46-0.50/person/day against a need
+of 0.50, so the stock could only drain to 0.0 (the completed
+10-year run's food stock is 0.0 from ~day 210 -- structural
+certainty, not famine).  Hospitals/force stations procured food
+to a fixed target of 100.0 from no seller.  Nothing grew grain:
+grain entered as a town resource potential (a summed number, not
+a stock), and the live operation kinds contained no farm kind.
+
+What this layer does, in step order (after the whole base chain
+has stepped, so market records and institution orders for today
+already exist):
+
+  1. Farms (construction kind "farm", formed by try_form_farm on
+     measured unmet grain demand) harvest grain into the town
+     grain stock.  Yield = workforce x base yield x soil x water
+     x season x skill x labour x training x power.  The town
+     grain potential is a per-farm capacity CEILING (mine
+     pattern), not supply.
+  2. Food processors convert town grain stock to town food stock,
+     1:1, up to min(effective_capacity, grain stock).  Sustained
+     grain starvation (zero output while a farm operates in the
+     town) closes a processor after 3 days; idling processors
+     still pay clearing wages from the shared capital pool.
+  3. Settlement supply lines: a settlement draws its daily need
+     from its dominant origin town's food stock, pro-rata with
+     that town's own households and institutions (O6).
+  4. Households and institutions consume from the town food
+     stock, pro-rata by demand share when short (O6).
+     Distributor food buys draw from the town stock (capped by
+     it; any excess is reported unbacked, never silently
+     created); distributor food sales to households count as
+     household consumption from distributor inventory.
+  5. Spoilage closes the day: grain 0.5%/day (O3), food 2%/day
+     (market O2, inherited).  Storage capacity is premises-based
+     (O5): 500 per farm (grain) / per food operation or food
+     distributor (food), flat 500 for a settlement granary;
+     inflow refuses above 90% of capacity and the throttled
+     amount is counted as overflow, never conjured away.
+
+Staging (design s5): the food layer publishes yesterday's
+values onto shared objects at step end (publish pattern, same
+as the transport leg): construction.food_delivered_prev (for
+town_grievance), construction.food_actual_prev (for
+output-based earnings), cw.food_hunger_share_prev (for the
+health outbreak multiplier), cw.food_derived (for the
+MissingGapsWorld derived view).  Readers use getattr defaults,
+so every standalone chain behaves exactly as before.
+
+Retired, not zeroed: FoodTown inflow_factor / inflow_cum are
+DELETED from missing_gaps.py; _step_food is now a derived view
+over the published food-layer state.  Without a food layer, a
+standalone MissingGapsWorld leaves food stocks untouched -- no
+conjuring, no consumption -- and says so in its totals.
+
+Units: NEEDS food is 0.10/person/day (design O1).  The old
+FoodTown 0.50 scale is retired everywhere, including the
+fertility food signal (stock cover now divides by 0.10 x pop).
+
+No preset farm lists; farms form only from measured unmet
+demand; no threshold lowering to manufacture food; no scripted
+yields; no LLM calls; no voting; no hardcoded identities.
+
+Determinism: this layer draws no RNG (formation draws are
+construction's, deterministic).  Dict iteration follows
+insertion order.
+"""
+
+from __future__ import annotations
+
+from dataclasses import dataclass, field
+from typing import Dict, List, Optional, Tuple
+
+from vespera.transport_leg import TransportLegWorld
+from vespera.wage_service import published_blended_wage as _wage_for
+
+# ---------------------------------------------------------------- constants
+# Design s10 open decisions, adopted as proposed unless noted in
+# Decisions.md (vault).  O1: NEEDS scale, FoodTown 0.50 retired.
+FOOD_NEED_PER_PERSON = 0.10
+# One-time initial food stock per person, carried from the old
+# FoodTown seed (pop x 1.2).  It is an initial condition, set
+# once at construction; it never recurs, unlike the old daily
+# conjured inflow it replaces.
+FOOD_SEED_PER_PERSON = 1.2
+GRAIN_SPOILAGE_PER_DAY = 0.005  # O3
+FOOD_SPOILAGE_PER_DAY = 0.02  # market O2, inherited
+STORAGE_PER_PREMISE = 500.0  # O5, transport buffer precedent
+STORAGE_REFUSAL_SHARE = 0.90  # O5
+SETTLEMENT_STORAGE = 500.0  # a settlement granary premise
+FARM_BASE_YIELD = 2.0  # O4, calibration start (see Decisions.md)
+GRAIN_PRICE = 1.0  # RESOURCE_PRICES grain
+HUNGER_LABOUR_PER_PERSON = 0.10  # hungry persons x 0.10 lost
+HUNGER_HEALTH_FACTOR = 0.20  # outbreak multiplier per hunger share
+STARVED_DAYS_TO_CLOSE = 3  # mirror construction STARVED_DAYS_TO_CLOSE
+SEASON_FACTOR = 1.0  # v1: flat; a 75-day run covers Spring only
+
+
+@dataclass
+class TownFood:
+    """Physical food state for one place (backbone town or settlement)."""
+
+    town: str
+    grain_stock: float = 0.0
+    food_stock: float = 0.0
+    # cumulative flows (food identity terms)
+    grain_produced_cum: float = 0.0
+    grain_consumed_cum: float = 0.0
+    grain_spoiled_cum: float = 0.0
+    grain_overflow_cum: float = 0.0  # potential yield throttled by storage
+    food_produced_cum: float = 0.0
+    food_consumed_hh_cum: float = 0.0
+    food_consumed_inst_cum: float = 0.0
+    food_dist_buys_cum: float = 0.0  # physical draws backing distributor buys
+    food_dist_buys_unbacked_cum: float = 0.0
+    food_dist_sales_cum: float = 0.0
+    food_dist_spoiled_cum: float = 0.0
+    food_spoiled_cum: float = 0.0
+    food_overflow_cum: float = 0.0  # potential output throttled by storage
+    food_transfer_out_cum: float = 0.0  # to settlements (origin towns)
+    food_transfer_in_cum: float = 0.0  # from origin town (settlements)
+    # hunger bookkeeping (derived-view fields)
+    consumption_cum: float = 0.0  # household consumption (derived view)
+    unmet_cum: float = 0.0
+    hunger_days: int = 0
+    hungry_cum: float = 0.0
+    hungry_today: float = 0.0
+    labour_lost_cum: float = 0.0
+    labour_lost_today: float = 0.0
+    seed_food: float = 0.0
+
+
+class FoodChainWorld:
+    """TransportLegWorld + farms, grain/food stocks, real consumption."""
+
+    def __init__(self, seed: int = 20261024):
+        self.seed = seed
+        self.day = 0
+        self.base = TransportLegWorld(seed=seed)
+        self.cw = self.base.cw
+        self.events: List[str] = []
+        self.town_state: Dict[str, TownFood] = {}
+        self._dist_prev: Dict[str, Dict[str, float]] = {}
+        self._starved: Dict[str, int] = {}
+        self._labour_lost_prev: Dict[str, float] = {}
+        self._day1_capacity_booking: Optional[float] = None
+        self._actual_margin_days: List[float] = []
+        self._opening_bookings: Dict[int, float] = {}
+        self.closures: List[Dict[str, object]] = []
+        self.institution_orders_log: List[Dict[str, object]] = []
+        self._first_farm_towns: set = set()
+        # Publish the layer flag before any step runs, so day-1
+        # institution procurement already orders instead of
+        # void-buying, and construction's grain rules already defer
+        # to the food layer (see construction.py adaptations).
+        self.cw.food_layer_active = True  # type: ignore[attr-defined]
+        self.cw.food_institution_orders = {}  # type: ignore[attr-defined]
+        self.cw.food_hunger_share_prev = {}  # type: ignore[attr-defined]
+        cw_con = self._construction()
+        if cw_con is not None:
+            cw_con.food_layer_active = True  # type: ignore[attr-defined]
+        # Seed: one-time initial food stock per backbone town
+        # (pop x 1.2, the old FoodTown seed, now an initial
+        # condition only).  Grain starts at 0: farms are the only
+        # grain source, and processors idle until the first farm
+        # opens (no starvation clock before then -- see _convert).
+        for town in self._backbone_towns():
+            pop = self._town_population(town)
+            st = TownFood(town=town, food_stock=pop * FOOD_SEED_PER_PERSON,
+                          seed_food=pop * FOOD_SEED_PER_PERSON)
+            self.town_state[town] = st
+        self._publish_derived()
+
+    # -- chain walk (same vars-traversal as fertility) -----------
+    def _walk(self):
+        seen = set()
+        stack = [self.base]
+        while stack:
+            obj = stack.pop()
+            if obj is None or id(obj) in seen:
+                continue
+            seen.add(id(obj))
+            yield obj
+            try:
+                vals = list(vars(obj).values())
+            except Exception:
+                continue
+            for v in vals:
+                if isinstance(v, dict):
+                    stack.extend(v.values())
+                elif isinstance(v, list):
+                    stack.extend(v)
+                elif hasattr(v, "__dict__"):
+                    stack.append(v)
+
+    def _find_obj(self, type_name: str):
+        for obj in self._walk():
+            if type(obj).__name__ == type_name:
+                return obj
+        return None
+
+    def _construction(self):
+        con = self._find_obj("ConstructionWorld")
+        if con is not None:
+            return con
+        return self.cw if hasattr(self.cw, "operations") else None
+
+    def _market(self):
+        return self._find_obj("MarketWorld")
+
+    def _missing_gaps(self):
+        return self._find_obj("MissingGapsWorld")
+
+    def _environment(self):
+        return self._find_obj("EnvironmentWorld")
+
+    def places(self) -> List[str]:
+        try:
+            return list(self.base.places())
+        except Exception:
+            return list(self.town_state.keys())
+
+    def _place_population(self, place: str) -> float:
+        mg = self._missing_gaps()
+        if mg is not None:
+            try:
+                return float(mg._place_population(place))
+            except Exception:
+                pass
+        con = self._construction()
+        if con is not None and place in getattr(con, "towns", {}):
+            return float(con.towns[place].population)
+        return 0.0
+
+    def _backbone_towns(self) -> List[str]:
+        con = self._construction()
+        if con is not None:
+            return sorted(getattr(con, "towns", {}).keys())
+        return []
+
+    def _town_population(self, town: str) -> float:
+        con = self._construction()
+        if con is not None and town in getattr(con, "towns", {}):
+            return float(con.towns[town].population)
+        return self._place_population(town)
+
+    # -- one day ---------------------------------------------------
+    def step(self) -> None:
+        self.base.step()
+        self.day = self.base.day
+        self._food_step()
+
+    def run(self, days: int) -> "FoodChainWorld":
+        for _ in range(days):
+            self.step()
+        return self
+
+    # -- helpers ---------------------------------------------------
+    def _soil_water_factors(self, town: str, env=None) -> Tuple[float, float]:
+        if env is None:
+            env = self._environment()
+        if env is None:
+            return 1.0, 1.0
+        te = (getattr(env, "env", {}) or {}).get(town)
+        if te is None:
+            return 1.0, 1.0
+        soil = max(0.0, min(1.0, float(getattr(te, "soil", 8000.0)) / 8000.0))
+        water = max(0.0, min(1.0, float(getattr(te, "water", 10000.0)) / 10000.0))
+        return soil, water
+
+    def _skill_factor(self, town: str, mkt=None) -> float:
+        if mkt is None:
+            mkt = self._market()
+        comp = 0.0
+        if mkt is not None:
+            try:
+                comp = float(mkt._competence(town))
+            except Exception:
+                comp = 0.0
+        # Market quality formula: 0.50 + 0.50 x competence.
+        return 0.5 + 0.5 * comp
+
+    def _grain_capacity(self, town: str, con) -> float:
+        farms = sum(1 for e in con.operations.values()
+                    if e.town == town and e.kind == "farm")
+        return STORAGE_PER_PREMISE * farms
+
+    def _food_capacity(self, town: str, con, mkt) -> float:
+        ops = sum(1 for e in con.operations.values()
+                  if e.town == town and e.output == "food")
+        dists = 0
+        if mkt is not None:
+            dists = sum(1 for d in mkt.distributors.values()
+                        if d.town == town and d.good == "food"
+                        and d.status == "operating")
+        return STORAGE_PER_PREMISE * (ops + dists)
+
+    def _room(self, stock: float, capacity: float) -> float:
+        """Inflow room under the 90% refusal rule: nothing in at or
+        above 90% of capacity; below that, fill up to capacity."""
+        if capacity <= 0 or stock >= STORAGE_REFUSAL_SHARE * capacity:
+            return 0.0
+        return capacity - stock
+
+    def _publish_derived(self) -> None:
+        """Derived view for MissingGapsWorld._step_food (next day)."""
+        derived = {}
+        for town, st in self.town_state.items():
+            derived[town] = {
+                "stock": st.food_stock,
+                "consumption_cum": st.consumption_cum,
+                "unmet_cum": st.unmet_cum,
+                "hunger_days": st.hunger_days,
+                "hungry_cum": st.hungry_cum,
+                "hungry_today": st.hungry_today,
+                "labour_lost_cum": st.labour_lost_cum,
+                "labour_lost_today": st.labour_lost_today,
+            }
+        self.cw.food_derived = derived  # type: ignore[attr-defined]
+
+    # -- the food day ----------------------------------------------
+    def _food_step(self) -> None:
+        con = self._construction()
+        mkt = self._market()
+        mg = self._missing_gaps()
+        env = self._environment()
+        if con is None:
+            return
+        day = self.day
+        towns = self._backbone_towns()
+
+        # --- 1. Market food deltas (distributor buys/sales/spoilage,
+        # filled flow, clearing price) for today. ---
+        dist_buys: Dict[str, float] = {}
+        dist_sales: Dict[str, float] = {}
+        dist_spoiled: Dict[str, float] = {}
+        market_filled: Dict[str, float] = {}
+        market_clearing: Dict[str, float] = {}
+        if mkt is not None:
+            for d in list(mkt.distributors.values()):
+                if d.good != "food":
+                    continue
+                prev = self._dist_prev.get(d.entity_id, {
+                    "bought": 0.0, "sold": 0.0, "spoiled": 0.0})
+                buys = float(d.bought_total) - prev["bought"]
+                sales = float(d.sold_total) - prev["sold"]
+                spoiled = float(d.spoiled_total) - prev["spoiled"]
+                if buys:
+                    dist_buys[d.town] = dist_buys.get(d.town, 0.0) + buys
+                if sales:
+                    dist_sales[d.town] = dist_sales.get(d.town, 0.0) + sales
+                if spoiled:
+                    dist_spoiled[d.town] = dist_spoiled.get(d.town, 0.0) + spoiled
+                self._dist_prev[d.entity_id] = {
+                    "bought": float(d.bought_total),
+                    "sold": float(d.sold_total),
+                    "spoiled": float(d.spoiled_total)}
+            for r in mkt.day_records:
+                if r.day == day and r.good == "food":
+                    market_filled[r.town] = float(r.flow_to_buyers) + float(r.sold_from_stock)
+                    if r.clearing_price is not None:
+                        market_clearing[r.town] = float(r.clearing_price)
+        self._market_filled_today = market_filled
+        self._market_clearing_today = market_clearing
+
+        # --- 2. Farm production into town grain stocks. ---
+        actual: Dict[str, float] = {}  # op_id -> output today (earnings publish)
+        for town in towns:
+            st = self.town_state.setdefault(town, TownFood(town=town))
+            cap = self._grain_capacity(town, con)
+            room = self._room(st.grain_stock, cap)
+            soil, water = self._soil_water_factors(town, env)
+            skill = self._skill_factor(town, mkt)
+            pop = self._town_population(town)
+            labour = 1.0 - (self._labour_lost_prev.get(town, 0.0) / pop if pop > 0 else 0.0)
+            labour = max(0.0, min(1.0, labour))
+            for op in list(con.operations.values()):
+                if op.town != town or op.kind != "farm":
+                    continue
+                if getattr(op, "opened_day", -1) == day and town not in self._first_farm_towns:
+                    self._first_farm_towns.add(town)
+                    self.events.append(
+                        f"Day {day}: first farm operating in {town} "
+                        f"({op.name}, workforce {op.workforce:.0f})")
+                potential = (float(op.workforce) * FARM_BASE_YIELD * soil * water
+                             * SEASON_FACTOR * skill * labour
+                             * float(getattr(op, "training_factor", 1.0))
+                             * float(getattr(op, "power_factor", 1.0)))
+                harvest = min(potential, room)
+                st.grain_overflow_cum += potential - harvest
+                room -= harvest
+                st.grain_stock += harvest
+                st.grain_produced_cum += harvest
+                actual[op.entity_id] = harvest
+
+        # --- 3. Processor conversion: grain stock -> food stock, 1:1. ---
+        idle_wages = 0.0
+        for town in towns:
+            st = self.town_state.setdefault(town, TownFood(town=town))
+            cap = self._food_capacity(town, con, mkt)
+            room = self._room(st.food_stock, cap)
+            has_farm = any(e.town == town and e.kind == "farm"
+                           for e in con.operations.values())
+            for op in list(con.operations.values()):
+                if op.town != town or op.output != "food":
+                    continue
+                eff = float(op.effective_capacity)
+                # Potential output is capacity against grain; the
+                # room rule throttles it (grain for throttled output
+                # stays in stock, unconsumed -- see Decisions D-F8).
+                potential = 0.0
+                if eff > 0 and st.grain_stock > 0:
+                    potential = min(eff, st.grain_stock)
+                output = min(potential, room)
+                st.food_overflow_cum += potential - output
+                # Starvation clock: only once supply infrastructure
+                # exists in the town (a farm operates) AND the
+                # operation could produce (eff > 0).  Before the
+                # first farm, processors idle without a closure
+                # clock -- closure punishes sustained shortage with
+                # supply present, not bootstrap absence.
+                if eff > 0 and st.grain_stock <= 0 and has_farm:
+                    self._starved[op.entity_id] = self._starved.get(op.entity_id, 0) + 1
+                else:
+                    self._starved[op.entity_id] = 0
+                if output <= 0:
+                    # Idling still costs clearing wages (design s3.2):
+                    # margin nets wage only when producing, so an
+                    # idle operation pays its workforce explicitly
+                    # from the shared capital pool.
+                    wage = float(op.workforce) * float(_wage_for(con, town))
+                    con.capital -= wage
+                    idle_wages += wage
+                else:
+                    st.grain_stock -= output
+                    st.grain_consumed_cum += output
+                    st.food_stock += output
+                    st.food_produced_cum += output
+                    room -= output
+                actual[op.entity_id] = output
+                if self._starved.get(op.entity_id, 0) >= STARVED_DAYS_TO_CLOSE:
+                    reason = (f"grain-starved: zero output for "
+                              f"{STARVED_DAYS_TO_CLOSE} days with a farm "
+                              f"operating in {town}")
+                    self.closures.append({
+                        "day": day, "town": town,
+                        "entity_id": op.entity_id, "name": op.name,
+                        "reason": reason})
+                    self.events.append(
+                        f"Day {day}: processor {op.name} in {town} closed "
+                        f"({reason})")
+                    con._close_operation(op, reason)
+                    self._starved.pop(op.entity_id, None)
+                    actual.pop(op.entity_id, None)
+        self._idle_wages_today = idle_wages
+        self._idle_wages_cum = getattr(self, "_idle_wages_cum", 0.0) + idle_wages
+
+        # --- 4. Settlement supply lines + consumption, pro-rata. ---
+        # Settlement objects live on ExpansionWorld.settlements.
+        settlements = []
+        exp = self._find_obj("ExpansionWorld")
+        if exp is not None:
+            settlements = list(getattr(exp, "settlements", []) or [])
+        settlements_by_origin: Dict[str, list] = {}
+        for s in settlements:
+            if getattr(s, "status", "") == "closed":
+                continue
+            origin = getattr(s, "dominant_origin", "")
+            if origin:
+                settlements_by_origin.setdefault(origin, []).append(s)
+        # Institution orders recorded during the base step.
+        orders = getattr(self.cw, "food_institution_orders", {}) or {}
+        for town in towns:
+            st = self.town_state.setdefault(town, TownFood(town=town))
+            pop = self._town_population(town)
+            hh_need = FOOD_NEED_PER_PERSON * pop
+            town_orders = list(orders.get(town, []) or [])
+            inst_need = sum(float(q) for (_o, q) in town_orders)
+            stl_needs = {}
+            for s in settlements_by_origin.get(town, []):
+                spop = 0.0
+                if mg is not None:
+                    try:
+                        spop = float(mg._place_population(s.name))
+                    except Exception:
+                        spop = float(getattr(s, "population", 0.0) or 0.0)
+                else:
+                    spop = float(getattr(s, "population", 0.0) or 0.0)
+                stl_needs[s.name] = FOOD_NEED_PER_PERSON * spop
+            # Distributor buys draw from the stock first, capped by
+            # it (any excess is unbacked market stock, counted).
+            buys = dist_buys.get(town, 0.0)
+            buys_draw = min(buys, st.food_stock)
+            st.food_stock -= buys_draw
+            st.food_dist_buys_cum += buys_draw
+            st.food_dist_buys_unbacked_cum += buys - buys_draw
+            total_need = hh_need + inst_need + sum(stl_needs.values())
+            avail = st.food_stock
+            if total_need > 0 and avail > 0:
+                scale = min(1.0, avail / total_need)
+            else:
+                scale = 0.0 if total_need > 0 else 1.0
+            hh_draw = hh_need * scale
+            inst_filled = inst_need * scale
+            st.food_stock -= (hh_draw + inst_filled)
+            st.food_consumed_hh_cum += hh_draw
+            st.consumption_cum += hh_draw
+            st.food_consumed_inst_cum += inst_filled
+            # Institution settlement: pro-rata by order size.
+            if town_orders and inst_need > 0:
+                for (inst, qty) in town_orders:
+                    filled = float(qty) * scale
+                    try:
+                        inst.stocks["food"] = inst.stocks.get("food", 0.0) + filled
+                        inst.procured["food"] = inst.procured.get("food", 0.0) + filled
+                    except Exception:
+                        pass
+            self.institution_orders_log.append({
+                "day": day, "town": town, "ordered": inst_need,
+                "filled": inst_filled,
+                "clearing": market_clearing.get(town, 6.0)})
+            # Settlement shares move to settlement stocks, then the
+            # settlement consumes from its own stock.
+            for s in settlements_by_origin.get(town, []):
+                sst = self.town_state.setdefault(s.name, TownFood(town=s.name))
+                share = stl_needs.get(s.name, 0.0) * scale
+                st.food_stock -= share
+                st.food_transfer_out_cum += share
+                sst.food_stock += share
+                sst.food_transfer_in_cum += share
+            # Household shortfall -> hunger bookkeeping (backbone town).
+            unmet = hh_need - hh_draw
+            st.unmet_cum += unmet
+            if unmet > 0:
+                st.hunger_days += 1
+                hungry = unmet / FOOD_NEED_PER_PERSON
+                st.hungry_cum += hungry
+                st.hungry_today = hungry
+                lost = hungry * HUNGER_LABOUR_PER_PERSON
+                st.labour_lost_cum += lost
+                st.labour_lost_today = lost
+            else:
+                st.hungry_today = 0.0
+                st.labour_lost_today = 0.0
+            # Distributor sales to households count as household
+            # consumption from distributor inventory (not town stock).
+            sales = dist_sales.get(town, 0.0)
+            if sales:
+                st.food_dist_sales_cum += sales
+                st.food_consumed_hh_cum += sales
+                st.consumption_cum += sales
+            spoiled_d = dist_spoiled.get(town, 0.0)
+            if spoiled_d:
+                st.food_dist_spoiled_cum += spoiled_d
+        # Settlement consumption from settlement stocks (closed
+        # settlements consume nothing -- they were already skipped
+        # for supply lines above).
+        for s in settlements:
+            if getattr(s, "status", "") == "closed":
+                continue
+            sst = self.town_state.get(s.name)
+            if sst is None:
+                continue
+            spop = 0.0
+            if mg is not None:
+                try:
+                    spop = float(mg._place_population(s.name))
+                except Exception:
+                    spop = float(getattr(s, "population", 0.0) or 0.0)
+            else:
+                spop = float(getattr(s, "population", 0.0) or 0.0)
+            need = FOOD_NEED_PER_PERSON * spop
+            draw = min(need, sst.food_stock)
+            sst.food_stock -= draw
+            sst.food_consumed_hh_cum += draw
+            sst.consumption_cum += draw
+            unmet = need - draw
+            sst.unmet_cum += unmet
+            if unmet > 0:
+                sst.hunger_days += 1
+                hungry = unmet / FOOD_NEED_PER_PERSON
+                sst.hungry_cum += hungry
+                sst.hungry_today = hungry
+                lost = hungry * HUNGER_LABOUR_PER_PERSON
+                sst.labour_lost_cum += lost
+                sst.labour_lost_today = lost
+            else:
+                sst.hungry_today = 0.0
+                sst.labour_lost_today = 0.0
+        # Orders are single-day: clear for tomorrow's base step.
+        try:
+            orders.clear()
+        except Exception:
+            pass
+
+        # --- 5. Spoilage closes the day. ---
+        backbone_set = set(towns)
+        for town, st in self.town_state.items():
+            if town in backbone_set:
+                spoiled_g = st.grain_stock * GRAIN_SPOILAGE_PER_DAY
+                st.grain_stock -= spoiled_g
+                st.grain_spoiled_cum += spoiled_g
+            spoiled_f = st.food_stock * FOOD_SPOILAGE_PER_DAY
+            st.food_stock -= spoiled_f
+            st.food_spoiled_cum += spoiled_f
+
+        # --- 6. Publish (one-day lag readers). ---
+        delivered = {}
+        hunger_share = {}
+        for town, st in self.town_state.items():
+            # Delivered supply for grievance: today's household
+            # consumption in the town (draw + distributor sales).
+            # Settlement consumption is not backbone-town delivery.
+            if town in backbone_set:
+                delivered[town] = st.food_consumed_hh_cum - getattr(
+                    self, "_hh_prev", {}).get(town, 0.0)
+            pop = self._place_population(town)
+            hunger_share[town] = (st.hungry_today / pop) if pop > 0 else 0.0
+        self._hh_prev = {t: s.food_consumed_hh_cum
+                         for t, s in self.town_state.items()}
+        if con is not None:
+            con.food_delivered_prev = delivered  # type: ignore[attr-defined]
+            con.food_actual_prev = dict(actual)  # type: ignore[attr-defined]
+        self.cw.food_hunger_share_prev = hunger_share  # type: ignore[attr-defined]
+        self._labour_lost_prev = {t: s.labour_lost_today
+                                  for t, s in self.town_state.items()}
+        self._publish_derived()
+        # Earnings bookkeeping: day-1 capacity booking + per-day
+        # actual-margin for surviving ops (see validate()).
+        if day == 1 and self._day1_capacity_booking is None:
+            booking = 0.0
+            for op in con.operations.values():
+                if op.output in ("grain", "food") and op.kind not in ("generator", "distributor"):
+                    booking += float(op.capacity) * float(op.margin)
+            self._day1_capacity_booking = booking
+        margin_day = 0.0
+        for op_id, out in actual.items():
+            op = con.operations.get(op_id)
+            if op is not None:
+                margin_day += out * float(op.margin)
+        self._actual_margin_days.append(margin_day)
+        # Opening-day capacity bookings: an operation that opened
+        # during today's construction step was absent from
+        # yesterday's published actuals, so construction booked
+        # capacity x margin for it today (fallback).  Day 1 is
+        # excluded: the day-1 booking already covers every
+        # operation present at end of day 1.
+        if day >= 2:
+            opening = 0.0
+            for op in con.operations.values():
+                if (op.output in ("grain", "food")
+                        and op.kind not in ("generator", "distributor")
+                        and getattr(op, "opened_day", -1) == day):
+                    opening += float(op.capacity) * float(op.margin)
+            if opening:
+                self._opening_bookings[day] = opening
+
+    # -- totals / validation ---------------------------------------
+    def totals(self) -> Dict[str, float]:
+        t: Dict[str, float] = dict(self.base.totals())
+        st_all = list(self.town_state.values())
+        backbone = [s for s in st_all if s.town in self._backbone_towns()]
+        t["fc_grain_stock"] = float(sum(s.grain_stock for s in backbone))
+        t["fc_food_stock"] = float(sum(s.food_stock for s in st_all))
+        t["fc_grain_produced"] = float(sum(s.grain_produced_cum for s in backbone))
+        t["fc_grain_consumed"] = float(sum(s.grain_consumed_cum for s in backbone))
+        t["fc_grain_spoiled"] = float(sum(s.grain_spoiled_cum for s in backbone))
+        t["fc_grain_overflow"] = float(sum(s.grain_overflow_cum for s in backbone))
+        t["fc_food_produced"] = float(sum(s.food_produced_cum for s in backbone))
+        t["fc_food_consumed_hh"] = float(sum(s.food_consumed_hh_cum for s in st_all))
+        t["fc_food_consumed_inst"] = float(sum(s.food_consumed_inst_cum for s in backbone))
+        t["fc_food_dist_buys"] = float(sum(s.food_dist_buys_cum for s in backbone))
+        t["fc_food_dist_buys_unbacked"] = float(
+            sum(s.food_dist_buys_unbacked_cum for s in backbone))
+        t["fc_food_dist_sales"] = float(sum(s.food_dist_sales_cum for s in backbone))
+        t["fc_food_dist_spoiled"] = float(sum(s.food_dist_spoiled_cum for s in backbone))
+        t["fc_food_spoiled"] = float(sum(s.food_spoiled_cum for s in st_all))
+        t["fc_food_overflow"] = float(sum(s.food_overflow_cum for s in backbone))
+        t["fc_food_transfer_out"] = float(sum(s.food_transfer_out_cum for s in backbone))
+        t["fc_food_transfer_in"] = float(sum(s.food_transfer_in_cum for s in st_all))
+        t["fc_food_hungry_today"] = float(sum(s.hungry_today for s in st_all))
+        t["fc_food_hungry_cum"] = float(sum(s.hungry_cum for s in st_all))
+        t["fc_food_unmet"] = float(sum(s.unmet_cum for s in st_all))
+        t["fc_food_hunger_days"] = float(sum(s.hunger_days for s in st_all))
+        t["fc_food_labour_lost"] = float(sum(s.labour_lost_cum for s in st_all))
+        t["fc_food_idle_wages"] = float(getattr(self, "_idle_wages_cum", 0.0))
+        con = self._construction()
+        if con is not None:
+            t["fc_farms"] = float(sum(1 for e in con.operations.values()
+                                      if e.kind == "farm"))
+            t["fc_farm_capacity"] = float(sum(e.capacity for e in con.operations.values()
+                                              if e.kind == "farm"))
+            t["fc_food_ops"] = float(sum(1 for e in con.operations.values()
+                                         if e.output == "food"))
+            t["fc_food_capacity"] = float(sum(e.effective_capacity
+                                              for e in con.operations.values()
+                                              if e.output == "food"))
+        t["fc_closures"] = float(len(self.closures))
+        return t
+
+    def validate(self):
+        passed, checks, gaps = self.base.validate()
+        checks = list(checks)
+        gaps = list(gaps)
+        con = self._construction()
+        # Food identity, per place: produced + seed + transfers_in
+        # == consumed + spoiled + transfers_out + stock now (+
+        # distributor terms for backbone towns).
+        for town, st in self.town_state.items():
+            # Grain identity (backbone only; settlements hold no grain).
+            if town in self._backbone_towns():
+                lhs = st.grain_produced_cum
+                rhs = (st.grain_consumed_cum + st.grain_spoiled_cum
+                       + st.grain_stock)
+                if abs(lhs - rhs) > 0.01:
+                    gaps.append(f"food grain identity failed in {town}: "
+                                f"produced {lhs:.2f} vs consumed+spoiled+stock {rhs:.2f}")
+                # Food identity with distributor inventory terms.
+                mkt = self._market()
+                d_now = 0.0
+                if mkt is not None:
+                    d_now = sum(float(d.stock) for d in mkt.distributors.values()
+                                if d.town == town and d.good == "food")
+                lhs_f = st.food_produced_cum + st.seed_food
+                rhs_f = (st.food_consumed_hh_cum + st.food_consumed_inst_cum
+                         + st.food_spoiled_cum + st.food_dist_spoiled_cum
+                         + st.food_transfer_out_cum + st.food_stock + d_now
+                         - st.food_dist_buys_unbacked_cum)
+                # Distributor buys draw from town stock, so buys cancel
+                # between the stock and inventory terms; unbacked buys
+                # are market stock without physical backing and are
+                # removed above so the physical identity holds.
+                if abs(lhs_f - rhs_f) > 0.01:
+                    gaps.append(f"food identity failed in {town}: "
+                                f"produced+seed {lhs_f:.2f} vs {rhs_f:.2f}")
+            else:
+                lhs_f = st.food_transfer_in_cum
+                rhs_f = (st.food_consumed_hh_cum + st.food_spoiled_cum
+                         + st.food_stock)
+                if abs(lhs_f - rhs_f) > 0.01:
+                    gaps.append(f"food identity failed in settlement {town}: "
+                                f"transfers {lhs_f:.2f} vs {rhs_f:.2f}")
+            if st.grain_stock < -0.01 or st.food_stock < -0.01:
+                gaps.append(f"food stock negative in {town}: grain "
+                            f"{st.grain_stock:.2f} food {st.food_stock:.2f}")
+        # Earnings booking: construction books day-1 capacity, then
+        # each day's previous-day actuals (one-day lag) plus
+        # capacity for operations that opened that day.
+        if con is not None:
+            booked = float(getattr(con, "food_earned_booked_total", 0.0) or 0.0)
+            expected = self._day1_capacity_booking or 0.0
+            for d in range(2, self.day + 1):
+                expected += self._actual_margin_days[d - 2] \
+                    if d - 2 < len(self._actual_margin_days) else 0.0
+                expected += self._opening_bookings.get(d, 0.0)
+            if abs(booked - expected) > 0.01:
+                gaps.append(f"food earnings booking mismatch: booked "
+                            f"{booked:.2f} vs expected {expected:.2f}")
+            # Orphans: every farm has a town with grain potential, and
+            # every food operation has a grain path (farm or potential).
+            for e in con.operations.values():
+                if e.kind == "farm":
+                    pot = con.towns[e.town].resources.get("grain", 0.0) \
+                        if e.town in con.towns else 0.0
+                    if pot <= 0:
+                        gaps.append(f"farm {e.entity_id} in {e.town} with "
+                                    f"zero grain potential")
+        checks.append(f"food chain: grain stock "
+                      f"{sum(s.grain_stock for s in self.town_state.values()):.1f}, "
+                      f"food stock "
+                      f"{sum(s.food_stock for s in self.town_state.values()):.1f}, "
+                      f"farms {self.totals().get('fc_farms', 0):.0f}, "
+                      f"closures {len(self.closures)}")
+        passed = passed and not gaps
+        return passed, checks, gaps

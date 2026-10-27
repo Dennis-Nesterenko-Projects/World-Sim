@@ -46,31 +46,35 @@ def test_care_distress_closure_branch():
     assert home.status == "closed"
 
 
-def test_food_stock_never_negative_and_hunger_identity():
+def test_food_derived_view_empty_without_food_layer():
+    # FOOD CHAIN (D8 step 11a): a standalone MissingGapsWorld has
+    # no food layer, so its FoodTown entries are an empty derived
+    # view -- stock 0.0, no consumption, no conjured inflow -- and
+    # the totals carry no food_inflow key at all.
     w = _world(75)
     for ft in w.food.values():
+        assert ft.stock == 0.0
+        assert ft.consumption_cum == 0.0
+        assert ft.unmet_cum == 0.0
         assert ft.stock >= -0.01
-        # stock change = inflow - actual consumption; unmet is the gap
-        assert ft.inflow_cum + 0.0 >= 0
     tot = w.totals()
-    assert tot["food_hunger_days"] >= 0
-    # at least one town's inflow factor is below consumption, so in a
-    # 75-day run at least one hunger day is expected; if none, the
-    # branch is still covered by the synthetic test below
-    assert tot["food_stock"] >= 0
+    assert "food_inflow" not in tot
+    assert tot["food_stock"] == 0.0
 
 
-def test_food_hunger_branch_synthetic():
-    w = MissingGapsWorld(seed=20261024)
+def test_foodtown_has_no_conjured_inflow_fields():
+    # The conjured inflow is DELETED, not zeroed: the dataclass
+    # must not carry inflow_factor or inflow_cum at all.
     from vespera.missing_gaps import FoodTown
-    ft = FoodTown(town="TestTown", stock=0.0, inflow_factor=0.0)
-    w.food["TestTown"] = ft
-    # simulate one day manually: desired 50, available 0 -> unmet 50
-    desired = 50.0
-    actual = min(desired, ft.stock + 0.0)
-    unmet = desired - actual
-    assert unmet == 50.0
-    assert unmet / 0.50 == 100.0  # hungry persons
+    import dataclasses
+    fields = {f.name for f in dataclasses.fields(FoodTown)}
+    assert "inflow_factor" not in fields
+    assert "inflow_cum" not in fields
+    ft = FoodTown(town="TestTown", stock=0.0)
+    assert ft.stock == 0.0
+    # Hunger arithmetic on the NEEDS scale (0.10/person/day):
+    # unmet 50 units -> 500 hungry persons.
+    assert 50.0 / 0.10 == 500.0
 
 
 def test_case_register_deduplication_and_one_prison_count():

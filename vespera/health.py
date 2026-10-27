@@ -435,8 +435,30 @@ class HealthWorld:
         take = min(hosp.stocks.get("food", 0.0), food)
         hosp.stocks["food"] = hosp.stocks.get("food", 0.0) - take
         hosp.consumed["food"] = hosp.consumed.get("food", 0.0) + take
+        # FOOD CHAIN (D8 step 11a): food is ordered against the
+        # town food stock, not bought from the void.  When the
+        # food layer is active, procurement records an order the
+        # food layer settles from the town stock at its step
+        # (pro-rata with households when short); no cash moves,
+        # because the town stock has no seller -- processors earn
+        # on output instead (see construction.py earned loop).
+        # Without a food layer the old void purchase is unchanged.
+        food_have = hosp.stocks.get("food", 0.0)
+        if food_have < 100.0:
+            buy = 100.0 - food_have
+            orders = getattr(self.cw, "food_institution_orders", None) \
+                if getattr(self.cw, "food_layer_active", False) else None
+            if orders is not None:
+                orders.setdefault(hosp.town, []).append((hosp, buy))
+            else:
+                cost = buy * SUPPLY_PRICES["food"]
+                if hosp.cash >= cost:
+                    hosp.stocks["food"] = food_have + buy
+                    hosp.procured["food"] = hosp.procured.get("food", 0.0) + buy
+                    hosp.procurement_total += cost
+                    hosp.cash -= cost
         targets = {"medicine": hosp.beds * 2.0, "equipment": hosp.beds * 1.0,
-                   "consumables": 50.0, "food": 100.0, "fuel": 200.0}
+                   "consumables": 50.0, "fuel": 200.0}
         for supply, target in targets.items():
             have = hosp.stocks.get(supply, 0.0)
             if have < target:
@@ -447,7 +469,8 @@ class HealthWorld:
                     hosp.procured[supply] = hosp.procured.get(supply, 0.0) + buy
                     hosp.procurement_total += cost
                     hosp.cash -= cost
-        if hosp.stocks.get("medicine", 0.0) <= 0.0 or hosp.stocks.get("fuel", 0.0) <= 0.0:
+        if hosp.stocks.get("medicine", 0.0) <= 0.0 or hosp.stocks.get("fuel", 0.0) <= 0.0 \
+                or hosp.stocks.get("food", 0.0) <= 0.0:
             hosp.shortage_factor_today = 0.7
             for supply in SUPPLIES:
                 if hosp.stocks.get(supply, 0.0) <= 0.0:
@@ -535,6 +558,16 @@ class HealthWorld:
             # new cases in the community pool
             susceptible = clamp(1.0 - ob.active / pop, 0.0, 1.0)
             new_cases = ob.active * spec["transmissibility"] * susceptible
+            # FOOD CHAIN (D8 step 11a): the dead
+            # food_health_multiplier is wired here -- yesterday's
+            # hunger share, published by the food layer, raises
+            # outbreak pressure.  No food layer -> share 0.0 ->
+            # multiplier exactly 1.0, old behaviour.  (Factor 0.20
+            # is canonical in vespera/food_chain.py; kept local
+            # here to avoid an import cycle.)
+            hunger_share = (getattr(self.cw, "food_hunger_share_prev", {})
+                            or {}).get(town, 0.0)
+            new_cases *= 1.0 + 0.20 * hunger_share
             # hospital need from today's new cases
             need = new_cases * spec["severity"] * 0.4
             free_beds = max(0.0, hosp.beds - self._occupied_beds(town))
