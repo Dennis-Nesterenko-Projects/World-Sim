@@ -185,6 +185,34 @@ LINE_TRAVELLED = 0.75
 BROKEN_RECOVERY_DAYS = 7
 BROKEN_REJOIN_SHARE = 0.5
 
+# Morale (design §15, audit §16). Per-force, war-module state
+# keyed by force_id (Q-M10 recommended reading, tribunal
+# confirmation pending). Morale multiplies OUTSIDE
+# effectiveness in combat_power; loyalty stays inside
+# effectiveness; no interaction term. Floor 0.40 is
+# load-bearing: morale alone can never rout (worst-case CP
+# ratio 0.40/1.10 = 0.364 > 0.25 rout share).
+MORALE_MIN = 0.40
+MORALE_MAX = 1.10
+MORALE_START = 1.00
+MORALE_CASUALTY_RATE = 0.30
+MORALE_CASUALTY_CAP = 0.20
+MORALE_ROUT_DELTA = -0.15
+MORALE_CONTAGION_DELTA = -0.05
+MORALE_CONTAGION_WINDOW_DAYS = 7
+MORALE_SHORTAGE_THRESHOLD = 0.9
+MORALE_SHORTAGE_GATE_DAYS = 3
+MORALE_SHORTAGE_DAILY = -0.01
+MORALE_SHORTAGE_CAP = 0.10
+MORALE_FIELD_GRACE_DAYS = 7
+MORALE_FIELD_DAILY = -0.01
+MORALE_FIELD_CAP = 0.10
+MORALE_VICTORY_ROUTED = 0.10
+MORALE_VICTORY_SUPPRESSED = 0.08
+MORALE_VICTORY_PREVAIL = 0.05
+MORALE_RECOVERY_DAILY = 0.02
+MORALE_ELATION_DECAY_DAILY = 0.02
+
 # Casualty cohort waterfall, real cohort names (audit C2).
 # Working cohorts first (prime, older, young), then children,
 # elderly last and only as overflow (never expected at Stage A
@@ -270,6 +298,33 @@ def backlash_deltas(level: str, sympathy: float):
 
 # ---------------------------------------------------------------- records
 @dataclass
+class MoraleState:
+    """Per-force morale state (design §15, audit §16).
+
+    Lives in the war module keyed by force_id (Q-M10
+    recommended reading). Plain dataclass fields only, so the
+    state pickles with the world graph through
+    checkpoint/resume (M-C3). ``value`` is the morale factor
+    itself; the streak/counter fields are the driver's own
+    state, never borrowed from another system (the morale
+    shortage counter is distinct from Force.shortage_days,
+    which is cumulative per supply, not consecutive).
+    """
+
+    value: float = MORALE_START
+    # Consecutive field days with shortage_factor_today < 0.9.
+    shortage_streak: int = 0
+    # Cumulative shortage-driver delta this episode (cap).
+    shortage_applied: float = 0.0
+    # Continuous days in the field (skirmish or deployment).
+    field_days: int = 0
+    # Cumulative field-time-driver delta this episode (cap).
+    field_applied: float = 0.0
+    # Rout event ids already charged as contagion to this force.
+    applied_rout_ids: Set[str] = field(default_factory=set)
+
+
+@dataclass
 class Engagement:
     """One engagement record (design §2 fields, plus Stage A
     extensions marked EXT). ``war_id`` is always None in
@@ -324,6 +379,17 @@ class Engagement:
     # moves morale during an engagement.
     morale_a_end: float = 1.0
     morale_b_end: float = 1.0
+    # EXT (morale build, audit M-C5): engaged stock per side
+    # at engagement start -- the casualty-delta denominator.
+    # For detachments this is committed staff, not the force's
+    # full trained count; without it the delta is
+    # unreproducible from the record.
+    engaged_stock_a: float = 0.0
+    engaged_stock_b: float = 0.0
+    # EXT (morale build): which side routed, when end_kind is
+    # "rout" -- "a" (radical routed, force victory) or "b"
+    # (force routed, rout delta + contagion). Empty otherwise.
+    routed_side: str = ""
 
 
 @dataclass
@@ -352,6 +418,13 @@ class WarLayer:
     broken-stock recovery, displaced-pressure records, and
     the casualty queue. It never touches demographics counts,
     ``Town.population``, or any integrator-owned file.
+
+    Morale (design §15) also lives here, keyed by force_id
+    (Q-M10 recommended reading, tribunal confirmation
+    pending): the layer owns the factor, its drivers, and
+    its persistence (plain containers that pickle with the
+    world, M-C3). It never writes loyalty -- loyalty has
+    no recovery path and morale must not give it one.
     """
 
     def __init__(self) -> None:
@@ -365,6 +438,15 @@ class WarLayer:
         # Casualty records waiting for the People builder's
         # DemographicsWorld.pending_war_deaths queue.
         self.pending_war_deaths_local: List[dict] = []
+        # Morale (design §15): per-force state keyed by
+        # force_id, plus the recent-routs window for rout
+        # contagion (driver 3) and the forces that fought
+        # today (recovery needs a real rest day, not a
+        # lull between rounds). Plain containers so they
+        # pickle with the world (M-C3).
+        self.morale: Dict[str, MoraleState] = {}
+        self.recent_routs: List[dict] = []
+        self._fought_today: Set[str] = set()
         self._counter = 0
 
     # -- ids ------------------------------------------------------
@@ -498,6 +580,210 @@ class WarLayer:
                 drop *= 0.5
             force.loyalty = round(max(0.20, force.loyalty - drop), 4)
 
+    # -- morale (design §15, audit §16) ----------------------------
+    def _morale_state(self, force_id: str) -> MoraleState:
+        """Lazy per-force state: every force starts at 1.00
+        (neutral slot value, so the build lands with CP
+        unchanged on day 0)."""
+        st = self.morale.get(force_id)
+        if st is None:
+            st = MoraleState()
+            self.morale[force_id] = st
+        return st
+
+    def morale_of(self, force_id: str) -> float:
+        """Current morale factor for a force (1.00 if the
+        force has never fought, starved, or rested)."""
+        st = self.morale.get(force_id)
+        return st.value if st is not None else MORALE_START
+
+    def _apply_morale(self, force_id: str, delta: float) -> float:
+        """Apply one delta, clamped to [0.40, 1.10] (the
+        morale system owns its range; combat_power does
+        NOT clamp). Returns the new value. Loyalty is never
+        touched here -- the two factors move independently."""
+        st = self._morale_state(force_id)
+        st.value = round(min(MORALE_MAX, max(
+            MORALE_MIN, st.value + float(delta))), 4)
+        return st.value
+
+    def _casualty_delta(self, losses: float,
+                        engaged_stock: float) -> float:
+        """Driver 1: -0.30 x (losses / engaged stock),
+        capped at -0.20 per engagement. Computed from the
+        engagement record's killed + broken and the
+        recorded engaged stock (M-C5) -- never by
+        re-applying a morale-adjusted loss to trained, so
+        the stock effect (fewer fighters, inside
+        effectiveness) and the rate effect (survivors fight
+        worse, via morale) stay two mechanisms, not one
+        blended number."""
+        if engaged_stock <= 0 or losses <= 0:
+            return 0.0
+        return round(-min(MORALE_CASUALTY_CAP,
+                          MORALE_CASUALTY_RATE * losses
+                          / engaged_stock), 4)
+
+    def _apply_pending_contagion(self, force, town: str,
+                                 day: int) -> None:
+        """Driver 3, joiner leg: a force starting an
+        engagement in a town where another Force-side actor
+        routed within the last 7 days takes -0.05 per such
+        rout event, once per event (tracked in
+        applied_rout_ids; contagion never chains). The
+        routed force itself is excluded."""
+        for rout in list(self.recent_routs):
+            if rout["town"] != town:
+                continue
+            if rout["force_id"] == force.force_id:
+                continue
+            if not 0 <= day - rout["day"] <= MORALE_CONTAGION_WINDOW_DAYS:
+                continue
+            st = self._morale_state(force.force_id)
+            if rout["rout_id"] in st.applied_rout_ids:
+                continue
+            st.applied_rout_ids.add(rout["rout_id"])
+            self._apply_morale(force.force_id, MORALE_CONTAGION_DELTA)
+
+    def _record_rout(self, sec, force, town: str, day: int) -> None:
+        """Driver 3, immediate leg: record the rout and
+        charge -0.05 to every OTHER Force-side actor
+        currently engaged in the same town (active
+        skirmish in that town). Joiners within 7 days are
+        charged by _apply_pending_contagion instead."""
+        self._counter += 1
+        rout_id = f"rout_{self._counter:04d}"
+        self.recent_routs.append({"rout_id": rout_id, "town": town,
+                                  "day": day, "force_id": force.force_id})
+        for state in list(self.active_skirmishes.values()):
+            if state.engagement.place != town:
+                continue
+            if state.force_id == force.force_id:
+                continue
+            other = sec.forces.get(state.force_id)
+            if other is None:
+                continue
+            st = self._morale_state(state.force_id)
+            if rout_id in st.applied_rout_ids:
+                continue
+            st.applied_rout_ids.add(rout_id)
+            self._apply_morale(state.force_id, MORALE_CONTAGION_DELTA)
+
+    def _force_deployed(self, sec, force) -> bool:
+        """Active deployment in the force's town. Deployment
+        records are town-scoped (no force_id); the military
+        carries the country label, so it never matches a
+        deployment town -- its field status comes from
+        skirmishes alone (audit U-M5: the deployment leg is
+        nearly inert anyway, 2-3 day deployments never
+        reaching the 7-day grace)."""
+        for dep in list(getattr(sec, "deployments", []) or []):
+            if dep.status == "active" and dep.town == force.town:
+                return True
+        return False
+
+    def _force_in_skirmish(self, force_id: str) -> bool:
+        return any(state.force_id == force_id
+                   for state in self.active_skirmishes.values())
+
+    def _morale_daily(self, sec) -> None:
+        """Daily drivers (drivers 4, 5, 7) + recovery, run
+        once per day at the end of WarLayer.step -- after
+        force steps (shortage factors current) and after
+        the day's engagements (fought-today known). Forces
+        with no morale state and no field/fought activity
+        are skipped, so no-war worlds stay exactly as they
+        were (no state created, no numbers moved).
+
+        Shortage driver: field/fought days with
+        shortage_factor_today < 0.9 increment the morale
+        module's OWN consecutive counter; after 3 such
+        days, -0.01/day, episode-capped at -0.10. The
+        counter and the episode cap reset on any good
+        day or any non-field day. Garrison shortage never
+        moves morale (readiness owns it -- M-C7).
+        Field-time driver: -0.01/day beyond 7 continuous
+        field days (skirmish or deployment; patrol duty
+        and one-day shootouts are not field time),
+        episode-capped at -0.10.
+        Recovery (M-C1 operational, no town-name check):
+        no active skirmish, no deployment, did not fight
+        today, has_base, not distressed, shortage >= 0.9
+        -> +0.02/day toward 1.00, never above it.
+        Elation decay (M-C2 recommended reading): morale
+        above 1.00 decays -0.02/day regardless of
+        engagement/deployment status -- fading needs only
+        time, recovery needs rest. Blocks pause recovery;
+        they never reverse it (a hungry day is not -0.01).
+        Ordering note: event deltas apply at event time and
+        the engagement record's morale_b_end is the
+        pre-decay engagement-end value; the end-of-day
+        decay then applies, including on the victory day
+        itself (a +0.10 victory nets +0.08 by end of day).
+        """
+        for force in list(getattr(sec, "forces", {}).values()):
+            if force.status not in ("operating", "distressed"):
+                continue
+            fid = force.force_id
+            in_skirmish = self._force_in_skirmish(fid)
+            deployed = self._force_deployed(sec, force)
+            fought = fid in self._fought_today
+            field_active = in_skirmish or deployed
+            st = self.morale.get(fid)
+            if st is None and not (field_active or fought):
+                continue
+            if st is None:
+                st = self._morale_state(fid)
+            hungry = float(getattr(force, "shortage_factor_today", 1.0)) \
+                < MORALE_SHORTAGE_THRESHOLD
+            if field_active or fought:
+                # Shortage duration gate (driver 4).
+                if hungry:
+                    st.shortage_streak += 1
+                    if st.shortage_streak > MORALE_SHORTAGE_GATE_DAYS \
+                            and st.shortage_applied < MORALE_SHORTAGE_CAP:
+                        d = -min(0.01, MORALE_SHORTAGE_CAP
+                                 - st.shortage_applied)
+                        self._apply_morale(fid, d)
+                        st.shortage_applied = round(
+                            st.shortage_applied - d, 4)
+                else:
+                    st.shortage_streak = 0
+                    st.shortage_applied = 0.0
+                # Field-time clock (driver 5).
+                if field_active:
+                    st.field_days += 1
+                    if st.field_days > MORALE_FIELD_GRACE_DAYS \
+                            and st.field_applied < MORALE_FIELD_CAP:
+                        d = -min(0.01, MORALE_FIELD_CAP
+                                 - st.field_applied)
+                        self._apply_morale(fid, d)
+                        st.field_applied = round(st.field_applied - d, 4)
+                else:
+                    st.field_days = 0
+                    st.field_applied = 0.0
+            else:
+                st.shortage_streak = 0
+                st.shortage_applied = 0.0
+                st.field_days = 0
+                st.field_applied = 0.0
+                # Rest recovery (driver 7): real rest only.
+                if force.has_base and force.status != "distressed" \
+                        and not hungry and st.value < MORALE_START:
+                    self._apply_morale(
+                        fid, min(MORALE_RECOVERY_DAILY,
+                                 MORALE_START - st.value))
+            # Elation decay: always, regardless of status.
+            if st.value > MORALE_START:
+                self._apply_morale(
+                    fid, -min(MORALE_ELATION_DECAY_DAILY,
+                              st.value - MORALE_START))
+        # Prune the rout window (older than 7 days).
+        day = getattr(sec, "day", 0)
+        self.recent_routs = [
+            r for r in self.recent_routs
+            if 0 <= day - r["day"] <= MORALE_CONTAGION_WINDOW_DAYS]
+
     # -- formation pass (gap 7) --------------------------------------
     def formation_pass(self, sec, day: int) -> None:
         """Daily formation check over parent groups. Insurgent
@@ -524,42 +810,88 @@ class WarLayer:
                     f"Day {day}: lone actor formed in {lone.location}")
 
     # -- shootout -------------------------------------------------------
+    def _finish_shootout_morale(self, eng, force) -> None:
+        """Engagement-end morale for the force side (driver 1
+        casualty delta + driver 6 victory). Suppressed by
+        this force: +0.08; patrol prevails (detained, not
+        suppressed): +0.05; escaped/contested: no victory
+        delta (contested still pays its casualty delta).
+        Radical side carries no morale (design §15.1), so
+        morale_a_end stays 1.0."""
+        if eng.end_kind == "suppressed":
+            victory = MORALE_VICTORY_SUPPRESSED
+        elif eng.end_kind == "detained":
+            victory = MORALE_VICTORY_PREVAIL
+        else:
+            victory = 0.0
+        delta = self._casualty_delta(
+            eng.killed_b + eng.broken_b, eng.engaged_stock_b) + victory
+        if delta != 0.0:
+            self._apply_morale(force.force_id, delta)
+        eng.morale_a_end = 1.0
+        eng.morale_b_end = self.morale_of(force.force_id)
+
     def _shootout(self, sec, radical, force, level: str, day: int,
                   contact_effectiveness: float) -> None:
-        """One-day shootout. Band-check FIRST (audit C11)."""
+        """One-day shootout. Band-check FIRST (audit C11),
+        now against morale-inclusive patrol CP: Q-M9
+        recommended reading (same combat_power for band and
+        ratio), tribunal confirmation pending. M-C4 flag:
+        this moves the band from effectiveness to CP, so its
+        width shifts by posture x line_state (defender 1.25x,
+        travelled 0.75x) even before morale moves; the band
+        constants 0.5/2.0 are unchanged. The band uses
+        pre-contagion CP, since contagion is an
+        engagement-start effect, not a contact effect."""
         eff_cap = radical.effective_capability()
-        band_low = round(SHOOTOUT_BAND_LOW * contact_effectiveness, 4)
-        band_high = round(SHOOTOUT_BAND_HIGH * contact_effectiveness, 4)
-        if contact_effectiveness <= 0 or not (band_low <= eff_cap <= band_high):
+        # Posture/line (design §2; posture: state force defends
+        # its home town, the radical always attacks in Stage A).
+        if force.kind == "police" and force.town == radical.location:
+            posture, line, base_eff = (DEFENDER_POSTURE, LINE_HOME,
+                                       force.patrol_effectiveness())
+        elif force.kind == "police":
+            posture, line, base_eff = (
+                ATTACKER_POSTURE,
+                line_state_for(force.town, radical.location),
+                force.patrol_effectiveness())
+        else:  # military committed staff: travelled, attacker
+            posture, line, base_eff = (ATTACKER_POSTURE, LINE_TRAVELLED,
+                                       force.effectiveness())
+        cp_band = combat_power(base_eff, posture, line,
+                               self.morale_of(force.force_id))
+        band_low = round(SHOOTOUT_BAND_LOW * cp_band, 4)
+        band_high = round(SHOOTOUT_BAND_HIGH * cp_band, 4)
+        if cp_band <= 0 or contact_effectiveness <= 0 \
+                or not (band_low <= eff_cap <= band_high):
             # Outside the band the existing act/arrest rules
             # already decide: no engagement. Act bookkeeping
             # happens once in step(), not here.
             return
-        # Combat power (design §2; posture: state force defends
-        # its home town, the radical always attacks in Stage A).
-        if force.kind == "police" and force.town == radical.location:
-            cp_b = combat_power(force.patrol_effectiveness(),
-                                DEFENDER_POSTURE, LINE_HOME)
-        elif force.kind == "police":
-            cp_b = combat_power(force.patrol_effectiveness(),
-                                ATTACKER_POSTURE,
-                                line_state_for(force.town, radical.location))
-        else:  # military committed staff: travelled, attacker
-            cp_b = combat_power(force.effectiveness(),
-                                ATTACKER_POSTURE, LINE_TRAVELLED)
+        # Engagement starts: rout contagion from the last 7
+        # days in this town lands now (joiner leg).
+        self._apply_pending_contagion(force, radical.location, day)
+        morale_b_start = self.morale_of(force.force_id)
+        cp_b = combat_power(base_eff, posture, line, morale_b_start)
         cp_a = combat_power(eff_cap, ATTACKER_POSTURE,
-                            line_state_for(radical.location, radical.location))
-        if cp_b <= 0:
-            return
+                            line_state_for(radical.location, radical.location),
+                            1.0)
         ratio = cp_a / cp_b
+        # Engaged stock (M-C5): police fight at full trained;
+        # military at committed staff (same rule as skirmish).
+        engaged_b = float(force.trained) if force.kind == "police" \
+            else min(COMMITTED_MILITARY_STAFF, float(force.trained))
         eng = Engagement(
             engagement_id=self._next_id("eng"), scale="shootout",
             day_started=day, place=radical.location,
             side_a=radical.entity_id, side_b=force.force_id,
             cp_a_start=cp_a, cp_b_start=cp_b, rounds_fought=1,
             band_low=band_low, band_high=band_high,
-            capability=eff_cap, contact_effectiveness=contact_effectiveness)
+            capability=eff_cap, contact_effectiveness=contact_effectiveness,
+            morale_a_start=1.0, morale_b_start=morale_b_start,
+            engaged_stock_a=float(radical.size),
+            engaged_stock_b=engaged_b)
         self.engagements.append(eng)
+        self._fought_today.add(force.force_id)
         self.shootout_days.setdefault(radical.entity_id, []).append(day)
         if ratio > SHOOTOUT_RATIO_ESCAPE:
             # Patrol breaks contact: radical escapes, disruption
@@ -573,6 +905,7 @@ class WarLayer:
             eng.status = "ended"
             eng.day_ended = day
             eng.end_kind = "escaped"
+            self._finish_shootout_morale(eng, force)
             sec.events.append(
                 f"Day {day}: shootout in {radical.location}: radical "
                 f"escaped (ratio {ratio:.2f})")
@@ -599,6 +932,7 @@ class WarLayer:
                 self.suppressed_parent_ids.update(radical.parent_ids or [])
             eng.status = "ended"
             eng.day_ended = day
+            self._finish_shootout_morale(eng, force)
             sec.events.append(
                 f"Day {day}: shootout in {radical.location}: radical "
                 f"{eng.end_kind} (ratio {ratio:.2f})")
@@ -642,6 +976,7 @@ class WarLayer:
             self.suppressed_parent_ids.update(radical.parent_ids or [])
         eng.status = "ended"
         eng.day_ended = day
+        self._finish_shootout_morale(eng, force)
         sec.events.append(
             f"Day {day}: shootout in {radical.location}: {eng.end_kind} "
             f"(ratio {ratio:.2f}, killed {killed_a:.0f}/{killed_b:.0f})")
@@ -674,26 +1009,36 @@ class WarLayer:
         decision inverts the mapping). Police fight at full
         effectiveness; military committed staff at force
         effectiveness."""
+        # Rout contagion from the last 7 days in this town
+        # lands at engagement start (joiner leg).
+        self._apply_pending_contagion(force, radical.location, day)
+        morale_b_start = self.morale_of(force.force_id)
         if force.kind == "police":
             cp_b = combat_power(force.effectiveness(),
                                 DEFENDER_POSTURE if force.town == radical.location
                                 else ATTACKER_POSTURE,
-                                line_state_for(force.town, radical.location))
+                                line_state_for(force.town, radical.location),
+                                morale_b_start)
             committed = float(force.trained)
         else:
             cp_b = combat_power(force.effectiveness(),
-                                ATTACKER_POSTURE, LINE_TRAVELLED)
+                                ATTACKER_POSTURE, LINE_TRAVELLED,
+                                morale_b_start)
             committed = min(COMMITTED_MILITARY_STAFF, float(force.trained))
         cp_a = combat_power(radical.effective_capability(),
                             ATTACKER_POSTURE,
-                            line_state_for(radical.location, radical.location))
+                            line_state_for(radical.location, radical.location),
+                            1.0)
         eng = Engagement(
             engagement_id=self._next_id("eng"), scale="skirmish",
             day_started=day, place=radical.location,
             side_a=radical.entity_id, side_b=force.force_id,
             cp_a_start=cp_a, cp_b_start=cp_b, rounds_fought=0,
             capability=radical.effective_capability(),
-            contact_effectiveness=force.effectiveness())
+            contact_effectiveness=force.effectiveness(),
+            morale_a_start=1.0, morale_b_start=morale_b_start,
+            engaged_stock_a=float(radical.size),
+            engaged_stock_b=committed)
         self.engagements.append(eng)
         state = SkirmishState(
             engagement=eng, radical_id=radical.entity_id,
@@ -708,20 +1053,27 @@ class WarLayer:
                         level: str, day: int) -> None:
         """One daily round (design §4)."""
         eng = state.engagement
+        self._fought_today.add(force.force_id)
         # Current combat power (posture/line as at start; the
-        # stand-in does not move within Stage A).
+        # stand-in does not move within Stage A). Morale is
+        # the live per-force value: event deltas from other
+        # engagements today already apply, daily drivers
+        # apply at end of day (WarLayer.step).
         cp_a = combat_power(radical.effective_capability(),
                             ATTACKER_POSTURE,
-                            line_state_for(radical.location, radical.location))
+                            line_state_for(radical.location, radical.location),
+                            1.0)
         if force.kind == "police":
             cp_b = combat_power(
                 force.effectiveness(),
                 DEFENDER_POSTURE if force.town == radical.location
                 else ATTACKER_POSTURE,
-                line_state_for(force.town, radical.location))
+                line_state_for(force.town, radical.location),
+                self.morale_of(force.force_id))
         else:
             cp_b = combat_power(force.effectiveness(),
-                                ATTACKER_POSTURE, LINE_TRAVELLED)
+                                ATTACKER_POSTURE, LINE_TRAVELLED,
+                                self.morale_of(force.force_id))
         total = cp_a + cp_b
         if total <= 0:
             return
@@ -814,6 +1166,35 @@ class WarLayer:
             eng.status = "ended"
             eng.day_ended = day
             eng.end_kind = end
+            # Engagement-end morale (drivers 1, 2, 6). Rout:
+            # force routed takes precedence when both sides
+            # are below the rout share (no victory bonus
+            # while routed); radical routed is a force
+            # victory (+0.10); suppressed is a force victory
+            # (+0.08); exhausted/withdrawn pay only their
+            # casualty delta. Casualty delta is computed on
+            # engagement totals, capped -0.20 (driver 1).
+            if end == "rout":
+                if state.low_cp_days_b >= SKIRMISH_ROUT_DAYS:
+                    eng.routed_side = "b"
+                elif state.low_cp_days_a >= SKIRMISH_ROUT_DAYS:
+                    eng.routed_side = "a"
+            casualty = self._casualty_delta(
+                eng.killed_b + eng.broken_b, eng.engaged_stock_b)
+            if end == "rout" and eng.routed_side == "b":
+                delta = casualty + MORALE_ROUT_DELTA
+            elif end == "rout":
+                delta = casualty + MORALE_VICTORY_ROUTED
+            elif end == "suppressed":
+                delta = casualty + MORALE_VICTORY_SUPPRESSED
+            else:  # exhausted | withdrawn: 0 beyond casualties
+                delta = casualty
+            if delta != 0.0:
+                self._apply_morale(force.force_id, delta)
+            eng.morale_a_end = 1.0
+            eng.morale_b_end = self.morale_of(force.force_id)
+            if end == "rout" and eng.routed_side == "b":
+                self._record_rout(sec, force, radical.location, day)
             del self.active_skirmishes[radical.entity_id]
             sec.events.append(
                 f"Day {day}: skirmish in {radical.location} ended "
@@ -854,11 +1235,19 @@ class WarLayer:
     def step(self, sec) -> None:
         """One war day inside ``SecurityForcesWorld.step``.
         Fast path: with no radicals and no parents, nothing
-        happens (existing worlds step unchanged)."""
+        happens except the morale daily drivers (rest
+        recovery, elation decay, counter resets -- forces
+        with no morale state and no field activity are
+        skipped, so existing worlds step unchanged).
+        Morale daily drivers run at the END of the day in
+        all paths, after force steps and engagements, so
+        fought-today and shortage factors are current."""
         day = sec.day
+        self._fought_today = set()
         parents = self.parent_groups(sec)
         if not self.radicals and not parents \
                 and not self.active_skirmishes:
+            self._morale_daily(sec)
             return
         self.formation_pass(sec, day)
         # Replenishment + contacts, per live radical.
@@ -881,6 +1270,13 @@ class WarLayer:
                     state.engagement.status = "ended"
                     state.engagement.day_ended = day
                     state.engagement.end_kind = "withdrawn"
+                    # No engagement-end delta on a forced
+                    # withdrawal, but the record still closes
+                    # with the force's current morale.
+                    state.engagement.morale_a_end = 1.0
+                    if force is not None:
+                        state.engagement.morale_b_end = \
+                            self.morale_of(force.force_id)
                     del self.active_skirmishes[radical.entity_id]
                     continue
                 level = decide_response(radical, True, state.rounds)
@@ -932,3 +1328,4 @@ class WarLayer:
                                military.effectiveness())
             # Else: no responder -- act bookkeeping only.
         self.broken_recovery(sec, day)
+        self._morale_daily(sec)

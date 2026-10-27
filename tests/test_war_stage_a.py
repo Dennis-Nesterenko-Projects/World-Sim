@@ -113,10 +113,15 @@ def test_engagement_records_morale_slot_defaults():
     eng = layer.engagements[0]
     assert eng.morale_a_start == 1.0
     assert eng.morale_b_start == 1.0
-    # Audit §16 item M-C6: end morale fields exist and read
-    # 1.0 in Stage A (morale never moves here).
+    # Morale build: start fields still read 1.0 (fresh force),
+    # but end fields now move -- this contested shootout costs
+    # the force 2.0 losses over engaged stock 16.0, so the
+    # casualty delta is -0.30 x (2.0 / 16.0) = -0.0375.
+    # (Audit §16 item M-C6: end fields exist; Stage A's
+    # "always 1.0" reading held only while morale never
+    # moved.) Radical side carries no morale (§15.1).
     assert eng.morale_a_end == 1.0
-    assert eng.morale_b_end == 1.0
+    assert eng.morale_b_end == 0.9625
 
 
 def test_split_killed_broken_skirmish_ratio():
@@ -146,17 +151,21 @@ def test_split_cohorts_uses_real_cohort_names_only():
 
 # ---------------------------------------------------------------- band
 def test_shootout_band_low_edge_inclusive():
-    # Patrol 2.754; low edge 1.377. Lone eff = 15 x 0.0918 = 1.377.
+    # Morale build (Q-M9 recommended reading, audit M-C4):
+    # the band is now CP-based, not effectiveness-based.
+    # Patrol CP = 2.754 x 1.25 (home defender) x 1.0 x 1.0
+    # morale = 3.4425; band = 1.7212..6.885. Lone eff =
+    # 15 x 0.1148 = 1.722, just inside the low edge.
     sec = StubSec()
     f = police()
     sec.forces[f.force_id] = f
     layer = WarLayer()
-    r = lone(secrecy=0.0918)
+    r = lone(secrecy=0.1148)
     layer._shootout(sec, r, f, "arrest", 1, f.patrol_effectiveness())
     assert len(layer.engagements) == 1
     eng = layer.engagements[0]
-    assert eng.band_low == 1.377
-    assert eng.capability == 1.377
+    assert eng.band_low == 1.7212
+    assert eng.capability == 1.722
     assert eng.contact_effectiveness == 2.754
 
 
@@ -165,23 +174,23 @@ def test_shootout_band_just_below_low_edge_no_engagement():
     f = police()
     sec.forces[f.force_id] = f
     layer = WarLayer()
-    r = lone(secrecy=0.0917)  # eff 1.3755 < 1.377
+    r = lone(secrecy=0.1147)  # eff 1.7205 < 1.7212
     layer._shootout(sec, r, f, "arrest", 1, f.patrol_effectiveness())
     assert layer.engagements == []
 
 
 def test_shootout_band_high_edge_inclusive():
-    # High edge 5.508. Lone eff = 15 x 0.3672 = 5.508.
+    # High edge 6.885. Lone eff = 15 x 0.4590 = 6.885.
     sec = StubSec()
     f = police()
     sec.forces[f.force_id] = f
     layer = WarLayer()
-    r = lone(secrecy=0.3672)
+    r = lone(secrecy=0.4590)
     layer._shootout(sec, r, f, "arrest", 1, f.patrol_effectiveness())
     assert len(layer.engagements) == 1
     eng = layer.engagements[0]
-    assert eng.band_high == 5.508
-    assert eng.end_kind == "escaped"  # ratio 5.508/3.4425 = 1.6 > 1.5
+    assert eng.band_high == 6.885
+    assert eng.end_kind == "escaped"  # ratio 6.885/3.4425 = 2.0 > 1.5
 
 
 def test_shootout_band_just_above_high_edge_no_engagement():
@@ -189,7 +198,7 @@ def test_shootout_band_just_above_high_edge_no_engagement():
     f = police()
     sec.forces[f.force_id] = f
     layer = WarLayer()
-    r = lone(secrecy=0.3673)  # eff 5.5095 > 5.508
+    r = lone(secrecy=0.4591)  # eff 6.8865 > 6.885
     layer._shootout(sec, r, f, "arrest", 1, f.patrol_effectiveness())
     assert layer.engagements == []
 
@@ -237,11 +246,13 @@ def test_shootout_c1_uses_effective_capability_not_raw():
 
 def test_shootout_detained_is_not_killed():
     # Ratio < 0.67: patrol prevails, detained, zero killed/broken.
+    # CP band 1.7212..6.885 (Q-M9); lone eff 15 x 0.13 = 1.95
+    # is inside it, ratio 1.95/3.4425 = 0.57 < 0.67.
     sec = StubSec()
     f = police()
     sec.forces[f.force_id] = f
     layer = WarLayer()
-    r = lone(secrecy=0.0918)  # eff 1.377, CP_a 1.377, ratio 0.4
+    r = lone(secrecy=0.13)  # eff 1.95, CP_a 1.95, ratio 0.57
     layer._shootout(sec, r, f, "arrest", 1, f.patrol_effectiveness())
     eng = layer.engagements[0]
     assert eng.end_kind == "suppressed"  # lone 1 x 0.65 = 0.65 < 1
