@@ -11,10 +11,10 @@ the companies layer as daily plans; here they become real
 planning: a plan for the run's remaining days, actuals
 accumulated against it, variance, and a documented decision
 (investment restraint, hiring restraint, or dividend restraint
-when over budget — a flag the families layer records; the
-decision itself is applied as a restraint on that company's
-own discretionary spending in the families layer, not as a
-backbone change).
+when over budget — a response the budgets layer records for
+reporting only. No other layer reads or applies it, so it
+changes no company's discretionary spending: reporting-only,
+not an applied restraint and not a backbone change).
 
 HOUSEHOLD / FAMILY BUDGETS
 --------------------------
@@ -71,15 +71,16 @@ planned spending = start treasury x 0.15 — documented
 planning assumptions, not claims about any real government).
 Actuals are treasury movements: revenue_total and
 spending_total from the backbone Government object.
-Variance = actual - planned.  Planning response, documented
-and real within this layer's own spending: if actual spending
-exceeds planned spending, the layer records a spending
-restraint for that government, which reduces the NEXT
-telecom premises funding paid by that government in the
-communication layer (its own discretionary spending, not
-backbone spending) — and if no such spending remains, the
-response is recorded as a policy note (faction influence,
-NOT voting) for the next milestone's corruption/policy work.
+Variance = actual - planned.  Planning response, recorded by
+this layer for reporting: if actual spending exceeds planned
+spending, the layer records a spending restraint for that
+government.  That record is reporting-only — no reader in the
+communication layer applies it, so it does not reduce NEXT
+telecom premises funding (telecom funding itself is live, but
+the restraint string changes nothing) — and if no such spending
+remains, the response is recorded as a policy note (faction
+influence, NOT voting) for the next milestone's
+corruption/policy work.
 Budget reconciliation still holds exactly: treasury =
 start + revenue - spending, checked per government.
 

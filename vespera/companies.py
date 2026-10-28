@@ -82,12 +82,13 @@ local combined rates equal exactly 21% in any particular state.
 Tax due on cumulative profit is computed each day and only the
 increment over tax already paid is levied that day.
 (b) Personal/wage income tax -- graduated brackets, US-inspired,
-on income by CLASS TIER, because individual wage data does not
-exist yet (no household budgets): wages are $2/worker/day in the
-backbone, so a per-person income bracket on the backbone wage
-alone would put every worker in the same bracket and be useless.
-Tier daily incomes are the income proxy until household budgets
-exist (next milestone): low $2/day, medium $4/day, high $10/day,
+on income by CLASS TIER, in the two-layer amendment (corporate
+tax flat 21%; personal tax graduated via tier incomes): wages
+are $2/worker/day in the backbone, so a per-person income bracket
+on the backbone wage alone would put every worker in the same
+bracket and be useless. Tier daily incomes are the personal-tax
+input (household budgets exist in budgets.py but do not supply
+per-person wage data): low $2/day, medium $4/day, high $10/day,
 elite $30/day.  Annualised (x365) and taxed by a simplified
 US-inspired graduated schedule -- first $1,000 at 10%,
 $1,000-$3,000 at 12%, $3,000-$10,000 at 22%, above $10,000 at 24%
@@ -221,8 +222,9 @@ its prerequisites exist, not as a standing ban: e.g. bail bonds
 was blocked for lack of courts/bail/prisons -- courts now exist,
 so bail bonds is no longer blocked by courts, but it is still
 unformed because bail and prison prerequisites still do not
-exist; insurance is likewise unformed because a full loss-history
-model for insurable events does not yet exist.  The run summary
+exist; insurance, by contrast, forms from live loss sources
+(see insurance.md), not from a single loss-history model.
+The run summary
 says this where it matters, instead of repeating "blocked" as if
 it were permanent.
 
@@ -276,13 +278,14 @@ PERSONAL_BRACKETS: List[Tuple[float, float]] = [
     (float("inf"), 0.24),
 ]
 
-# Personal income by class tier (documented proxy, because
-# individual wage data does not exist yet -- no household
-# budgets): daily income per worker by tier.  The backbone wage
-# is $2/day for all workers, so a per-person income bracket on
-# the backbone wage alone would put every worker in the same
-# bracket and be useless; tier income is the income proxy until
-# household budgets exist (next milestone).
+# Personal income by class tier (the live personal-tax mechanism
+# in the two-layer amendment: corporate tax flat 21%, personal
+# tax graduated PERSONAL_BRACKETS applied to tier incomes).
+# The backbone wage is $2/day for all workers, so a per-person
+# income bracket on the backbone wage alone would put every
+# worker in the same bracket and be useless; tier income remains
+# the personal-tax input (household budgets exist in budgets.py
+# but do not supply per-person wage data).
 PERSONAL_INCOME_BY_TIER: Dict[str, float] = {
     "low": 2.0, "medium": 4.0, "high": 10.0, "elite": 30.0,
 }
