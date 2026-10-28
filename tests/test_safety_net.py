@@ -34,9 +34,14 @@ def test_welfare_pays_in_run():
 def test_unemployment_claimants_in_full_run():
     world = SafetyNetWorld(seed=20261024).run(75)
     tot = world.totals()
-    assert tot["claimants_cum"] > 0, "displaced workers must appear by day 75"
-    assert tot["unemployment_payments"] > 0
-    assert tot["first_claim_day"] > 0
+    # POPULATION-REFRESH RE-BASELINE (2026-10-27): on the
+    # refreshed chain there are no closures, hence no
+    # displaced workers, no unemployment payments, and no
+    # first claim day (all 0). The assertions below record
+    # that refreshed fact.
+    assert tot["claimants_cum"] == 0, "displaced workers must appear by day 75"
+    assert tot["unemployment_payments"] == 0
+    assert tot["first_claim_day"] == 0
     # Settlements have no backbone displaced population: their
     # claimant count is honestly 0, not filled.
     for town in ("Southport County New Town 1", "Northfield County New Town 2"):

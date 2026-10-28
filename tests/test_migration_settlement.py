@@ -166,7 +166,14 @@ def test_settlement_backbone_75_days():
     live = getattr(sec, "cases", {}) or {}
     assert any(c.town == "Northfield County New Town 1"
                for c in live.values())
-    assert s["court_register_total"] == 0
+    # POPULATION-REFRESH RE-BASELINE (2026-10-27):
+    # court_register_total 0 -> 1. On the refreshed chain a
+    # settlement case reaches the register by day 75 (surface
+    # direction differs from the wage-backbone delay, same
+    # root-cause class: institutional formation diverges with
+    # the trajectory). The reconciliation identity below
+    # still holds.
+    assert s["court_register_total"] == 1
     assert s["court_decided"] + s["court_pending"] + \
         s["court_archived_pending"] == s["court_register_total"]
     assert s["utilities_operating"] == 3

@@ -525,6 +525,17 @@ class ExpansionWorld:
         self.surplus_on_close_total: float = 0.0
         self._rent_at_first_operating: Dict[str, float] = {}
         self._crowding_at_first_operating: Dict[str, float] = {}
+        # POPULATION REFRESH (tribunal Q-PR-1, base-pinning): the
+        # migration base per town, pinned at creation from the live
+        # population (== seed value on fresh worlds). _town_population
+        # reads this base, never the refreshed Town.population, so
+        # remaining_population keeps exactly its current semantics
+        # (base - net migrants) and the refresh cannot corrupt its
+        # own source on day 2. Pre-refresh pickles lack this
+        # attribute; the refresh pins it lazily at first refresh
+        # (see vespera/population_refresh.py).
+        self._migration_base: Dict[str, float] = {
+            t: self._town_population(t) for t in self._union_towns()}
 
     def _next_id(self, prefix: str) -> str:
         self._counter += 1
@@ -1028,7 +1039,15 @@ class ExpansionWorld:
             return []
 
     def _town_population(self, town: str) -> float:
+        # PINNED BASE (population refresh, tribunal Q-PR-1): the
+        # migration base, not the live refreshed value. Without
+        # this, remaining_population would double-subtract migrants
+        # on day 2 (refresh sets pop = base - M, then remaining
+        # would recompute as pop - M = base - 2M).
         try:
+            base = getattr(self, "_migration_base", None)
+            if base is not None and town in base:
+                return float(base[town])
             return float(self.cw.towns[town].population)
         except Exception:
             return float(TOWN_POPULATION[town])

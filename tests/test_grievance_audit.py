@@ -106,12 +106,18 @@ def test_75_day_validate_and_trust_remeasurement():
     # trust 0.05 once. All other governments unchanged, and
     # the trust state machine itself is untouched (frozen
     # states still frozen, clean states still clean).
+    # POPULATION-REFRESH RE-BASELINE (2026-10-27):
+    # county_northfield 0.0 -> 0.03, town_harrowfield
+    # 0.25 -> 0.10. Refreshed populations re-roll the
+    # stagnation/trust trajectory; the trust state machine
+    # itself is untouched (frozen states still frozen,
+    # clean states still clean).
     expected = {
         "country_valdris": (0.65, "clean"),
-        "county_northfield": (0.0, "frozen"),
+        "county_northfield": (0.03, "frozen"),
         "county_southport": (0.3, "frozen"),
         "state_central_province": (0.65, "clean"),
-        "town_harrowfield": (0.25, "frozen"),
+        "town_harrowfield": (0.10, "frozen"),
         "town_ironbridge": (0.46, "frozen"),
         "town_lakeside": (0.10, "frozen"),
     }
@@ -126,5 +132,9 @@ def test_75_day_validate_and_trust_remeasurement():
     # land where), so bail/prison counts move by a few cases --
     # the same re-roll class as the trust moves above, and the
     # register/security identity still holds exactly.
-    assert tot["bail_set"] == 44.0 and tot["bail_posted"] == 14.0
-    assert tot["register_prison"] == tot["security_prison"] == 4.0
+    # POPULATION-REFRESH RE-BASELINE (2026-10-27): bail
+    # 44/14 -> 50/17, prison 4 = 4 -> 5 = 5. Same re-roll
+    # class as the trust moves above; the register/security
+    # identity still holds exactly.
+    assert tot["bail_set"] == 50.0 and tot["bail_posted"] == 17.0
+    assert tot["register_prison"] == tot["security_prison"] == 5.0

@@ -150,8 +150,17 @@ def test_towns_75_day_totals_and_forced_archival_register():
     # the same re-roll class as above, not a register break
     # (validate still passes, and the archival totals below move
     # with the live counts, as designed).
-    assert len(courts.disputes) == 166
-    assert len(sec.cases) == 93
+    # POPULATION-REFRESH RE-BASELINE (2026-10-27): disputes
+    # 166 -> 158, cases 93 -> 102, incidents UNCHANGED at 317.
+    # Refreshed (true, lower) Town.population lowers
+    # final_demand, formation stalls, and court/security
+    # outcomes re-roll -- the intended-consequence class
+    # under tribunal Q-PR-3(a) (record made true, readers
+    # keep reading it), not a register break (validate still
+    # passes, and the archival totals below move with the
+    # live counts, as designed).
+    assert len(courts.disputes) == 158
+    assert len(sec.cases) == 102
     assert len(emerg.incidents) == 317
     # Force archival by moving the layer days past the window.
     courts.day = 200
@@ -162,8 +171,8 @@ def test_towns_75_day_totals_and_forced_archival_register():
     emerg._archive_incidents()
     # Generated totals are unchanged; live lists shrank.
     # (TRUST RULE UPDATE: totals move with the live counts above.)
-    assert courts.disputes_total == 166
-    assert sec.cases_total == 93
+    assert courts.disputes_total == 158
+    assert sec.cases_total == 102
     assert emerg.incidents_total == 317
     assert len(courts.disputes) < 161
     assert len(sec.cases) < 89

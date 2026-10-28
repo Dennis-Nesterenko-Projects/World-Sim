@@ -160,6 +160,7 @@ from dataclasses import dataclass, field
 from typing import Dict, List
 
 from vespera.corruption import CorruptionWorld
+from vespera.population_refresh import refresh_town_populations
 from vespera.services import TOWNS, TOWN_POPULATION
 
 DAYS_PER_YEAR = 360
@@ -633,6 +634,11 @@ class DemographicsWorld:
         # so it pickles with the world for checkpoint/resume.
         self.pending_war_deaths: List[dict] = []
         self.war_deaths_applied: List[dict] = []
+        # POPULATION REFRESH (tribunal Q-PR-1, Path 2): daily refresh
+        # of Town.population in step(), below. True by default; tests
+        # set it False for refresh-OFF comparison runs (R7). Old
+        # pickles lack it and default ON via getattr in step().
+        self.population_refresh_enabled = True
 
     def _event_once(self, key: str, text: str) -> None:
         if key not in self._first_events:
@@ -827,10 +833,46 @@ class DemographicsWorld:
                 tc.check_war_death_identity()
 
     # -- daily step ---------------------------------------------------
+    def natural_change_by_town(self, town: str) -> float:
+        """Cumulative births minus deaths for one town, from its cohorts.
+
+        Named read path for the population refresh (tribunal Q-PR-1):
+        no new cohort math, just births_total - deaths_total. Raises
+        KeyError for a town with no cohorts (loud, per the Step 6
+        precondition: Step 6 must seed cohorts for late-forming towns
+        before Earth refresh can run) rather than silently
+        contributing zero natural change.
+        """
+        tc = self.cohorts.get(town)
+        if tc is None:
+            raise KeyError(
+                f"no demographics cohorts for town {town!r}; Step 6 must "
+                "seed cohorts for late-forming towns before Earth "
+                "refresh can run"
+            )
+        return float(tc.births_total - tc.deaths_total)
+
     def step(self) -> None:
         self.day = self.base.day + 1
         self.base.step()
         self.day = self.base.day
+        # POPULATION REFRESH (tribunal Q-PR-1, Path 2): the single
+        # call site of refresh_town_populations. Placed here -- the
+        # first point where migration accounting is current (the
+        # expansion step just ran) and cohorts still hold day d-1
+        # values (they step below), before migration reconciliation
+        # (which reads base-pinned remaining, so it is invariant to
+        # the refresh) and before any outer formation step reads.
+        # The refresh logic itself lives in
+        # vespera/population_refresh.py, not here. See the module
+        # header there for the identity, the one-cohort-step lag,
+        # and why this hook is not in ExpansionWorld.step() (the
+        # cohorts it reads live in this layer; a back-reference
+        # from expansion would hide the data flow, and would
+        # silently skip refresh on resumed pre-refresh worlds
+        # whose pickles predate the provider attribute).
+        if getattr(self, "population_refresh_enabled", True):
+            refresh_town_populations(self.exp, self)
         # Migration reconciliation, backbone towns: only the
         # change in backbone remaining population moves.
         for town in self.exp._union_towns():

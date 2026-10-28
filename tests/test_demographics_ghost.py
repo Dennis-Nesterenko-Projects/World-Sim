@@ -104,7 +104,11 @@ def test_merge_day_identity(full_run):
     assert rec["settlement"] == MERGED
     assert rec["closure_reason"] == "merged"
     assert rec["merged_into"] == HOST
-    assert rec["final_delta"] == pytest.approx(-365.2137, abs=1.0)
+    # POPULATION-REFRESH RE-BASELINE (2026-10-27): final_delta
+    # -365.2137 -> -363.9665. Refreshed Town.population moves
+    # the merge-day residual on the refreshed chain; the
+    # conservation identity itself still holds exactly.
+    assert rec["final_delta"] == pytest.approx(-363.9665, abs=1.0)
     assert MERGED not in demo.settlement_cohorts
     for name, tc in demo.settlement_cohorts.items():
         s = next(x for x in demo.exp.settlements if x.name == name)
