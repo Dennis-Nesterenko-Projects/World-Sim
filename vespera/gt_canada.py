@@ -82,7 +82,6 @@ from typing import Dict, List, Optional, Tuple
 
 from vespera.bail_prison import BailPrisonWorld
 from vespera.ground_truth_pilot import (
-    CoastalFlags,
     CountryProfile,
     CountyAudit,
     CountyActivity,
@@ -451,9 +450,6 @@ class GT_Canada_World:
         )
         self.ledger = ShadowLedger()
         self.audit = CountyAudit(self.profile)
-        self.coastal = CoastalFlags()
-        for role, town in ROLE_TOWNS.items():
-            self.coastal.set_coastal(town, role == "coastal")
         self.overlay = Overlay2010()
         # 2010 overlay via the sanctioned hook field, BEFORE the
         # first base step. Overlay off => field stays 0 => the

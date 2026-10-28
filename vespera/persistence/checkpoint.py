@@ -56,7 +56,10 @@ from pathlib import Path
 from typing import Any, Dict, Optional
 
 
-CHECKPOINT_SCHEMA_VERSION = 3
+# Step 4 bumped the JSON schema 3 -> 4 (ruling 5: no generic
+# schema extension point). Old versions 1-3 are refused on
+# load by the existing version check below.
+CHECKPOINT_SCHEMA_VERSION = 4
 
 # The only world_mode values Step 2 recognises (tribunal
 # Q-2).  Anything else — including wrong case — is refused
@@ -108,6 +111,24 @@ def planet_stocks_reference_record(planet_stocks) -> Dict[str, Any]:
     record = planet_stocks.summary_record()
     return {
         "families": record["families"],
+        "fingerprint": record["fingerprint"],
+    }
+
+
+def ocean_reference_record(ocean) -> Dict[str, Any]:
+    """Build the Step 4 Q-5-pattern ocean record.
+
+    Named summary/reference fields ONLY: the 17 filed fields
+    from ``OceanWorld.summary_record()`` + fingerprint.
+    NEVER cell arrays. For a world with no ocean the caller
+    stores the ``ocean`` key with value None instead of
+    calling this function -- never a fabricated reference.
+    Duck-typed: the argument only needs ``summary_record()``.
+    """
+    record = ocean.summary_record()
+    fields = {k: v for k, v in record.items() if k != "fingerprint"}
+    return {
+        "families": fields,
         "fingerprint": record["fingerprint"],
     }
 

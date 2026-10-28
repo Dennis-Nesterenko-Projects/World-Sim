@@ -381,6 +381,18 @@ def attach_planet_stocks(world, planet_stocks):
     return world
 
 
+def attach_ocean(world, ocean):
+    """Attach a Step 4 OceanWorld to a world object, as
+    ``world.ocean``. Mirrors attach_planet_stocks: the ocean
+    rides the pickle path inside the world graph, exactly as
+    planet stocks do. Persistence attachment only — no
+    formation gate reads it (Step 6 owns gates). A world with
+    no ocean simply has no ``ocean`` attribute (see ocean_of
+    in vespera/ocean.py)."""
+    world.ocean = ocean
+    return world
+
+
 def save_checkpoint(checkpoint_dir, world, harness_state: dict,
                     seed: int = EXPECTED_SEED,
                     expansion_mode: str = EXPECTED_MODE,

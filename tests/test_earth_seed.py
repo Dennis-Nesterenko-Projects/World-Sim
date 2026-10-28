@@ -139,7 +139,17 @@ def test_leg_b_no_climate_labels():
     assert "baseline" not in grid.__dict__
     # Field names are mechanics names only, never climate-zone labels.
     for field in ALL_FIELDS:
-        assert field in ("cloud", "temp", "rain", "wind", "ocean")
+        assert field in ("cloud", "temp", "rain", "wind")
+
+
+def test_step4_ocean_noise_field_removed():
+    # Step 4 tribunal ruling 4 (A-OC1-3 item 5): the Step 1 ocean
+    # noise field is deleted from the registry and replaced by OC-1
+    # physics, not run beside it.
+    from vespera.earth_grid import ALL_FIELDS, FIELD_RANGES
+
+    assert "ocean" not in ALL_FIELDS
+    assert "ocean" not in FIELD_RANGES
 
 
 def test_leg_b_no_hand_placed_towns():

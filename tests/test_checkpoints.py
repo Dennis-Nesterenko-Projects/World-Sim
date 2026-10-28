@@ -56,7 +56,9 @@ class TestCheckpoints(unittest.TestCase):
             # Step 2 tribunal Q-3: JSON schema bumped 1 -> 2.
             # Step 3 tribunal (Q-3/Q-5): bumped 2 -> 3 for the
             # planet-stocks reference fields; old versions refused.
-            self.assertEqual(saved["schema_version"], 3)
+            # Step 4 (ruling 5): bumped 3 -> 4 for the ocean
+            # reference fields; old versions refused.
+            self.assertEqual(saved["schema_version"], 4)
             self.assertEqual(len(saved["event_queue"]["pending"]), 1)
             self.assertTrue(Path(vault_path, "Checkpoints", "before_second_loss.md").exists())
 

@@ -23,9 +23,6 @@ def test_profile_strong_county_and_coastal_flag():
     assert USA_PROFILE.county_function_live("police")
     assert USA_PROFILE.coastal_town == "coastal"
     world = GT_USA_World(seed=20261024)
-    assert world.coastal.is_coastal("Lakeside") is True
-    assert world.coastal.is_coastal("Ironbridge") is False
-    assert world.coastal.is_coastal("Harrowfield") is False
 
 
 def test_payer_and_federal_mix_shares_sum_to_one():

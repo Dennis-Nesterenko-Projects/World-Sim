@@ -21,11 +21,13 @@ Tribunal rulings implemented here (step3-tribunal-rulings.md):
     them (``_fault_cells``); ``fault_id`` is per connected system,
     static (no change without a Step 5 event). No quake, stress,
     rupture, magnitude, or shaking is built here (Step 5, DI-1).
-  * Q-S3-3 / C-PL-4 SST placeholder: provenance is a GENERIC
-    latitude+season formula (``sst_placeholder``) — NOT Earth-baseline
-    data. Exactly two readers: ocean-cell temperature, and coastal
-    moderation of adjacent land cells. Q-B-4 is NOT invoked. Step 4
-    replaces it with OC-1 SST and deletes the formula (handoff).
+  * Q-S3-3 / C-PL-4 SST placeholder: DELETED in Step 4 (ruling 4).
+    Its provenance was a GENERIC latitude+season formula -- NOT
+    Earth-baseline data. Its two readers (ocean-cell temperature,
+    coastal moderation of adjacent land cells) now read OC-1 SST
+    from the attached OceanWorld (vespera/ocean.py). Q-B-4 is NOT
+    invoked. The equilibrium calibration (28.0 / 0.30 / 2.0) lives
+    on under new constant names in ocean.py (filing J1).
   * Q-S3-5 / U-6 advection stands: cloud samples advect downwind
     (eastward prevailing flow, stated simplification) and rain out
     over land. A8 stands as written; no static re-scope.
@@ -73,7 +75,9 @@ Tribunal rulings implemented here (step3-tribunal-rulings.md):
     stocks/fields plus probe/demonstration reads; probe towns use
     stated probe populations, never the canonical total.
     Live-town downscaling and formation-gate wiring are Step 6.
-  * Q-S3-7 / RQ-9: CoastalFlags stays pilot-only until Step 4;
+  * Q-S3-7 / RQ-9: resolved in Step 4 (Option M); the derived
+    current-coast reading (is_current_coast / current_coast_cells
+    below) replaces the pilot flag class, which is deleted;
     the grid mask is the only coast source here. C-PL-12 binds:
     stored seed coastlines are measurement baselines only, never
     read as current coastline — current coastline is derived from
@@ -140,7 +144,7 @@ import hashlib
 import math
 from typing import Any, Dict, List, Optional, Tuple
 
-from vespera.earth_grid import NCELLS, NLON, cell_center, cell_lat_lon, neighbours
+from vespera.earth_grid import NCELLS, NLAT, NLON, cell_center, cell_lat_lon, neighbours
 
 # ---------------------------------------------------------------- constants
 # Tribunal-set (design choices) / filing-confirmed (physical rates).
@@ -175,18 +179,6 @@ RAINFALL_CORRELATION_MIN_R = 0.7
 def _md5_unit(key: str) -> float:
     digest = hashlib.md5(key.encode("utf-8")).digest()
     return int.from_bytes(digest[:8], "big") / 2.0 ** 64
-
-
-def sst_placeholder(lat: float, day: int) -> float:
-    """Generic latitude+season SST placeholder (Q-S3-3, design value).
-
-    NOT Earth-baseline data. Two readers only: ocean-cell
-    temperature and coastal moderation of adjacent land cells.
-    Step 4 replaces this with OC-1 SST and deletes the formula.
-    """
-    doy = (day - 1) % 360 + 1
-    return (28.0 - 0.30 * abs(lat)
-            + 2.0 * math.sin(2 * math.pi * (doy - 80) / 360.0) * (abs(lat) / 90.0))
 
 
 def _neighbour_mean(arr: List[float], cell: int) -> float:
@@ -253,6 +245,10 @@ class PlanetStocks:
         self.day = 0
         self._grid_mask = list(grid.mask)
         self._grid_elevation = list(grid.elevation)
+        # Step 4 (J4): attached OceanWorld, or None. Set by
+        # OceanWorld.__init__ at attach time; temperature_of's
+        # ocean branch fail-fasts when no ocean is attached.
+        self.ocean = None
         self._grid_coastline = list(grid.coastline)
         self.province: List[str] = ["normal"] * NCELLS
         self._gradient: List[float] = [0.0] * NCELLS
@@ -451,22 +447,53 @@ class PlanetStocks:
         """EC-1 land/ocean temperature for one cell on one day.
 
         Solar latitude term + seasonal term + elevation lapse +
-        coastal moderation toward the SST placeholder (one of its
-        two ruled readers) + day-keyed md5 noise. NO greenhouse
-        term (CO2 scoped out for v1, Q-S3-10).
+        coastal moderation toward OC-1 SST (Step 4 replacement
+        of the deleted placeholder; same 0.7/0.3 form, SST source
+        = mean adjacent ocean cells' live SST) + day-keyed md5
+        noise. NO greenhouse term (CO2 scoped out for v1, Q-S3-10).
+
+        Step 4 (J4) fail-fast: an ocean-cell call without an
+        attached ocean raises ValueError -- no silent
+        placeholder resurrection, no fallback formula. The
+        coastal blend applies only when an ocean is attached;
+        without one the land temperature is unmoderated (the
+        blend has no SST source once the placeholder is gone).
         """
         lat, _lon = cell_center(cell)
         doy = (day - 1) % 360 + 1
         seasonal = 8.0 * math.sin(2 * math.pi * (doy - 80) / 360.0)
+        ocean = getattr(self, "ocean", None)
         if not self._grid_mask[cell]:
-            return sst_placeholder(lat, day)
+            if ocean is None:
+                raise ValueError(
+                    "temperature_of on ocean cell without an attached "
+                    "ocean (Step 4 J4 fail-fast); attach an OceanWorld")
+            return ocean.sst[cell]
         temp = 12.0 + seasonal - 0.20 * abs(lat)
         elev = self._grid_elevation[cell]
         if elev is not None:
             temp -= elev / 1000.0 * 6.5
-        # Coastal moderation: blend toward SST if any neighbour is ocean.
-        if _any_ocean_neighbour(self._grid_mask, cell):
-            temp = 0.7 * temp + 0.3 * sst_placeholder(lat, day)
+        # Coastal moderation: blend toward OC-1 SST if any
+        # neighbour is ocean and an ocean is attached.
+        if ocean is not None and _any_ocean_neighbour(self._grid_mask, cell):
+            sst_sum = 0.0
+            sst_count = 0
+            lat_idx = cell // NLON
+            lon_idx = cell % NLON
+            for dlat in (-1, 0, 1):
+                nlat = lat_idx + dlat
+                if nlat < 0 or nlat >= 180:
+                    continue
+                base = nlat * NLON
+                for dlon in (-1, 0, 1):
+                    if dlat == 0 and dlon == 0:
+                        continue
+                    nb = base + (lon_idx + dlon) % NLON
+                    if not self._grid_mask[nb]:
+                        sst_sum += ocean.sst[nb]
+                        sst_count += 1
+            if sst_count:
+                temp = 0.7 * temp + 0.3 * (sst_sum / sst_count)
         noise = (_md5_unit(f"planet:temp:{cell}:{day}") - 0.5) * 3.0
         return temp + noise
 
@@ -882,3 +909,57 @@ def planet_stocks_of(world):
     """Accessor mirroring checkpoint.grid_of: PlanetStocks attached
     to a world, or None when the world carries none."""
     return getattr(world, "planet_stocks", None)
+
+
+def _is_current_ocean(ps, cell: int, sea_level_m: float) -> bool:
+    """Current-ocean membership for one cell (Step 4 tribunal ruling 1).
+
+    Ocean = working-mask ocean cells PLUS working-mask land cells
+    whose working elevation is below current sea level (drowned).
+    Reads the WORKING copies only; the Step 1 static arrays are
+    never consulted here, and the stored seed coastline is never
+    read as current coast (C-PL-12).
+    """
+    if not ps._grid_mask[cell]:
+        return True
+    elev = ps._grid_elevation[cell]
+    return elev is not None and elev < sea_level_m
+
+
+def is_current_coast(ps, cell: int, sea_level_m: float) -> bool:
+    """Derived current-coast reading for one cell (Step 4 tribunal
+    ruling 1, RQ-9 Option M).
+
+    A cell is current coast when it is current LAND (not current
+    ocean by _is_current_ocean) and at least one of its 8 neighbours
+    is current ocean. Neighbourhood is the module's 8-neighbour
+    convention (see _any_ocean_neighbour); longitude wraps, latitude
+    does not. sea_level_m is on the Step 1 elevation datum; OC-2
+    passes its stepped sea_level_m, RQ-9 probes pass explicit values.
+    """
+    if _is_current_ocean(ps, cell, sea_level_m):
+        return False
+    lat_idx = cell // NLON
+    lon_idx = cell % NLON
+    for dlat in (-1, 0, 1):
+        nlat = lat_idx + dlat
+        if nlat < 0 or nlat >= NLAT:
+            continue
+        base = nlat * NLON
+        for dlon in (-1, 0, 1):
+            if dlat == 0 and dlon == 0:
+                continue
+            nb = base + (lon_idx + dlon) % NLON
+            if _is_current_ocean(ps, nb, sea_level_m):
+                return True
+    return False
+
+
+def current_coast_cells(ps, sea_level_m: float) -> set:
+    """All current-coast cells for a sea level (Step 4 ruling 1).
+
+    Derived from working mask + working elevation + sea level on
+    every call; nothing is cached, so a mask or elevation change
+    (erosion, sea-level move) changes the reading immediately.
+    """
+    return {c for c in range(NCELLS) if is_current_coast(ps, c, sea_level_m)}

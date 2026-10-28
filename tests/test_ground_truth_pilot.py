@@ -8,7 +8,6 @@ from vespera.ground_truth_pilot import (
     ACADEMIA_STAGE_READERS,
     CALIB_BY_DOMAIN,
     CALIB_PLACEHOLDERS,
-    CoastalFlags,
     CountyActivity,
     CountyAudit,
     CountryProfile,
@@ -149,14 +148,6 @@ def test_county_audit_divergence_detection():
     assert strong_audit.divergences() == []
 
 
-# --- coastal flags ----------------------------------------------------------
-
-def test_coastal_flags_profile_only():
-    flags = CoastalFlags()
-    flags.set_coastal("coastal")
-    assert flags.is_coastal("coastal")
-    assert not flags.is_coastal("capital")  # default False, never assumed
-    assert "no port forms" in flags.render()
 
 
 # --- overlay ------------------------------------------------------------------
@@ -217,14 +208,12 @@ def test_summary_sections_and_determinism():
     ledger.add(ShadowEntry("payer", "capital", 1, amounts,
                            billed_total=200.0, basis="hospital fees"))
     audit = CountyAudit(profile)
-    coastal = CoastalFlags()
-    coastal.set_coastal("coastal")
     overlay = Overlay2010()
-    first = render_summary_sections(profile, ledger, audit, coastal, overlay)
-    second = render_summary_sections(profile, ledger, audit, coastal, overlay)
+    first = render_summary_sections(profile, ledger, audit, overlay)
+    second = render_summary_sections(profile, ledger, audit, overlay)
     assert first == second  # insertion order only, no hash-order output
     for heading in ("Country profile", "Shadow ledgers", "County-function audit",
-                    "Coastal flags", "2010 overlay", "What this pilot does NOT do"):
+                    "2010 overlay", "What this pilot does NOT do"):
         assert heading in first
     assert "never summed with backbone totals" in first
     assert "row 9.5 ABSENT" in first

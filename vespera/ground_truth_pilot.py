@@ -471,32 +471,7 @@ class CountyAudit:
 # ---------------------------------------------------------------------------
 
 
-class CoastalFlags:
-    """Profile attributes only. A coastal flag is NOT a port, NOT a
-    fleet, and NOT an engine geography attribute: no port forms in a
-    standalone pilot (row 9.5 ABSENT — the coast condition does not
-    exist yet), and no pilot may claim a port, a fleet, or sea trade
-    from this flag. The flag exists so the later coast-condition
-    build has a stated attachment point to read.
-    """
 
-    def __init__(self) -> None:
-        self._flags: Dict[str, bool] = {}
-
-    def set_coastal(self, town: str, coastal: bool = True) -> None:
-        self._flags[town] = coastal
-
-    def is_coastal(self, town: str) -> bool:
-        return self._flags.get(town, False)
-
-    def towns(self) -> List[str]:
-        return list(self._flags.keys())
-
-    def render(self) -> str:
-        lines = ["## Coastal flags (profile attributes only — no port forms)", ""]
-        for town, coastal in self._flags.items():
-            lines.append(f"- {town}: coastal={coastal}")
-        return "\n".join(lines)
 
 
 # ---------------------------------------------------------------------------
@@ -743,7 +718,6 @@ def render_summary_sections(
     profile: CountryProfile,
     ledger: ShadowLedger,
     audit: CountyAudit,
-    coastal: CoastalFlags,
     overlay: Overlay2010,
 ) -> str:
     """Shared vault sections for every pilot. Shadow sections are
@@ -766,8 +740,6 @@ def render_summary_sections(
         "",
         audit.render(),
         "",
-        coastal.render(),
-        "",
         "## 2010 overlay",
         "",
         f"- Academia start stage: {overlay.academia_start_stage} (top of existing tree; beyond-stage-4 NOT represented)",
@@ -778,7 +750,7 @@ def render_summary_sections(
         "## What this pilot does NOT do (spec §5)",
         "",
         "- No interaction with other pilots; no FX; no customs/tariffs; no sea/air freight; no cross-border migration; no diplomacy/relationship index; no smuggling; no conflict escalation.",
-        "- The coastal flag is a profile attribute awaiting the coast-condition build (row 9.5 ABSENT).",
+        "- No town coastal flag: coast questions are answered by the derived current-coast reading on probe cells (RQ-9), not by a town attribute (row 9.5 ABSENT as a town flag).",
         "- Payer/tax/welfare figures above are SHADOW computations on backbone-measured quantities, computed off pre-N1 revenue, never summed with backbone totals.",
     ]
     return "\n".join(sections)

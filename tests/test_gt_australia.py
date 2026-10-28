@@ -45,10 +45,7 @@ class TestAustraliaProfile(unittest.TestCase):
         self.assertEqual(ROLE_TOWNS["agricultural"], "Harrowfield")
         self.assertEqual(TOWN_ROLES["Lakeside"], "coastal")
         world = GT_Australia_World(seed=20261024)
-        self.assertTrue(world.coastal.is_coastal("Lakeside"))
-        self.assertFalse(world.coastal.is_coastal("Ironbridge"))
-        self.assertFalse(world.coastal.is_coastal("Harrowfield"))
-        # The coastal flag is a profile attribute: no port key exists
+        # No town coastal flag remains (RQ-9): no port key exists
         # in totals, and no port is claimed anywhere in the pilot.
         self.assertFalse(any("port" in k for k in world.totals()))
 

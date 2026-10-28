@@ -75,7 +75,6 @@ from typing import Dict, List, Optional, Tuple
 
 from vespera.bail_prison import BailPrisonWorld
 from vespera.ground_truth_pilot import (
-    CoastalFlags,
     CountyActivity,
     CountyAudit,
     CountryProfile,
@@ -408,10 +407,6 @@ class GT_USA_World:
         self.overlay = Overlay2010()
         self.ledger = ShadowLedger()
         self.audit = CountyAudit(self.profile)
-        self.coastal = CoastalFlags()
-        self.coastal.set_coastal("Ironbridge", False)
-        self.coastal.set_coastal("Lakeside", True)
-        self.coastal.set_coastal("Harrowfield", False)
         self.history: List[GTUSADay] = []
         self._prev_fees: Dict[str, float] = {}
         self._prev_hosp: float = 0.0

@@ -22,8 +22,8 @@ from vespera.planet_stocks import (
     T_GRASS_DAYS,
     PlanetStocks,
     pearson_r,
-    sst_placeholder,
 )
+from vespera.ocean import sst_equilibrium
 
 
 def _flat_grid():
@@ -455,9 +455,10 @@ def test_a15_no_preset_and_generation_rules(base_ps):
         assert all(ps.seam_initial[resource][c] == 0.0
                    for c in range(NCELLS) if not ps._grid_mask[c])
     assert ps.town_cells == {}
-    # SST placeholder is a generic formula, not baseline data.
-    assert sst_placeholder(0.0, 80) == pytest.approx(28.0)
-    assert sst_placeholder(90.0, 80) == pytest.approx(1.0)
+    # Step 4 (J1): the deleted placeholder's equilibrium
+    # calibration lives on under new names in OC-1 SST.
+    assert sst_equilibrium(0.0, 80) == pytest.approx(28.0)
+    assert sst_equilibrium(90.0, 80) == pytest.approx(1.0)
 
 
 def test_q5_no_live_consume_inventory_caller():
@@ -496,7 +497,7 @@ def test_json_schema3_planet_record(base_ps):
         CheckpointStore,
         planet_stocks_reference_record,
     )
-    assert CHECKPOINT_SCHEMA_VERSION == 3
+    assert CHECKPOINT_SCHEMA_VERSION == 4
     record = planet_stocks_reference_record(base_ps.copy())
     assert "fingerprint" in record and "families" in record
     assert "seam_total" in record["families"]
@@ -513,7 +514,7 @@ def test_json_schema3_planet_record(base_ps):
     store.save("step3", {"world_mode": "earth", "grid": None,
                          "planet_stocks": record})
     doc = store.load("step3")
-    assert doc["schema_version"] == 3
+    assert doc["schema_version"] == 4
     assert doc["planet_stocks"]["fingerprint"] == record["fingerprint"]
 
 

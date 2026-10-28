@@ -109,7 +109,6 @@ from typing import Dict, List, Optional, Tuple
 
 from vespera.bail_prison import BailPrisonWorld
 from vespera.ground_truth_pilot import (
-    CoastalFlags,
     CountryProfile,
     CountyActivity,
     CountyAudit,
@@ -290,9 +289,6 @@ class GT_Australia_World:
         self.overlay = Overlay2010()
         self.ledger = ShadowLedger()
         self.audit = CountyAudit(self.profile)
-        self.coastal = CoastalFlags()
-        for slot in SLOT_TOWNS:
-            self.coastal.set_coastal(slot, slot == ROLE_TOWNS["coastal"])
         # Previous-day cumulative counters (pilot-layer state only).
         # Government prev values are seeded from day-0 state at
         # construction, so day-1 deltas are true daily deltas.

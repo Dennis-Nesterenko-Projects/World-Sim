@@ -136,6 +136,7 @@ import math
 from dataclasses import dataclass, field
 from typing import Dict, List, Optional, Tuple
 
+from vespera.ocean import ocean_of
 from vespera.planet_stocks import planet_stocks_of
 from vespera.safety_net import SafetyNetWorld
 from vespera.services import TOWNS, TOWN_POPULATION
@@ -242,6 +243,10 @@ class EnvironmentWorld:
     def __init__(self, seed: int = 20261024, countries=None):
         self.seed = seed
         self.day = 0
+        # Step 4 (OC-5): one day's pre-plume town activity sum,
+        # counted ONCE (see step() / _step_town). Zero when no
+        # towns step or no ocean is attached.
+        self.daily_emission_activity = 0.0
         self.base = SafetyNetWorld(seed=seed, countries=countries)
         self.cw = self.base.cw
         self.exp = self.base.exp
@@ -356,6 +361,10 @@ class EnvironmentWorld:
         add = (ops["count"] * POLLUTION_INDUSTRY
                + pop / 1000.0 * POLLUTION_TRANSPORT
                + ops["opened_today"] * POLLUTION_CONSTRUCTION)
+        # Step 4 (OC-5): count this town's pre-plume activity
+        # ONCE for the ocean carbon leg. The plume stock
+        # (decayed/washed, capped) is NEVER the denominator.
+        self.daily_emission_activity += add
         te.pollution = clamp(
             te.pollution + add - te.pollution * POLLUTION_DECAY
             - rain * POLLUTION_WASHOUT, 0.0, 100.0)
@@ -438,6 +447,10 @@ class EnvironmentWorld:
         if ps is not None:
             ps.step(day=self.day)
         ops = self._ops_by_town()
+        # Step 4 (OC-5): reset the day's activity accumulator
+        # before the town loop; _step_town adds each town's
+        # pre-plume `add` exactly once.
+        self.daily_emission_activity = 0.0
         for town in self.places():
             row = ops.get(town, {"count": 0.0, "workforce": 0.0,
                                  "starved": 0.0, "opened_today": 0.0})
@@ -445,6 +458,15 @@ class EnvironmentWorld:
             self.starved_days_by_town[town] = row["starved"]
             self._starved_prev[town] = row["starved"]
             self._step_town(town, row)
+        # Step 4 (J1): ocean steps after ps.step() -- and after
+        # the town loop, so OC-5 consumes the SAME day's
+        # emission activity (both orderings are required: after
+        # ps.step, and with today's activity known). No-op for
+        # worlds without an attached ocean.
+        ocean = ocean_of(self)
+        if ocean is not None:
+            ocean.set_emission_activity(self.daily_emission_activity)
+            ocean.step(day=self.day)
 
     def run(self, days: int) -> "EnvironmentWorld":
         for _ in range(days):

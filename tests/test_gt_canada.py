@@ -38,9 +38,6 @@ class TestCanadaProfile(unittest.TestCase):
         self.assertEqual(ROLE_TOWNS["capital"], "Ironbridge")
         self.assertEqual(ROLE_TOWNS["coastal"], "Lakeside")
         self.assertEqual(ROLE_TOWNS["agricultural"], "Harrowfield")
-        self.assertTrue(w.coastal.is_coastal("Lakeside"))
-        self.assertFalse(w.coastal.is_coastal("Ironbridge"))
-        self.assertFalse(w.coastal.is_coastal("Harrowfield"))
 
     def test_calib_refs_cover_spec_placeholders(self):
         # Every Canada placeholder in spec §8 is referenced, and

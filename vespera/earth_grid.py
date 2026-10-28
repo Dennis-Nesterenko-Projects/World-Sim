@@ -16,7 +16,10 @@ Field values in Step 1 are mechanics-grade noise fields proving
 cadence, determinism, and interpolation. They are NOT climate
 predictions and carry NO climate labels: no zone names, no baseline
 attributes, no seed-derived labels anywhere on the grid object.
-EC-1 (Step 3) replaces them with circulation physics.
+EC-1 (Step 3) replaces them with circulation physics. OC-1
+(Step 4) replaces the ocean noise field the same way: the
+"ocean" entry is deleted from the registry, not kept beside
+live SST (tribunal ruling 4, A-OC1-3 item 5).
 
 Design rules (tribunal §5 deliverables):
   (a) deterministic cell-index scheme from (lon, lat);
@@ -45,7 +48,7 @@ RESOLUTION_DEG = 1.0
 # Time-varying field names. Daily: cloud, temp, rain. 3-day anchors
 # with linear interpolation: wind, ocean.
 DAILY_FIELDS = ("cloud", "temp", "rain")
-INTERPOLATED_FIELDS = ("wind", "ocean")
+INTERPOLATED_FIELDS = ("wind",)
 ALL_FIELDS = DAILY_FIELDS + INTERPOLATED_FIELDS
 
 # Stated mechanics ranges for the Step 1 noise fields (NOT climate
@@ -55,7 +58,6 @@ FIELD_RANGES = {
     "temp": (-30.0, 40.0),
     "rain": (0.0, 10.0),
     "wind": (0.0, 25.0),
-    "ocean": (-2.0, 32.0),
 }
 
 # Town-attachment provenance vocabulary. "rule" = formation read the
