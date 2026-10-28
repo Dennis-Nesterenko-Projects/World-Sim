@@ -368,6 +368,19 @@ def grid_of(world):
     return getattr(world, "earth_grid", None)
 
 
+def attach_planet_stocks(world, planet_stocks):
+    """Attach Step 3 PlanetStocks to a world object, as
+    ``world.planet_stocks``. The stocks then ride the pickle
+    path inside the world graph, exactly as the grid does.
+    Persistence attachment only — no formation gate reads it
+    (Step 6 owns gates), and it creates no town, faction, or
+    deposit. A world with no planet stocks simply has no
+    ``planet_stocks`` attribute (see planet_stocks_of in
+    vespera/planet_stocks.py)."""
+    world.planet_stocks = planet_stocks
+    return world
+
+
 def save_checkpoint(checkpoint_dir, world, harness_state: dict,
                     seed: int = EXPECTED_SEED,
                     expansion_mode: str = EXPECTED_MODE,

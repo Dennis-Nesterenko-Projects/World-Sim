@@ -191,16 +191,20 @@ def test_sidecar_and_json_carry_same_world_mode(tmp_path):
 
 # ---------------------------------------------------------------- Q-3 versions
 def test_json_schema_v2_and_v1_refused(tmp_path):
-    assert CHECKPOINT_SCHEMA_VERSION == 2
+    # Step 3 tribunal (Q-3/Q-5): schema bumped 2 -> 3 for the
+    # planet-stocks reference fields; old versions are refused.
+    assert CHECKPOINT_SCHEMA_VERSION == 3
     store = CheckpointStore(str(tmp_path / "json"))
     store.save("new", {"world_mode": "earth", "grid": None})
     doc = store.load("new")
-    assert doc["schema_version"] == 2
-    # A hand-written schema-1 document is refused.
-    path = store.path_for("old")
-    path.write_text(json.dumps({"schema_version": 1, "checkpoint_id": "old"}))
-    with pytest.raises(ValueError):
-        store.load("old")
+    assert doc["schema_version"] == 3
+    # Hand-written schema-1 and schema-2 documents are refused.
+    for old_version in (1, 2):
+        path = store.path_for(f"old{old_version}")
+        path.write_text(json.dumps({"schema_version": old_version,
+                                    "checkpoint_id": f"old{old_version}"}))
+        with pytest.raises(ValueError):
+            store.load(f"old{old_version}")
 
 
 def test_pickle_payload_keys_and_format_stay_1(tmp_path):
@@ -271,7 +275,7 @@ def test_json_unknown_world_mode_refused_at_both_boundaries(tmp_path):
     with pytest.raises(ValueError):
         store.save("bad", {"world_mode": "Earth", "grid": None})
     path = store.path_for("bad2")
-    path.write_text(json.dumps({"schema_version": 2, "checkpoint_id": "bad2",
+    path.write_text(json.dumps({"schema_version": 3, "checkpoint_id": "bad2",
                                 "world_mode": "valdris", "grid": None}))
     with pytest.raises(ValueError):
         store.load("bad2")

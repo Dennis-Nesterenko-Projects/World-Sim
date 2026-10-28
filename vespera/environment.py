@@ -136,6 +136,7 @@ import math
 from dataclasses import dataclass, field
 from typing import Dict, List, Optional, Tuple
 
+from vespera.planet_stocks import planet_stocks_of
 from vespera.safety_net import SafetyNetWorld
 from vespera.services import TOWNS, TOWN_POPULATION
 
@@ -309,6 +310,17 @@ class EnvironmentWorld:
         te.season = season_of(self.day)
         te.temperature = self._temperature(town, doy)
         rain = self._rainfall(town, doy)
+        # STEP 3 EC-1/EC-4/EC-5 (grid towns only): when planet
+        # stocks are attached and this town is mapped to a cell,
+        # the cell field replaces the per-town scalar draws, and
+        # the per-town water/timber/soil tanks retire into the
+        # cell stocks (aquifer / EC-3 forest / GE-5 soil).
+        # Non-grid towns keep the old draws until Step 6.
+        ps = planet_stocks_of(self)
+        cell = ps.town_cells.get(town) if ps is not None else None
+        if ps is not None and cell is not None:
+            te.temperature = ps.temperature_of(cell, self.day)
+            rain = ps.rainfall_of(cell)
         te.rainfall = rain
         te.rain_history.append(rain)
         if len(te.rain_history) > 10:
@@ -347,17 +359,33 @@ class EnvironmentWorld:
         te.pollution = clamp(
             te.pollution + add - te.pollution * POLLUTION_DECAY
             - rain * POLLUTION_WASHOUT, 0.0, 100.0)
+        if cell is not None:
+            # EC-5: today's emissions enter the cell plume field
+            # (decay + washout already applied in ps.step()); the
+            # health binding (integration.py) reads health_factor,
+            # computed below from this plume value.
+            ps.add_plume(cell, add)
+            te.pollution = ps.plume[cell]
 
         # -- resources ---------------------------------------------------
-        te.water = max(0.0, te.water + rain * pop * WATER_INFLOW_PER_RAIN
-                       - pop * WATER_OUTFLOW_PER_CAPITA)
-        te.timber = max(0.0, te.timber
-                        + te.eco.get("forest", 0.0) * TIMBER_INFLOW_FRACTION
-                        - ops["count"] * TIMBER_OUTFLOW_PER_OP)
-        te.soil = max(0.0, te.soil + SOIL_INFLOW - SOIL_OUTFLOW
-                      - te.pollution * 0.001)
-        te.water_scarcity = clamp(1.0 - te.water / (pop * 1.0), 0.0, 1.0) if pop > 0 else 0.0
-        te.timber_scarcity = clamp(1.0 - te.timber / 5000.0, 0.0, 1.0)
+        if cell is not None:
+            # Step 3 retirement: per-town tanks become readings of
+            # the cell stocks (aquifer / EC-3 forest / GE-5 soil).
+            te.water = ps.aquifer_stock[cell]
+            te.timber = ps.forest_stock[cell]
+            te.soil = ps.soil_stock[cell]
+            te.water_scarcity = ps.water_scarcity(cell, pop)
+            te.timber_scarcity = ps.timber_scarcity(cell)
+        else:
+            te.water = max(0.0, te.water + rain * pop * WATER_INFLOW_PER_RAIN
+                           - pop * WATER_OUTFLOW_PER_CAPITA)
+            te.timber = max(0.0, te.timber
+                            + te.eco.get("forest", 0.0) * TIMBER_INFLOW_FRACTION
+                            - ops["count"] * TIMBER_OUTFLOW_PER_OP)
+            te.soil = max(0.0, te.soil + SOIL_INFLOW - SOIL_OUTFLOW
+                          - te.pollution * 0.001)
+            te.water_scarcity = clamp(1.0 - te.water / (pop * 1.0), 0.0, 1.0) if pop > 0 else 0.0
+            te.timber_scarcity = clamp(1.0 - te.timber / 5000.0, 0.0, 1.0)
         te.utility_multiplier = 1.0 + 0.5 * te.water_scarcity
         te.construction_multiplier = 1.0 + 0.4 * te.timber_scarcity
         if te.timber_scarcity > 0.0:
@@ -403,6 +431,12 @@ class EnvironmentWorld:
         self.day += 1
         self.base.step()
         self.day = self.base.day
+        # Step 3: planet fields step on the same day clock
+        # (day-keyed, so resume reproduces uninterrupted values).
+        # No-op for worlds without attached planet stocks.
+        ps = planet_stocks_of(self)
+        if ps is not None:
+            ps.step(day=self.day)
         ops = self._ops_by_town()
         for town in self.places():
             row = ops.get(town, {"count": 0.0, "workforce": 0.0,

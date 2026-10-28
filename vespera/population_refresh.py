@@ -158,52 +158,52 @@ RESOURCE_MAPPING: Dict[str, Dict[str, Any]] = {
         "rate_field": "Town.resources['iron_ore'] (per-day supply, as capped by _mine_supply)",
         "potential_field": "Town.resources['iron_ore'] (SAME number today -- conflated with the rate)",
         "environment_stock": None,
-        "depletes": "potential (Step 3: cell seam_stock; this build ships no writer)",
-        "formation_reads": "_mine_supply: min(mine capacities, total potential)",
+        "depletes": "cell seam_stock via GE-1 extract_cell_stock (Step 3 writer; Phase 1b pilot)",
+        "formation_reads": "_mine_supply: min(mine capacities, known cell seam_stock for grid towns; town potentials for unattached towns)",
         "stock_location_now": "Town.resources",
         "stock_location_after_step3": (
-            "cell seam_stock per C-PL-11 Path 2; the Town.resources "
-            "value's post-Step-3 role is versioned in the Step 3 "
-            "brief, not assumed here"
+            "cell seam_stock per C-PL-11 Path 2; Town.resources "
+            "value remains only as the pre-Step-6 fallback for "
+            "unattached (registry) towns"
         ),
     },
     "coal": {
         "rate_field": "Town.resources['coal'] (per-day supply, as capped by _mine_supply)",
         "potential_field": "Town.resources['coal'] (SAME number today -- conflated with the rate)",
         "environment_stock": None,
-        "depletes": "potential (Step 3: cell seam_stock; this build ships no writer)",
-        "formation_reads": "_mine_supply: min(mine capacities, total potential)",
+        "depletes": "cell seam_stock via GE-1 extract_cell_stock (Step 3 writer; Phase 1b pilot)",
+        "formation_reads": "_mine_supply: min(mine capacities, known cell seam_stock for grid towns; town potentials for unattached towns)",
         "stock_location_now": "Town.resources",
         "stock_location_after_step3": (
-            "cell seam_stock per C-PL-11 Path 2; the Town.resources "
-            "value's post-Step-3 role is versioned in the Step 3 "
-            "brief, not assumed here"
+            "cell seam_stock per C-PL-11 Path 2; Town.resources "
+            "value remains only as the pre-Step-6 fallback for "
+            "unattached (registry) towns"
         ),
     },
     "timber": {
-        "rate_field": "Town.resources['timber'] (per-day supply, as capped by _mine_supply)",
-        "potential_field": "Town.resources['timber'] (SAME number today -- conflated with the rate)",
+        "rate_field": "Town.resources['timber'] (pre-Step-6 fallback for unattached towns only)",
+        "potential_field": "EC-3 forest stock (Step 3: the ONE timber source; the Town.resources number is retired as a formation-supply read for grid towns)",
         "environment_stock": (
-            "environment timber stock (seed 5,000; inflow 1% of forest "
-            "stock/day; outflow 0.8 per backbone operation) -- a "
-            "SEPARATE stock, never reconciled with "
-            "Town.resources['timber']"
+            "EC-3 forest stock (Step 3); the environment timber "
+            "stock (seed 5,000) is RETIRED into it -- two timber "
+            "stocks coexisting is a build failure, per ruling 9"
         ),
         "depletes": (
-            "potential for mining (Step 3: cell seam_stock); the "
-            "forestry link (whether forestry writes touch "
-            "Town.resources['timber'] or only the environment stock) "
-            "is UNRESOLVED in current code -- tribunal-set at Step 3 "
-            "writer design, not invented here"
+            "EC-3 forest stock via GE-1-pattern harvest_forest "
+            "(Step 3 writer); MINED_RESOURCES no longer contains "
+            "timber -- forestry operations harvest forest stock, "
+            "mines no longer produce timber"
         ),
         "formation_reads": (
-            "_mine_supply for mines; the environment timber stock is "
-            "not a formation input today"
+            "_mine_supply for forestry camps: min(camp capacities, "
+            "EC-3 forest stock for grid towns; town potentials for "
+            "unattached towns until Step 6)"
         ),
         "stock_location_now": "Town.resources (mine potential) AND environment layer (forest stock)",
         "stock_location_after_step3": (
-            "mine potential -> cell seam_stock; forest stock stays in "
-            "the environment layer"
+            "EC-3 forest stock is the ONE timber source; "
+            "Town.resources['timber'] remains only as the "
+            "pre-Step-6 fallback for unattached towns"
         ),
     },
     "grain": {
@@ -237,30 +237,34 @@ RESOURCE_MAPPING: Dict[str, Dict[str, Any]] = {
         ),
     },
     "herbs": {
-        "rate_field": "Town.resources['herbs']",
-        "potential_field": "Town.resources['herbs'] (no separate potential in current code)",
-        "environment_stock": None,
+        "rate_field": "harvested herb inventory per cell (Step 3 stocks; formation-supply read for grid towns is Step 6 work)",
+        "potential_field": "cell vegetation stock (EC-3; harvest capacity is bounded by vegetation)",
+        "environment_stock": "EC-3 cell vegetation stock (herbs)",
         "depletes": (
-            "UNSTATED in current code -- no producer kind maps herbs; "
-            "producer mapping is P-A1/tribunal territory, not "
-            "invented here"
+            "cell vegetation stock via gathering harvest_vegetation "
+            "(producer kind 'gathering', home EC-3, GE-1-pattern "
+            "writer, Step 3 ruling 9); inventory via "
+            "consume_inventory (TRANSFORMS-consumption point "
+            "deferred to the logged intermediate-inputs gap's build)"
         ),
-        "formation_reads": "_resource_supply (Town.resources sum; no operation kind consumes it today)",
+        "formation_reads": "Step 6 work (NOT wired in Step 3): cell herb inventory for grid towns (bounded by vegetation via harvest capacity) — formation still reads the old static seed stock, unchanged from base; Town.resources sum for unattached towns until Step 6",
         "stock_location_now": "Town.resources",
-        "stock_location_after_step3": "Town.resources (no GE-1 stock; Step 3 brief to confirm)",
+        "stock_location_after_step3": "EC-3 cell vegetation stock + harvested herb inventory (two-stock reading, Q1 clarification: vegetation delta = regrowth - harvest; inventory delta = harvest - consumption)",
     },
     "fibre": {
-        "rate_field": "Town.resources['fibre']",
-        "potential_field": "Town.resources['fibre'] (no separate potential in current code)",
-        "environment_stock": None,
+        "rate_field": "harvested fibre inventory per cell (Step 3 stocks; formation-supply read for grid towns is Step 6 work)",
+        "potential_field": "cell vegetation stock (EC-3; harvest capacity is bounded by vegetation)",
+        "environment_stock": "EC-3 cell vegetation stock (fibre)",
         "depletes": (
-            "UNSTATED in current code -- no producer kind maps fibre; "
-            "producer mapping is P-A1/tribunal territory, not "
-            "invented here"
+            "cell vegetation stock via gathering harvest_vegetation "
+            "(producer kind 'gathering', home EC-3, GE-1-pattern "
+            "writer, Step 3 ruling 9); inventory via "
+            "consume_inventory (TRANSFORMS-consumption point "
+            "deferred to the logged intermediate-inputs gap's build)"
         ),
-        "formation_reads": "_resource_supply (Town.resources sum; no operation kind consumes it today)",
+        "formation_reads": "Step 6 work (NOT wired in Step 3): cell fibre inventory for grid towns (bounded by vegetation via harvest capacity) — formation still reads the old static seed stock, unchanged from base; Town.resources sum for unattached towns until Step 6",
         "stock_location_now": "Town.resources",
-        "stock_location_after_step3": "Town.resources (no GE-1 stock; Step 3 brief to confirm)",
+        "stock_location_after_step3": "EC-3 cell vegetation stock + harvested fibre inventory (two-stock reading, Q1 clarification: vegetation delta = regrowth - harvest; inventory delta = harvest - consumption)",
     },
     "water": {
         "rate_field": (

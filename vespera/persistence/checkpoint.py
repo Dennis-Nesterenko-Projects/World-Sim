@@ -31,6 +31,14 @@ STEP 2 — two-checkpoint-stores rule (stated here and in
     Step 2 evidence pack states this consequence plainly.
     (Step 2 sets the precedent of refusal, not migration;
     a general migration policy is a future decision.)
+  * Schema version 3 (Step 3 tribunal, following Q-3/Q-5):
+    the snapshot gains named summary/reference fields
+    for Step 3 stock families (totals + fingerprint per
+    family, see ``planet_stocks_reference_record``),
+    NEVER full 64,800-cell arrays.  ``load`` rejects any
+    other schema version, so schema-2 documents are
+    UNLOADABLE after Step 3 — same refusal policy, stated
+    plainly.  No tier stamp (Step 7 owns it, Q-4).
   * PL-3 stamp-first deferred to Step 7; Step 2 schema
     carries no tier stamp; pre-tier snapshots must not
     be cited as tier-stamped planet figures.  No tier
@@ -48,7 +56,7 @@ from pathlib import Path
 from typing import Any, Dict, Optional
 
 
-CHECKPOINT_SCHEMA_VERSION = 2
+CHECKPOINT_SCHEMA_VERSION = 3
 
 # The only world_mode values Step 2 recognises (tribunal
 # Q-2).  Anything else — including wrong case — is refused
@@ -83,6 +91,24 @@ def grid_reference_record(grid, world_mode: str) -> Dict[str, Any]:
         "field_snapshot_hash": grid.field_snapshot_hash(),
         "land_cells": sum(1 for v in grid.mask if v == 1),
         "coastline_cells": sum(1 for v in grid.coastline if v == 1),
+    }
+
+
+def planet_stocks_reference_record(planet_stocks) -> Dict[str, Any]:
+    """Build the Step 3 Q-5-pattern planet-stocks record.
+
+    Named summary/reference fields ONLY: per-family totals +
+    fingerprint from ``planet_stocks.summary_record()``, plus
+    the day and seed version. NEVER full cell arrays. For a
+    world with no planet stocks the caller stores the
+    ``planet_stocks`` key with value None instead of calling
+    this function — never a fabricated reference. Duck-typed:
+    the argument only needs ``summary_record()``.
+    """
+    record = planet_stocks.summary_record()
+    return {
+        "families": record["families"],
+        "fingerprint": record["fingerprint"],
     }
 
 

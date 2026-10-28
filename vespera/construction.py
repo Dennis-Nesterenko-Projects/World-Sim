@@ -125,7 +125,15 @@ TOOL_WEAR_PER_CAP = 0.02
 SKILLED_SHARE = 0.30
 TRAINING_START = 0.50
 TRAINING_STEP = 0.15
-MINED_RESOURCES = {"iron_ore", "coal", "timber"}
+MINED_RESOURCES = {"iron_ore", "coal"}
+# Step 3 ruling 9: timber leaves MINED_RESOURCES (mines no longer
+# produce timber; EC-3 forest stock is the ONE timber source).
+# Timber CAMPS are still mine-kind operations, so every loop that
+# enumerates mine-kind operations uses MINE_OPERATION_RESOURCES
+# (the old MINED_RESOURCES membership) — only the geological
+# seam set above loses timber. No-planet-stocks runs keep the
+# legacy min(caps, town potentials) timber rule (Q2 fallback).
+MINE_OPERATION_RESOURCES = {"iron_ore", "coal", "timber"}
 MINE_OUTPUTS = {"iron_ore": "Mine", "coal": "Mine", "timber": "Timber Camp"}
 ENERGY_PER_ENERGY_CAP = 20.0
 ENERGY_BASELINE = 50.0
@@ -904,22 +912,97 @@ class ConstructionWorld:
         per_capita, _, _ = NEEDS[good]
         return self.towns[town].population * per_capita
 
+    def _planet_mine_potential(self, resource: str,
+                               mine_towns: List[str]) -> Optional[float]:
+        """Cell-stock potential for mine towns attached to planet
+        stocks, or None when planet stocks / grid are not attached
+        (legacy path). Distinct mine towns only, one cell each:
+        known seam stock for iron_ore/coal, EC-3 forest stock for
+        timber; unattached mine towns fall back to town potentials
+        (stated pre-Step-6 fallback, not a parallel stock)."""
+        from vespera.checkpoint import grid_of
+        from vespera.planet_stocks import planet_stocks_of
+        from vespera.world_state import town_resource
+        ps = planet_stocks_of(self)
+        if ps is None or grid_of(self) is None:
+            return None
+        total = 0.0
+        for town in dict.fromkeys(mine_towns):
+            cell = ps.town_cells.get(town)
+            if cell is None:
+                # Accessor-routed read (studio Phase 1 pattern),
+                # never a new direct town-resource read site.
+                total += town_resource(self.towns.get(town), resource) \
+                    if town in self.towns else 0.0
+            elif resource == "timber":
+                total += ps.forest_stock[cell]
+            else:
+                total += ps.seam_stock[resource][cell] \
+                    if ps.known[resource][cell] else 0.0
+        return total
+
+    def _decrement_planet_stocks(self) -> None:
+        """GE-1 daily mine decrement hook (see step()). No-op
+        unless planet stocks + grid are attached."""
+        from vespera.checkpoint import grid_of
+        from vespera.planet_stocks import K_BASE, planet_stocks_of
+        ps = planet_stocks_of(self)
+        if ps is None or grid_of(self) is None:
+            return
+        for op in list(self.operations.values()):
+            if op.kind != "mine":
+                continue
+            cell = ps.town_cells.get(op.town)
+            if cell is None:
+                continue
+            res = op.resource or op.output
+            if res in ("iron_ore", "coal"):
+                if not ps.known[res][cell]:
+                    continue
+                out = ps.mine_output(cell, res, op.effective_capacity)
+                if out <= 0.0:
+                    ps.starve_records.append(
+                        (cell, res, "seam exhausted", op.entity_id))
+                else:
+                    ps.extract_cell_stock(cell, res, out,
+                                          reason="mine output",
+                                          actor=op.entity_id)
+            elif res == "timber":
+                frac = ps.forest_stock[cell] / K_BASE["forest"] \
+                    if K_BASE["forest"] > 0 else 0.0
+                harvest = op.effective_capacity * max(0.0, min(1.0, frac))
+                if harvest <= 0.0:
+                    ps.starve_records.append(
+                        (cell, "timber", "forest exhausted", op.entity_id))
+                else:
+                    ps.harvest_forest(cell, harvest,
+                                      reason="timber camp harvest",
+                                      actor=op.entity_id)
+
     def _mine_supply(self, resource: str) -> float:
         """Usable supply of a mined resource: mine capacities, capped
-        by total geological potential. A closed mine contributes 0."""
+        by total geological potential. A closed mine contributes 0.
+        Step 3: attached grid towns read known cell stocks (iron/
+        coal seams, EC-3 forest for timber); unattached towns read
+        town potentials (pre-Step-6 fallback)."""
         _ctx = getattr(self, "_formation_ctx", None)
-        if _ctx is not None:
-            return _ctx["mine_supply"].get(resource, 0.0)
+        if _ctx is not None and resource in _ctx["mine_supply"]:
+            return _ctx["mine_supply"][resource]
         caps = sum(e.capacity for e in self.operations.values()
                    if e.kind == "mine" and e.resource == resource)
-        potential = sum(t.resources.get(resource, 0.0) for t in self.towns.values())
+        mine_towns = [e.town for e in self.operations.values()
+                      if e.kind == "mine" and e.resource == resource]
+        potential = self._planet_mine_potential(resource, mine_towns)
+        if potential is None:
+            potential = sum(t.resources.get(resource, 0.0)
+                            for t in self.towns.values())
         return min(caps, potential)
 
     def _resource_supply(self, resource: str) -> float:
         _ctx = getattr(self, "_formation_ctx", None)
         if _ctx is not None and resource in _ctx["supply"]:
             return _ctx["supply"][resource]
-        if resource in MINED_RESOURCES:
+        if resource in MINE_OPERATION_RESOURCES:
             return self._mine_supply(resource)
         # FOOD CHAIN (D8 step 11a): once the food layer is active,
         # grain supply for formation is farm capacity (delivered
@@ -1075,10 +1158,10 @@ class ConstructionWorld:
         # Per-key value lists, summed with sum() below: the live
         # _mine_supply / energy_used / water_used all use sum(),
         # so a naive += loop here would differ in the last bits.
-        mine_cap_lists: Dict[str, List[float]] = {r: [] for r in MINED_RESOURCES}
+        mine_cap_lists: Dict[str, List[float]] = {r: [] for r in MINE_OPERATION_RESOURCES}
         energy_lists: Dict[str, List[float]] = {t: [] for t in self.towns}
         water_lists: Dict[str, List[float]] = {t: [] for t in self.towns}
-        mine_towns: Dict[str, List[str]] = {r: [] for r in MINED_RESOURCES}
+        mine_towns: Dict[str, List[str]] = {r: [] for r in MINE_OPERATION_RESOURCES}
         supply_ok: Dict[str, bool] = {}
         for e in self.operations.values():
             cap = e.effective_capacity
@@ -1113,8 +1196,14 @@ class ConstructionWorld:
         mine_supply: Dict[str, float] = {}
         supply: Dict[str, float] = {}
         for r in RESOURCE_PRICES:
-            if r in MINED_RESOURCES:
-                mine_supply[r] = min(sum(mine_cap_lists[r]), potentials[r])
+            if r in MINE_OPERATION_RESOURCES:
+                # Step 3: attached grid towns read cell stocks;
+                # _planet_mine_potential returns None (legacy town
+                # potentials) when planet stocks/grid are absent,
+                # so unattached runs are bit-identical to before.
+                cell_pot = self._planet_mine_potential(r, mine_towns[r])
+                mine_supply[r] = min(sum(mine_cap_lists[r]),
+                                     potentials[r] if cell_pot is None else cell_pot)
                 supply[r] = mine_supply[r]
             else:
                 supply[r] = potentials[r]
@@ -1127,7 +1216,7 @@ class ConstructionWorld:
                                   if e.kind == "farm")
         for r in RESOURCE_PRICES:
             for tname in self.towns:
-                if r in MINED_RESOURCES and mine_supply[r] > 0 and mine_towns[r]:
+                if r in MINE_OPERATION_RESOURCES and mine_supply[r] > 0 and mine_towns[r]:
                     cands = [(self.distance(tname, mt), mt) for mt in mine_towns[r]]
                     src = min(cands)[1]
                     dist = self.distance(tname, src)
@@ -1162,7 +1251,7 @@ class ConstructionWorld:
                 return _ctx["resource_supplier"].get((input_item, town))
             return _ctx["enterprise_supplier"].get((input_item, town))
         if input_item in RESOURCE_PRICES:
-            if input_item in MINED_RESOURCES:
+            if input_item in MINE_OPERATION_RESOURCES:
                 if self._mine_supply(input_item) > 0:
                     # Nearest town with a mine for this resource.
                     cands = []
@@ -2755,7 +2844,7 @@ class ConstructionWorld:
         # does; mine capacities are collected as lists and summed
         # with sum(), exactly as _mine_supply does.
         _demand: Dict[str, float] = {}
-        _mine_cap_lists: Dict[str, List[float]] = {r: [] for r in MINED_RESOURCES}
+        _mine_cap_lists: Dict[str, List[float]] = {r: [] for r in MINE_OPERATION_RESOURCES}
         for _op in self.operations.values():
             _cap = _op.effective_capacity
             for _item, _qty in _op.inputs.items():
@@ -2768,8 +2857,13 @@ class ConstructionWorld:
         ratios: Dict[str, float] = {}
         for resource in RESOURCE_PRICES:
             demand = _demand.get(resource, 0.0)
-            if resource in MINED_RESOURCES:
-                supply = min(sum(_mine_cap_lists[resource]), _potentials[resource])
+            if resource in MINE_OPERATION_RESOURCES:
+                # Step 3: attached grid towns read cell stocks.
+                _mt = [o.town for o in self.operations.values()
+                       if o.kind == "mine" and o.resource == resource]
+                _cp = self._planet_mine_potential(resource, _mt)
+                supply = min(sum(_mine_cap_lists[resource]),
+                             _potentials[resource] if _cp is None else _cp)
             else:
                 supply = _potentials[resource]
             ratios[resource] = 1.0 if demand <= 0 else min(1.0, supply / demand)
@@ -3054,6 +3148,16 @@ class ConstructionWorld:
         # all set above, and formation below updates it
         # incrementally via _open_site.
         self._rebuild_supply()
+        # STEP 3 GE-1 MINE DECREMENT (Phase 1b pilot writer — the
+        # ONE live decrement site for seam/forest stocks). Fires
+        # only when planet stocks AND the grid are attached to
+        # this world; every unattached run is behavior-identical
+        # (no-op). Each mine operation decrements its town's
+        # cell stock by its capped, grade-scaled output for the
+        # day (Q-PR-8 throttle-primary); below the grade floor
+        # output is 0 and the starvation is starve-recorded,
+        # never silent. Unknown deposits extract nothing.
+        self._decrement_planet_stocks()
         # FORMATION PHASE (Tier A item 4): build the phase-scoped
         # index, run the formation loops, discard it -- in a
         # finally so it can never leak into _process_permits or
