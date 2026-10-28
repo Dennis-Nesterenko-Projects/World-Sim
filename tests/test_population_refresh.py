@@ -452,6 +452,8 @@ def test_no_writer_no_earth_assumption():
     ):
         assert banned not in text
     # Q-PR-11b: town_energy_supply is a JUSTIFIED EXCLUSION, documented
-    # in the module header (no live sim-layer reader exists).
+    # in the module header (live readers exist at
+    # emergent_generation.py try_form/validate, so the exclusion
+    # rests on interface-not-capability, not on absence of readers).
     assert "town_energy_supply" in text
     assert "JUSTIFIED EXCLUSION" in text

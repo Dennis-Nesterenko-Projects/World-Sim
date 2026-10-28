@@ -134,6 +134,13 @@ class TownFood:
     # hunger bookkeeping (derived-view fields)
     consumption_cum: float = 0.0  # household consumption (derived view)
     unmet_cum: float = 0.0
+    # Today's household need / unmet, exactly as computed in section
+    # 4 for this place (backbone: live refreshed Town.population
+    # basis; settlement: the _place_population-chain basis). The
+    # published hunger share is unmet_today / need_today, so both
+    # sides always share one basis by construction.
+    unmet_today: float = 0.0
+    need_today: float = 0.0
     hunger_days: int = 0
     hungry_cum: float = 0.0
     hungry_today: float = 0.0
@@ -546,6 +553,8 @@ class FoodChainWorld:
             # Household shortfall -> hunger bookkeeping (backbone town).
             unmet = hh_need - hh_draw
             st.unmet_cum += unmet
+            st.unmet_today = unmet
+            st.need_today = hh_need
             if unmet > 0:
                 st.hunger_days += 1
                 hungry = unmet / FOOD_NEED_PER_PERSON
@@ -591,6 +600,8 @@ class FoodChainWorld:
             sst.consumption_cum += draw
             unmet = need - draw
             sst.unmet_cum += unmet
+            sst.unmet_today = unmet
+            sst.need_today = need
             if unmet > 0:
                 sst.hunger_days += 1
                 hungry = unmet / FOOD_NEED_PER_PERSON
@@ -629,8 +640,23 @@ class FoodChainWorld:
             if town in backbone_set:
                 delivered[town] = st.food_consumed_hh_cum - getattr(
                     self, "_hh_prev", {}).get(town, 0.0)
-            pop = self._place_population(town)
-            hunger_share[town] = (st.hungry_today / pop) if pop > 0 else 0.0
+            # Hunger share = today's unmet fraction of today's
+            # household need, both taken from this place's own
+            # section-4 computation, so numerator and denominator
+            # always share one basis by construction. The old form
+            # divided hungry_today (= unmet / FOOD_NEED_PER_PERSON)
+            # by _place_population, which bottoms out at the fixed
+            # seed table, while backbone need uses _town_population
+            # (live refreshed Town.population): once the live
+            # figure drifted above the seed figure the share
+            # exceeded 1.0 (Ironbridge 12001.57 / 12000.0 =
+            # 1.000131). No clamp anywhere: 0 <= unmet_today <=
+            # need_today holds in float (draw <= need, both
+            # non-negative), so the ratio is in [0, 1] exactly --
+            # including the total-starvation case, which is 1.0,
+            # not 1.0 plus a NEED round-trip ulp.
+            hunger_share[town] = ((st.unmet_today / st.need_today)
+                                  if st.need_today > 0 else 0.0)
         self._hh_prev = {t: s.food_consumed_hh_cum
                          for t, s in self.town_state.items()}
         if con is not None:
