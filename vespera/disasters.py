@@ -490,6 +490,14 @@ class DisasterWorld:
         # Live objects, keyed by event id.
         self.storms: Dict[str, dict] = {}
         self.waves: Dict[str, dict] = {}
+        # Step 6 (6(b) surge gate input): per-cell surge metres
+        # for the current day and the previous day. Written by
+        # the DI-3 surge branch only; shifted in step() on the
+        # _quake_today pattern, so surge_prev is always D-1.
+        # A ledger, not a behaviour change: no damage path reads
+        # it, and no existing value is altered by recording it.
+        self.surge_today: Dict[int, float] = {}
+        self.surge_prev: Dict[int, float] = {}
         self.fires: Dict[str, dict] = {}
         self.volcanoes: Dict[int, dict] = {
             int(c): {"pressure": 0.0, "lava_remaining": 0,
@@ -632,6 +640,9 @@ class DisasterWorld:
             self.town_stocks = dict(town_stocks)
         self._refresh_town_map()
         self._quake_today = {}
+        # Step 6 surge ledger shift: today's record becomes
+        # yesterday's, and today starts empty.
+        self.surge_prev, self.surge_today = self.surge_today, {}
         temps = self._update_rolling(day)
         self._step_ash_soil(day)
         self._step_subsidence(day)
@@ -943,6 +954,12 @@ class DisasterWorld:
                         if surge <= 0.0:
                             continue
                         surge_total += surge
+                        # Step 6 surge ledger: max surge metres
+                        # evaluated at this coastal cell today.
+                        # Recorded whether or not it damages:
+                        # the gate reads D-1 exposure, not damage.
+                        self.surge_today[nb] = max(
+                            self.surge_today.get(nb, 0.0), surge)
                         exposure = ocw.flood_exposure(nb)
                         if exposure is not None and surge > exposure:
                             self._apply_damage(

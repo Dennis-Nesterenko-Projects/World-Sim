@@ -2357,6 +2357,29 @@ class ConstructionWorld:
             eid, town))
         return site
 
+    def _gate_refusal(self, kinds, town: str, resource=None) -> Optional[str]:
+        """Step 6 formation-gate refusal for this town, else None.
+
+        Reads ``self.formation_gates`` when attached (duck-typed;
+        no import: the gates object is set by Earth wiring and
+        by tests). Unattached worlds pass every gate, so every
+        legacy chain is behaviour-identical. Gate order is the
+        caller's kinds order; first blocking gate wins.
+        """
+        gates = getattr(self, "formation_gates", None)
+        if gates is None:
+            return None
+        return gates.check_many(kinds, town, resource)
+
+    def _gate_block(self, kinds, town: str, label: str, resource=None) -> bool:
+        """Log a Step 6 gate refusal and report blocked or not."""
+        refusal = self._gate_refusal(kinds, town, resource)
+        if refusal is None:
+            return False
+        self._blocked_log.append(
+            f"day {self.day}: {label} in {town} blocked: gate {refusal}")
+        return True
+
     def try_form_site(self, town: str, output: str, reason_kind: str) -> Optional[PermitApplication]:
         """Candidate formation, old checks, but the result is a PERMIT
         application.  No site starts until approval (see _process_permits)."""
@@ -2371,6 +2394,12 @@ class ConstructionWorld:
             return None
         if sum(1 for st in self.sites.values()
                if st.town == town and st.output == output and st.kind == "enterprise") >= 2:
+            return None
+        # Step 6 formation gates (R6-10 BLOCK default; hazards,
+        # climate, water, then industry). Unattached towns pass.
+        if self._gate_block(
+                ("fault", "surge", "flood", "climate", "water", "industry"),
+                town, output):
             return None
         suppliers: Dict[str, Tuple[str, float]] = {}
         for item in inputs:
@@ -2480,6 +2509,12 @@ class ConstructionWorld:
         if sum(1 for st in self.sites.values()
                if st.town == town and st.resource == resource and st.kind == "mine") >= 2:
             return None
+        # Step 6 formation gates (R6-10 BLOCK default; hazards,
+        # climate, water, then mine). Unattached towns pass.
+        if self._gate_block(
+                ("fault", "surge", "flood", "climate", "water", "mine"),
+                town, f"mine {resource}", resource):
+            return None
         demand = max(self._resource_demand(resource),
                      self._projected_mined_demand(resource))
         supply = self._mine_supply(resource)
@@ -2537,6 +2572,12 @@ class ConstructionWorld:
             return None
         if sum(1 for st in self.sites.values()
                if st.town == town and st.resource == "grain" and st.kind == "farm") >= 2:
+            return None
+        # Step 6 formation gates (R6-10 BLOCK default; hazards,
+        # climate, water, then farm). Unattached towns pass.
+        if self._gate_block(
+                ("fault", "surge", "flood", "climate", "water", "farm"),
+                town, "farm"):
             return None
         demand = 0.0
         for e in self.operations.values():
@@ -3164,6 +3205,12 @@ class ConstructionWorld:
         # the next day, whatever happens inside the loops.
         # Mines first (supply must exist before dependents), then energy,
         # then intermediates, then finals.
+        # Step 6 (R6-11): shift the formation-gate snapshot so
+        # the loops below read prior-day state only. Unattached
+        # worlds skip this; their gates pass regardless.
+        _gates = getattr(self, "formation_gates", None)
+        if _gates is not None:
+            _gates.begin_day(self.day)
         self._build_formation_ctx()
         try:
             for town in sorted(self.towns):

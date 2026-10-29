@@ -166,6 +166,12 @@ class Town:
     resources: Dict[str, float] = field(default_factory=dict)  # per-day supply
     energy_supply: float = 500.0
     water_supply: float = 500.0
+    # Step 6 (R6-1): Earth-mode cell attachment. None means
+    # unattached (every Valdris town): cell_for_town maps such
+    # towns to NO Earth cell. Set only by procedural placement
+    # (vespera/town_gates.py, provenance "rule"); never hand-set.
+    lat: Optional[float] = None
+    lon: Optional[float] = None
 
 
 @dataclass

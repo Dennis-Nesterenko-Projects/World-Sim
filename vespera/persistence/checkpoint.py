@@ -61,8 +61,10 @@ from typing import Any, Dict, Optional
 # Land ice bumps it 5 -> 6 (Q6 bump-by-one rule: land ice lands
 # second, so Step 5's 5 stands; the envelope version versions the
 # whole persisted shape, and a new domain's state + record = bump).
+# Step 6 bumps it 6 -> 7 (R6-2: Town gains lat/lon fields plus
+# the town_cells writer, so the persisted shape changes again).
 # Old versions are refused on load by the existing version check below.
-CHECKPOINT_SCHEMA_VERSION = 6
+CHECKPOINT_SCHEMA_VERSION = 7
 
 # The only world_mode values Step 2 recognises (tribunal
 # Q-2).  Anything else — including wrong case — is refused

@@ -333,11 +333,12 @@ def test_reference_records():
 
 def test_schema_bump_and_refusal(tmp_path):
     # Q6: land ice bumps 5 -> 6 (Step 5's 5 stands, land ice lands second).
-    assert CHECKPOINT_SCHEMA_VERSION == 6
+    # Step 6 (R6-2): bumps 6 -> 7.
+    assert CHECKPOINT_SCHEMA_VERSION == 7
     store = CheckpointStore(str(tmp_path / "json"))
     store.save("li", {"world_mode": "earth", "grid": None})
     doc = store.load("li")
-    assert doc["schema_version"] == 6
+    assert doc["schema_version"] == 7
     old = tmp_path / "json" / "old.json"
     old.write_text('{"schema_version": 5, "world_mode": "earth"}')
     with pytest.raises(ValueError):

@@ -545,12 +545,12 @@ def test_ocean_reference_record_schema(tmp_path):
             for v in obj:
                 yield from _walk(v)
     assert all(n != NCELLS for n in _walk(record))
-    assert CHECKPOINT_SCHEMA_VERSION == 6  # Land ice bumps 5 -> 6 (Q6)
+    assert CHECKPOINT_SCHEMA_VERSION == 7  # Step 6 bumps 6 -> 7 (R6-2)
     store = CheckpointStore(str(tmp_path / "json"))
     store.save("step4", {"world_mode": "earth", "grid": None,
                          "planet_stocks": None, "ocean": record})
     doc = store.load("step4")
-    assert doc["schema_version"] == 6  # Land ice bumps 5 -> 6 (Q6)
+    assert doc["schema_version"] == 7  # Step 6 bumps 6 -> 7 (R6-2)
     assert doc["ocean"]["fingerprint"] == record["fingerprint"]
 
 
