@@ -635,6 +635,13 @@ class UnifiedWorld:
 
     # -- one day ------------------------------------------------------
     def step(self) -> None:
+        # S6-X1: live formation-gate wiring for UnifiedWorld
+        # runs (same idempotent attach as EnvironmentWorld).
+        # No Earth layers means no-op, so Valdris runs are
+        # behaviour-identical. Never in __init__: it has no
+        # Earth layers to pass.
+        from vespera.town_gates import attach_formation_gates
+        attach_formation_gates(self)
         self.day += 1
         day = self.day
         # 1. Lantern multipliers from yesterday's state (reset first).

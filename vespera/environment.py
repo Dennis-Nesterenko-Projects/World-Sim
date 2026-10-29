@@ -439,6 +439,14 @@ class EnvironmentWorld:
 
     # -- step / run -------------------------------------------------------
     def step(self) -> None:
+        # S6-X1: live formation-gate wiring. Attach before
+        # day-1 formation, only once Earth layers (grid,
+        # planet stocks, ocean) exist on this world; without
+        # them this is a no-op and Valdris chains are
+        # behaviour-identical. Idempotent: an attached world
+        # returns its existing gates, never re-places towns.
+        from vespera.town_gates import attach_formation_gates
+        attach_formation_gates(self)
         self.day += 1
         self.base.step()
         self.day = self.base.day

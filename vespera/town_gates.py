@@ -184,6 +184,35 @@ class FormationGates:
                 placed[name] = self.place_town(name)
         return placed
 
+    def sync_towns(self, towns) -> List[str]:
+        """Add towns created after gate construction (S6-X1
+        blocker 4: constructor copy misses later cw towns).
+
+        Adds only names missing from ``self.towns``; existing
+        entries are never replaced, so gate identity with
+        cw.towns values is preserved. Newly added towns with
+        no lat/lon are placed at formation time (R6-2 for
+        later towns) when grid and planet stocks exist;
+        a placement failure leaves the town unplaced, and
+        its gates pass, rather than failing the step.
+        Returns the newly added town names.
+        """
+        added = []
+        for name in sorted(towns):
+            if name not in self.towns:
+                self.towns[name] = towns[name]
+                added.append(name)
+        if self.grid is not None and self.ps is not None:
+            for name in added:
+                town = self.towns[name]
+                if (getattr(town, "lat", None) is None
+                        or getattr(town, "lon", None) is None):
+                    try:
+                        self.place_town(name)
+                    except ValueError:
+                        pass
+        return added
+
     def rebuild_town_cells(self) -> Dict[str, int]:
         """Re-derive town_cells from Town lat/lon fields (resume
         path). Replaces ps.town_cells wholesale: the index is
@@ -375,3 +404,74 @@ class FormationGates:
                     registry.town_country.get(b, ""))
                 filed.append((a, b, km))
         return filed
+
+
+def attach_formation_gates(world, cw=None, rebuild=False):
+    """S6-X1 live wiring: attach FormationGates to a live chain.
+
+    The attach function lives here, outside construction.py;
+    construction reads gates duck-typed and never imports them.
+    The wiring caller (EnvironmentWorld.step, UnifiedWorld.step,
+    or a harness) calls this, never UnifiedWorld.__init__ alone:
+    __init__ has no Earth layers to pass. Attach runs only
+    after grid, planet stocks, and ocean exist on ``world``
+    (mirroring checkpoint.grid_of / planet_stocks_of /
+    ocean_of attributes); without any of those it returns
+    None and gates stay absent, so Valdris-only chains keep
+    behaviour identical. It runs before day-1 formation when
+    called at the start of a world's first step.
+
+    Disasters source is ps.disasters ONLY (blocker 5):
+    world.disasters is never read and never substituted.
+    When ps.disasters is absent, gates still attach with
+    disasters None and ``gates.disasters_absent`` True, so
+    fault and surge pass on absent input (R7-10) while the
+    other kinds still gate; the absence is recorded, never
+    silent. Existing towns are placed at wiring (formation
+    for existing towns, blocker 2); Valdris-only chains skip
+    placement because they never reach this attach.
+
+    Gates towns are cw.towns values, not registry town_list
+    values: FormationGates copies the dict, never the Town
+    objects, so ``gates.towns[name] is cw.towns[name]``.
+    ``rebuild=True`` is the resume path: gates are rebuilt
+    fresh, town_cells re-derived from lat/lon (never
+    rewritten), unplaced towns placed, and snapshots start
+    empty, so the first day after resume passes and gates
+    bite from day 2. Snapshot state is never checkpointed
+    (checkpoint.py untouched); the resume harness calls
+    this with rebuild=True after loading a checkpoint.
+
+    Placement failure never blocks attachment: an unplaced
+    town passes its gates like an unattached town.
+    Returns the gates object, or None when not attached.
+    """
+    if cw is None:
+        cw = getattr(world, "cw", None)
+    if cw is None:
+        return None
+    existing = getattr(cw, "formation_gates", None)
+    if existing is not None and not rebuild:
+        return existing
+    grid = getattr(world, "earth_grid", None)
+    ps = getattr(world, "planet_stocks", None)
+    ocean = getattr(world, "ocean", None)
+    if grid is None or ps is None or ocean is None:
+        return None
+    disasters = getattr(ps, "disasters", None)
+    gates = FormationGates(grid=grid, ps=ps, ocean=ocean,
+                           disasters=disasters, towns=cw.towns)
+    gates.disasters_absent = disasters is None
+    if rebuild:
+        gates.rebuild_town_cells()
+        try:
+            gates.place_all_new_towns()
+        except ValueError:
+            pass
+    else:
+        try:
+            gates.place_all_new_towns()
+        except ValueError:
+            pass
+    cw.formation_gates = gates
+    return gates

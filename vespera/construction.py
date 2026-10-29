@@ -3210,6 +3210,15 @@ class ConstructionWorld:
         # worlds skip this; their gates pass regardless.
         _gates = getattr(self, "formation_gates", None)
         if _gates is not None:
+            # S6-X1 blocker 4: sync towns created after gate
+            # construction before the D-1 shift, so later cw
+            # towns are gated from their second day. Sync
+            # adds only, never deletes or rewrites attachments.
+            # Duck-typed: a gates object without sync_towns
+            # (test stubs) simply skips the sync.
+            _sync = getattr(_gates, "sync_towns", None)
+            if _sync is not None:
+                _sync(self.towns)
             _gates.begin_day(self.day)
         self._build_formation_ctx()
         try:
