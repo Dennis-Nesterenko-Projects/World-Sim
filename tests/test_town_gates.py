@@ -78,7 +78,7 @@ def _attached(world, name, cell=None):
 
 
 def test_schema_is_7():
-    assert CHECKPOINT_SCHEMA_VERSION == 7
+    assert CHECKPOINT_SCHEMA_VERSION == 8
 
 
 def test_town_defaults_unattached(world):

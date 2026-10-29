@@ -63,8 +63,45 @@ from typing import Any, Dict, Optional
 # whole persisted shape, and a new domain's state + record = bump).
 # Step 6 bumps it 6 -> 7 (R6-2: Town gains lat/lon fields plus
 # the town_cells writer, so the persisted shape changes again).
+# Step 7 bumps it 7 -> 8 (R7-1..R7-4 group decision: the
+# snapshot gains the tier_stamp field, attached at run
+# creation before day 1; the stamp never changes mid-run).
 # Old versions are refused on load by the existing version check below.
-CHECKPOINT_SCHEMA_VERSION = 7
+# Pre-tier schemas 1 through 7 are refused, and every refusal
+# is recorded in schema_refusals below; pre-tier data never
+# enters D20 measurement. Unstamped planet figures are
+# labelled as such, never silently backfilled with a tier.
+CHECKPOINT_SCHEMA_VERSION = 8
+
+# Field name for the Step 7 tier stamp inside a snapshot.
+TIER_STAMP_FIELD = "tier_stamp"
+
+# Record of schema refusals: one dict per refused load,
+# {"schema_version": <int or None>, "checkpoint_id": <str>}.
+# Appended by load() before it raises; never cleared by load().
+schema_refusals: list = []
+
+
+def record_schema_refusal(schema_version, checkpoint_id: str) -> None:
+    """Record one pre-tier (or otherwise unsupported) refusal."""
+    schema_refusals.append(
+        {"schema_version": schema_version, "checkpoint_id": checkpoint_id})
+
+
+def validate_tier_stamp(stamp) -> None:
+    """Validate the shape of a tier stamp, nothing more.
+
+    The stamp is a dict with a non-empty tier_name string
+    and an integer profile_version. Tier-name membership
+    lives in vespera/tier_profiles.py, not here, so this
+    module stays independent of the tier module.
+    """
+    if not isinstance(stamp, dict):
+        raise ValueError(f"tier_stamp must be a dict, got {type(stamp).__name__}")
+    if not isinstance(stamp.get("tier_name"), str) or not stamp["tier_name"]:
+        raise ValueError("tier_stamp needs a non-empty tier_name string")
+    if not isinstance(stamp.get("profile_version"), int):
+        raise ValueError("tier_stamp needs an integer profile_version")
 
 # The only world_mode values Step 2 recognises (tribunal
 # Q-2).  Anything else — including wrong case — is refused
@@ -209,6 +246,8 @@ class CheckpointStore:
 
     def save(self, checkpoint_id: str, payload: Dict[str, Any]) -> Path:
         validate_snapshot_world_mode(payload)
+        if TIER_STAMP_FIELD in payload:
+            validate_tier_stamp(payload[TIER_STAMP_FIELD])
         path = self.path_for(checkpoint_id)
         document = {
             "schema_version": CHECKPOINT_SCHEMA_VERSION,
@@ -226,7 +265,10 @@ class CheckpointStore:
             raise KeyError(f"Checkpoint '{checkpoint_id}' does not exist.")
         document = json.loads(path.read_text(encoding="utf-8"))
         if document.get("schema_version") != CHECKPOINT_SCHEMA_VERSION:
+            record_schema_refusal(document.get("schema_version"), checkpoint_id)
             raise ValueError(f"Unsupported checkpoint schema {document.get('schema_version')}.")
+        if TIER_STAMP_FIELD in document:
+            validate_tier_stamp(document[TIER_STAMP_FIELD])
         validate_snapshot_world_mode(document, expected_world_mode)
         return document
 

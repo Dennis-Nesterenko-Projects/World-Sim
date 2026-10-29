@@ -497,7 +497,7 @@ def test_json_schema3_planet_record(base_ps):
         CheckpointStore,
         planet_stocks_reference_record,
     )
-    assert CHECKPOINT_SCHEMA_VERSION == 7  # Step 6 bumps 6 -> 7 (R6-2)
+    assert CHECKPOINT_SCHEMA_VERSION == 8  # Step 7 bumps 7 -> 8
     record = planet_stocks_reference_record(base_ps.copy())
     assert "fingerprint" in record and "families" in record
     assert "seam_total" in record["families"]
@@ -514,7 +514,7 @@ def test_json_schema3_planet_record(base_ps):
     store.save("step3", {"world_mode": "earth", "grid": None,
                          "planet_stocks": record})
     doc = store.load("step3")
-    assert doc["schema_version"] == 7  # Step 6 bumps 6 -> 7 (R6-2)
+    assert doc["schema_version"] == 8  # Step 7 bumps 7 -> 8
     assert doc["planet_stocks"]["fingerprint"] == record["fingerprint"]
 
 

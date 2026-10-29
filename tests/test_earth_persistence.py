@@ -194,12 +194,12 @@ def test_json_schema_v2_and_v1_refused(tmp_path):
     # Step 3 tribunal (Q-3/Q-5): schema bumped 2 -> 3 for the
     # planet-stocks reference fields; old versions are refused.
     # Step 5 (R5-11(f)): bumped 4 -> 5; land ice (Q6): 5 -> 6.
-    # Step 6 (R6-2): bumped 6 -> 7.
-    assert CHECKPOINT_SCHEMA_VERSION == 7
+    # Step 7: bumped 7 -> 8.
+    assert CHECKPOINT_SCHEMA_VERSION == 8
     store = CheckpointStore(str(tmp_path / "json"))
     store.save("new", {"world_mode": "earth", "grid": None})
     doc = store.load("new")
-    assert doc["schema_version"] == 7
+    assert doc["schema_version"] == 8
     # Hand-written schema-1 through schema-6 documents
     # are refused (Step 4 bumped the schema 3 -> 4, Step 5 4 -> 5,
     # land ice 5 -> 6, Step 6 6 -> 7).
@@ -289,16 +289,24 @@ def test_json_unknown_world_mode_refused_at_both_boundaries(tmp_path):
 
 
 # ---------------------------------------------------------------- Q-4 tier stamp
-def test_no_tier_stamp_in_step2_code_or_snapshots(tmp_path):
+# Step 7 SPENDS the Q-4 premise for one file only: Step 7 lands
+# the tier stamp in vespera/persistence/checkpoint.py (schema 8).
+# The guard below is narrowed, not deleted: the stamp must
+# still not leak into the pickle path (vespera/checkpoint.py)
+# or history_gen.py, and an unstamped snapshot must still
+# carry no tier key. Verifier adjudicates this narrowing.
+def test_tier_stamp_step7_only_in_persistence_checkpoint(tmp_path):
     # Scoped to vespera source, mirroring Leg A's
     # vespera-only grep scope: this test file itself holds
     # the search strings, as Leg A's test holds its own.
     for name in ("vespera/checkpoint.py",
-                 "vespera/persistence/checkpoint.py",
                  "vespera/history_gen.py"):
         text = (WORKTREE / name).read_text()
         assert "tier_stamp" not in text
         assert "tier_profile" not in text
+    step7_text = (WORKTREE / "vespera/persistence/checkpoint.py").read_text()
+    assert "TIER_STAMP_FIELD" in step7_text
+    assert "CHECKPOINT_SCHEMA_VERSION = 8" in step7_text
     store = CheckpointStore(str(tmp_path / "json"))
     grid = make_grid()
     store.save("cp1", {"world_mode": "earth",
