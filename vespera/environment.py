@@ -136,6 +136,7 @@ import math
 from dataclasses import dataclass, field
 from typing import Dict, List, Optional, Tuple
 
+from vespera.disasters import disasters_of, housing_stocks_of
 from vespera.ocean import ocean_of
 from vespera.planet_stocks import planet_stocks_of
 from vespera.safety_net import SafetyNetWorld
@@ -467,6 +468,16 @@ class EnvironmentWorld:
         if ocean is not None:
             ocean.set_emission_activity(self.daily_emission_activity)
             ocean.step(day=self.day)
+        # Step 5 (R5-11(e)): disaster layer steps AFTER
+        # ocean.step() (it needs same-day SST + sea level +
+        # storm state). No-op for worlds without attached
+        # disasters. Town stocks resolve through the wrap
+        # chain when housing is present; without them records
+        # are cells-only.
+        disasters = disasters_of(self)
+        if disasters is not None:
+            disasters.step(day=self.day,
+                           town_stocks=housing_stocks_of(self))
 
     def run(self, days: int) -> "EnvironmentWorld":
         for _ in range(days):

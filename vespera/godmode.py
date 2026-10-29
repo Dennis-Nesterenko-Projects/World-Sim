@@ -157,7 +157,8 @@ POLICY_MAX = 2.0
 
 WEATHER_KINDS = ("clear", "storm", "drought", "flood")
 INTERVENTION_KINDS = ("weather", "spawn_object", "transfer",
-                      "force_policy", "spawn_facility", "remove_facility")
+                      "force_policy", "spawn_facility", "remove_facility",
+                      "force_field_event")
 
 # Density in kg per cubic metre (model parameters, documented).
 MATERIAL_DENSITY_KG_M3 = {
@@ -331,6 +332,11 @@ class GodModeWorld:
     # -- interventions --------------------------------------------------
     def apply_weather(self, town: str, kind: str, severity: float,
                       duration_days: int, day: Optional[int] = None) -> Intervention:
+        """LEGACY one-town weather force (Step 5 side-by-side,
+        R5-11(d)). Kept until force_field_event's acceptance set
+        passes AND this force's tests are migrated — that
+        removal condition is NOT met at ship, so both systems
+        coexist, labelled, never silently dual."""
         day = self.day if day is None else day
         try:
             self._check_town(town)
@@ -367,6 +373,60 @@ class GodModeWorld:
         return self._record(day, "weather", town, kind,
                             {"kind": kind, "severity": severity,
                              "duration_days": duration_days}, change)
+
+    def force_field_event(self, kind: str, day: Optional[int] = None,
+                          **params) -> Intervention:
+        """Step 5 (R5-11(d)): field-event forcing through the
+        shared disaster machinery. Forcing sets STATE, totals
+        emerge, never written. A forced hurricane follows model
+        physics after release; a forced quake depletes exactly
+        the release it claims; a forced terrain raise persists
+        as elevation without silently rewriting the mask.
+        Kinds: quake (cell, magnitude), hurricane (cell),
+        drought (cells, duration_days, severity),
+        terrain (cell, delta_m), sea_level (delta_m).
+        The DisasterWorld is reached via ``self.disasters``
+        (set by the attacher, duck-typed); without one the
+        forcing is rejected, labelled, never silently dropped.
+        Containment boundary: forcings are labelled player
+        actions, never shadow-org caseload items (only Dennis
+        can overturn)."""
+        day = self.day if day is None else day
+        disasters = getattr(self, "disasters", None)
+        target = str(params.get("cell", params.get("cells", "")))
+        try:
+            if disasters is None:
+                raise ValueError("no DisasterWorld attached")
+            if kind == "quake":
+                ev, released = disasters.force_quake(
+                    int(params["cell"]), float(params["magnitude"]), day)
+                change = (f"forced quake {ev.event_id}: released "
+                          f"{released:.3f} stress (before minus after, "
+                          f"measured)")
+            elif kind == "hurricane":
+                ev = disasters.force_hurricane_seed(int(params["cell"]), day)
+                change = (f"seeded hurricane {ev.event_id}; follows "
+                          f"model physics after release")
+            elif kind == "drought":
+                ev = disasters.force_drought(
+                    params["cells"], int(params.get("duration_days", 30)),
+                    float(params.get("severity", 0.5)), day)
+                change = f"forced drought {ev.event_id} (record-only in v1)"
+            elif kind == "terrain":
+                elev = disasters.force_terrain(
+                    int(params["cell"]), float(params["delta_m"]), day)
+                change = (f"forced terrain to {elev:.1f} m elevation; "
+                          f"mask moves only via ocean recompute")
+            elif kind == "sea_level":
+                level = disasters.force_sea_level(float(params["delta_m"]), day)
+                change = f"forced sea level to {level:.4f} m"
+            else:
+                raise ValueError(f"unknown field-event kind: {kind!r}")
+        except (ValueError, KeyError, TypeError) as exc:
+            return self._reject(day, "force_field_event", "", target,
+                                {"field_kind": kind, **params}, str(exc))
+        return self._record(day, "force_field_event", "", target,
+                            {"field_kind": kind, **params}, change)
 
     def apply_spawn_object(self, town: str, material: str, side_m: float,
                            day: Optional[int] = None) -> Intervention:

@@ -280,6 +280,16 @@ class PlanetStocks:
         self.succession_stage: List[str] = ["grass"] * NCELLS
         self.succession_age: List[int] = [0] * NCELLS
         self.held_by_use: List[bool] = [False] * NCELLS
+        # Step 5 (DI-6/GE-3, R5-3): stepped subsidence state
+        # (from drawdown_cum, recomputed in step()), river
+        # blockage flags, and DI-5 ash state (read by
+        # temperature_of's ash term; written by DisasterWorld
+        # with event documentation).
+        self.subsidence_m: List[float] = [0.0] * NCELLS
+        self.river_blocked: List[int] = [0] * NCELLS
+        self.blocked_day: List[int] = [-1] * NCELLS
+        self.ash_load: List[float] = [0.0] * NCELLS
+        self.ash_day: List[int] = [-1] * NCELLS
         self.dam_factor: List[float] = [1.0] * NCELLS
         self.elevation_delta: List[float] = [0.0] * NCELLS
         self.elevation_change_diagnostic_m: List[float] = [0.0] * NCELLS
@@ -494,6 +504,15 @@ class PlanetStocks:
                         sst_count += 1
             if sst_count:
                 temp = 0.7 * temp + 0.3 * (sst_sum / sst_count)
+        # Step 5 (DI-5): ash cooling term. Peak -0.5 at fresh
+        # deposit (load >= 1), 360-day half-life from deposit
+        # day; land cells only (ash is never deposited on
+        # ocean cells). Reads DisasterWorld's ash state.
+        if self.ash_day[cell] >= 0:
+            age = day - self.ash_day[cell]
+            if age >= 0:
+                temp -= 0.5 * min(1.0, self.ash_load[cell]) * (
+                    0.5 ** (age / 360.0))
         noise = (_md5_unit(f"planet:temp:{cell}:{day}") - 0.5) * 3.0
         return temp + noise
 
@@ -850,6 +869,14 @@ class PlanetStocks:
             new_plume[cell] = max(0.0, advected * (1.0 - PLUME_DECAY)
                                   - self.rainfall[cell] * PLUME_WASHOUT)
         self.plume = new_plume
+        # Step 5 (R5-3): subsidence state steps here, from the
+        # same drawdown accounting that owns the aquifer (single
+        # writer). Elevation does NOT move from subsidence (O-4
+        # deferred); DI-6 reads this state for episodes.
+        for cell in range(NCELLS):
+            self.subsidence_m[cell] = min(
+                SUBSIDENCE_CAP_M,
+                SUBSIDENCE_COEF_M_PER_UNIT * self.aquifer_drawdown_cum[cell])
 
     def copy(self) -> "PlanetStocks":
         """Deep copy of all list/dict state (generation is ~2s, a

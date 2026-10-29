@@ -58,7 +58,8 @@ class TestCheckpoints(unittest.TestCase):
             # planet-stocks reference fields; old versions refused.
             # Step 4 (ruling 5): bumped 3 -> 4 for the ocean
             # reference fields; old versions refused.
-            self.assertEqual(saved["schema_version"], 4)
+            # Step 5 (R5-11(f)): bumped 4 -> 5; old versions refused.
+            self.assertEqual(saved["schema_version"], 5)
             self.assertEqual(len(saved["event_queue"]["pending"]), 1)
             self.assertTrue(Path(vault_path, "Checkpoints", "before_second_loss.md").exists())
 

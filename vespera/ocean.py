@@ -271,7 +271,7 @@ class OceanWorld:
         self.ps = planet_stocks
         self.day = 0
         self.sea_level_m = 0.0  # ONE planet scalar, Step 1 datum
-        self.storm_history = 0.0  # v1: always 0 until DI-3 ships
+        self.storm_history = 0.0  # Step 5: written by DI-3 only
         self.cum_emitted = 0.0
         self.cum_uptake = 0.0
         self._pending_emission_activity = 0.0
@@ -415,6 +415,16 @@ class OceanWorld:
         ONCE (EnvironmentWorld computes it from the town loop).
         Consumed by the next step() call, then reset."""
         self._pending_emission_activity = float(value)
+
+    def record_storm_day(self, landfall_surge_total: float) -> None:
+        """Step 5 (DI-3, R5-6): the SINGLE writer of
+        storm_history. Filed decay 0.95/day + 0.01 x the day's
+        landfall surge sum, called every day (0.0 on storm-free
+        days, so decay still applies). This is the ONLY Step 5
+        change to this module: no coefficient and no thermal
+        term is touched (protects land-ice A-LI-1)."""
+        self.storm_history = (0.95 * self.storm_history
+                              + 0.01 * float(landfall_surge_total))
 
     # -- catch (Q-PR-8 semantics, probes only) -------------------------
 

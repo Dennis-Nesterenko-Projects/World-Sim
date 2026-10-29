@@ -193,14 +193,15 @@ def test_sidecar_and_json_carry_same_world_mode(tmp_path):
 def test_json_schema_v2_and_v1_refused(tmp_path):
     # Step 3 tribunal (Q-3/Q-5): schema bumped 2 -> 3 for the
     # planet-stocks reference fields; old versions are refused.
-    assert CHECKPOINT_SCHEMA_VERSION == 4
+    # Step 5 (R5-11(f)): bumped 4 -> 5; old versions refused.
+    assert CHECKPOINT_SCHEMA_VERSION == 5
     store = CheckpointStore(str(tmp_path / "json"))
     store.save("new", {"world_mode": "earth", "grid": None})
     doc = store.load("new")
-    assert doc["schema_version"] == 4
-    # Hand-written schema-1, schema-2 and schema-3 documents
-    # are refused (Step 4 bumped the schema 3 -> 4).
-    for old_version in (1, 2, 3):
+    assert doc["schema_version"] == 5
+    # Hand-written schema-1 through schema-4 documents
+    # are refused (Step 4 bumped the schema 3 -> 4, Step 5 4 -> 5).
+    for old_version in (1, 2, 3, 4):
         path = store.path_for(f"old{old_version}")
         path.write_text(json.dumps({"schema_version": old_version,
                                     "checkpoint_id": f"old{old_version}"}))

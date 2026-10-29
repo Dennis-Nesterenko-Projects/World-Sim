@@ -790,7 +790,12 @@ class _Builder:
         if not self._claim("H-DISASTER", (town,), year):
             return
         band = self._band()
-        kind = self.rng.choice(("flood", "quake", "fire"))
+        # Step 5 (R5-11(h)): skeleton supply for kinds that exist
+        # only as live events today. H-DISASTER carries pre-sim
+        # history only; live events use the §5.1 record shape.
+        kind = self.rng.choice(("flood", "quake", "fire", "tsunami",
+                                "hurricane", "tornado", "volcano",
+                                "wildfire"))
         delta = self._pop_effect("H-DISASTER", town, band)
         # Infrastructure trace is skeleton + chronicle only in
         # this build (no Facility objects at day 0 to stamp).

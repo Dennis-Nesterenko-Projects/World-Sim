@@ -59,7 +59,10 @@ from typing import Any, Dict, Optional
 # Step 4 bumped the JSON schema 3 -> 4 (ruling 5: no generic
 # schema extension point). Old versions 1-3 are refused on
 # load by the existing version check below.
-CHECKPOINT_SCHEMA_VERSION = 4
+# Step 5 bumped the JSON schema 4 -> 5 (R5-11(f): bump by one
+# from the filing-time value; the main agent re-stamps the digit
+# at merge if land-ice lands first, which also bumped 4 -> 5).
+CHECKPOINT_SCHEMA_VERSION = 5
 
 # The only world_mode values Step 2 recognises (tribunal
 # Q-2).  Anything else — including wrong case — is refused
