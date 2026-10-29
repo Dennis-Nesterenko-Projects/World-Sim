@@ -137,6 +137,7 @@ from dataclasses import dataclass, field
 from typing import Dict, List, Optional, Tuple
 
 from vespera.disasters import disasters_of, housing_stocks_of
+from vespera.land_ice import land_ice_of
 from vespera.ocean import ocean_of
 from vespera.planet_stocks import planet_stocks_of
 from vespera.safety_net import SafetyNetWorld
@@ -447,6 +448,14 @@ class EnvironmentWorld:
         ps = planet_stocks_of(self)
         if ps is not None:
             ps.step(day=self.day)
+        # Land ice (LI, F-LI-5): step immediately after ps.step()
+        # (current-day fields) and before the town loop, so OC-2
+        # reads same-day meltwater. No-op for worlds without
+        # attached land ice. This insertion is in-contract, not
+        # a wrap-chain-top edit.
+        land_ice = land_ice_of(self)
+        if land_ice is not None:
+            land_ice.step(day=self.day)
         ops = self._ops_by_town()
         # Step 4 (OC-5): reset the day's activity accumulator
         # before the town loop; _step_town adds each town's

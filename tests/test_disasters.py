@@ -558,10 +558,10 @@ def test_history_skeleton_kinds_supplied():
 def test_schema_bump_and_old_refusal(tmp_path):
     from vespera.persistence.checkpoint import (
         CHECKPOINT_SCHEMA_VERSION, CheckpointStore)
-    assert CHECKPOINT_SCHEMA_VERSION == 5
+    assert CHECKPOINT_SCHEMA_VERSION == 6  # Land ice re-stamps 5 -> 6 (Q6)
     store = CheckpointStore(str(tmp_path))
     store.save("new", {"world_mode": "earth"})
-    assert store.load("new")["schema_version"] == 5
+    assert store.load("new")["schema_version"] == 6
     import json
     doc = {"schema_version": 4, "checkpoint_id": "old",
            "world_mode": "earth"}

@@ -393,6 +393,18 @@ def attach_ocean(world, ocean):
     return world
 
 
+def attach_land_ice(world, land_ice):
+    """Attach a land-ice LandIceWorld to a world object, as
+    ``world.land_ice``. Mirrors attach_ocean: the land ice
+    rides the pickle path inside the world graph, exactly as
+    the ocean does. Persistence attachment only — no
+    formation gate reads it (Step 6 owns gates). A world with
+    no land ice simply has no ``land_ice`` attribute (see
+    land_ice_of in vespera/land_ice.py)."""
+    world.land_ice = land_ice
+    return world
+
+
 def save_checkpoint(checkpoint_dir, world, harness_state: dict,
                     seed: int = EXPECTED_SEED,
                     expansion_mode: str = EXPECTED_MODE,

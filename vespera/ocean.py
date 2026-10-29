@@ -271,6 +271,12 @@ class OceanWorld:
         self.ps = planet_stocks
         self.day = 0
         self.sea_level_m = 0.0  # ONE planet scalar, Step 1 datum
+        # Land-ice components (LI, F-LI-3): cumulative thermal
+        # and melt parts, both initial 0.0 matching the scalar.
+        # Invariant: sea_level_m == thermal + melt (exact by
+        # construction in the OC-2 step below).
+        self.thermal_sea_level_m = 0.0
+        self.melt_sea_level_m = 0.0
         self.storm_history = 0.0  # Step 5: written by DI-3 only
         self.cum_emitted = 0.0
         self.cum_uptake = 0.0
@@ -640,11 +646,35 @@ class OceanWorld:
                 ph[cell] += K_PH * (ph_eq - ph[cell])
         self.ph = ph
 
-        # OC-2: sea level (thermal term ONLY; NO melt term).
+        # OC-2: sea level = thermal term + land-ice melt term
+        # (LI). The melt term is 0.0 when no land ice is
+        # attached (F-LI-2 guard, mirroring EnvironmentWorld's
+        # `if ocean is not None` pattern), so every Step 4
+        # ocean test on a world without land ice is unaffected.
+        # The melt value is the ONLY value OC-2 reads from land
+        # ice; OC-2 never reads OC-4 sea ice for sea level
+        # (Step 4 ruling 2, unchanged). The scalar is rebuilt
+        # from its components each step, so the thermal + melt
+        # invariant holds exactly, not within a tolerance.
         if ocean_cells:
+            # Migration for Step-4 pickles (FORMAT_VERSION
+            # stays 1, so a restored Step-4 ocean lacks the
+            # component attributes): all its prior sea was
+            # thermal-only, so the thermal component starts
+            # at the restored scalar and melt at 0.0.
+            if not hasattr(self, "thermal_sea_level_m"):
+                self.thermal_sea_level_m = self.sea_level_m
+                self.melt_sea_level_m = 0.0
             mean_anomaly = (sum(sst[c] for c in ocean_cells)
                             / len(ocean_cells) - SST_REF)
-            self.sea_level_m += SL_RATE * mean_anomaly
+            thermal_term = SL_RATE * mean_anomaly
+            self.thermal_sea_level_m += thermal_term
+            land_ice = getattr(self.ps, "land_ice", None)
+            melt_term = (land_ice.meltwater_sle_m_today()
+                         if land_ice is not None else 0.0)
+            self.melt_sea_level_m += melt_term
+            self.sea_level_m = (self.thermal_sea_level_m
+                                + self.melt_sea_level_m)
 
         # OC-2: erosion on coastal cells, via the one protocol.
         # Sorted order: exact determinism (A-X-2).

@@ -57,12 +57,12 @@ from typing import Any, Dict, Optional
 
 
 # Step 4 bumped the JSON schema 3 -> 4 (ruling 5: no generic
-# schema extension point). Old versions 1-3 are refused on
-# load by the existing version check below.
-# Step 5 bumped the JSON schema 4 -> 5 (R5-11(f): bump by one
-# from the filing-time value; the main agent re-stamps the digit
-# at merge if land-ice lands first, which also bumped 4 -> 5).
-CHECKPOINT_SCHEMA_VERSION = 5
+# schema extension point). Step 5 bumped it 4 -> 5 (R5-11(f)).
+# Land ice bumps it 5 -> 6 (Q6 bump-by-one rule: land ice lands
+# second, so Step 5's 5 stands; the envelope version versions the
+# whole persisted shape, and a new domain's state + record = bump).
+# Old versions are refused on load by the existing version check below.
+CHECKPOINT_SCHEMA_VERSION = 6
 
 # The only world_mode values Step 2 recognises (tribunal
 # Q-2).  Anything else — including wrong case — is refused
@@ -129,6 +129,27 @@ def ocean_reference_record(ocean) -> Dict[str, Any]:
     Duck-typed: the argument only needs ``summary_record()``.
     """
     record = ocean.summary_record()
+    fields = {k: v for k, v in record.items() if k != "fingerprint"}
+    return {
+        "families": fields,
+        "fingerprint": record["fingerprint"],
+    }
+
+
+def land_ice_reference_record(land_ice) -> Optional[Dict[str, Any]]:
+    """Build the land-ice Q-5-pattern record.
+
+    Named summary/reference fields ONLY: the 7 filed fields
+    from ``LandIceWorld.summary_record()`` + fingerprint.
+    NEVER cell arrays. Returns None when no land ice is
+    attached -- never a fabricated reference. (Differs from
+    ``ocean_reference_record`` deliberately: F-LI-4 puts the
+    None case inside this wrapper.) Duck-typed: the argument
+    only needs ``summary_record()``.
+    """
+    if land_ice is None:
+        return None
+    record = land_ice.summary_record()
     fields = {k: v for k, v in record.items() if k != "fingerprint"}
     return {
         "families": fields,
