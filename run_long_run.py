@@ -202,6 +202,10 @@ THRESHOLD_FAMILIES = [
     ("bank_failure_resolution", "first bank failure/resolution"),
     ("corporate_dissolution", "first corporate dissolution"),
     ("fund_exhaustion", "first fund exhaustion (fund at $0 while beneficiaries still draw)"),
+    ("care_closure", "first care closure"),
+    ("hospital_turned_away", "first hospital turned-away"),
+    ("religion_merge_dissolution", "first religion merge or dissolution"),
+    ("landlord_sale", "first pop landlord sale"),
     ("academia_stage_change", "first academia stage change"),
     ("academia_top_stage", "academia reaches top stage (stage 4)"),
     ("settlement_formation", "first settlement formation"),
@@ -1069,15 +1073,29 @@ def check_thresholds(sample, day, thresholds, log, refs, world,
         record("fund_exhaustion",
                "first fund exhaustion (fund at $0 while beneficiaries still draw)",
                identity=f"fund={fund}")
-    # P2 wiring: care_closure, hospital_turned_away,
-    # religion_merge_dissolution, and landlord_sale thresholds
-    # are deleted. Their trigger conditions are unreachable in
-    # a run (see gaps log 2026-10-26 01:00/01:10/01:20/01:40
-    # PDT), so the rows only misled ThresholdLog readers. The
-    # underlying mechanisms are untouched; the sample keys
-    # (care_closed, hospital_turned_away, religion_merges,
-    # religion_dissolutions, landlord_sales) stay as monthly
-    # aggregates.
+    if sample.get("care_closed", 0) > 0:
+        ident = ""
+        mg = None
+        try:
+            mg = refs.get("MissingGapsWorld") if hasattr(refs, "get") else None
+        except Exception:
+            mg = None
+        if mg is None:
+            mg = _find_in_chain(world, "MissingGapsWorld")
+        try:
+            closed_towns = [t for t, h in mg.care_homes.items() if getattr(h, "closed", False)] if mg is not None else []
+            ident = ",".join(sorted(closed_towns))
+        except Exception:
+            pass
+        record("care_closure", "first care closure", identity=ident)
+    if sample.get("hospital_turned_away", 0.0) > 0:
+        record("hospital_turned_away", "first hospital turned-away")
+    if sample.get("religion_merges", 0.0) > 0 or sample.get("religion_dissolutions", 0.0) > 0:
+        record("religion_merge_dissolution", "first religion merge or dissolution",
+               identity=f"merges={sample.get('religion_merges', 0.0):.0f} "
+                        f"dissolutions={sample.get('religion_dissolutions', 0.0):.0f}")
+    if sample.get("landlord_sales", 0) > 0:
+        record("landlord_sale", "first pop landlord sale")
     stage = sample.get("academia_stage", 0.0)
     if stage != _f(initial_stage):
         record("academia_stage_change", "first academia stage change",

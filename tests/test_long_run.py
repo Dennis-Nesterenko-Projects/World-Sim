@@ -201,7 +201,7 @@ def test_threshold_first_crossing_recorded_once():
     assert thresholds["patent_expiry"]["day"] == 42  # first, not latest
 
 
-def test_fund_exhaustion_uses_negative_not_zero():
+def test_fund_exhaustion_uses_zero_with_recipients():
     thresholds = {}
     log = []
     from unittest.mock import MagicMock
@@ -217,11 +217,16 @@ def test_fund_exhaustion_uses_negative_not_zero():
     check_thresholds(sample, 1, thresholds, log, MagicMock(), MagicMock(),
                      set(), {}, 0.0)
     assert "fund_exhaustion" not in thresholds
-    neg = dict(sample, welfare_balance=-1.0)
-    check_thresholds(neg, 77, thresholds, log, MagicMock(), MagicMock(),
+    exhausted = dict(sample, welfare_balance=0.0, welfare_recipients=3)
+    check_thresholds(exhausted, 77, thresholds, log, MagicMock(), MagicMock(),
                      set(), {}, 0.0)
     assert thresholds["fund_exhaustion"]["day"] == 77
     assert thresholds["fund_exhaustion"]["identity"] == "fund=welfare"
+    silent = {}
+    neg = dict(sample, welfare_balance=-1.0)
+    check_thresholds(neg, 90, silent, log, MagicMock(), MagicMock(),
+                     set(), {}, 0.0)
+    assert "fund_exhaustion" not in silent
 
 
 def test_light_sample_keys_complete():
