@@ -373,12 +373,21 @@ def d20_harness_definition() -> dict:
     This is a specification, not a measurement. No 360-day
     timing run has been started on it in this phase, and no
     D20 ratio is claimed. ready_for_360_day is False for
-    two stated blockers, either of which alone blocks the
-    run: the separate S6-X1 fix has not landed, and no
-    Earth town set exists on 02b85de to name as the town
-    set. Valdris scaffolding towns are explicitly not the
-    target and are not named as the town set here.
+    one stated blocker: the A9 75-day probe has not run.
+    The Earth town set is published (vespera/earth_world.py,
+    tribunal rulings T1-T5, 2026-10-29): formation-rule
+    fixture towns, frozen before day 1. The separate S6-X1
+    fix has landed (85714ab, ancestor of HEAD). Valdris
+    scaffolding towns are explicitly not the target and are
+    not named as the town set here. Fixture towns are
+    generated, never real Earth towns.
     """
+    from vespera.earth_world import (
+        POPULATION_BASIS,
+        TOWN_SET_STATUS,
+        manifest as _earth_manifest,
+    )
+
     return {
         "world_mode": "earth",
         "seed": 20261024,
@@ -392,16 +401,9 @@ def d20_harness_definition() -> dict:
         "not_the_chain": "BorderCoreWorld at border_core.py:203, step at border_core.py:1900",
         "tier": DEFAULT_TIER,
         "capital": None,
-        "town_set": None,
-        "town_set_status": (
-            "UNSUPPLIED: no Earth towns exist on 02b85de; "
-            "population_refresh.py states there are no Earth towns to refresh. "
-            "A town set must be supplied and confirmed before any 360-day run."
-        ),
-        "population_basis": (
-            "population_refresh output; no Earth towns exist on 02b85de, "
-            "so no Earth population basis can be stated from code today."
-        ),
+        "town_set": _earth_manifest()["towns"],
+        "town_set_status": TOWN_SET_STATUS,
+        "population_basis": POPULATION_BASIS,
         "field_families": [label for label, _m, _b, _l, _a in _FAMILIES],
         "field_family_count": FAMILY_COUNT,
         "step_time_definition": "wall time of world.step() only",
@@ -430,8 +432,7 @@ def d20_harness_definition() -> dict:
         ),
         "ready_for_360_day": False,
         "blockers": [
-            "S6-X1 separate fix build has not landed (R7-8..R7-9 group decision)",
-            "Earth town set unsupplied: no Earth towns on 02b85de",
+            "A9 75-day probe not run; 360-day run follows only on a clean probe",
         ],
         "probe": "75-day probe validates the harness first; 360-day run follows only on a clean probe",
     }

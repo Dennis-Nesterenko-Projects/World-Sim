@@ -10,6 +10,7 @@ import json
 
 import pytest
 
+from vespera.earth_world import manifest as earth_manifest
 from vespera.persistence.checkpoint import (
     CHECKPOINT_SCHEMA_VERSION,
     CheckpointStore,
@@ -189,10 +190,10 @@ def test_fallback_order_and_d20_harness_not_ready():
     assert harness["step_time_definition"] == "wall time of world.step() only"
     assert "checkpoint writes" in harness["excluded_from_step_time"]
     assert harness["ready_for_360_day"] is False
-    assert harness["town_set"] is None
+    assert harness["town_set"] == earth_manifest()["towns"]
     assert harness["capital"] is None
-    assert any("S6-X1" in blocker for blocker in harness["blockers"])
-    assert any("town set" in blocker for blocker in harness["blockers"])
+    assert not any("S6-X1" in blocker for blocker in harness["blockers"])
+    assert any("probe" in blocker for blocker in harness["blockers"])
     # Valdris scaffolding towns are not the D20 target: they must
     # not appear as the harness town set or capital.
     assert harness["town_set"] != "Ironbridge"
