@@ -476,6 +476,19 @@ class EnvironmentWorld:
             self.starved_days_by_town[town] = row["starved"]
             self._starved_prev[town] = row["starved"]
             self._step_town(town, row)
+        # P2 wiring: publish today's scarcity cost multipliers
+        # onto the shared construction world, so live cost paths
+        # can consume them (companies _step_utilities reads the
+        # utility multiplier; the construction multiplier is
+        # published for the construction-cost path, which lives
+        # in construction.py and is not wired in this build).
+        # Consumers read yesterday's published values when the
+        # environment step has not run yet today; absent the
+        # publish the factor is 1.0 and costs are unchanged.
+        self.cw.env_utility_multiplier_by_town = {  # type: ignore[attr-defined]
+            town: te.utility_multiplier for town, te in self.env.items()}
+        self.cw.env_construction_multiplier_by_town = {  # type: ignore[attr-defined]
+            town: te.construction_multiplier for town, te in self.env.items()}
         # Step 4 (J1): ocean steps after ps.step() -- and after
         # the town loop, so OC-5 consumes the SAME day's
         # emission activity (both orderings are required: after

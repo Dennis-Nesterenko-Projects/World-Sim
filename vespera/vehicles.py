@@ -279,6 +279,7 @@ class PrivatePool:
     contributions_total: float = 0.0
     fuel_total: float = 0.0
     maint_total: float = 0.0
+    repair_total: float = 0.0
     purchase_total: float = 0.0
     sale_total: float = 0.0
 
@@ -584,6 +585,21 @@ class VehiclesWorld:
                     v.status = "operating"
                     v.condition = 0.85
                     self.repairs += 1
+                    # P2 wiring: a completed repair charges the
+                    # documented per-spec price from the owning
+                    # operator or private pool, so breakdowns are
+                    # no longer free and repair_total observes it.
+                    cost = repair_cost(v.spec)
+                    if v.owner_kind == "operator":
+                        op = getattr(self, "operators", {}).get(v.owner_id)
+                        if op is not None:
+                            op.cash -= cost
+                            op.repair_total += cost
+                    else:
+                        pool = getattr(self, "pools", {}).get(v.town)
+                        if pool is not None:
+                            pool.cash -= cost
+                            pool.repair_total += cost
 
     def _form_operators(self, places: List[str]) -> None:
         for town in places:
@@ -1354,7 +1370,7 @@ class VehiclesWorld:
         for pool in self.pools.values():
             expect = (pool.seed + pool.contributions_total + pool.sale_total
                       - pool.fuel_total - pool.maint_total
-                      - pool.purchase_total)
+                      - pool.repair_total - pool.purchase_total)
             if abs(pool.cash - expect) > 0.01:
                 gaps.append(f"pool {pool.pool_id} cash gap")
         if abs(self.fuel_fund - (FUEL_FUND_SEED + self.fuel_fund_in

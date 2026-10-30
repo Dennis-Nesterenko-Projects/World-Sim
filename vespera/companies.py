@@ -661,6 +661,8 @@ class CompaniesWorld:
         self._biz_rev_snapshot: Dict[str, float] = {}
         self._op_cash_snapshot: Dict[str, float] = {}
         self._lantern_cash_snapshot: Dict[str, float] = {}
+        self._insurer_cash_snapshot: Dict[str, float] = {}
+        self._insurer_wages_snapshot: Dict[str, float] = {}
         self._corp_merges_today: int = 0
         self._incorporations_today: int = 0
 
@@ -702,6 +704,17 @@ class CompaniesWorld:
                 cid: getattr(c, "cash", 0.0) for cid, c in companies.items()}
         else:
             self._lantern_cash_snapshot = {}
+        # Insurer companies live in the shared registry; their
+        # cash already moves in the insurance layer, so this
+        # snapshot exists only for the profit delta below.
+        self._insurer_cash_snapshot = {
+            c.entity_id: c.cash
+            for c in self.registry.companies.values()
+            if c.kind == "insurance"}
+        self._insurer_wages_snapshot = {
+            c.entity_id: c.wages_total
+            for c in self.registry.companies.values()
+            if c.kind == "insurance"}
 
     def _sync_companies_from_backbone(self) -> None:
         """Create a Company for every new operating enterprise.
@@ -1132,7 +1145,8 @@ class CompaniesWorld:
         the courts hook during the backbone step; they are NOT
         re-deducted here.  This method adds only the day's
         operating flows (margins, service revenue/wages, grid
-        cash deltas, lantern cash deltas) and the tax adjustments.
+        cash deltas, lantern cash deltas, insurer cash deltas)
+        and the tax adjustments.
         """
         cw = self.cw
         # Court payments recorded by the hook this day.
@@ -1271,6 +1285,30 @@ class CompaniesWorld:
                 delta = getattr(lco, "cash", 0.0) - self._lantern_cash_snapshot.get(str(cid), 0.0)
                 comp.cash += delta
                 comp.revenue_total += max(0.0, delta)
+        # Insurance companies (P2 wiring): cash delta is their
+        # operating flow (premiums - claims - wages). Unlike
+        # lantern cash, insurer cash ALREADY moves in the
+        # insurance layer, so the delta is NOT added to
+        # comp.cash again; it is taxed through _levy_taxes only,
+        # which records profit_total (read by the economy
+        # insurer_profit total) and deducts bracket tax plus
+        # personal withholding from comp.cash. Stated
+        # limitation: the delta also carries bank-loan moves and
+        # court payments for that insurer, which are not
+        # underwriting profit; Insurer totals are not reachable
+        # from this layer, so cash delta is the entry's
+        # sanctioned approximation. A company formed today has
+        # no snapshot entry, so its first-day delta is 0 and its
+        # seed capital is never counted as profit.
+        for comp in list(self.registry.companies.values()):
+            if comp.kind != "insurance" or comp.status == "closed":
+                continue
+            delta = comp.cash - self._insurer_cash_snapshot.get(
+                comp.entity_id, comp.cash)
+            wage_day = comp.wages_total - self._insurer_wages_snapshot.get(
+                comp.entity_id, comp.wages_total)
+            comp.workforce = comp.staff
+            self._levy_taxes(comp, delta, wage_day, 0.0)
 
         # Corporation cover BEFORE distress: a member with a
         # corporation that has cash is rescued by the corporation
@@ -1511,8 +1549,14 @@ class CompaniesWorld:
                 shortfall = max(0.0, demand - delivered)
                 # Privatised utilities charge a 20% private markup
                 # (see _step_privatisation); public utilities charge
-                # the spec price.
-                price = spec["price"] * util.price_multiplier
+                # the spec price. P2 wiring: water scarcity raises
+                # the price through the environment layer's
+                # published utility multiplier (1.0 when the
+                # environment step has not published one).
+                scarcity = getattr(
+                    self.cw, "env_utility_multiplier_by_town", {}).get(
+                        town, 1.0)
+                price = spec["price"] * util.price_multiplier * scarcity
                 revenue = delivered * price
                 # Wage backbone: operative blended wage for the
                 # utility's town (cash deduction, clearing wage).

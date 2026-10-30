@@ -201,13 +201,9 @@ THRESHOLD_FAMILIES = [
     ("county_promotion", "first county promotion"),
     ("bank_failure_resolution", "first bank failure/resolution"),
     ("corporate_dissolution", "first corporate dissolution"),
-    ("fund_exhaustion", "first fund exhaustion (balance < $0)"),
-    ("care_closure", "first care closure"),
-    ("hospital_turned_away", "first hospital turned-away"),
-    ("religion_merge_dissolution", "first religion merge or dissolution"),
-    ("landlord_sale", "first pop landlord sale"),
+    ("fund_exhaustion", "first fund exhaustion (fund at $0 while beneficiaries still draw)"),
     ("academia_stage_change", "first academia stage change"),
-    ("academia_stage_5", "academia reaches stage 5"),
+    ("academia_top_stage", "academia reaches top stage (stage 4)"),
     ("settlement_formation", "first settlement formation"),
     ("ecosystem_collapse", "first ecosystem collapse"),
 ]
@@ -974,16 +970,22 @@ def identity_at_year(world, refs, initial_trade_stock):
 
 
 def _fund_exhaustion(sample):
-    """(fund_name or None) for the first fund below $0 in
-    a fixed order.  Corrected definition: balance < $0,
-    NOT <= $0 -- an unformed fund reading exactly $0 is
-    not an exhaustion."""
-    for name, key in (("pension", "pension_balance"),
-                      ("unemployment", "unemployment_balance"),
-                      ("welfare", "welfare_balance"),
-                      ("income", "income_balance"),
-                      ("fire", "fire_funds")):
-        if sample.get(key, 1.0) < 0.0:
+    """(fund_name or None) for the first exhausted fund in
+    a fixed order.  P2 wiring: funds floor at $0, so a
+    negative balance can never occur in a run; the live
+    exhaustion signal is a fund at $0 while beneficiaries
+    still draw on it (e.g. the pension fund at $0 with
+    pensioners drawing).  An unformed fund reads $0 with
+    zero beneficiaries and is NOT an exhaustion, so the
+    recipients guard keeps the day-1 artefact guard intact.
+    """
+    for name, bal_key, rec_key in (
+            ("pension", "pension_balance", "pensioners"),
+            ("unemployment", "unemployment_balance", "unemployment_active"),
+            ("welfare", "welfare_balance", "welfare_recipients"),
+            ("income", "income_balance", "income_recipients"),
+            ("fire", "fire_funds", "fire_policies")):
+        if sample.get(bal_key, 1.0) <= 0.0 and sample.get(rec_key, 0.0) > 0:
             return name
     return None
 
@@ -1064,37 +1066,29 @@ def check_thresholds(sample, day, thresholds, log, refs, world,
         record("corporate_dissolution", "first corporate dissolution", identity=ident)
     fund = _fund_exhaustion(sample)
     if fund is not None:
-        record("fund_exhaustion", "first fund exhaustion (balance < $0)",
+        record("fund_exhaustion",
+               "first fund exhaustion (fund at $0 while beneficiaries still draw)",
                identity=f"fund={fund}")
-    if sample.get("care_closed", 0) > 0:
-        ident = ""
-        mg = None
-        try:
-            mg = refs.get("MissingGapsWorld") if hasattr(refs, "get") else None
-        except Exception:
-            mg = None
-        if mg is None:
-            mg = _find_in_chain(world, "MissingGapsWorld")
-        try:
-            closed_towns = [t for t, h in mg.care_homes.items() if getattr(h, "closed", False)] if mg is not None else []
-            ident = ",".join(sorted(closed_towns))
-        except Exception:
-            pass
-        record("care_closure", "first care closure", identity=ident)
-    if sample.get("hospital_turned_away", 0.0) > 0:
-        record("hospital_turned_away", "first hospital turned-away")
-    if sample.get("religion_merges", 0.0) > 0 or sample.get("religion_dissolutions", 0.0) > 0:
-        record("religion_merge_dissolution", "first religion merge or dissolution",
-               identity=f"merges={sample.get('religion_merges', 0.0):.0f} "
-                        f"dissolutions={sample.get('religion_dissolutions', 0.0):.0f}")
-    if sample.get("landlord_sales", 0) > 0:
-        record("landlord_sale", "first pop landlord sale")
+    # P2 wiring: care_closure, hospital_turned_away,
+    # religion_merge_dissolution, and landlord_sale thresholds
+    # are deleted. Their trigger conditions are unreachable in
+    # a run (see gaps log 2026-10-26 01:00/01:10/01:20/01:40
+    # PDT), so the rows only misled ThresholdLog readers. The
+    # underlying mechanisms are untouched; the sample keys
+    # (care_closed, hospital_turned_away, religion_merges,
+    # religion_dissolutions, landlord_sales) stay as monthly
+    # aggregates.
     stage = sample.get("academia_stage", 0.0)
     if stage != _f(initial_stage):
         record("academia_stage_change", "first academia stage change",
                identity=f"stage {initial_stage} -> {stage:.0f}")
-    if stage >= 5:
-        record("academia_stage_5", "academia reaches stage 5",
+    # P2 wiring: stage 5 is unreachable (construction and
+    # generation advance only to stage 4), so the old
+    # academia_stage_5 threshold is repointed at the real
+    # ceiling. A run that starts at stage 4 never "reaches"
+    # it, so the initial-stage guard keeps that case silent.
+    if stage >= 4 and _f(initial_stage) < 4:
+        record("academia_top_stage", "academia reaches top stage (stage 4)",
                identity=f"stage {stage:.0f}")
     return new
 

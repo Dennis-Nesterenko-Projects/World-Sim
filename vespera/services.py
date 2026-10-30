@@ -442,9 +442,19 @@ class ServicesWorld:
         # shortfall raises health-service demand today (untreated
         # sewage -> more clinic visits).  Absent the hook the
         # multiplier is 1.0 and demand is exactly the original.
+        # HOOK (food layer, P2 wiring): yesterday's hunger share
+        # raises health-service demand today, multiplicatively
+        # with the sewage multiplier. The food layer publishes
+        # cw.food_hunger_share_prev; absent the hook the factor
+        # is 1.0 and demand is exactly the original. Factor 0.20
+        # is food_chain.py HUNGER_HEALTH_FACTOR, kept as a
+        # literal here to avoid a services/food import cycle.
         if need.key == "health_services":
             mult = getattr(self, "health_demand_multiplier", {}).get(town, 1.0)
             d *= mult
+            hunger_share = getattr(
+                self.cw, "food_hunger_share_prev", {}).get(town, 0.0)
+            d *= 1.0 + 0.20 * hunger_share
         # HOOK (families/budgets layer): household income constrains
         # service demand.  The budgets layer sets
         # income_factor_by_town each day from spendable wealth per

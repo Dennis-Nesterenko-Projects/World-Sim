@@ -101,7 +101,6 @@ STORAGE_PER_PREMISE = 500.0  # O5, transport buffer precedent
 STORAGE_REFUSAL_SHARE = 0.90  # O5
 SETTLEMENT_STORAGE = 500.0  # a settlement granary premise
 FARM_BASE_YIELD = 2.0  # O4, calibration start (see Decisions.md)
-GRAIN_PRICE = 1.0  # RESOURCE_PRICES grain
 HUNGER_LABOUR_PER_PERSON = 0.10  # hungry persons x 0.10 lost
 HUNGER_HEALTH_FACTOR = 0.20  # outbreak multiplier per hunger share
 STARVED_DAYS_TO_CLOSE = 3  # mirror construction STARVED_DAYS_TO_CLOSE
