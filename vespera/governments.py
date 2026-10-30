@@ -164,6 +164,7 @@ from vespera.country_registry import VALDRIS_ENTRY, default_registry
 from vespera.unified_world import (
     CHARACTERS, GEOGRAPHY, TOWNS, VALDRIS_FACTIONS, UnifiedWorld,
 )
+from vespera.voting import VotingRecords
 from vespera.wage_service import published_blended_wage as _wage_for
 
 # ------------------------------------------------------------------ mapping
@@ -393,6 +394,18 @@ class Government:
     stagnated: bool = False
     stagnation_until: int = 0
     stagnation_count: int = 0
+    # Voting v1 records phase (design §0, gaps V10/V11): regime-kind
+    # property, selection-method field, appointer and parent pointer.
+    # Defaults are the formation holding status: a formation record
+    # silent on mechanism records "appointed", never democratic.
+    # Existing governments (including all of Valdris) stay
+    # "appointed" holding until affirmatively determined otherwise.
+    # Pre-vote checkpoints lack these attributes; readers must use
+    # getattr fallbacks defaulting to "appointed" / None.
+    regime_kind: str = "appointed"
+    selection_method: str = "appointed"
+    appointer_id: Optional[str] = None
+    parent_gov_id: Optional[str] = None
 
     def daily_capacity(self) -> float:
         """Staff-days of decisions per day (0 while stagnated)."""
@@ -569,6 +582,12 @@ class GovernmentsWorld:
         self.routed_permits: List[RoutedPermit] = []
         self.gov_events: List[GovEvent] = []
         self.policy_changes: List[Dict] = []
+        # Voting v1 records phase (design §12): pure-records state
+        # owned by GovernmentsWorld, exactly as bargaining state
+        # already lives here. Records only: no step() hook, no
+        # counting, no certification, no seating, no policy movement.
+        # Policy still moves by faction influence only.
+        self.voting = VotingRecords()
         # RED-TEAM AUDIT 2, F1: env-trigger skips, one per skipped
         # move, each {day, gov, policy, package_id, would_be,
         # current}. Read by the vault note; never a policy change
