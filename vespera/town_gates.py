@@ -35,7 +35,9 @@ from vespera.earth_grid import (
     attach_town,
     cell_center,
     cell_for_town,
+    cell_lat_lon,
     grid_distance_km,
+    neighbours,
 )
 
 # -- filed / analog-cited thresholds -------------------------------------
@@ -84,6 +86,26 @@ REF_FAULT_STRESS = "fault:stress"
 REF_SURGE_HEIGHT = "surge:height"
 REF_INDUSTRY_RELIEF = "industry:steep-relief"
 
+# Programme 4 follow-up refusals (new, additive: no existing
+# refusal name or threshold changes meaning).
+REF_FAULT_PROXIMITY = "fault:proximity"
+REF_FLOOD_TIDE = "flood:tide"
+REF_MINE_GRADE = "mine:below-grade"
+
+# Mine grade floor mirrors the FILED floor in planet_stocks.py:151
+# (GRADE_FLOOR = 0.10; below it mine_output is 0). Read here as a
+# value, never re-derived: the gate reads ps.grade() when the
+# attached stocks offer it, else the seam remaining/initial ratio.
+GRADE_FLOOR = 0.10
+
+# Facility kinds with a cell record (S6-C15, S6-C16, S6-C32).
+FACILITY_KINDS = ("school", "police_station", "clinic", "hospital")
+
+# Variance/appeal actions a blocked formation may request (S6-C6).
+# Requests are records only: the live permit effect belongs to
+# construction.py and is deferred, never invented here.
+VARIANCE_ACTIONS = ("mitigate", "retrofit", "variance", "appeal")
+
 # Gate kinds, in check order: hazards first, then climate,
 # water, then the kind-specific gate. First blocking gate wins,
 # so the reported refusal is deterministic.
@@ -128,6 +150,24 @@ class FormationGates:
         self._prev: Dict[str, Dict[str, Any]] = {}
         self._current: Dict[str, Dict[str, Any]] = {}
         self._placed: List[str] = []
+        # Programme 4 follow-up state. All additive: nothing here
+        # feeds check()/place_town()/file_route_rows(), so existing
+        # gate behaviour is unchanged.
+        self._last_day: Optional[int] = None
+        self._temp_history: Dict[str, List[float]] = {}
+        self._rain_history: Dict[str, List[float]] = {}
+        self._sea_history: List[float] = []
+        self._steward: Dict[str, Dict[str, Any]] = {}
+        self._failed_sites: Dict[str, List[Dict[str, Any]]] = {}
+        self._failed_cells: Dict[int, List[Dict[str, Any]]] = {}
+        self._facilities: Dict[str, Dict[str, Any]] = {}
+        self._sacred_cells: Dict[int, Dict[str, Any]] = {}
+        self._informal: Dict[str, Dict[str, Any]] = {}
+        self._liabilities: Dict[str, List[Dict[str, Any]]] = {}
+        self._notices: Dict[str, List[Dict[str, Any]]] = {}
+        self._variances: Dict[str, List[Dict[str, Any]]] = {}
+        self._commutes: Dict[str, Dict[str, Any]] = {}
+        self._water_fallbacks: Dict[str, List[Dict[str, Any]]] = {}
 
     # -- placement (R6-1, R6-2) ---------------------------------------
 
@@ -243,6 +283,26 @@ class FormationGates:
         """
         self._prev = self._current
         self._current = self._capture(day)
+        # Programme 4 histories (S6-C9, S6-C12): D-1 temperature,
+        # rainfall, and sea level accumulate per begin_day call.
+        # Histories never alter _prev/_current gate reads.
+        self._last_day = day
+        for _name, _entry in self._current.items():
+            _temp = _entry.get("temp")
+            if _temp is not None:
+                self._temp_history.setdefault(_name, []).append(float(_temp))
+            if self.ps is not None:
+                _rain = getattr(self.ps, "rainfall", None)
+                if _rain is not None:
+                    try:
+                        self._rain_history.setdefault(_name, []).append(
+                            float(_rain[_entry["cell"]]))
+                    except Exception:
+                        pass
+        if self.ocean is not None:
+            _sea = getattr(self.ocean, "sea_level_m", None)
+            if _sea is not None:
+                self._sea_history.append(float(_sea))
 
     def _capture(self, day: int) -> Dict[str, Dict[str, Any]]:
         snap: Dict[str, Dict[str, Any]] = {}
@@ -278,6 +338,25 @@ class FormationGates:
                 entry["surge"] = (self.disasters.surge_prev.get(cell, 0.0)
                                   if hasattr(self.disasters, "surge_prev")
                                   else 0.0)
+            # Programme 4 (S6-C11): max neighbour-cell fault stress,
+            # None when fault or stress data is absent. Additive
+            # key only; check("fault") still reads own-cell stress.
+            if self.ps is not None and self.disasters is not None:
+                try:
+                    _fids = getattr(self.ps, "fault_id", None)
+                    _stress = getattr(self.disasters, "stress", None)
+                    _zone = None
+                    if _fids is not None and _stress is not None:
+                        for _nb in neighbours(cell):
+                            _fid = _fids[_nb]
+                            if _fid is not None and _fid >= 0:
+                                _val = _stress.get(_fid)
+                                if _val is not None and (_zone is None
+                                                         or _val > _zone):
+                                    _zone = _val
+                    entry["fault_zone"] = _zone
+                except Exception:
+                    entry["fault_zone"] = None
             snap[name] = entry
         return snap
 
@@ -365,6 +444,655 @@ class FormationGates:
             if refusal is not None:
                 return refusal
         return None
+
+    # -- Programme 4 follow-ups (additive; existing gate
+    # behaviour above is untouched) -----------------------------
+
+    def check_all(self, kinds, town_name: str,
+                  resource: Optional[str] = None) -> List[str]:
+        """Every blocking refusal across kinds, in order (S6-C2).
+
+        check_many reports the first block only; this returns the
+        full block set so multi-cause sites stop looking
+        single-cause. Empty list means no gate blocks.
+        """
+        out = []
+        for kind in kinds:
+            refusal = self.check(kind, town_name, resource)
+            if refusal is not None:
+                out.append(refusal)
+        return out
+
+    def check_and_record(self, kind: str, town_name: str,
+                         resource: Optional[str] = None,
+                         day: Optional[int] = None) -> Optional[str]:
+        """check() plus steward and failed-site recording.
+
+        Appends one steward entry per call and, on a block, one
+        failed-site entry (S6-C34, S6-C29). Returns the refusal
+        or None, exactly as check() would.
+        """
+        refusal = self.check(kind, town_name, resource)
+        when = day if day is not None else self._last_day
+        rec = self._steward.setdefault(
+            town_name, {"town": town_name, "checks": [], "rechecks": []})
+        rec["checks"].append({"day": when, "kind": kind,
+                              "resource": resource, "refusal": refusal})
+        if refusal is not None:
+            self.record_refusal(town_name, refusal, day=when)
+        return refusal
+
+    def steward_record(self, town_name: str) -> Dict[str, Any]:
+        """Per-town steward gate-status record (S6-C34), copied."""
+        rec = self._steward.get(town_name)
+        if rec is None:
+            return {"town": town_name, "checks": [], "rechecks": []}
+        return {"town": town_name, "checks": list(rec["checks"]),
+                "rechecks": list(rec["rechecks"])}
+
+    def record_refusal(self, town_name: str, refusal: str,
+                       day: Optional[int] = None) -> Dict[str, Any]:
+        """Record one failed site for town and cell (S6-C29).
+
+        Later siting reads this history: score_cell penalises
+        failed cells, and succession reads it (S6-C28).
+        """
+        when = day if day is not None else self._last_day
+        cell = _cell_of(town_name, self.towns, self.ps, self.grid)
+        entry = {"town": town_name, "cell": cell, "refusal": refusal,
+                 "day": when}
+        self._failed_sites.setdefault(town_name, []).append(entry)
+        if cell is not None:
+            self._failed_cells.setdefault(cell, []).append(entry)
+        return dict(entry)
+
+    def failed_history(self, town_name: str) -> List[Dict[str, Any]]:
+        """Failed-site history for one town, copied (S6-C29)."""
+        return [dict(e) for e in self._failed_sites.get(town_name, [])]
+
+    def failed_cells(self) -> Dict[int, List[Dict[str, Any]]]:
+        """Failed-site history keyed by cell, copied (S6-C29)."""
+        return {c: [dict(e) for e in v]
+                for c, v in self._failed_cells.items()}
+
+    def cell_failure_count(self, cell: int) -> int:
+        """Number of recorded failures on one cell (S6-C29)."""
+        return len(self._failed_cells.get(cell, []))
+
+    def temp_history(self, town_name: str) -> List[float]:
+        """Recorded D-1 temperatures for one town (S6-C9)."""
+        return list(self._temp_history.get(town_name, []))
+
+    def rain_history(self, town_name: str) -> List[float]:
+        """Recorded D-1 rainfall values for one town (S6-C9).
+
+        Rainfall is captured as a gate input here; no rainfall
+        block threshold is set by this build (that needs a
+        tribunal-set threshold, deferred).
+        """
+        return list(self._rain_history.get(town_name, []))
+
+    def sea_level_history(self) -> List[float]:
+        """Recorded sea levels per begin_day call (S6-C12)."""
+        return list(self._sea_history)
+
+    def climate_cycle_summary(self, town_name: str) -> Dict[str, Any]:
+        """Cycle summary over recorded D-1 temperatures (S6-C9)."""
+        hist = self._temp_history.get(town_name, [])
+        if not hist:
+            return {"town": town_name, "n": 0, "mean": None,
+                    "min": None, "max": None, "outside_share": None}
+        outside = sum(1 for t in hist
+                      if t < CLIMATE_MIN_C or t > CLIMATE_MAX_C)
+        return {"town": town_name, "n": len(hist),
+                "mean": sum(hist) / len(hist), "min": min(hist),
+                "max": max(hist), "outside_share": outside / len(hist)}
+
+    def climate_cycle_verdict(self, town_name: str) -> Optional[str]:
+        """Cycle climate verdict (S6-C9): block when the MEAN of
+        recorded D-1 temperatures falls outside the existing
+        climate band. Reuses CLIMATE_MIN_C/CLIMATE_MAX_C; no new
+        threshold. None with no history (pass on absent data,
+        like every other gate).
+        """
+        summary = self.climate_cycle_summary(town_name)
+        mean = summary["mean"]
+        if mean is None:
+            return None
+        if mean < CLIMATE_MIN_C or mean > CLIMATE_MAX_C:
+            return REF_CLIMATE_TEMPERATURE
+        return None
+
+    def mine_grade(self, town_name: str, resource: str) -> Optional[float]:
+        """Seam grade for one town's cell (S6-C10).
+
+        Uses ps.grade() when the attached stocks offer it, else
+        the seam remaining/initial ratio. None when the town is
+        unattached or grade data is absent.
+        """
+        cell = _cell_of(town_name, self.towns, self.ps, self.grid)
+        if cell is None or self.ps is None:
+            return None
+        grade_fn = getattr(self.ps, "grade", None)
+        if callable(grade_fn):
+            try:
+                return float(grade_fn(cell, resource))
+            except Exception:
+                return None
+        try:
+            stock = self.ps.seam_stock[resource][cell]
+            initial = self.ps.seam_initial[resource][cell]
+            if initial <= 0.0:
+                return 0.0
+            return float(stock) / float(initial)
+        except Exception:
+            return None
+
+    def check_mine_grade(self, town_name: str,
+                         resource: str) -> Optional[str]:
+        """Below-grade mine block (S6-C10): grade under the filed
+        GRADE_FLOOR blocks. Existing check("mine") is unchanged
+        and still passes any positive seam; this is the grade
+        leg the old gate lacked.
+        """
+        grade = self.mine_grade(town_name, resource)
+        if grade is not None and grade < GRADE_FLOOR:
+            return REF_MINE_GRADE
+        return None
+
+    def check_fault_zone(self, town_name: str) -> Optional[str]:
+        """Neighbour-cell fault block (S6-C11): any neighbour cell
+        at or above STRESS_THRESHOLD blocks with fault:proximity.
+        Own-cell stress still goes through check("fault").
+        """
+        cell = _cell_of(town_name, self.towns, self.ps, self.grid)
+        if cell is None:
+            return None
+        prev = self._prev.get(town_name)
+        if prev is None:
+            return None
+        zone = prev.get("fault_zone")
+        if zone is not None and zone >= STRESS_THRESHOLD:
+            return REF_FAULT_PROXIMITY
+        return None
+
+    def flood_inputs(self, town_name: str) -> Dict[str, Any]:
+        """Flood-gate inputs beyond still-water sea level (S6-C12).
+
+        Tide comes from ocean.tide_range when the attached ocean
+        offers it; trend is the recorded sea-level slope per day;
+        rainfall is the last recorded D-1 rainfall. Missing inputs
+        read None and never invent a block. Intrusion, erosion,
+        and harbour legs have no gate-readable field in the
+        attached worlds and stay deferred (see report).
+        """
+        cell = _cell_of(town_name, self.towns, self.ps, self.grid)
+        if cell is None:
+            return {}
+        prev = self._prev.get(town_name, {})
+        exposure = prev.get("exposure")
+        tide = None
+        if self.ocean is not None:
+            tide_fn = getattr(self.ocean, "tide_range", None)
+            if callable(tide_fn):
+                try:
+                    tide = float(tide_fn(cell, self._last_day))
+                except Exception:
+                    tide = None
+        tide_adjusted = None
+        if exposure is not None and tide is not None:
+            tide_adjusted = exposure - tide
+        trend = None
+        if len(self._sea_history) >= 2:
+            trend = ((self._sea_history[-1] - self._sea_history[0])
+                     / max(1, len(self._sea_history) - 1))
+        rain = self._rain_history.get(town_name, [])
+        return {"exposure": exposure, "tide": tide,
+                "tide_adjusted_exposure": tide_adjusted,
+                "sea_level_trend_per_day": trend,
+                "rainfall_last": rain[-1] if rain else None}
+
+    def check_flood_tide(self, town_name: str) -> Optional[str]:
+        """Tide-adjusted flood block (S6-C12): tide-adjusted
+        exposure at or below the existing FLOOD_FREEBOARD_M
+        blocks. Reuses the existing freeboard threshold; no new
+        threshold. Other flood legs stay input-only.
+        """
+        adjusted = self.flood_inputs(town_name).get(
+            "tide_adjusted_exposure")
+        if adjusted is not None and adjusted <= FLOOD_FREEBOARD_M:
+            return REF_FLOOD_TIDE
+        return None
+
+    def recheck_occupied(self, town_name: str) -> List[str]:
+        """Occupied-town recheck (S6-C8): rerun the site gate
+        order against the latest D-1 snapshot and flag the
+        outcome on the steward record. Evacuation, hardening,
+        abandonment, and insurance actions belong to other
+        modules and stay deferred; the flag itself lands here.
+        """
+        refusals = self.check_all(GATE_ORDER_SITE, town_name)
+        rec = self._steward.setdefault(
+            town_name, {"town": town_name, "checks": [], "rechecks": []})
+        rec["rechecks"].append({"day": self._last_day,
+                                "refusals": list(refusals)})
+        return refusals
+
+    def score_cell(self, cell: int, child_share: Optional[float] = None,
+                   frontier: bool = False,
+                   zone: Optional[str] = None) -> float:
+        """Site-quality score for one cell (S6-C4, S6-C35, S6-C27,
+        S6-C23, S6-C29, S6-C14). Unit weights, documented here:
+        +1 each for soil, aquifer, and any positive seam present;
+        plus the attached rainfall_factor (its own 0.2-1.2 scale);
+        -1 for floodplain; -1 for industry-relief terrain; -2 per
+        recorded failure on the cell; -1 when a placed town sits
+        in an adjacent cell (spacing); +child_share on safe
+        ground only (floodplain-free and below relief limit);
+        +1 for frontier cells (garrison-anchoring preference);
+        -2 for "restricted" zones; -2 for taboo sacred cells.
+        Missing inputs contribute 0, never a penalty by default.
+        """
+        score = 0.0
+        ps = self.ps
+        safe = True
+        if ps is not None:
+            try:
+                if (ps.soil_stock[cell] or 0.0) > 0.0:
+                    score += 1.0
+                if (ps.aquifer_stock[cell] or 0.0) > 0.0:
+                    score += 1.0
+                seam = ps.seam_stock or {}
+                if any((vals[cell] or 0.0) > 0.0
+                       for vals in seam.values()):
+                    score += 1.0
+                if hasattr(ps, "rainfall_factor"):
+                    score += float(ps.rainfall_factor(cell))
+                if (ps.floodplain[cell] or 0) == 1:
+                    score -= 1.0
+                    safe = False
+                grad = ps._gradient[cell] if hasattr(ps, "_gradient") else None
+                if grad is not None and grad >= INDUSTRY_MAX_RELIEF_M:
+                    score -= 1.0
+                    safe = False
+            except Exception:
+                pass
+        failures = self._failed_cells.get(cell)
+        if failures:
+            score -= 2.0 * len(failures)
+        if ps is not None:
+            try:
+                placed = set((ps.town_cells or {}).values())
+                ci = cell_lat_lon(cell)
+                for other in placed:
+                    oi = cell_lat_lon(other)
+                    if max(abs(ci[0] - oi[0]),
+                           abs(ci[1] - oi[1])) <= 1:
+                        score -= 1.0
+                        break
+            except Exception:
+                pass
+        if child_share is not None and safe:
+            score += float(child_share)
+        if frontier:
+            score += 1.0
+        if zone == "restricted":
+            score -= 2.0
+        if self._sacred_cells.get(cell, {}).get("taboo"):
+            score -= 2.0
+        return score
+
+    def place_town_scored(self, town_name: str,
+                          child_share: Optional[float] = None,
+                          frontier_cells=None,
+                          zones: Optional[Dict[int, str]] = None):
+        """Scored placement (S6-C4): place one town on the
+        highest-scoring free land cell, ties to the lowest cell
+        id (deterministic). place_town() rng placement is
+        unchanged; this is the quality-aware path the old
+        placement lacked. frontier_cells is a set of frontier
+        cell ids; zones maps cell id to a zone label.
+        Raises ValueError with no grid, no planet stocks, an
+        unknown town, or no unoccupied land cell left.
+        """
+        if self.grid is None:
+            raise ValueError("scored placement needs a grid")
+        if self.ps is None:
+            raise ValueError("scored placement needs planet stocks")
+        town = self.towns.get(town_name)
+        if town is None:
+            raise ValueError(f"unknown town: {town_name!r}")
+        existing = _cell_of(town_name, self.towns, self.ps, self.grid)
+        if existing is not None:
+            lat = float(getattr(town, "lat"))
+            lon = float(getattr(town, "lon"))
+            return attach_town(town_name, lat, lon, "rule")
+        occupied = set(self.ps.town_cells.values())
+        frontier_cells = set(frontier_cells or ())
+        zones = zones or {}
+        free = [c for c in range(NCELLS)
+                if self.grid.mask[c] == 1 and c not in occupied]
+        if not free:
+            raise ValueError("no unoccupied land cell left")
+        best = max(free, key=lambda c: (
+            self.score_cell(c, child_share=child_share,
+                            frontier=c in frontier_cells,
+                            zone=zones.get(c)),
+            -c))
+        lat, lon = cell_center(best)
+        town.lat = lat
+        town.lon = lon
+        self.ps.town_cells[town_name] = best
+        if town_name not in self._placed:
+            self._placed.append(town_name)
+        return attach_town(town_name, lat, lon, "rule")
+
+    @staticmethod
+    def _bresenham_cells(cell_a: int, cell_b: int) -> List[int]:
+        """Cell ids along the index line between two cells."""
+        lat_a, lon_a = cell_lat_lon(cell_a)
+        lat_b, lon_b = cell_lat_lon(cell_b)
+        dlat, dlon = lat_b - lat_a, lon_b - lon_a
+        steps = max(abs(dlat), abs(dlon))
+        if steps == 0:
+            return [cell_a]
+        out = []
+        for i in range(steps + 1):
+            lat = lat_a + round(dlat * i / steps)
+            lon = (lon_a + round(dlon * i / steps)) % 360
+            out.append(lat * 360 + lon)
+        return out
+
+    def terrain_route_km(self, cell_a: int, cell_b: int) -> float:
+        """Terrain-aware route kilometres (S6-C5): great-circle
+        segments along the cell line, each scaled by
+        1 + grade, where grade is elevation change over
+        horizontal segment metres (dimensionless, no invented
+        constant). Falls back to plain great-circle when
+        elevation data is absent. Never overrides registry
+        rows; see file_route_rows_adjusted.
+        """
+        if cell_a == cell_b:
+            return 0.0
+        path = self._bresenham_cells(cell_a, cell_b)
+        elev = None
+        if self.ps is not None:
+            elev = getattr(self.ps, "_grid_elevation", None)
+        total = 0.0
+        for first, second in zip(path, path[1:]):
+            seg = grid_distance_km(first, second)
+            if elev is not None:
+                try:
+                    e0, e1 = elev[first], elev[second]
+                    if e0 is not None and e1 is not None and seg > 0.0:
+                        seg *= 1.0 + abs(e1 - e0) / (seg * 1000.0)
+                except Exception:
+                    pass
+            total += seg
+        return total
+
+    def file_route_rows_adjusted(self, registry) -> List[Tuple[str, str, float]]:
+        """File terrain-adjusted route rows (S6-C5).
+
+        Mirrors file_route_rows, but files terrain_route_km
+        instead of centre-to-centre great-circle km. A row is
+        filed ONLY when the pair has no registry row in either
+        order; live rows are never overridden. Returns the filed
+        (a, b, km) rows in sorted-pair order.
+        Raises ValueError with no grid.
+        """
+        if self.grid is None:
+            raise ValueError("route filing needs a grid")
+        placed = sorted(
+            name for name in self.towns
+            if _cell_of(name, self.towns, self.ps, self.grid) is not None)
+        filed = []
+        for i, a in enumerate(placed):
+            for b in placed[i + 1:]:
+                if (a, b) in registry.routes or (b, a) in registry.routes:
+                    continue
+                cell_a = _cell_of(a, self.towns, self.ps, self.grid)
+                cell_b = _cell_of(b, self.towns, self.ps, self.grid)
+                km = self.terrain_route_km(cell_a, cell_b)
+                registry.routes[(a, b)] = RouteLeg(
+                    a, b, km,
+                    registry.town_country.get(a, ""),
+                    registry.town_country.get(b, ""))
+                filed.append((a, b, km))
+        return filed
+
+    def request_variance(self, town_name: str, refusal: str,
+                         action: str) -> Dict[str, Any]:
+        """Variance/mitigation/appeal request record (S6-C6).
+
+        Status stays "pending": the live permit effect belongs
+        to construction.py and is deferred, never invented here.
+        """
+        if action not in VARIANCE_ACTIONS:
+            raise ValueError(f"unknown variance action: {action!r}")
+        entry = {"town": town_name, "refusal": refusal, "action": action,
+                 "status": "pending", "day": self._last_day}
+        self._variances.setdefault(town_name, []).append(entry)
+        return dict(entry)
+
+    def variance_requests(self, town_name: str) -> List[Dict[str, Any]]:
+        """Variance/mitigation/appeal requests for one town (S6-C6)."""
+        return [dict(e) for e in self._variances.get(town_name, [])]
+
+    @staticmethod
+    def apply_lateral_drawdown(values, cell: int, amount: float):
+        """Equal-share lateral drawdown (S6-C41, computation only).
+
+        Pumping one cell lowers its 8 neighbours: the pumped
+        amount splits equally across the cell plus its in-range
+        neighbours, so mass is conserved and no coefficient is
+        invented. Returns a new list; the input is untouched.
+        Live draw_aquifer wiring stays in planet_stocks.py.
+        """
+        out = list(values)
+        nbs = [nb for nb in neighbours(cell) if 0 <= nb < len(out)]
+        share = float(amount) / (1 + len(nbs))
+        if 0 <= cell < len(out):
+            out[cell] -= share
+        for nb in nbs:
+            out[nb] -= share
+        return out
+
+    def site_facility(self, kind: str, town_name: str,
+                      cell: int) -> Dict[str, Any]:
+        """Facility cell record (S6-C15 school, S6-C16 police
+        station, S6-C32 clinic/hospital). The record and the
+        distance helpers land here; education, security, and
+        health module wiring stays deferred.
+        """
+        if kind not in FACILITY_KINDS:
+            raise ValueError(f"unknown facility kind: {kind!r}")
+        entry = {"kind": kind, "town": town_name, "cell": cell,
+                 "day": self._last_day}
+        self._facilities[f"{kind}:{town_name}"] = entry
+        return dict(entry)
+
+    def facility_record(self, kind: str, town_name: str) -> Optional[Dict[str, Any]]:
+        """Facility cell record for one kind and town, copied."""
+        entry = self._facilities.get(f"{kind}:{town_name}")
+        return dict(entry) if entry is not None else None
+
+    def facility_cell(self, kind: str, town_name: str) -> Optional[int]:
+        """Cell of one facility record, else None."""
+        entry = self._facilities.get(f"{kind}:{town_name}")
+        return entry["cell"] if entry is not None else None
+
+    @staticmethod
+    def response_distance_km(cell_a: int, cell_b: int) -> float:
+        """Station-to-site distance in km (S6-C16)."""
+        return grid_distance_km(cell_a, cell_b)
+
+    @staticmethod
+    def care_distance_km(cell_a: int, cell_b: int) -> float:
+        """Facility-to-patient distance in km (S6-C32)."""
+        return grid_distance_km(cell_a, cell_b)
+
+    def commute_km(self, town_name: str, job_cells) -> Optional[float]:
+        """Nearest-job commute distance in km (S6-C33).
+
+        job_cells is caller-supplied: live job locations belong
+        to other modules and stay deferred. None when the town
+        is unattached or no job cell is given.
+        """
+        cell = _cell_of(town_name, self.towns, self.ps, self.grid)
+        if cell is None or not job_cells:
+            return None
+        return min(grid_distance_km(cell, job) for job in job_cells)
+
+    def commute_record(self, town_name: str,
+                       job_cells) -> Dict[str, Any]:
+        """Commute record for one town (S6-C33), copied on read."""
+        entry = {"town": town_name, "job_cells": list(job_cells),
+                 "km": self.commute_km(town_name, job_cells),
+                 "day": self._last_day}
+        self._commutes[town_name] = entry
+        return dict(entry)
+
+    def citizen_notice(self, town_name: str, refusal: str,
+                       message: str = "") -> Dict[str, Any]:
+        """Citizen siting notice record (S6-C31). Live notice
+        delivery, protest, and relocation paths belong to other
+        modules and stay deferred.
+        """
+        entry = {"town": town_name, "refusal": refusal,
+                 "message": message, "day": self._last_day}
+        self._notices.setdefault(town_name, []).append(entry)
+        return dict(entry)
+
+    def notices(self, town_name: str) -> List[Dict[str, Any]]:
+        """Citizen siting notices for one town (S6-C31)."""
+        return [dict(e) for e in self._notices.get(town_name, [])]
+
+    def household_water_fallback(self, town_name: str,
+                                 source: str) -> Dict[str, Any]:
+        """Household water fallback record (S6-C31)."""
+        entry = {"town": town_name, "source": source,
+                 "day": self._last_day}
+        self._water_fallbacks.setdefault(town_name, []).append(entry)
+        return dict(entry)
+
+    def water_fallbacks(self, town_name: str) -> List[Dict[str, Any]]:
+        """Household water fallback records for one town (S6-C31)."""
+        return [dict(e) for e in self._water_fallbacks.get(town_name, [])]
+
+    def consecrate_cell(self, cell: int, name: Optional[str] = None,
+                        taboo: bool = False) -> Dict[str, Any]:
+        """Sacred-site cell record (S6-C14). Taboo cells cost
+        -2 in score_cell, so consecration has a siting effect
+        here; faith-module wiring stays deferred.
+        """
+        entry = {"cell": cell, "name": name, "taboo": bool(taboo),
+                 "day": self._last_day}
+        self._sacred_cells[cell] = entry
+        return dict(entry)
+
+    def sacred_cell(self, cell: int) -> Optional[Dict[str, Any]]:
+        """Sacred-site record for one cell, copied, else None."""
+        entry = self._sacred_cells.get(cell)
+        return dict(entry) if entry is not None else None
+
+    def sacred_cells(self) -> Dict[int, Dict[str, Any]]:
+        """All sacred-site cell records, copied (S6-C14)."""
+        return {c: dict(e) for c, e in self._sacred_cells.items()}
+
+    def taboo_cells(self) -> List[int]:
+        """Cells marked taboo (S6-C14)."""
+        return [c for c, e in self._sacred_cells.items() if e["taboo"]]
+
+    def refuse_with_fallback(self, town_name: str, population: float,
+                             cell: Optional[int] = None) -> Dict[str, Any]:
+        """Informal-settlement record for refused ground (S6-C20).
+
+        Call when a formation refusal leaves a population without
+        formal ground: the population gains an informal, camp, or
+        nomadic record instead of vanishing. Population-system
+        effects belong to other modules and stay deferred.
+        """
+        at = cell if cell is not None else _cell_of(
+            town_name, self.towns, self.ps, self.grid)
+        entry = {"town": town_name, "population": float(population),
+                 "cell": at, "kind": "informal_settlement",
+                 "day": self._last_day}
+        self._informal[town_name] = entry
+        return dict(entry)
+
+    def informal_settlements(self) -> Dict[str, Dict[str, Any]]:
+        """All informal-settlement records, copied (S6-C20)."""
+        return {t: dict(e) for t, e in self._informal.items()}
+
+    def inherit_refusal_memory(self, heir_name: str,
+                               parent_name: str) -> List[Dict[str, Any]]:
+        """Copy a parent town's refusal history to an heir (S6-C28)."""
+        inherited = [dict(e)
+                     for e in self._failed_sites.get(parent_name, [])]
+        self._failed_sites.setdefault(heir_name, []).extend(inherited)
+        return inherited
+
+    def succession_escape(self, heir_name: str) -> Dict[str, Any]:
+        """Succession escape verdict for one heir town (S6-C28).
+
+        Escape is available when the heir is unattached, or when
+        its cell carries no failure history and no site gate
+        currently blocks it. Returns the verdict with its inputs.
+        """
+        cell = _cell_of(heir_name, self.towns, self.ps, self.grid)
+        if cell is None:
+            return {"heir": heir_name, "cell": None, "blocked": [],
+                    "failed_history": False, "escape": True}
+        blocked = self.check_all(GATE_ORDER_SITE, heir_name)
+        failed = bool(self._failed_cells.get(cell))
+        return {"heir": heir_name, "cell": cell, "blocked": blocked,
+                "failed_history": failed,
+                "escape": (not blocked) and (not failed)}
+
+    def record_liability(self, town_name: str, risk: str,
+                         claim: Optional[str] = None) -> Dict[str, Any]:
+        """Siting liability record for one town (S6-C24). Payment
+        and compensation mechanics belong to legal/finance modules
+        and stay deferred; the record lands here.
+        """
+        entry = {"town": town_name, "risk": risk, "claim": claim,
+                 "status": "recorded", "day": self._last_day}
+        self._liabilities.setdefault(town_name, []).append(entry)
+        return dict(entry)
+
+    def liabilities(self, town_name: str) -> List[Dict[str, Any]]:
+        """Siting liability records for one town (S6-C24)."""
+        return [dict(e) for e in self._liabilities.get(town_name, [])]
+
+    def gate_risk_screen(self, town_name: str) -> Dict[str, Any]:
+        """Gate-risk mortgage screen (S6-C18, computation only).
+
+        risk_factor is blocked site kinds over all site kinds;
+        suggested_haircut equals risk_factor (proportional v1,
+        not a price). Housing-module pricing wiring stays
+        deferred.
+        """
+        refusals = self.check_all(GATE_ORDER_SITE, town_name)
+        kinds = len(GATE_ORDER_SITE)
+        risk = len(refusals) / kinds if kinds else 0.0
+        return {"town": town_name, "refusals": refusals,
+                "risk_factor": risk, "suggested_haircut": risk}
+
+    def spillover_demand(self, blocked_town: str,
+                         neighbour_towns) -> Dict[str, float]:
+        """Gate-driven spillover demand shares (S6-C19).
+
+        One unit of refused demand splits equally across the
+        given neighbours (equal-share v1, no invented
+        coefficient). Empty dict with no neighbours. Live demand
+        wiring belongs to construction.py and stays deferred.
+        """
+        neighbours_list = list(neighbour_towns or [])
+        if not neighbours_list:
+            return {}
+        share = 1.0 / len(neighbours_list)
+        return {name: share for name in neighbours_list}
 
     # -- route kilometres (R6-13) -----------------------------------------
 
