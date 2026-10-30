@@ -448,6 +448,9 @@ class WarLayer:
         self.recent_routs: List[dict] = []
         self._fought_today: Set[str] = set()
         self._counter = 0
+        # War rounds (Programme 28): all record registries in
+        # one plain container so they pickle with the world.
+        self.war_rounds = WarRounds()
 
     # -- ids ------------------------------------------------------
     def _next_id(self, prefix: str) -> str:
@@ -1329,3 +1332,1038 @@ class WarLayer:
             # Else: no responder -- act bookkeeping only.
         self.broken_recovery(sec, day)
         self._morale_daily(sec)
+
+
+# ---------------------------------------------------------------- war rounds
+# Programme 28: war rounds and combat records + pure functions.
+# Design rule for this section: records first, application second.
+# Every record here is readable by a later layer, exactly like
+# Stage A's disruption flag (output layer owns application),
+# town_grievance_delta (governments layer consumes later), and
+# pending_war_deaths_local (People builder's queue). Where a
+# consumer lives in another module, the record says so and the
+# application stays deferred -- never smuggled in by editing
+# another file. No existing constant or threshold changes:
+# every constant below is new. No existing method changes:
+# step(), shootouts, and skirmishes run exactly as before;
+# these records are written by the new functions below, and
+# live-chain wiring of each flow is a separate, later build.
+
+# Spoils: fraction of the loser's remaining stocks awarded
+# to the victor at battle end, plus the salvage window.
+SPOILS_FRACTION = 0.25
+SALVAGE_WINDOW_DAYS = 30
+
+# Stand-down: days over which a force moves from its wartime
+# target staff toward its peacetime level after peace.
+STAND_DOWN_DAYS = 90
+
+# Entrenchment: daily decay without maintenance, and the cap
+# on the defender-posture bonus an entrenchment level buys.
+ENTRENCHMENT_DECAY_DAILY = 0.01
+ENTRENCHMENT_POSTURE_CAP = 0.50
+
+# Desertion: a small ongoing daily rate, charged only when
+# morale sits below its floor or trust below its floor.
+DESERTION_MORALE_FLOOR = 0.60
+DESERTION_TRUST_FLOOR = 0.40
+DESERTION_BASE_DAILY = 0.005
+
+# Weariness: slow decay of the war-weariness stock after peace.
+WEARINESS_DECAY_DAILY = 0.01
+
+# Peace terms: consecutive broken-compliance days that count
+# as a violation (audit proposal; tribunal-settable).
+PEACE_VIOLATION_DAYS = 7
+
+# Siege: inbound-flow factor while a cut-line battle runs at
+# the town. The factor is computed here; food_chain.py owns
+# applying it to town inbound flows (deferred).
+SIEGE_INBOUND_FACTOR = 0.50
+
+# Combat experience: gain per survived battle, daily decay,
+# and the cap on commander-error mitigation.
+EXPERIENCE_PER_BATTLE = 0.05
+EXPERIENCE_DECAY_DAILY = 0.001
+EXPERIENCE_MITIGATION_CAP = 0.20
+
+# Veteran pension: tribunal-settable rate per veteran stock
+# per day. Payment itself lives with the treasury layer.
+VETERAN_PENSION_RATE = 0.02
+
+# Alliance: coordination bonus per additional member, capped.
+ALLIANCE_COORDINATION_BONUS = 0.10
+ALLIANCE_COORDINATION_CAP = 1.30
+
+# Surrender: combat-power ratio below this, with the line cut
+# and stocks below floor, surrenders instead of routing.
+SURRENDER_CP_RATIO = 0.50
+
+# Fog of war: perception error band around true strength.
+# Perception is deterministic: perceived = true * (1 + band
+# * judgment), judgment in [-1, 1] from the leader record.
+FOG_NOISE_BAND = 0.25
+
+# Mobilisation scope levels, chosen at declaration.
+MOBILISATION_LEVELS = ("limited", "full")
+
+# Facility repair: cost units repaired per day at full payment.
+REPAIR_RATE_PER_DAY = 10.0
+
+# War declaration finance: cost per staff per day for the
+# first-month assessment. The treasury charge itself lives
+# with the treasury layer (deferred).
+DECLARATION_COST_PER_STAFF_DAY = 2.00
+DECLARATION_FIRST_MONTH_DAYS = 30.0
+
+
+@dataclass
+class SpoilsRecord:
+    """Spoils awarded at battle end (R11)."""
+
+    battle_id: str
+    place: str
+    victor: str
+    loser_stocks: Dict[str, float] = field(default_factory=dict)
+    fraction: float = SPOILS_FRACTION
+    awarded: Dict[str, float] = field(default_factory=dict)
+    window_end_day: int = 0
+
+
+@dataclass
+class HouseholdWarContribution:
+    """Household war-finance leg (G2-7). Bond purchases the
+    household is assessed for. Cash movement itself waits on
+    the person-cash fork: households hold no cash stock yet,
+    so fork_pending stays True until that fork resolves."""
+
+    household_id: str
+    war_id: str
+    bonds: float = 0.0
+    day: int = 0
+    fork_pending: bool = True
+
+
+@dataclass
+class StandDownPlan:
+    """Post-peace stand-down decision rule only (R7, narrowed).
+    The exit mechanism itself is N3's discharge record, not
+    this plan. Target staff falls linearly toward the
+    peacetime level over STAND_DOWN_DAYS."""
+
+    force_id: str
+    wartime_level: float = 0.0
+    peacetime_level: float = 0.0
+    start_day: int = 0
+    days: int = STAND_DOWN_DAYS
+
+
+@dataclass
+class Entrenchment:
+    """Entrenchment stock per place (R8). Built by engineering
+    deployments, decaying without maintenance, buying a capped
+    addition to defender posture."""
+
+    place: str
+    level: float = 0.0
+    last_maintained_day: int = 0
+
+
+@dataclass
+class Alliance:
+    """Alliance record (R10): members, terms, shared aims."""
+
+    alliance_id: str
+    members: List[str] = field(default_factory=list)
+    terms: str = ""
+    shared_aims: List[str] = field(default_factory=list)
+
+
+@dataclass
+class SiegeState:
+    """Siege state per town (R13). A cut-line battle running
+    at the town sets inbound_factor to SIEGE_INBOUND_FACTOR;
+    food_chain.py owns applying it (deferred)."""
+
+    town: str
+    battle_id: str
+    cut_line: bool = False
+    start_day: int = 0
+    inbound_factor: float = 1.0
+
+
+@dataclass
+class LeaderLedgerEntry:
+    """One per-leader ledger row (G2-3). Sanction flag is
+    distinct from decision quality: the two must never blur
+    into one approval number."""
+
+    leader_id: str
+    decision: str = ""
+    estimate: float = 0.0
+    outcome: float = 0.0
+    day: int = 0
+    sanction: bool = False
+
+
+@dataclass
+class EvacuationDecision:
+    """Ordered evacuation (G2-5). Ordered, costed, and
+    reversible by decision -- distinct from §7.3 flight,
+    which is panic flow. Return keys to peace/ceasefire."""
+
+    town: str
+    destination: str = ""
+    duration_days: int = 0
+    grievance_price: float = 0.0
+    return_key: str = "peace"  # peace | ceasefire
+    day: int = 0
+
+
+@dataclass
+class Mobilisation:
+    """War-scope level (G2-6). Limited and total war must not
+    mobilise identically: the level gates conscription,
+    finance, and rationing mechanisms that key off it."""
+
+    country: str
+    war_id: str
+    level: str = "limited"  # limited | full
+    day: int = 0
+
+
+@dataclass
+class CombatExperience:
+    """Force-level combat experience (R6). Surviving battles
+    raises it; it decays daily; it mitigates commander error
+    up to EXPERIENCE_MITIGATION_CAP."""
+
+    force_id: str
+    battles_survived: int = 0
+    experience: float = 0.0
+
+
+@dataclass
+class DesertionEvent:
+    """One desertion flow record (R9). Ongoing, small, per day
+    when trust is low or morale below floor. Deserters flow
+    into the §7.3 displaced stock."""
+
+    force_id: str
+    day: int = 0
+    count: float = 0.0
+    trust: float = 0.0
+    morale: float = 0.0
+    destination: str = "displaced"
+
+
+@dataclass
+class WarWeariness:
+    """War-weariness stock (R12). Deaths per capita plus
+    displacement plus duration, decaying slowly after peace.
+    A peace-decision input, not a defeat memory."""
+
+    country: str
+    war_id: str
+    weariness: float = 0.0
+    deaths_per_capita: float = 0.0
+    displacement: float = 0.0
+    duration_days: int = 0
+    at_peace: bool = False
+
+
+@dataclass
+class FollowerTrust:
+    """Follower-trust stock (G2-2). One stock per leader and
+    follower group, outside war and families. Trust moves on
+    decision quality, never on outcome approval alone."""
+
+    leader_id: str
+    group: str = ""
+    trust: float = 0.0
+
+
+@dataclass
+class DefeatMemory:
+    """Defeat stock (G2-4). Reparations paid, territory-use
+    lost, deaths per capita in the last war, slow decay.
+    Feeds the NEXT war as a sixth tension component; the
+    tension index itself lives elsewhere (application
+    deferred)."""
+
+    country: str
+    deaths_per_capita: float = 0.0
+    reparations: float = 0.0
+    territory_use_lost: float = 0.0
+    day: int = 0
+    decay_daily: float = 0.01
+
+
+@dataclass
+class PeaceTermViolation:
+    """Peace-term violation consequence (G3-1). Compliance
+    false for PEACE_VIOLATION_DAYS returns the dyad to crisis
+    by a re-taken decision, never automatic war, plus a
+    tension feed. Mediated terms additionally lose the
+    mediator's leverage."""
+
+    war_id: str
+    term: str = ""
+    broken_days: int = 0
+    violated: bool = False
+    mediated: bool = False
+    mediator_leverage_lost: bool = False
+
+
+@dataclass
+class Occupation:
+    """Occupation administration for a gained-use place
+    (G3-2). Tax recipient and grievance target default to the
+    occupier (builder choice; tribunal question Q-R3-7 open).
+    Policing force and resistance pressure are recorded."""
+
+    place: str
+    occupier: str = ""
+    tax_recipient: str = ""
+    grievance_target: str = ""
+    policing_force: str = ""
+    resistance: float = 0.0
+
+
+@dataclass
+class FacilityRepair:
+    """Battle-damage repair rule (G3-3). Repairer defaults to
+    the committing forces (builder choice; tribunal question
+    Q-R3-9 open). Unpaid recovery is zero: paid share scales
+    the recovery rate, so paid versus unpaid recovery differ."""
+
+    facility: str
+    damage: float = 0.0
+    cost: float = 0.0
+    paid: float = 0.0
+    repairer: str = "committing_forces"
+    priority: int = 0
+
+
+@dataclass
+class VeteranRecord:
+    """Veteran stock and pension rule (G3-4). Stock persists
+    until W3; pension accrues at stock times rate; arrears
+    feed grievance and association pressure via the G5 ledger.
+    Payment itself lives with the treasury layer."""
+
+    country: str
+    count: float = 0.0
+    pension_rate: float = VETERAN_PENSION_RATE
+    arrears: float = 0.0
+    grievance: float = 0.0
+
+
+@dataclass
+class GroupMerge:
+    """Population-group merge record (W2). Merged size is the
+    sum; support is the size-weighted mean; secrecy is the
+    minimum (a merged group is as secret as its most secret
+    part). No merge path resets support. Merged size feeds
+    capability via size * (0.4 + support)."""
+
+    group_a: str
+    group_b: str
+    merged_size: float = 0.0
+    merged_support: float = 0.0
+    merged_secrecy: float = 0.0
+
+
+@dataclass
+class PrisonerRecord:
+    """Held-prisoner record (W4). Capturing side, captured
+    count, holding place, and return flow back to trainees.
+    This is what makes the prisoner_return aim satisfiable."""
+
+    engagement_id: str
+    capturing_side: str = ""
+    count: float = 0.0
+    holding_place: str = ""
+    returned_to_trainees: float = 0.0
+
+
+@dataclass
+class SurrenderRecord:
+    """Battlefield surrender outcome (R3). A force whose
+    combat-power ratio falls below SURRENDER_CP_RATIO with
+    its line cut and stocks below floor surrenders instead
+    of routing: remaining trained become held staff."""
+
+    engagement_id: str
+    force_id: str
+    remaining_trained: float = 0.0
+    held: float = 0.0
+
+
+@dataclass
+class CommanderRecord:
+    """Commander record (R1), keyed by force_id. Judgment,
+    perception, and trust are the commander's traits; the
+    perception step and estimate fields live here. One
+    commander record serves both the war use and the §9
+    security-commander use -- unified, never duplicated."""
+
+    force_id: str
+    judgment: float = 0.0  # [-1, 1]: perception bias
+    trust: float = 0.0
+    perception_bias: float = 0.0
+
+
+@dataclass
+class Leader:
+    """General leader layer (G2-1). The shared pattern --
+    trait plus perception plus ledger plus follower stock
+    plus relief -- specified once, instantiated per leader
+    kind: commander, holder, head, faction, company."""
+
+    leader_id: str
+    kind: str = "commander"  # commander | holder | head |
+    # faction | company
+    trait: float = 0.0
+    perception: float = 0.0
+    follower_stock: float = 0.0
+    relief: bool = False  # mid-term replacement available
+
+
+@dataclass
+class WarDeathAttribution:
+    """Home-town attribution for military war deaths (W3).
+    Attacker deaths debit the force home town when known;
+    defender deaths in their own town debit the engagement
+    town; otherwise deaths debit the home-country pool with
+    a stated town split (pool_split). Never debit attacker
+    casualties to defender civilians."""
+
+    engagement_id: str
+    killed: float = 0.0
+    home_town: str = ""
+    debit_town: str = ""
+    pool: bool = False
+    pool_split: str = ""
+
+
+@dataclass
+class Perception:
+    """Fog-of-war perception record (R2). Perceived strength
+    is the true strength through the leader's judgment bias;
+    decisions read perceived, never true, strength."""
+
+    engagement_id: str
+    true_a: float = 0.0
+    true_b: float = 0.0
+    perceived_a: float = 0.0
+    perceived_b: float = 0.0
+    judgment: float = 0.0
+
+
+@dataclass
+class CivilWar:
+    """Civil-war / intra-country war state (R4). Country plus
+    insurgent force or group, stages adapted from §6.1, aims
+    drawn from the conflict ladder's demand set."""
+
+    country: str
+    insurgent_id: str = ""
+    stage: str = "tension"  # peace | tension | crisis | war |
+    # ceasefire | frozen
+    aims: List[str] = field(default_factory=list)
+
+
+@dataclass
+class WarDeclarationCost:
+    """War finance assessment (R5). Declaring war is assessed
+    a cost; the treasury charge itself lives with the
+    treasury layer (deferred). First-month total is staff
+    times rate times days."""
+
+    country: str
+    war_id: str
+    staff: float = 0.0
+    scope: str = "limited"
+    rate_per_staff_day: float = DECLARATION_COST_PER_STAFF_DAY
+    total_first_month: float = 0.0
+
+
+@dataclass
+class CountryFormation:
+    """Per-country military/police formation (W1). Military
+    and police per country entry, town label equals country,
+    labour aggregated per country. Actual force creation
+    lives in the security layer (deferred); this registry is
+    what B2 reads to know which formations exist."""
+
+    country: str
+    military_staff: float = 0.0
+    police_staff: float = 0.0
+    towns: List[str] = field(default_factory=list)
+    readiness: float = 0.0
+
+
+# ---------------------------------------------------------------- war-round math
+# Pure functions: no layer state, no I/O, deterministic.
+
+
+def spoils_for(loser_stocks: Dict[str, float],
+              fraction: float = SPOILS_FRACTION) -> Dict[str, float]:
+    """Victor's share of each loser stock at battle end."""
+    return {good: stock * fraction for good, stock in loser_stocks.items()}
+
+
+def stand_down_target(wartime: float, peacetime: float, day: int,
+                      start_day: int = 0,
+                      days: int = STAND_DOWN_DAYS) -> float:
+    """Linear stand-down target: wartime level at start_day,
+    peacetime level at start_day + days, clamped both ends."""
+    if days <= 0:
+        return peacetime
+    progress = (day - start_day) / days
+    progress = max(0.0, min(1.0, progress))
+    return wartime + (peacetime - wartime) * progress
+
+
+def entrenchment_bonus(level: float) -> float:
+    """Defender-posture bonus from an entrenchment level,
+    capped at ENTRENCHMENT_POSTURE_CAP."""
+    return max(0.0, min(ENTRENCHMENT_POSTURE_CAP, level * 0.01))
+
+
+def entrenchment_decay(level: float, days_without_maintenance: int) -> float:
+    """Entrenchment level after decay without maintenance."""
+    level = level * ((1.0 - ENTRENCHMENT_DECAY_DAILY)
+                     ** max(0, days_without_maintenance))
+    return max(0.0, level)
+
+
+def alliance_coordination(member_count: int) -> float:
+    """Coordination factor for combined engagements: 1.0 plus
+    ALLIANCE_COORDINATION_BONUS per additional member, capped."""
+    if member_count <= 1:
+        return 1.0
+    return min(ALLIANCE_COORDINATION_CAP,
+               1.0 + ALLIANCE_COORDINATION_BONUS * (member_count - 1))
+
+
+def siege_inbound_factor(cut_line: bool) -> float:
+    """Town inbound-flow factor under siege: the siege factor
+    while a cut-line battle runs at the town, else 1.0."""
+    return SIEGE_INBOUND_FACTOR if cut_line else 1.0
+
+
+def desertion_rate(morale: float, trust: float) -> float:
+    """Ongoing daily desertion rate: zero while morale and
+    trust hold their floors, else DESERTION_BASE_DAILY."""
+    if morale >= DESERTION_MORALE_FLOOR and trust >= DESERTION_TRUST_FLOOR:
+        return 0.0
+    return DESERTION_BASE_DAILY
+
+
+def experience_after(current: float, survived: bool,
+                     days: int = 0) -> float:
+    """Experience after a battle and daily decay. Surviving a
+    battle adds EXPERIENCE_PER_BATTLE; decay never goes below
+    zero and mitigation never exceeds its cap at read time."""
+    value = current + (EXPERIENCE_PER_BATTLE if survived else 0.0)
+    value = value * ((1.0 - EXPERIENCE_DECAY_DAILY) ** max(0, days))
+    return max(0.0, value)
+
+
+def experience_mitigation(experience: float) -> float:
+    """Commander-error mitigation from experience, capped."""
+    return max(0.0, min(EXPERIENCE_MITIGATION_CAP, experience))
+
+
+def weariness_after(current: float, deaths_per_capita: float,
+                    displacement: float, duration_days: int,
+                    at_peace: bool) -> float:
+    """Weariness stock: deaths per capita plus displacement
+    plus duration accrue; after peace it decays slowly."""
+    value = current + deaths_per_capita + displacement + duration_days * 0.001
+    if at_peace:
+        value = value * (1.0 - WEARINESS_DECAY_DAILY)
+    return max(0.0, value)
+
+
+def revanchism_input(memory: "DefeatMemory", days_since: int) -> float:
+    """Sixth tension component from a defeat memory: deaths
+    per capita plus reparations plus territory-use lost,
+    decayed by days since the defeat."""
+    raw = (memory.deaths_per_capita + memory.reparations
+           + memory.territory_use_lost)
+    return max(0.0, raw * ((1.0 - memory.decay_daily)
+                           ** max(0, days_since)))
+
+
+def peace_violated(broken_days: int) -> bool:
+    """A peace term is violated after PEACE_VIOLATION_DAYS of
+    broken compliance."""
+    return broken_days >= PEACE_VIOLATION_DAYS
+
+
+def surrender_check(cp_ratio: float, line_cut: bool,
+                    stocks_below_floor: bool) -> bool:
+    """Surrender condition: combat-power ratio below
+    SURRENDER_CP_RATIO, line cut, stocks below floor."""
+    return (cp_ratio < SURRENDER_CP_RATIO and line_cut
+            and stocks_below_floor)
+
+
+def perceived_strength(true_strength: float, judgment: float) -> float:
+    """Fog-of-war perception: true strength through the
+    leader's judgment bias, judgment in [-1, 1]."""
+    judgment = max(-1.0, min(1.0, judgment))
+    return max(0.0, true_strength * (1.0 + FOG_NOISE_BAND * judgment))
+
+
+def nearest_town(origin: tuple, candidates: Dict[str, tuple]) -> tuple:
+    """Nearest town to origin from candidate places with
+    (lat, lon) coordinates. Returns (place, distance_km)
+    by equirectangular approximation, or ("", 0.0) when no
+    candidate carries coordinates."""
+    if not candidates:
+        return ("", 0.0)
+    best_place = ""
+    best_dist = 0.0
+    for place, (lat, lon) in candidates.items():
+        dlat = (lat - origin[0]) * 111.0
+        dlon = (lon - origin[1]) * 111.0
+        dist = (dlat * dlat + dlon * dlon) ** 0.5
+        if best_place == "" or dist < best_dist:
+            best_place = place
+            best_dist = dist
+    return (best_place, best_dist)
+
+
+def merge_groups(size_a: float, support_a: float, secrecy_a: float,
+                 size_b: float, support_b: float,
+                 secrecy_b: float) -> GroupMerge:
+    """Group merge rule (W2): size sums, support is the
+    size-weighted mean, secrecy is the minimum. No merge path
+    resets support."""
+    total = size_a + size_b
+    if total <= 0.0:
+        return GroupMerge(group_a="", group_b="", merged_size=0.0,
+                          merged_support=0.0,
+                          merged_secrecy=min(secrecy_a, secrecy_b))
+    support = (size_a * support_a + size_b * support_b) / total
+    return GroupMerge(group_a="", group_b="", merged_size=total,
+                      merged_support=support,
+                      merged_secrecy=min(secrecy_a, secrecy_b))
+
+
+def merged_capability(merged_size: float, merged_support: float) -> float:
+    """Capability of a merged group: size * (0.4 + support)."""
+    return merged_size * (0.4 + merged_support)
+
+
+def attribute_death(is_attacker: bool, home_town: str,
+                    engagement_town: str, country: str) -> tuple:
+    """Death-debit town for one killed record. Attacker deaths
+    debit the force home town when known; defender deaths in
+    their own town debit the engagement town; otherwise the
+    home-country pool debits with a stated town split.
+    Returns (debit_town, pool_flag)."""
+    if is_attacker and home_town:
+        return (home_town, False)
+    if not is_attacker and engagement_town:
+        return (engagement_town, False)
+    return (f"pool:{country}", True)
+
+
+def repair_days(cost: float, paid: float) -> Optional[float]:
+    """Days to repair a facility at REPAIR_RATE_PER_DAY, scaled
+    by paid share. Unpaid (paid share zero) never recovers:
+    returns None."""
+    if cost <= 0.0:
+        return 0.0
+    if paid <= 0.0:
+        return None
+    paid_share = min(1.0, paid / cost)
+    return cost / (REPAIR_RATE_PER_DAY * paid_share)
+
+
+def pension_due(count: float, rate: float = VETERAN_PENSION_RATE) -> float:
+    """Pension due per day: veteran stock times rate."""
+    return max(0.0, count) * rate
+
+
+@dataclass
+class WarRounds:
+    """All war-round registries, one list per record kind.
+    Plain containers so they pickle with the world (M-C3).
+    WarLayer owns exactly one of these as ``war_rounds``."""
+
+    spoils: List[SpoilsRecord] = field(default_factory=list)
+    household_finance: List[HouseholdWarContribution] = field(
+        default_factory=list)
+    stand_down_plans: List[StandDownPlan] = field(default_factory=list)
+    entrenchments: List[Entrenchment] = field(default_factory=list)
+    alliances: List[Alliance] = field(default_factory=list)
+    sieges: List[SiegeState] = field(default_factory=list)
+    leader_ledger: List[LeaderLedgerEntry] = field(default_factory=list)
+    evacuations: List[EvacuationDecision] = field(default_factory=list)
+    mobilisations: List[Mobilisation] = field(default_factory=list)
+    experience: List[CombatExperience] = field(default_factory=list)
+    desertions: List[DesertionEvent] = field(default_factory=list)
+    weariness: List[WarWeariness] = field(default_factory=list)
+    follower_trust: List[FollowerTrust] = field(default_factory=list)
+    defeat_memory: List[DefeatMemory] = field(default_factory=list)
+    peace_violations: List[PeaceTermViolation] = field(
+        default_factory=list)
+    occupations: List[Occupation] = field(default_factory=list)
+    facility_repairs: List[FacilityRepair] = field(default_factory=list)
+    veterans: List[VeteranRecord] = field(default_factory=list)
+    group_merges: List[GroupMerge] = field(default_factory=list)
+    prisoners: List[PrisonerRecord] = field(default_factory=list)
+    surrenders: List[SurrenderRecord] = field(default_factory=list)
+    commanders: List[CommanderRecord] = field(default_factory=list)
+    leaders: List[Leader] = field(default_factory=list)
+    death_attributions: List[WarDeathAttribution] = field(
+        default_factory=list)
+    perceptions: List[Perception] = field(default_factory=list)
+    civil_wars: List[CivilWar] = field(default_factory=list)
+    declaration_costs: List[WarDeclarationCost] = field(
+        default_factory=list)
+    country_formations: List[CountryFormation] = field(
+        default_factory=list)
+
+
+# ---------------------------------------------------------------- war-round writes
+# Each function appends exactly one record to the layer's
+# registries and returns it. No existing layer state changes.
+
+
+def record_spoils(layer, battle_id: str, place: str, victor: str,
+                  loser_stocks: Dict[str, float], day: int) -> SpoilsRecord:
+    """Award spoils at battle end (R11)."""
+    record = SpoilsRecord(
+        battle_id=battle_id, place=place, victor=victor,
+        loser_stocks=dict(loser_stocks),
+        awarded=spoils_for(loser_stocks),
+        window_end_day=day + SALVAGE_WINDOW_DAYS)
+    layer.war_rounds.spoils.append(record)
+    return record
+
+
+def record_household_contribution(layer, household_id: str, war_id: str,
+                                  bonds: float, day: int
+                                  ) -> HouseholdWarContribution:
+    """Assess a household war-bond contribution (G2-7).
+    fork_pending stays True until the person-cash fork lands."""
+    record = HouseholdWarContribution(
+        household_id=household_id, war_id=war_id, bonds=bonds, day=day)
+    layer.war_rounds.household_finance.append(record)
+    return record
+
+
+def plan_stand_down(layer, force_id: str, wartime: float,
+                    peacetime: float, start_day: int) -> StandDownPlan:
+    """Plan post-peace stand-down (R7 decision rule only)."""
+    record = StandDownPlan(
+        force_id=force_id, wartime_level=wartime,
+        peacetime_level=peacetime, start_day=start_day)
+    layer.war_rounds.stand_down_plans.append(record)
+    return record
+
+
+def build_entrenchment(layer, place: str, level: float,
+                       day: int) -> Entrenchment:
+    """Build or refresh an entrenchment stock (R8)."""
+    record = Entrenchment(place=place, level=level,
+                          last_maintained_day=day)
+    layer.war_rounds.entrenchments.append(record)
+    return record
+
+
+def form_alliance(layer, alliance_id: str, members: List[str],
+                  terms: str, aims: List[str]) -> Alliance:
+    """Form an alliance (R10)."""
+    record = Alliance(alliance_id=alliance_id, members=list(members),
+                      terms=terms, shared_aims=list(aims))
+    layer.war_rounds.alliances.append(record)
+    return record
+
+
+def declare_siege(layer, town: str, battle_id: str, day: int) -> SiegeState:
+    """Declare a siege: a cut-line battle running at the town
+    (R13). The inbound factor is computed here; food_chain
+    owns applying it."""
+    record = SiegeState(town=town, battle_id=battle_id, cut_line=True,
+                        start_day=day,
+                        inbound_factor=siege_inbound_factor(True))
+    layer.war_rounds.sieges.append(record)
+    return record
+
+
+def record_leader_entry(layer, leader_id: str, decision: str,
+                        estimate: float, outcome: float, day: int,
+                        sanction: bool = False) -> LeaderLedgerEntry:
+    """Append one leader track-record row (G2-3)."""
+    record = LeaderLedgerEntry(
+        leader_id=leader_id, decision=decision, estimate=estimate,
+        outcome=outcome, day=day, sanction=sanction)
+    layer.war_rounds.leader_ledger.append(record)
+    return record
+
+
+def order_evacuation(layer, town: str, destination: str,
+                     duration_days: int, grievance_price: float,
+                     return_key: str, day: int) -> EvacuationDecision:
+    """Order an evacuation before battle (G2-5)."""
+    record = EvacuationDecision(
+        town=town, destination=destination, duration_days=duration_days,
+        grievance_price=grievance_price, return_key=return_key, day=day)
+    layer.war_rounds.evacuations.append(record)
+    return record
+
+
+def set_mobilisation(layer, country: str, war_id: str, level: str,
+                     day: int) -> Mobilisation:
+    """Set a war-scope mobilisation level (G2-6)."""
+    if level not in MOBILISATION_LEVELS:
+        raise ValueError(f"unknown mobilisation level: {level!r}")
+    record = Mobilisation(country=country, war_id=war_id, level=level,
+                          day=day)
+    layer.war_rounds.mobilisations.append(record)
+    return record
+
+
+def record_combat_experience(layer, force_id: str, survived: bool,
+                             days: int = 0) -> CombatExperience:
+    """Accumulate combat experience (R6)."""
+    current = 0.0
+    battles = 0
+    for entry in layer.war_rounds.experience:
+        if entry.force_id == force_id:
+            current = entry.experience
+            battles = entry.battles_survived
+    record = CombatExperience(
+        force_id=force_id,
+        battles_survived=battles + (1 if survived else 0),
+        experience=experience_after(current, survived, days))
+    layer.war_rounds.experience.append(record)
+    return record
+
+
+def record_desertion(layer, force_id: str, day: int, staff: float,
+                     trust: float, morale: float) -> DesertionEvent:
+    """Record one day of desertion flow (R9). Deserters flow
+    into the §7.3 displaced stock as a dict record."""
+    rate = desertion_rate(morale, trust)
+    record = DesertionEvent(force_id=force_id, day=day,
+                            count=staff * rate, trust=trust,
+                            morale=morale)
+    layer.war_rounds.desertions.append(record)
+    layer.displaced_stock.append({"force_id": force_id, "day": day,
+                                  "count": record.count,
+                                  "source": "desertion"})
+    return record
+
+
+def record_weariness(layer, country: str, war_id: str,
+                     deaths_per_capita: float, displacement: float,
+                     duration_days: int, at_peace: bool) -> WarWeariness:
+    """Accumulate war-weariness stock (R12)."""
+    current = 0.0
+    for entry in layer.war_rounds.weariness:
+        if entry.country == country and entry.war_id == war_id:
+            current = entry.weariness
+    record = WarWeariness(
+        country=country, war_id=war_id,
+        weariness=weariness_after(current, deaths_per_capita,
+                                  displacement, duration_days, at_peace),
+        deaths_per_capita=deaths_per_capita, displacement=displacement,
+        duration_days=duration_days, at_peace=at_peace)
+    layer.war_rounds.weariness.append(record)
+    return record
+
+
+def record_follower_trust(layer, leader_id: str, group: str,
+                          trust: float) -> FollowerTrust:
+    """Record a follower-trust stock (G2-2)."""
+    record = FollowerTrust(leader_id=leader_id, group=group, trust=trust)
+    layer.war_rounds.follower_trust.append(record)
+    return record
+
+
+def record_defeat(layer, country: str, deaths_per_capita: float,
+                  reparations: float, territory_use_lost: float,
+                  day: int) -> DefeatMemory:
+    """Record a defeat memory (G2-4)."""
+    record = DefeatMemory(
+        country=country, deaths_per_capita=deaths_per_capita,
+        reparations=reparations, territory_use_lost=territory_use_lost,
+        day=day)
+    layer.war_rounds.defeat_memory.append(record)
+    return record
+
+
+def record_peace_violation(layer, war_id: str, term: str,
+                            broken_days: int, mediated: bool
+                            ) -> PeaceTermViolation:
+    """Record a peace-term compliance state (G3-1)."""
+    violated = peace_violated(broken_days)
+    record = PeaceTermViolation(
+        war_id=war_id, term=term, broken_days=broken_days,
+        violated=violated, mediated=mediated,
+        mediator_leverage_lost=bool(violated and mediated))
+    layer.war_rounds.peace_violations.append(record)
+    return record
+
+
+def occupy_place(layer, place: str, occupier: str,
+                 policing_force: str) -> Occupation:
+    """Administer a gained-use place (G3-2). Tax recipient and
+    grievance target default to the occupier."""
+    record = Occupation(
+        place=place, occupier=occupier, tax_recipient=occupier,
+        grievance_target=occupier, policing_force=policing_force)
+    layer.war_rounds.occupations.append(record)
+    return record
+
+
+def record_facility_damage(layer, facility: str, damage: float,
+                           cost: float, paid: float,
+                           repairer: str = "committing_forces",
+                           priority: int = 0) -> FacilityRepair:
+    """Record battle damage and its repair terms (G3-3)."""
+    record = FacilityRepair(
+        facility=facility, damage=damage, cost=cost, paid=paid,
+        repairer=repairer, priority=priority)
+    layer.war_rounds.facility_repairs.append(record)
+    return record
+
+
+def record_veteran(layer, country: str, count: float,
+                   unpaid_days: int = 0) -> VeteranRecord:
+    """Record a veteran stock (G3-4). Arrears accrue at stock
+    times rate per unpaid day; grievance equals arrears."""
+    due = pension_due(count) * unpaid_days
+    record = VeteranRecord(country=country, count=count, arrears=due,
+                           grievance=due)
+    layer.war_rounds.veterans.append(record)
+    return record
+
+
+def record_group_merge(layer, size_a: float, support_a: float,
+                       secrecy_a: float, size_b: float, support_b: float,
+                       secrecy_b: float) -> GroupMerge:
+    """Merge two population groups (W2)."""
+    record = merge_groups(size_a, support_a, secrecy_a,
+                          size_b, support_b, secrecy_b)
+    layer.war_rounds.group_merges.append(record)
+    return record
+
+
+def hold_prisoners(layer, engagement_id: str, capturing_side: str,
+                   count: float, holding_place: str) -> PrisonerRecord:
+    """Hold staff as prisoners of war (W4)."""
+    record = PrisonerRecord(
+        engagement_id=engagement_id, capturing_side=capturing_side,
+        count=count, holding_place=holding_place)
+    layer.war_rounds.prisoners.append(record)
+    return record
+
+
+def surrender_force(layer, engagement_id: str, force_id: str,
+                    cp_ratio: float, line_cut: bool,
+                    stocks_below_floor: bool,
+                    remaining_trained: float) -> Optional[SurrenderRecord]:
+    """Surrender a force (R3). Returns None when the surrender
+    condition does not hold; otherwise remaining trained
+    become held staff."""
+    if not surrender_check(cp_ratio, line_cut, stocks_below_floor):
+        return None
+    record = SurrenderRecord(
+        engagement_id=engagement_id, force_id=force_id,
+        remaining_trained=remaining_trained, held=remaining_trained)
+    layer.war_rounds.surrenders.append(record)
+    return record
+
+
+def register_commander(layer, force_id: str, judgment: float,
+                       trust: float) -> CommanderRecord:
+    """Register a commander (R1). One record serves the war
+    use and the §9 security-commander use."""
+    record = CommanderRecord(
+        force_id=force_id, judgment=judgment, trust=trust,
+        perception_bias=judgment)
+    layer.war_rounds.commanders.append(record)
+    return record
+
+
+def register_leader(layer, leader_id: str, kind: str, trait: float,
+                    perception: float) -> Leader:
+    """Register a leader in the general layer (G2-1)."""
+    record = Leader(leader_id=leader_id, kind=kind, trait=trait,
+                    perception=perception)
+    layer.war_rounds.leaders.append(record)
+    return record
+
+
+def attribute_war_death(layer, engagement_id: str, killed: float,
+                        is_attacker: bool, home_town: str,
+                        engagement_town: str, country: str
+                        ) -> WarDeathAttribution:
+    """Attribute war deaths to a debit town (W3)."""
+    debit_town, pool = attribute_death(
+        is_attacker, home_town, engagement_town, country)
+    record = WarDeathAttribution(
+        engagement_id=engagement_id, killed=killed, home_town=home_town,
+        debit_town=debit_town, pool=pool,
+        pool_split=f"pool:{country}" if pool else "")
+    layer.war_rounds.death_attributions.append(record)
+    return record
+
+
+def record_perception(layer, engagement_id: str, true_a: float,
+                      true_b: float, judgment: float) -> Perception:
+    """Record fog-of-war perception (R2)."""
+    record = Perception(
+        engagement_id=engagement_id, true_a=true_a, true_b=true_b,
+        perceived_a=perceived_strength(true_a, judgment),
+        perceived_b=perceived_strength(true_b, judgment),
+        judgment=judgment)
+    layer.war_rounds.perceptions.append(record)
+    return record
+
+
+def declare_civil_war(layer, country: str, insurgent_id: str,
+                      aims: List[str]) -> CivilWar:
+    """Declare a civil-war state (R4)."""
+    record = CivilWar(country=country, insurgent_id=insurgent_id,
+                      stage="tension", aims=list(aims))
+    layer.war_rounds.civil_wars.append(record)
+    return record
+
+
+def assess_declaration_cost(layer, country: str, war_id: str,
+                            staff: float, scope: str
+                            ) -> WarDeclarationCost:
+    """Assess the cost of declaring war (R5). The treasury
+    charge itself lives with the treasury layer."""
+    total = (staff * DECLARATION_COST_PER_STAFF_DAY
+             * DECLARATION_FIRST_MONTH_DAYS)
+    record = WarDeclarationCost(
+        country=country, war_id=war_id, staff=staff, scope=scope,
+        total_first_month=total)
+    layer.war_rounds.declaration_costs.append(record)
+    return record
+
+
+def register_country_formation(layer, country: str, military_staff: float,
+                               police_staff: float, towns: List[str]
+                               ) -> CountryFormation:
+    """Register a per-country formation (W1). Force creation
+    itself lives in the security layer."""
+    record = CountryFormation(
+        country=country, military_staff=military_staff,
+        police_staff=police_staff, towns=list(towns),
+        readiness=1.0 if (military_staff > 0.0
+                          or police_staff > 0.0) else 0.0)
+    layer.war_rounds.country_formations.append(record)
+    return record

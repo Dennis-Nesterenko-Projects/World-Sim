@@ -1,0 +1,326 @@
+"""War rounds (Programme 28) tests: one test per ranked item.
+
+Records live in vespera/war.py only. No existing behaviour is
+changed by this build, so these tests assert the new records
+and pure functions, never a changed Stage A outcome.
+"""
+
+import pytest
+
+from vespera.war import (
+    WarLayer,
+    alliance_coordination,
+    attribute_death,
+    desertion_rate,
+    entrenchment_bonus,
+    entrenchment_decay,
+    experience_after,
+    experience_mitigation,
+    merge_groups,
+    merged_capability,
+    nearest_town,
+    peace_violated,
+    perceived_strength,
+    pension_due,
+    record_combat_experience,
+    record_defeat,
+    record_desertion,
+    record_facility_damage,
+    record_follower_trust,
+    record_household_contribution,
+    record_leader_entry,
+    record_peace_violation,
+    record_perception,
+    record_spoils,
+    record_veteran,
+    record_weariness,
+    repair_days,
+    revanchism_input,
+    set_mobilisation,
+    siege_inbound_factor,
+    spoils_for,
+    stand_down_target,
+    surrender_check,
+    weariness_after,
+    WarRounds,
+    attribute_war_death,
+    build_entrenchment,
+    declare_civil_war,
+    declare_siege,
+    form_alliance,
+    hold_prisoners,
+    occupy_place,
+    order_evacuation,
+    plan_stand_down,
+    register_commander,
+    register_country_formation,
+    register_leader,
+    surrender_force,
+    assess_declaration_cost,
+    record_group_merge,
+    DefeatMemory,
+)
+
+
+def test_r11_spoils_awarded_from_loser_stocks():
+    layer = WarLayer()
+    record = record_spoils(layer, "b1", "Ironbridge", "Aldenmark",
+                           {"grain": 100.0, "iron": 40.0}, 10)
+    assert record.awarded == {"grain": 25.0, "iron": 10.0}
+    assert record.window_end_day == 40
+    assert spoils_for({"grain": 100.0}) == {"grain": 25.0}
+
+
+def test_g2_7_household_contribution_fork_pending():
+    layer = WarLayer()
+    record = record_household_contribution(layer, "hh1", "w1", 5.0, 3)
+    assert record.bonds == 5.0
+    assert record.fork_pending is True
+
+
+def test_r7_stand_down_plan_linear_target():
+    layer = WarLayer()
+    plan_stand_down(layer, "f1", 100.0, 20.0, 0)
+    assert stand_down_target(100.0, 20.0, 0, 0) == 100.0
+    assert stand_down_target(100.0, 20.0, 45, 0) == 60.0
+    assert stand_down_target(100.0, 20.0, 90, 0) == 20.0
+    assert stand_down_target(100.0, 20.0, 200, 0) == 20.0
+
+
+def test_r8_entrenchment_bonus_capped_and_decays():
+    layer = WarLayer()
+    build_entrenchment(layer, "Harrowfield", 80.0, 5)
+    assert entrenchment_bonus(80.0) == 0.50
+    assert entrenchment_bonus(10.0) == 0.10
+    assert entrenchment_decay(100.0, 0) == 100.0
+    assert 0.0 < entrenchment_decay(100.0, 10) < 100.0
+
+
+def test_r10_alliance_coordination_factor():
+    layer = WarLayer()
+    form_alliance(layer, "a1", ["X", "Y", "Z"], "mutual defence",
+                  ["hold_pass"])
+    assert alliance_coordination(1) == 1.0
+    assert alliance_coordination(2) == 1.10
+    assert alliance_coordination(10) == 1.30
+
+
+def test_r13_siege_factor_computed_not_applied():
+    layer = WarLayer()
+    siege = declare_siege(layer, "Lakeside", "b2", 12)
+    assert siege.cut_line is True
+    assert siege.inbound_factor == 0.50
+    assert siege_inbound_factor(False) == 1.0
+
+
+def test_g2_3_leader_ledger_row_sanction_distinct():
+    layer = WarLayer()
+    row = record_leader_entry(layer, "l1", "raise_taxes", 0.8, 0.2,
+                              7, sanction=True)
+    assert row.sanction is True
+    assert row.estimate == 0.8
+    assert row.outcome == 0.2
+
+
+def test_g2_5_evacuation_order_record():
+    layer = WarLayer()
+    order = order_evacuation(layer, "Lakeside", "Harrowfield", 30,
+                             0.15, "peace", 4)
+    assert order.destination == "Harrowfield"
+    assert order.return_key == "peace"
+
+
+def test_g2_6_mobilisation_levels():
+    layer = WarLayer()
+    limited = set_mobilisation(layer, "Aldenmark", "w1", "limited", 1)
+    full = set_mobilisation(layer, "Aldenmark", "w1", "full", 9)
+    assert limited.level == "limited"
+    assert full.level == "full"
+
+
+def test_w5_nearest_town_measure():
+    place, dist = nearest_town((0.0, 0.0),
+                               {"A": (0.0, 1.0), "B": (0.0, 3.0)})
+    assert place == "A"
+    assert dist == 111.0
+    assert nearest_town((0.0, 0.0), {}) == ("", 0.0)
+
+
+def test_r6_combat_experience_accumulates_and_mitigates():
+    layer = WarLayer()
+    first = record_combat_experience(layer, "f1", True)
+    assert first.battles_survived == 1
+    assert first.experience == 0.05
+    assert experience_mitigation(0.05) == 0.05
+    assert experience_mitigation(99.0) == 0.20
+    assert experience_after(0.05, False, 0) == 0.05
+
+
+def test_r9_desertion_rate_floor_and_flow():
+    assert desertion_rate(1.0, 1.0) == 0.0
+    assert desertion_rate(0.5, 1.0) == 0.005
+    assert desertion_rate(1.0, 0.3) == 0.005
+    layer = WarLayer()
+    event = record_desertion(layer, "f1", 6, 100.0, 0.3, 0.5)
+    assert event.count == 0.5
+    assert layer.displaced_stock[-1]["source"] == "desertion"
+
+
+def test_r12_weariness_stock_feeds_peace_input():
+    assert weariness_after(0.0, 0.02, 0.5, 100, False) == 0.62
+    layer = WarLayer()
+    record = record_weariness(layer, "Aldenmark", "w1", 0.02, 0.5,
+                              100, False)
+    assert record.weariness == 0.62
+
+
+def test_g2_2_follower_trust_stock():
+    layer = WarLayer()
+    trust = record_follower_trust(layer, "l1", "workers", 0.7)
+    assert trust.trust == 0.7
+
+
+def test_g2_4_defeat_memory_revanchism_input():
+    memory = DefeatMemory(country="X", deaths_per_capita=0.1,
+                          reparations=0.2, territory_use_lost=0.3,
+                          day=0, decay_daily=0.0)
+    assert revanchism_input(memory, 0) == pytest.approx(0.6)
+    layer = WarLayer()
+    record = record_defeat(layer, "X", 0.1, 0.2, 0.3, 0)
+    assert record.deaths_per_capita == 0.1
+
+
+def test_g3_1_peace_violation_after_seven_days():
+    assert peace_violated(6) is False
+    assert peace_violated(7) is True
+    layer = WarLayer()
+    violation = record_peace_violation(layer, "w1", "reparations", 7,
+                                        True)
+    assert violation.violated is True
+    assert violation.mediator_leverage_lost is True
+
+
+def test_g3_2_occupation_administration_defaults():
+    layer = WarLayer()
+    occupation = occupy_place(layer, "Lakeside", "Aldenmark", "f9")
+    assert occupation.tax_recipient == "Aldenmark"
+    assert occupation.grievance_target == "Aldenmark"
+    assert occupation.policing_force == "f9"
+
+
+def test_g3_3_facility_repair_paid_vs_unpaid():
+    assert repair_days(100.0, 100.0) == 10.0
+    assert repair_days(100.0, 0.0) is None
+    assert repair_days(100.0, 50.0) == 20.0
+    layer = WarLayer()
+    repair = record_facility_damage(layer, "mill", 0.5, 100.0, 50.0)
+    assert repair.cost == 100.0
+
+
+def test_g3_4_veteran_stock_and_pension_arrears():
+    assert pension_due(100.0) == 2.0
+    layer = WarLayer()
+    veteran = record_veteran(layer, "Aldenmark", 100.0, unpaid_days=5)
+    assert veteran.arrears == 10.0
+    assert veteran.grievance == 10.0
+
+
+def test_w2_group_merge_rule_and_capability():
+    merged = merge_groups(100.0, 0.5, 0.8, 100.0, 0.5, 0.3)
+    assert merged.merged_size == 200.0
+    assert merged.merged_support == 0.5
+    assert merged.merged_secrecy == 0.3
+    assert merged_capability(200.0, 0.5) == 180.0
+    layer = WarLayer()
+    record = record_group_merge(layer, 100.0, 0.5, 0.8,
+                                100.0, 0.5, 0.3)
+    assert record.merged_size == 200.0
+
+
+def test_w4_held_prisoner_record():
+    layer = WarLayer()
+    prisoner = hold_prisoners(layer, "e1", "A", 12.0, "Harrowfield")
+    assert prisoner.count == 12.0
+    assert prisoner.returned_to_trainees == 0.0
+
+
+def test_r3_surrender_condition_and_held_staff():
+    assert surrender_check(0.4, True, True) is True
+    assert surrender_check(0.6, True, True) is False
+    assert surrender_check(0.4, False, True) is False
+    assert surrender_check(0.4, True, False) is False
+    layer = WarLayer()
+    surrender = surrender_force(layer, "e1", "f1", 0.4, True, True,
+                                30.0)
+    assert surrender is not None
+    assert surrender.held == 30.0
+    assert surrender_force(layer, "e1", "f1", 0.9, True, True,
+                           30.0) is None
+
+
+def test_r1_commander_record_keyed_by_force():
+    layer = WarLayer()
+    commander = register_commander(layer, "f1", 0.3, 0.8)
+    assert commander.force_id == "f1"
+    assert commander.perception_bias == 0.3
+
+
+def test_g2_1_general_leader_layer_kinds():
+    layer = WarLayer()
+    leader = register_leader(layer, "h1", "holder", 0.2, 0.1)
+    assert leader.kind == "holder"
+    assert leader.relief is False
+
+
+def test_w3_death_attribution_rules():
+    assert attribute_death(True, "Home", "Battle", "X") == ("Home",
+                                                             False)
+    assert attribute_death(False, "", "Battle", "X") == ("Battle",
+                                                          False)
+    assert attribute_death(True, "", "Battle", "X") == ("pool:X",
+                                                         True)
+    layer = WarLayer()
+    record = attribute_war_death(layer, "e1", 5.0, True, "Home",
+                                 "Battle", "X")
+    assert record.debit_town == "Home"
+    assert record.pool is False
+
+
+def test_r2_fog_of_war_perception():
+    assert perceived_strength(100.0, 0.0) == 100.0
+    assert perceived_strength(100.0, 1.0) == 125.0
+    assert perceived_strength(100.0, -1.0) == 75.0
+    layer = WarLayer()
+    perception = record_perception(layer, "e1", 100.0, 80.0, 0.0)
+    assert perception.perceived_a == 100.0
+
+
+def test_r4_civil_war_state_record():
+    layer = WarLayer()
+    war = declare_civil_war(layer, "Aldenmark", "rad1", ["autonomy"])
+    assert war.stage == "tension"
+    assert war.aims == ["autonomy"]
+
+
+def test_r5_declaration_cost_assessment():
+    layer = WarLayer()
+    cost = assess_declaration_cost(layer, "Aldenmark", "w1", 100.0,
+                                   "limited")
+    assert cost.total_first_month == 6000.0
+
+
+def test_w1_per_country_formation_registry():
+    layer = WarLayer()
+    formation = register_country_formation(layer, "Aldenmark", 50.0,
+                                           20.0, ["Lakeside"])
+    assert formation.readiness == 1.0
+    assert formation.towns == ["Lakeside"]
+    empty = register_country_formation(layer, "Nowhere", 0.0, 0.0, [])
+    assert empty.readiness == 0.0
+
+
+def test_war_rounds_registry_on_layer():
+    layer = WarLayer()
+    assert isinstance(layer.war_rounds, WarRounds)
+    assert layer.war_rounds.spoils == []
+    assert layer.war_rounds.civil_wars == []
