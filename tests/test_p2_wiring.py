@@ -105,7 +105,7 @@ def test_hunger_share_raises_health_services_demand():
     assert hungry == base * 1.10
 
 
-def test_insurer_cash_delta_becomes_profit_total():
+def test_insurer_cash_delta_not_profit_total():
     world = CompaniesWorld(seed=20261024)
     comp = Company(entity_id="company_ins_1", name="Ironbridge Insurance",
                    town="Ironbridge", kind="insurance", cash=1000.0)
@@ -114,8 +114,8 @@ def test_insurer_cash_delta_becomes_profit_total():
     comp.cash += 100.0 - 10.0
     comp.wages_total += 10.0
     world._merge_day()
-    assert comp.profit_total == 90.0
-    assert comp.tax_paid_total > 0.0
+    assert comp.profit_total == 0.0
+    assert comp.tax_paid_total == 0.0
 
 
 def test_utility_price_rises_with_water_scarcity():
@@ -166,9 +166,9 @@ def test_academia_top_stage_silent_when_starting_at_top():
     assert "academia_top_stage" not in thresholds
 
 
-def test_dead_thresholds_deleted():
+def test_dead_thresholds_restored():
     thresholds = _check(_sample(care_closed=1, hospital_turned_away=5.0,
                                 religion_merges=1.0, landlord_sales=1))
     for name in ("care_closure", "hospital_turned_away",
                  "religion_merge_dissolution", "landlord_sale"):
-        assert name not in thresholds
+        assert name in thresholds
