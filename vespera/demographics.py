@@ -599,6 +599,21 @@ class DemographicsWorld:
         # Settlement cohorts, keyed by settlement name; empty
         # until the first settlement operates.
         self.settlement_cohorts: Dict[str, TownCohorts] = {}
+        # Fixture cohorts (J1, Earth harness only): REAL
+        # TownCohorts for the frozen manifest fixture towns,
+        # in a SEPARATE store from self.cohorts. Default
+        # empty, so Valdris chains see zero change. Seeded
+        # only by seed_fixture_cohorts, called by the Earth
+        # harness chain builder at world construction, after
+        # verify_manifest passes and before day 1. No
+        # registry entry, Town object, county, holder, or
+        # government is invented for a fixture town.
+        self.fixture_cohorts: Dict[str, TownCohorts] = {}
+        # Pinned population per fixture town, recorded at
+        # seeding for the separate fixture conservation
+        # check in validate(). Old pickles lack it; validate
+        # falls back to the manifest pinned value.
+        self._fixture_pinned: Dict[str, float] = {}
         # Retirement register: one entry per settlement whose
         # cohorts were removed from live accounting when it
         # left "operating" (merge or closure).  The ghost-gap
@@ -639,6 +654,35 @@ class DemographicsWorld:
         # set it False for refresh-OFF comparison runs (R7). Old
         # pickles lack it and default ON via getattr in step().
         self.population_refresh_enabled = True
+
+    def seed_fixture_cohorts(self) -> None:
+        """Seed REAL TownCohorts for the frozen fixture towns (J1).
+
+        One entry per manifest fixture town in
+        self.fixture_cohorts, each pinned population times
+        INITIAL_SHARES. Names and pinned populations come
+        from the frozen manifest via vespera.earth_world
+        (lazy import: this module must not import the Earth
+        harness layer at load time). Call once, at world
+        construction, after verify_manifest passes and
+        before day 1, before assert_cohorts_seeded runs.
+        Rebuilding is deterministic: a second call replaces
+        the store with freshly seeded cohorts. Fixture
+        cohorts never enter self.cohorts, _union_towns, or
+        cw.towns, and no migration base is pinned for them.
+        """
+        from vespera.earth_world import pinned_populations, town_names
+
+        pinned = pinned_populations()
+        store: Dict[str, TownCohorts] = {}
+        for name in town_names():
+            total = float(pinned[name])
+            tc = TownCohorts(name=name)
+            for cohort in COHORTS:
+                tc.counts[cohort] = total * INITIAL_SHARES[cohort]
+            store[name] = tc
+        self.fixture_cohorts = store
+        self._fixture_pinned = dict(pinned)
 
     def _event_once(self, key: str, text: str) -> None:
         if key not in self._first_events:
@@ -935,6 +979,12 @@ class DemographicsWorld:
             self.cohorts[town].step_day()
         for tc in self.settlement_cohorts.values():
             tc.step_day()
+        # Fixture cohorts (J1): step when present. No
+        # migration reconciliation applies to them: fixture
+        # towns are not union towns, so no migration delta
+        # ever moves them; only ageing, deaths, and births.
+        for tc in getattr(self, "fixture_cohorts", {}).values():
+            tc.step_day()
         # War deaths (War Stage A): consume the war module's
         # queue AFTER mortality deaths, so the day's identity
         # is deaths_total == ageing_deaths + war_deaths.
@@ -1039,6 +1089,26 @@ class DemographicsWorld:
             else:
                 checks.append(
                     f"settlement {name} cohorts conserve: {tc.total:,.0f}")
+        # Fixture conservation (J1), checked SEPARATELY
+        # from the main cohorts: each fixture town conserves
+        # pinned + births - deaths, with no migration term,
+        # because fixture towns carry no migration base.
+        _pinned = getattr(self, "_fixture_pinned", {}) or {}
+        for name, tc in getattr(self, "fixture_cohorts", {}).items():
+            _base = float(_pinned.get(name, 10000.0))
+            _expected = _base + tc.births_total - tc.deaths_total
+            if abs(tc.total - _expected) > 1.0:
+                gaps.append(
+                    f"fixture town {name} cohorts do not conserve: "
+                    f"{tc.total:,.2f} != pinned {_base:,.2f} "
+                    f"+ births {tc.births_total:,.2f} "
+                    f"- deaths {tc.deaths_total:,.2f}")
+            else:
+                checks.append(
+                    f"fixture town {name} cohorts conserve: "
+                    f"{tc.total:,.0f} = pinned {_base:,.0f} "
+                    f"+ births {tc.births_total:,.1f} "
+                    f"- deaths {tc.deaths_total:,.1f}")
         # Retired settlements must never reappear in live
         # cohorts: a live entry for a retired name would be
         # the ghost returning (double-counted people).

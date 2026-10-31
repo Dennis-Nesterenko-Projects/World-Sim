@@ -8,6 +8,7 @@ import hashlib
 
 import pytest
 
+from vespera.demographics import INITIAL_SHARES, TownCohorts
 from vespera.earth_grid import EarthGrid, NCELLS, grid_distance_km
 from vespera.earth_world import (
     CAPITAL,
@@ -124,9 +125,21 @@ def test_town_cells_reject_non_land_cell():
 
 
 def test_cohorts_seeded_check():
-    cohorts = {name: object() for name in town_names()}
+    pinned = pinned_populations()
+    cohorts = {}
+    for name in town_names():
+        tc = TownCohorts(name=name)
+        for cohort in INITIAL_SHARES:
+            tc.counts[cohort] = float(pinned[name]) * INITIAL_SHARES[cohort]
+        cohorts[name] = tc
     assert_cohorts_seeded(cohorts)
     del cohorts[town_names()[0]]
+    with pytest.raises(ValueError):
+        assert_cohorts_seeded(cohorts)
+
+
+def test_cohorts_seeded_check_rejects_placeholders():
+    cohorts = {name: object() for name in town_names()}
     with pytest.raises(ValueError):
         assert_cohorts_seeded(cohorts)
 

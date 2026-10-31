@@ -552,15 +552,58 @@ def town_cells(grid: Any) -> List[TownCell]:
 def assert_cohorts_seeded(cohorts: Mapping[str, Any]) -> None:
     """Void the run if any fixture town lacks seeded cohorts (T4).
 
-    DemographicsWorld itself raises KeyError for a town with no cohorts;
-    this check names every missing town before any natural_change step.
+    Check-only: seeds nothing. Verifies per-town totals AND
+    shares, not presence only, against the frozen pinned
+    populations and INITIAL_SHARES. This is a
+    construction-time check: call after seeding and before
+    day 1, before any natural_change step. Names every
+    missing town; names every town whose cohorts are not
+    real seeded TownCohorts or whose total or shares
+    mismatch. DemographicsWorld itself raises KeyError for
+    a town with no cohorts; this check names every missing
+    town before any natural_change step.
     """
+    from vespera.demographics import INITIAL_SHARES
+
     missing = [name for name in town_names() if name not in cohorts]
     if missing:
         raise ValueError(
             f"fixture towns without seeded cohorts: {missing}; "
             "seed cohorts at formation before any natural_change step, "
             "else the run voids"
+        )
+    pinned = pinned_populations()
+    bad: List[str] = []
+    for name in town_names():
+        tc = cohorts[name]
+        try:
+            total = float(tc.total)
+            counts = tc.counts
+        except (AttributeError, TypeError):
+            bad.append(
+                f"{name}: cohorts value is not seeded TownCohorts")
+            continue
+        expected_total = float(pinned[name])
+        if abs(total - expected_total) > 1e-6:
+            bad.append(
+                f"{name}: total {total} != pinned {expected_total}")
+            continue
+        for cohort in INITIAL_SHARES:
+            try:
+                share = float(counts[cohort]) / total if total > 0 else 0.0
+            except (KeyError, TypeError):
+                bad.append(f"{name}: cohort {cohort!r} missing")
+                break
+            if abs(share - INITIAL_SHARES[cohort]) > 1e-9:
+                bad.append(
+                    f"{name}: cohort {cohort!r} share {share} "
+                    f"!= {INITIAL_SHARES[cohort]}")
+                break
+    if bad:
+        raise ValueError(
+            "fixture towns with unseeded or mismatched cohorts: "
+            f"{bad}; seed cohorts at formation before any "
+            "natural_change step, else the run voids"
         )
 
 
