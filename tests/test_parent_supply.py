@@ -100,10 +100,12 @@ def test_live_chain_displaced_parent_insurgent_and_engagement_absent_on_refreshe
     """The acceptance, unhooked and unrigged: a plain 75-day
     SecurityForcesWorld run, seed 20261024. No war_parent_groups
     hook is set, no force is touched (forces form organically).
-    Observed on this build: day 56 closures (11), day 65 first
-    insurgents, day 66 first shootouts, day 69 first skirmishes;
-    by day 75: 11 insurgents from displaced parents, 9
-    engagements, war deaths queued to the People half."""
+    Previously observed on the old chain (day 56 closures (11),
+    day 65 first insurgents, day 66 first shootouts, day 69 first
+    skirmishes; by day 75: 11 insurgents from displaced parents,
+    9 engagements, war deaths queued to the People half) no longer
+    reproduces on the refreshed chain; this test records that
+    absence."""
     sec = SecurityForcesWorld(seed=20261024)
     assert getattr(sec, "war_parent_groups", None) in (None, [])
     for _ in range(75):
