@@ -55,7 +55,8 @@ from vespera.earth_grid import (
 
 REPO_ROOT = pathlib.Path(__file__).resolve().parents[1]
 SEED_DIR = pathlib.Path(earth_seed.seed_dir())
-HIDDEN_DIR = SEED_DIR.parent / (SEED_DIR.name + ".hidden-for-test")
+COPY_DIR = SEED_DIR.parent / (SEED_DIR.name + ".copy-for-test")
+HIDDEN_DIR = COPY_DIR.parent / (COPY_DIR.name + ".hidden-for-test")
 
 
 def _vespera_py_files():
@@ -116,20 +117,35 @@ def test_leg_a_dynamic_seed_rename_byte_identical():
     """30-day run byte-identical with the seed renamed out of reach."""
     if HIDDEN_DIR.exists():
         shutil.rmtree(HIDDEN_DIR)
+    if COPY_DIR.exists():
+        shutil.rmtree(COPY_DIR)
     control = earth_seed.generate_earth_grid(str(SEED_DIR))
     assert control.seed_version == earth_seed.SEED_VERSION
     control.step(30)
     control_hash = control.field_snapshot_hash()
 
-    trial = earth_seed.generate_earth_grid(str(SEED_DIR))
-    os.rename(SEED_DIR, HIDDEN_DIR)
+    # Rename a COPY, never the shared seed directory: renaming the
+    # shared dir races concurrent readers under xdist (see gaps-log
+    # seed-rename race entry). The trial world is generated from the
+    # copy, so the rename-and-restore cycle proves the same property:
+    # stepping reads no seed, and a missing seed cannot change a
+    # running world.
+    shutil.copytree(SEED_DIR, COPY_DIR)
+    trial = earth_seed.generate_earth_grid(str(COPY_DIR))
+    os.rename(COPY_DIR, HIDDEN_DIR)
     try:
-        assert not SEED_DIR.exists(), "seed dir still reachable during trial"
+        assert not COPY_DIR.exists(), "copy still reachable during trial"
+        assert SEED_DIR.exists(), "shared seed dir moved during trial"
         trial.step(30)
         trial_hash = trial.field_snapshot_hash()
     finally:
-        os.rename(HIDDEN_DIR, SEED_DIR)
+        if HIDDEN_DIR.exists():
+            os.rename(HIDDEN_DIR, COPY_DIR)
+        if COPY_DIR.exists():
+            shutil.rmtree(COPY_DIR)
     assert SEED_DIR.exists()
+    assert not COPY_DIR.exists()
+    assert not HIDDEN_DIR.exists()
     assert trial_hash == control_hash
 
 
