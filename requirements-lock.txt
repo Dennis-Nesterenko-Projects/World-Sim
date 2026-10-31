@@ -1,0 +1,59 @@
+# Vespera CI trial lockfile — SE panel ruling 2026-10-31 (Q5).
+# Pins match the local venv exactly (pip freeze, Python 3.12.3).
+# Hashes: PyPI JSON API (https://pypi.org/pypi/<name>/<version>/json),
+# sha256 per file. All 12 locally downloaded wheels were verified
+# byte-identical against these hashes (12/12 MATCH, 2026-10-31).
+# pydantic_core: sdist + all cp312 manylinux x86_64 wheels listed;
+# other packages: wheel + sdist. Install with:
+#   pip install --require-hashes -r requirements-lock.txt
+# Python itself is pinned by the workflow (setup-python 3.12.3).
+
+Pygments==2.21.0 \
+    --hash=sha256:2363c69b61c4a97c838da3b130dcd6468f4848992b21a82f2a63ec34377137d9 \  # pygments-2.21.0-py3-none-any.whl
+    --hash=sha256:610ca751c9bc2492b38eb9a38a7fbc93edbbb2d7182edaf34e66ae493dee5c8c  # pygments-2.21.0.tar.gz
+
+annotated-types==0.8.0 \
+    --hash=sha256:f072f4d804ea359e4eaf198b1af7a8b0943881a87f31bb764f8bf219bb9419e0 \  # annotated_types-0.8.0-py3-none-any.whl
+    --hash=sha256:13b2beaad985e05e2d6407ee4c4f35590b11f8d693a258a561055cac8f64cab7  # annotated_types-0.8.0.tar.gz
+
+execnet==2.1.2 \
+    --hash=sha256:67fba928dd5a544b783f6056f449e5e3931a5c378b128bc18501f7ea79e296ec \  # execnet-2.1.2-py3-none-any.whl
+    --hash=sha256:63d83bfdd9a23e35b9c6a3261412324f964c2ec8dcd8d3c6916ee9373e0befcd  # execnet-2.1.2.tar.gz
+
+iniconfig==2.3.1 \
+    --hash=sha256:9121e2c1fdb355232495be3194c8dfe87ccc2d5dee45947b78e68f499790d7a7 \  # iniconfig-2.3.1-py3-none-any.whl
+    --hash=sha256:67f4b9c50da0dedf52af349e7749a80a9057a5031199791b906c3bb3ae878960  # iniconfig-2.3.1.tar.gz
+
+packaging==26.3 \
+    --hash=sha256:d7193f7c8e4e93f444fde0262bf90af30e16fa0ad0ad44cb553c87339b23cd1c \  # packaging-26.3-py3-none-any.whl
+    --hash=sha256:94edc256424af38762eb31306eed28beb9f0efc50a8837492c9d6fd6004aed79  # packaging-26.3.tar.gz
+
+pluggy==1.7.0 \
+    --hash=sha256:7dd7b0d8832ba3cb632c306926ded123429211b83641b35dc5c41ad2d34f9bec \  # pluggy-1.7.0-py3-none-any.whl
+    --hash=sha256:d1eaa46ebb595891b860ab086b4d09c8588af65ebd4361b8e8f4bb8920b90ba8  # pluggy-1.7.0.tar.gz
+
+pydantic==2.14.1 \
+    --hash=sha256:9195d967ec791692a04438115466764fb8b9a27b31f14a760437694f40d6b454 \  # pydantic-2.14.1-py3-none-any.whl
+    --hash=sha256:94f478203dd03404682a1ada216965651dd74b1d2d5ffd62e00e0837caab5c26  # pydantic-2.14.1.tar.gz
+
+pydantic_core==2.50.1 \
+    --hash=sha256:704075d10b74f2f3c6e15407c696d88701df35fc8953f434a431add0d0074db0 \  # pydantic_core-2.50.1-cp312-cp312-macosx_10_12_x86_64.whl
+    --hash=sha256:93ba4e9d8210d941c200431a56b2c0400b131865947903937ed3ec5404307d2e \  # pydantic_core-2.50.1-cp312-cp312-manylinux_2_17_x86_64.manylinux2014_x86_64.whl
+    --hash=sha256:acbf31f37c53a5ac0c34706c80b4f5107ba20b05fdd3816124bf236ef0c57dd2 \  # pydantic_core-2.50.1-cp312-cp312-musllinux_1_1_x86_64.whl
+    --hash=sha256:e50d7b94baac6c7d09927fa5ca5800a0c7ee5015c7fcff65beb3a1931b5a6e09  # pydantic_core-2.50.1.tar.gz
+
+pytest==9.2.0 \
+    --hash=sha256:07acdcf88ec174f907dc01af70bf52d49b014bbab03faeeade31c96b18c2e588 \  # pytest-9.2.0-py3-none-any.whl
+    --hash=sha256:97c4f3b1f3c7414aa36465e09b8220f1d03627993bd51b1282e193753c80557b  # pytest-9.2.0.tar.gz
+
+pytest-xdist==3.8.0 \
+    --hash=sha256:202ca578cfeb7370784a8c33d6d05bc6e13b4f25b5053c30a152269fd10f0b88 \  # pytest_xdist-3.8.0-py3-none-any.whl
+    --hash=sha256:7e578125ec9bc6050861aa93f2d59f1d8d085595d6551c2c90b6f4fad8d3a9f1  # pytest_xdist-3.8.0.tar.gz
+
+typing-inspection==0.4.4 \
+    --hash=sha256:65b8397ba37ccbce054456aaccddfc91e6e3083c92824df348d96ca832f3f147 \  # typing_inspection-0.4.4-py3-none-any.whl
+    --hash=sha256:547274fa6b0a561ccf549cc9524b999a578e737d015d8709d021f9d0d13bea47  # typing_inspection-0.4.4.tar.gz
+
+typing_extensions==4.16.0 \
+    --hash=sha256:481caa481374e813c1b176ada14e97f1f67a4539ce9cfeb3f350d78d6370c2e8 \  # typing_extensions-4.16.0-py3-none-any.whl
+    --hash=sha256:dc983d19a509c94dba722ee6abd33940f7c05a89e243c47e907eb4db6f1a43e5  # typing_extensions-4.16.0.tar.gz

@@ -4,3 +4,52 @@ __pycache__/
 # Reorg lane 2026-11-05: run-output pickles never enter git.
 evidence/runs/*.pkl
 evidence/runs/**/*.pkl
+
+# Generated run outputs: vaults, run dirs, logs, figures
+*_Vault/
+*Vault/
+BorderFix*/
+LongRun*/
+full_output.txt
+run.txt
+year_run.txt
+*.log
+figures.json
+
+# Checkpoints and binary run artifacts
+*/checkpoints/
+*.pkl
+*.ckpt
+*.pdf
+
+# Earth seed artifact (6.1 GB, never committed, never pushed)
+earth-seed-v1*/
+*.copy-for-test
+*.hidden-for-test
+
+# Credentials and secrets
+*.env*
+*credential*
+*secret*
+*.pem
+*.key
+id_rsa*
+.netrc
+.ssh/
+.aws/
+.gnupg/
+
+# Scratch and extracted docs
+scratch/
+Docs/
+
+# Build and packaging outputs (local trial-setup extension)
+*.whl
+*.tar.gz
+*.sqlite3
+*.db
+dist/
+build/
+*.egg-info/
+.venv/
+venv/
