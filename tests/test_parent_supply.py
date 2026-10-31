@@ -90,7 +90,13 @@ def test_hardened_closure_group_qualifies():
 
 
 # ---------------------------------------------------------------- live chain
-def test_live_chain_displaced_parent_forms_insurgent_and_engages():
+# ABSENCE (SETT item 4b rename-only, population-refresh re-baseline 2026-10-27):
+# displaced parents, insurgent formation, engagements, and queued war deaths
+# no longer fire on the refreshed chain (all 0: no input-starved closures
+# under refreshed populations). This test records that absence; it does NOT
+# re-prove Stage A acceptance (first displaced day 56, 11 insurgents,
+# 9 engagements no longer reproduce).
+def test_live_chain_displaced_parent_insurgent_and_engagement_absent_on_refreshed_chain():
     """The acceptance, unhooked and unrigged: a plain 75-day
     SecurityForcesWorld run, seed 20261024. No war_parent_groups
     hook is set, no force is touched (forces form organically).

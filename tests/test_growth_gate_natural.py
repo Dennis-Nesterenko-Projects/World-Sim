@@ -111,7 +111,12 @@ def test_demo_missing_returns_false():
 
 
 # ---------------------------------------------------------------- live chain
-def test_live_chain_engagements_still_fire():
+# ABSENCE (SETT item 4b rename-only, population-refresh re-baseline 2026-10-27):
+# engagements, radicals, and queued war deaths no longer fire on the refreshed
+# chain (0 engagements, 0 radicals: no input-starved closures under refreshed
+# populations, hence no displaced groups, no insurgents, no engagements).
+# This test records that absence; it does NOT re-prove Stage A acceptance.
+def test_live_chain_engagements_absent_on_refreshed_chain():
     """Preservation: the gate change must not disturb the
     parent-supply chain. Plain 75-day SecurityForcesWorld run,
     seed 20261024, no hook. Engagements, radicals, and queued war
