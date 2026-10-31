@@ -414,6 +414,244 @@ class TownLedger:
         return max(0.0, self.population - self.labour_pool - self.students)
 
 
+# ------------------------------------------------------- fuel records
+# FUEL RECORDS PHASE ONLY (lane-6, 2026-10-29; fuel design §§3, 6, 9,
+# tribunal constants §14). Pure data, no step() behaviour: nothing here
+# moves a stock, draws fuel, changes a price, or grounds anything. The
+# closed-loop replenishment at vehicles.py:1270-1281 is untouched, and
+# no consumer reads these records yet. Later phases wire draw(),
+# fuel_day(), and migration; this phase only proves the records exist
+# with decided values. Matrix rows are data, never formation
+# permission: a row bound to an unservable fuel never authorizes
+# formation (formation refusal is a later phase).
+# Deviation note: §9 specifies a separate pure-records module; lane-6
+# contract allows construction.py edits only, so the records live here
+# until a later move, with no behaviour change on relocation.
+#
+# Decided identifiers (§14): LIQUID-v1 public name "Liquid fuel v1",
+# identifier "liquid_v1", distinct from the emergent "fuel" good (§8d).
+# V1 stocked types are coal + LIQUID-v1 only; every other column is
+# unservable in v1, so no engine bound to one may form (§3, §4e).
+
+FUEL_LIQUID_V1_ID = "liquid_v1"
+FUEL_LIQUID_V1_PUBLIC_NAME = "Liquid fuel v1"
+
+# Legacy price stamps (§6, §14): opening $0.50 (legacy vehicle price)
+# and $1.00 (legacy station/force price). Town is None in v1.
+FUEL_LEGACY_PRICE = 0.50
+FUEL_SERVICE_PRICE = 1.00
+
+# REF margin anchor (§14): conversion cost added to feedstock cost.
+# REF values are formulas, never numeric totals: feedstock prices do
+# not exist in code, so no total is stored or asserted anywhere here.
+FUEL_REF_MARGIN_ANCHOR = 4.00
+
+
+@dataclass
+class FuelTypeRow:
+    """One matrix column (§9): fuel_id, feedstocks, stocked_bool, unit."""
+    fuel_id: str
+    feedstocks: Tuple[str, ...] = ()
+    stocked_bool: bool = False
+    unit: str = "fuel units"
+
+
+@dataclass
+class EngineRow:
+    """One engine binding (§9): engine_id, fuel_id, rate_field.
+    rate_field names the consumption field; rate carries its value
+    from the cited spec line, or None where the rate lives in a source
+    table not yet transcribed (station incident table, force tables)."""
+    engine_id: str
+    fuel_id: str
+    rate_field: str
+    rate: Optional[float] = None
+
+
+@dataclass
+class EquipmentClassRow:
+    """One equipment class (§9): class_id, engine_ids, pattern, unit.
+    unbound_engine is the §8c hospital flag: fuel converts flagged,
+    with no engine binding, until a health-cluster ambulance binding
+    exists. It is an extension of the §9 shape, documented here."""
+    class_id: str
+    engine_ids: Tuple[str, ...] = ()
+    consumption_pattern: str = ""
+    consumption_unit: str = ""
+    unbound_engine: bool = False
+
+
+@dataclass
+class FuelMatrix:
+    """Engine x fuel matrix (§3, §9): data record, not behaviour."""
+    equipment: Dict[str, EquipmentClassRow] = field(default_factory=dict)
+    engines: Dict[str, EngineRow] = field(default_factory=dict)
+    fuels: Dict[str, FuelTypeRow] = field(default_factory=dict)
+
+
+@dataclass
+class PriceRecord:
+    """Single price reader (§6, §9): fuel_id, day, price, source, town.
+    town is None in v1 (§14); source in legacy, market, service, admin."""
+    fuel_id: str
+    day: int
+    price: float
+    source: str
+    town: Optional[str] = None
+
+
+@dataclass
+class RefFormula:
+    """One REF formula (§14): feedstock cost x multiplier + anchor.
+    Never a numeric total: feedstock prices do not exist in code.
+    Multiplier unit is per-feedstock-unit, except hydrogen, whose
+    multiplier is kWh per kg and whose extra names capital + storage.
+    Hydrogen storage fee 0.10/kg/day and boil-off 0.005/day are
+    tribunal-set design values only, never measured constants."""
+    fuel_id: str
+    feedstock: str
+    multiplier: float
+    margin_anchor: float = FUEL_REF_MARGIN_ANCHOR
+    extra: str = ""
+
+
+@dataclass
+class FleetSegment:
+    """One stored fleet segment (§4d, §9): holder, engine, fuel,
+    need_share, count. Stored only where counts exist (stations,
+    forces); derived mixes are recomputed, never stored."""
+    holder_id: str
+    engine_id: str
+    fuel_id: str
+    need_share: float
+    count: float
+
+
+@dataclass
+class ConversionRecord:
+    """One §8a conversion stamp (shape only; migration phase sets it):
+    day, town, qty, converted_from_generic flag, opening price."""
+    day: int
+    town: str
+    qty: float
+    converted_from_generic: bool
+    opening_price: float
+
+
+@dataclass
+class FuelLedger:
+    """Fuel state on ConstructionWorld (§9), as cw.fuel_ledger.
+    Records only: every stock, fund, availability, throughput, and
+    mix entry starts empty; migration and draw phases fill them."""
+    typed_stocks: Dict[Tuple[str, str], float] = field(default_factory=dict)
+    funds: Dict[str, Tuple[float, float, float]] = field(default_factory=dict)
+    prices: Dict[str, PriceRecord] = field(default_factory=dict)
+    service_prices: Dict[str, PriceRecord] = field(default_factory=dict)
+    availability: Dict[Tuple[str, str], float] = field(default_factory=dict)
+    throughput: Dict[Tuple[str, str], float] = field(default_factory=dict)
+    fleet_mix: Dict[str, List[FleetSegment]] = field(default_factory=dict)
+    transform_outputs: Dict[str, Tuple[str, float]] = field(default_factory=dict)
+    conversion_stamp: Optional[ConversionRecord] = None
+    migration_done: bool = False
+    matrix: FuelMatrix = field(default_factory=FuelMatrix)
+    ref_formulas: Dict[str, RefFormula] = field(default_factory=dict)
+
+
+def default_fuel_matrix() -> FuelMatrix:
+    """Decided v1 matrix content (§3): rates restated exactly from
+    the cited spec lines; bindings with no transcribed rate keep
+    rate None and name their source table instead of inventing one."""
+    fuels = {
+        "coal": FuelTypeRow("coal", ("coal seam",), True),
+        "liquid_v1": FuelTypeRow("liquid_v1", (), True),
+        "gas": FuelTypeRow("gas", (), False),
+        "diesel": FuelTypeRow("diesel", (), False),
+        "petrol": FuelTypeRow("petrol", (), False),
+        "lpg": FuelTypeRow("lpg", (), False),
+        "electric": FuelTypeRow("electric", (), False, "grid power_factor"),
+        "hydrogen": FuelTypeRow("hydrogen", (), False),
+    }
+    engines = {
+        # Road vehicles, per-km, LIQUID-v1 (vehicles.py:126-139).
+        "car": EngineRow("car", "liquid_v1", "fuel_per_km", 0.04),
+        "van": EngineRow("van", "liquid_v1", "fuel_per_km", 0.05),
+        "truck": EngineRow("truck", "liquid_v1", "fuel_per_km", 0.07),
+        "bus": EngineRow("bus", "liquid_v1", "fuel_per_km", 0.08),
+        # Machines, delivery legs ONLY, LIQUID-v1 (machinery.py:299-312).
+        # Operating burn is absent in code and stays absent here.
+        "earthmoving": EngineRow("earthmoving", "liquid_v1", "fuel_per_km", 0.15),
+        "extraction": EngineRow("extraction", "liquid_v1", "fuel_per_km", 0.20),
+        "agricultural": EngineRow("agricultural", "liquid_v1", "fuel_per_km", 0.08),
+        "plant": EngineRow("plant", "liquid_v1", "fuel_per_km", 0.12),
+        # Generators, per-output (construction.py:147-155). Coal is
+        # capped by _mine_supply already; gas is unservable in v1.
+        "generator_coal": EngineRow("generator_coal", "coal", "fuel_per_output", 0.5),
+        "generator_gas": EngineRow("generator_gas", "gas", "fuel_per_output", 0.5),
+        # Station fleets, per-incident, LIQUID-v1; rate lives in the
+        # incident use table (emergency.py:687-690), not restated.
+        "station_fleet": EngineRow("station_fleet", "liquid_v1", "use_table"),
+        # Force fleets, per-day + combat extra, LIQUID-v1; rates live
+        # in security_forces.py:598, 637, 664 and war.py:1115+.
+        "force_fleet": EngineRow("force_fleet", "liquid_v1", "per_day_plus_combat"),
+    }
+    equipment = {
+        "road_vehicle": EquipmentClassRow(
+            "road_vehicle", ("car", "van", "truck", "bus"), "per-km", "fuel units"),
+        "machine": EquipmentClassRow(
+            "machine", ("earthmoving", "extraction", "agricultural", "plant"),
+            "per-km delivery legs only", "fuel units"),
+        "generator": EquipmentClassRow(
+            "generator", ("generator_coal", "generator_gas"),
+            "per-output", "fuel units"),
+        "station_fleet": EquipmentClassRow(
+            "station_fleet", ("station_fleet",), "per-incident", "fuel units"),
+        "force_fleet": EquipmentClassRow(
+            "force_fleet", ("force_fleet",), "per-day plus combat", "fuel units"),
+        # Hospital fuel: no engine field in code (health.py:371);
+        # converts flagged unbound_engine until an ambulance binding
+        # exists (§8c). No engine row is claimed for it.
+        "hospital": EquipmentClassRow(
+            "hospital", (), "", "fuel units", unbound_engine=True),
+        # Backbone fleets: specs carry no fuel field (transport.py:140);
+        # frozen until engine-mapped (§8b). No engine row is claimed.
+        "backbone_fleet": EquipmentClassRow(
+            "backbone_fleet", (), "unmapped, frozen", "fuel units"),
+    }
+    return FuelMatrix(equipment=equipment, engines=engines, fuels=fuels)
+
+
+def default_fuel_ledger() -> FuelLedger:
+    """Decided v1 ledger content: legacy price stamps (§6, §14),
+    REF formulas (§14, coefficients only, no totals), empty stocks."""
+    prices = {
+        "liquid_v1": PriceRecord("liquid_v1", 0, FUEL_LEGACY_PRICE, "legacy", None),
+    }
+    service_prices = {
+        "liquid_v1": PriceRecord("liquid_v1", 0, FUEL_SERVICE_PRICE, "service", None),
+    }
+    ref_formulas = {
+        # Petrol REF = 4 x crude price + $4.00, from yield 25/100 (§14).
+        "petrol": RefFormula("petrol", "crude price", 4.0),
+        # Diesel + heating REF = 100/22 x crude price + $4.00 (§14).
+        "diesel_heating": RefFormula("diesel_heating", "crude price", 100.0 / 22.0),
+        # LPG REF = 25 x crude price + $4.00, from yield 4/100 (§14).
+        "lpg": RefFormula("lpg", "crude price", 25.0),
+        # Gas REF = feedstock gas price + $4.00; no gas price in code.
+        "gas": RefFormula("gas", "gas price", 1.0),
+        # Hydrogen REF = electricity price x 50 kWh/kg + capital +
+        # storage; 1 kg = 3.3 fuel units, 1 fuel unit = 10 kWh (§14).
+        "hydrogen": RefFormula(
+            "hydrogen", "electricity price", 50.0,
+            extra="+ capital + storage (fee 0.10/kg/day, boil-off 0.005/day)"),
+    }
+    return FuelLedger(
+        prices=prices,
+        service_prices=service_prices,
+        matrix=default_fuel_matrix(),
+        ref_formulas=ref_formulas,
+    )
+
+
 # ---------------------------------------------------------------- world
 class ConstructionWorld:
     """Emergent world with a real construction loop."""
@@ -426,6 +664,10 @@ class ConstructionWorld:
         self.towns: Dict[str, Town] = {t.name: t for t in towns}
         self.ledgers: Dict[str, TownLedger] = {
             t.name: TownLedger(population=t.population) for t in towns}
+        # FUEL LEDGER (records phase only, lane-6): pure data, no
+        # step() behaviour. Later phases fill stocks, funds, and
+        # availability, and wire draw() and fuel_day() to it.
+        self.fuel_ledger: FuelLedger = default_fuel_ledger()
         self.seed = seed
         self.rng = random.Random(seed)
         self.distances = distances or {}
