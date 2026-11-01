@@ -9,13 +9,14 @@ government, and it changes no threshold, constant, or schema.
 
 Construction order, fixed (panel Q1/Q2):
 verify_manifest passes, grid construction, PlanetStocks and
-OceanWorld construction and attach, [F1: attach_land_ice],
+OceanWorld construction and attach, attach_land_ice,
 seed_fixture_cohorts once, assert_cohorts_seeded, day 1 ready.
 A second seeding attempt voids loudly instead of re-seeding.
-No LandIceWorld is attached by this builder: F1 inserts the
-attach_land_ice call at the marked point in a later serial
-build. Until then the chain runs thermal-only and the
-sea-level invariant is ABSENT, never cited.
+LandIceWorld is attached before day 1 (F1, panel Q2), so the
+sea-level invariant is measured on the attached chain, never
+ABSENT. The invariant is asserted daily by the harness, after
+each step and outside timed time, within 1e-12; this builder
+only attaches, it never asserts per-step itself.
 """
 
 from __future__ import annotations
@@ -24,8 +25,9 @@ from typing import Any, List, Tuple
 
 from vespera import earth_seed
 from vespera import earth_world
-from vespera.checkpoint import attach_ocean, attach_planet_stocks
+from vespera.checkpoint import attach_land_ice, attach_ocean, attach_planet_stocks
 from vespera.economy import EconomyWorld
+from vespera.land_ice import LandIceWorld
 from vespera.ocean import OceanWorld
 from vespera.planet_stocks import PlanetStocks
 
@@ -97,12 +99,12 @@ def build_earth_chain(
     ocean = OceanWorld(grid, planet)
     attach_planet_stocks(env, planet)
     attach_ocean(env, ocean)
-    # F1 INSERTION POINT (SE panel D20 harness design Q2): the
-    # land-ice attach goes here, between the ocean attach and
-    # the fixture-cohort seed, in the F1 serial build:
-    #   land_ice = LandIceWorld(grid, planet)
-    #   attach_land_ice(env, land_ice)
-    # Nothing else land-ice shaped belongs in this builder.
+    # F1 (SE panel D20 harness design Q2): land ice attaches
+    # here, between the ocean attach and the fixture-cohort
+    # seed, before day 1. Construction also sets
+    # planet.land_ice, so OC-2 reads same-day meltwater.
+    land_ice = LandIceWorld(grid, planet)
+    attach_land_ice(env, land_ice)
     demo = _find_demographics(economy)
     _seed_fixture_cohorts_once(demo)
     earth_world.assert_cohorts_seeded(demo.fixture_cohorts)
