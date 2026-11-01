@@ -1,0 +1,215 @@
+[
+ {
+  "step_fraction": 0.1,
+  "cover_days": 15.0,
+  "days": 75,
+  "farms": 16,
+  "farm_capacity": 727.3395984877552,
+  "food_ops": 7,
+  "food_capacity": 513.1844751750476,
+  "operations": 156,
+  "grain_produced": 2208.4527978016804,
+  "food_produced": 619.2655787295112,
+  "grain_stock": 1506.262905299067,
+  "hungry_today": 0.0,
+  "closures": 0,
+  "capital": 22578.573624058034,
+  "capital_per_op": 144.73444630806432,
+  "water_supply": {
+   "Harrowfield": 400.0,
+   "Ironbridge": 418.0,
+   "Lakeside": 600.0
+  },
+  "water_expansion": {
+   "Ironbridge": 18.0
+  }
+ },
+ {
+  "step_fraction": 0.1,
+  "cover_days": 30.0,
+  "days": 75,
+  "farms": 16,
+  "farm_capacity": 719.8707846663181,
+  "food_ops": 6,
+  "food_capacity": 468.52517410936025,
+  "operations": 156,
+  "grain_produced": 2192.563237882163,
+  "food_produced": 572.4601762784762,
+  "grain_stock": 1536.971330986829,
+  "hungry_today": 0.0,
+  "closures": 0,
+  "capital": 22645.922661308527,
+  "capital_per_op": 145.1661709058239,
+  "water_supply": {
+   "Harrowfield": 400.0,
+   "Ironbridge": 424.0,
+   "Lakeside": 600.0
+  },
+  "water_expansion": {
+   "Ironbridge": 24.0
+  }
+ },
+ {
+  "step_fraction": 0.1,
+  "cover_days": 60.0,
+  "days": 75,
+  "farms": 16,
+  "farm_capacity": 720.3620703330218,
+  "food_ops": 6,
+  "food_capacity": 468.52517410936025,
+  "operations": 156,
+  "grain_produced": 2193.1026034641027,
+  "food_produced": 572.4583115337504,
+  "grain_stock": 1537.5051309508895,
+  "hungry_today": 0.0,
+  "closures": 0,
+  "capital": 22624.446264769864,
+  "capital_per_op": 145.02850169724272,
+  "water_supply": {
+   "Harrowfield": 400.0,
+   "Ironbridge": 424.0,
+   "Lakeside": 600.0
+  },
+  "water_expansion": {
+   "Ironbridge": 24.0
+  }
+ },
+ {
+  "step_fraction": 0.175,
+  "cover_days": 15.0,
+  "days": 75,
+  "farms": 0,
+  "farm_capacity": 0.0,
+  "food_ops": 0,
+  "food_capacity": 0.0,
+  "operations": 12,
+  "grain_produced": 0.0,
+  "food_produced": 0.0,
+  "grain_stock": 0.0,
+  "hungry_today": 0.0,
+  "closures": 0,
+  "capital": 102088.13395714993,
+  "capital_per_op": 8507.344496429161,
+  "water_supply": {
+   "Harrowfield": 400.0,
+   "Ironbridge": 400.0,
+   "Lakeside": 600.0
+  },
+  "water_expansion": {}
+ },
+ {
+  "step_fraction": 0.175,
+  "cover_days": 30.0,
+  "days": 75,
+  "farms": 0,
+  "farm_capacity": 0.0,
+  "food_ops": 0,
+  "food_capacity": 0.0,
+  "operations": 12,
+  "grain_produced": 0.0,
+  "food_produced": 0.0,
+  "grain_stock": 0.0,
+  "hungry_today": 0.0,
+  "closures": 0,
+  "capital": 102088.13395714993,
+  "capital_per_op": 8507.344496429161,
+  "water_supply": {
+   "Harrowfield": 400.0,
+   "Ironbridge": 400.0,
+   "Lakeside": 600.0
+  },
+  "water_expansion": {}
+ },
+ {
+  "step_fraction": 0.175,
+  "cover_days": 60.0,
+  "days": 75,
+  "farms": 0,
+  "farm_capacity": 0.0,
+  "food_ops": 0,
+  "food_capacity": 0.0,
+  "operations": 12,
+  "grain_produced": 0.0,
+  "food_produced": 0.0,
+  "grain_stock": 0.0,
+  "hungry_today": 0.0,
+  "closures": 0,
+  "capital": 102088.13395714993,
+  "capital_per_op": 8507.344496429161,
+  "water_supply": {
+   "Harrowfield": 400.0,
+   "Ironbridge": 400.0,
+   "Lakeside": 600.0
+  },
+  "water_expansion": {}
+ },
+ {
+  "step_fraction": 0.25,
+  "cover_days": 15.0,
+  "days": 75,
+  "farms": 0,
+  "farm_capacity": 0.0,
+  "food_ops": 0,
+  "food_capacity": 0.0,
+  "operations": 9,
+  "grain_produced": 0.0,
+  "food_produced": 0.0,
+  "grain_stock": 0.0,
+  "hungry_today": 0.0,
+  "closures": 0,
+  "capital": 100553.8871808278,
+  "capital_per_op": 11172.65413120309,
+  "water_supply": {
+   "Harrowfield": 400.0,
+   "Ironbridge": 400.0,
+   "Lakeside": 600.0
+  },
+  "water_expansion": {}
+ },
+ {
+  "step_fraction": 0.25,
+  "cover_days": 30.0,
+  "days": 75,
+  "farms": 0,
+  "farm_capacity": 0.0,
+  "food_ops": 0,
+  "food_capacity": 0.0,
+  "operations": 9,
+  "grain_produced": 0.0,
+  "food_produced": 0.0,
+  "grain_stock": 0.0,
+  "hungry_today": 0.0,
+  "closures": 0,
+  "capital": 100553.8871808278,
+  "capital_per_op": 11172.65413120309,
+  "water_supply": {
+   "Harrowfield": 400.0,
+   "Ironbridge": 400.0,
+   "Lakeside": 600.0
+  },
+  "water_expansion": {}
+ },
+ {
+  "step_fraction": 0.25,
+  "cover_days": 60.0,
+  "days": 75,
+  "farms": 0,
+  "farm_capacity": 0.0,
+  "food_ops": 0,
+  "food_capacity": 0.0,
+  "operations": 9,
+  "grain_produced": 0.0,
+  "food_produced": 0.0,
+  "grain_stock": 0.0,
+  "hungry_today": 0.0,
+  "closures": 0,
+  "capital": 100553.8871808278,
+  "capital_per_op": 11172.65413120309,
+  "water_supply": {
+   "Harrowfield": 400.0,
+   "Ironbridge": 400.0,
+   "Lakeside": 600.0
+  },
+  "water_expansion": {}
+ }
+]

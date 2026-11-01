@@ -1,0 +1,2874 @@
+{
+ "days": 150,
+ "ops": 587,
+ "capital": 562678.9838527817,
+ "capital_rounded": 562678.98,
+ "capital_by_country": {
+  "valdris": 562678.98,
+  "aldenmark": 2649.15
+ },
+ "demographics": 46268.425171299496,
+ "settlements_operating": 3.0,
+ "settlements_population": 4165.681844847261,
+ "bail_set": 136.0,
+ "bail_posted": 48.0,
+ "register_prison": 3.0,
+ "security_prison": 3.0,
+ "leg": {
+  "shipments": 152.0,
+  "shipped_qty": 249.7912670633581,
+  "delivered_qty": 249.7912670633581,
+  "damaged_qty": 0.0,
+  "freight_gross": 1636.9046424623446,
+  "freight_tax": 147.32141782161102,
+  "freight_net": 1489.583224640734,
+  "buffer_sales": 2291.190259053413,
+  "holding_fees": 1714.8600458531123,
+  "spoiled": 0.0,
+  "leg_wages": 695.3508310859658,
+  "leg_shadow": 0.0,
+  "empty_returns": 54.0,
+  "empty_completed": 54.0,
+  "layer_backhaul_loads": 0.0,
+  "layer_backhaul_qty": 0.0,
+  "redirects": 0.0,
+  "broken_arrivals": 0.0,
+  "register_entries": 385.0,
+  "unbacked_claims": 50.0,
+  "stockout_days": 266.0,
+  "vehicles": 68.0,
+  "layer_taken": 0.0
+ },
+ "validation_passed": true,
+ "base_validation_passed": true,
+ "base_validation_gaps": [],
+ "border_validation_passed": true,
+ "border_validation_gaps": [],
+ "validation_gaps": [],
+ "governments": {
+  "country_valdris": {
+   "treasury": 561469.2728015964,
+   "start_treasury": 120000.0,
+   "revenue_total": 545175.0341683428,
+   "spending_total": 103705.76136673089
+  },
+  "state_central_province": {
+   "treasury": 334546.0224350097,
+   "start_treasury": 30000.0,
+   "revenue_total": 343057.2796216326,
+   "spending_total": 38511.25718661921
+  },
+  "county_northfield": {
+   "treasury": 153895.0107700399,
+   "start_treasury": 15000.0,
+   "revenue_total": 157475.85581893395,
+   "spending_total": 18580.845048894662
+  },
+  "county_southport": {
+   "treasury": 69248.06558556245,
+   "start_treasury": 15000.0,
+   "revenue_total": 72829.07407116004,
+   "spending_total": 18581.008485597595
+  },
+  "town_ironbridge": {
+   "treasury": 135113.07504815562,
+   "start_treasury": 5000.0,
+   "revenue_total": 158904.4927649015,
+   "spending_total": 28791.41771674957
+  },
+  "town_lakeside": {
+   "treasury": 79650.27450405978,
+   "start_treasury": 5000.0,
+   "revenue_total": 96495.11964471867,
+   "spending_total": 21844.84514066085
+  },
+  "town_harrowfield": {
+   "treasury": 59432.83678848631,
+   "start_treasury": 5000.0,
+   "revenue_total": 80949.99874428546,
+   "spending_total": 26517.1619558021
+  },
+  "country_aldenmark": {
+   "treasury": 132126.18252662427,
+   "start_treasury": 120000.0,
+   "revenue_total": 113892.4757016318,
+   "spending_total": 101766.29317499996
+  },
+  "state_aldenmark_province": {
+   "treasury": 60269.19224597071,
+   "start_treasury": 30000.0,
+   "revenue_total": 68335.48542097246,
+   "spending_total": 38066.293175000035
+  },
+  "county_aldenmark": {
+   "treasury": 41990.69710565103,
+   "start_treasury": 15000.0,
+   "revenue_total": 45556.990280651145,
+   "spending_total": 18566.293175000013
+  },
+  "town_aldenmark city": {
+   "treasury": 12046.177631255992,
+   "start_treasury": 5000.0,
+   "revenue_total": 16128.800806256066,
+   "spending_total": 9082.623174999997
+  },
+  "town_eastmarch": {
+   "treasury": 7653.210297072358,
+   "start_treasury": 5000.0,
+   "revenue_total": 9910.763472071876,
+   "spending_total": 7257.5531749999955
+  }
+ },
+ "registry_metadata": {
+  "countries": [
+   "valdris",
+   "aldenmark"
+  ]
+ },
+ "checkpoint_day30": {
+  "path": "trio-production-evidence/D7_Vault/checkpoints/ckpt_day000030.pkl",
+  "sidecar": "trio-production-evidence/D7_Vault/checkpoints/ckpt_day000030.json",
+  "day": 30,
+  "size_bytes": 2879525,
+  "write_seconds": 0.0438449639996179
+ },
+ "resumed_from_day": null,
+ "border": {
+  "crossings": {},
+  "shipments_by_status": {},
+  "shipments_by_class": {},
+  "volumes": {},
+  "tariff_revenue": {},
+  "queue_stats": {},
+  "fx_history": [
+   {
+    "computed_day": 0,
+    "operative_day": 1,
+    "pair": [
+     "valdris",
+     "aldenmark"
+    ],
+    "rate": 1.0,
+    "delta": 0.0,
+    "flow_term": 0.0,
+    "rate_term": 0.0,
+    "net30": 0.0,
+    "gross30": 0.0
+   },
+   {
+    "computed_day": 1,
+    "operative_day": 2,
+    "pair": [
+     "valdris",
+     "aldenmark"
+    ],
+    "rate": 1.0,
+    "delta": 0.0,
+    "flow_term": 0.0,
+    "rate_term": 0.0,
+    "net30": 0.0,
+    "gross30": 0.0
+   },
+   {
+    "computed_day": 2,
+    "operative_day": 3,
+    "pair": [
+     "valdris",
+     "aldenmark"
+    ],
+    "rate": 0.9999123682936715,
+    "delta": -8.763170632852813e-05,
+    "flow_term": 0.0,
+    "rate_term": 0.0008763170632856768,
+    "net30": 0.0,
+    "gross30": 0.0
+   },
+   {
+    "computed_day": 3,
+    "operative_day": 4,
+    "pair": [
+     "valdris",
+     "aldenmark"
+    ],
+    "rate": 0.9998249187694122,
+    "delta": -8.744952425931984e-05,
+    "flow_term": 0.0,
+    "rate_term": 0.000874495242592678,
+    "net30": 0.0,
+    "gross30": 0.0
+   },
+   {
+    "computed_day": 4,
+    "operative_day": 5,
+    "pair": [
+     "valdris",
+     "aldenmark"
+    ],
+    "rate": 1.000037754563562,
+    "delta": 0.00021283579414976828,
+    "flow_term": 0.0,
+    "rate_term": -0.002128357941498543,
+    "net30": 0.0,
+    "gross30": 0.0
+   },
+   {
+    "computed_day": 5,
+    "operative_day": 6,
+    "pair": [
+     "valdris",
+     "aldenmark"
+    ],
+    "rate": 0.9999521602997463,
+    "delta": -8.559426381560264e-05,
+    "flow_term": 0.0,
+    "rate_term": 0.000855942638156415,
+    "net30": 0.0,
+    "gross30": 0.0
+   },
+   {
+    "computed_day": 6,
+    "operative_day": 7,
+    "pair": [
+     "valdris",
+     "aldenmark"
+    ],
+    "rate": 0.9998294228517618,
+    "delta": -0.00012273744798452224,
+    "flow_term": 0.0,
+    "rate_term": 0.0012273744798448755,
+    "net30": 0.0,
+    "gross30": 0.0
+   },
+   {
+    "computed_day": 7,
+    "operative_day": 8,
+    "pair": [
+     "valdris",
+     "aldenmark"
+    ],
+    "rate": 0.999701524321878,
+    "delta": -0.00012789852988381867,
+    "flow_term": 0.0,
+    "rate_term": 0.0012789852988385197,
+    "net30": 0.0,
+    "gross30": 0.0
+   },
+   {
+    "computed_day": 8,
+    "operative_day": 9,
+    "pair": [
+     "valdris",
+     "aldenmark"
+    ],
+    "rate": 0.9995402452538993,
+    "delta": -0.0001612790679786924,
+    "flow_term": 0.0,
+    "rate_term": 0.001612790679786702,
+    "net30": 0.0,
+    "gross30": 0.0
+   },
+   {
+    "computed_day": 9,
+    "operative_day": 10,
+    "pair": [
+     "valdris",
+     "aldenmark"
+    ],
+    "rate": 0.9993152239256923,
+    "delta": -0.00022502132820700904,
+    "flow_term": 0.0,
+    "rate_term": 0.002250213282069889,
+    "net30": 0.0,
+    "gross30": 0.0
+   },
+   {
+    "computed_day": 10,
+    "operative_day": 11,
+    "pair": [
+     "valdris",
+     "aldenmark"
+    ],
+    "rate": 0.9990700679278344,
+    "delta": -0.0002451559978579043,
+    "flow_term": 0.0,
+    "rate_term": 0.002451559978578731,
+    "net30": 0.0,
+    "gross30": 0.0
+   },
+   {
+    "computed_day": 11,
+    "operative_day": 12,
+    "pair": [
+     "valdris",
+     "aldenmark"
+    ],
+    "rate": 0.9988212535894816,
+    "delta": -0.00024881433835277633,
+    "flow_term": 0.0,
+    "rate_term": 0.0024881433835274996,
+    "net30": 0.0,
+    "gross30": 0.0
+   },
+   {
+    "computed_day": 12,
+    "operative_day": 13,
+    "pair": [
+     "valdris",
+     "aldenmark"
+    ],
+    "rate": 0.9986027821511646,
+    "delta": -0.00021847143831699167,
+    "flow_term": 0.0,
+    "rate_term": 0.0021847143831696322,
+    "net30": 0.0,
+    "gross30": 0.0
+   },
+   {
+    "computed_day": 13,
+    "operative_day": 14,
+    "pair": [
+     "valdris",
+     "aldenmark"
+    ],
+    "rate": 0.9984433079497955,
+    "delta": -0.00015947420136908086,
+    "flow_term": 0.0,
+    "rate_term": 0.0015947420136912874,
+    "net30": 0.0,
+    "gross30": 0.0
+   },
+   {
+    "computed_day": 14,
+    "operative_day": 15,
+    "pair": [
+     "valdris",
+     "aldenmark"
+    ],
+    "rate": 0.9983336471529258,
+    "delta": -0.00010966079686969277,
+    "flow_term": 0.0,
+    "rate_term": 0.0010966079686969138,
+    "net30": 0.0,
+    "gross30": 0.0
+   },
+   {
+    "computed_day": 15,
+    "operative_day": 16,
+    "pair": [
+     "valdris",
+     "aldenmark"
+    ],
+    "rate": 0.9982497200665538,
+    "delta": -8.392708637205981e-05,
+    "flow_term": 0.0,
+    "rate_term": 0.0008392708637202997,
+    "net30": 0.0,
+    "gross30": 0.0
+   },
+   {
+    "computed_day": 16,
+    "operative_day": 17,
+    "pair": [
+     "valdris",
+     "aldenmark"
+    ],
+    "rate": 0.998167145722659,
+    "delta": -8.257434389480345e-05,
+    "flow_term": 0.0,
+    "rate_term": 0.000825743438947972,
+    "net30": 0.0,
+    "gross30": 0.0
+   },
+   {
+    "computed_day": 17,
+    "operative_day": 18,
+    "pair": [
+     "valdris",
+     "aldenmark"
+    ],
+    "rate": 0.9980678274623846,
+    "delta": -9.9318260274317e-05,
+    "flow_term": 0.0,
+    "rate_term": 0.0009931826027434754,
+    "net30": 0.0,
+    "gross30": 0.0
+   },
+   {
+    "computed_day": 18,
+    "operative_day": 19,
+    "pair": [
+     "valdris",
+     "aldenmark"
+    ],
+    "rate": 0.9982493270863426,
+    "delta": 0.00018149962395797026,
+    "flow_term": 0.0,
+    "rate_term": -0.0018149962395793418,
+    "net30": 0.0,
+    "gross30": 0.0
+   },
+   {
+    "computed_day": 19,
+    "operative_day": 20,
+    "pair": [
+     "valdris",
+     "aldenmark"
+    ],
+    "rate": 0.9981166304467284,
+    "delta": -0.00013269663961423817,
+    "flow_term": 0.0,
+    "rate_term": 0.0013269663961419445,
+    "net30": 0.0,
+    "gross30": 0.0
+   },
+   {
+    "computed_day": 20,
+    "operative_day": 21,
+    "pair": [
+     "valdris",
+     "aldenmark"
+    ],
+    "rate": 0.9979775990570409,
+    "delta": -0.00013903138968751616,
+    "flow_term": 0.0,
+    "rate_term": 0.0013903138968753004,
+    "net30": 0.0,
+    "gross30": 0.0
+   },
+   {
+    "computed_day": 21,
+    "operative_day": 22,
+    "pair": [
+     "valdris",
+     "aldenmark"
+    ],
+    "rate": 0.9975806085525571,
+    "delta": -0.00039699050448371853,
+    "flow_term": 0.0,
+    "rate_term": 0.00396990504483663,
+    "net30": 0.0,
+    "gross30": 0.0
+   },
+   {
+    "computed_day": 22,
+    "operative_day": 23,
+    "pair": [
+     "valdris",
+     "aldenmark"
+    ],
+    "rate": 0.9971746960880347,
+    "delta": -0.0004059124645224843,
+    "flow_term": 0.0,
+    "rate_term": 0.004059124645224656,
+    "net30": 0.0,
+    "gross30": 0.0
+   },
+   {
+    "computed_day": 23,
+    "operative_day": 24,
+    "pair": [
+     "valdris",
+     "aldenmark"
+    ],
+    "rate": 0.9967858856439626,
+    "delta": -0.0003888104440720186,
+    "flow_term": 0.0,
+    "rate_term": 0.0038881044407199084,
+    "net30": 0.0,
+    "gross30": 0.0
+   },
+   {
+    "computed_day": 24,
+    "operative_day": 25,
+    "pair": [
+     "valdris",
+     "aldenmark"
+    ],
+    "rate": 0.9964104686394276,
+    "delta": -0.000375417004535028,
+    "flow_term": 0.0,
+    "rate_term": 0.00375417004535062,
+    "net30": 0.0,
+    "gross30": 0.0
+   },
+   {
+    "computed_day": 25,
+    "operative_day": 26,
+    "pair": [
+     "valdris",
+     "aldenmark"
+    ],
+    "rate": 0.9960662491443022,
+    "delta": -0.0003442194951254196,
+    "flow_term": 0.0,
+    "rate_term": 0.0034421949512544944,
+    "net30": 0.0,
+    "gross30": 0.0
+   },
+   {
+    "computed_day": 26,
+    "operative_day": 27,
+    "pair": [
+     "valdris",
+     "aldenmark"
+    ],
+    "rate": 0.9957343294829099,
+    "delta": -0.00033191966139234363,
+    "flow_term": 0.0,
+    "rate_term": 0.0033191966139235612,
+    "net30": 0.0,
+    "gross30": 0.0
+   },
+   {
+    "computed_day": 27,
+    "operative_day": 28,
+    "pair": [
+     "valdris",
+     "aldenmark"
+    ],
+    "rate": 0.9954369225416134,
+    "delta": -0.00029740694129642975,
+    "flow_term": 0.0,
+    "rate_term": 0.0029740694129641657,
+    "net30": 0.0,
+    "gross30": 0.0
+   },
+   {
+    "computed_day": 28,
+    "operative_day": 29,
+    "pair": [
+     "valdris",
+     "aldenmark"
+    ],
+    "rate": 0.9951322889799161,
+    "delta": -0.0003046335616972984,
+    "flow_term": 0.0,
+    "rate_term": 0.0030463356169733724,
+    "net30": 0.0,
+    "gross30": 0.0
+   },
+   {
+    "computed_day": 29,
+    "operative_day": 30,
+    "pair": [
+     "valdris",
+     "aldenmark"
+    ],
+    "rate": 0.9948378801243446,
+    "delta": -0.0002944088555715263,
+    "flow_term": 0.0,
+    "rate_term": 0.0029440885557149854,
+    "net30": 0.0,
+    "gross30": 0.0
+   },
+   {
+    "computed_day": 30,
+    "operative_day": 31,
+    "pair": [
+     "valdris",
+     "aldenmark"
+    ],
+    "rate": 0.9945427951717288,
+    "delta": -0.00029508495261576506,
+    "flow_term": 0.0,
+    "rate_term": 0.0029508495261581294,
+    "net30": 0.0,
+    "gross30": 0.0
+   },
+   {
+    "computed_day": 31,
+    "operative_day": 32,
+    "pair": [
+     "valdris",
+     "aldenmark"
+    ],
+    "rate": 0.9942567712569683,
+    "delta": -0.0002860239147605137,
+    "flow_term": 0.0,
+    "rate_term": 0.002860239147605026,
+    "net30": 0.0,
+    "gross30": 0.0
+   },
+   {
+    "computed_day": 32,
+    "operative_day": 33,
+    "pair": [
+     "valdris",
+     "aldenmark"
+    ],
+    "rate": 0.993970120434012,
+    "delta": -0.0002866508229563136,
+    "flow_term": 0.0,
+    "rate_term": 0.0028665082295626088,
+    "net30": 0.0,
+    "gross30": 0.0
+   },
+   {
+    "computed_day": 33,
+    "operative_day": 34,
+    "pair": [
+     "valdris",
+     "aldenmark"
+    ],
+    "rate": 0.993717380482177,
+    "delta": -0.00025273995183505704,
+    "flow_term": 0.0,
+    "rate_term": 0.00252739951835014,
+    "net30": 0.0,
+    "gross30": 0.0
+   },
+   {
+    "computed_day": 34,
+    "operative_day": 35,
+    "pair": [
+     "valdris",
+     "aldenmark"
+    ],
+    "rate": 0.9935137501364868,
+    "delta": -0.00020363034569015337,
+    "flow_term": 0.0,
+    "rate_term": 0.002036303456901367,
+    "net30": 0.0,
+    "gross30": 0.0
+   },
+   {
+    "computed_day": 35,
+    "operative_day": 36,
+    "pair": [
+     "valdris",
+     "aldenmark"
+    ],
+    "rate": 0.9933073688102492,
+    "delta": -0.00020638132623762573,
+    "flow_term": 0.0,
+    "rate_term": 0.0020638132623767916,
+    "net30": 0.0,
+    "gross30": 0.0
+   },
+   {
+    "computed_day": 36,
+    "operative_day": 37,
+    "pair": [
+     "valdris",
+     "aldenmark"
+    ],
+    "rate": 0.9930931157084223,
+    "delta": -0.00021425310182687785,
+    "flow_term": 0.0,
+    "rate_term": 0.0021425310182692225,
+    "net30": 0.0,
+    "gross30": 0.0
+   },
+   {
+    "computed_day": 37,
+    "operative_day": 38,
+    "pair": [
+     "valdris",
+     "aldenmark"
+    ],
+    "rate": 0.9928789365322958,
+    "delta": -0.0002141791761265388,
+    "flow_term": 0.0,
+    "rate_term": 0.002141791761265631,
+    "net30": 0.0,
+    "gross30": 0.0
+   },
+   {
+    "computed_day": 38,
+    "operative_day": 39,
+    "pair": [
+     "valdris",
+     "aldenmark"
+    ],
+    "rate": 0.9926679930673515,
+    "delta": -0.00021094346494421323,
+    "flow_term": 0.0,
+    "rate_term": 0.0021094346494419727,
+    "net30": 0.0,
+    "gross30": 0.0
+   },
+   {
+    "computed_day": 39,
+    "operative_day": 40,
+    "pair": [
+     "valdris",
+     "aldenmark"
+    ],
+    "rate": 0.99235599283835,
+    "delta": -0.0003120002290015744,
+    "flow_term": 0.0,
+    "rate_term": 0.0031200022900156887,
+    "net30": 0.0,
+    "gross30": 0.0
+   },
+   {
+    "computed_day": 40,
+    "operative_day": 41,
+    "pair": [
+     "valdris",
+     "aldenmark"
+    ],
+    "rate": 0.9920617671453461,
+    "delta": -0.0002942256930038578,
+    "flow_term": 0.0,
+    "rate_term": 0.002942256930038273,
+    "net30": 0.0,
+    "gross30": 0.0
+   },
+   {
+    "computed_day": 41,
+    "operative_day": 42,
+    "pair": [
+     "valdris",
+     "aldenmark"
+    ],
+    "rate": 0.9918448734350094,
+    "delta": -0.00021689371033672966,
+    "flow_term": 0.0,
+    "rate_term": 0.002168937103367498,
+    "net30": 0.0,
+    "gross30": 0.0
+   },
+   {
+    "computed_day": 42,
+    "operative_day": 43,
+    "pair": [
+     "valdris",
+     "aldenmark"
+    ],
+    "rate": 0.9916469590193185,
+    "delta": -0.00019791441569083634,
+    "flow_term": 0.0,
+    "rate_term": 0.0019791441569084398,
+    "net30": 0.0,
+    "gross30": 0.0
+   },
+   {
+    "computed_day": 43,
+    "operative_day": 44,
+    "pair": [
+     "valdris",
+     "aldenmark"
+    ],
+    "rate": 0.9914284981649253,
+    "delta": -0.00021846085439325424,
+    "flow_term": 0.0,
+    "rate_term": 0.0021846085439328478,
+    "net30": 0.0,
+    "gross30": 0.0
+   },
+   {
+    "computed_day": 44,
+    "operative_day": 45,
+    "pair": [
+     "valdris",
+     "aldenmark"
+    ],
+    "rate": 0.9912283011283491,
+    "delta": -0.00020019703657614407,
+    "flow_term": 0.0,
+    "rate_term": 0.002001970365761954,
+    "net30": 0.0,
+    "gross30": 0.0
+   },
+   {
+    "computed_day": 45,
+    "operative_day": 46,
+    "pair": [
+     "valdris",
+     "aldenmark"
+    ],
+    "rate": 0.9910600172209036,
+    "delta": -0.00016828390744549893,
+    "flow_term": 0.0,
+    "rate_term": 0.0016828390744548227,
+    "net30": 0.0,
+    "gross30": 0.0
+   },
+   {
+    "computed_day": 46,
+    "operative_day": 47,
+    "pair": [
+     "valdris",
+     "aldenmark"
+    ],
+    "rate": 0.9908880468016077,
+    "delta": -0.00017197041929595258,
+    "flow_term": 0.0,
+    "rate_term": 0.001719704192959616,
+    "net30": 0.0,
+    "gross30": 0.0
+   },
+   {
+    "computed_day": 47,
+    "operative_day": 48,
+    "pair": [
+     "valdris",
+     "aldenmark"
+    ],
+    "rate": 0.9907211674969659,
+    "delta": -0.00016687930464176493,
+    "flow_term": 0.0,
+    "rate_term": 0.0016687930464174133,
+    "net30": 0.0,
+    "gross30": 0.0
+   },
+   {
+    "computed_day": 48,
+    "operative_day": 49,
+    "pair": [
+     "valdris",
+     "aldenmark"
+    ],
+    "rate": 0.9905668219533383,
+    "delta": -0.00015434554362758757,
+    "flow_term": 0.0,
+    "rate_term": 0.001543455436275834,
+    "net30": 0.0,
+    "gross30": 0.0
+   },
+   {
+    "computed_day": 49,
+    "operative_day": 50,
+    "pair": [
+     "valdris",
+     "aldenmark"
+    ],
+    "rate": 0.990419620302718,
+    "delta": -0.0001472016506203211,
+    "flow_term": 0.0,
+    "rate_term": 0.0014720165062033636,
+    "net30": 0.0,
+    "gross30": 0.0
+   },
+   {
+    "computed_day": 50,
+    "operative_day": 51,
+    "pair": [
+     "valdris",
+     "aldenmark"
+    ],
+    "rate": 0.9902513030345129,
+    "delta": -0.00016831726820509818,
+    "flow_term": 0.0,
+    "rate_term": 0.0016831726820512247,
+    "net30": 0.0,
+    "gross30": 0.0
+   },
+   {
+    "computed_day": 51,
+    "operative_day": 52,
+    "pair": [
+     "valdris",
+     "aldenmark"
+    ],
+    "rate": 0.9901060392739182,
+    "delta": -0.00014526376059476043,
+    "flow_term": 0.0,
+    "rate_term": 0.0014526376059473822,
+    "net30": 0.0,
+    "gross30": 0.0
+   },
+   {
+    "computed_day": 52,
+    "operative_day": 53,
+    "pair": [
+     "valdris",
+     "aldenmark"
+    ],
+    "rate": 0.989934838095917,
+    "delta": -0.00017120117800117907,
+    "flow_term": 0.0,
+    "rate_term": 0.0017120117800116727,
+    "net30": 0.0,
+    "gross30": 0.0
+   },
+   {
+    "computed_day": 53,
+    "operative_day": 54,
+    "pair": [
+     "valdris",
+     "aldenmark"
+    ],
+    "rate": 0.9897634022999653,
+    "delta": -0.000171435795951691,
+    "flow_term": 0.0,
+    "rate_term": 0.0017143579595167852,
+    "net30": 0.0,
+    "gross30": 0.0
+   },
+   {
+    "computed_day": 54,
+    "operative_day": 55,
+    "pair": [
+     "valdris",
+     "aldenmark"
+    ],
+    "rate": 0.9894749503798688,
+    "delta": -0.0002884519200965219,
+    "flow_term": 0.0,
+    "rate_term": 0.002884519200964712,
+    "net30": 0.0,
+    "gross30": 0.0
+   },
+   {
+    "computed_day": 55,
+    "operative_day": 56,
+    "pair": [
+     "valdris",
+     "aldenmark"
+    ],
+    "rate": 0.9891869832002445,
+    "delta": -0.0002879671796243155,
+    "flow_term": 0.0,
+    "rate_term": 0.002879671796243495,
+    "net30": 0.0,
+    "gross30": 0.0
+   },
+   {
+    "computed_day": 56,
+    "operative_day": 57,
+    "pair": [
+     "valdris",
+     "aldenmark"
+    ],
+    "rate": 0.9889035770826481,
+    "delta": -0.00028340611759636314,
+    "flow_term": 0.0,
+    "rate_term": 0.002834061175964013,
+    "net30": 0.0,
+    "gross30": 0.0
+   },
+   {
+    "computed_day": 57,
+    "operative_day": 58,
+    "pair": [
+     "valdris",
+     "aldenmark"
+    ],
+    "rate": 0.9886134183808539,
+    "delta": -0.00029015870179416314,
+    "flow_term": 0.0,
+    "rate_term": 0.0029015870179416384,
+    "net30": 0.0,
+    "gross30": 0.0
+   },
+   {
+    "computed_day": 58,
+    "operative_day": 59,
+    "pair": [
+     "valdris",
+     "aldenmark"
+    ],
+    "rate": 0.9883751253352747,
+    "delta": -0.0002382930455792076,
+    "flow_term": 0.0,
+    "rate_term": 0.0023829304557919373,
+    "net30": 0.0,
+    "gross30": 0.0
+   },
+   {
+    "computed_day": 59,
+    "operative_day": 60,
+    "pair": [
+     "valdris",
+     "aldenmark"
+    ],
+    "rate": 0.9971165897577314,
+    "delta": 0.008741464422456713,
+    "flow_term": 0.0,
+    "rate_term": -0.08741464422456731,
+    "net30": 0.0,
+    "gross30": 0.0
+   },
+   {
+    "computed_day": 60,
+    "operative_day": 61,
+    "pair": [
+     "valdris",
+     "aldenmark"
+    ],
+    "rate": 1.00585398666343,
+    "delta": 0.008737396905698525,
+    "flow_term": 0.0,
+    "rate_term": -0.08737396905698566,
+    "net30": 0.0,
+    "gross30": 0.0
+   },
+   {
+    "computed_day": 61,
+    "operative_day": 62,
+    "pair": [
+     "valdris",
+     "aldenmark"
+    ],
+    "rate": 1.01460318273636,
+    "delta": 0.00874919607293001,
+    "flow_term": 0.0,
+    "rate_term": -0.08749196072930032,
+    "net30": 0.0,
+    "gross30": 0.0
+   },
+   {
+    "computed_day": 62,
+    "operative_day": 63,
+    "pair": [
+     "valdris",
+     "aldenmark"
+    ],
+    "rate": 1.0233422816688118,
+    "delta": 0.008739098932451839,
+    "flow_term": 0.0,
+    "rate_term": -0.08739098932451758,
+    "net30": 0.0,
+    "gross30": 0.0
+   },
+   {
+    "computed_day": 63,
+    "operative_day": 64,
+    "pair": [
+     "valdris",
+     "aldenmark"
+    ],
+    "rate": 1.0320778576731167,
+    "delta": 0.008735576004304857,
+    "flow_term": 0.0,
+    "rate_term": -0.08735576004304893,
+    "net30": 0.0,
+    "gross30": 0.0
+   },
+   {
+    "computed_day": 64,
+    "operative_day": 65,
+    "pair": [
+     "valdris",
+     "aldenmark"
+    ],
+    "rate": 1.0408153459141012,
+    "delta": 0.008737488240984526,
+    "flow_term": 0.0,
+    "rate_term": -0.08737488240984559,
+    "net30": 0.0,
+    "gross30": 0.0
+   },
+   {
+    "computed_day": 65,
+    "operative_day": 66,
+    "pair": [
+     "valdris",
+     "aldenmark"
+    ],
+    "rate": 1.0495777289980746,
+    "delta": 0.008762383083973369,
+    "flow_term": 0.0,
+    "rate_term": -0.08762383083973399,
+    "net30": 0.0,
+    "gross30": 0.0
+   },
+   {
+    "computed_day": 66,
+    "operative_day": 67,
+    "pair": [
+     "valdris",
+     "aldenmark"
+    ],
+    "rate": 1.0576234307800982,
+    "delta": 0.008045701782023684,
+    "flow_term": 0.0,
+    "rate_term": -0.08045701782023623,
+    "net30": 0.0,
+    "gross30": 0.0
+   },
+   {
+    "computed_day": 67,
+    "operative_day": 68,
+    "pair": [
+     "valdris",
+     "aldenmark"
+    ],
+    "rate": 1.0632056137242043,
+    "delta": 0.005582182944106062,
+    "flow_term": 0.0,
+    "rate_term": -0.05582182944105999,
+    "net30": 0.0,
+    "gross30": 0.0
+   },
+   {
+    "computed_day": 68,
+    "operative_day": 69,
+    "pair": [
+     "valdris",
+     "aldenmark"
+    ],
+    "rate": 1.0719675212214677,
+    "delta": 0.008761907497263355,
+    "flow_term": 0.0,
+    "rate_term": -0.08761907497263441,
+    "net30": 0.0,
+    "gross30": 0.0
+   },
+   {
+    "computed_day": 69,
+    "operative_day": 70,
+    "pair": [
+     "valdris",
+     "aldenmark"
+    ],
+    "rate": 1.079924629896801,
+    "delta": 0.00795710867533339,
+    "flow_term": 0.0,
+    "rate_term": -0.07957108675333355,
+    "net30": 0.0,
+    "gross30": 0.0
+   },
+   {
+    "computed_day": 70,
+    "operative_day": 71,
+    "pair": [
+     "valdris",
+     "aldenmark"
+    ],
+    "rate": 1.0867749045786383,
+    "delta": 0.006850274681837298,
+    "flow_term": 0.0,
+    "rate_term": -0.06850274681837248,
+    "net30": 0.0,
+    "gross30": 0.0
+   },
+   {
+    "computed_day": 71,
+    "operative_day": 72,
+    "pair": [
+     "valdris",
+     "aldenmark"
+    ],
+    "rate": 1.092786969869954,
+    "delta": 0.006012065291315594,
+    "flow_term": 0.0,
+    "rate_term": -0.060120652913155236,
+    "net30": 0.0,
+    "gross30": 0.0
+   },
+   {
+    "computed_day": 72,
+    "operative_day": 73,
+    "pair": [
+     "valdris",
+     "aldenmark"
+    ],
+    "rate": 1.098139818382475,
+    "delta": 0.005352848512521158,
+    "flow_term": 0.0,
+    "rate_term": -0.05352848512521109,
+    "net30": 0.0,
+    "gross30": 0.0
+   },
+   {
+    "computed_day": 73,
+    "operative_day": 74,
+    "pair": [
+     "valdris",
+     "aldenmark"
+    ],
+    "rate": 1.102666604125599,
+    "delta": 0.004526785743123929,
+    "flow_term": 0.0,
+    "rate_term": -0.04526785743123901,
+    "net30": 0.0,
+    "gross30": 0.0
+   },
+   {
+    "computed_day": 74,
+    "operative_day": 75,
+    "pair": [
+     "valdris",
+     "aldenmark"
+    ],
+    "rate": 1.106701032532689,
+    "delta": 0.004034428407089896,
+    "flow_term": 0.0,
+    "rate_term": -0.040344284070899405,
+    "net30": 0.0,
+    "gross30": 0.0
+   },
+   {
+    "computed_day": 75,
+    "operative_day": 76,
+    "pair": [
+     "valdris",
+     "aldenmark"
+    ],
+    "rate": 1.1131773899066226,
+    "delta": 0.0064763573739337055,
+    "flow_term": 0.0,
+    "rate_term": -0.06476357373933747,
+    "net30": 0.0,
+    "gross30": 0.0
+   },
+   {
+    "computed_day": 76,
+    "operative_day": 77,
+    "pair": [
+     "valdris",
+     "aldenmark"
+    ],
+    "rate": 1.119512015915843,
+    "delta": 0.006334626009220301,
+    "flow_term": 0.0,
+    "rate_term": -0.06334626009220382,
+    "net30": 0.0,
+    "gross30": 0.0
+   },
+   {
+    "computed_day": 77,
+    "operative_day": 78,
+    "pair": [
+     "valdris",
+     "aldenmark"
+    ],
+    "rate": 1.1252918842046389,
+    "delta": 0.005779868288795953,
+    "flow_term": 0.0,
+    "rate_term": -0.05779868288795911,
+    "net30": 0.0,
+    "gross30": 0.0
+   },
+   {
+    "computed_day": 78,
+    "operative_day": 79,
+    "pair": [
+     "valdris",
+     "aldenmark"
+    ],
+    "rate": 1.1305954343632516,
+    "delta": 0.005303550158612724,
+    "flow_term": 0.0,
+    "rate_term": -0.053035501586126854,
+    "net30": 0.0,
+    "gross30": 0.0
+   },
+   {
+    "computed_day": 79,
+    "operative_day": 80,
+    "pair": [
+     "valdris",
+     "aldenmark"
+    ],
+    "rate": 1.1349950647228435,
+    "delta": 0.0043996303595918995,
+    "flow_term": 0.0,
+    "rate_term": -0.043996303595918,
+    "net30": 0.0,
+    "gross30": 0.0
+   },
+   {
+    "computed_day": 80,
+    "operative_day": 81,
+    "pair": [
+     "valdris",
+     "aldenmark"
+    ],
+    "rate": 1.1398615073668419,
+    "delta": 0.004866442643998381,
+    "flow_term": 0.0,
+    "rate_term": -0.04866442643998334,
+    "net30": 0.0,
+    "gross30": 0.0
+   },
+   {
+    "computed_day": 81,
+    "operative_day": 82,
+    "pair": [
+     "valdris",
+     "aldenmark"
+    ],
+    "rate": 1.1467021899623866,
+    "delta": 0.0068406825955447115,
+    "flow_term": 0.0,
+    "rate_term": -0.06840682595544821,
+    "net30": 0.0,
+    "gross30": 0.0
+   },
+   {
+    "computed_day": 82,
+    "operative_day": 83,
+    "pair": [
+     "valdris",
+     "aldenmark"
+    ],
+    "rate": 1.154212968789553,
+    "delta": 0.007510778827166442,
+    "flow_term": 0.0,
+    "rate_term": -0.07510778827166355,
+    "net30": 0.0,
+    "gross30": 0.0
+   },
+   {
+    "computed_day": 83,
+    "operative_day": 84,
+    "pair": [
+     "valdris",
+     "aldenmark"
+    ],
+    "rate": 1.1609435270454476,
+    "delta": 0.006730558255894525,
+    "flow_term": 0.0,
+    "rate_term": -0.06730558255894525,
+    "net30": 0.0,
+    "gross30": 0.0
+   },
+   {
+    "computed_day": 84,
+    "operative_day": 85,
+    "pair": [
+     "valdris",
+     "aldenmark"
+    ],
+    "rate": 1.1674106712349588,
+    "delta": 0.00646714418951122,
+    "flow_term": 0.0,
+    "rate_term": -0.06467144189511276,
+    "net30": 0.0,
+    "gross30": 0.0
+   },
+   {
+    "computed_day": 85,
+    "operative_day": 86,
+    "pair": [
+     "valdris",
+     "aldenmark"
+    ],
+    "rate": 1.1738047075389275,
+    "delta": 0.006394036303968731,
+    "flow_term": 0.0,
+    "rate_term": -0.06394036303968782,
+    "net30": 0.0,
+    "gross30": 0.0
+   },
+   {
+    "computed_day": 86,
+    "operative_day": 87,
+    "pair": [
+     "valdris",
+     "aldenmark"
+    ],
+    "rate": 1.1793932046214737,
+    "delta": 0.005588497082546162,
+    "flow_term": 0.0,
+    "rate_term": -0.05588497082546165,
+    "net30": 0.0,
+    "gross30": 0.0
+   },
+   {
+    "computed_day": 87,
+    "operative_day": 88,
+    "pair": [
+     "valdris",
+     "aldenmark"
+    ],
+    "rate": 1.1856687639111152,
+    "delta": 0.006275559289641519,
+    "flow_term": 0.0,
+    "rate_term": -0.06275559289641501,
+    "net30": 0.0,
+    "gross30": 0.0
+   },
+   {
+    "computed_day": 88,
+    "operative_day": 89,
+    "pair": [
+     "valdris",
+     "aldenmark"
+    ],
+    "rate": 1.1917896480111208,
+    "delta": 0.0061208841000055525,
+    "flow_term": 0.0,
+    "rate_term": -0.06120884100005529,
+    "net30": 0.0,
+    "gross30": 0.0
+   },
+   {
+    "computed_day": 89,
+    "operative_day": 90,
+    "pair": [
+     "valdris",
+     "aldenmark"
+    ],
+    "rate": 1.1979660462455417,
+    "delta": 0.0061763982344209545,
+    "flow_term": 0.0,
+    "rate_term": -0.061763982344209156,
+    "net30": 0.0,
+    "gross30": 0.0
+   },
+   {
+    "computed_day": 90,
+    "operative_day": 91,
+    "pair": [
+     "valdris",
+     "aldenmark"
+    ],
+    "rate": 1.2041133113686453,
+    "delta": 0.006147265123103596,
+    "flow_term": 0.0,
+    "rate_term": -0.061472651231036526,
+    "net30": 0.0,
+    "gross30": 0.0
+   },
+   {
+    "computed_day": 91,
+    "operative_day": 92,
+    "pair": [
+     "valdris",
+     "aldenmark"
+    ],
+    "rate": 1.2106457696871897,
+    "delta": 0.006532458318544432,
+    "flow_term": 0.0,
+    "rate_term": -0.06532458318544514,
+    "net30": 0.0,
+    "gross30": 0.0
+   },
+   {
+    "computed_day": 92,
+    "operative_day": 93,
+    "pair": [
+     "valdris",
+     "aldenmark"
+    ],
+    "rate": 1.2171414448668625,
+    "delta": 0.006495675179672755,
+    "flow_term": 0.0,
+    "rate_term": -0.0649567517967283,
+    "net30": 0.0,
+    "gross30": 0.0
+   },
+   {
+    "computed_day": 93,
+    "operative_day": 94,
+    "pair": [
+     "valdris",
+     "aldenmark"
+    ],
+    "rate": 1.2226637830134317,
+    "delta": 0.005522338146569217,
+    "flow_term": 0.0,
+    "rate_term": -0.05522338146569172,
+    "net30": 0.0,
+    "gross30": 0.0
+   },
+   {
+    "computed_day": 94,
+    "operative_day": 95,
+    "pair": [
+     "valdris",
+     "aldenmark"
+    ],
+    "rate": 1.2280907456634986,
+    "delta": 0.005426962650066924,
+    "flow_term": 0.0,
+    "rate_term": -0.054269626500668355,
+    "net30": 0.0,
+    "gross30": 0.0
+   },
+   {
+    "computed_day": 95,
+    "operative_day": 96,
+    "pair": [
+     "valdris",
+     "aldenmark"
+    ],
+    "rate": 1.2341095870222878,
+    "delta": 0.006018841358789162,
+    "flow_term": 0.0,
+    "rate_term": -0.0601884135878924,
+    "net30": 0.0,
+    "gross30": 0.0
+   },
+   {
+    "computed_day": 96,
+    "operative_day": 97,
+    "pair": [
+     "valdris",
+     "aldenmark"
+    ],
+    "rate": 1.2402501951355853,
+    "delta": 0.00614060811329753,
+    "flow_term": 0.0,
+    "rate_term": -0.06140608113297619,
+    "net30": 0.0,
+    "gross30": 0.0
+   },
+   {
+    "computed_day": 97,
+    "operative_day": 98,
+    "pair": [
+     "valdris",
+     "aldenmark"
+    ],
+    "rate": 1.246211129297412,
+    "delta": 0.0059609341618267475,
+    "flow_term": 0.0,
+    "rate_term": -0.059609341618268044,
+    "net30": 0.0,
+    "gross30": 0.0
+   },
+   {
+    "computed_day": 98,
+    "operative_day": 99,
+    "pair": [
+     "valdris",
+     "aldenmark"
+    ],
+    "rate": 1.2516482496927908,
+    "delta": 0.005437120395378692,
+    "flow_term": 0.0,
+    "rate_term": -0.054371203953787806,
+    "net30": 0.0,
+    "gross30": 0.0
+   },
+   {
+    "computed_day": 99,
+    "operative_day": 100,
+    "pair": [
+     "valdris",
+     "aldenmark"
+    ],
+    "rate": 1.2571287417655677,
+    "delta": 0.005480492072776899,
+    "flow_term": 0.0,
+    "rate_term": -0.05480492072776938,
+    "net30": 0.0,
+    "gross30": 0.0
+   },
+   {
+    "computed_day": 100,
+    "operative_day": 101,
+    "pair": [
+     "valdris",
+     "aldenmark"
+    ],
+    "rate": 1.2625322412358253,
+    "delta": 0.005403499470257644,
+    "flow_term": 0.0,
+    "rate_term": -0.05403499470257622,
+    "net30": 0.0,
+    "gross30": 0.0
+   },
+   {
+    "computed_day": 101,
+    "operative_day": 102,
+    "pair": [
+     "valdris",
+     "aldenmark"
+    ],
+    "rate": 1.2673759172093562,
+    "delta": 0.004843675973530859,
+    "flow_term": 0.0,
+    "rate_term": -0.048436759735309684,
+    "net30": 0.0,
+    "gross30": 0.0
+   },
+   {
+    "computed_day": 102,
+    "operative_day": 103,
+    "pair": [
+     "valdris",
+     "aldenmark"
+    ],
+    "rate": 1.2722220771993482,
+    "delta": 0.004846159989992049,
+    "flow_term": 0.0,
+    "rate_term": -0.04846159989992001,
+    "net30": 0.0,
+    "gross30": 0.0
+   },
+   {
+    "computed_day": 103,
+    "operative_day": 104,
+    "pair": [
+     "valdris",
+     "aldenmark"
+    ],
+    "rate": 1.2769708287616763,
+    "delta": 0.004748751562328124,
+    "flow_term": 0.0,
+    "rate_term": -0.04748751562328124,
+    "net30": 0.0,
+    "gross30": 0.0
+   },
+   {
+    "computed_day": 104,
+    "operative_day": 105,
+    "pair": [
+     "valdris",
+     "aldenmark"
+    ],
+    "rate": 1.281360403184866,
+    "delta": 0.004389574423189657,
+    "flow_term": 0.0,
+    "rate_term": -0.04389574423189646,
+    "net30": 0.0,
+    "gross30": 0.0
+   },
+   {
+    "computed_day": 105,
+    "operative_day": 106,
+    "pair": [
+     "valdris",
+     "aldenmark"
+    ],
+    "rate": 1.2859078727235425,
+    "delta": 0.004547469538676463,
+    "flow_term": 0.0,
+    "rate_term": -0.0454746953867636,
+    "net30": 0.0,
+    "gross30": 0.0
+   },
+   {
+    "computed_day": 106,
+    "operative_day": 107,
+    "pair": [
+     "valdris",
+     "aldenmark"
+    ],
+    "rate": 1.290292503786355,
+    "delta": 0.004384631062812616,
+    "flow_term": 0.0,
+    "rate_term": -0.04384631062812572,
+    "net30": 0.0,
+    "gross30": 0.0
+   },
+   {
+    "computed_day": 107,
+    "operative_day": 108,
+    "pair": [
+     "valdris",
+     "aldenmark"
+    ],
+    "rate": 1.2946551726541802,
+    "delta": 0.0043626688678251035,
+    "flow_term": 0.0,
+    "rate_term": -0.04362668867825198,
+    "net30": 0.0,
+    "gross30": 0.0
+   },
+   {
+    "computed_day": 108,
+    "operative_day": 109,
+    "pair": [
+     "valdris",
+     "aldenmark"
+    ],
+    "rate": 1.298833742417963,
+    "delta": 0.004178569763782836,
+    "flow_term": 0.0,
+    "rate_term": -0.04178569763782934,
+    "net30": 0.0,
+    "gross30": 0.0
+   },
+   {
+    "computed_day": 109,
+    "operative_day": 110,
+    "pair": [
+     "valdris",
+     "aldenmark"
+    ],
+    "rate": 1.3030007844049358,
+    "delta": 0.004167041986972819,
+    "flow_term": 0.0,
+    "rate_term": -0.041670419869728706,
+    "net30": 0.0,
+    "gross30": 0.0
+   },
+   {
+    "computed_day": 110,
+    "operative_day": 111,
+    "pair": [
+     "valdris",
+     "aldenmark"
+    ],
+    "rate": 1.3070611511636698,
+    "delta": 0.004060366758734002,
+    "flow_term": 0.0,
+    "rate_term": -0.040603667587338965,
+    "net30": 0.0,
+    "gross30": 0.0
+   },
+   {
+    "computed_day": 111,
+    "operative_day": 112,
+    "pair": [
+     "valdris",
+     "aldenmark"
+    ],
+    "rate": 1.3108015382277083,
+    "delta": 0.003740387064038453,
+    "flow_term": 0.0,
+    "rate_term": -0.037403870640384806,
+    "net30": 0.0,
+    "gross30": 0.0
+   },
+   {
+    "computed_day": 112,
+    "operative_day": 113,
+    "pair": [
+     "valdris",
+     "aldenmark"
+    ],
+    "rate": 1.3144092112903907,
+    "delta": 0.0036076730626823927,
+    "flow_term": 0.0,
+    "rate_term": -0.036076730626822984,
+    "net30": 0.0,
+    "gross30": 0.0
+   },
+   {
+    "computed_day": 113,
+    "operative_day": 114,
+    "pair": [
+     "valdris",
+     "aldenmark"
+    ],
+    "rate": 1.3181261549881176,
+    "delta": 0.0037169436977269044,
+    "flow_term": 0.0,
+    "rate_term": -0.03716943697726979,
+    "net30": 0.0,
+    "gross30": 0.0
+   },
+   {
+    "computed_day": 114,
+    "operative_day": 115,
+    "pair": [
+     "valdris",
+     "aldenmark"
+    ],
+    "rate": 1.3215745064837752,
+    "delta": 0.0034483514956575867,
+    "flow_term": 0.0,
+    "rate_term": -0.034483514956576755,
+    "net30": 0.0,
+    "gross30": 0.0
+   },
+   {
+    "computed_day": 115,
+    "operative_day": 116,
+    "pair": [
+     "valdris",
+     "aldenmark"
+    ],
+    "rate": 1.3249848442542773,
+    "delta": 0.0034103377705021476,
+    "flow_term": 0.0,
+    "rate_term": -0.034103377705020615,
+    "net30": 0.0,
+    "gross30": 0.0
+   },
+   {
+    "computed_day": 116,
+    "operative_day": 117,
+    "pair": [
+     "valdris",
+     "aldenmark"
+    ],
+    "rate": 1.3283574746558588,
+    "delta": 0.0033726304015815334,
+    "flow_term": 0.0,
+    "rate_term": -0.03372630401581564,
+    "net30": 0.0,
+    "gross30": 0.0
+   },
+   {
+    "computed_day": 117,
+    "operative_day": 118,
+    "pair": [
+     "valdris",
+     "aldenmark"
+    ],
+    "rate": 1.3317783436135517,
+    "delta": 0.003420868957692891,
+    "flow_term": 0.0,
+    "rate_term": -0.03420868957692853,
+    "net30": 0.0,
+    "gross30": 0.0
+   },
+   {
+    "computed_day": 118,
+    "operative_day": 119,
+    "pair": [
+     "valdris",
+     "aldenmark"
+    ],
+    "rate": 1.3348305420901578,
+    "delta": 0.003052198476606094,
+    "flow_term": 0.0,
+    "rate_term": -0.030521984766060065,
+    "net30": 0.0,
+    "gross30": 0.0
+   },
+   {
+    "computed_day": 119,
+    "operative_day": 120,
+    "pair": [
+     "valdris",
+     "aldenmark"
+    ],
+    "rate": 1.3377500935238573,
+    "delta": 0.0029195514336994854,
+    "flow_term": 0.0,
+    "rate_term": -0.029195514336994743,
+    "net30": 0.0,
+    "gross30": 0.0
+   },
+   {
+    "computed_day": 120,
+    "operative_day": 121,
+    "pair": [
+     "valdris",
+     "aldenmark"
+    ],
+    "rate": 1.3407854736285763,
+    "delta": 0.003035380104718932,
+    "flow_term": 0.0,
+    "rate_term": -0.03035380104718874,
+    "net30": 0.0,
+    "gross30": 0.0
+   },
+   {
+    "computed_day": 121,
+    "operative_day": 122,
+    "pair": [
+     "valdris",
+     "aldenmark"
+    ],
+    "rate": 1.343745530974105,
+    "delta": 0.0029600573455288437,
+    "flow_term": 0.0,
+    "rate_term": -0.029600573455287674,
+    "net30": 0.0,
+    "gross30": 0.0
+   },
+   {
+    "computed_day": 122,
+    "operative_day": 123,
+    "pair": [
+     "valdris",
+     "aldenmark"
+    ],
+    "rate": 1.3463818938568675,
+    "delta": 0.0026363628827623664,
+    "flow_term": 0.0,
+    "rate_term": -0.026363628827623775,
+    "net30": 0.0,
+    "gross30": 0.0
+   },
+   {
+    "computed_day": 123,
+    "operative_day": 124,
+    "pair": [
+     "valdris",
+     "aldenmark"
+    ],
+    "rate": 1.3487885092527965,
+    "delta": 0.0024066153959290126,
+    "flow_term": 0.0,
+    "rate_term": -0.024066153959289967,
+    "net30": 0.0,
+    "gross30": 0.0
+   },
+   {
+    "computed_day": 124,
+    "operative_day": 125,
+    "pair": [
+     "valdris",
+     "aldenmark"
+    ],
+    "rate": 1.3511882880756552,
+    "delta": 0.002399778822858689,
+    "flow_term": 0.0,
+    "rate_term": -0.023997788228586087,
+    "net30": 0.0,
+    "gross30": 0.0
+   },
+   {
+    "computed_day": 125,
+    "operative_day": 126,
+    "pair": [
+     "valdris",
+     "aldenmark"
+    ],
+    "rate": 1.3535485859901637,
+    "delta": 0.0023602979145085357,
+    "flow_term": 0.0,
+    "rate_term": -0.023602979145084954,
+    "net30": 0.0,
+    "gross30": 0.0
+   },
+   {
+    "computed_day": 126,
+    "operative_day": 127,
+    "pair": [
+     "valdris",
+     "aldenmark"
+    ],
+    "rate": 1.3559030119721922,
+    "delta": 0.0023544259820285074,
+    "flow_term": 0.0,
+    "rate_term": -0.02354425982028434,
+    "net30": 0.0,
+    "gross30": 0.0
+   },
+   {
+    "computed_day": 127,
+    "operative_day": 128,
+    "pair": [
+     "valdris",
+     "aldenmark"
+    ],
+    "rate": 1.35816984024261,
+    "delta": 0.0022668282704176868,
+    "flow_term": 0.0,
+    "rate_term": -0.022668282704176784,
+    "net30": 0.0,
+    "gross30": 0.0
+   },
+   {
+    "computed_day": 128,
+    "operative_day": 129,
+    "pair": [
+     "valdris",
+     "aldenmark"
+    ],
+    "rate": 1.3602627198779318,
+    "delta": 0.002092879635321898,
+    "flow_term": 0.0,
+    "rate_term": -0.020928796353219717,
+    "net30": 0.0,
+    "gross30": 0.0
+   },
+   {
+    "computed_day": 129,
+    "operative_day": 130,
+    "pair": [
+     "valdris",
+     "aldenmark"
+    ],
+    "rate": 1.3612976414488487,
+    "delta": 0.0010349215709168913,
+    "flow_term": 0.0,
+    "rate_term": -0.010349215709168948,
+    "net30": 0.0,
+    "gross30": 0.0
+   },
+   {
+    "computed_day": 130,
+    "operative_day": 131,
+    "pair": [
+     "valdris",
+     "aldenmark"
+    ],
+    "rate": 1.3621746391915426,
+    "delta": 0.0008769977426938969,
+    "flow_term": 0.0,
+    "rate_term": -0.00876997742693917,
+    "net30": 0.0,
+    "gross30": 0.0
+   },
+   {
+    "computed_day": 131,
+    "operative_day": 132,
+    "pair": [
+     "valdris",
+     "aldenmark"
+    ],
+    "rate": 1.3629086432820647,
+    "delta": 0.0007340040905221556,
+    "flow_term": 0.0,
+    "rate_term": -0.007340040905221744,
+    "net30": 0.0,
+    "gross30": 0.0
+   },
+   {
+    "computed_day": 132,
+    "operative_day": 133,
+    "pair": [
+     "valdris",
+     "aldenmark"
+    ],
+    "rate": 1.3636853025471167,
+    "delta": 0.0007766592650519932,
+    "flow_term": 0.0,
+    "rate_term": -0.007766592650520619,
+    "net30": 0.0,
+    "gross30": 0.0
+   },
+   {
+    "computed_day": 133,
+    "operative_day": 134,
+    "pair": [
+     "valdris",
+     "aldenmark"
+    ],
+    "rate": 1.364337690654014,
+    "delta": 0.0006523881068971615,
+    "flow_term": 0.0,
+    "rate_term": -0.0065238810689705815,
+    "net30": 0.0,
+    "gross30": 0.0
+   },
+   {
+    "computed_day": 134,
+    "operative_day": 135,
+    "pair": [
+     "valdris",
+     "aldenmark"
+    ],
+    "rate": 1.364859819985375,
+    "delta": 0.0005221293313610875,
+    "flow_term": 0.0,
+    "rate_term": -0.005221293313610535,
+    "net30": 0.0,
+    "gross30": 0.0
+   },
+   {
+    "computed_day": 135,
+    "operative_day": 136,
+    "pair": [
+     "valdris",
+     "aldenmark"
+    ],
+    "rate": 1.3654036575009396,
+    "delta": 0.000543837515564638,
+    "flow_term": 0.0,
+    "rate_term": -0.005438375155646505,
+    "net30": 0.0,
+    "gross30": 0.0
+   },
+   {
+    "computed_day": 136,
+    "operative_day": 137,
+    "pair": [
+     "valdris",
+     "aldenmark"
+    ],
+    "rate": 1.3666654852342632,
+    "delta": 0.0012618277333236172,
+    "flow_term": 0.0,
+    "rate_term": -0.012618277333236928,
+    "net30": 0.0,
+    "gross30": 0.0
+   },
+   {
+    "computed_day": 137,
+    "operative_day": 138,
+    "pair": [
+     "valdris",
+     "aldenmark"
+    ],
+    "rate": 1.3678896144342598,
+    "delta": 0.001224129199996593,
+    "flow_term": 0.0,
+    "rate_term": -0.0122412919999653,
+    "net30": 0.0,
+    "gross30": 0.0
+   },
+   {
+    "computed_day": 138,
+    "operative_day": 139,
+    "pair": [
+     "valdris",
+     "aldenmark"
+    ],
+    "rate": 1.3691301056876837,
+    "delta": 0.0012404912534238477,
+    "flow_term": 0.0,
+    "rate_term": -0.012404912534238685,
+    "net30": 0.0,
+    "gross30": 0.0
+   },
+   {
+    "computed_day": 139,
+    "operative_day": 140,
+    "pair": [
+     "valdris",
+     "aldenmark"
+    ],
+    "rate": 1.370225728615828,
+    "delta": 0.0010956229281442464,
+    "flow_term": 0.0,
+    "rate_term": -0.010956229281441576,
+    "net30": 0.0,
+    "gross30": 0.0
+   },
+   {
+    "computed_day": 140,
+    "operative_day": 141,
+    "pair": [
+     "valdris",
+     "aldenmark"
+    ],
+    "rate": 1.3712924492569112,
+    "delta": 0.001066720641083263,
+    "flow_term": 0.0,
+    "rate_term": -0.010667206410831805,
+    "net30": 0.0,
+    "gross30": 0.0
+   },
+   {
+    "computed_day": 141,
+    "operative_day": 142,
+    "pair": [
+     "valdris",
+     "aldenmark"
+    ],
+    "rate": 1.372327064464469,
+    "delta": 0.0010346152075577653,
+    "flow_term": 0.0,
+    "rate_term": -0.01034615207557716,
+    "net30": 0.0,
+    "gross30": 0.0
+   },
+   {
+    "computed_day": 142,
+    "operative_day": 143,
+    "pair": [
+     "valdris",
+     "aldenmark"
+    ],
+    "rate": 1.3733445165979377,
+    "delta": 0.0010174521334687103,
+    "flow_term": 0.0,
+    "rate_term": -0.010174521334688047,
+    "net30": 0.0,
+    "gross30": 0.0
+   },
+   {
+    "computed_day": 143,
+    "operative_day": 144,
+    "pair": [
+     "valdris",
+     "aldenmark"
+    ],
+    "rate": 1.3743489968904454,
+    "delta": 0.00100448029250777,
+    "flow_term": 0.0,
+    "rate_term": -0.010044802925077916,
+    "net30": 0.0,
+    "gross30": 0.0
+   },
+   {
+    "computed_day": 144,
+    "operative_day": 145,
+    "pair": [
+     "valdris",
+     "aldenmark"
+    ],
+    "rate": 1.375340236185716,
+    "delta": 0.000991239295270674,
+    "flow_term": 0.0,
+    "rate_term": -0.009912392952706274,
+    "net30": 0.0,
+    "gross30": 0.0
+   },
+   {
+    "computed_day": 145,
+    "operative_day": 146,
+    "pair": [
+     "valdris",
+     "aldenmark"
+    ],
+    "rate": 1.3763440427481641,
+    "delta": 0.0010038065624480286,
+    "flow_term": 0.0,
+    "rate_term": -0.01003806562448041,
+    "net30": 0.0,
+    "gross30": 0.0
+   },
+   {
+    "computed_day": 146,
+    "operative_day": 147,
+    "pair": [
+     "valdris",
+     "aldenmark"
+    ],
+    "rate": 1.3773353503127814,
+    "delta": 0.0009913075646172942,
+    "flow_term": 0.0,
+    "rate_term": -0.009913075646172345,
+    "net30": 0.0,
+    "gross30": 0.0
+   },
+   {
+    "computed_day": 147,
+    "operative_day": 148,
+    "pair": [
+     "valdris",
+     "aldenmark"
+    ],
+    "rate": 1.3783358582580543,
+    "delta": 0.0010005079452728438,
+    "flow_term": 0.0,
+    "rate_term": -0.010005079452729458,
+    "net30": 0.0,
+    "gross30": 0.0
+   },
+   {
+    "computed_day": 148,
+    "operative_day": 149,
+    "pair": [
+     "valdris",
+     "aldenmark"
+    ],
+    "rate": 1.3792306228530142,
+    "delta": 0.0008947645949599625,
+    "flow_term": 0.0,
+    "rate_term": -0.008947645949598529,
+    "net30": 0.0,
+    "gross30": 0.0
+   },
+   {
+    "computed_day": 149,
+    "operative_day": 150,
+    "pair": [
+     "valdris",
+     "aldenmark"
+    ],
+    "rate": 1.3801107293794859,
+    "delta": 0.0008801065264716357,
+    "flow_term": 0.0,
+    "rate_term": -0.008801065264715392,
+    "net30": 0.0,
+    "gross30": 0.0
+   },
+   {
+    "computed_day": 150,
+    "operative_day": 151,
+    "pair": [
+     "valdris",
+     "aldenmark"
+    ],
+    "rate": 1.380982759518057,
+    "delta": 0.0008720301385711782,
+    "flow_term": 0.0,
+    "rate_term": -0.008720301385712233,
+    "net30": 0.0,
+    "gross30": 0.0
+   }
+  ],
+  "tariff_moves": [
+   {
+    "day": 1,
+    "country": "valdris",
+    "good": "food",
+    "old": 0.0,
+    "new": 0.05,
+    "direction": "up",
+    "support": 0.04000000000000001,
+    "gains": 0.22,
+    "losses": 0.18,
+    "factor": 1.0,
+    "margin_delta": 0.0,
+    "treasury_need": 0.0,
+    "detail": [
+     [
+      "Industrial Bloc",
+      0.0,
+      0.0
+     ],
+     [
+      "Agrarian League",
+      1.0,
+      0.22
+     ],
+     [
+      "Fiscal Conservatives",
+      -1.0,
+      -0.18
+     ],
+     [
+      "Labour Alliance",
+      0.0,
+      0.0
+     ],
+     [
+      "Green Accord",
+      0.0,
+      0.0
+     ]
+    ]
+   },
+   {
+    "day": 1,
+    "country": "valdris",
+    "good": "fuel",
+    "old": 0.0,
+    "new": 0.05,
+    "direction": "up",
+    "support": 0.10000000000000003,
+    "gains": 0.28,
+    "losses": 0.18,
+    "factor": 1.0,
+    "margin_delta": 0.0,
+    "treasury_need": 0.0,
+    "detail": [
+     [
+      "Industrial Bloc",
+      1.0,
+      0.28
+     ],
+     [
+      "Agrarian League",
+      0.0,
+      0.0
+     ],
+     [
+      "Fiscal Conservatives",
+      -1.0,
+      -0.18
+     ],
+     [
+      "Labour Alliance",
+      0.0,
+      0.0
+     ],
+     [
+      "Green Accord",
+      0.0,
+      0.0
+     ]
+    ]
+   },
+   {
+    "day": 1,
+    "country": "valdris",
+    "good": "metal",
+    "old": 0.0,
+    "new": 0.05,
+    "direction": "up",
+    "support": 0.10000000000000003,
+    "gains": 0.28,
+    "losses": 0.18,
+    "factor": 1.0,
+    "margin_delta": 0.0,
+    "treasury_need": 0.0,
+    "detail": [
+     [
+      "Industrial Bloc",
+      1.0,
+      0.28
+     ],
+     [
+      "Agrarian League",
+      0.0,
+      0.0
+     ],
+     [
+      "Fiscal Conservatives",
+      -1.0,
+      -0.18
+     ],
+     [
+      "Labour Alliance",
+      0.0,
+      0.0
+     ],
+     [
+      "Green Accord",
+      0.0,
+      0.0
+     ]
+    ]
+   },
+   {
+    "day": 1,
+    "country": "valdris",
+    "good": "lumber",
+    "old": 0.0,
+    "new": 0.05,
+    "direction": "up",
+    "support": 0.10000000000000003,
+    "gains": 0.28,
+    "losses": 0.18,
+    "factor": 1.0,
+    "margin_delta": 0.0,
+    "treasury_need": 0.0,
+    "detail": [
+     [
+      "Industrial Bloc",
+      1.0,
+      0.28
+     ],
+     [
+      "Agrarian League",
+      0.0,
+      0.0
+     ],
+     [
+      "Fiscal Conservatives",
+      -1.0,
+      -0.18
+     ],
+     [
+      "Labour Alliance",
+      0.0,
+      0.0
+     ],
+     [
+      "Green Accord",
+      0.0,
+      0.0
+     ]
+    ]
+   },
+   {
+    "day": 1,
+    "country": "valdris",
+    "good": "tools",
+    "old": 0.0,
+    "new": 0.05,
+    "direction": "up",
+    "support": 0.10000000000000003,
+    "gains": 0.28,
+    "losses": 0.18,
+    "factor": 1.0,
+    "margin_delta": 0.0,
+    "treasury_need": 0.0,
+    "detail": [
+     [
+      "Industrial Bloc",
+      1.0,
+      0.28
+     ],
+     [
+      "Agrarian League",
+      0.0,
+      0.0
+     ],
+     [
+      "Fiscal Conservatives",
+      -1.0,
+      -0.18
+     ],
+     [
+      "Labour Alliance",
+      0.0,
+      0.0
+     ],
+     [
+      "Green Accord",
+      0.0,
+      0.0
+     ]
+    ]
+   },
+   {
+    "day": 1,
+    "country": "valdris",
+    "good": "housing_material",
+    "old": 0.0,
+    "new": 0.05,
+    "direction": "up",
+    "support": 0.10000000000000003,
+    "gains": 0.28,
+    "losses": 0.18,
+    "factor": 1.0,
+    "margin_delta": 0.0,
+    "treasury_need": 0.0,
+    "detail": [
+     [
+      "Industrial Bloc",
+      1.0,
+      0.28
+     ],
+     [
+      "Agrarian League",
+      0.0,
+      0.0
+     ],
+     [
+      "Fiscal Conservatives",
+      -1.0,
+      -0.18
+     ],
+     [
+      "Labour Alliance",
+      0.0,
+      0.0
+     ],
+     [
+      "Green Accord",
+      0.0,
+      0.0
+     ]
+    ]
+   },
+   {
+    "day": 2,
+    "country": "valdris",
+    "good": "medicine",
+    "old": 0.0,
+    "new": 0.05,
+    "direction": "up",
+    "support": 0.030000000000000082,
+    "gains": 0.21000000000000008,
+    "losses": 0.18,
+    "factor": 1.0,
+    "margin_delta": 0.0,
+    "treasury_need": 0.0,
+    "detail": [
+     [
+      "Industrial Bloc",
+      0.0,
+      0.0
+     ],
+     [
+      "Agrarian League",
+      0.0,
+      0.0
+     ],
+     [
+      "Fiscal Conservatives",
+      -1.0,
+      -0.18
+     ],
+     [
+      "Labour Alliance",
+      0.0,
+      0.0
+     ],
+     [
+      "Green Accord",
+      1.0,
+      0.21000000000000008
+     ]
+    ]
+   },
+   {
+    "day": 91,
+    "country": "valdris",
+    "good": "food",
+    "old": 0.05,
+    "new": 0.1,
+    "direction": "up",
+    "support": 0.04000000000000001,
+    "gains": 0.22,
+    "losses": 0.18,
+    "factor": 1.0,
+    "margin_delta": 0.0,
+    "treasury_need": 0.0,
+    "detail": [
+     [
+      "Industrial Bloc",
+      0.0,
+      0.0
+     ],
+     [
+      "Agrarian League",
+      1.0,
+      0.22
+     ],
+     [
+      "Fiscal Conservatives",
+      -1.0,
+      -0.18
+     ],
+     [
+      "Labour Alliance",
+      0.0,
+      0.0
+     ],
+     [
+      "Green Accord",
+      0.0,
+      0.0
+     ]
+    ]
+   },
+   {
+    "day": 91,
+    "country": "valdris",
+    "good": "fuel",
+    "old": 0.05,
+    "new": 0.1,
+    "direction": "up",
+    "support": 0.8200000000000001,
+    "gains": 1.0,
+    "losses": 0.18,
+    "factor": 1.0,
+    "margin_delta": 0.0,
+    "treasury_need": 0.0,
+    "detail": [
+     [
+      "Industrial Bloc",
+      1.0,
+      1.0
+     ],
+     [
+      "Agrarian League",
+      0.0,
+      0.0
+     ],
+     [
+      "Fiscal Conservatives",
+      -1.0,
+      -0.18
+     ],
+     [
+      "Labour Alliance",
+      0.0,
+      0.0
+     ],
+     [
+      "Green Accord",
+      0.0,
+      0.0
+     ]
+    ]
+   },
+   {
+    "day": 91,
+    "country": "valdris",
+    "good": "metal",
+    "old": 0.05,
+    "new": 0.1,
+    "direction": "up",
+    "support": 0.8200000000000001,
+    "gains": 1.0,
+    "losses": 0.18,
+    "factor": 1.0,
+    "margin_delta": 0.0,
+    "treasury_need": 0.0,
+    "detail": [
+     [
+      "Industrial Bloc",
+      1.0,
+      1.0
+     ],
+     [
+      "Agrarian League",
+      0.0,
+      0.0
+     ],
+     [
+      "Fiscal Conservatives",
+      -1.0,
+      -0.18
+     ],
+     [
+      "Labour Alliance",
+      0.0,
+      0.0
+     ],
+     [
+      "Green Accord",
+      0.0,
+      0.0
+     ]
+    ]
+   },
+   {
+    "day": 91,
+    "country": "valdris",
+    "good": "lumber",
+    "old": 0.05,
+    "new": 0.1,
+    "direction": "up",
+    "support": 0.8200000000000001,
+    "gains": 1.0,
+    "losses": 0.18,
+    "factor": 1.0,
+    "margin_delta": 0.0,
+    "treasury_need": 0.0,
+    "detail": [
+     [
+      "Industrial Bloc",
+      1.0,
+      1.0
+     ],
+     [
+      "Agrarian League",
+      0.0,
+      0.0
+     ],
+     [
+      "Fiscal Conservatives",
+      -1.0,
+      -0.18
+     ],
+     [
+      "Labour Alliance",
+      0.0,
+      0.0
+     ],
+     [
+      "Green Accord",
+      0.0,
+      0.0
+     ]
+    ]
+   },
+   {
+    "day": 91,
+    "country": "valdris",
+    "good": "tools",
+    "old": 0.05,
+    "new": 0.1,
+    "direction": "up",
+    "support": 0.8200000000000001,
+    "gains": 1.0,
+    "losses": 0.18,
+    "factor": 1.0,
+    "margin_delta": 0.0,
+    "treasury_need": 0.0,
+    "detail": [
+     [
+      "Industrial Bloc",
+      1.0,
+      1.0
+     ],
+     [
+      "Agrarian League",
+      0.0,
+      0.0
+     ],
+     [
+      "Fiscal Conservatives",
+      -1.0,
+      -0.18
+     ],
+     [
+      "Labour Alliance",
+      0.0,
+      0.0
+     ],
+     [
+      "Green Accord",
+      0.0,
+      0.0
+     ]
+    ]
+   },
+   {
+    "day": 91,
+    "country": "valdris",
+    "good": "housing_material",
+    "old": 0.05,
+    "new": 0.1,
+    "direction": "up",
+    "support": 0.8200000000000001,
+    "gains": 1.0,
+    "losses": 0.18,
+    "factor": 1.0,
+    "margin_delta": 0.0,
+    "treasury_need": 0.0,
+    "detail": [
+     [
+      "Industrial Bloc",
+      1.0,
+      1.0
+     ],
+     [
+      "Agrarian League",
+      0.0,
+      0.0
+     ],
+     [
+      "Fiscal Conservatives",
+      -1.0,
+      -0.18
+     ],
+     [
+      "Labour Alliance",
+      0.0,
+      0.0
+     ],
+     [
+      "Green Accord",
+      0.0,
+      0.0
+     ]
+    ]
+   },
+   {
+    "day": 92,
+    "country": "valdris",
+    "good": "medicine",
+    "old": 0.05,
+    "new": 0.1,
+    "direction": "up",
+    "support": 0.8200000000000001,
+    "gains": 1.0,
+    "losses": 0.18,
+    "factor": 1.0,
+    "margin_delta": 0.0,
+    "treasury_need": 0.0,
+    "detail": [
+     [
+      "Industrial Bloc",
+      0.0,
+      0.0
+     ],
+     [
+      "Agrarian League",
+      0.0,
+      0.0
+     ],
+     [
+      "Fiscal Conservatives",
+      -1.0,
+      -0.18
+     ],
+     [
+      "Labour Alliance",
+      0.0,
+      0.0
+     ],
+     [
+      "Green Accord",
+      1.0,
+      1.0
+     ]
+    ]
+   }
+  ],
+  "tariffs": {
+   "valdris|food": 0.1,
+   "valdris|fuel": 0.1,
+   "valdris|metal": 0.1,
+   "valdris|lumber": 0.1,
+   "valdris|tools": 0.1,
+   "valdris|housing_material": 0.1,
+   "valdris|medicine": 0.1
+  },
+  "permits_granted": 0,
+  "permits_pending": 0,
+  "permits_denied": 0,
+  "permit_refusals": [],
+  "seizures": [],
+  "scan_outcomes": {
+   "surplus_low": 15963,
+   "shortage_low": 193,
+   "spread_fail_importer": 38,
+   "demand_no_crossing": 6
+  },
+  "formation_demand": {
+   "Lakeside|valdris|Eastmarch|aldenmark": {
+    "56": 16.245922244999655,
+    "58": 11.454589830120183,
+    "66": 12.022127649395493,
+    "67": 14.056969135982293,
+    "71": 12.193788503059928
+   },
+   "Harrowfield|valdris|Eastmarch|aldenmark": {
+    "66": 12.5
+   }
+  },
+  "transfer_tax_skipped": [],
+  "cb_distributors": [],
+  "cb_seed": {
+   "out": 0.0,
+   "in": 0.0
+  }
+ }
+}

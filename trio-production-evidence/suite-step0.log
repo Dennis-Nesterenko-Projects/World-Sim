@@ -1,0 +1,49 @@
+bringing up nodes...
+bringing up nodes...
+
+........................................................................ [  5%]
+........................................................................ [ 10%]
+........................................................................ [ 15%]
+........................................................................ [ 20%]
+........................................................................ [ 25%]
+........................................................................ [ 30%]
+........................................................................ [ 35%]
+........................................................................ [ 40%]
+........................................................................ [ 45%]
+........................................................................ [ 50%]
+........................................................................ [ 55%]
+........................................................................ [ 60%]
+........................................................................ [ 65%]
+........................................................................ [ 70%]
+........................................................................ [ 75%]
+........................................................................ [ 80%]
+........................................................................ [ 85%]
+........................................................................ [ 91%]
+........................................................................ [ 96%]
+.................F......................................                 [100%]
+=================================== FAILURES ===================================
+_____________________ test_unmigrated_inventory_unchanged ______________________
+[gw1] linux -- Python 3.12.3 /home/hatch/workspace/vespera-venv/bin/python
+
+    def test_unmigrated_inventory_unchanged():
+        found = _scan(READ_RE)
+        # The pilot caller contributes nothing to the inventory (migrated);
+        # everything else must match the pinned list exactly.
+>       assert found == UNMIGRATED, (
+            "Direct town-read inventory changed. Added: "
+            f"{dict(found - UNMIGRATED)}; removed/migrated: "
+            f"{dict(UNMIGRATED - found)}. If you migrated a site, move its "
+            "count out of UNMIGRATED in the same change; if you added a "
+            "direct read, route it through vespera.world_state instead.")
+E       AssertionError: Direct town-read inventory changed. Added: {('production_diagnostics.py', 'towns[town].water_supply'): 1}; removed/migrated: {}. If you migrated a site, move its count out of UNMIGRATED in the same change; if you added a direct read, route it through vespera.world_state instead.
+E       assert Counter({('co..._supply'): 1}) == Counter({('co...sources'): 1})
+E         
+E         Omitting 8 identical items, use -vv to show
+E         Left contains 1 more item:
+E         {('production_diagnostics.py', 'towns[town].water_supply'): 1}
+E         Use -v to get more diff
+
+tests/test_world_state_access.py:144: AssertionError
+=========================== short test summary info ============================
+FAILED tests/test_world_state_access.py::test_unmigrated_inventory_unchanged
+1 failed, 1423 passed in 2253.00s (0:37:32)

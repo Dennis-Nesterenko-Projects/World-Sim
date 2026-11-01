@@ -113,6 +113,7 @@ from vespera.emergent_generation import (
 from vespera.population_groups import PopulationGroup
 from vespera.wage_service import published_blended_wage as _wage_for
 from vespera.wage_service import published_mean_wage as _wage_mean
+from vespera.world_state import town_water_supply
 
 # ---------------------------------------------------------------- constants
 CAPITAL_SEED = 10000.0
@@ -155,6 +156,28 @@ GENERATOR_TYPES = {
     "gas": {"fuel": "gas", "fuel_per_output": 0.5, "cf_avg": 1.0, "metal_per_cap": 0.30, "renewable": False},
 }
 WATER_PER_UNIT = 0.3
+# --- production-scaling calibration constants (SETT item 14, A6) ---
+# PROBE values only: final values come from calibration runs filed
+# with spoilage-adjusted justification BEFORE the acceptance run.
+# They are signal-definition constants, not thresholds: the gap bar
+# UNMET_THRESHOLD = 10.0 (emergent_generation.py) never moves.
+COVER_DAYS = 30  # calibrated: grid showed 15/30/60 nearly identical at 0.10
+STEP_FRACTION = 0.10  # CALIBRATED (see calibration filing): 0.175/0.25 collapse
+# Grain spoilage mirror of food_chain.GRAIN_SPOILAGE_PER_DAY (0.5%/day,
+# food_chain.py:97). No runtime import (food_chain imports this module);
+# tests/test_production_diagnostics.py asserts the two stay equal.
+GRAIN_SPOILAGE_PER_DAY = 0.005
+# Starvation-clock grace floor (SETT item 14, A5): grace = construction
+# duration, floored at 30 days. Recorded on the operation at opening;
+# the clock itself lives in food_chain.py (see grace_until_day).
+STARVATION_GRACE_FLOOR_DAYS = 30
+# --- water-capacity writer probe parameters (SETT item 14, A2, step 2) ---
+# Sized in trio-production-evidence/calibration-filing.md from
+# re-derived Valdris arithmetic (shortfall ~2542 units). Probe
+# values: expansion is demand-proven only (a water block that day),
+# costed from pool capital, capped per town per day.
+WATER_EXPANSION_PER_DAY = 6.0  # supply units per town per blocked day
+WATER_EXPANSION_COST_PER_UNIT = 5.0  # $ per supply unit, pool capital
 ACADEMIA_SITE = {
     # stage: (students, faculty, construction workers, duration days)
     2: (100.0, 10.0, 20.0, 4),
@@ -191,6 +214,28 @@ def _capacity_for(unmet: float, rng: random.Random) -> float:
     return float(max(6.0, base + rng.choice([-2, 0, 2])))
 
 
+def _scaled_capacity_for(gap: float, rng: random.Random,
+                         labour_headroom: float, water_headroom: float,
+                         land_ceiling: Optional[float] = None) -> float:
+    """Proportional capacity step (production scaling §2.3).
+
+    capacity = min(gap x STEP_FRACTION + noise, labour headroom,
+    water headroom, land ceiling), floored at 6.0. The brakes are
+    the existing ones (land ceiling, labour-pool gate, water gate,
+    2-site cap at the call site); the step itself becomes a
+    feedback: large-gap towns build large capacity, near-satisfied
+    towns build small. The 6.0 floor matches _capacity_for; the
+    call site's labour/water gates block formation when even the
+    floor does not fit, exactly as before. Mines keep the banded
+    _capacity_for (SETT Q5: mines already read end demand).
+    """
+    stepped = gap * STEP_FRACTION + rng.choice([-2, 0, 2])
+    cap = min(stepped, labour_headroom, water_headroom)
+    if land_ceiling is not None:
+        cap = min(cap, land_ceiling)
+    return float(max(6.0, cap))
+
+
 # ---------------------------------------------------------------- entities
 @dataclass
 class COperation:
@@ -214,6 +259,12 @@ class COperation:
     productivity_factor: float = 1.0
     training_factor: float = 1.0
     opened_day: int = 0
+    # Production scaling (SETT item 14, A5): last day of starvation-clock
+    # grace for a food processor, opened_day + max(site duration, 30).
+    # 0 = no grace (non-food operations). Record only: the clock lives
+    # in food_chain.py and does not read this field yet (contract
+    # follow-up, see trio-production evidence pack step-4 gate).
+    grace_until_day: int = 0
     tool_stock: float = 0.0
     tool_required: float = 0.0
     kind: str = "enterprise"  # enterprise | mine | energy | generator | distributor
@@ -835,6 +886,25 @@ class ConstructionWorld:
         self.graduates_skilled_placed: float = 0.0
         self._counters: Dict[Tuple[str, str], int] = {}
         self._blocked_log: List[str] = []
+        # PRODUCTION SCALING, step 0 (SETT item 14, A3): read-only
+        # diagnostic state. No existing rule reads these; they change
+        # no decision, price, or total. Old-checkpoint worlds lack
+        # them: every reader below uses getattr defaults.
+        # Grain-stock estimate, re-derived each step from the food
+        # layer's published actuals (food_actual_prev). See
+        # _update_grain_stock_estimate for the recurrence and lag.
+        self._grain_stock_by_town: Dict[str, float] = {}
+        self._grain_stock_source: object = None
+        # Structured water-gate block counts (the _blocked_log
+        # strings stay the human record; these are the counters).
+        self._water_blocks_today: Dict[str, int] = {}
+        self._water_blocks_total: Dict[str, int] = {}
+        # Water-supply creation values + expansion ledger (EN-P2
+        # water leg, step 2 writer; step 0 only records the base).
+        self.water_supply_base: Dict[str, float] = {
+            t.name: float(t.water_supply) for t in towns}
+        self.water_expansion_by_town: Dict[str, float] = {}
+        self.water_expansion_log: List[Dict[str, object]] = []
         # FORMATION-PHASE INDEX (optimisation Tier A item 4, pure
         # engineering, no rule change): built by
         # _build_formation_ctx() immediately before the formation
@@ -1291,6 +1361,128 @@ class ConstructionWorld:
             return _ctx["water"].get(town, 0.0) * WATER_PER_UNIT
         return sum(e.capacity for e in self.operations.values()
                    if e.town == town) * WATER_PER_UNIT
+
+    def _update_grain_stock_estimate(self) -> None:
+        """Re-derive town grain stocks from published food actuals.
+
+        Production scaling, step 0. The food layer owns the true
+        grain stock (FoodChainWorld.town_state) and cannot be read
+        from here (no back-reference; food_chain.py is outside this
+        lane's contract). It publishes one-day-lagged actuals onto
+        this world as ``food_actual_prev`` (food_chain.py:663, a
+        fresh dict each food day). This tracker folds those actuals
+        into a stock estimate with the food layer's own recurrence,
+        mirroring its filters exactly: farms (kind == "farm") add
+        harvest; food operations (output == "food") consume 1:1;
+        the remainder spoils at GRAIN_SPOILAGE_PER_DAY. The estimate
+        therefore equals the true end-of-day stock for the last
+        published day, to float error, whenever the food layer ran,
+        except for an operation closed by this world's own step
+        between publication and application: its last published day
+        is skipped (the operation is gone from ``operations``), so
+        the estimate understates that day's flow for that operation
+        only, once. It is 0.0 without a food layer (no grain stocks
+        exist there). Identity-guarded on the published dict object: applying the
+        same day's actuals twice would double-count, so a repeat
+        call with the same dict is a no-op. Old-checkpoint worlds
+        (no attributes yet) initialise via getattr defaults.
+        """
+        published = getattr(self, "food_actual_prev", None)
+        if published is None or published is getattr(
+                self, "_grain_stock_source", None):
+            return
+        stock = dict(getattr(self, "_grain_stock_by_town", {}) or {})
+        for eid, actual in published.items():
+            op = self.operations.get(eid)
+            if op is None:
+                continue
+            if op.kind == "farm":
+                stock[op.town] = stock.get(op.town, 0.0) + float(actual)
+            elif op.output == "food":
+                stock[op.town] = stock.get(op.town, 0.0) - float(actual)
+        decay = 1.0 - GRAIN_SPOILAGE_PER_DAY
+        self._grain_stock_by_town = {
+            t: max(0.0, s * decay) for t, s in stock.items()}
+        self._grain_stock_source = published
+
+    def grain_stock_estimate(self, town: str) -> float:
+        """Last published day's grain stock estimate for one town."""
+        self._update_grain_stock_estimate()
+        return float(getattr(
+            self, "_grain_stock_by_town", {}).get(town, 0.0))
+
+    def stock_cover_term(self, town: str,
+                         cover_days: Optional[float] = None) -> float:
+        """Grain stock as a daily flow: stock / COVER_DAYS.
+
+        cover_days resolves at call time (never a bound default),
+        so calibration runs that set the module constant take
+        effect without reimporting.
+        """
+        if cover_days is None:
+            cover_days = COVER_DAYS
+        return self.grain_stock_estimate(town) / cover_days
+
+    def _resource_stock_cover(self, resource: str,
+                              cover_days: Optional[float] = None) -> float:
+        """Stock term for the raw-availability gate (SETT item 14, A1).
+
+        The gate compares daily flows, so a stock level enters as
+        stock / COVER_DAYS, the same conversion as the farm anchor.
+        Only grain has a stock record today (the food layer's grain
+        stock, via the tracker, summed across towns to match the
+        gate's global supply scope). Every other direct-resource
+        good (coal, iron_ore, timber, herbs, fibre) has no stock
+        record anywhere in live code, so its term is 0.0 until a
+        stock publisher exists for it; the gate for those goods is
+        unchanged, not silently redefined.
+        """
+        if resource != "grain":
+            return 0.0
+        if cover_days is None:
+            cover_days = COVER_DAYS
+        total = sum(self.grain_stock_estimate(t) for t in self.towns)
+        return total / cover_days if cover_days else 0.0
+
+    def _expand_water_supply(self) -> None:
+        """EN-P2 water leg (SETT item 14, A2, step 2): the first live
+        writer of Town.water_supply (gaps-log line 472: fixed at
+        creation, never raised). Demand-proven only: a town expands
+        only on a day its formation phase logged a water-capacity
+        block. Expansion is capped per town per day
+        (WATER_EXPANSION_PER_DAY), costed from the town country's
+        pool capital (WATER_EXPANSION_COST_PER_UNIT), partial when
+        capital is short, never negative. No ceiling: supply chases
+        proven blocked demand, and every expansion is logged and
+        published (water_supply_base + water_expansion_by_town +
+        water_expansion_log). Runs after the formation phase, so it
+        never pre-empts the same day's gate. Valdris-sized in the
+        calibration filing; Earth arithmetic is filed separately
+        and Valdris numbers never transfer by assumption.
+        """
+        for town in sorted(self.towns):
+            blocks = getattr(self, "_water_blocks_today", {}).get(town, 0)
+            if not blocks:
+                continue
+            country = self._country_of_town(town)
+            affordable = max(0.0, self.pool_capital(country)
+                             / WATER_EXPANSION_COST_PER_UNIT) \
+                if WATER_EXPANSION_COST_PER_UNIT > 0 else WATER_EXPANSION_PER_DAY
+            expansion = min(WATER_EXPANSION_PER_DAY, affordable)
+            if expansion <= 0:
+                continue
+            cost = expansion * WATER_EXPANSION_COST_PER_UNIT
+            town_obj = self.towns[town]
+            before = float(town_obj.water_supply)
+            town_obj.water_supply = before + expansion
+            self.charge_capital(country, cost)
+            self.water_expansion_by_town[town] = \
+                self.water_expansion_by_town.get(town, 0.0) + expansion
+            self.water_expansion_log.append({
+                "day": self.day, "town": town, "blocks": blocks,
+                "expansion": expansion, "cost": cost,
+                "supply_before": before,
+                "supply_after": float(town_obj.water_supply)})
 
     def town_grievance(self, town: str) -> float:
         food_demand = self.final_demand(town, "food")
@@ -2671,11 +2863,35 @@ class ConstructionWorld:
             unmet = total - self.local_supply(town, output)
         if unmet <= UNMET_THRESHOLD:
             return None
-        capacity = _capacity_for(unmet, self.rng)
-        workforce = capacity
+        # Production scaling §2.3: proportional capacity step within
+        # the existing brakes. SCOPE, EVIDENCED 2026-11-01: the step
+        # applies ONLY to food-processor formation in food-layer
+        # worlds. General application broke 14 settled tests, and
+        # food-only application in non-food chains still broke 6
+        # (distributor formation 0 vs 1, no formed niche scans,
+        # archival +11, grievance remeasurement drift) by letting
+        # food sites take the labour-pool headroom that settled
+        # chains rely on; with site scaling off, all 29 tests in
+        # those files pass. Food-layer worlds keep the scaled step
+        # (calibration + 360-day evidence measured there). Mines
+        # keep banded steps (SETT Q5); other goods keep banded
+        # steps until a ruling re-baselines them. The gate fix
+        # (A1) still generalises to all direct-resource goods.
+        # Headrooms are computed here and the labour/water gates
+        # below stay as backstops (they log the block when the 6.0
+        # floor itself does not fit).
         led = self.ledgers[town]
-        if (led.employed_lab + led.employed_skilled + led.construction_lab
-                + led.construction_skilled + workforce > led.labour_pool + 1e-9):
+        _used = (led.employed_lab + led.employed_skilled
+                 + led.construction_lab + led.construction_skilled)
+        if output == "food" and getattr(self, "food_layer_active", False):
+            _water_headroom = (town_water_supply(self.towns[town])
+                               - self.water_used(town)) / WATER_PER_UNIT
+            capacity = _scaled_capacity_for(
+                unmet, self.rng, led.labour_pool - _used, _water_headroom)
+        else:
+            capacity = _capacity_for(unmet, self.rng)
+        workforce = capacity
+        if (_used + workforce > led.labour_pool + 1e-9):
             self._blocked_log.append(
                 f"day {self.day}: {output} in {town} blocked: labour pool exhausted")
             return None
@@ -2687,14 +2903,25 @@ class ConstructionWorld:
         if self.water_used(town) + capacity * WATER_PER_UNIT > self.towns[town].water_supply + 1e-9:
             self._blocked_log.append(
                 f"day {self.day}: {output} in {town} blocked: water capacity")
+            self._water_blocks_today[town] = self._water_blocks_today.get(town, 0) + 1
+            self._water_blocks_total[town] = self._water_blocks_total.get(town, 0) + 1
             return None
         # Raw-resource availability: mined resources use mine supply
         # once mines exist; if no mine exists yet, potential caps it.
+        # Production scaling, A1 (stock-aware gate): supply is the
+        # capacity flow PLUS the stock-cover term (stocks, not just
+        # capacity). The unmet signal above is NOT switched: it
+        # already reads end demand (audit U6). Only the gate gains
+        # the stock term, for every direct-resource transform good;
+        # goods without a stock record contribute 0.0 (see
+        # _resource_stock_cover). Implementing §2.2 as written
+        # (switching the signal) is forbidden and is not done here.
         for item, qty in inputs.items():
             if item in RESOURCE_PRICES:
                 supply = self._resource_supply(item)
                 demand = self._resource_demand(item)
-                if demand + capacity * qty > supply + 1e-9:
+                stock_cover = self._resource_stock_cover(item)
+                if demand + capacity * qty > supply + stock_cover + 1e-9:
                     self._blocked_log.append(
                         f"day {self.day}: {output} in {town} blocked: {item} supply exhausted")
                     return None
@@ -2806,7 +3033,18 @@ class ConstructionWorld:
         need as projected demand (first-mine pattern), so a town
         is never deadlocked with no processor and no farm.
         Capacity is capped by the town grain potential (a land
-        CEILING, not supply -- food-chain design s2)."""
+        CEILING, not supply -- food-chain design s2).
+        PRODUCTION SCALING §2.1 (SETT item 14): demand is now
+        max(processor grain need, population food need via
+        final_demand) ALWAYS, not only at bootstrap; supply is
+        effective supply = farm capacity + grain_stock /
+        COVER_DAYS. The gap bar UNMET_THRESHOLD = 10.0 is
+        unchanged. final_demand has no supply term (audit U7),
+        so the anchor does not reintroduce the circle. The
+        Town.population read path was verified before this
+        landed (calibration filing, step-3 first gate): the
+        denominator is the daily refreshed population, never a
+        frozen seed value."""
         if self.towns[town].resources.get("grain", 0.0) <= 0:
             return None
         pending = self._pending_town_resource_kind(town, "grain", "farm")
@@ -2821,33 +3059,40 @@ class ConstructionWorld:
                 ("fault", "surge", "flood", "climate", "water", "farm"),
                 town, "farm"):
             return None
-        demand = 0.0
+        processor_need = 0.0
         for e in self.operations.values():
             if e.town == town and e.output == "food":
-                demand += e.effective_capacity * 1.0
+                processor_need += e.effective_capacity * 1.0
         for st in self.sites.values():
             if st.town == town and st.output == "food":
-                demand += st.planned_capacity * 1.0
-        if demand <= 0:
-            # No processor, no food site: projected population need.
-            demand = self.final_demand(town, "food") * 1.0
-        supply = sum(e.capacity for e in self.operations.values()
-                     if e.town == town and e.kind == "farm")
+                processor_need += st.planned_capacity * 1.0
+        # §2.1 anchor: end demand always, not bootstrap-only.
+        demand = max(processor_need, self.final_demand(town, "food") * 1.0)
+        farm_capacity = sum(e.capacity for e in self.operations.values()
+                            if e.town == town and e.kind == "farm")
+        supply = farm_capacity + self.stock_cover_term(town)
         gap = demand - supply
         if gap <= UNMET_THRESHOLD:
             return None
-        capacity = _capacity_for(gap, self.rng)
-        # Land ceiling: a farm cannot work more land per day than
-        # the town's grain potential allows (mine pattern).
-        capacity = min(capacity, max(6.0, self.towns[town].resources.get("grain", 0.0)))
-        workforce = capacity
         led = self.ledgers[town]
-        if (led.employed_lab + led.employed_skilled + led.construction_lab
-                + led.construction_skilled + workforce > led.labour_pool + 1e-9):
+        _used = (led.employed_lab + led.employed_skilled
+                 + led.construction_lab + led.construction_skilled)
+        _water_headroom = (town_water_supply(self.towns[town])
+                           - self.water_used(town)) / WATER_PER_UNIT
+        # §2.3 proportional step; land ceiling is the mine-pattern
+        # cap: a farm cannot work more land per day than the town's
+        # grain potential allows.
+        capacity = _scaled_capacity_for(
+            gap, self.rng, led.labour_pool - _used, _water_headroom,
+            land_ceiling=max(6.0, self.towns[town].resources.get("grain", 0.0)))
+        workforce = capacity
+        if (_used + workforce > led.labour_pool + 1e-9):
             return None
         if self.water_used(town) + capacity * WATER_PER_UNIT > self.towns[town].water_supply + 1e-9:
             self._blocked_log.append(
                 f"day {self.day}: farm in {town} blocked: water capacity")
+            self._water_blocks_today[town] = self._water_blocks_today.get(town, 0) + 1
+            self._water_blocks_total[town] = self._water_blocks_total.get(town, 0) + 1
             return None
         price = RESOURCE_PRICES["grain"]
         margin = round(price - _wage_for(self, town) - 0.2, 2)
@@ -3017,6 +3262,11 @@ class ConstructionWorld:
             price=site.price, margin=site.margin, sector=site.sector,
             suppliers=dict(site.suppliers), transport=site.transport,
             training_factor=training, opened_day=self.day,
+            # Production scaling grace record (SETT item 14, A5):
+            # food processors only; grace = site duration floored
+            # at STARVATION_GRACE_FLOOR_DAYS, from opening day.
+            grace_until_day=(self.day + max(site.duration, STARVATION_GRACE_FLOOR_DAYS)
+                             if site.output == "food" and site.kind == "enterprise" else 0),
             tool_stock=tool_stock,
             tool_required=round(site.planned_workforce * TOOLS_PER_WORKER, 2)
             if not is_first_toolmaker else round(site.planned_workforce * TOOLS_PER_WORKER, 2),
@@ -3384,6 +3634,12 @@ class ConstructionWorld:
     # -- one day ---------------------------------------------------------------
     def step(self) -> None:
         self.day += 1
+        # Production scaling, step 0: fold yesterday's published food
+        # actuals into the grain-stock estimate (one-day lag, same lag
+        # as the population refresh) and reset today's water-block
+        # counters before the formation phase. Read-only state only.
+        self._update_grain_stock_estimate()
+        self._water_blocks_today = {}
         # Academia-start hook runs before _advance_academia so day 1
         # already uses real start state (and so _advance_academia
         # cannot spuriously fire stage 1 tutoring on day 1 first).
@@ -3493,6 +3749,9 @@ class ConstructionWorld:
                     self.try_form_site(town, good, "population need minus local supply")
         finally:
             self._formation_ctx = None
+        # Production scaling, step 2: water-capacity writer, after
+        # the formation phase it responds to (never same-day).
+        self._expand_water_supply()
         self._check_factions()
         # Operating margins replenish capital (margin already nets wage).
         # Generator/distributor operations are excluded: they have
