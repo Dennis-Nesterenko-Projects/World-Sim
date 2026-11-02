@@ -214,3 +214,103 @@ def test_valdris_only_inert():
     assert w.shipments == {}
     assert w.fx_history == []
     assert w.cw.border_shipments_next == []
+
+
+# ------------------------------------------- stored-rate settlement (FX fix)
+def _settlement_world():
+    """Two-country world, one staged spot shipment, 10% tariff,
+    locked at the pre-drift operative rate."""
+    w, node = _world_with_crossing()
+    locked = w.fx_rate[("valdris", "aldenmark")]
+    s, comp = _shipment(w, node, status="staged", loaded_qty=5.0,
+                        declared_qty=5.0, leg1_gross=10.0, leg2_gross=4.0,
+                        tariff_rate=0.1, fx_rate=locked)
+    comp.cash = 10000.0
+    return w, node, s, comp
+
+
+def _drift_rate(w):
+    """Drive the stored pair rate up 0.02 via the world's own
+    _update_fx, mirroring test_fx_sign_net_imports_raise_rate.
+    Day 1 keeps the FX lag identity contiguous (operative days 1, 2)."""
+    w.day = 1
+    cbw = w._central_bank()
+    cbw.policy_rate_by_country = {"valdris": 0.05, "aldenmark": 0.05}
+    w.settlements.append({
+        "day": 0, "shipment": "x", "direction": ("valdris", "aldenmark"),
+        "good": "metal", "qty": 5.0, "value_dollars": 100.0,
+        "value_exporter_currency": 100.0})
+    old = w.fx_rate[("valdris", "aldenmark")]
+    w._update_fx()
+    new = w.fx_rate[("valdris", "aldenmark")]
+    assert new == pytest.approx(old + 0.02)
+    return old, new
+
+
+def test_settlement_uses_stored_rate_across_drift():
+    """Settlement after a rate drift uses the scan-locked rate:
+    the per-shipment identity is exact, with no gap."""
+    w, node, s, comp = _settlement_world()
+    locked = s.fx_rate
+    _old, live = _drift_rate(w)
+    assert live != locked
+    w._settle_and_deliver(s)
+    assert s.status == "delivered"
+    delivered = 5.0
+    expect_duty = 0.1 * 8.0 * locked * delivered
+    assert s.duty_total == pytest.approx(expect_duty)
+    expect_paid = 8.0 * locked * delivered + expect_duty \
+        + (10.0 * locked + 4.0)
+    assert s.importer_paid_total == pytest.approx(expect_paid)
+    passed, gaps = w.validate()
+    assert passed and not gaps
+
+
+def test_locked_rate_never_overwritten():
+    """Rescan, drift, and settlement never rewrite the locked
+    rate stored at staging."""
+    w, node, s, comp = _settlement_world()
+    locked = s.fx_rate
+    _drift_rate(w)
+    w._scan()
+    assert s.fx_rate == locked
+    w._settle_and_deliver(s)
+    assert s.fx_rate == locked
+
+
+def test_audit_field_records_live_rate_without_affecting_validation():
+    """The audit field records the live rate at settlement and
+    validate() never reads it."""
+    w, node, s, comp = _settlement_world()
+    assert s.fx_rate_live_at_settlement == 0.0  # default: never settled
+    _old, live = _drift_rate(w)
+    w._settle_and_deliver(s)
+    assert s.fx_rate_live_at_settlement == pytest.approx(live)
+    passed, gaps = w.validate()
+    assert passed and not gaps
+    s.fx_rate_live_at_settlement = 0.0
+    passed, gaps = w.validate()
+    assert passed and not gaps
+
+
+def test_fx_rate_survives_pickle_and_checkpoint_round_trip(tmp_path):
+    """fx_rate (and the audit field) survive a pickle round-trip
+    and a real checkpoint save/load bit-for-bit."""
+    import pickle
+    import struct
+
+    from vespera.checkpoint import load_checkpoint, save_checkpoint
+
+    w, node, s, comp = _settlement_world()
+    _drift_rate(w)
+    w._settle_and_deliver(s)
+    s2 = pickle.loads(pickle.dumps(s))
+    assert struct.pack(">d", s2.fx_rate) == struct.pack(">d", s.fx_rate)
+    assert struct.pack(">d", s2.fx_rate_live_at_settlement) == \
+        struct.pack(">d", s.fx_rate_live_at_settlement)
+    saved = save_checkpoint(tmp_path, w, {})
+    world2, _harness, _meta = load_checkpoint(saved["path"])
+    s3 = world2.shipments[s.shipment_id]
+    assert struct.pack(">d", s3.fx_rate) == struct.pack(">d", s.fx_rate)
+    assert struct.pack(">d", s3.fx_rate_live_at_settlement) == \
+        struct.pack(">d", s.fx_rate_live_at_settlement)

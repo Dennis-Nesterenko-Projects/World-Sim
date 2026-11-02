@@ -148,6 +148,9 @@ class BorderShipment:
     storage_total: float = 0.0
     importer_paid_total: float = 0.0
     delivered_day: int = 0
+    # Audit only: operative live rate at settlement. Never read
+    # by validate(). Default 0.0 = never settled.
+    fx_rate_live_at_settlement: float = 0.0
 
 
 @dataclass
@@ -826,7 +829,10 @@ class BorderCoreWorld:
         reg = market._registry()
         importer = reg.companies.get(s.importer_id) if reg else None
         exporter = reg.companies.get(s.exporter_id) if reg else None
-        rate = self._pair_rate(s.exp_country, s.imp_country)
+        rate = s.fx_rate
+        # Audit only: retain the operative live rate at settlement.
+        s.fx_rate_live_at_settlement = self._pair_rate(
+            s.exp_country, s.imp_country)
         delivered = max(0.0, s.loaded_qty - s.damaged_qty)
         s.delivered_qty = delivered
         s.delivered_day = self.day
