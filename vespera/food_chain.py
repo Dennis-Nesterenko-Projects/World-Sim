@@ -31,8 +31,9 @@ already exist):
   2. Food processors convert town grain stock to town food stock,
      1:1, up to min(effective_capacity, grain stock).  Sustained
      grain starvation (zero output while a farm operates in the
-     town) closes a processor after 3 days; idling processors
-     still pay clearing wages from the shared capital pool.
+     town) closes a processor after 3 days, unless the site is
+     inside its recorded clock grace (grace_until_day); idling
+     processors still pay clearing wages from the shared capital pool.
   3. Settlement supply lines: a settlement draws its daily need
      from its dominant origin town's food stock, pro-rata with
      that town's own households and institutions (O6).
@@ -459,7 +460,15 @@ class FoodChainWorld:
                     st.food_produced_cum += output
                     room -= output
                 actual[op.entity_id] = output
-                if self._starved.get(op.entity_id, 0) >= STARVED_DAYS_TO_CLOSE:
+                # Clock-grace read (SETT item 14, A5 follow-up): a
+                # site still inside its recorded grace never closes
+                # for starvation. getattr default 0: pre-trio
+                # checkpoints lack the field and close as before.
+                # The starvation counter above keeps counting; only
+                # the closure firing is gated, the clock is untouched.
+                grace_until = getattr(op, "grace_until_day", 0) or 0
+                if (self._starved.get(op.entity_id, 0) >= STARVED_DAYS_TO_CLOSE
+                        and day >= grace_until):
                     reason = (f"grain-starved: zero output for "
                               f"{STARVED_DAYS_TO_CLOSE} days with a farm "
                               f"operating in {town}")

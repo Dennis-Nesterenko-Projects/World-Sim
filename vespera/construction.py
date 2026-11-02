@@ -261,9 +261,10 @@ class COperation:
     opened_day: int = 0
     # Production scaling (SETT item 14, A5): last day of starvation-clock
     # grace for a food processor, opened_day + max(site duration, 30).
-    # 0 = no grace (non-food operations). Record only: the clock lives
-    # in food_chain.py and does not read this field yet (contract
-    # follow-up, see trio-production evidence pack step-4 gate).
+    # 0 = no grace (non-food operations). Read by the closure clock
+    # in food_chain.py: a site with day < grace_until_day never
+    # closes for starvation; every read uses a getattr default of 0
+    # so pre-trio checkpoints, which lack the field, close as before.
     grace_until_day: int = 0
     tool_stock: float = 0.0
     tool_required: float = 0.0
