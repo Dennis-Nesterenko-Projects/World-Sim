@@ -1,0 +1,280 @@
+"""Tests for household-cash pools (SETT item 13, side (a)).
+
+Gates proved here: wage-cash trace per kind with conservation
+(gross - withholding - net == 0.0 for proved kinds, net 0.0 for
+ops/grid, flagged); every pool identity balances to $0.00;
+pool figures publish from the first run via the publisher;
+fills are zero-diff (base totals identical with/without the
+wrapper); pools round-trip checkpoint by pickle. No threshold,
+rate, or tax changes: pay-OUT rates are asserted unchanged.
+"""
+
+import csv
+import json
+import pickle
+import sys
+from pathlib import Path
+
+import pytest
+
+sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
+
+from vespera.food_chain import FoodChainWorld
+from vespera.household_cash import (
+    HouseholdCashLedger,
+    HouseholdCashPool,
+    HouseholdCashWorld,
+    collect_day,
+    pool_rows,
+    write_daily_csv,
+    write_snapshot_json,
+)
+from vespera.safety_net import (
+    PENSION_RATE,
+    UNEMPLOYMENT_RATE,
+    WELFARE_RATE,
+)
+
+
+# -- pool unit ------------------------------------------------------
+def test_pool_identity_and_deficit():
+    pool = HouseholdCashPool(town="Ironbridge")
+    pool.credit("pension", 100.0)
+    pool.credit("wages_net", 50.0)
+    pool.debit("market_spending", 200.0)
+    assert pool.balance == -50.0
+    assert pool.deficit == 50.0
+    assert pool.identity_gap() == 0.0
+    assert pool.balance_per_capita(100.0) == -0.5
+    assert pool.balance_per_capita(0.0) is None
+    assert pool.balance_per_recipient(0.0) is None
+    assert pool.balance_per_recipient(25.0) == -2.0
+
+
+def test_pool_rejects_unknown_and_negative():
+    pool = HouseholdCashPool(town="Ironbridge")
+    with pytest.raises(ValueError):
+        pool.credit("households", 1.0)
+    with pytest.raises(ValueError):
+        pool.debit("wages_net", 1.0)
+    with pytest.raises(ValueError):
+        pool.credit("pension", -1.0)
+    with pytest.raises(ValueError):
+        pool.debit("market_spending", -1.0)
+
+
+def test_pool_dict_round_trip():
+    pool = HouseholdCashPool(town="Lakeside")
+    pool.credit("welfare", 12.5)
+    pool.debit("market_spending", 2.5)
+    restored = HouseholdCashPool.from_dict(pool.to_dict())
+    assert restored.to_dict() == pool.to_dict()
+    assert restored.identity_gap() == 0.0
+
+
+def test_pay_out_rates_unchanged():
+    assert WELFARE_RATE == 0.50
+    assert PENSION_RATE == 1.00
+    assert UNEMPLOYMENT_RATE == 0.80
+
+
+# -- ledger / wage trace --------------------------------------------
+def test_ledger_proved_and_unproved_trace():
+    ledger = HouseholdCashLedger()
+    ledger.begin_day(1)
+    net = ledger.apply_wage_trace_entry(
+        "services", "Ironbridge", 100.0, 10.0, True, "proved")
+    assert net == 90.0
+    assert ledger.pools["Ironbridge"].inflows["wages_net"] == 90.0
+    net_ops = ledger.apply_wage_trace_entry(
+        "ops", "Ironbridge", 100.0, 10.0, False, "margin-netted")
+    assert net_ops == 0.0
+    assert ledger.pools["Ironbridge"].inflows["wages_net"] == 90.0
+    assert "ops" in ledger.wage_flags
+    assert ledger.identities_ok()
+    snap = ledger.snapshot(1, {"Ironbridge": 100.0}, {"Ironbridge": 10.0},
+                           {"Ironbridge": "test"})
+    assert snap["identities_ok"] is True
+    assert snap["pools"][0]["balance_per_capita"] == pytest.approx(0.9)
+    assert snap["pools"][0]["population_source"] == "test"
+
+
+def test_ledger_state_round_trip():
+    ledger = HouseholdCashLedger()
+    ledger.begin_day(2)
+    ledger.credit("Lakeside", "pension", 25.0)
+    ledger.apply_wage_trace_entry("haulers", "Lakeside", 20.0, 2.0, True, "proved")
+    restored = HouseholdCashLedger.from_state(ledger.to_state())
+    assert restored.to_state() == ledger.to_state()
+    assert restored.identities_ok()
+
+
+def test_pool_keys_are_towns_never_households():
+    world = HouseholdCashWorld(seed=20261024)
+    world.run(5)
+    assert set(world.ledger.pools) == set(world.places())
+    assert all(isinstance(t, str) for t in world.ledger.pools)
+
+
+# -- live chain: wage trace, fund identity, shadow -------------------
+def test_live_wage_trace_all_four_kinds():
+    world = HouseholdCashWorld(seed=20261024)
+    world.run(30)
+    assert world.validate()[0] is True
+    cum = world._companies.wage_trace_cum
+    assert cum["ops"]["Ironbridge"]["gross"] > 0.0
+    assert cum["ops"]["Ironbridge"]["net_credited"] == 0.0
+    assert cum["ops"]["Ironbridge"]["proved"] is False
+    for kind in ("services", "utilities", "haulers"):
+        for town, rec in cum[kind].items():
+            assert rec["proved"] is True
+            assert rec["gross"] - rec["withholding"] - rec["net_credited"] == pytest.approx(0.0)
+            assert rec["net_credited"] > 0.0
+    # Grid trace exists only where a grid op levied; if present it
+    # is unproved with zero gross.
+    for town, rec in cum.get("grid", {}).items():
+        assert rec["gross"] == 0.0
+        assert rec["net_credited"] == 0.0
+        assert rec["proved"] is False
+    # Ledger wages_net equals the proved trace nets, town by town.
+    for town, pool in world.ledger.pools.items():
+        expected = sum(
+            rec["net_credited"]
+            for kind in ("services", "utilities", "haulers")
+            for t, rec in cum.get(kind, {}).items() if t == town)
+        assert pool.inflows["wages_net"] == pytest.approx(expected)
+
+
+def test_live_fund_payments_equal_pool_fund_inflows():
+    world = HouseholdCashWorld(seed=20261024)
+    world.run(30)
+    sn = world._safety_net
+    pension_by_town = dict(sn.pension_fund.payments_by_town)
+    unemp_by_town = dict(sn.unemployment_fund.payments_by_town)
+    welfare_by_town = {t: f.payments_total for t, f in sn.welfare_funds.items()}
+    for town, pool in world.ledger.pools.items():
+        assert pool.inflows["pension"] == pytest.approx(pension_by_town.get(town, 0.0))
+        assert pool.inflows["unemployment"] == pytest.approx(unemp_by_town.get(town, 0.0))
+        assert pool.inflows["welfare"] == pytest.approx(welfare_by_town.get(town, 0.0))
+    assert sum(p.inflows["pension"] for p in world.ledger.pools.values()) == pytest.approx(
+        sn.pension_fund.payments_total)
+
+
+def test_live_pool_identities_and_denominators():
+    world = HouseholdCashWorld(seed=20261024)
+    world.run(30)
+    assert world.ledger.identities_ok()
+    snap = world.history[-1]
+    assert snap["identities_ok"] is True
+    assert snap["pool_count"] == len(world.places())
+    for row in snap["pools"]:
+        assert row["identity_gap"] == pytest.approx(0.0, abs=1e-6)
+        # Population denominator is the live refreshed town
+        # population, never the seed table: Ironbridge moves.
+        assert row["population"] > 0.0
+        assert row["population_source"] in (
+            "cw_town_population_refreshed", "safety_net_place_population")
+    iron = [r for r in snap["pools"] if r["town"] == "Ironbridge"][0]
+    assert iron["population"] != 12000.0
+    assert iron["recipients_today"] > 0.0
+    assert iron["balance_per_capita"] == pytest.approx(
+        iron["balance"] / iron["population"])
+    assert iron["balance_per_recipient"] == pytest.approx(
+        iron["balance"] / iron["recipients_today"])
+
+
+def test_live_market_shadow_identity():
+    world = HouseholdCashWorld(seed=20261024)
+    world.run(30)
+    by_town = world._market.household_shadow_by_town()
+    assert sum(by_town.values()) == pytest.approx(world._market.mkt_shadow_total)
+    # Shadow outflow in pools equals the shadow total diffed
+    # across the run (zero here: no household fills in 30 days).
+    shadow_out = sum(p.outflows["market_spending"] for p in world.ledger.pools.values())
+    assert shadow_out == pytest.approx(world._market.mkt_shadow_total)
+    # Reader returns a copy: mutating it changes nothing live.
+    by_town["Ironbridge"] = 999999.0
+    assert world._market.household_shadow_by_town()["Ironbridge"] != 999999.0
+
+
+def test_wrapper_is_zero_diff_on_base_totals():
+    plain = FoodChainWorld(seed=20261024)
+    plain.run(12)
+    wrapped = HouseholdCashWorld(seed=20261024)
+    wrapped.run(12)
+    assert wrapped.base.totals() == plain.totals()
+    assert wrapped.base.day == plain.day
+    # Fund settlement is unchanged by the sink: fund totals match.
+    assert wrapped._safety_net.pension_fund.payments_total == pytest.approx(
+        _safety_net_of(plain).pension_fund.payments_total)
+
+
+def _safety_net_of(world):
+    seen = set()
+    stack = [world]
+    while stack:
+        obj = stack.pop()
+        if obj is None or id(obj) in seen:
+            continue
+        seen.add(id(obj))
+        if type(obj).__name__ == "SafetyNetWorld":
+            return obj
+        try:
+            vals = list(vars(obj).values())
+        except Exception:
+            continue
+        for v in vals:
+            if isinstance(v, dict):
+                stack.extend(v.values())
+            elif isinstance(v, list):
+                stack.extend(v)
+            elif hasattr(v, "__dict__"):
+                stack.append(v)
+    raise AssertionError("SafetyNetWorld not found")
+
+
+def test_determinism_two_runs_identical():
+    first = HouseholdCashWorld(seed=20261024)
+    first.run(10)
+    second = HouseholdCashWorld(seed=20261024)
+    second.run(10)
+    assert first.history[-1] == second.history[-1]
+
+
+def test_checkpoint_round_trip():
+    world = HouseholdCashWorld(seed=20261024)
+    world.run(5)
+    before = world.ledger.to_state()
+    restored = pickle.loads(pickle.dumps(world))
+    assert restored.ledger.to_state() == before
+    assert restored._safety_net.household_cash_sink is restored.ledger
+    restored.run(3)
+    assert restored.validate()[0] is True
+    assert restored.ledger.identities_ok()
+
+
+# -- publisher ---------------------------------------------------------
+def test_publisher_writes_csv_and_json(tmp_path):
+    ledger = HouseholdCashLedger()
+    ledger.begin_day(1)
+    ledger.credit("Ironbridge", "pension", 10.0)
+    ledger.debit("Ironbridge", "market_spending", 4.0)
+    snap = collect_day(ledger, 1, {"Ironbridge": 50.0}, {"Ironbridge": 5.0},
+                       {"Ironbridge": "test"})
+    rows = pool_rows(snap)
+    assert len(rows) == 1
+    assert rows[0]["in_pension"] == 10.0
+    assert rows[0]["out_market_spending"] == 4.0
+    csv_path = tmp_path / "daily.csv"
+    write_daily_csv(rows, csv_path)
+    with open(csv_path, newline="") as fh:
+        read_rows = list(csv.DictReader(fh))
+    assert read_rows[0]["town"] == "Ironbridge"
+    assert float(read_rows[0]["balance"]) == 6.0
+    json_path = tmp_path / "snapshot.json"
+    write_snapshot_json(snap, json_path)
+    with open(json_path) as fh:
+        loaded = json.load(fh)
+    assert loaded["day"] == 1
+    assert loaded["identities_ok"] is True
+    assert loaded["pools"][0]["balance"] == 6.0

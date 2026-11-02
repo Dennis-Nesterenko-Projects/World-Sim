@@ -431,6 +431,11 @@ class MarketWorld:
         self.mkt_breach_fees_total = 0.0
         self.mkt_shortfall_fees_total = 0.0
         self.mkt_shadow_total = 0.0
+        # Household-cash shadow reader: per-town shadow totals,
+        # incremented beside mkt_shadow_total at the same three
+        # sites, so sum(by_town) == mkt_shadow_total exactly.
+        # Read-only accumulator; fills and prices unchanged.
+        self.mkt_shadow_by_town: Dict[str, float] = {}
         self.mkt_spoiled_total = 0.0
         self.competence_fallback_used = False
         self.traits_fallback_used = False
@@ -440,6 +445,18 @@ class MarketWorld:
         """getattr fallbacks for pre-market checkpoints (defensive)."""
         if getattr(self, "quality", None) is None:
             self._init_state()
+
+    def household_shadow_by_town(self) -> Dict[str, float]:
+        """Household shadow expenditure by town (cumulative).
+
+        Shadow-conversion reader only (household cash): returns a
+        copy of the per-town accumulator. Sum of values equals
+        mkt_shadow_total. Pre-shadow checkpoints return {}.
+        """
+        by_town = getattr(self, "mkt_shadow_by_town", None)
+        if by_town is None:
+            return {}
+        return dict(by_town)
 
     def _next_id(self, prefix: str) -> str:
         self._counter += 1
@@ -1265,6 +1282,10 @@ class MarketWorld:
                 if buyer_key == "household":
                     shadow += take * clearing
                     self.mkt_shadow_total += take * clearing
+                    _by_town = getattr(self, "mkt_shadow_by_town", None)
+                    if _by_town is None:
+                        _by_town = self.mkt_shadow_by_town = {}
+                    _by_town[town] = _by_town.get(town, 0.0) + take * clearing
                 else:
                     buyer_c = reg.companies.get(buyer_key) if reg else None
                     tax = self._transfer(buyer_c, dist_comp,
@@ -1329,6 +1350,10 @@ class MarketWorld:
                           if b == "household")
             shadow += hh_flow * clearing
             self.mkt_shadow_total += hh_flow * clearing
+            _by_town = getattr(self, "mkt_shadow_by_town", None)
+            if _by_town is None:
+                _by_town = self.mkt_shadow_by_town = {}
+            _by_town[town] = _by_town.get(town, 0.0) + hh_flow * clearing
         rec = MarketDayRecord(
             day=day, town=town, good=good, supply=supply,
             demand_final=demand_final, demand_interm=demand_interm,
@@ -1721,6 +1746,10 @@ class MarketWorld:
                         d.cash_ledger += take * price - tax
                     else:
                         self.mkt_shadow_total += take * price
+                        _by_town = getattr(self, "mkt_shadow_by_town", None)
+                        if _by_town is None:
+                            _by_town = self.mkt_shadow_by_town = {}
+                        _by_town[d.town] = _by_town.get(d.town, 0.0) + take * price
                     d.stock -= take
                     d.sold_total += take
                     d.sold_value += take * price

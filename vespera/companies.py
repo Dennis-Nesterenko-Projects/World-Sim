@@ -642,6 +642,11 @@ class CompaniesWorld:
         self.capital_court_payments_total: float = 0.0  # always 0 with registry
         self.investment_transfers_total: float = 0.0
         self.mine_subsidies_total: float = 0.0
+        # Household-cash wage trace (SETT item 13): today + cumulative,
+        # keyed kind -> town -> {gross, withholding, net_credited,
+        # proved, reason}. Record only; the ledger credits pools.
+        self.wage_trace_today: Dict[str, Dict[str, Dict[str, object]]] = {}
+        self.wage_trace_cum: Dict[str, Dict[str, Dict[str, object]]] = {}
         self.corporation_formed_days: List[int] = []
         # Corruption-layer tax-waiver hook (vespera/corruption.py):
         # company ids whose NEXT corporate tax levy is waived.
@@ -868,8 +873,14 @@ class CompaniesWorld:
                 "high": pop * 0.009, "elite": pop * 0.001}
 
     def _levy_taxes(self, comp: Company, profit_day: float,
-                    wage_bill_day: float, flat_tax_day: float) -> None:
+                    wage_bill_day: float, flat_tax_day: float) -> float:
         """Bracket profit tax + personal withholding for one company.
+
+        Returns the personal withholding actually deducted from
+        company cash (household-cash wage trace: the trace needs
+        the capped, actually-paid withholding, not the uncapped
+        formula amount). Existing callers ignore the return;
+        no deduction, rate, or cap changes here.
 
         flat_tax_day is the flat tax the backbone already took for
         this company today (construction margins / service revenue);
@@ -925,6 +936,7 @@ class CompaniesWorld:
         # inside backbone grid cash), so the guard below skips
         # them exactly as before — the fix changes the headcount
         # derivation, not which paths are withheld on.
+        withholding_total = 0.0
         if wage_bill_day > 0:
             tiers = self._tier_counts(comp.town)
             total = sum(tiers.values()) or 1.0
@@ -936,8 +948,46 @@ class CompaniesWorld:
                 if amt > 0:
                     comp.cash -= amt
                     comp.taxes_total += amt
+                    withholding_total += amt
                     self._pay_tax_to_governments(
                         comp.town, amt, tier_key=f"personal_{tier}")
+        return withholding_total
+
+    # -- household-cash wage trace (SETT item 13, first gate) --------
+    def _record_wage_trace(self, kind: str, town: str, gross: float,
+                           withholding: float, proved: bool,
+                           reason: str) -> None:
+        """Record one day's traced wage kind/town (record only).
+
+        Today and cumulative stores accumulate gross, withholding,
+        and net credited (net is decided by the ledger: gross -
+        withholding for proved kinds, 0.0 for unproved kinds).
+        Stores are created lazily so worlds unpickled from
+        pre-trace checkpoints gain them on first use. No cash,
+        tax, or decision changes here.
+        """
+        net = max(0.0, float(gross) - float(withholding)) if proved else 0.0
+        for attr in ("wage_trace_today", "wage_trace_cum"):
+            store = getattr(self, attr, None)
+            if store is None:
+                store = {}
+                setattr(self, attr, store)
+            per_town = store.setdefault(kind, {})
+            prior = per_town.get(town)
+            if prior is None:
+                per_town[town] = {
+                    "gross": float(gross),
+                    "withholding": float(withholding),
+                    "net_credited": net,
+                    "proved": bool(proved),
+                    "reason": reason,
+                }
+            else:
+                prior["gross"] += float(gross)
+                prior["withholding"] += float(withholding)
+                prior["net_credited"] += net
+                prior["proved"] = bool(proved)
+                prior["reason"] = reason
 
     # -- investment capital ---------------------------------------------
     def _investment_transfers(self) -> None:
@@ -1159,7 +1209,12 @@ class CompaniesWorld:
                 # backbone's grid cash handling, so delta IS profit.
                 comp.cash += delta
                 comp.revenue_total += max(0.0, delta)
-                self._levy_taxes(comp, delta, 0.0, 0.0)
+                _withholding = self._levy_taxes(comp, delta, 0.0, 0.0)
+                # Wage trace (household cash): grid wages sit inside
+                # backbone grid cash; wage_bill_day is 0.0.
+                self._record_wage_trace(
+                    "grid", op.town, 0.0, _withholding, False,
+                    "wage_bill_day 0.0: wages inside backbone grid cash")
             else:
                 # FOOD CHAIN (D8 step 11a): grain/food operations
                 # earn on yesterday's published actual output, not
@@ -1216,13 +1271,19 @@ class CompaniesWorld:
                     self.mine_subsidies_total += subsidy
                     comp.cash += margin + subsidy
                     comp.revenue_total += max(0.0, margin + subsidy)
-                    self._levy_taxes(comp, margin + subsidy, wage_bill,
-                                     margin * 0.11)
+                    _withholding = self._levy_taxes(
+                        comp, margin + subsidy, wage_bill, margin * 0.11)
                 else:
                     comp.cash += margin
                     comp.revenue_total += margin
                     flat = margin * 0.11
-                    self._levy_taxes(comp, margin, wage_bill, flat)
+                    _withholding = self._levy_taxes(comp, margin, wage_bill, flat)
+                # Wage trace (household cash): ops wage bill is
+                # margin-netted, never a separate cash outflow;
+                # net credited stays 0.0, flagged, not estimated.
+                self._record_wage_trace(
+                    "ops", op.town, wage_bill, _withholding, False,
+                    "margin-netted: wage bill already netted in operating margin, no separate cash outflow (construction.py:29-30, :3757)")
         # Service companies.
         from vespera.services import SERVICE_NEEDS as _NEEDS
         for biz in self.svc.businesses:
@@ -1256,7 +1317,12 @@ class CompaniesWorld:
             comp.revenue_total += rev_day
             comp.wages_total += wage_day
             profit_day = rev_day - wage_day
-            self._levy_taxes(comp, profit_day, wage_day, flat_day)
+            _withholding = self._levy_taxes(comp, profit_day, wage_day, flat_day)
+            # Wage trace (household cash): wage_day leaves company
+            # cash; withholding leaves to governments in the levy.
+            self._record_wage_trace(
+                "services", comp.town, wage_day, _withholding, True,
+                "wage leaves company cash; withholding levied in same call")
         # Lantern companies: cash delta is their operating flow.
         # They are NOT bracket-taxed in this build (their cash
         # model predates the tax layer and includes large starting
@@ -1530,8 +1596,13 @@ class CompaniesWorld:
                 # Municipal utilities pay bracket profit tax like
                 # other companies (maintenance is a cost, so
                 # profit = revenue - wages - maintenance).
-                self._levy_taxes(comp, revenue - wages - maintenance,
-                                 wages, 0.0)
+                _withholding = self._levy_taxes(
+                    comp, revenue - wages - maintenance, wages, 0.0)
+                # Wage trace (household cash): wages leave company
+                # cash; withholding leaves to governments in levy.
+                self._record_wage_trace(
+                    "utilities", town, wages, _withholding, True,
+                    "wages leave company cash; withholding levied in same call")
                 comp.delivered_total += delivered
                 comp.demand_total += demand
                 util.delivered_today = delivered
@@ -1858,7 +1929,12 @@ class CompaniesWorld:
             hauler.revenue_total += fees_received
             self.refuse_hauled_total += hauled
             # Junk haulers pay bracket tax on hauling profit too.
-            self._levy_taxes(comp, fees_received - wages, wages, 0.0)
+            _withholding = self._levy_taxes(comp, fees_received - wages, wages, 0.0)
+            # Wage trace (household cash): wages leave company cash
+            # (comp.cash -= wages above); withholding in the levy.
+            self._record_wage_trace(
+                "haulers", hauler.town, wages, _withholding, True,
+                "wages leave company cash; withholding levied in same call")
             if comp.cash < 0:
                 comp.negative_days += 1
                 if comp.negative_days >= DISTRESS_GRACE_DAYS:
@@ -1897,6 +1973,8 @@ class CompaniesWorld:
         self.cw.water_factor_by_town = dict(self.water_factor_by_town)  # type: ignore[attr-defined]
         self._set_refuse_blocks()
         self._snapshot()
+        # Household-cash wage trace: today starts empty each step.
+        self.wage_trace_today = {}
         self._op_capacity_snapshot = {
             oid: (op.capacity, op.town)
             for oid, op in self.cw.operations.items()}

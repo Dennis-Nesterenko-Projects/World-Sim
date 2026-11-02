@@ -245,6 +245,12 @@ class SafetyNetWorld:
         self._claimants_today: Dict[str, float] = {}
         self._welfare_today: Dict[str, float] = {}
         self._welfare_desired_today: Dict[str, float] = {}
+        # Household-cash reroute destination (SETT item 13):
+        # when set, fund payments are credited to the town pool
+        # as welfare_in/pension_in/unemployment_in. None keeps
+        # today's destination (paid amount forwarded nowhere).
+        # Rate, rule, and fund accounting are unchanged.
+        self.household_cash_sink = None
         self._counter = 0
 
     def _event_once(self, key: str, text: str) -> None:
@@ -302,6 +308,9 @@ class SafetyNetWorld:
             fund.contrib_by_town[town] = fund.contrib_by_town.get(town, 0.0) + contribution
             fund.payments_by_town[town] = fund.payments_by_town.get(town, 0.0) + paid
             fund.recipients_by_town[town] = pensioners
+            _sink = getattr(self, "household_cash_sink", None)
+            if _sink is not None:
+                _sink.credit(town, "pension", paid)
             if paid > 0 and self._first_pension_day is None:
                 self._first_pension_day = self.day
                 self._event_once("first_pension",
@@ -389,6 +398,9 @@ class SafetyNetWorld:
             fund.contrib_by_town[town] = fund.contrib_by_town.get(town, 0.0) + contribution
             fund.payments_by_town[town] = fund.payments_by_town.get(town, 0.0) + paid
             fund.recipients_by_town[town] = active
+            _sink = getattr(self, "household_cash_sink", None)
+            if _sink is not None:
+                _sink.credit(town, "unemployment", paid)
 
     # -- welfare ---------------------------------------------------------
     def _welfare(self) -> None:
@@ -413,6 +425,9 @@ class SafetyNetWorld:
                           + self._place_population(town) * WELFARE_PER_CAPITA_ALLOCATION)
             paid = fund.settle(desired, allocation=allocation)
             fund.recipients_by_town[town] = recipients
+            _sink = getattr(self, "household_cash_sink", None)
+            if _sink is not None:
+                _sink.credit(town, "welfare", paid)
             if paid > 0 and self._first_welfare_day is None:
                 self._first_welfare_day = self.day
                 self._event_once("first_welfare",
