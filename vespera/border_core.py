@@ -1233,7 +1233,7 @@ class BorderCoreWorld:
         # the freight distance (otherwise _distance_live falls
         # back to a deterministic 55-97 km for unregistered pairs
         # and vehicle travel would disagree with freight).
-        reg = self._market()._registry()
+        reg = self._registry()
         from vespera.country_registry import RouteLeg
         reg.routes[(exp_town, crossing.node_id)] = RouteLeg(
             a=exp_town, b=crossing.node_id,
