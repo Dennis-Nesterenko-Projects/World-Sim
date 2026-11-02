@@ -11,11 +11,11 @@ Run:  python run_foodchain.py [--days N] [--vault DIR]
 Vault: FoodChain_Vault/ (default)
 Days: 75 (default), seed 20261024, mode population_growth, capital
        Ironbridge.
-Chain: FoodChainWorld wrapping TransportLegWorld over MarketWorld
-       over BailPrisonWorld.  AcquisitionsWorld is a parallel
-       branch and is NOT stacked.  FertilityWorld is a parallel
-       branch and is NOT stacked in the main run; the fertility
-       re-validation stacks it on FoodChainWorld separately.
+Chain: FertilityWorld wrapping FoodChainWorld wrapping
+       TransportLegWorld over MarketWorld over BailPrisonWorld.
+       AcquisitionsWorld is a parallel branch and is NOT stacked.
+       FertilityWorld tops the main run (SETT item 17); the
+       fertility re-validation stacks it the same way, separately.
 
 ONE labelled run-scenario event only: day-22 Ironbridge coal seam
 thinning 300 -> 100, as in the market/transport baselines, so
@@ -41,6 +41,7 @@ import argparse
 import json
 from pathlib import Path
 
+from vespera.fertility import FACTOR_SPECS, FertilityWorld
 from vespera.food_chain import FoodChainWorld
 
 ROOT = Path(__file__).resolve().parent
@@ -320,8 +321,38 @@ every deviation is recorded here.
 """
 
 
+def _fertility_row(rec):
+    """One Entities/fertility.md row: factors and signals, FACTOR_SPECS order.
+
+    The same string is written to Entities/fertility.md and to the
+    day report's fertility section, so snapshot values match the
+    Entities rows byte-identically (panel G5)."""
+    factors = ", ".join(f"{name}={rec.factors[name]:.4f}"
+                        for name in FACTOR_SPECS)
+    signals = ", ".join(f"{name}={rec.signals[name]:.4f}"
+                        for name in FACTOR_SPECS)
+    return (f"- Day {rec.day}: combined {rec.combined:.4f}, "
+            f"births {rec.births_today:.2f}, "
+            f"counterfactual {rec.counterfactual_births_today:.2f}; "
+            f"factors {factors}; signals {signals}")
+
+
+def _fertility_lines(world):
+    lines = ["# Fertility history (every day: factor and signal values, "
+             "FACTOR_SPECS order)",
+             "",
+             "Wired main run: FertilityWorld tops FoodChainWorld "
+             f"(seed {SEED}, day-22 Ironbridge coal 300 -> 100).",
+             ""]
+    lines.extend(_fertility_row(rec) for rec in
+                 getattr(world, "history", []))
+    lines.append("")
+    return lines
+
+
 def run(days: int, vault: Path, resume_from=None) -> None:
     vault.mkdir(exist_ok=True)
+    (vault / "Entities").mkdir(exist_ok=True)
     (vault / "Reports").mkdir(exist_ok=True)
     (vault / "Reports" / "Days").mkdir(exist_ok=True)
     (vault / "checkpoints").mkdir(exist_ok=True)
@@ -339,11 +370,15 @@ def run(days: int, vault: Path, resume_from=None) -> None:
         start_day = world.day
         print(f"resumed from day {start_day} ({pkl})")
     else:
-        world = FoodChainWorld(seed=SEED)
+        world = FertilityWorld(seed=SEED, base=FoodChainWorld(seed=SEED))
         start_day = 0
 
+    # FertilityWorld lacks _construction/_market/closures/town_state;
+    # the food-chain helpers unwrap through world.base (panel G3).
+    chain = getattr(world, "base", world)
+
     # Per-town grain potentials (printed, not assumed).
-    con0 = world._construction()
+    con0 = chain._construction()
     potentials = {}
     if con0 is not None:
         for t in TOWNS:
@@ -367,18 +402,35 @@ def run(days: int, vault: Path, resume_from=None) -> None:
             ckpt_info = save_checkpoint(
                 vault / "checkpoints", world, {"run": "food_chain"})
         if day in SNAP_DAYS and day <= days:
-            snaps[day] = _snapshot(world)
+            snaps[day] = _snapshot(chain)
+            rec = next((r for r in getattr(world, "history", [])
+                        if r.day == day), None)
+            fert_section = (f"\n## Fertility\n\n{_fertility_row(rec)}\n"
+                            if rec is not None else "")
             with open(vault / "Reports" / "Days" / f"Day_{day:03d}.md",
                       "w") as fh:
                 fh.write(f"# Day {day} food snapshot\n\n```json\n"
-                         f"{json.dumps(snaps[day], indent=1, default=str)}\n```\n")
+                         f"{json.dumps(snaps[day], indent=1, default=str)}\n```\n"
+                         f"{fert_section}")
+
+    with open(vault / "Entities" / "fertility.md", "w") as fh:
+        fh.write("\n".join(_fertility_lines(world)))
 
     passed, checks, gaps = world.validate()
     totals = world.totals()
     # Backbone figures live on MarketWorld totals (TransportLegWorld
     # totals are leg-only); the food layer's own totals carry fc_*.
-    mkt = world._market()
+    mkt = chain._market()
     base_totals = mkt.totals() if mkt is not None else {}
+    fert = {}
+    if hasattr(world, "totals"):
+        fert = {k: v for k, v in world.totals().items()
+                if k.startswith("fertility_")}
+    fert["history_days"] = len(getattr(world, "history", []))
+    fert["cohesion_fallback_used"] = bool(
+        getattr(world, "cohesion_fallback_used", False))
+    fert["trust_fallback_used"] = bool(
+        getattr(world, "trust_fallback_used", False))
     figures = {
         "days": days,
         "ops": len(world.cw.operations),
@@ -397,8 +449,9 @@ def run(days: int, vault: Path, resume_from=None) -> None:
         "checkpoint_day30": ckpt_info,
         "resumed_from_day": start_day if resume_from is not None else None,
         "grain_potentials": potentials,
-        "closures": world.closures,
+        "closures": chain.closures,
         "snaps": snaps,
+        "fertility": fert,
     }
     with open(vault / "figures.json", "w") as fh:
         json.dump(figures, fh, indent=1, default=str)
@@ -410,9 +463,9 @@ def run(days: int, vault: Path, resume_from=None) -> None:
                  f"{passed}\n\nGaps: {gaps}\n\n## Checks\n\n"
                  + "\n".join(f"- {c}" for c in checks) + "\n")
     with open(vault / "Reports" / "Town_Tables.md", "w") as fh:
-        fh.write(_town_table(world, snaps))
+        fh.write(_town_table(chain, snaps))
     with open(vault / "Reports" / "Farm_Register.md", "w") as fh:
-        fh.write(_farm_register(world))
+        fh.write(_farm_register(chain))
     with open(vault / "Reports" / "Decisions.md", "w") as fh:
         fh.write(_decisions())
     print(f"done: days={days} ops={figures['ops']} "
@@ -420,7 +473,7 @@ def run(days: int, vault: Path, resume_from=None) -> None:
           f"farms={totals['fc_farms']:.0f} "
           f"grain_stock={totals['fc_grain_stock']:.1f} "
           f"food_stock={totals['fc_food_stock']:.1f} "
-          f"closures={len(world.closures)}")
+          f"closures={len(chain.closures)}")
     return world, figures
 
 
@@ -430,8 +483,9 @@ def _run_summary(world, figures, days):
 
 Standard evidence run: {days} days, seed {SEED}, day-22 Ironbridge
 coal seam thinning 300 -> 100 (the single labelled scenario event,
-as in the transport-leg baseline). Chain: FoodChainWorld over
-TransportLegWorld over MarketWorld over BailPrisonWorld.
+as in the transport-leg baseline). Chain: FertilityWorld over
+FoodChainWorld over TransportLegWorld over MarketWorld over
+BailPrisonWorld.
 
 ## Headline figures
 

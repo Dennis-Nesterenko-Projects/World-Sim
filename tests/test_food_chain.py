@@ -230,3 +230,33 @@ def test_checkpoint_resume_exact():
         w2.run(10)
         totals_b = json.dumps(w2.totals(), sort_keys=True, default=str)
     assert totals_a == totals_b
+
+
+def test_main_run_top_is_fertility_world():
+    # Panel G3: the main-run top is FertilityWorld over
+    # FoodChainWorld; the bare FoodChainWorld top is gone.
+    import run_foodchain
+    src = Path(run_foodchain.__file__).read_text()
+    assert ("world = FertilityWorld(seed=SEED, base=FoodChainWorld(seed=SEED))"
+            in src)
+    assert "world = FoodChainWorld(seed=SEED)" not in src
+
+
+def test_wired_main_run_publishes_fertility_logs(tmp_path):
+    # 3-day wired run: Entities/fertility.md rows, figures.json
+    # fertility totals, validation passed (panel G5).
+    import run_foodchain
+    vault = tmp_path / "Wired_Vault"
+    world, figures = run_foodchain.run(3, vault)
+    assert figures["validation_passed"] is True
+    assert figures["fertility"]["history_days"] == 3
+    assert 0.70 <= figures["fertility"]["fertility_combined"] <= 1.30
+    assert figures["fertility"]["fertility_births"] > 0
+    lines = (vault / "Entities" / "fertility.md").read_text().splitlines()
+    rows = [ln for ln in lines if ln.startswith("- Day ")]
+    assert len(rows) == 3
+    assert "factors " in rows[0] and "signals " in rows[0]
+    row_births = sum(float(r.split("births ")[1].split(",")[0])
+                     for r in rows)
+    assert abs(row_births - figures["fertility"]["fertility_births"]) < 0.02
+    assert len(world.history) == 3

@@ -120,6 +120,66 @@ def test_wrapper_births_differ_from_base_rate_but_do_not_explode():
     assert 0.70 * counter - 1e-6 <= actual <= 1.30 * counter + 1e-6
 
 
+def test_new_settlement_keeps_default_multiplier_first_day():
+    # G-H: a settlement created during a base step keeps the default
+    # 1.0 for its first day and picks the multiplier up the next day.
+    # Stub base spawns one cohort mid-step on day 1; the stub
+    # DemographicsWorld is found by _find_obj on its type name.
+    from types import SimpleNamespace
+
+    class DemographicsWorld:
+        def __init__(self):
+            self.cohorts = {}
+            self.settlement_cohorts = {}
+            self.total_births = 0.0
+
+    def _counts():
+        return {"children": 100.0, "young_working": 1000.0,
+                "prime_working": 1000.0, "older_working": 500.0,
+                "elderly": 200.0}
+
+    class StubBase:
+        def __init__(self, demo):
+            self.day = 0
+            self.demo = demo
+            self.cw = SimpleNamespace(ledgers={})
+            self._spawned = False
+
+        def step(self):
+            self.day += 1
+            if not self._spawned:
+                spawned = TownCohorts(name="NewTown")
+                spawned.counts = _counts()
+                self.demo.settlement_cohorts["NewTown"] = spawned
+                self._spawned = True
+            cohorts = (list(self.demo.cohorts.values()) +
+                       list(self.demo.settlement_cohorts.values()))
+            for tc in cohorts:
+                tc.step_day()
+            self.demo.total_births = sum(tc.births_total for tc in cohorts)
+
+        def totals(self):
+            return {}
+
+        def validate(self):
+            return True, ["stub"], []
+
+    demo = DemographicsWorld()
+    old = TownCohorts(name="OldTown")
+    old.counts = _counts()
+    demo.cohorts["OldTown"] = old
+    world = FertilityWorld(seed=20261024, base=StubBase(demo))
+    world.step()
+    spawned = demo.settlement_cohorts["NewTown"]
+    assert spawned.fertility_multiplier == 1.0
+    assert old.fertility_multiplier == world.history[0].combined
+    world.step()
+    assert spawned.fertility_multiplier == world.history[1].combined
+    assert len(world.history) == 2
+    passed, _checks, gaps = world.validate()
+    assert passed and not gaps
+
+
 def test_determinism_15_days():
     a = FertilityWorld(seed=20261024)
     a.run(15)

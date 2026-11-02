@@ -1,0 +1,48 @@
+{
+ "control": {
+  "ops": 152,
+  "capital": 49870.72,
+  "demographics": 27007.731010578456,
+  "settlements_operating": 1.0,
+  "settlements_population": 964.0,
+  "bail_set": 50.0,
+  "bail_posted": 17.0,
+  "register_prison": 5.0,
+  "security_prison": 5.0,
+  "contracts": 1.0,
+  "validation_passed": true,
+  "validation_gaps": [],
+  "food_stock_derived": null,
+  "grievance": {
+   "Ironbridge": 0.8735,
+   "Lakeside": 1.0,
+   "Harrowfield": 1.0
+  }
+ },
+ "fertility_full": {
+  "label": "FULL",
+  "births": 55.16,
+  "counterfactual": 67.48,
+  "food_factor_day75": 0.85,
+  "food_factor_min": 0.85,
+  "food_factor_max": 1.15,
+  "food_factor_floor_days": 63,
+  "food_signal_day75": 1.0,
+  "combined_day75": 0.7,
+  "validation": true,
+  "validation_gaps": []
+ },
+ "fertility_control": {
+  "label": "CONTROL",
+  "births": 58.27,
+  "counterfactual": 67.48,
+  "food_factor_day75": 1.0,
+  "food_factor_min": 1.0,
+  "food_factor_max": 1.0,
+  "food_factor_floor_days": 0,
+  "food_signal_day75": 1.0,
+  "combined_day75": 0.7,
+  "validation": true,
+  "validation_gaps": []
+ }
+}
