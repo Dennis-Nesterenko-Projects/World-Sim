@@ -33,6 +33,7 @@ from vespera.checkpoint import (
     find_latest,
     load_checkpoint,
     metadata_for,
+    provenance_of,
     save_checkpoint,
     verify_config,
 )
@@ -92,6 +93,61 @@ def test_checkpoint_save_load_roundtrip(tmp_path):
     assert meta2["day"] == 5
     assert w2.totals() == w.totals()
     assert hs["timings"] == [(5, 0.01)]
+
+
+def test_checkpoint_provenance_roundtrips(tmp_path):
+    w = _world(5)
+    info = save_checkpoint(tmp_path / "ckpt", w, _harness_state_for(w),
+                           provenance={"commit": "ce44a60deadbeef", "run_id": "run-1"})
+    meta = metadata_for(Path(info["path"]))
+    assert meta["format_version"] == 1
+    assert meta["commit"] == "ce44a60deadbeef"
+    assert meta["run_id"] == "run-1"
+    assert provenance_of(meta) == {"commit": "ce44a60deadbeef", "run_id": "run-1"}
+    verify_config(meta, seed=20261024, expansion_mode="population_growth",
+                  capital_town="Ironbridge")
+    _w2, _hs, meta2 = load_checkpoint(Path(info["path"]))
+    assert meta2["commit"] == "ce44a60deadbeef"
+    assert meta2["run_id"] == "run-1"
+    assert provenance_of(meta2) == {"commit": "ce44a60deadbeef", "run_id": "run-1"}
+
+
+def test_checkpoint_no_provenance_loads_unchanged(tmp_path):
+    w = _world(5)
+    info = save_checkpoint(tmp_path / "ckpt", w, _harness_state_for(w))
+    meta = metadata_for(Path(info["path"]))
+    assert "commit" not in meta
+    assert "run_id" not in meta
+    assert provenance_of(meta) == {"commit": None, "run_id": None}
+    verify_config(meta, seed=20261024, expansion_mode="population_growth",
+                  capital_town="Ironbridge")
+    _w2, _hs, meta2 = load_checkpoint(Path(info["path"]))
+    assert "commit" not in meta2
+    assert "run_id" not in meta2
+    assert provenance_of(meta2) == {"commit": None, "run_id": None}
+
+
+def test_checkpoint_old_format_sidecar_loads_unchanged(tmp_path):
+    # An old-format sidecar carries no provenance keys at
+    # all; rewriting one over a fresh save must load
+    # exactly as before, with provenance reading None.
+    w = _world(5)
+    info = save_checkpoint(tmp_path / "ckpt", w, _harness_state_for(w))
+    sidecar = Path(info["sidecar"])
+    old = {"format_version": 1, "day": 5, "seed": 20261024,
+           "expansion_mode": "population_growth",
+           "capital_town": "Ironbridge", "coal_event": "day-22",
+           "world_mode": None, "write_seconds": 0.0,
+           "size_bytes": info["size_bytes"]}
+    sidecar.write_text(json.dumps(old, indent=2, sort_keys=True))
+    meta = metadata_for(Path(info["path"]))
+    assert meta == old
+    assert provenance_of(meta) == {"commit": None, "run_id": None}
+    verify_config(meta, seed=20261024, expansion_mode="population_growth",
+                  capital_town="Ironbridge")
+    w2, _hs, meta2 = load_checkpoint(Path(info["path"]))
+    assert w2.day == 5
+    assert meta2 == old
 
 
 def test_checkpoint_config_mismatch_refuses(tmp_path):

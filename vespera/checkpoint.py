@@ -409,7 +409,8 @@ def save_checkpoint(checkpoint_dir, world, harness_state: dict,
                     seed: int = EXPECTED_SEED,
                     expansion_mode: str = EXPECTED_MODE,
                     capital_town: str = EXPECTED_CAPITAL,
-                    world_mode: str | None = None) -> dict:
+                    world_mode: str | None = None,
+                    provenance: dict | None = None) -> dict:
     """Atomically save one checkpoint pair (pickle + sidecar
     JSON) for `world` at world.day, with `harness_state`
     pickled in the SAME graph as the world.  Prunes older
@@ -421,7 +422,15 @@ def save_checkpoint(checkpoint_dir, world, harness_state: dict,
     ``world_mode`` is None for legacy checkpoints; Earth
     callers pass "earth" AND capital_town=None (an earth
     checkpoint with a capital is refused at verify time,
-    so it is refused at write time instead, fail-loud)."""
+    so it is refused at write time instead, fail-loud).
+    ``provenance`` is caller-supplied only: when given,
+    its ``commit`` and ``run_id`` keys are merged into
+    the sidecar exactly as supplied, never invented;
+    no caller is modified to supply it, and no value
+    is ever recorded from git or from an author (no
+    author concept exists in code).  FORMAT_VERSION
+    stays 1; sidecars without provenance load exactly
+    as before."""
     if world_mode == "earth" and capital_town is not None:
         raise CheckpointConfigError(
             "earth checkpoints carry no capital_town; pass "
@@ -449,6 +458,14 @@ def save_checkpoint(checkpoint_dir, world, harness_state: dict,
     metadata = _metadata(day, seed, expansion_mode, capital_town,
                          write_seconds, world_mode)
     metadata["size_bytes"] = size_bytes
+    if provenance is not None:
+        # Caller-supplied provenance only: commit and
+        # run_id merge into the sidecar exactly as
+        # supplied.  Absent keys stay absent; nothing
+        # is invented, and no other key is recorded.
+        for key in ("commit", "run_id"):
+            if key in provenance:
+                metadata[key] = provenance[key]
     # Sidecar after the pickle is in place, so a sidecar
     # never points at a half-written pickle.
     with open(checkpoint_dir / sidecar_filename(day), "w") as fh:
@@ -474,6 +491,15 @@ def metadata_for(pkl_path) -> dict | None:
     """Sidecar metadata for a checkpoint pickle, WITHOUT
     loading the pickle.  Returns None if no sidecar exists."""
     return _sidecar_for(Path(pkl_path))
+
+
+def provenance_of(metadata: dict) -> dict:
+    """Provenance recorded in a sidecar dict.  Absent keys
+    read as None, so old-format sidecars (no provenance
+    keys) load exactly as before.  Returns only the
+    ``commit`` and ``run_id`` keys, never invented."""
+    return {"commit": metadata.get("commit"),
+            "run_id": metadata.get("run_id")}
 
 
 def find_latest(checkpoint_dir) -> Path | None:
