@@ -277,7 +277,7 @@ class LandIceWorld:
             if snow:
                 ice[cell] += snow
                 self.cum_snow_Gt += snow * self._cell_area[cell] * GT_PER_M_WE_KM2
-            melt = phase_melt(temp)
+            melt = DDF_ICE * (temp - T_MELT) if temp > T_MELT else 0.0
             if melt > ice[cell]:
                 melt = ice[cell]
             if melt:
