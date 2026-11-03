@@ -169,6 +169,43 @@ SEAM_RESOURCES = ("iron_ore", "coal")
 # Simplified prevailing flow: eastward (+1 lon cell/day). Stated
 # simplification, not an Earth circulation claim.
 WIND_DLON_PER_DAY = 1
+
+# Analytic phases (tribunal Q3/Q4, 2026-11-02; Q5 analytic-phases
+# ruling stands, sub-daily stepping rejected). Fixed code
+# constants, version one. Fractions sum to 1.0 exactly; order is
+# fixed night, morning, noon, evening; fractions are global, every
+# cell shares them; no tilt term, no declination, no persisted
+# state. Daily figures integrate analytically over the phases;
+# no step-order change, no new stepping loop.
+PHASE_NAMES = ("night", "morning", "noon", "evening")
+PHASE_FRACTIONS = (0.25, 0.25, 0.25, 0.25)
+# Sum of the morning, noon, and evening fractions: the daylight
+# share of the day used by the solar capacity factor.
+PHASE_DAYLIGHT_FRACTION = 0.75
+# Diurnal temperature offsets in units of the amplitude below,
+# summing to zero, so the fraction-weighted phase-temperature
+# mean equals the daily temperature exactly.
+PHASE_TEMPERATURE_OFFSETS = (-0.5, 0.0, 0.5, 0.0)
+# CONVENTION, no live source (tribunal R2): conventional
+# half-range of the diurnal cycle in degrees Celsius. Labelled
+# convention in code and docs; never retuned to force a pass.
+PHASE_DIURNAL_AMPLITUDE_C = 5.0
+
+
+def phase_temperatures(daily_temp: float) -> Tuple[float, ...]:
+    """Per-phase temperatures for one daily temperature.
+
+    Phase temperature equals the daily temperature plus its
+    offset times the conventional amplitude. The
+    fraction-weighted mean of the returned values equals the
+    daily temperature, because the offsets sum to zero.
+    """
+    return tuple(
+        daily_temp + offset * PHASE_DIURNAL_AMPLITUDE_C
+        for offset in PHASE_TEMPERATURE_OFFSETS
+    )
+
+
 CLOUD_DECAY = 0.95
 PLUME_DECAY = 0.03  # /day, as the per-town scalar form
 PLUME_WASHOUT = 0.3  # per unit of rain, as the per-town scalar form

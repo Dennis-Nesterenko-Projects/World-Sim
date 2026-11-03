@@ -85,6 +85,7 @@ import hashlib
 import math
 
 from vespera.earth_grid import EARTH_RADIUS_KM, NCELLS, cell_center
+from vespera.planet_stocks import PHASE_FRACTIONS, phase_temperatures
 
 # Filed values (see header). DDF_ICE is in METRES.
 DDF_ICE = 0.008
@@ -92,6 +93,35 @@ T_MELT = 0.0
 RAIN_TO_WE = 0.001
 GT_PER_M_WE_KM2 = 0.001
 SLE_GT_PER_M = 360000.0
+
+
+def phase_melts(daily_temp: float) -> tuple:
+    """Per-phase PDD melts (m w.e./day), PHASE_FRACTIONS order.
+
+    Each phase melt applies the degree-day factor to its own
+    phase temperature (daily temperature plus offset times the
+    conventional amplitude, PHASE_DIURNAL_AMPLITUDE_C, labelled
+    convention in planet_stocks.py); phases at or below the
+    freezing point melt nothing. No phase melt is
+    fraction-weighted here; phase_melt applies the weights.
+    """
+    return tuple(
+        DDF_ICE * (phase_temp - T_MELT) if phase_temp > T_MELT else 0.0
+        for phase_temp in phase_temperatures(daily_temp)
+    )
+
+
+def phase_melt(daily_temp: float) -> float:
+    """Daily melt: the fraction-weighted sum of the phase melts.
+
+    Analytic-phase decomposition (tribunal R2, conditional on
+    gate G4). Snowfall stays on the daily value; the stock cap
+    in LandIceWorld.step applies to this daily total, as before.
+    """
+    return sum(
+        frac * melt
+        for frac, melt in zip(PHASE_FRACTIONS, phase_melts(daily_temp))
+    )
 
 # Initial-mask regions (mask confirmation, O-LI-1 CLOSED).
 GREENLAND_VALUE = 1296.0
@@ -207,9 +237,10 @@ class LandIceWorld:
 
     def step(self, day=None):
         """One ice day: drowned-cell conversion, then for each
-        working-mask land cell snowfall first, then PDD melt
-        (filed order, so same-day snow can melt). Melt is
-        capped at stock; stock never goes negative."""
+        working-mask land cell snowfall first, then
+        phase-decomposed PDD melt (tribunal R2: fraction-weighted
+        sum of per-phase melts; filed order, so same-day snow can
+        melt). Melt is capped at stock; stock never goes negative."""
         if day is None:
             self.day += 1
         else:
@@ -246,7 +277,7 @@ class LandIceWorld:
             if snow:
                 ice[cell] += snow
                 self.cum_snow_Gt += snow * self._cell_area[cell] * GT_PER_M_WE_KM2
-            melt = DDF_ICE * (temp - T_MELT) if temp > T_MELT else 0.0
+            melt = phase_melt(temp)
             if melt > ice[cell]:
                 melt = ice[cell]
             if melt:

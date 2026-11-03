@@ -440,8 +440,10 @@ class TestGrid(unittest.TestCase):
         w.day = 5
         cf2 = w.generator_cf(solar)
         self.assertNotEqual(cf1, cf2)
-        self.assertTrue(0.30 <= cf1 <= 0.80)
-        self.assertTrue(0.30 <= cf2 <= 0.80)
+        # Q4 R1: 0.30 solar floor removed; daily cf = 0.75 x base, range [0.225, 0.60].
+        self.assertTrue(0.225 <= cf1 <= 0.60)
+        # Q4 R1: 0.30 solar floor removed; daily cf = 0.75 x base, range [0.225, 0.60].
+        self.assertTrue(0.225 <= cf2 <= 0.60)
         # Coal with no coal mine supply produces nothing.
         w2 = make_world()
         coal = self._gen("Ironbridge", gtype="coal", capacity=20.0)

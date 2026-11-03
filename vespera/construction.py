@@ -110,6 +110,7 @@ from vespera.emergent_generation import (
     Department, LogEntry, ResearchGroup, Town, ValidationReport,
     _slug, _title,
 )
+from vespera.planet_stocks import PHASE_FRACTIONS, PHASE_NAMES
 from vespera.population_groups import PopulationGroup
 from vespera.wage_service import published_blended_wage as _wage_for
 from vespera.wage_service import published_mean_wage as _wage_mean
@@ -1748,12 +1749,35 @@ class ConstructionWorld:
         return round(price - cost - wage - transport, 2)
 
     # -- energy grid ------------------------------------------------------
+    def _solar_base_factor(self) -> float:
+        """Base solar factor before the daylight fraction.
+
+        The 0.30 floor is gone for solar ONLY (tribunal R1); the
+        0.80 cap stays. The raw sine term ranges over [0.30, 0.80].
+        """
+        return min(0.80, 0.55 + 0.25 * math.sin(self.day * 0.9))
+
+    def solar_phase_factors(self) -> Dict[str, float]:
+        """Per-phase solar capacity factors, keyed by PHASE_NAMES.
+
+        Night is identically 0.0; morning, noon, and evening each
+        carry the base factor. The fraction-weighted sum is the
+        daily factor: daylight fraction times base factor.
+        """
+        base = self._solar_base_factor()
+        return {"night": 0.0, "morning": base, "noon": base,
+                "evening": base}
+
     def generator_cf(self, op: COperation) -> float:
         """Daily capacity factor for a generator.  Renewables vary,
-        never flat 100%; coal is flat 1.0 before fuel limiting."""
+        never flat 100%; coal is flat 1.0 before fuel limiting.
+        Solar is the analytic-phase decomposition (tribunal R1):
+        the fraction-weighted sum of the per-phase factors."""
         t = op.generator_type
         if t == "solar":
-            return max(0.30, min(0.80, 0.55 + 0.25 * math.sin(self.day * 0.9)))
+            phases = self.solar_phase_factors()
+            return sum(PHASE_FRACTIONS[i] * phases[name]
+                       for i, name in enumerate(PHASE_NAMES))
         if t == "wind":
             return max(0.20, min(0.80, 0.50 + 0.30 * math.cos(self.day * 0.6)))
         if t == "hydro":
