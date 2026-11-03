@@ -884,3 +884,109 @@ def test_oc5_heat_total_value_asserting():
     expected = n_warm * 5.0 + n_cool * (-3.0)
     assert abs(expected) > 1000.0  # non-trivial, else vacuous
     assert ocw.summary_record()["heat_total"] == pytest.approx(expected)
+
+
+def test_lia39_per_town_exposure_from_fixture_grid():
+    grid, ps, ocw = _half_ocean()
+    high = _cell(90, 181)
+    low = _cell(90, 182)
+    wet = _cell(90, 0)
+    ps.apply_elevation_change(low, -105.0, "probe", "test")
+    assert ps._grid_elevation[low] == pytest.approx(-5.0)
+    ps.town_cells["HighTown"] = high
+    ps.town_cells["LowTown"] = low
+    ps.town_cells["WetTown"] = wet
+    result = ocw.coastal_exposure_by_polity({
+        "HighTown": "PolityH",
+        "LowTown": "PolityL",
+        "WetTown": "PolityW",
+    })
+    assert result["PolityH"]["mean_exposure"] == pytest.approx(100.0)
+    assert result["PolityH"]["towns_at_risk"] == []
+    assert result["PolityL"]["mean_exposure"] == pytest.approx(-5.0)
+    assert result["PolityL"]["towns_at_risk"] == ["LowTown"]
+    assert result["PolityW"]["mean_exposure"] is None
+    assert result["PolityW"]["towns_at_risk"] == []
+    assert ocw.flood_exposure(high) == pytest.approx(100.0)
+    assert ocw.flood_exposure(low) == pytest.approx(-5.0)
+    assert ocw.flood_exposure(wet) is None
+
+
+def test_lia39_polity_aggregation_from_supplied_mapping():
+    grid, ps, ocw = _half_ocean()
+    ps.apply_elevation_change(_cell(90, 182), -105.0, "probe", "test")
+    ps.town_cells["HighTown"] = _cell(90, 181)
+    ps.town_cells["LowTown"] = _cell(90, 182)
+    ps.town_cells["FarTown"] = _cell(90, 200)
+    ps.town_cells["UnmappedTown"] = _cell(90, 201)
+    mapping = {
+        "HighTown": "PolityA",
+        "LowTown": "PolityA",
+        "FarTown": "PolityB",
+        "GhostTown": "PolityC",
+    }
+    result = ocw.coastal_exposure_by_polity(mapping)
+    assert result["PolityA"]["towns_at_risk"] == ["LowTown"]
+    assert result["PolityA"]["mean_exposure"] == pytest.approx(47.5)
+    assert result["PolityA"]["drowned_changes"] == 0
+    assert result["PolityB"]["towns_at_risk"] == []
+    assert result["PolityB"]["mean_exposure"] == pytest.approx(100.0)
+    assert result["PolityC"]["towns_at_risk"] == []
+    assert result["PolityC"]["mean_exposure"] is None
+    assert result["PolityC"]["drowned_changes"] == 0
+    assert "UnmappedTown" not in str(result)
+    assert mapping == {
+        "HighTown": "PolityA",
+        "LowTown": "PolityA",
+        "FarTown": "PolityB",
+        "GhostTown": "PolityC",
+    }
+
+
+def test_lia39_drowned_change_counts_from_records():
+    grid, ps, ocw = _half_ocean()
+    coastal = _cell(90, 180)
+    ps.apply_elevation_change(coastal, -99.99, "probe", "test")
+    ps.town_cells["CoastTown"] = coastal
+    ps.town_cells["SafeTown"] = _cell(90, 200)
+    for cell in range(NCELLS):
+        if ps._grid_mask[cell] == 0:
+            ocw.sst[cell] = 25.0
+    for day in range(1, 31):
+        ocw.step(day=day)
+    assert ps._grid_mask[coastal] == 0
+    assert any(rec[0] == coastal and rec[3] == "drowned"
+               for rec in ocw.mask_change_records)
+    result = ocw.coastal_exposure_by_polity({
+        "CoastTown": "PolityA",
+        "SafeTown": "PolityB",
+    })
+    assert result["PolityA"]["drowned_changes"] == 1
+    assert result["PolityA"]["towns_at_risk"] == ["CoastTown"]
+    assert result["PolityB"]["drowned_changes"] == 0
+    # Repeat drowning counts per record; emerged records never count.
+    ocw.mask_change_records.append((coastal, 1, 0, "drowned", "OC-2"))
+    ocw.mask_change_records.append((coastal, 0, 1, "emerged", "OC-2"))
+    other = _cell(90, 201)
+    ocw.mask_change_records.append((other, 1, 0, "drowned", "OC-2"))
+    result = ocw.coastal_exposure_by_polity({
+        "CoastTown": "PolityA",
+        "SafeTown": "PolityB",
+    })
+    assert result["PolityA"]["drowned_changes"] == 2
+    assert result["PolityB"]["drowned_changes"] == 0
+
+
+def test_lia39_reader_stores_nothing_and_changes_nothing():
+    grid, ps, ocw = _half_ocean()
+    ps.town_cells["HighTown"] = _cell(90, 181)
+    mapping = {"HighTown": "PolityA"}
+    before_attrs = dict(ocw.__dict__)
+    before_records = list(ocw.mask_change_records)
+    first = ocw.coastal_exposure_by_polity(mapping)
+    second = ocw.coastal_exposure_by_polity(mapping)
+    assert first == second
+    assert ocw.__dict__ == before_attrs
+    assert ocw.mask_change_records == before_records
+    assert ocw.sea_level_m == 0.0
+    assert ocw.summary_record()["sea_level_m"] == 0.0

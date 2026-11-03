@@ -414,6 +414,51 @@ class OceanWorld:
             return None
         return elev - self.sea_level_m
 
+    def coastal_exposure_by_polity(self, town_to_polity):
+        """Per-polity coastal exposure reading (LIA-39 record
+        fix, reader only): for each polity in the
+        caller-supplied town-to-polity mapping, the towns at
+        risk, the mean town exposure, and the drowned-change
+        count. At-risk means flood_exposure below 0, the
+        existing mask rule. Towns with no ground elevation
+        report no exposure and count in neither the at-risk
+        list nor the mean. Towns absent from town_cells and
+        polities with no attached town report empty at-risk
+        lists, a None mean, and zero drowned changes.
+        Drowned changes count mask_change_records with reason
+        "drowned" on a mapped town's own cell only; drowned
+        cells with no mapped town belong to no polity. No new
+        state is stored; the mapping argument is never
+        mutated."""
+        result = {}
+        for polity in town_to_polity.values():
+            if polity not in result:
+                result[polity] = {
+                    "towns_at_risk": [],
+                    "mean_exposure": None,
+                    "drowned_changes": 0,
+                }
+        drowned_counts = {}
+        for record in self.mask_change_records:
+            if record[3] == "drowned":
+                drowned_counts[record[0]] = drowned_counts.get(record[0], 0) + 1
+        exposures = {polity: [] for polity in result}
+        for town, cell in self.ps.town_cells.items():
+            polity = town_to_polity.get(town)
+            if polity is None:
+                continue
+            entry = result[polity]
+            exposure = self.flood_exposure(cell)
+            if exposure is not None:
+                if exposure < 0:
+                    entry["towns_at_risk"].append(town)
+                exposures[polity].append(exposure)
+            entry["drowned_changes"] += drowned_counts.get(cell, 0)
+        for polity, values in exposures.items():
+            if values:
+                result[polity]["mean_exposure"] = sum(values) / len(values)
+        return result
+
     # -- emissions feed (section J interface 2) ------------------------
 
     def set_emission_activity(self, value):
