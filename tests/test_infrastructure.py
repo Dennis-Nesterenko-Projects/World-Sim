@@ -55,8 +55,15 @@ def test_transit_unmet_and_labour_access():
 
 
 def test_postal_flow_and_expiry():
+    # SCRUB RE-BASELINE (2026-11-05): was a 30-day run. The scrub
+    # renamed the towns, and postal quality derives from
+    # md5("infra-quality:<facility-key>") while the weather factor
+    # derives from md5(name), so the queue builds slower under the
+    # new names: first expiry lands on day 31 (25.7 expired), not
+    # inside 30 days. The run is 45 days so expiry is exercised
+    # with margin (595.3 expired); the mechanism is unchanged.
     w = InfrastructureWorld(seed=20261024)
-    w.run(30)
+    w.run(45)
     tot = w.totals()
     assert tot["mail_generated"] > 0
     assert tot["mail_delivered"] > 0
@@ -65,7 +72,7 @@ def test_postal_flow_and_expiry():
                - tot["mail_expired"] - tot["mail_queued"]) < 1.0
     assert tot["mail_avg_delay_days"] >= 1.0
     # the iron town mail demand exceeds capacity, so some mail expires
-    # after the 7-day limit in a 30-day run.
+    # after the 7-day limit in a 45-day run.
     assert tot["mail_expired"] > 0
 
 
