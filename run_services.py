@@ -40,7 +40,7 @@ emergent banks/unions) plus vespera/services.py:
   metal from the materials stock.  If the good is short,
   delivered service falls; it is not invented.
 
-ONE scripted run scenario event, labelled: day-22 Ironbridge
+ONE scripted run scenario event, labelled: day-22 the iron town
 coal seam thinning (300 -> 100), as in previous runs.
 Service formation comes from threshold rules, never from
 the scripted event directly.
@@ -56,6 +56,11 @@ lines, university, banks and unions)
 """
 
 from __future__ import annotations
+from vespera.neutral_gen import (
+    TOWN_GRAIN,
+    TOWN_IRON,
+    TOWN_TIMBER,
+)
 
 from pathlib import Path
 
@@ -64,7 +69,7 @@ from vespera.services import (
     ServicesWorld,
 )
 from vespera.unified_world import (
-    CHARACTERS, GEOGRAPHY, NAMED_PLACES, VALDRIS_FACTIONS, UnifiedEvent,
+    CHARACTERS, GEOGRAPHY, NAMED_PLACES, PRIMARY_FACTIONS, UnifiedEvent,
 )
 
 ROOT = Path(__file__).resolve().parent
@@ -97,7 +102,7 @@ def run() -> None:
             f"# {name}\n\n- Entity: `{eid}`\n- Parent: [[{parent}]]\n"
             f"- Influence: {influence}, approval: {approval}\n")
         rewritten += 1
-    for fac in VALDRIS_FACTIONS:
+    for fac in PRIMARY_FACTIONS:
         (VAULT / "Entities" / f"{fac.entity_id}.md").write_text(
             f"# {fac.name}\n\n- Entity: `{fac.entity_id}`\n"
             f"- Influence: {fac.influence}\n")
@@ -117,13 +122,13 @@ def run() -> None:
     for day in range(1, DAYS + 1):
         ev_before = len(world.events)
         if day == 22:
-            uw.cw.towns["Ironbridge"].resources["coal"] = 100
+            uw.cw.towns[TOWN_IRON].resources["coal"] = 100
             uw.events.append(UnifiedEvent(
-                day, "resource_event", "Ironbridge coal seam thinning",
+                day, "resource_event", "the iron town coal seam thinning",
                 "SCRIPTED RUN SCENARIO (labelled, not an LLM decision): "
-                "Ironbridge coal potential 300 -> 100/day. No closure "
+                "the iron town coal potential 300 -> 100/day. No closure "
                 "is scripted; closures follow from the starvation rule.",
-                "Ironbridge"))
+                TOWN_IRON))
         world.step()
         for biz in world.businesses:
             if biz.formed_day == day:
@@ -289,11 +294,11 @@ def run() -> None:
         by_quality = sorted(operating, key=lambda b: b.quality)
         summary += ["",
                     "## Quality, labour-competition, and goods-input evidence",
-                    f"- Quality drift in the run: Ironbridge meals "
+                    f"- Quality drift in the run: the iron town meals "
                     f"businesses fell to quality 0.56/0.57 (delivery "
                     f"below 50% of capacity under the food constraint, "
                     f"so quality drifts down 0.01/day), while "
-                    f"Ironbridge personal care held quality 1.00 "
+                    f"{TOWN_IRON} personal care held quality 1.00 "
                     f"(delivery above 80% of capacity).  Quality "
                     f"also enters price (price_last = town price x "
                     f"(0.9 + 0.2 x quality)).  The controlled "
@@ -305,8 +310,8 @@ def run() -> None:
                     f"- Labour-competition events logged: "
                     f"{sum(1 for e in world.events if e.kind == 'labour_competition')}",
                     f"- Service grievance overlay at end: {world.service_grievance}"]
-        food_supply = {t: uw.cw.local_supply(t, "food") for t in ("Ironbridge", "Lakeside", "Harrowfield")}
-        med_supply = {t: uw.cw.local_supply(t, "medicine") for t in ("Ironbridge", "Lakeside", "Harrowfield")}
+        food_supply = {t: uw.cw.local_supply(t, "food") for t in (TOWN_IRON, TOWN_GRAIN, TOWN_TIMBER)}
+        med_supply = {t: uw.cw.local_supply(t, "medicine") for t in (TOWN_IRON, TOWN_GRAIN, TOWN_TIMBER)}
         summary.append(f"- Goods supply at end (capacity, not stock): food {food_supply}, medicine {med_supply}")
     summary += ["",
                 "## Blocked service permits",

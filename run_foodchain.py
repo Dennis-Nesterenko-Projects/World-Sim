@@ -10,14 +10,14 @@ Run:  python run_foodchain.py [--days N] [--vault DIR]
               --days 75 --vault FoodChain_Vault_ResumeProof
 Vault: FoodChain_Vault/ (default)
 Days: 75 (default), seed 20261024, mode population_growth, capital
-       Ironbridge.
+       the iron town.
 Chain: FertilityWorld wrapping FoodChainWorld wrapping
        TransportLegWorld over MarketWorld over BailPrisonWorld.
        AcquisitionsWorld is a parallel branch and is NOT stacked.
        FertilityWorld tops the main run (SETT item 17); the
        fertility re-validation stacks it the same way, separately.
 
-ONE labelled run-scenario event only: day-22 Ironbridge coal seam
+ONE labelled run-scenario event only: day-22 the iron town coal seam
 thinning 300 -> 100, as in the market/transport baselines, so
 this run is comparable to the transport-leg baseline.
 
@@ -36,6 +36,11 @@ No god-mode interventions. No LLM calls. No voting. No rollback.
 """
 
 from __future__ import annotations
+from vespera.neutral_gen import (
+    TOWN_GRAIN,
+    TOWN_IRON,
+    TOWN_TIMBER,
+)
 
 import argparse
 import json
@@ -58,7 +63,7 @@ BASELINE_DOC = {
     "contracts": 5,
 }
 
-TOWNS = ("Ironbridge", "Lakeside", "Harrowfield")
+TOWNS = (TOWN_IRON, TOWN_GRAIN, TOWN_TIMBER)
 
 
 def _snapshot(world):
@@ -342,7 +347,7 @@ def _fertility_lines(world):
              "FACTOR_SPECS order)",
              "",
              "Wired main run: FertilityWorld tops FoodChainWorld "
-             f"(seed {SEED}, day-22 Ironbridge coal 300 -> 100).",
+             f"(seed {SEED}, day-22 the iron town coal 300 -> 100).",
              ""]
     lines.extend(_fertility_row(rec) for rec in
                  getattr(world, "history", []))
@@ -366,7 +371,7 @@ def run(days: int, vault: Path, resume_from=None) -> None:
         pkl = resolve_resume_path(resume_from)
         world, _harness, meta = load_checkpoint(pkl)
         verify_config(meta, seed=SEED, expansion_mode="population_growth",
-                      capital_town="Ironbridge")
+                      capital_town=TOWN_IRON)
         start_day = world.day
         print(f"resumed from day {start_day} ({pkl})")
     else:
@@ -389,13 +394,13 @@ def run(days: int, vault: Path, resume_from=None) -> None:
     for day in range(start_day + 1, days + 1):
         if day == 22:
             try:
-                world.cw.towns["Ironbridge"].resources["coal"] = 100
+                world.cw.towns[TOWN_IRON].resources["coal"] = 100
             except Exception as exc:  # noqa: BLE001 - labelled event guard
                 world.events.append(
                     f"Day {day}: labelled coal event skipped: {exc}")
             world.events.append(
                 "Day 22: SCRIPTED RUN SCENARIO (labelled, not an LLM "
-                "decision): Ironbridge coal potential 300 -> 100/day.")
+                "decision): the iron town coal potential 300 -> 100/day.")
         world.step()
         if day == 30 and resume_from is None:
             from vespera.checkpoint import save_checkpoint
@@ -481,7 +486,7 @@ def _run_summary(world, figures, days):
     t = figures["food"]
     lines = [f"""# Food-chain run summary (D8 step 11a)
 
-Standard evidence run: {days} days, seed {SEED}, day-22 Ironbridge
+Standard evidence run: {days} days, seed {SEED}, day-22 the iron town
 coal seam thinning 300 -> 100 (the single labelled scenario event,
 as in the transport-leg baseline). Chain: FertilityWorld over
 FoodChainWorld over TransportLegWorld over MarketWorld over
@@ -544,7 +549,7 @@ def run_control(days: int):
     for day in range(1, days + 1):
         if day == 22:
             try:
-                world.cw.towns["Ironbridge"].resources["coal"] = 100
+                world.cw.towns[TOWN_IRON].resources["coal"] = 100
             except Exception:
                 pass
         world.step()
@@ -593,7 +598,7 @@ def run_fertility(days: int):
             for day in range(1, days + 1):
                 if day == 22:
                     try:
-                        w.cw.towns["Ironbridge"].resources["coal"] = 100
+                        w.cw.towns[TOWN_IRON].resources["coal"] = 100
                     except Exception:
                         pass
                 w.step()
@@ -695,7 +700,7 @@ def _baseline_comparison(figures, extra):
              "  the Capital row above -- that move is actual-vs-capacity",
              "  earnings, farm subsidies, and idle wages, plus RNG.",
              "- Grievance reads delivered supply (D-F11).  Within-run,",
-             "  Ironbridge fell 0.96 -> 0.8827 over 75 days, but at day 75",
+             "  the iron town fell 0.96 -> 0.8827 over 75 days, but at day 75",
              "  it is still ABOVE the capacity-flow control (0.8611):",
              "  delivered supply is still tiny against need, and the",
              "  other grievance components plus RNG differ between the",

@@ -7,11 +7,11 @@ checkpoint file, and it does NOT attempt a 360-day pilot or a
 
 Run:  python run_media_audience.py
 Vault: MediaAudience_Vault/
-Days:  75, seed 20261024, mode population_growth, capital Ironbridge.
+Days:  75, seed 20261024, mode population_growth, capital the iron town.
 Chain: BailPrisonWorld -- the backbone chain itself, no wrapper: the
 audience split lives in vespera/media.py, inside the chain.
 
-ONE labelled run-scenario event only: day-22 Ironbridge coal seam
+ONE labelled run-scenario event only: day-22 the iron town coal seam
 thinning 300 -> 100, as in the grievance run, so this run is
 comparable to the grievance baseline (ops 145, capital $45,336.72,
 demographics 27,018.8, settlements 1/964.0, bail 40/15, prison 5 = 5,
@@ -35,6 +35,9 @@ that source.
 """
 
 from __future__ import annotations
+from vespera.neutral_gen import (
+    TOWN_IRON,
+)
 
 import json
 from pathlib import Path
@@ -99,13 +102,13 @@ def run() -> None:
     for day in range(1, DAYS + 1):
         if day == 22:
             try:
-                cw.towns["Ironbridge"].resources["coal"] = 100
+                cw.towns[TOWN_IRON].resources["coal"] = 100
             except Exception as exc:  # noqa: BLE001 - labelled event guard
                 world.events.append(
                     f"Day {day}: labelled coal event skipped: {exc}")
             world.events.append(
                 "Day 22: SCRIPTED RUN SCENARIO (labelled, not an LLM "
-                "decision): Ironbridge coal potential 300 -> 100/day.")
+                "decision): the iron town coal potential 300 -> 100/day.")
         world.step()
         if day in SNAP_DAYS:
             snaps[day] = media_snapshot(media)

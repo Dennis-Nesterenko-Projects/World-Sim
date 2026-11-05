@@ -9,6 +9,9 @@ DemographicsWorld has NO pending_war_deaths attribute yet
 is the expected target unless a test supplies a stub demo
 carrying the list.
 """
+from vespera.neutral_gen import (
+    TOWN_IRON,
+)
 
 from vespera.demographics import COHORTS
 from vespera.population_groups import PopulationGroup
@@ -49,7 +52,7 @@ class StubSec:
         return 10000.0
 
 
-def police(town="Ironbridge", trained=16.0, force_id="police_ironbridge"):
+def police(town=TOWN_IRON, trained=16.0, force_id=f"police_{TOWN_IRON.lower()}"):
     """Police force with exact effectiveness: trained 16 x 0.85
     quality x 0.90 loyalty x 0.90 equipment = 11.016; patrol =
     11.016 x 0.25 = 2.754."""
@@ -64,7 +67,7 @@ def police(town="Ironbridge", trained=16.0, force_id="police_ironbridge"):
                  consumed={})
 
 
-def insurgent(size=10.0, support=0.5, secrecy=0.6, location="Ironbridge",
+def insurgent(size=10.0, support=0.5, secrecy=0.6, location=TOWN_IRON,
               entity_id="rad_1", parent_ids=None):
     return RadicalGroup(entity_id=entity_id, name="cell",
                         kind="insurgent", size=size, secrecy=secrecy,
@@ -72,7 +75,7 @@ def insurgent(size=10.0, support=0.5, secrecy=0.6, location="Ironbridge",
                         parent_ids=parent_ids or ["g1"])
 
 
-def lone(size=1.0, secrecy=0.3672, location="Ironbridge",
+def lone(size=1.0, secrecy=0.3672, location=TOWN_IRON,
          entity_id="rad_lone", parent_ids=None):
     return RadicalGroup(entity_id=entity_id, name="actor",
                         kind="lone_actor", size=size, secrecy=secrecy,
@@ -84,7 +87,7 @@ def parent(size=100.0, grievance=0.9, cohesion=0.8, resentment=0.7,
            status="displaced", entity_id="g1"):
     return PopulationGroup(entity_id=entity_id, name="parent",
                            size=size, grievance=grievance,
-                           cohesion=cohesion, location="Ironbridge",
+                           cohesion=cohesion, location=TOWN_IRON,
                            resentment=resentment, status=status)
 
 
@@ -271,8 +274,8 @@ def test_engagement_record_fields():
     eng = layer.engagements[0]
     assert eng.scale == "shootout"
     assert eng.day_started == 3
-    assert eng.place == "Ironbridge"
-    assert eng.side_a == "rad_1" and eng.side_b == "police_ironbridge"
+    assert eng.place == TOWN_IRON
+    assert eng.side_a == "rad_1" and eng.side_b == f"police_{TOWN_IRON.lower()}"
     assert eng.cp_a_start > 0 and eng.cp_b_start > 0
     assert eng.war_id is None  # Stage A: sub-war only
 
@@ -418,7 +421,7 @@ def test_gap7_formation_fires_in_live_chain_step():
     sec.step()  # forms forces
     iron_police = None
     for f in sec.forces.values():
-        if f.kind == "police" and f.town == "Ironbridge":
+        if f.kind == "police" and f.town == TOWN_IRON:
             iron_police = f
     assert iron_police is not None
     # Make the town police an operating unit so the war layer
@@ -447,7 +450,7 @@ def test_gap7_formation_fires_in_live_chain_step():
     assert records != []
     for rec in records:
         assert rec["cohort"] in COHORTS
-        assert rec["town"] == "Ironbridge"
+        assert rec["town"] == TOWN_IRON
         assert rec["engagement_id"] == layer.engagements[0].engagement_id
 
 

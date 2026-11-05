@@ -7,6 +7,9 @@ then NO LONGER individually retrievable.  Active records are
 never archived.  Totals (counts, stages, kinds, outcomes, money
 where applicable) must be identical before vs after archival.
 """
+from vespera.neutral_gen import (
+    TOWN_IRON,
+)
 from vespera.courts import CourtsWorld, Dispute
 from vespera.emergency import EmergencyWorld, Incident
 from vespera.security_forces import SecurityForcesWorld, SecurityCase
@@ -16,13 +19,13 @@ from vespera.towns_capital import TownsCapitalWorld
 def test_courts_archive_conserves_totals_and_window():
     w = CourtsWorld(seed=20261024)
     w.day = 200
-    old = Dispute(entity_id="d_old", kind="contract", town="Ironbridge",
+    old = Dispute(entity_id="d_old", kind="contract", town=TOWN_IRON,
                   plaintiff="a", defendant="b", status="decided",
                   outcome="award", decided_day=5)
-    young = Dispute(entity_id="d_young", kind="contract", town="Ironbridge",
+    young = Dispute(entity_id="d_young", kind="contract", town=TOWN_IRON,
                     plaintiff="a", defendant="b", status="decided",
                     outcome="award", decided_day=150)
-    open_ = Dispute(entity_id="d_open", kind="contract", town="Ironbridge",
+    open_ = Dispute(entity_id="d_open", kind="contract", town=TOWN_IRON,
                     plaintiff="a", defendant="b", status="filed",
                     filed_day=1)
     w.disputes = [old, young, open_]
@@ -40,13 +43,13 @@ def test_courts_archive_conserves_totals_and_window():
 def test_security_archive_conserves_totals_and_window():
     w = SecurityForcesWorld(seed=20261024)
     w.day = 200
-    old = SecurityCase(case_id="case_old", town="Ironbridge",
+    old = SecurityCase(case_id="case_old", town=TOWN_IRON,
                        kind="petty_crime", source="patrol", filed_day=1,
                        stage="closed", outcome="released")
-    young = SecurityCase(case_id="case_young", town="Ironbridge",
+    young = SecurityCase(case_id="case_young", town=TOWN_IRON,
                          kind="petty_crime", source="patrol", filed_day=150,
                          stage="closed", outcome="released")
-    active = SecurityCase(case_id="case_active", town="Ironbridge",
+    active = SecurityCase(case_id="case_active", town=TOWN_IRON,
                           kind="petty_crime", source="patrol", filed_day=1,
                           stage="court")
     w.cases = {"case_old": old, "case_young": young, "case_active": active}
@@ -61,13 +64,13 @@ def test_security_archive_conserves_totals_and_window():
 def test_emergency_archive_conserves_totals_and_avg_response():
     w = EmergencyWorld(seed=20261024)
     w.day = 200
-    old = Incident(incident_id="inc_old", kind="fire", town="Ironbridge",
+    old = Incident(incident_id="inc_old", kind="fire", town=TOWN_IRON,
                    severity=1, filed_day=1, status="responded",
                    response_day=2, response_hours=2.0, outcome="contained")
-    young = Incident(incident_id="inc_young", kind="fire", town="Ironbridge",
+    young = Incident(incident_id="inc_young", kind="fire", town=TOWN_IRON,
                      severity=1, filed_day=150, status="responded",
                      response_day=151, response_hours=4.0, outcome="contained")
-    queued = Incident(incident_id="inc_q", kind="fire", town="Ironbridge",
+    queued = Incident(incident_id="inc_q", kind="fire", town=TOWN_IRON,
                       severity=1, filed_day=1, status="queued")
     w.incidents = {"inc_old": old, "inc_young": young, "inc_q": queued}
     w._archive_incidents()
@@ -86,7 +89,7 @@ def test_towns_75_day_totals_and_forced_archival_register():
     for day in range(1, 76):
         if day == 22:
             try:
-                w.cw.towns["Ironbridge"].resources["coal"] = 100
+                w.cw.towns[TOWN_IRON].resources["coal"] = 100
             except Exception:
                 pass
         w.step()

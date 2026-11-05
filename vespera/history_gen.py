@@ -57,7 +57,7 @@ blocked-by-gap; it does not build around it silently:
 OTHER DELIBERATE LIMITS (stated, not hidden):
 
 - H-TREATY and H-TRADE are generated ONLY when a cross-country
-  town pair exists (two-country worlds). In Valdris-only worlds
+  town pair exists (two-country worlds). In first-entry-only worlds
   they have no tariff reader (tariffs are keyed by country pair),
   and the cut rule (no reader -> cut) removes them from
   generation there. The kinds, reconciliation rules and tariff
@@ -126,6 +126,9 @@ later is a one-line change, not a redesign.
 """
 
 from __future__ import annotations
+from vespera.neutral_gen import (
+    PRIMARY_COUNTRY_ID,
+)
 
 import hashlib
 import json
@@ -999,7 +1002,7 @@ class _Builder:
                     self._mark("H-UPRISING", faction, year)
                     self._uprising(year, faction)
             # Trade: per cross-country town pair (none in
-            # Valdris-only worlds — the kind is cut there by
+            # first-entry-only worlds — the kind is cut there by
             # the reader rule, not by a special case).
             for town_a, town_b in cross_pairs:
                 p, _ = GEN_PROBS["H-TRADE"]
@@ -1499,7 +1502,7 @@ def apply_traces(targets: HistoryTargets,
         dep_applied[key] = town_obj.resources[resource]
     applied["depletion"] = dep_applied
 
-    # Tariff starting levels (country pairs only; Valdris-only
+    # Tariff starting levels (country pairs only; first-entry-only
     # worlds have no pair, so this is a no-op there).
     tariff_applied: Dict[str, float] = {}
     if targets.tariffs is not None:
@@ -1623,10 +1626,10 @@ def primitives_from_world(world: object) -> WorldPrimitives:
         factions = tuple(gov.factions.keys())
         influences = {fid: float(f.get("influence", 0.0))
                       for fid, f in gov.factions.items()}
-    elif getattr(cw, "valdris_factions", None):
-        factions = tuple(f.entity_id for f in cw.valdris_factions)
+    elif getattr(cw, "primary_factions", None):
+        factions = tuple(f.entity_id for f in cw.primary_factions)
         influences = {f.entity_id: float(f.influence)
-                      for f in cw.valdris_factions}
+                      for f in cw.primary_factions}
     reg = getattr(cw, "country_registry", None)
     countries: Tuple[str, ...] = ()
     town_country: Dict[str, str] = {}
@@ -1637,8 +1640,8 @@ def primitives_from_world(world: object) -> WorldPrimitives:
             for town in entry.towns:
                 town_country[town] = entry.country_id
     if not countries:
-        countries = ("valdris",)
-        town_country = {t: "valdris" for t in towns}
+        countries = (PRIMARY_COUNTRY_ID,)
+        town_country = {t: PRIMARY_COUNTRY_ID for t in towns}
     try:
         from vespera.market import GOODS as _MARKET_GOODS
         goods = tuple(_MARKET_GOODS)
@@ -1660,7 +1663,7 @@ def targets_from_world(world: object) -> HistoryTargets:
     gov_factions = None
     if gov is not None and getattr(gov, "factions", None):
         gov_factions = gov.factions
-    cw_factions = getattr(cw, "valdris_factions", None)
+    cw_factions = getattr(cw, "primary_factions", None)
     cohorts = None
     prev_remaining = None
     initial_labour = None

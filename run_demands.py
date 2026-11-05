@@ -1,5 +1,5 @@
 """Demands, conflict, replacement and resentment, proved on the
-Meridian Field Lantern chain. NEW script and NEW vault only.
+the region Field Lantern chain. NEW script and NEW vault only.
 
 It does NOT overwrite Detailed_Vault/, vault/, Vespera_Vault/,
 SupplyChain_Vault/ (the previous run's record, left intact) or
@@ -11,7 +11,7 @@ VesperaWorld.sync_to_obsidian().
 
 Arc (all steps are rules, not scripted day-X outcomes):
   days 1-4 baseline; days 5-6 Spring Maker halted; day 7 the
-  Assembly Labourers emergent group forms by the threshold rule
+  the assembly workforce emergent group forms by the threshold rule
   (see vespera/population_groups.py) as in the previous run, makes
   demands generated from its tags the same day, and a stubborn
   manager (stubbornness 0.95) refuses by the documented decision
@@ -31,6 +31,10 @@ Days:  20
 """
 
 from __future__ import annotations
+from vespera.neutral_gen import (
+    REGION_NAME,
+    TOWN_IRON,
+)
 
 from pathlib import Path
 
@@ -53,11 +57,11 @@ HALT_NODE = "node_spring"
 QUOTA = 55.0
 # Stubborn manager + cash pressure: the documented refusal outcome.
 MANAGER_STUBBORNNESS = 0.95
-# Finite Ironbridge labour pool for replacement (labourers only are
+# Finite the iron town labour pool for replacement (labourers only are
 # replaced here; technicians/management stay). 32 < 48 needed, so
 # replacement is partial by arithmetic, not by script.
 POOL_LABOURERS = 32.0
-# Reference population for town spillover: the chain's Ironbridge
+# Reference population for town spillover: the chain's the iron town
 # workforce (327 workers across all nodes), documented in the
 # summary. This is a workforce share, not a census share.
 TOWN_REFERENCE = 327.0
@@ -71,7 +75,7 @@ def fmt(x):
 def node_note(world, nd, engine, authority):
     lines = [f"# {nd.name}", "", f"- Entity: `{nd.entity_id}`",
              f"- Kind: `{nd.kind}`", f"- Operated by: [[{nd.company_id}]]",
-             f"- Location: Ironbridge, Valdris"]
+             f"- Location: the iron town, the first entry"]
     if nd.recipe is not None:
         ins = ", ".join(f"{q:g} x {item}" for item, q in nd.recipe.inputs.items()) or "none (raw production)"
         lines += ["", f"- Recipe: {ins} -> {nd.recipe.output_qty:g} x {nd.recipe.output_item}"]
@@ -132,7 +136,7 @@ def write_all_entities(world, authority):
             f"- Employed by: [[{g.node_id}]] (`employed_by`)\n"
             f"- Workers: {g.workers:g}\n- Wage: ${g.wage_per_day:g}/day\n")
     (VAULT / "World Index.md").write_text(
-        "# Meridian Field Lantern chain — demands & conflict run\n\n"
+        f"# {REGION_NAME} Field Lantern chain — demands & conflict run\n\n"
         "Same chain as SupplyChain_Vault, new run: demands generated from "
         "emergent-group tags, stubborn management, refusal, strike, "
         "replacement, displaced workers with long-lived resentment.\n\n"
@@ -183,10 +187,10 @@ def run() -> None:
 
     engine = EmergentGroupEngine()
     parent = PopulationGroup(
-        entity_id="pop_assembly_labourers", name="Assembly Labourers",
-        size=48.0, grievance=0.35, cohesion=0.60, location="Ironbridge",
+        entity_id="pop_assembly_workforce", name="assembly workforce",
+        size=48.0, grievance=0.35, cohesion=0.60, location=TOWN_IRON,
         employer_node_id="node_assembly",
-        affiliations=["employed_by:node_assembly", "resides_in:Ironbridge"])
+        affiliations=["employed_by:node_assembly", f"resides_in:{TOWN_IRON}"])
     consecutive = 0
     last_tags = set()
 
@@ -318,7 +322,7 @@ def run() -> None:
                 # Workforce change from tomorrow's production: original
                 # labourers go to 0, replacements start at training day 0.
                 for g in world.workforce:
-                    if g.entity_id == "pop_assembly_labourers":
+                    if g.entity_id == "pop_assembly_workforce":
                         g.workers = 0.0
                 world.workforce.append(WorkforceGroup(
                     "pop_assembly_replacements", "Assembly Replacement Labourers",
@@ -407,14 +411,14 @@ def run() -> None:
 
         # --- Daily report ---
         inv = record.node_inventory
-        lines = [f"# Day {day:04d} — Demands & conflict (Meridian Field Lantern)", ""]
+        lines = [f"# Day {day:04d} — Demands & conflict (the region Field Lantern)", ""]
         if record.notes:
             lines += [f"**Event:** {'; '.join(record.notes)}", ""]
         if pressure is not None:
             lines += ["## Workforce pressure & emergent groups", "",
                       f"- Assembly quota: {pressure['quota']:.0f}, output: {pressure['output']:.0f}, "
                       f"shortfall: {pressure['shortfall']:.0%}",
-                      f"- Assembly Labourers grievance: {pressure['grievance']:.2f}, "
+                      f"- the assembly workforce grievance: {pressure['grievance']:.2f}, "
                       f"cohesion: {pressure['cohesion']:.2f}, consecutive shortfall days: {pressure['consecutive']}",
                       f"- Tags today: {', '.join(sorted(pressure['tags'])) or 'none'}", ""]
         lines += ["## Conflict", ""]
@@ -476,8 +480,8 @@ def run() -> None:
 
     # --- Summary ---
     lines = ["# Demands & conflict run summary (20 days)", "",
-             "Product: Meridian Field Lantern. Spring Maker halted days 5-6. "
-             "Assembly quota 55 lanterns/day; shortfall raises Assembly Labourers' grievance.",
+             f"Product: {REGION_NAME} Field Lantern. Spring Maker halted days 5-6. "
+             "Assembly quota 55 lanterns/day; shortfall raises the assembly workforce' grievance.",
              "", "## Decision rule (vespera/conflict.py, documented in code)",
              "",
              f"- Authority: Assembly Plant Management, stubbornness {MANAGER_STUBBORNNESS:.2f}, "

@@ -10,7 +10,7 @@ trades/classes/cultures + companies/corporations + stock
 exchange + bracket taxes + utilities + generalised waste
 hauling + communication + budgets + families).
 
-ONE scripted run scenario event, labelled: day-22 Ironbridge
+ONE scripted run scenario event, labelled: day-22 the iron town
 coal seam thinning (300 -> 100), as in previous runs.  No
 family formation, tech unlock, communication build,
 inheritance, or budget outcome is scripted for a specific
@@ -26,12 +26,15 @@ Vault: Families_Vault/
 Days:  75, seed 20261024
 
 NO real LLM call, no voting, no god-mode force/spawn notes,
-no rollback, no second country (Valdris only), no ageing
+no rollback, no second country (the first entry only), no ageing
 (succession is by headship term / company closure / court
 role removal, NOT by age).
 """
 
 from __future__ import annotations
+from vespera.neutral_gen import (
+    TOWN_IRON,
+)
 
 from pathlib import Path
 
@@ -74,13 +77,13 @@ def run() -> None:
     print("Day | Ops | Families | Telecom | Tech unlocked | Delay")
     for day in range(1, DAYS + 1):
         if day == 22:
-            uw.cw.towns["Ironbridge"].resources["coal"] = 100
+            uw.cw.towns[TOWN_IRON].resources["coal"] = 100
             uw.events.append(UnifiedEvent(
-                day, "resource_event", "Ironbridge coal seam thinning",
+                day, "resource_event", "the iron town coal seam thinning",
                 "SCRIPTED RUN SCENARIO (labelled, not an LLM decision): "
-                "Ironbridge coal potential 300 -> 100/day. No closure "
+                "the iron town coal potential 300 -> 100/day. No closure "
                 "is scripted; closures follow from the starvation rule.",
-                "Ironbridge"))
+                TOWN_IRON))
         world.step()
         # Firsts.
         for fam in world.families.values():
@@ -313,8 +316,8 @@ def run() -> None:
     ops = len(cw.operations)
     (VAULT / "Reports" / "Run_Summary.md").write_text(
         "# Run Summary — Communication/Tech Trees (1995), Budgets (all three), Families/Dynasties\n\n"
-        f"- Run: {DAYS} days, seed {SEED}, towns Ironbridge 12,000 / Lakeside 9,000 / Harrowfield 6,000, single country Valdris only.\n"
-        f"- One labelled run-scenario event only: day-22 Ironbridge coal seam thinning 300 -> 100.\n"
+        f"- Run: {DAYS} days, seed {SEED}, towns the iron town 12,000 / the grain town 9,000 / the timber town 6,000, single country the first entry only.\n"
+        f"- One labelled run-scenario event only: day-22 the iron town coal seam thinning 300 -> 100.\n"
         f"- No family formation, tech unlock, communication build, inheritance, or budget outcome was scripted for a specific entity.\n\n"
         "## Families and dynasties\n\n"
         f"- Families total: {len(world.families)} (important "

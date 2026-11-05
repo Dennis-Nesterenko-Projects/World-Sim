@@ -107,6 +107,9 @@ rollback, no second country, no hardcoded names or tickers.
 """
 
 from __future__ import annotations
+from vespera.neutral_gen import (
+    PRIMARY_COUNTRY_ID,
+)
 
 import hashlib
 import random
@@ -223,8 +226,8 @@ class ExchangeWorld:
         # REGISTRY (phase 2): one exchange per country. The
         # legacy self.exchange / charter_pending /
         # charter_app_id / premises_days_remaining attrs mirror
-        # the Valdris entry so old readers and tests keep
-        # working; Valdris-only worlds have exactly one entry.
+        # the first entry entry so old readers and tests keep
+        # working; first-entry-only worlds have exactly one entry.
         self.exchanges_by_country: Dict[str, Optional[Exchange]] = {}
         self.charter_pending_by_country: Dict[str, bool] = {}
         self.charter_app_by_country: Dict[str, Optional[str]] = {}
@@ -277,8 +280,8 @@ class ExchangeWorld:
         # Town -> country: registry backbone towns first, then
         # the settlement map published by ExpansionWorld on
         # cw, then the legacy fallback for town-less region
-        # companies (Meridian *), which predate the registry
-        # and traded as Valdris-economy entities. Anything
+        # companies (the region *), which predate the registry
+        # and traded as the first entry-economy entities. Anything
         # else stays unattributed (excluded, never guessed).
         reg = self._country_registry()
         c = reg.country_of_town(town) if town else None
@@ -291,17 +294,17 @@ class ExchangeWorld:
         if c is not None:
             return c
         if town == "":
-            return "valdris"
+            return PRIMARY_COUNTRY_ID
         return None
 
     def _listing_country(self, listing) -> str:
-        return self._town_country(listing.town) or "valdris"
+        return self._town_country(listing.town) or PRIMARY_COUNTRY_ID
 
     def _exchange_for_country(self, country_id: str):
         by = getattr(self, "exchanges_by_country", None)
         if by is not None and country_id in by:
             return by[country_id]
-        return self.exchange if country_id == "valdris" else None
+        return self.exchange if country_id == PRIMARY_COUNTRY_ID else None
 
     def _buyer_country(self, buyer_id: str, obj) -> Optional[str]:
         """A buyer's country, or None if it cannot be attributed
@@ -320,7 +323,7 @@ class ExchangeWorld:
 
     def _seed_pop_pools(self) -> List[PopWealthPool]:
         # REGISTRY (phase 2): one pool per town per tier for
-        # every registry town (Valdris-only: the same three
+        # every registry town (first-entry-only: the same three
         # towns, same pops, same order as the old literal).
         pools: List[PopWealthPool] = []
         mix = {"low": 0.70, "medium": 0.29, "high": 0.009, "elite": 0.001}
@@ -602,7 +605,7 @@ class ExchangeWorld:
         # to its town government before that exchange operates.
         _ex = self._exchange_for_country(
             self._country_registry().country_of_town(entity.town)
-            or "valdris")
+            or PRIMARY_COUNTRY_ID)
         if _ex is not None and _ex.status == "operating":
             _ex.cash += fee
             _ex.fees_total += fee
@@ -792,7 +795,7 @@ class ExchangeWorld:
         # country — half to that country's operating exchange
         # (and half to its town government), or the whole fee
         # to the listing town government before it operates.
-        # Sending an Aldenmark trade's fee to the Valdris
+        # Sending an the second entry trade's fee to the first entry
         # exchange town government would be cross-country flow.
         _ex = self._exchange_for_country(self._listing_country(listing))
         if _ex is not None and _ex.status == "operating":
@@ -931,8 +934,8 @@ class ExchangeWorld:
             # country is the listing's country. Holdings stay
             # domestic by construction (treasury is domestic,
             # every trade is filtered), so no cross-border
-            # principal ever moves. Valdris-only: every buyer
-            # is Valdris, so eligibility is unchanged.
+            # principal ever moves. first-entry-only: every buyer
+            # is the first entry, so eligibility is unchanged.
             _lc = self._listing_country(listing)
             eligible = []
             for _pos, (bid, _bname, obj, excl) in enumerate(order):
@@ -1149,15 +1152,15 @@ class ExchangeWorld:
         if not hasattr(self, "exchanges_by_country"):
             self.exchanges_by_country = {}
             if self.exchange is not None:
-                self.exchanges_by_country["valdris"] = self.exchange
+                self.exchanges_by_country[PRIMARY_COUNTRY_ID] = self.exchange
         if not hasattr(self, "charter_pending_by_country"):
             self.charter_pending_by_country = {}
             if self.charter_pending:
-                self.charter_pending_by_country["valdris"] = True
+                self.charter_pending_by_country[PRIMARY_COUNTRY_ID] = True
         if not hasattr(self, "charter_app_by_country"):
             self.charter_app_by_country = {}
             if self.charter_app_id:
-                self.charter_app_by_country["valdris"] = self.charter_app_id
+                self.charter_app_by_country[PRIMARY_COUNTRY_ID] = self.charter_app_id
         if not hasattr(self, "premises_by_exchange"):
             self.premises_by_exchange = {}
             if self.exchange is not None:
@@ -1247,8 +1250,8 @@ class ExchangeWorld:
                 self._list_corp(corp, listed_ids=listed_ids)
         # Formalisation: charter via routed permit, one exchange
         # per country, chartered in that country's largest town
-        # (Valdris: Ironbridge, the documented choice; the loop
-        # is registry order, so Valdris charters first and
+        # (the first entry: the iron town, the documented choice; the loop
+        # is registry order, so the first entry charters first and
         # keeps entity_id exchange_0001).
         for _entry in self._country_registry().entries.values():
             _cid = _entry.country_id
@@ -1276,7 +1279,7 @@ class ExchangeWorld:
                         "exchange", "Finance", 0.10, 5, 100.0)
                     self.charter_app_by_country[_cid] = app.entity_id
                     self.charter_pending_by_country[_cid] = True
-                    if _cid == "valdris":
+                    if _cid == PRIMARY_COUNTRY_ID:
                         self.charter_app_id = app.entity_id
                         self.charter_pending = True
                     self.events.append(
@@ -1286,7 +1289,7 @@ class ExchangeWorld:
                     self.events.append(
                         f"day {self.day}: exchange charter request failed: {exc}")
                     self.charter_pending_by_country[_cid] = False
-                    if _cid == "valdris":
+                    if _cid == PRIMARY_COUNTRY_ID:
                         self.charter_pending = False
         for _cid, _app_id in list(self.charter_app_by_country.items()):
             if not self.charter_pending_by_country.get(_cid):
@@ -1309,7 +1312,7 @@ class ExchangeWorld:
                 self.exchanges_by_country[_cid] = _ex
                 self.premises_by_exchange[_ex.entity_id] = 3
                 self.charter_pending_by_country[_cid] = False
-                if _cid == "valdris":
+                if _cid == PRIMARY_COUNTRY_ID:
                     self.exchange = _ex
                     self.charter_pending = False
                     self.premises_days_remaining = 3
@@ -1318,7 +1321,7 @@ class ExchangeWorld:
                     f"premises building")
             elif app.status == "denied":
                 self.charter_pending_by_country[_cid] = False
-                if _cid == "valdris":
+                if _cid == PRIMARY_COUNTRY_ID:
                     self.charter_pending = False
                 self.events.append(
                     f"day {self.day}: exchange charter denied; will retry "
@@ -1326,7 +1329,7 @@ class ExchangeWorld:
         # REGISTRY (phase 2): each building exchange spends from
         # its own town government and hires in its own town; the
         # shared materials stock is backbone stock, not country
-        # money. Valdris-only: the single Ironbridge exchange,
+        # money. first-entry-only: the single the iron town exchange,
         # same spending, same hiring, same countdown.
         for _ex in list(self.exchanges_by_country.values()):
             if _ex is None or _ex.status != "building":

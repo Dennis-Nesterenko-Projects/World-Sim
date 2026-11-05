@@ -16,6 +16,20 @@ from __future__ import annotations
 import os
 from pathlib import Path
 
+from vespera.country_registry import FIRST_ENTRY
+from vespera.neutral_gen import (
+    CHARACTERS,
+    COUNTRY_NAME,
+    COUNTY_GRAIN_ID,
+    COUNTY_IRON_ID,
+    FACTIONS,
+    GEOGRAPHY,
+    PLACES,
+    REGION_NAME,
+    TOWN_GRAIN,
+    TOWN_IRON,
+    TOWN_TIMBER,
+)
 from vespera.simulation import VesperaWorld
 from vespera.core.envelope import EntityEnvelope, Component
 from vespera.core.types import scalar_val
@@ -86,8 +100,32 @@ def maybe(em, out, eid, ctype, attr, value, reason=""):
 
 
 # ---------------------------------------------------------------- ids
-FARMS = ["farm_northfield", "farm_lakeside", "farm_harrow"]
-RESIDENTS = ["pop_ironbridge_residents", "pop_lakeside_residents", "pop_harrow_residents"]
+# Entity ids and display names derive from the neutral generator tables
+# (vespera/neutral_gen): GEOGRAPHY / PLACES / FACTIONS / CHARACTERS,
+# keyed by role. No invented name literal appears here.
+_GEO_BY_TYPE = {}
+for _row in GEOGRAPHY:
+    _GEO_BY_TYPE.setdefault(_row[1], []).append(_row)
+CONTINENT_EID = _GEO_BY_TYPE["continent"][0][0]
+REGION_EID = _GEO_BY_TYPE["region"][0][0]
+COUNTRY_EID = _GEO_BY_TYPE["country"][0][0]
+GOV_EID = FIRST_ENTRY.government_id
+TOWN_IRON_EID = f"town_{TOWN_IRON.lower()}"
+TOWN_GRAIN_EID = f"town_{TOWN_GRAIN.lower()}"
+TOWN_TIMBER_EID = f"town_{TOWN_TIMBER.lower()}"
+SUBURB_EIDS = [row[0] for row in _GEO_BY_TYPE["suburb"]]
+RESERVOIR_EID = next(row[0] for row in PLACES if row[1] == "reservoir")
+DAM_EID = next(row[0] for row in PLACES if row[0].startswith("dam_"))
+GRID_EID = next(row[0] for row in PLACES if row[0].startswith("grid_"))
+TREATMENT_EID = next(row[0] for row in PLACES if row[0].startswith("treatment_"))
+HOSPITAL_EID = next(row[0] for row in PLACES if "Hospital" in row[2])
+SCHOOL_EID = next(row[0] for row in PLACES if "School" in row[2])
+MARKET_EID = next(row[0] for row in PLACES if "Market" in row[2])
+FARMS = [row[0] for row in PLACES if row[1] == "farm"]
+RESIDENTS = [f"pop_{TOWN_IRON.lower()}_residents",
+             f"pop_{TOWN_GRAIN.lower()}_residents",
+             f"pop_{TOWN_TIMBER.lower()}_residents"]
+RES_IRON_EID, RES_GRAIN_EID, RES_TIMBER_EID = RESIDENTS
 FACTION_BASE_TENSION = {
     "faction_industrial": 0.20,
     "faction_agrarian": 0.25,
@@ -102,115 +140,84 @@ def build_world():
     world = VesperaWorld(vault_path=str(VAULT), world_seed=20261024)
 
     # ------------------------------------------------ geography
-    add(world, "continent_aurelia", "continent", "Aurelia", None,
-        [comp("geography", x=(0.0, "degrees", None, None), y=(0.0, "degrees", None, None))],
-        importance=0.9)
-    add(world, "region_meridian", "region", "Meridian Region", "continent_aurelia",
-        [comp("geography", x=(4.0, "degrees", None, None), y=(7.0, "degrees", None, None)),
-         comp("weather", cloud_cover=(0.15, "fraction", 0.0, 1.0),
-              precipitation=(0.0, "mcm", 0.0, None), evaporation=(0.0, "mcm", 0.0, None))],
-        importance=0.9)
-    add(world, "country_valdris", "country", "Valdris", "region_meridian",
-        [comp("geography", x=(5.0, "degrees", None, None), y=(7.0, "degrees", None, None)),
-         comp("economy", gdp_index=(100.0, "index", 0.0, None),
-              treasury=(120.0, "million_usd", 0.0, None))],
-        importance=0.95)
-    add(world, "county_northfield", "county", "Northfield County", "country_valdris",
-        [comp("geography", x=(5.5, "degrees", None, None), y=(7.5, "degrees", None, None))])
-    add(world, "county_southport", "county", "Southport County", "country_valdris",
-        [comp("geography", x=(6.0, "degrees", None, None), y=(6.5, "degrees", None, None))])
-    add(world, "town_ironbridge", "town", "Ironbridge", "county_northfield",
-        [comp("geography", x=(5.6, "degrees", None, None), y=(7.6, "degrees", None, None))])
-    add(world, "town_lakeside", "town", "Lakeside", "county_southport",
-        [comp("geography", x=(6.1, "degrees", None, None), y=(6.6, "degrees", None, None))])
-    add(world, "town_harrowfield", "town", "Harrowfield", "county_northfield",
-        [comp("geography", x=(5.2, "degrees", None, None), y=(7.2, "degrees", None, None))])
-    for eid, name, town in [
-        ("suburb_ironworks", "Ironworks Suburb", "town_ironbridge"),
-        ("suburb_northgate", "Northgate Suburb", "town_ironbridge"),
-        ("suburb_lakeshore", "Lakeshore Suburb", "town_lakeside"),
-        ("suburb_harbourview", "Harbourview Suburb", "town_lakeside"),
-        ("suburb_greenfield", "Greenfield Suburb", "town_harrowfield"),
-    ]:
-        add(world, eid, "suburb", name, town)
+    # Coordinates are this runner's own layout (same positions as the
+    # original table), keyed by role; ids and names come from GEOGRAPHY.
+    _coords = {
+        "continent": (0.0, 0.0),
+        "region": (4.0, 7.0),
+        "country": (5.0, 7.0),
+        COUNTY_IRON_ID: (5.5, 7.5),
+        COUNTY_GRAIN_ID: (6.0, 6.5),
+        TOWN_IRON_EID: (5.6, 7.6),
+        TOWN_GRAIN_EID: (6.1, 6.6),
+        TOWN_TIMBER_EID: (5.2, 7.2),
+    }
+    for eid, etype, name, parent in GEOGRAPHY:
+        if etype == "suburb":
+            add(world, eid, etype, name, parent)
+            continue
+        x, y = _coords.get(eid, _coords[etype])
+        comps = [comp("geography", x=(x, "degrees", None, None),
+                      y=(y, "degrees", None, None))]
+        importance = 0.5
+        if etype in ("continent", "region"):
+            importance = 0.9
+        if etype == "region":
+            comps.append(comp("weather", cloud_cover=(0.15, "fraction", 0.0, 1.0),
+                              precipitation=(0.0, "mcm", 0.0, None),
+                              evaporation=(0.0, "mcm", 0.0, None)))
+        if etype == "country":
+            importance = 0.95
+            comps.append(comp("economy", gdp_index=(100.0, "index", 0.0, None),
+                              treasury=(120.0, "million_usd", 0.0, None)))
+        add(world, eid, etype, name, parent, comps, importance=importance)
 
     # ------------------------------------------------ government + factions
-    add(world, "government_valdris", "government", "Government of Valdris",
-        "country_valdris",
+    add(world, GOV_EID, "government", f"Government of {COUNTRY_NAME}",
+        COUNTRY_EID,
         [comp("governance", emergency_reserves=(120.0, "million_usd", 0.0, None),
               faction_tension=(0.20, "index", 0.0, 1.0))], importance=0.95)
-    factions = [
-        ("faction_industrial", "Industrial Bloc", 0.28),
-        ("faction_agrarian", "Agrarian League", 0.22),
-        ("faction_fiscal", "Fiscal Conservatives", 0.18),
-        ("faction_labour", "Labour Alliance", 0.20),
-        ("faction_green", "Green Accord", 0.12),
-    ]
-    for eid, name, influence in factions:
-        add(world, eid, "faction", name, "government_valdris",
+    for eid, name, influence, _sectors, _opp, _wf in FACTIONS:
+        add(world, eid, "faction", name, GOV_EID,
             [comp("faction", influence=(influence, "fraction", 0.0, 1.0),
                   tension=(0.20, "index", 0.0, 1.0))], importance=0.7)
 
     # ------------------------------------------------ named characters only
     # Everyone else is a generic population group (see below).
-    persons = [
-        ("person_elena_voss", "Chancellor Elena Voss", "government_valdris", 0.90, 0.62),
-        ("person_marcus_thorne", "Marcus Thorne, Industrial Bloc Leader", "faction_industrial", 0.75, 0.58),
-        ("person_ada_lindqvist", "Ada Lindqvist, Agrarian League Leader", "faction_agrarian", 0.72, 0.61),
-        ("person_hugo_reyes", "Hugo Reyes, Fiscal Conservative Leader", "faction_fiscal", 0.70, 0.55),
-        ("person_mara_okonkwo", "Mara Okonkwo, Labour Alliance Leader", "faction_labour", 0.74, 0.66),
-        ("person_jonas_berg", "Jonas Berg, Green Accord Leader", "faction_green", 0.68, 0.60),
-        ("person_tomas_keller", "Mayor Tomas Keller of Ironbridge", "town_ironbridge", 0.65, 0.57),
-        ("person_priya_nair", "Mayor Priya Nair of Lakeside", "town_lakeside", 0.65, 0.64),
-        ("person_samuel_ortiz", "Mayor Samuel Ortiz of Harrowfield", "town_harrowfield", 0.62, 0.59),
-        ("person_ingrid_halvorsen", "Ingrid Halvorsen, Steel Works Director", "steel_plant", 0.70, 0.60),
-        ("person_kenji_tanaka", "Kenji Tanaka, Bottling Plant Director", "bottling_plant", 0.68, 0.58),
-        ("person_lucia_fernandez", "Lucia Fernandez, Farm Cooperative Director", "farm_northfield", 0.66, 0.63),
-        ("person_amara_haddad", "Dr. Amara Haddad, Hospital Director", "hospital_ironbridge", 0.66, 0.71),
-        ("person_ruth_adler", "Principal Ruth Adler, Harrowfield High", "school_harrowfield", 0.60, 0.68),
-    ]
-    for eid, name, parent, influence, approval in persons:
+    for eid, name, parent, influence, approval in CHARACTERS:
         add(world, eid, "person", name, parent,
             [comp("leadership", influence=(influence, "fraction", 0.0, 1.0),
                   approval=(approval, "fraction", 0.0, 1.0))], importance=0.7)
 
     # ------------------------------------------------ facilities
-    add(world, "reservoir_meridian", "reservoir", "Meridian Reservoir", "town_lakeside",
-        [comp("hydrology", storage=(100.0, "mcm", 0.0, 100.0))], importance=0.85)
-    add(world, "dam_meridian", "facility", "Meridian Hydro Dam", "town_lakeside",
-        [comp("energy", generation_mw=(500.0, "mw", 0.0, 500.0))])
-    add(world, "grid_valdris", "infrastructure", "Valdris Power Grid", "country_valdris",
-        [comp("energy", electricity_price=(50.0, "usd_mwh", 10.0, 500.0))], importance=0.8)
-    add(world, "water_utility", "infrastructure", "Meridian Water Authority", "country_valdris",
-        [comp("market", water_price=(50.0, "usd_mcm", 10.0, 500.0),
-              water_supply=(100.0, "mcm", 0.0, 200.0))], importance=0.8)
-    add(world, "treatment_lakeside", "facility", "Lakeside Water Treatment Works", "town_lakeside",
-        [comp("treatment", throughput_percent=(100.0, "percent", 0.0, 100.0))])
-    add(world, "steel_plant", "facility", "Ironbridge Steel Works", "town_ironbridge",
-        [comp("industry", production_rate=(100.0, "percent", 0.0, 100.0),
-              employment=(2400.0, "workers", 0.0, None))], importance=0.85)
-    add(world, "bottling_plant", "facility", "Clearwater Bottling Plant", "town_lakeside",
-        [comp("industry", production_rate=(100.0, "percent", 0.0, 100.0),
-              water_cost=(50.0, "usd_mcm", 0.0, 500.0),
-              profit_margin=(28.0, "percent", -20.0, 50.0),
-              employment=(430.0, "workers", 0.0, None))], importance=0.8)
-    farm_specs = [
-        ("farm_northfield", "Northfield Grain Farm", "town_harrowfield"),
-        ("farm_lakeside", "Lakeside Vegetable Farm", "town_lakeside"),
-        ("farm_harrow", "Harrowfield Dairy Farm", "town_harrowfield"),
-    ]
-    for eid, name, town in farm_specs:
-        add(world, eid, "farm", name, town,
-            [comp("agriculture", crop_yield=(100.0, "tons", 0.0, 150.0),
-                  irrigation_available=(1.0, "fraction", 0.0, 1.0))])
-    add(world, "hospital_ironbridge", "facility", "Ironbridge General Hospital", "town_ironbridge",
-        [comp("services", capacity_percent=(100.0, "percent", 0.0, 100.0))])
-    add(world, "school_harrowfield", "facility", "Harrowfield High School", "town_harrowfield",
-        [comp("services", capacity_percent=(100.0, "percent", 0.0, 100.0))])
-    add(world, "market_lakeside", "facility", "Lakeside Central Market", "town_lakeside",
-        [comp("commerce", food_price=(100.0, "index", 0.0, 500.0))])
-    add(world, "rail_depot", "facility", "Ironbridge Rail Depot", "town_ironbridge",
-        [comp("logistics", throughput_percent=(100.0, "percent", 0.0, 100.0))])
+    _farm_spec = [comp("agriculture", crop_yield=(100.0, "tons", 0.0, 150.0),
+                       irrigation_available=(1.0, "fraction", 0.0, 1.0))]
+    _facility_specs = {
+        RESERVOIR_EID: [comp("hydrology", storage=(100.0, "mcm", 0.0, 100.0))],
+        DAM_EID: [comp("energy", generation_mw=(500.0, "mw", 0.0, 500.0))],
+        GRID_EID: [comp("energy", electricity_price=(50.0, "usd_mwh", 10.0, 500.0))],
+        "water_utility": [comp("market", water_price=(50.0, "usd_mcm", 10.0, 500.0),
+                               water_supply=(100.0, "mcm", 0.0, 200.0))],
+        TREATMENT_EID: [comp("treatment", throughput_percent=(100.0, "percent", 0.0, 100.0))],
+        "steel_plant": [comp("industry", production_rate=(100.0, "percent", 0.0, 100.0),
+                             employment=(2400.0, "workers", 0.0, None))],
+        "bottling_plant": [comp("industry", production_rate=(100.0, "percent", 0.0, 100.0),
+                                water_cost=(50.0, "usd_mcm", 0.0, 500.0),
+                                profit_margin=(28.0, "percent", -20.0, 50.0),
+                                employment=(430.0, "workers", 0.0, None))],
+        HOSPITAL_EID: [comp("services", capacity_percent=(100.0, "percent", 0.0, 100.0))],
+        SCHOOL_EID: [comp("services", capacity_percent=(100.0, "percent", 0.0, 100.0))],
+        MARKET_EID: [comp("commerce", food_price=(100.0, "index", 0.0, 500.0))],
+        "rail_depot": [comp("logistics", throughput_percent=(100.0, "percent", 0.0, 100.0))],
+    }
+    for farm in FARMS:
+        _facility_specs[farm] = _farm_spec
+    _facility_importance = {RESERVOIR_EID: 0.85, GRID_EID: 0.8,
+                            "water_utility": 0.8, "steel_plant": 0.85,
+                            "bottling_plant": 0.8}
+    for eid, etype, name, parent in PLACES:
+        add(world, eid, etype, name, parent, _facility_specs[eid],
+            importance=_facility_importance.get(eid, 0.5))
 
     # ------------------------------------------------ population groups (generic)
     # Steel: 1800 labourers + 450 technicians + 150 management = 2400.
@@ -233,81 +240,77 @@ def build_world():
     workforce("pop_bottling_line", "Bottling Line Workers", "bottling_plant", 320, 3400)
     workforce("pop_bottling_technicians", "Bottling Technicians", "bottling_plant", 80, 4900)
     workforce("pop_bottling_management", "Bottling Management", "bottling_plant", 30, 7800)
-    workforce("pop_farm_labourers", "Farm Labourers", "farm_northfield", 520, 3000)
-    workforce("pop_farm_supervisors", "Farm Supervisors", "farm_northfield", 60, 4600)
-    workforce("pop_hospital_staff", "Hospital Staff", "hospital_ironbridge", 180, 4400)
-    workforce("pop_school_staff", "School Staff", "school_harrowfield", 45, 4100)
-    workforce("pop_market_traders", "Market Traders", "market_lakeside", 120, 3400)
-    residents("pop_ironbridge_residents", "Ironbridge Residents", "town_ironbridge", 12000, 4000)
-    residents("pop_lakeside_residents", "Lakeside Residents", "town_lakeside", 9000, 3900)
-    residents("pop_harrow_residents", "Harrowfield Residents", "town_harrowfield", 6000, 3600)
+    workforce("pop_farm_labourers", "Farm Labourers", FARMS[0], 520, 3000)
+    workforce("pop_farm_supervisors", "Farm Supervisors", FARMS[0], 60, 4600)
+    workforce("pop_hospital_staff", "Hospital Staff", HOSPITAL_EID, 180, 4400)
+    workforce("pop_school_staff", "School Staff", SCHOOL_EID, 45, 4100)
+    workforce("pop_market_traders", "Market Traders", MARKET_EID, 120, 3400)
+    residents(RES_IRON_EID, f"{TOWN_IRON} Residents", TOWN_IRON_EID, 12000, 4000)
+    residents(RES_GRAIN_EID, f"{TOWN_GRAIN} Residents", TOWN_GRAIN_EID, 9000, 3900)
+    residents(RES_TIMBER_EID, f"{TOWN_TIMBER} Residents", TOWN_TIMBER_EID, 6000, 3600)
 
     # ------------------------------------------------ relationships
-    rel(world, "region_meridian", "country_valdris", "contains")
-    rel(world, "country_valdris", "county_northfield", "contains")
-    rel(world, "country_valdris", "county_southport", "contains")
-    rel(world, "county_northfield", "town_ironbridge", "contains")
-    rel(world, "county_northfield", "town_harrowfield", "contains")
-    rel(world, "county_southport", "town_lakeside", "contains")
-    rel(world, "town_ironbridge", "suburb_ironworks", "contains")
-    rel(world, "town_ironbridge", "suburb_northgate", "contains")
-    rel(world, "town_lakeside", "suburb_lakeshore", "contains")
-    rel(world, "town_lakeside", "suburb_harbourview", "contains")
-    rel(world, "town_harrowfield", "suburb_greenfield", "contains")
+    rel(world, REGION_EID, COUNTRY_EID, "contains")
+    rel(world, COUNTRY_EID, COUNTY_IRON_ID, "contains")
+    rel(world, COUNTRY_EID, COUNTY_GRAIN_ID, "contains")
+    rel(world, COUNTY_IRON_ID, TOWN_IRON_EID, "contains")
+    rel(world, COUNTY_IRON_ID, TOWN_TIMBER_EID, "contains")
+    rel(world, COUNTY_GRAIN_ID, TOWN_GRAIN_EID, "contains")
+    for eid, _etype, _name, parent in GEOGRAPHY:
+        if _etype == "suburb":
+            rel(world, parent, eid, "contains")
 
-    rel(world, "government_valdris", "country_valdris", "governs", 1.0)
-    for fid, _, _ in factions:
-        rel(world, fid, "government_valdris", "faction_of", 0.9)
-    rel(world, "person_elena_voss", "government_valdris", "leads", 1.0)
-    rel(world, "person_marcus_thorne", "faction_industrial", "leads")
-    rel(world, "person_ada_lindqvist", "faction_agrarian", "leads")
-    rel(world, "person_hugo_reyes", "faction_fiscal", "leads")
-    rel(world, "person_mara_okonkwo", "faction_labour", "leads")
-    rel(world, "person_jonas_berg", "faction_green", "leads")
-    rel(world, "person_tomas_keller", "town_ironbridge", "mayor_of")
-    rel(world, "person_priya_nair", "town_lakeside", "mayor_of")
-    rel(world, "person_samuel_ortiz", "town_harrowfield", "mayor_of")
-    rel(world, "person_ingrid_halvorsen", "steel_plant", "directs")
-    rel(world, "person_kenji_tanaka", "bottling_plant", "directs")
-    rel(world, "person_lucia_fernandez", "farm_northfield", "directs")
-    rel(world, "person_amara_haddad", "hospital_ironbridge", "directs")
-    rel(world, "person_ruth_adler", "school_harrowfield", "directs")
+    rel(world, GOV_EID, COUNTRY_EID, "governs", 1.0)
+    for fid, _name, _inf, _sec, _opp, _wf in FACTIONS:
+        rel(world, fid, GOV_EID, "faction_of", 0.9)
+    for eid, _name, parent, _inf, _app in CHARACTERS:
+        if parent == GOV_EID:
+            rel(world, eid, GOV_EID, "leads", 1.0)
+        elif parent.startswith("faction_"):
+            rel(world, eid, parent, "leads")
+        elif parent.startswith("town_"):
+            rel(world, eid, parent, "mayor_of")
+        else:
+            rel(world, eid, parent, "directs")
 
-    rel(world, "reservoir_meridian", "dam_meridian", "water_supply")
-    rel(world, "reservoir_meridian", "treatment_lakeside", "water_supply")
-    rel(world, "reservoir_meridian", "bottling_plant", "water_supply")
-    rel(world, "reservoir_meridian", "water_utility", "water_supply")
+    rel(world, RESERVOIR_EID, DAM_EID, "water_supply")
+    rel(world, RESERVOIR_EID, TREATMENT_EID, "water_supply")
+    rel(world, RESERVOIR_EID, "bottling_plant", "water_supply")
+    rel(world, RESERVOIR_EID, "water_utility", "water_supply")
     for farm in FARMS:
-        rel(world, "reservoir_meridian", farm, "irrigation_supply")
-    rel(world, "dam_meridian", "grid_valdris", "transmission")
-    rel(world, "grid_valdris", "steel_plant", "power_supply")
-    rel(world, "grid_valdris", "bottling_plant", "power_supply")
-    rel(world, "grid_valdris", "hospital_ironbridge", "power_supply")
-    rel(world, "grid_valdris", "school_harrowfield", "power_supply")
-    rel(world, "grid_valdris", "market_lakeside", "power_supply")
+        rel(world, RESERVOIR_EID, farm, "irrigation_supply")
+    rel(world, DAM_EID, GRID_EID, "transmission")
+    rel(world, GRID_EID, "steel_plant", "power_supply")
+    rel(world, GRID_EID, "bottling_plant", "power_supply")
+    rel(world, GRID_EID, HOSPITAL_EID, "power_supply")
+    rel(world, GRID_EID, SCHOOL_EID, "power_supply")
+    rel(world, GRID_EID, MARKET_EID, "power_supply")
     rel(world, "steel_plant", "rail_depot", "freight")
     for farm in FARMS:
-        rel(world, farm, "market_lakeside", "food_supply")
-    rel(world, "treatment_lakeside", "town_lakeside", "water_supply")
-    rel(world, "treatment_lakeside", "town_ironbridge", "water_supply")
+        rel(world, farm, MARKET_EID, "food_supply")
+    rel(world, TREATMENT_EID, TOWN_GRAIN_EID, "water_supply")
+    rel(world, TREATMENT_EID, TOWN_IRON_EID, "water_supply")
 
     for gid, plant in [
         ("pop_steel_labourers", "steel_plant"), ("pop_steel_technicians", "steel_plant"),
         ("pop_steel_management", "steel_plant"),
         ("pop_bottling_line", "bottling_plant"), ("pop_bottling_technicians", "bottling_plant"),
         ("pop_bottling_management", "bottling_plant"),
-        ("pop_farm_labourers", "farm_northfield"), ("pop_farm_supervisors", "farm_northfield"),
-        ("pop_hospital_staff", "hospital_ironbridge"), ("pop_school_staff", "school_harrowfield"),
-        ("pop_market_traders", "market_lakeside"),
+        ("pop_farm_labourers", FARMS[0]), ("pop_farm_supervisors", FARMS[0]),
+        ("pop_hospital_staff", HOSPITAL_EID), ("pop_school_staff", SCHOOL_EID),
+        ("pop_market_traders", MARKET_EID),
     ]:
         rel(world, gid, plant, "employed_by")
-    rel(world, "pop_ironbridge_residents", "town_ironbridge", "resides_in")
-    rel(world, "pop_lakeside_residents", "town_lakeside", "resides_in")
-    rel(world, "pop_harrow_residents", "town_harrowfield", "resides_in")
-    rel(world, "pop_ironbridge_residents", "government_valdris", "subject_to_jurisdiction", 0.7)
-    rel(world, "pop_lakeside_residents", "government_valdris", "subject_to_jurisdiction", 0.7)
-    rel(world, "pop_harrow_residents", "government_valdris", "subject_to_jurisdiction", 0.7)
+
+    rel(world, RES_IRON_EID, TOWN_IRON_EID, "resides_in")
+    rel(world, RES_GRAIN_EID, TOWN_GRAIN_EID, "resides_in")
+    rel(world, RES_TIMBER_EID, TOWN_TIMBER_EID, "resides_in")
+    rel(world, RES_IRON_EID, GOV_EID, "subject_to_jurisdiction", 0.7)
+    rel(world, RES_GRAIN_EID, GOV_EID, "subject_to_jurisdiction", 0.7)
+    rel(world, RES_TIMBER_EID, GOV_EID, "subject_to_jurisdiction", 0.7)
     return world
+
+
 
 
 # ---------------------------------------------------------------- cascade
@@ -315,14 +318,14 @@ def cascade_model(em, state_store, gm, dirty_item, current_time):
     out = []
     eid = dirty_item.entity_id
 
-    if eid == "reservoir_meridian":
-        storage = getv(em, "reservoir_meridian", "hydrology", "storage")
+    if eid == RESERVOIR_EID:
+        storage = getv(em, RESERVOIR_EID, "hydrology", "storage")
         maybe(em, out, "water_utility", "market", "water_supply", storage, "reservoir constrains supply")
         maybe(em, out, "water_utility", "market", "water_price",
               min(500.0, 50.0 + max(0.0, 100.0 - storage) * 1.8), "buying-up raises water price")
-        maybe(em, out, "dam_meridian", "energy", "generation_mw",
+        maybe(em, out, DAM_EID, "energy", "generation_mw",
               storage / 100.0 * 500.0, "low storage cuts hydro generation")
-        maybe(em, out, "treatment_lakeside", "treatment", "throughput_percent",
+        maybe(em, out, TREATMENT_EID, "treatment", "throughput_percent",
               storage, "low storage cuts treatment throughput")
         for farm in FARMS:
             maybe(em, out, farm, "agriculture", "irrigation_available",
@@ -339,19 +342,19 @@ def cascade_model(em, state_store, gm, dirty_item, current_time):
         maybe(em, out, "bottling_plant", "industry", "profit_margin",
               max(-5.0, 28.0 - excess * 0.28), "expensive water squeezes bottling margin")
 
-    elif eid == "dam_meridian":
-        gen = getv(em, "dam_meridian", "energy", "generation_mw")
-        maybe(em, out, "grid_valdris", "energy", "electricity_price",
+    elif eid == DAM_EID:
+        gen = getv(em, DAM_EID, "energy", "generation_mw")
+        maybe(em, out, GRID_EID, "energy", "electricity_price",
               min(500.0, 50.0 + max(0.0, 500.0 - gen) * 0.4), "hydro deficit raises power price")
 
-    elif eid == "grid_valdris":
-        price = getv(em, "grid_valdris", "energy", "electricity_price")
+    elif eid == GRID_EID:
+        price = getv(em, GRID_EID, "energy", "electricity_price")
         excess = max(0.0, price - 50.0)
         maybe(em, out, "steel_plant", "industry", "production_rate",
               max(20.0, 100.0 - excess * 0.35), "expensive power cuts steel output")
         cap = max(50.0, 100.0 - excess * 0.20)
-        maybe(em, out, "hospital_ironbridge", "services", "capacity_percent", cap, "power price cuts services")
-        maybe(em, out, "school_harrowfield", "services", "capacity_percent", cap, "power price cuts services")
+        maybe(em, out, HOSPITAL_EID, "services", "capacity_percent", cap, "power price cuts services")
+        maybe(em, out, SCHOOL_EID, "services", "capacity_percent", cap, "power price cuts services")
 
     elif eid == "steel_plant":
         prod = getv(em, "steel_plant", "industry", "production_rate")
@@ -365,9 +368,9 @@ def cascade_model(em, state_store, gm, dirty_item, current_time):
         maybe(em, out, "pop_steel_management", "workforce", "avg_income", 8200.0 * (0.90 + 0.10 * f), "management pay cushioned")
         maybe(em, out, "pop_steel_labourers", "workforce", "grievance", min(1.0, 0.10 + (1 - f) * 0.60), "job/pay loss raises grievance")
         maybe(em, out, "pop_steel_technicians", "workforce", "grievance", min(1.0, 0.08 + (1 - f) * 0.40), "job/pay loss raises grievance")
-        maybe(em, out, "pop_ironbridge_residents", "society", "household_income",
+        maybe(em, out, RES_IRON_EID, "society", "household_income",
               4000.0 * (0.75 + 0.25 * f), "steel town income follows the plant")
-        maybe(em, out, "pop_ironbridge_residents", "society", "political_grievance",
+        maybe(em, out, RES_IRON_EID, "society", "political_grievance",
               min(1.0, 0.10 + (1 - f) * 0.90), "steel town grievance follows the plant")
         maybe(em, out, "rail_depot", "logistics", "throughput_percent", prod, "steel output sets freight")
 
@@ -383,9 +386,9 @@ def cascade_model(em, state_store, gm, dirty_item, current_time):
         maybe(em, out, "pop_bottling_management", "workforce", "avg_income", 7800.0 * (0.90 + 0.10 * f), "management pay cushioned")
         maybe(em, out, "pop_bottling_line", "workforce", "grievance", min(1.0, 0.10 + (1 - f) * 0.60), "job/pay loss raises grievance")
         price = getv(em, "water_utility", "market", "water_price") or 50.0
-        maybe(em, out, "pop_lakeside_residents", "society", "household_income",
-              3900.0 * (0.78 + 0.22 * f), "lakeside income follows bottling")
-        maybe(em, out, "pop_lakeside_residents", "society", "political_grievance",
+        maybe(em, out, RES_GRAIN_EID, "society", "household_income",
+              3900.0 * (0.78 + 0.22 * f), "grain town income follows bottling")
+        maybe(em, out, RES_GRAIN_EID, "society", "political_grievance",
               min(1.0, 0.10 + (1 - f) * 0.60 + max(0.0, price - 50.0) / 500.0),
               "bottling losses plus dear water raise grievance")
 
@@ -398,28 +401,28 @@ def cascade_model(em, state_store, gm, dirty_item, current_time):
         maybe(em, out, "pop_farm_labourers", "workforce", "avg_income", 3000.0 * (0.70 + 0.30 * f), "yield sets farm pay")
         maybe(em, out, "pop_farm_supervisors", "workforce", "avg_income", 4600.0 * (0.85 + 0.15 * f), "yield sets farm pay")
         maybe(em, out, "pop_farm_labourers", "workforce", "grievance", min(1.0, 0.10 + (1 - f) * 0.60), "yield loss raises grievance")
-        maybe(em, out, "market_lakeside", "commerce", "food_price",
+        maybe(em, out, MARKET_EID, "commerce", "food_price",
               min(300.0, 100.0 + max(0.0, 100.0 - avg_yield) * 0.9), "low yields raise food prices")
-        maybe(em, out, "pop_harrow_residents", "society", "household_income",
+        maybe(em, out, RES_TIMBER_EID, "society", "household_income",
               3600.0 * (0.75 + 0.25 * f), "farm town income follows yields")
-        maybe(em, out, "pop_harrow_residents", "society", "political_grievance",
+        maybe(em, out, RES_TIMBER_EID, "society", "political_grievance",
               min(1.0, 0.10 + (1 - f) * 0.70), "farm town grievance follows yields")
 
-    elif eid == "market_lakeside":
-        food = getv(em, "market_lakeside", "commerce", "food_price")
+    elif eid == MARKET_EID:
+        food = getv(em, MARKET_EID, "commerce", "food_price")
         maybe(em, out, "pop_market_traders", "workforce", "avg_income",
               3400.0 * (0.90 + 0.10 * food / 100.0), "food prices lift trader takings a little")
 
-    elif eid in ("hospital_ironbridge", "school_harrowfield"):
+    elif eid in (HOSPITAL_EID, SCHOOL_EID):
         cap = getv(em, eid, "services", "capacity_percent")
-        staff = "pop_hospital_staff" if eid == "hospital_ironbridge" else "pop_school_staff"
+        staff = "pop_hospital_staff" if eid == HOSPITAL_EID else "pop_school_staff"
         maybe(em, out, staff, "workforce", "grievance",
               min(1.0, 0.10 + (100.0 - cap) / 100.0 * 0.50), "service strain raises staff grievance")
 
-    elif eid in RESIDENTS or eid == "government_valdris":
+    elif eid in RESIDENTS or eid == GOV_EID:
         grievances = [getv(em, r, "society", "political_grievance") for r in RESIDENTS]
         worst = max(g for g in grievances if g is not None)
-        maybe(em, out, "government_valdris", "governance", "faction_tension",
+        maybe(em, out, GOV_EID, "governance", "faction_tension",
               min(1.0, 0.20 + worst * 0.60), "town grievance raises faction tension")
         for fid, base in FACTION_BASE_TENSION.items():
             maybe(em, out, fid, "faction", "tension",
@@ -432,11 +435,11 @@ def snapshot(world):
     em = world.entity_manager
     farms = {farm: getv(em, farm, "agriculture", "crop_yield") for farm in FARMS}
     return {
-        "reservoir_storage_mcm": getv(em, "reservoir_meridian", "hydrology", "storage"),
+        "reservoir_storage_mcm": getv(em, RESERVOIR_EID, "hydrology", "storage"),
         "water_supply_mcm": getv(em, "water_utility", "market", "water_supply"),
         "water_price": getv(em, "water_utility", "market", "water_price"),
-        "dam_generation_mw": getv(em, "dam_meridian", "energy", "generation_mw"),
-        "electricity_price": getv(em, "grid_valdris", "energy", "electricity_price"),
+        "dam_generation_mw": getv(em, DAM_EID, "energy", "generation_mw"),
+        "electricity_price": getv(em, GRID_EID, "energy", "electricity_price"),
         "bottling_production_pct": getv(em, "bottling_plant", "industry", "production_rate"),
         "bottling_profit_margin_pct": getv(em, "bottling_plant", "industry", "profit_margin"),
         "bottling_water_cost": getv(em, "bottling_plant", "industry", "water_cost"),
@@ -444,21 +447,21 @@ def snapshot(world):
         "steel_employment": getv(em, "steel_plant", "industry", "employment"),
         "farm_yields_tons": farms,
         "avg_farm_yield_tons": sum(farms.values()) / len(farms),
-        "food_price_index": getv(em, "market_lakeside", "commerce", "food_price"),
+        "food_price_index": getv(em, MARKET_EID, "commerce", "food_price"),
         "steel_labourers_workers": getv(em, "pop_steel_labourers", "workforce", "workers"),
         "steel_labourers_income": getv(em, "pop_steel_labourers", "workforce", "avg_income"),
         "bottling_line_workers": getv(em, "pop_bottling_line", "workforce", "workers"),
         "bottling_line_income": getv(em, "pop_bottling_line", "workforce", "avg_income"),
         "farm_labourers_workers": getv(em, "pop_farm_labourers", "workforce", "workers"),
         "farm_labourers_income": getv(em, "pop_farm_labourers", "workforce", "avg_income"),
-        "ironbridge_income": getv(em, "pop_ironbridge_residents", "society", "household_income"),
-        "ironbridge_grievance": getv(em, "pop_ironbridge_residents", "society", "political_grievance"),
-        "lakeside_income": getv(em, "pop_lakeside_residents", "society", "household_income"),
-        "lakeside_grievance": getv(em, "pop_lakeside_residents", "society", "political_grievance"),
-        "harrow_income": getv(em, "pop_harrow_residents", "society", "household_income"),
-        "harrow_grievance": getv(em, "pop_harrow_residents", "society", "political_grievance"),
-        "government_reserves": getv(em, "government_valdris", "governance", "emergency_reserves"),
-        "government_faction_tension": getv(em, "government_valdris", "governance", "faction_tension"),
+        "iron_town_income": getv(em, RES_IRON_EID, "society", "household_income"),
+        "iron_town_grievance": getv(em, RES_IRON_EID, "society", "political_grievance"),
+        "grain_town_income": getv(em, RES_GRAIN_EID, "society", "household_income"),
+        "grain_town_grievance": getv(em, RES_GRAIN_EID, "society", "political_grievance"),
+        "timber_town_income": getv(em, RES_TIMBER_EID, "society", "household_income"),
+        "timber_town_grievance": getv(em, RES_TIMBER_EID, "society", "political_grievance"),
+        "government_reserves": getv(em, GOV_EID, "governance", "emergency_reserves"),
+        "government_faction_tension": getv(em, GOV_EID, "governance", "faction_tension"),
     }
 
 
@@ -533,12 +536,12 @@ def write_daily_report(world, day, committed, snap):
         f"`{snap['bottling_line_income']:.0f} usd`",
         f"- **Farm labourers**: `{snap['farm_labourers_workers']:.0f} workers` at "
         f"`{snap['farm_labourers_income']:.0f} usd`",
-        f"- **Ironbridge residents**: `{snap['ironbridge_income']:.0f} usd`, "
-        f"grievance `{snap['ironbridge_grievance']:.2f}`",
-        f"- **Lakeside residents**: `{snap['lakeside_income']:.0f} usd`, "
-        f"grievance `{snap['lakeside_grievance']:.2f}`",
-        f"- **Harrowfield residents**: `{snap['harrow_income']:.0f} usd`, "
-        f"grievance `{snap['harrow_grievance']:.2f}`",
+        f"- **{TOWN_IRON} residents**: `{snap["iron_town_income"]:.0f} usd`, "
+        f"grievance `{snap["iron_town_grievance"]:.2f}`",
+        f"- **{TOWN_GRAIN} residents**: `{snap["grain_town_income"]:.0f} usd`, "
+        f"grievance `{snap["grain_town_grievance"]:.2f}`",
+        f"- **{TOWN_TIMBER} residents**: `{snap["timber_town_income"]:.0f} usd`, "
+        f"grievance `{snap["timber_town_grievance"]:.2f}`",
         "",
         "## Government and Factions",
         f"- **Emergency reserves**: `{snap['government_reserves']:.2f} million_usd`",
@@ -603,13 +606,13 @@ def write_weekly_report(world, before, after_drought, after_response):
         f"| Steel production (%) | {before['steel_production_pct']:.2f} | {after_drought['steel_production_pct']:.2f} | {after_response['steel_production_pct']:.2f} |",
         f"| Avg farm yield (tons) | {before['avg_farm_yield_tons']:.2f} | {after_drought['avg_farm_yield_tons']:.2f} | {after_response['avg_farm_yield_tons']:.2f} |",
         f"| Steel labourer income | {before['steel_labourers_income']:.0f} | {after_drought['steel_labourers_income']:.0f} | {after_response['steel_labourers_income']:.0f} |",
-        f"| Lakeside grievance | {before['lakeside_grievance']:.2f} | {after_drought['lakeside_grievance']:.2f} | {after_response['lakeside_grievance']:.2f} |",
-        f"| Ironbridge grievance | {before['ironbridge_grievance']:.2f} | {after_drought['ironbridge_grievance']:.2f} | {after_response['ironbridge_grievance']:.2f} |",
+        f"| Grain town grievance | {before["grain_town_grievance"]:.2f} | {after_drought["grain_town_grievance"]:.2f} | {after_response["grain_town_grievance"]:.2f} |",
+        f"| Iron town grievance | {before["iron_town_grievance"]:.2f} | {after_drought["iron_town_grievance"]:.2f} | {after_response["iron_town_grievance"]:.2f} |",
         f"| Government reserves | {before['government_reserves']:.2f} | {after_drought['government_reserves']:.2f} | {after_response['government_reserves']:.2f} |",
         f"| Government faction tension | {before['government_faction_tension']:.2f} | {after_drought['government_faction_tension']:.2f} | {after_response['government_faction_tension']:.2f} |",
         "",
         "## Government and Faction Response",
-        "Day 2 was the Government of Valdris emergency water and energy subsidy: "
+        f"Day 2 was the Government of {COUNTRY_NAME} emergency water and energy subsidy: "
         "water price -40 and electricity price -30, paid from emergency reserves (-20). "
         "It eased bottling and steel output but did not restore the reservoir, "
         "so production stayed below pre-drought levels.",
@@ -637,13 +640,13 @@ def run():
 
     drought = SimulationEvent(
         event_id="evt_drought_detailed_001", time=1.0, event_type="severe_drought",
-        name="Severe Drought in Meridian Region",
-        description=("Precipitation collapses across Meridian. Households and firms "
+        name=f"Severe Drought in {REGION_NAME} Region",
+        description=(f"Precipitation collapses across {REGION_NAME}. Households and firms "
                      "buy up water, the reservoir is drawn down, and water and power "
                      "prices rise through the whole supply chain."),
-        source="hazard", affected_entities=["reservoir_meridian"],
+        source="hazard", affected_entities=[RESERVOIR_EID],
         immediate_effects=[StateMutation(
-            entity_id="reservoir_meridian", component_type="hydrology",
+            entity_id=RESERVOIR_EID, component_type="hydrology",
             attribute="storage", delta=-60.0, reason="drought drawdown")],
         significance=0.95)
     world.schedule_event(drought)
@@ -660,17 +663,17 @@ def run():
         event_id="evt_gov_response_002", time=2.0, event_type="government_response",
         name="Government Emergency Water and Energy Subsidy",
         description=("Facing rising grievance and faction tension, the Government of "
-                     "Valdris subsidises water and electricity from emergency reserves. "
+                     f"{COUNTRY_NAME} subsidises water and electricity from emergency reserves. "
                      "This eases, but does not erase, the drought cascade."),
-        source="agent", actor_id="government_valdris",
+        source="agent", actor_id=GOV_EID,
         causal_parents=["evt_drought_detailed_001"],
-        affected_entities=["water_utility", "grid_valdris", "government_valdris"],
+        affected_entities=["water_utility", GRID_EID, GOV_EID],
         immediate_effects=[
             StateMutation(entity_id="water_utility", component_type="market",
                           attribute="water_price", delta=-40.0, reason="water subsidy"),
-            StateMutation(entity_id="grid_valdris", component_type="energy",
+            StateMutation(entity_id=GRID_EID, component_type="energy",
                           attribute="electricity_price", delta=-30.0, reason="energy subsidy"),
-            StateMutation(entity_id="government_valdris", component_type="governance",
+            StateMutation(entity_id=GOV_EID, component_type="governance",
                           attribute="emergency_reserves", delta=-20.0, reason="subsidy cost"),
         ],
         significance=0.85)

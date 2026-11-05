@@ -8,9 +8,9 @@ sequencing, after verification).
 
 Run:  python run_economic_integrity.py
 Vault: EconomicIntegrity_Vault/
-Days:  75, seed 20261024, mode population_growth, capital Ironbridge.
+Days:  75, seed 20261024, mode population_growth, capital the iron town.
 
-ONE labelled run-scenario event only: day-22 Ironbridge
+ONE labelled run-scenario event only: day-22 the iron town
 coal seam thinning 300 -> 100, as in previous runs.  No
 god-mode interventions are re-applied.  No specific
 person, pupil, or family is scripted for a specific day.
@@ -30,6 +30,10 @@ position reported as treasury - interest_due.
 """
 
 from __future__ import annotations
+from vespera.neutral_gen import (
+    STATE_ID,
+    TOWN_IRON,
+)
 
 from pathlib import Path
 
@@ -83,13 +87,13 @@ def run() -> None:
     for day in range(1, DAYS + 1):
         if day == 22:
             try:
-                world.cw.towns["Ironbridge"].resources["coal"] = 100
+                world.cw.towns[TOWN_IRON].resources["coal"] = 100
             except Exception as exc:
                 world.events.append(
                     f"Day {day}: labelled coal event skipped: {exc}")
             world.events.append(
                 "Day 22: SCRIPTED RUN SCENARIO (labelled, not an LLM "
-                "decision): Ironbridge coal potential 300 -> 100/day. "
+                "decision): the iron town coal potential 300 -> 100/day. "
                 "No closure is scripted; closures follow from the "
                 "treasury-distress / merger rules.")
         world.step()
@@ -109,7 +113,7 @@ def run() -> None:
             f"influence stock {media_stock:.4f} {med.media_influence_stock_by_faction if med else {}}\n",
             f"- Governments: factions { {k: round(v['influence'], 4) for k, v in gov.factions.items()} if gov else {} }, "
             f"policy changes {len(gov.policy_changes) if gov else 0}, "
-            f"env_standard {gov.governments['state_central_province'].policies['env_standard'] if gov else 0.0}\n",
+            f"env_standard {gov.governments[STATE_ID].policies['env_standard'] if gov else 0.0}\n",
             f"- Exchange: listings {len(ex.listings) if ex else 0}, trades {len(ex.trades_list) if ex else 0}, "
             f"dividends ${sum(l.dividends_total for l in ex.listings) if ex else 0.0:,.2f}, "
             f"dividend tax ${ex.dividend_tax_total if ex else 0.0:,.2f}, gain tax ${ex.gain_tax_total if ex else 0.0:,.2f}, "
@@ -171,19 +175,19 @@ def run() -> None:
 
     (VAULT / "Reports" / "Run_Summary.md").write_text(
         "# Run Summary -- Economic integrity (ranks 6, 7, 8)\n\n"
-        "- Run: 75 days, seed 20261024, mode population_growth, capital Ironbridge, single country Valdris only.\n"
-        "- One labelled run-scenario event only: day-22 Ironbridge coal seam thinning 300 -> 100.  No god-mode interventions were re-applied in this run.\n"
+        "- Run: 75 days, seed 20261024, mode population_growth, capital the iron town, single country the first entry only.\n"
+        "- One labelled run-scenario event only: day-22 the iron town coal seam thinning 300 -> 100.  No god-mode interventions were re-applied in this run.\n"
         "- No specific person, pupil, or family was scripted for a specific day.\n\n"
         "## Backbone end state\n\n"
         f"- Operations: {len(cw.operations)}, construction investment capital ${cw.capital:,.2f}, academia stage {cw.academia_stage} (graduates {cw.graduates_total:.0f}).\n"
         f"- Demographics total: {tot['demo_pkg_total_population']:.1f}; expansion-ledger total: {tot['expansion_population_total']:.1f} (must be 27,000, separate ledger, never summed with demographics).\n"
         f"- Settlements operating: {tot['settlements_operating']:.0f}, settlement population {tot['settlements_population']:.1f}.\n\n"
         "## Rank 6 -- media + policy\n\n"
-        f"- Media companies: {len(med.companies) if med else 0} (old full-chain run: 31, of which 19 Ironbridge broadcasts from the repeated-upgrade bug).\n"
+        f"- Media companies: {len(med.companies) if med else 0} (old full-chain run: 31, of which 19 the iron town broadcasts from the repeated-upgrade bug).\n"
         f"- Media faction delta (gross, cumulative): {sum(med.faction_delta_by_faction.values()) if med else 0.0:.4f} {med.faction_delta_by_faction if med else {}}.\n"
         f"- Media influence stock (decaying, capped at 0.25 per faction): {med.media_influence_stock_by_faction if med else {}}.\n"
         f"- Government factions: { {k: round(v['influence'], 4) for k, v in gov.factions.items()} if gov else {} }.\n"
-        f"- Policy changes: {len(gov.policy_changes) if gov else 0} {gov.policy_changes if gov else []}; env_standard end {gov.governments['state_central_province'].policies['env_standard'] if gov else 0.0}.\n\n"
+        f"- Policy changes: {len(gov.policy_changes) if gov else 0} {gov.policy_changes if gov else []}; env_standard end {gov.governments[STATE_ID].policies['env_standard'] if gov else 0.0}.\n\n"
         "## Rank 7 -- exchange\n\n"
         f"- Listings: {len(ex.listings) if ex else 0}, trades: {len(ex.trades_list) if ex else 0}, "
         f"dividends (gross): ${sum(l.dividends_total for l in ex.listings) if ex else 0.0:,.2f}, "

@@ -19,6 +19,11 @@ wage_service plus the wrapper's retirement):
 * read-site guard: every converted module calls the published
   reader, and the three literal $2.0 reads are gone.
 """
+from vespera.neutral_gen import (
+    TOWN_GRAIN,
+    TOWN_IRON,
+    TOWN_TIMBER,
+)
 
 from types import SimpleNamespace
 
@@ -42,8 +47,8 @@ def _cw(blended=None, bands=None):
 
 
 def test_published_blended_exact_mean_and_flat_fallback():
-    cw = _cw({"Ironbridge": 1.80, "Lakeside": 1.60, "Harrowfield": 1.40})
-    assert published_blended_wage(cw, "Ironbridge") == 1.80
+    cw = _cw({TOWN_IRON: 1.80, TOWN_GRAIN: 1.60, TOWN_TIMBER: 1.40})
+    assert published_blended_wage(cw, TOWN_IRON) == 1.80
     # A settlement (or any town with no published wage) reads the
     # MEAN of the published blended wages — documented fallback,
     # not a town-specific wage.
@@ -51,8 +56,8 @@ def test_published_blended_exact_mean_and_flat_fallback():
         (1.80 + 1.60 + 1.40) / 3)
     # Nothing published at all (standalone layer test, pre-backbone
     # checkpoint): the flat $2.00 fallback, as before.
-    assert published_blended_wage(_cw(), "Ironbridge") == 2.0
-    assert published_blended_wage(None, "Ironbridge") == 2.0
+    assert published_blended_wage(_cw(), TOWN_IRON) == 2.0
+    assert published_blended_wage(None, TOWN_IRON) == 2.0
 
 
 def test_published_band_exact_and_base_fallback():
@@ -83,7 +88,7 @@ def test_headcount_uses_actual_workforce_not_wage_bill_over_two():
     def _withheld(wage_bill):
         w = CompaniesWorld(seed=20261024)
         comp = Company(entity_id="company_headcount", name="Headcount Works",
-                       town="Ironbridge", kind="construction", cash=100000.0)
+                       town=TOWN_IRON, kind="construction", cash=100000.0)
         comp.workforce = 100.0
         w.registry.add(comp)
         before = comp.taxes_total

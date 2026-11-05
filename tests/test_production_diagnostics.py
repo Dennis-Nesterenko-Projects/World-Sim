@@ -5,6 +5,11 @@ tracker re-derives the food layer's own recurrence, water-block
 counters sit beside _blocked_log, and grace_until_day is a record
 with no reader yet. No threshold, price, or formula moves here.
 """
+from vespera.neutral_gen import (
+    TOWN_GRAIN,
+    TOWN_IRON,
+    TOWN_TIMBER,
+)
 
 import sys
 from pathlib import Path
@@ -24,21 +29,21 @@ from vespera.food_chain import (
 
 def _world():
     towns = [
-        Town("Ironbridge", 12000,
+        Town(TOWN_IRON, 12000,
              {"iron_ore": 400, "coal": 300, "timber": 50, "grain": 30,
               "herbs": 0, "fibre": 20}, energy_supply=600, water_supply=400),
-        Town("Lakeside", 9000,
+        Town(TOWN_GRAIN, 9000,
              {"iron_ore": 20, "coal": 20, "timber": 100, "grain": 400,
               "herbs": 20, "fibre": 80}, energy_supply=500, water_supply=600),
-        Town("Harrowfield", 6000,
+        Town(TOWN_TIMBER, 6000,
              {"iron_ore": 50, "coal": 50, "timber": 300, "grain": 200,
               "herbs": 100, "fibre": 50}, energy_supply=400, water_supply=400),
     ]
     return ConstructionWorld(
         towns, seed=20261024,
-        distances={("Ironbridge", "Lakeside"): 2.0,
-                   ("Ironbridge", "Harrowfield"): 3.0,
-                   ("Lakeside", "Harrowfield"): 2.0},
+        distances={(TOWN_IRON, TOWN_GRAIN): 2.0,
+                   (TOWN_IRON, TOWN_TIMBER): 3.0,
+                   (TOWN_GRAIN, TOWN_TIMBER): 2.0},
         import_enabled=False)
 
 
@@ -60,12 +65,12 @@ def test_grain_stock_estimate_matches_food_town_state():
 
 def test_grain_stock_estimate_idempotent_and_zero_without_food_layer():
     cw = _world()
-    assert cw.grain_stock_estimate("Ironbridge") == 0.0
+    assert cw.grain_stock_estimate(TOWN_IRON) == 0.0
     cw.food_actual_prev = {"nope": 5.0}
     cw._update_grain_stock_estimate()
-    assert cw.grain_stock_estimate("Ironbridge") == 0.0
+    assert cw.grain_stock_estimate(TOWN_IRON) == 0.0
     cw._update_grain_stock_estimate()
-    assert cw.grain_stock_estimate("Ironbridge") == 0.0
+    assert cw.grain_stock_estimate(TOWN_IRON) == 0.0
 
 
 def test_publisher_is_read_only():
@@ -102,38 +107,38 @@ def test_formation_signals_use_end_demand():
 def test_blocked_counts_parse_log_and_water_counters():
     cw = _world()
     cw._blocked_log = [
-        "day 3: food in Ironbridge blocked: water capacity",
-        "day 3: food in Ironbridge blocked: water capacity",
-        "day 4: metal in Lakeside blocked: margin -1.0 <= 0",
+        f"day 3: food in {TOWN_IRON} blocked: water capacity",
+        f"day 3: food in {TOWN_IRON} blocked: water capacity",
+        f"day 4: metal in {TOWN_GRAIN} blocked: margin -1.0 <= 0",
     ]
-    cw._water_blocks_today = {"Ironbridge": 2}
-    cw._water_blocks_total = {"Ironbridge": 2}
+    cw._water_blocks_today = {TOWN_IRON: 2}
+    cw._water_blocks_total = {TOWN_IRON: 2}
     out = pub.blocked_counts(cw)
     assert out["total"]["water capacity"] == 2
-    assert out["per_town"]["Ironbridge"]["water capacity"] == 2
-    assert out["water_blocks_today"] == {"Ironbridge": 2}
+    assert out["per_town"][TOWN_IRON]["water capacity"] == 2
+    assert out["water_blocks_today"] == {TOWN_IRON: 2}
     assert out["blocked_log_entries"] == 3
 
 
 def test_water_block_counter_increments_on_farm_block():
     w = FoodChainWorld(seed=20261024)
     con = w._construction()
-    con.towns["Ironbridge"].water_supply = 0.0
+    con.towns[TOWN_IRON].water_supply = 0.0
     # Force a water-blockable farm attempt: demand exists (no farms
     # yet, bootstrap population need) and capacity would exceed 0.
     con._water_blocks_today = {}
     con._water_blocks_total = {}
     before = len(con._blocked_log)
-    con.try_form_farm("Ironbridge")
+    con.try_form_farm(TOWN_IRON)
     assert any("water capacity" in e for e in con._blocked_log[before:])
-    assert con._water_blocks_total.get("Ironbridge", 0) >= 1
+    assert con._water_blocks_total.get(TOWN_IRON, 0) >= 1
 
 
 def test_grace_until_day_set_for_food_processors_only(tmp_path):
     cw = _world()
     site = CSite(
         entity_id="site_x1", name="X Food Construction Site",
-        town="Ironbridge", output="food", planned_capacity=10.0,
+        town=TOWN_IRON, output="food", planned_capacity=10.0,
         planned_workforce=10.0, labourers=7.0, skilled=3.0,
         price=6.0, margin=1.0, sector="Food", suppliers={},
         transport="", materials_required={}, duration=4)
@@ -144,7 +149,7 @@ def test_grace_until_day_set_for_food_processors_only(tmp_path):
     assert op.opened_day == cw.day
     site2 = CSite(
         entity_id="site_x2", name="X Metal Construction Site",
-        town="Ironbridge", output="metal", planned_capacity=10.0,
+        town=TOWN_IRON, output="metal", planned_capacity=10.0,
         planned_workforce=10.0, labourers=7.0, skilled=3.0,
         price=8.0, margin=1.0, sector="Metal", suppliers={},
         transport="", materials_required={}, duration=4)
@@ -195,12 +200,12 @@ def test_anchor_reads_population_need_not_processor_capacity():
     from vespera.construction import COperation
     cw = _world()
     farm = COperation(
-        entity_id="e_farm", name="Farm", town="Ironbridge", output="grain",
+        entity_id="e_farm", name="Farm", town=TOWN_IRON, output="grain",
         inputs={}, capacity=50.0, workforce=50.0, labourers=35.0,
         skilled=15.0, price=1.0, margin=-1.1, sector="Food", kind="farm",
         resource="grain", training_factor=1.0, tool_required=0.0)
     food = COperation(
-        entity_id="e_food", name="Food", town="Ironbridge", output="food",
+        entity_id="e_food", name="Food", town=TOWN_IRON, output="food",
         inputs={"grain": 1.0}, capacity=10.0, workforce=10.0,
         labourers=7.0, skilled=3.0, price=6.0, margin=1.0, sector="Food",
         kind="enterprise", training_factor=1.0, tool_required=0.0)
@@ -208,7 +213,7 @@ def test_anchor_reads_population_need_not_processor_capacity():
     cw.operations[food.entity_id] = food
     # Old rule: demand 10 - supply 50 < 10 -> no farm. Anchor:
     # demand max(10, 1200) - (50 + 0) = 1150 -> farm forms.
-    app = cw.try_form_farm("Ironbridge")
+    app = cw.try_form_farm(TOWN_IRON)
     assert app is not None
     assert app.capacity == 30.0  # land ceiling (grain potential 30)
 
@@ -218,12 +223,12 @@ def test_stock_aware_gate_reads_grain_stock():
     cw = _world()
     cw.food_layer_active = True
     farm = COperation(
-        entity_id="e_farm", name="Farm", town="Ironbridge", output="grain",
+        entity_id="e_farm", name="Farm", town=TOWN_IRON, output="grain",
         inputs={}, capacity=10.0, workforce=10.0, labourers=7.0,
         skilled=3.0, price=1.0, margin=-1.1, sector="Food", kind="farm",
         resource="grain", training_factor=1.0, tool_required=0.0)
     food = COperation(
-        entity_id="e_food", name="Food", town="Ironbridge", output="food",
+        entity_id="e_food", name="Food", town=TOWN_IRON, output="food",
         inputs={"grain": 1.0}, capacity=100.0, workforce=100.0,
         labourers=70.0, skilled=30.0, price=6.0, margin=1.0, sector="Food",
         kind="enterprise", training_factor=1.0, tool_required=0.0)
@@ -234,25 +239,25 @@ def test_stock_aware_gate_reads_grain_stock():
     assert cw._resource_stock_cover("coal") == 0.0
     # Without the stock term the gate blocks (100 + ~192 > 10 farm
     # capacity); with it, formation proceeds past the gate.
-    assert cw.try_form_site("Lakeside", "food", "test") is not None
+    assert cw.try_form_site(TOWN_GRAIN, "food", "test") is not None
 
 
 def test_water_writer_expands_only_on_blocks_and_charges_capital():
     cw = _world()
-    cw.set_capital("Ironbridge", 10000.0)
-    before = cw.towns["Ironbridge"].water_supply
+    cw.set_capital(TOWN_IRON, 10000.0)
+    before = cw.towns[TOWN_IRON].water_supply
     cw._water_blocks_today = {}
     cw._expand_water_supply()
-    assert cw.towns["Ironbridge"].water_supply == before
-    cw._water_blocks_today = {"Ironbridge": 3}
+    assert cw.towns[TOWN_IRON].water_supply == before
+    cw._water_blocks_today = {TOWN_IRON: 3}
     cw._expand_water_supply()
-    assert cw.towns["Ironbridge"].water_supply == before + 6.0
-    assert cw.water_expansion_by_town["Ironbridge"] == 6.0
+    assert cw.towns[TOWN_IRON].water_supply == before + 6.0
+    assert cw.water_expansion_by_town[TOWN_IRON] == 6.0
     assert len(cw.water_expansion_log) == 1
     assert cw.water_expansion_log[0]["cost"] == 30.0
-    assert cw.pool_capital(cw._country_of_town("Ironbridge")) == 10000.0 - 30.0
+    assert cw.pool_capital(cw._country_of_town(TOWN_IRON)) == 10000.0 - 30.0
     # Broke: no capital, no expansion.
-    cw.set_capital("Ironbridge", 0.0)
-    cw._water_blocks_today = {"Ironbridge": 1}
+    cw.set_capital(TOWN_IRON, 0.0)
+    cw._water_blocks_today = {TOWN_IRON: 1}
     cw._expand_water_supply()
-    assert cw.towns["Ironbridge"].water_supply == before + 6.0
+    assert cw.towns[TOWN_IRON].water_supply == before + 6.0

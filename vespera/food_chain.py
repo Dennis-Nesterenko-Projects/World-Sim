@@ -449,7 +449,7 @@ class FoodChainWorld:
                     # from the shared capital pool.
                     # S0 routing: idle wages come from the
                     # processor town's country's pool, never the
-                    # Valdris legacy property.
+                    # the first entry legacy property.
                     wage = float(op.workforce) * float(_wage_for(con, town))
                     con.add_capital(town, -wage)
                     idle_wages += wage
@@ -657,7 +657,7 @@ class FoodChainWorld:
             # seed table, while backbone need uses _town_population
             # (live refreshed Town.population): once the live
             # figure drifted above the seed figure the share
-            # exceeded 1.0 (Ironbridge 12001.57 / 12000.0 =
+            # exceeded 1.0 (the iron town 12001.57 / 12000.0 =
             # 1.000131). No clamp anywhere: 0 <= unmet_today <=
             # need_today holds in float (draw <= need, both
             # non-negative), so the ratio is in [0, 1] exactly --

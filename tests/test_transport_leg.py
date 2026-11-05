@@ -4,6 +4,11 @@ Unit tests use manual fixtures wherever possible; integration tests
 use short real runs (the full 75-day evidence run lives in the
 vault, not in the suite).
 """
+from vespera.neutral_gen import (
+    TOWN_GRAIN,
+    TOWN_IRON,
+    TOWN_TIMBER,
+)
 
 from vespera.market import MarketWorld, REF_PRICE
 from vespera.transport_leg import (
@@ -92,16 +97,16 @@ def test_register_no_move_entries_excluded_from_identity():
 def test_queue_order_contract_distributor_spot_oldest_first():
     w = TransportLegWorld(seed=20261024)
     s_spot = Shipment(shipment_id="s_spot", good="lumber", qty=5.0,
-                      origin="Harrowfield", dest="Ironbridge",
+                      origin=TOWN_TIMBER, dest=TOWN_IRON,
                       shipper_id="x", kind="spot", staged_day=3)
     s_dist = Shipment(shipment_id="s_dist", good="lumber", qty=5.0,
-                      origin="Harrowfield", dest="Ironbridge",
+                      origin=TOWN_TIMBER, dest=TOWN_IRON,
                       shipper_id="x", kind="distributor", staged_day=5)
     s_con = Shipment(shipment_id="s_con", good="lumber", qty=5.0,
-                     origin="Harrowfield", dest="Ironbridge",
+                     origin=TOWN_TIMBER, dest=TOWN_IRON,
                      shipper_id="x", kind="contract", staged_day=9)
     s_spot2 = Shipment(shipment_id="s_spot2", good="lumber", qty=5.0,
-                       origin="Harrowfield", dest="Ironbridge",
+                       origin=TOWN_TIMBER, dest=TOWN_IRON,
                        shipper_id="x", kind="spot", staged_day=1)
     for s in (s_spot, s_dist, s_con, s_spot2):
         w.shipments[s.shipment_id] = s
@@ -116,12 +121,12 @@ def test_damage_on_broken_arrival_and_buffer_refusal():
     w = TransportLegWorld(seed=20261024)
     veh = w._vehicles()
     s = Shipment(shipment_id="s_dmg", good="lumber", qty=50.0,
-                 origin="Harrowfield", dest="Ironbridge", shipper_id="x",
+                 origin=TOWN_TIMBER, dest=TOWN_IRON, shipper_id="x",
                  kind="spot", status="in_transit", loaded_qty=50.0)
     w.shipments[s.shipment_id] = s
     v = Vehicle(vehicle_id="v_dmg", spec="truck", owner_kind="operator",
-                owner_id="op1", town="Ironbridge")
-    v.location = "Ironbridge"
+                owner_id="op1", town=TOWN_IRON)
+    v.location = TOWN_IRON
     v.status = "broken"
     v._leg_shipment = "s_dmg"
     v._leg_qty = 50.0
@@ -131,16 +136,16 @@ def test_damage_on_broken_arrival_and_buffer_refusal():
     assert s.status == "damaged"
     assert abs(s.damaged_qty - 5.0) < 1e-9  # O5: 10%
     assert abs(s.buffered_qty - 45.0) < 1e-9
-    assert abs(w._inbound_stock("Ironbridge", "lumber") - 45.0) < 1e-9
+    assert abs(w._inbound_stock(TOWN_IRON, "lumber") - 45.0) < 1e-9
     # Buffer refusal above capacity: stock 480 + 50 > 500.
-    w.inbound[("Ironbridge", "lumber")] = [["__fake__", 480.0]]
+    w.inbound[(TOWN_IRON, "lumber")] = [["__fake__", 480.0]]
     s2 = Shipment(shipment_id="s_ref", good="lumber", qty=50.0,
-                  origin="Harrowfield", dest="Ironbridge", shipper_id="x",
+                  origin=TOWN_TIMBER, dest=TOWN_IRON, shipper_id="x",
                   kind="spot", status="in_transit", loaded_qty=50.0)
     w.shipments[s2.shipment_id] = s2
     v2 = Vehicle(vehicle_id="v_ref", spec="truck", owner_kind="operator",
-                 owner_id="op1", town="Ironbridge")
-    v2.location = "Ironbridge"
+                 owner_id="op1", town=TOWN_IRON)
+    v2.location = TOWN_IRON
     v2.status = "operating"
     v2._leg_shipment = "s_ref"
     v2._leg_qty = 50.0
@@ -157,28 +162,28 @@ def test_redirect_after_buffer_wait_bound():
     reg = w._registry()
     shipper = next(iter(reg.companies.values()))
     s = Shipment(shipment_id="s_wait", good="lumber", qty=50.0,
-                 origin="Harrowfield", dest="Ironbridge",
+                 origin=TOWN_TIMBER, dest=TOWN_IRON,
                  shipper_id=shipper.entity_id, shipper_name=shipper.name,
                  kind="spot", status="buffer_wait", loaded_qty=50.0,
                  buffer_wait_days=7, vehicle_id="v_wait")
     w.shipments[s.shipment_id] = s
-    w.inbound[("Ironbridge", "lumber")] = [["__fake__", 480.0]]
+    w.inbound[(TOWN_IRON, "lumber")] = [["__fake__", 480.0]]
     v = Vehicle(vehicle_id="v_wait", spec="truck", owner_kind="operator",
-                owner_id="op_wait", town="Ironbridge")
-    v.location = "Ironbridge"
+                owner_id="op_wait", town=TOWN_IRON)
+    v.location = TOWN_IRON
     v.status = "operating"
     v.condition = 1.0
     v._leg_shipment = "s_wait"
     v._leg_qty = 50.0
     veh.vehicles["v_wait"] = v
     veh.operators["op_wait"] = Operator(operator_id="op_wait",
-                                        town="Ironbridge")
+                                        town=TOWN_IRON)
     veh.operators["op_wait"].status = "operating"
     veh.drivers["d_wait"] = Driver(driver_id="d_wait",
-                                   town="Ironbridge", licensed=True,
+                                   town=TOWN_IRON, licensed=True,
                                    status="available")
     # fuel_stock is created lazily on the first vehicles step.
-    veh.fuel_stock = {"Ironbridge": 1000.0}
+    veh.fuel_stock = {TOWN_IRON: 1000.0}
     w._ensure_state()
     w._buffer_economics()
     assert s.status == "redirected"
@@ -195,38 +200,38 @@ def test_depart_leg_side_fuel_grounding():
     w.day = 20
     veh = w._vehicles()
     v = Vehicle(vehicle_id="v_fuel", spec="truck", owner_kind="operator",
-                owner_id="op_fuel", town="Ironbridge")
-    v.location = "Ironbridge"
+                owner_id="op_fuel", town=TOWN_IRON)
+    v.location = TOWN_IRON
     v.status = "operating"
     v.condition = 1.0
     veh.vehicles["v_fuel"] = v
     veh.operators["op_fuel"] = Operator(operator_id="op_fuel",
-                                        town="Ironbridge")
+                                        town=TOWN_IRON)
     veh.operators["op_fuel"].status = "operating"
     veh.drivers["d_fuel"] = Driver(driver_id="d_fuel",
-                                   town="Ironbridge", licensed=True,
+                                   town=TOWN_IRON, licensed=True,
                                    status="available")
-    veh.fuel_stock = {"Ironbridge": 0.0}
+    veh.fuel_stock = {TOWN_IRON: 0.0}
     w._ensure_state()
     before = w.leg_grounded
-    assert w._depart_leg_side(v, "Ironbridge", "Lakeside", None,
+    assert w._depart_leg_side(v, TOWN_IRON, TOWN_GRAIN, None,
                               marker="layer") is False
     assert w.leg_grounded == before + 1
-    assert v.location == "Ironbridge"
+    assert v.location == TOWN_IRON
 
 
 def test_leg_cost_formula():
     w = TransportLegWorld(seed=20261024)
-    # Van Ironbridge->Lakeside: fuel 120*0.05*0.50=3.0; travel
+    # Van the iron town->the grain town: fuel 120*0.05*0.50=3.0; travel
     # ceil(120/(60*road_factor(0.90)))=3 days at the unpublished
     # wage fallback 1.50 = 4.5; maint 120*2.0/60=4.0; total 11.5.
     from vespera.vehicles import travel_days
     travel = travel_days("van", 120.0, 0.90)
     assert travel == 3
-    cost = w._leg_cost("Ironbridge", "Lakeside", "van", travel)
+    cost = w._leg_cost(TOWN_IRON, TOWN_GRAIN, "van", travel)
     assert cost is not None and abs(cost - 11.5) < 1e-9
-    assert route_distance("Ironbridge", "Lakeside") == 120.0
-    assert route_distance("Ironbridge", "Nowhere") is None
+    assert route_distance(TOWN_IRON, TOWN_GRAIN) == 120.0
+    assert route_distance(TOWN_IRON, "Nowhere") is None
 
 
 def test_buffer_spoilage_and_holding_fee():
@@ -235,16 +240,16 @@ def test_buffer_spoilage_and_holding_fee():
     reg = w._registry()
     shipper = next(iter(reg.companies.values()))
     s = Shipment(shipment_id="s_buf", good="food", qty=100.0,
-                 origin="Harrowfield", dest="Ironbridge",
+                 origin=TOWN_TIMBER, dest=TOWN_IRON,
                  shipper_id=shipper.entity_id, shipper_name=shipper.name,
                  kind="spot", status="buffered", buffered_qty=100.0)
     w.shipments[s.shipment_id] = s
-    w.inbound[("Ironbridge", "food")] = [["s_buf", 100.0]]
+    w.inbound[(TOWN_IRON, "food")] = [["s_buf", 100.0]]
     w._ensure_state()
     cash_before = shipper.cash
     w._buffer_economics()
     # Food spoilage 2%: 100 -> 98.
-    assert abs(w._inbound_stock("Ironbridge", "food") - 98.0) < 1e-9
+    assert abs(w._inbound_stock(TOWN_IRON, "food") - 98.0) < 1e-9
     assert abs(s.spoiled_qty - 2.0) < 1e-9
     # Holding fee local_fee(0.01) x clearing(REF food 6.0) x 98 > 0.
     assert s.holding_paid > 0
@@ -255,13 +260,13 @@ def test_tight_pool_shrink():
     w = TransportLegWorld(seed=20261024)
     w.step()  # day 1: drivers spawn, leg conversion hires them
     veh = w._vehicles()
-    # Drain free_skilled to zero in Ironbridge, then add an
+    # Drain free_skilled to zero in the iron town, then add an
     # unregistered available licensed driver: it must be removed
     # (pool shrinks), not spawned around.
-    led = w.cw.ledgers["Ironbridge"]
+    led = w.cw.ledgers[TOWN_IRON]
     led.employed_skilled = 1e9
     veh.drivers["d_tight"] = Driver(driver_id="d_tight",
-                                    town="Ironbridge", licensed=True,
+                                    town=TOWN_IRON, licensed=True,
                                     status="available")
     w.step()
     assert "d_tight" not in veh.drivers
@@ -290,22 +295,22 @@ def test_contract_leg_synthetic_cross_town():
     # A truck in the fleet so the creation cap is non-zero.
     veh.vehicles["v_cap"] = Vehicle(vehicle_id="v_cap", spec="truck",
                                     owner_kind="operator",
-                                    owner_id="op_cap", town="Ironbridge")
+                                    owner_id="op_cap", town=TOWN_IRON)
     comps = list(reg.companies.values())
-    buyer = next(c for c in comps if c.town == "Lakeside")
-    seller = next(c for c in comps if c.town == "Ironbridge")
+    buyer = next(c for c in comps if c.town == TOWN_GRAIN)
+    seller = next(c for c in comps if c.town == TOWN_IRON)
     from vespera.market import Contract, Distributor
     w.base.contracts["c_test"] = Contract(
         contract_id="c_test", buyer_id=buyer.entity_id,
         buyer_name=buyer.name, seller_id=seller.entity_id,
-        seller_name=seller.name, town="Ironbridge", good="metal",
+        seller_name=seller.name, town=TOWN_IRON, good="metal",
         start_day=1, end_day=61, price=8.0, volume=300.0,
         daily_share=5.0, outstanding=300.0, status="live")
     w.base.distributors["d_test"] = Distributor(
         dist_id="d_test", company_id=seller.entity_id, name="seller",
-        town="Ironbridge", good="metal", formed_day=1, stock=10.0)
+        town=TOWN_IRON, good="metal", formed_day=1, stock=10.0)
     from vespera.market import BacklogLot
-    w.base.backlog[("Lakeside", "metal")] = [
+    w.base.backlog[(TOWN_GRAIN, "metal")] = [
         BacklogLot(qty=50.0, buyer=buyer.entity_id)]
     w.day = 5
     w._ensure_state()
@@ -313,8 +318,8 @@ def test_contract_leg_synthetic_cross_town():
     made = [s for s in w.shipments.values()
             if s.kind == "contract" and s.contract_id == "c_test"]
     assert len(made) == 1
-    assert made[0].origin == "Ironbridge"
-    assert made[0].dest == "Lakeside"
+    assert made[0].origin == TOWN_IRON
+    assert made[0].dest == TOWN_GRAIN
     assert made[0].qty == 5.0
 
 
@@ -325,7 +330,7 @@ def test_negative_control_no_distributor_without_signal():
     # History shorter than 30 days: shortage signals are all False,
     # so no distributor shipment may form from a signal.
     assert all(not w._shortage_signal(t, g)
-               for t in ("Ironbridge", "Lakeside", "Harrowfield")
+               for t in (TOWN_IRON, TOWN_GRAIN, TOWN_TIMBER)
                for g in REF_PRICE)
     w._create_shipments()
     assert all(s.kind != "distributor" for s in w.shipments.values())
@@ -336,7 +341,7 @@ def test_integration_60_day_run_validate_and_no_split():
     for day in range(1, 61):
         if day == 22:
             try:
-                w.cw.towns["Ironbridge"].resources["coal"] = 100
+                w.cw.towns[TOWN_IRON].resources["coal"] = 100
             except Exception:
                 pass
         w.step()

@@ -11,7 +11,7 @@ Run:  python run_situation.py
 Vault: Situation_Vault/
 Days:  30, seed 20261024
 
-ONE scripted run scenario event, labelled: day-22 Ironbridge coal
+ONE scripted run scenario event, labelled: day-22 the iron town coal
 seam thinning (300 -> 100), as in previous runs.  In a 30-day run
 this falls on day 22, so its effect is reported in the last 8 days
 only; it is NOT moved earlier to force an effect.  No other event,
@@ -19,13 +19,16 @@ incident, outbreak, opening, or outcome is scripted for a specific
 entity.  No god-mode interventions are re-applied.
 
 NO real LLM call, no voting, no god-mode interventions in this run,
-no rollback / branch-restore, no second country (Valdris only).
+no rollback / branch-restore, no second country (the first entry only).
 No real person, family, or company name is used as if it were
 simulated; persons are aggregate counts by town / type, with
 families only where the families layer already names them.
 """
 
 from __future__ import annotations
+from vespera.neutral_gen import (
+    TOWN_IRON,
+)
 
 import json
 import re
@@ -298,12 +301,12 @@ def run(vault: Path | None = None) -> dict:
     for day in range(1, DAYS + 1):
         if day == 22:
             try:
-                world.cw.towns["Ironbridge"].resources["coal"] = 100
+                world.cw.towns[TOWN_IRON].resources["coal"] = 100
             except Exception as exc:
                 world.events.append(f"Day {day}: labelled coal event skipped: {exc}")
             world.events.append(
                 "Day 22: SCRIPTED RUN SCENARIO (labelled, not an LLM "
-                "decision): Ironbridge coal potential 300 -> 100/day. "
+                "decision): the iron town coal potential 300 -> 100/day. "
                 "No closure is scripted; closures follow from the "
                 "starvation rule.")
         world.step()
@@ -388,8 +391,8 @@ def run(vault: Path | None = None) -> dict:
     }
 
     situation = [
-        "# Situation report — Valdris, 30 days\n\n",
-        "Seed 20261024, single country Valdris only.  This is a narrative "
+        "# Situation report — the first entry, 30 days\n\n",
+        "Seed 20261024, single country the first entry only.  This is a narrative "
         "of what actually happened in 30 days, with every number cited "
         "from the run snapshots in Reports/Days/ — nothing here is "
         "invented, and a day with no recorded event says so plainly.\n\n",
@@ -530,7 +533,7 @@ def run(vault: Path | None = None) -> dict:
                  f"{last.get('media', {}).get('companies_operating', 0)} media companies, "
                  f"spread events {last.get('media', {}).get('spread_events', 0)}, "
                  f"spread grievance {last.get('media', {}).get('spread_grievance', 0.0):.3f}",
-                 "media forms in Ironbridge first in 75-day runs; in 30 days see "
+                 "media forms in the iron town first in 75-day runs; in 30 days see "
                  "the first-media day in the headline."),
         _section("Security, emergency, health, and education",
                  f"emergency stations operating "
@@ -679,10 +682,10 @@ def run(vault: Path | None = None) -> dict:
                  "the backbone were re-run with the new income."),
         "## Town by town\n\n",
         "The three original towns close below their starting populations "
-        "(Ironbridge 12,000, Lakeside 9,000, Harrowfield 6,000) because "
+        "(the iron town 12,000, the grain town 9,000, the timber town 6,000) because "
         f"{last.get('expansion', {}).get('migrants', 0.0):,.1f} people migrated "
-        "to Southport County New Town 1 (plus births and deaths in each "
-        "town, listed below); Northfield County New Town 2 has no "
+        "to the grain county New Town 1 (plus births and deaths in each "
+        "town, listed below); the iron county New Town 2 has no "
         "population in 30 days because it does not form until day 36–38 "
         "in 75-day runs.\n\n",
         "".join(town_lines) + "\n",
@@ -703,7 +706,7 @@ def run(vault: Path | None = None) -> dict:
     # Day-22 coal event: report its window effect honestly.
     coal_note = (
         "## The day-22 coal event\n\n"
-        "On day 22 the labelled run scenario thinned Ironbridge coal "
+        "On day 22 the labelled run scenario thinned the iron town coal "
         "potential from 300 to 100 per day.  In the last 8 days "
         f"(days 22–30) operations moved from {snapshots[21]['operations']} "
         f"to {last['operations']} and capital from "
@@ -735,8 +738,8 @@ def run(vault: Path | None = None) -> dict:
         "regression.\n",
         "- Systems ABSENT or QUIET in 30 days, and why (each proved in the "
         "75-day runs or in tests, never filled with a 75-day number):\n",
-        "  - Northfield County New Town 2 does not form: it forms on "
-        "day 36–38 in 75-day runs, outside a 30-day window.  Only Southport "
+        "  - the iron county New Town 2 does not form: it forms on "
+        "day 36–38 in 75-day runs, outside a 30-day window.  Only the grain county "
         f"County New Town 1 operates here (settlements operating "
         f"{last.get('expansion', {}).get('settlements_operating', 0)}, migrants "
         f"{last.get('expansion', {}).get('migrants', 0.0):,.1f}).\n",
@@ -746,7 +749,7 @@ def run(vault: Path | None = None) -> dict:
         "  - Unemployment claims are 0: first claim is day 56 in 75-day "
         "runs; the unemployment fund grows on contributions alone here.\n",
         "  - Government borrowing is 0: first borrowing is day 44 in "
-        "75-day runs (Lakeside Town Council).\n",
+        "75-day runs (the grain town Town Council).\n",
         "  - Corporate dissolutions are 0, bank failures/resolutions are 0, "
         "religion splits are 0 (first split around day 45), patent "
         "expiries are 0 (360-day term), and ecosystem collapses are 0 — "
@@ -755,8 +758,8 @@ def run(vault: Path | None = None) -> dict:
         "blocks of the 360-day year, so Summer, Autumn, and Winter are "
         "tests-only for any run under 90 days.\n",
         "  - Online media do not occur here, and broadcast media beyond "
-        "Ironbridge do not occur here: broadcast does operate in "
-        "Ironbridge in 30 days (first operating day 22 in the daily "
+        "the iron town do not occur here: broadcast does operate in "
+        "the iron town in 30 days (first operating day 22 in the daily "
         "files), but broadband unlocks around day 76 in 75-day runs, so "
         "no online outlet can form in 30 days.\n\n",
         "## Honest caveats\n\n",
@@ -828,9 +831,9 @@ def run(vault: Path | None = None) -> dict:
         json.dumps({"day_30": last, "daily": snapshots}, indent=1, default=str))
     (vault / "Reports" / "Run_Summary.md").write_text(
         "# Run Summary — 30-day situation report\n\n"
-        f"- Run: {DAYS} days, seed {SEED}, towns Ironbridge 12,000 / Lakeside "
-        "9,000 / Harrowfield 6,000, single country Valdris only.\n"
-        "- One labelled run-scenario event only: day-22 Ironbridge coal seam "
+        f"- Run: {DAYS} days, seed {SEED}, towns the iron town 12,000 / the grain town "
+        "9,000 / the timber town 6,000, single country the first entry only.\n"
+        "- One labelled run-scenario event only: day-22 the iron town coal seam "
         "thinning 300 -> 100.  No god-mode interventions were re-applied.\n"
         "- No other event, incident, outbreak, opening, or outcome was "
         "scripted for a specific entity.\n\n"
@@ -861,7 +864,7 @@ def run(vault: Path | None = None) -> dict:
         "first claim is day 56 in 75-day runs)\n"
         f"- Settlements operating "
         f"{last.get('expansion', {}).get('settlements_operating', 0)} "
-        "(Northfield does not form in 30 days: it forms day 36–38 in "
+        "(the iron county does not form in 30 days: it forms day 36–38 in "
         "75-day runs)\n"
         f"- Government debt issued "
         f"${integ.get('money_debt_in', 0.0):,.2f} (0 in 30 days: first "

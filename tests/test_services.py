@@ -5,6 +5,11 @@ no god-mode notes, no second country, no rollback.  Service
 names are generated from service + town + cause, never from a
 preset list of business names.  Services have no inventory.
 """
+from vespera.neutral_gen import (
+    TOWN_GRAIN,
+    TOWN_IRON,
+    TOWN_TIMBER,
+)
 
 from vespera.services import (
     SERVICE_NEEDS, ServiceBusiness, ServicesWorld, generated_service_name,
@@ -16,7 +21,7 @@ def _world():
     return ServicesWorld(seed=20261024)
 
 
-def _operating_business(world, town="Ironbridge", need_key="meals_out",
+def _operating_business(world, town=TOWN_IRON, need_key="meals_out",
                         staff=10.0, quality=0.85):
     need = SERVICE_NEEDS[need_key]
     biz = ServiceBusiness(
@@ -50,22 +55,22 @@ def test_service_has_no_inventory_and_unmet_does_not_accumulate():
 def test_formation_only_on_unmet_demand():
     w = _world()
     # Unmet at or below threshold never forms.
-    assert w._maybe_form("Ironbridge", "meals_out", 0.0) is None
-    assert w._maybe_form("Ironbridge", "meals_out", 25.0) is None
+    assert w._maybe_form(TOWN_IRON, "meals_out", 0.0) is None
+    assert w._maybe_form(TOWN_IRON, "meals_out", 25.0) is None
     # Formation gate: a town needs >=5 operating enterprises
     # before a service may apply (see vespera/services.py).
-    assert w._maybe_form("Ironbridge", "meals_out", 100.0) is None
+    assert w._maybe_form(TOWN_IRON, "meals_out", 100.0) is None
     from vespera.construction import COperation
     for i in range(5):
         op = COperation(
             entity_id=f"op_test_{i}", name=f"Test Op {i}",
-            town="Ironbridge", output="food", inputs={}, capacity=10.0,
+            town=TOWN_IRON, output="food", inputs={}, capacity=10.0,
             workforce=10.0, labourers=7.0, skilled=3.0, price=6.0,
             margin=2.0, sector="Food", opened_day=1)
         w.cw.operations[op.entity_id] = op
     # Unmet above threshold, with no pending/building business,
     # creates a permit application (not an operating business).
-    biz = w._maybe_form("Ironbridge", "meals_out", 100.0)
+    biz = w._maybe_form(TOWN_IRON, "meals_out", 100.0)
     assert biz is not None
     assert biz.status == "building"
     assert biz.permit_app_id is not None
@@ -105,7 +110,7 @@ def test_price_moves_with_demand_vs_capacity():
 def test_public_service_funding_and_no_user_price():
     w = _world()
     biz = _operating_business(w, need_key="library", staff=10.0)
-    gov = w.gov.governments["town_ironbridge"]
+    gov = w.gov.governments[f"town_{TOWN_IRON.lower()}"]
     spending_before = gov.spending_total
     # Operate services for one day via the world machinery:
     # use the business directly through _operate_services, which
@@ -133,47 +138,47 @@ def test_quality_effect_on_demand_allocation():
 
 def test_labour_competition_reduces_free_pool():
     w = _world()
-    led = w.cw.ledgers["Ironbridge"]
+    led = w.cw.ledgers[TOWN_IRON]
     free_before = led.free_lab + led.free_skilled
-    lab, sk = w._hire_staff("Ironbridge", 10.0, 0.5)
+    lab, sk = w._hire_staff(TOWN_IRON, 10.0, 0.5)
     assert lab + sk > 0
     free_after = led.free_lab + led.free_skilled
     assert free_after < free_before
     # Releasing staff returns them to the pool.
-    w._release_staff("Ironbridge", lab, sk)
+    w._release_staff(TOWN_IRON, lab, sk)
     assert abs((led.free_lab + led.free_skilled) - free_before) < 1e-6
 
 
 def test_goods_input_constraint_for_restaurant():
     w = _world()
-    # With no food enterprises in Ironbridge, a restaurant's
+    # With no food enterprises in the iron town, a restaurant's
     # food supply is zero, so its delivered meals must be zero
     # (goods are not invented), even though it has staff.
-    # Remove food operations in Ironbridge for this test.
+    # Remove food operations in the iron town for this test.
     for eid in list(w.cw.operations.keys()):
         op = w.cw.operations[eid]
-        if op.town == "Ironbridge" and op.output == "food":
+        if op.town == TOWN_IRON and op.output == "food":
             del w.cw.operations[eid]
-    assert w.cw.local_supply("Ironbridge", "food") == 0.0
+    assert w.cw.local_supply(TOWN_IRON, "food") == 0.0
     biz = _operating_business(w, need_key="meals_out", staff=10.0)
     w._operate_services()
     assert biz.delivered_today == 0.0
 
 
 def test_generated_names_differ_by_town_and_are_not_preset():
-    a = generated_service_name("Meals", "Ironbridge", "Meal Shortage")
-    b = generated_service_name("Meals", "Lakeside", "Meal Shortage")
-    c = generated_service_name("Library", "Ironbridge", "Reading Shortage")
+    a = generated_service_name("Meals", TOWN_IRON, "Meal Shortage")
+    b = generated_service_name("Meals", TOWN_GRAIN, "Meal Shortage")
+    c = generated_service_name("Library", TOWN_IRON, "Reading Shortage")
     assert a != b and a != c
-    assert "Ironbridge" in a and "Lakeside" in b
-    d = generated_service_name("Meals", "Harrowfield", "Meal Shortage")
+    assert TOWN_IRON in a and TOWN_GRAIN in b
+    d = generated_service_name("Meals", TOWN_TIMBER, "Meal Shortage")
     assert d not in (a, b, c)
 
 
 def test_closure_releases_staff():
     w = _world()
     biz = _operating_business(w, staff=10.0)
-    led = w.cw.ledgers["Ironbridge"]
+    led = w.cw.ledgers[TOWN_IRON]
     # Simulate the closure path: staff were hired in the test
     # setup by hand, so account for them in the ledger first.
     led.employed_lab += biz.staff_lab

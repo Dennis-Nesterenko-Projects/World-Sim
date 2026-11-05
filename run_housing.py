@@ -9,7 +9,7 @@ Backbone: HousingWorld (FamiliesWorld: unified + governments
 utilities + generalised waste hauling + communication/tech
 from 1995 + all three budgets + families/dynasties + housing).
 
-ONE scripted run scenario event, labelled: day-22 Ironbridge
+ONE scripted run scenario event, labelled: day-22 the iron town
 coal seam thinning (300 -> 100), as in previous runs.  No
 housing build, rent change, mortgage, default, foreclosure,
 sale, or family move is scripted for a specific entity.
@@ -19,10 +19,15 @@ Vault: Housing_Vault/
 Days:  75, seed 20261024
 
 NO real LLM call, no voting, no god-mode force/spawn notes,
-no rollback, no second country (Valdris only), no ageing.
+no rollback, no second country (the first entry only), no ageing.
 """
 
 from __future__ import annotations
+from vespera.neutral_gen import (
+    TOWN_GRAIN,
+    TOWN_IRON,
+    TOWN_TIMBER,
+)
 
 from pathlib import Path
 
@@ -64,16 +69,16 @@ def run() -> None:
     print("Day | Ops | Stock | Vacancy | Rent I/L/H | Mortgages | Foreclosures")
     for day in range(1, DAYS + 1):
         if day == 22:
-            world.cw.towns["Ironbridge"].resources["coal"] = 100
+            world.cw.towns[TOWN_IRON].resources["coal"] = 100
             # The unified world's construction world is the same
             # object (fam.base.cw); use its event list via uw.
             uw = fam.comp.base.uw
             uw.events.append(UnifiedEvent(
-                day, "resource_event", "Ironbridge coal seam thinning",
+                day, "resource_event", "the iron town coal seam thinning",
                 "SCRIPTED RUN SCENARIO (labelled, not an LLM decision): "
-                "Ironbridge coal potential 300 -> 100/day. No closure "
+                "the iron town coal potential 300 -> 100/day. No closure "
                 "is scripted; closures follow from the starvation rule.",
-                "Ironbridge"))
+                TOWN_IRON))
         world.step()
         for proj in world.projects:
             if proj.entity_id not in seen_projects:
@@ -155,9 +160,9 @@ def run() -> None:
             print(f"{day} | {snap['ops']} | "
                   f"{sum(snap['stock'].values()):,.0f} | "
                   f"{sum(snap['vacant'].values()):,.0f} | "
-                  f"{snap['rent']['Ironbridge']:.2f}/"
-                  f"{snap['rent']['Lakeside']:.2f}/"
-                  f"{snap['rent']['Harrowfield']:.2f} | "
+                  f"{snap['rent'][TOWN_IRON]:.2f}/"
+                  f"{snap['rent'][TOWN_GRAIN]:.2f}/"
+                  f"{snap['rent'][TOWN_TIMBER]:.2f} | "
                   f"{snap['mortgages']} | {snap['foreclosures']}")
 
     passed, checks, gaps = world.validate()
@@ -269,12 +274,12 @@ def run() -> None:
     ops = len(cw.operations)
     (VAULT / "Reports" / "Run_Summary.md").write_text(
         "# Run Summary — Housing Market\n\n"
-        f"- Run: {DAYS} days, seed {SEED}, towns Ironbridge 12,000 / Lakeside 9,000 / Harrowfield 6,000, single country Valdris only.\n"
-        f"- One labelled run-scenario event only: day-22 Ironbridge coal seam thinning 300 -> 100.\n"
+        f"- Run: {DAYS} days, seed {SEED}, towns the iron town 12,000 / the grain town 9,000 / the timber town 6,000, single country the first entry only.\n"
+        f"- One labelled run-scenario event only: day-22 the iron town coal seam thinning 300 -> 100.\n"
         f"- No housing build, rent change, mortgage, default, foreclosure, sale, or family move was scripted for a specific entity.\n\n"
         "## Housing proof\n\n"
         f"- Housing stock at end: { {t: round(world.stocks[t].total) for t in TOWNS} } units "
-        f"(start Ironbridge 3,150 / Lakeside 2,363 / Harrowfield 1,575).\n"
+        f"(start the iron town 3,150 / the grain town 2,363 / the timber town 1,575).\n"
         f"- Vacancy at end: { {t: round(world.stocks[t].vacant) for t in TOWNS} } units "
         f"({ {t: round(world.stocks[t].vacancy_rate, 4) for t in TOWNS} }).\n"
         f"- Rent at end: { {t: round(world.stocks[t].rent, 2) for t in TOWNS} } per unit per day (start $2.50 everywhere).\n"
@@ -304,7 +309,7 @@ def run() -> None:
         "- Build labour is part of the project cost, not a separate staff ledger (documented simplification, as with bank premises).\n"
         "- Build materials are priced into project cost and recorded in a housing ledger, NOT drawn from the shared enterprise materials stock — bisecting the first housing run showed even a 1-unit shared-stock draw flipped operations 22 -> 14 at day 45, because the shared stock is a knife-edge bottleneck; see vespera/housing.py.\n"
         "- Operations are HIGHER than the families run (159 vs 93, graduates 220 vs 160, capital $16,583 vs $1,958, academia stage 4 in both) — a trajectory difference, not a claimed improvement: previous runs have swung 29-157 operations between layers, and this run's late surge follows tools production unlocking after the bank chartered. It is reported, not smoothed over.\n"
-        "- Mortgages occur only in Ironbridge in the run, because it is the only town with an operating bank (chartered day 56); Lakeside/Harrowfield families could not borrow in the run, and that zero is reported, not filled in.\n"
+        "- Mortgages occur only in the iron town in the run, because it is the only town with an operating bank (chartered day 56); the grain town/the timber town families could not borrow in the run, and that zero is reported, not filled in.\n"
         "- Foreclosures (0 in run) and distress sales (0 in run) are proved in tests only; mortgage repayment is also unproved in the run (all 8 mortgages are still active at day 75, term 60 days, none yet matured).\n"
         "- No ageing: succession and inheritance follow the families layer (headship term / company closure / court role removal), not age cohorts.\n"
         f"- Validation: {'passed' if passed else 'FAILED'}; gaps: {gaps}\n"

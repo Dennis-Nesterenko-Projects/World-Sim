@@ -10,6 +10,11 @@ base step reads daily for its wage bill -- so a wrapper-set wage
 takes effect in the NEXT day's bill (one-day lag, stated in the
 module header), not the same day's.
 """
+from vespera.neutral_gen import (
+    TOWN_GRAIN,
+    TOWN_IRON,
+    TOWN_TIMBER,
+)
 
 from types import SimpleNamespace
 
@@ -115,7 +120,7 @@ def test_backbone_economy_publishes_wage_after_step():
     assert econ.wage_history[0]["next"]["skilled"] < BASE_BAND_WAGE["skilled"]
     # Blended wages are published per backbone town.
     blended = econ.cw.wage_blended_by_town
-    assert set(blended) == {"Ironbridge", "Lakeside", "Harrowfield"}
+    assert set(blended) == {TOWN_IRON, TOWN_GRAIN, TOWN_TIMBER}
 
 
 def test_backbone_wages_within_floor_cap_and_daily_move_cap_15_days():

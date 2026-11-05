@@ -12,18 +12,18 @@ Run:  python run_registry.py [--days N] [--vault DIR]
               (writes Gate_Diff.md comparing this run to the
               pre-refactor baseline; the gate is ZERO diff except
               the registry_metadata allowlist)
-       python run_registry.py --aldenmark [--days 75]
+       python run_registry.py --second-entry [--days 75]
               [--vault Registry_Vault_Smoke]
-              (phase-2 smoke run: Valdris + Aldenmark, ZERO
+              (phase-2 smoke run: the first entry + the second entry, ZERO
               scenario events, writes Smoke_Acceptance.md; the
               gate path above never enables this flag)
 
 Vault: Registry_Vault/ (default)
 Days: 75 (default), seed 20261024, mode population_growth, capital
-       Ironbridge.
+       the iron town.
 Chain: TransportLegWorld wrapping MarketWorld over BailPrisonWorld.
 
-ONE labelled run-scenario event only: day-22 Ironbridge coal seam
+ONE labelled run-scenario event only: day-22 the iron town coal seam
 thinning 300 -> 100, as in the transport baseline, so this run is
 comparable to the step-9 baseline (ops 148 / capital $34,585.93 /
 demographics 27,018.79 / settlements 1/964.0 / bail 44/15 /
@@ -31,17 +31,20 @@ prison 4 = 4).
 
 No god-mode interventions. No LLM calls. No voting. No rollback.
 Tariff_schedule is never read. No second country unless the
-phase-2 --aldenmark flag is passed (added in phase 2; the gate
+phase-2 --second-entry flag is passed (added in phase 2; the gate
 run below never enables it).
 """
 
 from __future__ import annotations
+from vespera.neutral_gen import (
+    TOWN_IRON,
+)
 
 import argparse
 import json
 from pathlib import Path
 
-from vespera.aldenmark_gen import generate_aldenmark_entry
+from vespera.country_registry import generate_second_entry
 from vespera.country_registry import get_registry
 from vespera.transport_leg import TransportLegWorld
 
@@ -142,7 +145,7 @@ def _smoke_figures(world):
             "shipments": 0,
         }
     # companies (registry holds every company incl. landlords).
-    # Town "" = pre-existing region-level companies (Meridian
+    # Town "" = pre-existing region-level companies (the region
     # *) with no town by design — reported as region, never
     # as a country and never as unclaimed. Settlement-town
     # companies count toward the settlement's origins' country.
@@ -264,7 +267,7 @@ def _walk_diff(a, b, path=""):
 
 
 def run(days: int, vault: Path, resume_from=None, baseline_json=None,
-        aldenmark: bool = False) -> None:
+        second_entry: bool = False) -> None:
     vault.mkdir(exist_ok=True)
     (vault / "Reports").mkdir(exist_ok=True)
     (vault / "checkpoints").mkdir(exist_ok=True)
@@ -278,13 +281,13 @@ def run(days: int, vault: Path, resume_from=None, baseline_json=None,
         pkl = resolve_resume_path(resume_from)
         world, _harness, meta = load_checkpoint(pkl)
         verify_config(meta, seed=SEED, expansion_mode="population_growth",
-                      capital_town="Ironbridge")
+                      capital_town=TOWN_IRON)
         start_day = world.day
         print(f"resumed from day {start_day} ({pkl})")
     else:
-        if aldenmark:
+        if second_entry:
             world = TransportLegWorld(
-                seed=SEED, countries=[generate_aldenmark_entry(SEED)])
+                seed=SEED, countries=[generate_second_entry(SEED)])
         else:
             world = TransportLegWorld(seed=SEED)
         start_day = 0
@@ -292,10 +295,10 @@ def run(days: int, vault: Path, resume_from=None, baseline_json=None,
     ckpt_info = None
     for day in range(start_day + 1, days + 1):
         # Smoke run: ZERO scenario events. Gate run: day-22
-        # Ironbridge coal event only.
-        if day == 22 and not aldenmark:
+        # the iron town coal event only.
+        if day == 22 and not second_entry:
             try:
-                world.cw.towns["Ironbridge"].resources["coal"] = 100
+                world.cw.towns[TOWN_IRON].resources["coal"] = 100
             except Exception:
                 pass
         world.step()
@@ -308,13 +311,13 @@ def run(days: int, vault: Path, resume_from=None, baseline_json=None,
     with open(vault / "figures.json", "w") as fh:
         json.dump(figures, fh, indent=1, default=str)
 
-    if aldenmark:
+    if second_entry:
         smoke = _smoke_figures(world)
         with open(vault / "smoke.json", "w") as fh:
             json.dump(smoke, fh, indent=1, default=str)
         with open(vault / "Reports" / "Smoke_Acceptance.md", "w") as fh:
             fh.write("# Country-registry smoke acceptance (phase 2)\n\n")
-            fh.write(f"{days} days, seed {SEED}, Valdris + Aldenmark, "
+            fh.write(f"{days} days, seed {SEED}, the first entry + the second entry, "
                      "ZERO scenario events. Trade volume, tariffs, FX, "
                      "and migration are explicitly NOT smoke criteria.\n\n")
             fh.write(f"- Joint validate passed: "
@@ -341,10 +344,10 @@ def run(days: int, vault: Path, resume_from=None, baseline_json=None,
                      "are pre-existing single global pools, NOT in the "
                      "brief's per-country list (treasuries, central bank, "
                      "exchange, labour, markets, queues, cohorts, tax "
-                     "rates, tariff slot). In two-country mode Aldenmark "
-                     "sites consume Valdris-produced materials and global "
-                     "capital with no trade mechanism, and Valdris "
-                     "completions fall (27 vs 148 Valdris-only). "
+                     "rates, tariff slot). In two-country mode the second entry "
+                     "sites consume the first entry-produced materials and global "
+                     "capital with no trade mechanism, and the first entry "
+                     "completions fall (27 vs 148 first-entry-only). "
                      "Per-country construction pools are queued work for "
                      "the next build (seed-split rule needed — not "
                      "invented here). All brief-listed channels show zero "
@@ -375,7 +378,7 @@ def run(days: int, vault: Path, resume_from=None, baseline_json=None,
             baseline = json.load(fh)
         diffs = _walk_diff(baseline, figures)
         with open(vault / "Reports" / "Gate_Diff.md", "w") as fh:
-            fh.write("# Registry gate diff (Valdris-only, 75 days)\n\n")
+            fh.write("# Registry gate diff (first-entry-only, 75 days)\n\n")
             fh.write("Gate: ZERO diff vs the pre-refactor baseline except "
                      "the registry_metadata allowlist.\n\n")
             if not diffs:
@@ -388,7 +391,7 @@ def run(days: int, vault: Path, resume_from=None, baseline_json=None,
         fh.write(
             "# Country-registry run summary (D8 step 10)\n\n"
             f"Standard evidence run: {days} days, seed {SEED}, day-22 "
-            "Ironbridge coal event only. Chain: TransportLegWorld over "
+            "the iron town coal event only. Chain: TransportLegWorld over "
             "MarketWorld over BailPrisonWorld.\n\n"
             "## Headline figures\n\n"
             f"- Operations: {figures['ops']}\n"
@@ -417,13 +420,13 @@ def main() -> None:
     ap.add_argument("--vault", default="Registry_Vault")
     ap.add_argument("--resume-from", default=None)
     ap.add_argument("--baseline-json", default=None)
-    ap.add_argument("--aldenmark", action="store_true")
+    ap.add_argument("--second-entry", action="store_true")
     args = ap.parse_args()
     vault = args.vault
-    if args.aldenmark and vault == "Registry_Vault":
+    if args.second_entry and vault == "Registry_Vault":
         vault = "Registry_Vault_Smoke"
     run(args.days, ROOT / vault, args.resume_from, args.baseline_json,
-        aldenmark=args.aldenmark)
+        second_entry=args.second_entry)
 
 
 if __name__ == "__main__":

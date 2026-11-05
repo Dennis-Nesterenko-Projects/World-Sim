@@ -7,6 +7,11 @@ here.  No case, deployment, or oversight outcome in tests is
 presented as an organic run formation: forced and organic
 counts are checked separately in the run vault.
 """
+from vespera.neutral_gen import (
+    COUNTRY_NAME,
+    TOWN_GRAIN,
+    TOWN_IRON,
+)
 
 import pytest
 
@@ -16,7 +21,7 @@ from vespera.security_forces import (
 )
 
 
-def _force(kind="police", town="Ironbridge", target=40.0):
+def _force(kind="police", town=TOWN_IRON, target=40.0):
     return Force(
         force_id="force_test", kind=kind, town=town, target_staff=target,
         loyalty=0.90, cash=2000.0, seed=2000.0,
@@ -37,11 +42,11 @@ def _force(kind="police", town="Ironbridge", target=40.0):
 
 
 def test_md5_offset_deterministic_and_travel_days():
-    assert md5_offset("ironbridge") == md5_offset("ironbridge")
-    assert 0.0 <= md5_offset("ironbridge") <= 1.0
-    # Transport system: Ironbridge-Lakeside 120 km at truck 55 km/day.
-    assert travel_days_between("Ironbridge", "Lakeside") == 3
-    assert travel_days_between("Ironbridge", "Ironbridge") == 1
+    assert md5_offset(TOWN_IRON.lower()) == md5_offset(TOWN_IRON.lower())
+    assert 0.0 <= md5_offset(TOWN_IRON.lower()) <= 1.0
+    # Transport system: the iron town-the grain town 120 km at truck 55 km/day.
+    assert travel_days_between(TOWN_IRON, TOWN_GRAIN) == 3
+    assert travel_days_between(TOWN_IRON, TOWN_IRON) == 1
     # Unknown pair falls back to the documented 2-day depot leg.
     assert travel_days_between("Nowhere", "Elsewhere") == 2
 
@@ -80,7 +85,7 @@ def test_base_overcapacity_and_no_base_constrain_effectiveness():
     force.trained = 40.0
     force.shortage_factor_today = 1.0
     full = force.effectiveness()
-    over = Base(base_id="b1", force_id=force.force_id, town="Ironbridge",
+    over = Base(base_id="b1", force_id=force.force_id, town=TOWN_IRON,
                 capacity=20.0, status="operating")
     assert force.effectiveness(over) < full
     force.has_base = False
@@ -101,7 +106,7 @@ def test_supply_shortage_reduces_effectiveness():
 
 def test_training_pipeline_graduates_after_five_days():
     world = SecurityForcesWorld(seed=20261024)
-    force = _form_via_world(world, "Ironbridge")
+    force = _form_via_world(world, TOWN_IRON)
     force.status = "operating"
     force.trainees.append(__import__(
         "vespera.security_forces", fromlist=["TraineeCohort"]).TraineeCohort(
@@ -122,8 +127,8 @@ def _form_via_world(world, town):
 
 def test_shipment_deducts_at_origin_and_delivers():
     world = SecurityForcesWorld(seed=20261024)
-    origin = _form_via_world(world, "Ironbridge")
-    dest = _form_via_world(world, "Lakeside")
+    origin = _form_via_world(world, TOWN_IRON)
+    dest = _form_via_world(world, TOWN_GRAIN)
     origin.stocks["food"] = 100.0
     ship = world._dispatch_shipment(origin, dest, "food", 20.0)
     assert ship is not None
@@ -139,11 +144,11 @@ def test_shipment_deducts_at_origin_and_delivers():
 
 def test_case_pipeline_progresses_to_court_or_prison():
     world = SecurityForcesWorld(seed=20261024)
-    force = _form_via_world(world, "Ironbridge")
+    force = _form_via_world(world, TOWN_IRON)
     force.status = "operating"
     force.trained = 40.0
     from vespera.security_forces import SecurityCase
-    case = SecurityCase(case_id="case_0001", town="Ironbridge",
+    case = SecurityCase(case_id="case_0001", town=TOWN_IRON,
                         kind="petty_crime", source="patrol", filed_day=1,
                         stage_day=1)
     world.cases[case.case_id] = case
@@ -162,10 +167,10 @@ def test_case_pipeline_progresses_to_court_or_prison():
 
 def test_prison_population_capacity_and_release():
     world = SecurityForcesWorld(seed=20261024)
-    force = _form_via_world(world, "Ironbridge")
+    force = _form_via_world(world, TOWN_IRON)
     force.status = "operating"
     from vespera.security_forces import SecurityCase
-    case = SecurityCase(case_id="case_0001", town="Ironbridge",
+    case = SecurityCase(case_id="case_0001", town=TOWN_IRON,
                         kind="petty_crime", source="patrol", filed_day=1,
                         stage="prison", stage_day=1, sentence_days=5,
                         release_day=6, outcome="convicted")
@@ -181,7 +186,7 @@ def test_prison_population_capacity_and_release():
 
 def test_military_readiness_scales_effectiveness():
     world = SecurityForcesWorld(seed=20261024)
-    force = world._form_force("military", "Valdris")
+    force = world._form_force("military", COUNTRY_NAME)
     force.status = "operating"
     force.trained = 100.0
     force.shortage_factor_today = 1.0
@@ -193,17 +198,17 @@ def test_military_readiness_scales_effectiveness():
 
 def test_oversight_bribe_sanction_dismisses_case():
     world = SecurityForcesWorld(seed=20261024)
-    force = _form_via_world(world, "Ironbridge")
+    force = _form_via_world(world, TOWN_IRON)
     force.status = "operating"
     force.trained = 20.0
     from vespera.security_forces import SecurityCase, OversightCase
-    case = SecurityCase(case_id="case_0001", town="Ironbridge",
+    case = SecurityCase(case_id="case_0001", town=TOWN_IRON,
                         kind="petty_crime", source="patrol", filed_day=1,
                         stage="prison", stage_day=1, sentence_days=10,
                         release_day=11, outcome="convicted")
     world.cases[case.case_id] = case
     oversight = OversightCase(oversight_id="oversight_0001",
-                              force_id=force.force_id, town="Ironbridge",
+                              force_id=force.force_id, town=TOWN_IRON,
                               kind="bribe_influence", filed_day=1,
                               investigation_remaining=1, payment=100.0)
     world.oversight_cases.append(oversight)
@@ -229,7 +234,7 @@ def test_oversight_bribe_sanction_dismisses_case():
 
 def test_force_distress_and_closure_in_tests_only():
     world = SecurityForcesWorld(seed=20261024)
-    force = _form_via_world(world, "Ironbridge")
+    force = _form_via_world(world, TOWN_IRON)
     force.status = "operating"
     force.cash = -1500.0
     force.distress_days = 10

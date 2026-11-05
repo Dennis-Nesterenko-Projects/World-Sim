@@ -8,6 +8,11 @@ pressure mode is preserved exactly.  A candidate that
 reaches building completion with no migrants available is
 held, not opened empty, and re-checked daily.
 """
+from vespera.neutral_gen import (
+    COUNTY_IRON_ID,
+    TOWN_IRON,
+    COUNTY_IRON_NAME,
+)
 
 from vespera.expansion import (
     BUILDING_DAYS,
@@ -33,15 +38,15 @@ def _growth_world() -> ExpansionWorld:
 def _operating(name: str, population: float) -> Settlement:
     return Settlement(
         settlement_id="settlement_0001", name=name,
-        county_id="county_northfield", county_name="Northfield County",
-        origins=tuple(TOWNS), dominant_origin="Ironbridge",
+        county_id=COUNTY_IRON_ID, county_name=COUNTY_IRON_NAME,
+        origins=tuple(TOWNS), dominant_origin=TOWN_IRON,
         status="operating", trigger="population_growth",
         formed_day=1, population=population)
 
 
 def test_brake_blocks_below_threshold_and_allows_at_threshold():
     w = _growth_world()
-    w.settlements.append(_operating("Northfield County New Town 1", 500.0))
+    w.settlements.append(_operating(f"{COUNTY_IRON_NAME} New Town 1", 500.0))
     w.step()
     assert w._candidate is None
     assert w._growth_brake_blocked_days >= 1
@@ -54,7 +59,7 @@ def test_brake_blocks_below_threshold_and_allows_at_threshold():
 
 def test_zero_migrant_candidate_held_then_opens():
     w = _growth_world()
-    w._start_candidate("Ironbridge", list(TOWNS), "population_growth")
+    w._start_candidate(TOWN_IRON, list(TOWNS), "population_growth")
     cand = w._candidate
     assert cand is not None
     cand.status = "building"
@@ -77,9 +82,9 @@ def test_zero_migrant_candidate_held_then_opens():
 
 def test_pressure_mode_bypasses_brake():
     w = ExpansionWorld(seed=20261024)  # pressure mode, the default
-    w.settlements.append(_operating("Northfield County New Town 1", 100.0))
-    w._pressured_towns = lambda: ["Ironbridge"]  # type: ignore[method-assign]
-    w._pressure_days["Ironbridge"] = PRESSURE_DAYS
+    w.settlements.append(_operating(f"{COUNTY_IRON_NAME} New Town 1", 100.0))
+    w._pressured_towns = lambda: [TOWN_IRON]  # type: ignore[method-assign]
+    w._pressure_days[TOWN_IRON] = PRESSURE_DAYS
     w.step()
     assert w._candidate is not None
     assert w._candidate.trigger == "pressure"

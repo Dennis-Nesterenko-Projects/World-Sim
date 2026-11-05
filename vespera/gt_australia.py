@@ -16,12 +16,12 @@ The BailPrisonWorld chain is seed-fixed to three towns at 12,000 /
 roles onto those engine slots; the slot names are the fixed chain's
 town names, NOT Australian places, and the vault says so:
 
-  capital (12,000)      -> Ironbridge slot (government seat)
-  coastal (9,000)       -> Lakeside slot   (coastal flag set)
-  agricultural (6,000)  -> Harrowfield slot
+  capital (12,000)      -> the iron town slot (government seat)
+  coastal (9,000)       -> the grain town slot   (coastal flag set)
+  agricultural (6,000)  -> the timber town slot
 
 Capital: the capital slot, so MigrationSettlementWorld's default
-capital_town ("Ironbridge") and population_growth mode are already
+capital_town (the iron town's name) and population_growth mode are already
 the pilot configuration. No labelled scenario events, no god-mode,
 no LLM calls.
 
@@ -103,6 +103,11 @@ wage-differential claim is made.
 """
 
 from __future__ import annotations
+from vespera.neutral_gen import (
+    TOWN_GRAIN,
+    TOWN_IRON,
+    TOWN_TIMBER,
+)
 
 import math
 from typing import Dict, List, Optional, Tuple
@@ -124,12 +129,12 @@ from vespera.ground_truth_pilot import (
 # ---------------------------------------------------------------------------
 
 ROLE_TOWNS: Dict[str, str] = {
-    "capital": "Ironbridge",
-    "coastal": "Lakeside",
-    "agricultural": "Harrowfield",
+    "capital": TOWN_IRON,
+    "coastal": TOWN_GRAIN,
+    "agricultural": TOWN_TIMBER,
 }
 TOWN_ROLES: Dict[str, str] = {slot: role for role, slot in ROLE_TOWNS.items()}
-SLOT_TOWNS: Tuple[str, ...] = ("Ironbridge", "Lakeside", "Harrowfield")
+SLOT_TOWNS: Tuple[str, ...] = (TOWN_IRON, TOWN_GRAIN, TOWN_TIMBER)
 
 AU_CALIB_REFS: Tuple[str, ...] = (
     "CALIB:AU-cohort-mix",

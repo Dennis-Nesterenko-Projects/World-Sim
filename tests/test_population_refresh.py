@@ -15,6 +15,11 @@ No existing test file is modified by this build; all tests here are
 new. The refresh runs only under a DemographicsWorld step (the only
 layer that owns cohorts); expansion-only worlds are unchanged.
 """
+from vespera.neutral_gen import (
+    TOWN_GRAIN,
+    TOWN_IRON,
+    TOWN_TIMBER,
+)
 
 import ast
 import json
@@ -41,8 +46,8 @@ from vespera.world_state import town_population
 WORKTREE = Path(__file__).resolve().parents[1]
 VESPERA_DIR = WORKTREE / "vespera"
 SEED = 20261024
-TOWNS = ["Ironbridge", "Lakeside", "Harrowfield"]
-SEED_POPS = {"Ironbridge": 12000.0, "Lakeside": 9000.0, "Harrowfield": 6000.0}
+TOWNS = [TOWN_IRON, TOWN_GRAIN, TOWN_TIMBER]
+SEED_POPS = {TOWN_IRON: 12000.0, TOWN_GRAIN: 9000.0, TOWN_TIMBER: 6000.0}
 
 
 def make_world(refresh=True):
@@ -144,7 +149,7 @@ def test_r7_refresh_neutrality():
         (s.name, s.population, s.status) for s in on.exp.settlements
     ] == [(s.name, s.population, s.status) for s in off.exp.settlements]
     # And the refresh actually ran in the ON world.
-    assert pops_of(on)["Ironbridge"] != pytest.approx(SEED_POPS["Ironbridge"])
+    assert pops_of(on)[TOWN_IRON] != pytest.approx(SEED_POPS[TOWN_IRON])
     assert pops_of(off) == SEED_POPS
 
 
@@ -188,7 +193,7 @@ def test_r3_same_day_visibility():
     day0 = pops_of(world)
     world.run(20)
     day20 = pops_of(world)
-    assert day20["Ironbridge"] != pytest.approx(day0["Ironbridge"])
+    assert day20[TOWN_IRON] != pytest.approx(day0[TOWN_IRON])
     for town in towns_of(world):
         # final_demand reads the shared Town objects live.
         assert shared.final_demand(town, "food") == pytest.approx(
@@ -296,7 +301,7 @@ def test_mapping_table_complete_and_rateless():
     reg = default_registry()
     needed = set()
     for entry in reg.entries.values():
-        needed.update(entry.town_resources["Ironbridge"].keys())
+        needed.update(entry.town_resources[TOWN_IRON].keys())
     needed.update(["water", "soil"])
     assert needed <= set(RESOURCE_MAPPING)
     fields = {
@@ -446,9 +451,9 @@ def test_no_writer_no_earth_assumption():
         "EarthGrid",
         "cell_for_town",
         "attach_town",
-        "Ironbridge",
-        "Lakeside",
-        "Harrowfield",
+        TOWN_IRON,
+        TOWN_GRAIN,
+        TOWN_TIMBER,
     ):
         assert banned not in text
     # Q-PR-11b: town_energy_supply is a JUSTIFIED EXCLUSION, documented

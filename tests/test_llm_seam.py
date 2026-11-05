@@ -4,6 +4,12 @@ No external model is called anywhere here. MockGateway is a scripted
 stand-in, GarbageGateway is deliberately invalid, and
 ModelAdapterGateway with no config must fail closed.
 """
+from vespera.neutral_gen import (
+    PRIMARY_COUNTRY_ID,
+    TOWN_IRON,
+    COUNTRY_NAME,
+    DIRECTOR_NAME,
+)
 import json
 import unittest
 
@@ -21,8 +27,8 @@ from vespera.core.events import StateMutation
 
 def scope(cash=500000.0):
     return ActorScope(company_cash=cash,
-                      force_budgets={"force_police_ironbridge": 100000.0,
-                                     "force_army_valdris": 500000.0})
+                      force_budgets={f"force_police_{TOWN_IRON.lower()}": 100000.0,
+                                     f"force_army_{PRIMARY_COUNTRY_ID}": 500000.0})
 
 
 def context():
@@ -30,9 +36,9 @@ def context():
         output_today=0.0, quota=55.0,
         assembly_inventory={"housing": 110.0, "spring": 0.0},
         company_cash=499632.0,
-        workforce=[{"group_id": "pop_assembly_labourers",
-                    "name": "Assembly Labourers", "workers": 48, "wage_per_day": 10}],
-        group={"group_id": "emergent_x", "name": "Assembly Labourers",
+        workforce=[{"group_id": "pop_assembly_workforce",
+                    "name": "assembly workforce", "workers": 48, "wage_per_day": 10}],
+        group={"group_id": "emergent_x", "name": "assembly workforce",
                "size": 31, "influence": 0.42, "tags": ["quota_push", "shortage"],
                "grievance": 0.82, "cohesion": 0.80, "resentment": 0.0},
         demand={"items": [{"kind": "lower_quota", "cost": 12320.0}],
@@ -113,14 +119,14 @@ class TestSeamValidation(unittest.TestCase):
 
     def test_deploy_budget_checked(self):
         broke = ActorScope(company_cash=500000.0,
-                           force_budgets={"force_army_valdris": 100.0})
+                           force_budgets={f"force_army_{PRIMARY_COUNTRY_ID}": 100.0})
         r = resp("deploy_military",
-                 [eff("force_army_valdris", "security", "deployed", 1.0)])
+                 [eff(f"force_army_{PRIMARY_COUNTRY_ID}", "security", "deployed", 1.0)])
         self.assertTrue(validate_seam_response(request(), r, broke))
         r2 = resp("deploy_police",
-                  [eff("force_police_ironbridge", "security", "deployed", 1.0)])
+                  [eff(f"force_police_{TOWN_IRON.lower()}", "security", "deployed", 1.0)])
         ok_scope = ActorScope(company_cash=500000.0,
-                              force_budgets={"force_police_ironbridge": 100000.0})
+                              force_budgets={f"force_police_{TOWN_IRON.lower()}": 100000.0})
         self.assertEqual(validate_seam_response(request(), r2, ok_scope), [])
 
     def test_delta_instead_of_target_rejected(self):
@@ -198,7 +204,7 @@ class TestPersonaSheet(unittest.TestCase):
 
     def test_sheet_contains_actor_role_actions_and_bounds(self):
         sheet = build_persona_sheet(context())
-        self.assertIn("Director Selma Vance", sheet)
+        self.assertIn(f"Director {DIRECTOR_NAME}", sheet)
         self.assertIn("Assembly Plant director", sheet)
         self.assertIn("Assembly Plant", sheet)
         for action in ACTIONS:
@@ -212,7 +218,7 @@ class TestPersonaSheet(unittest.TestCase):
         self.assertIn("$20,000.00", sheet)     # army deployment cost
         # Own-scope figures from the standard context.
         self.assertIn("$499,632.00", sheet)
-        self.assertIn("Assembly Labourers", sheet)
+        self.assertIn("assembly workforce", sheet)
         self.assertIn("lower_quota", sheet)
 
     def test_sheet_contains_no_out_of_scope_entity(self):
@@ -220,10 +226,10 @@ class TestPersonaSheet(unittest.TestCase):
         for forbidden in ("node_steel", "node_housing", "node_spring",
                           "node_fastener", "node_distribution", "node_store",
                           "co_steel", "co_store", "node_cardboard",
-                          "Ironbridge Police", "Valdris Army"):
+                          f"{TOWN_IRON} Police", f"{COUNTRY_NAME} Army"):
             # Force names appear only as the two deployment actions;
             # no other force, node, or company may be named.
-            if forbidden in ("Ironbridge Police", "Valdris Army"):
+            if forbidden in (f"{TOWN_IRON} Police", f"{COUNTRY_NAME} Army"):
                 continue
             self.assertNotIn(forbidden, sheet)
         self.assertIn(NODE_ID, sheet)
@@ -242,7 +248,7 @@ class TestPersonaSheet(unittest.TestCase):
         ctx["displaced"] = None
         sheet = build_persona_sheet(ctx)
         self.assertIn("Displaced workers: none.", sheet)
-        self.assertIn("Director Selma Vance", sheet)
+        self.assertIn(f"Director {DIRECTOR_NAME}", sheet)
 
     def test_model_adapter_still_fails_closed_and_never_calls_transport(self):
         def _raising_transport(req):

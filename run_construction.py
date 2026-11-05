@@ -7,7 +7,7 @@ Security_Vault/, LLM_Vault/, Generator_Vault/, or any run_*.py.
 Same 3 towns / primitives / seed as run_generator.py, 40 days
 (40, not 30, because permits + build durations + academia staging
 push a university past day 30), imports disabled, and the same
-day-22 Ironbridge coal thinning event (coal potential 300 -> 100),
+day-22 the iron town coal thinning event (coal potential 300 -> 100),
 logged as a primitive change, not a scripted closure.
 
 What is proved here, in order per facility:
@@ -51,6 +51,11 @@ Days:  40
 """
 
 from __future__ import annotations
+from vespera.neutral_gen import (
+    TOWN_GRAIN,
+    TOWN_IRON,
+    TOWN_TIMBER,
+)
 
 from pathlib import Path
 
@@ -65,19 +70,19 @@ SEED = 20261024
 
 def build_world() -> ConstructionWorld:
     towns = [
-        Town("Ironbridge", 12000,
+        Town(TOWN_IRON, 12000,
              {"iron_ore": 400, "coal": 300, "timber": 50, "grain": 30,
               "herbs": 0, "fibre": 20}, energy_supply=600, water_supply=400),
-        Town("Lakeside", 9000,
+        Town(TOWN_GRAIN, 9000,
              {"iron_ore": 20, "coal": 20, "timber": 100, "grain": 400,
               "herbs": 20, "fibre": 80}, energy_supply=500, water_supply=600),
-        Town("Harrowfield", 6000,
+        Town(TOWN_TIMBER, 6000,
              {"iron_ore": 50, "coal": 50, "timber": 300, "grain": 200,
               "herbs": 100, "fibre": 50}, energy_supply=400, water_supply=400),
     ]
-    distances = {("Ironbridge", "Lakeside"): 2.0,
-                 ("Ironbridge", "Harrowfield"): 3.0,
-                 ("Lakeside", "Harrowfield"): 2.0}
+    distances = {(TOWN_IRON, TOWN_GRAIN): 2.0,
+                 (TOWN_IRON, TOWN_TIMBER): 3.0,
+                 (TOWN_GRAIN, TOWN_TIMBER): 2.0}
     return ConstructionWorld(towns, seed=SEED, distances=distances,
                              import_enabled=False)
 
@@ -104,13 +109,13 @@ def run() -> None:
     for day in range(1, DAYS + 1):
         before_timeline = len(world.timeline)
         if day == 22:
-            world.towns["Ironbridge"].resources["coal"] = 100
+            world.towns[TOWN_IRON].resources["coal"] = 100
             world.timeline.append(LogEntry(
-                day, "resource_event", "Ironbridge coal seam thinning",
-                "primitive resource change: Ironbridge coal potential 300 -> 100/day. "
+                day, "resource_event", "the iron town coal seam thinning",
+                "primitive resource change: the iron town coal potential 300 -> 100/day. "
                 "No enterprise closure is scripted; closures follow from the "
                 "starvation rule if allocation falls below 50% for 3 days.",
-                "", "Ironbridge"))
+                "", TOWN_IRON))
         world.step()
         # Incremental export: only entities opened / decided today.
         for entry in world.timeline[before_timeline:]:
@@ -307,7 +312,7 @@ def run() -> None:
                "support/opposition likewise scaled by /500, capped 0.30.  Identity distance: largest different-sector "
                "faction influence in town x 0.5, plus 0.40 if the applicant comes from another town "
                "(sector-constituency tension, NOT an ethnic list).  Authority traits by town: "
-               "Ironbridge economic 0.75 / safety 0.50, Lakeside 0.65 / 0.60, Harrowfield 0.55 / 0.70, "
+               "the iron town economic 0.75 / safety 0.50, the grain town 0.65 / 0.60, the timber town 0.55 / 0.70, "
                "all political 0.60, trust 0.60, precedent fear 0.40.",
                "",
                "## Permit outcomes in this run",

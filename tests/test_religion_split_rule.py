@@ -10,6 +10,10 @@ neither half may split again for SPLIT_COOLDOWN_DAYS
 the split day.  Merge, dissolution, growth, donation,
 wage, maintenance, and formation rules are unchanged.
 """
+from vespera.neutral_gen import (
+    TOWN_IRON,
+    COUNTY_IRON_NAME,
+)
 
 from vespera.religion import (
     Org, ReligionWorld, SPLIT_COOLDOWN_DAYS,
@@ -18,7 +22,7 @@ from vespera.religion import (
 
 def _org(org_id, capacity=1000.0, members=950.0, leaders=10.0,
          cash=2000.0):
-    return Org(org_id=org_id, town="Ironbridge", kind="religious",
+    return Org(org_id=org_id, town=TOWN_IRON, kind="religious",
                capacity=capacity, status="operating", members=members,
                leaders_trained=leaders, leaders_target=capacity / 100.0,
                cash=cash, seed=cash)
@@ -135,7 +139,7 @@ def test_75_day_new_baselines():
     assert abs(t["members_total"] - 4860.00) < 0.01
     assert t["leaders_total"] == 47.0
     assert t["events_total"] == 48.0
-    # Northfield's honest zero still holds: formation
+    # the iron county's honest zero still holds: formation
     # threshold 20 was not touched.
-    assert not any(o.town == "Northfield County New Town 2"
+    assert not any(o.town == f"{COUNTY_IRON_NAME} New Town 2"
                    for o in world.orgs.values())

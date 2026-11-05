@@ -5,6 +5,14 @@ families, no god-mode notes, no second country, no rollback.
 Policy changes here are driven by faction influence thresholds,
 never by an election or vote entity.
 """
+from vespera.neutral_gen import (
+    COUNTY_GRAIN_ID,
+    COUNTY_IRON_ID,
+    TOWN_GRAIN,
+    TOWN_IRON,
+    TOWN_TIMBER,
+)
+from vespera.country_registry import FIRST_ENTRY
 
 from vespera.governments import (
     COUNTY_TOWNS, STATE_ID, TOWN_COUNTY, GovernmentsWorld, RoutedPermit,
@@ -17,25 +25,25 @@ def _world():
 
 def _ref_app():
     return RoutedPermit(
-        "ref", "Reference High-risk Site", ("Ironbridge",),
+        "ref", "Reference High-risk Site", (TOWN_IRON,),
         "town_facility", "metal", "Metal", 0.30, 25.0, 2.6,
         submitted_day=0, decision_day=0)
 
 
 def test_permit_routing_by_scale():
     w = _world()
-    assert w.route_permit(("Ironbridge",)) == ("town", "town_ironbridge")
-    assert w.route_permit(("Lakeside",)) == ("town", "town_lakeside")
-    # Two towns, one county (Northfield): county.
-    assert w.route_permit(("Ironbridge", "Harrowfield")) == (
-        "county", "county_northfield")
+    assert w.route_permit((TOWN_IRON,)) == ("town", f"town_{TOWN_IRON.lower()}")
+    assert w.route_permit((TOWN_GRAIN,)) == ("town", f"town_{TOWN_GRAIN.lower()}")
+    # Two towns, one county (the iron county): county.
+    assert w.route_permit((TOWN_IRON, TOWN_TIMBER)) == (
+        "county", COUNTY_IRON_ID)
     # Two towns, different counties: state.
-    assert w.route_permit(("Ironbridge", "Lakeside")) == (
+    assert w.route_permit((TOWN_IRON, TOWN_GRAIN)) == (
         "state", STATE_ID)
     # National facility, regardless of towns: country.
-    assert w.route_permit(("Ironbridge", "Lakeside", "Harrowfield"),
+    assert w.route_permit((TOWN_IRON, TOWN_GRAIN, TOWN_TIMBER),
                           national=True, kind="national_grid") == (
-        "country", "country_valdris")
+        "country", FIRST_ENTRY.government_id)
     # Every routed permit in a real run carries level + authority.
     w.run(5)
     assert w.routed_permits, "no routed permits generated in 5 days"
@@ -53,7 +61,7 @@ def test_budget_reconciliation_and_subsidy_drains_treasury():
     # A subsidy is a real drain, not a counter: spending $400
     # lowers the country treasury by exactly $400 and the
     # budget still reconciles.
-    country = w.governments["country_valdris"]
+    country = w.governments[FIRST_ENTRY.government_id]
     before = country.treasury
     country.add_spending(400.0)
     assert country.treasury == before - 400.0
@@ -62,7 +70,7 @@ def test_budget_reconciliation_and_subsidy_drains_treasury():
 
 def test_policy_effect_state_env_standard_changes_high_risk_score():
     w = _world()
-    gov = w.governments["town_ironbridge"]
+    gov = w.governments[f"town_{TOWN_IRON.lower()}"]
     state = w.governments[STATE_ID]
     state.policies["env_standard"] = 0.10
     _, loose, _ = w.score_routed(_ref_app(), gov)
@@ -70,7 +78,7 @@ def test_policy_effect_state_env_standard_changes_high_risk_score():
     _, tight, _ = w.score_routed(_ref_app(), gov)
     assert tight < loose, (loose, tight)
     # Low-risk sites move less than high-risk ones (risk-scaled).
-    low = RoutedPermit("low", "Low-risk Site", ("Ironbridge",),
+    low = RoutedPermit("low", "Low-risk Site", (TOWN_IRON,),
                        "town_facility", "food", "Food", 0.05, 25.0, 2.6,
                        submitted_day=0, decision_day=0)
     state.policies["env_standard"] = 0.10
@@ -85,11 +93,11 @@ def test_aggregation_and_tax_and_subsidy_grievance():
     w.run(2)
     # County grievance is the population-weighted town grievance.
     for cid, towns in COUNTY_TOWNS.items():
-        total = sum({"Ironbridge": 12000.0, "Lakeside": 9000.0,
-                     "Harrowfield": 6000.0}[t] for t in towns)
-        expect = sum(w.town_grievance(t) * {"Ironbridge": 12000.0,
-                                           "Lakeside": 9000.0,
-                                           "Harrowfield": 6000.0}[t]
+        total = sum({TOWN_IRON: 12000.0, TOWN_GRAIN: 9000.0,
+                     TOWN_TIMBER: 6000.0}[t] for t in towns)
+        expect = sum(w.town_grievance(t) * {TOWN_IRON: 12000.0,
+                                           TOWN_GRAIN: 9000.0,
+                                           TOWN_TIMBER: 6000.0}[t]
                      for t in towns) / total
         # Both sides rounded to 4 decimals: allow rounding tolerance.
         assert abs(w.county_grievance(cid) - expect) < 1e-3
@@ -97,20 +105,20 @@ def test_aggregation_and_tax_and_subsidy_grievance():
     # world's raw figure (11% total tax x 0.5 = +0.055, no subsidy,
     # roads fully funded in this test world).
     w.subsidy_active = False
-    w.road_factor = {"county_northfield": 1.0, "county_southport": 1.0}
+    w.road_factor = {COUNTY_IRON_ID: 1.0, COUNTY_GRAIN_ID: 1.0}
     w.state_service_factor = 1.0
-    base = w.unified.cw.town_grievance("Ironbridge")
-    taxed = w.town_grievance("Ironbridge")
+    base = w.unified.cw.town_grievance(TOWN_IRON)
+    taxed = w.town_grievance(TOWN_IRON)
     assert taxed > base
     assert abs(taxed - min(1.0, base + 0.055)) < 1e-6
     # A subsidy day lowers the same town's grievance by 0.10.
     w.subsidy_active = True
-    assert w.town_grievance("Ironbridge") < taxed
+    assert w.town_grievance(TOWN_IRON) < taxed
 
 
 def test_office_holder_influence_shifts_decision():
     w = _world()
-    gov = w.governments["town_ironbridge"]
+    gov = w.governments[f"town_{TOWN_IRON.lower()}"]
     gov.holder.influence = 0.50
     _, low, _ = w.score_routed(_ref_app(), gov)
     gov.holder.influence = 0.90
@@ -125,7 +133,7 @@ def test_faction_driven_policy_change_no_vote():
     w._maybe_policy_change()
     assert w.governments[STATE_ID].policies["env_standard"] == 0.25
     assert len(w.policy_changes) == 1
-    assert "Green Accord" in w.policy_changes[0]["trigger"]
+    assert w.factions["faction_green"]["name"] in w.policy_changes[0]["trigger"]
     assert w.policy_changes[0]["reference_score_after"] < \
         w.policy_changes[0]["reference_score_before"]
     # No vote / election entity is involved in the change.
@@ -143,11 +151,11 @@ def test_no_duplicated_geography_and_single_parentage():
     for town, cid in TOWN_COUNTY.items():
         assert town in COUNTY_TOWNS[cid]
         assert town in w.governments[STATE_ID].towns
-        assert town in w.governments["country_valdris"].towns
+        assert town in w.governments[FIRST_ENTRY.government_id].towns
         # Exactly one county per town.
         assert sum(1 for towns in COUNTY_TOWNS.values() if town in towns) == 1
     # Continent and suburbs remain geography only: no government
-    # entity for Aurelia or for any suburb.
+    # entity for the continent or for any suburb.
     assert not any(gov.level == "continent" for gov in w.governments.values())
     assert not any("Suburb" in gov.name for gov in w.governments.values())
 
@@ -155,12 +163,12 @@ def test_no_duplicated_geography_and_single_parentage():
 def test_service_funding_cut_hurts():
     w = _world()
     # Fully funded county roads: no grievance penalty.
-    w.road_factor = {"county_northfield": 1.0, "county_southport": 1.0}
+    w.road_factor = {COUNTY_IRON_ID: 1.0, COUNTY_GRAIN_ID: 1.0}
     w.state_service_factor = 1.0
     w.subsidy_active = False
-    funded = w.town_grievance("Ironbridge")
+    funded = w.town_grievance(TOWN_IRON)
     # Austerity-cut roads (factor 0.5): grievance rises by 0.05.
-    w.road_factor = {"county_northfield": 0.5, "county_southport": 1.0}
-    cut = w.town_grievance("Ironbridge")
+    w.road_factor = {COUNTY_IRON_ID: 0.5, COUNTY_GRAIN_ID: 1.0}
+    cut = w.town_grievance(TOWN_IRON)
     assert cut > funded
     assert abs((cut - funded) - 0.05) < 1e-6

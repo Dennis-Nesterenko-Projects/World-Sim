@@ -92,18 +92,21 @@ second country.
 """
 
 from __future__ import annotations
+from vespera.neutral_gen import (
+    PRIMARY_COUNTRY_ID,
+)
 
 import random
 import re
 from dataclasses import dataclass, field
 from typing import Dict, List, Optional, Tuple
 
-from vespera.country_registry import VALDRIS_ENTRY
+from vespera.country_registry import FIRST_ENTRY
 from vespera.governments import GovernmentsWorld
 
-# REGISTRY (D8 step 10): views onto the Valdris entry, not literals.
-TOWNS = VALDRIS_ENTRY.towns
-TOWN_POPULATION = VALDRIS_ENTRY.town_population
+# REGISTRY (D8 step 10): views onto the first entry entry, not literals.
+TOWNS = FIRST_ENTRY.towns
+TOWN_POPULATION = FIRST_ENTRY.town_population
 
 # --- bank proto -> formal thresholds (documented, not hidden) ---
 BANK_PROTO_DAYS = 10          # days the surplus+shortage problem was present
@@ -157,24 +160,24 @@ def generated_name(function: str, town: str, cause: str) -> str:
 # one, so every earlier run and test is unchanged.
 POLICY_RATE_BASELINE = 0.03
 # REGISTRY (phase 2): one policy rate per country. The legacy
-# single-value behavior is the "valdris" key; a country with no
+# single-value behavior is the PRIMARY_COUNTRY_ID key; a country with no
 # key set reads the baseline, exactly as the old global did
 # before its central bank first set it.
-_POLICY_RATE: Dict[str, float] = {"valdris": POLICY_RATE_BASELINE}
+_POLICY_RATE: Dict[str, float] = {PRIMARY_COUNTRY_ID: POLICY_RATE_BASELINE}
 
 
-def set_policy_rate(rate: float, country: str = "valdris") -> None:
+def set_policy_rate(rate: float, country: str = PRIMARY_COUNTRY_ID) -> None:
     """Set the central bank policy rate used by interest_rate()."""
     _POLICY_RATE[country] = float(rate)
 
 
-def policy_rate(country: str = "valdris") -> float:
+def policy_rate(country: str = PRIMARY_COUNTRY_ID) -> float:
     """Current central bank policy rate (default 0.03)."""
     return _POLICY_RATE.get(country, POLICY_RATE_BASELINE)
 
 
 def interest_rate(borrowing_demand: float, supply: float,
-                  country: str = "valdris") -> float:
+                  country: str = PRIMARY_COUNTRY_ID) -> float:
     """Interest rate emerging from capital supply vs demand,
     shifted by the central bank policy rate.
 
@@ -632,9 +635,9 @@ class InstitutionsWorld:
         demand = self._borrowing_demand(town)
         supply = bank.deposits + bank.equity
         # Registry (phase 2): the lending bank's own country's
-        # policy rate prices the loan, not Valdris's.
+        # policy rate prices the loan, not the first entry's.
         from vespera.country_registry import get_registry
-        _country = get_registry(self.cw).country_of_town(town) or "valdris"
+        _country = get_registry(self.cw).country_of_town(town) or PRIMARY_COUNTRY_ID
         rate = interest_rate(demand, supply, _country)
         bank.rate_history.append((self.day, rate))
         amount = min(LOAN_MAX, bank.cash * 0.5,

@@ -15,7 +15,7 @@ ledgers.
 
 WHAT WAS MISSING, AND WHAT THIS ADDS
 --------------------------------------
-Before this layer, Valdris had no climate at all except
+Before this layer, the first entry had no climate at all except
 a god-mode storm (forced, labelled, one town) and the
 old drought scenario in the detailed-world run.  There
 were no seasons, no rainfall, no ecology, no pollution,
@@ -32,7 +32,7 @@ expansion settlements, created lazily as they appear):
   90-day blocks of the 360-day year: Spring days 1-90,
   Summer 91-180, Autumn 181-270, Winter 271-360.
   Temperature is a documented formula, not real-world
-  climate data claimed for Valdris: base 12C + a town
+  climate data claimed for the first entry: base 12C + a town
   offset from md5 (in [-2, 2]) + 8 * sin(2*pi*(doy-80)/360)
   + md5 noise in [-1.5, 1.5].  Rainfall is a seasonal
   base (3.0 + 1.2 * sin(2*pi*(doy-100)/360)) plus md5
@@ -122,7 +122,7 @@ day (reported as a coincidence count, not a causal
 claim).
 
 No real LLM call, no voting, no god-mode interventions
-in this run, no rollback, no second country (Valdris
+in this run, no rollback, no second country (the first entry
 only).  Ecology and resource stocks are abstract units
 by town and type only; no named species, forest, lake,
 or mine is modelled.  Determinism: hashlib.md5, never
@@ -442,7 +442,7 @@ class EnvironmentWorld:
         # S6-X1: live formation-gate wiring. Attach before
         # day-1 formation, only once Earth layers (grid,
         # planet stocks, ocean) exist on this world; without
-        # them this is a no-op and Valdris chains are
+        # them this is a no-op and the first entry chains are
         # behaviour-identical. Idempotent: an attached world
         # returns its existing gates, never re-places towns.
         from vespera.town_gates import attach_formation_gates

@@ -4,6 +4,12 @@ Records live in vespera/war.py only. No existing behaviour is
 changed by this build, so these tests assert the new records
 and pure functions, never a changed Stage A outcome.
 """
+from vespera.neutral_gen import (
+    SECOND_COUNTRY_NAME,
+    TOWN_GRAIN,
+    TOWN_IRON,
+    TOWN_TIMBER,
+)
 
 import pytest
 
@@ -64,7 +70,7 @@ from vespera.war import (
 
 def test_r11_spoils_awarded_from_loser_stocks():
     layer = WarLayer()
-    record = record_spoils(layer, "b1", "Ironbridge", "Aldenmark",
+    record = record_spoils(layer, "b1", TOWN_IRON, SECOND_COUNTRY_NAME,
                            {"grain": 100.0, "iron": 40.0}, 10)
     assert record.awarded == {"grain": 25.0, "iron": 10.0}
     assert record.window_end_day == 40
@@ -89,7 +95,7 @@ def test_r7_stand_down_plan_linear_target():
 
 def test_r8_entrenchment_bonus_capped_and_decays():
     layer = WarLayer()
-    build_entrenchment(layer, "Harrowfield", 80.0, 5)
+    build_entrenchment(layer, TOWN_TIMBER, 80.0, 5)
     assert entrenchment_bonus(80.0) == 0.50
     assert entrenchment_bonus(10.0) == 0.10
     assert entrenchment_decay(100.0, 0) == 100.0
@@ -107,7 +113,7 @@ def test_r10_alliance_coordination_factor():
 
 def test_r13_siege_factor_computed_not_applied():
     layer = WarLayer()
-    siege = declare_siege(layer, "Lakeside", "b2", 12)
+    siege = declare_siege(layer, TOWN_GRAIN, "b2", 12)
     assert siege.cut_line is True
     assert siege.inbound_factor == 0.50
     assert siege_inbound_factor(False) == 1.0
@@ -124,16 +130,16 @@ def test_g2_3_leader_ledger_row_sanction_distinct():
 
 def test_g2_5_evacuation_order_record():
     layer = WarLayer()
-    order = order_evacuation(layer, "Lakeside", "Harrowfield", 30,
+    order = order_evacuation(layer, TOWN_GRAIN, TOWN_TIMBER, 30,
                              0.15, "peace", 4)
-    assert order.destination == "Harrowfield"
+    assert order.destination == TOWN_TIMBER
     assert order.return_key == "peace"
 
 
 def test_g2_6_mobilisation_levels():
     layer = WarLayer()
-    limited = set_mobilisation(layer, "Aldenmark", "w1", "limited", 1)
-    full = set_mobilisation(layer, "Aldenmark", "w1", "full", 9)
+    limited = set_mobilisation(layer, SECOND_COUNTRY_NAME, "w1", "limited", 1)
+    full = set_mobilisation(layer, SECOND_COUNTRY_NAME, "w1", "full", 9)
     assert limited.level == "limited"
     assert full.level == "full"
 
@@ -169,7 +175,7 @@ def test_r9_desertion_rate_floor_and_flow():
 def test_r12_weariness_stock_feeds_peace_input():
     assert weariness_after(0.0, 0.02, 0.5, 100, False) == 0.62
     layer = WarLayer()
-    record = record_weariness(layer, "Aldenmark", "w1", 0.02, 0.5,
+    record = record_weariness(layer, SECOND_COUNTRY_NAME, "w1", 0.02, 0.5,
                               100, False)
     assert record.weariness == 0.62
 
@@ -202,9 +208,9 @@ def test_g3_1_peace_violation_after_seven_days():
 
 def test_g3_2_occupation_administration_defaults():
     layer = WarLayer()
-    occupation = occupy_place(layer, "Lakeside", "Aldenmark", "f9")
-    assert occupation.tax_recipient == "Aldenmark"
-    assert occupation.grievance_target == "Aldenmark"
+    occupation = occupy_place(layer, TOWN_GRAIN, SECOND_COUNTRY_NAME, "f9")
+    assert occupation.tax_recipient == SECOND_COUNTRY_NAME
+    assert occupation.grievance_target == SECOND_COUNTRY_NAME
     assert occupation.policing_force == "f9"
 
 
@@ -220,7 +226,7 @@ def test_g3_3_facility_repair_paid_vs_unpaid():
 def test_g3_4_veteran_stock_and_pension_arrears():
     assert pension_due(100.0) == 2.0
     layer = WarLayer()
-    veteran = record_veteran(layer, "Aldenmark", 100.0, unpaid_days=5)
+    veteran = record_veteran(layer, SECOND_COUNTRY_NAME, 100.0, unpaid_days=5)
     assert veteran.arrears == 10.0
     assert veteran.grievance == 10.0
 
@@ -239,7 +245,7 @@ def test_w2_group_merge_rule_and_capability():
 
 def test_w4_held_prisoner_record():
     layer = WarLayer()
-    prisoner = hold_prisoners(layer, "e1", "A", 12.0, "Harrowfield")
+    prisoner = hold_prisoners(layer, "e1", "A", 12.0, TOWN_TIMBER)
     assert prisoner.count == 12.0
     assert prisoner.returned_to_trainees == 0.0
 
@@ -297,24 +303,24 @@ def test_r2_fog_of_war_perception():
 
 def test_r4_civil_war_state_record():
     layer = WarLayer()
-    war = declare_civil_war(layer, "Aldenmark", "rad1", ["autonomy"])
+    war = declare_civil_war(layer, SECOND_COUNTRY_NAME, "rad1", ["autonomy"])
     assert war.stage == "tension"
     assert war.aims == ["autonomy"]
 
 
 def test_r5_declaration_cost_assessment():
     layer = WarLayer()
-    cost = assess_declaration_cost(layer, "Aldenmark", "w1", 100.0,
+    cost = assess_declaration_cost(layer, SECOND_COUNTRY_NAME, "w1", 100.0,
                                    "limited")
     assert cost.total_first_month == 6000.0
 
 
 def test_w1_per_country_formation_registry():
     layer = WarLayer()
-    formation = register_country_formation(layer, "Aldenmark", 50.0,
-                                           20.0, ["Lakeside"])
+    formation = register_country_formation(layer, SECOND_COUNTRY_NAME, 50.0,
+                                           20.0, [TOWN_GRAIN])
     assert formation.readiness == 1.0
-    assert formation.towns == ["Lakeside"]
+    assert formation.towns == [TOWN_GRAIN]
     empty = register_country_formation(layer, "Nowhere", 0.0, 0.0, [])
     assert empty.readiness == 0.0
 

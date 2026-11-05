@@ -1,4 +1,8 @@
 """Tests for the environment layer (vespera/environment.py)."""
+from vespera.neutral_gen import (
+    TOWN_IRON,
+    TOWN_TIMBER,
+)
 
 from vespera.environment import (
     EnvironmentWorld, TownEnvironment, season_of, md5_offset,
@@ -26,7 +30,7 @@ def test_all_weather_types_in_full_run():
     assert tot["drought_days"] > 0, "drought days must occur in-run"
     assert tot["drought_episodes"] > 0
     # A 75-day run covers Spring only.
-    assert world.env["Ironbridge"].season == "Spring"
+    assert world.env[TOWN_IRON].season == "Spring"
 
 
 def test_ecology_stocks_and_capacity():
@@ -43,10 +47,10 @@ def test_ecology_stocks_and_capacity():
 
 def test_pollution_sources_and_health_factor():
     world = EnvironmentWorld(seed=20261024).run(75)
-    # Ironbridge has the most backbone operations, so it must be the
+    # the iron town has the most backbone operations, so it must be the
     # most polluted original town; its health factor must exceed 1.
-    iron = world.env["Ironbridge"]
-    assert iron.pollution > world.env["Harrowfield"].pollution
+    iron = world.env[TOWN_IRON]
+    assert iron.pollution > world.env[TOWN_TIMBER].pollution
     assert iron.health_factor > 1.0
     assert iron.health_factor == 1.0 + iron.pollution / 400.0
 
@@ -56,7 +60,7 @@ def test_water_scarcity_binds_in_run():
     tot = world.totals()
     assert tot["utility_multiplier_max"] > 1.0, (
         "some town's water stock must fall below one unit per resident")
-    iron = world.env["Ironbridge"]
+    iron = world.env[TOWN_IRON]
     assert iron.water_scarcity > 0.0
     assert iron.utility_multiplier == 1.0 + 0.5 * iron.water_scarcity
 
@@ -73,13 +77,13 @@ def test_timber_scarcity_binds_in_run():
     tot = world.totals()
     assert tot["construction_multiplier_max"] == 1.0
     assert tot["timber_scarce_days"] == 0
-    assert world.env["Ironbridge"].timber_scarce_days == 0
+    assert world.env[TOWN_IRON].timber_scarce_days == 0
 
 
 def test_ecology_collapse_branch():
     world = EnvironmentWorld(seed=20261024)
     world.step()
-    te = world.env["Ironbridge"]
+    te = world.env[TOWN_IRON]
     # Inject a forest stock below 5% of K and hold it there: the
     # collapse branch must fire after 10 low days.
     te.eco["forest"] = 10.0
@@ -95,7 +99,7 @@ def test_ecology_collapse_branch():
 def test_resource_depletion_and_replenishment():
     world = EnvironmentWorld(seed=20261024)
     world.step()
-    te = world.env["Ironbridge"]
+    te = world.env[TOWN_IRON]
     # Water falls when outflow exceeds inflow on a dry day, and the
     # stock never goes negative even under a forced drain.
     te.water = 5.0
@@ -118,4 +122,4 @@ def test_md5_determinism():
     a = EnvironmentWorld(seed=20261024).run(20).totals()
     b = EnvironmentWorld(seed=20261024).run(20).totals()
     assert a == b
-    assert 0.0 <= md5_offset("rain:Ironbridge:1") <= 1.0
+    assert 0.0 <= md5_offset(f"rain:{TOWN_IRON}:1") <= 1.0

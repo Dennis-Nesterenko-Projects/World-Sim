@@ -15,15 +15,15 @@ a time still).  The default "pressure" mode is preserved
 exactly for any world that does not opt in, and is proved
 in tests, not by re-running it here.
 
-Capital: Ironbridge designated as the capital city of
-Valdris (CAPITAL_TOWN setting), seat of the Government
-of Valdris (Chancellor Elena Voss, read from the
+Capital: the iron town designated as the capital city of
+the first entry (CAPITAL_TOWN setting), seat of the Government
+of the first entry (the Chancellor, read from the
 governments layer).  NO purpose-built separate capital
 town is conjured and NO population is moved to create
 one — that option was explicitly NOT assumed.
 
 ONE scripted run scenario event, labelled: day-22
-Ironbridge coal seam thinning (300 -> 100), as in
+the iron town coal seam thinning (300 -> 100), as in
 previous runs.  NO god-mode interventions are
 re-applied in this run: no specific town's formation,
 charter approval, or capital event is scripted for a
@@ -35,12 +35,15 @@ Days:  75, seed 20261024
 
 NO real LLM call, no voting, no god-mode interventions
 in this run, no rollback / branch-restore, no second
-country (Valdris only).  Migrants and capital staff are
+country (the first entry only).  Migrants and capital staff are
 aggregate counts by town; no named individual moves or
 works in the capital record.
 """
 
 from __future__ import annotations
+from vespera.neutral_gen import (
+    TOWN_IRON,
+)
 
 from pathlib import Path
 
@@ -72,13 +75,13 @@ def run() -> None:
     for day in range(1, DAYS + 1):
         if day == 22:
             try:
-                world.cw.towns["Ironbridge"].resources["coal"] = 100
+                world.cw.towns[TOWN_IRON].resources["coal"] = 100
             except Exception as exc:
                 world.events.append(
                     f"Day {day}: labelled coal event skipped: {exc}")
             world.events.append(
                 "Day 22: SCRIPTED RUN SCENARIO (labelled, not an LLM "
-                "decision): Ironbridge coal potential 300 -> 100/day. "
+                "decision): the iron town coal potential 300 -> 100/day. "
                 "No closure is scripted; closures follow from the "
                 "starvation rule.")
         world.step()
@@ -142,13 +145,13 @@ def run() -> None:
     cap = world.capital
     (VAULT / "Entities" / "capital.md").write_text(
         f"# Capital city — {cap.town}\n\n"
-        f"- Designation: {cap.town} designated capital city of Valdris "
+        f"- Designation: {cap.town} designated capital city of the first entry "
         f"on day {cap.designation_day} (setting CAPITAL_TOWN = "
         f"\"{CAPITAL_TOWN}\"; changing the capital is a setting "
         f"change, not a code rewrite).\n"
         f"- Before this milestone: NO capital city existed as an "
-        f"entity.  Ironbridge was the largest town (12,000) and the "
-        f"Chancellor was counted once in Ironbridge \"as the seat of "
+        f"entity.  the iron town was the largest town (12,000) and the "
+        f"Chancellor was counted once in the iron town \"as the seat of "
         f"government for reporting\" — a reporting convention, not "
         f"a capital.\n"
         f"- Seat: {cap.seat_government_name} "
@@ -157,7 +160,7 @@ def run() -> None:
         f"- Capital administration staff (aggregate count, from "
         f"labour, NOT subtracted from backbone construction labour "
         f"ledgers): {cap.staff:.0f} (target max(5, population // "
-        f"1,000) for a 12,000-person capital; Ironbridge labour "
+        f"1,000) for a 12,000-person capital; the iron town labour "
         f"supply {tot['capital_labour_supply']:.1f}).\n"
         f"- Capital fund: seed ${cap.fund_seed:,.2f} + allocations "
         f"${cap.allocations_total:,.2f} (${CAPITAL_ALLOCATION_PER_DAY:.2f}/day x "
@@ -174,7 +177,7 @@ def run() -> None:
         "double-counted with town council spending.\n"
         "- Capital effect, stated plainly: designation + budget + "
         "reporting layer.  Capital status does NOT change any "
-        "backbone number in-run — no backbone write to Ironbridge "
+        "backbone number in-run — no backbone write to the iron town "
         "population, rent, service demand, or country treasury.  "
         "The measured capital effects are the administration cost "
         "itself, the staff claim, and this capital town report.\n"
@@ -311,10 +314,10 @@ def run() -> None:
         f"{world.capital.seat_government_name}, holder "
         f"{world.capital.chancellor_name or 'unrecorded'}.\n"
         f"- Before this milestone: NO capital city existed as an "
-        f"entity (Ironbridge was the largest town and the "
+        f"entity (the iron town was the largest town and the "
         f"Chancellor's reporting seat only).\n"
         f"- Capital administration staff (aggregate): "
-        f"{tot['capital_staff']:.0f}; Ironbridge labour supply "
+        f"{tot['capital_staff']:.0f}; the iron town labour supply "
         f"{tot['capital_labour_supply']:.1f}; staff are a claim, "
         f"NOT subtracted from backbone construction labour.\n"
         f"- Capital fund: seed ${CAPITAL_SEED:,.2f} + allocations "
@@ -324,7 +327,7 @@ def run() -> None:
         f"deducted from the backbone country treasury, never "
         f"double-counted with town council spending).\n"
         "- Capital effect, stated plainly: designation + budget + "
-        "reporting layer.  No backbone write to Ironbridge "
+        "reporting layer.  No backbone write to the iron town "
         "population, rent, service demand, or country treasury "
         "is claimed.\n"
         "- The capital is a setting (CAPITAL_TOWN); a future "
@@ -337,13 +340,13 @@ def run() -> None:
 
     (VAULT / "Reports" / "Run_Summary.md").write_text(
         "# Run Summary — Towns + capital\n\n"
-        f"- Run: {DAYS} days, seed {SEED}, towns Ironbridge 12,000 / "
-        f"Lakeside 9,000 / Harrowfield 6,000, single country Valdris only.\n"
+        f"- Run: {DAYS} days, seed {SEED}, towns the iron town 12,000 / "
+        f"the grain town 9,000 / the timber town 6,000, single country the first entry only.\n"
         f"- Expansion mode run: {EXPANSION_MODE}; growth threshold "
         f"demographics total >= {POP_GROWTH_TOTAL_MIN:,.0f} and "
         f"births > deaths; no total cap on settlements, one "
         f"candidate at a time.\n"
-        "- One labelled run-scenario event only: day-22 Ironbridge coal "
+        "- One labelled run-scenario event only: day-22 the iron town coal "
         "seam thinning 300 -> 100.  No god-mode interventions were "
         "re-applied in this run.\n"
         "- No specific town's formation, charter approval, or capital "

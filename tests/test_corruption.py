@@ -5,6 +5,9 @@ except the ones the run itself produces in test_full_run;
 the unit tests below drive the layer directly so they do
 not depend on backbone trajectory.
 """
+from vespera.neutral_gen import (
+    TOWN_IRON,
+)
 
 from vespera.corruption import (
     CorruptionWorld,
@@ -25,7 +28,7 @@ def _stepped(days=30):
 
 
 def test_md5_draw_is_deterministic_and_bounded():
-    assert md5_draw("corrupt-form|Ironbridge|12") == md5_draw("corrupt-form|Ironbridge|12")
+    assert md5_draw(f"corrupt-form|{TOWN_IRON}|12") == md5_draw(f"corrupt-form|{TOWN_IRON}|12")
     assert 0.0 <= md5_draw("anything") < 1.0
     assert md5_draw("a") != md5_draw("b")
 
@@ -37,26 +40,26 @@ def test_detection_probability_moves_with_oversight_media_courts():
     # the (1 - oversight) term dominates the media/court terms
     # only through oversight; here we isolate oversight by
     # holding media/courts at their fresh-world values (none).
-    gov = w.gov.governments["town_ironbridge"]
+    gov = w.gov.governments[f"town_{TOWN_IRON.lower()}"]
     gov.trust = 1.0
-    w.cw.authorities["Ironbridge"].trust = 1.0
-    p_high = w._detection_probability("Ironbridge", "permit_flip")
+    w.cw.authorities[TOWN_IRON].trust = 1.0
+    p_high = w._detection_probability(TOWN_IRON, "permit_flip")
     gov.trust = 0.0
-    w.cw.authorities["Ironbridge"].trust = 0.0
-    p_low = w._detection_probability("Ironbridge", "permit_flip")
+    w.cw.authorities[TOWN_IRON].trust = 0.0
+    p_low = w._detection_probability(TOWN_IRON, "permit_flip")
     assert 0.03 <= p_high <= 0.40
     assert 0.03 <= p_low <= 0.40
     assert p_low > p_high
     # Media credibility raises detection probability.
     w2 = _world()
-    p_none = w2._detection_probability("Ironbridge", "permit_flip")
+    p_none = w2._detection_probability(TOWN_IRON, "permit_flip")
     # Fake an operating outlet with full credibility.
     class _Outlet:
-        town = "Ironbridge"
+        town = TOWN_IRON
         status = "operating"
         credibility = 1.0
     w2.media.companies.append(_Outlet())
-    p_media = w2._detection_probability("Ironbridge", "permit_flip")
+    p_media = w2._detection_probability(TOWN_IRON, "permit_flip")
     assert p_media > p_none
 
 
@@ -66,7 +69,7 @@ def test_tax_waiver_hook_waives_but_does_not_defer():
     # A standalone company object via the registry's own type.
     from vespera.companies import Company
     c = Company(entity_id="company_test_waiver", name="Test Works",
-                town="Ironbridge", kind="construction", cash=1000.0,
+                town=TOWN_IRON, kind="construction", cash=1000.0,
                 cash_start=1000.0, profit_total=0.0, tax_paid_total=0.0)
     comp.corruption_tax_waivers.add(c.entity_id)
     comp._levy_taxes(c, 100.0, 0.0, 0.0)
@@ -183,7 +186,7 @@ def test_payment_identity_holds_after_decisions():
     deducted = sum(d.payer_cash_before - d.payer_cash_after for d in w.decisions)
     assert abs(deducted - w.payments_total) < 1.0
     for dec in w.decisions:
-        assert dec.town in TOWNS  # single country Valdris only, no new towns
+        assert dec.town in TOWNS  # single country the first entry only, no new towns
 
 
 def test_short_runs_are_deterministic():

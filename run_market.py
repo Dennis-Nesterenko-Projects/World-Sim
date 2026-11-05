@@ -10,12 +10,12 @@ Run:  python run_market.py [--days N] [--vault DIR]
               --days 75 --vault Market_Vault_ResumeProof
 Vault: Market_Vault/ (default)
 Days:  75 (default), seed 20261024, mode population_growth, capital
-       Ironbridge.
+       the iron town.
 Chain: MarketWorld wrapping BailPrisonWorld -- the backbone chain
        itself plus the step-7 governments code inside it.
        AcquisitionsWorld is a parallel branch and is NOT stacked.
 
-ONE labelled run-scenario event only: day-22 Ironbridge coal seam
+ONE labelled run-scenario event only: day-22 the iron town coal seam
 thinning 300 -> 100, as in the bureaucracy baseline, so this run is
 comparable to the step-7 baseline (ops 148 / capital $35,288.69 /
 demographics 27,018.79 / settlements 1/964.0 / bail 44/14 /
@@ -36,6 +36,11 @@ Tariff_schedule is never read. Sheriff_policy has no reader.
 """
 
 from __future__ import annotations
+from vespera.neutral_gen import (
+    TOWN_GRAIN,
+    TOWN_IRON,
+    TOWN_TIMBER,
+)
 
 import argparse
 import json
@@ -85,7 +90,7 @@ def run(days: int, vault: Path, resume_from=None) -> None:
         pkl = resolve_resume_path(resume_from)
         world, _harness, meta = load_checkpoint(pkl)
         verify_config(meta, seed=SEED, expansion_mode="population_growth",
-                      capital_town="Ironbridge")
+                      capital_town=TOWN_IRON)
         start_day = world.day
         print(f"resumed from day {start_day} ({pkl})")
     else:
@@ -97,13 +102,13 @@ def run(days: int, vault: Path, resume_from=None) -> None:
     for day in range(start_day + 1, days + 1):
         if day == 22:
             try:
-                world.cw.towns["Ironbridge"].resources["coal"] = 100
+                world.cw.towns[TOWN_IRON].resources["coal"] = 100
             except Exception as exc:  # noqa: BLE001 - labelled event guard
                 world.events.append(
                     f"Day {day}: labelled coal event skipped: {exc}")
             world.events.append(
                 "Day 22: SCRIPTED RUN SCENARIO (labelled, not an LLM "
-                "decision): Ironbridge coal potential 300 -> 100/day.")
+                "decision): the iron town coal potential 300 -> 100/day.")
         world.step()
         if day == 30 and resume_from is None:
             from vespera.checkpoint import save_checkpoint
@@ -176,7 +181,7 @@ def _run_summary(world, figures, days):
     s = figures["market"]
     return f"""# Market run summary (D8 step 8)
 
-Standard evidence run: {days} days, seed {SEED}, day-22 Ironbridge
+Standard evidence run: {days} days, seed {SEED}, day-22 the iron town
 coal seam thinning 300 -> 100 (the single labelled scenario event,
 as in the step-7 baseline). Chain: MarketWorld over BailPrisonWorld.
 
@@ -217,7 +222,7 @@ instead of the one flawed formula.
 
 1. One market per backbone town, with daily balances, clearing
    prices, and backlog for all 9 goods (see Market_Register.md).
-   Clearing prices move with scarcity: for Ironbridge metal, mean
+   Clearing prices move with scarcity: for the iron town metal, mean
    shortage-day clearing exceeds mean surplus-day clearing (proved
    in tests).
 2. Quality tracked per producing enterprise, drifting from 0.85
@@ -271,7 +276,7 @@ instead of the one flawed formula.
   removing them. Bounds: staff handling cap, cash affordability,
   clearing price; it never buys today's demand itself.
 - Backlog is enormous for final goods (food demand ~1,200/day vs
-  supply ~40/day in Ironbridge): it records unfilled demand, and it
+  supply ~40/day in the iron town): it records unfilled demand, and it
   will keep growing until supply catches demand. It is not
   inventory and must never be read as such.
 - No buyer credit rule: a company buyer may go negative on a
@@ -309,7 +314,7 @@ def _market_register(world):
     lines.append("\n## Trailing-30 window at run end\n")
     lines.append("| Town | Good | Unmet days | Surplus days | Mean unfilled | Mean demand |")
     lines.append("|---|---|---|---|---|---|")
-    for town in ("Ironbridge", "Lakeside", "Harrowfield"):
+    for town in (TOWN_IRON, TOWN_GRAIN, TOWN_TIMBER):
         for good in ("food", "fuel", "medicine", "cloth", "furniture",
                      "metal", "lumber", "tools", "housing_material"):
             hist = world.history.get((town, good), [])
@@ -456,7 +461,7 @@ def _policy_readers(world):
         lines.append(f"| {policy} | {reader} | {effect} | "
                      f"{pkg_for.get(policy, 'none')} |")
     lines.append("\n## Tax-rate evidence (gate 6)\n")
-    lines.append("Ironbridge transfers on/after day 40 (after pkg_001 "
+    lines.append("the iron town transfers on/after day 40 (after pkg_001 "
                  "and pkg_005 enacted day 39) are taxed at 0.03 + 0.03 "
                  "+ 0.02 + 0.005 = 0.085, vs 0.11 before; see the test "
                  "test_bargained_tax_moves_market_tax_rate and the "
@@ -528,7 +533,7 @@ Adoption in this build does not make any of them Dennis's decision.
 - DEMAND SCALE: at day 75, supply is ~4-35% of demand for final goods in every
   town; surplus days are zero for every (town, good) in the trailing 30 at day 75.
   The niche spread test is therefore unmeasurable on most pairs in a 75-day run.
-  The one formation (Ironbridge metal, day 49) passes the fix build's condition
+  The one formation (the iron town metal, day 49) passes the fix build's condition
   4 with 5 backlog-clearing days in its window -- it was NOT a pure
   zero-demand artifact -- while 16 other scans in the run pass conditions 1-3
   without condition 4 and do not form, which is the strict rule biting as

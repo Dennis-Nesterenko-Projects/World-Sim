@@ -1,44 +1,57 @@
 """Country-registry phase-2 tests (D8 step 10).
 
-Aldenmark entry, two-country construction, cross-country refusal,
+the second entry entry, two-country construction, cross-country refusal,
 per-country central-bank/exchange/policy-rate shape, staff
 partition, and the buyer-attribution fallbacks that the
-Valdris-only gate depends on. The 75-day smoke run itself is
+first-entry-only gate depends on. The 75-day smoke run itself is
 evidence in Registry_Vault_Smoke/, not a unit test.
 """
+from vespera.neutral_gen import (
+    PRIMARY_COUNTRY_ID,
+    SECOND_BORDER_TOWN,
+    SECOND_COUNTRY_ID,
+    TOWN_GRAIN,
+    TOWN_IRON,
+    TOWN_TIMBER,
+    COUNTY_IRON_NAME,
+    SECOND_CAPITAL_TOWN,
+    SECOND_COUNTY_ID,
+    SECOND_GOVERNMENT_ID,
+    SECOND_STATE_ID,
+)
 from types import SimpleNamespace
 
 import pytest
 
-from vespera.aldenmark_gen import generate_aldenmark_entry
+from vespera.country_registry import generate_second_entry, FIRST_ENTRY
 from vespera.country_registry import (
-    VALDRIS_ENTRY,
+    FIRST_ENTRY,
     default_registry,
     get_registry,
 )
 
 
 def test_generator_deterministic_and_shaped():
-    a = generate_aldenmark_entry(20261024)
-    b = generate_aldenmark_entry(20261024)
+    a = generate_second_entry(20261024)
+    b = generate_second_entry(20261024)
     assert a == b
-    assert a.country_id == "aldenmark"
-    assert list(a.towns) == ["Aldenmark City", "Eastmarch"]
+    assert a.country_id == SECOND_COUNTRY_ID
+    assert list(a.towns) == [SECOND_CAPITAL_TOWN, SECOND_BORDER_TOWN]
     total = sum(a.town_population.values())
     assert 18000.0 <= total <= 20000.0
-    assert list(a.county_towns) == ["county_aldenmark"]
-    assert a.state_id == "state_aldenmark_province"
-    assert a.route_km[("Aldenmark City", "Eastmarch")] == 87.0
-    assert a.abstract_distances[("Aldenmark City", "Eastmarch")] == 2.0
-    # Generator-drawn resources: neither town equals any Valdris vector.
-    valdris_vectors = [set(v.items())
-                       for v in VALDRIS_ENTRY.town_resources.values()]
+    assert list(a.county_towns) == [SECOND_COUNTY_ID]
+    assert a.state_id == SECOND_STATE_ID
+    assert a.route_km[(SECOND_CAPITAL_TOWN, SECOND_BORDER_TOWN)] == 185.0
+    assert a.abstract_distances[(SECOND_CAPITAL_TOWN, SECOND_BORDER_TOWN)] == 4.0
+    # Generator-drawn resources: neither town equals any the first entry vector.
+    first_entry_vectors = [set(v.items())
+                       for v in FIRST_ENTRY.town_resources.values()]
     for town in a.towns:
-        assert set(a.town_resources[town].items()) not in valdris_vectors
-    # Holders present for every government (a non-Valdris entry
+        assert set(a.town_resources[town].items()) not in first_entry_vectors
+    # Holders present for every government (a non-the first entry entry
     # missing any holder must refuse loudly at build time).
     assert a.country_holder[0] and a.state_holder[0]
-    assert set(a.county_holders) == {"county_aldenmark"}
+    assert set(a.county_holders) == {SECOND_COUNTY_ID}
     assert set(a.town_holders) == set(a.towns)
     assert set(a.town_weights) == set(a.towns)
 
@@ -46,79 +59,79 @@ def test_generator_deterministic_and_shaped():
 def test_two_country_construction():
     from vespera.governments import GovernmentsWorld
     govw = GovernmentsWorld(seed=20261024,
-                            countries=[generate_aldenmark_entry(20261024)])
+                            countries=[generate_second_entry(20261024)])
     reg = govw.unified.cw.country_registry
-    assert list(reg.entries) == ["valdris", "aldenmark"]
+    assert list(reg.entries) == [PRIMARY_COUNTRY_ID, SECOND_COUNTRY_ID]
     assert len(govw.governments) == 12
-    assert govw.governments["country_aldenmark"].treasury == 120000.0
+    assert govw.governments[SECOND_GOVERNMENT_ID].treasury == 120000.0
     # Town government ids are town_<lowercase name>, spaces kept
-    # (the same rule as Valdris town_ironbridge etc.).
-    assert "town_aldenmark city" in govw.governments
-    assert govw.governments["town_aldenmark city"].treasury == 5000.0
+    # (the same rule as the first entry the iron town etc.).
+    assert f"town_{SECOND_CAPITAL_TOWN.lower()}" in govw.governments
+    assert govw.governments[f"town_{SECOND_CAPITAL_TOWN.lower()}"].treasury == 5000.0
     assert list(govw.unified.cw.towns) == [
-        "Ironbridge", "Lakeside", "Harrowfield",
-        "Aldenmark City", "Eastmarch"]
+        TOWN_IRON, TOWN_GRAIN, TOWN_TIMBER,
+        SECOND_CAPITAL_TOWN, SECOND_BORDER_TOWN]
     # Per-country tax rates and the 0% tariff slot (a policy, not
     # an attribute).
-    assert govw.governments["country_aldenmark"].policies[
+    assert govw.governments[SECOND_GOVERNMENT_ID].policies[
         "tariff_schedule"] == 0.0
-    rates = govw._effective_tax_rates("aldenmark")
+    rates = govw._effective_tax_rates(SECOND_COUNTRY_ID)
     assert rates == {"country": 0.05, "state": 0.03, "county": 0.02,
-                     "town_Aldenmark City": 0.01, "town_Eastmarch": 0.01}
+                     f"town_{SECOND_CAPITAL_TOWN}": 0.01, f"town_{SECOND_BORDER_TOWN}": 0.01}
 
 
 def test_route_permit_refuses_cross_country():
     from vespera.governments import GovernmentsWorld
     govw = GovernmentsWorld(seed=20261024,
-                            countries=[generate_aldenmark_entry(20261024)])
+                            countries=[generate_second_entry(20261024)])
     with pytest.raises(ValueError, match="spanning countries"):
-        govw.route_permit(("Ironbridge", "Eastmarch"))
+        govw.route_permit((TOWN_IRON, SECOND_BORDER_TOWN))
     # Same-country pairs still route.
-    assert govw.route_permit(("Aldenmark City", "Eastmarch")) == (
-        "county", "county_aldenmark")
-    assert govw.route_permit(("Aldenmark City",), national=True) == (
-        "country", "country_aldenmark")
+    assert govw.route_permit((SECOND_CAPITAL_TOWN, SECOND_BORDER_TOWN)) == (
+        "county", SECOND_COUNTY_ID)
+    assert govw.route_permit((SECOND_CAPITAL_TOWN,), national=True) == (
+        "country", SECOND_GOVERNMENT_ID)
     # Unattributed national applications keep the legacy default.
     assert govw.route_permit((), national=True) == (
-        "country", "country_valdris")
+        "country", FIRST_ENTRY.government_id)
 
 
 def test_entries_in_order_and_government_country():
     reg = default_registry()
-    reg.add_country(generate_aldenmark_entry(20261024))
+    reg.add_country(generate_second_entry(20261024))
     assert [e.country_id for e in reg.entries_in_order()] == [
-        "valdris", "aldenmark"]
-    assert reg.government_country("country_aldenmark") == "aldenmark"
-    assert reg.government_country("town_eastmarch") == "aldenmark"
+        PRIMARY_COUNTRY_ID, SECOND_COUNTRY_ID]
+    assert reg.government_country(SECOND_GOVERNMENT_ID) == SECOND_COUNTRY_ID
+    assert reg.government_country(f"town_{SECOND_BORDER_TOWN.lower()}") == SECOND_COUNTRY_ID
     assert reg.government_country("nope") is None
 
 
 def test_staff_partition_with_settlement_towns():
     from vespera.transport_leg import StaffRegister
     reg = default_registry()
-    reg.add_country(generate_aldenmark_entry(20261024))
+    reg.add_country(generate_second_entry(20261024))
     cw = SimpleNamespace(country_registry=reg,
                          settlement_country={
-                             "Northfield County New Town 1": "valdris"})
+                             f"{COUNTY_IRON_NAME} New Town 1": PRIMARY_COUNTRY_ID})
     sr = StaffRegister()
-    sr.ledger_moves = {"Ironbridge": {"lab": 0.0, "skilled": 5.0},
-                       "Northfield County New Town 1": {"lab": 0.0,
+    sr.ledger_moves = {TOWN_IRON: {"lab": 0.0, "skilled": 5.0},
+                       f"{COUNTY_IRON_NAME} New Town 1": {"lab": 0.0,
                                                          "skilled": 2.0}}
     sr.entries = {
-        ("h1", "Ironbridge"): {"lab": 0.0, "skilled": 5.0,
+        ("h1", TOWN_IRON): {"lab": 0.0, "skilled": 5.0,
                                "ledger_move": True},
-        ("h2", "Northfield County New Town 1"): {"lab": 0.0,
+        ("h2", f"{COUNTY_IRON_NAME} New Town 1"): {"lab": 0.0,
                                                   "skilled": 2.0,
                                                   "ledger_move": True},
-        ("h3", "Eastmarch"): {"lab": 1.0, "skilled": 0.0,
+        ("h3", SECOND_BORDER_TOWN): {"lab": 1.0, "skilled": 0.0,
                               "ledger_move": False},
     }
     checks, gaps = sr.validate(cw=cw, country_of=lambda t: (
         cw.settlement_country.get(t)))
     assert gaps == []
-    assert any("staff register country valdris: moves == entries" in c
+    assert any(f"staff register country {PRIMARY_COUNTRY_ID}: moves == entries" in c
                for c in checks)
-    assert any("staff register country aldenmark: 1 entries total" in c
+    assert any(f"staff register country {SECOND_COUNTRY_ID}: 1 entries total" in c
                for c in checks)
 
 
@@ -127,15 +140,15 @@ def test_buyer_attribution_fallbacks():
     # _town_country without a full world: bind the registry +
     # settlement map lookups the method uses.
     reg = default_registry()
-    reg.add_country(generate_aldenmark_entry(20261024))
+    reg.add_country(generate_second_entry(20261024))
     ex = ExchangeWorld.__new__(ExchangeWorld)
     ex.cw = SimpleNamespace(
         country_registry=reg,
-        settlement_country={"Northfield County New Town 1": "valdris"})
+        settlement_country={f"{COUNTY_IRON_NAME} New Town 1": PRIMARY_COUNTRY_ID})
     ex._country_registry = lambda: get_registry(ex.cw)
-    assert ex._town_country("Eastmarch") == "aldenmark"
-    assert ex._town_country("Northfield County New Town 1") == "valdris"
-    assert ex._town_country("") == "valdris"  # legacy region companies
+    assert ex._town_country(SECOND_BORDER_TOWN) == SECOND_COUNTRY_ID
+    assert ex._town_country(f"{COUNTY_IRON_NAME} New Town 1") == PRIMARY_COUNTRY_ID
+    assert ex._town_country("") == PRIMARY_COUNTRY_ID  # legacy region companies
     assert ex._town_country("Nowhere") is None
-    assert ex._listing_country(SimpleNamespace(town="Eastmarch")) \
-        == "aldenmark"
+    assert ex._listing_country(SimpleNamespace(town=SECOND_BORDER_TOWN)) \
+        == SECOND_COUNTRY_ID

@@ -22,6 +22,9 @@ case in the package diagnostic: pre-fix day 360
 register 15 vs security 18, gap 3, exactly 3 prison
 flips; post-fix register 15 = security 15.
 """
+from vespera.neutral_gen import (
+    TOWN_IRON,
+)
 
 import pickle
 
@@ -73,7 +76,7 @@ def _case_id_with(pred, prefix):
 def _posted_case(world, sec, case_id, kind="petty_crime"):
     """Inject an arrested case, set + post its bail, return record."""
     case = SecurityCase(
-        case_id=case_id, town="Ironbridge", kind=kind,
+        case_id=case_id, town=TOWN_IRON, kind=kind,
         source="patrol", filed_day=0, stage="arrested")
     sec.cases[case_id] = case
     world.day = 5
@@ -140,7 +143,7 @@ def test_bondsman_forms_only_with_court_and_history_and_posts():
     # 9 set in 30 days: not enough.
     for i in range(9):
         world.bail_records[f"hist_{i}"] = BailRecord(
-            bail_id=f"b_{i}", case_id=f"hist_{i}", town="Ironbridge",
+            bail_id=f"b_{i}", case_id=f"hist_{i}", town=TOWN_IRON,
             kind="petty_crime", amount=150.0, flight_risk=0.0,
             setter="court", set_day=10)
     world.day = 15
@@ -148,7 +151,7 @@ def test_bondsman_forms_only_with_court_and_history_and_posts():
     assert len(world.bondsmen) == 0
     # 10th set: forms.
     world.bail_records["hist_9"] = BailRecord(
-        bail_id="b_9", case_id="hist_9", town="Ironbridge",
+        bail_id="b_9", case_id="hist_9", town=TOWN_IRON,
         kind="petty_crime", amount=150.0, flight_risk=0.0,
         setter="court", set_day=10)
     world._form_bondsmen(sec)
@@ -157,7 +160,7 @@ def test_bondsman_forms_only_with_court_and_history_and_posts():
     assert bm.cash == 500.0
     # Bondsman posts a petty bail: cash 500 - 150 + 15 fee = 365.
     case = SecurityCase(
-        case_id="bond_case", town="Ironbridge", kind="petty_crime",
+        case_id="bond_case", town=TOWN_IRON, kind="petty_crime",
         source="patrol", filed_day=0, stage="arrested")
     sec.cases["bond_case"] = case
     world.day = 16
@@ -175,7 +178,7 @@ def test_bondsman_forms_only_with_court_and_history_and_posts():
     # A bondsman with cash below the amount cannot post.
     bm.cash = 100.0
     case2 = SecurityCase(
-        case_id="bond_case2", town="Ironbridge", kind="white_collar",
+        case_id="bond_case2", town=TOWN_IRON, kind="white_collar",
         source="patrol", filed_day=0, stage="arrested")
     sec.cases["bond_case2"] = case2
     world.day = 17
@@ -188,21 +191,21 @@ def test_prison_flip_counts_release_and_other_flips_do_not():
     world = SecurityForcesWorld(seed=20261024)
     world.step()  # form forces / prisons
     force = next(f for f in world.forces.values()
-                 if f.kind == "police" and f.town == "Ironbridge")
+                 if f.kind == "police" and f.town == TOWN_IRON)
     prison = next(p for p in world.prisons.values()
-                  if p.town == "Ironbridge")
+                  if p.town == TOWN_IRON)
     prison.admissions = 1
     prison.releases = 0
     # Prison-stage flip: release must be counted.
     case = SecurityCase(
-        case_id="flip_prison", town="Ironbridge", kind="petty_crime",
+        case_id="flip_prison", town=TOWN_IRON, kind="petty_crime",
         source="patrol", filed_day=1, stage="prison",
         sentence_days=10, release_day=20)
     world.cases["flip_prison"] = case
     oid = next(f"ov_{i}" for i in range(1000)
                if md5_offset(f"oversight-verdict-ov_{i}") < 0.50)
     world.oversight_cases.append(OversightCase(
-        oversight_id=oid, force_id=force.force_id, town="Ironbridge",
+        oversight_id=oid, force_id=force.force_id, town=TOWN_IRON,
         kind="bribe_influence", filed_day=1, investigation_remaining=1,
         outcome="pending"))
     world._advance_oversight()
@@ -211,13 +214,13 @@ def test_prison_flip_counts_release_and_other_flips_do_not():
     assert prison.admissions - prison.releases == 0
     # Arrested-stage flip: no release (never admitted).
     case2 = SecurityCase(
-        case_id="flip_arrested", town="Ironbridge", kind="petty_crime",
+        case_id="flip_arrested", town=TOWN_IRON, kind="petty_crime",
         source="patrol", filed_day=1, stage="arrested")
     world.cases["flip_arrested"] = case2
     oid2 = next(f"ov2_{i}" for i in range(1000)
                 if md5_offset(f"oversight-verdict-ov2_{i}") < 0.50)
     world.oversight_cases.append(OversightCase(
-        oversight_id=oid2, force_id=force.force_id, town="Ironbridge",
+        oversight_id=oid2, force_id=force.force_id, town=TOWN_IRON,
         kind="bribe_influence", filed_day=1, investigation_remaining=1,
         outcome="pending"))
     world._advance_oversight()

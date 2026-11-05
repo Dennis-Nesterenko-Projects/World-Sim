@@ -199,7 +199,7 @@ def test_resume_rebuild_fresh_day1_pass():
     assert fresh.check("mine", "MineTown", "iron_ore") == "mine:no-seam"
 
 
-def test_environment_step_attaches_live_and_skips_valdris():
+def test_environment_step_attaches_live_and_skips_first_entry():
     env = EnvironmentWorld(seed=20261024)
     env.step()
     assert getattr(env.cw, "formation_gates", None) is None

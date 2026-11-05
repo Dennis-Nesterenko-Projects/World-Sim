@@ -1,4 +1,9 @@
 """Tests for vespera/innovation.py — R&D labs, projects, patents."""
+from vespera.neutral_gen import (
+    TOWN_GRAIN,
+    TOWN_IRON,
+    TOWN_TIMBER,
+)
 
 from vespera.innovation import (
     BRANCHES, Lab, Patent, Project, InnovationWorld, md5_offset,
@@ -13,7 +18,7 @@ def _world(days=10):
 
 def test_formation_and_budget_identity():
     world = _world(10)
-    for town in ("Ironbridge", "Lakeside", "Harrowfield"):
+    for town in (TOWN_IRON, TOWN_GRAIN, TOWN_TIMBER):
         assert any(l.town == town for l in world.labs.values())
     for lab in world.labs.values():
         assert lab.cash_identity_ok(), lab.lab_id
@@ -22,32 +27,32 @@ def test_formation_and_budget_identity():
 
 def test_researcher_pipeline():
     world = _world(3)
-    lab = next(l for l in world.labs.values() if l.town == "Ironbridge")
+    lab = next(l for l in world.labs.values() if l.town == TOWN_IRON)
     assert lab.status == "operating"
     assert lab.researchers_trained == 0.0
     world2 = _world(15)
-    lab2 = next(l for l in world2.labs.values() if l.town == "Ironbridge")
+    lab2 = next(l for l in world2.labs.values() if l.town == TOWN_IRON)
     assert lab2.researchers_graduates > 0
     assert lab2.researchers_trained > 0
 
 
 def test_project_progress_and_breakthrough_rule():
     world = _world(10)
-    lab = next(l for l in world.labs.values() if l.town == "Ironbridge")
+    lab = next(l for l in world.labs.values() if l.town == TOWN_IRON)
     lab.researchers_trained = lab.researchers_target
     lab.researchers_graduates = int(lab.researchers_target)
     lab.researchers_quality_total = lab.researchers_graduates * 0.9
-    proj = Project(project_id="proj_x", lab_id=lab.lab_id, town="Ironbridge",
+    proj = Project(project_id="proj_x", lab_id=lab.lab_id, town=TOWN_IRON,
                    branch="health", progress=29.0)
     world.projects[proj.project_id] = proj
     world._complete_project(lab, proj)
     assert proj.outcome == "breakthrough"
     assert len(world.patents) == 1
     # Low effectiveness -> incremental, no patent.
-    lab2 = Lab(lab_id="lab_low", town="Lakeside", status="operating",
+    lab2 = Lab(lab_id="lab_low", town=TOWN_GRAIN, status="operating",
                researchers_trained=1.0, researchers_target=4.0,
                researchers_graduates=1, researchers_quality_total=0.9)
-    proj2 = Project(project_id="proj_y", lab_id="lab_low", town="Lakeside",
+    proj2 = Project(project_id="proj_y", lab_id="lab_low", town=TOWN_GRAIN,
                     branch="health", progress=30.0)
     world.projects[proj2.project_id] = proj2
     world._complete_project(lab2, proj2)
@@ -59,10 +64,10 @@ def test_incremental_outcome():
     # Effectiveness 0.50 * 0.90 = 0.45: in [0.35, 0.60) -> incremental,
     # and an incremental result files no patent.
     world = _world(10)
-    lab = Lab(lab_id="lab_inc", town="Lakeside", status="operating",
+    lab = Lab(lab_id="lab_inc", town=TOWN_GRAIN, status="operating",
               researchers_trained=2.0, researchers_target=4.0,
               researchers_graduates=2, researchers_quality_total=1.8)
-    proj = Project(project_id="proj_inc", lab_id="lab_inc", town="Lakeside",
+    proj = Project(project_id="proj_inc", lab_id="lab_inc", town=TOWN_GRAIN,
                    branch="transport", progress=30.0)
     world.projects[proj.project_id] = proj
     before = len(world.patents)
@@ -73,8 +78,8 @@ def test_incremental_outcome():
 
 def test_patent_grant_reject_rule():
     world = _world(10)
-    lab = next(l for l in world.labs.values() if l.town == "Ironbridge")
-    patent = Patent(patent_id="pat_rule", lab_id=lab.lab_id, town="Ironbridge",
+    lab = next(l for l in world.labs.values() if l.town == TOWN_IRON)
+    patent = Patent(patent_id="pat_rule", lab_id=lab.lab_id, town=TOWN_IRON,
                     branch="health", novelty=0.90,
                     examination_days_remaining=1)
     world.patents[patent.patent_id] = patent
@@ -82,7 +87,7 @@ def test_patent_grant_reject_rule():
     assert patent.status == "granted"
     assert patent.granted_day is not None
     patent2 = Patent(patent_id="pat_rule2", lab_id=lab.lab_id,
-                     town="Ironbridge", branch="health", novelty=0.05,
+                     town=TOWN_IRON, branch="health", novelty=0.05,
                      examination_days_remaining=1)
     world.patents[patent2.patent_id] = patent2
     world._advance_lab(lab)
@@ -91,8 +96,8 @@ def test_patent_grant_reject_rule():
 
 def test_licensing_royalty_identity():
     world = _world(10)
-    lab = next(l for l in world.labs.values() if l.town == "Ironbridge")
-    patent = Patent(patent_id="pat_lic", lab_id=lab.lab_id, town="Ironbridge",
+    lab = next(l for l in world.labs.values() if l.town == TOWN_IRON)
+    patent = Patent(patent_id="pat_lic", lab_id=lab.lab_id, town=TOWN_IRON,
                     branch="health", status="granted", term_remaining=5)
     world.patents[patent.patent_id] = patent
     before = patent.royalties_total
@@ -105,19 +110,19 @@ def test_licensing_royalty_identity():
 
 def test_productivity_effect_and_cap():
     world = _world(10)
-    assert world.productivity_by_town["Ironbridge"] == 1.0
-    lab = next(l for l in world.labs.values() if l.town == "Ironbridge")
+    assert world.productivity_by_town[TOWN_IRON] == 1.0
+    lab = next(l for l in world.labs.values() if l.town == TOWN_IRON)
     for i in range(12):
         world.patents[f"pat_cap{i}"] = Patent(
-            patent_id=f"pat_cap{i}", lab_id=lab.lab_id, town="Ironbridge",
+            patent_id=f"pat_cap{i}", lab_id=lab.lab_id, town=TOWN_IRON,
             branch="health", status="granted")
     world._update_productivity()
-    assert world.productivity_by_town["Ironbridge"] == 1.20
+    assert world.productivity_by_town[TOWN_IRON] == 1.20
 
 
 def test_distress_closure():
     world = _world(10)
-    lab = next(l for l in world.labs.values() if l.town == "Ironbridge")
+    lab = next(l for l in world.labs.values() if l.town == TOWN_IRON)
     lab.cash = -100.0
     lab.distress_days = 9
     lab.researchers_trained = 0.0
@@ -127,7 +132,7 @@ def test_distress_closure():
 
 def test_branch_cycling():
     world = _world(10)
-    lab = next(l for l in world.labs.values() if l.town == "Ironbridge")
+    lab = next(l for l in world.labs.values() if l.town == TOWN_IRON)
     # The lab already started one project during the run, so the
     # next project is whatever branch follows in the cycle — the
     # check is that consecutive projects differ and follow the

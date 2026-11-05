@@ -4,6 +4,10 @@ The index and incremental totals must return exactly the values a
 full scan returns, on every day of a run, including after patent
 grant/expiry and project completion. No existing test is modified.
 """
+from vespera.neutral_gen import (
+    TOWN_GRAIN,
+    TOWN_IRON,
+)
 
 import json
 import os
@@ -85,7 +89,7 @@ def test_index_matches_full_scan_and_totals_every_day():
 
 def _world_with_lab():
     world = InnovationWorld(seed=20261024)
-    lab = Lab(lab_id="lab_test", town="Ironbridge", status="operating",
+    lab = Lab(lab_id="lab_test", town=TOWN_IRON, status="operating",
               researchers_trained=0.0, researchers_target=2.0,
               cash=1000.0, seed=1000.0)
     world.labs[lab.lab_id] = lab
@@ -96,7 +100,7 @@ def test_grant_rejection_and_expiry_move_counters():
     world, lab = _world_with_lab()
     # Pending patent, one examination day left, high novelty -> grant.
     patent = Patent(patent_id="pat_a", lab_id=lab.lab_id,
-                    town="Ironbridge", branch="health",
+                    town=TOWN_IRON, branch="health",
                     novelty=0.9, examination_days_remaining=1)
     world.patents[patent.patent_id] = patent
     world._sync_indexes()
@@ -105,10 +109,10 @@ def test_grant_rejection_and_expiry_move_counters():
     assert patent.status == "granted"
     assert world.totals()["patents_pending"] == 0.0
     assert world.totals()["patents_granted"] == 1.0
-    assert world._granted_plus_expired_by_town["Ironbridge"] == 1
+    assert world._granted_plus_expired_by_town[TOWN_IRON] == 1
     # Pending patent, low novelty -> rejection.
     patent2 = Patent(patent_id="pat_b", lab_id=lab.lab_id,
-                     town="Ironbridge", branch="health",
+                     town=TOWN_IRON, branch="health",
                      novelty=0.1, examination_days_remaining=1)
     world.patents[patent2.patent_id] = patent2
     world._sync_indexes()
@@ -123,7 +127,7 @@ def test_grant_rejection_and_expiry_move_counters():
     assert patent.status == "expired"
     assert world.totals()["patents_granted"] == 0.0
     assert world.totals()["patents_expired"] == 1.0
-    assert world._granted_plus_expired_by_town["Ironbridge"] == 1
+    assert world._granted_plus_expired_by_town[TOWN_IRON] == 1
     assert world.totals()["licensing_total"] == before_lic + 1.50
     _check_totals(world)
 
@@ -133,7 +137,7 @@ def test_direct_append_rebuilds_index():
     world.run(30)
     before = world.totals()["patents_filed"]
     patent = Patent(patent_id="pat_direct", lab_id="lab_direct",
-                    town="Lakeside", branch="transport", novelty=0.5)
+                    town=TOWN_GRAIN, branch="transport", novelty=0.5)
     world.patents[patent.patent_id] = patent
     # No tracked path was used, so totals() must rebuild and see it.
     assert world.totals()["patents_filed"] == before + 1.0
@@ -141,7 +145,7 @@ def test_direct_append_rebuilds_index():
         _full_scan_totals(world)["patents_pending"])
     assert world._patents_by_lab["lab_direct"] == [patent]
     project = Project(project_id="proj_direct", lab_id="lab_direct",
-                      town="Lakeside", branch="transport")
+                      town=TOWN_GRAIN, branch="transport")
     project.status = "completed"
     project.outcome = "breakthrough"
     world.projects[project.project_id] = project

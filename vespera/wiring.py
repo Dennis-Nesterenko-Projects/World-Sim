@@ -44,7 +44,7 @@ is about wiring, not reporting:
    world (hook in vespera/trades.py):
    ``clamp(children * 0.01, 6, 24)`` — children are the
    demographics child cohort for that town.  That gives
-   Ironbridge ~24, Lakeside ~18, Harrowfield ~12 at
+   the iron town ~24, the grain town ~18, the timber town ~12 at
    end-of-run child counts, instead of 12/12/12.  Intake
    is still drawn from non_labour_population through the
    existing led.students path, so a student is counted
@@ -99,7 +99,7 @@ The main run's bank is healthy (equity ~$1,082, defaults
 organically in 75 or 90 days.  This layer does NOT script
 a failure in the main run.  Instead run_wiring.py runs a
 second, separately labelled stressed run: a WiringWorld
-run 20 days, then every active loan of the Ironbridge
+run 20 days, then every active loan of the iron town
 bank is defaulted through the institutions layer's own
 _default_loan path (documented stress: simultaneous loan
 defaults), which drives equity below zero; the next

@@ -15,6 +15,9 @@ to a 0.011 tolerance that covers float rounding only.
 A harness difference is a bug, not a rule change, since
 the sim itself is not changed by the harness.
 """
+from vespera.neutral_gen import (
+    TOWN_IRON,
+)
 
 import csv
 import sys
@@ -37,13 +40,13 @@ def _step_world(days):
     # BailPrisonWorld is the current top world: it takes seed
     # only, and its MigrationSettlementWorld base defaults to
     # expansion_mode="population_growth" and capital_town=
-    # "Ironbridge" (the harness's fixed config).
+    # "the iron town" (the harness's fixed config).
     from vespera.bail_prison import BailPrisonWorld
     world = BailPrisonWorld(seed=20261024)
     for day in range(1, days + 1):
         if day == 22:
             try:
-                world.cw.towns["Ironbridge"].resources["coal"] = 100
+                world.cw.towns[TOWN_IRON].resources["coal"] = 100
             except Exception:
                 pass
         world.step()
@@ -98,7 +101,7 @@ def test_monthly_aggregates_match_daily_snapshot_control(tmp_path):
     for day in range(1, 76):
         if day == 22:
             try:
-                world.cw.towns["Ironbridge"].resources["coal"] = 100
+                world.cw.towns[TOWN_IRON].resources["coal"] = 100
             except Exception:
                 pass
         world.step()
@@ -158,16 +161,16 @@ def test_year_boundary_identity_series_present(tmp_path):
 
 def test_ecosystem_collapse_log_carries_town_and_type(tmp_path):
     result = run_long_run(5, tmp_path / "out", progress_path=tmp_path / "prog.log",
-                          verbose=False, _force_collapse=("Ironbridge", "forest"))
+                          verbose=False, _force_collapse=(TOWN_IRON, "forest"))
     log = _read_csv(tmp_path / "out" / "ThresholdLog.csv")
     events = [r for r in log if r["name"] == "ecosystem_collapse_event"]
     assert len(events) == 1
-    assert events[0]["town"] == "Ironbridge"
+    assert events[0]["town"] == TOWN_IRON
     assert events[0]["type"] == "forest"
     assert events[0]["day"] == "1"
     families = [r for r in log if r["name"] == "ecosystem_collapse"]
     assert len(families) == 1
-    assert families[0]["town"] == "Ironbridge"
+    assert families[0]["town"] == TOWN_IRON
     assert families[0]["type"] == "forest"
     # Still-0 families are present as rows, not omitted.
     still = [r for r in log if r["status"] == "still-0"]

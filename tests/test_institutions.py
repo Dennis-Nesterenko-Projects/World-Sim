@@ -5,6 +5,11 @@ no god-mode notes, no second country, no rollback.  Institution
 names are generated from function + town + cause, never from a
 preset list.
 """
+from vespera.neutral_gen import (
+    TOWN_GRAIN,
+    TOWN_IRON,
+    TOWN_TIMBER,
+)
 
 from vespera.institutions import (
     Institution, Loan, ProtoInstitution, generated_name, interest_rate,
@@ -16,7 +21,7 @@ def _world():
     return InstitutionsWorld(seed=20261024)
 
 
-def _operating_bank(world, town="Ironbridge", equity=5000.0, deposits=10000.0):
+def _operating_bank(world, town=TOWN_IRON, equity=5000.0, deposits=10000.0):
     bank = Institution(
         entity_id="inst_test_bank", kind="bank", function="Credit",
         cause="Capital Shortage", town=town,
@@ -57,7 +62,7 @@ def test_loan_reconciliation_and_repayment():
     w = _world()
     bank = _operating_bank(w)
     # Make a loan by hand through the world machinery's accounting.
-    loan = Loan(entity_id="loan_test", bank_id=bank.entity_id, town="Ironbridge",
+    loan = Loan(entity_id="loan_test", bank_id=bank.entity_id, town=TOWN_IRON,
                 borrower_site_id="site_x", borrower_site_name="Test Site",
                 principal=1000.0, remaining=1000.0, rate=0.10, term=10)
     bank.loans.append(loan)
@@ -83,7 +88,7 @@ def test_loan_reconciliation_and_repayment():
 def test_default_reduces_capital_and_failure_loses_deposits():
     w = _world()
     bank = _operating_bank(w, equity=500.0, deposits=2000.0)
-    loan = Loan(entity_id="loan_bad", bank_id=bank.entity_id, town="Ironbridge",
+    loan = Loan(entity_id="loan_bad", bank_id=bank.entity_id, town=TOWN_IRON,
                 borrower_site_id="site_y", borrower_site_name="Bad Site",
                 principal=1000.0, remaining=1000.0, rate=0.10, term=10)
     bank.loans.append(loan)
@@ -106,10 +111,10 @@ def test_default_reduces_capital_and_failure_loses_deposits():
 def test_second_institution_proto_precedes_formal_and_service_works():
     w = _world()
     # Proto first, then formal: use the real state machine.
-    proto = ProtoInstitution(kind="union", town="Ironbridge", function="Labour",
+    proto = ProtoInstitution(kind="union", town=TOWN_IRON, function="Labour",
                              cause="Wage Pressure", first_day=1, active_days=7,
                              transactions=7, capital_pooled=100.0)
-    w.protos[("union", "Ironbridge")] = proto
+    w.protos[("union", TOWN_IRON)] = proto
     w._request_charter(proto)
     assert proto.charter_status == "pending"
     # No formal union operates before its charter is approved.
@@ -134,13 +139,13 @@ def test_second_institution_proto_precedes_formal_and_service_works():
     assert union.status == "operating"
     assert union.formed_day is not None
     assert union.charter_day <= union.formed_day
-    # Service effect: put a displaced group in Ironbridge, then
+    # Service effect: put a displaced group in the iron town, then
     # operate the union for a day; dues fund support and the
     # displaced group's grievance falls.
     from vespera.population_groups import PopulationGroup
     displaced = PopulationGroup(
         entity_id="pop_disp_test", name="Displaced Test", size=50.0,
-        grievance=0.85, cohesion=0.6, location="Ironbridge",
+        grievance=0.85, cohesion=0.6, location=TOWN_IRON,
         status="displaced", resentment=0.5)
     w.cw.displaced.append(displaced)
     w.cw.capital = 100000.0
@@ -153,11 +158,11 @@ def test_second_institution_proto_precedes_formal_and_service_works():
 
 def test_charter_required_no_operation_without_approval():
     w = _world()
-    proto = ProtoInstitution(kind="bank", town="Lakeside", function="Credit",
+    proto = ProtoInstitution(kind="bank", town=TOWN_GRAIN, function="Credit",
                              cause="Capital Shortage", first_day=1,
                              active_days=10, transactions=20,
                              capital_pooled=2000.0)
-    w.protos[("bank", "Lakeside")] = proto
+    w.protos[("bank", TOWN_GRAIN)] = proto
     w._request_charter(proto)
     app = next(a for a in w.gov.routed_permits
                if a.entity_id == proto.charter_app_id)
@@ -171,14 +176,14 @@ def test_charter_required_no_operation_without_approval():
 
 
 def test_generated_names_differ_by_town_and_are_not_preset():
-    a = generated_name("Credit", "Ironbridge", "Capital Shortage")
-    b = generated_name("Credit", "Lakeside", "Capital Shortage")
-    c = generated_name("Labour", "Ironbridge", "Wage Pressure")
+    a = generated_name("Credit", TOWN_IRON, "Capital Shortage")
+    b = generated_name("Credit", TOWN_GRAIN, "Capital Shortage")
+    c = generated_name("Labour", TOWN_IRON, "Wage Pressure")
     assert a != b and a != c
-    assert "Ironbridge" in a and "Lakeside" in b
+    assert TOWN_IRON in a and TOWN_GRAIN in b
     # No preset bank-name list is consulted: a new town/cause
     # combination generates a new name on the spot.
-    d = generated_name("Credit", "Harrowfield", "Capital Shortage")
+    d = generated_name("Credit", TOWN_TIMBER, "Capital Shortage")
     assert d not in (a, b, c)
 
 

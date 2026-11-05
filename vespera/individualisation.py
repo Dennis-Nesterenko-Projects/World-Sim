@@ -21,7 +21,7 @@ only, with the gap stated plainly in earlier milestones:
 
 * Pop landlords: the property milestone states pop
   landlords were NOT built — only family landlords (one
-  unit, Ironbridge, in the property run) and landlord
+  unit, the iron town, in the property run) and landlord
   companies existed.  A pop household with wealth could
   not buy a unit and rent it out as an individual.
 * Individual travellers: the transport milestone states
@@ -43,9 +43,9 @@ expansion settlements):
   town and its generated id.  A landlord forms from a
   documented condition: the town is in places() and the
   town's operating landlords are below a documented
-  target — max(1, population // 4000) — so Ironbridge
-  (12,000) targets 3, Lakeside (9,000) targets 2,
-  Harrowfield (6,000) targets 1, and a settlement
+  target — max(1, population // 4000) — so the iron town
+  (12,000) targets 3, the grain town (9,000) targets 2,
+  the timber town (6,000) targets 1, and a settlement
   (about 1,000) targets 1.  At most one new landlord
   forms per town per day, so the original towns reach
   target on days 3-5 and settlements on their first
@@ -56,7 +56,7 @@ expansion settlements):
   primitive in line with the property run's single
   family-landlord purchase ($504.74).  Seed cash is
   $1,000.00.  Where the existing housing / banking
-  systems reach, a landlord in Ironbridge — the only
+  systems reach, a landlord in the iron town — the only
   town with an operating commercial bank in backbone
   runs — buys with a mortgage: 80% of price ($400.00),
   rate 0.03 + 0.04 * md5_offset(landlord id) (0.03-0.07,
@@ -101,8 +101,8 @@ expansion settlements):
   Purposes cycle work, trade, family, tourism, in that
   order, as in the transport run's purpose split.
   Distances use the transport layer's route distances
-  where known — Ironbridge-Lakeside 120 km,
-  Ironbridge-Harrowfield 180 km, Lakeside-Harrowfield
+  where known — the iron town-the grain town 120 km,
+  the iron town-the timber town 180 km, the grain town-the timber town
   90 km — and a documented 90 km proxy for any other
   pair (settlement pairs).  Travel time is
   ceil(distance / 60) days at the transport spec's van
@@ -161,7 +161,7 @@ expansion settlements):
   sold, tenant moved out, no further flows).  In the
   run every landlord nets positive daily (rent $1.90
   minus tax $0.285 minus maintenance $0.10 minus, in
-  Ironbridge only, mortgage $1.00 = $0.515-$1.515/day),
+  the iron town only, mortgage $1.00 = $0.515-$1.515/day),
   so sale is proved in tests only, not from a run
   sale — stated plainly in the run summary.
 
@@ -207,12 +207,17 @@ with generated ids only — no real person names, no
 family names, and no company names are used.
 
 No real LLM call, no voting, no god-mode interventions
-in this run, no rollback, no second country (Valdris
+in this run, no rollback, no second country (the first entry
 only).  Determinism: hashlib.md5, never Python hash(),
 for every threshold and timing.
 """
 
 from __future__ import annotations
+from vespera.neutral_gen import (
+    TOWN_GRAIN,
+    TOWN_IRON,
+    TOWN_TIMBER,
+)
 
 import hashlib
 from collections import deque
@@ -237,9 +242,9 @@ QUEUE_CANCEL_DAYS = 7
 VAN_SPEED_KM_PER_DAY = 60.0
 PURPOSES = ("work", "trade", "family", "tourism")
 DISTANCES = {
-    tuple(sorted(("Ironbridge", "Lakeside"))): 120.0,
-    tuple(sorted(("Ironbridge", "Harrowfield"))): 180.0,
-    tuple(sorted(("Lakeside", "Harrowfield"))): 90.0,
+    tuple(sorted((TOWN_IRON, TOWN_GRAIN))): 120.0,
+    tuple(sorted((TOWN_IRON, TOWN_TIMBER))): 180.0,
+    tuple(sorted((TOWN_GRAIN, TOWN_TIMBER))): 90.0,
 }
 DEFAULT_DISTANCE = 90.0
 STOCK_PER_PERSON = 0.27
@@ -397,7 +402,7 @@ class IndividualisationWorld:
         landlord_id = f"landlord_{self._counter:04d}"
         mortgage = 0.0
         rate = 0.0
-        if town == "Ironbridge":
+        if town == TOWN_IRON:
             mortgage = PURCHASE_PRICE * MORTGAGE_SHARE
             rate = 0.03 + 0.04 * md5_offset(landlord_id)
         down = PURCHASE_PRICE - mortgage

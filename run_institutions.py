@@ -38,7 +38,7 @@ On top of it, vespera/institutions.py:
   formations, so a town with no bank is auditable, not
   decorative.
 
-ONE scripted run scenario event, labelled: day-22 Ironbridge
+ONE scripted run scenario event, labelled: day-22 the iron town
 coal seam thinning (300 -> 100), as in the unified /
 governments runs.  Institution formation comes from the
 threshold rules, never from the scripted event directly.
@@ -57,13 +57,16 @@ construction, grid lines, university and graduates)
 """
 
 from __future__ import annotations
+from vespera.neutral_gen import (
+    TOWN_IRON,
+)
 
 from pathlib import Path
 
 from vespera.governments import COUNTY_TOWNS, STATE_ID
 from vespera.institutions import InstitutionsWorld
 from vespera.unified_world import (
-    CHARACTERS, GEOGRAPHY, NAMED_PLACES, VALDRIS_FACTIONS, UnifiedEvent,
+    CHARACTERS, GEOGRAPHY, NAMED_PLACES, PRIMARY_FACTIONS, UnifiedEvent,
 )
 
 ROOT = Path(__file__).resolve().parent
@@ -96,7 +99,7 @@ def run() -> None:
             f"# {name}\n\n- Entity: `{eid}`\n- Parent: [[{parent}]]\n"
             f"- Influence: {influence}, approval: {approval}\n")
         rewritten += 1
-    for fac in VALDRIS_FACTIONS:
+    for fac in PRIMARY_FACTIONS:
         (VAULT / "Entities" / f"{fac.entity_id}.md").write_text(
             f"# {fac.name}\n\n- Entity: `{fac.entity_id}`\n"
             f"- Influence: {fac.influence}\n")
@@ -117,13 +120,13 @@ def run() -> None:
         ev_before = len(world.events)
         gov_before = len(gov.gov_events)
         if day == 22:
-            uw.cw.towns["Ironbridge"].resources["coal"] = 100
+            uw.cw.towns[TOWN_IRON].resources["coal"] = 100
             uw.events.append(UnifiedEvent(
-                day, "resource_event", "Ironbridge coal seam thinning",
+                day, "resource_event", "the iron town coal seam thinning",
                 "SCRIPTED RUN SCENARIO (labelled, not an LLM decision): "
-                "Ironbridge coal potential 300 -> 100/day. No closure "
+                "the iron town coal potential 300 -> 100/day. No closure "
                 "is scripted; closures follow from the starvation rule.",
-                "Ironbridge"))
+                TOWN_IRON))
         world.step()
         for inst in world.institutions:
             if inst.formed_day == day or inst.status in ("failed", "dissolved") \

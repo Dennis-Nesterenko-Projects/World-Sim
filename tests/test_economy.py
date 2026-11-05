@@ -1,4 +1,7 @@
 """Tests for the economy-deepening layer (vespera/economy.py)."""
+from vespera.neutral_gen import (
+    TOWN_IRON,
+)
 
 import pytest
 
@@ -76,7 +79,7 @@ def test_real_wage_falls_when_index_rises():
     world.run(5)
     # At an index of 200, the real wage is half the nominal wage.
     world.index_history.append((world.day, 200.0))
-    assert world.real_wage("Ironbridge", "skilled") == pytest.approx(
+    assert world.real_wage(TOWN_IRON, "skilled") == pytest.approx(
         world.band_wage["skilled"] / 2.0)
 
 
@@ -101,7 +104,7 @@ def test_debt_interest_repaid_tracked_separately_from_principal():
     # the fix, repaid_total counted the full cash repayment
     # while principal fell only by the principal portion, so
     # issued - repaid - written != principal by exactly the
-    # interest repaid (Harrowfield, traveller test world:
+    # interest repaid (the timber town, traveller test world:
     # -1.33).  Now repaid_total is the principal portion only
     # and interest repaid is tracked separately; total cash
     # repaid is the sum of the two, and no amount changes.
@@ -171,7 +174,7 @@ def test_tax_identity_positive_profit_only_and_gaps():
 
 
 def test_dissolution_removes_from_active_and_sums():
-    record = Dissolution(corp_id="corp_1", name="Corp 1", town="Ironbridge",
+    record = Dissolution(corp_id="corp_1", name="Corp 1", town=TOWN_IRON,
                          day=10, reason="all_members_closed",
                          cash_at_dissolution=300.0,
                          distribution={"company_a": 200.0, "company_b": 100.0})

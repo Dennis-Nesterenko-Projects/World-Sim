@@ -4,16 +4,16 @@ bank backbone.
 NEW script and NEW vault only.  It does NOT overwrite any
 existing vault or run_*.py.
 
-ONE scripted run scenario event, labelled: day-22 Ironbridge
+ONE scripted run scenario event, labelled: day-22 the iron town
 coal seam thinning (300 -> 100), as in previous runs.
 PLUS documented god-mode interventions, applied at
 documented days and logged separately as GOD-MODE (not
-organic): day 25 storm in Ironbridge only (severity 0.80,
-3 days), day 30 tungsten cube spawned in Ironbridge
+organic): day 25 storm in the iron town only (severity 0.80,
+3 days), day 30 tungsten cube spawned in the iron town
 (side 10 m), day 35 forced cash transfer of $500 between
 two backbone companies, day 40 forced policy change on
 the state government, day 45 spawned warehouse facility
-in Ironbridge (staff 8, cost $2,000 from the operator
+in the iron town (staff 8, cost $2,000 from the operator
 fund).  No downstream cascade is scripted: after each
 intervention the simulation runs organically from the
 forced state.
@@ -24,10 +24,14 @@ Days:  75, seed 20261024
 
 NO real LLM call, no voting, no rollback / branch-
 restore (god-mode forces forward), no second country
-(Valdris only).
+(the first entry only).
 """
 
 from __future__ import annotations
+from vespera.neutral_gen import (
+    STATE_ID,
+    TOWN_IRON,
+)
 
 from pathlib import Path
 
@@ -70,7 +74,7 @@ def _pick_policy_target(world):
     """State government env_standard if present, else the first
     government with a policy.  Returns (gov_id, key, old) or None."""
     govs = world.gov.governments or {}
-    state = govs.get("state_central_province")
+    state = govs.get(STATE_ID)
     if state is not None and "env_standard" in (state.policies or {}):
         return state.entity_id, "env_standard", float(
             state.policies["env_standard"])
@@ -93,22 +97,22 @@ def run() -> None:
     print("Day | Ops | God-mode applied | Weather | Fund")
     for day in range(1, DAYS + 1):
         if day == 22:
-            world.cw.towns["Ironbridge"].resources["coal"] = 100
+            world.cw.towns[TOWN_IRON].resources["coal"] = 100
             uw = world.base.prop.ins.housing.fam.comp.base.uw
             uw.events.append(UnifiedEvent(
-                day, "resource_event", "Ironbridge coal seam thinning",
+                day, "resource_event", "the iron town coal seam thinning",
                 "SCRIPTED RUN SCENARIO (labelled, not an LLM decision): "
-                "Ironbridge coal potential 300 -> 100/day. No closure "
+                "the iron town coal potential 300 -> 100/day. No closure "
                 "is scripted; closures follow from the starvation rule.",
-                "Ironbridge"))
+                TOWN_IRON))
         world.step()
         # God-mode interventions, applied AFTER the backbone
         # step on their day, so the forced day is recorded
         # and the next backbone days run organically from it.
         if day == 25:
-            world.apply_weather("Ironbridge", "storm", 0.80, 3, day=day)
+            world.apply_weather(TOWN_IRON, "storm", 0.80, 3, day=day)
         if day == 30:
-            world.apply_spawn_object("Ironbridge", "tungsten", 10.0, day=day)
+            world.apply_spawn_object(TOWN_IRON, "tungsten", 10.0, day=day)
         if day == 35:
             pair = _pick_transfer_pair(world)
             if pair is not None:
@@ -126,7 +130,7 @@ def run() -> None:
                 new_value = min(2.0, old + 0.05)
                 world.apply_force_policy(gov_id, key, new_value, day=day)
         if day == 45:
-            world.apply_spawn_facility("Ironbridge", "warehouse", 8.0,
+            world.apply_spawn_facility(TOWN_IRON, "warehouse", 8.0,
                                        2000.0, day=day)
         snap = {
             "day": day, "ops": len(cw.operations), "capital": cw.capital,
@@ -294,9 +298,9 @@ def run() -> None:
     storm_days = len(storm_rows)
     (VAULT / "Reports" / "Run_Summary.md").write_text(
         "# Run Summary — God-mode operator interventions\n\n"
-        f"- Run: {DAYS} days, seed {SEED}, towns Ironbridge 12,000 / "
-        f"Lakeside 9,000 / Harrowfield 6,000, single country Valdris only.\n"
-        "- One labelled run-scenario event only: day-22 Ironbridge coal "
+        f"- Run: {DAYS} days, seed {SEED}, towns the iron town 12,000 / "
+        f"the grain town 9,000 / the timber town 6,000, single country the first entry only.\n"
+        "- One labelled run-scenario event only: day-22 the iron town coal "
         "seam thinning 300 -> 100, plus the documented god-mode "
         "interventions below (labelled GOD-MODE, not organic).\n"
         "- No downstream cascade was scripted for any intervention.\n\n"
@@ -305,7 +309,7 @@ def run() -> None:
         f"rejected: {len(world.rejected_interventions)}\n"
         f"- Storm: {storm_days} storm-effect days in "
         + (", ".join(storm_towns) if storm_towns else "none")
-        + " (Ironbridge storm day 25, severity 0.80, 3 days; "
+        + " (the iron town storm day 25, severity 0.80, 3 days; "
         "other towns 0 storm-effect days)\n"
         f"- Spawned objects: {len(world.spawned_objects)}, mass "
         f"{world.total_spawned_mass_tonnes:,.0f} tonnes, hauling "

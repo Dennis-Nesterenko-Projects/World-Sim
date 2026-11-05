@@ -8,12 +8,12 @@ checkpoint file, and it does NOT attempt a 360-day pilot or a
 Run:  python run_bureaucracy.py [--days N]
 Vault: Bureaucracy_Vault/
 Days:  75 (default), seed 20261024, mode population_growth, capital
-       Ironbridge.
+       the iron town.
 Chain: BailPrisonWorld -- the backbone chain itself, no wrapper:
        capacity, staffing, bargaining and the policy connections
        live in vespera/governments.py, inside the chain.
 
-ONE labelled run-scenario event only: day-22 Ironbridge coal seam
+ONE labelled run-scenario event only: day-22 the iron town coal seam
 thinning 300 -> 100, as in the media run, so this run is
 comparable to the media baseline (ops 145, capital $45,329.96,
 demographics 27,018.79, settlements 1/964.0, bail 40/15, prison
@@ -37,6 +37,9 @@ inputs, not reworked here.
 """
 
 from __future__ import annotations
+from vespera.neutral_gen import (
+    TOWN_IRON,
+)
 
 import argparse
 import json
@@ -95,13 +98,13 @@ def run(days: int, vault: Path = VAULT) -> None:
     for day in range(1, days + 1):
         if day == 22:
             try:
-                cw.towns["Ironbridge"].resources["coal"] = 100
+                cw.towns[TOWN_IRON].resources["coal"] = 100
             except Exception as exc:  # noqa: BLE001 - labelled event guard
                 world.events.append(
                     f"Day {day}: labelled coal event skipped: {exc}")
             world.events.append(
                 "Day 22: SCRIPTED RUN SCENARIO (labelled, not an LLM "
-                "decision): Ironbridge coal potential 300 -> 100/day.")
+                "decision): the iron town coal potential 300 -> 100/day.")
         world.step()
         if day in SNAP_DAYS and day <= days:
             snaps[day] = bureau_snapshot(govw)

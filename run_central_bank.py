@@ -4,7 +4,7 @@ resolution — on top of the demographics backbone.
 NEW script and NEW vault only.  It does NOT overwrite any
 existing vault or run_*.py.
 
-ONE scripted run scenario event, labelled: day-22 Ironbridge
+ONE scripted run scenario event, labelled: day-22 the iron town
 coal seam thinning (300 -> 100), as in previous runs.  No
 bank failure, central bank rate change, deposit insurance
 payout, or resolution is scripted for a specific entity:
@@ -23,11 +23,14 @@ Vault: CentralBank_Vault/
 Days:  75, seed 20261024
 
 NO real LLM call, no voting, no god-mode force/spawn notes,
-no rollback, no second country (Valdris only, one central
+no rollback, no second country (the first entry only, one central
 bank).
 """
 
 from __future__ import annotations
+from vespera.neutral_gen import (
+    TOWN_IRON,
+)
 
 from pathlib import Path
 
@@ -68,14 +71,14 @@ def run() -> None:
     print("Day | Ops | Policy | Fund | CB loans | Banks")
     for day in range(1, DAYS + 1):
         if day == 22:
-            world.cw.towns["Ironbridge"].resources["coal"] = 100
+            world.cw.towns[TOWN_IRON].resources["coal"] = 100
             uw = world.prop.ins.housing.fam.comp.base.uw
             uw.events.append(UnifiedEvent(
-                day, "resource_event", "Ironbridge coal seam thinning",
+                day, "resource_event", "the iron town coal seam thinning",
                 "SCRIPTED RUN SCENARIO (labelled, not an LLM decision): "
-                "Ironbridge coal potential 300 -> 100/day. No closure "
+                "the iron town coal potential 300 -> 100/day. No closure "
                 "is scripted; closures follow from the starvation rule.",
-                "Ironbridge"))
+                TOWN_IRON))
         world.step()
         banks = world._operating_banks()
         mort_rates = sorted(
@@ -149,7 +152,7 @@ def run() -> None:
         "\n## Checks\n\n" + "\n".join(f"- {c}" for c in checks) + "\n")
 
     (VAULT / "Entities" / "central_bank.md").write_text(
-        "# Central Bank of Valdris (one national bank)\n\n"
+        "# Central Bank of the first entry (one national bank)\n\n"
         f"- Policy rate at end: {world.policy_rate_value:.2%}\n"
         f"- Government borrowing rate at end (reported, not applied): "
         f"{world.gov_borrowing_rate:.2%}\n"
@@ -219,7 +222,7 @@ def run() -> None:
         round(m.rate, 4) for m in world.housing.mortgages.values()
         if m.status == "active")
     lines = ["# Central Bank\n\n",
-             "One central bank for Valdris only.  Policy rule, "
+             "One central bank for the first entry only.  Policy rule, "
              "deposit insurance cap ($500), premium (0.10% of "
              "deposits/day), lender-of-last-resort terms, and "
              "resolution order are documented in "
@@ -286,9 +289,9 @@ def run() -> None:
     ops = len(cw.operations)
     (VAULT / "Reports" / "Run_Summary.md").write_text(
         "# Run Summary — Central bank, deposit insurance, bank failure resolution\n\n"
-        f"- Run: {DAYS} days, seed {SEED}, towns Ironbridge 12,000 / "
-        f"Lakeside 9,000 / Harrowfield 6,000, single country Valdris only.\n"
-        "- One labelled run-scenario event only: day-22 Ironbridge coal "
+        f"- Run: {DAYS} days, seed {SEED}, towns the iron town 12,000 / "
+        f"the grain town 9,000 / the timber town 6,000, single country the first entry only.\n"
+        "- One labelled run-scenario event only: day-22 the iron town coal "
         "seam thinning 300 -> 100.\n"
         "- No bank failure, central bank rate change, deposit insurance "
         "payout, or resolution was scripted for a specific entity.\n\n"

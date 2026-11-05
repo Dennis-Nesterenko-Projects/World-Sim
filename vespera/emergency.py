@@ -14,7 +14,7 @@ rewrite backbone ledgers.
 
 WHAT WAS MISSING, AND WHAT THIS ADDS
 --------------------------------------
-Before this layer, Valdris had police and a military, but
+Before this layer, the first entry had police and a military, but
 no fire service, no ambulance service, and no rescue
 service at all.  Fire was literally an unpriced insurance
 type: no recorded fire history, no invented rate, no
@@ -82,7 +82,7 @@ ledgers that validate on their own identities, and is a
 documented future hook, not claimed here.
 
 No real LLM call, no voting, no god-mode interventions in
-this run, no rollback, no second country (Valdris only).
+this run, no rollback, no second country (the first entry only).
 Incidents, response, and outcomes remain abstract
 simulation effects: no violent or graphic injury detail
 is modelled or described.  Determinism: hashlib.md5,
@@ -538,7 +538,7 @@ class EmergencyWorld:
         # Recruit up to the daily rate, capped by BOTH the staff
         # target and the labour supply.  (First version capped
         # only by labour supply, so staff ballooned far past
-        # target — Ironbridge fire reached 116 vs a target of
+        # target — the iron town fire reached 116 vs a target of
         # 30 — wages outran allocations and stations closed.
         # Recruitment now stops at target.)
         if st.status in ("operating", "distressed"):

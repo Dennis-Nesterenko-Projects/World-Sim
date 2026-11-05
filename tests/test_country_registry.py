@@ -1,10 +1,23 @@
 """Country-registry tests (D8 step 10).
 
-Pins the Valdris entry to the pre-registry literals (these expected
-values ARE the old literals, kept here as regression pins, not as
-live copies), the uniqueness invariants, the cw publication, and
-the Valdris-only behaviour that the bit-identical gate depends on.
+Pins the first entry to the generated structure (towns, populations,
+routes, treasuries, tax rates), the uniqueness invariants, the cw
+publication, and the first-entry-only behaviour that the bit-identical
+gate depends on.
 """
+from vespera.neutral_gen import (
+    COUNTY_GRAIN_ID,
+    COUNTY_IRON_ID,
+    COUNTY_IRON_NAME,
+    PRIMARY_COUNTRY_ID,
+    SECOND_BORDER_TOWN,
+    SECOND_CAPITAL_TOWN,
+    SECOND_COUNTRY_ID,
+    STATE_ID,
+    TOWN_GRAIN,
+    TOWN_IRON,
+    TOWN_TIMBER,
+)
 import copy
 
 import pytest
@@ -12,65 +25,43 @@ import pytest
 from vespera.country_registry import (
     CountryEntry,
     CountryRegistry,
-    VALDRIS_ENTRY,
+    FIRST_ENTRY,
     default_registry,
+    generate_second_entry,
     get_registry,
 )
 
 
-def _aldenmark_like():
-    """A minimal second entry with distinct names/ids (shape only;
-    the smoke run's generator produces the real one)."""
-    return CountryEntry(
-        country_id="aldenmark",
-        name="Aldenmark",
-        government_id="country_aldenmark",
-        state_id="state_aldenmark_province",
-        state_name="Aldenmark Province",
-        towns=("Aldenmark City", "Borderton"),
-        town_population={"Aldenmark City": 10000.0, "Borderton": 9000.0},
-        town_county={"Aldenmark City": "county_aldenmark",
-                     "Borderton": "county_aldenmark"},
-        county_towns={"county_aldenmark": ["Aldenmark City", "Borderton"]},
-        county_names={"county_aldenmark": "Aldenmark County"},
-        town_resources={"Aldenmark City": {"iron_ore": 10, "coal": 10},
-                        "Borderton": {"iron_ore": 10, "coal": 10}},
-        energy_supply={"Aldenmark City": 500, "Borderton": 400},
-        water_supply={"Aldenmark City": 500, "Borderton": 400},
-        route_km={("Aldenmark City", "Borderton"): 70.0},
-        treasury_starts={"country": 120000.0, "state": 30000.0,
-                         "county": 15000.0, "town": 5000.0},
-        tax_rates={"country": 0.05, "state": 0.03, "county": 0.02,
-                   "town": 0.01},
-        gov_split={"country": 5.0 / 11.0, "state": 3.0 / 11.0,
-                   "county": 2.0 / 11.0, "town": 1.0 / 11.0},
-    )
+def _second_entry_like():
+    """The real second entry from the neutral generator (seed 20261024)."""
+    return generate_second_entry()
 
 
-def test_valdris_entry_matches_old_literals():
-    e = VALDRIS_ENTRY
-    assert e.towns == ("Ironbridge", "Lakeside", "Harrowfield")
-    assert list(e.town_population) == ["Ironbridge", "Lakeside", "Harrowfield"]
-    assert e.town_population == {"Ironbridge": 12000.0, "Lakeside": 9000.0,
-                                 "Harrowfield": 6000.0}
-    assert list(e.town_county) == ["Ironbridge", "Harrowfield", "Lakeside"]
-    assert e.town_county == {"Ironbridge": "county_northfield",
-                            "Harrowfield": "county_northfield",
-                            "Lakeside": "county_southport"}
-    assert e.county_towns == {"county_northfield": ["Ironbridge", "Harrowfield"],
-                             "county_southport": ["Lakeside"]}
-    assert e.route_km == {("Ironbridge", "Lakeside"): 120.0,
-                          ("Ironbridge", "Harrowfield"): 180.0,
-                          ("Lakeside", "Harrowfield"): 90.0}
+def test_first_entry_matches_generated_structure():
+    e = FIRST_ENTRY
+    assert e.towns == (TOWN_IRON, TOWN_GRAIN, TOWN_TIMBER)
+    assert list(e.town_population) == [TOWN_IRON, TOWN_GRAIN, TOWN_TIMBER]
+    assert e.town_population == {TOWN_IRON: 12000.0, TOWN_GRAIN: 9000.0,
+                                 TOWN_TIMBER: 6000.0}
+    assert list(e.town_county) == [TOWN_IRON, TOWN_TIMBER, TOWN_GRAIN]
+    assert e.town_county == {TOWN_IRON: COUNTY_IRON_ID,
+                            TOWN_TIMBER: COUNTY_IRON_ID,
+                            TOWN_GRAIN: COUNTY_GRAIN_ID}
+    assert e.county_towns == {COUNTY_IRON_ID: [TOWN_IRON, TOWN_TIMBER],
+                             COUNTY_GRAIN_ID: [TOWN_GRAIN]}
+    assert e.route_km == {(TOWN_IRON, TOWN_GRAIN): 120.0,
+                          (TOWN_IRON, TOWN_TIMBER): 180.0,
+                          (TOWN_GRAIN, TOWN_TIMBER): 90.0}
     assert e.treasury_starts == {"country": 120000.0, "state": 30000.0,
                                 "county": 15000.0, "town": 5000.0}
     assert e.tax_rates == {"country": 0.05, "state": 0.03, "county": 0.02,
                           "town": 0.01}
-    assert e.government_ids() == ["country_valdris",
-                                  "state_central_province",
-                                  "county_northfield", "county_southport",
-                                  "town_ironbridge", "town_lakeside",
-                                  "town_harrowfield"]
+    assert e.government_ids() == [FIRST_ENTRY.government_id,
+                                  STATE_ID,
+                                  COUNTY_IRON_ID, COUNTY_GRAIN_ID,
+                                  f"town_{TOWN_IRON.lower()}",
+                                  f"town_{TOWN_GRAIN.lower()}",
+                                  f"town_{TOWN_TIMBER.lower()}"]
 
 
 def test_module_constants_are_entry_views():
@@ -83,106 +74,106 @@ def test_module_constants_are_entry_views():
     from vespera.services import TOWN_POPULATION as sp
     from vespera.transport import ROUTE_DISTANCE
     from vespera.unified_world import TOWN_OF_COUNTY
-    assert gp is VALDRIS_ENTRY.town_population
-    assert sp is VALDRIS_ENTRY.town_population
-    assert ip is VALDRIS_ENTRY.town_population
-    assert gc is VALDRIS_ENTRY.town_county
-    assert cc is VALDRIS_ENTRY.town_county
-    assert COUNTY_TOWNS is VALDRIS_ENTRY.county_towns
-    assert TOWN_OF_COUNTY is VALDRIS_ENTRY.county_towns
-    assert ROUTE_DISTANCE is VALDRIS_ENTRY.route_km
-    assert GOV_SPLIT is VALDRIS_ENTRY.gov_split
-    assert TAX_RATES is VALDRIS_ENTRY.tax_rates
-    assert TOWNS_BACKBONE is VALDRIS_ENTRY.towns
+    assert gp is FIRST_ENTRY.town_population
+    assert sp is FIRST_ENTRY.town_population
+    assert ip is FIRST_ENTRY.town_population
+    assert gc is FIRST_ENTRY.town_county
+    assert cc is FIRST_ENTRY.town_county
+    assert COUNTY_TOWNS is FIRST_ENTRY.county_towns
+    assert TOWN_OF_COUNTY is FIRST_ENTRY.county_towns
+    assert ROUTE_DISTANCE is FIRST_ENTRY.route_km
+    assert GOV_SPLIT is FIRST_ENTRY.gov_split
+    assert TAX_RATES is FIRST_ENTRY.tax_rates
+    assert TOWNS_BACKBONE is FIRST_ENTRY.towns
 
 
 def test_unified_towns_match_entry():
     from vespera.unified_world import TOWNS
-    assert [t.name for t in TOWNS] == list(VALDRIS_ENTRY.towns)
+    assert [t.name for t in TOWNS] == list(FIRST_ENTRY.towns)
     for t in TOWNS:
-        assert t.population == VALDRIS_ENTRY.town_population[t.name]
-        assert t.resources == VALDRIS_ENTRY.town_resources[t.name]
-        assert t.energy_supply == VALDRIS_ENTRY.energy_supply[t.name]
-        assert t.water_supply == VALDRIS_ENTRY.water_supply[t.name]
+        assert t.population == FIRST_ENTRY.town_population[t.name]
+        assert t.resources == FIRST_ENTRY.town_resources[t.name]
+        assert t.energy_supply == FIRST_ENTRY.energy_supply[t.name]
+        assert t.water_supply == FIRST_ENTRY.water_supply[t.name]
 
 
 def test_registry_lookups_and_routes():
     reg = default_registry()
-    assert reg.country_of_town("Ironbridge") == "valdris"
+    assert reg.country_of_town(TOWN_IRON) == PRIMARY_COUNTRY_ID
     assert reg.country_of_town("Nowhere") is None
-    assert reg.country_of_county("county_southport") == "valdris"
-    assert reg.population("valdris", "Lakeside") == 9000.0
-    assert reg.county_of("valdris", "Harrowfield") == "county_northfield"
-    assert reg.towns_of_county("valdris", "county_northfield") == [
-        "Ironbridge", "Harrowfield"]
-    assert reg.towns_in_order() == ["Ironbridge", "Lakeside", "Harrowfield"]
-    assert reg.route_km("Lakeside", "Ironbridge") == 120.0  # unordered
-    assert reg.route_km("Ironbridge", "Nowhere") is None
-    assert reg.route_countries("Ironbridge", "Lakeside") == (
-        "valdris", "valdris")
-    assert reg.same_country("Ironbridge", "Harrowfield") is True
-    assert reg.same_country("Ironbridge", "Nowhere") is False
+    assert reg.country_of_county(COUNTY_GRAIN_ID) == PRIMARY_COUNTRY_ID
+    assert reg.population(PRIMARY_COUNTRY_ID, TOWN_GRAIN) == 9000.0
+    assert reg.county_of(PRIMARY_COUNTRY_ID, TOWN_TIMBER) == COUNTY_IRON_ID
+    assert reg.towns_of_county(PRIMARY_COUNTRY_ID, COUNTY_IRON_ID) == [
+        TOWN_IRON, TOWN_TIMBER]
+    assert reg.towns_in_order() == [TOWN_IRON, TOWN_GRAIN, TOWN_TIMBER]
+    assert reg.route_km(TOWN_GRAIN, TOWN_IRON) == 120.0  # unordered
+    assert reg.route_km(TOWN_IRON, "Nowhere") is None
+    assert reg.route_countries(TOWN_IRON, TOWN_GRAIN) == (
+        PRIMARY_COUNTRY_ID, PRIMARY_COUNTRY_ID)
+    assert reg.same_country(TOWN_IRON, TOWN_TIMBER) is True
+    assert reg.same_country(TOWN_IRON, "Nowhere") is False
 
 
 def test_add_country_collisions_raise():
     reg = default_registry()
     with pytest.raises(ValueError, match="duplicate country_id"):
-        reg.add_country(VALDRIS_ENTRY)
-    clash_town = _aldenmark_like()
+        reg.add_country(FIRST_ENTRY)
+    clash_town = _second_entry_like()
     clash_town = CountryEntry(**{**clash_town.__dict__,
-                                 "towns": ("Ironbridge", "Borderton")})
+                                 "towns": (TOWN_IRON, SECOND_BORDER_TOWN)})
     with pytest.raises(ValueError, match="town-name collision"):
         reg.add_country(clash_town)
-    clash_county = _aldenmark_like()
+    clash_county = _second_entry_like()
     clash_county = CountryEntry(
         **{**clash_county.__dict__,
-           "town_county": {"Aldenmark City": "county_northfield",
-                           "Borderton": "county_northfield"},
-           "county_towns": {"county_northfield": ["Aldenmark City",
-                                                  "Borderton"]},
-           "county_names": {"county_northfield": "Northfield County"}})
+           "town_county": {SECOND_CAPITAL_TOWN: COUNTY_IRON_ID,
+                           SECOND_BORDER_TOWN: COUNTY_IRON_ID},
+           "county_towns": {COUNTY_IRON_ID: [SECOND_CAPITAL_TOWN,
+                                                  SECOND_BORDER_TOWN]},
+           "county_names": {COUNTY_IRON_ID: COUNTY_IRON_NAME}})
     with pytest.raises(ValueError, match="county-id collision"):
         reg.add_country(clash_county)
 
 
 def test_add_country_owns_copies():
     reg = default_registry()
-    reg.add_country(_aldenmark_like())
-    assert reg.towns_in_order() == ["Ironbridge", "Lakeside", "Harrowfield",
-                                    "Aldenmark City", "Borderton"]
-    assert reg.route_km("Aldenmark City", "Borderton") == 70.0
-    assert reg.same_country("Ironbridge", "Aldenmark City") is False
+    reg.add_country(_second_entry_like())
+    assert reg.towns_in_order() == [TOWN_IRON, TOWN_GRAIN, TOWN_TIMBER,
+                                    SECOND_CAPITAL_TOWN, SECOND_BORDER_TOWN]
+    assert reg.route_km(SECOND_CAPITAL_TOWN, SECOND_BORDER_TOWN) == 185.0
+    assert reg.same_country(TOWN_IRON, SECOND_CAPITAL_TOWN) is False
     # Mutating the registry copy must not corrupt the module entry.
-    reg.entries["valdris"].town_population["Ironbridge"] = 1.0
-    assert VALDRIS_ENTRY.town_population["Ironbridge"] == 12000.0
+    reg.entries[PRIMARY_COUNTRY_ID].town_population[TOWN_IRON] = 1.0
+    assert FIRST_ENTRY.town_population[TOWN_IRON] == 12000.0
 
 
 def test_get_registry_fallback():
     class OldWorld:
         pass
     reg = get_registry(OldWorld())
-    assert list(reg.entries) == ["valdris"]
-    assert reg.country_of_town("Lakeside") == "valdris"
+    assert list(reg.entries) == [PRIMARY_COUNTRY_ID]
+    assert reg.country_of_town(TOWN_GRAIN) == PRIMARY_COUNTRY_ID
 
 
 def test_governments_world_publishes_registry():
     from vespera.governments import GovernmentsWorld
     govw = GovernmentsWorld(seed=20261024)
     reg = govw.unified.cw.country_registry
-    assert list(reg.entries) == ["valdris"]
-    assert reg.country_of_town("Harrowfield") == "valdris"
-    assert list(govw.governments) == VALDRIS_ENTRY.government_ids()
-    assert govw.governments["country_valdris"].treasury == 120000.0
-    assert govw.governments["town_lakeside"].treasury == 5000.0
+    assert list(reg.entries) == [PRIMARY_COUNTRY_ID]
+    assert reg.country_of_town(TOWN_TIMBER) == PRIMARY_COUNTRY_ID
+    assert list(govw.governments) == FIRST_ENTRY.government_ids()
+    assert govw.governments[FIRST_ENTRY.government_id].treasury == 120000.0
+    assert govw.governments[f"town_{TOWN_GRAIN.lower()}"].treasury == 5000.0
 
 
-def test_route_permit_unchanged_for_valdris():
+def test_route_permit_unchanged_for_first_entry():
     from vespera.governments import GovernmentsWorld
     govw = GovernmentsWorld(seed=20261024)
-    assert govw.route_permit(("Ironbridge",)) == ("town", "town_ironbridge")
-    assert govw.route_permit(("Ironbridge", "Harrowfield")) == (
-        "county", "county_northfield")
-    assert govw.route_permit(("Ironbridge", "Lakeside")) == (
-        "state", "state_central_province")
+    assert govw.route_permit((TOWN_IRON,)) == ("town", f"town_{TOWN_IRON.lower()}")
+    assert govw.route_permit((TOWN_IRON, TOWN_TIMBER)) == (
+        "county", COUNTY_IRON_ID)
+    assert govw.route_permit((TOWN_IRON, TOWN_GRAIN)) == (
+        "state", STATE_ID)
     assert govw.route_permit((), national=True) == (
-        "country", "country_valdris")
+        "country", FIRST_ENTRY.government_id)

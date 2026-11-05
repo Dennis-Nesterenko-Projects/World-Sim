@@ -8,6 +8,9 @@ checkpoint shape) closes as before. Day is advanced explicitly
 between _food_step calls, the same direct-drive pattern as
 test_processor_starvation_closure.
 """
+from vespera.neutral_gen import (
+    TOWN_IRON,
+)
 
 import sys
 from pathlib import Path
@@ -33,8 +36,8 @@ def _starving_world(grace_until_day):
     con = w._construction()
     # A zero-workforce farm exists (supply infrastructure present)
     # but harvests nothing, so the processor starves.
-    farm = _op("grace_farm", "Ironbridge", "grain", "farm", 10.0, 0.0, -1.1)
-    food = _op("grace_food", "Ironbridge", "food", "enterprise", 10.0, 10.0, 2.9)
+    farm = _op("grace_farm", TOWN_IRON, "grain", "farm", 10.0, 0.0, -1.1)
+    food = _op("grace_food", TOWN_IRON, "food", "enterprise", 10.0, 10.0, 2.9)
     food.grace_until_day = grace_until_day
     con.operations[farm.entity_id] = farm
     con.operations[food.entity_id] = food
@@ -43,7 +46,7 @@ def _starving_world(grace_until_day):
 
 def _starve_day(w, day):
     w.day = day
-    w.town_state["Ironbridge"].grain_stock = 0.0
+    w.town_state[TOWN_IRON].grain_stock = 0.0
     w._food_step()
 
 

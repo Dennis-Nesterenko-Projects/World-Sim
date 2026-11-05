@@ -7,6 +7,11 @@ is unchanged. A bare wrapper setattr to academia_stage = 4 is
 UNSAFE and forbidden: it leaves students, faculty, town, and
 university id at defaults, yielding 5.0 graduates from nothing.
 """
+from vespera.neutral_gen import (
+    TOWN_GRAIN,
+    TOWN_IRON,
+    TOWN_TIMBER,
+)
 import unittest
 
 from vespera.bail_prison import BailPrisonWorld
@@ -16,19 +21,19 @@ from vespera.emergent_generation import Town
 
 def make_world(stage=0):
     towns = [
-        Town("Ironbridge", 12000,
+        Town(TOWN_IRON, 12000,
              {"iron_ore": 400, "coal": 300, "timber": 50, "grain": 30,
               "herbs": 0, "fibre": 20}, energy_supply=600, water_supply=400),
-        Town("Lakeside", 9000,
+        Town(TOWN_GRAIN, 9000,
              {"iron_ore": 20, "coal": 20, "timber": 100, "grain": 400,
               "herbs": 20, "fibre": 80}, energy_supply=500, water_supply=600),
-        Town("Harrowfield", 6000,
+        Town(TOWN_TIMBER, 6000,
              {"iron_ore": 50, "coal": 50, "timber": 300, "grain": 200,
               "herbs": 100, "fibre": 50}, energy_supply=400, water_supply=400),
     ]
-    distances = {("Ironbridge", "Lakeside"): 2.0,
-                 ("Ironbridge", "Harrowfield"): 3.0,
-                 ("Lakeside", "Harrowfield"): 2.0}
+    distances = {(TOWN_IRON, TOWN_GRAIN): 2.0,
+                 (TOWN_IRON, TOWN_TIMBER): 3.0,
+                 (TOWN_GRAIN, TOWN_TIMBER): 2.0}
     return ConstructionWorld(towns, seed=20261024, distances=distances,
                              import_enabled=False, academia_start_stage=stage)
 
@@ -65,10 +70,10 @@ class TestAcademiaStartHook(unittest.TestCase):
         world.step()
         students, faculty = ACADEMIA_SITE[4][0], ACADEMIA_SITE[4][1]
         self.assertEqual(world.academia_stage, 4)
-        self.assertEqual(world.academia_town, "Ironbridge")  # largest town
+        self.assertEqual(world.academia_town, TOWN_IRON)  # largest town
         self.assertEqual(world.academia_students, students)
         self.assertEqual(world.academia_faculty, faculty)
-        self.assertEqual(world.academia_university_id, "uni_ironbridge")
+        self.assertEqual(world.academia_university_id, f"uni_{TOWN_IRON.lower()}")
         self.assertTrue(world.academia_departments)
         self.assertEqual(len(world.academia_departments),
                          len(world.academia_research))
@@ -78,7 +83,7 @@ class TestAcademiaStartHook(unittest.TestCase):
             sum(d.faculty for d in world.academia_departments), faculty)
         self.assertTrue(all(r.funding == 5000.0
                             for r in world.academia_research))
-        led = world.ledgers["Ironbridge"]
+        led = world.ledgers[TOWN_IRON]
         self.assertEqual(led.students, students)
         self.assertEqual(led.faculty, faculty)
         # Graduates from a real site state: 600 / 30 = 20.0, NOT the
@@ -105,7 +110,7 @@ class TestAcademiaStartHook(unittest.TestCase):
         world = make_world(stage=1)
         world.step()
         self.assertEqual(world.academia_stage, 1)
-        self.assertEqual(world.academia_town, "Ironbridge")
+        self.assertEqual(world.academia_town, TOWN_IRON)
         self.assertEqual(world.academia_students, 0.0)
         self.assertEqual(world.academia_faculty, 0.0)
         self.assertEqual(world.academia_university_id, "")
@@ -147,7 +152,7 @@ class TestAcademiaStartHook(unittest.TestCase):
         # university state — the symptom the hook exists to avoid.
         world = make_world()
         world.academia_stage = 4
-        world.academia_town = "Ironbridge"
+        world.academia_town = TOWN_IRON
         world.step()
         self.assertEqual(world.graduates_total, 5.0)
         self.assertEqual(world.academia_students, 0.0)

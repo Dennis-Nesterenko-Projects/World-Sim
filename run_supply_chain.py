@@ -5,7 +5,7 @@ run_stochastic_demo.py, and it does NOT call
 VesperaWorld.sync_to_obsidian() (full-vault rewrite every day).
 
 Product (chosen for this run; the stapler was only an example):
-the Meridian Field Lantern, a portable lantern assembled from a
+the regional Field Lantern, a portable lantern assembled from a
 housing, a switch spring, and fasteners, packed in a cardboard box.
 
 Chain, upstream first:
@@ -42,6 +42,11 @@ Days:  12 (baseline, disruption, lagged recovery)
 """
 
 from __future__ import annotations
+from vespera.neutral_gen import (
+    REGION_NAME,
+    TOWN_GRAIN,
+    TOWN_IRON,
+)
 
 from pathlib import Path
 
@@ -69,15 +74,15 @@ def node(eid, name, kind, company, inventory, recipe=None, base=0.0,
 
 def build_world() -> SupplyChainWorld:
     companies = [
-        Company("co_steel", "Ironbridge Steel Supply", 500000.0),
-        Company("co_cardboard", "Meridian Cardboard Supply", 500000.0),
-        Company("co_housing", "Ironbridge Housing Works", 500000.0),
-        Company("co_spring", "Meridian Spring Works", 500000.0),
-        Company("co_fastener", "Ironbridge Fastener Works", 500000.0),
-        Company("co_packaging", "Meridian Packaging Company", 500000.0),
-        Company("co_assembly", "Ironbridge Assembly Plant", 500000.0),
-        Company("co_distribution", "Meridian Distribution", 500000.0),
-        Company("co_store", "Lakeside General Store", 500000.0),
+        Company("co_steel", f"{TOWN_IRON} Steel Supply", 500000.0),
+        Company("co_cardboard", f"{REGION_NAME} Cardboard Supply", 500000.0),
+        Company("co_housing", f"{TOWN_IRON} Housing Works", 500000.0),
+        Company("co_spring", f"{REGION_NAME} Spring Works", 500000.0),
+        Company("co_fastener", f"{TOWN_IRON} Fastener Works", 500000.0),
+        Company("co_packaging", f"{REGION_NAME} Packaging Company", 500000.0),
+        Company("co_assembly", f"{TOWN_IRON} Assembly Plant", 500000.0),
+        Company("co_distribution", f"{REGION_NAME} Distribution", 500000.0),
+        Company("co_store", f"{TOWN_GRAIN} General Store", 500000.0),
     ]
     nodes = [
         node("node_steel", "Steel Supplier", "raw_supplier", "co_steel",
@@ -141,7 +146,7 @@ def build_world() -> SupplyChainWorld:
     w("pop_packaging_labourers", "Packaging Labourers", "node_packaging", 24, 10)
     w("pop_packaging_technicians", "Packaging Technicians", "node_packaging", 8, 14)
     w("pop_packaging_management", "Packaging Management", "node_packaging", 2, 18)
-    w("pop_assembly_labourers", "Assembly Labourers", "node_assembly", 48, 10)
+    w("pop_assembly_workforce", "assembly workforce", "node_assembly", 48, 10)
     w("pop_assembly_technicians", "Assembly Technicians", "node_assembly", 16, 14)
     w("pop_assembly_management", "Assembly Management", "node_assembly", 5, 18)
     w("pop_dist_loaders", "Distribution Loaders", "node_distribution", 20, 10)
@@ -178,7 +183,7 @@ def node_note(world: SupplyChainWorld, nd: Node, engine=None) -> str:
     lines = [f"# {nd.name}", "", f"- Entity: `{nd.entity_id}`",
              f"- Kind: `{nd.kind}`",
              f"- Operated by: [[{nd.company_id}]]",
-             f"- Location: Ironbridge, Valdris"]
+             f"- Location: the iron town, the first entry"]
     if nd.recipe is not None:
         ins = ", ".join(f"{q:g} x {item}" for item, q in nd.recipe.inputs.items()) or "none (raw production)"
         lines += ["", f"- Recipe: {ins} -> {nd.recipe.output_qty:g} x {nd.recipe.output_item}",
@@ -246,7 +251,7 @@ def write_all_entities(world: SupplyChainWorld) -> None:
     for g in world.workforce:
         (VAULT / "Entities" / f"{g.entity_id}.md").write_text(group_note(g))
     (VAULT / "World Index.md").write_text(
-        "# Meridian Field Lantern supply chain\n\n"
+        f"# {REGION_NAME} Field Lantern supply chain\n\n"
         "Chain: Steel Supplier -> Housing / Spring / Fastener Makers, "
         "Cardboard Supplier -> Packaging Company, all -> Assembly Plant "
         "-> Distribution Centre -> General Store.\n\n"
@@ -278,7 +283,7 @@ def rewrite_changed(world: SupplyChainWorld, changed: list, engine=None) -> int:
 def daily_report(world: SupplyChainWorld, record, delta, pressure=None,
                  emergent_events=None) -> str:
     inv = record.node_inventory
-    lines = [f"# Day {record.day:04d} — Meridian Field Lantern chain", ""]
+    lines = [f"# Day {record.day:04d} — the region Field Lantern chain", ""]
     if record.notes:
         lines += [f"**Event:** {'; '.join(record.notes)}", ""]
     if pressure is not None:
@@ -287,7 +292,7 @@ def daily_report(world: SupplyChainWorld, record, delta, pressure=None,
                   f"- Assembly quota: {pressure['quota']:.0f} lanterns, "
                   f"output: {pressure['output']:.0f}, "
                   f"shortfall: {pressure['shortfall']:.0%}",
-                  f"- Assembly Labourers grievance: {pressure['grievance']:.2f} "
+                  f"- the assembly workforce grievance: {pressure['grievance']:.2f} "
                   f"(formation threshold 0.55), cohesion: {pressure['cohesion']:.2f} "
                   f"(minimum 0.60), consecutive shortfall days: {pressure['consecutive']}",
                   f"- Condition tags today: {', '.join(sorted(pressure['tags'])) or 'none'}",
@@ -335,10 +340,10 @@ def run() -> None:
     # candidate size >= 20 (see vespera/population_groups.py).
     engine = EmergentGroupEngine()
     parent = PopulationGroup(
-        entity_id="pop_assembly_labourers", name="Assembly Labourers",
-        size=48.0, grievance=0.35, cohesion=0.60, location="Ironbridge",
+        entity_id="pop_assembly_workforce", name="assembly workforce",
+        size=48.0, grievance=0.35, cohesion=0.60, location=TOWN_IRON,
         employer_node_id="node_assembly",
-        affiliations=["employed_by:node_assembly", "resides_in:Ironbridge"])
+        affiliations=["employed_by:node_assembly", f"resides_in:{TOWN_IRON}"])
     quota = 55.0
     consecutive = 0
     last_tags = set()
@@ -425,9 +430,9 @@ def run() -> None:
               f"{len(engine.active):8d} | {rewritten}")
     # Summary, built from the stored day records, not a history scan.
     lines = ["# Supply-chain run summary (12 days)", "",
-             "Product: Meridian Field Lantern. Spring Maker halted days 5-6.",
+             f"Product: {REGION_NAME} Field Lantern. Spring Maker halted days 5-6.",
              "Quota pressure: Assembly Plant quota 55 lanterns/day; "
-             "shortfall raises Assembly Labourers' grievance (see daily reports).",
+             "shortfall raises the assembly workforce' grievance (see daily reports).",
              "", "| Day | Assembly spring stock | Assembly output | Distributor stock | Store stock | Store price |",
              "|----:|----------------------:|----------------:|------------------:|------------:|------------:|"]
     for record in world.day_records:

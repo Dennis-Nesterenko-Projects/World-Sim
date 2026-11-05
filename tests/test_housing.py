@@ -1,4 +1,9 @@
 """Tests for the housing market."""
+from vespera.neutral_gen import (
+    TOWN_GRAIN,
+    TOWN_IRON,
+    TOWN_TIMBER,
+)
 
 from vespera.housing import (
     HousingWorld, Mortgage, TownStock, housing_factor,
@@ -35,7 +40,7 @@ def test_housing_factor():
 
 
 def test_stock_accounting_initial():
-    stock = TownStock(town="Ironbridge", total=3150.0, owner_pop=2400.0,
+    stock = TownStock(town=TOWN_IRON, total=3150.0, owner_pop=2400.0,
                       rental_pop=450.0, vacant=300.0)
     assert stock.check() is None
     stock.vacant = 299.0
@@ -44,7 +49,7 @@ def test_stock_accounting_initial():
 
 def test_world_landlords_and_builds():
     world = HousingWorld(seed=20261024)
-    assert set(world.landlords) == {"Ironbridge", "Lakeside", "Harrowfield"}
+    assert set(world.landlords) == {TOWN_IRON, TOWN_GRAIN, TOWN_TIMBER}
     for comp in world.landlords.values():
         assert comp.kind == "housing" and comp.cash == 0.0
     totals_before = {t: s.total for t, s in world.stocks.items()}
@@ -72,7 +77,7 @@ class _StubFamily:
         self.housing_status = "owned"
 
 
-def _bank(town="Ironbridge"):
+def _bank(town=TOWN_IRON):
     return Institution(
         entity_id="bank_test", kind="bank", function="Credit",
         cause="Capital Shortage", town=town, name="Test Bank",
@@ -84,9 +89,9 @@ def test_mortgage_payment_reconciles():
     world = HousingWorld(seed=20261024)
     bank = _bank()
     world.inst.institutions.append(bank)
-    fam = _StubFamily("fam_test", "Ironbridge", "Test family", 100.0)
+    fam = _StubFamily("fam_test", TOWN_IRON, "Test family", 100.0)
     mort = Mortgage(entity_id="mort_test", unit_id="unit_test",
-                    town="Ironbridge", borrower_family_id="fam_test",
+                    town=TOWN_IRON, borrower_family_id="fam_test",
                     bank_id="bank_test", principal=480.0, balance=480.0,
                     rate=0.12, daily_payment=mortgage_daily_payment(480.0, 0.12))
     world.mortgages[mort.entity_id] = mort
@@ -103,17 +108,17 @@ def test_foreclosure_after_grace():
     world = HousingWorld(seed=20261024)
     bank = _bank()
     world.inst.institutions.append(bank)
-    fam = _StubFamily("fam_test", "Ironbridge", "Test family", 0.0)
-    stock = world.stocks["Ironbridge"]
+    fam = _StubFamily("fam_test", TOWN_IRON, "Test family", 0.0)
+    stock = world.stocks[TOWN_IRON]
     stock.owner_family += 1.0
     stock.vacant -= 1.0
     from vespera.housing import HousingUnit
-    unit = HousingUnit(entity_id="unit_test", town="Ironbridge",
+    unit = HousingUnit(entity_id="unit_test", town=TOWN_IRON,
                        spec="standard", status="owned",
                        owner_family_id="fam_test")
     world.units[unit.entity_id] = unit
     mort = Mortgage(entity_id="mort_test", unit_id="unit_test",
-                    town="Ironbridge", borrower_family_id="fam_test",
+                    town=TOWN_IRON, borrower_family_id="fam_test",
                     bank_id="bank_test", principal=480.0, balance=400.0,
                     rate=0.12, daily_payment=8.96, arrears_days=6)
     unit.mortgage_id = mort.entity_id
@@ -147,24 +152,24 @@ def test_distress_sale_reconciles():
     world = HousingWorld(seed=20261024)
     bank = _bank()
     world.inst.institutions.append(bank)
-    fam = _StubFamily("fam_test", "Ironbridge", "Test family", 10.0)
-    stock = world.stocks["Ironbridge"]
+    fam = _StubFamily("fam_test", TOWN_IRON, "Test family", 10.0)
+    stock = world.stocks[TOWN_IRON]
     stock.owner_family += 1.0
     stock.vacant -= 1.0
     from vespera.housing import HousingUnit
-    unit = HousingUnit(entity_id="unit_test", town="Ironbridge",
+    unit = HousingUnit(entity_id="unit_test", town=TOWN_IRON,
                        spec="standard", status="owned",
                        owner_family_id="fam_test")
     world.units[unit.entity_id] = unit
     mort = Mortgage(entity_id="mort_test", unit_id="unit_test",
-                    town="Ironbridge", borrower_family_id="fam_test",
+                    town=TOWN_IRON, borrower_family_id="fam_test",
                     bank_id="bank_test", principal=240.0, balance=200.0,
                     rate=0.12, daily_payment=4.48)
     unit.mortgage_id = mort.entity_id
     world.mortgages[mort.entity_id] = mort
     bank.loans_outstanding = 200.0
     bank.cash = 5800.0  # 5,800 cash + 200 loans = 5,000 deposits + 1,000 equity
-    landlord = world.landlords["Ironbridge"]
+    landlord = world.landlords[TOWN_IRON]
     landlord.cash = 10000.0
     world.day = 10
     for _ in range(5):
@@ -177,7 +182,7 @@ def test_distress_sale_reconciles():
 
 def test_landlord_rent_is_taxed():
     world = HousingWorld(seed=20261024)
-    landlord = world.landlords["Ironbridge"]
+    landlord = world.landlords[TOWN_IRON]
     landlord.cash = 1000.0
     world._landlord_tax(landlord, 100.0)
     # 21% of $100 profit, capped at cash, paid to governments.

@@ -1,4 +1,9 @@
 """Tests for trade schools, informal skill, class tiers, cultures."""
+from vespera.neutral_gen import (
+    TOWN_GRAIN,
+    TOWN_IRON,
+    TOWN_TIMBER,
+)
 
 from pathlib import Path
 
@@ -39,7 +44,7 @@ def test_informal_skill_without_enrolment():
 def test_tier_partition_sums_exactly():
     world = TradesWorld(seed=20261024)
     world.run(20)
-    for town in ("Ironbridge", "Lakeside", "Harrowfield"):
+    for town in (TOWN_IRON, TOWN_GRAIN, TOWN_TIMBER):
         dist = world.tier_distribution_for(town)
         total = dist["low"] + dist["medium"] + dist["high"] + dist["elite"]
         assert abs(total - dist["total"]) < 1e-6
@@ -58,9 +63,9 @@ def test_culture_forms_with_no_conflict_events():
     Only trait drift toward town means, with interaction weight 1.
     """
     engine = CultureEngine(seed=12345)
-    engine.ensure_unit("Ironbridge", "Metal", 200.0)
-    engine.ensure_unit("Ironbridge", "Tools", 150.0)
-    engine.ensure_unit("Ironbridge", "Food", 120.0)
+    engine.ensure_unit(TOWN_IRON, "Metal", 200.0)
+    engine.ensure_unit(TOWN_IRON, "Tools", 150.0)
+    engine.ensure_unit(TOWN_IRON, "Food", 120.0)
     for _ in range(60):
         engine.update(interaction_weight=1.0)
     assert len(engine.active_cultures()) >= 1
@@ -75,8 +80,8 @@ def test_different_seed_produces_different_cultures():
     """Proof (b): same starting world, different seed -> different cultures."""
     def run_seed(seed):
         engine = CultureEngine(seed=seed)
-        engine.ensure_unit("Ironbridge", "Metal", 200.0)
-        engine.ensure_unit("Ironbridge", "Tools", 150.0)
+        engine.ensure_unit(TOWN_IRON, "Metal", 200.0)
+        engine.ensure_unit(TOWN_IRON, "Tools", 150.0)
         for _ in range(60):
             engine.update(interaction_weight=1.0)
         cultures = engine.active_cultures()
@@ -109,8 +114,8 @@ def test_no_event_to_ethic_mapping_in_code():
 
 def test_culture_merge_and_dissolve():
     engine = CultureEngine(seed=999)
-    engine.ensure_unit("Lakeside", "Food", 200.0)
-    engine.ensure_unit("Lakeside", "Tools", 200.0)
+    engine.ensure_unit(TOWN_GRAIN, "Food", 200.0)
+    engine.ensure_unit(TOWN_GRAIN, "Tools", 200.0)
     for _ in range(60):
         engine.update(interaction_weight=1.0)
     assert engine.active_cultures()
@@ -132,7 +137,7 @@ def test_quick_start_produces_nonempty_world_and_differs_by_seed():
     assert len(w1.culture_engine.active_cultures()) >= 1
     # Proof (a), per town: quick-start must give every town a culture.
     towns_with_culture = {c.town for c in w1.culture_engine.active_cultures()}
-    assert towns_with_culture == {"Ironbridge", "Lakeside", "Harrowfield"}, towns_with_culture
+    assert towns_with_culture == {TOWN_IRON, TOWN_GRAIN, TOWN_TIMBER}, towns_with_culture
     assert r1["schools_created"] >= 1
     assert {s.town for s in w1.schools} and len(w1.schools) <= 6  # at most 2 per town
     w2, r2 = quick(777)

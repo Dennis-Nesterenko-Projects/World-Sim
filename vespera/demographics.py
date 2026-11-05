@@ -588,7 +588,7 @@ class DemographicsWorld:
         # Cohort state per backbone town, seeded at day-0
         # remaining population (no migrants yet, so this is
         # the full town population).
-        # REGISTRY (phase 2): union towns (Valdris-only: same).
+        # REGISTRY (phase 2): union towns (first-entry-only: same).
         self.cohorts: Dict[str, TownCohorts] = {}
         for town in self.exp._union_towns():
             total = self.exp.remaining_population(town)
@@ -602,7 +602,7 @@ class DemographicsWorld:
         # Fixture cohorts (J1, Earth harness only): REAL
         # TownCohorts for the frozen manifest fixture towns,
         # in a SEPARATE store from self.cohorts. Default
-        # empty, so Valdris chains see zero change. Seeded
+        # empty, so the first entry chains see zero change. Seeded
         # only by seed_fixture_cohorts, called by the Earth
         # harness chain builder at world construction, after
         # verify_manifest passes and before day 1. No
@@ -1124,7 +1124,7 @@ class DemographicsWorld:
                     f"cohorts absent from live accounting")
         # Country conservation, partitioned per country (a
         # settlement's cohorts count toward its origins'
-        # country), plus the global union check. Valdris-only:
+        # country), plus the global union check. first-entry-only:
         # the global check is identical to the old one.
         for _entry in self.exp._reg_entries():
             _etowns = _entry.towns

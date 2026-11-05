@@ -5,6 +5,14 @@ except the ones the run itself produces in test_full_run;
 the unit tests below drive the layer directly so they do
 not depend on backbone trajectory.
 """
+from vespera.neutral_gen import (
+    COUNTY_IRON_ID,
+    STATE_ID,
+    TOWN_GRAIN,
+    TOWN_IRON,
+    TOWN_TIMBER,
+    COUNTY_IRON_NAME,
+)
 
 import math
 
@@ -26,8 +34,8 @@ def _world():
 def _settlement(world, pop=500.0):
     s = Settlement(
         settlement_id="settlement_0001", name="Test County New Town 1",
-        county_id="county_northfield", county_name="Northfield County",
-        origins=("Ironbridge",), dominant_origin="Ironbridge",
+        county_id=COUNTY_IRON_ID, county_name=COUNTY_IRON_NAME,
+        origins=(TOWN_IRON,), dominant_origin=TOWN_IRON,
         status="operating", formed_day=1, population=pop,
         housing_total=125.0, housing_built=125.0)
     return s
@@ -50,10 +58,10 @@ def test_pressure_thresholds_are_conjunctive():
 def test_migration_conserves_population_and_frees_units():
     w = _world()
     s = _settlement(w, pop=0.0)
-    stock = w.housing.stocks["Ironbridge"]
+    stock = w.housing.stocks[TOWN_IRON]
     rental_before = stock.rental_pop
     vacant_before = stock.vacant
-    moved = w._move_migrants(s, {"Ironbridge": 40.0})
+    moved = w._move_migrants(s, {TOWN_IRON: 40.0})
     assert moved == 40.0
     assert s.population == 40.0
     assert stock.rental_pop == rental_before - 10.0
@@ -62,16 +70,16 @@ def test_migration_conserves_population_and_frees_units():
         stock.total - rental_before - vacant_before)
     assert stock.check() is None
     # Expansion ledger conserves the original 27,000.
-    total = sum(w.remaining_population(t) for t in ("Ironbridge", "Lakeside", "Harrowfield")) + s.population
+    total = sum(w.remaining_population(t) for t in (TOWN_IRON, TOWN_GRAIN, TOWN_TIMBER)) + s.population
     assert abs(total - 27000.0) < 1e-6
 
 
 def test_migration_capped_by_available_rental_units():
     w = _world()
     s = _settlement(w, pop=0.0)
-    stock = w.housing.stocks["Ironbridge"]
+    stock = w.housing.stocks[TOWN_IRON]
     stock.rental_pop = 2.0
-    moved = w._move_migrants(s, {"Ironbridge": 400.0})
+    moved = w._move_migrants(s, {TOWN_IRON: 400.0})
     assert moved == 8.0  # 2 units x 4 persons
     assert stock.rental_pop == 0.0
 
@@ -79,21 +87,21 @@ def test_migration_capped_by_available_rental_units():
 def test_charter_routing_by_scale():
     w = _world()
     # Single-county origins -> county authority.
-    w._start_candidate("Ironbridge", ["Ironbridge", "Harrowfield"])
+    w._start_candidate(TOWN_IRON, [TOWN_IRON, TOWN_TIMBER])
     cand = w._candidate
     assert cand.charter_level == "county"
-    assert cand.charter_authority_id == "county_northfield"
+    assert cand.charter_authority_id == COUNTY_IRON_ID
     # Multi-county origins -> state authority.
     w._candidate = None
-    w._start_candidate("Lakeside", ["Ironbridge", "Lakeside", "Harrowfield"])
+    w._start_candidate(TOWN_GRAIN, [TOWN_IRON, TOWN_GRAIN, TOWN_TIMBER])
     cand = w._candidate
     assert cand.charter_level == "state"
-    assert cand.charter_authority_id == "state_central_province"
+    assert cand.charter_authority_id == STATE_ID
 
 
 def test_charter_denial_resets_pressure():
     w = _world()
-    w._start_candidate("Ironbridge", ["Ironbridge"])
+    w._start_candidate(TOWN_IRON, [TOWN_IRON])
     cand = w._candidate
     auth = w.gov.governments[cand.charter_authority_id]
     auth.trust = 0.0
@@ -149,7 +157,7 @@ def test_link_passenger_freight_reconciliation():
     s = _settlement(w, pop=800.0)
     s.links = []
     w._step_settlement(s)
-    assert len(s.links) == 1  # origins = ("Ironbridge",)
+    assert len(s.links) == 1  # origins = ("the iron town",)
     link = s.links[0]
     assert link.travel_days >= 1
     # Step again so in-transit items deliver; reconciliation must hold.
@@ -171,9 +179,9 @@ def test_county_promotion_at_population_threshold():
 
 
 def test_no_second_country_infrastructure():
-    """Settlements sit inside Valdris counties/state only: no
+    """Settlements sit inside the first entry counties/state only: no
     settlement, county, or authority id outside the existing
-    Valdris county/state ids, and the world exposes no foreign
+    the first entry county/state ids, and the world exposes no foreign
     country object."""
     from vespera.governments import COUNTY_TOWNS, STATE_ID
     w = _world()
@@ -198,6 +206,6 @@ def test_full_run():
         assert len(s.links) >= 1
     passed, _checks, gaps = w.validate()
     assert passed, gaps
-    total = sum(w.remaining_population(t) for t in ("Ironbridge", "Lakeside", "Harrowfield")) + sum(
+    total = sum(w.remaining_population(t) for t in (TOWN_IRON, TOWN_GRAIN, TOWN_TIMBER)) + sum(
         s.population for s in w.settlements)
     assert abs(total - 27000.0) < 1.0

@@ -5,7 +5,7 @@ property + insurance + housing + families + companies).
 NEW script and NEW vault only.  It does NOT overwrite any
 existing vault or run_*.py.
 
-ONE scripted run scenario event, labelled: day-22 Ironbridge
+ONE scripted run scenario event, labelled: day-22 the iron town
 coal seam thinning (300 -> 100), as in previous runs.  No
 birth, ageing event, retirement, death, or succession is
 scripted for a specific entity.  In particular, the run
@@ -31,10 +31,13 @@ services for the next backbone day), and cohort
 conservation (country total = 27,000 + births - deaths).
 
 NO real LLM call, no voting, no god-mode force/spawn notes,
-no rollback, no second country (Valdris only).
+no rollback, no second country (the first entry only).
 """
 
 from __future__ import annotations
+from vespera.neutral_gen import (
+    TOWN_IRON,
+)
 
 from pathlib import Path
 
@@ -77,14 +80,14 @@ def run() -> None:
     print("Day | Ops | Births | Deaths | Retire | Labour | Pop")
     for day in range(1, DAYS + 1):
         if day == 22:
-            world.cw.towns["Ironbridge"].resources["coal"] = 100
+            world.cw.towns[TOWN_IRON].resources["coal"] = 100
             uw = world.prop.ins.housing.fam.comp.base.uw
             uw.events.append(UnifiedEvent(
-                day, "resource_event", "Ironbridge coal seam thinning",
+                day, "resource_event", "the iron town coal seam thinning",
                 "SCRIPTED RUN SCENARIO (labelled, not an LLM decision): "
-                "Ironbridge coal potential 300 -> 100/day. No closure "
+                "the iron town coal potential 300 -> 100/day. No closure "
                 "is scripted; closures follow from the starvation rule.",
-                "Ironbridge"))
+                TOWN_IRON))
         world.step()
         snap = {
             "day": day, "ops": len(cw.operations), "capital": cw.capital,
@@ -220,9 +223,9 @@ def run() -> None:
     ops = len(cw.operations)
     (VAULT / "Reports" / "Run_Summary.md").write_text(
         "# Run Summary — Age cohorts and demographics\n\n"
-        f"- Run: {DAYS} days, seed {SEED}, towns Ironbridge 12,000 / "
-        f"Lakeside 9,000 / Harrowfield 6,000, single country Valdris only.\n"
-        "- One labelled run-scenario event only: day-22 Ironbridge coal "
+        f"- Run: {DAYS} days, seed {SEED}, towns the iron town 12,000 / "
+        f"the grain town 9,000 / the timber town 6,000, single country the first entry only.\n"
+        "- One labelled run-scenario event only: day-22 the iron town coal "
         "seam thinning 300 -> 100.\n"
         "- No birth, ageing event, retirement, death, or succession "
         "was scripted for a specific entity.\n\n"

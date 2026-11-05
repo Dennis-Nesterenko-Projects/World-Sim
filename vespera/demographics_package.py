@@ -146,6 +146,10 @@ unchanged.
 """
 
 from __future__ import annotations
+from vespera.neutral_gen import (
+    CAPITAL_TOWN,
+    TOWN_IRON,
+)
 
 from typing import Dict, List, Optional
 
@@ -166,7 +170,7 @@ class DemographicsPackageWorld:
 
     def __init__(self, seed: int = 20261024,
                  expansion_mode: str = "population_growth",
-                 capital_town: str = "Ironbridge", countries=None):
+                 capital_town: str = CAPITAL_TOWN, countries=None):
         self.seed = seed
         self.day = 0
         self.base = MachineryWorld(seed=seed,

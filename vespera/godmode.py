@@ -123,7 +123,7 @@ counts.  Nothing forced is added to a backbone total.
 
 No real LLM call, no voting, no rollback / branch-
 restore (god-mode forces forward; it never restores
-history), no second country (Valdris only, towns and
+history), no second country (the first entry only, towns and
 settlements from the backbone).  Town names in this
 module come from the backbone (TOWNS) and from
 settlement objects at runtime, never from a hardcoded

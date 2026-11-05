@@ -2,16 +2,16 @@
 
 WHAT WAS MISSING, AND WHAT THIS ADDS
 --------------------------------------
-Valdris had exactly three towns for every milestone, and no
+the first entry had exactly three towns for every milestone, and no
 way to grow: population pressure, unmet service demand, and
 crowding had nowhere to go.  This layer adds expansion
-*inside* Valdris only — a new town, and (where the run
+*inside* the first entry only — a new town, and (where the run
 reaches it) a new county — under the same country
 government, the same currency, and the same national
 systems.  There are NO borders, customs, tariffs, exchange
 rates, interconnectors, or inter-country trade here, and
-none is built: a new town inside Valdris is a new
-administrative/geographic unit of Valdris, not a new
+none is built: a new town inside the first entry is a new
+administrative/geographic unit of the first entry, not a new
 country, and the existing country/state/county governments
 remain the only national-scale governments.
 
@@ -40,7 +40,7 @@ media outlets formed before it:
   * Charter, routed by scale, as in the governments
     layer: if the settlement's origin towns all sit in
     one county, the county government charters it; if
-    they span counties, the state (Central Province)
+    they span counties, the state (the state)
     charters it.  The charter score is
     0.5 * authority trust + 0.5 * holder approval, and
     the bar is 0.50.  A denied charter resets the
@@ -187,7 +187,7 @@ zero in the run — not filled with a county that never
 formed.  A new state layer is not reached at all: the
 settlement sits inside an existing county (or, for a
 multi-county settlement, under the existing state),
-and creating a second state inside Valdris would need
+and creating a second state inside the first entry would need
 a population and administrative scale this run does
 not reach; it is not built here.
 
@@ -213,6 +213,9 @@ LIMITATIONS, STATED PLAINLY
 """
 
 from __future__ import annotations
+from vespera.neutral_gen import (
+    PRIMARY_COUNTRY_ID,
+)
 
 import hashlib
 import math
@@ -593,13 +596,13 @@ class ExpansionWorld:
         # the dominant town's country — a settlement never
         # mixes origins across countries (no cross-border
         # migration mechanism exists yet). County/state come
-        # from the registry, not the Valdris literals.
+        # from the registry, not the first entry literals.
         from vespera.country_registry import get_registry
         _reg = get_registry(self.cw)
         if trigger == "pressure":
-            _dc = _reg.country_of_town(dominant) or "valdris"
+            _dc = _reg.country_of_town(dominant) or PRIMARY_COUNTRY_ID
             pressured = [t for t in pressured
-                         if (_reg.country_of_town(t) or "valdris") == _dc]
+                         if (_reg.country_of_town(t) or PRIMARY_COUNTRY_ID) == _dc]
         counties = {_reg.town_county(t) for t in pressured}
         if len(counties) == 1:
             county_id = next(iter(counties))
@@ -1024,14 +1027,14 @@ class ExpansionWorld:
 
     def _union_towns(self):
         # REGISTRY (phase 2): backbone towns in registry order
-        # (Valdris-only: the services TOWNS literal, same order).
+        # (first-entry-only: the services TOWNS literal, same order).
         try:
             return list(self.cw.towns)
         except Exception:
             return list(TOWNS)
 
     def _reg_entries(self):
-        # Registry entries in order (Valdris-only: [valdris]).
+        # Registry entries in order (first-entry-only: [the first entry]).
         from vespera.country_registry import get_registry
         try:
             return get_registry(self.cw).entries_in_order()
@@ -1056,7 +1059,7 @@ class ExpansionWorld:
         # Country of a settlement = country of its first origin
         # town (origins are same-country by the formation
         # guards in step()/_start_candidate); fallback to its
-        # county's entry, else Valdris for legacy objects.
+        # county's entry, else the first entry for legacy objects.
         from vespera.country_registry import get_registry
         reg = get_registry(self.cw)
         for origin in (getattr(settlement, "origins", []) or []):
@@ -1065,11 +1068,11 @@ class ExpansionWorld:
                 return c
         entry = reg.entry_for_county(
             getattr(settlement, "county_id", ""))
-        return entry.country_id if entry is not None else "valdris"
+        return entry.country_id if entry is not None else PRIMARY_COUNTRY_ID
 
     def remaining_population(self, town: str) -> float:
         # REGISTRY (phase 2): day-1 population from the cw Town
-        # (Aldenmark towns have no services TOWN_POPULATION
+        # (the second entry towns have no services TOWN_POPULATION
         # entry — the old lookup KeyErrored on them).
         return self._town_population(town) - self.migrants_by_origin.get(town, 0.0)
 
@@ -1147,10 +1150,10 @@ class ExpansionWorld:
                         # growth flag is world-global
                         # (towns_capital reads global
                         # demographics totals), so growth
-                        # settlements still form in Valdris
+                        # settlements still form in the first entry
                         # only. Per-country growth flags and
                         # per-country growth settlements are
-                        # future work; Aldenmark growth
+                        # future work; the second entry growth
                         # settlements are evidenced zero.
                         origins = list(TOWNS)
                         dominant = max(origins, key=lambda t: TOWN_POPULATION[t])
@@ -1295,7 +1298,7 @@ class ExpansionWorld:
         # Population conservation: no created population.
         # REGISTRY (phase 2): partitioned per country (a
         # settlement counts toward its origins' country) plus
-        # the global union check. Valdris-only: the global
+        # the global union check. first-entry-only: the global
         # check is identical to the old one.
         from vespera.country_registry import get_registry
         _reg = get_registry(self.cw)

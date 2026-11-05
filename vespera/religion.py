@@ -16,7 +16,7 @@ members — but it does NOT rewrite backbone ledgers.
 
 WHAT WAS MISSING, AND WHAT THIS ADDS
 --------------------------------------
-Before this layer, Valdris had population groups with
+Before this layer, the first entry had population groups with
 grievance and cohesion, emergent institutions (banks,
 unions), and trait-cluster cultures from the courts
 layer, but no religious congregation, no cultural
@@ -106,7 +106,7 @@ here, because the families layer does not name
 congregation members).
 
 No real LLM call, no voting, no god-mode interventions
-in this run, no rollback, no second country (Valdris
+in this run, no rollback, no second country (the first entry
 only).  Grievance, trust, and cohesion remain abstract
 simulation effects: no graphic religious conflict detail
 is modelled or described.  Determinism: hashlib.md5,

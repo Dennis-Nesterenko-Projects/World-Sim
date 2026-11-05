@@ -8,6 +8,10 @@ changes is storage: queued travellers live in a FIFO queue per
 directed pair, and delivered/cancelled travellers are archived into
 counts instead of staying in the active dict forever.
 """
+from vespera.neutral_gen import (
+    TOWN_GRAIN,
+    TOWN_IRON,
+)
 
 from collections import deque
 
@@ -33,13 +37,13 @@ def test_fifo_order_per_pair():
     # travellers and the order claim is isolated from run history.
     world = IndividualisationWorld(seed=20261024)
     world.day = 5
-    pair = ("Ironbridge", "Lakeside")
+    pair = (TOWN_IRON, TOWN_GRAIN)
     # Directly inserted queued records, deliberately out of id order.
-    late = Traveller(traveller_id="trav_9001", origin="Ironbridge",
-                     destination="Lakeside", purpose="work", status="queued",
+    late = Traveller(traveller_id="trav_9001", origin=TOWN_IRON,
+                     destination=TOWN_GRAIN, purpose="work", status="queued",
                      generated_day=world.day, queued_since_day=world.day)
-    early = Traveller(traveller_id="trav_1001", origin="Ironbridge",
-                      destination="Lakeside", purpose="trade", status="queued",
+    early = Traveller(traveller_id="trav_1001", origin=TOWN_IRON,
+                      destination=TOWN_GRAIN, purpose="trade", status="queued",
                       generated_day=world.day, queued_since_day=world.day)
     # generated_day is the same for both, so FIFO here is by the
     # sync insertion order only if ids are ignored — instead, use
@@ -66,11 +70,11 @@ def test_departure_cap_one_per_pair_per_day():
     # Unrun world, so only the inserted travellers compete for the slot.
     world = IndividualisationWorld(seed=20261024)
     world.day = 5
-    pair = ("Ironbridge", "Lakeside")
+    pair = (TOWN_IRON, TOWN_GRAIN)
     travellers = []
     for i in range(3):
-        t = Traveller(traveller_id=f"trav_cap{i}", origin="Ironbridge",
-                      destination="Lakeside", purpose="work", status="queued",
+        t = Traveller(traveller_id=f"trav_cap{i}", origin=TOWN_IRON,
+                      destination=TOWN_GRAIN, purpose="work", status="queued",
                       generated_day=world.day, queued_since_day=world.day)
         world.travellers[t.traveller_id] = t
         travellers.append(t)
@@ -108,11 +112,11 @@ def test_cancelled_archiving_conserves_totals():
     """A cancelled traveller leaves the active dict but stays in
     the cancelled total, and the identity still holds."""
     world = _world(5)
-    blocker = Traveller(traveller_id="trav_0000", origin="Ironbridge",
-                        destination="Lakeside", purpose="work", status="queued",
+    blocker = Traveller(traveller_id="trav_0000", origin=TOWN_IRON,
+                        destination=TOWN_GRAIN, purpose="work", status="queued",
                         generated_day=world.day, queued_since_day=world.day)
-    old = Traveller(traveller_id="trav_test", origin="Ironbridge",
-                    destination="Lakeside", purpose="work", status="queued",
+    old = Traveller(traveller_id="trav_test", origin=TOWN_IRON,
+                    destination=TOWN_GRAIN, purpose="work", status="queued",
                     generated_day=world.day, queued_since_day=world.day - 8)
     world.travellers[blocker.traveller_id] = blocker
     world.travellers[old.traveller_id] = old

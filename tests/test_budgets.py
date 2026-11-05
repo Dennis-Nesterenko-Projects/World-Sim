@@ -1,4 +1,7 @@
 """Tests for all three budget kinds."""
+from vespera.neutral_gen import (
+    TOWN_IRON,
+)
 
 from vespera.budgets import BudgetLayer, income_factor
 
@@ -16,10 +19,10 @@ def test_income_factor_constrains_service_demand():
     # With factor 1.0, demand is the original; with 0.75 it falls.
     from vespera.services import SERVICE_NEEDS
     need = SERVICE_NEEDS["meals_out"]
-    w.svc.income_factor_by_town = {"Ironbridge": 1.0}
-    d_full = w.svc._demand("Ironbridge", need)
-    w.svc.income_factor_by_town = {"Ironbridge": 0.75}
-    d_low = w.svc._demand("Ironbridge", need)
+    w.svc.income_factor_by_town = {TOWN_IRON: 1.0}
+    d_full = w.svc._demand(TOWN_IRON, need)
+    w.svc.income_factor_by_town = {TOWN_IRON: 0.75}
+    d_low = w.svc._demand(TOWN_IRON, need)
     assert d_low < d_full
     assert abs(d_low / d_full - 0.75) < 1e-9
 

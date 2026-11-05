@@ -7,6 +7,11 @@ except for the hook-guard tests below, which set a HOOK dict
 a decision -- that is the trait layer's own wiring, not an
 operator dial for a trait value.
 """
+from vespera.neutral_gen import (
+    TOWN_GRAIN,
+    TOWN_IRON,
+    TOWN_TIMBER,
+)
 
 from vespera.population_groups import EmergentGroupEngine, PopulationGroup
 from vespera.population_traits import PopulationTraitsWorld, clamp
@@ -21,7 +26,7 @@ def _world(days):
 
 def test_traits_bounded_and_present_per_town():
     w = _world(10)
-    assert set(w.traits) >= {"Ironbridge", "Lakeside", "Harrowfield"}
+    assert set(w.traits) >= {TOWN_IRON, TOWN_GRAIN, TOWN_TIMBER}
     for tr in w.traits.values():
         for key in ("competence", "learning_capacity", "reactivity",
                     "fear", "radicalisation_pressure", "grievance"):
@@ -35,10 +40,10 @@ def test_group_formation_threshold_hook_changes_a_decision():
     # Default (no shift): effective grievance 0.54 is below 0.55.
     engine = EmergentGroupEngine()
     parent = PopulationGroup(entity_id="p1", name="Workers", size=100.0,
-                             grievance=0.54, cohesion=0.70, location="Ironbridge")
+                             grievance=0.54, cohesion=0.70, location=TOWN_IRON)
     assert engine.evaluate(parent, 50.0, {"quota_push"}, day=1) is None
     # Trait shift -0.10 (fear 1, reactivity 0): threshold 0.45, forms.
-    engine.threshold_shift_by_town["Ironbridge"] = -0.10
+    engine.threshold_shift_by_town[TOWN_IRON] = -0.10
     group = engine.evaluate(parent, 50.0, {"quota_push"}, day=2)
     assert group is not None
     assert group.effective_grievance() >= 0.45
@@ -48,10 +53,10 @@ def test_emergency_rescue_hook_changes_probability():
     w = _world(5)
     emerg = w.base._find_obj("EmergencyWorld")
     assert emerg is not None
-    emerg.rescue_risk_bonus_by_town["Ironbridge"] = 0.0
-    base = emerg.incident_probability("rescue", "Ironbridge")
-    emerg.rescue_risk_bonus_by_town["Ironbridge"] = 0.10
-    assert emerg.incident_probability("rescue", "Ironbridge") == clamp(base + 0.10, 0.0, 1.0)
+    emerg.rescue_risk_bonus_by_town[TOWN_IRON] = 0.0
+    base = emerg.incident_probability("rescue", TOWN_IRON)
+    emerg.rescue_risk_bonus_by_town[TOWN_IRON] = 0.10
+    assert emerg.incident_probability("rescue", TOWN_IRON) == clamp(base + 0.10, 0.0, 1.0)
 
 
 def test_trait_wiring_sets_all_three_hooks_from_trait_state():

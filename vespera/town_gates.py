@@ -8,7 +8,7 @@ no cost gate, so every gate blocks).
 
 Scope rules, all deliberate:
 - Gates fire ONLY for attached towns: a town with lat/lon fields
-  set (R6-1) whose cell is known. Unattached towns (every Valdris
+  set (R6-1) whose cell is known. Unattached towns (every the first entry
   town, every legacy test town) pass every gate untouched, so no
   existing chain changes behaviour.
 - Gates read ONLY the prior capture (``begin_day`` shifts current
@@ -1145,7 +1145,7 @@ def attach_formation_gates(world, cw=None, rebuild=False):
     after grid, planet stocks, and ocean exist on ``world``
     (mirroring checkpoint.grid_of / planet_stocks_of /
     ocean_of attributes); without any of those it returns
-    None and gates stay absent, so Valdris-only chains keep
+    None and gates stay absent, so first-entry-only chains keep
     behaviour identical. It runs before day-1 formation when
     called at the start of a world's first step.
 
@@ -1156,7 +1156,7 @@ def attach_formation_gates(world, cw=None, rebuild=False):
     fault and surge pass on absent input (R7-10) while the
     other kinds still gate; the absence is recorded, never
     silent. Existing towns are placed at wiring (formation
-    for existing towns, blocker 2); Valdris-only chains skip
+    for existing towns, blocker 2); first-entry-only chains skip
     placement because they never reach this attach.
 
     Gates towns are cw.towns values, not registry town_list

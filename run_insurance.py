@@ -9,7 +9,7 @@ Backbone: InsuranceWorld (HousingWorld: unified + governments
 utilities + generalised waste hauling + communication/tech
 from 1995 + all three budgets + families/dynasties + housing).
 
-ONE scripted run scenario event, labelled: day-22 Ironbridge
+ONE scripted run scenario event, labelled: day-22 the iron town
 coal seam thinning (300 -> 100), as in previous runs.  No
 loss, claim, premium change, or insurer failure is scripted
 for a specific entity.
@@ -19,10 +19,13 @@ Vault: Insurance_Vault/
 Days:  75, seed 20261024
 
 NO real LLM call, no voting, no god-mode force/spawn notes,
-no rollback, no second country (Valdris only), no ageing.
+no rollback, no second country (the first entry only), no ageing.
 """
 
 from __future__ import annotations
+from vespera.neutral_gen import (
+    TOWN_IRON,
+)
 
 from pathlib import Path
 from collections import Counter, defaultdict
@@ -59,14 +62,14 @@ def run() -> None:
     print("Day | Ops | Losses | Insurers | Policies | Claims paid | Premiums")
     for day in range(1, DAYS + 1):
         if day == 22:
-            world.cw.towns["Ironbridge"].resources["coal"] = 100
+            world.cw.towns[TOWN_IRON].resources["coal"] = 100
             uw = hous.fam.comp.base.uw
             uw.events.append(UnifiedEvent(
-                day, "resource_event", "Ironbridge coal seam thinning",
+                day, "resource_event", "the iron town coal seam thinning",
                 "SCRIPTED RUN SCENARIO (labelled, not an LLM decision): "
-                "Ironbridge coal potential 300 -> 100/day. No closure "
+                "the iron town coal potential 300 -> 100/day. No closure "
                 "is scripted; closures follow from the starvation rule.",
-                "Ironbridge"))
+                TOWN_IRON))
         world.step()
         for ins in world.insurers:
             if ins.company_id not in seen_insurers:
@@ -219,8 +222,8 @@ def run() -> None:
     ops = len(cw.operations)
     (VAULT / "Reports" / "Run_Summary.md").write_text(
         "# Run Summary — Insurance\n\n"
-        f"- Run: {DAYS} days, seed {SEED}, towns Ironbridge 12,000 / Lakeside 9,000 / Harrowfield 6,000, single country Valdris only.\n"
-        f"- One labelled run-scenario event only: day-22 Ironbridge coal seam thinning 300 -> 100.\n"
+        f"- Run: {DAYS} days, seed {SEED}, towns the iron town 12,000 / the grain town 9,000 / the timber town 6,000, single country the first entry only.\n"
+        f"- One labelled run-scenario event only: day-22 the iron town coal seam thinning 300 -> 100.\n"
         f"- No loss, claim, premium change, or insurer failure was scripted for a specific entity.\n\n"
         "## Insurance proof\n\n"
         f"- Loss history: {len(world.losses)} events, total ${sum(l.amount for l in world.losses):,.2f}.\n"
@@ -239,7 +242,7 @@ def run() -> None:
         f"- Unpriced types (no history, no invented rate): {list(UNPRICED_TYPES)}.\n\n"
         "## Construction vs housing run\n\n"
         f"- Construction end state: {ops} operations, construction investment capital ${cw.capital:,.2f}, academia stage {cw.academia_stage} (graduates {cw.graduates_total:.0f}).\n"
-        "- Housing run (comparison): 159 operations, stage 4, stock 7,348, rent ~$1.90, 8 mortgages all Ironbridge.\n\n"
+        "- Housing run (comparison): 159 operations, stage 4, stock 7,348, rent ~$1.90, 8 mortgages all the iron town.\n\n"
         "## Honest caveats\n\n"
         "- Insurer profit is not bracket-taxed by the backbone merge (the merge only taxes backbone operations); insurer profit is reported, not taxed, in this build.\n"
         "- Utility-shortfall and construction-stall losses have no single holder, so their claims are shared: each insured holder in that town for that type receives a share of the town loss minus deductible (shares below deductible are logged in aggregate, not as one $0 claim record per holder).\n"

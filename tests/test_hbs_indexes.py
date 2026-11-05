@@ -7,6 +7,9 @@ re-purchase for the same family, an outside writer inserting a
 stripped after unpickling), and direct calls outside a step
 falling back to live scans.
 """
+from vespera.neutral_gen import (
+    TOWN_IRON,
+)
 
 import pickle
 
@@ -139,15 +142,15 @@ def test_safety_active_matches_scan_and_expiry():
     # Direct API path: add then expire, totals stay exact.
     w2 = SafetyNetWorld(seed=20261024)
     w2.day = 10
-    w2.add_claimants("Ironbridge", 10.0)
-    assert w2._sync_active()["Ironbridge"] == 10.0
+    w2.add_claimants(TOWN_IRON, 10.0)
+    assert w2._sync_active()[TOWN_IRON] == 10.0
     w2.day = 10 + 30
     w2._expire_claims()
-    assert w2._sync_active()["Ironbridge"] == 0
+    assert w2._sync_active()[TOWN_IRON] == 0
     # _unemployment writes the int-0 form for empty towns.
     w2._unemployment()
-    assert w2._claimants_today["Ironbridge"] == 0
-    assert type(w2._claimants_today["Ironbridge"]) is int
+    assert w2._claimants_today[TOWN_IRON] == 0
+    assert type(w2._claimants_today[TOWN_IRON]) is int
 
 
 def test_central_bank_step_memo_and_direct_fallback():

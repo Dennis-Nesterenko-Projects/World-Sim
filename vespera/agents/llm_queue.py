@@ -82,7 +82,7 @@ Request (``<request_id>.request.json``)::
       "simulation_time": 11.0,
       "actor_id": "actor_director_assembly",
       "context": { ... actor-limited packet from build_director_context ... },
-      "persona_sheet": "You are Director Selma Vance, ...",
+      "persona_sheet": "You are Director the director, ...",
       "status": "pending",
       "created_unix": 1790000000.0
     }

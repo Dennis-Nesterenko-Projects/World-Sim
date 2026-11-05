@@ -1,6 +1,10 @@
 """Tests for media audience choice (D8 step 6): the people of a
 town choose among its outlets; no system-level "best outlet"
 pick is read by any rule."""
+from vespera.neutral_gen import (
+    TOWN_GRAIN,
+    TOWN_IRON,
+)
 
 import re
 from pathlib import Path
@@ -76,7 +80,7 @@ def test_audience_closure_predicate():
 
 
 def test_single_outlet_keeps_flat_audience_and_delta():
-    w, made = _world_with_outlets([("Ironbridge", "print", "faction_green", 0.60)])
+    w, made = _world_with_outlets([(TOWN_IRON, "print", "faction_green", 0.60)])
     _, m, comp = made[0]
     w._step_media()
     assert abs(m.audience_today - 12000 * 0.08) < 1e-6
@@ -90,8 +94,8 @@ def test_single_outlet_keeps_flat_audience_and_delta():
 
 def test_two_outlets_split_by_weight_and_delta_scales():
     w, made = _world_with_outlets([
-        ("Ironbridge", "print", "faction_green", 0.90),
-        ("Ironbridge", "print", "faction_green", 0.30)])
+        (TOWN_IRON, "print", "faction_green", 0.90),
+        (TOWN_IRON, "print", "faction_green", 0.30)])
     _, m1, _ = made[0]
     _, m2, _ = made[1]
     w._step_media()
@@ -110,9 +114,9 @@ def test_two_outlets_split_by_weight_and_delta_scales():
 
 def test_leader_only_files_news():
     w, made = _world_with_outlets([
-        ("Ironbridge", "print", "faction_green", 0.90),
-        ("Ironbridge", "print", "faction_green", 0.30)])
-    w.gov.town_grievance = lambda town: 0.80 if town == "Ironbridge" else 0.10
+        (TOWN_IRON, "print", "faction_green", 0.90),
+        (TOWN_IRON, "print", "faction_green", 0.30)])
+    w.gov.town_grievance = lambda town: 0.80 if town == TOWN_IRON else 0.10
     w.fam.comm.delay_days = {t: 1 for t in TOWNS}
     w.day = 1
     w._step_media()
@@ -125,8 +129,8 @@ def test_leader_only_files_news():
 
 def test_audience_closure_fires_after_grace():
     w, made = _world_with_outlets([
-        ("Ironbridge", "print", "faction_green", 0.95),
-        ("Ironbridge", "print", "faction_green", 0.30)])
+        (TOWN_IRON, "print", "faction_green", 0.95),
+        (TOWN_IRON, "print", "faction_green", 0.30)])
     _, weak, _ = made[1]
     # Force the weak outlet's share below threshold every day
     # by stubbing the share computation for its town.
@@ -134,7 +138,7 @@ def test_audience_closure_fires_after_grace():
 
     def stub(town):
         addr, split, frac = orig(town)
-        if town == "Ironbridge":
+        if town == TOWN_IRON:
             # Weak outlet holds 5% of the addressable audience.
             ids = list(split)
             strong, weak_id = ids[0], ids[1]
@@ -164,8 +168,8 @@ def test_best_outlet_helper_is_gone_and_ranking_unread():
 
 
 def test_unserved_audience_gate():
-    w, _ = _world_with_outlets([("Ironbridge", "print", "faction_green", 0.60)])
+    w, _ = _world_with_outlets([(TOWN_IRON, "print", "faction_green", 0.60)])
     # Print reach 0.08 leaves 92% unserved: gate passes.
-    assert w._unserved_audience("Ironbridge") == 12000 * 0.92
+    assert w._unserved_audience(TOWN_IRON) == 12000 * 0.92
     w2, _ = _world_with_outlets([])
-    assert w2._unserved_audience("Lakeside") == 9000.0
+    assert w2._unserved_audience(TOWN_GRAIN) == 9000.0

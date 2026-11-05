@@ -5,12 +5,12 @@ run_*.py, does NOT touch LongRun10Year_Vault/ or any checkpoint file.
 
 Run:  python run_grievance.py
 Vault: Grievance_Vault/
-Days:  75, seed 20261024, mode population_growth, capital Ironbridge.
+Days:  75, seed 20261024, mode population_growth, capital the iron town.
 Chain: BailPrisonWorld -- the backbone chain itself, no wrapper: the
 audit lives in the reader/fallback code of the existing layers, not
 in a wrapper layer.
 
-ONE labelled run-scenario event only: day-22 Ironbridge coal seam
+ONE labelled run-scenario event only: day-22 the iron town coal seam
 thinning 300 -> 100, as in the trust run, so this run is comparable
 to the trust baseline (ops 145, capital $45,336.72, demographics
 27,018.8, settlements 1/964.0, bail 40/15, prison 5 = 5, validation
@@ -31,6 +31,11 @@ audited single truth, and this script only records that.
 """
 
 from __future__ import annotations
+from vespera.neutral_gen import (
+    TOWN_GRAIN,
+    TOWN_IRON,
+    TOWN_TIMBER,
+)
 
 import json
 from pathlib import Path
@@ -42,7 +47,7 @@ ROOT = Path(__file__).resolve().parent
 VAULT = ROOT / "Grievance_Vault"
 DAYS = 75
 SEED = 20261024
-TOWNS = ("Ironbridge", "Lakeside", "Harrowfield")
+TOWNS = (TOWN_IRON, TOWN_GRAIN, TOWN_TIMBER)
 
 
 def grievance_snapshot(world, govw, integ, mig, traits, sec):
@@ -143,7 +148,7 @@ def main():
     for day in range(1, DAYS + 1):
         if day == 22:
             try:
-                cw.towns["Ironbridge"].resources["coal"] = 100
+                cw.towns[TOWN_IRON].resources["coal"] = 100
             except Exception as exc:
                 print(f"Day {day}: labelled coal event skipped: {exc}")
         world.step()

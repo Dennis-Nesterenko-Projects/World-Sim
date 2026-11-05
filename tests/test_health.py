@@ -1,4 +1,7 @@
 """Tests for the health layer (vespera/health.py)."""
+from vespera.neutral_gen import (
+    TOWN_IRON,
+)
 
 import hashlib
 
@@ -7,7 +10,7 @@ from vespera.health import (
 )
 
 
-def _hosp(town="Ironbridge", beds=24.0):
+def _hosp(town=TOWN_IRON, beds=24.0):
     h = Hospital(hospital_id="h1", town=town, beds=beds,
                  wards={"acute": 12.0, "chronic": 6.0, "paediatric": 3.6, "surgical": 2.4},
                  targets={"doctor": 2.0, "nurse": 8.0, "support": 4.0},
@@ -83,7 +86,7 @@ def test_doctor_shortage_worsens_mortality_formula():
 
 
 def test_outbreak_accounting_identity():
-    ob = Outbreak(town="Ironbridge", strain="strain_a", community=10.0,
+    ob = Outbreak(town=TOWN_IRON, strain="strain_a", community=10.0,
                   hospitalised=5.0, cases_cum=100.0, recovered_cum=70.0, deaths_cum=15.0)
     accounted = ob.community + ob.hospitalised + ob.recovered_cum + ob.deaths_cum
     assert abs(accounted - ob.cases_cum) < 1.0
@@ -116,14 +119,14 @@ def test_capacity_limits_admissions_in_world():
     from vespera.health import Outbreak
     world = HealthWorld(seed=20261024)
     world.run(4)
-    hosp = world.hospitals["Ironbridge"]
+    hosp = world.hospitals[TOWN_IRON]
     assert hosp.status == "operating"
-    ob = Outbreak(town="Ironbridge", strain="strain_a", community=10000.0,
+    ob = Outbreak(town=TOWN_IRON, strain="strain_a", community=10000.0,
                   cases_cum=10000.0, started_day=world.day)
-    world.outbreaks[("Ironbridge", "strain_a")] = ob
+    world.outbreaks[(TOWN_IRON, "strain_a")] = ob
     world.step()
     assert ob.turned_away_cum > 0
-    occ = sum(o.hospitalised for (t, _), o in world.outbreaks.items() if t == "Ironbridge")
+    occ = sum(o.hospitalised for (t, _), o in world.outbreaks.items() if t == TOWN_IRON)
     assert occ <= hosp.beds + 0.01
 
 

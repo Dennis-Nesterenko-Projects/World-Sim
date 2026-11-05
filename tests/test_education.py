@@ -1,4 +1,9 @@
 """Tests for the primary/secondary school layer (vespera/education.py)."""
+from vespera.neutral_gen import (
+    TOWN_GRAIN,
+    TOWN_IRON,
+    TOWN_TIMBER,
+)
 
 from vespera.education import EducationWorld, School, PROGRAMME_DAYS
 
@@ -24,13 +29,13 @@ def test_capacity_limits_enrolment_and_unplaced_exists():
 
 
 def test_teacher_shortage_lowers_skill_factor():
-    empty = School(school_id="t1", town="Ironbridge", band="primary",
+    empty = School(school_id="t1", town=TOWN_IRON, band="primary",
                    capacity=100.0, status="operating",
                    targets={"teacher": 10.0, "support": 5.0},
                    trained={"teacher": 0.0, "support": 0.0},
                    training_quality_total={"teacher": 0.0, "support": 0.0},
                    graduates_total={"teacher": 0, "support": 0})
-    full = School(school_id="t2", town="Ironbridge", band="primary",
+    full = School(school_id="t2", town=TOWN_IRON, band="primary",
                   capacity=100.0, status="operating",
                   targets={"teacher": 10.0, "support": 5.0},
                   trained={"teacher": 10.0, "support": 5.0},
@@ -57,7 +62,7 @@ def test_primary_graduates_before_secondary():
 
 def test_child_cohort_is_read_not_written_by_band_demand():
     world = EducationWorld(seed=20261024).run(10)
-    for town in ("Ironbridge", "Lakeside", "Harrowfield"):
+    for town in (TOWN_IRON, TOWN_GRAIN, TOWN_TIMBER):
         before = world.demo.cohorts[town].counts["children"]
         d1 = world._band_demand(town, "primary")
         d2 = world._band_demand(town, "primary")

@@ -147,6 +147,9 @@ loan age).  History is incremental only.
 """
 
 from __future__ import annotations
+from vespera.neutral_gen import (
+    TOWN_IRON,
+)
 
 import hashlib
 import math
@@ -844,8 +847,8 @@ class TradesWorld:
         for eid, name, parent, influence, approval in CHARACTERS:
             if parent == f"town_{town.lower()}":
                 elite_named += 1
-        if town == "Ironbridge":
-            # Chancellor is country-level, counted once in Ironbridge
+        if town == TOWN_IRON:
+            # Chancellor is country-level, counted once in the iron town
             # as the seat of government for reporting; documented.
             elite_named += 1
         banks_here = sum(1 for inst in self.inst.institutions

@@ -262,8 +262,8 @@ class EarthGrid:
 def cell_for_town(grid: EarthGrid, town: Any) -> Optional[int]:
     """Cell id for a town-like object with ``lat``/``lon`` attributes.
 
-    Returns None for towns without coordinates (all Valdris towns:
-    Step 0 §4 — live Town carries no coordinates, so Valdris towns
+    Returns None for towns without coordinates (all the first entry towns:
+    Step 0 §4 — live Town carries no coordinates, so the first entry towns
     map to NO Earth cell). Earth towns attach at formation by rule.
     """
     lat = getattr(town, "lat", None)

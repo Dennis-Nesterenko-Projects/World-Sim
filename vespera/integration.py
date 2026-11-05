@@ -161,12 +161,15 @@ separately from the country pool (sum of town supplies
 minus town allocations), because it has no town.
 
 No real LLM call, no voting, no god-mode interventions
-in this run, no rollback, no second country (Valdris
+in this run, no rollback, no second country (the first entry
 only).  Determinism: hashlib.md5, never Python hash(),
 for every threshold and timing.
 """
 
 from __future__ import annotations
+from vespera.neutral_gen import (
+    COUNTRY_NAME,
+)
 
 import hashlib
 from dataclasses import dataclass, field
@@ -486,7 +489,7 @@ class IntegrationWorld:
         if sec is not None:
             for force in (getattr(sec, "forces", {}) or {}).values():
                 staff = float(force.staff_total)
-                if getattr(force, "town", "") == "Valdris":
+                if getattr(force, "town", "") == COUNTRY_NAME:
                     military += staff
                 elif force.town in claims:
                     claims[force.town]["security"] += staff

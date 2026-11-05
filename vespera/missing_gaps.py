@@ -118,6 +118,11 @@ stated reason (both backbone identities are exact).
 """
 
 from __future__ import annotations
+from vespera.neutral_gen import (
+    TOWN_GRAIN,
+    TOWN_IRON,
+    TOWN_TIMBER,
+)
 
 from collections import deque
 from dataclasses import dataclass, field
@@ -355,7 +360,7 @@ class MissingGapsWorld:
         try:
             return list(self.base.places())
         except Exception:
-            return ["Ironbridge", "Lakeside", "Harrowfield"]
+            return [TOWN_IRON, TOWN_GRAIN, TOWN_TIMBER]
 
     def _place_population(self, town: str) -> float:
         try:

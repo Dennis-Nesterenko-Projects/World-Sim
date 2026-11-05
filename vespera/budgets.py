@@ -104,6 +104,14 @@ no rollback, no hardcoded family/company names.
 """
 
 from __future__ import annotations
+from vespera.neutral_gen import (
+    STATE_ID,
+    TOWN_GRAIN,
+    TOWN_IRON,
+    TOWN_TIMBER,
+    COUNTY_GRAIN_ID,
+    COUNTY_IRON_ID,
+)
 
 from dataclasses import dataclass, field
 from typing import Dict, List, Optional
@@ -171,7 +179,7 @@ class BudgetLayer:
         self.household: Dict[str, HouseholdBudget] = {}
         self.company_budgets: Dict[str, CompanyBudget] = {}
         self.gov_budgets: Dict[str, GovernmentBudget] = {}
-        # Registry (phase 2): union towns (Valdris-only: same).
+        # Registry (phase 2): union towns (first-entry-only: same).
         self.income_factor_by_town: Dict[str, float] = {
             t: 1.0 for t in base.cw.towns}
         self.baseline_per_capita: Dict[str, float] = {}
@@ -217,15 +225,15 @@ class BudgetLayer:
             # country's governments at its own split. The legacy
             # map below is for towns no entry claims (old behavior,
             # including the KeyError for unknown towns).
-            from vespera.country_registry import get_registry
+            from vespera.country_registry import get_registry, FIRST_ENTRY
             town = family.town
             _entry = get_registry(self.base.cw).entry_for_town(town)
             if _entry is None:
-                county = {"Ironbridge": "county_northfield",
-                          "Harrowfield": "county_northfield",
-                          "Lakeside": "county_southport"}[town]
-                targets = [("country_valdris", GOV_SPLIT["country"]),
-                           ("state_central_province", GOV_SPLIT["state"]),
+                county = {TOWN_IRON: COUNTY_IRON_ID,
+                          TOWN_TIMBER: COUNTY_IRON_ID,
+                          TOWN_GRAIN: COUNTY_GRAIN_ID}[town]
+                targets = [(FIRST_ENTRY.government_id, GOV_SPLIT["country"]),
+                           (STATE_ID, GOV_SPLIT["state"]),
                            (county, GOV_SPLIT["county"]),
                            (f"town_{town.lower()}", GOV_SPLIT["town"])]
             else:

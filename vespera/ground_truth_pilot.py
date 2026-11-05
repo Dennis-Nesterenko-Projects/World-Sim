@@ -176,7 +176,7 @@ COUNTY_SHAPES: Dict[str, Tuple[str, ...]] = {
 
 # Pilot convention (spec §2.1, flagged as chosen, not a real-world
 # figure and not a CALIB placeholder): three towns mirroring the
-# Valdris 12,000 / 9,000 / 6,000 split for comparability, total 27,000.
+# the first entry 12,000 / 9,000 / 6,000 split for comparability, total 27,000.
 TOWN_ROLE_POPULATIONS: Dict[str, float] = {
     "capital": 12000.0,
     "coastal": 9000.0,

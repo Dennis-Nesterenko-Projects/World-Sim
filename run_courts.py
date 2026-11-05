@@ -19,7 +19,7 @@ script (a fresh world, 10 days, then quick_start()) ONLY to
 record quick-start counts in Reports/QuickStart.md; it does not
 feed the main run, and the main run's numbers below are organic.
 
-ONE scripted run scenario event, labelled: day-22 Ironbridge
+ONE scripted run scenario event, labelled: day-22 the iron town
 coal seam thinning (300 -> 100), as in previous runs.
 
 NO ROLLBACK, no LLM call, no voting, no families/dynasties,
@@ -33,6 +33,9 @@ lines, university, banks, unions, and services)
 """
 
 from __future__ import annotations
+from vespera.neutral_gen import (
+    TOWN_IRON,
+)
 
 from collections import Counter
 from pathlib import Path
@@ -40,8 +43,11 @@ from pathlib import Path
 from vespera.courts import CourtsWorld
 from vespera.services import TOWNS
 from vespera.unified_world import (
-    CHARACTERS, GEOGRAPHY, NAMED_PLACES, VALDRIS_FACTIONS, UnifiedEvent,
+    CHARACTERS, GEOGRAPHY, NAMED_PLACES, PRIMARY_FACTIONS, UnifiedEvent,
 )
+
+_STEEL_DIRECTOR = next(
+    n.split(",")[0] for _, n, _p, _, _ in CHARACTERS if _p == "steel_plant")
 
 ROOT = Path(__file__).resolve().parent
 VAULT = ROOT / "Courts_Vault"
@@ -73,7 +79,7 @@ def run() -> None:
             f"# {name}\n\n- Entity: `{eid}`\n- Parent: [[{parent}]]\n"
             f"- Influence: {influence}, approval: {approval}\n")
         rewritten += 1
-    for fac in VALDRIS_FACTIONS:
+    for fac in PRIMARY_FACTIONS:
         (VAULT / "Entities" / f"{fac.entity_id}.md").write_text(
             f"# {fac.name}\n\n- Entity: `{fac.entity_id}`\n"
             f"- Influence: {fac.influence}\n")
@@ -96,13 +102,13 @@ def run() -> None:
     for day in range(1, DAYS + 1):
         ev_before = len(world.events) + len(world.trades.events)
         if day == 22:
-            uw.cw.towns["Ironbridge"].resources["coal"] = 100
+            uw.cw.towns[TOWN_IRON].resources["coal"] = 100
             uw.events.append(UnifiedEvent(
-                day, "resource_event", "Ironbridge coal seam thinning",
+                day, "resource_event", "the iron town coal seam thinning",
                 "SCRIPTED RUN SCENARIO (labelled, not an LLM decision): "
-                "Ironbridge coal potential 300 -> 100/day. No closure "
+                "the iron town coal potential 300 -> 100/day. No closure "
                 "is scripted; closures follow from the starvation rule.",
-                "Ironbridge"))
+                TOWN_IRON))
         world.step()
         for court in world.courts:
             if court.entity_id not in seen_courts:
@@ -368,7 +374,7 @@ def run() -> None:
                 "Separating enterprise cash from construction investment "
                 "capital (or recycling fine revenue) is the recommended next "
                 "accounting fix; it is NOT papered over here.",
-                "- Lakeside Town Council ends with a negative treasury "
+                "- the grain town Town Council ends with a negative treasury "
                 "(-$3,574: start $5,000 + revenue $3,438 - spending $12,012). "
                 "Budgets still reconcile exactly; government spending is not "
                 "capped at treasury in this build, so a council can overspend."]
@@ -430,9 +436,9 @@ def run() -> None:
         index_lines.append(f"- {town}: low {dist['low']:.0f}, medium {dist['medium']:.0f}, "
                            f"high {dist['high']:.0f}, elite {dist['elite']:.0f}")
     index_lines += ["", "## Example parties per tier (actual parties in this run)"]
-    index_lines.append("- elite: Chancellor Elena Voss (country office-holder); "
+    index_lines.append("- elite: the Chancellor (country office-holder); "
                        "bank directors for operating banks in town")
-    index_lines.append("- high: Steel Works Director Ingrid Halvorsen; managers "
+    index_lines.append(f"- high: Steel Works Director {_STEEL_DIRECTOR}; managers "
                        "(one per operating enterprise); faculty, including trade instructors")
     index_lines.append("- medium: skilled workers in operations and service businesses; "
                        "trade-school graduates in graduates_skilled_pool")
@@ -485,7 +491,7 @@ def run() -> None:
         "## Proof in tests (not in this vault run)",
         "- tests/test_trades.py::test_quick_start_produces_nonempty_world_and_differs_by_seed: "
         "quick-start after 10 days produces at least one culture per town "
-        "(Ironbridge, Lakeside, Harrowfield) and at least one trade school "
+        "(the iron town, the grain town, the timber town) and at least one trade school "
         "(at most 2 per town), and a different seed produces a different "
         "set of cultures/schools (names or centroids differ).",
         "- tests/test_courts.py::test_quick_start_court_and_organic_mode_still_works: "

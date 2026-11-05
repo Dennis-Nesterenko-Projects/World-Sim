@@ -6,6 +6,11 @@ values in vespera/gt_australia.py (their provenance is in the vault,
 not re-derived from memory here). Short runs only (15 days) for
 suite speed; the 75-day gate is run_gt_australia.py + the gate pilot.
 """
+from vespera.neutral_gen import (
+    TOWN_GRAIN,
+    TOWN_IRON,
+    TOWN_TIMBER,
+)
 
 import math
 import unittest
@@ -40,10 +45,10 @@ class TestAustraliaProfile(unittest.TestCase):
             self.assertTrue(AU_PROFILE.county_function_live(fn))
 
     def test_role_mapping_and_coastal_flag(self):
-        self.assertEqual(ROLE_TOWNS["capital"], "Ironbridge")
-        self.assertEqual(ROLE_TOWNS["coastal"], "Lakeside")
-        self.assertEqual(ROLE_TOWNS["agricultural"], "Harrowfield")
-        self.assertEqual(TOWN_ROLES["Lakeside"], "coastal")
+        self.assertEqual(ROLE_TOWNS["capital"], TOWN_IRON)
+        self.assertEqual(ROLE_TOWNS["coastal"], TOWN_GRAIN)
+        self.assertEqual(ROLE_TOWNS["agricultural"], TOWN_TIMBER)
+        self.assertEqual(TOWN_ROLES[TOWN_GRAIN], "coastal")
         world = GT_Australia_World(seed=20261024)
         # No town coastal flag remains (RQ-9): no port key exists
         # in totals, and no port is claimed anywhere in the pilot.
@@ -65,9 +70,9 @@ class TestAustraliaProfile(unittest.TestCase):
 
     def test_county_audit_detects_police_and_permits_roads(self):
         audit = CountyAudit(AU_PROFILE)
-        audit.record(CountyActivity(day=1, town="Ironbridge",
+        audit.record(CountyActivity(day=1, town=TOWN_IRON,
                                      function="police", value=10.0))
-        audit.record(CountyActivity(day=1, town="Ironbridge",
+        audit.record(CountyActivity(day=1, town=TOWN_IRON,
                                      function="roads", value=20.0))
         divs = audit.divergences()
         self.assertEqual(len(divs), 1)
@@ -83,10 +88,10 @@ class TestAustraliaPilotRun(unittest.TestCase):
         self.assertEqual(world.cw.academia_stage, 0)
         world.step()
         self.assertEqual(world.cw.academia_stage, 4)
-        self.assertEqual(world.cw.academia_town, "Ironbridge")
+        self.assertEqual(world.cw.academia_town, TOWN_IRON)
         self.assertEqual(world.cw.academia_students, 600.0)
         self.assertEqual(world.cw.academia_faculty, 60.0)
-        self.assertEqual(world.cw.academia_university_id, "uni_ironbridge")
+        self.assertEqual(world.cw.academia_university_id, f"uni_{TOWN_IRON.lower()}")
 
     def test_layer_off_control_15_days(self):
         """Gate §6.3.4 (short-run form): the shadow layer never moves

@@ -6,6 +6,13 @@ pre-existing vault: that proves the run completes, the daily files
 exist, the report has its required sections, and the same seed gives
 the same numbers.
 """
+from vespera.neutral_gen import (
+    TOWN_GRAIN,
+    TOWN_IRON,
+    TOWN_TIMBER,
+    COUNTY_GRAIN_NAME,
+    COUNTY_IRON_NAME,
+)
 
 import sys
 from pathlib import Path
@@ -34,8 +41,8 @@ def test_situation_report_structure(tmp_path):
     for day in range(1, DAYS + 1):
         assert f"### Day {day}\n" in text
     # Town-by-town.
-    for town in ("Ironbridge", "Lakeside", "Harrowfield",
-                 "Southport County New Town 1"):
+    for town in (TOWN_IRON, TOWN_GRAIN, TOWN_TIMBER,
+                 f"{COUNTY_GRAIN_NAME} New Town 1"):
         assert town in text
     # System-by-system sections.
     for section in ("Population and demographics",
@@ -107,6 +114,6 @@ def test_thirty_day_absences_are_reported_not_filled(tmp_path):
     assert last["EconomyWorld"]["debt_issued_total"] == 0.0
     assert last["EconomyWorld"]["dissolutions"] == 0.0
     text = (tmp_path / "vault" / "Reports" / "Situation.md").read_text()
-    assert "Northfield County New Town 2 does not form" in text
+    assert f"{COUNTY_IRON_NAME} New Town 2 does not form" in text
     assert "first primary graduation is day 33" in text
     assert "first claim is day 56" in text

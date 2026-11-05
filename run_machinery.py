@@ -8,9 +8,9 @@ sequencing, after verification).
 
 Run:  python run_machinery.py
 Vault: Machinery_Vault/
-Days:  75, seed 20261024, mode population_growth, capital Ironbridge.
+Days:  75, seed 20261024, mode population_growth, capital the iron town.
 
-ONE labelled run-scenario event only: day-22 Ironbridge
+ONE labelled run-scenario event only: day-22 the iron town
 coal seam thinning 300 -> 100, as in previous runs.  No
 god-mode interventions are re-applied.  No specific
 machine, manufacturer, enterprise, or delivery is
@@ -27,6 +27,9 @@ backbone write.  Vehicles are untouched in this milestone
 """
 
 from __future__ import annotations
+from vespera.neutral_gen import (
+    TOWN_IRON,
+)
 
 from pathlib import Path
 
@@ -55,13 +58,13 @@ def run() -> None:
     for day in range(1, DAYS + 1):
         if day == 22:
             try:
-                world.cw.towns["Ironbridge"].resources["coal"] = 100
+                world.cw.towns[TOWN_IRON].resources["coal"] = 100
             except Exception as exc:
                 world.events.append(
                     f"Day {day}: labelled coal event skipped: {exc}")
             world.events.append(
                 "Day 22: SCRIPTED RUN SCENARIO (labelled, not an LLM "
-                "decision): Ironbridge coal potential 300 -> 100/day. "
+                "decision): the iron town coal potential 300 -> 100/day. "
                 "No closure is scripted; closures follow from the "
                 "starvation rule.")
         world.step()
@@ -206,7 +209,7 @@ def run() -> None:
         "to a backbone total; backbone materials and cash are never drawn.\n"
         "- Settlements: machinery does NOT reach a settlement in-run, because owner "
         "enterprises are backbone operations and backbone operations exist only in "
-        "Ironbridge / Lakeside / Harrowfield (the second-audit rank-2 limitation). "
+        "the iron town / the grain town / the timber town (the second-audit rank-2 limitation). "
         "The code iterates places() including settlements, but with no eligible "
         "enterprise there, no manufacturer forms and no machine is ordered.\n"
         "- VEHICLE delivery leg: NOT done in this milestone, as a NAMED FOLLOW-ON. "
@@ -242,9 +245,9 @@ def run() -> None:
 
     (VAULT / "Reports" / "Run_Summary.md").write_text(
         "# Run Summary -- Heavy machinery\n\n"
-        f"- Run: {DAYS} days, seed {SEED}, mode population_growth, capital Ironbridge, "
-        f"single country Valdris only.\n"
-        "- One labelled run-scenario event only: day-22 Ironbridge coal seam thinning "
+        f"- Run: {DAYS} days, seed {SEED}, mode population_growth, capital the iron town, "
+        f"single country the first entry only.\n"
+        "- One labelled run-scenario event only: day-22 the iron town coal seam thinning "
         "300 -> 100.  No god-mode interventions were re-applied in this run.\n"
         "- No specific machine, manufacturer, enterprise, or delivery was scripted "
         "for a specific day.\n\n"

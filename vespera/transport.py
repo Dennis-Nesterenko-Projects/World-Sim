@@ -115,13 +115,13 @@ from typing import Dict, List, Optional, Tuple
 
 from vespera.companies import Company, corporate_tax
 from vespera.property import PropertyWorld
-from vespera.country_registry import VALDRIS_ENTRY
+from vespera.country_registry import FIRST_ENTRY
 from vespera.services import TOWNS, TOWN_POPULATION
 from vespera.wage_service import published_blended_wage as _wage_for
 
 # Routes: unordered town pairs -> distance (sim km).
-# REGISTRY (D8 step 10): view onto the Valdris entry, not a literal.
-ROUTE_DISTANCE = VALDRIS_ENTRY.route_km
+# REGISTRY (D8 step 10): view onto the first entry entry, not a literal.
+ROUTE_DISTANCE = FIRST_ENTRY.route_km
 
 # Passenger demand per capita per day, by purpose.
 PURPOSE_RATES: Dict[str, float] = {

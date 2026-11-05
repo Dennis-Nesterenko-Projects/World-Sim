@@ -14,7 +14,7 @@ backbone ledgers.
 
 WHAT WAS MISSING, AND WHAT THIS ADDS
 ---------------------------------------
-Before this layer, Valdris had inter-town road transport only
+Before this layer, the first entry had inter-town road transport only
 (transport companies with fleet-sum fleets, plus the separate
 individual-vehicle layer).  There was no rail, no air route, no
 port, no way to move within a town except by walking, and no
@@ -130,7 +130,7 @@ town / mode / route only — no named individual
 passenger or mail recipient is modelled.
 
 No real LLM call, no voting, no god-mode interventions
-in this run, no rollback, no second country (Valdris
+in this run, no rollback, no second country (the first entry
 only).  Determinism: hashlib.md5, never Python hash(),
 for every threshold and timing.
 """

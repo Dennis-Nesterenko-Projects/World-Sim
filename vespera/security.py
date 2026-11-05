@@ -12,9 +12,9 @@ simulation effect (output multiplier for that day).
 
 Security forces are real entities, not just a score
 -----------------------------------------------------
-* A town police force (e.g. Ironbridge Police): officers / capacity,
+* A town police force (e.g. the iron town Police): officers / capacity,
   budget, loyalty to its town government, patrol/response capacity.
-* A country military unit (e.g. a Valdris Army detachment): larger
+* A country military unit (e.g. a the first entry Army detachment): larger
   capacity, slower to deploy (it is only available as a response
   level, not as routine patrol), higher deployment and political
   cost, loyalty to the central government.
@@ -73,6 +73,11 @@ response is then decided for the next day.
 """
 
 from __future__ import annotations
+from vespera.neutral_gen import (
+    COUNTRY_NAME,
+    PRIMARY_COUNTRY_ID,
+    TOWN_IRON,
+)
 
 import re
 from dataclasses import dataclass, field
@@ -149,19 +154,19 @@ class SecurityForce:
         return round(self.effectiveness() * mult, 4)
 
 
-def make_police(location: str = "Ironbridge") -> SecurityForce:
+def make_police(location: str = TOWN_IRON) -> SecurityForce:
     return SecurityForce(
-        entity_id="force_police_ironbridge",
-        name="Ironbridge Police", kind="police", location=location,
-        loyalty_to="Ironbridge town government", capacity=40.0,
+        entity_id=f"force_police_{location.lower()}",
+        name=f"{location} Police", kind="police", location=location,
+        loyalty_to=f"{location} town government", capacity=40.0,
         loyalty=0.90, budget=100000.0)
 
 
-def make_military(location: str = "Valdris") -> SecurityForce:
+def make_military(location: str = COUNTRY_NAME) -> SecurityForce:
     return SecurityForce(
-        entity_id="force_army_valdris",
-        name="Valdris Army Detachment", kind="military", location=location,
-        loyalty_to="Valdris central government", capacity=300.0,
+        entity_id=f"force_army_{location.lower()}",
+        name=f"{location} Army Detachment", kind="military", location=location,
+        loyalty_to=f"{location} central government", capacity=300.0,
         loyalty=0.95, budget=500000.0)
 
 

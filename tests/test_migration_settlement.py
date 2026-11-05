@@ -5,6 +5,13 @@ settlement lifecycle (expansion.py) and settlement backbone
 Rule-change tests: these assert the NEW rules, not the old
 baselines.  Existing tests are not modified here.
 """
+from vespera.neutral_gen import (
+    COUNTRY_NAME,
+    COUNTY_IRON_ID,
+    STATE_NAME,
+    TOWN_IRON,
+    COUNTY_IRON_NAME,
+)
 
 import pytest
 
@@ -21,12 +28,12 @@ from vespera.migration_settlement import MigrationSettlementWorld
 from vespera.services import TOWNS
 
 
-def _fake_settlement(name="Test Settlement", county_id="county_northfield",
-                     county_name="Northfield County", population=1000.0):
+def _fake_settlement(name="Test Settlement", county_id=COUNTY_IRON_ID,
+                     county_name=COUNTY_IRON_NAME, population=1000.0):
     return Settlement(
         settlement_id="test_0001", name=name, county_id=county_id,
         county_name=county_name, origins=tuple(TOWNS),
-        dominant_origin="Ironbridge", status="operating",
+        dominant_origin=TOWN_IRON, status="operating",
         population=population,
         migrants_by_origin={t: population / 3.0 for t in TOWNS})
 
@@ -71,10 +78,10 @@ def test_migration_never_exceeds_remaining_population():
     s = _fake_settlement(population=0.0)
     w.settlements.append(s)
     # Almost the whole origin population already migrated.
-    w.migrants_by_origin["Ironbridge"] = 11990.0
-    moved = w._move_migrants(s, {"Ironbridge": 400.0})
+    w.migrants_by_origin[TOWN_IRON] = 11990.0
+    moved = w._move_migrants(s, {TOWN_IRON: 400.0})
     assert moved <= 10.0 + 1e-9
-    assert w.remaining_population("Ironbridge") >= -1e-9
+    assert w.remaining_population(TOWN_IRON) >= -1e-9
 
 
 def test_brake_thresholds_unchanged():
@@ -164,7 +171,7 @@ def test_settlement_backbone_75_days():
     # operating, the register identity holds -- not deleted.
     sec = w._find_obj("SecurityForcesWorld")
     live = getattr(sec, "cases", {}) or {}
-    assert any(c.town == "Northfield County New Town 1"
+    assert any(c.town == f"{COUNTY_IRON_NAME} New Town 1"
                for c in live.values())
     # POPULATION-REFRESH RE-BASELINE (2026-10-27):
     # court_register_total 0 -> 1. On the refreshed chain a
@@ -192,9 +199,9 @@ def test_settlement_backbone_75_days():
         assert 0.0 <= g < 0.50
     # County map: settlement sits in an existing county.
     for info in s["county_map"].values():
-        assert info["county_id"] == "county_northfield"
-        assert info["state"] == "Central Province"
-        assert info["country"] == "Valdris"
+        assert info["county_id"] == COUNTY_IRON_ID
+        assert info["state"] == STATE_NAME
+        assert info["country"] == COUNTRY_NAME
     passed, _checks, gaps = w.validate()
     assert passed, gaps
 
@@ -271,7 +278,7 @@ def test_court_forms_for_settlement_above_pop_min():
     courts = [c for c in w.settlement_courts if c.town == s.name]
     assert len(courts) == 1
     assert courts[0].status == "operating"
-    assert courts[0].county_id == "county_northfield"
+    assert courts[0].county_id == COUNTY_IRON_ID
 
 
 def test_corruption_waiver_hook_records_waived_tax():
@@ -291,7 +298,7 @@ def test_fire_pricing_prunes_closed_settlements():
     fire-pricing entry behind: the validation recomputation
     slides its window, so a frozen premium fails.  This is
     the regression test for the 360-day diagnostic gap
-    ('fire pricing recomputation failed in Northfield
+    ('fire pricing recomputation failed in the iron county
     County New Town 4' after that settlement merged)."""
     from vespera.missing_gaps import MissingGapsWorld
     w = MissingGapsWorld(seed=20261024)

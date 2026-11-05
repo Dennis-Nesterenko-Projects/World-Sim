@@ -31,10 +31,10 @@ TOWNS AND NAMES (spec section 2.1)
 -----------------------------------
 The engine's three towns are used with ROLE LABELS ONLY (named vs
 composite is still open, so no real place name is fixed here):
-Ironbridge = capital / administrative town (12,000),
-Lakeside = coastal town (9,000) — the coastal flag is a profile
+the iron town = capital / administrative town (12,000),
+the grain town = coastal town (9,000) — the coastal flag is a profile
 attribute only, no port forms, row 9.5 ABSENT,
-Harrowfield = agricultural / service town (6,000).
+the timber town = agricultural / service town (6,000).
 Settlements formed in-run keep their engine names and are reported as
 settlements, not as pilot towns.
 
@@ -68,6 +68,11 @@ migration, diplomacy, smuggling, or conflict in this pilot. No
 """
 
 from __future__ import annotations
+from vespera.neutral_gen import (
+    TOWN_GRAIN,
+    TOWN_IRON,
+    TOWN_TIMBER,
+)
 
 import math
 from dataclasses import dataclass, field
@@ -346,9 +351,9 @@ UNFILLED_CALIB: Dict[str, Tuple[str, str]] = {
 
 # Role mapping: engine town name -> pilot role label. No real names.
 TOWN_ROLES: Dict[str, str] = {
-    "Ironbridge": "capital",
-    "Lakeside": "coastal",
-    "Harrowfield": "agricultural",
+    TOWN_IRON: "capital",
+    TOWN_GRAIN: "coastal",
+    TOWN_TIMBER: "agricultural",
 }
 
 USA_PROFILE = CountryProfile(

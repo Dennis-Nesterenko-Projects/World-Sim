@@ -7,6 +7,11 @@ tests run only 10 days (the backbone is expensive to step);
 long-horizon ageing is proved on the pure engine over
 thousands of days and labelled as such.
 """
+from vespera.neutral_gen import (
+    TOWN_GRAIN,
+    TOWN_IRON,
+    TOWN_TIMBER,
+)
 
 import pytest
 
@@ -145,7 +150,7 @@ def test_full_world_10_days_validates_and_conserves():
     assert abs(w.total_population
                - (27000.0 + w.total_births - w.total_deaths)) < 1.0
     # Health factor hook is set for the next backbone day.
-    for town in ("Ironbridge", "Lakeside", "Harrowfield"):
+    for town in (TOWN_IRON, TOWN_GRAIN, TOWN_TIMBER):
         assert town in w.svc.demographic_health_factor_by_town
         assert 0.80 <= w.svc.demographic_health_factor_by_town[town] <= 1.50
 

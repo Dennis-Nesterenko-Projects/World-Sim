@@ -9,6 +9,10 @@ No numbers are invented here: run numbers come from the worlds
 actually stepped below, and synthetic operations use the real
 construction dataclasses with the real food step.
 """
+from vespera.neutral_gen import (
+    TOWN_GRAIN,
+    TOWN_IRON,
+)
 
 import json
 import subprocess
@@ -35,10 +39,10 @@ def test_farm_formation_requires_potential_and_caps_by_it():
     w.step()  # day 1: formation already applied one farm permit per town
     con = w._construction()
     # Zero-potential town cannot form farms.
-    con.towns["Lakeside"].resources["grain"] = 0.0
-    assert con.try_form_farm("Lakeside") is None
-    # Ironbridge (potential 30) forms, capped by the land ceiling.
-    app = con.try_form_farm("Ironbridge")
+    con.towns[TOWN_GRAIN].resources["grain"] = 0.0
+    assert con.try_form_farm(TOWN_GRAIN) is None
+    # the iron town (potential 30) forms, capped by the land ceiling.
+    app = con.try_form_farm(TOWN_IRON)
     assert app is not None
     assert app.capacity <= 30.0
     assert app.capacity >= 6.0
@@ -51,11 +55,11 @@ def test_grain_consumption_one_to_one_and_farm_produces():
     w = FoodChainWorld(seed=20261024)
     w.step()  # day 1: base chain stepped, no farms/food ops yet
     con = w._construction()
-    farm = _op("test_farm_1", "Ironbridge", "grain", "farm", 10.0, 10.0, -1.1)
-    food = _op("test_food_1", "Ironbridge", "food", "enterprise", 10.0, 10.0, 2.9)
+    farm = _op("test_farm_1", TOWN_IRON, "grain", "farm", 10.0, 10.0, -1.1)
+    food = _op("test_food_1", TOWN_IRON, "food", "enterprise", 10.0, 10.0, 2.9)
     con.operations[farm.entity_id] = farm
     con.operations[food.entity_id] = food
-    st = w.town_state["Ironbridge"]
+    st = w.town_state[TOWN_IRON]
     st.grain_stock = 100.0
     st.food_stock = 0.0
     w._food_step()
@@ -71,7 +75,7 @@ def test_grain_consumption_one_to_one_and_farm_produces():
 def test_stock_spoilage_and_capacity_refusal():
     # Grain spoilage (0.5%/day) on a backbone town with no farms.
     w = FoodChainWorld(seed=20261024)
-    st = w.town_state["Ironbridge"]
+    st = w.town_state[TOWN_IRON]
     st.grain_stock = 100.0
     w._food_step()
     assert abs(st.grain_stock - 99.5) < 1e-9
@@ -84,9 +88,9 @@ def test_stock_spoilage_and_capacity_refusal():
     # (>= 90% of 500) refuses all inflow; throttled yield is counted.
     w2 = FoodChainWorld(seed=20261024)
     con2 = w2._construction()
-    farm = _op("test_farm_2", "Ironbridge", "grain", "farm", 10.0, 10.0, -1.1)
+    farm = _op("test_farm_2", TOWN_IRON, "grain", "farm", 10.0, 10.0, -1.1)
     con2.operations[farm.entity_id] = farm
-    st3 = w2.town_state["Ironbridge"]
+    st3 = w2.town_state[TOWN_IRON]
     st3.grain_stock = 460.0
     w2._food_step()
     # No harvest entered the stock (refusal), but spoilage still applies.
@@ -101,11 +105,11 @@ def test_processor_starvation_closure():
     con = w._construction()
     # A zero-workforce farm exists (supply infrastructure present)
     # but harvests nothing, so the processor starves.
-    farm = _op("test_farm_3", "Ironbridge", "grain", "farm", 10.0, 0.0, -1.1)
-    food = _op("test_food_3", "Ironbridge", "food", "enterprise", 10.0, 10.0, 2.9)
+    farm = _op("test_farm_3", TOWN_IRON, "grain", "farm", 10.0, 0.0, -1.1)
+    food = _op("test_food_3", TOWN_IRON, "food", "enterprise", 10.0, 10.0, 2.9)
     con.operations[farm.entity_id] = farm
     con.operations[food.entity_id] = food
-    w.town_state["Ironbridge"].grain_stock = 0.0
+    w.town_state[TOWN_IRON].grain_stock = 0.0
     for _ in range(3):
         w._food_step()
     assert food.entity_id not in con.operations
@@ -128,8 +132,8 @@ def test_grievance_reads_delivered_supply_and_formula_frozen():
     w.step()
     c = TransportLegWorld(seed=20261024)
     c.step()
-    g_food = w._construction().town_grievance("Ironbridge")
-    g_ctrl = c.cw.town_grievance("Ironbridge")
+    g_food = w._construction().town_grievance(TOWN_IRON)
+    g_ctrl = c.cw.town_grievance(TOWN_IRON)
     assert g_food < g_ctrl
     assert g_ctrl >= 0.6  # capacity-flow food_share 1.0 + 0.1 baseline
 
@@ -137,12 +141,12 @@ def test_grievance_reads_delivered_supply_and_formula_frozen():
 def test_derived_view_lags_one_day_and_no_conjured_inflow():
     w = FoodChainWorld(seed=20261024)
     w.step()
-    day1_stock = w.town_state["Ironbridge"].food_stock
+    day1_stock = w.town_state[TOWN_IRON].food_stock
     w.step()
     mg = w._missing_gaps()
     # After 2 steps, the derived view shows the food layer's day-1
     # published state (one-day lag), not day-2 state.
-    ft = mg.food["Ironbridge"]
+    ft = mg.food[TOWN_IRON]
     assert not hasattr(ft, "inflow_factor")
     assert not hasattr(ft, "inflow_cum")
     assert abs(ft.stock - day1_stock) < 1e-9
@@ -179,9 +183,9 @@ def test_health_multiplier_wiring_published():
     w = FoodChainWorld(seed=20261024)
     for _ in range(15):
         w.step()
-    share = w.cw.food_hunger_share_prev.get("Ironbridge", 0.0)
+    share = w.cw.food_hunger_share_prev.get(TOWN_IRON, 0.0)
     assert 0.0 <= share <= 1.0
-    # After the seed drains (day ~13), Ironbridge hunger is real.
+    # After the seed drains (day ~13), the iron town hunger is real.
     assert share > 0.0
 
 
@@ -225,7 +229,7 @@ def test_checkpoint_resume_exact():
         w2, _h, meta = load_checkpoint(pkl)
         verify_config(meta, seed=20261024,
                       expansion_mode="population_growth",
-                      capital_town="Ironbridge")
+                      capital_town=TOWN_IRON)
         assert w2.day == 10
         w2.run(10)
         totals_b = json.dumps(w2.totals(), sort_keys=True, default=str)

@@ -6,6 +6,10 @@ readers); unit tests cover the pure rules. No test touches the main
 tree, no test commits anything, and no threshold is tuned to force a
 firing: the niche scan is asserted exactly as the engine produced it.
 """
+from vespera.neutral_gen import (
+    TOWN_GRAIN,
+    TOWN_IRON,
+)
 
 import pickle
 from collections import deque
@@ -41,7 +45,7 @@ def test_backlog_clearing_day_predicate():
 def _run(world, days, coal_day=22):
     for day in range(1, days + 1):
         if day == coal_day:
-            world.cw.towns["Ironbridge"].resources["coal"] = 100
+            world.cw.towns[TOWN_IRON].resources["coal"] = 100
         world.step()
     return world
 
@@ -134,7 +138,7 @@ def test_quality_drifts_toward_competence_target(world75):
 # ---------------------------------------------------------------- clearing
 def test_shortage_days_price_above_surplus_days(world75):
     recs = [r for r in world75.day_records
-            if r.town == "Ironbridge" and r.good == "metal"
+            if r.town == TOWN_IRON and r.good == "metal"
             and r.clearing_price is not None]
     shortage = [r.clearing_price for r in recs if r.supply < r.demand]
     surplus = [r.clearing_price for r in recs if r.supply > r.demand]
@@ -219,29 +223,29 @@ def test_no_distributor_without_surplus_days(world75):
         if s["surplus_days"] == 0:
             assert not s["formed"], s
     # And no distributor exists for a pair that never had surplus.
-    assert all(d.good != "food" or d.town != "Lakeside"
+    assert all(d.good != "food" or d.town != TOWN_GRAIN
                for d in world75.distributors.values())
 
 
 # ---------------------------------------------------------------- policy readers
 def test_bargained_tax_moves_market_tax_rate(world75):
     # pkg_001 (enacted day 39) cuts country base_tax_rate 0.05 ->
-    # 0.03; pkg_005 (enacted day 39) cuts Ironbridge local_fee
-    # 0.01 -> 0.005. Ironbridge transfers from day 40 on must
+    # 0.03; pkg_005 (enacted day 39) cuts the iron town local_fee
+    # 0.01 -> 0.005. the iron town transfers from day 40 on must
     # therefore be taxed at 0.03 + 0.03 + 0.02 + 0.005 = 0.085
     # (transfer-log amounts are rounded to 4dp, so allow 1e-3).
     post = [(t["amount"], t["tax"]) for t in world75.transfer_log
-            if t["town"] == "Ironbridge" and t["day"] >= 40
+            if t["town"] == TOWN_IRON and t["day"] >= 40
             and t["amount"] > 0]
     # POPULATION-REFRESH RE-BASELINE (2026-10-27): on the
-    # refreshed chain there are NO Ironbridge transfers after
+    # refreshed chain there are NO the iron town transfers after
     # day 40 (formation stall -> no distributor trades -> no
     # transfers), so the 0.085 tax-ratio check cannot execute
     # (it would divide by zero). The assertions below record
     # the refreshed fact (zero transfers); tax-rate
     # verification needs a chain where transfers occur
     # (follow-up).
-    assert post == [], "no Ironbridge transfers after the tax package"
+    assert post == [], f"no {TOWN_IRON} transfers after the tax package"
     amt = sum(a for a, _ in post)
     tax = sum(x for _, x in post)
     assert amt == 0.0 and tax == 0.0
@@ -250,9 +254,9 @@ def test_bargained_tax_moves_market_tax_rate(world75):
 def test_road_policy_moves_handling_cost(world75):
     # The formed scan's cost term must equal local_fee x shortage
     # price x holding days + BASE_HANDLING / road_factor, with the
-    # post-package road_factor 1.2 and Ironbridge local_fee 0.005.
+    # post-package road_factor 1.2 and the iron town local_fee 0.005.
     s = [x for x in world75.niche_scans if x["formed"]][0]
-    assert s["town"] == "Ironbridge"
+    assert s["town"] == TOWN_IRON
     expect = (0.005 * s["mean_shortage_price"] * s["holding_days"]
               + BASE_HANDLING / 1.2)
     assert abs(s["cost"] - expect) < 1e-3

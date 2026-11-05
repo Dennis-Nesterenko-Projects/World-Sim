@@ -1,4 +1,9 @@
 """Tests for the emergency-services layer (vespera/emergency.py)."""
+from vespera.neutral_gen import (
+    TOWN_GRAIN,
+    TOWN_IRON,
+    TOWN_TIMBER,
+)
 
 import pytest
 
@@ -8,7 +13,7 @@ from vespera.emergency import (
 )
 
 
-def _station(service="fire", town="Ironbridge", target=30.0):
+def _station(service="fire", town=TOWN_IRON, target=30.0):
     st = Station(station_id="stn_test", service=service, town=town,
                  target_staff=target, status="operating", formed_day=3,
                  trained=target, cash=2000.0, seed=2000.0, capacity=36.0,
@@ -49,38 +54,38 @@ def test_trained_more_effective_than_trainees():
 
 def test_response_hours_same_town_and_distance():
     world = EmergencyWorld(seed=20261024)
-    assert response_hours("Ironbridge", "Ironbridge", world.exp, 0.90, 30.0, 30.0) == 1.0
-    far = response_hours("Ironbridge", "Harrowfield", world.exp, 0.90, 30.0, 30.0)
-    near = response_hours("Ironbridge", "Lakeside", world.exp, 0.90, 30.0, 30.0)
+    assert response_hours(TOWN_IRON, TOWN_IRON, world.exp, 0.90, 30.0, 30.0) == 1.0
+    far = response_hours(TOWN_IRON, TOWN_TIMBER, world.exp, 0.90, 30.0, 30.0)
+    near = response_hours(TOWN_IRON, TOWN_GRAIN, world.exp, 0.90, 30.0, 30.0)
     assert far > near > 1.0
     # Poor roads slow response; understaffing adds a penalty.
-    bad_road = response_hours("Ironbridge", "Lakeside", world.exp, 0.50, 30.0, 30.0)
+    bad_road = response_hours(TOWN_IRON, TOWN_GRAIN, world.exp, 0.50, 30.0, 30.0)
     assert bad_road > near
-    understaffed = response_hours("Ironbridge", "Lakeside", world.exp, 0.90, 0.0, 30.0)
+    understaffed = response_hours(TOWN_IRON, TOWN_GRAIN, world.exp, 0.90, 0.0, 30.0)
     assert understaffed > near
 
 
 def test_dispatch_nearest_and_queueing():
     world = EmergencyWorld(seed=20261024)
     # Two fire stations: one in the incident town, one far away.
-    near = _station(service="fire", town="Ironbridge")
-    far = _station(service="fire", town="Harrowfield")
-    world.stations = {"fire|Ironbridge": near, "fire|Harrowfield": far}
-    inc = Incident(incident_id="inc_1", kind="fire", town="Ironbridge",
+    near = _station(service="fire", town=TOWN_IRON)
+    far = _station(service="fire", town=TOWN_TIMBER)
+    world.stations = {f"fire|{TOWN_IRON}": near, f"fire|{TOWN_TIMBER}": far}
+    inc = Incident(incident_id="inc_1", kind="fire", town=TOWN_IRON,
                    severity=1, filed_day=1)
     world.incidents = {"inc_1": inc}
     world._dispatch()
-    assert inc.responder_town == "Ironbridge"
+    assert inc.responder_town == TOWN_IRON
     assert inc.status in ("responded", "failed")
     # Overload: capacity is trained//10 + 1 = 4; queue the rest.
     world2 = EmergencyWorld(seed=20261024)
-    solo = _station(service="fire", town="Ironbridge")
+    solo = _station(service="fire", town=TOWN_IRON)
     solo.trained = 0.0
     solo.trainees = []
-    world2.stations = {"fire|Ironbridge": solo}
+    world2.stations = {f"fire|{TOWN_IRON}": solo}
     for i in range(6):
         world2.incidents[f"inc_{i}"] = Incident(
-            incident_id=f"inc_{i}", kind="fire", town="Ironbridge",
+            incident_id=f"inc_{i}", kind="fire", town=TOWN_IRON,
             severity=1, filed_day=1)
     world2._dispatch()
     queued = [i for i in world2.incidents.values() if i.status == "queued"]
@@ -90,21 +95,21 @@ def test_dispatch_nearest_and_queueing():
 
 def test_fire_damage_contained_less_than_uncontained():
     world = EmergencyWorld(seed=20261024)
-    good = _station(service="fire", town="Ironbridge")
+    good = _station(service="fire", town=TOWN_IRON)
     good.vehicle_condition = 0.95
     good.condition = 1.0
-    inc = Incident(incident_id="inc_1", kind="fire", town="Ironbridge",
+    inc = Incident(incident_id="inc_1", kind="fire", town=TOWN_IRON,
                    severity=1, filed_day=1)
     world._resolve(inc, good)
     assert inc.outcome == "contained"
     assert inc.damage == 10.0
     assert inc.damage_prevented == 40.0
-    bad = _station(service="fire", town="Ironbridge")
+    bad = _station(service="fire", town=TOWN_IRON)
     bad.trained = 0.0
     bad.trainees = []
     bad.vehicle_condition = 0.5
     bad.condition = 0.5
-    inc2 = Incident(incident_id="inc_2", kind="fire", town="Ironbridge",
+    inc2 = Incident(incident_id="inc_2", kind="fire", town=TOWN_IRON,
                     severity=3, filed_day=1)
     world._resolve(inc2, bad)
     assert inc2.outcome == "failed_overwhelmed"
@@ -113,16 +118,16 @@ def test_fire_damage_contained_less_than_uncontained():
 
 def test_medical_outcome_and_layer_death_not_backbone():
     world = EmergencyWorld(seed=20261024)
-    good = _station(service="ambulance", town="Ironbridge")
-    inc = Incident(incident_id="inc_1", kind="medical", town="Ironbridge",
+    good = _station(service="ambulance", town=TOWN_IRON)
+    inc = Incident(incident_id="inc_1", kind="medical", town=TOWN_IRON,
                    severity=1, filed_day=1)
     world._resolve(inc, good)
     assert inc.outcome == "treated"
     assert world.medical_treated == 1
-    bad = _station(service="ambulance", town="Ironbridge")
+    bad = _station(service="ambulance", town=TOWN_IRON)
     bad.trained = 0.0
     bad.trainees = []
-    inc2 = Incident(incident_id="inc_2", kind="medical", town="Ironbridge",
+    inc2 = Incident(incident_id="inc_2", kind="medical", town=TOWN_IRON,
                     severity=3, filed_day=1)
     world._resolve(inc2, bad)
     assert inc2.outcome == "failed_overwhelmed"
@@ -132,7 +137,7 @@ def test_medical_outcome_and_layer_death_not_backbone():
 def test_incident_probabilities_bounded():
     world = EmergencyWorld(seed=20261024)
     for kind in ("fire", "medical", "accident", "rescue"):
-        p = world.incident_probability(kind, "Ironbridge")
+        p = world.incident_probability(kind, TOWN_IRON)
         assert 0.0 < p < 1.0
 
 
@@ -143,7 +148,7 @@ def test_station_distress_closure():
     # daily allocation (20 + 2 x 30 target), so cash stays negative.
     st.trained = 100.0
     st.cash = -10.0
-    world.stations = {"fire|Ironbridge": st}
+    world.stations = {f"fire|{TOWN_IRON}": st}
     for _ in range(10):
         world._daily_costs(st)
     assert st.status == "closed"

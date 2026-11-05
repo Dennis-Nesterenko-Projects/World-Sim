@@ -13,6 +13,11 @@ exactly. In particular:
 - a world unpickled from a pre-bucket checkpoint rebuilds buckets
   from news_queued and keeps stepping exactly.
 """
+from vespera.neutral_gen import (
+    TOWN_GRAIN,
+    TOWN_IRON,
+    TOWN_TIMBER,
+)
 
 import pickle
 
@@ -23,7 +28,7 @@ from vespera.media import (
 from vespera.services import TOWNS
 
 
-def _world_with_outlet(medium="print", town="Ironbridge"):
+def _world_with_outlet(medium="print", town=TOWN_IRON):
     from vespera.companies import Company
     w = MediaWorld(seed=20261024)
     comp = Company(
@@ -43,9 +48,9 @@ def _world_with_outlet(medium="print", town="Ironbridge"):
     return w, m, comp
 
 
-def _grievance_high_ironbridge(town):
-    """Module-level (picklable) grievance stub: high in Ironbridge."""
-    return 0.80 if town == "Ironbridge" else 0.10
+def _grievance_high_capital(town):
+    """Module-level (picklable) grievance stub: high in the iron town."""
+    return 0.80 if town == TOWN_IRON else 0.10
 
 
 def _quiet(w):
@@ -67,20 +72,20 @@ def test_delivery_in_emission_order_not_delivery_day_order():
     w, _, _ = _world_with_outlet()
     _quiet(w)
     w._queue_news(NewsSignal(day_sent=1, day_delivered=5,
-                             from_town="Ironbridge", to_town="Lakeside",
+                             from_town=TOWN_IRON, to_town=TOWN_GRAIN,
                              grievance=0.80))
     w._queue_news(NewsSignal(day_sent=2, day_delivered=3,
-                             from_town="Ironbridge", to_town="Harrowfield",
+                             from_town=TOWN_IRON, to_town=TOWN_TIMBER,
                              grievance=0.70))
     w._queue_news(NewsSignal(day_sent=3, day_delivered=5,
-                             from_town="Ironbridge", to_town="Lakeside",
+                             from_town=TOWN_IRON, to_town=TOWN_GRAIN,
                              grievance=0.60))
     assert [s.to_town for s in w.news_queued] == [
-        "Lakeside", "Harrowfield", "Lakeside"]
+        TOWN_GRAIN, TOWN_TIMBER, TOWN_GRAIN]
     w.day = 5
     w._step_media()
     assert [s.to_town for s in w.news_delivered] == [
-        "Lakeside", "Harrowfield", "Lakeside"]
+        TOWN_GRAIN, TOWN_TIMBER, TOWN_GRAIN]
     assert w.news_queued == []
     assert w.spread_events == 3
     # Spread total accumulated in emission order, exactly.
@@ -89,8 +94,8 @@ def test_delivery_in_emission_order_not_delivery_day_order():
         expected += _spread_add(g)
     assert w.spread_grievance_total == expected
     # And the per-key res accumulation also follows emission order:
-    # Lakeside received sig1 then sig3.
-    key = ("Lakeside", "media_news_Ironbridge")
+    # the grain town received sig1 then sig3.
+    key = (TOWN_GRAIN, f"media_news_{TOWN_IRON}")
     gr, res = w.cw.applicant_grievance[key]
     assert gr == max(_spread_add(0.80), _spread_add(0.60))
     assert res == _spread_add(0.80) * 0.5 + _spread_add(0.60) * 0.5
@@ -105,15 +110,15 @@ def test_bucket_boundaries_and_empty_queue():
     assert w.news_queued == [] and w.news_delivered == []
     # Due today drains; due tomorrow stays.
     w._queue_news(NewsSignal(day_sent=1, day_delivered=2,
-                             from_town="Ironbridge", to_town="Lakeside",
+                             from_town=TOWN_IRON, to_town=TOWN_GRAIN,
                              grievance=0.50))
     w._queue_news(NewsSignal(day_sent=1, day_delivered=3,
-                             from_town="Ironbridge", to_town="Harrowfield",
+                             from_town=TOWN_IRON, to_town=TOWN_TIMBER,
                              grievance=0.50))
     w.day = 2
     w._step_media()
     assert len(w.news_delivered) == 1
-    assert w.news_delivered[0].to_town == "Lakeside"
+    assert w.news_delivered[0].to_town == TOWN_GRAIN
     assert len(w.news_queued) == 1
     # A bucket for a past day (e.g. after a missed step) still drains.
     w.day = 9
@@ -128,7 +133,7 @@ def test_delay_zero_signal_not_delivered_same_step():
     # deliverable tomorrow. Buckets must not "fix" this into
     # same-day delivery.
     w, _, _ = _world_with_outlet()
-    w.gov.town_grievance = _grievance_high_ironbridge
+    w.gov.town_grievance = _grievance_high_capital
     w.fam.comm.delay_days = {t: 0 for t in TOWNS}
     w.day = 1
     w._step_media()
@@ -154,7 +159,7 @@ def test_prebucket_checkpoint_rebuild_stays_exact():
     # still shows, which is exactly why the rebuild renumbers by
     # list position instead of trusting seq).
     w, _, _ = _world_with_outlet()
-    w.gov.town_grievance = _grievance_high_ironbridge
+    w.gov.town_grievance = _grievance_high_capital
     w.fam.comm.delay_days = {t: 1 for t in TOWNS}
     w.day = 1
     w._step_media()
@@ -167,7 +172,7 @@ def test_prebucket_checkpoint_rebuild_stays_exact():
         sig.__dict__.pop("seq", None)
     # Twin uninterrupted world for comparison.
     w3, _, _ = _world_with_outlet()
-    w3.gov.town_grievance = _grievance_high_ironbridge
+    w3.gov.town_grievance = _grievance_high_capital
     w3.fam.comm.delay_days = {t: 1 for t in TOWNS}
     w3.day = 1
     w3._step_media()

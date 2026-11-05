@@ -15,7 +15,7 @@ ledgers.
 
 WHAT WAS MISSING, AND WHAT THIS ADDS
 --------------------------------------
-Before this layer, Valdris had health_services as a
+Before this layer, the first entry had health_services as a
 service need — clinic visits plus medicine goods, produced
 and consumed the same day — and a health-demand factor
 from demographics, but no hospital, no inpatient care, no
@@ -86,7 +86,7 @@ backbone companies do not sell these specific stocks in
 the company system.
 
 No real LLM call, no voting, no god-mode interventions in
-this run, no rollback, no second country (Valdris only).
+this run, no rollback, no second country (the first entry only).
 Disease, treatment, and outcomes remain abstract
 simulation effects: no graphic medical detail is modelled
 or described.  Determinism: hashlib.md5, never Python

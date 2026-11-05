@@ -1,4 +1,9 @@
 """Tests for transport, travellers, and accommodation."""
+from vespera.neutral_gen import (
+    TOWN_GRAIN,
+    TOWN_IRON,
+    TOWN_TIMBER,
+)
 
 from vespera.transport import (
     TransportWorld, travel_days, clamp, VEHICLE_SPECS,
@@ -6,9 +11,9 @@ from vespera.transport import (
 
 
 def test_travel_days_by_spec():
-    assert travel_days("van", "Ironbridge", "Lakeside") == 2
-    assert travel_days("bus", "Ironbridge", "Harrowfield") == 4
-    assert travel_days("truck", "Lakeside", "Harrowfield") == 2
+    assert travel_days("van", TOWN_IRON, TOWN_GRAIN) == 2
+    assert travel_days("bus", TOWN_IRON, TOWN_TIMBER) == 4
+    assert travel_days("truck", TOWN_GRAIN, TOWN_TIMBER) == 2
 
 
 def test_fare_and_freight_clamps():
@@ -19,13 +24,13 @@ def test_fare_and_freight_clamps():
 
 def test_company_formation_and_movement():
     w = TransportWorld(seed=20261024)
-    # Force demand in Ironbridge so formation is not left to chance.
-    for dest in ("Lakeside", "Harrowfield"):
-        w.pax_queue[("Ironbridge", dest)]["work"] = 200.0
+    # Force demand in the iron town so formation is not left to chance.
+    for dest in (TOWN_GRAIN, TOWN_TIMBER):
+        w.pax_queue[(TOWN_IRON, dest)]["work"] = 200.0
     for _ in range(10):
         w.step()
-    companies = [c for c in w.companies if c.town == "Ironbridge"]
-    assert companies, "no Ironbridge transport company formed"
+    companies = [c for c in w.companies if c.town == TOWN_IRON]
+    assert companies, f"no {TOWN_IRON} transport company formed"
     assert any(c.status == "operating" for c in companies)
     # Run a few more days so a trip can be delivered.
     for _ in range(10):
@@ -47,20 +52,20 @@ def test_passenger_goods_reconciliation_short_run():
 
 def test_accommodation_forms_on_arrivals():
     w = TransportWorld(seed=20261024)
-    # Seed arrivals demand directly: staying guests in Lakeside.
+    # Seed arrivals demand directly: staying guests in the grain town.
     from vespera.transport import StayingGuest
-    w.staying["Lakeside"].append(StayingGuest(purpose="tourism", nights_remaining=2, count=50.0))
-    w.arrivals_yesterday["Lakeside"] = 50.0
-    w._accom_proto["Lakeside_unmet"] = 50.0
-    # Sponsor cash: give a Lakeside company plenty of cash.
+    w.staying[TOWN_GRAIN].append(StayingGuest(purpose="tourism", nights_remaining=2, count=50.0))
+    w.arrivals_yesterday[TOWN_GRAIN] = 50.0
+    w._accom_proto[f"{TOWN_GRAIN}_unmet"] = 50.0
+    # Sponsor cash: give a the grain town company plenty of cash.
     for c in w.registry.companies.values():
-        if c.town == "Lakeside" and c.status == "operating":
+        if c.town == TOWN_GRAIN and c.status == "operating":
             c.cash = max(c.cash, 2000.0)
             break
     for _ in range(15):
         w.step()
-    assert any(a.town == "Lakeside" for a in w.accommodations), \
-        "no Lakeside accommodation formed on arrival demand"
+    assert any(a.town == TOWN_GRAIN for a in w.accommodations), \
+        f"no {TOWN_GRAIN} accommodation formed on arrival demand"
 
 
 def test_accommodation_room_nights_reconcile():
@@ -95,7 +100,7 @@ def test_visitor_factor_hook_default():
     w = TransportWorld(seed=20261024)
     # Before any arrivals, the hook factor must be 1.0.
     w.step()
-    assert w.svc.visitor_factor_by_town["Ironbridge"] == 1.0
+    assert w.svc.visitor_factor_by_town[TOWN_IRON] == 1.0
 
 
 def test_full_run_validates():

@@ -8,6 +8,12 @@ intervention in tests is presented as an organic
 formation: forced and organic counts are checked
 separately.
 """
+from vespera.neutral_gen import (
+    STATE_ID,
+    TOWN_GRAIN,
+    TOWN_IRON,
+    TOWN_TIMBER,
+)
 
 import pytest
 
@@ -28,14 +34,14 @@ def test_object_mass_and_hauling_loads():
     with pytest.raises(ValueError):
         object_mass_tonnes("tungsten", 0.0)
     # Deterministic offset uses md5, never Python hash().
-    assert deterministic_offset("ironbridge") == deterministic_offset(
-        "ironbridge")
-    assert 0.0 <= deterministic_offset("ironbridge") <= 1.0
+    assert deterministic_offset(TOWN_IRON.lower()) == deterministic_offset(
+        TOWN_IRON.lower())
+    assert 0.0 <= deterministic_offset(TOWN_IRON.lower()) <= 1.0
 
 
 def test_spawn_object_accounting_and_hauling():
     world = GodModeWorld(seed=20261024)
-    inv = world.apply_spawn_object("Ironbridge", "tungsten", 10.0, day=30)
+    inv = world.apply_spawn_object(TOWN_IRON, "tungsten", 10.0, day=30)
     assert inv.status == "applied"
     obj = next(iter(world.spawned_objects.values()))
     assert obj.volume_m3 == pytest.approx(1000.0)
@@ -65,42 +71,42 @@ def test_weather_validation_and_town_scope():
     # duration are all rejected, never applied.
     assert world.apply_weather("Nowhere", "storm", 0.8, 3,
                                day=1).status == "rejected"
-    assert world.apply_weather("Ironbridge", "hurricane", 0.8, 3,
+    assert world.apply_weather(TOWN_IRON, "hurricane", 0.8, 3,
                                day=1).status == "rejected"
-    assert world.apply_weather("Ironbridge", "storm", 1.5, 3,
+    assert world.apply_weather(TOWN_IRON, "storm", 1.5, 3,
                                day=1).status == "rejected"
-    assert world.apply_weather("Ironbridge", "storm", 0.8, 31,
+    assert world.apply_weather(TOWN_IRON, "storm", 0.8, 31,
                                day=1).status == "rejected"
     assert len(world.interventions) == 0
     assert len(world.rejected_interventions) == 4
-    # A valid storm is town-scoped: only Ironbridge gets
-    # weather rows on later steps, and only Ironbridge
+    # A valid storm is town-scoped: only the iron town gets
+    # weather rows on later steps, and only the iron town
     # housing condition falls on the forced day.
     stocks = world.housing.stocks
     before = {t: float(s.condition) for t, s in stocks.items()}
-    inv = world.apply_weather("Ironbridge", "storm", 0.80, 2, day=1)
+    inv = world.apply_weather(TOWN_IRON, "storm", 0.80, 2, day=1)
     assert inv.status == "applied"
-    assert float(stocks["Ironbridge"].condition) < before["Ironbridge"]
-    for town in ("Lakeside", "Harrowfield"):
+    assert float(stocks[TOWN_IRON].condition) < before[TOWN_IRON]
+    for town in (TOWN_GRAIN, TOWN_TIMBER):
         assert float(stocks[town].condition) == before[town]
-    assert world.debris_tonnes["Ironbridge"] == pytest.approx(80.0)
-    assert "Lakeside" not in world.debris_tonnes
+    assert world.debris_tonnes[TOWN_IRON] == pytest.approx(80.0)
+    assert TOWN_GRAIN not in world.debris_tonnes
     world.step()
     world.step()
-    ironbridge_rows = world.weather_rows_for_town("Ironbridge")
-    assert len(ironbridge_rows) == 2
-    assert ironbridge_rows[0]["construction_factor"] == pytest.approx(0.76)
-    assert ironbridge_rows[0]["transport_factor"] == pytest.approx(0.84)
-    assert ironbridge_rows[0]["utility_factor"] == pytest.approx(1.20)
-    assert world.weather_rows_for_town("Lakeside") == []
-    assert world.weather_rows_for_town("Harrowfield") == []
+    capital_rows = world.weather_rows_for_town(TOWN_IRON)
+    assert len(capital_rows) == 2
+    assert capital_rows[0]["construction_factor"] == pytest.approx(0.76)
+    assert capital_rows[0]["transport_factor"] == pytest.approx(0.84)
+    assert capital_rows[0]["utility_factor"] == pytest.approx(1.20)
+    assert world.weather_rows_for_town(TOWN_GRAIN) == []
+    assert world.weather_rows_for_town(TOWN_TIMBER) == []
     # Weather expired after its duration.
-    assert "Ironbridge" not in world.active_weather
+    assert TOWN_IRON not in world.active_weather
 
 
 def test_spawn_facility_fund_identity_and_removal():
     world = GodModeWorld(seed=20261024)
-    inv = world.apply_spawn_facility("Ironbridge", "warehouse", 8.0,
+    inv = world.apply_spawn_facility(TOWN_IRON, "warehouse", 8.0,
                                      2000.0, day=1)
     assert inv.status == "applied"
     assert world.operator_fund == pytest.approx(OPERATOR_FUND_SEED - 2000.0)
@@ -108,7 +114,7 @@ def test_spawn_facility_fund_identity_and_removal():
     assert facility.capacity == pytest.approx(40.0)
     assert facility.status == "operating"
     # Over-fund spawn is rejected, fund unchanged.
-    rejected = world.apply_spawn_facility("Lakeside", "clinic", 5.0,
+    rejected = world.apply_spawn_facility(TOWN_GRAIN, "clinic", 5.0,
                                           99999.0, day=2)
     assert rejected.status == "rejected"
     assert world.operator_fund == pytest.approx(OPERATOR_FUND_SEED - 2000.0)
@@ -160,7 +166,7 @@ def test_force_policy_validation_and_change():
     world = GodModeWorld(seed=20261024)
     govs = world.gov.governments or {}
     assert govs, "backbone must have at least one government"
-    gov = govs["state_central_province"] if "state_central_province" in govs \
+    gov = govs[STATE_ID] if STATE_ID in govs \
         else next(iter(govs.values()))
     key = "env_standard" if "env_standard" in gov.policies \
         else next(iter(gov.policies.keys()))
@@ -179,7 +185,7 @@ def test_force_policy_validation_and_change():
 
 def test_unknown_intervention_kind_rejected():
     world = GodModeWorld(seed=20261024)
-    inv = world.apply("teleport", town="Ironbridge")
+    inv = world.apply("teleport", town=TOWN_IRON)
     assert inv.status == "rejected"
     assert len(world.interventions) == 0
 
@@ -188,9 +194,9 @@ def test_forced_vs_organic_separation():
     world = GodModeWorld(seed=20261024)
     world.run(5)
     ops_before = len(world.cw.operations)
-    world.apply_spawn_facility("Ironbridge", "warehouse", 4.0, 500.0,
+    world.apply_spawn_facility(TOWN_IRON, "warehouse", 4.0, 500.0,
                                day=world.day)
-    world.apply_spawn_object("Lakeside", "steel", 2.0, day=world.day)
+    world.apply_spawn_object(TOWN_GRAIN, "steel", 2.0, day=world.day)
     # Forced facilities/objects are godmode-layer counts,
     # never added to the backbone operations total.
     assert len(world.cw.operations) == ops_before
@@ -200,8 +206,8 @@ def test_forced_vs_organic_separation():
 
 def test_full_world_10_days_validates():
     world = GodModeWorld(seed=20261024)
-    world.apply_weather("Ironbridge", "storm", 0.5, 2, day=0)
-    world.apply_spawn_object("Ironbridge", "tungsten", 5.0, day=0)
+    world.apply_weather(TOWN_IRON, "storm", 0.5, 2, day=0)
+    world.apply_spawn_object(TOWN_IRON, "tungsten", 5.0, day=0)
     world.run(10)
     passed, _checks, gaps = world.validate()
     assert passed, gaps

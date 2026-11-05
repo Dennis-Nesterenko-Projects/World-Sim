@@ -14,6 +14,9 @@ reaching the UNCHANGED minima after 10 days. No threshold was
 retuned, no seed value was faked, no group was fabricated, and
 no hook is used in the live test below.
 """
+from vespera.neutral_gen import (
+    TOWN_IRON,
+)
 
 from vespera.population_groups import PopulationGroup
 from vespera.security import (
@@ -30,7 +33,7 @@ def closure_group(**overrides):
     kw = dict(entity_id="pop_displaced_test", name="Displaced Test",
               size=25.0, grievance=0.85, cohesion=0.6,
               tags={"displaced", "timber", "lumber"},
-              location="Ironbridge", resentment=0.5, status="displaced")
+              location=TOWN_IRON, resentment=0.5, status="displaced")
     kw.update(overrides)
     return PopulationGroup(**kw)
 
@@ -86,7 +89,7 @@ def test_hardened_closure_group_qualifies():
     assert formed is not None
     assert formed.kind == "insurgent"
     assert formed.parent_ids == [g.entity_id]
-    assert formed.location == "Ironbridge"
+    assert formed.location == TOWN_IRON
 
 
 # ---------------------------------------------------------------- live chain

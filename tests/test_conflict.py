@@ -4,6 +4,9 @@ replacement, displaced persistence and resentment.
 No LLM, no voting, no scripted day-X outcome: decisions follow the
 documented rule over influence, cash and stubbornness.
 """
+from vespera.neutral_gen import (
+    TOWN_IRON,
+)
 
 from vespera.conflict import (
     Authority, ConflictState, Decision, LabourPool, attempt_replacement,
@@ -17,9 +20,9 @@ from vespera.population_groups import (
 
 def _group(tags, size=48.0, influence=0.60, grievance=0.70, cohesion=0.75):
     g = PopulationGroup(
-        entity_id="pop_assembly_labourers", name="Assembly Labourers",
+        entity_id="pop_assembly_workforce", name="assembly workforce",
         size=size, grievance=grievance, cohesion=cohesion, tags=set(tags),
-        location="Ironbridge", employer_node_id="node_assembly")
+        location=TOWN_IRON, employer_node_id="node_assembly")
     g.influence = influence
     g.update_effects(48.0)
     # update_effects recomputes influence from share/cohesion/grievance;

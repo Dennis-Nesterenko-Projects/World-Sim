@@ -6,6 +6,11 @@ effectiveness in combat_power; loyalty stays inside
 effectiveness; no interaction term; loyalty gets NO
 recovery path. Range [0.40, 1.10], start 1.00.
 """
+from vespera.neutral_gen import (
+    COUNTRY_NAME,
+    TOWN_IRON,
+    PRIMARY_COUNTRY_ID,
+)
 
 import pickle
 
@@ -44,7 +49,7 @@ class StubSec:
         return 10000.0
 
 
-def police(town="Ironbridge", trained=16.0, force_id="police_ironbridge",
+def police(town=TOWN_IRON, trained=16.0, force_id=f"police_{TOWN_IRON.lower()}",
            loyalty=0.90):
     """Police force: trained 16 x 0.85 quality x 0.90 loyalty
     x 0.90 equipment = 11.016; patrol = 11.016 x 0.25 = 2.754."""
@@ -59,8 +64,8 @@ def police(town="Ironbridge", trained=16.0, force_id="police_ironbridge",
                  consumed={})
 
 
-def military(trained=30.0, force_id="military_valdris", loyalty=0.95):
-    return Force(force_id=force_id, kind="military", town="Valdris",
+def military(trained=30.0, force_id=f"military_{PRIMARY_COUNTRY_ID}", loyalty=0.95):
+    return Force(force_id=force_id, kind="military", town=COUNTRY_NAME,
                  target_staff=60.0, status="operating",
                  trained=trained, loyalty=loyalty, readiness=0.65,
                  equipment_condition=0.90, has_base=True,
@@ -71,7 +76,7 @@ def military(trained=30.0, force_id="military_valdris", loyalty=0.95):
                  consumed={})
 
 
-def insurgent(size=10.0, support=0.0, secrecy=0.6, location="Ironbridge",
+def insurgent(size=10.0, support=0.0, secrecy=0.6, location=TOWN_IRON,
               entity_id="rad_1"):
     return RadicalGroup(entity_id=entity_id, name="cell",
                         kind="insurgent", size=size, secrecy=secrecy,
@@ -79,7 +84,7 @@ def insurgent(size=10.0, support=0.0, secrecy=0.6, location="Ironbridge",
                         parent_ids=["g1"])
 
 
-def lone(secrecy=0.13, location="Ironbridge", entity_id="rad_lone"):
+def lone(secrecy=0.13, location=TOWN_IRON, entity_id="rad_lone"):
     return RadicalGroup(entity_id=entity_id, name="actor",
                         kind="lone_actor", size=1.0, secrecy=secrecy,
                         support=0.3, location=location,
@@ -334,20 +339,20 @@ def _fake_skirmish(layer, force_id, place):
 def test_rout_contagion_immediate_and_joiner():
     sec = StubSec()
     f1 = police(force_id="pol_a")
-    f2 = police(town="Ironbridge", force_id="pol_b")
+    f2 = police(town=TOWN_IRON, force_id="pol_b")
     sec.forces[f1.force_id] = f1
     sec.forces[f2.force_id] = f2
     layer = WarLayer()
-    _fake_skirmish(layer, "pol_b", "Ironbridge")
-    layer._record_rout(sec, f1, "Ironbridge", 5)
+    _fake_skirmish(layer, "pol_b", TOWN_IRON)
+    layer._record_rout(sec, f1, TOWN_IRON, 5)
     assert layer.morale_of("pol_b") == 0.95  # immediate leg
     assert layer.morale_of("pol_a") == 1.0  # routed force excluded
     # Joiner leg: a third force starting in town within 7
     # days takes -0.05 once, not twice.
     f3 = police(force_id="pol_c")
-    layer._apply_pending_contagion(f3, "Ironbridge", 6)
+    layer._apply_pending_contagion(f3, TOWN_IRON, 6)
     assert layer.morale_of("pol_c") == 0.95
-    layer._apply_pending_contagion(f3, "Ironbridge", 7)
+    layer._apply_pending_contagion(f3, TOWN_IRON, 7)
     assert layer.morale_of("pol_c") == 0.95
 
 
@@ -356,9 +361,9 @@ def test_contagion_window_expiry_and_no_chain():
     f1 = police(force_id="pol_a")
     sec.forces[f1.force_id] = f1
     layer = WarLayer()
-    layer._record_rout(sec, f1, "Ironbridge", 5)
+    layer._record_rout(sec, f1, TOWN_IRON, 5)
     f2 = police(force_id="pol_b")
-    layer._apply_pending_contagion(f2, "Ironbridge", 13)  # 8 days on
+    layer._apply_pending_contagion(f2, TOWN_IRON, 13)  # 8 days on
     assert layer.morale_of("pol_b") == 1.0  # window is 7 days
     # A contagion drop is not itself a rout: it records no
     # new rout event.
@@ -394,7 +399,7 @@ def test_shortage_gate_and_cap_in_field():
 def test_shortage_counter_resets():
     f = military()
     layer = WarLayer()
-    _fake_skirmish(layer, f.force_id, "Ironbridge")
+    _fake_skirmish(layer, f.force_id, TOWN_IRON)
     sec = _daily_sec(f)
     f.shortage_factor_today = 0.5
     for day in (1, 2, 3):
@@ -429,7 +434,7 @@ def test_garrison_shortage_leaves_morale_untouched():
 def test_field_time_grace_and_cap():
     f = military()
     layer = WarLayer()
-    _fake_skirmish(layer, f.force_id, "Ironbridge")
+    _fake_skirmish(layer, f.force_id, TOWN_IRON)
     sec = _daily_sec(f)
     for day in range(1, 21):
         sec.day = day
@@ -473,7 +478,7 @@ def test_recovery_rate_and_blocks():
     # Deployed blocks recovery too.
     f.shortage_factor_today = 1.0
     sec.deployments = [Deployment(deployment_id="d1", kind="relief",
-                                  town="Valdris", start_day=26,
+                                  town=COUNTRY_NAME, start_day=26,
                                   days_remaining=5, staff=10.0)]
     for day in range(26, 31):
         sec.day = day
@@ -486,7 +491,7 @@ def test_elation_decays_regardless_of_fighting():
     # alone, even while engaged.
     f = military()
     layer = WarLayer()
-    _fake_skirmish(layer, f.force_id, "Ironbridge")
+    _fake_skirmish(layer, f.force_id, TOWN_IRON)
     layer._apply_morale(f.force_id, 0.10)
     sec = _daily_sec(f)
     for day in range(1, 6):
@@ -502,10 +507,10 @@ def test_morale_persists_through_pickle():
     st = layer.morale["pol_a"]
     st.shortage_streak = 2
     st.applied_rout_ids.add("rout_0001")
-    layer.recent_routs.append({"rout_id": "rout_0001", "town": "Ironbridge",
+    layer.recent_routs.append({"rout_id": "rout_0001", "town": TOWN_IRON,
                                "day": 5, "force_id": "pol_a"})
     restored = pickle.loads(pickle.dumps(layer))
     assert restored.morale["pol_a"].value == 0.75
     assert restored.morale["pol_a"].shortage_streak == 2
     assert restored.morale["pol_a"].applied_rout_ids == {"rout_0001"}
-    assert restored.recent_routs[0]["town"] == "Ironbridge"
+    assert restored.recent_routs[0]["town"] == TOWN_IRON

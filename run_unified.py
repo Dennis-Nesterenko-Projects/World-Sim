@@ -7,8 +7,8 @@ Construction_Vault/, or any existing run_*.py.
 
 What is unified here (see vespera/unified_world.py for the full
 design note):
-  * One geography: Aurelia > Meridian Region > Valdris >
-    Northfield/Southport counties > Ironbridge/Lakeside/Harrowfield
+  * One geography: the continent > the region > the first entry >
+    the iron county/the grain county counties > the iron town/the grain town/the timber town
     > 5 suburbs, one entity each, no duplicates.
   * One population base: construction towns 12,000 / 9,000 /
     6,000. Lantern workers (343) are injected into the same labour
@@ -19,13 +19,13 @@ design note):
   * Shared stocks: construction and lantern draw tools from the
     same country tools stock; lantern steel is capped by unified
     mine supply.
-  * Cross-system proof: Valdris factions shift permit scores,
+  * Cross-system proof: the first entry factions shift permit scores,
     the lantern plant draws grid power and pays retail, graduates
     enter the skilled pool, an emergent lantern group demands and
     gets a bounded seam decision, police/army are present.
 
 ONE scripted run scenario event, labelled as such: day-22
-Ironbridge coal seam thinning (coal potential 300 -> 100), as
+the iron town coal seam thinning (coal potential 300 -> 100), as
 in the construction run. No closure is scripted; closures follow
 from the starvation rule. There is NO spring-maker halt in this
 run: emergent pressure comes from grid shortfall alone, which
@@ -57,13 +57,23 @@ time to be built after their permits)
 """
 
 from __future__ import annotations
+from vespera.neutral_gen import (
+    CONTINENT_NAME,
+    COUNTRY_NAME,
+    COUNTY_GRAIN_NAME,
+    COUNTY_IRON_NAME,
+    REGION_NAME,
+    TOWN_GRAIN,
+    TOWN_IRON,
+    TOWN_TIMBER,
+)
 
 from pathlib import Path
 
 from vespera.emergent_generation import LogEntry
 from vespera.unified_world import (
     CHARACTERS, GEOGRAPHY, MAYOR_OF_TOWN, NAMED_PLACES, TOWNS,
-    VALDRIS_FACTIONS, UnifiedWorld,
+    PRIMARY_FACTIONS, UnifiedWorld,
 )
 
 ROOT = Path(__file__).resolve().parent
@@ -92,7 +102,7 @@ def run() -> None:
             f"# {name}\n\n- Entity: `{eid}`\n- Parent: [[{parent}]]\n"
             f"- Influence: {influence}, approval: {approval}\n")
         rewritten += 1
-    for fac in VALDRIS_FACTIONS:
+    for fac in PRIMARY_FACTIONS:
         (VAULT / "Entities" / f"{fac.entity_id}.md").write_text(
             f"# {fac.name}\n\n- Entity: `{fac.entity_id}`\n"
             f"- Influence: {fac.influence}\n"
@@ -116,7 +126,7 @@ def run() -> None:
     for town in TOWNS:
         (VAULT / "Entities" / f"town_{town.name.lower()}.md").write_text(
             f"# {town.name}\n\n- Population: {fmt(town.population)}\n"
-            f"- County: {'Northfield' if town.name != 'Lakeside' else 'Southport'}\n"
+            f"- County: {COUNTY_IRON_NAME if town.name != TOWN_GRAIN else COUNTY_GRAIN_NAME}\n"
             f"- Mayor: [[{MAYOR_OF_TOWN[town.name]}]] (permit authority is the "
             f"{town.name} town council, chaired in the unified mapping by its mayor)\n"
             f"- Resources (geological potential): "
@@ -139,14 +149,14 @@ def run() -> None:
         ev_before = len(world.events)
         if day == 22:
             from vespera.unified_world import UnifiedEvent
-            world.cw.towns["Ironbridge"].resources["coal"] = 100
+            world.cw.towns[TOWN_IRON].resources["coal"] = 100
             world.events.append(UnifiedEvent(
-                day, "resource_event", "Ironbridge coal seam thinning",
+                day, "resource_event", "the iron town coal seam thinning",
                 "SCRIPTED RUN SCENARIO (labelled, not an LLM decision): "
-                "Ironbridge coal potential 300 -> 100/day. No enterprise "
+                "the iron town coal potential 300 -> 100/day. No enterprise "
                 "closure is scripted; closures follow from the starvation "
                 "rule if allocation falls below 50% for 3 days.",
-                "Ironbridge"))
+                TOWN_IRON))
         world.step()
         # Incremental export: entities opened / decided today only.
         for entry in world.cw.timeline[cw_before:]:
@@ -196,7 +206,7 @@ def run() -> None:
                   f"lines: {len(world.cw.lines)})",
                   f"- Grid per town: {'; '.join(grid_lines) if grid_lines else 'none'}",
                   f"- Lantern assembly output today: {fmt(asm_out)} (quota {fmt(world.quota)}), "
-                  f"assembly power factor Ironbridge: "
+                  f"assembly power factor the iron town: "
                   f"{world.lantern.nodes['node_assembly'].power_water_factor:.2f}, "
                   f"shared-tool factor: {world._tool_factor:.2f}, "
                   f"shared tools stock: {fmt(world.cw.materials_stock.get('tools', 0.0))}",
@@ -215,12 +225,12 @@ def run() -> None:
                   f"- Emergent lantern groups active: {len(world.engine.active)}, "
                   f"conflict stage: {world.conflict.stage if world.conflict else 'none'}, "
                   f"parent grievance: {world.parent.grievance:.2f}, cohesion: {world.parent.cohesion:.2f}",
-                  f"- Security: Ironbridge Police patrol {world.police.patrol_effectiveness():.1f}, "
+                  f"- Security: the iron town Police patrol {world.police.patrol_effectiveness():.1f}, "
                   f"budget ${world.police.budget:,.0f}; Army patrol {world.army.patrol_effectiveness():.1f}, "
                   f"budget ${world.army.budget:,.0f}",
                   f"- Workforce reconciliation: {world.reconcile()}"]
         (VAULT / "Reports" / "Days" / f"Day_{day:04d}.md").write_text("\n".join(lines) + "\n")
-        iron = world.cw.grid_state.get("Ironbridge", {})
+        iron = world.cw.grid_state.get(TOWN_IRON, {})
         print(f"{day:3d} | {len(world.cw.operations):5d} | {asm_out:10.0f} | "
               f"{store_stock:10.0f} | ${store_price:9.0f} | "
               f"{iron.get('delivered', 0):.0f}/{iron.get('demand', 0):.0f} | {pend:12d}")
@@ -270,26 +280,29 @@ def run() -> None:
             return f"- {label}: none in this run"
         return (f"- {label}: {app.town} {app.output} (submitted day {app.submitted_day}, "
                 f"decision day {app.decision_day}), score {app.score:.2f}, "
-                f"breakdown {app.score_breakdown}, Valdris support "
-                f"{getattr(app, 'valdris_support', 0.0):.3f}, Valdris opposition "
-                f"{getattr(app, 'valdris_opposition', 0.0):.3f}, "
+                f"breakdown {app.score_breakdown}, primary support "
+                f"{getattr(app, 'primary_support', 0.0):.3f}, primary opposition "
+                f"{getattr(app, 'primary_opposition', 0.0):.3f}, "
                 f"support {app.support:.2f}, opposition {app.opposition:.2f}")
 
     rec = world.reconcile()
     final = world._last_lantern_record
+    _sub = lambda tid: "/".join(r[2] for r in GEOGRAPHY if r[1] == "suburb" and r[3] == tid)
+    _suburb_text = (f"{_sub(f'town_{TOWN_IRON.lower()}')} ({TOWN_IRON}), "
+                    f"{_sub(f'town_{TOWN_GRAIN.lower()}')} ({TOWN_GRAIN}), "
+                    f"{_sub(f'town_{TOWN_TIMBER.lower()}')} ({TOWN_TIMBER})")
     summary = [f"# Unified world run summary ({DAYS} days)", "",
                "## Design choices (also in vespera/unified_world.py)",
                "- Single identity: geography, characters and factions are the detailed world's, "
-               "with one entity per name. Construction town names map to town_ironbridge / "
-               "town_lakeside / town_harrowfield; counties: Northfield contains Ironbridge + "
-               "Harrowfield, Southport contains Lakeside; country Valdris, region Meridian, "
-               "continent Aurelia; suburbs Ironworks/Northgate (Ironbridge), Lakeshore/Harbourview "
-               "(Lakeside), Greenfield (Harrowfield).",
+               f"with one entity per name. Construction town names map to the iron town / "
+               f"town_{TOWN_GRAIN.lower()} / town_{TOWN_TIMBER.lower()}; counties: the iron county contains the iron town + "
+               f"the timber town, the grain county contains the grain town; country {COUNTRY_NAME}, region {REGION_NAME}, "
+               f"continent {CONTINENT_NAME}; suburbs {_suburb_text}.",
                "- Population reconciliation: construction populations 12,000 / 9,000 / 6,000 are "
                "the base (27,000, labour pool 45% = 12,150). Detailed resident groups are the same "
-               "people, not an addition. Lantern workers (343: Ironbridge "
-               f"{world.lantern_workforce_by_town.get('Ironbridge', 0):.0f}, Lakeside "
-               f"{world.lantern_workforce_by_town.get('Lakeside', 0):.0f}) are injected into the "
+               "people, not an addition. Lantern workers (343: the iron town "
+               f"{world.lantern_workforce_by_town.get(TOWN_IRON, 0):.0f}, the grain town "
+               f"{world.lantern_workforce_by_town.get(TOWN_GRAIN, 0):.0f}) are injected into the "
                "construction ledgers as employed labourers/skilled (Technicians/Management/Dispatch "
                "= skilled, others = labourers), so construction recruitment sees the reduced free "
                "pool. Detailed plant headcounts (steel 2,400, bottling 430, farms 580, etc.) are NOT "
@@ -333,10 +346,10 @@ def run() -> None:
                 permit_line("Delayed example", permit_example("delayed", with_delay=True)),
                 permit_line("Denied example", permit_example("denied")),
                 f"- Authority trust at end: { {t: round(a.trust, 2) for t, a in world.cw.authorities.items()} }",
-                f"- Permit authority mapping: Ironbridge council / Mayor Tomas Keller, Lakeside "
-                f"council / Mayor Priya Nair, Harrowfield council / Mayor Samuel Ortiz; "
+                f"- Permit authority mapping: the iron town council / Mayor the iron town mayor, the grain town "
+                f"council / Mayor a named mayor, the timber town council / Mayor a named mayor; "
                 f"construction authorities keep the construction world's economic/safety weights "
-                f"(Ironbridge 0.75/0.50, Lakeside 0.65/0.60, Harrowfield 0.55/0.70), with Valdris "
+                f"(the iron town 0.75/0.50, the grain town 0.65/0.60, the timber town 0.55/0.70), with the first entry "
                 f"faction support/opposition added on top (see vespera/unified_world.py).",
                 "",
                 "## Unified end state",
@@ -371,9 +384,9 @@ def run() -> None:
                 f"- Construction emergent factions: {len(world.cw.factions)}: "
                 f"{', '.join(f.name for f in world.cw.factions) or 'none'}",
                 f"- Displaced workers (construction closures): {fmt(sum(g.size for g in world.cw.displaced))}",
-                f"- Security: Ironbridge Police capacity {world.police.capacity}, loyalty {world.police.loyalty:.2f}, "
+                f"- Security: {TOWN_IRON} Police capacity {world.police.capacity}, loyalty {world.police.loyalty:.2f}, "
                 f"budget ${world.police.budget:,.0f}, patrol {world.police.patrol_effectiveness():.1f}; "
-                f"Valdris Army Detachment capacity {world.army.capacity}, loyalty {world.army.loyalty:.2f}, "
+                f"{COUNTRY_NAME} Army Detachment capacity {world.army.capacity}, loyalty {world.army.loyalty:.2f}, "
                 f"budget ${world.army.budget:,.0f}, patrol {world.army.patrol_effectiveness():.1f}; "
                 f"no radical group formed in this run (no replacement/displacement arc in the lantern "
                 f"chain here, so insurgent thresholds were not met) -- police/army response is present "
@@ -387,7 +400,7 @@ def run() -> None:
                 "reports, no rollback (see above).",
                 "- Reduced form, detailed world: reservoir/dam are named infrastructure whose model "
                 "is the unified grid (water_supply gates hydro, hydro generators are dam output); "
-                "Valdris Power Grid is the unified grid, not a second grid; Ironbridge Steel Works "
+                f"{COUNTRY_NAME} Power Grid is the unified grid, not a second grid; {TOWN_IRON} Steel Works "
                 "is the lantern steel supplier + unified metal works, not a third plant; bottling "
                 "plant, farms, hospital, high school, market and rail depot are named places whose "
                 "production is covered by unified enterprises, not by a separate detailed model. "
@@ -402,12 +415,12 @@ def run() -> None:
                 "backbone; generator/distributor margins are not also counted in world capital.",
                 "- Permit system inherits the construction run's denial-heaviness (see trust at end); "
                 "that is a property of the unified permit score, not a unification bug.",
-                "- Harrowfield power line: opened day 53 (Ironbridge -> Harrowfield, capacity 11, "
-                "loss 15%) but delivered 0 in every later daily report. Ironbridge's own shortfall "
-                "leaves almost no export pool after its local pro-rata share, and the Lakeside line "
-                "(opened day 52) draws first in allocation order, so Harrowfield gets the remainder "
+                "- the timber town power line: opened day 53 (the iron town -> the timber town, capacity 11, "
+                "loss 15%) but delivered 0 in every later daily report. the iron town's own shortfall "
+                "leaves almost no export pool after its local pro-rata share, and the grain town line "
+                "(opened day 52) draws first in allocation order, so the timber town gets the remainder "
                 "(~0). The line exists and is maintained; it does not carry power in this run. "
-                "Lakeside's line, by contrast, delivered 6-9 units/day in the same period.",
+                "the grain town's line, by contrast, delivered 6-9 units/day in the same period.",
                 "- Ledger students in the reconciliation (1,000) is cumulative across school "
                 "(100) + college (300) + university (600) openings in the construction backbone, "
                 "while current university enrolment is 600. The reconciliation identity still holds "
@@ -415,7 +428,7 @@ def run() -> None:
                 "- Research productivity effect is Engineering -> tools only, as before."]
     (VAULT / "Reports" / "Run_Summary.md").write_text("\n".join(summary) + "\n")
     (VAULT / "World Index.md").write_text(
-        "# Unified Vespera world\n\nOne world: Valdris geography, factions and characters; "
+        f"# Unified Vespera world\n\nOne world: {COUNTRY_NAME} geography, factions and characters; "
         "lantern supply chain; construction, permits and grid; emergent groups, demands, "
         "seam decisions and security forces, on one timeline.\n\n"
         "See Reports/Timeline.md, Reports/Validation.md, and Reports/Run_Summary.md.\n")

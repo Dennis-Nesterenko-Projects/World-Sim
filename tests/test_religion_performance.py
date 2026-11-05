@@ -8,6 +8,11 @@ tests prove the indexes return exactly what a full scan would
 return, that running totals match a full re-sum, and that the
 75-day religion baselines are unchanged.
 """
+from vespera.neutral_gen import (
+    TOWN_GRAIN,
+    TOWN_IRON,
+    COUNTY_IRON_NAME,
+)
 
 from vespera.religion import Org, ReligionWorld
 
@@ -89,14 +94,14 @@ def test_sync_after_direct_insertion():
     # guard must pick them up on the next read, exactly as the
     # pre-fix full scans would have.
     world = ReligionWorld(seed=20261024)
-    org = Org(org_id="org_direct", town="Ironbridge", kind="religious",
+    org = Org(org_id="org_direct", town=TOWN_IRON, kind="religious",
               capacity=400.0, status="operating", members=390.0,
               leaders_trained=2.0, cash=500.0, seed=500.0)
     world.orgs[org.org_id] = org
     assert world.totals()["members_total"] == 390.0
     assert world.totals()["orgs_operating"] == 1.0
     world._update_indices()
-    assert world._members_by_town["Ironbridge"] == 390.0
+    assert world._members_by_town[TOWN_IRON] == 390.0
     new = world._split_org(org)
     assert new is not None
     assert world.totals()["splits"] == 1.0
@@ -110,10 +115,10 @@ def test_closed_and_merged_orgs_stay_retrievable():
     # This fix does NOT archive anything away: closed/merged
     # orgs remain in orgs/changes/rel_events, fully retrievable.
     world = ReligionWorld(seed=20261024)
-    a = Org(org_id="org_a", town="Lakeside", kind="cultural",
+    a = Org(org_id="org_a", town=TOWN_GRAIN, kind="cultural",
             capacity=400.0, status="operating", members=40.0,
             leaders_trained=2.0, cash=300.0, seed=300.0)
-    b = Org(org_id="org_b", town="Lakeside", kind="cultural",
+    b = Org(org_id="org_b", town=TOWN_GRAIN, kind="cultural",
             capacity=400.0, status="operating", members=30.0,
             leaders_trained=1.0, cash=200.0, seed=200.0)
     world.orgs[a.org_id] = a
@@ -161,7 +166,7 @@ def test_75_day_baselines_after_split_rule_change():
     assert t["events_total"] == 48.0
     assert t["religious_events"] == 24.0
     assert t["cultural_events"] == 24.0
-    # Northfield's honest zero is locked in: demand ~19.1, just
+    # the iron county's honest zero is locked in: demand ~19.1, just
     # under the unchanged threshold 20 — no threshold was tuned.
-    assert not any(o.town == "Northfield County New Town 2"
+    assert not any(o.town == f"{COUNTY_IRON_NAME} New Town 2"
                    for o in world.orgs.values())

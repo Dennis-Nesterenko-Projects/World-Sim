@@ -3,6 +3,11 @@
 The manifest is frozen published data. Fixture towns are generated,
 never real Earth towns. No test here names a real place.
 """
+from vespera.neutral_gen import (
+    TOWN_GRAIN,
+    TOWN_IRON,
+    TOWN_TIMBER,
+)
 
 import hashlib
 
@@ -55,9 +60,9 @@ def test_manifest_towns_labelled_generated_fixture():
         assert town["generated_fixture"] is True
         assert town["label"] == MANIFEST_LABEL
         assert town["population_pinned"] == POPULATION_PINNED
-    assert "Ironbridge" not in str(towns)
-    assert "Lakeside" not in str(towns)
-    assert "Harrowfield" not in str(towns)
+    assert TOWN_IRON not in str(towns)
+    assert TOWN_GRAIN not in str(towns)
+    assert TOWN_TIMBER not in str(towns)
     assert len({t["cell_id"] for t in towns}) == 32
     assert all(0 <= t["cell_id"] < NCELLS for t in towns)
 
@@ -80,7 +85,7 @@ def test_manifest_tamper_voids():
     with pytest.raises(ValueError):
         verify_manifest(m)
     m = manifest()
-    m["capital"] = "Ironbridge"
+    m["capital"] = TOWN_IRON
     with pytest.raises(ValueError):
         verify_manifest(m)
     m = manifest()

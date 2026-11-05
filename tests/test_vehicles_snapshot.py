@@ -5,6 +5,10 @@ what the old per-destination full scans returned, including after
 mid-phase status changes (dispatch -> in_transit, breakdown -> broken).
 present_vehicles() itself is unchanged and remains the canonical scan.
 """
+from vespera.neutral_gen import (
+    TOWN_GRAIN,
+    TOWN_IRON,
+)
 
 import pickle
 
@@ -18,26 +22,26 @@ def _world_with_fleet():
     world.day = 10
     # (id, spec, owner_kind, location, status)
     fleet = [
-        ("v1", "bus", "operator", "Ironbridge", "operating"),
-        ("v2", "truck", "operator", "Ironbridge", "operating"),
-        ("v3", "car", "private", "Ironbridge", "operating"),
-        ("v4", "bus", "operator", "Ironbridge", "broken"),
+        ("v1", "bus", "operator", TOWN_IRON, "operating"),
+        ("v2", "truck", "operator", TOWN_IRON, "operating"),
+        ("v3", "car", "private", TOWN_IRON, "operating"),
+        ("v4", "bus", "operator", TOWN_IRON, "broken"),
         ("v5", "bus", "operator", "in_transit", "operating"),
-        ("v6", "car", "private", "Lakeside", "operating"),
-        ("v7", "van", "operator", "Ironbridge", "operating"),
-        ("v8", "van", "private", "Ironbridge", "scrapped"),
+        ("v6", "car", "private", TOWN_GRAIN, "operating"),
+        ("v7", "van", "operator", TOWN_IRON, "operating"),
+        ("v8", "van", "private", TOWN_IRON, "scrapped"),
     ]
     for vid, spec, kind, loc, status in fleet:
         world.vehicles[vid] = Vehicle(
             vehicle_id=vid, spec=spec, owner_kind=kind, owner_id="o",
-            town="Ironbridge", location=loc, status=status)
+            town=TOWN_IRON, location=loc, status=status)
     # (id, town, licensed, status)
     drivers = [
-        ("d1", "Ironbridge", True, "available"),
-        ("d2", "Ironbridge", True, "in_transit"),
-        ("d3", "Ironbridge", False, "available"),
-        ("d4", "Lakeside", True, "available"),
-        ("d5", "Ironbridge", True, "training"),
+        ("d1", TOWN_IRON, True, "available"),
+        ("d2", TOWN_IRON, True, "in_transit"),
+        ("d3", TOWN_IRON, False, "available"),
+        ("d4", TOWN_GRAIN, True, "available"),
+        ("d5", TOWN_IRON, True, "training"),
     ]
     for did, town, licensed, status in drivers:
         world.drivers[did] = Driver(
@@ -54,60 +58,60 @@ def _snapshots(world, town):
 
 def test_snapshot_refilter_matches_full_scan():
     world = _world_with_fleet()
-    veh, drv = _snapshots(world, "Ironbridge")
+    veh, drv = _snapshots(world, TOWN_IRON)
     # Exactly present_vehicles + owner filter, in scan order.
     commercial = [v for v in veh
-                  if v.location == "Ironbridge" and v.status == "operating"
+                  if v.location == TOWN_IRON and v.status == "operating"
                   and v.owner_kind == "operator"]
     assert [v.vehicle_id for v in commercial] == ["v1", "v2", "v7"]
-    assert commercial == [v for v in world.present_vehicles("Ironbridge")
+    assert commercial == [v for v in world.present_vehicles(TOWN_IRON)
                           if v.owner_kind == "operator"]
     private = [v for v in veh
-               if v.location == "Ironbridge" and v.status == "operating"
+               if v.location == TOWN_IRON and v.status == "operating"
                and v.owner_kind == "private"]
     assert [v.vehicle_id for v in private] == ["v3"]
-    assert private == [v for v in world.present_vehicles("Ironbridge")
+    assert private == [v for v in world.present_vehicles(TOWN_IRON)
                        if v.owner_kind == "private"]
     # Driver helper == _available_driver, licensed and unlicensed.
     assert world._available_driver_snapshot(
-        drv, "Ironbridge", True).driver_id == "d1"
+        drv, TOWN_IRON, True).driver_id == "d1"
     assert world._available_driver_snapshot(
-        drv, "Ironbridge", False).driver_id == "d3"
+        drv, TOWN_IRON, False).driver_id == "d3"
     assert world._available_driver(
-        "Ironbridge", True).driver_id == "d1"
+        TOWN_IRON, True).driver_id == "d1"
     assert world._available_driver(
-        "Ironbridge", False).driver_id == "d3"
+        TOWN_IRON, False).driver_id == "d3"
 
 
 def test_refilter_after_mid_phase_status_changes():
     world = _world_with_fleet()
-    veh, drv = _snapshots(world, "Ironbridge")
+    veh, drv = _snapshots(world, TOWN_IRON)
     # Simulate dispatch of v1 (in_transit) and breakdown of v2 (broken);
     # v7 fails a fuel check and keeps its live fields.
     world.vehicles["v1"].location = "in_transit"
-    world.vehicles["v1"].dest = "Lakeside"
+    world.vehicles["v1"].dest = TOWN_GRAIN
     world.vehicles["v2"].status = "broken"
     world.drivers["d1"].status = "in_transit"
     commercial = [v for v in veh
-                  if v.location == "Ironbridge" and v.status == "operating"
+                  if v.location == TOWN_IRON and v.status == "operating"
                   and v.owner_kind == "operator"]
     assert [v.vehicle_id for v in commercial] == ["v7"]
     # Identical to a fresh full scan after the same mutations.
-    assert commercial == [v for v in world.present_vehicles("Ironbridge")
+    assert commercial == [v for v in world.present_vehicles(TOWN_IRON)
                           if v.owner_kind == "operator"]
     assert world._available_driver_snapshot(
-        drv, "Ironbridge", True) is None
-    assert world._available_driver("Ironbridge", True) is None
+        drv, TOWN_IRON, True) is None
+    assert world._available_driver(TOWN_IRON, True) is None
     # The unlicensed driver is untouched and still first for its class.
     assert world._available_driver_snapshot(
-        drv, "Ironbridge", False).driver_id == "d3"
+        drv, TOWN_IRON, False).driver_id == "d3"
 
 
 def test_snapshot_is_not_sorted_in_place():
     # Sorting the per-destination filtered list must not reorder the
     # snapshot itself: the next destination must see dict order.
     world = _world_with_fleet()
-    veh, _ = _snapshots(world, "Ironbridge")
+    veh, _ = _snapshots(world, TOWN_IRON)
     before = [v.vehicle_id for v in veh]
     filtered = [v for v in veh if v.owner_kind == "operator"]
     # The dispatch sort key (bus 0, van 1, truck 2) reorders v7 before v2.

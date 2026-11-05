@@ -10,11 +10,11 @@ Run:  python run_transport_leg.py [--days N] [--vault DIR]
               --days 75 --vault TransportLeg_Vault_ResumeProof
 Vault: TransportLeg_Vault/ (default)
 Days: 75 (default), seed 20261024, mode population_growth, capital
-       Ironbridge.
+       the iron town.
 Chain: TransportLegWorld wrapping MarketWorld over BailPrisonWorld.
        AcquisitionsWorld is a parallel branch and is NOT stacked.
 
-ONE labelled run-scenario event only: day-22 Ironbridge coal seam
+ONE labelled run-scenario event only: day-22 the iron town coal seam
 thinning 300 -> 100, as in the market baseline, so this run is
 comparable to the step-8 baseline (ops 148 / capital $35,173.53 /
 demographics 27,018.79 / settlements 1/964.0 / bail 44/14 /
@@ -35,6 +35,9 @@ Tariff_schedule is never read. Quality has NO leg reader.
 """
 
 from __future__ import annotations
+from vespera.neutral_gen import (
+    TOWN_IRON,
+)
 
 import argparse
 import json
@@ -118,7 +121,7 @@ def run(days: int, vault: Path, resume_from=None) -> None:
         pkl = resolve_resume_path(resume_from)
         world, _harness, meta = load_checkpoint(pkl)
         verify_config(meta, seed=SEED, expansion_mode="population_growth",
-                      capital_town="Ironbridge")
+                      capital_town=TOWN_IRON)
         start_day = world.day
         print(f"resumed from day {start_day} ({pkl})")
     else:
@@ -130,13 +133,13 @@ def run(days: int, vault: Path, resume_from=None) -> None:
     for day in range(start_day + 1, days + 1):
         if day == 22:
             try:
-                world.cw.towns["Ironbridge"].resources["coal"] = 100
+                world.cw.towns[TOWN_IRON].resources["coal"] = 100
             except Exception as exc:  # noqa: BLE001 - labelled event guard
                 world.events.append(
                     f"Day {day}: labelled coal event skipped: {exc}")
             world.events.append(
                 "Day 22: SCRIPTED RUN SCENARIO (labelled, not an LLM "
-                "decision): Ironbridge coal potential 300 -> 100/day.")
+                "decision): the iron town coal potential 300 -> 100/day.")
         world.step()
         if day == 30 and resume_from is None:
             from vespera.checkpoint import save_checkpoint
@@ -204,7 +207,7 @@ def _run_summary(world, figures, days):
     t = figures["leg"]
     return f"""# Transport-leg run summary (D8 step 9)
 
-Standard evidence run: {days} days, seed {SEED}, day-22 Ironbridge
+Standard evidence run: {days} days, seed {SEED}, day-22 the iron town
 coal seam thinning 300 -> 100 (the single labelled scenario event,
 as in the step-8 baseline). Chain: TransportLegWorld over
 MarketWorld over BailPrisonWorld.

@@ -3,6 +3,11 @@ individual landlords.  No run numbers are asserted here
 except through the live world objects these tests build;
 a full-run proof lives in Property_Vault (run_property.py).
 """
+from vespera.neutral_gen import (
+    TOWN_GRAIN,
+    TOWN_IRON,
+    TOWN_TIMBER,
+)
 
 from vespera.companies import Company, PERSONAL_INCOME_BY_TIER, personal_daily_tax_per_worker
 from vespera.housing import HousingUnit, price_from_rent
@@ -61,7 +66,7 @@ def _give_home(w, fam):
 
 def test_management_fee_is_percentage_and_reconciles():
     w = _world()
-    town = "Ironbridge"
+    town = TOWN_IRON
     firm, comp = _reset_firm(w, town, "management")
     landlord = w.landlords[town]
     landlord.cash = 1000.0
@@ -78,7 +83,7 @@ def test_management_fee_is_percentage_and_reconciles():
 
 def test_management_fee_zero_when_no_rent_delta():
     w = _world()
-    town = "Lakeside"
+    town = TOWN_GRAIN
     firm, comp = _add_firm(w, town, "management")
     w.housing.rent_total_by_town[town] = 300.0
     w._step_managed_landlord_fee({town: 300.0})
@@ -87,7 +92,7 @@ def test_management_fee_zero_when_no_rent_delta():
 
 def test_broker_home_sale_commission_and_reconciliation():
     w = _world()
-    town = "Ironbridge"
+    town = TOWN_IRON
     firm, comp = _add_firm(w, town, "broker")
     comp.cash = 500.0
     commission = w._broker_home_sale(town, 1000.0, "Buyer Family")
@@ -105,7 +110,7 @@ def test_broker_home_sale_no_broker_is_zero():
     w = _world()
     # No broker firm added anywhere: no commission, no sale record.
     before = len(w.sales)
-    assert w._broker_home_sale("Harrowfield", 1000.0, "Buyer") == 0.0
+    assert w._broker_home_sale(TOWN_TIMBER, 1000.0, "Buyer") == 0.0
     assert len(w.sales) == before
 
 
@@ -120,7 +125,7 @@ def _landlord_setup(w, town):
 
 def test_individual_landlord_cash_purchase_brokered():
     w = _world()
-    town = "Lakeside"  # no bank operating this early: cash purchase path
+    town = TOWN_GRAIN  # no bank operating this early: cash purchase path
     assert w._bank_for_town(town) is None
     firm, comp = _add_firm(w, town, "broker")
     comp.cash = 500.0
@@ -153,7 +158,7 @@ def test_individual_landlord_cash_purchase_brokered():
 
 def test_individual_landlord_purchase_direct_without_broker():
     w = _world()
-    town = "Harrowfield"
+    town = TOWN_TIMBER
     assert w._bank_for_town(town) is None
     fam, stock = _landlord_setup(w, town)
     fam.cash = 10000.0
@@ -167,7 +172,7 @@ def test_individual_landlord_purchase_direct_without_broker():
 
 def test_individual_landlord_needs_home_and_wealth():
     w = _world()
-    town = "Lakeside"
+    town = TOWN_GRAIN
     fam = next(f for f in w.families.values() if f.town == town)
     # No home unit yet: cannot become a landlord.
     assert w.housing._family_unit(fam.entity_id) is None
@@ -181,7 +186,7 @@ def test_individual_landlord_needs_home_and_wealth():
 
 def test_individual_landlord_one_unit_limit():
     w = _world()
-    town = "Lakeside"
+    town = TOWN_GRAIN
     fam, stock = _landlord_setup(w, town)
     fam.cash = 10000.0
     fam.deposit = 0.0
@@ -191,7 +196,7 @@ def test_individual_landlord_one_unit_limit():
 
 def test_landlord_rent_personal_tax_not_corporate():
     w = _world()
-    town = "Lakeside"
+    town = TOWN_GRAIN
     firm, comp = _reset_firm(w, town, "management")
     fam, stock = _landlord_setup(w, town)
     fam.cash = 10000.0
@@ -218,7 +223,7 @@ def test_landlord_rent_personal_tax_not_corporate():
 
 def test_landlord_vacancy_relet_managed_faster_than_unmanaged():
     w = _world()
-    town_m, town_u = "Ironbridge", "Harrowfield"
+    town_m, town_u = TOWN_IRON, TOWN_TIMBER
     _reset_firm(w, town_m, "management")
     _remove_firm(w, town_u, "management")  # unmanaged town: no firm at all
     fam_m, _ = _landlord_setup(w, town_m)
@@ -243,7 +248,7 @@ def test_landlord_vacancy_relet_managed_faster_than_unmanaged():
 
 def test_landlord_maintenance_unpaid_tenant_leaves():
     w = _world()
-    town = "Lakeside"
+    town = TOWN_GRAIN
     fam, stock = _landlord_setup(w, town)
     fam.cash = 10000.0
     fam.deposit = 0.0
@@ -263,7 +268,7 @@ def test_landlord_maintenance_unpaid_tenant_leaves():
 
 def test_landlord_mortgage_payment_and_distress_sale():
     w = _world()
-    town = "Ironbridge"
+    town = TOWN_IRON
     bank = Institution(
         entity_id="bank_test", kind="bank", function="credit",
         cause="test", town=town, name="Test Bank", status="operating",
@@ -300,7 +305,7 @@ def test_landlord_mortgage_payment_and_distress_sale():
 
 def test_landlord_mortgage_foreclosure_after_arrears():
     w = _world()
-    town = "Ironbridge"
+    town = TOWN_IRON
     bank = Institution(
         entity_id="bank_test2", kind="bank", function="credit",
         cause="test", town=town, name="Test Bank 2", status="operating",
@@ -320,7 +325,7 @@ def test_landlord_mortgage_foreclosure_after_arrears():
 
 def test_landlord_unit_passes_on_succession():
     w = _world()
-    town = "Lakeside"
+    town = TOWN_GRAIN
     fam, stock = _landlord_setup(w, town)
     fam.cash = 10000.0
     fam.deposit = 0.0
@@ -335,7 +340,7 @@ def test_landlord_unit_passes_on_succession():
 
 def test_firm_distress_closes_after_grace():
     w = _world()
-    town = "Ironbridge"
+    town = TOWN_IRON
     firm, comp = _add_firm(w, town, "broker")
     comp.cash = -5.0
     for _ in range(10):

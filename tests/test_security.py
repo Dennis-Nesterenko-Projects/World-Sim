@@ -2,6 +2,10 @@
 abstract disruption, and crackdown backlash. Abstract simulation
 levels only; no real-world method detail is tested or asserted.
 """
+from vespera.neutral_gen import (
+    COUNTRY_NAME,
+    TOWN_IRON,
+)
 from vespera.population_groups import PopulationGroup
 from vespera.security import (
     RadicalGroup, apply_response, act_succeeds, decide_response,
@@ -15,7 +19,7 @@ def _parent(grievance=0.9, resentment=0.7, cohesion=0.8, size=45.0):
         entity_id="pop_displaced_test", name="Displaced Test Workers",
         size=size, grievance=grievance, cohesion=cohesion,
         resentment=resentment, tags={"quota_push", "shortage", "displaced"},
-        location="Ironbridge", employer_node_id=None)
+        location=TOWN_IRON, employer_node_id=None)
 
 
 def test_forces_exist_with_capacity_and_loyalty():
@@ -23,10 +27,10 @@ def test_forces_exist_with_capacity_and_loyalty():
     army = make_military()
     assert police.kind == "police" and police.capacity == 40.0
     assert police.loyalty == 0.90
-    assert police.loyalty_to == "Ironbridge town government"
+    assert police.loyalty_to == f"{TOWN_IRON} town government"
     assert army.kind == "military" and army.capacity == 300.0
     assert army.loyalty == 0.95
-    assert army.loyalty_to == "Valdris central government"
+    assert army.loyalty_to == f"{COUNTRY_NAME} central government"
     assert army.effectiveness() > police.effectiveness()
     assert police.patrol_effectiveness() < police.effectiveness()
 
@@ -56,7 +60,7 @@ def test_insurgent_forms_above_thresholds_from_displaced_parent():
     assert group.support > 0
     # Name is generated from parent + location + tags, not a fixed list.
     assert "Displaced Test Workers" in group.name
-    assert "Ironbridge" in group.name
+    assert TOWN_IRON in group.name
     assert group.name != "Insurgents"
 
 
@@ -81,7 +85,7 @@ def test_heavy_response_reduces_more_but_backlashes_more():
     def fresh():
         return RadicalGroup(entity_id="r1", name="Test Group", kind="insurgent",
                             size=20.0, secrecy=0.7, support=0.6,
-                            location="Ironbridge")
+                            location=TOWN_IRON)
     light_force = make_police()
     light = fresh()
     light_result = apply_response(light_force, "investigate", sympathy=0.6, radical=light)
@@ -97,13 +101,13 @@ def test_heavy_response_reduces_more_but_backlashes_more():
 def test_loyalty_falls_after_crackdown_on_high_sympathy_population():
     high = make_police()
     group = RadicalGroup(entity_id="r1", name="Test Group", kind="insurgent",
-                         size=20.0, secrecy=0.7, support=0.8, location="Ironbridge")
+                         size=20.0, secrecy=0.7, support=0.8, location=TOWN_IRON)
     before = high.loyalty
     apply_response(high, "military", sympathy=0.8, radical=group)
     assert high.loyalty < before
     low = make_police()
     group2 = RadicalGroup(entity_id="r1", name="Test Group", kind="insurgent",
-                          size=20.0, secrecy=0.7, support=0.1, location="Ironbridge")
+                          size=20.0, secrecy=0.7, support=0.1, location=TOWN_IRON)
     before_low = low.loyalty
     apply_response(low, "military", sympathy=0.1, radical=group2)
     assert before_low - low.loyalty < before - high.loyalty
@@ -111,23 +115,23 @@ def test_loyalty_falls_after_crackdown_on_high_sympathy_population():
 
 def test_replenish_grows_unsuppressed_group_but_not_suppressed_one():
     group = RadicalGroup(entity_id="r1", name="Test Group", kind="insurgent",
-                         size=6.0, secrecy=0.7, support=0.5, location="Ironbridge")
+                         size=6.0, secrecy=0.7, support=0.5, location=TOWN_IRON)
     replenish_radical(group, parent_resentment=0.8, parent_effective_grievance=0.95)
     assert group.size > 6.0
     assert group.support > 0.5
     suppressed = RadicalGroup(entity_id="r2", name="Test Group", kind="insurgent",
-                              size=3.0, secrecy=0.7, support=0.5, location="Ironbridge")
+                              size=3.0, secrecy=0.7, support=0.5, location=TOWN_IRON)
     replenish_radical(suppressed, parent_resentment=0.8, parent_effective_grievance=0.95)
     assert suppressed.size == 3.0
     calm = RadicalGroup(entity_id="r3", name="Test Group", kind="insurgent",
-                        size=6.0, secrecy=0.7, support=0.5, location="Ironbridge")
+                        size=6.0, secrecy=0.7, support=0.5, location=TOWN_IRON)
     replenish_radical(calm, parent_resentment=0.3, parent_effective_grievance=0.6)
     assert calm.size == 6.0
 
 
 def test_act_succeeds_against_patrol_but_not_deployed_military():
     group = RadicalGroup(entity_id="r1", name="Test Group", kind="insurgent",
-                         size=12.0, secrecy=0.8, support=0.6, location="Ironbridge")
+                         size=12.0, secrecy=0.8, support=0.6, location=TOWN_IRON)
     police = make_police()
     assert act_succeeds(group, police.patrol_effectiveness())
     army = make_military()

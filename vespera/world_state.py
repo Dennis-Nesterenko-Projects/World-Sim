@@ -16,7 +16,7 @@ Pilot scope (studio Phase 1, branch studio-phase1):
     but NO live write caller is migrated in this pilot.  Reason,
     verified by grep: no runtime code mutates ``Town.resources``
     (the dict is seeded at world construction in ``unified_world.py``
-    / ``aldenmark_gen.py`` and read thereafter; town population
+    / ``neutral_gen.py`` and read thereafter; town population
     changes live in demographics/settlement objects, not on ``Town``).
     Migrating a write caller would mean inventing one or rerouting
     an unrelated write (e.g. capital) through a resource API, which

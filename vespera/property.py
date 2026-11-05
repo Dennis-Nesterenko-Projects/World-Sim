@@ -171,6 +171,9 @@ LIMITATIONS, STATED PLAINLY
 """
 
 from __future__ import annotations
+from vespera.neutral_gen import (
+    PRIMARY_COUNTRY_ID,
+)
 
 import hashlib
 from dataclasses import dataclass, field
@@ -654,9 +657,9 @@ class PropertyWorld:
                          if m.town == fam.town and m.status == "active")
             supply = bank.deposits + bank.equity
             # Registry (phase 2): the borrowing family's own country's
-            # policy rate prices the mortgage, not Valdris's.
+            # policy rate prices the mortgage, not the first entry's.
             from vespera.country_registry import get_registry
-            _country = get_registry(self.cw).country_of_town(fam.town) or "valdris"
+            _country = get_registry(self.cw).country_of_town(fam.town) or PRIMARY_COUNTRY_ID
             rate = interest_rate(demand, supply, _country)
             daily = mortgage_daily_payment(loan, rate)
             daily_income = PERSONAL_INCOME_BY_TIER.get(fam.tier, 2.0) * len(fam.members)

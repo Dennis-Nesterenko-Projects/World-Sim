@@ -7,7 +7,7 @@ WHY THIS LAYER EXISTS
 The backbone layers below expansion (courts, services,
 communication, media, companies utilities/waste, corruption,
 transport, governments) iterate only the three backbone towns
-(TOWNS = Ironbridge/Lakeside/Harrowfield): their ledgers,
+(TOWNS = the iron town/the grain town/the timber town): their ledgers,
 town maps and registry lookups are keyed to those towns, so
 naively iterating settlement names there raises KeyError or
 silently feeds settlement entities into backbone registry
@@ -115,7 +115,7 @@ WHAT REACHES SETTLEMENTS HERE
   the settlement transport reach and adds no company.
 * Governments county coverage: every settlement reports
   its county mapping (settlement.county_id / county_name,
-  state Central Province, country Valdris) and, when
+  state the state, country the first entry) and, when
   promoted, its own NewCounty record.  The 2,000-person
   county threshold is NOT lowered.  Settlement grievance,
   trust and treasury are real reads: grievance from
@@ -149,6 +149,11 @@ backbone companies — stated, not hidden).
 """
 
 from __future__ import annotations
+from vespera.neutral_gen import (
+    TOWN_IRON,
+    COUNTRY_NAME,
+    STATE_NAME,
+)
 
 import math
 from dataclasses import dataclass, field
@@ -361,7 +366,7 @@ class MigrationSettlementWorld:
 
     def __init__(self, seed: int = 20261024,
                  expansion_mode: str = "population_growth",
-                 capital_town: str = "Ironbridge", countries=None):
+                 capital_town: str = TOWN_IRON, countries=None):
         self.seed = seed
         self.day = 0
         self.base = DemographicsPackageWorld(
@@ -509,8 +514,8 @@ class MigrationSettlementWorld:
             out[s.name] = {
                 "county_id": s.county_id,
                 "county_name": s.county_name,
-                "state": "Central Province",
-                "country": "Valdris",
+                "state": STATE_NAME,
+                "country": COUNTRY_NAME,
                 "own_counties": ", ".join(
                     c.name for c in s.counties) or "-",
                 "treasury": f"{s.gov_treasury:,.2f}",

@@ -1,17 +1,23 @@
 """Border core tests (D8 step 11): FX directed signs, trader permits,
-hold/release/confiscation, identities, Valdris-only inertness."""
+hold/release/confiscation, identities, first-entry-only inertness."""
+from vespera.neutral_gen import (
+    PRIMARY_COUNTRY_ID,
+    SECOND_BORDER_TOWN,
+    SECOND_COUNTRY_ID,
+    TOWN_TIMBER,
+)
 
 import types
 
 import pytest
 
-from vespera.aldenmark_gen import generate_aldenmark_entry
+from vespera.country_registry import generate_second_entry
 from vespera.border_core import BorderCoreWorld, BorderShipment
 
 
 def _two_country():
     return BorderCoreWorld(
-        seed=20261024, countries=[generate_aldenmark_entry(20261024)])
+        seed=20261024, countries=[generate_second_entry(20261024)])
 
 
 def _one_country():
@@ -21,48 +27,48 @@ def _one_country():
 # ---------------------------------------------------------------- FX signs
 def test_fx_sign_net_exports_lower_rate():
     """Directed sign test (design §6.2, REQUIRED before any run):
-    Aldenmark net exports > 0 -> demand for marks rises -> mark
+    the second entry net exports > 0 -> demand for marks rises -> mark
     appreciates -> R (marks per dollar) FALLS."""
     w = _two_country()
     w.day = 30
     cbw = w._central_bank()
-    cbw.policy_rate_by_country = {"valdris": 0.05, "aldenmark": 0.05}
+    cbw.policy_rate_by_country = {PRIMARY_COUNTRY_ID: 0.05, SECOND_COUNTRY_ID: 0.05}
     w.settlements.append({
-        "day": 25, "shipment": "x", "direction": ("aldenmark", "valdris"),
+        "day": 25, "shipment": "x", "direction": (SECOND_COUNTRY_ID, PRIMARY_COUNTRY_ID),
         "good": "metal", "qty": 5.0, "value_dollars": 100.0,
         "value_exporter_currency": 100.0})
-    old = w.fx_rate[("valdris", "aldenmark")]
+    old = w.fx_rate[(PRIMARY_COUNTRY_ID, SECOND_COUNTRY_ID)]
     w._update_fx()
-    new = w.fx_rate[("valdris", "aldenmark")]
+    new = w.fx_rate[(PRIMARY_COUNTRY_ID, SECOND_COUNTRY_ID)]
     assert new == pytest.approx(old - 0.02)  # flow_term 1.0, clamped
 
 
 def test_fx_sign_net_imports_raise_rate():
-    """Aldenmark net imports > 0 -> mark depreciates -> R RISES."""
+    """the second entry net imports > 0 -> mark depreciates -> R RISES."""
     w = _two_country()
     w.day = 30
     cbw = w._central_bank()
-    cbw.policy_rate_by_country = {"valdris": 0.05, "aldenmark": 0.05}
+    cbw.policy_rate_by_country = {PRIMARY_COUNTRY_ID: 0.05, SECOND_COUNTRY_ID: 0.05}
     w.settlements.append({
-        "day": 25, "shipment": "x", "direction": ("valdris", "aldenmark"),
+        "day": 25, "shipment": "x", "direction": (PRIMARY_COUNTRY_ID, SECOND_COUNTRY_ID),
         "good": "metal", "qty": 5.0, "value_dollars": 100.0,
         "value_exporter_currency": 100.0})
-    old = w.fx_rate[("valdris", "aldenmark")]
+    old = w.fx_rate[(PRIMARY_COUNTRY_ID, SECOND_COUNTRY_ID)]
     w._update_fx()
-    assert w.fx_rate[("valdris", "aldenmark")] == pytest.approx(old + 0.02)
+    assert w.fx_rate[(PRIMARY_COUNTRY_ID, SECOND_COUNTRY_ID)] == pytest.approx(old + 0.02)
 
 
 def test_fx_sign_policy_gap_direction():
-    """Aldenmark policy rate above Valdris's -> capital inflow ->
+    """the second entry policy rate above the first entry's -> capital inflow ->
     mark appreciates -> R FALLS (the corrected sign: an earlier
     draft had +0.10 x rate_term, the wrong direction)."""
     w = _two_country()
     w.day = 30
     cbw = w._central_bank()
-    cbw.policy_rate_by_country = {"valdris": 0.05, "aldenmark": 0.15}
-    old = w.fx_rate[("valdris", "aldenmark")]
+    cbw.policy_rate_by_country = {PRIMARY_COUNTRY_ID: 0.05, SECOND_COUNTRY_ID: 0.15}
+    old = w.fx_rate[(PRIMARY_COUNTRY_ID, SECOND_COUNTRY_ID)]
     w._update_fx()
-    assert w.fx_rate[("valdris", "aldenmark")] == pytest.approx(old - 0.01)
+    assert w.fx_rate[(PRIMARY_COUNTRY_ID, SECOND_COUNTRY_ID)] == pytest.approx(old - 0.01)
 
 
 def test_fx_lag_identity():
@@ -81,11 +87,11 @@ def test_fx_lag_identity():
 def test_trader_permit_unattributed_refused():
     """A trader permit with no exporting town is refused as
     unattributed (closes Decisions 10 for this path), never
-    defaulted to Valdris."""
+    defaulted to the first entry."""
     w = _two_country()
     exporter = types.SimpleNamespace(entity_id="comp_x", name="X",
                                      workforce=10.0)
-    assert w._trader_permit(exporter, "", "aldenmark", "metal", 100.0) is None
+    assert w._trader_permit(exporter, "", SECOND_COUNTRY_ID, "metal", 100.0) is None
     assert w.permit_refusals and w.permit_refusals[0]["reason"] == \
         "unattributed"
 
@@ -100,10 +106,10 @@ def test_trader_permit_routed_in_exporting_country():
     town = comp.town
     if not town or w._country_of_town(town) is None:
         pytest.skip("no town company in fixture world")
-    small = w._trader_permit(comp, town, "aldenmark", "metal", 100.0)
+    small = w._trader_permit(comp, town, SECOND_COUNTRY_ID, "metal", 100.0)
     assert small is not None
     assert small.routing_level == "town"
-    big = w._trader_permit(comp, town, "aldenmark", "tools", 10000.0)
+    big = w._trader_permit(comp, town, SECOND_COUNTRY_ID, "tools", 10000.0)
     assert big is not None
     assert big.routing_level == "country"
 
@@ -111,7 +117,7 @@ def test_trader_permit_routed_in_exporting_country():
 # ------------------------------------------------------- hold / confiscate
 def _world_with_crossing():
     w = _two_country()
-    w._form_crossing("Harrowfield", "valdris", "Eastmarch", "aldenmark",
+    w._form_crossing(TOWN_TIMBER, PRIMARY_COUNTRY_ID, SECOND_BORDER_TOWN, SECOND_COUNTRY_ID,
                      11.0)
     node = next(iter(w.crossings))
     return w, node
@@ -121,8 +127,8 @@ def _shipment(w, node, **over):
     reg = w._market()._registry()
     comp = next(iter(reg.companies.values()))
     base = dict(shipment_id="border_00001", good="metal", qty=5.0,
-                origin="Harrowfield", dest="Eastmarch", crossing=node,
-                exp_country="valdris", imp_country="aldenmark",
+                origin=TOWN_TIMBER, dest=SECOND_BORDER_TOWN, crossing=node,
+                exp_country=PRIMARY_COUNTRY_ID, imp_country=SECOND_COUNTRY_ID,
                 exporter_id=comp.entity_id, importer_id=comp.entity_id,
                 kind="spot", status="held", staged_day=1,
                 price_foreign=8.0, price_import=8.0, fx_rate=1.0,
@@ -158,15 +164,15 @@ def test_confiscation_after_grace():
                         held_days=11, storage_accrued=2.0)
     comp.cash = 1000.0
     crossing = w.crossings[node]
-    before = crossing.customs_balance.get("aldenmark", 0.0)
+    before = crossing.customs_balance.get(SECOND_COUNTRY_ID, 0.0)
     w._confiscate(s)
     assert s.status == "confiscated"
     # Cash identity: importer out == carrier net (0, no carrier) +
     # gov tax (0, no gross split... leg1 gross 10 split pays tax)
     # + customs (storage + fine). Fine = duty owed = 0 (tariff 0).
-    assert crossing.customs_confiscated_value["aldenmark"] > 0
+    assert crossing.customs_confiscated_value[SECOND_COUNTRY_ID] > 0
     # The goods value did NOT enter the cash balance.
-    assert crossing.customs_balance["aldenmark"] == pytest.approx(
+    assert crossing.customs_balance[SECOND_COUNTRY_ID] == pytest.approx(
         before + 2.0)
     assert w.seizures and w.seizures[0]["qty"] == 5.0
 
@@ -194,16 +200,16 @@ def test_tariff_cooldown_audit():
     """Two tariff moves for one (country, good) within 90 days
     fail validate."""
     w = _two_country()
-    w.tariff_moves.append({"day": 10, "country": "valdris",
+    w.tariff_moves.append({"day": 10, "country": PRIMARY_COUNTRY_ID,
                            "good": "metal"})
-    w.tariff_moves.append({"day": 20, "country": "valdris",
+    w.tariff_moves.append({"day": 20, "country": PRIMARY_COUNTRY_ID,
                            "good": "metal"})
     passed, gaps = w.validate()
     assert not passed and any("cooldown" in g for g in gaps)
 
 
 # ------------------------------------------------------------- inertness
-def test_valdris_only_inert():
+def test_first_entry_only_inert():
     """With one country: no pairs, no scan records, no crossings,
     no FX moves, empty published queues."""
     w = _one_country()
@@ -221,7 +227,7 @@ def _settlement_world():
     """Two-country world, one staged spot shipment, 10% tariff,
     locked at the pre-drift operative rate."""
     w, node = _world_with_crossing()
-    locked = w.fx_rate[("valdris", "aldenmark")]
+    locked = w.fx_rate[(PRIMARY_COUNTRY_ID, SECOND_COUNTRY_ID)]
     s, comp = _shipment(w, node, status="staged", loaded_qty=5.0,
                         declared_qty=5.0, leg1_gross=10.0, leg2_gross=4.0,
                         tariff_rate=0.1, fx_rate=locked)
@@ -235,14 +241,14 @@ def _drift_rate(w):
     Day 1 keeps the FX lag identity contiguous (operative days 1, 2)."""
     w.day = 1
     cbw = w._central_bank()
-    cbw.policy_rate_by_country = {"valdris": 0.05, "aldenmark": 0.05}
+    cbw.policy_rate_by_country = {PRIMARY_COUNTRY_ID: 0.05, SECOND_COUNTRY_ID: 0.05}
     w.settlements.append({
-        "day": 0, "shipment": "x", "direction": ("valdris", "aldenmark"),
+        "day": 0, "shipment": "x", "direction": (PRIMARY_COUNTRY_ID, SECOND_COUNTRY_ID),
         "good": "metal", "qty": 5.0, "value_dollars": 100.0,
         "value_exporter_currency": 100.0})
-    old = w.fx_rate[("valdris", "aldenmark")]
+    old = w.fx_rate[(PRIMARY_COUNTRY_ID, SECOND_COUNTRY_ID)]
     w._update_fx()
-    new = w.fx_rate[("valdris", "aldenmark")]
+    new = w.fx_rate[(PRIMARY_COUNTRY_ID, SECOND_COUNTRY_ID)]
     assert new == pytest.approx(old + 0.02)
     return old, new
 

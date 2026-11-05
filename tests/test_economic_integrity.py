@@ -13,6 +13,9 @@ position is treasury - interest_due, not treasury - total_owed.
 No LLM call, no voting, no second country, no god-mode, no
 rollback, no hardcoded ethnic identities.
 """
+from vespera.neutral_gen import (
+    TOWN_IRON,
+)
 
 import pytest
 
@@ -23,7 +26,7 @@ from vespera.governments import STATE_ID, GovernmentsWorld
 from vespera.media import MediaCompany, MediaWorld
 
 
-def _media_outlet(medium="print", town="Ironbridge", stance="faction_green"):
+def _media_outlet(medium="print", town=TOWN_IRON, stance="faction_green"):
     w = MediaWorld(seed=20261024)
     comp = Company(
         entity_id=w.registry._next_id("company"),
@@ -65,7 +68,7 @@ def test_media_influence_stock_is_capped():
         _w, _m, _c = _media_outlet()
         # Reuse the same world's faction dict via a second outlet
         # in the same world instead: append directly.
-        extra = MediaCompany(company_id=_c.entity_id, town="Ironbridge",
+        extra = MediaCompany(company_id=_c.entity_id, town=TOWN_IRON,
                              medium="print", stance_faction="faction_green",
                              status="operating", formed_day=1, seed_capital=500.0)
         w.companies.append(extra)
@@ -76,7 +79,7 @@ def test_media_influence_stock_is_capped():
 
 def test_media_best_outlet_blocks_repeated_upgrade():
     w, m, comp = _media_outlet(medium="print")
-    broadcast = MediaCompany(company_id=comp.entity_id, town="Ironbridge",
+    broadcast = MediaCompany(company_id=comp.entity_id, town=TOWN_IRON,
                              medium="broadcast", stance_faction="faction_green",
                              status="operating", formed_day=2, seed_capital=500.0)
     w.companies.append(broadcast)
@@ -87,10 +90,10 @@ def test_media_best_outlet_blocks_repeated_upgrade():
     # upgrade check must see it as the existing outlet and
     # refuse to start another broadcast proto cycle.
     w.allow_medium_upgrade = True
-    w._try_form("Ironbridge")
-    assert w._proto.get("Ironbridge", 0) == 0
+    w._try_form(TOWN_IRON)
+    assert w._proto.get(TOWN_IRON, 0) == 0
     assert not any(c.status == "building" for c in w.companies
-                   if c.town == "Ironbridge" and c is not comp)
+                   if c.town == TOWN_IRON and c is not comp)
 
 
 def test_policy_repeatable_with_cooldown_and_hysteresis():
@@ -119,7 +122,7 @@ def test_policy_repeatable_with_cooldown_and_hysteresis():
 
 
 def _exchange_company(eid, name, cash=5000.0, profit=1000.0):
-    return Company(entity_id=eid, name=name, town="Ironbridge",
+    return Company(entity_id=eid, name=name, town=TOWN_IRON,
                    kind="construction", sector="Tools", cash=cash,
                    profit_total=profit, workforce=20.0)
 
@@ -150,7 +153,7 @@ def test_exchange_dividend_needs_recent_profit_not_cumulative():
     # A non-treasury holder is needed for any dividend to pay.
     w.holdings[listing.ticker] = {
         f"TREASURY:{comp.entity_id}": 900,
-        "POP:Ironbridge:low": 100}
+        f"POP:{TOWN_IRON}:low": 100}
     # Cumulative profit is positive, but there is no recent profit.
     w._profit_history[listing.entity_id] = []
     for d in range(7):
@@ -173,9 +176,9 @@ def test_exchange_dividend_tax_withheld_at_existing_rate():
     # One pop-pool holder with 100 of 1,000 shares (low tier: 10%).
     w.holdings[listing.ticker] = {
         f"TREASURY:{comp.entity_id}": 900,
-        "POP:Ironbridge:low": 100}
+        f"POP:{TOWN_IRON}:low": 100}
     w._profit_history[listing.entity_id] = [100.0] * 30
-    pool = w._pop_pool("POP:Ironbridge:low")
+    pool = w._pop_pool(f"POP:{TOWN_IRON}:low")
     cash_before = pool.cash
     for d in range(7):
         w.day = d

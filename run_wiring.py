@@ -10,14 +10,14 @@ still needs proto days + premises days, so a 75-day run
 cannot show an online outlet in-run; the 90-day run can,
 and the day-75 checkpoint is recorded for comparison with
 the 75-day vehicle run).  One labelled run-scenario event
-only: day-22 Ironbridge coal seam thinning 300 -> 100.
+only: day-22 the iron town coal seam thinning 300 -> 100.
 No labour shortage, school intake, settlement promotion,
 broadcast/online formation, or bank failure is scripted
 for a specific entity in the main run.
 
 Stressed bank run: SEPARATE and labelled.  A second
 WiringWorld runs 60 days, then apply_bank_stress()
-defaults the Ironbridge bank's loans and writes equity
+defaults the iron town bank's loans and writes equity
 below zero; the existing failure/resolution path then
 runs.  This is a stress test, NOT an organic failure, and
 is reported in its own file, never as a main-run failure.
@@ -26,10 +26,15 @@ Run:  python run_wiring.py
 Vault: Wiring_Vault/
 NO real LLM call, no voting, no god-mode interventions in
 this run, no rollback / branch-restore, no second country
-(Valdris only).
+(the first entry only).
 """
 
 from __future__ import annotations
+from vespera.neutral_gen import (
+    TOWN_GRAIN,
+    TOWN_IRON,
+    TOWN_TIMBER,
+)
 
 from pathlib import Path
 
@@ -58,13 +63,13 @@ def run() -> None:
     for day in range(1, DAYS + 1):
         if day == 22:
             try:
-                cw.towns["Ironbridge"].resources["coal"] = 100
+                cw.towns[TOWN_IRON].resources["coal"] = 100
             except Exception as exc:
                 world.events.append(
                     f"Day {day}: labelled coal event skipped: {exc}")
             world.events.append(
                 "Day 22: SCRIPTED RUN SCENARIO (labelled, not an LLM "
-                "decision): Ironbridge coal potential 300 -> 100/day. "
+                "decision): the iron town coal potential 300 -> 100/day. "
                 "No closure is scripted; closures follow from the "
                 "starvation rule.")
         world.step()
@@ -72,7 +77,7 @@ def run() -> None:
             if m.status == "operating" and (m.town, m.medium) not in media_operating:
                 media_operating[(m.town, m.medium)] = day
         pools = {t: round(float(cw.ledgers[t].labour_pool))
-                 for t in ("Ironbridge", "Lakeside", "Harrowfield")}
+                 for t in (TOWN_IRON, TOWN_GRAIN, TOWN_TIMBER)}
         lines = [f"# Day {day}\n\n",
                  f"- Operations (backbone, organic): {len(cw.operations)}, "
                  f"construction investment capital: ${cw.capital:,.2f}, "
@@ -131,7 +136,7 @@ def run() -> None:
         if rec.day == 1:
             labour_day1[rec.town] = rec
         labour_end[rec.town] = rec
-    unwired = {"Ironbridge": 5400.0, "Lakeside": 4050.0, "Harrowfield": 2700.0}
+    unwired = {TOWN_IRON: 5400.0, TOWN_GRAIN: 4050.0, TOWN_TIMBER: 2700.0}
     wlines = ["# Wiring\n\n",
               "## 1. Labour supply wiring\n\n",
               "Formula (before the backbone step, one-day lag): "
@@ -141,7 +146,7 @@ def run() -> None:
               "The town population object is unchanged; only the "
               "labour ledger is wired.  No employed worker is removed "
               "by wiring (employment sits far below either pool).\n\n"]
-    for town in ("Ironbridge", "Lakeside", "Harrowfield"):
+    for town in (TOWN_IRON, TOWN_GRAIN, TOWN_TIMBER):
         r = labour_end[town]
         wlines.append(
             f"- {town}: wired pool at end {r.wired_pool:.0f} "
@@ -244,9 +249,9 @@ def run() -> None:
     d75 = world._day75 or {}
     (VAULT / "Reports" / "Run_Summary.md").write_text(
         "# Run Summary — Backbone wiring\n\n"
-        f"- Run: {DAYS} days, seed {SEED}, towns Ironbridge 12,000 / "
-        f"Lakeside 9,000 / Harrowfield 6,000, single country Valdris only.\n"
-        "- One labelled run-scenario event only: day-22 Ironbridge coal "
+        f"- Run: {DAYS} days, seed {SEED}, towns the iron town 12,000 / "
+        f"the grain town 9,000 / the timber town 6,000, single country the first entry only.\n"
+        "- One labelled run-scenario event only: day-22 the iron town coal "
         "seam thinning 300 -> 100.\n"
         "- No labour shortage, school intake, settlement promotion, "
         "broadcast/online formation, or bank failure was scripted "

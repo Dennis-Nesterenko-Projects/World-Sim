@@ -8,6 +8,10 @@ fills are zero-diff (base totals identical with/without the
 wrapper); pools round-trip checkpoint by pickle. No threshold,
 rate, or tax changes: pay-OUT rates are asserted unchanged.
 """
+from vespera.neutral_gen import (
+    TOWN_GRAIN,
+    TOWN_IRON,
+)
 
 import csv
 import json
@@ -38,7 +42,7 @@ from vespera.safety_net import (
 
 # -- pool unit ------------------------------------------------------
 def test_pool_identity_and_deficit():
-    pool = HouseholdCashPool(town="Ironbridge")
+    pool = HouseholdCashPool(town=TOWN_IRON)
     pool.credit("pension", 100.0)
     pool.credit("wages_net", 50.0)
     pool.debit("market_spending", 200.0)
@@ -52,7 +56,7 @@ def test_pool_identity_and_deficit():
 
 
 def test_pool_rejects_unknown_and_negative():
-    pool = HouseholdCashPool(town="Ironbridge")
+    pool = HouseholdCashPool(town=TOWN_IRON)
     with pytest.raises(ValueError):
         pool.credit("households", 1.0)
     with pytest.raises(ValueError):
@@ -64,7 +68,7 @@ def test_pool_rejects_unknown_and_negative():
 
 
 def test_pool_dict_round_trip():
-    pool = HouseholdCashPool(town="Lakeside")
+    pool = HouseholdCashPool(town=TOWN_GRAIN)
     pool.credit("welfare", 12.5)
     pool.debit("market_spending", 2.5)
     restored = HouseholdCashPool.from_dict(pool.to_dict())
@@ -83,17 +87,17 @@ def test_ledger_proved_and_unproved_trace():
     ledger = HouseholdCashLedger()
     ledger.begin_day(1)
     net = ledger.apply_wage_trace_entry(
-        "services", "Ironbridge", 100.0, 10.0, True, "proved")
+        "services", TOWN_IRON, 100.0, 10.0, True, "proved")
     assert net == 90.0
-    assert ledger.pools["Ironbridge"].inflows["wages_net"] == 90.0
+    assert ledger.pools[TOWN_IRON].inflows["wages_net"] == 90.0
     net_ops = ledger.apply_wage_trace_entry(
-        "ops", "Ironbridge", 100.0, 10.0, False, "margin-netted")
+        "ops", TOWN_IRON, 100.0, 10.0, False, "margin-netted")
     assert net_ops == 0.0
-    assert ledger.pools["Ironbridge"].inflows["wages_net"] == 90.0
+    assert ledger.pools[TOWN_IRON].inflows["wages_net"] == 90.0
     assert "ops" in ledger.wage_flags
     assert ledger.identities_ok()
-    snap = ledger.snapshot(1, {"Ironbridge": 100.0}, {"Ironbridge": 10.0},
-                           {"Ironbridge": "test"})
+    snap = ledger.snapshot(1, {TOWN_IRON: 100.0}, {TOWN_IRON: 10.0},
+                           {TOWN_IRON: "test"})
     assert snap["identities_ok"] is True
     assert snap["pools"][0]["balance_per_capita"] == pytest.approx(0.9)
     assert snap["pools"][0]["population_source"] == "test"
@@ -102,8 +106,8 @@ def test_ledger_proved_and_unproved_trace():
 def test_ledger_state_round_trip():
     ledger = HouseholdCashLedger()
     ledger.begin_day(2)
-    ledger.credit("Lakeside", "pension", 25.0)
-    ledger.apply_wage_trace_entry("haulers", "Lakeside", 20.0, 2.0, True, "proved")
+    ledger.credit(TOWN_GRAIN, "pension", 25.0)
+    ledger.apply_wage_trace_entry("haulers", TOWN_GRAIN, 20.0, 2.0, True, "proved")
     restored = HouseholdCashLedger.from_state(ledger.to_state())
     assert restored.to_state() == ledger.to_state()
     assert restored.identities_ok()
@@ -122,9 +126,9 @@ def test_live_wage_trace_all_four_kinds():
     world.run(30)
     assert world.validate()[0] is True
     cum = world._companies.wage_trace_cum
-    assert cum["ops"]["Ironbridge"]["gross"] > 0.0
-    assert cum["ops"]["Ironbridge"]["net_credited"] == 0.0
-    assert cum["ops"]["Ironbridge"]["proved"] is False
+    assert cum["ops"][TOWN_IRON]["gross"] > 0.0
+    assert cum["ops"][TOWN_IRON]["net_credited"] == 0.0
+    assert cum["ops"][TOWN_IRON]["proved"] is False
     for kind in ("services", "utilities", "haulers"):
         for town, rec in cum[kind].items():
             assert rec["proved"] is True
@@ -170,11 +174,11 @@ def test_live_pool_identities_and_denominators():
     for row in snap["pools"]:
         assert row["identity_gap"] == pytest.approx(0.0, abs=1e-6)
         # Population denominator is the live refreshed town
-        # population, never the seed table: Ironbridge moves.
+        # population, never the seed table: the iron town moves.
         assert row["population"] > 0.0
         assert row["population_source"] in (
             "cw_town_population_refreshed", "safety_net_place_population")
-    iron = [r for r in snap["pools"] if r["town"] == "Ironbridge"][0]
+    iron = [r for r in snap["pools"] if r["town"] == TOWN_IRON][0]
     assert iron["population"] != 12000.0
     assert iron["recipients_today"] > 0.0
     assert iron["balance_per_capita"] == pytest.approx(
@@ -193,8 +197,8 @@ def test_live_market_shadow_identity():
     shadow_out = sum(p.outflows["market_spending"] for p in world.ledger.pools.values())
     assert shadow_out == pytest.approx(world._market.mkt_shadow_total)
     # Reader returns a copy: mutating it changes nothing live.
-    by_town["Ironbridge"] = 999999.0
-    assert world._market.household_shadow_by_town()["Ironbridge"] != 999999.0
+    by_town[TOWN_IRON] = 999999.0
+    assert world._market.household_shadow_by_town()[TOWN_IRON] != 999999.0
 
 
 def test_wrapper_is_zero_diff_on_base_totals():
@@ -257,10 +261,10 @@ def test_checkpoint_round_trip():
 def test_publisher_writes_csv_and_json(tmp_path):
     ledger = HouseholdCashLedger()
     ledger.begin_day(1)
-    ledger.credit("Ironbridge", "pension", 10.0)
-    ledger.debit("Ironbridge", "market_spending", 4.0)
-    snap = collect_day(ledger, 1, {"Ironbridge": 50.0}, {"Ironbridge": 5.0},
-                       {"Ironbridge": "test"})
+    ledger.credit(TOWN_IRON, "pension", 10.0)
+    ledger.debit(TOWN_IRON, "market_spending", 4.0)
+    snap = collect_day(ledger, 1, {TOWN_IRON: 50.0}, {TOWN_IRON: 5.0},
+                       {TOWN_IRON: "test"})
     rows = pool_rows(snap)
     assert len(rows) == 1
     assert rows[0]["in_pension"] == 10.0
@@ -269,7 +273,7 @@ def test_publisher_writes_csv_and_json(tmp_path):
     write_daily_csv(rows, csv_path)
     with open(csv_path, newline="") as fh:
         read_rows = list(csv.DictReader(fh))
-    assert read_rows[0]["town"] == "Ironbridge"
+    assert read_rows[0]["town"] == TOWN_IRON
     assert float(read_rows[0]["balance"]) == 6.0
     json_path = tmp_path / "snapshot.json"
     write_snapshot_json(snap, json_path)

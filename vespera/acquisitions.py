@@ -146,6 +146,7 @@ WHAT IS NOT BUILT, STATED PLAINLY
 """
 
 from __future__ import annotations
+from vespera.country_registry import FIRST_ENTRY
 
 import hashlib
 from dataclasses import dataclass, field
@@ -539,7 +540,7 @@ class AcquisitionsWorld:
         key = f"town_{town.lower()}"
         if key in govs:
             return govs[key]
-        for k in ("country_valdris",):
+        for k in (FIRST_ENTRY.government_id,):
             if k in govs:
                 return govs[k]
         return next(iter(govs.values()), None)

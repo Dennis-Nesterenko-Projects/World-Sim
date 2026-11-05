@@ -16,6 +16,9 @@ Formula (towns_capital.py _growth_ready):
 Guards: the 27,005 bar is untouched, no threshold is retuned, and a
 no-war chain behaves exactly as the old gate.
 """
+from vespera.neutral_gen import (
+    TOWN_GRAIN,
+)
 
 from types import SimpleNamespace
 
@@ -90,7 +93,7 @@ def test_no_war_identical_to_old_gate():
 def test_pending_deaths_ignored():
     # A queued-but-unapplied death is in neither total_deaths nor
     # the applied log, so it must not move the gate either way.
-    pending = [{"count": 500.0, "town": "Lakeside", "day": 70,
+    pending = [{"count": 500.0, "town": TOWN_GRAIN, "day": 70,
                 "engagement_id": "eng_9999"}]
     assert _gate(total=27004.0, births=100.0, deaths=90.0,
                  applied=[], pending=pending) \

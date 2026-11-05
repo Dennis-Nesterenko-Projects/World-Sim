@@ -9,10 +9,10 @@ module.
 TOWN ROLES (spec §2.1, role labels only — no real place names; the
 named-vs-composite decision is still open, so the engine's own town
 names are kept and roles are assigned, never real Canadian places):
-  capital      -> Ironbridge    (12,000, government seat)
-  coastal      -> Lakeside      (9,000, coastal flag = profile
+  capital      -> the iron town    (12,000, government seat)
+  coastal      -> the grain town      (9,000, coastal flag = profile
                                   attribute only, NO port forms)
-  agricultural -> Harrowfield   (6,000, agricultural/service)
+  agricultural -> the timber town   (6,000, agricultural/service)
 
 COUNTY PROFILE (spec §2.2): thin_shell — regional-services shell
 only (water, waste, transit). County courts, jails, and police are
@@ -76,6 +76,11 @@ branches); no wage-differential claim is made.
 """
 
 from __future__ import annotations
+from vespera.neutral_gen import (
+    TOWN_GRAIN,
+    TOWN_IRON,
+    TOWN_TIMBER,
+)
 
 import math
 from typing import Dict, List, Optional, Tuple
@@ -402,9 +407,9 @@ PAYER_SHARES: Dict[str, float] = {
 # Town role -> engine town name (spec §2.1 role labels; the engine's
 # own names are kept, roles assigned).
 ROLE_TOWNS: Dict[str, str] = {
-    "capital": "Ironbridge",
-    "coastal": "Lakeside",
-    "agricultural": "Harrowfield",
+    "capital": TOWN_IRON,
+    "coastal": TOWN_GRAIN,
+    "agricultural": TOWN_TIMBER,
 }
 
 # Backbone tier -> Canadian tier name for the shadow tax table.

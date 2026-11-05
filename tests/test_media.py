@@ -1,4 +1,9 @@
 """Tests for the media layer (vespera/media.py)."""
+from vespera.neutral_gen import (
+    TOWN_GRAIN,
+    TOWN_IRON,
+    TOWN_TIMBER,
+)
 
 import pytest
 
@@ -8,7 +13,7 @@ from vespera.media import (
 from vespera.services import TOWNS
 
 
-def _world_with_outlet(medium="print", town="Ironbridge"):
+def _world_with_outlet(medium="print", town=TOWN_IRON):
     """A MediaWorld with one operating outlet forced in, without
     running the full backbone (keeps unit tests fast and focused)."""
     w = MediaWorld(seed=20261024)
@@ -45,23 +50,23 @@ def test_clamp():
 
 
 def test_online_gated_on_broadband():
-    w, m, comp = _world_with_outlet(medium="print", town="Ironbridge")
+    w, m, comp = _world_with_outlet(medium="print", town=TOWN_IRON)
     # Broadband not unlocked at world start: medium must be print
     # or broadcast, never online.
-    assert w._medium_for_town("Ironbridge") in ("print", "broadcast")
+    assert w._medium_for_town(TOWN_IRON) in ("print", "broadcast")
     # Unlock broadband, and online becomes the best medium.
     w.fam.comm.technologies["broadband_internet"].unlocked_day = 1
-    assert w._medium_for_town("Ironbridge") == "online"
+    assert w._medium_for_town(TOWN_IRON) == "online"
 
 
 def test_broadcast_needs_telecom():
-    w, _, _ = _world_with_outlet(medium="print", town="Lakeside")
-    # No telecom operating in Lakeside at world start.
-    assert w._medium_for_town("Lakeside") == "print"
+    w, _, _ = _world_with_outlet(medium="print", town=TOWN_GRAIN)
+    # No telecom operating in the grain town at world start.
+    assert w._medium_for_town(TOWN_GRAIN) == "print"
 
 
 def test_audience_and_revenue_reconcile():
-    w, m, comp = _world_with_outlet(medium="print", town="Ironbridge")
+    w, m, comp = _world_with_outlet(medium="print", town=TOWN_IRON)
     cash_before = comp.cash
     w._step_media()
     # Subscription revenue is audience x sub price (external flow).
@@ -80,10 +85,10 @@ def test_audience_and_revenue_reconcile():
 
 
 def test_credibility_moves_with_news():
-    w, m, comp = _world_with_outlet(medium="print", town="Ironbridge")
+    w, m, comp = _world_with_outlet(medium="print", town=TOWN_IRON)
     start = m.credibility
     # Force a high-grievance home town: stub town_grievance.
-    w.gov.town_grievance = lambda town: 0.80 if town == "Ironbridge" else 0.10
+    w.gov.town_grievance = lambda town: 0.80 if town == TOWN_IRON else 0.10
     w._step_media()
     assert m.credibility > start
     assert m.news_total == 1
@@ -97,8 +102,8 @@ def test_credibility_moves_with_news():
 
 
 def test_grievance_spread_delivers_after_delay():
-    w, m, comp = _world_with_outlet(medium="print", town="Ironbridge")
-    w.gov.town_grievance = lambda town: 0.80 if town == "Ironbridge" else 0.10
+    w, m, comp = _world_with_outlet(medium="print", town=TOWN_IRON)
+    w.gov.town_grievance = lambda town: 0.80 if town == TOWN_IRON else 0.10
     # Force delay 1 for the source town.
     w.fam.comm.delay_days = {t: 1 for t in TOWNS}
     w.day = 1
@@ -109,15 +114,15 @@ def test_grievance_spread_delivers_after_delay():
     w._step_media()
     assert w.spread_events == 2
     assert w.spread_grievance_total > 0.0
-    for dest in ("Lakeside", "Harrowfield"):
-        key = (dest, "media_news_Ironbridge")
+    for dest in (TOWN_GRAIN, TOWN_TIMBER):
+        key = (dest, f"media_news_{TOWN_IRON}")
         assert key in w.cw.applicant_grievance
         assert w.cw.applicant_grievance[key][0] > 0.0
         assert w.cw.applicant_grievance[key][0] <= 0.30 + 1e-9
 
 
 def test_faction_amplification_is_tracked():
-    w, m, comp = _world_with_outlet(medium="print", town="Ironbridge")
+    w, m, comp = _world_with_outlet(medium="print", town=TOWN_IRON)
     before = w.gov.factions["faction_green"]["influence"]
     w._step_media()
     after = w.gov.factions["faction_green"]["influence"]
@@ -127,25 +132,25 @@ def test_faction_amplification_is_tracked():
 
 
 def test_price_discovery_moves_toward_mean():
-    w, m, comp = _world_with_outlet(medium="print", town="Ironbridge")
-    # Fake listings: one per town, Ironbridge far below the mean.
+    w, m, comp = _world_with_outlet(medium="print", town=TOWN_IRON)
+    # Fake listings: one per town, the iron town far below the mean.
     class FakeListing:
         def __init__(self, town, price):
             self.town = town
             self.price = price
             self.last_price = price
             self.status = "listed"
-    w.listings = [FakeListing("Ironbridge", 10.0),
-                  FakeListing("Lakeside", 20.0),
-                  FakeListing("Harrowfield", 30.0)]
+    w.listings = [FakeListing(TOWN_IRON, 10.0),
+                  FakeListing(TOWN_GRAIN, 20.0),
+                  FakeListing(TOWN_TIMBER, 30.0)]
     w._step_media()
-    iron = [l for l in w.listings if l.town == "Ironbridge"][0]
+    iron = [l for l in w.listings if l.town == TOWN_IRON][0]
     assert iron.price > 10.0  # moved toward the country mean of 20
     assert w.price_adjustment_total > 0.0
 
 
 def test_media_distress_and_closure():
-    w, m, comp = _world_with_outlet(medium="print", town="Ironbridge")
+    w, m, comp = _world_with_outlet(medium="print", town=TOWN_IRON)
     comp.cash = -100.0
     # Drain every day: set staff wages high by keeping cash negative
     # and skipping revenue via a zero-audience medium override.
@@ -161,10 +166,10 @@ def test_media_distress_and_closure():
 
 
 def test_stance_from_town_sectors():
-    w, _, _ = _world_with_outlet(medium="print", town="Ironbridge")
-    stance = w._stance_for_town("Ironbridge")
+    w, _, _ = _world_with_outlet(medium="print", town=TOWN_IRON)
+    stance = w._stance_for_town(TOWN_IRON)
     assert stance in w.gov.factions
-    # At world start Ironbridge has construction enterprises, so a
+    # At world start the iron town has construction enterprises, so a
     # sector-matching faction should be found (not the fallback
     # alone); either way the stance must be a real faction id.
     assert stance.startswith("faction_")

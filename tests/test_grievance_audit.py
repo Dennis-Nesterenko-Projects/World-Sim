@@ -13,6 +13,15 @@ Rules pinned here:
 - Trust state-machine code is untouched by the audit: day-75
   trust values match the trust build exactly.
 """
+from vespera.neutral_gen import (
+    COUNTY_GRAIN_ID,
+    COUNTY_IRON_ID,
+    STATE_ID,
+    TOWN_GRAIN,
+    TOWN_IRON,
+    TOWN_TIMBER,
+)
+from vespera.country_registry import FIRST_ENTRY
 
 from vespera.bail_prison import BailPrisonWorld
 from vespera.corruption import CorruptionWorld
@@ -27,7 +36,7 @@ def _run(days):
     cw = world.cw
     for day in range(1, days + 1):
         if day == 22:
-            cw.towns["Ironbridge"].resources["coal"] = 100
+            cw.towns[TOWN_IRON].resources["coal"] = 100
         world.step()
     return world
 
@@ -85,7 +94,7 @@ def test_zero_pressure_settlement_reads_zero_not_half():
         # Standalone integration has no migration layer, so every
         # non-backbone entry is the labelled fallback -- and no
         # entry carries the old 0.50 baseline.
-        if town not in ("Ironbridge", "Lakeside", "Harrowfield"):
+        if town not in (TOWN_IRON, TOWN_GRAIN, TOWN_TIMBER):
             assert value == 0.0
             assert world.settlement_grievance_fallback_used[town] is True
 
@@ -101,25 +110,25 @@ def test_75_day_validate_and_trust_remeasurement():
     from vespera.governments import trust_state
     govw = world._find_obj("GovernmentsWorld")
     # BUREAUCRACY UPDATE (D8 step 7, Class R, 2026-10-26):
-    # Harrowfield 0.30 -> 0.25 and Lakeside 0.15 -> 0.10: each
+    # the timber town 0.30 -> 0.25 and the grain town 0.15 -> 0.10: each
     # town stagnated once in this chain, and stagnation cuts
     # trust 0.05 once. All other governments unchanged, and
     # the trust state machine itself is untouched (frozen
     # states still frozen, clean states still clean).
     # POPULATION-REFRESH RE-BASELINE (2026-10-27):
-    # county_northfield 0.0 -> 0.03, town_harrowfield
+    # the iron county 0.0 -> 0.03, the timber town
     # 0.25 -> 0.10. Refreshed populations re-roll the
     # stagnation/trust trajectory; the trust state machine
     # itself is untouched (frozen states still frozen,
     # clean states still clean).
     expected = {
-        "country_valdris": (0.65, "clean"),
-        "county_northfield": (0.03, "frozen"),
-        "county_southport": (0.3, "frozen"),
-        "state_central_province": (0.65, "clean"),
-        "town_harrowfield": (0.10, "frozen"),
-        "town_ironbridge": (0.46, "frozen"),
-        "town_lakeside": (0.10, "frozen"),
+        FIRST_ENTRY.government_id: (0.65, "clean"),
+        COUNTY_IRON_ID: (0.03, "frozen"),
+        COUNTY_GRAIN_ID: (0.3, "frozen"),
+        STATE_ID: (0.65, "clean"),
+        f"town_{TOWN_TIMBER.lower()}": (0.10, "frozen"),
+        f"town_{TOWN_IRON.lower()}": (0.46, "frozen"),
+        f"town_{TOWN_GRAIN.lower()}": (0.10, "frozen"),
     }
     for gid, (trust, state) in expected.items():
         gov = govw.governments[gid]

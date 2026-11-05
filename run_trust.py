@@ -6,12 +6,12 @@ file, and it does NOT attempt a 360-day pilot or a 3,600-day run.
 
 Run:  python run_trust.py
 Vault: Trust_Vault/
-Days:  75, seed 20261024, mode population_growth, capital Ironbridge.
+Days:  75, seed 20261024, mode population_growth, capital the iron town.
 Chain: BailPrisonWorld -- the backbone chain itself, no wrapper: the
 trust rule lives in governments.py / corruption.py /
 migration_settlement.py, not in a wrapper layer.
 
-ONE labelled run-scenario event only: day-22 Ironbridge coal seam
+ONE labelled run-scenario event only: day-22 the iron town coal seam
 thinning 300 -> 100, as in the wage-backbone run, so this run is
 comparable to the wage-backbone baseline (ops 150, capital
 $45,139.87, demographics 27,018.8, settlements 1/964.0, bail 38/12,
@@ -30,6 +30,11 @@ vs settlement values) for the audit build to start from, without
 changing any grievance behaviour.
 """
 from __future__ import annotations
+from vespera.neutral_gen import (
+    TOWN_GRAIN,
+    TOWN_IRON,
+    TOWN_TIMBER,
+)
 
 import json
 from pathlib import Path
@@ -41,7 +46,7 @@ ROOT = Path(__file__).resolve().parent
 VAULT = ROOT / "Trust_Vault"
 DAYS = 75
 SEED = 20261024
-TOWNS = ("Ironbridge", "Lakeside", "Harrowfield")
+TOWNS = (TOWN_IRON, TOWN_GRAIN, TOWN_TIMBER)
 
 
 def gov_snapshot(govw):
@@ -108,13 +113,13 @@ def run() -> None:
     for day in range(1, DAYS + 1):
         if day == 22:
             try:
-                cw.towns["Ironbridge"].resources["coal"] = 100
+                cw.towns[TOWN_IRON].resources["coal"] = 100
             except Exception as exc:  # noqa: BLE001 - labelled event guard
                 world.events.append(
                     f"Day {day}: labelled coal event skipped: {exc}")
             world.events.append(
                 "Day 22: SCRIPTED RUN SCENARIO (labelled, not an LLM "
-                "decision): Ironbridge coal potential 300 -> 100/day. "
+                "decision): the iron town coal potential 300 -> 100/day. "
                 "No closure is scripted; closures follow from the "
                 "treasury-distress / merger rules.")
         world.step()
@@ -202,8 +207,8 @@ def run() -> None:
     (VAULT / "Reports" / "Run_Summary.md").write_text(
         "# Run Summary -- Trust rule (D16) + unconditional sanction\n\n"
         f"- Run: 75 days, seed {SEED}, mode population_growth, "
-        f"capital Ironbridge, Valdris only.\n"
-        f"- One labelled run-scenario event only: day-22 Ironbridge "
+        f"capital the iron town, the first entry only.\n"
+        f"- One labelled run-scenario event only: day-22 the iron town "
         f"coal seam thinning 300 -> 100.\n"
         f"- Operations: {figures['ops']}, construction investment "
         f"capital: ${figures['capital']:,.2f}.\n"

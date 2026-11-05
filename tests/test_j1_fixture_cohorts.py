@@ -5,6 +5,11 @@ Earth towns. No test here names a real place. Every
 check runs against real DemographicsWorld construction and
 real TownCohorts seeded by seed_fixture_cohorts.
 """
+from vespera.neutral_gen import (
+    TOWN_GRAIN,
+    TOWN_IRON,
+    TOWN_TIMBER,
+)
 
 import pytest
 
@@ -117,16 +122,16 @@ def test_three_day_smoke_stepping_fixture_cohorts():
     assert fixture_gaps == []
 
 
-def test_valdris_guard_default_cohorts_unchanged():
+def test_first_entry_guard_default_cohorts_unchanged():
     demo = _world()
     union_before = list(demo.exp._union_towns())
     cohorts_before = list(demo.cohorts.keys())
     totals_before = {name: tc.total for name, tc in demo.cohorts.items()}
-    assert union_before == ["Ironbridge", "Lakeside", "Harrowfield"]
+    assert union_before == [TOWN_IRON, TOWN_GRAIN, TOWN_TIMBER]
     assert totals_before == {
-        "Ironbridge": 12000.0,
-        "Lakeside": 9000.0,
-        "Harrowfield": 6000.0,
+        TOWN_IRON: 12000.0,
+        TOWN_GRAIN: 9000.0,
+        TOWN_TIMBER: 6000.0,
     }
     demo.seed_fixture_cohorts()
     assert list(demo.exp._union_towns()) == union_before

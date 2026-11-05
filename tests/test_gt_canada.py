@@ -4,6 +4,11 @@ New tests only; no existing test is modified. Short runs (<= 20
 days) keep the suite fast; the 75-day gates are proved by
 run_gt_canada.py, not by these tests.
 """
+from vespera.neutral_gen import (
+    TOWN_GRAIN,
+    TOWN_IRON,
+    TOWN_TIMBER,
+)
 
 import unittest
 
@@ -35,9 +40,9 @@ class TestCanadaProfile(unittest.TestCase):
 
     def test_role_towns_and_coastal_flag(self):
         w = GT_Canada_World(seed=20261024)
-        self.assertEqual(ROLE_TOWNS["capital"], "Ironbridge")
-        self.assertEqual(ROLE_TOWNS["coastal"], "Lakeside")
-        self.assertEqual(ROLE_TOWNS["agricultural"], "Harrowfield")
+        self.assertEqual(ROLE_TOWNS["capital"], TOWN_IRON)
+        self.assertEqual(ROLE_TOWNS["coastal"], TOWN_GRAIN)
+        self.assertEqual(ROLE_TOWNS["agricultural"], TOWN_TIMBER)
 
     def test_calib_refs_cover_spec_placeholders(self):
         # Every Canada placeholder in spec §8 is referenced, and
@@ -68,10 +73,10 @@ class TestCanadaLayer(unittest.TestCase):
         self.assertEqual(w.base.cw.academia_start_stage, 4)
         w.step()
         self.assertEqual(w.cw.academia_stage, 4)
-        self.assertEqual(w.cw.academia_town, "Ironbridge")
+        self.assertEqual(w.cw.academia_town, TOWN_IRON)
         self.assertEqual(w.cw.academia_students, 600.0)
         self.assertEqual(w.cw.academia_faculty, 60.0)
-        self.assertEqual(w.cw.academia_university_id, "uni_ironbridge")
+        self.assertEqual(w.cw.academia_university_id, f"uni_{TOWN_IRON.lower()}")
 
     def test_layer_disabled_is_bail_prison(self):
         w = GT_Canada_World(seed=20261024, layer_enabled=False,
@@ -116,7 +121,7 @@ class TestCanadaLayer(unittest.TestCase):
         # A synthetic county-scoped court IS a divergence; a
         # town-scoped one is never recorded by the audit.
         w.audit.record(CountyActivity(
-            day=1, town="Ironbridge", function="courts", value=1.0,
+            day=1, town=TOWN_IRON, function="courts", value=1.0,
             note="synthetic county-scoped court"))
         count, _total, by = w.audit.summary()
         self.assertEqual(count, 1)

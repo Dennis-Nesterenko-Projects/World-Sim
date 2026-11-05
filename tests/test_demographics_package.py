@@ -1,4 +1,7 @@
 """Tests for the demographic package (ranks 3, 4, 5)."""
+from vespera.neutral_gen import (
+    TOWN_IRON,
+)
 
 import pickle
 
@@ -89,7 +92,7 @@ def test_package_world_75_days_no_term_successions():
     w = DemographicsPackageWorld(seed=20261024)
     for day in range(1, 76):
         if day == 22:
-            w.cw.towns["Ironbridge"].resources["coal"] = 100
+            w.cw.towns[TOWN_IRON].resources["coal"] = 100
         w.step()
     counts = w.succession_counts_by_trigger()
     assert counts["ageing_retirement"] >= 1, counts
@@ -110,7 +113,7 @@ def test_settlement_seed_mix_recorded_and_drift_is_real():
     w = DemographicsPackageWorld(seed=20261024)
     for day in range(1, 76):
         if day == 22:
-            w.cw.towns["Ironbridge"].resources["coal"] = 100
+            w.cw.towns[TOWN_IRON].resources["coal"] = 100
         w.step()
     demo = w._find_obj("DemographicsWorld")
     assert demo.settlement_cohorts, "no settlement formed in 75 days"

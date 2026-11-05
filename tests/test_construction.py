@@ -8,6 +8,11 @@ for that semantics change: they approve pending permits first,
 then check construction.  Permit-required-before-building is
 itself tested in test_permit_required_before_building.
 """
+from vespera.neutral_gen import (
+    TOWN_GRAIN,
+    TOWN_IRON,
+    TOWN_TIMBER,
+)
 import unittest
 
 from vespera.construction import (
@@ -18,19 +23,19 @@ from vespera.emergent_generation import Town
 
 def make_world():
     towns = [
-        Town("Ironbridge", 12000,
+        Town(TOWN_IRON, 12000,
              {"iron_ore": 400, "coal": 300, "timber": 50, "grain": 30,
               "herbs": 0, "fibre": 20}, energy_supply=600, water_supply=400),
-        Town("Lakeside", 9000,
+        Town(TOWN_GRAIN, 9000,
              {"iron_ore": 20, "coal": 20, "timber": 100, "grain": 400,
               "herbs": 20, "fibre": 80}, energy_supply=500, water_supply=600),
-        Town("Harrowfield", 6000,
+        Town(TOWN_TIMBER, 6000,
              {"iron_ore": 50, "coal": 50, "timber": 300, "grain": 200,
               "herbs": 100, "fibre": 50}, energy_supply=400, water_supply=400),
     ]
-    distances = {("Ironbridge", "Lakeside"): 2.0,
-                 ("Ironbridge", "Harrowfield"): 3.0,
-                 ("Lakeside", "Harrowfield"): 2.0}
+    distances = {(TOWN_IRON, TOWN_GRAIN): 2.0,
+                 (TOWN_IRON, TOWN_TIMBER): 3.0,
+                 (TOWN_GRAIN, TOWN_TIMBER): 2.0}
     return ConstructionWorld(towns, seed=20261024, distances=distances,
                              import_enabled=False)
 
@@ -55,7 +60,7 @@ def approve_pending(world):
     return sites[0] if sites else None
 
 
-def make_app(world, output="food", sector="Food", town="Ironbridge",
+def make_app(world, output="food", sector="Food", town=TOWN_IRON,
              margin=2.8, capacity=25.0, workforce=25.0, kind="enterprise"):
     return PermitApplication(
         entity_id="permit_test", town=town, output=output, kind=kind,
@@ -69,7 +74,7 @@ def make_app(world, output="food", sector="Food", town="Ironbridge",
 class TestConstruction(unittest.TestCase):
     def test_site_first_no_instant_open(self):
         w = make_world()
-        app = w.try_form_site("Ironbridge", "food", "test")
+        app = w.try_form_site(TOWN_IRON, "food", "test")
         self.assertIsNotNone(app)
         # Permit first: no site, no operation yet.
         self.assertEqual(len(w.sites), 0)
@@ -82,7 +87,7 @@ class TestConstruction(unittest.TestCase):
 
     def test_open_only_after_inputs_labour_capital_duration(self):
         w = make_world()
-        w.try_form_site("Ironbridge", "food", "test")
+        w.try_form_site(TOWN_IRON, "food", "test")
         site = approve_pending(w)
         self.assertIsNotNone(site)
         stock_up(w)
@@ -91,12 +96,12 @@ class TestConstruction(unittest.TestCase):
         self.assertEqual(len(w.sites), 0)
         self.assertEqual(len(w.operations), 1)
         op = next(iter(w.operations.values()))
-        self.assertEqual(op.town, "Ironbridge")
+        self.assertEqual(op.town, TOWN_IRON)
         self.assertGreater(op.tool_stock, 0)
 
     def test_stall_and_resume(self):
         w = make_world()
-        w.try_form_site("Ironbridge", "food", "test")
+        w.try_form_site(TOWN_IRON, "food", "test")
         site = approve_pending(w)
         self.assertIsNotNone(site)
         w.materials_stock = {"lumber": 0.0, "metal": 0.0,
@@ -113,7 +118,7 @@ class TestConstruction(unittest.TestCase):
     def test_tool_stock_zero_falls_and_replenishment_recovers(self):
         w = make_world()
         op = COperation(
-            entity_id="ent_test", name="Test Works", town="Ironbridge",
+            entity_id="ent_test", name="Test Works", town=TOWN_IRON,
             output="food", inputs={"grain": 1.0}, capacity=25.0,
             workforce=25.0, labourers=17.5, skilled=7.5, price=6.0,
             margin=2.8, sector="Food", tool_stock=0.0, tool_required=12.5)
@@ -121,8 +126,8 @@ class TestConstruction(unittest.TestCase):
         op.tool_stock = 12.5
         self.assertEqual(op.tool_factor, 1.0)
         w.operations[op.entity_id] = op
-        w.ledgers["Ironbridge"].employed_lab = 17.5
-        w.ledgers["Ironbridge"].employed_skilled = 7.5
+        w.ledgers[TOWN_IRON].employed_lab = 17.5
+        w.ledgers[TOWN_IRON].employed_skilled = 7.5
         op.tool_stock = 0.0
         w.materials_stock["tools"] = 0.0
         w.capital = 100000.0
@@ -136,13 +141,13 @@ class TestConstruction(unittest.TestCase):
     def test_bootstrap_first_toolmaker(self):
         w = make_world()
         metal = COperation(
-            entity_id="ent_metal", name="Metal Works", town="Ironbridge",
+            entity_id="ent_metal", name="Metal Works", town=TOWN_IRON,
             output="metal", inputs={"iron_ore": 1.0, "coal": 1.0},
             capacity=25.0, workforce=25.0, labourers=17.5, skilled=7.5,
             price=8.0, margin=2.0, sector="Metal", tool_stock=12.5,
             tool_required=12.5)
         w.operations[metal.entity_id] = metal
-        w.try_form_site("Ironbridge", "tools", "test")
+        w.try_form_site(TOWN_IRON, "tools", "test")
         site = approve_pending(w)
         self.assertIsNotNone(site)
         self.assertEqual(site.tools_required, 0.0)
@@ -156,10 +161,10 @@ class TestConstruction(unittest.TestCase):
 
     def test_workers_drawn_from_pool_displaced_first(self):
         w = make_world()
-        led = w.ledgers["Ironbridge"]
+        led = w.ledgers[TOWN_IRON]
         led.displaced_lab = 10.0
         led.displaced_skilled = 5.0
-        w.try_form_site("Ironbridge", "food", "test")
+        w.try_form_site(TOWN_IRON, "food", "test")
         approve_pending(w)
         self.assertEqual(led.displaced_lab, 0.0)
         self.assertEqual(led.displaced_skilled, 0.0)
@@ -173,7 +178,7 @@ class TestConstruction(unittest.TestCase):
         w = make_world()
         w.academia_stage = 1
         w.academia_stage_age = 10
-        w.academia_town = "Ironbridge"
+        w.academia_town = TOWN_IRON
         w.capital = 1000000.0
         stock_up(w)
         w._advance_academia()
@@ -189,7 +194,7 @@ class TestConstruction(unittest.TestCase):
         self.assertEqual(w.academia_stage, 2)
         self.assertEqual(w.academia_students, 100.0)
         self.assertEqual(w.academia_faculty, 10.0)
-        led = w.ledgers["Ironbridge"]
+        led = w.ledgers[TOWN_IRON]
         self.assertEqual(led.students, 100.0)
         self.assertLessEqual(led.students, led.population - led.labour_pool + 1e-9)
         self.assertGreater(w.capital_spent_total, spent_before)
@@ -197,7 +202,7 @@ class TestConstruction(unittest.TestCase):
     def test_mine_closure_reduces_supply(self):
         w = make_world()
         mine = COperation(
-            entity_id="ent_mine", name="Iron Mine", town="Ironbridge",
+            entity_id="ent_mine", name="Iron Mine", town=TOWN_IRON,
             output="iron_ore", inputs={}, capacity=20.0, workforce=20.0,
             labourers=14.0, skilled=6.0, price=2.0, margin=0.0,
             sector="Mine", kind="mine", resource="iron_ore",
@@ -206,11 +211,11 @@ class TestConstruction(unittest.TestCase):
         self.assertEqual(w._mine_supply("iron_ore"), 20.0)
         w._close_operation(mine, "test closure")
         self.assertEqual(w._mine_supply("iron_ore"), 0.0)
-        self.assertGreater(w.ledgers["Ironbridge"].displaced_lab, 0)
+        self.assertGreater(w.ledgers[TOWN_IRON].displaced_lab, 0)
 
     def test_capital_is_spent_not_just_a_threshold(self):
         w = make_world()
-        w.try_form_site("Ironbridge", "food", "test")
+        w.try_form_site(TOWN_IRON, "food", "test")
         site = approve_pending(w)
         stock_up(w)
         before = w.capital
@@ -227,7 +232,7 @@ class TestConstruction(unittest.TestCase):
 class TestPermits(unittest.TestCase):
     def test_permit_required_before_building(self):
         w = make_world()
-        app = w.try_form_site("Ironbridge", "food", "test")
+        app = w.try_form_site(TOWN_IRON, "food", "test")
         self.assertIsNotNone(app)
         self.assertEqual(app.status, "pending")
         self.assertEqual(len(w.sites), 0)
@@ -243,7 +248,7 @@ class TestPermits(unittest.TestCase):
         # Applicant influence: a large same-sector workforce raises it.
         w2 = make_world()
         w2.operations["op_food"] = COperation(
-            entity_id="op_food", name="Food Works", town="Ironbridge",
+            entity_id="op_food", name="Food Works", town=TOWN_IRON,
             output="food", inputs={"grain": 1.0}, capacity=400.0,
             workforce=400.0, labourers=280.0, skilled=120.0, price=6.0,
             margin=2.8, sector="Food", tool_stock=200.0, tool_required=200.0)
@@ -251,17 +256,17 @@ class TestPermits(unittest.TestCase):
         self.assertGreater(with_influence, base)
         # Authority motivation: higher economic weight raises it.
         w3 = make_world()
-        w3.authorities["Ironbridge"].economic_weight = 1.0
+        w3.authorities[TOWN_IRON].economic_weight = 1.0
         _, high_econ, _ = w3.evaluate_application(make_app(w3))
         w4 = make_world()
-        w4.authorities["Ironbridge"].economic_weight = 0.0
+        w4.authorities[TOWN_IRON].economic_weight = 0.0
         _, low_econ, _ = w4.evaluate_application(make_app(w4))
         self.assertGreater(high_econ, low_econ)
         # Interested parties both ways: downstream support vs
         # same-sector opposition.
         w5 = make_world()
         w5.operations["op_down"] = COperation(
-            entity_id="op_down", name="Furniture Works", town="Ironbridge",
+            entity_id="op_down", name="Furniture Works", town=TOWN_IRON,
             output="furniture", inputs={"lumber": 1.0}, capacity=400.0,
             workforce=400.0, labourers=280.0, skilled=120.0, price=16.0,
             margin=2.0, sector="Furniture", tool_stock=200.0, tool_required=200.0)
@@ -271,7 +276,7 @@ class TestPermits(unittest.TestCase):
         _, with_support, _ = w5.evaluate_application(app_lumber)
         w6 = make_world()
         w6.operations["op_same"] = COperation(
-            entity_id="op_same", name="Timber Works", town="Ironbridge",
+            entity_id="op_same", name="Timber Works", town=TOWN_IRON,
             output="lumber", inputs={"timber": 1.0}, capacity=400.0,
             workforce=400.0, labourers=280.0, skilled=120.0, price=7.0,
             margin=2.0, sector="Timber", tool_stock=200.0, tool_required=200.0)
@@ -280,26 +285,26 @@ class TestPermits(unittest.TestCase):
 
     def test_denial_ripple(self):
         w = make_world()
-        auth = w.authorities["Ironbridge"]
+        auth = w.authorities[TOWN_IRON]
         auth.economic_weight = 0.0
         auth.safety_weight = 1.0
         auth.political_weight = 1.0
         auth.trust = 0.0
-        w.applicant_reputation[("Ironbridge", "Metal")] = 0.0
+        w.applicant_reputation[(TOWN_IRON, "Metal")] = 0.0
         # Same-sector faction (influence will rise on denial) and a
         # different-sector faction (identity distance).
         w.factions.append(CFaction(
-            entity_id="fac_metal", name="Metal — Ironbridge — Shortage",
-            sector="Metal", town="Ironbridge", cause="Shortage",
+            entity_id="fac_metal", name=f"Metal — {TOWN_IRON} — Shortage",
+            sector="Metal", town=TOWN_IRON, cause="Shortage",
             constituency_size=200.0, share=0.04, influence=0.50,
             demands=["Secure supply"], formed_day=0))
         w.factions.append(CFaction(
-            entity_id="fac_food", name="Food — Ironbridge — Shortage",
-            sector="Food", town="Ironbridge", cause="Shortage",
+            entity_id="fac_food", name=f"Food — {TOWN_IRON} — Shortage",
+            sector="Food", town=TOWN_IRON, cause="Shortage",
             constituency_size=200.0, share=0.04, influence=1.0,
             demands=["Secure supply"], formed_day=0))
         w.operations["op_metal"] = COperation(
-            entity_id="op_metal", name="Metal Works", town="Ironbridge",
+            entity_id="op_metal", name="Metal Works", town=TOWN_IRON,
             output="metal", inputs={"iron_ore": 1.0, "coal": 1.0},
             capacity=400.0, workforce=400.0, labourers=280.0, skilled=120.0,
             price=8.0, margin=2.0, sector="Metal", tool_stock=200.0,
@@ -310,7 +315,7 @@ class TestPermits(unittest.TestCase):
         w.day = app.decision_day
         w._process_permits()
         self.assertEqual(app.status, "denied")
-        gr, res = w.applicant_grievance[("Ironbridge", "Metal")]
+        gr, res = w.applicant_grievance[(TOWN_IRON, "Metal")]
         self.assertGreaterEqual(gr, 0.25)
         self.assertGreaterEqual(res, 0.15)
         fac = next(f for f in w.factions if f.entity_id == "fac_metal")
@@ -321,7 +326,7 @@ class TestPermits(unittest.TestCase):
         apps = []
         for i in range(6):
             app = w._apply_for_permit(
-                "Ironbridge", f"good{i}", {}, 6.0, 2.0, "Food", {},
+                TOWN_IRON, f"good{i}", {}, 6.0, 2.0, "Food", {},
                 10.0, 10.0, "enterprise", "", "backlog test")
             apps.append(app)
         self.assertIsNotNone(apps[0])
@@ -369,39 +374,39 @@ class TestGrid(unittest.TestCase):
 
     def test_no_line_no_power(self):
         w = make_world()
-        w.operations["gen"] = self._gen("Ironbridge")
-        w.operations["ent_l"] = self._ent("Lakeside")
+        w.operations["gen"] = self._gen(TOWN_IRON)
+        w.operations["ent_l"] = self._ent(TOWN_GRAIN)
         w._grid_allocate()
-        self.assertEqual(w.grid_state["Lakeside"]["delivered"], 0.0)
-        self.assertGreater(w.grid_state["Lakeside"]["shortfall"], 0.0)
+        self.assertEqual(w.grid_state[TOWN_GRAIN]["delivered"], 0.0)
+        self.assertGreater(w.grid_state[TOWN_GRAIN]["shortfall"], 0.0)
         self.assertEqual(w.operations["ent_l"].power_factor, 0.5)
 
     def test_line_delivers_power(self):
         w = make_world()
         # Hydro (no fuel) so output is not fuel-limited: 25 * 0.9 = 22.5.
-        w.operations["gen"] = self._gen("Ironbridge", gtype="hydro", capacity=25.0)
-        w.operations["ent_l"] = self._ent("Lakeside")
+        w.operations["gen"] = self._gen(TOWN_IRON, gtype="hydro", capacity=25.0)
+        w.operations["ent_l"] = self._ent(TOWN_GRAIN)
         w.lines["line1"] = CLine(
-            entity_id="line1", name="Ironbridge -> Lakeside Line",
-            source_town="Ironbridge", dest_town="Lakeside", capacity=20.0,
+            entity_id="line1", name=f"{TOWN_IRON} -> {TOWN_GRAIN} Line",
+            source_town=TOWN_IRON, dest_town=TOWN_GRAIN, capacity=20.0,
             length=2.0, loss=0.10, condition=1.0)
         w._grid_allocate()
-        # Pro-rata: Ironbridge generation 22.5 shared 12 demand vs
+        # Pro-rata: the iron town generation 22.5 shared 12 demand vs
         # 20 line capacity => local 8.44, export pool 14.06,
-        # line delivers 14.06 * 0.9 = 12.66 to Lakeside.
-        self.assertAlmostEqual(w.grid_state["Lakeside"]["delivered"], 12.66, places=1)
+        # line delivers 14.06 * 0.9 = 12.66 to the grain town.
+        self.assertAlmostEqual(w.grid_state[TOWN_GRAIN]["delivered"], 12.66, places=1)
         self.assertGreater(w.operations["ent_l"].power_factor, 0.5)
 
     def test_distributor_cash_flow(self):
         w = make_world()
-        w.operations["gen"] = self._gen("Ironbridge", gtype="hydro", capacity=25.0)
-        w.operations["ent_l"] = self._ent("Lakeside")
+        w.operations["gen"] = self._gen(TOWN_IRON, gtype="hydro", capacity=25.0)
+        w.operations["ent_l"] = self._ent(TOWN_GRAIN)
         w.lines["line1"] = CLine(
-            entity_id="line1", name="Ironbridge -> Lakeside Line",
-            source_town="Ironbridge", dest_town="Lakeside", capacity=20.0,
+            entity_id="line1", name=f"{TOWN_IRON} -> {TOWN_GRAIN} Line",
+            source_town=TOWN_IRON, dest_town=TOWN_GRAIN, capacity=20.0,
             length=2.0, loss=0.10, condition=1.0)
         dist = COperation(
-            entity_id="dist_l", name="Lakeside Distributor", town="Lakeside",
+            entity_id="dist_l", name=f"{TOWN_GRAIN} Distributor", town=TOWN_GRAIN,
             output="power_distribution", inputs={}, capacity=19.0, workforce=5.0,
             labourers=3.5, skilled=1.5, price=6.0, margin=2.0, sector="Energy",
             kind="distributor", cash=1000.0, training_factor=1.0)
@@ -413,7 +418,7 @@ class TestGrid(unittest.TestCase):
 
     def test_maintenance_falls_and_recovers(self):
         w = make_world()
-        gen = self._gen("Ironbridge", capacity=10.0)
+        gen = self._gen(TOWN_IRON, capacity=10.0)
         gen.condition = 0.4
         w.operations["gen"] = gen
         w.materials_stock = {"lumber": 100.0, "metal": 100.0,
@@ -434,7 +439,7 @@ class TestGrid(unittest.TestCase):
 
     def test_renewable_variability_and_fuel_limit(self):
         w = make_world()
-        solar = self._gen("Ironbridge", gtype="solar", capacity=20.0)
+        solar = self._gen(TOWN_IRON, gtype="solar", capacity=20.0)
         w.day = 1
         cf1 = w.generator_cf(solar)
         w.day = 5
@@ -446,13 +451,13 @@ class TestGrid(unittest.TestCase):
         self.assertTrue(0.225 <= cf2 <= 0.60)
         # Coal with no coal mine supply produces nothing.
         w2 = make_world()
-        coal = self._gen("Ironbridge", gtype="coal", capacity=20.0)
+        coal = self._gen(TOWN_IRON, gtype="coal", capacity=20.0)
         w2.operations["coal"] = coal
         w2._grid_allocate()
         self.assertEqual(coal._grid_output, 0.0)
         # With a coal mine, it produces.
         mine = COperation(
-            entity_id="mine_coal", name="Coal Mine", town="Ironbridge",
+            entity_id="mine_coal", name="Coal Mine", town=TOWN_IRON,
             output="coal", inputs={}, capacity=20.0, workforce=20.0,
             labourers=14.0, skilled=6.0, price=1.0, margin=-1.2,
             sector="Mine", kind="mine", resource="coal",
@@ -464,13 +469,13 @@ class TestGrid(unittest.TestCase):
 
     def test_generator_and_line_require_permit(self):
         w = make_world()
-        app = w.try_form_generator("Ironbridge")
+        app = w.try_form_generator(TOWN_IRON)
         self.assertIsNotNone(app)
         self.assertEqual(app.status, "pending")
         self.assertEqual(len([s for s in w.sites.values() if s.kind == "generator"]), 0)
-        w.operations["gen"] = self._gen("Ironbridge")
-        w.operations["ent_l"] = self._ent("Lakeside")
-        line_app = w.try_form_line("Ironbridge", "Lakeside")
+        w.operations["gen"] = self._gen(TOWN_IRON)
+        w.operations["ent_l"] = self._ent(TOWN_GRAIN)
+        line_app = w.try_form_line(TOWN_IRON, TOWN_GRAIN)
         self.assertIsNotNone(line_app)
         self.assertEqual(line_app.kind, "power_line")
         self.assertEqual(len([s for s in w.sites.values() if s.kind == "power_line"]), 0)

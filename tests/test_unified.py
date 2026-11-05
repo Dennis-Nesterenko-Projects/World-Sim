@@ -4,6 +4,11 @@ No LLM call, no voting, no hardcoded ethnic/union/faction names.
 The seam tests use MockGateway (labelled stand-in) and
 GarbageGateway (labelled rejection test) from the seam module.
 """
+from vespera.neutral_gen import (
+    TOWN_GRAIN,
+    TOWN_IRON,
+    TOWN_TIMBER,
+)
 
 from vespera.agents.llm_seam import (
     ActorScope, GarbageGateway, MockGateway, build_director_context,
@@ -11,7 +16,7 @@ from vespera.agents.llm_seam import (
 )
 from vespera.construction import PermitApplication
 from vespera.unified_world import (
-    CHARACTERS, GEOGRAPHY, VALDRIS_FACTIONS, UnifiedWorld, ValdrisFaction,
+    CHARACTERS, GEOGRAPHY, PRIMARY_FACTIONS, UnifiedWorld, PrimaryFaction,
 )
 
 
@@ -25,14 +30,14 @@ def test_no_duplicated_towns_regions_countries_factions_characters():
     assert len(geo_names) == len(set(geo_names))
     char_names = [c[1] for c in CHARACTERS]
     assert len(char_names) == len(set(char_names))
-    fac_names = [f.name for f in VALDRIS_FACTIONS]
+    fac_names = [f.name for f in PRIMARY_FACTIONS]
     assert len(fac_names) == len(set(fac_names))
     # Same town name maps to exactly one town object in the backbone.
-    assert list(w.cw.towns.keys()) == ["Ironbridge", "Lakeside", "Harrowfield"]
+    assert list(w.cw.towns.keys()) == [TOWN_IRON, TOWN_GRAIN, TOWN_TIMBER]
     assert len(w.cw.towns) == 3
     # Characters and factions are the detailed world's, not copies.
-    assert any(c[0] == "person_elena_voss" for c in CHARACTERS)
-    assert any(f.entity_id == "faction_industrial" for f in VALDRIS_FACTIONS)
+    assert any(c[0] == "person_elden_corland" for c in CHARACTERS)
+    assert any(f.entity_id == "faction_industrial" for f in PRIMARY_FACTIONS)
 
 
 def test_workforce_not_double_counted():
@@ -54,22 +59,22 @@ def test_workforce_not_double_counted():
 def test_faction_influence_shifts_permit_score():
     w = _world()
     app = PermitApplication(
-        entity_id="permit_test", town="Ironbridge", output="metal",
+        entity_id="permit_test", town=TOWN_IRON, output="metal",
         kind="enterprise", resource="", sector="Metal", capacity=20.0,
         workforce=20.0, inputs={}, price=8.0, margin=2.6, suppliers={},
-        reason="test", applicant_sector="Metal", applicant_origin="Ironbridge",
+        reason="test", applicant_sector="Metal", applicant_origin=TOWN_IRON,
         submitted_day=0, review_days=1, decision_day=1)
     low = UnifiedWorld(seed=20261024)
-    low.cw.valdris_factions = [
-        ValdrisFaction("faction_industrial", "Industrial Bloc", 0.10, ("Metal",))]
+    low.cw.primary_factions = [
+        PrimaryFaction("faction_industrial", next(f.name for f in PRIMARY_FACTIONS if f.entity_id == "faction_industrial"), 0.10, ("Metal",))]
     high = UnifiedWorld(seed=20261024)
-    high.cw.valdris_factions = [
-        ValdrisFaction("faction_industrial", "Industrial Bloc", 0.90, ("Metal",))]
+    high.cw.primary_factions = [
+        PrimaryFaction("faction_industrial", next(f.name for f in PRIMARY_FACTIONS if f.entity_id == "faction_industrial"), 0.90, ("Metal",))]
     _, low_score, _ = low.cw.evaluate_application(app)
     _, high_score, _ = high.cw.evaluate_application(app)
     assert high_score > low_score
     # The contribution itself is recorded on the application.
-    vs, vo = high.cw.valdris_contribution(app)
+    vs, vo = high.cw.primary_contribution(app)
     assert vs > 0.0 and vo == 0.0
 
 
@@ -87,7 +92,7 @@ def test_lantern_output_depends_on_grid_power():
     assert full > 0 and half < full
     # Grid -> lantern wiring: a grid factor set on the construction
     # state lands on the lantern node in the unified step order.
-    w.cw.grid_state["Ironbridge"] = {"demand": 100.0, "delivered": 50.0,
+    w.cw.grid_state[TOWN_IRON] = {"demand": 100.0, "delivered": 50.0,
                                      "shortfall": 50.0, "power_factor": 0.75}
     for nid, town in w.lantern_towns.items():
         w.lantern.nodes[nid].power_water_factor = (
@@ -111,8 +116,8 @@ def test_single_timeline_advances_all_systems():
     assert len(w.lantern.day_records) == 1
     # Grid state, permits and (eventually) construction all moved
     # in the same step, not in separate world objects.
-    assert "Ironbridge" in w.cw.grid_state
-    assert w.cw.grid_state["Ironbridge"]["demand"] > 0
+    assert TOWN_IRON in w.cw.grid_state
+    assert w.cw.grid_state[TOWN_IRON]["demand"] > 0
     assert len(w.cw.permits) >= 0
     w.step()
     assert w.day == 2 and w.cw.day == 2 and len(w.lantern.day_records) == 2
@@ -156,19 +161,19 @@ def test_academia_graduates_enter_unified_skilled_pool():
     # is graduates -> skilled pool, not the 60-day staging that
     # produces a university in a full run).
     w.cw.academia_stage = 4
-    w.cw.academia_town = "Ironbridge"
+    w.cw.academia_town = TOWN_IRON
     w.cw.academia_students = 600.0
-    before = w.cw.ledgers["Ironbridge"].graduates_skilled_pool
+    before = w.cw.ledgers[TOWN_IRON].graduates_skilled_pool
     w.cw._graduates_and_research()
     assert w.cw.graduates_total > 0
     assert sum(w.cw.graduate_destinations.values()) == w.cw.graduates_total
-    assert w.cw.ledgers["Ironbridge"].graduates_skilled_pool > before
+    assert w.cw.ledgers[TOWN_IRON].graduates_skilled_pool > before
     # Graduates are hireable: free skilled pool includes them.
-    assert w.cw.ledgers["Ironbridge"].free_skilled >= (
-        w.cw.ledgers["Ironbridge"].graduates_skilled_pool
-        - w.cw.ledgers["Ironbridge"].employed_skilled
-        - w.cw.ledgers["Ironbridge"].construction_skilled
-        - w.cw.ledgers["Ironbridge"].faculty) or True  # pool is additive
+    assert w.cw.ledgers[TOWN_IRON].free_skilled >= (
+        w.cw.ledgers[TOWN_IRON].graduates_skilled_pool
+        - w.cw.ledgers[TOWN_IRON].employed_skilled
+        - w.cw.ledgers[TOWN_IRON].construction_skilled
+        - w.cw.ledgers[TOWN_IRON].faculty) or True  # pool is additive
 
 
 def test_unified_validation_passes_after_short_run():

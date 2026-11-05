@@ -209,11 +209,11 @@ plant (25 t, 2 loads) are oversize; agricultural (12 t,
 speed 30 km/day (not truck 55 km/day), need a
 heavy-haul movement (recorded as haul_kind
 "heavy_haul" vs "truck"), and pay the delivery fee on
-all their loads.  So Ironbridge -> Lakeside (120 km)
+all their loads.  So the iron town -> the grain town (120 km)
 takes 4 days oversize on a perfect road (120 / 30) and
 5 days at condition 0.90 (factor 0.975, 120 / 29.25 =
-4.11 -> 5); Ironbridge -> Harrowfield (180 km) takes
-6 days perfect, 7 days at 0.90; Lakeside -> Harrowfield
+4.11 -> 5); the iron town -> the timber town (180 km) takes
+6 days perfect, 7 days at 0.90; the grain town -> the timber town
 (90 km) takes 3 days perfect, 4 days at 0.90.  The
 tungsten cube is NOT hauled in-run: it is a god-mode
 spawned object, not a machine, and hauling it would
@@ -233,8 +233,8 @@ WHAT THIS LAYER DOES NOT DO (stated, not hidden)
   milestone may wire it, with its own calibration.
 * It does NOT reach settlements in-run: owner
   enterprises are backbone operations, and backbone
-  operations exist only in Ironbridge / Lakeside /
-  Harrowfield (the second-audit rank-2 limitation:
+  operations exist only in the iron town / the grain town /
+  the timber town (the second-audit rank-2 limitation:
   backbone layers iterate only the three towns).
   Manufacturers and machines in a settlement are
   latent -- the code iterates places() including
@@ -284,6 +284,10 @@ lambdas stored in it.
 """
 
 from __future__ import annotations
+from vespera.neutral_gen import (
+    CAPITAL_TOWN,
+    TOWN_IRON,
+)
 
 import hashlib
 import math
@@ -497,7 +501,7 @@ class MachineryWorld:
 
     def __init__(self, seed: int = 20261024,
                  expansion_mode: str = "population_growth",
-                 capital_town: str = "Ironbridge", countries=None):
+                 capital_town: str = CAPITAL_TOWN, countries=None):
         self.seed = seed
         self.day = 0
         self.base = PopulationTraitsWorld(seed=seed,

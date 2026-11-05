@@ -7,7 +7,7 @@ checkpoint file, and it does NOT touch another pilot's worktree.
 Run:  python run_gt_canada.py
 Vault: GT_Canada_Vault/
 Days: 75, seed 20261024, mode population_growth, capital = the
-pilot's capital town (Ironbridge in engine naming, role "capital").
+pilot's capital town (the iron town in engine naming, role "capital").
 Labelled scenario events: NONE. God-mode: none. LLM calls: none.
 Wage clearing and fertility are NOT in this chain (parallel
 branches) — no wage-differential claim is made from this run.
@@ -121,14 +121,14 @@ def run() -> None:
     (VAULT / "Reports" / "Run_Summary.md").write_text(
         "# Run Summary — Ground-truth standalone pilot: Canada (2010 era)\n\n"
         "- Run: 75 days, seed 20261024, mode population_growth, "
-        "capital = capital town (Ironbridge in engine naming, role "
+        "capital = capital town (the iron town in engine naming, role "
         "'capital'). ZERO labelled scenario events. No god-mode, "
         "no LLM calls, no FX, no customs/tariffs, no sea/air freight, "
         "no ports, no cross-border migration, no diplomacy, no "
         "smuggling, no conflict.\n"
-        "- Towns (roles, not real place names): capital Ironbridge "
-        "12,000; coastal Lakeside 9,000 (coastal flag = profile "
-        "attribute only, NO port forms); agricultural Harrowfield "
+        "- Towns (roles, not real place names): capital the iron town "
+        "12,000; coastal the grain town 9,000 (coastal flag = profile "
+        "attribute only, NO port forms); agricultural the timber town "
         "6,000. Total 27,000.\n"
         "- County profile: thin_shell (regional-services shell: "
         "water, waste, transit). County courts/jails/police DISABLED "

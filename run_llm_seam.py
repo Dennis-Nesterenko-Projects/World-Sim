@@ -1,4 +1,4 @@
-"""One-actor LLM reaction seam, proved on the Meridian Field Lantern
+"""One-actor LLM reaction seam, proved on the regional Field Lantern
 chain. NEW script and NEW vault only.
 
 It does NOT overwrite Detailed_Vault/, vault/, Vespera_Vault/,
@@ -12,14 +12,14 @@ VesperaWorld.sync_to_obsidian().
 
 Arc (all steps are rules, except the one seam decision):
   days 1-4 baseline; days 5-6 Spring Maker halted; day 7 the
-  Assembly Labourers emergent group forms by threshold rule, makes
+  the assembly workforce emergent group forms by threshold rule, makes
   tag-generated demands, and a stubborn manager (0.95) refuses;
   refusal deepens, strike day 9, replacement day 10 from a finite
   pool, displaced workers persist with slow-decaying resentment,
   and an insurgent subgroup forms day 10 by the security
   thresholds.
   Day 11 is the ONE gateway decision day: the Assembly Plant
-  director, Director Selma Vance, receives an actor-limited
+  director, Director the director, receives an actor-limited
   context packet (own node, own company cash, assembly workforce,
   the displaced group and its demand, and a security threat level
   only -- NOT other producers' inventories or other companies'
@@ -45,6 +45,11 @@ Days:  20
 """
 
 from __future__ import annotations
+from vespera.neutral_gen import (
+    COUNTRY_NAME,
+    REGION_NAME,
+    TOWN_IRON,
+)
 
 from pathlib import Path
 
@@ -115,7 +120,7 @@ def write_all_entities(world, police, army):
     for nd in world.nodes.values():
         lines = [f"# {nd.name}", "", f"- Entity: `{nd.entity_id}`",
                  f"- Kind: `{nd.kind}`", f"- Operated by: [[{nd.company_id}]]",
-                 "- Location: Ironbridge, Valdris", "", "## Inventory"]
+                 f"- Location: {TOWN_IRON}, {COUNTRY_NAME}", "", "## Inventory"]
         for item, qty in sorted(nd.inventory.snapshot().items()):
             lines.append(f"- {item}: {fmt(qty)}")
         (VAULT / "Entities" / f"{nd.entity_id}.md").write_text("\n".join(lines) + "\n")
@@ -131,7 +136,7 @@ def write_all_entities(world, police, army):
     (VAULT / "Entities" / f"{army.entity_id}.md").write_text(force_note(army))
     (VAULT / "Entities" / f"{ACTOR_ID}.md").write_text(actor_note())
     (VAULT / "World Index.md").write_text(
-        "# Meridian Field Lantern chain — LLM seam run\n\n"
+        f"# {REGION_NAME} Field Lantern chain — LLM seam run\n\n"
         "Same chain as the supply-chain / demands / security runs, new run: "
         "demands, refusal, strike, replacement, displaced resentment, "
         "insurgent subgroup, then ONE gateway decision day (day 11) for "
@@ -148,8 +153,8 @@ def write_all_entities(world, police, army):
     for link in world.links:
         rel_lines.append(f"- {link.source_id} --ships_to--> {link.dest_id} ({link.item})")
     rel_lines += [f"- {ACTOR_ID} --directs--> node_assembly",
-                  f"- {police.entity_id} --protects--> Ironbridge",
-                  f"- {army.entity_id} --deployed_to--> Valdris"]
+                  f"- {police.entity_id} --protects--> the iron town",
+                  f"- {army.entity_id} --deployed_to--> the first entry"]
     (VAULT / "Relationships.md").write_text("\n".join(rel_lines) + "\n")
 
 
@@ -161,7 +166,7 @@ def rewrite_changed(world, changed, extra_groups, radicals, force_changed,
             nd = world.nodes[eid]
             lines = [f"# {nd.name}", "", f"- Entity: `{nd.entity_id}`",
                      f"- Kind: `{nd.kind}`", f"- Operated by: [[{nd.company_id}]]",
-                     "- Location: Ironbridge, Valdris", "", "## Inventory"]
+                     f"- Location: {TOWN_IRON}, {COUNTRY_NAME}", "", "## Inventory"]
             for item, qty in sorted(nd.inventory.snapshot().items()):
                 lines.append(f"- {item}: {fmt(qty)}")
             (VAULT / "Entities" / f"{eid}.md").write_text("\n".join(lines) + "\n")
@@ -210,10 +215,10 @@ def run() -> None:
 
     engine = EmergentGroupEngine()
     parent = PopulationGroup(
-        entity_id="pop_assembly_labourers", name="Assembly Labourers",
-        size=48.0, grievance=0.35, cohesion=0.60, location="Ironbridge",
+        entity_id="pop_assembly_workforce", name="assembly workforce",
+        size=48.0, grievance=0.35, cohesion=0.60, location=TOWN_IRON,
         employer_node_id="node_assembly",
-        affiliations=["employed_by:node_assembly", "resides_in:Ironbridge"])
+        affiliations=["employed_by:node_assembly", f"resides_in:{TOWN_IRON}"])
     consecutive = 0
     last_tags = set()
     conflict: ConflictState | None = None
@@ -383,7 +388,7 @@ def run() -> None:
                                           f"{replacement.needed:.0f}, vacant {replacement.vacant:.0f}, "
                                           f"cost ${replacement.total_cost:,.0f}"))
                 for g in world.workforce:
-                    if g.entity_id == "pop_assembly_labourers":
+                    if g.entity_id == "pop_assembly_workforce":
                         g.workers = 0.0
                 world.workforce.append(WorkforceGroup(
                     "pop_assembly_replacements", "Assembly Replacement Labourers",
@@ -470,7 +475,7 @@ def run() -> None:
                                 "radical_kind": act_today.kind,
                                 "sympathy": act_today.support, "decided_day": day}
             next_response_text = (f"Response decided for tomorrow: {level.upper()} by "
-                                  f"{'Valdris Army Detachment' if force_kind == 'military' else 'Ironbridge Police'}")
+                                  f"{f"{COUNTRY_NAME} Army Detachment" if force_kind == 'military' else f"{TOWN_IRON} Police"}")
             security_log.append((day, next_response_text))
 
         # 7. THE SEAM DECISION (day 11, one actor, one decision type).
@@ -520,7 +525,7 @@ def run() -> None:
                 rehired = min(float(seam_applied["rehire_count"]), displaced.size)
                 displaced.size = round(displaced.size - rehired, 2)
                 for g in world.workforce:
-                    if g.entity_id == "pop_assembly_labourers":
+                    if g.entity_id == "pop_assembly_workforce":
                         g.workers = round(g.workers + rehired, 2)
                 displaced.grievance = max(0.0, displaced.grievance - 0.15)
                 displaced.resentment = max(0.0, displaced.resentment - 0.05)
@@ -580,7 +585,7 @@ def run() -> None:
                                     force_changed, police, army)
         rewritten_total += rewritten
         inv = record.node_inventory
-        lines = [f"# Day {day:04d} — LLM seam (Meridian Field Lantern)", ""]
+        lines = [f"# Day {day:04d} — LLM seam (the region Field Lantern)", ""]
         if record.notes:
             lines += [f"**Event:** {'; '.join(record.notes)}", ""]
         lines += ["## LLM seam", ""]
@@ -652,7 +657,7 @@ def run() -> None:
     final = world.day_records[-1]
     final_inv = final.node_inventory
     lines = ["# LLM seam run summary (20 days)", "",
-             "Product: Meridian Field Lantern. Spring Maker halted days 5-6. "
+             f"Product: {REGION_NAME} Field Lantern. Spring Maker halted days 5-6. "
              "Assembly quota 55 lanterns/day at baseline.",
              "", "## The seam (vespera/agents/llm_seam.py)", "",
              f"- ONE actor: {ACTOR_NAME} ({ACTOR_ID}). One decision type: director_decision.",

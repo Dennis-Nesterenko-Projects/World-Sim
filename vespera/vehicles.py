@@ -415,7 +415,7 @@ class VehiclesWorld:
                     return float(link.distance_km)
         # REGISTRY (phase 2): a registry route beats the generated
         # fallback, so the vehicle road and the leg freight agree
-        # on the same km for registry towns. Valdris pairs never
+        # on the same km for registry towns. the first entry pairs never
         # reach here (ROUTE_DISTANCE hits first).
         try:
             from vespera.country_registry import get_registry

@@ -129,6 +129,10 @@ family names (names are generated from surnames/companies
 """
 
 from __future__ import annotations
+from vespera.neutral_gen import (
+    PRIMARY_COUNTRY_ID,
+    TOWN_IRON,
+)
 
 import random
 from dataclasses import dataclass, field
@@ -232,10 +236,10 @@ class Family:
 
 
 def _surname(full_name: str) -> str:
-    # Names are like "Marcus Thorne, Industrial Bloc Leader"
+    # Names are like "the industrial faction leader, the industrial faction Leader"
     # (surname is in the personal part before the comma),
-    # "Chancellor Elena Voss", or "Mayor Tomas Keller of
-    # Ironbridge".  Taking the last token of the whole string
+    # "the Chancellor", or "Mayor the iron town mayor of
+    # the iron town".  Taking the last token of the whole string
     # would give "Leader" for every faction leader and
     # "Director" for every director — collapsing distinct
     # families into one name, which also breaks trade
@@ -257,7 +261,7 @@ def _town_name(town_id: str) -> str:
     for t in TOWNS:
         if town_id == f"town_{t.lower()}":
             return t
-    return "Ironbridge"
+    return TOWN_IRON
 
 
 class FamiliesWorld:
@@ -332,7 +336,7 @@ class FamiliesWorld:
             persons[h.entity_id] = {
                 "person_id": h.entity_id, "name": h.name,
                 "office": h.office, "gov_id": gid,
-                "town": gov.towns[0] if gov.towns else "Ironbridge",
+                "town": gov.towns[0] if gov.towns else TOWN_IRON,
                 "influence": h.influence, "tier": tier, "faction": ""}
         # Unified named characters.
         for pid, name, parent, influence, _approval in CHARACTERS:
@@ -343,7 +347,7 @@ class FamiliesWorld:
             elif parent in place_town:
                 town = place_town[parent]
             else:
-                town = "Ironbridge"  # country/faction-level: capital
+                town = TOWN_IRON  # country/faction-level: capital
             tier = "high"
             persons[pid] = {
                 "person_id": pid, "name": name, "office": "",
@@ -891,20 +895,20 @@ class FamiliesWorld:
             return
         # REGISTRY (phase 2): a family trades listings from its OWN
         # country only. The old fallback (any listing when no
-        # same-town listing existed) would let an Aldenmark family
-        # buy Valdris shares — cross-border principal with no
-        # trade mechanism. Valdris-only: same-country is every
+        # same-town listing existed) would let an the second entry family
+        # buy the first entry shares — cross-border principal with no
+        # trade mechanism. first-entry-only: same-country is every
         # listing, so the fallback is unchanged.
         from vespera.country_registry import get_registry
         _reg = get_registry(self.base.cw)
-        _fc = _reg.country_of_town(fam.town) or "valdris"
+        _fc = _reg.country_of_town(fam.town) or PRIMARY_COUNTRY_ID
         town_listings = [l for l in listings if l.town == fam.town]
         same_country = [l for l in listings
-                        if (_reg.country_of_town(l.town) or "valdris") == _fc]
+                        if (_reg.country_of_town(l.town) or PRIMARY_COUNTRY_ID) == _fc]
         candidates = town_listings or same_country
         if not candidates:
             # No listing in this family's country yet (a young
-            # Aldenmark market): no trade, not a cross-border one.
+            # the second entry market): no trade, not a cross-border one.
             return
         # Prefer a listing with treasury shares to sell, then
         # rotate by family and day so all families do not pile

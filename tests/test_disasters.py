@@ -7,6 +7,10 @@ Rings are primed directly where a 30-day history is needed
 (white-box priming, documented per test) instead of stepping
 30 slow full-grid days.
 """
+from vespera.neutral_gen import (
+    SECOND_COUNTRY_NAME,
+    TOWN_IRON,
+)
 
 import math
 from types import SimpleNamespace
@@ -535,10 +539,10 @@ def test_history_skeleton_kinds_supplied():
     import vespera.history_gen as hg
     from vespera.history_gen import WorldPrimitives
     prim = WorldPrimitives(
-        towns={"Ironbridge": 12000.0},
-        town_resources={"Ironbridge": {}},
-        factions=(), faction_influences={}, countries=("Aldenmark",),
-        town_country={"Ironbridge": "Aldenmark"})
+        towns={TOWN_IRON: 12000.0},
+        town_resources={TOWN_IRON: {}},
+        factions=(), faction_influences={}, countries=(SECOND_COUNTRY_NAME,),
+        town_country={TOWN_IRON: SECOND_COUNTRY_NAME})
     builder = hg._Builder(prim, 20261024, 100)
     kinds = ["flood", "quake", "fire", "tsunami", "hurricane",
              "tornado", "volcano", "wildfire"]
@@ -548,7 +552,7 @@ def test_history_skeleton_kinds_supplied():
         choice=lambda xs: queue.pop(0) if queue else xs[0],
         randint=lambda a, b: a)
     for i, _kind in enumerate(kinds):
-        builder._disaster(-100 - i, "Ironbridge")
+        builder._disaster(-100 - i, TOWN_IRON)
     # Builder events are dicts (skeleton objects form at finalise).
     got = [ev["effects"]["disaster_kind"] for ev in builder.events
            if ev["kind"] == "H-DISASTER"]

@@ -54,8 +54,8 @@ identity series (1) + run summary (1) + progress log (1)
 
 Run configuration (exactly, for every length):
   seed 20261024, expansion mode population_growth,
-  capital Ironbridge, single country Valdris only.
-  ONE labelled run-scenario event only: day-22 Ironbridge
+  capital the iron town, single country the first entry only.
+  ONE labelled run-scenario event only: day-22 the iron town
   coal seam thinning 300 -> 100, as in previous runs.
   No god-mode interventions, no scripted outcome for a
   specific entity or day, no real LLM call, no voting,
@@ -111,6 +111,10 @@ series, not pass/fail):
 """
 
 from __future__ import annotations
+from vespera.neutral_gen import (
+    CAPITAL_TOWN,
+    TOWN_IRON,
+)
 
 import argparse
 import csv
@@ -1246,7 +1250,7 @@ def run_long_run(days, output_dir, progress_path=None, seed=SEED,
     checkpoint_every is 30).  If `resume_from` is given
     (a checkpoint directory or file), the latest / named
     checkpoint is loaded, its config is verified against
-    `seed` / population_growth / Ironbridge, period CSVs
+    `seed` / population_growth / the iron town, period CSVs
     are rewritten from checkpoint state (so months are
     never duplicated), and stepping continues from
     checkpoint day + 1 to `days`.  Config mismatch, a
@@ -1295,7 +1299,7 @@ def run_long_run(days, output_dir, progress_path=None, seed=SEED,
                 "refusing to resume without a seed/mode/capital check")
         from vespera.checkpoint import verify_config as _verify_config
         _verify_config(meta, seed=seed, expansion_mode="population_growth",
-                       capital_town="Ironbridge")
+                       capital_town=TOWN_IRON)
         ckpt_day = int(meta.get("day", -1))
         if ckpt_day >= int(days):
             raise ValueError(
@@ -1359,7 +1363,7 @@ def run_long_run(days, output_dir, progress_path=None, seed=SEED,
 
         # BailPrisonWorld takes seed only: its MigrationSettlementWorld
         # base defaults to expansion_mode="population_growth" and
-        # capital_town="Ironbridge", which is exactly the harness's
+        # capital_town=CAPITAL_TOWN, which is exactly the harness's
         # fixed config (and exactly what checkpoint metadata
         # verifies on resume).  Passing those kwargs here would
         # raise TypeError; the config is not changed, only the
@@ -1383,7 +1387,7 @@ def run_long_run(days, output_dir, progress_path=None, seed=SEED,
 
         _append_progress(progress_path,
                          f"RUN START days={days} seed={seed} mode=population_growth "
-                         f"capital=Ironbridge Valdris-only day-22-coal-only")
+                         f"capital=the iron town first-entry-only day-22-coal-only")
         acc = MonthlyAccumulator()
         monthly_rows = []
         year_snaps = []
@@ -1405,11 +1409,11 @@ def run_long_run(days, output_dir, progress_path=None, seed=SEED,
         day = world.day + 1
         if day == 22:
             try:
-                world.cw.towns["Ironbridge"].resources["coal"] = 100
+                world.cw.towns[TOWN_IRON].resources["coal"] = 100
             except Exception as exc:
                 world.events.append(f"Day {day}: labelled coal event skipped: {exc}")
             world.events.append("Day 22: SCRIPTED RUN SCENARIO (labelled): "
-                                "Ironbridge coal potential 300 -> 100/day. No closure scripted.")
+                                "the iron town coal potential 300 -> 100/day. No closure scripted.")
         t0 = time.perf_counter()
         world.step()
         dt = time.perf_counter() - t0
@@ -1479,7 +1483,7 @@ def run_long_run(days, output_dir, progress_path=None, seed=SEED,
                                 elapsed_prior=elapsed_prior + (time.perf_counter() - t_start))
             info = save_checkpoint(checkpoint_dir, world, hs, seed=seed,
                                    expansion_mode="population_growth",
-                                   capital_town="Ironbridge")
+                                   capital_town=TOWN_IRON)
             checkpoint_files.append(info["path"])
             _append_progress(progress_path,
                              f"CHECKPOINT day {world.day}: {info['path']} "
@@ -1517,9 +1521,9 @@ def run_long_run(days, output_dir, progress_path=None, seed=SEED,
                            "total_s": sum(vals)})
     summary_lines = [
         "# Run Summary -- Long-run harness (period export only)\n\n",
-        f"- Run: {days} days, seed {seed}, mode population_growth, capital Ironbridge, "
-        "single country Valdris only.\n",
-        "- One labelled run-scenario event only: day-22 Ironbridge coal seam thinning 300 -> 100.\n",
+        f"- Run: {days} days, seed {seed}, mode population_growth, capital the iron town, "
+        "single country the first entry only.\n",
+        "- One labelled run-scenario event only: day-22 the iron town coal seam thinning 300 -> 100.\n",
         f"- Step wall time (world.step only): {step_wall:.1f} s; total harness wall: {total_wall:.1f} s.\n",
         f"- Monthly rows: {len(monthly_rows)}; year files: {len(year_snaps)}; "
         f"identity rows: {len(identity_rows)}; threshold log entries: {len(threshold_log)}.\n",

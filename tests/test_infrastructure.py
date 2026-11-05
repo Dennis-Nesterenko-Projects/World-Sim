@@ -48,7 +48,7 @@ def test_transit_unmet_and_labour_access():
     w = InfrastructureWorld(seed=20261024)
     w.run(15)
     tot = w.totals()
-    # Ironbridge demand (360/day) exceeds trained capacity (~306),
+    # the iron town demand (360/day) exceeds trained capacity (~306),
     # so some rides are unmet and the labour-access index is < 1.
     assert tot["transit_unmet"] > 0
     assert 0.0 < tot["labour_access_avg"] < 1.0
@@ -64,7 +64,7 @@ def test_postal_flow_and_expiry():
     assert abs(tot["mail_generated"] - tot["mail_delivered"]
                - tot["mail_expired"] - tot["mail_queued"]) < 1.0
     assert tot["mail_avg_delay_days"] >= 1.0
-    # Ironbridge mail demand exceeds capacity, so some mail expires
+    # the iron town mail demand exceeds capacity, so some mail expires
     # after the 7-day limit in a 30-day run.
     assert tot["mail_expired"] > 0
 
@@ -74,7 +74,7 @@ def test_port_goods_queue():
     w.run(15)
     tot = w.totals()
     assert tot["port_goods_delivered"] > 0
-    # Ironbridge demand (120/day) exceeds port capacity (80 x eff),
+    # the iron town demand (120/day) exceeds port capacity (80 x eff),
     # so a port queue exists.
     assert tot["port_goods_queued"] > 0
 

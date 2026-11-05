@@ -13,7 +13,7 @@ but it does NOT rewrite backbone ledgers.
 
 WHAT WAS MISSING, AND WHAT THIS ADDS
 --------------------------------------
-Before this layer, Valdris had retirement (demographics:
+Before this layer, the first entry had retirement (demographics:
 older_working ages into the elderly cohort and stops
 supplying labour) but no pension, and displaced workers
 (unified backbone: workers displaced when an operation
@@ -35,7 +35,7 @@ expansion settlements where the underlying cohort exists):
   replacement rate against it is the honest rate to use.
   Contributions: $0.35 per unit of demographics labour
   supply per day, a layer levy (see accounting boundary).
-* UNEMPLOYMENT — funded at STATE level (Central Province,
+* UNEMPLOYMENT — funded at STATE level (the state,
   the level between town and country).  New claimants
   each day are the INCREASE in the backbone displaced
   population in that town (cw.displaced sizes by
@@ -96,7 +96,7 @@ documented simplification, not an omission to fill
 silently later.
 
 No real LLM call, no voting, no god-mode interventions
-in this run, no rollback, no second country (Valdris
+in this run, no rollback, no second country (the first entry
 only).  Pensioners, claimants, and recipients are
 aggregate counts by town only; no named individual
 claimant is modelled.  Determinism: hashlib.md5, never

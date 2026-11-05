@@ -1,4 +1,11 @@
 """Tests for vespera/religion.py — religion/culture institutions."""
+from vespera.neutral_gen import (
+    TOWN_GRAIN,
+    TOWN_IRON,
+    TOWN_TIMBER,
+    COUNTY_GRAIN_NAME,
+    COUNTY_IRON_NAME,
+)
 
 from vespera.religion import Org, ReligionWorld
 
@@ -12,7 +19,7 @@ def _world(days=10):
 def test_formation_and_budget_identity():
     world = _world(10)
     # One religious + one cultural organisation per original town.
-    for town in ("Ironbridge", "Lakeside", "Harrowfield"):
+    for town in (TOWN_IRON, TOWN_GRAIN, TOWN_TIMBER):
         for kind in ("religious", "cultural"):
             assert any(o.town == town and o.kind == kind
                        for o in world.orgs.values())
@@ -25,7 +32,7 @@ def test_emergence_from_conditions():
     world = ReligionWorld(seed=20261024)
     # Formation demand is population + grievance + unplaced need,
     # and clears the threshold in every original town.
-    for town in ("Ironbridge", "Lakeside", "Harrowfield"):
+    for town in (TOWN_IRON, TOWN_GRAIN, TOWN_TIMBER):
         assert world._formation_demand(town) >= 20.0
     world.run(3)
     assert all(o.status == "operating" for o in world.operating())
@@ -33,7 +40,7 @@ def test_emergence_from_conditions():
 
 def test_growth_split_exact_accounting():
     world = ReligionWorld(seed=20261024)
-    org = Org(org_id="org_test", town="Ironbridge", kind="religious",
+    org = Org(org_id="org_test", town=TOWN_IRON, kind="religious",
               capacity=400.0, status="operating", members=390.0,
               leaders_trained=4.0, leaders_target=4.0,
               cash=1000.0, seed=1000.0)
@@ -59,10 +66,10 @@ def test_growth_split_exact_accounting():
 
 def test_merge_and_dissolution():
     world = ReligionWorld(seed=20261024)
-    a = Org(org_id="org_a", town="Lakeside", kind="cultural",
+    a = Org(org_id="org_a", town=TOWN_GRAIN, kind="cultural",
             capacity=400.0, status="operating", members=40.0,
             leaders_trained=2.0, cash=300.0, seed=300.0)
-    b = Org(org_id="org_b", town="Lakeside", kind="cultural",
+    b = Org(org_id="org_b", town=TOWN_GRAIN, kind="cultural",
             capacity=400.0, status="operating", members=30.0,
             leaders_trained=1.0, cash=200.0, seed=200.0)
     world.orgs[a.org_id] = a
@@ -72,12 +79,12 @@ def test_merge_and_dissolution():
     assert b.status == "merged"
     assert a.cash_identity_ok()
     # Different kind or town must not merge.
-    c = Org(org_id="org_c", town="Lakeside", kind="religious",
+    c = Org(org_id="org_c", town=TOWN_GRAIN, kind="religious",
             capacity=400.0, status="operating", members=10.0, cash=50.0)
     world.orgs[c.org_id] = c
     assert world.merge_orgs("org_a", "org_c") is False
     # Distress: 10th consecutive negative-cash day closes it.
-    d = Org(org_id="org_d", town="Lakeside", kind="religious",
+    d = Org(org_id="org_d", town=TOWN_GRAIN, kind="religious",
             capacity=20.0, status="operating", members=0.0,
             leaders_trained=0.0, leaders_target=1.0,
             cash=-10.0, seed=0.0, distress_days=9)
@@ -91,7 +98,7 @@ def test_merge_and_dissolution():
 def test_event_effects_on_indices():
     world = _world(15)
     assert world.totals()["events_total"] > 0
-    for town in ("Ironbridge", "Lakeside", "Harrowfield"):
+    for town in (TOWN_IRON, TOWN_GRAIN, TOWN_TIMBER):
         # Cohesion rises above its 0.50 base once members exist.
         assert world.cohesion_by_town[town] > 0.50
         # Layer grievance never exceeds the backbone read.
@@ -102,12 +109,12 @@ def test_event_effects_on_indices():
 
 def test_leader_shortage_lowers_growth():
     world = ReligionWorld(seed=20261024)
-    full = Org(org_id="org_full", town="Ironbridge", kind="religious",
+    full = Org(org_id="org_full", town=TOWN_IRON, kind="religious",
                capacity=1000.0, status="operating", members=0.0,
                leaders_trained=10.0, leaders_target=10.0,
                leaders_quality_total=10.0, leaders_graduates=10,
                cash=2000.0, seed=2000.0)
-    empty = Org(org_id="org_empty", town="Ironbridge", kind="religious",
+    empty = Org(org_id="org_empty", town=TOWN_IRON, kind="religious",
                 capacity=1000.0, status="operating", members=0.0,
                 leaders_trained=0.0, leaders_target=10.0,
                 cash=2000.0, seed=2000.0)
@@ -123,29 +130,29 @@ def test_leader_shortage_lowers_growth():
 
 def test_settlement_formation_honest_zero():
     # DEMOGRAPHIC PACKAGE UPDATE (ranks 3-5, 2026-10-25):
-    # Southport no longer forms. Rank 4 education drives
+    # the grain county no longer forms. Rank 4 education drives
     # unplaced children to ~0, and formation demand is
     # pop*0.01 + grievance*pop*0.01 + unplaced*0.05, so
-    # Southport demand falls 24.71 -> 16.44, below the
-    # unchanged threshold 20. Northfield's demand is 13.22,
+    # the grain county demand falls 24.71 -> 16.44, below the
+    # unchanged threshold 20. the iron county's demand is 13.22,
     # also below 20, so it forms neither. The threshold was
     # not tuned away; the demand itself moved.
     world = _world(75)
-    assert not any(o.town == "Southport County New Town 1"
+    assert not any(o.town == f"{COUNTY_GRAIN_NAME} New Town 1"
                    and o.status == "operating" for o in world.orgs.values())
-    assert not any(o.town == "Northfield County New Town 2"
+    assert not any(o.town == f"{COUNTY_IRON_NAME} New Town 2"
                    for o in world.orgs.values())
     # GRIEVANCE-TRUTH AUDIT UPDATE (D8 step 4, Class R,
     # 2026-10-26): settlement grievance is NO LONGER the
-    # documented 0.50 fallback. Northfield County New Town 2
+    # documented 0.50 fallback. the iron county New Town 2
     # never forms, so it is in no hook dict, and the fallback
     # is now 0.0 WITH a flag -- the 0.50 fallback was deleted
     # precisely because it sat on decision thresholds and
     # manufactured pressure in unmeasured layers.
     assert world.grievance_backbone_by_town[
-        "Northfield County New Town 2"] == 0.0
+        f"{COUNTY_IRON_NAME} New Town 2"] == 0.0
     assert world.grievance_fallback_used is True
-    assert "Northfield County New Town 2" in \
+    assert f"{COUNTY_IRON_NAME} New Town 2" in \
         world.grievance_fallback_towns
 
 

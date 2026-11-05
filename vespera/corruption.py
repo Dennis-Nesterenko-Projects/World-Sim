@@ -80,8 +80,8 @@ THE MECHANISM, IN FOUR PARTS
        rises.  Corrupt privatisation is reported
        separately from policy privatisation: a utility
        whose privatised day matches a corruption record
-       is corruption-driven; the day-53 Lakeside and
-       day-57 Harrowfield privatisation in the companies
+       is corruption-driven; the day-53 the grain town and
+       day-57 the timber town privatisation in the companies
        run are policy-driven and are not re-labelled.
    (c) tax_waiver — the payer's corporate tax for the
        next backbone day is waived through a minimal

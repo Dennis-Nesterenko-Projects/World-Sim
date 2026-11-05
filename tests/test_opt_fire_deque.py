@@ -10,6 +10,11 @@ is inconsistent. The 75-day BailPrisonWorld P0 gate (exact diff
 against the bail baseline) is checked by the build's gate script,
 not here; these tests pin the deque semantics directly.
 """
+from vespera.neutral_gen import (
+    TOWN_GRAIN,
+    TOWN_IRON,
+    TOWN_TIMBER,
+)
 
 import sys
 from pathlib import Path
@@ -32,7 +37,7 @@ def _window(records, day):
 
 def test_fire_window_matches_full_scan_including_boundaries():
     w = MissingGapsWorld(seed=20261024)
-    town = "Ironbridge"
+    town = TOWN_IRON
     records = []
     # Fires on scattered days, several on one day, then a long gap
     # so the window empties by pruning alone.
@@ -64,7 +69,7 @@ def test_fire_window_matches_full_scan_including_boundaries():
 
 def test_fire_window_fallback_rebuilds():
     w = MissingGapsWorld(seed=20261024)
-    town = "Lakeside"
+    town = TOWN_GRAIN
     records = [_rec(10, 100.0), _rec(12, 200.0), _rec(20, 50.0)]
     assert w._fire_window_for(town, records, 25) == _window(records, 25)
     # Corrupt the deque state three ways; each must rebuild, not drift.
@@ -82,11 +87,11 @@ def test_fire_window_fallback_rebuilds():
 
 def test_fire_window_empty_and_single_record():
     w = MissingGapsWorld(seed=20261024)
-    assert w._fire_window_for("Harrowfield", [], 10) == (0, 0.0)
+    assert w._fire_window_for(TOWN_TIMBER, [], 10) == (0, 0.0)
     records = [_rec(10, 123.5)]
-    assert w._fire_window_for("Harrowfield", records, 10) == (1, 123.5)
+    assert w._fire_window_for(TOWN_TIMBER, records, 10) == (1, 123.5)
     # Window slides past the single record: day 40 window is day > 10.
-    assert w._fire_window_for("Harrowfield", records, 40) == (0, 0.0)
+    assert w._fire_window_for(TOWN_TIMBER, records, 40) == (0, 0.0)
 
 
 def test_fire_pricing_in_run_matches_full_scan_recomputation():

@@ -100,7 +100,7 @@ from typing import Dict, List, Optional, Tuple
 
 from vespera.market import MarketWorld, REF_PRICE, TOWNS_BACKBONE
 from vespera.transport import ROUTE_DISTANCE
-from vespera.country_registry import get_registry
+from vespera.country_registry import get_registry, FIRST_ENTRY
 
 # ---------------------------------------------------------------- constants
 # Design s7 open decisions, adopted as proposed unless noted above.
@@ -335,7 +335,7 @@ class StaffRegister:
         if cw is not None:
             # Entry counts per country, all backing kinds
             # (informational: backed claims never touch the
-            # identity above, so an Aldenmark staff presence
+            # identity above, so an the second entry staff presence
             # with no ledger moves still shows here).
             _cnt: dict = {}
             for (_h, _t), _e in self.entries.items():
@@ -499,7 +499,7 @@ class TransportLegWorld:
 
     def _route_km(self, a: str, b: str) -> Optional[float]:
         """Route km for a leg: the country registry's route table
-        first (covers Aldenmark pairs), then the legacy Valdris
+        first (covers the second entry pairs), then the legacy the first entry
         ROUTE_DISTANCE view. Cross-country pairs have no route
         (None) — the border core must supply crossings, this layer
         must not invent a km for them."""
@@ -553,7 +553,7 @@ class TransportLegWorld:
             try:
                 from vespera.governments import STATE_ID, TOWN_COUNTY
                 govs = govw.governments
-                govs["country_valdris"].add_revenue(
+                govs[FIRST_ENTRY.government_id].add_revenue(
                     amount * rates["country"])
                 govs[STATE_ID].add_revenue(amount * rates["state"])
                 govs[TOWN_COUNTY[town]].add_revenue(
@@ -1382,7 +1382,7 @@ class TransportLegWorld:
                     # never from a distributor).  Without this the
                     # distributor stock identity (bought - sold -
                     # spoiled = stock) breaks by exactly the shipped
-                    # quantity -- proved by Aldenmark City metal
+                    # quantity -- proved by the second entry City metal
                     # D57: 5.0 + 3.2029 staged = 8.202884 off.
                     d.sold_total += qty
                     d.handled_total += qty

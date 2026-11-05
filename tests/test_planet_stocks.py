@@ -3,6 +3,9 @@
 PlanetStocks generation is ~2s, so a session fixture builds one
 base object and each test works on a cheap copy() (~0.03s).
 """
+from vespera.neutral_gen import (
+    TOWN_IRON,
+)
 
 import math
 import pickle
@@ -527,14 +530,14 @@ def test_environment_grid_town_reads_ec1():
     cell = _land_cell(ps)
     env = EnvironmentWorld()
     env.planet_stocks = ps
-    ps.town_cells["Ironbridge"] = cell
+    ps.town_cells[TOWN_IRON] = cell
     env.step()
     env.step()
-    te = env.env["Ironbridge"]
+    te = env.env[TOWN_IRON]
     assert te.temperature == pytest.approx(ps.temperature_of(cell, env.day))
     assert te.rainfall == pytest.approx(ps.rainfall_of(cell))
     assert te.utility_multiplier == pytest.approx(
-        ps.utility_multiplier(cell, env._place_population("Ironbridge")))
+        ps.utility_multiplier(cell, env._place_population(TOWN_IRON)))
     assert te.construction_multiplier == pytest.approx(
         ps.construction_multiplier(cell))
     assert te.pollution == pytest.approx(ps.plume[cell])

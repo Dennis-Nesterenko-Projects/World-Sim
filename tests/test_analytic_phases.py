@@ -5,6 +5,11 @@ stepping exists anywhere in this build: daily figures integrate
 analytically over the phases, with no step-order change and no
 new stepping loop.
 """
+from vespera.neutral_gen import (
+    TOWN_GRAIN,
+    TOWN_IRON,
+    TOWN_TIMBER,
+)
 
 import math
 import pickle
@@ -37,19 +42,19 @@ from vespera.planet_stocks import (
 
 def _make_world():
     towns = [
-        Town("Ironbridge", 12000,
+        Town(TOWN_IRON, 12000,
              {"iron_ore": 400, "coal": 300, "timber": 50, "grain": 30,
               "herbs": 0, "fibre": 20}, energy_supply=600, water_supply=400),
-        Town("Lakeside", 9000,
+        Town(TOWN_GRAIN, 9000,
              {"iron_ore": 20, "coal": 20, "timber": 100, "grain": 400,
               "herbs": 20, "fibre": 80}, energy_supply=500, water_supply=600),
-        Town("Harrowfield", 6000,
+        Town(TOWN_TIMBER, 6000,
              {"iron_ore": 50, "coal": 50, "timber": 300, "grain": 200,
               "herbs": 100, "fibre": 50}, energy_supply=400, water_supply=400),
     ]
-    distances = {("Ironbridge", "Lakeside"): 2.0,
-                 ("Ironbridge", "Harrowfield"): 3.0,
-                 ("Lakeside", "Harrowfield"): 2.0}
+    distances = {(TOWN_IRON, TOWN_GRAIN): 2.0,
+                 (TOWN_IRON, TOWN_TIMBER): 3.0,
+                 (TOWN_GRAIN, TOWN_TIMBER): 2.0}
     return ConstructionWorld(towns, seed=20261024, distances=distances,
                              import_enabled=False)
 
@@ -112,7 +117,7 @@ def test_offsets_sum_zero_and_mean_preserved():
 
 def test_solar_night_zero_and_phase_sum_exact():
     w = _make_world()
-    solar = _gen("Ironbridge", "solar")
+    solar = _gen(TOWN_IRON, "solar")
     for day in range(1, 11):
         w.day = day
         phases = w.solar_phase_factors()
@@ -133,7 +138,7 @@ def test_solar_floor_gone():
     # daylight-factored factor falls below the old 0.30 floor.
     # The floor is gone for solar ONLY (tribunal R1).
     w = _make_world()
-    solar = _gen("Ironbridge", "solar")
+    solar = _gen(TOWN_IRON, "solar")
     w.day = 5
     base = min(0.80, 0.55 + 0.25 * math.sin(5 * 0.9))
     assert base < 0.40
@@ -145,13 +150,13 @@ def test_other_generator_types_unmoved():
     w = _make_world()
     for day in (1, 5, 9):
         w.day = day
-        wind = _gen("Ironbridge", "wind")
+        wind = _gen(TOWN_IRON, "wind")
         assert w.generator_cf(wind) == max(
             0.20, min(0.80, 0.50 + 0.30 * math.cos(day * 0.6)))
-        coal = _gen("Ironbridge", "coal")
+        coal = _gen(TOWN_IRON, "coal")
         assert w.generator_cf(coal) == 1.0
-        hydro = _gen("Ironbridge", "hydro")
-        base = min(0.90, 0.50 + w.towns["Ironbridge"].water_supply / 1000.0)
+        hydro = _gen(TOWN_IRON, "hydro")
+        base = min(0.90, 0.50 + w.towns[TOWN_IRON].water_supply / 1000.0)
         assert w.generator_cf(hydro) == max(
             0.50, min(0.95, base + 0.10 * math.sin(day * 0.4)))
 

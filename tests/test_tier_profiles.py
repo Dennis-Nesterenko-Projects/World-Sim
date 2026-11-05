@@ -5,6 +5,9 @@ re-stamped 7 -> 8 by this build, exactly as Steps 5, 6 and
 land ice re-stamped theirs. No other existing assertion
 is changed by this build; the verifier adjudicates the pins.
 """
+from vespera.neutral_gen import (
+    TOWN_IRON,
+)
 
 import json
 
@@ -194,8 +197,8 @@ def test_fallback_order_and_d20_harness_not_ready():
     assert harness["capital"] is None
     assert not any("S6-X1" in blocker for blocker in harness["blockers"])
     assert any("probe" in blocker for blocker in harness["blockers"])
-    # Valdris scaffolding towns are not the D20 target: they must
+    # the first entry scaffolding towns are not the D20 target: they must
     # not appear as the harness town set or capital.
-    assert harness["town_set"] != "Ironbridge"
-    assert "Ironbridge" not in str(harness["town_set"])
-    assert "Ironbridge" not in str(harness["capital"])
+    assert harness["town_set"] != TOWN_IRON
+    assert TOWN_IRON not in str(harness["town_set"])
+    assert TOWN_IRON not in str(harness["capital"])

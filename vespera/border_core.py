@@ -9,10 +9,10 @@ confiscation), (c) the cross-border scan on today's post-domestic
 market state, (d) staging, (e) tariff movement + FX update, (f)
 customs sweep, (g) queue publication for tomorrow's vehicle dispatch.
 
-Valdris-only inertness: with fewer than two registered countries
+first-entry-only inertness: with fewer than two registered countries
 there are no country pairs, so the scan, formation, tariff movement,
 FX update, and sweep are all no-ops and the border step publishes
-empty queues only. A Valdris-only run must diff zero against the
+empty queues only. A first-entry-only run must diff zero against the
 registry baseline.
 
 No LLM call, no voting, no hardcoded country roster (country pairs
@@ -22,6 +22,14 @@ iteration is insertion-ordered, never set-iterated.
 """
 
 from __future__ import annotations
+from vespera.neutral_gen import (
+    PRIMARY_COUNTRY_ID,
+    SECOND_BORDER_TOWN,
+    SECOND_COUNTRY_ID,
+    TOWN_GRAIN,
+    TOWN_IRON,
+    TOWN_TIMBER,
+)
 
 import hashlib
 import math
@@ -72,10 +80,10 @@ CB_SEED = DISTRIBUTOR_SEED      # $500, mirrors the domestic seed
 # future country's towns never collide with these. Any border town
 # not in this table uses SITE_KM_DEFAULT (the shortest stage-1 leg).
 SITE_KM = {
-    ("valdris", "Harrowfield"): 60.0,
-    ("valdris", "Lakeside"): 80.0,
-    ("valdris", "Ironbridge"): 140.0,
-    ("aldenmark", "Eastmarch"): 20.0,
+    (PRIMARY_COUNTRY_ID, TOWN_TIMBER): 60.0,
+    (PRIMARY_COUNTRY_ID, TOWN_GRAIN): 80.0,
+    (PRIMARY_COUNTRY_ID, TOWN_IRON): 140.0,
+    (SECOND_COUNTRY_ID, SECOND_BORDER_TOWN): 20.0,
 }
 SITE_KM_DEFAULT = 60.0
 
@@ -116,7 +124,7 @@ class BorderShipment:
     price_foreign: float = 0.0  # exporter clearing, exporter currency
     price_import: float = 0.0   # importer clearing, importer currency
     fx_rate: float = 1.0        # operative rate at scan (marks/dollar
-    # for the valdris<->aldenmark pair; see _convert)
+    # for the first entry<->the second entry pair; see _convert)
     tariff_rate: float = 0.0
     freight_est: float = 0.0
     delay_est: float = 0.0
@@ -297,7 +305,7 @@ class BorderCoreWorld:
 
     def _capital_town(self, country_id: str) -> Optional[str]:
         """First-listed town of the entry (the capital convention:
-        Valdris lists Ironbridge first; Aldenmark lists Aldenmark
+        the first entry lists the iron town first; the second entry lists the second entry
         City first). Used only by the stage-1 border-town rule."""
         entry = self._registry().entries.get(country_id)
         if entry is None or not entry.towns:
@@ -308,7 +316,7 @@ class BorderCoreWorld:
         """Stage-1 border towns (Decisions D-B15): every town of the
         first-registered country, and every non-capital town of any
         later country. This reproduces the design's stage-1
-        candidate set (Valdris sites x Eastmarch) from registry
+        candidate set (the first entry sites x the second entry's border town) from registry
         order + the towns[0]-is-capital convention, without naming
         any town in the rule itself."""
         entry = self._registry().entries.get(country_id)
@@ -341,7 +349,7 @@ class BorderCoreWorld:
     def _side_town(self, town: str, country: str) -> str:
         """The border town serving `town`: the town itself when it
         is a border town, else the country's first border town
-        (e.g. Aldenmark City is served through Eastmarch)."""
+        (e.g. the second entry City is served through the second entry's border town)."""
         border = self._border_towns(country)
         if town in border:
             return town
@@ -387,9 +395,9 @@ class BorderCoreWorld:
 
         The stored rate R is marks-per-dollar for the canonical
         ordered pair (first country, second country) in registry
-        order — in the stage-1 world, (valdris, aldenmark): R =
-        marks per Valdris dollar. Conversion: valdris -> aldenmark
-        multiplies by R; aldenmark -> valdris divides by R. The
+        order — in the stage-1 world, (the first entry, the second entry): R =
+        marks per the first entry dollar. Conversion: the first entry -> the second entry
+        multiplies by R; the second entry -> the first entry divides by R. The
         stored fx_rate key is always the canonical ordered pair;
         this helper returns the multiplier for the requested
         direction (R or 1/R).
@@ -902,7 +910,7 @@ class BorderCoreWorld:
         # Goods delivery to the importer.
         self._deliver_goods(s, delivered)
         s.status = "delivered"
-        # Trade-flow record for FX (value in Valdris dollars).
+        # Trade-flow record for FX (value in the first entry dollars).
         cids = self._countries()
         if len(cids) >= 2:
             a = cids[0]
@@ -1584,19 +1592,19 @@ class BorderCoreWorld:
         otherwise), weighted by the sector's trailing margin
         delta (falling margins amplify, rising damp), plus a
         treasury-need term when the country treasury is negative.
-        Aldenmark has no factions in GovernmentsWorld, so its
+        the second entry has no factions in GovernmentsWorld, so its
         support is empty and its rates stay 0 (reported, never
         patched)."""
         govw = self._governments()
         sector = TRANSFORMS[good][2]
         factions = []
         if govw is not None:
-            # GovernmentsWorld.factions is the Valdris five; it is
+            # GovernmentsWorld.factions is the first entry five; it is
             # the importing country's faction set only when the
-            # importing country is Valdris. Other countries have
+            # importing country is the first entry. Other countries have
             # no faction set in this layer (D3: emergent, none at
             # start), so their support is empty by construction.
-            if imp_country == "valdris":
+            if imp_country == PRIMARY_COUNTRY_ID:
                 factions = list(govw.factions.values())
         gains = 0.0
         losses = 0.0
@@ -1606,7 +1614,7 @@ class BorderCoreWorld:
                 align = 1.0
             elif not fac["supported_sectors"] and not fac.get(
                     "supports_workforce"):
-                align = -1.0  # Fiscal Conservatives: trade/consumers
+                align = -1.0  # the fiscal faction: trade/consumers
             else:
                 align = 0.0
             contrib = float(fac["influence"]) * align
@@ -1694,7 +1702,7 @@ class BorderCoreWorld:
         """Daily FX update (§6.2, corrected sign): computed end of
         day D, published onto cw, operative day D+1. One rate per
         ordered pair; the stage-1 world has one pair. Flows are
-        trailing-30-day delivered values in Valdris dollars."""
+        trailing-30-day delivered values in the first entry dollars."""
         cids = self._countries()
         if len(cids) < 2:
             return
@@ -1705,7 +1713,7 @@ class BorderCoreWorld:
         for rec in self.settlements:
             if rec["day"] <= window_start:
                 continue
-            # Aldenmark net exports to Valdris, in Valdris dollars:
+            # the second entry net exports to the first entry, in the first entry dollars:
             # ALD->VAL adds, VAL->ALD subtracts.
             if rec["direction"] == (b, a):
                 net += rec["value_dollars"]

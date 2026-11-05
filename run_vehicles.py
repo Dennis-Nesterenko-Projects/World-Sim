@@ -3,7 +3,7 @@
 NEW script and NEW vault only.  It does NOT overwrite any
 existing vault or run_*.py.
 
-ONE scripted run scenario event, labelled: day-22 Ironbridge
+ONE scripted run scenario event, labelled: day-22 the iron town
 coal seam thinning (300 -> 100), as in previous runs.  NO
 vehicle purchase, breakdown, sale, manufacture, or road
 opening is scripted for a specific entity: manufacturers,
@@ -16,10 +16,14 @@ Days:  75, seed 20261024
 
 NO real LLM call, no voting, no god-mode interventions in
 this run, no rollback / branch-restore, no second country
-(Valdris only).
+(the first entry only).
 """
 
 from __future__ import annotations
+from vespera.neutral_gen import (
+    TOWN_IRON,
+    TOWN_TIMBER,
+)
 
 from pathlib import Path
 import math
@@ -48,13 +52,13 @@ def run() -> None:
     for day in range(1, DAYS + 1):
         if day == 22:
             try:
-                cw.towns["Ironbridge"].resources["coal"] = 100
+                cw.towns[TOWN_IRON].resources["coal"] = 100
             except Exception as exc:
                 world.events.append(
                     f"Day {day}: labelled coal event skipped: {exc}")
             world.events.append(
                 "Day 22: SCRIPTED RUN SCENARIO (labelled, not an LLM "
-                "decision): Ironbridge coal potential 300 -> 100/day. "
+                "decision): the iron town coal potential 300 -> 100/day. "
                 "No closure is scripted; closures follow from the "
                 "starvation rule.")
         world.step()
@@ -195,8 +199,8 @@ def run() -> None:
     lines.append(f"- Resales: {world.resales} totalling "
                  f"${world.resale_total:,.2f}; scrapped: {world.scrapped}\n")
     from vespera.vehicles import road_factor, travel_days as _td
-    _road = world._road("Ironbridge", "Harrowfield")
-    lines.append(f"- Road travel-time effect (Ironbridge <-> Harrowfield, "
+    _road = world._road(TOWN_IRON, TOWN_TIMBER)
+    lines.append(f"- Road travel-time effect (the iron town <-> the timber town, "
                  f"van, 180 km): base {math.ceil(180.0 / 60.0)} days at "
                  f"perfect roads, {_td('van', 180.0, _road.condition)} days "
                  f"at condition {_road.condition:.2f} "
@@ -212,9 +216,9 @@ def run() -> None:
         by_kind[v.owner_kind] = by_kind.get(v.owner_kind, 0) + 1
     (VAULT / "Reports" / "Run_Summary.md").write_text(
         "# Run Summary — Vehicle backbone\n\n"
-        f"- Run: {DAYS} days, seed {SEED}, towns Ironbridge 12,000 / "
-        f"Lakeside 9,000 / Harrowfield 6,000, single country Valdris only.\n"
-        "- One labelled run-scenario event only: day-22 Ironbridge coal "
+        f"- Run: {DAYS} days, seed {SEED}, towns the iron town 12,000 / "
+        f"the grain town 9,000 / the timber town 6,000, single country the first entry only.\n"
+        "- One labelled run-scenario event only: day-22 the iron town coal "
         "seam thinning 300 -> 100.\n"
         "- No vehicle purchase, breakdown, sale, manufacture, or road "
         "opening was scripted for a specific entity.\n\n"

@@ -8,9 +8,9 @@ sequencing, after verification).
 
 Run:  python run_migration_settlement.py
 Vault: MigrationSettlement_Vault/
-Days:  75, seed 20261024, mode population_growth, capital Ironbridge.
+Days:  75, seed 20261024, mode population_growth, capital the iron town.
 
-ONE labelled run-scenario event only: day-22 Ironbridge
+ONE labelled run-scenario event only: day-22 the iron town
 coal seam thinning 300 -> 100, as in previous runs.  No
 god-mode interventions are re-applied.  No specific
 person, pupil, or family is scripted for a specific day.
@@ -25,6 +25,9 @@ thresholds/viability, 0 in-run at 75 days).
 """
 
 from __future__ import annotations
+from vespera.neutral_gen import (
+    TOWN_IRON,
+)
 
 from pathlib import Path
 
@@ -48,13 +51,13 @@ def run() -> None:
     for day in range(1, DAYS + 1):
         if day == 22:
             try:
-                world.cw.towns["Ironbridge"].resources["coal"] = 100
+                world.cw.towns[TOWN_IRON].resources["coal"] = 100
             except Exception as exc:
                 world.events.append(
                     f"Day {day}: labelled coal event skipped: {exc}")
             world.events.append(
                 "Day 22: SCRIPTED RUN SCENARIO (labelled, not an LLM "
-                "decision): Ironbridge coal potential 300 -> 100/day. "
+                "decision): the iron town coal potential 300 -> 100/day. "
                 "No closure is scripted; closures follow from the "
                 "treasury-distress / merger rules.")
         world.step()
@@ -172,8 +175,8 @@ def run() -> None:
 
     (VAULT / "Reports" / "Run_Summary.md").write_text(
         "# Run Summary -- Migration + settlement backbone (ranks 1, 2)\n\n"
-        "- Run: 75 days, seed 20261024, mode population_growth, capital Ironbridge, single country Valdris only.\n"
-        "- One labelled run-scenario event only: day-22 Ironbridge coal seam thinning 300 -> 100.  No god-mode interventions were re-applied in this run.\n"
+        "- Run: 75 days, seed 20261024, mode population_growth, capital the iron town, single country the first entry only.\n"
+        "- One labelled run-scenario event only: day-22 the iron town coal seam thinning 300 -> 100.  No god-mode interventions were re-applied in this run.\n"
         "- No specific person, pupil, or family was scripted for a specific day.\n\n"
         "## Backbone end state\n\n"
         f"- Operations: {len(cw.operations)}, construction investment capital ${cw.capital:,.2f}, academia stage {cw.academia_stage} (graduates {cw.graduates_total:.0f}).\n"

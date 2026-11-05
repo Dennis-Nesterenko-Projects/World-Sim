@@ -14,6 +14,11 @@ PL-3 stamp-first deferred to Step 7; Step 2 schema carries
 no tier stamp; pre-tier snapshots must not be cited as
 tier-stamped planet figures.
 """
+from vespera.neutral_gen import (
+    PRIMARY_COUNTRY_ID,
+    TOWN_GRAIN,
+    TOWN_IRON,
+)
 import json
 import pickle
 import re
@@ -80,7 +85,7 @@ def _earth_meta(tmp_path, **kwargs):
 
 def _history_store():
     event = HistoryEvent(event_id="e1", kind="famine", start_year=-50,
-                         end_year=-48, places=("Ironbridge",), actors=(),
+                         end_year=-48, places=(TOWN_IRON,), actors=(),
                          magnitude_band="LOW", effects={}, trace_refs={})
     skeleton = HistorySkeleton(
         seed=20261024, depth_years=100, events=[event],
@@ -101,14 +106,14 @@ def _archive_entries(store):
 # ---------------------------------------------------------------- Q-1 capital
 def test_legacy_sidecar_behaviour_unchanged(tmp_path):
     meta = _earth_meta(tmp_path)
-    assert meta["capital_town"] == "Ironbridge"
+    assert meta["capital_town"] == TOWN_IRON
     assert meta["coal_event"] == "day-22"
     assert meta["world_mode"] is None
     verify_config(meta, seed=20261024, expansion_mode="population_growth",
-                  capital_town="Ironbridge")
+                  capital_town=TOWN_IRON)
     with pytest.raises(CheckpointConfigError):
         verify_config(meta, seed=20261024, expansion_mode="population_growth",
-                      capital_town="Lakeside")
+                      capital_town=TOWN_GRAIN)
 
 
 def test_earth_sidecar_null_capital_and_no_day22(tmp_path):
@@ -120,7 +125,7 @@ def test_earth_sidecar_null_capital_and_no_day22(tmp_path):
                   capital_town=None, world_mode="earth")
     # (b) any capital string on an earth sidecar is refused
     # before any pickle load.
-    bad_capital = dict(meta, capital_town="Ironbridge")
+    bad_capital = dict(meta, capital_town=TOWN_IRON)
     with pytest.raises(CheckpointConfigError):
         verify_config(bad_capital, seed=20261024,
                       expansion_mode="population_growth",
@@ -134,26 +139,26 @@ def test_earth_sidecar_null_capital_and_no_day22(tmp_path):
     # An earth checkpoint with a capital is refused at
     # write time, fail-loud, not at verify time.
     with pytest.raises(CheckpointConfigError):
-        _earth_meta(tmp_path, capital_town="Ironbridge", world_mode="earth")
+        _earth_meta(tmp_path, capital_town=TOWN_IRON, world_mode="earth")
 
 
 def test_generated_sidecar_capital_nullable(tmp_path):
     meta = _earth_meta(tmp_path, capital_town=None, world_mode="generated")
     verify_config(meta, seed=20261024, expansion_mode="population_growth",
-                  capital_town="Ironbridge", world_mode="generated")
-    meta2 = _earth_meta(tmp_path, capital_town="Ironbridge",
+                  capital_town=TOWN_IRON, world_mode="generated")
+    meta2 = _earth_meta(tmp_path, capital_town=TOWN_IRON,
                         world_mode="generated")
     verify_config(meta2, seed=20261024, expansion_mode="population_growth",
-                  capital_town="Ironbridge", world_mode="generated")
+                  capital_town=TOWN_IRON, world_mode="generated")
     with pytest.raises(CheckpointConfigError):
         verify_config(meta2, seed=20261024, expansion_mode="population_growth",
-                      capital_town="Lakeside", world_mode="generated")
+                      capital_town=TOWN_GRAIN, world_mode="generated")
 
 
 # ---------------------------------------------------------------- Q-2 world_mode
 def test_world_mode_unknown_and_case_refused(tmp_path):
     meta = _earth_meta(tmp_path, capital_town=None, world_mode="earth")
-    for bad in ("Earth", "valdris", "EARTH", "aurelia"):
+    for bad in ("Earth", PRIMARY_COUNTRY_ID, "EARTH", "not_a_world"):
         with pytest.raises(CheckpointConfigError):
             verify_config(dict(meta, world_mode=bad), seed=20261024,
                           expansion_mode="population_growth",
@@ -171,7 +176,7 @@ def test_world_mode_mismatch_refused(tmp_path):
     # resuming an earth checkpoint is refused outright.
     with pytest.raises(CheckpointConfigError):
         verify_config(meta, seed=20261024, expansion_mode="population_growth",
-                      capital_town="Ironbridge")
+                      capital_town=TOWN_IRON)
 
 
 def test_sidecar_and_json_carry_same_world_mode(tmp_path):
@@ -280,7 +285,7 @@ def test_json_unknown_world_mode_refused_at_both_boundaries(tmp_path):
         store.save("bad", {"world_mode": "Earth", "grid": None})
     path = store.path_for("bad2")
     path.write_text(json.dumps({"schema_version": 4, "checkpoint_id": "bad2",
-                                "world_mode": "valdris", "grid": None}))
+                                "world_mode": PRIMARY_COUNTRY_ID, "grid": None}))
     with pytest.raises(ValueError):
         store.load("bad2")
     with pytest.raises(ValueError):

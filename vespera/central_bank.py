@@ -15,7 +15,7 @@ resolution, and no consequence for town credit beyond the
 loss itself).  Bank lending rates were also set only by
 local supply and demand (institutions.interest_rate),
 with no policy rate to move them.  This layer adds, for
-the single country Valdris only (one central bank, not
+the single country the first entry only (one central bank, not
 one per town):
 
 1. A central bank whose policy rate moves by a documented
@@ -148,7 +148,7 @@ Fund identity, validated exactly:
 FAILURE IN THE RUN: EXPECTED 0
 -------------------------------
 In the demographics run the only operating bank
-(Ironbridge) ends with equity $1,102.54 and no defaults,
+(the iron town) ends with equity $1,102.54 and no defaults,
 so a failure in the 75-day central run is not expected;
 if one occurs it is reported, not scripted.  Failure,
 payout up to the cap, uninsured loss, loan transfer,
@@ -156,7 +156,7 @@ and write-off are therefore proved in tests with a
 stressed bank, and the run reports its failure count
 (0 or more) plainly.  Distress and lender-of-last-
 resort lending, by contrast, are expected in the run:
-the Ironbridge bank ends the demographics run with
+the iron town bank ends the demographics run with
 cash $41.35, below the $100 distress cash bar, so a
 central bank loan is a live possibility, not a forced
 outcome.
@@ -170,6 +170,9 @@ loans, and payouts are all formulas on backbone state).
 """
 
 from __future__ import annotations
+from vespera.neutral_gen import (
+    PRIMARY_COUNTRY_ID,
+)
 
 from dataclasses import dataclass, field
 from typing import Dict, List, Optional
@@ -379,19 +382,19 @@ class CentralBankWorld:
         self.events: List[str] = []
         # REGISTRY (phase 2): one central-bank ledger and one
         # deposit-insurance fund PER COUNTRY. A shared ledger
-        # would pool Aldenmark premiums/reserves with Valdris
+        # would pool the second entry premiums/reserves with the first entry
         # ones (a payout to one country's depositors drawing on
         # the other's premiums). self.cb / self.dif stay as the
-        # Valdris aliases so legacy readers and tests keep
-        # working; Valdris-only worlds have exactly one entry,
+        # the first entry aliases so legacy readers and tests keep
+        # working; first-entry-only worlds have exactly one entry,
         # so every figure is identical to the old single ledger.
-        from vespera.country_registry import get_registry
+        from vespera.country_registry import get_registry, FIRST_ENTRY
         _reg = get_registry(self.cw)
         self.cb_by_country = {cid: CBLedger() for cid in _reg.entries}
         self.dif_by_country = {cid: DepositInsuranceFund()
                                for cid in _reg.entries}
-        self.cb = self.cb_by_country["valdris"]
-        self.dif = self.dif_by_country["valdris"]
+        self.cb = self.cb_by_country[PRIMARY_COUNTRY_ID]
+        self.dif = self.dif_by_country[PRIMARY_COUNTRY_ID]
         # Per-bank central bank loan records: bank_id -> amount
         # owed (principal + accrued interest, kept in step with
         # the bank's central_bank_loans field).
@@ -439,7 +442,7 @@ class CentralBankWorld:
         self.premiums_total: float = 0.0
         # R3: genuinely unattributed banks (town in neither the
         # registry nor the settlement map) keep the legacy
-        # Valdris fallback, but flagged here by bank id — never
+        # the first entry fallback, but flagged here by bank id — never
         # silent. Keyed by bank id so validate() re-reads cannot
         # duplicate an entry.
         self.unattributed_bank_fallbacks: Dict[str, tuple] = {}
@@ -459,8 +462,8 @@ class CentralBankWorld:
         """A bank's country (border core R3): the settlement map
         first (a settlement-town bank belongs to its settlement's
         country — the old code never consulted it and defaulted
-        such banks to Valdris), then the registry, then — only
-        for genuinely unattributed banks — the legacy Valdris
+        such banks to the first entry), then the registry, then — only
+        for genuinely unattributed banks — the legacy the first entry
         fallback, recorded in unattributed_bank_fallbacks."""
         town = getattr(bank, "town", "")
         smap = getattr(self.cw, "settlement_country", None) or {}
@@ -471,8 +474,8 @@ class CentralBankWorld:
             return cid
         fb = getattr(self, "unattributed_bank_fallbacks", None)
         if fb is not None:
-            fb[getattr(bank, "entity_id", town)] = (self.day, town, "valdris")
-        return "valdris"
+            fb[getattr(bank, "entity_id", town)] = (self.day, town, PRIMARY_COUNTRY_ID)
+        return PRIMARY_COUNTRY_ID
 
     def _cb_for(self, country_id: str):
         by = getattr(self, "cb_by_country", None)
@@ -488,20 +491,20 @@ class CentralBankWorld:
 
     def _policy_for(self, country_id: str) -> float:
         # Legacy-API rule (see governments.town_grievance): for
-        # Valdris the plain attr stays authoritative (direct
+        # the first entry the plain attr stays authoritative (direct
         # assignment, as old tests do, must price loans);
         # _update_policy writes both, so the live run agrees.
-        if country_id == "valdris":
+        if country_id == PRIMARY_COUNTRY_ID:
             return self.policy_rate_value
         by = getattr(self, "policy_rate_by_country", None)
         if by is not None and country_id in by:
             return by[country_id]
         return self.policy_rate_value
 
-    def _country_treasury(self, country_id: str = "valdris") -> float:
+    def _country_treasury(self, country_id: str = PRIMARY_COUNTRY_ID) -> float:
         govs = getattr(self.gov, "governments", {}) or {}
         entry = self._country_registry().entries.get(country_id)
-        gid = entry.government_id if entry is not None else "country_valdris"
+        gid = entry.government_id if entry is not None else FIRST_ENTRY.government_id
         country = govs.get(gid)
         return float(country.treasury) if country is not None else 0.0
 
@@ -596,8 +599,8 @@ class CentralBankWorld:
         held_balance = 0.0
         recovery = 0.0
         mortgages = getattr(self.housing, "mortgages", {}) or {}
-        # Same-country survivors only: a Valdris bank buying an
-        # Aldenmark failed bank's mortgages would move assets
+        # Same-country survivors only: a the first entry bank buying an
+        # the second entry failed bank's mortgages would move assets
         # across the border with no trade mechanism.
         survivors = [b for b in self._operating_banks()
                      if b.entity_id != bank.entity_id
@@ -782,18 +785,18 @@ class CentralBankWorld:
         # rebuild them from the legacy single-value attrs.
         if not hasattr(self, "_initial_mean_rent_by_country"):
             self._initial_mean_rent_by_country = {
-                "valdris": self._initial_mean_rent}
+                PRIMARY_COUNTRY_ID: self._initial_mean_rent}
             self._prev_country_treasury_by_country = {
-                "valdris": self._prev_country_treasury}
+                PRIMARY_COUNTRY_ID: self._prev_country_treasury}
             self.policy_rate_by_country = {
-                "valdris": self.policy_rate_value}
+                PRIMARY_COUNTRY_ID: self.policy_rate_value}
             self.gov_borrowing_by_country = {
-                "valdris": self.gov_borrowing_rate}
+                PRIMARY_COUNTRY_ID: self.gov_borrowing_rate}
             self.policy_history_by_country = {
-                "valdris": list(self.policy_history)}
+                PRIMARY_COUNTRY_ID: list(self.policy_history)}
         # REGISTRY (phase 2): one policy per country, from that
         # country's banks, rents, distress, and treasury only.
-        # The old global computation is exactly the Valdris entry's
+        # The old global computation is exactly the first entry entry's
         # computation (same banks, same rents, same treasury).
         reg = self._country_registry()
         for entry in reg.entries.values():
@@ -829,7 +832,7 @@ class CentralBankWorld:
             self.policy_history_by_country[cid].append(
                 (self.day, policy, self.gov_borrowing_by_country[cid],
                  credit_ratio, rent_inflation))
-            if cid == "valdris":
+            if cid == PRIMARY_COUNTRY_ID:
                 # Legacy single-value attrs + history shape.
                 self._initial_mean_rent = init
                 self._prev_country_treasury = treasury
@@ -937,10 +940,10 @@ class CentralBankWorld:
                 f"${self.dif.payouts_total:,.2f} + recoveries "
                 f"${self.dif.recoveries_total:,.2f}")
         # REGISTRY (phase 2): the same two reconciliations for
-        # every non-Valdris country's ledger and fund (Valdris
+        # every non-the first entry country's ledger and fund (the first entry
         # rows above keep their legacy text).
         for _cid, _cb in getattr(self, "cb_by_country", {}).items():
-            if _cid == "valdris":
+            if _cid == PRIMARY_COUNTRY_ID:
                 continue
             if not _cb.balance_reconciles():
                 gaps.append(
@@ -948,7 +951,7 @@ class CentralBankWorld:
             else:
                 checks.append(f"central bank ({_cid}) reconciles")
         for _cid, _df in getattr(self, "dif_by_country", {}).items():
-            if _cid == "valdris":
+            if _cid == PRIMARY_COUNTRY_ID:
                 continue
             if not _df.balance_reconciles():
                 gaps.append(
@@ -956,8 +959,8 @@ class CentralBankWorld:
             else:
                 checks.append(f"deposit insurance fund ({_cid}) reconciles")
         # Central bank loans on banks must match the ledger total,
-        # PER COUNTRY (the old global sum would count Aldenmark
-        # banks' loans against the Valdris ledger).
+        # PER COUNTRY (the old global sum would count the second entry
+        # banks' loans against the first entry ledger).
         for _cid in self._country_registry().entries:
             _cb = self._cb_for(_cid)
             bank_cb_total = sum(float(getattr(b, "central_bank_loans", 0.0))
@@ -968,7 +971,7 @@ class CentralBankWorld:
                 gaps.append(
                     f"central bank loans on banks ${bank_cb_total:,.2f} != "
                     f"ledger ${self.cb.loans_outstanding:,.2f}"
-                    if _cid == "valdris" else
+                    if _cid == PRIMARY_COUNTRY_ID else
                     f"central bank loans ({_cid}) on banks "
                     f"${bank_cb_total:,.2f} != ledger "
                     f"${_cb.loans_outstanding:,.2f}")
@@ -977,7 +980,7 @@ class CentralBankWorld:
                     f"central bank loans on operating banks "
                     f"${bank_cb_total:,.2f} = ledger "
                     f"${self.cb.loans_outstanding:,.2f}"
-                    if _cid == "valdris" else
+                    if _cid == PRIMARY_COUNTRY_ID else
                     f"central bank loans ({_cid}) on operating banks "
                     f"${bank_cb_total:,.2f} = ledger "
                     f"${_cb.loans_outstanding:,.2f}")

@@ -1,4 +1,8 @@
 """Tests for companies, bracket taxes, utilities, and waste hauling."""
+from vespera.neutral_gen import (
+    TOWN_GRAIN,
+    TOWN_IRON,
+)
 
 from vespera.companies import (
     Company, CompanyRegistry, CompaniesWorld, bracket_tax,
@@ -39,11 +43,11 @@ def test_personal_tax_rate_tier_mix():
 def test_registry_party_mapping():
     reg = CompanyRegistry()
     comp = Company(entity_id="company_0001", name="Test Works",
-                   town="Ironbridge", kind="construction")
+                   town=TOWN_IRON, kind="construction")
     reg.add(comp)
     assert reg.company_for_party("Test Works") is comp
     assert reg.company_for_party("Manager — Test Works") is comp
-    assert reg.company_for_party("Offender — Ironbridge") is None
+    assert reg.company_for_party(f"Offender — {TOWN_IRON}") is None
     assert reg.company_for_party("Some Pop Group") is None
 
 
@@ -52,17 +56,17 @@ def test_court_payment_from_company_not_capital():
     base = w.base
     reg = w.registry
     comp = Company(entity_id="company_0001", name="Payer Works",
-                   town="Ironbridge", kind="construction", cash=1000.0)
+                   town=TOWN_IRON, kind="construction", cash=1000.0)
     reg.add(comp)
     capital_before = w.cw.capital
-    paid = base._pay("Payer Works", "Ironbridge Town Council", 400.0,
-                     "Ironbridge")
+    paid = base._pay("Payer Works", f"{TOWN_IRON} Town Council", 400.0,
+                     TOWN_IRON)
     assert paid == 400.0
     assert comp.cash == 600.0
     assert w.cw.capital == capital_before  # capital untouched
     # A party with no cash account pays nothing, never from capital.
-    paid2 = base._pay("Offender — Ironbridge", "Ironbridge Town Council",
-                      400.0, "Ironbridge")
+    paid2 = base._pay(f"Offender — {TOWN_IRON}", f"{TOWN_IRON} Town Council",
+                      400.0, TOWN_IRON)
     assert paid2 == 0.0
     assert w.cw.capital == capital_before
 
@@ -71,9 +75,9 @@ def test_court_payment_capped_by_company_and_corp_cash():
     w = CompaniesWorld(seed=20261024)
     reg = w.registry
     a = Company(entity_id="company_0001", name="A Works",
-                town="Ironbridge", kind="construction", cash=100.0)
+                town=TOWN_IRON, kind="construction", cash=100.0)
     b = Company(entity_id="company_0002", name="B Works",
-                town="Ironbridge", kind="construction", cash=100.0)
+                town=TOWN_IRON, kind="construction", cash=100.0)
     reg.add(a)
     reg.add(b)
     # Form a corporation manually (formation rule tested below),
@@ -81,13 +85,13 @@ def test_court_payment_capped_by_company_and_corp_cash():
     # unlimited money.
     from vespera.companies import Corporation
     corp = Corporation(entity_id="corp_0001", name="Test Corp",
-                       town="Ironbridge", sector="Test",
+                       town=TOWN_IRON, sector="Test",
                        member_ids=[a.entity_id, b.entity_id], cash=50.0)
     reg.corporations[corp.entity_id] = corp
     a.corporation_id = corp.entity_id
     b.corporation_id = corp.entity_id
-    paid = w.base._pay("A Works", "Ironbridge Town Council", 200.0,
-                       "Ironbridge")
+    paid = w.base._pay("A Works", f"{TOWN_IRON} Town Council", 200.0,
+                       TOWN_IRON)
     assert paid == 150.0  # 100 company + 50 corp, no more
     assert a.cash == 0.0
     assert corp.cash == 0.0
@@ -96,10 +100,10 @@ def test_court_payment_capped_by_company_and_corp_cash():
 def test_corporation_formation_rule():
     w = CompaniesWorld(seed=20261024)
     a = Company(entity_id="company_0001", name="Alpha Works",
-                town="Ironbridge", kind="construction", sector="Tools",
+                town=TOWN_IRON, kind="construction", sector="Tools",
                 cash=1000.0, workforce=15.0)
     b = Company(entity_id="company_0002", name="Beta Works",
-                town="Ironbridge", kind="construction", sector="Tools",
+                town=TOWN_IRON, kind="construction", sector="Tools",
                 cash=1000.0, workforce=15.0)
     w.registry.add(a)
     w.registry.add(b)
@@ -118,10 +122,10 @@ def test_corporation_formation_rule():
 def test_corporation_formation_requires_thresholds():
     w = CompaniesWorld(seed=20261024)
     a = Company(entity_id="company_0001", name="Small Works",
-                town="Ironbridge", kind="construction", sector="Tools",
+                town=TOWN_IRON, kind="construction", sector="Tools",
                 cash=100.0, workforce=5.0)
     b = Company(entity_id="company_0002", name="Other Works",
-                town="Ironbridge", kind="construction", sector="Tools",
+                town=TOWN_IRON, kind="construction", sector="Tools",
                 cash=100.0, workforce=5.0)
     w.registry.add(a)
     w.registry.add(b)
@@ -132,7 +136,7 @@ def test_corporation_formation_requires_thresholds():
 def test_tax_capped_at_cash():
     w = CompaniesWorld(seed=20261024)
     comp = Company(entity_id="company_0001", name="Poor Works",
-                   town="Ironbridge", kind="construction", cash=10.0,
+                   town=TOWN_IRON, kind="construction", cash=10.0,
                    profit_total=0.0, tax_paid_total=0.0)
     # Profit of $10,000 would owe $2,100 in flat corporate tax
     # (21%), but the company only has $10 cash: it pays $10,
@@ -146,7 +150,7 @@ def test_tax_capped_at_cash():
 def test_bankruptcy_displaces_not_deletes():
     w = CompaniesWorld(seed=20261024)
     comp = Company(entity_id="company_0001", name="Doomed Works",
-                   town="Ironbridge", kind="construction", cash=-100.0,
+                   town=TOWN_IRON, kind="construction", cash=-100.0,
                    workforce=20.0)
     w.registry.add(comp)
     w._bankrupt(comp, "test insolvency")
@@ -163,27 +167,27 @@ def test_waste_hauling_formation_all_streams():
     w = CompaniesWorld(seed=20261024)
     # Only industrial waste, no construction refuse at all:
     # the general mechanism must still form a hauler.
-    w.town_industrial_waste["Ironbridge"] = 25.0
-    assert w._total_hauling_demand("Ironbridge") == 25.0
+    w.town_industrial_waste[TOWN_IRON] = 25.0
+    assert w._total_hauling_demand(TOWN_IRON) == 25.0
     w._step_waste_hauling()
-    assert any(h.town == "Ironbridge" and h.status == "building"
+    assert any(h.town == TOWN_IRON and h.status == "building"
                for h in w.waste_haulers)
 
 
 def test_waste_hauling_by_stream():
     w = CompaniesWorld(seed=20261024)
-    w.town_demolition_refuse["Ironbridge"] = 30.0
-    w.town_industrial_waste["Ironbridge"] = 30.0
+    w.town_demolition_refuse[TOWN_IRON] = 30.0
+    w.town_industrial_waste[TOWN_IRON] = 30.0
     # Form and operate a hauler directly.
     # Use a high id so the registry's _next_id (which starts at
     # company_0001 for the formation-created hauler) cannot collide
     # with this manually added company.
-    comp = Company(entity_id="company_9999", name="Ironbridge Waste Hauling",
-                   town="Ironbridge", kind="waste_hauling", sector="waste",
+    comp = Company(entity_id="company_9999", name=f"{TOWN_IRON} Waste Hauling",
+                   town=TOWN_IRON, kind="waste_hauling", sector="waste",
                    cash=1000.0)
     w.registry.add(comp)
     from vespera.companies import WasteHauler
-    hauler = WasteHauler(company_id=comp.entity_id, town="Ironbridge",
+    hauler = WasteHauler(company_id=comp.entity_id, town=TOWN_IRON,
                          status="operating")
     comp.staff = 3.0
     comp.capacity = 15.0
@@ -192,7 +196,7 @@ def test_waste_hauling_by_stream():
     # Capacity 15: demolition first, then industrial (priority
     # order), so demolition hauled 15, industrial 0 this day.
     assert w.waste_hauled_by_stream["demolition"] == 15.0
-    assert w.town_demolition_refuse["Ironbridge"] == 15.0
+    assert w.town_demolition_refuse[TOWN_IRON] == 15.0
 
 
 def test_refuse_blocks_sites():
@@ -201,7 +205,7 @@ def test_refuse_blocks_sites():
     # refuse >= 100 blocks all its sites.
     from vespera.construction import CSite
     site = CSite(entity_id="site_test_1", name="Test Site",
-                 town="Ironbridge", output="tools", planned_capacity=10.0,
+                 town=TOWN_IRON, output="tools", planned_capacity=10.0,
                  planned_workforce=10.0, labourers=7.0, skilled=3.0,
                  price=10.0, margin=1.0, sector="Tools", suppliers={},
                  transport="", materials_required={})
@@ -209,15 +213,15 @@ def test_refuse_blocks_sites():
     w.site_refuse["site_test_1"] = 6.0
     w._set_refuse_blocks()
     assert "site_test_1" in w.cw.refuse_blocked_sites
-    w.town_demolition_refuse["Lakeside"] = 150.0
+    w.town_demolition_refuse[TOWN_GRAIN] = 150.0
     w._set_refuse_blocks()
-    assert "Lakeside" in w.cw.refuse_blocked_towns
+    assert TOWN_GRAIN in w.cw.refuse_blocked_towns
 
 
 def test_utility_demand_and_shortfall_factor():
     w = CompaniesWorld(seed=20261024)
-    # Water demand in Ironbridge with no operations: pop only.
-    demand = w._utility_demand("water", "Ironbridge")
+    # Water demand in the iron town with no operations: pop only.
+    demand = w._utility_demand("water", TOWN_IRON)
     assert demand == 12000 * 0.01
     # Shortfall factor: delivered half of demand -> 0.75.
     factor = 0.5 + 0.5 * (60.0 / 120.0)
@@ -242,7 +246,7 @@ def test_incorporation_creates_corporation():
     # limited liability, perpetual), rather than listing directly.
     w = CompaniesWorld(seed=20261024)
     comp = Company(entity_id="company_0001", name="Solo Works",
-                   town="Ironbridge", kind="construction",
+                   town=TOWN_IRON, kind="construction",
                    sector="Tools", cash=5000.0, profit_total=1000.0,
                    workforce=20.0)
     w.registry.add(comp)
@@ -258,7 +262,7 @@ def test_incorporation_creates_corporation():
     assert corp.cash == 0.10 * (5000.0 - 500.0)
     # Below thresholds: no incorporation.
     small = Company(entity_id="company_0002", name="Tiny Works",
-                    town="Ironbridge", kind="construction",
+                    town=TOWN_IRON, kind="construction",
                     sector="Tools", cash=100.0, profit_total=0.0,
                     workforce=5.0)
     w.registry.add(small)
@@ -272,15 +276,15 @@ def test_utility_privatisation_policy_not_corruption():
     # is involved or asserted.
     w = CompaniesWorld(seed=20261024)
     from vespera.companies import Utility
-    comp = Company(entity_id="company_0001", name="Ironbridge Water Utility",
-                   town="Ironbridge", kind="utility_water",
+    comp = Company(entity_id="company_0001", name=f"{TOWN_IRON} Water Utility",
+                   town=TOWN_IRON, kind="utility_water",
                    sector="utilities", cash=1000.0)
     w.registry.add(comp)
     util = Utility(company_id=comp.entity_id, kind="water",
-                   town="Ironbridge", status="operating")
+                   town=TOWN_IRON, status="operating")
     w.utilities.append(util)
     w.gov.factions["faction_industrial"]["influence"] = 0.90
-    auth = w.cw.authorities.get("Ironbridge")
+    auth = w.cw.authorities.get(TOWN_IRON)
     if auth is not None:
         auth.trust = 0.20
     w._step_privatisation()

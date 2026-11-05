@@ -83,7 +83,7 @@ def test_schema_is_7():
 
 def test_town_defaults_unattached(world):
     grid, _ps = world
-    town = Town("ValdrisTown", 100.0)
+    town = Town("TestTown", 100.0)
     assert town.lat is None and town.lon is None
     assert cell_for_town(grid, town) is None
 

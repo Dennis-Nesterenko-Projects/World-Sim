@@ -5,6 +5,10 @@ behaviour. Every value asserted here is a decided design or tribunal
 value. No REF numeric total is asserted anywhere: feedstock prices do
 not exist in code, so no total exists to assert.
 """
+from vespera.neutral_gen import (
+    TOWN_GRAIN,
+    TOWN_IRON,
+)
 
 from vespera.construction import (
     FUEL_LEGACY_PRICE,
@@ -20,10 +24,10 @@ from vespera.emergent_generation import Town
 
 def make_world():
     towns = [
-        Town("Ironbridge", 12000,
+        Town(TOWN_IRON, 12000,
              {"iron_ore": 400, "coal": 300, "timber": 50, "grain": 30,
               "herbs": 0, "fibre": 20}, energy_supply=600, water_supply=400),
-        Town("Lakeside", 9000,
+        Town(TOWN_GRAIN, 9000,
              {"iron_ore": 20, "coal": 20, "timber": 100, "grain": 400,
               "herbs": 20, "fibre": 80}, energy_supply=500, water_supply=600),
     ]
@@ -159,7 +163,7 @@ def test_fleet_segment_record():
 def test_ledgers_are_independent():
     first = make_world()
     second = make_world()
-    first.fuel_ledger.typed_stocks[("Ironbridge", "liquid_v1")] = 5.0
+    first.fuel_ledger.typed_stocks[(TOWN_IRON, "liquid_v1")] = 5.0
     assert second.fuel_ledger.typed_stocks == {}
 
 

@@ -1,6 +1,6 @@
 """Town markets, contracts, and distributor firms (D8 step 8, one build).
 
-Built once, for Valdris, as one system. It reads bargaining outcomes
+Built once, for the first entry, as one system. It reads bargaining outcomes
 from D8 step 7 and fills master-index group 5 (distribution/trade),
 whose emptiness was the finding: no general-goods distributor formed
 at all before this build.
@@ -19,7 +19,7 @@ treasuries through named transfers.
 
 FOUR PARTS, AND THEIR HONEST LIMITS
 -----------------------------------
-1. Town market per backbone town (Ironbridge, Lakeside, Harrowfield).
+1. Town market per backbone town (the iron town, the grain town, the timber town).
    Settlements get no market in Phase 1 (design O11): settlement
    enterprises are layer spec rows, not an exposable register.
 2. Contracts between Company-cash holders, earned from measured
@@ -186,15 +186,15 @@ from dataclasses import dataclass, field
 from typing import Dict, List, Optional, Tuple
 
 from vespera.bail_prison import BailPrisonWorld
-from vespera.country_registry import VALDRIS_ENTRY
+from vespera.country_registry import FIRST_ENTRY
 from vespera.emergent_generation import TRANSFORMS
 
 # ---------------------------------------------------------------- constants
 # All proposed values, tabled for Dennis/tribunal override (design s7).
 GOODS = list(TRANSFORMS.keys())
 REF_PRICE = {g: TRANSFORMS[g][1] for g in GOODS}
-# REGISTRY (D8 step 10): view onto the Valdris entry, not a literal.
-TOWNS_BACKBONE = VALDRIS_ENTRY.towns
+# REGISTRY (D8 step 10): view onto the first entry entry, not a literal.
+TOWNS_BACKBONE = FIRST_ENTRY.towns
 
 WINDOW_DAYS = 30
 CONTRACT_MIN_FULFILLED_DAYS = 5
@@ -414,7 +414,7 @@ class MarketWorld:
         # R7: transfer-tax shares that could not be paid to any
         # government (town in neither registry nor settlement
         # map, or a missing county/town government) are recorded
-        # here, never silently defaulted to Valdris.
+        # here, never silently defaulted to the first entry.
         self.transfer_tax_skipped: List[Dict[str, object]] = []
         self.niche_scans: List[Dict[str, object]] = []
         self.policy_records: List[Dict[str, object]] = []
@@ -524,7 +524,7 @@ class MarketWorld:
         REGISTRY (phase 2): each town reads its OWN country's
         policy — country rate from its country government, state /
         county rates from its entry, road factor from its county.
-        Valdris towns read exactly the old values.
+        the first entry towns read exactly the old values.
         """
         from vespera.country_registry import get_registry
         govw = self._governments()
@@ -536,8 +536,8 @@ class MarketWorld:
         for town in self._towns():
             entry = reg.entry_for_town(town)
             if entry is None:
-                country_rate = float(govs["country_valdris"].policies.get(
-                    "base_tax_rate", 0.05)) if "country_valdris" in govs else 0.05
+                country_rate = float(govs[FIRST_ENTRY.government_id].policies.get(
+                    "base_tax_rate", 0.05)) if FIRST_ENTRY.government_id in govs else 0.05
                 state_rate, county_rate = 0.03, 0.02
                 county = None
             else:
@@ -608,14 +608,14 @@ class MarketWorld:
         if govw is not None:
             # REGISTRY (phase 2) + BORDER CORE R7: the tax split
             # pays the transaction town's OWN governments. Paying
-            # an Aldenmark sale's tax to Valdris treasuries would
+            # an the second entry sale's tax to the first entry treasuries would
             # be cross-country leakage. Resolution order: registry
             # town, then the settlement map (a settlement town's
             # country, plus its county from the settlement object
             # when findable), then a FLAGGED SKIP — a share with
             # no government to pay is recorded in
             # transfer_tax_skipped, never silently defaulted to
-            # Valdris and never a KeyError on TOWN_COUNTY.
+            # the first entry and never a KeyError on TOWN_COUNTY.
             from vespera.country_registry import get_registry
             govs = govw.governments
             reg = get_registry(self.cw)
@@ -710,8 +710,8 @@ class MarketWorld:
 
     def _towns(self) -> List[str]:
         # REGISTRY (phase 2): market towns are the registry towns
-        # present in cw.towns, in registry order — Valdris first,
-        # then any extra country. Valdris-only: identical to the
+        # present in cw.towns, in registry order — the first entry first,
+        # then any extra country. first-entry-only: identical to the
         # old TOWNS_BACKBONE filter (same list, same order).
         from vespera.country_registry import get_registry
         reg = get_registry(self.cw)

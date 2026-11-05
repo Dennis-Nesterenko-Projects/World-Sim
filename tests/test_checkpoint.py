@@ -15,6 +15,11 @@ No test runs 360 days in the suite, and no test runs
 3,600 days.  Checkpoint cost at pilot length is a
 diagnostic for the main agent, not a suite test.
 """
+from vespera.neutral_gen import (
+    CAPITAL_TOWN,
+    TOWN_GRAIN,
+    TOWN_IRON,
+)
 
 import csv
 import json
@@ -42,11 +47,11 @@ from vespera.population_traits import PopulationTraitsWorld
 
 def _world(days):
     w = PopulationTraitsWorld(seed=20261024, expansion_mode="population_growth",
-                              capital_town="Ironbridge")
+                              capital_town=CAPITAL_TOWN)
     for day in range(1, days + 1):
         if day == 22:
             try:
-                w.cw.towns["Ironbridge"].resources["coal"] = 100
+                w.cw.towns[TOWN_IRON].resources["coal"] = 100
             except Exception:
                 pass
         w.step()
@@ -85,9 +90,9 @@ def test_checkpoint_save_load_roundtrip(tmp_path):
     assert meta["day"] == 5
     assert meta["seed"] == 20261024
     assert meta["expansion_mode"] == "population_growth"
-    assert meta["capital_town"] == "Ironbridge"
+    assert meta["capital_town"] == CAPITAL_TOWN
     verify_config(meta, seed=20261024, expansion_mode="population_growth",
-                  capital_town="Ironbridge")
+                  capital_town=CAPITAL_TOWN)
     w2, hs, meta2 = load_checkpoint(Path(info["path"]))
     assert w2.day == 5
     assert meta2["day"] == 5
@@ -105,7 +110,7 @@ def test_checkpoint_provenance_roundtrips(tmp_path):
     assert meta["run_id"] == "run-1"
     assert provenance_of(meta) == {"commit": "ce44a60deadbeef", "run_id": "run-1"}
     verify_config(meta, seed=20261024, expansion_mode="population_growth",
-                  capital_town="Ironbridge")
+                  capital_town=CAPITAL_TOWN)
     _w2, _hs, meta2 = load_checkpoint(Path(info["path"]))
     assert meta2["commit"] == "ce44a60deadbeef"
     assert meta2["run_id"] == "run-1"
@@ -120,7 +125,7 @@ def test_checkpoint_no_provenance_loads_unchanged(tmp_path):
     assert "run_id" not in meta
     assert provenance_of(meta) == {"commit": None, "run_id": None}
     verify_config(meta, seed=20261024, expansion_mode="population_growth",
-                  capital_town="Ironbridge")
+                  capital_town=CAPITAL_TOWN)
     _w2, _hs, meta2 = load_checkpoint(Path(info["path"]))
     assert "commit" not in meta2
     assert "run_id" not in meta2
@@ -136,7 +141,7 @@ def test_checkpoint_old_format_sidecar_loads_unchanged(tmp_path):
     sidecar = Path(info["sidecar"])
     old = {"format_version": 1, "day": 5, "seed": 20261024,
            "expansion_mode": "population_growth",
-           "capital_town": "Ironbridge", "coal_event": "day-22",
+           "capital_town": CAPITAL_TOWN, "coal_event": "day-22",
            "world_mode": None, "write_seconds": 0.0,
            "size_bytes": info["size_bytes"]}
     sidecar.write_text(json.dumps(old, indent=2, sort_keys=True))
@@ -144,7 +149,7 @@ def test_checkpoint_old_format_sidecar_loads_unchanged(tmp_path):
     assert meta == old
     assert provenance_of(meta) == {"commit": None, "run_id": None}
     verify_config(meta, seed=20261024, expansion_mode="population_growth",
-                  capital_town="Ironbridge")
+                  capital_town=CAPITAL_TOWN)
     w2, _hs, meta2 = load_checkpoint(Path(info["path"]))
     assert w2.day == 5
     assert meta2 == old
@@ -156,13 +161,13 @@ def test_checkpoint_config_mismatch_refuses(tmp_path):
     meta = metadata_for(Path(info["path"]))
     with pytest.raises(CheckpointConfigError):
         verify_config(meta, seed=99999999, expansion_mode="population_growth",
-                      capital_town="Ironbridge")
+                      capital_town=CAPITAL_TOWN)
     with pytest.raises(CheckpointConfigError):
         verify_config(meta, seed=20261024, expansion_mode="pressure",
-                      capital_town="Ironbridge")
+                      capital_town=CAPITAL_TOWN)
     with pytest.raises(CheckpointConfigError):
         verify_config(meta, seed=20261024, expansion_mode="population_growth",
-                      capital_town="Lakeside")
+                      capital_town=TOWN_GRAIN)
     # run_long_run resume with a mismatched seed also refuses.
     with pytest.raises(CheckpointConfigError):
         run_long_run(30, tmp_path / "out", progress_path=tmp_path / "prog.log",

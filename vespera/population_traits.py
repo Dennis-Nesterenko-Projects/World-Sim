@@ -102,7 +102,7 @@ decisions not counted, so a re-decided permit counts once).
   permit_approved (per town, delta)   -> fear -0.005 each
                                         (relief, per approval), rad -0.005 each
   permit_denied (per town, delta)     -> fear +0.01 each
-  demand action change (Ironbridge,   -> concede: fear -0.05,
+  demand action change (the iron town,   -> concede: fear -0.05,
     from UnifiedWorld.conflict)         rad -0.05, kind "demand"
                                         negotiate: kind "demand"
                                         refuse: rad +0.03,
@@ -176,8 +176,8 @@ test/world), behaviour is exactly the old rule.
   clamp(-0.10 * fear - 0.05 * reactivity, -0.10, 0).
   A fearful, reactive town's formation threshold falls from
   0.55 toward 0.45: groups coalesce more easily under stress.
-  In the current backbone only the Ironbridge parent group
-  forms emergent groups, so only Ironbridge's shift bites
+  In the current backbone only the iron town parent group
+  forms emergent groups, so only the iron town's shift bites
   in-run; other towns' shifts are stored, computed, and
   proved in unit tests, but are latent in this run (stated
   plainly, not hidden).
@@ -236,6 +236,11 @@ ever-growing list scanned per group per day.
 """
 
 from __future__ import annotations
+from vespera.neutral_gen import (
+    TOWN_GRAIN,
+    TOWN_IRON,
+    TOWN_TIMBER,
+)
 
 from dataclasses import dataclass, field
 from typing import Dict, List, Optional, Set
@@ -320,7 +325,7 @@ class PopulationTraitsWorld:
 
     def __init__(self, seed: int = 20261024,
                  expansion_mode: str = "population_growth",
-                 capital_town: str = "Ironbridge", countries=None):
+                 capital_town: str = TOWN_IRON, countries=None):
         self.seed = seed
         self.day = 0
         self.base = TownsCapitalWorld(seed=seed,
@@ -360,7 +365,7 @@ class PopulationTraitsWorld:
         try:
             return list(self.base.places())
         except Exception:
-            return ["Ironbridge", "Lakeside", "Harrowfield"]
+            return [TOWN_IRON, TOWN_GRAIN, TOWN_TIMBER]
 
     def _place_population(self, town: str) -> float:
         try:
@@ -597,7 +602,7 @@ class PopulationTraitsWorld:
                           for f in (getattr(gov, "factions", {}) or {}).values())
             faction_delta = cur_inf - self._prev_faction_influence
             self._prev_faction_influence = cur_inf
-        # Unified demand / displacement (Ironbridge parent only).
+        # Unified demand / displacement (the iron town parent only).
         uw = self._find("UnifiedWorld")
         demand_action: Optional[str] = None
         displacement = False
@@ -733,7 +738,7 @@ class PopulationTraitsWorld:
                 groups.extend(list(engine.active.values()))
         out: Dict[str, GroupTrait] = {}
         for grp in groups:
-            town = getattr(grp, "location", "") or "Ironbridge"
+            town = getattr(grp, "location", "") or TOWN_IRON
             tr = self._trait_for(town)
             eff = float(grp.effective_grievance()) if hasattr(grp, "effective_grievance") else float(getattr(grp, "grievance", 0.0))
             out[grp.entity_id] = GroupTrait(

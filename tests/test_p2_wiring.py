@@ -5,6 +5,10 @@ hunger health-demand wiring, insurer profit branch, scarcity utility
 pricing, environment multiplier publication, and harness threshold
 repoints and deletions.
 """
+from vespera.neutral_gen import (
+    TOWN_GRAIN,
+    TOWN_IRON,
+)
 
 import sys
 from pathlib import Path
@@ -62,10 +66,10 @@ def test_vehicle_repair_charges_operator():
     world.pools = {}
     world.out_of_service_days = 0
     world.repairs = 0
-    op = Operator(operator_id="op_1", town="Ironbridge", cash=1000.0)
+    op = Operator(operator_id="op_1", town=TOWN_IRON, cash=1000.0)
     world.operators["op_1"] = op
     v = Vehicle(vehicle_id="vehicle_0001", spec="van", owner_kind="operator",
-                owner_id="op_1", town="Ironbridge", location="Ironbridge",
+                owner_id="op_1", town=TOWN_IRON, location=TOWN_IRON,
                 status="broken", repair_days_left=1)
     world.vehicles[v.vehicle_id] = v
     assert repair_cost("van") == 20.0
@@ -83,10 +87,10 @@ def test_vehicle_repair_charges_private_pool():
     world.pools = {}
     world.out_of_service_days = 0
     world.repairs = 0
-    pool = PrivatePool(pool_id="pool_1", town="Ironbridge", cash=500.0)
-    world.pools["Ironbridge"] = pool
+    pool = PrivatePool(pool_id="pool_1", town=TOWN_IRON, cash=500.0)
+    world.pools[TOWN_IRON] = pool
     v = Vehicle(vehicle_id="vehicle_0002", spec="car", owner_kind="private",
-                owner_id="pool_1", town="Ironbridge", location="Ironbridge",
+                owner_id="pool_1", town=TOWN_IRON, location=TOWN_IRON,
                 status="broken", repair_days_left=1)
     world.vehicles[v.vehicle_id] = v
     assert repair_cost("car") == 15.0
@@ -99,16 +103,16 @@ def test_vehicle_repair_charges_private_pool():
 def test_hunger_share_raises_health_services_demand():
     world = ServicesWorld(seed=20261024)
     need = SERVICE_NEEDS["health_services"]
-    base = world._demand("Ironbridge", need)
-    world.cw.food_hunger_share_prev = {"Ironbridge": 0.5}
-    hungry = world._demand("Ironbridge", need)
+    base = world._demand(TOWN_IRON, need)
+    world.cw.food_hunger_share_prev = {TOWN_IRON: 0.5}
+    hungry = world._demand(TOWN_IRON, need)
     assert hungry == base * 1.10
 
 
 def test_insurer_cash_delta_not_profit_total():
     world = CompaniesWorld(seed=20261024)
-    comp = Company(entity_id="company_ins_1", name="Ironbridge Insurance",
-                   town="Ironbridge", kind="insurance", cash=1000.0)
+    comp = Company(entity_id="company_ins_1", name=f"{TOWN_IRON} Insurance",
+                   town=TOWN_IRON, kind="insurance", cash=1000.0)
     world.registry.add(comp)
     world._snapshot()
     comp.cash += 100.0 - 10.0
@@ -120,17 +124,17 @@ def test_insurer_cash_delta_not_profit_total():
 
 def test_utility_price_rises_with_water_scarcity():
     world = CompaniesWorld(seed=20261024)
-    comp = Company(entity_id="company_util_1", name="Lakeside Water",
-                   town="Lakeside", kind="utility_water", cash=1000.0,
+    comp = Company(entity_id="company_util_1", name=f"{TOWN_GRAIN} Water",
+                   town=TOWN_GRAIN, kind="utility_water", cash=1000.0,
                    staff=5.0, capacity=150.0)
     world.registry.add(comp)
     util = Utility(company_id=comp.entity_id, kind="water",
-                   town="Lakeside", status="operating")
+                   town=TOWN_GRAIN, status="operating")
     world.utilities.append(util)
     world._step_utilities()
     plain_revenue = comp.revenue_total
     assert plain_revenue > 0.0
-    world.cw.env_utility_multiplier_by_town = {"Lakeside": 2.0}
+    world.cw.env_utility_multiplier_by_town = {TOWN_GRAIN: 2.0}
     world._step_utilities()
     scarce_revenue = comp.revenue_total - plain_revenue
     assert scarce_revenue == 2.0 * plain_revenue
@@ -141,8 +145,8 @@ def test_environment_step_publishes_scarcity_multipliers():
     world.run(1)
     published = getattr(world.cw, "env_utility_multiplier_by_town", None)
     assert published is not None
-    assert published["Ironbridge"] >= 1.0
-    assert world.cw.env_construction_multiplier_by_town["Ironbridge"] >= 1.0
+    assert published[TOWN_IRON] >= 1.0
+    assert world.cw.env_construction_multiplier_by_town[TOWN_IRON] >= 1.0
 
 
 def test_fund_exhaustion_fires_at_zero_with_beneficiaries():

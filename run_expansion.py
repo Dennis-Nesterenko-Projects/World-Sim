@@ -13,7 +13,7 @@ families/dynasties + housing + insurance/loss history +
 property management/brokerage/individual landlords +
 transport/travellers/accommodation + media).
 
-ONE scripted run scenario event, labelled: day-22 Ironbridge
+ONE scripted run scenario event, labelled: day-22 the iron town
 coal seam thinning (300 -> 100), as in previous runs.  No
 settlement formation, charter, migration wave, or
 enterprise opening in a new area is scripted for a
@@ -24,10 +24,15 @@ Vault: Expansion_Vault/
 Days:  75, seed 20261024
 
 NO real LLM call, no voting, no god-mode force/spawn notes,
-no rollback, no second country (Valdris only), no ageing.
+no rollback, no second country (the first entry only), no ageing.
 """
 
 from __future__ import annotations
+from vespera.neutral_gen import (
+    TOWN_GRAIN,
+    TOWN_IRON,
+    TOWN_TIMBER,
+)
 
 from pathlib import Path
 
@@ -60,14 +65,14 @@ def run() -> None:
     print("Day | Ops | Settlements | Pop | Migrants | Links pax del | Origin rent I/L/H")
     for day in range(1, DAYS + 1):
         if day == 22:
-            world.cw.towns["Ironbridge"].resources["coal"] = 100
+            world.cw.towns[TOWN_IRON].resources["coal"] = 100
             uw = world.prop.ins.housing.fam.comp.base.uw
             uw.events.append(UnifiedEvent(
-                day, "resource_event", "Ironbridge coal seam thinning",
+                day, "resource_event", "the iron town coal seam thinning",
                 "SCRIPTED RUN SCENARIO (labelled, not an LLM decision): "
-                "Ironbridge coal potential 300 -> 100/day. No closure "
+                "the iron town coal potential 300 -> 100/day. No closure "
                 "is scripted; closures follow from the starvation rule.",
-                "Ironbridge"))
+                TOWN_IRON))
         world.step()
         for s in world.settlements:
             if s.settlement_id not in seen_settlements:
@@ -113,7 +118,7 @@ def run() -> None:
         if day % 15 == 0 or day == DAYS:
             print(f"{day} | {snap['ops']} | {snap['settlements']} | {snap['settlement_pop']:.0f} | "
                   f"{snap['migrants']:.0f} | {snap['pax_del']:.0f} | "
-                  f"{snap['rents']['Ironbridge']:.2f}/{snap['rents']['Lakeside']:.2f}/{snap['rents']['Harrowfield']:.2f}")
+                  f"{snap['rents'][TOWN_IRON]:.2f}/{snap['rents'][TOWN_GRAIN]:.2f}/{snap['rents'][TOWN_TIMBER]:.2f}")
 
     passed, checks, gaps = world.validate()
     (VAULT / "Reports" / "Validation.md").write_text(
@@ -123,8 +128,8 @@ def run() -> None:
         "\n## Checks\n\n" + "\n".join(f"- {c}" for c in checks) + "\n")
 
     # Expansion report.
-    lines = ["# Expansion — in-country growth inside Valdris\n\n",
-             "New towns inside Valdris only, under the same country government, "
+    lines = ["# Expansion — in-country growth inside the first entry\n\n",
+             "New towns inside the first entry only, under the same country government, "
              "currency, and national systems.  No borders, customs, tariffs, "
              "exchange rates, or inter-country trade are built.  Formation is "
              "proto (10 pressured days: crowding >= 4.0 persons/occupied unit, "
@@ -183,7 +188,7 @@ def run() -> None:
                      f"{world.remaining_population(town):,.0f}, migrants out "
                      f"{world.migrants_by_origin[town]:,.0f}, rental units freed "
                      f"{world.origin_vacant_freed[town]:,.1f}, rent now ${stock.rent:.2f}/day "
-                     f"(media run end: Ironbridge $1.89, Lakeside $1.90, Harrowfield $1.87), "
+                     f"(media run end: the iron town $1.89, the grain town $1.90, the timber town $1.87), "
                      f"vacancy now {stock.vacancy_rate:.1%} (media run end: 12.3%/12.2%/12.7%), "
                      f"crowding remaining {world.crowding_remaining(town):.2f} persons/occupied unit "
                      f"(essentially unchanged — migrants leave at 4 persons per freed unit, "
@@ -215,8 +220,8 @@ def run() -> None:
     operating = [s for s in world.settlements if s.status == "operating"]
     (VAULT / "Reports" / "Run_Summary.md").write_text(
         "# Run Summary — In-country expansion\n\n"
-        f"- Run: {DAYS} days, seed {SEED}, towns Ironbridge 12,000 / Lakeside 9,000 / Harrowfield 6,000, single country Valdris only.\n"
-        f"- One labelled run-scenario event only: day-22 Ironbridge coal seam thinning 300 -> 100.\n"
+        f"- Run: {DAYS} days, seed {SEED}, towns the iron town 12,000 / the grain town 9,000 / the timber town 6,000, single country the first entry only.\n"
+        f"- One labelled run-scenario event only: day-22 the iron town coal seam thinning 300 -> 100.\n"
         f"- No settlement formation, charter, migration wave, or enterprise opening in a new area was scripted for a specific entity.\n\n"
         "## Expansion proof\n\n"
         f"- Settlements: {len(world.settlements)} formed; operating at end: {len(operating)}; "
@@ -230,7 +235,7 @@ def run() -> None:
         f"freight delivered: {sum(l.goods_delivered for s in world.settlements for l in s.links):,.0f}.\n"
         f"- New counties formed: {sum(len(s.counties) for s in world.settlements)}.\n"
         f"- Origin rents at end: { {t: round(world.housing.stocks[t].rent, 2) for t in TOWNS} } "
-        f"(media run end: Ironbridge 1.89, Lakeside 1.90, Harrowfield 1.87); "
+        f"(media run end: the iron town 1.89, the grain town 1.90, the timber town 1.87); "
         f"origin vacancy at end: { {t: round(world.housing.stocks[t].vacancy_rate, 3) for t in TOWNS} } "
         f"(media run end: 0.123/0.122/0.127).\n\n"
         "## Construction vs media run\n\n"

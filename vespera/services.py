@@ -126,14 +126,14 @@ import re
 from dataclasses import dataclass, field
 from typing import Dict, List, Optional, Tuple
 
-from vespera.country_registry import VALDRIS_ENTRY
+from vespera.country_registry import FIRST_ENTRY
 from vespera.governments import TAX_RATES, TOWN_COUNTY
 from vespera.institutions import InstitutionsWorld
 from vespera.wage_service import published_blended_wage as _wage_for
 
-# REGISTRY (D8 step 10): views onto the Valdris entry, not literals.
-TOWNS = VALDRIS_ENTRY.towns
-TOWN_POPULATION = VALDRIS_ENTRY.town_population
+# REGISTRY (D8 step 10): views onto the first entry entry, not literals.
+TOWNS = FIRST_ENTRY.towns
+TOWN_POPULATION = FIRST_ENTRY.town_population
 
 WAGE_PER_WORKER_DAY = 2.0
 TAX_TOTAL = sum(TAX_RATES.values())  # 0.11
@@ -715,7 +715,7 @@ class ServicesWorld:
                         # Tax is split to governments so their
                         # budgets reconcile.
                         biz.cash += revenue - wages - tax
-                        self.gov.governments["country_valdris"].add_revenue(
+                        self.gov.governments[FIRST_ENTRY.government_id].add_revenue(
                             revenue * TAX_RATES["country"])
                         from vespera.governments import STATE_ID
                         self.gov.governments[STATE_ID].add_revenue(

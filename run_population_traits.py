@@ -7,9 +7,9 @@ existing vault or run_*.py, and it does NOT attempt a
 
 Run:  python run_population_traits.py
 Vault: PopulationTraits_Vault/
-Days:  75, seed 20261024, mode population_growth, capital Ironbridge.
+Days:  75, seed 20261024, mode population_growth, capital the iron town.
 
-ONE labelled run-scenario event only: day-22 Ironbridge
+ONE labelled run-scenario event only: day-22 the iron town
 coal seam thinning 300 -> 100, as in previous runs.  No
 god-mode interventions are re-applied.  No specific
 entity's trait value, group formation, or outcome is
@@ -27,6 +27,9 @@ such in the Traits report.
 """
 
 from __future__ import annotations
+from vespera.neutral_gen import (
+    TOWN_IRON,
+)
 
 from pathlib import Path
 
@@ -54,13 +57,13 @@ def run() -> None:
     for day in range(1, DAYS + 1):
         if day == 22:
             try:
-                world.cw.towns["Ironbridge"].resources["coal"] = 100
+                world.cw.towns[TOWN_IRON].resources["coal"] = 100
             except Exception as exc:
                 world.events.append(
                     f"Day {day}: labelled coal event skipped: {exc}")
             world.events.append(
                 "Day 22: SCRIPTED RUN SCENARIO (labelled, not an LLM "
-                "decision): Ironbridge coal potential 300 -> 100/day. "
+                "decision): the iron town coal potential 300 -> 100/day. "
                 "No closure is scripted; closures follow from the "
                 "starvation rule.")
         world.step()
@@ -201,8 +204,8 @@ def run() -> None:
         "## Modifiers -- what is a REAL WRITE and what is ledger-only\n\n"
         "- M1 group formation (REAL WRITE, next day): EmergentGroupEngine "
         "threshold_shift_by_town = clamp(-0.10 x fear - 0.05 x reactivity, -0.10, 0). "
-        "In the current backbone only the Ironbridge parent forms emergent groups, so "
-        "only Ironbridge's shift bites in-run; other towns' shifts are stored and "
+        "In the current backbone only the iron town parent forms emergent groups, so "
+        "only the iron town's shift bites in-run; other towns' shifts are stored and "
         "proved in unit tests but latent in this run.\n"
         "- M2 media faction influence (REAL WRITE, next day): MediaWorld "
         "faction_delta_multiplier_by_town = clamp(1 + 0.50 x fear + 0.25 x reactivity, "
@@ -246,9 +249,9 @@ def run() -> None:
 
     (VAULT / "Reports" / "Run_Summary.md").write_text(
         "# Run Summary -- Population trait tracking\n\n"
-        f"- Run: {DAYS} days, seed {SEED}, mode population_growth, capital Ironbridge, "
-        f"single country Valdris only.\n"
-        "- One labelled run-scenario event only: day-22 Ironbridge coal seam thinning "
+        f"- Run: {DAYS} days, seed {SEED}, mode population_growth, capital the iron town, "
+        f"single country the first entry only.\n"
+        "- One labelled run-scenario event only: day-22 the iron town coal seam thinning "
         "300 -> 100.  No god-mode interventions were re-applied in this run.\n"
         "- No specific entity's trait value, group formation, or outcome was scripted "
         "for a specific day.\n\n"
@@ -282,7 +285,7 @@ def run() -> None:
         "27,000.0).  Those differences are a RULE CHANGE (new baselines), not a "
         "regression and not a determinism failure; the exact old-vs-new numbers are in "
         "the main agent's verification, not smoothed over here.\n"
-        "- M1 bites only in Ironbridge in-run (only the Ironbridge parent forms emergent "
+        "- M1 bites only in the iron town in-run (only the iron town parent forms emergent "
         "groups); M2 only in the three backbone towns (media companies only there); "
         "settlement trait shifts/multipliers are stored but latent in this run.\n"
         "- L1/L2 are ledger-only indices, labelled as such, not writes into wrapped layers.\n"

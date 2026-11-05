@@ -10,6 +10,10 @@ labelled as such.  The institutions policy hook is reset
 to its 0.03 baseline after every test that moves it, so
 no test leaks a rate into another test.
 """
+from vespera.neutral_gen import (
+    TOWN_GRAIN,
+    TOWN_IRON,
+)
 
 import pytest
 
@@ -135,7 +139,7 @@ def test_lender_of_last_resort_loan_and_repayment():
     world = CentralBankWorld(seed=20261024)
     # Starting book reconciles: cash 50 + loans 500 =
     # deposits 200 + equity 350.
-    bank = _bank("bank_test", "Ironbridge", cash=50.0, deposits=200.0,
+    bank = _bank("bank_test", TOWN_IRON, cash=50.0, deposits=200.0,
                  loans=500.0, equity=350.0)
     world.inst.institutions.append(bank)
     world.policy_rate_value = 0.06
@@ -161,10 +165,10 @@ def test_lender_of_last_resort_loan_and_repayment():
 
 def test_bank_failure_resolution_payout_transfer_writeoff():
     world = CentralBankWorld(seed=20261024)
-    failed = _bank("bank_failed", "Ironbridge", status="failed",
+    failed = _bank("bank_failed", TOWN_IRON, status="failed",
                    cash=0.0, deposits=2000.0, loans=800.0, equity=-200.0)
     failed.central_bank_loans = 300.0
-    survivor = _bank("bank_survivor", "Lakeside", cash=5000.0,
+    survivor = _bank("bank_survivor", TOWN_GRAIN, cash=5000.0,
                      deposits=3000.0, loans=1000.0, equity=3000.0)
     world.inst.institutions.extend([failed, survivor])
     # A proper CB loan on the ledger: reserves fell by the
@@ -178,12 +182,12 @@ def test_bank_failure_resolution_payout_transfer_writeoff():
     # One active mortgage on the failed bank, affordable by
     # the survivor; one family depositor over the cap.
     mort = Mortgage(entity_id="mort_1", unit_id="unit_1",
-                    town="Ironbridge", borrower_family_id="fam_1",
+                    town=TOWN_IRON, borrower_family_id="fam_1",
                     bank_id="bank_failed", principal=400.0,
                     balance=400.0, rate=0.05, status="active")
     world.housing.mortgages["mort_1"] = mort
     snap = BankSnapshot(
-        entity_id="bank_failed", name=failed.name, town="Ironbridge",
+        entity_id="bank_failed", name=failed.name, town=TOWN_IRON,
         status="failed", cash=0.0, deposits=2000.0,
         loans_outstanding=800.0, equity=-200.0,
         central_bank_loans=300.0, staff=10.0, defaults=1,

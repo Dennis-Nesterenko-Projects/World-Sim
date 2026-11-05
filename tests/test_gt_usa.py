@@ -1,4 +1,7 @@
 """GT USA standalone pilot tests. New tests only; no existing test modified."""
+from vespera.neutral_gen import (
+    TOWN_IRON,
+)
 
 import math
 
@@ -62,8 +65,8 @@ def test_academia_hook_day1_state():
     assert world.cw.academia_stage == 4
     assert world.cw.academia_students == 600.0
     assert world.cw.academia_faculty == 60.0
-    assert world.cw.academia_town == "Ironbridge"
-    assert world.cw.academia_university_id == "uni_ironbridge"
+    assert world.cw.academia_town == TOWN_IRON
+    assert world.cw.academia_university_id == f"uni_{TOWN_IRON.lower()}"
     assert len(world.cw.academia_departments) == 6
 
 

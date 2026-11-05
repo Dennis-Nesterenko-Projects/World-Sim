@@ -11,6 +11,11 @@ from the fused pass == ratios from the live helpers, and worlds
 unpickled from pre-index checkpoints (no _formation_ctx attribute)
 fall back to the live scans.
 """
+from vespera.neutral_gen import (
+    TOWN_GRAIN,
+    TOWN_IRON,
+    TOWN_TIMBER,
+)
 import pickle
 import unittest
 
@@ -20,19 +25,19 @@ from vespera.emergent_generation import RESOURCE_PRICES, TRANSFORMS, Town
 
 def make_world():
     towns = [
-        Town("Ironbridge", 12000,
+        Town(TOWN_IRON, 12000,
              {"iron_ore": 400, "coal": 300, "timber": 50, "grain": 30,
               "herbs": 0, "fibre": 20}, energy_supply=600, water_supply=400),
-        Town("Lakeside", 9000,
+        Town(TOWN_GRAIN, 9000,
              {"iron_ore": 20, "coal": 20, "timber": 100, "grain": 400,
               "herbs": 20, "fibre": 80}, energy_supply=500, water_supply=600),
-        Town("Harrowfield", 6000,
+        Town(TOWN_TIMBER, 6000,
              {"iron_ore": 50, "coal": 50, "timber": 300, "grain": 200,
               "herbs": 100, "fibre": 50}, energy_supply=400, water_supply=400),
     ]
-    distances = {("Ironbridge", "Lakeside"): 2.0,
-                 ("Ironbridge", "Harrowfield"): 3.0,
-                 ("Lakeside", "Harrowfield"): 2.0}
+    distances = {(TOWN_IRON, TOWN_GRAIN): 2.0,
+                 (TOWN_IRON, TOWN_TIMBER): 3.0,
+                 (TOWN_GRAIN, TOWN_TIMBER): 2.0}
     return ConstructionWorld(towns, seed=20261024, distances=distances,
                              import_enabled=False)
 
@@ -150,7 +155,7 @@ class TestFormationIndex(unittest.TestCase):
         del w2._formation_ctx  # simulate a pre-index checkpoint
         # Live scans work without the attribute, and a step
         # rebuilds/discards the index normally.
-        self.assertIsNotNone(w2.find_supplier("iron_ore", "Ironbridge"))
+        self.assertIsNotNone(w2.find_supplier("iron_ore", TOWN_IRON))
         w2.step()
         self.assertIsNone(getattr(w2, "_formation_ctx", None))
         self.assertEqual(w2.validate().passed, True)

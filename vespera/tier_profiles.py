@@ -377,7 +377,7 @@ def d20_harness_definition() -> dict:
     The Earth town set is published (vespera/earth_world.py,
     tribunal rulings T1-T5, 2026-10-29): formation-rule
     fixture towns, frozen before day 1. The separate S6-X1
-    fix has landed (85714ab, ancestor of HEAD). Valdris
+    fix has landed (85714ab, ancestor of HEAD). the first entry
     scaffolding towns are explicitly not the target and are
     not named as the town set here. Fixture towns are
     generated, never real Earth towns.

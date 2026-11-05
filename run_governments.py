@@ -7,12 +7,12 @@ Security_Vault/, LLM_Vault/, Generator_Vault/,
 Construction_Vault/, Unified_Vault/, or any existing run_*.py.
 
 Hierarchy (see vespera/governments.py for the full design):
-  Aurelia (continent, geography only)
-    Meridian Region (region, geography/weather only -- NOT a state)
-      Valdris (country, Government of Valdris, Chancellor Voss)
-        Central Province (NEW state/province, Governor Marsh)
-          Northfield County (Executive Whitfield) -> Ironbridge, Harrowfield
-          Southport County (Executive Fontaine) -> Lakeside
+  the continent (continent, geography only)
+    the region (region, geography/weather only -- NOT a state)
+      the first entry (country, Government of the first entry, Chancellor Voss)
+        the state (NEW state/province, Governor Marsh)
+          the iron county (Executive Whitfield) -> the iron town, the timber town
+          the grain county (Executive Fontaine) -> the grain town
             towns (mayors Keller / Nair / Ortiz) -> suburbs (geography only)
 
 What is new here, versus the unified run:
@@ -30,10 +30,10 @@ What is new here, versus the unified run:
     1, 15, 30, 45, 60 (town workshop, county road, state power
     line, national grid backbone) with a 3-day review.
   * Policy change by faction influence, never by voting: when
-    Green Accord influence reaches 0.20 (from denied high-risk
+    the green faction influence reaches 0.20 (from denied high-risk
     sites), the state env_standard tightens 0.10 -> 0.25.
 
-ONE scripted run scenario event, labelled: day-22 Ironbridge
+ONE scripted run scenario event, labelled: day-22 the iron town
 coal seam thinning (300 -> 100), as in the unified run.  No
 government outcome is scripted: permits, budgets and policy
 changes all come from the score / fiscal / influence rules.
@@ -50,6 +50,20 @@ change appear well before day 75)
 """
 
 from __future__ import annotations
+from vespera.neutral_gen import (
+    CONTINENT_NAME,
+    COUNTRY_NAME,
+    COUNTY_GRAIN_ID,
+    COUNTY_IRON_ID,
+    COUNTY_IRON_NAME,
+    COUNTY_GRAIN_NAME,
+    REGION_NAME,
+    STATE_NAME,
+    TOWN_GRAIN,
+    TOWN_IRON,
+    TOWN_TIMBER,
+)
+from vespera.country_registry import FIRST_ENTRY
 
 from pathlib import Path
 
@@ -58,7 +72,7 @@ from vespera.governments import (
 )
 from vespera.unified_world import (
     CHARACTERS, GEOGRAPHY, MAYOR_OF_TOWN, NAMED_PLACES, TOWNS,
-    VALDRIS_FACTIONS, UnifiedEvent,
+    PRIMARY_FACTIONS, UnifiedEvent,
 )
 
 ROOT = Path(__file__).resolve().parent
@@ -87,7 +101,7 @@ def run() -> None:
             f"# {name}\n\n- Entity: `{eid}`\n- Parent: [[{parent}]]\n"
             f"- Influence: {influence}, approval: {approval}\n")
         rewritten += 1
-    for fac in VALDRIS_FACTIONS:
+    for fac in PRIMARY_FACTIONS:
         (VAULT / "Entities" / f"{fac.entity_id}.md").write_text(
             f"# {fac.name}\n\n- Entity: `{fac.entity_id}`\n"
             f"- Influence: {fac.influence}\n"
@@ -122,13 +136,13 @@ def run() -> None:
         gov_before = len(world.gov_events)
         routed_before = len(world.routed_permits)
         if day == 22:
-            uw.cw.towns["Ironbridge"].resources["coal"] = 100
+            uw.cw.towns[TOWN_IRON].resources["coal"] = 100
             uw.events.append(UnifiedEvent(
-                day, "resource_event", "Ironbridge coal seam thinning",
+                day, "resource_event", "the iron town coal seam thinning",
                 "SCRIPTED RUN SCENARIO (labelled, not an LLM decision): "
-                "Ironbridge coal potential 300 -> 100/day. No closure "
+                "the iron town coal potential 300 -> 100/day. No closure "
                 "is scripted; closures follow from the starvation rule.",
-                "Ironbridge"))
+                TOWN_IRON))
         world.step()
         # Incremental export: routed permits decided today.
         for app in world.routed_permits[routed_before:]:
@@ -167,7 +181,7 @@ def run() -> None:
                   f"policy changes: {world.policy_changes or 'none'}",
                   f"- Town grievance (governments layer): " + ", ".join(
                       f"{t}: {world.town_grievance(t):.2f}" for t in
-                      ("Ironbridge", "Lakeside", "Harrowfield")),
+                      (TOWN_IRON, TOWN_GRAIN, TOWN_TIMBER)),
                   f"- County grievance: " + ", ".join(
                       f"{cid}: {world.county_grievance(cid):.2f}" for cid in COUNTY_TOWNS),
                   f"- Country grievance: {world.country_grievance():.2f}, "
@@ -175,8 +189,8 @@ def run() -> None:
                   f"- Services: road factors {world.road_factor}, "
                   f"sheriff factors {world.sheriff_factor}, "
                   f"state service factor {world.state_service_factor:.2f}, "
-                  f"Ironbridge police effective patrol "
-                  f"{uw.police.patrol_effectiveness() * world.sheriff_factor['county_northfield']:.1f}",
+                  f"{TOWN_IRON} police effective patrol "
+                  f"{uw.police.patrol_effectiveness() * world.sheriff_factor[COUNTY_IRON_ID]:.1f}",
                   f"- Routed permits: {len(world.routed_permits)} total, "
                   f"{sum(1 for a in world.routed_permits if a.status in ('approved', 'approved_with_conditions'))} approved/conditions, "
                   f"{sum(1 for a in world.routed_permits if a.status == 'denied')} denied, "
@@ -190,7 +204,7 @@ def run() -> None:
                   f"graduates: {fmt(uw.cw.graduates_total)}"]
         (VAULT / "Reports" / "Days" / f"Day_{day:04d}.md").write_text("\n".join(lines) + "\n")
         print(f"{day:3d} | {len(uw.cw.operations):5d} | {asm_out:10.0f} | "
-              f"${store_price:9.0f} | ${budgets['country_valdris']['end']:9,.0f} | "
+              f"${store_price:9.0f} | ${budgets[FIRST_ENTRY.government_id]['end']:9,.0f} | "
               f"{world.factions['faction_green']['influence']:.2f} | "
               f"{world.governments[STATE_ID].policies['env_standard']:.2f} | "
               f"{sum(1 for a in world.routed_permits if a.status in ('approved', 'approved_with_conditions', 'denied')):13d}")
@@ -225,21 +239,26 @@ def run() -> None:
                 f"status {app.status}, breakdown {app.score_breakdown}")
 
     budgets = world.budgets()
+    _exec_iron = FIRST_ENTRY.county_holders[COUNTY_IRON_ID][1]
+    _exec_grain = FIRST_ENTRY.county_holders[COUNTY_GRAIN_ID][1]
+    _mayor_surnames = " / ".join(
+        FIRST_ENTRY.town_holders[t][1].split()[-1]
+        for t in (TOWN_IRON, TOWN_GRAIN, TOWN_TIMBER))
     summary = [f"# Governments run summary ({DAYS} days)", "",
                "## Hierarchy (see vespera/governments.py)",
-               "- Aurelia (continent, geography only) > Meridian Region "
-               "(region, geography/weather only, NOT a state) > Valdris "
-               "(country, Government of Valdris, Chancellor Elena Voss) > "
-               "Central Province (NEW state/province, Governor Helena Marsh, "
-               "both counties) > Northfield County (Executive Nora Whitfield: "
-               "Ironbridge, Harrowfield) and Southport County (Executive "
-               "Dario Fontaine: Lakeside) > towns (Mayors Keller / Nair / "
-               "Ortiz) > suburbs (geography only).",
+               f"- {CONTINENT_NAME} (continent, geography only) > {REGION_NAME} "
+               f"(region, geography/weather only, NOT a state) > {COUNTRY_NAME} "
+               f"(country, Government of {COUNTRY_NAME}, the Chancellor) > "
+               f"{STATE_NAME} (NEW state/province, the Governor, "
+               f"both counties) > {COUNTY_IRON_NAME} (Executive {_exec_iron}: "
+               f"{TOWN_IRON}, {TOWN_TIMBER}) and {COUNTY_GRAIN_NAME} (Executive "
+               f"{_exec_grain}: {TOWN_GRAIN}) > towns (Mayors {_mayor_surnames}) "
+               f"> suburbs (geography only).",
                "- State choice: one province covering both counties, "
                "because a two-county single-country world does not need "
                "two state governments, and cross-county facilities then "
-               "route to exactly one state.  It is named Central Province, "
-               "deliberately distinct from Meridian Region.",
+               f"route to exactly one state.  It is named {STATE_NAME}, "
+               f"deliberately distinct from {REGION_NAME}.",
                "",
                "## Fiscal system",
                "- Country treasury start $120,000: the detailed world's "
@@ -297,13 +316,13 @@ def run() -> None:
                 f"- Road factors: {world.road_factor}; sheriff factors: "
                 f"{world.sheriff_factor}; state service factor: "
                 f"{world.state_service_factor:.2f}",
-                f"- Ironbridge police effective patrol (base x Northfield "
+                f"- the iron town police effective patrol (base x the iron county "
                 f"sheriff factor): "
-                f"{uw.police.patrol_effectiveness() * world.sheriff_factor['county_northfield']:.1f} "
+                f"{uw.police.patrol_effectiveness() * world.sheriff_factor[COUNTY_IRON_ID]:.1f} "
                 f"(base {uw.police.patrol_effectiveness():.1f})",
                 f"- Town grievance (governments layer): " + ", ".join(
                     f"{t}: {world.town_grievance(t):.2f}" for t in
-                    ("Ironbridge", "Lakeside", "Harrowfield")),
+                    (TOWN_IRON, TOWN_GRAIN, TOWN_TIMBER)),
                 f"- County grievance: " + ", ".join(
                     f"{cid}: {world.county_grievance(cid):.2f}" for cid in COUNTY_TOWNS),
                 f"- Country grievance: {world.country_grievance():.2f}",
@@ -338,7 +357,7 @@ def run() -> None:
                 "- No LLM call, no voting/elections, no families/dynasties, "
                 "no god-mode force/spawn notes, no second country, no "
                 "rollback, no quarterly/yearly reports.",
-                "- No continent government (Aurelia is geography only) "
+                "- No continent government (the continent is geography only) "
                 "and no suburb councils.",
                 "- Government tax revenue is deducted from construction "
                 "capital, not from individual enterprise cash: the "
@@ -372,7 +391,7 @@ def run() -> None:
     ]) + "\n")
     (VAULT / "World Index.md").write_text(
         "# Governments on the unified Vespera world\n\n"
-        "Counties, Central Province, and the Government of Valdris "
+        "Counties, the state, and the Government of the first entry "
         "as real actors with budgets, policies, services and "
         "scale-routed permits, on top of the unified world.\n\n"
         "See Reports/Timeline.md, Reports/Validation.md, and Reports/Run_Summary.md.\n")

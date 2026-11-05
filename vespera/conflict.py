@@ -100,7 +100,7 @@ Spillover:
   0.15 * resentment;
 * town spillover: min(0.30, displaced/reference * resentment * 0.50),
   where reference is the local employed population considered
-  (documented in the caller, e.g. the chain's Ironbridge workforce).
+  (documented in the caller, e.g. the chain's the iron town workforce).
 
 Political spillover is recorded as SCORES ONLY in this milestone:
 town_council_pressure and faction_pressure derived from influence

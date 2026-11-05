@@ -12,7 +12,7 @@ missing-gaps bundle:
    per occupied unit, unmet service demand >= 40/day,
    grievance >= 0.50) for 10 consecutive days — and a
    hard cap of MAX_SETTLEMENTS = 2 settlements per run.
-   The 30-day situation run therefore got only Southport,
+   The 30-day situation run therefore got only the grain county,
    and no run ever got a third town.  This layer adds a
    documented OPTION, not just a higher cap:
 
@@ -33,13 +33,13 @@ missing-gaps bundle:
    towns form one after another, not all at once.
 
 2. A capital city.  NO capital city existed as an entity
-   before this milestone.  Ironbridge is the largest town
+   before this milestone.  the iron town is the largest town
    (12,000) and the Chancellor was counted once in
-   Ironbridge "as the seat of government for reporting"
+   the iron town "as the seat of government for reporting"
    (vespera/trades.py) — a reporting convention, not a
-   capital.  This layer designates Ironbridge as the
-   capital city of Valdris, as a documented SETTING
-   (CAPITAL_TOWN = "Ironbridge"), so a future change of
+   capital.  This layer designates the iron town as the
+   capital city of the first entry, as a documented SETTING
+   (CAPITAL_TOWN = the iron town's name), so a future change of
    capital is a setting change, not a code rewrite.  It
    does NOT conjure a purpose-built separate capital town
    and does NOT move population to create one — that
@@ -62,7 +62,7 @@ expansion world reads it during its own step; it is
 never set after the fact to justify a town that already
 formed.  A growth candidate's origins are all three
 backbone towns (growth is country-wide), its dominant
-origin is the largest town (Ironbridge), and its charter
+origin is the largest town (the iron town), and its charter
 therefore routes to the state (origins span counties),
 with the same charter score (0.5 * trust + 0.5 *
 approval) and bar (0.50), the same BUILDING_DAYS (5),
@@ -85,16 +85,16 @@ at this scale, as before).
 
 CAPITAL RECORD AND BUDGET (LEDGER-ONLY, STATED PLAINLY)
 ----------------------------------------------------------
-- Capital town: Ironbridge (CAPITAL_TOWN setting).
+- Capital town: the iron town (CAPITAL_TOWN setting).
 - Designation day: day 1 of the run (the first step).
-- Seat: the country government (country_valdris,
-  Government of Valdris), whose holder is Chancellor
-  Elena Voss — read from the governments layer at run
+- Seat: the country government (the first entry's government,
+  Government of the first entry), whose holder is Chancellor
+  the Chancellor — read from the governments layer at run
   time, not hardcoded as a claim about a person.
 - Capital administration staff: aggregate count,
-  target = max(5, Ironbridge backbone population //
+  target = max(5, the iron town backbone population //
   1,000) = 12 for a 12,000-person capital.  Staff are a
-  labour claim (12 against an Ironbridge labour supply
+  labour claim (12 against an the iron town labour supply
   of several thousand), capped in that sense, but NOT
   subtracted from backbone construction labour ledgers
   — the same stated caveat as every earlier layer's
@@ -122,7 +122,7 @@ CAPITAL RECORD AND BUDGET (LEDGER-ONLY, STATED PLAINLY)
 - Capital effect, stated plainly: designation + budget +
   reporting layer.  Capital status does NOT change any
   backbone number in-run — no backbone write to
-  Ironbridge population, rent, service demand, or
+  the iron town population, rent, service demand, or
   country treasury.  The measured capital effects are
   the administration cost itself, the staff claim, and
   the capital town report; anything binding beyond that
@@ -160,14 +160,19 @@ inside the wrapped world; it is not new here.
 NO real LLM call, no voting (charter is a government
 decision, never a vote), no god-mode force/spawn notes
 in this run, no rollback / branch-restore, no second
-country (Valdris only — new towns and the capital are
-inside Valdris), no hardcoded ethnic identities, family
+country (the first entry only — new towns and the capital are
+inside the first entry), no hardcoded ethnic identities, family
 names, company names, or individual names, and no
 named individual migrants or capital staff (all are
 aggregate counts by town).
 """
 
 from __future__ import annotations
+from vespera.neutral_gen import (
+    COUNTRY_NAME,
+    TOWN_IRON,
+)
+from vespera.country_registry import FIRST_ENTRY
 
 import math
 from dataclasses import dataclass, field
@@ -179,7 +184,7 @@ from vespera.services import TOWNS
 
 # -- documented settings --------------------------------------------
 EXPANSION_MODE = "population_growth"  # mode this milestone runs in
-CAPITAL_TOWN = "Ironbridge"  # setting: change this to move the capital
+CAPITAL_TOWN = TOWN_IRON  # setting: change this to move the capital
 POP_GROWTH_TOTAL_MIN = 27_005.0  # demographics total, start 27,000 + 5
 CAPITAL_SEED = 5_000.0
 CAPITAL_ALLOCATION_PER_DAY = 50.0
@@ -198,8 +203,8 @@ def clamp(x: float, lo: float, hi: float) -> float:
 class CapitalRecord:
     town: str = CAPITAL_TOWN
     designation_day: Optional[int] = None
-    seat_government_id: str = "country_valdris"
-    seat_government_name: str = "Government of Valdris"
+    seat_government_id: str = FIRST_ENTRY.government_id
+    seat_government_name: str = f"Government of {COUNTRY_NAME}"
     chancellor_name: str = ""
     staff: float = 0.0
     fund_seed: float = CAPITAL_SEED
@@ -289,7 +294,7 @@ class TownsCapitalWorld:
         gov = self._find_obj("GovernmentsWorld")
         if gov is None:
             return
-        country = (getattr(gov, "governments", {}) or {}).get("country_valdris")
+        country = (getattr(gov, "governments", {}) or {}).get(FIRST_ENTRY.government_id)
         if country is not None:
             self.capital.seat_government_name = getattr(country, "name", self.capital.seat_government_name)
             holder = getattr(country, "holder", None)
@@ -351,7 +356,7 @@ class TownsCapitalWorld:
             self.capital.designation_day = self.day
             self.events.append(
                 f"Day {self.day}: CAPITAL DESIGNATED: {self.capital_town} "
-                f"is the capital city of Valdris (setting CAPITAL_TOWN, "
+                f"is the capital city of the first entry (setting CAPITAL_TOWN, "
                 f"seat of {self.capital.seat_government_name}, "
                 f"holder {self.capital.chancellor_name or 'unrecorded'})")
         self.capital.staff = self._capital_staff_target()

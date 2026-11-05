@@ -14,7 +14,7 @@ but it does NOT rewrite backbone ledgers.
 
 WHAT WAS MISSING, AND WHAT THIS ADDS
 --------------------------------------
-Before this layer, Valdris had a university (academia) and
+Before this layer, the first entry had a university (academia) and
 trade schools, but no primary or secondary schools.  The
 demographics child cohort (ages 0-17) existed only as a
 school-age demand index, and the wiring milestone fed that
@@ -89,7 +89,7 @@ graduate pool.  Supplies are a layer ledger, not backbone
 company cash transfers.
 
 No real LLM call, no voting, no god-mode interventions in
-this run, no rollback, no second country (Valdris only).
+this run, no rollback, no second country (the first entry only).
 Children are aggregate cohort counts by town and band
 only; no named individual child is modelled.  Determinism:
 hashlib.md5, never Python hash(), for every threshold and

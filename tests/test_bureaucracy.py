@@ -3,6 +3,14 @@
 GovernmentsWorld-direct tests (no full chain step) except where
 noted. Design: ~/workspace/your_files/vespera-design-bureaucracy-bargaining.md
 """
+from vespera.neutral_gen import (
+    COUNTY_IRON_ID,
+    TOWN_GRAIN,
+    TOWN_IRON,
+    TOWN_TIMBER,
+    COUNTRY_NAME,
+)
+from vespera.country_registry import FIRST_ENTRY
 
 import pytest
 
@@ -24,20 +32,20 @@ def _set_influences(govw, **kw):
 def test_queue_gates_decisions_and_spreads_them():
     govw = _fresh()
     govw.day = 1
-    gov = govw.governments["town_ironbridge"]
+    gov = govw.governments[f"town_{TOWN_IRON.lower()}"]
     gov.staff = 2.0
-    # 1 routed permit already lands at Ironbridge on day 1; add 3
+    # 1 routed permit already lands at the iron town on day 1; add 3
     # more so the authority holds 4 with capacity 2/day.
     govw._generate_routed()
     for i in range(3):
-        govw._new_routed(f"Extra Workshop {i}", ("Ironbridge",),
+        govw._new_routed(f"Extra Workshop {i}", (TOWN_IRON,),
                          "town_facility", "tools", "Tools",
                          0.05, 20.0, 2.8)
     assert len(gov.queue) == 4
     govw.day = 4
     govw._decide_routed()
     decided_day4 = [p for p in govw.routed_permits
-                    if p.authority_id == "town_ironbridge"
+                    if p.authority_id == f"town_{TOWN_IRON.lower()}"
                     and p.status not in ("pending", "delayed")]
     assert len(decided_day4) == 2  # capacity 2, not all 4
     assert len(gov.queue) == 2
@@ -46,7 +54,7 @@ def test_queue_gates_decisions_and_spreads_them():
     assert len(gov.queue) == 0
     assert all(p.status not in ("pending", "delayed")
                for p in govw.routed_permits
-               if p.authority_id == "town_ironbridge")
+               if p.authority_id == f"town_{TOWN_IRON.lower()}")
     # Queue identity: enqueued == executed + queued.
     assert gov.queue_enqueued == gov.queue_executed + len(gov.queue)
     # (Full validate() needs grid state from stepped days, so it is
@@ -57,13 +65,13 @@ def test_queue_gates_decisions_and_spreads_them():
 def test_zero_staff_processes_nothing():
     govw = _fresh()
     govw.day = 1
-    gov = govw.governments["town_ironbridge"]
+    gov = govw.governments[f"town_{TOWN_IRON.lower()}"]
     gov.staff = 0.0
     govw._generate_routed()
     govw.day = 4
     govw._decide_routed()
     iron = [p for p in govw.routed_permits
-            if p.authority_id == "town_ironbridge"]
+            if p.authority_id == f"town_{TOWN_IRON.lower()}"]
     assert iron and all(p.status == "pending" for p in iron)
     gov.staff = 1.0
     govw.day = 5
@@ -74,10 +82,10 @@ def test_zero_staff_processes_nothing():
 def test_delayed_permit_requeues_at_full_cost():
     govw = _fresh()
     govw.day = 1
-    gov = govw.governments["town_ironbridge"]
+    gov = govw.governments[f"town_{TOWN_IRON.lower()}"]
     gov.staff = 2.0
     # A high-risk permit against a low-safety authority delays.
-    app = govw._new_routed("Risky Plant", ("Ironbridge",),
+    app = govw._new_routed("Risky Plant", (TOWN_IRON,),
                            "town_facility", "metal", "Metal",
                            0.30, 25.0, 2.6)
     app.decision_day = 1
@@ -100,11 +108,11 @@ def test_delayed_permit_requeues_at_full_cost():
 def test_stagnation_after_ten_over_days_and_recovery():
     govw = _fresh()
     govw.day = 1
-    gov = govw.governments["town_ironbridge"]
+    gov = govw.governments[f"town_{TOWN_IRON.lower()}"]
     gov.staff = 1.0
     gov.staff_target = 1.0
     for i in range(30):
-        govw._new_routed(f"Backlog {i}", ("Ironbridge",),
+        govw._new_routed(f"Backlog {i}", (TOWN_IRON,),
                          "town_facility", "tools", "Tools",
                          0.05, 20.0, 2.8)
     hit_proved = False
@@ -132,9 +140,9 @@ def test_stagnation_after_ten_over_days_and_recovery():
 
 def test_wages_identity_and_attrition_before_wages():
     govw = _fresh()
-    gov = govw.governments["town_ironbridge"]
+    gov = govw.governments[f"town_{TOWN_IRON.lower()}"]
     gov.staff = 2.0
-    gov.staff_by_town = {"Ironbridge": 2.0}
+    gov.staff_by_town = {TOWN_IRON: 2.0}
     gov.staff_target = 2.0
     govw._fiscal_step()
     # Standalone GovernmentsWorld: economy has not published a
@@ -159,18 +167,18 @@ def test_wages_identity_and_attrition_before_wages():
 def test_package_agreed_and_enacted_whole():
     govw = _fresh()
     govw.day = 30
-    gov = govw.governments["country_valdris"]
+    gov = govw.governments[FIRST_ENTRY.government_id]
     _set_influences(govw, green=0.9, industrial=0.2, labour=0.5,
                     agrarian=0.3, fiscal=0.1)
     # Queue an Energy permit at the country so the staff-target
     # stance has an industrial share to work with.
-    govw._new_routed("Valdris National Grid Backbone",
-                     ("Ironbridge", "Lakeside", "Harrowfield"),
+    govw._new_routed(f"{COUNTRY_NAME} National Grid Backbone",
+                     (TOWN_IRON, TOWN_GRAIN, TOWN_TIMBER),
                      "national_grid", "energy", "Energy",
                      0.20, 50.0, 2.0)
-    govw._next_round_day["country_valdris"] = 30
+    govw._next_round_day[FIRST_ENTRY.government_id] = 30
     govw._bargaining_round(gov)
-    pkgs = [p for p in govw.packages if p.gov_id == "country_valdris"]
+    pkgs = [p for p in govw.packages if p.gov_id == FIRST_ENTRY.government_id]
     assert pkgs, "no package agreed"
     pkg = pkgs[0]
     assert len(pkg.entries) >= 2
@@ -197,14 +205,14 @@ def test_package_agreed_and_enacted_whole():
 def test_package_blocked_by_cooldown_waits_whole():
     govw = _fresh()
     govw.day = 30
-    gov = govw.governments["country_valdris"]
+    gov = govw.governments[FIRST_ENTRY.government_id]
     _set_influences(govw, green=0.9, industrial=0.2, labour=0.5,
                     agrarian=0.3, fiscal=0.1)
-    govw._new_routed("Valdris National Grid Backbone",
-                     ("Ironbridge", "Lakeside", "Harrowfield"),
+    govw._new_routed(f"{COUNTRY_NAME} National Grid Backbone",
+                     (TOWN_IRON, TOWN_GRAIN, TOWN_TIMBER),
                      "national_grid", "energy", "Energy",
                      0.20, 50.0, 2.0)
-    govw._next_round_day["country_valdris"] = 30
+    govw._next_round_day[FIRST_ENTRY.government_id] = 30
     govw._bargaining_round(gov)
     pkg = govw.packages[-1]
     # Move one policy meanwhile: the whole package must wait.
@@ -249,27 +257,27 @@ def test_round_with_no_cross_policy_pair_costs_nothing():
     # no approval cost, no influence shift, next round in 30 days.
     govw = _fresh()
     govw.day = 30
-    gov = govw.governments["country_valdris"]
+    gov = govw.governments[FIRST_ENTRY.government_id]
     for policy in ("base_tax_rate", "safety_standard_floor",
                    "subsidy_threshold"):
-        govw._policy_cooldown_until[("country_valdris", policy)] = 120
-    govw._next_round_day["country_valdris"] = 30
+        govw._policy_cooldown_until[(FIRST_ENTRY.government_id, policy)] = 120
+    govw._next_round_day[FIRST_ENTRY.government_id] = 30
     before_approval = gov.holder.approval
     govw._bargaining_round(gov)
     assert [b for b in govw.bargaining_log
-            if b["gov"] == "country_valdris"
+            if b["gov"] == FIRST_ENTRY.government_id
             and b["kind"] == "round_no_pair"]
     assert not [b for b in govw.bargaining_log
-                if b["gov"] == "country_valdris"
+                if b["gov"] == FIRST_ENTRY.government_id
                 and b["kind"] == "breakdown"]
     assert gov.holder.approval == pytest.approx(before_approval)
-    assert govw._next_round_day["country_valdris"] == 60
+    assert govw._next_round_day[FIRST_ENTRY.government_id] == 60
 
 
 def test_unilateral_after_failed_package_pays_costs():
     govw = _fresh()
     govw.day = 30
-    gov = govw.governments["country_valdris"]
+    gov = govw.governments[FIRST_ENTRY.government_id]
     _set_influences(govw, green=0.9, labour=0.9, industrial=0.9,
                     agrarian=0.0, fiscal=0.0)
     # Tax AND subsidy in cooldown: tax-down is a pure gain that
@@ -277,16 +285,16 @@ def test_unilateral_after_failed_package_pays_costs():
     # subsidy-down pairs the same way. With both out, the safety
     # floor alone clears the unilateral margin while every pair
     # fails the loss cap (Industrial loses, never gains in a pair).
-    govw._policy_cooldown_until[("country_valdris",
+    govw._policy_cooldown_until[(FIRST_ENTRY.government_id,
                                  "subsidy_threshold")] = 120
-    govw._policy_cooldown_until[("country_valdris",
+    govw._policy_cooldown_until[(FIRST_ENTRY.government_id,
                                  "base_tax_rate")] = 120
-    govw._next_round_day["country_valdris"] = 30
+    govw._next_round_day[FIRST_ENTRY.government_id] = 30
     before_approval = gov.holder.approval
     before_trust = gov.trust
     govw._bargaining_round(gov)
     uni = [p for p in govw.packages
-           if p.gov_id == "country_valdris" and p.unilateral]
+           if p.gov_id == FIRST_ENTRY.government_id and p.unilateral]
     assert uni, "no unilateral action queued"
     gov.staff = 20.0
     govw._decide_routed()
@@ -300,7 +308,7 @@ def test_unilateral_after_failed_package_pays_costs():
 def test_unilateral_frozen_doubles_approval_leaves_trust():
     govw = _fresh()
     govw.day = 3
-    gov = govw.governments["town_ironbridge"]
+    gov = govw.governments[f"town_{TOWN_IRON.lower()}"]
     gov.record_sanction(day=0, holder_name="Mayor Test", fine_unpaid=0.0)
     before_approval = gov.holder.approval
     before_trust = gov.trust
@@ -319,35 +327,35 @@ def test_frozen_government_signs_no_package():
     # is frozen (at day 30 it would already be scarred, not frozen).
     govw = _fresh()
     govw.day = 3
-    gov = govw.governments["town_ironbridge"]
+    gov = govw.governments[f"town_{TOWN_IRON.lower()}"]
     gov.record_sanction(day=0, holder_name="Mayor Test", fine_unpaid=0.0)
-    govw._next_round_day["town_ironbridge"] = 3
+    govw._next_round_day[f"town_{TOWN_IRON.lower()}"] = 3
     govw._bargaining_round(gov)
     assert [b for b in govw.bargaining_log
-            if b["gov"] == "town_ironbridge"
+            if b["gov"] == f"town_{TOWN_IRON.lower()}"
             and b["kind"] == "round_skipped_frozen"]
     assert not [p for p in govw.packages
-                if p.gov_id == "town_ironbridge"]
+                if p.gov_id == f"town_{TOWN_IRON.lower()}"]
 
 
 # -- policy connections ---------------------------------------------------
 
 def test_policy_connections_move_live_factors_and_rates():
     govw = _fresh()
-    county = govw.governments["county_northfield"]
+    county = govw.governments[COUNTY_IRON_ID]
     govw._apply_policy_change(county, "road_policy", 1.20,
                               "test", None)
     govw._refresh_factors()
-    assert govw.road_factor["county_northfield"] == pytest.approx(1.20)
-    country = govw.governments["country_valdris"]
+    assert govw.road_factor[COUNTY_IRON_ID] == pytest.approx(1.20)
+    country = govw.governments[FIRST_ENTRY.government_id]
     govw._apply_policy_change(country, "base_tax_rate", 0.07, "test", None)
     assert govw._effective_tax_rates()["country"] == pytest.approx(0.07)
-    town = govw.governments["town_ironbridge"]
+    town = govw.governments[f"town_{TOWN_IRON.lower()}"]
     govw._apply_policy_change(town, "local_fee", 0.02, "test", None)
-    assert govw._effective_tax_rates()["town_Ironbridge"] == \
+    assert govw._effective_tax_rates()[f"town_{TOWN_IRON}"] == \
         pytest.approx(0.02)
     # Cooldown shared: the same policy cannot move again within 90.
-    assert govw._policy_cooldown_until[("county_northfield",
+    assert govw._policy_cooldown_until[(COUNTY_IRON_ID,
                                         "road_policy")] == govw.day + 90
     # Tariff slot exists but is never a bargaining candidate.
     assert country.policies["tariff_schedule"] == 0.0
@@ -356,14 +364,14 @@ def test_policy_connections_move_live_factors_and_rates():
     # Env trigger behaviour preserved (economic integrity test
     # covers the full sequence; here the cooldown gate shape).
     assert govw._policy_cooldown_until.get(
-        ("country_valdris", "tariff_schedule")) is None
+        (FIRST_ENTRY.government_id, "tariff_schedule")) is None
 
 
 # -- corruption discretion -------------------------------------------------
 
 def test_backlog_discretion_scales_with_queue_and_capacity():
     corr = CorruptionWorld(seed=20261024)
-    gov = corr.gov.governments["town_ironbridge"]
+    gov = corr.gov.governments[f"town_{TOWN_IRON.lower()}"]
     assert corr._backlog_discretion(gov) == 0.0
     gov.staff = 1.0
     for i in range(3):

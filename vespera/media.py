@@ -275,8 +275,8 @@ def unserved_niches(affinities: Dict[str, float], served: set,
                     min_affinity: float = NICHE_AFFINITY_MIN) -> list:
     """Stance niches with real local demand that no operating
     outlet serves, best affinity first.  Factions with no
-    supported sectors (Fiscal Conservatives, Labour Alliance
-    in the Valdris five) can never clear the sector bar --
+    supported sectors (the fiscal faction, the labour faction
+    in the first entry five) can never clear the sector bar --
     their niches are unmeasurable by this signal and are a
     stated follow-up, not silently scored zero and forgotten."""
     return sorted((fid for fid, aff in affinities.items()

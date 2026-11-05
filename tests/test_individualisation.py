@@ -1,4 +1,9 @@
 """Tests for vespera/individualisation.py — pop landlords, tenants, travellers."""
+from vespera.neutral_gen import (
+    TOWN_GRAIN,
+    TOWN_IRON,
+    TOWN_TIMBER,
+)
 
 from vespera.individualisation import (
     IndividualisationWorld, PopLandlord, Tenant, Traveller, md5_offset,
@@ -13,21 +18,21 @@ def _world(days=10):
 
 def test_landlord_formation_and_cash_identity():
     world = _world(10)
-    for town in ("Ironbridge", "Lakeside", "Harrowfield"):
+    for town in (TOWN_IRON, TOWN_GRAIN, TOWN_TIMBER):
         assert any(l.town == town and l.status == "operating"
                    for l in world.landlords.values()), town
     for landlord in world.landlords.values():
         assert landlord.cash_identity_ok(), landlord.landlord_id
-    # Targets: Ironbridge 3, Lakeside 2, Harrowfield 1.
+    # Targets: the iron town 3, the grain town 2, the timber town 1.
     counts = {}
     for landlord in world.operating_landlords():
         counts[landlord.town] = counts.get(landlord.town, 0) + 1
-    assert counts["Ironbridge"] == 3
-    assert counts["Lakeside"] == 2
-    assert counts["Harrowfield"] == 1
-    # Mortgages: Ironbridge only.
+    assert counts[TOWN_IRON] == 3
+    assert counts[TOWN_GRAIN] == 2
+    assert counts[TOWN_TIMBER] == 1
+    # Mortgages: the iron town only.
     for landlord in world.landlords.values():
-        if landlord.town == "Ironbridge":
+        if landlord.town == TOWN_IRON:
             assert landlord.mortgage_initial == 400.0
             assert 0.03 <= landlord.mortgage_rate <= 0.07
         else:
@@ -56,12 +61,12 @@ def test_traveller_accounting_identity():
     # module header), so this is checked via the delivered-by-pair
     # aggregate, not by scanning the active dict for delivered records.
     by_pair = world.delivered_by_pair_counts()
-    for origin, destination in (("Ironbridge", "Lakeside"),
-                                ("Lakeside", "Ironbridge"),
-                                ("Ironbridge", "Harrowfield"),
-                                ("Harrowfield", "Ironbridge"),
-                                ("Lakeside", "Harrowfield"),
-                                ("Harrowfield", "Lakeside")):
+    for origin, destination in ((TOWN_IRON, TOWN_GRAIN),
+                                (TOWN_GRAIN, TOWN_IRON),
+                                (TOWN_IRON, TOWN_TIMBER),
+                                (TOWN_TIMBER, TOWN_IRON),
+                                (TOWN_GRAIN, TOWN_TIMBER),
+                                (TOWN_TIMBER, TOWN_GRAIN)):
         assert by_pair.get((origin, destination), 0) > 0, (origin, destination)
 
 
@@ -69,9 +74,9 @@ def test_travel_days_from_distances():
     world = _world(10)
     for traveller in world.travellers.values():
         pair = {traveller.origin, traveller.destination}
-        if pair == {"Ironbridge", "Harrowfield"}:
+        if pair == {TOWN_IRON, TOWN_TIMBER}:
             assert traveller.travel_days == 3
-        elif pair in ({"Ironbridge", "Lakeside"}, {"Lakeside", "Harrowfield"}):
+        elif pair in ({TOWN_IRON, TOWN_GRAIN}, {TOWN_GRAIN, TOWN_TIMBER}):
             assert traveller.travel_days == 2
 
 
@@ -99,7 +104,7 @@ def test_layer_indices_bounded_and_distinct():
 def test_landlord_sale_on_distress():
     world = _world(5)
     landlord = next(l for l in world.operating_landlords()
-                    if l.town == "Lakeside")
+                    if l.town == TOWN_GRAIN)
     landlord.cash = -10.0
     landlord.distress_days = 9
     tenant_id = landlord.tenant_id
@@ -115,12 +120,12 @@ def test_traveller_cancellation_after_queue_limit():
     # traveller (smaller id sorts first, FIFO), so the old traveller
     # cannot depart this step and must be cancelled instead.
     blocker = Traveller(
-        traveller_id="trav_0000", origin="Ironbridge",
-        destination="Lakeside", purpose="work", status="queued",
+        traveller_id="trav_0000", origin=TOWN_IRON,
+        destination=TOWN_GRAIN, purpose="work", status="queued",
         generated_day=world.day, queued_since_day=world.day)
     traveller = Traveller(
-        traveller_id="trav_test", origin="Ironbridge",
-        destination="Lakeside", purpose="work", status="queued",
+        traveller_id="trav_test", origin=TOWN_IRON,
+        destination=TOWN_GRAIN, purpose="work", status="queued",
         generated_day=world.day, queued_since_day=world.day - 8)
     world.travellers[blocker.traveller_id] = blocker
     world.travellers[traveller.traveller_id] = traveller

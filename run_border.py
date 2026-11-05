@@ -12,19 +12,19 @@ Run:  python run_border.py [--days N] [--vault DIR]
               the registry baseline; the gate is ZERO diff except
               the registry_metadata allowlist and the border
               section, which the baseline has no keys for)
-       python run_border.py --aldenmark [--days 75]
+       python run_border.py --second-entry [--days 75]
               [--vault Border_Vault_TwoCountry]
               (two-country evidence run: ZERO scenario events)
-       python run_border.py --aldenmark --shock DAY:TOWN:RESOURCE:VALUE
+       python run_border.py --second-entry --shock DAY:TOWN:RESOURCE:VALUE
               (labelled supply shocks only, e.g. E1/E2; repeatable)
 
 Vault: Border_Vault/ (default)
 Days: 75 (default), seed 20261024, mode population_growth, capital
-       Ironbridge.
+       the iron town.
 Chain: BorderCoreWorld over TransportLegWorld over MarketWorld
        over BailPrisonWorld.
 
-Valdris-only gate config: day-22 Ironbridge coal seam thinning
+first-entry-only gate config: day-22 the iron town coal seam thinning
 300 -> 100, as in the transport/registry baselines, so this run
 is comparable (ops 148 / capital $34,585.93 / demographics
 27,018.79 / settlements 1/964.0 / bail 44/15 / prison 4 = 4).
@@ -35,12 +35,15 @@ No god-mode interventions. No LLM calls. No voting. No rollback.
 """
 
 from __future__ import annotations
+from vespera.neutral_gen import (
+    TOWN_IRON,
+)
 
 import argparse
 import json
 from pathlib import Path
 
-from vespera.aldenmark_gen import generate_aldenmark_entry
+from vespera.country_registry import generate_second_entry
 from vespera.border_core import BorderCoreWorld
 
 ROOT = Path(__file__).resolve().parent
@@ -129,8 +132,8 @@ def _border_figures(world):
             out["shipments_by_class"].get(s.kind, 0) + 1
         if s.status == "delivered":
             row = out["volumes"].setdefault(
-                s.good, {"valdris->aldenmark": 0.0,
-                         "aldenmark->valdris": 0.0})
+                s.good, {f"{PRIMARY_COUNTRY_ID}->{SECOND_COUNTRY_ID}": 0.0,
+                         f"{SECOND_COUNTRY_ID}->{PRIMARY_COUNTRY_ID}": 0.0})
             key = f"{s.exp_country}->{s.imp_country}"
             row[key] = row.get(key, 0.0) + s.delivered_qty
     for node, crossing in world.crossings.items():
@@ -219,7 +222,7 @@ def _parse_shock(spec: str):
 
 
 def run(days: int, vault: Path, resume_from=None, baseline_json=None,
-        aldenmark: bool = False, shocks=(), history: bool = False,
+        second_entry: bool = False, shocks=(), history: bool = False,
         history_depth: int = 100) -> None:
     vault.mkdir(exist_ok=True)
     (vault / "Reports").mkdir(exist_ok=True)
@@ -242,13 +245,13 @@ def run(days: int, vault: Path, resume_from=None, baseline_json=None,
         pkl = resolve_resume_path(resume_from)
         world, _harness, meta = load_checkpoint(pkl)
         verify_config(meta, seed=SEED, expansion_mode="population_growth",
-                      capital_town="Ironbridge")
+                      capital_town=TOWN_IRON)
         start_day = world.day
         print(f"resumed from day {start_day} ({pkl})")
     else:
-        if aldenmark:
+        if second_entry:
             world = BorderCoreWorld(
-                seed=SEED, countries=[generate_aldenmark_entry(SEED)])
+                seed=SEED, countries=[generate_second_entry(SEED)])
         else:
             world = BorderCoreWorld(seed=SEED)
         start_day = 0
@@ -269,11 +272,11 @@ def run(days: int, vault: Path, resume_from=None, baseline_json=None,
 
     ckpt_info = None
     for day in range(start_day + 1, days + 1):
-        # Gate run: day-22 Ironbridge coal event only (Valdris-only).
+        # Gate run: day-22 the iron town coal event only (first-entry-only).
         # Two-country runs: zero scenario events unless --shock given.
-        if day == 22 and not aldenmark:
+        if day == 22 and not second_entry:
             try:
-                world.cw.towns["Ironbridge"].resources["coal"] = 100
+                world.cw.towns[TOWN_IRON].resources["coal"] = 100
             except Exception:
                 pass
         for town, resource, value in shock_map.get(day, []):
@@ -320,7 +323,7 @@ def run(days: int, vault: Path, resume_from=None, baseline_json=None,
             baseline = json.load(fh)
         diffs = _walk_diff(baseline, figures)
         with open(vault / "Reports" / "Gate_Diff.md", "w") as fh:
-            fh.write("# Border-core Valdris-only gate diff (75 days)\n\n")
+            fh.write("# Border-core first-entry-only gate diff (75 days)\n\n")
             fh.write("Gate: ZERO diff vs the registry baseline except "
                      "the registry_metadata allowlist, the border "
                      "section, and the per-country capital split.\n\n")
@@ -391,7 +394,7 @@ def main() -> None:
     ap.add_argument("--vault", default="Border_Vault")
     ap.add_argument("--resume-from", default=None)
     ap.add_argument("--baseline-json", default=None)
-    ap.add_argument("--aldenmark", action="store_true")
+    ap.add_argument("--second-entry", action="store_true")
     ap.add_argument("--shock", action="append", default=[],
                     help="DAY:TOWN:RESOURCE:VALUE labelled supply shock")
     ap.add_argument("--history", action="store_true", default=False,
@@ -401,7 +404,7 @@ def main() -> None:
                     help="history depth in years (default 100)")
     args = ap.parse_args()
     run(args.days, Path(args.vault), resume_from=args.resume_from,
-        baseline_json=args.baseline_json, aldenmark=args.aldenmark,
+        baseline_json=args.baseline_json, second_entry=args.second_entry,
         shocks=args.shock, history=args.history,
         history_depth=args.history_depth)
 

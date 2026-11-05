@@ -1,10 +1,13 @@
 """Tests for the stock exchange: listing, register, price, dividends."""
+from vespera.neutral_gen import (
+    TOWN_IRON,
+)
 
 from vespera.companies import Company
 from vespera.exchange import ExchangeWorld
 
 
-def _company(eid, name, town="Ironbridge", cash=5000.0, profit=1000.0,
+def _company(eid, name, town=TOWN_IRON, cash=5000.0, profit=1000.0,
              workforce=20.0):
     return Company(entity_id=eid, name=name, town=town,
                    kind="construction", sector="Tools", cash=cash,
@@ -166,16 +169,16 @@ def test_pop_wealth_pools_seed_and_trade():
     w.registry.add(comp)
     listing = w._list(comp)
     pool = next(p for p in w.pop_pools
-                if p.town == "Ironbridge" and p.tier == "low")
+                if p.town == TOWN_IRON and p.tier == "low")
     before = pool.cash
-    trade = w._trade(listing, "POP:Ironbridge:low",
-                     "Pop wealth pool — Ironbridge (low)",
+    trade = w._trade(listing, f"POP:{TOWN_IRON}:low",
+                     f"Pop wealth pool — {TOWN_IRON} (low)",
                      f"TREASURY:{comp.entity_id}",
                      comp.name + " (treasury)", 100)
     assert trade is not None
     assert pool.cash == before - trade.value - trade.fee
-    assert w.holdings[listing.ticker]["POP:Ironbridge:low"] == 100
+    assert w.holdings[listing.ticker][f"POP:{TOWN_IRON}:low"] == 100
     assert w._register_reconciles(listing)
     # Pop holdings are reported separately from company/bank.
     pop = w.pop_holdings()
-    assert pop[listing.ticker]["POP:Ironbridge:low"] == 100
+    assert pop[listing.ticker][f"POP:{TOWN_IRON}:low"] == 100

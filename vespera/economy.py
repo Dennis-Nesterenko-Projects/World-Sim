@@ -21,7 +21,7 @@ layer wages from them would break those identities.
 
 WHAT WAS MISSING, AND WHAT THIS ADDS
 --------------------------------------
-Before this layer, Valdris ran on a flat $2/day backbone
+Before this layer, the first entry ran on a flat $2/day backbone
 wage for every worker, so a per-person income bracket on
 the backbone wage alone would put every worker in the same
 bracket (see vespera/companies.py).  There was no price
@@ -224,7 +224,7 @@ class Debt:
     # repayment (interest-first portion included) while principal
     # fell only by the principal portion, so the identity
     # issued - repaid - written = principal was exact only when
-    # interest repaid was ~0 (Harrowfield: -1.33, exactly the
+    # interest repaid was ~0 (the timber town: -1.33, exactly the
     # interest repaid).  Interest repaid is now tracked
     # separately in interest_repaid_total; total cash repaid is
     # repaid_total + interest_repaid_total.  No amount, rate,
@@ -517,10 +517,10 @@ class EconomyWorld:
         Per-country: the rate is the borrowing rate of the
         government's own country (policy + spread, written per
         country by the central bank). The legacy scalar is the
-        Valdris fallback only — applying it to Aldenmark's
-        governments priced their borrowing at Valdris's rate.
+        the first entry fallback only — applying it to the second entry's
+        governments priced their borrowing at the first entry's rate.
         With no gov_id, or no per-country rate, the legacy
-        scalar is returned (the Valdris-only behaviour)."""
+        scalar is returned (the first-entry-only behaviour)."""
         cb = self._find_obj("CentralBankWorld")
         if cb is not None:
             try:
@@ -813,10 +813,10 @@ class EconomyWorld:
         skill = self._skill_by_town()
         places = self.places()
         # REGISTRY (phase 2): places() is the backbone's towns +
-        # settlements (Valdris-only in a two-country world), so
-        # Aldenmark towns would publish no blended wage and
+        # settlements (first-entry-only in a two-country world), so
+        # the second entry towns would publish no blended wage and
         # readers would fall back to a world mean. Append any
-        # cw town missing from places (Valdris-only: none).
+        # cw town missing from places (first-entry-only: none).
         for _t in getattr(self.cw, "towns", {}):
             if _t not in places:
                 places = places + [_t]

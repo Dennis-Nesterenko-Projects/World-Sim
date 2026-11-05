@@ -105,7 +105,7 @@ CRIME -- ABSTRACT EVENTS ONLY
   service business in a town, driven by documented conditions
   (town grievance, displaced workers, low trust, labour-market
   slack).  Detection goes through the existing security/police
-  machinery: patrol effectiveness from Ironbridge Police
+  machinery: patrol effectiveness from the iron town Police
   (capacity 40, loyalty 0.90, patrol fraction 0.25 = 9.0) plus a
   county sheriff factor (governments sheriff_factor, 1.0) as a
   base patrol of 5 in other towns, giving a documented
@@ -169,6 +169,11 @@ enterprise.  History is incremental only.
 """
 
 from __future__ import annotations
+from vespera.neutral_gen import (
+    STATE_NAME,
+    TOWN_IRON,
+)
+from vespera.country_registry import FIRST_ENTRY
 
 import random
 import re
@@ -225,7 +230,7 @@ def jurisdiction_for_claim(claim: float, is_white_collar: bool = False) -> str:
 def detection_probability(patrol_effectiveness: float, sheriff_factor: float = 1.0) -> float:
     """Petty-crime detection probability from security machinery.
 
-    patrol = police patrol effectiveness (Ironbridge: 9.0) plus a
+    patrol = police patrol effectiveness (the iron town: 9.0) plus a
     sheriff base of 5 * sheriff_factor in every town.  Probability
     = patrol / (patrol + 20), capped at 0.60, so it is always below 1.
     """
@@ -638,7 +643,7 @@ class CourtsWorld:
         # Named office-holders / bank directors are elite; operations
         # are high (management); service staff are medium; displaced
         # groups are low.  This is a role proxy, recomputed per case.
-        if party in ("Chancellor Elena Voss", "Governor Helena Marsh"):
+        if party in (f"Chancellor {FIRST_ENTRY.country_holder[1]}", f"Governor {FIRST_ENTRY.state_holder[1]}"):
             return "elite"
         for inst in self.inst.institutions:
             if inst.name == party:
@@ -807,7 +812,7 @@ class CourtsWorld:
                 victim = victim_biz.name if victim_biz is not None else f"Store — {town}"
                 from vespera.governments import TOWN_COUNTY
                 sheriff = self.gov.sheriff_factor.get(TOWN_COUNTY.get(town, ""), 1.0)
-                prob = detection_probability(patrol_eff if town == "Ironbridge" else 0.0, sheriff)
+                prob = detection_probability(patrol_eff if town == TOWN_IRON else 0.0, sheriff)
                 caught = self.rng.random() < prob
                 if caught:
                     self._dispute_counter += 1
@@ -962,7 +967,7 @@ class CourtsWorld:
             gov_name = "County Government"
         else:
             towns = tuple(TOWNS)
-            gov_name = "Central Province"
+            gov_name = STATE_NAME
         app = self.gov._new_routed(
             f"{proto.name} Charter", towns, "town_facility",
             "justice", "Justice", 0.05, COURT_STAFF, 1.0)

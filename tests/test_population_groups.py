@@ -4,6 +4,10 @@ No fixed union/ethnic templates: names are generated from the
 parent group, the condition tags, and the location, and the same
 code must form a different group for a different condition.
 """
+from vespera.neutral_gen import (
+    TOWN_IRON,
+    TOWN_GRAIN,
+)
 
 from vespera.population_groups import (
     EmergentGroupEngine, PopulationGroup,
@@ -11,10 +15,10 @@ from vespera.population_groups import (
 from vespera.supply_chain import Company, Inventory, Node, Recipe, SupplyChainWorld
 
 
-def _parent(name="Assembly Labourers", size=48.0, grievance=0.70,
-            cohesion=0.75, location="Ironbridge", employer="node_assembly"):
+def _parent(name="assembly workforce", size=48.0, grievance=0.70,
+            cohesion=0.75, location=TOWN_IRON, employer="node_assembly"):
     return PopulationGroup(
-        entity_id="pop_assembly_labourers", name=name, size=size,
+        entity_id="pop_assembly_workforce", name=name, size=size,
         grievance=grievance, cohesion=cohesion, location=location,
         employer_node_id=employer,
         affiliations=[f"employed_by:{employer}", f"resides_in:{location}"])
@@ -25,15 +29,15 @@ def test_formation_name_is_generated_not_from_a_fixed_list():
     parent = _parent()
     group = engine.evaluate(parent, 33.0, {"quota_push", "shortage"}, day=7)
     assert group is not None
-    assert "Assembly Labourers" in group.name
+    assert "assembly workforce" in group.name
     assert "Quota Push" in group.name
     assert "Shortage" in group.name
-    assert "Ironbridge" in group.name
+    assert TOWN_IRON in group.name
     assert "Union" not in group.name
-    assert group.parent_ids == ["pop_assembly_labourers"]
+    assert group.parent_ids == ["pop_assembly_workforce"]
     # Overlapping membership: still employed AND still resident.
     assert "employed_by:node_assembly" in group.affiliations
-    assert "resides_in:Ironbridge" in group.affiliations
+    assert f"resides_in:{TOWN_IRON}" in group.affiliations
 
 
 def test_different_condition_yields_different_group():
@@ -84,13 +88,13 @@ def test_neighbourhood_condition_forms_a_different_community_group():
     # Generality proof: same engine, no workplace, no ethnic label.
     engine = EmergentGroupEngine()
     residents = PopulationGroup(
-        entity_id="pop_lakeshore_residents", name="Lakeshore Residents",
-        size=9000.0, grievance=0.65, cohesion=0.70, location="Lakeshore")
+        entity_id=f"pop_{TOWN_GRAIN.lower()}_residents", name=f"{TOWN_GRAIN} Residents",
+        size=9000.0, grievance=0.65, cohesion=0.70, location=TOWN_GRAIN)
     community = engine.evaluate(residents, 500.0, {"shortage"}, day=3)
     workforce = engine.evaluate(_parent(), 33.0, {"quota_push"}, day=7)
     assert community is not None and workforce is not None
     assert community.name != workforce.name
-    assert "Lakeshore Residents" in community.name
+    assert f"{TOWN_GRAIN} Residents" in community.name
     assert "Shortage" in community.name
     assert community.employer_node_id is None
 

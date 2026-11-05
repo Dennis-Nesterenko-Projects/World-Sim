@@ -1,4 +1,8 @@
 """Tests for heavy machinery (vespera/machinery.py)."""
+from vespera.neutral_gen import (
+    TOWN_GRAIN,
+    TOWN_IRON,
+)
 
 import pickle
 from types import SimpleNamespace
@@ -42,14 +46,14 @@ def test_loads_and_oversize_rule():
 
 
 def test_travel_days_oversize_and_road_condition():
-    # Ironbridge -> Lakeside 120 km, heavy-haul 30 km/day: 4 days
+    # the iron town -> the grain town 120 km, heavy-haul 30 km/day: 4 days
     # perfect, 5 days at condition 0.90 (factor 0.975).
     assert travel_days("extraction", 120.0, 1.0) == 4
     assert travel_days("extraction", 120.0, 0.90) == 5
-    # Ironbridge -> Harrowfield 180 km: 6 perfect, 7 at 0.90.
+    # the iron town -> the timber town 180 km: 6 perfect, 7 at 0.90.
     assert travel_days("earthmoving", 180.0, 1.0) == 6
     assert travel_days("earthmoving", 180.0, 0.90) == 7
-    # Lakeside -> Harrowfield 90 km: 3 perfect, 4 at 0.90.
+    # the grain town -> the timber town 90 km: 3 perfect, 4 at 0.90.
     assert travel_days("plant", 90.0, 1.0) == 3
     assert travel_days("plant", 90.0, 0.90) == 4
     # Agricultural (truck speed 55) is faster on the same road.
@@ -91,13 +95,13 @@ def test_in_transit_machine_not_counted_as_present():
     world.machines = {}
     m = Machine(machine_id="machine_0001", cls="plant",
                 owner_kind="enterprise", owner_id="op_1",
-                town="Ironbridge", location="in_transit",
-                dest="Lakeside", arrival_day=10)
+                town=TOWN_IRON, location="in_transit",
+                dest=TOWN_GRAIN, arrival_day=10)
     world.machines[m.machine_id] = m
-    assert world.present_machines("Ironbridge") == []
-    assert world.present_machines("Lakeside") == []
-    m.location = "Lakeside"
-    assert world.present_machines("Lakeside") == [m]
+    assert world.present_machines(TOWN_IRON) == []
+    assert world.present_machines(TOWN_GRAIN) == []
+    m.location = TOWN_GRAIN
+    assert world.present_machines(TOWN_GRAIN) == [m]
 
 
 def test_resale_cooldown_prevents_daily_churn():
@@ -109,18 +113,18 @@ def test_resale_cooldown_prevents_daily_churn():
     world.events = []
     world.resales = 0
     world.resale_total = 0.0
-    seller = SimpleNamespace(entity_id="ent_a", town="Ironbridge",
+    seller = SimpleNamespace(entity_id="ent_a", town=TOWN_IRON,
                              kind="enterprise", sector="Metal", workforce=20.0)
-    buyer = SimpleNamespace(entity_id="ent_b", town="Ironbridge",
+    buyer = SimpleNamespace(entity_id="ent_b", town=TOWN_IRON,
                             kind="enterprise", sector="Tools", workforce=20.0)
     world.cw = SimpleNamespace(operations={"ent_a": seller, "ent_b": buyer})
     world.owner_accounts["ent_a"] = OwnerAccount(owner_id="ent_a",
-                                                 town="Ironbridge", cls="plant")
+                                                 town=TOWN_IRON, cls="plant")
     world.owner_accounts["ent_b"] = OwnerAccount(owner_id="ent_b",
-                                                 town="Ironbridge", cls="plant")
+                                                 town=TOWN_IRON, cls="plant")
     m = Machine(machine_id="machine_0001", cls="plant",
                 owner_kind="enterprise", owner_id="ent_a",
-                town="Ironbridge", location="Ironbridge",
+                town=TOWN_IRON, location=TOWN_IRON,
                 status="operating", condition=0.50, age_days=30.0)
     world.machines[m.machine_id] = m
     world._resale()
@@ -138,12 +142,12 @@ def test_orphan_machine_moves_to_town_pool_not_deleted():
     world.pools = {}
     world.events = []
     world._scrap_owners = set()
-    survivor = SimpleNamespace(entity_id="ent_b", town="Ironbridge",
+    survivor = SimpleNamespace(entity_id="ent_b", town=TOWN_IRON,
                                kind="enterprise", sector="Metal", workforce=20.0)
     world.cw = SimpleNamespace(operations={"ent_b": survivor})
     m = Machine(machine_id="machine_0001", cls="plant",
                 owner_kind="enterprise", owner_id="ent_gone",
-                town="Ironbridge", location="Ironbridge",
+                town=TOWN_IRON, location=TOWN_IRON,
                 status="operating", condition=0.90, age_days=10.0)
     world.machines[m.machine_id] = m
     world._orphans()

@@ -190,11 +190,11 @@ two-checkpoint-stores rule, stated here and in
     before any pickle load) and no "day-22" coal-event
     claim; generated sidecars carry a nullable capital
     that must match the caller's expected value when
-    present.  ``EXPECTED_CAPITAL = "Ironbridge"`` stays
+    present.  ``EXPECTED_CAPITAL = CAPITAL_TOWN`` stays
     the LEGACY constant only and is never written into
     an Earth sidecar.  An Earth run saved without a
     ``world_mode`` produces a legacy sidecar that demands
-    Ironbridge and is therefore refused at resume —
+    the iron town and is therefore refused at resume —
     fail-loud, not silently repaired.  For generated
     mode the "day-22" coal_event value is left at its
     legacy value: generated-world coal-event semantics
@@ -219,6 +219,10 @@ at all.
 """
 
 from __future__ import annotations
+from vespera.neutral_gen import (
+    CAPITAL_TOWN,
+    TOWN_IRON,
+)
 
 import json
 import os
@@ -233,9 +237,9 @@ KEEP_CHECKPOINTS = 2
 # The fixed long-run config.  Resume refuses any other.
 EXPECTED_SEED = 20261024
 EXPECTED_MODE = "population_growth"
-# Legacy constant ONLY: the Valdris capital.  Never written
+# Legacy constant ONLY: the first entry capital.  Never written
 # into an Earth sidecar (Step 2 tribunal Q-1).
-EXPECTED_CAPITAL = "Ironbridge"
+EXPECTED_CAPITAL = CAPITAL_TOWN
 
 # The only world_mode values Step 2 recognises (tribunal
 # Q-2).  Anything else — including wrong case — is refused
@@ -268,7 +272,7 @@ def _metadata(day: int, seed: int, expansion_mode: str, capital_town: str,
         "expansion_mode": expansion_mode,
         "capital_town": capital_town,
         # An Earth sidecar carries no day-22 claim: the
-        # day-22 coal seam is a Valdris narrative event,
+        # day-22 coal seam is a the first entry narrative event,
         # not an Earth fact (tribunal Q-1 corollary).
         "coal_event": None if world_mode == "earth" else "day-22",
         "world_mode": world_mode,
@@ -318,7 +322,7 @@ def verify_config(metadata: dict, seed: int = EXPECTED_SEED,
             "refusing to resume a different world")
     if sidecar_mode == "earth":
         # Earth has many countries and capitals; a single
-        # capital town is a Valdris-world concept, and
+        # capital town is a the first entry-world concept, and
         # stamping one onto Earth is false provenance.
         if metadata.get("capital_town") is not None:
             raise CheckpointConfigError(
@@ -329,7 +333,7 @@ def verify_config(metadata: dict, seed: int = EXPECTED_SEED,
             raise CheckpointConfigError(
                 f"earth checkpoint carries coal_event "
                 f"{metadata.get('coal_event')!r}; refusing to resume "
-                "an Earth world with a Valdris narrative claim")
+                "an Earth world with a first-entry narrative claim")
     elif sidecar_mode == "generated":
         # Nullable: absent is accepted; present must match.
         if (metadata.get("capital_town") is not None

@@ -31,6 +31,10 @@ conserve" gap and no "retired settlement ... still live" gap --
 rather than on overall passed, which the fix does not (and must
 not) change.
 """
+from vespera.neutral_gen import (
+    TOWN_IRON,
+    COUNTY_IRON_NAME,
+)
 
 import pickle
 
@@ -40,8 +44,8 @@ from vespera.bail_prison import BailPrisonWorld
 from vespera.demographics import DemographicsWorld, TownCohorts
 
 SEED = 20261024
-MERGED = "Northfield County New Town 4"
-HOST = "Northfield County New Town 1"
+MERGED = f"{COUNTY_IRON_NAME} New Town 4"
+HOST = f"{COUNTY_IRON_NAME} New Town 1"
 
 
 def _run_bail(days, coal=True):
@@ -52,7 +56,7 @@ def _run_bail(days, coal=True):
     for day in range(1, days + 1):
         if day == 22 and coal:
             try:
-                world.cw.towns["Ironbridge"].resources["coal"] = 100
+                world.cw.towns[TOWN_IRON].resources["coal"] = 100
             except Exception:
                 pass
         world.step()
@@ -75,7 +79,7 @@ def resumed_run():
     for day in range(1, 241):
         if day == 22:
             try:
-                world.cw.towns["Ironbridge"].resources["coal"] = 100
+                world.cw.towns[TOWN_IRON].resources["coal"] = 100
             except Exception:
                 pass
         world.step()

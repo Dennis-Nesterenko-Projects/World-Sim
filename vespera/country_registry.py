@@ -12,12 +12,12 @@ globally unique town names and county ids across all registered
 countries (checked at add_country, raising on collision), and bare
 town keys keep working exactly as today. Country attribution is a
 lookup, not a key change. That is what makes the bit-identical
-Valdris-only gate achievable: in a one-entry registry every lookup
+first-entry-only gate achievable: in a one-entry registry every lookup
 returns the same value today's module literals return, in the same
 order.
 
-Single source: the Valdris entry below is the ONE place the
-Valdris literals live. The old module constants (governments
+Single source: the first entry below is the ONE place the
+first-entry values live. The old module constants (governments
 TOWN_COUNTY / COUNTY_TOWNS / TOWN_POPULATION / TAX_RATES,
 services + institutions TOWN_POPULATION, companies TOWN_COUNTY /
 GOV_SPLIT, transport ROUTE_DISTANCE, market TOWNS_BACKBONE) are
@@ -27,9 +27,9 @@ names keep working byte-for-byte.
 
 Per-world isolation: add_country deep-copies the entry's mappings
 into the registry instance, so a world's registry owns its data and
-no world can mutate the module-level VALDRIS_ENTRY (or another
+no world can mutate the module-level FIRST_ENTRY (or another
 world's registry) through a view. The module views keep pointing at
-VALDRIS_ENTRY's own dicts; registry lookups read the per-world
+FIRST_ENTRY's own dicts; registry lookups read the per-world
 copies. Values and order are identical by construction, and the
 test suite asserts it.
 
@@ -67,9 +67,9 @@ class CountryEntry:
     mappings are plain dicts/tuples in today's literal order; the
     registry deep-copies them per world (see module docstring)."""
 
-    country_id: str            # e.g. "valdris"
-    name: str                  # e.g. "Valdris"
-    government_id: str         # e.g. "country_valdris"
+    country_id: str            # e.g. the generated country id
+    name: str                  # e.g. the generated country name
+    government_id: str         # e.g. "country_<id>"
     state_id: str
     state_name: str
     towns: Tuple[str, ...]     # insertion order = today's literal order
@@ -85,15 +85,15 @@ class CountryEntry:
     tax_rates: Dict[str, float]
     gov_split: Dict[str, float]             # 5/3/2/1 shares
     abstract_distances: Dict[Tuple[str, str], float] = field(
-        default_factory=dict)  # cw DISTANCES weights (Valdris:
+        default_factory=dict)  # cw DISTANCES weights (first entry:
         # 120km->2.0, 180km->3.0, 90km->2.0, i.e. ceil(km/60))
-    # Holder data for non-Valdris entries (Valdris holders stay
-    # inline in governments._build_governments; a non-Valdris
-    # entry MUST supply all of these or its governments refuse
-    # to build). Tuples: (entity_id, name, title, influence,
-    # approval). Weights are structural defaults shared across
-    # countries except town econ/safety + county safety, which
-    # the generator draws per town/county.
+    # Holder data for non-first entries (first-entry holders are
+    # generated with the entry; a non-first entry MUST supply all
+    # of these or its governments refuse to build). Tuples:
+    # (entity_id, name, title, influence, approval). Weights are
+    # structural defaults shared across countries except town
+    # econ/safety + county safety, which the generator draws per
+    # town/county.
     country_holder: Tuple[str, str, str, float, float] = (
         "", "", "", 0.0, 0.0)
     state_holder: Tuple[str, str, str, float, float] = (
@@ -119,51 +119,35 @@ class CountryEntry:
         return ids
 
 
-# ---------------------------------------------------------------- Valdris
-# Values copied exactly from the pre-registry literals:
-# unified_world.py TOWNS (populations, resources, supplies),
-# governments.py TOWN_COUNTY / COUNTY_TOWNS / COUNTY_NAME /
-# STATE_ID / STATE_NAME / treasury starts / TAX_RATES,
-# transport.py ROUTE_DISTANCE, companies.py GOV_SPLIT.
-VALDRIS_ENTRY = CountryEntry(
-    country_id="valdris",
-    name="Valdris",
-    government_id="country_valdris",
-    state_id="state_central_province",
-    state_name="Central Province",
-    towns=("Ironbridge", "Lakeside", "Harrowfield"),
-    town_population={"Ironbridge": 12000.0, "Lakeside": 9000.0,
-                     "Harrowfield": 6000.0},
-    town_county={"Ironbridge": "county_northfield",
-                 "Harrowfield": "county_northfield",
-                 "Lakeside": "county_southport"},
-    county_towns={"county_northfield": ["Ironbridge", "Harrowfield"],
-                  "county_southport": ["Lakeside"]},
-    county_names={"county_northfield": "Northfield County",
-                  "county_southport": "Southport County"},
-    town_resources={
-        "Ironbridge": {"iron_ore": 400, "coal": 300, "timber": 50,
-                       "grain": 30, "herbs": 0, "fibre": 20},
-        "Lakeside": {"iron_ore": 20, "coal": 20, "timber": 100,
-                     "grain": 400, "herbs": 20, "fibre": 80},
-        "Harrowfield": {"iron_ore": 50, "coal": 50, "timber": 300,
-                        "grain": 200, "herbs": 100, "fibre": 50},
-    },
-    energy_supply={"Ironbridge": 600, "Lakeside": 500, "Harrowfield": 400},
-    water_supply={"Ironbridge": 400, "Lakeside": 600, "Harrowfield": 400},
-    route_km={("Ironbridge", "Lakeside"): 120.0,
-              ("Ironbridge", "Harrowfield"): 180.0,
-              ("Lakeside", "Harrowfield"): 90.0},
-    treasury_starts={"country": 120000.0, "state": 30000.0,
-                     "county": 15000.0, "town": 5000.0},
-    tax_rates={"country": 0.05, "state": 0.03, "county": 0.02,
-               "town": 0.01},
-    gov_split={"country": 5.0 / 11.0, "state": 3.0 / 11.0,
-               "county": 2.0 / 11.0, "town": 1.0 / 11.0},
-    abstract_distances={("Ironbridge", "Lakeside"): 2.0,
-                        ("Ironbridge", "Harrowfield"): 3.0,
-                        ("Lakeside", "Harrowfield"): 2.0},
+# ---------------------------------------------------------------- first entry
+# The first entry is generated, not literal: its names come from
+# vespera.neutral_gen (seeded primitives, generated once at
+# import), while its numeric structure is the fixed structural
+# data the registry carried before (same populations, resources,
+# supplies, routes, treasuries, tax rates, and splits, in the
+# same order). Values copied exactly from the pre-registry
+# literals: unified_world.py TOWNS, governments.py TOWN_COUNTY /
+# COUNTY_TOWNS / COUNTY_NAME / STATE_ID / STATE_NAME / treasury
+# starts / TAX_RATES, transport.py ROUTE_DISTANCE, companies.py
+# GOV_SPLIT.
+from vespera.neutral_gen import (
+    first_entry_kwargs,
+    second_entry_kwargs,
 )
+
+
+def generate_first_entry(seed: int = 20261024) -> CountryEntry:
+    """A fresh first entry, generated from seeded primitives."""
+    return CountryEntry(**first_entry_kwargs(seed))
+
+
+def generate_second_entry(seed: int = 20261024) -> CountryEntry:
+    """A fresh second entry, generated from seeded primitives."""
+    return CountryEntry(**second_entry_kwargs(seed))
+
+
+FIRST_ENTRY = generate_first_entry()
+
 
 
 class CountryRegistry:
@@ -264,7 +248,7 @@ class CountryRegistry:
 
     def towns_in_order(self) -> List[str]:
         """All registered towns, entry order then town order
-        (Valdris towns first, in today's literal order)."""
+        (first-entry towns first, in today's literal order)."""
         out: List[str] = []
         for entry in self.entries.values():
             out.extend(entry.towns)
@@ -290,11 +274,11 @@ class CountryRegistry:
 
 
 def default_registry() -> CountryRegistry:
-    """A fresh one-entry (Valdris-only) registry. Used for
+    """A fresh one-entry (first-entry-only) registry. Used for
     old-checkpoint fallback and for readers that find no published
     registry on cw."""
     reg = CountryRegistry()
-    reg.add_country(VALDRIS_ENTRY)
+    reg.add_country(FIRST_ENTRY)
     return reg
 
 
@@ -302,7 +286,7 @@ def get_registry(cw) -> CountryRegistry:
     """The registry published on cw, or a fresh default when the
     world predates the registry (old checkpoints, standalone
     ConstructionWorld tests). Never returns None, so callers need
-    no None branch — but note the fallback is Valdris-only by
+    no None branch — but note the fallback is first-entry-only by
     construction and must never be used to attribute a
     second country's towns."""
     reg = getattr(cw, "country_registry", None)

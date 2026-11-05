@@ -10,7 +10,7 @@ Step 1/3 figure is reused, no inherited estimate, no waiver to
 Step 6 item W (this harness does not replace it — it measures
 the chain now, on probe data).
 
-Probe towns are the Valdris registry towns from
+Probe towns are the the first entry registry towns from
 EconomyWorld(seed=20261024) as in existing tests — stated
 plainly, no town creation, no gate reads. If any chain leg
 raises on probe data, that is a harness FAILURE reported with

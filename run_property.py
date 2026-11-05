@@ -10,7 +10,7 @@ exchange + bracket taxes + utilities + generalised waste
 hauling + communication/tech from 1995 + all three budgets
 + families/dynasties + housing + insurance/loss history).
 
-ONE scripted run scenario event, labelled: day-22 Ironbridge
+ONE scripted run scenario event, labelled: day-22 the iron town
 coal seam thinning (300 -> 100), as in previous runs.  No
 management contract, brokered sale, or individual landlord
 purchase is scripted for a specific entity.
@@ -20,10 +20,13 @@ Vault: Property_Vault/
 Days:  75, seed 20261024
 
 NO real LLM call, no voting, no god-mode force/spawn notes,
-no rollback, no second country (Valdris only), no ageing.
+no rollback, no second country (the first entry only), no ageing.
 """
 
 from __future__ import annotations
+from vespera.neutral_gen import (
+    TOWN_IRON,
+)
 
 from pathlib import Path
 from collections import Counter, defaultdict
@@ -61,14 +64,14 @@ def run() -> None:
     print("Day | Ops | Mgmt firms | Brokers | Landlord units | Brokered sales | Mgmt fees | Commissions")
     for day in range(1, DAYS + 1):
         if day == 22:
-            world.cw.towns["Ironbridge"].resources["coal"] = 100
+            world.cw.towns[TOWN_IRON].resources["coal"] = 100
             uw = hous.fam.comp.base.uw
             uw.events.append(UnifiedEvent(
-                day, "resource_event", "Ironbridge coal seam thinning",
+                day, "resource_event", "the iron town coal seam thinning",
                 "SCRIPTED RUN SCENARIO (labelled, not an LLM decision): "
-                "Ironbridge coal potential 300 -> 100/day. No closure "
+                "the iron town coal potential 300 -> 100/day. No closure "
                 "is scripted; closures follow from the starvation rule.",
-                "Ironbridge"))
+                TOWN_IRON))
         world.step()
         for firm in world.firms:
             if firm.company_id not in seen_firms:
@@ -299,8 +302,8 @@ def run() -> None:
     landlord_rented = len([u for u in world.landlord_units.values() if u.status == "rented"])
     (VAULT / "Reports" / "Run_Summary.md").write_text(
         "# Run Summary — Property roles\n\n"
-        f"- Run: {DAYS} days, seed {SEED}, towns Ironbridge 12,000 / Lakeside 9,000 / Harrowfield 6,000, single country Valdris only.\n"
-        f"- One labelled run-scenario event only: day-22 Ironbridge coal seam thinning 300 -> 100.\n"
+        f"- Run: {DAYS} days, seed {SEED}, towns the iron town 12,000 / the grain town 9,000 / the timber town 6,000, single country the first entry only.\n"
+        f"- One labelled run-scenario event only: day-22 the iron town coal seam thinning 300 -> 100.\n"
         f"- No management contract, brokered sale, or individual landlord purchase was scripted for a specific entity.\n\n"
         "## Property proof\n\n"
         f"- Property management firms: {len(mgmt)} formed; operating at end: {mgmt_op}; "
@@ -323,8 +326,8 @@ def run() -> None:
         f"{len(ins.policies)} policies sold, {len([c for c in ins.claims if c.status == 'paid'])} claims paid.\n"
         "- Insurance run (comparison): 159 operations, stage 4, capital $22,857.23, 3 insurers, 1,448 policies, 179 claims paid.\n\n"
         "## Honest caveats\n\n"
-        "- Broker coverage is Ironbridge-only in this run: Lakeside and Harrowfield turnover (builds + mortgages + sales) stayed below the 8 bar, so no broker formed there — reported as a zero, not filled. Lakeside/Harrowfield have no operating bank, hence no home mortgages, which is most of the turnover gap.\n"
-        "- Only one individual landlord unit formed in this run (Ironbridge). Family landlords need a home they own plus cash/wealth above the documented thresholds, and most owning families only cleared those bars late in the run. More landlord units, mortgage repayments, distress sales, and foreclosures are proved in tests only.\n"
+        "- Broker coverage is the iron town-only in this run: the grain town and the timber town turnover (builds + mortgages + sales) stayed below the 8 bar, so no broker formed there — reported as a zero, not filled. the grain town/the timber town have no operating bank, hence no home mortgages, which is most of the turnover gap.\n"
+        "- Only one individual landlord unit formed in this run (the iron town). Family landlords need a home they own plus cash/wealth above the documented thresholds, and most owning families only cleared those bars late in the run. More landlord units, mortgage repayments, distress sales, and foreclosures are proved in tests only.\n"
         "- Managed-vs-unmanaged vacancy (1 vs 2 days to re-let) is proved in tests only: every landlord unit in this run sits in a managed town, so there is no unmanaged unit in-run to compare against.\n"
         "- Brokered-vs-direct price difference is the 3% commission itself (a real cost to the seller); faster sale through a broker is NOT claimed — sale timing was not measured separately.\n"
         "- Individual landlords here are families only. Aggregate pop landlords (a wealth pool renting out a unit) are NOT built and NOT claimed; a pop-pool landlord would be a labelled proxy, not an individual landlord.\n"

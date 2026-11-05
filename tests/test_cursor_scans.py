@@ -17,6 +17,9 @@ path. Tests:
    deleted (simulating a checkpoint written before item 6) steps
    on to reproduce the uninterrupted run exactly.
 """
+from vespera.neutral_gen import (
+    TOWN_IRON,
+)
 import pickle
 
 from vespera.bail_prison import BailPrisonWorld
@@ -48,15 +51,15 @@ def test_companies_cursor_manual_appends_between_scans():
     # advance to: must be picked up.
     world.cw.timeline.append(LogEntry(
         next_day, "construction_stalled", "manual refuse site",
-        "stalled: refuse stock high", "manual_refuse_1", "Ironbridge"))
+        "stalled: refuse stock high", "manual_refuse_1", TOWN_IRON))
     # Backdated refuse entry: full scan would not match it either.
     world.cw.timeline.append(LogEntry(
         world.day, "construction_stalled", "old refuse site",
-        "stalled: refuse stock high", "manual_refuse_old", "Ironbridge"))
+        "stalled: refuse stock high", "manual_refuse_old", TOWN_IRON))
     # Next-day entry without a refuse reason: must not match.
     world.cw.timeline.append(LogEntry(
         next_day, "construction_stalled", "manual other site",
-        "stalled: capital short", "manual_other_1", "Ironbridge"))
+        "stalled: capital short", "manual_other_1", TOWN_IRON))
     before = len(world.refuse_stalled_sites)
     world.step()
     assert world.day == next_day

@@ -1,5 +1,5 @@
 """Run the Australia ground-truth standalone pilot: 75 days, seed
-20261024, population_growth, capital = capital slot (Ironbridge),
+20261024, population_growth, capital = capital slot (the iron town),
 ZERO labelled scenario events, no god-mode, no LLM calls.
 
 Writes GT_Australia_Vault/ (new, never overwriting any existing
@@ -8,6 +8,11 @@ Reports/Shadow_Tables.md, Reports/CALIB_Provenance.md,
 Reports/Day_15/30/45/60/75.md, Entities/Country_Profile.md,
 Entities/County_Audit.md, Entities/Shadow_Ledger.md.
 """
+from vespera.neutral_gen import (
+    TOWN_GRAIN,
+    TOWN_IRON,
+    TOWN_TIMBER,
+)
 
 import json
 import math
@@ -113,7 +118,7 @@ def education_table(world) -> str:
         row["capacity"] += school.capacity
         row["enrolled"] += sum(c.count for c in school.enrolled_cohorts)
         row["alloc"] += school.allocations_total
-    for town in ("Ironbridge", "Lakeside", "Harrowfield"):
+    for town in (TOWN_IRON, TOWN_GRAIN, TOWN_TIMBER):
         row = by_town.get(town, {"capacity": 0.0, "enrolled": 0.0, "alloc": 0.0})
         from vespera.gt_australia import TOWN_ROLES
         lines.append(f"| {town} | {TOWN_ROLES.get(town, '')} | "
@@ -149,7 +154,7 @@ def acceptance_table(world, totals) -> str:
         ("4.2 housing stock / 4.3 property management / 4.5 individual landlord", "POPULATED",
          "Housing layer in chain; landlord role reported by earlier builds (see chain reports)."),
         ("5.1-5.3, 5.5, 5.6 distributor/market forms", "ABSENT",
-         "Emptiest group in Valdris; ABSENT until the market build (D8 step 8) supplies niche signal, contracts, pipeline stocks. The 3 distributor operations in this run are POWER distributors (power_distribution output), not goods distributors — they do not populate this row."),
+         "Emptiest group in the first entry; ABSENT until the market build (D8 step 8) supplies niche signal, contracts, pipeline stocks. The 3 distributor operations in this run are POWER distributors (power_distribution output), not goods distributors — they do not populate this row."),
         ("6.x services (meals, personal care, professional, entertainment, repair, library)", "POPULATED" if backbone_counts(world)["services"] > 0 else "ABSENT",
          "Services businesses operating (backbone ServicesWorld, not the settlement-layer key)."),
         ("7.4 accommodation", "POPULATED" if backbone_counts(world)["services"] > 0 else "ABSENT",
@@ -235,15 +240,15 @@ figure is summed with a backbone total.**
 ## Run configuration
 
 - Days: 75. Seed: 20261024. Mode: population_growth.
-- Capital: capital slot (Ironbridge slot, 12,000).
+- Capital: capital slot (the iron town slot, 12,000).
 - Labelled scenario events: NONE. God-mode: none. LLM calls: none.
 - 2010 overlay: 1995 engine + 2010 overlay, academia start stage 4
   via the merged hook (pre-step field, never a bare setattr to
   academia_stage). Emergent academia state untouched. No university
   site built, no capital spent by the hook.
 - Towns (role labels only — NO real place names): capital 12,000
-  (Ironbridge slot), coastal 9,000 (Lakeside slot, coastal flag
-  set), agricultural/service 6,000 (Harrowfield slot). Slot names
+  (the iron town slot), coastal 9,000 (the grain town slot, coastal flag
+  set), agricultural/service 6,000 (the timber town slot). Slot names
   are the fixed chain's town names, not Australian places.
 - County profile: local_only — rates, waste, roads, libraries,
   community services. County courts, jails, and police DISABLED
@@ -369,7 +374,7 @@ Roads activity is live in the local_only profile (permitted days:
 {world.county_roads_permitted_days}). The police divergences are
 the backbone county governments holding sheriff_policy while the
 AU profile disables police at the county layer — a structural
-divergence between the Valdris-shaped backbone county and the
+divergence between the first entry-shaped backbone county and the
 Australian local-council profile, reported, not hidden. Backbone
 courts and police forces are town-level (and the military is
 national), so no county-layer court/jail/police ENTITY forms;

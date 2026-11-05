@@ -8,13 +8,13 @@ verification).
 
 Run:  python run_wage_backbone.py
 Vault: WageBackbone_Vault/
-Days:  75, seed 20261024, mode population_growth, capital Ironbridge.
+Days:  75, seed 20261024, mode population_growth, capital the iron town.
 Chain: BailPrisonWorld -- the backbone chain itself, no wrapper:
 EconomyWorld now owns the wage, publishes it on the shared
 construction world, and every layer reads the operative blended
 wage (one-day lag, uniform across layers).
 
-ONE labelled run-scenario event only: day-22 Ironbridge coal seam
+ONE labelled run-scenario event only: day-22 the iron town coal seam
 thinning 300 -> 100, as in the wrapper-era wage run and the
 fertility run, so the wage path here is comparable to both.
 No god-mode interventions are re-applied.  No wage outcome is
@@ -30,6 +30,11 @@ as a criterion here.
 """
 
 from __future__ import annotations
+from vespera.neutral_gen import (
+    TOWN_GRAIN,
+    TOWN_IRON,
+    TOWN_TIMBER,
+)
 
 import json
 from pathlib import Path
@@ -40,7 +45,7 @@ ROOT = Path(__file__).resolve().parent
 VAULT = ROOT / "WageBackbone_Vault"
 DAYS = 75
 SEED = 20261024
-TOWNS = ("Ironbridge", "Lakeside", "Harrowfield")
+TOWNS = (TOWN_IRON, TOWN_GRAIN, TOWN_TIMBER)
 
 
 def run() -> None:
@@ -58,13 +63,13 @@ def run() -> None:
     for day in range(1, DAYS + 1):
         if day == 22:
             try:
-                cw.towns["Ironbridge"].resources["coal"] = 100
+                cw.towns[TOWN_IRON].resources["coal"] = 100
             except Exception as exc:
                 world.events.append(
                     f"Day {day}: labelled coal event skipped: {exc}")
             world.events.append(
                 "Day 22: SCRIPTED RUN SCENARIO (labelled, not an LLM "
-                "decision): Ironbridge coal potential 300 -> 100/day. "
+                "decision): the iron town coal potential 300 -> 100/day. "
                 "No closure is scripted; closures follow from the "
                 "treasury-distress / merger rules.")
         world.step()
@@ -190,8 +195,8 @@ def run() -> None:
     blend_mean, blend_spread = _disp(blend_end)
     (VAULT / "Reports" / "Run_Summary.md").write_text(
         "# Run Summary -- Wage-backbone completion (D8 step 2)\n\n"
-        "- Run: 75 days, seed 20261024, mode population_growth, capital Ironbridge, single country Valdris only.\n"
-        "- One labelled run-scenario event only: day-22 Ironbridge coal seam thinning 300 -> 100.  No god-mode interventions were re-applied in this run.\n"
+        "- Run: 75 days, seed 20261024, mode population_growth, capital the iron town, single country the first entry only.\n"
+        "- One labelled run-scenario event only: day-22 the iron town coal seam thinning 300 -> 100.  No god-mode interventions were re-applied in this run.\n"
         "- No wage outcome was scripted for a specific day.\n"
         "- CLASS R BUILD: figures intentionally diverge from the flat-wage bail baseline; the gate is the attributed diff, not exact-match.\n\n"
         "## Backbone end state\n\n"

@@ -167,7 +167,7 @@ class Town:
     energy_supply: float = 500.0
     water_supply: float = 500.0
     # Step 6 (R6-1): Earth-mode cell attachment. None means
-    # unattached (every Valdris town): cell_for_town maps such
+    # unattached (every the first entry town): cell_for_town maps such
     # towns to NO Earth cell. Set only by procedural placement
     # (vespera/town_gates.py, provenance "rule"); never hand-set.
     lat: Optional[float] = None

@@ -8,6 +8,14 @@ texture identical state, validation gate, consequence-only
 migration, depth options, uniqueness, culture rule, and the
 tariff/influence/population bound checks.
 """
+from vespera.neutral_gen import (
+    PRIMARY_COUNTRY_ID,
+    SECOND_COUNTRY_ID,
+    TOWN_GRAIN,
+    TOWN_IRON,
+    TOWN_TIMBER,
+    SECOND_CAPITAL_TOWN,
+)
 from types import SimpleNamespace
 
 import pytest
@@ -16,9 +24,9 @@ from vespera import history_gen as hg
 
 
 def _prim(towns=None, factions=("faction_a", "faction_b"),
-          countries=("valdris",), trade_goods=("grain", "metal")):
-    towns = towns or {"Ironbridge": 12000.0, "Lakeside": 9000.0,
-                      "Harrowfield": 6000.0}
+          countries=(PRIMARY_COUNTRY_ID,), trade_goods=("grain", "metal")):
+    towns = towns or {TOWN_IRON: 12000.0, TOWN_GRAIN: 9000.0,
+                      TOWN_TIMBER: 6000.0}
     town_country = {}
     for town in towns:
         town_country[town] = countries[0]
@@ -121,55 +129,55 @@ def test_reconciliation_blocks_broken_skeletons():
     # 1. Bad actor (defunct-style id with no live record).
     skel = _with(lambda s: s.events.append(hg.HistoryEvent(
         event_id="H-WAR-999", kind="H-WAR", start_year=-50,
-        end_year=-48, places=("Ironbridge",),
+        end_year=-48, places=(TOWN_IRON,),
         actors=("faction_ghost",), magnitude_band="LOW")))
     assert not _check_names(skel, prim)["referential"]["passed"]
 
     # 2. Over-bound population delta.
     skel = hg.generate_skeleton(prim, 20261024, 100)
-    skel.population_deltas["Ironbridge"] = -0.50 * 12000.0
+    skel.population_deltas[TOWN_IRON] = -0.50 * 12000.0
     assert not _check_names(skel, prim)["population"]["passed"]
 
     # 3. Depletion beyond potential.
     skel = hg.generate_skeleton(prim, 20261024, 100)
-    skel.depletion["Ironbridge|coal"] = 99999.0
+    skel.depletion[f"{TOWN_IRON}|coal"] = 99999.0
     assert not _check_names(skel, prim)["resource"]["passed"]
 
     # 4. Event at/after day 0.
     skel = _with(lambda s: s.events.append(hg.HistoryEvent(
         event_id="H-WAR-998", kind="H-WAR", start_year=-1,
-        end_year=0, places=("Ironbridge",),
+        end_year=0, places=(TOWN_IRON,),
         actors=("faction_a",), magnitude_band="LOW")))
     assert not _check_names(skel, prim)["timeline"]["passed"]
 
     # 5. Grievance on an old event.
     skel = _with(lambda s: s.events.append(hg.HistoryEvent(
         event_id="H-WAR-997", kind="H-WAR", start_year=-50,
-        end_year=-48, places=("Ironbridge",),
+        end_year=-48, places=(TOWN_IRON,),
         actors=("faction_a",), magnitude_band="MED",
-        effects={"grievance": {"Ironbridge": 0.25}})))
+        effects={"grievance": {TOWN_IRON: 0.25}})))
     assert not _check_names(skel, prim)["grievance"]["passed"]
 
     # 6. Tariff off-step.
     skel = hg.generate_skeleton(prim, 20261024, 100)
-    skel.tariff_levels["valdris|grain"] = 0.07
+    skel.tariff_levels[f"{PRIMARY_COUNTRY_ID}|grain"] = 0.07
     assert not _check_names(skel, prim)["tariff"]["passed"]
 
     # 7. Missing town founding.
     skel = hg.generate_skeleton(prim, 20261024, 100)
     skel.events = [e for e in skel.events
                    if not (e.kind == "H-FOUND"
-                           and "Lakeside" in e.places)]
+                           and TOWN_GRAIN in e.places)]
     assert not _check_names(skel, prim)["uniqueness"]["passed"]
 
     # 8a. Unlinked migration (consequence without cause).
     skel = _with(lambda s: s.events.append(hg.HistoryEvent(
         event_id="H-MIGRATION-999", kind="H-MIGRATION",
         start_year=-10, end_year=-9,
-        places=("Ironbridge", "Lakeside"), actors=(),
+        places=(TOWN_IRON, TOWN_GRAIN), actors=(),
         magnitude_band="MED",
-        effects={"population_delta": {"Ironbridge": -100.0,
-                                      "Lakeside": 100.0}})))
+        effects={"population_delta": {TOWN_IRON: -100.0,
+                                      TOWN_GRAIN: 100.0}})))
     assert not _check_names(skel, prim)["causal"]["passed"]
 
     # 8b. Migration linked to a non-push kind.
@@ -187,10 +195,10 @@ def test_reconciliation_blocks_broken_skeletons():
 def test_generate_history_fails_loudly_after_n_attempts():
     # No towns: generation itself is impossible; the error must
     # surface, not silently ship an empty history. (Built
-    # directly: _prim() defaults empty dicts back to Valdris.)
+    # directly: _prim() defaults empty dicts back to the first entry.)
     prim = hg.WorldPrimitives(
         towns={}, town_resources={}, factions=(),
-        faction_influences={}, countries=("valdris",),
+        faction_influences={}, countries=(PRIMARY_COUNTRY_ID,),
         town_country={}, trade_goods=())
     with pytest.raises(ValueError):
         hg.generate_history(prim, 20261024, 100)
@@ -261,11 +269,11 @@ def test_cohort_deltas_sum_to_town_delta():
 
 
 def test_tariff_levels_quantized_and_bounded():
-    prim = _prim(countries=("valdris", "aldenmark"))
-    # Two-country primitives: add Aldenmark towns for pairs.
-    prim.towns["Aldenmark City"] = 19000.0
-    prim.town_country["Aldenmark City"] = "aldenmark"
-    prim.town_resources["Aldenmark City"] = {"coal": 300.0}
+    prim = _prim(countries=(PRIMARY_COUNTRY_ID, SECOND_COUNTRY_ID))
+    # Two-country primitives: add the second entry towns for pairs.
+    prim.towns[SECOND_CAPITAL_TOWN] = 19000.0
+    prim.town_country[SECOND_CAPITAL_TOWN] = SECOND_COUNTRY_ID
+    prim.town_resources[SECOND_CAPITAL_TOWN] = {"coal": 300.0}
     skel = hg.generate_history(prim, 20261024, 100)
     for key, level in skel.tariff_levels.items():
         assert 0.0 <= level <= hg.TARIFF_MAX + 1e-9
@@ -297,13 +305,13 @@ def test_influence_values_bounded():
 def _war_event():
     return hg.HistoryEvent(
         event_id="H-WAR-001", kind="H-WAR", start_year=-30,
-        end_year=-28, places=("Ironbridge",),
+        end_year=-28, places=(TOWN_IRON,),
         actors=("faction_a", "faction_b"), magnitude_band="MED")
 
 
 def test_template_chronicle_uses_skeleton_fields_only():
     text = hg.render_chronicle(_war_event())
-    assert "Ironbridge" in text
+    assert TOWN_IRON in text
     assert "30" in text  # template years are skeleton fields
     assert "Faction" in text or "faction" in text.lower()
 
@@ -311,14 +319,14 @@ def test_template_chronicle_uses_skeleton_fields_only():
 def test_validation_rejects_digit():
     errors = hg.validate_chronicle_text(
         "In that year, 12000 people died.", _war_event(),
-        allowed_names={"Ironbridge", "Faction", "A", "B"})
+        allowed_names={TOWN_IRON, "Faction", "A", "B"})
     assert any("digit" in e for e in errors)
 
 
 def test_validation_rejects_new_actor_at_sentence_start():
     errors = hg.validate_chronicle_text(
         "Borovia attacked at dawn. The town held.",
-        _war_event(), allowed_names={"Ironbridge"})
+        _war_event(), allowed_names={TOWN_IRON})
     assert any("Borovia" in e for e in errors)
 
 
@@ -326,7 +334,7 @@ def test_validation_allows_sentence_start_function_words():
     errors = hg.validate_chronicle_text(
         "The town held through the winter. After the war, "
         "people rebuilt.",
-        _war_event(), allowed_names={"Ironbridge"})
+        _war_event(), allowed_names={TOWN_IRON})
     # "rebuilt" is not a war-allowed verb -> exactly one error
     # class (effect verb), no capitalised-token errors.
     assert not any("capitalised" in e for e in errors)
@@ -334,8 +342,8 @@ def test_validation_allows_sentence_start_function_words():
 
 def test_validation_allows_generic_lexicon_titles():
     errors = hg.validate_chronicle_text(
-        "The Chancellor visited Ironbridge.",
-        _war_event(), allowed_names={"Ironbridge"})
+        f"The Chancellor visited {TOWN_IRON}.",
+        _war_event(), allowed_names={TOWN_IRON})
     assert not any("capitalised" in e for e in errors)
 
 
@@ -344,28 +352,28 @@ def test_validation_rejects_unmatched_effect_verb():
         "The famine was bad, and so the dam was built.",
         hg.HistoryEvent(
             event_id="H-FAMINE-001", kind="H-FAMINE",
-            start_year=-20, end_year=-19, places=("Ironbridge",),
+            start_year=-20, end_year=-19, places=(TOWN_IRON,),
             actors=(), magnitude_band="MED"),
-        allowed_names={"Ironbridge"})
+        allowed_names={TOWN_IRON})
     assert any("built" in e for e in errors)
 
 
 def test_validation_rejects_overlong_text():
     errors = hg.validate_chronicle_text(
         "The town held. " * 200, _war_event(),
-        allowed_names={"Ironbridge"})
+        allowed_names={TOWN_IRON})
     assert any("exceeds" in e for e in errors)
 
 
 def test_standin_fallback_on_rejection_and_passthrough_on_accept():
     ev = _war_event()
     text, errors = hg.render_with_standin(
-        ev, "Borovia attacked at dawn.", allowed_names={"Ironbridge"})
+        ev, "Borovia attacked at dawn.", allowed_names={TOWN_IRON})
     assert errors
     assert text == hg.render_chronicle(ev)
     good = "The town held through the war."
     text2, errors2 = hg.render_with_standin(
-        ev, good, allowed_names={"Ironbridge"})
+        ev, good, allowed_names={TOWN_IRON})
     assert errors2 == []
     assert text2 == good
 
@@ -381,7 +389,7 @@ def test_texture_never_feeds_state():
     ev = skel.events[0]
     c1 = hg.render_chronicle(ev)
     c2, errs = hg.render_with_standin(
-        ev, "The town endured.", allowed_names={"Ironbridge"})
+        ev, "The town endured.", allowed_names={TOWN_IRON})
     assert errs == []
     assert c1 != c2  # prose differs
     for town in prim.towns:
@@ -426,12 +434,12 @@ def test_skipped_migration_leaves_no_aggregate_trace():
         random=lambda: 0.0, choice=lambda xs: xs[0],
         randint=lambda a, b: a)
     push = {"tmp_id": "tmp-0001"}
-    builder._maybe_migrate(push, "Ironbridge", "MED", -20,
+    builder._maybe_migrate(push, TOWN_IRON, "MED", -20,
                            "war pushed migration")
     after_first = dict(builder.pop_delta)
     n_events = len(builder.events)
     assert n_events == 1
-    builder._maybe_migrate(push, "Ironbridge", "MED", -20,
+    builder._maybe_migrate(push, TOWN_IRON, "MED", -20,
                            "war pushed migration")
     assert builder.pop_delta == after_first
     assert len(builder.events) == n_events

@@ -12,7 +12,7 @@ Enterprises, factions and academia emerge from conditions, and
 enterprises that become input-starved close, displacing workers.
 
 One primitive resource event is included, and is logged as such:
-on day 22 Ironbridge coal supply falls 300 -> 100 (seam thinning).
+on day 22 the iron town coal supply falls 300 -> 100 (seam thinning).
 No enterprise closure is scripted on that day; closures follow
 from the starvation rule (allocation < 50% for 3 days).
 
@@ -22,6 +22,11 @@ Days:  30
 """
 
 from __future__ import annotations
+from vespera.neutral_gen import (
+    TOWN_GRAIN,
+    TOWN_IRON,
+    TOWN_TIMBER,
+)
 
 from pathlib import Path
 
@@ -35,22 +40,22 @@ SEED = 20261024
 
 def build_world() -> EmergentWorld:
     towns = [
-        Town("Ironbridge", 12000,
+        Town(TOWN_IRON, 12000,
              {"iron_ore": 400, "coal": 300, "timber": 50, "grain": 30,
               "herbs": 0, "fibre": 20},
              energy_supply=600, water_supply=400),
-        Town("Lakeside", 9000,
+        Town(TOWN_GRAIN, 9000,
              {"iron_ore": 20, "coal": 20, "timber": 100, "grain": 400,
               "herbs": 20, "fibre": 80},
              energy_supply=500, water_supply=600),
-        Town("Harrowfield", 6000,
+        Town(TOWN_TIMBER, 6000,
              {"iron_ore": 50, "coal": 50, "timber": 300, "grain": 200,
               "herbs": 100, "fibre": 50},
              energy_supply=400, water_supply=400),
     ]
-    distances = {("Ironbridge", "Lakeside"): 2.0,
-                 ("Ironbridge", "Harrowfield"): 3.0,
-                 ("Lakeside", "Harrowfield"): 2.0}
+    distances = {(TOWN_IRON, TOWN_GRAIN): 2.0,
+                 (TOWN_IRON, TOWN_TIMBER): 3.0,
+                 (TOWN_GRAIN, TOWN_TIMBER): 2.0}
     return EmergentWorld(towns, seed=SEED, distances=distances, import_enabled=False)
 
 
@@ -97,14 +102,14 @@ def run() -> None:
     for day in range(1, DAYS + 1):
         before_timeline = len(world.timeline)
         if day == 22:
-            world.towns["Ironbridge"].resources["coal"] = 100
+            world.towns[TOWN_IRON].resources["coal"] = 100
             from vespera.emergent_generation import LogEntry
             world.timeline.append(LogEntry(
-                day, "resource_event", "Ironbridge coal seam thinning",
-                "primitive resource change: Ironbridge coal supply 300 -> 100/day. "
+                day, "resource_event", "the iron town coal seam thinning",
+                "primitive resource change: the iron town coal supply 300 -> 100/day. "
                 "No enterprise closure is scripted; closures follow from the "
                 "starvation rule if allocation falls below 50% for 3 days.",
-                "", "Ironbridge"))
+                "", TOWN_IRON))
         world.step()
         # Incremental export: only entities formed / changed today.
         for entry in world.timeline[before_timeline:]:

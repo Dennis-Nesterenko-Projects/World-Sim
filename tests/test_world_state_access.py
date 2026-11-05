@@ -27,6 +27,9 @@ Part 2 — grep guard (the migration contract):
     -positive.  Extending the guard to loop variables is follow-up
     work, not a silent waiver.
 """
+from vespera.neutral_gen import (
+    TOWN_IRON,
+)
 
 import re
 from collections import Counter
@@ -45,7 +48,7 @@ from vespera.world_state import (
 
 
 class _Town:
-    def __init__(self, name="Ironbridge", population=12000.0,
+    def __init__(self, name=TOWN_IRON, population=12000.0,
                  resources=None, water_supply=500.0):
         self.name = name
         self.population = population
@@ -90,7 +93,7 @@ def test_adjust_resource_shortfall_flag_records_event():
     adjust_resource(t, "grain", -150.0, reason="test shortfall",
                     actor="test", allow_shortfall=True)
     assert t.resources["grain"] == -50.0
-    assert ("Ironbridge", "grain", -150.0, "test shortfall", "test") \
+    assert (TOWN_IRON, "grain", -150.0, "test shortfall", "test") \
         in SHORTFALL_EVENTS
     SHORTFALL_EVENTS.clear()
 

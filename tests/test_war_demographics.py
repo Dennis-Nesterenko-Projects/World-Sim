@@ -23,6 +23,9 @@ Rules proved here (design §7 as corrected by audit §14):
   count). Wounded arrive only if a later stage's acceptance
   requires them.
 """
+from vespera.neutral_gen import (
+    TOWN_IRON,
+)
 
 import pytest
 
@@ -184,10 +187,10 @@ def test_serving_soldier_counted_until_killed_not_at_recruitment():
 def test_queue_rejects_bad_records_and_unknown_town_at_consumption():
     world = DemographicsWorld(seed=20261024)
     with pytest.raises(ValueError):
-        world.queue_war_deaths("Ironbridge", -2.0, day=1,
+        world.queue_war_deaths(TOWN_IRON, -2.0, day=1,
                                engagement_id="ENG-5")
     with pytest.raises(ValueError):
-        world.queue_war_deaths("Ironbridge", 1.0, day=1,
+        world.queue_war_deaths(TOWN_IRON, 1.0, day=1,
                                engagement_id="ENG-5",
                                cohort="not_a_cohort")
     world.queue_war_deaths("No Such Town", 3.0, day=1,

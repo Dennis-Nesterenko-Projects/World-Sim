@@ -5,6 +5,9 @@ would make the suite unusable, and that is stated plainly
 here and in run_ten_year.py.  These tests cover the period
 logic on short runs and on synthetic snapshots.
 """
+from vespera.neutral_gen import (
+    TOWN_IRON,
+)
 
 import sys
 from pathlib import Path
@@ -17,11 +20,11 @@ from run_ten_year import Refs, check_thresholds, snapshot
 def _world(days=5):
     from vespera.towns_capital import TownsCapitalWorld
     w = TownsCapitalWorld(seed=20261024, expansion_mode="population_growth",
-                          capital_town="Ironbridge")
+                          capital_town=TOWN_IRON)
     for d in range(1, days + 1):
         if d == 22:
             try:
-                w.cw.towns["Ironbridge"].resources["coal"] = 100
+                w.cw.towns[TOWN_IRON].resources["coal"] = 100
             except Exception:
                 pass
         w.step()

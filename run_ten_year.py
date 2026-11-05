@@ -9,7 +9,7 @@ and plans the next fixes from the evidence.
 
 STAGED DESIGN (see task): a 360-day pilot first (one full
 seasonal cycle, unemployment-expiry window day 86,
-Northfield secondary graduation day 83, broadband day 76 /
+the iron county secondary graduation day 83, broadband day 76 /
 online day 78).  GATE: if seconds/day at days 300-360 is
 >3x seconds/day at days 1-15, a full 3,600-day run is NOT
 forced; the pilot is reported as the planning evidence
@@ -32,10 +32,10 @@ Run:  python run_ten_year.py           (pilot, then full if gate passes)
        python run_ten_year.py --pilot-only
 Vault: TenYear_Vault/
 Days:  pilot 360, full 3,600, seed 20261024, expansion
-mode population_growth, capital Ironbridge, single
-country Valdris only.
+mode population_growth, capital the iron town, single
+country the first entry only.
 
-ONE labelled run-scenario event only: day-22 Ironbridge
+ONE labelled run-scenario event only: day-22 the iron town
 coal seam thinning 300 -> 100, as in previous runs.  No
 god-mode interventions, no scripted town formation,
 charter, bank failure, dissolution, collapse, or fund
@@ -45,6 +45,9 @@ All counts are aggregate by town; no named individuals.
 """
 
 from __future__ import annotations
+from vespera.neutral_gen import (
+    TOWN_IRON,
+)
 
 import argparse
 import resource
@@ -321,11 +324,11 @@ def run_days(world, refs, days, thresholds, year_snaps, monthly, timings):
         day = world.day + 1
         if day == 22:
             try:
-                world.cw.towns["Ironbridge"].resources["coal"] = 100
+                world.cw.towns[TOWN_IRON].resources["coal"] = 100
             except Exception as exc:
                 world.events.append(f"Day {day}: labelled coal event skipped: {exc}")
             world.events.append("Day 22: SCRIPTED RUN SCENARIO (labelled): "
-                                "Ironbridge coal potential 300 -> 100/day. No closure scripted.")
+                                "the iron town coal potential 300 -> 100/day. No closure scripted.")
         t0 = time.perf_counter()
         world.step()
         dt = time.perf_counter() - t0
@@ -404,7 +407,7 @@ def main():
 
     # ---- PILOT ----
     world = TownsCapitalWorld(seed=SEED, expansion_mode="population_growth",
-                              capital_town="Ironbridge")
+                              capital_town=TOWN_IRON)
     refs = Refs(world)
     thresholds, year_snaps, monthly, timings = {}, [], [], []
     run_days(world, refs, PILOT_DAYS, thresholds, year_snaps, monthly, timings)
@@ -420,7 +423,7 @@ def main():
     passed, checks, gaps = world.validate()
     pilot_lines = [
         "# Pilot — 360 days\n\n",
-        f"- Run: 360 days, seed {SEED}, mode population_growth, capital Ironbridge, Valdris only.\n",
+        f"- Run: 360 days, seed {SEED}, mode population_growth, capital the iron town, the first entry only.\n",
         f"- Seconds/day days 1–15: {early_avg:.4f} s (total {sum(early):.3f} s).\n",
         f"- Seconds/day days 301–360: {late_avg:.4f} s (total {sum(late):.3f} s).\n",
         f"- Ratio late/early: {ratio:.2f}x; gate (<= {GATE_RATIO}x): {'PASS' if gate_pass else 'FAIL'}.\n",
@@ -443,7 +446,7 @@ def main():
     if args.pilot_only or not gate_pass:
         summary = [
             "# Run Summary — Ten-year simulation\n\n",
-            f"- Pilot: 360 days, seed {SEED}, mode population_growth, capital Ironbridge, Valdris only.\n",
+            f"- Pilot: 360 days, seed {SEED}, mode population_growth, capital the iron town, the first entry only.\n",
             f"- Pilot seconds/day days 1–15: {early_avg:.4f}; days 301–360: {late_avg:.4f}; "
             f"ratio {ratio:.2f}x; gate (<= {GATE_RATIO}x): {'PASS' if gate_pass else 'FAIL'}.\n",
         ]
@@ -468,7 +471,7 @@ def main():
 
     # ---- FULL RUN (fresh, deterministic, same trajectory) ----
     world = TownsCapitalWorld(seed=SEED, expansion_mode="population_growth",
-                              capital_town="Ironbridge")
+                              capital_town=TOWN_IRON)
     refs = Refs(world)
     thresholds, year_snaps, monthly, timings = {}, [], [], []
     t_start = time.perf_counter()
@@ -509,8 +512,8 @@ def main():
     ten = [
         "# Ten-year simulation — 3,600 days\n\n",
         f"- Run: 3,600 days (10 sim years, year = 360 days), seed {SEED}, mode population_growth, "
-        "capital Ironbridge, single country Valdris only.\n",
-        "- One labelled run-scenario event only: day-22 Ironbridge coal seam thinning 300 -> 100.\n",
+        "capital the iron town, single country the first entry only.\n",
+        "- One labelled run-scenario event only: day-22 the iron town coal seam thinning 300 -> 100.\n",
         f"- Pilot gate: early {early_avg:.4f} s/day is not the pilot figure (see Pilot.md); full-run "
         f"step time days 1–15 averaged {early_avg:.4f} s/day and days {FULL_DAYS - 59}–{FULL_DAYS} averaged "
         f"{late_avg:.4f} s/day; full wall time {full_wall:.1f} s; peak RSS {maxrss_mb:.0f} MB.\n",
@@ -618,9 +621,9 @@ def main():
     (VAULT / "Reports" / "TenYear.md").write_text("".join(ten))
     (VAULT / "Reports" / "Run_Summary.md").write_text(
         "# Run Summary — Ten-year simulation\n\n"
-        f"- Run: 3,600 days (10 sim years), seed {SEED}, mode population_growth, capital Ironbridge, "
-        "single country Valdris only.\n"
-        "- One labelled run-scenario event only: day-22 Ironbridge coal seam thinning 300 -> 100.\n"
+        f"- Run: 3,600 days (10 sim years), seed {SEED}, mode population_growth, capital the iron town, "
+        "single country the first entry only.\n"
+        "- One labelled run-scenario event only: day-22 the iron town coal seam thinning 300 -> 100.\n"
         f"- Pilot gate: see Pilot.md (early/late seconds/day and ratio recorded there); full-run step time "
         f"days 1–15 averaged {early_avg:.4f} s/day, days {FULL_DAYS - 59}–{FULL_DAYS} averaged "
         f"{late_avg:.4f} s/day; full wall time {full_wall:.1f} s; peak RSS {maxrss_mb:.0f} MB.\n"

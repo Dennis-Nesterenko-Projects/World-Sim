@@ -6,13 +6,18 @@ checkpoint file, and does NOT attempt a 360-day pilot or a 3,600-day
 run. Run:  python run_gt_usa.py
 Vault: GT_USA_Vault/
 Days: 75, seed 20261024, mode population_growth (the BailPrisonWorld
-standard mode), capital = the pilot capital town (Ironbridge, the
+standard mode), capital = the pilot capital town (the iron town, the
 12,000 town, role label "capital"). ZERO labelled scenario events,
 no god-mode, no LLM calls. Wage clearing and fertility are NOT in
 this chain (parallel branches); no wage-differential claim is made.
 """
 
 from __future__ import annotations
+from vespera.neutral_gen import (
+    TOWN_GRAIN,
+    TOWN_IRON,
+    TOWN_TIMBER,
+)
 
 import json
 import math
@@ -61,7 +66,7 @@ def school_table(world):
     out = {}
     if ed is None:
         return out
-    for town in ("Ironbridge", "Lakeside", "Harrowfield"):
+    for town in (TOWN_IRON, TOWN_GRAIN, TOWN_TIMBER):
         schools = [s for s in ed.schools.values() if s.town == town]
         alloc = math.fsum(s.allocations_total for s in schools)
         enrolled_cum = math.fsum(s.enrolled_cum for s in schools)
@@ -280,7 +285,7 @@ def run() -> None:
     (VAULT / "Reports" / "Run_Summary.md").write_text(
         "# Run Summary — GT USA standalone pilot (2010 overlay)\n\n"
         "- Run: 75 days, seed 20261024, mode population_growth, capital = "
-        "capital town (Ironbridge, 12,000, role label only). ZERO labelled "
+        "capital town (the iron town, 12,000, role label only). ZERO labelled "
         "scenario events, no god-mode, no LLM calls, no voting, no "
         "rollback, no second country, no real place names.\n"
         "- Wrapper: GT_USA_World over BailPrisonWorld + strong-county "
@@ -373,7 +378,7 @@ def run() -> None:
         "## Scope (spec section 5)\n\n"
         "No FX, customs/tariffs, sea/air freight, ports, cross-border "
         "migration, diplomacy, smuggling, or conflict in this pilot. "
-        "The coastal flag on Lakeside is a profile attribute only. "
+        "The coastal flag on the grain town is a profile attribute only. "
         "Wage clearing and fertility are NOT in this chain; no "
         "wage-differential claim is made.\n")
 

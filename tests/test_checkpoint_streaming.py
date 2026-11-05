@@ -11,6 +11,9 @@ step-time fix, and no test here claims one.
 All checkpoints in this file live under tmp_path, never
 LongRun_Vault/.
 """
+from vespera.neutral_gen import (
+    TOWN_IRON,
+)
 
 import json
 import pickle
@@ -66,14 +69,14 @@ def test_old_dumps_checkpoint_loads_unchanged(tmp_path):
         "day": 5,
         "seed": 20261024,
         "expansion_mode": "population_growth",
-        "capital_town": "Ironbridge",
+        "capital_town": TOWN_IRON,
         "coal_event": "day-22",
         "write_seconds": 0.0,
         "size_bytes": len(data),
     }
     (ckpt_dir / "ckpt_day000005.json").write_text(json.dumps(meta, indent=2, sort_keys=True))
     verify_config(meta, seed=20261024, expansion_mode="population_growth",
-                  capital_town="Ironbridge")
+                  capital_town=TOWN_IRON)
     w2, _hs2, meta2 = load_checkpoint(ckpt_dir / "ckpt_day000005.pkl")
     assert w2.day == 5
     assert w2.totals() == w.totals()

@@ -16,7 +16,7 @@ backbone ledgers.
 
 WHAT WAS MISSING, AND WHAT THIS ADDS
 ---------------------------------------
-Before this layer, Valdris had academia research feeding
+Before this layer, the first entry had academia research feeding
 a tech tree (communication + recycling tiers proved, other
 branches framework-only), but no R&D lab, no researcher
 profession, no patent, no research project distinct from
@@ -104,7 +104,7 @@ researchers/inventors are aggregate counts by town,
 never named individuals.
 
 No real LLM call, no voting, no god-mode interventions
-in this run, no rollback, no second country (Valdris
+in this run, no rollback, no second country (the first entry
 only).  Determinism: hashlib.md5, never Python hash(),
 for every threshold and timing.
 """

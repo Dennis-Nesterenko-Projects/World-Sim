@@ -6,7 +6,7 @@ This layer WRAPS the existing ``vespera/security.py`` ladder, it
 does not modify it.  It reuses that module's documented constants
 (``PATROL_FRACTION``, ``RESPONSE_LEVELS``) for patrol coverage and
 for crackdown cost/backlash framing, and it keeps the old
-Ironbridge Police / Valdris Army Detachment as the legacy
+the iron town Police / the first entry Army Detachment as the legacy
 reference forces.  What it adds, which security.py never had, is
 the institution around a force: a base, a training pipeline,
 supply stocks, a reconciled budget, a prison, a case pipeline,
@@ -14,10 +14,10 @@ military roles beyond crackdown, and oversight.
 
 WHAT WAS MISSING, AND WHAT THIS ADDS
 --------------------------------------
-Before this layer, security was two abstract forces (Ironbridge
-Police capacity 40, Valdris Army Detachment capacity 300), a
+Before this layer, security was two abstract forces (the iron town
+Police capacity 40, the first entry Army Detachment capacity 300), a
 patrol record in UnifiedWorld, and patrol-effectiveness crime
-detection in courts.  Lakeside and Harrowfield had only a base
+detection in courts.  the grain town and the timber town had only a base
 patrol of 5 plus a sheriff factor; expansion settlements had no
 force at all; forces were numbers, not staff; detention was
 labour-pool removal with no prison; the army's only role was the
@@ -120,7 +120,7 @@ company cash transfer, because backbone companies do not sell
 these specific stocks in the company system.
 
 No real LLM call, no voting, no god-mode interventions in
-this run, no rollback, no second country (Valdris only).
+this run, no rollback, no second country (the first entry only).
 Disruption, arrest, and deployment remain abstract
 simulation effects, as in security.py: no detail of violent
 methods is modelled or described.  Deterministic: md5, never
@@ -128,6 +128,9 @@ Python hash(), for every threshold and timing offset.
 """
 
 from __future__ import annotations
+from vespera.neutral_gen import (
+    COUNTRY_NAME,
+)
 
 import hashlib
 import math
@@ -262,7 +265,7 @@ class Shipment:
 class Force:
     force_id: str
     kind: str  # police | military
-    town: str  # town name, or "Valdris" for the national military
+    town: str  # town name, or the country name for the national military
     target_staff: float
     status: str = "building"  # building | operating | distressed | closed
     formed_day: Optional[int] = None
@@ -583,7 +586,7 @@ class SecurityForcesWorld:
             target = 150.0
             seed = FORCE_SEED_MILITARY
             loyalty = 0.95
-            town_label = "Valdris"
+            town_label = COUNTRY_NAME
         else:
             target = clamp(pop / 300.0, 5.0, 40.0)
             seed = FORCE_SEED_SETTLEMENT if town not in TOWNS else FORCE_SEED_POLICE
@@ -621,7 +624,7 @@ class SecurityForcesWorld:
 
     def _form_missing_forces(self) -> None:
         if not any(f.kind == "military" for f in self.forces.values()):
-            self._form_force("military", "Valdris")
+            self._form_force("military", COUNTRY_NAME)
         for town in self._places():
             if not any(f.kind == "police" and f.town == town
                        for f in self.forces.values()):

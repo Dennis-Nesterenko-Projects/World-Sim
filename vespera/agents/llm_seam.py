@@ -175,6 +175,11 @@ What DOES work, and is formalised here as ``RecordedDecisionGateway``:
 """
 
 from __future__ import annotations
+from vespera.neutral_gen import (
+    DIRECTOR_NAME,
+    PRIMARY_COUNTRY_ID,
+    TOWN_IRON,
+)
 
 import json
 from dataclasses import dataclass, field
@@ -189,11 +194,11 @@ from vespera.core.events import StateMutation
 
 # ---------------------------------------------------------------- constants
 ACTOR_ID = "actor_director_assembly"
-ACTOR_NAME = "Director Selma Vance, Assembly Plant Director"
+ACTOR_NAME = f"Director {DIRECTOR_NAME}, Assembly Plant Director"
 NODE_ID = "node_assembly"
 COMPANY_ID = "co_assembly"
-POLICE_ID = "force_police_ironbridge"
-ARMY_ID = "force_army_valdris"
+POLICE_ID = f"force_police_{TOWN_IRON.lower()}"
+ARMY_ID = f"force_army_{PRIMARY_COUNTRY_ID}"
 
 ACTIONS = ["concede", "negotiate", "refuse", "replace",
            "deploy_police", "deploy_military"]

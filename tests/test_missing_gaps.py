@@ -1,6 +1,9 @@
 """Tests for the missing-gaps bundle (care, food, case register,
 income welfare, fire pricing). No numbers are invented here:
 run numbers come from the worlds actually stepped below."""
+from vespera.neutral_gen import (
+    TOWN_IRON,
+)
 
 import sys
 from pathlib import Path
@@ -30,7 +33,7 @@ def test_care_forms_and_cash_identity():
 
 def test_care_distress_closure_branch():
     w = MissingGapsWorld(seed=20261024)
-    home = CareHome(town="Ironbridge", capacity=100.0, residents=100.0,
+    home = CareHome(town=TOWN_IRON, capacity=100.0, residents=100.0,
                     trained_carers=50.0, cash=0.0, status="operating")
     # allocations are $40 + $1/resident = $140/day; costs are
     # $100 wages + $20 supplies = $120/day, so with cash 0 this

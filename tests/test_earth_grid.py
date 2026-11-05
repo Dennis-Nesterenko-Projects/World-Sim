@@ -170,7 +170,7 @@ def test_cell_for_town_coordinates_and_none():
 
     grid = _synthetic_grid()
     assert cell_for_town(grid, Town(51.5, -0.1)) == cell_id_for(51.5, -0.1)
-    # Towns without coordinates (all Valdris towns) map to NO cell.
+    # Towns without coordinates (all the first entry towns) map to NO cell.
     assert cell_for_town(grid, Town()) is None
     assert cell_for_town(grid, object()) is None
 

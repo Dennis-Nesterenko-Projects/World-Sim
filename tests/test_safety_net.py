@@ -1,4 +1,9 @@
 """Tests for the social safety net layer (vespera/safety_net.py)."""
+from vespera.neutral_gen import (
+    TOWN_IRON,
+    COUNTY_GRAIN_NAME,
+    COUNTY_IRON_NAME,
+)
 
 from vespera.safety_net import (
     Fund, SafetyNetWorld, UNEMPLOYMENT_DURATION,
@@ -20,7 +25,7 @@ def test_pension_pays_in_run():
     assert tot["first_pension_day"] == 1
     # Pensioners are the elderly cohort, read-only: every original
     # town has elderly residents from day 1.
-    assert world.pensioners_by_town()["Ironbridge"] > 1000
+    assert world.pensioners_by_town()[TOWN_IRON] > 1000
 
 
 def test_welfare_pays_in_run():
@@ -44,20 +49,20 @@ def test_unemployment_claimants_in_full_run():
     assert tot["first_claim_day"] == 0
     # Settlements have no backbone displaced population: their
     # claimant count is honestly 0, not filled.
-    for town in ("Southport County New Town 1", "Northfield County New Town 2"):
+    for town in (f"{COUNTY_GRAIN_NAME} New Town 1", f"{COUNTY_IRON_NAME} New Town 2"):
         assert world.claimants_by_town().get(town, 0.0) == 0.0
 
 
 def test_claimant_duration_and_expiry():
     world = SafetyNetWorld(seed=20261024)
     world.day = 1
-    world.add_claimants("Ironbridge", 10.0)
-    assert sum(c.count for c in world.claims if c.town == "Ironbridge") == 10.0
+    world.add_claimants(TOWN_IRON, 10.0)
+    assert sum(c.count for c in world.claims if c.town == TOWN_IRON) == 10.0
     world.day = 1 + UNEMPLOYMENT_DURATION
     world._expire_claims()
-    assert sum(c.count for c in world.claims if c.town == "Ironbridge") == 0.0
-    assert world.expired_cum["Ironbridge"] == 10.0
-    assert world.long_term["Ironbridge"] == 10.0
+    assert sum(c.count for c in world.claims if c.town == TOWN_IRON) == 0.0
+    assert world.expired_cum[TOWN_IRON] == 10.0
+    assert world.long_term[TOWN_IRON] == 10.0
 
 
 def test_claimant_accounting_holds():

@@ -12,8 +12,8 @@ checked in validate(), is exact per town:
 
 Initial stock (documented, not a claim about any real town):
 one unit per 4 people (a household), plus 5% headroom, so
-Ironbridge 12,000 -> 3,150 units, Lakeside 9,000 -> 2,363
-(9,000/4 * 1.05 = 2,362.5, rounded up), Harrowfield 6,000 ->
+the iron town 12,000 -> 3,150 units, the grain town 9,000 -> 2,363
+(9,000/4 * 1.05 = 2,362.5, rounded up), the timber town 6,000 ->
 1,575.  Of the initial stock, 80% of households are
 owner-occupied by pops, 15% are rented to pops from landlord
 stock, and the remaining 10% of total stock is vacant and
@@ -141,7 +141,7 @@ town:
         Using the backbone wage alone ($4/day for 2 workers)
         would make a $2.50 rent look like a 62% burden and cut
         service demand ~14% every day, which starved bank
-        formation in the first housing run (Ironbridge bank
+        formation in the first housing run (the iron town bank
         proto pooled $974 vs the $1,500 charter threshold).
         At $12/day, a $2.50 rent is a 21% burden (factor ~0.99
         with condition), and the factor only bites when rent
@@ -261,6 +261,10 @@ offsets use hashlib.md5, never Python hash().
 """
 
 from __future__ import annotations
+from vespera.neutral_gen import (
+    PRIMARY_COUNTRY_ID,
+    TOWN_GRAIN,
+)
 
 import hashlib
 import random
@@ -488,13 +492,13 @@ class HousingWorld:
 
     def _init_stocks_and_landlords(self) -> None:
         # REGISTRY (phase 2): one stock + landlord company per
-        # registry town (Valdris-only: same three towns, same
-        # pops, same formula; Lakeside keeps its rounded 2363.0).
+        # registry town (first-entry-only: same three towns, same
+        # pops, same formula; the grain town keeps its rounded 2363.0).
         for town, _tobj in self.cw.towns.items():
             pop = _tobj.population
             households = pop / HOUSEHOLD_SIZE
             total = households * 1.05
-            if town == "Lakeside":
+            if town == TOWN_GRAIN:
                 total = 2363.0  # 9,000/4 * 1.05 = 2,362.5, rounded up
             stock = TownStock(
                 town=town, total=total,
@@ -691,7 +695,7 @@ class HousingWorld:
     def _housing_step_body(self) -> None:
         # 1. Rent moves, maintenance, condition, builds.
         # Registry (phase 2): every stock town (union), not the
-        # Valdris literal — otherwise Aldenmark rents, condition,
+        # the first entry literal — otherwise the second entry rents, condition,
         # and builds would freeze at construction values.
         for town in self.stocks:
             stock = self.stocks[town]
@@ -855,9 +859,9 @@ class HousingWorld:
                      if m.town == fam.town and m.status == "active")
         supply = bank.deposits + bank.equity
         # Registry (phase 2): the borrowing family's own country's
-        # policy rate prices the mortgage, not Valdris's.
+        # policy rate prices the mortgage, not the first entry's.
         from vespera.country_registry import get_registry
-        _country = get_registry(self.cw).country_of_town(fam.town) or "valdris"
+        _country = get_registry(self.cw).country_of_town(fam.town) or PRIMARY_COUNTRY_ID
         rate = interest_rate(demand, supply, _country)
         daily_pay = mortgage_daily_payment(loan, rate)
         if fam.cash < down or daily_income < 2.0 * daily_pay or bank.cash < loan:

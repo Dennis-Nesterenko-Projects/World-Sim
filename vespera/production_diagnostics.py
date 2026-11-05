@@ -21,6 +21,9 @@ re-derived per operation (see subsidy_split) and labelled estimated.
 """
 
 from __future__ import annotations
+from vespera.neutral_gen import (
+    PRIMARY_COUNTRY_ID,
+)
 
 import csv
 import json
@@ -302,7 +305,7 @@ def subsidy_split(cw: Any, companies: Any = None,
     for country in sorted(getattr(cw, "capital_by_country", {}) or {}):
         capital[country] = float(cw.capital_by_country[country])
     if not capital:
-        capital = {"valdris": float(getattr(cw, "capital", 0.0))}
+        capital = {PRIMARY_COUNTRY_ID: float(getattr(cw, "capital", 0.0))}
     total_capital = float(sum(capital.values()))
     ops = len([op for op in cw.operations.values()
                if op.kind not in ("generator", "distributor")])

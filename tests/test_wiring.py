@@ -1,5 +1,10 @@
 """Tests for the wiring milestone: labour, school, registry,
 medium upgrade, and bank stress resolution."""
+from vespera.neutral_gen import (
+    TOWN_GRAIN,
+    TOWN_IRON,
+    TOWN_TIMBER,
+)
 
 from types import SimpleNamespace
 
@@ -21,7 +26,7 @@ def test_school_target_formula():
 def test_labour_wiring_identity():
     world = WiringWorld(seed=20261024)
     world.run(12)
-    for town in ("Ironbridge", "Lakeside", "Harrowfield"):
+    for town in (TOWN_IRON, TOWN_GRAIN, TOWN_TIMBER):
         wired = float(world.cw.ledgers[town].labour_pool)
         supply = float(world.demo.cohorts[town].labour_supply)
         # One-day lag: cohorts moved one day since wiring.
@@ -35,14 +40,14 @@ def test_labour_wiring_identity():
 
 def test_school_intake_no_double_count():
     world = TradesWorld(seed=20261024)
-    led = world.cw.ledgers["Ironbridge"]
+    led = world.cw.ledgers[TOWN_IRON]
     before_non_labour = float(led.non_labour_population)
     before_students = float(led.students)
-    school = TradeSchool(entity_id="t1", town="Ironbridge",
+    school = TradeSchool(entity_id="t1", town=TOWN_IRON,
                          trade="Housing_Material", name="Test School",
                          status="operating", instructors=2)
     world.schools.append(school)
-    world.school_intake_target_by_town = {"Ironbridge": 18.0}
+    world.school_intake_target_by_town = {TOWN_IRON: 18.0}
     world._operate_schools()
     assert school.cohort_size == 18.0
     assert float(led.students) == before_students + 18.0
@@ -51,8 +56,8 @@ def test_school_intake_no_double_count():
                - (before_non_labour - 18.0)) < 1e-6
     # Default (no target) is the flat cohort size.
     world2 = TradesWorld(seed=20261024)
-    led2 = world2.cw.ledgers["Ironbridge"]
-    school2 = TradeSchool(entity_id="t2", town="Ironbridge",
+    led2 = world2.cw.ledgers[TOWN_IRON]
+    school2 = TradeSchool(entity_id="t2", town=TOWN_IRON,
                           trade="Housing_Material", name="Test School 2",
                           status="operating", instructors=2)
     world2.schools.append(school2)
@@ -74,7 +79,7 @@ def test_registry_promotion():
 
 def test_medium_upgrade_gating():
     world = MediaWorld(seed=20261024)
-    town = "Ironbridge"
+    town = TOWN_IRON
     # Five stub operations so the ops threshold passes.
     for i in range(5):
         world.cw.operations[f"op_{i}"] = SimpleNamespace(
@@ -103,7 +108,7 @@ def test_medium_upgrade_gating():
 def test_bank_stress_resolution():
     world = WiringWorld(seed=20261024)
     # TRUST RULE UPDATE (D8 step 3, Class R, 2026-10-26): run to
-    # day 66, not 60. The Ironbridge bank's charter is a routed
+    # day 66, not 60. The the iron town bank's charter is a routed
     # permit (institutions.py), and the scarred government trust
     # term drops its score to 0.478 (delayed, decision_day 63);
     # the bank is building days 63-65 and operating day 66.

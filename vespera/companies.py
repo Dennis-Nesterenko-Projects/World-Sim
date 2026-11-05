@@ -241,6 +241,9 @@ generated from town + sector + founding enterprise.
 """
 
 from __future__ import annotations
+from vespera.neutral_gen import (
+    STATE_ID,
+)
 
 import hashlib
 import random
@@ -290,11 +293,11 @@ PERSONAL_INCOME_BY_TIER: Dict[str, float] = {
     "low": 2.0, "medium": 4.0, "high": 10.0, "elite": 30.0,
 }
 
-from vespera.country_registry import VALDRIS_ENTRY, get_registry
+from vespera.country_registry import FIRST_ENTRY, get_registry
 # Government split of bracket-tax revenue, in the old 5/3/2/1 ratio.
-# REGISTRY (D8 step 10): views onto the Valdris entry, not literals.
-GOV_SPLIT = VALDRIS_ENTRY.gov_split
-TOWN_COUNTY = VALDRIS_ENTRY.town_county
+# REGISTRY (D8 step 10): views onto the first entry entry, not literals.
+GOV_SPLIT = FIRST_ENTRY.gov_split
+TOWN_COUNTY = FIRST_ENTRY.town_county
 WAGE_PER_DAY = 2.0
 # Distress grace period for market companies and junk haulers:
 # 10 days of negative cash before bankruptcy (utilities keep a
@@ -603,7 +606,7 @@ class CompaniesWorld:
         # remains a separate public utility (see _step_utilities);
         # only its uncollected overflow enters hauling demand.
         self.site_refuse: Dict[str, float] = {}  # site id -> units
-        self.town_site_pool: Dict[str, float] = {t: 0.0 for t in self.cw.towns}  # construction refuse from opened sites (registry towns, not the Valdris literal)
+        self.town_site_pool: Dict[str, float] = {t: 0.0 for t in self.cw.towns}  # construction refuse from opened sites (registry towns, not the first entry literal)
         self.town_demolition_refuse: Dict[str, float] = {t: 0.0 for t in self.cw.towns}
         self.town_industrial_waste: Dict[str, float] = {t: 0.0 for t in self.cw.towns}
         self.town_household_overflow: Dict[str, float] = {t: 0.0 for t in self.cw.towns}
@@ -794,15 +797,15 @@ class CompaniesWorld:
         ids = cache.get(town)
         if ids is None:
             # REGISTRY (phase 2): a town's governments come from
-            # its own entry; the Valdris mapping below is the
+            # its own entry; the first entry mapping below is the
             # legacy fallback for towns no entry claims (which
             # still raises KeyError on TOWN_COUNTY exactly as
-            # before). Paying an Aldenmark company's tax to
-            # Valdris treasuries would be cross-country leakage.
+            # before). Paying an the second entry company's tax to
+            # the first entry treasuries would be cross-country leakage.
             entry = get_registry(self.cw).entry_for_town(town)
             if entry is None:
-                ids = {"country": "country_valdris",
-                       "state": "state_central_province",
+                ids = {"country": FIRST_ENTRY.government_id,
+                       "state": STATE_ID,
                        "county": TOWN_COUNTY[town],
                        "town": f"town_{town.lower()}"}
             else:
@@ -822,7 +825,7 @@ class CompaniesWorld:
         ids = self._gov_ids_for_town(town)
         # Registry (phase 2): the split shares come from the
         # town's own entry (same 5/3/2/1 values today, but the
-        # entry is the owner of the mapping, not the Valdris view).
+        # entry is the owner of the mapping, not the first entry view).
         _entry = get_registry(self.cw).entry_for_town(town)
         _split = _entry.gov_split if _entry is not None else GOV_SPLIT
         for level, share in _split.items():
@@ -1265,7 +1268,7 @@ class CompaniesWorld:
                     # by day 70 in the first food-chain run).
                     # S0 routing: the subsidy comes from the
                     # operation town's country's pool, never the
-                    # Valdris legacy property.
+                    # the first entry legacy property.
                     subsidy = min(-margin, max(0.0, self.cw.capital_of(op.town)))
                     self.cw.add_capital(op.town, -subsidy)
                     self.mine_subsidies_total += subsidy
@@ -1502,7 +1505,7 @@ class CompaniesWorld:
         spec = self._utility_specs()[kind]
         ops = sum(1 for e in self.cw.operations.values() if e.town == town)
         # Registry (phase 2): town population from the cw Town
-        # object (union towns), not the Valdris literal view.
+        # object (union towns), not the first entry literal view.
         pop = self.cw.towns[town].population if town in self.cw.towns \
             else TOWN_POPULATION[town]
         return pop * spec["per_capita"] + ops * spec["per_enterprise"]

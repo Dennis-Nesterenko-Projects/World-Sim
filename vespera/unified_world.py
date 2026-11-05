@@ -1,4 +1,4 @@
-"""Unify the Vespera worlds into ONE world.
+"""Unify the worlds into ONE world.
 
 This module does NOT rewrite the existing systems. It composes them:
 
@@ -10,8 +10,8 @@ This module does NOT rewrite the existing systems. It composes them:
   graduates -> permits), because grid allocation must happen before
   production that day, and permits must be decided before a site
   can start building.
-* ``run_supply_chain.build_world()`` supplies the Meridian Field
-  Lantern chain (steel -> housing/spring/fastener, cardboard ->
+* ``run_supply_chain.build_world()`` supplies the field lantern
+  chain (steel -> housing/spring/fastener, cardboard ->
   packaging, assembly -> distribution -> store). Its nodes keep
   their original ids; only their town mapping and their
   power/water factor are unified (see below).
@@ -25,30 +25,29 @@ This module does NOT rewrite the existing systems. It composes them:
 
 SINGLE IDENTITY AND GEOGRAPHY
 ------------------------------
-One entity per place, person and faction. The id mapping is:
+One entity per place, person and faction. All names are generated
+once at construction by vespera.neutral_gen (seeded primitives,
+cached); no name literal lives in this module. The id mapping is:
 
 * Geography (all worlds used the same names, different ids in the
-  old scripts): continent_aurelia (Aurelia), region_meridian
-  (Meridian Region), country_valdris (Valdris),
-  county_northfield (Northfield County, contains Ironbridge and
-  Harrowfield), county_southport (Southport County, contains
-  Lakeside), town_ironbridge / town_lakeside / town_harrowfield,
-  suburbs suburb_ironworks, suburb_northgate (Ironbridge),
-  suburb_lakeshore, suburb_harbourview (Lakeside),
-  suburb_greenfield (Harrowfield). The construction world's plain
-  town names ("Ironbridge", ...) map to town_ironbridge etc.
+  old scripts): the generated continent, region, country, two
+  counties (the iron county contains the iron and timber towns,
+  the grain county contains the grain town), three towns, and five
+  suburbs (two in the iron town, two in the grain town, one in
+  the timber town). The construction world's plain town names
+  map to the generated town ids.
 * Named characters and factions: exactly the detailed world's
   14 persons and 5 factions, with the same ids and influences.
   No second copy is created by the construction or lantern worlds.
 * Facilities, reduced form (stated plainly, not hidden): the
-  detailed world's Meridian Reservoir / Hydro Dam are retained as
+  detailed world's grain-town reservoir / hydro dam are retained as
   named infrastructure, but their simulation model in the unified
   world IS the construction grid: town water_supply gates hydro
   formation (water >= 400) and hydro generators represent dam
-  output. The detailed world's Valdris Power Grid is not a second
-  grid; it is the unified grid. Ironbridge Steel Works is
+  output. The detailed world's power grid is not a second
+  grid; it is the unified grid. The iron town's steel works is
   represented by the lantern steel supplier plus the unified metal
-  works, not by a third duplicate plant. Clearwater Bottling Plant,
+  works, not by a third duplicate plant. The bottling plant,
   the three farms, the hospital, the high school, the central
   market and the rail depot are retained as named places; their
   day-to-day production is covered by the unified food / medicine /
@@ -57,8 +56,8 @@ One entity per place, person and faction. The id mapping is:
 
 POPULATION RECONCILIATION
 --------------------------
-Construction town populations are the base: Ironbridge 12,000,
-Lakeside 9,000, Harrowfield 6,000 (27,000 total), labour pool
+Construction town populations are the base: iron town 12,000,
+grain town 9,000, timber town 6,000 (27,000 total), labour pool
 45% = 12,150. The detailed world's resident groups (12,000 /
 9,000 / 6,000) are the SAME people, not an addition. The lantern
 workforce (343 workers) is NOT added on top: at init, lantern
@@ -133,8 +132,8 @@ STEP ORDER (one day, one step() call moves everything)
 
 No voting system, no LLM call, no hardcoded ethnic / union /
 faction names, no families/dynasties, no god-mode force/spawn
-notes. Faction sector support below is political (Industrial
-Bloc supports industrial sectors, etc.), not an ethnic list.
+notes. Faction sector support below is political (the industrial
+faction supports industrial sectors, etc.), not an ethnic list.
 """
 
 from __future__ import annotations
@@ -158,81 +157,43 @@ from vespera.supply_chain import SupplyChainWorld
 
 # ------------------------------------------------------------------ geography
 # REGISTRY (D8 step 10): the town list is built from the single-source
-# Valdris registry entry (same names, populations, resources, and
-# supplies, in the same order as the old literals); TOWN_OF_COUNTY is
-# a view onto the entry's county map, not a third copy.
-from vespera.country_registry import VALDRIS_ENTRY as _VALDRIS_ENTRY
+# first registry entry (same populations, resources, and supplies,
+# in the same order as the old literals); TOWN_OF_COUNTY is a view
+# onto the entry's county map, not a third copy. All names below
+# are generated once at construction by vespera.neutral_gen and
+# re-exported here under the old attribute names, so existing
+# importers (governments, families, trades, runners) keep working.
+from vespera.country_registry import FIRST_ENTRY as _FIRST_ENTRY
+from vespera.neutral_gen import (
+    CHARACTERS,
+    COUNTRY_ID,
+    COUNTRY_NAME,
+    DIRECTOR_NAME,
+    DISTANCES,
+    GEOGRAPHY,
+    MAYOR_OF_TOWN,
+    NODE_TOWNS,
+    PLACES as NAMED_PLACES,
+    TOWN_GRAIN,
+    TOWN_IRON,
+    TOWN_NAMES,
+    TOWN_TIMBER,
+    first_factions,
+)
 
 TOWNS = [
-    Town(t, _VALDRIS_ENTRY.town_population[t],
-         dict(_VALDRIS_ENTRY.town_resources[t]),
-         energy_supply=_VALDRIS_ENTRY.energy_supply[t],
-         water_supply=_VALDRIS_ENTRY.water_supply[t])
-    for t in _VALDRIS_ENTRY.towns
+    Town(t, _FIRST_ENTRY.town_population[t],
+         dict(_FIRST_ENTRY.town_resources[t]),
+         energy_supply=_FIRST_ENTRY.energy_supply[t],
+         water_supply=_FIRST_ENTRY.water_supply[t])
+    for t in _FIRST_ENTRY.towns
 ]
-DISTANCES = {("Ironbridge", "Lakeside"): 2.0,
-             ("Ironbridge", "Harrowfield"): 3.0,
-             ("Lakeside", "Harrowfield"): 2.0}
+TOWN_OF_COUNTY = _FIRST_ENTRY.county_towns
 
-GEOGRAPHY = [
-    ("continent_aurelia", "continent", "Aurelia", None),
-    ("region_meridian", "region", "Meridian Region", "continent_aurelia"),
-    ("country_valdris", "country", "Valdris", "region_meridian"),
-    ("county_northfield", "county", "Northfield County", "country_valdris"),
-    ("county_southport", "county", "Southport County", "country_valdris"),
-    ("town_ironbridge", "town", "Ironbridge", "county_northfield"),
-    ("town_lakeside", "town", "Lakeside", "county_southport"),
-    ("town_harrowfield", "town", "Harrowfield", "county_northfield"),
-    ("suburb_ironworks", "suburb", "Ironworks Suburb", "town_ironbridge"),
-    ("suburb_northgate", "suburb", "Northgate Suburb", "town_ironbridge"),
-    ("suburb_lakeshore", "suburb", "Lakeshore Suburb", "town_lakeside"),
-    ("suburb_harbourview", "suburb", "Harbourview Suburb", "town_lakeside"),
-    ("suburb_greenfield", "suburb", "Greenfield Suburb", "town_harrowfield"),
-]
-TOWN_OF_COUNTY = _VALDRIS_ENTRY.county_towns
-
-CHARACTERS = [
-    ("person_elena_voss", "Chancellor Elena Voss", "government_valdris", 0.90, 0.62),
-    ("person_marcus_thorne", "Marcus Thorne, Industrial Bloc Leader", "faction_industrial", 0.75, 0.58),
-    ("person_ada_lindqvist", "Ada Lindqvist, Agrarian League Leader", "faction_agrarian", 0.72, 0.61),
-    ("person_hugo_reyes", "Hugo Reyes, Fiscal Conservative Leader", "faction_fiscal", 0.70, 0.55),
-    ("person_mara_okonkwo", "Mara Okonkwo, Labour Alliance Leader", "faction_labour", 0.74, 0.66),
-    ("person_jonas_berg", "Jonas Berg, Green Accord Leader", "faction_green", 0.68, 0.60),
-    ("person_tomas_keller", "Mayor Tomas Keller of Ironbridge", "town_ironbridge", 0.65, 0.57),
-    ("person_priya_nair", "Mayor Priya Nair of Lakeside", "town_lakeside", 0.65, 0.64),
-    ("person_samuel_ortiz", "Mayor Samuel Ortiz of Harrowfield", "town_harrowfield", 0.62, 0.59),
-    ("person_ingrid_halvorsen", "Ingrid Halvorsen, Steel Works Director", "steel_plant", 0.70, 0.60),
-    ("person_kenji_tanaka", "Kenji Tanaka, Bottling Plant Director", "bottling_plant", 0.68, 0.58),
-    ("person_lucia_fernandez", "Lucia Fernandez, Farm Cooperative Director", "farm_northfield", 0.66, 0.63),
-    ("person_amara_haddad", "Dr. Amara Haddad, Hospital Director", "hospital_ironbridge", 0.66, 0.71),
-    ("person_ruth_adler", "Principal Ruth Adler, Harrowfield High", "school_harrowfield", 0.60, 0.68),
-]
-MAYOR_OF_TOWN = {"Ironbridge": "person_tomas_keller",
-                 "Lakeside": "person_priya_nair",
-                 "Harrowfield": "person_samuel_ortiz"}
-
-# Detailed-world facilities retained as named places (reduced form:
-# see module docstring). The grid and steel works are NOT duplicated.
-NAMED_PLACES = [
-    ("reservoir_meridian", "reservoir", "Meridian Reservoir", "town_lakeside"),
-    ("dam_meridian", "facility", "Meridian Hydro Dam", "town_lakeside"),
-    ("grid_valdris", "infrastructure", "Valdris Power Grid (unified grid)", "country_valdris"),
-    ("water_utility", "infrastructure", "Meridian Water Authority", "country_valdris"),
-    ("treatment_lakeside", "facility", "Lakeside Water Treatment Works", "town_lakeside"),
-    ("steel_plant", "facility", "Ironbridge Steel Works (unified: lantern steel supplier + metal works)", "town_ironbridge"),
-    ("bottling_plant", "facility", "Clearwater Bottling Plant", "town_lakeside"),
-    ("farm_northfield", "farm", "Northfield Grain Farm", "town_harrowfield"),
-    ("farm_lakeside", "farm", "Lakeside Vegetable Farm", "town_lakeside"),
-    ("farm_harrow", "farm", "Harrowfield Dairy Farm", "town_harrowfield"),
-    ("hospital_ironbridge", "facility", "Ironbridge General Hospital", "town_ironbridge"),
-    ("school_harrowfield", "facility", "Harrowfield High School", "town_harrowfield"),
-    ("market_lakeside", "facility", "Lakeside Central Market", "town_lakeside"),
-    ("rail_depot", "facility", "Ironbridge Rail Depot", "town_ironbridge"),
-]
 
 # ------------------------------------------------------------------ factions
 @dataclass
-class ValdrisFaction:
+class PrimaryFaction:
     entity_id: str
     name: str
     influence: float
@@ -241,30 +202,11 @@ class ValdrisFaction:
     supports_workforce: bool = False
 
 
-VALDRIS_FACTIONS = [
-    ValdrisFaction("faction_industrial", "Industrial Bloc", 0.28,
-                   ("Metal", "Tools", "Energy", "Construction", "Timber", "Mine")),
-    ValdrisFaction("faction_agrarian", "Agrarian League", 0.22,
-                   ("Food",)),
-    ValdrisFaction("faction_fiscal", "Fiscal Conservatives", 0.18, ()),
-    ValdrisFaction("faction_labour", "Labour Alliance", 0.20, (),
-                   supports_workforce=True),
-    ValdrisFaction("faction_green", "Green Accord", 0.12, ("Health",),
-                   opposes_high_risk=True),
+PRIMARY_FACTIONS = [
+    PrimaryFaction(entity_id, name, influence, sectors, opposes, supports)
+    for entity_id, name, influence, sectors, opposes, supports
+    in first_factions()
 ]
-
-# Lantern node -> unified town (original chain did not name towns
-# for every node; the store is Lakeside, the rest are Ironbridge
-# except the cardboard/packaging suppliers, which are Lakeside
-# in the unified mapping because their companies are Meridian /
-# Lakeside-facing in the original run notes).
-NODE_TOWNS = {
-    "node_steel": "Ironbridge", "node_housing": "Ironbridge",
-    "node_spring": "Ironbridge", "node_fastener": "Ironbridge",
-    "node_assembly": "Ironbridge", "node_distribution": "Ironbridge",
-    "node_cardboard": "Lakeside", "node_packaging": "Lakeside",
-    "node_store": "Lakeside",
-}
 SKILLED_MARKERS = ("Technician", "Management", "Dispatch")
 LANTERN_TOOL_WEAR_PER_WORKER = 0.02
 QUOTA_START = 55.0
@@ -272,39 +214,41 @@ GARBAGE_DAY = 30
 
 
 class UnifiedConstructionWorld(ConstructionWorld):
-    """ConstructionWorld plus Valdris factions in permit decisions.
+    """ConstructionWorld plus the first entry's factions in permit
+    decisions.
 
     The construction world's own _interested_parties already counts
     same-sector incumbents, downstream buyers, emergent factions and
-    resident opposition. This override adds the Valdris factions on
-    top, without touching construction.py: a faction adds support
-    (influence x 0.10) for a sector it supports, the Labour Alliance
-    adds support (influence x 0.05) for workforce-heavy sites
-    (>= 20 workers), and the Green Accord adds opposition
-    (influence x 0.10) for high-risk sites (risk >= 0.30). The
-    per-application contribution is stored on the application
-    object (valdris_support / valdris_opposition) so the run can
-    report it next to the construction score breakdown, which
-    already includes it in net_interested. In addition, the
-    central government backs inter-town power lines (+0.10
-    support) as country infrastructure (grid_valdris); this was
-    needed in the unified run because line permits to low-trust
-    towns otherwise scored 0.37-0.40 forever (Energy reputation
-    at its 0.30 floor, trust ~0.1-0.2) and no line ever opened.
+    resident opposition. This override adds the first entry's
+    factions on top, without touching construction.py: a faction
+    adds support (influence x 0.10) for a sector it supports, the
+    labour faction adds support (influence x 0.05) for
+    workforce-heavy sites (>= 20 workers), and the green faction
+    adds opposition (influence x 0.10) for high-risk sites
+    (risk >= 0.30). The per-application contribution is stored on
+    the application object (primary_support / primary_opposition)
+    so the run can report it next to the construction score
+    breakdown, which already includes it in net_interested. In
+    addition, the central government backs inter-town power lines
+    (+0.10 support) as country infrastructure (the generated grid
+    entity); this was needed in the unified run because line
+    permits to low-trust towns otherwise scored 0.37-0.40 forever
+    (Energy reputation at its 0.30 floor, trust ~0.1-0.2) and no
+    line ever opened.
     """
 
     def __init__(self, towns, seed=20261024, distances=None,
-                 import_enabled=False, valdris_factions=None,
+                 import_enabled=False, primary_factions=None,
                  town_country=None):
         super().__init__(towns, seed=seed, distances=distances,
                          import_enabled=import_enabled,
                          town_country=town_country)
-        self.valdris_factions: List[ValdrisFaction] = (
-            list(valdris_factions) if valdris_factions is not None
-            else [ValdrisFaction(f.entity_id, f.name, f.influence,
+        self.primary_factions: List[PrimaryFaction] = (
+            list(primary_factions) if primary_factions is not None
+            else [PrimaryFaction(f.entity_id, f.name, f.influence,
                                  f.supported_sectors, f.opposes_high_risk,
                                  f.supports_workforce)
-                  for f in VALDRIS_FACTIONS])
+                  for f in PRIMARY_FACTIONS])
 
     def _risk_for(self, app) -> float:
         if app.kind == "generator":
@@ -316,10 +260,10 @@ class UnifiedConstructionWorld(ConstructionWorld):
             return 0.15
         return 0.05
 
-    def valdris_contribution(self, app) -> Tuple[float, float]:
+    def primary_contribution(self, app) -> Tuple[float, float]:
         support, opposition = 0.0, 0.0
         risk = self._risk_for(app)
-        for fac in self.valdris_factions:
+        for fac in self.primary_factions:
             if app.sector in fac.supported_sectors:
                 support = min(0.30, support + fac.influence * 0.10)
             if fac.supports_workforce and app.workforce >= 20:
@@ -327,7 +271,7 @@ class UnifiedConstructionWorld(ConstructionWorld):
             if fac.opposes_high_risk and risk >= 0.30:
                 opposition = min(0.30, opposition + fac.influence * 0.10)
         # Central-government backing for inter-town grid lines:
-        # grid_valdris is a country infrastructure entity, so the
+        # the grid is a country infrastructure entity, so the
         # central government supports lines as national infrastructure
         # (+0.10), independent of faction sector support. This is a
         # motivation, not a scripted approval: a line still needs a
@@ -339,11 +283,11 @@ class UnifiedConstructionWorld(ConstructionWorld):
 
     def _interested_parties(self, app):
         base_support, base_opposition = super()._interested_parties(app)
-        vs, vo = self.valdris_contribution(app)
+        vs, vo = self.primary_contribution(app)
         # Stored for reporting; the construction score breakdown
         # already includes these inside net_interested.
-        app.valdris_support = vs  # type: ignore[attr-defined]
-        app.valdris_opposition = vo  # type: ignore[attr-defined]
+        app.primary_support = vs  # type: ignore[attr-defined]
+        app.primary_opposition = vo  # type: ignore[attr-defined]
         return (min(0.30, base_support + vs),
                 min(0.30, base_opposition + vo))
 
@@ -365,9 +309,9 @@ class UnifiedWorld:
         self.day = 0
         # REGISTRY (D8 step 10, phase 2): towns, populations,
         # resources, supplies, and abstract distances come from the
-        # registry entries in registry order — Valdris first, then
-        # any extra country. registry=None is the legacy
-        # Valdris-only world (same Town list, same order, same
+        # registry entries in registry order — first entry first,
+        # then any extra country. registry=None is the legacy
+        # first-entry-only world (same Town list, same order, same
         # distances object values as the old module literals).
         from vespera.country_registry import default_registry
         reg = registry if registry is not None else default_registry()
@@ -418,11 +362,11 @@ class UnifiedWorld:
         # Population / conflict / security state.
         self.engine = EmergentGroupEngine()
         self.parent = PopulationGroup(
-            entity_id="pop_assembly_labourers", name="Assembly Labourers",
-            size=48.0, grievance=0.35, cohesion=0.60, location="Ironbridge",
+            entity_id="pop_assembly_workforce", name="assembly workforce",
+            size=48.0, grievance=0.35, cohesion=0.60, location=TOWN_IRON,
             employer_node_id="node_assembly",
             affiliations=["employed_by:node_assembly",
-                          "resides_in:Ironbridge"])
+                          f"resides_in:{TOWN_IRON}"])
         self.quota = QUOTA_START
         self.consecutive_shortfall = 0
         self._last_tags: set = set()
@@ -440,14 +384,14 @@ class UnifiedWorld:
         self._tool_factor = 1.0
         self._last_lantern_record = None
         self._graduates_recorded = False
-        self._valdris_permit_recorded = False
+        self._primary_permit_recorded = False
         self._grid_lantern_recorded = False
         self._shared_tool_recorded = False
 
     # -- helpers ------------------------------------------------------
     def town_names(self) -> List[str]:
         # Registry towns in registry order; pre-registry pickles
-        # (no town_list attr) fall back to the Valdris module list.
+        # (no town_list attr) fall back to the first-entry module list.
         towns = getattr(self, "town_list", None)
         if towns is not None:
             return [t.name for t in towns]
@@ -496,7 +440,7 @@ class UnifiedWorld:
         displaced_ledger = sum(l.displaced_lab + l.displaced_skilled for l in ledgers.values())
         # Registry (phase 2): ledger towns are the union, so the
         # population baseline must be the union too — cw.towns
-        # carries exactly the registry towns. Valdris-only: the
+        # carries exactly the registry towns. First-entry-only: the
         # same three populations, the same sum.
         population = sum(t.population for t in self.cw.towns.values())
         labour_pool = sum(l.labour_pool for l in ledgers.values())
@@ -521,7 +465,7 @@ class UnifiedWorld:
         gaps: List[str] = []
         # No duplicated geography / characters / factions.
         names = [g[2] for g in GEOGRAPHY] + [c[1] for c in CHARACTERS] + \
-                [f.name for f in VALDRIS_FACTIONS]
+                [f.name for f in PRIMARY_FACTIONS]
         if len(names) != len(set(names)):
             gaps.append("duplicated geography/character/faction name")
         town_set = set(self.town_names())
@@ -637,7 +581,7 @@ class UnifiedWorld:
     def step(self) -> None:
         # S6-X1: live formation-gate wiring for UnifiedWorld
         # runs (same idempotent attach as EnvironmentWorld).
-        # No Earth layers means no-op, so Valdris runs are
+        # No Earth layers means no-op, so first-entry runs are
         # behaviour-identical. Never in __init__: it has no
         # Earth layers to pass.
         from vespera.town_gates import attach_formation_gates
@@ -659,25 +603,25 @@ class UnifiedWorld:
         permits_before = len(self.cw.permits)
         self.cw.step()
         assert self.cw.day == day, "construction day drifted from unified day"
-        # Valdris -> permit record: first decided permit today with a
-        # non-zero Valdris contribution.
-        if not self._valdris_permit_recorded:
+        # Primary-faction -> permit record: first decided permit
+        # today with a non-zero primary-faction contribution.
+        if not self._primary_permit_recorded:
             for app in self.cw.permits:
                 if app.status in ("approved", "approved_with_conditions", "denied") \
-                        and (getattr(app, "valdris_support", 0.0) != 0.0
-                             or getattr(app, "valdris_opposition", 0.0) != 0.0):
+                        and (getattr(app, "primary_support", 0.0) != 0.0
+                             or getattr(app, "primary_opposition", 0.0) != 0.0):
                     # Only count permits decided today or earlier
                     # with a recorded contribution; the first such
                     # permit is the proof, even if decided earlier.
                     self.cross_system.append({
-                        "type": "valdris_permit", "day": app.decision_day,
+                        "type": "primary_permit", "day": app.decision_day,
                         "permit": app.entity_id, "town": app.town,
                         "output": app.output, "status": app.status,
                         "score": app.score, "breakdown": dict(app.score_breakdown),
-                        "valdris_support": getattr(app, "valdris_support", 0.0),
-                        "valdris_opposition": getattr(app, "valdris_opposition", 0.0),
+                        "primary_support": getattr(app, "primary_support", 0.0),
+                        "primary_opposition": getattr(app, "primary_opposition", 0.0),
                     })
-                    self._valdris_permit_recorded = True
+                    self._primary_permit_recorded = True
                     break
         # 3. Grid -> lantern.
         for nid, town in self.lantern_towns.items():
@@ -699,7 +643,7 @@ class UnifiedWorld:
                 f"shared tools stock {stock_before:.1f} < wear {wear:.1f}: "
                 f"assembly tool factor {self._tool_factor:.2f} (construction "
                 f"sites drew from the same stock earlier today)",
-                "Ironbridge"))
+                TOWN_IRON))
             if not self._shared_tool_recorded:
                 self.cross_system.append({
                     "type": "shared_tools", "day": day,
@@ -712,16 +656,16 @@ class UnifiedWorld:
         output = record.production.get("node_assembly", 0.0)
         store_price = record.prices.get("node_store", 0.0)
         # Grid -> lantern record: first day with a real shortfall
-        # (power factor < 0.9) in Ironbridge.
-        iron_pf = self.cw.grid_state.get("Ironbridge", {}).get("power_factor", 1.0)
+        # (power factor < 0.9) in the iron town.
+        iron_pf = self.cw.grid_state.get(TOWN_IRON, {}).get("power_factor", 1.0)
         if not self._grid_lantern_recorded and iron_pf < 0.9:
             self.cross_system.append({
                 "type": "grid_lantern", "day": day,
-                "ironbridge_power_factor": iron_pf,
+                "capital_power_factor": iron_pf,
                 "lantern_output": output, "quota": self.quota,
                 "store_price": store_price,
-                "grid_delivered": self.cw.grid_state.get("Ironbridge", {}).get("delivered", 0.0),
-                "grid_demand": self.cw.grid_state.get("Ironbridge", {}).get("demand", 0.0),
+                "grid_delivered": self.cw.grid_state.get(TOWN_IRON, {}).get("delivered", 0.0),
+                "grid_demand": self.cw.grid_state.get(TOWN_IRON, {}).get("demand", 0.0),
             })
             self._grid_lantern_recorded = True
         # 6. Population / demands / seam / security.
@@ -754,7 +698,7 @@ class UnifiedWorld:
                 f"formed by threshold rule: {group.size:.0f} members, "
                 f"influence {group.influence:.2f}, output factor "
                 f"{group.output_factor:.2f}; demand ${demand.total_cost:,.0f} "
-                f"from tags {sorted(group.tags)}", "Ironbridge"))
+                f"from tags {sorted(group.tags)}", TOWN_IRON))
             # Seam decision (accepted, MockGateway stand-in, labelled).
             threat = "low" if self.engine.active else "none"
             log = self._do_seam(MockGateway("pragmatic"),
@@ -766,11 +710,11 @@ class UnifiedWorld:
                                 demand=demand)
             self.conflict.advance(decision, group)
             self.events.append(UnifiedEvent(
-                day, "seam_decision", "Director Selma Vance",
+                day, "seam_decision", f"Director {DIRECTOR_NAME}",
                 f"seam action {log['action']} via {log['gateway']} "
                 f"(stand-in, NOT a model), rejected={log['rejected']}, "
                 f"effects {log['effects']}; quota now {self.quota:.0f}, "
-                f"conflict stage {self.conflict.stage}", "Ironbridge"))
+                f"conflict stage {self.conflict.stage}", TOWN_IRON))
             self.seam_done = True
             self.cross_system.append({
                 "type": "seam_decision", "day": day, "action": log["action"],
@@ -789,10 +733,10 @@ class UnifiedWorld:
             # guard: rejected decisions change no state).
             self._apply_seam_effects(log)
             self.events.append(UnifiedEvent(
-                day, "seam_rejection", "Director Selma Vance",
+                day, "seam_rejection", f"Director {DIRECTOR_NAME}",
                 f"garbage seam response rejected in full, fallback "
                 f"{log['action']} applied; errors: {log['errors']}",
-                "Ironbridge"))
+                TOWN_IRON))
             self.garbage_done = True
             self.cross_system.append({
                 "type": "seam_rejection", "day": day,
@@ -802,15 +746,15 @@ class UnifiedWorld:
         # (not deployed) while no radical group exists.
         if day == 1 or formed_today:
             self.events.append(UnifiedEvent(
-                day, "security_patrol", "Ironbridge Police",
+                day, "security_patrol", f"{TOWN_IRON} Police",
                 f"patrol effectiveness {self.police.patrol_effectiveness():.1f} "
                 f"(capacity {self.police.capacity:.0f}, loyalty "
                 f"{self.police.loyalty:.2f}, budget ${self.police.budget:,.0f}); "
-                f"Valdris Army Detachment patrol "
+                f"{COUNTRY_NAME} Army Detachment patrol "
                 f"{self.army.patrol_effectiveness():.1f} (capacity "
                 f"{self.army.capacity:.0f}, loyalty {self.army.loyalty:.2f}, "
                 f"budget ${self.army.budget:,.0f}); no radical group active, "
-                f"response available not deployed", "Ironbridge"))
+                f"response available not deployed", TOWN_IRON))
         # Academia -> workforce record: first day graduates exist.
         if not self._graduates_recorded and self.cw.graduates_total > 0:
             self.cross_system.append({
@@ -822,7 +766,7 @@ class UnifiedWorld:
                     l.graduates_skilled_pool for l in self.cw.ledgers.values())})
             self._graduates_recorded = True
             self.events.append(UnifiedEvent(
-                day, "graduates", "Unified University",
+                day, "graduates", f"{COUNTRY_NAME} University",
                 f"graduates total {self.cw.graduates_total:.0f}, "
                 f"destinations {self.cw.graduate_destinations}; skilled pool "
                 f"now hireable by construction and lantern enterprises",

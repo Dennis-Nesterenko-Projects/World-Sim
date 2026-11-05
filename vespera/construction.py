@@ -95,6 +95,9 @@ sector + town + cause, as before.
 """
 
 from __future__ import annotations
+from vespera.neutral_gen import (
+    PRIMARY_COUNTRY_ID,
+)
 
 import math
 import random
@@ -174,7 +177,7 @@ GRAIN_SPOILAGE_PER_DAY = 0.005
 STARVATION_GRACE_FLOOR_DAYS = 30
 # --- water-capacity writer probe parameters (SETT item 14, A2, step 2) ---
 # Sized in trio-production-evidence/calibration-filing.md from
-# re-derived Valdris arithmetic (shortfall ~2542 units). Probe
+# re-derived the first entry arithmetic (shortfall ~2542 units). Probe
 # values: expansion is demand-proven only (a water block that day),
 # costed from pool capital, capped per town per day.
 WATER_EXPANSION_PER_DAY = 6.0  # supply units per town per blocked day
@@ -799,18 +802,18 @@ class ConstructionWorld:
         # first town when the caller supplies town_country.  The
         # old code enumerated the GLOBAL town list, so a second
         # country's towns inherited the tail of the first
-        # country's ramp (Aldenmark City 0.45/0.80, Eastmarch
+        # country's ramp (the second entry City 0.45/0.80, the second entry's border town
         # 0.35/0.90) and every high-risk permit there — mines,
         # metal, fuel — scored 0.07-0.29 and denied 244 times in
         # 75 days, while low-risk permits approved: a second
         # country could never mine its own ore.  Without the map
         # the loop below is exactly the old global enumeration
         # (len(self.authorities) == the enumerate index), so
-        # standalone Valdris-only construction is bit-identical.
+        # standalone first-entry-only construction is bit-identical.
         _country_idx: Dict[str, int] = {}
         for _tname in towns:
             if town_country is not None:
-                _cid = town_country.get(_tname.name, "valdris")
+                _cid = town_country.get(_tname.name, PRIMARY_COUNTRY_ID)
                 _i = _country_idx.get(_cid, 0)
                 _country_idx[_cid] = _i + 1
             else:
@@ -831,12 +834,12 @@ class ConstructionWorld:
         # PER-COUNTRY CONSTRUCTION POOLS (border core S0): capital
         # and materials are partitioned by country (full seed per
         # country, design §2.1). The plain attributes below are
-        # properties aliasing the Valdris pool, so every legacy
-        # reader keeps working and a Valdris-only run is
+        # properties aliasing the first entry pool, so every legacy
+        # reader keeps working and a first-entry-only run is
         # bit-identical. Per-country dicts are created lazily by
         # _ensure_pools() (the registry is published on cw only
         # after this world is constructed), and old-checkpoint
-        # __dict__ values migrate into the Valdris pool there.
+        # __dict__ values migrate into the first entry pool there.
         self.capital_by_country: Dict[str, float] = {}
         self.capital_spent_by_country: Dict[str, float] = {}
         self.capital_earned_by_country: Dict[str, float] = {}
@@ -931,8 +934,8 @@ class ConstructionWorld:
         # documented rule is "the first tool-making enterprise IN A
         # COUNTRY needs no construction tools", but these were
         # single world-global bools, so in two-country mode
-        # Valdris opening its first toolmaker/mine consumed the
-        # exemption for Aldenmark too, and Aldenmark could never
+        # the first entry opening its first toolmaker/mine consumed the
+        # exemption for the second entry too, and the second entry could never
         # bootstrap tools production (its pool tools sit at 0.0
         # with no replenishment path). Dicts keyed by country id;
         # the helpers below also honour the legacy bool (a
@@ -951,7 +954,7 @@ class ConstructionWorld:
         the registry is published after construction. A world
         unpickled from a pre-border checkpoint has no by_country
         dicts but has legacy __dict__ values: those migrate into
-        the Valdris pool and the legacy keys are dropped, so the
+        the first entry pool and the legacy keys are dropped, so the
         class-level properties below (which shadow __dict__) do
         not silently discard them.
         """
@@ -964,18 +967,18 @@ class ConstructionWorld:
             d["materials_stock_by_country"] = {}
             d["materials_consumed_by_country"] = {}
             if "capital" in d:
-                by_cap["valdris"] = float(d.pop("capital"))
+                by_cap[PRIMARY_COUNTRY_ID] = float(d.pop("capital"))
             if "capital_spent_total" in d:
-                d["capital_spent_by_country"]["valdris"] = float(
+                d["capital_spent_by_country"][PRIMARY_COUNTRY_ID] = float(
                     d.pop("capital_spent_total"))
             if "capital_earned_total" in d:
-                d["capital_earned_by_country"]["valdris"] = float(
+                d["capital_earned_by_country"][PRIMARY_COUNTRY_ID] = float(
                     d.pop("capital_earned_total"))
             if "materials_stock" in d:
-                d["materials_stock_by_country"]["valdris"] = d.pop(
+                d["materials_stock_by_country"][PRIMARY_COUNTRY_ID] = d.pop(
                     "materials_stock")
             if "materials_consumed" in d:
-                d["materials_consumed_by_country"]["valdris"] = d.pop(
+                d["materials_consumed_by_country"][PRIMARY_COUNTRY_ID] = d.pop(
                     "materials_consumed")
         d.setdefault("capital_spent_by_country", {})
         d.setdefault("capital_earned_by_country", {})
@@ -983,7 +986,7 @@ class ConstructionWorld:
         d.setdefault("materials_consumed_by_country", {})
         from vespera.country_registry import get_registry
         reg = get_registry(self)
-        cids = [e.country_id for e in reg.entries_in_order()] or ["valdris"]
+        cids = [e.country_id for e in reg.entries_in_order()] or [PRIMARY_COUNTRY_ID]
         for cid in cids:
             if cid not in by_cap:
                 by_cap[cid] = CAPITAL_SEED
@@ -995,7 +998,7 @@ class ConstructionWorld:
 
     def _country_of_town(self, town: str) -> str:
         """A town's construction-pool country: registry town, then
-        the settlement map published on cw, then Valdris (the
+        the settlement map published on cw, then the first entry (the
         legacy single-country answer for unattributed towns)."""
         from vespera.country_registry import get_registry
         cid = get_registry(self).country_of_town(town)
@@ -1004,13 +1007,13 @@ class ConstructionWorld:
         smap = getattr(self, "settlement_country", None) or {}
         if town in smap:
             return smap[town]
-        return "valdris"
+        return PRIMARY_COUNTRY_ID
 
     # -- per-country bootstrap flags (border-trade fix F1) ---------
     def _bootstrap_dict(self, kind: str) -> Dict[str, bool]:
         """The per-country opened dict for "tools" or "mine",
         migrated in place from a pre-fix checkpoint if needed:
-        a legacy bool names the single (Valdris) country's state,
+        a legacy bool names the single (the first entry) country's state,
         and any live operation of the kind proves its country
         opened one even if the flag itself was never recorded."""
         attr = ("_first_toolmaker_by_country" if kind == "tools"
@@ -1023,7 +1026,7 @@ class ConstructionWorld:
                              if kind == "tools" else "_first_mine_opened",
                              False)
             if legacy:
-                d["valdris"] = True
+                d[PRIMARY_COUNTRY_ID] = True
         for e in self.operations.values():
             if (e.output == "tools" if kind == "tools"
                     else e.kind == "mine"):
@@ -1035,7 +1038,7 @@ class ConstructionWorld:
 
     def _bootstrap_mark(self, kind: str, country: str) -> None:
         self._bootstrap_dict(kind)[country] = True
-        if country == "valdris":
+        if country == PRIMARY_COUNTRY_ID:
             if kind == "tools":
                 self._first_toolmaker_opened = True
             else:
@@ -1045,8 +1048,8 @@ class ConstructionWorld:
         """Operating production of `good` inside one country only.
         Unlike country_supply (a world-global sum, kept for its
         other callers), this is what the per-country bootstrap
-        exemption must test: Valdris tools output must not mask
-        Aldenmark having no tools production at all."""
+        exemption must test: the first entry tools output must not mask
+        the second entry having no tools production at all."""
         total = 0.0
         for e in self.operations.values():
             if (e.output == good
@@ -1084,68 +1087,68 @@ class ConstructionWorld:
         self.capital_earned_by_country[country_id] += amount
 
     @property
-    def capital(self) -> float:  # Valdris-pool alias (legacy readers)
+    def capital(self) -> float:  # the first entry-pool alias (legacy readers)
         self._ensure_pools()
-        return self.capital_by_country["valdris"]
+        return self.capital_by_country[PRIMARY_COUNTRY_ID]
 
     @capital.setter
     def capital(self, value: float) -> None:
         self._ensure_pools()
-        self.capital_by_country["valdris"] = float(value)
+        self.capital_by_country[PRIMARY_COUNTRY_ID] = float(value)
 
     @property
     def capital_spent_total(self) -> float:
         self._ensure_pools()
-        return self.capital_spent_by_country["valdris"]
+        return self.capital_spent_by_country[PRIMARY_COUNTRY_ID]
 
     @capital_spent_total.setter
     def capital_spent_total(self, value: float) -> None:
         self._ensure_pools()
-        self.capital_spent_by_country["valdris"] = float(value)
+        self.capital_spent_by_country[PRIMARY_COUNTRY_ID] = float(value)
 
     @property
     def capital_earned_total(self) -> float:
         self._ensure_pools()
-        return self.capital_earned_by_country["valdris"]
+        return self.capital_earned_by_country[PRIMARY_COUNTRY_ID]
 
     @capital_earned_total.setter
     def capital_earned_total(self, value: float) -> None:
         self._ensure_pools()
-        self.capital_earned_by_country["valdris"] = float(value)
+        self.capital_earned_by_country[PRIMARY_COUNTRY_ID] = float(value)
 
     @property
     def materials_stock(self) -> Dict[str, float]:
-        # Returns the Valdris dict object itself, so in-place
+        # Returns the first entry dict object itself, so in-place
         # mutations by legacy readers still land in the pool.
         self._ensure_pools()
-        return self.materials_stock_by_country["valdris"]
+        return self.materials_stock_by_country[PRIMARY_COUNTRY_ID]
 
     @materials_stock.setter
     def materials_stock(self, value: Dict[str, float]) -> None:
         self._ensure_pools()
-        self.materials_stock_by_country["valdris"] = value
+        self.materials_stock_by_country[PRIMARY_COUNTRY_ID] = value
 
     @property
     def materials_consumed(self) -> Dict[str, float]:
         self._ensure_pools()
-        return self.materials_consumed_by_country["valdris"]
+        return self.materials_consumed_by_country[PRIMARY_COUNTRY_ID]
 
     @materials_consumed.setter
     def materials_consumed(self, value: Dict[str, float]) -> None:
         self._ensure_pools()
-        self.materials_consumed_by_country["valdris"] = value
+        self.materials_consumed_by_country[PRIMARY_COUNTRY_ID] = value
 
     # -- town-routed pool access (border S0) -----------------------
     # External layers (companies, courts, exchange, institutions,
     # services, trades, communication) consume construction capital
     # and materials for town-scoped premises. Each such site routes
-    # through these helpers so an Aldenmark town draws Aldenmark's
-    # pool, never the Valdris legacy property. Semantics mirror the
+    # through these helpers so an the second entry town draws the second entry's
+    # pool, never the first entry legacy property. Semantics mirror the
     # legacy properties exactly (plain get/set, no spent/earned
     # bookkeeping — the old code paths never touched those totals).
     # The lantern tools draw (unified_world) is the one exception:
-    # the lantern is a Valdris-only legacy system with no town in
-    # scope, so it keeps the Valdris pool by correctness, not by
+    # the lantern is a first-entry-only legacy system with no town in
+    # scope, so it keeps the first entry pool by correctness, not by
     # fallback.
     def capital_of(self, town: str) -> float:
         self._ensure_pools()
@@ -1458,9 +1461,9 @@ class ConstructionWorld:
         proven blocked demand, and every expansion is logged and
         published (water_supply_base + water_expansion_by_town +
         water_expansion_log). Runs after the formation phase, so it
-        never pre-empts the same day's gate. Valdris-sized in the
+        never pre-empts the same day's gate. the first entry-sized in the
         calibration filing; Earth arithmetic is filed separately
-        and Valdris numbers never transfer by assumption.
+        and the first entry numbers never transfer by assumption.
         """
         for town in sorted(self.towns):
             blocks = getattr(self, "_water_blocks_today", {}).get(town, 0)
@@ -1919,9 +1922,9 @@ class ConstructionWorld:
         # shared between local demand and export commitments in
         # proportion to demand vs line capacity, so a line never
         # starves its home town to zero (the old first-town-first
-        # loop did exactly that: after a Lakeside->Ironbridge line
-        # opened, Lakeside delivered fell from ~17 to 0 because
-        # Ironbridge, processed first, took all of Lakeside's
+        # loop did exactly that: after a the grain town->the iron town line
+        # opened, the grain town delivered fell from ~17 to 0 because
+        # the iron town, processed first, took all of the grain town's
         # generation), and never gets zero when source generation
         # and destination demand both exist.  Local pool is
         # reserved first for every town, then lines draw only
@@ -2749,7 +2752,7 @@ class ConstructionWorld:
         else:
             # Per-country bootstrap (fix F1): the exemption tests
             # THIS town's country's production and opened state,
-            # not the world-global flag/supply Valdris already set.
+            # not the world-global flag/supply the first entry already set.
             _site_country = self._country_of_town(town)
             is_first_toolmaker = (output == "tools"
                                   and not self._bootstrap_opened(
@@ -2767,8 +2770,8 @@ class ConstructionWorld:
             # that does not exist yet.  Without this, lumber/metal
             # sites stall for lumber/metal stock that only lumber/
             # metal enterprises can replenish. Per-country, as
-            # above: Valdris having a metal works must not deny
-            # Aldenmark its own first one.
+            # above: the first entry having a metal works must not deny
+            # the second entry its own first one.
             is_first_material = output in ("lumber", "metal") \
                 and self._first_material_for(_site_country, output)
             if is_first_material:
@@ -3903,11 +3906,11 @@ class ConstructionWorld:
         checks.append(f"academia stage: {self.academia_stage}")
         checks.append(f"graduates: {self.graduates_total:.0f} with destinations {self.graduate_destinations}")
         checks.append(f"capital: ${self.capital:,.0f} (earned ${self.capital_earned_total:,.0f}, spent ${self.capital_spent_total:,.0f})")
-        # S0: per-country pools (Valdris line above is the legacy
+        # S0: per-country pools (the first entry line above is the legacy
         # alias; these lines carry the other countries' pools).
         self._ensure_pools()
         for _cid in self.capital_by_country:
-            if _cid == "valdris":
+            if _cid == PRIMARY_COUNTRY_ID:
                 continue
             checks.append(
                 f"capital[{_cid}]: ${self.capital_by_country[_cid]:,.0f} "

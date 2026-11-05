@@ -3,6 +3,12 @@
 Government trust only; construction-authority trust is untouched by
 this rule (its +0.02/day reversion lives in construction.py).
 """
+from vespera.neutral_gen import (
+    COUNTY_IRON_ID,
+    TOWN_IRON,
+)
+from vespera.country_registry import FIRST_ENTRY
+
 import pytest
 
 from vespera.corruption import CorruptionWorld, CorruptDecision
@@ -14,7 +20,7 @@ from vespera.migration_settlement import (
 
 def _gov(trust=0.60):
     return Government(
-        "town_ironbridge", "Ironbridge Town", "town", ("Ironbridge",),
+        f"town_{TOWN_IRON.lower()}", f"{TOWN_IRON} Town", "town", (TOWN_IRON,),
         OfficeHolder("h1", "Mayor Test", "Mayor", 0.60, 0.60),
         1000.0, 1000.0, trust=trust)
 
@@ -49,7 +55,7 @@ def test_fine_paid_in_full_freezes_only_through_cooldown():
 
 def test_frozen_blocks_reversion_then_scarred_recovery():
     govw = GovernmentsWorld(seed=20261024)
-    gov = govw.governments["town_ironbridge"]
+    gov = govw.governments[f"town_{TOWN_IRON.lower()}"]
     gov.record_sanction(day=0, holder_name="Mayor Test", fine_unpaid=0.0)
     for day in range(1, 30):
         _advance(govw, gov, day)
@@ -96,7 +102,7 @@ def test_second_sanction_ratchets_cap_via_min():
 
 def test_o4_writeoff_ends_freeze_at_sanction_plus_60():
     govw = GovernmentsWorld(seed=20261024)
-    gov = govw.governments["town_ironbridge"]
+    gov = govw.governments[f"town_{TOWN_IRON.lower()}"]
     gov.record_sanction(day=0, holder_name="Mayor Test", fine_unpaid=150.0)
     for day in range(1, 60):
         _advance(govw, gov, day)
@@ -144,10 +150,10 @@ def test_pre_rule_checkpoint_compat():
 
 def test_routed_permit_trust_frozen_skip():
     govw = GovernmentsWorld(seed=20261024)
-    gov = govw.governments["town_ironbridge"]
+    gov = govw.governments[f"town_{TOWN_IRON.lower()}"]
     gov.record_sanction(day=0, holder_name="Mayor Test", fine_unpaid=0.0)
     govw.day = 3
-    app = govw._new_routed("Test Workshop", ("Ironbridge",),
+    app = govw._new_routed("Test Workshop", (TOWN_IRON,),
                            "town_facility", "tools", "Tools",
                            0.05, 20.0, 2.8)
     app.decision_day = 3
@@ -160,9 +166,9 @@ def test_routed_permit_trust_frozen_skip():
     assert gov.trust == pytest.approx(0.45)  # no approval bonus, no dip
     # Control: an unsanctioned government moves trust on decision.
     govw2 = GovernmentsWorld(seed=20261024)
-    gov2 = govw2.governments["town_ironbridge"]
+    gov2 = govw2.governments[f"town_{TOWN_IRON.lower()}"]
     govw2.day = 3
-    app2 = govw2._new_routed("Test Workshop", ("Ironbridge",),
+    app2 = govw2._new_routed("Test Workshop", (TOWN_IRON,),
                              "town_facility", "tools", "Tools",
                              0.05, 20.0, 2.8)
     app2.decision_day = 3
@@ -173,12 +179,12 @@ def test_routed_permit_trust_frozen_skip():
 
 def test_corruption_convict_unconditional_with_zero_fine():
     corr = CorruptionWorld(seed=20261024)
-    gov = corr.gov.governments["town_ironbridge"]
+    gov = corr.gov.governments[f"town_{TOWN_IRON.lower()}"]
     before_revenue = gov.revenue_total
     dec = CorruptDecision(
-        decision_id="test_001", day=10, town="Ironbridge",
+        decision_id="test_001", day=10, town=TOWN_IRON,
         kind="permit_flip", payer_company_id="c1", payer_name="Payer",
-        authority_id="town_ironbridge", holder_name="Mayor Test",
+        authority_id=f"town_{TOWN_IRON.lower()}", holder_name="Mayor Test",
         payment=50.0, status="detected", investigation_days_remaining=0)
     corr.day = 10
     corr._convict(dec)
@@ -188,20 +194,20 @@ def test_corruption_convict_unconditional_with_zero_fine():
     assert gov.trust == pytest.approx(0.45)
     assert gov.trust_scar_cap == pytest.approx(0.55)
     assert gov.trust_fine_open is True
-    assert corr._sanctioned_until["town_ironbridge"] == 40
+    assert corr._sanctioned_until[f"town_{TOWN_IRON.lower()}"] == 40
     assert gov.revenue_total == before_revenue  # no revenue from $0 paid
-    assert corr.gov_fine_revenue.get("town_ironbridge", 0.0) == 0.0
+    assert corr.gov_fine_revenue.get(f"town_{TOWN_IRON.lower()}", 0.0) == 0.0
     assert corr.fines_unpaid_total == pytest.approx(dec.fine_unpaid)
 
 
 def test_settlement_convict_trust_cut_is_minus_015():
     mig = MigrationSettlementWorld(seed=20261024)
     govw = mig._find_obj("GovernmentsWorld")
-    authority = govw.governments["county_northfield"]
+    authority = govw.governments[COUNTY_IRON_ID]
     dec = SettlementCorruptDecision(
         decision_id="stest_001", day=10, town="Test Settlement",
-        authority_id="county_northfield",
-        holder_name="County Executive Nora Whitfield",
+        authority_id=COUNTY_IRON_ID,
+        holder_name=f"County Executive {FIRST_ENTRY.county_holders[COUNTY_IRON_ID][1]}",
         payment=50.0, status="detected", investigation_days_remaining=1)
     mig.settlement_corruption.append(dec)
     mig.day = 10

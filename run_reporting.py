@@ -14,7 +14,7 @@ housing + insurance/loss history + property management/
 brokerage/individual landlords + transport/travellers/
 accommodation + media + in-country expansion + corruption).
 
-ONE scripted run scenario event, labelled: day-22 Ironbridge
+ONE scripted run scenario event, labelled: day-22 the iron town
 coal seam thinning (300 -> 100), as in previous runs.  No
 report value, trend, or quarter/year outcome is scripted
 for a specific entity.
@@ -32,10 +32,13 @@ simulated 360-day record set and is NOT claimed from
 this run.
 
 NO real LLM call, no voting, no god-mode force/spawn notes,
-no rollback, no second country (Valdris only), no ageing.
+no rollback, no second country (the first entry only), no ageing.
 """
 
 from __future__ import annotations
+from vespera.neutral_gen import (
+    TOWN_IRON,
+)
 
 from pathlib import Path
 
@@ -261,14 +264,14 @@ def run() -> None:
     print("Day | Ops | Decisions | Convicted | Passengers | Settlements")
     for day in range(1, DAYS + 1):
         if day == 22:
-            world.cw.towns["Ironbridge"].resources["coal"] = 100
+            world.cw.towns[TOWN_IRON].resources["coal"] = 100
             uw = world.prop.ins.housing.fam.comp.base.uw
             uw.events.append(UnifiedEvent(
-                day, "resource_event", "Ironbridge coal seam thinning",
+                day, "resource_event", "the iron town coal seam thinning",
                 "SCRIPTED RUN SCENARIO (labelled, not an LLM decision): "
-                "Ironbridge coal potential 300 -> 100/day. No closure "
+                "the iron town coal potential 300 -> 100/day. No closure "
                 "is scripted; closures follow from the starvation rule.",
-                "Ironbridge"))
+                TOWN_IRON))
         world.step()
         events = []
         counts = {
@@ -442,9 +445,9 @@ def run() -> None:
     quarters = all_periods["quarterly"]
     (VAULT / "Reports" / "Run_Summary.md").write_text(
         "# Run Summary — Full reporting (monthly, quarterly, yearly)\n\n"
-        f"- Run: {DAYS} days, seed {SEED}, towns Ironbridge 12,000 / "
-        f"Lakeside 9,000 / Harrowfield 6,000, single country Valdris only.\n"
-        "- One labelled run-scenario event only: day-22 Ironbridge coal "
+        f"- Run: {DAYS} days, seed {SEED}, towns the iron town 12,000 / "
+        f"the grain town 9,000 / the timber town 6,000, single country the first entry only.\n"
+        "- One labelled run-scenario event only: day-22 the iron town coal "
         "seam thinning 300 -> 100.\n"
         "- No report value, trend, or quarter/year outcome was scripted "
         "for a specific entity.\n\n"
