@@ -27,6 +27,7 @@ families only where the families layer already names them.
 
 from __future__ import annotations
 from vespera.neutral_gen import (
+    COUNTY_IRON_NAME,
     TOWN_IRON,
 )
 
@@ -685,7 +686,7 @@ def run(vault: Path | None = None) -> dict:
         "(the iron town 12,000, the grain town 9,000, the timber town 6,000) because "
         f"{last.get('expansion', {}).get('migrants', 0.0):,.1f} people migrated "
         "to the grain county New Town 1 (plus births and deaths in each "
-        "town, listed below); the iron county New Town 2 has no "
+        f"town, listed below); {COUNTY_IRON_NAME} New Town 2 has no "
         "population in 30 days because it does not form until day 36–38 "
         "in 75-day runs.\n\n",
         "".join(town_lines) + "\n",
@@ -738,7 +739,7 @@ def run(vault: Path | None = None) -> dict:
         "regression.\n",
         "- Systems ABSENT or QUIET in 30 days, and why (each proved in the "
         "75-day runs or in tests, never filled with a 75-day number):\n",
-        "  - the iron county New Town 2 does not form: it forms on "
+        f"  - {COUNTY_IRON_NAME} New Town 2 does not form: it forms on "
         "day 36–38 in 75-day runs, outside a 30-day window.  Only the grain county "
         f"County New Town 1 operates here (settlements operating "
         f"{last.get('expansion', {}).get('settlements_operating', 0)}, migrants "
