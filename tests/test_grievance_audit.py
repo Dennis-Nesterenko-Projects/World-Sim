@@ -121,14 +121,22 @@ def test_75_day_validate_and_trust_remeasurement():
     # stagnation/trust trajectory; the trust state machine
     # itself is untouched (frozen states still frozen,
     # clean states still clean).
+    # SCRUB RE-BASELINE (2026-11-05): the scrub renamed the
+    # towns, md5(name) draws moved, and the stagnation/trust
+    # trajectory re-rolled: iron county 0.03 -> 0.02, grain
+    # county 0.30 -> 0.15, state 0.65 -> 0.60, timber town
+    # 0.10 -> 0.25, iron town 0.46 -> 0.31, grain town
+    # 0.10 -> 0.25. Country 0.65 unchanged. The trust state
+    # machine itself is untouched (frozen states still frozen,
+    # clean states still clean).
     expected = {
         FIRST_ENTRY.government_id: (0.65, "clean"),
-        COUNTY_IRON_ID: (0.03, "frozen"),
-        COUNTY_GRAIN_ID: (0.3, "frozen"),
-        STATE_ID: (0.65, "clean"),
-        f"town_{TOWN_TIMBER.lower()}": (0.10, "frozen"),
-        f"town_{TOWN_IRON.lower()}": (0.46, "frozen"),
-        f"town_{TOWN_GRAIN.lower()}": (0.10, "frozen"),
+        COUNTY_IRON_ID: (0.02, "frozen"),
+        COUNTY_GRAIN_ID: (0.15, "frozen"),
+        STATE_ID: (0.60, "clean"),
+        f"town_{TOWN_TIMBER.lower()}": (0.25, "frozen"),
+        f"town_{TOWN_IRON.lower()}": (0.31, "frozen"),
+        f"town_{TOWN_GRAIN.lower()}": (0.25, "frozen"),
     }
     for gid, (trust, state) in expected.items():
         gov = govw.governments[gid]
@@ -145,5 +153,8 @@ def test_75_day_validate_and_trust_remeasurement():
     # 44/14 -> 50/17, prison 4 = 4 -> 5 = 5. Same re-roll
     # class as the trust moves above; the register/security
     # identity still holds exactly.
-    assert tot["bail_set"] == 50.0 and tot["bail_posted"] == 17.0
-    assert tot["register_prison"] == tot["security_prison"] == 5.0
+    # SCRUB RE-BASELINE (2026-11-05): bail 50/17 -> 46/18,
+    # prison 5 = 5 -> 6 = 6. Same re-roll class; the
+    # register/security identity still holds exactly.
+    assert tot["bail_set"] == 46.0 and tot["bail_posted"] == 18.0
+    assert tot["register_prison"] == tot["security_prison"] == 6.0

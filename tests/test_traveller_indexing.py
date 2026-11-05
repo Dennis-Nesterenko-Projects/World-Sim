@@ -134,20 +134,25 @@ def test_cancelled_archiving_conserves_totals():
 
 def test_75_day_traveller_baselines_unchanged():
     """75-day individualisation run traveller totals match the
-    pre-fix baselines exactly (run before the fix, seed 20261024):
-    generated 995, delivered 929, in transit 39, queued 27,
-    cancelled 0, and the purpose split 248/249/249/249."""
+    baselines exactly (seed 20261024). SCRUB RE-BASELINE
+    (2026-11-05): the scrub renamed the towns, md5(name) draws
+    moved, and traveller generation re-rolled: generated 995
+    -> 971, delivered 929 -> 916, in transit 39 unchanged,
+    queued 27 -> 16, cancelled 0 unchanged, purpose split
+    248/249/249/249 -> 242/243/243/243. Flow identity still
+    holds exactly (delivered + in transit + queued +
+    cancelled == generated; purpose split sums to generated)."""
     world = _world(75)
     tot = world.totals()
-    assert tot["travellers_generated"] == 995.0
-    assert tot["travellers_delivered"] == 929.0
+    assert tot["travellers_generated"] == 971.0
+    assert tot["travellers_delivered"] == 916.0
     assert tot["travellers_in_transit"] == 39.0
-    assert tot["travellers_queued"] == 27.0
+    assert tot["travellers_queued"] == 16.0
     assert tot["travellers_cancelled"] == 0.0
-    assert tot["travellers_work"] == 248.0
-    assert tot["travellers_trade"] == 249.0
-    assert tot["travellers_family"] == 249.0
-    assert tot["travellers_tourism"] == 249.0
+    assert tot["travellers_work"] == 242.0
+    assert tot["travellers_trade"] == 243.0
+    assert tot["travellers_family"] == 243.0
+    assert tot["travellers_tourism"] == 243.0
     passed, _checks, gaps = world.validate()
     assert passed, gaps
 
