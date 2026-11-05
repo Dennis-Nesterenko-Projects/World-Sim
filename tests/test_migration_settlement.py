@@ -180,7 +180,14 @@ def test_settlement_backbone_75_days():
     # root-cause class: institutional formation diverges with
     # the trajectory). The reconciliation identity below
     # still holds.
-    assert s["court_register_total"] == 1
+    # SCRUB RE-BASELINE (2026-11-05):
+    # court_register_total 1 -> 0. The scrub renamed the towns,
+    # md5(name) draws moved, and case progression re-rolled back
+    # past the 75-day window (register 0 at day 75, 1 by day 105
+    # per test_settlement_court_register_by_105_days). The flow
+    # is delayed, not broken; the reconciliation identity below
+    # still holds (0 + 0 + 0 == 0).
+    assert s["court_register_total"] == 0
     assert s["court_decided"] + s["court_pending"] + \
         s["court_archived_pending"] == s["court_register_total"]
     assert s["utilities_operating"] == 3
