@@ -70,14 +70,20 @@ def test_timber_scarcity_binds_in_run():
     # refreshed chain timber scarcity does NOT bind in 75 days
     # (multiplier 1.0, zero scarce days). Fewer operations form
     # under refreshed populations, so timber demand never reaches
-    # scarcity. The test now documents that refreshed fact; the
-    # scarcity mechanism itself needs a chain where demand binds
-    # (follow-up), since this chain no longer exercises it.
+    # scarcity.
+    # SCRUB RE-BASELINE (2026-11-05): the scrub renamed the towns,
+    # and EnvironmentWorld derives per-town temperature offsets from
+    # md5(name), so the timber trajectory changed with the names.
+    # Under the generated names timber scarcity DOES bind in 75 days
+    # (multiplier max 1.0870462366483753, 32 scarce days: iron town
+    # 28, grain town 3, timber town 1). The scarcity mechanism is
+    # unchanged; only the name-seeded draws moved. The test now pins
+    # the scrubbed-names fact exactly.
     world = EnvironmentWorld(seed=20261024).run(75)
     tot = world.totals()
-    assert tot["construction_multiplier_max"] == 1.0
-    assert tot["timber_scarce_days"] == 0
-    assert world.env[TOWN_IRON].timber_scarce_days == 0
+    assert tot["construction_multiplier_max"] == 1.0870462366483753
+    assert tot["timber_scarce_days"] == 32.0
+    assert world.env[TOWN_IRON].timber_scarce_days == 28
 
 
 def test_ecology_collapse_branch():
