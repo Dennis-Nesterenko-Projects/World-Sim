@@ -162,9 +162,17 @@ def test_towns_75_day_totals_and_forced_archival_register():
     # keep reading it), not a register break (validate still
     # passes, and the archival totals below move with the
     # live counts, as designed).
-    assert len(courts.disputes) == 158
-    assert len(sec.cases) == 102
-    assert len(emerg.incidents) == 317
+    # SCRUB RE-BASELINE (2026-11-05): disputes 158 -> 178,
+    # cases 102 -> 105, incidents 317 -> 303. The scrub
+    # renamed the towns, md5(name) weather/quality draws
+    # moved, timber scarcity now binds, and court/security/
+    # emergency outcomes re-roll -- the same re-roll class
+    # as above, not a register break (validate still passes,
+    # and the archival totals below move with the live counts,
+    # as designed).
+    assert len(courts.disputes) == 178
+    assert len(sec.cases) == 105
+    assert len(emerg.incidents) == 303
     # Force archival by moving the layer days past the window.
     courts.day = 200
     courts._archive_disputes()
@@ -174,9 +182,9 @@ def test_towns_75_day_totals_and_forced_archival_register():
     emerg._archive_incidents()
     # Generated totals are unchanged; live lists shrank.
     # (TRUST RULE UPDATE: totals move with the live counts above.)
-    assert courts.disputes_total == 158
-    assert sec.cases_total == 102
-    assert emerg.incidents_total == 317
+    assert courts.disputes_total == 178
+    assert sec.cases_total == 105
+    assert emerg.incidents_total == 303
     assert len(courts.disputes) < 161
     assert len(sec.cases) < 89
     assert len(emerg.incidents) < 322

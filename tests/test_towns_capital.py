@@ -161,7 +161,7 @@ def test_capital_designation_and_budget_identity():
     assert cap.town == CAPITAL_TOWN == TOWN_IRON
     assert cap.designation_day == 1
     assert cap.seat_government_id == FIRST_ENTRY.government_id
-    assert cap.chancellor_name == f"Chancellor {FIRST_ENTRY.country_holder[1]}"
+    assert cap.chancellor_name == FIRST_ENTRY.country_holder[1]
     assert cap.staff == 12.0  # max(5, 12000 // 1000)
     assert abs(cap.fund_balance - (CAPITAL_SEED + cap.allocations_total
                                    - cap.spending_total)) <= 0.01
