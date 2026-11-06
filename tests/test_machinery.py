@@ -1,5 +1,5 @@
-"""Tests for heavy machinery (vespera/machinery.py)."""
-from vespera.neutral_gen import (
+"""Tests for heavy machinery (world_sim/machinery.py)."""
+from world_sim.neutral_gen import (
     TOWN_GRAIN,
     TOWN_IRON,
 )
@@ -7,7 +7,7 @@ from vespera.neutral_gen import (
 import pickle
 from types import SimpleNamespace
 
-from vespera.machinery import (
+from world_sim.machinery import (
     SPECS, build_price, breakdown_prob, is_oversize, loads_for,
     loads_for_weight, machine_class_for, resale_price, road_factor,
     scrap_value, travel_days, Machine, MachineryWorld, OwnerAccount,

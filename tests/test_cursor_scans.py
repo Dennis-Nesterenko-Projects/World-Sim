@@ -17,15 +17,15 @@ path. Tests:
    deleted (simulating a checkpoint written before item 6) steps
    on to reproduce the uninterrupted run exactly.
 """
-from vespera.neutral_gen import (
+from world_sim.neutral_gen import (
     TOWN_IRON,
 )
 import pickle
 
-from vespera.bail_prison import BailPrisonWorld
-from vespera.companies import CompaniesWorld
-from vespera.emergent_generation import LogEntry
-from vespera.families import FamiliesWorld
+from world_sim.bail_prison import BailPrisonWorld
+from world_sim.companies import CompaniesWorld
+from world_sim.emergent_generation import LogEntry
+from world_sim.families import FamiliesWorld
 
 
 def _full_scan_refuse(world):
@@ -101,7 +101,7 @@ def test_families_cursor_sees_between_step_appends():
     # to signals_delivered between steps — the pattern used by
     # test_founder_drifts_after_succession. The persistent cursor
     # (end of previous scan) sees them.
-    from vespera.communication import DelayedSignal
+    from world_sim.communication import DelayedSignal
     world = FamiliesWorld(seed=20261024)
     for _ in range(10):
         world.step()

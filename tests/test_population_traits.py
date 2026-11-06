@@ -7,14 +7,14 @@ except for the hook-guard tests below, which set a HOOK dict
 a decision -- that is the trait layer's own wiring, not an
 operator dial for a trait value.
 """
-from vespera.neutral_gen import (
+from world_sim.neutral_gen import (
     TOWN_GRAIN,
     TOWN_IRON,
     TOWN_TIMBER,
 )
 
-from vespera.population_groups import EmergentGroupEngine, PopulationGroup
-from vespera.population_traits import PopulationTraitsWorld, clamp
+from world_sim.population_groups import EmergentGroupEngine, PopulationGroup
+from world_sim.population_traits import PopulationTraitsWorld, clamp
 
 
 def _world(days):
@@ -134,7 +134,7 @@ def test_no_radical_group_is_spawned_by_trait_layer():
     w = _world(20)
     # The trait layer tracks a continuous pressure score; it must
     # not resurrect the standalone security.py RadicalGroup type.
-    from vespera import security as _sec  # noqa: F401
+    from world_sim import security as _sec  # noqa: F401
     assert not any(type(g).__name__ == "RadicalGroup"
                    for g in w.group_traits.values())
     assert all(0.0 <= g.radicalisation_pressure <= 1.0

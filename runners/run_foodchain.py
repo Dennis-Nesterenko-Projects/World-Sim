@@ -39,9 +39,9 @@ from __future__ import annotations
 import sys as _sys
 from pathlib import Path as _Path
 _sys.path.insert(0, str(_Path(__file__).resolve().parent.parent))
-from vespera.paths import EVIDENCE_ROOT, REPO_ROOT, RUNS_ROOT, VAULTS_ROOT
+from world_sim.paths import EVIDENCE_ROOT, REPO_ROOT, RUNS_ROOT, VAULTS_ROOT
 
-from vespera.neutral_gen import (
+from world_sim.neutral_gen import (
     TOWN_GRAIN,
     TOWN_IRON,
     TOWN_TIMBER,
@@ -51,8 +51,8 @@ import argparse
 import json
 from pathlib import Path
 
-from vespera.fertility import FACTOR_SPECS, FertilityWorld
-from vespera.food_chain import FoodChainWorld
+from world_sim.fertility import FACTOR_SPECS, FertilityWorld
+from world_sim.food_chain import FoodChainWorld
 
 SEED = 20261024
 SNAP_DAYS = (15, 30, 45, 60, 75)
@@ -157,7 +157,7 @@ def _farm_register(world):
 def _decisions():
     return """# Food-chain decisions and deviations (design governs, code governs on conflict)
 
-Design: `vespera-design-food-chain.md` (630 lines, read in full
+Design: `world_sim-design-food-chain.md` (630 lines, read in full
 before the build).  Merged code governs over design on conflict;
 every deviation is recorded here.
 
@@ -367,7 +367,7 @@ def run(days: int, vault: Path, resume_from=None) -> None:
     (vault / "checkpoints").mkdir(exist_ok=True)
 
     if resume_from is not None:
-        from vespera.checkpoint import (
+        from world_sim.checkpoint import (
             load_checkpoint,
             resolve_resume_path,
             verify_config,
@@ -407,7 +407,7 @@ def run(days: int, vault: Path, resume_from=None) -> None:
                 "decision): the iron town coal potential 300 -> 100/day.")
         world.step()
         if day == 30 and resume_from is None:
-            from vespera.checkpoint import save_checkpoint
+            from world_sim.checkpoint import save_checkpoint
             ckpt_info = save_checkpoint(
                 vault / "checkpoints", world, {"run": "food_chain"})
         if day in SNAP_DAYS and day <= days:
@@ -548,7 +548,7 @@ BailPrisonWorld.
 
 def run_control(days: int):
     """TransportLegWorld-only run, same conditions, for the baseline."""
-    from vespera.transport_leg import TransportLegWorld
+    from world_sim.transport_leg import TransportLegWorld
     world = TransportLegWorld(seed=SEED)
     for day in range(1, days + 1):
         if day == 22:
@@ -584,8 +584,8 @@ def run_fertility(days: int):
     Same protocol as FertilityReval_Vault (D8 step 5): diagnostic
     monkeypatch of compute_factors in the control run only; no
     production rule changed."""
-    import vespera.fertility as fert
-    from vespera.fertility import FertilityWorld
+    import world_sim.fertility as fert
+    from world_sim.fertility import FertilityWorld
 
     def _run(label, patch):
         if patch:
@@ -736,7 +736,7 @@ def _fertility_report(extra):
 Protocol (same as FertilityReval_Vault, D8 step 5): 75 days, seed
 {SEED}, day-22 coal event.  FULL = fertility as built, stacked on
 FoodChainWorld.  CONTROL = food factor forced to 1.0 by a diagnostic
-monkeypatch of `vespera.fertility.compute_factors` in the control
+monkeypatch of `world_sim.fertility.compute_factors` in the control
 run only; no production rule changed.  Counterfactual = births at
 the base rate (births_today / combined, accumulated by FertilityWorld).
 

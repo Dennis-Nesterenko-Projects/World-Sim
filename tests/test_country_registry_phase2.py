@@ -6,7 +6,7 @@ partition, and the buyer-attribution fallbacks that the
 first-entry-only gate depends on. The 75-day smoke run itself is
 evidence in evidence/vaults/Registry_Vault_Smoke/, not a unit test.
 """
-from vespera.neutral_gen import (
+from world_sim.neutral_gen import (
     PRIMARY_COUNTRY_ID,
     SECOND_BORDER_TOWN,
     SECOND_COUNTRY_ID,
@@ -23,8 +23,8 @@ from types import SimpleNamespace
 
 import pytest
 
-from vespera.country_registry import generate_second_entry, FIRST_ENTRY
-from vespera.country_registry import (
+from world_sim.country_registry import generate_second_entry, FIRST_ENTRY
+from world_sim.country_registry import (
     FIRST_ENTRY,
     default_registry,
     get_registry,
@@ -57,7 +57,7 @@ def test_generator_deterministic_and_shaped():
 
 
 def test_two_country_construction():
-    from vespera.governments import GovernmentsWorld
+    from world_sim.governments import GovernmentsWorld
     govw = GovernmentsWorld(seed=20261024,
                             countries=[generate_second_entry(20261024)])
     reg = govw.unified.cw.country_registry
@@ -81,7 +81,7 @@ def test_two_country_construction():
 
 
 def test_route_permit_refuses_cross_country():
-    from vespera.governments import GovernmentsWorld
+    from world_sim.governments import GovernmentsWorld
     govw = GovernmentsWorld(seed=20261024,
                             countries=[generate_second_entry(20261024)])
     with pytest.raises(ValueError, match="spanning countries"):
@@ -107,7 +107,7 @@ def test_entries_in_order_and_government_country():
 
 
 def test_staff_partition_with_settlement_towns():
-    from vespera.transport_leg import StaffRegister
+    from world_sim.transport_leg import StaffRegister
     reg = default_registry()
     reg.add_country(generate_second_entry(20261024))
     cw = SimpleNamespace(country_registry=reg,
@@ -136,7 +136,7 @@ def test_staff_partition_with_settlement_towns():
 
 
 def test_buyer_attribution_fallbacks():
-    from vespera.exchange import ExchangeWorld
+    from world_sim.exchange import ExchangeWorld
     # _town_country without a full world: bind the registry +
     # settlement map lookups the method uses.
     reg = default_registry()

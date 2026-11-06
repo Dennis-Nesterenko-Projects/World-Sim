@@ -6,7 +6,7 @@ Detailed_Vault/, SupplyChain_Vault/, Demand_Vault/,
 Security_Vault/, LLM_Vault/, Generator_Vault/,
 Construction_Vault/, Unified_Vault/, or any existing run_*.py.
 
-Hierarchy (see vespera/governments.py for the full design):
+Hierarchy (see world_sim/governments.py for the full design):
   the continent (continent, geography only)
     the region (region, geography/weather only -- NOT a state)
       the first entry (country, Government of the first entry, Chancellor Voss)
@@ -53,9 +53,9 @@ from __future__ import annotations
 import sys as _sys
 from pathlib import Path as _Path
 _sys.path.insert(0, str(_Path(__file__).resolve().parent.parent))
-from vespera.paths import EVIDENCE_ROOT, REPO_ROOT, RUNS_ROOT, VAULTS_ROOT
+from world_sim.paths import EVIDENCE_ROOT, REPO_ROOT, RUNS_ROOT, VAULTS_ROOT
 
-from vespera.neutral_gen import (
+from world_sim.neutral_gen import (
     CONTINENT_NAME,
     COUNTRY_NAME,
     COUNTY_GRAIN_ID,
@@ -68,14 +68,14 @@ from vespera.neutral_gen import (
     TOWN_IRON,
     TOWN_TIMBER,
 )
-from vespera.country_registry import FIRST_ENTRY
+from world_sim.country_registry import FIRST_ENTRY
 
 from pathlib import Path
 
-from vespera.governments import (
+from world_sim.governments import (
     COUNTY_TOWNS, STATE_ID, GovernmentsWorld,
 )
-from vespera.unified_world import (
+from world_sim.unified_world import (
     CHARACTERS, GEOGRAPHY, MAYOR_OF_TOWN, NAMED_PLACES, TOWNS,
     PRIMARY_FACTIONS, UnifiedEvent,
 )
@@ -249,7 +249,7 @@ def run() -> None:
         FIRST_ENTRY.town_holders[t][1].split()[-1]
         for t in (TOWN_IRON, TOWN_GRAIN, TOWN_TIMBER))
     summary = [f"# Governments run summary ({DAYS} days)", "",
-               "## Hierarchy (see vespera/governments.py)",
+               "## Hierarchy (see world_sim/governments.py)",
                f"- {CONTINENT_NAME} (continent, geography only) > {REGION_NAME} "
                f"(region, geography/weather only, NOT a state) > {COUNTRY_NAME} "
                f"(country, Government of {COUNTRY_NAME}, the Chancellor) > "
@@ -394,7 +394,7 @@ def run() -> None:
         *([f"- {g}" for g in gaps] if gaps else ["- None"]),
     ]) + "\n")
     (VAULT / "World Index.md").write_text(
-        "# Governments on the unified Vespera world\n\n"
+        "# Governments on the unified World-Sim world\n\n"
         "Counties, the state, and the Government of the first entry "
         "as real actors with budgets, policies, services and "
         "scale-routed permits, on top of the unified world.\n\n"

@@ -6,7 +6,7 @@ compares them against an independent full scan of the register,
 which is the behaviour the old code computed on every call.
 No numbers are invented: run numbers come from the worlds
 actually stepped below."""
-from vespera.neutral_gen import (
+from world_sim.neutral_gen import (
     TOWN_GRAIN,
     TOWN_IRON,
 )
@@ -16,7 +16,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
-from vespera.missing_gaps import MissingGapsWorld, RegisterCase
+from world_sim.missing_gaps import MissingGapsWorld, RegisterCase
 
 
 def _full_scan(w):

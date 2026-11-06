@@ -1,6 +1,6 @@
-# Vespera
+# World-Sim
 
-Vespera is a very detailed civilisation simulator. Deterministic code drives
+World-Sim is a very detailed civilisation simulator. Deterministic code drives
 hard data (money, weather, populations); cheap LLMs handle fuzzy reactions
 through a bounded, validated seam. Obsidian is the interface to the world
 itself: governments, towns, enterprises, groups, and characters are tracked
@@ -42,8 +42,8 @@ human reading.
 
 ## Layout
 
-- `vespera/` — the simulator package (one module per system, plus
-  `vespera/core/` for the shared backbone and `vespera/agents/` for
+- `world_sim/` — the simulator package (one module per system, plus
+  `world_sim/core/` for the shared backbone and `world_sim/agents/` for
   rule-based agent handlers).
 - `run_<system>.py` — evidence runs per system; each writes a `*_Vault/`
   directory with `figures.json`, reports, and checkpoints.

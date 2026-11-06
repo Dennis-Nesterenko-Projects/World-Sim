@@ -9,7 +9,7 @@ supply test were world-global, so the first entry opening its first
 toolmaker/mine consumed the second entry's exemption and the second entry's
 tools pool sat at 0.0 with no replenishment path.
 """
-from vespera.neutral_gen import (
+from world_sim.neutral_gen import (
     PRIMARY_COUNTRY_ID,
     SECOND_BORDER_TOWN,
     SECOND_COUNTRY_ID,
@@ -21,11 +21,11 @@ from vespera.neutral_gen import (
 
 from types import SimpleNamespace
 
-from vespera.country_registry import generate_second_entry
-from vespera.construction import ConstructionWorld
-from vespera.country_registry import CountryRegistry, FIRST_ENTRY
-from vespera.emergent_generation import Town
-from vespera.market import BacklogLot
+from world_sim.country_registry import generate_second_entry
+from world_sim.construction import ConstructionWorld
+from world_sim.country_registry import CountryRegistry, FIRST_ENTRY
+from world_sim.emergent_generation import Town
+from world_sim.market import BacklogLot
 
 
 def _two_country_cw():
@@ -157,7 +157,7 @@ def test_authority_ramp_without_map_is_the_old_global_ramp():
 
 
 def _mine_application(town):
-    from vespera.construction import PermitApplication
+    from world_sim.construction import PermitApplication
     return PermitApplication(
         entity_id="permit_test_mine", town=town, output="iron_ore",
         kind="mine", resource="iron_ore", sector="Mine", capacity=60.0,
@@ -195,9 +195,9 @@ def test_second_entry_mine_permit_delays_instead_of_denying():
 def test_leg_distributor_stock_draw_counts_as_sold():
     from collections import deque
 
-    from vespera.market import BacklogLot, Distributor
-    from vespera.transport_leg import TransportLegWorld
-    from vespera.vehicles import Vehicle
+    from world_sim.market import BacklogLot, Distributor
+    from world_sim.transport_leg import TransportLegWorld
+    from world_sim.vehicles import Vehicle
 
     w = TransportLegWorld(seed=20261024)
     # Fleet capacity: one operator truck (goods 100).
@@ -237,8 +237,8 @@ def test_leg_distributor_stock_draw_counts_as_sold():
 # forms a real market distributor in the importer town instead.
 
 def _cb_world_with_sponsor(sponsor_cash=1000.0, household=True):
-    from vespera.border_core import BorderCoreWorld
-    from vespera.companies import Company
+    from world_sim.border_core import BorderCoreWorld
+    from world_sim.companies import Company
 
     world = BorderCoreWorld(
         seed=20261024, countries=[generate_second_entry(20261024)])
@@ -319,7 +319,7 @@ def test_cross_border_distributor_does_not_fire_without_evidence():
     # (d) Sponsor funded again, but a distributor already serves
     # the (town, good): no second formation.
     sponsor.cash = 1000.0
-    from vespera.market import Distributor
+    from world_sim.market import Distributor
     market.distributors["d_existing"] = Distributor(
         dist_id="d_existing", company_id="comp_existing",
         name="Existing", town=SECOND_CAPITAL_TOWN, good="metal",
@@ -329,7 +329,7 @@ def test_cross_border_distributor_does_not_fire_without_evidence():
 
 
 def test_cross_border_delivery_and_settlement_mirrors():
-    from vespera.border_core import BorderShipment
+    from world_sim.border_core import BorderShipment
 
     world, market, reg, sponsor = _cb_world_with_sponsor()
     _cb_scan_days(world, 10)

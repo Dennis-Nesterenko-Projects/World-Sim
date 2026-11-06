@@ -14,22 +14,22 @@ thinning 300 -> 100, as in previous runs.  No god-mode interventions
 are re-applied.  No specific buyer, target, or acquisition is scripted
 for a specific day: acquisitions fire only from the measured triggers,
 scan, calculation, valuation, affordability and acceptance rules in
-vespera/acquisitions.py.
+world_sim/acquisitions.py.
 """
 
 from __future__ import annotations
 import sys as _sys
 from pathlib import Path as _Path
 _sys.path.insert(0, str(_Path(__file__).resolve().parent.parent))
-from vespera.paths import EVIDENCE_ROOT, REPO_ROOT, RUNS_ROOT, VAULTS_ROOT
+from world_sim.paths import EVIDENCE_ROOT, REPO_ROOT, RUNS_ROOT, VAULTS_ROOT
 
-from vespera.neutral_gen import (
+from world_sim.neutral_gen import (
     TOWN_IRON,
 )
 
 from pathlib import Path
 
-from vespera.acquisitions import AcquisitionsWorld
+from world_sim.acquisitions import AcquisitionsWorld
 
 VAULT = VAULTS_ROOT / "Acquisitions_Vault"
 DAYS = 75
@@ -136,7 +136,7 @@ def run() -> None:
 
     (VAULT / "Reports" / "Acquisitions.md").write_text(
         "# Organic acquisitions -- design, results, and what was NOT built\n\n"
-        "Full design is in the header of vespera/acquisitions.py; every attempt with its calculation is in Entities/acquisitions.md.\n\n"
+        "Full design is in the header of world_sim/acquisitions.py; every attempt with its calculation is in Entities/acquisitions.md.\n\n"
         "## How an acquisition happens\n\n"
         "- A motive fires only after its measured condition has held for 5 consecutive days (shortfall, profitability + cash, downstream profit, distress, granted patents, or transport activity).\n"
         "- Candidates are scanned from the world as it is (operating companies, their town/sector/cash/profit/workforce/status, listed corporations by market cap).  No candidate list, no named targets.\n"

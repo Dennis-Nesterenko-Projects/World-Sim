@@ -9,15 +9,15 @@ DemographicsWorld has NO pending_war_deaths attribute yet
 is the expected target unless a test supplies a stub demo
 carrying the list.
 """
-from vespera.neutral_gen import (
+from world_sim.neutral_gen import (
     TOWN_IRON,
 )
 
-from vespera.demographics import COHORTS
-from vespera.population_groups import PopulationGroup
-from vespera.security import RadicalGroup, SUPPRESSED_SIZE
-from vespera.security_forces import Force, SecurityForcesWorld
-from vespera.war import (
+from world_sim.demographics import COHORTS
+from world_sim.population_groups import PopulationGroup
+from world_sim.security import RadicalGroup, SUPPRESSED_SIZE
+from world_sim.security_forces import Force, SecurityForcesWorld
+from world_sim.war import (
     WarLayer,
     combat_power,
     split_cohorts,

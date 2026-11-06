@@ -1,11 +1,11 @@
-"""Tests for the primary/secondary school layer (vespera/education.py)."""
-from vespera.neutral_gen import (
+"""Tests for the primary/secondary school layer (world_sim/education.py)."""
+from world_sim.neutral_gen import (
     TOWN_GRAIN,
     TOWN_IRON,
     TOWN_TIMBER,
 )
 
-from vespera.education import EducationWorld, School, PROGRAMME_DAYS
+from world_sim.education import EducationWorld, School, PROGRAMME_DAYS
 
 
 def test_budget_identity_short_run():

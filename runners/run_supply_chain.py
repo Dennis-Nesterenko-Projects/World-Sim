@@ -2,7 +2,7 @@
 NEW vault only. It does not touch Detailed_Vault/, vault/,
 Vespera_Vault/, run_detailed_world.py, run_demo.py, or
 run_stochastic_demo.py, and it does NOT call
-VesperaWorld.sync_to_obsidian() (full-vault rewrite every day).
+WorldSimWorld.sync_to_obsidian() (full-vault rewrite every day).
 
 Product (chosen for this run; the stapler was only an example):
 the regional Field Lantern, a portable lantern assembled from a
@@ -25,7 +25,7 @@ is halted on days 5-6 only. Nothing else is scripted: assembly
 output, distributor stock, store stock and store price must all move
 because of inventory arithmetic and transport lead times.
 
-Emergent groups (same milestone, vespera/population_groups.py):
+Emergent groups (same milestone, world_sim/population_groups.py):
 management pushes Assembly Plant workers to meet the 55-lantern
 daily quota. When assembly output falls short of quota, Assembly
 Labourers' grievance rises and cohesion rises with consecutive
@@ -45,9 +45,9 @@ from __future__ import annotations
 import sys as _sys
 from pathlib import Path as _Path
 _sys.path.insert(0, str(_Path(__file__).resolve().parent.parent))
-from vespera.paths import EVIDENCE_ROOT, REPO_ROOT, RUNS_ROOT, VAULTS_ROOT
+from world_sim.paths import EVIDENCE_ROOT, REPO_ROOT, RUNS_ROOT, VAULTS_ROOT
 
-from vespera.neutral_gen import (
+from world_sim.neutral_gen import (
     REGION_NAME,
     TOWN_GRAIN,
     TOWN_IRON,
@@ -55,8 +55,8 @@ from vespera.neutral_gen import (
 
 from pathlib import Path
 
-from vespera.population_groups import EmergentGroupEngine, PopulationGroup
-from vespera.supply_chain import (
+from world_sim.population_groups import EmergentGroupEngine, PopulationGroup
+from world_sim.supply_chain import (
     Company, Inventory, Node, Recipe, SupplyChainWorld, TransportLink,
     WorkforceGroup,
 )
@@ -233,7 +233,7 @@ def emergent_note(g) -> str:
             f"- Effect now: output factor {g.output_factor:.2f} on its employer's node, "
             f"wage demand x{g.wage_demand:.2f}\n"
             f"- Affiliations (overlapping membership allowed): {', '.join(g.affiliations)}\n"
-            "\nFormed by the threshold rule in vespera/population_groups.py, "
+            "\nFormed by the threshold rule in world_sim/population_groups.py, "
             "not by a scripted event and not from a fixed name list.\n")
 
 
@@ -341,7 +341,7 @@ def run() -> None:
     # This is a mechanism, not a scripted group: grievance moves only
     # with measured quota shortfall, and formation is the engine's
     # threshold rule. Thresholds: grievance >= 0.55, cohesion >= 0.60,
-    # candidate size >= 20 (see vespera/population_groups.py).
+    # candidate size >= 20 (see world_sim/population_groups.py).
     engine = EmergentGroupEngine()
     parent = PopulationGroup(
         entity_id="pop_assembly_workforce", name="assembly workforce",

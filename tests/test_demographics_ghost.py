@@ -1,12 +1,12 @@
 """Demographics ghost-gap fix: orphaned cohorts of a merged settlement.
 
-Proved in vespera-demographics-gap-investigation.md: when New Town 4
+Proved in world_sim-demographics-gap-investigation.md: when New Town 4
 merged into New Town 1 on day 246, DemographicsWorld.step() skipped
 the closed settlement, so its cohorts kept stepping forever while
 the backbone read 0.0 -- a constant residual (365.2137 in a fresh
 replication, 358.5748 in the 10-year run) for the rest of the run.
 
-The fix (vespera/demographics.py): when a settlement leaves
+The fix (world_sim/demographics.py): when a settlement leaves
 "operating", apply its final shrinking delta once and remove its
 entry from live accounting, recording the removal.  These tests
 prove the mechanism, not the old symptom:
@@ -31,7 +31,7 @@ conserve" gap and no "retired settlement ... still live" gap --
 rather than on overall passed, which the fix does not (and must
 not) change.
 """
-from vespera.neutral_gen import (
+from world_sim.neutral_gen import (
     TOWN_IRON,
     COUNTY_IRON_NAME,
 )
@@ -40,8 +40,8 @@ import pickle
 
 import pytest
 
-from vespera.bail_prison import BailPrisonWorld
-from vespera.demographics import DemographicsWorld, TownCohorts
+from world_sim.bail_prison import BailPrisonWorld
+from world_sim.demographics import DemographicsWorld, TownCohorts
 
 SEED = 20261024
 MERGED = f"{COUNTY_IRON_NAME} New Town 4"

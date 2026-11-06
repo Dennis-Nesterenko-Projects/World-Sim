@@ -1,6 +1,6 @@
 """War Stage A, demographic side: war deaths consumed by demographics.
 
-Scope (disjoint contract): this file + vespera/demographics.py only.
+Scope (disjoint contract): this file + world_sim/demographics.py only.
 The war module (engagements, gap-7 wiring) is the Government & law
 builder's file; this side only consumes the deaths it appends to
 DemographicsWorld.pending_war_deaths.
@@ -23,13 +23,13 @@ Rules proved here (design §7 as corrected by audit §14):
   count). Wounded arrive only if a later stage's acceptance
   requires them.
 """
-from vespera.neutral_gen import (
+from world_sim.neutral_gen import (
     TOWN_IRON,
 )
 
 import pytest
 
-from vespera.demographics import (
+from world_sim.demographics import (
     COHORTS,
     WAR_DEBIT_ORDER,
     DemographicsWorld,

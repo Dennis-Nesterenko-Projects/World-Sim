@@ -1,13 +1,13 @@
 """D20 360-day harness runner (SE panel D20 harness design, 2026-10-31).
 
 This script is HARNESS, not a simulation system: it creates no
-vespera/ module, changes no simulation rule, and changes no
+world_sim/ module, changes no simulation rule, and changes no
 threshold. It steps the shared Earth chain built by
-vespera/earth_chain.py build_earth_chain (EconomyWorld ->
+world_sim/earth_chain.py build_earth_chain (EconomyWorld ->
 InfrastructureWorld -> EnvironmentWorld, with Step 3
 PlanetStocks, Step 4 OceanWorld, and LandIceWorld attached
 before day 1), on the frozen D20 fixture manifest published
-by vespera/earth_world.py (tribunal rulings T1-T5,
+by world_sim/earth_world.py (tribunal rulings T1-T5,
 2026-10-29). The A9 probe runner (run_a9_probe.py) stays
 the frozen 75-day instrument; this harness never supersedes
 it and never extends it into a 360-day mode.
@@ -77,7 +77,7 @@ from __future__ import annotations
 import sys as _sys
 from pathlib import Path as _Path
 _sys.path.insert(0, str(_Path(__file__).resolve().parent.parent))
-from vespera.paths import EVIDENCE_ROOT, REPO_ROOT, RUNS_ROOT, VAULTS_ROOT
+from world_sim.paths import EVIDENCE_ROOT, REPO_ROOT, RUNS_ROOT, VAULTS_ROOT
 
 import argparse
 import csv
@@ -90,13 +90,13 @@ from pathlib import Path
 from typing import Any, Dict, List, Optional, Tuple
 
 
-from vespera import earth_chain
-from vespera import earth_world
-from vespera.earth_grid import cell_field
-from vespera import fixture_conservation
-from vespera.ocean import ocean_of
-from vespera.persistence.checkpoint import CHECKPOINT_SCHEMA_VERSION
-from vespera import tier_profiles
+from world_sim import earth_chain
+from world_sim import earth_world
+from world_sim.earth_grid import cell_field
+from world_sim import fixture_conservation
+from world_sim.ocean import ocean_of
+from world_sim.persistence.checkpoint import CHECKPOINT_SCHEMA_VERSION
+from world_sim import tier_profiles
 
 SEED = 20261024
 D20_DAYS = 360
@@ -200,7 +200,7 @@ def build_chain() -> Tuple[Any, Any, Any, List[Any], Any]:
     """Grid, fixture town cells, named chain, DemographicsWorld.
 
     Delegates to the shared Earth chain builder
-    (vespera/earth_chain.py, build_earth_chain, panel Q1/Q2):
+    (world_sim/earth_chain.py, build_earth_chain, panel Q1/Q2):
     frozen manifest verified first, PlanetStocks, OceanWorld,
     and LandIceWorld attached, fixture cohorts seeded once,
     assert_cohorts_seeded on the fixture store, day 1 ready.

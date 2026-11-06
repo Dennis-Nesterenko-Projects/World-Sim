@@ -32,18 +32,18 @@ from __future__ import annotations
 import sys as _sys
 from pathlib import Path as _Path
 _sys.path.insert(0, str(_Path(__file__).resolve().parent.parent))
-from vespera.paths import EVIDENCE_ROOT, REPO_ROOT, RUNS_ROOT, VAULTS_ROOT
+from world_sim.paths import EVIDENCE_ROOT, REPO_ROOT, RUNS_ROOT, VAULTS_ROOT
 
-from vespera.neutral_gen import (
+from world_sim.neutral_gen import (
     TOWN_IRON,
 )
 
 from collections import Counter
 from pathlib import Path
 
-from vespera.exchange import ExchangeWorld
-from vespera.services import TOWNS
-from vespera.unified_world import UnifiedEvent
+from world_sim.exchange import ExchangeWorld
+from world_sim.services import TOWNS
+from world_sim.unified_world import UnifiedEvent
 
 VAULT = VAULTS_ROOT / "Companies_Vault"
 DAYS = 75

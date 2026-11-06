@@ -4,21 +4,21 @@ Unit tests use manual fixtures wherever possible; integration tests
 use short real runs (the full 75-day evidence run lives in the
 vault, not in the suite).
 """
-from vespera.neutral_gen import (
+from world_sim.neutral_gen import (
     TOWN_GRAIN,
     TOWN_IRON,
     TOWN_TIMBER,
 )
 
-from vespera.market import MarketWorld, REF_PRICE
-from vespera.transport_leg import (
+from world_sim.market import MarketWorld, REF_PRICE
+from world_sim.transport_leg import (
     BUFFER_CAPACITY,
     StaffRegister,
     Shipment,
     TransportLegWorld,
     route_distance,
 )
-from vespera.vehicles import Driver, Operator, Vehicle
+from world_sim.vehicles import Driver, Operator, Vehicle
 
 
 class _Ledger:
@@ -225,7 +225,7 @@ def test_leg_cost_formula():
     # Van the iron town->the grain town: fuel 120*0.05*0.50=3.0; travel
     # ceil(120/(60*road_factor(0.90)))=3 days at the unpublished
     # wage fallback 1.50 = 4.5; maint 120*2.0/60=4.0; total 11.5.
-    from vespera.vehicles import travel_days
+    from world_sim.vehicles import travel_days
     travel = travel_days("van", 120.0, 0.90)
     assert travel == 3
     cost = w._leg_cost(TOWN_IRON, TOWN_GRAIN, "van", travel)
@@ -299,7 +299,7 @@ def test_contract_leg_synthetic_cross_town():
     comps = list(reg.companies.values())
     buyer = next(c for c in comps if c.town == TOWN_GRAIN)
     seller = next(c for c in comps if c.town == TOWN_IRON)
-    from vespera.market import Contract, Distributor
+    from world_sim.market import Contract, Distributor
     w.base.contracts["c_test"] = Contract(
         contract_id="c_test", buyer_id=buyer.entity_id,
         buyer_name=buyer.name, seller_id=seller.entity_id,
@@ -309,7 +309,7 @@ def test_contract_leg_synthetic_cross_town():
     w.base.distributors["d_test"] = Distributor(
         dist_id="d_test", company_id=seller.entity_id, name="seller",
         town=TOWN_IRON, good="metal", formed_day=1, stock=10.0)
-    from vespera.market import BacklogLot
+    from world_sim.market import BacklogLot
     w.base.backlog[(TOWN_GRAIN, "metal")] = [
         BacklogLot(qty=50.0, buyer=buyer.entity_id)]
     w.day = 5

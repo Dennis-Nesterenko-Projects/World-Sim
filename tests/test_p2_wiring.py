@@ -5,7 +5,7 @@ hunger health-demand wiring, insurer profit branch, scarcity utility
 pricing, environment multiplier publication, and harness threshold
 repoints and deletions.
 """
-from vespera.neutral_gen import (
+from world_sim.neutral_gen import (
     TOWN_GRAIN,
     TOWN_IRON,
 )
@@ -17,10 +17,10 @@ from unittest.mock import MagicMock
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
 from runners.run_long_run import check_thresholds
-from vespera.companies import CompaniesWorld, Company, Utility
-from vespera.environment import EnvironmentWorld
-from vespera.services import SERVICE_NEEDS, ServicesWorld
-from vespera.vehicles import (
+from world_sim.companies import CompaniesWorld, Company, Utility
+from world_sim.environment import EnvironmentWorld
+from world_sim.services import SERVICE_NEEDS, ServicesWorld
+from world_sim.vehicles import (
     Operator,
     PrivatePool,
     Vehicle,
@@ -54,7 +54,7 @@ def _check(sample, initial=0.0):
 
 
 def test_grain_price_deleted():
-    import vespera.food_chain as food_chain
+    import world_sim.food_chain as food_chain
 
     assert not hasattr(food_chain, "GRAIN_PRICE")
 

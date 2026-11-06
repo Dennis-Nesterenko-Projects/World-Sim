@@ -7,16 +7,16 @@ PYTHONHASHSEED=0. No full-suite run belongs to this step.
 
 import pytest
 
-from vespera import earth_world
-from vespera.demographics import INITIAL_SHARES
-from vespera.earth_chain import (
+from world_sim import earth_world
+from world_sim.demographics import INITIAL_SHARES
+from world_sim.earth_chain import (
     DoubleSeedError,
     _seed_fixture_cohorts_once,
     build_earth_chain,
 )
-from vespera.land_ice import LandIceWorld
-from vespera.ocean import OceanWorld
-from vespera.planet_stocks import PlanetStocks
+from world_sim.land_ice import LandIceWorld
+from world_sim.ocean import OceanWorld
+from world_sim.planet_stocks import PlanetStocks
 
 
 def test_build_order_manifest_attach_seed_assert():

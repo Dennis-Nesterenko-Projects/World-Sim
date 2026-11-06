@@ -5,7 +5,7 @@ re-stamped 7 -> 8 by this build, exactly as Steps 5, 6 and
 land ice re-stamped theirs. No other existing assertion
 is changed by this build; the verifier adjudicates the pins.
 """
-from vespera.neutral_gen import (
+from world_sim.neutral_gen import (
     TOWN_IRON,
 )
 
@@ -13,14 +13,14 @@ import json
 
 import pytest
 
-from vespera.earth_world import manifest as earth_manifest
-from vespera.persistence.checkpoint import (
+from world_sim.earth_world import manifest as earth_manifest
+from world_sim.persistence.checkpoint import (
     CHECKPOINT_SCHEMA_VERSION,
     CheckpointStore,
     schema_refusals,
     validate_tier_stamp,
 )
-from vespera.tier_profiles import (
+from world_sim.tier_profiles import (
     DEFAULT_TIER,
     FALLBACK_FIRST,
     FALLBACK_NEVER,

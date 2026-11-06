@@ -12,18 +12,18 @@ Checkpoint.py is untouched by this fix.
 import random
 from types import SimpleNamespace
 
-from vespera.checkpoint import (
+from world_sim.checkpoint import (
     attach_earth_grid,
     attach_ocean,
     attach_planet_stocks,
 )
-from vespera.construction import ConstructionWorld
-from vespera.earth_grid import NCELLS, EarthGrid
-from vespera.emergent_generation import Town
-from vespera.environment import EnvironmentWorld
-from vespera.ocean import OceanWorld
-from vespera.planet_stocks import PlanetStocks
-from vespera.town_gates import FormationGates, attach_formation_gates
+from world_sim.construction import ConstructionWorld
+from world_sim.earth_grid import NCELLS, EarthGrid
+from world_sim.emergent_generation import Town
+from world_sim.environment import EnvironmentWorld
+from world_sim.ocean import OceanWorld
+from world_sim.planet_stocks import PlanetStocks
+from world_sim.town_gates import FormationGates, attach_formation_gates
 
 
 def _flat_grid():

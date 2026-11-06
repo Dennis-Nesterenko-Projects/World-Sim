@@ -1,7 +1,7 @@
 from pathlib import Path
 from tempfile import TemporaryDirectory
 
-from vespera.world_factory import WorldFactory
+from world_sim.world_factory import WorldFactory
 
 
 def test_factory_builds_one_canonical_nested_registry():

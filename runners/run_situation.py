@@ -4,7 +4,7 @@ RUN SCRIPT ONLY — no new simulation module.  The situation report is
 reporting, not a new simulation system: it runs IntegrationWorld for
 30 days (not 75), snapshots every system each day, collects the
 subworlds' own dated events, and writes them up as a narrative
-situation report.  Adding a new vespera/situation.py world would risk
+situation report.  Adding a new world_sim/situation.py world would risk
 a new layer drifting from the backbone it is supposed to report on.
 
 Run:  python run_situation.py
@@ -29,9 +29,9 @@ from __future__ import annotations
 import sys as _sys
 from pathlib import Path as _Path
 _sys.path.insert(0, str(_Path(__file__).resolve().parent.parent))
-from vespera.paths import EVIDENCE_ROOT, REPO_ROOT, RUNS_ROOT, VAULTS_ROOT
+from world_sim.paths import EVIDENCE_ROOT, REPO_ROOT, RUNS_ROOT, VAULTS_ROOT
 
-from vespera.neutral_gen import (
+from world_sim.neutral_gen import (
     COUNTY_IRON_NAME,
     TOWN_IRON,
 )
@@ -44,7 +44,7 @@ from pathlib import Path
 if str(REPO_ROOT) not in sys.path:
     sys.path.insert(0, str(REPO_ROOT))
 
-from vespera.integration import IntegrationWorld
+from world_sim.integration import IntegrationWorld
 
 DAYS = 30
 SEED = 20261024

@@ -1,21 +1,21 @@
 """Bureaucratic capacity + multi-policy bargaining (D8 step 7).
 
 GovernmentsWorld-direct tests (no full chain step) except where
-noted. Design: ~/workspace/your_files/vespera-design-bureaucracy-bargaining.md
+noted. Design: ~/workspace/your_files/world_sim-design-bureaucracy-bargaining.md
 """
-from vespera.neutral_gen import (
+from world_sim.neutral_gen import (
     COUNTY_IRON_ID,
     TOWN_GRAIN,
     TOWN_IRON,
     TOWN_TIMBER,
     COUNTRY_NAME,
 )
-from vespera.country_registry import FIRST_ENTRY
+from world_sim.country_registry import FIRST_ENTRY
 
 import pytest
 
-from vespera.governments import GovernmentsWorld, QueueItem, STATE_ID
-from vespera.corruption import CorruptionWorld
+from world_sim.governments import GovernmentsWorld, QueueItem, STATE_ID
+from world_sim.corruption import CorruptionWorld
 
 
 def _fresh():

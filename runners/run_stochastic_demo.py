@@ -1,16 +1,16 @@
-"""Generate the canonical Vespera demo vault from one simulation world."""
+"""Generate the canonical World-Sim demo vault from one simulation world."""
 from __future__ import annotations
 import sys as _sys
 from pathlib import Path as _Path
 _sys.path.insert(0, str(_Path(__file__).resolve().parent.parent))
-from vespera.paths import EVIDENCE_ROOT, REPO_ROOT, RUNS_ROOT, VAULTS_ROOT
+from world_sim.paths import EVIDENCE_ROOT, REPO_ROOT, RUNS_ROOT, VAULTS_ROOT
 
 import math
 import random
 from pathlib import Path
 
-from vespera.core.events import SimulationEvent, StateMutation
-from vespera.world_factory import WorldFactory
+from world_sim.core.events import SimulationEvent, StateMutation
+from world_sim.world_factory import WorldFactory
 
 VAULT = VAULTS_ROOT / "Vespera_Vault"
 WORLD_SEED = 20260909

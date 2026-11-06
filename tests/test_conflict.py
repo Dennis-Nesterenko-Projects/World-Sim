@@ -1,19 +1,19 @@
-"""Tests for vespera/conflict.py: demands, decisions, escalation,
+"""Tests for world_sim/conflict.py: demands, decisions, escalation,
 replacement, displaced persistence and resentment.
 
 No LLM, no voting, no scripted day-X outcome: decisions follow the
 documented rule over influence, cash and stubbornness.
 """
-from vespera.neutral_gen import (
+from world_sim.neutral_gen import (
     TOWN_IRON,
 )
 
-from vespera.conflict import (
+from world_sim.conflict import (
     Authority, ConflictState, Decision, LabourPool, attempt_replacement,
     generate_demands, make_displaced_group, political_spillover,
     solidarity_bump, town_spillover, training_factor,
 )
-from vespera.population_groups import (
+from world_sim.population_groups import (
     EmergentGroupEngine, PopulationGroup,
 )
 

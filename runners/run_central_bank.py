@@ -31,17 +31,17 @@ from __future__ import annotations
 import sys as _sys
 from pathlib import Path as _Path
 _sys.path.insert(0, str(_Path(__file__).resolve().parent.parent))
-from vespera.paths import EVIDENCE_ROOT, REPO_ROOT, RUNS_ROOT, VAULTS_ROOT
+from world_sim.paths import EVIDENCE_ROOT, REPO_ROOT, RUNS_ROOT, VAULTS_ROOT
 
-from vespera.neutral_gen import (
+from world_sim.neutral_gen import (
     TOWN_IRON,
 )
 
 from pathlib import Path
 
-from vespera.central_bank import CentralBankWorld
-from vespera.services import TOWNS
-from vespera.unified_world import UnifiedEvent
+from world_sim.central_bank import CentralBankWorld
+from world_sim.services import TOWNS
+from world_sim.unified_world import UnifiedEvent
 
 VAULT = VAULTS_ROOT / "CentralBank_Vault"
 DAYS = 75
@@ -230,7 +230,7 @@ def run() -> None:
              "deposit insurance cap ($500), premium (0.10% of "
              "deposits/day), lender-of-last-resort terms, and "
              "resolution order are documented in "
-             "vespera/central_bank.py.\n\n",
+             "world_sim/central_bank.py.\n\n",
              "## Policy rate\n\n",
              f"- Day 1: {policy_first[1]:.2%}; day {DAYS}: "
              f"{policy_last[1]:.2%}; government borrowing rate at end "
@@ -268,7 +268,7 @@ def run() -> None:
                  "- Deposit insurance payouts are fund disbursements "
                  "recorded in this layer's ledger, not credits into "
                  "backbone family books (which would break family "
-                 "book reconciliation); see vespera/central_bank.py.\n"
+                 "book reconciliation); see world_sim/central_bank.py.\n"
                  "- Aggregate depositors are treated as $100 "
                  "depositors (the institutions members proxy), so "
                  "the uninsured amount is exactly family deposits "

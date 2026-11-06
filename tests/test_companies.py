@@ -1,10 +1,10 @@
 """Tests for companies, bracket taxes, utilities, and waste hauling."""
-from vespera.neutral_gen import (
+from world_sim.neutral_gen import (
     TOWN_GRAIN,
     TOWN_IRON,
 )
 
-from vespera.companies import (
+from world_sim.companies import (
     Company, CompanyRegistry, CompaniesWorld, bracket_tax,
     corporate_tax, personal_daily_tax_per_worker,
     personal_tax_rate_for_town, DISTRESS_GRACE_DAYS,
@@ -83,7 +83,7 @@ def test_court_payment_capped_by_company_and_corp_cash():
     # Form a corporation manually (formation rule tested below),
     # then check a fine larger than A's cash uses corp cash, not
     # unlimited money.
-    from vespera.companies import Corporation
+    from world_sim.companies import Corporation
     corp = Corporation(entity_id="corp_0001", name="Test Corp",
                        town=TOWN_IRON, sector="Test",
                        member_ids=[a.entity_id, b.entity_id], cash=50.0)
@@ -186,7 +186,7 @@ def test_waste_hauling_by_stream():
                    town=TOWN_IRON, kind="waste_hauling", sector="waste",
                    cash=1000.0)
     w.registry.add(comp)
-    from vespera.companies import WasteHauler
+    from world_sim.companies import WasteHauler
     hauler = WasteHauler(company_id=comp.entity_id, town=TOWN_IRON,
                          status="operating")
     comp.staff = 3.0
@@ -203,7 +203,7 @@ def test_refuse_blocks_sites():
     w = CompaniesWorld(seed=20261024)
     # A site with refuse >= 5 blocks; a town with demolition
     # refuse >= 100 blocks all its sites.
-    from vespera.construction import CSite
+    from world_sim.construction import CSite
     site = CSite(entity_id="site_test_1", name="Test Site",
                  town=TOWN_IRON, output="tools", planned_capacity=10.0,
                  planned_workforce=10.0, labourers=7.0, skilled=3.0,
@@ -275,7 +275,7 @@ def test_utility_privatisation_policy_not_corruption():
     # utility to private, price x1.20.  No corruption mechanism
     # is involved or asserted.
     w = CompaniesWorld(seed=20261024)
-    from vespera.companies import Utility
+    from world_sim.companies import Utility
     comp = Company(entity_id="company_0001", name=f"{TOWN_IRON} Water Utility",
                    town=TOWN_IRON, kind="utility_water",
                    sector="utilities", cash=1000.0)

@@ -2,7 +2,7 @@
 
 Covers: mode-conditional capital rule and world_mode stamps
 (pickle sidecar + JSON snapshot), JSON schema 1 -> 2 with v1
-refused and pickle FORMAT_VERSION staying 1, the JSON grid
+refused and pickle FORMAT_VERSION is 2, the JSON grid
 reference+fingerprint record (never a load path), no tier
 stamp anywhere in Step 2, P-T1 archive serialise/restore
 with salience preserved verbatim, and the pickle round trip
@@ -14,7 +14,7 @@ PL-3 stamp-first deferred to Step 7; Step 2 schema carries
 no tier stamp; pre-tier snapshots must not be cited as
 tier-stamped planet figures.
 """
-from vespera.neutral_gen import (
+from world_sim.neutral_gen import (
     PRIMARY_COUNTRY_ID,
     TOWN_GRAIN,
     TOWN_IRON,
@@ -28,7 +28,7 @@ from pathlib import Path
 
 import pytest
 
-from vespera.checkpoint import (
+from world_sim.checkpoint import (
     FORMAT_VERSION,
     CheckpointConfigError,
     attach_earth_grid,
@@ -38,15 +38,15 @@ from vespera.checkpoint import (
     save_checkpoint,
     verify_config,
 )
-from vespera.earth_grid import ALL_FIELDS, NCELLS, EarthGrid, field_value
-from vespera.history_gen import (
+from world_sim.earth_grid import ALL_FIELDS, NCELLS, EarthGrid, field_value
+from world_sim.history_gen import (
     SALIENCE,
     HistoryEvent,
     HistorySkeleton,
     HistoryStore,
     seed_archive,
 )
-from vespera.persistence.checkpoint import (
+from world_sim.persistence.checkpoint import (
     CHECKPOINT_SCHEMA_VERSION,
     CheckpointStore,
     grid_reference_record,
@@ -216,17 +216,17 @@ def test_json_schema_v2_and_v1_refused(tmp_path):
             store.load(f"old{old_version}")
 
 
-def test_pickle_payload_keys_and_format_stay_1(tmp_path):
+def test_pickle_payload_keys_and_format_stay_2(tmp_path):
     holder = _Holder(30, make_grid())
     info = save_checkpoint(tmp_path / "ckpt", holder, {"run": "step2"},
                            seed=20261024, expansion_mode="population_growth",
                            capital_town=None, world_mode="earth")
-    assert FORMAT_VERSION == 1
-    assert metadata_for(Path(info["path"]))["format_version"] == 1
+    assert FORMAT_VERSION == 2
+    assert metadata_for(Path(info["path"]))["format_version"] == 2
     with open(info["path"], "rb") as fh:
         payload = pickle.load(fh)
     assert set(payload) == {"version", "world", "harness"}
-    assert payload["version"] == 1
+    assert payload["version"] == 2
 
 
 # ---------------------------------------------------------------- Q-5 grid record
@@ -295,21 +295,21 @@ def test_json_unknown_world_mode_refused_at_both_boundaries(tmp_path):
 
 # ---------------------------------------------------------------- Q-4 tier stamp
 # Step 7 SPENDS the Q-4 premise for one file only: Step 7 lands
-# the tier stamp in vespera/persistence/checkpoint.py (schema 8).
+# the tier stamp in world_sim/persistence/checkpoint.py (schema 8).
 # The guard below is narrowed, not deleted: the stamp must
-# still not leak into the pickle path (vespera/checkpoint.py)
+# still not leak into the pickle path (world_sim/checkpoint.py)
 # or history_gen.py, and an unstamped snapshot must still
 # carry no tier key. Verifier adjudicates this narrowing.
 def test_tier_stamp_step7_only_in_persistence_checkpoint(tmp_path):
-    # Scoped to vespera source, mirroring Leg A's
-    # vespera-only grep scope: this test file itself holds
+    # Scoped to world_sim source, mirroring Leg A's
+    # world_sim-only grep scope: this test file itself holds
     # the search strings, as Leg A's test holds its own.
-    for name in ("vespera/checkpoint.py",
-                 "vespera/history_gen.py"):
+    for name in ("world_sim/checkpoint.py",
+                 "world_sim/history_gen.py"):
         text = (WORKTREE / name).read_text()
         assert "tier_stamp" not in text
         assert "tier_profile" not in text
-    step7_text = (WORKTREE / "vespera/persistence/checkpoint.py").read_text()
+    step7_text = (WORKTREE / "world_sim/persistence/checkpoint.py").read_text()
     assert "TIER_STAMP_FIELD" in step7_text
     assert "CHECKPOINT_SCHEMA_VERSION = 8" in step7_text
     store = CheckpointStore(str(tmp_path / "json"))
@@ -331,16 +331,16 @@ def test_tier_stamp_step7_only_in_persistence_checkpoint(tmp_path):
 
 
 def test_no_builtin_hash_in_new_code():
-    for name in ("vespera/checkpoint.py",
-                 "vespera/persistence/checkpoint.py",
-                 "vespera/history_gen.py"):
+    for name in ("world_sim/checkpoint.py",
+                 "world_sim/persistence/checkpoint.py",
+                 "world_sim/history_gen.py"):
         text = (WORKTREE / name).read_text()
         assert not re.search(r"(?<![\w.])hash\(", text), name
 
 
 def test_two_store_rule_in_both_headers():
-    for name in ("vespera/checkpoint.py",
-                 "vespera/persistence/checkpoint.py"):
+    for name in ("world_sim/checkpoint.py",
+                 "world_sim/persistence/checkpoint.py"):
         text = (WORKTREE / name).read_text()
         assert "two-checkpoint-stores rule" in text
 
@@ -400,9 +400,9 @@ _A1_SCRIPT = '''
 import json, sys
 from pathlib import Path
 sys.path.insert(0, r"{worktree}")
-from vespera.checkpoint import (
+from world_sim.checkpoint import (
     load_checkpoint, metadata_for, save_checkpoint, verify_config)
-from vespera.earth_grid import ALL_FIELDS, NCELLS, EarthGrid, field_value
+from world_sim.earth_grid import ALL_FIELDS, NCELLS, EarthGrid, field_value
 
 class Holder:
     def __init__(self, day, grid):

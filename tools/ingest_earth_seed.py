@@ -4,7 +4,7 @@
 One-off ingest — NOT runtime. Reads native downloads at native
 resolution, writes derived 1-degree arrays + provenance.json +
 validation.json under the seed artifact directory. Runtime never runs
-this script and never reads native/ (see vespera/earth_seed.py).
+this script and never reads native/ (see world_sim/earth_seed.py).
 
 Components (tribunal Ruling 1):
   ETOPO 2022 bedrock (NOAA NCEI, 15 arc-sec, public domain,

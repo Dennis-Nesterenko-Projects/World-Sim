@@ -5,13 +5,13 @@ no god-mode notes, no second country, no rollback.  Institution
 names are generated from function + town + cause, never from a
 preset list.
 """
-from vespera.neutral_gen import (
+from world_sim.neutral_gen import (
     TOWN_GRAIN,
     TOWN_IRON,
     TOWN_TIMBER,
 )
 
-from vespera.institutions import (
+from world_sim.institutions import (
     Institution, Loan, ProtoInstitution, generated_name, interest_rate,
     InstitutionsWorld,
 )
@@ -142,7 +142,7 @@ def test_second_institution_proto_precedes_formal_and_service_works():
     # Service effect: put a displaced group in the iron town, then
     # operate the union for a day; dues fund support and the
     # displaced group's grievance falls.
-    from vespera.population_groups import PopulationGroup
+    from world_sim.population_groups import PopulationGroup
     displaced = PopulationGroup(
         entity_id="pop_disp_test", name="Displaced Test", size=50.0,
         grievance=0.85, cohesion=0.6, location=TOWN_IRON,

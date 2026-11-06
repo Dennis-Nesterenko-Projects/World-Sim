@@ -5,7 +5,7 @@ stepping exists anywhere in this build: daily figures integrate
 analytically over the phases, with no step-order change and no
 new stepping loop.
 """
-from vespera.neutral_gen import (
+from world_sim.neutral_gen import (
     TOWN_GRAIN,
     TOWN_IRON,
     TOWN_TIMBER,
@@ -16,10 +16,10 @@ import pickle
 
 import pytest
 
-from vespera.construction import COperation, ConstructionWorld
-from vespera.earth_grid import NCELLS, NLON, EarthGrid, cell_center
-from vespera.emergent_generation import Town
-from vespera.land_ice import (
+from world_sim.construction import COperation, ConstructionWorld
+from world_sim.earth_grid import NCELLS, NLON, EarthGrid, cell_center
+from world_sim.emergent_generation import Town
+from world_sim.land_ice import (
     DDF_ICE,
     GT_PER_M_WE_KM2,
     LandIceWorld,
@@ -27,9 +27,9 @@ from vespera.land_ice import (
     phase_melt,
     phase_melts,
 )
-from vespera.ocean import OceanWorld
-from vespera.persistence.checkpoint import CHECKPOINT_SCHEMA_VERSION
-from vespera.planet_stocks import (
+from world_sim.ocean import OceanWorld
+from world_sim.persistence.checkpoint import CHECKPOINT_SCHEMA_VERSION
+from world_sim.planet_stocks import (
     PHASE_DAYLIGHT_FRACTION,
     PHASE_DIURNAL_AMPLITUDE_C,
     PHASE_FRACTIONS,

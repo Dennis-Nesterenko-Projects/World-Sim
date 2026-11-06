@@ -6,7 +6,7 @@ effectiveness in combat_power; loyalty stays inside
 effectiveness; no interaction term; loyalty gets NO
 recovery path. Range [0.40, 1.10], start 1.00.
 """
-from vespera.neutral_gen import (
+from world_sim.neutral_gen import (
     COUNTRY_NAME,
     TOWN_IRON,
     PRIMARY_COUNTRY_ID,
@@ -14,10 +14,10 @@ from vespera.neutral_gen import (
 
 import pickle
 
-from vespera.population_groups import PopulationGroup
-from vespera.security import RadicalGroup, SUPPRESSED_SIZE
-from vespera.security_forces import Deployment, Force
-from vespera.war import (
+from world_sim.population_groups import PopulationGroup
+from world_sim.security import RadicalGroup, SUPPRESSED_SIZE
+from world_sim.security_forces import Deployment, Force
+from world_sim.war import (
     Engagement,
     MoraleState,
     SkirmishState,

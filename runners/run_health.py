@@ -9,7 +9,7 @@ god-mode interventions are re-applied in this run: this is
 an organic run, and no hospital opening, disease outbreak,
 doctor hiring, or patient outcome is scripted for a
 specific entity.  Hospitals form by the documented
-premises rule in vespera/health.py, outbreaks emerge by
+premises rule in world_sim/health.py, outbreaks emerge by
 the documented risk probabilities, and doctors graduate
 through the documented training pipeline.
 
@@ -27,16 +27,16 @@ from __future__ import annotations
 import sys as _sys
 from pathlib import Path as _Path
 _sys.path.insert(0, str(_Path(__file__).resolve().parent.parent))
-from vespera.paths import EVIDENCE_ROOT, REPO_ROOT, RUNS_ROOT, VAULTS_ROOT
+from world_sim.paths import EVIDENCE_ROOT, REPO_ROOT, RUNS_ROOT, VAULTS_ROOT
 
-from vespera.neutral_gen import (
+from world_sim.neutral_gen import (
     TOWN_IRON,
 )
 
 from pathlib import Path
 
-from vespera.health import HealthWorld
-from vespera.services import TOWNS
+from world_sim.health import HealthWorld
+from world_sim.services import TOWNS
 
 VAULT = VAULTS_ROOT / "Health_Vault"
 DAYS = 75

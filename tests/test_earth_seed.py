@@ -1,12 +1,12 @@
 """Seed-vs-script test (Step 1, tribunal Ruling 4, C-PL-5).
 
 Leg A — sole reader, static + dynamic:
-  Static: grep every ``vespera/**/*.py`` file for the seed directory
+  Static: grep every ``world_sim/**/*.py`` file for the seed directory
   name and the ``EARTH_SEED_DIR`` env var name. The ONLY files allowed
-  to contain them are ``vespera/earth_seed.py`` (the sole reader) and
+  to contain them are ``world_sim/earth_seed.py`` (the sole reader) and
   this test file itself. Any other hit fails.
   Import graph: no file other than this test may import
-  ``vespera.earth_seed`` — generation is invoked through the test or
+  ``world_sim.earth_seed`` — generation is invoked through the test or
   through Step 2's persistence entry point, never by runtime modules.
   Dynamic: generate a grid, step it 30 days with the seed present
   (control hash); generate again, rename the seed directory out of
@@ -22,7 +22,7 @@ Leg B — forbiddens (all must hold):
       the API rejects any other provenance;
   (c) no frozen fields: time-varying fields change across days;
   (d) no scripted real events: no scripted-event identifier exists
-      in ``vespera/`` (HISTORICAL_EVENTS / SCRIPTED_EVENTS /
+      in ``world_sim/`` (HISTORICAL_EVENTS / SCRIPTED_EVENTS /
       REAL_WORLD_EVENTS — zero hits).
 
 Also asserted: provenance.json completeness (three components with
@@ -42,8 +42,8 @@ import shutil
 
 import pytest
 
-from vespera import earth_seed
-from vespera.earth_grid import (
+from world_sim import earth_seed
+from world_sim.earth_grid import (
     ALL_FIELDS,
     ATTACH_PROVENANCES,
     NCELLS,
@@ -59,14 +59,14 @@ COPY_DIR = SEED_DIR.parent / (SEED_DIR.name + ".copy-for-test")
 HIDDEN_DIR = COPY_DIR.parent / (COPY_DIR.name + ".hidden-for-test")
 
 
-def _vespera_py_files():
-    return sorted((REPO_ROOT / "vespera").rglob("*.py"))
+def _world_sim_py_files():
+    return sorted((REPO_ROOT / "world_sim").rglob("*.py"))
 
 
 def test_leg_a_static_sole_reader():
     """Only earth_seed.py (and this test) may name the seed artifact."""
-    allowed = {"vespera/earth_seed.py", "tests/test_earth_seed.py"}
-    for path in _vespera_py_files():
+    allowed = {"world_sim/earth_seed.py", "tests/test_earth_seed.py"}
+    for path in _world_sim_py_files():
         text = path.read_text(encoding="utf-8")
         for marker in ("earth-seed-v1", "EARTH_SEED_DIR"):
             if marker in text:
@@ -79,11 +79,11 @@ def test_leg_a_static_sole_reader():
 def test_leg_a_import_graph():
     """No runtime module imports the seed reader."""
     import_pattern = re.compile(
-        r"^\s*(?:from\s+vespera\.earth_seed\s+import|from\s+\.earth_seed\s+import"
-        r"|import\s+vespera\.earth_seed|import\s+earth_seed)\b",
+        r"^\s*(?:from\s+world_sim\.earth_seed\s+import|from\s+\.earth_seed\s+import"
+        r"|import\s+world_sim\.earth_seed|import\s+earth_seed)\b",
         re.MULTILINE,
     )
-    for path in _vespera_py_files():
+    for path in _world_sim_py_files():
         if path.name == "earth_seed.py":
             continue
         text = path.read_text(encoding="utf-8")
@@ -162,7 +162,7 @@ def test_step4_ocean_noise_field_removed():
     # Step 4 tribunal ruling 4 (A-OC1-3 item 5): the Step 1 ocean
     # noise field is deleted from the registry and replaced by OC-1
     # physics, not run beside it.
-    from vespera.earth_grid import ALL_FIELDS, FIELD_RANGES
+    from world_sim.earth_grid import ALL_FIELDS, FIELD_RANGES
 
     assert "ocean" not in ALL_FIELDS
     assert "ocean" not in FIELD_RANGES
@@ -197,10 +197,10 @@ def test_leg_b_no_frozen_fields():
 
 
 def test_leg_b_no_scripted_real_events():
-    """No scripted-event identifier exists anywhere in vespera/."""
+    """No scripted-event identifier exists anywhere in world_sim/."""
     forbidden = ("HISTORICAL_EVENTS", "SCRIPTED_EVENTS", "REAL_WORLD_EVENTS")
     hits = []
-    for path in _vespera_py_files():
+    for path in _world_sim_py_files():
         text = path.read_text(encoding="utf-8")
         for marker in forbidden:
             if marker in text:

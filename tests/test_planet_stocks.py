@@ -3,7 +3,7 @@
 PlanetStocks generation is ~2s, so a session fixture builds one
 base object and each test works on a cheap copy() (~0.03s).
 """
-from vespera.neutral_gen import (
+from world_sim.neutral_gen import (
     TOWN_IRON,
 )
 
@@ -13,8 +13,8 @@ import time
 
 import pytest
 
-from vespera.earth_grid import EarthGrid, NCELLS, NLON, cell_center, cell_id_for
-from vespera.planet_stocks import (
+from world_sim.earth_grid import EarthGrid, NCELLS, NLON, cell_center, cell_id_for
+from world_sim.planet_stocks import (
     DISCOVERY_CAP,
     DISCOVERY_MULTIPLIER,
     DISCOVERY_P0,
@@ -26,7 +26,7 @@ from vespera.planet_stocks import (
     PlanetStocks,
     pearson_r,
 )
-from vespera.ocean import sst_equilibrium
+from world_sim.ocean import sst_equilibrium
 
 
 def _flat_grid():
@@ -109,9 +109,9 @@ def test_a1_seam_depletion_identity(base_ps):
 
 
 def test_a1_construction_hook_decrements(base_ps):
-    from vespera.checkpoint import attach_earth_grid, attach_planet_stocks
-    from vespera.construction import COperation, ConstructionWorld
-    from vespera.emergent_generation import Town
+    from world_sim.checkpoint import attach_earth_grid, attach_planet_stocks
+    from world_sim.construction import COperation, ConstructionWorld
+    from world_sim.emergent_generation import Town
 
     grid = _flat_grid()
     ps = PlanetStocks(grid)
@@ -165,8 +165,8 @@ def test_a4_discovery_curve_and_known_only(base_ps):
     assert ps.discovery_probability(cell, "coal") == pytest.approx(
         DISCOVERY_P0 * DISCOVERY_MULTIPLIER["low"])
     # Unknown deposit contributes nothing to mine potential...
-    from vespera.construction import ConstructionWorld
-    from vespera.emergent_generation import Town
+    from world_sim.construction import ConstructionWorld
+    from world_sim.emergent_generation import Town
     cw = ConstructionWorld([Town("Probe", 1000.0, {"coal": 5000.0})])
     cw.earth_grid = _flat_grid()
     cw.planet_stocks = ps
@@ -188,7 +188,7 @@ def test_a4_discovery_cost_not_shipped():
     # confirmation, so no discovery-spending code ships in Step 3.
     import re
     from pathlib import Path
-    text = (Path(__file__).resolve().parents[1] / "vespera" / "planet_stocks.py").read_text()
+    text = (Path(__file__).resolve().parents[1] / "world_sim" / "planet_stocks.py").read_text()
     assert "DISCOVERY_COST" not in text
     assert "discovery_cost" not in text
 
@@ -422,7 +422,7 @@ def test_a13_path_b_earth_sidecar_explicit_world_mode(tmp_path):
     # stays open; path (b) proves stocks through a harness that
     # passes world_mode explicitly — verified here at the
     # checkpoint boundary, not through run_long_run.py.
-    from vespera.checkpoint import (
+    from world_sim.checkpoint import (
         metadata_for,
         save_checkpoint,
         verify_config,
@@ -471,7 +471,7 @@ def test_q5_no_live_consume_inventory_caller():
     # intermediate-inputs gap owns that build).
     import re
     from pathlib import Path
-    root = Path(__file__).resolve().parents[1] / "vespera"
+    root = Path(__file__).resolve().parents[1] / "world_sim"
     callers = []
     for path in root.glob("*.py"):
         if path.name == "planet_stocks.py":
@@ -485,8 +485,8 @@ def test_q5_no_live_consume_inventory_caller():
 
 
 def test_mapping_extension_and_timber_removal():
-    from vespera.construction import MINED_RESOURCES
-    from vespera.population_refresh import RESOURCE_MAPPING
+    from world_sim.construction import MINED_RESOURCES
+    from world_sim.population_refresh import RESOURCE_MAPPING
     assert "timber" not in MINED_RESOURCES
     assert "gathering" in RESOURCE_MAPPING["herbs"]["depletes"]
     assert "gathering" in RESOURCE_MAPPING["fibre"]["depletes"]
@@ -495,7 +495,7 @@ def test_mapping_extension_and_timber_removal():
 
 
 def test_json_schema3_planet_record(base_ps):
-    from vespera.persistence.checkpoint import (
+    from world_sim.persistence.checkpoint import (
         CHECKPOINT_SCHEMA_VERSION,
         CheckpointStore,
         planet_stocks_reference_record,
@@ -524,7 +524,7 @@ def test_json_schema3_planet_record(base_ps):
 def test_environment_grid_town_reads_ec1():
     # Grid town reads EC-1 temperature/rainfall + EC-4/EC-3
     # scarcity; the integration health binding reads the plume.
-    from vespera.environment import EnvironmentWorld
+    from world_sim.environment import EnvironmentWorld
     grid = _flat_grid()
     ps = PlanetStocks(grid)
     cell = _land_cell(ps)

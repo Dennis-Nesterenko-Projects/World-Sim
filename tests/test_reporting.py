@@ -1,4 +1,4 @@
-"""Tests for the reporting ladder (vespera/reporting.py).
+"""Tests for the reporting ladder (world_sim/reporting.py).
 
 All tests use synthetic DailyRecords with known cumulative
 counters, so the expected period totals are arithmetic, not
@@ -6,7 +6,7 @@ run output.  One test runs the real reporting run's ladder
 logic over a simulated 360-day set to prove a full year.
 """
 
-from vespera.reporting import (
+from world_sim.reporting import (
     MONTH_DAYS, QUARTER_DAYS, YEAR_DAYS, DailyRecord, ReportingLadder,
     aggregate_from_subperiods, aggregate_period,
 )

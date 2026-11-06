@@ -4,7 +4,7 @@ no existing module is touched, no CALIB value is filled here."""
 
 import pytest
 
-from vespera.ground_truth_pilot import (
+from world_sim.ground_truth_pilot import (
     ACADEMIA_STAGE_READERS,
     CALIB_BY_DOMAIN,
     CALIB_PLACEHOLDERS,
@@ -158,8 +158,8 @@ def test_overlay_academia_stage_and_reader_coverage():
     readers = overlay.audit_readers()
     files_lines = {(r["file"], r["line"]) for r in readers}
     # The two gate readers the spec conditions the overlay on.
-    assert ("vespera/communication.py", "223") in files_lines
-    assert ("vespera/communication.py", "226") in files_lines
+    assert ("world_sim/communication.py", "223") in files_lines
+    assert ("world_sim/communication.py", "226") in files_lines
     # Progression, site-parameter, reporting, and separate-state readers.
     categories = {r["category"] for r in readers}
     assert {"gate", "progression", "site-parameter", "reporting",

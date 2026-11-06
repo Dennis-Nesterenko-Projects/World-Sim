@@ -17,7 +17,7 @@ GovernmentsWorld-direct tests (no full chain step), following
 tests/test_bureaucracy.py.
 """
 
-from vespera.governments import GovernmentsWorld, STATE_ID
+from world_sim.governments import GovernmentsWorld, STATE_ID
 
 
 def _fresh():

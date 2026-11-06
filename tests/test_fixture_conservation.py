@@ -10,9 +10,9 @@ asserts nothing, and returns rows plus a verdict.
 
 import csv
 
-from vespera import earth_world
-from vespera.earth_chain import build_earth_chain
-from vespera.fixture_conservation import (
+from world_sim import earth_world
+from world_sim.earth_chain import build_earth_chain
+from world_sim.fixture_conservation import (
     CHECK_SHARE_TOLERANCE,
     CHECK_TOTAL_TOLERANCE,
     check_fixture_conservation,

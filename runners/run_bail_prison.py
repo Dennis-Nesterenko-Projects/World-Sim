@@ -16,13 +16,13 @@ god-mode interventions are re-applied.  No specific
 person, pupil, or family is scripted for a specific day.
 
 RULE CHANGES in this run (reported as rule changes, not
-regressions): bail is NEW (vespera/bail_prison.py -- set
+regressions): bail is NEW (world_sim/bail_prison.py -- set
 at arrest, amount by kind x (1 + flight risk) capped
 $2,000, posted by self or by a bondsman that forms only
 with an operating court + >=10 set in 30 days, fee 10%,
 refunded on appearance/dismissal, forfeited on the 10%
 post-verdict non-appearance draw, verdict never changed);
-the prison fix in vespera/security_forces.py (oversight
+the prison fix in world_sim/security_forces.py (oversight
 bribe flip of a prison-stage case now counts its release)
 changes the security prison count only where such flips
 occur -- at 75 days there are none, so the 75-day prison
@@ -34,15 +34,15 @@ from __future__ import annotations
 import sys as _sys
 from pathlib import Path as _Path
 _sys.path.insert(0, str(_Path(__file__).resolve().parent.parent))
-from vespera.paths import EVIDENCE_ROOT, REPO_ROOT, RUNS_ROOT, VAULTS_ROOT
+from world_sim.paths import EVIDENCE_ROOT, REPO_ROOT, RUNS_ROOT, VAULTS_ROOT
 
-from vespera.neutral_gen import (
+from world_sim.neutral_gen import (
     TOWN_IRON,
 )
 
 from pathlib import Path
 
-from vespera.bail_prison import BailPrisonWorld
+from world_sim.bail_prison import BailPrisonWorld
 
 VAULT = VAULTS_ROOT / "BailPrison_Vault"
 DAYS = 75
@@ -165,7 +165,7 @@ def run() -> None:
 
     (VAULT / "Reports" / "BailPrison.md").write_text(
         "# Bail + prison fix -- design, rules, and what was NOT built\n\n"
-        "Full design is in the header of vespera/bail_prison.py; the prison fix is a single branch change in vespera/security_forces.py _advance_oversight.\n\n"
+        "Full design is in the header of world_sim/bail_prison.py; the prison fix is a single branch change in world_sim/security_forces.py _advance_oversight.\n\n"
         "## Bail decisions\n\n"
         "- Setter: operating court in town if one operates (backbone or settlement via the security _operating_court hook), else the police force as arresting authority.\n"
         "- Amount: petty $150 / white-collar $750 base x (1 + md5 flight risk in [0,1)), capped $2,000.  Flight risk is a deterministic proxy draw, not a measured history, because security cases carry no accused identity or prior-record field.\n"

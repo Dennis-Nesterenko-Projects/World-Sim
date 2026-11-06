@@ -33,9 +33,9 @@ from __future__ import annotations
 import sys as _sys
 from pathlib import Path as _Path
 _sys.path.insert(0, str(_Path(__file__).resolve().parent.parent))
-from vespera.paths import EVIDENCE_ROOT, REPO_ROOT, RUNS_ROOT, VAULTS_ROOT
+from world_sim.paths import EVIDENCE_ROOT, REPO_ROOT, RUNS_ROOT, VAULTS_ROOT
 
-from vespera.neutral_gen import (
+from world_sim.neutral_gen import (
     TOWN_GRAIN,
     TOWN_IRON,
     TOWN_TIMBER,
@@ -43,7 +43,7 @@ from vespera.neutral_gen import (
 
 from pathlib import Path
 
-from vespera.wiring import WiringWorld
+from world_sim.wiring import WiringWorld
 
 VAULT = VAULTS_ROOT / "Wiring_Vault"
 DAYS = 90

@@ -1,5 +1,5 @@
-"""Tests for the emergency-services layer (vespera/emergency.py)."""
-from vespera.neutral_gen import (
+"""Tests for the emergency-services layer (world_sim/emergency.py)."""
+from world_sim.neutral_gen import (
     TOWN_GRAIN,
     TOWN_IRON,
     TOWN_TIMBER,
@@ -7,7 +7,7 @@ from vespera.neutral_gen import (
 
 import pytest
 
-from vespera.emergency import (
+from world_sim.emergency import (
     EmergencyWorld, Incident, Station, distance_km, md5_offset,
     response_hours,
 )
@@ -42,7 +42,7 @@ def test_station_budget_identity():
 
 
 def test_trained_more_effective_than_trainees():
-    from vespera.emergency import TraineeCohort
+    from world_sim.emergency import TraineeCohort
     full = _station()
     full.trained = 30.0
     trainee_only = _station()

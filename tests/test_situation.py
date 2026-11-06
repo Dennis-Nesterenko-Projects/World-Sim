@@ -6,7 +6,7 @@ pre-existing vault: that proves the run completes, the daily files
 exist, the report has its required sections, and the same seed gives
 the same numbers.
 """
-from vespera.neutral_gen import (
+from world_sim.neutral_gen import (
     TOWN_GRAIN,
     TOWN_IRON,
     TOWN_TIMBER,

@@ -7,13 +7,13 @@ then NO LONGER individually retrievable.  Active records are
 never archived.  Totals (counts, stages, kinds, outcomes, money
 where applicable) must be identical before vs after archival.
 """
-from vespera.neutral_gen import (
+from world_sim.neutral_gen import (
     TOWN_IRON,
 )
-from vespera.courts import CourtsWorld, Dispute
-from vespera.emergency import EmergencyWorld, Incident
-from vespera.security_forces import SecurityForcesWorld, SecurityCase
-from vespera.towns_capital import TownsCapitalWorld
+from world_sim.courts import CourtsWorld, Dispute
+from world_sim.emergency import EmergencyWorld, Incident
+from world_sim.security_forces import SecurityForcesWorld, SecurityCase
+from world_sim.towns_capital import TownsCapitalWorld
 
 
 def test_courts_archive_conserves_totals_and_window():

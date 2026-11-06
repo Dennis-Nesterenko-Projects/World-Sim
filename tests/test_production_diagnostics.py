@@ -5,7 +5,7 @@ tracker re-derives the food layer's own recurrence, water-block
 counters sit beside _blocked_log, and grace_until_day is a record
 with no reader yet. No threshold, price, or formula moves here.
 """
-from vespera.neutral_gen import (
+from world_sim.neutral_gen import (
     TOWN_GRAIN,
     TOWN_IRON,
     TOWN_TIMBER,
@@ -16,13 +16,13 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
-from vespera import production_diagnostics as pub
-from vespera.construction import (
+from world_sim import production_diagnostics as pub
+from world_sim.construction import (
     COVER_DAYS, GRAIN_SPOILAGE_PER_DAY, STARVATION_GRACE_FLOOR_DAYS,
     CSite, ConstructionWorld,
 )
-from vespera.emergent_generation import Town
-from vespera.food_chain import (
+from world_sim.emergent_generation import Town
+from world_sim.food_chain import (
     GRAIN_SPOILAGE_PER_DAY as FOOD_SPOILAGE, FoodChainWorld,
 )
 
@@ -186,7 +186,7 @@ def test_subsidy_split_keys_present_without_companies():
 def test_scaled_capacity_step_respects_brakes():
     import random
 
-    from vespera.construction import _scaled_capacity_for
+    from world_sim.construction import _scaled_capacity_for
     rng = random.Random(1)
     assert 98.0 <= _scaled_capacity_for(1000.0, rng, 10**9, 10**9) <= 102.0
     assert _scaled_capacity_for(1000.0, rng, 50.0, 10**9) == 50.0
@@ -197,7 +197,7 @@ def test_scaled_capacity_step_respects_brakes():
 
 
 def test_anchor_reads_population_need_not_processor_capacity():
-    from vespera.construction import COperation
+    from world_sim.construction import COperation
     cw = _world()
     farm = COperation(
         entity_id="e_farm", name="Farm", town=TOWN_IRON, output="grain",
@@ -219,7 +219,7 @@ def test_anchor_reads_population_need_not_processor_capacity():
 
 
 def test_stock_aware_gate_reads_grain_stock():
-    from vespera.construction import COperation
+    from world_sim.construction import COperation
     cw = _world()
     cw.food_layer_active = True
     farm = COperation(

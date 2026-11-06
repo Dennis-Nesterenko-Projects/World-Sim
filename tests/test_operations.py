@@ -2,14 +2,14 @@ from pathlib import Path
 from tempfile import TemporaryDirectory
 import unittest
 
-from vespera.core.envelope import Component, EntityEnvelope
-from vespera.core.types import scalar_val
-from vespera.simulation import VesperaWorld
+from world_sim.core.envelope import Component, EntityEnvelope
+from world_sim.core.types import scalar_val
+from world_sim.simulation import WorldSimWorld
 
 
 class TestOperations(unittest.TestCase):
     def world(self, vault):
-        world = VesperaWorld(vault_path=vault, world_seed=7)
+        world = WorldSimWorld(vault_path=vault, world_seed=7)
         entity = EntityEnvelope(entity_id="reservoir", entity_type="facility", name="Reservoir")
         entity.attach_component(Component(component_type="water", attributes={"level": scalar_val(10.0, min_val=0.0)}))
         world.add_entity(entity)

@@ -1,11 +1,11 @@
 """Tests for transport, travellers, and accommodation."""
-from vespera.neutral_gen import (
+from world_sim.neutral_gen import (
     TOWN_GRAIN,
     TOWN_IRON,
     TOWN_TIMBER,
 )
 
-from vespera.transport import (
+from world_sim.transport import (
     TransportWorld, travel_days, clamp, VEHICLE_SPECS,
 )
 
@@ -53,7 +53,7 @@ def test_passenger_goods_reconciliation_short_run():
 def test_accommodation_forms_on_arrivals():
     w = TransportWorld(seed=20261024)
     # Seed arrivals demand directly: staying guests in the grain town.
-    from vespera.transport import StayingGuest
+    from world_sim.transport import StayingGuest
     w.staying[TOWN_GRAIN].append(StayingGuest(purpose="tourism", nights_remaining=2, count=50.0))
     w.arrivals_yesterday[TOWN_GRAIN] = 50.0
     w._accom_proto[f"{TOWN_GRAIN}_unmet"] = 50.0

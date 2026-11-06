@@ -1,10 +1,10 @@
-"""Tests for the vehicle backbone (vespera/vehicles.py)."""
-from vespera.neutral_gen import (
+"""Tests for the vehicle backbone (world_sim/vehicles.py)."""
+from world_sim.neutral_gen import (
     TOWN_GRAIN,
     TOWN_IRON,
 )
 
-from vespera.vehicles import (
+from world_sim.vehicles import (
     SPECS, breakdown_prob, build_price, resale_price, road_factor,
     travel_days, VehiclesWorld, Vehicle,
 )
@@ -98,7 +98,7 @@ def test_driver_training_graduates_to_licensed():
     world.drivers = {}
     world.places = lambda: [TOWN_IRON]
     world.operators = {}
-    from vespera.vehicles import Driver
+    from world_sim.vehicles import Driver
     d = Driver(driver_id="driver_0001", town=TOWN_IRON, licensed=False,
                status="training", training_days_left=1)
     world.drivers[d.driver_id] = d

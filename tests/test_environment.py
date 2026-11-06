@@ -1,10 +1,10 @@
-"""Tests for the environment layer (vespera/environment.py)."""
-from vespera.neutral_gen import (
+"""Tests for the environment layer (world_sim/environment.py)."""
+from world_sim.neutral_gen import (
     TOWN_IRON,
     TOWN_TIMBER,
 )
 
-from vespera.environment import (
+from world_sim.environment import (
     EnvironmentWorld, TownEnvironment, season_of, md5_offset,
 )
 

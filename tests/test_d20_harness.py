@@ -8,7 +8,7 @@ PYTHONHASHSEED=0 exported, so the F6 labelling assertions
 hold in any suite environment. The harness is check-only
 wiring: it never re-runs assert_cohorts_seeded daily, never
 catches the fixture war-death ValueError, and never touches
-vespera/ production code.
+world_sim/ production code.
 """
 
 import copy
@@ -22,7 +22,7 @@ import sys
 
 import pytest
 
-from vespera.demographics import INITIAL_SHARES
+from world_sim.demographics import INITIAL_SHARES
 
 REPO_ROOT = pathlib.Path(__file__).resolve().parents[1]
 

@@ -1,4 +1,4 @@
-"""Super-detailed Vespera world: government factions, counties/towns/suburbs,
+"""Super-detailed World-Sim world: government factions, counties/towns/suburbs,
 facilities, and split worker groups, with a branching drought cascade.
 
 NEW script and NEW vault only. It does not touch run_demo.py,
@@ -15,13 +15,13 @@ from __future__ import annotations
 import sys as _sys
 from pathlib import Path as _Path
 _sys.path.insert(0, str(_Path(__file__).resolve().parent.parent))
-from vespera.paths import EVIDENCE_ROOT, REPO_ROOT, RUNS_ROOT, VAULTS_ROOT
+from world_sim.paths import EVIDENCE_ROOT, REPO_ROOT, RUNS_ROOT, VAULTS_ROOT
 
 import os
 from pathlib import Path
 
-from vespera.country_registry import FIRST_ENTRY
-from vespera.neutral_gen import (
+from world_sim.country_registry import FIRST_ENTRY
+from world_sim.neutral_gen import (
     CHARACTERS,
     COUNTRY_NAME,
     COUNTY_GRAIN_ID,
@@ -34,12 +34,12 @@ from vespera.neutral_gen import (
     TOWN_IRON,
     TOWN_TIMBER,
 )
-from vespera.simulation import VesperaWorld
-from vespera.core.envelope import EntityEnvelope, Component
-from vespera.core.types import scalar_val
-from vespera.core.relationships import Relationship, Directionality
-from vespera.core.events import SimulationEvent, StateMutation
-from vespera.persistence.rollups import summarize_period
+from world_sim.simulation import WorldSimWorld
+from world_sim.core.envelope import EntityEnvelope, Component
+from world_sim.core.types import scalar_val
+from world_sim.core.relationships import Relationship, Directionality
+from world_sim.core.events import SimulationEvent, StateMutation
+from world_sim.persistence.rollups import summarize_period
 
 VAULT = VAULTS_ROOT / "Detailed_Vault"
 
@@ -104,7 +104,7 @@ def maybe(em, out, eid, ctype, attr, value, reason=""):
 
 # ---------------------------------------------------------------- ids
 # Entity ids and display names derive from the neutral generator tables
-# (vespera/neutral_gen): GEOGRAPHY / PLACES / FACTIONS / CHARACTERS,
+# (world_sim/neutral_gen): GEOGRAPHY / PLACES / FACTIONS / CHARACTERS,
 # keyed by role. No invented name literal appears here.
 _GEO_BY_TYPE = {}
 for _row in GEOGRAPHY:
@@ -140,7 +140,7 @@ FACTION_BASE_TENSION = {
 
 def build_world():
     os.makedirs(VAULT, exist_ok=True)
-    world = VesperaWorld(vault_path=str(VAULT), world_seed=20261024)
+    world = WorldSimWorld(vault_path=str(VAULT), world_seed=20261024)
 
     # ------------------------------------------------ geography
     # Coordinates are this runner's own layout (same positions as the

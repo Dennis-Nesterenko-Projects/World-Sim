@@ -1,4 +1,4 @@
-"""Performance-index tests for vespera/religion.py.
+"""Performance-index tests for world_sim/religion.py.
 
 The 2026-10-25 ten-year pilot gate fix is performance only: an
 active-org index, per-town running totals, and per-step caches.
@@ -8,13 +8,13 @@ tests prove the indexes return exactly what a full scan would
 return, that running totals match a full re-sum, and that the
 75-day religion baselines are unchanged.
 """
-from vespera.neutral_gen import (
+from world_sim.neutral_gen import (
     TOWN_GRAIN,
     TOWN_IRON,
     COUNTY_IRON_NAME,
 )
 
-from vespera.religion import Org, ReligionWorld
+from world_sim.religion import Org, ReligionWorld
 
 
 def _full_scan_totals(world):

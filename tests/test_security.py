@@ -1,13 +1,13 @@
-"""Tests for vespera/security.py: forces, emergent radicalisation,
+"""Tests for world_sim/security.py: forces, emergent radicalisation,
 abstract disruption, and crackdown backlash. Abstract simulation
 levels only; no real-world method detail is tested or asserted.
 """
-from vespera.neutral_gen import (
+from world_sim.neutral_gen import (
     COUNTRY_NAME,
     TOWN_IRON,
 )
-from vespera.population_groups import PopulationGroup
-from vespera.security import (
+from world_sim.population_groups import PopulationGroup
+from world_sim.security import (
     RadicalGroup, apply_response, act_succeeds, decide_response,
     make_military, make_police, replenish_radical, try_form_insurgent,
     try_form_lone_actor,

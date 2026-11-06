@@ -5,14 +5,14 @@ what the old per-destination full scans returned, including after
 mid-phase status changes (dispatch -> in_transit, breakdown -> broken).
 present_vehicles() itself is unchanged and remains the canonical scan.
 """
-from vespera.neutral_gen import (
+from world_sim.neutral_gen import (
     TOWN_GRAIN,
     TOWN_IRON,
 )
 
 import pickle
 
-from vespera.vehicles import Driver, Vehicle, VehiclesWorld
+from world_sim.vehicles import Driver, Vehicle, VehiclesWorld
 
 
 def _world_with_fleet():

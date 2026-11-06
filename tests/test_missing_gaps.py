@@ -1,7 +1,7 @@
 """Tests for the missing-gaps bundle (care, food, case register,
 income welfare, fire pricing). No numbers are invented here:
 run numbers come from the worlds actually stepped below."""
-from vespera.neutral_gen import (
+from world_sim.neutral_gen import (
     TOWN_IRON,
 )
 
@@ -10,7 +10,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
-from vespera.missing_gaps import CareHome, MissingGapsWorld, fire_price
+from world_sim.missing_gaps import CareHome, MissingGapsWorld, fire_price
 
 
 def _world(days):
@@ -68,7 +68,7 @@ def test_food_derived_view_empty_without_food_layer():
 def test_foodtown_has_no_conjured_inflow_fields():
     # The conjured inflow is DELETED, not zeroed: the dataclass
     # must not carry inflow_factor or inflow_cum at all.
-    from vespera.missing_gaps import FoodTown
+    from world_sim.missing_gaps import FoodTown
     import dataclasses
     fields = {f.name for f in dataclasses.fields(FoodTown)}
     assert "inflow_factor" not in fields

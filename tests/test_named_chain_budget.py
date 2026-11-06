@@ -20,11 +20,11 @@ evidence, never a waiver.
 import pathlib
 import time
 
-from vespera import earth_seed
-from vespera.checkpoint import attach_ocean, attach_planet_stocks
-from vespera.economy import EconomyWorld
-from vespera.ocean import OceanWorld
-from vespera.planet_stocks import PlanetStocks
+from world_sim import earth_seed
+from world_sim.checkpoint import attach_ocean, attach_planet_stocks
+from world_sim.economy import EconomyWorld
+from world_sim.ocean import OceanWorld
+from world_sim.planet_stocks import PlanetStocks
 
 
 def _build():

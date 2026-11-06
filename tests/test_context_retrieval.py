@@ -2,18 +2,18 @@ from pathlib import Path
 from tempfile import TemporaryDirectory
 import unittest
 
-from vespera.agents.contracts import RequestContract, ResponseContract
-from vespera.core.envelope import Component, EntityEnvelope
-from vespera.core.events import SimulationEvent
-from vespera.core.graphs import ObservationRecord
-from vespera.core.types import scalar_val
-from vespera.simulation import VesperaWorld
+from world_sim.agents.contracts import RequestContract, ResponseContract
+from world_sim.core.envelope import Component, EntityEnvelope
+from world_sim.core.events import SimulationEvent
+from world_sim.core.graphs import ObservationRecord
+from world_sim.core.types import scalar_val
+from world_sim.simulation import WorldSimWorld
 
 
 class TestContextRetrieval(unittest.TestCase):
     def test_packet_contains_actor_knowledge_not_global_state(self):
         with TemporaryDirectory() as vault_path:
-            world = VesperaWorld(vault_path=vault_path)
+            world = WorldSimWorld(vault_path=vault_path)
             actor = EntityEnvelope(entity_id="mayor", entity_type="government", name="Mayor")
             actor.attach_component(Component(component_type="governance", attributes={"budget": scalar_val(10.0)}))
             secret = EntityEnvelope(entity_id="treasury", entity_type="facility", name="Treasury")
@@ -32,7 +32,7 @@ class TestContextRetrieval(unittest.TestCase):
             self.assertTrue(Path(vault_path, "Contexts", "mayor.md").exists())
 
     def test_agent_gateway_receives_generated_packet(self):
-        world = VesperaWorld()
+        world = WorldSimWorld()
         actor = EntityEnvelope(entity_id="mayor", entity_type="government", name="Mayor")
         actor.attach_component(Component(component_type="governance", attributes={"budget": scalar_val(10.0)}))
         world.add_entity(actor)

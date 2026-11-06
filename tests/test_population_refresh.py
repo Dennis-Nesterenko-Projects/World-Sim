@@ -15,7 +15,7 @@ No existing test file is modified by this build; all tests here are
 new. The refresh runs only under a DemographicsWorld step (the only
 layer that owns cohorts); expansion-only worlds are unchanged.
 """
-from vespera.neutral_gen import (
+from world_sim.neutral_gen import (
     TOWN_GRAIN,
     TOWN_IRON,
     TOWN_TIMBER,
@@ -32,19 +32,19 @@ from pathlib import Path
 
 import pytest
 
-from vespera.construction import ConstructionWorld
-from vespera.demographics import DemographicsWorld
-from vespera.emergent_generation import NEEDS
-from vespera.population_refresh import (
+from world_sim.construction import ConstructionWorld
+from world_sim.demographics import DemographicsWorld
+from world_sim.emergent_generation import NEEDS
+from world_sim.population_refresh import (
     PHASE1B_STEP3_GATE,
     RESOURCE_MAPPING,
     refresh_town_populations,
 )
-from vespera.towns_capital import POP_GROWTH_TOTAL_MIN
-from vespera.world_state import town_population
+from world_sim.towns_capital import POP_GROWTH_TOTAL_MIN
+from world_sim.world_state import town_population
 
 WORKTREE = Path(__file__).resolve().parents[1]
-VESPERA_DIR = WORKTREE / "vespera"
+VESPERA_DIR = WORKTREE / "world_sim"
 SEED = 20261024
 TOWNS = [TOWN_IRON, TOWN_GRAIN, TOWN_TIMBER]
 SEED_POPS = {TOWN_IRON: 12000.0, TOWN_GRAIN: 9000.0, TOWN_TIMBER: 6000.0}
@@ -228,7 +228,7 @@ _R5_SCRIPT = '''
 import json, pickle, sys
 from pathlib import Path
 sys.path.insert(0, r"{worktree}")
-from vespera.demographics import DemographicsWorld
+from world_sim.demographics import DemographicsWorld
 
 mode, path = sys.argv[1], Path(sys.argv[2])
 if mode == "save":
@@ -296,7 +296,7 @@ def test_r6_determinism():
 def test_mapping_table_complete_and_rateless():
     """Every registry resource plus water/soil has a row; every row
     has all seven fields; no row contains a numeric rate."""
-    from vespera.country_registry import default_registry
+    from world_sim.country_registry import default_registry
 
     reg = default_registry()
     needed = set()

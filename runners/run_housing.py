@@ -26,9 +26,9 @@ from __future__ import annotations
 import sys as _sys
 from pathlib import Path as _Path
 _sys.path.insert(0, str(_Path(__file__).resolve().parent.parent))
-from vespera.paths import EVIDENCE_ROOT, REPO_ROOT, RUNS_ROOT, VAULTS_ROOT
+from world_sim.paths import EVIDENCE_ROOT, REPO_ROOT, RUNS_ROOT, VAULTS_ROOT
 
-from vespera.neutral_gen import (
+from world_sim.neutral_gen import (
     TOWN_GRAIN,
     TOWN_IRON,
     TOWN_TIMBER,
@@ -36,9 +36,9 @@ from vespera.neutral_gen import (
 
 from pathlib import Path
 
-from vespera.housing import HousingWorld
-from vespera.services import TOWNS
-from vespera.unified_world import UnifiedEvent
+from world_sim.housing import HousingWorld
+from world_sim.services import TOWNS
+from world_sim.unified_world import UnifiedEvent
 
 VAULT = VAULTS_ROOT / "Housing_Vault"
 DAYS = 75
@@ -181,7 +181,7 @@ def run() -> None:
              "Stock accounting per town: total = owner-occupied pop + "
              "owner-occupied family + rental pop + rental family + vacant. "
              "Rent is per rented unit per day, moving with vacancy and "
-             "income (see vespera/housing.py). Family rent is the housing "
+             "income (see world_sim/housing.py). Family rent is the housing "
              "component of already-recorded family spending, re-routed to "
              "the landlord, NOT a second deduction from family cash; pop "
              "rental income is aggregate (see module docstring). "
@@ -190,7 +190,7 @@ def run() -> None:
              "foreclosure sale to the landlord at market price or bank "
              "write-off). Build materials are priced into project cost "
              "and recorded in a housing ledger, NOT drawn from the shared "
-             "enterprise materials stock (see vespera/housing.py for the "
+             "enterprise materials stock (see world_sim/housing.py for the "
              "bisect that forced this simplification).\n\n",
              "## Stock, vacancy, rent, condition by town (end)\n\n"]
     for town in TOWNS:
@@ -308,10 +308,10 @@ def run() -> None:
         "- Families run (comparison): 93 operations, stage 4, 23 families.\n\n"
         "## Honest caveats\n\n"
         "- Aggregate occupancy remains for non-family pops: pop rental income is aggregate, not deducted from pop pools (see Housing.md); individual occupancy is modelled for families only.\n"
-        "- Family rent is the housing component of already-recorded family spending, re-routed to the landlord, not a second deduction — see vespera/housing.py for the accounting.\n"
+        "- Family rent is the housing component of already-recorded family spending, re-routed to the landlord, not a second deduction — see world_sim/housing.py for the accounting.\n"
         "- Family landlords are not a run outcome: families own at most one unit, which they occupy, so landlord rent in the run goes to landlord companies.\n"
         "- Build labour is part of the project cost, not a separate staff ledger (documented simplification, as with bank premises).\n"
-        "- Build materials are priced into project cost and recorded in a housing ledger, NOT drawn from the shared enterprise materials stock — bisecting the first housing run showed even a 1-unit shared-stock draw flipped operations 22 -> 14 at day 45, because the shared stock is a knife-edge bottleneck; see vespera/housing.py.\n"
+        "- Build materials are priced into project cost and recorded in a housing ledger, NOT drawn from the shared enterprise materials stock — bisecting the first housing run showed even a 1-unit shared-stock draw flipped operations 22 -> 14 at day 45, because the shared stock is a knife-edge bottleneck; see world_sim/housing.py.\n"
         "- Operations are HIGHER than the families run (159 vs 93, graduates 220 vs 160, capital $16,583 vs $1,958, academia stage 4 in both) — a trajectory difference, not a claimed improvement: previous runs have swung 29-157 operations between layers, and this run's late surge follows tools production unlocking after the bank chartered. It is reported, not smoothed over.\n"
         "- Mortgages occur only in the iron town in the run, because it is the only town with an operating bank (chartered day 56); the grain town/the timber town families could not borrow in the run, and that zero is reported, not filled in.\n"
         "- Foreclosures (0 in run) and distress sales (0 in run) are proved in tests only; mortgage repayment is also unproved in the run (all 8 mortgages are still active at day 75, term 60 days, none yet matured).\n"

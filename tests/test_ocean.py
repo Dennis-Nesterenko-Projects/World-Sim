@@ -14,8 +14,8 @@ from pathlib import Path
 
 import pytest
 
-from vespera.earth_grid import EarthGrid, NCELLS, NLAT, NLON, cell_lat_lon
-from vespera.ocean import (
+from world_sim.earth_grid import EarthGrid, NCELLS, NLAT, NLON, cell_lat_lon
+from world_sim.ocean import (
     ALBEDO_COEF,
     CARBON_PER_PLUME_UNIT,
     COASTAL_BLEND_SST,
@@ -50,12 +50,12 @@ from vespera.ocean import (
     ocean_of,
     sst_equilibrium,
 )
-from vespera.persistence.checkpoint import (
+from world_sim.persistence.checkpoint import (
     CHECKPOINT_SCHEMA_VERSION,
     CheckpointStore,
     ocean_reference_record,
 )
-from vespera.planet_stocks import PlanetStocks
+from world_sim.planet_stocks import PlanetStocks
 
 OCEAN_FIELDS_17 = [
     "sst_mean", "sst_min", "sst_max", "current_cells", "sea_level_m",
@@ -108,7 +108,7 @@ def test_ocean_init_regions_and_summary_fields():
 
 def test_ocean_no_seed_artifact_read():
     text = Path(__file__).resolve().parents[1].joinpath(
-        "vespera", "ocean.py").read_text()
+        "world_sim", "ocean.py").read_text()
     assert "earth_seed" not in text
     assert "import earth_seed" not in text
 
@@ -555,8 +555,8 @@ def test_ocean_reference_record_schema(tmp_path):
 
 
 def test_environment_ocean_wiring():
-    from vespera.environment import EnvironmentWorld
-    from vespera.checkpoint import attach_ocean
+    from world_sim.environment import EnvironmentWorld
+    from world_sim.checkpoint import attach_ocean
     _, ps, ocw = _half_ocean()
     env = EnvironmentWorld()
     env.planet_stocks = ps
@@ -573,8 +573,8 @@ def test_ax1_budget_ocean_under_cap():
     # A-X-1 (ocean leg): EnvironmentWorld step with planet +
     # ocean attached, per-day wall time far below the 60 s/day
     # field cap (mirror of the Step 3 A14 budget test).
-    from vespera.environment import EnvironmentWorld
-    from vespera.checkpoint import attach_ocean
+    from world_sim.environment import EnvironmentWorld
+    from world_sim.checkpoint import attach_ocean
     _, ps, ocw = _half_ocean()
     env = EnvironmentWorld()
     env.planet_stocks = ps
@@ -614,9 +614,9 @@ def test_a9_power_bands():
     """
     import pathlib
 
-    from vespera import earth_seed
-    from vespera.earth_grid import cell_center
-    from vespera.planet_stocks import pearson_r
+    from world_sim import earth_seed
+    from world_sim.earth_grid import cell_center
+    from world_sim.planet_stocks import pearson_r
 
     seed_dir = pathlib.Path(earth_seed.seed_dir())
     grid = earth_seed.generate_earth_grid(str(seed_dir))

@@ -8,7 +8,7 @@ or any existing run_*.py.
 
 Backbone: GovernmentsWorld (unified world + county / state /
 country governments, taxes, routed permits, faction policy).
-On top of it, vespera/institutions.py:
+On top of it, world_sim/institutions.py:
 
 * Banks emerge from a proto-practice: enterprises hold idle
   cash (daily operating margins) while construction sites
@@ -60,17 +60,17 @@ from __future__ import annotations
 import sys as _sys
 from pathlib import Path as _Path
 _sys.path.insert(0, str(_Path(__file__).resolve().parent.parent))
-from vespera.paths import EVIDENCE_ROOT, REPO_ROOT, RUNS_ROOT, VAULTS_ROOT
+from world_sim.paths import EVIDENCE_ROOT, REPO_ROOT, RUNS_ROOT, VAULTS_ROOT
 
-from vespera.neutral_gen import (
+from world_sim.neutral_gen import (
     TOWN_IRON,
 )
 
 from pathlib import Path
 
-from vespera.governments import COUNTY_TOWNS, STATE_ID
-from vespera.institutions import InstitutionsWorld
-from vespera.unified_world import (
+from world_sim.governments import COUNTY_TOWNS, STATE_ID
+from world_sim.institutions import InstitutionsWorld
+from world_sim.unified_world import (
     CHARACTERS, GEOGRAPHY, NAMED_PLACES, PRIMARY_FACTIONS, UnifiedEvent,
 )
 
@@ -224,7 +224,7 @@ def run() -> None:
                    f"${inst.support_paid_total:,.0f}"))
 
     summary = [f"# Emergent institutions run summary ({DAYS} days)", "",
-               "## Design (see vespera/institutions.py)",
+               "## Design (see world_sim/institutions.py)",
                "- Institutions emerge from a proto-practice, not a list: "
                "a bank from surplus margins + stalled construction sites + "
                "informal lending, a union from workforce + grievance + "

@@ -23,7 +23,7 @@ Run:  python run_reporting.py
 Vault: Reporting_Vault/
 Days:  75, seed 20261024
 
-Sim calendar (see vespera/reporting.py): month 30 days,
+Sim calendar (see world_sim/reporting.py): month 30 days,
 quarter 90 days, year 360 days, week 7 days.  A 75-day run
 therefore yields 2 full months + 1 partial month, and 1
 partial quarter; a yearly report from this run would be
@@ -39,20 +39,20 @@ from __future__ import annotations
 import sys as _sys
 from pathlib import Path as _Path
 _sys.path.insert(0, str(_Path(__file__).resolve().parent.parent))
-from vespera.paths import EVIDENCE_ROOT, REPO_ROOT, RUNS_ROOT, VAULTS_ROOT
+from world_sim.paths import EVIDENCE_ROOT, REPO_ROOT, RUNS_ROOT, VAULTS_ROOT
 
-from vespera.neutral_gen import (
+from world_sim.neutral_gen import (
     TOWN_IRON,
 )
 
 from pathlib import Path
 
-from vespera.corruption import CorruptionWorld
-from vespera.reporting import (
+from world_sim.corruption import CorruptionWorld
+from world_sim.reporting import (
     CAVEATS, DailyRecord, ReportingLadder,
 )
-from vespera.services import TOWNS, TOWN_POPULATION
-from vespera.unified_world import UnifiedEvent
+from world_sim.services import TOWNS, TOWN_POPULATION
+from world_sim.unified_world import UnifiedEvent
 
 VAULT = VAULTS_ROOT / "Reporting_Vault"
 DAYS = 75

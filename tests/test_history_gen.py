@@ -8,7 +8,7 @@ texture identical state, validation gate, consequence-only
 migration, depth options, uniqueness, culture rule, and the
 tariff/influence/population bound checks.
 """
-from vespera.neutral_gen import (
+from world_sim.neutral_gen import (
     PRIMARY_COUNTRY_ID,
     SECOND_COUNTRY_ID,
     TOWN_GRAIN,
@@ -20,7 +20,7 @@ from types import SimpleNamespace
 
 import pytest
 
-from vespera import history_gen as hg
+from world_sim import history_gen as hg
 
 
 def _prim(towns=None, factions=("faction_a", "faction_b"),
@@ -282,13 +282,13 @@ def test_tariff_levels_quantized_and_bounded():
 
 
 def test_tariff_constants_match_border_core():
-    from vespera.border_core import TARIFF_MAX, TARIFF_STEP
+    from world_sim.border_core import TARIFF_MAX, TARIFF_STEP
     assert hg.TARIFF_MAX == TARIFF_MAX
     assert hg.TARIFF_STEP == TARIFF_STEP
 
 
 def test_cohort_shares_match_demographics():
-    from vespera.demographics import COHORTS, INITIAL_SHARES
+    from world_sim.demographics import COHORTS, INITIAL_SHARES
     assert tuple(hg.COHORTS) == tuple(COHORTS)
     assert hg.COHORT_SHARES == dict(INITIAL_SHARES)
 

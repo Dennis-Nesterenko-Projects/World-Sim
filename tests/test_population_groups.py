@@ -4,15 +4,15 @@ No fixed union/ethnic templates: names are generated from the
 parent group, the condition tags, and the location, and the same
 code must form a different group for a different condition.
 """
-from vespera.neutral_gen import (
+from world_sim.neutral_gen import (
     TOWN_IRON,
     TOWN_GRAIN,
 )
 
-from vespera.population_groups import (
+from world_sim.population_groups import (
     EmergentGroupEngine, PopulationGroup,
 )
-from vespera.supply_chain import Company, Inventory, Node, Recipe, SupplyChainWorld
+from world_sim.supply_chain import Company, Inventory, Node, Recipe, SupplyChainWorld
 
 
 def _parent(name="assembly workforce", size=48.0, grievance=0.70,
@@ -108,7 +108,7 @@ def test_emergent_slowdown_and_wage_demand_hit_the_supply_chain():
                  output_multiplier=0.5, wage_multiplier=2.0)
     world = SupplyChainWorld(
         [maker], [Company("co_maker", "Maker Co", 10000.0)],
-        [__import__("vespera.supply_chain", fromlist=["WorkforceGroup"]).WorkforceGroup(
+        [__import__("world_sim.supply_chain", fromlist=["WorkforceGroup"]).WorkforceGroup(
             "w1", "Makers", "maker", 10.0, 10.0)], [])
     world.step_day(1)
     assert world.day_records[0].production["maker"] == 20.0  # halved by slowdown

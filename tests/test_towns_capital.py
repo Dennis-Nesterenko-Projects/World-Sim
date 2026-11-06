@@ -7,7 +7,7 @@ small-world tests prove the mode switch, the growth-only
 trigger, the lifted cap, charter routing, county promotion,
 capital budget identity, and distress/closure.
 """
-from vespera.neutral_gen import (
+from world_sim.neutral_gen import (
     COUNTY_IRON_ID,
     STATE_ID,
     TOWN_GRAIN,
@@ -15,13 +15,13 @@ from vespera.neutral_gen import (
     TOWN_TIMBER,
     COUNTY_IRON_NAME,
 )
-from vespera.country_registry import FIRST_ENTRY
+from world_sim.country_registry import FIRST_ENTRY
 
-from vespera.expansion import (
+from world_sim.expansion import (
     COUNTY_POP_MIN, MAX_SETTLEMENTS, ExpansionWorld, Settlement,
     SettlementEnterprise,
 )
-from vespera.towns_capital import (
+from world_sim.towns_capital import (
     CAPITAL_SEED, CAPITAL_TOWN, POP_GROWTH_TOTAL_MIN, TownsCapitalWorld,
 )
 

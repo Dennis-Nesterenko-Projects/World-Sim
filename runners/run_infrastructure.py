@@ -10,7 +10,7 @@ god-mode interventions are re-applied in this run: this is
 an organic run, and no station opening, route opening,
 flight, delivery, or postal outcome is scripted for a
 specific entity.  Facilities form from documented demand
-thresholds and proto days in vespera/infrastructure.py.
+thresholds and proto days in world_sim/infrastructure.py.
 
 Run:  python run_infrastructure.py
 Vault: Infrastructure_Vault/
@@ -27,15 +27,15 @@ from __future__ import annotations
 import sys as _sys
 from pathlib import Path as _Path
 _sys.path.insert(0, str(_Path(__file__).resolve().parent.parent))
-from vespera.paths import EVIDENCE_ROOT, REPO_ROOT, RUNS_ROOT, VAULTS_ROOT
+from world_sim.paths import EVIDENCE_ROOT, REPO_ROOT, RUNS_ROOT, VAULTS_ROOT
 
-from vespera.neutral_gen import (
+from world_sim.neutral_gen import (
     TOWN_IRON,
 )
 
 from pathlib import Path
 
-from vespera.infrastructure import InfrastructureWorld
+from world_sim.infrastructure import InfrastructureWorld
 
 VAULT = VAULTS_ROOT / "Infrastructure_Vault"
 DAYS = 75

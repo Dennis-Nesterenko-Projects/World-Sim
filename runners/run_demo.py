@@ -1,22 +1,22 @@
 import sys as _sys
 from pathlib import Path as _Path
 _sys.path.insert(0, str(_Path(__file__).resolve().parent.parent))
-from vespera.paths import EVIDENCE_ROOT, REPO_ROOT, RUNS_ROOT, VAULTS_ROOT
+from world_sim.paths import EVIDENCE_ROOT, REPO_ROOT, RUNS_ROOT, VAULTS_ROOT
 
 import os
 import shutil
-from vespera.simulation import VesperaWorld
-from vespera.core.envelope import EntityEnvelope, Component
-from vespera.core.types import scalar_val
-from vespera.core.relationships import Relationship, Directionality
-from vespera.core.events import SimulationEvent, StateMutation
-from vespera.agents.contracts import RequestContract, ResponseContract
+from world_sim.simulation import WorldSimWorld
+from world_sim.core.envelope import EntityEnvelope, Component
+from world_sim.core.types import scalar_val
+from world_sim.core.relationships import Relationship, Directionality
+from world_sim.core.events import SimulationEvent, StateMutation
+from world_sim.agents.contracts import RequestContract, ResponseContract
 
 def run():
     vault_path = EVIDENCE_ROOT / "vaults" / "Vespera_Vault"
     os.makedirs(vault_path, exist_ok=True)
 
-    world = VesperaWorld(vault_path=vault_path)
+    world = WorldSimWorld(vault_path=vault_path)
 
     # 1. Initialize entities
     res_ent = EntityEnvelope(entity_id="reservoir_g", entity_type="facility", name="Reservoir G")

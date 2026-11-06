@@ -2,15 +2,15 @@ from pathlib import Path
 from tempfile import TemporaryDirectory
 import unittest
 
-from vespera.core.climate import ClimateCell
-from vespera.core.envelope import Component, EntityEnvelope
-from vespera.core.types import scalar_val
-from vespera.simulation import VesperaWorld
+from world_sim.core.climate import ClimateCell
+from world_sim.core.envelope import Component, EntityEnvelope
+from world_sim.core.types import scalar_val
+from world_sim.simulation import WorldSimWorld
 
 
 class TestSpatialWeather(unittest.TestCase):
     def test_temperature_shock_falls_off_and_reaches_host_city(self):
-        world = VesperaWorld()
+        world = WorldSimWorld()
         city = EntityEnvelope(entity_id="city_a", entity_type="city", name="City A")
         city.attach_component(Component(component_type="climate", attributes={"temperature_c": scalar_val(20.0)}))
         world.add_entity(city)
@@ -27,10 +27,10 @@ class TestSpatialWeather(unittest.TestCase):
 
     def test_spatial_field_checkpoint_round_trip(self):
         with TemporaryDirectory() as vault:
-            world = VesperaWorld(vault_path=vault, world_seed=1)
+            world = WorldSimWorld(vault_path=vault, world_seed=1)
             world.add_climate_cell(ClimateCell(cell_id="cell_a", name="Cell A", x=0, y=0))
             world.create_checkpoint("climate")
-            recovered = VesperaWorld(vault_path=vault, world_seed=1)
+            recovered = WorldSimWorld(vault_path=vault, world_seed=1)
             recovered.restore_checkpoint("climate")
             self.assertIn("cell_a", recovered.weather_field.cells)
 

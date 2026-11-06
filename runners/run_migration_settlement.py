@@ -19,7 +19,7 @@ RULE CHANGES in this run (reported as rule changes, not
 regressions): vacant-to-rental migration-fuel replenishment
 in expansion.py, settlement closure/merger lifecycle, and
 the settlement backbone systems in
-vespera/migration_settlement.py (courts, utilities, telecom,
+world_sim/migration_settlement.py (courts, utilities, telecom,
 corruption in-run; services and media gated by backbone
 thresholds/viability, 0 in-run at 75 days).
 """
@@ -28,15 +28,15 @@ from __future__ import annotations
 import sys as _sys
 from pathlib import Path as _Path
 _sys.path.insert(0, str(_Path(__file__).resolve().parent.parent))
-from vespera.paths import EVIDENCE_ROOT, REPO_ROOT, RUNS_ROOT, VAULTS_ROOT
+from world_sim.paths import EVIDENCE_ROOT, REPO_ROOT, RUNS_ROOT, VAULTS_ROOT
 
-from vespera.neutral_gen import (
+from world_sim.neutral_gen import (
     TOWN_IRON,
 )
 
 from pathlib import Path
 
-from vespera.migration_settlement import MigrationSettlementWorld
+from world_sim.migration_settlement import MigrationSettlementWorld
 
 VAULT = VAULTS_ROOT / "MigrationSettlement_Vault"
 DAYS = 75
@@ -213,7 +213,7 @@ def run() -> None:
 
     (VAULT / "Reports" / "MigrationSettlement.md").write_text(
         "# Migration + settlement backbone -- design, rules, and per-module reach\n\n"
-        "Full design is in the header of vespera/migration_settlement.py and in vespera/expansion.py (rank 1).\n\n"
+        "Full design is in the header of world_sim/migration_settlement.py and in world_sim/expansion.py (rank 1).\n\n"
         "## Rank 1 decisions\n\n"
         "- Replenishment source: origin-town vacant housing stock (day-1 vacancy + units freed by migration + units built by the housing layer into vacant).  Rate: 0.2% of vacant units per origin per day, capped at that origin's day-1 rental ceiling (15% of households).  This creates NO persons: rental_pop is a housing-stock category, and every migrant is still subtracted from origin-remaining population (with a new remaining-population guard so migration can never take more people than remain in an origin).\n"
         "- Closure rule: settlement government treasury below -$5,000 for 30 consecutive days, and the settlement is not a county seat.  On closure, population returns to origins by net migrant share, enterprises close, negative treasury is written off (recorded), positive treasury is recorded as closed surplus (neither transferred to the backbone).\n"

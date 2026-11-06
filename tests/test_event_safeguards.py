@@ -1,6 +1,6 @@
 import unittest
-from vespera.core.events import SimulationEvent
-from vespera.engine.event_queue import EventQueue
+from world_sim.core.events import SimulationEvent
+from world_sim.engine.event_queue import EventQueue
 
 
 class TestEventSafeguards(unittest.TestCase):

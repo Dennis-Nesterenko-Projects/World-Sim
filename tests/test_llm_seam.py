@@ -1,10 +1,10 @@
-"""Tests for the one-actor LLM reaction seam (vespera/agents/llm_seam.py).
+"""Tests for the one-actor LLM reaction seam (world_sim/agents/llm_seam.py).
 
 No external model is called anywhere here. MockGateway is a scripted
 stand-in, GarbageGateway is deliberately invalid, and
 ModelAdapterGateway with no config must fail closed.
 """
-from vespera.neutral_gen import (
+from world_sim.neutral_gen import (
     PRIMARY_COUNTRY_ID,
     TOWN_IRON,
     COUNTRY_NAME,
@@ -13,8 +13,8 @@ from vespera.neutral_gen import (
 import json
 import unittest
 
-from vespera.agents.contracts import AgentGateway, ResponseContract
-from vespera.agents.llm_seam import (
+from world_sim.agents.contracts import AgentGateway, ResponseContract
+from world_sim.agents.llm_seam import (
     ACTIONS, ACTOR_ID, COMPANY_ID, NODE_ID, ActorScope, GarbageGateway,
     MockGateway, ModelAdapterConfig, ModelAdapterGateway,
     RecordedDecisionGateway, apply_effects,
@@ -22,7 +22,7 @@ from vespera.agents.llm_seam import (
     decide_via_seam, make_request,
     rule_based_fallback, validate_seam_response,
 )
-from vespera.core.events import StateMutation
+from world_sim.core.events import StateMutation
 
 
 def scope(cash=500000.0):

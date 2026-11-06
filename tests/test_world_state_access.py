@@ -27,7 +27,7 @@ Part 2 — grep guard (the migration contract):
     -positive.  Extending the guard to loop variables is follow-up
     work, not a silent waiver.
 """
-from vespera.neutral_gen import (
+from world_sim.neutral_gen import (
     TOWN_IRON,
 )
 
@@ -37,7 +37,7 @@ from pathlib import Path
 
 import pytest
 
-from vespera.world_state import (
+from world_sim.world_state import (
     SHORTFALL_EVENTS,
     adjust_resource,
     town_population,
@@ -100,7 +100,7 @@ def test_adjust_resource_shortfall_flag_records_event():
 
 # ---------------------------------------------------------------- guard
 
-VESPERA_DIR = Path(__file__).resolve().parent.parent / "vespera"
+VESPERA_DIR = Path(__file__).resolve().parent.parent / "world_sim"
 READ_RE = re.compile(r"towns\[[^\]]+\]\.(population|resources|water_supply)\b")
 WRITE_RE = re.compile(
     r"towns\[[^\]]+\]\.resources\[[^\]]+\]\s*=|\.resources\.update\(")
@@ -149,4 +149,4 @@ def test_unmigrated_inventory_unchanged():
         f"{dict(found - UNMIGRATED)}; removed/migrated: "
         f"{dict(UNMIGRATED - found)}. If you migrated a site, move its "
         "count out of UNMIGRATED in the same change; if you added a "
-        "direct read, route it through vespera.world_state instead.")
+        "direct read, route it through world_sim.world_state instead.")

@@ -3,18 +3,18 @@
 Government trust only; construction-authority trust is untouched by
 this rule (its +0.02/day reversion lives in construction.py).
 """
-from vespera.neutral_gen import (
+from world_sim.neutral_gen import (
     COUNTY_IRON_ID,
     TOWN_IRON,
 )
-from vespera.country_registry import FIRST_ENTRY
+from world_sim.country_registry import FIRST_ENTRY
 
 import pytest
 
-from vespera.corruption import CorruptionWorld, CorruptDecision
-from vespera.governments import (
+from world_sim.corruption import CorruptionWorld, CorruptDecision
+from world_sim.governments import (
     Government, GovernmentsWorld, OfficeHolder, trust_state)
-from vespera.migration_settlement import (
+from world_sim.migration_settlement import (
     MigrationSettlementWorld, SettlementCorruptDecision)
 
 

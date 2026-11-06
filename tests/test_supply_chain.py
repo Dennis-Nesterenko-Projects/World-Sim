@@ -1,6 +1,6 @@
-"""Tests for vespera/supply_chain.py. No engine, no LLM, no I/O."""
+"""Tests for world_sim/supply_chain.py. No engine, no LLM, no I/O."""
 
-from vespera.supply_chain import (
+from world_sim.supply_chain import (
     Company, Inventory, Node, Recipe, SupplyChainWorld, TransportLink,
     WorkforceGroup,
 )

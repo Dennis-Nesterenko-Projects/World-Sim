@@ -39,9 +39,9 @@ from __future__ import annotations
 import sys as _sys
 from pathlib import Path as _Path
 _sys.path.insert(0, str(_Path(__file__).resolve().parent.parent))
-from vespera.paths import EVIDENCE_ROOT, REPO_ROOT, RUNS_ROOT, VAULTS_ROOT
+from world_sim.paths import EVIDENCE_ROOT, REPO_ROOT, RUNS_ROOT, VAULTS_ROOT
 
-from vespera.neutral_gen import (
+from world_sim.neutral_gen import (
     TOWN_GRAIN,
     TOWN_IRON,
     TOWN_TIMBER,
@@ -51,7 +51,7 @@ import argparse
 import json
 from pathlib import Path
 
-from vespera.market import MarketWorld
+from world_sim.market import MarketWorld
 
 SEED = 20261024
 SNAP_DAYS = (15, 30, 45, 60, 75)
@@ -86,7 +86,7 @@ def run(days: int, vault: Path, resume_from=None) -> None:
     (vault / "checkpoints").mkdir(exist_ok=True)
 
     if resume_from is not None:
-        from vespera.checkpoint import (
+        from world_sim.checkpoint import (
             load_checkpoint,
             resolve_resume_path,
             verify_config,
@@ -115,7 +115,7 @@ def run(days: int, vault: Path, resume_from=None) -> None:
                 "decision): the iron town coal potential 300 -> 100/day.")
         world.step()
         if day == 30 and resume_from is None:
-            from vespera.checkpoint import save_checkpoint
+            from world_sim.checkpoint import save_checkpoint
             ckpt_info = save_checkpoint(
                 vault / "checkpoints", world, {"run": "market"})
         if day in SNAP_DAYS and day <= days:

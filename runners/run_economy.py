@@ -10,7 +10,7 @@ an organic run, and no wage change, inflation spike,
 borrowing event, tax payment, or dissolution is scripted
 for a specific entity.  Wages, the price index, borrowing,
 tax recomputation, and dissolution all follow from
-documented rules in vespera/economy.py reading backbone
+documented rules in world_sim/economy.py reading backbone
 state.
 
 A separately labelled STRESSED dissolution demonstration
@@ -33,15 +33,15 @@ from __future__ import annotations
 import sys as _sys
 from pathlib import Path as _Path
 _sys.path.insert(0, str(_Path(__file__).resolve().parent.parent))
-from vespera.paths import EVIDENCE_ROOT, REPO_ROOT, RUNS_ROOT, VAULTS_ROOT
+from world_sim.paths import EVIDENCE_ROOT, REPO_ROOT, RUNS_ROOT, VAULTS_ROOT
 
-from vespera.neutral_gen import (
+from world_sim.neutral_gen import (
     TOWN_IRON,
 )
 
 from pathlib import Path
 
-from vespera.economy import BAND_MULTIPLIERS, EconomyWorld
+from world_sim.economy import BAND_MULTIPLIERS, EconomyWorld
 
 VAULT = VAULTS_ROOT / "Economy_Vault"
 DAYS = 75

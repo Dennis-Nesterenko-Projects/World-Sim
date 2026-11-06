@@ -5,9 +5,9 @@ only.
 It does NOT overwrite Detailed_Vault/, vault/, Vespera_Vault/,
 SupplyChain_Vault/, Demand_Vault/, run_supply_chain.py, or
 run_demands.py. It REUSES run_supply_chain.build_world() for the
-chain itself, and the demands/conflict layer from vespera/conflict.py
-and vespera/population_groups.py, so this is not a third
-incompatible chain. It does NOT call VesperaWorld.sync_to_obsidian().
+chain itself, and the demands/conflict layer from world_sim/conflict.py
+and world_sim/population_groups.py, so this is not a third
+incompatible chain. It does NOT call WorldSimWorld.sync_to_obsidian().
 
 Arc (all steps are rules, not scripted day-X outcomes):
   days 1-4 baseline; days 5-6 Spring Maker halted; day 7 the
@@ -43,9 +43,9 @@ from __future__ import annotations
 import sys as _sys
 from pathlib import Path as _Path
 _sys.path.insert(0, str(_Path(__file__).resolve().parent.parent))
-from vespera.paths import EVIDENCE_ROOT, REPO_ROOT, RUNS_ROOT, VAULTS_ROOT
+from world_sim.paths import EVIDENCE_ROOT, REPO_ROOT, RUNS_ROOT, VAULTS_ROOT
 
-from vespera.neutral_gen import (
+from world_sim.neutral_gen import (
     COUNTRY_NAME,
     REGION_NAME,
     TOWN_IRON,
@@ -54,20 +54,20 @@ from vespera.neutral_gen import (
 from pathlib import Path
 
 from runners.run_supply_chain import build_world
-from vespera.conflict import (
+from world_sim.conflict import (
     Authority, ConflictState, LabourPool, attempt_replacement,
     generate_demands, make_displaced_group, political_spillover,
     solidarity_bump, town_spillover, training_factor,
 )
-from vespera.population_groups import EmergentGroupEngine, PopulationGroup
-from vespera.security import (
+from world_sim.population_groups import EmergentGroupEngine, PopulationGroup
+from world_sim.security import (
     INSURGENT_COHESION_MIN, INSURGENT_EFFECTIVE_GRIEVANCE,
     INSURGENT_OUTPUT_MULTIPLIER, INSURGENT_RESENTMENT_MIN,
     LONE_OUTPUT_MULTIPLIER, RadicalGroup, act_succeeds, apply_response,
     decide_response, make_military, make_police, replenish_radical,
     try_form_insurgent, try_form_lone_actor,
 )
-from vespera.supply_chain import WorkforceGroup
+from world_sim.supply_chain import WorkforceGroup
 
 VAULT = VAULTS_ROOT / "Security_Vault"
 DAYS = 24
@@ -104,7 +104,7 @@ def radical_note(g: RadicalGroup):
             f"- Abstract capability: {g.capability():.1f} "
             f"(effective vs patrol: {g.effective_capability():.1f})\n"
             f"- Disruptive acts so far: {g.acts}\n- Suppressed: {g.suppressed}\n"
-            "\nFormed by the threshold rule in vespera/security.py, not "
+            "\nFormed by the threshold rule in world_sim/security.py, not "
             "by a scripted event. Effects are abstract simulation "
             "disruption only (output multiplier for a day).\n")
 
@@ -462,7 +462,7 @@ def run() -> None:
 
         # --- 5b. Backlash replenishment: an unsuppressed insurgent
         # group regrows while its parent stays above the thresholds
-        # (see vespera/security.py replenish_radical). This is what
+        # (see world_sim/security.py replenish_radical). This is what
         # can turn one arrest into a repeat act and a military
         # decision, instead of a single act followed by silence.
         if insurgent is not None and displaced is not None:
@@ -643,7 +643,7 @@ def run() -> None:
     lines = ["# Security run summary (24 days)", "",
              f"Product: {REGION_NAME} Field Lantern. Spring Maker halted days 5-6. "
              "Assembly quota 55 lanterns/day.",
-             "", "## Security rules (vespera/security.py, documented in code)", "",
+             "", "## Security rules (world_sim/security.py, documented in code)", "",
              f"- {TOWN_IRON} Police: capacity {police.capacity:g}, loyalty to {TOWN_IRON} town government; "
              f"{COUNTRY_NAME} Army Detachment: capacity {army.capacity:g}, loyalty to central government. "
              "Effectiveness = capacity x loyalty; patrol = 25% of effectiveness.",

@@ -9,8 +9,8 @@ import re
 
 import pytest
 
-from vespera import earth_grid
-from vespera.earth_grid import (
+from world_sim import earth_grid
+from world_sim.earth_grid import (
     ALL_FIELDS,
     DAILY_FIELDS,
     EarthGrid,
@@ -180,6 +180,6 @@ def test_no_process_seeded_hash_in_grid_modules():
     import pathlib
     repo_root = pathlib.Path(__file__).resolve().parents[1]
     for name in ("earth_grid.py", "earth_seed.py"):
-        text = repo_root / "vespera" / name
+        text = repo_root / "world_sim" / name
         hits = re.findall(r"(?<![\w.])hash\(", text.read_text(encoding="utf-8"))
         assert hits == [], f"{name} uses builtin hash(): {hits}"

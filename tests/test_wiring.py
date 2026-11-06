@@ -1,6 +1,6 @@
 """Tests for the wiring milestone: labour, school, registry,
 medium upgrade, and bank stress resolution."""
-from vespera.neutral_gen import (
+from world_sim.neutral_gen import (
     TOWN_GRAIN,
     TOWN_IRON,
     TOWN_TIMBER,
@@ -8,11 +8,11 @@ from vespera.neutral_gen import (
 
 from types import SimpleNamespace
 
-from vespera.wiring import WiringWorld, school_target
-from vespera.trades import TradesWorld, TradeSchool
-from vespera.media import MediaWorld, MediaCompany
-from vespera.companies import Company
-from vespera.communication import TelecomNode
+from world_sim.wiring import WiringWorld, school_target
+from world_sim.trades import TradesWorld, TradeSchool
+from world_sim.media import MediaWorld, MediaCompany
+from world_sim.companies import Company
+from world_sim.communication import TelecomNode
 
 
 def test_school_target_formula():

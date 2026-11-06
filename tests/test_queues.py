@@ -1,7 +1,7 @@
 import unittest
-from vespera.core.events import SimulationEvent
-from vespera.engine.event_queue import EventQueue
-from vespera.engine.dirty_queue import DirtyQueue, calculate_propagation_score
+from world_sim.core.events import SimulationEvent
+from world_sim.engine.event_queue import EventQueue
+from world_sim.engine.dirty_queue import DirtyQueue, calculate_propagation_score
 
 
 class TestQueues(unittest.TestCase):

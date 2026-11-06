@@ -1,15 +1,15 @@
 """Tests for the housing market."""
-from vespera.neutral_gen import (
+from world_sim.neutral_gen import (
     TOWN_GRAIN,
     TOWN_IRON,
     TOWN_TIMBER,
 )
 
-from vespera.housing import (
+from world_sim.housing import (
     HousingWorld, Mortgage, TownStock, housing_factor,
     mortgage_daily_payment, price_from_rent, rent_update,
 )
-from vespera.institutions import Institution
+from world_sim.institutions import Institution
 
 
 def test_rent_moves_with_vacancy():
@@ -112,7 +112,7 @@ def test_foreclosure_after_grace():
     stock = world.stocks[TOWN_IRON]
     stock.owner_family += 1.0
     stock.vacant -= 1.0
-    from vespera.housing import HousingUnit
+    from world_sim.housing import HousingUnit
     unit = HousingUnit(entity_id="unit_test", town=TOWN_IRON,
                        spec="standard", status="owned",
                        owner_family_id="fam_test")
@@ -136,7 +136,7 @@ def test_inheritance_keeps_family_ownership():
         world.step()
     assert world.families, "no family formed in 3 days"
     fam = next(iter(world.families.values()))
-    from vespera.housing import HousingUnit
+    from world_sim.housing import HousingUnit
     unit = HousingUnit(entity_id="unit_test", town=fam.town,
                        spec="standard", status="owned",
                        owner_family_id=fam.entity_id)
@@ -156,7 +156,7 @@ def test_distress_sale_reconciles():
     stock = world.stocks[TOWN_IRON]
     stock.owner_family += 1.0
     stock.vacant -= 1.0
-    from vespera.housing import HousingUnit
+    from world_sim.housing import HousingUnit
     unit = HousingUnit(entity_id="unit_test", town=TOWN_IRON,
                        spec="standard", status="owned",
                        owner_family_id="fam_test")

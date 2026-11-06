@@ -4,7 +4,7 @@ _stage fetched the market (company) registry, which has no `routes`
 table, so staging any shipment crashed with AttributeError. The fix
 fetches the country registry, matching _form_crossing.
 """
-from vespera.neutral_gen import (
+from world_sim.neutral_gen import (
     PRIMARY_COUNTRY_ID,
     SECOND_BORDER_TOWN,
     SECOND_COUNTRY_ID,
@@ -13,8 +13,8 @@ from vespera.neutral_gen import (
 
 import types
 
-from vespera.country_registry import generate_second_entry
-from vespera.border_core import BorderCoreWorld
+from world_sim.country_registry import generate_second_entry
+from world_sim.border_core import BorderCoreWorld
 
 
 def _world_with_crossing():

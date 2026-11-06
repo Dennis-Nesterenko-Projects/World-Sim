@@ -6,7 +6,7 @@ review = 1 + pending_town // 4 that sets decision_day, at every
 pending-count boundary (multiples of 4).  No rule, price, or
 decision is changed by the index.
 """
-from vespera.neutral_gen import (
+from world_sim.neutral_gen import (
     TOWN_GRAIN,
     TOWN_IRON,
     TOWN_TIMBER,
@@ -14,8 +14,8 @@ from vespera.neutral_gen import (
 import pickle
 import unittest
 
-from vespera.construction import ConstructionWorld
-from vespera.emergent_generation import Town
+from world_sim.construction import ConstructionWorld
+from world_sim.emergent_generation import Town
 
 
 def make_world():
@@ -122,7 +122,7 @@ class TestPermitsIndex(unittest.TestCase):
         """Tests append directly to permits (as existing tests do):
         the next guard call must rebuild from the length change,
         including an app whose status was set before appending."""
-        from vespera.construction import PermitApplication
+        from world_sim.construction import PermitApplication
         w = make_world()
         app = PermitApplication(
             entity_id="permit_direct", town=TOWN_GRAIN, output="food", kind="enterprise",

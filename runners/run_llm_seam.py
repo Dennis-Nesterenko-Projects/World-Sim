@@ -5,10 +5,10 @@ It does NOT overwrite Detailed_Vault/, vault/, Vespera_Vault/,
 SupplyChain_Vault/, Demand_Vault/, Security_Vault/,
 run_supply_chain.py, run_demands.py, or run_security.py. It REUSES
 run_supply_chain.build_world() for the chain, and the demands /
-conflict / security code from vespera/conflict.py,
-vespera/population_groups.py, and vespera/security.py, so this is
+conflict / security code from world_sim/conflict.py,
+world_sim/population_groups.py, and world_sim/security.py, so this is
 not a fourth incompatible chain. It does NOT call
-VesperaWorld.sync_to_obsidian().
+WorldSimWorld.sync_to_obsidian().
 
 Arc (all steps are rules, except the one seam decision):
   days 1-4 baseline; days 5-6 Spring Maker halted; day 7 the
@@ -48,9 +48,9 @@ from __future__ import annotations
 import sys as _sys
 from pathlib import Path as _Path
 _sys.path.insert(0, str(_Path(__file__).resolve().parent.parent))
-from vespera.paths import EVIDENCE_ROOT, REPO_ROOT, RUNS_ROOT, VAULTS_ROOT
+from world_sim.paths import EVIDENCE_ROOT, REPO_ROOT, RUNS_ROOT, VAULTS_ROOT
 
-from vespera.neutral_gen import (
+from world_sim.neutral_gen import (
     COUNTRY_NAME,
     REGION_NAME,
     TOWN_IRON,
@@ -59,25 +59,25 @@ from vespera.neutral_gen import (
 from pathlib import Path
 
 from runners.run_supply_chain import build_world
-from vespera.agents.llm_seam import (
+from world_sim.agents.llm_seam import (
     ACTOR_ID, ACTOR_NAME, ActorScope, GarbageGateway, MockGateway,
     ModelAdapterGateway, apply_effects, build_director_context,
     decide_via_seam, make_request,
 )
-from vespera.conflict import (
+from world_sim.conflict import (
     Authority, ConflictState, LabourPool, attempt_replacement,
     generate_demands, make_displaced_group, political_spillover,
     solidarity_bump, town_spillover, training_factor,
 )
-from vespera.population_groups import EmergentGroupEngine, PopulationGroup
-from vespera.security import (
+from world_sim.population_groups import EmergentGroupEngine, PopulationGroup
+from world_sim.security import (
     INSURGENT_COHESION_MIN, INSURGENT_EFFECTIVE_GRIEVANCE,
     INSURGENT_OUTPUT_MULTIPLIER, INSURGENT_RESENTMENT_MIN,
     LONE_OUTPUT_MULTIPLIER, RadicalGroup, act_succeeds, apply_response,
     decide_response, make_military, make_police, replenish_radical,
     try_form_insurgent, try_form_lone_actor,
 )
-from vespera.supply_chain import WorkforceGroup
+from world_sim.supply_chain import WorkforceGroup
 
 VAULT = VAULTS_ROOT / "LLM_Vault"
 DAYS = 20
@@ -663,7 +663,7 @@ def run() -> None:
     lines = ["# LLM seam run summary (20 days)", "",
              f"Product: {REGION_NAME} Field Lantern. Spring Maker halted days 5-6. "
              "Assembly quota 55 lanterns/day at baseline.",
-             "", "## The seam (vespera/agents/llm_seam.py)", "",
+             "", "## The seam (world_sim/agents/llm_seam.py)", "",
              f"- ONE actor: {ACTOR_NAME} ({ACTOR_ID}). One decision type: director_decision.",
              "- Available actions only: concede, negotiate, refuse, replace, "
              "deploy_police, deploy_military.",

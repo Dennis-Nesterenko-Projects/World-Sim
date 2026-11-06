@@ -1,4 +1,4 @@
-"""Tests for the demographics layer (vespera/demographics.py).
+"""Tests for the demographics layer (world_sim/demographics.py).
 
 Cohort counts are floats and flows are rates, so the pure
 engine tests use exact identities (conservation, shares,
@@ -7,7 +7,7 @@ tests run only 10 days (the backbone is expensive to step);
 long-horizon ageing is proved on the pure engine over
 thousands of days and labelled as such.
 """
-from vespera.neutral_gen import (
+from world_sim.neutral_gen import (
     TOWN_GRAIN,
     TOWN_IRON,
     TOWN_TIMBER,
@@ -15,10 +15,10 @@ from vespera.neutral_gen import (
 
 import pytest
 
-from vespera.demographics import (
+from world_sim.demographics import (
     COHORTS, DemographicsWorld, TownCohorts, INITIAL_SHARES,
 )
-from vespera.services import TOWN_POPULATION
+from world_sim.services import TOWN_POPULATION
 
 
 def _town(total=10000.0):
@@ -182,7 +182,7 @@ def test_ageing_population_without_births_shrinks_labour():
     # the absolute supply and the elderly share, not the
     # share.)  Pure engine, births suppressed by
     # monkeypatching the rate constant.
-    import vespera.demographics as demo
+    import world_sim.demographics as demo
     old_rate = demo.BIRTH_RATE_ANNUAL
     demo.BIRTH_RATE_ANNUAL = 0.0
     try:

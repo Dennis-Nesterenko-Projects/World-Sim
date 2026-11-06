@@ -16,13 +16,13 @@ Formula (towns_capital.py _growth_ready):
 Guards: the 27,005 bar is untouched, no threshold is retuned, and a
 no-war chain behaves exactly as the old gate.
 """
-from vespera.neutral_gen import (
+from world_sim.neutral_gen import (
     TOWN_GRAIN,
 )
 
 from types import SimpleNamespace
 
-from vespera.towns_capital import POP_GROWTH_TOTAL_MIN, TownsCapitalWorld
+from world_sim.towns_capital import POP_GROWTH_TOTAL_MIN, TownsCapitalWorld
 
 _MISSING = object()
 
@@ -124,7 +124,7 @@ def test_live_chain_engagements_absent_on_refreshed_chain():
     parent-supply chain. Plain 75-day SecurityForcesWorld run,
     seed 20261024, no hook. Engagements, radicals, and queued war
     deaths must all be absent (0 each)."""
-    from vespera.security_forces import SecurityForcesWorld
+    from world_sim.security_forces import SecurityForcesWorld
 
     sec = SecurityForcesWorld(seed=20261024)
     assert getattr(sec, "war_parent_groups", None) in (None, [])

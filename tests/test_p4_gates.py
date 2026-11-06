@@ -7,8 +7,8 @@ placement behaviour changes. Each test names its gap item.
 import random
 from types import SimpleNamespace
 
-from vespera.country_registry import CountryRegistry
-from vespera.earth_grid import (
+from world_sim.country_registry import CountryRegistry
+from world_sim.earth_grid import (
     NCELLS,
     EarthGrid,
     cell_center,
@@ -16,9 +16,9 @@ from vespera.earth_grid import (
     grid_distance_km,
     neighbours,
 )
-from vespera.emergent_generation import Town
-from vespera.planet_stocks import PlanetStocks
-from vespera.town_gates import (
+from world_sim.emergent_generation import Town
+from world_sim.planet_stocks import PlanetStocks
+from world_sim.town_gates import (
     CLIMATE_MAX_C,
     CLIMATE_MIN_C,
     FLOOD_FREEBOARD_M,

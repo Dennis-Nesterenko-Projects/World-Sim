@@ -1,6 +1,6 @@
 """Border core tests (D8 step 11): FX directed signs, trader permits,
 hold/release/confiscation, identities, first-entry-only inertness."""
-from vespera.neutral_gen import (
+from world_sim.neutral_gen import (
     PRIMARY_COUNTRY_ID,
     SECOND_BORDER_TOWN,
     SECOND_COUNTRY_ID,
@@ -11,8 +11,8 @@ import types
 
 import pytest
 
-from vespera.country_registry import generate_second_entry
-from vespera.border_core import BorderCoreWorld, BorderShipment
+from world_sim.country_registry import generate_second_entry
+from world_sim.border_core import BorderCoreWorld, BorderShipment
 
 
 def _two_country():
@@ -305,7 +305,7 @@ def test_fx_rate_survives_pickle_and_checkpoint_round_trip(tmp_path):
     import pickle
     import struct
 
-    from vespera.checkpoint import load_checkpoint, save_checkpoint
+    from world_sim.checkpoint import load_checkpoint, save_checkpoint
 
     w, node, s, comp = _settlement_world()
     _drift_rate(w)

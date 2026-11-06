@@ -3,7 +3,7 @@
 Rule-change tests: these assert the NEW rules, not old
 baselines.  No existing test is modified here.
 
-Bail rules under test (vespera/bail_prison.py): amount =
+Bail rules under test (world_sim/bail_prison.py): amount =
 base by kind (petty $150, white $750) x (1 + md5 flight
 risk), capped $2,000; posting window arrested/court;
 bondsman forms only with an operating court + >=10 set
@@ -14,7 +14,7 @@ verdict unchanged); dismissal/closure refunds; unposted
 at resolution expires.  Bail never writes a security
 case stage or outcome.
 
-Prison fix under test (vespera/security_forces.py
+Prison fix under test (world_sim/security_forces.py
 oversight branch): a bribe flip of a prison-stage case
 increments that town's prison releases by 1; flips of
 arrested/court cases add no release.  Proved case-by-
@@ -22,7 +22,7 @@ case in the package diagnostic: pre-fix day 360
 register 15 vs security 18, gap 3, exactly 3 prison
 flips; post-fix register 15 = security 15.
 """
-from vespera.neutral_gen import (
+from world_sim.neutral_gen import (
     TOWN_IRON,
 )
 
@@ -30,7 +30,7 @@ import pickle
 
 import pytest
 
-from vespera.bail_prison import (
+from world_sim.bail_prison import (
     BAIL_CAP,
     BAIL_BASE,
     BOND_FEE_RATE,
@@ -40,7 +40,7 @@ from vespera.bail_prison import (
     BailRecord,
     md5_draw,
 )
-from vespera.security_forces import (
+from world_sim.security_forces import (
     OversightCase,
     SecurityCase,
     SecurityForcesWorld,

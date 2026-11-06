@@ -10,8 +10,8 @@ as current coast.
 
 from pathlib import Path
 
-from vespera.earth_grid import NLON, EarthGrid
-from vespera.planet_stocks import (
+from world_sim.earth_grid import NLON, EarthGrid
+from world_sim.planet_stocks import (
     PlanetStocks,
     current_coast_cells,
     is_current_coast,
@@ -117,10 +117,10 @@ def test_rq9_mapping_completeness_source_grep_zero():
     # grep). Stored Natural Earth polylines are baselines only.
     # The search literal is assembled at runtime (D1 oblique
     # construction) so the scan cannot false-positive on this
-    # test itself; the scan covers BOTH vespera/ and tests/.
+    # test itself; the scan covers BOTH world_sim/ and tests/.
     root = Path(__file__).resolve().parents[1]
     hits = []
-    for sub in ("vespera", "tests"):
+    for sub in ("world_sim", "tests"):
         for path in (root / sub).rglob("*.py"):
             if "__pycache__" in path.parts:
                 continue
@@ -129,6 +129,6 @@ def test_rq9_mapping_completeness_source_grep_zero():
     assert hits == []
     # The derived-coast interface exists on OceanWorld (the
     # section L home), delegating to the functions above.
-    from vespera.ocean import OceanWorld
+    from world_sim.ocean import OceanWorld
     assert hasattr(OceanWorld, "current_coast_cells")
     assert hasattr(OceanWorld, "is_current_coast")

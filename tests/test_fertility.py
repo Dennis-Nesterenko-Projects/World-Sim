@@ -3,8 +3,8 @@ bounds, combined clamp, hook, and wrapper non-breakage.  No existing
 test file is modified by this file.
 """
 
-from vespera.demographics import TownCohorts
-from vespera.fertility import (
+from world_sim.demographics import TownCohorts
+from world_sim.fertility import (
     COMBINED_CEILING,
     COMBINED_FLOOR,
     FACTOR_SPECS,

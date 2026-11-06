@@ -1,6 +1,6 @@
 """Tests for families, dynasties, succession, and control."""
 
-from vespera.families import FamiliesWorld
+from world_sim.families import FamiliesWorld
 
 
 def test_important_family_forms():
@@ -75,7 +75,7 @@ def test_family_share_holdings_reconcile():
 
 def test_no_ageing_system():
     # Succession triggers are documented and do not include age.
-    import vespera.families as fam_mod
+    import world_sim.families as fam_mod
     import inspect
     src = inspect.getsource(fam_mod)
     assert "age" not in src.lower().replace("message", "") or \

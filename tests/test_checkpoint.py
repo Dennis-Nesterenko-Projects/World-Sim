@@ -15,7 +15,7 @@ No test runs 360 days in the suite, and no test runs
 3,600 days.  Checkpoint cost at pilot length is a
 diagnostic for the main agent, not a suite test.
 """
-from vespera.neutral_gen import (
+from world_sim.neutral_gen import (
     CAPITAL_TOWN,
     TOWN_GRAIN,
     TOWN_IRON,
@@ -33,7 +33,7 @@ import pytest
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
 from runners.run_long_run import MONTHLY_KEYS, run_long_run
-from vespera.checkpoint import (
+from world_sim.checkpoint import (
     CheckpointConfigError,
     find_latest,
     load_checkpoint,
@@ -42,7 +42,7 @@ from vespera.checkpoint import (
     save_checkpoint,
     verify_config,
 )
-from vespera.population_traits import PopulationTraitsWorld
+from world_sim.population_traits import PopulationTraitsWorld
 
 
 def _world(days):
@@ -105,7 +105,7 @@ def test_checkpoint_provenance_roundtrips(tmp_path):
     info = save_checkpoint(tmp_path / "ckpt", w, _harness_state_for(w),
                            provenance={"commit": "ce44a60deadbeef", "run_id": "run-1"})
     meta = metadata_for(Path(info["path"]))
-    assert meta["format_version"] == 1
+    assert meta["format_version"] == 2
     assert meta["commit"] == "ce44a60deadbeef"
     assert meta["run_id"] == "run-1"
     assert provenance_of(meta) == {"commit": "ce44a60deadbeef", "run_id": "run-1"}
@@ -139,7 +139,7 @@ def test_checkpoint_old_format_sidecar_loads_unchanged(tmp_path):
     w = _world(5)
     info = save_checkpoint(tmp_path / "ckpt", w, _harness_state_for(w))
     sidecar = Path(info["sidecar"])
-    old = {"format_version": 1, "day": 5, "seed": 20261024,
+    old = {"format_version": 2, "day": 5, "seed": 20261024,
            "expansion_mode": "population_growth",
            "capital_town": CAPITAL_TOWN, "coal_event": "day-22",
            "world_mode": None, "write_seconds": 0.0,

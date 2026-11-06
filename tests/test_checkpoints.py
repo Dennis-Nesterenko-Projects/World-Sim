@@ -3,16 +3,16 @@ from pathlib import Path
 from tempfile import TemporaryDirectory
 import unittest
 
-from vespera.core.envelope import Component, EntityEnvelope
-from vespera.core.events import SimulationEvent, StateMutation
-from vespera.core.relationships import Directionality, Relationship
-from vespera.core.types import scalar_val
-from vespera.simulation import VesperaWorld
+from world_sim.core.envelope import Component, EntityEnvelope
+from world_sim.core.events import SimulationEvent, StateMutation
+from world_sim.core.relationships import Directionality, Relationship
+from world_sim.core.types import scalar_val
+from world_sim.simulation import WorldSimWorld
 
 
 class TestCheckpoints(unittest.TestCase):
-    def build_world(self, vault_path: str) -> VesperaWorld:
-        world = VesperaWorld(vault_path=vault_path, world_seed=314159)
+    def build_world(self, vault_path: str) -> WorldSimWorld:
+        world = WorldSimWorld(vault_path=vault_path, world_seed=314159)
         reservoir = EntityEnvelope(entity_id="reservoir", entity_type="facility", name="Reservoir")
         reservoir.attach_component(Component(
             component_type="hydrology",
@@ -65,7 +65,7 @@ class TestCheckpoints(unittest.TestCase):
             self.assertEqual(len(saved["event_queue"]["pending"]), 1)
             self.assertTrue(Path(vault_path, "Checkpoints", "before_second_loss.md").exists())
 
-            recovered = VesperaWorld(vault_path=vault_path, world_seed=314159)
+            recovered = WorldSimWorld(vault_path=vault_path, world_seed=314159)
             recovered.restore_checkpoint("before_second_loss")
             self.assertEqual(recovered.clock.current_time, original.clock.current_time)
             self.assertEqual(recovered.entity_manager.get_entity("reservoir").get_component("hydrology").get("water"), 90.0)
@@ -84,7 +84,7 @@ class TestCheckpoints(unittest.TestCase):
         with TemporaryDirectory() as vault_path:
             world = self.build_world(vault_path)
             world.create_checkpoint("seed_guard")
-            other = VesperaWorld(vault_path=vault_path, world_seed=1)
+            other = WorldSimWorld(vault_path=vault_path, world_seed=1)
             with self.assertRaisesRegex(ValueError, "world seed"):
                 other.restore_checkpoint("seed_guard")
 

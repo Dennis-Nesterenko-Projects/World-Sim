@@ -1,4 +1,4 @@
-"""Split-rule change tests for vespera/religion.py.
+"""Split-rule change tests for world_sim/religion.py.
 
 RULE CHANGE 2026-10-25, approved by Dennis as the most
 human-faithful option: on split, capacity is HALVED for
@@ -10,12 +10,12 @@ neither half may split again for SPLIT_COOLDOWN_DAYS
 the split day.  Merge, dissolution, growth, donation,
 wage, maintenance, and formation rules are unchanged.
 """
-from vespera.neutral_gen import (
+from world_sim.neutral_gen import (
     TOWN_IRON,
     COUNTY_IRON_NAME,
 )
 
-from vespera.religion import (
+from world_sim.religion import (
     Org, ReligionWorld, SPLIT_COOLDOWN_DAYS,
 )
 

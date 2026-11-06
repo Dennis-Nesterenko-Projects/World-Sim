@@ -8,7 +8,7 @@ coal seam thinning (300 -> 100), as in previous runs.  NO
 god-mode interventions are re-applied in this run: this is
 an organic run, and no fire, accident, rescue, or station
 opening is scripted for a specific entity.  Stations form
-by the documented thresholds in vespera/emergency.py, and
+by the documented thresholds in world_sim/emergency.py, and
 incidents emerge by the documented risk probabilities.
 
 Run:  python run_emergency.py
@@ -25,16 +25,16 @@ from __future__ import annotations
 import sys as _sys
 from pathlib import Path as _Path
 _sys.path.insert(0, str(_Path(__file__).resolve().parent.parent))
-from vespera.paths import EVIDENCE_ROOT, REPO_ROOT, RUNS_ROOT, VAULTS_ROOT
+from world_sim.paths import EVIDENCE_ROOT, REPO_ROOT, RUNS_ROOT, VAULTS_ROOT
 
-from vespera.neutral_gen import (
+from world_sim.neutral_gen import (
     TOWN_IRON,
 )
 
 from pathlib import Path
 
-from vespera.emergency import EmergencyWorld
-from vespera.services import TOWNS
+from world_sim.emergency import EmergencyWorld
+from world_sim.services import TOWNS
 
 VAULT = VAULTS_ROOT / "Emergency_Vault"
 DAYS = 75

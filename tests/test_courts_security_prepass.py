@@ -17,14 +17,14 @@ exactness that makes the pre-passes safe:
 - _decide_case still recounts open disputes live (safer variant):
   covered by the gate pilot's full decision sequence, not faked here.
 """
-from vespera.neutral_gen import (
+from world_sim.neutral_gen import (
     TOWN_IRON,
 )
 
 from types import SimpleNamespace
 
-from vespera.courts import Court, CourtsWorld, Dispute, jurisdiction_for_claim
-from vespera.security_forces import (
+from world_sim.courts import Court, CourtsWorld, Dispute, jurisdiction_for_claim
+from world_sim.security_forces import (
     Prison,
     SecurityCase,
     SecurityForcesWorld,

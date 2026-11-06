@@ -8,7 +8,7 @@ original scans returned. Worlds are built with __new__ (as in the
 item-7 snapshot tests) so the grouped paths are tested directly,
 plus one real-world step test for memo discard.
 """
-from vespera.neutral_gen import (
+from world_sim.neutral_gen import (
     TOWN_GRAIN,
     TOWN_IRON,
     TOWN_TIMBER,
@@ -16,7 +16,7 @@ from vespera.neutral_gen import (
 
 import pickle
 
-from vespera.vehicles import (
+from world_sim.vehicles import (
     Driver, Manufacturer, Operator, PrivatePool, Vehicle, VehiclesWorld,
 )
 

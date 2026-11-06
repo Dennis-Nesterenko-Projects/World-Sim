@@ -1,4 +1,4 @@
-"""Tests for the central bank layer (vespera/central_bank.py).
+"""Tests for the central bank layer (world_sim/central_bank.py).
 
 Pure-formula tests use exact identities (policy rule,
 lending linkage, fund balance, payout cap).  Full-world
@@ -10,19 +10,19 @@ labelled as such.  The institutions policy hook is reset
 to its 0.03 baseline after every test that moves it, so
 no test leaks a rate into another test.
 """
-from vespera.neutral_gen import (
+from world_sim.neutral_gen import (
     TOWN_GRAIN,
     TOWN_IRON,
 )
 
 import pytest
 
-from vespera.central_bank import (
+from world_sim.central_bank import (
     BankSnapshot, CBLedger, CentralBankWorld, DepositInsuranceFund,
     is_distressed, lending_rate, policy_rate,
 )
-from vespera.housing import Mortgage
-from vespera.institutions import (
+from world_sim.housing import Mortgage
+from world_sim.institutions import (
     Institution, interest_rate, policy_rate as inst_policy_rate,
     set_policy_rate,
 )

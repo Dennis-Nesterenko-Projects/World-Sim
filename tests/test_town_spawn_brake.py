@@ -8,13 +8,13 @@ pressure mode is preserved exactly.  A candidate that
 reaches building completion with no migrants available is
 held, not opened empty, and re-checked daily.
 """
-from vespera.neutral_gen import (
+from world_sim.neutral_gen import (
     COUNTY_IRON_ID,
     TOWN_IRON,
     COUNTY_IRON_NAME,
 )
 
-from vespera.expansion import (
+from world_sim.expansion import (
     BUILDING_DAYS,
     COUNTY_POP_MIN,
     INITIAL_MIGRANTS,
@@ -23,8 +23,8 @@ from vespera.expansion import (
     ExpansionWorld,
     Settlement,
 )
-from vespera.services import TOWNS
-from vespera.towns_capital import TownsCapitalWorld
+from world_sim.services import TOWNS
+from world_sim.towns_capital import TownsCapitalWorld
 
 
 def _growth_world() -> ExpansionWorld:
@@ -93,7 +93,7 @@ def test_pressure_mode_bypasses_brake():
 
 def test_county_threshold_unchanged():
     assert COUNTY_POP_MIN == 2_000.0
-    from vespera.towns_capital import COUNTY_POP_MIN as TC_COUNTY_POP_MIN
+    from world_sim.towns_capital import COUNTY_POP_MIN as TC_COUNTY_POP_MIN
     assert TC_COUNTY_POP_MIN == 2_000.0
     assert INITIAL_MIGRANTS == 400.0
     assert MIN_YOUNGEST_SETTLEMENT_POP == 1_000.0

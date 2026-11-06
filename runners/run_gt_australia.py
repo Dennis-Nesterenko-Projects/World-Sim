@@ -11,9 +11,9 @@ Entities/County_Audit.md, Entities/Shadow_Ledger.md.
 import sys as _sys
 from pathlib import Path as _Path
 _sys.path.insert(0, str(_Path(__file__).resolve().parent.parent))
-from vespera.paths import EVIDENCE_ROOT, REPO_ROOT, RUNS_ROOT, VAULTS_ROOT
+from world_sim.paths import EVIDENCE_ROOT, REPO_ROOT, RUNS_ROOT, VAULTS_ROOT
 
-from vespera.neutral_gen import (
+from world_sim.neutral_gen import (
     TOWN_GRAIN,
     TOWN_IRON,
     TOWN_TIMBER,
@@ -25,7 +25,7 @@ import os
 import sys
 
 
-from vespera.gt_australia import (  # noqa: E402
+from world_sim.gt_australia import (  # noqa: E402
     AU_CASH_RATE_PATH,
     AU_COHORT_MIX,
     AU_COMMONWEALTH_RATIOS,
@@ -36,7 +36,7 @@ from vespera.gt_australia import (  # noqa: E402
     UNFILLED_CALIB,
     GT_Australia_World,
 )
-from vespera.ground_truth_pilot import render_summary_sections  # noqa: E402
+from world_sim.ground_truth_pilot import render_summary_sections  # noqa: E402
 
 DAYS = 75
 SEED = 20261024
@@ -123,7 +123,7 @@ def education_table(world) -> str:
         row["alloc"] += school.allocations_total
     for town in (TOWN_IRON, TOWN_GRAIN, TOWN_TIMBER):
         row = by_town.get(town, {"capacity": 0.0, "enrolled": 0.0, "alloc": 0.0})
-        from vespera.gt_australia import TOWN_ROLES
+        from world_sim.gt_australia import TOWN_ROLES
         lines.append(f"| {town} | {TOWN_ROLES.get(town, '')} | "
                      f"{row['capacity']:.2f} | {row['enrolled']:.2f} | "
                      f"{row['alloc']:.2f} |")

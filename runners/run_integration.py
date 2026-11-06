@@ -29,15 +29,15 @@ from __future__ import annotations
 import sys as _sys
 from pathlib import Path as _Path
 _sys.path.insert(0, str(_Path(__file__).resolve().parent.parent))
-from vespera.paths import EVIDENCE_ROOT, REPO_ROOT, RUNS_ROOT, VAULTS_ROOT
+from world_sim.paths import EVIDENCE_ROOT, REPO_ROOT, RUNS_ROOT, VAULTS_ROOT
 
-from vespera.neutral_gen import (
+from world_sim.neutral_gen import (
     TOWN_IRON,
 )
 
 from pathlib import Path
 
-from vespera.integration import FIRE_CONDITION_CAP, LABOUR_ORDER, IntegrationWorld
+from world_sim.integration import FIRE_CONDITION_CAP, LABOUR_ORDER, IntegrationWorld
 
 VAULT = VAULTS_ROOT / "Integration_Vault"
 DAYS = 75

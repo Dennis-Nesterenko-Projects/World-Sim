@@ -1,11 +1,11 @@
-"""Tests for in-country expansion (vespera/expansion.py).
+"""Tests for in-country expansion (world_sim/expansion.py).
 
 No run numbers are asserted from the full 75-day run here
 except the ones the run itself produces in test_full_run;
 the unit tests below drive the layer directly so they do
 not depend on backbone trajectory.
 """
-from vespera.neutral_gen import (
+from world_sim.neutral_gen import (
     COUNTY_IRON_ID,
     STATE_ID,
     TOWN_GRAIN,
@@ -16,7 +16,7 @@ from vespera.neutral_gen import (
 
 import math
 
-from vespera.expansion import (
+from world_sim.expansion import (
     CHARTER_SCORE_MIN,
     COUNTY_POP_MIN,
     ENTERPRISE_SEED,
@@ -183,7 +183,7 @@ def test_no_second_country_infrastructure():
     settlement, county, or authority id outside the existing
     the first entry county/state ids, and the world exposes no foreign
     country object."""
-    from vespera.governments import COUNTY_TOWNS, STATE_ID
+    from world_sim.governments import COUNTY_TOWNS, STATE_ID
     w = _world()
     w.run(30)
     assert not hasattr(w, "foreign_country")

@@ -1,5 +1,5 @@
 """Tests for the traveller indexing + forward-archive fix
-(2026-10-25 ten-year pilot gate fix) in vespera/individualisation.py.
+(2026-10-25 ten-year pilot gate fix) in world_sim/individualisation.py.
 
 The fix must not change any simulation rule: FIFO departures, one
 slot per directed pair per day, 7-day queue cancellation, purpose
@@ -8,14 +8,14 @@ changes is storage: queued travellers live in a FIFO queue per
 directed pair, and delivered/cancelled travellers are archived into
 counts instead of staying in the active dict forever.
 """
-from vespera.neutral_gen import (
+from world_sim.neutral_gen import (
     TOWN_GRAIN,
     TOWN_IRON,
 )
 
 from collections import deque
 
-from vespera.individualisation import (
+from world_sim.individualisation import (
     DEPARTURES_PER_PAIR_PER_DAY,
     IndividualisationWorld,
     Traveller,

@@ -5,12 +5,12 @@ behaviour. Every value asserted here is a decided design or tribunal
 value. No REF numeric total is asserted anywhere: feedstock prices do
 not exist in code, so no total exists to assert.
 """
-from vespera.neutral_gen import (
+from world_sim.neutral_gen import (
     TOWN_GRAIN,
     TOWN_IRON,
 )
 
-from vespera.construction import (
+from world_sim.construction import (
     FUEL_LEGACY_PRICE,
     FUEL_LIQUID_V1_ID,
     FUEL_LIQUID_V1_PUBLIC_NAME,
@@ -19,7 +19,7 @@ from vespera.construction import (
     ConstructionWorld,
     FleetSegment,
 )
-from vespera.emergent_generation import Town
+from world_sim.emergent_generation import Town
 
 
 def make_world():

@@ -2,11 +2,11 @@
 
 Scope discipline: no existing test is modified; no backbone module
 is edited by this pilot; CALIB values here are the library-verified
-values in vespera/gt_australia.py (their provenance is in the vault,
+values in world_sim/gt_australia.py (their provenance is in the vault,
 not re-derived from memory here). Short runs only (15 days) for
 suite speed; the 75-day gate is run_gt_australia.py + the gate pilot.
 """
-from vespera.neutral_gen import (
+from world_sim.neutral_gen import (
     TOWN_GRAIN,
     TOWN_IRON,
     TOWN_TIMBER,
@@ -15,14 +15,14 @@ from vespera.neutral_gen import (
 import math
 import unittest
 
-from vespera.gt_australia import (
+from world_sim.gt_australia import (
     AU_PAYER_SHARES,
     AU_PROFILE,
     ROLE_TOWNS,
     TOWN_ROLES,
     GT_Australia_World,
 )
-from vespera.ground_truth_pilot import (
+from world_sim.ground_truth_pilot import (
     CountyActivity,
     CountyAudit,
     route_payer_bill,

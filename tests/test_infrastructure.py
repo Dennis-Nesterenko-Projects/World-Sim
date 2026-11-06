@@ -1,7 +1,7 @@
 """Tests for the infrastructure layer (rail / air / ports /
 intra-town transit / postal), on top of the environment backbone."""
 
-from vespera.infrastructure import (
+from world_sim.infrastructure import (
     Facility, InfrastructureWorld, SEED_CASH,
 )
 

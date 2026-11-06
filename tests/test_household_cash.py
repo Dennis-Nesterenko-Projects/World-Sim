@@ -8,7 +8,7 @@ fills are zero-diff (base totals identical with/without the
 wrapper); pools round-trip checkpoint by pickle. No threshold,
 rate, or tax changes: pay-OUT rates are asserted unchanged.
 """
-from vespera.neutral_gen import (
+from world_sim.neutral_gen import (
     TOWN_GRAIN,
     TOWN_IRON,
 )
@@ -23,8 +23,8 @@ import pytest
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
-from vespera.food_chain import FoodChainWorld
-from vespera.household_cash import (
+from world_sim.food_chain import FoodChainWorld
+from world_sim.household_cash import (
     HouseholdCashLedger,
     HouseholdCashPool,
     HouseholdCashWorld,
@@ -33,7 +33,7 @@ from vespera.household_cash import (
     write_daily_csv,
     write_snapshot_json,
 )
-from vespera.safety_net import (
+from world_sim.safety_net import (
     PENSION_RATE,
     UNEMPLOYMENT_RATE,
     WELFARE_RATE,

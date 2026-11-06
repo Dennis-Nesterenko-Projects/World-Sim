@@ -9,7 +9,7 @@ god-mode interventions are re-applied in this run: this is
 an organic run, and no pension payment, benefit claim,
 welfare grant, or claimant outcome is scripted for a
 specific entity.  Funds settle by the documented rules in
-vespera/safety_net.py, claimants follow the backbone
+world_sim/safety_net.py, claimants follow the backbone
 displaced population, and welfare follows unplaced
 children and expired claims.
 
@@ -28,15 +28,15 @@ from __future__ import annotations
 import sys as _sys
 from pathlib import Path as _Path
 _sys.path.insert(0, str(_Path(__file__).resolve().parent.parent))
-from vespera.paths import EVIDENCE_ROOT, REPO_ROOT, RUNS_ROOT, VAULTS_ROOT
+from world_sim.paths import EVIDENCE_ROOT, REPO_ROOT, RUNS_ROOT, VAULTS_ROOT
 
-from vespera.neutral_gen import (
+from world_sim.neutral_gen import (
     TOWN_IRON,
 )
 
 from pathlib import Path
 
-from vespera.safety_net import SafetyNetWorld
+from world_sim.safety_net import SafetyNetWorld
 
 VAULT = VAULTS_ROOT / "SafetyNet_Vault"
 DAYS = 75

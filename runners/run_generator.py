@@ -4,7 +4,7 @@ NEW script and NEW vault only. It does NOT overwrite Detailed_Vault/,
 vault/, Vespera_Vault/, SupplyChain_Vault/, Demand_Vault/,
 Security_Vault/, LLM_Vault/, or any run_*.py.
 
-Starting primitives ONLY (see vespera/emergent_generation.py):
+Starting primitives ONLY (see world_sim/emergent_generation.py):
 town populations, per-town resource cells, energy/water supply,
 human needs, transform primitives, and thresholds. No sector
 counts, no pre-named faction list, no pre-placed university.
@@ -25,9 +25,9 @@ from __future__ import annotations
 import sys as _sys
 from pathlib import Path as _Path
 _sys.path.insert(0, str(_Path(__file__).resolve().parent.parent))
-from vespera.paths import EVIDENCE_ROOT, REPO_ROOT, RUNS_ROOT, VAULTS_ROOT
+from world_sim.paths import EVIDENCE_ROOT, REPO_ROOT, RUNS_ROOT, VAULTS_ROOT
 
-from vespera.neutral_gen import (
+from world_sim.neutral_gen import (
     TOWN_GRAIN,
     TOWN_IRON,
     TOWN_TIMBER,
@@ -35,7 +35,7 @@ from vespera.neutral_gen import (
 
 from pathlib import Path
 
-from vespera.emergent_generation import EmergentWorld, Town
+from world_sim.emergent_generation import EmergentWorld, Town
 
 VAULT = VAULTS_ROOT / "Generator_Vault"
 DAYS = 30
@@ -107,7 +107,7 @@ def run() -> None:
         before_timeline = len(world.timeline)
         if day == 22:
             world.towns[TOWN_IRON].resources["coal"] = 100
-            from vespera.emergent_generation import LogEntry
+            from world_sim.emergent_generation import LogEntry
             world.timeline.append(LogEntry(
                 day, "resource_event", "the iron town coal seam thinning",
                 "primitive resource change: the iron town coal supply 300 -> 100/day. "

@@ -1,15 +1,15 @@
 """Tests for the demographic package (ranks 3, 4, 5)."""
-from vespera.neutral_gen import (
+from world_sim.neutral_gen import (
     TOWN_IRON,
 )
 
 import pickle
 
-import vespera.demographics as demo_mod
-from vespera.demographics import COHORTS, INITIAL_SHARES, TownCohorts
-from vespera.demographics_package import DemographicsPackageWorld
-from vespera.education import EducationWorld
-from vespera.families import FamiliesWorld, Member
+import world_sim.demographics as demo_mod
+from world_sim.demographics import COHORTS, INITIAL_SHARES, TownCohorts
+from world_sim.demographics_package import DemographicsPackageWorld
+from world_sim.education import EducationWorld
+from world_sim.families import FamiliesWorld, Member
 
 
 def _town(total=10000.0):
@@ -240,7 +240,7 @@ def test_approval_inherited_not_reset():
 
 
 def test_founder_drifts_after_succession():
-    from vespera.communication import DelayedSignal
+    from world_sim.communication import DelayedSignal
     w = FamiliesWorld(seed=20261024)
     for _ in range(10):
         w.step()

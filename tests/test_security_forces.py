@@ -1,4 +1,4 @@
-"""Tests for the security-forces layer (vespera/security_forces.py).
+"""Tests for the security-forces layer (world_sim/security_forces.py).
 
 Pure-formula and single-force tests avoid stepping the full
 backbone (which is expensive); full-world tests run only 10
@@ -7,7 +7,7 @@ here.  No case, deployment, or oversight outcome in tests is
 presented as an organic run formation: forced and organic
 counts are checked separately in the run vault.
 """
-from vespera.neutral_gen import (
+from world_sim.neutral_gen import (
     COUNTRY_NAME,
     TOWN_GRAIN,
     TOWN_IRON,
@@ -15,8 +15,8 @@ from vespera.neutral_gen import (
 
 import pytest
 
-from vespera.security import PATROL_FRACTION
-from vespera.security_forces import (
+from world_sim.security import PATROL_FRACTION
+from world_sim.security_forces import (
     Force, SecurityForcesWorld, md5_offset, travel_days_between,
 )
 
@@ -57,7 +57,7 @@ def test_trained_staff_more_effective_than_untrained():
     trained.shortage_factor_today = 1.0
     untrained = _force()
     untrained.trainees.append(__import__(
-        "vespera.security_forces", fromlist=["TraineeCohort"]).TraineeCohort(
+        "world_sim.security_forces", fromlist=["TraineeCohort"]).TraineeCohort(
         count=10, entered_day=0))
     untrained.shortage_factor_today = 1.0
     # Trained (quality 0.85 default, loyalty 0.90) beats trainees at 0.25.
@@ -80,7 +80,7 @@ def test_force_budget_identity_and_patrol_fraction():
 
 
 def test_base_overcapacity_and_no_base_constrain_effectiveness():
-    from vespera.security_forces import Base
+    from world_sim.security_forces import Base
     force = _force()
     force.trained = 40.0
     force.shortage_factor_today = 1.0
@@ -109,7 +109,7 @@ def test_training_pipeline_graduates_after_five_days():
     force = _form_via_world(world, TOWN_IRON)
     force.status = "operating"
     force.trainees.append(__import__(
-        "vespera.security_forces", fromlist=["TraineeCohort"]).TraineeCohort(
+        "world_sim.security_forces", fromlist=["TraineeCohort"]).TraineeCohort(
         count=4, entered_day=0))
     world.day = 5
     # Step only the graduation logic path via a building-free force:
@@ -147,7 +147,7 @@ def test_case_pipeline_progresses_to_court_or_prison():
     force = _form_via_world(world, TOWN_IRON)
     force.status = "operating"
     force.trained = 40.0
-    from vespera.security_forces import SecurityCase
+    from world_sim.security_forces import SecurityCase
     case = SecurityCase(case_id="case_0001", town=TOWN_IRON,
                         kind="petty_crime", source="patrol", filed_day=1,
                         stage_day=1)
@@ -169,7 +169,7 @@ def test_prison_population_capacity_and_release():
     world = SecurityForcesWorld(seed=20261024)
     force = _form_via_world(world, TOWN_IRON)
     force.status = "operating"
-    from vespera.security_forces import SecurityCase
+    from world_sim.security_forces import SecurityCase
     case = SecurityCase(case_id="case_0001", town=TOWN_IRON,
                         kind="petty_crime", source="patrol", filed_day=1,
                         stage="prison", stage_day=1, sentence_days=5,
@@ -201,7 +201,7 @@ def test_oversight_bribe_sanction_dismisses_case():
     force = _form_via_world(world, TOWN_IRON)
     force.status = "operating"
     force.trained = 20.0
-    from vespera.security_forces import SecurityCase, OversightCase
+    from world_sim.security_forces import SecurityCase, OversightCase
     case = SecurityCase(case_id="case_0001", town=TOWN_IRON,
                         kind="petty_crime", source="patrol", filed_day=1,
                         stage="prison", stage_day=1, sentence_days=10,

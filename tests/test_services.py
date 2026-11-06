@@ -5,13 +5,13 @@ no god-mode notes, no second country, no rollback.  Service
 names are generated from service + town + cause, never from a
 preset list of business names.  Services have no inventory.
 """
-from vespera.neutral_gen import (
+from world_sim.neutral_gen import (
     TOWN_GRAIN,
     TOWN_IRON,
     TOWN_TIMBER,
 )
 
-from vespera.services import (
+from world_sim.services import (
     SERVICE_NEEDS, ServiceBusiness, ServicesWorld, generated_service_name,
     service_price,
 )
@@ -58,9 +58,9 @@ def test_formation_only_on_unmet_demand():
     assert w._maybe_form(TOWN_IRON, "meals_out", 0.0) is None
     assert w._maybe_form(TOWN_IRON, "meals_out", 25.0) is None
     # Formation gate: a town needs >=5 operating enterprises
-    # before a service may apply (see vespera/services.py).
+    # before a service may apply (see world_sim/services.py).
     assert w._maybe_form(TOWN_IRON, "meals_out", 100.0) is None
-    from vespera.construction import COperation
+    from world_sim.construction import COperation
     for i in range(5):
         op = COperation(
             entity_id=f"op_test_{i}", name=f"Test Op {i}",

@@ -10,7 +10,7 @@ an organic run, and no police formation, military deployment,
 arrest, prison opening, or misconduct case is scripted for a
 specific entity.  Forces, cases, deployments, and oversight
 cases all form by the documented thresholds in
-vespera/security_forces.py.
+world_sim/security_forces.py.
 
 Run:  python run_security_forces.py
 Vault: SecurityForces_Vault/
@@ -25,16 +25,16 @@ from __future__ import annotations
 import sys as _sys
 from pathlib import Path as _Path
 _sys.path.insert(0, str(_Path(__file__).resolve().parent.parent))
-from vespera.paths import EVIDENCE_ROOT, REPO_ROOT, RUNS_ROOT, VAULTS_ROOT
+from world_sim.paths import EVIDENCE_ROOT, REPO_ROOT, RUNS_ROOT, VAULTS_ROOT
 
-from vespera.neutral_gen import (
+from world_sim.neutral_gen import (
     TOWN_IRON,
 )
 
 from pathlib import Path
 
-from vespera.security_forces import SecurityForcesWorld
-from vespera.services import TOWNS
+from world_sim.security_forces import SecurityForcesWorld
+from world_sim.services import TOWNS
 
 VAULT = VAULTS_ROOT / "SecurityForces_Vault"
 DAYS = 75
@@ -194,7 +194,7 @@ def run() -> None:
     # SecurityForces.md — the full layer report, including the
     # supply / training / resources backbone, reported separately.
     lines = ["# Security forces\n\n",
-             "This layer WRAPS vespera/security.py (it reuses its "
+             "This layer WRAPS world_sim/security.py (it reuses its "
              "patrol fraction and response-level framing) and adds "
              "the institution around a force.  Force cash, supply "
              "stocks, prison costs, and oversight fines are this "

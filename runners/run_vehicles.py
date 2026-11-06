@@ -8,7 +8,7 @@ coal seam thinning (300 -> 100), as in previous runs.  NO
 vehicle purchase, breakdown, sale, manufacture, or road
 opening is scripted for a specific entity: manufacturers,
 operators, vehicles, breakdowns, resales, and roads all
-follow the documented thresholds in vespera/vehicles.py.
+follow the documented thresholds in world_sim/vehicles.py.
 
 Run:  python run_vehicles.py
 Vault: Vehicles_Vault/
@@ -23,9 +23,9 @@ from __future__ import annotations
 import sys as _sys
 from pathlib import Path as _Path
 _sys.path.insert(0, str(_Path(__file__).resolve().parent.parent))
-from vespera.paths import EVIDENCE_ROOT, REPO_ROOT, RUNS_ROOT, VAULTS_ROOT
+from world_sim.paths import EVIDENCE_ROOT, REPO_ROOT, RUNS_ROOT, VAULTS_ROOT
 
-from vespera.neutral_gen import (
+from world_sim.neutral_gen import (
     TOWN_IRON,
     TOWN_TIMBER,
 )
@@ -33,7 +33,7 @@ from vespera.neutral_gen import (
 from pathlib import Path
 import math
 
-from vespera.vehicles import SPECS, VehiclesWorld
+from world_sim.vehicles import SPECS, VehiclesWorld
 
 VAULT = VAULTS_ROOT / "Vehicles_Vault"
 DAYS = 75
@@ -202,7 +202,7 @@ def run() -> None:
                  f"{world.out_of_service_days}\n")
     lines.append(f"- Resales: {world.resales} totalling "
                  f"${world.resale_total:,.2f}; scrapped: {world.scrapped}\n")
-    from vespera.vehicles import road_factor, travel_days as _td
+    from world_sim.vehicles import road_factor, travel_days as _td
     _road = world._road(TOWN_IRON, TOWN_TIMBER)
     lines.append(f"- Road travel-time effect (the iron town <-> the timber town, "
                  f"van, 180 km): base {math.ceil(180.0 / 60.0)} days at "

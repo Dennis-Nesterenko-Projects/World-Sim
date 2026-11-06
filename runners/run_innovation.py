@@ -12,7 +12,7 @@ specific entity.  Labs form from documented conditions
 (population and the education skill index), projects
 progress from researcher effectiveness, and patents are
 granted or rejected by a documented novelty rule in
-vespera/innovation.py.
+world_sim/innovation.py.
 
 Run:  python run_innovation.py
 Vault: Innovation_Vault/
@@ -31,15 +31,15 @@ from __future__ import annotations
 import sys as _sys
 from pathlib import Path as _Path
 _sys.path.insert(0, str(_Path(__file__).resolve().parent.parent))
-from vespera.paths import EVIDENCE_ROOT, REPO_ROOT, RUNS_ROOT, VAULTS_ROOT
+from world_sim.paths import EVIDENCE_ROOT, REPO_ROOT, RUNS_ROOT, VAULTS_ROOT
 
-from vespera.neutral_gen import (
+from world_sim.neutral_gen import (
     TOWN_IRON,
 )
 
 from pathlib import Path
 
-from vespera.innovation import BRANCHES, InnovationWorld
+from world_sim.innovation import BRANCHES, InnovationWorld
 
 VAULT = VAULTS_ROOT / "Innovation_Vault"
 DAYS = 75

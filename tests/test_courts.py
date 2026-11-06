@@ -1,13 +1,13 @@
 """Tests for courts, disputes, lawsuits, crime, and appeals."""
-from vespera.neutral_gen import (
+from world_sim.neutral_gen import (
     TOWN_IRON,
 )
 
-from vespera.courts import (
+from world_sim.courts import (
     Court, CourtsWorld, audit_detection_probability, detection_probability,
     jurisdiction_for_claim,
 )
-from vespera.trades import TradesWorld
+from world_sim.trades import TradesWorld
 
 
 def _world_with_court(seed=20261024):

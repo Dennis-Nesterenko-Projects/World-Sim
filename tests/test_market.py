@@ -1,4 +1,4 @@
-"""Tests for the D8 step 8 market build (vespera/market.py).
+"""Tests for the D8 step 8 market build (world_sim/market.py).
 
 A module-scoped 75-day MarketWorld fixture carries the in-run
 assertions (contracts, distributor formation, identities, policy
@@ -6,7 +6,7 @@ readers); unit tests cover the pure rules. No test touches the main
 tree, no test commits anything, and no threshold is tuned to force a
 firing: the niche scan is asserted exactly as the engine produced it.
 """
-from vespera.neutral_gen import (
+from world_sim.neutral_gen import (
     TOWN_GRAIN,
     TOWN_IRON,
 )
@@ -16,8 +16,8 @@ from collections import deque
 
 import pytest
 
-from vespera.bail_prison import BailPrisonWorld
-from vespera.market import (
+from world_sim.bail_prison import BailPrisonWorld
+from world_sim.market import (
     BASE_HANDLING,
     CONTRACT_TERM_DAYS,
     MarketWorld,

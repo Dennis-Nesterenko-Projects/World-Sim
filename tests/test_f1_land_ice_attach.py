@@ -12,8 +12,8 @@ no timing involved.
 
 from pathlib import Path
 
-from vespera.earth_chain import build_earth_chain
-from vespera.land_ice import LandIceWorld
+from world_sim.earth_chain import build_earth_chain
+from world_sim.land_ice import LandIceWorld
 
 
 def _invariant_gap(ocean) -> float:
@@ -46,7 +46,7 @@ def test_stepping_three_days_invariant_within_1e_12():
 
 def test_no_commented_out_attach_remains():
     """F1 insertion point holds live code, no commented-out attach."""
-    here = Path(__file__).parent.parent / "vespera"
+    here = Path(__file__).parent.parent / "world_sim"
     src = (here / "earth_chain.py").read_text()
     assert "land_ice = LandIceWorld(grid, planet)" in src
     assert "attach_land_ice(env, land_ice)" in src

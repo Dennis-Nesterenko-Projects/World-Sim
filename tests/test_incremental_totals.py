@@ -1,16 +1,16 @@
 """Incremental-totals refactor (2026-10-25): running totals and
 indexes must reconcile exactly with the full scans they replace.
 Refactor, not a rule change: counts exact, money to the cent."""
-from vespera.neutral_gen import (
+from world_sim.neutral_gen import (
     TOWN_GRAIN,
     TOWN_IRON,
 )
 
-from vespera.companies import Company
-from vespera.exchange import ExchangeWorld
-from vespera.insurance import InsuranceWorld as IW
-from vespera.insurance import LossEvent, Policy, Insurer
-from vespera.construction import ConstructionWorld
+from world_sim.companies import Company
+from world_sim.exchange import ExchangeWorld
+from world_sim.insurance import InsuranceWorld as IW
+from world_sim.insurance import LossEvent, Policy, Insurer
+from world_sim.construction import ConstructionWorld
 
 
 def _insurance_world():
@@ -130,7 +130,7 @@ def test_exchange_trading_round_matches_buyer_rotation():
 
 
 def test_construction_supply_cache_matches_full_scan():
-    from vespera.construction import Town
+    from world_sim.construction import Town
     cw = ConstructionWorld(
         towns=[Town(name=TOWN_IRON, population=12000),
                Town(name=TOWN_GRAIN, population=9000)],
@@ -141,7 +141,7 @@ def test_construction_supply_cache_matches_full_scan():
     assert cw.country_supply("food") == 0.0
     # Rebuild after a direct operation insertion (count change
     # forces a rebuild, as documented).
-    from vespera.construction import COperation
+    from world_sim.construction import COperation
     op = COperation(entity_id="ent_0001", name="Test Works", town=TOWN_IRON,
                     output="food", capacity=100.0, workforce=10.0, inputs={},
                     labourers=5.0, skilled=5.0, price=10.0, margin=1.0,
@@ -157,7 +157,7 @@ def test_construction_supply_cache_matches_full_scan():
 
 
 def test_find_obj_cache_returns_same_object():
-    from vespera.towns_capital import TownsCapitalWorld
+    from world_sim.towns_capital import TownsCapitalWorld
     w = TownsCapitalWorld(seed=20261024, expansion_mode="population_growth",
                           capital_town=TOWN_IRON)
     a = w._find_obj("ExpansionWorld")

@@ -3,7 +3,7 @@
 The manifest is frozen published data. Fixture towns are generated,
 never real Earth towns. No test here names a real place.
 """
-from vespera.neutral_gen import (
+from world_sim.neutral_gen import (
     TOWN_GRAIN,
     TOWN_IRON,
     TOWN_TIMBER,
@@ -13,9 +13,9 @@ import hashlib
 
 import pytest
 
-from vespera.demographics import INITIAL_SHARES, TownCohorts
-from vespera.earth_grid import EarthGrid, NCELLS, grid_distance_km
-from vespera.earth_world import (
+from world_sim.demographics import INITIAL_SHARES, TownCohorts
+from world_sim.earth_grid import EarthGrid, NCELLS, grid_distance_km
+from world_sim.earth_world import (
     CAPITAL,
     MANIFEST_HASH,
     MANIFEST_LABEL,
@@ -34,7 +34,7 @@ from vespera.earth_world import (
     town_names,
     verify_manifest,
 )
-from vespera.tier_profiles import d20_harness_definition
+from world_sim.tier_profiles import d20_harness_definition
 
 
 def test_manifest_frozen_fields():

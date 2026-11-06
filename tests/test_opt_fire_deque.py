@@ -10,7 +10,7 @@ is inconsistent. The 75-day BailPrisonWorld P0 gate (exact diff
 against the bail baseline) is checked by the build's gate script,
 not here; these tests pin the deque semantics directly.
 """
-from vespera.neutral_gen import (
+from world_sim.neutral_gen import (
     TOWN_GRAIN,
     TOWN_IRON,
     TOWN_TIMBER,
@@ -22,7 +22,7 @@ from types import SimpleNamespace
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
-from vespera.missing_gaps import FIRE_WINDOW, MissingGapsWorld, fire_price
+from world_sim.missing_gaps import FIRE_WINDOW, MissingGapsWorld, fire_price
 
 
 def _rec(day, damage):
@@ -140,7 +140,7 @@ def test_dead_remaining_computation_removed():
     that method (the variable was local and its result was never used)."""
     import inspect
 
-    from vespera.construction import ConstructionWorld
+    from world_sim.construction import ConstructionWorld
 
     src = inspect.getsource(ConstructionWorld.try_form_site)
     assert "remaining = self.country_supply" not in src

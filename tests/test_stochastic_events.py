@@ -2,16 +2,16 @@ import unittest
 from pathlib import Path
 from tempfile import TemporaryDirectory
 
-from vespera.core.envelope import Component, EntityEnvelope
-from vespera.core.events import StateMutation
-from vespera.core.types import scalar_val
-from vespera.engine.stochastic import StochasticEventTemplate
-from vespera.simulation import VesperaWorld
+from world_sim.core.envelope import Component, EntityEnvelope
+from world_sim.core.events import StateMutation
+from world_sim.core.types import scalar_val
+from world_sim.engine.stochastic import StochasticEventTemplate
+from world_sim.simulation import WorldSimWorld
 
 
 class TestStochasticEvents(unittest.TestCase):
     def build_world(self, seed=42):
-        world = VesperaWorld(world_seed=seed)
+        world = WorldSimWorld(world_seed=seed)
         reservoir = EntityEnvelope(entity_id="reservoir", entity_type="facility", name="Reservoir")
         reservoir.attach_component(Component(
             component_type="hydrology",
@@ -67,7 +67,7 @@ class TestStochasticEvents(unittest.TestCase):
 
     def test_obsidian_export_includes_stochastic_audit_trail(self):
         with TemporaryDirectory() as vault_path:
-            world = VesperaWorld(vault_path=vault_path, world_seed=42)
+            world = WorldSimWorld(vault_path=vault_path, world_seed=42)
             reservoir = EntityEnvelope(entity_id="reservoir", entity_type="facility", name="Reservoir")
             reservoir.attach_component(Component(
                 component_type="hydrology",

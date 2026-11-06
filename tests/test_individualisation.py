@@ -1,11 +1,11 @@
-"""Tests for vespera/individualisation.py — pop landlords, tenants, travellers."""
-from vespera.neutral_gen import (
+"""Tests for world_sim/individualisation.py — pop landlords, tenants, travellers."""
+from world_sim.neutral_gen import (
     TOWN_GRAIN,
     TOWN_IRON,
     TOWN_TIMBER,
 )
 
-from vespera.individualisation import (
+from world_sim.individualisation import (
     IndividualisationWorld, PopLandlord, Tenant, Traveller, md5_offset,
 )
 

@@ -7,15 +7,15 @@ run_supply_chain.py. It REUSES run_supply_chain.build_world() for
 the chain itself (same nodes, companies, workforce, links) so the
 two runs do not become incompatible implementations; only the
 conflict layer and the vault writing are new here. It does NOT call
-VesperaWorld.sync_to_obsidian().
+WorldSimWorld.sync_to_obsidian().
 
 Arc (all steps are rules, not scripted day-X outcomes):
   days 1-4 baseline; days 5-6 Spring Maker halted; day 7 the
   the assembly workforce emergent group forms by the threshold rule
-  (see vespera/population_groups.py) as in the previous run, makes
+  (see world_sim/population_groups.py) as in the previous run, makes
   demands generated from its tags the same day, and a stubborn
   manager (stubbornness 0.95) refuses by the documented decision
-  rule in vespera/conflict.py; refusal deepens the slowdown, the
+  rule in world_sim/conflict.py; refusal deepens the slowdown, the
   group strikes on day 9 (output near zero on day 10), and the
   manager attempts replacement on day 10 from a finite labour
   pool; the displaced workers persist with resentment that decays
@@ -34,9 +34,9 @@ from __future__ import annotations
 import sys as _sys
 from pathlib import Path as _Path
 _sys.path.insert(0, str(_Path(__file__).resolve().parent.parent))
-from vespera.paths import EVIDENCE_ROOT, REPO_ROOT, RUNS_ROOT, VAULTS_ROOT
+from world_sim.paths import EVIDENCE_ROOT, REPO_ROOT, RUNS_ROOT, VAULTS_ROOT
 
-from vespera.neutral_gen import (
+from world_sim.neutral_gen import (
     REGION_NAME,
     TOWN_IRON,
 )
@@ -44,15 +44,15 @@ from vespera.neutral_gen import (
 from pathlib import Path
 
 from runners.run_supply_chain import build_world
-from vespera.conflict import (
+from world_sim.conflict import (
     Authority, ConflictState, LabourPool, attempt_replacement,
     generate_demands, make_displaced_group, political_spillover,
     solidarity_bump, town_spillover, training_factor,
 )
-from vespera.population_groups import (
+from world_sim.population_groups import (
     DISPLACEMENT_RESENTMENT, EmergentGroupEngine, PopulationGroup,
 )
-from vespera.supply_chain import SupplyChainWorld, WorkforceGroup
+from world_sim.supply_chain import SupplyChainWorld, WorkforceGroup
 
 VAULT = VAULTS_ROOT / "Demand_Vault"
 DAYS = 20
@@ -486,7 +486,7 @@ def run() -> None:
     lines = ["# Demands & conflict run summary (20 days)", "",
              f"Product: {REGION_NAME} Field Lantern. Spring Maker halted days 5-6. "
              "Assembly quota 55 lanterns/day; shortfall raises the assembly workforce' grievance.",
-             "", "## Decision rule (vespera/conflict.py, documented in code)",
+             "", "## Decision rule (world_sim/conflict.py, documented in code)",
              "",
              f"- Authority: Assembly Plant Management, stubbornness {MANAGER_STUBBORNNESS:.2f}, "
              "cash taken from the assembly company each decision day.",

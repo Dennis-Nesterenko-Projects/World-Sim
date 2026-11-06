@@ -1,16 +1,16 @@
 import unittest
-from vespera.simulation import VesperaWorld
-from vespera.core.envelope import EntityEnvelope, Component
-from vespera.core.types import scalar_val
-from vespera.core.relationships import Relationship, Directionality
-from vespera.core.events import SimulationEvent, StateMutation
-from vespera.engine.dirty_queue import DirtyItem
-from vespera.agents.contracts import RequestContract, ResponseContract
+from world_sim.simulation import WorldSimWorld
+from world_sim.core.envelope import EntityEnvelope, Component
+from world_sim.core.types import scalar_val
+from world_sim.core.relationships import Relationship, Directionality
+from world_sim.core.events import SimulationEvent, StateMutation
+from world_sim.engine.dirty_queue import DirtyItem
+from world_sim.agents.contracts import RequestContract, ResponseContract
 
 
 class TestEndToEndCascade(unittest.TestCase):
     def test_canonical_drought_cascade(self):
-        world = VesperaWorld()
+        world = WorldSimWorld()
 
         # 1. Initialize entities
         # Reservoir

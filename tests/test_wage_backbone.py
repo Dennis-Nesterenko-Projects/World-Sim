@@ -19,7 +19,7 @@ wage_service plus the wrapper's retirement):
 * read-site guard: every converted module calls the published
   reader, and the three literal $2.0 reads are gone.
 """
-from vespera.neutral_gen import (
+from world_sim.neutral_gen import (
     TOWN_GRAIN,
     TOWN_IRON,
     TOWN_TIMBER,
@@ -29,7 +29,7 @@ from types import SimpleNamespace
 
 import pytest
 
-from vespera.wage_service import (
+from world_sim.wage_service import (
     BASE_BAND_WAGE,
     blended_wage,
     published_band_wage,
@@ -83,7 +83,7 @@ def test_headcount_uses_actual_workforce_not_wage_bill_over_two():
     # ($250 vs $150) must withhold IDENTICALLY: the old code gave
     # 125 vs 75 phantom/actual workers and different withholding.
     # profit_day 0 isolates personal withholding (corporate due 0).
-    from vespera.companies import CompaniesWorld, Company
+    from world_sim.companies import CompaniesWorld, Company
 
     def _withheld(wage_bill):
         w = CompaniesWorld(seed=20261024)
@@ -104,7 +104,7 @@ def test_headcount_uses_actual_workforce_not_wage_bill_over_two():
 
 
 def test_lag_operative_equals_yesterday_published():
-    from vespera.bail_prison import BailPrisonWorld
+    from world_sim.bail_prison import BailPrisonWorld
 
     world = BailPrisonWorld(seed=20261024)
     econ = world._find_obj("EconomyWorld")
@@ -125,7 +125,7 @@ def test_read_site_guard_every_converted_module_calls_reader():
     # Design §7.5 allows a grep guard for the §1b–§1e read sites.
     from pathlib import Path
 
-    root = Path(__file__).resolve().parent.parent / "vespera"
+    root = Path(__file__).resolve().parent.parent / "world_sim"
     converted = ["companies.py", "construction.py", "services.py",
                  "insurance.py", "property.py", "transport.py",
                  "media.py", "expansion.py", "migration_settlement.py",

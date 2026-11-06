@@ -31,9 +31,9 @@ from __future__ import annotations
 import sys as _sys
 from pathlib import Path as _Path
 _sys.path.insert(0, str(_Path(__file__).resolve().parent.parent))
-from vespera.paths import EVIDENCE_ROOT, REPO_ROOT, RUNS_ROOT, VAULTS_ROOT
+from world_sim.paths import EVIDENCE_ROOT, REPO_ROOT, RUNS_ROOT, VAULTS_ROOT
 
-from vespera.neutral_gen import (
+from world_sim.neutral_gen import (
     TOWN_GRAIN,
     TOWN_IRON,
     TOWN_TIMBER,
@@ -41,9 +41,9 @@ from vespera.neutral_gen import (
 
 from pathlib import Path
 
-from vespera.expansion import ExpansionWorld
-from vespera.services import TOWNS, TOWN_POPULATION
-from vespera.unified_world import UnifiedEvent
+from world_sim.expansion import ExpansionWorld
+from world_sim.services import TOWNS, TOWN_POPULATION
+from world_sim.unified_world import UnifiedEvent
 
 VAULT = VAULTS_ROOT / "Expansion_Vault"
 DAYS = 75
@@ -150,7 +150,7 @@ def run() -> None:
              "government, and links are expansion-layer ledgers with exact "
              "balances, NOT shared-registry Companies (the registry's "
              "town-keyed lookups assume the three backbone towns — see "
-             "vespera/expansion.py).  Settlement housing is built at the "
+             "world_sim/expansion.py).  Settlement housing is built at the "
              "backbone unit cost ($18.20/unit), funded by arriving "
              "households' contributions (one unit cost per 4 migrants).\n\n",
              "## Settlements\n\n"]

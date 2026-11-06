@@ -1,14 +1,14 @@
 """Tests for emergent generation: no predetermined placement, closure,
 faction generation, shutdown displacement, graduate/research closure.
 """
-from vespera.neutral_gen import (
+from world_sim.neutral_gen import (
     TOWN_GRAIN,
     TOWN_IRON,
     TOWN_TIMBER,
 )
 import unittest
 
-from vespera.emergent_generation import EmergentWorld, Town
+from world_sim.emergent_generation import EmergentWorld, Town
 
 
 def small_world(seed=1, import_enabled=False):
@@ -76,7 +76,7 @@ class TestEmergentGeneration(unittest.TestCase):
             self.assertIn(fac.sector, fac.name)
             self.assertIn(fac.town, fac.name)
         # Two different constituencies yield different names (unit-level).
-        from vespera.emergent_generation import _slug  # noqa: F401  (name helper sanity)
+        from world_sim.emergent_generation import _slug  # noqa: F401  (name helper sanity)
         w2 = small_world(seed=11)
         # Force two faction checks by seeding workforce via enterprises:
         # use the name rule directly through check_factions on a

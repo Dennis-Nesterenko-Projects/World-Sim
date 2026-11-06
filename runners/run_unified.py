@@ -5,7 +5,7 @@ Detailed_Vault/, SupplyChain_Vault/, Demand_Vault/,
 Security_Vault/, LLM_Vault/, Generator_Vault/,
 Construction_Vault/, or any existing run_*.py.
 
-What is unified here (see vespera/unified_world.py for the full
+What is unified here (see world_sim/unified_world.py for the full
 design note):
   * One geography: the continent > the region > the first entry >
     the iron county/the grain county counties > the iron town/the grain town/the timber town
@@ -60,9 +60,9 @@ from __future__ import annotations
 import sys as _sys
 from pathlib import Path as _Path
 _sys.path.insert(0, str(_Path(__file__).resolve().parent.parent))
-from vespera.paths import EVIDENCE_ROOT, REPO_ROOT, RUNS_ROOT, VAULTS_ROOT
+from world_sim.paths import EVIDENCE_ROOT, REPO_ROOT, RUNS_ROOT, VAULTS_ROOT
 
-from vespera.neutral_gen import (
+from world_sim.neutral_gen import (
     CONTINENT_NAME,
     COUNTRY_NAME,
     COUNTY_GRAIN_NAME,
@@ -75,8 +75,8 @@ from vespera.neutral_gen import (
 
 from pathlib import Path
 
-from vespera.emergent_generation import LogEntry
-from vespera.unified_world import (
+from world_sim.emergent_generation import LogEntry
+from world_sim.unified_world import (
     CHARACTERS, GEOGRAPHY, MAYOR_OF_TOWN, NAMED_PLACES, TOWNS,
     PRIMARY_FACTIONS, UnifiedWorld,
 )
@@ -152,7 +152,7 @@ def run() -> None:
         cw_before = len(world.cw.timeline)
         ev_before = len(world.events)
         if day == 22:
-            from vespera.unified_world import UnifiedEvent
+            from world_sim.unified_world import UnifiedEvent
             world.cw.towns[TOWN_IRON].resources["coal"] = 100
             world.events.append(UnifiedEvent(
                 day, "resource_event", "the iron town coal seam thinning",
@@ -296,7 +296,7 @@ def run() -> None:
                     f"{_sub(f'town_{TOWN_GRAIN.lower()}')} ({TOWN_GRAIN}), "
                     f"{_sub(f'town_{TOWN_TIMBER.lower()}')} ({TOWN_TIMBER})")
     summary = [f"# Unified world run summary ({DAYS} days)", "",
-               "## Design choices (also in vespera/unified_world.py)",
+               "## Design choices (also in world_sim/unified_world.py)",
                "- Single identity: geography, characters and factions are the detailed world's, "
                f"with one entity per name. Construction town names map to the iron town / "
                f"town_{TOWN_GRAIN.lower()} / town_{TOWN_TIMBER.lower()}; counties: the iron county contains the iron town + "
@@ -354,7 +354,7 @@ def run() -> None:
                 f"council / Mayor a named mayor, the timber town council / Mayor a named mayor; "
                 f"construction authorities keep the construction world's economic/safety weights "
                 f"(the iron town 0.75/0.50, the grain town 0.65/0.60, the timber town 0.55/0.70), with the first entry "
-                f"faction support/opposition added on top (see vespera/unified_world.py).",
+                f"faction support/opposition added on top (see world_sim/unified_world.py).",
                 "",
                 "## Unified end state",
                 f"- Construction operations: {len(world.cw.operations)} across {len(by_output)} outputs: {by_output}",
@@ -432,7 +432,7 @@ def run() -> None:
                 "- Research productivity effect is Engineering -> tools only, as before."]
     (VAULT / "Reports" / "Run_Summary.md").write_text("\n".join(summary) + "\n")
     (VAULT / "World Index.md").write_text(
-        f"# Unified Vespera world\n\nOne world: {COUNTRY_NAME} geography, factions and characters; "
+        f"# Unified World-Sim world\n\nOne world: {COUNTRY_NAME} geography, factions and characters; "
         "lantern supply chain; construction, permits and grid; emergent groups, demands, "
         "seam decisions and security forces, on one timeline.\n\n"
         "See Reports/Timeline.md, Reports/Validation.md, and Reports/Run_Summary.md.\n")

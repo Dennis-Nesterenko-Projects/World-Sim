@@ -1,5 +1,5 @@
-"""Tests for the media layer (vespera/media.py)."""
-from vespera.neutral_gen import (
+"""Tests for the media layer (world_sim/media.py)."""
+from world_sim.neutral_gen import (
     TOWN_GRAIN,
     TOWN_IRON,
     TOWN_TIMBER,
@@ -7,10 +7,10 @@ from vespera.neutral_gen import (
 
 import pytest
 
-from vespera.media import (
+from world_sim.media import (
     MediaCompany, MediaWorld, MEDIUM_SPECS, clamp,
 )
-from vespera.services import TOWNS
+from world_sim.services import TOWNS
 
 
 def _world_with_outlet(medium="print", town=TOWN_IRON):
@@ -18,7 +18,7 @@ def _world_with_outlet(medium="print", town=TOWN_IRON):
     running the full backbone (keeps unit tests fast and focused)."""
     w = MediaWorld(seed=20261024)
     # Bypass formation: build the company directly in the registry.
-    from vespera.companies import Company
+    from world_sim.companies import Company
     comp = Company(
         entity_id=w.registry._next_id("company"),
         name=f"{town} {medium.capitalize()} News",

@@ -1,9 +1,9 @@
 """Tests for all three budget kinds."""
-from vespera.neutral_gen import (
+from world_sim.neutral_gen import (
     TOWN_IRON,
 )
 
-from vespera.budgets import BudgetLayer, income_factor
+from world_sim.budgets import BudgetLayer, income_factor
 
 
 def test_income_factor_bounds():
@@ -14,10 +14,10 @@ def test_income_factor_bounds():
 
 
 def test_income_factor_constrains_service_demand():
-    from vespera.families import FamiliesWorld
+    from world_sim.families import FamiliesWorld
     w = FamiliesWorld(seed=20261024)
     # With factor 1.0, demand is the original; with 0.75 it falls.
-    from vespera.services import SERVICE_NEEDS
+    from world_sim.services import SERVICE_NEEDS
     need = SERVICE_NEEDS["meals_out"]
     w.svc.income_factor_by_town = {TOWN_IRON: 1.0}
     d_full = w.svc._demand(TOWN_IRON, need)
@@ -28,7 +28,7 @@ def test_income_factor_constrains_service_demand():
 
 
 def test_government_budgets_reconcile():
-    from vespera.families import FamiliesWorld
+    from world_sim.families import FamiliesWorld
     w = FamiliesWorld(seed=20261024)
     for _ in range(10):
         w.step()
@@ -41,7 +41,7 @@ def test_government_budgets_reconcile():
 
 
 def test_company_budget_variance():
-    from vespera.families import FamiliesWorld
+    from world_sim.families import FamiliesWorld
     w = FamiliesWorld(seed=20261024)
     for _ in range(10):
         w.step()
@@ -54,7 +54,7 @@ def test_company_budget_variance():
 
 
 def test_household_budget_savings_deposit():
-    from vespera.families import FamiliesWorld
+    from world_sim.families import FamiliesWorld
     w = FamiliesWorld(seed=20261024)
     for _ in range(10):
         w.step()

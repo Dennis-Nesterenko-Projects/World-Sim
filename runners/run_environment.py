@@ -10,7 +10,7 @@ god-mode interventions are re-applied in this run: this is
 an organic run, and no season change, drought, flood,
 pollution event, or ecological outcome is scripted for a
 specific entity.  Weather and seasons follow the documented
-cycle and thresholds in vespera/environment.py.
+cycle and thresholds in world_sim/environment.py.
 
 Run:  python run_environment.py
 Vault: Environment_Vault/
@@ -27,15 +27,15 @@ from __future__ import annotations
 import sys as _sys
 from pathlib import Path as _Path
 _sys.path.insert(0, str(_Path(__file__).resolve().parent.parent))
-from vespera.paths import EVIDENCE_ROOT, REPO_ROOT, RUNS_ROOT, VAULTS_ROOT
+from world_sim.paths import EVIDENCE_ROOT, REPO_ROOT, RUNS_ROOT, VAULTS_ROOT
 
-from vespera.neutral_gen import (
+from world_sim.neutral_gen import (
     TOWN_IRON,
 )
 
 from pathlib import Path
 
-from vespera.environment import EnvironmentWorld, ECO_SPECS
+from world_sim.environment import EnvironmentWorld, ECO_SPECS
 
 VAULT = VAULTS_ROOT / "Environment_Vault"
 DAYS = 75

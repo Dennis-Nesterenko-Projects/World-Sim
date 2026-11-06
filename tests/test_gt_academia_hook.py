@@ -7,16 +7,16 @@ is unchanged. A bare wrapper setattr to academia_stage = 4 is
 UNSAFE and forbidden: it leaves students, faculty, town, and
 university id at defaults, yielding 5.0 graduates from nothing.
 """
-from vespera.neutral_gen import (
+from world_sim.neutral_gen import (
     TOWN_GRAIN,
     TOWN_IRON,
     TOWN_TIMBER,
 )
 import unittest
 
-from vespera.bail_prison import BailPrisonWorld
-from vespera.construction import ACADEMIA_SITE, ConstructionWorld
-from vespera.emergent_generation import Town
+from world_sim.bail_prison import BailPrisonWorld
+from world_sim.construction import ACADEMIA_SITE, ConstructionWorld
+from world_sim.emergent_generation import Town
 
 
 def make_world(stage=0):

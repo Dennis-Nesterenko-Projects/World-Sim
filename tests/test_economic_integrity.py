@@ -13,17 +13,17 @@ position is treasury - interest_due, not treasury - total_owed.
 No LLM call, no voting, no second country, no god-mode, no
 rollback, no hardcoded ethnic identities.
 """
-from vespera.neutral_gen import (
+from world_sim.neutral_gen import (
     TOWN_IRON,
 )
 
 import pytest
 
-from vespera.companies import Company
-from vespera.economy import Debt, EconomyWorld
-from vespera.exchange import ExchangeWorld
-from vespera.governments import STATE_ID, GovernmentsWorld
-from vespera.media import MediaCompany, MediaWorld
+from world_sim.companies import Company
+from world_sim.economy import Debt, EconomyWorld
+from world_sim.exchange import ExchangeWorld
+from world_sim.governments import STATE_ID, GovernmentsWorld
+from world_sim.media import MediaCompany, MediaWorld
 
 
 def _media_outlet(medium="print", town=TOWN_IRON, stance="faction_green"):

@@ -1,11 +1,11 @@
-"""Tests for the social safety net layer (vespera/safety_net.py)."""
-from vespera.neutral_gen import (
+"""Tests for the social safety net layer (world_sim/safety_net.py)."""
+from world_sim.neutral_gen import (
     TOWN_IRON,
     COUNTY_GRAIN_NAME,
     COUNTY_IRON_NAME,
 )
 
-from vespera.safety_net import (
+from world_sim.safety_net import (
     Fund, SafetyNetWorld, UNEMPLOYMENT_DURATION,
 )
 

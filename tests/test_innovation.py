@@ -1,11 +1,11 @@
-"""Tests for vespera/innovation.py — R&D labs, projects, patents."""
-from vespera.neutral_gen import (
+"""Tests for world_sim/innovation.py — R&D labs, projects, patents."""
+from world_sim.neutral_gen import (
     TOWN_GRAIN,
     TOWN_IRON,
     TOWN_TIMBER,
 )
 
-from vespera.innovation import (
+from world_sim.innovation import (
     BRANCHES, Lab, Patent, Project, InnovationWorld, md5_offset,
 )
 

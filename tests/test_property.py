@@ -1,18 +1,18 @@
-"""Tests for vespera/property.py: management firms, brokers,
+"""Tests for world_sim/property.py: management firms, brokers,
 individual landlords.  No run numbers are asserted here
 except through the live world objects these tests build;
 a full-run proof lives in evidence/vaults/Property_Vault (run_property.py).
 """
-from vespera.neutral_gen import (
+from world_sim.neutral_gen import (
     TOWN_GRAIN,
     TOWN_IRON,
     TOWN_TIMBER,
 )
 
-from vespera.companies import Company, PERSONAL_INCOME_BY_TIER, personal_daily_tax_per_worker
-from vespera.housing import HousingUnit, price_from_rent
-from vespera.institutions import Institution
-from vespera.property import (
+from world_sim.companies import Company, PERSONAL_INCOME_BY_TIER, personal_daily_tax_per_worker
+from world_sim.housing import HousingUnit, price_from_rent
+from world_sim.institutions import Institution
+from world_sim.property import (
     BROKER_COMMISSION_RATE, MGMT_FEE_RATE, PropertyWorld, PropFirm,
 )
 

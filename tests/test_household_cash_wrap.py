@@ -21,7 +21,7 @@ from runners.run_household_cash import (
     build_wrapped_world,
     require_wrapped_resume,
 )
-from vespera.household_cash import HouseholdCashWorld
+from world_sim.household_cash import HouseholdCashWorld
 
 
 class _StubBase:
@@ -50,7 +50,7 @@ def test_harness_state_records_wrapper_type():
     assert state["wrapper"] == "HouseholdCashWorld"
     assert state["runner"] == "run_household_cash.py"
     assert state["seed"] == 20261024
-    assert state["format_version"] == 1
+    assert state["format_version"] == 2
 
 
 def test_resume_guard_rejects_missing_wrapper_record():

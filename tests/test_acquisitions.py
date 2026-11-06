@@ -3,7 +3,7 @@ acceptance/refusal, control transfer, cooldown, diminishing returns,
 cash reconciliation, and backbone non-breakage.  No existing test
 file is modified by this file."""
 
-from vespera.acquisitions import (
+from world_sim.acquisitions import (
     AcquisitionsWorld,
     acceptance,
     book_value,

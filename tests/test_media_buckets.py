@@ -13,7 +13,7 @@ exactly. In particular:
 - a world unpickled from a pre-bucket checkpoint rebuilds buckets
   from news_queued and keeps stepping exactly.
 """
-from vespera.neutral_gen import (
+from world_sim.neutral_gen import (
     TOWN_GRAIN,
     TOWN_IRON,
     TOWN_TIMBER,
@@ -21,15 +21,15 @@ from vespera.neutral_gen import (
 
 import pickle
 
-from vespera.media import (
+from world_sim.media import (
     MediaCompany, MediaWorld, NewsSignal,
     GRIEVANCE_SPREAD_CAP, GRIEVANCE_SPREAD_FACTOR,
 )
-from vespera.services import TOWNS
+from world_sim.services import TOWNS
 
 
 def _world_with_outlet(medium="print", town=TOWN_IRON):
-    from vespera.companies import Company
+    from world_sim.companies import Company
     w = MediaWorld(seed=20261024)
     comp = Company(
         entity_id=w.registry._next_id("company"),

@@ -10,8 +10,8 @@ identity is checked on records, not on outcomes.
 
 import pytest
 
-from vespera.governments import GovernmentsWorld
-from vespera.voting import (
+from world_sim.governments import GovernmentsWorld
+from world_sim.voting import (
     REGIME_HOLDING_DEFAULT,
     REGIME_KINDS,
     AgeCohortFranchise,

@@ -9,7 +9,7 @@ No numbers are invented here: run numbers come from the worlds
 actually stepped below, and synthetic operations use the real
 construction dataclasses with the real food step.
 """
-from vespera.neutral_gen import (
+from world_sim.neutral_gen import (
     TOWN_GRAIN,
     TOWN_IRON,
 )
@@ -21,8 +21,8 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
-from vespera.construction import COperation
-from vespera.food_chain import FoodChainWorld, TownFood
+from world_sim.construction import COperation
+from world_sim.food_chain import FoodChainWorld, TownFood
 
 
 def _op(eid, town, output, kind, capacity, workforce, margin, sector="Food"):
@@ -120,14 +120,14 @@ def test_grievance_reads_delivered_supply_and_formula_frozen():
     # Formula guard: the exact frozen coefficients must be present
     # in construction.town_grievance source.
     src = Path(__file__).resolve().parent.parent.joinpath(
-        "vespera", "construction.py").read_text()
+        "world_sim", "construction.py").read_text()
     for frag in ("food_share * 0.5", "disp_share * 0.3", "+ 0.1",
                  "app_griev * 0.2", "short_share * 0.3"):
         assert frag in src
     # Reader switch: with the food layer, day-1 delivered supply
     # (seed stock covers need) drops grievance below the
     # capacity-flow value of the layer-off control.
-    from vespera.transport_leg import TransportLegWorld
+    from world_sim.transport_leg import TransportLegWorld
     w = FoodChainWorld(seed=20261024)
     w.step()
     c = TransportLegWorld(seed=20261024)
@@ -161,7 +161,7 @@ def test_fertility_food_factor_unpins_from_floor():
     # -- pre-existing measure-before-step behaviour, same as the
     # cohesion fallback); the unpinning shows from day 2, once the
     # derived view carries the seed stock.
-    from vespera.fertility import FertilityWorld
+    from world_sim.fertility import FertilityWorld
     w = FertilityWorld(seed=20261024, base=FoodChainWorld(seed=20261024))
     for _ in range(10):
         w.step()
@@ -177,7 +177,7 @@ def test_health_multiplier_wiring_published():
     # health reads exactly that attribute (grep guard on the read
     # site); standalone chains publish nothing and read 1.0.
     src = Path(__file__).resolve().parent.parent.joinpath(
-        "vespera", "health.py").read_text()
+        "world_sim", "health.py").read_text()
     assert "food_hunger_share_prev" in src
     assert "0.20 * hunger_share" in src
     w = FoodChainWorld(seed=20261024)
@@ -191,7 +191,7 @@ def test_health_multiplier_wiring_published():
 
 def test_determinism_across_hashseeds():
     probe = (
-        "from vespera.food_chain import FoodChainWorld\n"
+        "from world_sim.food_chain import FoodChainWorld\n"
         "import json\n"
         "w = FoodChainWorld(seed=20261024)\n"
         "w.run(10)\n"
@@ -212,7 +212,7 @@ def test_determinism_across_hashseeds():
 
 
 def test_checkpoint_resume_exact():
-    from vespera.checkpoint import (
+    from world_sim.checkpoint import (
         load_checkpoint,
         resolve_resume_path,
         save_checkpoint,

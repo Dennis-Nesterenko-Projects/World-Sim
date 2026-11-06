@@ -4,7 +4,7 @@ The index and incremental totals must return exactly the values a
 full scan returns, on every day of a run, including after patent
 grant/expiry and project completion. No existing test is modified.
 """
-from vespera.neutral_gen import (
+from world_sim.neutral_gen import (
     TOWN_GRAIN,
     TOWN_IRON,
 )
@@ -17,7 +17,7 @@ import sys
 
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), ".."))
 
-from vespera.innovation import (BRANCHES, InnovationWorld, Lab, Patent,
+from world_sim.innovation import (BRANCHES, InnovationWorld, Lab, Patent,
                                 Project)
 
 ROOT = os.path.join(os.path.dirname(__file__), "..")
@@ -185,7 +185,7 @@ def test_deleted_indexes_and_pickle_round_trip_rebuild():
 
 _PILOT = (
     "import json, sys; sys.path.insert(0, sys.argv[1]); "
-    "from vespera.innovation import InnovationWorld; "
+    "from world_sim.innovation import InnovationWorld; "
     "w = InnovationWorld(seed=20261024); w.run(15); "
     "t = w.totals(); "
     "print(json.dumps({k: t[k] for k in sorted(t) if k.startswith("

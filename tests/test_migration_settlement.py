@@ -1,11 +1,11 @@
 """Tests for audit ranks 1-2: migration replenishment +
 settlement lifecycle (expansion.py) and settlement backbone
-(vespera/migration_settlement.py).
+(world_sim/migration_settlement.py).
 
 Rule-change tests: these assert the NEW rules, not the old
 baselines.  Existing tests are not modified here.
 """
-from vespera.neutral_gen import (
+from world_sim.neutral_gen import (
     COUNTRY_NAME,
     COUNTY_IRON_ID,
     STATE_NAME,
@@ -15,7 +15,7 @@ from vespera.neutral_gen import (
 
 import pytest
 
-from vespera.expansion import (
+from world_sim.expansion import (
     COUNTY_POP_MIN,
     INITIAL_MIGRANTS,
     MIN_YOUNGEST_SETTLEMENT_POP,
@@ -24,8 +24,8 @@ from vespera.expansion import (
     VACANT_TO_RENTAL_RATE,
     ExpansionWorld,
 )
-from vespera.migration_settlement import MigrationSettlementWorld
-from vespera.services import TOWNS
+from world_sim.migration_settlement import MigrationSettlementWorld
+from world_sim.services import TOWNS
 
 
 def _fake_settlement(name="Test Settlement", county_id=COUNTY_IRON_ID,
@@ -117,7 +117,7 @@ def test_closure_blocked_for_county_seat():
     s = _fake_settlement(population=2100.0)
     s.gov_treasury = -6000.0
     # Simulate a promoted county seat.
-    from vespera.expansion import NewCounty
+    from world_sim.expansion import NewCounty
     s.counties.append(NewCounty(name="Test County",
                                 settlement_name=s.name))
     for _ in range(40):
@@ -143,7 +143,7 @@ def test_merger_moves_population_and_treasury():
     assert host.gov_merged_total == 1000.0
     # Host treasury identity: seed + revenue + contrib + merged
     # - spending - building - seeds == treasury.
-    from vespera.expansion import GOV_SEED
+    from world_sim.expansion import GOV_SEED
     expected = (GOV_SEED + host.gov_revenue_total + host.gov_contrib_total
                 + host.gov_merged_total - host.gov_spending_total
                 - host.gov_building_total - host.gov_seeds_total)
@@ -307,7 +307,7 @@ def test_fire_pricing_prunes_closed_settlements():
     the regression test for the 360-day diagnostic gap
     ('fire pricing recomputation failed in the iron county
     County New Town 4' after that settlement merged)."""
-    from vespera.missing_gaps import MissingGapsWorld
+    from world_sim.missing_gaps import MissingGapsWorld
     w = MissingGapsWorld(seed=20261024)
     w.fire_pricing["Ghost Town"] = {"premium_day": 1.23,
                                     "coverage": 100.0,

@@ -1,12 +1,12 @@
 """GT USA standalone pilot tests. New tests only; no existing test modified."""
-from vespera.neutral_gen import (
+from world_sim.neutral_gen import (
     TOWN_IRON,
 )
 
 import math
 
-from vespera.bail_prison import BailPrisonWorld
-from vespera.gt_usa import (
+from world_sim.bail_prison import BailPrisonWorld
+from world_sim.gt_usa import (
     CALIB_PROVENANCE,
     FEDERAL_RECEIPT_MIX,
     GT_USA_World,
@@ -14,7 +14,7 @@ from vespera.gt_usa import (
     UNFILLED_CALIB,
     USA_PROFILE,
 )
-from vespera.ground_truth_pilot import route_payer_bill, validate_shares
+from world_sim.ground_truth_pilot import route_payer_bill, validate_shares
 
 
 def test_profile_strong_county_and_coastal_flag():

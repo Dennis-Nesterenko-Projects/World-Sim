@@ -14,18 +14,18 @@ reaching the UNCHANGED minima after 10 days. No threshold was
 retuned, no seed value was faked, no group was fabricated, and
 no hook is used in the live test below.
 """
-from vespera.neutral_gen import (
+from world_sim.neutral_gen import (
     TOWN_IRON,
 )
 
-from vespera.population_groups import PopulationGroup
-from vespera.security import (
+from world_sim.population_groups import PopulationGroup
+from world_sim.security import (
     INSURGENT_COHESION_MIN,
     INSURGENT_EFFECTIVE_GRIEVANCE,
     INSURGENT_RESENTMENT_MIN,
     try_form_insurgent,
 )
-from vespera.security_forces import SecurityForcesWorld
+from world_sim.security_forces import SecurityForcesWorld
 
 
 def closure_group(**overrides):

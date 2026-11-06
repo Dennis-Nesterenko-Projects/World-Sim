@@ -1,5 +1,5 @@
 """Tests for trade schools, informal skill, class tiers, cultures."""
-from vespera.neutral_gen import (
+from world_sim.neutral_gen import (
     TOWN_GRAIN,
     TOWN_IRON,
     TOWN_TIMBER,
@@ -7,7 +7,7 @@ from vespera.neutral_gen import (
 
 from pathlib import Path
 
-from vespera.trades import (
+from world_sim.trades import (
     CultureEngine, TradesWorld, _trait_distance, dominant_practice,
     fee_factor_for_tier, tier_distribution,
 )
@@ -101,7 +101,7 @@ def test_no_event_to_ethic_mapping_in_code():
     label.  A generic trait-dimension name is not a mapping.
     """
     root = Path(__file__).resolve().parent.parent
-    for filename in ("vespera/trades.py", "vespera/courts.py"):
+    for filename in ("world_sim/trades.py", "world_sim/courts.py"):
         text = (root / filename).read_text()
         low = text.lower()
         assert "conservation" not in low, f"{filename} contains conservation"

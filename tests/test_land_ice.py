@@ -15,9 +15,9 @@ from types import SimpleNamespace
 
 import pytest
 
-from vespera.checkpoint import attach_land_ice, attach_ocean, attach_planet_stocks
-from vespera.earth_grid import EarthGrid, NCELLS, NLON, cell_center
-from vespera.land_ice import (
+from world_sim.checkpoint import attach_land_ice, attach_ocean, attach_planet_stocks
+from world_sim.earth_grid import EarthGrid, NCELLS, NLON, cell_center
+from world_sim.land_ice import (
     DDF_ICE,
     GREENLAND_VALUE,
     ANTARCTICA_VALUE,
@@ -27,14 +27,14 @@ from vespera.land_ice import (
     cell_area_km2,
     land_ice_of,
 )
-from vespera.ocean import OceanWorld
-from vespera.persistence.checkpoint import (
+from world_sim.ocean import OceanWorld
+from world_sim.persistence.checkpoint import (
     CHECKPOINT_SCHEMA_VERSION,
     CheckpointStore,
     land_ice_reference_record,
     ocean_reference_record,
 )
-from vespera.planet_stocks import PlanetStocks
+from world_sim.planet_stocks import PlanetStocks
 
 # Step 4's filed 17-field ocean record list (unchanged by LI).
 OCEAN_FIELDS_17 = [
@@ -108,7 +108,7 @@ def test_initial_mask_counts_real_grid():
     # count and SLE match exactly, mountain area 2,678,599
     # km2 vs filed 2,678,561 (+38 km2 / 0.0014%). See the
     # builder evidence pack.
-    from vespera import earth_seed
+    from world_sim import earth_seed
     import pathlib
     seed_dir = pathlib.Path(earth_seed.seed_dir())
     grid = earth_seed.generate_earth_grid(str(seed_dir))
@@ -302,7 +302,7 @@ def test_invariant_and_prohibited_writes():
     # Greps: the ice module never assigns the ocean scalar,
     # the working mask, or an elevation write; OC-2's
     # sea-level block never reads OC-4 sea ice.
-    here = Path(__file__).parent.parent / "vespera"
+    here = Path(__file__).parent.parent / "world_sim"
     li_src = (here / "land_ice.py").read_text()
     assert "sea_level_m =" not in li_src
     assert "sea_level_m +=" not in li_src
@@ -350,7 +350,8 @@ def test_schema_bump_and_refusal(tmp_path):
 
 def test_step4_pickle_migration():
     # A restored Step-4 ocean lacks the component attributes
-    # (FORMAT_VERSION stays 1): the first step must continue
+    # (FORMAT_VERSION is 2; version-1 pickles refuse to load
+    # under verify_config): the first step must continue
     # the scalar from its restored value, thermal-only.
     _grid, ps, ocw, li = _build_half()
     _zero_stock_and_rain(ps, li)
@@ -386,8 +387,8 @@ def test_attach_and_pickle_round_trip():
 def _build_chain():
     """Mirror of the D2 harness + land ice attached to the
     inner EnvironmentWorld (construction untimed)."""
-    from vespera import earth_seed
-    from vespera.economy import EconomyWorld
+    from world_sim import earth_seed
+    from world_sim.economy import EconomyWorld
     import pathlib
     economy = EconomyWorld(seed=20261024)
     env = economy.base.base

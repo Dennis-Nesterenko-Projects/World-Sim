@@ -9,7 +9,7 @@ Run:  python run_media_audience.py
 Vault: MediaAudience_Vault/
 Days:  75, seed 20261024, mode population_growth, capital the iron town.
 Chain: BailPrisonWorld -- the backbone chain itself, no wrapper: the
-audience split lives in vespera/media.py, inside the chain.
+audience split lives in world_sim/media.py, inside the chain.
 
 ONE labelled run-scenario event only: day-22 the iron town coal seam
 thinning 300 -> 100, as in the grievance run, so this run is
@@ -38,18 +38,18 @@ from __future__ import annotations
 import sys as _sys
 from pathlib import Path as _Path
 _sys.path.insert(0, str(_Path(__file__).resolve().parent.parent))
-from vespera.paths import EVIDENCE_ROOT, REPO_ROOT, RUNS_ROOT, VAULTS_ROOT
+from world_sim.paths import EVIDENCE_ROOT, REPO_ROOT, RUNS_ROOT, VAULTS_ROOT
 
-from vespera.neutral_gen import (
+from world_sim.neutral_gen import (
     TOWN_IRON,
 )
 
 import json
 from pathlib import Path
 
-from vespera.bail_prison import BailPrisonWorld
-from vespera.media import MEDIUM_SPECS
-from vespera.services import TOWN_POPULATION, TOWNS
+from world_sim.bail_prison import BailPrisonWorld
+from world_sim.media import MEDIUM_SPECS
+from world_sim.services import TOWN_POPULATION, TOWNS
 
 VAULT = VAULTS_ROOT / "MediaAudience_Vault"
 DAYS = 75

@@ -10,21 +10,21 @@ from types import SimpleNamespace
 
 import pytest
 
-from vespera.construction import ConstructionWorld
-from vespera.country_registry import CountryRegistry, RouteLeg
-from vespera.earth_grid import (
+from world_sim.construction import ConstructionWorld
+from world_sim.country_registry import CountryRegistry, RouteLeg
+from world_sim.earth_grid import (
     NCELLS,
     cell_center,
     cell_for_town,
     cell_id_for,
     grid_distance_km,
 )
-from vespera.earth_grid import EarthGrid
-from vespera.emergent_generation import Town
-from vespera.ocean import OceanWorld
-from vespera.persistence.checkpoint import CHECKPOINT_SCHEMA_VERSION
-from vespera.planet_stocks import PlanetStocks
-from vespera.town_gates import (
+from world_sim.earth_grid import EarthGrid
+from world_sim.emergent_generation import Town
+from world_sim.ocean import OceanWorld
+from world_sim.persistence.checkpoint import CHECKPOINT_SCHEMA_VERSION
+from world_sim.planet_stocks import PlanetStocks
+from world_sim.town_gates import (
     CLIMATE_MAX_C,
     CLIMATE_MIN_C,
     FLOOD_FREEBOARD_M,
@@ -374,7 +374,7 @@ def test_construction_without_gates_unchanged(world):
 def test_disaster_surge_ledger_shift():
     # Ledger semantics: the step shift moves today's record to
     # previous, and today starts empty.
-    from vespera.disasters import DisasterWorld
+    from world_sim.disasters import DisasterWorld
     grid = _flat_grid()
     ps = PlanetStocks(grid)
     ocw = OceanWorld(grid, ps)

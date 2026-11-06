@@ -54,9 +54,9 @@ from __future__ import annotations
 import sys as _sys
 from pathlib import Path as _Path
 _sys.path.insert(0, str(_Path(__file__).resolve().parent.parent))
-from vespera.paths import EVIDENCE_ROOT, REPO_ROOT, RUNS_ROOT, VAULTS_ROOT
+from world_sim.paths import EVIDENCE_ROOT, REPO_ROOT, RUNS_ROOT, VAULTS_ROOT
 
-from vespera.neutral_gen import (
+from world_sim.neutral_gen import (
     TOWN_GRAIN,
     TOWN_IRON,
     TOWN_TIMBER,
@@ -64,8 +64,8 @@ from vespera.neutral_gen import (
 
 from pathlib import Path
 
-from vespera.construction import ConstructionWorld
-from vespera.emergent_generation import LogEntry, Town
+from world_sim.construction import ConstructionWorld
+from world_sim.emergent_generation import LogEntry, Town
 
 VAULT = VAULTS_ROOT / "Construction_Vault"
 DAYS = 60  # 60, not 40: generators open ~day 38 (tool chain), lines need permit+construction after that, and grid maintenance threshold needs ~16 days of generator operation
@@ -234,7 +234,7 @@ def run() -> None:
     energy_ops = [o for o in world.operations.values() if o.kind == "generator"]
     dist_ops = [o for o in world.operations.values() if o.kind == "distributor"]
     summary = ["# Construction + permit run summary (40 days)", "",
-               "## Formulas and thresholds chosen (also in vespera/construction.py)",
+               "## Formulas and thresholds chosen (also in world_sim/construction.py)",
                "- Construction materials per unit planned capacity: lumber 0.40, metal 0.30, "
                "housing_material 0.50.  Tools: 0.50 per planned worker.  Construction labour: "
                "planned workforce, 70% labourers / 30% skilled, displaced workers first.",

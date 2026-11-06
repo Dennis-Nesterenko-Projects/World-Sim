@@ -1,6 +1,6 @@
 """Neutral-generator determinism test (scrub lane 1).
 
-The neutral generator (vespera/neutral_gen.py) must produce
+The neutral generator (world_sim/neutral_gen.py) must produce
 byte-identical output under differing PYTHONHASHSEED with seed
 20261024: generation runs once at construction from seeded
 primitives, never from hash() or set iteration. Each subprocess
@@ -16,7 +16,7 @@ import sys
 
 DUMP_SCRIPT = (
     "import json, sys; sys.path.insert(0, '.'); "
-    "from vespera.neutral_gen import ("
+    "from world_sim.neutral_gen import ("
     "first_entry_kwargs, second_entry_kwargs, GEOGRAPHY, FACTIONS, "
     "CHARACTERS, PLACES); "
     "norm = lambda o: ({str(k): norm(v) for k, v in sorted(o.items(), key=lambda kv: str(kv[0]))} if isinstance(o, dict) else [norm(x) for x in o] if isinstance(o, (list, tuple)) else o); "
@@ -47,8 +47,8 @@ def test_neutral_generator_deterministic_across_hashseeds():
 def test_neutral_generator_first_entry_numerics_pinned():
     # Numeric structure is fixed: same populations, resources, routes,
     # treasuries, tax rates as the old entry, in the same order.
-    from vespera.country_registry import FIRST_ENTRY
-    from vespera.neutral_gen import TOWN_GRAIN, TOWN_IRON, TOWN_TIMBER
+    from world_sim.country_registry import FIRST_ENTRY
+    from world_sim.neutral_gen import TOWN_GRAIN, TOWN_IRON, TOWN_TIMBER
 
     assert FIRST_ENTRY.town_population == {
         TOWN_IRON: 12000.0, TOWN_GRAIN: 9000.0, TOWN_TIMBER: 6000.0}

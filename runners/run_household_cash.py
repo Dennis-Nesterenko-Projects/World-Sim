@@ -16,7 +16,7 @@ households. Pay-OUT rates unchanged: welfare $0.50, pension
 $1.00, unemployment $0.80 per day. The pool is a ledger in v1,
 never a rationing gate.
 
-Checkpoint (panel verdict): FORMAT_VERSION stays 1, no schema
+Checkpoint (panel verdict): FORMAT_VERSION is 2, no schema
 change. Checkpoints written by this runner record the wrapper
 type in their harness state; resume of a checkpoint without
 that record, or of a world that is not a HouseholdCashWorld,
@@ -49,7 +49,7 @@ from __future__ import annotations
 import sys as _sys
 from pathlib import Path as _Path
 _sys.path.insert(0, str(_Path(__file__).resolve().parent.parent))
-from vespera.paths import EVIDENCE_ROOT, REPO_ROOT, RUNS_ROOT, VAULTS_ROOT
+from world_sim.paths import EVIDENCE_ROOT, REPO_ROOT, RUNS_ROOT, VAULTS_ROOT
 
 import argparse
 import csv
@@ -63,9 +63,9 @@ from pathlib import Path
 from typing import Any, Dict, List, Optional, Tuple
 
 
-from vespera import earth_chain  # noqa: E402
-from vespera import fixture_conservation  # noqa: E402
-from vespera.checkpoint import (  # noqa: E402
+from world_sim import earth_chain  # noqa: E402
+from world_sim import fixture_conservation  # noqa: E402
+from world_sim.checkpoint import (  # noqa: E402
     FORMAT_VERSION,
     CheckpointConfigError,
     load_checkpoint,
@@ -74,14 +74,14 @@ from vespera.checkpoint import (  # noqa: E402
     save_checkpoint,
     verify_config,
 )
-from vespera.household_cash import (  # noqa: E402
+from world_sim.household_cash import (  # noqa: E402
     HouseholdCashWorld,
     collect_day,
     pool_rows,
     write_daily_csv,
     write_snapshot_json,
 )
-from vespera.ocean import ocean_of  # noqa: E402
+from world_sim.ocean import ocean_of  # noqa: E402
 
 SEED = 20261024
 DAYS = 75
@@ -486,7 +486,7 @@ def run_resumed(resume_from: Any, days: int, output_dir: Path, seed: int) -> Dic
     # Three hops: HouseholdCashWorld -> EconomyWorld ->
     # InfrastructureWorld -> EnvironmentWorld, the object
     # build_earth_chain attaches the ocean to
-    # (vespera/earth_chain.py:97, :101).
+    # (world_sim/earth_chain.py:97, :101).
     env = wrapped.base.base.base
     demo = None
     current = wrapped.base

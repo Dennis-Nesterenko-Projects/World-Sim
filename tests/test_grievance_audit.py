@@ -13,7 +13,7 @@ Rules pinned here:
 - Trust state-machine code is untouched by the audit: day-75
   trust values match the trust build exactly.
 """
-from vespera.neutral_gen import (
+from world_sim.neutral_gen import (
     COUNTY_GRAIN_ID,
     COUNTY_IRON_ID,
     STATE_ID,
@@ -21,14 +21,14 @@ from vespera.neutral_gen import (
     TOWN_IRON,
     TOWN_TIMBER,
 )
-from vespera.country_registry import FIRST_ENTRY
+from world_sim.country_registry import FIRST_ENTRY
 
-from vespera.bail_prison import BailPrisonWorld
-from vespera.corruption import CorruptionWorld
-from vespera.emergency import EmergencyWorld
-from vespera.health import HealthWorld
-from vespera.population_traits import PopulationTraitsWorld
-from vespera.religion import ReligionWorld
+from world_sim.bail_prison import BailPrisonWorld
+from world_sim.corruption import CorruptionWorld
+from world_sim.emergency import EmergencyWorld
+from world_sim.health import HealthWorld
+from world_sim.population_traits import PopulationTraitsWorld
+from world_sim.religion import ReligionWorld
 
 
 def _run(days):
@@ -86,7 +86,7 @@ def test_settlement_readers_agree_on_operative_vintage():
 def test_zero_pressure_settlement_reads_zero_not_half():
     # Direct unit check of the deleted proxy: integration with an
     # empty hook and no gov reads 0.0 flagged, not 0.50 + shares.
-    from vespera.integration import IntegrationWorld
+    from world_sim.integration import IntegrationWorld
     world = IntegrationWorld(seed=20261024)
     world.step()
     for town, value in world.settlement_grievance_by_town.items():
@@ -107,7 +107,7 @@ def test_75_day_validate_and_trust_remeasurement():
     assert any("grievance three-reader equality" in c for c in checks)
     # Trust re-measurement on the audited chain: identical to the
     # trust builder's day-75 snapshot for every government.
-    from vespera.governments import trust_state
+    from world_sim.governments import trust_state
     govw = world._find_obj("GovernmentsWorld")
     # BUREAUCRACY UPDATE (D8 step 7, Class R, 2026-10-26):
     # the timber town 0.30 -> 0.25 and the grain town 0.15 -> 0.10: each

@@ -1,7 +1,7 @@
 """Tests for media audience choice (D8 step 6): the people of a
 town choose among its outlets; no system-level "best outlet"
 pick is read by any rule."""
-from vespera.neutral_gen import (
+from world_sim.neutral_gen import (
     TOWN_GRAIN,
     TOWN_IRON,
 )
@@ -9,17 +9,17 @@ from vespera.neutral_gen import (
 import re
 from pathlib import Path
 
-from vespera.media import (
+from world_sim.media import (
     MediaCompany, MediaWorld, audience_closure_due, audience_split,
     price_factor, stance_affinity, unserved_niches,
 )
-from vespera.services import TOWNS
+from world_sim.services import TOWNS
 
 
 def _world_with_outlets(specs):
     """MediaWorld with forced operating outlets, following the
     tests/test_media.py pattern (no full backbone steps)."""
-    from vespera.companies import Company
+    from world_sim.companies import Company
     w = MediaWorld(seed=20261024)
     made = []
     for town, medium, stance, cred in specs:
@@ -158,7 +158,7 @@ def test_audience_closure_fires_after_grace():
 
 
 def test_best_outlet_helper_is_gone_and_ranking_unread():
-    src = Path("vespera/media.py").read_text()
+    src = Path("world_sim/media.py").read_text()
     # The old best-outlet helper name must not appear at all
     # (the production comment was worded to avoid it).
     assert "media_for_town" not in src

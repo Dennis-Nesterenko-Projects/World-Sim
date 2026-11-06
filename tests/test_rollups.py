@@ -2,10 +2,10 @@ from pathlib import Path
 from tempfile import TemporaryDirectory
 import unittest
 
-from vespera.core.events import SimulationEvent
-from vespera.core.state import StateStore, StateTransitionRecord
-from vespera.core.envelope import EntityManager
-from vespera.persistence.obsidian import ObsidianVaultExporter
+from world_sim.core.events import SimulationEvent
+from world_sim.core.state import StateStore, StateTransitionRecord
+from world_sim.core.envelope import EntityManager
+from world_sim.persistence.obsidian import ObsidianVaultExporter
 
 
 class TestRollups(unittest.TestCase):

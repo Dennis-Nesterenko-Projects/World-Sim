@@ -1,19 +1,19 @@
-"""Tests for corruption as a modelled system (vespera/corruption.py).
+"""Tests for corruption as a modelled system (world_sim/corruption.py).
 
 No run numbers are asserted from the full 75-day run here
 except the ones the run itself produces in test_full_run;
 the unit tests below drive the layer directly so they do
 not depend on backbone trajectory.
 """
-from vespera.neutral_gen import (
+from world_sim.neutral_gen import (
     TOWN_IRON,
 )
 
-from vespera.corruption import (
+from world_sim.corruption import (
     CorruptionWorld,
     md5_draw,
 )
-from vespera.services import TOWNS
+from world_sim.services import TOWNS
 
 
 def _world():
@@ -67,7 +67,7 @@ def test_tax_waiver_hook_waives_but_does_not_defer():
     w = _world()
     comp = w.comp
     # A standalone company object via the registry's own type.
-    from vespera.companies import Company
+    from world_sim.companies import Company
     c = Company(entity_id="company_test_waiver", name="Test Works",
                 town=TOWN_IRON, kind="construction", cash=1000.0,
                 cash_start=1000.0, profit_total=0.0, tax_paid_total=0.0)

@@ -7,7 +7,7 @@ Rings are primed directly where a 30-day history is needed
 (white-box priming, documented per test) instead of stepping
 30 slow full-grid days.
 """
-from vespera.neutral_gen import (
+from world_sim.neutral_gen import (
     SECOND_COUNTRY_NAME,
     TOWN_IRON,
 )
@@ -17,16 +17,16 @@ from types import SimpleNamespace
 
 import pytest
 
-from vespera import disasters as D
-from vespera.disasters import (
+from world_sim import disasters as D
+from world_sim.disasters import (
     DisasterWorld, apply_damage, band_multiplier, disasters_of,
     housing_stocks_of, _dryness, _md5_unit, _shear,
     _shoal_factor, _slope_deg, _snowpack_proxy, _surge_m,
     _wave_speed_cells,
 )
-from vespera.earth_grid import EarthGrid, NCELLS, NLON
-from vespera.ocean import OceanWorld
-from vespera.planet_stocks import PlanetStocks
+from world_sim.earth_grid import EarthGrid, NCELLS, NLON
+from world_sim.ocean import OceanWorld
+from world_sim.planet_stocks import PlanetStocks
 
 
 def _half_grid():
@@ -81,8 +81,8 @@ def test_attach_accessor_and_ps_link():
 
 
 def test_environment_insertion_steps_disasters():
-    from vespera.checkpoint import attach_ocean, attach_planet_stocks
-    from vespera.environment import EnvironmentWorld
+    from world_sim.checkpoint import attach_ocean, attach_planet_stocks
+    from world_sim.environment import EnvironmentWorld
     grid, ps, ocw, dis = _world()
     env = EnvironmentWorld(seed=20261024)
     attach_planet_stocks(env, ps)
@@ -133,7 +133,7 @@ def test_shared_path_bands_and_cells_only():
 
 
 def test_shared_path_displacement_and_penalty():
-    from vespera.population_groups import PopulationGroup
+    from world_sim.population_groups import PopulationGroup
     cell = _cell(100, 200)
     stocks = {"Testown": _stock(condition=0.90)}
     group = PopulationGroup(entity_id="pop_Testown", name="Testown",
@@ -508,7 +508,7 @@ def test_di7_genesis_spread_consumption():
 
 # ---------------------------------------------------------------- god-mode
 def test_godmode_force_field_event_and_legacy():
-    from vespera.godmode import GodModeWorld
+    from world_sim.godmode import GodModeWorld
     grid, ps, ocw, dis = _world()
     gm = GodModeWorld(seed=20261024)
     gm.disasters = dis
@@ -536,8 +536,8 @@ def test_godmode_forced_quake_depletes_exactly():
 
 # ---------------------------------------------------------------- history + schema
 def test_history_skeleton_kinds_supplied():
-    import vespera.history_gen as hg
-    from vespera.history_gen import WorldPrimitives
+    import world_sim.history_gen as hg
+    from world_sim.history_gen import WorldPrimitives
     prim = WorldPrimitives(
         towns={TOWN_IRON: 12000.0},
         town_resources={TOWN_IRON: {}},
@@ -560,7 +560,7 @@ def test_history_skeleton_kinds_supplied():
 
 
 def test_schema_bump_and_old_refusal(tmp_path):
-    from vespera.persistence.checkpoint import (
+    from world_sim.persistence.checkpoint import (
         CHECKPOINT_SCHEMA_VERSION, CheckpointStore)
     assert CHECKPOINT_SCHEMA_VERSION == 8  # Step 7 re-stamps 7 -> 8
     store = CheckpointStore(str(tmp_path))

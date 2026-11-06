@@ -6,7 +6,7 @@ machinery (authorised after this build, not in it) or
 planet scale (explicitly on hold).
 
 Expansion mode for this run: "population_growth"
-(EXPANSION_MODE in vespera/towns_capital.py).  Pressure
+(EXPANSION_MODE in world_sim/towns_capital.py).  Pressure
 alone never starts a candidate in this mode; towns form
 only when demographics total population >= 27,005 AND
 cumulative births > cumulative deaths.  There is NO total
@@ -44,15 +44,15 @@ from __future__ import annotations
 import sys as _sys
 from pathlib import Path as _Path
 _sys.path.insert(0, str(_Path(__file__).resolve().parent.parent))
-from vespera.paths import EVIDENCE_ROOT, REPO_ROOT, RUNS_ROOT, VAULTS_ROOT
+from world_sim.paths import EVIDENCE_ROOT, REPO_ROOT, RUNS_ROOT, VAULTS_ROOT
 
-from vespera.neutral_gen import (
+from world_sim.neutral_gen import (
     TOWN_IRON,
 )
 
 from pathlib import Path
 
-from vespera.towns_capital import (
+from world_sim.towns_capital import (
     CAPITAL_ALLOCATION_PER_DAY, CAPITAL_SEED, CAPITAL_TOWN,
     EXPANSION_MODE, POP_GROWTH_TOTAL_MIN, TownsCapitalWorld,
 )
@@ -256,7 +256,7 @@ def run() -> None:
         "# Towns + capital\n\n"
         "## Expansion mode and thresholds\n\n"
         f"- Mode run: {EXPANSION_MODE} (setting EXPANSION_MODE in "
-        f"vespera/towns_capital.py; default \"pressure\" preserved "
+        f"world_sim/towns_capital.py; default \"pressure\" preserved "
         f"exactly for worlds that do not opt in, proved in tests).\n"
         f"- Population-growth trigger: demographics total population "
         f">= {POP_GROWTH_TOTAL_MIN:,.0f} (27,000 start + 5, net) AND "

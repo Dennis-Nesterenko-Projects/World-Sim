@@ -10,9 +10,9 @@ import json
 import pytest
 
 from runners.run_border import _border_figures, run
-from vespera.border_core import BorderCoreWorld, BorderShipment
-from vespera.country_registry import generate_second_entry
-from vespera.neutral_gen import (
+from world_sim.border_core import BorderCoreWorld, BorderShipment
+from world_sim.country_registry import generate_second_entry
+from world_sim.neutral_gen import (
     PRIMARY_COUNTRY_ID,
     SECOND_COUNTRY_ID,
 )

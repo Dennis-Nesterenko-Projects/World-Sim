@@ -5,16 +5,16 @@ families, no god-mode notes, no second country, no rollback.
 Policy changes here are driven by faction influence thresholds,
 never by an election or vote entity.
 """
-from vespera.neutral_gen import (
+from world_sim.neutral_gen import (
     COUNTY_GRAIN_ID,
     COUNTY_IRON_ID,
     TOWN_GRAIN,
     TOWN_IRON,
     TOWN_TIMBER,
 )
-from vespera.country_registry import FIRST_ENTRY
+from world_sim.country_registry import FIRST_ENTRY
 
-from vespera.governments import (
+from world_sim.governments import (
     COUNTY_TOWNS, STATE_ID, TOWN_COUNTY, GovernmentsWorld, RoutedPermit,
 )
 
@@ -143,7 +143,7 @@ def test_faction_driven_policy_change_no_vote():
 
 def test_no_duplicated_geography_and_single_parentage():
     w = _world()
-    from vespera.unified_world import CHARACTERS, GEOGRAPHY
+    from world_sim.unified_world import CHARACTERS, GEOGRAPHY
     names = [g[2] for g in GEOGRAPHY] + [c[1] for c in CHARACTERS] + \
             [gov.holder.name for gov in w.governments.values()
              if gov.holder.entity_id not in {c[0] for c in CHARACTERS}]

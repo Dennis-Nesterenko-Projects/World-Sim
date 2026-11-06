@@ -20,22 +20,22 @@ regressions): births from the fertile band, settlement
 migration carrying the origin mix, unique once-through
 school enrolment with capacity expansion, and family
 succession without the 45-day metronome (see
-vespera/demographics_package.py for the full design).
+world_sim/demographics_package.py for the full design).
 """
 
 from __future__ import annotations
 import sys as _sys
 from pathlib import Path as _Path
 _sys.path.insert(0, str(_Path(__file__).resolve().parent.parent))
-from vespera.paths import EVIDENCE_ROOT, REPO_ROOT, RUNS_ROOT, VAULTS_ROOT
+from world_sim.paths import EVIDENCE_ROOT, REPO_ROOT, RUNS_ROOT, VAULTS_ROOT
 
-from vespera.neutral_gen import (
+from world_sim.neutral_gen import (
     TOWN_IRON,
 )
 
 from pathlib import Path
 
-from vespera.demographics_package import DemographicsPackageWorld
+from world_sim.demographics_package import DemographicsPackageWorld
 
 VAULT = VAULTS_ROOT / "DemographicsPackage_Vault"
 DAYS = 75
@@ -206,7 +206,7 @@ def run() -> None:
 
     (VAULT / "Reports" / "DemographicsPackage.md").write_text(
         "# Demographic package -- design, rules, and what is real vs ledger-only\n\n"
-        "Full design is in the header of vespera/demographics_package.py.\n\n"
+        "Full design is in the header of world_sim/demographics_package.py.\n\n"
         "## Rank 3 decisions\n\n"
         "- Fertile band: young_working (18-34) + prime_working (35-54). Rate: 24 births per 1,000 fertile-age persons per sim year, derived as crude 0.012 / initial fertile share 0.50, so day-1 births match the old model exactly and then move with the fertile share. Patching BIRTH_RATE_ANNUAL to 0 still suppresses births (the rate is derived from it).\n"
         "- Labour: demographic supply is already a pre-step constraint via wiring (ledger population = supply / 0.45, construction formation labour-pool gate, education staff caps). This package does NOT add a second pre-step employment block (that would double-constrain the same pool and break backbone validation). It adds a labour gate on school expansion and a daily labour audit (claims/supply/shortage/utilisation/persistent streak). Integration allocation remains a post-step record, stated as such.\n"

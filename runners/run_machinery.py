@@ -30,15 +30,15 @@ from __future__ import annotations
 import sys as _sys
 from pathlib import Path as _Path
 _sys.path.insert(0, str(_Path(__file__).resolve().parent.parent))
-from vespera.paths import EVIDENCE_ROOT, REPO_ROOT, RUNS_ROOT, VAULTS_ROOT
+from world_sim.paths import EVIDENCE_ROOT, REPO_ROOT, RUNS_ROOT, VAULTS_ROOT
 
-from vespera.neutral_gen import (
+from world_sim.neutral_gen import (
     TOWN_IRON,
 )
 
 from pathlib import Path
 
-from vespera.machinery import (SPECS, MachineryWorld, build_price,
+from world_sim.machinery import (SPECS, MachineryWorld, build_price,
                                is_oversize, loads_for)
 
 VAULT = VAULTS_ROOT / "Machinery_Vault"
@@ -148,7 +148,7 @@ def run() -> None:
 
     (VAULT / "Reports" / "Machinery.md").write_text(
         "# Heavy machinery -- design, rules, and what is real vs ledger-only\n\n"
-        "Full design is in the header of vespera/machinery.py; this report "
+        "Full design is in the header of world_sim/machinery.py; this report "
         "states the same rules in run form.\n\n"
         "## Machine classes (derived from owner work, not a brand catalogue)\n\n"
         "- kind == mine -> extraction (digs / cuts).\n"
@@ -219,12 +219,12 @@ def run() -> None:
         "- VEHICLE delivery leg: NOT done in this milestone, as a NAMED FOLLOW-ON. "
         "Exact blocker: VehiclesWorld wraps SecurityForcesWorld and is NOT in the "
         "PopulationTraitsWorld wrap chain, so its vehicles never appear in this run; "
-        "and inside vespera/vehicles.py, orders are same-town-only (a manufacturer is "
+        "and inside world_sim/vehicles.py, orders are same-town-only (a manufacturer is "
         "chosen only when manufacturer.town == buyer town), so there is no cross-town "
         "vehicle order for a leg to attach to.  Fixing it means moving VehiclesWorld "
         "into the traits chain (a structural refactor of every later wrapper) or "
         "changing vehicles.py ordering + manufacturing semantics (a rule change to a "
-        "different milestone's system, with its own test updates).  vespera/vehicles.py "
+        "different milestone's system, with its own test updates).  world_sim/vehicles.py "
         "is untouched here.\n\n"
         f"## End-of-run figures\n\n"
         f"- Manufacturers operating: {tot['mach_manufacturers']:.0f} of "
@@ -294,7 +294,7 @@ def run() -> None:
         "- Machinery does NOT reach settlements in-run (backbone operations exist only "
         "in the three backbone towns).\n"
         "- The vehicle delivery leg is NOT done here (named follow-on with the exact "
-        "blocker in Machinery.md); vespera/vehicles.py is untouched.\n"
+        "blocker in Machinery.md); world_sim/vehicles.py is untouched.\n"
         "- Scrapped machines are expected to be 0 in a 75-day run (scrap bounds are "
         "age 1,000 days / condition 0.10); scrap and replacement are proved in unit "
         "tests by forced wear, not by waiting.\n"

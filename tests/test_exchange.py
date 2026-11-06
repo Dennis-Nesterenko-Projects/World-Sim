@@ -1,10 +1,10 @@
 """Tests for the stock exchange: listing, register, price, dividends."""
-from vespera.neutral_gen import (
+from world_sim.neutral_gen import (
     TOWN_IRON,
 )
 
-from vespera.companies import Company
-from vespera.exchange import ExchangeWorld
+from world_sim.companies import Company
+from world_sim.exchange import ExchangeWorld
 
 
 def _company(eid, name, town=TOWN_IRON, cash=5000.0, profit=1000.0,

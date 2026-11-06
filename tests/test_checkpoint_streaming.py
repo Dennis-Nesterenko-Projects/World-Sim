@@ -11,7 +11,7 @@ step-time fix, and no test here claims one.
 All checkpoints in this file live under tmp_path, never
 evidence/runs/LongRun_Vault/.
 """
-from vespera.neutral_gen import (
+from world_sim.neutral_gen import (
     TOWN_IRON,
 )
 
@@ -25,7 +25,7 @@ from types import SimpleNamespace
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
 from test_checkpoint import _harness_state_for, _world
-from vespera.checkpoint import (
+from world_sim.checkpoint import (
     FORMAT_VERSION,
     load_checkpoint,
     save_checkpoint,

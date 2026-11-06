@@ -15,8 +15,8 @@ import sys
 
 import pytest
 
-from vespera.bail_prison import BailPrisonWorld
-from vespera.migration_settlement import MigrationSettlementWorld
+from world_sim.bail_prison import BailPrisonWorld
+from world_sim.migration_settlement import MigrationSettlementWorld
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 
@@ -27,7 +27,7 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 _PILOT = (
     "import json, sys; "
     "sys.path.insert(0, sys.argv[1]); "
-    "from vespera.bail_prison import BailPrisonWorld; "
+    "from world_sim.bail_prison import BailPrisonWorld; "
     "w = BailPrisonWorld(seed=20261024); "
     "w.run(15); "
     "t = w.totals(); s = w.bail_summary(); "

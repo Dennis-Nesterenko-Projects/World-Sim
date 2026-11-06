@@ -11,7 +11,7 @@ Days:  75 (default), seed 20261024, mode population_growth, capital
        the iron town.
 Chain: BailPrisonWorld -- the backbone chain itself, no wrapper:
        capacity, staffing, bargaining and the policy connections
-       live in vespera/governments.py, inside the chain.
+       live in world_sim/governments.py, inside the chain.
 
 ONE labelled run-scenario event only: day-22 the iron town coal seam
 thinning 300 -> 100, as in the media run, so this run is
@@ -40,9 +40,9 @@ from __future__ import annotations
 import sys as _sys
 from pathlib import Path as _Path
 _sys.path.insert(0, str(_Path(__file__).resolve().parent.parent))
-from vespera.paths import EVIDENCE_ROOT, REPO_ROOT, RUNS_ROOT, VAULTS_ROOT
+from world_sim.paths import EVIDENCE_ROOT, REPO_ROOT, RUNS_ROOT, VAULTS_ROOT
 
-from vespera.neutral_gen import (
+from world_sim.neutral_gen import (
     TOWN_IRON,
 )
 
@@ -50,7 +50,7 @@ import argparse
 import json
 from pathlib import Path
 
-from vespera.bail_prison import BailPrisonWorld
+from world_sim.bail_prison import BailPrisonWorld
 
 VAULT = VAULTS_ROOT / "Bureaucracy_Vault"
 SEED = 20261024

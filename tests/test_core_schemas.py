@@ -1,7 +1,7 @@
 import unittest
-from vespera.core.types import TypedValue, ValueType, Provenance, ProvenanceSource, scalar_val
-from vespera.core.envelope import EntityEnvelope, Component, EntityManager
-from vespera.core.relationships import Relationship, Directionality, RelationshipStatus
+from world_sim.core.types import TypedValue, ValueType, Provenance, ProvenanceSource, scalar_val
+from world_sim.core.envelope import EntityEnvelope, Component, EntityManager
+from world_sim.core.relationships import Relationship, Directionality, RelationshipStatus
 
 
 class TestCoreSchemas(unittest.TestCase):

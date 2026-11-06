@@ -1,10 +1,10 @@
 """War rounds (Programme 28) tests: one test per ranked item.
 
-Records live in vespera/war.py only. No existing behaviour is
+Records live in world_sim/war.py only. No existing behaviour is
 changed by this build, so these tests assert the new records
 and pure functions, never a changed Stage A outcome.
 """
-from vespera.neutral_gen import (
+from world_sim.neutral_gen import (
     SECOND_COUNTRY_NAME,
     TOWN_GRAIN,
     TOWN_IRON,
@@ -13,7 +13,7 @@ from vespera.neutral_gen import (
 
 import pytest
 
-from vespera.war import (
+from world_sim.war import (
     WarLayer,
     alliance_coordination,
     attribute_death,

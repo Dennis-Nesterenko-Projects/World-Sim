@@ -21,15 +21,15 @@ from __future__ import annotations
 import sys as _sys
 from pathlib import Path as _Path
 _sys.path.insert(0, str(_Path(__file__).resolve().parent.parent))
-from vespera.paths import EVIDENCE_ROOT, REPO_ROOT, RUNS_ROOT, VAULTS_ROOT
+from world_sim.paths import EVIDENCE_ROOT, REPO_ROOT, RUNS_ROOT, VAULTS_ROOT
 
-from vespera.neutral_gen import (
+from world_sim.neutral_gen import (
     TOWN_IRON,
 )
 
 from pathlib import Path
 
-from vespera.fertility import FACTOR_SPECS, FertilityWorld
+from world_sim.fertility import FACTOR_SPECS, FertilityWorld
 
 VAULT = VAULTS_ROOT / "Fertility_Vault"
 DAYS = 75
@@ -125,7 +125,7 @@ def run() -> None:
             f"{last.factors.get(name, 1.0):.4f} | [{lo}, {hi}] | {direction} |\n")
     (VAULT / "Reports" / "Fertility.md").write_text(
         "# Fertility -- design, factor table, and what was NOT built\n\n"
-        "Full design is in the header of vespera/fertility.py; every day's "
+        "Full design is in the header of world_sim/fertility.py; every day's "
         "factor value is in Entities/fertility.md.\n\n"
         "## How births move\n\n"
         "- Base rate unchanged: fertile band (young + prime working-age) x "

@@ -1,11 +1,11 @@
-"""Tests for the economy-deepening layer (vespera/economy.py)."""
-from vespera.neutral_gen import (
+"""Tests for the economy-deepening layer (world_sim/economy.py)."""
+from world_sim.neutral_gen import (
     TOWN_IRON,
 )
 
 import pytest
 
-from vespera.economy import (
+from world_sim.economy import (
     BAND_MULTIPLIERS,
     CORPORATE_TAX_RATE,
     Debt,

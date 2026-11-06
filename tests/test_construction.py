@@ -1,4 +1,4 @@
-"""Tests for the construction loop + permit layer (vespera/construction.py).
+"""Tests for the construction loop + permit layer (world_sim/construction.py).
 
 The old generator (emergent_generation) is left intact.  NOTE on
 updated tests: try_form_site() no longer returns a site directly --
@@ -8,17 +8,17 @@ for that semantics change: they approve pending permits first,
 then check construction.  Permit-required-before-building is
 itself tested in test_permit_required_before_building.
 """
-from vespera.neutral_gen import (
+from world_sim.neutral_gen import (
     TOWN_GRAIN,
     TOWN_IRON,
     TOWN_TIMBER,
 )
 import unittest
 
-from vespera.construction import (
+from world_sim.construction import (
     CFaction, CLine, COperation, ConstructionWorld, PermitApplication, _duration_for,
 )
-from vespera.emergent_generation import Town
+from world_sim.emergent_generation import Town
 
 
 def make_world():

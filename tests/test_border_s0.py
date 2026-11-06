@@ -5,7 +5,7 @@ Nothing here touches production runs: these are unit-level gates
 for the S0 code paths. The 75-day first-entry-only zero-diff gate and
 the two-country smoke figures live in BorderCore_Vault/.
 """
-from vespera.neutral_gen import (
+from world_sim.neutral_gen import (
     COUNTY_IRON_ID,
     PRIMARY_COUNTRY_ID,
     SECOND_BORDER_TOWN,
@@ -21,10 +21,10 @@ from vespera.neutral_gen import (
 
 from types import SimpleNamespace
 
-from vespera.country_registry import generate_second_entry
-from vespera.construction import CAPITAL_SEED, SEED_STOCK, ConstructionWorld
-from vespera.country_registry import CountryRegistry, FIRST_ENTRY
-from vespera.emergent_generation import Town
+from world_sim.country_registry import generate_second_entry
+from world_sim.construction import CAPITAL_SEED, SEED_STOCK, ConstructionWorld
+from world_sim.country_registry import CountryRegistry, FIRST_ENTRY
+from world_sim.emergent_generation import Town
 
 
 def _two_country_cw():
@@ -90,7 +90,7 @@ def test_r2_borrow_rate_per_country():
     (the live chain check is the two-country run's interest
     series, where the first entry policy 0.12 vs the second entry 0.0335 makes
     a wrong rate visible)."""
-    from vespera.economy import EconomyWorld
+    from world_sim.economy import EconomyWorld
     econ = EconomyWorld.__new__(EconomyWorld)
     cb = SimpleNamespace(
         gov_borrowing_rate=0.14,
@@ -108,7 +108,7 @@ def test_r2_borrow_rate_per_country():
 def test_r3_bank_country_settlement_map_first():
     """R3 settling check: a settlement-town bank lands in its
     settlement's country, not the the first entry default."""
-    from vespera.central_bank import CentralBankWorld
+    from world_sim.central_bank import CentralBankWorld
     cbw = CentralBankWorld.__new__(CentralBankWorld)
     cbw.day = 10
     cbw.unattributed_bank_fallbacks = {}
@@ -134,7 +134,7 @@ def test_r7_settlement_transfer_no_crash_explicit_attribution():
     settlement's country, and records the unresolvable shares
     (county without a settlement object, town government) as
     flagged skips instead of defaulting to the first entry."""
-    from vespera.market import MarketWorld
+    from world_sim.market import MarketWorld
 
     class Gov:
         def __init__(self, start):

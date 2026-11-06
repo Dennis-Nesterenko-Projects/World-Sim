@@ -1,6 +1,6 @@
 """Integration tests: one worker, one dollar, one death, one graduate."""
 
-from vespera.integration import (
+from world_sim.integration import (
     FIRE_CONDITION_CAP,
     FIRE_CONDITION_FLOOR,
     LABOUR_ORDER,

@@ -1,7 +1,7 @@
 """Labour-market wage clearing: rule, bounds, effect channel, and
 backbone non-breakage.  No existing test file is modified by this file.
 
-Rule (vespera/wage_clearing.py): target = base x (1 + 0.60 x (0.75 -
+Rule (world_sim/wage_clearing.py): target = base x (1 + 0.60 x (0.75 -
 free_share)), clipped to [0.60, 1.60] x base; the clearing wage moves
 toward its target by at most 1% of the current wage per day; skilled
 and professional use the skilled free share, unskilled uses the lab
@@ -10,7 +10,7 @@ base step reads daily for its wage bill -- so a wrapper-set wage
 takes effect in the NEXT day's bill (one-day lag, stated in the
 module header), not the same day's.
 """
-from vespera.neutral_gen import (
+from world_sim.neutral_gen import (
     TOWN_GRAIN,
     TOWN_IRON,
     TOWN_TIMBER,
@@ -18,7 +18,7 @@ from vespera.neutral_gen import (
 
 from types import SimpleNamespace
 
-from vespera.wage_clearing import (
+from world_sim.wage_clearing import (
     BASE_BAND_WAGE,
     MAX_DAILY_MOVE,
     NEUTRAL_FREE_SHARE,
@@ -81,7 +81,7 @@ def test_wrapper_retired():
     # instantiation must fail loudly, directing to the backbone.
     import pytest
 
-    from vespera.bail_prison import BailPrisonWorld
+    from world_sim.bail_prison import BailPrisonWorld
 
     with pytest.raises(RuntimeError):
         WageClearingWorld(seed=20261024)
@@ -93,7 +93,7 @@ def test_wrapper_retired():
 def _world_days(days):
     # Backbone chain (BailPrisonWorld): the economy layer owns the
     # wage, publishes it on cw, and records wage_history per day.
-    from vespera.bail_prison import BailPrisonWorld
+    from world_sim.bail_prison import BailPrisonWorld
 
     world = BailPrisonWorld(seed=20261024)
     for _day in range(1, days + 1):

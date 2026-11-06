@@ -5,7 +5,7 @@ Earth towns. No test here names a real place. Every
 check runs against real DemographicsWorld construction and
 real TownCohorts seeded by seed_fixture_cohorts.
 """
-from vespera.neutral_gen import (
+from world_sim.neutral_gen import (
     TOWN_GRAIN,
     TOWN_IRON,
     TOWN_TIMBER,
@@ -13,12 +13,12 @@ from vespera.neutral_gen import (
 
 import pytest
 
-from vespera.demographics import (
+from world_sim.demographics import (
     COHORTS,
     INITIAL_SHARES,
     DemographicsWorld,
 )
-from vespera.earth_world import (
+from world_sim.earth_world import (
     a2_town_set,
     assert_cohorts_seeded,
     manifest,

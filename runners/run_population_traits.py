@@ -17,7 +17,7 @@ scripted for a specific day.
 
 Traits are tracking-first, NOT operator dials: they move
 only from stimuli the wrapped sim produces (see
-vespera/population_traits.py header for every rule, bound,
+world_sim/population_traits.py header for every rule, bound,
 and decay), plus decay / learning toward the local
 environment.  Three modifiers are REAL WRITES into the
 next day's wrapped decisions (group-formation threshold,
@@ -30,15 +30,15 @@ from __future__ import annotations
 import sys as _sys
 from pathlib import Path as _Path
 _sys.path.insert(0, str(_Path(__file__).resolve().parent.parent))
-from vespera.paths import EVIDENCE_ROOT, REPO_ROOT, RUNS_ROOT, VAULTS_ROOT
+from world_sim.paths import EVIDENCE_ROOT, REPO_ROOT, RUNS_ROOT, VAULTS_ROOT
 
-from vespera.neutral_gen import (
+from world_sim.neutral_gen import (
     TOWN_IRON,
 )
 
 from pathlib import Path
 
-from vespera.population_traits import PopulationTraitsWorld
+from world_sim.population_traits import PopulationTraitsWorld
 
 VAULT = VAULTS_ROOT / "PopulationTraits_Vault"
 DAYS = 75
@@ -159,7 +159,7 @@ def run() -> None:
         "Tracking-first, NOT operator control.  No trait can be set by an operator; "
         "traits move only from stimuli the wrapped sim produces, plus decay / learning "
         "toward the local environment.  Full design is in the header of "
-        "vespera/population_traits.py; this report states the same rules in run form.\n\n"
+        "world_sim/population_traits.py; this report states the same rules in run form.\n\n"
         "## Traits (all [0, 1], per town and per group)\n\n"
         "- Competence (derived, NOT innate): EMA, rate 0.10/day, toward "
         "0.60 x education skill index + 0.25 x innovation productivity excess "

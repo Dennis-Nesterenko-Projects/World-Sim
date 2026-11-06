@@ -1,6 +1,6 @@
 """Tests for communication infrastructure and tech trees."""
 
-from vespera.communication import CommunicationLayer, delay_for
+from world_sim.communication import CommunicationLayer, delay_for
 
 
 def test_delay_formula():
@@ -15,7 +15,7 @@ def test_delay_formula():
 
 
 def test_baseline_1995_not_morse():
-    from vespera.communication import BASELINE_1995
+    from world_sim.communication import BASELINE_1995
     assert "landline_1995" in BASELINE_1995
     assert "early_cell_1995" in BASELINE_1995
     assert "early_internet_1995" in BASELINE_1995
@@ -31,7 +31,7 @@ def test_tech_unlock_prerequisites():
     # Instead test the pure prerequisite logic via a real layer
     # constructed on a minimal stub: prerequisites of
     # mobile_internet include broadband_internet.
-    from vespera.communication import Technology
+    from world_sim.communication import Technology
     tech = Technology("mobile_internet", "communication",
                       "Mobile Internet",
                       prerequisites=("broadband_internet",))
@@ -39,7 +39,7 @@ def test_tech_unlock_prerequisites():
 
 
 def test_communication_layer_runs():
-    from vespera.families import FamiliesWorld
+    from world_sim.families import FamiliesWorld
     w = FamiliesWorld(seed=20261024)
     for _ in range(20):
         w.step()
@@ -55,7 +55,7 @@ def test_communication_layer_runs():
 
 
 def test_tech_unlock_in_run():
-    from vespera.families import FamiliesWorld
+    from world_sim.families import FamiliesWorld
     w = FamiliesWorld(seed=20261024)
     for _ in range(75):
         w.step()

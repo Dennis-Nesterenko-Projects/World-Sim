@@ -8,7 +8,7 @@ are discarded after every step, and worlds without the cache
 attributes (pre-index checkpoints) still run via fallbacks.
 """
 
-from vespera.integration import IntegrationWorld
+from world_sim.integration import IntegrationWorld
 
 
 def _world(days=30):

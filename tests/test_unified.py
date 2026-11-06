@@ -4,18 +4,18 @@ No LLM call, no voting, no hardcoded ethnic/union/faction names.
 The seam tests use MockGateway (labelled stand-in) and
 GarbageGateway (labelled rejection test) from the seam module.
 """
-from vespera.neutral_gen import (
+from world_sim.neutral_gen import (
     TOWN_GRAIN,
     TOWN_IRON,
     TOWN_TIMBER,
 )
 
-from vespera.agents.llm_seam import (
+from world_sim.agents.llm_seam import (
     ActorScope, GarbageGateway, MockGateway, build_director_context,
     decide_via_seam, make_request,
 )
-from vespera.construction import PermitApplication
-from vespera.unified_world import (
+from world_sim.construction import PermitApplication
+from world_sim.unified_world import (
     CHARACTERS, GEOGRAPHY, PRIMARY_FACTIONS, UnifiedWorld, PrimaryFaction,
 )
 

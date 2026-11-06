@@ -7,7 +7,7 @@ Construction_Vault/, Unified_Vault/, Governments_Vault/,
 Institutions_Vault/, or any existing run_*.py.
 
 Backbone: InstitutionsWorld (unified world + governments +
-emergent banks/unions) plus vespera/services.py:
+emergent banks/unions) plus world_sim/services.py:
 
 * Service NEEDS, not business types, are added: meals_out,
   personal_care, professional_services, health_services,
@@ -59,9 +59,9 @@ from __future__ import annotations
 import sys as _sys
 from pathlib import Path as _Path
 _sys.path.insert(0, str(_Path(__file__).resolve().parent.parent))
-from vespera.paths import EVIDENCE_ROOT, REPO_ROOT, RUNS_ROOT, VAULTS_ROOT
+from world_sim.paths import EVIDENCE_ROOT, REPO_ROOT, RUNS_ROOT, VAULTS_ROOT
 
-from vespera.neutral_gen import (
+from world_sim.neutral_gen import (
     TOWN_GRAIN,
     TOWN_IRON,
     TOWN_TIMBER,
@@ -69,11 +69,11 @@ from vespera.neutral_gen import (
 
 from pathlib import Path
 
-from vespera.services import (
+from world_sim.services import (
     CENSUS_AUDIT, NAICS_2DIGIT, NAICS_3DIGIT_SERVICE, SERVICE_NEEDS,
     ServicesWorld,
 )
-from vespera.unified_world import (
+from world_sim.unified_world import (
     CHARACTERS, GEOGRAPHY, NAMED_PLACES, PRIMARY_FACTIONS, UnifiedEvent,
 )
 
@@ -214,7 +214,7 @@ def run() -> None:
                 f"{world.first_unmet_day.get((b.town, b.need), 'n/a')}")
 
     summary = [f"# Emergent services run summary ({DAYS} days)", "",
-               "## Design (see vespera/services.py)",
+               "## Design (see world_sim/services.py)",
                "- Service NEEDS, not business types, are added: meals_out, "
                "personal_care, professional_services, health_services, "
                "entertainment_leisure, repair_services, library.  Each "
@@ -429,7 +429,7 @@ def run() -> None:
         "NOT a list of allowed enterprise types, and no service "
         "business in this milestone forms because it appears here. "
         "Formation requires unmet service demand, labour, premises, "
-        "and funding, as documented in vespera/services.py.",
+        "and funding, as documented in world_sim/services.py.",
         "",
         "## Two-digit sectors",
         *[f"- {code} {title}" for code, title in NAICS_2DIGIT], "",

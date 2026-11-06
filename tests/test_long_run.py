@@ -15,7 +15,7 @@ to a 0.011 tolerance that covers float rounding only.
 A harness difference is a bug, not a rule change, since
 the sim itself is not changed by the harness.
 """
-from vespera.neutral_gen import (
+from world_sim.neutral_gen import (
     TOWN_IRON,
 )
 
@@ -41,7 +41,7 @@ def _step_world(days):
     # only, and its MigrationSettlementWorld base defaults to
     # expansion_mode="population_growth" and capital_town=
     # "the iron town" (the harness's fixed config).
-    from vespera.bail_prison import BailPrisonWorld
+    from world_sim.bail_prison import BailPrisonWorld
     world = BailPrisonWorld(seed=20261024)
     for day in range(1, days + 1):
         if day == 22:
@@ -91,7 +91,7 @@ def test_monthly_aggregates_match_daily_snapshot_control(tmp_path):
     # _step_world(0) gives a day-0 world; step day by day
     # here so the snapshot is taken after each step, exactly
     # as the harness samples after its step.
-    from vespera.bail_prison import BailPrisonWorld
+    from world_sim.bail_prison import BailPrisonWorld
     world = BailPrisonWorld(seed=20261024)
     refs = Refs(world)
     control_months = []

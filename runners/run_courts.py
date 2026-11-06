@@ -13,7 +13,7 @@ businesses + trade schools + class tiers + cultures).
 MODE: organic only for the main run.  No quick-start seeding is
 called in this script.  Courts, trade schools, classes, and
 cultures emerge from thresholds / trait drift in-run, as
-documented in vespera/courts.py and vespera/trades.py.  A
+documented in world_sim/courts.py and world_sim/trades.py.  A
 separate quick-start demonstration is run at the end of this
 script (a fresh world, 10 days, then quick_start()) ONLY to
 record quick-start counts in Reports/QuickStart.md; it does not
@@ -36,18 +36,18 @@ from __future__ import annotations
 import sys as _sys
 from pathlib import Path as _Path
 _sys.path.insert(0, str(_Path(__file__).resolve().parent.parent))
-from vespera.paths import EVIDENCE_ROOT, REPO_ROOT, RUNS_ROOT, VAULTS_ROOT
+from world_sim.paths import EVIDENCE_ROOT, REPO_ROOT, RUNS_ROOT, VAULTS_ROOT
 
-from vespera.neutral_gen import (
+from world_sim.neutral_gen import (
     TOWN_IRON,
 )
 
 from collections import Counter
 from pathlib import Path
 
-from vespera.courts import CourtsWorld
-from vespera.services import TOWNS
-from vespera.unified_world import (
+from world_sim.courts import CourtsWorld
+from world_sim.services import TOWNS
+from world_sim.unified_world import (
     CHARACTERS, GEOGRAPHY, NAMED_PLACES, PRIMARY_FACTIONS, UnifiedEvent,
 )
 
@@ -215,7 +215,7 @@ def run() -> None:
                "reported separately in Reports/QuickStart.md from a separate "
                "10-day demonstration world; they do not feed this run.",
                "",
-               "## Design (see vespera/courts.py and vespera/trades.py)",
+               "## Design (see world_sim/courts.py and world_sim/trades.py)",
                "- Disputes come only from existing systems: permit challenges, "
                "contract/supply disputes, loan disputes, labour/wage disputes. "
                "No dispute is scripted for a specific plaintiff, defendant, or day.",
@@ -245,8 +245,8 @@ def run() -> None:
                "ONE generic rule, and a culture is recognised only when units "
                "have converged (distance < 0.20, size >= 100, age >= 20 days). "
                "There is NO lookup table, dict, or if/then chain mapping a "
-               "named event to a named ethic or agenda in vespera/trades.py "
-               "or vespera/courts.py.  Ethics/agendas in the vault are read "
+               "named event to a named ethic or agenda in world_sim/trades.py "
+               "or world_sim/courts.py.  Ethics/agendas in the vault are read "
                "out from measured trait centroids after clustering, in "
                "generic practice terms, and are not used as decision inputs; "
                "the only culture input to a court/dispute decision is the "

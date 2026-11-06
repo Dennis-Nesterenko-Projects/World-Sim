@@ -1,11 +1,11 @@
-"""Tests for the health layer (vespera/health.py)."""
-from vespera.neutral_gen import (
+"""Tests for the health layer (world_sim/health.py)."""
+from world_sim.neutral_gen import (
     TOWN_IRON,
 )
 
 import hashlib
 
-from vespera.health import (
+from world_sim.health import (
     DISEASE_SPECS, HealthWorld, Hospital, Outbreak, md5_offset,
 )
 
@@ -116,7 +116,7 @@ def test_capacity_limits_admissions_in_world():
     # Inject a large community outbreak into a world whose
     # hospitals are operating, then step one day: admissions
     # must be capped by free beds and the rest turned away.
-    from vespera.health import Outbreak
+    from world_sim.health import Outbreak
     world = HealthWorld(seed=20261024)
     world.run(4)
     hosp = world.hospitals[TOWN_IRON]

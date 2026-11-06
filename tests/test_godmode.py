@@ -1,4 +1,4 @@
-"""Tests for the god-mode layer (vespera/godmode.py).
+"""Tests for the god-mode layer (world_sim/godmode.py).
 
 Pure-formula tests use exact identities (object mass,
 hauling loads, operator fund).  Full-world tests run
@@ -8,7 +8,7 @@ intervention in tests is presented as an organic
 formation: forced and organic counts are checked
 separately.
 """
-from vespera.neutral_gen import (
+from world_sim.neutral_gen import (
     STATE_ID,
     TOWN_GRAIN,
     TOWN_IRON,
@@ -17,7 +17,7 @@ from vespera.neutral_gen import (
 
 import pytest
 
-from vespera.godmode import (
+from world_sim.godmode import (
     GodModeWorld, OPERATOR_FUND_SEED, deterministic_offset,
     hauling_loads, object_mass_tonnes,
 )

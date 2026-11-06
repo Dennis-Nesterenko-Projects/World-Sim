@@ -12,7 +12,7 @@ schism, conversion, or religious outcome is scripted
 for a specific entity.  Congregations and organisations
 form from documented conditions (population, town
 grievance, unmet school need), grow, split, merge, or
-dissolve from documented rules in vespera/religion.py.
+dissolve from documented rules in world_sim/religion.py.
 
 Run:  python run_religion.py
 Vault: Religion_Vault/
@@ -30,15 +30,15 @@ from __future__ import annotations
 import sys as _sys
 from pathlib import Path as _Path
 _sys.path.insert(0, str(_Path(__file__).resolve().parent.parent))
-from vespera.paths import EVIDENCE_ROOT, REPO_ROOT, RUNS_ROOT, VAULTS_ROOT
+from world_sim.paths import EVIDENCE_ROOT, REPO_ROOT, RUNS_ROOT, VAULTS_ROOT
 
-from vespera.neutral_gen import (
+from world_sim.neutral_gen import (
     TOWN_IRON,
 )
 
 from pathlib import Path
 
-from vespera.religion import ReligionWorld
+from world_sim.religion import ReligionWorld
 
 VAULT = VAULTS_ROOT / "Religion_Vault"
 DAYS = 75

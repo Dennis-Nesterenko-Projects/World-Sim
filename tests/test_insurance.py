@@ -1,11 +1,11 @@
 """Tests for insurance: loss history, pricing, claims, failure."""
-from vespera.neutral_gen import (
+from world_sim.neutral_gen import (
     TOWN_IRON,
 )
 
-from vespera.companies import Company
-from vespera.insurance import InsuranceWorld as IW
-from vespera.insurance import LossEvent, Policy, Insurer
+from world_sim.companies import Company
+from world_sim.insurance import InsuranceWorld as IW
+from world_sim.insurance import LossEvent, Policy, Insurer
 
 
 def _world_with_insurer():

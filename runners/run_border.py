@@ -38,9 +38,9 @@ from __future__ import annotations
 import sys as _sys
 from pathlib import Path as _Path
 _sys.path.insert(0, str(_Path(__file__).resolve().parent.parent))
-from vespera.paths import EVIDENCE_ROOT, REPO_ROOT, RUNS_ROOT, VAULTS_ROOT
+from world_sim.paths import EVIDENCE_ROOT, REPO_ROOT, RUNS_ROOT, VAULTS_ROOT
 
-from vespera.neutral_gen import (
+from world_sim.neutral_gen import (
     PRIMARY_COUNTRY_ID,
     SECOND_COUNTRY_ID,
     TOWN_IRON,
@@ -50,8 +50,8 @@ import argparse
 import json
 from pathlib import Path
 
-from vespera.country_registry import generate_second_entry
-from vespera.border_core import BorderCoreWorld
+from world_sim.country_registry import generate_second_entry
+from world_sim.border_core import BorderCoreWorld
 
 SEED = 20261024
 
@@ -243,7 +243,7 @@ def run(days: int, vault: Path, resume_from=None, baseline_json=None,
             raise ValueError(
                 "history cannot be combined with --resume-from: "
                 "history applies at world creation, pre-day-1")
-        from vespera.checkpoint import (
+        from world_sim.checkpoint import (
             load_checkpoint,
             resolve_resume_path,
             verify_config,
@@ -262,14 +262,14 @@ def run(days: int, vault: Path, resume_from=None, baseline_json=None,
             world = BorderCoreWorld(seed=SEED)
         start_day = 0
 
-    # Generated pre-sim history (vespera/history_gen.py): OFF by
+    # Generated pre-sim history (world_sim/history_gen.py): OFF by
     # default, so existing runs are unchanged. When ON, the
     # skeleton is generated + reconciled + applied pre-day-1
     # (traces land before the first step() call); a failed
     # reconciliation raises and no run ships.
     history_store = None
     if history:
-        from vespera.history_gen import generate_history_for_world
+        from world_sim.history_gen import generate_history_for_world
         history_store = generate_history_for_world(
             world, seed=SEED, depth_years=history_depth)
         print(f"history: depth={history_depth} "
@@ -293,7 +293,7 @@ def run(days: int, vault: Path, resume_from=None, baseline_json=None,
                 print(f"shock day {day} FAILED: {exc}")
         world.step()
         if day == 30 and resume_from is None:
-            from vespera.checkpoint import save_checkpoint
+            from world_sim.checkpoint import save_checkpoint
             ckpt_info = save_checkpoint(
                 vault / "checkpoints", world, {"run": "border"})
 
@@ -405,7 +405,7 @@ def main() -> None:
                     help="DAY:TOWN:RESOURCE:VALUE labelled supply shock")
     ap.add_argument("--history", action="store_true", default=False,
                     help="generate + apply pre-sim history at creation "
-                         "(default OFF; see vespera/history_gen.py)")
+                         "(default OFF; see world_sim/history_gen.py)")
     ap.add_argument("--history-depth", type=int, default=100,
                     help="history depth in years (default 100)")
     args = ap.parse_args()

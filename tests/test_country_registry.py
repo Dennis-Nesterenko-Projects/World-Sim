@@ -5,7 +5,7 @@ routes, treasuries, tax rates), the uniqueness invariants, the cw
 publication, and the first-entry-only behaviour that the bit-identical
 gate depends on.
 """
-from vespera.neutral_gen import (
+from world_sim.neutral_gen import (
     COUNTY_GRAIN_ID,
     COUNTY_IRON_ID,
     COUNTY_IRON_NAME,
@@ -22,7 +22,7 @@ import copy
 
 import pytest
 
-from vespera.country_registry import (
+from world_sim.country_registry import (
     CountryEntry,
     CountryRegistry,
     FIRST_ENTRY,
@@ -65,15 +65,15 @@ def test_first_entry_matches_generated_structure():
 
 
 def test_module_constants_are_entry_views():
-    from vespera.companies import GOV_SPLIT, TOWN_COUNTY as cc
-    from vespera.governments import (
+    from world_sim.companies import GOV_SPLIT, TOWN_COUNTY as cc
+    from world_sim.governments import (
         COUNTY_TOWNS, TAX_RATES, TOWN_COUNTY as gc, TOWN_POPULATION as gp,
     )
-    from vespera.institutions import TOWN_POPULATION as ip
-    from vespera.market import TOWNS_BACKBONE
-    from vespera.services import TOWN_POPULATION as sp
-    from vespera.transport import ROUTE_DISTANCE
-    from vespera.unified_world import TOWN_OF_COUNTY
+    from world_sim.institutions import TOWN_POPULATION as ip
+    from world_sim.market import TOWNS_BACKBONE
+    from world_sim.services import TOWN_POPULATION as sp
+    from world_sim.transport import ROUTE_DISTANCE
+    from world_sim.unified_world import TOWN_OF_COUNTY
     assert gp is FIRST_ENTRY.town_population
     assert sp is FIRST_ENTRY.town_population
     assert ip is FIRST_ENTRY.town_population
@@ -88,7 +88,7 @@ def test_module_constants_are_entry_views():
 
 
 def test_unified_towns_match_entry():
-    from vespera.unified_world import TOWNS
+    from world_sim.unified_world import TOWNS
     assert [t.name for t in TOWNS] == list(FIRST_ENTRY.towns)
     for t in TOWNS:
         assert t.population == FIRST_ENTRY.town_population[t.name]
@@ -157,7 +157,7 @@ def test_get_registry_fallback():
 
 
 def test_governments_world_publishes_registry():
-    from vespera.governments import GovernmentsWorld
+    from world_sim.governments import GovernmentsWorld
     govw = GovernmentsWorld(seed=20261024)
     reg = govw.unified.cw.country_registry
     assert list(reg.entries) == [PRIMARY_COUNTRY_ID]
@@ -168,7 +168,7 @@ def test_governments_world_publishes_registry():
 
 
 def test_route_permit_unchanged_for_first_entry():
-    from vespera.governments import GovernmentsWorld
+    from world_sim.governments import GovernmentsWorld
     govw = GovernmentsWorld(seed=20261024)
     assert govw.route_permit((TOWN_IRON,)) == ("town", f"town_{TOWN_IRON.lower()}")
     assert govw.route_permit((TOWN_IRON, TOWN_TIMBER)) == (

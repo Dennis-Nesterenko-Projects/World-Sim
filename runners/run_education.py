@@ -9,7 +9,7 @@ god-mode interventions are re-applied in this run: this is
 an organic run, and no school opening, class intake,
 graduation, or student outcome is scripted for a
 specific entity.  Schools form by the documented
-premises rule in vespera/education.py, enrolment follows
+premises rule in world_sim/education.py, enrolment follows
 the documented child-cohort demand index, and graduations
 follow the documented programme lengths.
 
@@ -27,15 +27,15 @@ from __future__ import annotations
 import sys as _sys
 from pathlib import Path as _Path
 _sys.path.insert(0, str(_Path(__file__).resolve().parent.parent))
-from vespera.paths import EVIDENCE_ROOT, REPO_ROOT, RUNS_ROOT, VAULTS_ROOT
+from world_sim.paths import EVIDENCE_ROOT, REPO_ROOT, RUNS_ROOT, VAULTS_ROOT
 
-from vespera.neutral_gen import (
+from world_sim.neutral_gen import (
     TOWN_IRON,
 )
 
 from pathlib import Path
 
-from vespera.education import EducationWorld
+from world_sim.education import EducationWorld
 
 VAULT = VAULTS_ROOT / "Education_Vault"
 DAYS = 75

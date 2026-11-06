@@ -1,5 +1,5 @@
 """Tests for the optimisation Tier A item 4 formation-phase index
-and grid-allocation fusion (vespera/construction.py).
+and grid-allocation fusion (world_sim/construction.py).
 
 Pure engineering: the phase-scoped index and the fused passes must
 return exactly what the live scans returned.  The 75-day gate pilot
@@ -11,7 +11,7 @@ from the fused pass == ratios from the live helpers, and worlds
 unpickled from pre-index checkpoints (no _formation_ctx attribute)
 fall back to the live scans.
 """
-from vespera.neutral_gen import (
+from world_sim.neutral_gen import (
     TOWN_GRAIN,
     TOWN_IRON,
     TOWN_TIMBER,
@@ -19,8 +19,8 @@ from vespera.neutral_gen import (
 import pickle
 import unittest
 
-from vespera.construction import ConstructionWorld
-from vespera.emergent_generation import RESOURCE_PRICES, TRANSFORMS, Town
+from world_sim.construction import ConstructionWorld
+from world_sim.emergent_generation import RESOURCE_PRICES, TRANSFORMS, Town
 
 
 def make_world():
@@ -122,7 +122,7 @@ class TestFormationIndex(unittest.TestCase):
             self.assertEqual(w.grid_state[town]["demand"], w.grid_demand(town))
 
     def test_allocation_ratios_match_live_helpers(self):
-        from vespera.construction import STARVED_RATIO
+        from world_sim.construction import STARVED_RATIO
         w = make_world()
         w.run(20)
         # Brute-force ratios from the live helpers, before the call.

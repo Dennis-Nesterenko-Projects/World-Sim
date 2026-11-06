@@ -4,7 +4,7 @@ New tests only; no existing test is modified. Short runs (<= 20
 days) keep the suite fast; the 75-day gates are proved by
 run_gt_canada.py, not by these tests.
 """
-from vespera.neutral_gen import (
+from world_sim.neutral_gen import (
     TOWN_GRAIN,
     TOWN_IRON,
     TOWN_TIMBER,
@@ -12,14 +12,14 @@ from vespera.neutral_gen import (
 
 import unittest
 
-from vespera.gt_canada import (
+from world_sim.gt_canada import (
     CALIB_PROVENANCE,
     CANADA_CALIB_REFS,
     PAYER_SHARES,
     ROLE_TOWNS,
     GT_Canada_World,
 )
-from vespera.ground_truth_pilot import (
+from world_sim.ground_truth_pilot import (
     CountyActivity,
     route_payer_bill,
     validate_shares,

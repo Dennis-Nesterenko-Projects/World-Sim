@@ -1,4 +1,4 @@
-"""Long-run harness for Vespera's 10-year run -- HARNESS ONLY.
+"""Long-run harness for World-Sim's 10-year run -- HARNESS ONLY.
 
 This script changes NO simulation rule.  It steps the current
 top world (BailPrisonWorld, which wraps
@@ -21,7 +21,7 @@ which wraps IntegrationWorld) in memory and exports PERIODS ONLY:
     10 times in a full run), never daily.
   * A progress log is flushed after every month and every
     year, and on every threshold crossing, to a workspace
-    path (default ~/workspace/vespera_long_run_progress.log,
+    path (default ~/workspace/world_sim_long_run_progress.log,
     NOT /tmp).  That log is REPORTING for a running sim.
 
 Checkpoint / resume (forward-only, added 2026-10-25):
@@ -33,7 +33,7 @@ Checkpoint / resume (forward-only, added 2026-10-25):
   into a workspace checkpoint directory (CLI default
   <output-dir>/checkpoints, never /tmp for a real run),
   and resumes forward from the latest checkpoint with
-  --resume-from <dir-or-file>.  See vespera/checkpoint.py
+  --resume-from <dir-or-file>.  See world_sim/checkpoint.py
   for the full design: pickle of one world+harness graph,
   sidecar metadata verified BEFORE loading, config
   mismatch refuses, --days is an absolute target day,
@@ -42,7 +42,7 @@ Checkpoint / resume (forward-only, added 2026-10-25):
   rollback / branch-restore feature is provided.  The
   progress log alone still does NOT resume a run; only
   a checkpoint does.  If /tmp is wiped, recreate the
-  venv first (python3 -m venv /tmp/vespera-venv +
+  venv first (python3 -m venv /tmp/world_sim-venv +
   pip install pytest pydantic, or a venv under
   ~/workspace, which persists) -- checkpoint files
   themselves must not live in /tmp.
@@ -114,9 +114,9 @@ from __future__ import annotations
 import sys as _sys
 from pathlib import Path as _Path
 _sys.path.insert(0, str(_Path(__file__).resolve().parent.parent))
-from vespera.paths import EVIDENCE_ROOT, REPO_ROOT, RUNS_ROOT, VAULTS_ROOT
+from world_sim.paths import EVIDENCE_ROOT, REPO_ROOT, RUNS_ROOT, VAULTS_ROOT
 
-from vespera.neutral_gen import (
+from world_sim.neutral_gen import (
     CAPITAL_TOWN,
     TOWN_IRON,
 )
@@ -128,7 +128,7 @@ import time
 from pathlib import Path
 
 
-from vespera.checkpoint import (
+from world_sim.checkpoint import (
     CheckpointConfigError,
     DEFAULT_CHECKPOINT_EVERY,
     load_checkpoint,
@@ -136,14 +136,14 @@ from vespera.checkpoint import (
     resolve_resume_path,
     save_checkpoint,
 )
-from vespera.bail_prison import BailPrisonWorld
+from world_sim.bail_prison import BailPrisonWorld
 
 SEED = 20261024
 MONTH_DAYS = 30
 YEAR_DAYS = 360
 DEFAULT_DAYS = 360
 DEFAULT_OUTPUT = RUNS_ROOT / "LongRun_Vault"
-DEFAULT_PROGRESS = Path.home() / "workspace" / "vespera_long_run_progress.log"
+DEFAULT_PROGRESS = Path.home() / "workspace" / "world_sim_long_run_progress.log"
 
 # Monthly keys: every key here is computed by light_sample()
 # from a layer running total or a small town-keyed dict, and
@@ -1205,7 +1205,7 @@ def _harness_state(initial_trade_stock, initial_stage, monthly_rows,
                    elapsed_prior=0.0):
     """The harness state that must travel with a checkpoint.
     It is pickled in ONE graph with the world (see
-    vespera/checkpoint.py), so prev_settlements objects are
+    world_sim/checkpoint.py), so prev_settlements objects are
     the same objects as in the world, not copies."""
     return {
         "initial_trade_stock": initial_trade_stock,
@@ -1245,7 +1245,7 @@ def run_long_run(days, output_dir, progress_path=None, seed=SEED,
     checkpoint is already in the checkpoint state).
 
     Checkpoint / resume (forward-only, see
-    vespera/checkpoint.py): if `checkpoint_dir` is given,
+    world_sim/checkpoint.py): if `checkpoint_dir` is given,
     the full world + harness state is checkpointed at
     every `checkpoint_every` days, but only at month
     boundaries in practice (the harness checkpoints after
@@ -1293,14 +1293,14 @@ def run_long_run(days, output_dir, progress_path=None, seed=SEED,
         # is impossible for the world itself (pickle), so
         # verify the sidecar metadata first, then load.
         # Only checkpoints from the user's own directory
-        # may be loaded; see vespera/checkpoint.py header.
+        # may be loaded; see world_sim/checkpoint.py header.
         pkl_path = resolve_resume_path(resume_from)
         meta = metadata_for(pkl_path)
         if meta is None or meta.get("seed") is None:
             raise CheckpointConfigError(
                 f"checkpoint {pkl_path} has no verifiable sidecar metadata; "
                 "refusing to resume without a seed/mode/capital check")
-        from vespera.checkpoint import verify_config as _verify_config
+        from world_sim.checkpoint import verify_config as _verify_config
         _verify_config(meta, seed=seed, expansion_mode="population_growth",
                        capital_town=TOWN_IRON)
         ckpt_day = int(meta.get("day", -1))
@@ -1531,7 +1531,7 @@ def run_long_run(days, output_dir, progress_path=None, seed=SEED,
         f"- Monthly rows: {len(monthly_rows)}; year files: {len(year_snaps)}; "
         f"identity rows: {len(identity_rows)}; threshold log entries: {len(threshold_log)}.\n",
         "- No daily snapshot, no daily files, no per-entity files.  Progress log alone "
-        "does not resume a run; forward-only checkpoint/resume (vespera/checkpoint.py) "
+        "does not resume a run; forward-only checkpoint/resume (world_sim/checkpoint.py) "
         "does, from the last month-boundary checkpoint.  No rollback / branch-restore.\n",
         "\n## Timing blocks (step time only, 15-day blocks)\n\n",
     ]

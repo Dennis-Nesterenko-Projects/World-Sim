@@ -1,5 +1,5 @@
-"""Tests for vespera/religion.py — religion/culture institutions."""
-from vespera.neutral_gen import (
+"""Tests for world_sim/religion.py — religion/culture institutions."""
+from world_sim.neutral_gen import (
     TOWN_GRAIN,
     TOWN_IRON,
     TOWN_TIMBER,
@@ -7,7 +7,7 @@ from vespera.neutral_gen import (
     COUNTY_IRON_NAME,
 )
 
-from vespera.religion import Org, ReligionWorld
+from world_sim.religion import Org, ReligionWorld
 
 
 def _world(days=10):

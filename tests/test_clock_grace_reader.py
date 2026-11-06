@@ -8,7 +8,7 @@ checkpoint shape) closes as before. Day is advanced explicitly
 between _food_step calls, the same direct-drive pattern as
 test_processor_starvation_closure.
 """
-from vespera.neutral_gen import (
+from world_sim.neutral_gen import (
     TOWN_IRON,
 )
 
@@ -17,8 +17,8 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
-from vespera.construction import COperation
-from vespera.food_chain import FoodChainWorld
+from world_sim.construction import COperation
+from world_sim.food_chain import FoodChainWorld
 
 
 def _op(eid, town, output, kind, capacity, workforce, margin, sector="Food"):

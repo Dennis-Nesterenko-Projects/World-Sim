@@ -1,6 +1,6 @@
 import unittest
-from vespera.core.graphs import GraphManager, ObservationRecord
-from vespera.core.relationships import Relationship, Directionality
+from world_sim.core.graphs import GraphManager, ObservationRecord
+from world_sim.core.relationships import Relationship, Directionality
 
 
 class TestGraphs(unittest.TestCase):

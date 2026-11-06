@@ -7,15 +7,15 @@ re-purchase for the same family, an outside writer inserting a
 stripped after unpickling), and direct calls outside a step
 falling back to live scans.
 """
-from vespera.neutral_gen import (
+from world_sim.neutral_gen import (
     TOWN_IRON,
 )
 
 import pickle
 
-from vespera.central_bank import CentralBankWorld
-from vespera.housing import HousingWorld
-from vespera.safety_net import SafetyNetWorld
+from world_sim.central_bank import CentralBankWorld
+from world_sim.housing import HousingWorld
+from world_sim.safety_net import SafetyNetWorld
 
 
 def _housing_with_purchase():
@@ -82,7 +82,7 @@ def test_outside_rented_unit_does_not_pollute_index():
     # housing.units.  _family_unit only matches "owned", so
     # such a unit must never be returned, and must not poison
     # the index for a later real purchase.
-    from vespera.housing import HousingUnit
+    from world_sim.housing import HousingUnit
     w = HousingWorld(seed=20261024)
     w.run(10)
     fam = next(iter(w.families.values()))
