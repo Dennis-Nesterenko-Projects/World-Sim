@@ -41,6 +41,8 @@ _sys.path.insert(0, str(_Path(__file__).resolve().parent.parent))
 from vespera.paths import EVIDENCE_ROOT, REPO_ROOT, RUNS_ROOT, VAULTS_ROOT
 
 from vespera.neutral_gen import (
+    PRIMARY_COUNTRY_ID,
+    SECOND_COUNTRY_ID,
     TOWN_IRON,
 )
 
