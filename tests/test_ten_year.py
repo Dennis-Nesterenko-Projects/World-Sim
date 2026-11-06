@@ -14,7 +14,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
-from run_ten_year import Refs, check_thresholds, snapshot
+from runners.run_ten_year import Refs, check_thresholds, snapshot
 
 
 def _world(days=5):

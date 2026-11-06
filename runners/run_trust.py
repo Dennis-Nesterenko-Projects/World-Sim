@@ -30,6 +30,11 @@ vs settlement values) for the audit build to start from, without
 changing any grievance behaviour.
 """
 from __future__ import annotations
+import sys as _sys
+from pathlib import Path as _Path
+_sys.path.insert(0, str(_Path(__file__).resolve().parent.parent))
+from vespera.paths import EVIDENCE_ROOT, REPO_ROOT, RUNS_ROOT, VAULTS_ROOT
+
 from vespera.neutral_gen import (
     TOWN_GRAIN,
     TOWN_IRON,
@@ -42,8 +47,7 @@ from pathlib import Path
 from vespera.bail_prison import BailPrisonWorld
 from vespera.governments import trust_state
 
-ROOT = Path(__file__).resolve().parent
-VAULT = ROOT / "Trust_Vault"
+VAULT = VAULTS_ROOT / "Trust_Vault"
 DAYS = 75
 SEED = 20261024
 TOWNS = (TOWN_IRON, TOWN_GRAIN, TOWN_TIMBER)

@@ -36,6 +36,11 @@ run below never enables it).
 """
 
 from __future__ import annotations
+import sys as _sys
+from pathlib import Path as _Path
+_sys.path.insert(0, str(_Path(__file__).resolve().parent.parent))
+from vespera.paths import EVIDENCE_ROOT, REPO_ROOT, RUNS_ROOT, VAULTS_ROOT
+
 from vespera.neutral_gen import (
     TOWN_IRON,
 )
@@ -48,7 +53,6 @@ from vespera.country_registry import generate_second_entry
 from vespera.country_registry import get_registry
 from vespera.transport_leg import TransportLegWorld
 
-ROOT = Path(__file__).resolve().parent
 SEED = 20261024
 
 
@@ -417,15 +421,15 @@ def run(days: int, vault: Path, resume_from=None, baseline_json=None,
 def main() -> None:
     ap = argparse.ArgumentParser()
     ap.add_argument("--days", type=int, default=75)
-    ap.add_argument("--vault", default="Registry_Vault")
+    ap.add_argument("--vault", default=VAULTS_ROOT / "Registry_Vault")
     ap.add_argument("--resume-from", default=None)
     ap.add_argument("--baseline-json", default=None)
     ap.add_argument("--second-entry", action="store_true")
     args = ap.parse_args()
-    vault = args.vault
-    if args.second_entry and vault == "Registry_Vault":
-        vault = "Registry_Vault_Smoke"
-    run(args.days, ROOT / vault, args.resume_from, args.baseline_json,
+    vault = Path(args.vault)
+    if args.second_entry and vault.name == "Registry_Vault":
+        vault = VAULTS_ROOT / "Registry_Vault_Smoke"
+    run(args.days, VAULTS_ROOT / vault, args.resume_from, args.baseline_json,
         second_entry=args.second_entry)
 
 

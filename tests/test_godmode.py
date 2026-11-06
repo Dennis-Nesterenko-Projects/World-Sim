@@ -3,7 +3,7 @@
 Pure-formula tests use exact identities (object mass,
 hauling loads, operator fund).  Full-world tests run
 only 10 days (the backbone is expensive to step); the
-75-day run proof is in GodMode_Vault, not here.  No
+75-day run proof is in evidence/vaults/GodMode_Vault, not here.  No
 intervention in tests is presented as an organic
 formation: forced and organic counts are checked
 separately.

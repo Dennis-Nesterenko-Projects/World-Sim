@@ -111,6 +111,11 @@ series, not pass/fail):
 """
 
 from __future__ import annotations
+import sys as _sys
+from pathlib import Path as _Path
+_sys.path.insert(0, str(_Path(__file__).resolve().parent.parent))
+from vespera.paths import EVIDENCE_ROOT, REPO_ROOT, RUNS_ROOT, VAULTS_ROOT
+
 from vespera.neutral_gen import (
     CAPITAL_TOWN,
     TOWN_IRON,
@@ -122,8 +127,6 @@ import sys
 import time
 from pathlib import Path
 
-ROOT = Path(__file__).resolve().parent
-sys.path.insert(0, str(ROOT))
 
 from vespera.checkpoint import (
     CheckpointConfigError,
@@ -139,7 +142,7 @@ SEED = 20261024
 MONTH_DAYS = 30
 YEAR_DAYS = 360
 DEFAULT_DAYS = 360
-DEFAULT_OUTPUT = ROOT / "LongRun_Vault"
+DEFAULT_OUTPUT = RUNS_ROOT / "LongRun_Vault"
 DEFAULT_PROGRESS = Path.home() / "workspace" / "vespera_long_run_progress.log"
 
 # Monthly keys: every key here is computed by light_sample()

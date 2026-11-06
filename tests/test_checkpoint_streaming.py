@@ -9,7 +9,7 @@ unchanged.  This is a RAM saving only — it is NOT a
 step-time fix, and no test here claims one.
 
 All checkpoints in this file live under tmp_path, never
-LongRun_Vault/.
+evidence/runs/LongRun_Vault/.
 """
 from vespera.neutral_gen import (
     TOWN_IRON,

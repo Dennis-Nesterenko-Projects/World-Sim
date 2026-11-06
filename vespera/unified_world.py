@@ -343,7 +343,7 @@ class UnifiedWorld:
         self.cw.country_registry = reg
         # Lantern chain, reused (not rebuilt): importing the run
         # script is safe -- its run() is guarded by __main__.
-        from run_supply_chain import build_world as build_lantern
+        from runners.run_supply_chain import build_world as build_lantern
         self.lantern: SupplyChainWorld = build_lantern()
         self.lantern_towns = dict(NODE_TOWNS)
         self.lantern_workforce_by_town: Dict[str, float] = {}

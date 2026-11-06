@@ -8,6 +8,11 @@ Reports/Shadow_Tables.md, Reports/CALIB_Provenance.md,
 Reports/Day_15/30/45/60/75.md, Entities/Country_Profile.md,
 Entities/County_Audit.md, Entities/Shadow_Ledger.md.
 """
+import sys as _sys
+from pathlib import Path as _Path
+_sys.path.insert(0, str(_Path(__file__).resolve().parent.parent))
+from vespera.paths import EVIDENCE_ROOT, REPO_ROOT, RUNS_ROOT, VAULTS_ROOT
+
 from vespera.neutral_gen import (
     TOWN_GRAIN,
     TOWN_IRON,
@@ -19,7 +24,6 @@ import math
 import os
 import sys
 
-sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
 from vespera.gt_australia import (  # noqa: E402
     AU_CASH_RATE_PATH,
@@ -36,8 +40,7 @@ from vespera.ground_truth_pilot import render_summary_sections  # noqa: E402
 
 DAYS = 75
 SEED = 20261024
-VAULT = os.path.join(os.path.dirname(os.path.abspath(__file__)),
-                      "GT_Australia_Vault")
+VAULT = VAULTS_ROOT / "GT_Australia_Vault"
 
 
 def fmt_money(value: float) -> str:

@@ -32,7 +32,7 @@ import pytest
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
-from run_long_run import MONTHLY_KEYS, run_long_run
+from runners.run_long_run import MONTHLY_KEYS, run_long_run
 from vespera.checkpoint import (
     CheckpointConfigError,
     find_latest,
@@ -180,7 +180,7 @@ def test_checkpoint_latest_discovery_and_pruning(tmp_path):
     # Save at day 5, then at day 30 via two separate worlds
     # (the day number comes from world.day, so step the
     # second world further; both are in tmp_path, never
-    # LongRun_Vault).
+    # evidence/runs/LongRun_Vault).
     save_checkpoint(ckpt_dir, w, _harness_state_for(w))
     w30 = _world(30)
     save_checkpoint(ckpt_dir, w30, _harness_state_for(w30))
@@ -225,7 +225,7 @@ def test_resume_refuses_when_already_at_target(tmp_path):
 
 
 def _run_cli(args, cwd):
-    return subprocess.run([sys.executable, "run_long_run.py"] + args,
+    return subprocess.run([sys.executable, "runners/run_long_run.py"] + args,
                           cwd=str(cwd), capture_output=True, text=True, timeout=600)
 
 
@@ -240,7 +240,7 @@ def test_simulated_kill_resume_matches_uninterrupted(tmp_path):
     75 days in a NEW subprocess, and compare its monthly
     aggregates and threshold log to an uninterrupted
     75-day run in a third subprocess.  All outputs are
-    under tmp_path, never LongRun_Vault/."""
+    under tmp_path, never evidence/runs/LongRun_Vault/."""
     root = Path(__file__).resolve().parent.parent
     # Segment 1: 30 days, checkpointing on.
     r1 = _run_cli(["--days", "30", "--output-dir", str(tmp_path / "resumed"),

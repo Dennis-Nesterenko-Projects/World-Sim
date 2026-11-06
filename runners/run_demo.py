@@ -1,3 +1,8 @@
+import sys as _sys
+from pathlib import Path as _Path
+_sys.path.insert(0, str(_Path(__file__).resolve().parent.parent))
+from vespera.paths import EVIDENCE_ROOT, REPO_ROOT, RUNS_ROOT, VAULTS_ROOT
+
 import os
 import shutil
 from vespera.simulation import VesperaWorld
@@ -8,7 +13,7 @@ from vespera.core.events import SimulationEvent, StateMutation
 from vespera.agents.contracts import RequestContract, ResponseContract
 
 def run():
-    vault_path = "c:/Users/Personal/Documents/antigravity/valiant-hopper/Vespera_Vault"
+    vault_path = EVIDENCE_ROOT / "vaults" / "Vespera_Vault"
     os.makedirs(vault_path, exist_ok=True)
 
     world = VesperaWorld(vault_path=vault_path)

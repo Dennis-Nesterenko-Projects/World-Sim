@@ -45,6 +45,11 @@ All counts are aggregate by town; no named individuals.
 """
 
 from __future__ import annotations
+import sys as _sys
+from pathlib import Path as _Path
+_sys.path.insert(0, str(_Path(__file__).resolve().parent.parent))
+from vespera.paths import EVIDENCE_ROOT, REPO_ROOT, RUNS_ROOT, VAULTS_ROOT
+
 from vespera.neutral_gen import (
     TOWN_IRON,
 )
@@ -55,10 +60,8 @@ import sys
 import time
 from pathlib import Path
 
-ROOT = Path(__file__).resolve().parent
-sys.path.insert(0, str(ROOT))
 from vespera.towns_capital import TownsCapitalWorld
-VAULT = ROOT / "TenYear_Vault"
+VAULT = VAULTS_ROOT / "TenYear_Vault"
 SEED = 20261024
 PILOT_DAYS = 360
 FULL_DAYS = 3600

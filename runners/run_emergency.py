@@ -22,6 +22,11 @@ simulation effects; no violent or graphic injury detail.
 """
 
 from __future__ import annotations
+import sys as _sys
+from pathlib import Path as _Path
+_sys.path.insert(0, str(_Path(__file__).resolve().parent.parent))
+from vespera.paths import EVIDENCE_ROOT, REPO_ROOT, RUNS_ROOT, VAULTS_ROOT
+
 from vespera.neutral_gen import (
     TOWN_IRON,
 )
@@ -31,8 +36,7 @@ from pathlib import Path
 from vespera.emergency import EmergencyWorld
 from vespera.services import TOWNS
 
-ROOT = Path(__file__).resolve().parent
-VAULT = ROOT / "Emergency_Vault"
+VAULT = VAULTS_ROOT / "Emergency_Vault"
 DAYS = 75
 SEED = 20261024
 

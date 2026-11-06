@@ -1,7 +1,7 @@
 """Tests for vespera/property.py: management firms, brokers,
 individual landlords.  No run numbers are asserted here
 except through the live world objects these tests build;
-a full-run proof lives in Property_Vault (run_property.py).
+a full-run proof lives in evidence/vaults/Property_Vault (run_property.py).
 """
 from vespera.neutral_gen import (
     TOWN_GRAIN,

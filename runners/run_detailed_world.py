@@ -12,6 +12,10 @@ Run:  python run_detailed_world.py
 Vault: Detailed_Vault/ (next to this script)
 """
 from __future__ import annotations
+import sys as _sys
+from pathlib import Path as _Path
+_sys.path.insert(0, str(_Path(__file__).resolve().parent.parent))
+from vespera.paths import EVIDENCE_ROOT, REPO_ROOT, RUNS_ROOT, VAULTS_ROOT
 
 import os
 from pathlib import Path
@@ -37,8 +41,7 @@ from vespera.core.relationships import Relationship, Directionality
 from vespera.core.events import SimulationEvent, StateMutation
 from vespera.persistence.rollups import summarize_period
 
-ROOT = Path(__file__).resolve().parent
-VAULT = ROOT / "Detailed_Vault"
+VAULT = VAULTS_ROOT / "Detailed_Vault"
 
 # ---------------------------------------------------------------- helpers
 _rel_counter = [0]

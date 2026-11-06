@@ -6,7 +6,7 @@ It never spawns, generates, or fixtures a name. The list lives here
 so the gate travels with the code; the census that produced it is
 filed in the goal hidden_files (scrub-census-2026-11-05.md).
 
-Scope is lane 1 only: vespera/ code, tests/, run_*.py runners.
+Scope is lane 1 only: vespera/ code, tests/, runners/ scripts.
 Vaults (lane 2) and docs (lane 3) are out of scope here. The scan
 excludes .git explicitly (history is immutable by panel ruling) and
 __pycache__/*.pyc (compiled cache regenerates, never hand-edited).
@@ -58,7 +58,7 @@ def _scan_files():
     for path in sorted((ROOT / "tests").rglob("*.py")):
         if "__pycache__" not in path.parts and path.name != "test_banned_names.py":
             files.append(path)
-    files.extend(sorted(ROOT.glob("run_*.py")))
+    files.extend(sorted((ROOT / "runners").glob("*.py")))
     return files
 
 
@@ -98,7 +98,7 @@ def test_no_banned_name_in_git_tree_list():
     import subprocess
 
     out = subprocess.run(
-        ["git", "ls-files", "vespera", "tests", "run_*.py"],
+        ["git", "ls-files", "vespera", "tests", "runners"],
         cwd=ROOT, capture_output=True, text=True, check=True).stdout
     listed = {ROOT / line for line in out.splitlines() if line}
     scanned = set(_scan_files())

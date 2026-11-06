@@ -57,6 +57,11 @@ construction, grid lines, university and graduates)
 """
 
 from __future__ import annotations
+import sys as _sys
+from pathlib import Path as _Path
+_sys.path.insert(0, str(_Path(__file__).resolve().parent.parent))
+from vespera.paths import EVIDENCE_ROOT, REPO_ROOT, RUNS_ROOT, VAULTS_ROOT
+
 from vespera.neutral_gen import (
     TOWN_IRON,
 )
@@ -69,8 +74,7 @@ from vespera.unified_world import (
     CHARACTERS, GEOGRAPHY, NAMED_PLACES, PRIMARY_FACTIONS, UnifiedEvent,
 )
 
-ROOT = Path(__file__).resolve().parent
-VAULT = ROOT / "Institutions_Vault"
+VAULT = VAULTS_ROOT / "Institutions_Vault"
 DAYS = 75
 SEED = 20261024
 

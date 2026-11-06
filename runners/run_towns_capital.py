@@ -41,6 +41,11 @@ works in the capital record.
 """
 
 from __future__ import annotations
+import sys as _sys
+from pathlib import Path as _Path
+_sys.path.insert(0, str(_Path(__file__).resolve().parent.parent))
+from vespera.paths import EVIDENCE_ROOT, REPO_ROOT, RUNS_ROOT, VAULTS_ROOT
+
 from vespera.neutral_gen import (
     TOWN_IRON,
 )
@@ -52,8 +57,7 @@ from vespera.towns_capital import (
     EXPANSION_MODE, POP_GROWTH_TOTAL_MIN, TownsCapitalWorld,
 )
 
-ROOT = Path(__file__).resolve().parent
-VAULT = ROOT / "TownsCapital_Vault"
+VAULT = VAULTS_ROOT / "TownsCapital_Vault"
 DAYS = 75
 SEED = 20261024
 

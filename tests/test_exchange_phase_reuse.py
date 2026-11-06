@@ -106,7 +106,7 @@ def test_harness_new_package_sample_eco_reuse():
     # The dedup: _new_package_sample with the economy dict
     # light_sample already computed must equal the independent
     # _layer_totals() call it used to make.
-    import run_long_run as h
+    from runners import run_long_run as h
     from vespera.bail_prison import BailPrisonWorld
 
     w = BailPrisonWorld(seed=20261024)

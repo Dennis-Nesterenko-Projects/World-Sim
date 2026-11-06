@@ -31,6 +31,11 @@ in the /tmp diagnostic (pre-fix 15 vs 18, post-fix 15 = 15).
 """
 
 from __future__ import annotations
+import sys as _sys
+from pathlib import Path as _Path
+_sys.path.insert(0, str(_Path(__file__).resolve().parent.parent))
+from vespera.paths import EVIDENCE_ROOT, REPO_ROOT, RUNS_ROOT, VAULTS_ROOT
+
 from vespera.neutral_gen import (
     TOWN_IRON,
 )
@@ -39,8 +44,7 @@ from pathlib import Path
 
 from vespera.bail_prison import BailPrisonWorld
 
-ROOT = Path(__file__).resolve().parent
-VAULT = ROOT / "BailPrison_Vault"
+VAULT = VAULTS_ROOT / "BailPrison_Vault"
 DAYS = 75
 SEED = 20261024
 

@@ -7,7 +7,7 @@ layer to read.  Running this script raises, by design, instead of
 silently producing a second wage authority.
 
 Use ``run_wage_backbone.py`` for the backbone wage run
-(``WageBackbone_Vault/``).
+(``evidence/vaults/WageBackbone_Vault/``).
 """
 
 from __future__ import annotations

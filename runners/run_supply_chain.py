@@ -42,6 +42,11 @@ Days:  12 (baseline, disruption, lagged recovery)
 """
 
 from __future__ import annotations
+import sys as _sys
+from pathlib import Path as _Path
+_sys.path.insert(0, str(_Path(__file__).resolve().parent.parent))
+from vespera.paths import EVIDENCE_ROOT, REPO_ROOT, RUNS_ROOT, VAULTS_ROOT
+
 from vespera.neutral_gen import (
     REGION_NAME,
     TOWN_GRAIN,
@@ -56,8 +61,7 @@ from vespera.supply_chain import (
     WorkforceGroup,
 )
 
-ROOT = Path(__file__).resolve().parent
-VAULT = ROOT / "SupplyChain_Vault"
+VAULT = VAULTS_ROOT / "SupplyChain_Vault"
 DAYS = 12
 HALT_DAYS = {5, 6}
 HALT_NODE = "node_spring"

@@ -27,6 +27,11 @@ no rollback, no second country (the first entry only), no ageing.
 """
 
 from __future__ import annotations
+import sys as _sys
+from pathlib import Path as _Path
+_sys.path.insert(0, str(_Path(__file__).resolve().parent.parent))
+from vespera.paths import EVIDENCE_ROOT, REPO_ROOT, RUNS_ROOT, VAULTS_ROOT
+
 from vespera.neutral_gen import (
     TOWN_IRON,
 )
@@ -37,8 +42,7 @@ from vespera.transport import TransportWorld, ROUTE_DISTANCE, VEHICLE_SPECS
 from vespera.services import TOWNS
 from vespera.unified_world import UnifiedEvent
 
-ROOT = Path(__file__).resolve().parent
-VAULT = ROOT / "Transport_Vault"
+VAULT = VAULTS_ROOT / "Transport_Vault"
 DAYS = 75
 SEED = 20261024
 

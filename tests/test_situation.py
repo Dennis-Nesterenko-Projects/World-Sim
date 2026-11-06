@@ -19,7 +19,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
-from run_situation import DAYS, SEED, run
+from runners.run_situation import DAYS, SEED, run
 
 
 def test_thirty_day_run_completes_with_daily_files(tmp_path):

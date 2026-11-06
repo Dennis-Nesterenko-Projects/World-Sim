@@ -22,6 +22,11 @@ Days:  30
 """
 
 from __future__ import annotations
+import sys as _sys
+from pathlib import Path as _Path
+_sys.path.insert(0, str(_Path(__file__).resolve().parent.parent))
+from vespera.paths import EVIDENCE_ROOT, REPO_ROOT, RUNS_ROOT, VAULTS_ROOT
+
 from vespera.neutral_gen import (
     TOWN_GRAIN,
     TOWN_IRON,
@@ -32,8 +37,7 @@ from pathlib import Path
 
 from vespera.emergent_generation import EmergentWorld, Town
 
-ROOT = Path(__file__).resolve().parent
-VAULT = ROOT / "Generator_Vault"
+VAULT = VAULTS_ROOT / "Generator_Vault"
 DAYS = 30
 SEED = 20261024
 

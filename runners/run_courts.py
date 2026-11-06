@@ -33,6 +33,11 @@ lines, university, banks, unions, and services)
 """
 
 from __future__ import annotations
+import sys as _sys
+from pathlib import Path as _Path
+_sys.path.insert(0, str(_Path(__file__).resolve().parent.parent))
+from vespera.paths import EVIDENCE_ROOT, REPO_ROOT, RUNS_ROOT, VAULTS_ROOT
+
 from vespera.neutral_gen import (
     TOWN_IRON,
 )
@@ -49,8 +54,7 @@ from vespera.unified_world import (
 _STEEL_DIRECTOR = next(
     n.split(",")[0] for _, n, _p, _, _ in CHARACTERS if _p == "steel_plant")
 
-ROOT = Path(__file__).resolve().parent
-VAULT = ROOT / "Courts_Vault"
+VAULT = VAULTS_ROOT / "Courts_Vault"
 DAYS = 75
 SEED = 20261024
 

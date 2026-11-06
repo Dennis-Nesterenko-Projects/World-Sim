@@ -36,6 +36,11 @@ Tariff_schedule is never read. Sheriff_policy has no reader.
 """
 
 from __future__ import annotations
+import sys as _sys
+from pathlib import Path as _Path
+_sys.path.insert(0, str(_Path(__file__).resolve().parent.parent))
+from vespera.paths import EVIDENCE_ROOT, REPO_ROOT, RUNS_ROOT, VAULTS_ROOT
+
 from vespera.neutral_gen import (
     TOWN_GRAIN,
     TOWN_IRON,
@@ -48,7 +53,6 @@ from pathlib import Path
 
 from vespera.market import MarketWorld
 
-ROOT = Path(__file__).resolve().parent
 SEED = 20261024
 SNAP_DAYS = (15, 30, 45, 60, 75)
 
@@ -595,10 +599,10 @@ Adoption in this build does not make any of them Dennis's decision.
 def main() -> None:
     ap = argparse.ArgumentParser()
     ap.add_argument("--days", type=int, default=75)
-    ap.add_argument("--vault", type=str, default="Market_Vault")
+    ap.add_argument("--vault", type=str, default=VAULTS_ROOT / "Market_Vault")
     ap.add_argument("--resume-from", type=str, default=None)
     args = ap.parse_args()
-    run(args.days, ROOT / args.vault, args.resume_from)
+    run(args.days, VAULTS_ROOT / args.vault, args.resume_from)
 
 
 if __name__ == "__main__":

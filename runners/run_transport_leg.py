@@ -35,6 +35,11 @@ Tariff_schedule is never read. Quality has NO leg reader.
 """
 
 from __future__ import annotations
+import sys as _sys
+from pathlib import Path as _Path
+_sys.path.insert(0, str(_Path(__file__).resolve().parent.parent))
+from vespera.paths import EVIDENCE_ROOT, REPO_ROOT, RUNS_ROOT, VAULTS_ROOT
+
 from vespera.neutral_gen import (
     TOWN_IRON,
 )
@@ -45,7 +50,6 @@ from pathlib import Path
 
 from vespera.transport_leg import TransportLegWorld
 
-ROOT = Path(__file__).resolve().parent
 SEED = 20261024
 SNAP_DAYS = (15, 30, 45, 60, 75)
 
@@ -569,10 +573,10 @@ are marked D- and stated with reasons; merged code governs.
 def main() -> None:
     ap = argparse.ArgumentParser()
     ap.add_argument("--days", type=int, default=75)
-    ap.add_argument("--vault", type=str, default="TransportLeg_Vault")
+    ap.add_argument("--vault", type=str, default=VAULTS_ROOT / "TransportLeg_Vault")
     ap.add_argument("--resume-from", type=str, default=None)
     args = ap.parse_args()
-    run(args.days, ROOT / args.vault, resume_from=args.resume_from)
+    run(args.days, VAULTS_ROOT / args.vault, resume_from=args.resume_from)
 
 
 if __name__ == "__main__":

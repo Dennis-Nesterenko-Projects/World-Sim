@@ -27,6 +27,11 @@ such in the Traits report.
 """
 
 from __future__ import annotations
+import sys as _sys
+from pathlib import Path as _Path
+_sys.path.insert(0, str(_Path(__file__).resolve().parent.parent))
+from vespera.paths import EVIDENCE_ROOT, REPO_ROOT, RUNS_ROOT, VAULTS_ROOT
+
 from vespera.neutral_gen import (
     TOWN_IRON,
 )
@@ -35,8 +40,7 @@ from pathlib import Path
 
 from vespera.population_traits import PopulationTraitsWorld
 
-ROOT = Path(__file__).resolve().parent
-VAULT = ROOT / "PopulationTraits_Vault"
+VAULT = VAULTS_ROOT / "PopulationTraits_Vault"
 DAYS = 75
 SEED = 20261024
 

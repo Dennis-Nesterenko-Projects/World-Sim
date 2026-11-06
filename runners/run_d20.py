@@ -74,6 +74,10 @@ Vault: D20_Vault/ (default; refused when non-empty).
 """
 
 from __future__ import annotations
+import sys as _sys
+from pathlib import Path as _Path
+_sys.path.insert(0, str(_Path(__file__).resolve().parent.parent))
+from vespera.paths import EVIDENCE_ROOT, REPO_ROOT, RUNS_ROOT, VAULTS_ROOT
 
 import argparse
 import csv
@@ -85,8 +89,6 @@ import time
 from pathlib import Path
 from typing import Any, Dict, List, Optional, Tuple
 
-ROOT = Path(__file__).resolve().parent
-sys.path.insert(0, str(ROOT))
 
 from vespera import earth_chain
 from vespera import earth_world
@@ -185,7 +187,7 @@ def _commit_hash() -> str:
     try:
         out = subprocess.run(
             ["git", "rev-parse", "HEAD"],
-            cwd=ROOT, capture_output=True, text=True, timeout=30,
+            cwd=REPO_ROOT, capture_output=True, text=True, timeout=30,
         )
     except (OSError, subprocess.SubprocessError):
         return "unavailable"
@@ -738,7 +740,7 @@ def main(argv: Optional[List[str]] = None) -> int:
     parser = argparse.ArgumentParser(description="D20 360-day harness runner.")
     parser.add_argument("--days", type=int, default=D20_DAYS,
                         help="Days to step (360 for the real D20 run; any other count is labelled SMOKE).")
-    parser.add_argument("--output-dir", type=Path, default=ROOT / "D20_Vault",
+    parser.add_argument("--output-dir", type=Path, default=RUNS_ROOT / "D20_Vault",
                         help="Vault directory (refused when non-empty).")
     parser.add_argument("--seed", type=int, default=SEED,
                         help="Chain seed (frozen default 20261024; any other value voids at manifest check).")

@@ -4,7 +4,7 @@ the second entry entry, two-country construction, cross-country refusal,
 per-country central-bank/exchange/policy-rate shape, staff
 partition, and the buyer-attribution fallbacks that the
 first-entry-only gate depends on. The 75-day smoke run itself is
-evidence in Registry_Vault_Smoke/, not a unit test.
+evidence in evidence/vaults/Registry_Vault_Smoke/, not a unit test.
 """
 from vespera.neutral_gen import (
     PRIMARY_COUNTRY_ID,

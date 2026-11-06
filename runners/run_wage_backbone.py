@@ -7,7 +7,7 @@ checkpoint file, and it does NOT attempt a 360-day pilot or a
 verification).
 
 Run:  python run_wage_backbone.py
-Vault: WageBackbone_Vault/
+Vault: evidence/vaults/WageBackbone_Vault/
 Days:  75, seed 20261024, mode population_growth, capital the iron town.
 Chain: BailPrisonWorld -- the backbone chain itself, no wrapper:
 EconomyWorld now owns the wage, publishes it on the shared
@@ -30,6 +30,11 @@ as a criterion here.
 """
 
 from __future__ import annotations
+import sys as _sys
+from pathlib import Path as _Path
+_sys.path.insert(0, str(_Path(__file__).resolve().parent.parent))
+from vespera.paths import EVIDENCE_ROOT, REPO_ROOT, RUNS_ROOT, VAULTS_ROOT
+
 from vespera.neutral_gen import (
     TOWN_GRAIN,
     TOWN_IRON,
@@ -41,8 +46,7 @@ from pathlib import Path
 
 from vespera.bail_prison import BailPrisonWorld
 
-ROOT = Path(__file__).resolve().parent
-VAULT = ROOT / "WageBackbone_Vault"
+VAULT = VAULTS_ROOT / "WageBackbone_Vault"
 DAYS = 75
 SEED = 20261024
 TOWNS = (TOWN_IRON, TOWN_GRAIN, TOWN_TIMBER)

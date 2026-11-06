@@ -31,6 +31,11 @@ Days:  20
 """
 
 from __future__ import annotations
+import sys as _sys
+from pathlib import Path as _Path
+_sys.path.insert(0, str(_Path(__file__).resolve().parent.parent))
+from vespera.paths import EVIDENCE_ROOT, REPO_ROOT, RUNS_ROOT, VAULTS_ROOT
+
 from vespera.neutral_gen import (
     REGION_NAME,
     TOWN_IRON,
@@ -38,7 +43,7 @@ from vespera.neutral_gen import (
 
 from pathlib import Path
 
-from run_supply_chain import build_world
+from runners.run_supply_chain import build_world
 from vespera.conflict import (
     Authority, ConflictState, LabourPool, attempt_replacement,
     generate_demands, make_displaced_group, political_spillover,
@@ -49,8 +54,7 @@ from vespera.population_groups import (
 )
 from vespera.supply_chain import SupplyChainWorld, WorkforceGroup
 
-ROOT = Path(__file__).resolve().parent
-VAULT = ROOT / "Demand_Vault"
+VAULT = VAULTS_ROOT / "Demand_Vault"
 DAYS = 20
 HALT_DAYS = {5, 6}
 HALT_NODE = "node_spring"

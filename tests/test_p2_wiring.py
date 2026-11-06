@@ -16,7 +16,7 @@ from unittest.mock import MagicMock
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
-from run_long_run import check_thresholds
+from runners.run_long_run import check_thresholds
 from vespera.companies import CompaniesWorld, Company, Utility
 from vespera.environment import EnvironmentWorld
 from vespera.services import SERVICE_NEEDS, ServicesWorld

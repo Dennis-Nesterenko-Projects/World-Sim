@@ -14,8 +14,8 @@ import pytest
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
-import run_household_cash as runner
-from run_household_cash import (
+from runners import run_household_cash as runner
+from runners.run_household_cash import (
     WrapVoid,
     _harness_state_for,
     build_wrapped_world,

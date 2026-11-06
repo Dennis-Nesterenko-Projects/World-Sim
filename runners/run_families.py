@@ -32,6 +32,11 @@ role removal, NOT by age).
 """
 
 from __future__ import annotations
+import sys as _sys
+from pathlib import Path as _Path
+_sys.path.insert(0, str(_Path(__file__).resolve().parent.parent))
+from vespera.paths import EVIDENCE_ROOT, REPO_ROOT, RUNS_ROOT, VAULTS_ROOT
+
 from vespera.neutral_gen import (
     TOWN_IRON,
 )
@@ -42,8 +47,7 @@ from vespera.families import FamiliesWorld
 from vespera.services import TOWNS
 from vespera.unified_world import UnifiedEvent
 
-ROOT = Path(__file__).resolve().parent
-VAULT = ROOT / "Families_Vault"
+VAULT = VAULTS_ROOT / "Families_Vault"
 DAYS = 75
 SEED = 20261024
 

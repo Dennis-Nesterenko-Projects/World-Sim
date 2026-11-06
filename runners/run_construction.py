@@ -51,6 +51,11 @@ Days:  40
 """
 
 from __future__ import annotations
+import sys as _sys
+from pathlib import Path as _Path
+_sys.path.insert(0, str(_Path(__file__).resolve().parent.parent))
+from vespera.paths import EVIDENCE_ROOT, REPO_ROOT, RUNS_ROOT, VAULTS_ROOT
+
 from vespera.neutral_gen import (
     TOWN_GRAIN,
     TOWN_IRON,
@@ -62,8 +67,7 @@ from pathlib import Path
 from vespera.construction import ConstructionWorld
 from vespera.emergent_generation import LogEntry, Town
 
-ROOT = Path(__file__).resolve().parent
-VAULT = ROOT / "Construction_Vault"
+VAULT = VAULTS_ROOT / "Construction_Vault"
 DAYS = 60  # 60, not 40: generators open ~day 38 (tool chain), lines need permit+construction after that, and grid maintenance threshold needs ~16 days of generator operation
 SEED = 20261024
 

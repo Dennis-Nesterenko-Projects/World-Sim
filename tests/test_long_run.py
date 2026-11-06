@@ -25,7 +25,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
-from run_long_run import (
+from runners.run_long_run import (
     MONTHLY_KEYS,
     Refs,
     check_thresholds,

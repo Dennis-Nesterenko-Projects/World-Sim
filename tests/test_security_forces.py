@@ -2,7 +2,7 @@
 
 Pure-formula and single-force tests avoid stepping the full
 backbone (which is expensive); full-world tests run only 10
-days.  The 75-day run proof is in SecurityForces_Vault, not
+days.  The 75-day run proof is in evidence/vaults/SecurityForces_Vault, not
 here.  No case, deployment, or oversight outcome in tests is
 presented as an organic run formation: forced and organic
 counts are checked separately in the run vault.

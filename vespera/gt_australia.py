@@ -52,7 +52,7 @@ by design.
 CALIB DISCIPLINE (spec §8)
 ---------------------------
 Every filled value below cites its library section, publisher, URL,
-and vintage in GT_Australia_Vault/Reports/CALIB_Provenance.md.
+and vintage in evidence/vaults/GT_Australia_Vault/Reports/CALIB_Provenance.md.
 A placeholder the library does not supply at usable granularity is
 left UNFILLED and its shadow is NOT computed — never estimated from
 a mean, a developed-nation average, or another country's figure.

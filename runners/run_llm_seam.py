@@ -45,6 +45,11 @@ Days:  20
 """
 
 from __future__ import annotations
+import sys as _sys
+from pathlib import Path as _Path
+_sys.path.insert(0, str(_Path(__file__).resolve().parent.parent))
+from vespera.paths import EVIDENCE_ROOT, REPO_ROOT, RUNS_ROOT, VAULTS_ROOT
+
 from vespera.neutral_gen import (
     COUNTRY_NAME,
     REGION_NAME,
@@ -53,7 +58,7 @@ from vespera.neutral_gen import (
 
 from pathlib import Path
 
-from run_supply_chain import build_world
+from runners.run_supply_chain import build_world
 from vespera.agents.llm_seam import (
     ACTOR_ID, ACTOR_NAME, ActorScope, GarbageGateway, MockGateway,
     ModelAdapterGateway, apply_effects, build_director_context,
@@ -74,8 +79,7 @@ from vespera.security import (
 )
 from vespera.supply_chain import WorkforceGroup
 
-ROOT = Path(__file__).resolve().parent
-VAULT = ROOT / "LLM_Vault"
+VAULT = VAULTS_ROOT / "LLM_Vault"
 DAYS = 20
 HALT_DAYS = {5, 6}
 HALT_NODE = "node_spring"

@@ -176,7 +176,7 @@ GRAIN_SPOILAGE_PER_DAY = 0.005
 # the clock itself lives in food_chain.py (see grace_until_day).
 STARVATION_GRACE_FLOOR_DAYS = 30
 # --- water-capacity writer probe parameters (SETT item 14, A2, step 2) ---
-# Sized in trio-production-evidence/calibration-filing.md from
+# Sized in evidence/production/trio-production-evidence/calibration-filing.md from
 # re-derived the first entry arithmetic (shortfall ~2542 units). Probe
 # values: expansion is demand-proven only (a water block that day),
 # costed from pool capital, capped per town per day.

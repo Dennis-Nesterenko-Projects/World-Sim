@@ -29,7 +29,7 @@ REPO_ROOT = pathlib.Path(__file__).resolve().parents[1]
 
 def _load_runner():
     spec = importlib.util.spec_from_file_location(
-        "run_d20", REPO_ROOT / "run_d20.py"
+        "run_d20", REPO_ROOT / "runners" / "run_d20.py"
     )
     module = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(module)
@@ -236,7 +236,7 @@ def _run_smoke_cli(output_dir):
     env = dict(os.environ)
     env["PYTHONHASHSEED"] = "0"
     completed = subprocess.run(
-        [sys.executable, str(REPO_ROOT / "run_d20.py"),
+        [sys.executable, str(REPO_ROOT / "runners" / "run_d20.py"),
          "--days", "3", "--output-dir", str(output_dir)],
         cwd=REPO_ROOT, env=env, capture_output=True, text=True, timeout=300,
     )

@@ -36,6 +36,11 @@ No god-mode interventions. No LLM calls. No voting. No rollback.
 """
 
 from __future__ import annotations
+import sys as _sys
+from pathlib import Path as _Path
+_sys.path.insert(0, str(_Path(__file__).resolve().parent.parent))
+from vespera.paths import EVIDENCE_ROOT, REPO_ROOT, RUNS_ROOT, VAULTS_ROOT
+
 from vespera.neutral_gen import (
     TOWN_GRAIN,
     TOWN_IRON,
@@ -49,7 +54,6 @@ from pathlib import Path
 from vespera.fertility import FACTOR_SPECS, FertilityWorld
 from vespera.food_chain import FoodChainWorld
 
-ROOT = Path(__file__).resolve().parent
 SEED = 20261024
 SNAP_DAYS = (15, 30, 45, 60, 75)
 
@@ -631,7 +635,7 @@ def run_fertility(days: int):
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--days", type=int, default=75)
-    ap.add_argument("--vault", type=Path, default=ROOT / "FoodChain_Vault")
+    ap.add_argument("--vault", type=Path, default=VAULTS_ROOT / "FoodChain_Vault")
     ap.add_argument("--resume-from", type=Path, default=None)
     ap.add_argument("--skip-control", action="store_true")
     ap.add_argument("--skip-fertility", action="store_true")

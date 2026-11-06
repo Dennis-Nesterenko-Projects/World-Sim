@@ -46,6 +46,10 @@ stepping; the vault is discarded); 1 any other failure.
 """
 
 from __future__ import annotations
+import sys as _sys
+from pathlib import Path as _Path
+_sys.path.insert(0, str(_Path(__file__).resolve().parent.parent))
+from vespera.paths import EVIDENCE_ROOT, REPO_ROOT, RUNS_ROOT, VAULTS_ROOT
 
 import argparse
 import csv
@@ -58,8 +62,6 @@ import time
 from pathlib import Path
 from typing import Any, Dict, List, Optional, Tuple
 
-ROOT = Path(__file__).resolve().parent
-sys.path.insert(0, str(ROOT))
 
 from vespera import earth_chain  # noqa: E402
 from vespera import fixture_conservation  # noqa: E402
@@ -138,7 +140,7 @@ def _commit_hash() -> str:
     try:
         out = subprocess.run(
             ["git", "rev-parse", "HEAD"],
-            cwd=ROOT, capture_output=True, text=True, timeout=30,
+            cwd=REPO_ROOT, capture_output=True, text=True, timeout=30,
         )
     except (OSError, subprocess.SubprocessError):
         return "unavailable"
@@ -521,7 +523,7 @@ def _run_leg_subprocess(
     env["PYTHONHASHSEED"] = "0"
     with open(log_path, "w", encoding="utf-8") as log:
         proc = subprocess.run(
-            [sys.executable, str(ROOT / RUNNER_NAME)] + argv,
+            [sys.executable, str(REPO_ROOT / "runners" / RUNNER_NAME)] + argv,
             cwd=str(cwd), env=env, stdout=log, stderr=subprocess.STDOUT,
             timeout=3600,
         )
@@ -546,18 +548,18 @@ def prove(prove_dir: Path, days: int) -> Dict[str, Any]:
     t0 = time.perf_counter()
     rc_a = _run_leg_subprocess(
         ["--days", str(days), "--output-dir", str(leg_a_dir)],
-        prove_dir / "leg-A.log", ROOT,
+        prove_dir / "leg-A.log", REPO_ROOT,
     )
     rc_b1 = _run_leg_subprocess(
         ["--days", str(CHECKPOINT_DAY), "--output-dir", str(leg_b_dir)],
-        prove_dir / "leg-B1.log", ROOT,
+        prove_dir / "leg-B1.log", REPO_ROOT,
     )
     rc_b2 = -1
     if rc_b1 == EXIT_OK:
         rc_b2 = _run_leg_subprocess(
             ["--days", str(days), "--resume-from", str(leg_b_dir / "checkpoints"),
              "--output-dir", str(leg_b2_dir)],
-            prove_dir / "leg-B2.log", ROOT,
+            prove_dir / "leg-B2.log", REPO_ROOT,
         )
     record: Dict[str, Any] = {
         "prove": "household_cash_wrap checkpoint/resume equality",
@@ -620,7 +622,7 @@ def main(argv: Optional[List[str]] = None) -> int:
     parser.add_argument("--days", type=int, default=DAYS,
                         help="Days to step (75 for the proving run).")
     parser.add_argument("--output-dir", type=Path,
-                        default=ROOT / DEFAULT_VAULT,
+                        default=RUNS_ROOT / DEFAULT_VAULT,
                         help="Vault directory (refused when non-empty).")
     parser.add_argument("--seed", type=int, default=SEED,
                         help="Chain seed (frozen default 20261024).")
@@ -629,7 +631,7 @@ def main(argv: Optional[List[str]] = None) -> int:
     parser.add_argument("--prove", action="store_true",
                         help="Run the two-process checkpoint/resume proof.")
     parser.add_argument("--prove-dir", type=Path,
-                        default=ROOT / DEFAULT_PROVE_DIR,
+                        default=RUNS_ROOT / DEFAULT_PROVE_DIR,
                         help="Prove evidence directory (refused when non-empty).")
     args = parser.parse_args(argv)
     try:

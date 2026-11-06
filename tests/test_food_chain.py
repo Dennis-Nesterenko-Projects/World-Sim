@@ -239,7 +239,7 @@ def test_checkpoint_resume_exact():
 def test_main_run_top_is_fertility_world():
     # Panel G3: the main-run top is FertilityWorld over
     # FoodChainWorld; the bare FoodChainWorld top is gone.
-    import run_foodchain
+    from runners import run_foodchain
     src = Path(run_foodchain.__file__).read_text()
     assert ("world = FertilityWorld(seed=SEED, base=FoodChainWorld(seed=SEED))"
             in src)
@@ -249,7 +249,7 @@ def test_main_run_top_is_fertility_world():
 def test_wired_main_run_publishes_fertility_logs(tmp_path):
     # 3-day wired run: Entities/fertility.md rows, figures.json
     # fertility totals, validation passed (panel G5).
-    import run_foodchain
+    from runners import run_foodchain
     vault = tmp_path / "Wired_Vault"
     world, figures = run_foodchain.run(3, vault)
     assert figures["validation_passed"] is True
