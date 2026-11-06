@@ -44,7 +44,7 @@ from world_sim.towns_capital import POP_GROWTH_TOTAL_MIN
 from world_sim.world_state import town_population
 
 WORKTREE = Path(__file__).resolve().parents[1]
-VESPERA_DIR = WORKTREE / "world_sim"
+WORLD_SIM_DIR = WORKTREE / "world_sim"
 SEED = 20261024
 TOWNS = [TOWN_IRON, TOWN_GRAIN, TOWN_TIMBER]
 SEED_POPS = {TOWN_IRON: 12000.0, TOWN_GRAIN: 9000.0, TOWN_TIMBER: 6000.0}
@@ -285,7 +285,7 @@ def test_r6_determinism():
     a.run(20)
     b.run(20)
     assert pops_of(a) == pops_of(b)
-    text = (VESPERA_DIR / "population_refresh.py").read_text()
+    text = (WORLD_SIM_DIR / "population_refresh.py").read_text()
     assert "hash(" not in text
     assert "import random" not in text
 
@@ -365,7 +365,7 @@ def _scan_loop_town_reads():
     via alias, not loop bodies."""
     found = Counter()
     seen = set()
-    for path in sorted(VESPERA_DIR.glob("*.py")):
+    for path in sorted(WORLD_SIM_DIR.glob("*.py")):
         tree = ast.parse(path.read_text())
 
         def collect(node, targets):
@@ -441,7 +441,7 @@ def test_loop_variable_guard_inventory():
 def test_no_writer_no_earth_assumption():
     """Path 2: no adjust_resource call and no resources write in the
     new module; no Earth town names and no grid-cell town reads."""
-    text = (VESPERA_DIR / "population_refresh.py").read_text()
+    text = (WORLD_SIM_DIR / "population_refresh.py").read_text()
     assert "adjust_resource(" not in text
     # Real resource writes only; the docstring's "[...]" placeholder
     # for "no direct writes" is not a write site.

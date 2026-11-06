@@ -100,7 +100,7 @@ def test_adjust_resource_shortfall_flag_records_event():
 
 # ---------------------------------------------------------------- guard
 
-VESPERA_DIR = Path(__file__).resolve().parent.parent / "world_sim"
+WORLD_SIM_DIR = Path(__file__).resolve().parent.parent / "world_sim"
 READ_RE = re.compile(r"towns\[[^\]]+\]\.(population|resources|water_supply)\b")
 WRITE_RE = re.compile(
     r"towns\[[^\]]+\]\.resources\[[^\]]+\]\s*=|\.resources\.update\(")
@@ -122,7 +122,7 @@ UNMIGRATED = Counter({
 
 def _scan(pattern):
     found = Counter()
-    for path in sorted(VESPERA_DIR.glob("*.py")):
+    for path in sorted(WORLD_SIM_DIR.glob("*.py")):
         for line in path.read_text().splitlines():
             for m in pattern.finditer(line):
                 found[(path.name, m.group(0))] += 1
@@ -133,7 +133,7 @@ def test_pilot_caller_migrated():
     found = _scan(READ_RE)
     assert found[("food_chain.py", "towns[town].population")] == 0
     assert found[("food_chain.py", "towns[place].population")] == 0
-    assert "town_population(" in (VESPERA_DIR / "food_chain.py").read_text()
+    assert "town_population(" in (WORLD_SIM_DIR / "food_chain.py").read_text()
 
 
 def test_no_direct_town_resource_writes():
