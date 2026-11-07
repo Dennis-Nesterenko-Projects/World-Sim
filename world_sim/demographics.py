@@ -649,6 +649,17 @@ class DemographicsWorld:
         # so it pickles with the world for checkpoint/resume.
         self.pending_war_deaths: List[dict] = []
         self.war_deaths_applied: List[dict] = []
+        # Q3 clamp ledger: war deaths queued for a town whose
+        # live population fell before consumption (that day's
+        # mortality step_day runs before consume, and several
+        # records for one town compose) are capped at what is
+        # alive, and the clamped-away part is recorded here
+        # with its reason -- never silently dropped, never
+        # counted in deaths_total (no one was alive to kill).
+        # Plain dicts/lists, so they pickle with the world.
+        # Old pickles lack this attribute; consume uses
+        # getattr and creates it on first use.
+        self.war_deaths_clamped: List[dict] = []
         # POPULATION REFRESH (tribunal Q-PR-1, Path 2): daily refresh
         # of Town.population in step(), below. True by default; tests
         # set it False for refresh-OFF comparison runs (R7). Old
@@ -838,8 +849,26 @@ class DemographicsWorld:
         stay queued and the error propagates loudly. Every
         applied record is identity-checked for its town
         before the next record is applied.
+
+        Q3 clamp (invariant guard): a record is capped at
+        its town's LIVE population at consume time -- the
+        town total, or the named cohort's live count when
+        one is named -- because mortality deaths run before
+        consumption and several records for one town compose.
+        The clamped-away part is recorded in
+        war_deaths_clamped and on the applied record
+        (requested / clamped), never in deaths_total: the
+        identity deaths_total == ageing + war still holds
+        exactly, since only applied deaths enter it.
+        TownCohorts.apply_war_deaths still raises on
+        over-debit for direct callers; the clamp keeps
+        queued consumption from ever reaching it. An
+        unknown town still raises, exactly as before.
         """
         applied: List[dict] = []
+        clamped_ledger = getattr(self, "war_deaths_clamped", None)
+        if clamped_ledger is None:
+            clamped_ledger = self.war_deaths_clamped = []
         for record in list(self.pending_war_deaths):
             town = record["town"]
             tc = self.cohorts.get(town)
@@ -850,14 +879,34 @@ class DemographicsWorld:
                     f"war deaths for unknown place {town!r} "
                     f"day {record['day']} engagement "
                     f"{record['engagement_id']}: no cohort set")
+            requested = float(record["count"])
+            if record.get("cohort") is not None:
+                live = float(tc.counts.get(record["cohort"], 0.0))
+            else:
+                live = float(tc.total)
+            count = requested
+            clamped = 0.0
+            if requested - live > 1e-9:
+                count = max(0.0, live)
+                clamped = requested - count
             breakdown = tc.apply_war_deaths(
-                record["count"], record["day"],
+                count, record["day"],
                 record["engagement_id"], record["cohort"])
             tc.check_war_death_identity()
             applied_record = dict(record)
             applied_record["applied"] = breakdown
             applied_record["applied_total"] = sum(breakdown.values())
+            applied_record["requested"] = requested
+            applied_record["clamped"] = clamped
             self.war_deaths_applied.append(applied_record)
+            if clamped > 0:
+                clamped_ledger.append({
+                    "town": town, "cohort": record.get("cohort"),
+                    "requested": requested,
+                    "applied": applied_record["applied_total"],
+                    "clamped": clamped, "day": record["day"],
+                    "engagement_id": record["engagement_id"],
+                    "reason": f"live population at consume time {live}"})
             applied.append(applied_record)
             self.pending_war_deaths.remove(record)
         return applied
@@ -1029,6 +1078,17 @@ class DemographicsWorld:
         return (sum(tc.war_deaths_total for tc in self.cohorts.values())
                 + sum(tc.war_deaths_total
                       for tc in self.settlement_cohorts.values()))
+
+    @property
+    def total_war_deaths_clamped(self) -> float:
+        """Cumulative war deaths clamped away at consumption (Q3).
+
+        Deaths queued for people who were no longer alive
+        when the record was consumed. Recorded, never in
+        deaths_total. Old pickles lack the ledger; reads 0.
+        """
+        return sum(e["clamped"]
+                   for e in getattr(self, "war_deaths_clamped", []))
 
     def war_deaths_by_town(self) -> Dict[str, float]:
         """War deaths consumed per place (towns + settlements, nonzero)."""

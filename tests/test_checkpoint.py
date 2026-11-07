@@ -23,6 +23,7 @@ from world_sim.neutral_gen import (
 
 import csv
 import json
+import pickle
 import subprocess
 import sys
 import time
@@ -38,6 +39,7 @@ from world_sim.checkpoint import (
     find_latest,
     load_checkpoint,
     metadata_for,
+    migrate_checkpoint_v1_to_v2,
     provenance_of,
     save_checkpoint,
     verify_config,
@@ -172,6 +174,106 @@ def test_checkpoint_config_mismatch_refuses(tmp_path):
     with pytest.raises(CheckpointConfigError):
         run_long_run(30, tmp_path / "out", progress_path=tmp_path / "prog.log",
                      seed=99999999, verbose=False, resume_from=tmp_path / "ckpt")
+
+
+def test_verify_config_refuses_format_version_1():
+    # Q3 bar: the checkpoint.py:351-353 refusal branch fires
+    # on a format-version-1 sidecar even when seed, mode, and
+    # capital all match. Version 1 is refused as-is; only the
+    # sanctioned migration may carry it to version 2.
+    meta = {"format_version": 1, "day": 5, "seed": 20261024,
+            "expansion_mode": "population_growth",
+            "capital_town": CAPITAL_TOWN, "coal_event": "day-22",
+            "world_mode": None, "write_seconds": 0.0, "size_bytes": 0}
+    with pytest.raises(CheckpointConfigError):
+        verify_config(meta, seed=20261024, expansion_mode="population_growth",
+                      capital_town=CAPITAL_TOWN)
+
+
+def test_migrate_v1_checkpoint_to_v2_roundtrip(tmp_path):
+    # Q3: a format-version-1 checkpoint with pre-rename
+    # vespera module references migrates to version 2, and
+    # the migrated checkpoint passes verify_config and
+    # round-trips. The source pair is untouched.
+    from world_sim.demographics import TownCohorts
+    src = tmp_path / "v1"
+    src.mkdir()
+    tc = TownCohorts(name="Probe Town")
+    tc.day = 5
+    # Forge the pre-rename reference: the pickler validates
+    # the class module at dump time, so a stub vespera module
+    # tree carrying the real class stands in for it, then is
+    # removed. The stored bytes reference
+    # vespera.demographics.TownCohorts exactly as a real v1
+    # checkpoint does.
+    import sys
+    import types
+    old_module = TownCohorts.__module__
+    vespera_mod = types.ModuleType("vespera")
+    vespera_demo = types.ModuleType("vespera.demographics")
+    vespera_demo.TownCohorts = TownCohorts
+    vespera_mod.demographics = vespera_demo
+    try:
+        sys.modules["vespera"] = vespera_mod
+        sys.modules["vespera.demographics"] = vespera_demo
+        TownCohorts.__module__ = "vespera.demographics"
+        payload = {"version": 1, "world": tc, "harness": {"timings": []}}
+        pkl = src / "ckpt_day000005.pkl"
+        with open(pkl, "wb") as fh:
+            pickle.dump(payload, fh, protocol=4)
+    finally:
+        TownCohorts.__module__ = old_module
+        sys.modules.pop("vespera", None)
+        sys.modules.pop("vespera.demographics", None)
+    sidecar = {"format_version": 1, "day": 5, "seed": 20261024,
+               "expansion_mode": "population_growth",
+               "capital_town": CAPITAL_TOWN, "coal_event": "day-22",
+               "world_mode": None, "write_seconds": 0.0,
+               "size_bytes": pkl.stat().st_size}
+    (src / "ckpt_day000005.json").write_text(json.dumps(sidecar))
+    meta = metadata_for(pkl)
+    assert meta["format_version"] == 1
+    with pytest.raises(CheckpointConfigError):
+        verify_config(meta, seed=20261024, expansion_mode="population_growth",
+                      capital_town=CAPITAL_TOWN)
+    info = migrate_checkpoint_v1_to_v2(pkl, tmp_path / "v2")
+    assert info["day"] == 5
+    assert metadata_for(pkl)["format_version"] == 1
+    meta2 = metadata_for(Path(info["path"]))
+    assert meta2["format_version"] == 2
+    verify_config(meta2, seed=20261024, expansion_mode="population_growth",
+                  capital_town=CAPITAL_TOWN)
+    w2, hs, _meta2 = load_checkpoint(Path(info["path"]))
+    assert w2.day == 5
+    assert w2.name == "Probe Town"
+    assert hs == {"timings": []}
+
+
+def test_migrate_refuses_non_v1_and_mismatched_config(tmp_path):
+    # Migration is version-1-only and checks seed/mode/capital
+    # exactly like verify_config; anything else is refused.
+    w = _world(5)
+    info = save_checkpoint(tmp_path / "ckpt", w, _harness_state_for(w))
+    with pytest.raises(CheckpointConfigError):
+        migrate_checkpoint_v1_to_v2(Path(info["path"]), tmp_path / "out")
+    # A v1 sidecar with the wrong seed is refused, not migrated.
+    from world_sim.demographics import TownCohorts
+    src = tmp_path / "v1bad"
+    src.mkdir()
+    tc = TownCohorts(name="Bad Seed Town")
+    tc.day = 5
+    pkl = src / "ckpt_day000005.pkl"
+    with open(pkl, "wb") as fh:
+        pickle.dump({"version": 1, "world": tc,
+                     "harness": {"timings": []}}, fh, protocol=4)
+    sidecar = {"format_version": 1, "day": 5, "seed": 99999999,
+               "expansion_mode": "population_growth",
+               "capital_town": CAPITAL_TOWN, "coal_event": "day-22",
+               "world_mode": None, "write_seconds": 0.0,
+               "size_bytes": pkl.stat().st_size}
+    (src / "ckpt_day000005.json").write_text(json.dumps(sidecar))
+    with pytest.raises(CheckpointConfigError):
+        migrate_checkpoint_v1_to_v2(pkl, tmp_path / "out2")
 
 
 def test_checkpoint_latest_discovery_and_pruning(tmp_path):

@@ -574,6 +574,115 @@ def load_checkpoint(pkl_path):
     return payload["world"], payload["harness"], meta
 
 
+class _V1RemapUnpickler(pickle.Unpickler):
+    """Unpickler that remaps pre-rename ``vespera`` modules.
+
+    Only used by migrate_checkpoint_v1_to_v2. GLOBAL lookups
+    whose module is ``vespera`` or starts with ``vespera.``
+    resolve in ``world_sim`` instead; class names are
+    unchanged by the rename, and string data is untouched.
+    ``module_map`` is a parameter only so tests can prove
+    the remap machinery without a real v1 pickle; production
+    callers use the default.
+    """
+
+    def __init__(self, file, module_map=None):
+        super().__init__(file)
+        self._module_map = dict(module_map) if module_map else {
+            "vespera": "world_sim"}
+
+    def find_class(self, module, name):
+        for old, new in self._module_map.items():
+            if module == old or module.startswith(old + "."):
+                module = new + module[len(old):]
+                break
+        return super().find_class(module, name)
+
+
+def migrate_checkpoint_v1_to_v2(pkl_path, out_dir,
+                                seed: int = EXPECTED_SEED,
+                                expansion_mode: str = EXPECTED_MODE,
+                                capital_town: str = EXPECTED_CAPITAL,
+                                world_mode: str | None = None,
+                                module_map=None) -> dict:
+    """Migrate one format-version-1 checkpoint to version 2.
+
+    Q3: the preserved LongRun day-1530 checkpoint is format
+    version 1 with pre-rename ``vespera`` module references,
+    so verify_config refuses it at the format branch
+    (checkpoint.py:351-353) and no v2 runner can resume
+    from it directly. This is the ONLY sanctioned path
+    across that refusal: it verifies the v1 sidecar's
+    seed / mode / capital against the expected run config
+    (the same values verify_config checks, minus format),
+    loads the pickle with the vespera -> world_sim remap,
+    checks the payload version is 1 and the world day
+    matches the sidecar, then re-saves with save_checkpoint
+    (format version 2). The source pair is never modified.
+    A sidecar that is not format version 1 is refused
+    outright -- a v2 checkpoint must never pass through
+    here, and verify_config is never weakened: un-migrated
+    v1 sidecars are still refused by it. Only checkpoints
+    from the user's own directory may be migrated (pickle
+    is unsafe for untrusted files). Returns the
+    save_checkpoint info dict for the migrated pair.
+    """
+    pkl_path = Path(pkl_path)
+    meta = _sidecar_for(pkl_path)
+    if meta is None:
+        raise CheckpointConfigError(
+            f"checkpoint {pkl_path} has no sidecar metadata; "
+            "refusing to migrate without a seed/mode/capital check")
+    if int(meta.get("format_version", -1)) != 1:
+        raise CheckpointConfigError(
+            f"checkpoint format {meta.get('format_version')} is not 1; "
+            "migrate_checkpoint_v1_to_v2 migrates version 1 only")
+    if int(meta.get("seed", -1)) != int(seed):
+        raise CheckpointConfigError(
+            f"checkpoint seed {meta.get('seed')} != run seed {seed}; "
+            "refusing to migrate a different world")
+    if meta.get("expansion_mode") != expansion_mode:
+        raise CheckpointConfigError(
+            f"checkpoint mode {meta.get('expansion_mode')} != run mode "
+            f"{expansion_mode}; refusing to migrate a different world")
+    sidecar_mode = meta.get("world_mode")
+    if sidecar_mode is not None and sidecar_mode not in WORLD_MODES:
+        raise CheckpointConfigError(
+            f"checkpoint world_mode {sidecar_mode!r} is not a recognised "
+            "world mode; refusing to migrate an unknown world")
+    if world_mode is not None and sidecar_mode != world_mode:
+        raise CheckpointConfigError(
+            f"checkpoint world_mode {sidecar_mode!r} != run world_mode "
+            f"{world_mode!r}; refusing to migrate a different world")
+    if sidecar_mode is None and world_mode is None:
+        # Legacy: capital must match, exactly as verify_config
+        # requires for a legacy sidecar.
+        if meta.get("capital_town") != capital_town:
+            raise CheckpointConfigError(
+                f"checkpoint capital {meta.get('capital_town')} != run "
+                f"capital {capital_town}; refusing to migrate a "
+                "different world")
+    with open(pkl_path, "rb") as fh:
+        payload = _V1RemapUnpickler(fh, module_map).load()
+    if not isinstance(payload, dict) or "world" not in payload \
+            or "harness" not in payload:
+        raise ValueError(f"not a World-Sim checkpoint: {pkl_path}")
+    if int(payload.get("version", -1)) != 1:
+        raise ValueError(
+            f"checkpoint payload version {payload.get('version')} != 1; "
+            "refusing to migrate a payload that is not version 1")
+    world = payload["world"]
+    if int(getattr(world, "day", -1)) != int(meta.get("day", -1)):
+        raise ValueError(
+            f"checkpoint world day {getattr(world, 'day', None)} != "
+            f"metadata day {meta.get('day')}; refusing to migrate a "
+            "mismatched checkpoint")
+    return save_checkpoint(out_dir, world, payload["harness"],
+                           seed=seed, expansion_mode=expansion_mode,
+                           capital_town=capital_town,
+                           world_mode=world_mode)
+
+
 def prune_old(checkpoint_dir, keep: int = KEEP_CHECKPOINTS) -> list:
     """Delete checkpoint pairs older than the latest `keep`,
     by sidecar day.  Returns the deleted paths."""

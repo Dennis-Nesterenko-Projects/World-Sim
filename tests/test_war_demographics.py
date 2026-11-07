@@ -211,3 +211,91 @@ def test_direct_list_append_also_consumes():
     assert len(applied) == 1
     assert applied[0]["applied_total"] == pytest.approx(4.0)
     assert world.total_war_deaths == pytest.approx(4.0)
+
+
+def test_consume_clamps_over_population_deaths_and_records_them():
+    # Q3 settling check: queued war deaths exceeding a town's
+    # live population clamp instead of crashing, and the
+    # clamped-away part is recorded, not silently dropped.
+    world = DemographicsWorld(seed=20261024)
+    town = next(iter(world.cohorts))
+    tc = world.cohorts[town]
+    live = tc.total
+    world.queue_war_deaths(town, live + 50.0, day=1,
+                           engagement_id="ENG-Q3-1")
+    applied = world.consume_pending_war_deaths()
+    assert len(applied) == 1
+    assert applied[0]["requested"] == pytest.approx(live + 50.0)
+    assert applied[0]["applied_total"] == pytest.approx(live)
+    assert applied[0]["clamped"] == pytest.approx(50.0)
+    assert tc.total == pytest.approx(0.0)
+    assert world.total_war_deaths == pytest.approx(live)
+    assert world.total_war_deaths_clamped == pytest.approx(50.0)
+    assert len(world.war_deaths_clamped) == 1
+    entry = world.war_deaths_clamped[0]
+    assert entry["town"] == town
+    assert entry["clamped"] == pytest.approx(50.0)
+    assert entry["engagement_id"] == "ENG-Q3-1"
+    # Identity still holds exactly: only applied deaths enter it.
+    tc.check_war_death_identity()
+    world.check_war_death_identity()
+
+
+def test_consume_clamps_zero_population_town_day_1554_shape():
+    # Day-1554 shape: war deaths 0.0016 against a town with
+    # population 0.0. Previously ValueError at demographics.py:527.
+    world = DemographicsWorld(seed=20261024)
+    town = next(iter(world.cohorts))
+    tc = world.cohorts[town]
+    for cohort in COHORTS:
+        tc.counts[cohort] = 0.0
+    assert tc.total == pytest.approx(0.0)
+    world.queue_war_deaths(town, 0.0016, day=1554,
+                           engagement_id="eng_2785")
+    applied = world.consume_pending_war_deaths()
+    assert applied[0]["applied_total"] == pytest.approx(0.0)
+    assert applied[0]["clamped"] == pytest.approx(0.0016)
+    assert world.total_war_deaths == pytest.approx(0.0)
+    assert world.total_war_deaths_clamped == pytest.approx(0.0016)
+    tc.check_war_death_identity()
+
+
+def test_consume_clamps_composing_records_for_one_town():
+    # Two records whose sum exceeds the town compose: the
+    # second clamps at what the first left alive.
+    world = DemographicsWorld(seed=20261024)
+    town = next(iter(world.cohorts))
+    tc = world.cohorts[town]
+    live = tc.total
+    world.queue_war_deaths(town, live - 10.0, day=1,
+                           engagement_id="ENG-Q3-2a")
+    world.queue_war_deaths(town, 50.0, day=1,
+                           engagement_id="ENG-Q3-2b")
+    applied = world.consume_pending_war_deaths()
+    assert applied[0]["applied_total"] == pytest.approx(live - 10.0)
+    assert applied[0]["clamped"] == pytest.approx(0.0)
+    assert applied[1]["applied_total"] == pytest.approx(10.0)
+    assert applied[1]["clamped"] == pytest.approx(40.0)
+    assert world.total_war_deaths == pytest.approx(live)
+    assert world.total_war_deaths_clamped == pytest.approx(40.0)
+    tc.check_war_death_identity()
+
+
+def test_consume_clamps_named_cohort_at_its_live_count():
+    # An explicit-cohort record clamps at that cohort's live
+    # count, never at the town total.
+    world = DemographicsWorld(seed=20261024)
+    town = next(iter(world.cohorts))
+    tc = world.cohorts[town]
+    tc.counts["prime_working"] = 5.0
+    for cohort in COHORTS:
+        if cohort != "prime_working":
+            tc.counts[cohort] = 100.0
+    world.queue_war_deaths(town, 20.0, day=1, engagement_id="ENG-Q3-3",
+                           cohort="prime_working")
+    applied = world.consume_pending_war_deaths()
+    assert applied[0]["applied_total"] == pytest.approx(5.0)
+    assert applied[0]["clamped"] == pytest.approx(15.0)
+    assert tc.counts["prime_working"] == pytest.approx(0.0)
+    assert tc.counts["young_working"] == pytest.approx(100.0)
+    tc.check_war_death_identity()

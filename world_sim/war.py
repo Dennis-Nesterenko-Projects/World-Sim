@@ -523,14 +523,30 @@ class WarLayer:
     # -- casualty queue ---------------------------------------------
     def _cohort_counts(self, sec, town: str):
         """Current cohort counts for a town, or None when
-        unreadable (stub worlds). Never raises."""
+        unreadable (stub worlds). Never raises.
+
+        Q3: the demo's backbone cohorts are consulted too.
+        Before this fix only sec.cohorts and the demo's
+        settlement_cohorts were read, so a backbone town's
+        people were invisible here: split_cohorts fell back
+        to its uncapped waterfall and queued deaths against
+        a town whose live population was zero (LongRun day
+        1554, engagement eng_2785). Only stores the consume
+        side can resolve are read -- fixture_cohorts is
+        deliberately NOT read, because consume_pending_war_deaths
+        cannot resolve a fixture town and a queued record
+        for one would raise unknown-place at consumption.
+        """
         try:
             cohorts = getattr(sec, "cohorts", None) or {}
             tc = cohorts.get(town)
             if tc is None:
                 demo = getattr(sec, "demo", None)
-                sc = getattr(demo, "settlement_cohorts", {}) or {}
-                tc = sc.get(town)
+                if demo is not None:
+                    tc = (getattr(demo, "cohorts", {}) or {}).get(town)
+                if tc is None and demo is not None:
+                    sc = getattr(demo, "settlement_cohorts", {}) or {}
+                    tc = sc.get(town)
             if tc is None:
                 return None
             counts = getattr(tc, "counts", None)

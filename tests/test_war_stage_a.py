@@ -13,7 +13,7 @@ from world_sim.neutral_gen import (
     TOWN_IRON,
 )
 
-from world_sim.demographics import COHORTS
+from world_sim.demographics import COHORTS, TownCohorts
 from world_sim.population_groups import PopulationGroup
 from world_sim.security import RadicalGroup, SUPPRESSED_SIZE
 from world_sim.security_forces import Force, SecurityForcesWorld
@@ -477,6 +477,50 @@ def test_casualty_queue_falls_back_without_people_queue():
     layer._shootout(sec, r, f, "arrest", 1, f.patrol_effectiveness())
     assert layer.pending_war_deaths_local != []
     assert len(layer.pending_war_deaths_local) == 2
+
+
+def test_cohort_counts_reads_demo_backbone_cohorts():
+    # Q3 attribution fix: _cohort_counts must see the demo's
+    # backbone cohorts, not only settlements. Before the fix a
+    # backbone town's people were invisible here, split_cohorts
+    # fell back to its uncapped waterfall, and deaths were
+    # queued against a town with no one alive (LongRun day 1554).
+    sec = StubSec()
+    tc = TownCohorts(name=TOWN_IRON)
+    tc.counts["prime_working"] = 30.0
+    tc.counts["young_working"] = 70.0
+    sec.demo.cohorts = {TOWN_IRON: tc}
+    layer = WarLayer()
+    assert layer._cohort_counts(sec, TOWN_IRON) == {
+        "children": 0.0, "elderly": 0.0, "older_working": 0.0,
+        "prime_working": 30.0, "young_working": 70.0}
+
+
+def test_emit_casualties_queues_nothing_for_zero_population_town():
+    # Day-1554 shape at emit time: a zero-population backbone
+    # town attributes no deaths, because the split caps every
+    # cohort at 0. Nothing is queued, nothing is invented.
+    sec = StubSec()
+    tc = TownCohorts(name=TOWN_IRON)
+    sec.demo.cohorts = {TOWN_IRON: tc}
+    layer = WarLayer()
+    layer.emit_casualties(sec, TOWN_IRON, 0.0016, "eng_2785", 1554)
+    assert sec.demo.pending_war_deaths == []
+    assert layer.pending_war_deaths_local == []
+
+
+def test_emit_casualties_caps_at_live_population():
+    # A readable town caps the queued total at its live
+    # population: 100 killed against 30 living people queues 30.
+    sec = StubSec()
+    tc = TownCohorts(name=TOWN_IRON)
+    tc.counts["prime_working"] = 30.0
+    sec.demo.cohorts = {TOWN_IRON: tc}
+    layer = WarLayer()
+    layer.emit_casualties(sec, TOWN_IRON, 100.0, "eng_q3", 1)
+    total = sum(r["count"] for r in sec.demo.pending_war_deaths)
+    assert total == 30.0
+    assert layer.pending_war_deaths_local == []
 
 
 def test_war_step_noop_without_parents_or_radicals():
