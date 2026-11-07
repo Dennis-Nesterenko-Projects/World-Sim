@@ -20,7 +20,6 @@ from world_sim.paths import EVIDENCE_ROOT, REPO_ROOT, RUNS_ROOT, VAULTS_ROOT
 import os
 from pathlib import Path
 
-from world_sim.country_registry import FIRST_ENTRY
 from world_sim.neutral_gen import (
     CHARACTERS,
     COUNTRY_NAME,
@@ -112,7 +111,11 @@ for _row in GEOGRAPHY:
 CONTINENT_EID = _GEO_BY_TYPE["continent"][0][0]
 REGION_EID = _GEO_BY_TYPE["region"][0][0]
 COUNTRY_EID = _GEO_BY_TYPE["country"][0][0]
-GOV_EID = FIRST_ENTRY.government_id
+# The registry's government_id IS the country id ("country_<id>"), a
+# record key, not a distinct entity id: using it here collided with
+# the country geography entity added above. The government entity
+# takes its own derived id, as before the scrub ("government_<name>").
+GOV_EID = "government_" + COUNTRY_NAME.lower()
 TOWN_IRON_EID = f"town_{TOWN_IRON.lower()}"
 TOWN_GRAIN_EID = f"town_{TOWN_GRAIN.lower()}"
 TOWN_TIMBER_EID = f"town_{TOWN_TIMBER.lower()}"
@@ -159,7 +162,13 @@ def build_world():
         if etype == "suburb":
             add(world, eid, etype, name, parent)
             continue
-        x, y = _coords.get(eid, _coords[etype])
+        # Eager dict.get default would raise for etypes with no entry
+        # ("county", "town") even when the eid itself is keyed; look
+        # the eid up first, fall back to the etype only on a miss.
+        xy = _coords.get(eid)
+        if xy is None:
+            xy = _coords[etype]
+        x, y = xy
         comps = [comp("geography", x=(x, "degrees", None, None),
                       y=(y, "degrees", None, None))]
         importance = 0.5
