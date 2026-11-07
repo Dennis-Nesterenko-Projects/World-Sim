@@ -309,10 +309,18 @@ def run() -> None:
                 "## Policy change (faction influence, never voting)"]
     if world.policy_changes:
         for ch in world.policy_changes:
-            summary.append(f"- Day {ch['day']}: {ch['policy']} {ch['old']} -> "
-                           f"{ch['new']} ({ch['trigger']}); reference "
-                           f"high-risk score {ch['reference_score_before']} -> "
-                           f"{ch['reference_score_after']}; {ch['effect']}")
+            # Only the env_standard trigger carries a reference
+            # high-risk score (governments.py _apply_policy_change:
+            # no reference score exists for a package-enacted dial).
+            # A non-env change prints without the score clause.
+            if "reference_score_before" in ch:
+                summary.append(f"- Day {ch['day']}: {ch['policy']} {ch['old']} -> "
+                               f"{ch['new']} ({ch['trigger']}); reference "
+                               f"high-risk score {ch['reference_score_before']} -> "
+                               f"{ch['reference_score_after']}; {ch['effect']}")
+            else:
+                summary.append(f"- Day {ch['day']}: {ch['policy']} {ch['old']} -> "
+                               f"{ch['new']} ({ch['trigger']}); {ch['effect']}")
     else:
         summary.append("- No policy change in this run (see caveats).")
     summary += ["",
