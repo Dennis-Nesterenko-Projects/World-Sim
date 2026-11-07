@@ -12,13 +12,13 @@ without running the suite, which the trial setup is forbidden to do.
 The ruling allows skipping seed tests instead. These 11 tests are
 deselected by the workflow. Every other test runs.
 
-Expected remote summary: `1365 passed, 11 deselected`, 0 failed.
-Collected total stays 1376. A missing summary line means FAIL.
+Expected remote summary: `1478 passed, 11 deselected`, 0 failed.
+Collected total stays 1489. A missing summary line means FAIL.
 
 ## Skipped tests (11)
 
 File-by-file enumeration. Each test reads the seed artifact through
-`vespera.earth_seed` (sole reader) or a file inside the artifact dir.
+`world_sim.earth_seed` (sole reader) or a file inside the artifact dir.
 
 ### tests/test_earth_seed.py (3)
 

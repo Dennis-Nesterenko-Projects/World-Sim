@@ -1,4 +1,4 @@
-# Vespera CI trial lockfile — SE panel ruling 2026-10-31 (Q5).
+# World-Sim CI trial lockfile — SE panel ruling 2026-10-31 (Q5).
 # Pins match the local venv exactly (pip freeze, Python 3.12.3).
 # Hashes: PyPI JSON API (https://pypi.org/pypi/<name>/<version>/json),
 # sha256 per file. All 12 locally downloaded wheels were verified
