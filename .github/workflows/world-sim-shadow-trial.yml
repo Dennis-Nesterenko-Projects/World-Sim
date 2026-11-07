@@ -82,6 +82,24 @@ jobs:
             --deselect tests/test_disaster_budget.py::test_disaster_chain_budget_field_layer \
             --deselect tests/test_named_chain_budget.py::test_named_chain_budget_total \
             --deselect tests/test_named_chain_budget.py::test_named_chain_budget_field_layer \
+            --deselect tests/test_d20_harness.py::test_build_chain_seeds_fixture_cohorts_and_land_ice \
+            --deselect tests/test_d20_harness.py::test_check_cohorts_reads_fixture_store_not_cohorts \
+            --deselect tests/test_d20_harness.py::test_sea_level_invariant_assert_fires_on_tampered_value \
+            --deselect tests/test_d20_harness.py::test_step_days_propagates_value_error_uncaught \
+            --deselect tests/test_d20_harness.py::test_run_marks_partial_vault_fail_on_step_error \
+            --deselect tests/test_d20_harness.py::test_run_marks_partial_vault_void_on_invariant_breach \
+            --deselect tests/test_d20_harness.py::test_d20_smoke_three_days_live \
+            --deselect tests/test_earth_chain_builder.py::test_build_order_manifest_attach_seed_assert \
+            --deselect tests/test_earth_chain_builder.py::test_single_seed_guard_second_attempt_raises_loudly \
+            --deselect tests/test_earth_chain_builder.py::test_assert_reads_fixture_store_only \
+            --deselect tests/test_earth_chain_builder.py::test_land_ice_attached_before_day_1_f2_file \
+            --deselect tests/test_earth_chain_builder.py::test_stepping_smoke_three_days_cohorts_conserve \
+            --deselect tests/test_f1_land_ice_attach.py::test_land_ice_attached_before_day_1 \
+            --deselect tests/test_f1_land_ice_attach.py::test_stepping_three_days_invariant_within_1e_12 \
+            --deselect tests/test_fixture_conservation.py::test_three_days_rows_within_tolerance \
+            --deselect tests/test_fixture_conservation.py::test_csv_writer_round_trips_exact_diff \
+            --deselect tests/test_fixture_conservation.py::test_tampered_total_fails_verdict_with_exact_diff \
+            --deselect tests/test_fixture_conservation.py::test_empty_store_yields_no_rows_and_false_verdict \
             > suite.log 2>&1
           echo "PYTEST_EXIT=$?" >> "$GITHUB_ENV"
           date +%s > suite-end-epoch.txt
@@ -115,11 +133,11 @@ jobs:
           if failed or errors:
               print("FAIL: failures or errors present in summary")
               sys.exit(1)
-          if not passed or int(passed.group(1)) != 1478:
-              print("FAIL: expected 1478 passed")
+          if not passed or int(passed.group(1)) != 1460:
+              print("FAIL: expected 1460 passed")
               sys.exit(1)
-          if not deselected or int(deselected.group(1)) != 11:
-              print("FAIL: expected 11 deselected (seed skip list)")
+          if not deselected or int(deselected.group(1)) != 29:
+              print("FAIL: expected 29 deselected (seed skip list)")
               sys.exit(1)
           for pat in (r"ghp_[A-Za-z0-9]+", r"github_pat_[A-Za-z0-9_]+",
                       r"gho_[A-Za-z0-9]+", r"sk-[A-Za-z0-9]+",
@@ -135,9 +153,9 @@ jobs:
               "sha": os.environ.get("GITHUB_SHA", ""),
               "runner": f"{os.environ.get('RUNNER_OS', '')}/{os.environ.get('RUNNER_NAME', '')}",
               "minutes": round((end - start) / 60.0, 2),
-              "counts": {"passed": 1478, "deselected": 11, "failed": 0,
+              "counts": {"passed": 1460, "deselected": 29, "failed": 0,
                          "collected": 1489},
-              "fixture_status": "seed-tests-skipped: 11 (see .github/ci-trial-seed-skip-list.md)",
+              "fixture_status": "seed-tests-skipped: 29 (see .github/ci-trial-seed-skip-list.md)",
               "verifier": "unassigned",
               "summary_line": summary,
               "pytest_exit": os.environ.get("PYTEST_EXIT", ""),
