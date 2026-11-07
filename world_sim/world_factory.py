@@ -32,7 +32,7 @@ class WorldFactory:
 
     ids = CanonicalIds()
 
-    def __init__(self, vault_path: str | None = None, world_seed: int = 20260909) -> None:
+    def __init__(self, vault_path: str | None = None, world_seed: int = 20261024) -> None:
         self.vault_path = vault_path
         self.world_seed = world_seed
 

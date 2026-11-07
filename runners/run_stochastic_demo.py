@@ -5,6 +5,7 @@ from pathlib import Path as _Path
 _sys.path.insert(0, str(_Path(__file__).resolve().parent.parent))
 from world_sim.paths import EVIDENCE_ROOT, REPO_ROOT, RUNS_ROOT, VAULTS_ROOT
 
+import argparse
 import math
 import random
 from pathlib import Path
@@ -13,7 +14,7 @@ from world_sim.core.events import SimulationEvent, StateMutation
 from world_sim.world_factory import WorldFactory
 
 VAULT = VAULTS_ROOT / "Vespera_Vault"
-WORLD_SEED = 20260909
+WORLD_SEED = 20261024
 
 
 def moving_cloud_cover(x: float, y: float, day: int, seed: int = WORLD_SEED) -> float:
@@ -46,14 +47,14 @@ def put(world, entity_id: str, component: str, attribute: str, value: float, day
     )
 
 
-def simulate_day(world, day: int, drought_active: bool) -> bool:
+def simulate_day(world, day: int, drought_active: bool, seed: int = WORLD_SEED) -> bool:
     ids = WorldFactory.ids
     get = world.entity_manager.get_required
     # Region field → county local sample → city → facility weather.
     region = get(ids.region).get_component("geography")
     county = get(ids.county).get_component("geography")
-    region_cloud = moving_cloud_cover(region.get("x"), region.get("y"), day)
-    county_cloud = round(max(0, min(1, .8 * region_cloud + .2 * moving_cloud_cover(county.get("x"), county.get("y"), day, WORLD_SEED + 77))), 3)
+    region_cloud = moving_cloud_cover(region.get("x"), region.get("y"), day, seed)
+    county_cloud = round(max(0, min(1, .8 * region_cloud + .2 * moving_cloud_cover(county.get("x"), county.get("y"), day, seed + 77))), 3)
     for entity_id, cloud in ((ids.region, region_cloud), (ids.county, county_cloud), (ids.city, county_cloud), (ids.reservoir, county_cloud), (ids.farm, county_cloud)):
         put(world, entity_id, "weather", "cloud_cover", cloud, day, "routine weather summary")
     precipitation, evaporation = weather_balance(county_cloud, day)
@@ -102,20 +103,27 @@ def write_summaries(world, days: int, drought_active: bool) -> None:
     (VAULT / "Year 1 Summary.md").write_text(f"# Demo Summary\n\nThis {days}-day demo is one canonical world: [[Entities/Continent A/Continent A Overview|Continent A]]. Material events: `{len(world.committed_history)}`.\n", encoding="utf-8")
 
 
-def run(days: int = 90) -> None:
-    world = WorldFactory(vault_path=str(VAULT), world_seed=WORLD_SEED).build_demo_world()
+def run(days: int = 90, seed: int = WORLD_SEED) -> None:
+    world = WorldFactory(vault_path=str(VAULT), world_seed=seed).build_demo_world()
     # This named demo vault has historically been generator-owned.  The flag
     # performs a one-time migration from pre-marker generated artifacts.
     world.vault_exporter.prepare_generated_vault(reset_legacy_generated=True)
     drought_active = False
     for day in range(days):
         world.clock.current_time = float(day)
-        drought_active = simulate_day(world, day, drought_active)
+        drought_active = simulate_day(world, day, drought_active, seed)
     world.sync_to_obsidian()
     world.vault_exporter.export_rollups(world.committed_history, world.state_store, days=days)
     write_summaries(world, days, drought_active)
     print(f"Exported canonical vault to {VAULT}")
 
 
+def parse_args(argv=None):
+    parser = argparse.ArgumentParser(description="Generate the canonical World-Sim demo vault.")
+    parser.add_argument("--seed", type=int, default=WORLD_SEED,
+                        help="World seed for the demo run (default: %(default)s).")
+    return parser.parse_args(argv)
+
+
 if __name__ == "__main__":
-    run()
+    run(seed=parse_args().seed)
