@@ -49,6 +49,16 @@ def _slug(text: str) -> str:
     return "".join(c if c.isalnum() else "_" for c in text).strip("_")
 
 
+def _health_multiplier(world, town: str) -> float:
+    # Live formula (world_sim/health.py:562-572): 1 + 0.20 x yesterday's
+    # hunger share, published by the food layer as
+    # cw.food_hunger_share_prev.  No food layer -> share 0.0 ->
+    # multiplier exactly 1.0.  Replaces the deleted
+    # MissingGapsWorld.food_health_multiplier method.
+    share = (getattr(world.cw, "food_hunger_share_prev", {}) or {}).get(town, 0.0)
+    return 1.0 + 0.20 * share
+
+
 def run() -> None:
     world = MissingGapsWorld(seed=SEED)
     cw = world.cw
@@ -144,11 +154,11 @@ def run() -> None:
             f"- Care: no home formed in this town in the run\n")
         with open(VAULT / "Entities" / f"town_{_slug(town)}.md", "a") as fh:
             fh.write(
-                f"- Food: stock {ft.stock:.1f}, inflow factor {ft.inflow_factor:.3f}, "
-                f"inflow cum {ft.inflow_cum:.1f}, consumption cum {ft.consumption_cum:.1f}, "
+                f"- Food: stock {ft.stock:.1f}, "
+                f"consumption cum {ft.consumption_cum:.1f}, "
                 f"unmet cum {ft.unmet_cum:.1f}, hunger days {ft.hunger_days}, "
                 f"hungry cum {ft.hungry_cum:.1f}, labour lost {ft.labour_lost_cum:.1f}, "
-                f"health multiplier {world.food_health_multiplier(town):.3f}\n" if ft else
+                f"health multiplier {_health_multiplier(world, town):.3f}\n" if ft else
                 "- Food: no record\n")
             if spec:
                 fire_line = ("- Fire pricing: priced, premium $%.2f/day, coverage $%.2f, deductible $%.2f, "
@@ -216,17 +226,17 @@ def run() -> None:
         "construction labour ledgers (the integration labour allocation is computed "
         "from the wrapped backbone's own layers, and this layer's carers are not in it).\n\n"
         "## Food security\n\n"
-        f"- Stock total: {tot['food_stock']:.1f}; inflow cum {tot['food_inflow']:.1f}; "
+        f"- Stock total: {tot['food_stock']:.1f}; "
         f"consumption cum {tot['food_consumption']:.1f}; unmet cum {tot['food_unmet']:.1f}; "
         f"hunger days {tot['food_hunger_days']:.0f}; hungry cum {tot['food_hungry_cum']:.1f}; "
         f"labour lost {tot['food_labour_lost']:.1f}\n"
-        + "".join(f"- {town}: stock {world.food[town].stock:.1f}, inflow factor "
-                  f"{world.food[town].inflow_factor:.3f}, hunger days {world.food[town].hunger_days}, "
+        + "".join(f"- {town}: stock {world.food[town].stock:.1f}, "
+                  f"hunger days {world.food[town].hunger_days}, "
                   f"hungry cum {world.food[town].hungry_cum:.1f}, labour lost "
                   f"{world.food[town].labour_lost_cum:.1f}, health multiplier "
-                  f"{world.food_health_multiplier(town):.3f}\n"
+                  f"{_health_multiplier(world, town):.3f}\n"
                   for town in sorted(world.food))
-        + "- Hunger day = desired consumption cannot be met from stock plus inflow "
+        + "- Hunger day = desired consumption cannot be met from stock "
         "(unmet > 0).  Hungry persons = unmet / 0.50 units per person per day.  "
         "Health multiplier = 1 + 0.20 x hunger share (layer index, not a health write).  "
         "Labour lost = hungry persons x 0.10 (layer ledger).\n\n"
