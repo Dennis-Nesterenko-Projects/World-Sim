@@ -102,8 +102,7 @@ def run() -> None:
     (VAULT / "Entities" / "shadow_ledgers.md").write_text(
         world.ledger.render() + "\n\n" + world.audit.render() + "\n\n"
         + render_summary_sections(
-            world.profile, world.ledger, world.audit, world.coastal,
-            world.overlay))
+            world.profile, world.ledger, world.audit, world.overlay))
 
     # CALIB provenance: every filled value with library section,
     # source, publisher, URL, vintage; unfilled values listed with

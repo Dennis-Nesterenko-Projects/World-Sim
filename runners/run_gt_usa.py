@@ -252,7 +252,7 @@ def run() -> None:
 
     (VAULT / "Entities" / "shadow.md").write_text(
         render_summary_sections(world.profile, world.ledger, world.audit,
-                                world.coastal, world.overlay)
+                                world.overlay)
         + "\n\n## USA-specific shadow notes\n\n"
         "- Payer routing is a shadow routing of the engine's hospital-fee "
         "basis ($10 per admission); treatment counts are never changed "

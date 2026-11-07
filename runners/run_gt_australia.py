@@ -426,8 +426,7 @@ never summed with backbone totals.
         f.write(world.county_audit_render())
     with open(os.path.join(VAULT, "Entities", "Country_Profile.md"), "w") as f:
         f.write(render_summary_sections(world.profile, world.ledger,
-                                        world.audit, world.coastal,
-                                        world.overlay))
+                                        world.audit, world.overlay))
 
     with open(os.path.join(VAULT, "Reports", "Shadow_Tables.md"), "w") as f:
         f.write("# GT Australia — Shadow tables (detail)\n\n")
