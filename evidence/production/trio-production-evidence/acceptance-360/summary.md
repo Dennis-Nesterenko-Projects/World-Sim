@@ -1,13 +1,13 @@
 # Sustaining run: 360 days, FoodChainWorld, seed 20261024
 
-- farms: day 30: 0, day 180: 32, day 360: 32 (max 32); farm capacity day 360: 1217.1
-- food ops day 360: 18, food capacity: 1093.8
-- operations day 360: 408
-- grain stock: day 30: 0.0, day 180: 12594.5, day 360: 14217.6
-- hungry_today: day 1: 0.0, day 30: 27007.3, day 180: 21258.8, day 360: 21511.7
-- grievance mean: day 1: 0.4600, day 360: 0.7116
-- closures total: 7
-- capital/op: day 30: 761.02, day 180: 1643.35, day 360: 9811.57 (max 9811.57)
-- cumulative farm subsidy estimate: 208530.86; cumulative food margin flow: 410702.66; subsidy <= replenishment: True
-- water supply total: 1400.0 -> 2131.9 (expansion 731.9)
-- grain produced / food produced (totals): 184063.8 / 155156.6
+- farms: day 30: 0, day 180: 31, day 360: 31 (max 31); farm capacity day 360: 1127.0
+- food ops day 360: 22, food capacity: 1214.3
+- operations day 360: 406
+- grain stock: day 30: 0.0, day 180: 5254.2, day 360: 11492.9
+- hungry_today: day 1: 0.0, day 30: 27007.3, day 180: 20924.4, day 360: 21197.9
+- grievance mean: day 1: 0.4600, day 360: 0.7369
+- closures total: 5
+- capital/op: day 30: 666.77, day 180: 1487.25, day 360: 9481.39 (max 9481.39)
+- cumulative farm subsidy estimate: 197520.32; cumulative food margin flow: 399188.11; subsidy <= replenishment: True
+- water supply total: 1400.0 -> 2139.3 (expansion 739.3)
+- grain produced / food produced (totals): 173728.4 / 150500.7

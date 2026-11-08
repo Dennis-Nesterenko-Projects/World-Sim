@@ -1,79 +1,99 @@
 # Diagnostic summary: 75 days, FoodChainWorld, seed 20261024
 
-Final day: 75. Towns: ['Harrowfield', 'Ironbridge', 'Lakeside'].
-Operations: 176 (farms: 14, food ops: 9).
-Sites under construction: 28.
+Final day: 75. Towns: ['Corshire', 'Fenley', 'Wenland'].
+Operations: 146 (farms: 12, food ops: 0).
+Sites under construction: 49.
 
 ## Yield factors (final snapshot, per town)
-- Harrowfield: soil=1.000 water=0.612 skill=0.807 labour=0.904 training_mean=1.0 power_mean=0.5482412442610051 product=0.2448 implied_yield=0.4896 farms=4
-- Ironbridge: soil=1.000 water=0.286 skill=0.749 labour=0.901 training_mean=1.0 power_mean=0.5000238838927393 product=0.0964 implied_yield=0.1927 farms=6
-- Lakeside: soil=1.000 water=0.231 skill=0.768 labour=0.901 training_mean=1.0 power_mean=0.5 product=0.0801 implied_yield=0.1602 farms=4
+- Corshire: soil=1.000 water=0.700 skill=0.787 labour=0.900 training_mean=1.0 power_mean=0.5 product=0.2478 implied_yield=0.4955 farms=4
+- Fenley: soil=1.000 water=0.049 skill=0.761 labour=0.900 training_mean=1.0 power_mean=0.5056102098911138 product=0.0169 implied_yield=0.0338 farms=5
+- Wenland: soil=1.000 water=0.125 skill=0.769 labour=0.900 training_mean=1.0 power_mean=0.526656388838262 product=0.0455 implied_yield=0.0910 farms=3
 
 ## Formation signals (final day)
-- Harrowfield: processor_need=74.5 population_need=571.6 farm_supply=76.8 grain_stock=246.8 cover=8.23 effective=85.0 gap=486.5
-- Ironbridge: processor_need=85.5 population_need=1163.7 farm_supply=80.8 grain_stock=0.0 cover=0.00 effective=80.8 gap=1082.9
-- Lakeside: processor_need=48.4 population_need=867.3 farm_supply=83.2 grain_stock=0.0 cover=0.00 effective=83.2 gap=784.1
+- Corshire: processor_need=139.7 population_need=572.7 farm_supply=177.3 grain_stock=1815.2 cover=60.51 effective=237.9 gap=334.9
+- Fenley: processor_need=350.2 population_need=1164.2 farm_supply=132.0 grain_stock=287.7 cover=9.59 effective=141.6 gap=1022.6
+- Wenland: processor_need=247.4 population_need=868.5 farm_supply=217.6 grain_stock=979.4 cover=32.65 effective=250.2 gap=618.2
 
 ## Water (final day)
-- Harrowfield: supply=400.0 used=153.6 headroom=246.4 blocks_total=0
-- Ironbridge: supply=400.0 used=479.8 headroom=-79.8 blocks_total=30
-- Lakeside: supply=600.0 used=193.9 headroom=406.1 blocks_total=0
+- Corshire: supply=400.0 used=155.1 headroom=244.9 blocks_total=0
+- Fenley: supply=433.6 used=472.6 headroom=-39.0 blocks_total=27
+- Wenland: supply=600.0 used=189.1 headroom=410.9 blocks_total=0
 
 ## Blocked log (final, cumulative over the run)
-- coal supply exhausted: 98
-- grain supply exhausted: 162
-- iron_ore supply exhausted: 85
-- no supplier for lumber: 148
+- coal supply exhausted: 78
+- grain supply exhausted: 147
+- iron_ore supply exhausted: 69
+- no supplier for lumber: 150
 - no supplier for metal: 87
-- timber supply exhausted: 99
-- water capacity: 30
+- timber supply exhausted: 152
+- water capacity: 27
 
 ## Material waits (final day, open sites)
-- open sites: 28, total stalled days: 2465
-- site_harrowfield_cloth_6 Harrowfield cloth: stalled=0 progress=0/2 reasons=[]
-- site_harrowfield_energy_3 Harrowfield energy: stalled=0 progress=2/4 reasons=[]
-- site_harrowfield_food_4 Harrowfield food: stalled=0 progress=5/6 reasons=[]
-- site_harrowfield_food_5 Harrowfield food: stalled=0 progress=3/4 reasons=[]
-- site_harrowfield_housing_material_6 Harrowfield housing_material: stalled=0 progress=3/4 reasons=[]
-- site_harrowfield_tools_8 Harrowfield tools: stalled=0 progress=1/2 reasons=[]
-- site_ironbridge_cloth_7 Ironbridge cloth: stalled=0 progress=1/4 reasons=[]
-- site_ironbridge_coal_8 Ironbridge coal: stalled=0 progress=4/6 reasons=[]
-- site_ironbridge_energy_10 Ironbridge energy: stalled=0 progress=1/4 reasons=[]
-- site_ironbridge_energy_9 Ironbridge energy: stalled=0 progress=4/6 reasons=[]
-- site_ironbridge_food_4 Ironbridge food: stalled=0 progress=3/6 reasons=[]
-- site_ironbridge_food_5 Ironbridge food: stalled=0 progress=2/6 reasons=[]
-- site_ironbridge_housing_material_10 Ironbridge housing_material: stalled=0 progress=1/4 reasons=[]
-- site_ironbridge_housing_material_11 Ironbridge housing_material: stalled=0 progress=0/4 reasons=[]
-- site_ironbridge_iron_ore_8 Ironbridge iron_ore: stalled=0 progress=5/6 reasons=[]
-- site_ironbridge_iron_ore_9 Ironbridge iron_ore: stalled=0 progress=0/4 reasons=[]
-- site_ironbridge_lumber_9 Ironbridge lumber: stalled=0 progress=3/6 reasons=[]
-- site_ironbridge_medicine_7 Ironbridge medicine: stalled=0 progress=1/2 reasons=[]
-- site_ironbridge_metal_7 Ironbridge metal: stalled=0 progress=3/4 reasons=[]
-- site_ironbridge_timber_7 Ironbridge timber: stalled=0 progress=2/4 reasons=[]
-- site_ironbridge_tools_12 Ironbridge tools: stalled=0 progress=1/2 reasons=[]
-- site_lakeside_cloth_6 Lakeside cloth: stalled=0 progress=0/4 reasons=[]
-- site_lakeside_food_5 Lakeside food: stalled=0 progress=2/4 reasons=[]
-- site_lakeside_furniture_4 Lakeside furniture: stalled=0 progress=1/2 reasons=[]
-- site_lakeside_housing_material_6 Lakeside housing_material: stalled=0 progress=3/4 reasons=[]
-- site_lakeside_lumber_10 Lakeside lumber: stalled=0 progress=3/6 reasons=[]
-- site_lakeside_medicine_7 Lakeside medicine: stalled=0 progress=1/2 reasons=[]
-- site_lakeside_tools_9 Lakeside tools: stalled=0 progress=0/4 reasons=[]
+- open sites: 49, total stalled days: 2504
+- site_corshire_cloth_4 Corshire cloth: stalled=1 progress=1/2 reasons=['capital short (need $121, capital $46)']
+- site_corshire_cloth_5 Corshire cloth: stalled=0 progress=1/2 reasons=[]
+- site_corshire_farm_6 Corshire grain: stalled=7 progress=4/6 reasons=['capital short (need $167, capital $0)', 'capital short (need $168, capital $0)', 'capital short (need $168, capital $0)', 'capital short (need $168, capital $50)', 'capital short (need $168, capital $117)', 'capital short (need $169, capital $41)', 'capital short (need $170, capital $95)']
+- site_corshire_farm_7 Corshire grain: stalled=4 progress=2/6 reasons=['capital short (need $164, capital $88)', 'capital short (need $164, capital $41)', 'capital short (need $164, capital $92)', 'capital short (need $164, capital $95)']
+- site_corshire_farm_8 Corshire grain: stalled=0 progress=1/6 reasons=[]
+- site_corshire_food_1 Corshire food: stalled=17 progress=4/6 reasons=['metal short (need 2.4, stock 0.1)', 'metal short (need 2.4, stock 0.4)', 'metal short (need 2.4, stock 0.3)', 'metal short (need 2.4, stock 0.6)', 'metal short (need 2.4, stock 0.9)', 'metal short (need 2.4, stock 0.7)', 'metal short (need 2.4, stock 2.0)', 'capital short (need $313, capital $18)', 'capital short (need $314, capital $0)', 'capital short (need $314, capital $0)', 'capital short (need $315, capital $0)', 'capital short (need $315, capital $50)', 'capital short (need $316, capital $7)', 'capital short (need $316, capital $88)', 'capital short (need $317, capital $41)', 'capital short (need $317, capital $92)', 'capital short (need $317, capital $95)']
+- site_corshire_food_2 Corshire food: stalled=17 progress=2/6 reasons=['metal short (need 2.2, stock 0.3)', 'metal short (need 2.2, stock 0.6)', 'metal short (need 2.2, stock 0.9)', 'metal short (need 2.2, stock 0.7)', 'metal short (need 2.2, stock 2.0)', 'metal short (need 2.2, stock 1.1)', 'metal short (need 2.2, stock 0.5)', 'capital short (need $292, capital $18)', 'capital short (need $293, capital $0)', 'capital short (need $293, capital $0)', 'capital short (need $294, capital $0)', 'capital short (need $294, capital $50)', 'capital short (need $294, capital $7)', 'capital short (need $295, capital $88)', 'capital short (need $295, capital $41)', 'capital short (need $296, capital $92)', 'capital short (need $296, capital $95)']
+- site_corshire_food_3 Corshire food: stalled=13 progress=1/6 reasons=['metal short (need 2.3, stock 1.1)', 'metal short (need 2.3, stock 0.5)', 'capital short (need $302, capital $18)', 'capital short (need $303, capital $0)', 'capital short (need $303, capital $0)', 'capital short (need $303, capital $0)', 'capital short (need $304, capital $50)', 'capital short (need $304, capital $7)', 'capital short (need $305, capital $88)', 'capital short (need $305, capital $41)', 'capital short (need $305, capital $92)', 'capital short (need $306, capital $95)', 'capital short (need $306, capital $46)']
+- site_corshire_medicine_5 Corshire medicine: stalled=8 progress=1/2 reasons=['capital short (need $121, capital $0)', 'capital short (need $121, capital $50)', 'capital short (need $121, capital $7)', 'capital short (need $121, capital $16)', 'capital short (need $121, capital $41)', 'capital short (need $121, capital $20)', 'capital short (need $121, capital $95)', 'capital short (need $121, capital $46)']
+- site_corshire_medicine_6 Corshire medicine: stalled=2 progress=1/2 reasons=['capital short (need $97, capital $6)', 'capital short (need $97, capital $46)']
+- site_fenley_cloth_4 Fenley cloth: stalled=9 progress=1/4 reasons=['capital short (need $116, capital $0)', 'capital short (need $116, capital $0)', 'capital short (need $117, capital $50)', 'capital short (need $117, capital $7)', 'capital short (need $117, capital $16)', 'capital short (need $117, capital $41)', 'capital short (need $117, capital $20)', 'capital short (need $117, capital $95)', 'capital short (need $117, capital $46)']
+- site_fenley_cloth_5 Fenley cloth: stalled=7 progress=2/4 reasons=['capital short (need $89, capital $0)', 'capital short (need $89, capital $50)', 'capital short (need $89, capital $7)', 'capital short (need $89, capital $16)', 'capital short (need $89, capital $41)', 'capital short (need $89, capital $20)', 'capital short (need $89, capital $46)']
+- site_fenley_cloth_6 Fenley cloth: stalled=3 progress=1/4 reasons=['capital short (need $117, capital $20)', 'capital short (need $117, capital $6)', 'capital short (need $117, capital $46)']
+- site_fenley_coal_10 Fenley coal: stalled=0 progress=1/6 reasons=[]
+- site_fenley_coal_8 Fenley coal: stalled=8 progress=3/6 reasons=['capital short (need $127, capital $0)', 'capital short (need $127, capital $0)', 'capital short (need $127, capital $0)', 'capital short (need $127, capital $50)', 'capital short (need $128, capital $117)', 'capital short (need $128, capital $88)', 'capital short (need $128, capital $41)', 'capital short (need $128, capital $95)']
+- site_fenley_coal_9 Fenley coal: stalled=0 progress=2/6 reasons=[]
+- site_fenley_energy_10 Fenley energy: stalled=0 progress=0/6 reasons=[]
+- site_fenley_energy_8 Fenley energy: stalled=0 progress=3/6 reasons=[]
+- site_fenley_energy_9 Fenley energy: stalled=0 progress=1/6 reasons=[]
+- site_fenley_farm_6 Fenley grain: stalled=8 progress=3/6 reasons=['capital short (need $152, capital $0)', 'capital short (need $152, capital $0)', 'capital short (need $152, capital $0)', 'capital short (need $153, capital $50)', 'capital short (need $153, capital $117)', 'capital short (need $153, capital $88)', 'capital short (need $154, capital $41)', 'capital short (need $154, capital $95)']
+- site_fenley_farm_7 Fenley grain: stalled=7 progress=2/6 reasons=['capital short (need $152, capital $0)', 'capital short (need $153, capital $50)', 'capital short (need $153, capital $7)', 'capital short (need $153, capital $88)', 'capital short (need $154, capital $41)', 'capital short (need $154, capital $92)', 'capital short (need $154, capital $95)']
+- site_fenley_farm_8 Fenley grain: stalled=3 progress=2/6 reasons=['capital short (need $154, capital $41)', 'capital short (need $154, capital $92)', 'capital short (need $154, capital $95)']
+- site_fenley_food_1 Fenley food: stalled=21 progress=3/6 reasons=['tools short (need 9.8, stock 0.1)', 'metal short (need 5.9, stock 0.2); tools short (need 9.8, stock 8.8)', 'metal short (need 5.9, stock 0.1)', 'metal short (need 5.9, stock 0.1)', 'metal short (need 5.9, stock 0.4)', 'metal short (need 5.9, stock 0.3)', 'metal short (need 5.9, stock 0.6)', 'metal short (need 5.9, stock 0.9)', 'metal short (need 5.9, stock 0.7)', 'metal short (need 5.9, stock 2.9)', 'metal short (need 5.9, stock 5.0); capital short (need $750, capital $18)', 'capital short (need $752, capital $0)', 'capital short (need $752, capital $0)', 'capital short (need $753, capital $0)', 'capital short (need $755, capital $50)', 'capital short (need $756, capital $7)', 'capital short (need $757, capital $88)', 'capital short (need $758, capital $41)', 'capital short (need $758, capital $92)', 'capital short (need $759, capital $95)', 'capital short (need $759, capital $659)']
+- site_fenley_food_2 Fenley food: stalled=21 progress=1/6 reasons=['metal short (need 5.8, stock 0.1)', 'metal short (need 5.8, stock 0.1)', 'metal short (need 5.8, stock 0.4)', 'metal short (need 5.8, stock 0.3)', 'metal short (need 5.8, stock 0.6)', 'metal short (need 5.8, stock 0.9)', 'metal short (need 5.8, stock 0.7)', 'metal short (need 5.8, stock 2.0)', 'metal short (need 5.8, stock 3.5)', 'metal short (need 5.8, stock 2.9)', 'metal short (need 5.8, stock 5.0); capital short (need $737, capital $18)', 'capital short (need $739, capital $0)', 'capital short (need $739, capital $0)', 'capital short (need $740, capital $0)', 'capital short (need $742, capital $50)', 'capital short (need $742, capital $7)', 'capital short (need $744, capital $88)', 'capital short (need $745, capital $41)', 'capital short (need $745, capital $92)', 'capital short (need $746, capital $95)', 'capital short (need $746, capital $659)']
+- site_fenley_food_3 Fenley food: stalled=21 progress=1/6 reasons=['metal short (need 5.9, stock 0.1)', 'metal short (need 5.9, stock 0.1)', 'metal short (need 5.9, stock 0.4)', 'metal short (need 5.9, stock 0.3)', 'metal short (need 5.9, stock 0.6)', 'metal short (need 5.9, stock 0.9)', 'metal short (need 5.9, stock 0.7)', 'metal short (need 5.9, stock 2.0)', 'metal short (need 5.9, stock 3.5)', 'metal short (need 5.9, stock 2.9)', 'metal short (need 5.9, stock 5.0); capital short (need $750, capital $18)', 'capital short (need $751, capital $0)', 'capital short (need $752, capital $0)', 'capital short (need $753, capital $0)', 'capital short (need $755, capital $50)', 'capital short (need $755, capital $7)', 'capital short (need $756, capital $88)', 'capital short (need $757, capital $41)', 'capital short (need $758, capital $92)', 'capital short (need $759, capital $95)', 'capital short (need $758, capital $659)']
+- site_fenley_fuel_4 Fenley fuel: stalled=2 progress=1/6 reasons=['capital short (need $140, capital $6)', 'capital short (need $140, capital $46)']
+- site_fenley_fuel_5 Fenley fuel: stalled=0 progress=1/4 reasons=[]
+- site_fenley_furniture_4 Fenley furniture: stalled=7 progress=1/2 reasons=['capital short (need $120, capital $50)', 'capital short (need $120, capital $7)', 'capital short (need $120, capital $16)', 'capital short (need $120, capital $41)', 'capital short (need $120, capital $20)', 'capital short (need $120, capital $6)', 'capital short (need $120, capital $46)']
+- site_fenley_furniture_5 Fenley furniture: stalled=6 progress=1/2 reasons=['capital short (need $120, capital $7)', 'capital short (need $120, capital $16)', 'capital short (need $120, capital $41)', 'capital short (need $120, capital $20)', 'capital short (need $120, capital $6)', 'capital short (need $120, capital $46)']
+- site_fenley_furniture_6 Fenley furniture: stalled=3 progress=1/2 reasons=['capital short (need $96, capital $20)', 'capital short (need $96, capital $6)', 'capital short (need $96, capital $46)']
+- site_fenley_iron_ore_10 Fenley iron_ore: stalled=4 progress=2/4 reasons=['capital short (need $121, capital $88)', 'capital short (need $121, capital $41)', 'capital short (need $121, capital $92)', 'capital short (need $122, capital $95)']
+- site_fenley_iron_ore_9 Fenley iron_ore: stalled=6 progress=2/6 reasons=['capital short (need $110, capital $50)', 'capital short (need $110, capital $7)', 'capital short (need $110, capital $88)', 'capital short (need $111, capital $41)', 'capital short (need $111, capital $92)', 'capital short (need $111, capital $95)']
+- site_fenley_medicine_4 Fenley medicine: stalled=9 progress=1/2 reasons=['capital short (need $120, capital $0)', 'capital short (need $120, capital $0)', 'capital short (need $120, capital $50)', 'capital short (need $120, capital $7)', 'capital short (need $120, capital $16)', 'capital short (need $120, capital $41)', 'capital short (need $120, capital $20)', 'capital short (need $120, capital $95)', 'capital short (need $120, capital $46)']
+- site_fenley_medicine_5 Fenley medicine: stalled=8 progress=1/2 reasons=['capital short (need $120, capital $0)', 'capital short (need $120, capital $50)', 'capital short (need $120, capital $7)', 'capital short (need $120, capital $16)', 'capital short (need $120, capital $41)', 'capital short (need $120, capital $20)', 'capital short (need $120, capital $95)', 'capital short (need $120, capital $46)']
+- site_fenley_medicine_6 Fenley medicine: stalled=4 progress=1/2 reasons=['capital short (need $150, capital $41)', 'capital short (need $150, capital $20)', 'capital short (need $150, capital $6)', 'capital short (need $150, capital $46)']
+- site_fenley_timber_7 Fenley timber: stalled=5 progress=4/6 reasons=['capital short (need $110, capital $0)', 'capital short (need $110, capital $50)', 'capital short (need $110, capital $88)', 'capital short (need $111, capital $41)', 'capital short (need $111, capital $95)']
+- site_wenland_cloth_4 Wenland cloth: stalled=2 progress=0/4 reasons=['demolition refuse unhauled in town (above threshold); capital short (need $90, capital $46)', 'demolition refuse unhauled in town (above threshold)']
+- site_wenland_cloth_5 Wenland cloth: stalled=1 progress=0/4 reasons=['demolition refuse unhauled in town (above threshold)']
+- site_wenland_farm_6 Wenland grain: stalled=7 progress=5/6 reasons=['capital short (need $323, capital $0)', 'capital short (need $323, capital $0)', 'capital short (need $323, capital $0)', 'capital short (need $324, capital $50)', 'capital short (need $326, capital $41)', 'demolition refuse unhauled in town (above threshold)', 'demolition refuse unhauled in town (above threshold)']
+- site_wenland_farm_7 Wenland grain: stalled=6 progress=0/6 reasons=['capital short (need $291, capital $88)', 'capital short (need $291, capital $41)', 'capital short (need $292, capital $92)', 'capital short (need $292, capital $95)', 'demolition refuse unhauled in town (above threshold)', 'demolition refuse unhauled in town (above threshold)']
+- site_wenland_farm_8 Wenland grain: stalled=5 progress=0/6 reasons=['capital short (need $260, capital $41)', 'capital short (need $260, capital $92)', 'capital short (need $261, capital $95)', 'demolition refuse unhauled in town (above threshold)', 'demolition refuse unhauled in town (above threshold)']
+- site_wenland_food_1 Wenland food: stalled=21 progress=0/6 reasons=['metal short (need 3.6, stock 0.1)', 'metal short (need 3.6, stock 0.4)', 'metal short (need 3.6, stock 0.3)', 'metal short (need 3.6, stock 0.6)', 'metal short (need 3.6, stock 0.9)', 'metal short (need 3.6, stock 0.7)', 'metal short (need 3.6, stock 2.0)', 'metal short (need 3.6, stock 1.1)', 'metal short (need 3.6, stock 0.5)', 'capital short (need $463, capital $18)', 'capital short (need $464, capital $0)', 'capital short (need $465, capital $0)', 'capital short (need $465, capital $0)', 'capital short (need $467, capital $50)', 'capital short (need $467, capital $7)', 'capital short (need $467, capital $88)', 'capital short (need $468, capital $41)', 'capital short (need $469, capital $92)', 'capital short (need $469, capital $95)', 'demolition refuse unhauled in town (above threshold); capital short (need $469, capital $342)', 'demolition refuse unhauled in town (above threshold)']
+- site_wenland_food_2 Wenland food: stalled=20 progress=0/6 reasons=['metal short (need 4.4, stock 0.4)', 'metal short (need 4.4, stock 0.3)', 'metal short (need 4.4, stock 0.6)', 'metal short (need 4.4, stock 0.9)', 'metal short (need 4.4, stock 0.7)', 'metal short (need 4.4, stock 2.0)', 'metal short (need 4.4, stock 1.1)', 'metal short (need 4.4, stock 0.5)', 'capital short (need $566, capital $18)', 'capital short (need $567, capital $0)', 'capital short (need $568, capital $0)', 'capital short (need $568, capital $0)', 'capital short (need $570, capital $50)', 'capital short (need $570, capital $7)', 'capital short (need $571, capital $88)', 'capital short (need $572, capital $41)', 'capital short (need $572, capital $92)', 'capital short (need $573, capital $95)', 'demolition refuse unhauled in town (above threshold); capital short (need $573, capital $342)', 'demolition refuse unhauled in town (above threshold)']
+- site_wenland_food_3 Wenland food: stalled=16 progress=0/6 reasons=['metal short (need 4.4, stock 0.7)', 'metal short (need 4.4, stock 2.0)', 'metal short (need 4.4, stock 1.1)', 'metal short (need 4.4, stock 0.5)', 'capital short (need $565, capital $18)', 'capital short (need $566, capital $0)', 'capital short (need $567, capital $0)', 'capital short (need $567, capital $0)', 'capital short (need $569, capital $50)', 'capital short (need $569, capital $7)', 'capital short (need $570, capital $88)', 'capital short (need $571, capital $41)', 'capital short (need $571, capital $92)', 'capital short (need $572, capital $95)', 'demolition refuse unhauled in town (above threshold); capital short (need $572, capital $46)', 'demolition refuse unhauled in town (above threshold)']
+- site_wenland_housing_material_7 Wenland housing_material: stalled=0 progress=0/4 reasons=[]
+- site_wenland_medicine_4 Wenland medicine: stalled=11 progress=0/2 reasons=['capital short (need $120, capital $0)', 'capital short (need $120, capital $0)', 'capital short (need $120, capital $0)', 'capital short (need $120, capital $50)', 'capital short (need $120, capital $7)', 'capital short (need $121, capital $88)', 'capital short (need $121, capital $41)', 'capital short (need $121, capital $92)', 'capital short (need $121, capital $95)', 'demolition refuse unhauled in town (above threshold); capital short (need $121, capital $46)', 'demolition refuse unhauled in town (above threshold)']
+- site_wenland_medicine_5 Wenland medicine: stalled=10 progress=0/2 reasons=['capital short (need $96, capital $0)', 'capital short (need $96, capital $0)', 'capital short (need $96, capital $50)', 'capital short (need $96, capital $7)', 'capital short (need $96, capital $16)', 'capital short (need $96, capital $41)', 'capital short (need $97, capital $20)', 'capital short (need $97, capital $95)', 'demolition refuse unhauled in town (above threshold); capital short (need $97, capital $46)', 'demolition refuse unhauled in town (above threshold)']
+- site_wenland_medicine_6 Wenland medicine: stalled=4 progress=0/2 reasons=['capital short (need $97, capital $20)', 'capital short (need $97, capital $6)', 'demolition refuse unhauled in town (above threshold); capital short (need $97, capital $46)', 'demolition refuse unhauled in town (above threshold)']
+- site_wenland_tools_7 Wenland tools: stalled=1 progress=0/4 reasons=['demolition refuse unhauled in town (above threshold)']
 
 ## Labour headroom (final day)
-- Harrowfield: pool=2553.9 used=713.8 headroom=1840.1
-- Ironbridge: pool=5204.6 used=2368.8 headroom=2835.8
-- Lakeside: pool=3876.4 used=881.4 headroom=2995.0
+- Corshire: pool=2563.2 used=922.5 headroom=1640.8
+- Fenley: pool=5208.8 used=2849.2 headroom=2359.6
+- Wenland: pool=3886.0 used=1252.5 headroom=2633.5
 
 ## Closures + grain stock (final day)
-- closures: 1, grain stock total: 246.8 (source: food_town_state)
-  - day 73 Lakeside Lakeside Grain-to-Food Works #3: grain-starved: zero output for 3 days with a farm operating in Lakeside
+- closures: 0, grain stock total: 3082.3 (source: food_town_state)
 
 ## Capital / subsidy (final day, estimates; no companies layer)
-- capital_total=22722.04 ops=163 capital_per_op=139.40
-- farm_subsidy_estimate=53.68 mine_subsidy_estimate=238.13 farm_margin=-53.68 mine_margin=-198.85
-- idle_wages_cum=210.86601297903138
+- capital_total=7855.68 ops=136 capital_per_op=57.76
+- farm_subsidy_estimate=17.49 mine_subsidy_estimate=243.30 farm_margin=-17.49 mine_margin=-206.27
+- idle_wages_cum=0.0
 
 ## Totals (FoodChainWorld.totals, selected)
-- fc_grain_stock: 246.84683328531654
-- fc_grain_produced: 1105.1543786472437
-- fc_food_produced: 827.7408219534583
+- fc_grain_stock: 3082.261824381806
+- fc_grain_produced: 3281.9895947829036
+- fc_food_produced: 0.0

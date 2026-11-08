@@ -1,10 +1,11 @@
 {
-  "capital_town": "Ironbridge",
+  "capital_town": "Fenley",
   "coal_event": "day-22",
   "day": 30,
   "expansion_mode": "population_growth",
-  "format_version": 1,
+  "format_version": 2,
   "seed": 20261024,
-  "size_bytes": 1764376,
-  "write_seconds": 0.03049652099980449
+  "size_bytes": 1776874,
+  "world_mode": null,
+  "write_seconds": 0.035741663072258234
 }

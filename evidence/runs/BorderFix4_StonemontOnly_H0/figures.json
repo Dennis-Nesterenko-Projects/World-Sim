@@ -1,41 +1,41 @@
 {
  "days": 75,
- "ops": 148,
- "capital": 34585.93001065279,
- "capital_rounded": 34585.93,
+ "ops": 156,
+ "capital": 36582.22870752116,
+ "capital_rounded": 36582.23,
  "capital_by_country": {
-  "valdris": 34585.93
+  "stonemont": 36582.23
  },
- "demographics": 27018.792938123803,
+ "demographics": 26998.426191783667,
  "settlements_operating": 1.0,
  "settlements_population": 964.0,
- "bail_set": 44.0,
- "bail_posted": 15.0,
- "register_prison": 4.0,
- "security_prison": 4.0,
+ "bail_set": 46.0,
+ "bail_posted": 18.0,
+ "register_prison": 6.0,
+ "security_prison": 6.0,
  "leg": {
-  "shipments": 30.0,
-  "shipped_qty": 75.0,
-  "delivered_qty": 75.0,
+  "shipments": 27.0,
+  "shipped_qty": 70.0,
+  "delivered_qty": 70.0,
   "damaged_qty": 0.0,
-  "freight_gross": 358.73171983841655,
-  "freight_tax": 32.285854785457495,
-  "freight_net": 326.4458650529591,
-  "buffer_sales": 781.3181385197264,
-  "holding_fees": 0.36945157655684374,
+  "freight_gross": 311.53127532804,
+  "freight_tax": 28.0378147795236,
+  "freight_net": 283.4934605485164,
+  "buffer_sales": 749.6907563248988,
+  "holding_fees": 0.0,
   "spoiled": 0.0,
-  "leg_wages": 212.3674506576018,
+  "leg_wages": 182.37756636170062,
   "leg_shadow": 0.0,
-  "empty_returns": 15.0,
-  "empty_completed": 15.0,
+  "empty_returns": 13.0,
+  "empty_completed": 12.0,
   "layer_backhaul_loads": 0.0,
   "layer_backhaul_qty": 0.0,
   "redirects": 0.0,
   "broken_arrivals": 0.0,
-  "register_entries": 80.0,
+  "register_entries": 82.0,
   "unbacked_claims": 9.0,
-  "stockout_days": 30.0,
-  "vehicles": 49.0,
+  "stockout_days": 32.0,
+  "vehicles": 50.0,
   "layer_taken": 0.0
  },
  "validation_passed": true,
@@ -45,60 +45,60 @@
  "border_validation_gaps": [],
  "validation_gaps": [],
  "governments": {
-  "country_valdris": {
-   "treasury": 155690.5058332425,
+  "country_stonemont": {
+   "treasury": 163551.279639713,
    "start_treasury": 120000.0,
-   "revenue_total": 85013.22477885075,
-   "spending_total": 49322.71894558839
+   "revenue_total": 93075.31544876519,
+   "spending_total": 49524.035809031724
   },
-  "state_central_province": {
-   "treasury": 64145.23892537352,
+  "state_norshire_province": {
+   "treasury": 69367.52944964825,
    "start_treasury": 30000.0,
-   "revenue_total": 53223.42292610851,
-   "spending_total": 19078.184000733392
+   "revenue_total": 58471.47370666888,
+   "spending_total": 19103.944257017887
   },
-  "county_northfield": {
-   "treasury": 36770.04642120204,
+  "county_thornwick": {
+   "treasury": 39044.6832667922,
    "start_treasury": 15000.0,
-   "revenue_total": 31096.547147167075,
-   "spending_total": 9326.500725964952
+   "revenue_total": 33296.92531742649,
+   "spending_total": 9252.242050634513
   },
-  "county_southport": {
-   "treasury": 10855.669457865128,
+  "county_brenford": {
+   "treasury": 12156.109318631501,
    "start_treasury": 15000.0,
-   "revenue_total": 5106.721524678467,
-   "spending_total": 9251.052066813518
+   "revenue_total": 6408.04750056907,
+   "spending_total": 9251.93818193772
   },
-  "town_ironbridge": {
-   "treasury": 32184.518010656528,
+  "town_fenley": {
+   "treasury": 36805.758114346674,
    "start_treasury": 5000.0,
-   "revenue_total": 38496.19495192556,
-   "spending_total": 11311.676941270262
+   "revenue_total": 41810.90353423912,
+   "spending_total": 10005.145419892782
   },
-  "town_lakeside": {
-   "treasury": -2715.8624400430435,
+  "town_wenland": {
+   "treasury": 120.36167016837156,
    "start_treasury": 5000.0,
-   "revenue_total": 3499.2350272169847,
-   "spending_total": 11215.09746725999
+   "revenue_total": 3919.8129950870534,
+   "spending_total": 8799.451324918686
   },
-  "town_harrowfield": {
-   "treasury": -525.6496562298697,
+  "town_corshire": {
+   "treasury": -1114.8552809507057,
    "start_treasury": 5000.0,
-   "revenue_total": 2670.77820474834,
-   "spending_total": 8196.427860978183
+   "revenue_total": 2702.2667532180963,
+   "spending_total": 8817.122034168822
   }
  },
  "registry_metadata": {
   "countries": [
-   "valdris"
+   "stonemont"
   ]
  },
  "checkpoint_day30": {
-  "path": "BorderFix4_ValdrisOnly_H0/checkpoints/ckpt_day000030.pkl",
-  "sidecar": "BorderFix4_ValdrisOnly_H0/checkpoints/ckpt_day000030.json",
+  "path": "/home/dennis/workspace/projects/valiant-hopper/evidence/runs/BorderFix4_StonemontOnly_H0/checkpoints/ckpt_day000030.pkl",
+  "sidecar": "/home/dennis/workspace/projects/valiant-hopper/evidence/runs/BorderFix4_StonemontOnly_H0/checkpoints/ckpt_day000030.json",
   "day": 30,
-  "size_bytes": 1764376,
-  "write_seconds": 0.03049652099980449
+  "size_bytes": 1776874,
+  "write_seconds": 0.035741663072258234
  },
  "resumed_from_day": null,
  "border": {

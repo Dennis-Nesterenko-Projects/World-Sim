@@ -4,14 +4,14 @@ Standard evidence run: 75 days, seed 20261024. Chain: BorderCoreWorld over Trans
 
 ## Headline figures
 
-- Operations: 148
-- Construction capital: $34,585.93 (by country: {'valdris': 34585.93})
-- Demographics: 27018.792938123803
+- Operations: 156
+- Construction capital: $36,582.23 (by country: {'stonemont': 36582.23})
+- Demographics: 26998.426191783667
 - Settlements operating/population: 1.0/964.0
-- Bail set/posted: 44.0/15.0
-- Prison register/security: 4.0 = 4.0
+- Bail set/posted: 46.0/18.0
+- Prison register/security: 6.0 = 6.0
 - Validation passed: True, gaps: []
-- Registry countries: {'countries': ['valdris']}
+- Registry countries: {'countries': ['stonemont']}
 
 ## Border figures
 

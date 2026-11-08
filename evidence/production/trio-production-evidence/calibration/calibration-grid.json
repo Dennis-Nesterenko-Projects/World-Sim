@@ -3,213 +3,225 @@
   "step_fraction": 0.1,
   "cover_days": 15.0,
   "days": 75,
-  "farms": 16,
-  "farm_capacity": 727.3395984877552,
-  "food_ops": 7,
-  "food_capacity": 513.1844751750476,
-  "operations": 156,
-  "grain_produced": 2208.4527978016804,
-  "food_produced": 619.2655787295112,
-  "grain_stock": 1506.262905299067,
+  "farms": 12,
+  "farm_capacity": 526.7464540206785,
+  "food_ops": 0,
+  "food_capacity": 0.0,
+  "operations": 147,
+  "grain_produced": 3263.659861992639,
+  "food_produced": 0.0,
+  "grain_stock": 3064.5945359764974,
   "hungry_today": 0.0,
   "closures": 0,
-  "capital": 22578.573624058034,
-  "capital_per_op": 144.73444630806432,
+  "capital": 8523.17338650186,
+  "capital_per_op": 57.980771336747345,
   "water_supply": {
-   "Harrowfield": 400.0,
-   "Ironbridge": 418.0,
-   "Lakeside": 600.0
+   "Corshire": 400.0,
+   "Fenley": 427.6282430572089,
+   "Wenland": 600.0
   },
   "water_expansion": {
-   "Ironbridge": 18.0
+   "Fenley": 27.628243057208884
   }
  },
  {
   "step_fraction": 0.1,
   "cover_days": 30.0,
   "days": 75,
-  "farms": 16,
-  "farm_capacity": 719.8707846663181,
-  "food_ops": 6,
-  "food_capacity": 468.52517410936025,
-  "operations": 156,
-  "grain_produced": 2192.563237882163,
-  "food_produced": 572.4601762784762,
-  "grain_stock": 1536.971330986829,
+  "farms": 12,
+  "farm_capacity": 526.94949557717,
+  "food_ops": 0,
+  "food_capacity": 0.0,
+  "operations": 146,
+  "grain_produced": 3281.9895947829036,
+  "food_produced": 0.0,
+  "grain_stock": 3082.261824381806,
   "hungry_today": 0.0,
   "closures": 0,
-  "capital": 22645.922661308527,
-  "capital_per_op": 145.1661709058239,
+  "capital": 7855.680226571194,
+  "capital_per_op": 53.80602894911777,
   "water_supply": {
-   "Harrowfield": 400.0,
-   "Ironbridge": 424.0,
-   "Lakeside": 600.0
+   "Corshire": 400.0,
+   "Fenley": 433.59646658253155,
+   "Wenland": 600.0
   },
   "water_expansion": {
-   "Ironbridge": 24.0
+   "Fenley": 33.596466582531555
   }
  },
  {
   "step_fraction": 0.1,
   "cover_days": 60.0,
   "days": 75,
-  "farms": 16,
-  "farm_capacity": 720.3620703330218,
-  "food_ops": 6,
-  "food_capacity": 468.52517410936025,
-  "operations": 156,
-  "grain_produced": 2193.1026034641027,
-  "food_produced": 572.4583115337504,
-  "grain_stock": 1537.5051309508895,
+  "farms": 13,
+  "farm_capacity": 590.4130418594906,
+  "food_ops": 0,
+  "food_capacity": 0.0,
+  "operations": 147,
+  "grain_produced": 3299.0287814724315,
+  "food_produced": 0.0,
+  "grain_stock": 3099.0979064327507,
   "hungry_today": 0.0,
   "closures": 0,
-  "capital": 22624.446264769864,
-  "capital_per_op": 145.02850169724272,
+  "capital": 8044.4835787294105,
+  "capital_per_op": 54.724378086594626,
   "water_supply": {
-   "Harrowfield": 400.0,
-   "Ironbridge": 424.0,
-   "Lakeside": 600.0
+   "Corshire": 400.0,
+   "Fenley": 436.5638521507879,
+   "Wenland": 600.0
   },
   "water_expansion": {
-   "Ironbridge": 24.0
+   "Fenley": 36.56385215078795
   }
  },
  {
   "step_fraction": 0.175,
   "cover_days": 15.0,
   "days": 75,
-  "farms": 0,
-  "farm_capacity": 0.0,
+  "farms": 12,
+  "farm_capacity": 903.9387523763274,
   "food_ops": 0,
   "food_capacity": 0.0,
-  "operations": 12,
-  "grain_produced": 0.0,
+  "operations": 132,
+  "grain_produced": 4170.316778675859,
   "food_produced": 0.0,
-  "grain_stock": 0.0,
+  "grain_stock": 3908.763026929159,
   "hungry_today": 0.0,
   "closures": 0,
-  "capital": 102088.13395714993,
-  "capital_per_op": 8507.344496429161,
+  "capital": 6206.501394223322,
+  "capital_per_op": 47.018949956237286,
   "water_supply": {
-   "Harrowfield": 400.0,
-   "Ironbridge": 400.0,
-   "Lakeside": 600.0
+   "Corshire": 400.0,
+   "Fenley": 406.0,
+   "Wenland": 600.0
   },
-  "water_expansion": {}
+  "water_expansion": {
+   "Fenley": 6.0
+  }
  },
  {
   "step_fraction": 0.175,
   "cover_days": 30.0,
   "days": 75,
-  "farms": 0,
-  "farm_capacity": 0.0,
+  "farms": 13,
+  "farm_capacity": 1012.2301009813837,
   "food_ops": 0,
   "food_capacity": 0.0,
-  "operations": 12,
-  "grain_produced": 0.0,
+  "operations": 133,
+  "grain_produced": 4216.2842315391135,
   "food_produced": 0.0,
-  "grain_stock": 0.0,
+  "grain_stock": 3953.9289783942954,
   "hungry_today": 0.0,
   "closures": 0,
-  "capital": 102088.13395714993,
-  "capital_per_op": 8507.344496429161,
+  "capital": 6338.430215659633,
+  "capital_per_op": 47.65737004255363,
   "water_supply": {
-   "Harrowfield": 400.0,
-   "Ironbridge": 400.0,
-   "Lakeside": 600.0
+   "Corshire": 400.0,
+   "Fenley": 406.0,
+   "Wenland": 600.0
   },
-  "water_expansion": {}
+  "water_expansion": {
+   "Fenley": 6.0
+  }
  },
  {
   "step_fraction": 0.175,
   "cover_days": 60.0,
   "days": 75,
-  "farms": 0,
-  "farm_capacity": 0.0,
+  "farms": 13,
+  "farm_capacity": 1013.9764812130842,
   "food_ops": 0,
   "food_capacity": 0.0,
-  "operations": 12,
-  "grain_produced": 0.0,
+  "operations": 132,
+  "grain_produced": 4189.774181995203,
   "food_produced": 0.0,
-  "grain_stock": 0.0,
+  "grain_stock": 3928.2739010825217,
   "hungry_today": 0.0,
   "closures": 0,
-  "capital": 102088.13395714993,
-  "capital_per_op": 8507.344496429161,
+  "capital": 6225.781947561244,
+  "capital_per_op": 47.16501475425185,
   "water_supply": {
-   "Harrowfield": 400.0,
-   "Ironbridge": 400.0,
-   "Lakeside": 600.0
+   "Corshire": 400.0,
+   "Fenley": 406.0,
+   "Wenland": 600.0
   },
-  "water_expansion": {}
+  "water_expansion": {
+   "Fenley": 6.0
+  }
  },
  {
   "step_fraction": 0.25,
   "cover_days": 15.0,
   "days": 75,
-  "farms": 0,
-  "farm_capacity": 0.0,
+  "farms": 13,
+  "farm_capacity": 1127.865852279283,
   "food_ops": 0,
   "food_capacity": 0.0,
-  "operations": 9,
-  "grain_produced": 0.0,
+  "operations": 126,
+  "grain_produced": 3113.3991245340712,
   "food_produced": 0.0,
-  "grain_stock": 0.0,
+  "grain_stock": 2959.255543064933,
   "hungry_today": 0.0,
   "closures": 0,
-  "capital": 100553.8871808278,
-  "capital_per_op": 11172.65413120309,
+  "capital": 5473.335691323709,
+  "capital_per_op": 43.439172153362776,
   "water_supply": {
-   "Harrowfield": 400.0,
-   "Ironbridge": 400.0,
-   "Lakeside": 600.0
+   "Corshire": 400.0,
+   "Fenley": 406.663606111018,
+   "Wenland": 600.0
   },
-  "water_expansion": {}
+  "water_expansion": {
+   "Fenley": 6.663606111017973
+  }
  },
  {
   "step_fraction": 0.25,
   "cover_days": 30.0,
   "days": 75,
-  "farms": 0,
-  "farm_capacity": 0.0,
+  "farms": 13,
+  "farm_capacity": 1128.8373932331947,
   "food_ops": 0,
   "food_capacity": 0.0,
-  "operations": 9,
-  "grain_produced": 0.0,
+  "operations": 126,
+  "grain_produced": 3114.2111871922616,
   "food_produced": 0.0,
-  "grain_stock": 0.0,
+  "grain_stock": 2960.045091794216,
   "hungry_today": 0.0,
   "closures": 0,
-  "capital": 100553.8871808278,
-  "capital_per_op": 11172.65413120309,
+  "capital": 5474.766191767066,
+  "capital_per_op": 43.45052533148465,
   "water_supply": {
-   "Harrowfield": 400.0,
-   "Ironbridge": 400.0,
-   "Lakeside": 600.0
+   "Corshire": 400.0,
+   "Fenley": 408.92643500993654,
+   "Wenland": 600.0
   },
-  "water_expansion": {}
+  "water_expansion": {
+   "Fenley": 8.926435009936563
+  }
  },
  {
   "step_fraction": 0.25,
   "cover_days": 60.0,
   "days": 75,
-  "farms": 0,
-  "farm_capacity": 0.0,
+  "farms": 13,
+  "farm_capacity": 1129.3231637101503,
   "food_ops": 0,
   "food_capacity": 0.0,
-  "operations": 9,
-  "grain_produced": 0.0,
+  "operations": 125,
+  "grain_produced": 3114.6172185213572,
   "food_produced": 0.0,
-  "grain_stock": 0.0,
+  "grain_stock": 2960.439866158858,
   "hungry_today": 0.0,
   "closures": 0,
-  "capital": 100553.8871808278,
-  "capital_per_op": 11172.65413120309,
+  "capital": 5504.49391807347,
+  "capital_per_op": 44.03595134458776,
   "water_supply": {
-   "Harrowfield": 400.0,
-   "Ironbridge": 400.0,
-   "Lakeside": 600.0
+   "Corshire": 400.0,
+   "Fenley": 412.0597421328034,
+   "Wenland": 600.0
   },
-  "water_expansion": {}
+  "water_expansion": {
+   "Fenley": 12.059742132803416
+  }
  }
 ]

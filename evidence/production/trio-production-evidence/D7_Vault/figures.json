@@ -1,42 +1,42 @@
 {
  "days": 150,
- "ops": 587,
- "capital": 562678.9838527817,
- "capital_rounded": 562678.98,
+ "ops": 130,
+ "capital": 359447.39038823126,
+ "capital_rounded": 359447.39,
  "capital_by_country": {
-  "valdris": 562678.98,
-  "aldenmark": 2649.15
+  "stonemont": 359447.39,
+  "kelhart": 17164.52
  },
- "demographics": 46268.425171299496,
+ "demographics": 45497.68172727497,
  "settlements_operating": 3.0,
- "settlements_population": 4165.681844847261,
- "bail_set": 136.0,
- "bail_posted": 48.0,
- "register_prison": 3.0,
- "security_prison": 3.0,
+ "settlements_population": 4167.214380432884,
+ "bail_set": 92.0,
+ "bail_posted": 41.0,
+ "register_prison": 2.0,
+ "security_prison": 2.0,
  "leg": {
-  "shipments": 152.0,
-  "shipped_qty": 249.7912670633581,
-  "delivered_qty": 249.7912670633581,
+  "shipments": 4.0,
+  "shipped_qty": 0.0,
+  "delivered_qty": 0.0,
   "damaged_qty": 0.0,
-  "freight_gross": 1636.9046424623446,
-  "freight_tax": 147.32141782161102,
-  "freight_net": 1489.583224640734,
-  "buffer_sales": 2291.190259053413,
-  "holding_fees": 1714.8600458531123,
+  "freight_gross": 0.0,
+  "freight_tax": 0.0,
+  "freight_net": 0.0,
+  "buffer_sales": 0.0,
+  "holding_fees": 70.00231868036332,
   "spoiled": 0.0,
-  "leg_wages": 695.3508310859658,
+  "leg_wages": 0.0,
   "leg_shadow": 0.0,
-  "empty_returns": 54.0,
-  "empty_completed": 54.0,
+  "empty_returns": 0.0,
+  "empty_completed": 0.0,
   "layer_backhaul_loads": 0.0,
   "layer_backhaul_qty": 0.0,
   "redirects": 0.0,
   "broken_arrivals": 0.0,
   "register_entries": 385.0,
-  "unbacked_claims": 50.0,
-  "stockout_days": 266.0,
-  "vehicles": 68.0,
+  "unbacked_claims": 57.0,
+  "stockout_days": 0.0,
+  "vehicles": 81.0,
   "layer_taken": 0.0
  },
  "validation_passed": true,
@@ -46,107 +46,194 @@
  "border_validation_gaps": [],
  "validation_gaps": [],
  "governments": {
-  "country_valdris": {
-   "treasury": 561469.2728015964,
+  "country_stonemont": {
+   "treasury": 143196.52445127934,
    "start_treasury": 120000.0,
-   "revenue_total": 545175.0341683428,
-   "spending_total": 103705.76136673089
+   "revenue_total": 121630.86241499237,
+   "spending_total": 98434.33796372225
   },
-  "state_central_province": {
-   "treasury": 334546.0224350097,
+  "state_norshire_province": {
+   "treasury": 109737.63964535481,
    "start_treasury": 30000.0,
-   "revenue_total": 343057.2796216326,
-   "spending_total": 38511.25718661921
+   "revenue_total": 120377.60362730056,
+   "spending_total": 40639.96398194492
   },
-  "county_northfield": {
-   "treasury": 153895.0107700399,
+  "county_thornwick": {
+   "treasury": 42047.55313527543,
    "start_treasury": 15000.0,
-   "revenue_total": 157475.85581893395,
-   "spending_total": 18580.845048894662
+   "revenue_total": 45592.4424427541,
+   "spending_total": 18544.889307478243
   },
-  "county_southport": {
-   "treasury": 69248.06558556245,
+  "county_brenford": {
+   "treasury": 1498.6526283628532,
    "start_treasury": 15000.0,
-   "revenue_total": 72829.07407116004,
-   "spending_total": 18581.008485597595
+   "revenue_total": 5043.625432591111,
+   "spending_total": 18544.972804228106
   },
-  "town_ironbridge": {
-   "treasury": 135113.07504815562,
+  "town_fenley": {
+   "treasury": 14696.459575116187,
    "start_treasury": 5000.0,
-   "revenue_total": 158904.4927649015,
-   "spending_total": 28791.41771674957
+   "revenue_total": 25418.161110049245,
+   "spending_total": 15721.701534931897
   },
-  "town_lakeside": {
-   "treasury": 79650.27450405978,
+  "town_wenland": {
+   "treasury": 1030.9561447320534,
    "start_treasury": 5000.0,
-   "revenue_total": 96495.11964471867,
-   "spending_total": 21844.84514066085
+   "revenue_total": 2769.528948960164,
+   "spending_total": 6738.572804228094
   },
-  "town_harrowfield": {
-   "treasury": 59432.83678848631,
+  "town_corshire": {
+   "treasury": -2173.02663153133,
    "start_treasury": 5000.0,
-   "revenue_total": 80949.99874428546,
-   "spending_total": 26517.1619558021
+   "revenue_total": 2084.0175535662142,
+   "spending_total": 9257.0441850975
   },
-  "country_aldenmark": {
-   "treasury": 132126.18252662427,
+  "country_kelhart": {
+   "treasury": 137180.17278052826,
    "start_treasury": 120000.0,
-   "revenue_total": 113892.4757016318,
-   "spending_total": 101766.29317499996
+   "revenue_total": 122515.28678553559,
+   "spending_total": 105335.114005
   },
-  "state_aldenmark_province": {
-   "treasury": 60269.19224597071,
+  "state_garley_province": {
+   "treasury": 65474.05806631391,
    "start_treasury": 30000.0,
-   "revenue_total": 68335.48542097246,
-   "spending_total": 38066.293175000035
+   "revenue_total": 73509.17207131551,
+   "spending_total": 38035.11400500001
   },
-  "county_aldenmark": {
-   "treasury": 41990.69710565103,
+  "county_dunwick": {
+   "treasury": 45471.00070921119,
    "start_treasury": 15000.0,
-   "revenue_total": 45556.990280651145,
-   "spending_total": 18566.293175000013
+   "revenue_total": 49006.11471421107,
+   "spending_total": 18535.114004999996
   },
-  "town_aldenmark city": {
-   "treasury": 12046.177631255992,
+  "town_valmont": {
+   "treasury": 11844.823901418496,
    "start_treasury": 5000.0,
-   "revenue_total": 16128.800806256066,
-   "spending_total": 9082.623174999997
+   "revenue_total": 16378.649573084678,
+   "spending_total": 9533.825671666666
   },
-  "town_eastmarch": {
-   "treasury": 7653.210297072358,
+  "town_thornson": {
+   "treasury": 7851.027101860019,
    "start_treasury": 5000.0,
-   "revenue_total": 9910.763472071876,
-   "spending_total": 7257.5531749999955
+   "revenue_total": 10015.341106859501,
+   "spending_total": 7164.314005000003
   }
  },
  "registry_metadata": {
   "countries": [
-   "valdris",
-   "aldenmark"
+   "stonemont",
+   "kelhart"
   ]
  },
  "checkpoint_day30": {
-  "path": "trio-production-evidence/D7_Vault/checkpoints/ckpt_day000030.pkl",
-  "sidecar": "trio-production-evidence/D7_Vault/checkpoints/ckpt_day000030.json",
+  "path": "/home/dennis/workspace/projects/valiant-hopper/evidence/production/trio-production-evidence/D7_Vault/checkpoints/ckpt_day000030.pkl",
+  "sidecar": "/home/dennis/workspace/projects/valiant-hopper/evidence/production/trio-production-evidence/D7_Vault/checkpoints/ckpt_day000030.json",
   "day": 30,
-  "size_bytes": 2879525,
-  "write_seconds": 0.0438449639996179
+  "size_bytes": 2881001,
+  "write_seconds": 0.05447817605454475
  },
  "resumed_from_day": null,
  "border": {
-  "crossings": {},
-  "shipments_by_status": {},
-  "shipments_by_class": {},
-  "volumes": {},
-  "tariff_revenue": {},
-  "queue_stats": {},
+  "crossings": {
+   "crossing_stonemont_kelhart_fenley_thornson": {
+    "towns": [
+     "Fenley",
+     "Thornson"
+    ],
+    "countries": [
+     "stonemont",
+     "kelhart"
+    ],
+    "formed_day": 45,
+    "posts": {
+     "stonemont": {
+      "town": "Fenley",
+      "staff": 1.0
+     },
+     "kelhart": {
+      "town": "Thornson",
+      "staff": 1.0
+     }
+    },
+    "customs_balance": {
+     "stonemont": -193.3278142129934,
+     "kelhart": -183.55115749999996
+    },
+    "customs_duties": {
+     "kelhart": 0.0
+    },
+    "customs_storage": {
+     "kelhart": 0.0
+    },
+    "customs_fines": {},
+    "customs_wages": {
+     "stonemont": 193.3278142129934,
+     "kelhart": 183.55115749999996
+    },
+    "customs_swept": {
+     "stonemont": 5000.0,
+     "kelhart": 5000.0
+    },
+    "customs_confiscated_value": {},
+    "shortfall_days": {
+     "stonemont": 101,
+     "kelhart": 101
+    },
+    "reduced_hours": {
+     "stonemont": true,
+     "kelhart": true
+    },
+    "closed": {}
+   }
+  },
+  "shipments_by_status": {
+   "delivered": 19,
+   "staged": 1
+  },
+  "shipments_by_class": {
+   "spot": 20
+  },
+  "volumes": {
+   "metal": {
+    "stonemont->kelhart": 95.0,
+    "kelhart->stonemont": 0.0
+   }
+  },
+  "tariff_revenue": {
+   "stonemont": {
+    "duties": 0.0,
+    "storage": 0.0,
+    "fines": 0.0,
+    "wages": 193.3278142129934,
+    "swept": 5000.0
+   },
+   "kelhart": {
+    "duties": 0.0,
+    "storage": 0.0,
+    "fines": 0.0,
+    "wages": 183.55115749999996,
+    "swept": 5000.0
+   }
+  },
+  "queue_stats": {
+   "crossing_stonemont_kelhart_fenley_thornson|stonemont->kelhart": {
+    "arrivals": 20,
+    "inspected": 6,
+    "waved": 14,
+    "held": 0,
+    "released": 20,
+    "confiscated": 0,
+    "mean_queue_time": 0.05,
+    "max_queue_time": 1
+   }
+  },
   "fx_history": [
    {
     "computed_day": 0,
     "operative_day": 1,
     "pair": [
-     "valdris",
-     "aldenmark"
+     "stonemont",
+     "kelhart"
     ],
     "rate": 1.0,
     "delta": 0.0,
@@ -159,8 +246,8 @@
     "computed_day": 1,
     "operative_day": 2,
     "pair": [
-     "valdris",
-     "aldenmark"
+     "stonemont",
+     "kelhart"
     ],
     "rate": 1.0,
     "delta": 0.0,
@@ -173,13 +260,13 @@
     "computed_day": 2,
     "operative_day": 3,
     "pair": [
-     "valdris",
-     "aldenmark"
+     "stonemont",
+     "kelhart"
     ],
-    "rate": 0.9999123682936715,
-    "delta": -8.763170632852813e-05,
+    "rate": 0.9999070899256672,
+    "delta": -9.291007433276377e-05,
     "flow_term": 0.0,
-    "rate_term": 0.0008763170632856768,
+    "rate_term": 0.0009291007433272838,
     "net30": 0.0,
     "gross30": 0.0
    },
@@ -187,13 +274,13 @@
     "computed_day": 3,
     "operative_day": 4,
     "pair": [
-     "valdris",
-     "aldenmark"
+     "stonemont",
+     "kelhart"
     ],
-    "rate": 0.9998249187694122,
-    "delta": -8.744952425931984e-05,
+    "rate": 0.9998143798093021,
+    "delta": -9.27101163651356e-05,
     "flow_term": 0.0,
-    "rate_term": 0.000874495242592678,
+    "rate_term": 0.0009271011636508078,
     "net30": 0.0,
     "gross30": 0.0
    },
@@ -201,13 +288,13 @@
     "computed_day": 4,
     "operative_day": 5,
     "pair": [
-     "valdris",
-     "aldenmark"
+     "stonemont",
+     "kelhart"
     ],
-    "rate": 1.000037754563562,
-    "delta": 0.00021283579414976828,
+    "rate": 1.0000219153478411,
+    "delta": 0.00020753553853902762,
     "flow_term": 0.0,
-    "rate_term": -0.002128357941498543,
+    "rate_term": -0.002075355385390283,
     "net30": 0.0,
     "gross30": 0.0
    },
@@ -215,13 +302,13 @@
     "computed_day": 5,
     "operative_day": 6,
     "pair": [
-     "valdris",
-     "aldenmark"
+     "stonemont",
+     "kelhart"
     ],
-    "rate": 0.9999521602997463,
-    "delta": -8.559426381560264e-05,
+    "rate": 0.999931038582482,
+    "delta": -9.087676535912692e-05,
     "flow_term": 0.0,
-    "rate_term": 0.000855942638156415,
+    "rate_term": 0.0009087676535909084,
     "net30": 0.0,
     "gross30": 0.0
    },
@@ -229,13 +316,13 @@
     "computed_day": 6,
     "operative_day": 7,
     "pair": [
-     "valdris",
-     "aldenmark"
+     "stonemont",
+     "kelhart"
     ],
-    "rate": 0.9998294228517618,
-    "delta": -0.00012273744798452224,
+    "rate": 0.9998030085973364,
+    "delta": -0.0001280299851456057,
     "flow_term": 0.0,
-    "rate_term": 0.0012273744798448755,
+    "rate_term": 0.001280299851456515,
     "net30": 0.0,
     "gross30": 0.0
    },
@@ -243,13 +330,13 @@
     "computed_day": 7,
     "operative_day": 8,
     "pair": [
-     "valdris",
-     "aldenmark"
+     "stonemont",
+     "kelhart"
     ],
-    "rate": 0.999701524321878,
-    "delta": -0.00012789852988381867,
+    "rate": 0.9996869039429327,
+    "delta": -0.00011610465440370366,
     "flow_term": 0.0,
-    "rate_term": 0.0012789852988385197,
+    "rate_term": 0.0011610465440368006,
     "net30": 0.0,
     "gross30": 0.0
    },
@@ -257,13 +344,13 @@
     "computed_day": 8,
     "operative_day": 9,
     "pair": [
-     "valdris",
-     "aldenmark"
+     "stonemont",
+     "kelhart"
     ],
-    "rate": 0.9995402452538993,
-    "delta": -0.0001612790679786924,
+    "rate": 0.9995374961404715,
+    "delta": -0.0001494078024611989,
     "flow_term": 0.0,
-    "rate_term": 0.001612790679786702,
+    "rate_term": 0.001494078024611517,
     "net30": 0.0,
     "gross30": 0.0
    },
@@ -271,13 +358,13 @@
     "computed_day": 9,
     "operative_day": 10,
     "pair": [
-     "valdris",
-     "aldenmark"
+     "stonemont",
+     "kelhart"
     ],
-    "rate": 0.9993152239256923,
-    "delta": -0.00022502132820700904,
+    "rate": 0.9993243637411667,
+    "delta": -0.0002131323993047607,
     "flow_term": 0.0,
-    "rate_term": 0.002250213282069889,
+    "rate_term": 0.0021313239930475514,
     "net30": 0.0,
     "gross30": 0.0
    },
@@ -285,13 +372,13 @@
     "computed_day": 10,
     "operative_day": 11,
     "pair": [
-     "valdris",
-     "aldenmark"
+     "stonemont",
+     "kelhart"
     ],
-    "rate": 0.9990700679278344,
-    "delta": -0.0002451559978579043,
+    "rate": 0.9990912028570719,
+    "delta": -0.0002331608840948629,
     "flow_term": 0.0,
-    "rate_term": 0.002451559978578731,
+    "rate_term": 0.002331608840948317,
     "net30": 0.0,
     "gross30": 0.0
    },
@@ -299,13 +386,13 @@
     "computed_day": 11,
     "operative_day": 12,
     "pair": [
-     "valdris",
-     "aldenmark"
+     "stonemont",
+     "kelhart"
     ],
-    "rate": 0.9988212535894816,
-    "delta": -0.00024881433835277633,
+    "rate": 0.9988542469565967,
+    "delta": -0.00023695590047512205,
     "flow_term": 0.0,
-    "rate_term": 0.0024881433835274996,
+    "rate_term": 0.0023695590047512136,
     "net30": 0.0,
     "gross30": 0.0
    },
@@ -313,13 +400,13 @@
     "computed_day": 12,
     "operative_day": 13,
     "pair": [
-     "valdris",
-     "aldenmark"
+     "stonemont",
+     "kelhart"
     ],
-    "rate": 0.9986027821511646,
-    "delta": -0.00021847143831699167,
+    "rate": 0.9986489962598257,
+    "delta": -0.00020525069677101992,
     "flow_term": 0.0,
-    "rate_term": 0.0021847143831696322,
+    "rate_term": 0.0020525069677099217,
     "net30": 0.0,
     "gross30": 0.0
    },
@@ -327,13 +414,13 @@
     "computed_day": 13,
     "operative_day": 14,
     "pair": [
-     "valdris",
-     "aldenmark"
+     "stonemont",
+     "kelhart"
     ],
-    "rate": 0.9984433079497955,
-    "delta": -0.00015947420136908086,
+    "rate": 0.998502681656397,
+    "delta": -0.00014631460342873215,
     "flow_term": 0.0,
-    "rate_term": 0.0015947420136912874,
+    "rate_term": 0.0014631460342876337,
     "net30": 0.0,
     "gross30": 0.0
    },
@@ -341,13 +428,13 @@
     "computed_day": 14,
     "operative_day": 15,
     "pair": [
-     "valdris",
-     "aldenmark"
+     "stonemont",
+     "kelhart"
     ],
-    "rate": 0.9983336471529258,
-    "delta": -0.00010966079686969277,
+    "rate": 0.9984051193973068,
+    "delta": -9.756225909018923e-05,
     "flow_term": 0.0,
-    "rate_term": 0.0010966079686969138,
+    "rate_term": 0.0009756225909023503,
     "net30": 0.0,
     "gross30": 0.0
    },
@@ -355,13 +442,13 @@
     "computed_day": 15,
     "operative_day": 16,
     "pair": [
-     "valdris",
-     "aldenmark"
+     "stonemont",
+     "kelhart"
     ],
-    "rate": 0.9982497200665538,
-    "delta": -8.392708637205981e-05,
+    "rate": 0.9983351753532019,
+    "delta": -6.994404410487487e-05,
     "flow_term": 0.0,
-    "rate_term": 0.0008392708637202997,
+    "rate_term": 0.0006994404410487903,
     "net30": 0.0,
     "gross30": 0.0
    },
@@ -369,13 +456,13 @@
     "computed_day": 16,
     "operative_day": 17,
     "pair": [
-     "valdris",
-     "aldenmark"
+     "stonemont",
+     "kelhart"
     ],
-    "rate": 0.998167145722659,
-    "delta": -8.257434389480345e-05,
+    "rate": 0.9982665892353355,
+    "delta": -6.858611786642044e-05,
     "flow_term": 0.0,
-    "rate_term": 0.000825743438947972,
+    "rate_term": 0.0006858611786644889,
     "net30": 0.0,
     "gross30": 0.0
    },
@@ -383,13 +470,13 @@
     "computed_day": 17,
     "operative_day": 18,
     "pair": [
-     "valdris",
-     "aldenmark"
+     "stonemont",
+     "kelhart"
     ],
-    "rate": 0.9980678274623846,
-    "delta": -9.9318260274317e-05,
+    "rate": 0.9981789540408754,
+    "delta": -8.76351944600895e-05,
     "flow_term": 0.0,
-    "rate_term": 0.0009931826027434754,
+    "rate_term": 0.0008763519446011933,
     "net30": 0.0,
     "gross30": 0.0
    },
@@ -397,13 +484,13 @@
     "computed_day": 18,
     "operative_day": 19,
     "pair": [
-     "valdris",
-     "aldenmark"
+     "stonemont",
+     "kelhart"
     ],
-    "rate": 0.9982493270863426,
-    "delta": 0.00018149962395797026,
+    "rate": 0.9983741504603667,
+    "delta": 0.00019519641949128363,
     "flow_term": 0.0,
-    "rate_term": -0.0018149962395793418,
+    "rate_term": -0.0019519641949130168,
     "net30": 0.0,
     "gross30": 0.0
    },
@@ -411,13 +498,13 @@
     "computed_day": 19,
     "operative_day": 20,
     "pair": [
-     "valdris",
-     "aldenmark"
+     "stonemont",
+     "kelhart"
     ],
-    "rate": 0.9981166304467284,
-    "delta": -0.00013269663961423817,
+    "rate": 0.9982574176346629,
+    "delta": -0.0001167328257037914,
     "flow_term": 0.0,
-    "rate_term": 0.0013269663961419445,
+    "rate_term": 0.0011673282570374421,
     "net30": 0.0,
     "gross30": 0.0
    },
@@ -425,13 +512,13 @@
     "computed_day": 20,
     "operative_day": 21,
     "pair": [
-     "valdris",
-     "aldenmark"
+     "stonemont",
+     "kelhart"
     ],
-    "rate": 0.9979775990570409,
-    "delta": -0.00013903138968751616,
+    "rate": 0.9981310195569082,
+    "delta": -0.00012639807775471912,
     "flow_term": 0.0,
-    "rate_term": 0.0013903138968753004,
+    "rate_term": 0.0012639807775472606,
     "net30": 0.0,
     "gross30": 0.0
    },
@@ -439,13 +526,13 @@
     "computed_day": 21,
     "operative_day": 22,
     "pair": [
-     "valdris",
-     "aldenmark"
+     "stonemont",
+     "kelhart"
     ],
-    "rate": 0.9975806085525571,
-    "delta": -0.00039699050448371853,
+    "rate": 0.9980110369865282,
+    "delta": -0.00011998257038003945,
     "flow_term": 0.0,
-    "rate_term": 0.00396990504483663,
+    "rate_term": 0.0011998257038005958,
     "net30": 0.0,
     "gross30": 0.0
    },
@@ -453,13 +540,13 @@
     "computed_day": 22,
     "operative_day": 23,
     "pair": [
-     "valdris",
-     "aldenmark"
+     "stonemont",
+     "kelhart"
     ],
-    "rate": 0.9971746960880347,
-    "delta": -0.0004059124645224843,
+    "rate": 0.9976402650304605,
+    "delta": -0.00037077195606760593,
     "flow_term": 0.0,
-    "rate_term": 0.004059124645224656,
+    "rate_term": 0.003707719560676049,
     "net30": 0.0,
     "gross30": 0.0
    },
@@ -467,13 +554,13 @@
     "computed_day": 23,
     "operative_day": 24,
     "pair": [
-     "valdris",
-     "aldenmark"
+     "stonemont",
+     "kelhart"
     ],
-    "rate": 0.9967858856439626,
-    "delta": -0.0003888104440720186,
+    "rate": 0.9972715066915739,
+    "delta": -0.00036875833888661,
     "flow_term": 0.0,
-    "rate_term": 0.0038881044407199084,
+    "rate_term": 0.003687583388865899,
     "net30": 0.0,
     "gross30": 0.0
    },
@@ -481,13 +568,13 @@
     "computed_day": 24,
     "operative_day": 25,
     "pair": [
-     "valdris",
-     "aldenmark"
+     "stonemont",
+     "kelhart"
     ],
-    "rate": 0.9964104686394276,
-    "delta": -0.000375417004535028,
+    "rate": 0.9969020931053509,
+    "delta": -0.0003694135862229997,
     "flow_term": 0.0,
-    "rate_term": 0.00375417004535062,
+    "rate_term": 0.003694135862229886,
     "net30": 0.0,
     "gross30": 0.0
    },
@@ -495,13 +582,13 @@
     "computed_day": 25,
     "operative_day": 26,
     "pair": [
-     "valdris",
-     "aldenmark"
+     "stonemont",
+     "kelhart"
     ],
-    "rate": 0.9960662491443022,
-    "delta": -0.0003442194951254196,
+    "rate": 0.9965725367274079,
+    "delta": -0.00032955637794307435,
     "flow_term": 0.0,
-    "rate_term": 0.0034421949512544944,
+    "rate_term": 0.00329556377943125,
     "net30": 0.0,
     "gross30": 0.0
    },
@@ -509,13 +596,13 @@
     "computed_day": 26,
     "operative_day": 27,
     "pair": [
-     "valdris",
-     "aldenmark"
+     "stonemont",
+     "kelhart"
     ],
-    "rate": 0.9957343294829099,
-    "delta": -0.00033191966139234363,
+    "rate": 0.9962336441583494,
+    "delta": -0.00033889256905850207,
     "flow_term": 0.0,
-    "rate_term": 0.0033191966139235612,
+    "rate_term": 0.0033889256905851664,
     "net30": 0.0,
     "gross30": 0.0
    },
@@ -523,13 +610,13 @@
     "computed_day": 27,
     "operative_day": 28,
     "pair": [
-     "valdris",
-     "aldenmark"
+     "stonemont",
+     "kelhart"
     ],
-    "rate": 0.9954369225416134,
-    "delta": -0.00029740694129642975,
+    "rate": 0.995911839535499,
+    "delta": -0.0003218046228503635,
     "flow_term": 0.0,
-    "rate_term": 0.0029740694129641657,
+    "rate_term": 0.003218046228503954,
     "net30": 0.0,
     "gross30": 0.0
    },
@@ -537,13 +624,13 @@
     "computed_day": 28,
     "operative_day": 29,
     "pair": [
-     "valdris",
-     "aldenmark"
+     "stonemont",
+     "kelhart"
     ],
-    "rate": 0.9951322889799161,
-    "delta": -0.0003046335616972984,
+    "rate": 0.9955969403126693,
+    "delta": -0.00031489922282967875,
     "flow_term": 0.0,
-    "rate_term": 0.0030463356169733724,
+    "rate_term": 0.003148992228297287,
     "net30": 0.0,
     "gross30": 0.0
    },
@@ -551,13 +638,13 @@
     "computed_day": 29,
     "operative_day": 30,
     "pair": [
-     "valdris",
-     "aldenmark"
+     "stonemont",
+     "kelhart"
     ],
-    "rate": 0.9948378801243446,
-    "delta": -0.0002944088555715263,
+    "rate": 0.995295600665398,
+    "delta": -0.0003013396472713037,
     "flow_term": 0.0,
-    "rate_term": 0.0029440885557149854,
+    "rate_term": 0.0030133964727126275,
     "net30": 0.0,
     "gross30": 0.0
    },
@@ -565,13 +652,13 @@
     "computed_day": 30,
     "operative_day": 31,
     "pair": [
-     "valdris",
-     "aldenmark"
+     "stonemont",
+     "kelhart"
     ],
-    "rate": 0.9945427951717288,
-    "delta": -0.00029508495261576506,
+    "rate": 0.9949936160560274,
+    "delta": -0.0003019846093705869,
     "flow_term": 0.0,
-    "rate_term": 0.0029508495261581294,
+    "rate_term": 0.003019846093705418,
     "net30": 0.0,
     "gross30": 0.0
    },
@@ -579,13 +666,13 @@
     "computed_day": 31,
     "operative_day": 32,
     "pair": [
-     "valdris",
-     "aldenmark"
+     "stonemont",
+     "kelhart"
     ],
-    "rate": 0.9942567712569683,
-    "delta": -0.0002860239147605137,
+    "rate": 0.994690988734508,
+    "delta": -0.00030262732151942195,
     "flow_term": 0.0,
-    "rate_term": 0.002860239147605026,
+    "rate_term": 0.0030262732151942334,
     "net30": 0.0,
     "gross30": 0.0
    },
@@ -593,13 +680,13 @@
     "computed_day": 32,
     "operative_day": 33,
     "pair": [
-     "valdris",
-     "aldenmark"
+     "stonemont",
+     "kelhart"
     ],
-    "rate": 0.993970120434012,
-    "delta": -0.0002866508229563136,
+    "rate": 0.9944004691110809,
+    "delta": -0.0002905196234270768,
     "flow_term": 0.0,
-    "rate_term": 0.0028665082295626088,
+    "rate_term": 0.0029051962342709903,
     "net30": 0.0,
     "gross30": 0.0
    },
@@ -607,13 +694,13 @@
     "computed_day": 33,
     "operative_day": 34,
     "pair": [
-     "valdris",
-     "aldenmark"
+     "stonemont",
+     "kelhart"
     ],
-    "rate": 0.993717380482177,
-    "delta": -0.00025273995183505704,
+    "rate": 0.9941258640691608,
+    "delta": -0.00027460504192011737,
     "flow_term": 0.0,
-    "rate_term": 0.00252739951835014,
+    "rate_term": 0.00274605041920091,
     "net30": 0.0,
     "gross30": 0.0
    },
@@ -621,13 +708,13 @@
     "computed_day": 34,
     "operative_day": 35,
     "pair": [
-     "valdris",
-     "aldenmark"
+     "stonemont",
+     "kelhart"
     ],
-    "rate": 0.9935137501364868,
-    "delta": -0.00020363034569015337,
+    "rate": 0.9938817654459441,
+    "delta": -0.00024409862321672637,
     "flow_term": 0.0,
-    "rate_term": 0.002036303456901367,
+    "rate_term": 0.0024409862321671943,
     "net30": 0.0,
     "gross30": 0.0
    },
@@ -635,13 +722,13 @@
     "computed_day": 35,
     "operative_day": 36,
     "pair": [
-     "valdris",
-     "aldenmark"
+     "stonemont",
+     "kelhart"
     ],
-    "rate": 0.9933073688102492,
-    "delta": -0.00020638132623762573,
+    "rate": 0.9936696376093328,
+    "delta": -0.00021212783661128665,
     "flow_term": 0.0,
-    "rate_term": 0.0020638132623767916,
+    "rate_term": 0.0021212783661131093,
     "net30": 0.0,
     "gross30": 0.0
    },
@@ -649,13 +736,13 @@
     "computed_day": 36,
     "operative_day": 37,
     "pair": [
-     "valdris",
-     "aldenmark"
+     "stonemont",
+     "kelhart"
     ],
-    "rate": 0.9930931157084223,
-    "delta": -0.00021425310182687785,
+    "rate": 0.9934811368417972,
+    "delta": -0.0001885007675356265,
     "flow_term": 0.0,
-    "rate_term": 0.0021425310182692225,
+    "rate_term": 0.0018850076753558834,
     "net30": 0.0,
     "gross30": 0.0
    },
@@ -663,13 +750,13 @@
     "computed_day": 37,
     "operative_day": 38,
     "pair": [
-     "valdris",
-     "aldenmark"
+     "stonemont",
+     "kelhart"
     ],
-    "rate": 0.9928789365322958,
-    "delta": -0.0002141791761265388,
+    "rate": 0.9932933452605438,
+    "delta": -0.00018779158125337148,
     "flow_term": 0.0,
-    "rate_term": 0.002141791761265631,
+    "rate_term": 0.001877915812533902,
     "net30": 0.0,
     "gross30": 0.0
    },
@@ -677,13 +764,13 @@
     "computed_day": 38,
     "operative_day": 39,
     "pair": [
-     "valdris",
-     "aldenmark"
+     "stonemont",
+     "kelhart"
     ],
-    "rate": 0.9926679930673515,
-    "delta": -0.00021094346494421323,
+    "rate": 0.9931048752569601,
+    "delta": -0.00018847000358368504,
     "flow_term": 0.0,
-    "rate_term": 0.0021094346494419727,
+    "rate_term": 0.0018847000358365798,
     "net30": 0.0,
     "gross30": 0.0
    },
@@ -691,13 +778,13 @@
     "computed_day": 39,
     "operative_day": 40,
     "pair": [
-     "valdris",
-     "aldenmark"
+     "stonemont",
+     "kelhart"
     ],
-    "rate": 0.99235599283835,
-    "delta": -0.0003120002290015744,
+    "rate": 0.992930544610354,
+    "delta": -0.0001743306466061023,
     "flow_term": 0.0,
-    "rate_term": 0.0031200022900156887,
+    "rate_term": 0.0017433064660607456,
     "net30": 0.0,
     "gross30": 0.0
    },
@@ -705,13 +792,13 @@
     "computed_day": 40,
     "operative_day": 41,
     "pair": [
-     "valdris",
-     "aldenmark"
+     "stonemont",
+     "kelhart"
     ],
-    "rate": 0.9920617671453461,
-    "delta": -0.0002942256930038578,
+    "rate": 0.9927550081733592,
+    "delta": -0.00017553643699486088,
     "flow_term": 0.0,
-    "rate_term": 0.002942256930038273,
+    "rate_term": 0.0017553643699486574,
     "net30": 0.0,
     "gross30": 0.0
    },
@@ -719,13 +806,13 @@
     "computed_day": 41,
     "operative_day": 42,
     "pair": [
-     "valdris",
-     "aldenmark"
+     "stonemont",
+     "kelhart"
     ],
-    "rate": 0.9918448734350094,
-    "delta": -0.00021689371033672966,
+    "rate": 0.9925937719302411,
+    "delta": -0.00016123624311803475,
     "flow_term": 0.0,
-    "rate_term": 0.002168937103367498,
+    "rate_term": 0.0016123624311802295,
     "net30": 0.0,
     "gross30": 0.0
    },
@@ -733,13 +820,13 @@
     "computed_day": 42,
     "operative_day": 43,
     "pair": [
-     "valdris",
-     "aldenmark"
+     "stonemont",
+     "kelhart"
     ],
-    "rate": 0.9916469590193185,
-    "delta": -0.00019791441569083634,
+    "rate": 0.9924435161165596,
+    "delta": -0.0001502558136815546,
     "flow_term": 0.0,
-    "rate_term": 0.0019791441569084398,
+    "rate_term": 0.001502558136815206,
     "net30": 0.0,
     "gross30": 0.0
    },
@@ -747,13 +834,13 @@
     "computed_day": 43,
     "operative_day": 44,
     "pair": [
-     "valdris",
-     "aldenmark"
+     "stonemont",
+     "kelhart"
     ],
-    "rate": 0.9914284981649253,
-    "delta": -0.00021846085439325424,
+    "rate": 0.99229421993475,
+    "delta": -0.00014929618180958837,
     "flow_term": 0.0,
-    "rate_term": 0.0021846085439328478,
+    "rate_term": 0.0014929618180956478,
     "net30": 0.0,
     "gross30": 0.0
    },
@@ -761,13 +848,13 @@
     "computed_day": 44,
     "operative_day": 45,
     "pair": [
-     "valdris",
-     "aldenmark"
+     "stonemont",
+     "kelhart"
     ],
-    "rate": 0.9912283011283491,
-    "delta": -0.00020019703657614407,
+    "rate": 0.9921318854296174,
+    "delta": -0.00016233450513258862,
     "flow_term": 0.0,
-    "rate_term": 0.002001970365761954,
+    "rate_term": 0.0016233450513258862,
     "net30": 0.0,
     "gross30": 0.0
    },
@@ -775,13 +862,13 @@
     "computed_day": 45,
     "operative_day": 46,
     "pair": [
-     "valdris",
-     "aldenmark"
+     "stonemont",
+     "kelhart"
     ],
-    "rate": 0.9910600172209036,
-    "delta": -0.00016828390744549893,
+    "rate": 0.9920507602872425,
+    "delta": -8.112514237490487e-05,
     "flow_term": 0.0,
-    "rate_term": 0.0016828390744548227,
+    "rate_term": 0.0008112514237486185,
     "net30": 0.0,
     "gross30": 0.0
    },
@@ -789,13 +876,13 @@
     "computed_day": 46,
     "operative_day": 47,
     "pair": [
-     "valdris",
-     "aldenmark"
+     "stonemont",
+     "kelhart"
     ],
-    "rate": 0.9908880468016077,
-    "delta": -0.00017197041929595258,
+    "rate": 0.9920507602872425,
+    "delta": 0.0,
     "flow_term": 0.0,
-    "rate_term": 0.001719704192959616,
+    "rate_term": 0.0,
     "net30": 0.0,
     "gross30": 0.0
    },
@@ -803,13 +890,13 @@
     "computed_day": 47,
     "operative_day": 48,
     "pair": [
-     "valdris",
-     "aldenmark"
+     "stonemont",
+     "kelhart"
     ],
-    "rate": 0.9907211674969659,
-    "delta": -0.00016687930464176493,
+    "rate": 0.9919615405426501,
+    "delta": -8.9219744592417e-05,
     "flow_term": 0.0,
-    "rate_term": 0.0016687930464174133,
+    "rate_term": 0.0008921974459239583,
     "net30": 0.0,
     "gross30": 0.0
    },
@@ -817,13 +904,13 @@
     "computed_day": 48,
     "operative_day": 49,
     "pair": [
-     "valdris",
-     "aldenmark"
+     "stonemont",
+     "kelhart"
     ],
-    "rate": 0.9905668219533383,
-    "delta": -0.00015434554362758757,
+    "rate": 0.9918683710148065,
+    "delta": -9.31695278435507e-05,
     "flow_term": 0.0,
-    "rate_term": 0.001543455436275834,
+    "rate_term": 0.0009316952784359442,
     "net30": 0.0,
     "gross30": 0.0
    },
@@ -831,13 +918,13 @@
     "computed_day": 49,
     "operative_day": 50,
     "pair": [
-     "valdris",
-     "aldenmark"
+     "stonemont",
+     "kelhart"
     ],
-    "rate": 0.990419620302718,
-    "delta": -0.0001472016506203211,
+    "rate": 0.9917971196623551,
+    "delta": -7.125135245145131e-05,
     "flow_term": 0.0,
-    "rate_term": 0.0014720165062033636,
+    "rate_term": 0.000712513524514069,
     "net30": 0.0,
     "gross30": 0.0
    },
@@ -845,13 +932,13 @@
     "computed_day": 50,
     "operative_day": 51,
     "pair": [
-     "valdris",
-     "aldenmark"
+     "stonemont",
+     "kelhart"
     ],
-    "rate": 0.9902513030345129,
-    "delta": -0.00016831726820509818,
+    "rate": 0.9917285639510048,
+    "delta": -6.855571135022664e-05,
     "flow_term": 0.0,
-    "rate_term": 0.0016831726820512247,
+    "rate_term": 0.0006855571135025822,
     "net30": 0.0,
     "gross30": 0.0
    },
@@ -859,13 +946,13 @@
     "computed_day": 51,
     "operative_day": 52,
     "pair": [
-     "valdris",
-     "aldenmark"
+     "stonemont",
+     "kelhart"
     ],
-    "rate": 0.9901060392739182,
-    "delta": -0.00014526376059476043,
+    "rate": 0.9916323910826862,
+    "delta": -9.617286831864469e-05,
     "flow_term": 0.0,
-    "rate_term": 0.0014526376059473822,
+    "rate_term": 0.000961728683186374,
     "net30": 0.0,
     "gross30": 0.0
    },
@@ -873,13 +960,13 @@
     "computed_day": 52,
     "operative_day": 53,
     "pair": [
-     "valdris",
-     "aldenmark"
+     "stonemont",
+     "kelhart"
     ],
-    "rate": 0.989934838095917,
-    "delta": -0.00017120117800117907,
+    "rate": 0.991629230781955,
+    "delta": -3.160300731219756e-06,
     "flow_term": 0.0,
-    "rate_term": 0.0017120117800116727,
+    "rate_term": 3.160300731251328e-05,
     "net30": 0.0,
     "gross30": 0.0
    },
@@ -887,685 +974,685 @@
     "computed_day": 53,
     "operative_day": 54,
     "pair": [
-     "valdris",
-     "aldenmark"
+     "stonemont",
+     "kelhart"
     ],
-    "rate": 0.9897634022999653,
-    "delta": -0.000171435795951691,
-    "flow_term": 0.0,
-    "rate_term": 0.0017143579595167852,
-    "net30": 0.0,
-    "gross30": 0.0
+    "rate": 1.0115089249773432,
+    "delta": 0.019879694195388264,
+    "flow_term": -1.0,
+    "rate_term": 0.0012030580461170753,
+    "net30": -83.21586679699692,
+    "gross30": 83.21586679699692
    },
    {
     "computed_day": 54,
     "operative_day": 55,
     "pair": [
-     "valdris",
-     "aldenmark"
+     "stonemont",
+     "kelhart"
     ],
-    "rate": 0.9894749503798688,
-    "delta": -0.0002884519200965219,
-    "flow_term": 0.0,
-    "rate_term": 0.002884519200964712,
-    "net30": 0.0,
-    "gross30": 0.0
+    "rate": 1.0313746819064857,
+    "delta": 0.019865756929142497,
+    "flow_term": -1.0,
+    "rate_term": 0.0013424307085758494,
+    "net30": -124.80372463509421,
+    "gross30": 124.80372463509421
    },
    {
     "computed_day": 55,
     "operative_day": 56,
     "pair": [
-     "valdris",
-     "aldenmark"
+     "stonemont",
+     "kelhart"
     ],
-    "rate": 0.9891869832002445,
-    "delta": -0.0002879671796243155,
-    "flow_term": 0.0,
-    "rate_term": 0.002879671796243495,
-    "net30": 0.0,
-    "gross30": 0.0
+    "rate": 1.0512309715595676,
+    "delta": 0.019856289653081838,
+    "flow_term": -1.0,
+    "rate_term": 0.0014371034691820356,
+    "net30": -166.38282958128664,
+    "gross30": 166.38282958128664
    },
    {
     "computed_day": 56,
     "operative_day": 57,
     "pair": [
-     "valdris",
-     "aldenmark"
+     "stonemont",
+     "kelhart"
     ],
-    "rate": 0.9889035770826481,
-    "delta": -0.00028340611759636314,
-    "flow_term": 0.0,
-    "rate_term": 0.002834061175964013,
-    "net30": 0.0,
-    "gross30": 0.0
+    "rate": 1.0711220059011952,
+    "delta": 0.019891034341627645,
+    "flow_term": -1.0,
+    "rate_term": 0.0010896565837244278,
+    "net30": -166.38282958128664,
+    "gross30": 166.38282958128664
    },
    {
     "computed_day": 57,
     "operative_day": 58,
     "pair": [
-     "valdris",
-     "aldenmark"
+     "stonemont",
+     "kelhart"
     ],
-    "rate": 0.9886134183808539,
-    "delta": -0.00029015870179416314,
-    "flow_term": 0.0,
-    "rate_term": 0.0029015870179416384,
-    "net30": 0.0,
-    "gross30": 0.0
+    "rate": 1.0908509783918707,
+    "delta": 0.01972897249067551,
+    "flow_term": -1.0,
+    "rate_term": 0.0027102750932444172,
+    "net30": -207.9527757952253,
+    "gross30": 207.9527757952253
    },
    {
     "computed_day": 58,
     "operative_day": 59,
     "pair": [
-     "valdris",
-     "aldenmark"
+     "stonemont",
+     "kelhart"
     ],
-    "rate": 0.9883751253352747,
-    "delta": -0.0002382930455792076,
-    "flow_term": 0.0,
-    "rate_term": 0.0023829304557919373,
-    "net30": 0.0,
-    "gross30": 0.0
+    "rate": 1.1105627716690434,
+    "delta": 0.01971179327717265,
+    "flow_term": -1.0,
+    "rate_term": 0.0028820672282732288,
+    "net30": -249.52156469846705,
+    "gross30": 249.52156469846705
    },
    {
     "computed_day": 59,
     "operative_day": 60,
     "pair": [
-     "valdris",
-     "aldenmark"
+     "stonemont",
+     "kelhart"
     ],
-    "rate": 0.9971165897577314,
-    "delta": 0.008741464422456713,
-    "flow_term": 0.0,
-    "rate_term": -0.08741464422456731,
-    "net30": 0.0,
-    "gross30": 0.0
+    "rate": 1.1303318111624738,
+    "delta": 0.01976903949343045,
+    "flow_term": -1.0,
+    "rate_term": 0.0023096050656962325,
+    "net30": -291.09111415654667,
+    "gross30": 291.09111415654667
    },
    {
     "computed_day": 60,
     "operative_day": 61,
     "pair": [
-     "valdris",
-     "aldenmark"
+     "stonemont",
+     "kelhart"
     ],
-    "rate": 1.00585398666343,
-    "delta": 0.008737396905698525,
-    "flow_term": 0.0,
-    "rate_term": -0.08737396905698566,
-    "net30": 0.0,
-    "gross30": 0.0
+    "rate": 1.1500909725986423,
+    "delta": 0.019759161436168515,
+    "flow_term": -1.0,
+    "rate_term": 0.0024083856383150873,
+    "net30": -332.66304614172236,
+    "gross30": 332.66304614172236
    },
    {
     "computed_day": 61,
     "operative_day": 62,
     "pair": [
-     "valdris",
-     "aldenmark"
+     "stonemont",
+     "kelhart"
     ],
-    "rate": 1.01460318273636,
-    "delta": 0.00874919607293001,
-    "flow_term": 0.0,
-    "rate_term": -0.08749196072930032,
-    "net30": 0.0,
-    "gross30": 0.0
+    "rate": 1.1698207633516557,
+    "delta": 0.0197297907530134,
+    "flow_term": -1.0,
+    "rate_term": 0.002702092469866184,
+    "net30": -374.23924152763925,
+    "gross30": 374.23924152763925
    },
    {
     "computed_day": 62,
     "operative_day": 63,
     "pair": [
-     "valdris",
-     "aldenmark"
+     "stonemont",
+     "kelhart"
     ],
-    "rate": 1.0233422816688118,
-    "delta": 0.008739098932451839,
-    "flow_term": 0.0,
-    "rate_term": -0.08739098932451758,
-    "net30": 0.0,
-    "gross30": 0.0
+    "rate": 1.1895757511608864,
+    "delta": 0.019754987809230684,
+    "flow_term": -1.0,
+    "rate_term": 0.002450121907692372,
+    "net30": -415.8212871442603,
+    "gross30": 415.8212871442603
    },
    {
     "computed_day": 63,
     "operative_day": 64,
     "pair": [
-     "valdris",
-     "aldenmark"
+     "stonemont",
+     "kelhart"
     ],
-    "rate": 1.0320778576731167,
-    "delta": 0.008735576004304857,
-    "flow_term": 0.0,
-    "rate_term": -0.08735576004304893,
-    "net30": 0.0,
-    "gross30": 0.0
+    "rate": 1.2094066447299154,
+    "delta": 0.019830893569029007,
+    "flow_term": -1.0,
+    "rate_term": 0.0016910643097099096,
+    "net30": -457.4105104800503,
+    "gross30": 457.4105104800503
    },
    {
     "computed_day": 64,
     "operative_day": 65,
     "pair": [
-     "valdris",
-     "aldenmark"
+     "stonemont",
+     "kelhart"
     ],
-    "rate": 1.0408153459141012,
-    "delta": 0.008737488240984526,
-    "flow_term": 0.0,
-    "rate_term": -0.08737488240984559,
-    "net30": 0.0,
-    "gross30": 0.0
+    "rate": 1.2291707949967476,
+    "delta": 0.019764150266832203,
+    "flow_term": -1.0,
+    "rate_term": 0.0023584973316777905,
+    "net30": -499.0080126490508,
+    "gross30": 499.0080126490508
    },
    {
     "computed_day": 65,
     "operative_day": 66,
     "pair": [
-     "valdris",
-     "aldenmark"
+     "stonemont",
+     "kelhart"
     ],
-    "rate": 1.0495777289980746,
-    "delta": 0.008762383083973369,
-    "flow_term": 0.0,
-    "rate_term": -0.08762383083973399,
-    "net30": 0.0,
-    "gross30": 0.0
+    "rate": 1.248916078620157,
+    "delta": 0.019745283623409327,
+    "flow_term": -1.0,
+    "rate_term": 0.0025471637659074606,
+    "net30": -540.6146997096013,
+    "gross30": 540.6146997096013
    },
    {
     "computed_day": 66,
     "operative_day": 67,
     "pair": [
-     "valdris",
-     "aldenmark"
+     "stonemont",
+     "kelhart"
     ],
-    "rate": 1.0576234307800982,
-    "delta": 0.008045701782023684,
-    "flow_term": 0.0,
-    "rate_term": -0.08045701782023623,
-    "net30": 0.0,
-    "gross30": 0.0
+    "rate": 1.2687630677618518,
+    "delta": 0.019846989141694804,
+    "flow_term": -1.0,
+    "rate_term": 0.0015301085830510402,
+    "net30": -582.2314124171241,
+    "gross30": 582.2314124171241
    },
    {
     "computed_day": 67,
     "operative_day": 68,
     "pair": [
-     "valdris",
-     "aldenmark"
+     "stonemont",
+     "kelhart"
     ],
-    "rate": 1.0632056137242043,
-    "delta": 0.005582182944106062,
-    "flow_term": 0.0,
-    "rate_term": -0.05582182944105999,
-    "net30": 0.0,
-    "gross30": 0.0
+    "rate": 1.2885968439293738,
+    "delta": 0.01983377616752202,
+    "flow_term": -1.0,
+    "rate_term": 0.0016622383247806294,
+    "net30": -623.8588094892709,
+    "gross30": 623.8588094892709
    },
    {
     "computed_day": 68,
     "operative_day": 69,
     "pair": [
-     "valdris",
-     "aldenmark"
+     "stonemont",
+     "kelhart"
     ],
-    "rate": 1.0719675212214677,
-    "delta": 0.008761907497263355,
-    "flow_term": 0.0,
-    "rate_term": -0.08761907497263441,
-    "net30": 0.0,
-    "gross30": 0.0
+    "rate": 1.3083829833543947,
+    "delta": 0.019786139425020943,
+    "flow_term": -1.0,
+    "rate_term": 0.0021386057497905855,
+    "net30": -665.4973967078104,
+    "gross30": 665.4973967078104
    },
    {
     "computed_day": 69,
     "operative_day": 70,
     "pair": [
-     "valdris",
-     "aldenmark"
+     "stonemont",
+     "kelhart"
     ],
-    "rate": 1.079924629896801,
-    "delta": 0.00795710867533339,
-    "flow_term": 0.0,
-    "rate_term": -0.07957108675333355,
-    "net30": 0.0,
-    "gross30": 0.0
+    "rate": 1.3281610381030473,
+    "delta": 0.019778054748652574,
+    "flow_term": -1.0,
+    "rate_term": 0.002219452513474246,
+    "net30": -707.1475545654229,
+    "gross30": 707.1475545654229
    },
    {
     "computed_day": 70,
     "operative_day": 71,
     "pair": [
-     "valdris",
-     "aldenmark"
+     "stonemont",
+     "kelhart"
     ],
-    "rate": 1.0867749045786383,
-    "delta": 0.006850274681837298,
-    "flow_term": 0.0,
-    "rate_term": -0.06850274681837248,
-    "net30": 0.0,
-    "gross30": 0.0
+    "rate": 1.3479837460078485,
+    "delta": 0.01982270790480123,
+    "flow_term": -1.0,
+    "rate_term": 0.0017729209519882008,
+    "net30": -748.8095445301548,
+    "gross30": 748.8095445301548
    },
    {
     "computed_day": 71,
     "operative_day": 72,
     "pair": [
-     "valdris",
-     "aldenmark"
+     "stonemont",
+     "kelhart"
     ],
-    "rate": 1.092786969869954,
-    "delta": 0.006012065291315594,
-    "flow_term": 0.0,
-    "rate_term": -0.060120652913155236,
-    "net30": 0.0,
-    "gross30": 0.0
+    "rate": 1.367777285324093,
+    "delta": 0.0197935393162445,
+    "flow_term": -1.0,
+    "rate_term": 0.002064606837554453,
+    "net30": -790.48403499665,
+    "gross30": 790.48403499665
    },
    {
     "computed_day": 72,
     "operative_day": 73,
     "pair": [
-     "valdris",
-     "aldenmark"
+     "stonemont",
+     "kelhart"
     ],
-    "rate": 1.098139818382475,
-    "delta": 0.005352848512521158,
-    "flow_term": 0.0,
-    "rate_term": -0.05352848512521109,
-    "net30": 0.0,
-    "gross30": 0.0
+    "rate": 1.387564237285577,
+    "delta": 0.019786951961483945,
+    "flow_term": -1.0,
+    "rate_term": 0.0021304803851606297,
+    "net30": -790.48403499665,
+    "gross30": 790.48403499665
    },
    {
     "computed_day": 73,
     "operative_day": 74,
     "pair": [
-     "valdris",
-     "aldenmark"
+     "stonemont",
+     "kelhart"
     ],
-    "rate": 1.102666604125599,
-    "delta": 0.004526785743123929,
-    "flow_term": 0.0,
-    "rate_term": -0.04526785743123901,
-    "net30": 0.0,
-    "gross30": 0.0
+    "rate": 1.4074268267114758,
+    "delta": 0.019862589425898802,
+    "flow_term": -1.0,
+    "rate_term": 0.0013741057410124602,
+    "net30": -790.48403499665,
+    "gross30": 790.48403499665
    },
    {
     "computed_day": 74,
     "operative_day": 75,
     "pair": [
-     "valdris",
-     "aldenmark"
+     "stonemont",
+     "kelhart"
     ],
-    "rate": 1.106701032532689,
-    "delta": 0.004034428407089896,
-    "flow_term": 0.0,
-    "rate_term": -0.040344284070899405,
-    "net30": 0.0,
-    "gross30": 0.0
+    "rate": 1.4273180710762352,
+    "delta": 0.01989124436475942,
+    "flow_term": -1.0,
+    "rate_term": 0.0010875563524061008,
+    "net30": -790.48403499665,
+    "gross30": 790.48403499665
    },
    {
     "computed_day": 75,
     "operative_day": 76,
     "pair": [
-     "valdris",
-     "aldenmark"
+     "stonemont",
+     "kelhart"
     ],
-    "rate": 1.1131773899066226,
-    "delta": 0.0064763573739337055,
-    "flow_term": 0.0,
-    "rate_term": -0.06476357373933747,
-    "net30": 0.0,
-    "gross30": 0.0
+    "rate": 1.4471487808566095,
+    "delta": 0.019830709780374267,
+    "flow_term": -1.0,
+    "rate_term": 0.0016929021962579296,
+    "net30": -790.48403499665,
+    "gross30": 790.48403499665
    },
    {
     "computed_day": 76,
     "operative_day": 77,
     "pair": [
-     "valdris",
-     "aldenmark"
+     "stonemont",
+     "kelhart"
     ],
-    "rate": 1.119512015915843,
-    "delta": 0.006334626009220301,
-    "flow_term": 0.0,
-    "rate_term": -0.06334626009220382,
-    "net30": 0.0,
-    "gross30": 0.0
+    "rate": 1.4669715381015018,
+    "delta": 0.019822757244892353,
+    "flow_term": -1.0,
+    "rate_term": 0.0017724275510759627,
+    "net30": -790.48403499665,
+    "gross30": 790.48403499665
    },
    {
     "computed_day": 77,
     "operative_day": 78,
     "pair": [
-     "valdris",
-     "aldenmark"
+     "stonemont",
+     "kelhart"
     ],
-    "rate": 1.1252918842046389,
-    "delta": 0.005779868288795953,
-    "flow_term": 0.0,
-    "rate_term": -0.05779868288795911,
-    "net30": 0.0,
-    "gross30": 0.0
+    "rate": 1.4868441245300301,
+    "delta": 0.019872586428528294,
+    "flow_term": -1.0,
+    "rate_term": 0.0012741357147181415,
+    "net30": -790.48403499665,
+    "gross30": 790.48403499665
    },
    {
     "computed_day": 78,
     "operative_day": 79,
     "pair": [
-     "valdris",
-     "aldenmark"
+     "stonemont",
+     "kelhart"
     ],
-    "rate": 1.1305954343632516,
-    "delta": 0.005303550158612724,
-    "flow_term": 0.0,
-    "rate_term": -0.053035501586126854,
-    "net30": 0.0,
-    "gross30": 0.0
+    "rate": 1.5066859307062268,
+    "delta": 0.019841806176196686,
+    "flow_term": -1.0,
+    "rate_term": 0.0015819382380325986,
+    "net30": -790.48403499665,
+    "gross30": 790.48403499665
    },
    {
     "computed_day": 79,
     "operative_day": 80,
     "pair": [
-     "valdris",
-     "aldenmark"
+     "stonemont",
+     "kelhart"
     ],
-    "rate": 1.1349950647228435,
-    "delta": 0.0043996303595918995,
-    "flow_term": 0.0,
-    "rate_term": -0.043996303595918,
-    "net30": 0.0,
-    "gross30": 0.0
+    "rate": 1.5265174770371206,
+    "delta": 0.01983154633089379,
+    "flow_term": -1.0,
+    "rate_term": 0.001684536691062534,
+    "net30": -790.48403499665,
+    "gross30": 790.48403499665
    },
    {
     "computed_day": 80,
     "operative_day": 81,
     "pair": [
-     "valdris",
-     "aldenmark"
+     "stonemont",
+     "kelhart"
     ],
-    "rate": 1.1398615073668419,
-    "delta": 0.004866442643998381,
-    "flow_term": 0.0,
-    "rate_term": -0.04866442643998334,
-    "net30": 0.0,
-    "gross30": 0.0
+    "rate": 1.5464647867072918,
+    "delta": 0.01994730967017122,
+    "flow_term": -1.0,
+    "rate_term": 0.0005269032982885245,
+    "net30": -790.48403499665,
+    "gross30": 790.48403499665
    },
    {
     "computed_day": 81,
     "operative_day": 82,
     "pair": [
-     "valdris",
-     "aldenmark"
+     "stonemont",
+     "kelhart"
     ],
-    "rate": 1.1467021899623866,
-    "delta": 0.0068406825955447115,
-    "flow_term": 0.0,
-    "rate_term": -0.06840682595544821,
-    "net30": 0.0,
-    "gross30": 0.0
+    "rate": 1.5664362574243147,
+    "delta": 0.019971470717022877,
+    "flow_term": -1.0,
+    "rate_term": 0.00028529282977091466,
+    "net30": -790.48403499665,
+    "gross30": 790.48403499665
    },
    {
     "computed_day": 82,
     "operative_day": 83,
     "pair": [
-     "valdris",
-     "aldenmark"
+     "stonemont",
+     "kelhart"
     ],
-    "rate": 1.154212968789553,
-    "delta": 0.007510778827166442,
-    "flow_term": 0.0,
-    "rate_term": -0.07510778827166355,
-    "net30": 0.0,
-    "gross30": 0.0
+    "rate": 1.5863317993703439,
+    "delta": 0.01989554194602916,
+    "flow_term": -1.0,
+    "rate_term": 0.0010445805397081148,
+    "net30": -790.48403499665,
+    "gross30": 790.48403499665
    },
    {
     "computed_day": 83,
     "operative_day": 84,
     "pair": [
-     "valdris",
-     "aldenmark"
+     "stonemont",
+     "kelhart"
     ],
-    "rate": 1.1609435270454476,
-    "delta": 0.006730558255894525,
-    "flow_term": 0.0,
-    "rate_term": -0.06730558255894525,
-    "net30": 0.0,
-    "gross30": 0.0
+    "rate": 1.6062148164157617,
+    "delta": 0.01988301704541784,
+    "flow_term": -1.0,
+    "rate_term": 0.0011698295458212674,
+    "net30": -707.2681681996532,
+    "gross30": 707.2681681996532
    },
    {
     "computed_day": 84,
     "operative_day": 85,
     "pair": [
-     "valdris",
-     "aldenmark"
+     "stonemont",
+     "kelhart"
     ],
-    "rate": 1.1674106712349588,
-    "delta": 0.00646714418951122,
-    "flow_term": 0.0,
-    "rate_term": -0.06467144189511276,
-    "net30": 0.0,
-    "gross30": 0.0
+    "rate": 1.6261513329836292,
+    "delta": 0.019936516567867546,
+    "flow_term": -1.0,
+    "rate_term": 0.0006348343213247419,
+    "net30": -665.6803103615559,
+    "gross30": 665.6803103615559
    },
    {
     "computed_day": 85,
     "operative_day": 86,
     "pair": [
-     "valdris",
-     "aldenmark"
+     "stonemont",
+     "kelhart"
     ],
-    "rate": 1.1738047075389275,
-    "delta": 0.006394036303968731,
-    "flow_term": 0.0,
-    "rate_term": -0.06394036303968782,
-    "net30": 0.0,
-    "gross30": 0.0
+    "rate": 1.6460564968453613,
+    "delta": 0.019905163861732023,
+    "flow_term": -1.0,
+    "rate_term": 0.0009483613826792858,
+    "net30": -624.1012054153633,
+    "gross30": 624.1012054153633
    },
    {
     "computed_day": 86,
     "operative_day": 87,
     "pair": [
-     "valdris",
-     "aldenmark"
+     "stonemont",
+     "kelhart"
     ],
-    "rate": 1.1793932046214737,
-    "delta": 0.005588497082546162,
-    "flow_term": 0.0,
-    "rate_term": -0.05588497082546165,
-    "net30": 0.0,
-    "gross30": 0.0
+    "rate": 1.6659313265958753,
+    "delta": 0.019874829750514023,
+    "flow_term": -1.0,
+    "rate_term": 0.0012517024948603614,
+    "net30": -624.1012054153633,
+    "gross30": 624.1012054153633
    },
    {
     "computed_day": 87,
     "operative_day": 88,
     "pair": [
-     "valdris",
-     "aldenmark"
+     "stonemont",
+     "kelhart"
     ],
-    "rate": 1.1856687639111152,
-    "delta": 0.006275559289641519,
-    "flow_term": 0.0,
-    "rate_term": -0.06275559289641501,
-    "net30": 0.0,
-    "gross30": 0.0
+    "rate": 1.6859313265958753,
+    "delta": 0.020000000000000018,
+    "flow_term": -1.0,
+    "rate_term": 0.0,
+    "net30": -582.5312592014246,
+    "gross30": 582.5312592014246
    },
    {
     "computed_day": 88,
     "operative_day": 89,
     "pair": [
-     "valdris",
-     "aldenmark"
+     "stonemont",
+     "kelhart"
     ],
-    "rate": 1.1917896480111208,
-    "delta": 0.0061208841000055525,
-    "flow_term": 0.0,
-    "rate_term": -0.06120884100005529,
-    "net30": 0.0,
-    "gross30": 0.0
+    "rate": 1.7059313265958753,
+    "delta": 0.020000000000000018,
+    "flow_term": -1.0,
+    "rate_term": 0.0,
+    "net30": -540.962470298183,
+    "gross30": 540.962470298183
    },
    {
     "computed_day": 89,
     "operative_day": 90,
     "pair": [
-     "valdris",
-     "aldenmark"
+     "stonemont",
+     "kelhart"
     ],
-    "rate": 1.1979660462455417,
-    "delta": 0.0061763982344209545,
-    "flow_term": 0.0,
-    "rate_term": -0.061763982344209156,
-    "net30": 0.0,
-    "gross30": 0.0
+    "rate": 1.7259313265958753,
+    "delta": 0.020000000000000018,
+    "flow_term": -1.0,
+    "rate_term": 0.0,
+    "net30": -499.3929208401033,
+    "gross30": 499.3929208401033
    },
    {
     "computed_day": 90,
     "operative_day": 91,
     "pair": [
-     "valdris",
-     "aldenmark"
+     "stonemont",
+     "kelhart"
     ],
-    "rate": 1.2041133113686453,
-    "delta": 0.006147265123103596,
-    "flow_term": 0.0,
-    "rate_term": -0.061472651231036526,
-    "net30": 0.0,
-    "gross30": 0.0
+    "rate": 1.7459313265958754,
+    "delta": 0.020000000000000018,
+    "flow_term": -1.0,
+    "rate_term": 0.0,
+    "net30": -457.82098885492763,
+    "gross30": 457.82098885492763
    },
    {
     "computed_day": 91,
     "operative_day": 92,
     "pair": [
-     "valdris",
-     "aldenmark"
+     "stonemont",
+     "kelhart"
     ],
-    "rate": 1.2106457696871897,
-    "delta": 0.006532458318544432,
-    "flow_term": 0.0,
-    "rate_term": -0.06532458318544514,
-    "net30": 0.0,
-    "gross30": 0.0
+    "rate": 1.7659313265958754,
+    "delta": 0.020000000000000018,
+    "flow_term": -1.0,
+    "rate_term": 0.0,
+    "net30": -416.24479346901074,
+    "gross30": 416.24479346901074
    },
    {
     "computed_day": 92,
     "operative_day": 93,
     "pair": [
-     "valdris",
-     "aldenmark"
+     "stonemont",
+     "kelhart"
     ],
-    "rate": 1.2171414448668625,
-    "delta": 0.006495675179672755,
-    "flow_term": 0.0,
-    "rate_term": -0.0649567517967283,
-    "net30": 0.0,
-    "gross30": 0.0
+    "rate": 1.7859313265958754,
+    "delta": 0.020000000000000018,
+    "flow_term": -1.0,
+    "rate_term": 0.0,
+    "net30": -374.6627478523897,
+    "gross30": 374.6627478523897
    },
    {
     "computed_day": 93,
     "operative_day": 94,
     "pair": [
-     "valdris",
-     "aldenmark"
+     "stonemont",
+     "kelhart"
     ],
-    "rate": 1.2226637830134317,
-    "delta": 0.005522338146569217,
-    "flow_term": 0.0,
-    "rate_term": -0.05522338146569172,
-    "net30": 0.0,
-    "gross30": 0.0
+    "rate": 1.8059313265958754,
+    "delta": 0.020000000000000018,
+    "flow_term": -1.0,
+    "rate_term": 0.0,
+    "net30": -333.0735245165997,
+    "gross30": 333.0735245165997
    },
    {
     "computed_day": 94,
     "operative_day": 95,
     "pair": [
-     "valdris",
-     "aldenmark"
+     "stonemont",
+     "kelhart"
     ],
-    "rate": 1.2280907456634986,
-    "delta": 0.005426962650066924,
-    "flow_term": 0.0,
-    "rate_term": -0.054269626500668355,
-    "net30": 0.0,
-    "gross30": 0.0
+    "rate": 1.8259313265958754,
+    "delta": 0.020000000000000018,
+    "flow_term": -1.0,
+    "rate_term": 0.0,
+    "net30": -291.4760223475992,
+    "gross30": 291.4760223475992
    },
    {
     "computed_day": 95,
     "operative_day": 96,
     "pair": [
-     "valdris",
-     "aldenmark"
+     "stonemont",
+     "kelhart"
     ],
-    "rate": 1.2341095870222878,
-    "delta": 0.006018841358789162,
-    "flow_term": 0.0,
-    "rate_term": -0.0601884135878924,
-    "net30": 0.0,
-    "gross30": 0.0
+    "rate": 1.8459313265958754,
+    "delta": 0.020000000000000018,
+    "flow_term": -1.0,
+    "rate_term": 0.0,
+    "net30": -249.86933528704876,
+    "gross30": 249.86933528704876
    },
    {
     "computed_day": 96,
     "operative_day": 97,
     "pair": [
-     "valdris",
-     "aldenmark"
+     "stonemont",
+     "kelhart"
     ],
-    "rate": 1.2402501951355853,
-    "delta": 0.00614060811329753,
-    "flow_term": 0.0,
-    "rate_term": -0.06140608113297619,
-    "net30": 0.0,
-    "gross30": 0.0
+    "rate": 1.8659313265958755,
+    "delta": 0.020000000000000018,
+    "flow_term": -1.0,
+    "rate_term": 0.0,
+    "net30": -208.25262257952582,
+    "gross30": 208.25262257952582
    },
    {
     "computed_day": 97,
     "operative_day": 98,
     "pair": [
-     "valdris",
-     "aldenmark"
+     "stonemont",
+     "kelhart"
     ],
-    "rate": 1.246211129297412,
-    "delta": 0.0059609341618267475,
-    "flow_term": 0.0,
-    "rate_term": -0.059609341618268044,
-    "net30": 0.0,
-    "gross30": 0.0
+    "rate": 1.8859313265958755,
+    "delta": 0.020000000000000018,
+    "flow_term": -1.0,
+    "rate_term": 0.0,
+    "net30": -166.62522550737904,
+    "gross30": 166.62522550737904
    },
    {
     "computed_day": 98,
     "operative_day": 99,
     "pair": [
-     "valdris",
-     "aldenmark"
+     "stonemont",
+     "kelhart"
     ],
-    "rate": 1.2516482496927908,
-    "delta": 0.005437120395378692,
-    "flow_term": 0.0,
-    "rate_term": -0.054371203953787806,
-    "net30": 0.0,
-    "gross30": 0.0
+    "rate": 1.9059313265958755,
+    "delta": 0.020000000000000018,
+    "flow_term": -1.0,
+    "rate_term": 0.0,
+    "net30": -124.9866382888396,
+    "gross30": 124.9866382888396
    },
    {
     "computed_day": 99,
     "operative_day": 100,
     "pair": [
-     "valdris",
-     "aldenmark"
+     "stonemont",
+     "kelhart"
     ],
-    "rate": 1.2571287417655677,
-    "delta": 0.005480492072776899,
-    "flow_term": 0.0,
-    "rate_term": -0.05480492072776938,
-    "net30": 0.0,
-    "gross30": 0.0
+    "rate": 1.9259313265958755,
+    "delta": 0.020000000000000018,
+    "flow_term": -1.0,
+    "rate_term": 0.0,
+    "net30": -83.33648043122712,
+    "gross30": 83.33648043122712
    },
    {
     "computed_day": 100,
     "operative_day": 101,
     "pair": [
-     "valdris",
-     "aldenmark"
+     "stonemont",
+     "kelhart"
     ],
-    "rate": 1.2625322412358253,
-    "delta": 0.005403499470257644,
-    "flow_term": 0.0,
-    "rate_term": -0.05403499470257622,
-    "net30": 0.0,
-    "gross30": 0.0
+    "rate": 1.9459313265958755,
+    "delta": 0.020000000000000018,
+    "flow_term": -1.0,
+    "rate_term": 0.0,
+    "net30": -41.674490466495264,
+    "gross30": 41.674490466495264
    },
    {
     "computed_day": 101,
     "operative_day": 102,
     "pair": [
-     "valdris",
-     "aldenmark"
+     "stonemont",
+     "kelhart"
     ],
-    "rate": 1.2673759172093562,
-    "delta": 0.004843675973530859,
+    "rate": 1.9459313265958755,
+    "delta": 0.0,
     "flow_term": 0.0,
-    "rate_term": -0.048436759735309684,
+    "rate_term": 0.0,
     "net30": 0.0,
     "gross30": 0.0
    },
@@ -1573,13 +1660,13 @@
     "computed_day": 102,
     "operative_day": 103,
     "pair": [
-     "valdris",
-     "aldenmark"
+     "stonemont",
+     "kelhart"
     ],
-    "rate": 1.2722220771993482,
-    "delta": 0.004846159989992049,
+    "rate": 1.9459313265958755,
+    "delta": 0.0,
     "flow_term": 0.0,
-    "rate_term": -0.04846159989992001,
+    "rate_term": 0.0,
     "net30": 0.0,
     "gross30": 0.0
    },
@@ -1587,13 +1674,13 @@
     "computed_day": 103,
     "operative_day": 104,
     "pair": [
-     "valdris",
-     "aldenmark"
+     "stonemont",
+     "kelhart"
     ],
-    "rate": 1.2769708287616763,
-    "delta": 0.004748751562328124,
+    "rate": 1.9459313265958755,
+    "delta": 0.0,
     "flow_term": 0.0,
-    "rate_term": -0.04748751562328124,
+    "rate_term": 0.0,
     "net30": 0.0,
     "gross30": 0.0
    },
@@ -1601,13 +1688,13 @@
     "computed_day": 104,
     "operative_day": 105,
     "pair": [
-     "valdris",
-     "aldenmark"
+     "stonemont",
+     "kelhart"
     ],
-    "rate": 1.281360403184866,
-    "delta": 0.004389574423189657,
+    "rate": 1.9459313265958755,
+    "delta": 0.0,
     "flow_term": 0.0,
-    "rate_term": -0.04389574423189646,
+    "rate_term": 0.0,
     "net30": 0.0,
     "gross30": 0.0
    },
@@ -1615,13 +1702,13 @@
     "computed_day": 105,
     "operative_day": 106,
     "pair": [
-     "valdris",
-     "aldenmark"
+     "stonemont",
+     "kelhart"
     ],
-    "rate": 1.2859078727235425,
-    "delta": 0.004547469538676463,
+    "rate": 1.9459313265958755,
+    "delta": 0.0,
     "flow_term": 0.0,
-    "rate_term": -0.0454746953867636,
+    "rate_term": 0.0,
     "net30": 0.0,
     "gross30": 0.0
    },
@@ -1629,13 +1716,13 @@
     "computed_day": 106,
     "operative_day": 107,
     "pair": [
-     "valdris",
-     "aldenmark"
+     "stonemont",
+     "kelhart"
     ],
-    "rate": 1.290292503786355,
-    "delta": 0.004384631062812616,
+    "rate": 1.9459313265958755,
+    "delta": 0.0,
     "flow_term": 0.0,
-    "rate_term": -0.04384631062812572,
+    "rate_term": 0.0,
     "net30": 0.0,
     "gross30": 0.0
    },
@@ -1643,13 +1730,13 @@
     "computed_day": 107,
     "operative_day": 108,
     "pair": [
-     "valdris",
-     "aldenmark"
+     "stonemont",
+     "kelhart"
     ],
-    "rate": 1.2946551726541802,
-    "delta": 0.0043626688678251035,
+    "rate": 1.9459313265958755,
+    "delta": 0.0,
     "flow_term": 0.0,
-    "rate_term": -0.04362668867825198,
+    "rate_term": 0.0,
     "net30": 0.0,
     "gross30": 0.0
    },
@@ -1657,13 +1744,13 @@
     "computed_day": 108,
     "operative_day": 109,
     "pair": [
-     "valdris",
-     "aldenmark"
+     "stonemont",
+     "kelhart"
     ],
-    "rate": 1.298833742417963,
-    "delta": 0.004178569763782836,
+    "rate": 1.9459313265958755,
+    "delta": 0.0,
     "flow_term": 0.0,
-    "rate_term": -0.04178569763782934,
+    "rate_term": 0.0,
     "net30": 0.0,
     "gross30": 0.0
    },
@@ -1671,13 +1758,13 @@
     "computed_day": 109,
     "operative_day": 110,
     "pair": [
-     "valdris",
-     "aldenmark"
+     "stonemont",
+     "kelhart"
     ],
-    "rate": 1.3030007844049358,
-    "delta": 0.004167041986972819,
+    "rate": 1.9459313265958755,
+    "delta": 0.0,
     "flow_term": 0.0,
-    "rate_term": -0.041670419869728706,
+    "rate_term": 0.0,
     "net30": 0.0,
     "gross30": 0.0
    },
@@ -1685,13 +1772,13 @@
     "computed_day": 110,
     "operative_day": 111,
     "pair": [
-     "valdris",
-     "aldenmark"
+     "stonemont",
+     "kelhart"
     ],
-    "rate": 1.3070611511636698,
-    "delta": 0.004060366758734002,
+    "rate": 1.9459313265958755,
+    "delta": 0.0,
     "flow_term": 0.0,
-    "rate_term": -0.040603667587338965,
+    "rate_term": 0.0,
     "net30": 0.0,
     "gross30": 0.0
    },
@@ -1699,13 +1786,13 @@
     "computed_day": 111,
     "operative_day": 112,
     "pair": [
-     "valdris",
-     "aldenmark"
+     "stonemont",
+     "kelhart"
     ],
-    "rate": 1.3108015382277083,
-    "delta": 0.003740387064038453,
+    "rate": 1.9459313265958755,
+    "delta": 0.0,
     "flow_term": 0.0,
-    "rate_term": -0.037403870640384806,
+    "rate_term": 0.0,
     "net30": 0.0,
     "gross30": 0.0
    },
@@ -1713,13 +1800,13 @@
     "computed_day": 112,
     "operative_day": 113,
     "pair": [
-     "valdris",
-     "aldenmark"
+     "stonemont",
+     "kelhart"
     ],
-    "rate": 1.3144092112903907,
-    "delta": 0.0036076730626823927,
+    "rate": 1.9459313265958755,
+    "delta": 0.0,
     "flow_term": 0.0,
-    "rate_term": -0.036076730626822984,
+    "rate_term": 0.0,
     "net30": 0.0,
     "gross30": 0.0
    },
@@ -1727,13 +1814,13 @@
     "computed_day": 113,
     "operative_day": 114,
     "pair": [
-     "valdris",
-     "aldenmark"
+     "stonemont",
+     "kelhart"
     ],
-    "rate": 1.3181261549881176,
-    "delta": 0.0037169436977269044,
+    "rate": 1.9459313265958755,
+    "delta": 0.0,
     "flow_term": 0.0,
-    "rate_term": -0.03716943697726979,
+    "rate_term": 0.0,
     "net30": 0.0,
     "gross30": 0.0
    },
@@ -1741,13 +1828,13 @@
     "computed_day": 114,
     "operative_day": 115,
     "pair": [
-     "valdris",
-     "aldenmark"
+     "stonemont",
+     "kelhart"
     ],
-    "rate": 1.3215745064837752,
-    "delta": 0.0034483514956575867,
+    "rate": 1.9459313265958755,
+    "delta": 0.0,
     "flow_term": 0.0,
-    "rate_term": -0.034483514956576755,
+    "rate_term": 0.0,
     "net30": 0.0,
     "gross30": 0.0
    },
@@ -1755,13 +1842,13 @@
     "computed_day": 115,
     "operative_day": 116,
     "pair": [
-     "valdris",
-     "aldenmark"
+     "stonemont",
+     "kelhart"
     ],
-    "rate": 1.3249848442542773,
-    "delta": 0.0034103377705021476,
+    "rate": 1.9459313265958755,
+    "delta": 0.0,
     "flow_term": 0.0,
-    "rate_term": -0.034103377705020615,
+    "rate_term": 0.0,
     "net30": 0.0,
     "gross30": 0.0
    },
@@ -1769,13 +1856,13 @@
     "computed_day": 116,
     "operative_day": 117,
     "pair": [
-     "valdris",
-     "aldenmark"
+     "stonemont",
+     "kelhart"
     ],
-    "rate": 1.3283574746558588,
-    "delta": 0.0033726304015815334,
+    "rate": 1.9459313265958755,
+    "delta": 0.0,
     "flow_term": 0.0,
-    "rate_term": -0.03372630401581564,
+    "rate_term": 0.0,
     "net30": 0.0,
     "gross30": 0.0
    },
@@ -1783,13 +1870,13 @@
     "computed_day": 117,
     "operative_day": 118,
     "pair": [
-     "valdris",
-     "aldenmark"
+     "stonemont",
+     "kelhart"
     ],
-    "rate": 1.3317783436135517,
-    "delta": 0.003420868957692891,
+    "rate": 1.9459313265958755,
+    "delta": 0.0,
     "flow_term": 0.0,
-    "rate_term": -0.03420868957692853,
+    "rate_term": 0.0,
     "net30": 0.0,
     "gross30": 0.0
    },
@@ -1797,13 +1884,13 @@
     "computed_day": 118,
     "operative_day": 119,
     "pair": [
-     "valdris",
-     "aldenmark"
+     "stonemont",
+     "kelhart"
     ],
-    "rate": 1.3348305420901578,
-    "delta": 0.003052198476606094,
+    "rate": 1.9459313265958755,
+    "delta": 0.0,
     "flow_term": 0.0,
-    "rate_term": -0.030521984766060065,
+    "rate_term": 0.0,
     "net30": 0.0,
     "gross30": 0.0
    },
@@ -1811,13 +1898,13 @@
     "computed_day": 119,
     "operative_day": 120,
     "pair": [
-     "valdris",
-     "aldenmark"
+     "stonemont",
+     "kelhart"
     ],
-    "rate": 1.3377500935238573,
-    "delta": 0.0029195514336994854,
+    "rate": 1.9459313265958755,
+    "delta": 0.0,
     "flow_term": 0.0,
-    "rate_term": -0.029195514336994743,
+    "rate_term": 0.0,
     "net30": 0.0,
     "gross30": 0.0
    },
@@ -1825,13 +1912,13 @@
     "computed_day": 120,
     "operative_day": 121,
     "pair": [
-     "valdris",
-     "aldenmark"
+     "stonemont",
+     "kelhart"
     ],
-    "rate": 1.3407854736285763,
-    "delta": 0.003035380104718932,
+    "rate": 1.9459313265958755,
+    "delta": 0.0,
     "flow_term": 0.0,
-    "rate_term": -0.03035380104718874,
+    "rate_term": 0.0,
     "net30": 0.0,
     "gross30": 0.0
    },
@@ -1839,13 +1926,13 @@
     "computed_day": 121,
     "operative_day": 122,
     "pair": [
-     "valdris",
-     "aldenmark"
+     "stonemont",
+     "kelhart"
     ],
-    "rate": 1.343745530974105,
-    "delta": 0.0029600573455288437,
+    "rate": 1.9459313265958755,
+    "delta": 0.0,
     "flow_term": 0.0,
-    "rate_term": -0.029600573455287674,
+    "rate_term": 0.0,
     "net30": 0.0,
     "gross30": 0.0
    },
@@ -1853,13 +1940,13 @@
     "computed_day": 122,
     "operative_day": 123,
     "pair": [
-     "valdris",
-     "aldenmark"
+     "stonemont",
+     "kelhart"
     ],
-    "rate": 1.3463818938568675,
-    "delta": 0.0026363628827623664,
+    "rate": 1.9459313265958755,
+    "delta": 0.0,
     "flow_term": 0.0,
-    "rate_term": -0.026363628827623775,
+    "rate_term": 0.0,
     "net30": 0.0,
     "gross30": 0.0
    },
@@ -1867,13 +1954,13 @@
     "computed_day": 123,
     "operative_day": 124,
     "pair": [
-     "valdris",
-     "aldenmark"
+     "stonemont",
+     "kelhart"
     ],
-    "rate": 1.3487885092527965,
-    "delta": 0.0024066153959290126,
+    "rate": 1.9459313265958755,
+    "delta": 0.0,
     "flow_term": 0.0,
-    "rate_term": -0.024066153959289967,
+    "rate_term": 0.0,
     "net30": 0.0,
     "gross30": 0.0
    },
@@ -1881,13 +1968,13 @@
     "computed_day": 124,
     "operative_day": 125,
     "pair": [
-     "valdris",
-     "aldenmark"
+     "stonemont",
+     "kelhart"
     ],
-    "rate": 1.3511882880756552,
-    "delta": 0.002399778822858689,
+    "rate": 1.9459313265958755,
+    "delta": 0.0,
     "flow_term": 0.0,
-    "rate_term": -0.023997788228586087,
+    "rate_term": 0.0,
     "net30": 0.0,
     "gross30": 0.0
    },
@@ -1895,13 +1982,13 @@
     "computed_day": 125,
     "operative_day": 126,
     "pair": [
-     "valdris",
-     "aldenmark"
+     "stonemont",
+     "kelhart"
     ],
-    "rate": 1.3535485859901637,
-    "delta": 0.0023602979145085357,
+    "rate": 1.9459313265958755,
+    "delta": 0.0,
     "flow_term": 0.0,
-    "rate_term": -0.023602979145084954,
+    "rate_term": 0.0,
     "net30": 0.0,
     "gross30": 0.0
    },
@@ -1909,13 +1996,13 @@
     "computed_day": 126,
     "operative_day": 127,
     "pair": [
-     "valdris",
-     "aldenmark"
+     "stonemont",
+     "kelhart"
     ],
-    "rate": 1.3559030119721922,
-    "delta": 0.0023544259820285074,
+    "rate": 1.9459313265958755,
+    "delta": 0.0,
     "flow_term": 0.0,
-    "rate_term": -0.02354425982028434,
+    "rate_term": 0.0,
     "net30": 0.0,
     "gross30": 0.0
    },
@@ -1923,13 +2010,13 @@
     "computed_day": 127,
     "operative_day": 128,
     "pair": [
-     "valdris",
-     "aldenmark"
+     "stonemont",
+     "kelhart"
     ],
-    "rate": 1.35816984024261,
-    "delta": 0.0022668282704176868,
+    "rate": 1.9459313265958755,
+    "delta": 0.0,
     "flow_term": 0.0,
-    "rate_term": -0.022668282704176784,
+    "rate_term": 0.0,
     "net30": 0.0,
     "gross30": 0.0
    },
@@ -1937,13 +2024,13 @@
     "computed_day": 128,
     "operative_day": 129,
     "pair": [
-     "valdris",
-     "aldenmark"
+     "stonemont",
+     "kelhart"
     ],
-    "rate": 1.3602627198779318,
-    "delta": 0.002092879635321898,
+    "rate": 1.9459313265958755,
+    "delta": 0.0,
     "flow_term": 0.0,
-    "rate_term": -0.020928796353219717,
+    "rate_term": 0.0,
     "net30": 0.0,
     "gross30": 0.0
    },
@@ -1951,13 +2038,13 @@
     "computed_day": 129,
     "operative_day": 130,
     "pair": [
-     "valdris",
-     "aldenmark"
+     "stonemont",
+     "kelhart"
     ],
-    "rate": 1.3612976414488487,
-    "delta": 0.0010349215709168913,
+    "rate": 1.9459313265958755,
+    "delta": 0.0,
     "flow_term": 0.0,
-    "rate_term": -0.010349215709168948,
+    "rate_term": 0.0,
     "net30": 0.0,
     "gross30": 0.0
    },
@@ -1965,13 +2052,13 @@
     "computed_day": 130,
     "operative_day": 131,
     "pair": [
-     "valdris",
-     "aldenmark"
+     "stonemont",
+     "kelhart"
     ],
-    "rate": 1.3621746391915426,
-    "delta": 0.0008769977426938969,
+    "rate": 1.9459313265958755,
+    "delta": 0.0,
     "flow_term": 0.0,
-    "rate_term": -0.00876997742693917,
+    "rate_term": 0.0,
     "net30": 0.0,
     "gross30": 0.0
    },
@@ -1979,13 +2066,13 @@
     "computed_day": 131,
     "operative_day": 132,
     "pair": [
-     "valdris",
-     "aldenmark"
+     "stonemont",
+     "kelhart"
     ],
-    "rate": 1.3629086432820647,
-    "delta": 0.0007340040905221556,
+    "rate": 1.9459313265958755,
+    "delta": 0.0,
     "flow_term": 0.0,
-    "rate_term": -0.007340040905221744,
+    "rate_term": 0.0,
     "net30": 0.0,
     "gross30": 0.0
    },
@@ -1993,13 +2080,13 @@
     "computed_day": 132,
     "operative_day": 133,
     "pair": [
-     "valdris",
-     "aldenmark"
+     "stonemont",
+     "kelhart"
     ],
-    "rate": 1.3636853025471167,
-    "delta": 0.0007766592650519932,
+    "rate": 1.9459313265958755,
+    "delta": 0.0,
     "flow_term": 0.0,
-    "rate_term": -0.007766592650520619,
+    "rate_term": 0.0,
     "net30": 0.0,
     "gross30": 0.0
    },
@@ -2007,13 +2094,13 @@
     "computed_day": 133,
     "operative_day": 134,
     "pair": [
-     "valdris",
-     "aldenmark"
+     "stonemont",
+     "kelhart"
     ],
-    "rate": 1.364337690654014,
-    "delta": 0.0006523881068971615,
+    "rate": 1.9459313265958755,
+    "delta": 0.0,
     "flow_term": 0.0,
-    "rate_term": -0.0065238810689705815,
+    "rate_term": 0.0,
     "net30": 0.0,
     "gross30": 0.0
    },
@@ -2021,13 +2108,13 @@
     "computed_day": 134,
     "operative_day": 135,
     "pair": [
-     "valdris",
-     "aldenmark"
+     "stonemont",
+     "kelhart"
     ],
-    "rate": 1.364859819985375,
-    "delta": 0.0005221293313610875,
+    "rate": 1.9459313265958755,
+    "delta": 0.0,
     "flow_term": 0.0,
-    "rate_term": -0.005221293313610535,
+    "rate_term": 0.0,
     "net30": 0.0,
     "gross30": 0.0
    },
@@ -2035,13 +2122,13 @@
     "computed_day": 135,
     "operative_day": 136,
     "pair": [
-     "valdris",
-     "aldenmark"
+     "stonemont",
+     "kelhart"
     ],
-    "rate": 1.3654036575009396,
-    "delta": 0.000543837515564638,
+    "rate": 1.9459313265958755,
+    "delta": 0.0,
     "flow_term": 0.0,
-    "rate_term": -0.005438375155646505,
+    "rate_term": 0.0,
     "net30": 0.0,
     "gross30": 0.0
    },
@@ -2049,13 +2136,13 @@
     "computed_day": 136,
     "operative_day": 137,
     "pair": [
-     "valdris",
-     "aldenmark"
+     "stonemont",
+     "kelhart"
     ],
-    "rate": 1.3666654852342632,
-    "delta": 0.0012618277333236172,
+    "rate": 1.9459313265958755,
+    "delta": 0.0,
     "flow_term": 0.0,
-    "rate_term": -0.012618277333236928,
+    "rate_term": 0.0,
     "net30": 0.0,
     "gross30": 0.0
    },
@@ -2063,13 +2150,13 @@
     "computed_day": 137,
     "operative_day": 138,
     "pair": [
-     "valdris",
-     "aldenmark"
+     "stonemont",
+     "kelhart"
     ],
-    "rate": 1.3678896144342598,
-    "delta": 0.001224129199996593,
+    "rate": 1.9459313265958755,
+    "delta": 0.0,
     "flow_term": 0.0,
-    "rate_term": -0.0122412919999653,
+    "rate_term": 0.0,
     "net30": 0.0,
     "gross30": 0.0
    },
@@ -2077,13 +2164,13 @@
     "computed_day": 138,
     "operative_day": 139,
     "pair": [
-     "valdris",
-     "aldenmark"
+     "stonemont",
+     "kelhart"
     ],
-    "rate": 1.3691301056876837,
-    "delta": 0.0012404912534238477,
+    "rate": 1.9459313265958755,
+    "delta": 0.0,
     "flow_term": 0.0,
-    "rate_term": -0.012404912534238685,
+    "rate_term": 0.0,
     "net30": 0.0,
     "gross30": 0.0
    },
@@ -2091,13 +2178,13 @@
     "computed_day": 139,
     "operative_day": 140,
     "pair": [
-     "valdris",
-     "aldenmark"
+     "stonemont",
+     "kelhart"
     ],
-    "rate": 1.370225728615828,
-    "delta": 0.0010956229281442464,
+    "rate": 1.9459313265958755,
+    "delta": 0.0,
     "flow_term": 0.0,
-    "rate_term": -0.010956229281441576,
+    "rate_term": 0.0,
     "net30": 0.0,
     "gross30": 0.0
    },
@@ -2105,13 +2192,13 @@
     "computed_day": 140,
     "operative_day": 141,
     "pair": [
-     "valdris",
-     "aldenmark"
+     "stonemont",
+     "kelhart"
     ],
-    "rate": 1.3712924492569112,
-    "delta": 0.001066720641083263,
+    "rate": 1.9459313265958755,
+    "delta": 0.0,
     "flow_term": 0.0,
-    "rate_term": -0.010667206410831805,
+    "rate_term": 0.0,
     "net30": 0.0,
     "gross30": 0.0
    },
@@ -2119,13 +2206,13 @@
     "computed_day": 141,
     "operative_day": 142,
     "pair": [
-     "valdris",
-     "aldenmark"
+     "stonemont",
+     "kelhart"
     ],
-    "rate": 1.372327064464469,
-    "delta": 0.0010346152075577653,
+    "rate": 1.9459313265958755,
+    "delta": 0.0,
     "flow_term": 0.0,
-    "rate_term": -0.01034615207557716,
+    "rate_term": 0.0,
     "net30": 0.0,
     "gross30": 0.0
    },
@@ -2133,13 +2220,13 @@
     "computed_day": 142,
     "operative_day": 143,
     "pair": [
-     "valdris",
-     "aldenmark"
+     "stonemont",
+     "kelhart"
     ],
-    "rate": 1.3733445165979377,
-    "delta": 0.0010174521334687103,
+    "rate": 1.9459313265958755,
+    "delta": 0.0,
     "flow_term": 0.0,
-    "rate_term": -0.010174521334688047,
+    "rate_term": 0.0,
     "net30": 0.0,
     "gross30": 0.0
    },
@@ -2147,13 +2234,13 @@
     "computed_day": 143,
     "operative_day": 144,
     "pair": [
-     "valdris",
-     "aldenmark"
+     "stonemont",
+     "kelhart"
     ],
-    "rate": 1.3743489968904454,
-    "delta": 0.00100448029250777,
+    "rate": 1.9459313265958755,
+    "delta": 0.0,
     "flow_term": 0.0,
-    "rate_term": -0.010044802925077916,
+    "rate_term": 0.0,
     "net30": 0.0,
     "gross30": 0.0
    },
@@ -2161,13 +2248,13 @@
     "computed_day": 144,
     "operative_day": 145,
     "pair": [
-     "valdris",
-     "aldenmark"
+     "stonemont",
+     "kelhart"
     ],
-    "rate": 1.375340236185716,
-    "delta": 0.000991239295270674,
+    "rate": 1.9459313265958755,
+    "delta": 0.0,
     "flow_term": 0.0,
-    "rate_term": -0.009912392952706274,
+    "rate_term": 0.0,
     "net30": 0.0,
     "gross30": 0.0
    },
@@ -2175,13 +2262,13 @@
     "computed_day": 145,
     "operative_day": 146,
     "pair": [
-     "valdris",
-     "aldenmark"
+     "stonemont",
+     "kelhart"
     ],
-    "rate": 1.3763440427481641,
-    "delta": 0.0010038065624480286,
+    "rate": 1.9459313265958755,
+    "delta": 0.0,
     "flow_term": 0.0,
-    "rate_term": -0.01003806562448041,
+    "rate_term": 0.0,
     "net30": 0.0,
     "gross30": 0.0
    },
@@ -2189,13 +2276,13 @@
     "computed_day": 146,
     "operative_day": 147,
     "pair": [
-     "valdris",
-     "aldenmark"
+     "stonemont",
+     "kelhart"
     ],
-    "rate": 1.3773353503127814,
-    "delta": 0.0009913075646172942,
+    "rate": 1.9459313265958755,
+    "delta": 0.0,
     "flow_term": 0.0,
-    "rate_term": -0.009913075646172345,
+    "rate_term": 0.0,
     "net30": 0.0,
     "gross30": 0.0
    },
@@ -2203,13 +2290,13 @@
     "computed_day": 147,
     "operative_day": 148,
     "pair": [
-     "valdris",
-     "aldenmark"
+     "stonemont",
+     "kelhart"
     ],
-    "rate": 1.3783358582580543,
-    "delta": 0.0010005079452728438,
+    "rate": 1.9459313265958755,
+    "delta": 0.0,
     "flow_term": 0.0,
-    "rate_term": -0.010005079452729458,
+    "rate_term": 0.0,
     "net30": 0.0,
     "gross30": 0.0
    },
@@ -2217,13 +2304,13 @@
     "computed_day": 148,
     "operative_day": 149,
     "pair": [
-     "valdris",
-     "aldenmark"
+     "stonemont",
+     "kelhart"
     ],
-    "rate": 1.3792306228530142,
-    "delta": 0.0008947645949599625,
+    "rate": 1.9459313265958755,
+    "delta": 0.0,
     "flow_term": 0.0,
-    "rate_term": -0.008947645949598529,
+    "rate_term": 0.0,
     "net30": 0.0,
     "gross30": 0.0
    },
@@ -2231,13 +2318,13 @@
     "computed_day": 149,
     "operative_day": 150,
     "pair": [
-     "valdris",
-     "aldenmark"
+     "stonemont",
+     "kelhart"
     ],
-    "rate": 1.3801107293794859,
-    "delta": 0.0008801065264716357,
+    "rate": 1.9459313265958755,
+    "delta": 0.0,
     "flow_term": 0.0,
-    "rate_term": -0.008801065264715392,
+    "rate_term": 0.0,
     "net30": 0.0,
     "gross30": 0.0
    },
@@ -2245,13 +2332,13 @@
     "computed_day": 150,
     "operative_day": 151,
     "pair": [
-     "valdris",
-     "aldenmark"
+     "stonemont",
+     "kelhart"
     ],
-    "rate": 1.380982759518057,
-    "delta": 0.0008720301385711782,
+    "rate": 1.9459313265958755,
+    "delta": 0.0,
     "flow_term": 0.0,
-    "rate_term": -0.008720301385712233,
+    "rate_term": 0.0,
     "net30": 0.0,
     "gross30": 0.0
    }
@@ -2259,7 +2346,7 @@
   "tariff_moves": [
    {
     "day": 1,
-    "country": "valdris",
+    "country": "stonemont",
     "good": "food",
     "old": 0.0,
     "new": 0.05,
@@ -2270,29 +2357,30 @@
     "factor": 1.0,
     "margin_delta": 0.0,
     "treasury_need": 0.0,
+    "tension": 0.0,
     "detail": [
      [
-      "Industrial Bloc",
+      "Harmont",
       0.0,
       0.0
      ],
      [
-      "Agrarian League",
+      "Garhart",
       1.0,
       0.22
      ],
      [
-      "Fiscal Conservatives",
+      "Brenwick",
       -1.0,
       -0.18
      ],
      [
-      "Labour Alliance",
+      "Brenley",
       0.0,
       0.0
      ],
      [
-      "Green Accord",
+      "Thornley",
       0.0,
       0.0
      ]
@@ -2300,7 +2388,7 @@
    },
    {
     "day": 1,
-    "country": "valdris",
+    "country": "stonemont",
     "good": "fuel",
     "old": 0.0,
     "new": 0.05,
@@ -2311,29 +2399,30 @@
     "factor": 1.0,
     "margin_delta": 0.0,
     "treasury_need": 0.0,
+    "tension": 0.0,
     "detail": [
      [
-      "Industrial Bloc",
+      "Harmont",
       1.0,
       0.28
      ],
      [
-      "Agrarian League",
+      "Garhart",
       0.0,
       0.0
      ],
      [
-      "Fiscal Conservatives",
+      "Brenwick",
       -1.0,
       -0.18
      ],
      [
-      "Labour Alliance",
+      "Brenley",
       0.0,
       0.0
      ],
      [
-      "Green Accord",
+      "Thornley",
       0.0,
       0.0
      ]
@@ -2341,7 +2430,7 @@
    },
    {
     "day": 1,
-    "country": "valdris",
+    "country": "stonemont",
     "good": "metal",
     "old": 0.0,
     "new": 0.05,
@@ -2352,29 +2441,30 @@
     "factor": 1.0,
     "margin_delta": 0.0,
     "treasury_need": 0.0,
+    "tension": 0.0,
     "detail": [
      [
-      "Industrial Bloc",
+      "Harmont",
       1.0,
       0.28
      ],
      [
-      "Agrarian League",
+      "Garhart",
       0.0,
       0.0
      ],
      [
-      "Fiscal Conservatives",
+      "Brenwick",
       -1.0,
       -0.18
      ],
      [
-      "Labour Alliance",
+      "Brenley",
       0.0,
       0.0
      ],
      [
-      "Green Accord",
+      "Thornley",
       0.0,
       0.0
      ]
@@ -2382,7 +2472,7 @@
    },
    {
     "day": 1,
-    "country": "valdris",
+    "country": "stonemont",
     "good": "lumber",
     "old": 0.0,
     "new": 0.05,
@@ -2393,29 +2483,30 @@
     "factor": 1.0,
     "margin_delta": 0.0,
     "treasury_need": 0.0,
+    "tension": 0.0,
     "detail": [
      [
-      "Industrial Bloc",
+      "Harmont",
       1.0,
       0.28
      ],
      [
-      "Agrarian League",
+      "Garhart",
       0.0,
       0.0
      ],
      [
-      "Fiscal Conservatives",
+      "Brenwick",
       -1.0,
       -0.18
      ],
      [
-      "Labour Alliance",
+      "Brenley",
       0.0,
       0.0
      ],
      [
-      "Green Accord",
+      "Thornley",
       0.0,
       0.0
      ]
@@ -2423,7 +2514,7 @@
    },
    {
     "day": 1,
-    "country": "valdris",
+    "country": "stonemont",
     "good": "tools",
     "old": 0.0,
     "new": 0.05,
@@ -2434,29 +2525,30 @@
     "factor": 1.0,
     "margin_delta": 0.0,
     "treasury_need": 0.0,
+    "tension": 0.0,
     "detail": [
      [
-      "Industrial Bloc",
+      "Harmont",
       1.0,
       0.28
      ],
      [
-      "Agrarian League",
+      "Garhart",
       0.0,
       0.0
      ],
      [
-      "Fiscal Conservatives",
+      "Brenwick",
       -1.0,
       -0.18
      ],
      [
-      "Labour Alliance",
+      "Brenley",
       0.0,
       0.0
      ],
      [
-      "Green Accord",
+      "Thornley",
       0.0,
       0.0
      ]
@@ -2464,7 +2556,7 @@
    },
    {
     "day": 1,
-    "country": "valdris",
+    "country": "stonemont",
     "good": "housing_material",
     "old": 0.0,
     "new": 0.05,
@@ -2475,29 +2567,30 @@
     "factor": 1.0,
     "margin_delta": 0.0,
     "treasury_need": 0.0,
+    "tension": 0.0,
     "detail": [
      [
-      "Industrial Bloc",
+      "Harmont",
       1.0,
       0.28
      ],
      [
-      "Agrarian League",
+      "Garhart",
       0.0,
       0.0
      ],
      [
-      "Fiscal Conservatives",
+      "Brenwick",
       -1.0,
       -0.18
      ],
      [
-      "Labour Alliance",
+      "Brenley",
       0.0,
       0.0
      ],
      [
-      "Green Accord",
+      "Thornley",
       0.0,
       0.0
      ]
@@ -2505,7 +2598,7 @@
    },
    {
     "day": 2,
-    "country": "valdris",
+    "country": "stonemont",
     "good": "medicine",
     "old": 0.0,
     "new": 0.05,
@@ -2516,29 +2609,30 @@
     "factor": 1.0,
     "margin_delta": 0.0,
     "treasury_need": 0.0,
+    "tension": 1.0,
     "detail": [
      [
-      "Industrial Bloc",
+      "Harmont",
       0.0,
       0.0
      ],
      [
-      "Agrarian League",
+      "Garhart",
       0.0,
       0.0
      ],
      [
-      "Fiscal Conservatives",
+      "Brenwick",
       -1.0,
       -0.18
      ],
      [
-      "Labour Alliance",
+      "Brenley",
       0.0,
       0.0
      ],
      [
-      "Green Accord",
+      "Thornley",
       1.0,
       0.21000000000000008
      ]
@@ -2546,7 +2640,7 @@
    },
    {
     "day": 91,
-    "country": "valdris",
+    "country": "stonemont",
     "good": "food",
     "old": 0.05,
     "new": 0.1,
@@ -2557,29 +2651,30 @@
     "factor": 1.0,
     "margin_delta": 0.0,
     "treasury_need": 0.0,
+    "tension": 1.0,
     "detail": [
      [
-      "Industrial Bloc",
+      "Harmont",
       0.0,
       0.0
      ],
      [
-      "Agrarian League",
+      "Garhart",
       1.0,
       0.22
      ],
      [
-      "Fiscal Conservatives",
+      "Brenwick",
       -1.0,
       -0.18
      ],
      [
-      "Labour Alliance",
+      "Brenley",
       0.0,
       0.0
      ],
      [
-      "Green Accord",
+      "Thornley",
       0.0,
       0.0
      ]
@@ -2587,7 +2682,7 @@
    },
    {
     "day": 91,
-    "country": "valdris",
+    "country": "stonemont",
     "good": "fuel",
     "old": 0.05,
     "new": 0.1,
@@ -2598,29 +2693,30 @@
     "factor": 1.0,
     "margin_delta": 0.0,
     "treasury_need": 0.0,
+    "tension": 1.0,
     "detail": [
      [
-      "Industrial Bloc",
+      "Harmont",
       1.0,
       1.0
      ],
      [
-      "Agrarian League",
+      "Garhart",
       0.0,
       0.0
      ],
      [
-      "Fiscal Conservatives",
+      "Brenwick",
       -1.0,
       -0.18
      ],
      [
-      "Labour Alliance",
+      "Brenley",
       0.0,
       0.0
      ],
      [
-      "Green Accord",
+      "Thornley",
       0.0,
       0.0
      ]
@@ -2628,7 +2724,7 @@
    },
    {
     "day": 91,
-    "country": "valdris",
+    "country": "stonemont",
     "good": "metal",
     "old": 0.05,
     "new": 0.1,
@@ -2639,29 +2735,30 @@
     "factor": 1.0,
     "margin_delta": 0.0,
     "treasury_need": 0.0,
+    "tension": 1.0,
     "detail": [
      [
-      "Industrial Bloc",
+      "Harmont",
       1.0,
       1.0
      ],
      [
-      "Agrarian League",
+      "Garhart",
       0.0,
       0.0
      ],
      [
-      "Fiscal Conservatives",
+      "Brenwick",
       -1.0,
       -0.18
      ],
      [
-      "Labour Alliance",
+      "Brenley",
       0.0,
       0.0
      ],
      [
-      "Green Accord",
+      "Thornley",
       0.0,
       0.0
      ]
@@ -2669,7 +2766,7 @@
    },
    {
     "day": 91,
-    "country": "valdris",
+    "country": "stonemont",
     "good": "lumber",
     "old": 0.05,
     "new": 0.1,
@@ -2680,29 +2777,30 @@
     "factor": 1.0,
     "margin_delta": 0.0,
     "treasury_need": 0.0,
+    "tension": 1.0,
     "detail": [
      [
-      "Industrial Bloc",
+      "Harmont",
       1.0,
       1.0
      ],
      [
-      "Agrarian League",
+      "Garhart",
       0.0,
       0.0
      ],
      [
-      "Fiscal Conservatives",
+      "Brenwick",
       -1.0,
       -0.18
      ],
      [
-      "Labour Alliance",
+      "Brenley",
       0.0,
       0.0
      ],
      [
-      "Green Accord",
+      "Thornley",
       0.0,
       0.0
      ]
@@ -2710,7 +2808,7 @@
    },
    {
     "day": 91,
-    "country": "valdris",
+    "country": "stonemont",
     "good": "tools",
     "old": 0.05,
     "new": 0.1,
@@ -2721,29 +2819,30 @@
     "factor": 1.0,
     "margin_delta": 0.0,
     "treasury_need": 0.0,
+    "tension": 1.0,
     "detail": [
      [
-      "Industrial Bloc",
+      "Harmont",
       1.0,
       1.0
      ],
      [
-      "Agrarian League",
+      "Garhart",
       0.0,
       0.0
      ],
      [
-      "Fiscal Conservatives",
+      "Brenwick",
       -1.0,
       -0.18
      ],
      [
-      "Labour Alliance",
+      "Brenley",
       0.0,
       0.0
      ],
      [
-      "Green Accord",
+      "Thornley",
       0.0,
       0.0
      ]
@@ -2751,7 +2850,7 @@
    },
    {
     "day": 91,
-    "country": "valdris",
+    "country": "stonemont",
     "good": "housing_material",
     "old": 0.05,
     "new": 0.1,
@@ -2762,29 +2861,30 @@
     "factor": 1.0,
     "margin_delta": 0.0,
     "treasury_need": 0.0,
+    "tension": 1.0,
     "detail": [
      [
-      "Industrial Bloc",
+      "Harmont",
       1.0,
       1.0
      ],
      [
-      "Agrarian League",
+      "Garhart",
       0.0,
       0.0
      ],
      [
-      "Fiscal Conservatives",
+      "Brenwick",
       -1.0,
       -0.18
      ],
      [
-      "Labour Alliance",
+      "Brenley",
       0.0,
       0.0
      ],
      [
-      "Green Accord",
+      "Thornley",
       0.0,
       0.0
      ]
@@ -2792,7 +2892,7 @@
    },
    {
     "day": 92,
-    "country": "valdris",
+    "country": "stonemont",
     "good": "medicine",
     "old": 0.05,
     "new": 0.1,
@@ -2803,29 +2903,30 @@
     "factor": 1.0,
     "margin_delta": 0.0,
     "treasury_need": 0.0,
+    "tension": 1.0,
     "detail": [
      [
-      "Industrial Bloc",
+      "Harmont",
       0.0,
       0.0
      ],
      [
-      "Agrarian League",
+      "Garhart",
       0.0,
       0.0
      ],
      [
-      "Fiscal Conservatives",
+      "Brenwick",
       -1.0,
       -0.18
      ],
      [
-      "Labour Alliance",
+      "Brenley",
       0.0,
       0.0
      ],
      [
-      "Green Accord",
+      "Thornley",
       1.0,
       1.0
      ]
@@ -2833,35 +2934,74 @@
    }
   ],
   "tariffs": {
-   "valdris|food": 0.1,
-   "valdris|fuel": 0.1,
-   "valdris|metal": 0.1,
-   "valdris|lumber": 0.1,
-   "valdris|tools": 0.1,
-   "valdris|housing_material": 0.1,
-   "valdris|medicine": 0.1
+   "stonemont|food": 0.1,
+   "stonemont|fuel": 0.1,
+   "stonemont|metal": 0.1,
+   "stonemont|lumber": 0.1,
+   "stonemont|tools": 0.1,
+   "stonemont|housing_material": 0.1,
+   "stonemont|medicine": 0.1
   },
-  "permits_granted": 0,
+  "permits_granted": 1,
   "permits_pending": 0,
   "permits_denied": 0,
   "permit_refusals": [],
   "seizures": [],
   "scan_outcomes": {
-   "surplus_low": 15963,
-   "shortage_low": 193,
-   "spread_fail_importer": 38,
-   "demand_no_crossing": 6
+   "surplus_low": 15730,
+   "shortage_low": 264,
+   "spread_fail_importer": 179,
+   "demand_no_crossing": 7,
+   "staged:border_00001": 1,
+   "staged:border_00002": 1,
+   "staged:border_00003": 1,
+   "staged:border_00004": 1,
+   "staged:border_00005": 1,
+   "staged:border_00006": 1,
+   "staged:border_00007": 1,
+   "staged:border_00008": 1,
+   "staged:border_00009": 1,
+   "staged:border_00010": 1,
+   "staged:border_00011": 1,
+   "staged:border_00012": 1,
+   "staged:border_00013": 1,
+   "staged:border_00014": 1,
+   "staged:border_00015": 1,
+   "staged:border_00016": 1,
+   "staged:border_00017": 1,
+   "staged:border_00018": 1,
+   "staged:border_00019": 1,
+   "staged:border_00020": 1
   },
   "formation_demand": {
-   "Lakeside|valdris|Eastmarch|aldenmark": {
-    "56": 16.245922244999655,
-    "58": 11.454589830120183,
-    "66": 12.022127649395493,
-    "67": 14.056969135982293,
-    "71": 12.193788503059928
-   },
-   "Harrowfield|valdris|Eastmarch|aldenmark": {
-    "66": 12.5
+   "Fenley|stonemont|Thornson|kelhart": {
+    "39": 10.4,
+    "40": 10.4,
+    "41": 10.4,
+    "42": 10.4,
+    "43": 10.4,
+    "44": 10.4,
+    "45": 10.4,
+    "46": 10.4,
+    "47": 10.4,
+    "48": 10.4,
+    "49": 10.4,
+    "50": 10.4,
+    "51": 10.4,
+    "52": 10.4,
+    "53": 10.4,
+    "54": 10.4,
+    "55": 10.4,
+    "56": 10.4,
+    "57": 10.4,
+    "58": 10.4,
+    "59": 10.4,
+    "60": 10.4,
+    "61": 10.4,
+    "62": 10.4,
+    "63": 10.4,
+    "64": 10.4,
+    "65": 10.4
    }
   },
   "transfer_tax_skipped": [],
