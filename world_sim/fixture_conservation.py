@@ -100,6 +100,8 @@ import os
 from dataclasses import dataclass, field
 from typing import Any, Dict, List, Sequence, Tuple
 
+from world_sim.world_state import town_population as read_town_population
+
 # Panel-decided check tolerances (D20 harness design Q3).
 CHECK_TOTAL_TOLERANCE = 1e-6
 CHECK_SHARE_TOLERANCE = 1e-9
@@ -323,7 +325,7 @@ def check_population_identity(
             deaths = float(tc.deaths_total)
             remaining = float(exp.remaining_population(town))
             natural_now = float(demo.natural_change_by_town(town))
-            town_population = float(cw.towns[town].population)
+            town_population = read_town_population(cw.towns[town])
             if first_call:
                 day_net = births - deaths
                 prev_remaining = float(base_map.get(town, remaining))
