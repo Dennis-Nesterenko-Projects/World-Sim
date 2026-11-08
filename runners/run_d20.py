@@ -41,6 +41,15 @@ Panel decisions implemented (D20 harness design, 2026-10-31):
   do. Replay fallback: a same-seed replay must reproduce
   the D20 non-timing vault bytes exactly, else the
   breakdown is void.
+- F2 (roadmap Step 0, SE panel ruling 2026-11-08): the
+  population-identity check runs after each step, outside
+  timed time, beside the fixture check; vault proof is
+  PopulationIdentity.csv, 360 days times (3 backbone +
+  32 fixture) towns, each row recording day, kind, town,
+  cohort sum, expected, Town.population, remaining, natural
+  change, accounted change, diff. The F2 verdict is
+  reported in the manifest and RunSummary; it does NOT
+  gate the D20 timing verdict, which stays timing-only.
 
 Frozen fixture (T1-T5), stated before day 1:
 - Rule earth-fixture-v1, seed 20261024, 32 generated fixture
@@ -268,7 +277,8 @@ def step_days(
     daily: List[Dict[str, Any]],
     town_rain: List[Dict[str, Any]],
     timings: List[Dict[str, Any]],
-) -> bool:
+    identity_path: Optional[Path] = None,
+) -> Tuple[bool, Optional[bool]]:
     """Step serially; time world.step() only, check after each step.
 
     Appends to the caller-owned daily, town_rain, and timings
@@ -278,13 +288,21 @@ def step_days(
     the timed region; an invariant breach voids the run. The
     conservation rows are appended to FixtureConservation.csv
     as the run proceeds, so a partial vault keeps the days
-    completed. No exception from the step itself is caught
-    here: a fixture war-death ValueError (panel Q4)
-    propagates to the caller, which marks the partial vault
-    FAIL. Returns the overall conservation verdict (True only
-    when every stepped day verified).
+    completed. When identity_path is given, the F2
+    population-identity check runs beside the fixture check
+    after each step, outside timed time, and its rows are
+    appended to PopulationIdentity.csv. No exception from the
+    step itself is caught here: a fixture war-death ValueError
+    (panel Q4) propagates to the caller, which marks the
+    partial vault FAIL. Returns (conservation verdict,
+    identity verdict): each True only when every stepped day
+    verified; the identity verdict is None when no identity
+    path was given. The D20 timing verdict never depends on
+    the identity verdict.
     """
     conservation_verdict = True
+    identity_verdict: Optional[bool] = None
+    identity_state: Optional[Dict[str, Any]] = None
     for _ in range(days):
         t0 = time.perf_counter()
         economy.step()
@@ -296,6 +314,16 @@ def step_days(
         if not day_verdict:
             conservation_verdict = False
         fixture_conservation.write_fixture_conservation_csv(conservation_path, rows)
+        if identity_path is not None:
+            id_rows, day_id_verdict, identity_state = (
+                fixture_conservation.check_population_identity(
+                    demo, day, identity_state))
+            if identity_verdict is None:
+                identity_verdict = True
+            if not day_id_verdict:
+                identity_verdict = False
+            fixture_conservation.write_population_identity_csv(
+                identity_path, id_rows)
         t2 = time.perf_counter()
         check_sea_level_invariant(env, day)
         sea_level_seconds = time.perf_counter() - t2
@@ -331,7 +359,7 @@ def step_days(
         )
         if day % 15 == 0:
             print(f"  day {day}: step {step_seconds:.3f}s, pop {population:,.1f}", flush=True)
-    return conservation_verdict
+    return conservation_verdict, identity_verdict
 
 
 def rain_window_means(
@@ -424,6 +452,7 @@ def _summary_text(
     ratio: Optional[float],
     gate_verdict: str,
     conservation_verdict: Optional[bool],
+    identity_verdict: Optional[bool],
     cap_exceedances: List[Dict[str, Any]],
     j1_result: str,
     entity_start: Optional[Dict[str, Any]],
@@ -473,6 +502,14 @@ def _summary_text(
             f"- Fixture conservation: {'PASS' if conservation_verdict else 'FAIL'} "
             "(check_fixture_conservation after each step, outside timed\n"
             "  time; proof in FixtureConservation.csv, exact diff per row).\n"
+        )
+    if identity_verdict is None:
+        lines.append("- Population identity (F2): NOT_EVALUATED (no day stepped).\n")
+    else:
+        lines.append(
+            f"- Population identity (F2): {'PASS' if identity_verdict else 'FAIL'} "
+            "(check_population_identity after each step, outside timed\n"
+            "  time; proof in PopulationIdentity.csv, exact diff per row).\n"
         )
     if early_mean is None or late_mean is None or ratio is None:
         lines.append("- Early-window (days 1-15) mean step seconds: NOT_MEASURED.\n")
@@ -536,13 +573,15 @@ def write_vault(
     tier_stamp: Dict[str, Any],
     j1_result: str,
     conservation_verdict: Optional[bool],
+    identity_verdict: Optional[bool],
     reason: Optional[str],
 ) -> Dict[str, Any]:
     """Write every vault file except FixtureConservation.csv.
 
     FixtureConservation.csv is appended during stepping, so a
     partial vault keeps the days completed; this function
-    never rewrites it. No timestamps, no RNG, sorted keys.
+    never rewrites it. PopulationIdentity.csv is likewise
+    appended during stepping. No timestamps, no RNG, sorted keys.
     """
     output_dir.mkdir(parents=True, exist_ok=True)
     town_set = earth_world.a2_town_set(manifest)
@@ -591,6 +630,11 @@ def write_vault(
             if conservation_verdict is None
             else ("PASS" if conservation_verdict else "FAIL")
         ),
+        "population_identity_verdict": (
+            "NOT_EVALUATED"
+            if identity_verdict is None
+            else ("PASS" if identity_verdict else "FAIL")
+        ),
         "d20_ratio": ratio,
         "d20_gate_ratio": D20_GATE_RATIO,
         "d20_gate_verdict": gate_verdict,
@@ -633,7 +677,8 @@ def write_vault(
         _summary_text(
             verdict, manifest, days_stepped, days_requested,
             early_mean, late_mean, ratio, gate_verdict,
-            conservation_verdict, cap_exceedances, j1_result,
+            conservation_verdict, identity_verdict,
+            cap_exceedances, j1_result,
             entity_start, entity_end, reason,
             commit_hash, pythonhashseed,
         ),
@@ -665,7 +710,7 @@ def run_d20(days: int, output_dir: Path) -> Dict[str, Any]:
     except D20Void as exc:
         write_vault(
             output_dir, manifest, "VOID", 0, days, [], [], [],
-            [], [], tier_stamp, "NOT_EVALUATED", None, str(exc),
+            [], [], tier_stamp, "NOT_EVALUATED", None, None, str(exc),
         )
         raise
     try:
@@ -673,7 +718,7 @@ def run_d20(days: int, output_dir: Path) -> Dict[str, Any]:
     except D20Void as exc:
         write_vault(
             output_dir, manifest, "VOID", 0, days, [], [], [],
-            [], [], tier_stamp, "NOT_EVALUATED", None, str(exc),
+            [], [], tier_stamp, "NOT_EVALUATED", None, None, str(exc),
         )
         raise
     try:
@@ -681,20 +726,22 @@ def run_d20(days: int, output_dir: Path) -> Dict[str, Any]:
     except D20Void as exc:
         write_vault(
             output_dir, manifest, "VOID", 0, days, [], [], [],
-            [], cells, tier_stamp, f"FAIL: {exc}", None, str(exc),
+            [], cells, tier_stamp, f"FAIL: {exc}", None, None, str(exc),
         )
         raise
     j1_result = f"PASS: cohort check passed; {len(cohort_towns)} cohort towns present"
     output_dir.mkdir(parents=True, exist_ok=True)
     conservation_path = output_dir / "FixtureConservation.csv"
+    identity_path = output_dir / "PopulationIdentity.csv"
     daily: List[Dict[str, Any]] = []
     town_rain: List[Dict[str, Any]] = []
     timings: List[Dict[str, Any]] = []
     conservation_verdict: Optional[bool] = None
+    identity_verdict: Optional[bool] = None
     try:
-        conservation_verdict = step_days(
+        conservation_verdict, identity_verdict = step_days(
             economy, demo, cells, grid, days, env, conservation_path,
-            daily, town_rain, timings,
+            daily, town_rain, timings, identity_path,
         )
     except D20Void as exc:
         # Invariant breach: partial vault, verdict VOID, then propagate.
@@ -706,7 +753,8 @@ def run_d20(days: int, output_dir: Path) -> Dict[str, Any]:
         write_vault(
             output_dir, manifest, "VOID", len(daily), days,
             daily, town_rain, partial_rows, timings, cells,
-            tier_stamp, j1_result, conservation_verdict, str(exc),
+            tier_stamp, j1_result, conservation_verdict,
+            identity_verdict, str(exc),
         )
         raise
     except Exception as exc:  # noqa: BLE001 - Q4: never swallow; mark FAIL, re-raise
@@ -718,7 +766,8 @@ def run_d20(days: int, output_dir: Path) -> Dict[str, Any]:
         write_vault(
             output_dir, manifest, "FAIL", len(daily), days,
             daily, town_rain, partial_rows, timings, cells,
-            tier_stamp, j1_result, conservation_verdict, str(exc),
+            tier_stamp, j1_result, conservation_verdict,
+            identity_verdict, str(exc),
         )
         raise
     window_rows = rain_window_means(town_rain, days)
@@ -730,7 +779,7 @@ def run_d20(days: int, output_dir: Path) -> Dict[str, Any]:
     record = write_vault(
         output_dir, manifest, verdict, days, days,
         daily, town_rain, window_rows, timings, cells, tier_stamp,
-        j1_result, conservation_verdict, None,
+        j1_result, conservation_verdict, identity_verdict, None,
     )
     return record
 
@@ -762,6 +811,7 @@ def main(argv: Optional[List[str]] = None) -> int:
     print(
         f"D20 verdict: {record['verdict']}; "
         f"days stepped: {record['days_stepped']}; "
+        f"population identity: {record['population_identity_verdict']}; "
         f"vault: {args.output_dir}",
         flush=True,
     )

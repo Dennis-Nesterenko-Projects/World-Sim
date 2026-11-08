@@ -38,6 +38,61 @@ assert_cohorts_seeded's job, and the panel forbids re-running
 it daily. The daily 1e-9 share check is the partition
 identity: the per-cohort shares of a town must sum to 1.0
 within 1e-9 (when the town total is positive).
+
+F2 POPULATION IDENTITY (roadmap Step 0, SE panel ruling
+2026-11-08, register 940-971): check_population_identity
+extends check_fixture_conservation with the backbone join.
+One PopulationIdentityRow per town per stepped day, for the
+union of backbone towns (demo.cohorts) and fixture towns
+(demo.fixture_cohorts). Field mapping to the ruling: town,
+cohort_sum is the ruling's "fixture cohort sum" (the town's
+cohort-store total: demo.cohorts for backbone towns,
+demo.fixture_cohorts for fixture towns), expected, town_population
+(live stepped Town.population), remaining, natural_change,
+accounted_change, diff.
+
+THE ONE-STEP LAG (measured, not assumed): refresh_town_populations
+writes Town.population from the cohorts' day d-1 values, because
+DemographicsWorld.step() refreshes BEFORE the cohorts step_day
+(tribunal Q-PR-1). Post-step, the live cohort total therefore
+exceeds Town.population by exactly the day's net natural change
+n(d) = births(d) - deaths(d) (probe, Earth chain days 1-5:
+0.056-0.113 per town per day, ~0.25/day across the three
+backbone towns). A raw post-step equality between the cohort
+sum and Town.population CANNOT hold within 1e-6, and the
+ruling's settling check 1 as literally worded cannot pass.
+The lane implements the lag-explicit form: identity B compares
+Town.population against remaining + natural_change - n(d),
+where n(d) is read from the independent birth/death counters
+(the reader's prior-day state), never from the residual.
+A resync of Town.population onto the cohort total then FAILS
+identity B by exactly n(d) -- the check fails on any resync.
+Threshold 1e-6 is fixed here before stepping (CHECK_TOTAL_TOLERANCE);
+no term is computed from the residual (settling check 4).
+
+Checks per row (verdict True only when every row passes):
+- identity A (fixture towns): |total - (pinned + births -
+  deaths)| <= 1e-6, shares partition within 1e-9 (inherited
+  from check_fixture_conservation, single-sourced through it).
+- identity A-live (backbone towns): |cohort_sum - expected|
+  <= 1e-6, where expected = remaining + natural_change
+  (the refresh-join expectation; the live cohort sum must
+  equal it -- settling check 1, lag-explicit per town).
+- identity B (backbone towns): |diff| <= 1e-6, where diff =
+  town_population - (remaining + natural_change - n(d)).
+- conservation (every town): |accounted_change - balance|
+  <= 1e-6, where accounted_change = n(d) + remaining delta
+  (inflows minus outflows for day d; fixture towns have no
+  migration, so theirs is n(d) alone) and balance is the
+  observed cohort-sum change since the prior day.
+An empty fixture store yields verdict False (settling check 5,
+inherited); an empty backbone store on a backbone world does
+likewise. Day 1 baselines come from construction: counters
+start at 0.0, cohorts seed at remaining(0) =
+_expansion._migration_base, fixture totals seed at pinned.
+A first call on any day other than day 1 cannot establish
+its baseline and yields verdict False rather than a silent
+pass. No term is ever a resync: the reader reads only.
 """
 
 import csv
@@ -141,3 +196,211 @@ def write_fixture_conservation_csv(path: Any,
         for row in rows:
             writer.writerow([row.day, row.town, repr(row.total),
                              repr(row.expected), repr(row.diff)])
+
+
+# ---------------------------------------------------------------------
+# F2 population identity (roadmap Step 0)
+# ---------------------------------------------------------------------
+
+
+@dataclass(frozen=True)
+class PopulationIdentityRow:
+    """One town on one post-step day: cohort sum vs Town.population.
+
+    kind is "backbone" (demo.cohorts, has a Town object) or
+    "fixture" (demo.fixture_cohorts, no Town object by design).
+    Backbone rows carry every field; fixture rows carry the
+    cohort side only (town_population, remaining, and
+    natural_change are None) and their diff is the identity-A
+    diff. cohort_sum is the ruling's "fixture cohort sum".
+    accounted_change is the day's inflows minus outflows
+    (net natural change plus the remaining delta; fixture
+    towns have no migration term). diff is the identity-B
+    diff for backbone rows (lag-corrected, see module header).
+    """
+
+    day: int
+    town: str
+    cohort_sum: float
+    expected: float
+    town_population: float | None
+    remaining: float | None
+    natural_change: float | None
+    accounted_change: float | None
+    diff: float
+    kind: str = "backbone"
+
+
+def _backbone_handles(demo: Any) -> Tuple[Any, Any, Dict[str, Any]] | None:
+    """(expansion, construction world, live cohorts) or None.
+
+    None when the demo carries no backbone world at all
+    (no exp attribute): a fixture-only demo. An exp with an
+    empty cohorts store is NOT None -- it is a missing
+    backbone store, and the caller fails the verdict on it.
+    """
+    exp = getattr(demo, "exp", None)
+    if exp is None:
+        return None
+    cohorts = getattr(demo, "cohorts", None) or {}
+    cw = getattr(exp, "cw", None) or getattr(demo, "cw", None)
+    return exp, cw, cohorts
+
+
+def check_population_identity(
+    demo: Any, day: int, prev: Dict[str, Any] | None = None
+) -> Tuple[List[PopulationIdentityRow], bool, Dict[str, Any]]:
+    """Check the F2 population identity for one post-step day.
+
+    Identity A comes single-sourced from
+    check_fixture_conservation (fixture rows reuse its rows
+    and verdict). Identity B and the conservation check cover
+    the backbone towns (see module header for the lag).
+
+    prev is the prior call's returned state, or None on the
+    first call. A first call is only valid on day 1 (fresh
+    world: counters at 0.0, cohorts seeded at remaining(0),
+    fixture totals seeded at pinned); a first call on any
+    later day yields verdict False. Returns (rows, verdict,
+    new_prev). Rows cover the union of backbone and fixture
+    towns, sorted by (kind, town) for determinism: backbone
+    rows first, then fixture rows. Verdict is True only when
+    every row passes its checks, the fixture town set equals
+    the pinned set, and no store is missing. The reader reads
+    only; it never writes demo state and never resyncs.
+    """
+    fixture_rows, fixture_verdict = check_fixture_conservation(demo, day)
+    pinned = _pinned_populations(demo)
+    rows: List[PopulationIdentityRow] = []
+    verdict = bool(fixture_verdict)
+    first_call = prev is None
+    if first_call and int(day) != 1:
+        verdict = False
+    prev_fixture = (prev or {}).get("fixture", {})
+    prev_backbone = (prev or {}).get("backbone", {})
+    new_fixture: Dict[str, Tuple[float, float, float]] = {}
+    new_backbone: Dict[str, Tuple[float, float, float, float]] = {}
+
+    # Fixture rows: identity A (diff from the fixture check)
+    # plus the conservation check (balance = total change).
+    fixture_cohorts = getattr(demo, "fixture_cohorts", {}) or {}
+    for f_row in fixture_rows:
+        tc = fixture_cohorts[f_row.town]
+        births = float(tc.births_total)
+        deaths = float(tc.deaths_total)
+        if first_call:
+            day_net = births - deaths
+            prev_total = float(pinned.get(f_row.town, 0.0))
+        else:
+            old_births, old_deaths, old_total = prev_fixture.get(
+                f_row.town, (0.0, 0.0, float(pinned.get(f_row.town, 0.0))))
+            day_net = (births - old_births) - (deaths - old_deaths)
+            prev_total = old_total
+        accounted = day_net
+        balance = float(tc.total) - prev_total
+        if abs(accounted - balance) > CHECK_TOTAL_TOLERANCE:
+            verdict = False
+        new_fixture[f_row.town] = (births, deaths, float(tc.total))
+        rows.append(PopulationIdentityRow(
+            day=int(day), town=f_row.town, cohort_sum=float(tc.total),
+            expected=f_row.expected, town_population=None,
+            remaining=None, natural_change=None,
+            accounted_change=accounted, diff=f_row.diff,
+            kind="fixture"))
+
+    # Backbone rows: identity A-live, identity B (lag-corrected),
+    # conservation. The lag term n(d) comes from the counters.
+    handles = _backbone_handles(demo)
+    if handles is not None:
+        exp, cw, cohorts = handles
+        if not cohorts:
+            verdict = False
+        base_map = getattr(exp, "_migration_base", None) or {}
+        for town in sorted(cohorts):
+            tc = cohorts[town]
+            cohort_sum = float(tc.total)
+            births = float(tc.births_total)
+            deaths = float(tc.deaths_total)
+            remaining = float(exp.remaining_population(town))
+            natural_now = float(demo.natural_change_by_town(town))
+            town_population = float(cw.towns[town].population)
+            if first_call:
+                day_net = births - deaths
+                prev_remaining = float(base_map.get(town, remaining))
+                prev_cohort = float(base_map.get(town, cohort_sum))
+            else:
+                old = prev_backbone.get(town)
+                if old is None:
+                    verdict = False
+                    continue
+                old_births, old_deaths, old_rem, old_cohort = old
+                day_net = (births - old_births) - (deaths - old_deaths)
+                prev_remaining = old_rem
+                prev_cohort = old_cohort
+            expected = remaining + natural_now
+            diff = town_population - (remaining + natural_now - day_net)
+            accounted = day_net + (remaining - prev_remaining)
+            balance = cohort_sum - prev_cohort
+            if abs(cohort_sum - expected) > CHECK_TOTAL_TOLERANCE:
+                verdict = False
+            if abs(diff) > CHECK_TOTAL_TOLERANCE:
+                verdict = False
+            if abs(accounted - balance) > CHECK_TOTAL_TOLERANCE:
+                verdict = False
+            if cohort_sum > 0:
+                shares = {c: float(v) / cohort_sum
+                          for c, v in dict(tc.counts).items()}
+                if abs(sum(shares.values()) - 1.0) > CHECK_SHARE_TOLERANCE:
+                    verdict = False
+            new_backbone[town] = (births, deaths, remaining, cohort_sum)
+            rows.append(PopulationIdentityRow(
+                day=int(day), town=str(town), cohort_sum=cohort_sum,
+                expected=expected, town_population=town_population,
+                remaining=remaining, natural_change=natural_now,
+                accounted_change=accounted, diff=diff, kind="backbone"))
+    if not rows:
+        verdict = False
+    rows.sort(key=lambda r: (r.kind, r.town))
+    new_prev = {"fixture": new_fixture, "backbone": new_backbone}
+    return rows, verdict, new_prev
+
+
+_IDENTITY_CSV_HEADER = [
+    "day", "kind", "town", "cohort_sum", "expected", "town_population",
+    "remaining", "natural_change", "accounted_change", "diff",
+]
+
+
+def _identity_field(row: PopulationIdentityRow, name: str) -> str:
+    value = getattr(row, name)
+    return "" if value is None else repr(float(value))
+
+
+def write_population_identity_csv(path: Any,
+                                  rows: List[PopulationIdentityRow]
+                                  ) -> None:
+    """Append PopulationIdentity rows to the vault CSV file.
+
+    Same append/header-once contract as
+    write_fixture_conservation_csv. Floats are written with
+    repr() so the exact diff survives a read-back; None
+    fields (fixture rows carry no Town.population, remaining,
+    or natural_change) are written empty.
+    """
+    path = os.fspath(path)
+    fresh = (not os.path.exists(path)) or os.path.getsize(path) == 0
+    with open(path, "a", newline="", encoding="utf-8") as handle:
+        writer = csv.writer(handle)
+        if fresh:
+            writer.writerow(_IDENTITY_CSV_HEADER)
+        for row in rows:
+            writer.writerow([
+                row.day, row.kind, row.town,
+                _identity_field(row, "cohort_sum"),
+                _identity_field(row, "expected"),
+                _identity_field(row, "town_population"),
+                _identity_field(row, "remaining"),
+                _identity_field(row, "natural_change"),
+                _identity_field(row, "accounted_change"),
+                _identity_field(row, "diff"),
+            ])

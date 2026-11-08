@@ -288,6 +288,22 @@ def test_d20_smoke_three_days_live(tmp_path):
     with open(first / "FixtureConservation.csv", encoding="utf-8", newline="") as fh:
         for row in csv.DictReader(fh):
             assert abs(float(row["diff"])) <= 1e-6
+    assert record["population_identity_verdict"] == "PASS"
+    identity = (first / "PopulationIdentity.csv").read_text(
+        encoding="utf-8").splitlines()
+    assert len(identity) == 106  # header + 35 towns x 3 days
+    assert identity[0] == (
+        "day,kind,town,cohort_sum,expected,town_population,remaining,"
+        "natural_change,accounted_change,diff"
+    )
+    with open(first / "PopulationIdentity.csv", encoding="utf-8", newline="") as fh:
+        for row in csv.DictReader(fh):
+            assert abs(float(row["diff"])) <= 1e-6
+            assert abs(float(row["cohort_sum"]) - float(row["expected"])) <= 1e-6
+            if row["kind"] == "backbone":
+                assert row["town_population"] != ""
+            else:
+                assert row["town_population"] == ""
     timings = (first / "StepTimings.csv").read_text(encoding="utf-8").splitlines()
     assert len(timings) == 4  # header + 3 days
     assert timings[0] == (
@@ -304,6 +320,7 @@ def test_d20_smoke_three_days_live(tmp_path):
     assert "Sea-level invariant: MEASURED" in summary
     assert "1e-12" in summary
     assert "Fixture conservation: PASS" in summary
+    assert "Population identity (F2): PASS" in summary
     assert "D20 ratio: NOT_MEASURED" in summary
     assert "decomposition" in summary
     assert f"Commit hash: {expected_hash}." in summary
@@ -313,7 +330,7 @@ def test_d20_smoke_three_days_live(tmp_path):
     _run_smoke_cli(second)
     for name in ("manifest.json", "TownDailyRainfall.csv",
                  "TownRainfall30d.csv", "town_cells.json", "RunSummary.md",
-                 "FixtureConservation.csv"):
+                 "FixtureConservation.csv", "PopulationIdentity.csv"):
         assert (first / name).read_bytes() == (second / name).read_bytes(), name
 
     def _daily(path):

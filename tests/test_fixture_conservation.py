@@ -16,7 +16,9 @@ from world_sim.fixture_conservation import (
     CHECK_SHARE_TOLERANCE,
     CHECK_TOTAL_TOLERANCE,
     check_fixture_conservation,
+    check_population_identity,
     write_fixture_conservation_csv,
+    write_population_identity_csv,
 )
 
 
@@ -85,3 +87,156 @@ def test_empty_store_yields_no_rows_and_false_verdict():
     rows, verdict = check_fixture_conservation(demo, 1)
     assert rows == []
     assert verdict is False
+
+
+# ---------------------------------------------------------------------
+# F2 population identity (roadmap Step 0, SE panel ruling 2026-11-08)
+# ---------------------------------------------------------------------
+
+
+def _step_and_check_identity(economy, demo, day, prev):
+    economy.step()
+    return check_population_identity(demo, day, prev)
+
+
+def test_population_identity_three_days_all_pass():
+    """3 days stepped; 35 rows a day (3 backbone + 32 fixture), verdict True.
+
+    Backbone rows: cohort sum equals remaining + natural change,
+    lag-corrected Town.population diff within 1e-6, conservation
+    (accounted change vs observed cohort-sum change) within 1e-6.
+    Natural-change term nonzero from day 1 (settling check 3).
+    """
+    economy, _, _, _, demo = build_earth_chain()
+    pinned = earth_world.pinned_populations()
+    prev = None
+    prior_cohort = {}
+    for day in (1, 2, 3):
+        rows, verdict, prev = _step_and_check_identity(economy, demo, day, prev)
+        assert verdict is True
+        assert len(rows) == 35
+        backbone = [r for r in rows if r.kind == "backbone"]
+        fixture = [r for r in rows if r.kind == "fixture"]
+        assert len(backbone) == 3
+        assert len(fixture) == 32
+        assert {r.town for r in fixture} == set(pinned)
+        for row in backbone:
+            assert abs(row.cohort_sum - row.expected) <= CHECK_TOTAL_TOLERANCE
+            assert abs(row.diff) <= CHECK_TOTAL_TOLERANCE
+            assert row.town_population == demo.exp.cw.towns[row.town].population
+            assert row.natural_change is not None and row.natural_change != 0.0
+            balance = row.cohort_sum - prior_cohort.get(row.town, row.cohort_sum)
+            if day > 1:
+                assert abs(row.accounted_change - balance) <= CHECK_TOTAL_TOLERANCE
+            prior_cohort[row.town] = row.cohort_sum
+        for row in fixture:
+            assert row.town_population is None
+            assert row.remaining is None
+            assert row.natural_change is None
+            assert abs(row.diff) <= CHECK_TOTAL_TOLERANCE
+
+
+def test_population_identity_csv_round_trips(tmp_path):
+    """CSV holds header + 35 rows; diffs parse back exact; None fields empty."""
+    economy, _, _, _, demo = build_earth_chain()
+    rows, verdict, _prev = _step_and_check_identity(economy, demo, 1, None)
+    assert verdict is True
+    path = tmp_path / "PopulationIdentity.csv"
+    write_population_identity_csv(path, rows)
+    with open(path, newline="", encoding="utf-8") as handle:
+        parsed = list(csv.reader(handle))
+    assert parsed[0] == ["day", "kind", "town", "cohort_sum", "expected",
+                         "town_population", "remaining", "natural_change",
+                         "accounted_change", "diff"]
+    assert len(parsed) == 36
+    by_town = {row.town: row for row in rows}
+    for line in parsed[1:]:
+        row = by_town[line[2]]
+        assert int(line[0]) == row.day
+        assert line[1] == row.kind
+        assert float(line[3]) == row.cohort_sum
+        assert float(line[4]) == row.expected
+        assert float(line[9]) == row.diff
+        if row.kind == "fixture":
+            assert line[5] == "" and line[6] == "" and line[7] == ""
+        else:
+            assert float(line[5]) == row.town_population
+            assert float(line[6]) == row.remaining
+            assert float(line[7]) == row.natural_change
+
+
+def test_tampered_town_population_fails_with_exact_diff():
+    """Perturbed Town.population: verdict False, that row's diff is the tamper."""
+    economy, _, _, _, demo = build_earth_chain()
+    _, _, prev = _step_and_check_identity(economy, demo, 1, None)
+    economy.step()
+    town = sorted(demo.cohorts)[0]
+    demo.exp.cw.towns[town].population += 5.0
+    rows, verdict, _prev = check_population_identity(demo, 2, prev)
+    assert verdict is False
+    tampered = [r for r in rows if r.town == town and r.kind == "backbone"][0]
+    assert abs(tampered.diff - 5.0) < 1e-9
+    others = [r for r in rows if r.town != town]
+    assert all(abs(r.diff) <= CHECK_TOTAL_TOLERANCE for r in others)
+
+
+def test_resynced_town_population_fails():
+    """Town.population resynced onto the cohort total FAILS (lag check).
+
+    The resync closes the raw gap but breaks the lag-corrected
+    identity B by exactly the day's net natural change (~0.05-0.12),
+    far above 1e-6. A resync must never read as the join holding.
+    """
+    economy, _, _, _, demo = build_earth_chain()
+    _, _, prev = _step_and_check_identity(economy, demo, 1, None)
+    economy.step()
+    for town, tc in demo.cohorts.items():
+        demo.exp.cw.towns[town].population = float(tc.total)
+    rows, verdict, _prev = check_population_identity(demo, 2, prev)
+    assert verdict is False
+    for row in rows:
+        if row.kind == "backbone":
+            assert 1e-6 < abs(row.diff) < 1.0
+
+
+def test_tampered_cohort_total_fails():
+    """Perturbed live cohort total: verdict False, cohort-minus-expected is the tamper."""
+    economy, _, _, _, demo = build_earth_chain()
+    _, _, prev = _step_and_check_identity(economy, demo, 1, None)
+    economy.step()
+    town = sorted(demo.cohorts)[0]
+    demo.cohorts[town].counts["children"] += 5.0
+    rows, verdict, _prev = check_population_identity(demo, 2, prev)
+    assert verdict is False
+    tampered = [r for r in rows if r.town == town and r.kind == "backbone"][0]
+    assert abs((tampered.cohort_sum - tampered.expected) - 5.0) < 1e-9
+
+
+def test_population_identity_empty_fixture_store_false():
+    """Emptied fixture store: verdict False (settling check 5)."""
+    economy, _, _, _, demo = build_earth_chain()
+    economy.step()
+    demo.fixture_cohorts = {}
+    _rows, verdict, _prev = check_population_identity(demo, 1, None)
+    assert verdict is False
+
+
+def test_population_identity_empty_backbone_store_false():
+    """Emptied backbone store on a backbone world: verdict False."""
+    economy, _, _, _, demo = build_earth_chain()
+    economy.step()
+    demo.cohorts = {}
+    rows, verdict, _prev = check_population_identity(demo, 1, None)
+    assert verdict is False
+    assert all(r.kind == "fixture" for r in rows)
+    assert len(rows) == 32
+
+
+def test_population_identity_first_call_after_day_one_false():
+    """A first call on day 2 cannot establish its baseline: verdict False."""
+    economy, _, _, _, demo = build_earth_chain()
+    economy.step()
+    economy.step()
+    rows, verdict, _prev = check_population_identity(demo, 2, None)
+    assert verdict is False
+    assert len(rows) == 35
