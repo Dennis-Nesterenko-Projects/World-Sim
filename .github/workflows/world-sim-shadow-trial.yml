@@ -1,16 +1,15 @@
 # World-Sim shadow-trial workflow — SE panel ruling 2026-10-31, TRIAL ONLY.
 # Shadow evidence only. Remote runs never serve as sole gate evidence.
-# The local gate stays. Max 3 runs over 14 days, EXTENDED by Dennis's
-# direct instruction 2026-11-07 ~07:29 PST ("Fix checker") for trial-4
-# only: the trial-3 checker demanded the literal text "29 deselected" in
-# the pytest summary line, which pytest-xdist (-n 2) never prints.
-# Trial-4's checker counts --deselect flags in this file (29) and
-# verifies collected counts via --collect-only (1489/1460) instead.
-# Lock 1 spans local
-# and remote runners as one global lock: the main agent triggers a run
-# only when the local suite lock is free, and no second remote run is
-# triggered while one is in flight (concurrency group below serialises
-# remote runs against each other; the local side stays procedural).
+# The local gate stays. Trial-4 (Dennis 2026-11-07 "Fix checker") fixed
+# the checker: it counts --deselect flags in this file (29) and verifies
+# collected counts via --collect-only (1512/1483) instead of the xdist
+# summary line, which never prints a deselected count.
+# TWO-RUN PROOF (Dennis authorized 2026-11-08 ~08:29 PST; panel Q1
+# design, register 815-827): two simultaneous workflow_dispatch runs
+# with disjoint run-ids. Per-run-id isolation replaces run-level
+# suite-lock-1 for these runs: concurrency group is per run_id below,
+# artifacts are named per run_id, and neither run pushes to any branch.
+# Local suite-lock-1 stays 1 for local runs until the amendment lands.
 # workflow_dispatch ONLY: pushing this file starts nothing.
 # No push, deploy, or write-back step exists in this file.
 # A missing summary line means FAIL, never PASS, regardless of badge.
@@ -24,17 +23,16 @@ on:
         description: "Exact commit SHA to test (must equal HEAD after checkout)"
         required: true
         type: string
-      run_label:
-        description: "Trial run label (trial-1, trial-2, trial-3, or trial-4)"
-        required: false
-        default: "trial-1"
+      run_id:
+        description: "Disjoint run-id for this run (e.g. proof-a); keys the concurrency group and artifact name"
+        required: true
         type: string
 
 permissions:
   contents: read
 
 concurrency:
-  group: world-sim-suite-lock
+  group: world-sim-suite-lock-${{ inputs.run_id }}
   cancel-in-progress: false
 
 jobs:
@@ -133,11 +131,11 @@ jobs:
           ' .github/workflows/world-sim-shadow-trial.yml > deselect-count.txt
           test "$(cat deselect-count.txt)" = "29" || { echo "FAIL: expected 29 --deselect flags in workflow file"; exit 1; }
           echo "deselect flags in workflow file: 29"
-          # 2. Collect-only counts without xdist: 1489 without deselects,
-          # 1460 with the same 29 deselect flags (1489 - 1460 = 29).
+          # 2. Collect-only counts without xdist: 1512 without deselects,
+          # 1483 with the same 29 deselect flags (1512 - 1483 = 29).
           python -m pytest --collect-only -q > collect-all.txt 2>&1
           tail -1 collect-all.txt
-          grep -q "1489 tests collected" collect-all.txt || { echo "FAIL: expected 1489 tests collected without deselects"; exit 1; }
+          grep -q "1512 tests collected" collect-all.txt || { echo "FAIL: expected 1512 tests collected without deselects"; exit 1; }
           awk -v s="$START_PAT" -v e="$END_PAT" -v f="$FLAG_PAT" '
             index($0, s) { on=1; next }
             index($0, e) { on=0; next }
@@ -145,8 +143,8 @@ jobs:
           ' .github/workflows/world-sim-shadow-trial.yml | tr '\n' ' ' > deselect-args.txt
           python -m pytest --collect-only -q $(cat deselect-args.txt) > collect-deselected.txt 2>&1
           tail -1 collect-deselected.txt
-          grep -q "1460/1489 tests collected" collect-deselected.txt || { echo "FAIL: expected 1460 tests collected with 29 deselects"; exit 1; }
-          echo "collect-only counts verified: 1489 / 1460"
+          grep -q "1483/1512 tests collected" collect-deselected.txt || { echo "FAIL: expected 1483 tests collected with 29 deselects"; exit 1; }
+          echo "collect-only counts verified: 1512 / 1483"
           python3 - <<'PYEOF'
           import json, os, re, sys
           log_path = "suite.log"
@@ -171,8 +169,8 @@ jobs:
           if failed or errors:
               print("FAIL: failures or errors present in summary")
               sys.exit(1)
-          if not passed or int(passed.group(1)) != 1460:
-              print("FAIL: expected 1460 passed")
+          if not passed or int(passed.group(1)) != 1483:
+              print("FAIL: expected 1483 passed")
               sys.exit(1)
           for pat in (r"ghp_[A-Za-z0-9]+", r"github_pat_[A-Za-z0-9_]+",
                       r"gho_[A-Za-z0-9]+", r"sk-[A-Za-z0-9]+",
@@ -184,12 +182,13 @@ jobs:
           end = int(open("suite-end-epoch.txt").read().strip())
           record = {
               "run_id": os.environ.get("GITHUB_RUN_ID", ""),
+              "proof_run_id": "${{ inputs.run_id }}",
               "run_url": f"{os.environ.get('GITHUB_SERVER_URL', '')}/{os.environ.get('GITHUB_REPOSITORY', '')}/actions/runs/{os.environ.get('GITHUB_RUN_ID', '')}",
               "sha": os.environ.get("GITHUB_SHA", ""),
               "runner": f"{os.environ.get('RUNNER_OS', '')}/{os.environ.get('RUNNER_NAME', '')}",
               "minutes": round((end - start) / 60.0, 2),
-              "counts": {"passed": 1460, "deselected": 29, "failed": 0,
-                         "collected": 1489},
+              "counts": {"passed": 1483, "deselected": 29, "failed": 0,
+                         "collected": 1512},
               "fixture_status": "seed-tests-skipped: 29 (see .github/ci-trial-seed-skip-list.md)",
               "verifier": "unassigned",
               "summary_line": summary,
@@ -199,15 +198,29 @@ jobs:
               json.dump(record, fh, indent=2)
               fh.write("\n")
           print("trial record written")
+          # Deterministic aggregate for the two-run proof: same SHA and
+          # same counts on both runs, so its bytes (and sha256) must be
+          # identical across runs. Run-specific fields stay out.
+          aggregate = {
+              "sha": os.environ.get("GITHUB_SHA", ""),
+              "counts": {"passed": 1483, "deselected": 29, "failed": 0,
+                         "collected": 1512},
+              "pytest_exit": os.environ.get("PYTEST_EXIT", ""),
+          }
+          with open("aggregate.json", "w", encoding="utf-8") as fh:
+              json.dump(aggregate, fh, indent=2)
+              fh.write("\n")
+          print("aggregate written")
           PYEOF
 
       - name: Upload full log and trial record
         if: always()
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
-          name: shadow-trial-${{ inputs.run_label }}-${{ github.sha }}
+          name: shadow-trial-${{ inputs.run_id }}-${{ github.sha }}
           path: |
             suite.log
             trial-record.json
+            aggregate.json
           retention-days: 14
           if-no-files-found: error
