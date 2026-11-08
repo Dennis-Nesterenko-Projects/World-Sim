@@ -76,7 +76,7 @@ def test_fx_lag_identity():
     w = _two_country()
     for _ in range(3):
         w.step()
-    passed, gaps = w.validate()
+    passed, checks, gaps = w.validate()
     assert not any("fx" in g for g in gaps)
     ops = [e["operative_day"] for e in w.fx_history]
     assert ops == sorted(ops)
@@ -189,10 +189,10 @@ def test_per_shipment_identity_passes_and_fails():
     s.fx_rate = 1.0
     s.price_foreign = 8.0
     s.importer_paid_total = 8.0 * 5.0 + 10.0 + 4.0
-    passed, gaps = w.validate()
+    passed, checks, gaps = w.validate()
     assert passed and not gaps
     s.importer_paid_total += 1.0
-    passed, gaps = w.validate()
+    passed, checks, gaps = w.validate()
     assert not passed and any("border_00001" in g for g in gaps)
 
 
@@ -204,7 +204,7 @@ def test_tariff_cooldown_audit():
                            "good": "metal"})
     w.tariff_moves.append({"day": 20, "country": PRIMARY_COUNTRY_ID,
                            "good": "metal"})
-    passed, gaps = w.validate()
+    passed, checks, gaps = w.validate()
     assert not passed and any("cooldown" in g for g in gaps)
 
 
@@ -268,7 +268,7 @@ def test_settlement_uses_stored_rate_across_drift():
     expect_paid = 8.0 * locked * delivered + expect_duty \
         + (10.0 * locked + 4.0)
     assert s.importer_paid_total == pytest.approx(expect_paid)
-    passed, gaps = w.validate()
+    passed, checks, gaps = w.validate()
     assert passed and not gaps
 
 
@@ -292,10 +292,10 @@ def test_audit_field_records_live_rate_without_affecting_validation():
     _old, live = _drift_rate(w)
     w._settle_and_deliver(s)
     assert s.fx_rate_live_at_settlement == pytest.approx(live)
-    passed, gaps = w.validate()
+    passed, checks, gaps = w.validate()
     assert passed and not gaps
     s.fx_rate_live_at_settlement = 0.0
-    passed, gaps = w.validate()
+    passed, checks, gaps = w.validate()
     assert passed and not gaps
 
 
@@ -320,3 +320,104 @@ def test_fx_rate_survives_pickle_and_checkpoint_round_trip(tmp_path):
     assert struct.pack(">d", s3.fx_rate) == struct.pack(">d", s.fx_rate)
     assert struct.pack(">d", s3.fx_rate_live_at_settlement) == \
         struct.pack(">d", s.fx_rate_live_at_settlement)
+
+
+# ------------------------------------------- totals + validate arity
+def test_validate_returns_three_tuple():
+    """Schema MISMATCH 1: validate() returns (passed, checks,
+    gaps), the 3-tuple every other world returns."""
+    w = _two_country()
+    for _ in range(3):
+        w.step()
+    out = w.validate()
+    assert len(out) == 3
+    passed, checks, gaps = out
+    assert isinstance(passed, bool)
+    assert isinstance(checks, list)
+    assert all(isinstance(c, str) for c in checks)
+    assert isinstance(gaps, list)
+    assert passed == (len(gaps) == 0)
+
+
+def test_totals_shape_and_values():
+    """Schema MISSING 1: totals() merges base (leg) totals and
+    adds border aggregates over existing record fields only."""
+    w = _two_country()
+    for _ in range(3):
+        w.step()
+    t = w.totals()
+    assert isinstance(t, dict)
+    assert all(isinstance(t[k], float)
+               for k in t if k.startswith("cb_"))
+    # Base merge: leg totals keys survive unchanged.
+    base = w.base.totals()
+    for k, v in base.items():
+        assert t[k] == v
+    # Required border aggregates.
+    assert t["cb_shipments"] == float(len(w.shipments))
+    statuses = sorted({s.status for s in w.shipments.values()})
+    assert sum(t[f"cb_shipments_{s}"] for s in statuses) \
+        == t["cb_shipments"]
+    assert t["cb_delivered_qty"] == pytest.approx(sum(
+        s.delivered_qty for s in w.shipments.values()))
+    assert t["cb_duty_total"] == pytest.approx(sum(
+        s.duty_total for s in w.shipments.values()))
+    assert t["cb_storage_total"] == pytest.approx(sum(
+        s.storage_total for s in w.shipments.values()))
+    assert t["cb_importer_paid_total"] == pytest.approx(sum(
+        s.importer_paid_total for s in w.shipments.values()))
+    assert t["cb_customs_in"] == pytest.approx(sum(
+        v for c in w.crossings.values() for v in c.customs_in.values()))
+    assert t["cb_customs_out"] == pytest.approx(sum(
+        v for c in w.crossings.values() for v in c.customs_out.values()))
+    assert t["cb_customs_duties"] == pytest.approx(sum(
+        v for c in w.crossings.values() for v in c.customs_duties.values()))
+    assert t["cb_customs_storage"] == pytest.approx(sum(
+        v for c in w.crossings.values() for v in c.customs_storage.values()))
+    assert t["cb_crossings"] == float(len(w.crossings))
+    assert t["cb_permits"] == float(len(w.permits))
+    assert t["cb_tariff_moves"] == float(len(w.tariff_moves))
+    assert t["cb_seed_out_total"] == pytest.approx(w.cb_seed_out_total)
+    assert t["cb_seed_in_total"] == pytest.approx(w.cb_seed_in_total)
+
+    # Nonzero path: a crossing world with one delivered and one
+    # held shipment; per-status keys appear and sums are exact.
+    w2, node = _world_with_crossing()
+    s1, _c1 = _shipment(w2, node, status="delivered",
+                        delivered_qty=5.0, loaded_qty=5.0,
+                        leg1_gross=10.0, leg2_gross=4.0,
+                        duty_total=2.0, storage_total=1.0,
+                        importer_paid_total=57.0)
+    s1.fx_rate = 1.0
+    s1.price_foreign = 8.0
+    _s2, _c2 = _shipment(w2, node, shipment_id="border_00002",
+                         status="held", delivered_qty=0.0,
+                         duty_total=0.5, storage_total=0.25,
+                         importer_paid_total=0.0)
+    t2 = w2.totals()
+    assert t2["cb_shipments"] == 2.0
+    assert t2["cb_shipments_delivered"] == 1.0
+    assert t2["cb_shipments_held"] == 1.0
+    assert t2["cb_delivered_qty"] == pytest.approx(5.0)
+    assert t2["cb_duty_total"] == pytest.approx(2.5)
+    assert t2["cb_storage_total"] == pytest.approx(1.25)
+    assert t2["cb_importer_paid_total"] == pytest.approx(57.0)
+    assert t2["cb_crossings"] == 1.0
+
+
+def test_totals_empty_world():
+    """Fresh one-country world: zero border aggregates, leg
+    totals still merged."""
+    w = _one_country()
+    t = w.totals()
+    assert t["cb_shipments"] == 0.0
+    assert t["cb_delivered_qty"] == 0.0
+    assert t["cb_duty_total"] == 0.0
+    assert t["cb_storage_total"] == 0.0
+    assert t["cb_importer_paid_total"] == 0.0
+    assert t["cb_customs_in"] == 0.0
+    assert t["cb_customs_out"] == 0.0
+    assert t["cb_customs_duties"] == 0.0
+    assert t["cb_customs_storage"] == 0.0
+    assert t["cb_crossings"] == 0.0
+    assert "shipments" in t  # leg totals merged

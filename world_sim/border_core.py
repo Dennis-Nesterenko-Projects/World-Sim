@@ -1945,15 +1945,63 @@ class BorderCoreWorld:
                 self._customs_charge(crossing, country, surplus, "swept")
 
     # -- validate -----------------------------------------------------------
-    def validate(self) -> Tuple[bool, List[str]]:
+    def totals(self) -> Dict[str, float]:
+        """Border totals (schema MISSING 1): leg totals merged
+        from the base, plus border aggregates over existing
+        BorderShipment and Crossing fields only. Per-status
+        shipment counts are flat cb_shipments_<status> keys;
+        dict-valued records stay out of totals, as elsewhere."""
+        t: Dict[str, float] = dict(self.base.totals())
+        counts: Dict[str, int] = {}
+        delivered_qty = 0.0
+        duty_total = 0.0
+        storage_total = 0.0
+        importer_paid_total = 0.0
+        for s in self.shipments.values():
+            counts[s.status] = counts.get(s.status, 0) + 1
+            delivered_qty += s.delivered_qty
+            duty_total += s.duty_total
+            storage_total += s.storage_total
+            importer_paid_total += s.importer_paid_total
+        t["cb_shipments"] = float(len(self.shipments))
+        for status in sorted(counts):
+            t[f"cb_shipments_{status}"] = float(counts[status])
+        t["cb_delivered_qty"] = float(delivered_qty)
+        t["cb_duty_total"] = float(duty_total)
+        t["cb_storage_total"] = float(storage_total)
+        t["cb_importer_paid_total"] = float(importer_paid_total)
+        t["cb_customs_in"] = float(sum(
+            v for c in self.crossings.values()
+            for v in c.customs_in.values()))
+        t["cb_customs_out"] = float(sum(
+            v for c in self.crossings.values()
+            for v in c.customs_out.values()))
+        t["cb_customs_duties"] = float(sum(
+            v for c in self.crossings.values()
+            for v in c.customs_duties.values()))
+        t["cb_customs_storage"] = float(sum(
+            v for c in self.crossings.values()
+            for v in c.customs_storage.values()))
+        t["cb_crossings"] = float(len(self.crossings))
+        t["cb_permits"] = float(len(self.permits))
+        t["cb_tariff_moves"] = float(len(self.tariff_moves))
+        t["cb_seed_out_total"] = float(self.cb_seed_out_total)
+        t["cb_seed_in_total"] = float(self.cb_seed_in_total)
+        return t
+
+    def validate(self) -> Tuple[bool, List[str], List[str]]:
         """Border checks (joint validate() runs the base chain's
         own validate separately; the run script reports both).
+        Returns (passed, checks, gaps), the 3-tuple every other
+        world validate() returns (schema MISMATCH 1).
         All money identities are per shipment / per (country,
         crossing) / per class, never joint totals."""
+        checks: List[str] = []
         gaps = []
         # Per-shipment identity (delivered): importer paid ==
         # received (converted) + duty + freight gross (converted)
         # + storage, in importer currency. Per class roll-up.
+        _before = len(gaps)
         by_class: Dict[str, Dict[str, float]] = {}
         for s in self.shipments.values():
             if s.status != "delivered":
@@ -1973,6 +2021,12 @@ class BorderCoreWorld:
             if abs(row["paid"] - row["expect"]) > 1e-6:
                 gaps.append(f"class {kind} identity gap "
                             f"{row['paid'] - row['expect']:.6f}")
+        if len(gaps) == _before:
+            checks.append(
+                "border delivered identity holds on "
+                f"{sum(1 for s in self.shipments.values() if s.status == 'delivered')} "
+                "delivered shipments")
+        _before = len(gaps)
         # Confiscated identity: importer out == carrier net + gov
         # tax + customs (storage + fine). Goods value is not cash.
         for s in self.shipments.values():
@@ -1984,6 +2038,12 @@ class BorderCoreWorld:
                 gaps.append(
                     f"confiscated {s.shipment_id} identity gap "
                     f"{s.importer_paid_total - expect:.6f}")
+        if len(gaps) == _before:
+            checks.append(
+                "border confiscated identity holds on "
+                f"{sum(1 for s in self.shipments.values() if s.status == 'confiscated')} "
+                "confiscated shipments")
+        _before = len(gaps)
         # Customs ledger identity per (country, crossing): start +
         # in - out == end. Start is the seed (customs_in starts
         # at seed; customs_out starts at 0).
@@ -2001,11 +2061,21 @@ class BorderCoreWorld:
                 # Exporting country shows zero duty (D5).
                 # (Duties land in the IMPORTING country's customs;
                 # this check is per-direction in the vault tables.)
+        if len(gaps) == _before:
+            checks.append(
+                "border customs ledger holds on "
+                f"{len(self.crossings)} crossings")
+        _before = len(gaps)
         # FX ledger identity: each entry recomputes exactly.
         for entry in self.fx_ledger:
             expect = entry["amount_exporter_currency"] * entry["rate"]
             if abs(entry["amount_importer_currency"] - expect) > 1e-6:
                 gaps.append(f"fx entry gap {entry}")
+        if len(gaps) == _before:
+            checks.append(
+                "border fx ledger holds on "
+                f"{len(self.fx_ledger)} entries")
+        _before = len(gaps)
         # FX lag identity: operative day == computed day + 1, no gaps.
         ops = sorted(e["operative_day"] for e in self.fx_history)
         if ops and ops != list(range(1, max(ops) + 1)):
@@ -2014,6 +2084,9 @@ class BorderCoreWorld:
             if e["operative_day"] != e["computed_day"] + 1:
                 gaps.append(f"fx lag break {e}")
                 break
+        if len(gaps) == _before:
+            checks.append("border fx lag holds")
+        _before = len(gaps)
         # Queue conservation: staged == queued + held + in-transit
         # + delivered + confiscated (+ buffered/redirected = 0, S2
         # has no leg buffer and no redirect path).
@@ -2023,6 +2096,11 @@ class BorderCoreWorld:
         total = sum(counts.values())
         if total != len(self.shipments):
             gaps.append("queue conservation count mismatch")
+        if len(gaps) == _before:
+            checks.append(
+                "border queue conservation holds: "
+                f"{len(self.shipments)} staged")
+        _before = len(gaps)
         # Tariff cooldown audit: moves per (country, good) >= 90
         # days apart.
         last: Dict[Tuple[str, str], int] = {}
@@ -2031,12 +2109,20 @@ class BorderCoreWorld:
             if key in last and m["day"] - last[key] < TARIFF_COOLDOWN_DAYS:
                 gaps.append(f"tariff cooldown break {key} day {m['day']}")
             last[key] = m["day"]
+        if len(gaps) == _before:
+            checks.append(
+                "border tariff cooldown holds on "
+                f"{len(self.tariff_moves)} moves")
+        _before = len(gaps)
         # F2 seed mirror: every cross-border distributor seed out
         # of a sponsor is a seed into the new distributor company.
         if abs(self.cb_seed_out_total - self.cb_seed_in_total) > 1e-6:
             gaps.append(
                 f"cross-border seed identity gap "
                 f"{self.cb_seed_out_total - self.cb_seed_in_total:.6f}")
+        if len(gaps) == _before:
+            checks.append("border seed mirror holds")
+        _before = len(gaps)
         # Legacy tariff scalar stays 0.0 whenever the border table
         # is live (two countries registered).
         if len(self._countries()) >= 2:
@@ -2047,7 +2133,9 @@ class BorderCoreWorld:
                         gaps.append(
                             f"legacy tariff_schedule nonzero: {gov}")
                         break
-        return (not gaps), gaps
+                if len(gaps) == _before:
+                    checks.append("legacy tariff_schedule is 0.0")
+        return (not gaps), checks, gaps
 
     # -- step ---------------------------------------------------------------
     def step(self) -> None:

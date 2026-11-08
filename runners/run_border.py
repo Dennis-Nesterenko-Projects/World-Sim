@@ -58,7 +58,7 @@ SEED = 20261024
 
 def _figures(world, days, ckpt_info, start_day):
     base_passed, _checks, base_gaps = world.base.validate()
-    border_passed, border_gaps = world.validate()
+    border_passed, _border_checks, border_gaps = world.validate()
     totals = world.base.totals()
     base_totals = world.base.base.totals()
     govw = world.base._find_obj("GovernmentsWorld")
