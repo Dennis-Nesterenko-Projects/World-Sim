@@ -483,10 +483,16 @@ class UnifiedWorld:
         (population returns to origins on close, moves to the
         host on merge), so operating-only and all-settlements
         sums agree; operating-only states the intent. 0.0 when
-        no ExpansionWorld wraps this world.
+        no ExpansionWorld wraps this world, and 0.0 when no
+        DemographicsWorld wraps it: without the population
+        refresh the towns keep their fixture populations, so
+        the settlers are still counted there and adding them
+        here double-counts them (RV verifier FAIL, 3 tests).
         """
         exp = self._find_outer_world("ExpansionWorld")
         if exp is None:
+            return 0.0
+        if self._find_outer_world("DemographicsWorld") is None:
             return 0.0
         return sum(float(s.population) for s in exp.settlements
                    if s.status == "operating")
