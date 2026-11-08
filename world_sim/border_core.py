@@ -57,6 +57,7 @@ TARIFF_COOLDOWN_DAYS = 90       # §4.2: POLICY_COOLDOWN_DAYS
 SCAN_THRESHOLD = 10.0           # §5.1: surplus > 10 AND shortage > 10
 FORMATION_THRESHOLD = 10.0      # §3.2: trailing-7-day mean demand/day
 FORMATION_WINDOW = 7            # §3.2: trailing-7-day window
+TENSION_WINDOW_DAYS = 7         # panel 2026-11-04 Q2: trailing window
 TRADER_LARGE_VALUE = 500.0     # §3.8: large/sensitive shipment value
 HELD_GRACE_DAYS = 10            # §3.6: confiscation after 10-day grace
 REDUCED_HOURS_DAYS = 30         # §3.7: customs < $0 for 30 days
@@ -210,6 +211,35 @@ class TraderPermit:
     granted_day: int = 0
 
 
+@dataclass
+class TensionRecord:
+    """One dyadic tension record, daily (panel 2026-11-04 Q2).
+    Fields per ruling: pair, day, level, baseline, delta,
+    measured inputs, source identifiers (pair + day). Level is
+    the trailing-7-day friction share for the ordered pair:
+    friction = denied permits + refused permits + tariff
+    increases; calm = approved permits + delivered shipments
+    + tariff decreases; level = friction / (friction + calm),
+    carried forward when the window holds no events. Each
+    permit counts once, on its latest scoring day. Baseline
+    is the day-1 level, frozen. Delta is level minus
+    baseline. Zero movement is a finding, never a tuning
+    prompt."""
+
+    pair: Tuple[str, str]
+    day: int
+    level: float
+    baseline: float
+    delta: float
+    denied: int = 0
+    refused: int = 0
+    tariff_ups: int = 0
+    approved: int = 0
+    delivered: int = 0
+    tariff_downs: int = 0
+    window_days: int = 7
+
+
 # ------------------------------------------------------------------ world
 class BorderCoreWorld:
     """TransportLegWorld + crossings/customs/tariffs/FX-wrapper."""
@@ -255,6 +285,9 @@ class BorderCoreWorld:
         self.fx_ledger: List[dict] = []
         self.permits: Dict[Tuple[str, str, str], TraderPermit] = {}
         self.permit_refusals: List[dict] = []
+        self.tension_records: List[TensionRecord] = []
+        self.tension_levels: Dict[Tuple[str, str], float] = {}
+        self.tension_baseline: Dict[Tuple[str, str], float] = {}
         self.seizures: List[dict] = []
         self.scan_log: List[dict] = []
         self.formation_demand: Dict[Tuple, Dict[int, float]] = {}
@@ -276,6 +309,103 @@ class BorderCoreWorld:
         """Ordered country pairs, registry order (no preset roster)."""
         cids = self._countries()
         return [(a, b) for a in cids for b in cids if a != b]
+
+    # -- tension (panel 2026-11-04 Q2/Q3) ---------------------------
+    def _ensure_tension_state(self) -> None:
+        """Resumed worlds (pre-tension checkpoints) lack the
+        tension attributes; initialise them on first touch."""
+        if not hasattr(self, "tension_records"):
+            self.tension_records = []
+        if not hasattr(self, "tension_levels"):
+            self.tension_levels = {}
+        if not hasattr(self, "tension_baseline"):
+            self.tension_baseline = {}
+
+    def _tension_level(self, a: str, b: str) -> float:
+        """Current tension level for ordered pair (a, b)."""
+        self._ensure_tension_state()
+        return self.tension_levels.get((a, b), 0.0)
+
+    def _tension_breakdown_term(self, exp_c: str, imp_c: str):
+        """Permit-reader term (panel 2026-11-04 Q3): the live
+        tension level for the ordered pair plus the read day."""
+        return round(self._tension_level(exp_c, imp_c), 3), self.day
+
+    def _tension_for_importer(self, imp_c: str) -> float:
+        """Tariff-reader read (panel 2026-11-04 Q3): the
+        highest live tension level among pairs importing
+        into imp_c."""
+        self._ensure_tension_state()
+        return max(
+            (self.tension_levels.get((other, imp_c), 0.0)
+             for other in self._countries() if other != imp_c),
+            default=0.0)
+
+    def _step_tension(self) -> None:
+        """Daily tension writer. Runs at the end of step(),
+        after border + government steps, before any war or
+        media consumer reads the record. One record per
+        ordered pair per day."""
+        self._ensure_tension_state()
+        if len(self._countries()) < 2:
+            return
+        day = self.day
+        start = day - TENSION_WINDOW_DAYS + 1
+        for pair in self._ordered_pairs():
+            a, b = pair
+            denied = refused = tariff_ups = 0
+            approved = delivered = tariff_downs = 0
+            for p in self.permits.values():
+                if p.last_scored_day < start \
+                        or p.last_scored_day > day:
+                    continue
+                if p.imp_country != b:
+                    continue
+                if self._country_of_town(p.exporter_town) != a:
+                    continue
+                if p.decision == "denied":
+                    denied += 1
+                elif p.decision in ("approved",
+                                    "approved_with_conditions"):
+                    approved += 1
+            for r in self.permit_refusals:
+                if r.get("day", 0) < start or r.get("day", 0) > day:
+                    continue
+                if (r.get("exp_country") == a
+                        and r.get("imp_country") == b):
+                    refused += 1
+            for m in self.tariff_moves:
+                if m.get("day", 0) < start or m.get("day", 0) > day:
+                    continue
+                if m.get("country") != b:
+                    continue
+                if m.get("direction") == "up":
+                    tariff_ups += 1
+                elif m.get("direction") == "down":
+                    tariff_downs += 1
+            for s in self.settlements:
+                if s.get("day", 0) < start or s.get("day", 0) > day:
+                    continue
+                if s.get("direction") == (a, b):
+                    delivered += 1
+            friction = denied + refused + tariff_ups
+            calm = approved + delivered + tariff_downs
+            if friction + calm > 0:
+                level = friction / (friction + calm)
+            else:
+                level = self.tension_levels.get(pair, 0.0)
+            if pair not in self.tension_baseline:
+                self.tension_baseline[pair] = level
+            baseline = self.tension_baseline[pair]
+            self.tension_levels[pair] = level
+            self.tension_records.append(TensionRecord(
+                pair=pair, day=day, level=round(level, 6),
+                baseline=round(baseline, 6),
+                delta=round(level - baseline, 6),
+                denied=denied, refused=refused,
+                tariff_ups=tariff_ups, approved=approved,
+                delivered=delivered, tariff_downs=tariff_downs,
+                window_days=TENSION_WINDOW_DAYS))
 
     def _market(self):
         return self.base.base
@@ -1269,18 +1399,20 @@ class BorderCoreWorld:
         exporting country — ordinary permits to the exporting
         town's council, large (landed value > $500) permits to the
         country government — and scored with score_routed (the
-        relationship-index term is 0.0, flagged: the formula has
-        no such term until diplomacy builds it). Permits do NOT
+        relationship-index term reads the live tension level
+        for the ordered pair (panel 2026-11-04 Q3). Permits do NOT
         enter the bureaucracy staffed queue in S2 (recorded).
         A permit with no exporting town is refused as
         unattributed, never defaulted (closes Decisions 10 for
         this path)."""
         govw = self._governments()
+        exp_country = self._country_of_town(exp_town)
         if govw is None or not exp_town:
             self.permit_refusals.append({
                 "day": self.day, "trader": getattr(
                     exporter, "entity_id", "?"), "town": exp_town,
-                "reason": "unattributed"})
+                "reason": "unattributed",
+                "exp_country": exp_country, "imp_country": imp_c})
             return None
         sector = TRANSFORMS[good][2]
         key = (exporter.entity_id, imp_c, sector)
@@ -1304,13 +1436,15 @@ class BorderCoreWorld:
         except ValueError:
             self.permit_refusals.append({
                 "day": self.day, "trader": exporter.entity_id,
-                "town": exp_town, "reason": "routing_refused"})
+                "town": exp_town, "reason": "routing_refused",
+                "exp_country": exp_country, "imp_country": imp_c})
             return None
         gov = govw.governments.get(gid)
         if gov is None:
             self.permit_refusals.append({
                 "day": self.day, "trader": exporter.entity_id,
-                "town": exp_town, "reason": "authority_missing"})
+                "town": exp_town, "reason": "authority_missing",
+                "exp_country": exp_country, "imp_country": imp_c})
             return None
         from world_sim.governments import RoutedPermit
         app = RoutedPermit(
@@ -1324,7 +1458,10 @@ class BorderCoreWorld:
             app.delay_count = permit.delay_count
         decision, score, breakdown = govw.score_routed(app, gov)
         breakdown = dict(breakdown)
-        breakdown["relationship_index"] = 0.0  # flagged: no such term yet
+        term, _tension_day = self._tension_breakdown_term(
+            exp_country or "", imp_c)
+        breakdown["relationship_index"] = term
+        breakdown["tension_day"] = float(_tension_day)
         if permit is None:
             permit = TraderPermit(
                 trader_id=exporter.entity_id, exporter_town=exp_town,
@@ -1668,6 +1805,7 @@ class BorderCoreWorld:
         if len(self._countries()) < 2:
             return
         for imp_c in self._countries():
+            tension = self._tension_for_importer(imp_c)
             for good in GOODS:
                 key = (imp_c, good)
                 last = self.tariff_last_move.get(key)
@@ -1695,6 +1833,7 @@ class BorderCoreWorld:
                         "losses": calc["losses"], "factor": calc["factor"],
                         "margin_delta": calc["margin_delta"],
                         "treasury_need": calc["treasury_need"],
+                        "tension": round(tension, 3),
                         "detail": calc["detail"]})
 
     # -- FX ---------------------------------------------------------------
@@ -1933,6 +2072,7 @@ class BorderCoreWorld:
         self._move_tariffs()
         self._update_fx()
         self._sweep_customs()
+        self._step_tension()
         # Publish tomorrow's vehicle tasks (one-day lag): leg-1
         # dispatches for newly staged shipments + leg-2 releases.
         # Entries are consumed by the vehicles border block (and

@@ -1,0 +1,1667 @@
+{
+ "days": 75,
+ "ops": 48,
+ "capital": 115095.79807058809,
+ "capital_rounded": 115095.8,
+ "capital_by_country": {
+  "stonemont": 115095.8,
+  "kelhart": -36.56
+ },
+ "demographics": 45664.995312118124,
+ "settlements_operating": 2.0,
+ "settlements_population": 1688.0,
+ "bail_set": 48.0,
+ "bail_posted": 20.0,
+ "register_prison": 4.0,
+ "security_prison": 4.0,
+ "leg": {
+  "shipments": 4.0,
+  "shipped_qty": 0.0,
+  "delivered_qty": 0.0,
+  "damaged_qty": 0.0,
+  "freight_gross": 0.0,
+  "freight_tax": 0.0,
+  "freight_net": 0.0,
+  "buffer_sales": 0.0,
+  "holding_fees": 22.14833649995102,
+  "spoiled": 0.0,
+  "leg_wages": 0.0,
+  "leg_shadow": 0.0,
+  "empty_returns": 0.0,
+  "empty_completed": 0.0,
+  "layer_backhaul_loads": 0.0,
+  "layer_backhaul_qty": 0.0,
+  "redirects": 0.0,
+  "broken_arrivals": 0.0,
+  "register_entries": 230.0,
+  "unbacked_claims": 23.0,
+  "stockout_days": 0.0,
+  "vehicles": 57.0,
+  "layer_taken": 0.0
+ },
+ "validation_passed": true,
+ "base_validation_passed": true,
+ "base_validation_gaps": [],
+ "border_validation_passed": true,
+ "border_validation_gaps": [],
+ "validation_gaps": [],
+ "governments": {
+  "country_stonemont": {
+   "treasury": 126857.34185344577,
+   "start_treasury": 120000.0,
+   "revenue_total": 59699.28540283549,
+   "spending_total": 52841.94354938736
+  },
+  "state_norshire_province": {
+   "treasury": 62945.89449609366,
+   "start_treasury": 30000.0,
+   "revenue_total": 53375.28999750574,
+   "spending_total": 20429.395501410905
+  },
+  "county_thornwick": {
+   "treasury": 27699.37879756155,
+   "start_treasury": 15000.0,
+   "revenue_total": 21948.196216383327,
+   "spending_total": 9248.81741882114
+  },
+  "county_brenford": {
+   "treasury": 8947.897974056974,
+   "start_treasury": 15000.0,
+   "revenue_total": 3196.4229340971,
+   "spending_total": 9248.524960040004
+  },
+  "town_fenley": {
+   "treasury": 11042.589701881987,
+   "start_treasury": 5000.0,
+   "revenue_total": 13920.760393616278,
+   "spending_total": 7878.170691734207
+  },
+  "town_wenland": {
+   "treasury": 2578.8027396731422,
+   "start_treasury": 5000.0,
+   "revenue_total": 1770.9276997131574,
+   "spending_total": 4192.124960039998
+  },
+  "town_corshire": {
+   "treasury": -622.907115374645,
+   "start_treasury": 5000.0,
+   "revenue_total": 1384.137069722892,
+   "spending_total": 7007.044185097501
+  },
+  "country_kelhart": {
+   "treasury": 97777.96453591941,
+   "start_treasury": 120000.0,
+   "revenue_total": 30338.609030920412,
+   "spending_total": 52560.64449500001
+  },
+  "state_garley_province": {
+   "treasury": 29192.520923550237,
+   "start_treasury": 30000.0,
+   "revenue_total": 18203.165418551645,
+   "spending_total": 19010.644495
+  },
+  "county_dunwick": {
+   "treasury": 17874.799117368624,
+   "start_treasury": 15000.0,
+   "revenue_total": 12135.443612368166,
+   "spending_total": 9260.644494999999
+  },
+  "town_valmont": {
+   "treasury": 5166.896564616291,
+   "start_treasury": 5000.0,
+   "revenue_total": 4520.741059615841,
+   "spending_total": 4353.844494999996
+  },
+  "town_thornson": {
+   "treasury": 3907.2000541771768,
+   "start_treasury": 5000.0,
+   "revenue_total": 2619.4445491770966,
+   "spending_total": 3712.244495
+  }
+ },
+ "registry_metadata": {
+  "countries": [
+   "stonemont",
+   "kelhart"
+  ]
+ },
+ "checkpoint_day30": {
+  "path": "TensionPermit_75d/checkpoints/ckpt_day000030.pkl",
+  "sidecar": "TensionPermit_75d/checkpoints/ckpt_day000030.json",
+  "day": 30,
+  "size_bytes": 2881001,
+  "write_seconds": 0.05427550501190126
+ },
+ "resumed_from_day": null,
+ "border": {
+  "crossings": {
+   "crossing_stonemont_kelhart_fenley_thornson": {
+    "towns": [
+     "Fenley",
+     "Thornson"
+    ],
+    "countries": [
+     "stonemont",
+     "kelhart"
+    ],
+    "formed_day": 45,
+    "posts": {
+     "stonemont": {
+      "town": "Fenley",
+      "staff": 1.0
+     },
+     "kelhart": {
+      "town": "Thornson",
+      "staff": 1.0
+     }
+    },
+    "customs_balance": {
+     "stonemont": -48.632136513138946,
+     "kelhart": -46.316402499999995
+    },
+    "customs_duties": {
+     "kelhart": 0.0
+    },
+    "customs_storage": {
+     "kelhart": 0.0
+    },
+    "customs_fines": {},
+    "customs_wages": {
+     "stonemont": 48.632136513138946,
+     "kelhart": 46.316402499999995
+    },
+    "customs_swept": {
+     "stonemont": 5000.0,
+     "kelhart": 5000.0
+    },
+    "customs_confiscated_value": {},
+    "shortfall_days": {
+     "stonemont": 26,
+     "kelhart": 26
+    },
+    "reduced_hours": {},
+    "closed": {}
+   }
+  },
+  "shipments_by_status": {
+   "delivered": 19,
+   "staged": 1
+  },
+  "shipments_by_class": {
+   "spot": 20
+  },
+  "volumes": {
+   "metal": {
+    "stonemont->kelhart": 95.0,
+    "kelhart->stonemont": 0.0
+   }
+  },
+  "tariff_revenue": {
+   "stonemont": {
+    "duties": 0.0,
+    "storage": 0.0,
+    "fines": 0.0,
+    "wages": 48.632136513138946,
+    "swept": 5000.0
+   },
+   "kelhart": {
+    "duties": 0.0,
+    "storage": 0.0,
+    "fines": 0.0,
+    "wages": 46.316402499999995,
+    "swept": 5000.0
+   }
+  },
+  "queue_stats": {
+   "crossing_stonemont_kelhart_fenley_thornson|stonemont->kelhart": {
+    "arrivals": 20,
+    "inspected": 6,
+    "waved": 14,
+    "held": 0,
+    "released": 20,
+    "confiscated": 0,
+    "mean_queue_time": 0.05,
+    "max_queue_time": 1
+   }
+  },
+  "fx_history": [
+   {
+    "computed_day": 0,
+    "operative_day": 1,
+    "pair": [
+     "stonemont",
+     "kelhart"
+    ],
+    "rate": 1.0,
+    "delta": 0.0,
+    "flow_term": 0.0,
+    "rate_term": 0.0,
+    "net30": 0.0,
+    "gross30": 0.0
+   },
+   {
+    "computed_day": 1,
+    "operative_day": 2,
+    "pair": [
+     "stonemont",
+     "kelhart"
+    ],
+    "rate": 1.0,
+    "delta": 0.0,
+    "flow_term": 0.0,
+    "rate_term": 0.0,
+    "net30": 0.0,
+    "gross30": 0.0
+   },
+   {
+    "computed_day": 2,
+    "operative_day": 3,
+    "pair": [
+     "stonemont",
+     "kelhart"
+    ],
+    "rate": 0.9999070899256672,
+    "delta": -9.291007433276377e-05,
+    "flow_term": 0.0,
+    "rate_term": 0.0009291007433272838,
+    "net30": 0.0,
+    "gross30": 0.0
+   },
+   {
+    "computed_day": 3,
+    "operative_day": 4,
+    "pair": [
+     "stonemont",
+     "kelhart"
+    ],
+    "rate": 0.9998143798093021,
+    "delta": -9.27101163651356e-05,
+    "flow_term": 0.0,
+    "rate_term": 0.0009271011636508078,
+    "net30": 0.0,
+    "gross30": 0.0
+   },
+   {
+    "computed_day": 4,
+    "operative_day": 5,
+    "pair": [
+     "stonemont",
+     "kelhart"
+    ],
+    "rate": 1.0000219153478411,
+    "delta": 0.00020753553853902762,
+    "flow_term": 0.0,
+    "rate_term": -0.002075355385390283,
+    "net30": 0.0,
+    "gross30": 0.0
+   },
+   {
+    "computed_day": 5,
+    "operative_day": 6,
+    "pair": [
+     "stonemont",
+     "kelhart"
+    ],
+    "rate": 0.999931038582482,
+    "delta": -9.087676535912692e-05,
+    "flow_term": 0.0,
+    "rate_term": 0.0009087676535909084,
+    "net30": 0.0,
+    "gross30": 0.0
+   },
+   {
+    "computed_day": 6,
+    "operative_day": 7,
+    "pair": [
+     "stonemont",
+     "kelhart"
+    ],
+    "rate": 0.9998030085973364,
+    "delta": -0.0001280299851456057,
+    "flow_term": 0.0,
+    "rate_term": 0.001280299851456515,
+    "net30": 0.0,
+    "gross30": 0.0
+   },
+   {
+    "computed_day": 7,
+    "operative_day": 8,
+    "pair": [
+     "stonemont",
+     "kelhart"
+    ],
+    "rate": 0.9996869039429327,
+    "delta": -0.00011610465440370366,
+    "flow_term": 0.0,
+    "rate_term": 0.0011610465440368006,
+    "net30": 0.0,
+    "gross30": 0.0
+   },
+   {
+    "computed_day": 8,
+    "operative_day": 9,
+    "pair": [
+     "stonemont",
+     "kelhart"
+    ],
+    "rate": 0.9995374961404715,
+    "delta": -0.0001494078024611989,
+    "flow_term": 0.0,
+    "rate_term": 0.001494078024611517,
+    "net30": 0.0,
+    "gross30": 0.0
+   },
+   {
+    "computed_day": 9,
+    "operative_day": 10,
+    "pair": [
+     "stonemont",
+     "kelhart"
+    ],
+    "rate": 0.9993243637411667,
+    "delta": -0.0002131323993047607,
+    "flow_term": 0.0,
+    "rate_term": 0.0021313239930475514,
+    "net30": 0.0,
+    "gross30": 0.0
+   },
+   {
+    "computed_day": 10,
+    "operative_day": 11,
+    "pair": [
+     "stonemont",
+     "kelhart"
+    ],
+    "rate": 0.9990912028570719,
+    "delta": -0.0002331608840948629,
+    "flow_term": 0.0,
+    "rate_term": 0.002331608840948317,
+    "net30": 0.0,
+    "gross30": 0.0
+   },
+   {
+    "computed_day": 11,
+    "operative_day": 12,
+    "pair": [
+     "stonemont",
+     "kelhart"
+    ],
+    "rate": 0.9988542469565967,
+    "delta": -0.00023695590047512205,
+    "flow_term": 0.0,
+    "rate_term": 0.0023695590047512136,
+    "net30": 0.0,
+    "gross30": 0.0
+   },
+   {
+    "computed_day": 12,
+    "operative_day": 13,
+    "pair": [
+     "stonemont",
+     "kelhart"
+    ],
+    "rate": 0.9986489962598257,
+    "delta": -0.00020525069677101992,
+    "flow_term": 0.0,
+    "rate_term": 0.0020525069677099217,
+    "net30": 0.0,
+    "gross30": 0.0
+   },
+   {
+    "computed_day": 13,
+    "operative_day": 14,
+    "pair": [
+     "stonemont",
+     "kelhart"
+    ],
+    "rate": 0.998502681656397,
+    "delta": -0.00014631460342873215,
+    "flow_term": 0.0,
+    "rate_term": 0.0014631460342876337,
+    "net30": 0.0,
+    "gross30": 0.0
+   },
+   {
+    "computed_day": 14,
+    "operative_day": 15,
+    "pair": [
+     "stonemont",
+     "kelhart"
+    ],
+    "rate": 0.9984051193973068,
+    "delta": -9.756225909018923e-05,
+    "flow_term": 0.0,
+    "rate_term": 0.0009756225909023503,
+    "net30": 0.0,
+    "gross30": 0.0
+   },
+   {
+    "computed_day": 15,
+    "operative_day": 16,
+    "pair": [
+     "stonemont",
+     "kelhart"
+    ],
+    "rate": 0.9983351753532019,
+    "delta": -6.994404410487487e-05,
+    "flow_term": 0.0,
+    "rate_term": 0.0006994404410487903,
+    "net30": 0.0,
+    "gross30": 0.0
+   },
+   {
+    "computed_day": 16,
+    "operative_day": 17,
+    "pair": [
+     "stonemont",
+     "kelhart"
+    ],
+    "rate": 0.9982665892353355,
+    "delta": -6.858611786642044e-05,
+    "flow_term": 0.0,
+    "rate_term": 0.0006858611786644889,
+    "net30": 0.0,
+    "gross30": 0.0
+   },
+   {
+    "computed_day": 17,
+    "operative_day": 18,
+    "pair": [
+     "stonemont",
+     "kelhart"
+    ],
+    "rate": 0.9981789540408754,
+    "delta": -8.76351944600895e-05,
+    "flow_term": 0.0,
+    "rate_term": 0.0008763519446011933,
+    "net30": 0.0,
+    "gross30": 0.0
+   },
+   {
+    "computed_day": 18,
+    "operative_day": 19,
+    "pair": [
+     "stonemont",
+     "kelhart"
+    ],
+    "rate": 0.9983741504603667,
+    "delta": 0.00019519641949128363,
+    "flow_term": 0.0,
+    "rate_term": -0.0019519641949130168,
+    "net30": 0.0,
+    "gross30": 0.0
+   },
+   {
+    "computed_day": 19,
+    "operative_day": 20,
+    "pair": [
+     "stonemont",
+     "kelhart"
+    ],
+    "rate": 0.9982574176346629,
+    "delta": -0.0001167328257037914,
+    "flow_term": 0.0,
+    "rate_term": 0.0011673282570374421,
+    "net30": 0.0,
+    "gross30": 0.0
+   },
+   {
+    "computed_day": 20,
+    "operative_day": 21,
+    "pair": [
+     "stonemont",
+     "kelhart"
+    ],
+    "rate": 0.9981310195569082,
+    "delta": -0.00012639807775471912,
+    "flow_term": 0.0,
+    "rate_term": 0.0012639807775472606,
+    "net30": 0.0,
+    "gross30": 0.0
+   },
+   {
+    "computed_day": 21,
+    "operative_day": 22,
+    "pair": [
+     "stonemont",
+     "kelhart"
+    ],
+    "rate": 0.9980110369865282,
+    "delta": -0.00011998257038003945,
+    "flow_term": 0.0,
+    "rate_term": 0.0011998257038005958,
+    "net30": 0.0,
+    "gross30": 0.0
+   },
+   {
+    "computed_day": 22,
+    "operative_day": 23,
+    "pair": [
+     "stonemont",
+     "kelhart"
+    ],
+    "rate": 0.9976402650304605,
+    "delta": -0.00037077195606760593,
+    "flow_term": 0.0,
+    "rate_term": 0.003707719560676049,
+    "net30": 0.0,
+    "gross30": 0.0
+   },
+   {
+    "computed_day": 23,
+    "operative_day": 24,
+    "pair": [
+     "stonemont",
+     "kelhart"
+    ],
+    "rate": 0.9972715066915739,
+    "delta": -0.00036875833888661,
+    "flow_term": 0.0,
+    "rate_term": 0.003687583388865899,
+    "net30": 0.0,
+    "gross30": 0.0
+   },
+   {
+    "computed_day": 24,
+    "operative_day": 25,
+    "pair": [
+     "stonemont",
+     "kelhart"
+    ],
+    "rate": 0.9969020931053509,
+    "delta": -0.0003694135862229997,
+    "flow_term": 0.0,
+    "rate_term": 0.003694135862229886,
+    "net30": 0.0,
+    "gross30": 0.0
+   },
+   {
+    "computed_day": 25,
+    "operative_day": 26,
+    "pair": [
+     "stonemont",
+     "kelhart"
+    ],
+    "rate": 0.9965725367274079,
+    "delta": -0.00032955637794307435,
+    "flow_term": 0.0,
+    "rate_term": 0.00329556377943125,
+    "net30": 0.0,
+    "gross30": 0.0
+   },
+   {
+    "computed_day": 26,
+    "operative_day": 27,
+    "pair": [
+     "stonemont",
+     "kelhart"
+    ],
+    "rate": 0.9962336441583494,
+    "delta": -0.00033889256905850207,
+    "flow_term": 0.0,
+    "rate_term": 0.0033889256905851664,
+    "net30": 0.0,
+    "gross30": 0.0
+   },
+   {
+    "computed_day": 27,
+    "operative_day": 28,
+    "pair": [
+     "stonemont",
+     "kelhart"
+    ],
+    "rate": 0.995911839535499,
+    "delta": -0.0003218046228503635,
+    "flow_term": 0.0,
+    "rate_term": 0.003218046228503954,
+    "net30": 0.0,
+    "gross30": 0.0
+   },
+   {
+    "computed_day": 28,
+    "operative_day": 29,
+    "pair": [
+     "stonemont",
+     "kelhart"
+    ],
+    "rate": 0.9955969403126693,
+    "delta": -0.00031489922282967875,
+    "flow_term": 0.0,
+    "rate_term": 0.003148992228297287,
+    "net30": 0.0,
+    "gross30": 0.0
+   },
+   {
+    "computed_day": 29,
+    "operative_day": 30,
+    "pair": [
+     "stonemont",
+     "kelhart"
+    ],
+    "rate": 0.995295600665398,
+    "delta": -0.0003013396472713037,
+    "flow_term": 0.0,
+    "rate_term": 0.0030133964727126275,
+    "net30": 0.0,
+    "gross30": 0.0
+   },
+   {
+    "computed_day": 30,
+    "operative_day": 31,
+    "pair": [
+     "stonemont",
+     "kelhart"
+    ],
+    "rate": 0.9949936160560274,
+    "delta": -0.0003019846093705869,
+    "flow_term": 0.0,
+    "rate_term": 0.003019846093705418,
+    "net30": 0.0,
+    "gross30": 0.0
+   },
+   {
+    "computed_day": 31,
+    "operative_day": 32,
+    "pair": [
+     "stonemont",
+     "kelhart"
+    ],
+    "rate": 0.994690988734508,
+    "delta": -0.00030262732151942195,
+    "flow_term": 0.0,
+    "rate_term": 0.0030262732151942334,
+    "net30": 0.0,
+    "gross30": 0.0
+   },
+   {
+    "computed_day": 32,
+    "operative_day": 33,
+    "pair": [
+     "stonemont",
+     "kelhart"
+    ],
+    "rate": 0.9944004691110809,
+    "delta": -0.0002905196234270768,
+    "flow_term": 0.0,
+    "rate_term": 0.0029051962342709903,
+    "net30": 0.0,
+    "gross30": 0.0
+   },
+   {
+    "computed_day": 33,
+    "operative_day": 34,
+    "pair": [
+     "stonemont",
+     "kelhart"
+    ],
+    "rate": 0.9941258640691608,
+    "delta": -0.00027460504192011737,
+    "flow_term": 0.0,
+    "rate_term": 0.00274605041920091,
+    "net30": 0.0,
+    "gross30": 0.0
+   },
+   {
+    "computed_day": 34,
+    "operative_day": 35,
+    "pair": [
+     "stonemont",
+     "kelhart"
+    ],
+    "rate": 0.9938817654459441,
+    "delta": -0.00024409862321672637,
+    "flow_term": 0.0,
+    "rate_term": 0.0024409862321671943,
+    "net30": 0.0,
+    "gross30": 0.0
+   },
+   {
+    "computed_day": 35,
+    "operative_day": 36,
+    "pair": [
+     "stonemont",
+     "kelhart"
+    ],
+    "rate": 0.9936696376093328,
+    "delta": -0.00021212783661128665,
+    "flow_term": 0.0,
+    "rate_term": 0.0021212783661131093,
+    "net30": 0.0,
+    "gross30": 0.0
+   },
+   {
+    "computed_day": 36,
+    "operative_day": 37,
+    "pair": [
+     "stonemont",
+     "kelhart"
+    ],
+    "rate": 0.9934811368417972,
+    "delta": -0.0001885007675356265,
+    "flow_term": 0.0,
+    "rate_term": 0.0018850076753558834,
+    "net30": 0.0,
+    "gross30": 0.0
+   },
+   {
+    "computed_day": 37,
+    "operative_day": 38,
+    "pair": [
+     "stonemont",
+     "kelhart"
+    ],
+    "rate": 0.9932933452605438,
+    "delta": -0.00018779158125337148,
+    "flow_term": 0.0,
+    "rate_term": 0.001877915812533902,
+    "net30": 0.0,
+    "gross30": 0.0
+   },
+   {
+    "computed_day": 38,
+    "operative_day": 39,
+    "pair": [
+     "stonemont",
+     "kelhart"
+    ],
+    "rate": 0.9931048752569601,
+    "delta": -0.00018847000358368504,
+    "flow_term": 0.0,
+    "rate_term": 0.0018847000358365798,
+    "net30": 0.0,
+    "gross30": 0.0
+   },
+   {
+    "computed_day": 39,
+    "operative_day": 40,
+    "pair": [
+     "stonemont",
+     "kelhart"
+    ],
+    "rate": 0.992930544610354,
+    "delta": -0.0001743306466061023,
+    "flow_term": 0.0,
+    "rate_term": 0.0017433064660607456,
+    "net30": 0.0,
+    "gross30": 0.0
+   },
+   {
+    "computed_day": 40,
+    "operative_day": 41,
+    "pair": [
+     "stonemont",
+     "kelhart"
+    ],
+    "rate": 0.9927550081733592,
+    "delta": -0.00017553643699486088,
+    "flow_term": 0.0,
+    "rate_term": 0.0017553643699486574,
+    "net30": 0.0,
+    "gross30": 0.0
+   },
+   {
+    "computed_day": 41,
+    "operative_day": 42,
+    "pair": [
+     "stonemont",
+     "kelhart"
+    ],
+    "rate": 0.9925937719302411,
+    "delta": -0.00016123624311803475,
+    "flow_term": 0.0,
+    "rate_term": 0.0016123624311802295,
+    "net30": 0.0,
+    "gross30": 0.0
+   },
+   {
+    "computed_day": 42,
+    "operative_day": 43,
+    "pair": [
+     "stonemont",
+     "kelhart"
+    ],
+    "rate": 0.9924435161165596,
+    "delta": -0.0001502558136815546,
+    "flow_term": 0.0,
+    "rate_term": 0.001502558136815206,
+    "net30": 0.0,
+    "gross30": 0.0
+   },
+   {
+    "computed_day": 43,
+    "operative_day": 44,
+    "pair": [
+     "stonemont",
+     "kelhart"
+    ],
+    "rate": 0.99229421993475,
+    "delta": -0.00014929618180958837,
+    "flow_term": 0.0,
+    "rate_term": 0.0014929618180956478,
+    "net30": 0.0,
+    "gross30": 0.0
+   },
+   {
+    "computed_day": 44,
+    "operative_day": 45,
+    "pair": [
+     "stonemont",
+     "kelhart"
+    ],
+    "rate": 0.9921318854296174,
+    "delta": -0.00016233450513258862,
+    "flow_term": 0.0,
+    "rate_term": 0.0016233450513258862,
+    "net30": 0.0,
+    "gross30": 0.0
+   },
+   {
+    "computed_day": 45,
+    "operative_day": 46,
+    "pair": [
+     "stonemont",
+     "kelhart"
+    ],
+    "rate": 0.9920507602872425,
+    "delta": -8.112514237490487e-05,
+    "flow_term": 0.0,
+    "rate_term": 0.0008112514237486185,
+    "net30": 0.0,
+    "gross30": 0.0
+   },
+   {
+    "computed_day": 46,
+    "operative_day": 47,
+    "pair": [
+     "stonemont",
+     "kelhart"
+    ],
+    "rate": 0.9920507602872425,
+    "delta": 0.0,
+    "flow_term": 0.0,
+    "rate_term": 0.0,
+    "net30": 0.0,
+    "gross30": 0.0
+   },
+   {
+    "computed_day": 47,
+    "operative_day": 48,
+    "pair": [
+     "stonemont",
+     "kelhart"
+    ],
+    "rate": 0.9919615405426501,
+    "delta": -8.9219744592417e-05,
+    "flow_term": 0.0,
+    "rate_term": 0.0008921974459239583,
+    "net30": 0.0,
+    "gross30": 0.0
+   },
+   {
+    "computed_day": 48,
+    "operative_day": 49,
+    "pair": [
+     "stonemont",
+     "kelhart"
+    ],
+    "rate": 0.9918683710148065,
+    "delta": -9.31695278435507e-05,
+    "flow_term": 0.0,
+    "rate_term": 0.0009316952784359442,
+    "net30": 0.0,
+    "gross30": 0.0
+   },
+   {
+    "computed_day": 49,
+    "operative_day": 50,
+    "pair": [
+     "stonemont",
+     "kelhart"
+    ],
+    "rate": 0.9917971196623551,
+    "delta": -7.125135245145131e-05,
+    "flow_term": 0.0,
+    "rate_term": 0.000712513524514069,
+    "net30": 0.0,
+    "gross30": 0.0
+   },
+   {
+    "computed_day": 50,
+    "operative_day": 51,
+    "pair": [
+     "stonemont",
+     "kelhart"
+    ],
+    "rate": 0.9917285639510048,
+    "delta": -6.855571135022664e-05,
+    "flow_term": 0.0,
+    "rate_term": 0.0006855571135025822,
+    "net30": 0.0,
+    "gross30": 0.0
+   },
+   {
+    "computed_day": 51,
+    "operative_day": 52,
+    "pair": [
+     "stonemont",
+     "kelhart"
+    ],
+    "rate": 0.9916323910826862,
+    "delta": -9.617286831864469e-05,
+    "flow_term": 0.0,
+    "rate_term": 0.000961728683186374,
+    "net30": 0.0,
+    "gross30": 0.0
+   },
+   {
+    "computed_day": 52,
+    "operative_day": 53,
+    "pair": [
+     "stonemont",
+     "kelhart"
+    ],
+    "rate": 0.991629230781955,
+    "delta": -3.160300731219756e-06,
+    "flow_term": 0.0,
+    "rate_term": 3.160300731251328e-05,
+    "net30": 0.0,
+    "gross30": 0.0
+   },
+   {
+    "computed_day": 53,
+    "operative_day": 54,
+    "pair": [
+     "stonemont",
+     "kelhart"
+    ],
+    "rate": 1.0115089249773432,
+    "delta": 0.019879694195388264,
+    "flow_term": -1.0,
+    "rate_term": 0.0012030580461170753,
+    "net30": -83.21586679699692,
+    "gross30": 83.21586679699692
+   },
+   {
+    "computed_day": 54,
+    "operative_day": 55,
+    "pair": [
+     "stonemont",
+     "kelhart"
+    ],
+    "rate": 1.0313746819064857,
+    "delta": 0.019865756929142497,
+    "flow_term": -1.0,
+    "rate_term": 0.0013424307085758494,
+    "net30": -124.80372463509421,
+    "gross30": 124.80372463509421
+   },
+   {
+    "computed_day": 55,
+    "operative_day": 56,
+    "pair": [
+     "stonemont",
+     "kelhart"
+    ],
+    "rate": 1.0512309715595676,
+    "delta": 0.019856289653081838,
+    "flow_term": -1.0,
+    "rate_term": 0.0014371034691820356,
+    "net30": -166.38282958128664,
+    "gross30": 166.38282958128664
+   },
+   {
+    "computed_day": 56,
+    "operative_day": 57,
+    "pair": [
+     "stonemont",
+     "kelhart"
+    ],
+    "rate": 1.0711220059011952,
+    "delta": 0.019891034341627645,
+    "flow_term": -1.0,
+    "rate_term": 0.0010896565837244278,
+    "net30": -166.38282958128664,
+    "gross30": 166.38282958128664
+   },
+   {
+    "computed_day": 57,
+    "operative_day": 58,
+    "pair": [
+     "stonemont",
+     "kelhart"
+    ],
+    "rate": 1.0908509783918707,
+    "delta": 0.01972897249067551,
+    "flow_term": -1.0,
+    "rate_term": 0.0027102750932444172,
+    "net30": -207.9527757952253,
+    "gross30": 207.9527757952253
+   },
+   {
+    "computed_day": 58,
+    "operative_day": 59,
+    "pair": [
+     "stonemont",
+     "kelhart"
+    ],
+    "rate": 1.1105627716690434,
+    "delta": 0.01971179327717265,
+    "flow_term": -1.0,
+    "rate_term": 0.0028820672282732288,
+    "net30": -249.52156469846705,
+    "gross30": 249.52156469846705
+   },
+   {
+    "computed_day": 59,
+    "operative_day": 60,
+    "pair": [
+     "stonemont",
+     "kelhart"
+    ],
+    "rate": 1.1303318111624738,
+    "delta": 0.01976903949343045,
+    "flow_term": -1.0,
+    "rate_term": 0.0023096050656962325,
+    "net30": -291.09111415654667,
+    "gross30": 291.09111415654667
+   },
+   {
+    "computed_day": 60,
+    "operative_day": 61,
+    "pair": [
+     "stonemont",
+     "kelhart"
+    ],
+    "rate": 1.1500909725986423,
+    "delta": 0.019759161436168515,
+    "flow_term": -1.0,
+    "rate_term": 0.0024083856383150873,
+    "net30": -332.66304614172236,
+    "gross30": 332.66304614172236
+   },
+   {
+    "computed_day": 61,
+    "operative_day": 62,
+    "pair": [
+     "stonemont",
+     "kelhart"
+    ],
+    "rate": 1.1698207633516557,
+    "delta": 0.0197297907530134,
+    "flow_term": -1.0,
+    "rate_term": 0.002702092469866184,
+    "net30": -374.23924152763925,
+    "gross30": 374.23924152763925
+   },
+   {
+    "computed_day": 62,
+    "operative_day": 63,
+    "pair": [
+     "stonemont",
+     "kelhart"
+    ],
+    "rate": 1.1895757511608864,
+    "delta": 0.019754987809230684,
+    "flow_term": -1.0,
+    "rate_term": 0.002450121907692372,
+    "net30": -415.8212871442603,
+    "gross30": 415.8212871442603
+   },
+   {
+    "computed_day": 63,
+    "operative_day": 64,
+    "pair": [
+     "stonemont",
+     "kelhart"
+    ],
+    "rate": 1.2094066447299154,
+    "delta": 0.019830893569029007,
+    "flow_term": -1.0,
+    "rate_term": 0.0016910643097099096,
+    "net30": -457.4105104800503,
+    "gross30": 457.4105104800503
+   },
+   {
+    "computed_day": 64,
+    "operative_day": 65,
+    "pair": [
+     "stonemont",
+     "kelhart"
+    ],
+    "rate": 1.2291707949967476,
+    "delta": 0.019764150266832203,
+    "flow_term": -1.0,
+    "rate_term": 0.0023584973316777905,
+    "net30": -499.0080126490508,
+    "gross30": 499.0080126490508
+   },
+   {
+    "computed_day": 65,
+    "operative_day": 66,
+    "pair": [
+     "stonemont",
+     "kelhart"
+    ],
+    "rate": 1.248916078620157,
+    "delta": 0.019745283623409327,
+    "flow_term": -1.0,
+    "rate_term": 0.0025471637659074606,
+    "net30": -540.6146997096013,
+    "gross30": 540.6146997096013
+   },
+   {
+    "computed_day": 66,
+    "operative_day": 67,
+    "pair": [
+     "stonemont",
+     "kelhart"
+    ],
+    "rate": 1.2687630677618518,
+    "delta": 0.019846989141694804,
+    "flow_term": -1.0,
+    "rate_term": 0.0015301085830510402,
+    "net30": -582.2314124171241,
+    "gross30": 582.2314124171241
+   },
+   {
+    "computed_day": 67,
+    "operative_day": 68,
+    "pair": [
+     "stonemont",
+     "kelhart"
+    ],
+    "rate": 1.2885968439293738,
+    "delta": 0.01983377616752202,
+    "flow_term": -1.0,
+    "rate_term": 0.0016622383247806294,
+    "net30": -623.8588094892709,
+    "gross30": 623.8588094892709
+   },
+   {
+    "computed_day": 68,
+    "operative_day": 69,
+    "pair": [
+     "stonemont",
+     "kelhart"
+    ],
+    "rate": 1.3083829833543947,
+    "delta": 0.019786139425020943,
+    "flow_term": -1.0,
+    "rate_term": 0.0021386057497905855,
+    "net30": -665.4973967078104,
+    "gross30": 665.4973967078104
+   },
+   {
+    "computed_day": 69,
+    "operative_day": 70,
+    "pair": [
+     "stonemont",
+     "kelhart"
+    ],
+    "rate": 1.3281610381030473,
+    "delta": 0.019778054748652574,
+    "flow_term": -1.0,
+    "rate_term": 0.002219452513474246,
+    "net30": -707.1475545654229,
+    "gross30": 707.1475545654229
+   },
+   {
+    "computed_day": 70,
+    "operative_day": 71,
+    "pair": [
+     "stonemont",
+     "kelhart"
+    ],
+    "rate": 1.3479837460078485,
+    "delta": 0.01982270790480123,
+    "flow_term": -1.0,
+    "rate_term": 0.0017729209519882008,
+    "net30": -748.8095445301548,
+    "gross30": 748.8095445301548
+   },
+   {
+    "computed_day": 71,
+    "operative_day": 72,
+    "pair": [
+     "stonemont",
+     "kelhart"
+    ],
+    "rate": 1.367777285324093,
+    "delta": 0.0197935393162445,
+    "flow_term": -1.0,
+    "rate_term": 0.002064606837554453,
+    "net30": -790.48403499665,
+    "gross30": 790.48403499665
+   },
+   {
+    "computed_day": 72,
+    "operative_day": 73,
+    "pair": [
+     "stonemont",
+     "kelhart"
+    ],
+    "rate": 1.387564237285577,
+    "delta": 0.019786951961483945,
+    "flow_term": -1.0,
+    "rate_term": 0.0021304803851606297,
+    "net30": -790.48403499665,
+    "gross30": 790.48403499665
+   },
+   {
+    "computed_day": 73,
+    "operative_day": 74,
+    "pair": [
+     "stonemont",
+     "kelhart"
+    ],
+    "rate": 1.4074268267114758,
+    "delta": 0.019862589425898802,
+    "flow_term": -1.0,
+    "rate_term": 0.0013741057410124602,
+    "net30": -790.48403499665,
+    "gross30": 790.48403499665
+   },
+   {
+    "computed_day": 74,
+    "operative_day": 75,
+    "pair": [
+     "stonemont",
+     "kelhart"
+    ],
+    "rate": 1.4273180710762352,
+    "delta": 0.01989124436475942,
+    "flow_term": -1.0,
+    "rate_term": 0.0010875563524061008,
+    "net30": -790.48403499665,
+    "gross30": 790.48403499665
+   },
+   {
+    "computed_day": 75,
+    "operative_day": 76,
+    "pair": [
+     "stonemont",
+     "kelhart"
+    ],
+    "rate": 1.4471487808566095,
+    "delta": 0.019830709780374267,
+    "flow_term": -1.0,
+    "rate_term": 0.0016929021962579296,
+    "net30": -790.48403499665,
+    "gross30": 790.48403499665
+   }
+  ],
+  "tariff_moves": [
+   {
+    "day": 1,
+    "country": "stonemont",
+    "good": "food",
+    "old": 0.0,
+    "new": 0.05,
+    "direction": "up",
+    "support": 0.04000000000000001,
+    "gains": 0.22,
+    "losses": 0.18,
+    "factor": 1.0,
+    "margin_delta": 0.0,
+    "treasury_need": 0.0,
+    "tension": 0.0,
+    "detail": [
+     [
+      "Harmont",
+      0.0,
+      0.0
+     ],
+     [
+      "Garhart",
+      1.0,
+      0.22
+     ],
+     [
+      "Brenwick",
+      -1.0,
+      -0.18
+     ],
+     [
+      "Brenley",
+      0.0,
+      0.0
+     ],
+     [
+      "Thornley",
+      0.0,
+      0.0
+     ]
+    ]
+   },
+   {
+    "day": 1,
+    "country": "stonemont",
+    "good": "fuel",
+    "old": 0.0,
+    "new": 0.05,
+    "direction": "up",
+    "support": 0.10000000000000003,
+    "gains": 0.28,
+    "losses": 0.18,
+    "factor": 1.0,
+    "margin_delta": 0.0,
+    "treasury_need": 0.0,
+    "tension": 0.0,
+    "detail": [
+     [
+      "Harmont",
+      1.0,
+      0.28
+     ],
+     [
+      "Garhart",
+      0.0,
+      0.0
+     ],
+     [
+      "Brenwick",
+      -1.0,
+      -0.18
+     ],
+     [
+      "Brenley",
+      0.0,
+      0.0
+     ],
+     [
+      "Thornley",
+      0.0,
+      0.0
+     ]
+    ]
+   },
+   {
+    "day": 1,
+    "country": "stonemont",
+    "good": "metal",
+    "old": 0.0,
+    "new": 0.05,
+    "direction": "up",
+    "support": 0.10000000000000003,
+    "gains": 0.28,
+    "losses": 0.18,
+    "factor": 1.0,
+    "margin_delta": 0.0,
+    "treasury_need": 0.0,
+    "tension": 0.0,
+    "detail": [
+     [
+      "Harmont",
+      1.0,
+      0.28
+     ],
+     [
+      "Garhart",
+      0.0,
+      0.0
+     ],
+     [
+      "Brenwick",
+      -1.0,
+      -0.18
+     ],
+     [
+      "Brenley",
+      0.0,
+      0.0
+     ],
+     [
+      "Thornley",
+      0.0,
+      0.0
+     ]
+    ]
+   },
+   {
+    "day": 1,
+    "country": "stonemont",
+    "good": "lumber",
+    "old": 0.0,
+    "new": 0.05,
+    "direction": "up",
+    "support": 0.10000000000000003,
+    "gains": 0.28,
+    "losses": 0.18,
+    "factor": 1.0,
+    "margin_delta": 0.0,
+    "treasury_need": 0.0,
+    "tension": 0.0,
+    "detail": [
+     [
+      "Harmont",
+      1.0,
+      0.28
+     ],
+     [
+      "Garhart",
+      0.0,
+      0.0
+     ],
+     [
+      "Brenwick",
+      -1.0,
+      -0.18
+     ],
+     [
+      "Brenley",
+      0.0,
+      0.0
+     ],
+     [
+      "Thornley",
+      0.0,
+      0.0
+     ]
+    ]
+   },
+   {
+    "day": 1,
+    "country": "stonemont",
+    "good": "tools",
+    "old": 0.0,
+    "new": 0.05,
+    "direction": "up",
+    "support": 0.10000000000000003,
+    "gains": 0.28,
+    "losses": 0.18,
+    "factor": 1.0,
+    "margin_delta": 0.0,
+    "treasury_need": 0.0,
+    "tension": 0.0,
+    "detail": [
+     [
+      "Harmont",
+      1.0,
+      0.28
+     ],
+     [
+      "Garhart",
+      0.0,
+      0.0
+     ],
+     [
+      "Brenwick",
+      -1.0,
+      -0.18
+     ],
+     [
+      "Brenley",
+      0.0,
+      0.0
+     ],
+     [
+      "Thornley",
+      0.0,
+      0.0
+     ]
+    ]
+   },
+   {
+    "day": 1,
+    "country": "stonemont",
+    "good": "housing_material",
+    "old": 0.0,
+    "new": 0.05,
+    "direction": "up",
+    "support": 0.10000000000000003,
+    "gains": 0.28,
+    "losses": 0.18,
+    "factor": 1.0,
+    "margin_delta": 0.0,
+    "treasury_need": 0.0,
+    "tension": 0.0,
+    "detail": [
+     [
+      "Harmont",
+      1.0,
+      0.28
+     ],
+     [
+      "Garhart",
+      0.0,
+      0.0
+     ],
+     [
+      "Brenwick",
+      -1.0,
+      -0.18
+     ],
+     [
+      "Brenley",
+      0.0,
+      0.0
+     ],
+     [
+      "Thornley",
+      0.0,
+      0.0
+     ]
+    ]
+   },
+   {
+    "day": 2,
+    "country": "stonemont",
+    "good": "medicine",
+    "old": 0.0,
+    "new": 0.05,
+    "direction": "up",
+    "support": 0.030000000000000082,
+    "gains": 0.21000000000000008,
+    "losses": 0.18,
+    "factor": 1.0,
+    "margin_delta": 0.0,
+    "treasury_need": 0.0,
+    "tension": 1.0,
+    "detail": [
+     [
+      "Harmont",
+      0.0,
+      0.0
+     ],
+     [
+      "Garhart",
+      0.0,
+      0.0
+     ],
+     [
+      "Brenwick",
+      -1.0,
+      -0.18
+     ],
+     [
+      "Brenley",
+      0.0,
+      0.0
+     ],
+     [
+      "Thornley",
+      1.0,
+      0.21000000000000008
+     ]
+    ]
+   }
+  ],
+  "tariffs": {
+   "stonemont|food": 0.05,
+   "stonemont|fuel": 0.05,
+   "stonemont|metal": 0.05,
+   "stonemont|lumber": 0.05,
+   "stonemont|tools": 0.05,
+   "stonemont|housing_material": 0.05,
+   "stonemont|medicine": 0.05
+  },
+  "permits_granted": 1,
+  "permits_pending": 0,
+  "permits_denied": 0,
+  "permit_refusals": [],
+  "seizures": [],
+  "scan_outcomes": {
+   "surplus_low": 7760,
+   "shortage_low": 264,
+   "spread_fail_importer": 49,
+   "demand_no_crossing": 7,
+   "staged:border_00001": 1,
+   "staged:border_00002": 1,
+   "staged:border_00003": 1,
+   "staged:border_00004": 1,
+   "staged:border_00005": 1,
+   "staged:border_00006": 1,
+   "staged:border_00007": 1,
+   "staged:border_00008": 1,
+   "staged:border_00009": 1,
+   "staged:border_00010": 1,
+   "staged:border_00011": 1,
+   "staged:border_00012": 1,
+   "staged:border_00013": 1,
+   "staged:border_00014": 1,
+   "staged:border_00015": 1,
+   "staged:border_00016": 1,
+   "staged:border_00017": 1,
+   "staged:border_00018": 1,
+   "staged:border_00019": 1,
+   "staged:border_00020": 1
+  },
+  "formation_demand": {
+   "Fenley|stonemont|Thornson|kelhart": {
+    "39": 10.4,
+    "40": 10.4,
+    "41": 10.4,
+    "42": 10.4,
+    "43": 10.4,
+    "44": 10.4,
+    "45": 10.4,
+    "46": 10.4,
+    "47": 10.4,
+    "48": 10.4,
+    "49": 10.4,
+    "50": 10.4,
+    "51": 10.4,
+    "52": 10.4,
+    "53": 10.4,
+    "54": 10.4,
+    "55": 10.4,
+    "56": 10.4,
+    "57": 10.4,
+    "58": 10.4,
+    "59": 10.4,
+    "60": 10.4,
+    "61": 10.4,
+    "62": 10.4,
+    "63": 10.4,
+    "64": 10.4,
+    "65": 10.4
+   }
+  },
+  "transfer_tax_skipped": [],
+  "cb_distributors": [],
+  "cb_seed": {
+   "out": 0.0,
+   "in": 0.0
+  }
+ }
+}
