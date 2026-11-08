@@ -13,7 +13,7 @@ from world_sim.core.events import SimulationEvent, StateMutation
 from world_sim.agents.contracts import RequestContract, ResponseContract
 
 def run():
-    vault_path = EVIDENCE_ROOT / "vaults" / "Vespera_Vault"
+    vault_path = EVIDENCE_ROOT / "vaults" / "WorldSim_Vault"
     os.makedirs(vault_path, exist_ok=True)
 
     world = WorldSimWorld(vault_path=vault_path)

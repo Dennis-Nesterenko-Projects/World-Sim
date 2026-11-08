@@ -12,8 +12,8 @@ import sys
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
-from vespera import construction as con_mod
-from vespera.food_chain import FoodChainWorld
+from world_sim import construction as con_mod
+from world_sim.food_chain import FoodChainWorld
 
 
 def one_run(fraction: float, cover: float, days: int) -> dict:

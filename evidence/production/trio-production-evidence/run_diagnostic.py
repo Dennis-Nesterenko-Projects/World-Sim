@@ -1,7 +1,7 @@
 """Step-1 diagnostic run (no behaviour change): FoodChainWorld, 75 days.
 
 Usage: python trio-production-evidence/run_diagnostic.py --days 75 --out DIR
-Run from the worktree root so `vespera` resolves to that worktree.
+Run from the worktree root so `world_sim` resolves to that worktree.
 Writes: daily_signals.csv, snapshots.jsonl, summary.md, totals.json.
 """
 import argparse
@@ -12,8 +12,8 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
-from vespera import production_diagnostics as pub
-from vespera.food_chain import FoodChainWorld
+from world_sim import production_diagnostics as pub
+from world_sim.food_chain import FoodChainWorld
 
 
 def main() -> None:

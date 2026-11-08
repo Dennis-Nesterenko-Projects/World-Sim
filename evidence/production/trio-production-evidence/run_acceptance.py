@@ -16,8 +16,8 @@ import sys
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
-from vespera import production_diagnostics as pub
-from vespera.food_chain import FoodChainWorld
+from world_sim import production_diagnostics as pub
+from world_sim.food_chain import FoodChainWorld
 
 
 def main() -> None:

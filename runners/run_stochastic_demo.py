@@ -13,7 +13,7 @@ from pathlib import Path
 from world_sim.core.events import SimulationEvent, StateMutation
 from world_sim.world_factory import WorldFactory
 
-VAULT = VAULTS_ROOT / "Vespera_Vault"
+VAULT = VAULTS_ROOT / "WorldSim_Vault"
 WORLD_SEED = 20261024
 
 
