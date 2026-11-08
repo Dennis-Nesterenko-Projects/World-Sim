@@ -1,6 +1,6 @@
 # Case — case_0061
 
-- Town: Southport County New Town 1; kind: white_collar; source: patrol
-- Filed day: 22; stage: closed; outcome: released
+- Town: Wenland; kind: petty_crime; source: patrol
+- Filed day: 20; stage: closed; outcome: released
 - Backbone dispute: -
-- Sentence: 12 days; release day: 40; dismissed by bribe: False
+- Sentence: 12 days; release day: 38; dismissed by bribe: False

@@ -1,85 +1,85 @@
-# Central Bank of Valdris (one national bank)
+# Central Bank of the first entry (one national bank)
 
-- Policy rate at end: 8.58%
-- Government borrowing rate at end (reported, not applied): 10.58%
-- Reserves: $19,569.89; loans outstanding: $430.57; interest accrued: $0.46; writeoffs: $0.00
+- Policy rate at end: 3.00%
+- Government borrowing rate at end (reported, not applied): 5.00%
+- Reserves: $20,000.00; loans outstanding: $0.00; interest accrued: $0.00; writeoffs: $0.00
 - Policy rule: 0.03 + 0.04 * credit_ratio + 0.02 * max(0, rent_inflation) - 0.01 * distressed_banks + 0.01 * gov_deficit_proxy, clamped [0.01, 0.12].
 - Lending linkage: new loan rate = base supply/demand rate + (policy - 0.03), clamped [0.03, 0.30], one-day lag.
 
 ## Policy history
 
 - Day 1: policy 3.00%, gov borrowing 5.00%, credit ratio 0.000, rent inflation +0.000
-- Day 2: policy 3.34%, gov borrowing 5.34%, credit ratio 0.000, rent inflation -0.002
-- Day 3: policy 3.34%, gov borrowing 5.34%, credit ratio 0.000, rent inflation -0.005
-- Day 4: policy 3.64%, gov borrowing 5.64%, credit ratio 0.000, rent inflation -0.007
+- Day 2: policy 3.35%, gov borrowing 5.35%, credit ratio 0.000, rent inflation -0.002
+- Day 3: policy 3.35%, gov borrowing 5.35%, credit ratio 0.000, rent inflation -0.005
+- Day 4: policy 3.65%, gov borrowing 5.65%, credit ratio 0.000, rent inflation -0.007
 - Day 5: policy 3.34%, gov borrowing 5.34%, credit ratio 0.000, rent inflation -0.010
-- Day 6: policy 3.30%, gov borrowing 5.30%, credit ratio 0.000, rent inflation -0.012
+- Day 6: policy 3.31%, gov borrowing 5.31%, credit ratio 0.000, rent inflation -0.012
 - Day 7: policy 3.27%, gov borrowing 5.27%, credit ratio 0.000, rent inflation -0.015
 - Day 8: policy 3.27%, gov borrowing 5.27%, credit ratio 0.000, rent inflation -0.017
-- Day 9: policy 3.17%, gov borrowing 5.17%, credit ratio 0.000, rent inflation -0.020
+- Day 9: policy 3.18%, gov borrowing 5.18%, credit ratio 0.000, rent inflation -0.020
 - Day 10: policy 3.16%, gov borrowing 5.16%, credit ratio 0.000, rent inflation -0.023
-- Day 11: policy 3.11%, gov borrowing 5.11%, credit ratio 0.000, rent inflation -0.026
-- Day 12: policy 3.13%, gov borrowing 5.13%, credit ratio 0.000, rent inflation -0.029
+- Day 11: policy 3.12%, gov borrowing 5.12%, credit ratio 0.000, rent inflation -0.026
+- Day 12: policy 3.14%, gov borrowing 5.14%, credit ratio 0.000, rent inflation -0.029
 - Day 13: policy 3.20%, gov borrowing 5.20%, credit ratio 0.000, rent inflation -0.033
-- Day 14: policy 3.27%, gov borrowing 5.27%, credit ratio 0.000, rent inflation -0.036
-- Day 15: policy 3.30%, gov borrowing 5.30%, credit ratio 0.000, rent inflation -0.040
+- Day 14: policy 3.28%, gov borrowing 5.28%, credit ratio 0.000, rent inflation -0.036
+- Day 15: policy 3.31%, gov borrowing 5.31%, credit ratio 0.000, rent inflation -0.040
 - Day 16: policy 3.31%, gov borrowing 5.31%, credit ratio 0.000, rent inflation -0.043
 - Day 17: policy 3.31%, gov borrowing 5.31%, credit ratio 0.000, rent inflation -0.046
 - Day 18: policy 3.58%, gov borrowing 5.58%, credit ratio 0.000, rent inflation -0.050
-- Day 19: policy 3.28%, gov borrowing 5.28%, credit ratio 0.000, rent inflation -0.054
+- Day 19: policy 3.29%, gov borrowing 5.29%, credit ratio 0.000, rent inflation -0.054
 - Day 20: policy 3.28%, gov borrowing 5.28%, credit ratio 0.000, rent inflation -0.058
-- Day 21: policy 3.03%, gov borrowing 5.03%, credit ratio 0.000, rent inflation -0.063
-- Day 22: policy 3.03%, gov borrowing 5.03%, credit ratio 0.000, rent inflation -0.067
+- Day 21: policy 3.04%, gov borrowing 5.04%, credit ratio 0.000, rent inflation -0.063
+- Day 22: policy 3.04%, gov borrowing 5.04%, credit ratio 0.000, rent inflation -0.067
 - Day 23: policy 3.00%, gov borrowing 5.00%, credit ratio 0.000, rent inflation -0.071
 - Day 24: policy 3.00%, gov borrowing 5.00%, credit ratio 0.000, rent inflation -0.075
-- Day 25: policy 3.00%, gov borrowing 5.00%, credit ratio 0.000, rent inflation -0.080
+- Day 25: policy 3.00%, gov borrowing 5.00%, credit ratio 0.000, rent inflation -0.079
 - Day 26: policy 3.00%, gov borrowing 5.00%, credit ratio 0.000, rent inflation -0.084
 - Day 27: policy 3.00%, gov borrowing 5.00%, credit ratio 0.000, rent inflation -0.088
-- Day 28: policy 3.00%, gov borrowing 5.00%, credit ratio 0.000, rent inflation -0.093
-- Day 29: policy 3.00%, gov borrowing 5.00%, credit ratio 0.000, rent inflation -0.097
-- Day 30: policy 3.00%, gov borrowing 5.00%, credit ratio 0.000, rent inflation -0.101
-- Day 31: policy 3.00%, gov borrowing 5.00%, credit ratio 0.000, rent inflation -0.106
-- Day 32: policy 3.00%, gov borrowing 5.00%, credit ratio 0.000, rent inflation -0.110
-- Day 33: policy 3.00%, gov borrowing 5.00%, credit ratio 0.000, rent inflation -0.115
-- Day 34: policy 3.00%, gov borrowing 5.00%, credit ratio 0.000, rent inflation -0.119
-- Day 35: policy 3.00%, gov borrowing 5.00%, credit ratio 0.000, rent inflation -0.123
-- Day 36: policy 3.00%, gov borrowing 5.00%, credit ratio 0.000, rent inflation -0.128
-- Day 37: policy 3.00%, gov borrowing 5.00%, credit ratio 0.000, rent inflation -0.133
-- Day 38: policy 3.00%, gov borrowing 5.00%, credit ratio 0.000, rent inflation -0.138
-- Day 39: policy 3.00%, gov borrowing 5.00%, credit ratio 0.000, rent inflation -0.143
-- Day 40: policy 3.00%, gov borrowing 5.00%, credit ratio 0.000, rent inflation -0.148
-- Day 41: policy 3.00%, gov borrowing 5.00%, credit ratio 0.000, rent inflation -0.153
-- Day 42: policy 3.00%, gov borrowing 5.00%, credit ratio 0.000, rent inflation -0.158
-- Day 43: policy 3.00%, gov borrowing 5.00%, credit ratio 0.000, rent inflation -0.163
-- Day 44: policy 3.00%, gov borrowing 5.00%, credit ratio 0.000, rent inflation -0.168
-- Day 45: policy 3.00%, gov borrowing 5.00%, credit ratio 0.000, rent inflation -0.174
-- Day 46: policy 3.00%, gov borrowing 5.00%, credit ratio 0.000, rent inflation -0.179
-- Day 47: policy 3.00%, gov borrowing 5.00%, credit ratio 0.000, rent inflation -0.184
-- Day 48: policy 3.00%, gov borrowing 5.00%, credit ratio 0.000, rent inflation -0.189
-- Day 49: policy 3.00%, gov borrowing 5.00%, credit ratio 0.000, rent inflation -0.194
-- Day 50: policy 3.00%, gov borrowing 5.00%, credit ratio 0.000, rent inflation -0.200
-- Day 51: policy 3.00%, gov borrowing 5.00%, credit ratio 0.000, rent inflation -0.205
-- Day 52: policy 3.00%, gov borrowing 5.00%, credit ratio 0.000, rent inflation -0.210
-- Day 53: policy 3.00%, gov borrowing 5.00%, credit ratio 0.000, rent inflation -0.215
-- Day 54: policy 3.00%, gov borrowing 5.00%, credit ratio 0.000, rent inflation -0.221
-- Day 55: policy 3.00%, gov borrowing 5.00%, credit ratio 0.000, rent inflation -0.226
-- Day 56: policy 3.00%, gov borrowing 5.00%, credit ratio 0.000, rent inflation -0.231
-- Day 57: policy 3.00%, gov borrowing 5.00%, credit ratio 0.000, rent inflation -0.236
-- Day 58: policy 3.00%, gov borrowing 5.00%, credit ratio 0.000, rent inflation -0.242
-- Day 59: policy 3.00%, gov borrowing 5.00%, credit ratio 0.000, rent inflation -0.247
-- Day 60: policy 3.00%, gov borrowing 5.00%, credit ratio 0.000, rent inflation -0.252
-- Day 61: policy 12.00%, gov borrowing 14.00%, credit ratio 5.748, rent inflation -0.257
-- Day 62: policy 12.00%, gov borrowing 14.00%, credit ratio 4.474, rent inflation -0.262
-- Day 63: policy 12.00%, gov borrowing 14.00%, credit ratio 3.693, rent inflation -0.268
-- Day 64: policy 12.00%, gov borrowing 14.00%, credit ratio 2.731, rent inflation -0.273
-- Day 65: policy 10.43%, gov borrowing 12.43%, credit ratio 1.857, rent inflation -0.278
-- Day 66: policy 8.98%, gov borrowing 10.98%, credit ratio 1.494, rent inflation -0.283
-- Day 67: policy 7.88%, gov borrowing 9.88%, credit ratio 1.220, rent inflation -0.288
-- Day 68: policy 10.29%, gov borrowing 12.29%, credit ratio 1.823, rent inflation -0.293
-- Day 69: policy 9.14%, gov borrowing 11.14%, credit ratio 1.535, rent inflation -0.298
-- Day 70: policy 8.26%, gov borrowing 10.26%, credit ratio 1.316, rent inflation -0.304
-- Day 71: policy 7.10%, gov borrowing 9.10%, credit ratio 1.024, rent inflation -0.309
-- Day 72: policy 7.27%, gov borrowing 9.27%, credit ratio 1.068, rent inflation -0.314
-- Day 73: policy 6.72%, gov borrowing 8.72%, credit ratio 0.930, rent inflation -0.319
-- Day 74: policy 7.38%, gov borrowing 9.38%, credit ratio 1.095, rent inflation -0.324
-- Day 75: policy 8.58%, gov borrowing 10.58%, credit ratio 1.394, rent inflation -0.329
+- Day 28: policy 3.00%, gov borrowing 5.00%, credit ratio 0.000, rent inflation -0.092
+- Day 29: policy 3.00%, gov borrowing 5.00%, credit ratio 0.000, rent inflation -0.096
+- Day 30: policy 3.00%, gov borrowing 5.00%, credit ratio 0.000, rent inflation -0.100
+- Day 31: policy 3.00%, gov borrowing 5.00%, credit ratio 0.000, rent inflation -0.105
+- Day 32: policy 3.00%, gov borrowing 5.00%, credit ratio 0.000, rent inflation -0.109
+- Day 33: policy 3.00%, gov borrowing 5.00%, credit ratio 0.000, rent inflation -0.113
+- Day 34: policy 3.00%, gov borrowing 5.00%, credit ratio 0.000, rent inflation -0.117
+- Day 35: policy 3.00%, gov borrowing 5.00%, credit ratio 0.000, rent inflation -0.121
+- Day 36: policy 3.00%, gov borrowing 5.00%, credit ratio 0.000, rent inflation -0.126
+- Day 37: policy 3.00%, gov borrowing 5.00%, credit ratio 0.000, rent inflation -0.130
+- Day 38: policy 3.00%, gov borrowing 5.00%, credit ratio 0.000, rent inflation -0.135
+- Day 39: policy 3.00%, gov borrowing 5.00%, credit ratio 0.000, rent inflation -0.140
+- Day 40: policy 3.00%, gov borrowing 5.00%, credit ratio 0.000, rent inflation -0.145
+- Day 41: policy 3.00%, gov borrowing 5.00%, credit ratio 0.000, rent inflation -0.149
+- Day 42: policy 3.00%, gov borrowing 5.00%, credit ratio 0.000, rent inflation -0.154
+- Day 43: policy 3.00%, gov borrowing 5.00%, credit ratio 0.000, rent inflation -0.159
+- Day 44: policy 3.00%, gov borrowing 5.00%, credit ratio 0.000, rent inflation -0.164
+- Day 45: policy 3.00%, gov borrowing 5.00%, credit ratio 0.000, rent inflation -0.168
+- Day 46: policy 3.00%, gov borrowing 5.00%, credit ratio 0.000, rent inflation -0.173
+- Day 47: policy 3.00%, gov borrowing 5.00%, credit ratio 0.000, rent inflation -0.178
+- Day 48: policy 3.00%, gov borrowing 5.00%, credit ratio 0.000, rent inflation -0.183
+- Day 49: policy 3.00%, gov borrowing 5.00%, credit ratio 0.000, rent inflation -0.187
+- Day 50: policy 3.00%, gov borrowing 5.00%, credit ratio 0.000, rent inflation -0.192
+- Day 51: policy 3.00%, gov borrowing 5.00%, credit ratio 0.000, rent inflation -0.197
+- Day 52: policy 3.00%, gov borrowing 5.00%, credit ratio 0.000, rent inflation -0.202
+- Day 53: policy 3.00%, gov borrowing 5.00%, credit ratio 0.000, rent inflation -0.206
+- Day 54: policy 3.00%, gov borrowing 5.00%, credit ratio 0.000, rent inflation -0.211
+- Day 55: policy 3.00%, gov borrowing 5.00%, credit ratio 0.000, rent inflation -0.216
+- Day 56: policy 3.00%, gov borrowing 5.00%, credit ratio 0.000, rent inflation -0.221
+- Day 57: policy 3.00%, gov borrowing 5.00%, credit ratio 0.000, rent inflation -0.225
+- Day 58: policy 3.00%, gov borrowing 5.00%, credit ratio 0.000, rent inflation -0.230
+- Day 59: policy 3.00%, gov borrowing 5.00%, credit ratio 0.000, rent inflation -0.235
+- Day 60: policy 3.00%, gov borrowing 5.00%, credit ratio 0.000, rent inflation -0.239
+- Day 61: policy 3.00%, gov borrowing 5.00%, credit ratio 0.000, rent inflation -0.244
+- Day 62: policy 3.00%, gov borrowing 5.00%, credit ratio 0.000, rent inflation -0.248
+- Day 63: policy 3.00%, gov borrowing 5.00%, credit ratio 0.000, rent inflation -0.253
+- Day 64: policy 3.00%, gov borrowing 5.00%, credit ratio 0.000, rent inflation -0.258
+- Day 65: policy 3.00%, gov borrowing 5.00%, credit ratio 0.000, rent inflation -0.262
+- Day 66: policy 3.00%, gov borrowing 5.00%, credit ratio 0.000, rent inflation -0.267
+- Day 67: policy 3.00%, gov borrowing 5.00%, credit ratio 0.000, rent inflation -0.271
+- Day 68: policy 3.00%, gov borrowing 5.00%, credit ratio 0.000, rent inflation -0.276
+- Day 69: policy 3.00%, gov borrowing 5.00%, credit ratio 0.000, rent inflation -0.281
+- Day 70: policy 3.00%, gov borrowing 5.00%, credit ratio 0.000, rent inflation -0.285
+- Day 71: policy 3.00%, gov borrowing 5.00%, credit ratio 0.000, rent inflation -0.290
+- Day 72: policy 3.00%, gov borrowing 5.00%, credit ratio 0.000, rent inflation -0.294
+- Day 73: policy 3.00%, gov borrowing 5.00%, credit ratio 0.000, rent inflation -0.299
+- Day 74: policy 3.00%, gov borrowing 5.00%, credit ratio 0.000, rent inflation -0.303
+- Day 75: policy 3.00%, gov borrowing 5.00%, credit ratio 0.000, rent inflation -0.308

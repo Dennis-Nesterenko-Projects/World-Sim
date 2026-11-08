@@ -1,6 +1,6 @@
 # Case — case_0176
 
-- Town: Southport County New Town 1; kind: petty_crime; source: patrol
-- Filed day: 67; stage: prison; outcome: convicted
-- Backbone dispute: -
-- Sentence: 5 days; release day: 78; dismissed by bribe: False
+- Town: Fenley; kind: white_collar; source: backbone_dispute
+- Filed day: 63; stage: closed; outcome: released
+- Backbone dispute: dispute_0125
+- Sentence: 5 days; release day: 74; dismissed by bribe: False

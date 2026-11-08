@@ -42,12 +42,16 @@ def test_no_duplicated_towns_regions_countries_factions_characters():
 
 def test_workforce_not_double_counted():
     w = _world()
-    w.run(3)
+    # 75 days (RV1-RV4 fix): the 3-day run missed the migration
+    # case, where live towns fall as people leave for settlements
+    # and the frozen ledgers no longer match the live towns.
+    w.run(75)
     rec = w.reconcile()
     # Employed (ledger, which already includes the 343 lantern
     # workers injected at init) + construction + students +
-    # non-labour + free labour reconciles to population +
-    # graduates pool + displaced ledger, within 2%.
+    # non-labour + free labour + natural change reconciles to
+    # population + settlements + graduates pool + displaced
+    # ledger, within 2%.
     assert rec["relative_difference"] <= 0.02, rec
     # Lantern workers are inside the ledger total, not on top of it:
     # total employed at day 0 would be exactly the lantern total.

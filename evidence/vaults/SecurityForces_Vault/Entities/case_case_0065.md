@@ -1,6 +1,6 @@
 # Case — case_0065
 
-- Town: Ironbridge; kind: petty_crime; source: backbone_dispute
-- Filed day: 26; stage: closed; outcome: released
-- Backbone dispute: dispute_0023
-- Sentence: 15 days; release day: 47; dismissed by bribe: False
+- Town: Corshire; kind: petty_crime; source: backbone_dispute
+- Filed day: 22; stage: closed; outcome: closed_insufficient_evidence
+- Backbone dispute: dispute_0018
+- Sentence: 0 days; release day: None; dismissed by bribe: False

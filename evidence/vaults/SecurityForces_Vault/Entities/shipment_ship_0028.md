@@ -1,4 +1,4 @@
 # Shipment — ship_0028
 
-- equipment: 10.0 units, dispatched day 20, status: delivered
+- food: 20.0 units, dispatched day 10, status: delivered
 - Via operating transport company in origin town: False

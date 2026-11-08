@@ -1,6 +1,6 @@
 # Case — case_0134
 
-- Town: Southport County New Town 1; kind: petty_crime; source: patrol
-- Filed day: 53; stage: acquitted; outcome: acquitted
-- Backbone dispute: -
+- Town: Wenland; kind: petty_crime; source: backbone_dispute
+- Filed day: 52; stage: acquitted; outcome: acquitted
+- Backbone dispute: dispute_0090
 - Sentence: 0 days; release day: None; dismissed by bribe: False

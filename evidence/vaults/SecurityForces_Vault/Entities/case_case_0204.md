@@ -1,6 +1,6 @@
 # Case — case_0204
 
-- Town: Ironbridge; kind: petty_crime; source: patrol
-- Filed day: 74; stage: investigation; outcome: -
-- Backbone dispute: -
+- Town: Fenley; kind: white_collar; source: backbone_dispute
+- Filed day: 70; stage: court; outcome: -
+- Backbone dispute: dispute_0152
 - Sentence: 0 days; release day: None; dismissed by bribe: False

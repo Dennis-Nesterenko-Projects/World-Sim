@@ -1,4 +1,4 @@
 # Deployment — deploy_0088
 
-- Kind: relief; town: Harrowfield; start day: 73
-- Staff: 15; cost: $60.00; tasks completed: 6; status: completed
+- Kind: crackdown; town: Fenley; start day: 33
+- Staff: 30; cost: $180.00; tasks completed: 18; status: completed

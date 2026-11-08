@@ -1,4 +1,4 @@
 # Deployment — deploy_0034
 
-- Kind: relief; town: Lakeside; start day: 12
-- Staff: 12; cost: $48.00; tasks completed: 5; status: completed
+- Kind: crackdown; town: Fenley; start day: 12
+- Staff: 12; cost: $72.00; tasks completed: 7; status: completed

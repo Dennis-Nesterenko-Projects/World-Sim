@@ -1,6 +1,6 @@
 # Case — case_0171
 
-- Town: Ironbridge; kind: petty_crime; source: backbone_dispute
-- Filed day: 65; stage: prison; outcome: convicted
-- Backbone dispute: dispute_0119
-- Sentence: 7 days; release day: 78; dismissed by bribe: False
+- Town: Wenland; kind: petty_crime; source: patrol
+- Filed day: 61; stage: closed; outcome: released
+- Backbone dispute: -
+- Sentence: 7 days; release day: 74; dismissed by bribe: False

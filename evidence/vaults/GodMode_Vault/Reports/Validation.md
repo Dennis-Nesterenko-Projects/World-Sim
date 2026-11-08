@@ -9,458 +9,474 @@
 
 ## Checks
 
-- Ironbridge Insurance — construction_stall (Ironbridge, operating): cash $24,889.57 = seed $300.00 + premiums $41,212.00 - claims $9,892.46 - wages $550.00 + loans net $0.00
-- Harrowfield Insurance — construction_stall (Harrowfield, operating): cash $9,295.43 = seed $300.00 + premiums $13,024.55 - claims $3,042.31 - wages $170.00 + loans net $0.00
-- Lakeside Insurance — construction_stall (Lakeside, operating): cash $3,347.08 = seed $300.00 + premiums $4,930.79 - claims $1,550.00 - wages $70.00 + loans net $0.00
-- premiums reconcile: policies $59,167.34 = insurers $59,167.34
-- claims reconcile: $14,484.77 across policies, insurers, and claim records
-- loss history: 382 events, total $201,827.79
+- Fenley Insurance — construction_stall (Fenley, operating): cash $22,262.01 = seed $300.00 + premiums $42,239.50 - claims $14,688.46 - wages $550.00 + loans net $0.00
+- Corshire Insurance — construction_stall (Corshire, operating): cash $8,044.98 = seed $300.00 + premiums $16,034.17 - claims $6,461.99 - wages $230.00 + loans net $0.00
+- Wenland Insurance — construction_stall (Wenland, operating): cash $12,588.43 = seed $300.00 + premiums $16,917.50 - claims $2,119.78 - wages $210.00 + loans net $0.00
+- premiums reconcile: policies $75,191.17 = insurers $75,191.17
+- claims reconcile: $23,270.23 across policies, insurers, and claim records
+- loss history: 387 events, total $188,963.42
 - unpriced type housing_damage: no policy, no invented rate
 - unpriced type fire: no policy, no invented rate
 - unpriced type flood: no policy, no invented rate
-- Ironbridge: stock 3250 units, vacant 570 (17.5%), rent $1.72/day (start $2.50), condition 0.78, owner-family 8, rental-family 9
-- Lakeside: stock 2443 units, vacant 466 (19.1%), rent $1.68/day (start $2.50), condition 0.82, owner-family 0, rental-family 4
-- Harrowfield: stock 1635 units, vacant 349 (21.4%), rent $1.62/day (start $2.50), condition 0.82, owner-family 0, rental-family 3
-- Credit — Ironbridge — Capital Shortage: balance reconciles (cash $334.09, loans $2,976.58)
-- mortgages active balance total $1,785.41 (bank loans also include construction loans, so this is a subset, not an equality)
-- telecom (Ironbridge, operating): delivered 250.0 vs demand 264.0 today, billed $4,587.00 total
-- telecom (Harrowfield, operating): delivered 124.0 vs demand 124.0 today, billed $912.00 total
-- telecom (Lakeside, operating): delivered 156.0 vs demand 156.0 today, billed $518.00 total
-- tech Broadband Internet not unlocked: research output 10.0/10.0
-- tech Mobile Internet not unlocked: research output 0.0/10.0
+- Fenley: stock 3250 units, vacant 515 (15.9%), rent $1.77/day (start $2.50), condition 0.78, owner-family 0, rental-family 17
+- Wenland: stock 2443 units, vacant 424 (17.3%), rent $1.73/day (start $2.50), condition 0.82, owner-family 0, rental-family 3
+- Corshire: stock 1635 units, vacant 318 (19.5%), rent $1.67/day (start $2.50), condition 0.82, owner-family 0, rental-family 3
+- mortgages active balance total $0.00 (bank loans also include construction loans, so this is a subset, not an equality)
+- telecom (Fenley, operating): delivered 250.0 vs demand 306.0 today, billed $4,991.00 total
+- telecom (Corshire, operating): delivered 134.0 vs demand 134.0 today, billed $1,247.00 total
+- telecom (Wenland, operating): delivered 182.0 vs demand 182.0 today, billed $1,597.00 total
+- tech Broadband Internet unlocked day 75
+- tech Mobile Internet not unlocked: research output 0.5/10.0
 - tech Smartphone Mobile not unlocked: research output 0.0/10.0
-- tech Recycling Efficiency unlocked day 72
-- delayed signals delivered: 888, queued: 12
-- country_valdris: treasury $162,156.26 reconciles (start $120,000.00 + revenue $91,256.26 - spending $49,100.00)
-- state_central_province: treasury $66,403.76 reconciles (start $30,000.00 + revenue $55,153.76 - spending $18,750.00)
-- county_northfield: treasury $37,558.49 reconciles (start $15,000.00 + revenue $31,558.49 - spending $9,000.00)
-- county_southport: treasury $11,898.99 reconciles (start $15,000.00 + revenue $5,898.99 - spending $9,000.00)
-- town_ironbridge: treasury $34,393.49 reconciles (start $5,000.00 + revenue $40,861.69 - spending $11,468.20)
-- town_lakeside: treasury $-2,796.71 reconciles (start $5,000.00 + revenue $5,112.29 - spending $12,909.00)
-- town_harrowfield: treasury $13,999.04 reconciles (start $5,000.00 + revenue $18,108.64 - spending $9,109.60)
-- IRO-IRO (corp_0039, listed day 21): price $41.87, outstanding 1000, market cap $41,867.04, trades 52, dividends $10,239.86
-- IRO-IRO2 (corp_0044, listed day 24): price $76.72, outstanding 1000, market cap $76,720.55, trades 51, dividends $6,103.52
-- IRO-IRO3 (corp_0046, listed day 25): price $56.97, outstanding 1000, market cap $56,966.40, trades 46, dividends $4,888.15
-- IRO-IRO4 (corp_0055, listed day 35): price $32.03, outstanding 1000, market cap $32,031.04, trades 40, dividends $1,777.00
-- IRO-IRO5 (corp_0060, listed day 42): price $21.15, outstanding 1000, market cap $21,154.09, trades 31, dividends $1,413.36
-- IRO-IRO6 (corp_0070, listed day 47): price $14.00, outstanding 882, market cap $12,345.04, trades 18, dividends $1,413.00
-- LAK-LAK (corp_0089, listed day 55): price $5.88, outstanding 808, market cap $4,748.50, trades 9, dividends $169.98
-- IRO-IRO7 (corp_0085, listed day 55): price $13.11, outstanding 743, market cap $9,737.98, trades 13, dividends $400.70
-- HAR-HAR (corp_0117, listed day 60): price $5.40, outstanding 440, market cap $2,374.84, trades 5, dividends $50.88
-- HAR-HAR2 (corp_0121, listed day 61): price $7.03, outstanding 667, market cap $4,688.71, trades 11, dividends $125.99
-- IRO-IRO8 (corp_0136, listed day 63): price $6.86, outstanding 290, market cap $1,988.55, trades 5, dividends $0.00
-- IRO-IRO9 (corp_0151, listed day 64): price $9.53, outstanding 460, market cap $4,385.18, trades 9, dividends $87.10
-- IRO-IRO10 (corp_0159, listed day 65): price $5.39, outstanding 250, market cap $1,348.19, trades 4, dividends $53.21
-- IRO-IRO11 (corp_0179, listed day 66): price $7.36, outstanding 350, market cap $2,576.83, trades 6, dividends $135.99
-- IRO-IRO12 (corp_0207, listed day 68): price $5.32, outstanding 150, market cap $797.64, trades 3, dividends $147.40
-- IRO-IRO13 (corp_0217, listed day 69): price $4.86, outstanding 220, market cap $1,068.93, trades 4, dividends $140.54
-- IRO-IRO14 (corp_0218, listed day 69): price $5.37, outstanding 270, market cap $1,450.43, trades 5, dividends $38.35
-- HAR-HAR3 (corp_0216, listed day 69): price $4.67, outstanding 290, market cap $1,354.04, trades 5, dividends $51.19
-- LAK-LAK2 (corp_0222, listed day 70): price $4.05, outstanding 340, market cap $1,377.83, trades 6, dividends $0.00
-- LAK-LAK3 (corp_0223, listed day 70): price $4.70, outstanding 300, market cap $1,410.31, trades 5, dividends $24.85
-- IRO-IRO15 (corp_0221, listed day 70): price $5.42, outstanding 320, market cap $1,733.06, trades 6, dividends $0.00
-- LAK-LAK4 (corp_0234, listed day 71): price $3.56, outstanding 180, market cap $641.66, trades 3, dividends $2.76
-- LAK-LAK5 (corp_0235, listed day 71): price $8.10, outstanding 170, market cap $1,377.16, trades 3, dividends $262.57
-- IRO-IRO16 (corp_0233, listed day 71): price $5.48, outstanding 170, market cap $932.13, trades 3, dividends $20.59
-- IRO-IRO17 (corp_0242, listed day 72): price $3.85, outstanding 120, market cap $461.45, trades 2, dividends $43.42
-- HAR-HAR4 (corp_0247, listed day 73): price $4.02, outstanding 50, market cap $201.02, trades 1, dividends $13.88
-- HAR-HAR5 (corp_0252, listed day 74): price $4.31, outstanding 10, market cap $43.10, trades 0, dividends $0.00
-- IRO-IRO18 (corp_0251, listed day 74): price $4.11, outstanding 60, market cap $246.84, trades 1, dividends $29.45
-- LAK-LAK6 (corp_0261, listed day 75): price $2.73, outstanding 60, market cap $163.83, trades 1, dividends $0.00
-- LAK-LAK7 (corp_0262, listed day 75): price $3.62, outstanding 10, market cap $36.23, trades 0, dividends $0.00
-- IRO-IRO19 (corp_0260, listed day 75): price $3.32, outstanding 50, market cap $165.79, trades 1, dividends $7.10
-- exchange operating in Ironbridge since day 54, staff 5, fees $2,738.32
-- pop pool Ironbridge/low: cash $17,971.10 (seeded $16,800.00, aggregate proxy)
-- pop pool Ironbridge/medium: cash $2,366.44 (seeded $6,960.00, aggregate proxy)
-- pop pool Ironbridge/high: cash $0.00 (seeded $216.00, aggregate proxy)
-- pop pool Ironbridge/elite: cash $0.00 (seeded $24.00, aggregate proxy)
-- pop pool Lakeside/low: cash $11,887.46 (seeded $12,600.00, aggregate proxy)
-- pop pool Lakeside/medium: cash $3,991.60 (seeded $5,220.00, aggregate proxy)
-- pop pool Lakeside/high: cash $0.00 (seeded $162.00, aggregate proxy)
-- pop pool Lakeside/elite: cash $0.00 (seeded $18.00, aggregate proxy)
-- pop pool Harrowfield/low: cash $8,353.87 (seeded $8,400.00, aggregate proxy)
-- pop pool Harrowfield/medium: cash $2,714.42 (seeded $3,480.00, aggregate proxy)
-- pop pool Harrowfield/high: cash $0.00 (seeded $108.00, aggregate proxy)
-- pop pool Harrowfield/elite: cash $0.00 (seeded $12.00, aggregate proxy)
-- Ironbridge personal_care Corporation — Personal Care — Ironbridge — Care Shortage (Ironbridge, personal_care): 1 members, cash $29,194.01
-- Ironbridge entertainment_leisure Corporation — Entertainment — Ironbridge — Leisure Shortage (Ironbridge, entertainment_leisure): 1 members, cash $16,105.10
-- Ironbridge repair_services Corporation — Repair Services — Ironbridge — Repair Shortage (Ironbridge, repair_services): 1 members, cash $11,889.20
-- Ironbridge repair_services Corporation — Repair Services — Ironbridge — Repair Shortage (Ironbridge, repair_services): 1 members, cash $7,382.36
-- Ironbridge Tools Corporation — Ironbridge Metal-to-Tools Works #1 (Ironbridge, Tools): 1 members, cash $6,047.38
-- Ironbridge Tools Corporation — Ironbridge Metal-to-Tools Works #2 (Ironbridge, Tools): 2 members, cash $5,328.11
-- Ironbridge Timber Corporation — Ironbridge Timber-to-Lumber Works #1 (Ironbridge, Timber): 2 members, cash $5,586.43
-- Lakeside Timber Corporation — Lakeside Timber-to-Lumber Works #1 (Lakeside, Timber): 1 members, cash $2,310.91
-- Harrowfield Timber Corporation — Harrowfield Timber-to-Lumber Works #1 (Harrowfield, Timber): 1 members, cash $1,006.02
-- Harrowfield Tools Corporation — Harrowfield Metal-to-Tools Works #1 (Harrowfield, Tools): 1 members, cash $2,326.98
-- Ironbridge Construction Corporation — Ironbridge Lumber+Metal-to-Housing Material Works #1 (Ironbridge, Construction): 2 members, cash $421.02
-- Ironbridge Metal Corporation — Ironbridge Iron Ore+Coal-to-Metal Works #1 (Ironbridge, Metal): 2 members, cash $3,131.92
-- Ironbridge Tools Corporation — Ironbridge Metal-to-Tools Works #5 (Ironbridge, Tools): 2 members, cash $975.93
-- Ironbridge health_services Corporation — Health Services — Ironbridge — Clinic Shortage (Ironbridge, health_services): 1 members, cash $2,444.88
-- Ironbridge health_services Corporation — Health Services — Ironbridge — Clinic Shortage (Ironbridge, health_services): 1 members, cash $1,105.00
-- Harrowfield Textiles Corporation — Harrowfield Fibre-to-Cloth Works #2 (Harrowfield, Textiles): 2 members, cash $944.37
-- Ironbridge meals_out Corporation — Meals — Ironbridge — Meal Shortage (Ironbridge, meals_out): 1 members, cash $897.92
-- Ironbridge meals_out Corporation — Meals — Ironbridge — Meal Shortage (Ironbridge, meals_out): 1 members, cash $1,058.61
-- Ironbridge Health Corporation — Ironbridge Herbs-to-Medicine Works #1 (Ironbridge, Health): 2 members, cash $1,285.47
-- Lakeside Tools Corporation — Lakeside Metal-to-Tools Works #2 (Lakeside, Tools): 1 members, cash $1,026.31
-- Lakeside meals_out Corporation — Meals — Lakeside — Meal Shortage (Lakeside, meals_out): 1 members, cash $1,345.57
-- Ironbridge Tools Corporation — Ironbridge Metal-to-Tools Works #4 (Ironbridge, Tools): 2 members, cash $753.68
-- Lakeside Tools Corporation — Lakeside Metal-to-Tools Works #3 (Lakeside, Tools): 1 members, cash $505.64
-- Lakeside personal_care Corporation — Personal Care — Lakeside — Care Shortage (Lakeside, personal_care): 1 members, cash $1,608.33
-- Ironbridge Textiles Corporation — Ironbridge Fibre-to-Cloth Works #1 (Ironbridge, Textiles): 2 members, cash $320.14
-- Harrowfield Tools Corporation — Harrowfield Metal-to-Tools Works #2 (Harrowfield, Tools): 1 members, cash $164.65
-- Ironbridge Tools Corporation — Ironbridge Metal-to-Tools Works #8 (Ironbridge, Tools): 2 members, cash $189.99
-- Harrowfield Tools Corporation — Harrowfield Metal-to-Tools Works #3 (Harrowfield, Tools): 1 members, cash $40.39
-- Ironbridge Timber Corporation — Ironbridge Timber-to-Lumber Works #4 (Ironbridge, Timber): 2 members, cash $142.52
-- Lakeside Textiles Corporation — Lakeside Fibre-to-Cloth Works #1 (Lakeside, Textiles): 1 members, cash $149.32
-- Lakeside repair_services Corporation — Repair Services — Lakeside — Repair Shortage (Lakeside, repair_services): 1 members, cash $34.94
-- water utility (Ironbridge, operating): delivered 150.0 vs demand 192.0 today, billed $3,920.00 total
-- sewage utility (Ironbridge, operating): delivered 100.0 vs demand 132.0 today, billed $2,543.00 total
-- garbage utility (Ironbridge, operating): delivered 75.0 vs demand 81.6 today, billed $2,175.75 total
-- water utility (Harrowfield, operating): delivered 92.0 vs demand 92.0 today, billed $853.20 total
-- sewage utility (Harrowfield, operating): delivered 64.0 vs demand 64.0 today, billed $488.16 total
-- garbage utility (Harrowfield, operating): delivered 39.6 vs demand 39.6 today, billed $378.36 total
-- water utility (Lakeside, operating): delivered 123.0 vs demand 123.0 today, billed $499.80 total
-- sewage utility (Lakeside, operating): delivered 88.5 vs demand 88.5 today, billed $290.64 total
-- garbage utility (Lakeside, operating): delivered 54.9 vs demand 54.9 today, billed $225.54 total
-- waste hauling (Ironbridge, operating): hauled 595.1 units total
-- waste hauling (Lakeside, operating): hauled 349.9 units total
-- waste hauling (Harrowfield, operating): hauled 279.0 units total
-- waste hauling (Ironbridge, operating): hauled 255.0 units total
-- waste hauling (Lakeside, operating): hauled 87.0 units total
-- waste hauling (Harrowfield, operating): hauled 47.6 units total
-- waste hauling (Ironbridge, operating): hauled 197.7 units total
-- waste hauling (Lakeside, operating): hauled 30.0 units total
-- waste hauling (Harrowfield, operating): hauled 30.0 units total
-- waste stream construction: generated 995.0, hauled 995.0
-- waste stream demolition: generated 410.8, hauled 410.8
-- waste stream industrial: generated 433.2, hauled 433.2
-- waste stream household_overflow: generated 32.4, hauled 32.4
+- tech Recycling Efficiency unlocked day 71
+- delayed signals delivered: 900, queued: 0
+- country_stonemont: treasury $167,377.56 reconciles (start $120,000.00 + revenue $96,973.56 - spending $49,596.00)
+- state_norshire_province: treasury $71,922.98 reconciles (start $30,000.00 + revenue $61,074.98 - spending $19,152.00)
+- county_thornwick: treasury $40,171.46 reconciles (start $15,000.00 + revenue $34,469.46 - spending $9,298.00)
+- county_brenford: treasury $12,497.89 reconciles (start $15,000.00 + revenue $6,795.89 - spending $9,298.00)
+- town_fenley: treasury $46,091.05 reconciles (start $5,000.00 + revenue $50,957.84 - spending $9,866.80)
+- town_wenland: treasury $943.27 reconciles (start $5,000.00 + revenue $4,053.27 - spending $8,110.00)
+- town_corshire: treasury $-204.03 reconciles (start $5,000.00 + revenue $2,771.37 - spending $7,975.40)
+- FEN-FEN (corp_0038, listed day 21): price $81.20, outstanding 1000, market cap $81,195.38, trades 52, dividends $11,867.03
+- FEN-FEN2 (corp_0042, listed day 24): price $52.45, outstanding 1000, market cap $52,445.84, trades 50, dividends $6,603.24
+- FEN-FEN3 (corp_0047, listed day 26): price $54.24, outstanding 1000, market cap $54,243.88, trades 47, dividends $6,181.55
+- FEN-FEN4 (corp_0063, listed day 40): price $13.12, outstanding 874, market cap $11,469.70, trades 17, dividends $1,177.74
+- FEN-FEN5 (corp_0062, listed day 40): price $12.61, outstanding 988, market cap $12,459.84, trades 31, dividends $1,253.07
+- COR-COR (corp_0068, listed day 43): price $5.36, outstanding 1000, market cap $5,361.69, trades 28, dividends $480.10
+- WEN-WEN (corp_0072, listed day 44): price $5.29, outstanding 1000, market cap $5,286.17, trades 28, dividends $527.14
+- FEN-FEN6 (corp_0077, listed day 46): price $21.99, outstanding 930, market cap $20,452.97, trades 25, dividends $1,512.80
+- FEN-FEN7 (corp_0127, listed day 56): price $5.35, outstanding 260, market cap $1,391.35, trades 4, dividends $74.63
+- FEN-FEN8 (corp_0137, listed day 57): price $7.08, outstanding 360, market cap $2,549.34, trades 6, dividends $347.20
+- WEN-WEN2 (corp_0149, listed day 58): price $6.18, outstanding 300, market cap $1,854.06, trades 3, dividends $165.96
+- FEN-FEN9 (corp_0158, listed day 59): price $13.51, outstanding 310, market cap $4,188.84, trades 4, dividends $1,243.81
+- COR-COR2 (corp_0176, listed day 61): price $4.87, outstanding 240, market cap $1,168.75, trades 3, dividends $153.75
+- FEN-FEN10 (corp_0177, listed day 61): price $6.01, outstanding 180, market cap $1,082.37, trades 3, dividends $479.69
+- COR-COR3 (corp_0188, listed day 62): price $4.12, outstanding 480, market cap $1,976.99, trades 8, dividends $68.22
+- FEN-FEN11 (corp_0187, listed day 62): price $5.04, outstanding 380, market cap $1,913.93, trades 7, dividends $126.34
+- WEN-WEN3 (corp_0194, listed day 63): price $4.88, outstanding 400, market cap $1,953.22, trades 7, dividends $194.38
+- COR-COR4 (corp_0202, listed day 64): price $4.64, outstanding 380, market cap $1,764.09, trades 6, dividends $90.11
+- FEN-FEN12 (corp_0207, listed day 65): price $4.36, outstanding 200, market cap $872.12, trades 3, dividends $51.89
+- FEN-FEN13 (corp_0210, listed day 66): price $5.89, outstanding 300, market cap $1,766.65, trades 5, dividends $101.76
+- FEN-FEN14 (corp_0217, listed day 67): price $3.89, outstanding 220, market cap $856.76, trades 4, dividends $18.05
+- WEN-WEN4 (corp_0218, listed day 67): price $3.34, outstanding 320, market cap $1,069.41, trades 6, dividends $22.64
+- FEN-FEN15 (corp_0228, listed day 68): price $3.56, outstanding 220, market cap $783.17, trades 4, dividends $28.67
+- WEN-WEN5 (corp_0227, listed day 68): price $3.60, outstanding 260, market cap $934.86, trades 5, dividends $23.01
+- WEN-WEN6 (corp_0234, listed day 69): price $3.05, outstanding 310, market cap $944.74, trades 6, dividends $34.84
+- COR-COR5 (corp_0247, listed day 70): price $2.86, outstanding 260, market cap $743.71, trades 5, dividends $43.09
+- COR-COR6 (corp_0255, listed day 71): price $3.77, outstanding 230, market cap $867.64, trades 4, dividends $34.08
+- COR-COR7 (corp_0256, listed day 71): price $2.63, outstanding 280, market cap $735.91, trades 5, dividends $0.00
+- FEN-FEN16 (corp_0254, listed day 71): price $4.01, outstanding 270, market cap $1,082.06, trades 5, dividends $0.00
+- WEN-WEN7 (corp_0259, listed day 72): price $2.73, outstanding 220, market cap $600.55, trades 4, dividends $39.16
+- FEN-FEN17 (corp_0258, listed day 72): price $4.17, outstanding 160, market cap $666.81, trades 3, dividends $0.00
+- WEN-WEN8 (corp_0263, listed day 73): price $3.36, outstanding 120, market cap $403.30, trades 2, dividends $0.00
+- FEN-FEN18 (corp_0264, listed day 73): price $2.99, outstanding 150, market cap $448.50, trades 3, dividends $0.00
+- FEN-FEN19 (corp_0266, listed day 74): price $4.03, outstanding 110, market cap $442.83, trades 2, dividends $0.00
+- WEN-WEN9 (corp_0275, listed day 75): price $2.61, outstanding 60, market cap $156.77, trades 1, dividends $0.00
+- FEN-FEN20 (corp_0274, listed day 75): price $3.44, outstanding 50, market cap $172.05, trades 1, dividends $0.00
+- exchange operating in Fenley since day 55, staff 5, fees $3,062.14
+- pop pool Fenley/low: cash $17,691.68 (seeded $16,800.00, aggregate proxy)
+- pop pool Fenley/medium: cash $2,745.60 (seeded $6,960.00, aggregate proxy)
+- pop pool Fenley/high: cash $0.00 (seeded $216.00, aggregate proxy)
+- pop pool Fenley/elite: cash $0.00 (seeded $24.00, aggregate proxy)
+- pop pool Wenland/low: cash $13,062.74 (seeded $12,600.00, aggregate proxy)
+- pop pool Wenland/medium: cash $3,953.41 (seeded $5,220.00, aggregate proxy)
+- pop pool Wenland/high: cash $0.00 (seeded $162.00, aggregate proxy)
+- pop pool Wenland/elite: cash $0.00 (seeded $18.00, aggregate proxy)
+- pop pool Corshire/low: cash $8,418.13 (seeded $8,400.00, aggregate proxy)
+- pop pool Corshire/medium: cash $2,761.09 (seeded $3,480.00, aggregate proxy)
+- pop pool Corshire/high: cash $0.00 (seeded $108.00, aggregate proxy)
+- pop pool Corshire/elite: cash $0.00 (seeded $12.00, aggregate proxy)
+- Fenley personal_care Corporation — Personal Care — Fenley — Care Shortage (Fenley, personal_care): 1 members, cash $29,072.15
+- Fenley entertainment_leisure Corporation — Entertainment — Fenley — Leisure Shortage (Fenley, entertainment_leisure): 1 members, cash $14,570.63
+- Fenley repair_services Corporation — Repair Services — Fenley — Repair Shortage (Fenley, repair_services): 1 members, cash $16,059.90
+- Fenley Timber Corporation — Fenley Timber-to-Lumber Works #1 (Fenley, Timber): 2 members, cash $4,334.16
+- Fenley Tools Corporation — Fenley Metal-to-Tools Works #1 (Fenley, Tools): 1 members, cash $6,043.80
+- Corshire Timber Corporation — Corshire Timber-to-Lumber Works #1 (Corshire, Timber): 1 members, cash $1,541.33
+- Wenland Timber Corporation — Wenland Timber-to-Lumber Works #1 (Wenland, Timber): 1 members, cash $1,936.50
+- Fenley Tools Corporation — Fenley Metal-to-Tools Works #2 (Fenley, Tools): 2 members, cash $8,542.74
+- Fenley Construction Corporation — Fenley Lumber+Metal-to-Housing Material Works #1 (Fenley, Construction): 2 members, cash $544.16
+- Fenley Tools Corporation — Fenley Metal-to-Tools Works #4 (Fenley, Tools): 2 members, cash $1,564.62
+- Wenland Tools Corporation — Wenland Metal-to-Tools Works #2 (Wenland, Tools): 2 members, cash $1,093.00
+- Fenley health_services Corporation — Health Services — Fenley — Clinic Shortage (Fenley, health_services): 1 members, cash $7,035.25
+- Corshire Tools Corporation — Corshire Metal-to-Tools Works #1 (Corshire, Tools): 1 members, cash $803.88
+- Fenley meals_out Corporation — Meals — Fenley — Meal Shortage (Fenley, meals_out): 1 members, cash $2,018.83
+- Fenley Health Corporation — Fenley Herbs-to-Medicine Works #1 (Fenley, Health): 2 members, cash $1,125.17
+- Corshire Tools Corporation — Corshire Metal-to-Tools Works #3 (Corshire, Tools): 1 members, cash $1,336.32
+- Wenland Tools Corporation — Wenland Metal-to-Tools Works #1 (Wenland, Tools): 1 members, cash $1,431.11
+- Corshire Textiles Corporation — Corshire Fibre-to-Cloth Works #1 (Corshire, Textiles): 2 members, cash $1,276.28
+- Fenley Textiles Corporation — Fenley Fibre-to-Cloth Works #1 (Fenley, Textiles): 2 members, cash $621.78
+- Fenley Tools Corporation — Fenley Metal-to-Tools Works #6 (Fenley, Tools): 2 members, cash $1,329.53
+- Fenley Timber Corporation — Fenley Timber-to-Lumber Works #3 (Fenley, Timber): 1 members, cash $735.78
+- Wenland Tools Corporation — Wenland Metal-to-Tools Works #4 (Wenland, Tools): 1 members, cash $890.16
+- Wenland Timber Corporation — Wenland Timber-to-Lumber Works #3 (Wenland, Timber): 2 members, cash $890.77
+- Fenley Tools Corporation — Fenley Metal-to-Tools Works #8 (Fenley, Tools): 1 members, cash $605.88
+- Wenland Textiles Corporation — Wenland Fibre-to-Cloth Works #1 (Wenland, Textiles): 1 members, cash $823.91
+- Corshire Tools Corporation — Corshire Metal-to-Tools Works #4 (Corshire, Tools): 1 members, cash $611.77
+- Fenley Metal Corporation — Fenley Iron Ore+Coal-to-Metal Works #1 (Fenley, Metal): 2 members, cash $273.95
+- Corshire Tools Corporation — Corshire Metal-to-Tools Works #2 (Corshire, Tools): 1 members, cash $840.67
+- Corshire Textiles Corporation — Corshire Fibre-to-Cloth Works #3 (Corshire, Textiles): 1 members, cash $691.47
+- Fenley Textiles Corporation — Fenley Fibre-to-Cloth Works #3 (Fenley, Textiles): 2 members, cash $663.05
+- Wenland Tools Corporation — Wenland Metal-to-Tools Works #6 (Wenland, Tools): 1 members, cash $536.33
+- Wenland Tools Corporation — Wenland Metal-to-Tools Works #5 (Wenland, Tools): 1 members, cash $400.02
+- Fenley Health Corporation — Fenley Herbs-to-Medicine Works #3 (Fenley, Health): 1 members, cash $451.71
+- Fenley Construction Corporation — Fenley Lumber+Metal-to-Housing Material Works #2 (Fenley, Construction): 2 members, cash $465.96
+- Fenley Furniture Corporation — Fenley Lumber-to-Furniture Works #1 (Fenley, Furniture): 2 members, cash $177.42
+- Wenland Tools Corporation — Wenland Metal-to-Tools Works #7 (Wenland, Tools): 1 members, cash $156.71
+- water utility (Fenley, operating): delivered 150.0 vs demand 205.7 today, billed $4,330.73 total
+- sewage utility (Fenley, operating): delivered 100.0 vs demand 136.6 today, billed $2,535.34 total
+- garbage utility (Fenley, operating): delivered 75.0 vs demand 84.2 today, billed $2,155.18 total
+- water utility (Corshire, operating): delivered 91.4 vs demand 91.4 today, billed $1,097.28 total
+- sewage utility (Corshire, operating): delivered 62.0 vs demand 62.0 today, billed $622.05 total
+- garbage utility (Corshire, operating): delivered 38.3 vs demand 38.3 today, billed $481.80 total
+- water utility (Wenland, operating): delivered 129.6 vs demand 129.6 today, billed $1,453.94 total
+- sewage utility (Wenland, operating): delivered 89.8 vs demand 89.8 today, billed $836.64 total
+- garbage utility (Wenland, operating): delivered 55.6 vs demand 55.6 today, billed $648.73 total
+- waste hauling (Fenley, operating): hauled 640.0 units total
+- waste hauling (Wenland, operating): hauled 403.0 units total
+- waste hauling (Corshire, operating): hauled 331.6 units total
+- waste hauling (Fenley, operating): hauled 285.0 units total
+- waste hauling (Fenley, operating): hauled 240.0 units total
+- waste hauling (Wenland, operating): hauled 36.6 units total
+- waste stream construction: generated 1237.1, hauled 1237.1
+- waste stream demolition: generated 0.0, hauled 0.0
+- waste stream industrial: generated 665.4, hauled 660.3
+- waste stream household_overflow: generated 70.1, hauled 38.8
 - court payments from shared capital: $0.00 (registry active)
-- court payments from company/corp cash: $51,444.84; assessed but unpaid (no cash account): $9,182.46
-- Town Court — Ironbridge — petty_crime (town, Ironbridge, operating): formed day 23, staff 6, legitimacy 1.00, cases heard 124
-- Town Court — Harrowfield — permit (town, Harrowfield, operating): formed day 61, staff 6, legitimacy 0.81, cases heard 16
-- Town Court — Lakeside — permit (town, Lakeside, operating): formed day 72, staff 6, legitimacy 0.70, cases heard 5
-- dispute_0001 (petty_crime, Ironbridge): Store — Ironbridge vs Offender — Ironbridge, claim $184, outcome dismissed_on_delay, paid $0, court 
-- dispute_0002 (petty_crime, Ironbridge): Store — Ironbridge vs Offender — Ironbridge, claim $153, outcome punished_petty, paid $0, court Town Court — Ironbridge — petty_crime
-- dispute_0003 (petty_crime, Ironbridge): Store — Ironbridge vs Offender — Ironbridge, claim $80, outcome punished_petty, paid $0, court Town Court — Ironbridge — petty_crime
-- dispute_0004 (petty_crime, Harrowfield): Store — Harrowfield vs Offender — Harrowfield, claim $136, outcome punished_petty, paid $0, court Town Court — Ironbridge — petty_crime
-- dispute_0005 (contract, Ironbridge): Ironbridge -to-Power Distribution Works #1 vs Ironbridge -to-Power Distribution Works #1, claim $500, outcome settle, paid $250, court Town Court — Ironbridge — petty_crime
-- dispute_0006 (petty_crime, Ironbridge): Store — Ironbridge vs Offender — Ironbridge, claim $51, outcome punished_petty, paid $0, court Town Court — Ironbridge — petty_crime
-- dispute_0007 (contract, Ironbridge): Ironbridge -to-Power Distribution Works #1 vs Ironbridge -to-Power Distribution Works #1, claim $500, outcome settle, paid $250, court Town Court — Ironbridge — petty_crime
-- dispute_0008 (petty_crime, Ironbridge): Store — Ironbridge vs Offender — Ironbridge, claim $179, outcome punished_petty, paid $0, court Town Court — Ironbridge — petty_crime
-- dispute_0009 (petty_crime, Harrowfield): Store — Harrowfield vs Offender — Harrowfield, claim $163, outcome punished_petty, paid $0, court Town Court — Ironbridge — petty_crime
-- dispute_0010 (petty_crime, Ironbridge): Store — Ironbridge vs Offender — Ironbridge, claim $103, outcome punished_petty, paid $0, court Town Court — Ironbridge — petty_crime
-- dispute_0011 (white_collar, Ironbridge): Ironbridge Coal-to-Coal Works #1 vs Manager — Ironbridge Coal-to-Coal Works #1, claim $1,573, outcome punished_white_collar, paid $0, court Town Court — Ironbridge — petty_crime
-- dispute_0012 (petty_crime, Harrowfield): Store — Harrowfield vs Offender — Harrowfield, claim $125, outcome punished_petty, paid $0, court Town Court — Ironbridge — petty_crime
-- dispute_0013 (petty_crime, Lakeside): Store — Lakeside vs Offender — Lakeside, claim $116, outcome punished_petty, paid $0, court Town Court — Ironbridge — petty_crime
-- dispute_0014 (petty_crime, Harrowfield): Store — Harrowfield vs Offender — Harrowfield, claim $176, outcome punished_petty, paid $0, court Town Court — Ironbridge — petty_crime
-- dispute_0015 (petty_crime, Lakeside): Store — Lakeside vs Offender — Lakeside, claim $159, outcome punished_petty, paid $0, court Town Court — Ironbridge — petty_crime
-- dispute_0016 (contract, Ironbridge): Ironbridge -to-Power Distribution Works #1 vs Ironbridge Iron Ore-to-Iron Ore Works #1, claim $500, outcome settle, paid $0, court Town Court — Ironbridge — petty_crime
-- dispute_0017 (contract, Ironbridge): Ironbridge -to-Power Distribution Works #1 vs Ironbridge Iron Ore-to-Iron Ore Works #1, claim $500, outcome settle, paid $0, court Town Court — Ironbridge — petty_crime
-- dispute_0018 (permit, Lakeside): Mine applicants — Lakeside vs Lakeside Town Council, claim $1,000, outcome permit_reversed, paid $0, court Town Court — Ironbridge — petty_crime
-- dispute_0019 (permit, Harrowfield): Mine applicants — Harrowfield vs Harrowfield Town Council, claim $1,350, outcome permit_reversed, paid $0, court Town Court — Ironbridge — petty_crime
-- dispute_0020 (contract, Harrowfield): Harrowfield Timber-to-Lumber Works #1 vs Harrowfield Timber-to-Lumber Works #1, claim $500, outcome settle, paid $133, court Town Court — Ironbridge — petty_crime
-- dispute_0021 (permit, Lakeside): Mine applicants — Lakeside vs Lakeside Town Council, claim $1,000, outcome permit_reversed, paid $0, court Town Court — Ironbridge — petty_crime
-- dispute_0022 (contract, Harrowfield): Harrowfield Timber-to-Lumber Works #1 vs Harrowfield Timber-to-Lumber Works #1, claim $500, outcome settle, paid $150, court Town Court — Ironbridge — petty_crime
-- dispute_0023 (petty_crime, Ironbridge): Meals — Ironbridge — Meal Shortage vs Offender — Ironbridge, claim $166, outcome punished_petty, paid $0, court Town Court — Ironbridge — petty_crime
-- dispute_0024 (contract, Ironbridge): Ironbridge -to-Power Distribution Works #1 vs Ironbridge Iron Ore-to-Iron Ore Works #1, claim $500, outcome settle, paid $0, court Town Court — Ironbridge — petty_crime
-- dispute_0025 (permit, Lakeside): Timber Camp applicants — Lakeside vs Lakeside Town Council, claim $1,350, outcome permit_reversed, paid $0, court Town Court — Ironbridge — petty_crime
-- dispute_0026 (petty_crime, Lakeside): Store — Lakeside vs Offender — Lakeside, claim $122, outcome punished_petty, paid $0, court Town Court — Ironbridge — petty_crime
-- dispute_0027 (permit, Harrowfield): Mine applicants — Harrowfield vs Harrowfield Town Council, claim $1,150, outcome permit_reversed, paid $0, court Town Court — Ironbridge — petty_crime
-- dispute_0028 (permit, Lakeside): Mine applicants — Lakeside vs Lakeside Town Council, claim $1,000, outcome permit_reversed, paid $0, court Town Court — Ironbridge — petty_crime
-- dispute_0029 (permit, Harrowfield): Timber Camp applicants — Harrowfield vs Harrowfield Town Council, claim $1,350, outcome permit_reversed, paid $0, court Town Court — Ironbridge — petty_crime
-- dispute_0030 (white_collar, Ironbridge): Ironbridge Coal-to-Coal Works #2 vs Manager — Ironbridge Coal-to-Coal Works #2, claim $762, outcome punished_white_collar, paid $0, court Town Court — Ironbridge — petty_crime
-- dispute_0031 (contract, Ironbridge): Ironbridge -to-Power Distribution Works #1 vs Ironbridge Iron Ore-to-Iron Ore Works #1, claim $500, outcome settle, paid $0, court Town Court — Ironbridge — petty_crime
-- dispute_0032 (permit, Harrowfield): Mine applicants — Harrowfield vs Harrowfield Town Council, claim $1,250, outcome permit_reversed, paid $0, court Town Court — Ironbridge — petty_crime
-- dispute_0033 (white_collar, Ironbridge): Entertainment — Ironbridge — Leisure Shortage vs Manager — Entertainment — Ironbridge — Leisure Shortage, claim $2,413, outcome punished_white_collar, paid $7,240, court Town Court — Ironbridge — petty_crime
-- dispute_0034 (petty_crime, Lakeside): Store — Lakeside vs Offender — Lakeside, claim $84, outcome punished_petty, paid $0, court Town Court — Ironbridge — petty_crime
-- dispute_0035 (permit, Lakeside): Mine applicants — Lakeside vs Lakeside Town Council, claim $1,000, outcome permit_reversed, paid $0, court Town Court — Ironbridge — petty_crime
-- dispute_0036 (permit, Harrowfield): Mine applicants — Harrowfield vs Harrowfield Town Council, claim $1,250, outcome permit_reversed, paid $0, court Town Court — Ironbridge — petty_crime
-- dispute_0037 (contract, Ironbridge): Ironbridge -to-Power Distribution Works #1 vs Ironbridge Iron Ore-to-Iron Ore Works #1, claim $500, outcome settle, paid $0, court Town Court — Ironbridge — petty_crime
-- dispute_0038 (permit, Lakeside): Timber Camp applicants — Lakeside vs Lakeside Town Council, claim $1,150, outcome permit_reversed, paid $0, court Town Court — Ironbridge — petty_crime
-- dispute_0039 (contract, Harrowfield): Harrowfield Timber-to-Lumber Works #1 vs Harrowfield Timber-to-Lumber Works #1, claim $500, outcome settle, paid $250, court Town Court — Ironbridge — petty_crime
-- dispute_0040 (contract, Ironbridge): Ironbridge -to-Power Distribution Works #1 vs Ironbridge Iron Ore-to-Iron Ore Works #1, claim $500, outcome settle, paid $0, court Town Court — Ironbridge — petty_crime
-- dispute_0041 (permit, Lakeside): Mine applicants — Lakeside vs Lakeside Town Council, claim $1,000, outcome permit_reversed, paid $0, court Town Court — Ironbridge — petty_crime
-- dispute_0042 (permit, Harrowfield): Timber Camp applicants — Harrowfield vs Harrowfield Town Council, claim $1,250, outcome permit_reversed, paid $0, court Town Court — Ironbridge — petty_crime
-- dispute_0043 (permit, Lakeside): Mine applicants — Lakeside vs Lakeside Town Council, claim $1,000, outcome permit_reversed, paid $0, court Town Court — Ironbridge — petty_crime
-- dispute_0044 (permit, Harrowfield): Mine applicants — Harrowfield vs Harrowfield Town Council, claim $1,250, outcome permit_reversed, paid $0, court Town Court — Ironbridge — petty_crime
-- dispute_0045 (permit, Lakeside): Timber Camp applicants — Lakeside vs Lakeside Town Council, claim $1,350, outcome permit_reversed, paid $0, court Town Court — Ironbridge — petty_crime
-- dispute_0046 (contract, Harrowfield): Harrowfield Timber-to-Lumber Works #1 vs Harrowfield Timber-to-Lumber Works #1, claim $500, outcome settle, paid $250, court Town Court — Ironbridge — petty_crime
-- dispute_0047 (permit, Lakeside): Mine applicants — Lakeside vs Lakeside Town Council, claim $1,000, outcome permit_reversed, paid $0, court Town Court — Ironbridge — petty_crime
-- dispute_0048 (contract, Harrowfield): Harrowfield Timber-to-Lumber Works #1 vs Harrowfield Timber-to-Lumber Works #1, claim $500, outcome settle, paid $250, court Town Court — Ironbridge — petty_crime
-- dispute_0049 (white_collar, Ironbridge): Repair Services — Ironbridge — Repair Shortage vs Manager — Repair Services — Ironbridge — Repair Shortage, claim $829, outcome punished_white_collar, paid $2,487, court Town Court — Ironbridge — petty_crime
-- dispute_0050 (contract, Ironbridge): Ironbridge -to-Power Distribution Works #1 vs Ironbridge Iron Ore-to-Iron Ore Works #1, claim $500, outcome settle, paid $250, court Town Court — Ironbridge — petty_crime
-- dispute_0051 (permit, Lakeside): Timber Camp applicants — Lakeside vs Lakeside Town Council, claim $1,350, outcome permit_reversed, paid $0, court Town Court — Ironbridge — petty_crime
-- dispute_0052 (permit, Harrowfield): Timber Camp applicants — Harrowfield vs Harrowfield Town Council, claim $1,350, outcome permit_reversed, paid $0, court Town Court — Ironbridge — petty_crime
-- dispute_0053 (petty_crime, Ironbridge): Personal Care — Ironbridge — Care Shortage vs Offender — Ironbridge, claim $52, outcome punished_petty, paid $0, court Town Court — Ironbridge — petty_crime
-- dispute_0054 (white_collar, Ironbridge): Ironbridge Timber-to-Timber Works #1 vs Manager — Ironbridge Timber-to-Timber Works #1, claim $2,050, outcome punished_white_collar, paid $0, court Town Court — Ironbridge — petty_crime
-- dispute_0055 (permit, Lakeside): Mine applicants — Lakeside vs Lakeside Town Council, claim $1,000, outcome permit_reversed, paid $0, court Town Court — Ironbridge — petty_crime
-- dispute_0056 (permit, Harrowfield): Mine applicants — Harrowfield vs Harrowfield Town Council, claim $1,350, outcome permit_upheld, paid $0, court Town Court — Ironbridge — petty_crime
-- dispute_0057 (permit, Lakeside): Mine applicants — Lakeside vs Lakeside Town Council, claim $1,000, outcome permit_reversed, paid $0, court Town Court — Ironbridge — petty_crime
-- dispute_0058 (contract, Harrowfield): Harrowfield Timber-to-Lumber Works #1 vs Harrowfield Timber-to-Lumber Works #1, claim $500, outcome settle, paid $250, court Town Court — Ironbridge — petty_crime
-- dispute_0059 (permit, Lakeside): Timber Camp applicants — Lakeside vs Lakeside Town Council, claim $1,150, outcome permit_reversed, paid $0, court Town Court — Ironbridge — petty_crime
-- dispute_0060 (permit, Harrowfield): Timber Camp applicants — Harrowfield vs Harrowfield Town Council, claim $1,350, outcome permit_upheld, paid $0, court Town Court — Ironbridge — petty_crime
-- dispute_0061 (contract, Ironbridge): Ironbridge -to-Power Distribution Works #1 vs Ironbridge Iron Ore-to-Iron Ore Works #1, claim $500, outcome settle, paid $56, court Town Court — Ironbridge — petty_crime
-- dispute_0062 (contract, Harrowfield): Harrowfield Timber-to-Lumber Works #1 vs Harrowfield Timber-to-Lumber Works #1, claim $500, outcome settle, paid $250, court Town Court — Ironbridge — petty_crime
-- dispute_0063 (white_collar, Ironbridge): Ironbridge Timber-to-Lumber Works #1 vs Manager — Ironbridge Timber-to-Lumber Works #1, claim $2,439, outcome punished_white_collar, paid $849, court Town Court — Ironbridge — petty_crime
-- dispute_0064 (permit, Lakeside): Mine applicants — Lakeside vs Lakeside Town Council, claim $1,000, outcome permit_upheld, paid $0, court Town Court — Ironbridge — petty_crime
-- dispute_0065 (contract, Ironbridge): Ironbridge -to-Power Distribution Works #1 vs Ironbridge Iron Ore-to-Iron Ore Works #1, claim $500, outcome settle, paid $0, court Town Court — Ironbridge — petty_crime
-- dispute_0066 (contract, Harrowfield): Harrowfield Timber-to-Lumber Works #1 vs Harrowfield Timber-to-Lumber Works #1, claim $500, outcome settle, paid $250, court Town Court — Ironbridge — petty_crime
-- dispute_0067 (contract, Ironbridge): Ironbridge -to-Power Distribution Works #1 vs Ironbridge Iron Ore-to-Iron Ore Works #1, claim $500, outcome settle, paid $0, court Town Court — Ironbridge — petty_crime
-- dispute_0068 (contract, Harrowfield): Harrowfield Timber-to-Lumber Works #1 vs Harrowfield Timber-to-Lumber Works #1, claim $500, outcome settle, paid $250, court Town Court — Ironbridge — petty_crime
-- dispute_0069 (contract, Lakeside): Lakeside Timber-to-Lumber Works #1 vs Lakeside Timber-to-Lumber Works #1, claim $736, outcome settle, paid $368, court Town Court — Ironbridge — petty_crime
-- dispute_0070 (permit, Harrowfield): Metal applicants — Harrowfield vs Harrowfield Town Council, claim $750, outcome permit_upheld, paid $0, court Town Court — Ironbridge — petty_crime
-- dispute_0071 (white_collar, Ironbridge): Ironbridge Lumber+Metal-to-Housing Material Works #2 vs Manager — Ironbridge Lumber+Metal-to-Housing Material Works #2, claim $2,075, outcome punished_white_collar, paid $331, court Town Court — Ironbridge — petty_crime
-- dispute_0072 (white_collar, Ironbridge): Repair Services — Ironbridge — Repair Shortage vs Manager — Repair Services — Ironbridge — Repair Shortage, claim $901, outcome punished_white_collar, paid $2,704, court Town Court — Ironbridge — petty_crime
-- dispute_0073 (permit, Lakeside): Mine applicants — Lakeside vs Lakeside Town Council, claim $1,000, outcome permit_upheld, paid $0, court Town Court — Ironbridge — petty_crime
-- dispute_0074 (petty_crime, Harrowfield): Store — Harrowfield vs Offender — Harrowfield, claim $130, outcome punished_petty, paid $0, court Town Court — Ironbridge — petty_crime
-- dispute_0075 (contract, Ironbridge): Ironbridge -to-Power Distribution Works #1 vs Ironbridge Iron Ore-to-Iron Ore Works #1, claim $500, outcome settle, paid $0, court Town Court — Ironbridge — petty_crime
-- dispute_0076 (permit, Lakeside): Mine applicants — Lakeside vs Lakeside Town Council, claim $1,000, outcome permit_upheld, paid $0, court Town Court — Ironbridge — petty_crime
-- dispute_0077 (permit, Lakeside): Timber Camp applicants — Lakeside vs Lakeside Town Council, claim $1,250, outcome permit_upheld, paid $0, court Town Court — Ironbridge — petty_crime
-- dispute_0078 (permit, Harrowfield): Mine applicants — Harrowfield vs Harrowfield Town Council, claim $1,250, outcome permit_upheld, paid $0, court Town Court — Ironbridge — petty_crime
-- dispute_0079 (permit, Lakeside): Energy applicants — Lakeside vs Lakeside Town Council, claim $1,150, outcome permit_reversed, paid $0, court Town Court — Ironbridge — petty_crime
-- dispute_0080 (permit, Harrowfield): Metal applicants — Harrowfield vs Harrowfield Town Council, claim $750, outcome permit_upheld, paid $0, court Town Court — Ironbridge — petty_crime
-- dispute_0081 (petty_crime, Harrowfield): Store — Harrowfield vs Offender — Harrowfield, claim $185, outcome punished_petty, paid $0, court Town Court — Ironbridge — petty_crime
-- dispute_0082 (permit, Lakeside): Mine applicants — Lakeside vs Lakeside Town Council, claim $1,000, outcome permit_upheld, paid $0, court Town Court — Ironbridge — petty_crime
-- dispute_0083 (white_collar, Ironbridge): Personal Care — Ironbridge — Care Shortage vs Manager — Personal Care — Ironbridge — Care Shortage, claim $1,880, outcome punished_white_collar, paid $5,640, court Town Court — Ironbridge — petty_crime
-- dispute_0084 (petty_crime, Harrowfield): Store — Harrowfield vs Offender — Harrowfield, claim $160, outcome punished_petty, paid $0, court Town Court — Ironbridge — petty_crime
-- dispute_0085 (contract, Ironbridge): Ironbridge -to-Power Distribution Works #1 vs Ironbridge Iron Ore-to-Iron Ore Works #1, claim $500, outcome settle, paid $0, court Town Court — Ironbridge — petty_crime
-- dispute_0086 (permit, Lakeside): Mine applicants — Lakeside vs Lakeside Town Council, claim $1,000, outcome permit_upheld, paid $0, court Town Court — Ironbridge — petty_crime
-- dispute_0087 (contract, Harrowfield): Harrowfield Timber-to-Lumber Works #1 vs Harrowfield Timber-to-Lumber Works #2, claim $500, outcome settle, paid $148, court Town Court — Ironbridge — petty_crime
-- dispute_0088 (permit, Lakeside): Mine applicants — Lakeside vs Lakeside Town Council, claim $1,000, outcome permit_upheld, paid $0, court Town Court — Ironbridge — petty_crime
-- dispute_0089 (contract, Harrowfield): Harrowfield Timber-to-Lumber Works #1 vs Harrowfield Timber-to-Lumber Works #2, claim $500, outcome settle, paid $0, court Town Court — Ironbridge — petty_crime
-- dispute_0090 (petty_crime, Ironbridge): Personal Care — Ironbridge — Care Shortage vs Offender — Ironbridge, claim $185, outcome punished_petty, paid $0, court Town Court — Ironbridge — petty_crime
-- dispute_0091 (permit, Lakeside): Energy applicants — Lakeside vs Lakeside Town Council, claim $1,350, outcome permit_reversed, paid $0, court Town Court — Ironbridge — petty_crime
-- dispute_0092 (petty_crime, Ironbridge): Personal Care — Ironbridge — Care Shortage vs Offender — Ironbridge, claim $80, outcome punished_petty, paid $0, court Town Court — Ironbridge — petty_crime
-- dispute_0093 (white_collar, Ironbridge): Ironbridge Coal-to-Coal Works #1 vs Manager — Ironbridge Coal-to-Coal Works #1, claim $861, outcome punished_white_collar, paid $0, court Town Court — Ironbridge — petty_crime
-- dispute_0094 (contract, Ironbridge): Ironbridge -to-Power Distribution Works #1 vs Ironbridge Iron Ore-to-Iron Ore Works #1, claim $500, outcome settle, paid $0, court Town Court — Ironbridge — petty_crime
-- dispute_0095 (labour, Harrowfield): Displaced Harrowfield Timber-to-Lumber Works #1 vs Harrowfield -to-Power Distribution Works #1, claim $600, outcome award, paid $600, court Town Court — Harrowfield — permit
-- dispute_0096 (labour, Ironbridge): Displaced Ironbridge Timber-to-Lumber Works #1 vs Ironbridge -to-Power Distribution Works #1, claim $1,250, outcome award, paid $1,250, court Town Court — Ironbridge — petty_crime
-- dispute_0097 (permit, Harrowfield): Mine applicants — Harrowfield vs Harrowfield Town Council, claim $1,350, outcome permit_upheld, paid $0, court Town Court — Harrowfield — permit
-- dispute_0098 (petty_crime, Ironbridge): Personal Care — Ironbridge — Care Shortage vs Offender — Ironbridge, claim $157, outcome punished_petty, paid $0, court Town Court — Ironbridge — petty_crime
-- dispute_0099 (white_collar, Ironbridge): Ironbridge Lumber+Metal-to-Housing Material Works #1 vs Manager — Ironbridge Lumber+Metal-to-Housing Material Works #1, claim $1,370, outcome punished_white_collar, paid $557, court Town Court — Ironbridge — petty_crime
-- dispute_0100 (labour, Ironbridge): Displaced Ironbridge Timber-to-Lumber Works #1 vs Ironbridge -to-Power Distribution Works #1, claim $1,250, outcome award, paid $1,250, court Town Court — Ironbridge — petty_crime
-- dispute_0101 (permit, Harrowfield): Energy applicants — Harrowfield vs Harrowfield Town Council, claim $1,150, outcome permit_upheld, paid $0, court Town Court — Harrowfield — permit
-- dispute_0102 (petty_crime, Harrowfield): Meals — Harrowfield — Meal Shortage vs Offender — Harrowfield, claim $131, outcome punished_petty, paid $0, court Town Court — Harrowfield — permit
-- dispute_0103 (labour, Ironbridge): Displaced Ironbridge Timber-to-Lumber Works #1 vs Ironbridge -to-Power Distribution Works #1, claim $1,250, outcome settle, paid $625, court Town Court — Ironbridge — petty_crime
-- dispute_0104 (petty_crime, Lakeside): Store — Lakeside vs Offender — Lakeside, claim $186, outcome punished_petty, paid $0, court Town Court — Ironbridge — petty_crime
-- dispute_0105 (permit, Lakeside): Energy applicants — Lakeside vs Lakeside Town Council, claim $500, outcome permit_reversed, paid $0, court Town Court — Ironbridge — petty_crime
-- dispute_0106 (white_collar, Harrowfield): Personal Care — Harrowfield — Care Shortage vs Manager — Personal Care — Harrowfield — Care Shortage, claim $1,665, outcome punished_white_collar, paid $4,400, court Town Court — Ironbridge — petty_crime
-- dispute_0107 (permit, Lakeside): Mine applicants — Lakeside vs Lakeside Town Council, claim $1,000, outcome permit_upheld, paid $0, court Town Court — Ironbridge — petty_crime
-- dispute_0108 (permit, Harrowfield): Mine applicants — Harrowfield vs Harrowfield Town Council, claim $1,350, outcome permit_upheld, paid $0, court Town Court — Harrowfield — permit
-- dispute_0109 (white_collar, Ironbridge): Ironbridge Lumber+Metal-to-Housing Material Works #2 vs Manager — Ironbridge Lumber+Metal-to-Housing Material Works #2, claim $1,790, outcome punished_white_collar, paid $502, court Town Court — Ironbridge — petty_crime
-- dispute_0110 (petty_crime, Lakeside): Store — Lakeside vs Offender — Lakeside, claim $51, outcome punished_petty, paid $0, court Town Court — Ironbridge — petty_crime
-- dispute_0111 (labour, Ironbridge): Displaced Ironbridge Timber-to-Lumber Works #1 vs Ironbridge -to-Power Distribution Works #1, claim $1,250, outcome settle, paid $625, court Town Court — Ironbridge — petty_crime
-- dispute_0112 (permit, Lakeside): Mine applicants — Lakeside vs Lakeside Town Council, claim $1,000, outcome permit_upheld, paid $0, court Town Court — Ironbridge — petty_crime
-- dispute_0113 (labour, Harrowfield): Displaced Harrowfield Timber-to-Lumber Works #1 vs Harrowfield -to-Power Distribution Works #1, claim $600, outcome settle, paid $224, court Town Court — Harrowfield — permit
-- dispute_0114 (white_collar, Ironbridge): Ironbridge Lumber+Metal-to-Housing Material Works #3 vs Manager — Ironbridge Lumber+Metal-to-Housing Material Works #3, claim $2,360, outcome punished_white_collar, paid $1,022, court Town Court — Ironbridge — petty_crime
-- dispute_0115 (white_collar, Harrowfield): Health Services — Harrowfield — Clinic Shortage vs Manager — Health Services — Harrowfield — Clinic Shortage, claim $2,399, outcome punished_white_collar, paid $4,965, court Town Court — Ironbridge — petty_crime
-- dispute_0116 (labour, Ironbridge): Displaced Ironbridge Timber-to-Lumber Works #1 vs Ironbridge -to-Power Distribution Works #1, claim $1,250, outcome dismiss, paid $0, court Town Court — Ironbridge — petty_crime
-- dispute_0117 (permit, Lakeside): Energy applicants — Lakeside vs Lakeside Town Council, claim $1,350, outcome permit_upheld, paid $0, court Town Court — Ironbridge — petty_crime
-- dispute_0118 (labour, Harrowfield): Displaced Harrowfield Timber-to-Lumber Works #1 vs Harrowfield -to-Power Distribution Works #1, claim $600, outcome settle, paid $0, court Town Court — Harrowfield — permit
-- dispute_0119 (petty_crime, Ironbridge): Personal Care — Ironbridge — Care Shortage vs Offender — Ironbridge, claim $93, outcome punished_petty, paid $0, court Town Court — Ironbridge — petty_crime
-- dispute_0120 (permit, Lakeside): Mine applicants — Lakeside vs Lakeside Town Council, claim $1,000, outcome permit_upheld, paid $0, court Town Court — Ironbridge — petty_crime
-- dispute_0121 (white_collar, Ironbridge): Ironbridge Lumber+Metal-to-Housing Material Works #6 vs Manager — Ironbridge Lumber+Metal-to-Housing Material Works #6, claim $1,409, outcome punished_white_collar, paid $195, court Town Court — Ironbridge — petty_crime
-- dispute_0122 (white_collar, Ironbridge): Personal Care — Ironbridge — Care Shortage vs Manager — Personal Care — Ironbridge — Care Shortage, claim $2,324, outcome punished_white_collar, paid $6,971, court Town Court — Ironbridge — petty_crime
-- dispute_0123 (permit, Harrowfield): Energy applicants — Harrowfield vs Harrowfield Town Council, claim $750, outcome permit_reversed, paid $0, court Town Court — Harrowfield — permit
-- dispute_0124 (permit, Harrowfield): Mine applicants — Harrowfield vs Harrowfield Town Council, claim $1,250, outcome permit_upheld, paid $0, court Town Court — Harrowfield — permit
-- dispute_0125 (white_collar, Ironbridge): Ironbridge Coal-to-Coal Works #5 vs Manager — Ironbridge Coal-to-Coal Works #5, claim $724, outcome punished_white_collar, paid $0, court Town Court — Ironbridge — petty_crime
-- dispute_0126 (petty_crime, Lakeside): Meals — Lakeside — Meal Shortage vs Offender — Lakeside, claim $137, outcome punished_petty, paid $0, court Town Court — Lakeside — permit
-- dispute_0127 (white_collar, Harrowfield): Personal Care — Harrowfield — Care Shortage vs Manager — Personal Care — Harrowfield — Care Shortage, claim $2,152, outcome punished_white_collar, paid $3,928, court Town Court — Ironbridge — petty_crime
-- dispute_0128 (permit, Harrowfield): Metal applicants — Harrowfield vs Harrowfield Town Council, claim $850, outcome permit_upheld, paid $0, court Town Court — Harrowfield — permit
-- dispute_0129 (petty_crime, Ironbridge): Personal Care — Ironbridge — Care Shortage vs Offender — Ironbridge, claim $59, outcome punished_petty, paid $0, court Town Court — Ironbridge — petty_crime
-- dispute_0130 (white_collar, Ironbridge): Ironbridge Coal-to-Coal Works #1 vs Manager — Ironbridge Coal-to-Coal Works #1, claim $859, outcome punished_white_collar, paid $0, court Town Court — Ironbridge — petty_crime
-- dispute_0131 (contract, Ironbridge): Ironbridge -to-Power Distribution Works #1 vs Ironbridge Iron Ore-to-Iron Ore Works #1, claim $500, outcome settle, paid $0, court Town Court — Ironbridge — petty_crime
-- dispute_0132 (permit, Lakeside): Energy applicants — Lakeside vs Lakeside Town Council, claim $500, outcome permit_reversed, paid $0, court Town Court — Lakeside — permit
-- dispute_0133 (permit, Harrowfield): Energy applicants — Harrowfield vs Harrowfield Town Council, claim $1,250, outcome permit_upheld, paid $0, court Town Court — Harrowfield — permit
-- dispute_0134 (white_collar, Ironbridge): Ironbridge Lumber+Metal-to-Housing Material Works #1 vs Manager — Ironbridge Lumber+Metal-to-Housing Material Works #1, claim $1,555, outcome punished_white_collar, paid $1,299, court Town Court — Ironbridge — petty_crime
-- dispute_0135 (labour, Ironbridge): Displaced Ironbridge Timber-to-Lumber Works #1 vs Ironbridge -to-Power Distribution Works #1, claim $1,250, outcome dismiss, paid $0, court Town Court — Ironbridge — petty_crime
-- dispute_0136 (permit, Lakeside): Energy applicants — Lakeside vs Lakeside Town Council, claim $1,150, outcome permit_upheld, paid $0, court Town Court — Lakeside — permit
-- dispute_0137 (permit, Harrowfield): Mine applicants — Harrowfield vs Harrowfield Town Council, claim $1,350, outcome permit_upheld, paid $0, court Town Court — Harrowfield — permit
-- dispute_0140 (permit, Lakeside): Mine applicants — Lakeside vs Lakeside Town Council, claim $1,000, outcome permit_upheld, paid $0, court Town Court — Lakeside — permit
-- dispute_0141 (labour, Harrowfield): Displaced Harrowfield Timber-to-Lumber Works #1 vs Harrowfield -to-Power Distribution Works #1, claim $600, outcome dismiss, paid $0, court Town Court — Harrowfield — permit
-- dispute_0142 (labour, Ironbridge): Displaced Ironbridge Timber-to-Lumber Works #1 vs Ironbridge -to-Power Distribution Works #1, claim $1,250, outcome dismiss, paid $0, court Town Court — Ironbridge — petty_crime
-- dispute_0143 (permit, Lakeside): Timber Camp applicants — Lakeside vs Lakeside Town Council, claim $1,150, outcome permit_upheld, paid $0, court Town Court — Lakeside — permit
-- dispute_0144 (labour, Harrowfield): Displaced Harrowfield Timber-to-Lumber Works #1 vs Harrowfield -to-Power Distribution Works #1, claim $600, outcome dismiss, paid $0, court Town Court — Harrowfield — permit
-- dispute_0146 (permit, Harrowfield): Metal applicants — Harrowfield vs Harrowfield Town Council, claim $750, outcome permit_upheld, paid $0, court Town Court — Harrowfield — permit
-- dispute_0149 (labour, Ironbridge): Displaced Ironbridge Timber-to-Lumber Works #1 vs Ironbridge -to-Power Distribution Works #1, claim $1,250, outcome dismiss, paid $0, court Town Court — Ironbridge — petty_crime
-- dispute_0150 (permit, Harrowfield): Energy applicants — Harrowfield vs Harrowfield Town Council, claim $1,350, outcome permit_upheld, paid $0, court Town Court — Harrowfield — permit
-- court transfers conserve: in $63,445 = out $63,445
-- Harrowfield lumber: trade stock 8 = school + informal
-- Lakeside lumber: trade stock 11 = school + informal
-- Ironbridge lumber: trade stock 28 = school + informal
-- Ironbridge metal: trade stock 41 = school + informal
-- Ironbridge tools: trade stock 20 = school + informal
-- Ironbridge housing_material: trade stock 58 = school + informal
-- Harrowfield tools: trade stock 6 = school + informal
-- Harrowfield housing_material: trade stock 5 = school + informal
-- Harrowfield furniture: trade stock 2 = school + informal
-- Harrowfield cloth: trade stock 4 = school + informal
-- Lakeside tools: trade stock 4 = school + informal
-- Lakeside housing_material: trade stock 7 = school + informal
-- Ironbridge cloth: trade stock 3 = school + informal
-- Lakeside cloth: trade stock 3 = school + informal
-- Lakeside furniture: trade stock 1 = school + informal
-- Ironbridge furniture: trade stock 2 = school + informal
-- Housing_Material — Ironbridge — Skilled Demand (housing_material, Ironbridge, operating): graduates 24, cohorts 2, instructors 4
-- Lumber — Ironbridge — Skilled Demand (lumber, Ironbridge, operating): graduates 12, cohorts 1, instructors 4
-- Metal — Ironbridge — Skilled Demand (metal, Ironbridge, operating): graduates 12, cohorts 1, instructors 4
-- Tools — Ironbridge — Skilled Demand (tools, Ironbridge, operating): graduates 0, cohorts 0, instructors 4
-- Housing_Material — Lakeside — Skilled Demand (housing_material, Lakeside, operating): graduates 0, cohorts 0, instructors 4
-- Ironbridge tiers: low 3780, medium 1750, high 75, elite 3, total 5608
-- Lakeside tiers: low 2835, medium 1178, high 36, elite 1, total 4050
-- Harrowfield tiers: low 1890, medium 774, high 35, elite 1, total 2700
-- culture Ironbridge — Local Provision (Ironbridge): size 1056, dominant Local Provision, sectors ['Construction', 'Energy', 'Metal', 'Mine', 'Timber', 'Timber Camp', 'Tools']
-- culture Harrowfield — Local Provision (Harrowfield): size 151, dominant Local Provision, sectors ['Construction', 'Energy', 'Timber', 'Tools']
-- Personal Care — Ironbridge — Care Shortage (personal_care, Ironbridge, operating): formed day 21, staff 15, quality 1.00, delivered 5104, revenue $91,755, cost $11,943
-- Entertainment — Ironbridge — Leisure Shortage (entertainment_leisure, Ironbridge, operating): formed day 23, staff 10, quality 1.00, delivered 6155, revenue $55,275, cost $7,340
-- Repair Services — Ironbridge — Repair Shortage (repair_services, Ironbridge, operating): formed day 24, staff 11, quality 0.99, delivered 1476, revenue $35,674, cost $5,268
-- Library — Ironbridge — Reading Shortage (library, Ironbridge, operating): formed day 27, staff 7, quality 1.00, delivered 7795, revenue $0, cost $2,211
-- Library — Ironbridge — Reading Shortage (library, Ironbridge, operating): formed day 34, staff 4, quality 1.00, delivered 3825, revenue $0, cost $1,686
-- Repair Services — Ironbridge — Repair Shortage (repair_services, Ironbridge, operating): formed day 33, staff 10, quality 0.94, delivered 956, revenue $22,202, cost $3,502
-- Professional Services — Ironbridge — Bookkeeping Shortage (professional_services, Ironbridge, operating): formed day 55, staff 3, quality 1.00, delivered 164, revenue $6,437, cost $1,034
-- Meals — Ironbridge — Meal Shortage (meals_out, Ironbridge, operating): formed day 57, staff 10, quality 0.81, delivered 550, revenue $5,925, cost $1,232
-- Meals — Harrowfield — Meal Shortage (meals_out, Harrowfield, operating): formed day 58, staff 7, quality 0.94, delivered 889, revenue $9,319, cost $1,477
-- Personal Care — Harrowfield — Care Shortage (personal_care, Harrowfield, operating): formed day 59, staff 7, quality 1.00, delivered 720, revenue $13,829, cost $1,959
-- Health Services — Ironbridge — Clinic Shortage (health_services, Ironbridge, operating): formed day 61, staff 11, quality 0.96, delivered 380, revenue $10,229, cost $1,655
-- Health Services — Harrowfield — Clinic Shortage (health_services, Harrowfield, operating): formed day 61, staff 6, quality 1.00, delivered 409, revenue $12,954, cost $1,805
-- Meals — Ironbridge — Meal Shortage (meals_out, Ironbridge, operating): formed day 62, staff 10, quality 0.86, delivered 550, revenue $5,980, cost $1,138
-- Entertainment — Harrowfield — Leisure Shortage (entertainment_leisure, Harrowfield, operating): formed day 62, staff 5, quality 1.00, delivered 796, revenue $7,432, cost $1,158
-- Meals — Harrowfield — Meal Shortage (meals_out, Harrowfield, operating): formed day 63, staff 7, quality 0.99, delivered 840, revenue $8,629, cost $1,331
-- Repair Services — Harrowfield — Repair Shortage (repair_services, Harrowfield, operating): formed day 64, staff 7, quality 1.00, delivered 318, revenue $8,920, cost $1,349
-- Library — Harrowfield — Reading Shortage (library, Harrowfield, operating): formed day 66, staff 5, quality 1.00, delivered 1135, revenue $0, cost $650
-- Health Services — Ironbridge — Clinic Shortage (health_services, Ironbridge, operating): formed day 67, staff 11, quality 1.00, delivered 330, revenue $8,565, cost $1,340
-- Meals — Lakeside — Meal Shortage (meals_out, Lakeside, operating): formed day 68, staff 10, quality 0.93, delivered 472, revenue $5,654, cost $982
-- Professional Services — Harrowfield — Bookkeeping Shortage (professional_services, Harrowfield, operating): formed day 68, staff 3, quality 1.00, delivered 68, revenue $2,412, cost $513
-- Personal Care — Lakeside — Care Shortage (personal_care, Lakeside, operating): formed day 69, staff 11, quality 1.00, delivered 462, revenue $8,744, cost $1,316
-- Health Services — Lakeside — Clinic Shortage (health_services, Lakeside, operating): formed day 71, staff 9, quality 1.00, delivered 202, revenue $6,442, cost $999
-- Professional Services — Lakeside — Bookkeeping Shortage (professional_services, Lakeside, operating): formed day 71, staff 3, quality 1.00, delivered 44, revenue $1,574, cost $403
-- Entertainment — Lakeside — Leisure Shortage (entertainment_leisure, Lakeside, operating): formed day 72, staff 7, quality 1.00, delivered 315, revenue $3,036, cost $590
-- Meals — Lakeside — Meal Shortage (meals_out, Lakeside, operating): formed day 73, staff 9, quality 0.98, delivered 203, revenue $2,152, cost $491
-- Repair Services — Lakeside — Repair Shortage (repair_services, Lakeside, operating): formed day 74, staff 10, quality 1.00, delivered 75, revenue $2,128, cost $474
-- Ironbridge meals_out: demand 261, delivered 125, unmet 136, price $10.18
-- Ironbridge personal_care: demand 104, delivered 95, unmet 10, price $16.37
-- Ironbridge professional_services: demand 20, delivered 9, unmet 10, price $44.00
-- Ironbridge health_services: demand 73, delivered 73, unmet 0, price $23.80
-- Ironbridge entertainment_leisure: demand 130, delivered 118, unmet 12, price $8.19
-- Ironbridge repair_services: demand 64, delivered 64, unmet 0, price $22.03
-- Ironbridge library: demand 261, delivered 260, unmet 0, price $0.00
-- Lakeside meals_out: demand 208, delivered 160, unmet 48, price $9.66
-- Lakeside personal_care: demand 83, delivered 66, unmet 17, price $17.22
-- Lakeside professional_services: demand 10, delivered 9, unmet 1, price $33.66
-- Lakeside health_services: demand 52, delivered 40, unmet 12, price $28.94
-- Lakeside entertainment_leisure: demand 104, delivered 79, unmet 25, price $8.77
-- Lakeside repair_services: demand 47, delivered 38, unmet 10, price $25.84
-- Lakeside library: demand 208, delivered 0, unmet 208, price $0.00
-- Harrowfield meals_out: demand 138, delivered 138, unmet 0, price $9.36
-- Harrowfield personal_care: demand 55, delivered 42, unmet 13, price $17.46
-- Harrowfield professional_services: demand 9, delivered 9, unmet 0, price $33.18
-- Harrowfield health_services: demand 35, delivered 27, unmet 7, price $28.81
-- Harrowfield entertainment_leisure: demand 69, delivered 57, unmet 12, price $8.50
-- Harrowfield repair_services: demand 33, delivered 26, unmet 7, price $25.77
-- Harrowfield library: demand 138, delivered 113, unmet 25, price $0.00
-- Labour — Ironbridge — Shortage (union, Ironbridge, operating): proto day 2, charter day 17, formed day 19, staff 5
-- Credit — Ironbridge — Capital Shortage (bank, Ironbridge, operating): proto day 30, charter day 57, formed day 60, staff 10
-- Credit — Ironbridge — Capital Shortage: deposits $2,327, loans $2,977, equity $1,080, cash $334, defaults 0
-- Government of Valdris: $120,000 + $91,256 - $49,100 = $162,156
-- Central Province: $30,000 + $55,154 - $18,750 = $66,404
-- Northfield County: $15,000 + $31,558 - $9,000 = $37,558
-- Southport County: $15,000 + $5,899 - $9,000 = $11,899
-- Ironbridge Town Council: $5,000 + $40,862 - $11,468 = $34,393
-- Lakeside Town Council: $5,000 + $5,112 - $12,909 = $-2,797
-- Harrowfield Town Council: $5,000 + $18,109 - $9,110 = $13,999
-- Northfield County grievance 0.875 (towns Ironbridge, Harrowfield)
-- Southport County grievance 0.955 (towns Lakeside)
-- country grievance 0.902
-- policy change day 4: state env_standard 0.1 -> 0.25 (Green Accord influence 0.22 >= 0.2)
-- Ironbridge: grid demand 396, delivered 62, shortfall 335
-- Lakeside: grid demand 206, delivered 0, shortfall 206
-- Harrowfield: grid demand 176, delivered 3, shortfall 173
-- operations: 137
-- sites pending: 28
-- factions: 3
+- court payments from company/corp cash: $48,799.74; assessed but unpaid (no cash account): $11,311.55
+- Town Court — Fenley — petty_crime (town, Fenley, operating): formed day 23, staff 6, legitimacy 1.00, cases heard 157
+- dispute_0001 (petty_crime, Fenley): Store — Fenley vs Offender — Fenley, claim $184, outcome dismissed_on_delay, paid $0, court 
+- dispute_0002 (petty_crime, Fenley): Store — Fenley vs Offender — Fenley, claim $153, outcome punished_petty, paid $0, court Town Court — Fenley — petty_crime
+- dispute_0003 (petty_crime, Fenley): Store — Fenley vs Offender — Fenley, claim $80, outcome punished_petty, paid $0, court Town Court — Fenley — petty_crime
+- dispute_0004 (petty_crime, Corshire): Store — Corshire vs Offender — Corshire, claim $136, outcome punished_petty, paid $0, court Town Court — Fenley — petty_crime
+- dispute_0005 (contract, Fenley): Fenley -to-Power Distribution Works #1 vs Fenley -to-Power Distribution Works #1, claim $500, outcome settle, paid $250, court Town Court — Fenley — petty_crime
+- dispute_0006 (petty_crime, Fenley): Store — Fenley vs Offender — Fenley, claim $51, outcome punished_petty, paid $0, court Town Court — Fenley — petty_crime
+- dispute_0007 (contract, Fenley): Fenley -to-Power Distribution Works #1 vs Fenley -to-Power Distribution Works #1, claim $500, outcome settle, paid $250, court Town Court — Fenley — petty_crime
+- dispute_0008 (petty_crime, Fenley): Store — Fenley vs Offender — Fenley, claim $179, outcome punished_petty, paid $0, court Town Court — Fenley — petty_crime
+- dispute_0009 (petty_crime, Corshire): Store — Corshire vs Offender — Corshire, claim $163, outcome punished_petty, paid $0, court Town Court — Fenley — petty_crime
+- dispute_0010 (petty_crime, Fenley): Store — Fenley vs Offender — Fenley, claim $103, outcome punished_petty, paid $0, court Town Court — Fenley — petty_crime
+- dispute_0011 (white_collar, Fenley): Fenley Coal-to-Coal Works #1 vs Manager — Fenley Coal-to-Coal Works #1, claim $1,573, outcome punished_white_collar, paid $0, court Town Court — Fenley — petty_crime
+- dispute_0012 (petty_crime, Corshire): Store — Corshire vs Offender — Corshire, claim $125, outcome punished_petty, paid $0, court Town Court — Fenley — petty_crime
+- dispute_0013 (petty_crime, Wenland): Store — Wenland vs Offender — Wenland, claim $116, outcome punished_petty, paid $0, court Town Court — Fenley — petty_crime
+- dispute_0014 (petty_crime, Corshire): Store — Corshire vs Offender — Corshire, claim $176, outcome punished_petty, paid $0, court Town Court — Fenley — petty_crime
+- dispute_0015 (petty_crime, Wenland): Store — Wenland vs Offender — Wenland, claim $159, outcome punished_petty, paid $0, court Town Court — Fenley — petty_crime
+- dispute_0016 (contract, Fenley): Fenley -to-Power Distribution Works #1 vs Fenley Iron Ore-to-Iron Ore Works #1, claim $500, outcome settle, paid $0, court Town Court — Fenley — petty_crime
+- dispute_0017 (petty_crime, Wenland): Store — Wenland vs Offender — Wenland, claim $126, outcome punished_petty, paid $0, court Town Court — Fenley — petty_crime
+- dispute_0018 (petty_crime, Corshire): Store — Corshire vs Offender — Corshire, claim $147, outcome punished_petty, paid $0, court Town Court — Fenley — petty_crime
+- dispute_0019 (contract, Fenley): Fenley -to-Power Distribution Works #1 vs Fenley Iron Ore-to-Iron Ore Works #1, claim $500, outcome settle, paid $0, court Town Court — Fenley — petty_crime
+- dispute_0020 (permit, Corshire): Mine applicants — Corshire vs Corshire Town Council, claim $1,350, outcome permit_reversed, paid $0, court Town Court — Fenley — petty_crime
+- dispute_0021 (contract, Fenley): Fenley -to-Power Distribution Works #1 vs Fenley Iron Ore-to-Iron Ore Works #1, claim $500, outcome settle, paid $0, court Town Court — Fenley — petty_crime
+- dispute_0022 (permit, Corshire): Mine applicants — Corshire vs Corshire Town Council, claim $1,150, outcome permit_reversed, paid $0, court Town Court — Fenley — petty_crime
+- dispute_0023 (contract, Wenland): Wenland Timber-to-Lumber Works #1 vs Wenland Timber-to-Lumber Works #2, claim $864, outcome settle, paid $226, court Town Court — Fenley — petty_crime
+- dispute_0024 (permit, Corshire): Timber Camp applicants — Corshire vs Corshire Town Council, claim $1,350, outcome permit_reversed, paid $0, court Town Court — Fenley — petty_crime
+- dispute_0025 (permit, Wenland): Mine applicants — Wenland vs Wenland Town Council, claim $1,000, outcome permit_reversed, paid $0, court Town Court — Fenley — petty_crime
+- dispute_0026 (permit, Corshire): Mine applicants — Corshire vs Corshire Town Council, claim $1,250, outcome permit_reversed, paid $0, court Town Court — Fenley — petty_crime
+- dispute_0027 (petty_crime, Fenley): Meals — Fenley — Meal Shortage vs Offender — Fenley, claim $132, outcome punished_petty, paid $0, court Town Court — Fenley — petty_crime
+- dispute_0028 (white_collar, Wenland): Wenland Timber-to-Lumber Works #2 vs Manager — Wenland Timber-to-Lumber Works #2, claim $762, outcome punished_white_collar, paid $83, court Town Court — Fenley — petty_crime
+- dispute_0029 (contract, Fenley): Fenley -to-Power Distribution Works #1 vs Fenley Iron Ore-to-Iron Ore Works #1, claim $500, outcome settle, paid $0, court Town Court — Fenley — petty_crime
+- dispute_0030 (petty_crime, Wenland): Store — Wenland vs Offender — Wenland, claim $111, outcome punished_petty, paid $0, court Town Court — Fenley — petty_crime
+- dispute_0031 (contract, Fenley): Fenley -to-Power Distribution Works #1 vs Fenley Iron Ore-to-Iron Ore Works #1, claim $500, outcome settle, paid $0, court Town Court — Fenley — petty_crime
+- dispute_0032 (contract, Wenland): Wenland Timber-to-Lumber Works #1 vs Wenland Timber-to-Lumber Works #2, claim $864, outcome settle, paid $90, court Town Court — Fenley — petty_crime
+- dispute_0033 (permit, Corshire): Mine applicants — Corshire vs Corshire Town Council, claim $1,250, outcome permit_reversed, paid $0, court Town Court — Fenley — petty_crime
+- dispute_0034 (petty_crime, Corshire): Store — Corshire vs Offender — Corshire, claim $145, outcome punished_petty, paid $0, court Town Court — Fenley — petty_crime
+- dispute_0035 (contract, Fenley): Fenley -to-Power Distribution Works #1 vs Fenley Iron Ore-to-Iron Ore Works #1, claim $500, outcome settle, paid $0, court Town Court — Fenley — petty_crime
+- dispute_0036 (permit, Wenland): Mine applicants — Wenland vs Wenland Town Council, claim $1,000, outcome permit_reversed, paid $0, court Town Court — Fenley — petty_crime
+- dispute_0037 (contract, Corshire): Corshire Timber-to-Lumber Works #1 vs Corshire Timber-to-Lumber Works #2, claim $736, outcome settle, paid $293, court Town Court — Fenley — petty_crime
+- dispute_0038 (permit, Wenland): Mine applicants — Wenland vs Wenland Town Council, claim $1,000, outcome permit_reversed, paid $0, court Town Court — Fenley — petty_crime
+- dispute_0039 (permit, Corshire): Timber Camp applicants — Corshire vs Corshire Town Council, claim $1,250, outcome permit_reversed, paid $0, court Town Court — Fenley — petty_crime
+- dispute_0040 (petty_crime, Fenley): Personal Care — Fenley — Care Shortage vs Offender — Fenley, claim $174, outcome punished_petty, paid $0, court Town Court — Fenley — petty_crime
+- dispute_0041 (permit, Wenland): Mine applicants — Wenland vs Wenland Town Council, claim $1,000, outcome permit_reversed, paid $0, court Town Court — Fenley — petty_crime
+- dispute_0042 (permit, Corshire): Mine applicants — Corshire vs Corshire Town Council, claim $1,250, outcome permit_reversed, paid $0, court Town Court — Fenley — petty_crime
+- dispute_0043 (permit, Wenland): Timber Camp applicants — Wenland vs Wenland Town Council, claim $1,150, outcome permit_reversed, paid $0, court Town Court — Fenley — petty_crime
+- dispute_0044 (contract, Corshire): Corshire Timber-to-Lumber Works #1 vs Corshire Timber-to-Lumber Works #2, claim $736, outcome settle, paid $115, court Town Court — Fenley — petty_crime
+- dispute_0045 (permit, Wenland): Mine applicants — Wenland vs Wenland Town Council, claim $1,000, outcome permit_reversed, paid $0, court Town Court — Fenley — petty_crime
+- dispute_0046 (permit, Corshire): Mine applicants — Corshire vs Corshire Town Council, claim $1,150, outcome permit_upheld, paid $0, court Town Court — Fenley — petty_crime
+- dispute_0047 (petty_crime, Fenley): Personal Care — Fenley — Care Shortage vs Offender — Fenley, claim $179, outcome punished_petty, paid $0, court Town Court — Fenley — petty_crime
+- dispute_0048 (white_collar, Fenley): Entertainment — Fenley — Leisure Shortage vs Manager — Entertainment — Fenley — Leisure Shortage, claim $829, outcome punished_white_collar, paid $2,487, court Town Court — Fenley — petty_crime
+- dispute_0049 (petty_crime, Corshire): Store — Corshire vs Offender — Corshire, claim $93, outcome punished_petty, paid $0, court Town Court — Fenley — petty_crime
+- dispute_0050 (white_collar, Corshire): Corshire Timber-to-Lumber Works #2 vs Manager — Corshire Timber-to-Lumber Works #2, claim $1,143, outcome punished_white_collar, paid $35, court Town Court — Fenley — petty_crime
+- dispute_0051 (contract, Wenland): Wenland Timber-to-Lumber Works #1 vs Wenland Timber-to-Lumber Works #2, claim $864, outcome settle, paid $271, court Town Court — Fenley — petty_crime
+- dispute_0052 (contract, Corshire): Corshire Timber-to-Lumber Works #1 vs Corshire Timber-to-Lumber Works #2, claim $736, outcome settle, paid $38, court Town Court — Fenley — petty_crime
+- dispute_0053 (petty_crime, Corshire): Store — Corshire vs Offender — Corshire, claim $68, outcome punished_petty, paid $0, court Town Court — Fenley — petty_crime
+- dispute_0054 (permit, Wenland): Mine applicants — Wenland vs Wenland Town Council, claim $1,000, outcome permit_reversed, paid $0, court Town Court — Fenley — petty_crime
+- dispute_0055 (permit, Corshire): Mine applicants — Corshire vs Corshire Town Council, claim $1,350, outcome permit_reversed, paid $0, court Town Court — Fenley — petty_crime
+- dispute_0056 (contract, Wenland): Wenland Timber-to-Lumber Works #1 vs Wenland Timber-to-Lumber Works #2, claim $864, outcome settle, paid $90, court Town Court — Fenley — petty_crime
+- dispute_0057 (permit, Corshire): Timber Camp applicants — Corshire vs Corshire Town Council, claim $1,350, outcome permit_reversed, paid $0, court Town Court — Fenley — petty_crime
+- dispute_0058 (white_collar, Fenley): Repair Services — Fenley — Repair Shortage vs Manager — Repair Services — Fenley — Repair Shortage, claim $2,439, outcome punished_white_collar, paid $7,316, court Town Court — Fenley — petty_crime
+- dispute_0059 (contract, Fenley): Fenley -to-Power Distribution Works #1 vs Fenley Iron Ore-to-Iron Ore Works #1, claim $500, outcome settle, paid $250, court Town Court — Fenley — petty_crime
+- dispute_0060 (permit, Wenland): Mine applicants — Wenland vs Wenland Town Council, claim $1,000, outcome permit_reversed, paid $0, court Town Court — Fenley — petty_crime
+- dispute_0061 (permit, Corshire): Mine applicants — Corshire vs Corshire Town Council, claim $1,350, outcome permit_upheld, paid $0, court Town Court — Fenley — petty_crime
+- dispute_0062 (contract, Fenley): Fenley -to-Power Distribution Works #1 vs Fenley Iron Ore-to-Iron Ore Works #1, claim $500, outcome settle, paid $132, court Town Court — Fenley — petty_crime
+- dispute_0063 (permit, Wenland): Timber Camp applicants — Wenland vs Wenland Town Council, claim $1,350, outcome permit_reversed, paid $0, court Town Court — Fenley — petty_crime
+- dispute_0064 (permit, Corshire): Timber Camp applicants — Corshire vs Corshire Town Council, claim $1,350, outcome permit_upheld, paid $0, court Town Court — Fenley — petty_crime
+- dispute_0065 (petty_crime, Wenland): Store — Wenland vs Offender — Wenland, claim $185, outcome punished_petty, paid $0, court Town Court — Fenley — petty_crime
+- dispute_0066 (contract, Fenley): Fenley -to-Power Distribution Works #1 vs Fenley Iron Ore-to-Iron Ore Works #1, claim $500, outcome settle, paid $0, court Town Court — Fenley — petty_crime
+- dispute_0067 (contract, Corshire): Corshire Timber-to-Lumber Works #1 vs Corshire Timber-to-Lumber Works #2, claim $736, outcome settle, paid $239, court Town Court — Fenley — petty_crime
+- dispute_0068 (petty_crime, Fenley): Personal Care — Fenley — Care Shortage vs Offender — Fenley, claim $56, outcome punished_petty, paid $0, court Town Court — Fenley — petty_crime
+- dispute_0069 (permit, Corshire): Mine applicants — Corshire vs Corshire Town Council, claim $1,150, outcome permit_upheld, paid $0, court Town Court — Fenley — petty_crime
+- dispute_0070 (petty_crime, Fenley): Personal Care — Fenley — Care Shortage vs Offender — Fenley, claim $182, outcome punished_petty, paid $0, court Town Court — Fenley — petty_crime
+- dispute_0071 (white_collar, Fenley): Fenley Iron Ore+Coal-to-Metal Works #1 vs Manager — Fenley Iron Ore+Coal-to-Metal Works #1, claim $901, outcome punished_white_collar, paid $380, court Town Court — Fenley — petty_crime
+- dispute_0072 (petty_crime, Fenley): Personal Care — Fenley — Care Shortage vs Offender — Fenley, claim $191, outcome punished_petty, paid $0, court Town Court — Fenley — petty_crime
+- dispute_0073 (contract, Wenland): Wenland Timber-to-Lumber Works #1 vs Wenland Timber-to-Lumber Works #2, claim $864, outcome settle, paid $316, court Town Court — Fenley — petty_crime
+- dispute_0074 (permit, Corshire): Mine applicants — Corshire vs Corshire Town Council, claim $1,250, outcome permit_upheld, paid $0, court Town Court — Fenley — petty_crime
+- dispute_0075 (permit, Wenland): Mine applicants — Wenland vs Wenland Town Council, claim $1,000, outcome permit_upheld, paid $0, court Town Court — Fenley — petty_crime
+- dispute_0076 (permit, Wenland): Mine applicants — Wenland vs Wenland Town Council, claim $1,000, outcome permit_upheld, paid $0, court Town Court — Fenley — petty_crime
+- dispute_0077 (contract, Corshire): Corshire Timber-to-Lumber Works #1 vs Corshire Timber-to-Lumber Works #2, claim $736, outcome settle, paid $191, court Town Court — Fenley — petty_crime
+- dispute_0078 (white_collar, Fenley): Repair Services — Fenley — Repair Shortage vs Manager — Repair Services — Fenley — Repair Shortage, claim $1,880, outcome punished_white_collar, paid $5,640, court Town Court — Fenley — petty_crime
+- dispute_0079 (contract, Wenland): Wenland Timber-to-Lumber Works #1 vs Wenland Timber-to-Lumber Works #2, claim $864, outcome settle, paid $135, court Town Court — Fenley — petty_crime
+- dispute_0080 (permit, Corshire): Metal applicants — Corshire vs Corshire Town Council, claim $650, outcome permit_upheld, paid $0, court Town Court — Fenley — petty_crime
+- dispute_0081 (petty_crime, Fenley): Personal Care — Fenley — Care Shortage vs Offender — Fenley, claim $177, outcome punished_petty, paid $0, court Town Court — Fenley — petty_crime
+- dispute_0082 (white_collar, Fenley): Fenley Coal-to-Coal Works #2 vs Manager — Fenley Coal-to-Coal Works #2, claim $2,448, outcome punished_white_collar, paid $0, court Town Court — Fenley — petty_crime
+- dispute_0083 (contract, Wenland): Wenland Timber-to-Lumber Works #1 vs Wenland Timber-to-Lumber Works #2, claim $864, outcome settle, paid $45, court Town Court — Fenley — petty_crime
+- dispute_0084 (contract, Corshire): Corshire Timber-to-Lumber Works #1 vs Corshire Timber-to-Lumber Works #2, claim $736, outcome settle, paid $80, court Town Court — Fenley — petty_crime
+- dispute_0085 (contract, Fenley): Fenley -to-Power Distribution Works #1 vs Fenley Iron Ore-to-Iron Ore Works #1, claim $500, outcome settle, paid $0, court Town Court — Fenley — petty_crime
+- dispute_0086 (permit, Wenland): Mine applicants — Wenland vs Wenland Town Council, claim $1,000, outcome permit_upheld, paid $0, court Town Court — Fenley — petty_crime
+- dispute_0087 (permit, Corshire): Mine applicants — Corshire vs Corshire Town Council, claim $1,350, outcome permit_upheld, paid $0, court Town Court — Fenley — petty_crime
+- dispute_0088 (permit, Wenland): Mine applicants — Wenland vs Wenland Town Council, claim $1,000, outcome permit_upheld, paid $0, court Town Court — Fenley — petty_crime
+- dispute_0089 (petty_crime, Fenley): Personal Care — Fenley — Care Shortage vs Offender — Fenley, claim $99, outcome punished_petty, paid $0, court Town Court — Fenley — petty_crime
+- dispute_0090 (petty_crime, Wenland): Store — Wenland vs Offender — Wenland, claim $115, outcome punished_petty, paid $0, court Town Court — Fenley — petty_crime
+- dispute_0091 (contract, Fenley): Fenley -to-Power Distribution Works #1 vs Fenley Iron Ore-to-Iron Ore Works #1, claim $500, outcome settle, paid $0, court Town Court — Fenley — petty_crime
+- dispute_0092 (permit, Wenland): Mine applicants — Wenland vs Wenland Town Council, claim $1,000, outcome permit_upheld, paid $0, court Town Court — Fenley — petty_crime
+- dispute_0093 (petty_crime, Fenley): Personal Care — Fenley — Care Shortage vs Offender — Fenley, claim $108, outcome punished_petty, paid $0, court Town Court — Fenley — petty_crime
+- dispute_0094 (contract, Corshire): Corshire Timber-to-Lumber Works #1 vs Corshire Timber-to-Lumber Works #2, claim $736, outcome settle, paid $139, court Town Court — Fenley — petty_crime
+- dispute_0095 (white_collar, Fenley): Fenley Iron Ore+Coal-to-Metal Works #2 vs Manager — Fenley Iron Ore+Coal-to-Metal Works #2, claim $1,233, outcome punished_white_collar, paid $453, court Town Court — Fenley — petty_crime
+- dispute_0096 (permit, Corshire): Mine applicants — Corshire vs Corshire Town Council, claim $1,150, outcome permit_upheld, paid $0, court Town Court — Fenley — petty_crime
+- dispute_0097 (petty_crime, Wenland): Store — Wenland vs Offender — Wenland, claim $186, outcome punished_petty, paid $0, court Town Court — Fenley — petty_crime
+- dispute_0098 (contract, Fenley): Fenley -to-Power Distribution Works #1 vs Fenley Iron Ore-to-Iron Ore Works #1, claim $500, outcome settle, paid $0, court Town Court — Fenley — petty_crime
+- dispute_0099 (permit, Corshire): Mine applicants — Corshire vs Corshire Town Council, claim $1,350, outcome permit_upheld, paid $0, court Town Court — Fenley — petty_crime
+- dispute_0100 (white_collar, Fenley): Entertainment — Fenley — Leisure Shortage vs Manager — Entertainment — Fenley — Leisure Shortage, claim $1,665, outcome punished_white_collar, paid $4,995, court Town Court — Fenley — petty_crime
+- dispute_0101 (permit, Wenland): Mine applicants — Wenland vs Wenland Town Council, claim $1,000, outcome permit_upheld, paid $0, court Town Court — Fenley — petty_crime
+- dispute_0102 (permit, Corshire): Mine applicants — Corshire vs Corshire Town Council, claim $1,350, outcome permit_upheld, paid $0, court Town Court — Fenley — petty_crime
+- dispute_0103 (white_collar, Wenland): Wenland Timber-to-Lumber Works #2 vs Manager — Wenland Timber-to-Lumber Works #2, claim $2,360, outcome punished_white_collar, paid $256, court Town Court — Fenley — petty_crime
+- dispute_0104 (contract, Wenland): Wenland Timber-to-Lumber Works #1 vs Wenland Timber-to-Lumber Works #2, claim $864, outcome settle, paid $35, court Town Court — Fenley — petty_crime
+- dispute_0105 (permit, Corshire): Energy applicants — Corshire vs Corshire Town Council, claim $500, outcome permit_reversed, paid $0, court Town Court — Fenley — petty_crime
+- dispute_0106 (white_collar, Fenley): Fenley Iron Ore+Coal-to-Metal Works #2 vs Manager — Fenley Iron Ore+Coal-to-Metal Works #2, claim $2,399, outcome punished_white_collar, paid $427, court Town Court — Fenley — petty_crime
+- dispute_0107 (contract, Fenley): Fenley -to-Power Distribution Works #1 vs Fenley Iron Ore-to-Iron Ore Works #1, claim $500, outcome settle, paid $0, court Town Court — Fenley — petty_crime
+- dispute_0108 (permit, Wenland): Mine applicants — Wenland vs Wenland Town Council, claim $1,000, outcome permit_upheld, paid $0, court Town Court — Fenley — petty_crime
+- dispute_0109 (permit, Corshire): Mine applicants — Corshire vs Corshire Town Council, claim $1,350, outcome permit_upheld, paid $0, court Town Court — Fenley — petty_crime
+- dispute_0110 (petty_crime, Fenley): Personal Care — Fenley — Care Shortage vs Offender — Fenley, claim $119, outcome punished_petty, paid $0, court Town Court — Fenley — petty_crime
+- dispute_0111 (white_collar, Fenley): Fenley Coal-to-Coal Works #5 vs Manager — Fenley Coal-to-Coal Works #5, claim $1,409, outcome punished_white_collar, paid $0, court Town Court — Fenley — petty_crime
+- dispute_0112 (white_collar, Fenley): Entertainment — Fenley — Leisure Shortage vs Manager — Entertainment — Fenley — Leisure Shortage, claim $2,324, outcome punished_white_collar, paid $6,971, court Town Court — Fenley — petty_crime
+- dispute_0113 (contract, Fenley): Fenley -to-Power Distribution Works #1 vs Fenley Iron Ore-to-Iron Ore Works #1, claim $500, outcome settle, paid $0, court Town Court — Fenley — petty_crime
+- dispute_0114 (permit, Wenland): Energy applicants — Wenland vs Wenland Town Council, claim $500, outcome permit_reversed, paid $0, court Town Court — Fenley — petty_crime
+- dispute_0115 (permit, Corshire): Furniture applicants — Corshire vs Corshire Town Council, claim $500, outcome permit_reversed, paid $0, court Town Court — Fenley — petty_crime
+- dispute_0116 (permit, Wenland): Timber Camp applicants — Wenland vs Wenland Town Council, claim $1,350, outcome permit_upheld, paid $0, court Town Court — Fenley — petty_crime
+- dispute_0117 (permit, Corshire): Energy applicants — Corshire vs Corshire Town Council, claim $1,350, outcome permit_upheld, paid $0, court Town Court — Fenley — petty_crime
+- dispute_0118 (white_collar, Fenley): Repair Services — Fenley — Repair Shortage vs Manager — Repair Services — Fenley — Repair Shortage, claim $724, outcome punished_white_collar, paid $2,172, court Town Court — Fenley — petty_crime
+- dispute_0119 (permit, Wenland): Mine applicants — Wenland vs Wenland Town Council, claim $1,000, outcome permit_upheld, paid $0, court Town Court — Fenley — petty_crime
+- dispute_0120 (contract, Corshire): Corshire Timber-to-Lumber Works #1 vs Corshire Timber-to-Lumber Works #2, claim $736, outcome settle, paid $264, court Town Court — Fenley — petty_crime
+- dispute_0121 (petty_crime, Fenley): Personal Care — Fenley — Care Shortage vs Offender — Fenley, claim $73, outcome punished_petty, paid $0, court Town Court — Fenley — petty_crime
+- dispute_0122 (white_collar, Fenley): Fenley Timber-to-Timber Works #1 vs Manager — Fenley Timber-to-Timber Works #1, claim $2,152, outcome punished_white_collar, paid $0, court Town Court — Fenley — petty_crime
+- dispute_0123 (white_collar, Fenley): Fenley Lumber+Metal-to-Housing Material Works #4 vs Manager — Fenley Lumber+Metal-to-Housing Material Works #4, claim $859, outcome punished_white_collar, paid $35, court Town Court — Fenley — petty_crime
+- dispute_0124 (permit, Corshire): Metal applicants — Corshire vs Corshire Town Council, claim $850, outcome permit_upheld, paid $0, court Town Court — Fenley — petty_crime
+- dispute_0125 (white_collar, Fenley): Fenley Timber-to-Lumber Works #5 vs Manager — Fenley Timber-to-Lumber Works #5, claim $1,102, outcome punished_white_collar, paid $64, court Town Court — Fenley — petty_crime
+- dispute_0126 (white_collar, Fenley): Fenley Timber-to-Timber Works #3 vs Manager — Fenley Timber-to-Timber Works #3, claim $1,555, outcome punished_white_collar, paid $0, court Town Court — Fenley — petty_crime
+- dispute_0127 (contract, Fenley): Fenley -to-Power Distribution Works #1 vs Fenley Iron Ore-to-Iron Ore Works #1, claim $500, outcome settle, paid $0, court Town Court — Fenley — petty_crime
+- dispute_0128 (permit, Corshire): Energy applicants — Corshire vs Corshire Town Council, claim $1,150, outcome permit_upheld, paid $0, court Town Court — Fenley — petty_crime
+- dispute_0129 (permit, Wenland): Mine applicants — Wenland vs Wenland Town Council, claim $1,000, outcome permit_upheld, paid $0, court Town Court — Fenley — petty_crime
+- dispute_0130 (permit, Corshire): Mine applicants — Corshire vs Corshire Town Council, claim $1,250, outcome permit_upheld, paid $0, court Town Court — Fenley — petty_crime
+- dispute_0131 (white_collar, Fenley): Fenley Iron Ore-to-Iron Ore Works #2 vs Manager — Fenley Iron Ore-to-Iron Ore Works #2, claim $2,394, outcome punished_white_collar, paid $0, court Town Court — Fenley — petty_crime
+- dispute_0132 (white_collar, Fenley): Fenley Lumber+Metal-to-Housing Material Works #3 vs Manager — Fenley Lumber+Metal-to-Housing Material Works #3, claim $1,457, outcome punished_white_collar, paid $1,323, court Town Court — Fenley — petty_crime
+- dispute_0133 (white_collar, Fenley): Fenley Coal-to-Energy Works #5 vs Manager — Fenley Coal-to-Energy Works #5, claim $2,230, outcome punished_white_collar, paid $96, court Town Court — Fenley — petty_crime
+- dispute_0134 (permit, Wenland): Mine applicants — Wenland vs Wenland Town Council, claim $1,000, outcome permit_upheld, paid $0, court Town Court — Fenley — petty_crime
+- dispute_0135 (permit, Corshire): Energy applicants — Corshire vs Corshire Town Council, claim $750, outcome permit_reversed, paid $0, court Town Court — Fenley — petty_crime
+- dispute_0136 (contract, Wenland): Wenland Timber-to-Lumber Works #1 vs Wenland Timber-to-Lumber Works #2, claim $864, outcome settle, paid $300, court Town Court — Fenley — petty_crime
+- dispute_0137 (permit, Corshire): Furniture applicants — Corshire vs Corshire Town Council, claim $500, outcome permit_reversed, paid $0, court Town Court — Fenley — petty_crime
+- dispute_0138 (white_collar, Fenley): Fenley Coal-to-Coal Works #5 vs Manager — Fenley Coal-to-Coal Works #5, claim $568, outcome punished_white_collar, paid $0, court Town Court — Fenley — petty_crime
+- dispute_0139 (white_collar, Fenley): Fenley Iron Ore-to-Iron Ore Works #5 vs Manager — Fenley Iron Ore-to-Iron Ore Works #5, claim $1,222, outcome punished_white_collar, paid $0, court Town Court — Fenley — petty_crime
+- dispute_0140 (white_collar, Fenley): Personal Care — Fenley — Care Shortage vs Manager — Personal Care — Fenley — Care Shortage, claim $1,529, outcome punished_white_collar, paid $4,588, court Town Court — Fenley — petty_crime
+- dispute_0141 (petty_crime, Wenland): Store — Wenland vs Offender — Wenland, claim $52, outcome punished_petty, paid $0, court Town Court — Fenley — petty_crime
+- dispute_0142 (contract, Fenley): Fenley -to-Power Distribution Works #1 vs Fenley Iron Ore-to-Iron Ore Works #1, claim $500, outcome settle, paid $0, court Town Court — Fenley — petty_crime
+- dispute_0143 (contract, Wenland): Wenland Timber-to-Lumber Works #1 vs Wenland Timber-to-Lumber Works #2, claim $864, outcome settle, paid $23, court Town Court — Fenley — petty_crime
+- dispute_0144 (permit, Corshire): Energy applicants — Corshire vs Corshire Town Council, claim $1,350, outcome permit_upheld, paid $0, court Town Court — Fenley — petty_crime
+- dispute_0145 (petty_crime, Fenley): Personal Care — Fenley — Care Shortage vs Offender — Fenley, claim $125, outcome punished_petty, paid $0, court Town Court — Fenley — petty_crime
+- dispute_0146 (white_collar, Fenley): Fenley Timber-to-Timber Works #4 vs Manager — Fenley Timber-to-Timber Works #4, claim $1,988, outcome punished_white_collar, paid $0, court Town Court — Fenley — petty_crime
+- dispute_0147 (contract, Fenley): Fenley -to-Power Distribution Works #1 vs Fenley Iron Ore-to-Iron Ore Works #1, claim $500, outcome settle, paid $0, court Town Court — Fenley — petty_crime
+- dispute_0148 (permit, Wenland): Timber Camp applicants — Wenland vs Wenland Town Council, claim $1,250, outcome permit_upheld, paid $0, court Town Court — Fenley — petty_crime
+- dispute_0149 (white_collar, Fenley): Repair Services — Fenley — Repair Shortage vs Manager — Repair Services — Fenley — Repair Shortage, claim $1,827, outcome punished_white_collar, paid $5,480, court Town Court — Fenley — petty_crime
+- dispute_0150 (permit, Wenland): Metal applicants — Wenland vs Wenland Town Council, claim $1,350, outcome permit_upheld, paid $0, court Town Court — Fenley — petty_crime
+- dispute_0151 (white_collar, Fenley): Fenley Iron Ore+Coal-to-Metal Works #1 vs Manager — Fenley Iron Ore+Coal-to-Metal Works #1, claim $2,014, outcome punished_white_collar, paid $1,656, court Town Court — Fenley — petty_crime
+- dispute_0152 (white_collar, Fenley): Fenley Iron Ore-to-Iron Ore Works #5 vs Manager — Fenley Iron Ore-to-Iron Ore Works #5, claim $1,617, outcome punished_white_collar, paid $0, court Town Court — Fenley — petty_crime
+- dispute_0153 (contract, Fenley): Fenley -to-Power Distribution Works #1 vs Fenley Iron Ore-to-Iron Ore Works #1, claim $500, outcome settle, paid $0, court Town Court — Fenley — petty_crime
+- dispute_0156 (contract, Fenley): Fenley -to-Power Distribution Works #1 vs Fenley Iron Ore-to-Iron Ore Works #1, claim $500, outcome settle, paid $0, court Town Court — Fenley — petty_crime
+- dispute_0160 (contract, Fenley): Fenley -to-Power Distribution Works #1 vs Fenley Iron Ore-to-Iron Ore Works #1, claim $500, outcome settle, paid $0, court Town Court — Fenley — petty_crime
+- dispute_0166 (contract, Fenley): Fenley -to-Power Distribution Works #1 vs Fenley Iron Ore-to-Iron Ore Works #1, claim $500, outcome settle, paid $0, court Town Court — Fenley — petty_crime
+- dispute_0170 (contract, Fenley): Fenley -to-Power Distribution Works #1 vs Fenley Iron Ore-to-Iron Ore Works #1, claim $500, outcome settle, paid $0, court Town Court — Fenley — petty_crime
+- archived disputes: 0 (live 176, generated 176); archived records are no longer individually retrievable
+- court transfers conserve: in $57,800 = out $57,800
+- Corshire lumber: trade stock 23 = school + informal
+- Fenley lumber: trade stock 40 = school + informal
+- Wenland lumber: trade stock 31 = school + informal
+- Fenley metal: trade stock 37 = school + informal
+- Fenley tools: trade stock 28 = school + informal
+- Fenley housing_material: trade stock 48 = school + informal
+- Corshire tools: trade stock 8 = school + informal
+- Corshire housing_material: trade stock 9 = school + informal
+- Wenland tools: trade stock 14 = school + informal
+- Wenland housing_material: trade stock 15 = school + informal
+- Corshire cloth: trade stock 5 = school + informal
+- Fenley cloth: trade stock 7 = school + informal
+- Wenland cloth: trade stock 6 = school + informal
+- Wenland metal: trade stock 2 = school + informal
+- Wenland furniture: trade stock 2 = school + informal
+- Fenley furniture: trade stock 5 = school + informal
+- Fenley tiers: low 3780, medium 1762, high 96, elite 2, total 5640
+- Wenland tiers: low 2835, medium 1168, high 46, elite 1, total 4050
+- Corshire tiers: low 1890, medium 772, high 37, elite 1, total 2700
+- culture Fenley — Shared Services (Fenley): size 1384, dominant Shared Services, sectors ['Construction', 'Energy', 'Metal', 'Mine', 'Timber', 'Timber Camp', 'Tools']
+- culture Wenland — Local Provision (Wenland): size 473, dominant Local Provision, sectors ['Construction', 'Food', 'Health', 'Timber', 'Timber Camp', 'Tools']
+- culture Corshire — Workshop Scale (Corshire): size 601, dominant Workshop Scale, sectors ['Construction', 'Health', 'Mine', 'Textiles', 'Timber', 'Tools']
+- Personal Care — Fenley — Care Shortage (personal_care, Fenley, operating): formed day 21, staff 15, quality 1.00, delivered 5085, revenue $92,008, cost $11,971
+- Entertainment — Fenley — Leisure Shortage (entertainment_leisure, Fenley, operating): formed day 23, staff 10, quality 1.00, delivered 6131, revenue $55,433, cost $7,358
+- Repair Services — Fenley — Repair Shortage (repair_services, Fenley, operating): formed day 25, staff 11, quality 1.00, delivered 1944, revenue $52,992, cost $7,151
+- Library — Fenley — Reading Shortage (library, Fenley, operating): formed day 28, staff 7, quality 1.00, delivered 7749, revenue $0, cost $2,172
+- Library — Fenley — Reading Shortage (library, Fenley, operating): formed day 34, staff 4, quality 1.00, delivered 3888, revenue $0, cost $1,686
+- Meals — Fenley — Meal Shortage (meals_out, Fenley, operating): formed day 52, staff 10, quality 0.84, delivered 1176, revenue $16,940, cost $2,543
+- Professional Services — Fenley — Bookkeeping Shortage (professional_services, Fenley, operating): formed day 55, staff 3, quality 1.00, delivered 198, revenue $8,847, cost $1,299
+- Health Services — Fenley — Clinic Shortage (health_services, Fenley, operating): formed day 57, staff 11, quality 1.00, delivered 897, revenue $29,275, cost $3,838
+- Repair Services — Fenley — Repair Shortage (repair_services, Fenley, operating): formed day 57, staff 8, quality 1.00, delivered 505, revenue $12,496, cost $1,879
+- Fenley meals_out: demand 261, delivered 107, unmet 154, price $13.55
+- Fenley personal_care: demand 104, delivered 96, unmet 9, price $16.32
+- Fenley professional_services: demand 25, delivered 10, unmet 16, price $44.00
+- Fenley health_services: demand 74, delivered 53, unmet 21, price $29.97
+- Fenley entertainment_leisure: demand 130, delivered 120, unmet 11, price $8.16
+- Fenley repair_services: demand 67, delivered 67, unmet 0, price $22.88
+- Fenley library: demand 261, delivered 261, unmet 0, price $0.00
+- Wenland meals_out: demand 212, delivered 0, unmet 212, price $13.70
+- Wenland personal_care: demand 85, delivered 0, unmet 85, price $20.54
+- Wenland professional_services: demand 14, delivered 0, unmet 14, price $42.80
+- Wenland health_services: demand 53, delivered 0, unmet 53, price $34.24
+- Wenland entertainment_leisure: demand 106, delivered 0, unmet 106, price $10.27
+- Wenland repair_services: demand 51, delivered 0, unmet 51, price $30.82
+- Wenland library: demand 212, delivered 0, unmet 212, price $0.00
+- Corshire meals_out: demand 140, delivered 0, unmet 140, price $13.70
+- Corshire personal_care: demand 56, delivered 0, unmet 56, price $20.54
+- Corshire professional_services: demand 11, delivered 0, unmet 11, price $42.80
+- Corshire health_services: demand 35, delivered 0, unmet 35, price $34.24
+- Corshire entertainment_leisure: demand 70, delivered 0, unmet 70, price $10.27
+- Corshire repair_services: demand 35, delivered 0, unmet 35, price $30.82
+- Corshire library: demand 140, delivered 0, unmet 140, price $0.00
+- Labour — Fenley — Shortage (union, Fenley, operating): proto day 2, charter day 17, formed day 19, staff 5
+- Government of Stonemont: $120,000 + $96,974 - $49,596 = $167,378
+- Norshire Province: $30,000 + $61,075 - $19,152 = $71,923
+- Thornwick County: $15,000 + $34,469 - $9,298 = $40,171
+- Brenford County: $15,000 + $6,796 - $9,298 = $12,498
+- Fenley Town Council: $5,000 + $50,958 - $9,867 = $46,091
+- Wenland Town Council: $5,000 + $4,053 - $8,110 = $943
+- Corshire Town Council: $5,000 + $2,771 - $7,975 = $-204
+- Thornwick County grievance 0.877 (towns Fenley, Corshire)
+- Brenford County grievance 0.973 (towns Wenland)
+- country grievance 0.909
+- policy change day 4: state env_standard 0.1 -> 0.25 (Thornley influence 0.22 >= 0.2)
+- policy change day 36: state building_code 0.1 -> 0.2 (package pkg_002 enacted)
+- policy change day 37: county road_policy 1.0 -> 1.2 (package pkg_003 enacted)
+- policy change day 37: county sheriff_policy 1.0 -> 1.2 (package pkg_003 enacted)
+- policy change day 39: country safety_standard_floor 0.1 -> 0.2 (package pkg_001 enacted)
+- policy change day 39: country subsidy_threshold 0.65 -> 0.55 (package pkg_001 enacted)
+- policy change day 39: country base_tax_rate 0.05 -> 0.03 (package pkg_001 enacted)
+- policy change day 39: town local_fee 0.01 -> 0.005 (package pkg_004 enacted)
+- Government of Stonemont: staff 4/4, queue 0 items (0 staff-days), enqueued 7, executed 7, wages $396
+- Norshire Province: staff 4/4, queue 0 items (0 staff-days), enqueued 7, executed 7, wages $402
+- Thornwick County: staff 2/2, queue 0 items (0 staff-days), enqueued 5, executed 5, wages $298
+- Brenford County: staff 2/2, queue 0 items (0 staff-days), enqueued 1, executed 1, wages $298
+- Fenley Town Council: staff 3/3, queue 4 items (3 staff-days), enqueued 60, executed 56, wages $372
+- Wenland Town Council: staff 2/2, queue 11 items (11 staff-days), enqueued 15, executed 4, wages $258
+- Corshire Town Council: staff 0/2, queue 8 items (8 staff-days), enqueued 8, executed 0, wages $180
+- Fenley: grid demand 542, delivered 102, shortfall 439
+- Wenland: grid demand 278, delivered 7, shortfall 271
+- Corshire: grid demand 197, delivered 0, shortfall 197
+- operations: 176
+- sites pending: 31
+- factions: 5
 - academia stage: 4
-- graduates: 160 with destinations {'skilled_workforce': 160.0, 'further_study': 0.0, 'unemployed': 0.0}
-- capital: $38,697 (earned $124,471, spent $108,038)
-- Lakeside: grid demand 206, delivered 0, shortfall 206
-- Harrowfield: grid demand 176, delivered 3, shortfall 173
-- Ironbridge: grid demand 396, delivered 62, shortfall 335
-- workforce reconciliation: accounted 27208 vs expected 27208 (relative difference 0.000)
-- operations: 137, lantern nodes: 9, permits: 547, graduates: 160
-- routed permits: 69, governments: 7
-- Voss family — Ironbridge (Ironbridge): property-adjusted family book reconciles
-- Marsh family — Ironbridge (Ironbridge): property-adjusted family book reconciles
-- Whitfield family — Ironbridge (Ironbridge): property-adjusted family book reconciles
-- Fontaine family — Lakeside (Lakeside): property-adjusted family book reconciles
-- Keller family — Ironbridge (Ironbridge): property-adjusted family book reconciles
-- Nair family — Lakeside (Lakeside): property-adjusted family book reconciles
-- Ortiz family — Harrowfield (Harrowfield): property-adjusted family book reconciles
-- Thorne family — Ironbridge (Ironbridge): property-adjusted family book reconciles
-- Lindqvist family — Ironbridge (Ironbridge): property-adjusted family book reconciles
-- Reyes family — Ironbridge (Ironbridge): property-adjusted family book reconciles
-- Okonkwo family — Ironbridge (Ironbridge): property-adjusted family book reconciles
-- Berg family — Ironbridge (Ironbridge): property-adjusted family book reconciles
-- Halvorsen family — Ironbridge (Ironbridge): property-adjusted family book reconciles
-- Tanaka family — Lakeside (Lakeside): property-adjusted family book reconciles
-- Fernandez family — Harrowfield (Harrowfield): property-adjusted family book reconciles
-- Haddad family — Ironbridge (Ironbridge): property-adjusted family book reconciles
-- Adler family — Harrowfield (Harrowfield): property-adjusted family book reconciles
-- Shortage family — Ironbridge (Ironbridge): property-adjusted family book reconciles
-- Shortage family II — Ironbridge (Ironbridge): property-adjusted family book reconciles
-- Shortage family III — Ironbridge (Ironbridge): property-adjusted family book reconciles
-- Shortage family IV — Ironbridge (Ironbridge): property-adjusted family book reconciles
-- Shortage family — Lakeside (Lakeside): property-adjusted family book reconciles
-- Shortage family V — Ironbridge (Ironbridge): property-adjusted family book reconciles
-- Harrowfield Property Management (Harrowfield, management, operating): cash $592.78 = seed $300.00 + fees $2,285.26 + commissions $0.00 - wages $700.00 - taxes $332.90
-- Ironbridge Property Management (Ironbridge, management, operating): cash $1,619.15 = seed $300.00 + fees $5,099.14 + commissions $0.00 - wages $700.00 - taxes $923.82
-- Lakeside Property Management (Lakeside, management, operating): cash $1,577.37 = seed $300.00 + fees $3,651.49 + commissions $0.00 - wages $700.00 - taxes $619.81
-- Ironbridge Realty (Ironbridge, broker, operating): cash $647.52 = seed $1,000.00 + fees $0.00 + commissions $80.23 - wages $36.00 - taxes $9.29
-- Credit — Ironbridge — Capital Shortage: landlord mortgage balances $0.00 within bank loans $2,976.58
+- graduates: 240 with destinations {'skilled_workforce': 240.0, 'further_study': 0.0, 'unemployed': 0.0}
+- capital: $6,479 (earned $212,782, spent $142,297)
+- permits index: 545 permits, pending 29
+- Corshire: grid demand 197, delivered 0, shortfall 197
+- Fenley: grid demand 542, delivered 102, shortfall 439
+- Wenland: grid demand 278, delivered 7, shortfall 271
+- workforce reconciliation: accounted 27258 vs expected 27258 (relative difference 0.000)
+- operations: 176, lantern nodes: 9, permits: 545, graduates: 240
+- routed permits: 79, governments: 7
+- Corland family — Fenley (Fenley): property-adjusted family book reconciles
+- Ranson family — Fenley (Fenley): property-adjusted family book reconciles
+- Wenley family — Fenley (Fenley): property-adjusted family book reconciles
+- Thornmont family — Wenland (Wenland): property-adjusted family book reconciles
+- Dunley family — Fenley (Fenley): property-adjusted family book reconciles
+- Norley family — Wenland (Wenland): property-adjusted family book reconciles
+- Harmont family — Corshire (Corshire): property-adjusted family book reconciles
+- Dunford family — Fenley (Fenley): property-adjusted family book reconciles
+- Valland family — Fenley (Fenley): property-adjusted family book reconciles
+- Marbrook family — Fenley (Fenley): property-adjusted family book reconciles
+- Valshire family — Fenley (Fenley): property-adjusted family book reconciles
+- Wenson family — Fenley (Fenley): property-adjusted family book reconciles
+- Garbrook family — Fenley (Fenley): property-adjusted family book reconciles
+- Norhart family — Wenland (Wenland): property-adjusted family book reconciles
+- Garson family — Corshire (Corshire): property-adjusted family book reconciles
+- Thornmont family — Fenley (Fenley): property-adjusted family book reconciles
+- Fenford family — Corshire (Corshire): property-adjusted family book reconciles
+- Shortage family — Fenley (Fenley): property-adjusted family book reconciles
+- Shortage family II — Fenley (Fenley): property-adjusted family book reconciles
+- Shortage family III — Fenley (Fenley): property-adjusted family book reconciles
+- Shortage family IV — Fenley (Fenley): property-adjusted family book reconciles
+- Shortage family V — Fenley (Fenley): property-adjusted family book reconciles
+- Shortage family VI — Fenley (Fenley): property-adjusted family book reconciles
+- Corshire Property Management (Corshire, management, operating): cash $697.28 = seed $300.00 + fees $2,439.47 + commissions $0.00 - wages $700.00 - taxes $365.29
+- Fenley Property Management (Fenley, management, operating): cash $1,877.91 = seed $300.00 + fees $5,399.61 + commissions $0.00 - wages $700.00 - taxes $986.92
+- Wenland Property Management (Wenland, management, operating): cash $1,275.93 = seed $300.00 + fees $3,879.69 + commissions $0.00 - wages $700.00 - taxes $667.74
 - management firms operating: 3
-- brokers operating: 1
-- individual landlord units rented: 1
-- brokered sales: 8 (commissions $80.23)
+- brokers operating: 0
+- individual landlord units rented: 0
+- brokered sales: 0 (commissions $0.00)
 - direct sales: 0
 - passengers reconcile: generated 7,695.00 = delivered 7,396.10 + in transit 298.90 + queued 0.00
-- goods reconcile: generated 866.40 = delivered 709.09 + in transit 157.31 + queued 0.00
-- Ironbridge Transport (Ironbridge, operating): cash $6,223.12, fleet 6, pax 3,420, goods 540
-- Harrowfield Transport (Harrowfield, operating): cash $3,049.43, fleet 3, pax 1,710, goods 190
-- Lakeside Transport (Lakeside, operating): cash $4,319.93, fleet 5, pax 2,565, goods 136
-- Harrowfield Inn (Harrowfield, operating): cash $6,070.21, rooms 20, room-nights delivered 1,160, unmet 442
-- Lakeside Inn (Lakeside, operating): cash $6,819.12, rooms 20, room-nights delivered 1,160, unmet 639
-- Ironbridge Inn (Ironbridge, operating): cash $5,132.63, rooms 20, room-nights delivered 1,096, unmet 0
+- goods reconcile: generated 1,330.80 = delivered 1,126.44 + in transit 204.36 + queued 0.00
+- Fenley Transport (Fenley, operating): cash $6,640.90, fleet 6, pax 3,420, goods 773
+- Corshire Transport (Corshire, operating): cash $3,136.71, fleet 3, pax 1,710, goods 256
+- Wenland Transport (Wenland, operating): cash $4,083.82, fleet 5, pax 2,565, goods 302
+- Corshire Inn (Corshire, operating): cash $5,950.85, rooms 20, room-nights delivered 1,160, unmet 442
+- Wenland Inn (Wenland, operating): cash $6,754.67, rooms 20, room-nights delivered 1,160, unmet 639
+- Fenley Inn (Fenley, operating): cash $5,127.10, rooms 20, room-nights delivered 1,096, unmet 0
 - transport companies operating: 3
 - accommodations operating: 3
 - visitor arrivals total: 7,396
-- Ironbridge Print News (Ironbridge, print, operating): cash $1,912.84 = seed $500.00 + subs $2,736.00 + ads $342.00 - wages $570.00 - maint $285.00 - taxes $466.83
-- Harrowfield Print News (Harrowfield, print, operating): cash $204.40 = seed $500.00 + subs $456.00 + ads $114.00 - wages $190.00 - maint $95.00 - taxes $59.85
-- Lakeside Print News (Lakeside, print, operating): cash $506.78 = seed $500.00 + subs $324.00 + ads $54.00 - wages $90.00 - maint $45.00 - taxes $51.03
-- news signals reconcile: filed 170 = queued 6 + delivered 164
-- price discovery: cumulative media adjustment $67.90, gap first $0.00, gap end $12.32
-- media companies operating: 3
-- media faction delta total: 0.0674
-- grievance spread events: 164, points applied: 29.731
+- Fenley Print News (Fenley, print, operating): cash $1,415.94 = seed $500.00 + subs $3,052.53 + ads $342.00 - wages $570.00 - maint $285.00 - taxes $533.30
+- Corshire Print News (Corshire, print, operating): cash $389.86 = seed $500.00 + subs $829.46 + ads $150.00 - wages $250.00 - maint $125.00 - taxes $126.94
+- Wenland Print News (Wenland, print, operating): cash $101.09 = seed $500.00 + subs $1,189.32 + ads $138.00 - wages $230.00 - maint $115.00 - taxes $206.29
+- Corshire Broadcast News (faction_green) (Corshire, broadcast, operating): cash $29.04 = seed $500.00 + subs $76.51 + ads $102.00 - wages $170.00 - maint $85.00 - taxes $0.00
+- Wenland Broadcast News (faction_green) (Wenland, broadcast, operating): cash $4.53 = seed $500.00 + subs $111.34 + ads $102.00 - wages $170.00 - maint $85.00 - taxes $0.00
+- Fenley Broadcast News (faction_green) (Fenley, broadcast, operating): cash $344.43 = seed $500.00 + subs $37.49 + ads $42.00 - wages $70.00 - maint $35.00 - taxes $0.00
+- news signals reconcile: filed 210 = queued 6 + delivered 204
+- price discovery: cumulative media adjustment $120.42, gap first $0.00, gap end $11.55
+- audience identity Fenley: shares sum to 1.0000, audience 2400.0 = addressable 2400.0
+- audience identity Wenland: shares sum to 1.0000, audience 1800.0 = addressable 1800.0
+- audience identity Corshire: shares sum to 1.0000, audience 1200.0 = addressable 1200.0
+- media companies operating: 6
+- media faction delta total: 0.0816
+- media influence stock (decaying, capped): {'faction_industrial': 0.04861690594368003, 'faction_green': 0.00845004104087715}
+- grievance spread events: 204, points applied: 37.445
+- population conserves in stonemont: 27,000 = 27,000
 - population conserves: remaining 25,024 + settlements 1,976 = 27,000
-- Southport County New Town 1 gov: treasury $4,188.36 = seed $5,000.00 + revenue $2,428.36 + housing contributions $4,986.80 - services $1,740.00 - building $4,986.80 - seeds $1,500.00
-- Northfield County New Town 2 gov: treasury $3,803.92 = seed $5,000.00 + revenue $1,503.92 + housing contributions $4,004.00 - services $1,200.00 - building $4,004.00 - seeds $1,500.00
+- Brenford County New Town 1 gov: treasury $4,188.36 = seed $5,000.00 + revenue $2,428.36 + housing contributions $4,986.80 + merged $0.00 - services $1,740.00 - building $4,986.80 - seeds $1,500.00
+- Thornwick County New Town 2 gov: treasury $3,803.92 = seed $5,000.00 + revenue $1,503.92 + housing contributions $4,004.00 + merged $0.00 - services $1,200.00 - building $4,004.00 - seeds $1,500.00
 - settlements operating: 2
 - total migrants: 1,976
-- corruption payments reconcile: $1,029.97 = held $75.00 + fines paid $954.97 (unpaid fines $954.97 separate)
-- payer deductions reconcile: $1,029.97 across 16 decisions
-- government fine revenue: $954.97 from 15 convictions
-- waived corporate tax: $767.03
-- corrupt decisions: 16 (permit_flip 6, utility_privatisation 3, tax_waiver 7); outcome-changed 12; detected 15; convicted 15
-- Ironbridge cohorts conserve: 11,261 = backbone 11,252 + births 29.1 - deaths 21.0
-- Lakeside cohorts conserve: 8,347 = backbone 8,341 + births 21.7 - deaths 15.7
-- Harrowfield cohorts conserve: 5,434 = backbone 5,430 + births 14.4 - deaths 10.4
-- settlement Southport County New Town 1 cohorts conserve: 1,096
-- settlement Northfield County New Town 2 cohorts conserve: 880
+- corruption payments reconcile: $740.37 = held $0.00 + fines paid $740.37 (unpaid fines $740.37 separate)
+- payer deductions reconcile: $740.37 across 12 decisions
+- government fine revenue: $740.37 from 12 convictions
+- waived corporate tax: $23.65
+- corrupt decisions: 12 (permit_flip 4, utility_privatisation 3, tax_waiver 5); outcome-changed 9; detected 12; convicted 12
+- Fenley cohorts conserve: 11,261 = backbone 11,252 + births 29.1 - deaths 21.0
+- Wenland cohorts conserve: 8,347 = backbone 8,341 + births 21.7 - deaths 15.7
+- Corshire cohorts conserve: 5,434 = backbone 5,430 + births 14.4 - deaths 10.4
+- settlement Brenford County New Town 1 cohorts conserve: 1,096
+- settlement Thornwick County New Town 2 cohorts conserve: 880
+- stonemont cohorts conserve: 27,019 = 27,000 + births 67.5 - deaths 48.7
 - country cohorts conserve: 27,019 = 27,000 + births 67.5 - deaths 48.7
 - demographics: births 67.5, deaths 48.7, retirements 78.6, labour supply 12,084, ageing-death successions 0
-- central bank reconciles: reserves $20,000.29 + loans $0.00 = seed $20,000.00 + interest $0.29 - writeoffs $0.00
-- deposit insurance fund reconciles: fund $16.70 = premiums $16.70 - payouts $0.00 + recoveries $0.00
+- central bank reconciles: reserves $20,000.00 + loans $0.00 = seed $20,000.00 + interest $0.00 - writeoffs $0.00
+- deposit insurance fund reconciles: fund $0.00 = premiums $0.00 - payouts $0.00 + recoveries $0.00
 - central bank loans on operating banks $0.00 = ledger $0.00
-- central bank: policy 8.12%, gov borrowing 10.12%, fund $16.70, premiums $16.70, payouts $0.00, resolutions 0, CB loans outstanding $0.00
+- central bank: policy 3.00%, gov borrowing 5.00%, fund $0.00, premiums $0.00, payouts $0.00, resolutions 0, CB loans outstanding $0.00
 - operator fund reconciles: $8,000.00 = seed $10,000.00 - facility costs $2,000.00
 - spawned objects: 1, mass 19,250 tonnes, hauling loads 963
 - god-mode: 5 applied, 0 rejected, 1 transfers ($500.00), 1 facilities, 3 weather days

@@ -1,6 +1,6 @@
 # Case — case_0132
 
-- Town: Ironbridge; kind: white_collar; source: backbone_dispute
-- Filed day: 52; stage: closed; outcome: released
-- Backbone dispute: dispute_0083
-- Sentence: 9 days; release day: 67; dismissed by bribe: False
+- Town: Wenland; kind: petty_crime; source: patrol
+- Filed day: 51; stage: acquitted; outcome: acquitted
+- Backbone dispute: -
+- Sentence: 0 days; release day: None; dismissed by bribe: False

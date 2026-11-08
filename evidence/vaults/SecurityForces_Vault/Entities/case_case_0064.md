@@ -1,6 +1,6 @@
 # Case — case_0064
 
-- Town: Lakeside; kind: petty_crime; source: patrol
-- Filed day: 23; stage: closed; outcome: released
-- Backbone dispute: -
-- Sentence: 11 days; release day: 40; dismissed by bribe: False
+- Town: Wenland; kind: petty_crime; source: backbone_dispute
+- Filed day: 22; stage: closed; outcome: released
+- Backbone dispute: dispute_0017
+- Sentence: 11 days; release day: 39; dismissed by bribe: False

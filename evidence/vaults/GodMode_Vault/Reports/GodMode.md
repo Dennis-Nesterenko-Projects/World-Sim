@@ -4,21 +4,21 @@ God-mode is an operator API, not a simulation system. Interventions below are la
 
 ## Audit trail
 
-- Day 25: weather in Ironbridge (storm): storm severity 0.80 for 3 days; housing condition 0.87 -> 0.83; debris +80.0 tonnes
-- Day 30: spawn_object in Ironbridge (obj_0001): spawned tungsten cube side 10.0m in Ironbridge: volume 1,000 m3, mass 19,250 tonnes, site 100 m2, hauling demand 963 loads
-- Day 35: transfer in Lakeside (company_0012 -> company_0021): $500.00 from Lakeside General Store (Lakeside) to Ironbridge Iron Ore-to-Iron Ore Works #1 (Ironbridge); total registry cash unchanged
-- Day 40: force_policy in Ironbridge,Lakeside,Harrowfield (state_central_province:env_standard): Central Province policy env_standard 0.25 -> 0.30 (forced, not faction influence)
-- Day 45: spawn_facility in Ironbridge (fac_0001): spawned warehouse facility in Ironbridge: staff 8, capacity 40, cost $2,000.00 from operator fund
+- Day 25: weather in Fenley (storm): storm severity 0.80 for 3 days; housing condition 0.87 -> 0.83; debris +80.0 tonnes
+- Day 30: spawn_object in Fenley (obj_0001): spawned tungsten cube side 10.0m in Fenley: volume 1,000 m3, mass 19,250 tonnes, site 100 m2, hauling demand 963 loads
+- Day 35: transfer in Wenland (company_0012 -> company_0021): $500.00 from Wenland General Store (Wenland) to Fenley Iron Ore-to-Iron Ore Works #1 (Fenley); total registry cash unchanged
+- Day 40: force_policy in Fenley,Wenland,Corshire (state_norshire_province:env_standard): Norshire Province policy env_standard 0.25 -> 0.30 (forced, not faction influence)
+- Day 45: spawn_facility in Fenley (fac_0001): spawned warehouse facility in Fenley: staff 8, capacity 40, cost $2,000.00 from operator fund
 
 ## Weather (town-scoped)
 
-- Ironbridge: 3 storm-effect days, construction factor 0.76, transport factor 0.84, utility factor 1.20, debris 80.0 tonnes
-- Lakeside: 0 weather-effect days (unaffected by the forced storm)
-- Harrowfield: 0 weather-effect days (unaffected by the forced storm)
+- Fenley: 3 storm-effect days, construction factor 0.76, transport factor 0.84, utility factor 1.20, debris 80.0 tonnes
+- Wenland: 0 weather-effect days (unaffected by the forced storm)
+- Corshire: 0 weather-effect days (unaffected by the forced storm)
 
 ## Spawned objects
 
-- obj_0001: tungsten cube, side 10.0 m, Ironbridge, day 30, mass 19,250 tonnes, hauling demand 963 loads, remaining 963, status stored
+- obj_0001: tungsten cube, side 10.0 m, Fenley, day 30, mass 19,250 tonnes, hauling demand 963 loads, remaining 963, status stored
 
 ## Forced transfers and policy
 
@@ -27,7 +27,7 @@ God-mode is an operator API, not a simulation system. Interventions below are la
 
 ## Forced vs organic
 
-- Backbone operations at end (organic count): 137
+- Backbone operations at end (organic count): 176
 - Spawned facilities operating at end (forced count, NOT in operations): 1
 - Spawned objects (forced count, NOT backbone material): 1
 

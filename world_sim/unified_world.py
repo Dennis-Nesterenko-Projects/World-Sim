@@ -82,12 +82,23 @@ of the population, while students stay counted. Hence the
 reconciliation identity used here is:
 
   employed + construction + faculty + students + non-labour
-  + free_labour  ~=  population + graduates_pool + displaced_ledger
+  + free_labour + natural_change  ~=  population + settlements
+  + graduates_pool + displaced_ledger
 
 within the tolerance in ``validate()`` (2%). ``free_labour`` is
-the ledger free_lab + free_skilled. This is an accounting check
-on the ledger counters, not a claim that every resident is
-individually tracked.
+the ledger free_lab + free_skilled. ``settlements`` is the
+population of the operating settlements: people who left the
+backbone towns, so they belong on the expected side with the
+live towns. ``natural_change`` is cumulative births minus
+deaths in the backbone towns: the live towns embed it via the
+population refresh (Town.population = remaining + natural),
+while the frozen ledger categories partition the original
+population, so it belongs on the accounted side. Without the
+natural term the residual is the whole cumulative natural
+change and breaches 2% after ~6 sim-years; with it the
+residual is one day's refresh lag (~0.25), relative ~1e-5.
+This is an accounting check on the ledger counters, not a
+claim that every resident is individually tracked.
 
 SHARED STOCKS
 -------------
@@ -138,6 +149,7 @@ faction supports industrial sectors, etc.), not an ethnic list.
 
 from __future__ import annotations
 
+import gc
 import math
 from dataclasses import dataclass, field
 from typing import Any, Dict, List, Optional, Tuple
@@ -428,6 +440,73 @@ class UnifiedWorld:
             return 170.0
         return 50.0
 
+    def _find_outer_world(self, type_name: str):
+        """Find an outer wrapping world by type name, via the shared cw.
+
+        UnifiedWorld is the innermost world: it holds no pointer
+        to the worlds that wrap it (ExpansionWorld,
+        DemographicsWorld), and those worlds are built after it.
+        The shared ConstructionWorld is the one object every
+        layer aliases, so a wrapping world is found by scanning
+        for an object of the named type whose .cw is this
+        world's cw. Positive hits are cached per cw identity
+        and re-verified on every use; a miss is never cached, so
+        a world wrapped after the first call is found on the
+        next. Returns None when no such world exists (bare
+        UnifiedWorld: no settlements, no natural change).
+        """
+        cache = getattr(self, "_outer_world_cache", None)
+        if cache is None:
+            cache = {}
+            self._outer_world_cache = cache
+        found = cache.get(type_name)
+        if found is not None:
+            if getattr(found, "cw", None) is self.cw:
+                return found
+            cache.pop(type_name, None)
+        for obj in gc.get_objects():
+            if type(obj).__name__ != type_name:
+                continue
+            try:
+                if getattr(obj, "cw", None) is self.cw:
+                    cache[type_name] = obj
+                    return obj
+            except Exception:
+                continue
+        return None
+
+    def _settlement_population_total(self) -> float:
+        """Population of the operating settlements (RV1-RV4 fix).
+
+        People who left the backbone towns for settlements.
+        Closed and merged settlements hold 0.0 by construction
+        (population returns to origins on close, moves to the
+        host on merge), so operating-only and all-settlements
+        sums agree; operating-only states the intent. 0.0 when
+        no ExpansionWorld wraps this world.
+        """
+        exp = self._find_outer_world("ExpansionWorld")
+        if exp is None:
+            return 0.0
+        return sum(float(s.population) for s in exp.settlements
+                   if s.status == "operating")
+
+    def _natural_change_total(self) -> float:
+        """Cumulative births minus deaths, backbone towns (RV1-RV4 fix).
+
+        The live towns embed this via the population refresh,
+        while the frozen ledger categories partition the
+        original population. Backbone cohorts only: settlement
+        cohorts carry their own natural change, which is in
+        neither the live towns nor the settlement populations.
+        0.0 when no DemographicsWorld wraps this world.
+        """
+        demo = self._find_outer_world("DemographicsWorld")
+        if demo is None:
+            return 0.0
+        return sum(float(demo.natural_change_by_town(t))
+                   for t in demo.cohorts)
+
     def reconcile(self) -> Dict[str, float]:
         """Ledger reconciliation (see module docstring)."""
         ledgers = self.cw.ledgers
@@ -445,8 +524,18 @@ class UnifiedWorld:
         population = sum(t.population for t in self.cw.towns.values())
         labour_pool = sum(l.labour_pool for l in ledgers.values())
         non_labour = sum(l.non_labour_population for l in ledgers.values())
-        accounted = employed + construction + faculty + students + non_labour + free_labour
-        expected = population + graduates_pool + displaced_ledger
+        # Settlements into expected (RV1-RV4 fix): the settlers
+        # left the backbone towns, so they belong with the live
+        # towns on the expected side.
+        settlements = self._settlement_population_total()
+        # Natural change into accounted (RV1-RV4 fix, full): the
+        # live towns embed cumulative births minus deaths via the
+        # refresh, while the frozen ledgers partition the original
+        # population, so it belongs on the accounted side.
+        natural_change = self._natural_change_total()
+        accounted = (employed + construction + faculty + students
+                     + non_labour + free_labour + natural_change)
+        expected = population + settlements + graduates_pool + displaced_ledger
         return {
             "population": population, "labour_pool": labour_pool,
             "employed": employed, "construction": construction,
@@ -454,6 +543,8 @@ class UnifiedWorld:
             "free_labour": free_labour, "non_labour": non_labour,
             "graduates_pool": graduates_pool,
             "displaced_ledger": displaced_ledger,
+            "settlements": settlements,
+            "natural_change": natural_change,
             "accounted": accounted, "expected": expected,
             "difference": accounted - expected,
             "relative_difference": (abs(accounted - expected) / expected) if expected else 0.0,

@@ -1,6 +1,6 @@
 # Case — case_0039
 
-- Town: Harrowfield; kind: petty_crime; source: backbone_dispute
-- Filed day: 15; stage: closed; outcome: closed_insufficient_evidence
-- Backbone dispute: dispute_0012
+- Town: Corshire; kind: white_collar; source: patrol
+- Filed day: 13; stage: closed; outcome: closed_insufficient_evidence
+- Backbone dispute: -
 - Sentence: 0 days; release day: None; dismissed by bribe: False
