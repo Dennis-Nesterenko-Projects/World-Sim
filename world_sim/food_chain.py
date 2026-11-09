@@ -155,6 +155,21 @@ class FoodChainWorld:
     def __init__(self, seed: int = 20261024, base=None):
         self.seed = seed
         self.day = 0
+        # _walk ablation (2026-11-09): the whole-graph _walk per
+        # _find_obj call is the proven cause of the linear per-day
+        # cost ramp (graph 1,429 -> 29,219 objects over 60 days,
+        # call counts constant). Cache found layer objects
+        # persistently. The result is stored unconditionally,
+        # INCLUDING None: the probe showed _find_obj("ConstructionWorld")
+        # never finds one in the standalone food run, so without
+        # caching None it re-walked the whole graph on every call
+        # (12/day, 106,600 yields on day 30 alone). Layers are fixed
+        # at construction -- lookups search downward from self.base,
+        # which is complete before __init__ finishes -- so a
+        # not-found result can never become found later in the same
+        # instance. The 60-day ablation cached None identically
+        # (figures max diff 0).
+        self._obj_cache: Dict[str, object] = {}
         # F1: the spine shares one TransportLegWorld between the
         # food and border layers. A caller may pass it as base;
         # standalone construction (base None) keeps its own leg.
@@ -216,10 +231,15 @@ class FoodChainWorld:
                     stack.append(v)
 
     def _find_obj(self, type_name: str):
+        if type_name in self._obj_cache:
+            return self._obj_cache[type_name]
+        found = None
         for obj in self._walk():
             if type(obj).__name__ == type_name:
-                return obj
-        return None
+                found = obj
+                break
+        self._obj_cache[type_name] = found
+        return found
 
     def _construction(self):
         con = self._find_obj("ConstructionWorld")

@@ -453,7 +453,12 @@ class TransportLegWorld:
             self.cw.staff_register = StaffRegister()
         if getattr(self.cw, "leg_shipments_next", None) is None:
             self.cw.leg_shipments_next = []
-        self._obj_cache = {}
+        # _walk ablation (2026-11-09): the per-step reset of
+        # _obj_cache below was removed. The reset forced a whole-graph
+        # _walk on the first lookup of every step; the ablation proves
+        # the found layer objects are stable, so the cache persists
+        # across steps. The result is stored unconditionally,
+        # including None (see food_chain.py).
 
     def _next_id(self, prefix: str) -> str:
         self._counter += 1

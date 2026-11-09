@@ -193,6 +193,12 @@ class FertilityWorld:
     def __init__(self, seed: int = 20261024, base=None):
         self.seed = seed
         self.day = 0
+        # _walk ablation (2026-11-09): see food_chain.py. Cache found
+        # layer objects persistently; the result is stored
+        # unconditionally, including None (layers are fixed at
+        # construction, so a not-found result can never become
+        # found later in the same instance).
+        self._obj_cache: Dict[str, object] = {}
         self.base = base if base is not None else BailPrisonWorld(seed=seed)
         self.cw = self.base.cw
         self.events: List[str] = []
@@ -229,10 +235,15 @@ class FertilityWorld:
                     stack.append(v)
 
     def _find_obj(self, type_name: str):
+        if type_name in self._obj_cache:
+            return self._obj_cache[type_name]
+        found = None
         for obj in self._walk():
             if type(obj).__name__ == type_name:
-                return obj
-        return None
+                found = obj
+                break
+        self._obj_cache[type_name] = found
+        return found
 
     # -- signal measurement (state at start of day) -----------------
     def _measure(self) -> Dict[str, float]:
