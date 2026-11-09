@@ -500,6 +500,18 @@ class MarketWorld:
         return found
 
     def _refresh_cache(self) -> None:
+        # The three worlds below are fixed at construction: their
+        # identity never changes during a run, so once all three are
+        # cached non-None a daily reset + full-graph re-walk only
+        # re-finds the same objects. Skip the walk then; a missing
+        # (None/absent) entry still falls through to the walk, so a
+        # world that appears later (chain completing after the first
+        # lookup) is still found. Values are identical either way.
+        cache = getattr(self, "_cache", None) or {}
+        if all(cache.get(t) is not None for t in (
+                "CompaniesWorld", "GovernmentsWorld",
+                "PopulationTraitsWorld")):
+            return
         self._cache = {}
         for obj in self._walk():
             name = type(obj).__name__

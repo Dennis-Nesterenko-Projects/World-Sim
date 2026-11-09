@@ -910,6 +910,15 @@ class ExchangeWorld:
         fam_accounts = getattr(self, "family_accounts", {})
         for fid, fam in fam_accounts.items():
             order.append((f"FAM:{fid}", fam.name, fam, None))
+        # Buyer country, once per buyer per trading day. A buyer's
+        # country is a pure function of (buyer_id, obj.town) and the
+        # registry, constant within this round, so recomputing it
+        # per (listing, buyer) pair in the eligibility loop below
+        # repeats the same lookup listings x buyers times a day.
+        # Precomputing here returns the identical value per buyer.
+        buyer_country = {}
+        for _bid, _bname, _obj, _excl in order:
+            buyer_country[_bid] = self._buyer_country(_bid, _obj)
         if op_entries is not None:
             entries = op_entries
         else:
@@ -941,7 +950,7 @@ class ExchangeWorld:
             for _pos, (bid, _bname, obj, excl) in enumerate(order):
                 if excl is not None and excl == listing.company_id:
                     continue
-                if self._buyer_country(bid, obj) != _lc:
+                if buyer_country[bid] != _lc:
                     continue
                 if obj.cash > threshold:
                     eligible.append(_pos)
