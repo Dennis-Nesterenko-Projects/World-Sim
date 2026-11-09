@@ -244,10 +244,13 @@ class TensionRecord:
 class BorderCoreWorld:
     """TransportLegWorld + crossings/customs/tariffs/FX-wrapper."""
 
-    def __init__(self, seed: int = 20261024, countries=None):
+    def __init__(self, seed: int = 20261024, countries=None, base=None):
         self.seed = seed
         self.day = 0
-        self.base = TransportLegWorld(seed=seed, countries=countries)
+        # F1: the spine shares one TransportLegWorld between the
+        # food and border layers. A caller may pass it as base;
+        # standalone construction (base None) keeps its own leg.
+        self.base = base if base is not None else TransportLegWorld(seed=seed, countries=countries)
         self.cw = self.base.cw
         self.events: List[str] = []
         self._init_state()
@@ -2138,9 +2141,14 @@ class BorderCoreWorld:
         return (not gaps), checks, gaps
 
     # -- step ---------------------------------------------------------------
-    def step(self) -> None:
-        """Design §1 step order, after base.step()."""
-        self.base.step()
+    def step(self, step_base: bool = True) -> None:
+        """Design §1 step order, after base.step().
+        F1: the spine steps the shared base once per day and
+        calls step(step_base=False) on both layers, so the leg
+        is never double-stepped. Standalone keeps step_base True.
+        """
+        if step_base:
+            self.base.step()
         self.day = self.base.day
         if len(self._countries()) < 2:
             # Inert: publish empty queues only (vehicles border

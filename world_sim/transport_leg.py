@@ -413,6 +413,11 @@ class TransportLegWorld:
         self.buf_terms: Dict[Tuple[str, str], dict] = {}
         self.transfers: List[dict] = []
         self._counter = 0
+        # F1: count of _leg_step executions on this leg. The spine
+        # asserts leg_steps == stepped days (one leg step per day,
+        # zero double-counted legs). Incremented in _leg_step only
+        # when the leg actually steps (veh present).
+        self.leg_steps = 0
         self.conversion_done = False
         self.conversion_day = 0
         self.delivered_vehicles: Dict[str, dict] = {}  # vid -> home/outbound/wait
@@ -660,6 +665,9 @@ class TransportLegWorld:
         veh = self._vehicles()
         if veh is None:
             return
+        # F1: the leg stepped this day. Counted here (not in step())
+        # so the count is leg executions, never skipped-leg days.
+        self.leg_steps += 1
         self._convert_staff()
         self._confirm_loads()
         self._process_arrivals()

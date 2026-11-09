@@ -152,10 +152,13 @@ class TownFood:
 class FoodChainWorld:
     """TransportLegWorld + farms, grain/food stocks, real consumption."""
 
-    def __init__(self, seed: int = 20261024):
+    def __init__(self, seed: int = 20261024, base=None):
         self.seed = seed
         self.day = 0
-        self.base = TransportLegWorld(seed=seed)
+        # F1: the spine shares one TransportLegWorld between the
+        # food and border layers. A caller may pass it as base;
+        # standalone construction (base None) keeps its own leg.
+        self.base = base if base is not None else TransportLegWorld(seed=seed)
         self.cw = self.base.cw
         self.events: List[str] = []
         self.town_state: Dict[str, TownFood] = {}
@@ -264,8 +267,12 @@ class FoodChainWorld:
         return self._place_population(town)
 
     # -- one day ---------------------------------------------------
-    def step(self) -> None:
-        self.base.step()
+    def step(self, step_base: bool = True) -> None:
+        # F1: the spine steps the shared base once per day and
+        # calls step(step_base=False) on both layers, so the leg
+        # is never double-stepped. Standalone keeps step_base True.
+        if step_base:
+            self.base.step()
         self.day = self.base.day
         self._food_step()
 
