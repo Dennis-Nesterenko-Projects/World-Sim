@@ -661,6 +661,26 @@ class HousingWorld:
         self.fam.step()
         self.day = self.fam.day
         self._housing_step()
+        self._check_stocks_daily()
+
+    def _check_stocks_daily(self) -> None:
+        """Daily TownStock identity check (F5): wire check() into step.
+
+        Calls TownStock.check() for every stock town after the day's
+        housing changes and records any identity error in
+        self._daily_check_errors (a list of (day, town, error)) and
+        in self.events.  Read-only with respect to the simulation:
+        it never writes a stock, a rent, or a condition.
+        """
+        errors = getattr(self, "_daily_check_errors", None)
+        if errors is None:
+            errors = self._daily_check_errors = []
+        for town, stock in self.stocks.items():
+            err = stock.check()
+            if err:
+                errors.append((self.day, town, err))
+                self.events.append(
+                    f"Day {self.day}: housing stock check: {err}")
 
     def run(self, days: int) -> "HousingWorld":
         for _ in range(days):

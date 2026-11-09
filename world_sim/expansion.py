@@ -226,6 +226,7 @@ from world_sim.governments import COUNTY_TOWNS, STATE_ID, TOWN_COUNTY
 from world_sim.media import MediaWorld
 from world_sim.services import TOWNS, TOWN_POPULATION
 from world_sim.wage_service import published_blended_wage as _wage_for
+from world_sim.world_state import housing_stock
 
 PERSONS_PER_UNIT = 4.0
 CROWDING_MIN = 4.0
@@ -546,7 +547,7 @@ class ExpansionWorld:
 
     # -- pressure -------------------------------------------------------
     def _crowding(self, town: str) -> float:
-        stock = self.housing.stocks[town]
+        stock = housing_stock(self.housing, town)
         occupied = stock.total - stock.vacant
         if occupied <= 0:
             return 0.0

@@ -1840,6 +1840,12 @@ class MarketWorld:
             d.stock for d in self.distributors.values()))
         t["market_backlog_qty"] = float(sum(
             lot.qty for lots in self.backlog.values() for lot in lots))
+        # F5: market filled (capacity allocation to buyers, flow plus
+        # stock sales) summed over every day record.  New key only;
+        # no existing totals key is changed.
+        t["market_filled_total"] = float(sum(
+            float(r.flow_to_buyers) + float(r.sold_from_stock)
+            for r in self.day_records))
         return t
 
     def validate(self):
