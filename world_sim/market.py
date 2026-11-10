@@ -343,6 +343,11 @@ class Distributor:
     formation_path: str = "arbitrage"
     # cash ledger: cash must equal cash_ledger at all times
     cash_ledger: float = 0.0
+    # Gap 2 handling earnings: cumulative handling fees booked
+    # for household sales (Phase 4). Revenue for the handling
+    # service; the fee is credited to company cash and to the
+    # cash ledger together, so the market cash identity holds.
+    handling_earned: float = 0.0
     bought_total: float = 0.0
     sold_total: float = 0.0
     sold_value: float = 0.0
@@ -1377,6 +1382,29 @@ class MarketWorld:
                     if _by_town is None:
                         _by_town = self.mkt_shadow_by_town = {}
                     _by_town[town] = _by_town.get(town, 0.0) + take * clearing
+                    # Gap 2 handling fee: the distributor buys and
+                    # sells intermediated stock at the same clearing
+                    # price, capturing no spread, so its operating
+                    # costs (wages, premiums, freight) have no
+                    # revenue against them and its cash falls
+                    # without bound. The tabled handling price
+                    # (BASE_HANDLING / road, the same rate the
+                    # formation niche test charges as the handling
+                    # cost) is booked as earnings for the handling
+                    # service, on household sales only: company
+                    # buyers already pay cash through _transfer,
+                    # so no fee is charged twice. The fee is
+                    # credited to both the company cash and the
+                    # cash ledger, so the market cash identity
+                    # (cash_delta == ledger_delta - storage -
+                    # wages) still closes exactly. Same booking
+                    # treatment as producer earnings in the shadow
+                    # household economy.
+                    road = (snap or {}).get(town, {}).get("road_factor", 1.0)
+                    handling_fee = take * (BASE_HANDLING / road if road > 0 else BASE_HANDLING)
+                    dist_comp.cash += handling_fee
+                    dist.cash_ledger += handling_fee
+                    dist.handling_earned += handling_fee
                 else:
                     buyer_c = reg.companies.get(buyer_key) if reg else None
                     tax = self._transfer(buyer_c, dist_comp,
@@ -1845,6 +1873,19 @@ class MarketWorld:
             comp = reg.companies.get(d.company_id) if reg else None
             if comp is None:
                 continue
+            # Gap 2: a distributor whose company has bankrupted
+            # is a dead distributor. The market closure rule
+            # (cash below threshold, 30 days, zero stock) never
+            # fires for it, and the niche scan skips its town
+            # and good while it still reads operating, so
+            # without this the dead record keeps trading and
+            # blocks re-formation. Close it with reason
+            # bankruptcy; the closure sale is skipped because
+            # crediting a closed company contradicts the
+            # bankruptcy write-off, and leftover stock spoils.
+            if comp.status == "closed":
+                self._close_distributor(d, day, reg, reason="bankruptcy")
+                continue
             # Spoilage on closing stock (before storage fee).
             rate = SPOILAGE_RATE.get(d.good, 0.0)
             spoiled = d.stock * rate
@@ -1884,7 +1925,7 @@ class MarketWorld:
                 self._close_distributor(d, day, reg)
             setattr(d, "_handled_today", 0.0)
 
-    def _close_distributor(self, d: Distributor, day: int, reg) -> None:
+    def _close_distributor(self, d: Distributor, day: int, reg, reason: str = "cash_distress") -> None:
         comp = reg.companies.get(d.company_id) if reg else None
         recs = [r for r in self.day_records
                 if r.day == day and r.town == d.town and r.good == d.good]
@@ -1893,7 +1934,7 @@ class MarketWorld:
         # buyers, else spoil after the sale attempt. The day record
         # is updated so every identity still closes exactly.
         closure_sold = 0.0
-        if d.stock > 0 and comp is not None:
+        if d.stock > 0 and comp is not None and reason != "bankruptcy":
             clearing = rec.clearing_price if rec is not None else None
             if clearing is not None:
                 lots = self.backlog.get((d.town, d.good), [])
@@ -1941,9 +1982,10 @@ class MarketWorld:
         d.staff = 0.0
         d.status = "closed"
         d.closed_day = day
-        d.close_reason = "cash_distress"
+        d.close_reason = reason
+        reason_label = "cash distress" if reason == "cash_distress" else reason
         self.events.append(f"Day {day}: distributor {d.name} closes "
-                           f"(cash distress, inventory cleared).")
+                           f"({reason_label}, inventory cleared).")
 
     # -- reporting ------------------------------------------------------------
     def market_summary(self) -> Dict[str, object]:
