@@ -5,7 +5,7 @@
 # only: the trial-3 checker demanded the literal text "29 deselected" in
 # the pytest summary line, which pytest-xdist (-n 2) never prints.
 # Trial-4's checker counts --deselect flags in this file (29) and
-# verifies collected counts via --collect-only (1533/1504) instead.
+# verifies collected counts via --collect-only (1559/1530) instead.
 # Lock 1 spans local
 # and remote runners as one global lock: the main agent triggers a run
 # only when the local suite lock is free, and no second remote run is
@@ -133,11 +133,11 @@ jobs:
           ' .github/workflows/world-sim-shadow-trial.yml > deselect-count.txt
           test "$(cat deselect-count.txt)" = "29" || { echo "FAIL: expected 29 --deselect flags in workflow file"; exit 1; }
           echo "deselect flags in workflow file: 29"
-          # 2. Collect-only counts without xdist: 1533 without deselects,
-          # 1504 with the same 29 deselect flags (1533 - 1504 = 29).
+          # 2. Collect-only counts without xdist: 1559 without deselects,
+          # 1530 with the same 29 deselect flags (1559 - 1530 = 29).
           python -m pytest --collect-only -q > collect-all.txt 2>&1
           tail -1 collect-all.txt
-          grep -q "1533 tests collected" collect-all.txt || { echo "FAIL: expected 1533 tests collected without deselects"; exit 1; }
+          grep -q "1559 tests collected" collect-all.txt || { echo "FAIL: expected 1559 tests collected without deselects"; exit 1; }
           awk -v s="$START_PAT" -v e="$END_PAT" -v f="$FLAG_PAT" '
             index($0, s) { on=1; next }
             index($0, e) { on=0; next }
@@ -145,8 +145,8 @@ jobs:
           ' .github/workflows/world-sim-shadow-trial.yml | tr '\n' ' ' > deselect-args.txt
           python -m pytest --collect-only -q $(cat deselect-args.txt) > collect-deselected.txt 2>&1
           tail -1 collect-deselected.txt
-          grep -q "1504/1533 tests collected" collect-deselected.txt || { echo "FAIL: expected 1504 tests collected with 29 deselects"; exit 1; }
-          echo "collect-only counts verified: 1533 / 1504"
+          grep -q "1530/1559 tests collected" collect-deselected.txt || { echo "FAIL: expected 1530 tests collected with 29 deselects"; exit 1; }
+          echo "collect-only counts verified: 1559 / 1530"
           python3 - <<'PYEOF'
           import json, os, re, sys
           log_path = "suite.log"
@@ -171,8 +171,8 @@ jobs:
           if failed or errors:
               print("FAIL: failures or errors present in summary")
               sys.exit(1)
-          if not passed or int(passed.group(1)) != 1504:
-              print("FAIL: expected 1504 passed")
+          if not passed or int(passed.group(1)) != 1530:
+              print("FAIL: expected 1530 passed")
               sys.exit(1)
           for pat in (r"ghp_[A-Za-z0-9]+", r"github_pat_[A-Za-z0-9_]+",
                       r"gho_[A-Za-z0-9]+", r"sk-[A-Za-z0-9]+",
@@ -188,8 +188,8 @@ jobs:
               "sha": os.environ.get("GITHUB_SHA", ""),
               "runner": f"{os.environ.get('RUNNER_OS', '')}/{os.environ.get('RUNNER_NAME', '')}",
               "minutes": round((end - start) / 60.0, 2),
-              "counts": {"passed": 1504, "deselected": 29, "failed": 0,
-                         "collected": 1533},
+              "counts": {"passed": 1530, "deselected": 29, "failed": 0,
+                         "collected": 1559},
               "fixture_status": "seed-tests-skipped: 29 (see .github/ci-trial-seed-skip-list.md)",
               "verifier": "unassigned",
               "summary_line": summary,
