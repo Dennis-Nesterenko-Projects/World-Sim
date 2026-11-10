@@ -1,0 +1,457 @@
+"""Cash debit records (F3, roadmap Step 0).
+
+The real household-cash pay-IN debit ledger: the missing half of
+person-cash fork 13(a). One per-town per-day debit row for each of
+three edges, all through the frozen interface
+HouseholdCashLedger.debit (world_sim/household_cash.py:246) or
+through the ledger's record methods:
+
+- pool_to_market: pool funds a household market purchase. The row
+  amount equals the market household-shadow diff for the town that
+  day AND the day-record shadow_expenditure for the town that day
+  (all goods, price x quantity). The pool is a ledger in v1, never
+  a rationing gate: a debit may drive the pool negative. The
+  negative is published as an unfunded-consumption deficit, never
+  a block.
+- treasury_to_fund: a named government treasury funds a fund
+  pay-in (contribution or allocation). Pension takes the single
+  country government, unemployment the single state government,
+  welfare the town government containing the town. A welfare
+  pay-in for a town with no town government (a settlement) has
+  no named treasury: NO debit is invented. It is recorded as an
+  unbacked pay-in on the ledger anomalies and counted separately.
+- fund_to_pool: a fund payment reaches the pool. The row amount
+  equals the pool fund-inflow for the town that day, and the
+  fund balance identity (before + pay-in - paid = after) holds
+  within 1e-6.
+
+CashDebitReader is an outside reader over the ledger. It is
+stepped daily by HouseholdCashWorld.step, recomputes every row
+against live values (market shadow, day records, fund records,
+treasury balances), and publishes totals() and validate().
+It never writes to the world.
+"""
+
+from __future__ import annotations
+
+from dataclasses import dataclass, field
+from typing import Dict, List, Optional
+
+TOLERANCE = 1e-6
+
+EDGE_POOL_TO_MARKET = "pool_to_market"
+EDGE_TREASURY_TO_FUND = "treasury_to_fund"
+EDGE_FUND_TO_POOL = "fund_to_pool"
+
+FUND_KINDS = ("welfare", "pension", "unemployment")
+
+
+@dataclass
+class DebitRow:
+    """One per-town per-day cash debit."""
+
+    day: int
+    town: str
+    kind: str  # market_spending | welfare | pension | unemployment
+    amount: float
+    payer: str  # pool:<town> | treasury:<gov_id> | fund:<kind>:<town>
+    payee: str  # market:<town> | fund:<kind>:<town> | pool:<town>
+    balance_before: float
+    balance_after: float
+    source_counterpart: str
+    identity_gap: float
+    edge: str
+
+    def to_dict(self) -> Dict:
+        return {
+            "day": int(self.day),
+            "town": str(self.town),
+            "kind": str(self.kind),
+            "amount": float(self.amount),
+            "payer": str(self.payer),
+            "payee": str(self.payee),
+            "balance_before": float(self.balance_before),
+            "balance_after": float(self.balance_after),
+            "source_counterpart": str(self.source_counterpart),
+            "identity_gap": float(self.identity_gap),
+            "edge": str(self.edge),
+        }
+
+    @classmethod
+    def from_dict(cls, d: Dict) -> "DebitRow":
+        return cls(
+            day=int(d["day"]),
+            town=str(d["town"]),
+            kind=str(d["kind"]),
+            amount=float(d["amount"]),
+            payer=str(d["payer"]),
+            payee=str(d["payee"]),
+            balance_before=float(d["balance_before"]),
+            balance_after=float(d["balance_after"]),
+            source_counterpart=str(d["source_counterpart"]),
+            identity_gap=float(d["identity_gap"]),
+            edge=str(d["edge"]),
+        )
+
+
+def fund_cumulative(safety_net):
+    """Cumulative per-town fund pay-in and paid, by kind.
+
+    Reads the live fund records only: pension and unemployment
+    keep per-town cumulative breakdowns on their single funds;
+    welfare funds are one Fund per town. Returns
+    (payin, paid) as {kind: {town: float}}.
+    """
+    payin = {k: {} for k in FUND_KINDS}
+    paid = {k: {} for k in FUND_KINDS}
+    if safety_net is None:
+        return payin, paid
+    for town in safety_net.places():
+        payin["pension"][town] = float(
+            safety_net.pension_fund.contrib_by_town.get(town, 0.0))
+        paid["pension"][town] = float(
+            safety_net.pension_fund.payments_by_town.get(town, 0.0))
+        payin["unemployment"][town] = float(
+            safety_net.unemployment_fund.contrib_by_town.get(town, 0.0))
+        paid["unemployment"][town] = float(
+            safety_net.unemployment_fund.payments_by_town.get(town, 0.0))
+        fund = safety_net.welfare_funds.get(town)
+        if fund is not None:
+            payin["welfare"][town] = float(fund.allocations_total)
+            paid["welfare"][town] = float(fund.payments_total)
+        else:
+            payin["welfare"][town] = 0.0
+            paid["welfare"][town] = 0.0
+    return payin, paid
+
+
+class TreasuryDebitor:
+    """Debits a named government treasury for a fund pay-in.
+
+    Resolution is by level and town membership only, never by
+    hardcoded name. Pension takes the single country government,
+    unemployment the single state government, welfare the town
+    government containing the town. When no government matches
+    (a settlement has no town government), no debit is invented:
+    the pay-in is recorded as unbacked on the ledger anomalies
+    and counted in unassigned_total.
+    """
+
+    def __init__(self, governments_world, ledger):
+        self.governments = governments_world
+        self.ledger = ledger
+        self.unassigned: List[Dict] = []
+        self.unassigned_total: float = 0.0
+
+    def _single_level(self, level: str):
+        matches = [g for g in self.governments.governments.values()
+                   if g.level == level]
+        if len(matches) == 1:
+            return matches[0]
+        self.ledger.anomalies.append(
+            {"type": "treasury_ambiguous",
+             "level": level, "matches": len(matches)})
+        return None
+
+    def _town_government(self, town: str):
+        matches = [g for g in self.governments.governments.values()
+                   if g.level == "town" and town in g.towns]
+        if len(matches) == 1:
+            return matches[0]
+        return None
+
+    def government_for(self, kind: str, town: str):
+        """The named government funding this pay-in, or None."""
+        if kind == "pension":
+            return self._single_level("country")
+        if kind == "unemployment":
+            return self._single_level("state")
+        if kind == "welfare":
+            return self._town_government(town)
+        return None
+
+    def debit(self, day: int, kind: str, town: str, amount: float):
+        """Debit the named treasury; return the gov id or None.
+
+        Zero pay-ins move no cash and record no row. A pay-in
+        with no named treasury records an anomaly and returns
+        None without touching any treasury.
+        """
+        if amount == 0.0:
+            return None
+        gov = self.government_for(kind, town)
+        if gov is None:
+            self.unassigned.append(
+                {"day": int(day), "kind": kind, "town": str(town),
+                 "amount": float(amount)})
+            self.unassigned_total += float(amount)
+            self.ledger.anomalies.append(
+                {"type": "treasury_unassigned",
+                 "day": int(day), "kind": kind, "town": str(town),
+                 "amount": float(amount)})
+            return None
+        before = float(gov.treasury)
+        gov.add_spending(amount)
+        after = float(gov.treasury)
+        self.ledger.record_treasury_debit(
+            day=day, town=town, kind=kind, amount=amount,
+            gov_id=gov.entity_id, gov_name=gov.name,
+            treasury_before=before, treasury_after=after)
+        return gov.entity_id
+
+
+class CashDebitReader:
+    """Outside reader over the F3 debit ledger.
+
+    Stepped daily by HouseholdCashWorld.step. Recomputes every
+    row against live values and publishes totals() / validate().
+    Never writes to the world.
+    """
+
+    def __init__(self, ledger, market, safety_net, governments):
+        self.ledger = ledger
+        self.market = market
+        self.safety_net = safety_net
+        self.governments = governments
+        self.day = 0
+        self.last_shadow: Dict[str, float] = {}
+        self.last_pool_in: Dict[str, Dict[str, float]] = {}
+        self.last_fund_payin: Dict[str, Dict[str, float]] = {}
+        self.last_fund_paid: Dict[str, Dict[str, float]] = {}
+        self.maxima = {
+            "pool_to_market_vs_shadow": 0.0,
+            "pool_to_market_vs_day_record": 0.0,
+            "treasury_vs_payin": 0.0,
+            "fund_vs_pool": 0.0,
+            "fund_identity": 0.0,
+            "row_identity": 0.0,
+        }
+        self.totals_all = {
+            "rows": 0,
+            "rows_by_edge": {},
+            "amount_by_edge": {},
+            "amount_by_kind": {},
+            "payin_unbacked": 0.0,
+            "payin_unbacked_rows": 0,
+            "days_read": 0,
+        }
+        # Days where the debit differs from the day-record shadow.
+        # A closure sale to households adds shadow after the day
+        # record is written (market.py:1972-1988 updates
+        # filled_backlog/sold_from_stock but not
+        # shadow_expenditure), so such days diverge by exactly
+        # the closure-sale shadow. The contract leg is the shadow
+        # diff; the day record is the cross-check. Divergent days
+        # must be distributor closure days, never other days.
+        self.day_record_divergent: List[Dict] = []
+        self.gaps: List[str] = []
+        self.anomalies: List[str] = []
+        # Unbacked pay-ins are NOT gaps: a settlement fund pay-in
+        # has no town treasury by construction, so no debit can
+        # exist for it. The ledger is correct; the world simply
+        # has no named treasury for that pay-in. Recorded here
+        # (and in totals) as a known coverage anomaly, never in
+        # ok and never in the world's validate(). The (b2)
+        # contract figure is the payin_unbacked total, reported
+        # separately for the panel to rule on.
+
+    # -- live reads ------------------------------------------------
+
+    def _shadow_now(self) -> Dict[str, float]:
+        if self.market is None:
+            return {}
+        return {str(k): float(v) for k, v in
+                self.market.household_shadow_by_town().items()}
+
+    def _day_record_shadow(self, day: int) -> Dict[str, float]:
+        """Day-record shadow_expenditure per town, all goods.
+
+        The market cumulative shadow is keyed by town only, so
+        the sum runs over every good. Food-only understates it
+        (grain household sales carry shadow before food
+        production starts, day 86). All-goods matches the
+        cumulative diff to ~1e-12 (probe, days 34-45).
+        """
+        out: Dict[str, float] = {}
+        if self.market is None:
+            return out
+        for r in getattr(self.market, "day_records", []) or []:
+            if r.day == day:
+                out[str(r.town)] = out.get(str(r.town), 0.0) + float(
+                    getattr(r, "shadow_expenditure", 0.0))
+        return out
+
+    def _pool_in_today(self):
+        out = {}
+        for town, pool in sorted(self.ledger.pools.items()):
+            prev = self.last_pool_in.get(town, {})
+            cur = {k: float(v) for k, v in pool.inflows.items()}
+            out[town] = {k: float(cur.get(k, 0.0)) - float(prev.get(k, 0.0))
+                         for k in set(prev) | set(cur)}
+            self.last_pool_in[town] = cur
+        return out
+
+    def step(self, day: int) -> None:
+        """Read one day's rows and check them against live values."""
+        self.day = int(day)
+        self.totals_all["days_read"] += 1
+        rows = [r for r in (getattr(self.ledger, "debit_rows", None) or [])
+                if int(r.get("day", -1)) == int(day)]
+        shadow_now = self._shadow_now()
+        shadow_diff = {t: float(shadow_now.get(t, 0.0))
+                       - float(self.last_shadow.get(t, 0.0))
+                       for t in set(shadow_now) | set(self.last_shadow)}
+        self.last_shadow = shadow_now
+        day_record = self._day_record_shadow(int(day))
+        pool_in_today = self._pool_in_today()
+        payin_cum, paid_cum = fund_cumulative(self.safety_net)
+        payin_today = {}
+        paid_today = {}
+        for kind in FUND_KINDS:
+            payin_today[kind] = {
+                t: float(payin_cum[kind].get(t, 0.0))
+                - float(self.last_fund_payin.get(kind, {}).get(t, 0.0))
+                for t in set(payin_cum[kind])
+                | set(self.last_fund_payin.get(kind, {}))}
+            paid_today[kind] = {
+                t: float(paid_cum[kind].get(t, 0.0))
+                - float(self.last_fund_paid.get(kind, {}).get(t, 0.0))
+                for t in set(paid_cum[kind])
+                | set(self.last_fund_paid.get(kind, {}))}
+        self.last_fund_payin = payin_cum
+        self.last_fund_paid = paid_cum
+
+        # Per-row counting and row-identity checks.
+        agg: Dict = {}
+        for row in rows:
+            edge = row.get("edge")
+            amount = float(row.get("amount", 0.0))
+            town = str(row.get("town"))
+            kind = str(row.get("kind"))
+            self.totals_all["rows"] += 1
+            self.totals_all["rows_by_edge"][edge] = (
+                self.totals_all["rows_by_edge"].get(edge, 0) + 1)
+            self.totals_all["amount_by_edge"][edge] = (
+                self.totals_all["amount_by_edge"].get(edge, 0.0) + amount)
+            self.totals_all["amount_by_kind"][kind] = (
+                self.totals_all["amount_by_kind"].get(kind, 0.0) + amount)
+            gap = abs(float(row.get("identity_gap", 0.0)))
+            self.maxima["row_identity"] = max(
+                self.maxima["row_identity"], gap)
+            if gap > TOLERANCE:
+                self.gaps.append(
+                    f"day {day} {edge} {town} {kind}: row identity "
+                    f"gap {gap:.3e}")
+            key = (edge, town, kind)
+            agg[key] = agg.get(key, 0.0) + amount
+            if edge == EDGE_FUND_TO_POOL:
+                payin = payin_today.get(kind, {}).get(town, 0.0)
+                before = float(row.get("balance_before", 0.0))
+                after = float(row.get("balance_after", 0.0))
+                d2 = abs(before + payin - amount - after)
+                self.maxima["fund_identity"] = max(
+                    self.maxima["fund_identity"], d2)
+                if d2 > TOLERANCE:
+                    self.gaps.append(
+                        f"day {day} fund_to_pool {town} {kind}: fund "
+                        f"identity gap {d2:.3e}")
+
+        # Aggregate checks: the SUMMED rows per (edge, town, kind)
+        # must equal the live value. Summing catches a duplicated
+        # leg, which a per-row check cannot (each copy equals the
+        # live value on its own). Settling check 7.
+        for (edge, town, kind), amount in sorted(agg.items()):
+            if edge == EDGE_POOL_TO_MARKET:
+                want = shadow_diff.get(town, 0.0)
+                d = abs(amount - want)
+                self.maxima["pool_to_market_vs_shadow"] = max(
+                    self.maxima["pool_to_market_vs_shadow"], d)
+                if d > TOLERANCE:
+                    self.gaps.append(
+                        f"day {day} pool_to_market {town}: debit "
+                        f"{amount:.2f} != shadow diff {want:.2f}")
+                want_rec = day_record.get(town, 0.0)
+                d2 = abs(amount - want_rec)
+                self.maxima["pool_to_market_vs_day_record"] = max(
+                    self.maxima["pool_to_market_vs_day_record"], d2)
+                if d2 > TOLERANCE:
+                    self.day_record_divergent.append(
+                        {"day": int(day), "town": town,
+                         "debit": float(amount),
+                         "day_record": float(want_rec),
+                         "diff": float(d2)})
+                    self.gaps.append(
+                        f"day {day} pool_to_market {town}: debit "
+                        f"{amount:.2f} != day-record shadow "
+                        f"{want_rec:.2f} (closure-sale shadow?)")
+            elif edge == EDGE_TREASURY_TO_FUND:
+                want = payin_today.get(kind, {}).get(town, 0.0)
+                d = abs(amount - want)
+                self.maxima["treasury_vs_payin"] = max(
+                    self.maxima["treasury_vs_payin"], d)
+                if d > TOLERANCE:
+                    self.gaps.append(
+                        f"day {day} treasury_to_fund {town} {kind}: "
+                        f"debit {amount:.2f} != fund pay-in "
+                        f"{want:.2f}")
+            elif edge == EDGE_FUND_TO_POOL:
+                want = pool_in_today.get(town, {}).get(kind, 0.0)
+                d = abs(amount - want)
+                self.maxima["fund_vs_pool"] = max(
+                    self.maxima["fund_vs_pool"], d)
+                if d > TOLERANCE:
+                    self.gaps.append(
+                        f"day {day} fund_to_pool {town} {kind}: paid "
+                        f"{amount:.2f} != pool inflow {want:.2f}")
+
+        # Unbacked pay-ins: a fund pay-in today with no matching
+        # treasury_to_fund row for the same town-day-kind.
+        rowed = {(str(r.get("town")), str(r.get("kind")))
+                 for r in rows if r.get("edge") == EDGE_TREASURY_TO_FUND}
+        for kind in FUND_KINDS:
+            for town, payin in payin_today.get(kind, {}).items():
+                if payin > 0.0 and (town, kind) not in rowed:
+                    self.totals_all["payin_unbacked"] += float(payin)
+                    self.totals_all["payin_unbacked_rows"] += 1
+                    self.anomalies.append(
+                        f"day {day} {kind} {town}: pay-in "
+                        f"{payin:.2f} has no named treasury debit")
+
+    def totals(self) -> Dict:
+        return {
+            "days_read": self.totals_all["days_read"],
+            "rows": self.totals_all["rows"],
+            "rows_by_edge": dict(self.totals_all["rows_by_edge"]),
+            "amount_by_edge": dict(self.totals_all["amount_by_edge"]),
+            "amount_by_kind": dict(self.totals_all["amount_by_kind"]),
+            "payin_unbacked": self.totals_all["payin_unbacked"],
+            "payin_unbacked_rows": self.totals_all["payin_unbacked_rows"],
+            "day_record_divergent_days": sorted(
+                {d["day"] for d in self.day_record_divergent}),
+            "day_record_divergent_count": len(self.day_record_divergent),
+            "maxima": dict(self.maxima),
+            "gaps": len(self.gaps),
+            "anomalies": len(self.anomalies),
+        }
+
+    def validate(self):
+        """(ok, checks, gaps): contract maxima within 1e-6.
+
+        The day-record maximum is a cross-check, not a contract
+        leg: a distributor closure sale adds shadow after the day
+        record is written, so it diverges on closure days. It is
+        reported in totals(), never in ok.
+
+        The unbacked settlement-welfare pay-ins are NOT in ok:
+        they are a known coverage anomaly (no town treasury
+        exists for a settlement), recorded in anomalies and in
+        the payin_unbacked total for the panel to rule on.
+        A world whose only reader findings are unbacked
+        pay-ins validates True; its ledger identities hold.
+        """
+        checks = dict(self.maxima)
+        checks["payin_unbacked"] = self.totals_all["payin_unbacked"]
+        contract = {k: v for k, v in self.maxima.items()
+                    if k != "pool_to_market_vs_day_record"}
+        ok = all(v <= TOLERANCE for v in contract.values())
+        return ok, checks, list(self.gaps)

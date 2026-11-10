@@ -121,7 +121,7 @@ def test_pool_keys_are_towns_never_households():
 
 
 # -- live chain: wage trace, fund identity, shadow -------------------
-def test_live_wage_trace_all_four_kinds():
+def test_live_wage_trace_present_kinds():
     world = HouseholdCashWorld(seed=20261024)
     world.run(30)
     assert world.validate()[0] is True
@@ -129,11 +129,22 @@ def test_live_wage_trace_all_four_kinds():
     assert cum["ops"][TOWN_IRON]["gross"] > 0.0
     assert cum["ops"][TOWN_IRON]["net_credited"] == 0.0
     assert cum["ops"][TOWN_IRON]["proved"] is False
-    for kind in ("services", "utilities", "haulers"):
+    # Restated (panel ruling Q4, register 1660-1673): iterate only kinds
+    # present in cum. Austerity removes service wage entries when paying
+    # treasuries go negative, so "services" may be absent; it must be
+    # absent only when a paying treasury is negative at day 30.
+    present_kinds = [k for k in ("services", "utilities", "haulers") if k in cum]
+    assert present_kinds, "no traced wage kind present at day 30"
+    for kind in present_kinds:
         for town, rec in cum[kind].items():
             assert rec["proved"] is True
             assert rec["gross"] - rec["withholding"] - rec["net_credited"] == pytest.approx(0.0)
             assert rec["net_credited"] > 0.0
+    if "services" not in cum:
+        assert world._governments is not None
+        assert any(
+            g.treasury < 0 for g in world._governments.governments.values()
+        ), "services absent with no negative paying treasury at day 30"
     # Grid trace exists only where a grid op levied; if present it
     # is unproved with zero gross.
     for town, rec in cum.get("grid", {}).items():

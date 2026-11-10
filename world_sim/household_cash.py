@@ -80,8 +80,8 @@ Both are flagged, never blocked on, never decided.
 
 Publisher entry points (mirroring production_diagnostics.py):
 collect_day, pool_rows, write_daily_csv, write_snapshot_json.
-Checkpoint: pools + wage trace + flags serialise through
-to_state/from_state; HouseholdCashWorld round-trips by
+Checkpoint: pools + wage trace + flags + debit rows serialise
+through to_state/from_state; HouseholdCashWorld round-trips by
 pickle. Deterministic code only: no LLM calls, no live API,
 no preset household list, no preset spawn list.
 """
@@ -95,6 +95,15 @@ from pathlib import Path
 from typing import Any, Dict, List, Optional
 
 from world_sim.world_state import town_population
+
+from world_sim.cash_debit import (
+    EDGE_FUND_TO_POOL,
+    EDGE_POOL_TO_MARKET,
+    EDGE_TREASURY_TO_FUND,
+    CashDebitReader,
+    DebitRow,
+    TreasuryDebitor,
+)
 
 INFLOW_KINDS = (
     "wages_net",
@@ -230,6 +239,7 @@ class HouseholdCashLedger:
         self.wage_trace_today: Dict[str, Dict[str, Dict[str, Any]]] = {}
         self.wage_flags: Dict[str, str] = dict(WAGE_FLAG_REASONS)
         self.anomalies: List[str] = []
+        self.debit_rows: List[Dict[str, Any]] = []
 
     def ensure_pool(self, town: str) -> HouseholdCashPool:
         pool = self.pools.get(town)
@@ -244,9 +254,66 @@ class HouseholdCashLedger:
         return pool
 
     def debit(self, town: str, kind: str, amount: float) -> HouseholdCashPool:
+        """Debit a person-cash payment out of the pool.
+
+        One per-town per-day debit row is recorded (F3): the row
+        amount equals the market household-shadow diff for the
+        town that day. The pool is a ledger, never a rationing
+        gate: the debit is unconditional and may drive the pool
+        negative; the negative is published as the town's
+        deficit, never a block.
+        """
         pool = self.ensure_pool(town)
+        before = float(pool.balance)
         pool.debit(kind, amount)
+        after = float(pool.balance)
+        self.debit_rows.append(DebitRow(
+            day=int(self.day), town=str(town), kind=str(kind),
+            amount=float(amount), payer=f"pool:{town}",
+            payee=f"market:{town}", balance_before=before,
+            balance_after=after,
+            source_counterpart="household_shadow_by_town",
+            identity_gap=abs(before - float(amount) - after),
+            edge=EDGE_POOL_TO_MARKET,
+        ).to_dict())
         return pool
+
+    def record_treasury_debit(
+        self, day: int, town: str, kind: str, amount: float,
+        gov_id: str, gov_name: str,
+        treasury_before: float, treasury_after: float,
+    ) -> None:
+        """Record a fund pay-in debited from a named treasury (F3)."""
+        self.debit_rows.append(DebitRow(
+            day=int(day), town=str(town), kind=str(kind),
+            amount=float(amount), payer=f"treasury:{gov_id}",
+            payee=f"fund:{kind}:{town}",
+            balance_before=float(treasury_before),
+            balance_after=float(treasury_after),
+            source_counterpart="fund.payin",
+            identity_gap=abs(
+                float(treasury_before) - float(amount)
+                - float(treasury_after)),
+            edge=EDGE_TREASURY_TO_FUND,
+        ).to_dict())
+
+    def record_fund_payment(
+        self, day: int, town: str, kind: str, amount: float,
+        fund_before: float, fund_after: float, payin: float,
+    ) -> None:
+        """Record a fund payment reaching the pool (F3)."""
+        self.debit_rows.append(DebitRow(
+            day=int(day), town=str(town), kind=str(kind),
+            amount=float(amount), payer=f"fund:{kind}:{town}",
+            payee=f"pool:{town}",
+            balance_before=float(fund_before),
+            balance_after=float(fund_after),
+            source_counterpart="fund.paid",
+            identity_gap=abs(
+                float(fund_before) + float(payin) - float(amount)
+                - float(fund_after)),
+            edge=EDGE_FUND_TO_POOL,
+        ).to_dict())
 
     def begin_day(self, day: int) -> None:
         self.day = int(day)
@@ -382,6 +449,7 @@ class HouseholdCashLedger:
             "wage_trace_today": json.loads(json.dumps(self.wage_trace_today, default=str)),
             "wage_flags": dict(self.wage_flags),
             "anomalies": list(self.anomalies),
+            "debit_rows": [dict(r) for r in self.debit_rows],
         }
 
     @classmethod
@@ -394,6 +462,7 @@ class HouseholdCashLedger:
         ledger.wage_trace_today = state.get("wage_trace_today") or {}
         ledger.wage_flags = dict(state.get("wage_flags") or {})
         ledger.anomalies = list(state.get("anomalies") or [])
+        ledger.debit_rows = [dict(r) for r in (state.get("debit_rows") or [])]
         return ledger
 
 
@@ -482,6 +551,16 @@ class HouseholdCashWorld:
         self._companies = self._find_obj("CompaniesWorld")
         self._safety_net = self._find_obj("SafetyNetWorld")
         self._market = self._find_obj("MarketWorld")
+        self._governments = self._find_obj("GovernmentsWorld")
+        # F3: outside reader over the debit ledger, and the
+        # treasury debitor that funds fund pay-ins from named
+        # treasuries. Both are attached, never invented.
+        self.reader = CashDebitReader(
+            ledger=self.ledger, market=self._market,
+            safety_net=self._safety_net, governments=self._governments)
+        self._treasury_debitor = (
+            TreasuryDebitor(self._governments, self.ledger)
+            if self._governments is not None else None)
         self._attach_sink()
 
     # -- chain walk (same vars-traversal as food_chain/fertility) --
@@ -515,6 +594,8 @@ class HouseholdCashWorld:
     def _attach_sink(self) -> None:
         if self._safety_net is not None:
             self._safety_net.household_cash_sink = self.ledger
+            if self._treasury_debitor is not None:
+                self._safety_net.treasury_debitor = self._treasury_debitor
 
     def places(self) -> List[str]:
         try:
@@ -584,6 +665,8 @@ class HouseholdCashWorld:
                     f"day {self.day}: market shadow decreased in {town} by {-diff}"
                 )
                 self.ledger.ensure_pool(town)
+        if self.reader is not None:
+            self.reader.step(self.day)
         populations, sources = self._populations_and_sources()
         recipients = self._recipients_today()
         snap = collect_day(self.ledger, self.day, populations, recipients, sources)
@@ -610,4 +693,39 @@ class HouseholdCashWorld:
                 gaps.append(
                     f"market shadow by-town sum {sum(by_town.values())} != total {total}"
                 )
+        if self.reader is not None:
+            reader_ok, _reader_checks, reader_gaps = self.reader.validate()
+            if reader_ok:
+                checks.append("cash debit reader: all rows within 1e-6")
+            else:
+                gaps.extend(reader_gaps)
         return (not gaps), checks, gaps
+
+    def totals(self) -> Dict[str, Any]:
+        """Published F3 totals: pools, debit rows, reader, treasuries."""
+        rows = getattr(self.ledger, "debit_rows", None) or []
+        by_edge: Dict[str, float] = {}
+        by_kind: Dict[str, float] = {}
+        for r in rows:
+            by_edge[str(r.get("edge"))] = (
+                by_edge.get(str(r.get("edge")), 0.0)
+                + float(r.get("amount", 0.0)))
+            by_kind[str(r.get("kind"))] = (
+                by_kind.get(str(r.get("kind")), 0.0)
+                + float(r.get("amount", 0.0)))
+        out: Dict[str, Any] = {
+            "pools": {t: float(p.balance)
+                      for t, p in sorted(self.ledger.pools.items())},
+            "pool_deficit": {t: float(p.deficit)
+                             for t, p in sorted(self.ledger.pools.items())},
+            "debit_rows": len(rows),
+            "debit_total_by_edge": by_edge,
+            "debit_total_by_kind": by_kind,
+            "reader": self.reader.totals()
+            if self.reader is not None else None,
+        }
+        if self._governments is not None:
+            out["treasuries"] = {
+                gid: float(g.treasury)
+                for gid, g in sorted(self._governments.governments.items())}
+        return out
