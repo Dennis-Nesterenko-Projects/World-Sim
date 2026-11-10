@@ -1349,11 +1349,15 @@ class CompaniesWorld:
         self._corp_cash_moves()
         # Distress / bankruptcy (proved in tests; may fire in run).
         # Grid generator/distributor companies are exempt from
-        # bankruptcy: their cash is backbone grid cash, and the
-        # backbone already has a maintenance fallback for them;
-        # closing a distributor would break the grid, not fix it.
+        # bankruptcy: their cash is backbone grid cash (a live
+        # backbone operation backs them through source_id), and
+        # the backbone already has a maintenance fallback for
+        # them; closing a distributor would break the grid, not
+        # fix it. A market distributor carries no source_id: it
+        # is a standalone company and goes through distress
+        # like any other company (Gap 2).
         for comp in self.operating_companies():
-            if comp.kind in ("generator", "distributor"):
+            if comp.kind in ("generator", "distributor") and comp.source_id:
                 continue
             if comp.cash < 0:
                 comp.distress_days += 1
