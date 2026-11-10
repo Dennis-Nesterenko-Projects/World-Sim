@@ -88,6 +88,7 @@ from dataclasses import dataclass, field
 from typing import Dict, List, Optional
 
 from world_sim.bail_prison import BailPrisonWorld
+from world_sim.world_state import housing_stocks
 
 COMBINED_FLOOR = 0.70
 COMBINED_CEILING = 1.30
@@ -323,9 +324,9 @@ class FertilityWorld:
 
         # Housing: occupied share of stock (crowding).
         hou = self._find_obj("HousingWorld")
-        if hou is not None and getattr(hou, "stocks", None):
+        if hou is not None and housing_stocks(hou):
             tsum = osum = 0.0
-            for stock in hou.stocks.values():
+            for stock in housing_stocks(hou).values():
                 total = float(getattr(stock, "total", 0.0))
                 vacant = float(getattr(stock, "vacant", 0.0))
                 tsum += total

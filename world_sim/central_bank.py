@@ -180,6 +180,7 @@ from typing import Dict, List, Optional
 from world_sim.demographics import DemographicsWorld
 from world_sim.institutions import set_policy_rate
 from world_sim.services import TOWNS
+from world_sim.world_state import housing_stocks
 
 # --- documented model parameters -----------------------------------
 POLICY_BASE = 0.03
@@ -511,7 +512,7 @@ class CentralBankWorld:
     def _mean_rent(self, towns=None) -> float:
         # towns=None is the legacy all-stocks mean; a town list
         # scopes the mean to that country's housing stocks.
-        stocks = getattr(self.housing, "stocks", {}) or {}
+        stocks = housing_stocks(self.housing)
         if towns is None:
             rents = [s.rent for s in stocks.values()]
         else:

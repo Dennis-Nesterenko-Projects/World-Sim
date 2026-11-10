@@ -337,6 +337,10 @@ class Distributor:
     niche_evidence: Dict[str, float] = field(default_factory=dict)
     sponsor_id: str = ""
     sponsor_name: str = ""
+    # Formation path: "arbitrage" (spread across shortage/surplus
+    # days) or "intermediation-shortage" (pure-shortage food
+    # intermediation: no surplus day exists, so no spread can).
+    formation_path: str = "arbitrage"
     # cash ledger: cash must equal cash_ledger at all times
     cash_ledger: float = 0.0
     bought_total: float = 0.0
@@ -1220,10 +1224,19 @@ class MarketWorld:
         today_remaining = sum(float(it[1]) for it in items
                               if it[2] == "today")
         supply_remaining = sum(seller_remaining.values())
+        # Sale-backing lane: an intermediation-shortage food
+        # distributor never uses the cash surplus buy -- Phase 2b is
+        # its only buy path (cash-neutral).  Otherwise the surplus
+        # buy fires on days when the remaining demand is small and
+        # drains the distributor's cash (it pays producers cash and
+        # sells to households for free).
         if (dist is not None and dist.status == "operating"
                 and dist_comp is not None
                 and supply_remaining > today_remaining
-                and clearing is not None and clearing > 0):
+                and clearing is not None and clearing > 0
+                and not (good == "food"
+                         and getattr(dist, "formation_path", "arbitrage")
+                         == "intermediation-shortage")):
             surplus = supply_remaining - today_remaining
             cap_room = max(0.0, dist.staff * DISTRIBUTOR_UNITS_PER_STAFF
                            - getattr(dist, "_handled_today", 0.0))
@@ -1243,6 +1256,72 @@ class MarketWorld:
                 dist.bought_total += take
                 dist.bought_value += take * clearing
                 dist.cash_ledger -= take * clearing
+                dist.handled_total += take
+                setattr(dist, "_handled_today",
+                        getattr(dist, "_handled_today", 0.0) + take)
+                seller_remaining[eid] -= take
+                flow_to_distributor += take
+                buy_target -= take
+                if sc is not None:
+                    key = (dist.company_id, sc.entity_id)
+                    pair_fulfilled[key] = pair_fulfilled.get(key, 0.0) + take
+                    pair_ordered[key] = pair_ordered.get(key, 0.0) + take
+
+        # --- Phase 2b: food intermediation buy (sale-backing lane).
+        # An intermediation-shortage food distributor buys the day's
+        # flow up to the day's remaining demand (not just the surplus
+        # above it -- in a pure shortage world there is no surplus,
+        # so the Phase 2 surplus buy never fires).  The buy is capped
+        # by staff handling capacity and by the realizable physical
+        # stock (leftover food stock + today's realizable
+        # production), so the buy is backed by physical stock at
+        # food-layer reconciliation and the unbacked term stays zero.
+        # The buy fires only when there is no surplus (supply at or
+        # below today's demand), so it never overlaps the Phase 2
+        # surplus buy.  The buy is a physical transfer from the
+        # shared stock, not a cash purchase: the household food chain
+        # is shadow by design (households hold no cash), the food
+        # layer already pays the producing operations through its
+        # earnings booking, and a cash purchase here would drive the
+        # distributor's cash negative on day one and bankrupt it
+        # within the 10-day distress grace period.  Cash movement
+        # still applies to company buyers, which pay cash in Phase
+        # 4; there are no company buyers for food in this world, so
+        # the food distributor's cash movement is zero.  The
+        # distributor sells the bought stock in Phase 4 (shadow to
+        # households), and the food layer nets the sale against the
+        # household draw so total consumption is unchanged.
+        if (dist is not None and dist.status == "operating"
+                and dist_comp is not None
+                and good == "food"
+                and getattr(dist, "formation_path", "arbitrage")
+                == "intermediation-shortage"
+                and clearing is not None and clearing > 0
+                and supply_remaining > 0 and today_remaining > 0
+                and supply_remaining <= today_remaining):
+            cap_room = max(0.0, dist.staff * DISTRIBUTOR_UNITS_PER_STAFF
+                           - getattr(dist, "_handled_today", 0.0))
+            # Pass-through: buy and sell both count toward handling,
+            # so the buy takes at most half the remaining handling
+            # capacity, reserving half for the sale.  Otherwise the
+            # distributor holds stock overnight and the food layer
+            # over-draws the town stock.
+            buy_handling = cap_room / 2.0
+            stock_cap = self._food_stock_cap(town)
+            buy_target = min(supply_remaining, today_remaining,
+                             buy_handling, stock_cap)
+            for eid in sorted(seller_remaining,
+                              key=lambda e: seller_ask[e] / seller_q[e]):
+                if buy_target <= 0:
+                    break
+                take = min(seller_remaining[eid], buy_target)
+                if take <= 0:
+                    continue
+                sc = company_of_op(eid)
+                # Cash-neutral: no _transfer, no cash_ledger move.
+                dist.stock += take
+                dist.bought_total += take
+                dist.bought_value += take * clearing
                 dist.handled_total += take
                 setattr(dist, "_handled_today",
                         getattr(dist, "_handled_today", 0.0) + take)
@@ -1449,13 +1528,63 @@ class MarketWorld:
                 return d
         return None
 
+    def _food_stock_cap(self, town: str) -> float:
+        """Realizable food stock cap for (town, food).
+
+        Leftover food stock plus today's realizable production
+        (min of the food processors' total effective capacity, the
+        leftover grain stock, and the food storage room).  A
+        distributor buy capped at this value is backed by physical
+        stock at food-layer reconciliation, so the unbacked term
+        stays zero.  The estimate uses leftover stocks only (the
+        farms produce grain after the market step), so it is a
+        conservative lower bound on what the food layer will realize.
+        """
+        # The market cannot reach FoodChainWorld via _walk (it is a
+        # spine leg, not in the base chain), so read yesterday's
+        # published leftovers from the shared CompaniesWorld view
+        # (food_chain._publish_derived, end of each food step).
+        # At market time these are today's leftover stocks.
+        derived = getattr(getattr(self, "cw", None), "food_derived", None) or {}
+        entry = derived.get(town, {}) or {}
+        food_stock = float(entry.get("stock", 0.0))
+        grain_stock = float(entry.get("grain_stock", 0.0))
+        # Storage room under the 90% refusal rule (food_chain.py
+        # STORAGE_PER_PREMISE 500.0, STORAGE_REFUSAL_SHARE 0.90):
+        # capacity counts food operations plus operating food
+        # distributors in this town.
+        ops = len(self._producers(town, "food"))
+        dists = sum(1 for d in self.distributors.values()
+                    if d.town == town and d.good == "food"
+                    and d.status == "operating")
+        capacity = 500.0 * (ops + dists)
+        if capacity <= 0 or food_stock >= 0.90 * capacity:
+            room = 0.0
+        else:
+            room = capacity - food_stock
+        eff_total = sum(float(op.effective_capacity)
+                        for op in self._producers(town, "food"))
+        production = min(eff_total, grain_stock, room)
+        return max(0.0, food_stock + production)
+
     # -- contract formation ----------------------------------------------
     def _form_contracts(self, day: int, reg) -> None:
         if reg is None:
             return
+        # Sale-backing lane: intermediation-shortage food
+        # distributors buy only via Phase 2b (capped by realizable
+        # stock).  A contract would deliver uncapped buys and break
+        # the unbacked term, so no contract forms with one as buyer.
+        _intermediation_buyers = {
+            d.company_id for d in self.distributors.values()
+            if d.good == "food"
+            and getattr(d, "formation_path", "arbitrage")
+            == "intermediation-shortage"}
         for key, ph in list(self.pair_history.items()):
             buyer_id, seller_id, good, town = key
             if buyer_id == "household":
+                continue
+            if good == "food" and buyer_id in _intermediation_buyers:
                 continue
             if buyer_id not in reg.companies or seller_id not in reg.companies:
                 continue
@@ -1589,6 +1718,19 @@ class MarketWorld:
                 clearing_days = sum(1 for h in hist
                                     if _is_clearing_tuple(h))
                 cond4 = clearing_days >= 1
+                # Intermediation path (sale-backing lane): in a pure
+                # shortage world there is no surplus day, so cond2
+                # (spread) can never be True and cond4 (a
+                # backlog-clearing day) can never be True either.
+                # A food distributor that intermediates the flow --
+                # buying the day's flow and selling it from stock --
+                # is still viable when the niche (cond1) and a live
+                # producer (cond3) exist.  Scoped to food only; the
+                # arbitrage path is unchanged.
+                intermediation = (good == "food" and cond1 and cond3
+                                  and surplus_days == 0)
+                formation_path = ("intermediation-shortage"
+                                  if intermediation else "arbitrage")
                 scan = {
                     "day": day, "town": town, "good": good,
                     "unmet_days": unmet_days, "surplus_days": surplus_days,
@@ -1600,11 +1742,12 @@ class MarketWorld:
                     if mean_surplus_price is not None else None,
                     "cond1": cond1, "cond2": cond2, "cond3": cond3,
                     "cond4": cond4, "clearing_days": clearing_days,
+                    "formation_path": formation_path,
                     "spread": round(spread, 4) if spread is not None else None,
                     "cost": round(cost, 4) if cost is not None else None,
                     "holding_days": holding_days,
                     "formed": False}
-                if cond1 and cond2 and cond3 and cond4:
+                if (cond1 and cond2 and cond3 and cond4) or intermediation:
                     formed = self._form_distributor(
                         town, good, day, reg, scan)
                     scan["formed"] = formed
@@ -1640,18 +1783,29 @@ class MarketWorld:
                    float(scan.get("mean_unfilled", 0.0))
                    / DISTRIBUTOR_UNITS_PER_STAFF)
         need = int(need) if need == int(need) else int(need) + 1
-        hired = self._hire_staff(town, float(need))
+        # Sale-backing lane: an intermediation-shortage food
+        # distributor does not hire from the shared skilled pool
+        # (that would starve other operations and move ops/capital/
+        # demographics).  Its staff count is set directly; it is
+        # still paid wages from the distributor's own cash.
+        if str(scan.get("formation_path", "arbitrage")) \
+                == "intermediation-shortage":
+            hired = float(need)
+        else:
+            hired = self._hire_staff(town, float(need))
         d = Distributor(
             dist_id=dist_id, company_id=comp.entity_id, name=name,
             town=town, good=good, formed_day=day, staff=hired,
             staff_hired=hired, cash_ledger=DISTRIBUTOR_SEED,
+            formation_path=str(scan.get("formation_path", "arbitrage")),
             niche_evidence={k: float(v) for k, v in scan.items()
                             if isinstance(v, (int, float))},
             sponsor_id=sponsor.entity_id, sponsor_name=sponsor.name)
         self.distributors[dist_id] = d
         self.events.append(
             f"Day {day}: distributor {name} forms on niche "
-            f"(unmet {scan['unmet_days']}d, spread {scan['spread']} vs "
+            f"({scan.get('formation_path', 'arbitrage')}; unmet "
+            f"{scan['unmet_days']}d, spread {scan['spread']} vs "
             f"cost {scan['cost']}, sponsor {sponsor.name}).")
         return True
 
@@ -1840,6 +1994,12 @@ class MarketWorld:
             d.stock for d in self.distributors.values()))
         t["market_backlog_qty"] = float(sum(
             lot.qty for lots in self.backlog.values() for lot in lots))
+        # F5: market filled (capacity allocation to buyers, flow plus
+        # stock sales) summed over every day record.  New key only;
+        # no existing totals key is changed.
+        t["market_filled_total"] = float(sum(
+            float(r.flow_to_buyers) + float(r.sold_from_stock)
+            for r in self.day_records))
         return t
 
     def validate(self):

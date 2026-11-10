@@ -103,6 +103,7 @@ from typing import Dict, List, Optional, Tuple
 from world_sim.emergency import EmergencyWorld, distance_km
 from world_sim.services import TOWNS, TOWN_POPULATION
 from world_sim.transport import ROUTE_DISTANCE, route_key
+from world_sim.world_state import housing_stock
 
 TRAINING_DAYS = {"doctor": 10, "nurse": 5, "support": 3}
 HOSPITAL_PREMISES_DAYS = 3
@@ -298,7 +299,7 @@ class HealthWorld:
 
     def _housing_condition(self, town: str) -> float:
         try:
-            return float(self.housing.stocks[town].condition)
+            return float(housing_stock(self.housing, town).condition)
         except Exception:
             return 0.85
 

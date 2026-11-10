@@ -82,6 +82,31 @@ def town_stock_cover(town: Any, good: str) -> float:
     return town_resource(town, good) / pop
 
 
+def housing_stocks(housing: Any) -> Dict[str, Any]:
+    """All housing stocks on a HousingWorld, as a dict (read).
+
+    Duck-typed: ``housing`` is any object with a ``stocks`` dict
+    (``HousingWorld.stocks``).  A missing world or missing dict
+    reads as no stocks, exactly as the old
+    ``getattr(housing, "stocks", {}) or {}`` expression did.
+    """
+    if housing is None:
+        return {}
+    return getattr(housing, "stocks", None) or {}
+
+
+def housing_stock(housing: Any, town: str) -> Any:
+    """The TownStock for ``town`` on a HousingWorld (read).
+
+    Single shared accessor for the housing record: readers use this,
+    never ``housing.stocks[town]`` directly.  Returns the live
+    TownStock object (``housing.py`` TownStock); a town with no
+    stock raises KeyError, so a caller's fallback triggers exactly
+    as it did on the direct dict read.  No default is ever returned.
+    """
+    return housing_stocks(housing)[town]
+
+
 def adjust_resource(town: Any, resource: str, delta: float,
                     reason: str, actor: str,
                     allow_shortfall: bool = False) -> None:
