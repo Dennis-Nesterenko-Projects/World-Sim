@@ -101,17 +101,23 @@ SERVICE vs GOODS (the rules that differ, documented):
 BLOCKED CENSUS CATEGORIES (audited, not built):
 bail bonds and other legal/financial services that need
 courts, bail, and prisons (NAICS 52, 92 subsectors) are
-blocked because courts/bail do not exist yet; insurance
-(524) is blocked because a loss-history model does not
-exist yet (it is a future institution kind, not a service
-business here); hospitals as inpatient services (622)
-are blocked as a distinct service because health is
-modelled here only as clinic visits + medicine goods,
-not as inpatient care; real-estate brokerage (531) is
-blocked because there is no housing market yet (no
-household housing stock, rents, or mortgages).  Those
-categories are logged in CENSUS_AUDIT, not created as
-businesses with no customers or no underlying system.
+blocked as a distinct service; courts and bail now exist
+(courts.py, bail_prison.py; bondsmen form), so the
+original "courts/bail do not exist yet" reason is stale
+and the category needs re-audit. Insurance (524) is
+blocked as a distinct service; a loss-history model now
+exists (insurance.py records loss events), so the
+original "no loss-history model" reason is stale and
+the category needs re-audit. Hospitals as inpatient
+services (622) are blocked as a distinct service because
+health is modelled here only as clinic visits + medicine
+goods, not as inpatient care. Real-estate brokerage
+(531) is blocked as a distinct service; a housing market
+now exists (housing.py own/rent/mortgage market; F5
+shared town housing stock), so the original "no housing
+market" reason is stale and the category needs re-audit.
+Those categories are logged in CENSUS_AUDIT, not created
+as businesses with no customers or no underlying system.
 
 NO ROLLBACK, no LLM call, no voting, no hardcoded ethnic /
 union names, no families/dynasties, no god-mode notes, no
@@ -234,8 +240,8 @@ CENSUS_AUDIT = [
     ("44-45 Retail Trade", "partially covered by goods store + retail-adjacent services; differentiated store kinds are not separate service businesses yet, because the goods store already sells stocked goods and a retail service need would duplicate it"),
     ("48-49 Transportation and Warehousing", "blocked: no transport company system yet (transport is an abstract cost/capacity in the supply chain and a road factor in governments); a transport service business would have no vehicle/driver system to attach to"),
     ("51 Information", "blocked: no media/telecom system yet; information demand is not modelled as a per-capita service need in this milestone"),
-    ("52 Finance and Insurance", "banks/credit already built as emergent institutions in the previous milestone; insurance (524) blocked: no loss-history model yet; bail bonds blocked: no courts/bail/prisons system"),
-    ("53 Real Estate and Rental and Leasing", "blocked: no housing market yet (no household housing stock, rents, or mortgages), so brokerage/rental services have no asset to sell or rent"),
+    ("52 Finance and Insurance", "banks/credit already built as emergent institutions in the previous milestone; insurance (524) blocked as a distinct service: a loss-history model now exists (insurance.py records loss events), so the old no-loss-history reason is stale, re-audit owed; bail bonds blocked as a distinct service: courts and bail now exist (courts.py, bail_prison.py), so the old no-courts/bail reason is stale, re-audit owed"),
+    ("53 Real Estate and Rental and Leasing", "blocked as a distinct service: a housing market now exists (housing.py own/rent/mortgage market; F5 shared town housing stock), so the old no-housing-market reason is stale, re-audit owed"),
     ("54 Professional, Scientific, and Technical Services", "added_need: professional_services (accounting/bookkeeping for enterprises)"),
     ("56 Administrative and Support Services", "added_need: repair_services (811 is in 81, but repair is grouped here in practice) and personal_care via 812"),
     ("61 Educational Services", "academia already built (schools/university); added_need: library (public, 519/712-adjacent, funded by town government)"),

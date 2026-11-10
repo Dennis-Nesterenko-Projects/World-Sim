@@ -331,7 +331,7 @@ class SpineWorld:
         # contract forms (day 41 at seed 20261024, measured), so
         # validate() must not fail a young spine for zero flow.
         # The proof checks it over the full 360 days (runner
-        # figures spine.shared_flow_nonzero; test_spine runs 45
+        # figures spine.shared_flow_nonzero; test_spine runs 90
         # days and asserts cum flow > 0).
         # Per-day identity maxima from the latest record.
         if self.records:

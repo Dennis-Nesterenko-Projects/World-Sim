@@ -12,10 +12,11 @@ Phase 1 report sections B-H as confirmed at filing; the tribunal
 rulings file is binding where it differs from the draft.
 
 LIMITATIONS STATED UP FRONT (ruled + filed):
-- Sea level is THERMAL-EXPANSION-ONLY in Step 4; no land-ice
-  stock exists; no melt term is included anywhere (not
-  zero-valued, not commented-out). OC-2 never reads OC-4
-  ``ice_cover`` as a sea-level input.
+- Sea level is THERMAL TERM + LAND-ICE MELT TERM (post
+  land-ice merge; the Step 4 thermal-only limitation is
+  superseded). The melt term is 0.0 when no land ice is
+  attached. OC-2 never reads OC-4 ``ice_cover`` as a
+  sea-level input.
 - Deep loop is TEMPERATURE-ONLY: no salinity field, no
   density computation, no density-driven circulation claim.
 - Gyres are EASTWARD-BIASED in v1 (wind form (i): uniform
@@ -23,9 +24,11 @@ LIMITATIONS STATED UP FRONT (ruled + filed):
   structure is claimed. The logged Step 3 wind gap
   (LOW-MEDIUM, wind blows east forever) is NOT settled by
   Step 4; Step 7 remains its natural home.
-- "Summer melt" means seasonal ice-cover reduction ONLY, never
-  a sea-level source. Ice seasons are NORTHERN-SHAPED (same
-  known limitation as the Step 3 seasons gap, stated).
+- "Summer melt" means seasonal sea-ice-cover reduction ONLY,
+  never a sea-level source; land-ice melt is a separate
+  sea-level term (the OC-2 melt term). Ice seasons are
+  NORTHERN-SHAPED (same known limitation as the Step 3
+  seasons gap, stated).
 - SST seasonal amplitude shape is inherited, NOT Earth-exact
   (real SST seasonal amplitude peaks at mid-latitudes, not
   poles); a latitude-shaped amplitude is a later refinement.
