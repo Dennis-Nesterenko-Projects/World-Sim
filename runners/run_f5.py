@@ -192,6 +192,14 @@ def main() -> int:
                 totals.get("shared_sold_total", 0.0)),
             "shared_balance_food": float(
                 totals.get("shared_balance_food", 0.0)),
+            "shared_settling_max_food": float(
+                totals.get("shared_settling_max_food", 0.0)),
+            "shared_settling_alarms_food": float(
+                totals.get("shared_settling_alarms_food", 0.0)),
+            "shared_settling_max": float(
+                totals.get("shared_settling_max", 0.0)),
+            "shared_settling_alarms": float(
+                totals.get("shared_settling_alarms", 0.0)),
             "identity_gap_max_food": float(
                 totals.get("f5_identity_gap_max_food", 0.0)),
             "sale_gap_max": float(totals.get("f5_sale_gap_max", 0.0)),

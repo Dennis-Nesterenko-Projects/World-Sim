@@ -336,9 +336,16 @@ class FoodChainWorld:
                   if e.town == town and e.output == "food")
         dists = 0
         if mkt is not None:
+            # Sale-backing lane: an intermediation-shortage food
+            # distributor's stock is held in its own storage, not the
+            # town's premises, so it must not raise the town food
+            # storage capacity (that would move the production room
+            # and the production figure).
             dists = sum(1 for d in mkt.distributors.values()
                         if d.town == town and d.good == "food"
-                        and d.status == "operating")
+                        and d.status == "operating"
+                        and getattr(d, "formation_path", "arbitrage")
+                        != "intermediation-shortage")
         return STORAGE_PER_PREMISE * (ops + dists)
 
     def _room(self, stock: float, capacity: float) -> float:
@@ -354,6 +361,12 @@ class FoodChainWorld:
         for town, st in self.town_state.items():
             derived[town] = {
                 "stock": st.food_stock,
+                # Grain stock + cumulative food production, for the
+                # market's food stock cap (sale-backing lane): the
+                # market cannot reach FoodChainWorld via _walk, so it
+                # reads yesterday's published leftovers here.
+                "grain_stock": st.grain_stock,
+                "food_produced_cum": st.food_produced_cum,
                 "consumption_cum": st.consumption_cum,
                 "unmet_cum": st.unmet_cum,
                 "hunger_days": st.hunger_days,
@@ -386,7 +399,7 @@ class FoodChainWorld:
             for d in list(mkt.distributors.values()):
                 if d.good != "food":
                     continue
-                prev = self._dist_prev.get(d.entity_id, {
+                prev = self._dist_prev.get(d.dist_id, {
                     "bought": 0.0, "sold": 0.0, "spoiled": 0.0})
                 buys = float(d.bought_total) - prev["bought"]
                 sales = float(d.sold_total) - prev["sold"]
@@ -397,7 +410,7 @@ class FoodChainWorld:
                     dist_sales[d.town] = dist_sales.get(d.town, 0.0) + sales
                 if spoiled:
                     dist_spoiled[d.town] = dist_spoiled.get(d.town, 0.0) + spoiled
-                self._dist_prev[d.entity_id] = {
+                self._dist_prev[d.dist_id] = {
                     "bought": float(d.bought_total),
                     "sold": float(d.sold_total),
                     "spoiled": float(d.spoiled_total)}
@@ -551,22 +564,38 @@ class FoodChainWorld:
             st.food_stock -= buys_draw
             st.food_dist_buys_cum += buys_draw
             st.food_dist_buys_unbacked_cum += buys - buys_draw
-            total_need = hh_need + inst_need + sum(stl_needs.values())
-            avail = st.food_stock
-            if total_need > 0 and avail > 0:
-                scale = min(1.0, avail / total_need)
+            # Sale-backing lane, remaining-need allocation: the
+            # distributor's sales today go to households first, so
+            # only the household need left after those sales, plus
+            # institution and settlement needs, draws on the town
+            # stock.  The scale applies to the town stock only, so
+            # direct draws can never drive food_stock negative.
+            sales_today = dist_sales.get(town, 0.0)
+            hh_remaining = max(0.0, hh_need - sales_today)
+            remaining_need = hh_remaining + inst_need + sum(stl_needs.values())
+            if remaining_need > 0 and st.food_stock > 0:
+                scale_direct = min(1.0, st.food_stock / remaining_need)
             else:
-                scale = 0.0 if total_need > 0 else 1.0
-            hh_draw = hh_need * scale
-            inst_filled = inst_need * scale
-            st.food_stock -= (hh_draw + inst_filled)
-            st.food_consumed_hh_cum += hh_draw
-            st.consumption_cum += hh_draw
+                scale_direct = 0.0 if remaining_need > 0 else 1.0
+            # Netting (sale-backing lane): the distributor's sales
+            # to households are part of the household consumption,
+            # so the direct draw is the remaining household need
+            # after those sales, scaled on the town stock only.
+            # The sales are added to food_consumed_hh_cum below,
+            # so the total is hh_direct + sales == hh_draw.
+            hh_direct = hh_remaining * scale_direct
+            inst_filled = inst_need * scale_direct
+            st.food_stock -= (hh_direct + inst_filled)
+            # Total household consumption is the distributor sales
+            # plus the direct draw; hunger/unmet use this total.
+            hh_draw = sales_today + hh_direct
+            st.food_consumed_hh_cum += hh_direct
+            st.consumption_cum += hh_direct
             st.food_consumed_inst_cum += inst_filled
             # Institution settlement: pro-rata by order size.
             if town_orders and inst_need > 0:
                 for (inst, qty) in town_orders:
-                    filled = float(qty) * scale
+                    filled = float(qty) * scale_direct
                     try:
                         inst.stocks["food"] = inst.stocks.get("food", 0.0) + filled
                         inst.procured["food"] = inst.procured.get("food", 0.0) + filled
@@ -580,7 +609,7 @@ class FoodChainWorld:
             # settlement consumes from its own stock.
             for s in settlements_by_origin.get(town, []):
                 sst = self.town_state.setdefault(s.name, TownFood(town=s.name))
-                share = stl_needs.get(s.name, 0.0) * scale
+                share = stl_needs.get(s.name, 0.0) * scale_direct
                 st.food_stock -= share
                 st.food_transfer_out_cum += share
                 sst.food_stock += share
@@ -800,12 +829,11 @@ class FoodChainWorld:
                 lhs_f = st.food_produced_cum + st.seed_food
                 rhs_f = (st.food_consumed_hh_cum + st.food_consumed_inst_cum
                          + st.food_spoiled_cum + st.food_dist_spoiled_cum
-                         + st.food_transfer_out_cum + st.food_stock + d_now
-                         - st.food_dist_buys_unbacked_cum)
-                # Distributor buys draw from town stock, so buys cancel
-                # between the stock and inventory terms; unbacked buys
-                # are market stock without physical backing and are
-                # removed above so the physical identity holds.
+                         + st.food_transfer_out_cum + st.food_stock + d_now)
+                # Sale-backing lane: the masking term is removed.  The
+                # unbacked term must vanish (buys capped by realizable
+                # physical stock), not cancel.  If unbacked buys are
+                # nonzero, this identity now fails outright.
                 if abs(lhs_f - rhs_f) > 0.01:
                     gaps.append(f"food identity failed in {town}: "
                                 f"produced+seed {lhs_f:.2f} vs {rhs_f:.2f}")

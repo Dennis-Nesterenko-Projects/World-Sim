@@ -83,6 +83,33 @@ class SharedStockRecord:
     # Per-day identity gaps, for the maxima table (day, gap).
     identity_gaps: List[Tuple[int, float]] = field(default_factory=list)
     sale_gaps: List[Tuple[int, float]] = field(default_factory=list)
+    # Settling check (sale-backing lane): filled-minus-physical per
+    # day.  filled is the market's filled that day (flow_to_buyers +
+    # sold_from_stock); physical is the opening balance plus today's
+    # production/inflow.  The alarm fires when filled exceeds
+    # physical (settling > 1e-9).  settling_days holds
+    # (day, filled, physical, settling) for the maxima table.
+    settling_max: float = 0.0
+    settling_alarms: int = 0
+    settling_days: List[Tuple[int, float, float, float]] = field(
+        default_factory=list)
+    # Previous day's end-of-day balance / produced / bought, for the
+    # opening + production computation.  Zero until the first day.
+    prev_balance: float = 0.0
+    prev_produced: float = 0.0
+    prev_bought: float = 0.0
+
+    def record_settling(self, day: int, filled: float,
+                        physical: float) -> bool:
+        """Record one day's filled-minus-physical; True if alarm fires."""
+        settling = filled - physical
+        self.settling_days.append((day, filled, physical, settling))
+        if settling > self.settling_max:
+            self.settling_max = settling
+        alarmed = settling > 1e-9
+        if alarmed:
+            self.settling_alarms += 1
+        return alarmed
 
 
 class SharedStockBook:
@@ -250,6 +277,30 @@ class SharedStockBook:
                 sale_gap = abs(float(r.stock_close) - expect)
                 rec.sale_gap_max = max(rec.sale_gap_max, sale_gap)
                 rec.sale_gaps.append((day, sale_gap))
+            # Settling check (sale-backing lane): filled-minus-physical.
+            # filled is today's market filled for this pair; physical
+            # is the opening balance (previous day's end-of-day
+            # balance, or the seed on the first day) plus today's
+            # production/inflow (produced delta for food/grain,
+            # distributor bought_in delta otherwise).  The alarm
+            # fires when filled exceeds physical.
+            if r is not None:
+                filled_today = (float(r.flow_to_buyers)
+                                + float(r.sold_from_stock))
+                if rec.days_present <= 1:
+                    opening = float(rec.seed)
+                else:
+                    opening = float(rec.prev_balance)
+                if good in ("food", "grain"):
+                    inflow = float(rec.produced) - float(rec.prev_produced)
+                else:
+                    inflow = float(rec.bought_in) - float(rec.prev_bought)
+                physical = opening + max(0.0, inflow)
+                rec.record_settling(day, filled_today, physical)
+            # Remember today's end-of-day figures for tomorrow's opening.
+            rec.prev_balance = float(rec.balance)
+            rec.prev_produced = float(rec.produced)
+            rec.prev_bought = float(rec.bought_in)
             # Food identity, same formula as food_chain.validate().
             if good == "food" and self.food is not None:
                 st = getattr(self.food, "town_state", {}).get(town)
@@ -261,8 +312,7 @@ class SharedStockBook:
                            + float(st.food_dist_spoiled_cum)
                            + float(st.food_transfer_out_cum)
                            + float(st.food_stock)
-                           + rec.distributor_stock
-                           - float(st.food_dist_buys_unbacked_cum))
+                           + rec.distributor_stock)
                     gap = abs(lhs - rhs)
                     rec.identity_gap_max = max(rec.identity_gap_max, gap)
                     rec.identity_gaps.append((day, gap))
@@ -290,6 +340,17 @@ class SharedStockBook:
         t["shared_sale_gap_max"] = float(
             max((r.sale_gap_max for r in self.records.values()),
                 default=0.0))
+        t["shared_settling_max_food"] = float(
+            max((r.settling_max for r in self.records.values()
+                 if r.good == "food"), default=0.0))
+        t["shared_settling_alarms_food"] = float(
+            sum(r.settling_alarms for r in self.records.values()
+                if r.good == "food"))
+        t["shared_settling_max"] = float(
+            max((r.settling_max for r in self.records.values()),
+                default=0.0))
+        t["shared_settling_alarms"] = float(
+            sum(r.settling_alarms for r in self.records.values()))
         return t
 
     def validate(self):
