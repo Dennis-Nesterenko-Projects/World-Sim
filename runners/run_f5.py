@@ -213,10 +213,62 @@ def main() -> int:
             "g1_gaps": int(totals.get("g1_gaps", 0)),
             "g1_delivered_price_food_mean": totals.get(
                 "g1_delivered_price_food_mean"),
+            "holder_records": int(totals.get("holder_records", 0)),
+            "holder_days_min": int(totals.get("holder_days_min", 0)),
+            "holder_gap_max_food": float(
+                totals.get("holder_gap_max_food", 0.0)),
+            "holder_gap_max_grain": float(
+                totals.get("holder_gap_max_grain", 0.0)),
+            "holder_sales_total": float(
+                totals.get("holder_sales_total", 0.0)),
+            "holder_sales_food": float(
+                totals.get("holder_sales_food", 0.0)),
+            "holder_sales_to_households": float(
+                totals.get("holder_sales_to_households", 0.0)),
+            "holder_buys_from_shelf": float(
+                totals.get("holder_buys_from_shelf", 0.0)),
+            "holder_sales_holder_identified": int(
+                totals.get("holder_sales_holder_identified", 0)),
+            "holder_sellable_food": float(
+                totals.get("holder_sellable_food", 0.0)),
+            "shared_holder_gap_max_food": float(
+                totals.get("shared_holder_gap_max_food", 0.0)),
+            "shared_holder_gap_max_grain": float(
+                totals.get("shared_holder_gap_max_grain", 0.0)),
         },
     }
     with open(vault / "figures.json", "w") as fh:
         json.dump(figures, fh, indent=1, default=str)
+    # Holder maxima table (HL1 lane): the 27 shared records plus
+    # the holder records, for the closing measurement's maxima
+    # table.  validate() above already populated the holder
+    # identity maxima.
+    maxima = []
+    for (town, good), rec in sorted(world.book.records.items()):
+        maxima.append({
+            "town": town, "good": good,
+            "days_present": rec.days_present,
+            "identity_gap_max": rec.identity_gap_max,
+            "sale_gap_max": rec.sale_gap_max,
+            "settling_max": rec.settling_max,
+            "settling_alarms": rec.settling_alarms,
+            "sold": rec.sold, "bought_in": rec.bought_in,
+            "market_filled": rec.market_filled,
+            "settling_days": len(rec.settling_days)})
+    holder_rows = []
+    holders = getattr(getattr(world, "food", None), "holders", None)
+    if holders is not None:
+        for (town, kind, good), rec in sorted(
+                holders.records.items()):
+            holder_rows.append({
+                "town": town, "kind": kind, "good": good,
+                "days_present": rec.days_present,
+                "balance": rec.balance, "hoarded": rec.hoarded,
+                "identity_gap_max": rec.identity_gap_max,
+                "holder_ids": rec.holder_ids})
+    with open(vault / "holder_maxima.json", "w") as fh:
+        json.dump({"shared": maxima, "holders": holder_rows},
+                  fh, indent=1, default=str)
     with open(vault / "StepTimings.csv", "w", newline="") as fh:
         w = csv.writer(fh)
         w.writerow(["day", "step_seconds"])

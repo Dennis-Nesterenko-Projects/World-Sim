@@ -144,14 +144,15 @@ def test_g1_delivers_food_price(f5_90):
 
 
 def test_g1_counterfactual_perturbed_stock_moves_price():
-    """Perturbed stock moves the delivered price after the delay.
+    """Perturbed holder stock moves the delivered price after the delay.
 
     G1 prices propagate between towns (a town receives the prices
-    other towns send), so perturbing Corshire's joined balance
-    moves the price Fenley receives from Corshire.  The perturbation
-    is applied to the joined book balance only, on day 10, so the
-    live stock trajectory is untouched; the control and perturbed
-    runs are then stepped the same delay and compared.
+    other towns send), so perturbing Corshire's sellable holder
+    stock moves the price Fenley receives from Corshire.  The
+    perturbation is applied to the storage reserve (the holder
+    that carries the town's food at read time) only, on day 10,
+    so the live stock trajectory is untouched; the control and
+    perturbed runs are then stepped the same delay and compared.
     """
     from world_sim.food_chain import FOOD_NEED_PER_PERSON
 
@@ -162,14 +163,15 @@ def test_g1_counterfactual_perturbed_stock_moves_price():
     receiver = "Fenley"
     p_control = control.g1.delivered_price(receiver, "food")
     assert p_control is not None
-    # Control scarcity for the sender town, from the joined record.
-    rec = control.book.records[(town, "food")]
+    # Control scarcity for the sender town, from the sellable
+    # holder subset (HL1 lane: G1 reads sellable, not the roll-up).
     need = FOOD_NEED_PER_PERSON * control.food._town_population(town)
-    scarcity = need / max(rec.balance, 1e-9)
+    sellable = control.book.sellable_stock(town, "food")
+    scarcity = need / max(sellable, 1e-9)
     # Perturb to a scarcity that differs from the control's: aim
     # for 1.0 unless the control is already there, else 4.0.
     target_scarcity = 1.0 if abs(scarcity - 1.0) > 1e-6 else 4.0
-    target_balance = need / target_scarcity
+    target_sellable = need / target_scarcity
     delay = control.g1._delay_days(town)
     assert delay is not None and 0 <= delay <= 3
 
@@ -179,8 +181,14 @@ def test_g1_counterfactual_perturbed_stock_moves_price():
         perturbed.day = perturbed.fertility.day
         perturbed.book.step(perturbed.day)
         if day == 10:
-            # Perturb the joined balance only, before G1 reads it.
-            perturbed.book.records[(town, "food")].balance = target_balance
+            # Perturb the holder stock only, before G1 reads it:
+            # set the reserve so the sellable subset hits the
+            # target (shelf is empty and the warehouse is zero on
+            # day 10, but compute the offset from the live parts).
+            holders = perturbed.food.holders
+            reserve = holders.record(town, "storage_reserve", "food")
+            current = holders.sellable(town, "food")
+            reserve.balance += target_sellable - current
         perturbed.g1.step(perturbed.day)
     # Step the delay so the perturbed day-10 price is delivered,
     # and step the control the same number of days.

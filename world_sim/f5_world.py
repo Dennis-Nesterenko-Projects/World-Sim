@@ -60,7 +60,8 @@ class F5World:
         self.market = self.food._market()
         self.housing = self.fertility._find_obj("HousingWorld")
         self.book = SharedStockBook(
-            food=self.food, market=self.market, housing=self.housing)
+            food=self.food, market=self.market, housing=self.housing,
+            holders=getattr(self.food, "holders", None))
         self.g1 = G1PriceReader(book=self.book, root=self.fertility)
         self.day = 0
         self.records: List[F5DayRecord] = []

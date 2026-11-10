@@ -13,8 +13,11 @@ read live from the CommunicationLayer's per-town delay.
 
 where ``need`` is the day's need for the good (food: per-person
 need times town population; other goods: the market day record's
-final demand) and ``balance`` is the shared record's joined
-physical stock.  Ample stock discounts the price below clearing;
+final demand) and ``balance`` is the sellable subset of the shared
+stock (HL1 lane: shelf + reserve + warehouse + farm store minus
+hoarded grain; the household pantry and institution stock are not
+for sale; goods with no holder records use the joined roll-up
+balance).  Ample stock discounts the price below clearing;
 short stock marks it up, capped at 10x.  The price is a continuous
 function of the balance inside the clamp, so a stock perturbation
 moves it.
@@ -155,7 +158,13 @@ class G1PriceReader:
                 self.gaps.append(
                     f"day {day}: no live delay for {town}")
                 continue
-            balance = float(rec.balance)
+            # HL1 lane: the price reads the sellable subset, not
+            # the gross roll-up -- hoarded grain stays in the
+            # roll-up and leaves the sellable subset, and the
+            # household pantry and institution stock are not for
+            # sale.  The accessor falls back to the roll-up
+            # balance for goods with no holder records.
+            balance = float(self.book.sellable_stock(town, good))
             scarcity = need / max(balance, BALANCE_FLOOR)
             scarcity = max(SCARCITY_MIN, min(SCARCITY_MAX, scarcity))
             price = float(clearing) * scarcity
