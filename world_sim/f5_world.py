@@ -84,6 +84,7 @@ class F5World:
                 f"{housing_day}, market {market_day}, food {food_day}")
         self.book.step(self.day)
         self.g1.step(self.day)
+        self._step_modules()
         filled_day = float(self.book.filled_today)
         book_totals = self.book.totals()
         self.records.append(F5DayRecord(
@@ -94,6 +95,20 @@ class F5World:
             sale_gap_max=float(book_totals.get("shared_sale_gap_max", 0.0)),
             market_filled_day=filled_day,
             g1_read=self.g1.read_days >= self.day))
+
+    def _step_modules(self) -> None:
+        """Step the CompaniesWorld module book once a day.
+
+        Runs after the market day and the companies step are
+        final for the day, so the module need signal (today's
+        published unfilled share/qty) and the company cash are
+        both final. In runs without the F5 chain the book exists
+        but does not step.
+        """
+        comp = self.fertility._find_obj("CompaniesWorld")
+        if comp is None or self.market is None:
+            return
+        comp.ensure_modules().step(self.day, comp, self.market)
 
     def run(self, days: int) -> "F5World":
         for _ in range(days):
