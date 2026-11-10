@@ -293,6 +293,13 @@ class Institution:
     dues_total: float = 0.0
     support_paid_total: float = 0.0
     low_grievance_days: int = 0
+    # HL1 holder lane: per-institution physical stocks, keyed by
+    # good ("food" is written by the food layer's institution
+    # fills; before this lane the field did not exist and the
+    # food layer's write was swallowed by a try/except).  procured
+    # is the cumulative filled amount per good.
+    stocks: Dict[str, float] = field(default_factory=dict)
+    procured: Dict[str, float] = field(default_factory=dict)
 
     def balance_reconciles(self, tol: float = 1.0) -> bool:
         if self.kind != "bank":

@@ -15,6 +15,15 @@ the five figures after each step, joins them into one balance, and
 checks the identities.  It never writes a stock, a flow, or a
 price.  Nothing in this module can move a reproduction figure.
 
+The HL1 holder lane adds a second, independent join: the book
+also checks the town balance against the holder records
+(world_sim/holders.py) -- the town food stock must equal the
+shop shelf + household pantry + storage reserve, and the town
+grain stock must equal the farm store, within 1e-6 -- and it
+exposes the sellable subset for the G1 price reader (shelf +
+reserve + warehouse + farm store minus hoarded grain; the
+household pantry and institution stock are not for sale).
+
 Definitions (the closing measurement's terms, stated once here):
 
   - balance: the joined physical stock for (town, good), the sum of
@@ -123,14 +132,21 @@ class SharedStockBook:
     food step, so it sees today's flows and today's market records.
     """
 
-    def __init__(self, food, market, housing=None):
+    def __init__(self, food, market, housing=None, holders=None):
         self.food = food
         self.market = market
         self.housing = housing
+        # Holder book (HL1 lane), owned by the food layer; None
+        # for books constructed without one (sellable falls back
+        # to the roll-up balance, no holder checks run).
+        self.holders = holders
         self.day = 0
         self.records: Dict[Tuple[str, str], SharedStockRecord] = {}
         # Market filled on the last stepped day (all towns, goods).
         self.filled_today: float = 0.0
+        # Independent holder town-balance check maxima (HL1 lane).
+        self.holder_gap_max_food: float = 0.0
+        self.holder_gap_max_grain: float = 0.0
         # (town, good) -> last-seen distributor sold_total, for the
         # daily sale delta.  Seeded on first sight, never a default.
         self._sold_prev: Dict[Tuple[str, str], float] = {}
@@ -177,18 +193,43 @@ class SharedStockBook:
         return total
 
     def _institution_stock(self, town: str, good: str) -> float:
+        """Per-town institution stock for (town, good).
+
+        HL1 lane: the food-holding institutions are the hospitals
+        (HealthWorld) and the force stations (EmergencyWorld),
+        which hold stocks dicts; Institution objects (banks and
+        unions) hold no food but are summed too, now that the
+        stocks field exists on Institution.  Before this lane the
+        lookup read Institution objects only and always returned
+        0.0 for food.
+        """
         if self._inst_world is False:
             self._inst_world = None
+            self._health_world = None
+            self._emergency_world = None
             if self.food is not None:
                 self._inst_world = self.food._find_obj("InstitutionsWorld")
-        inst_world = self._inst_world
-        if inst_world is None:
-            return 0.0
+                self._health_world = self.food._find_obj("HealthWorld")
+                self._emergency_world = self.food._find_obj("EmergencyWorld")
         total = 0.0
-        for inst in getattr(inst_world, "institutions", []) or []:
-            if getattr(inst, "town", None) == town:
-                stocks = getattr(inst, "stocks", {}) or {}
-                total += float(stocks.get(good, 0.0))
+        inst_world = self._inst_world
+        if inst_world is not None:
+            for inst in getattr(inst_world, "institutions", []) or []:
+                if getattr(inst, "town", None) == town:
+                    stocks = getattr(inst, "stocks", {}) or {}
+                    total += float(stocks.get(good, 0.0))
+        health = getattr(self, "_health_world", None)
+        if health is not None:
+            for hosp in getattr(health, "hospitals", {}).values():
+                if getattr(hosp, "town", None) == town:
+                    stocks = getattr(hosp, "stocks", {}) or {}
+                    total += float(stocks.get(good, 0.0))
+        emergency = getattr(self, "_emergency_world", None)
+        if emergency is not None:
+            for st in getattr(emergency, "stations", {}).values():
+                if getattr(st, "town", None) == town:
+                    stocks = getattr(st, "stocks", {}) or {}
+                    total += float(stocks.get(good, 0.0))
         return total
 
     def _day_record(self, day: int, town: str, good: str):
@@ -316,6 +357,46 @@ class SharedStockBook:
                     gap = abs(lhs - rhs)
                     rec.identity_gap_max = max(rec.identity_gap_max, gap)
                     rec.identity_gaps.append((day, gap))
+        # Holder town-balance check (HL1 lane, independent of the
+        # food layer's own check): the town food stock must equal
+        # shelf + pantry + reserve, the town grain stock must equal
+        # the farm store.  Runs after the food step, so the shelf
+        # is empty and the reserve holds the town's food.
+        if self.holders is not None and self.food is not None:
+            for town in self.food._backbone_towns():
+                st = getattr(self.food, "town_state", {}).get(town)
+                if st is None:
+                    continue
+                food_sum = (self.holders.balance(town, "shop_shelf", "food")
+                            + self.holders.balance(town, "household_pantry", "food")
+                            + self.holders.balance(town, "storage_reserve", "food"))
+                grain_sum = self.holders.balance(town, "farm_store", "grain")
+                food_gap = abs(float(st.food_stock) - food_sum)
+                grain_gap = abs(float(st.grain_stock) - grain_sum)
+                self.holder_gap_max_food = max(
+                    self.holder_gap_max_food, food_gap)
+                self.holder_gap_max_grain = max(
+                    self.holder_gap_max_grain, grain_gap)
+                if food_gap > MARKET_STOCK_TOL or grain_gap > MARKET_STOCK_TOL:
+                    self.gaps.append(
+                        f"day {day}: holder town balance failed in "
+                        f"{town}: food gap {food_gap:.6f}, grain gap "
+                        f"{grain_gap:.6f} > {MARKET_STOCK_TOL}")
+
+    def sellable_stock(self, town: str, good: str) -> float:
+        """Sellable stock for (town, good) for the G1 price reader.
+
+        The holder-derived sellable subset when holder records
+        exist for the pair (shelf + reserve + warehouse + farm
+        store minus hoarded grain); the joined roll-up balance
+        otherwise (goods with no holder records in this lane).
+        """
+        if self.holders is not None and self.holders.has_holders(town, good):
+            return float(self.holders.sellable(town, good))
+        rec = self.records.get((town, good))
+        if rec is None:
+            return 0.0
+        return float(rec.balance)
 
     # -- totals / validation ------------------------------------------
     def totals(self) -> Dict[str, float]:
@@ -351,6 +432,12 @@ class SharedStockBook:
                 default=0.0))
         t["shared_settling_alarms"] = float(
             sum(r.settling_alarms for r in self.records.values()))
+        # Holder town-balance check (HL1 lane, independent join).
+        t["shared_holder_gap_max_food"] = float(self.holder_gap_max_food)
+        t["shared_holder_gap_max_grain"] = float(self.holder_gap_max_grain)
+        if self.holders is not None:
+            t["shared_holder_records"] = float(
+                len(self.holders.records))
         return t
 
     def validate(self):
@@ -371,4 +458,23 @@ class SharedStockBook:
                 gaps.append(
                     f"shared sale gap failed in {town}:{good}: max gap "
                     f"{rec.sale_gap_max:.6f} > {MARKET_STOCK_TOL}")
+        # Holder town-balance check (HL1 lane): the book's own
+        # independent maxima, plus holder coverage (every record
+        # steps every day of the run).
+        if self.holders is not None:
+            if self.holder_gap_max_food > MARKET_STOCK_TOL:
+                gaps.append(
+                    f"shared holder town balance failed (food): max gap "
+                    f"{self.holder_gap_max_food:.6f} > {MARKET_STOCK_TOL}")
+            if self.holder_gap_max_grain > MARKET_STOCK_TOL:
+                gaps.append(
+                    f"shared holder town balance failed (grain): max gap "
+                    f"{self.holder_gap_max_grain:.6f} > {MARKET_STOCK_TOL}")
+            holder_totals = self.holders.totals()
+            if self.day > 0 and holder_totals.get(
+                    "holder_days_min", 0.0) != float(self.day):
+                gaps.append(
+                    f"shared holder coverage failed: min record days "
+                    f"{holder_totals.get('holder_days_min', 0.0):.0f} "
+                    f"!= run day {self.day}")
         return len(gaps) == 0, checks, gaps

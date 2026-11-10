@@ -50,6 +50,17 @@ already exist):
      inflow refuses above 90% of capacity and the throttled
      amount is counted as overflow, never conjured away.
 
+  Holders (HL1 lane): the town food and grain stocks are the
+  roll-up of six holder kinds recorded in world_sim/holders.py
+  (farm store, distributor warehouse, shop shelf, household
+  pantry, storage reserve, institution stock).  Harvest lands in
+  the farm store first; processor output lands on the shop shelf;
+  distributor buys draw from the shelf only; the household draw
+  passes through the pantry; institution fills land in the
+  institution's own stock.  The master TownFood scalars keep
+  their exact float operations (the holder sums mirror them), so
+  the reproduction figures do not move.
+
 Staging (design s5): the food layer publishes yesterday's
 values onto shared objects at step end (publish pattern, same
 as the transport leg): construction.food_delivered_prev (for
@@ -84,6 +95,7 @@ from dataclasses import dataclass, field
 from typing import Dict, List, Optional, Tuple
 
 from world_sim.transport_leg import TransportLegWorld
+from world_sim.holders import HolderBook
 from world_sim.wage_service import published_blended_wage as _wage_for
 from world_sim.world_state import town_population
 
@@ -206,7 +218,26 @@ class FoodChainWorld:
             st = TownFood(town=town, food_stock=pop * FOOD_SEED_PER_PERSON,
                           seed_food=pop * FOOD_SEED_PER_PERSON)
             self.town_state[town] = st
+        # Holder bookkeeping (HL1 lane): the six holder kinds under
+        # the town roll-up.  The seed food stock starts in the
+        # storage reserve; the farm store, shelf, pantry, warehouse
+        # and institution records start empty.
+        self.holders = HolderBook(
+            towns=list(self.town_state.keys()),
+            seed_food={t: s.seed_food for t, s in self.town_state.items()})
+        self._dist_deltas: Dict[str, Dict[str, float]] = {}
         self._publish_derived()
+
+    def _ensure_holders(self):
+        """Holder book, creating it for worlds restored from a
+        checkpoint saved before the HL1 lane."""
+        holders = getattr(self, "holders", None)
+        if holders is None:
+            holders = HolderBook(
+                towns=list(self.town_state.keys()),
+                seed_food={t: s.seed_food for t, s in self.town_state.items()})
+            self.holders = holders
+        return holders
 
     # -- chain walk (same vars-traversal as fertility) -----------
     def _walk(self):
@@ -249,6 +280,69 @@ class FoodChainWorld:
 
     def _market(self):
         return self._find_obj("MarketWorld")
+
+    def _institution_stocks(self):
+        """Per-(town, good) institution food stocks and their
+        openings, from the live holders: hospitals (HealthWorld),
+        force stations (EmergencyWorld), and Institution objects
+        (which hold no food).  Openings are the formation-time
+        initial stocks, so the holder identity starts from them,
+        not from zero."""
+        totals: Dict[Tuple[str, str], float] = {}
+        openings: Dict[Tuple[str, str], float] = {}
+        sources = []
+        health = self._find_obj("HealthWorld")
+        if health is not None:
+            sources.extend(getattr(health, "hospitals", {}).values())
+        emergency = self._find_obj("EmergencyWorld")
+        if emergency is not None:
+            sources.extend(getattr(emergency, "stations", {}).values())
+        inst_world = self._find_obj("InstitutionsWorld")
+        if inst_world is not None:
+            sources.extend(getattr(inst_world, "institutions", []) or [])
+        for obj in sources:
+            town = getattr(obj, "town", None)
+            if town is None:
+                continue
+            for good, amount in (getattr(obj, "stocks", {}) or {}).items():
+                totals[(town, good)] = totals.get((town, good), 0.0) \
+                    + float(amount)
+            for good, amount in (getattr(obj, "initial_stocks", {}) or {}).items():
+                openings[(town, good)] = openings.get((town, good), 0.0) \
+                    + float(amount)
+        return totals, openings
+
+    def _institution_consumed_deltas(self):
+        """Today's institution food consumption, from the consumed
+        counters hospitals and stations update in the base step.
+        Returns [(town, inst_id, amount)]."""
+        deltas = []
+        # First call ever (a world restored from a pre-HL1
+        # checkpoint has no previous counters): seed only, record
+        # no deltas, so the restored consumption is not double
+        # counted as a new move.
+        prev = getattr(self, "_inst_consumed_prev", None)
+        current = {}
+        sources = []
+        health = self._find_obj("HealthWorld")
+        if health is not None:
+            sources.extend(getattr(health, "hospitals", {}).values())
+        emergency = self._find_obj("EmergencyWorld")
+        if emergency is not None:
+            sources.extend(getattr(emergency, "stations", {}).values())
+        for obj in sources:
+            inst_id = (getattr(obj, "hospital_id", None)
+                       or getattr(obj, "station_id", None) or "?")
+            key = (type(obj).__name__, inst_id)
+            town = getattr(obj, "town", None)
+            consumed = float((getattr(obj, "consumed", {}) or {}).get(
+                "food", 0.0))
+            current[key] = consumed
+            delta = consumed - prev.get(key, 0.0) if prev is not None else 0.0
+            if delta > 0 and town is not None:
+                deltas.append((town, inst_id, delta))
+        self._inst_consumed_prev = current
+        return deltas
 
     def _missing_gaps(self):
         return self._find_obj("MissingGapsWorld")
@@ -387,6 +481,15 @@ class FoodChainWorld:
             return
         day = self.day
         towns = self._backbone_towns()
+        holders = self._ensure_holders()
+        # Holder bookkeeping (HL1 lane): step counters, live
+        # warehouse balances, shop-holder refresh, and the morning
+        # reserve -> shelf transfer that stocks the day's trade.
+        shop_holders = {
+            town: [e.entity_id for e in con.operations.values()
+                   if e.town == town and e.output == "food"]
+            for town in towns}
+        holders.begin_day(day, market=mkt, shop_holders=shop_holders)
 
         # --- 1. Market food deltas (distributor buys/sales/spoilage,
         # filled flow, clearing price) for today. ---
@@ -395,6 +498,7 @@ class FoodChainWorld:
         dist_spoiled: Dict[str, float] = {}
         market_filled: Dict[str, float] = {}
         market_clearing: Dict[str, float] = {}
+        self._dist_deltas = {}
         if mkt is not None:
             for d in list(mkt.distributors.values()):
                 if d.good != "food":
@@ -404,6 +508,9 @@ class FoodChainWorld:
                 buys = float(d.bought_total) - prev["bought"]
                 sales = float(d.sold_total) - prev["sold"]
                 spoiled = float(d.spoiled_total) - prev["spoiled"]
+                self._dist_deltas[d.dist_id] = {
+                    "town": d.town, "buys": buys, "sales": sales,
+                    "spoiled": spoiled}
                 if buys:
                     dist_buys[d.town] = dist_buys.get(d.town, 0.0) + buys
                 if sales:
@@ -421,11 +528,20 @@ class FoodChainWorld:
                         market_clearing[r.town] = float(r.clearing_price)
         self._market_filled_today = market_filled
         self._market_clearing_today = market_clearing
+        # Holder lane: today's institution food consumption, from
+        # the hospitals' and stations' consumed counters (the base
+        # step already ran today).
+        self._inst_consumed = self._institution_consumed_deltas()
 
         # --- 2. Farm production into town grain stocks. ---
         actual: Dict[str, float] = {}  # op_id -> output today (earnings publish)
         for town in towns:
             st = self.town_state.setdefault(town, TownFood(town=town))
+            # Holder lane: rebase the farm store from the master
+            # grain stock when the master was written outside the
+            # harvest flow (test fixture, checkpoint restore); a
+            # no-op in a live run, where the two are always equal.
+            holders.sync_farm_store(town, st.grain_stock)
             cap = self._grain_capacity(town, con)
             room = self._room(st.grain_stock, cap)
             soil, water = self._soil_water_factors(town, env)
@@ -448,9 +564,14 @@ class FoodChainWorld:
                 harvest = min(potential, room)
                 st.grain_overflow_cum += potential - harvest
                 room -= harvest
-                st.grain_stock += harvest
+                # Holder lane: harvest lands in the farm store first;
+                # the town grain stock is then assigned from it (the
+                # farm store is the only grain holder, so the value
+                # is exactly the old sequential addition).
+                holders.harvest(day, town, harvest)
                 st.grain_produced_cum += harvest
                 actual[op.entity_id] = harvest
+            st.grain_stock = holders.balance(town, "farm_store", "grain")
 
         # --- 3. Processor conversion: grain stock -> food stock, 1:1. ---
         idle_wages = 0.0
@@ -471,6 +592,11 @@ class FoodChainWorld:
                 if eff > 0 and st.grain_stock > 0:
                     potential = min(eff, st.grain_stock)
                 output = min(potential, room)
+                # Holder lane: conversion draws unhoarded farm-store
+                # grain only (live hoarded is 0, so this is a no-op
+                # on the reproduction trajectory; a hoarding farm
+                # withholds grain while the town still sells food).
+                output = min(output, holders.grain_available(town))
                 st.food_overflow_cum += potential - output
                 # Starvation clock: only once supply infrastructure
                 # exists in the town (a farm operates) AND the
@@ -494,7 +620,12 @@ class FoodChainWorld:
                     con.add_capital(town, -wage)
                     idle_wages += wage
                 else:
-                    st.grain_stock -= output
+                    # Holder lane: grain leaves the farm store and
+                    # food lands on the shop shelf; the town grain
+                    # stock is then assigned from the farm store.
+                    holders.convert(day, town, output, output)
+                    st.grain_stock = holders.balance(
+                        town, "farm_store", "grain")
                     st.grain_consumed_cum += output
                     st.food_stock += output
                     st.food_produced_cum += output
@@ -559,11 +690,42 @@ class FoodChainWorld:
                 stl_needs[s.name] = FOOD_NEED_PER_PERSON * spop
             # Distributor buys draw from the stock first, capped by
             # it (any excess is unbacked market stock, counted).
+            # Holder lane: the buy is capped by the shop shelf, not
+            # the town total.  In the live run the morning transfer
+            # puts the whole town stock on the shelf, so the cap is
+            # the old cap exactly; an empty shelf sells nothing
+            # even while the town record is nonzero.
             buys = dist_buys.get(town, 0.0)
-            buys_draw = min(buys, st.food_stock)
+            buys_draw = min(buys, holders.backed_buy(town, buys))
             st.food_stock -= buys_draw
             st.food_dist_buys_cum += buys_draw
             st.food_dist_buys_unbacked_cum += buys - buys_draw
+            # Holder lane: name the seller and the buyer per
+            # distributor.  The capped draw is allocated across the
+            # town's distributors in dist_id order; the warehouse
+            # balance is read live each morning, so the buy only
+            # carries the ledger here.
+            remaining_buy = buys_draw
+            for dist_id in sorted(self._dist_deltas):
+                delta = self._dist_deltas[dist_id]
+                if delta["town"] != town:
+                    continue
+                take = min(float(delta["buys"]), remaining_buy)
+                if take > 0:
+                    holders.distributor_buy(day, town, dist_id, take)
+                    remaining_buy -= take
+            # Holder lane: the shelf debits the single buys_draw
+            # operation, exactly as the master does -- not the
+            # per-distributor split (float association would drift
+            # the shelf from the town stock and feed the buy cap).
+            holders.shelf_debit(town, buys_draw)
+            for dist_id in sorted(self._dist_deltas):
+                delta = self._dist_deltas[dist_id]
+                if delta["town"] != town:
+                    continue
+                if float(delta["sales"]) > 0:
+                    holders.distributor_sale(
+                        day, town, dist_id, float(delta["sales"]))
             # Sale-backing lane, remaining-need allocation: the
             # distributor's sales today go to households first, so
             # only the household need left after those sales, plus
@@ -586,6 +748,14 @@ class FoodChainWorld:
             hh_direct = hh_remaining * scale_direct
             inst_filled = inst_need * scale_direct
             st.food_stock -= (hh_direct + inst_filled)
+            # Holder lane: the shelf debits the single combined
+            # operation, exactly as the master does -- not the
+            # household and institution split.
+            holders.shelf_debit(town, hh_direct + inst_filled)
+            # Holder lane: the household draw debits the pantry
+            # only (shelf -> pantry, then pantry -> consumed, so
+            # the town stock is never debited directly for it).
+            holders.household_draw(day, town, hh_direct)
             # Total household consumption is the distributor sales
             # plus the direct draw; hunger/unmet use this total.
             hh_draw = sales_today + hh_direct
@@ -601,6 +771,21 @@ class FoodChainWorld:
                         inst.procured["food"] = inst.procured.get("food", 0.0) + filled
                     except Exception:
                         pass
+                    # Holder lane: shelf -> institution stock.
+                    # The orderers are hospitals and force stations
+                    # (hospital_id / station_id), not Institution
+                    # objects (entity_id).
+                    inst_id = (getattr(inst, "hospital_id", None)
+                               or getattr(inst, "station_id", None)
+                               or getattr(inst, "entity_id", "?"))
+                    holders.institution_fill(day, town, inst_id, filled)
+            # Holder lane: today's institution consumption from
+            # their own stocks (read as deltas in section 1).
+            for (itown, inst_id, amount) in getattr(
+                    self, "_inst_consumed", []):
+                if itown == town:
+                    holders.institution_consume(day, town, inst_id, amount)
+            holders.household_consume(day, town, hh_draw)
             self.institution_orders_log.append({
                 "day": day, "town": town, "ordered": inst_need,
                 "filled": inst_filled,
@@ -614,6 +799,7 @@ class FoodChainWorld:
                 st.food_transfer_out_cum += share
                 sst.food_stock += share
                 sst.food_transfer_in_cum += share
+                holders.settlement_share(day, town, s.name, share)
             # Household shortfall -> hunger bookkeeping (backbone town).
             unmet = hh_need - hh_draw
             st.unmet_cum += unmet
@@ -640,6 +826,7 @@ class FoodChainWorld:
             spoiled_d = dist_spoiled.get(town, 0.0)
             if spoiled_d:
                 st.food_dist_spoiled_cum += spoiled_d
+                holders.distributor_spoilage(day, town, spoiled_d)
         # Settlement consumption from settlement stocks (closed
         # settlements consume nothing -- they were already skipped
         # for supply lines above).
@@ -688,11 +875,18 @@ class FoodChainWorld:
         for town, st in self.town_state.items():
             if town in backbone_set:
                 spoiled_g = st.grain_stock * GRAIN_SPOILAGE_PER_DAY
-                st.grain_stock -= spoiled_g
                 st.grain_spoiled_cum += spoiled_g
+                # Holder lane: grain spoilage leaves the farm store;
+                # the town grain stock is then assigned from it.
+                holders.spoilage(day, town, 0.0, spoiled_g)
+                st.grain_stock = holders.balance(town, "farm_store", "grain")
             spoiled_f = st.food_stock * FOOD_SPOILAGE_PER_DAY
             st.food_stock -= spoiled_f
             st.food_spoiled_cum += spoiled_f
+            # Holder lane: food spoilage leaves the shop shelf
+            # (backbone towns only; settlements hold no records).
+            if town in backbone_set:
+                holders.spoilage(day, town, spoiled_f, 0.0)
 
         # --- 6. Publish (one-day lag readers). ---
         delivered = {}
@@ -759,6 +953,18 @@ class FoodChainWorld:
                     opening += float(op.capacity) * float(op.margin)
             if opening:
                 self._opening_bookings[day] = opening
+        # Holder bookkeeping (HL1 lane): night return of the unsold
+        # shelf remainder to the reserve, institution refresh, and
+        # the town balance check (master stock vs holder sum).
+        inst_stocks, inst_openings = self._institution_stocks()
+        holders.end_day(
+            day,
+            inst_stocks=inst_stocks,
+            inst_openings=inst_openings,
+            master={town: (self.town_state[town].food_stock,
+                           self.town_state[town].grain_stock)
+                    for town in towns
+                    if town in self.town_state})
 
     # -- totals / validation ---------------------------------------
     def totals(self) -> Dict[str, float]:
@@ -801,6 +1007,10 @@ class FoodChainWorld:
                                               for e in con.operations.values()
                                               if e.output == "food"))
         t["fc_closures"] = float(len(self.closures))
+        # Holder records under the town roll-up (HL1 lane).
+        holders = getattr(self, "holders", None)
+        if holders is not None:
+            t.update(holders.totals())
         return t
 
     def validate(self):
@@ -847,6 +1057,13 @@ class FoodChainWorld:
             if st.grain_stock < -0.01 or st.food_stock < -0.01:
                 gaps.append(f"food stock negative in {town}: grain "
                             f"{st.grain_stock:.2f} food {st.food_stock:.2f}")
+        # Holder records under the town roll-up (HL1 lane): the
+        # ledger-vs-balance identity per holder per good.
+        holders = getattr(self, "holders", None)
+        if holders is not None:
+            _hp, hchecks, hgaps = holders.validate()
+            checks.extend(hchecks)
+            gaps.extend(hgaps)
         # Earnings booking: construction books day-1 capacity, then
         # each day's previous-day actuals (one-day lag) plus
         # capacity for operations that opened that day.
