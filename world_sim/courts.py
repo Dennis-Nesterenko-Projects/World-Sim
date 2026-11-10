@@ -183,6 +183,7 @@ from typing import Dict, List, Optional, Tuple
 from world_sim.services import TOWNS
 from world_sim.wage_service import published_blended_wage as _wage_for
 from world_sim.trades import TradesWorld, fee_factor_for_tier
+from world_sim.verdict_record import VerdictEntry, VerdictRecord
 
 # Court thresholds (documented).
 COURT_PROTO_DAYS = 3
@@ -382,6 +383,10 @@ class CourtsWorld:
         self._archived_by_status: Dict[str, int] = {}
         self._archived_by_outcome: Dict[str, int] = {}
         self._archived_by_town: Dict[str, int] = {}
+        # F6 verdict record: one frozen entry per decided
+        # dispute, fed at the decision sites, surviving the
+        # archive window (it holds copies, not live objects).
+        self.verdict_record = VerdictRecord()
         self.transfer_total_in: float = 0.0
         self.transfer_total_out: float = 0.0
         self.fees_total: float = 0.0
@@ -577,6 +582,28 @@ class CourtsWorld:
         self.transfer_total_out += paid
         self.transfer_total_in += paid
         return paid
+
+    def _record_verdict(self, dispute: Dispute) -> None:
+        """Feed one decided dispute to the F6 verdict record.
+
+        Pure read of the dispute's decided fields; moves no
+        money, draws no randomness, changes no decision.
+        Called at the decision sites only, when the dispute
+        is decided with an outcome. Append is an upsert by
+        entity_id, so a re-decision replaces the superseded
+        verdict and exactly one entry per dispute is kept.
+        """
+        if dispute.status != "decided" or not dispute.outcome:
+            return
+        self.verdict_record.append(
+            VerdictEntry(
+                entity_id=dispute.entity_id,
+                town=dispute.town,
+                kind=dispute.kind,
+                outcome=dispute.outcome,
+                decided_day=dispute.decided_day,
+            )
+        )
 
     def _court_for(self, jurisdiction: str, town: str) -> Optional[Court]:
         for court in self.courts:
@@ -1136,6 +1163,7 @@ class CourtsWorld:
                         f"case dismissed on delay in {court.name} after "
                         f"{self.day - dispute.filed_day} days waiting; legitimacy "
                         f"{court.legitimacy:.2f}"))
+                    self._record_verdict(dispute)
                     heard += 1
                     continue
                 self._decide_case(court, dispute)
@@ -1249,6 +1277,7 @@ class CourtsWorld:
                     self.day, "crime_acquitted", dispute.entity_id,
                     f"crime case acquitted in {court.name}: score {score:.2f} < 0.50"))
             court.legitimacy = min(1.0, court.legitimacy + 0.01)
+            self._record_verdict(dispute)
             return
         # Civil / permit cases.
         if dispute.kind == "permit":
@@ -1291,6 +1320,7 @@ class CourtsWorld:
                     self.day, "permit_upheld", dispute.entity_id,
                     f"permit upheld in {court.name}: score {score:.2f} < 0.60"))
             court.legitimacy = min(1.0, court.legitimacy + 0.01)
+            self._record_verdict(dispute)
             return
         # Ordinary civil.
         if score >= 0.65:
@@ -1322,6 +1352,7 @@ class CourtsWorld:
             key = (dispute.town, dispute.plaintiff_sector)
             gr, res = self.cw.applicant_grievance.get(key, (0.0, 0.0))
             self.cw.applicant_grievance[key] = (min(1.0, gr + 0.02), min(1.0, res + 0.02))
+        self._record_verdict(dispute)
 
     def _appeals(self) -> None:
         """One appeal per case, to the next jurisdiction up."""
@@ -1344,6 +1375,7 @@ class CourtsWorld:
                     dispute.appeal_count += 1
                     dispute.status = "appealed"
                     dispute.outcome = None
+                    self.verdict_record.withdraw(dispute.entity_id)
                     self.events.append(CourtEvent(
                         self.day, "case_appealed", dispute.entity_id,
                         f"case appealed (claim ${dispute.claim:,.0f}, "
