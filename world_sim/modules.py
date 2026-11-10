@@ -1,0 +1,630 @@
+"""Module, owner-preference, and pressure records (module lane).
+
+Three separate records (SE panel base ruling, register 1447-1462):
+
+  - ModuleRecord: one attachable module on a Company, reached
+    through Company.module_ids (the Company keeps its 33 fields
+    and gains only module_ids). Kind never mutates. A module's
+    needs live as holder stocks: the module holds a stock of its
+    kind, produced daily from staff labour and sold into the
+    town's leftover unfilled demand for the kind.
+  - OwnerPreference: one record per Company, keyed by company_id
+    (owner_id has no live join target; Company holds only an
+    ownership str at companies.py:492). Impulse is a bounded
+    float [0.0, 1.0] from seeded generation only. Horizon is a
+    preference weight only, bounded by the 90-day live maximum
+    (Q6 supplement, register 1463-1476). Growth weight ranks
+    candidate kinds.
+  - PressureRecord: one record per (company, kind). It tracks
+    the sustained need that can trigger an attach and the
+    sustained cause that can trigger a drop.
+
+Module kinds come from the sim's own transform table
+(TRANSFORMS outputs except food): fuel, medicine, cloth,
+furniture, metal, lumber, tools, housing_material. Food stays
+out: the food chain already has its own holder and sale
+records. No kind name is invented here.
+
+Attach gate (the willy-nilly rule, base ruling Q1). Every
+condition must hold; impulse never bypasses a priced gate:
+
+  - sustained need: the town's unfilled share for the kind,
+    perceived as share * (1 + impulse) and capped at 1.0, at or
+    above NICHE_MIN_UNFILLED_SHARE (0.05) with a perceived
+    streak of at least 10 days. Impulse scales the streak
+    accrual (one need day accrues 1 + impulse streak days) and
+    the perceived share; it never skips the streak or the
+    payment. Both the real need days and the perceived streak
+    are recorded.
+  - investment paid in full: horizon_days * daily profit for
+    the kind, floored at MODULE_INVESTMENT (the DISTRIBUTOR_SEED
+    floor, 500.0), debited from company cash at attach, so the
+    payback equals the owner's horizon by construction. No
+    attach while cash is below the investment.
+  - cooldown: at least ACQ_PERIOD_DAYS (30) since the firm's
+    last attach, any kind. The attach rate per firm therefore
+    never exceeds 1 per 30 days.
+  - choice among eligible kinds: the firm attaches the kind
+    with the best score, growth * daily profit * horizon
+    factor, where the horizon factor is 1.0 when the payback
+    fits inside the firm's horizon preference and shrinks with
+    the overrun. At most one attach per firm per day.
+  - line of business: a firm may attach only kinds adjacent
+    to its own sector in the transform table (its own sector
+    kind, kinds consuming its sector good, kinds producing an
+    input of its sector good). A firm whose sector maps to no
+    transform good attaches nothing.
+
+Drop gate (base ruling Q1). A module drops only when a cause
+is sustained at least 10 days and the removal cost is paid:
+
+  - cause: daily profit below zero for 10 consecutive days,
+    or the town's perceived need for the kind below threshold
+    for 10 consecutive days.
+  - removal cost: 10% of the investment paid, debited from
+    company cash at drop. A drop whose removal cost the firm
+    cannot pay is blocked that day and retried (counted).
+  - the sunk investment is forfeited: no refund on drop. The
+    module's remaining stock is written off as spoiled, never
+    sold after closure.
+  - a module whose company closes drops with it (reason
+    company-closed, no removal payment: the firm is gone).
+
+Production: a module is a labour-plus-materials line. It
+produces MODULE_OUTPUT_PER_DAY units a day from one staff
+worker (WAGE_PER_DAY). Every unit produced consumes the
+kind's transform inputs, charged at tabled prices:
+manufactured inputs at their TRANSFORMS price, raw resources
+at RESOURCE_PRICES. The input payment leaves firm cash with
+no live supplier record: there is no supplier market for
+these goods (that absence is the input-supply gap, TC10),
+so no counterparty is credited. The same holds for the
+investment and the removal cost: both leave firm cash with
+no counterparty reader in the F5 chain, exactly as module
+wages do in runs where the household-cash pool is not
+stepped (traced, not settled). Supplier attribution belongs
+to the input-supply lane, not this one.
+Output is sold into the town's leftover unfilled demand for
+the kind (the market has already allocated what it could
+that day), at the tabled transform price; revenue is credited
+to company cash. Wages are debited from company cash and
+traced through the CompaniesWorld wage trace as kind
+"module" (proved), so the household-cash ledger credits them
+wherever it steps. The module's books show wages, input
+costs, and revenue, and the production rate is a flat tabled
+constant, not a fitted number. A firm operates at most one
+module at a time.
+
+Cash honesty: attach, removal, and input debits and sales
+revenue move real company cash. That moves the capital
+reproduction field through the automatic reinvestment rule
+(companies.py _investment_transfers: 10% of cash above $500,
+weekly, into town construction capital). Reproduction drift,
+if any, is reported field-for-field; it is never absorbed or
+hidden.
+
+Stepping: the book is owned by CompaniesWorld (comp.modules,
+created in __init__, re-created by ensure_modules for
+pre-module checkpoints) and stepped once a day by F5World.step
+after the shared book and the G1 reader, when the market day
+and the companies step are both final. It reads the market's
+published unfilled share/qty for the day (market.py publishes
+them in _market_day). In runs without the F5 chain the book
+exists but does not step; its totals() and validate() still
+read live.
+"""
+from __future__ import annotations
+
+import random
+from dataclasses import dataclass, field
+from typing import Dict, List, Optional, Tuple
+
+from world_sim.emergent_generation import RESOURCE_PRICES, TRANSFORMS, WAGE_PER_DAY
+# The next three mirror market.py constants (DISTRIBUTOR_SEED =
+# 500.0 at :213, NICHE_MIN_UNFILLED_SHARE = 0.05 at :212,
+# NICHE_MIN_UNMET_DAYS = 10 at :211). They are literals here, not
+# imports: market.py imports bail_prison, which transitively
+# imports companies, which imports this module -- a top-level
+# import would cycle. tests/test_modules.py asserts they stay equal.
+DISTRIBUTOR_SEED = 500.0
+NICHE_MIN_UNFILLED_SHARE = 0.05
+NICHE_MIN_UNMET_DAYS = 10
+
+# Module kinds: the sim's own transform outputs, except food.
+MODULE_KINDS: Tuple[str, ...] = tuple(
+    k for k in TRANSFORMS if k != "food")
+# Attach investment: the DISTRIBUTOR_SEED floor (500.0).
+MODULE_INVESTMENT: float = float(DISTRIBUTOR_SEED)
+# Sustained-need threshold in perceived-streak days (mirrors
+# NICHE_MIN_UNMET_DAYS = 10).
+MODULE_NEED_DAYS: float = float(NICHE_MIN_UNMET_DAYS)
+# Attach cooldown in days (mirrors ACQ_PERIOD_DAYS = 30).
+MODULE_COOLDOWN_DAYS: int = 30
+# Horizon preference cap in days (HORIZON_DAYS = 90).
+MODULE_HORIZON_MAX: int = 90
+MODULE_HORIZON_MIN: int = 30
+# Removal cost as a fraction of the investment paid.
+MODULE_REMOVAL_FRACTION: float = 0.10
+# Labour-only line: units produced per day, staff per module.
+# One unit a day: a module is a small side-line for a small
+# firm, not a second factory. At the tabled prices one unit a
+# day earns $3-23 after the $2 wage, so the payback on the $500
+# investment is 22-167 days, inside or near the 90-day horizon.
+MODULE_OUTPUT_PER_DAY: float = 1.0
+MODULE_STAFF: float = 1.0
+
+
+def sector_good(sector: str) -> Optional[str]:
+    """The transform output whose sector is `sector`, if any."""
+    for kind, (_inputs, _price, ksector) in TRANSFORMS.items():
+        if ksector == sector:
+            return kind
+    return None
+
+
+def eligible_kinds_for_sector(sector: str) -> Tuple[str, ...]:
+    """Kinds a firm in `sector` may attach, from the transform table.
+
+    Line-of-business adjacency, no invented list: the kind in
+    the firm's own sector; kinds that consume the firm's sector
+    good (downstream expansion); and kinds that produce an input
+    of the firm's sector good (upstream expansion). Food is
+    never eligible. A firm whose sector maps to no transform
+    good attaches nothing.
+    """
+    good = sector_good(sector)
+    if good is None:
+        return ()
+    out = set()
+    for kind, (inputs, _price, ksector) in TRANSFORMS.items():
+        if kind == "food":
+            continue
+        if ksector == sector:
+            out.add(kind)
+        if good in inputs:
+            out.add(kind)
+    for upstream in TRANSFORMS[good][0]:
+        if upstream in TRANSFORMS and upstream != "food":
+            out.add(upstream)
+    return tuple(sorted(out))
+
+
+def module_price(kind: str) -> float:
+    """Tabled transform price for a module kind."""
+    return float(TRANSFORMS[kind][1])
+
+
+def module_input_cost(kind: str) -> float:
+    """Tabled cost of one unit's transform inputs.
+
+    Manufactured inputs at their TRANSFORMS price, raw
+    resources at RESOURCE_PRICES. A raw resource with no
+    tabled price costs 0: the town's resource base supplies
+    it, as the backbone already extracts resources without
+    a cash charge.
+    """
+    total = 0.0
+    for name, qty in TRANSFORMS[kind][0].items():
+        if name in TRANSFORMS:
+            total += float(qty) * float(TRANSFORMS[name][1])
+        else:
+            total += float(qty) * float(RESOURCE_PRICES.get(name, 0.0))
+    return total
+
+
+def module_investment(kind: str, horizon_days: int) -> float:
+    """Investment for attaching a module of `kind`.
+
+    The owner's horizon times the kind's daily profit, floored
+    at MODULE_INVESTMENT ($500): the payback equals the
+    owner's horizon by construction, so a patient owner
+    commits more and an impatient owner commits the floor.
+    A firm must hold the full amount in cash to attach.
+    """
+    return max(MODULE_INVESTMENT,
+               float(horizon_days) * module_daily_profit(kind))
+
+
+def module_daily_profit(kind: str) -> float:
+    """Estimated daily profit at full sales (price - inputs - wages)."""
+    return (MODULE_OUTPUT_PER_DAY * module_price(kind)
+            - MODULE_OUTPUT_PER_DAY * module_input_cost(kind)
+            - WAGE_PER_DAY * MODULE_STAFF)
+
+
+@dataclass
+class ModuleRecord:
+    """One attachable module on a Company (Q1 record 1 of 3)."""
+    module_id: str
+    company_id: str
+    town: str
+    kind: str
+    status: str = "operating"  # operating | closed
+    attached_day: int = 0
+    closed_day: Optional[int] = None
+    close_reason: str = ""  # unprofitable | need-gone | company-closed
+    investment_paid: float = 0.0
+    investment_expected: float = 0.0
+    removal_paid: float = 0.0
+    stock: float = 0.0  # holder stock of the kind, held by the company
+    produced_total: float = 0.0
+    sold_total: float = 0.0
+    revenue_total: float = 0.0
+    wages_total: float = 0.0
+    input_cost_total: float = 0.0
+    spoiled_total: float = 0.0
+    need_days_real_at_attach: int = 0
+    perceived_streak_at_attach: float = 0.0
+    profit_streak: int = 0
+    need_gone_streak: int = 0
+
+
+@dataclass
+class OwnerPreference:
+    """One owner-preference record per Company (Q1 record 2 of 3)."""
+    company_id: str
+    impulse: float = 0.0  # [0.0, 1.0], seeded generation only
+    horizon_days: int = 30  # preference weight only, [30, 90]
+    growth_weight: float = 0.0  # [0.0, 1.0], seeded generation only
+    last_attach_day: Optional[int] = None
+    attaches_total: int = 0
+
+
+@dataclass
+class PressureRecord:
+    """One pressure record per (company, kind) (Q1 record 3 of 3)."""
+    company_id: str
+    town: str
+    kind: str
+    need_streak: float = 0.0  # perceived-streak accrual (days)
+    need_days_real: int = 0
+    unfilled_share: float = 0.0
+    perceived_share: float = 0.0
+    unfilled_qty: float = 0.0
+    last_day: int = 0
+
+
+class ModuleBook:
+    """The three module-lane records, stepped once a day."""
+
+    def __init__(self, seed: int = 20261024) -> None:
+        self.seed = seed
+        self.rng = random.Random(seed + 71)
+        self.modules: Dict[str, ModuleRecord] = {}
+        self.preferences: Dict[str, OwnerPreference] = {}
+        self.pressures: Dict[Tuple[str, str], PressureRecord] = {}
+        self.events: List[str] = []
+        self._counter = 0
+        self.attaches_total = 0
+        self.drops_total = 0
+        self.drops_blocked_total = 0
+        self.investment_total = 0.0
+        self.removal_total = 0.0
+        self.revenue_total = 0.0
+        self.wages_total = 0.0
+        self.input_cost_total = 0.0
+
+    # -- preferences (seeded generation only) ----------------------
+    def _ensure_preference(self, company_id: str) -> OwnerPreference:
+        pref = self.preferences.get(company_id)
+        if pref is None:
+            pref = OwnerPreference(
+                company_id=company_id,
+                impulse=self.rng.random(),
+                horizon_days=MODULE_HORIZON_MIN + round(
+                    (MODULE_HORIZON_MAX - MODULE_HORIZON_MIN)
+                    * self.rng.random()),
+                growth_weight=self.rng.random(),
+            )
+            self.preferences[company_id] = pref
+        return pref
+
+    def _ensure_pressure(self, company_id: str, town: str,
+                         kind: str) -> PressureRecord:
+        key = (company_id, kind)
+        rec = self.pressures.get(key)
+        if rec is None:
+            rec = PressureRecord(company_id=company_id, town=town,
+                                 kind=kind)
+            self.pressures[key] = rec
+        return rec
+
+    def _next_id(self) -> str:
+        self._counter += 1
+        return f"mod_{self._counter:04d}"
+
+    # -- readers ----------------------------------------------------
+    def attached_kinds(self, company_id: str) -> List[str]:
+        return sorted(m.kind for m in self.modules.values()
+                      if m.company_id == company_id
+                      and m.status == "operating")
+
+    def sellable_stock(self) -> Dict[Tuple[str, str], float]:
+        """Sellable module stock per (town, kind); the G1 hook."""
+        out: Dict[Tuple[str, str], float] = {}
+        for m in self.modules.values():
+            if m.status != "operating" or m.stock <= 0.0:
+                continue
+            key = (m.town, m.kind)
+            out[key] = out.get(key, 0.0) + m.stock
+        return out
+
+    def totals(self) -> Dict[str, float]:
+        operating = [m for m in self.modules.values()
+                     if m.status == "operating"]
+        closed = [m for m in self.modules.values()
+                  if m.status == "closed"]
+        return {
+            "mod_modules_attached": float(self.attaches_total),
+            "mod_modules_operating": float(len(operating)),
+            "mod_modules_closed": float(len(closed)),
+            "mod_modules_dropped": float(self.drops_total),
+            "mod_drops_blocked": float(self.drops_blocked_total),
+            "mod_investment_total": float(self.investment_total),
+            "mod_removal_total": float(self.removal_total),
+            "mod_revenue_total": float(self.revenue_total),
+            "mod_wages_total": float(self.wages_total),
+            "mod_input_cost_total": float(self.input_cost_total),
+            "mod_stock_total": float(sum(m.stock for m in operating)),
+            "mod_produced_total": float(
+                sum(m.produced_total for m in self.modules.values())),
+            "mod_sold_total": float(
+                sum(m.sold_total for m in self.modules.values())),
+            "mod_spoiled_total": float(
+                sum(m.spoiled_total for m in self.modules.values())),
+            "mod_preferences_total": float(len(self.preferences)),
+            "mod_pressures_total": float(len(self.pressures)),
+        }
+
+    def validate(self) -> Tuple[bool, List[str], List[str]]:
+        checks: List[str] = []
+        gaps: List[str] = []
+        kinds = set(MODULE_KINDS)
+        for m in self.modules.values():
+            if m.kind not in kinds:
+                gaps.append(
+                    f"module {m.module_id} kind {m.kind} is not a "
+                    f"transform output")
+            if m.kind == "food":
+                gaps.append(f"module {m.module_id} kind is food")
+            if m.status == "operating" and m.investment_paid < MODULE_INVESTMENT:
+                gaps.append(
+                    f"module {m.module_id} operating with investment "
+                    f"{m.investment_paid} below floor {MODULE_INVESTMENT}")
+            if m.status == "closed" and m.stock != 0.0:
+                gaps.append(
+                    f"module {m.module_id} closed with stock {m.stock}")
+        for pref in self.preferences.values():
+            if not 0.0 <= pref.impulse <= 1.0:
+                gaps.append(
+                    f"preference {pref.company_id} impulse "
+                    f"{pref.impulse} outside [0.0, 1.0]")
+            if not MODULE_HORIZON_MIN <= pref.horizon_days <= MODULE_HORIZON_MAX:
+                gaps.append(
+                    f"preference {pref.company_id} horizon "
+                    f"{pref.horizon_days} outside "
+                    f"[{MODULE_HORIZON_MIN}, {MODULE_HORIZON_MAX}]")
+            if not 0.0 <= pref.growth_weight <= 1.0:
+                gaps.append(
+                    f"preference {pref.company_id} growth "
+                    f"{pref.growth_weight} outside [0.0, 1.0]")
+        checks.append(
+            f"modules: {self.attaches_total} attached, "
+            f"{len([m for m in self.modules.values() if m.status == 'operating'])} "
+            f"operating, {self.drops_total} dropped, "
+            f"{self.drops_blocked_total} drops blocked")
+        return (not gaps, checks, gaps)
+
+    # -- daily step -------------------------------------------------
+    def step(self, day: int, companies_world, market) -> None:
+        """One module day: need tracking, attach, produce, sell, drop.
+
+        companies_world is the CompaniesWorld (registry, cash,
+        wage trace); market is the MarketWorld (today's published
+        unfilled share/qty per (town, kind)). Runs after the
+        market day and the companies step are final for the day.
+        """
+        if companies_world is None or market is None:
+            return
+        reg = getattr(companies_world, "registry", None)
+        if reg is None:
+            return
+        shares = getattr(market, "unfilled_share_today", None) or {}
+        qtys = getattr(market, "unfilled_qty_today", None) or {}
+        try:
+            towns = set(market._towns())
+        except Exception:  # noqa: BLE001 - towns fallback
+            towns = set(getattr(companies_world.cw, "towns", {}).keys())
+        remaining = dict(qtys)
+        wages_by_town: Dict[str, float] = {}
+        companies = sorted(
+            (c for c in reg.companies.values()
+             if c.status == "operating" and c.town in towns
+             and c.kind != "lantern"),
+            key=lambda c: c.entity_id)
+        for comp in companies:
+            pref = self._ensure_preference(comp.entity_id)
+            attached = self.attached_kinds(comp.entity_id)
+            # (1) Need tracking and attach.
+            eligible: List[Tuple[float, str]] = []
+            for kind in eligible_kinds_for_sector(comp.sector):
+                rec = self._ensure_pressure(comp.entity_id, comp.town, kind)
+                share = float(shares.get((comp.town, kind), 0.0))
+                perceived = min(1.0, share * (1.0 + pref.impulse))
+                rec.unfilled_share = share
+                rec.perceived_share = perceived
+                rec.unfilled_qty = float(qtys.get((comp.town, kind), 0.0))
+                rec.last_day = day
+                if kind in attached:
+                    continue
+                if attached:
+                    # One side-line per firm: no second module
+                    # while the firm already operates one. The
+                    # pressure record above still tracks need.
+                    continue
+                if perceived >= NICHE_MIN_UNFILLED_SHARE:
+                    rec.need_streak += 1.0 + pref.impulse
+                    rec.need_days_real += 1
+                else:
+                    rec.need_streak = 0.0
+                    rec.need_days_real = 0
+                if rec.need_streak < MODULE_NEED_DAYS:
+                    continue
+                if comp.cash < module_investment(kind, pref.horizon_days):
+                    continue
+                if (pref.last_attach_day is not None
+                        and day - pref.last_attach_day < MODULE_COOLDOWN_DAYS):
+                    continue
+                profit = module_daily_profit(kind)
+                if profit <= 0.0:
+                    continue
+                payback = MODULE_INVESTMENT / max(profit, 1e-9)
+                horizon_factor = (
+                    1.0 if payback <= pref.horizon_days
+                    else max(0.1, pref.horizon_days / payback))
+                score = pref.growth_weight * profit * horizon_factor
+                eligible.append((score, kind))
+            if eligible:
+                eligible.sort(key=lambda t: (-t[0], t[1]))
+                _score, kind = eligible[0]
+                rec = self.pressures[(comp.entity_id, kind)]
+                self._attach(day, comp, kind, pref, rec)
+            # (2) Produce, sell, and drop, for this firm's modules.
+            for mod in sorted(
+                    (m for m in self.modules.values()
+                     if m.company_id == comp.entity_id
+                     and m.status == "operating"),
+                    key=lambda m: m.module_id):
+                if comp.status != "operating":
+                    self._close_company_module(day, comp, mod)
+                    continue
+                self._produce_sell_drop(day, comp, mod, pref,
+                                        remaining, wages_by_town)
+        # (3) Sweep: close operating modules whose company has
+        # closed since the day began (the main loop only visits
+        # companies operating at step time).
+        for mod in sorted(
+                (m for m in self.modules.values()
+                 if m.status == "operating"),
+                key=lambda m: m.module_id):
+            comp = reg.companies.get(mod.company_id)
+            if comp is None or comp.status != "operating":
+                self._close_company_module(day, comp, mod)
+        for town, gross in sorted(wages_by_town.items()):
+            if gross > 0.0:
+                companies_world._record_wage_trace(
+                    "module", town, float(gross), 0.0, True,
+                    "module staff wage")
+
+    def _attach(self, day: int, comp, kind: str, pref: OwnerPreference,
+                rec: PressureRecord) -> None:
+        investment = module_investment(kind, pref.horizon_days)
+        comp.cash -= investment
+        module_id = self._next_id()
+        mod = ModuleRecord(
+            module_id=module_id, company_id=comp.entity_id,
+            town=comp.town, kind=kind, attached_day=day,
+            investment_paid=investment,
+            investment_expected=investment,
+            need_days_real_at_attach=rec.need_days_real,
+            perceived_streak_at_attach=rec.need_streak)
+        self.modules[module_id] = mod
+        ids = getattr(comp, "module_ids", None)
+        if ids is None:
+            ids = comp.module_ids = []
+        ids.append(module_id)
+        pref.last_attach_day = day
+        pref.attaches_total += 1
+        self.attaches_total += 1
+        self.investment_total += investment
+        self.events.append(
+            f"day {day}: {comp.name} attached module {module_id} "
+            f"({kind}) for ${investment:,.2f}")
+
+    def _produce_sell_drop(self, day: int, comp, mod: ModuleRecord,
+                           pref: OwnerPreference,
+                           remaining: Dict[Tuple[str, str], float],
+                           wages_by_town: Dict[str, float]) -> None:
+        # Produce from staff labour into the holder stock.
+        mod.stock += MODULE_OUTPUT_PER_DAY
+        mod.produced_total += MODULE_OUTPUT_PER_DAY
+        # Inputs for the unit produced, at tabled prices.
+        input_cost = MODULE_OUTPUT_PER_DAY * module_input_cost(mod.kind)
+        comp.cash -= input_cost
+        mod.input_cost_total += input_cost
+        self.input_cost_total += input_cost
+        # Sell into the town's leftover unfilled demand for the kind.
+        key = (mod.town, mod.kind)
+        sell = min(mod.stock, max(0.0, remaining.get(key, 0.0)))
+        revenue = sell * module_price(mod.kind)
+        if sell > 0.0:
+            remaining[key] = remaining.get(key, 0.0) - sell
+            mod.stock -= sell
+            mod.sold_total += sell
+            mod.revenue_total += revenue
+            comp.cash += revenue
+            self.revenue_total += revenue
+        # Staff wage: real cash cost, traced to the household pool.
+        wage = WAGE_PER_DAY * MODULE_STAFF
+        comp.cash -= wage
+        mod.wages_total += wage
+        self.wages_total += wage
+        wages_by_town[mod.town] = wages_by_town.get(mod.town, 0.0) + wage
+        profit = revenue - wage - input_cost
+        # Drop causes: sustained loss, or sustained vanished need.
+        rec = self.pressures.get((comp.entity_id, mod.kind))
+        if rec is not None and rec.perceived_share < NICHE_MIN_UNFILLED_SHARE:
+            mod.need_gone_streak += 1
+        else:
+            mod.need_gone_streak = 0
+        if profit < 0.0:
+            mod.profit_streak += 1
+        else:
+            mod.profit_streak = 0
+        if (mod.profit_streak >= MODULE_NEED_DAYS
+                or mod.need_gone_streak >= MODULE_NEED_DAYS):
+            reason = ("unprofitable" if mod.profit_streak >= MODULE_NEED_DAYS
+                      else "need-gone")
+            self._drop(day, comp, mod, reason)
+
+    def _drop(self, day: int, comp, mod: ModuleRecord,
+              reason: str) -> None:
+        removal = MODULE_REMOVAL_FRACTION * mod.investment_paid
+        if comp.cash < removal:
+            self.drops_blocked_total += 1
+            return
+        comp.cash -= removal
+        mod.removal_paid = removal
+        mod.spoiled_total += mod.stock
+        mod.stock = 0.0
+        mod.status = "closed"
+        mod.closed_day = day
+        mod.close_reason = reason
+        self.removal_total += removal
+        self.drops_total += 1
+        ids = getattr(comp, "module_ids", None) or []
+        if mod.module_id in ids:
+            ids.remove(mod.module_id)
+        self.events.append(
+            f"day {day}: {comp.name} dropped module "
+            f"{mod.module_id} ({mod.kind}, {reason}) for "
+            f"${removal:,.2f}; investment forfeited")
+
+    def _close_company_module(self, day: int, comp,
+                              mod: ModuleRecord) -> None:
+        mod.spoiled_total += mod.stock
+        mod.stock = 0.0
+        mod.status = "closed"
+        mod.closed_day = day
+        mod.close_reason = "company-closed"
+        self.drops_total += 1
+        if comp is not None:
+            ids = getattr(comp, "module_ids", None) or []
+            if mod.module_id in ids:
+                ids.remove(mod.module_id)
+            name = comp.name
+        else:
+            name = mod.company_id
+        self.events.append(
+            f"day {day}: module {mod.module_id} ({mod.kind}) closed "
+            f"with {name} (company-closed); investment forfeited")

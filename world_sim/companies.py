@@ -251,6 +251,7 @@ from dataclasses import dataclass, field
 from typing import Dict, List, Optional, Tuple
 
 from world_sim.courts import CourtsWorld
+from world_sim.modules import ModuleBook
 from world_sim.services import SERVICE_NEEDS, TOWN_POPULATION, TOWNS
 from world_sim.wage_service import published_blended_wage as _wage_for
 
@@ -412,6 +413,8 @@ class Company:
     # that corporation.  Standalone companies must incorporate
     # before listing (see _incorporate_company).
     legal_form: str = "standalone"
+    # Module lane: attached module ids only (base ruling Q1).
+    module_ids: List[str] = field(default_factory=list)
 
 
 @dataclass
@@ -572,6 +575,9 @@ class CompaniesWorld:
         self.base.company_registry = CompanyRegistry()  # type: ignore[attr-defined]
         self.registry = self.base.company_registry
         self.rng = random.Random(seed + 23)
+        # Module lane records (module record + owner preference +
+        # pressure record), stepped by F5World.step.
+        self.modules = ModuleBook(seed=seed)
         # Backwards-compatible passthroughs for the backbone.
         self.cw = self.base.cw
         self.svc = self.base.svc
@@ -680,6 +686,14 @@ class CompaniesWorld:
     @property
     def disputes(self):
         return self.base.disputes
+
+    def ensure_modules(self) -> "ModuleBook":
+        """Module records, re-created for pre-module checkpoints."""
+        book = getattr(self, "modules", None)
+        if book is None:
+            book = ModuleBook(seed=self.seed)
+            self.modules = book
+        return book
 
     def operating_companies(self) -> List[Company]:
         return [c for c in self.registry.companies.values()

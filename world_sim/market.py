@@ -412,6 +412,10 @@ class MarketWorld:
     # -- state ------------------------------------------------------
     def _init_state(self) -> None:
         self.quality: Dict[str, float] = {}  # enterprise entity_id -> quality
+        # Module lane publish: today's unfilled share and leftover
+        # unfilled qty per (town, good), written in _market_day.
+        self.unfilled_share_today: Dict[Tuple[str, str], float] = {}
+        self.unfilled_qty_today: Dict[Tuple[str, str], float] = {}
         self.quality_path: Dict[str, List[Tuple[int, float]]] = {}
         self.backlog: Dict[Tuple[str, str], List[BacklogLot]] = {}
         self.history: Dict[Tuple[str, str], deque] = {}
@@ -776,6 +780,9 @@ class MarketWorld:
 
     def _step_market(self) -> None:
         self._refresh_cache()
+        # Module lane publish resets each market day.
+        self.unfilled_share_today = {}
+        self.unfilled_qty_today = {}
         day = self.day
         # Policy snapshot from the PREVIOUS day governs today's costs
         # (one-day lag); day 1 uses current values.
@@ -1501,6 +1508,16 @@ class MarketWorld:
         rec.gap_demand = ((today_items_demand + backlog_open)
                           - (filled_today + filled_backlog + backlog_close))
         self.day_records.append(rec)
+        # Module lane publish: today's unfilled share (premium)
+        # and leftover unfilled qty for the module need signal.
+        _shares = getattr(self, "unfilled_share_today", None)
+        if _shares is None:
+            _shares = self.unfilled_share_today = {}
+        _shares[(town, good)] = premium
+        _qtys = getattr(self, "unfilled_qty_today", None)
+        if _qtys is None:
+            _qtys = self.unfilled_qty_today = {}
+        _qtys[(town, good)] = today_remaining
         # Trailing-30 history: (day, balance, unmet, demand, clearing,
         # shortage, surplus, backlog_open). Index 7 was added by the
         # fix build: the strict niche condition needs the backlog
