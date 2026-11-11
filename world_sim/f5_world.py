@@ -124,6 +124,14 @@ class F5World:
         # are market_-prefixed; no fertility/spine key collides.
         if self.market is not None:
             t.update(self.market.totals())
+        # Distribution market lane: module totals (including the
+        # market-trigger record) are observable in totals(). New
+        # mod_-prefixed keys only; no existing key is changed.
+        comp = self.fertility._find_obj("CompaniesWorld")
+        if comp is not None:
+            mod_book = getattr(comp, "modules", None)
+            if mod_book is not None:
+                t.update(mod_book.totals())
         t.update(self.book.totals())
         t.update(self.g1.totals())
         t["f5_day"] = float(self.day)
@@ -153,6 +161,13 @@ class F5World:
                 f"{len(self.records)} days")
         elif self.records:
             gaps.append("f5: housing, market, food did not all step")
+        comp = self.fertility._find_obj("CompaniesWorld")
+        if comp is not None:
+            mod_book = getattr(comp, "modules", None)
+            if mod_book is not None:
+                _mp, mod_checks, mod_gaps = mod_book.validate()
+                checks.extend(mod_checks)
+                gaps.extend(mod_gaps)
         book_passed, book_checks, book_gaps = self.book.validate()
         checks.extend(book_checks)
         gaps.extend(book_gaps)
