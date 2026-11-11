@@ -125,8 +125,10 @@ class F5World:
         if self.market is not None:
             t.update(self.market.totals())
         # Distribution market lane: module totals (including the
-        # market-trigger record) are observable in totals(). New
-        # mod_-prefixed keys only; no existing key is changed.
+        # market-trigger record) are observable in totals(). The
+        # contracts lane adds the contract-trigger record the
+        # same way. New mod_-prefixed keys only; no existing key
+        # is changed.
         comp = self.fertility._find_obj("CompaniesWorld")
         if comp is not None:
             mod_book = getattr(comp, "modules", None)
