@@ -656,6 +656,13 @@ class CompaniesWorld:
         # proved, reason}. Record only; the ledger credits pools.
         self.wage_trace_today: Dict[str, Dict[str, Dict[str, object]]] = {}
         self.wage_trace_cum: Dict[str, Dict[str, Dict[str, object]]] = {}
+        # Wage lane leg 1 (gaps-log:15651): per-operation wage bills
+        # for today, recorded at the wage-bill site so the
+        # per-payment trace can name employer and recipient.
+        # Record only; no cash, tax, or decision changes here.
+        # Each bill: {day, employer_id, employer_name,
+        # employer_kind, town, workforce, wage_rate, amount}.
+        self.wage_payment_bills_today: List[dict] = []
         self.corporation_formed_days: List[int] = []
         # Corruption-layer tax-waiver hook (world_sim/corruption.py):
         # company ids whose NEXT corporate tax levy is waived.
@@ -1252,6 +1259,22 @@ class CompaniesWorld:
                 # wage), not the flat $2.00 constant.
                 wage_bill = op.workforce * _wage_for(self.cw, op.town)
                 comp.wages_total += wage_bill
+                # Wage lane leg 1: record this operation's bill for
+                # the per-payment trace (employer = the operating
+                # company, amount = the bill just booked, same
+                # float, no rounding). Grid ops book no bill here
+                # (their wage_bill_day is 0.0); services, utilities,
+                # and haulers keep their own aggregate traces.
+                self.wage_payment_bills_today.append({
+                    "day": int(self.day),
+                    "employer_id": str(comp.entity_id),
+                    "employer_name": str(comp.name),
+                    "employer_kind": "ops",
+                    "town": str(op.town),
+                    "workforce": float(op.workforce),
+                    "wage_rate": float(_wage_for(self.cw, op.town)),
+                    "amount": float(wage_bill),
+                })
                 # INVESTMENT-CAPITAL SEPARATION: the backbone
                 # already added this margin to construction capital
                 # (ConstructionWorld.step: capital += earned).  The
@@ -1996,6 +2019,8 @@ class CompaniesWorld:
         self._snapshot()
         # Household-cash wage trace: today starts empty each step.
         self.wage_trace_today = {}
+        # Wage lane leg 1: today's per-operation bills likewise.
+        self.wage_payment_bills_today = []
         self._op_capacity_snapshot = {
             oid: (op.capacity, op.town)
             for oid, op in self.cw.operations.items()}

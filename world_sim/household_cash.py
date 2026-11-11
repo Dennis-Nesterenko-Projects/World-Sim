@@ -95,6 +95,7 @@ from pathlib import Path
 from typing import Any, Dict, List, Optional
 
 from world_sim.world_state import town_population
+from world_sim.wage_service import trace_rows_for_bills
 
 from world_sim.cash_debit import (
     EDGE_FUND_TO_POOL,
@@ -237,6 +238,16 @@ class HouseholdCashLedger:
         self.day: int = 0
         self.wage_trace_cum: Dict[str, Dict[str, Dict[str, Any]]] = {}
         self.wage_trace_today: Dict[str, Dict[str, Dict[str, Any]]] = {}
+        # Wage lane leg 1 (gaps-log:15651): per-payment trace rows
+        # (employer -> family record), today + cumulative. Record
+        # only, like the kind/town trace above: the ops bill is
+        # margin-netted, so NO pool is credited from these rows
+        # (household_cash docstring: crediting them would invent
+        # cash). Keys are towns in every aggregate; no
+        # per-household cash account exists here (fork 13(a)).
+        self.wage_payment_traces_today: List[Dict[str, Any]] = []
+        self.wage_payment_traces_cum: List[Dict[str, Any]] = []
+        self.wage_payment_traces_unresolved: List[Dict[str, Any]] = []
         self.wage_flags: Dict[str, str] = dict(WAGE_FLAG_REASONS)
         self.anomalies: List[str] = []
         self.debit_rows: List[Dict[str, Any]] = []
@@ -318,6 +329,7 @@ class HouseholdCashLedger:
     def begin_day(self, day: int) -> None:
         self.day = int(day)
         self.wage_trace_today = {}
+        self.wage_payment_traces_today = []
 
     def apply_wage_trace_entry(
         self,
@@ -385,6 +397,26 @@ class HouseholdCashLedger:
                 credited[f"{kind}|{town}"] = net
         return credited
 
+    def apply_wage_payment_traces(
+        self, day: int, bills, families_by_town: Dict[str, list]
+    ) -> Dict[str, Any]:
+        """Build per-payment trace rows for one day's wage bills.
+
+        Joins CompaniesWorld per-operation bills with live family
+        records (wage_service.trace_rows_for_bills). Record only:
+        no pool is credited, no cash moves, no amount changes.
+        Returns {"rows": [...], "unresolved": [...]}; rows land
+        in wage_payment_traces_today/_cum.
+        """
+        rows, unresolved = trace_rows_for_bills(
+            day, bills, families_by_town)
+        self.wage_payment_traces_today = [dict(r) for r in rows]
+        self.wage_payment_traces_cum.extend(dict(r) for r in rows)
+        self.wage_payment_traces_unresolved = [
+            dict(b) for b in unresolved]
+        return {"rows": [dict(r) for r in rows],
+                "unresolved": [dict(b) for b in unresolved]}
+
     def identities_ok(self, tol: float = 1e-6) -> bool:
         return all(abs(p.identity_gap()) <= tol for p in self.pools.values())
 
@@ -435,6 +467,11 @@ class HouseholdCashLedger:
             "identity_gaps": self.identity_gaps(),
             "identities_ok": self.identities_ok(),
             "wage_trace_today": trace_rows,
+            "wage_payment_traces_today": [
+                dict(r) for r in self.wage_payment_traces_today],
+            "wage_payment_traces_total": sum(
+                float(r["amount"])
+                for r in self.wage_payment_traces_today),
             "wage_flags": dict(self.wage_flags),
             "anomalies": list(self.anomalies),
             "fx_rate_term_open": FX_RATE_TERM_OPEN,
@@ -447,6 +484,10 @@ class HouseholdCashLedger:
             "pools": {t: p.to_dict() for t, p in self.pools.items()},
             "wage_trace_cum": json.loads(json.dumps(self.wage_trace_cum, default=str)),
             "wage_trace_today": json.loads(json.dumps(self.wage_trace_today, default=str)),
+            "wage_payment_traces_cum": json.loads(json.dumps(
+                self.wage_payment_traces_cum, default=str)),
+            "wage_payment_traces_today": json.loads(json.dumps(
+                self.wage_payment_traces_today, default=str)),
             "wage_flags": dict(self.wage_flags),
             "anomalies": list(self.anomalies),
             "debit_rows": [dict(r) for r in self.debit_rows],
@@ -460,6 +501,10 @@ class HouseholdCashLedger:
             ledger.pools[town] = HouseholdCashPool.from_dict(data)
         ledger.wage_trace_cum = state.get("wage_trace_cum") or {}
         ledger.wage_trace_today = state.get("wage_trace_today") or {}
+        ledger.wage_payment_traces_cum = (
+            state.get("wage_payment_traces_cum") or [])
+        ledger.wage_payment_traces_today = (
+            state.get("wage_payment_traces_today") or [])
         ledger.wage_flags = dict(state.get("wage_flags") or {})
         ledger.anomalies = list(state.get("anomalies") or [])
         ledger.debit_rows = [dict(r) for r in (state.get("debit_rows") or [])]
@@ -548,6 +593,10 @@ class HouseholdCashWorld:
         self.cw = getattr(base, "cw", None)
         self.ledger = HouseholdCashLedger()
         self.history: List[Dict[str, Any]] = []
+        # Wage lane leg 1: today's per-payment trace rows, joined
+        # in step() from the companies bills + housing families.
+        self.wage_payment_traces_today: List[Dict[str, Any]] = []
+        self.wage_payment_traces_unresolved_today: List[Dict[str, Any]] = []
         self._companies = self._find_obj("CompaniesWorld")
         self._safety_net = self._find_obj("SafetyNetWorld")
         self._market = self._find_obj("MarketWorld")
@@ -638,6 +687,26 @@ class HouseholdCashWorld:
             recipients[town] = total
         return recipients
 
+    def _families_by_town(self) -> Dict[str, list]:
+        """Live family records by town, for the wage-trace join.
+
+        Resolved from the run world's HousingWorld (F5World
+        exposes it as .housing; otherwise the chain walk finds
+        it). Empty when no HousingWorld exists in this world:
+        bills then resolve to no rows, never to an invented
+        recipient.
+        """
+        housing = getattr(self.base, "housing", None)
+        if housing is None:
+            housing = self._find_obj("HousingWorld")
+        if housing is None:
+            return {}
+        fams = getattr(housing, "families", None) or {}
+        out: Dict[str, list] = {}
+        for fam in fams.values():
+            out.setdefault(str(getattr(fam, "town", "")), []).append(fam)
+        return out
+
     def _market_shadow_by_town(self) -> Dict[str, float]:
         if self._market is None:
             return {}
@@ -655,6 +724,19 @@ class HouseholdCashWorld:
         if self._companies is not None:
             trace = getattr(self._companies, "wage_trace_today", None) or {}
             self.ledger.apply_wage_trace(trace)
+        # Wage lane leg 1: join today's per-operation wage bills
+        # with live family records into per-payment trace rows.
+        # Record only: no pool is credited from these rows.
+        if self._companies is not None:
+            bills = getattr(
+                self._companies, "wage_payment_bills_today", None) or []
+            joined = self.ledger.apply_wage_payment_traces(
+                self.day, bills, self._families_by_town())
+            self.wage_payment_traces_today = joined["rows"]
+            self.wage_payment_traces_unresolved_today = joined["unresolved"]
+        else:
+            self.wage_payment_traces_today = []
+            self.wage_payment_traces_unresolved_today = []
         shadow_after = self._market_shadow_by_town()
         for town in sorted(set(shadow_before) | set(shadow_after)):
             diff = shadow_after.get(town, 0.0) - shadow_before.get(town, 0.0)
