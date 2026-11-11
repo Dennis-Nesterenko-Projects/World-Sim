@@ -112,6 +112,18 @@ published unfilled share/qty for the day (market.py publishes
 them in _market_day). In runs without the F5 chain the book
 exists but does not step; its totals() and validate() still
 read live.
+
+Market trigger (distribution market lane). Every attach also
+records a MarketTriggerRecord naming the triggering system
+("market") and the market totals observed at attach (clearing
+price, ask mean, unfilled share/qty, distributor buys/sales
+for the kind that day). The record is read-only attribution:
+it moves no cash and allocates nothing. Holder is the
+attaching Company. Investment sums over triggers reconcile
+to investment_total within 1e-6; a trigger fires only when
+the live market published a demand signal (perceived unfilled
+share at or above 0.05 with a 10-day perceived streak) on the stepped
+chain, never on a disabled layer or a fixture.
 """
 from __future__ import annotations
 
@@ -284,6 +296,68 @@ class PressureRecord:
     last_day: int = 0
 
 
+@dataclass
+class MarketTriggerRecord:
+    """One market-triggered module attach (distribution market lane).
+
+    Read-only attribution: the record names the triggering
+    system ("market") and the market totals observed at attach;
+    it moves no cash and allocates nothing. Holder is the
+    attaching Company (company_id). Sums: investment_paid over
+    triggers reconciles to ModuleBook.investment_total within
+    1e-6. sector is stored so the adjacency falsifier can be
+    checked from the record alone.
+    """
+    trigger_id: str
+    module_id: str
+    company_id: str
+    town: str
+    kind: str
+    sector: str
+    day: int
+    trigger_system: str = "market"
+    clearing_price: Optional[float] = None
+    ask_mean: Optional[float] = None
+    unfilled_share: float = 0.0
+    perceived_share: float = 0.0
+    unfilled_qty: float = 0.0
+    dist_buys_day: float = 0.0
+    dist_sales_day: float = 0.0
+    need_days_real: int = 0
+    perceived_streak: float = 0.0
+    investment_paid: float = 0.0
+    cash_before: float = 0.0
+    cash_after: float = 0.0
+
+
+def _market_day_snapshot(market, town: str, kind: str,
+                         day: int) -> Tuple[Optional[float], Optional[float], float, float]:
+    """Today's MarketDayRecord values for (town, kind), or Nones/zeros.
+
+    Clearing price (market.py:371), ask mean (:373), distributor
+    buys (flow_to_distributor plus the contract flow) and
+    distributor sales (sold_from_stock) for the attach day.
+    A market without day_records (unit-test fakes) yields Nones
+    and 0.0 instead of raising, so the trigger record still
+    names the system and the demand signal.
+    """
+    recs = getattr(market, "day_records", None) or []
+    rec = None
+    for cand in reversed(list(recs)):
+        if (getattr(cand, "town", None) == town
+                and getattr(cand, "good", None) == kind
+                and getattr(cand, "day", None) == day):
+            rec = cand
+            break
+    if rec is None:
+        return (None, None, 0.0, 0.0)
+    buys = (float(getattr(rec, "flow_to_distributor", 0.0) or 0.0)
+            + float(getattr(rec, "flow_to_distributor_contract", 0.0) or 0.0))
+    sales = float(getattr(rec, "sold_from_stock", 0.0) or 0.0)
+    return (getattr(rec, "clearing_price", None),
+            getattr(rec, "ask_mean", None), buys, sales)
+
+
 class ModuleBook:
     """The three module-lane records, stepped once a day."""
 
@@ -295,6 +369,9 @@ class ModuleBook:
         self.pressures: Dict[Tuple[str, str], PressureRecord] = {}
         self.events: List[str] = []
         self._counter = 0
+        self.triggers: Dict[str, MarketTriggerRecord] = {}
+        self._trigger_counter = 0
+        self.trigger_investment_total = 0.0
         self.attaches_total = 0
         self.drops_total = 0
         self.drops_blocked_total = 0
@@ -354,6 +431,7 @@ class ModuleBook:
                      if m.status == "operating"]
         closed = [m for m in self.modules.values()
                   if m.status == "closed"]
+        triggers = getattr(self, "triggers", None) or {}
         return {
             "mod_modules_attached": float(self.attaches_total),
             "mod_modules_operating": float(len(operating)),
@@ -374,6 +452,16 @@ class ModuleBook:
                 sum(m.spoiled_total for m in self.modules.values())),
             "mod_preferences_total": float(len(self.preferences)),
             "mod_pressures_total": float(len(self.pressures)),
+            "mod_market_triggers_total": float(len(triggers)),
+            "mod_market_trigger_investment_total": float(sum(
+                t.investment_paid for t in triggers.values())),
+            "mod_market_trigger_first_day": float(min(
+                (t.day for t in triggers.values()), default=-1)),
+            "mod_market_trigger_last_day": float(max(
+                (t.day for t in triggers.values()), default=-1)),
+            "mod_market_trigger_clearing_seen": float(sum(
+                1 for t in triggers.values()
+                if t.clearing_price is not None)),
         }
 
     def validate(self) -> Tuple[bool, List[str], List[str]]:
@@ -408,11 +496,55 @@ class ModuleBook:
                 gaps.append(
                     f"preference {pref.company_id} growth "
                     f"{pref.growth_weight} outside [0.0, 1.0]")
+        triggers = getattr(self, "triggers", None) or {}
+        for trig in triggers.values():
+            if trig.trigger_system != "market":
+                gaps.append(
+                    f"trigger {trig.trigger_id} system "
+                    f"{trig.trigger_system} is not market")
+            if trig.kind not in kinds:
+                gaps.append(
+                    f"trigger {trig.trigger_id} kind {trig.kind} is not "
+                    f"a transform output")
+            if trig.kind == "food":
+                gaps.append(f"trigger {trig.trigger_id} kind is food")
+            if trig.investment_paid < MODULE_INVESTMENT:
+                gaps.append(
+                    f"trigger {trig.trigger_id} investment "
+                    f"{trig.investment_paid} below floor {MODULE_INVESTMENT}")
+            if abs(trig.cash_before - trig.cash_after
+                   - trig.investment_paid) > 1e-6:
+                gaps.append(
+                    f"trigger {trig.trigger_id} cash identity breach: "
+                    f"{trig.cash_before} - {trig.cash_after} "
+                    f"!= {trig.investment_paid}")
+            if trig.perceived_share < NICHE_MIN_UNFILLED_SHARE:
+                gaps.append(
+                    f"trigger {trig.trigger_id} fired with no demand "
+                    f"signal (perceived share {trig.perceived_share})")
+            if trig.perceived_streak < MODULE_NEED_DAYS:
+                gaps.append(
+                    f"trigger {trig.trigger_id} fired with streak "
+                    f"{trig.perceived_streak} below {MODULE_NEED_DAYS}")
+            mod = self.modules.get(trig.module_id)
+            if mod is None or mod.company_id != trig.company_id:
+                gaps.append(
+                    f"trigger {trig.trigger_id} holder "
+                    f"{trig.company_id} does not match its module")
+        trig_investment = sum(
+            t.investment_paid for t in triggers.values())
+        if abs(trig_investment - self.investment_total) > 1e-6:
+            gaps.append(
+                f"trigger investment sum {trig_investment} != "
+                f"investment total {self.investment_total}")
         checks.append(
             f"modules: {self.attaches_total} attached, "
             f"{len([m for m in self.modules.values() if m.status == 'operating'])} "
             f"operating, {self.drops_total} dropped, "
             f"{self.drops_blocked_total} drops blocked")
+        checks.append(
+            f"market triggers: {len(triggers)} recorded, "
+            f"investment {trig_investment:.2f}")
         return (not gaps, checks, gaps)
 
     # -- daily step -------------------------------------------------
@@ -425,6 +557,9 @@ class ModuleBook:
         market day and the companies step are final for the day.
         """
         if companies_world is None or market is None:
+            return
+        if getattr(market, "market_enabled", True) is False:
+            # Falsifier 6: no trigger fires on a disabled layer.
             return
         reg = getattr(companies_world, "registry", None)
         if reg is None:
@@ -488,7 +623,7 @@ class ModuleBook:
                 eligible.sort(key=lambda t: (-t[0], t[1]))
                 _score, kind = eligible[0]
                 rec = self.pressures[(comp.entity_id, kind)]
-                self._attach(day, comp, kind, pref, rec)
+                self._attach(day, comp, kind, pref, rec, market)
             # (2) Produce, sell, and drop, for this firm's modules.
             for mod in sorted(
                     (m for m in self.modules.values()
@@ -517,9 +652,11 @@ class ModuleBook:
                     "module staff wage")
 
     def _attach(self, day: int, comp, kind: str, pref: OwnerPreference,
-                rec: PressureRecord) -> None:
+                rec: PressureRecord, market=None) -> None:
         investment = module_investment(kind, pref.horizon_days)
+        cash_before = float(comp.cash)
         comp.cash -= investment
+        cash_after = float(comp.cash)
         module_id = self._next_id()
         mod = ModuleRecord(
             module_id=module_id, company_id=comp.entity_id,
@@ -540,6 +677,34 @@ class ModuleBook:
         self.events.append(
             f"day {day}: {comp.name} attached module {module_id} "
             f"({kind}) for ${investment:,.2f}")
+        # Market trigger record (distribution market lane):
+        # read-only attribution naming the triggering system and
+        # the market totals observed at attach. It moves no cash
+        # and allocates nothing; holder is the attaching Company.
+        clearing, ask_mean, dist_buys, dist_sales = (
+            _market_day_snapshot(market, comp.town, kind, day)
+            if market is not None else (None, None, 0.0, 0.0))
+        triggers = getattr(self, "triggers", None)
+        if triggers is None:
+            triggers = self.triggers = {}
+        self._trigger_counter = getattr(self, "_trigger_counter", 0) + 1
+        trigger_id = f"mkt_{self._trigger_counter:04d}"
+        triggers[trigger_id] = MarketTriggerRecord(
+            trigger_id=trigger_id, module_id=module_id,
+            company_id=comp.entity_id, town=comp.town, kind=kind,
+            sector=getattr(comp, "sector", ""),
+            day=day, trigger_system="market",
+            clearing_price=clearing, ask_mean=ask_mean,
+            unfilled_share=float(rec.unfilled_share),
+            perceived_share=float(rec.perceived_share),
+            unfilled_qty=float(rec.unfilled_qty),
+            dist_buys_day=dist_buys, dist_sales_day=dist_sales,
+            need_days_real=int(rec.need_days_real),
+            perceived_streak=float(rec.need_streak),
+            investment_paid=investment,
+            cash_before=cash_before, cash_after=cash_after)
+        self.trigger_investment_total = (
+            getattr(self, "trigger_investment_total", 0.0) + investment)
 
     def _produce_sell_drop(self, day: int, comp, mod: ModuleRecord,
                            pref: OwnerPreference,

@@ -1,0 +1,16 @@
+{
+ "days": 360,
+ "ops": 347,
+ "capital": 969513.1,
+ "demographics": 26596.797048209828,
+ "produced": 131375.1914591619,
+ "household": 157638.9549002185,
+ "institutional": 3018.811354031585,
+ "dist_buys": 88879.47726585723,
+ "dist_sales": 88879.47726585755,
+ "hungry": 20098.45807969643,
+ "unmet": 805350.7356411042,
+ "closures": 5.0,
+ "farms": 22.0,
+ "validation_passed": true
+}
