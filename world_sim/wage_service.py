@@ -206,3 +206,123 @@ def published_mean_wage(cw) -> float:
             if vals:
                 return sum(vals) / len(vals)
     return FALLBACK_WAGE
+
+# -- per-payment wage trace (wage lane, leg 1, gaps-log:15651) ----------
+#
+# One wage payment traces from a named employer to a named person
+# or family record, amount conserved within 1e-6. The trace is a
+# RECORD of a payment that already happens, not a new payroll: the
+# blended-wage computation above stays intact, and no paid amount
+# changes. A row is built per operation wage bill at the
+# companies.py wage-bill site; the recipient is resolved by
+# resolve_trace_recipient from live family records in the bill's
+# town (prefer the family whose home_company_id is the employer
+# company, else the first family in town by entity_id --
+# deterministic, no invented names: every name on a row comes
+# from a live company or family record). A bill in a town with
+# no family record yields no row and is reported unresolved,
+# never assigned a made-up recipient.
+#
+# Pure functions only: this module still holds NO world state
+# (see module docstring). The rows live on the household-cash
+# ledger (ledger.wage_payment_traces_today/_cum); the assembly
+# call site is HouseholdCashWorld.step, which joins the
+# companies bills with the housing families each day.
+
+
+def make_wage_payment_trace(day: int, employer_id: str,
+                            employer_name: str, employer_kind: str,
+                            town: str, workforce: float,
+                            wage_rate: float, amount: float,
+                            recipient_family_id: str,
+                            recipient_family_name: str) -> dict:
+    """One traced wage payment row (record only, no cash moves).
+
+    ``amount`` must equal ``workforce * wage_rate``: the amount
+    is the wage bill already booked at the companies wage-bill
+    site, restated with its employer and its recipient, never
+    recomputed or rounded.
+    """
+    amount = float(amount)
+    if amount < 0.0 or float(workforce) < 0.0:
+        raise ValueError("wage trace: negative workforce or amount")
+    expect = float(workforce) * float(wage_rate)
+    if abs(amount - expect) > 1e-9:
+        raise ValueError(
+            "wage trace: amount %.9f != workforce * wage_rate %.9f"
+            % (amount, expect))
+    return {
+        "day": int(day),
+        "employer_id": str(employer_id),
+        "employer_name": str(employer_name),
+        "employer_kind": str(employer_kind),
+        "town": str(town),
+        "workforce": float(workforce),
+        "wage_rate": float(wage_rate),
+        "amount": amount,
+        "recipient_kind": "family",
+        "recipient_family_id": str(recipient_family_id),
+        "recipient_family_name": str(recipient_family_name),
+    }
+
+
+def resolve_trace_recipient(employer_company_id: str, town: str,
+                            families_by_town: dict):
+    """Deterministic recipient family for one wage bill.
+
+    ``families_by_town`` maps town -> live family objects with
+    ``entity_id``, ``name``, ``home_company_id``. Prefer a family
+    whose home company is the employer; else the first family in
+    town by entity_id. None when the town has no family record.
+    """
+    fams = list((families_by_town or {}).get(town, []) or [])
+    if not fams:
+        return None
+    for fam in fams:
+        if str(getattr(fam, "home_company_id", "") or "") == str(
+                employer_company_id):
+            return fam
+    return sorted(fams, key=lambda f: str(getattr(f, "entity_id", "")))[0]
+
+
+def trace_rows_for_bills(day: int, bills, families_by_town: dict):
+    """Build per-payment trace rows for one day's wage bills.
+
+    ``bills``: list of dicts with employer_id, employer_name,
+    employer_kind, town, workforce, wage_rate, amount (as
+    recorded at the companies wage-bill site).
+    Returns (rows, unresolved): rows carry a named family
+    recipient; unresolved lists bills with no family in town.
+    Traced sum per town equals the bills sum per town exactly
+    (same floats, no rounding) for every resolved bill.
+    """
+    rows = []
+    unresolved = []
+    for bill in bills or []:
+        fam = resolve_trace_recipient(
+            str(bill.get("employer_id", "")),
+            str(bill.get("town", "")), families_by_town)
+        if fam is None:
+            unresolved.append(dict(bill))
+            continue
+        rows.append(make_wage_payment_trace(
+            day,
+            str(bill.get("employer_id", "")),
+            str(bill.get("employer_name", "")),
+            str(bill.get("employer_kind", "")),
+            str(bill.get("town", "")),
+            float(bill.get("workforce", 0.0)),
+            float(bill.get("wage_rate", 0.0)),
+            float(bill.get("amount", 0.0)),
+            str(getattr(fam, "entity_id", "")),
+            str(getattr(fam, "name", ""))))
+    return rows, unresolved
+
+
+def sum_trace_by_town(rows) -> dict:
+    """Traced amount per town (for the conservation check)."""
+    out: dict = {}
+    for row in rows or []:
+        out[str(row["town"])] = out.get(str(row["town"]), 0.0) + float(
+            row["amount"])
+    return out
