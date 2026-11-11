@@ -1,0 +1,316 @@
+{
+ "days": 360,
+ "ops": 347,
+ "capital": 969513.1,
+ "demographics": 26596.797048209828,
+ "settlements_operating": 3.0,
+ "settlements_population": 8343.138890326916,
+ "bail_set": 190.0,
+ "bail_posted": 85.0,
+ "register_prison": 2.0,
+ "security_prison": 2.0,
+ "contracts": 105.0,
+ "food": {
+  "fc_grain_stock": 4397.929576284117,
+  "fc_food_stock": 0.0,
+  "fc_grain_produced": 139349.57435375417,
+  "fc_grain_consumed": 131375.1914591619,
+  "fc_grain_spoiled": 3576.453318308144,
+  "fc_grain_overflow": 4421.579519512058,
+  "fc_food_produced": 131375.1914591619,
+  "fc_food_consumed_hh": 157638.9549002185,
+  "fc_food_consumed_inst": 3018.811354031585,
+  "fc_food_dist_buys": 88879.47726585723,
+  "fc_food_dist_buys_unbacked": 3.048086227863678e-10,
+  "fc_food_dist_sales": 88879.47726585755,
+  "fc_food_dist_spoiled": 0.0,
+  "fc_food_spoiled": 3117.425204912086,
+  "fc_food_overflow": 0.0,
+  "fc_food_transfer_out": 989.4751140829796,
+  "fc_food_transfer_in": 989.4751140829815,
+  "fc_food_hungry_today": 20098.45807969643,
+  "fc_food_hungry_cum": 8053507.356411037,
+  "fc_food_unmet": 805350.7356411042,
+  "fc_food_hunger_days": 1896.0,
+  "fc_food_labour_lost": 805350.7356411042,
+  "fc_food_idle_wages": 22267.88971588777,
+  "fc_farms": 22.0,
+  "fc_farm_capacity": 717.5053924518448,
+  "fc_food_ops": 20.0,
+  "fc_food_capacity": 662.0073330689361,
+  "fc_closures": 5.0
+ },
+ "validation_passed": true,
+ "validation_gaps": [],
+ "checkpoint_day30": {
+  "path": "/home/dennis/workspace/projects/valiant-hopper-wt-f3-vault-2026-11-10/evidence/vaults/F3_360d_runA/checkpoints/ckpt_day000030.pkl",
+  "sidecar": "/home/dennis/workspace/projects/valiant-hopper-wt-f3-vault-2026-11-10/evidence/vaults/F3_360d_runA/checkpoints/ckpt_day000030.json",
+  "day": 30,
+  "size_bytes": 2069845,
+  "write_seconds": 0.02686604403425008
+ },
+ "checkpoint_note": null,
+ "resumed_from_day": null,
+ "closures": [
+  {
+   "day": 180,
+   "town": "Fenley",
+   "entity_id": "ent_fenley_food_2",
+   "name": "Fenley Grain-to-Food Works #2",
+   "reason": "grain-starved: zero output for 3 days with a farm operating in Fenley"
+  },
+  {
+   "day": 181,
+   "town": "Fenley",
+   "entity_id": "ent_fenley_food_3",
+   "name": "Fenley Grain-to-Food Works #3",
+   "reason": "grain-starved: zero output for 3 days with a farm operating in Fenley"
+  },
+  {
+   "day": 209,
+   "town": "Corshire",
+   "entity_id": "ent_corshire_food_8",
+   "name": "Corshire Grain-to-Food Works #8",
+   "reason": "grain-starved: zero output for 3 days with a farm operating in Corshire"
+  },
+  {
+   "day": 210,
+   "town": "Corshire",
+   "entity_id": "ent_corshire_food_7",
+   "name": "Corshire Grain-to-Food Works #7",
+   "reason": "grain-starved: zero output for 3 days with a farm operating in Corshire"
+  },
+  {
+   "day": 216,
+   "town": "Corshire",
+   "entity_id": "ent_corshire_food_9",
+   "name": "Corshire Grain-to-Food Works #9",
+   "reason": "grain-starved: zero output for 3 days with a farm operating in Corshire"
+  }
+ ],
+ "fertility": {
+  "fertility_births": 245.96377588236757,
+  "fertility_counterfactual_births": 317.465106521806,
+  "fertility_combined": 0.7873085791210548,
+  "fertility_factor_food": 0.85,
+  "fertility_factor_income": 1.075,
+  "fertility_factor_wealth": 1.05,
+  "fertility_factor_housing": 1.0220685900925421,
+  "fertility_factor_health": 0.92083699083947,
+  "fertility_factor_employment": 1.05,
+  "fertility_factor_security": 1.02,
+  "fertility_factor_cohesion": 1.02,
+  "fertility_factor_trust": 0.9171777480993518,
+  "fertility_factor_fear": 0.9060166666666667,
+  "fertility_factor_radicalisation": 0.9275375,
+  "fertility_factor_dependency": 0.9928350855114003,
+  "fertility_factor_cost_of_living": 1.0441232,
+  "fertility_factor_displacement": 0.9989087514815282,
+  "fertility_signal_food": 1.0,
+  "fertility_signal_income": 1.5,
+  "fertility_signal_wealth": 2.0,
+  "fertility_signal_housing": 0.7396570495372891,
+  "fertility_signal_health": 0.3166520366421198,
+  "fertility_signal_employment": 0.0,
+  "fertility_signal_security": 0.2,
+  "fertility_signal_cohesion": 0.85,
+  "fertility_signal_fear": 0.6759333333333334,
+  "fertility_signal_radicalisation": 0.53985,
+  "fertility_signal_trust": 0.18588874049675908,
+  "fertility_signal_dependency": 0.5858245724429982,
+  "fertility_signal_cost_of_living": 0.779384,
+  "fertility_signal_displacement": 0.0005456242592358941,
+  "history_days": 360
+ },
+ "spine": {
+  "leg_steps": 360,
+  "days": 360,
+  "records": 360,
+  "identity_verdict": true,
+  "border_cash_max": 0.0,
+  "food_identity_max": 1.6007106751203537e-10,
+  "shared_flow_cum": 673.1747797851563,
+  "shared_flow_nonzero": true,
+  "border_shipments": 0,
+  "border_delivered_qty": 0.0,
+  "d20_early_mean": 0.01770808359918495,
+  "d20_late_mean": 0.39742838609575604,
+  "d20_ratio": 22.44333125432322,
+  "d20_gate": "FAIL"
+ },
+ "f5": {
+  "days": 360,
+  "records": 360,
+  "all_three_stepped": true,
+  "market_filled_total": 474910.1726792451,
+  "market_filled_nonzero": true,
+  "shared_records": 27,
+  "shared_market_filled_food": 139099.70584310096,
+  "shared_unbacked_buys_food": 3.048086227863678e-10,
+  "shared_sold_total": 88879.47726585755,
+  "shared_balance_food": 393.69219405741455,
+  "shared_settling_max_food": 97.19374226029086,
+  "shared_settling_alarms_food": 20.0,
+  "shared_settling_max": 280.95803431651103,
+  "shared_settling_alarms": 4474.0,
+  "identity_gap_max_food": 3.4924596548080444e-10,
+  "sale_gap_max": 5.684341886080802e-14,
+  "housing_check_errors": 0,
+  "g1_read_days": 360,
+  "g1_defaults_emitted": 0,
+  "g1_signals_delivered": 19042,
+  "g1_gaps": 0,
+  "g1_delivered_price_food_mean": 80.46118098975819,
+  "holder_records": 21,
+  "holder_days_min": 360,
+  "holder_gap_max_food": 0.0,
+  "holder_gap_max_grain": 0.0,
+  "holder_sales_total": 177758.9545317148,
+  "holder_sales_food": 177758.9545317148,
+  "holder_sales_to_households": 88879.47726585755,
+  "holder_buys_from_shelf": 88879.47726585722,
+  "holder_sales_holder_identified": 828,
+  "holder_sellable_food": 0.0,
+  "shared_holder_gap_max_food": 0.0,
+  "shared_holder_gap_max_grain": 0.0
+ },
+ "f3": {
+  "days": 360,
+  "debit_rows_present": true,
+  "reader_present": true,
+  "market_spending_total": 6738507.219550581,
+  "market_spending_days_nonzero": 327,
+  "market_spending_towns_days": 961,
+  "shadow_diff_max": 13716.320995847229,
+  "day_record_check_max": 9.840732673183084e-10,
+  "day_record_divergent_days": [],
+  "fund_payin_total": {
+   "welfare": 485099.99999999977,
+   "pension": 1494628.1989294766,
+   "unemployment": 427036.6282655653
+  },
+  "fund_paid_total": {
+   "welfare": 43000.32426379483,
+   "pension": 1397365.8605197486,
+   "unemployment": 89430.4391046853
+  },
+  "fund_days_nonzero": {
+   "welfare": 350,
+   "pension": 360,
+   "unemployment": 216
+  },
+  "fund_vs_pool_max": 0.0,
+  "treasury_debit_total": 2302022.4383890494,
+  "payin_vs_treasury_max": 5.775291356258094e-11,
+  "pool_identity_max": 2.3283064365386963e-09,
+  "treasury_identity_max": 3.55415977537632e-07,
+  "pool_balance_end": {
+   "Corshire": -1126248.648892656,
+   "Fenley": -2502025.8154946663,
+   "Thornwick County New Town 1": 119868.78647223553,
+   "Thornwick County New Town 2": 70235.11965659482,
+   "Thornwick County New Town 3": 38858.63336010989,
+   "Wenland": -1764311.064858731
+  },
+  "pool_balance_min": {
+   "Corshire": -1126248.648892656,
+   "Fenley": -2502025.8154946663,
+   "Thornwick County New Town 1": 0.0,
+   "Thornwick County New Town 2": 0.0,
+   "Thornwick County New Town 3": 0.0,
+   "Wenland": -1764311.064858731
+  },
+  "pool_deficit_end": 5392585.529246054,
+  "treasury_end": {
+   "country_stonemont": -561469.2616755954,
+   "county_brenford": 96511.2061806329,
+   "county_thornwick": 224813.54283197667,
+   "state_norshire_province": 104522.6842165399,
+   "town_corshire": -60727.310234170895,
+   "town_fenley": -101075.91681121406,
+   "town_wenland": -74830.69471200356
+  },
+  "treasury_min": {
+   "country_stonemont": -561469.2616755954,
+   "county_brenford": 10286.251445428965,
+   "county_thornwick": 14689.422792102261,
+   "state_norshire_province": -58899.154136543584,
+   "town_corshire": -60727.310234170895,
+   "town_fenley": -101075.91681121406,
+   "town_wenland": -74830.69471200356
+  }
+ },
+ "household_cash_totals": {
+  "pools": {
+   "Corshire": -1126248.648892656,
+   "Fenley": -2502025.8154946663,
+   "Thornwick County New Town 1": 119868.78647223553,
+   "Thornwick County New Town 2": 70235.11965659482,
+   "Thornwick County New Town 3": 38858.63336010989,
+   "Wenland": -1764311.064858731
+  },
+  "pool_deficit": {
+   "Corshire": 1126248.648892656,
+   "Fenley": 2502025.8154946663,
+   "Thornwick County New Town 1": 0.0,
+   "Thornwick County New Town 2": 0.0,
+   "Thornwick County New Town 3": 0.0,
+   "Wenland": 1764311.064858731
+  },
+  "debit_rows": 11671,
+  "debit_total_by_edge": {
+   "treasury_to_fund": 2302022.4383890494,
+   "fund_to_pool": 1529796.623888234,
+   "pool_to_market": 6738507.219550586
+  },
+  "debit_total_by_kind": {
+   "pension": 2891994.059449229,
+   "unemployment": 516467.0673702506,
+   "welfare": 423357.935457807,
+   "market_spending": 6738507.219550586
+  },
+  "reader": {
+   "days_read": 360,
+   "rows": 11671,
+   "rows_by_edge": {
+    "treasury_to_fund": 4932,
+    "fund_to_pool": 5778,
+    "pool_to_market": 961
+   },
+   "amount_by_edge": {
+    "treasury_to_fund": 2302022.4383890494,
+    "fund_to_pool": 1529796.623888234,
+    "pool_to_market": 6738507.219550586
+   },
+   "amount_by_kind": {
+    "pension": 2891994.059449229,
+    "unemployment": 516467.0673702506,
+    "welfare": 423357.935457807,
+    "market_spending": 6738507.219550586
+   },
+   "payin_unbacked": 104742.38880598743,
+   "payin_unbacked_rows": 846,
+   "day_record_divergent_days": [],
+   "day_record_divergent_count": 0,
+   "maxima": {
+    "pool_to_market_vs_shadow": 0.0,
+    "pool_to_market_vs_day_record": 9.840732673183084e-10,
+    "treasury_vs_payin": 5.775291356258094e-11,
+    "fund_vs_pool": 4.320099833421409e-11,
+    "fund_identity": 5.820766091346741e-11,
+    "row_identity": 0.0
+   },
+   "gaps": 0,
+   "anomalies": 846
+  },
+  "treasuries": {
+   "country_stonemont": -561469.2616755954,
+   "county_brenford": 96511.2061806329,
+   "county_thornwick": 224813.54283197667,
+   "state_norshire_province": 104522.6842165399,
+   "town_corshire": -60727.310234170895,
+   "town_fenley": -101075.91681121406,
+   "town_wenland": -74830.69471200356
+  }
+ }
+}
