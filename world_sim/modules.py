@@ -374,7 +374,13 @@ class ContractTriggerRecord:
     companies by the _form_contracts check (market.py:1634).
     The contract qualifies when its term covers the attach day
     (contract_start_day <= day <= contract_end_day); it formed
-    on the canonical chain at contract_start_day - 1.
+    on the canonical chain at contract_start_day - 1. The
+    contract's status at attach is snapshotted as
+    contract_status_at_attach ("live" | "expired" |
+    "terminated" | "declined", market.py:307); validate()
+    requires it to be "live", so a trigger can never name a
+    contract that was already dead at attach. Renewal keeps
+    status live, so a renewed-legit trigger still validates.
     """
     trigger_id: str
     module_id: str
@@ -388,6 +394,7 @@ class ContractTriggerRecord:
     contract_role: str = ""  # buyer | seller
     contract_start_day: int = -1
     contract_end_day: int = -1
+    contract_status_at_attach: str = "live"  # status at attach
     formation_price: float = 0.0
     formation_volume: float = 0.0
     unfilled_share: float = 0.0
@@ -406,12 +413,16 @@ def _live_contract_for(market, company_id: str, town: str,
 
     A qualifying contract is a Contract on the market whose
     good is the kind, whose town is the holder's town, whose
-    buyer or seller is the holder, and whose term covers the
-    attach day. Earliest start, then lowest contract_id, wins,
-    so the pick is deterministic. A market without a contracts
-    dict (unit-test fakes) yields None, so the attach records
-    a market trigger instead. Food never qualifies: it is not
-    an eligible module kind, so the step never asks for it.
+    buyer or seller is the holder, whose status is "live"
+    (the market's own live predicate, market.py:1095), and
+    whose term covers the attach day. Earliest start, then
+    lowest contract_id, wins among live contracts only, so a
+    dead contract never beats a live replacement. A market
+    without a contracts dict (unit-test fakes) yields None,
+    so the attach records a market trigger instead. An object
+    with no status attribute reads as live (pre-field stubs).
+    Food never qualifies: it is not an eligible module kind,
+    so the step never asks for it.
     """
     contracts = getattr(market, "contracts", None) or {}
     try:
@@ -426,6 +437,8 @@ def _live_contract_for(market, company_id: str, town: str,
             continue
         if company_id not in (getattr(cand, "buyer_id", None),
                               getattr(cand, "seller_id", None)):
+            continue
+        if getattr(cand, "status", "live") != "live":
             continue
         start = int(getattr(cand, "start_day", -1))
         end = int(getattr(cand, "end_day", -1))
@@ -671,6 +684,12 @@ class ModuleBook:
                     f"contract trigger {trig.trigger_id} fires outside "
                     f"its contract term {trig.contract_start_day}-"
                     f"{trig.contract_end_day} (day {trig.day})")
+            if getattr(trig, "contract_status_at_attach", "live") != "live":
+                gaps.append(
+                    f"contract trigger {trig.trigger_id} names a "
+                    f"non-live contract {trig.contract_id} "
+                    f"(status at attach "
+                    f"{getattr(trig, 'contract_status_at_attach', 'live')})")
             if trig.formation_price <= 0.0:
                 gaps.append(
                     f"contract trigger {trig.trigger_id} formation "
@@ -879,6 +898,8 @@ class ModuleBook:
                 contract_start_day=int(
                     getattr(contract, "start_day", -1)),
                 contract_end_day=int(getattr(contract, "end_day", -1)),
+                contract_status_at_attach=str(
+                    getattr(contract, "status", "live")),
                 formation_price=float(
                     getattr(contract, "formation_price", 0.0) or 0.0),
                 formation_volume=float(

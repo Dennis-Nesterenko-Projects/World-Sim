@@ -252,6 +252,12 @@ def main() -> int:
         "roles": dict(sorted(Counter(t.contract_role for t in ctriggers).items())),
         "systems_named": sorted({t.trigger_system for t in ctriggers}),
         "contract_ids": sorted({t.contract_id for t in ctriggers}),
+        "contract_statuses_at_attach": dict(sorted(Counter(
+            getattr(t, "contract_status_at_attach", "live")
+            for t in ctriggers).items())),
+        "non_live_contract_triggers": sum(
+            1 for t in ctriggers
+            if getattr(t, "contract_status_at_attach", "live") != "live"),
         "investment_sum": contract_investment_sum,
         "market_investment_sum": market_investment_sum,
         "all_triggers_investment_sum": trigger_investment_sum,
@@ -275,16 +281,22 @@ def main() -> int:
     f2_bad = [t.trigger_id for t in all_triggers
               if t.kind not in eligible_kinds_for_sector(t.sector)]
     # Falsifier 4 (contracts lane): a contract trigger fires for a
-    # non-company actor. Each contract trigger's holder must be a
-    # live company AND buyer or seller of the named contract, with
-    # the contract's good and town matching the trigger. The
+    # non-company actor, or names a contract that was not live at
+    # attach. Each contract trigger's holder must be a live company
+    # AND buyer or seller of the named contract, with the contract's
+    # good and town matching the trigger, AND the trigger's
+    # snapshotted attach-time status must be "live" (a terminated,
+    # declined, or expired contract never names a trigger). The
     # trigger's stored term is NOT compared against the
     # end-of-run contract object: _expire_contract renews in
     # place (market.py:911+), resetting start_day/end_day on
     # the same contract_id, so the dict holds the latest term,
     # not the term at attach. Formation is verified against
-    # the append-only market event log instead ("Day {day}:
-    # contract {id} forms ...", formation day = start_day - 1).
+    # the append-only market event log instead, by contract id
+    # and town/good only, never by formation day == start_day - 1:
+    # renewal resets the term in place, so a renewed-legit trigger
+    # still has its original formation event, while a forged
+    # trigger names a contract id with no formation event at all.
     formation_events = []
     if mkt is not None:
         formation_events = [ev for ev in (getattr(mkt, "events", []) or [])
@@ -300,10 +312,10 @@ def main() -> int:
             f4_bad.append(t.trigger_id)
         elif c.good != t.kind or c.town != t.town:
             f4_bad.append(t.trigger_id)
+        elif getattr(t, "contract_status_at_attach", "live") != "live":
+            f4_bad.append(t.trigger_id)
         elif not any(
-                ev.startswith(
-                    f"Day {t.contract_start_day - 1}: contract "
-                    f"{t.contract_id} forms")
+                f"contract {t.contract_id} forms" in ev
                 and f"({t.town} {t.kind})" in ev
                 for ev in formation_events):
             f4_bad.append(t.trigger_id)
@@ -416,6 +428,8 @@ def main() -> int:
                 "contract_role": t.contract_role,
                 "contract_start_day": t.contract_start_day,
                 "contract_end_day": t.contract_end_day,
+                "contract_status_at_attach": getattr(
+                    t, "contract_status_at_attach", "live"),
                 "formation_price": t.formation_price,
                 "formation_volume": t.formation_volume,
                 "unfilled_share": t.unfilled_share,

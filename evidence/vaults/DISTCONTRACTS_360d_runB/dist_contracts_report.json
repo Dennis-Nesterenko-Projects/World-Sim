@@ -38,40 +38,42 @@
  "validation_match": true,
  "reproduction_diffs": {},
  "contract_trigger": {
-  "triggers_total": 7,
-  "market_triggers_total": 282,
+  "triggers_total": 6,
+  "market_triggers_total": 283,
   "attaches_total": 289,
   "triggers_equal_attaches": true,
   "market_triggers_not_inflated": true,
-  "first_trigger_day": 84,
+  "first_trigger_day": 121,
   "last_trigger_day": 232,
   "kinds": {
-   "lumber": 2,
+   "lumber": 1,
    "metal": 5
   },
   "towns": {
    "Corshire": 1,
-   "Fenley": 5,
-   "Wenland": 1
+   "Fenley": 5
   },
   "roles": {
-   "buyer": 2,
+   "buyer": 1,
    "seller": 5
   },
   "systems_named": [
    "contract"
   ],
   "contract_ids": [
-   "contract_0001",
    "contract_0002",
    "contract_0004",
-   "contract_0044",
+   "contract_0071",
    "contract_0072",
    "contract_0080",
    "contract_0085"
   ],
-  "investment_sum": 3500.0,
-  "market_investment_sum": 153789.0,
+  "contract_statuses_at_attach": {
+   "live": 6
+  },
+  "non_live_contract_triggers": 0,
+  "investment_sum": 3000.0,
+  "market_investment_sum": 154289.0,
   "all_triggers_investment_sum": 157289.0,
   "cash_identity_max": 0.0,
   "holder_sum_trigger_diff": 0.0,
@@ -82,30 +84,6 @@
  "triggers": [
   {
    "trigger_id": "ctr_0001",
-   "module_id": "mod_0042",
-   "company_id": "company_0083",
-   "town": "Wenland",
-   "kind": "lumber",
-   "sector": "Construction",
-   "day": 84,
-   "trigger_system": "contract",
-   "contract_id": "contract_0001",
-   "contract_role": "buyer",
-   "contract_start_day": 79,
-   "contract_end_day": 139,
-   "formation_price": 11.872067881573821,
-   "formation_volume": 72.08040910331525,
-   "unfilled_share": 1.0,
-   "perceived_share": 1.0,
-   "unfilled_qty": 52.75304522071406,
-   "need_days_real": 30,
-   "perceived_streak": 43.52759993858043,
-   "investment_paid": 500.0,
-   "cash_before": 511.0116078914117,
-   "cash_after": 11.0116078914117
-  },
-  {
-   "trigger_id": "ctr_0002",
    "module_id": "mod_0095",
    "company_id": "company_0178",
    "town": "Fenley",
@@ -117,6 +95,7 @@
    "contract_role": "seller",
    "contract_start_day": 118,
    "contract_end_day": 178,
+   "contract_status_at_attach": "live",
    "formation_price": 11.497798365407784,
    "formation_volume": 65.05975243114656,
    "unfilled_share": 0.8241530902508404,
@@ -129,7 +108,7 @@
    "cash_after": 50.7894819563478
   },
   {
-   "trigger_id": "ctr_0003",
+   "trigger_id": "ctr_0002",
    "module_id": "mod_0104",
    "company_id": "company_0177",
    "town": "Fenley",
@@ -141,6 +120,7 @@
    "contract_role": "seller",
    "contract_start_day": 107,
    "contract_end_day": 167,
+   "contract_status_at_attach": "live",
    "formation_price": 11.576657941172048,
    "formation_volume": 69.59772910871061,
    "unfilled_share": 0.8241530902508405,
@@ -153,7 +133,7 @@
    "cash_after": 584.0899511257624
   },
   {
-   "trigger_id": "ctr_0004",
+   "trigger_id": "ctr_0003",
    "module_id": "mod_0185",
    "company_id": "company_0281",
    "town": "Corshire",
@@ -161,12 +141,13 @@
    "sector": "Construction",
    "day": 181,
    "trigger_system": "contract",
-   "contract_id": "contract_0044",
+   "contract_id": "contract_0071",
    "contract_role": "buyer",
-   "contract_start_day": 153,
-   "contract_end_day": 213,
-   "formation_price": 10.460721829115636,
-   "formation_volume": 66.73589969261732,
+   "contract_start_day": 181,
+   "contract_end_day": 241,
+   "contract_status_at_attach": "live",
+   "formation_price": 11.64492573239076,
+   "formation_volume": 28.33166027262344,
    "unfilled_share": 0.848180751173709,
    "perceived_share": 0.8726491557081614,
    "unfilled_qty": 98.39399886883471,
@@ -177,7 +158,7 @@
    "cash_after": 1.33444017980122
   },
   {
-   "trigger_id": "ctr_0005",
+   "trigger_id": "ctr_0004",
    "module_id": "mod_0202",
    "company_id": "company_0470",
    "town": "Fenley",
@@ -189,6 +170,7 @@
    "contract_role": "seller",
    "contract_start_day": 183,
    "contract_end_day": 243,
+   "contract_status_at_attach": "live",
    "formation_price": 11.662386014190478,
    "formation_volume": 58.826779366500574,
    "unfilled_share": 0.7419188001034394,
@@ -201,7 +183,7 @@
    "cash_after": 205.55090080283333
   },
   {
-   "trigger_id": "ctr_0006",
+   "trigger_id": "ctr_0005",
    "module_id": "mod_0209",
    "company_id": "company_0583",
    "town": "Fenley",
@@ -213,6 +195,7 @@
    "contract_role": "seller",
    "contract_start_day": 207,
    "contract_end_day": 267,
+   "contract_status_at_attach": "live",
    "formation_price": 11.473039587838567,
    "formation_volume": 70.33512964056126,
    "unfilled_share": 0.7414016033100594,
@@ -225,7 +208,7 @@
    "cash_after": 25.869497024415068
   },
   {
-   "trigger_id": "ctr_0007",
+   "trigger_id": "ctr_0006",
    "module_id": "mod_0236",
    "company_id": "company_0447",
    "town": "Fenley",
@@ -237,6 +220,7 @@
    "contract_role": "seller",
    "contract_start_day": 204,
    "contract_end_day": 264,
+   "contract_status_at_attach": "live",
    "formation_price": 11.513058973710987,
    "formation_volume": 65.04757322453945,
    "unfilled_share": 0.7414016033100594,
@@ -250,10 +234,10 @@
   }
  ],
  "coverage": {
-  "contract_triggers": 7,
-  "market_triggers": 282,
+  "contract_triggers": 6,
+  "market_triggers": 283,
   "coverage_gate_trigger_fired": true,
-  "first_trigger_day": 84
+  "first_trigger_day": 121
  },
  "falsifiers": {
   "1_attach_with_no_demand_signal": {
@@ -298,15 +282,15 @@
  },
  "totals_observable": {
   "mod_contract_triggers_total_in_f5_totals": true,
-  "mod_contract_triggers_total_value": 7.0,
-  "mod_contract_trigger_investment_total_value": 3500.0,
-  "mod_market_triggers_total_value": 282.0,
+  "mod_contract_triggers_total_value": 6.0,
+  "mod_contract_trigger_investment_total_value": 3000.0,
+  "mod_market_triggers_total_value": 283.0,
   "mod_contract_triggers_total_in_household_cash_totals": false
  },
  "d20": {
-  "early_mean": 0.014694590323294203,
-  "late_mean": 0.39629864595869246,
-  "ratio": 26.969016300540936,
+  "early_mean": 0.014628953277133405,
+  "late_mean": 0.400034993015773,
+  "ratio": 27.34542830491296,
   "gate": "FAIL",
   "note": "dist-contracts composite run timing line; canonical D20 is run_d20.py"
  },

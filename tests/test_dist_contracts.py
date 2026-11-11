@@ -49,6 +49,7 @@ class FakeContract:
     good: str
     start_day: int
     end_day: int
+    status: str = "live"  # live | expired | terminated | declined
     formation_price: float = 11.0
     formation_volume: float = 50.0
 
@@ -402,3 +403,110 @@ def test_trigger_validate_catches_breach():
     ok, _checks, gaps = book.validate()
     assert not ok
     assert any("outside its contract term" in g for g in gaps)
+
+
+def test_terminated_contract_is_market_trigger():
+    # R1: a terminated contract whose (intact) term covers the
+    # attach day never names a contract trigger; the attach is
+    # a market trigger instead.
+    contract = FakeContract(
+        "contract_0010", "c1", "c2", "Corshire", "furniture", 1, 60,
+        status="terminated")
+    book, _comp, _cw, _market = _trigger_book(contract)
+    assert len(book.contract_triggers) == 0
+    assert len(book.triggers) == 1
+    assert next(iter(book.triggers.values())).trigger_system == "market"
+    assert _live_contract_for(
+        _market, "c1", "Corshire", "furniture", 10) is None
+
+
+def test_terminated_contract_loses_to_live_replacement():
+    # R1: a terminated contract never beats a live replacement
+    # on earliest-start pick; the live contract names the trigger.
+    dead = FakeContract(
+        "contract_0011", "c1", "c2", "Corshire", "furniture", 1, 60,
+        status="terminated")
+    live = FakeContract(
+        "contract_0012", "c1", "c2", "Corshire", "furniture", 5, 65,
+        status="live")
+    book = ModuleBook(seed=20261024)
+    comp = FakeCompany("c1", "C1", "Corshire", "construction",
+                       "Timber", 1000.0)
+    cw = FakeCompanies([comp])
+    pref = book._ensure_preference("c1")
+    pref.impulse = 0.0
+    pref.growth_weight = 1.0
+    pref.horizon_days = 90
+    market = FakeMarket(_shares(1.0), _qtys(100.0), contracts={
+        "contract_0011": dead, "contract_0012": live})
+    assert _live_contract_for(
+        market, "c1", "Corshire", "furniture", 10) is live
+    for day in range(1, 10):
+        book.step(day, cw, market)
+        assert book.attaches_total == 0
+    book.step(10, cw, market)
+    assert book.attaches_total == 1
+    assert len(book.contract_triggers) == 1
+    trig = next(iter(book.contract_triggers.values()))
+    assert trig.contract_id == "contract_0012"
+    assert trig.contract_status_at_attach == "live"
+
+
+def test_declined_and_expired_contracts_are_market_triggers():
+    # R1 family: declined / expired contracts (renewal decline
+    # or expiry leaves the term intact) never name a trigger.
+    for status in ("declined", "expired"):
+        contract = FakeContract(
+            "contract_0013", "c1", "c2", "Corshire", "furniture", 1, 60,
+            status=status)
+        book, _comp, _cw, _market = _trigger_book(contract)
+        assert len(book.contract_triggers) == 0
+        assert len(book.triggers) == 1
+
+
+def test_live_contract_for_prefers_earliest_live_start():
+    # Earliest-start pick survives among live contracts only.
+    early = FakeContract(
+        "contract_0014", "c1", "c2", "Corshire", "furniture", 1, 60)
+    late = FakeContract(
+        "contract_0015", "c1", "c2", "Corshire", "furniture", 5, 65)
+    market = FakeMarket(_shares(1.0), _qtys(100.0), contracts={
+        "contract_0014": early, "contract_0015": late})
+    assert _live_contract_for(
+        market, "c1", "Corshire", "furniture", 10) is early
+
+
+def test_validate_flags_non_live_status_snapshot():
+    # Live reader: validate() reads the snapshotted attach-time
+    # status, so a trigger naming a dead contract fails even
+    # though its stored term still covers the attach day.
+    book, _comp, _cw, _market = _trigger_book(_live_furniture_contract())
+    trig = next(iter(book.contract_triggers.values()))
+    assert trig.contract_status_at_attach == "live"
+    ok, _checks, gaps = book.validate()
+    assert ok and gaps == []
+    for status in ("terminated", "declined", "expired"):
+        trig.contract_status_at_attach = status
+        ok, _checks, gaps = book.validate()
+        assert not ok
+        assert any("non-live" in g for g in gaps)
+    trig.contract_status_at_attach = "live"
+    ok, _checks, gaps = book.validate()
+    assert ok and gaps == []
+
+
+def test_renewed_legit_trigger_still_validates():
+    # A8: renewal in place keeps status live and the snapshot
+    # stays "live", so a renewed-legit trigger still validates
+    # after its term is reset.
+    contract = _live_furniture_contract()
+    book, _comp, _cw, _market = _trigger_book(contract)
+    trig = next(iter(book.contract_triggers.values()))
+    contract.start_day = 70
+    contract.end_day = 130
+    assert contract.status == "live"
+    assert trig.contract_status_at_attach == "live"
+    ok, _checks, gaps = book.validate()
+    assert ok and gaps == []
+    assert trig.contract_start_day == 1
+    assert trig.contract_end_day == 60
