@@ -358,6 +358,98 @@ def _market_day_snapshot(market, town: str, kind: str,
             getattr(rec, "ask_mean", None), buys, sales)
 
 
+@dataclass
+class ContractTriggerRecord:
+    """One contract-triggered module attach (distribution contracts lane).
+
+    Read-only attribution: the record names the triggering
+    system ("contract") and the live contract observed at attach;
+    it moves no cash and allocates nothing. Holder is the
+    attaching Company (company_id). Sums: investment_paid over
+    contract triggers plus investment_paid over market triggers
+    reconciles to ModuleBook.investment_total within 1e-6.
+    sector is stored so the adjacency falsifier can be
+    checked from the record alone. role is the holder's side
+    of the named contract ("buyer" or "seller"); both are
+    companies by the _form_contracts check (market.py:1634).
+    The contract qualifies when its term covers the attach day
+    (contract_start_day <= day <= contract_end_day); it formed
+    on the canonical chain at contract_start_day - 1. The
+    contract's status at attach is snapshotted as
+    contract_status_at_attach ("live" | "expired" |
+    "terminated" | "declined", market.py:307); validate()
+    requires it to be "live", so a trigger can never name a
+    contract that was already dead at attach. Renewal keeps
+    status live, so a renewed-legit trigger still validates.
+    """
+    trigger_id: str
+    module_id: str
+    company_id: str
+    town: str
+    kind: str
+    sector: str
+    day: int
+    trigger_system: str = "contract"
+    contract_id: str = ""
+    contract_role: str = ""  # buyer | seller
+    contract_start_day: int = -1
+    contract_end_day: int = -1
+    contract_status_at_attach: str = "live"  # status at attach
+    formation_price: float = 0.0
+    formation_volume: float = 0.0
+    unfilled_share: float = 0.0
+    perceived_share: float = 0.0
+    unfilled_qty: float = 0.0
+    need_days_real: int = 0
+    perceived_streak: float = 0.0
+    investment_paid: float = 0.0
+    cash_before: float = 0.0
+    cash_after: float = 0.0
+
+
+def _live_contract_for(market, company_id: str, town: str,
+                       kind: str, day: int):
+    """The holder's live contract for (town, kind) at `day`, or None.
+
+    A qualifying contract is a Contract on the market whose
+    good is the kind, whose town is the holder's town, whose
+    buyer or seller is the holder, whose status is "live"
+    (the market's own live predicate, market.py:1095), and
+    whose term covers the attach day. Earliest start, then
+    lowest contract_id, wins among live contracts only, so a
+    dead contract never beats a live replacement. A market
+    without a contracts dict (unit-test fakes) yields None,
+    so the attach records a market trigger instead. An object
+    with no status attribute reads as live (pre-field stubs).
+    Food never qualifies: it is not an eligible module kind,
+    so the step never asks for it.
+    """
+    contracts = getattr(market, "contracts", None) or {}
+    try:
+        values = list(contracts.values())
+    except AttributeError:
+        values = list(contracts)
+    best = None
+    for cand in values:
+        if getattr(cand, "good", None) != kind:
+            continue
+        if getattr(cand, "town", None) != town:
+            continue
+        if company_id not in (getattr(cand, "buyer_id", None),
+                              getattr(cand, "seller_id", None)):
+            continue
+        if getattr(cand, "status", "live") != "live":
+            continue
+        start = int(getattr(cand, "start_day", -1))
+        end = int(getattr(cand, "end_day", -1))
+        if not start <= day <= end:
+            continue
+        key = (start, str(getattr(cand, "contract_id", "")))
+        if best is None or key < best[0]:
+            best = (key, cand)
+    return best[1] if best is not None else None
+
+
 class ModuleBook:
     """The three module-lane records, stepped once a day."""
 
@@ -371,6 +463,8 @@ class ModuleBook:
         self._counter = 0
         self.triggers: Dict[str, MarketTriggerRecord] = {}
         self._trigger_counter = 0
+        self.contract_triggers: Dict[str, ContractTriggerRecord] = {}
+        self._contract_trigger_counter = 0
         self.trigger_investment_total = 0.0
         self.attaches_total = 0
         self.drops_total = 0
@@ -462,6 +556,18 @@ class ModuleBook:
             "mod_market_trigger_clearing_seen": float(sum(
                 1 for t in triggers.values()
                 if t.clearing_price is not None)),
+            "mod_contract_triggers_total": float(len(
+                getattr(self, "contract_triggers", None) or {})),
+            "mod_contract_trigger_investment_total": float(sum(
+                t.investment_paid
+                for t in (getattr(self, "contract_triggers", None)
+                         or {}).values())),
+            "mod_contract_trigger_first_day": float(min(
+                (t.day for t in (getattr(self, "contract_triggers", None)
+                                 or {}).values()), default=-1)),
+            "mod_contract_trigger_last_day": float(max(
+                (t.day for t in (getattr(self, "contract_triggers", None)
+                                 or {}).values()), default=-1)),
         }
 
     def validate(self) -> Tuple[bool, List[str], List[str]]:
@@ -531,8 +637,75 @@ class ModuleBook:
                 gaps.append(
                     f"trigger {trig.trigger_id} holder "
                     f"{trig.company_id} does not match its module")
+        contract_triggers = getattr(self, "contract_triggers", None) or {}
+        for trig in contract_triggers.values():
+            if trig.trigger_system != "contract":
+                gaps.append(
+                    f"contract trigger {trig.trigger_id} system "
+                    f"{trig.trigger_system} is not contract")
+            if trig.kind not in kinds:
+                gaps.append(
+                    f"contract trigger {trig.trigger_id} kind {trig.kind} "
+                    f"is not a transform output")
+            if trig.kind == "food":
+                gaps.append(
+                    f"contract trigger {trig.trigger_id} kind is food")
+            if trig.investment_paid < MODULE_INVESTMENT:
+                gaps.append(
+                    f"contract trigger {trig.trigger_id} investment "
+                    f"{trig.investment_paid} below floor {MODULE_INVESTMENT}")
+            if abs(trig.cash_before - trig.cash_after
+                   - trig.investment_paid) > 1e-6:
+                gaps.append(
+                    f"contract trigger {trig.trigger_id} cash identity "
+                    f"breach: {trig.cash_before} - {trig.cash_after} "
+                    f"!= {trig.investment_paid}")
+            if trig.perceived_share < NICHE_MIN_UNFILLED_SHARE:
+                gaps.append(
+                    f"contract trigger {trig.trigger_id} fired with no "
+                    f"demand signal (perceived share "
+                    f"{trig.perceived_share})")
+            if trig.perceived_streak < MODULE_NEED_DAYS:
+                gaps.append(
+                    f"contract trigger {trig.trigger_id} fired with "
+                    f"streak {trig.perceived_streak} below "
+                    f"{MODULE_NEED_DAYS}")
+            if not trig.contract_id:
+                gaps.append(
+                    f"contract trigger {trig.trigger_id} names no "
+                    f"contract")
+            if trig.contract_role not in ("buyer", "seller"):
+                gaps.append(
+                    f"contract trigger {trig.trigger_id} role "
+                    f"{trig.contract_role} is not buyer or seller")
+            if not (trig.contract_start_day <= trig.day
+                    <= trig.contract_end_day):
+                gaps.append(
+                    f"contract trigger {trig.trigger_id} fires outside "
+                    f"its contract term {trig.contract_start_day}-"
+                    f"{trig.contract_end_day} (day {trig.day})")
+            if getattr(trig, "contract_status_at_attach", "live") != "live":
+                gaps.append(
+                    f"contract trigger {trig.trigger_id} names a "
+                    f"non-live contract {trig.contract_id} "
+                    f"(status at attach "
+                    f"{getattr(trig, 'contract_status_at_attach', 'live')})")
+            if trig.formation_price <= 0.0:
+                gaps.append(
+                    f"contract trigger {trig.trigger_id} formation "
+                    f"price {trig.formation_price} is not positive")
+            if trig.formation_volume <= 0.0:
+                gaps.append(
+                    f"contract trigger {trig.trigger_id} formation "
+                    f"volume {trig.formation_volume} is not positive")
+            mod = self.modules.get(trig.module_id)
+            if mod is None or mod.company_id != trig.company_id:
+                gaps.append(
+                    f"contract trigger {trig.trigger_id} holder "
+                    f"{trig.company_id} does not match its module")
         trig_investment = sum(
-            t.investment_paid for t in triggers.values())
+            t.investment_paid for t in triggers.values()) + sum(
+            t.investment_paid for t in contract_triggers.values())
         if abs(trig_investment - self.investment_total) > 1e-6:
             gaps.append(
                 f"trigger investment sum {trig_investment} != "
@@ -544,6 +717,7 @@ class ModuleBook:
             f"{self.drops_blocked_total} drops blocked")
         checks.append(
             f"market triggers: {len(triggers)} recorded, "
+            f"contract triggers: {len(contract_triggers)} recorded, "
             f"investment {trig_investment:.2f}")
         return (not gaps, checks, gaps)
 
@@ -623,7 +797,16 @@ class ModuleBook:
                 eligible.sort(key=lambda t: (-t[0], t[1]))
                 _score, kind = eligible[0]
                 rec = self.pressures[(comp.entity_id, kind)]
-                self._attach(day, comp, kind, pref, rec, market)
+                # Contracts lane: a live contract for the kind
+                # names the triggering system. The demand gate
+                # above still applies, so a contract trigger
+                # never fires without a demand signal; the
+                # contract only decides which record the attach
+                # writes. No contract means a market trigger.
+                contract = _live_contract_for(
+                    market, comp.entity_id, comp.town, kind, day)
+                self._attach(day, comp, kind, pref, rec, market,
+                             contract)
             # (2) Produce, sell, and drop, for this firm's modules.
             for mod in sorted(
                     (m for m in self.modules.values()
@@ -652,7 +835,20 @@ class ModuleBook:
                     "module staff wage")
 
     def _attach(self, day: int, comp, kind: str, pref: OwnerPreference,
-                rec: PressureRecord, market=None) -> None:
+                rec: PressureRecord, market=None, contract=None) -> None:
+        """Attach one module; record exactly one trigger for it.
+
+        `contract` is the holder's live Contract for the kind
+        (from the step's _live_contract_for lookup) or None.
+        A contract attach writes one ContractTriggerRecord and
+        no MarketTriggerRecord; a market attach writes one
+        MarketTriggerRecord and no ContractTriggerRecord. One
+        attach, one record, so the market trigger count never
+        inflates. This route adds no gate of its own: the step
+        applies the demand gate before calling _attach, exactly
+        as before (gaps-log:19848 unchanged, no re-validation
+        here, no bypass of the step gate).
+        """
         investment = module_investment(kind, pref.horizon_days)
         cash_before = float(comp.cash)
         comp.cash -= investment
@@ -677,6 +873,48 @@ class ModuleBook:
         self.events.append(
             f"day {day}: {comp.name} attached module {module_id} "
             f"({kind}) for ${investment:,.2f}")
+        if contract is not None:
+            # Contract trigger record (distribution contracts
+            # lane): read-only attribution naming the triggering
+            # system and the live contract observed at attach.
+            # It moves no cash and allocates nothing; holder is
+            # the attaching Company. No MarketTriggerRecord is
+            # written for this attach.
+            role = ("buyer" if getattr(contract, "buyer_id", None)
+                    == comp.entity_id else "seller")
+            ctriggers = getattr(self, "contract_triggers", None)
+            if ctriggers is None:
+                ctriggers = self.contract_triggers = {}
+            self._contract_trigger_counter = getattr(
+                self, "_contract_trigger_counter", 0) + 1
+            trigger_id = f"ctr_{self._contract_trigger_counter:04d}"
+            ctriggers[trigger_id] = ContractTriggerRecord(
+                trigger_id=trigger_id, module_id=module_id,
+                company_id=comp.entity_id, town=comp.town, kind=kind,
+                sector=getattr(comp, "sector", ""),
+                day=day, trigger_system="contract",
+                contract_id=str(getattr(contract, "contract_id", "")),
+                contract_role=role,
+                contract_start_day=int(
+                    getattr(contract, "start_day", -1)),
+                contract_end_day=int(getattr(contract, "end_day", -1)),
+                contract_status_at_attach=str(
+                    getattr(contract, "status", "live")),
+                formation_price=float(
+                    getattr(contract, "formation_price", 0.0) or 0.0),
+                formation_volume=float(
+                    getattr(contract, "formation_volume", 0.0) or 0.0),
+                unfilled_share=float(rec.unfilled_share),
+                perceived_share=float(rec.perceived_share),
+                unfilled_qty=float(rec.unfilled_qty),
+                need_days_real=int(rec.need_days_real),
+                perceived_streak=float(rec.need_streak),
+                investment_paid=investment,
+                cash_before=cash_before, cash_after=cash_after)
+            self.trigger_investment_total = (
+                getattr(self, "trigger_investment_total", 0.0)
+                + investment)
+            return
         # Market trigger record (distribution market lane):
         # read-only attribution naming the triggering system and
         # the market totals observed at attach. It moves no cash

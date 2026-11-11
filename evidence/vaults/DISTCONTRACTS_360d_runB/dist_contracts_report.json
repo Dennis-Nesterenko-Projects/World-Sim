@@ -1,0 +1,350 @@
+{
+ "label": "B",
+ "run_world": "HouseholdCashWorld over F5World over FertilityWorld over SpineWorld (FoodChainWorld + BorderCoreWorld on ONE TransportLegWorld over MarketWorld)",
+ "seed": 20261024,
+ "days": 360,
+ "figures": {
+  "days": 360,
+  "ops": 347,
+  "capital": 969513.1,
+  "demographics": 26596.797048209828,
+  "produced": 131375.1914591619,
+  "household": 157638.9549002185,
+  "institutional": 3018.811354031585,
+  "dist_buys": 88879.47726585723,
+  "dist_sales": 88879.47726585755,
+  "hungry": 20098.45807969643,
+  "unmet": 805350.7356411042,
+  "closures": 5.0,
+  "farms": 22.0,
+  "validation_passed": true
+ },
+ "baseline": {
+  "ops": 347,
+  "capital": 969513.1,
+  "demographics": 26596.797048209828,
+  "produced": 131375.1914591619,
+  "household": 157638.9549002185,
+  "institutional": 3018.811354031585,
+  "dist_buys": 88879.47726585723,
+  "dist_sales": 88879.47726585755,
+  "hungry": 20098.45807969643,
+  "unmet": 805350.7356411042,
+  "closures": 5,
+  "farms": 22,
+  "validation_passed": true
+ },
+ "reproduction_exact_of_12": 12,
+ "validation_match": true,
+ "reproduction_diffs": {},
+ "contract_trigger": {
+  "triggers_total": 6,
+  "market_triggers_total": 283,
+  "attaches_total": 289,
+  "triggers_equal_attaches": true,
+  "market_triggers_not_inflated": true,
+  "first_trigger_day": 121,
+  "last_trigger_day": 232,
+  "kinds": {
+   "lumber": 1,
+   "metal": 5
+  },
+  "towns": {
+   "Corshire": 1,
+   "Fenley": 5
+  },
+  "roles": {
+   "buyer": 1,
+   "seller": 5
+  },
+  "systems_named": [
+   "contract"
+  ],
+  "contract_ids": [
+   "contract_0002",
+   "contract_0004",
+   "contract_0071",
+   "contract_0072",
+   "contract_0080",
+   "contract_0085"
+  ],
+  "contract_statuses_at_attach": {
+   "live": 6
+  },
+  "non_live_contract_triggers": 0,
+  "investment_sum": 3000.0,
+  "market_investment_sum": 154289.0,
+  "all_triggers_investment_sum": 157289.0,
+  "cash_identity_max": 0.0,
+  "holder_sum_trigger_diff": 0.0,
+  "holder_sum_module_diff": 0.0,
+  "holder_tolerance": 1e-06,
+  "conserved": true
+ },
+ "triggers": [
+  {
+   "trigger_id": "ctr_0001",
+   "module_id": "mod_0095",
+   "company_id": "company_0178",
+   "town": "Fenley",
+   "kind": "metal",
+   "sector": "Metal",
+   "day": 121,
+   "trigger_system": "contract",
+   "contract_id": "contract_0004",
+   "contract_role": "seller",
+   "contract_start_day": 118,
+   "contract_end_day": 178,
+   "contract_status_at_attach": "live",
+   "formation_price": 11.497798365407784,
+   "formation_volume": 65.05975243114656,
+   "unfilled_share": 0.8241530902508404,
+   "perceived_share": 1.0,
+   "unfilled_qty": 225.26074076971997,
+   "need_days_real": 40,
+   "perceived_streak": 52.96541732205591,
+   "investment_paid": 500.0,
+   "cash_before": 550.7894819563478,
+   "cash_after": 50.7894819563478
+  },
+  {
+   "trigger_id": "ctr_0002",
+   "module_id": "mod_0104",
+   "company_id": "company_0177",
+   "town": "Fenley",
+   "kind": "metal",
+   "sector": "Metal",
+   "day": 126,
+   "trigger_system": "contract",
+   "contract_id": "contract_0002",
+   "contract_role": "seller",
+   "contract_start_day": 107,
+   "contract_end_day": 167,
+   "contract_status_at_attach": "live",
+   "formation_price": 11.576657941172048,
+   "formation_volume": 69.59772910871061,
+   "unfilled_share": 0.8241530902508405,
+   "perceived_share": 1.0,
+   "unfilled_qty": 242.3703811067423,
+   "need_days_real": 24,
+   "perceived_streak": 42.409086795669836,
+   "investment_paid": 500.0,
+   "cash_before": 1084.0899511257624,
+   "cash_after": 584.0899511257624
+  },
+  {
+   "trigger_id": "ctr_0003",
+   "module_id": "mod_0185",
+   "company_id": "company_0281",
+   "town": "Corshire",
+   "kind": "lumber",
+   "sector": "Construction",
+   "day": 181,
+   "trigger_system": "contract",
+   "contract_id": "contract_0071",
+   "contract_role": "buyer",
+   "contract_start_day": 181,
+   "contract_end_day": 241,
+   "contract_status_at_attach": "live",
+   "formation_price": 11.64492573239076,
+   "formation_volume": 28.33166027262344,
+   "unfilled_share": 0.848180751173709,
+   "perceived_share": 0.8726491557081614,
+   "unfilled_qty": 98.39399886883471,
+   "need_days_real": 73,
+   "perceived_streak": 75.10591142105412,
+   "investment_paid": 500.0,
+   "cash_before": 501.3344401798012,
+   "cash_after": 1.33444017980122
+  },
+  {
+   "trigger_id": "ctr_0004",
+   "module_id": "mod_0202",
+   "company_id": "company_0470",
+   "town": "Fenley",
+   "kind": "metal",
+   "sector": "Metal",
+   "day": 198,
+   "trigger_system": "contract",
+   "contract_id": "contract_0072",
+   "contract_role": "seller",
+   "contract_start_day": 183,
+   "contract_end_day": 243,
+   "contract_status_at_attach": "live",
+   "formation_price": 11.662386014190478,
+   "formation_volume": 58.826779366500574,
+   "unfilled_share": 0.7419188001034394,
+   "perceived_share": 1.0,
+   "unfilled_qty": 225.5229703493541,
+   "need_days_real": 32,
+   "perceived_streak": 62.39251846018919,
+   "investment_paid": 500.0,
+   "cash_before": 705.5509008028333,
+   "cash_after": 205.55090080283333
+  },
+  {
+   "trigger_id": "ctr_0005",
+   "module_id": "mod_0209",
+   "company_id": "company_0583",
+   "town": "Fenley",
+   "kind": "metal",
+   "sector": "Metal",
+   "day": 210,
+   "trigger_system": "contract",
+   "contract_id": "contract_0085",
+   "contract_role": "seller",
+   "contract_start_day": 207,
+   "contract_end_day": 267,
+   "contract_status_at_attach": "live",
+   "formation_price": 11.473039587838567,
+   "formation_volume": 70.33512964056126,
+   "unfilled_share": 0.7414016033100594,
+   "perceived_share": 1.0,
+   "unfilled_qty": 244.79987278701012,
+   "need_days_real": 19,
+   "perceived_streak": 31.654695836966255,
+   "investment_paid": 500.0,
+   "cash_before": 525.8694970244151,
+   "cash_after": 25.869497024415068
+  },
+  {
+   "trigger_id": "ctr_0006",
+   "module_id": "mod_0236",
+   "company_id": "company_0447",
+   "town": "Fenley",
+   "kind": "metal",
+   "sector": "Metal",
+   "day": 232,
+   "trigger_system": "contract",
+   "contract_id": "contract_0080",
+   "contract_role": "seller",
+   "contract_start_day": 204,
+   "contract_end_day": 264,
+   "contract_status_at_attach": "live",
+   "formation_price": 11.513058973710987,
+   "formation_volume": 65.04757322453945,
+   "unfilled_share": 0.7414016033100594,
+   "perceived_share": 1.0,
+   "unfilled_qty": 248.56765874506218,
+   "need_days_real": 68,
+   "perceived_streak": 132.91623574702308,
+   "investment_paid": 500.0,
+   "cash_before": 510.9398738321396,
+   "cash_after": 10.939873832139597
+  }
+ ],
+ "coverage": {
+  "contract_triggers": 6,
+  "market_triggers": 283,
+  "coverage_gate_trigger_fired": true,
+  "first_trigger_day": 121
+ },
+ "falsifiers": {
+  "1_attach_with_no_demand_signal": {
+   "fired": false,
+   "count": 0,
+   "trigger_ids": []
+  },
+  "2_attach_to_incompatible_kind": {
+   "fired": false,
+   "count": 0,
+   "trigger_ids": []
+  },
+  "3_niche_repick_without_contract": {
+   "fired": false,
+   "applicable": false,
+   "reason": "niche lane owns falsifier 3; this lane adds no niche logic and cannot fire it"
+  },
+  "4_contract_for_non_company_actor": {
+   "fired": false,
+   "count": 0,
+   "trigger_ids": [],
+   "contracts_total": 105,
+   "formation_events": 105
+  },
+  "5_food_attaches_as_module": {
+   "fired": false,
+   "count": 0,
+   "trigger_ids": [],
+   "food_in_module_kinds": false
+  },
+  "6_trigger_on_disabled_layer": {
+   "fired": false,
+   "count": 0,
+   "trigger_ids": [],
+   "market_enabled": true,
+   "market_day_records": 9720
+  }
+ },
+ "settling_checks": {
+  "5_module_attaches_when_contract_forms_company_only": true,
+  "6_no_contract_trigger_for_non_company_actor": true
+ },
+ "totals_observable": {
+  "mod_contract_triggers_total_in_f5_totals": true,
+  "mod_contract_triggers_total_value": 6.0,
+  "mod_contract_trigger_investment_total_value": 3000.0,
+  "mod_market_triggers_total_value": 283.0,
+  "mod_contract_triggers_total_in_household_cash_totals": false
+ },
+ "d20": {
+  "early_mean": 0.014628953277133405,
+  "late_mean": 0.400034993015773,
+  "ratio": 27.34542830491296,
+  "gate": "FAIL",
+  "note": "dist-contracts composite run timing line; canonical D20 is run_d20.py"
+ },
+ "validate_shapes": [
+  {
+   "world": "HouseholdCashWorld",
+   "shape": "3-tuple",
+   "passed": true,
+   "gaps": []
+  },
+  {
+   "world": "F5World",
+   "shape": "3-tuple",
+   "passed": true,
+   "gaps": []
+  },
+  {
+   "world": "FertilityWorld",
+   "shape": "3-tuple",
+   "passed": true,
+   "gaps": []
+  },
+  {
+   "world": "SpineWorld",
+   "shape": "3-tuple",
+   "passed": true,
+   "gaps": []
+  },
+  {
+   "world": "FoodChainWorld",
+   "shape": "3-tuple",
+   "passed": true,
+   "gaps": []
+  },
+  {
+   "world": "BorderCoreWorld",
+   "shape": "3-tuple",
+   "passed": true,
+   "gaps": []
+  },
+  {
+   "world": "MarketWorld",
+   "shape": "3-tuple",
+   "passed": true,
+   "gaps": []
+  },
+  {
+   "world": "TransportLegWorld",
+   "shape": "3-tuple",
+   "passed": true,
+   "gaps": []
+  }
+ ],
+ "validation_gaps": [],
+ "integration_present": true,
+ "gaps_closed": []
+}
