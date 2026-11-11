@@ -320,7 +320,7 @@ class IntegrationWorld:
     # -- chain walking ------------------------------------------------
     # The wrap chain is not a single .base spine: HousingWorld
     # lives under InsuranceWorld.housing and TradesWorld under
-    # CourtsWorld.trades, so the walk follows every documented
+    # JusticeWorld.trades, so the walk follows every documented
     # sub-world attribute, breadth-first, with a seen set.
     _WALK_ATTRS = ("base", "housing", "trades", "demo", "gov", "svc",
                    "uw", "cw", "inst", "exp", "trans", "vehicles",
@@ -538,7 +538,7 @@ class IntegrationWorld:
                 elif fac.town in claims:
                     claims[fac.town]["infrastructure"] += staff
         # Religion leaders.
-        rel = self._find_obj("ReligionWorld")
+        rel = self._find_obj("ReligionCultureWorld")
         if rel is not None:
             for org in (getattr(rel, "orgs", {}) or {}).values():
                 if org.town in claims and getattr(org, "status", "") == "operating":

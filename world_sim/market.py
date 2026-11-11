@@ -7,7 +7,7 @@ at all before this build.
 
 WHAT THIS LAYER IS
 ------------------
-A wrapper on BailPrisonWorld in the AcquisitionsWorld/FertilityWorld
+A wrapper on BailWorld in the AcquisitionsWorld/FertilityWorld
 pattern: base.step() runs first, then the market step reads the day's
 flows and never rewrites a backbone figure. The one deliberate
 exception, mirroring the step-7 bureaucracy precedent, is distributor
@@ -185,7 +185,7 @@ from collections import deque
 from dataclasses import dataclass, field
 from typing import Dict, List, Optional, Tuple
 
-from world_sim.bail_prison import BailPrisonWorld
+from world_sim.bail_prison import BailWorld
 from world_sim.country_registry import FIRST_ENTRY
 from world_sim.emergent_generation import TRANSFORMS
 
@@ -397,12 +397,12 @@ class MarketDayRecord:
 
 # ---------------------------------------------------------------- world
 class MarketWorld:
-    """BailPrisonWorld + town markets, contracts, distributors."""
+    """BailWorld + town markets, contracts, distributors."""
 
     def __init__(self, seed: int = 20261024, market_enabled: bool = True, countries=None):
         self.seed = seed
         self.day = 0
-        self.base = BailPrisonWorld(seed=seed, countries=countries)
+        self.base = BailWorld(seed=seed, countries=countries)
         self.cw = self.base.cw
         self.events: List[str] = []
         self.market_enabled = market_enabled

@@ -24,7 +24,7 @@ from world_sim.expansion import (
     VACANT_TO_RENTAL_RATE,
     ExpansionWorld,
 )
-from world_sim.migration_settlement import MigrationSettlementWorld
+from world_sim.migration_settlement import SettlementBackboneWorld
 from world_sim.services import TOWNS
 
 
@@ -153,7 +153,7 @@ def test_merger_moves_population_and_treasury():
 # -- rank 2: settlement backbone in-run ----------------------------------
 
 def test_settlement_backbone_75_days():
-    w = MigrationSettlementWorld(seed=20261024)
+    w = SettlementBackboneWorld(seed=20261024)
     w.run(75)
     s = w.settlement_backbone_summary()
     assert s["settlements_operating"] == 1
@@ -218,7 +218,7 @@ def test_settlement_court_register_by_105_days():
     # wage-backbone delay is a delay, not a break -- by day 105
     # at least one settlement case has reached the court stage
     # and the register reconciliation identity holds.
-    w = MigrationSettlementWorld(seed=20261024)
+    w = SettlementBackboneWorld(seed=20261024)
     w.run(105)
     s = w.settlement_backbone_summary()
     # A second settlement (and its court) may have formed by day
@@ -233,7 +233,7 @@ def test_settlement_court_register_by_105_days():
 
 
 def test_settlement_court_hook_registered():
-    w = MigrationSettlementWorld(seed=20261024)
+    w = SettlementBackboneWorld(seed=20261024)
     w.run(75)
     sec = w._find_obj("SecurityForcesWorld")
     assert sec is not None
@@ -246,7 +246,7 @@ def test_settlement_court_hook_registered():
 # -- rank 2: forced formation (tests only) -------------------------------
 
 def test_service_forms_for_large_settlement():
-    w = MigrationSettlementWorld(seed=20261024)
+    w = SettlementBackboneWorld(seed=20261024)
     exp = w._find_obj("ExpansionWorld")
     s = _fake_settlement(population=5000.0)
     exp.settlements.append(s)
@@ -263,7 +263,7 @@ def test_service_forms_for_large_settlement():
 
 
 def test_media_forms_for_large_settlement():
-    w = MigrationSettlementWorld(seed=20261024)
+    w = SettlementBackboneWorld(seed=20261024)
     exp = w._find_obj("ExpansionWorld")
     s = _fake_settlement(population=5000.0)
     exp.settlements.append(s)
@@ -276,7 +276,7 @@ def test_media_forms_for_large_settlement():
 
 
 def test_court_forms_for_settlement_above_pop_min():
-    w = MigrationSettlementWorld(seed=20261024)
+    w = SettlementBackboneWorld(seed=20261024)
     exp = w._find_obj("ExpansionWorld")
     s = _fake_settlement(population=600.0)
     exp.settlements.append(s)
@@ -289,7 +289,7 @@ def test_court_forms_for_settlement_above_pop_min():
 
 
 def test_corruption_waiver_hook_records_waived_tax():
-    w = MigrationSettlementWorld(seed=20261024)
+    w = SettlementBackboneWorld(seed=20261024)
     w.run(75)
     # Deterministic run: waivers were realised in-run.
     assert w.waived_total > 0.0

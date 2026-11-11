@@ -1,5 +1,5 @@
 import unittest
-from world_sim.simulation import WorldSimWorld
+from world_sim.simulation import LegacyDemoOrchestrator
 from world_sim.core.envelope import EntityEnvelope, Component
 from world_sim.core.types import scalar_val
 from world_sim.core.relationships import Relationship, Directionality
@@ -10,7 +10,7 @@ from world_sim.agents.contracts import RequestContract, ResponseContract
 
 class TestEndToEndCascade(unittest.TestCase):
     def test_canonical_drought_cascade(self):
-        world = WorldSimWorld()
+        world = LegacyDemoOrchestrator()
 
         # 1. Initialize entities
         # Reservoir

@@ -1,8 +1,8 @@
 """Long-run harness for World-Sim's 10-year run -- HARNESS ONLY.
 
 This script changes NO simulation rule.  It steps the current
-top world (BailPrisonWorld, which wraps
-MigrationSettlementWorld, which wraps DemographicsPackageWorld,
+top world (BailWorld, which wraps
+SettlementBackboneWorld, which wraps DemographicsPackageWorld,
 which wraps MachineryWorld, which wraps PopulationTraitsWorld,
 which wraps TownsCapitalWorld, which wraps MissingGapsWorld,
 which wraps IntegrationWorld) in memory and exports PERIODS ONLY:
@@ -136,7 +136,7 @@ from world_sim.checkpoint import (
     resolve_resume_path,
     save_checkpoint,
 )
-from world_sim.bail_prison import BailPrisonWorld
+from world_sim.bail_prison import BailWorld
 
 SEED = 20261024
 MONTH_DAYS = 30
@@ -183,7 +183,7 @@ MONTHLY_KEYS = [
     "landlord_sales", "hospital_turned_away",
     "trait_fear_mean", "trait_radicalisation_mean",
     # Ranks 1-2 / 6-8 / bail (package chain, added with the
-    # BailPrisonWorld harness update; settlements and
+    # BailWorld harness update; settlements and
     # settlements_population above already cover the
     # settlement count/population minimum):
     "settlement_courts_operating", "settlement_utilities_operating",
@@ -300,8 +300,8 @@ class Refs:
     every wrapped layer, PLUS the top world and its
     immediate base registered by type first (the walk
     starts at the base, so it never yields those two).
-    That is what makes BailPrisonWorld and
-    MigrationSettlementWorld findable, and what makes
+    That is what makes BailWorld and
+    SettlementBackboneWorld findable, and what makes
     the harness independent of how many wrappers sit
     between the top world and any inner layer: no
     .base.base.base indexing anywhere in this file.
@@ -360,7 +360,7 @@ def _new_package_sample(world, refs, top_totals, eco_totals=None):
     exchange, debt, bail, prison)."""
     out = {}
     # Ranks 1-2 settlement backbone + fuel: merged into
-    # the top world's totals() by MigrationSettlementWorld.
+    # the top world's totals() by SettlementBackboneWorld.
     out["settlement_courts_operating"] = _f(top_totals.get("migset_courts_operating", 0.0))
     out["settlement_utilities_operating"] = _f(top_totals.get("migset_utilities_operating", 0.0))
     out["settlement_telecom_operating"] = _f(top_totals.get("migset_telecom_operating", 0.0))
@@ -408,7 +408,7 @@ def _new_package_sample(world, refs, top_totals, eco_totals=None):
     # that dict in; year_snapshot() passes None and keeps
     # the independent _layer_totals() call, so the control
     # path is untouched. NOTE — audited 2026-10-26: do NOT
-    # extend this reuse to other layers. BailPrisonWorld.
+    # extend this reuse to other layers. BailWorld.
     # totals() does not carry Integration, MissingGaps,
     # Education, Environment, Innovation, or Economy keys
     # (only register_prison among the audited keys), so
@@ -419,7 +419,7 @@ def _new_package_sample(world, refs, top_totals, eco_totals=None):
         world, refs, "EconomyWorld")
     out["debt_principal_total"] = _f(eco_t.get("debt_principal_total", 0.0))
     out["debt_net_position_total"] = _f(eco_t.get("debt_net_position_total", 0.0))
-    # Bail + prison: top world's totals() (BailPrisonWorld
+    # Bail + prison: top world's totals() (BailWorld
     # merges MigrationSettlement totals and overwrites
     # register/security with MissingGaps counts).
     out["bail_set"] = _f(top_totals.get("bail_set", 0.0))
@@ -655,7 +655,7 @@ def light_sample(world, refs):
                                    "security_oversight")})
     cb = refs.get("CentralBankWorld")
     s["bank_resolutions"] = float(len(getattr(cb, "resolutions", []) or [])) if cb is not None else 0.0
-    rel = refs.get("ReligionWorld")
+    rel = refs.get("ReligionCultureWorld")
     if rel is not None:
         try:
             rt = rel.totals()
@@ -700,7 +700,7 @@ def light_sample(world, refs):
 
 def year_snapshot(world, refs):
     """Full snapshot at a year boundary ONLY (adapted from
-    run_ten_year.snapshot for the BailPrisonWorld chain:
+    run_ten_year.snapshot for the BailWorld chain:
     top-world totals, then MissingGaps, then Integration,
     each found by type, never by a fixed .base offset).
     This is the independent control path used in tests:
@@ -724,7 +724,7 @@ def year_snapshot(world, refs):
     hou = refs.get("HousingWorld")
     sec = refs.get("SecurityForcesWorld")
     cb = refs.get("CentralBankWorld")
-    rel = refs.get("ReligionWorld")
+    rel = refs.get("ReligionCultureWorld")
     ind = refs.get("IndividualisationWorld")
     hea = refs.get("HealthWorld")
     pop = births = deaths = retire = elderly = labour = 0.0
@@ -1230,7 +1230,7 @@ def run_long_run(days, output_dir, progress_path=None, seed=SEED,
                  checkpoint_dir=None, checkpoint_every=DEFAULT_CHECKPOINT_EVERY,
                  resume_from=None):
     """Run to day `days` (ABSOLUTE target day, not additional
-    days) of BailPrisonWorld with period export only.
+    days) of BailWorld with period export only.
     Returns a result dict containing the world (for
     independent validation by the caller), monthly rows,
     year snapshots, identity rows, threshold log, timings,
@@ -1364,14 +1364,14 @@ def run_long_run(days, output_dir, progress_path=None, seed=SEED,
             with open(path, "w", newline="") as fh:
                 csv.DictWriter(fh, fieldnames=fields).writeheader()
 
-        # BailPrisonWorld takes seed only: its MigrationSettlementWorld
+        # BailWorld takes seed only: its SettlementBackboneWorld
         # base defaults to expansion_mode="population_growth" and
         # capital_town=CAPITAL_TOWN, which is exactly the harness's
         # fixed config (and exactly what checkpoint metadata
         # verifies on resume).  Passing those kwargs here would
         # raise TypeError; the config is not changed, only the
         # constructor surface is narrower.
-        world = BailPrisonWorld(seed=seed)
+        world = BailWorld(seed=seed)
         refs = Refs(world)
         integ = refs.get("IntegrationWorld")
         initial_trade_stock = 0.0

@@ -343,7 +343,7 @@ class RemovedRole:
     reason: str
 
 
-class CourtsWorld:
+class JusticeWorld:
     """TradesWorld plus emergent courts, disputes, and crime."""
 
     def __init__(self, seed: int = 20261024, countries=None):
@@ -1528,7 +1528,7 @@ class CourtsWorld:
         self._check_reversed_sites()
         self._archive_disputes()
 
-    def run(self, days: int) -> "CourtsWorld":
+    def run(self, days: int) -> "JusticeWorld":
         for _ in range(days):
             self.step()
         return self

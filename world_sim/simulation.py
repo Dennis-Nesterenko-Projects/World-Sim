@@ -23,7 +23,7 @@ from world_sim.persistence.injections import load_injections
 from world_sim.engine.operations import RunMetrics
 
 
-class WorldSimWorld:
+class LegacyDemoOrchestrator:
     """
     Unified simulation orchestrator bridging state, queues, graphs,
     agents, validation, and the 13-step propagation loop.
@@ -353,7 +353,7 @@ class WorldSimWorld:
         if self.vault_exporter:
             self.sync_to_obsidian()
 
-    def create_branch(self, branch_id: str, checkpoint_id: str) -> "WorldSimWorld":
+    def create_branch(self, branch_id: str, checkpoint_id: str) -> "LegacyDemoOrchestrator":
         """Fork a new vault-backed world from a committed checkpoint."""
         if not self.vault_path or not self.checkpoint_store:
             raise ValueError("Branching requires a vault-backed world.")
@@ -361,7 +361,7 @@ class WorldSimWorld:
         if not source.exists():
             raise KeyError(f"Checkpoint '{checkpoint_id}' does not exist.")
         branch_vault = Path(self.vault_path) / "Branches" / branch_id
-        branch = WorldSimWorld(vault_path=str(branch_vault), world_seed=self.world_seed)
+        branch = LegacyDemoOrchestrator(vault_path=str(branch_vault), world_seed=self.world_seed)
         shutil.copy2(source, branch.checkpoint_store.path_for(checkpoint_id))
         branch.restore_checkpoint(checkpoint_id)
         self.vault_exporter.export_branch(branch_id, checkpoint_id)

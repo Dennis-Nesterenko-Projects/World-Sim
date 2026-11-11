@@ -4,7 +4,7 @@ utilities -- plus generalised waste hauling.
 NEW script and NEW vault only.  It does NOT overwrite any
 existing vault or run_*.py.
 
-Backbone: ExchangeWorld (CompaniesWorld over CourtsWorld:
+Backbone: ExchangeWorld (CompaniesWorld over JusticeWorld:
 unified world + governments + emergent banks/unions + emergent
 service businesses + courts/trades/classes/cultures + companies
 + bracket taxes + utilities + generalised waste hauling +

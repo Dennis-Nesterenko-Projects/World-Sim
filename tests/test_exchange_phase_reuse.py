@@ -107,9 +107,9 @@ def test_harness_new_package_sample_eco_reuse():
     # light_sample already computed must equal the independent
     # _layer_totals() call it used to make.
     from runners import run_long_run as h
-    from world_sim.bail_prison import BailPrisonWorld
+    from world_sim.bail_prison import BailWorld
 
-    w = BailPrisonWorld(seed=20261024)
+    w = BailWorld(seed=20261024)
     for _ in range(30):
         w.step()
     refs = h.Refs(w)

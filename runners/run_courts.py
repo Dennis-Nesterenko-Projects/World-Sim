@@ -6,7 +6,7 @@ Security_Vault/, LLM_Vault/, Generator_Vault/,
 Construction_Vault/, Unified_Vault/, Governments_Vault/,
 Institutions_Vault/, Services_Vault/, or any existing run_*.py.
 
-Backbone: CourtsWorld (TradesWorld over ServicesWorld: unified
+Backbone: JusticeWorld (TradesWorld over ServicesWorld: unified
 world + governments + emergent banks/unions + emergent service
 businesses + trade schools + class tiers + cultures).
 
@@ -45,7 +45,7 @@ from world_sim.neutral_gen import (
 from collections import Counter
 from pathlib import Path
 
-from world_sim.courts import CourtsWorld
+from world_sim.courts import JusticeWorld
 from world_sim.services import TOWNS
 from world_sim.unified_world import (
     CHARACTERS, GEOGRAPHY, NAMED_PLACES, PRIMARY_FACTIONS, UnifiedEvent,
@@ -67,7 +67,7 @@ def fmt(x):
 
 
 def run() -> None:
-    world = CourtsWorld(seed=SEED)
+    world = JusticeWorld(seed=SEED)
     gov = world.gov
     uw = world.uw
     (VAULT / "Entities").mkdir(parents=True, exist_ok=True)
@@ -183,7 +183,7 @@ def run() -> None:
               f"{sum(world.trades.trade_stock.values()):10.0f}")
 
     # Quick-start demonstration (separate world, does not feed main run).
-    demo = CourtsWorld(seed=SEED)
+    demo = JusticeWorld(seed=SEED)
     demo.run(10)
     demo_result = demo.quick_start()
     demo_cultures_by_town = {}
@@ -478,7 +478,7 @@ def run() -> None:
         "organic emergence.  It runs the SAME generic trait-drift rule in "
         "compressed form (50 steps, see trades.CultureEngine.quick_start_compressed) "
         "and creates courts/trade schools only where the documented thresholds "
-        "are already close (see courts.CourtsWorld.quick_start and "
+        "are already close (see courts.JusticeWorld.quick_start and "
         "trades.TradesWorld.quick_start).  After quick-start, organic evolution "
         "takes over unchanged: quick-started cultures can grow, split, merge, "
         "or dissolve; quick-started courts/schools can gain/lose legitimacy, "
@@ -490,7 +490,7 @@ def run() -> None:
         f"- Trade schools created by quick-start: {demo_result['trades']['schools_created']}",
         f"- Quick-started entities recorded: {demo_result['quick_started_entities']}",
         "- Every quick-started entity is marked quick_started=True in its "
-        "entity record and in quick_started_entities (see CourtsWorld.quick_start).",
+        "entity record and in quick_started_entities (see JusticeWorld.quick_start).",
         "",
         "## Proof in tests (not in this vault run)",
         "- tests/test_trades.py::test_quick_start_produces_nonempty_world_and_differs_by_seed: "
@@ -515,7 +515,7 @@ def run() -> None:
         "for that trade, capped at 2 schools per town for the highest-resource "
         "trades, as documented in trades.TradesWorld.quick_start.",
         "- Courts: town dispute count >= 3, or population >= 9,000 and operations "
-        ">= 5, as documented in courts.CourtsWorld.quick_start.",
+        ">= 5, as documented in courts.JusticeWorld.quick_start.",
     ]) + "\n")
     (VAULT / "World Index.md").write_text(
         "# Courts, trades, class, and cultures on the unified + governments + institutions + services world\n\n"

@@ -6,7 +6,7 @@ Gate rule for both: pure engineering, no behaviour change. The
 deque must return exactly the window the old full scan returned
 (count and damage total), including window-boundary days, and
 must fall back to a full rebuild whenever its incremental state
-is inconsistent. The 75-day BailPrisonWorld P0 gate (exact diff
+is inconsistent. The 75-day BailWorld P0 gate (exact diff
 against the bail baseline) is checked by the build's gate script,
 not here; these tests pin the deque semantics directly.
 """

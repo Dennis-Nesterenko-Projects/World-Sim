@@ -11,7 +11,7 @@ Run:  python run_market.py [--days N] [--vault DIR]
 Vault: Market_Vault/ (default)
 Days:  75 (default), seed 20261024, mode population_growth, capital
        the iron town.
-Chain: MarketWorld wrapping BailPrisonWorld -- the backbone chain
+Chain: MarketWorld wrapping BailWorld -- the backbone chain
        itself plus the step-7 governments code inside it.
        AcquisitionsWorld is a parallel branch and is NOT stacked.
 
@@ -187,7 +187,7 @@ def _run_summary(world, figures, days):
 
 Standard evidence run: {days} days, seed {SEED}, day-22 the iron town
 coal seam thinning 300 -> 100 (the single labelled scenario event,
-as in the step-7 baseline). Chain: MarketWorld over BailPrisonWorld.
+as in the step-7 baseline). Chain: MarketWorld over BailWorld.
 
 ## Headline figures
 

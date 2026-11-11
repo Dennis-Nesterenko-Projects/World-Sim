@@ -6,7 +6,7 @@ run_*.py, does NOT touch LongRun10Year_Vault/ or any checkpoint file.
 Run:  python run_grievance.py
 Vault: Grievance_Vault/
 Days:  75, seed 20261024, mode population_growth, capital the iron town.
-Chain: BailPrisonWorld -- the backbone chain itself, no wrapper: the
+Chain: BailWorld -- the backbone chain itself, no wrapper: the
 audit lives in the reader/fallback code of the existing layers, not
 in a wrapper layer.
 
@@ -45,7 +45,7 @@ from world_sim.neutral_gen import (
 import json
 from pathlib import Path
 
-from world_sim.bail_prison import BailPrisonWorld
+from world_sim.bail_prison import BailWorld
 from world_sim.governments import trust_state
 
 VAULT = VAULTS_ROOT / "Grievance_Vault"
@@ -118,7 +118,7 @@ def decomposition(world, govw):
 
 def fallback_flags(world):
     out = {}
-    for name in ("HealthWorld", "EmergencyWorld", "ReligionWorld",
+    for name in ("HealthWorld", "EmergencyWorld", "ReligionCultureWorld",
                  "PopulationTraitsWorld", "ExpansionWorld",
                  "SecurityForcesWorld", "CorruptionWorld", "MediaWorld"):
         obj = world._find_obj(name)
@@ -139,11 +139,11 @@ def fallback_flags(world):
 
 
 def main():
-    world = BailPrisonWorld(seed=20261024)
+    world = BailWorld(seed=20261024)
     cw = world.cw
     govw = world._find_obj("GovernmentsWorld")
     integ = world._find_obj("IntegrationWorld")
-    mig = world._find_obj("MigrationSettlementWorld")
+    mig = world._find_obj("SettlementBackboneWorld")
     traits = world._find_obj("PopulationTraitsWorld")
     sec = world._find_obj("SecurityForcesWorld")
     corr = world._find_obj("CorruptionWorld")

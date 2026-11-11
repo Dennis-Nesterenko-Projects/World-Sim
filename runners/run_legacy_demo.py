@@ -5,7 +5,7 @@ from world_sim.paths import EVIDENCE_ROOT, REPO_ROOT, RUNS_ROOT, VAULTS_ROOT
 
 import os
 import shutil
-from world_sim.simulation import WorldSimWorld
+from world_sim.simulation import LegacyDemoOrchestrator
 from world_sim.core.envelope import EntityEnvelope, Component
 from world_sim.core.types import scalar_val
 from world_sim.core.relationships import Relationship, Directionality
@@ -16,7 +16,7 @@ def run():
     vault_path = EVIDENCE_ROOT / "vaults" / "WorldSim_Vault"
     os.makedirs(vault_path, exist_ok=True)
 
-    world = WorldSimWorld(vault_path=vault_path)
+    world = LegacyDemoOrchestrator(vault_path=vault_path)
 
     # 1. Initialize entities
     res_ent = EntityEnvelope(entity_id="reservoir_g", entity_type="facility", name="Reservoir G")

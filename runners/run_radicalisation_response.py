@@ -7,7 +7,7 @@ SupplyChain_Vault/, Demand_Vault/, run_supply_chain.py, or
 run_demands.py. It REUSES run_supply_chain.build_world() for the
 chain itself, and the demands/conflict layer from world_sim/conflict.py
 and world_sim/population_groups.py, so this is not a third
-incompatible chain. It does NOT call WorldSimWorld.sync_to_obsidian().
+incompatible chain. It does NOT call LegacyDemoOrchestrator.sync_to_obsidian().
 
 Arc (all steps are rules, not scripted day-X outcomes):
   days 1-4 baseline; days 5-6 Spring Maker halted; day 7 the
@@ -34,7 +34,7 @@ methods, or details for real-world wrongdoing are included.
 No voting system, no LLM call. Political spillover beyond the
 security response costs recorded here is scores only.
 
-Run:  python run_security.py
+Run:  python run_radicalisation_response.py
 Vault: Security_Vault/ (next to this script)
 Days:  24
 """

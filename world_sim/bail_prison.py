@@ -1,6 +1,6 @@
 """Bail + prison fix (audit package 3 of 3).
 
-BailPrisonWorld wraps MigrationSettlementWorld (ranks 1-2 +
+BailWorld wraps SettlementBackboneWorld (ranks 1-2 +
 ranks 6-8 chain).  It adds TWO things, and nothing else:
 
 1. BAIL, which did not exist anywhere before this package.
@@ -137,7 +137,7 @@ import hashlib
 from dataclasses import dataclass, field
 from typing import Dict, List, Optional
 
-from world_sim.migration_settlement import MigrationSettlementWorld
+from world_sim.migration_settlement import SettlementBackboneWorld
 
 # Bail constants (layer constants, documented above).
 BAIL_BASE = {"petty_crime": 150.0, "white_collar": 750.0}
@@ -193,13 +193,13 @@ class Bondsman:
     cases_posted: int = 0
 
 
-class BailPrisonWorld:
-    """MigrationSettlementWorld + bail (layer) + prison-count report."""
+class BailWorld:
+    """SettlementBackboneWorld + bail (layer) + prison-count report."""
 
     def __init__(self, seed: int = 20261024, countries=None):
         self.seed = seed
         self.day = 0
-        self.base = MigrationSettlementWorld(seed=seed, countries=countries)
+        self.base = SettlementBackboneWorld(seed=seed, countries=countries)
         self.cw = self.base.cw
         self.events: List[str] = []
         self._counter = 0
@@ -517,7 +517,7 @@ class BailPrisonWorld:
         self.day = self.base.day
         self._step_bail()
 
-    def run(self, days: int) -> "BailPrisonWorld":
+    def run(self, days: int) -> "BailWorld":
         for _ in range(days):
             self.step()
         return self

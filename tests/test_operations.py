@@ -4,12 +4,12 @@ import unittest
 
 from world_sim.core.envelope import Component, EntityEnvelope
 from world_sim.core.types import scalar_val
-from world_sim.simulation import WorldSimWorld
+from world_sim.simulation import LegacyDemoOrchestrator
 
 
 class TestOperations(unittest.TestCase):
     def world(self, vault):
-        world = WorldSimWorld(vault_path=vault, world_seed=7)
+        world = LegacyDemoOrchestrator(vault_path=vault, world_seed=7)
         entity = EntityEnvelope(entity_id="reservoir", entity_type="facility", name="Reservoir")
         entity.attach_component(Component(component_type="water", attributes={"level": scalar_val(10.0, min_val=0.0)}))
         world.add_entity(entity)

@@ -104,9 +104,9 @@ def test_headcount_uses_actual_workforce_not_wage_bill_over_two():
 
 
 def test_lag_operative_equals_yesterday_published():
-    from world_sim.bail_prison import BailPrisonWorld
+    from world_sim.bail_prison import BailWorld
 
-    world = BailPrisonWorld(seed=20261024)
+    world = BailWorld(seed=20261024)
     econ = world._find_obj("EconomyWorld")
     for _ in range(4):
         world.step()

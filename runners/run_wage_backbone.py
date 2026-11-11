@@ -9,7 +9,7 @@ verification).
 Run:  python run_wage_backbone.py
 Vault: evidence/vaults/WageBackbone_Vault/
 Days:  75, seed 20261024, mode population_growth, capital the iron town.
-Chain: BailPrisonWorld -- the backbone chain itself, no wrapper:
+Chain: BailWorld -- the backbone chain itself, no wrapper:
 EconomyWorld now owns the wage, publishes it on the shared
 construction world, and every layer reads the operative blended
 wage (one-day lag, uniform across layers).
@@ -44,7 +44,7 @@ from world_sim.neutral_gen import (
 import json
 from pathlib import Path
 
-from world_sim.bail_prison import BailPrisonWorld
+from world_sim.bail_prison import BailWorld
 
 VAULT = VAULTS_ROOT / "WageBackbone_Vault"
 DAYS = 75
@@ -53,10 +53,10 @@ TOWNS = (TOWN_IRON, TOWN_GRAIN, TOWN_TIMBER)
 
 
 def run() -> None:
-    world = BailPrisonWorld(seed=SEED)
+    world = BailWorld(seed=SEED)
     econ = world._find_obj("EconomyWorld")
     cw = econ.cw
-    mig = world._find_obj("MigrationSettlementWorld")
+    mig = world._find_obj("SettlementBackboneWorld")
     comp_layer = world._find_obj("CompaniesWorld")
     VAULT.mkdir(exist_ok=True)
     (VAULT / "Entities").mkdir(exist_ok=True)

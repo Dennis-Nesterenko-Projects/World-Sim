@@ -1,4 +1,4 @@
-"""Organic acquisitions (new wrapper layer on top of BailPrisonWorld).
+"""Organic acquisitions (new wrapper layer on top of BailWorld).
 
 A buyer does not buy because a list told it to.  It buys when a measured
 condition in its own numbers persists, it scans the world as it actually
@@ -152,7 +152,7 @@ import hashlib
 from dataclasses import dataclass, field
 from typing import Dict, List, Optional, Tuple
 
-from world_sim.bail_prison import BailPrisonWorld
+from world_sim.bail_prison import BailWorld
 from world_sim.emergent_generation import RESOURCE_PRICES, TRANSFORMS
 
 # -- framework constants (documented in the header) ---------------------
@@ -353,7 +353,7 @@ class TechnologyLicence:
 
 
 class AcquisitionsWorld:
-    """BailPrisonWorld + organic acquisitions (wrapper layer only).
+    """BailWorld + organic acquisitions (wrapper layer only).
 
     The wrapper never writes a backbone ledger and never changes a
     base-layer decision: it runs after base.step(), reads company /
@@ -366,7 +366,7 @@ class AcquisitionsWorld:
     def __init__(self, seed: int = 20261024):
         self.seed = seed
         self.day = 0
-        self.base = BailPrisonWorld(seed=seed)
+        self.base = BailWorld(seed=seed)
         self.cw = self.base.cw
         self.events: List[str] = []
         self._counter = 0
@@ -391,7 +391,7 @@ class AcquisitionsWorld:
         self.acq_royalties_transferred_total = 0.0
         self.acq_licence_fees_total = 0.0
 
-    # -- chain walk (same device as BailPrisonWorld) -------------------
+    # -- chain walk (same device as BailWorld) -------------------
     def _walk(self):
         seen = set()
         stack = [self.base]

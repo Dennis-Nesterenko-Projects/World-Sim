@@ -87,7 +87,7 @@ from __future__ import annotations
 from dataclasses import dataclass, field
 from typing import Dict, List, Optional
 
-from world_sim.bail_prison import BailPrisonWorld
+from world_sim.bail_prison import BailWorld
 from world_sim.world_state import housing_stocks
 
 COMBINED_FLOOR = 0.70
@@ -185,7 +185,7 @@ class FertilityDay:
 
 
 class FertilityWorld:
-    """BailPrisonWorld + fertility responding to measured conditions.
+    """BailWorld + fertility responding to measured conditions.
 
     `base` is optional: re-validation on a newer chain passes the
     chain in (e.g. FoodChainWorld for the food-chain fertility
@@ -200,7 +200,7 @@ class FertilityWorld:
         # construction, so a not-found result can never become
         # found later in the same instance).
         self._obj_cache: Dict[str, object] = {}
-        self.base = base if base is not None else BailPrisonWorld(seed=seed)
+        self.base = base if base is not None else BailWorld(seed=seed)
         self.cw = self.base.cw
         self.events: List[str] = []
         # GRIEVANCE-TRUTH AUDIT (G9): fallback flags for the

@@ -7,7 +7,7 @@ run_supply_chain.py. It REUSES run_supply_chain.build_world() for
 the chain itself (same nodes, companies, workforce, links) so the
 two runs do not become incompatible implementations; only the
 conflict layer and the vault writing are new here. It does NOT call
-WorldSimWorld.sync_to_obsidian().
+LegacyDemoOrchestrator.sync_to_obsidian().
 
 Arc (all steps are rules, not scripted day-X outcomes):
   days 1-4 baseline; days 5-6 Spring Maker halted; day 7 the

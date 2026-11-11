@@ -21,7 +21,7 @@ Run:  python run_registry.py [--days N] [--vault DIR]
 Vault: Registry_Vault/ (default)
 Days: 75 (default), seed 20261024, mode population_growth, capital
        the iron town.
-Chain: TransportLegWorld wrapping MarketWorld over BailPrisonWorld.
+Chain: TransportLegWorld wrapping MarketWorld over BailWorld.
 
 ONE labelled run-scenario event only: day-22 the iron town coal seam
 thinning 300 -> 100, as in the transport baseline, so this run is
@@ -396,7 +396,7 @@ def run(days: int, vault: Path, resume_from=None, baseline_json=None,
             "# Country-registry run summary (D8 step 10)\n\n"
             f"Standard evidence run: {days} days, seed {SEED}, day-22 "
             "the iron town coal event only. Chain: TransportLegWorld over "
-            "MarketWorld over BailPrisonWorld.\n\n"
+            "MarketWorld over BailWorld.\n\n"
             "## Headline figures\n\n"
             f"- Operations: {figures['ops']}\n"
             f"- Construction capital: ${figures['capital_rounded']:,.2f}\n"

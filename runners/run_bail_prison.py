@@ -42,7 +42,7 @@ from world_sim.neutral_gen import (
 
 from pathlib import Path
 
-from world_sim.bail_prison import BailPrisonWorld
+from world_sim.bail_prison import BailWorld
 
 VAULT = VAULTS_ROOT / "BailPrison_Vault"
 DAYS = 75
@@ -50,7 +50,7 @@ SEED = 20261024
 
 
 def run() -> None:
-    world = BailPrisonWorld(seed=SEED)
+    world = BailWorld(seed=SEED)
     cw = world.cw
     VAULT.mkdir(exist_ok=True)
     (VAULT / "Entities").mkdir(exist_ok=True)
@@ -174,7 +174,7 @@ def run() -> None:
         "- Resolution: verdict (prison/acquitted) = trial appearance; refund unless the 10% post-verdict compliance draw fails (forfeited, verdict unchanged); dismissal/closure = refund; unposted at resolution = expired, no cash movement.\n"
         "- Court date / release: a posted case in stage court counts released days with court_day = first court day; an unposted case in stage court counts remanded days.  Bail does not release anyone from prison (prison follows conviction, after bail resolves).\n\n"
         "## Prison fix proof\n\n"
-        "- Pre-fix 360-day diagnostic (MigrationSettlementWorld, seed 20261024, day-22 coal only): day 75 register 3 = security 3, day 180 17 = 17, day 360 register 15 vs security 18, gap 3.  Case-level: 13 oversight bribe flips total (court 3, arrested 2, investigation 5, prison 3 at day-start; exactly 3 flips with sentence > 0 and release_day rewritten to the flip day), and admissions - releases - live prison cases = 3.  So the gap is exactly the prison flips, to the last case.\n"
+        "- Pre-fix 360-day diagnostic (SettlementBackboneWorld, seed 20261024, day-22 coal only): day 75 register 3 = security 3, day 180 17 = 17, day 360 register 15 vs security 18, gap 3.  Case-level: 13 oversight bribe flips total (court 3, arrested 2, investigation 5, prison 3 at day-start; exactly 3 flips with sentence > 0 and release_day rewritten to the flip day), and admissions - releases - live prison cases = 3.  So the gap is exactly the prison flips, to the last case.\n"
         "- Fix: in _advance_oversight, when the flipped target's stage was prison before the flip, increment that town's prison releases by 1 (same town-lookup as the release path in _advance_cases).  Arrested/court flips add no release (never admitted).\n"
         "- Post-fix 360-day diagnostic, same setup: day 75 3 = 3, day 180 17 = 17, day 360 15 = 15, releases 483 -> 486 (+3), validate True, gaps [].  No residual.\n\n"
         "## What was NOT built, stated plainly\n\n"

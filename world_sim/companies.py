@@ -250,7 +250,7 @@ import random
 from dataclasses import dataclass, field
 from typing import Dict, List, Optional, Tuple
 
-from world_sim.courts import CourtsWorld
+from world_sim.courts import JusticeWorld
 from world_sim.modules import ModuleBook
 from world_sim.services import SERVICE_NEEDS, TOWN_POPULATION, TOWNS
 from world_sim.wage_service import published_blended_wage as _wage_for
@@ -514,7 +514,7 @@ class WasteHauler:
 class CompanyRegistry:
     """The unified company registry, also the courts payment hook.
 
-    CourtsWorld.company_registry points here.  company_for_party()
+    JusticeWorld.company_registry points here.  company_for_party()
     is what courts._account uses; court_payments_today /
     court_unpaid_today / court_to_untracked_today are filled by
     courts._pay and read (then cleared) by CompaniesWorld each day.
@@ -566,12 +566,12 @@ class CompanyRegistry:
 # ---------------------------------------------------------------- world
 
 class CompaniesWorld:
-    """CourtsWorld plus companies, bracket taxes, utilities, junk."""
+    """JusticeWorld plus companies, bracket taxes, utilities, junk."""
 
     def __init__(self, seed: int = 20261024, countries=None):
         self.seed = seed
         self.day = 0
-        self.base = CourtsWorld(seed=seed, countries=countries)
+        self.base = JusticeWorld(seed=seed, countries=countries)
         self.base.company_registry = CompanyRegistry()  # type: ignore[attr-defined]
         self.registry = self.base.company_registry
         self.rng = random.Random(seed + 23)

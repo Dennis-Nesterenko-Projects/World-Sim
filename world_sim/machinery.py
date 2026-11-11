@@ -241,22 +241,23 @@ WHAT THIS LAYER DOES NOT DO (stated, not hidden)
   settlements, but with no eligible enterprise there,
   no manufacturer forms and no machine is ordered.
 * It does NOT give newly built VEHICLES a delivery
-  leg.  That is a NAMED FOLLOW-ON, with the exact
-  blocker in the report: VehiclesWorld wraps
-  SecurityForcesWorld and is NOT in the
-  PopulationTraitsWorld wrap chain, so its vehicles
-  never appear in this run at all; and inside
-  vehicles.py, orders are same-town-only (a manufacturer
-  is only chosen when manufacturer.town == buyer town),
-  so there is no cross-town vehicle order for a leg to
-  attach to.  Fixing it means either moving
-  VehiclesWorld into the traits chain (a structural
-  refactor of every later wrapper) or changing
-  vehicles.py ordering + manufacturing semantics (a
-  rule change to a different milestone's system, with
-  its own test updates).  Neither is done silently
-  inside this milestone, and world_sim/vehicles.py is
-  untouched here.
+  leg.  That is a NAMED FOLLOW-ON.  Corrected MF1
+  headline: VehiclesWorld steps on BOTH the BailWorld
+  wrap chain AND the earth chain.  The earth chain
+  builds EconomyWorld, run_d20.py:308 steps it,
+  EconomyWorld.step at economy.py:849 calls
+  self.base.step() at :851, cascading through
+  vehicles.py:487 and security_forces.py:1249, and
+  WarLayer steps daily but no-ops without radicals or
+  parents.  The remaining blocker is inside vehicles.py:
+  orders are same-town-only (a manufacturer is only
+  chosen when manufacturer.town == buyer town), so there
+  is no cross-town vehicle order for a leg to attach to.
+  Fixing it means changing vehicles.py ordering +
+  manufacturing semantics (a rule change to a different
+  milestone's system, with its own test updates).
+  Neither is done silently inside this milestone, and
+  world_sim/vehicles.py is untouched here.
 
 ACCOUNTING BOUNDARY (read before claiming integration)
 -------------------------------------------------------

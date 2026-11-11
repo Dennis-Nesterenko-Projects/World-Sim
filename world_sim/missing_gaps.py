@@ -530,7 +530,7 @@ class MissingGapsWorld:
 
     def _step_register(self) -> None:
         sec = self._find_obj("SecurityForcesWorld")
-        courts = self._find_obj("CourtsWorld")
+        courts = self._find_obj("JusticeWorld")
         if sec is None or courts is None:
             return
         self._register_counts_sync()
@@ -850,7 +850,7 @@ class MissingGapsWorld:
         t["food_hungry_cum"] = float(sum(f.hungry_cum for f in self.food.values()))
         t["food_labour_lost"] = float(sum(f.labour_lost_cum for f in self.food.values()))
         sec = self._find_obj("SecurityForcesWorld")
-        courts = self._find_obj("CourtsWorld")
+        courts = self._find_obj("JusticeWorld")
         # Generated totals (live + archived) so the register
         # identity holds after archival; see _step_register.
         t["security_cases"] = float(getattr(sec, "cases_total", len(sec.cases)) if sec is not None else 0.0)

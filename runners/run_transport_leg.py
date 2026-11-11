@@ -11,7 +11,7 @@ Run:  python run_transport_leg.py [--days N] [--vault DIR]
 Vault: TransportLeg_Vault/ (default)
 Days: 75 (default), seed 20261024, mode population_growth, capital
        the iron town.
-Chain: TransportLegWorld wrapping MarketWorld over BailPrisonWorld.
+Chain: TransportLegWorld wrapping MarketWorld over BailWorld.
        AcquisitionsWorld is a parallel branch and is NOT stacked.
 
 ONE labelled run-scenario event only: day-22 the iron town coal seam
@@ -214,7 +214,7 @@ def _run_summary(world, figures, days):
 Standard evidence run: {days} days, seed {SEED}, day-22 the iron town
 coal seam thinning 300 -> 100 (the single labelled scenario event,
 as in the step-8 baseline). Chain: TransportLegWorld over
-MarketWorld over BailPrisonWorld.
+MarketWorld over BailWorld.
 
 ## Headline figures
 

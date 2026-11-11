@@ -10,14 +10,14 @@ where applicable) must be identical before vs after archival.
 from world_sim.neutral_gen import (
     TOWN_IRON,
 )
-from world_sim.courts import CourtsWorld, Dispute
+from world_sim.courts import JusticeWorld, Dispute
 from world_sim.emergency import EmergencyWorld, Incident
 from world_sim.security_forces import SecurityForcesWorld, SecurityCase
 from world_sim.towns_capital import TownsCapitalWorld
 
 
 def test_courts_archive_conserves_totals_and_window():
-    w = CourtsWorld(seed=20261024)
+    w = JusticeWorld(seed=20261024)
     w.day = 200
     old = Dispute(entity_id="d_old", kind="contract", town=TOWN_IRON,
                   plaintiff="a", defendant="b", status="decided",
@@ -94,7 +94,7 @@ def test_towns_75_day_totals_and_forced_archival_register():
                 pass
         w.step()
     assert w.validate()[0]
-    courts = w._find_obj("CourtsWorld")
+    courts = w._find_obj("JusticeWorld")
     sec = w._find_obj("SecurityForcesWorld")
     emerg = w._find_obj("EmergencyWorld")
     mg = w._find_obj("MissingGapsWorld")

@@ -3,12 +3,12 @@ chain. NEW script and NEW vault only.
 
 It does NOT overwrite Detailed_Vault/, vault/, Vespera_Vault/,
 SupplyChain_Vault/, Demand_Vault/, Security_Vault/,
-run_supply_chain.py, run_demands.py, or run_security.py. It REUSES
+run_supply_chain.py, run_demands.py, or run_radicalisation_response.py. It REUSES
 run_supply_chain.build_world() for the chain, and the demands /
 conflict / security code from world_sim/conflict.py,
 world_sim/population_groups.py, and world_sim/security.py, so this is
 not a fourth incompatible chain. It does NOT call
-WorldSimWorld.sync_to_obsidian().
+LegacyDemoOrchestrator.sync_to_obsidian().
 
 Arc (all steps are rules, except the one seam decision):
   days 1-4 baseline; days 5-6 Spring Maker halted; day 7 the

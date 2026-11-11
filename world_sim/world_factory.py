@@ -1,7 +1,7 @@
 """Canonical small-world factory used by demos and integration tests.
 
 The factory intentionally owns the entity identifiers and containment graph.
-Consumers receive the one returned ``WorldSimWorld``; they must not construct a
+Consumers receive the one returned ``LegacyDemoOrchestrator``; they must not construct a
 parallel presentation or simulation world.
 """
 from __future__ import annotations
@@ -12,7 +12,7 @@ from typing import Iterable
 from world_sim.core.envelope import Component, EntityEnvelope
 from world_sim.core.relationships import Directionality, Relationship
 from world_sim.core.types import scalar_val
-from world_sim.simulation import WorldSimWorld
+from world_sim.simulation import LegacyDemoOrchestrator
 
 
 @dataclass(frozen=True)
@@ -36,8 +36,8 @@ class WorldFactory:
         self.vault_path = vault_path
         self.world_seed = world_seed
 
-    def build_demo_world(self) -> WorldSimWorld:
-        world = WorldSimWorld(vault_path=self.vault_path, world_seed=self.world_seed)
+    def build_demo_world(self) -> LegacyDemoOrchestrator:
+        world = LegacyDemoOrchestrator(vault_path=self.vault_path, world_seed=self.world_seed)
         geography = (
             (self.ids.continent, "continent", "Continent A", None, (0.0, 0.0)),
             (self.ids.region, "region", "Region A", self.ids.continent, (4.0, 7.0)),

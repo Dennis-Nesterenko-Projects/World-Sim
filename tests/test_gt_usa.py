@@ -5,7 +5,7 @@ from world_sim.neutral_gen import (
 
 import math
 
-from world_sim.bail_prison import BailPrisonWorld
+from world_sim.bail_prison import BailWorld
 from world_sim.gt_usa import (
     CALIB_PROVENANCE,
     FEDERAL_RECEIPT_MIX,
@@ -73,7 +73,7 @@ def test_academia_hook_day1_state():
 def test_layer_off_control_exact_75():
     pilot = GT_USA_World(seed=20261024, enabled=False)
     pilot.run(75)
-    bail = BailPrisonWorld(seed=20261024)
+    bail = BailWorld(seed=20261024)
     bail.run(75)
     assert pilot.base.totals() == bail.totals()
     assert len(pilot.cw.operations) == len(bail.cw.operations)

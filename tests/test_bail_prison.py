@@ -36,7 +36,7 @@ from world_sim.bail_prison import (
     BOND_FEE_RATE,
     BOND_FORM_MIN_SET_30D,
     FTA_RATE,
-    BailPrisonWorld,
+    BailWorld,
     BailRecord,
     md5_draw,
 )
@@ -87,7 +87,7 @@ def _posted_case(world, sec, case_id, kind="petty_crime"):
 
 
 def test_bail_post_court_release_and_refund_on_verdict():
-    world = BailPrisonWorld(seed=20261024)
+    world = BailWorld(seed=20261024)
     sec = world._sec()
     assert sec is not None
     # A petty case whose amount self-posts (<= $240 limit) and
@@ -112,7 +112,7 @@ def test_bail_post_court_release_and_refund_on_verdict():
 
 
 def test_bail_forfeit_on_fta_and_refund_on_dismissal():
-    world = BailPrisonWorld(seed=20261024)
+    world = BailWorld(seed=20261024)
     sec = world._sec()
     cid = _case_id_with(
         lambda c: _amount("petty_crime", c) <= 240.0
@@ -137,7 +137,7 @@ def test_bail_forfeit_on_fta_and_refund_on_dismissal():
 
 
 def test_bondsman_forms_only_with_court_and_history_and_posts():
-    world = BailPrisonWorld(seed=20261024)
+    world = BailWorld(seed=20261024)
     sec = world._sec()
     world._court_operating = lambda town, s: True
     # 9 set in 30 days: not enough.
@@ -229,7 +229,7 @@ def test_prison_flip_counts_release_and_other_flips_do_not():
 
 
 def test_bail_world_75_day_run_validates_and_bail_triggers():
-    world = BailPrisonWorld(seed=20261024)
+    world = BailWorld(seed=20261024)
     world.run(75)
     passed, _checks, gaps = world.validate()
     assert passed and gaps == []
@@ -243,7 +243,7 @@ def test_bail_world_75_day_run_validates_and_bail_triggers():
 
 
 def test_bail_world_pickles():
-    world = BailPrisonWorld(seed=20261024)
+    world = BailWorld(seed=20261024)
     world.run(10)
     data = pickle.dumps(world)
     restored = pickle.loads(data)

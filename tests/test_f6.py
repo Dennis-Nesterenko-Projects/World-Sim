@@ -17,7 +17,7 @@ import pytest
 from world_sim.courts import (
     ARCHIVE_WINDOW_DAYS,
     Court,
-    CourtsWorld,
+    JusticeWorld,
 )
 from world_sim.f5_world import F5World
 from world_sim.household_cash import HouseholdCashWorld
@@ -38,7 +38,7 @@ FIXTURE_DAYS = 150
 @pytest.fixture(scope="module")
 def f6_150():
     """Standalone courts world, 150 days, reader stepped daily."""
-    courts = CourtsWorld(seed=SEED)
+    courts = JusticeWorld(seed=SEED)
     reader = VerdictReader(
         record=courts.verdict_record,
         courts=courts,
@@ -214,7 +214,7 @@ class _ZeroRng:
 
 
 def test_appeal_withdraws_then_redecision_reappends_once():
-    world = CourtsWorld(seed=SEED)
+    world = JusticeWorld(seed=SEED)
     town_court = Court(
         entity_id="court_test", town=TOWN_IRON, jurisdiction="town",
         name=f"Town Court — {TOWN_IRON} — Disputes", status="operating",
@@ -316,7 +316,7 @@ def test_reader_reconciles_every_day_and_steps(f6_150):
 
 def test_record_is_deterministic_across_identical_runs():
     def _fingerprint(days):
-        courts = CourtsWorld(seed=SEED)
+        courts = JusticeWorld(seed=SEED)
         for _ in range(days):
             courts.step()
         return courts.verdict_record.fingerprint(), courts.decided_total
@@ -328,7 +328,7 @@ def test_record_is_deterministic_across_identical_runs():
 
 def test_chain_courts_world_carries_a_record():
     wrapped = HouseholdCashWorld(base=F5World(seed=SEED))
-    chain_courts = wrapped.base.fertility._find_obj("CourtsWorld")
+    chain_courts = wrapped.base.fertility._find_obj("JusticeWorld")
     assert chain_courts is not None
     assert isinstance(chain_courts.verdict_record, VerdictRecord)
     for _ in range(5):

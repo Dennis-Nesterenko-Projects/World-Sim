@@ -12,7 +12,7 @@ Vault: FoodChain_Vault/ (default)
 Days: 75 (default), seed 20261024, mode population_growth, capital
        the iron town.
 Chain: FertilityWorld wrapping FoodChainWorld wrapping
-       TransportLegWorld over MarketWorld over BailPrisonWorld.
+       TransportLegWorld over MarketWorld over BailWorld.
        AcquisitionsWorld is a parallel branch and is NOT stacked.
        FertilityWorld tops the main run (SETT item 17); the
        fertility re-validation stacks it the same way, separately.
@@ -494,7 +494,7 @@ Standard evidence run: {days} days, seed {SEED}, day-22 the iron town
 coal seam thinning 300 -> 100 (the single labelled scenario event,
 as in the transport-leg baseline). Chain: FertilityWorld over
 FoodChainWorld over TransportLegWorld over MarketWorld over
-BailPrisonWorld.
+BailWorld.
 
 ## Headline figures
 

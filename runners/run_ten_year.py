@@ -104,7 +104,7 @@ def snapshot(world, refs):
     hou = refs.get("HousingWorld")
     sec = refs.get("SecurityForcesWorld")
     cb = refs.get("CentralBankWorld")
-    rel = refs.get("ReligionWorld")
+    rel = refs.get("ReligionCultureWorld")
     ind = refs.get("IndividualisationWorld")
     hea = refs.get("HealthWorld")
     emerg = refs.get("EmergencyWorld")

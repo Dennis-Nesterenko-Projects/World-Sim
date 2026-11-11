@@ -22,7 +22,7 @@ Vault: Border_Vault/ (default)
 Days: 75 (default), seed 20261024, mode population_growth, capital
        the iron town.
 Chain: BorderCoreWorld over TransportLegWorld over MarketWorld
-       over BailPrisonWorld.
+       over BailWorld.
 
 first-entry-only gate config: day-22 the iron town coal seam thinning
 300 -> 100, as in the transport/registry baselines, so this run
@@ -344,7 +344,7 @@ def run(days: int, vault: Path, resume_from=None, baseline_json=None,
         fh.write("# Border-core run summary (D8 step 11)\n\n")
         fh.write(f"Standard evidence run: {days} days, seed {SEED}. "
                  f"Chain: BorderCoreWorld over TransportLegWorld over "
-                 f"MarketWorld over BailPrisonWorld.\n\n")
+                 f"MarketWorld over BailWorld.\n\n")
         fh.write("## Headline figures\n\n")
         fh.write(f"- Operations: {figures['ops']}\n")
         fh.write(f"- Construction capital: "

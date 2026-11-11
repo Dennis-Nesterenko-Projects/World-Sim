@@ -7,11 +7,11 @@ from world_sim.neutral_gen import (
     COUNTY_IRON_NAME,
 )
 
-from world_sim.religion import Org, ReligionWorld
+from world_sim.religion import Org, ReligionCultureWorld
 
 
 def _world(days=10):
-    world = ReligionWorld(seed=20261024)
+    world = ReligionCultureWorld(seed=20261024)
     world.run(days)
     return world
 
@@ -29,7 +29,7 @@ def test_formation_and_budget_identity():
 
 
 def test_emergence_from_conditions():
-    world = ReligionWorld(seed=20261024)
+    world = ReligionCultureWorld(seed=20261024)
     # Formation demand is population + grievance + unplaced need,
     # and clears the threshold in every original town.
     for town in (TOWN_IRON, TOWN_GRAIN, TOWN_TIMBER):
@@ -39,7 +39,7 @@ def test_emergence_from_conditions():
 
 
 def test_growth_split_exact_accounting():
-    world = ReligionWorld(seed=20261024)
+    world = ReligionCultureWorld(seed=20261024)
     org = Org(org_id="org_test", town=TOWN_IRON, kind="religious",
               capacity=400.0, status="operating", members=390.0,
               leaders_trained=4.0, leaders_target=4.0,
@@ -65,7 +65,7 @@ def test_growth_split_exact_accounting():
 
 
 def test_merge_and_dissolution():
-    world = ReligionWorld(seed=20261024)
+    world = ReligionCultureWorld(seed=20261024)
     a = Org(org_id="org_a", town=TOWN_GRAIN, kind="cultural",
             capacity=400.0, status="operating", members=40.0,
             leaders_trained=2.0, cash=300.0, seed=300.0)
@@ -108,7 +108,7 @@ def test_event_effects_on_indices():
 
 
 def test_leader_shortage_lowers_growth():
-    world = ReligionWorld(seed=20261024)
+    world = ReligionCultureWorld(seed=20261024)
     full = Org(org_id="org_full", town=TOWN_IRON, kind="religious",
                capacity=1000.0, status="operating", members=0.0,
                leaders_trained=10.0, leaders_target=10.0,

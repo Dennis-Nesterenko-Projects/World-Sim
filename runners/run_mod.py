@@ -11,7 +11,7 @@ Run:  python run_mod.py [--days N] [--vault DIR]
 Vault: evidence/vaults/MOD_Vault/ (default)
 Days: 360 (default), seed 20261024.
 Chain: F5World wrapping FertilityWorld wrapping SpineWorld wrapping
-       TransportLegWorld over MarketWorld over BailPrisonWorld.
+       TransportLegWorld over MarketWorld over BailWorld.
 
 ONE labelled run-scenario event only: day-22 the iron town coal seam
 thinning 300 -> 100, as in the food-chain baseline, so this run is

@@ -6,12 +6,12 @@ from world_sim.core.envelope import Component, EntityEnvelope
 from world_sim.core.events import StateMutation
 from world_sim.core.types import scalar_val
 from world_sim.engine.stochastic import StochasticEventTemplate
-from world_sim.simulation import WorldSimWorld
+from world_sim.simulation import LegacyDemoOrchestrator
 
 
 class TestStochasticEvents(unittest.TestCase):
     def build_world(self, seed=42):
-        world = WorldSimWorld(world_seed=seed)
+        world = LegacyDemoOrchestrator(world_seed=seed)
         reservoir = EntityEnvelope(entity_id="reservoir", entity_type="facility", name="Reservoir")
         reservoir.attach_component(Component(
             component_type="hydrology",
@@ -67,7 +67,7 @@ class TestStochasticEvents(unittest.TestCase):
 
     def test_obsidian_export_includes_stochastic_audit_trail(self):
         with TemporaryDirectory() as vault_path:
-            world = WorldSimWorld(vault_path=vault_path, world_seed=42)
+            world = LegacyDemoOrchestrator(vault_path=vault_path, world_seed=42)
             reservoir = EntityEnvelope(entity_id="reservoir", entity_type="facility", name="Reservoir")
             reservoir.attach_component(Component(
                 component_type="hydrology",

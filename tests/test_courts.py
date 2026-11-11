@@ -4,14 +4,14 @@ from world_sim.neutral_gen import (
 )
 
 from world_sim.courts import (
-    Court, CourtsWorld, audit_detection_probability, detection_probability,
+    Court, JusticeWorld, audit_detection_probability, detection_probability,
     jurisdiction_for_claim,
 )
 from world_sim.trades import TradesWorld
 
 
 def _world_with_court(seed=20261024):
-    world = CourtsWorld(seed=seed)
+    world = JusticeWorld(seed=seed)
     # Bypass formation for unit tests that need a court directly:
     # create an operating court by hand, as the formation path is
     # proved in the full run test below.
@@ -137,7 +137,7 @@ def test_petty_and_white_collar_punishment():
 
 
 def test_full_run_produces_court_lawsuit_and_crimes():
-    world = CourtsWorld(seed=20261024)
+    world = JusticeWorld(seed=20261024)
     world.run(75)
     assert len(world.operating_courts()) >= 1, "no court operating in 75-day run"
     decided = world.decided_cases()
@@ -154,13 +154,13 @@ def test_full_run_produces_court_lawsuit_and_crimes():
 
 
 def test_quick_start_court_and_organic_mode_still_works():
-    world = CourtsWorld(seed=20261024)
+    world = JusticeWorld(seed=20261024)
     world.run(10)
     result = world.quick_start()
     assert result["courts_created"] >= 1  # the iron town has >=3 disputes by day 10
     # Organic mode: a fresh world with no quick-start still forms
     # courts by emergence (proved in full-run test, and here by
     # checking that quick_start is optional, not called in run()).
-    world2 = CourtsWorld(seed=20261024)
+    world2 = JusticeWorld(seed=20261024)
     assert world2.courts == []
     assert world2.trades.schools == []

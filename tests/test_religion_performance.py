@@ -14,7 +14,7 @@ from world_sim.neutral_gen import (
     COUNTY_IRON_NAME,
 )
 
-from world_sim.religion import Org, ReligionWorld
+from world_sim.religion import Org, ReligionCultureWorld
 
 
 def _full_scan_totals(world):
@@ -58,7 +58,7 @@ def _full_scan_totals(world):
 
 
 def test_running_totals_match_full_scan():
-    world = ReligionWorld(seed=20261024)
+    world = ReligionCultureWorld(seed=20261024)
     world.run(30)
     got = world.totals()
     want = _full_scan_totals(world)
@@ -67,7 +67,7 @@ def test_running_totals_match_full_scan():
 
 
 def test_per_town_index_matches_full_scan():
-    world = ReligionWorld(seed=20261024)
+    world = ReligionCultureWorld(seed=20261024)
     world.run(30)
     world._sync_indexes()
     for town in world.places():
@@ -93,7 +93,7 @@ def test_sync_after_direct_insertion():
     # Unit tests insert orgs directly into world.orgs; the sync
     # guard must pick them up on the next read, exactly as the
     # pre-fix full scans would have.
-    world = ReligionWorld(seed=20261024)
+    world = ReligionCultureWorld(seed=20261024)
     org = Org(org_id="org_direct", town=TOWN_IRON, kind="religious",
               capacity=400.0, status="operating", members=390.0,
               leaders_trained=2.0, cash=500.0, seed=500.0)
@@ -114,7 +114,7 @@ def test_sync_after_direct_insertion():
 def test_closed_and_merged_orgs_stay_retrievable():
     # This fix does NOT archive anything away: closed/merged
     # orgs remain in orgs/changes/rel_events, fully retrievable.
-    world = ReligionWorld(seed=20261024)
+    world = ReligionCultureWorld(seed=20261024)
     a = Org(org_id="org_a", town=TOWN_GRAIN, kind="cultural",
             capacity=400.0, status="operating", members=40.0,
             leaders_trained=2.0, cash=300.0, seed=300.0)
@@ -147,7 +147,7 @@ def test_75_day_baselines_after_split_rule_change():
     # children to ~0, and formation demand is pop*0.01 +
     # grievance*pop*0.01 + unplaced*0.05, so two fewer
     # formations clear the unchanged threshold 20.
-    world = ReligionWorld(seed=20261024)
+    world = ReligionCultureWorld(seed=20261024)
     world.run(75)
     t = world.totals()
     assert t["orgs_formed"] == 12.0

@@ -3,18 +3,18 @@
 Runs the canonical F3 chain (HouseholdCashWorld over F5World
 over FertilityWorld over the live SpineWorld) for 360 days at
 seed 20261024, so the 12 baseline fields compare directly to
-the F3-merge figures, PLUS a standalone CourtsWorld stepped
+the F3-merge figures, PLUS a standalone JusticeWorld stepped
 once per day in the same loop, which is the verdict source.
 
-Why two worlds in one runner: the chain's own CourtsWorld
+Why two worlds in one runner: the chain's own JusticeWorld
 (inside CompaniesWorld) never forms a court in 360 days — its
 charter routed permits stay pending past their decision_day
 (pre-build probe at base 7c78073c: 0 courts, 1493 disputes
 filed, 0 decided) — so a chain-only verdict record would stay
-empty and prove nothing. The standalone CourtsWorld is the
+empty and prove nothing. The standalone JusticeWorld is the
 same seed, the same labelled day-22 event, stepped in the same
 daily loop; the two worlds share no state. The verdict record
-is fed at decision time inside CourtsWorld, so it is live in
+is fed at decision time inside JusticeWorld, so it is live in
 both contexts. The 12 fields come from the F3 chain alone,
 untouched by the courts world.
 
@@ -22,7 +22,7 @@ Vault: evidence/vaults/F6_360d_runA (default)
 Days: 360 (default), seed 20261024.
 Chain: HouseholdCashWorld over F5World over FertilityWorld over
        SpineWorld over TransportLegWorld over MarketWorld,
-       plus CourtsWorld (standalone) stepped alongside.
+       plus JusticeWorld (standalone) stepped alongside.
 ONE labelled run-scenario event only: day-22 the iron town coal
 seam thinning 300 -> 100, as in the food-chain baseline and
 run_f3.py / run_courts.py, applied to each world's own
@@ -65,7 +65,7 @@ import json
 import time
 from pathlib import Path
 
-from world_sim.courts import ARCHIVE_WINDOW_DAYS, CourtsWorld
+from world_sim.courts import ARCHIVE_WINDOW_DAYS, JusticeWorld
 from world_sim.f5_world import F5World
 from world_sim.household_cash import HouseholdCashWorld
 from world_sim.unified_world import UnifiedEvent
@@ -237,7 +237,7 @@ def main() -> int:
     world = HouseholdCashWorld(base=f5)
     chain = getattr(world, "base", world)
     fert = f5.fertility
-    courts = CourtsWorld(seed=SEED)
+    courts = JusticeWorld(seed=SEED)
     probe = F6Probe(courts)
 
     daily = []
@@ -304,10 +304,10 @@ def main() -> int:
         r.housing_day == r.day and r.market_day == r.day
         and r.food_day == r.day for r in f5_rows)
     f6 = summarize_f6(probe.rows, courts, probe)
-    # Chain courts record: the F3 chain steps a CourtsWorld that
+    # Chain courts record: the F3 chain steps a JusticeWorld that
     # never forms a court; its record stays empty by that world's
     # own behaviour, reported here so the gate sees both contexts.
-    chain_courts = fert._find_obj("CourtsWorld")
+    chain_courts = fert._find_obj("JusticeWorld")
     chain_record_total = (
         len(chain_courts.verdict_record) if chain_courts is not None else None
     )

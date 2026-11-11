@@ -1,7 +1,7 @@
 """RETIRED — wage clearing now lives in the backbone (D8 step 2).
 
 ``WageClearingWorld`` no longer exists as a working wrapper: wage
-clearing is owned by ``EconomyWorld`` in every ``BailPrisonWorld``-
+clearing is owned by ``EconomyWorld`` in every ``BailWorld``-
 based chain, published on the shared construction world for every
 layer to read.  Running this script raises, by design, instead of
 silently producing a second wage authority.
