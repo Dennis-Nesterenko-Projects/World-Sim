@@ -1,0 +1,110 @@
+"""Population-identity trace tests (gaps-log:19863).
+
+The LongRun vault gap (+358.57, constant years 1-10) was a merged
+settlement's orphan cohorts: pre-fix, a settlement that left
+"operating" kept its cohorts stepping while the backbone read 0.0
+(commit 535a1b6; proved at full-chain scale in
+tests/test_demographics_ghost.py, merge day 246).  These tests
+prove the SAME mechanism at unit scale, through the step()
+dispatch itself (the branch the ghost fix relies on), in seconds:
+
+* test_step_dispatch_retires_closed_settlement: a settlement
+  formed through step(), then closed through the real
+  ExpansionWorld._close_settlement, is retired by the next
+  step() with the identity gap at 0.0.
+* test_retire_off_control_reproduces_jump: with retirement
+  disabled (the runner's --retire-off control, monkeypatched
+  here the same way), the same close leaves the orphan cohorts
+  live and the gap jumps by exactly the settlement's backbone
+  population at close -- naming the creating step and its size.
+
+No new sim record is added by this lane, so no holder-rule
+record is created here; the retirement record exercised is the
+pre-existing settlement_retirements entry (holder: the named
+settlement; the host / origins are named in the record).
+"""
+import pytest
+
+from world_sim.demographics import DemographicsWorld
+from world_sim.expansion import Settlement
+
+SEED = 20261024
+POP = 300.0
+
+
+def _gap(demo):
+    return (demo.total_population
+            - (27000.0 + demo.total_births - demo.total_deaths))
+
+
+def _world_with_settlement():
+    """DemographicsWorld + one operating test settlement.
+
+    The settlement's 300 people are moved in the backbone books
+    too (world migrants_by_origin += 300, settlement
+    migrants_by_origin = 300), so the backbone conserves:
+    remaining + settlement == 27,000 exactly.
+    """
+    world = DemographicsWorld(seed=SEED)
+    exp = world.exp
+    origin = exp._union_towns()[0]
+    s = Settlement(
+        settlement_id="test-settlement-1",
+        name="Test Settlement",
+        county_id="",
+        county_name="",
+        origins=(origin,),
+        dominant_origin=origin,
+        status="operating",
+        population=POP,
+        migrants_by_origin={origin: POP},
+    )
+    exp.settlements.append(s)
+    exp.migrants_by_origin[origin] = (
+        exp.migrants_by_origin.get(origin, 0.0) + POP)
+    return world, exp, s, origin
+
+
+def test_step_dispatch_retires_closed_settlement():
+    world, exp, s, origin = _world_with_settlement()
+    world.step()
+    assert "Test Settlement" in world.settlement_cohorts
+    assert _gap(world) == pytest.approx(0.0, abs=1e-4)
+    pop_before_close = float(s.population)
+    assert pop_before_close > POP  # daily migrants arrived day 1
+    exp._close_settlement(s, "treasury distress")
+    assert s.status == "closed"
+    assert float(s.population) == 0.0
+    world.step()
+    assert "Test Settlement" not in world.settlement_cohorts
+    assert len(world.settlement_retirements) == 1
+    rec = world.settlement_retirements[0]
+    assert rec["settlement"] == "Test Settlement"
+    assert rec["closure_reason"] == "treasury distress"
+    assert rec["backbone_population_before"] == pytest.approx(
+        pop_before_close, abs=1e-6)
+    assert rec["final_delta"] == pytest.approx(
+        -pop_before_close, abs=1e-6)
+    assert _gap(world) == pytest.approx(0.0, abs=1e-4)
+    # Origins regained exactly what the settlement returned.
+    assert exp.migrants_by_origin.get(origin, 0.0) == pytest.approx(
+        0.0, abs=1e-6)
+
+
+def test_retire_off_control_reproduces_jump():
+    world, exp, s, _origin = _world_with_settlement()
+    world.step()
+    pop_before_close = float(s.population)
+    exp._close_settlement(s, "treasury distress")
+    # Diagnostic control only: disable the retirement step.
+    world._retire_settlement_cohorts = lambda settlement: None
+    world.step()
+    # Orphan cohorts still live and still stepping.
+    assert "Test Settlement" in world.settlement_cohorts
+    assert len(world.settlement_retirements) == 0
+    # Gap jumps by exactly the settlement's backbone population
+    # at close (its cohort total minus its births-minus-deaths).
+    assert _gap(world) == pytest.approx(pop_before_close, abs=1e-4)
+    # And it stays constant: a second day adds nothing.
+    world.step()
+    assert _gap(world) == pytest.approx(pop_before_close, abs=1e-4)
