@@ -1,0 +1,10 @@
+{
+ "settlement_gap_abs_max": 1.8189894035458565e-12,
+ "settlement_rows": 851,
+ "settlement_retirements_checked": 1,
+ "settlement_identity_passed": true,
+ "settlement_migration_aggregate_abs_max": 1.8189894035458565e-12,
+ "identity_verdict_full_all_days": false,
+ "tamper_settlement_control": false,
+ "tampered_from_day": null
+}
