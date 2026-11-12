@@ -93,6 +93,31 @@ _expansion._migration_base, fixture totals seed at pinned.
 A first call on any day other than day 1 cannot establish
 its baseline and yields verdict False rather than a silent
 pass. No term is ever a resync: the reader reads only.
+
+TIER 1 SETTLEMENT ROWS (gaps-log :14958, SE-panel ruling
+register 2273-2307): check_population_identity also emits
+one row per entry in demo.settlement_cohorts per stepped
+day, orphans included, kind "settlement". diff is the
+identity-A diff, mirroring fixture rows: cohort_sum -
+expected, where expected = settlement.population +
+births_total - deaths_total. The lag-explicit identity B
+applies to backbone rows only: settlements have no lagged
+population copy (population_refresh.py:41-43), so no
+lag-explicit check applies to settlement rows. remaining
+is the prior-day settlement population, natural_change the
+day's births minus deaths from the counters,
+accounted_change natural_change plus the settlement
+population delta, balance the observed cohort-sum change.
+Two daily aggregate checks ride with the rows: migration
+conservation (backbone remaining deltas plus settlement
+population deltas sum to 0 within 1e-6) and the
+retirement-delta check per record in
+demo.settlement_retirements. The settlement verdict (rows
++ aggregates + retirements) is stashed in the returned
+prev state as settlement_verdict, alongside
+settlement_migration_aggregate and
+settlement_retirements_checked; the overall verdict still
+requires every backbone and fixture check too.
 """
 
 import csv
@@ -209,8 +234,11 @@ def write_fixture_conservation_csv(path: Any,
 class PopulationIdentityRow:
     """One town on one post-step day: cohort sum vs Town.population.
 
-    kind is "backbone" (demo.cohorts, has a Town object) or
-    "fixture" (demo.fixture_cohorts, no Town object by design).
+    kind is "backbone" (demo.cohorts, has a Town object),
+    "fixture" (demo.fixture_cohorts, no Town object by design),
+    or "settlement" (demo.settlement_cohorts; an orphan entry
+    keeps its row with town_population 0.0 when no settlement
+    object carries the name).
     Backbone rows carry every field; fixture rows carry the
     cohort side only (town_population, remaining, and
     natural_change are None) and their diff is the identity-A
@@ -219,6 +247,8 @@ class PopulationIdentityRow:
     (net natural change plus the remaining delta; fixture
     towns have no migration term). diff is the identity-B
     diff for backbone rows (lag-corrected, see module header).
+    For fixture and settlement rows diff is the identity-A
+    diff (cohort_sum - expected).
     """
 
     day: int
@@ -264,12 +294,17 @@ def check_population_identity(
     world: counters at 0.0, cohorts seeded at remaining(0),
     fixture totals seeded at pinned); a first call on any
     later day yields verdict False. Returns (rows, verdict,
-    new_prev). Rows cover the union of backbone and fixture
-    towns, sorted by (kind, town) for determinism: backbone
-    rows first, then fixture rows. Verdict is True only when
-    every row passes its checks, the fixture town set equals
-    the pinned set, and no store is missing. The reader reads
-    only; it never writes demo state and never resyncs.
+    new_prev). Rows cover the union of backbone, fixture,
+    and settlement rows, sorted by (kind, town) for
+    determinism: backbone rows first, then fixture, then
+    settlement rows. Verdict is True only when every row
+    passes its checks, the fixture town set equals the pinned
+    set, and no store is missing. new_prev also carries the
+    settlement verdict and the day's migration aggregate and
+    retirement count (settlement_verdict,
+    settlement_migration_aggregate,
+    settlement_retirements_checked). The reader reads only;
+    it never writes demo state and never resyncs.
     """
     fixture_rows, fixture_verdict = check_fixture_conservation(demo, day)
     pinned = _pinned_populations(demo)
@@ -360,10 +395,159 @@ def check_population_identity(
                 expected=expected, town_population=town_population,
                 remaining=remaining, natural_change=natural_now,
                 accounted_change=accounted, diff=diff, kind="backbone"))
+    # Settlement rows (Tier 1, gaps-log :14958): one row per
+    # entry in demo.settlement_cohorts per stepped day, orphans
+    # included. An orphan is a cohorts entry whose settlement
+    # object is gone or sits at population 0.0; it still gets a
+    # row (town_population 0.0), which is what catches the
+    # --retire-off orphan cohorts. diff is the identity-A diff,
+    # mirroring fixture rows. The lag-explicit identity B
+    # applies to backbone rows only.
+    settlement_cohorts = getattr(demo, "settlement_cohorts", {}) or {}
+    settlements_by_name: Dict[str, Any] = {}
+    if handles is not None:
+        for sett in getattr(exp, "settlements", None) or []:
+            settlements_by_name[str(getattr(sett, "name", ""))] = sett
+    prev_settlement = (prev or {}).get("settlement", {})
+    new_settlement: Dict[str, Tuple[float, float, float, float]] = {}
+    settlement_verdict = True
+    # A run that formed settlements but holds no record for an
+    # operating settlement fails, never passes.
+    for sett in settlements_by_name.values():
+        if (getattr(sett, "status", "") == "operating"
+                and str(getattr(sett, "name", "")) not in settlement_cohorts):
+            settlement_verdict = False
+            verdict = False
+    for name in sorted(settlement_cohorts):
+        tc = settlement_cohorts[name]
+        cohort_sum = float(tc.total)
+        births = float(tc.births_total)
+        deaths = float(tc.deaths_total)
+        settlement = settlements_by_name.get(name)
+        if settlement is not None:
+            town_population = float(getattr(settlement, "population", 0.0))
+        else:
+            town_population = 0.0
+        if first_call:
+            day_net = births - deaths
+            prev_pop = 0.0
+            prev_cohort = 0.0
+        else:
+            old = prev_settlement.get(name)
+            if old is None:
+                # Newly formed since the prior call: prior
+                # population and prior cohort total are both 0.0
+                # (cohorts are created in step with the
+                # formation delta); the counters hold only this
+                # day's births and deaths.
+                day_net = births - deaths
+                prev_pop = 0.0
+                prev_cohort = 0.0
+            else:
+                old_births, old_deaths, old_pop, old_cohort = old
+                day_net = (births - old_births) - (deaths - old_deaths)
+                prev_pop = old_pop
+                prev_cohort = old_cohort
+        expected = town_population + births - deaths
+        diff = cohort_sum - expected
+        accounted = day_net + (town_population - prev_pop)
+        balance = cohort_sum - prev_cohort
+        if abs(cohort_sum - expected) > CHECK_TOTAL_TOLERANCE:
+            settlement_verdict = False
+            verdict = False
+        if abs(diff) > CHECK_TOTAL_TOLERANCE:
+            settlement_verdict = False
+            verdict = False
+        if abs(accounted - balance) > CHECK_TOTAL_TOLERANCE:
+            settlement_verdict = False
+            verdict = False
+        if cohort_sum > 0:
+            shares = {c: float(v) / cohort_sum
+                      for c, v in dict(tc.counts).items()}
+            if abs(sum(shares.values()) - 1.0) > CHECK_SHARE_TOLERANCE:
+                settlement_verdict = False
+                verdict = False
+        new_settlement[name] = (births, deaths, town_population, cohort_sum)
+        rows.append(PopulationIdentityRow(
+            day=int(day), town=str(name), cohort_sum=cohort_sum,
+            expected=expected, town_population=town_population,
+            remaining=prev_pop, natural_change=day_net,
+            accounted_change=accounted, diff=diff, kind="settlement"))
+
+    # Migration conservation (daily aggregate): the sum of
+    # backbone remaining deltas plus the sum of settlement
+    # population deltas equals 0 within 1e-6 -- what leaves
+    # backbone towns enters settlements. The deltas are the
+    # backbone population changes themselves (net of
+    # births/deaths by construction: births and deaths live in
+    # the cohorts, never in remaining/population), read from
+    # live state, never from a residual. A settlement absent
+    # from the live list counts at population 0.0, so a removed
+    # settlement's final delta is still counted.
+    migration_aggregate = 0.0
+    if handles is not None:
+        base_map = getattr(exp, "_migration_base", None) or {}
+        for town in sorted(cohorts):
+            remaining_now = float(exp.remaining_population(town))
+            if first_call:
+                remaining_prev = float(base_map.get(town, remaining_now))
+            elif town in prev_backbone:
+                remaining_prev = prev_backbone[town][2]
+            else:
+                remaining_prev = float(base_map.get(town, remaining_now))
+            migration_aggregate += remaining_now - remaining_prev
+        for name in sorted(set(settlements_by_name)
+                           | set(prev_settlement)
+                           | set(settlement_cohorts)):
+            settlement = settlements_by_name.get(name)
+            if settlement is not None:
+                pop_now = float(getattr(settlement, "population", 0.0))
+            else:
+                pop_now = 0.0
+            if name in prev_settlement:
+                pop_prev = prev_settlement[name][2]
+            else:
+                pop_prev = 0.0
+            migration_aggregate += pop_now - pop_prev
+    if abs(migration_aggregate) > CHECK_TOTAL_TOLERANCE:
+        settlement_verdict = False
+        verdict = False
+
+    # Retirement-delta check (per record in
+    # demo.settlement_retirements): the recorded arithmetic
+    # must close at 1e-6, the retirement day's cohort change
+    # must equal delta_applied at 1e-6, and a retired
+    # settlement's cohorts must be absent from live accounting.
+    retirements = getattr(demo, "settlement_retirements", None) or []
+    retirements_checked = 0
+    for rec in retirements:
+        retirements_checked += 1
+        if abs(float(rec["cohort_total_before"])
+               + float(rec["delta_applied"])
+               - float(rec["cohort_total_at_removal"])
+               ) > CHECK_TOTAL_TOLERANCE:
+            settlement_verdict = False
+            verdict = False
+        if int(rec.get("day", -1)) == int(day):
+            old = prev_settlement.get(rec["settlement"])
+            if old is not None:
+                if abs((float(rec["cohort_total_at_removal"]) - old[3])
+                       - float(rec["delta_applied"])
+                       ) > CHECK_TOTAL_TOLERANCE:
+                    settlement_verdict = False
+                    verdict = False
+        if rec["settlement"] in settlement_cohorts:
+            settlement_verdict = False
+            verdict = False
+
     if not rows:
         verdict = False
     rows.sort(key=lambda r: (r.kind, r.town))
-    new_prev = {"fixture": new_fixture, "backbone": new_backbone}
+    new_prev = {"fixture": new_fixture, "backbone": new_backbone,
+                "settlement": new_settlement,
+                "settlement_migration_aggregate": migration_aggregate,
+                "settlement_retirements_checked": retirements_checked,
+                "settlement_verdict": settlement_verdict}
     return rows, verdict, new_prev
 
 
