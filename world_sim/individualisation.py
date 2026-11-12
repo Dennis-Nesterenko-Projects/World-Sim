@@ -251,8 +251,6 @@ STOCK_PER_PERSON = 0.27
 VACANCY_RATE_PROXY = 0.124
 
 
-def clamp(x: float, lo: float, hi: float) -> float:
-    return max(lo, min(hi, x))
 
 
 def md5_offset(key: str) -> float:

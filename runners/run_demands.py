@@ -34,14 +34,13 @@ from __future__ import annotations
 import sys as _sys
 from pathlib import Path as _Path
 _sys.path.insert(0, str(_Path(__file__).resolve().parent.parent))
-from world_sim.paths import EVIDENCE_ROOT, REPO_ROOT, RUNS_ROOT, VAULTS_ROOT
+from world_sim.paths import   VAULTS_ROOT
 
 from world_sim.neutral_gen import (
     REGION_NAME,
     TOWN_IRON,
 )
 
-from pathlib import Path
 
 from runners.run_supply_chain import build_world
 from world_sim.conflict import (
@@ -50,9 +49,8 @@ from world_sim.conflict import (
     solidarity_bump, town_spillover, training_factor,
 )
 from world_sim.population_groups import (
-    DISPLACEMENT_RESENTMENT, EmergentGroupEngine, PopulationGroup,
-)
-from world_sim.supply_chain import SupplyChainWorld, WorkforceGroup
+     EmergentGroupEngine, PopulationGroup)
+from world_sim.supply_chain import  WorkforceGroup
 
 VAULT = VAULTS_ROOT / "Demand_Vault"
 DAYS = 20

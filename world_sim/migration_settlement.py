@@ -362,7 +362,7 @@ class SettlementBackboneWorld:
 
     _WALK_ATTRS = ("base", "housing", "trades", "demo", "gov", "svc",
                    "uw", "cw", "inst", "exp", "trans", "vehicles",
-                   "fam", "media", "housing_world")
+                   "fam", "media")
 
     def __init__(self, seed: int = 20261024,
                  expansion_mode: str = "population_growth",

@@ -233,7 +233,6 @@ class ExchangeWorld:
         self.charter_app_by_country: Dict[str, Optional[str]] = {}
         self.premises_by_exchange: Dict[str, int] = {}
         self.proto_trading_days = 0
-        self.proto_trades: List[Trade] = []
         self.listings: List[Listing] = []
         self.holdings: Dict[str, Dict[str, int]] = {}  # ticker -> holder -> shares
         self.trades_list: List[Trade] = []
@@ -247,7 +246,6 @@ class ExchangeWorld:
         self.charter_pending = False
         self.charter_app_id: Optional[str] = None
         self.premises_days_remaining = 3
-        self.eligible_companies: List[str] = []
         self.delisted: List[str] = []
         self.shareholder_losses: List[str] = []
         self._listing_counter = 0
@@ -1224,8 +1222,6 @@ class ExchangeWorld:
                     if self.eligible(c)]
         eligible_corps = [co for co in self.registry.corporations.values()
                           if self.eligible_corporation(co)]
-        self.eligible_companies = [c.entity_id for c in eligible] + \
-            [co.entity_id for co in eligible_corps]
         ops = len(self.cw.operations)
         corps = len(self.registry.corporations)
         # Proto-trading: before any formal exchange, record a

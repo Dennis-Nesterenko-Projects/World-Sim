@@ -5,7 +5,6 @@ from world_sim.neutral_gen import (
     TOWN_TIMBER,
 )
 
-import pytest
 
 from world_sim.emergency import (
     EmergencyWorld, Incident, Station, distance_km, md5_offset,

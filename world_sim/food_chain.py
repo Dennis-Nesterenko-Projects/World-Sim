@@ -196,7 +196,6 @@ class FoodChainWorld:
         self._actual_margin_days: List[float] = []
         self._opening_bookings: Dict[int, float] = {}
         self.closures: List[Dict[str, object]] = []
-        self.institution_orders_log: List[Dict[str, object]] = []
         self._first_farm_towns: set = set()
         # Publish the layer flag before any step runs, so day-1
         # institution procurement already orders instead of
@@ -526,8 +525,6 @@ class FoodChainWorld:
                     market_filled[r.town] = float(r.flow_to_buyers) + float(r.sold_from_stock)
                     if r.clearing_price is not None:
                         market_clearing[r.town] = float(r.clearing_price)
-        self._market_filled_today = market_filled
-        self._market_clearing_today = market_clearing
         # Holder lane: today's institution food consumption, from
         # the hospitals' and stations' consumed counters (the base
         # step already ran today).
@@ -786,10 +783,6 @@ class FoodChainWorld:
                 if itown == town:
                     holders.institution_consume(day, town, inst_id, amount)
             holders.household_consume(day, town, hh_draw)
-            self.institution_orders_log.append({
-                "day": day, "town": town, "ordered": inst_need,
-                "filled": inst_filled,
-                "clearing": market_clearing.get(town, 6.0)})
             # Settlement shares move to settlement stocks, then the
             # settlement consumes from its own stock.
             for s in settlements_by_origin.get(town, []):

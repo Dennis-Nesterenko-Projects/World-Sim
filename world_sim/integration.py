@@ -189,13 +189,8 @@ LABOUR_ORDER = ("backbone_employed", "security", "emergency", "health",
 TRADE_SKILL = 1.0
 
 
-def clamp(x: float, lo: float, hi: float) -> float:
-    return max(lo, min(hi, x))
 
 
-def md5_offset(key: str) -> float:
-    digest = hashlib.md5(key.encode("utf-8")).hexdigest()
-    return int(digest[:8], 16) / 0xFFFFFFFF
 
 
 def _staff_total(obj) -> float:
@@ -285,8 +280,6 @@ class IntegrationWorld:
         # which would silently lose deaths for archived
         # incidents.  The running total preserves them exactly.
         self._emerg_cum_by_town: Dict[str, float] = {}
-        self._prev_demo_deaths: Dict[str, float] = {}
-        self._prev_health_deaths: Dict[str, float] = {}
         # --- unified graduates ---
         self.graduates_injected_by_town: Dict[str, float] = {}
         self.skill_weighted_by_town: Dict[str, float] = {}
@@ -324,7 +317,7 @@ class IntegrationWorld:
     # sub-world attribute, breadth-first, with a seen set.
     _WALK_ATTRS = ("base", "housing", "trades", "demo", "gov", "svc",
                    "uw", "cw", "inst", "exp", "trans", "vehicles",
-                   "fam", "media", "housing_world")
+                   "fam", "media")
 
     def _walk(self):
         stack = [self.base]
@@ -370,11 +363,6 @@ class IntegrationWorld:
         cache[key] = found
         return found
 
-    def _find_attr(self, attr: str):
-        for obj in self._walk():
-            if hasattr(obj, attr):
-                return getattr(obj, attr)
-        return None
 
     # -- Tier A item 10: step-local fusion caches -------------------
     # One schools pass and one outbreaks pass per step, replacing
@@ -727,8 +715,6 @@ class IntegrationWorld:
             self.deaths_emergency_by_town[town] = emergency
             self.deaths_other_by_town[town] = other
             self.deaths_excess_by_town[town] = excess
-        self._prev_demo_deaths = demo_now
-        self._prev_health_deaths = health_now
 
     # -- unified graduates ---------------------------------------------------
     def _update_graduates(self) -> None:

@@ -192,13 +192,7 @@ BASE_RENT_CITED = 2.50  # housing.BASE_RENT, cited not imported
 HOUSEHOLD_SIZE_CITED = 4.0  # housing.HOUSEHOLD_SIZE, cited
 LOSS_YEAR_MULTIPLIER = 240.0
 OUTPUT_PENALTY_PER_DAY = 0.25  # war numeric form, per-town accumulator
-OUTPUT_MULTIPLIER_ACTIVE = 0.75
 BUILDING_CODE_BANDS = {0.10: 1.00, 0.20: 0.85, 0.30: 0.70}
-LOSS_TYPES = (
-    "disaster_quake", "disaster_tsunami", "disaster_hurricane",
-    "disaster_tornado", "disaster_eruption", "disaster_slide",
-    "disaster_wildfire", "disaster_flood",
-)
 KIND_TO_LOSS = {
     "quake": "disaster_quake", "tsunami": "disaster_tsunami",
     "hurricane": "disaster_hurricane", "tornado": "disaster_tornado",

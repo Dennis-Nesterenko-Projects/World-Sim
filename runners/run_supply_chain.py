@@ -45,7 +45,7 @@ from __future__ import annotations
 import sys as _sys
 from pathlib import Path as _Path
 _sys.path.insert(0, str(_Path(__file__).resolve().parent.parent))
-from world_sim.paths import EVIDENCE_ROOT, REPO_ROOT, RUNS_ROOT, VAULTS_ROOT
+from world_sim.paths import   VAULTS_ROOT
 
 from world_sim.neutral_gen import (
     REGION_NAME,
@@ -53,7 +53,6 @@ from world_sim.neutral_gen import (
     TOWN_IRON,
 )
 
-from pathlib import Path
 
 from world_sim.population_groups import EmergentGroupEngine, PopulationGroup
 from world_sim.supply_chain import (

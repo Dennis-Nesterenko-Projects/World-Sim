@@ -11,7 +11,7 @@ Entities/County_Audit.md, Entities/Shadow_Ledger.md.
 import sys as _sys
 from pathlib import Path as _Path
 _sys.path.insert(0, str(_Path(__file__).resolve().parent.parent))
-from world_sim.paths import EVIDENCE_ROOT, REPO_ROOT, RUNS_ROOT, VAULTS_ROOT
+from world_sim.paths import   VAULTS_ROOT
 
 from world_sim.neutral_gen import (
     TOWN_GRAIN,
@@ -20,9 +20,7 @@ from world_sim.neutral_gen import (
 )
 
 import json
-import math
 import os
-import sys
 
 
 from world_sim.gt_australia import (  # noqa: E402
@@ -32,10 +30,8 @@ from world_sim.gt_australia import (  # noqa: E402
     AU_ENERGY_MIX,
     AU_PAYER_SHARES,
     AU_SCHOOL_AFFILIATION,
-    ROLE_TOWNS,
     UNFILLED_CALIB,
-    GT_Australia_World,
-)
+    GT_Australia_World)
 from world_sim.ground_truth_pilot import render_summary_sections  # noqa: E402
 
 DAYS = 75

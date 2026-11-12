@@ -161,8 +161,6 @@ from world_sim.services import TOWNS, TOWN_POPULATION
 AGEING_RETIREMENT_ELDERLY_DEATHS = 5.0
 
 
-def clamp(x: float, lo: float, hi: float) -> float:
-    return max(lo, min(hi, x))
 
 
 class DemographicsPackageWorld:
@@ -200,7 +198,7 @@ class DemographicsPackageWorld:
     # walk finds all four layers the package needs.
     _WALK_ATTRS = ("base", "housing", "trades", "demo", "gov", "svc",
                    "uw", "cw", "inst", "exp", "trans", "vehicles",
-                   "fam", "media", "housing_world")
+                   "fam", "media")
 
     def _walk(self):
         seen = set()

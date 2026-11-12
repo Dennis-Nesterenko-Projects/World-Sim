@@ -83,11 +83,6 @@ class EntityManager:
             raise KeyError(f"Entity '{entity_id}' not found in registry.")
         return entity
 
-    def update_entity(self, entity: EntityEnvelope) -> None:
-        if entity.entity_id not in self._entities:
-            raise KeyError(f"Entity '{entity.entity_id}' not registered.")
-        entity.version += 1
-        self._entities[entity.entity_id] = entity
 
     def list_entities(self, entity_type: Optional[str] = None) -> List[EntityEnvelope]:
         if entity_type:

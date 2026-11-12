@@ -177,11 +177,6 @@ COUNTY_SHAPES: Dict[str, Tuple[str, ...]] = {
 # Pilot convention (spec §2.1, flagged as chosen, not a real-world
 # figure and not a CALIB placeholder): three towns mirroring the
 # the first entry 12,000 / 9,000 / 6,000 split for comparability, total 27,000.
-TOWN_ROLE_POPULATIONS: Dict[str, float] = {
-    "capital": 12000.0,
-    "coastal": 9000.0,
-    "agricultural": 6000.0,
-}
 
 
 @dataclass(frozen=True)
@@ -466,9 +461,6 @@ class CountyAudit:
         return "\n".join(lines)
 
 
-# ---------------------------------------------------------------------------
-# Coastal-flag store (spec §2.1, §5 seam)
-# ---------------------------------------------------------------------------
 
 
 
@@ -670,43 +662,6 @@ def outlet_formation_outcome(form: str) -> bool:
     return form in ONLINE_SOCIAL_OUTLET_FORMS
 
 
-HOOK_PROPOSAL = """PROPOSED INNER HOOK — NOT WIRED IN (spec §1.3, main-agent approval required)
-
-Problem: no wrapper can safely start a pilot at academia stage 4 today.
-ConstructionWorld.academia_stage is internal state advanced by
-_advance_academia() and set by site completion (construction.py:2254).
-A bare wrapper setattr to 4 would leave academia_students,
-academia_faculty, academia_town, and academia_university_id at their
-defaults, so _graduates_and_research() would yield 5.0 graduates from
-nothing, with no university site ever completed. It would also skip
-the tutoring/school/college timeline entries without record.
-
-Proposal (smallest change that makes the overlay reachable):
-  * ConstructionWorld.__init__ gains `academia_start_stage: int = 0`
-    (default 0 = every pre-existing run unchanged; no other default
-    changes, no threshold changes).
-  * On first step, if academia_start_stage > 0, initialise:
-    academia_stage = academia_start_stage, academia_town = largest
-    town, academia_students / academia_faculty from ACADEMIA_SITE[stage],
-    and, for stage 4 only, academia_university_id plus departments
-    from current research problems (General Studies if none) — the
-    same initialisation site completion performs.
-  * EmergentGenerationWorld AcademiaState is explicitly NOT touched
-    by this hook; the pilot report must state that the overlay starts
-    the construction-world (telecom-gate) academia, not emergent
-    academia.
-  * The wrapper sets the field BEFORE the first base step (the
-    fertility precedent: a pre-step field, not a post-step rewrite),
-    and the pilot vault reports the skipped stages as an overlay
-    consequence.
-
-Default proof: with academia_start_stage = 0 (the default), the first-step
-initialisation branch never runs, so every pre-existing run — including
-the 75-day bail baseline (136 ops, $44,469.96, 27,018.8, 1/964.0) —
-is byte-identical. The hook must be proved by that exact gate before
-any pilot uses it, and it must NOT be written by a Phase 0 or Phase 1
-builder without main-agent approval.
-"""
 
 
 # ---------------------------------------------------------------------------

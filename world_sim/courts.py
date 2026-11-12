@@ -355,7 +355,6 @@ class JusticeWorld:
         self.protos: Dict[Tuple[str, str], CourtProto] = {}
         self.disputes: List[Dispute] = []
         self.events: List[CourtEvent] = []
-        self.blocked: List[str] = []
         self.detained: List[Detained] = []
         self.removed_roles: List[RemovedRole] = []
         self._counter = 0
@@ -1222,7 +1221,6 @@ class JusticeWorld:
         dispute.court_name = court.name
         dispute.status = "decided"
         dispute.decided_day = self.day
-        court.cases_heard += 0  # counted in _hear_cases
         # Crime cases: punishment, not civil award.
         if dispute.is_crime:
             if score >= 0.50:

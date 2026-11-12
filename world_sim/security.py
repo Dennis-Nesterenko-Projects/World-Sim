@@ -148,10 +148,6 @@ class SecurityForce:
         """Routine patrol coverage: only a fraction of full strength."""
         return round(self.effectiveness() * PATROL_FRACTION, 4)
 
-    def deployed_effectiveness(self) -> float:
-        """Strength brought to bear while deployed for an operation."""
-        mult = 1.0 if self.kind == "police" else 1.0
-        return round(self.effectiveness() * mult, 4)
 
 
 def make_police(location: str = TOWN_IRON) -> SecurityForce:

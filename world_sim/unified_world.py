@@ -162,7 +162,6 @@ from world_sim.conflict import ConflictState, Decision, generate_demands
 from world_sim.construction import (
     CFaction, ConstructionWorld, Town,
 )
-from world_sim.emergent_generation import LogEntry
 from world_sim.population_groups import EmergentGroupEngine, PopulationGroup
 from world_sim.security import make_military, make_police
 from world_sim.supply_chain import SupplyChainWorld
@@ -391,8 +390,6 @@ class UnifiedWorld:
         self.events: List[UnifiedEvent] = []
         self.cross_system: List[Dict] = []
         self._pending_wage_multiplier = 1.0
-        self._emergent_factor = 1.0
-        self._emergent_wage = 1.0
         self._tool_factor = 1.0
         self._last_lantern_record = None
         self._graduates_recorded = False

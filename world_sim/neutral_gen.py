@@ -389,7 +389,6 @@ def second_entry_kwargs(seed: int = SEED) -> Dict:
 # ------------------------------------------------------------------ cached
 # Generated once at import, cached, never regenerated in a step.
 _FIRST_NAMES = _first_names()
-_FIRST_KWARGS = first_entry_kwargs()
 _SECOND_KWARGS = second_entry_kwargs()
 
 # First-entry name constants.
@@ -429,8 +428,6 @@ def _town_id(town: str) -> str:
     return "town_" + town.lower()
 
 
-def _county_id(word: str) -> str:
-    return "county_" + word.lower()
 
 
 # ------------------------------------------------------------------ tables

@@ -227,7 +227,6 @@ BIRTH_RATE_ANNUAL = 0.012  # crude births per capita per sim year.
 # still suppresses births entirely.
 FERTILE_COHORTS = ("young_working", "prime_working")
 INITIAL_FERTILE_SHARE = INITIAL_SHARES["young_working"] + INITIAL_SHARES["prime_working"]
-FERTILE_BIRTH_RATE_ANNUAL = BIRTH_RATE_ANNUAL / INITIAL_FERTILE_SHARE
 
 # Labour participation by working cohort (model parameters).
 PARTICIPATION = {

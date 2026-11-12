@@ -14,7 +14,6 @@ from world_sim.neutral_gen import (
     COUNTY_IRON_NAME,
 )
 
-import math
 
 from world_sim.expansion import (
     CHARTER_SCORE_MIN,

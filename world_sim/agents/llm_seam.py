@@ -210,7 +210,6 @@ WAGE_MIN, WAGE_MAX = 1.00, 1.30
 NEGOTIATE_WAGE_MAX = 1.15
 REHIRE_MAX = 45.0
 REPLACE_MAX = 45.0
-HIRING_PLUS_TRAINING = 450.0  # $ per rehire, from world_sim/conflict.py
 DEPLOY_COSTS = {POLICE_ID: 5000.0, ARMY_ID: 20000.0}
 
 # (entity_id, component_type, attribute) keys, per action.
@@ -621,12 +620,6 @@ def rule_based_fallback(request: RequestContract) -> ResponseContract:
         confidence=0.8, model_id="rule_based", expected_effects=[])
 
 
-class RuleBasedSeamGateway(AgentGateway):
-    """Gateway wrapper around the rule-based fallback (the existing
-    rule-based gateway, adapted to the seam's one-actor contract)."""
-
-    def evaluate(self, request: RequestContract) -> ResponseContract:
-        return rule_based_fallback(request)
 
 
 class MockGateway(AgentGateway):

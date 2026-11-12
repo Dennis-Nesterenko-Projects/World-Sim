@@ -621,13 +621,6 @@ class MachineryWorld:
                     n += 1
         return n
 
-    def machine_factor(self, owner_id: str) -> float:
-        """Layer index only (NOT a backbone write): 1 + 0.05
-        per operating present machine, capped at 1.20."""
-        n = sum(1 for m in self.machines.values()
-                if m.owner_id == owner_id and m.owner_kind == "enterprise"
-                and m.location != "in_transit" and m.status == "operating")
-        return round(min(1.20, 1.0 + 0.05 * n), 4)
 
     # -- step ---------------------------------------------------------
     def step(self) -> None:

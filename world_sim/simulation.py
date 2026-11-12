@@ -188,9 +188,6 @@ class LegacyDemoOrchestrator:
     ) -> None:
         self.propagation_engine.register_deterministic_model(model_fn)
 
-    def register_daily_process(self, process_fn: Callable[[float], Optional[SimulationEvent]]) -> None:
-        """Register a deterministic daily aggregate process such as evaporation."""
-        self._daily_processes.append(process_fn)
 
     def register_agent_evaluator(
         self,

@@ -278,16 +278,6 @@ def cell_field(grid: EarthGrid, cell_id: int, field: str, day: int) -> float:
     return field_value(field, cell_id, day)
 
 
-def cell_static(grid: EarthGrid, cell_id: int) -> Dict[str, Any]:
-    """Static seed-derived values for one cell (accessor)."""
-    return {
-        "cell_id": cell_id,
-        "center": cell_center(cell_id),
-        "is_land": grid.is_land(cell_id),
-        "is_coastline": grid.is_coastline(cell_id),
-        "elevation_m": grid.elevation_of(cell_id),
-        "bathymetry_m": grid.bathymetry_of(cell_id),
-    }
 
 
 class TownCell:
@@ -328,9 +318,5 @@ def attach_town(town_name: str, lat: float, lon: float,
     return TownCell(town_name, cell_id_for(lat, lon), lat, lon, provenance)
 
 
-def land_cell_count(grid: EarthGrid) -> int:
-    return sum(1 for v in grid.mask if v == 1)
 
 
-def coastline_cell_ids(grid: EarthGrid) -> List[int]:
-    return [i for i, v in enumerate(grid.coastline) if v == 1]

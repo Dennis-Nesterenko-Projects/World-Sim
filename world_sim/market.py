@@ -450,8 +450,6 @@ class MarketWorld:
         # Read-only accumulator; fills and prices unchanged.
         self.mkt_shadow_by_town: Dict[str, float] = {}
         self.mkt_spoiled_total = 0.0
-        self.competence_fallback_used = False
-        self.traits_fallback_used = False
         self._cache: Dict[str, object] = {}
 
     def _ensure_state(self) -> None:
@@ -761,12 +759,10 @@ class MarketWorld:
     def _competence(self, town: str) -> float:
         tr = self._traits()
         if tr is None:
-            self.traits_fallback_used = True
             return 0.0
         try:
             return float(tr._trait_for(town).competence)
         except Exception:
-            self.competence_fallback_used = True
             return 0.0
 
     def _blended_wage(self, town: str) -> float:

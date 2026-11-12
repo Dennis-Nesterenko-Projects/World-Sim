@@ -214,7 +214,6 @@ SEED_CAPITAL = 300.0
 SPONSOR_MIN_CASH = 300.0
 PROTO_DAYS = 3
 PREMISES_DAYS = 3
-WAGE_PER_DAY = 2.0
 MGMT_RENTAL_MIN = 100
 BROKER_STOCK_MIN = 1000
 FAMILIES_MIN = 3
@@ -230,12 +229,8 @@ SALE_LOW_CASH_THRESHOLD = 20.0
 SALE_LOW_CASH_DAYS = 5
 
 
-def clamp(x: float, lo: float, hi: float) -> float:
-    return max(lo, min(hi, x))
 
 
-def md5_offset(key: str) -> int:
-    return int(hashlib.md5(key.encode()).hexdigest(), 16)
 
 
 @dataclass

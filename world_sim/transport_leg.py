@@ -118,8 +118,6 @@ TOL = 1e-6
 PRIORITY = {"contract": 1, "distributor": 2, "spot": 3}
 
 
-def _md5_unit(key: str) -> float:
-    return int(hashlib.md5(key.encode()).hexdigest()[:8], 16) / 0xFFFFFFFF
 
 
 def _clamp(x: float, lo: float, hi: float) -> float:
@@ -223,7 +221,7 @@ class StaffRegister:
         """A driver's register entry moves town with the driver
         (vehicles precedent: driver relocates on arrival). The
         ledger claim transfers town; it is never duplicated."""
-        key = (old_town, holder_id) if False else (holder_id, old_town)
+        key = (holder_id, old_town)
         ent = self.entries.pop(key, None)
         if ent is None:
             return False
@@ -1361,10 +1359,6 @@ class TransportLegWorld:
                     seller = reg.companies.get(c.seller_id)
                     if buyer is None or seller is None:
                         continue
-                    if buyer.town == home and seller.town == town:
-                        # Contract backhaul would be created here;
-                        # unreachable while contracts are same-town.
-                        pass
             # (b) Distributor stock movement to a home shortage.
             has_staged_backhaul = any(
                 s.status == "staged"

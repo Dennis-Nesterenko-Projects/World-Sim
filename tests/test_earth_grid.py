@@ -4,7 +4,6 @@ No seed artifact needed: grids here are built from explicit synthetic
 arrays. Seed-dependent checks live in test_earth_seed.py.
 """
 
-import math
 import re
 
 import pytest

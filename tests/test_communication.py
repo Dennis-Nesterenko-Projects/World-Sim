@@ -1,6 +1,6 @@
 """Tests for communication infrastructure and tech trees."""
 
-from world_sim.communication import CommunicationLayer, delay_for
+from world_sim.communication import  delay_for
 
 
 def test_delay_formula():

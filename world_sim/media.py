@@ -216,8 +216,6 @@ def clamp(x: float, lo: float, hi: float) -> float:
     return max(lo, min(hi, x))
 
 
-def md5_offset(key: str) -> int:
-    return int(hashlib.md5(key.encode()).hexdigest(), 16)
 
 
 def price_factor(sub_price: float, wage: float) -> float:
@@ -521,12 +519,6 @@ class MediaWorld:
                        key=lambda kv: kv[1]["influence"])[0]
         return ""
 
-    def _audience(self, town: str, medium: str) -> float:
-        # Kept for backward-compatible single-outlet reporting:
-        # the flat penetration audience an outlet would hold
-        # alone.  The live rule is _audience_shares, which splits
-        # the addressable audience among competing outlets.
-        return TOWN_POPULATION[town] * MEDIUM_SPECS[medium]["penetration"]
 
     def _outlet_weight(self, m: MediaCompany, affinities: Dict[str, float]) -> float:
         """One outlet's readership weight: credibility x stance

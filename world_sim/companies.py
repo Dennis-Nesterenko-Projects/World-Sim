@@ -1784,13 +1784,6 @@ class CompaniesWorld:
                 self.refuse_generated_total += gen
         # Demolition debris: 2.0 x capacity for operations that
         # closed today (present in the snapshot, gone now).
-        for oid in self._op_ids_snapshot - set(self.cw.operations.keys()):
-            # Capacity at closure is not recoverable from the
-            # snapshot, so use the town's mean operation capacity
-            # as a documented proxy only if we cannot recover it;
-            # in practice closures are rare and the amount is
-            # logged per town, not per site.
-            pass
         # Closures are detected in _merge_day via the op-id diff
         # before it is overwritten; see _record_closures().
 
@@ -2008,7 +2001,6 @@ class CompaniesWorld:
         # record the blocked set, and the run report counts a
         # site as refuse-stalled if it appears in the backbone's
         # stall log with a refuse reason.
-        self._blocked_sites_today = blocked_sites
 
     # -- one day ---------------------------------------------------------------
     def step(self) -> None:

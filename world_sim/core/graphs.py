@@ -88,9 +88,6 @@ class CausalGraph:
         """Returns direct causal parents of an event."""
         return set(self._parents.get(event_id, set()))
 
-    def get_consequences(self, event_id: str) -> Set[str]:
-        """Returns direct causal children of an event."""
-        return set(self._children.get(event_id, set()))
 
     def get_full_causal_chain(self, event_id: str, max_depth: int = 10) -> List[str]:
         """Trace backward up the causal tree to find origin events."""

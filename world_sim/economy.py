@@ -205,12 +205,8 @@ FALLBACK_SKILL = 0.50
 FALLBACK_BORROW_RATE = 0.1058
 
 
-def clamp(x: float, lo: float, hi: float) -> float:
-    return max(lo, min(hi, x))
 
 
-def md5_offset(key: str) -> float:
-    return int(hashlib.md5(key.encode()).hexdigest()[:8], 16) / 0xFFFFFFFF
 
 
 @dataclass

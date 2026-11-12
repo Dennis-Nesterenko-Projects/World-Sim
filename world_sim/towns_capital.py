@@ -195,8 +195,6 @@ CAPITAL_STAFF_PER_1000 = 1  # one staff per 1,000 capital residents
 COUNTY_POP_MIN = 2_000.0  # unchanged from the expansion layer
 
 
-def clamp(x: float, lo: float, hi: float) -> float:
-    return max(lo, min(hi, x))
 
 
 @dataclass
@@ -256,7 +254,7 @@ class TownsCapitalWorld:
             yield obj
             for attr in ("base", "housing", "trades", "demo", "gov", "svc",
                          "uw", "cw", "inst", "exp", "trans", "vehicles",
-                         "fam", "media", "housing_world"):
+                         "fam", "media"):
                 try:
                     child = getattr(obj, attr, None)
                 except Exception:

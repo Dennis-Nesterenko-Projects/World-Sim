@@ -546,11 +546,6 @@ class BorderCoreWorld:
             return 1.0 / r if r else 1.0
         return 1.0
 
-    def _to_importer(self, amount_exp: float, exp_country: str,
-                     imp_country: str, rate: float) -> float:
-        """Convert an exporter-currency amount to importer currency
-        at the operative multiplier `rate` (from _pair_rate)."""
-        return amount_exp * rate
 
     # -- freight ------------------------------------------------------
     def _freight_terms(self, km: float, spec: str, wage_town: str,

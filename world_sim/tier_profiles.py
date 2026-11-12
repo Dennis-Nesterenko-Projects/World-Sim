@@ -111,19 +111,7 @@ _FAMILIES = (
 FAMILY_COUNT = 34
 assert len(_FAMILIES) == FAMILY_COUNT
 
-_REPORTING = {
-    "Max": "Daily records",
-    "High": "Daily, reduced verbosity",
-    "Balanced": "Daily, reduced detail",
-    "Low": "Period-only detail",
-}
 
-_SPATIAL = {
-    "Max": "Base 1-degree",
-    "High": "Base 1-degree",
-    "Balanced": "2-degree, 2x2 base cells",
-    "Low": "3-degree, 3x3 base cells",
-}
 
 _MULTIPLIER = {"Max": 1, "High": 1, "Balanced": 2, "Low": 3}
 

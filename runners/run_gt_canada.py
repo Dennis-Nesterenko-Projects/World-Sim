@@ -17,17 +17,14 @@ from __future__ import annotations
 import sys as _sys
 from pathlib import Path as _Path
 _sys.path.insert(0, str(_Path(__file__).resolve().parent.parent))
-from world_sim.paths import EVIDENCE_ROOT, REPO_ROOT, RUNS_ROOT, VAULTS_ROOT
+from world_sim.paths import   VAULTS_ROOT
 
 import json
-from pathlib import Path
 
 from world_sim.gt_canada import (
     CALIB_PROVENANCE,
     PAYER_SHARES,
-    ROLE_TOWNS,
-    GT_Canada_World,
-)
+    GT_Canada_World)
 from world_sim.ground_truth_pilot import render_summary_sections
 
 VAULT = VAULTS_ROOT / "GT_Canada_Vault"

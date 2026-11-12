@@ -967,12 +967,6 @@ class ReligionCultureWorld:
             if org.status == "operating" and org.members > org.capacity + 1.0:
                 gaps.append(f"org {org.org_id}: members {org.members:.1f} "
                             f"> capacity {org.capacity:.1f}")
-            if org.members < 0 or org.cash < -1.0 and org.status == "operating":
-                # Closed organisations may end negative; operating
-                # ones are only flagged if distress has not yet
-                # closed them, which the step rule handles within
-                # 10 days — so this is a soft check, not a gap.
-                pass
         for town in self.places():
             if town not in self.cohesion_by_town:
                 gaps.append(f"indices missing for {town}")

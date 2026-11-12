@@ -3,7 +3,7 @@ from world_sim.neutral_gen import (
     TOWN_IRON,
 )
 
-from world_sim.budgets import BudgetLayer, income_factor
+from world_sim.budgets import  income_factor
 
 
 def test_income_factor_bounds():
