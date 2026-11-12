@@ -107,31 +107,3 @@ def housing_stock(housing: Any, town: str) -> Any:
     return housing_stocks(housing)[town]
 
 
-def adjust_resource(town: Any, resource: str, delta: float,
-                    reason: str, actor: str,
-                    allow_shortfall: bool = False) -> None:
-    """Apply ``delta`` to ``town.resources[resource]`` (write).
-
-    Refuses a negative resulting stock unless ``allow_shortfall`` is
-    set, in which case the negative is applied and recorded in
-    ``SHORTFALL_EVENTS``.  ``reason`` and ``actor`` are required so
-    every write is attributable; they are carried on the shortfall
-    record, not on the town object (the town dict holds numbers only).
-    """
-    if town is None:
-        raise ValueError("adjust_resource: town is None")
-    resources = getattr(town, "resources", None)
-    if resources is None:
-        raise ValueError("adjust_resource: town has no resources dict")
-    new_value = float(resources.get(resource, 0.0)) + float(delta)
-    if new_value < 0.0 and not allow_shortfall:
-        raise ValueError(
-            f"adjust_resource refused: {resource} would go negative "
-            f"({new_value}) for town {getattr(town, 'name', '?')}; "
-            f"pass allow_shortfall=True with reason={reason!r} "
-            f"actor={actor!r} to apply it explicitly")
-    if new_value < 0.0:
-        SHORTFALL_EVENTS.append(
-            (str(getattr(town, "name", "?")), resource, float(delta),
-             reason, actor))
-    resources[resource] = new_value

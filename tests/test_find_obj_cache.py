@@ -98,17 +98,6 @@ def test_cache_rebuilds_when_chain_root_replaced():
     assert world._find_cache_misses == misses_before + 1
 
 
-def test_explicit_invalidation_rebuilds():
-    world = BailWorld(seed=20261024)
-    world._find_obj("EconomyWorld")
-    assert world._find_cache_misses == 1
-    world._invalidate_find_cache()
-    assert world._find_cache == {}
-    assert world._find_cache_hits == 0
-    assert world._find_cache_misses == 0
-    econ = world._find_obj("EconomyWorld")
-    assert econ is _walk_first(world, "EconomyWorld")
-    assert world._find_cache_misses == 1
 
 
 def test_cache_insertion_order_preserved():

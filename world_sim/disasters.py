@@ -572,19 +572,6 @@ class DisasterWorld:
                         "channels are concerned)")
 
     # -- GE-2 API + probe ---------------------------------------------
-    def add_stress(self, fault_system: int, amount: float,
-                   reason: str, actor: str) -> float:
-        """GE-2 writer (R5-11(i)): the SAME stress stock DI-1
-        reads, under reason/actor discipline. No new activity
-        system is built here; the live activity reader is a
-        named follow-up."""
-        if not reason or not actor:
-            raise ValueError("add_stress requires reason and actor")
-        self.stress[fault_system] = self.stress.get(fault_system, 0.0) + float(amount)
-        if fault_system not in self._fault_systems:
-            self._fault_systems.append(fault_system)
-            self._fault_systems.sort()
-        return self.stress[fault_system]
 
     # -- rolling sums ---------------------------------------------------
     def _update_rolling(self, day: int) -> List[float]:
@@ -1367,32 +1354,3 @@ class DisasterWorld:
         return self.ocean.sea_level_m
 
     # -- records ----------------------------------------------------------
-    def summary_record(self) -> dict:
-        """Disaster reference record, summary-only (Q-5 pattern):
-        no cell arrays, only counts + totals + fingerprint."""
-        by_kind: Dict[str, int] = {}
-        towns: set = set()
-        displacement = 0.0
-        loss_total = 0.0
-        for ev in self.events:
-            by_kind[ev.kind] = by_kind.get(ev.kind, 0) + 1
-            towns.update(ev.towns_hit)
-            displacement += ev.displacement
-            loss_total += sum(r["amount"] for r in ev.loss_records)
-        fingerprint = hashlib.md5(
-            ",".join(sorted(e.event_id for e in self.events)).encode(
-                "utf-8")).hexdigest()
-        return {
-            "day": self.day,
-            "event_count": len(self.events),
-            "events_by_kind": by_kind,
-            "towns_hit_total": len(towns),
-            "displacement_total": displacement,
-            "loss_total": loss_total,
-            "active_storms": len(self.storms),
-            "active_waves": len(self.waves),
-            "active_fires": len(self.fires),
-            "storm_history": (self.ocean.storm_history
-                              if self.ocean is not None else None),
-            "fingerprint": fingerprint,
-        }

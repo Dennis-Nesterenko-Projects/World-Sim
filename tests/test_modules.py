@@ -26,7 +26,6 @@ from world_sim.modules import (
     MODULE_STAFF,
     NICHE_MIN_UNFILLED_SHARE as MOD_NICHE_MIN_UNFILLED_SHARE,
     NICHE_MIN_UNMET_DAYS as MOD_NICHE_MIN_UNMET_DAYS,
-    WAGE_PER_DAY,
     ModuleBook,
     eligible_kinds_for_sector,
     module_daily_profit,
@@ -91,7 +90,6 @@ def test_constants_mirror_sources():
     assert MODULE_COOLDOWN_DAYS == ACQ_PERIOD_DAYS == 30
     assert MODULE_HORIZON_MAX == HORIZON_DAYS == 90
     assert MODULE_REMOVAL_FRACTION == 0.10
-    assert WAGE_PER_DAY == 2.0
     assert BASE_HANDLING == 0.50
 
 

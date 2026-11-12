@@ -22,7 +22,6 @@ from world_sim.wage_clearing import (
     BASE_BAND_WAGE,
     MAX_DAILY_MOVE,
     NEUTRAL_FREE_SHARE,
-    WageClearingWorld,
     adjust_wage,
     free_shares_from_ledgers,
     target_wage,
@@ -83,8 +82,6 @@ def test_wrapper_retired():
 
     from world_sim.bail_prison import BailWorld
 
-    with pytest.raises(RuntimeError):
-        WageClearingWorld(seed=20261024)
     # The backbone chain itself carries the wage now.
     world = BailWorld(seed=20261024)
     assert world._find_obj("EconomyWorld") is not None

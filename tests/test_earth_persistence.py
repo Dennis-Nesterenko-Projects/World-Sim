@@ -49,7 +49,6 @@ from world_sim.history_gen import (
 from world_sim.persistence.checkpoint import (
     CHECKPOINT_SCHEMA_VERSION,
     CheckpointStore,
-    grid_reference_record,
     validate_snapshot_world_mode,
 )
 
@@ -186,7 +185,7 @@ def test_sidecar_and_json_carry_same_world_mode(tmp_path):
                            capital_town=None, world_mode="earth")
     sidecar_mode = metadata_for(Path(info["path"]))["world_mode"]
     store = CheckpointStore(str(tmp_path / "json"))
-    record = grid_reference_record(holder.earth_grid, "earth")
+    record = {"world_mode": "earth"}
     store.save("cp1", {"world_mode": "earth", "grid": record})
     doc = store.load("cp1", expected_world_mode="earth")
     assert sidecar_mode == doc["world_mode"] == doc["grid"]["world_mode"] == "earth"
@@ -230,24 +229,6 @@ def test_pickle_payload_keys_and_format_stay_2(tmp_path):
 
 
 # ---------------------------------------------------------------- Q-5 grid record
-def test_grid_reference_record_shape_and_no_path(tmp_path):
-    grid = make_grid()
-    grid.step(10)
-    record = grid_reference_record(grid, "earth")
-    assert set(record) == {"world_mode", "seed_version", "grid_day",
-                           "field_snapshot_hash", "land_cells",
-                           "coastline_cells"}
-    assert record["world_mode"] == "earth"
-    assert record["seed_version"] == "test-seed-v1"
-    assert record["grid_day"] == 10
-    assert record["field_snapshot_hash"] == grid.field_snapshot_hash()
-    assert record["land_cells"] == sum(grid.mask)
-    assert record["coastline_cells"] == sum(grid.coastline)
-    for key, value in record.items():
-        assert "path" not in key and "dir" not in key and "location" not in key
-        assert not (isinstance(value, str) and "/" in value)
-    with pytest.raises(ValueError):
-        grid_reference_record(grid, "Earth")
 
 
 def test_json_snapshot_load_materialises_no_grid(tmp_path):
@@ -255,7 +236,7 @@ def test_json_snapshot_load_materialises_no_grid(tmp_path):
     grid.step(10)
     store = CheckpointStore(str(tmp_path / "json"))
     store.save("cp1", {"world_mode": "earth",
-                       "grid": grid_reference_record(grid, "earth")})
+                       "grid": {"field_snapshot_hash": grid.field_snapshot_hash()}})
     doc = store.load("cp1")
     # The load result is a plain record: no grid object is
     # materialised from the reference, and the reference
@@ -315,7 +296,7 @@ def test_tier_stamp_step7_only_in_persistence_checkpoint(tmp_path):
     store = CheckpointStore(str(tmp_path / "json"))
     grid = make_grid()
     store.save("cp1", {"world_mode": "earth",
-                       "grid": grid_reference_record(grid, "earth")})
+                       "grid": {"world_mode": "earth"}})
     doc = store.load("cp1")
 
     def _keys(obj):

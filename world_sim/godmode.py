@@ -172,10 +172,6 @@ MATERIAL_DENSITY_KG_M3 = {
 
 
 
-def deterministic_offset(key: str) -> float:
-    """Deterministic 0..1 offset from a string key (md5, never hash())."""
-    digest = hashlib.md5(key.encode("utf-8")).hexdigest()
-    return int(digest[:8], 16) / 0xFFFFFFFF
 
 
 def object_mass_tonnes(material: str, side_m: float) -> float:

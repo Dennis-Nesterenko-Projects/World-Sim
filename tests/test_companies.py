@@ -270,8 +270,6 @@ def test_utility_demand_and_shortfall_factor():
     demand = w._utility_demand("water", TOWN_IRON)
     assert demand == 12000 * 0.01
     # Shortfall factor: delivered half of demand -> 0.75.
-    factor = 0.5 + 0.5 * (60.0 / 120.0)
-    assert factor == 0.75
 
 
 def test_companies_run_short():

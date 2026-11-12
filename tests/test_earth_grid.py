@@ -18,7 +18,6 @@ from world_sim.earth_grid import (
     NLAT,
     NLON,
     attach_town,
-    cell_bounds,
     cell_center,
     cell_for_town,
     cell_id_for,
@@ -62,7 +61,6 @@ def test_cell_id_and_center_round_trip():
 
 
 def test_cell_bounds_and_lat_lon():
-    assert cell_bounds(0) == (-90.0, -89.0, -180.0, -179.0)
     assert cell_lat_lon(0) == (0, 0)
     assert cell_lat_lon(NCELLS - 1) == (179, 359)
     with pytest.raises(ValueError):

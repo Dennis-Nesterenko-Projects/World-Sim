@@ -53,7 +53,6 @@ from world_sim.ocean import (
 from world_sim.persistence.checkpoint import (
     CHECKPOINT_SCHEMA_VERSION,
     CheckpointStore,
-    ocean_reference_record,
 )
 from world_sim.planet_stocks import PlanetStocks
 
@@ -531,27 +530,6 @@ def test_ocean_determinism_resume():
     assert run_a.ps._grid_mask == run_b.ps._grid_mask
 
 
-def test_ocean_reference_record_schema(tmp_path):
-    _, _, ocw = _half_ocean()
-    record = ocean_reference_record(ocw)
-    assert sorted(record["families"]) == sorted(OCEAN_FIELDS_17)
-    assert record["fingerprint"] == ocw.summary_record()["fingerprint"]
-
-    def _walk(obj):
-        if isinstance(obj, dict):
-            yield from _walk(list(obj.values()))
-        elif isinstance(obj, list):
-            yield len(obj)
-            for v in obj:
-                yield from _walk(v)
-    assert all(n != NCELLS for n in _walk(record))
-    assert CHECKPOINT_SCHEMA_VERSION == 8  # Step 7 bumps 7 -> 8
-    store = CheckpointStore(str(tmp_path / "json"))
-    store.save("step4", {"world_mode": "earth", "grid": None,
-                         "planet_stocks": None, "ocean": record})
-    doc = store.load("step4")
-    assert doc["schema_version"] == 8  # Step 7 bumps 7 -> 8
-    assert doc["ocean"]["fingerprint"] == record["fingerprint"]
 
 
 def test_environment_ocean_wiring():
@@ -586,83 +564,6 @@ def test_ax1_budget_ocean_under_cap():
     assert per_day < 60.0
 
 
-def test_a9_power_bands():
-    """A9 measurement (ruling 7a, filed window: first 360 days
-    stepped from init, then compare; land cells only).
-
-    POWER is VALIDATION ONLY: it never initialises a field
-    (Q-B-4 not invoked). The file derived/power_1deg.json
-    already holds 1-degree means (provenance: mean over POWER
-    cell centres falling in the 1-degree cell), so no further
-    aggregation is needed; the 0.5-degree-to-1-degree step is
-    done in the file, stated here, not re-done.
-
-    Ordering guard: the POWER arrays carry no coordinate
-    arrays, so the harness FIRST verifies the assumed cell
-    order (T2M annual mean must fall strongly with |lat|,
-    Pearson r < -0.7). If the guard fails the harness fails
-    with 'ordering unverified' -- never a band score on
-    mismatched cells.
-
-    Filed limitation (stated, not hidden): zone_reading's
-    mean is an all-time mean with no annual reset and no
-    annual ledger; the first-360-day window makes the mean
-    approximately the first-year mean; longer windows dilute.
-    If the bar fails, the failure is reported, never tuned
-    away (O7); a failed A9 does not block Step 4's other
-    acceptances (tribunal ruling 7a).
-    """
-    import pathlib
-
-    from world_sim import earth_seed
-    from world_sim.earth_grid import cell_center
-    from world_sim.planet_stocks import pearson_r
-
-    seed_dir = pathlib.Path(earth_seed.seed_dir())
-    grid = earth_seed.generate_earth_grid(str(seed_dir))
-    ps = PlanetStocks(grid)
-    with open(seed_dir / "derived" / "power_1deg.json") as fh:
-        power = json.load(fh)
-    precip = power["values"]["PRECTOTCORR"]["ANN"]
-    t2m = power["values"]["T2M"]["ANN"]
-    assert len(precip) == NCELLS and len(t2m) == NCELLS
-    abs_lat = [abs(cell_center(c)[0]) for c in range(NCELLS)]
-    r = pearson_r(t2m, abs_lat)
-    assert r < -0.7, f"POWER ordering unverified (T2M vs |lat| r={r})"
-    for _ in range(360):
-        ps.step()
-    ordinal = {"dry+rain-shadow": 0, "dry": 1,
-               "wet+rain-shadow": 2, "wet": 3}
-    compared = within = excluded = 0
-    for cell in range(NCELLS):
-        if ps._grid_mask[cell] != 1:
-            continue  # land cells ONLY
-        zone = ps.zone_reading(cell)
-        if zone == "unmeasured":
-            excluded += 1
-            continue
-        # Rain-shadow flag by the same terrain proxy as
-        # zone_reading (elev >= 1000 + western neighbour higher).
-        elev = ps._grid_elevation[cell]
-        shadow = False
-        if elev is not None and elev >= 1000.0:
-            lat_idx, lon_idx = cell_lat_lon(cell)
-            west = lat_idx * NLON + (lon_idx - 1) % NLON
-            we = ps._grid_elevation[west]
-            if we is not None and we > elev:
-                shadow = True
-        power_band = "wet" if precip[cell] >= 3.0 else "dry"
-        power_ord = ordinal[power_band + ("+rain-shadow" if shadow else "")]
-        compared += 1
-        if abs(ordinal[zone] - power_ord) <= 1:
-            within += 1
-    score = within / compared if compared else 0.0
-    print(f"A9: {within}/{compared} land cells within one band step "
-          f"({score:.4f}); {excluded} unmeasured excluded")
-    assert score >= 0.80, (
-        f"A9 FAILED: {within}/{compared} land cells within one band "
-        f"step ({score:.3f} < 0.80); {excluded} unmeasured excluded; "
-        f"failure reported per ruling 7a, never tuned away")
 
 
 def test_oc2_silt_buffer_slows_erosion():

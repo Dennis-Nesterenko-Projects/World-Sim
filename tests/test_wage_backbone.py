@@ -32,7 +32,6 @@ import pytest
 from world_sim.wage_service import (
     BASE_BAND_WAGE,
     blended_wage,
-    published_band_wage,
     published_blended_wage,
 )
 
@@ -60,10 +59,6 @@ def test_published_blended_exact_mean_and_flat_fallback():
     assert published_blended_wage(None, TOWN_IRON) == 2.0
 
 
-def test_published_band_exact_and_base_fallback():
-    cw = _cw(bands={"unskilled": 1.44, "skilled": 2.40, "professional": 3.84})
-    assert published_band_wage(cw, "skilled") == 2.40
-    assert published_band_wage(_cw(), "skilled") == BASE_BAND_WAGE["skilled"]
 
 
 def test_blended_is_skill_weighted_mean_not_a_fourth_wage():

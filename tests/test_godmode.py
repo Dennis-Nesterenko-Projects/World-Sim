@@ -18,7 +18,7 @@ from world_sim.neutral_gen import (
 import pytest
 
 from world_sim.godmode import (
-    GodModeWorld, OPERATOR_FUND_SEED, deterministic_offset,
+    GodModeWorld, OPERATOR_FUND_SEED,
     hauling_loads, object_mass_tonnes,
 )
 
@@ -33,10 +33,6 @@ def test_object_mass_and_hauling_loads():
         object_mass_tonnes("unobtainium", 10.0)
     with pytest.raises(ValueError):
         object_mass_tonnes("tungsten", 0.0)
-    # Deterministic offset uses md5, never Python hash().
-    assert deterministic_offset(TOWN_IRON.lower()) == deterministic_offset(
-        TOWN_IRON.lower())
-    assert 0.0 <= deterministic_offset(TOWN_IRON.lower()) <= 1.0
 
 
 def test_spawn_object_accounting_and_hauling():

@@ -109,91 +109,12 @@ def validate_tier_stamp(stamp) -> None:
 WORLD_MODES = ("earth", "generated")
 
 
-def grid_reference_record(grid, world_mode: str) -> Dict[str, Any]:
-    """Build the Q-5 JSON grid record for a checkpoint.
-
-    Reference + fingerprint, NOT the full static arrays:
-    ``world_mode``, ``seed_version`` (copied at runtime off
-    the grid object — never a hardcoded literal, so this
-    module never names the seed artifact and never imports
-    its reader), grid day, the grid's ``field_snapshot_hash``
-    for that day, and land/coastline cell counts.  NO
-    filesystem path, NO directory name, NO artifact
-    location: the record is provenance and identity only
-    and must never be used as a load path.  For a world
-    with no grid the caller stores the ``grid`` key with
-    value None instead of calling this function — never a
-    fabricated reference.  Duck-typed: the grid argument
-    only needs ``seed_version``, ``day``, ``mask``,
-    ``coastline``, and ``field_snapshot_hash()``.
-    """
-    if world_mode not in WORLD_MODES:
-        raise ValueError(f"unknown world_mode {world_mode!r}")
-    return {
-        "world_mode": world_mode,
-        "seed_version": grid.seed_version,
-        "grid_day": int(grid.day),
-        "field_snapshot_hash": grid.field_snapshot_hash(),
-        "land_cells": sum(1 for v in grid.mask if v == 1),
-        "coastline_cells": sum(1 for v in grid.coastline if v == 1),
-    }
 
 
-def planet_stocks_reference_record(planet_stocks) -> Dict[str, Any]:
-    """Build the Step 3 Q-5-pattern planet-stocks record.
-
-    Named summary/reference fields ONLY: per-family totals +
-    fingerprint from ``planet_stocks.summary_record()``, plus
-    the day and seed version. NEVER full cell arrays. For a
-    world with no planet stocks the caller stores the
-    ``planet_stocks`` key with value None instead of calling
-    this function — never a fabricated reference. Duck-typed:
-    the argument only needs ``summary_record()``.
-    """
-    record = planet_stocks.summary_record()
-    return {
-        "families": record["families"],
-        "fingerprint": record["fingerprint"],
-    }
 
 
-def ocean_reference_record(ocean) -> Dict[str, Any]:
-    """Build the Step 4 Q-5-pattern ocean record.
-
-    Named summary/reference fields ONLY: the 17 filed fields
-    from ``OceanWorld.summary_record()`` + fingerprint.
-    NEVER cell arrays. For a world with no ocean the caller
-    stores the ``ocean`` key with value None instead of
-    calling this function -- never a fabricated reference.
-    Duck-typed: the argument only needs ``summary_record()``.
-    """
-    record = ocean.summary_record()
-    fields = {k: v for k, v in record.items() if k != "fingerprint"}
-    return {
-        "families": fields,
-        "fingerprint": record["fingerprint"],
-    }
 
 
-def land_ice_reference_record(land_ice) -> Optional[Dict[str, Any]]:
-    """Build the land-ice Q-5-pattern record.
-
-    Named summary/reference fields ONLY: the 7 filed fields
-    from ``LandIceWorld.summary_record()`` + fingerprint.
-    NEVER cell arrays. Returns None when no land ice is
-    attached -- never a fabricated reference. (Differs from
-    ``ocean_reference_record`` deliberately: F-LI-4 puts the
-    None case inside this wrapper.) Duck-typed: the argument
-    only needs ``summary_record()``.
-    """
-    if land_ice is None:
-        return None
-    record = land_ice.summary_record()
-    fields = {k: v for k, v in record.items() if k != "fingerprint"}
-    return {
-        "families": fields,
-        "fingerprint": record["fingerprint"],
-    }
 
 
 def validate_snapshot_world_mode(document: Dict[str, Any],

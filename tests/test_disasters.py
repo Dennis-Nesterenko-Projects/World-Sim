@@ -184,19 +184,6 @@ def test_di1_zero_quakes_without_faults_or_stress():
     assert [e for e in dis.events if e.kind == "quake"] == []
 
 
-def test_di1_ge2_twin_and_reason_actor():
-    cell = _cell(100, 300)
-    grid, ps, ocw, dis = _world(fault_cells=(cell,))
-    grid2, ps2, ocw2, dis2 = _world(fault_cells=(cell,))
-    dis.stress[0] = 9.0
-    dis2.stress[0] = 9.0
-    dis.add_stress(0, 1.5, "injection", "GE-2")
-    with pytest.raises(ValueError):
-        dis.add_stress(0, 1.0, "", "GE-2")
-    dis.step(day=1)
-    dis2.step(day=1)
-    assert len([e for e in dis.events if e.kind == "quake"]) == 1
-    assert [e for e in dis2.events if e.kind == "quake"] == []
 
 
 def test_di1_damage_to_town_stock():
@@ -574,13 +561,3 @@ def test_schema_bump_and_old_refusal(tmp_path):
         store.load("old")
 
 
-def test_summary_record_shape():
-    grid, ps, ocw, dis = _world()
-    dis.step(day=1)
-    rec = dis.summary_record()
-    assert rec["day"] == 1
-    assert set(rec) == {"day", "event_count", "events_by_kind",
-                        "towns_hit_total", "displacement_total",
-                        "loss_total", "active_storms", "active_waves",
-                        "active_fires", "storm_history", "fingerprint"}
-    assert rec["event_count"] == len(dis.events)

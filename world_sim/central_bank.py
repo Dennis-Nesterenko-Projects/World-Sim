@@ -222,14 +222,6 @@ def policy_rate(credit_ratio: float, rent_inflation: float,
         POLICY_MIN, POLICY_MAX)
 
 
-def lending_rate(base_rate: float, policy: float) -> float:
-    """Lending rate from a base supply/demand rate and policy.
-
-    This mirrors the institutions hook: base + (policy -
-    0.03), clamped to [0.03, 0.30].  Kept as a pure function
-    so tests can prove the linkage without a full world.
-    """
-    return clamp(base_rate + (policy - POLICY_BASE), 0.03, 0.30)
 
 
 def is_distressed(cash: float, equity: float, deposits: float) -> bool:

@@ -39,7 +39,6 @@ import pytest
 
 from world_sim.world_state import (
     SHORTFALL_EVENTS,
-    adjust_resource,
     town_population,
     town_resource,
     town_stock_cover,
@@ -72,30 +71,10 @@ def test_reads_tolerate_missing_town():
     assert town_stock_cover(None, "grain") == 0.0
 
 
-def test_adjust_resource_applies_delta():
-    t = _Town()
-    adjust_resource(t, "grain", -30.0, reason="test draw", actor="test")
-    assert t.resources["grain"] == 70.0
-    adjust_resource(t, "lumber", 25.0, reason="test gain", actor="test")
-    assert t.resources["lumber"] == 25.0
 
 
-def test_adjust_resource_refuses_negative_stock():
-    t = _Town()
-    with pytest.raises(ValueError, match="would go negative"):
-        adjust_resource(t, "grain", -101.0, reason="test", actor="test")
-    assert t.resources["grain"] == 100.0  # refused write leaves stock intact
 
 
-def test_adjust_resource_shortfall_flag_records_event():
-    SHORTFALL_EVENTS.clear()
-    t = _Town()
-    adjust_resource(t, "grain", -150.0, reason="test shortfall",
-                    actor="test", allow_shortfall=True)
-    assert t.resources["grain"] == -50.0
-    assert (TOWN_IRON, "grain", -150.0, "test shortfall", "test") \
-        in SHORTFALL_EVENTS
-    SHORTFALL_EVENTS.clear()
 
 
 # ---------------------------------------------------------------- guard

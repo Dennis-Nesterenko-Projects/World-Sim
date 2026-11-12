@@ -95,33 +95,8 @@ GT_PER_M_WE_KM2 = 0.001
 SLE_GT_PER_M = 360000.0
 
 
-def phase_melts(daily_temp: float) -> tuple:
-    """Per-phase PDD melts (m w.e./day), PHASE_FRACTIONS order.
-
-    Each phase melt applies the degree-day factor to its own
-    phase temperature (daily temperature plus offset times the
-    conventional amplitude, PHASE_DIURNAL_AMPLITUDE_C, labelled
-    convention in planet_stocks.py); phases at or below the
-    freezing point melt nothing. No phase melt is
-    fraction-weighted here; phase_melt applies the weights.
-    """
-    return tuple(
-        DDF_ICE * (phase_temp - T_MELT) if phase_temp > T_MELT else 0.0
-        for phase_temp in phase_temperatures(daily_temp)
-    )
 
 
-def phase_melt(daily_temp: float) -> float:
-    """Daily melt: the fraction-weighted sum of the phase melts.
-
-    Analytic-phase decomposition (tribunal R2, conditional on
-    gate G4). Snowfall stays on the daily value; the stock cap
-    in LandIceWorld.step applies to this daily total, as before.
-    """
-    return sum(
-        frac * melt
-        for frac, melt in zip(PHASE_FRACTIONS, phase_melts(daily_temp))
-    )
 
 # Initial-mask regions (mask confirmation, O-LI-1 CLOSED).
 GREENLAND_VALUE = 1296.0

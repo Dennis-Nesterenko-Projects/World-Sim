@@ -447,16 +447,7 @@ class VehiclesWorld:
                                    distance=self._distance(a, b))
         return self.roads[key]
 
-    def present_vehicles(self, town: str) -> List[Vehicle]:
-        return [v for v in self.vehicles.values()
-                if v.location == town and v.status == "operating"]
 
-    def _available_driver(self, town: str, licensed: bool) -> Optional[Driver]:
-        for d in self.drivers.values():
-            if d.town == town and d.status == "available" \
-                    and d.licensed == licensed:
-                return d
-        return None
 
     def _available_driver_snapshot(self, snapshot: List[Driver], town: str,
                                    licensed: bool) -> Optional[Driver]:
@@ -1320,10 +1311,6 @@ class VehiclesWorld:
         return [m for m in self.manufacturers.values()
                 if m.status == "operating"]
 
-    def present_capacity(self, town: str) -> Tuple[float, float]:
-        pax = sum(SPECS[v.spec]["pax"] for v in self.present_vehicles(town))
-        goods = sum(SPECS[v.spec]["goods"] for v in self.present_vehicles(town))
-        return pax, goods
 
     def validate(self):
         checks: List[str] = []

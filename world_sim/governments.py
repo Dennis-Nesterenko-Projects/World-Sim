@@ -668,7 +668,6 @@ class GovernmentsWorld:
         # move, each {day, gov, policy, package_id, would_be,
         # current}. Read by the vault note; never a policy change
         # itself (skipped moves must not appear in policy_changes).
-        self.trigger_skips: List[Dict] = []
         self._policy_changed = False
         # Per-policy cooldowns (generalised _maybe_policy_change):
         # (gov_id, policy) -> day the policy may next change.
@@ -1276,13 +1275,6 @@ class GovernmentsWorld:
         # override, not implemented here.)
         queued_pid = self._queued_package_id(state, "env_standard")
         if queued_pid is not None:
-            skips = getattr(self, "trigger_skips", None)
-            if skips is None:
-                skips = self.trigger_skips = []
-            skips.append({"day": self.day, "gov": STATE_ID,
-                          "policy": "env_standard",
-                          "package_id": queued_pid,
-                          "would_be": new, "current": old})
             self.gov_events.append(GovEvent(
                 self.day, "trigger_skipped_queued", state.name,
                 f"env_standard trigger skipped: env_standard in "

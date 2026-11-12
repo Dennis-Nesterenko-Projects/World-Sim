@@ -425,16 +425,6 @@ class MediaWorld:
     # reporting-only ranking below is read by the run script
     # and vault only; no production rule calls it -- a test
     # greps this file to prove that.
-    def ranked_outlets_for_town(self, town: str) -> List[MediaCompany]:
-        """Reporting only: the town's operating outlets ranked
-        by today's audience share, largest first.  No rule
-        reads this ranking; readers choose via _audience_shares,
-        and formation gates on the outlet list directly."""
-        day = getattr(self, "_audience_day", {}).get(town, {})
-        fracs = day.get("fraction", {}) if isinstance(day, dict) else {}
-        live = [m for m in self.companies
-                if m.town == town and m.status in ("operating", "distressed")]
-        return sorted(live, key=lambda m: -fracs.get(m.company_id, 0.0))
 
     def _pay_tax(self, comp: Company, profit_day: float) -> float:
         if profit_day != 0:

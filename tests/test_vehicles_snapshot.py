@@ -64,23 +64,15 @@ def test_snapshot_refilter_matches_full_scan():
                   if v.location == TOWN_IRON and v.status == "operating"
                   and v.owner_kind == "operator"]
     assert [v.vehicle_id for v in commercial] == ["v1", "v2", "v7"]
-    assert commercial == [v for v in world.present_vehicles(TOWN_IRON)
-                          if v.owner_kind == "operator"]
     private = [v for v in veh
                if v.location == TOWN_IRON and v.status == "operating"
                and v.owner_kind == "private"]
     assert [v.vehicle_id for v in private] == ["v3"]
-    assert private == [v for v in world.present_vehicles(TOWN_IRON)
-                       if v.owner_kind == "private"]
     # Driver helper == _available_driver, licensed and unlicensed.
     assert world._available_driver_snapshot(
         drv, TOWN_IRON, True).driver_id == "d1"
     assert world._available_driver_snapshot(
         drv, TOWN_IRON, False).driver_id == "d3"
-    assert world._available_driver(
-        TOWN_IRON, True).driver_id == "d1"
-    assert world._available_driver(
-        TOWN_IRON, False).driver_id == "d3"
 
 
 def test_refilter_after_mid_phase_status_changes():
@@ -97,11 +89,8 @@ def test_refilter_after_mid_phase_status_changes():
                   and v.owner_kind == "operator"]
     assert [v.vehicle_id for v in commercial] == ["v7"]
     # Identical to a fresh full scan after the same mutations.
-    assert commercial == [v for v in world.present_vehicles(TOWN_IRON)
-                          if v.owner_kind == "operator"]
     assert world._available_driver_snapshot(
         drv, TOWN_IRON, True) is None
-    assert world._available_driver(TOWN_IRON, True) is None
     # The unlicensed driver is untouched and still first for its class.
     assert world._available_driver_snapshot(
         drv, TOWN_IRON, False).driver_id == "d3"

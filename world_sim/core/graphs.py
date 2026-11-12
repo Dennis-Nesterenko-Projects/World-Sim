@@ -51,24 +51,7 @@ class DependencyGraph:
         self._dependents[depends_on_var].add(target_var)
         self._dependencies[target_var].add(depends_on_var)
 
-    def get_downstream_dependents(self, changed_var: str) -> List[str]:
-        """Breadth-first search for all downstream variables that need recalculation."""
-        ordered: List[str] = []
-        visited: Set[str] = set()
-        queue: List[str] = list(self._dependents.get(changed_var, set()))
 
-        while queue:
-            curr = queue.pop(0)
-            if curr not in visited:
-                visited.add(curr)
-                ordered.append(curr)
-                for downstream in self._dependents.get(curr, set()):
-                    if downstream not in visited:
-                        queue.append(downstream)
-        return ordered
-
-    def get_prerequisites(self, var: str) -> Set[str]:
-        return self._dependencies.get(var, set())
 
 
 class CausalGraph:
@@ -84,25 +67,8 @@ class CausalGraph:
         self._parents[child_event_id].add(parent_event_id)
         self._children[parent_event_id].add(child_event_id)
 
-    def get_causes(self, event_id: str) -> Set[str]:
-        """Returns direct causal parents of an event."""
-        return set(self._parents.get(event_id, set()))
 
 
-    def get_full_causal_chain(self, event_id: str, max_depth: int = 10) -> List[str]:
-        """Trace backward up the causal tree to find origin events."""
-        chain: List[str] = []
-        visited: Set[str] = set()
-        stack: List[tuple[str, int]] = [(event_id, 0)]
-
-        while stack:
-            curr, depth = stack.pop()
-            if curr not in visited and depth <= max_depth:
-                visited.add(curr)
-                chain.append(curr)
-                for parent in self._parents.get(curr, set()):
-                    stack.append((parent, depth + 1))
-        return chain
 
 
 class ObservationRecord(BaseModel):
@@ -129,9 +95,6 @@ class InformationGraph:
         key = f"{record.target_entity_id}:{record.target_component}:{record.target_attribute}"
         self._beliefs[record.observer_id][key] = record
 
-    def get_belief(self, actor_id: str, entity_id: str, component: str, attribute: str) -> Optional[ObservationRecord]:
-        key = f"{entity_id}:{component}:{attribute}"
-        return self._beliefs.get(actor_id, {}).get(key)
 
     def get_all_beliefs(self, actor_id: str) -> List[ObservationRecord]:
         return list(self._beliefs.get(actor_id, {}).values())

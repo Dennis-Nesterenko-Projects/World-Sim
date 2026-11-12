@@ -169,12 +169,6 @@ def _published_bands(cw) -> Optional[Dict[str, float]]:
     return None
 
 
-def published_band_wage(cw, band: str) -> float:
-    """Operative band wage for today, or the base band wage as fallback."""
-    bands = _published_bands(cw)
-    if bands is not None:
-        return bands[band]
-    return BASE_BAND_WAGE[band]
 
 
 def published_blended_wage(cw, town: str) -> float:

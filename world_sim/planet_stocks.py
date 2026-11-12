@@ -168,7 +168,6 @@ RAINFALL_REFERENCE = 5.0  # rain units/day; see module header
 SEAM_RESOURCES = ("iron_ore", "coal")
 # Simplified prevailing flow: eastward (+1 lon cell/day). Stated
 # simplification, not an Earth circulation claim.
-WIND_DLON_PER_DAY = 1
 
 # Analytic phases (tribunal Q3/Q4, 2026-11-02; Q5 analytic-phases
 # ruling stands, sub-daily stepping rejected). Fixed code
@@ -209,8 +208,6 @@ def phase_temperatures(daily_temp: float) -> Tuple[float, ...]:
 CLOUD_DECAY = 0.95
 PLUME_DECAY = 0.03  # /day, as the per-town scalar form
 PLUME_WASHOUT = 0.3  # per unit of rain, as the per-town scalar form
-EC2_BAND_TOLERANCE_SHARE = 0.80
-RAINFALL_CORRELATION_MIN_R = 0.7
 
 
 def _md5_unit(key: str) -> float:
@@ -295,8 +292,6 @@ class PlanetStocks:
         self.soil_stock: List[float] = [0.0] * NCELLS
         self.aquifer_stock: List[float] = [0.0] * NCELLS
         self.aquifer_drawdown_cum: List[float] = [0.0] * NCELLS
-        self.heat_stock: List[float] = [0.0] * NCELLS
-        self.geothermal_potential: List[float] = [0.0] * NCELLS
         self.fault_id: List[int] = [-1] * NCELLS
         self.vegetation_herbs: List[float] = [0.0] * NCELLS
         self.vegetation_fibre: List[float] = [0.0] * NCELLS
@@ -395,8 +390,6 @@ class PlanetStocks:
             proxy = 3.0 + 1.2 * math.sin(2 * math.pi * (100 - 100) / 360.0)
             proxy = max(0.5, 3.5 - abs(lat) / 30.0)
             self.rain_proxy[cell] = proxy
-            self.geothermal_potential[cell] = {"high": 1.0, "normal": 0.5, "low": 0.2}[prov]
-            self.heat_stock[cell] = self.geothermal_potential[cell] * 10000.0
             k_h = self.carrying_capacity(cell, "herbs")
             k_f = self.carrying_capacity(cell, "fibre")
             k_fo = self.carrying_capacity(cell, "forest")
@@ -557,26 +550,6 @@ class PlanetStocks:
         """Stepped EC-1 rainfall for the current day (rain units/day)."""
         return self.rainfall[cell]
 
-    def zone_reading(self, cell: int) -> str:
-        """EC-2 derived reading (NOT a label): wet/dry + rain-shadow
-        flag from stepped climate means + terrain + wind direction.
-        No latitude-table assignment, no baseline attribute."""
-        if self.climate_days[cell] == 0:
-            return "unmeasured"
-        mean_rain = self.climate_rain_sum[cell] / self.climate_days[cell]
-        elev = self._grid_elevation[cell]
-        shadow = False
-        if elev is not None and elev >= 1000.0:
-            # Rain shadow proxy: high cell whose western (upwind)
-            # neighbour is higher still — the wind has already
-            # rained out upwind. Readable from fields + terrain.
-            lat_idx, lon_idx = cell_lat_lon(cell)
-            west = lat_idx * NLON + (lon_idx - 1) % NLON
-            we = self._grid_elevation[west]
-            if we is not None and we > elev:
-                shadow = True
-        band = "wet" if mean_rain >= 3.0 else "dry"
-        return band + ("+rain-shadow" if shadow else "")
 
     def grade(self, cell: int, resource: str) -> float:
         """Grade = remaining / initial, linear (tribunal-set form)."""
@@ -592,20 +565,6 @@ class PlanetStocks:
             return 0.0
         return float(capacity) * self.grade(cell, resource)
 
-    def formation_block_reason(self, cell: int, resource: str) -> Optional[str]:
-        """Probe formation refusal: 'seam exhausted' at/below the
-        floor, 'deposit unknown' before discovery, else None."""
-        if resource in SEAM_RESOURCES:
-            if not self.known[resource][cell]:
-                return "deposit unknown — discovery required"
-            if self.grade(cell, resource) < GRADE_FLOOR:
-                return "seam exhausted"
-            return None
-        if resource == "timber":
-            if self.forest_stock[cell] <= 0.0:
-                return "forest exhausted"
-            return None
-        return None
 
     def water_scarcity(self, cell: int, population: float) -> float:
         """EC-4 reading: clamp(1 - aquifer / (pop x 1.0), 0, 1)."""
@@ -626,21 +585,7 @@ class PlanetStocks:
     def construction_multiplier(self, cell: int) -> float:
         return 1.0 + 0.4 * self.timber_scarcity(cell)
 
-    def discovery_probability(self, cell: int, resource: str) -> float:
-        """Ruled curve: p0 x province multiplier, capped at 0.50."""
-        return min(DISCOVERY_CAP, DISCOVERY_P0 * DISCOVERY_MULTIPLIER[self.province[cell]])
 
-    def discover(self, cell: int, resource: str, draw: float) -> bool:
-        """One independent probe: draw in [0,1). Reveals the deposit
-        (knowledge) without touching truth. Cost NOT applied here:
-        the costed activity awaits filing confirmation (see header).
-        """
-        if self.known[resource][cell]:
-            return True
-        if draw < self.discovery_probability(cell, resource):
-            self.known[resource][cell] = True
-            return True
-        return False
 
     # ---------------------------------------------------------- writers
     # GE-1 writer contract, transposed from adjust_resource verbatim:
@@ -666,45 +611,7 @@ class PlanetStocks:
         stock[cell] = new_value
         return float(amount)
 
-    def harvest_vegetation(self, cell: int, kind: str, amount: float,
-                           reason: str, actor: str,
-                           allow_shortfall: bool = False) -> float:
-        """Gathering writer (ruling 9, GE-1 pattern): moves wild
-        vegetation into the harvested inventory. Throttle-primary:
-        callers pass the capped harvest, never uncapped demand."""
-        if not reason or not actor:
-            raise ValueError("harvest_vegetation requires reason and actor")
-        veg = self.vegetation_herbs if kind == "herbs" else self.vegetation_fibre
-        inv = self.herb_inventory if kind == "herbs" else self.fibre_inventory
-        capped = min(float(amount), veg[cell])
-        if capped < float(amount):
-            self.starve_records.append((cell, kind, "harvest throttled by vegetation", actor))
-        new_value = veg[cell] - capped
-        if new_value < 0.0 and not allow_shortfall:
-            raise ValueError("harvest_vegetation refused: negative vegetation")
-        veg[cell] = new_value
-        inv[cell] += capped
-        return capped
 
-    def consume_inventory(self, cell: int, kind: str, amount: float,
-                          reason: str, actor: str,
-                          allow_shortfall: bool = False) -> float:
-        """Inventory decrement (the TRANSFORMS-consumption side of
-        ruling 9's identity: stock change = harvest - consumption).
-        No daily consumption POINT exists in the enterprise step
-        (Q5 finding, logged intermediate-inputs gap) — this writer
-        is the probe-level consumption site, and the enterprise
-        consumption point is deferred to that gap's build."""
-        if not reason or not actor:
-            raise ValueError("consume_inventory requires reason and actor")
-        inv = self.herb_inventory if kind == "herbs" else self.fibre_inventory
-        new_value = inv[cell] - float(amount)
-        if new_value < 0.0 and not allow_shortfall:
-            raise ValueError("consume_inventory refused: negative inventory")
-        if new_value < 0.0:
-            self.shortfall_events.append((cell, kind, float(amount), reason, actor))
-        inv[cell] = new_value
-        return float(amount)
 
     def harvest_forest(self, cell: int, amount: float,
                        reason: str, actor: str) -> float:
@@ -719,28 +626,7 @@ class PlanetStocks:
         self.forest_stock[cell] -= capped
         return capped
 
-    def draw_aquifer(self, cell: int, amount: float, reason: str, actor: str,
-                     allow_shortfall: bool = False) -> float:
-        """Shared-aquifer writer (EC-4/GE-3, one stock). Drawdown is
-        cumulated for the Step 5 subsidence inheritance."""
-        if not reason or not actor:
-            raise ValueError("draw_aquifer requires reason and actor")
-        new_value = self.aquifer_stock[cell] - float(amount)
-        if new_value < 0.0 and not allow_shortfall:
-            raise ValueError("draw_aquifer refused: negative aquifer")
-        if new_value < 0.0:
-            self.shortfall_events.append((cell, "aquifer", float(amount), reason, actor))
-        self.aquifer_stock[cell] = new_value
-        self.aquifer_drawdown_cum[cell] += float(amount)
-        return float(amount)
 
-    def degrade_soil(self, cell: int, intensive: bool = True) -> None:
-        """Intensive-use soil loss (k_d); fallow recovery runs in
-        step() at k_f. Bedrock floor bounds the runaway case."""
-        if intensive:
-            self.soil_stock[cell] = max(
-                SOIL_BEDROCK_FLOOR,
-                self.soil_stock[cell] * (1.0 - SOIL_K_D))
 
     def apply_elevation_change(self, cell: int, delta_m: float,
                                reason: str, actor: str) -> None:
@@ -799,12 +685,6 @@ class PlanetStocks:
             raise ValueError("dam retention must be in [0, 1]")
         self.dam_factor[cell] = 1.0 - retention
 
-    def subsidence_diagnostic_m(self, cell: int) -> float:
-        """Step 5 inheritance value ONLY: min(10, 0.000002 x cum
-        drawdown). Not a Step 3 acceptance value; elevation does
-        not move in Step 3."""
-        return min(SUBSIDENCE_CAP_M,
-                   SUBSIDENCE_COEF_M_PER_UNIT * self.aquifer_drawdown_cum[cell])
 
     # ---------------------------------------------------------- stepping
     def step(self, day: Optional[int] = None) -> None:
@@ -964,9 +844,6 @@ class PlanetStocks:
         return {"families": totals, "fingerprint": fingerprint}
 
 
-def generate_planet_stocks(grid) -> PlanetStocks:
-    """Build PlanetStocks from an EarthGrid (generation only)."""
-    return PlanetStocks(grid)
 
 
 def planet_stocks_of(world):

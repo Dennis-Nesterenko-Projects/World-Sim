@@ -566,15 +566,6 @@ class IndividualisationWorld:
             self._archived_purpose.get(traveller.purpose, 0) + 1)
         self.travellers.pop(traveller.traveller_id, None)
 
-    def delivered_by_pair_counts(self) -> Dict[Tuple[str, str], int]:
-        """Delivered travellers per directed pair, archived plus
-        any still-active delivered record (directly inserted)."""
-        out = dict(self._delivered_by_pair)
-        for traveller in self.travellers.values():
-            if traveller.status == "delivered":
-                pair = (traveller.origin, traveller.destination)
-                out[pair] = out.get(pair, 0) + 1
-        return out
 
     def _advance_travellers(self) -> None:
         # Arrivals first, so a delivered traveller frees nothing else

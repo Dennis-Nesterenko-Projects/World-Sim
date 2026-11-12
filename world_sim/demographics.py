@@ -406,31 +406,6 @@ class TownCohorts:
             self.counts[cohort] *= scale
         return delta
 
-    def apply_migration(self, target_total: float) -> float:
-        """Rescale cohorts proportionally to a backbone total.
-
-        Returns the net migration applied (positive = in,
-        negative = out).  Proportional rescaling preserves
-        cohort shares; it never creates or destroys people
-        beyond the backbone's own migration.  Used for a
-        brand-new place (seed at initial shares) and in
-        tests; the daily world step uses
-        apply_migration_delta, so births minus deaths are
-        never rescaled away.
-        """
-        current = self.total
-        if current <= 0:
-            # A place with no cohorts yet (new settlement):
-            # seed it at the initial shares.
-            for cohort in COHORTS:
-                self.counts[cohort] = target_total * INITIAL_SHARES[cohort]
-            return target_total
-        if abs(target_total - current) < 1e-9:
-            return 0.0
-        scale = target_total / current
-        for cohort in COHORTS:
-            self.counts[cohort] *= scale
-        return target_total - current
 
     def step_day(self) -> Dict[str, float]:
         """One day of ageing, deaths, and births.  Returns flows."""
@@ -725,25 +700,6 @@ class DemographicsWorld:
             self.events.append(text)
 
     # -- ageing-death succession mechanism -------------------------
-    def trigger_ageing_death(self, town: str) -> None:
-        """Queue one ageing death for a town.
-
-        Consumed by the families layer on its next step (see
-        the hook in world_sim/families.py).  The run script
-        does NOT call this: backbone deaths are aggregate,
-        and naming a family head from an aggregate count
-        would invent an identity.  Tests call it explicitly.
-        """
-        pending = getattr(self.fam, "pending_ageing_deaths", None)
-        if pending is None:
-            pending = {}
-            self.fam.pending_ageing_deaths = pending
-        pending[town] = pending.get(town, 0) + 1
-        self._event_once(
-            f"ageing_death_queued_{town}_{self.day}",
-            f"Day {self.day}: ageing death queued in {town} "
-            f"(families layer will succeed the longest-serving "
-            f"head there on its next step)")
 
     def ageing_death_successions(self) -> List[str]:
         """Succession history entries whose trigger is ageing death."""
@@ -1161,25 +1117,7 @@ class DemographicsWorld:
                 + sum(tc.war_deaths_total
                       for tc in self.settlement_cohorts.values()))
 
-    @property
-    def total_war_deaths_clamped(self) -> float:
-        """Cumulative war deaths clamped away at consumption (Q3).
 
-        Deaths queued for people who were no longer alive
-        when the record was consumed. Recorded, never in
-        deaths_total. Old pickles lack the ledger; reads 0.
-        """
-        return sum(e["clamped"]
-                   for e in getattr(self, "war_deaths_clamped", []))
-
-    def war_deaths_by_town(self) -> Dict[str, float]:
-        """War deaths consumed per place (towns + settlements, nonzero)."""
-        out: Dict[str, float] = {}
-        for name, tc in list(self.cohorts.items()) + list(
-                self.settlement_cohorts.items()):
-            if tc.war_deaths_total > 0:
-                out[name] = tc.war_deaths_total
-        return out
 
     @property
     def total_retirements(self) -> float:

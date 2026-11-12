@@ -349,7 +349,6 @@ class Engagement:
     status: str = "active"  # active | ended
     end_kind: str = ""  # escaped | contested | detained | suppressed |
     # rout | withdrawn | exhausted (skirmish)
-    war_id: Optional[str] = None
     # EXT: shootout trigger band (C11: recorded, never asserted).
     band_low: float = 0.0
     band_high: float = 0.0
@@ -360,7 +359,6 @@ class Engagement:
     detained_b: float = 0.0
     # EXT: battle-escalation hook (gap W2: no merge rule exists,
     # so this is a flag, never a merger).
-    battle_eligible: bool = False
     # EXT: town-grievance delta recorded for the governments
     # layer to consume later (war layer cannot write it).
     town_grievance_delta: float = 0.0
@@ -434,7 +432,6 @@ class WarLayer:
         self.shootout_days: Dict[str, List[int]] = {}
         self.suppressed_parent_ids: Set[str] = set()
         self.last_lone_day: int = -100
-        self.displaced_stock: List[dict] = []
         # Casualty records waiting for the People builder's
         # DemographicsWorld.pending_war_deaths queue.
         self.pending_war_deaths_local: List[dict] = []
@@ -1152,9 +1149,6 @@ class WarLayer:
                 pop = 0.0
             pressure = SKIRMISH_DISPLACEMENT_RATE * pop
             eng.displaced = round(eng.displaced + pressure, 4)
-        # Battle-eligibility hook (gap W2: flag only, no merger).
-        if radical.size >= BATTLE_FLOOR:
-            eng.battle_eligible = True
         # Rout check: CP below 25% of start for 2 consecutive days.
         if cp_a < SKIRMISH_ROUT_CP_SHARE * state.cp_a_start:
             state.low_cp_days_a += 1
@@ -1243,11 +1237,6 @@ class WarLayer:
                     from world_sim.security_forces import TraineeCohort
                     force.trainees.append(TraineeCohort(
                         count=rejoin, entered_day=day))
-                if desert > 0:
-                    self.displaced_stock.append({
-                        "town": force.town, "count": desert,
-                        "day": day, "deserter": True,
-                        "force_id": force.force_id})
             force.broken_entries = kept
 
     # -- daily step -----------------------------------------------------
@@ -2174,9 +2163,6 @@ def record_desertion(layer, force_id: str, day: int, staff: float,
                             count=staff * rate, trust=trust,
                             morale=morale)
     layer.war_rounds.desertions.append(record)
-    layer.displaced_stock.append({"force_id": force_id, "day": day,
-                                  "count": record.count,
-                                  "source": "desertion"})
     return record
 
 

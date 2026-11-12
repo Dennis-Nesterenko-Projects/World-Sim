@@ -86,47 +86,8 @@ def test_insurance_sync_count_is_cheap_and_exact():
     assert len(w._losses_by_key[(TOWN_IRON, "contract")]) == 3
 
 
-def test_exchange_holdings_version_bumps_on_trade_only():
-    w = ExchangeWorld(seed=20261024)
-    comp = Company(entity_id="company_0001", name="Big Works", town=TOWN_IRON,
-                   kind="construction", sector="Tools", cash=5000.0,
-                   profit_total=1000.0, workforce=20.0)
-    buyer = Company(entity_id="company_0002", name="Buyer Works", town=TOWN_IRON,
-                    kind="construction", sector="Tools", cash=5000.0,
-                    profit_total=1000.0, workforce=20.0)
-    w.registry.add(comp)
-    w.registry.add(buyer)
-    listing = w._list(comp)
-    assert w._holdings_version[listing.ticker] == 0
-    trade = w._trade(listing, buyer.entity_id, buyer.name,
-                     f"TREASURY:{comp.entity_id}", comp.name + " (treasury)", 100)
-    assert trade is not None
-    assert w._holdings_version[listing.ticker] == 1
-    assert w._register_reconciles(listing)
 
 
-def test_exchange_trading_round_matches_buyer_rotation():
-    # Two listings, one buyer each: the trading round must pick
-    # the buyer by (day + full-list index) % len(buyers), and a
-    # trade must still settle at the formula price.
-    w = ExchangeWorld(seed=20261024)
-    for eid, name in [("company_0001", "Alpha Works"), ("company_0002", "Beta Works")]:
-        c = Company(entity_id=eid, name=name, town=TOWN_IRON,
-                    kind="construction", sector="Tools", cash=5000.0,
-                    profit_total=1000.0, workforce=20.0)
-        w.registry.add(c)
-    buyer = Company(entity_id="company_0003", name="Buyer Works", town=TOWN_IRON,
-                    kind="construction", sector="Tools", cash=5000.0,
-                    profit_total=1000.0, workforce=20.0)
-    w.registry.add(buyer)
-    l1 = w._list(w.registry.companies["company_0001"])
-    l2 = w._list(w.registry.companies["company_0002"])
-    w.day = 1
-    w._step_trading()
-    # Each listing traded at most once; registers still reconcile.
-    for listing in (l1, l2):
-        assert w._register_reconciles(listing)
-    assert len(w.trades_list) <= 2
 
 
 def test_construction_supply_cache_matches_full_scan():
