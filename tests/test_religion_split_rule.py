@@ -16,7 +16,7 @@ from world_sim.neutral_gen import (
 )
 
 from world_sim.religion import (
-    Org, ReligionWorld, SPLIT_COOLDOWN_DAYS,
+    Org, ReligionCultureWorld, SPLIT_COOLDOWN_DAYS,
 )
 
 
@@ -30,7 +30,7 @@ def _org(org_id, capacity=1000.0, members=950.0, leaders=10.0,
 
 def test_split_halves_capacity_and_recomputes_leader_target():
     assert SPLIT_COOLDOWN_DAYS == 90
-    world = ReligionWorld(seed=20261024)
+    world = ReligionCultureWorld(seed=20261024)
     world.day = 20
     org = _org("org_split")
     world.orgs[org.org_id] = org
@@ -50,7 +50,7 @@ def test_split_halves_capacity_and_recomputes_leader_target():
 
 
 def test_cooldown_blocks_immediate_resplit_and_daughter_inherits_it():
-    world = ReligionWorld(seed=20261024)
+    world = ReligionCultureWorld(seed=20261024)
     world.day = 20
     org = _org("org_parent")
     world.orgs[org.org_id] = org
@@ -72,7 +72,7 @@ def test_cooldown_blocks_immediate_resplit_and_daughter_inherits_it():
 
 
 def test_cooldown_expiry_allows_later_split():
-    world = ReligionWorld(seed=20261024)
+    world = ReligionCultureWorld(seed=20261024)
     world.day = 20
     org = _org("org_parent")
     world.orgs[org.org_id] = org
@@ -87,7 +87,7 @@ def test_cooldown_expiry_allows_later_split():
 
 
 def test_running_totals_reconcile_after_split():
-    world = ReligionWorld(seed=20261024)
+    world = ReligionCultureWorld(seed=20261024)
     world.day = 20
     org = _org("org_parent")
     world.orgs[org.org_id] = org
@@ -124,7 +124,7 @@ def test_75_day_new_baselines():
     # grievance*pop*0.01 + unplaced*0.05, so demand falls and
     # two fewer formations clear the unchanged threshold 20:
     # 6 formations + 6 splits = 12 operating.
-    world = ReligionWorld(seed=20261024)
+    world = ReligionCultureWorld(seed=20261024)
     world.run(75)
     t = world.totals()
     assert t["formations"] == 6.0

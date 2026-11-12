@@ -5,7 +5,7 @@ vault or run_*.py, does NOT touch LongRun10Year_Vault/ or any
 checkpoint file, and does NOT attempt a 360-day pilot or a 3,600-day
 run. Run:  python run_gt_usa.py
 Vault: GT_USA_Vault/
-Days: 75, seed 20261024, mode population_growth (the BailPrisonWorld
+Days: 75, seed 20261024, mode population_growth (the BailWorld
 standard mode), capital = the pilot capital town (the iron town, the
 12,000 town, role label "capital"). ZERO labelled scenario events,
 no god-mode, no LLM calls. Wage clearing and fertility are NOT in
@@ -28,7 +28,7 @@ import json
 import math
 from pathlib import Path
 
-from world_sim.bail_prison import BailPrisonWorld
+from world_sim.bail_prison import BailWorld
 from world_sim.gt_usa import (
     CALIB_PROVENANCE,
     DEPOSIT_INSURANCE_CAP,
@@ -200,7 +200,7 @@ def run() -> None:
     # Layer-off control: identical fresh world, layer disabled.
     control = GT_USA_World(seed=SEED, enabled=False)
     control.run(DAYS)
-    bail = BailPrisonWorld(seed=SEED)
+    bail = BailWorld(seed=SEED)
     bail.run(DAYS)
     control_totals = control.base.totals()
     bail_totals = bail.totals()
@@ -292,7 +292,7 @@ def run() -> None:
         "capital town (the iron town, 12,000, role label only). ZERO labelled "
         "scenario events, no god-mode, no LLM calls, no voting, no "
         "rollback, no second country, no real place names.\n"
-        "- Wrapper: GT_USA_World over BailPrisonWorld + strong-county "
+        "- Wrapper: GT_USA_World over BailWorld + strong-county "
         "profile + employer-insurance-led payer shadow + federal "
         "receipt-source tax shadow + 2010 overlay (academia start "
         "stage 4 via the approved hook).\n\n"

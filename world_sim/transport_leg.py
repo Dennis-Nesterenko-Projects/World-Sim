@@ -778,7 +778,7 @@ class TransportLegWorld:
                          "transport", "transport", False)
         # Courts: ledger-backed at formation (courts.py hires from
         # free_skilled) -- register with no extra move.
-        courtsw = self._find_obj("CourtsWorld")
+        courtsw = self._find_obj("JusticeWorld")
         if courtsw is not None:
             courts = getattr(courtsw, "courts", None)
             if isinstance(courts, dict):

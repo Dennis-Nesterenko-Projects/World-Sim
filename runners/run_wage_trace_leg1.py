@@ -12,7 +12,7 @@ family record, traced sum per town per day equals the ops wage
 bill within 1e-6. Legs 2-4 (registry, government reader,
 welfare eligibility) are not in this split; they wait.
 
-Run:  PYTHONHASHSEED=0 python runners/run_wage.py [--days N]
+Run:  PYTHONHASHSEED=0 python runners/run_wage_trace_leg1.py [--days N]
       [--label A] [--out DIR]
 Out:  <out>/figures.json, <out>/wage_daily.json,
       <out>/wage_report.json

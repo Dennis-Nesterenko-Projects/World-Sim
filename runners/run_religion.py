@@ -38,7 +38,7 @@ from world_sim.neutral_gen import (
 
 from pathlib import Path
 
-from world_sim.religion import ReligionWorld
+from world_sim.religion import ReligionCultureWorld
 
 VAULT = VAULTS_ROOT / "Religion_Vault"
 DAYS = 75
@@ -50,7 +50,7 @@ def _slug(text: str) -> str:
 
 
 def run() -> None:
-    world = ReligionWorld(seed=SEED)
+    world = ReligionCultureWorld(seed=SEED)
     cw = world.cw
     VAULT.mkdir(exist_ok=True)
     (VAULT / "Entities").mkdir(exist_ok=True)

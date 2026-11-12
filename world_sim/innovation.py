@@ -115,7 +115,7 @@ import hashlib
 from dataclasses import dataclass, field
 from typing import Dict, List, Optional
 
-from world_sim.religion import ReligionWorld
+from world_sim.religion import ReligionCultureWorld
 from world_sim.services import TOWNS, TOWN_POPULATION
 
 PREMISES_DAYS = 3
@@ -228,12 +228,12 @@ class Patent:
 
 
 class InnovationWorld:
-    """ReligionWorld + R&D labs, research projects, patents."""
+    """ReligionCultureWorld + R&D labs, research projects, patents."""
 
     def __init__(self, seed: int = 20261024, countries=None):
         self.seed = seed
         self.day = 0
-        self.base = ReligionWorld(seed=seed, countries=countries)
+        self.base = ReligionCultureWorld(seed=seed, countries=countries)
         self.cw = self.base.cw
         self.events: List[str] = []
         self.labs: Dict[str, Lab] = {}

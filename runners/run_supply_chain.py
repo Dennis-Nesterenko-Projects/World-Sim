@@ -1,8 +1,8 @@
 """Supply-chain core, proved with one complete chain. NEW script and
 NEW vault only. It does not touch Detailed_Vault/, vault/,
-Vespera_Vault/, run_detailed_world.py, run_demo.py, or
-run_stochastic_demo.py, and it does NOT call
-WorldSimWorld.sync_to_obsidian() (full-vault rewrite every day).
+Vespera_Vault/, run_legacy_detailed_world.py, run_legacy_demo.py, or
+run_demo_weather_vault.py, and it does NOT call
+LegacyDemoOrchestrator.sync_to_obsidian() (full-vault rewrite every day).
 
 Product (chosen for this run; the stapler was only an example):
 the regional Field Lantern, a portable lantern assembled from a

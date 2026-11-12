@@ -16,7 +16,7 @@ from collections import deque
 
 import pytest
 
-from world_sim.bail_prison import BailPrisonWorld
+from world_sim.bail_prison import BailWorld
 from world_sim.market import (
     BASE_HANDLING,
     CONTRACT_TERM_DAYS,
@@ -74,7 +74,7 @@ def test_base_handling_positive():
 
 # ---------------------------------------------------------------- layer-off
 def test_layer_off_control_exact():
-    base = _run(BailPrisonWorld(seed=20261024), 30)
+    base = _run(BailWorld(seed=20261024), 30)
     off = _run(MarketWorld(seed=20261024, market_enabled=False), 30)
     tb, to = base.totals(), off.totals()
     assert set(tb) == set(to)

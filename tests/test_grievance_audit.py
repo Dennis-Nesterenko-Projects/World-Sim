@@ -23,16 +23,16 @@ from world_sim.neutral_gen import (
 )
 from world_sim.country_registry import FIRST_ENTRY
 
-from world_sim.bail_prison import BailPrisonWorld
+from world_sim.bail_prison import BailWorld
 from world_sim.corruption import CorruptionWorld
 from world_sim.emergency import EmergencyWorld
 from world_sim.health import HealthWorld
 from world_sim.population_traits import PopulationTraitsWorld
-from world_sim.religion import ReligionWorld
+from world_sim.religion import ReligionCultureWorld
 
 
 def _run(days):
-    world = BailPrisonWorld(seed=20261024)
+    world = BailWorld(seed=20261024)
     cw = world.cw
     for day in range(1, days + 1):
         if day == 22:
@@ -45,7 +45,7 @@ def test_fallback_is_zero_with_flag_not_silent_half():
     # Unknown town: gov raises, hook misses, cw raises -> fallback.
     for world in (HealthWorld(seed=20261024),
                   EmergencyWorld(seed=20261024),
-                  ReligionWorld(seed=20261024),
+                  ReligionCultureWorld(seed=20261024),
                   PopulationTraitsWorld(seed=20261024)):
         assert world._grievance("Nowhere Town") == 0.0
         assert world.grievance_fallback_used is True
@@ -62,7 +62,7 @@ def test_corruption_trust_fallback_labelled_and_read_only():
 
 def test_settlement_readers_agree_on_operative_vintage():
     world = _run(35)
-    mig = world._find_obj("MigrationSettlementWorld")
+    mig = world._find_obj("SettlementBackboneWorld")
     integ = world._find_obj("IntegrationWorld")
     traits = world._find_obj("PopulationTraitsWorld")
     sec = world._find_obj("SecurityForcesWorld")

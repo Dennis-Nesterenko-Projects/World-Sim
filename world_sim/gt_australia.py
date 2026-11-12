@@ -1,6 +1,6 @@
 """Ground-truth standalone pilot: Australia (2010 era).
 
-GT_Australia_World wraps BailPrisonWorld (the canonical chain) and adds
+GT_Australia_World wraps BailWorld (the canonical chain) and adds
 ONE pilot layer, computed as SHADOW figures on backbone-measured
 quantities. It never writes a backbone ledger, treasury, or company
 cash, and it never sums a shadow figure with a backbone total.
@@ -11,7 +11,7 @@ world_sim/ground_truth_pilot.py (Phase 0, read-only here).
 
 ROLE MAPPING (spec §2.1, role labels only, no real place names)
 ---------------------------------------------------------------
-The BailPrisonWorld chain is seed-fixed to three towns at 12,000 /
+The BailWorld chain is seed-fixed to three towns at 12,000 /
 9,000 / 6,000 — exactly the pilot convention split. The pilot maps
 roles onto those engine slots; the slot names are the fixed chain's
 town names, NOT Australian places, and the vault says so:
@@ -20,7 +20,7 @@ town names, NOT Australian places, and the vault says so:
   coastal (9,000)       -> the grain town slot   (coastal flag set)
   agricultural (6,000)  -> the timber town slot
 
-Capital: the capital slot, so MigrationSettlementWorld's default
+Capital: the capital slot, so SettlementBackboneWorld's default
 capital_town (the iron town's name) and population_growth mode are already
 the pilot configuration. No labelled scenario events, no god-mode,
 no LLM calls.
@@ -45,7 +45,7 @@ the control world is GT_Australia_World(layer_enabled=False) with
 the same stage-4 hook. The control therefore proves what gate 4
 actually claims: the shadow layer adds figures and never moves
 backbone figures. The overlay's own delta against the default
-stage-0 BailPrisonWorld (graduates, telecom gates) is reported
+stage-0 BailWorld (graduates, telecom gates) is reported
 separately as informational, because stage 4 moves those figures
 by design.
 
@@ -112,7 +112,7 @@ from world_sim.neutral_gen import (
 import math
 from typing import Dict, List, Optional, Tuple
 
-from world_sim.bail_prison import BailPrisonWorld
+from world_sim.bail_prison import BailWorld
 from world_sim.ground_truth_pilot import (
     CountryProfile,
     CountyActivity,
@@ -285,7 +285,7 @@ class GT_Australia_World:
         self.seed = seed
         self.day = 0
         self.layer_enabled = layer_enabled
-        self.base = BailPrisonWorld(seed=seed)
+        self.base = BailWorld(seed=seed)
         self.cw = self.base.cw
         # 2010 overlay via the merged hook field, BEFORE the first step.
         # Never set academia_stage directly (see module docstring).
@@ -326,7 +326,7 @@ class GT_Australia_World:
 
     def _walk_find(self, type_name: str):
         """Find an object by type name anywhere in the base graph
-        (for layers BailPrisonWorld._find_obj does not name, e.g.
+        (for layers BailWorld._find_obj does not name, e.g.
         CommunicationLayer). Read-only walk; no backbone mutation
         beyond the engine's own lookup cache behaviour."""
         seen = set()

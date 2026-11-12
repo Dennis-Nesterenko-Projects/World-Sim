@@ -1,14 +1,14 @@
 """Super-detailed World-Sim world: government factions, counties/towns/suburbs,
 facilities, and split worker groups, with a branching drought cascade.
 
-NEW script and NEW vault only. It does not touch run_demo.py,
-run_stochastic_demo.py, vault/, or Vespera_Vault/.
+NEW script and NEW vault only. It does not touch run_legacy_demo.py,
+run_demo_weather_vault.py, vault/, or Vespera_Vault/.
 
 No LLM is called and no voting system is built. Government "response" here
 is a deterministic, scripted Day-2 event plus deterministic faction-tension
 recalculation -- the rule-based seam the existing engine already provides.
 
-Run:  python run_detailed_world.py
+Run:  python run_legacy_detailed_world.py
 Vault: Detailed_Vault/ (next to this script)
 """
 from __future__ import annotations
@@ -33,7 +33,7 @@ from world_sim.neutral_gen import (
     TOWN_IRON,
     TOWN_TIMBER,
 )
-from world_sim.simulation import WorldSimWorld
+from world_sim.simulation import LegacyDemoOrchestrator
 from world_sim.core.envelope import EntityEnvelope, Component
 from world_sim.core.types import scalar_val
 from world_sim.core.relationships import Relationship, Directionality
@@ -143,7 +143,7 @@ FACTION_BASE_TENSION = {
 
 def build_world():
     os.makedirs(VAULT, exist_ok=True)
-    world = WorldSimWorld(vault_path=str(VAULT), world_seed=20261024)
+    world = LegacyDemoOrchestrator(vault_path=str(VAULT), world_seed=20261024)
 
     # ------------------------------------------------ geography
     # Coordinates are this runner's own layout (same positions as the

@@ -81,21 +81,21 @@ def test_wrapper_retired():
     # instantiation must fail loudly, directing to the backbone.
     import pytest
 
-    from world_sim.bail_prison import BailPrisonWorld
+    from world_sim.bail_prison import BailWorld
 
     with pytest.raises(RuntimeError):
         WageClearingWorld(seed=20261024)
     # The backbone chain itself carries the wage now.
-    world = BailPrisonWorld(seed=20261024)
+    world = BailWorld(seed=20261024)
     assert world._find_obj("EconomyWorld") is not None
 
 
 def _world_days(days):
-    # Backbone chain (BailPrisonWorld): the economy layer owns the
+    # Backbone chain (BailWorld): the economy layer owns the
     # wage, publishes it on cw, and records wage_history per day.
-    from world_sim.bail_prison import BailPrisonWorld
+    from world_sim.bail_prison import BailWorld
 
-    world = BailPrisonWorld(seed=20261024)
+    world = BailWorld(seed=20261024)
     for _day in range(1, days + 1):
         world.step()
     return world

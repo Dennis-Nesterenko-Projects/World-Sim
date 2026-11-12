@@ -14,7 +14,7 @@ from world_sim.neutral_gen import (
 )
 import unittest
 
-from world_sim.bail_prison import BailPrisonWorld
+from world_sim.bail_prison import BailWorld
 from world_sim.construction import ACADEMIA_SITE, ConstructionWorld
 from world_sim.emergent_generation import Town
 
@@ -57,7 +57,7 @@ class TestAcademiaStartHook(unittest.TestCase):
     def test_bail_chain_carries_the_default(self):
         # The 75-day byte-identical gate is proved by the gate pilot;
         # this pins the chain default that makes it hold.
-        world = BailPrisonWorld(seed=20261024)
+        world = BailWorld(seed=20261024)
         self.assertEqual(world.cw.academia_start_stage, 0)
 
     def test_invalid_stage_rejected(self):

@@ -1,6 +1,6 @@
 """LEGACY SHIM — wage clearing has moved into the backbone (D8 step 2).
 
-The wrapper-era module (``WageClearingWorld`` over ``BailPrisonWorld``)
+The wrapper-era module (``WageClearingWorld`` over ``BailWorld``)
 is RETIRED, not kept as a second authority.  The clearing rule now
 lives in ``world_sim/wage_service.py`` (pure functions, verbatim port
 of this module's rule) and is owned by ``EconomyWorld``: it computes
@@ -12,7 +12,7 @@ This file is kept, not deleted silently, so old imports fail LOUDLY
 instead of silently resolving to a second wage authority:
 
 * ``WageClearingWorld(...)`` raises ``RuntimeError`` directing the
-  caller to the backbone chain (any ``BailPrisonWorld``-based world
+  caller to the backbone chain (any ``BailWorld``-based world
   now carries clearing wages in its economy layer).
 * The pure rule functions and constants are re-exported from
   ``wage_service`` unchanged, so pure-function tests and callers
@@ -61,7 +61,7 @@ class WageClearingWorld:
     """Retired wrapper.  Instantiation is an error, by design.
 
     The wage authority is now ``EconomyWorld`` in the backbone
-    chain: build a ``BailPrisonWorld`` (or any world wrapping it)
+    chain: build a ``BailWorld`` (or any world wrapping it)
     and read ``economy.band_wage`` / ``cw.wage_blended_by_town``.
     Keeping a working wrapper alongside the backbone would mean
     two wage authorities in one run, which is exactly the gap
@@ -72,7 +72,7 @@ class WageClearingWorld:
         raise RuntimeError(
             "WageClearingWorld is retired (wage-backbone completion, "
             "D8 step 2): wage clearing now lives in EconomyWorld "
-            "(world_sim/wage_service.py).  Build a BailPrisonWorld-"
+            "(world_sim/wage_service.py).  Build a BailWorld-"
             "based world instead and read its economy wage; see "
             "run_wage_backbone.py."
         )

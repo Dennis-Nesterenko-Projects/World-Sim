@@ -293,7 +293,7 @@ class OrgChange:
     detail: str = ""
 
 
-class ReligionWorld:
+class ReligionCultureWorld:
     """EconomyWorld + emergent religion/culture institutions.
     Backbone ledgers are never mutated."""
 
@@ -910,7 +910,7 @@ class ReligionWorld:
         finally:
             self._step_cache = None
 
-    def run(self, days: int) -> "ReligionWorld":
+    def run(self, days: int) -> "ReligionCultureWorld":
         for _ in range(days):
             self.step()
         return self

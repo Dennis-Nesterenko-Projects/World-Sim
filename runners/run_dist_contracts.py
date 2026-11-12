@@ -31,7 +31,7 @@ market lane reproduced 12/12 exact).
 
 ONE labelled run-scenario event only: day-22 the iron town coal
 seam thinning 300 -> 100, as in the food-chain baseline and
-run_f3.py / run_f6.py / run_f4.py / run_wage.py / run_dist_market.py,
+run_f3.py / run_f6.py / run_f4.py / run_wage_trace_leg1.py / run_dist_market.py,
 so this run is comparable to the F3 baseline.
 
 No god-mode interventions. No LLM calls. No voting. No

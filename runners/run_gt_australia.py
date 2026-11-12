@@ -55,7 +55,7 @@ def backbone_counts(world) -> dict:
     the pilot (it previously read services/media as 0)."""
     counts = {"courts": 0, "media_companies": 0, "services": 0,
               "generators": 0, "grid_lines": 0, "telecom_nodes": 0}
-    courts = world._find("CourtsWorld")
+    courts = world._find("JusticeWorld")
     if courts is not None:
         counts["courts"] = sum(1 for c in courts.courts
                                if getattr(c, "status", "") == "operating")
@@ -281,7 +281,7 @@ figure is summed with a backbone total.**
 - Academia (construction-world, overlay): stage {world.cw.academia_stage}, students {world.cw.academia_students:.1f}, faculty {world.cw.academia_faculty:.1f}, town {world.cw.academia_town}, university id {world.cw.academia_university_id}
 - Validation passed: {passed}. Pilot-layer gaps: {len(gaps)} (shadow balance gaps only; county divergences are §6.4 findings, not validation gaps).
 
-## Overlay delta vs the default stage-0 BailPrisonWorld (informational, NOT a gate)
+## Overlay delta vs the default stage-0 BailWorld (informational, NOT a gate)
 
 The stage-4 overlay moves backbone figures by design — this is the
 overlay's effect, not a shadow-layer effect (the shadow layer-off

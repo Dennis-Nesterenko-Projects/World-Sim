@@ -1,6 +1,6 @@
 """USA ground-truth standalone pilot (spec: world_sim-ground-truth-pilot-specs.md).
 
-Wraps BailPrisonWorld with the USA profile + 2010 overlay. NEW FILE ONLY:
+Wraps BailWorld with the USA profile + 2010 overlay. NEW FILE ONLY:
 it never edits an existing module, never touches another pilot, and
 never writes a backbone ledger, treasury, or company cash.
 
@@ -56,7 +56,7 @@ them.
 WAGE AND FERTILITY (spec section 1.3)
 --------------------------------------
 WageClearingWorld and FertilityWorld are parallel branches wrapping
-BailPrisonWorld and are NOT in this chain. Company/service layers
+BailWorld and are NOT in this chain. Company/service layers
 still read flat $2.00/day and fertility is base-rate only. No
 wage-differential claim is made anywhere in this pilot's vault.
 
@@ -78,7 +78,7 @@ import math
 from dataclasses import dataclass, field
 from typing import Dict, List, Optional, Tuple
 
-from world_sim.bail_prison import BailPrisonWorld
+from world_sim.bail_prison import BailWorld
 from world_sim.ground_truth_pilot import (
     CountyActivity,
     CountyAudit,
@@ -395,13 +395,13 @@ class GTUSADay:
 
 
 class GT_USA_World:
-    """BailPrisonWorld + USA profile + 2010 overlay (shadow layer only,
+    """BailWorld + USA profile + 2010 overlay (shadow layer only,
     plus the approved academia-start hook when enabled)."""
 
     def __init__(self, seed: int = 20261024, enabled: bool = True):
         self.seed = seed
         self.enabled = enabled
-        self.base = BailPrisonWorld(seed=seed)
+        self.base = BailWorld(seed=seed)
         self.cw = self.base.cw
         self.day = 0
         if enabled:

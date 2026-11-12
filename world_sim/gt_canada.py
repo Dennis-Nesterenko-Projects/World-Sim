@@ -1,6 +1,6 @@
 """Ground-truth standalone pilot: Canada (2010 era).
 
-GT_Canada_World wraps BailPrisonWorld (spec
+GT_Canada_World wraps BailWorld (spec
 world_sim-ground-truth-pilot-specs.md §1.1, Canada line) and adds ONE
 pilot layer, in pilot-layer ledgers only. It never writes a backbone
 ledger, treasury, or company cash, and it never edits any existing
@@ -56,7 +56,7 @@ with students/faculty/university initialised from site state).
 This is NOT a bare setattr to academia_stage (which the hook
 tests prove yields graduates from nothing / crashes). When the
 layer is disabled, the hook field stays 0 and the world is exactly
-BailPrisonWorld. Telecom re-basing is NOT_REBASED:
+BailWorld. Telecom re-basing is NOT_REBASED:
 CALIB:telecom-rebase-formula is unfilled (country-level ITU
 values are flagged missing in the library), so the 1995 signal is
 retained as the control series.
@@ -85,7 +85,7 @@ from world_sim.neutral_gen import (
 import math
 from typing import Dict, List, Optional, Tuple
 
-from world_sim.bail_prison import BailPrisonWorld
+from world_sim.bail_prison import BailWorld
 from world_sim.ground_truth_pilot import (
     CountryProfile,
     CountyAudit,
@@ -422,7 +422,7 @@ TIER_NAMES: Dict[str, str] = {
 
 
 class GT_Canada_World:
-    """Canada standalone pilot: BailPrisonWorld + one pilot layer."""
+    """Canada standalone pilot: BailWorld + one pilot layer."""
 
     def __init__(self, seed: int = 20261024, layer_enabled: bool = True,
                  overlay_enabled: bool = True):
@@ -433,7 +433,7 @@ class GT_Canada_World:
         #    figures must match the full pilot EXACTLY — the shadow
         #    layer adds figures and never moves backbone figures.
         #  * layer_enabled=False, overlay_enabled=False = pure
-        #    BailPrisonWorld. Backbone figures DIFFER from the
+        #    BailWorld. Backbone figures DIFFER from the
         #    pilot, and the diff is the overlay effect, isolated
         #    and attributed to the academia hook (graduates from
         #    day 1 -> skilled supply -> permits/operations), NOT a
@@ -443,7 +443,7 @@ class GT_Canada_World:
         self.seed = seed
         self.layer_enabled = layer_enabled
         self.overlay_enabled = overlay_enabled
-        self.base = BailPrisonWorld(seed=seed)
+        self.base = BailWorld(seed=seed)
         self.cw = self.base.cw
         self.day = 0
         self.profile = CountryProfile(
@@ -458,7 +458,7 @@ class GT_Canada_World:
         self.overlay = Overlay2010()
         # 2010 overlay via the sanctioned hook field, BEFORE the
         # first base step. Overlay off => field stays 0 => the
-        # world is exactly BailPrisonWorld.
+        # world is exactly BailWorld.
         if overlay_enabled:
             self.base.cw.academia_start_stage = 4
         # Previous-day snapshots for daily deltas (shadow only).

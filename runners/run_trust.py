@@ -7,7 +7,7 @@ file, and it does NOT attempt a 360-day pilot or a 3,600-day run.
 Run:  python run_trust.py
 Vault: Trust_Vault/
 Days:  75, seed 20261024, mode population_growth, capital the iron town.
-Chain: BailPrisonWorld -- the backbone chain itself, no wrapper: the
+Chain: BailWorld -- the backbone chain itself, no wrapper: the
 trust rule lives in governments.py / corruption.py /
 migration_settlement.py, not in a wrapper layer.
 
@@ -44,7 +44,7 @@ from world_sim.neutral_gen import (
 import json
 from pathlib import Path
 
-from world_sim.bail_prison import BailPrisonWorld
+from world_sim.bail_prison import BailWorld
 from world_sim.governments import trust_state
 
 VAULT = VAULTS_ROOT / "Trust_Vault"
@@ -99,9 +99,9 @@ def grievance_baseline(world, govw, integ, mig, traits):
 
 
 def run() -> None:
-    world = BailPrisonWorld(seed=SEED)
+    world = BailWorld(seed=SEED)
     corr = world._find_obj("CorruptionWorld")
-    mig = world._find_obj("MigrationSettlementWorld")
+    mig = world._find_obj("SettlementBackboneWorld")
     govw = world._find_obj("GovernmentsWorld")
     integ = world._find_obj("IntegrationWorld")
     traits = world._find_obj("PopulationTraitsWorld")

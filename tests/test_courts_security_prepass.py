@@ -23,7 +23,7 @@ from world_sim.neutral_gen import (
 
 from types import SimpleNamespace
 
-from world_sim.courts import Court, CourtsWorld, Dispute, jurisdiction_for_claim
+from world_sim.courts import Court, JusticeWorld, Dispute, jurisdiction_for_claim
 from world_sim.security_forces import (
     Prison,
     SecurityCase,
@@ -48,7 +48,7 @@ def _dispute(entity_id, town, claim, filed_day, is_white_collar=False):
 
 
 def test_hear_cases_assigns_by_first_match_jurisdiction():
-    world = CourtsWorld(seed=20261024)
+    world = JusticeWorld(seed=20261024)
     world.day = 10
     town_court = _court("court_town", TOWN_IRON, "town")
     county_court = _court("court_county", TOWN_IRON, "county")
@@ -70,7 +70,7 @@ def test_hear_cases_assigns_by_first_match_jurisdiction():
 
 
 def test_hear_cases_fallback_uses_highest_operating_court():
-    world = CourtsWorld(seed=20261024)
+    world = JusticeWorld(seed=20261024)
     world.day = 10
     state_court = _court("court_state", TOWN_IRON, "state")
     world.courts = [state_court]
@@ -86,7 +86,7 @@ def test_stagnation_rebuilds_lookup_for_later_courts():
     """A method-start _court_for map would fail this test: court A
     stagnates at the end of its own iteration, so court B must become
     the target for the dispute A could not hear."""
-    world = CourtsWorld(seed=20261024)
+    world = JusticeWorld(seed=20261024)
     world.day = 10
     # A: capacity 2 (staff 1 x 2 cases/staff/day), legitimacy below the
     # failure threshold, so it stagnates after its iteration.
@@ -105,7 +105,7 @@ def test_stagnation_rebuilds_lookup_for_later_courts():
 
 
 def test_update_protos_counts_filed_and_appealed_not_decided():
-    world = CourtsWorld(seed=20261024)
+    world = JusticeWorld(seed=20261024)
     world.day = 10
     world.cw.operations = {
         f"op_{i}": SimpleNamespace(town=TOWN_IRON) for i in range(5)

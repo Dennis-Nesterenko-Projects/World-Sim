@@ -4,7 +4,7 @@ One entry per decided dispute, persisted past the archive window.
 Each entry carries dispute entity_id, town, kind, outcome,
 decided_day. The record lives in this module, owned by F6.
 
-Feeding: CourtsWorld calls VerdictRecord.append at the decision
+Feeding: JusticeWorld calls VerdictRecord.append at the decision
 sites (hearing outcome, dismissal on delay) and withdraw on
 appeal. The record holds frozen copies of the decision fields,
 not references to live Dispute objects, so a decided dispute
@@ -24,7 +24,7 @@ are the closed sets the live courts code already writes.
 The reader (VerdictReader) computes daily stepped totals BY
 OUTCOME AND TOWN from the record, never from a default, and
 reconciles three integer-exact identities against a live
-CourtsWorld: record total equals decided_total; record counts
+JusticeWorld: record total equals decided_total; record counts
 by outcome/town equal live-decided plus archived counts; the
 record subset past the archive window equals the courts archive
 counts. Verdict counts are integers, exact (tolerance 0). The
@@ -183,7 +183,7 @@ class VerdictRecord:
     ) -> List[VerdictEntry]:
         """Entries past the archive window on a given day.
 
-        Same boundary as CourtsWorld._archive_disputes:
+        Same boundary as JusticeWorld._archive_disputes:
         day - decided_day >= archive_window_days.
         """
         return [

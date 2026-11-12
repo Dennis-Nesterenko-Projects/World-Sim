@@ -4,8 +4,8 @@ NEW script and NEW vault only. It does NOT overwrite Detailed_Vault/,
 vault/, Vespera_Vault/, SupplyChain_Vault/, Demand_Vault/,
 Security_Vault/, LLM_Vault/, Generator_Vault/, or any run_*.py.
 
-Same 3 towns / primitives / seed as run_generator.py, 40 days
-(40, not 30, because permits + build durations + academia staging
+Same 3 towns / primitives / seed as run_generator.py, 60 days
+(60, not 30, because permits + build durations + academia staging
 push a university past day 30), imports disabled, and the same
 day-22 the iron town coal thinning event (coal potential 300 -> 100),
 logged as a primitive change, not a scripted closure.
@@ -47,7 +47,7 @@ What is proved here, in order per facility:
 
 Run:  python run_construction.py
 Vault: Construction_Vault/ (next to this script)
-Days:  40
+Days:  60
 """
 
 from __future__ import annotations
@@ -233,7 +233,7 @@ def run() -> None:
     mines = [o for o in world.operations.values() if o.kind == "mine"]
     energy_ops = [o for o in world.operations.values() if o.kind == "generator"]
     dist_ops = [o for o in world.operations.values() if o.kind == "distributor"]
-    summary = ["# Construction + permit run summary (40 days)", "",
+    summary = ["# Construction + permit run summary (60 days)", "",
                "## Formulas and thresholds chosen (also in world_sim/construction.py)",
                "- Construction materials per unit planned capacity: lumber 0.40, metal 0.30, "
                "housing_material 0.50.  Tools: 0.50 per planned worker.  Construction labour: "

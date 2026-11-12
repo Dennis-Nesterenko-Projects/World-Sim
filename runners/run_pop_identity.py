@@ -1,6 +1,6 @@
 """Population-identity trace runner (gaps-log:19863).
 
-Steps the LongRun chain (BailPrisonWorld, seed 20261024, 360 days,
+Steps the LongRun chain (BailWorld, seed 20261024, 360 days,
 day-22 coal event exactly as runners/run_long_run.py) and records,
 EVERY day, the demographics identity gap
 
@@ -47,7 +47,7 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 from world_sim.paths import VAULTS_ROOT
 
-from world_sim.bail_prison import BailPrisonWorld
+from world_sim.bail_prison import BailWorld
 from world_sim.neutral_gen import TOWN_IRON
 import world_sim.demographics as demo_mod
 
@@ -115,7 +115,7 @@ def main() -> int:
         demo_mod.DemographicsWorld._retire_settlement_cohorts = (
             lambda self, settlement: None)
 
-    world = BailPrisonWorld(seed=SEED)
+    world = BailWorld(seed=SEED)
     demos = find_objs(world, "DemographicsWorld")
     exps = find_objs(world, "ExpansionWorld")
     assert len(demos) == 1, f"DemographicsWorld count {len(demos)}"

@@ -457,7 +457,7 @@ class TownsCapitalWorld:
         edu = self._find_obj("EducationWorld")
         sec = self._find_obj("SecurityForcesWorld")
         infra = self._find_obj("InfrastructureWorld")
-        rel = self._find_obj("ReligionWorld")
+        rel = self._find_obj("ReligionCultureWorld")
         innov = self._find_obj("InnovationWorld")
         indiv = self._find_obj("IndividualisationWorld")
 

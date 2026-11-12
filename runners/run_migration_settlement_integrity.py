@@ -6,7 +6,7 @@ or any checkpoint file, and it does NOT attempt a 360-day
 pilot or a 3,600-day run (those are the main agent's
 sequencing, after verification).
 
-Run:  python run_economic_integrity.py
+Run:  python run_migration_settlement_integrity.py
 Vault: EconomicIntegrity_Vault/
 Days:  75, seed 20261024, mode population_growth, capital the iron town.
 
@@ -42,7 +42,7 @@ from world_sim.neutral_gen import (
 
 from pathlib import Path
 
-from world_sim.migration_settlement import MigrationSettlementWorld
+from world_sim.migration_settlement import SettlementBackboneWorld
 
 VAULT = VAULTS_ROOT / "EconomicIntegrity_Vault"
 DAYS = 75
@@ -76,7 +76,7 @@ def _find(root, name):
 
 
 def run() -> None:
-    world = MigrationSettlementWorld(seed=SEED)
+    world = SettlementBackboneWorld(seed=SEED)
     cw = world.cw
     med = _find(world, "MediaWorld")
     gov = _find(world, "GovernmentsWorld")

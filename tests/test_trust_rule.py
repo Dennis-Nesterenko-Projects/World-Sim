@@ -15,7 +15,7 @@ from world_sim.corruption import CorruptionWorld, CorruptDecision
 from world_sim.governments import (
     Government, GovernmentsWorld, OfficeHolder, trust_state)
 from world_sim.migration_settlement import (
-    MigrationSettlementWorld, SettlementCorruptDecision)
+    SettlementBackboneWorld, SettlementCorruptDecision)
 
 
 def _gov(trust=0.60):
@@ -201,7 +201,7 @@ def test_corruption_convict_unconditional_with_zero_fine():
 
 
 def test_settlement_convict_trust_cut_is_minus_015():
-    mig = MigrationSettlementWorld(seed=20261024)
+    mig = SettlementBackboneWorld(seed=20261024)
     govw = mig._find_obj("GovernmentsWorld")
     authority = govw.governments[COUNTY_IRON_ID]
     dec = SettlementCorruptDecision(

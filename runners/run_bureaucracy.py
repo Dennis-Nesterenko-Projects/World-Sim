@@ -9,7 +9,7 @@ Run:  python run_bureaucracy.py [--days N]
 Vault: Bureaucracy_Vault/
 Days:  75 (default), seed 20261024, mode population_growth, capital
        the iron town.
-Chain: BailPrisonWorld -- the backbone chain itself, no wrapper:
+Chain: BailWorld -- the backbone chain itself, no wrapper:
        capacity, staffing, bargaining and the policy connections
        live in world_sim/governments.py, inside the chain.
 
@@ -50,7 +50,7 @@ import argparse
 import json
 from pathlib import Path
 
-from world_sim.bail_prison import BailPrisonWorld
+from world_sim.bail_prison import BailWorld
 
 VAULT = VAULTS_ROOT / "Bureaucracy_Vault"
 SEED = 20261024
@@ -90,7 +90,7 @@ def bureau_snapshot(govw):
 
 
 def run(days: int, vault: Path = VAULT) -> None:
-    world = BailPrisonWorld(seed=SEED)
+    world = BailWorld(seed=SEED)
     govw = world._find_obj("GovernmentsWorld")
     cw = world.cw
     VAULT = vault
@@ -156,7 +156,7 @@ def run(days: int, vault: Path = VAULT) -> None:
         json.dump(figures, fh, indent=1, sort_keys=True)
     with open(VAULT / "Reports" / "Run_Summary.md", "w") as fh:
         fh.write("# Run Summary -- bureaucracy + bargaining (D8 step 7)\n\n"
-                 f"- {days} days, seed {SEED}, BailPrisonWorld chain, "
+                 f"- {days} days, seed {SEED}, BailWorld chain, "
                  f"day-22 coal event.\n"
                  f"- Ops: {figures['ops']}, capital: {figures['capital']}.\n"
                  f"- Demographics: {figures['demographics']}.\n"

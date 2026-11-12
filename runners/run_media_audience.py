@@ -8,7 +8,7 @@ checkpoint file, and it does NOT attempt a 360-day pilot or a
 Run:  python run_media_audience.py
 Vault: MediaAudience_Vault/
 Days:  75, seed 20261024, mode population_growth, capital the iron town.
-Chain: BailPrisonWorld -- the backbone chain itself, no wrapper: the
+Chain: BailWorld -- the backbone chain itself, no wrapper: the
 audience split lives in world_sim/media.py, inside the chain.
 
 ONE labelled run-scenario event only: day-22 the iron town coal seam
@@ -47,7 +47,7 @@ from world_sim.neutral_gen import (
 import json
 from pathlib import Path
 
-from world_sim.bail_prison import BailPrisonWorld
+from world_sim.bail_prison import BailWorld
 from world_sim.media import MEDIUM_SPECS
 from world_sim.services import TOWN_POPULATION, TOWNS
 
@@ -95,7 +95,7 @@ def media_snapshot(media):
 
 
 def run() -> None:
-    world = BailPrisonWorld(seed=SEED)
+    world = BailWorld(seed=SEED)
     media = world._find_obj("MediaWorld")
     cw = world.cw
     VAULT.mkdir(exist_ok=True)
@@ -153,7 +153,7 @@ def run() -> None:
         json.dump(figures, fh, indent=1, sort_keys=True)
     with open(VAULT / "Reports" / "Run_Summary.md", "w") as fh:
         fh.write("# Run Summary -- media audience choice (D8 step 6)\n\n"
-                 f"- 75 days, seed {SEED}, BailPrisonWorld chain, day-22 coal event.\n"
+                 f"- 75 days, seed {SEED}, BailWorld chain, day-22 coal event.\n"
                  f"- Ops: {figures['ops']}, capital: {figures['capital']}.\n"
                  f"- Demographics: {figures['demographics']}.\n"
                  f"- Settlements: {figures['settlements_operating']} / "

@@ -543,7 +543,7 @@ class PopulationTraitsWorld:
                 if town in out:
                     out[town]["new_security_cases"] += 1.0
             self._prev_live_case_ids = cur_ids
-        courts = self._find("CourtsWorld")
+        courts = self._find("JusticeWorld")
         if courts is not None:
             live = getattr(courts, "disputes", []) or []
             cur_ids = {getattr(d, "entity_id", None) for d in live}

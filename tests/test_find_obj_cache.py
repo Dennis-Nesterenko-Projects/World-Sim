@@ -1,4 +1,4 @@
-"""Tests for the BailPrisonWorld._find_obj cache (optimisation
+"""Tests for the BailWorld._find_obj cache (optimisation
 Tier A item 1, pure engineering, no rule change).
 
 The cache must return exactly what the uncached walk returns,
@@ -15,8 +15,8 @@ import sys
 
 import pytest
 
-from world_sim.bail_prison import BailPrisonWorld
-from world_sim.migration_settlement import MigrationSettlementWorld
+from world_sim.bail_prison import BailWorld
+from world_sim.migration_settlement import SettlementBackboneWorld
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 
@@ -27,8 +27,8 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 _PILOT = (
     "import json, sys; "
     "sys.path.insert(0, sys.argv[1]); "
-    "from world_sim.bail_prison import BailPrisonWorld; "
-    "w = BailPrisonWorld(seed=20261024); "
+    "from world_sim.bail_prison import BailWorld; "
+    "w = BailWorld(seed=20261024); "
     "w.run(15); "
     "t = w.totals(); s = w.bail_summary(); "
     "print(json.dumps({"
@@ -51,7 +51,7 @@ def _walk_first(world, type_name):
 
 
 def test_cache_hit_miss_and_same_object():
-    world = BailPrisonWorld(seed=20261024)
+    world = BailWorld(seed=20261024)
     assert world._find_cache_hits == 0
     assert world._find_cache_misses == 0
     sec = world._find_obj("SecurityForcesWorld")
@@ -66,7 +66,7 @@ def test_cache_hit_miss_and_same_object():
 
 
 def test_cache_miss_for_absent_type_is_cached_as_none():
-    world = BailPrisonWorld(seed=20261024)
+    world = BailWorld(seed=20261024)
     assert world._find_obj("NoSuchWorldXYZ") is None
     assert world._find_cache_misses == 1
     assert world._find_obj("NoSuchWorldXYZ") is None
@@ -75,22 +75,22 @@ def test_cache_miss_for_absent_type_is_cached_as_none():
 
 
 def test_cached_result_equals_uncached_walk_for_all_lookups():
-    world = BailPrisonWorld(seed=20261024)
+    world = BailWorld(seed=20261024)
     for name in ("SecurityForcesWorld", "EconomyWorld",
-                 "MissingGapsWorld", "MigrationSettlementWorld",
+                 "MissingGapsWorld", "SettlementBackboneWorld",
                  "NoSuchWorldXYZ"):
         assert world._find_obj(name) is _walk_first(world, name), name
 
 
 def test_cache_rebuilds_when_chain_root_replaced():
-    world = BailPrisonWorld(seed=20261024)
+    world = BailWorld(seed=20261024)
     old_sec = world._find_obj("SecurityForcesWorld")
     assert old_sec is not None
     misses_before = world._find_cache_misses
     # Replace the chain root (as tests do on fresh worlds):
     # the id(base) key changes, so the cache must rebuild
     # and return the NEW chain's object, not the old one.
-    world.base = MigrationSettlementWorld(seed=20261024)
+    world.base = SettlementBackboneWorld(seed=20261024)
     new_sec = world._find_obj("SecurityForcesWorld")
     assert new_sec is not None
     assert new_sec is not old_sec
@@ -99,7 +99,7 @@ def test_cache_rebuilds_when_chain_root_replaced():
 
 
 def test_explicit_invalidation_rebuilds():
-    world = BailPrisonWorld(seed=20261024)
+    world = BailWorld(seed=20261024)
     world._find_obj("EconomyWorld")
     assert world._find_cache_misses == 1
     world._invalidate_find_cache()
@@ -112,7 +112,7 @@ def test_explicit_invalidation_rebuilds():
 
 
 def test_cache_insertion_order_preserved():
-    world = BailPrisonWorld(seed=20261024)
+    world = BailWorld(seed=20261024)
     order = ["EconomyWorld", "SecurityForcesWorld", "MissingGapsWorld"]
     for name in order:
         world._find_obj(name)
@@ -126,7 +126,7 @@ def test_cache_insertion_order_preserved():
 
 
 def test_cache_survives_pickle_round_trip():
-    world = BailPrisonWorld(seed=20261024)
+    world = BailWorld(seed=20261024)
     world.run(5)
     world._find_obj("SecurityForcesWorld")
     blob = pickle.dumps(world)
@@ -142,7 +142,7 @@ def test_cache_survives_pickle_round_trip():
 
 
 def test_cache_used_on_step_path():
-    world = BailPrisonWorld(seed=20261024)
+    world = BailWorld(seed=20261024)
     world.run(5)
     # step() calls _sec() and _self_post_limit() daily;
     # after day 1 both are cached, so hits must dominate.

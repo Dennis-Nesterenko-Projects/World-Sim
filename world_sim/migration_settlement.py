@@ -357,7 +357,7 @@ class SettlementCorruptDecision:
     outcome_detail: str = ""
 
 
-class MigrationSettlementWorld:
+class SettlementBackboneWorld:
     """DemographicsPackageWorld + settlement backbone systems."""
 
     _WALK_ATTRS = ("base", "housing", "trades", "demo", "gov", "svc",
@@ -1118,7 +1118,7 @@ class MigrationSettlementWorld:
                         f"day {self.day}: settlement facility closed "
                         f"with its settlement: {fac.town}")
 
-    def run(self, days: int) -> "MigrationSettlementWorld":
+    def run(self, days: int) -> "SettlementBackboneWorld":
         for _ in range(days):
             self.step()
         return self

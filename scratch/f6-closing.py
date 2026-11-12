@@ -1,7 +1,7 @@
 """F6 builder closing measurement (independent re-derivation).
 
 Reads vaults F6_360d_runA / runB figures + f6_daily + f6_verdicts,
-and replays a standalone CourtsWorld from the same seed, modelling
+and replays a standalone JusticeWorld from the same seed, modelling
 the record from public observations only (decided_cases(),
 disputes statuses, archive counters) — never from VerdictRecord
 itself. Compares:
@@ -33,7 +33,7 @@ from collections import Counter
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
-from world_sim.courts import ARCHIVE_WINDOW_DAYS, CourtsWorld
+from world_sim.courts import ARCHIVE_WINDOW_DAYS, JusticeWorld
 from world_sim.neutral_gen import TOWN_IRON
 from world_sim.unified_world import UnifiedEvent
 
@@ -138,7 +138,7 @@ def main() -> int:
     report["live_decided_hash"] = fig_a["f6"]["live_decided_hash"]
 
     # Independent replay: model the record from public observations.
-    courts = CourtsWorld(seed=SEED)
+    courts = JusticeWorld(seed=SEED)
     model = {}
     prev_decided_ids = set()
     appeals_observed = 0

@@ -59,7 +59,7 @@ INTEGRATION_75 = {
 }
 
 _TOTALS_WORLDS = (
-    "IndividualisationWorld", "InnovationWorld", "ReligionWorld",
+    "IndividualisationWorld", "InnovationWorld", "ReligionCultureWorld",
     "EconomyWorld", "InfrastructureWorld", "EnvironmentWorld",
     "SafetyNetWorld", "EducationWorld", "HealthWorld",
 )
@@ -190,7 +190,7 @@ def _snapshot(world: IntegrationWorld) -> dict:
         snap["policy_changes"] = len(getattr(gov, "policy_changes", []) or [])
         snap["treasuries"] = {k: _num(getattr(g, "treasury", 0.0))
                               for k, g in (getattr(gov, "governments", {}) or {}).items()}
-    courts = world._find_obj("CourtsWorld")
+    courts = world._find_obj("JusticeWorld")
     if courts is not None:
         snap["courts"] = {
             "courts_operating": sum(1 for c in (getattr(courts, "courts", []) or [])
@@ -360,7 +360,7 @@ def run(vault: Path | None = None) -> dict:
     integ_first, integ = first["integration"], last["integration"]
     edu, health, safe = last.get("EducationWorld", {}), last.get("HealthWorld", {}), last.get("SafetyNetWorld", {})
     econ, infra, env = last.get("EconomyWorld", {}), last.get("InfrastructureWorld", {}), last.get("EnvironmentWorld", {})
-    rel, innov, indiv = last.get("ReligionWorld", {}), last.get("InnovationWorld", {}), last.get("IndividualisationWorld", {})
+    rel, innov, indiv = last.get("ReligionCultureWorld", {}), last.get("InnovationWorld", {}), last.get("IndividualisationWorld", {})
 
     # Town-by-town closing data.
     town_lines = []
@@ -392,7 +392,7 @@ def run(vault: Path | None = None) -> dict:
         "settlement operating": _first_day(snapshots, lambda s: s.get("expansion", {}).get("settlements_operating", 0)),
         "lab breakthrough": _first_day(snapshots, lambda s: s.get("InnovationWorld", {}).get("projects_breakthrough", 0)),
         "patent granted": _first_day(snapshots, lambda s: s.get("InnovationWorld", {}).get("patents_granted", 0)),
-        "religion event": _first_day(snapshots, lambda s: s.get("ReligionWorld", {}).get("events_total", 0)),
+        "religion event": _first_day(snapshots, lambda s: s.get("ReligionCultureWorld", {}).get("events_total", 0)),
     }
 
     situation = [
@@ -615,7 +615,7 @@ def run(vault: Path | None = None) -> dict:
                  f"{integ.get('disease_risk_pollution_attributable', 0.0):.3f} per 1,000), "
                  "not a case write, so cases are never double-counted."),
         _section("Religion and culture",
-                 f"{first.get('ReligionWorld', {}).get('orgs_operating', 0)} organisations",
+                 f"{first.get('ReligionCultureWorld', {}).get('orgs_operating', 0)} organisations",
                  f"{rel.get('orgs_operating', 0)} organisations operating "
                  f"(religious {rel.get('religious_operating', 0)}, cultural "
                  f"{rel.get('cultural_operating', 0)}), members "

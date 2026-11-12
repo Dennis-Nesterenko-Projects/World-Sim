@@ -17,7 +17,7 @@ prove the mechanism, not the old symptom:
   retired-absent check);
 - retirement happens exactly once, including across pickle/resume.
 
-Runtime note: the BailPrisonWorld fixtures run the full chain to
+Runtime note: the BailWorld fixtures run the full chain to
 day 360 / 240 -> 360, so this file takes ~3 minutes.  That is the
 cost of the merge-day gate; the unit test is instant.
 
@@ -40,7 +40,7 @@ import pickle
 
 import pytest
 
-from world_sim.bail_prison import BailPrisonWorld
+from world_sim.bail_prison import BailWorld
 from world_sim.demographics import DemographicsWorld, TownCohorts
 
 SEED = 20261024
@@ -49,7 +49,7 @@ HOST = f"{COUNTY_IRON_NAME} New Town 1"
 
 
 def _run_bail(days, coal=True):
-    world = BailPrisonWorld(seed=SEED)
+    world = BailWorld(seed=SEED)
     demo = world._find_obj("DemographicsWorld")
     assert demo is not None
     series = {}
@@ -74,7 +74,7 @@ def full_run():
 
 @pytest.fixture(scope="module")
 def resumed_run():
-    world = BailPrisonWorld(seed=SEED)
+    world = BailWorld(seed=SEED)
     demo = world._find_obj("DemographicsWorld")
     for day in range(1, 241):
         if day == 22:

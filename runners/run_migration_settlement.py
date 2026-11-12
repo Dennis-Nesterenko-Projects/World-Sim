@@ -36,7 +36,7 @@ from world_sim.neutral_gen import (
 
 from pathlib import Path
 
-from world_sim.migration_settlement import MigrationSettlementWorld
+from world_sim.migration_settlement import SettlementBackboneWorld
 
 VAULT = VAULTS_ROOT / "MigrationSettlement_Vault"
 DAYS = 75
@@ -44,7 +44,7 @@ SEED = 20261024
 
 
 def run() -> None:
-    world = MigrationSettlementWorld(seed=SEED)
+    world = SettlementBackboneWorld(seed=SEED)
     cw = world.cw
     VAULT.mkdir(exist_ok=True)
     (VAULT / "Entities").mkdir(exist_ok=True)

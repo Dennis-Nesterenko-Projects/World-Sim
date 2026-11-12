@@ -22,7 +22,7 @@ from world_sim.neutral_gen import (
 )
 import pickle
 
-from world_sim.bail_prison import BailPrisonWorld
+from world_sim.bail_prison import BailWorld
 from world_sim.companies import CompaniesWorld
 from world_sim.emergent_generation import LogEntry
 from world_sim.families import FamiliesWorld
@@ -140,11 +140,11 @@ def _bail_state(world):
 
 
 def test_cursor_state_round_trips_through_pickle():
-    world = BailPrisonWorld(seed=20261024)
+    world = BailWorld(seed=20261024)
     for _ in range(20):
         world.step()
     resumed = pickle.loads(pickle.dumps(world))
-    control = BailPrisonWorld(seed=20261024)
+    control = BailWorld(seed=20261024)
     for _ in range(25):
         control.step()
     for _ in range(5):
@@ -155,7 +155,7 @@ def test_cursor_state_round_trips_through_pickle():
 def test_pre_cursor_checkpoint_loads_and_reproduces():
     # Simulate a checkpoint written before item 6: strip the cursor
     # attributes from every layer object that carries them.
-    world = BailPrisonWorld(seed=20261024)
+    world = BailWorld(seed=20261024)
     for _ in range(20):
         world.step()
     resumed = pickle.loads(pickle.dumps(world))
@@ -178,7 +178,7 @@ def test_pre_cursor_checkpoint_loads_and_reproduces():
         base = getattr(obj, "base", None)
         if base is not None:
             stack.append(base)
-    control = BailPrisonWorld(seed=20261024)
+    control = BailWorld(seed=20261024)
     for _ in range(25):
         control.step()
     for _ in range(5):
