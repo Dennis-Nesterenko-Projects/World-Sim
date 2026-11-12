@@ -1,0 +1,273 @@
+{
+ "label": "B",
+ "run_world": "HouseholdCashWorld over F5World over FertilityWorld over SpineWorld (FoodChainWorld + BorderCoreWorld on ONE TransportLegWorld over MarketWorld)",
+ "seed": 20261024,
+ "days": 360,
+ "figures": {
+  "days": 360,
+  "ops": 347,
+  "capital": 969513.1,
+  "demographics": 26596.797048209828,
+  "produced": 131375.1914591619,
+  "household": 157638.9549002185,
+  "institutional": 3018.811354031585,
+  "dist_buys": 88879.47726585723,
+  "dist_sales": 88879.47726585755,
+  "hungry": 20098.45807969643,
+  "unmet": 805350.7356411042,
+  "closures": 5.0,
+  "farms": 22.0,
+  "validation_passed": true
+ },
+ "baseline": {
+  "ops": 347,
+  "capital": 969513.1,
+  "demographics": 26596.797048209828,
+  "produced": 131375.1914591619,
+  "household": 157638.9549002185,
+  "institutional": 3018.811354031585,
+  "dist_buys": 88879.47726585723,
+  "dist_sales": 88879.47726585755,
+  "hungry": 20098.45807969643,
+  "unmet": 805350.7356411042,
+  "closures": 5,
+  "farms": 22,
+  "validation_passed": true
+ },
+ "reproduction_exact_of_12": 12,
+ "validation_match": true,
+ "reproduction_diffs": {},
+ "niche_trigger": {
+  "triggers_total": 1,
+  "market_triggers_total": 282,
+  "contract_triggers_total": 6,
+  "attaches_total": 289,
+  "triggers_equal_attaches": true,
+  "first_trigger_day": 79,
+  "last_trigger_day": 79,
+  "kinds": {
+   "lumber": 1
+  },
+  "towns": {
+   "Wenland": 1
+  },
+  "formation_paths": {
+   "arbitrage": 1
+  },
+  "systems_named": [
+   "niche"
+  ],
+  "distributors_formed": 0,
+  "holder_contracts_named": 0,
+  "sponsor_contracts_named": 0,
+  "contract_statuses_at_attach": {
+   "none": 1
+  },
+  "sponsor_contract_statuses_at_attach": {
+   "none": 1
+  },
+  "sponsor_pick_matches_record": 1,
+  "sponsor_mismatch_ids": [],
+  "scan_mismatch_ids": [],
+  "investment_sum": 500.0,
+  "contract_investment_sum": 3000.0,
+  "market_investment_sum": 153789.0,
+  "all_triggers_investment_sum": 157289.0,
+  "cash_identity_max": 0.0,
+  "holder_sum_trigger_diff": 0.0,
+  "holder_sum_module_diff": 0.0,
+  "holder_tolerance": 1e-06,
+  "conserved": true
+ },
+ "triggers": [
+  {
+   "trigger_id": "nch_0001",
+   "module_id": "mod_0037",
+   "company_id": "company_0080",
+   "town": "Wenland",
+   "kind": "lumber",
+   "sector": "Construction",
+   "day": 79,
+   "trigger_system": "niche",
+   "distributor_id": "",
+   "distributor_formed": false,
+   "cond1": true,
+   "cond2": true,
+   "cond3": true,
+   "cond4": true,
+   "formation_path": "arbitrage",
+   "sponsor_id": "company_0150",
+   "sponsor_name": "Wenland Timber-to-Lumber Works #4",
+   "contract_id": "",
+   "contract_status_at_attach": "none",
+   "sponsor_contract_id": "",
+   "sponsor_contract_status_at_attach": "none",
+   "unfilled_share": 0.37790354330708664,
+   "perceived_share": 0.45646528153931676,
+   "unfilled_qty": 51.1547983203643,
+   "need_days_real": 25,
+   "perceived_streak": 30.197208363325046,
+   "investment_paid": 500.0,
+   "cash_before": 506.3081065092332,
+   "cash_after": 6.308106509233198,
+   "attach_day_sponsor_pick_matches_record": true,
+   "next_day": {
+    "day": 80,
+    "scan_present": true,
+    "scan_formed": false,
+    "scan_cond": [
+     true,
+     true,
+     true,
+     true
+    ],
+    "condition_fired_next_day": true,
+    "sponsor_pick_next_day": "company_0150",
+    "sponsor_same_as_attach": true,
+    "distributor_operating": false,
+    "flow_to_distributor": 0.0,
+    "flow_to_distributor_contract": 0.0,
+    "day_record_present": true
+   }
+  }
+ ],
+ "coverage": {
+  "niche_triggers": 1,
+  "market_triggers": 282,
+  "contract_triggers": 6,
+  "coverage_gate_trigger_fired": true,
+  "first_trigger_day": 79
+ },
+ "falsifiers": {
+  "1_attach_with_no_demand_signal": {
+   "fired": false,
+   "count": 0,
+   "trigger_ids": []
+  },
+  "2_attach_to_incompatible_kind": {
+   "fired": false,
+   "count": 0,
+   "trigger_ids": []
+  },
+  "3_niche_repick_without_contract": {
+   "fired": false,
+   "count": 0,
+   "trigger_ids": [],
+   "detail": {
+    "nch_0001": {
+     "held_by_live_contract": false,
+     "condition_fired_next_day": true,
+     "sponsor_same_next_day": true,
+     "sponsor_pick_next_day": "company_0150",
+     "repicked_next_day": false,
+     "distributor_buy_contract_next_day": 0.0,
+     "distributor_buy_spot_next_day": 0.0,
+     "distributor_operating_next_day": false
+    }
+   }
+  },
+  "4_contract_for_non_company_actor": {
+   "fired": false,
+   "count": 0,
+   "trigger_ids": [],
+   "contracts_total": 105,
+   "formation_events": 105
+  },
+  "5_food_attaches_as_module": {
+   "fired": false,
+   "count": 0,
+   "trigger_ids": [],
+   "food_in_module_kinds": false,
+   "food_condition_firings_excluded": 28
+  },
+  "6_trigger_on_disabled_layer": {
+   "fired": false,
+   "count": 0,
+   "trigger_ids": [],
+   "market_enabled": true,
+   "market_day_records": 9720
+  }
+ },
+ "settling_checks": {
+  "3_module_attaches_when_niche_fires_holding_named": true,
+  "4_no_niche_attach_without_condition": true
+ },
+ "totals_observable": {
+  "mod_niche_triggers_total_in_f5_totals": true,
+  "mod_niche_triggers_total_value": 1.0,
+  "mod_niche_trigger_investment_total_value": 500.0,
+  "mod_market_triggers_total_value": 282.0,
+  "mod_contract_triggers_total_value": 6.0,
+  "mod_niche_triggers_total_in_household_cash_totals": false
+ },
+ "census": {
+  "niche_scans_total": 8307,
+  "niche_scans_fired": 50,
+  "niche_scans_fired_nonfood": 22,
+  "niche_scans_fired_food_excluded": 28,
+  "niche_scans_formed": 3,
+  "niche_scans_fired_not_formed": 47,
+  "market_niche_scans_total": 8307.0,
+  "market_niche_formed_total": 3.0
+ },
+ "d20": {
+  "early_mean": 0.014409433933906257,
+  "late_mean": 0.4014497720248376,
+  "ratio": 27.860204215253894,
+  "gate": "FAIL",
+  "note": "dist-niche composite run timing line; canonical D20 is run_d20.py"
+ },
+ "validate_shapes": [
+  {
+   "world": "HouseholdCashWorld",
+   "shape": "3-tuple",
+   "passed": true,
+   "gaps": []
+  },
+  {
+   "world": "F5World",
+   "shape": "3-tuple",
+   "passed": true,
+   "gaps": []
+  },
+  {
+   "world": "FertilityWorld",
+   "shape": "3-tuple",
+   "passed": true,
+   "gaps": []
+  },
+  {
+   "world": "SpineWorld",
+   "shape": "3-tuple",
+   "passed": true,
+   "gaps": []
+  },
+  {
+   "world": "FoodChainWorld",
+   "shape": "3-tuple",
+   "passed": true,
+   "gaps": []
+  },
+  {
+   "world": "BorderCoreWorld",
+   "shape": "3-tuple",
+   "passed": true,
+   "gaps": []
+  },
+  {
+   "world": "MarketWorld",
+   "shape": "3-tuple",
+   "passed": true,
+   "gaps": []
+  },
+  {
+   "world": "TransportLegWorld",
+   "shape": "3-tuple",
+   "passed": true,
+   "gaps": []
+  }
+ ],
+ "validation_gaps": [],
+ "integration_present": true,
+ "gaps_closed": []
+}

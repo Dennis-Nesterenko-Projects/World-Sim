@@ -407,6 +407,172 @@ class ContractTriggerRecord:
     cash_after: float = 0.0
 
 
+@dataclass
+class NicheTriggerRecord:
+    """One niche-triggered module attach (distribution niche lane).
+
+    Read-only attribution: the record names the triggering
+    system ("niche") and the niche condition observed at attach;
+    it moves no cash and allocates nothing. Holder is the
+    attaching Company (company_id). The attach is the one the
+    demand gate already picked (same company, kind, day, and
+    investment as the market route would record); only the
+    record type changes, so no figure moves. The niche
+    condition is the scan that fired today for (town, kind):
+    cond1-cond4 and formation_path are copied from the scan,
+    sponsor_id/sponsor_name name the max-capacity producer the
+    niche test picked, and distributor_formed names whether a
+    distributor formed on the condition. Food never triggers:
+    the intermediation path is food-only and food is not an
+    eligible module kind. Sums: investment_paid over niche
+    triggers plus market plus contract triggers reconciles to
+    ModuleBook.investment_total within 1e-6. sector is stored
+    so the adjacency falsifier can be checked from the record
+    alone. contract_id names the holder's live contract for
+    the kind at attach, or "" when none held it; the sponsor's
+    live contract is named the same way. A trigger whose
+    sponsor pick changes the next day re-picked; the runner
+    measures that from the next day's scan and sponsor pick,
+    never from end-of-run status alone.
+    """
+    trigger_id: str
+    module_id: str
+    company_id: str
+    town: str
+    kind: str
+    sector: str
+    day: int
+    trigger_system: str = "niche"
+    distributor_id: str = ""
+    distributor_formed: bool = False
+    cond1: bool = False
+    cond2: bool = False
+    cond3: bool = False
+    cond4: bool = False
+    formation_path: str = "arbitrage"
+    sponsor_id: str = ""
+    sponsor_name: str = ""
+    contract_id: str = ""
+    contract_status_at_attach: str = "none"  # live | none
+    sponsor_contract_id: str = ""
+    sponsor_contract_status_at_attach: str = "none"  # live | none
+    unfilled_share: float = 0.0
+    perceived_share: float = 0.0
+    unfilled_qty: float = 0.0
+    need_days_real: int = 0
+    perceived_streak: float = 0.0
+    investment_paid: float = 0.0
+    cash_before: float = 0.0
+    cash_after: float = 0.0
+
+
+def _niche_fired(scan) -> bool:
+    """Whether a niche scan's formation condition fired.
+
+    The arbitrage path needs all four conditions; the
+    intermediation path is food-only (cond1 + cond3 with zero
+    surplus days). Reads the scan dict only; no new detector.
+    """
+    cond = (bool(scan.get("cond1")), bool(scan.get("cond2")),
+            bool(scan.get("cond3")), bool(scan.get("cond4")))
+    if cond[0] and cond[1] and cond[2] and cond[3]:
+        return True
+    return (scan.get("good") == "food" and cond[0] and cond[2]
+            and scan.get("surplus_days") == 0)
+
+
+def _niche_scans_today(market, day: int):
+    """Today's fired niche scans, keyed by (town, good).
+
+    Scans append in day order, so the walk stops at the first
+    older scan. A market without a niche_scans list (unit-test
+    fakes) yields {}. Food scans are kept: the step's eligible
+    kinds exclude food, so they can never name a trigger, and
+    the runner counts them as excluded, not triggered.
+    """
+    scans = getattr(market, "niche_scans", None) or []
+    out = {}
+    for scan in reversed(list(scans)):
+        sday = scan.get("day")
+        if sday != day:
+            if isinstance(sday, int) and sday < day:
+                break
+            continue
+        if not _niche_fired(scan):
+            continue
+        out[(scan.get("town"), scan.get("good"))] = scan
+    return out
+
+
+def _niche_sponsor_for(market, reg, town: str, good: str):
+    """The niche test's sponsor pick for (town, good), or None.
+
+    Same rule as the market's _form_distributor: the
+    max-effective-capacity producer with a live company. A
+    market without _producers (unit-test fakes) yields None.
+    """
+    try:
+        sellers = market._producers(town, good)
+    except Exception:  # noqa: BLE001 - fake markets may lack it
+        return None
+    best = None
+    best_cap = None
+    for op in sellers or []:
+        try:
+            comp = reg.company_for_source(op.entity_id) if reg else None
+        except Exception:  # noqa: BLE001 - registry may lack it
+            comp = None
+        if comp is None:
+            continue
+        cap = float(getattr(op, "effective_capacity", 0.0) or 0.0)
+        if best is None or cap > best_cap:
+            best, best_cap = comp, cap
+    return best
+
+
+def _niche_context_for(market, reg, comp, kind: str, day: int,
+                       niche_today):
+    """The niche context for an attach, or None.
+
+    `niche_today` is _niche_scans_today(market, day). A context
+    exists only when a scan fired today for the holder's town
+    and kind, the kind is a module kind, and the niche test's
+    sponsor pick resolves to a live company. The distributor
+    is looked up by (town, kind, formed_day == day); a scan
+    whose formation waited names no distributor. The live
+    contracts for the holder and the sponsor are snapshotted
+    here, at attach, through the fixed _live_contract_for
+    status filter; end-of-run status is never used.
+    """
+    scan = niche_today.get((comp.town, kind))
+    if scan is None or kind not in MODULE_KINDS:
+        return None
+    sponsor = _niche_sponsor_for(market, reg, comp.town, kind)
+    if sponsor is None:
+        return None
+    dist_id = ""
+    formed = False
+    for d in (getattr(market, "distributors", None) or {}).values():
+        if (getattr(d, "town", None) == comp.town
+                and getattr(d, "good", None) == kind
+                and getattr(d, "formed_day", None) == day):
+            dist_id = str(getattr(d, "dist_id", ""))
+            formed = True
+            break
+    holder_contract = _live_contract_for(
+        market, comp.entity_id, comp.town, kind, day)
+    sponsor_contract = _live_contract_for(
+        market, sponsor.entity_id, comp.town, kind, day)
+    return {
+        "scan": scan,
+        "distributor_id": dist_id,
+        "distributor_formed": formed,
+        "sponsor": sponsor,
+        "holder_contract": holder_contract,
+        "sponsor_contract": sponsor_contract,
+    }
+
+
 def _live_contract_for(market, company_id: str, town: str,
                        kind: str, day: int):
     """The holder's live contract for (town, kind) at `day`, or None.
@@ -465,6 +631,8 @@ class ModuleBook:
         self._trigger_counter = 0
         self.contract_triggers: Dict[str, ContractTriggerRecord] = {}
         self._contract_trigger_counter = 0
+        self.niche_triggers: Dict[str, NicheTriggerRecord] = {}
+        self._niche_trigger_counter = 0
         self.trigger_investment_total = 0.0
         self.attaches_total = 0
         self.drops_total = 0
@@ -567,6 +735,18 @@ class ModuleBook:
                                  or {}).values()), default=-1)),
             "mod_contract_trigger_last_day": float(max(
                 (t.day for t in (getattr(self, "contract_triggers", None)
+                                 or {}).values()), default=-1)),
+            "mod_niche_triggers_total": float(len(
+                getattr(self, "niche_triggers", None) or {})),
+            "mod_niche_trigger_investment_total": float(sum(
+                t.investment_paid
+                for t in (getattr(self, "niche_triggers", None)
+                         or {}).values())),
+            "mod_niche_trigger_first_day": float(min(
+                (t.day for t in (getattr(self, "niche_triggers", None)
+                                 or {}).values()), default=-1)),
+            "mod_niche_trigger_last_day": float(max(
+                (t.day for t in (getattr(self, "niche_triggers", None)
                                  or {}).values()), default=-1)),
         }
 
@@ -703,9 +883,79 @@ class ModuleBook:
                 gaps.append(
                     f"contract trigger {trig.trigger_id} holder "
                     f"{trig.company_id} does not match its module")
+        niche_triggers = getattr(self, "niche_triggers", None) or {}
+        for trig in niche_triggers.values():
+            if trig.trigger_system != "niche":
+                gaps.append(
+                    f"niche trigger {trig.trigger_id} system "
+                    f"{trig.trigger_system} is not niche")
+            if trig.kind not in kinds:
+                gaps.append(
+                    f"niche trigger {trig.trigger_id} kind {trig.kind} "
+                    f"is not a transform output")
+            if trig.kind == "food":
+                gaps.append(
+                    f"niche trigger {trig.trigger_id} kind is food")
+            if trig.investment_paid < MODULE_INVESTMENT:
+                gaps.append(
+                    f"niche trigger {trig.trigger_id} investment "
+                    f"{trig.investment_paid} below floor {MODULE_INVESTMENT}")
+            if abs(trig.cash_before - trig.cash_after
+                   - trig.investment_paid) > 1e-6:
+                gaps.append(
+                    f"niche trigger {trig.trigger_id} cash identity "
+                    f"breach: {trig.cash_before} - {trig.cash_after} "
+                    f"!= {trig.investment_paid}")
+            if trig.perceived_share < NICHE_MIN_UNFILLED_SHARE:
+                gaps.append(
+                    f"niche trigger {trig.trigger_id} fired with no "
+                    f"demand signal (perceived share {trig.perceived_share})")
+            if trig.perceived_streak < MODULE_NEED_DAYS:
+                gaps.append(
+                    f"niche trigger {trig.trigger_id} fired with streak "
+                    f"{trig.perceived_streak} below {MODULE_NEED_DAYS}")
+            if not (trig.cond1 and trig.cond2 and trig.cond3 and trig.cond4):
+                gaps.append(
+                    f"niche trigger {trig.trigger_id} names no fired "
+                    f"condition (conds {trig.cond1} {trig.cond2} "
+                    f"{trig.cond3} {trig.cond4})")
+            if trig.formation_path != "arbitrage":
+                gaps.append(
+                    f"niche trigger {trig.trigger_id} formation path "
+                    f"{trig.formation_path} is not arbitrage")
+            if not trig.sponsor_id:
+                gaps.append(
+                    f"niche trigger {trig.trigger_id} names no sponsor")
+            if trig.contract_status_at_attach not in ("live", "none"):
+                gaps.append(
+                    f"niche trigger {trig.trigger_id} holder contract "
+                    f"status {trig.contract_status_at_attach} is not "
+                    f"live or none")
+            if (trig.contract_id
+                    and trig.contract_status_at_attach != "live"):
+                gaps.append(
+                    f"niche trigger {trig.trigger_id} names contract "
+                    f"{trig.contract_id} that was not live at attach")
+            if trig.sponsor_contract_status_at_attach not in ("live", "none"):
+                gaps.append(
+                    f"niche trigger {trig.trigger_id} sponsor contract "
+                    f"status {trig.sponsor_contract_status_at_attach} "
+                    f"is not live or none")
+            if (trig.sponsor_contract_id
+                    and trig.sponsor_contract_status_at_attach != "live"):
+                gaps.append(
+                    f"niche trigger {trig.trigger_id} names sponsor "
+                    f"contract {trig.sponsor_contract_id} that was not "
+                    f"live at attach")
+            mod = self.modules.get(trig.module_id)
+            if mod is None or mod.company_id != trig.company_id:
+                gaps.append(
+                    f"niche trigger {trig.trigger_id} holder "
+                    f"{trig.company_id} does not match its module")
         trig_investment = sum(
             t.investment_paid for t in triggers.values()) + sum(
-            t.investment_paid for t in contract_triggers.values())
+            t.investment_paid for t in contract_triggers.values()) + sum(
+            t.investment_paid for t in niche_triggers.values())
         if abs(trig_investment - self.investment_total) > 1e-6:
             gaps.append(
                 f"trigger investment sum {trig_investment} != "
@@ -718,6 +968,7 @@ class ModuleBook:
         checks.append(
             f"market triggers: {len(triggers)} recorded, "
             f"contract triggers: {len(contract_triggers)} recorded, "
+            f"niche triggers: {len(niche_triggers)} recorded, "
             f"investment {trig_investment:.2f}")
         return (not gaps, checks, gaps)
 
@@ -745,6 +996,9 @@ class ModuleBook:
         except Exception:  # noqa: BLE001 - towns fallback
             towns = set(getattr(companies_world.cw, "towns", {}).keys())
         remaining = dict(qtys)
+        # Niche lane: today's fired niche scans, keyed by
+        # (town, kind), read once per day.
+        niche_today = _niche_scans_today(market, day)
         wages_by_town: Dict[str, float] = {}
         companies = sorted(
             (c for c in reg.companies.values()
@@ -797,16 +1051,29 @@ class ModuleBook:
                 eligible.sort(key=lambda t: (-t[0], t[1]))
                 _score, kind = eligible[0]
                 rec = self.pressures[(comp.entity_id, kind)]
-                # Contracts lane: a live contract for the kind
-                # names the triggering system. The demand gate
-                # above still applies, so a contract trigger
-                # never fires without a demand signal; the
-                # contract only decides which record the attach
-                # writes. No contract means a market trigger.
-                contract = _live_contract_for(
-                    market, comp.entity_id, comp.town, kind, day)
-                self._attach(day, comp, kind, pref, rec, market,
-                             contract)
+                # Niche lane: when the niche condition fired
+                # today for this town and kind, the attach is a
+                # niche trigger. The attach is the one the gate
+                # above already picked (same company, kind, day,
+                # investment); only the record type changes, so
+                # no figure moves. The context names the scan,
+                # the sponsor, and the attach-time contracts.
+                niche = _niche_context_for(
+                    market, reg, comp, kind, day, niche_today)
+                if niche is not None:
+                    self._attach(day, comp, kind, pref, rec, market,
+                                 None, niche)
+                else:
+                    # Contracts lane: a live contract for the kind
+                    # names the triggering system. The demand gate
+                    # above still applies, so a contract trigger
+                    # never fires without a demand signal; the
+                    # contract only decides which record the attach
+                    # writes. No contract means a market trigger.
+                    contract = _live_contract_for(
+                        market, comp.entity_id, comp.town, kind, day)
+                    self._attach(day, comp, kind, pref, rec, market,
+                                 contract)
             # (2) Produce, sell, and drop, for this firm's modules.
             for mod in sorted(
                     (m for m in self.modules.values()
@@ -835,7 +1102,8 @@ class ModuleBook:
                     "module staff wage")
 
     def _attach(self, day: int, comp, kind: str, pref: OwnerPreference,
-                rec: PressureRecord, market=None, contract=None) -> None:
+                rec: PressureRecord, market=None, contract=None,
+                niche=None) -> None:
         """Attach one module; record exactly one trigger for it.
 
         `contract` is the holder's live Contract for the kind
@@ -844,10 +1112,16 @@ class ModuleBook:
         no MarketTriggerRecord; a market attach writes one
         MarketTriggerRecord and no ContractTriggerRecord. One
         attach, one record, so the market trigger count never
-        inflates. This route adds no gate of its own: the step
-        applies the demand gate before calling _attach, exactly
-        as before (gaps-log:19848 unchanged, no re-validation
-        here, no bypass of the step gate).
+        inflates. `niche` is the niche context from
+        _niche_context_for (scan, sponsor, distributor,
+        attach-time contract snapshots) or None. A niche attach
+        writes one NicheTriggerRecord and no MarketTriggerRecord
+        or ContractTriggerRecord; the niche route is decided in
+        the step after the demand gate, for the kind the gate
+        already picked. This route adds no gate of its own: the
+        step applies the demand gate before calling _attach,
+        exactly as before (gaps-log:19848 unchanged, no
+        re-validation here, no bypass of the step gate).
         """
         investment = module_investment(kind, pref.horizon_days)
         cash_before = float(comp.cash)
@@ -873,6 +1147,65 @@ class ModuleBook:
         self.events.append(
             f"day {day}: {comp.name} attached module {module_id} "
             f"({kind}) for ${investment:,.2f}")
+        if niche is not None:
+            # Niche trigger record (distribution niche lane):
+            # read-only attribution naming the triggering system
+            # and the niche condition observed at attach. It
+            # moves no cash and allocates nothing; holder is
+            # the attaching Company. No MarketTriggerRecord or
+            # ContractTriggerRecord is written for this attach.
+            # The live contracts for the holder and the sponsor
+            # were snapshotted at attach in the niche context;
+            # a contract id is named only with status "live".
+            scan = niche.get("scan", {}) or {}
+            sponsor = niche.get("sponsor")
+            holder_contract = niche.get("holder_contract")
+            sponsor_contract = niche.get("sponsor_contract")
+            ntriggers = getattr(self, "niche_triggers", None)
+            if ntriggers is None:
+                ntriggers = self.niche_triggers = {}
+            self._niche_trigger_counter = getattr(
+                self, "_niche_trigger_counter", 0) + 1
+            trigger_id = f"nch_{self._niche_trigger_counter:04d}"
+            ntriggers[trigger_id] = NicheTriggerRecord(
+                trigger_id=trigger_id, module_id=module_id,
+                company_id=comp.entity_id, town=comp.town, kind=kind,
+                sector=getattr(comp, "sector", ""),
+                day=day, trigger_system="niche",
+                distributor_id=str(niche.get("distributor_id", "") or ""),
+                distributor_formed=bool(
+                    niche.get("distributor_formed", False)),
+                cond1=bool(scan.get("cond1", False)),
+                cond2=bool(scan.get("cond2", False)),
+                cond3=bool(scan.get("cond3", False)),
+                cond4=bool(scan.get("cond4", False)),
+                formation_path=str(
+                    scan.get("formation_path", "arbitrage")),
+                sponsor_id=str(getattr(sponsor, "entity_id", "") or ""),
+                sponsor_name=str(getattr(sponsor, "name", "") or ""),
+                contract_id=(str(getattr(
+                    holder_contract, "contract_id", ""))
+                    if holder_contract is not None else ""),
+                contract_status_at_attach=(
+                    str(getattr(holder_contract, "status", "live"))
+                    if holder_contract is not None else "none"),
+                sponsor_contract_id=(str(getattr(
+                    sponsor_contract, "contract_id", ""))
+                    if sponsor_contract is not None else ""),
+                sponsor_contract_status_at_attach=(
+                    str(getattr(sponsor_contract, "status", "live"))
+                    if sponsor_contract is not None else "none"),
+                unfilled_share=float(rec.unfilled_share),
+                perceived_share=float(rec.perceived_share),
+                unfilled_qty=float(rec.unfilled_qty),
+                need_days_real=int(rec.need_days_real),
+                perceived_streak=float(rec.need_streak),
+                investment_paid=investment,
+                cash_before=cash_before, cash_after=cash_after)
+            self.trigger_investment_total = (
+                getattr(self, "trigger_investment_total", 0.0)
+                + investment)
+            return
         if contract is not None:
             # Contract trigger record (distribution contracts
             # lane): read-only attribution naming the triggering
