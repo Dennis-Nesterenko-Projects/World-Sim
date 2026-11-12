@@ -170,8 +170,6 @@ STORM_FACTOR = 0.85
 DISTRESS_CLOSE_DAYS = 30
 
 
-def clamp(x: float, lo: float, hi: float) -> float:
-    return max(lo, min(hi, x))
 
 
 def md5_offset(key: str) -> float:
@@ -244,7 +242,6 @@ class InfrastructureWorld:
         self.events: List[str] = []
         self._first_events: set = set()
         self.facilities: Dict[str, Facility] = {}
-        self._counter = 0
 
     def _event_once(self, key: str, text: str) -> None:
         if key not in self._first_events:

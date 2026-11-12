@@ -53,7 +53,7 @@ from __future__ import annotations
 import sys as _sys
 from pathlib import Path as _Path
 _sys.path.insert(0, str(_Path(__file__).resolve().parent.parent))
-from world_sim.paths import EVIDENCE_ROOT, REPO_ROOT, RUNS_ROOT, VAULTS_ROOT
+from world_sim.paths import   VAULTS_ROOT
 
 from world_sim.neutral_gen import (
     CONTINENT_NAME,
@@ -70,7 +70,6 @@ from world_sim.neutral_gen import (
 )
 from world_sim.country_registry import FIRST_ENTRY
 
-from pathlib import Path
 
 from world_sim.governments import (
     COUNTY_TOWNS, STATE_ID, GovernmentsWorld,
@@ -138,7 +137,6 @@ def run() -> None:
     for day in range(1, DAYS + 1):
         cw_before = len(uw.cw.timeline)
         gov_before = len(world.gov_events)
-        routed_before = len(world.routed_permits)
         if day == 22:
             uw.cw.towns[TOWN_IRON].resources["coal"] = 100
             uw.events.append(UnifiedEvent(
@@ -149,8 +147,6 @@ def run() -> None:
                 TOWN_IRON))
         world.step()
         # Incremental export: routed permits decided today.
-        for app in world.routed_permits[routed_before:]:
-            pass  # applications are written when decided, below
         for app in world.routed_permits:
             if app.status in ("approved", "approved_with_conditions", "denied") \
                     and app.decision_day == day:

@@ -110,8 +110,6 @@ VARIANCE_ACTIONS = ("mitigate", "retrofit", "variance", "appeal")
 # water, then the kind-specific gate. First blocking gate wins,
 # so the reported refusal is deterministic.
 GATE_ORDER_SITE = ("fault", "surge", "flood", "climate", "water", "industry")
-GATE_ORDER_MINE = ("fault", "surge", "flood", "climate", "water", "mine")
-GATE_ORDER_FARM = ("fault", "surge", "flood", "climate", "water", "farm")
 
 
 def _cell_of(town_name: str, towns, ps, grid) -> Optional[int]:
@@ -149,7 +147,6 @@ class FormationGates:
         self.rng = rng if rng is not None else random.Random(20261024)
         self._prev: Dict[str, Dict[str, Any]] = {}
         self._current: Dict[str, Dict[str, Any]] = {}
-        self._placed: List[str] = []
         # Programme 4 follow-up state. All additive: nothing here
         # feeds check()/place_town()/file_route_rows(), so existing
         # gate behaviour is unchanged.
@@ -210,8 +207,6 @@ class FormationGates:
         town.lat = lat
         town.lon = lon
         self.ps.town_cells[town_name] = cell
-        if town_name not in self._placed:
-            self._placed.append(town_name)
         return attach_town(town_name, lat, lon, "rule")
 
     def place_all_new_towns(self) -> Dict[str, Any]:
@@ -783,8 +778,6 @@ class FormationGates:
         town.lat = lat
         town.lon = lon
         self.ps.town_cells[town_name] = best
-        if town_name not in self._placed:
-            self._placed.append(town_name)
         return attach_town(town_name, lat, lon, "rule")
 
     @staticmethod

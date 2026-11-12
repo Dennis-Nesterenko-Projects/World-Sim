@@ -819,7 +819,6 @@ class TradesWorld:
             self.culture_engine.ensure_unit(town, sector, size)
         # Interaction weight: a single generic number from daily
         # life -- service delivery per capita in the backbone.
-        delivered = sum(b.delivered_total for b in self.svc.businesses) if self.svc.businesses else 0.0
         # Use today's delivered (last_stats) rather than cumulative:
         today_delivered = sum(s["delivered"] for s in self.svc.last_stats.values()) \
             if self.svc.last_stats else 0.0
@@ -842,7 +841,6 @@ class TradesWorld:
         # Named characters are in unified CHARACTERS with parent ids;
         # town assignment is by mayor/faction parent mapping below.
         from world_sim.unified_world import CHARACTERS
-        town_parents = {f"town_{town.lower()}": True}
         elite_named = 0
         for eid, name, parent, influence, approval in CHARACTERS:
             if parent == f"town_{town.lower()}":

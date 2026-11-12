@@ -9,7 +9,6 @@ arguments keep the original scans (existing tests rely on that).
 """
 import copy
 
-import pytest
 
 from world_sim.exchange import ExchangeWorld
 

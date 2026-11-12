@@ -9,7 +9,7 @@ import world_sim.demographics as demo_mod
 from world_sim.demographics import COHORTS, INITIAL_SHARES, TownCohorts
 from world_sim.demographics_package import DemographicsPackageWorld
 from world_sim.education import EducationWorld
-from world_sim.families import FamiliesWorld, Member
+from world_sim.families import FamiliesWorld
 
 
 def _town(total=10000.0):

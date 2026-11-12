@@ -201,9 +201,6 @@ def clamp(x: float, lo: float, hi: float) -> float:
     return max(lo, min(hi, x))
 
 
-def md5_offset(key: str) -> float:
-    """Deterministic 0..1 offset from a key (md5, never hash())."""
-    return int(hashlib.md5(key.encode()).hexdigest()[:8], 16) / 0xFFFFFFFF
 
 
 @dataclass

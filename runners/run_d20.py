@@ -86,7 +86,7 @@ from __future__ import annotations
 import sys as _sys
 from pathlib import Path as _Path
 _sys.path.insert(0, str(_Path(__file__).resolve().parent.parent))
-from world_sim.paths import EVIDENCE_ROOT, REPO_ROOT, RUNS_ROOT, VAULTS_ROOT
+from world_sim.paths import REPO_ROOT, RUNS_ROOT
 
 import argparse
 import csv
@@ -120,7 +120,6 @@ STEP_TIME_EXCLUDED = [
     "checkpoint writes",
     "census",
 ]
-MANIFEST_LABEL = earth_world.MANIFEST_LABEL
 WINDOW_DAYS = 30
 D20_GATE_RATIO = 3.0
 EARLY_WINDOW_DAYS = 15

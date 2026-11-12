@@ -170,8 +170,6 @@ MATERIAL_DENSITY_KG_M3 = {
 }
 
 
-def clamp(x: float, lo: float, hi: float) -> float:
-    return max(lo, min(hi, x))
 
 
 def deterministic_offset(key: str) -> float:

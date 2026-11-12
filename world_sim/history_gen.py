@@ -1576,7 +1576,7 @@ def apply_traces(targets: HistoryTargets,
 # ---------------------------------------------------------------- world wiring
 _WALK_ATTRS = ("base", "unified", "media", "exp", "gov", "demo",
                "uw", "inst", "trans", "fam", "housing", "trades",
-               "svc", "vehicles", "housing_world")
+               "svc", "vehicles")
 
 
 def _walk_objects(root: object) -> List[object]:

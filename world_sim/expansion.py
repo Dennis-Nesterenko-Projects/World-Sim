@@ -222,7 +222,7 @@ import math
 from dataclasses import dataclass, field
 from typing import Dict, List, Optional, Tuple
 
-from world_sim.governments import COUNTY_TOWNS, STATE_ID, TOWN_COUNTY
+from world_sim.governments import STATE_ID
 from world_sim.media import MediaWorld
 from world_sim.services import TOWNS, TOWN_POPULATION
 from world_sim.wage_service import published_blended_wage as _wage_for
@@ -343,8 +343,6 @@ ENTERPRISE_SPECS: Dict[str, Dict[str, float]] = {
 }
 
 
-def clamp(x: float, lo: float, hi: float) -> float:
-    return max(lo, min(hi, x))
 
 
 def md5_offset(key: str) -> int:

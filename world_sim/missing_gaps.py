@@ -274,7 +274,6 @@ class MissingGapsWorld:
         self.fire_claims_cum: Dict[str, float] = {}
         self.fire_claims_paid_cum: Dict[str, float] = {}
         self.fire_shortfall_days: Dict[str, int] = {}
-        self._prev_fire_count: int = 0
         self._prev_fire_by_town: Dict[str, int] = {}
         # Fire-pricing window deque (optimisation Tier A item 10).
         # _step_fire used to rebuild the by-town grouping over the
@@ -322,7 +321,7 @@ class MissingGapsWorld:
             yield obj
             for attr in ("base", "housing", "trades", "demo", "gov", "svc",
                          "uw", "cw", "inst", "exp", "trans", "vehicles",
-                         "fam", "media", "housing_world"):
+                         "fam", "media"):
                 try:
                     child = getattr(obj, attr, None)
                 except Exception:

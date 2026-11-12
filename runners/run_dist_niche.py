@@ -66,7 +66,7 @@ import sys as _sys
 from pathlib import Path as _Path
 
 _sys.path.insert(0, str(_Path(__file__).resolve().parent.parent))
-from world_sim.paths import REPO_ROOT, VAULTS_ROOT
+from world_sim.paths import VAULTS_ROOT
 
 from world_sim.neutral_gen import (
     TOWN_GRAIN,

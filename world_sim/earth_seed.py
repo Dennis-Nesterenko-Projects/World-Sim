@@ -132,23 +132,3 @@ def generate_earth_grid(directory: Optional[str] = None) -> EarthGrid:
                      coastline=coastline, seed_version=SEED_VERSION)
 
 
-def seed_summary(directory: Optional[str] = None) -> Dict[str, Any]:
-    """Provenance summary for a world record (version + components).
-
-    Worlds record the seed version in their provenance (Step 2
-    persists it); this is the only seed information a world carries.
-    """
-    base = seed_dir(directory)
-    provenance = check_provenance_complete(base)
-    return {
-        "seed_version": SEED_VERSION,
-        "components": {
-            name: {
-                "source": comp["source"],
-                "version": comp["version"],
-                "retrieval_date": comp["retrieval_date"],
-                "licence": comp["licence"],
-            }
-            for name, comp in provenance["components"].items()
-        },
-    }

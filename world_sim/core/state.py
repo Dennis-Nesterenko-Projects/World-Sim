@@ -117,27 +117,7 @@ class StateStore:
             return [r for r in self._history if r.entity_id == entity_id]
         return list(self._history)
 
-    def create_snapshot(self, snapshot_id: str) -> None:
-        """Stores a deep copy of all entities and current transition count."""
-        serialized = {}
-        for entity in self.entity_manager.list_entities():
-            serialized[entity.entity_id] = entity.model_dump(mode="python")
-        self._snapshots[snapshot_id] = {
-            "entities": serialized,
-            "history_count": len(self._history)
-        }
 
-    def restore_snapshot(self, snapshot_id: str) -> None:
-        if snapshot_id not in self._snapshots:
-            raise KeyError(f"Snapshot '{snapshot_id}' not found.")
-        snap = self._snapshots[snapshot_id]
-        # Restore entities
-        self.entity_manager._entities.clear()
-        for eid, edata in snap["entities"].items():
-            self.entity_manager._entities[eid] = EntityEnvelope.model_validate(edata)
-        # Truncate history past snapshot point
-        hcount = snap["history_count"]
-        self._history = self._history[:hcount]
 
     def snapshot(self) -> dict:
         """Return canonical state and immutable transition history for persistence."""

@@ -7,7 +7,6 @@ from world_sim.courts import (
     Court, JusticeWorld, audit_detection_probability, detection_probability,
     jurisdiction_for_claim,
 )
-from world_sim.trades import TradesWorld
 
 
 def _world_with_court(seed=20261024):

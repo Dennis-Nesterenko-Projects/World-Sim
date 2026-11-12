@@ -4,7 +4,6 @@ from world_sim.core.envelope import EntityEnvelope, Component
 from world_sim.core.types import scalar_val
 from world_sim.core.relationships import Relationship, Directionality
 from world_sim.core.events import SimulationEvent, StateMutation
-from world_sim.engine.dirty_queue import DirtyItem
 from world_sim.agents.contracts import RequestContract, ResponseContract
 
 

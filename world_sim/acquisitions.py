@@ -226,8 +226,6 @@ EXCLUDED_KINDS = {"lantern", "utility_water", "utility_sewage",
                   "utility_garbage"}
 
 
-def clamp(x: float, lo: float, hi: float) -> float:
-    return max(lo, min(hi, x))
 
 
 def md5_draw(key: str) -> float:
@@ -1004,11 +1002,6 @@ class AcquisitionsWorld:
             by_sector.setdefault(c.sector, []).append(c)
         # Update streaks.
         for buyer in companies:
-            if buyer.profit_total <= 0 and buyer.cash < CAPACITY_MIN_CASH:
-                # Still evaluate distressed/technology triggers, which
-                # only need profit > 0 for the buyer; unprofitable
-                # buyers simply will not streak on those either.
-                pass
             for motive in MOTIVES:
                 holds, value, desc = self._trigger(motive, buyer, companies, by_sector)
                 key = (buyer.entity_id, motive)

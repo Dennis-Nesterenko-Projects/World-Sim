@@ -418,11 +418,6 @@ class GT_USA_World:
         self._prev_gov_rev: Dict[str, float] = {}
         self._prev_pension_paid: float = 0.0
         self._prev_unemp_paid: float = 0.0
-        # Day-1 drawn resource mix, recorded before any step.
-        self.resource_mix_day1: Dict[str, Dict[str, float]] = {
-            name: dict(town.resources)
-            for name, town in self.cw.towns.items()
-        }
 
     # -- engine passthroughs (read-only; the layer never writes them) --
     @property

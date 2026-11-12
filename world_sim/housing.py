@@ -357,9 +357,6 @@ class TownStock:
     def vacancy_rate(self) -> float:
         return self.vacant / self.total if self.total > 0 else 0.0
 
-    @property
-    def occupied(self) -> float:
-        return self.total - self.vacant
 
     def check(self) -> Optional[str]:
         summed = (self.owner_pop + self.owner_family + self.rental_pop
@@ -483,7 +480,6 @@ class HousingWorld:
         self.maintenance_total_by_town: Dict[str, float] = {t: 0.0 for t in self.cw.towns}
         self.housing_factor_by_town: Dict[str, float] = {t: 1.0 for t in self.cw.towns}
         self.housing_grievance_by_town: Dict[str, float] = {t: 0.0 for t in self.cw.towns}
-        self.materials_consumed: Dict[str, float] = {}
         self._init_stocks_and_landlords()
 
     def _next_id(self, prefix: str) -> str:
@@ -839,7 +835,7 @@ class HousingWorld:
                 f"${self.cw.pool_capital(build_country):,.2f})")
             return
         for mat, need in BUILD_MATERIALS.items():
-            self.materials_consumed[mat] = self.materials_consumed.get(mat, 0.0) + need
+            pass
         self.cw.charge_capital(build_country, cost)
         proj = BuildProject(
             entity_id=self._next_id("housing_project"), town=town,

@@ -5,7 +5,7 @@ from world_sim.neutral_gen import (
     TOWN_TIMBER,
 )
 
-from world_sim.education import EducationWorld, School, PROGRAMME_DAYS
+from world_sim.education import EducationWorld, School
 
 
 def test_budget_identity_short_run():

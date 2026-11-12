@@ -146,7 +146,6 @@ class CompanyBudget:
     planned_revenue_day: float = 0.0
     planned_wages_day: float = 0.0
     planned_tax_day: float = 0.0
-    planned_investment_day: float = 0.0
     decision: str = "on plan"
 
 
@@ -325,7 +324,6 @@ class BudgetLayer:
                 planned_revenue_day=planned_rev,
                 planned_wages_day=planned_wages,
                 planned_tax_day=planned_tax,
-                planned_investment_day=planned_inv,
                 decision=decision)
             out.append({
                 "company": comp, "days_op": days_op,

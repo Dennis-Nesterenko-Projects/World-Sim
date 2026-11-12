@@ -351,7 +351,6 @@ class PopulationTraitsWorld:
         self._prev_deployments: int = 0
         self._prev_oversight: int = 0
         self._prev_subsidy: bool = False
-        self._prev_policy_changed: bool = False
         self._prev_conflict_action: Optional[str] = None
         self._prev_conflict_stage: Optional[str] = None
         self._prev_live_case_ids: Set[str] = set()
@@ -578,7 +577,6 @@ class PopulationTraitsWorld:
         policy_changed = bool(getattr(gov, "_policy_changed", False)) if gov is not None else False
         subsidy_new = subsidy and not self._prev_subsidy
         self._prev_subsidy = subsidy
-        self._prev_policy_changed = policy_changed
         # Global security / faction deltas.
         sec = self._find("SecurityForcesWorld")
         deployments_delta = 0

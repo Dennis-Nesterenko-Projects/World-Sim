@@ -42,18 +42,6 @@ class EventQueue:
                 return self._events.pop(eid)
         return None
 
-    def get_due_events(self, current_time: float) -> List[SimulationEvent]:
-        """Pops and returns all events scheduled at or before current_time."""
-        due: List[SimulationEvent] = []
-        while self._heap:
-            next_event = self.peek()
-            if next_event and next_event.time <= current_time:
-                popped = self.pop()
-                if popped:
-                    due.append(popped)
-            else:
-                break
-        return due
 
     def is_empty(self) -> bool:
         return len(self._events) == 0

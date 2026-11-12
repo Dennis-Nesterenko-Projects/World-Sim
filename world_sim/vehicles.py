@@ -119,7 +119,7 @@ from typing import Dict, List, Optional, Tuple
 
 from world_sim.security_forces import SecurityForcesWorld
 from world_sim.services import TOWNS, TOWN_POPULATION
-from world_sim.transport import ROUTE_DISTANCE, VEHICLE_SPECS as _OLD_SPECS
+from world_sim.transport import ROUTE_DISTANCE
 
 # Vehicle specs: general rows.  pax, goods, speed km/day, build
 # cost (materials + labour, before margin), maintenance/day,
@@ -316,7 +316,6 @@ class VehiclesWorld:
         self.roads: Dict[Tuple[str, str], Road] = {}
         self._proto_op: Dict[str, int] = {}
         self._proto_mfr: Dict[str, int] = {}
-        self._proto_pool: Dict[str, int] = {}
         # Demand queues: (origin, dest) -> pax / goods, commercial + personal.
         self.pax_queue: Dict[Tuple[str, str], float] = {}
         self.goods_queue: Dict[Tuple[str, str], float] = {}
@@ -508,8 +507,6 @@ class VehiclesWorld:
                     self.pools[town] = PrivatePool(pool_id=f"pool_{town}",
                                                    town=town)
                 self.fuel_shortage_days.setdefault(town, 0)
-                if town not in getattr(self, "_fuel_stock", {}):
-                    pass
             if not hasattr(self, "fuel_stock"):
                 self.fuel_stock: Dict[str, float] = {t: 500.0 for t in places}
             for town in places:

@@ -34,7 +34,7 @@ import sys as _sys
 from pathlib import Path as _Path
 
 _sys.path.insert(0, str(_Path(__file__).resolve().parent.parent))
-from world_sim.paths import REPO_ROOT, VAULTS_ROOT
+from world_sim.paths import VAULTS_ROOT
 
 from world_sim.neutral_gen import (
     TOWN_GRAIN,
@@ -57,7 +57,6 @@ D20_GATE_RATIO = 3.0
 EARLY_WINDOW_DAYS = 15
 LATE_WINDOW_START_DAY = 301
 
-TOWNS = (TOWN_IRON, TOWN_GRAIN, TOWN_TIMBER)
 FUND_KINDS = ("welfare", "pension", "unemployment")
 
 
@@ -84,25 +83,6 @@ def _diff_cum(prev, cur):
     return out
 
 
-def _fund_flows_today(sn):
-    """Per-town per-day fund flows from cumulative fund records.
-
-    Returns {kind: {town: {"payin": float, "paid": float}}}.
-    Pension/unemployment are single country/state funds with
-    per-town cumulative breakdowns; welfare funds are per town.
-    """
-    flows = {}
-    if sn is None:
-        return flows
-    pf = sn.pension_fund
-    flows["pension"] = {
-        t: {"payin": 0.0, "paid": 0.0} for t in sn.places()}
-    uf = sn.unemployment_fund
-    flows["unemployment"] = {
-        t: {"payin": 0.0, "paid": 0.0} for t in sn.places()}
-    flows["welfare"] = {
-        t: {"payin": 0.0, "paid": 0.0} for t in sn.places()}
-    return flows
 
 
 class F3Probe:
@@ -393,7 +373,6 @@ def main() -> int:
 
     f5 = F5World(seed=SEED)
     world = HouseholdCashWorld(base=f5)
-    chain = getattr(world, "base", world)
     fert = f5.fertility
     probe = F3Probe(world)
 

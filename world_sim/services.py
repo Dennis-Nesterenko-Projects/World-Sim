@@ -141,7 +141,6 @@ from world_sim.wage_service import published_blended_wage as _wage_for
 TOWNS = FIRST_ENTRY.towns
 TOWN_POPULATION = FIRST_ENTRY.town_population
 
-WAGE_PER_WORKER_DAY = 2.0
 TAX_TOTAL = sum(TAX_RATES.values())  # 0.11
 
 # ------------------------------------------------------------------
@@ -254,8 +253,6 @@ CENSUS_AUDIT = [
 ]
 
 
-def _slug(text: str) -> str:
-    return re.sub(r"[^a-z0-9]+", "_", text.lower()).strip("_")
 
 
 def generated_service_name(service_label: str, town: str, cause: str) -> str:

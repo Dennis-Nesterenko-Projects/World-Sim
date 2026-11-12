@@ -417,7 +417,6 @@ LOOP_VARIABLE_INVENTORY = Counter(
         ("emergent_generation.py", "resources"): 2,
         ("emergent_generation.py", "water_supply"): 2,
         ("exchange.py", "population"): 1,
-        ("gt_usa.py", "resources"): 1,
         ("history_gen.py", "population"): 1,
         ("history_gen.py", "resources"): 1,
         ("housing.py", "population"): 1,

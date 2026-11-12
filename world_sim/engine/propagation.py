@@ -2,7 +2,7 @@ from __future__ import annotations
 from typing import Any, Callable, Dict, List, Optional, Set
 import logging
 from world_sim.core.envelope import EntityManager
-from world_sim.core.events import SimulationEvent, EventStatus, StateMutation, EffectTiming
+from world_sim.core.events import SimulationEvent, EventStatus, StateMutation
 from world_sim.core.graphs import GraphManager
 from world_sim.core.state import StateStore
 from world_sim.engine.clock import SimulationClock
@@ -14,13 +14,6 @@ from world_sim.agents.contracts import AgentGateway, RequestContract, ResponseCo
 logger = logging.getLogger("World-Sim.Propagation")
 
 
-class PropagationStepLog:
-    def __init__(self, step_name: str, details: Dict[str, Any]) -> None:
-        self.step_name = step_name
-        self.details = details
-
-    def __repr__(self) -> str:
-        return f"<StepLog: {self.step_name} -> {self.details}>"
 
 
 class PropagationEngine:

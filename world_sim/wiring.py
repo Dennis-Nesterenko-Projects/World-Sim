@@ -146,8 +146,6 @@ def clamp(x: float, lo: float, hi: float) -> float:
     return max(lo, min(hi, x))
 
 
-def md5_offset(key: str) -> int:
-    return int(hashlib.md5(key.encode()).hexdigest(), 16)
 
 
 def school_target(children: float) -> float:

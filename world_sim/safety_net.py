@@ -127,13 +127,8 @@ CHILDREN_PER_HOUSEHOLD = 2.0
 LONG_TERM_DECAY = 0.05     # per day exit from the long-term pool
 
 
-def clamp(x: float, lo: float, hi: float) -> float:
-    return max(lo, min(hi, x))
 
 
-def md5_offset(key: str) -> float:
-    digest = hashlib.md5(key.encode("utf-8")).hexdigest()
-    return int(digest[:8], 16) / 0xFFFFFFFF
 
 
 @dataclass

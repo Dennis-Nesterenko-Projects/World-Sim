@@ -256,10 +256,8 @@ class EnvironmentWorld:
         self.events: List[str] = []
         self._first_events: set = set()
         self.env: Dict[str, TownEnvironment] = {}
-        self._ops_prev: Dict[str, int] = {}
         self._starved_prev: Dict[str, float] = {}
         self.starved_days_by_town: Dict[str, float] = {}
-        self._counter = 0
 
     def _event_once(self, key: str, text: str) -> None:
         if key not in self._first_events:

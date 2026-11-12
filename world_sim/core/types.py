@@ -6,10 +6,6 @@ from pydantic import BaseModel, Field
 
 class ValueType(str, Enum):
     SCALAR = "scalar"
-    RANGE = "range"
-    DISTRIBUTION = "distribution"
-    CATEGORICAL = "categorical"
-    TEXT = "text"
 
 
 class ProvenanceSource(str, Enum):

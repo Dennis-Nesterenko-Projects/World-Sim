@@ -744,7 +744,6 @@ class EmergencyWorld:
                 inc.outcome = "failed_overwhelmed"
                 inc.persons = inc.severity
                 self.failed_rescue_persons += inc.persons
-        inc.status = "responded" if success or True else "queued"
         # Responded incidents are terminal: success or failure
         # both close the incident; only queued incidents stay open.
         if inc.outcome.startswith("failed"):

@@ -275,15 +275,6 @@ class InnovationWorld:
             b: 0 for b in BRANCHES}
         self._idx_counts = (0, 0)
 
-    def _find_attr(self, attr: str):
-        obj = self.base
-        seen = set()
-        while obj is not None and id(obj) not in seen:
-            seen.add(id(obj))
-            if hasattr(obj, attr):
-                return getattr(obj, attr)
-            obj = getattr(obj, "base", None)
-        return None
 
     def _find_obj(self, type_name: str):
         obj = self.base

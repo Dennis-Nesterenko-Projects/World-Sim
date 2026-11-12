@@ -2020,7 +2020,6 @@ class ConstructionWorld:
             }
             for op in ops_by_town.get(town, []):
                 op.power_factor = combined_factor
-                op.power_cost = delivered * 0.0  # placeholder, set below per-op
             # Enterprise power cost: demand share * retail price.
             town_ops = ops_by_town.get(town, [])
             town_ent_demand = town_ent_demand_by_town.get(town, 0.0)
@@ -3129,9 +3128,6 @@ class ConstructionWorld:
                                       suppliers, capacity, workforce, "farm", "grain",
                                       f"grain demand {demand:.0f} exceeds farm supply {supply:.0f}")
 
-    def try_form_energy(self, town: str) -> Optional[PermitApplication]:
-        """Legacy name, now a grid generator (see try_form_generator)."""
-        return self.try_form_generator(town)
 
 
     # -- construction progress ----------------------------------------------
@@ -3296,8 +3292,7 @@ class ConstructionWorld:
             grace_until_day=(self.day + max(site.duration, STARVATION_GRACE_FLOOR_DAYS)
                              if site.output == "food" and site.kind == "enterprise" else 0),
             tool_stock=tool_stock,
-            tool_required=round(site.planned_workforce * TOOLS_PER_WORKER, 2)
-            if not is_first_toolmaker else round(site.planned_workforce * TOOLS_PER_WORKER, 2),
+            tool_required=round(site.planned_workforce * TOOLS_PER_WORKER, 2),
             kind=site.kind, resource=site.resource, formed_reason=site.formed_reason,
             generator_type=site.generator_type,
             cash=1000.0 if site.kind == "distributor" else 0.0)

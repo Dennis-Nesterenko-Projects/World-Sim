@@ -49,7 +49,7 @@ from __future__ import annotations
 import sys as _sys
 from pathlib import Path as _Path
 _sys.path.insert(0, str(_Path(__file__).resolve().parent.parent))
-from world_sim.paths import EVIDENCE_ROOT, REPO_ROOT, RUNS_ROOT, VAULTS_ROOT
+from world_sim.paths import REPO_ROOT, RUNS_ROOT
 
 import argparse
 import csv
@@ -76,11 +76,9 @@ from world_sim.checkpoint import (  # noqa: E402
 )
 from world_sim.household_cash import (  # noqa: E402
     HouseholdCashWorld,
-    collect_day,
     pool_rows,
     write_daily_csv,
-    write_snapshot_json,
-)
+    write_snapshot_json)
 from world_sim.ocean import ocean_of  # noqa: E402
 
 SEED = 20261024

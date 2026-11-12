@@ -50,7 +50,7 @@ import sys as _sys
 from pathlib import Path as _Path
 
 _sys.path.insert(0, str(_Path(__file__).resolve().parent.parent))
-from world_sim.paths import REPO_ROOT, VAULTS_ROOT
+from world_sim.paths import VAULTS_ROOT
 
 from world_sim.neutral_gen import (
     TOWN_GRAIN,
@@ -79,7 +79,6 @@ D20_GATE_RATIO = 3.0
 EARLY_WINDOW_DAYS = 15
 LATE_WINDOW_START_DAY = 301
 
-TOWNS = (TOWN_IRON, TOWN_GRAIN, TOWN_TIMBER)
 
 RUN_WORLD = (
     "HouseholdCashWorld over F5World over FertilityWorld over SpineWorld "

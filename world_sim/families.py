@@ -147,7 +147,6 @@ from world_sim.unified_world import CHARACTERS, NAMED_PLACES
 
 IMPORTANT_SEED = 300.0
 POP_SEED = 150.0
-HEADSIP_TERM_DAYS = 45  # LEGACY, no longer a succession trigger
 # DEMOGRAPHIC PACKAGE (rank 5): the 45-day headship metronome
 # is REMOVED.  Succession triggers, in order, are:
 #   1. home company closed (existing)

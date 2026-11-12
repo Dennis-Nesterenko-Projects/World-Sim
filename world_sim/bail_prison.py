@@ -150,8 +150,6 @@ SELF_POST_DAYS = 90.0
 FALLBACK_WAGE = 2.0
 
 
-def clamp(x: float, lo: float, hi: float) -> float:
-    return max(lo, min(hi, x))
 
 
 def md5_draw(key: str) -> float:

@@ -605,7 +605,6 @@ class GovernmentsWorld:
         # itself (skipped moves must not appear in policy_changes).
         self.trigger_skips: List[Dict] = []
         self._policy_changed = False
-        self._last_policy_change_day: Optional[int] = None
         # Per-policy cooldowns (generalised _maybe_policy_change):
         # (gov_id, policy) -> day the policy may next change.
         self._policy_cooldown_until: Dict[Tuple[str, str], int] = {}
@@ -1172,8 +1171,7 @@ class GovernmentsWorld:
         # _round_entries (see the guard comment at the skip).
         # _policy_changed is kept as a "has ever
         # changed" flag only; it no longer gates further changes.
-        # _last_policy_change_day is kept for compat and still tracks
-        # the env change day; the gate itself reads the per-policy
+        # The gate itself reads the per-policy
         # dict (the old global gate would block a county policy
         # because the state env policy moved, which is wrong once
         # policies are per-government).
@@ -1258,7 +1256,6 @@ class GovernmentsWorld:
             _, ref_after, _ = self.score_routed(
                 ref, self.governments[f"town_{TOWN_IRON.lower()}"])
         self._policy_changed = True
-        self._last_policy_change_day = self.day
         self._policy_cooldown_until[(gov.entity_id, policy)] = (
             self.day + POLICY_COOLDOWN_DAYS)
         change = {"day": self.day, "trigger": trigger,
