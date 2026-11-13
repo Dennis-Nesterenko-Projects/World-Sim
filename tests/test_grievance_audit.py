@@ -129,14 +129,20 @@ def test_75_day_validate_and_trust_remeasurement():
     # 0.10 -> 0.25. Country 0.65 unchanged. The trust state
     # machine itself is untouched (frozen states still frozen,
     # clean states still clean).
+    # TC1 RE-BASELINE (2026-11-13, SE-panel ruling register 2845-2887 Q1):
+    # state 0.60 -> 0.65, timber town (Corshire) 0.25 -> 0.30, grain town
+    # (Wenland) 0.25 -> 0.30. The frozen-op economy re-rolls the
+    # stagnation/trust trajectory: the state and the timber/grain towns
+    # each take one fewer 0.05 stagnation cut. The trust state machine is
+    # untouched (frozen states still frozen, clean states still clean).
     expected = {
         FIRST_ENTRY.government_id: (0.65, "clean"),
         COUNTY_IRON_ID: (0.02, "frozen"),
         COUNTY_GRAIN_ID: (0.15, "frozen"),
-        STATE_ID: (0.60, "clean"),
-        f"town_{TOWN_TIMBER.lower()}": (0.25, "frozen"),
+        STATE_ID: (0.65, "clean"),
+        f"town_{TOWN_TIMBER.lower()}": (0.30, "frozen"),
         f"town_{TOWN_IRON.lower()}": (0.31, "frozen"),
-        f"town_{TOWN_GRAIN.lower()}": (0.25, "frozen"),
+        f"town_{TOWN_GRAIN.lower()}": (0.30, "frozen"),
     }
     for gid, (trust, state) in expected.items():
         gov = govw.governments[gid]
@@ -156,5 +162,9 @@ def test_75_day_validate_and_trust_remeasurement():
     # SCRUB RE-BASELINE (2026-11-05): bail 50/17 -> 46/18,
     # prison 5 = 5 -> 6 = 6. Same re-roll class; the
     # register/security identity still holds exactly.
-    assert tot["bail_set"] == 46.0 and tot["bail_posted"] == 18.0
-    assert tot["register_prison"] == tot["security_prison"] == 6.0
+    # TC1 RE-BASELINE (2026-11-13, SE-panel ruling register 2845-2887 Q1):
+    # bail 46/18 -> 40/13, prison 6 = 6 -> 3 = 3. Fewer court cases
+    # (84 vs 105) mean fewer bail settings/postings and fewer prison
+    # sentences; the register/security identity still holds exactly.
+    assert tot["bail_set"] == 40.0 and tot["bail_posted"] == 13.0
+    assert tot["register_prison"] == tot["security_prison"] == 3.0

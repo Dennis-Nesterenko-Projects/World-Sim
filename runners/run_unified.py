@@ -73,6 +73,8 @@ from world_sim.neutral_gen import (
     TOWN_TIMBER,
 )
 
+import argparse
+import csv
 
 from world_sim.emergent_generation import LogEntry
 from world_sim.unified_world import (
@@ -89,8 +91,16 @@ def fmt(x):
     return f"{x:,.2f}" if abs(float(x) - round(float(x))) > 0.01 else f"{x:,.0f}"
 
 
-def run() -> None:
+def run(days: int = DAYS, tc1_pre_fix_control: bool = False) -> None:
     world = UnifiedWorld(seed=SEED)
+    # TC1 diagnostic flag, never a default, never shipped
+    # behaviour. --tc1-pre-fix-control restores the old pool-draw
+    # replenishment and pool-add production (the bypass this lane
+    # replaces) in the shared construction world. Set before the
+    # first step. No market exists on this runner, so the lantern
+    # leg is measured here without market routing.
+    if tc1_pre_fix_control:
+        world.cw._tc1_pre_fix_control = True
     (VAULT / "Entities").mkdir(parents=True, exist_ok=True)
     (VAULT / "Reports" / "Days").mkdir(parents=True, exist_ok=True)
     rewritten = 0
@@ -147,7 +157,7 @@ def run() -> None:
         rewritten += 1
 
     print("Day | CWops | LanternOut | StoreStock | StorePrice | GridIron Del/Dem | Permits pend")
-    for day in range(1, DAYS + 1):
+    for day in range(1, days + 1):
         cw_before = len(world.cw.timeline)
         ev_before = len(world.events)
         if day == 22:
@@ -294,7 +304,7 @@ def run() -> None:
     _suburb_text = (f"{_sub(f'town_{TOWN_IRON.lower()}')} ({TOWN_IRON}), "
                     f"{_sub(f'town_{TOWN_GRAIN.lower()}')} ({TOWN_GRAIN}), "
                     f"{_sub(f'town_{TOWN_TIMBER.lower()}')} ({TOWN_TIMBER})")
-    summary = [f"# Unified world run summary ({DAYS} days)", "",
+    summary = [f"# Unified world run summary ({days} days)", "",
                "## Design choices (also in world_sim/unified_world.py)",
                "- Single identity: geography, characters and factions are the detailed world's, "
                f"with one entity per name. Construction town names map to the iron town / "
@@ -438,7 +448,58 @@ def run() -> None:
     print(f"Vault: {VAULT} ({len(world.cw.operations)} construction operations, "
           f"{len(world.lantern.nodes)} lantern nodes, {len(world.cw.permits)} permits, "
           f"validation passed={passed})")
+    # TC1 §2.1/§2.4: ToolsChain.csv for the unified world. No
+    # market exists here, so the market columns are 0.0 by
+    # definition; the lantern column carries the day's lantern
+    # draw on the iron town's row (the lantern draws from the
+    # shared first-entry pool) and 0.0 elsewhere. The §2.4
+    # lantern identity (cumulative draw <= market-bought + seed
+    # stock 50.0, plus any closure salvage into the pool) is
+    # measured from this file by the verifier.
+    _tc1_rows = []
+    for _day in range(1, days + 1):
+        _rec = (getattr(world.cw, "tools_day", {}) or {}).get(_day, {}) or {}
+        for _town in sorted(world.cw.towns.keys()):
+            _tc1_rows.append({
+                "day": _day, "town": _town,
+                "tools_worn": float(
+                    (_rec.get("worn_by_town", {}) or {}).get(_town, 0.0)),
+                "tools_bought_via_market": 0.0,
+                "tools_pool_drawn": float(
+                    (_rec.get("pool_drawn_by_town", {}) or {}).get(
+                        _town, 0.0)),
+                "tools_producer_cash_from_sales": 0.0,
+                "tools_lantern_drawn": float(
+                    (getattr(world, "tools_lantern_draw_by_day", {})
+                     or {}).get(_day, 0.0))
+                    if _town == TOWN_IRON else 0.0,
+                "tools_filled_minus_physical": 0.0})
+    with open(VAULT / "ToolsChain.csv", "w", newline="") as fh:
+        w = csv.writer(fh)
+        w.writerow(["day", "town", "tools_worn",
+                    "tools_bought_via_market", "tools_pool_drawn",
+                    "tools_producer_cash_from_sales",
+                    "tools_lantern_drawn",
+                    "tools_filled_minus_physical"])
+        for r in _tc1_rows:
+            w.writerow([int(r["day"]), str(r["town"]),
+                        repr(float(r["tools_worn"])),
+                        repr(float(r["tools_bought_via_market"])),
+                        repr(float(r["tools_pool_drawn"])),
+                        repr(float(r["tools_producer_cash_from_sales"])),
+                        repr(float(r["tools_lantern_drawn"])),
+                        repr(float(r["tools_filled_minus_physical"]))])
+    print(f"tc1: days={days} lantern_drawn_total="
+          f"{world.tools_lantern_draw_total:.2f} "
+          f"pool_drawn_total={world.cw.tools_pool_draw_total:.2f}")
 
 
 if __name__ == "__main__":
-    run()
+    _ap = argparse.ArgumentParser()
+    _ap.add_argument("--days", type=int, default=DAYS)
+    _ap.add_argument("--tc1-pre-fix-control", action="store_true",
+                     help="TC1 diagnostic control only: restore the old "
+                          "pool-draw replenishment and pool-add production.")
+    _args = _ap.parse_args()
+    run(days=_args.days,
+        tc1_pre_fix_control=_args.tc1_pre_fix_control)

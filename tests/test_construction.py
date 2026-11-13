@@ -133,7 +133,19 @@ class TestConstruction(unittest.TestCase):
         w.capital = 100000.0
         w.step()
         self.assertEqual(op.tool_factor, 0.50)
+        # TC1: post-fix the pool draw is deleted -- replenishment
+        # routes through the market, so a bare construction world
+        # (no market attached) does NOT replenish from the pool
+        # even when the pool holds tools.
         w.materials_stock["tools"] = 100.0
+        w.step()
+        self.assertEqual(op.tool_stock, 0.0)
+        self.assertEqual(op.tool_factor, 0.50)
+        self.assertEqual(w.tools_replenished_total, 0.0)
+        self.assertEqual(w.tools_pool_draw_total, 0.0)
+        # Under the pre-fix control the old pool draw runs: the
+        # operation replenishes and the factor recovers.
+        w._tc1_pre_fix_control = True
         w.step()
         self.assertGreater(op.tool_stock, 0.0)
         self.assertEqual(op.tool_factor, 1.0)

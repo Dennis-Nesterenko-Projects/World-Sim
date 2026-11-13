@@ -63,6 +63,9 @@ from world_sim.neutral_gen import (
 )
 
 
+import argparse
+import csv
+
 from world_sim.construction import ConstructionWorld
 from world_sim.emergent_generation import LogEntry, Town
 
@@ -94,8 +97,14 @@ def fmt(x):
     return f"{x:,.2f}" if abs(float(x) - round(float(x))) > 0.01 else f"{x:,.0f}"
 
 
-def run() -> None:
+def run(days: int = DAYS, tc1_pre_fix_control: bool = False) -> None:
     world = build_world()
+    # TC1 diagnostic flag, never a default, never shipped
+    # behaviour. --tc1-pre-fix-control restores the old pool-draw
+    # replenishment and pool-add production (the bypass this lane
+    # replaces). Set before the first step.
+    if tc1_pre_fix_control:
+        world._tc1_pre_fix_control = True
     (VAULT / "Entities").mkdir(parents=True, exist_ok=True)
     (VAULT / "Reports" / "Days").mkdir(parents=True, exist_ok=True)
     rewritten = 0
@@ -109,7 +118,7 @@ def run() -> None:
         rewritten += 1
     print("Day | Ops | Sites | Permits pend | Capital | Materials stock")
     grid_max_shortfall = {}
-    for day in range(1, DAYS + 1):
+    for day in range(1, days + 1):
         before_timeline = len(world.timeline)
         if day == 22:
             world.towns[TOWN_IRON].resources["coal"] = 100
@@ -232,7 +241,8 @@ def run() -> None:
     mines = [o for o in world.operations.values() if o.kind == "mine"]
     energy_ops = [o for o in world.operations.values() if o.kind == "generator"]
     dist_ops = [o for o in world.operations.values() if o.kind == "distributor"]
-    summary = ["# Construction + permit run summary (60 days)", "",
+    summary = ["# Construction + permit run summary "
+               f"({days} days)", "",
                "## Formulas and thresholds chosen (also in world_sim/construction.py)",
                "- Construction materials per unit planned capacity: lumber 0.40, metal 0.30, "
                "housing_material 0.50.  Tools: 0.50 per planned worker.  Construction labour: "
@@ -391,9 +401,57 @@ def run() -> None:
     (VAULT / "World Index.md").write_text(
         "# Construction + permit world\n\nSee Reports/Timeline.md, Reports/Validation.md, "
         "and Reports/Run_Summary.md.\n")
+    # TC1 §2.1: ToolsChain.csv for the bare construction world.
+    # No market exists here, so the market columns are 0.0 by
+    # definition (bought, producer cash, filled-minus-physical);
+    # the meaningful columns are worn and pool-drawn. Post-fix the
+    # pool-drawn column must be 0.0 on every day (the §2.2 alarm
+    # in cw.validate() fires on any draw).
+    _tc1_rows = []
+    for _day in range(1, days + 1):
+        _rec = (getattr(world, "tools_day", {}) or {}).get(_day, {}) or {}
+        for _town in sorted(world.towns.keys()):
+            _tc1_rows.append({
+                "day": _day, "town": _town,
+                "tools_worn": float(
+                    (_rec.get("worn_by_town", {}) or {}).get(_town, 0.0)),
+                "tools_bought_via_market": 0.0,
+                "tools_pool_drawn": float(
+                    (_rec.get("pool_drawn_by_town", {}) or {}).get(
+                        _town, 0.0)),
+                "tools_producer_cash_from_sales": 0.0,
+                "tools_lantern_drawn": 0.0,
+                "tools_filled_minus_physical": 0.0})
+    with open(VAULT / "ToolsChain.csv", "w", newline="") as fh:
+        w = csv.writer(fh)
+        w.writerow(["day", "town", "tools_worn",
+                    "tools_bought_via_market", "tools_pool_drawn",
+                    "tools_producer_cash_from_sales",
+                    "tools_lantern_drawn",
+                    "tools_filled_minus_physical"])
+        for r in _tc1_rows:
+            w.writerow([int(r["day"]), str(r["town"]),
+                        repr(float(r["tools_worn"])),
+                        repr(float(r["tools_bought_via_market"])),
+                        repr(float(r["tools_pool_drawn"])),
+                        repr(float(r["tools_producer_cash_from_sales"])),
+                        repr(float(r["tools_lantern_drawn"])),
+                        repr(float(r["tools_filled_minus_physical"]))])
+    _tc1_pool = sum(r["tools_pool_drawn"] for r in _tc1_rows)
+    _tc1_worn = sum(r["tools_worn"] for r in _tc1_rows)
     print(f"Vault: {VAULT} ({len(world.operations)} operations, "
           f"{len(permits)} permits, validation passed={val.passed})")
+    print(f"tc1: days={days} worn={_tc1_worn:.2f} "
+          f"pool_drawn={_tc1_pool:.2f} "
+          f"replenished_total={world.tools_replenished_total:.2f}")
 
 
 if __name__ == "__main__":
-    run()
+    _ap = argparse.ArgumentParser()
+    _ap.add_argument("--days", type=int, default=DAYS)
+    _ap.add_argument("--tc1-pre-fix-control", action="store_true",
+                     help="TC1 diagnostic control only: restore the old "
+                          "pool-draw replenishment and pool-add production.")
+    _args = _ap.parse_args()
+    run(days=_args.days,
+        tc1_pre_fix_control=_args.tc1_pre_fix_control)

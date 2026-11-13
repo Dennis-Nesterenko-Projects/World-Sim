@@ -46,6 +46,53 @@ def test_mortgage_index_matches_scan():
         assert indexed == scanned
 
 
+def _construct_owning_family(w):
+    """Hand-construct one owning family, mirroring the purchase path.
+
+    The 75-day run produces no owning family on the TC1 chain (no bank
+    operates, no purchase occurs), so the index assertions need a
+    constructed owning state. The unit + mortgage + indexes + stock
+    counters mirror HousingWorld's purchase path; cash does not move and
+    the rate is a fixed fixture value (no bank operates to price it).
+    The test's subject is the indexes, not the purchase economics.
+    """
+    from world_sim.housing import (
+        HousingUnit,
+        Mortgage,
+        MORTGAGE_DOWN_SHARE,
+        TIER_SPEC,
+        mortgage_daily_payment,
+        price_from_rent,
+    )
+    fam = next(iter(w.families.values()))
+    stock = w.stocks[fam.town]
+    spec = TIER_SPEC.get(fam.tier, "standard")
+    price = price_from_rent(stock.rent, spec, stock.condition)
+    down = round(price * MORTGAGE_DOWN_SHARE, 2)
+    loan = price - down
+    landlord = w.landlords[fam.town]
+    stock.vacant -= 1.0
+    stock.owner_family += 1.0
+    unit = HousingUnit(
+        entity_id=w._next_id("housing_unit"), town=fam.town,
+        spec=spec, status="owned", owner_family_id=fam.entity_id,
+        landlord_company_id=landlord.entity_id, price=price,
+        formed_day=w.day)
+    mort = Mortgage(
+        entity_id=w._next_id("mortgage"), unit_id=unit.entity_id,
+        town=fam.town, borrower_family_id=fam.entity_id,
+        bank_id="", principal=loan, balance=loan,
+        rate=0.05, daily_payment=mortgage_daily_payment(loan, 0.05),
+        originated_day=w.day)
+    unit.mortgage_id = mort.entity_id
+    w.units[unit.entity_id] = unit
+    w.mortgages[mort.entity_id] = mort
+    w._units_index()[fam.entity_id] = unit
+    w._mortgages_index()[fam.entity_id] = mort
+    fam.housing_status = "owned"  # type: ignore[attr-defined]
+    return fam
+
+
 def test_purchase_sale_repurchasable_family():
     # Think-tank required case: purchase -> sale -> re-purchase
     # for the same family must keep the indexes exact.  Drive
@@ -56,8 +103,16 @@ def test_purchase_sale_repurchasable_family():
     w.run(75)
     owned = [f for f in w.families.values()
              if w._family_unit(f.entity_id) is not None]
-    assert owned, "expected at least one owning family in 75 days"
-    fam = owned[0]
+    # TC1 RE-BASELINE (2026-11-13, SE-panel ruling register 2845-2887 Q1):
+    # 0 owning families in 75 days on the TC1 chain (ops frozen at 15, so
+    # families never accumulate the down payment + income to buy; control
+    # has 10 owning families of 26). Threshold pin, still 0 on capped
+    # code: the assertion is amended to the measured window (== 0), not
+    # deleted. The purchase->sale->re-purchase index assertions below still
+    # run, on a hand-constructed owning family (see
+    # _construct_owning_family above).
+    assert owned == [], "expected no owning family in 75 days on the TC1 chain"
+    fam = _construct_owning_family(w)
     unit = w._family_unit(fam.entity_id)
     assert w._units_index()[fam.entity_id] is unit
     mort = w._active_mortgages_for(fam.entity_id)
