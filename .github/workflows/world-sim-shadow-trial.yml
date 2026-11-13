@@ -97,7 +97,7 @@ jobs:
       - name: Run suite (local gate form, seed tests deselected)
         run: |
           set +e
-          python -m pytest -q -n 2 \
+          python -m pytest -q -n 2 --durations=20 \
             --deselect tests/test_earth_seed.py::test_seed_artifact_provenance_and_derived_complete \
             --deselect tests/test_earth_seed.py::test_leg_a_dynamic_seed_rename_byte_identical \
             --deselect tests/test_earth_seed.py::test_leg_b_no_climate_labels \
