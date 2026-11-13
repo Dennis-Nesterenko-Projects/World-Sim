@@ -303,7 +303,9 @@ def check_population_identity(
     settlement verdict and the day's migration aggregate and
     retirement count (settlement_verdict,
     settlement_migration_aggregate,
-    settlement_retirements_checked). The reader reads only;
+    settlement_retirements_checked), plus the A14 departed-names
+    memory (settlement_departed_names: names that held a cohorts
+    entry in a prior call, not yet retired). The reader reads only;
     it never writes demo state and never resyncs.
     """
     fixture_rows, fixture_verdict = check_fixture_conservation(demo, day)
@@ -540,18 +542,27 @@ def check_population_identity(
             settlement_verdict = False
             verdict = False
 
-    # Departed-settlement check (Tier 1, gaps-log :14958 fix):
-    # a settlement that left operating must have either a live
-    # cohorts entry or a retirement record for that settlement.
-    # Departed means present in the prior call's settlement
-    # state, or in the settlements list with status !=
-    # operating. A deleted cohorts entry with no retirement
-    # record passes every other check silently, so this check
-    # fails settlement_verdict (and verdict) for it. No
-    # day-match requirement: any retirement record for that
-    # settlement satisfies the check.
+    # Departed-settlement check (Tier 1, gaps-log :14958 fix;
+    # A14 memory, gaps-log :23593): a settlement that left
+    # operating must have either a live cohorts entry or a
+    # retirement record for that settlement. Departed means
+    # present in the prior call's settlement state, or in the
+    # settlements list with status != operating. A deleted
+    # cohorts entry with no retirement record passes every
+    # other check silently, so this check fails
+    # settlement_verdict (and verdict) for it. No day-match
+    # requirement: any retirement record for that settlement
+    # satisfies the check. The A14 memory carries departed
+    # names across calls in a separate key (never folded into
+    # the settlement prev dict: the migration loop reads
+    # prev_settlement[name][2], so a stale carried pop would
+    # debit the migration aggregate daily). Seeded only from
+    # prev settlement state (names that held a cohorts entry),
+    # unioned daily, pruned when a retirement record appears.
     retired_names = {str(rec["settlement"]) for rec in retirements}
-    departed_names = set(prev_settlement) | {
+    departed_prev = set((prev or {}).get("settlement_departed_names", []))
+    departed_new = (departed_prev | set(prev_settlement)) - retired_names
+    departed_names = departed_new | {
         name for name, sett in settlements_by_name.items()
         if getattr(sett, "status", "") != "operating"
     }
@@ -565,10 +576,91 @@ def check_population_identity(
     rows.sort(key=lambda r: (r.kind, r.town))
     new_prev = {"fixture": new_fixture, "backbone": new_backbone,
                 "settlement": new_settlement,
+                "settlement_departed_names": sorted(departed_new),
                 "settlement_migration_aggregate": migration_aggregate,
                 "settlement_retirements_checked": retirements_checked,
                 "settlement_verdict": settlement_verdict}
     return rows, verdict, new_prev
+
+
+def reconstruct_identity_prev(demo: Any, exp: Any,
+                              identity_csv_path: Any,
+                              day: int) -> Dict[str, Any]:
+    """Rebuild the identity prev state for a resume at `day`.
+
+    Returns the exact prev dict the day-`day` call of
+    check_population_identity should receive: the day-(`day`-1)
+    new_prev, rebuilt from persisted state, not from memory.
+
+    Fixture, backbone, and settlement tuples come from live
+    demo state at the resume point (the state after day
+    `day`-1 stepped, before day `day` steps): fixture cohort
+    counters, backbone cohort counters plus
+    exp.remaining_population, settlement cohort counters plus
+    settlement populations. The departed-names list comes
+    from the vault: the union of settlement-row towns over
+    days 1..`day`-2 in PopulationIdentity.csv, minus names
+    with a retirement record in demo.settlement_retirements
+    (persisted in demo state). That is exactly the carried
+    list the record would hold: seeded only from names that
+    held a cohorts entry in a prior call, unioned daily,
+    pruned on a retirement record. Days 1..`day`-2, not
+    1..`day`-1: a name that first held cohorts on day
+    `day`-1 enters the memory only via the day-`day` call's
+    own union with prev settlement state. The caller proves
+    the reconstruction by comparing it against the saved
+    in-memory prev: equal on every key, no more, no fewer
+    names. Pure reader: it writes no demo state.
+    """
+    handles = _backbone_handles(demo)
+    if handles is not None:
+        _exp, _cw, cohorts = handles
+        new_backbone = {
+            town: (float(tc.births_total), float(tc.deaths_total),
+                   float(exp.remaining_population(town)),
+                   float(tc.total))
+            for town, tc in sorted(cohorts.items())
+        }
+    else:
+        new_backbone = {}
+    fixture_cohorts = getattr(demo, "fixture_cohorts", {}) or {}
+    new_fixture = {
+        town: (float(tc.births_total), float(tc.deaths_total),
+               float(tc.total))
+        for town, tc in sorted(fixture_cohorts.items())
+    }
+    settlement_cohorts = getattr(demo, "settlement_cohorts", {}) or {}
+    settlements_by_name = {}
+    for sett in getattr(exp, "settlements", None) or []:
+        settlements_by_name[str(getattr(sett, "name", ""))] = sett
+    new_settlement = {}
+    for name in sorted(settlement_cohorts):
+        tc = settlement_cohorts[name]
+        settlement = settlements_by_name.get(name)
+        if settlement is not None:
+            town_population = float(getattr(settlement, "population", 0.0))
+        else:
+            town_population = 0.0
+        new_settlement[name] = (
+            float(tc.births_total), float(tc.deaths_total),
+            town_population, float(tc.total))
+    retired_names = {
+        str(rec["settlement"])
+        for rec in (getattr(demo, "settlement_retirements", None) or [])
+    }
+    departed = set()
+    with open(identity_csv_path, newline="", encoding="utf-8") as handle:
+        reader = csv.DictReader(handle)
+        for row in reader:
+            if row.get("kind") != "settlement":
+                continue
+            if int(row["day"]) >= int(day) - 1:
+                continue
+            departed.add(str(row["town"]))
+    departed -= retired_names
+    return {"fixture": new_fixture, "backbone": new_backbone,
+            "settlement": new_settlement,
+            "settlement_departed_names": sorted(departed)}
 
 
 _IDENTITY_CSV_HEADER = [
