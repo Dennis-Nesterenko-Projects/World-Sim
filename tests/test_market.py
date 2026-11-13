@@ -174,20 +174,39 @@ def test_distributor_formation_evidence(world75):
     # (19 days) forms a third distributor on day 72 (lumber in
     # the grain town on day 67). All formed scans satisfy every
     # formation condition.
+    # TC13 RE-BASELINE (2026-11-13): four distributors form. The
+    # timber-town food distributor forms day 72 on the
+    # intermediation-shortage path (unmet 30 days, surplus 0);
+    # the iron-town metal distributor forms day 57, not 56
+    # (see test_distributor_formed_and_trades).
     formed = [s for s in world75.niche_scans if s["formed"]]
-    assert len(formed) == 3
+    assert len(formed) == 4
     assert {(s["town"], s["good"]) for s in formed} == {
         (TOWN_IRON, "metal"), (TOWN_GRAIN, "lumber"),
-        (TOWN_TIMBER, "lumber")}
+        (TOWN_TIMBER, "lumber"), (TOWN_TIMBER, "food")}
     for s in formed:
-        assert s["cond1"] and s["cond2"] and s["cond3"] and s["cond4"]
-        assert s["clearing_days"] >= 1
+        if s["formation_path"] == "intermediation-shortage":
+            # TC13 RE-BASELINE (2026-11-13): the timber-town food
+            # distributor forms day 72 on the intermediation path
+            # (market.py:1886-1887, :1903): good == "food", cond1
+            # and cond3 True, surplus_days 0, so cond2/cond4 are
+            # False and spread/cost are None by construction.
+            assert s["good"] == "food"
+            assert s["cond1"] and s["cond3"]
+            assert s["surplus_days"] == 0
+            assert not s["cond2"] and not s["cond4"]
+            assert s["clearing_days"] == 0
+            assert s["spread"] is None and s["cost"] is None
+        else:
+            assert s["cond1"] and s["cond2"] and s["cond3"] and s["cond4"]
+            assert s["clearing_days"] >= 1
+            assert s["unmet_days"] >= 10
+            assert s["surplus_days"] >= 1
+            assert s["spread"] is not None and s["cost"] is not None
+            assert s["spread"] >= s["cost"]
         assert s["unmet_days"] >= 10
-        assert s["surplus_days"] >= 1
-        assert s["spread"] is not None and s["cost"] is not None
-        assert s["spread"] >= s["cost"]
     dists = [d for d in world75.distributors.values()]
-    assert len(dists) == 3
+    assert len(dists) == 4
     for d in dists:
         assert any(d.town == s["town"] and d.good == s["good"]
                    for s in formed)
@@ -219,11 +238,29 @@ def test_distributor_formed_and_trades(world75):
     # lumber distributor formed day 67 and has not traded yet
     # (bought 0.0, sold 0.0); the timber-town lumber distributor
     # formed day 72 and bought 1.55 / sold 1.55.
+    # TC13 RE-BASELINE (2026-11-13): the iron-town metal
+    # distributor forms day 57, not 56, and buys/sells
+    # 108.53593203472226, not 123.9797602458464. CAUSAL
+    # MECHANISM (verified by base-vs-lane daily probes, fix
+    # report section 3): the metal niche scan passes from day 48
+    # on both trees, but formation waits on the sponsor's $500
+    # seed cash (market.py:1917, DISTRIBUTOR_SEED 500.0). The
+    # largest-capacity metal producer's company holds 479.89 at
+    # scan time on day 56 (base: 533.79, forms day 56); on day 57
+    # the lane sponsor holds 1009.80 and forms. The one-day delay
+    # misses exactly the day-57 buy of 15.4438 (the day-57 surplus:
+    # supply 58.1245, demand 42.6807); the daily buys days 58-62
+    # (29.7782, 23.3322, 20.3699, 20.8292, 14.2265) are identical
+    # on both trees. 123.9797602458464 - 108.53593203472226 =
+    # 15.44382821112414. The timber-town food distributor formed
+    # day 72 and has not traded yet (bought 0.0, sold 0.0): it
+    # intermediates a pure shortage (supply 46.5 vs demand 573.34
+    # on day 72), so there is no surplus to buy in the window.
     dists = [d for d in world75.distributors.values()]
-    assert len(dists) == 3
+    assert len(dists) == 4
     iron = next(d for d in dists if d.town == TOWN_IRON)
-    assert abs(iron.bought_total - 123.9797602458464) < 1e-9, "iron distributor never bought"
-    assert abs(iron.sold_total - 123.9797602458464) < 1e-9, "iron distributor never sold"
+    assert abs(iron.bought_total - 108.53593203472226) < 1e-9, "iron distributor never bought"
+    assert abs(iron.sold_total - 108.53593203472226) < 1e-9, "iron distributor never sold"
     # Bought stock is resold into unfilled demand (backlog first in
     # Phase 4), so sold stock to backlog is recorded, not assumed.
     for d in dists:
@@ -239,8 +276,17 @@ def test_strict_formation_blocks_non_clearing_scans(world75):
                and not s["cond4"]]
     assert blocked, "no scan exercised the strict condition"
     assert all(not s["formed"] for s in blocked)
-    assert all(s["formed"] == (s["cond1"] and s["cond2"] and s["cond3"]
-                               and s["cond4"])
+    # TC13 RE-BASELINE (2026-11-13, SE-panel ruling register
+    # 2717-2759 Q1(d)): a formed scan satisfies the arbitrage
+    # conjunction OR the intermediation definition exactly as
+    # coded (market.py:1886-1887, formation fires at :1903):
+    # good == "food" and cond1 and cond3 and surplus_days == 0.
+    # Exemption is the food intermediation path only.
+    assert all(s["formed"] == ((s["cond1"] and s["cond2"] and s["cond3"]
+                                and s["cond4"])
+                               or (s["good"] == "food" and s["cond1"]
+                                   and s["cond3"]
+                                   and s["surplus_days"] == 0))
                for s in world75.niche_scans if s["formed"])
 
 
@@ -248,9 +294,18 @@ def test_no_distributor_without_surplus_days(world75):
     # Condition 2 cannot pass with zero surplus days: the spread is
     # unmeasurable, so the scan must fail. This is the negative
     # control, proved over every scan in the run.
+    # TC13 RE-BASELINE (2026-11-13, SE-panel ruling register
+    # 2717-2759 Q1(d)): the negative control exempts the food
+    # intermediation path only. A formed intermediation-shortage
+    # scan must still be food with cond1 and cond3 True and zero
+    # surplus days (market.py:1886-1887).
     for s in world75.niche_scans:
-        if s["surplus_days"] == 0:
+        if s["surplus_days"] == 0 and s["formation_path"] != "intermediation-shortage":
             assert not s["formed"], s
+        if s["formation_path"] == "intermediation-shortage" and s["formed"]:
+            assert s["good"] == "food"
+            assert s["cond1"] and s["cond3"]
+            assert s["surplus_days"] == 0
     # And no distributor exists for a pair that never had surplus.
     assert all(d.good != "food" or d.town != TOWN_GRAIN
                for d in world75.distributors.values())
@@ -281,12 +336,21 @@ def test_bargained_tax_moves_market_tax_rate(world75):
     # the ratio check blind to a volume collapse. Every
     # post-package iron-town transfer is taxed at 0.085 within
     # the 1e-3 rounding allowance.
+    # TC13 RE-BASELINE (2026-11-13, SE-panel ruling register
+    # 2717-2759 Q1): 503 spot_sale + 11 distributor_buy + 19
+    # distributor_sale = 533. The iron-town metal distributor
+    # forms a day later (day 57, sponsor-cash gate, see
+    # test_distributor_formed_and_trades), so its buy/sell series
+    # starts a day later (first buy day 58, not 57); spot
+    # transfers rise 500 to 503 while distributor transfers fall
+    # (buys 13 to 11, sales 22 to 19). Ratio 0.085 holds on all
+    # 533 within 1e-3 (worst deviation 0.000709, 0 violations).
     kinds = {}
     for kind, _amount, _tax in post:
         kinds[kind] = kinds.get(kind, 0) + 1
-    assert kinds == {"spot_sale": 500, "distributor_buy": 13,
-                     "distributor_sale": 22}, f"kind counts {kinds}"
-    assert len(post) == 535, f"expected 535 {TOWN_IRON} transfers after the tax package, got {len(post)}"
+    assert kinds == {"spot_sale": 503, "distributor_buy": 11,
+                     "distributor_sale": 19}, f"kind counts {kinds}"
+    assert len(post) == 533, f"expected 533 {TOWN_IRON} transfers after the tax package, got {len(post)}"
     for _kind, amount, tax in post:
         assert abs(tax / amount - 0.085) < 1e-3
 

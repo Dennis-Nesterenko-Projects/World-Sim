@@ -25,9 +25,10 @@ Run:  PYTHONHASHSEED=0 python runners/run_dist_contracts.py
 Out:  <out>/figures.json, <out>/dist_contracts_daily.json,
       <out>/dist_contracts_report.json
 Days: 360 (default), seed 20261024.
-Baseline: the FOOD fixed figures at 8aa1bf21 (ops 346, capital
-933046.26, ...; the unmodified runner reproduces them 12/12
-exact, vault SPOT19942_360d_runBASE). The F3 figures are retired.
+Baseline: the :19942 fixed figures at bde98fa9 (ops 361, capital
+996959.67, ...; the unmodified runner reproduces them 12/12
+exact). The FOOD fixed figures (8aa1bf21) are retired for this
+lane; the lane records its own new baseline.
 
 ONE labelled run-scenario event only: day-22 the iron town coal
 seam thinning 300 -> 100, as in the food-chain baseline and
@@ -42,6 +43,14 @@ changes. This lane closes NO gaps-log heading.
 Non-certification: passing on the contract trigger certifies
 nothing about the niche or market lanes, catalog items
 22/27 as gaps, or any distribution gap.
+
+TC13 extension (2026-11-13): the fiscal-step tax is paid by the
+taxed enterprises out of their own cash (world_sim/governments.py
+TaxPayment record; see the TC13 brief). This runner writes
+TaxPayments.csv (one row per taxed operation per stepped day) and
+accepts --tamper-tax (inflates the first row's tax_paid by +1.0,
+diagnostic only, never a default). This lane closes
+gaps-log:15712.
 """
 
 from __future__ import annotations
@@ -88,23 +97,22 @@ RUN_WORLD = (
 )
 
 BASELINE = {
-    # :19942 dispatch baseline = the FOOD fixed baseline at 8aa1bf21
-    # (verified: the unmodified runner reproduces it 12/12 exact;
-    # run SPOT19942_360d_runBASE, 2026-11-13). The F3 figures it
-    # replaces are retired; the lane's own new baseline is recorded
-    # by the verifier from runs A/B.
-    "ops": 346,
-    "capital": 933046.26,
-    "demographics": 26609.406181132013,
-    "produced": 132092.89762020006,
-    "household": 157682.8651893232,
-    "institutional": 3692.607225965081,
-    "dist_buys": 74966.95850980953,
-    "dist_sales": 74966.95850980986,
-    "hungry": 20224.848312525988,
-    "unmet": 805486.4337841696,
-    "closures": 4.0,
-    "farms": 22.0,
+    # TC13 dispatch baseline = the :19942 fixed baseline at bde98fa9
+    # (verified: the unmodified runner reproduces it 12/12 exact).
+    # The FOOD fixed figures (8aa1bf21) are retired; the lane's own
+    # new baseline is recorded by the verifier from runs A/B.
+    "ops": 361,
+    "capital": 996959.67,
+    "demographics": 26769.11520034098,
+    "produced": 133263.98511933436,
+    "household": 162380.26179191464,
+    "institutional": 166.29812250799154,
+    "dist_buys": 131677.79404730338,
+    "dist_sales": 131677.79404730385,
+    "hungry": 20777.142836839208,
+    "unmet": 804238.0818853836,
+    "closures": 0.0,
+    "farms": 34.0,
     "validation_passed": True,
 }
 
@@ -153,6 +161,10 @@ def main() -> int:
     # +1.0 so the settlement identity must fail.
     ap.add_argument("--pre-fix-control", action="store_true")
     ap.add_argument("--tamper-spot", action="store_true")
+    # TC13 diagnostic flag, never a default, never shipped
+    # behaviour. --tamper-tax inflates the first tax payment's
+    # tax_paid by +1.0 so the tax identity must fail.
+    ap.add_argument("--tamper-tax", action="store_true")
     args = ap.parse_args()
     days = args.days
     label = args.label
@@ -203,6 +215,18 @@ def main() -> int:
                     "good": row["good"], "buyer_id": row["buyer_id"],
                     "seller_id": row["seller_id"], "inflation": 1.0}
 
+    # TC13 tamper control: inflate the first tax payment's tax_paid
+    # by +1.0, so the row identity (due == paid + uncollected) and
+    # the paid-vs-credited identity must both fail (in the CSV and
+    # in validate()). Diagnostic only, never a default.
+    tampered_tax = None
+    gov = fert._find_obj("GovernmentsWorld")
+    if args.tamper_tax and gov is not None and gov.tax_payments:
+        trow = gov.tax_payments[0]
+        trow.tax_paid = float(trow.tax_paid) + 1.0
+        tampered_tax = {"day": trow.day, "enterprise": trow.enterprise,
+                        "operation": trow.operation, "inflation": 1.0}
+
     passed, _checks, gaps = world.validate()
     # :19942 fix (SE-panel ruling register 2652-2688 Q3 R4): the
     # runner reports MarketWorld.validate() directly, mirroring
@@ -228,6 +252,50 @@ def main() -> int:
                 f"market.validate() raised: {exc}"]
     else:
         market_passed, market_gaps = False, ["no MarketWorld attached"]
+    # TC13 tax-payment measurement: recomputed from the §2.1 record
+    # rows alone (the verifier's channel), independent of the
+    # builder's code path. Rows with an enterprise, due > 0, and
+    # paid == 0 are zero-cash enterprise-days: tax_paid is
+    # min(due, cash), so a positive due paid at zero means the
+    # enterprise held no cash visible at payment time.
+    tax_rows = list(getattr(gov, "tax_payments", []) or [])
+    tax_rev_by_day = dict(
+        getattr(gov, "fiscal_tax_revenue_by_day", {}) or {})
+    tax_row_gap = max(
+        (abs(float(r.tax_due)
+             - (float(r.tax_paid) + float(r.tax_uncollected)))
+         for r in tax_rows), default=0.0)
+    tax_credit_gap = 0.0
+    tax_paid_total = 0.0
+    tax_due_total = 0.0
+    tax_uncollected_total = 0.0
+    tax_payers_total = 0
+    tax_zero_cash_days = []
+    for _d in sorted({int(r.day) for r in tax_rows}):
+        _drows = [r for r in tax_rows if int(r.day) == _d]
+        _paid = sum(float(r.tax_paid) for r in _drows)
+        _credited = sum((tax_rev_by_day.get(_d) or {}).values())
+        tax_credit_gap = max(tax_credit_gap, abs(_paid - _credited))
+        tax_paid_total += _paid
+        tax_due_total += sum(float(r.tax_due) for r in _drows)
+        tax_uncollected_total += sum(float(r.tax_uncollected)
+                                     for r in _drows)
+        tax_payers_total += len(
+            {r.enterprise for r in _drows
+             if float(r.tax_paid) > 0 and r.enterprise})
+        for r in _drows:
+            if (r.enterprise and float(r.tax_due) > 0
+                    and float(r.tax_paid) == 0.0):
+                tax_zero_cash_days.append(
+                    {"day": int(r.day), "enterprise": r.enterprise,
+                     "operation": r.operation,
+                     "tax_due": float(r.tax_due)})
+    tax_gaps = []
+    if tax_row_gap > TOL_TRACE:
+        tax_gaps.append(f"tax row identity worst gap {tax_row_gap:.6f}")
+    if tax_credit_gap > TOL_TRACE:
+        tax_gaps.append(f"tax paid-vs-credited worst gap {tax_credit_gap:.6f}")
+    tax_passed = not tax_gaps
     totals = world.totals()
     f5totals = f5.totals()
     mkt = f5.market
@@ -251,6 +319,8 @@ def main() -> int:
         "validation_passed": passed,
         "market_validation_passed": market_passed,
         "market_validation_gaps": market_gaps,
+        "gov_tax_validation_passed": tax_passed,
+        "gov_tax_validation_gaps": tax_gaps,
     }
     repro_keys = ["ops", "capital", "demographics", "produced", "household",
                   "institutional", "dist_buys", "dist_sales", "hungry",
@@ -575,6 +645,24 @@ def main() -> int:
         "falsifiers": fals,
         "settling_checks": settling,
         "spot_settlement": spot,
+        "tax_payment": {
+            "mode": "post-fix",
+            "tampered": tampered_tax,
+            "payment_rows": len(tax_rows),
+            "totals": {
+                "tax_due": tax_due_total,
+                "tax_paid": tax_paid_total,
+                "tax_uncollected": tax_uncollected_total,
+                "tax_payers": tax_payers_total,
+            },
+            "csv_row_identity_worst_gap": tax_row_gap,
+            "csv_paid_vs_credited_worst_gap": tax_credit_gap,
+            "zero_cash_enterprise_days": len(tax_zero_cash_days),
+            "zero_cash_enterprise_days_sample": tax_zero_cash_days[:10],
+            "closing": bool(
+                tax_row_gap <= TOL_TRACE
+                and tax_credit_gap <= TOL_TRACE),
+        },
         "totals_observable": totals_observable,
         "d20": {"early_mean": early_mean, "late_mean": late_mean,
                 "ratio": ratio, "gate": d20_gate,
@@ -584,6 +672,8 @@ def main() -> int:
         "validation_gaps": gaps,
         "market_validation_passed": market_passed,
         "market_validation_gaps": market_gaps,
+        "gov_tax_validation_passed": tax_passed,
+        "gov_tax_validation_gaps": tax_gaps,
         "integration_present": integration is not None,
         "gaps_closed": [],
     }
@@ -623,6 +713,17 @@ def main() -> int:
                         repr(float(m["sold_qty"])),
                         repr(float(m["margin_on_sold"])),
                         repr(float(m["margin_paid_from_capital"]))])
+    # TC13 CSV vault (floats written with repr() so the exact
+    # figure survives a read-back).
+    with open(out / "TaxPayments.csv", "w", newline="") as fh:
+        w = csv.writer(fh)
+        w.writerow(["day", "enterprise", "operation", "town", "country",
+                    "tax_due", "tax_paid", "tax_uncollected"])
+        for r in tax_rows:
+            w.writerow([int(r.day), str(r.enterprise),
+                        str(r.operation), str(r.town), str(r.country),
+                        repr(float(r.tax_due)), repr(float(r.tax_paid)),
+                        repr(float(r.tax_uncollected))])
     print(
         f"label={label} days={days} repro={repro_exact}/12 "
         f"contract_triggers={len(ctriggers)} "
@@ -636,7 +737,10 @@ def main() -> int:
         f"mkt_gaps={len(market_gaps)} "
         f"spot_rows={len(spot_rows)} spot_unpaid={spot_csv_unpaid:.6f} "
         f"spot_cash_gap={spot_cash_gap:.3e} "
-        f"spot_margin_gap={spot_margin_gap:.3e}")
+        f"spot_margin_gap={spot_margin_gap:.3e} "
+        f"tax_rows={len(tax_rows)} tax_paid={tax_paid_total:.2f} "
+        f"tax_row_gap={tax_row_gap:.3e} tax_credit_gap={tax_credit_gap:.3e} "
+        f"tax_zero_cash_days={len(tax_zero_cash_days)}")
     return 0
 
 

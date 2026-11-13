@@ -79,9 +79,23 @@ def test_timber_scarcity_binds_in_run():
     # 28, grain town 3, timber town 1). The scarcity mechanism is
     # unchanged; only the name-seeded draws moved. The test now pins
     # the scrubbed-names fact exactly.
+    # TC13 RE-BASELINE (2026-11-13, SE-panel ruling register
+    # 2717-2759 Q1(c)): multiplier max 1.0862733560471314, still
+    # 32 scarce days (iron 28, grain 3, timber 1). CAUSAL
+    # MECHANISM (verified by a base-vs-lane daily timber probe,
+    # fix report section 3): the day series is identical through
+    # day 70; the lane's construction capital runs lower (day 70:
+    # 2962.09 vs 7539.69; the ops flat tax is no longer reversed
+    # to the pool), so fewer operations form from day 71 (iron
+    # 85 vs 86, widening to 93 vs 95 by day 75). Fewer ops draw
+    # less timber each day, so lane timber ends HIGHER (day 75:
+    # iron 3921.5830 vs 3911.9220, total 24493.4390 vs 24474.1082)
+    # and scarcity = 1 - timber/5000 falls, so the multiplier
+    # 1 + 0.4 * scarcity falls with it. Higher total with a lower
+    # multiplier is the same direction, not a contradiction.
     world = EnvironmentWorld(seed=20261024).run(75)
     tot = world.totals()
-    assert tot["construction_multiplier_max"] == 1.0870462366483753
+    assert tot["construction_multiplier_max"] == 1.0862733560471314
     assert tot["timber_scarce_days"] == 32.0
     assert world.env[TOWN_IRON].timber_scarce_days == 28
 

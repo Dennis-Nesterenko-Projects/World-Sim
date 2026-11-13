@@ -580,6 +580,11 @@ class CompaniesWorld:
         self.modules = ModuleBook(seed=seed)
         # Backwards-compatible passthroughs for the backbone.
         self.cw = self.base.cw
+        # TC13: publish the company registry on the shared cw so the
+        # fiscal step (GovernmentsWorld shares this cw) can find the
+        # owning company for each taxed operation. Same bulletin-board
+        # precedent as country_registry / staff_register on cw.
+        self.cw.company_registry = self.registry
         self.svc = self.base.svc
         self.gov = self.base.gov
         self.inst = self.base.inst
@@ -905,7 +910,8 @@ class CompaniesWorld:
                 "high": pop * 0.009, "elite": pop * 0.001}
 
     def _levy_taxes(self, comp: Company, profit_day: float,
-                    wage_bill_day: float, flat_tax_day: float) -> float:
+                    wage_bill_day: float, flat_tax_day: float,
+                    reverse_flat_tax: bool = True) -> float:
         """Bracket profit tax + personal withholding for one company.
 
         Returns the personal withholding actually deducted from
@@ -916,13 +922,19 @@ class CompaniesWorld:
 
         flat_tax_day is the flat tax the backbone already took for
         this company today (construction margins / service revenue);
-        it is reversed first, so the company never pays twice.
+        it is reversed first, so the company never pays twice —
+        unless reverse_flat_tax is False. TC13: the construction-ops
+        flat is now PAID by the fiscal step (GovernmentsWorld debits
+        company cash directly and treasuries keep it), so reversing
+        it would refund a real payment; the ops call sites pass
+        reverse_flat_tax=False. The service-business flat was never
+        collected from a pool, so its reversal stays (default True).
         Lantern/generator/distributor companies have flat_tax_day 0
         in the backbone and are taxed on their cash-flow profit
         through the same brackets (their profit_day is their
         source-cash delta, which is already net of wages).
         """
-        if flat_tax_day:
+        if flat_tax_day and reverse_flat_tax:
             self._reverse_flat_tax(comp.town, flat_tax_day)
         # Corporate tax: flat 21% on cumulative profit, levied
         # incrementally (due minus already paid), capped at cash.
@@ -1347,12 +1359,15 @@ class CompaniesWorld:
                     comp.cash += margin + subsidy
                     comp.revenue_total += max(0.0, margin + subsidy)
                     _withholding = self._levy_taxes(
-                        comp, margin + subsidy, wage_bill, margin * 0.11)
+                        comp, margin + subsidy, wage_bill, margin * 0.11,
+                        reverse_flat_tax=False)
                 else:
                     comp.cash += margin
                     comp.revenue_total += margin
                     flat = margin * 0.11
-                    _withholding = self._levy_taxes(comp, margin, wage_bill, flat)
+                    _withholding = self._levy_taxes(
+                        comp, margin, wage_bill, flat,
+                        reverse_flat_tax=False)
                 # Wage trace (household cash): ops wage bill is
                 # margin-netted, never a separate cash outflow;
                 # net credited stays 0.0, flagged, not estimated.

@@ -512,6 +512,32 @@ class GovEvent:
 
 
 @dataclass
+class TaxPayment:
+    """One taxed operation's fiscal-step payment for one day (TC13).
+
+    Record-only daily rows: tax_due is the operation's margin share
+    times the entry's effective rates; tax_paid is capped at the
+    owning enterprise's cash on hand at payment time; tax_uncollected
+    is the remainder, never collected from the pool, never written
+    off. paid_country/state/county/town are the paid amount's split
+    in the same proportions as the due split. The treasury credit
+    for the day equals the sum of tax_paid over the day's rows.
+    """
+    day: int
+    enterprise: str  # company entity_id, "" when no company owns the op
+    operation: str  # operation entity_id
+    town: str
+    country: str
+    tax_due: float
+    tax_paid: float
+    tax_uncollected: float
+    paid_country: float
+    paid_state: float
+    paid_county: float
+    paid_town: float
+
+
+@dataclass
 class QueueItem:
     """One unit of government work waiting in an authority's queue.
 
@@ -593,6 +619,16 @@ class GovernmentsWorld:
         self.routed_permits: List[RoutedPermit] = []
         self.gov_events: List[GovEvent] = []
         self.policy_changes: List[Dict] = []
+        # TC13 tax-payment record: one row per taxed operation per
+        # stepped day (see TaxPayment). Plain dataclass rows, so the
+        # record survives checkpoint save/load with the world graph.
+        self.tax_payments: List[TaxPayment] = []
+        # Fiscal-step treasury credit per day, measured from the
+        # treasury objects themselves (revenue_total delta around
+        # the fiscal credit calls): {day: {"country": ..,
+        # "state": .., "county": .., "town": ..}}. validate()
+        # checks the record against these deltas.
+        self.fiscal_tax_revenue_by_day: Dict[int, Dict[str, float]] = {}
         # Voting v1 records phase (design §12): pure-records state
         # owned by GovernmentsWorld, exactly as bargaining state
         # already lives here. Records only: no step() hook, no
@@ -2006,9 +2042,6 @@ class GovernmentsWorld:
 
     def _fiscal_step_country(self, entry, cw) -> None:
         towns = set(entry.towns)
-        margins = sum(e.capacity * e.margin for e in cw.operations.values()
-                      if e.town in towns
-                      and e.kind not in ("generator", "distributor"))
         # Country grievance before subsidy decides the subsidy,
         # against the country's own subsidy_threshold policy (was a
         # hardcoded 0.65; default 0.65, so no baseline figure moves).
@@ -2017,37 +2050,99 @@ class GovernmentsWorld:
         subsidy = self._country_grievance_before_subsidy(
             entry.country_id) > threshold
         self.subsidy_active_by_country[entry.country_id] = subsidy
-        # Taxes: total deducted from construction capital once,
-        # now the sum of the per-level revenues (country rate and
-        # each town's fee are policy-driven; at defaults the sum is
-        # exactly the old 0.11). S0: each country's tax debits its
-        # OWN construction-capital pool — debiting the second entry's tax
-        # from the first entry's pool would be cross-country leakage.
+        # Taxes (TC13): each taxed enterprise pays its own tax out
+        # of its own cash (per-operation rows below); nothing is
+        # deducted from construction capital. The per-level rates
+        # are policy-driven; at defaults the total burden is
+        # exactly the old 0.11. S0: each country's tax credits its
+        # OWN treasuries — crediting the second entry's tax to the
+        # first entry's treasuries would be cross-country leakage.
         rates = self._effective_tax_rates(entry.country_id)
-        total_tax = margins * rates["country"] \
-            + margins * rates["state"] \
-            + sum(sum(e.capacity * e.margin for e in cw.operations.values()
-                      if e.town in towns
-                      and e.kind not in ("generator", "distributor"))
-                  * rates["county"] for towns in entry.county_towns.values()) \
-            + sum(sum(e.capacity * e.margin for e in cw.operations.values()
-                      if e.town == town
-                      and e.kind not in ("generator", "distributor"))
-                  * rates[f"town_{town}"] for town in entry.towns)
-        cw.charge_capital(entry.country_id, total_tax)
-        # Per-level revenue.
-        self.governments[entry.government_id].add_revenue(
-            margins * rates["country"])
-        self.governments[entry.state_id].add_revenue(margins * rates["state"])
-        for cid, ct_towns in entry.county_towns.items():
-            cm = sum(e.capacity * e.margin for e in cw.operations.values()
-                     if e.town in ct_towns and e.kind not in ("generator", "distributor"))
-            self.governments[cid].add_revenue(cm * rates["county"])
+        # TC13: the fiscal-step tax is paid by the taxed enterprises
+        # themselves, out of their own cash — never from the capital
+        # pool. Per operation with margin > 0, tax_due is the
+        # operation's margin share (capacity x margin) times the
+        # entry's effective rates, split per level exactly as the
+        # old total_tax / add_revenue lines computed it. Payment is
+        # capped at cash on hand; the unpaid remainder is recorded
+        # as uncollected, never collected from the pool, never
+        # written off. Operations with margin <= 0 owe zero.
+        # The company registry rides the shared cw (published by
+        # CompaniesWorld; None in a governments-only world, where
+        # every due is recorded uncollected and treasuries are
+        # credited nothing). Step order (measured live on the
+        # canonical chain): this fiscal step runs BEFORE
+        # CompaniesWorld._merge_day credits the day's margins, so
+        # the cash visible at payment time is yesterday's — a
+        # one-day lag, documented as the design's timing.
+        comp_reg = getattr(cw, "company_registry", None)
+        rows = getattr(self, "tax_payments", None)
+        if rows is None:
+            rows = self.tax_payments = []
+        rev_by_day = getattr(self, "fiscal_tax_revenue_by_day", None)
+        if rev_by_day is None:
+            rev_by_day = self.fiscal_tax_revenue_by_day = {}
+        # Treasury revenue deltas for this entry's credit calls,
+        # measured on the treasury objects themselves.
+        _rev_before = {gid: gov.revenue_total
+                       for gid, gov in self.governments.items()}
+        for op in cw.operations.values():
+            if op.town not in towns:
+                continue
+            if op.kind in ("generator", "distributor"):
+                continue
+            if op.margin <= 0:
+                continue
+            base = op.capacity * op.margin
+            due_country = base * rates["country"]
+            due_state = base * rates["state"]
+            due_county = base * rates["county"]
+            due_town = base * rates[f"town_{op.town}"]
+            tax_due = due_country + due_state + due_county + due_town
+            comp = (comp_reg.company_for_source(op.entity_id)
+                    if comp_reg is not None else None)
+            if comp is None:
+                tax_paid = 0.0
+            else:
+                tax_paid = min(tax_due, max(0.0, comp.cash))
+                if tax_paid > 0:
+                    comp.cash -= tax_paid
+                    comp.taxes_total += tax_paid
+                    comp.tax_paid_total += tax_paid
+            factor = (tax_paid / tax_due) if tax_due > 0 else 0.0
+            paid_country = due_country * factor
+            paid_state = due_state * factor
+            paid_county = due_county * factor
+            paid_town = due_town * factor
+            self.governments[entry.government_id].add_revenue(paid_country)
+            self.governments[entry.state_id].add_revenue(paid_state)
+            self.governments[entry.town_county[op.town]].add_revenue(
+                paid_county)
+            self.governments[entry.town_government_id(op.town)].add_revenue(
+                paid_town)
+            rows.append(TaxPayment(
+                day=self.day,
+                enterprise=comp.entity_id if comp is not None else "",
+                operation=op.entity_id, town=op.town,
+                country=entry.country_id, tax_due=tax_due,
+                tax_paid=tax_paid, tax_uncollected=tax_due - tax_paid,
+                paid_country=paid_country, paid_state=paid_state,
+                paid_county=paid_county, paid_town=paid_town))
+        day_rev = rev_by_day.setdefault(
+            self.day, {"country": 0.0, "state": 0.0, "county": 0.0,
+                       "town": 0.0})
+        day_rev["country"] += (self.governments[entry.government_id]
+                               .revenue_total
+                               - _rev_before[entry.government_id])
+        day_rev["state"] += (self.governments[entry.state_id].revenue_total
+                             - _rev_before[entry.state_id])
+        for cid in entry.county_towns:
+            day_rev["county"] += (self.governments[cid].revenue_total
+                                  - _rev_before[cid])
         for town in entry.towns:
-            tm = sum(e.capacity * e.margin for e in cw.operations.values()
-                     if e.town == town and e.kind not in ("generator", "distributor"))
-            self.governments[entry.town_government_id(town)].add_revenue(
-                tm * rates[f"town_{town}"])
+            gid = entry.town_government_id(town)
+            day_rev["town"] += (self.governments[gid].revenue_total
+                                - _rev_before[gid])
         # Spending (austerity halves spending if treasury negative).
         country = self.governments[entry.government_id]
         # Grid spend: $100 if this country has any power line
@@ -2138,6 +2233,28 @@ class GovernmentsWorld:
                         "trust": round(gov.trust, 3)}
         return out
 
+    def tax_payment_totals(self, day=None):
+        """Day's tax-payment aggregates, single-sourced from the record.
+
+        day defaults to the current day. tax_payers counts distinct
+        enterprises that paid > 0 that day.
+        """
+        rows = getattr(self, "tax_payments", None) or []
+        day = self.day if day is None else day
+        day_rows = [r for r in rows if r.day == day]
+        payers = {r.enterprise for r in day_rows
+                  if r.tax_paid > 0 and r.enterprise}
+        return {
+            "tax_due_total": sum(r.tax_due for r in day_rows),
+            "tax_paid_total": sum(r.tax_paid for r in day_rows),
+            "tax_uncollected_total": sum(r.tax_uncollected for r in day_rows),
+            "paid_country_total": sum(r.paid_country for r in day_rows),
+            "paid_state_total": sum(r.paid_state for r in day_rows),
+            "paid_county_total": sum(r.paid_county for r in day_rows),
+            "paid_town_total": sum(r.paid_town for r in day_rows),
+            "tax_payers": float(len(payers)),
+        }
+
     def validate(self):
         checks: List[str] = []
         gaps: List[str] = []
@@ -2222,6 +2339,29 @@ class GovernmentsWorld:
             if pid is not None and pid not in pkg_ids:
                 gaps.append(f"policy change day {ch['day']}: unknown "
                             f"package_id {pid}")
+        # TC13 tax-payment identity: for each stepped day, the sum of
+        # per-enterprise tax_paid equals the fiscal-step tax revenue
+        # credited to treasuries that day, and every row satisfies
+        # tax_due == tax_paid + tax_uncollected.
+        _tax_rows = getattr(self, "tax_payments", None) or []
+        _rev_by_day = getattr(self, "fiscal_tax_revenue_by_day", None) or {}
+        for _day in sorted({r.day for r in _tax_rows}):
+            _day_rows = [r for r in _tax_rows if r.day == _day]
+            _paid = sum(r.tax_paid for r in _day_rows)
+            _credited = sum((_rev_by_day.get(_day) or {}).values())
+            if abs(_paid - _credited) > 1e-6:
+                gaps.append(f"day {_day}: tax paid {_paid:.6f} != "
+                            f"treasury fiscal credit {_credited:.6f}")
+            for _r in _day_rows:
+                if abs(_r.tax_due - (_r.tax_paid + _r.tax_uncollected)) > 1e-6:
+                    gaps.append(f"day {_day}: {_r.operation} tax_due "
+                                f"{_r.tax_due:.6f} != paid {_r.tax_paid:.6f} "
+                                f"+ uncollected {_r.tax_uncollected:.6f}")
+                    break
+            checks.append(f"day {_day}: tax due "
+                          f"{sum(r.tax_due for r in _day_rows):,.2f}, paid "
+                          f"{_paid:,.2f}, uncollected "
+                          f"{sum(r.tax_uncollected for r in _day_rows):,.2f}")
         # Unified backbone validation (permits, grid, graduates, workforce).
         passed, uchecks, ugaps = self.unified.validate()
         checks.extend(uchecks)
