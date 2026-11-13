@@ -9,6 +9,7 @@ firing: the niche scan is asserted exactly as the engine produced it.
 from world_sim.neutral_gen import (
     TOWN_GRAIN,
     TOWN_IRON,
+    TOWN_TIMBER,
 )
 
 import pickle
@@ -107,10 +108,13 @@ def test_transfer_identity(world75):
 
 
 def test_no_tariff_or_sheriff_transfer_kinds(world75):
+    # SPOT-SETTLEMENT RE-BASELINE (2026-11-13, :19942 fix): the
+    # brief prescribes kind "spot_sale" for settled Phase 3 fills
+    # (brief §1 rule 4), so it joins the allow-list.
     kinds = {t["kind"] for t in world75.transfer_log}
     assert kinds <= {"contract_delivery", "distributor_buy",
                      "distributor_sale", "closure_sale", "breach_fee",
-                     "shortfall_fee"}
+                     "shortfall_fee", "spot_sale"}
 
 
 # ---------------------------------------------------------------- quality
@@ -163,16 +167,18 @@ def test_contracts_form_and_hold_identity(world75):
 
 # ---------------------------------------------------------------- niche scan
 def test_distributor_formation_evidence(world75):
-    # SCRUB RE-BASELINE (2026-11-05): two distributors form, not
-    # one. The scrub renamed the towns, md5(name) weather/quality
-    # draws moved, timber scarcity now binds in 75 days, and the
-    # resulting lumber unmet demand forms a second distributor in
-    # the grain town on day 71 (metal in the iron town on day 57).
-    # Both formed scans satisfy every formation condition.
+    # SPOT-SETTLEMENT RE-BASELINE (2026-11-13, :19942 fix): three
+    # distributors form, not two. Settled spot fills drain buyer
+    # cash, so the iron-town metal scan forms a day earlier (day
+    # 56, not 57), and the timber town's lumber unmet demand
+    # (19 days) forms a third distributor on day 72 (lumber in
+    # the grain town on day 67). All formed scans satisfy every
+    # formation condition.
     formed = [s for s in world75.niche_scans if s["formed"]]
-    assert len(formed) == 2
+    assert len(formed) == 3
     assert {(s["town"], s["good"]) for s in formed} == {
-        (TOWN_IRON, "metal"), (TOWN_GRAIN, "lumber")}
+        (TOWN_IRON, "metal"), (TOWN_GRAIN, "lumber"),
+        (TOWN_TIMBER, "lumber")}
     for s in formed:
         assert s["cond1"] and s["cond2"] and s["cond3"] and s["cond4"]
         assert s["clearing_days"] >= 1
@@ -181,7 +187,7 @@ def test_distributor_formation_evidence(world75):
         assert s["spread"] is not None and s["cost"] is not None
         assert s["spread"] >= s["cost"]
     dists = [d for d in world75.distributors.values()]
-    assert len(dists) == 2
+    assert len(dists) == 3
     for d in dists:
         assert any(d.town == s["town"] and d.good == s["good"]
                    for s in formed)
@@ -196,16 +202,28 @@ def test_distributor_formed_and_trades(world75):
     # refreshed chain the formed distributor never trades
     # (bought 0.0, sold 0.0) -- formation stalls upstream, so
     # no trade flow reaches it.
-    # SCRUB RE-BASELINE (2026-11-05): two distributors form. The
-    # iron-town metal distributor (day 57) bought 5.3012 and sold
-    # 5.3012, so the hard gate executes on it. The grain-town
-    # lumber distributor formed day 71 and has not traded yet
-    # (bought 0.0, sold 0.0) -- four days is not a trade verdict.
+    # SPOT-SETTLEMENT RE-BASELINE (2026-11-13, :19942 fix): three
+    # distributors form. The iron-town metal distributor (day 56)
+    # bought 123.9797602458464 and sold the same, so the hard gate
+    # executes on it. CAUSAL MECHANISM for the 23.4x jump over the
+    # pre-fix 5.30115918979871 (verified by a base-vs-fix daily
+    # probe, fix report §3): settled spot fills drain the three
+    # Fenley housing-material buyers' cash from ~+15 to ~-465 by
+    # day 57, each goes bankrupt after 10 days cash-negative
+    # (DISTRESS_GRACE_DAYS, companies.py) -- company_0061 day 57,
+    # company_0062/_0063 day 58 -- and their operations close, so
+    # Fenley metal demand falls ~8.1/day then ~24.3/day while
+    # supply holds ~58-62/day. The surplus (~15-30/day, days
+    # 57-62) is what the distributor buys in Phase 2 and resells
+    # the same day into the backlog in Phase 4. The grain-town
+    # lumber distributor formed day 67 and has not traded yet
+    # (bought 0.0, sold 0.0); the timber-town lumber distributor
+    # formed day 72 and bought 1.55 / sold 1.55.
     dists = [d for d in world75.distributors.values()]
-    assert len(dists) == 2
+    assert len(dists) == 3
     iron = next(d for d in dists if d.town == TOWN_IRON)
-    assert abs(iron.bought_total - 5.30115918979871) < 1e-9, "iron distributor never bought"
-    assert abs(iron.sold_total - 5.30115918979871) < 1e-9, "iron distributor never sold"
+    assert abs(iron.bought_total - 123.9797602458464) < 1e-9, "iron distributor never bought"
+    assert abs(iron.sold_total - 123.9797602458464) < 1e-9, "iron distributor never sold"
     # Bought stock is resold into unfilled demand (backlog first in
     # Phase 4), so sold stock to backlog is recorded, not assumed.
     for d in dists:
@@ -245,7 +263,8 @@ def test_bargained_tax_moves_market_tax_rate(world75):
     # 0.01 -> 0.005. the iron town transfers from day 40 on must
     # therefore be taxed at 0.03 + 0.03 + 0.02 + 0.005 = 0.085
     # (transfer-log amounts are rounded to 4dp, so allow 1e-3).
-    post = [(t["amount"], t["tax"]) for t in world75.transfer_log
+    post = [(t["kind"], t["amount"], t["tax"])
+            for t in world75.transfer_log
             if t["town"] == TOWN_IRON and t["day"] >= 40
             and t["amount"] > 0]
     # POPULATION-REFRESH RE-BASELINE (2026-10-27): on the
@@ -253,12 +272,22 @@ def test_bargained_tax_moves_market_tax_rate(world75):
     # day 40 (formation stall -> no distributor trades -> no
     # transfers), so the 0.085 tax-ratio check cannot execute
     # (it would divide by zero).
-    # SCRUB RE-BASELINE (2026-11-05): transfers now occur (5 in
-    # the run), so the 0.085 tax-ratio check executes: every
+    # SPOT-SETTLEMENT RE-BASELINE (2026-11-13, :19942 fix): the
+    # bare count pin is replaced, not dropped, with a
+    # kind-decomposed pin (SE-panel ruling register 2652-2688
+    # Q1): 500 spot_sale + 13 distributor_buy + 22
+    # distributor_sale = 535 post-package iron-town transfers.
+    # The count pin is the volume guard; dropping it would leave
+    # the ratio check blind to a volume collapse. Every
     # post-package iron-town transfer is taxed at 0.085 within
     # the 1e-3 rounding allowance.
-    assert len(post) == 5, f"expected 5 {TOWN_IRON} transfers after the tax package, got {len(post)}"
-    for amount, tax in post:
+    kinds = {}
+    for kind, _amount, _tax in post:
+        kinds[kind] = kinds.get(kind, 0) + 1
+    assert kinds == {"spot_sale": 500, "distributor_buy": 13,
+                     "distributor_sale": 22}, f"kind counts {kinds}"
+    assert len(post) == 535, f"expected 535 {TOWN_IRON} transfers after the tax package, got {len(post)}"
+    for _kind, amount, tax in post:
         assert abs(tax / amount - 0.085) < 1e-3
 
 

@@ -388,6 +388,13 @@ class MarketDayRecord:
     shadow_expenditure: float = 0.0
     demand_items: float = 0.0  # today's demand carried by buyer items
     demand_unmatched: float = 0.0  # downstream demand with no company
+    # :19942 spot settlement (company buyers only; household flow is
+    # shadow by design and never counted here).
+    spot_settled_qty: float = 0.0
+    spot_settled_cash: float = 0.0  # buyer-paid gross, qty x clearing
+    spot_settled_tax: float = 0.0  # tax withheld on spot settlements
+    spot_seller_received: float = 0.0  # seller cash, gross minus tax
+    spot_unpaid_qty: float = 0.0  # company-buyer flow filled, no payment
     # identity gaps, all must be 0.0 at 1e-6
     gap_flow: float = 0.0
     gap_stock: float = 0.0
@@ -426,6 +433,20 @@ class MarketWorld:
         # :14894: pre-fix control flag; when True the food spot-fill
         # cap is disabled and fills are uncapped (old behaviour).
         self._fill_cap_off = False
+        # :19942 spot settlement record (single-sourced from the
+        # fill loop in _market_day, never recomputed elsewhere).
+        # Per-fill rows: day, town, good, buyer_id, seller_id,
+        # seller_op_id, vintage, qty, clearing_price, amount_paid,
+        # tax, seller_received. Per-(day, op) spot-sold qty for the
+        # margin netting in CompaniesWorld._merge_day (which runs
+        # before the market day: it reads the PREVIOUS day's sales,
+        # published onto the shared cw at the end of _step_market).
+        self.spot_settlements: List[Dict[str, object]] = []
+        self.spot_sold_by_op: Dict[Tuple[int, str], float] = {}
+        # :19942 pre-fix control flag; when True spot fills do NOT
+        # settle (old behaviour: buyer free, seller paid by the
+        # capital pool in full). Diagnostic only, never a default.
+        self._spot_settle_off = False
         self.transfer_log: List[Dict[str, object]] = []
         # R7: transfer-tax shares that could not be paid to any
         # government (town in neither registry nor settlement
@@ -854,6 +875,16 @@ class MarketWorld:
             "package_local_fee": self._latest_package_for("local_fee"),
             "package_road_policy": self._latest_package_for("road_policy"),
         })
+        # 10. :19942: publish today's per-operation spot-sold qty
+        # onto the shared cw for tomorrow's margin netting.
+        # CompaniesWorld._merge_day runs BEFORE the market day
+        # (proved live: merge_day day N precedes step_market day N
+        # on the canonical chain), so a booking nets the sales
+        # visible at booking time: yesterday's. The one-day lag is
+        # the design's timing, not a defect.
+        self.cw.spot_sold_prev_day = {
+            eid: qty for (d, eid), qty in self.spot_sold_by_op.items()
+            if d == day}
 
     # -- quality ---------------------------------------------------------
     def _drift_quality(self, day: int) -> None:
@@ -1062,6 +1093,12 @@ class MarketWorld:
         sold_stock_to_backlog = 0.0
         sold_stock_to_today = 0.0
         shadow = 0.0
+        # :19942 spot settlement accumulators for this day record.
+        spot_settled_qty = 0.0
+        spot_settled_cash = 0.0
+        spot_settled_tax = 0.0
+        spot_seller_received = 0.0
+        spot_unpaid_qty = 0.0
 
         def company_of_op(op_id: str):
             return seller_comp.get(op_id)
@@ -1071,6 +1108,9 @@ class MarketWorld:
             """Fill `qty` of one demand item from flow sellers, in
             ask/quality order. Returns the filled amount."""
             nonlocal flow_to_buyers, flow_cap_remaining
+            nonlocal spot_settled_qty, spot_settled_cash
+            nonlocal spot_settled_tax, spot_seller_received
+            nonlocal spot_unpaid_qty
             filled = 0.0
             for eid in sorted(seller_remaining,
                               key=lambda e: seller_ask[e] / seller_q[e]):
@@ -1093,6 +1133,53 @@ class MarketWorld:
                 if sc is not None:
                     key = (buyer_key, sc.entity_id)
                     pair_fulfilled[key] = pair_fulfilled.get(key, 0.0) + take
+                # :19942: settle a company-buyer spot fill at the
+                # clearing price through _transfer (kind
+                # "spot_sale"). Household fills stay shadow: no
+                # _transfer, no row, never unpaid. The settlement
+                # uses the final capped `take`, so the :14894 food
+                # cap and the settlement compose (the cap limits
+                # the fill; the settlement prices what it allows).
+                if buyer_key != "household":
+                    buyer_comp = (reg.companies.get(buyer_key)
+                                  if reg is not None else None)
+                    if (clearing is not None
+                            and not self._spot_settle_off
+                            and buyer_comp is not None
+                            and sc is not None):
+                        amount = take * clearing
+                        tax = self._transfer(buyer_comp, sc, amount,
+                                             town, "spot_sale")
+                        spot_settled_qty += take
+                        spot_settled_cash += amount
+                        spot_settled_tax += tax
+                        spot_seller_received += amount - tax
+                        self.spot_sold_by_op[(day, eid)] = (
+                            self.spot_sold_by_op.get((day, eid), 0.0)
+                            + take)
+                        self.spot_settlements.append({
+                            "day": day, "town": town, "good": good,
+                            "buyer_id": buyer_key,
+                            "seller_id": sc.entity_id,
+                            "seller_op_id": eid, "vintage": vintage,
+                            "qty": take, "clearing_price": clearing,
+                            "amount_paid": amount, "tax": tax,
+                            "seller_received": amount - tax})
+                    else:
+                        # No settlement possible: pre-fix control,
+                        # a None clearing price, or a missing buyer
+                        # / seller company. Counted unpaid so
+                        # validate() fails loud, never silent.
+                        spot_unpaid_qty += take
+                        self.spot_settlements.append({
+                            "day": day, "town": town, "good": good,
+                            "buyer_id": buyer_key,
+                            "seller_id": (sc.entity_id
+                                         if sc is not None else ""),
+                            "seller_op_id": eid, "vintage": vintage,
+                            "qty": take, "clearing_price": clearing,
+                            "amount_paid": 0.0, "tax": 0.0,
+                            "seller_received": 0.0})
             return filled
 
         # --- Phase 1: contract deliveries. ---
@@ -1513,7 +1600,12 @@ class MarketWorld:
             stock_open=stock_open, stock_close=stock_close,
             spoiled=0.0, shadow_expenditure=shadow,
             demand_items=today_items_demand,
-            demand_unmatched=demand_unmatched)
+            demand_unmatched=demand_unmatched,
+            spot_settled_qty=spot_settled_qty,
+            spot_settled_cash=spot_settled_cash,
+            spot_settled_tax=spot_settled_tax,
+            spot_seller_received=spot_seller_received,
+            spot_unpaid_qty=spot_unpaid_qty)
         # Flow identity: contract flow to a distributor buyer was
         # netted out of flow_to_buyers at fill time, so it appears
         # as its own term here.
@@ -2076,6 +2168,19 @@ class MarketWorld:
         t["market_filled_total"] = float(sum(
             float(r.flow_to_buyers) + float(r.sold_from_stock)
             for r in self.day_records))
+        # :19942: spot-only split of the transfer aggregates,
+        # summed over day records, single-sourced from the §2.1
+        # fields (not a second computation of the aggregates).
+        t["market_spot_settled_qty"] = float(sum(
+            float(r.spot_settled_qty) for r in self.day_records))
+        t["market_spot_settled_cash"] = float(sum(
+            float(r.spot_settled_cash) for r in self.day_records))
+        t["market_spot_settled_tax"] = float(sum(
+            float(r.spot_settled_tax) for r in self.day_records))
+        t["market_spot_seller_received"] = float(sum(
+            float(r.spot_seller_received) for r in self.day_records))
+        t["market_spot_unpaid_qty"] = float(sum(
+            float(r.spot_unpaid_qty) for r in self.day_records))
         return t
 
     def validate(self):
@@ -2184,6 +2289,59 @@ class MarketWorld:
                 f"${self.mkt_paid_total:,.2f} = received "
                 f"${self.mkt_received_net_total:,.2f} + tax "
                 f"${self.mkt_tax_total:,.2f}")
+        # :19942 settlement identity per day record: the buyer-paid
+        # gross equals seller-received plus tax, and no company
+        # fill is left unpaid (household flow is shadow by design
+        # and never counted here).
+        spot_bad = 0
+        worst_spot = 0.0
+        worst_unpaid = 0.0
+        for r in self.day_records:
+            gap = abs(r.spot_settled_cash
+                      - (r.spot_seller_received + r.spot_settled_tax))
+            worst_spot = max(worst_spot, gap)
+            worst_unpaid = max(worst_unpaid, abs(r.spot_unpaid_qty))
+            if gap > TOL or abs(r.spot_unpaid_qty) > TOL:
+                spot_bad += 1
+                gaps.append(
+                    f"day {r.day} {r.town} {r.good}: spot settlement "
+                    f"cash {r.spot_settled_cash:.6f} != received "
+                    f"{r.spot_seller_received:.6f} + tax "
+                    f"{r.spot_settled_tax:.6f}, unpaid "
+                    f"{r.spot_unpaid_qty:.6f}")
+        if spot_bad == 0:
+            checks.append(
+                f"market spot settlement identity holds on "
+                f"{len(self.day_records)} market-days "
+                f"(worst gap {worst_spot:.2e}, unpaid "
+                f"{worst_unpaid:.2e})")
+        # :19942 margin identity per operation-day, read from the
+        # margin record published by CompaniesWorld._merge_day onto
+        # the shared cw: the capital payment equals the margin due
+        # minus the margin on sold units (the unsold-output margin;
+        # the unsold qty is floored at 0 by the min() in
+        # _merge_day, so sold never exceeds the booking basis).
+        margin_rows = getattr(self.cw, "spot_margin_rows", None) or []
+        margin_bad = 0
+        worst_margin = 0.0
+        for row in margin_rows:
+            gap = abs(float(row["margin_paid_from_capital"])
+                      - (float(row["margin_due"])
+                         - float(row["margin_on_sold"])))
+            worst_margin = max(worst_margin, gap)
+            if gap > TOL:
+                margin_bad += 1
+                gaps.append(
+                    f"day {row['day']} {row['operation_id']}: spot "
+                    f"margin paid "
+                    f"{row['margin_paid_from_capital']:.6f} != due "
+                    f"{row['margin_due']:.6f} - sold "
+                    f"{row['margin_on_sold']:.6f}")
+        if margin_bad == 0:
+            checks.append(
+                f"market spot margin identity holds on "
+                f"{len(margin_rows)} operation-days "
+                f"(worst gap {worst_margin:.2e})")
         # Sponsor seed identity.
         if abs(self.mkt_seed_out_total - self.mkt_seed_in_total) > TOL:
             gaps.append("distributor sponsor seed identity broken")

@@ -25,9 +25,9 @@ Run:  PYTHONHASHSEED=0 python runners/run_dist_contracts.py
 Out:  <out>/figures.json, <out>/dist_contracts_daily.json,
       <out>/dist_contracts_report.json
 Days: 360 (default), seed 20261024.
-Baseline: the F3 figures (F6/F4 reproduction 12/12 exact,
-no figure moved; wage leg-1 verifier reproduced 12/12 exact;
-market lane reproduced 12/12 exact).
+Baseline: the FOOD fixed figures at 8aa1bf21 (ops 346, capital
+933046.26, ...; the unmodified runner reproduces them 12/12
+exact, vault SPOT19942_360d_runBASE). The F3 figures are retired.
 
 ONE labelled run-scenario event only: day-22 the iron town coal
 seam thinning 300 -> 100, as in the food-chain baseline and
@@ -59,6 +59,7 @@ from world_sim.neutral_gen import (
 )
 
 import argparse
+import csv
 import json
 import time
 from collections import Counter
@@ -87,18 +88,23 @@ RUN_WORLD = (
 )
 
 BASELINE = {
-    "ops": 347,
-    "capital": 969513.1,
-    "demographics": 26596.797048209828,
-    "produced": 131375.1914591619,
-    "household": 157638.9549002185,
-    "institutional": 3018.811354031585,
-    "dist_buys": 88879.47726585723,
-    "dist_sales": 88879.47726585755,
-    "hungry": 20098.45807969643,
-    "unmet": 805350.7356411042,
-    "closures": 5,
-    "farms": 22,
+    # :19942 dispatch baseline = the FOOD fixed baseline at 8aa1bf21
+    # (verified: the unmodified runner reproduces it 12/12 exact;
+    # run SPOT19942_360d_runBASE, 2026-11-13). The F3 figures it
+    # replaces are retired; the lane's own new baseline is recorded
+    # by the verifier from runs A/B.
+    "ops": 346,
+    "capital": 933046.26,
+    "demographics": 26609.406181132013,
+    "produced": 132092.89762020006,
+    "household": 157682.8651893232,
+    "institutional": 3692.607225965081,
+    "dist_buys": 74966.95850980953,
+    "dist_sales": 74966.95850980986,
+    "hungry": 20224.848312525988,
+    "unmet": 805486.4337841696,
+    "closures": 4.0,
+    "farms": 22.0,
     "validation_passed": True,
 }
 
@@ -140,6 +146,13 @@ def main() -> int:
     ap.add_argument("--days", type=int, default=360)
     ap.add_argument("--label", default="A")
     ap.add_argument("--out", default=None)
+    # :19942 diagnostic flags, never defaults, never shipped
+    # behaviour. --pre-fix-control reproduces the bypass this lane
+    # replaces (fills without settlement, margin booked in full).
+    # --tamper-spot inflates the first settlement amount_paid by
+    # +1.0 so the settlement identity must fail.
+    ap.add_argument("--pre-fix-control", action="store_true")
+    ap.add_argument("--tamper-spot", action="store_true")
     args = ap.parse_args()
     days = args.days
     label = args.label
@@ -155,6 +168,8 @@ def main() -> int:
     leg = spine.base
     market = f5.market
     comp_world = fert._find_obj("CompaniesWorld")
+    if args.pre_fix_control and market is not None:
+        market._spot_settle_off = True
 
     daily = []
     for day in range(1, days + 1):
@@ -171,7 +186,48 @@ def main() -> int:
         step_seconds = time.perf_counter() - t0
         daily.append({"day": day, "step_seconds": step_seconds})
 
+    # :19942 tamper control: inflate the first spot settlement
+    # amount_paid by +1.0, and the same figure on its day record,
+    # so the settlement identity must fail (in the CSVs and in
+    # validate()). Diagnostic only, never a default.
+    tampered = None
+    if args.tamper_spot and market is not None and market.spot_settlements:
+        row = market.spot_settlements[0]
+        row["amount_paid"] = float(row["amount_paid"]) + 1.0
+        for rec in market.day_records:
+            if (rec.day == row["day"] and rec.town == row["town"]
+                    and rec.good == row["good"]):
+                rec.spot_settled_cash = float(rec.spot_settled_cash) + 1.0
+                break
+        tampered = {"day": row["day"], "town": row["town"],
+                    "good": row["good"], "buyer_id": row["buyer_id"],
+                    "seller_id": row["seller_id"], "inflation": 1.0}
+
     passed, _checks, gaps = world.validate()
+    # :19942 fix (SE-panel ruling register 2652-2688 Q3 R4): the
+    # runner reports MarketWorld.validate() directly, mirroring
+    # the FOOD lane's f5_validation_* keys in run_f3.py. The
+    # top-level validation_passed stays the HouseholdCashWorld
+    # verdict (its validate() never delegates, household_cash.py:
+    # 762), so the market verdict rides its own keys and never
+    # silently flips the baseline comparison: CONTROL and TAMPER
+    # report market validation False, clean runs report True.
+    # Why MarketWorld.validate() is False on control/tamper
+    # (established by this lane, fix report §4): on CONTROL the
+    # pre-fix bypass leaves spot fills unsettled, first gap day
+    # 34 Fenley metal with unpaid 10.0; on TAMPER the inflated
+    # amount_paid breaks the settlement identity by exactly 1.0;
+    # on clean runs every identity holds, 0 gaps. The call sits
+    # after the tamper mutation above, so the tamper is visible
+    # to it, exactly as it is to world.validate().
+    if market is not None:
+        try:
+            market_passed, _mkt_checks, market_gaps = market.validate()
+        except Exception as exc:  # noqa: BLE001 - loud, never silent
+            market_passed, market_gaps = False, [
+                f"market.validate() raised: {exc}"]
+    else:
+        market_passed, market_gaps = False, ["no MarketWorld attached"]
     totals = world.totals()
     f5totals = f5.totals()
     mkt = f5.market
@@ -193,6 +249,8 @@ def main() -> int:
         "closures": f5totals.get("fc_closures"),
         "farms": f5totals.get("fc_farms"),
         "validation_passed": passed,
+        "market_validation_passed": market_passed,
+        "market_validation_gaps": market_gaps,
     }
     repro_keys = ["ops", "capital", "demographics", "produced", "household",
                   "institutional", "dist_buys", "dist_sales", "hungry",
@@ -386,6 +444,77 @@ def main() -> int:
             "mod_contract_triggers_total" in totals,
     }
 
+    # -- :19942 spot settlement measurement ---------------------------
+    # Recomputed from the §2.1 record rows alone (the verifier's
+    # channel), independent of the builder's code path.
+    spot_rows = list(market.spot_settlements) if market is not None else []
+    margin_rows = (list(comp_world.spot_margin_rows)
+                   if comp_world is not None else [])
+    spot_groups = {}
+    for r in spot_rows:
+        key = (int(r["day"]), str(r["town"]), str(r["good"]))
+        g = spot_groups.setdefault(key, {"cash": 0.0, "recv": 0.0,
+                                         "tax": 0.0, "qty": 0.0,
+                                         "unpaid": 0.0})
+        g["cash"] += float(r["amount_paid"])
+        g["recv"] += float(r["seller_received"])
+        g["tax"] += float(r["tax"])
+        if float(r["amount_paid"]) > 0:
+            g["qty"] += float(r["qty"])
+        else:
+            g["unpaid"] += float(r["qty"])
+    spot_cash_gap = max(
+        (abs(g["cash"] - (g["recv"] + g["tax"]))
+         for g in spot_groups.values()), default=0.0)
+    spot_csv_unpaid = sum(g["unpaid"] for g in spot_groups.values())
+    spot_margin_gap = max(
+        (abs(float(m["margin_paid_from_capital"])
+             - (float(m["margin_due"]) - float(m["margin_on_sold"])))
+         for m in margin_rows), default=0.0)
+    spot = {
+        "mode": "pre-fix-control" if args.pre_fix_control else "post-fix",
+        "tampered": tampered,
+        "settlement_rows": len(spot_rows),
+        "margin_rows": len(margin_rows),
+        "totals": {
+            "settled_qty": base_totals.get("market_spot_settled_qty"),
+            "settled_cash": base_totals.get("market_spot_settled_cash"),
+            "settled_tax": base_totals.get("market_spot_settled_tax"),
+            "seller_received": base_totals.get(
+                "market_spot_seller_received"),
+            "unpaid_qty": base_totals.get("market_spot_unpaid_qty"),
+        },
+        "csv_settled_qty": sum(g["qty"] for g in spot_groups.values()),
+        "csv_unpaid_qty": spot_csv_unpaid,
+        "csv_settled_cash": sum(g["cash"] for g in spot_groups.values()),
+        "csv_settled_tax": sum(g["tax"] for g in spot_groups.values()),
+        "csv_seller_received": sum(g["recv"] for g in spot_groups.values()),
+        "csv_cash_identity_worst_gap": spot_cash_gap,
+        "csv_margin_identity_worst_gap": spot_margin_gap,
+        "margin_paid_from_capital_total": sum(
+            float(m["margin_paid_from_capital"]) for m in margin_rows),
+        "margin_due_total": sum(float(m["margin_due"])
+                                for m in margin_rows),
+        "margin_on_sold_total": sum(float(m["margin_on_sold"])
+                                    for m in margin_rows),
+        "transfer_tax_total": base_totals.get("market_transfer_tax"),
+        "transfer_paid_total": base_totals.get("market_transfer_paid"),
+        "first_settlement": (dict(spot_rows[0]) if spot_rows else None),
+        # Runner-level proxies; the verifier proves the full
+        # no-double-taxation claim from the CSVs plus treasury
+        # revenue_total movement.
+        "all_company_fills_settle": bool(
+            not args.pre_fix_control and spot_csv_unpaid <= TOL_TRACE
+            and spot_cash_gap <= TOL_TRACE),
+        "no_double_payment": bool(spot_margin_gap <= TOL_TRACE),
+        "no_double_taxation": bool(
+            abs(float(base_totals.get("market_spot_settled_tax") or 0.0)
+                - sum(g["tax"] for g in spot_groups.values()))
+            <= TOL_TRACE
+            and not any("spot settlement" in g or "spot margin" in g
+                        for g in gaps)),
+    }
+
     shapes = [
         _validate_shape("HouseholdCashWorld", world),
         _validate_shape("F5World", f5),
@@ -445,6 +574,7 @@ def main() -> int:
         "coverage": coverage,
         "falsifiers": fals,
         "settling_checks": settling,
+        "spot_settlement": spot,
         "totals_observable": totals_observable,
         "d20": {"early_mean": early_mean, "late_mean": late_mean,
                 "ratio": ratio, "gate": d20_gate,
@@ -452,6 +582,8 @@ def main() -> int:
                         "canonical D20 is run_d20.py"},
         "validate_shapes": shapes,
         "validation_gaps": gaps,
+        "market_validation_passed": market_passed,
+        "market_validation_gaps": market_gaps,
         "integration_present": integration is not None,
         "gaps_closed": [],
     }
@@ -461,6 +593,36 @@ def main() -> int:
         json.dump({"daily": daily}, fh, indent=1, default=str)
     with open(out / "dist_contracts_report.json", "w") as fh:
         json.dump(report, fh, indent=1, default=str)
+    # :19942 CSV vaults (floats written with repr() so the exact
+    # figure survives a read-back).
+    with open(out / "SpotSettlements.csv", "w", newline="") as fh:
+        w = csv.writer(fh)
+        w.writerow(["day", "town", "good", "buyer_id", "seller_id",
+                    "seller_op_id", "vintage", "qty", "clearing_price",
+                    "amount_paid", "tax", "seller_received"])
+        for r in spot_rows:
+            w.writerow([int(r["day"]), str(r["town"]), str(r["good"]),
+                        str(r["buyer_id"]), str(r["seller_id"]),
+                        str(r["seller_op_id"]), str(r["vintage"]),
+                        repr(float(r["qty"])),
+                        (repr(float(r["clearing_price"]))
+                         if r["clearing_price"] is not None else ""),
+                        repr(float(r["amount_paid"])),
+                        repr(float(r["tax"])),
+                        repr(float(r["seller_received"]))])
+    with open(out / "SpotMargin.csv", "w", newline="") as fh:
+        w = csv.writer(fh)
+        w.writerow(["day", "operation_id", "town", "output_basis",
+                    "margin_rate", "margin_due", "sold_qty",
+                    "margin_on_sold", "margin_paid_from_capital"])
+        for m in margin_rows:
+            w.writerow([int(m["day"]), str(m["operation_id"]),
+                        str(m["town"]), str(m["output_basis"]),
+                        repr(float(m["margin_rate"])),
+                        repr(float(m["margin_due"])),
+                        repr(float(m["sold_qty"])),
+                        repr(float(m["margin_on_sold"])),
+                        repr(float(m["margin_paid_from_capital"]))])
     print(
         f"label={label} days={days} repro={repro_exact}/12 "
         f"contract_triggers={len(ctriggers)} "
@@ -469,7 +631,12 @@ def main() -> int:
         f"holder_trigger={holder_sum_trigger:.3e} "
         f"falsifiers_fired={[k for k, v in fals.items() if v.get('fired')]} "
         f"d20_ratio={ratio} d20_gate={d20_gate} "
-        f"validation={passed} gaps={len(gaps)}")
+        f"validation={passed} gaps={len(gaps)} "
+        f"market_validation={market_passed} "
+        f"mkt_gaps={len(market_gaps)} "
+        f"spot_rows={len(spot_rows)} spot_unpaid={spot_csv_unpaid:.6f} "
+        f"spot_cash_gap={spot_cash_gap:.3e} "
+        f"spot_margin_gap={spot_margin_gap:.3e}")
     return 0
 
 
