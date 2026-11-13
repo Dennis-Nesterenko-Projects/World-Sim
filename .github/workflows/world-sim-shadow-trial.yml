@@ -42,6 +42,11 @@ on:
         required: false
         default: "1691"
         type: string
+      files:
+        description: "Space-separated pytest paths for this shard (whole test files and/or individual node IDs); empty means the whole suite"
+        required: false
+        default: ""
+        type: string
 
 permissions:
   contents: read
@@ -97,7 +102,7 @@ jobs:
       - name: Run suite (local gate form, seed tests deselected)
         run: |
           set +e
-          python -m pytest -q -n 2 --durations=20 \
+          python -m pytest -q -n 2 --durations=20 ${{ inputs.files }} \
             --deselect tests/test_earth_seed.py::test_seed_artifact_provenance_and_derived_complete \
             --deselect tests/test_earth_seed.py::test_leg_a_dynamic_seed_rename_byte_identical \
             --deselect tests/test_earth_seed.py::test_leg_b_no_climate_labels \
@@ -160,7 +165,7 @@ jobs:
           # 2. Collect-only counts without xdist: expected_collected
           # without deselects, expected_selected with the same 29
           # deselect flags (collected - selected = 29).
-          python -m pytest --collect-only -q > collect-all.txt 2>&1
+          python -m pytest --collect-only -q ${{ inputs.files }} > collect-all.txt 2>&1
           tail -1 collect-all.txt
           grep -q "${{ inputs.expected_collected }} tests collected" collect-all.txt || { echo "FAIL: expected ${{ inputs.expected_collected }} tests collected without deselects"; exit 1; }
           awk -v s="$START_PAT" -v e="$END_PAT" -v f="$FLAG_PAT" '
@@ -168,7 +173,7 @@ jobs:
             index($0, e) { on=0; next }
             on && index($0, f) { print $1, $2 }
           ' .github/workflows/world-sim-shadow-trial.yml | tr '\n' ' ' > deselect-args.txt
-          python -m pytest --collect-only -q $(cat deselect-args.txt) > collect-deselected.txt 2>&1
+          python -m pytest --collect-only -q ${{ inputs.files }} $(cat deselect-args.txt) > collect-deselected.txt 2>&1
           tail -1 collect-deselected.txt
           grep -q "${{ inputs.expected_selected }}/${{ inputs.expected_collected }} tests collected" collect-deselected.txt || { echo "FAIL: expected ${{ inputs.expected_selected }} tests collected with 29 deselects"; exit 1; }
           echo "collect-only counts verified: ${{ inputs.expected_collected }} / ${{ inputs.expected_selected }}"
@@ -215,7 +220,7 @@ jobs:
               "sha": os.environ.get("GITHUB_SHA", ""),
               "runner": f"{os.environ.get('RUNNER_OS', '')}/{os.environ.get('RUNNER_NAME', '')}",
               "minutes": round((end - start) / 60.0, 2),
-              "counts": {"passed": expected_selected, "deselected": 29, "failed": 0,
+              "counts": {"passed": expected_selected, "deselected": expected_collected - expected_selected, "failed": 0,
                          "collected": expected_collected},
               "fixture_status": "seed-tests-skipped: 29 (see .github/ci-trial-seed-skip-list.md)",
               "verifier": "unassigned",
