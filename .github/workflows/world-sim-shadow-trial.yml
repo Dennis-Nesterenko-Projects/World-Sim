@@ -5,7 +5,7 @@
 # only: the trial-3 checker demanded the literal text "29 deselected" in
 # the pytest summary line, which pytest-xdist (-n 2) never prints.
 # Trial-4's checker counts --deselect flags in this file (29) and
-# verifies collected counts via --collect-only (inputs expected_collected / expected_selected, defaults 1711/1682) instead.
+# verifies collected counts via --collect-only (inputs expected_collected / expected_selected, defaults 1720/1691) instead.
 # Lock 1 spans local
 # and remote runners as one global lock: the main agent triggers a run
 # only when the local suite lock is free, and no second GATE CYCLE is
@@ -33,14 +33,14 @@ on:
         default: "trial-1"
         type: string
       expected_collected:
-        description: "Expected tests collected without deselects (default 1711 = master HEAD; a lane passes base + its added tests)"
+        description: "Expected tests collected without deselects (default 1720 = master HEAD; a lane passes base + its added tests)"
         required: false
-        default: "1711"
+        default: "1720"
         type: string
       expected_selected:
-        description: "Expected tests collected with the 29 deselect flags (default 1682 = master HEAD; a lane passes base + its added tests)"
+        description: "Expected tests collected with the 29 deselect flags (default 1691 = master HEAD; a lane passes base + its added tests)"
         required: false
-        default: "1682"
+        default: "1691"
         type: string
 
 permissions:
@@ -174,8 +174,8 @@ jobs:
           echo "collect-only counts verified: ${{ inputs.expected_collected }} / ${{ inputs.expected_selected }}"
           python3 - <<'PYEOF'
           import json, os, re, sys
-          expected_collected = int(os.environ.get("EXPECTED_COLLECTED", "1711"))
-          expected_selected = int(os.environ.get("EXPECTED_SELECTED", "1682"))
+          expected_collected = int(os.environ.get("EXPECTED_COLLECTED", "1720"))
+          expected_selected = int(os.environ.get("EXPECTED_SELECTED", "1691"))
           log_path = "suite.log"
           try:
               log = open(log_path, encoding="utf-8", errors="replace").read()
