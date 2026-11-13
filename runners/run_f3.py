@@ -364,6 +364,9 @@ def main() -> int:
     ap = argparse.ArgumentParser()
     ap.add_argument("--days", type=int, default=360)
     ap.add_argument("--vault", default=None)
+    ap.add_argument("--pre-fix-control", action="store_true",
+                    help="pre-fix control: no fill debit, uncapped "
+                         "market fills (record + alarm still run)")
     args = ap.parse_args()
     days = args.days
     vault = Path(args.vault) if args.vault else VAULTS_ROOT / "F3_360d_runA"
@@ -373,6 +376,18 @@ def main() -> int:
 
     f5 = F5World(seed=SEED)
     world = HouseholdCashWorld(base=f5)
+
+    # :14894: pre-fix control (--pre-fix-control): no fill debit in
+    # the food layer, uncapped market fills.  The record method and
+    # the validate alarm still run, so the control shows a NONZERO
+    # filled-minus-physical figure on the named grain-short days.
+    if args.pre_fix_control:
+        f5.food._fill_debit_off = True
+        f5.market._fill_cap_off = True
+    # :14894: daily filled-minus-physical vault rows (full precision).
+    with open(vault / "FoodDoubleCount.csv", "w") as fh:
+        fh.write("day,town,market_filled,physical_drawn,"
+                 "filled_minus_physical\n")
     fert = f5.fertility
     probe = F3Probe(world)
 
@@ -392,6 +407,11 @@ def main() -> int:
         t0 = time.perf_counter()
         world.step()
         step_seconds = time.perf_counter() - t0
+        # :14894: daily filled-minus-physical vault rows.
+        with open(vault / "FoodDoubleCount.csv", "a") as fh:
+            for town, filled, physical, figure in f5.food.market_fill_rows():
+                fh.write(f"{day},{town},{filled!r},{physical!r},"
+                         f"{figure!r}\n")
         daily.append({"day": day, "step_seconds": step_seconds})
         probe.step(day)
         if day == 30:
@@ -405,6 +425,13 @@ def main() -> int:
                 f5.events.append(ckpt_note)
 
     passed, checks, gaps = world.validate()
+    # :14894: the F5/food validation, reported alongside the
+    # HouseholdCashWorld verdict (which does not delegate to the
+    # base chain).  The food alarm lives here: spine validate()
+    # calls FoodChainWorld.validate(), so a pre-fix control shows
+    # the "food market fill exceeds physical" gap and a fixed run
+    # shows none.
+    f5_passed, f5_checks, f5_gaps = f5.validate()
     totals = world.totals() if hasattr(world, "totals") else {}
     f5totals = f5.totals()
     mkt = f5.market
@@ -445,6 +472,8 @@ def main() -> int:
         "food": {k: v for k, v in f5totals.items() if k.startswith("fc_")},
         "validation_passed": passed,
         "validation_gaps": gaps,
+        "f5_validation_passed": f5_passed,
+        "f5_validation_gaps": f5_gaps,
         "checkpoint_day30": ckpt_info,
         "checkpoint_note": ckpt_note,
         "resumed_from_day": None,

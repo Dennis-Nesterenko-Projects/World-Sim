@@ -423,6 +423,9 @@ class MarketWorld:
         self.contracts: Dict[str, Contract] = {}
         self.distributors: Dict[str, Distributor] = {}
         self.day_records: List[MarketDayRecord] = []
+        # :14894: pre-fix control flag; when True the food spot-fill
+        # cap is disabled and fills are uncapped (old behaviour).
+        self._fill_cap_off = False
         self.transfer_log: List[Dict[str, object]] = []
         # R7: transfer-tax shares that could not be paid to any
         # government (town in neither registry nor settlement
@@ -1052,6 +1055,7 @@ class MarketWorld:
         pair_fulfilled: Dict[Tuple[str, str], float] = {}
         pair_ordered: Dict[Tuple[str, str], float] = {}
         flow_to_buyers = 0.0
+        flow_cap_remaining: Optional[float] = None
         flow_to_distributor = 0.0
         flow_to_distributor_contract = 0.0
         sold_from_stock = 0.0
@@ -1066,7 +1070,7 @@ class MarketWorld:
                               vintage: str) -> float:
             """Fill `qty` of one demand item from flow sellers, in
             ask/quality order. Returns the filled amount."""
-            nonlocal flow_to_buyers
+            nonlocal flow_to_buyers, flow_cap_remaining
             filled = 0.0
             for eid in sorted(seller_remaining,
                               key=lambda e: seller_ask[e] / seller_q[e]):
@@ -1076,6 +1080,11 @@ class MarketWorld:
                 if avail <= 0:
                     continue
                 take = min(avail, qty)
+                if flow_cap_remaining is not None:
+                    take = min(take, flow_cap_remaining)
+                    flow_cap_remaining -= take
+                    if take <= 0:
+                        break
                 seller_remaining[eid] = avail - take
                 flow_to_buyers += take
                 filled += take
@@ -1343,6 +1352,18 @@ class MarketWorld:
 
         # --- Phase 3: spot allocation. Backlog items first (in
         # order), then today's items pro-rata. ---
+        # :14894: food spot fills draw from physical stock, so the
+        # day's flow to buyers cannot exceed the realizable physical
+        # food (leftover stock + today's realizable production, less
+        # what the distributor already claimed).  No cap when the
+        # food layer publishes nothing for this town (a standalone
+        # market knows no physical stock) or under pre-fix control.
+        if good == "food" and not getattr(self, "_fill_cap_off", False):
+            derived = getattr(getattr(self, "cw", None), "food_derived", None) or {}
+            if town in derived:
+                flow_cap_remaining = max(
+                    0.0, self._food_stock_cap(town) - flow_to_distributor
+                    - flow_to_distributor_contract)
         backlog_items = [it for it in items if it[2] == "backlog"]
         today_items = [it for it in items if it[2] == "today"]
         for it in backlog_items:

@@ -359,7 +359,8 @@ def _fertility_lines(world):
     return lines
 
 
-def run(days: int, vault: Path, resume_from=None) -> None:
+def run(days: int, vault: Path, resume_from=None,
+        pre_fix_control=False) -> None:
     vault.mkdir(exist_ok=True)
     (vault / "Entities").mkdir(exist_ok=True)
     (vault / "Reports").mkdir(exist_ok=True)
@@ -386,6 +387,22 @@ def run(days: int, vault: Path, resume_from=None) -> None:
     # the food-chain helpers unwrap through world.base (panel G3).
     chain = getattr(world, "base", world)
 
+    # :14894: pre-fix control (--pre-fix-control): no fill debit in
+    # the food layer, uncapped market fills.  The record method and
+    # the validate alarm still run, so the control shows a NONZERO
+    # filled-minus-physical figure on the named grain-short days.
+    if pre_fix_control:
+        chain._fill_debit_off = True
+        mkt = chain._market()
+        if mkt is not None:
+            mkt._fill_cap_off = True
+    # :14894: daily filled-minus-physical vault rows (full precision).
+    _csv_path = vault / "FoodDoubleCount.csv"
+    if resume_from is None or not _csv_path.exists():
+        with open(_csv_path, "w") as fh:
+            fh.write("day,town,market_filled,physical_drawn,"
+                     "filled_minus_physical\n")
+
     # Per-town grain potentials (printed, not assumed).
     con0 = chain._construction()
     potentials = {}
@@ -406,6 +423,11 @@ def run(days: int, vault: Path, resume_from=None) -> None:
                 "Day 22: SCRIPTED RUN SCENARIO (labelled, not an LLM "
                 "decision): the iron town coal potential 300 -> 100/day.")
         world.step()
+        # :14894: daily filled-minus-physical vault rows.
+        with open(vault / "FoodDoubleCount.csv", "a") as fh:
+            for town, filled, physical, figure in chain.market_fill_rows():
+                fh.write(f"{day},{town},{filled!r},{physical!r},"
+                         f"{figure!r}\n")
         if day == 30 and resume_from is None:
             from world_sim.checkpoint import save_checkpoint
             ckpt_info = save_checkpoint(
@@ -638,6 +660,9 @@ def main():
     ap.add_argument("--vault", type=Path, default=VAULTS_ROOT / "FoodChain_Vault")
     ap.add_argument("--resume-from", type=Path, default=None)
     ap.add_argument("--skip-control", action="store_true")
+    ap.add_argument("--pre-fix-control", action="store_true",
+                    help="pre-fix control: no fill debit, uncapped "
+                         "market fills (record + alarm still run)")
     ap.add_argument("--skip-fertility", action="store_true")
     ap.add_argument("--snap-days", type=str, default=None,
                     help="comma-separated snapshot days (default: 15,30,45,60,75)")
@@ -647,7 +672,8 @@ def main():
         global SNAP_DAYS
         SNAP_DAYS = tuple(int(x) for x in args.snap_days.split(",") if x.strip())
 
-    world, figures = run(args.days, args.vault, args.resume_from)
+    world, figures = run(args.days, args.vault, args.resume_from,
+                           args.pre_fix_control)
     extra = {}
     if not args.skip_control and args.resume_from is None:
         print("running transport-leg control ...")
