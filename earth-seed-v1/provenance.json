@@ -1,0 +1,60 @@
+{
+  "seed_version": "earth-seed-v1",
+  "components": {
+    "etopo_2022_bedrock": {
+      "source": "NOAA NCEI ETOPO 2022 (15 arc-second global relief)",
+      "url": "https://www.ngdc.noaa.gov/mgg/global/relief/ETOPO2022/",
+      "version": "ETOPO 2022",
+      "doi": "10.25921/fd45-gt74",
+      "retrieval_date": "2026-10-27",
+      "licence": "public domain (NOAA)",
+      "native_resolution": "15 arc-seconds",
+      "ingestion": {
+        "variant": "bedrock (surface tiles, bed tile overrides whole 1-deg cells it fully covers)",
+        "surface_tiles": 288,
+        "bed_tiles": 62,
+        "bed_overridden_cells": 13950,
+        "elevation": "mean over land-classified ETOPO subcells (classification by containing 0.25-deg NE subcell)",
+        "bathymetry": "minimum over ocean-classified ETOPO subcells",
+        "rounding": "3 decimals"
+      }
+    },
+    "natural_earth_10m": {
+      "source": "Natural Earth 10m physical vectors (land + coastline)",
+      "url": "https://www.naturalearthdata.com/",
+      "version": "land 5.1.1, coastline 5.0.0-pre9 (from VERSION.txt at download)",
+      "retrieval_date": "2026-10-27",
+      "licence": "public domain",
+      "native_resolution": "10m (vector)",
+      "ingestion": {
+        "mask_raster_resolution": "0.25 degrees",
+        "mask_rule": "land iff >= 8 of 16 subcells land (fraction >= 0.5)",
+        "coastline_rule": "0 < land fraction < 1 (mixed cell)",
+        "rasterize_rule": "rasterio default centre rule"
+      }
+    },
+    "nasa_power_climatology": {
+      "source": "NASA POWER climatology, regional API",
+      "url": "https://power.larc.nasa.gov/api/temporal/climatology/regional",
+      "version": "NASA/POWER Source Native Resolution Climatology in LST / 25-year Meteorological and Solar Monthly & Annual Climatologies (January 2001 - December 2025) / MERRA-2 0.5 x 0.625 degree lat/lon region",
+      "retrieval_date": "2026-10-27",
+      "licence": "free access (NASA POWER)",
+      "native_resolution": "0.5 degrees latitude x 0.625 degrees longitude (MERRA-2)",
+      "role": "VALIDATION ONLY \u2014 never initialisation input (Q-B-4 exception not invoked)",
+      "ingestion": {
+        "parameters": [
+          "T2M",
+          "T2M_MAX",
+          "T2M_MIN",
+          "PRECTOTCORR"
+        ],
+        "aggregation": "mean over POWER cell centres falling in the 1-deg cell",
+        "missing_value": "-999 excluded; null if all missing",
+        "dedup": "by (parameter, LAT, LON), first wins across band-edge boxes",
+        "note": "POWER emits an equator grid point as LAT=-1.79e-13 (floating-point artifact for 0.0); treated as a distinct centre, so equator 1-deg cells hold up to 6 centres"
+      }
+    }
+  },
+  "fallback_recorded": "GEBCO 2024 (public domain, attribution required) \u2014 recorded fallback, not used",
+  "rejected": "WorldClim (non-commercial/no-redistribution terms); GSHHG (LGPL data terms)"
+}
