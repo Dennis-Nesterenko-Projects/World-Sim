@@ -8,9 +8,12 @@
 # verifies collected counts via --collect-only (1696/1667) instead.
 # Lock 1 spans local
 # and remote runners as one global lock: the main agent triggers a run
-# only when the local suite lock is free, and no second remote run is
-# triggered while one is in flight (concurrency group below serialises
-# remote runs against each other; the local side stays procedural).
+# only when the local suite lock is free, and no second GATE CYCLE is
+# triggered while one is in flight (the local side stays procedural;
+# cross-lane gates stay serial per panel ruling). Remote runs no longer
+# serialise against each other: the concurrency group below is per-run-id
+# (SE-panel ruling 2026-11-12, register 2386-2455 Q5, 5-0), so parallel
+# gate LEGS of one cycle run concurrently on separate runners.
 # workflow_dispatch ONLY: pushing this file starts nothing.
 # No push, deploy, or write-back step exists in this file.
 # A missing summary line means FAIL, never PASS, regardless of badge.
@@ -34,7 +37,7 @@ permissions:
   contents: read
 
 concurrency:
-  group: world-sim-suite-lock
+  group: world-sim-suite-lock-${{ github.run_id }}
   cancel-in-progress: false
 
 jobs:
