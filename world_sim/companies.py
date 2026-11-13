@@ -651,6 +651,14 @@ class CompaniesWorld:
         self.capital_court_payments_total: float = 0.0  # always 0 with registry
         self.investment_transfers_total: float = 0.0
         self.mine_subsidies_total: float = 0.0
+        # :19942 spot margin record: one row per margin-booked
+        # operation per day, appended in _merge_day (single source;
+        # the runner vaults and MarketWorld.validate() read it from
+        # here and from the shared cw, where it is published each
+        # day). Row keys: day, operation_id, town, output_basis
+        # ("actual" | "capacity"), margin_rate, margin_due,
+        # sold_qty, margin_on_sold, margin_paid_from_capital.
+        self.spot_margin_rows: List[Dict[str, object]] = []
         # Household-cash wage trace (SETT item 13): today + cumulative,
         # keyed kind -> town -> {gross, withholding, net_credited,
         # proved, reason}. Record only; the ledger credits pools.
@@ -1251,9 +1259,36 @@ class CompaniesWorld:
                 # exactly the old capacity x margin.
                 _actual_prev = getattr(cw, "food_actual_prev", None) or {}
                 if op.output in ("grain", "food") and op.entity_id in _actual_prev:
-                    margin = float(_actual_prev[op.entity_id]) * op.margin
+                    output_basis = float(_actual_prev[op.entity_id])
+                    basis_kind = "actual"
                 else:
-                    margin = op.capacity * op.margin
+                    output_basis = op.capacity
+                    basis_kind = "capacity"
+                margin_due = output_basis * op.margin
+                # :19942: net the margin on units already sold on
+                # the spot market, so a sold unit is paid once, by
+                # its buyer. _merge_day runs BEFORE the market day
+                # (step-order finding, build report), so the sales
+                # visible at booking time are yesterday's, published
+                # by MarketWorld onto the shared cw. Sold qty is
+                # capped at the booking basis: the unsold qty is
+                # floored at 0, never negative. The netted margin
+                # is the _levy_taxes profit input below, same call
+                # shape. In pre-fix control the market records no
+                # sales, so sold is 0 and the margin books in full
+                # (old behaviour).
+                _sold_prev = getattr(cw, "spot_sold_prev_day", None) or {}
+                sold_qty = min(float(_sold_prev.get(op.entity_id, 0.0)),
+                               output_basis)
+                margin_on_sold = sold_qty * op.margin
+                margin = margin_due - margin_on_sold
+                self.spot_margin_rows.append({
+                    "day": int(self.day), "operation_id": op.entity_id,
+                    "town": op.town, "output_basis": basis_kind,
+                    "margin_rate": op.margin, "margin_due": margin_due,
+                    "sold_qty": sold_qty, "margin_on_sold": margin_on_sold,
+                    "margin_paid_from_capital": margin})
+                self.cw.spot_margin_rows = self.spot_margin_rows
                 # Wage backbone: operation wage bill at the town's
                 # operative blended wage (yesterday's published
                 # wage), not the flat $2.00 constant.
