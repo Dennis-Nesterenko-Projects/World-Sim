@@ -475,6 +475,22 @@ class HolderBook:
                 buyer=self._name("household_pantry", town),
                 good="food", amount=float(amount)))
 
+    def market_fill(self, day, town, amount):
+        """Market spot fill: shelf -> pantry, then pantry -> consumed.
+
+        :14894: the physically delivered market fill credits the
+        household pantry exactly like household_draw; the caller
+        (FoodChainWorld section 4) debits the town stock once via
+        shelf_debit, so one unit has one consumer."""
+        pantry = self.record(town, "household_pantry", "food")
+        pantry.balance += float(amount)
+        if amount:
+            self.moves.append(HolderMove(
+                day=day, kind="transfer",
+                seller=self._name("shop_shelf", town),
+                buyer=self._name("household_pantry", town),
+                good="food", amount=float(amount)))
+
     def household_consume(self, day, town, amount):
         """Household consumption from the pantry."""
         pantry = self.record(town, "household_pantry", "food")

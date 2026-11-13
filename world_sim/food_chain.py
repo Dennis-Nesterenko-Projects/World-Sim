@@ -138,6 +138,7 @@ class TownFood:
     food_dist_buys_cum: float = 0.0  # physical draws backing distributor buys
     food_dist_buys_unbacked_cum: float = 0.0
     food_dist_sales_cum: float = 0.0
+    food_market_fill_debit_cum: float = 0.0  # :14894 spot-flow stock debits
     food_dist_spoiled_cum: float = 0.0
     food_spoiled_cum: float = 0.0
     food_overflow_cum: float = 0.0  # potential output throttled by storage
@@ -225,6 +226,15 @@ class FoodChainWorld:
             towns=list(self.town_state.keys()),
             seed_food={t: s.seed_food for t, s in self.town_state.items()})
         self._dist_deltas: Dict[str, Dict[str, float]] = {}
+        # :14894: per-day market-fill record (sections 1/4) and the
+        # worst filled-minus-physical figure per town (validate
+        # alarm).  Pre-fix control flag: no fill debit, old netting.
+        self._market_filled_today: Dict[str, float] = {}
+        self._market_flow_today: Dict[str, float] = {}
+        self._dist_sales_today: Dict[str, float] = {}
+        self._market_fill_debit_today: Dict[str, float] = {}
+        self._filled_minus_physical_worst: Dict[str, List[float]] = {}
+        self._fill_debit_off = False
         self._publish_derived()
 
     def _ensure_holders(self):
@@ -496,8 +506,10 @@ class FoodChainWorld:
         dist_sales: Dict[str, float] = {}
         dist_spoiled: Dict[str, float] = {}
         market_filled: Dict[str, float] = {}
+        market_flow: Dict[str, float] = {}
         market_clearing: Dict[str, float] = {}
         self._dist_deltas = {}
+        self._market_fill_debit_today = {}
         if mkt is not None:
             for d in list(mkt.distributors.values()):
                 if d.good != "food":
@@ -523,8 +535,14 @@ class FoodChainWorld:
             for r in mkt.day_records:
                 if r.day == day and r.good == "food":
                     market_filled[r.town] = float(r.flow_to_buyers) + float(r.sold_from_stock)
+                    market_flow[r.town] = float(r.flow_to_buyers)
                     if r.clearing_price is not None:
                         market_clearing[r.town] = float(r.clearing_price)
+        # :14894: today's market-fill record, for the record method
+        # and the daily CSV vault (read-only after this point).
+        self._market_filled_today = dict(market_filled)
+        self._market_flow_today = dict(market_flow)
+        self._dist_sales_today = dict(dist_sales)
         # Holder lane: today's institution food consumption, from
         # the hospitals' and stations' consumed counters (the base
         # step already ran today).
@@ -723,6 +741,26 @@ class FoodChainWorld:
                 if float(delta["sales"]) > 0:
                     holders.distributor_sale(
                         day, town, dist_id, float(delta["sales"]))
+            # :14894: household market fills draw from the town food
+            # stock, so one unit has one consumer.  The spot flow
+            # (flow_to_buyers) is debited here, capped at the stock
+            # on hand after the distributor-buy debit; distributor
+            # sales were already debited at buy time, so they are
+            # not debited again.  The capped quantity is what counts
+            # as filled.  Pre-fix control (--pre-fix-control) skips
+            # the debit and keeps the old sales-only netting.
+            flow_today = self._market_flow_today.get(town, 0.0)
+            if getattr(self, "_fill_debit_off", False):
+                flow_debit = 0.0
+            else:
+                flow_debit = min(flow_today, max(0.0, st.food_stock))
+            if flow_debit:
+                st.food_stock -= flow_debit
+                st.food_market_fill_debit_cum = getattr(
+                    st, "food_market_fill_debit_cum", 0.0) + flow_debit
+                holders.shelf_debit(town, flow_debit)
+                holders.market_fill(day, town, flow_debit)
+            self._market_fill_debit_today[town] = flow_debit
             # Sale-backing lane, remaining-need allocation: the
             # distributor's sales today go to households first, so
             # only the household need left after those sales, plus
@@ -730,7 +768,14 @@ class FoodChainWorld:
             # stock.  The scale applies to the town stock only, so
             # direct draws can never drive food_stock negative.
             sales_today = dist_sales.get(town, 0.0)
-            hh_remaining = max(0.0, hh_need - sales_today)
+            # The fill counts toward the household need only as far
+            # as it was physically delivered (the capped quantity).
+            if getattr(self, "_fill_debit_off", False):
+                fill_counted = sales_today
+            else:
+                fill_counted = (self._market_fill_debit_today.get(town, 0.0)
+                              + sales_today)
+            hh_remaining = max(0.0, hh_need - fill_counted)
             remaining_need = hh_remaining + inst_need + sum(stl_needs.values())
             if remaining_need > 0 and st.food_stock > 0:
                 scale_direct = min(1.0, st.food_stock / remaining_need)
@@ -755,9 +800,9 @@ class FoodChainWorld:
             holders.household_draw(day, town, hh_direct)
             # Total household consumption is the distributor sales
             # plus the direct draw; hunger/unmet use this total.
-            hh_draw = sales_today + hh_direct
-            st.food_consumed_hh_cum += hh_direct
-            st.consumption_cum += hh_direct
+            hh_draw = fill_counted + hh_direct
+            st.food_consumed_hh_cum += hh_direct + flow_debit
+            st.consumption_cum += hh_direct + flow_debit
             st.food_consumed_inst_cum += inst_filled
             # Institution settlement: pro-rata by order size.
             if town_orders and inst_need > 0:
@@ -917,6 +962,18 @@ class FoodChainWorld:
         self._labour_lost_prev = {t: s.labour_lost_today
                                   for t, s in self.town_state.items()}
         self._publish_derived()
+        # :14894: retain the worst filled-minus-physical figure per
+        # town seen so far, so validate() alarms on any divergence
+        # in the run, not only on the last day.
+        worst = getattr(self, "_filled_minus_physical_worst", None)
+        if worst is None:
+            worst = self._filled_minus_physical_worst = {}
+        for town, figure in self.filled_minus_physical_by_town().items():
+            prev = worst.get(town)
+            if prev is None or figure > prev[0]:
+                filled = getattr(self, "_market_filled_today", {}).get(town, 0.0)
+                physical = filled - figure
+                worst[town] = [figure, float(filled), float(physical), day]
         # Earnings bookkeeping: day-1 capacity booking + per-day
         # actual-margin for surviving ops (see validate()).
         if day == 1 and self._day1_capacity_booking is None:
@@ -982,6 +1039,10 @@ class FoodChainWorld:
         t["fc_food_overflow"] = float(sum(s.food_overflow_cum for s in backbone))
         t["fc_food_transfer_out"] = float(sum(s.food_transfer_out_cum for s in backbone))
         t["fc_food_transfer_in"] = float(sum(s.food_transfer_in_cum for s in st_all))
+        filled = self.filled_minus_physical_by_town()
+        t["fc_food_filled_minus_physical"] = float(sum(filled.values()))
+        t["fc_food_filled_minus_physical_max"] = float(
+            max(filled.values(), default=0.0))
         t["fc_food_hungry_today"] = float(sum(s.hungry_today for s in st_all))
         t["fc_food_hungry_cum"] = float(sum(s.hungry_cum for s in st_all))
         t["fc_food_unmet"] = float(sum(s.unmet_cum for s in st_all))
@@ -1005,6 +1066,43 @@ class FoodChainWorld:
         if holders is not None:
             t.update(holders.totals())
         return t
+
+    def filled_minus_physical_by_town(self) -> Dict[str, float]:
+        """Per-town market food filled minus physical food drawn.
+
+        Market filled is the day's market record (flow_to_buyers +
+        sold_from_stock, the section-1 pattern).  Physical drawn is
+        the town food stock debited for household market fills that
+        day: the spot-flow debit (section 4) plus distributor sales,
+        whose backing was debited at buy time.  Empty when no market
+        stepped today.  Read-only; the validate alarm reads this
+        same figure, never a second computation.
+        """
+        filled = getattr(self, "_market_filled_today", {}) or {}
+        debit = getattr(self, "_market_fill_debit_today", {}) or {}
+        sales = getattr(self, "_dist_sales_today", {}) or {}
+        out: Dict[str, float] = {}
+        for town, f in filled.items():
+            out[town] = float(f) - (
+                float(debit.get(town, 0.0)) + float(sales.get(town, 0.0)))
+        return out
+
+    def market_fill_rows(self):
+        """Per-town (town, filled, physical, figure) rows for today.
+
+        The daily FoodDoubleCount.csv vault reads these, never a
+        second computation of the figure.
+        """
+        filled = getattr(self, "_market_filled_today", {}) or {}
+        debit = getattr(self, "_market_fill_debit_today", {}) or {}
+        sales = getattr(self, "_dist_sales_today", {}) or {}
+        rows = []
+        for town in sorted(filled):
+            f = float(filled[town])
+            physical = (float(debit.get(town, 0.0))
+                        + float(sales.get(town, 0.0)))
+            rows.append((town, f, physical, f - physical))
+        return rows
 
     def validate(self):
         passed, checks, gaps = self.base.validate()
@@ -1040,6 +1138,14 @@ class FoodChainWorld:
                 if abs(lhs_f - rhs_f) > 0.01:
                     gaps.append(f"food identity failed in {town}: "
                                 f"produced+seed {lhs_f:.2f} vs {rhs_f:.2f}")
+                # :14894: alarm when the worst market fill for this
+                # town exceeded the physical food drawn for it.
+                worst = (getattr(
+                    self, "_filled_minus_physical_worst", {}) or {}).get(town)
+                if worst is not None and worst[0] > 0.01:
+                    gaps.append(
+                        f"food market fill exceeds physical in {town}: "
+                        f"filled {worst[1]:.2f} vs physical {worst[2]:.2f}")
             else:
                 lhs_f = st.food_transfer_in_cum
                 rhs_f = (st.food_consumed_hh_cum + st.food_spoiled_cum
