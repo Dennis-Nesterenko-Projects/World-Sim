@@ -107,7 +107,10 @@ def f5_90_terminal():
     for _ in range(FIXTURE_DAYS):
         world.step()
     comp = world.fertility._find_obj("CompaniesWorld")
-    comp.true_up_terminal(world.market.spot_sold_by_op, FIXTURE_DAYS)
+    comp.true_up_terminal(
+        world.market.spot_sold_by_op, FIXTURE_DAYS,
+        contract_by_op=world.market.contract_sold_by_op,
+        distributor_by_op=world.market.distributor_bought_by_op)
     return world
 
 
@@ -134,7 +137,13 @@ def test_closure_true_up_books_unnetted_sales(f5_90):
             key = (int(r["day"]) - 1, str(r["operation_id"]))
             ordinary[key] = ordinary.get(key, 0.0) + float(r["sold_qty"])
     covered_only_by_trueup = 0
-    for (day, op_id), qty in sorted(mkt.spot_sold_by_op.items()):
+    # :23625: coverage is over the union of the three netted legs.
+    sold_u = {}
+    for _src in (mkt.spot_sold_by_op, mkt.contract_sold_by_op,
+                 mkt.distributor_bought_by_op):
+        for _k, _v in _src.items():
+            sold_u[_k] = sold_u.get(_k, 0.0) + float(_v)
+    for (day, op_id), qty in sorted(sold_u.items()):
         if day >= FIXTURE_DAYS:
             continue
         qty = float(qty)
@@ -157,7 +166,13 @@ def test_terminal_true_up_nets_final_day_sales(f5_90_terminal):
     terminal = [r for r in rows if r.get("true_up") == "terminal"]
     assert terminal, "no terminal true-up row booked"
     assert all(int(r["day"]) == FIXTURE_DAYS for r in terminal)
-    final_pairs = {(op, qty) for (day, op), qty in mkt.spot_sold_by_op.items()
+    # :23625: final-day pairs are the union of the three netted legs.
+    _sold_u = {}
+    for _src in (mkt.spot_sold_by_op, mkt.contract_sold_by_op,
+                 mkt.distributor_bought_by_op):
+        for _k, _v in _src.items():
+            _sold_u[_k] = _sold_u.get(_k, 0.0) + float(_v)
+    final_pairs = {(op, qty) for (day, op), qty in _sold_u.items()
                    if day == FIXTURE_DAYS and float(qty) > 0.0}
     assert final_pairs, "no final-day sales recorded in 90 days"
     for op, qty in sorted(final_pairs):
@@ -169,6 +184,19 @@ def test_terminal_true_up_nets_final_day_sales(f5_90_terminal):
             assert float(r["margin_due"]) == pytest.approx(0.0, abs=TOL)
             assert float(r["margin_paid_from_capital"]) == pytest.approx(
                 -float(r["margin_on_sold"]), abs=TOL)
+    # :23625: terminal rows carry the leg split; the contract +
+    # Phase 2 columns sum to the final-day writer totals, and no
+    # terminal row carries 2b (never netted, never clawed back).
+    assert sum(float(r.get("contract_sold_qty", 0.0))
+               for r in terminal) == pytest.approx(
+        sum(float(q) for (d, _o), q in mkt.contract_sold_by_op.items()
+            if d == FIXTURE_DAYS), abs=TOL)
+    assert sum(float(r.get("distributor_sold_qty", 0.0))
+               for r in terminal) == pytest.approx(
+        sum(float(q) for (d, _o), q in mkt.distributor_bought_by_op.items()
+            if d == FIXTURE_DAYS), abs=TOL)
+    assert all(float(r.get("distributor_2b_qty", 0.0)) == pytest.approx(
+        0.0, abs=TOL) for r in terminal)
     _, _, gaps = mkt.validate()
     assert not any("spot margin coverage" in g for g in gaps)
 

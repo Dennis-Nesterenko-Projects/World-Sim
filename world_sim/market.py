@@ -586,10 +586,37 @@ class MarketWorld:
         # published onto the shared cw at the end of _step_market).
         self.spot_settlements: List[Dict[str, object]] = []
         self.spot_sold_by_op: Dict[Tuple[int, str], float] = {}
+        # :23625 margin-netting records (single-sourced from the
+        # phase loops in _market_day, never recomputed elsewhere).
+        # Contract flow deliveries (the producer's sale; stock
+        # deliveries excluded -- the producer was paid at the buy)
+        # and Phase 2 surplus buys (the distributor PAYS the
+        # producer) are recorded per (day, op) for the margin
+        # netting; Phase 2b buys (cash-neutral) are recorded
+        # separately and are NOT netted -- the _merge_day margin is
+        # the producer's only payment for a 2b unit. Per-delivery
+        # rows mirror spot_settlements (the verifier's channel).
+        # distributor_sold_company records Phase 4 stock sales to
+        # company buyers per (day, town, good) for the probe's
+        # held-stock split; household Phase 4 sales stay shadow.
+        self.contract_sold_by_op: Dict[Tuple[int, str], float] = {}
+        self.distributor_bought_by_op: Dict[Tuple[int, str], float] = {}
+        self.distributor_bought_2b_by_op: Dict[Tuple[int, str], float] = {}
+        self.contract_settlements: List[Dict[str, object]] = []
+        self.distributor_settlements: List[Dict[str, object]] = []
+        self.distributor_settlements_2b: List[Dict[str, object]] = []
+        self.distributor_sold_company: Dict[Tuple[int, str, str], float] = {}
         # :19942 pre-fix control flag; when True spot fills do NOT
         # settle (old behaviour: buyer free, seller paid by the
         # capital pool in full). Diagnostic only, never a default.
         self._spot_settle_off = False
+        # :23625 pre-fix control flag; when True contract flow
+        # deliveries and Phase 2 buys are NOT recorded for margin
+        # netting (the _transfer still pays, so the margin books in
+        # full from capital -- the pre-fix double payment). The 2b
+        # record is NOT gated: it is measurement-only, never netted.
+        # Diagnostic only, never a default.
+        self._margin_netting_off = False
         # TC1 tool-chain state (single-sourced from _market_day,
         # never recomputed elsewhere). Per-(day, town) tool record:
         # bought (op fills + pool buys), op_fills, pool_bought,
@@ -1085,6 +1112,18 @@ class MarketWorld:
         # the design's timing, not a defect.
         self.cw.spot_sold_prev_day = {
             eid: qty for (d, eid), qty in self.spot_sold_by_op.items()
+            if d == day}
+        # :23625: publish the per-leg sold maps the same way, for
+        # tomorrow's margin netting. The 2b map is published for
+        # the recomputation's not-netted check, not for netting.
+        self.cw.contract_sold_prev_day = {
+            eid: qty for (d, eid), qty in self.contract_sold_by_op.items()
+            if d == day}
+        self.cw.distributor_bought_prev_day = {
+            eid: qty for (d, eid), qty in self.distributor_bought_by_op.items()
+            if d == day}
+        self.cw.distributor_bought_2b_prev_day = {
+            eid: qty for (d, eid), qty in self.distributor_bought_2b_by_op.items()
             if d == day}
 
     # -- quality ---------------------------------------------------------
@@ -1625,6 +1664,28 @@ class MarketWorld:
                     c.tax_on_deliveries += tax
                     c.delivered += delivered
                     c.outstanding -= delivered
+                    # :23625: flow delivery is the producer's sale
+                    # (paid in full by the buyer through _transfer).
+                    # Record the qty BEFORE the cut loop below
+                    # mutates `delivered`. Stock deliveries (the
+                    # seller_dist branch above) are NOT recorded:
+                    # the _transfer there pays the distributor, and
+                    # the producer's margin was settled at the buy.
+                    # Pre-fix control: no record, so the margin
+                    # books in full from capital (old behaviour).
+                    if not getattr(self, "_margin_netting_off", False):
+                        self.contract_sold_by_op[(day, op_id)] = (
+                            self.contract_sold_by_op.get((day, op_id), 0.0)
+                            + delivered)
+                        self.contract_settlements.append({
+                            "day": day, "town": town, "good": good,
+                            "buyer_id": c.buyer_id,
+                            "seller_id": c.seller_id,
+                            "seller_op_id": op_id, "qty": delivered,
+                            "price": c.price,
+                            "amount_paid": delivered * c.price,
+                            "tax": tax,
+                            "seller_received": delivered * c.price - tax})
                     if good == "tools":
                         # Producer sale: flow delivery from a
                         # producing operation, paid in full (gross
@@ -1732,6 +1793,25 @@ class MarketWorld:
                 sc = company_of_op(eid)
                 _tax = self._transfer(dist_comp, sc, take * clearing,
                                       town, "distributor_buy")
+                # :23625: Phase 2 PAYS the producer (see the stale
+                # premise correction in the brief S2.4) -- record the
+                # buy per producing op for the margin netting.
+                # Pre-fix control: no record, so the margin books
+                # in full from capital (old behaviour).
+                if sc is not None and not getattr(
+                        self, "_margin_netting_off", False):
+                    self.distributor_bought_by_op[(day, eid)] = (
+                        self.distributor_bought_by_op.get((day, eid), 0.0)
+                        + take)
+                    self.distributor_settlements.append({
+                        "day": day, "town": town, "good": good,
+                        "buyer_id": dist.company_id,
+                        "seller_id": sc.entity_id,
+                        "seller_op_id": eid, "qty": take,
+                        "clearing_price": clearing,
+                        "amount_paid": take * clearing,
+                        "tax": _tax,
+                        "seller_received": take * clearing - _tax})
                 if good == "tools" and sc is not None:
                     # Producer sale: the seller is a producing
                     # operation, paid in full (gross minus tax).
@@ -1805,6 +1885,22 @@ class MarketWorld:
                     continue
                 sc = company_of_op(eid)
                 # Cash-neutral: no _transfer, no cash_ledger move.
+                # :23625: cash-neutral 2b buy -- recorded separately
+                # and NOT netted (see E1). The row carries zero
+                # payment: the producer's only payment for this unit
+                # is the _merge_day margin.
+                if sc is not None:
+                    self.distributor_bought_2b_by_op[(day, eid)] = (
+                        self.distributor_bought_2b_by_op.get((day, eid), 0.0)
+                        + take)
+                self.distributor_settlements_2b.append({
+                    "day": day, "town": town, "good": good,
+                    "buyer_id": dist.company_id,
+                    "seller_id": sc.entity_id if sc is not None else "",
+                    "seller_op_id": eid, "qty": take,
+                    "clearing_price": clearing,
+                    "amount_paid": 0.0, "tax": 0.0,
+                    "seller_received": 0.0})
                 dist.stock += take
                 dist.bought_total += take
                 dist.bought_value += take * clearing
@@ -1977,6 +2073,11 @@ class MarketWorld:
                                          "distributor_sale")
                     dist.tax_withheld_on_sales += tax
                     dist.cash_ledger += take * clearing - tax
+                    # :23625 probe: Phase 4 sale to a company buyer
+                    # (household sales are the shadow branch above).
+                    self.distributor_sold_company[(day, town, good)] = (
+                        self.distributor_sold_company.get(
+                            (day, town, good), 0.0) + take)
                     key = (buyer_key, dist.company_id)
                     pair_fulfilled[key] = pair_fulfilled.get(key, 0.0) + take
                 dist.stock -= take
@@ -2927,8 +3028,70 @@ class MarketWorld:
             checks.append(
                 f"spot margin aggregate identity: {len(by_op)} ops, "
                 f"worst gap {agg_worst:.3e}")
+        # :23625: the sold reference for every check below is the
+        # union of the three netted legs (spot + contract flow +
+        # Phase 2 buys). Phase 2b is NOT in the union: recorded,
+        # never netted (panel 3410-3423, B 5-0).
+        _sold_union: Dict[Tuple[int, str], float] = {}
+        for _src in (getattr(self, "spot_sold_by_op", None) or {},
+                     getattr(self, "contract_sold_by_op", None) or {},
+                     getattr(self, "distributor_bought_by_op", None) or {}):
+            for (_d, _o), _q in _src.items():
+                _key = (int(_d), str(_o))
+                _sold_union[_key] = _sold_union.get(_key, 0.0) + float(_q)
+        # :23625 per-leg aggregate: the row columns must sum to the
+        # writer dicts per leg (contract + Phase 2 over ALL rows
+        # incl. true-up clawbacks, which carry their leg split; 2b
+        # over ordinary rows only -- true-ups never carry 2b, it is
+        # never netted). Writer side counts sale days before the
+        # current day, plus final-day pairs that have a terminal row
+        # (the terminal true-up covers them); 2b counts sale days
+        # before the current day only. Same predicate + TOL 1e-6 as
+        # the spot-section recomputation.
+        _term_pairs = {(int(r["day"]), str(r["operation_id"]))
+                       for r in margin_rows
+                       if r.get("true_up") == "terminal"}
+        _cur_day_v = int(getattr(self, "day", 0) or 0)
+        _leg_rows = {"contract": 0.0, "distributor": 0.0,
+                     "distributor_2b": 0.0}
+        for _r in margin_rows:
+            _leg_rows["contract"] += float(_r.get("contract_sold_qty", 0.0))
+            _leg_rows["distributor"] += float(
+                _r.get("distributor_sold_qty", 0.0))
+            if not _r.get("true_up"):
+                _leg_rows["distributor_2b"] += float(
+                    _r.get("distributor_2b_qty", 0.0))
+        for _name, _src, _col, _incl_term in (
+                ("contract",
+                 getattr(self, "contract_sold_by_op", None) or {},
+                 "contract", True),
+                ("distributor",
+                 getattr(self, "distributor_bought_by_op", None) or {},
+                 "distributor", True),
+                ("distributor_2b",
+                 getattr(self, "distributor_bought_2b_by_op", None) or {},
+                 "distributor_2b", False)):
+            _w = 0.0
+            for (_d, _o), _q in _src.items():
+                if int(_d) < _cur_day_v or (
+                        _incl_term
+                        and (int(_d), str(_o)) in _term_pairs):
+                    _w += float(_q)
+            _leg_gap = abs(_leg_rows[_col] - _w)
+            if _leg_gap > TOL:
+                gaps.append(
+                    f"spot margin {_name} leg: rows "
+                    f"{_leg_rows[_col]:.6f} != sold {_w:.6f} "
+                    f"(gap {_leg_gap:.6e})")
+        if not any(g.startswith("spot margin contract leg")
+                   or g.startswith("spot margin distributor leg")
+                   or g.startswith("spot margin distributor_2b leg")
+                   for g in gaps):
+            checks.append(
+                "spot margin per-leg aggregate: row columns sum to "
+                "the writer dicts per leg")
         unnetted: List[Tuple[int, str, float]] = []
-        for (day, oid), qty in sorted(self.spot_sold_by_op.items()):
+        for (day, oid), qty in sorted(_sold_union.items()):
             if float(qty) <= 0.0 or int(day) >= int(self.day):
                 continue
             if netted.get((int(day), str(oid)), 0.0) < float(qty) - TOL:
@@ -2993,7 +3156,7 @@ class MarketWorld:
         # in the aggregate block above) must not exceed the sold qty.
         over_bad = 0
         for (sday, oid), total in sorted(netted.items()):
-            sold_qty = float(self.spot_sold_by_op.get((sday, oid), 0.0))
+            sold_qty = float(_sold_union.get((sday, oid), 0.0))
             if total > sold_qty + TOL:
                 over_bad += 1
                 gaps.append(
@@ -3033,6 +3196,48 @@ class MarketWorld:
         # canonical run: steady buyers repeat the same round qty)
         # and does not ship; the sold_qty + due checks catch F2 on
         # capacity rows.
+        # :23625 fix (register 3424-3438 Q1): per-(day, op, leg)
+        # predicate, same predicate + TOL 1e-6 as the spot-section
+        # recomputation. The aggregate leg check above reads leg
+        # columns only in total, so a +delta/-delta compensating
+        # pair on one leg across two rows cancels and evades (F7a
+        # contract, F7f 2b). Per-row kind rules, against the writer
+        # dicts at the row's sale day (ordinary: day-1; true-up:
+        # day): ordinary -- contract/dist2 <= writer, 2b == writer
+        # exactly, spot residual in [0, spot writer]; terminal --
+        # contract/dist2 == writer exactly, 2b == 0.0, spot residual
+        # == spot writer (full leg qtys, no ordinary row exists for
+        # the final day); closure -- each leg == max(0, writer -
+        # ordinary take), 2b == 0.0, spot residual likewise. The
+        # exact-sum form below (per-(day, op, leg) ordinary +
+        # true-up legs == writer) is the backstop for
+        # conditional-headroom triples. Placement: this loop runs
+        # OUTSIDE the capacity-basis branch -- F7f food rows are
+        # actual-basis and the sold_qty check above is capacity-gated.
+        _leg_cw = getattr(self, "contract_sold_by_op", None) or {}
+        _leg_dw = getattr(self, "distributor_bought_by_op", None) or {}
+        _leg_bw = getattr(self, "distributor_bought_2b_by_op", None) or {}
+        _leg_sw = getattr(self, "spot_sold_by_op", None) or {}
+        _leg_ord_take: Dict[Tuple[int, str], Tuple[float, float, float]] = {}
+        _leg_pair_sum: Dict[Tuple[int, str], Tuple[float, float, float]] = {}
+        _leg_pair_2b_ord: Dict[Tuple[int, str], float] = {}
+        for _lr in margin_rows:
+            _loid = str(_lr["operation_id"])
+            _lsday = (int(_lr["day"]) if _lr.get("true_up")
+                      else int(_lr["day"]) - 1)
+            _lc = float(_lr.get("contract_sold_qty", 0.0))
+            _ld = float(_lr.get("distributor_sold_qty", 0.0))
+            _lb = float(_lr.get("distributor_2b_qty", 0.0))
+            _ls = float(_lr["sold_qty"]) - _lc - _ld
+            _lk = (_lsday, _loid)
+            _a = _leg_pair_sum.get(_lk, (0.0, 0.0, 0.0))
+            _leg_pair_sum[_lk] = (_a[0] + _lc, _a[1] + _ld, _a[2] + _ls)
+            if not _lr.get("true_up"):
+                _o = _leg_ord_take.get(_lk, (0.0, 0.0, 0.0))
+                _leg_ord_take[_lk] = (_o[0] + _lc, _o[1] + _ld, _o[2] + _ls)
+                _leg_pair_2b_ord[_lk] = _leg_pair_2b_ord.get(_lk, 0.0) + _lb
+        leg_row_bad = 0
+        leg_exact_bad = 0
         rate_bad = 0
         field_bad = 0
         sign_bad = 0
@@ -3119,7 +3324,7 @@ class MarketWorld:
                         f"spot margin due mismatch: day {r['day']} "
                         f"op {oid} margin_due {due:.6f} != capacity "
                         f"{_capf:.6f} x authoritative rate {_auth:.6f}")
-                _sold = float(self.spot_sold_by_op.get((sday, oid), 0.0))
+                _sold = float(_sold_union.get((sday, oid), 0.0))
                 if abs(qty - min(_sold, _capf)) > TOL:
                     qty_bad += 1
                     gaps.append(
@@ -3136,6 +3341,100 @@ class MarketWorld:
                 gaps.append(
                     f"spot margin true-up due: day {r['day']} "
                     f"op {oid} margin_due {due:.6f} != 0.0")
+            # :23625 fix: per-row per-leg bounds (precompute above).
+            # Same predicate + TOL as the recomputation. An unknown
+            # true_up kind falls through to the closure rule (the
+            # remainder form) -- no row kind skips the check.
+            _lk = (sday, oid)
+            _lc = float(r.get("contract_sold_qty", 0.0))
+            _ld = float(r.get("distributor_sold_qty", 0.0))
+            _lb = float(r.get("distributor_2b_qty", 0.0))
+            _ls = qty - _lc - _ld
+            _lcw = float(_leg_cw.get(_lk, 0.0))
+            _ldw = float(_leg_dw.get(_lk, 0.0))
+            _lbw = float(_leg_bw.get(_lk, 0.0))
+            _lsw = float(_leg_sw.get(_lk, 0.0))
+            _lkind = str(r.get("true_up") or "ordinary")
+            if _lkind == "ordinary":
+                if _lc > _lcw + TOL:
+                    leg_row_bad += 1
+                    gaps.append(
+                        f"spot margin leg row: day {sday} op {oid} "
+                        f"ordinary contract {_lc:.6f} > writer "
+                        f"{_lcw:.6f} (gap {_lc - _lcw:.6e})")
+                if _ld > _ldw + TOL:
+                    leg_row_bad += 1
+                    gaps.append(
+                        f"spot margin leg row: day {sday} op {oid} "
+                        f"ordinary distributor {_ld:.6f} > writer "
+                        f"{_ldw:.6f} (gap {_ld - _ldw:.6e})")
+                if abs(_lb - _lbw) > TOL:
+                    leg_row_bad += 1
+                    gaps.append(
+                        f"spot margin leg row: day {sday} op {oid} "
+                        f"ordinary distributor_2b {_lb:.6f} != writer "
+                        f"{_lbw:.6f} (gap {_lb - _lbw:.6e})")
+                if _ls < -TOL or _ls > _lsw + TOL:
+                    leg_row_bad += 1
+                    gaps.append(
+                        f"spot margin leg row: day {sday} op {oid} "
+                        f"ordinary spot residual {_ls:.6f} outside "
+                        f"[0, {_lsw:.6f}]")
+            elif _lkind == "terminal":
+                if abs(_lc - _lcw) > TOL:
+                    leg_row_bad += 1
+                    gaps.append(
+                        f"spot margin leg row: day {sday} op {oid} "
+                        f"terminal contract {_lc:.6f} != writer "
+                        f"{_lcw:.6f} (gap {_lc - _lcw:.6e})")
+                if abs(_ld - _ldw) > TOL:
+                    leg_row_bad += 1
+                    gaps.append(
+                        f"spot margin leg row: day {sday} op {oid} "
+                        f"terminal distributor {_ld:.6f} != writer "
+                        f"{_ldw:.6f} (gap {_ld - _ldw:.6e})")
+                if abs(_lb) > TOL:
+                    leg_row_bad += 1
+                    gaps.append(
+                        f"spot margin leg row: day {sday} op {oid} "
+                        f"terminal distributor_2b {_lb:.6f} != 0.0")
+                if abs(_ls - _lsw) > TOL:
+                    leg_row_bad += 1
+                    gaps.append(
+                        f"spot margin leg row: day {sday} op {oid} "
+                        f"terminal spot residual {_ls:.6f} != writer "
+                        f"{_lsw:.6f} (gap {_ls - _lsw:.6e})")
+            else:
+                _oc, _od, _os = _leg_ord_take.get(_lk, (0.0, 0.0, 0.0))
+                _ec = max(0.0, _lcw - _oc)
+                _ed = max(0.0, _ldw - _od)
+                _es = max(0.0, _lsw - _os)
+                if abs(_lc - _ec) > TOL:
+                    leg_row_bad += 1
+                    gaps.append(
+                        f"spot margin leg row: day {sday} op {oid} "
+                        f"{_lkind} contract {_lc:.6f} != max(0, "
+                        f"writer {_lcw:.6f} - ordinary {_oc:.6f}) "
+                        f"(gap {_lc - _ec:.6e})")
+                if abs(_ld - _ed) > TOL:
+                    leg_row_bad += 1
+                    gaps.append(
+                        f"spot margin leg row: day {sday} op {oid} "
+                        f"{_lkind} distributor {_ld:.6f} != max(0, "
+                        f"writer {_ldw:.6f} - ordinary {_od:.6f}) "
+                        f"(gap {_ld - _ed:.6e})")
+                if abs(_lb) > TOL:
+                    leg_row_bad += 1
+                    gaps.append(
+                        f"spot margin leg row: day {sday} op {oid} "
+                        f"{_lkind} distributor_2b {_lb:.6f} != 0.0")
+                if abs(_ls - _es) > TOL:
+                    leg_row_bad += 1
+                    gaps.append(
+                        f"spot margin leg row: day {sday} op {oid} "
+                        f"{_lkind} spot residual {_ls:.6f} != max(0, "
+                        f"writer {_lsw:.6f} - ordinary {_os:.6f}) "
+                        f"(gap {_ls - _es:.6e})")
             # Lifespan: sale day inside the op's booked day range.
             if _start is not None and sday < int(_start) - 1:
                 life_bad += 1
@@ -3162,6 +3461,55 @@ class MarketWorld:
                     f"spot margin content duplicate: op {_ckey[0]} "
                     f"qty {_ckey[1]:.6f} rate {_ckey[2]:.6f} due "
                     f"{_ckey[3]:.6f} on sale days {sorted(_days)}")
+        # :23625 fix: exact-sum per (sale-day, operation, leg) --
+        # ordinary + true-up legs == writer. Backstop for
+        # conditional-headroom triples: a forgery that shifts a leg
+        # between the ordinary row and the true-up row on the same
+        # pair keeps every per-row bound but breaks the sum. 2b sums
+        # over ordinary rows only (true-ups never carry 2b) and only
+        # for sale days before the current day: the final day's 2b
+        # is recorded on no row (terminal rows carry 2b 0.0 while
+        # writer 2b > 0). Same scope as the aggregate above.
+        for (_sday, _oid), (_sc, _sd, _ss) in sorted(
+                _leg_pair_sum.items()):
+            _lcw = float(_leg_cw.get((_sday, _oid), 0.0))
+            _ldw = float(_leg_dw.get((_sday, _oid), 0.0))
+            _lsw = float(_leg_sw.get((_sday, _oid), 0.0))
+            if abs(_sc - _lcw) > TOL:
+                leg_exact_bad += 1
+                gaps.append(
+                    f"spot margin leg exact-sum: day {_sday} op {_oid} "
+                    f"contract rows {_sc:.6f} != writer {_lcw:.6f} "
+                    f"(gap {_sc - _lcw:.6e})")
+            if abs(_sd - _ldw) > TOL:
+                leg_exact_bad += 1
+                gaps.append(
+                    f"spot margin leg exact-sum: day {_sday} op {_oid} "
+                    f"distributor rows {_sd:.6f} != writer {_ldw:.6f} "
+                    f"(gap {_sd - _ldw:.6e})")
+            if abs(_ss - _lsw) > TOL:
+                leg_exact_bad += 1
+                gaps.append(
+                    f"spot margin leg exact-sum: day {_sday} op {_oid} "
+                    f"spot rows {_ss:.6f} != writer {_lsw:.6f} "
+                    f"(gap {_ss - _lsw:.6e})")
+            if _sday < _cur_day_v:
+                _lbw = float(_leg_bw.get((_sday, _oid), 0.0))
+                _sb = _leg_pair_2b_ord.get((_sday, _oid), 0.0)
+                if abs(_sb - _lbw) > TOL:
+                    leg_exact_bad += 1
+                    gaps.append(
+                        f"spot margin leg exact-sum: day {_sday} op "
+                        f"{_oid} distributor_2b rows {_sb:.6f} != "
+                        f"writer {_lbw:.6f} (gap {_sb - _lbw:.6e})")
+        if leg_row_bad == 0:
+            checks.append(
+                "spot margin per-row per-leg: every row's leg columns "
+                "within the writer bounds for its kind")
+        if leg_exact_bad == 0:
+            checks.append(
+                "spot margin per-leg exact-sum: ordinary + true-up "
+                "legs equal the writer dicts per (day, operation)")
         # :23601 fix 4 (register 3284-3324 Q1): ordinary/terminal
         # split from the booking calendar. The booking appends one
         # ordinary row per live op per day (companies.py _merge_day
@@ -3249,11 +3597,11 @@ class MarketWorld:
                 _split_ord_basis[(_sday, _oid)] = str(r.get("output_basis"))
         split_bad = 0
         _split_pairs = set(_split_ord_qty) | set(_split_tu_qty)
-        for (_d, _o), _s in self.spot_sold_by_op.items():
+        for (_d, _o), _s in _sold_union.items():
             if float(_s) > TOL:
                 _split_pairs.add((int(_d), str(_o)))
         for (_sday, _oid) in sorted(_split_pairs):
-            _sold = float(self.spot_sold_by_op.get((_sday, _oid), 0.0))
+            _sold = float(_sold_union.get((_sday, _oid), 0.0))
             if _oid in _src_cache:
                 _a, _c, _start, _end, _end_kind = _src_cache[_oid]
             else:

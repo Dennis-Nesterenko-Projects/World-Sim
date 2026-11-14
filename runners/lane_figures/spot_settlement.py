@@ -166,7 +166,21 @@ def register(ctx):
     for _oid in _by_op:
         _due, _sold, _paid = _by_op[_oid]
         _tu_agg_worst = max(_tu_agg_worst, abs(_paid - (_due - _sold)))
-    _sold_by_op = market.spot_sold_by_op if market is not None else {}
+    # :23625: the sold reference is the union of the three netted
+    # legs (spot + contract flow + Phase 2 buys). Phase 2b is NOT
+    # in the union: recorded, never netted (panel 3410-3423, B 5-0).
+    _spot_by_op = market.spot_sold_by_op if market is not None else {}
+    _contract_by_op = (getattr(market, "contract_sold_by_op", None) or {}
+                       if market is not None else {})
+    _dist2_by_op = (getattr(market, "distributor_bought_by_op", None) or {}
+                    if market is not None else {})
+    _dist2b_by_op = (getattr(market, "distributor_bought_2b_by_op", None)
+                     or {} if market is not None else {})
+    _sold_by_op = {}
+    for _src in (_spot_by_op, _contract_by_op, _dist2_by_op):
+        for (_d, _o), _q in _src.items():
+            _sold_by_op[(int(_d), str(_o))] = _sold_by_op.get(
+                (int(_d), str(_o)), 0.0) + float(_q)
     _tu_unnetted = 0
     _tu_unnetted_list = []
     for (d, _oid), _qty in sorted(_sold_by_op.items()):
@@ -188,6 +202,16 @@ def register(ctx):
     for r in spot_rows:
         _k = (int(r["day"]), str(r["seller_op_id"]))
         _sold_settle[_k] = _sold_settle.get(_k, 0.0) + float(r["qty"])
+    # :23625: the settlement-channel mirror -- contract flow
+    # deliveries + Phase 2 buys, same (day, seller_op_id) keying.
+    # Phase 2b settlements are excluded: never netted.
+    if market is not None:
+        for _r in (list(getattr(market, "contract_settlements", None)
+                        or [])
+                   + list(getattr(market, "distributor_settlements",
+                                  None) or [])):
+            _k = (int(_r["day"]), str(_r["seller_op_id"]))
+            _sold_settle[_k] = _sold_settle.get(_k, 0.0) + float(_r["qty"])
     _ord_cov = {}
     for m in margin_rows:
         if m.get("true_up"):
@@ -196,6 +220,31 @@ def register(ctx):
         _sday = int(m["day"]) - 1
         _ord_cov[(_sday, _oid)] = (_ord_cov.get((_sday, _oid), 0.0)
                                     + float(m["sold_qty"]))
+    # :23625 fix (register 3424-3438 Q1): per-leg extension of
+    # _ord_cov for the closure remainders -- ordinary takes per
+    # (sale-day, operation) as (contract, distributor, spot
+    # residual) -- plus per-pair leg sums for the exact-sum form.
+    # Same predicate + TOL as MarketWorld.validate(); the writer
+    # dicts exist only when market is present, so the checks below
+    # are gated on market is not None like the aggregate at :663.
+    _ord_leg_cov = {}
+    _leg_pair_sum_r = {}
+    _leg_pair_2b_ord_r = {}
+    for m in margin_rows:
+        _oid = str(m["operation_id"])
+        _sday = int(m["day"]) if m.get("true_up") else int(m["day"]) - 1
+        _lc = float(m.get("contract_sold_qty", 0.0))
+        _ld = float(m.get("distributor_sold_qty", 0.0))
+        _lb = float(m.get("distributor_2b_qty", 0.0))
+        _ls = float(m["sold_qty"]) - _lc - _ld
+        _lk = (_sday, _oid)
+        _a = _leg_pair_sum_r.get(_lk, (0.0, 0.0, 0.0))
+        _leg_pair_sum_r[_lk] = (_a[0] + _lc, _a[1] + _ld, _a[2] + _ls)
+        if not m.get("true_up"):
+            _o = _ord_leg_cov.get(_lk, (0.0, 0.0, 0.0))
+            _ord_leg_cov[_lk] = (_o[0] + _lc, _o[1] + _ld, _o[2] + _ls)
+            _leg_pair_2b_ord_r[_lk] = (
+                _leg_pair_2b_ord_r.get(_lk, 0.0) + _lb)
     _live_ops = {}
     _permit_groups = {}
     _permit_towns = []
@@ -274,6 +323,10 @@ def register(ctx):
     _src_cache = {}
     _rates_by_op = {}
     _tu_qty_by_pair = {}
+    _leg_row_count = 0
+    _leg_row_list = []
+    _leg_exact_count = 0
+    _leg_exact_list = []
     for m in margin_rows:
         _oid = str(m["operation_id"])
         _qty = float(m["sold_qty"])
@@ -375,6 +428,75 @@ def register(ctx):
                                      "operation_id": _oid,
                                      "reason": "true-up due nonzero",
                                      "value": _due})
+        # :23625 fix: per-row per-leg bounds -- same predicate +
+        # TOL as MarketWorld.validate(). Gated on market is not
+        # None: the writer dicts exist only on the live market (the
+        # CSV-alone path has no writer source, like the aggregate
+        # at :663). An unknown true_up kind falls through to the
+        # closure rule -- no row kind skips the check.
+        if market is not None:
+            _lk = (_sday, _oid)
+            _lc = float(m.get("contract_sold_qty", 0.0))
+            _ld = float(m.get("distributor_sold_qty", 0.0))
+            _lb = float(m.get("distributor_2b_qty", 0.0))
+            _ls = _qty - _lc - _ld
+            _lcw = float(_contract_by_op.get(_lk, 0.0))
+            _ldw = float(_dist2_by_op.get(_lk, 0.0))
+            _lbw = float(_dist2b_by_op.get(_lk, 0.0))
+            _lsw = float(_spot_by_op.get(_lk, 0.0))
+            _lkind = str(m.get("true_up") or "ordinary")
+            _lg = []
+            if _lkind == "ordinary":
+                if _lc > _lcw + TOL_TRACE:
+                    _lg.append(("ordinary contract > writer", _lc - _lcw))
+                if _ld > _ldw + TOL_TRACE:
+                    _lg.append(("ordinary distributor > writer",
+                                _ld - _ldw))
+                if abs(_lb - _lbw) > TOL_TRACE:
+                    _lg.append(("ordinary distributor_2b != writer",
+                                _lb - _lbw))
+                if _ls < -TOL_TRACE or _ls > _lsw + TOL_TRACE:
+                    _lg.append(
+                        ("ordinary spot residual outside [0, writer]",
+                         _ls - _lsw))
+            elif _lkind == "terminal":
+                if abs(_lc - _lcw) > TOL_TRACE:
+                    _lg.append(("terminal contract != writer", _lc - _lcw))
+                if abs(_ld - _ldw) > TOL_TRACE:
+                    _lg.append(("terminal distributor != writer",
+                                _ld - _ldw))
+                if abs(_lb) > TOL_TRACE:
+                    _lg.append(("terminal distributor_2b != 0.0", _lb))
+                if abs(_ls - _lsw) > TOL_TRACE:
+                    _lg.append(("terminal spot residual != writer",
+                                _ls - _lsw))
+            else:
+                _oc, _od, _os = _ord_leg_cov.get(_lk, (0.0, 0.0, 0.0))
+                _ec = max(0.0, _lcw - _oc)
+                _ed = max(0.0, _ldw - _od)
+                _es = max(0.0, _lsw - _os)
+                if abs(_lc - _ec) > TOL_TRACE:
+                    _lg.append(
+                        ("closure contract != max(0, writer-ordinary)",
+                         _lc - _ec))
+                if abs(_ld - _ed) > TOL_TRACE:
+                    _lg.append(
+                        ("closure distributor != max(0, writer-ordinary)",
+                         _ld - _ed))
+                if abs(_lb) > TOL_TRACE:
+                    _lg.append(("closure distributor_2b != 0.0", _lb))
+                if abs(_ls - _es) > TOL_TRACE:
+                    _lg.append(
+                        ("closure spot residual != max(0, writer-ordinary)",
+                         _ls - _es))
+            for _reason, _value in _lg:
+                _leg_row_count += 1
+                if len(_leg_row_list) < 10:
+                    _leg_row_list.append({"day": _sday,
+                                          "operation_id": _oid,
+                                          "kind": _lkind,
+                                          "reason": _reason,
+                                          "value": _value})
         # Lifespan: sale day inside the op's booked day range.
         if market is not None:
             if _start is not None and _sday < int(_start) - 1:
@@ -431,6 +553,38 @@ def register(ctx):
                 _tu_qty_list.append({"day": _sday, "operation_id": _oid,
                                      "true_up_qty": _actual,
                                      "expected_qty": _expected})
+    # :23625 fix: exact-sum per (sale-day, operation, leg) --
+    # ordinary + true-up legs == writer. Same predicate + TOL as
+    # MarketWorld.validate(). Gated on market is not None (writer
+    # dicts exist only on the live market). 2b sums over ordinary
+    # rows only, sale days before the current day only -- the final
+    # day's 2b is recorded on no row.
+    if market is not None:
+        for (_sday, _oid), (_sc, _sd, _ss) in sorted(
+                _leg_pair_sum_r.items()):
+            _lcw = float(_contract_by_op.get((_sday, _oid), 0.0))
+            _ldw = float(_dist2_by_op.get((_sday, _oid), 0.0))
+            _lsw = float(_spot_by_op.get((_sday, _oid), 0.0))
+            _eg = []
+            if abs(_sc - _lcw) > TOL_TRACE:
+                _eg.append(("contract rows != writer", _sc - _lcw))
+            if abs(_sd - _ldw) > TOL_TRACE:
+                _eg.append(("distributor rows != writer", _sd - _ldw))
+            if abs(_ss - _lsw) > TOL_TRACE:
+                _eg.append(("spot rows != writer", _ss - _lsw))
+            if _sday < _cur_day:
+                _lbw = float(_dist2b_by_op.get((_sday, _oid), 0.0))
+                _sb = _leg_pair_2b_ord_r.get((_sday, _oid), 0.0)
+                if abs(_sb - _lbw) > TOL_TRACE:
+                    _eg.append(("distributor_2b rows != writer",
+                                _sb - _lbw))
+            for _reason, _value in _eg:
+                _leg_exact_count += 1
+                if len(_leg_exact_list) < 10:
+                    _leg_exact_list.append({"day": _sday,
+                                            "operation_id": _oid,
+                                            "reason": _reason,
+                                            "value": _value})
     # :23601 fix 4 (register 3284-3324 Q1): ordinary/terminal split
     # from the booking calendar -- same predicate + TOL 1e-6 as
     # MarketWorld.validate(). (A) ordinary row on a
@@ -604,6 +758,41 @@ def register(ctx):
                                             "operation_id": str(m["operation_id"]),
                                             "reason": "ordinary on terminal pair",
                                             "value": 0.0})
+    # :23625 per-leg identity: the row columns must sum to the
+    # writer dicts per leg (contract + Phase 2 over ALL rows incl.
+    # true-up clawbacks, which carry their leg split; 2b over
+    # ordinary rows only -- true-ups never carry 2b, it is never
+    # netted). Writer side counts sale days before the current day,
+    # plus final-day pairs that have a terminal row (the terminal
+    # true-up covers them); 2b counts sale days before the current
+    # day only. Same predicate + TOL as MarketWorld.validate().
+    _term_pairs_r = {(int(m["day"]), str(m["operation_id"]))
+                     for m in margin_rows
+                     if m.get("true_up") == "terminal"}
+    _leg_rows_r = {"contract": 0.0, "distributor": 0.0,
+                   "distributor_2b": 0.0}
+    for _m in margin_rows:
+        _leg_rows_r["contract"] += float(_m.get("contract_sold_qty", 0.0))
+        _leg_rows_r["distributor"] += float(
+            _m.get("distributor_sold_qty", 0.0))
+        if not _m.get("true_up"):
+            _leg_rows_r["distributor_2b"] += float(
+                _m.get("distributor_2b_qty", 0.0))
+    _leg_gaps_r = {}
+    for _name, _src_r, _col_r, _incl in (
+            ("contract", _contract_by_op, "contract", True),
+            ("distributor", _dist2_by_op, "distributor", True),
+            ("distributor_2b", _dist2b_by_op, "distributor_2b", False)):
+        _w_r = 0.0
+        for (_d, _o), _q in _src_r.items():
+            if int(_d) < _cur_day or (
+                    _incl and (int(_d), str(_o)) in _term_pairs_r):
+                _w_r += float(_q)
+        _leg_gaps_r[_col_r] = (abs(_leg_rows_r[_col_r] - _w_r)
+                               if market is not None else 0.0)
+    _leg_contract_gap = _leg_gaps_r["contract"]
+    _leg_dist2_gap = _leg_gaps_r["distributor"]
+    _leg_2b_gap = _leg_gaps_r["distributor_2b"]
     spot = {
         "mode": "pre-fix-control" if args.pre_fix_control else "post-fix",
         "tampered": tampered,
@@ -651,6 +840,19 @@ def register(ctx):
         "csv_true_up_due_list": _tu_due_list,
         "csv_margin_split_gaps": _split_count,
         "csv_margin_split_list": _split_list,
+        "contract_sold_qty_total": sum(
+            float(v) for v in _contract_by_op.values()),
+        "distributor_bought_qty_total": sum(
+            float(v) for v in _dist2_by_op.values()),
+        "distributor_2b_qty_total": sum(
+            float(v) for v in _dist2b_by_op.values()),
+        "csv_margin_contract_qty_gap": _leg_contract_gap,
+        "csv_margin_distributor_qty_gap": _leg_dist2_gap,
+        "csv_margin_2b_recorded_gap": _leg_2b_gap,
+        "csv_margin_leg_row_gaps": _leg_row_count,
+        "csv_margin_leg_row_list": _leg_row_list,
+        "csv_margin_leg_exact_gaps": _leg_exact_count,
+        "csv_margin_leg_exact_list": _leg_exact_list,
         "true_up_rows": _tu_rows,
         "true_up_terminal_total": _tu_terminal,
         "true_up_closure_total": _tu_closure,
@@ -699,7 +901,8 @@ def register(ctx):
         w.writerow(["day", "operation_id", "town", "output_basis",
                     "margin_rate", "margin_due", "sold_qty",
                     "margin_on_sold", "margin_paid_from_capital",
-                    "true_up"])
+                    "true_up", "contract_sold_qty",
+                    "distributor_sold_qty", "distributor_2b_qty"])
         for m in margin_rows:
             w.writerow([int(m["day"]), str(m["operation_id"]),
                         str(m["town"]), str(m["output_basis"]),
@@ -708,7 +911,10 @@ def register(ctx):
                         repr(float(m["sold_qty"])),
                         repr(float(m["margin_on_sold"])),
                         repr(float(m["margin_paid_from_capital"])),
-                        str(m.get("true_up", ""))])
+                        str(m.get("true_up", "")),
+                        repr(float(m.get("contract_sold_qty", 0.0))),
+                        repr(float(m.get("distributor_sold_qty", 0.0))),
+                        repr(float(m.get("distributor_2b_qty", 0.0)))])
     # TC13 CSV vault (floats written with repr() so the exact
     # figure survives a read-back).
     return {
