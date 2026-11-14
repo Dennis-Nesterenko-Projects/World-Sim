@@ -51,11 +51,92 @@ def register(ctx):
                     {"day": int(r.day), "enterprise": r.enterprise,
                      "operation": r.operation,
                      "tax_due": float(r.tax_due)})
+    # :23632 tax-coverage reader, same predicate as validate(): every
+    # (day, operation) in the fiscal step's per-day census must have a
+    # row, and a day with a nonzero treasury fiscal credit but no rows
+    # is an orphaned credit. TOL 1e-6.
+    tax_census = dict(getattr(gov, "tax_census_by_day", {}) or {})
+    tax_row_keys = {(int(r.day), r.operation) for r in tax_rows}
+    tax_row_days = {int(r.day) for r in tax_rows}
+    tax_coverage_list = []
+    tax_row_due = {}
+    for _r in tax_rows:
+        _k = (int(_r.day), _r.operation)
+        tax_row_due[_k] = tax_row_due.get(_k, 0.0) + float(_r.tax_due)
+    for _d in sorted(tax_census):
+        for _op, _due in sorted(tax_census[_d].items()):
+            if (_d, _op) not in tax_row_keys:
+                tax_coverage_list.append(
+                    f"tax coverage day {_d}: operation {_op} in taxable "
+                    f"census but no tax row (expected due {float(_due):.6f})")
+            elif abs(float(_due) - tax_row_due[(_d, _op)]) > TOL_TRACE:
+                # :23632 fix (a): census due must equal the row due.
+                tax_coverage_list.append(
+                    f"tax coverage day {_d}: operation {_op} census due "
+                    f"{float(_due):.6f} != tax row due "
+                    f"{tax_row_due[(_d, _op)]:.6f}")
+    for _d in sorted(tax_rev_by_day):
+        if _d in tax_row_days:
+            continue
+        _credited = sum((tax_rev_by_day.get(_d) or {}).values())
+        if abs(_credited) > TOL_TRACE:
+            tax_coverage_list.append(
+                f"tax coverage day {_d}: treasury fiscal credit "
+                f"{_credited:.6f} with no tax rows (orphaned credit)")
+    # :23632 fix (a2): a genuine row never has uncollected < 0
+    # (paid = min(due, cash) <= due).
+    for _r in tax_rows:
+        if float(_r.tax_uncollected) < -TOL_TRACE:
+            tax_coverage_list.append(
+                f"tax coverage day {int(_r.day)}: operation "
+                f"{_r.operation} tax_uncollected "
+                f"{float(_r.tax_uncollected):.6f} < 0")
+    # :23632 fix (b): per-(company, day) fiscal-paid ledger anchor
+    # (see validate() for the vouching rule: the forward check fires
+    # only where the census cannot already see the deletion).
+    tax_ledger = getattr(gov, "tax_fiscal_paid_by_company_day", None)
+    if tax_ledger is not None:
+        tax_ledger = dict(tax_ledger)
+        tax_paid_by_company_day = {}
+        for _r in tax_rows:
+            if not _r.enterprise:
+                continue
+            _k = (_r.enterprise, int(_r.day))
+            tax_paid_by_company_day[_k] = (
+                tax_paid_by_company_day.get(_k, 0.0) + float(_r.tax_paid))
+        tax_vouched = set()
+        tax_cw = getattr(getattr(gov, "unified", None), "cw", None)
+        tax_comp_reg = getattr(tax_cw, "company_registry", None)
+        if tax_comp_reg is not None:
+            for _d, _ops in tax_census.items():
+                for _op in _ops:
+                    _c = tax_comp_reg.company_for_source(_op)
+                    if _c is not None:
+                        tax_vouched.add((_c.entity_id, _d))
+        for _d in sorted(tax_ledger):
+            for _comp, _led in sorted(tax_ledger[_d].items()):
+                if (_comp, _d) in tax_vouched:
+                    continue
+                _rows_paid = tax_paid_by_company_day.get((_comp, _d), 0.0)
+                if abs(float(_led) - _rows_paid) > TOL_TRACE:
+                    tax_coverage_list.append(
+                        f"tax coverage day {_d}: company {_comp} fiscal "
+                        f"paid ledger {float(_led):.6f} != tax rows paid "
+                        f"{_rows_paid:.6f}")
+        for (_comp, _d), _rows_paid in sorted(
+                tax_paid_by_company_day.items()):
+            if _d not in tax_ledger or _comp not in tax_ledger[_d]:
+                if abs(_rows_paid) > TOL_TRACE:
+                    tax_coverage_list.append(
+                        f"tax coverage day {_d}: company {_comp} tax rows "
+                        f"paid {_rows_paid:.6f} with no fiscal paid ledger "
+                        f"entry")
     tax_gaps = []
     if tax_row_gap > TOL_TRACE:
         tax_gaps.append(f"tax row identity worst gap {tax_row_gap:.6f}")
     if tax_credit_gap > TOL_TRACE:
         tax_gaps.append(f"tax paid-vs-credited worst gap {tax_credit_gap:.6f}")
+    tax_gaps.extend(tax_coverage_list)
     tax_passed = not tax_gaps
     tax_payment = {
             "mode": "post-fix",
@@ -69,6 +150,8 @@ def register(ctx):
             },
             "csv_row_identity_worst_gap": tax_row_gap,
             "csv_paid_vs_credited_worst_gap": tax_credit_gap,
+            "tax_coverage_gaps": len(tax_coverage_list),
+            "tax_coverage_gap_list": tax_coverage_list,
             "zero_cash_enterprise_days": len(tax_zero_cash_days),
             "zero_cash_enterprise_days_sample": tax_zero_cash_days[:10],
             "closing": bool(
