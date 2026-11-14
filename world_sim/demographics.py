@@ -625,6 +625,17 @@ class DemographicsWorld:
         # (closed is terminal) and a resumed run finds the
         # entry already gone, so removal happens exactly once.
         self.settlement_retirements: List[dict] = []
+        # Formation trace (:23849 first-appearance gap): names that
+        # ever held a settlement cohorts entry, in formation order,
+        # appended exactly once per name at the formation point in
+        # step(). The departed-names reader seeds from this trace
+        # as well as from a prior call's prev, so a settlement
+        # formed and deleted before its first record call still
+        # leaves a departed trace. Plain list so it pickles with
+        # the world like settlement_retirements; a resumed run
+        # finds the trace already grown, so formation is recorded
+        # exactly once per name. Never folded into any prev dict.
+        self.settlement_formations: List[str] = []
         self._initial_labour: Dict[str, float] = {
             town: tc.labour_supply for town, tc in self.cohorts.items()}
         self._initial_dependency: Dict[str, float] = {
@@ -999,6 +1010,18 @@ class DemographicsWorld:
             if newly_created:
                 tc = TownCohorts(name=settlement.name)
                 self.settlement_cohorts[settlement.name] = tc
+                # First-appearance trace (:23849): record the
+                # formation here, before any record call can see
+                # the entry — a same-day form-and-delete leaves
+                # no other trace. Exactly once per name; a
+                # re-formed name is already listed. getattr:
+                # worlds resumed from pre-lane pickles predate
+                # the attribute; create it rather than crash.
+                formations = getattr(self, "settlement_formations", None)
+                if formations is None:
+                    formations = self.settlement_formations = []
+                if settlement.name not in formations:
+                    formations.append(settlement.name)
             prev = self._prev_settlement_pop.get(settlement.name, 0.0)
             delta = float(settlement.population) - prev
             origins = list(getattr(settlement, "origins", []) or [])

@@ -305,7 +305,8 @@ def check_population_identity(
     settlement_migration_aggregate,
     settlement_retirements_checked), plus the A14 departed-names
     memory (settlement_departed_names: names that held a cohorts
-    entry in a prior call, not yet retired). The reader reads only;
+    entry in a prior call, or were recorded at formation in
+    demo.settlement_formations, not yet retired). The reader reads only;
     it never writes demo state and never resyncs.
     """
     fixture_rows, fixture_verdict = check_fixture_conservation(demo, day)
@@ -556,12 +557,19 @@ def check_population_identity(
     # names across calls in a separate key (never folded into
     # the settlement prev dict: the migration loop reads
     # prev_settlement[name][2], so a stale carried pop would
-    # debit the migration aggregate daily). Seeded only from
-    # prev settlement state (names that held a cohorts entry),
-    # unioned daily, pruned when a retirement record appears.
+    # debit the migration aggregate daily). Seeded from prev
+    # settlement state (names that held a cohorts entry) AND
+    # from the formation trace (demo.settlement_formations,
+    # names recorded at formation in DemographicsWorld.step —
+    # gaps-log :23849 first-appearance fix), unioned daily,
+    # pruned when a retirement record appears. The formation
+    # leg closes the same-day form-and-delete window: a name
+    # formed and deleted before its first record call is in
+    # the trace although no prior call ever saw it.
     retired_names = {str(rec["settlement"]) for rec in retirements}
     departed_prev = set((prev or {}).get("settlement_departed_names", []))
-    departed_new = (departed_prev | set(prev_settlement)) - retired_names
+    formations = set(getattr(demo, "settlement_formations", None) or [])
+    departed_new = (departed_prev | set(prev_settlement) | formations) - retired_names
     departed_names = departed_new | {
         name for name, sett in settlements_by_name.items()
         if getattr(sett, "status", "") != "operating"
@@ -598,16 +606,22 @@ def reconstruct_identity_prev(demo: Any, exp: Any,
     counters, backbone cohort counters plus
     exp.remaining_population, settlement cohort counters plus
     settlement populations. The departed-names list comes
-    from the vault: the union of settlement-row towns over
-    days 1..`day`-2 in PopulationIdentity.csv, minus names
-    with a retirement record in demo.settlement_retirements
-    (persisted in demo state). That is exactly the carried
-    list the record would hold: seeded only from names that
-    held a cohorts entry in a prior call, unioned daily,
+    from the vault (the union of settlement-row towns over
+    days 1..`day`-2 in PopulationIdentity.csv) UNION the
+    formation trace (demo.settlement_formations, persisted
+    demo state — a name formed on day `day`-1 is in the
+    day-(`day`-1) call's departed list via the trace, and the
+    trace at the resume point holds exactly the formations
+    through day-1), minus names with a retirement record in
+    demo.settlement_retirements (persisted in demo state).
+    That is exactly the carried list the record would hold:
+    seeded from names that held a cohorts entry in a prior
+    call plus names recorded at formation, unioned daily,
     pruned on a retirement record. Days 1..`day`-2, not
     1..`day`-1: a name that first held cohorts on day
     `day`-1 enters the memory only via the day-`day` call's
-    own union with prev settlement state. The caller proves
+    own union with prev settlement state — or via the trace,
+    which the re-seed reads from live demo state. The caller proves
     the reconstruction by comparing it against the saved
     in-memory prev: equal on every key, no more, no fewer
     names. Pure reader: it writes no demo state.
@@ -657,6 +671,13 @@ def reconstruct_identity_prev(demo: Any, exp: Any,
             if int(row["day"]) >= int(day) - 1:
                 continue
             departed.add(str(row["town"]))
+    # First-appearance leg (:23849): union the formation trace
+    # (persisted demo state). The trace at the resume point
+    # holds exactly the formations through day-1, which is
+    # what the day-(day-1) call seeded from; a vault-only
+    # re-seed would miss a name formed on day-1. getattr:
+    # demos resumed from pre-lane pickles predate the trace.
+    departed |= set(getattr(demo, "settlement_formations", None) or [])
     departed -= retired_names
     return {"fixture": new_fixture, "backbone": new_backbone,
             "settlement": new_settlement,
