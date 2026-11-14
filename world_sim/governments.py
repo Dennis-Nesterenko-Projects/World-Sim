@@ -629,6 +629,14 @@ class GovernmentsWorld:
         # "state": .., "county": .., "town": ..}}. validate()
         # checks the record against these deltas.
         self.fiscal_tax_revenue_by_day: Dict[int, Dict[str, float]] = {}
+        # Coverage census (:23632): per-day taxable-op census, written
+        # by the fiscal step alongside the tax rows: {day: {operation:
+        # tax_due}}. validate() + the tax recomputation check every
+        # census entry has a row; a day with a nonzero treasury fiscal
+        # credit and no rows is an orphaned credit. Plain nested dicts,
+        # so the record survives checkpoint save/load with the world
+        # graph (TC13 record pattern). Never derived from the rows.
+        self.tax_census_by_day: Dict[int, Dict[str, float]] = {}
         # Voting v1 records phase (design §12): pure-records state
         # owned by GovernmentsWorld, exactly as bargaining state
         # already lives here. Records only: no step() hook, no
@@ -2082,6 +2090,10 @@ class GovernmentsWorld:
         rev_by_day = getattr(self, "fiscal_tax_revenue_by_day", None)
         if rev_by_day is None:
             rev_by_day = self.fiscal_tax_revenue_by_day = {}
+        census_by_day = getattr(self, "tax_census_by_day", None)
+        if census_by_day is None:
+            census_by_day = self.tax_census_by_day = {}
+        _day_census = census_by_day.setdefault(self.day, {})
         # Treasury revenue deltas for this entry's credit calls,
         # measured on the treasury objects themselves.
         _rev_before = {gid: gov.revenue_total
@@ -2128,6 +2140,8 @@ class GovernmentsWorld:
                 tax_paid=tax_paid, tax_uncollected=tax_due - tax_paid,
                 paid_country=paid_country, paid_state=paid_state,
                 paid_county=paid_county, paid_town=paid_town))
+            _day_census[op.entity_id] = (
+                _day_census.get(op.entity_id, 0.0) + tax_due)
         day_rev = rev_by_day.setdefault(
             self.day, {"country": 0.0, "state": 0.0, "county": 0.0,
                        "town": 0.0})
@@ -2362,6 +2376,30 @@ class GovernmentsWorld:
                           f"{sum(r.tax_due for r in _day_rows):,.2f}, paid "
                           f"{_paid:,.2f}, uncollected "
                           f"{sum(r.tax_uncollected for r in _day_rows):,.2f}")
+        # :23632 tax-coverage reader: every (day, operation) the fiscal
+        # step taxed (the per-day census) must have a row, and a day
+        # with a nonzero treasury fiscal credit but no rows is an
+        # orphaned credit. The census is written by the fiscal step
+        # itself, never derived from the rows (deriving the expected
+        # set from the rows would self-verify). TOL 1e-6, same
+        # predicate in the tax recomputation.
+        _census = getattr(self, "tax_census_by_day", None) or {}
+        _row_keys = {(r.day, r.operation) for r in _tax_rows}
+        _row_days = {r.day for r in _tax_rows}
+        for _day in sorted(_census):
+            for _op, _due in sorted(_census[_day].items()):
+                if (_day, _op) not in _row_keys:
+                    gaps.append(f"tax coverage day {_day}: operation "
+                                f"{_op} in taxable census but no tax "
+                                f"row (expected due {_due:.6f})")
+        for _day in sorted(_rev_by_day):
+            if _day in _row_days:
+                continue
+            _credited = sum((_rev_by_day.get(_day) or {}).values())
+            if abs(_credited) > 1e-6:
+                gaps.append(f"tax coverage day {_day}: treasury fiscal "
+                            f"credit {_credited:.6f} with no tax rows "
+                            f"(orphaned credit)")
         # Unified backbone validation (permits, grid, graduates, workforce).
         passed, uchecks, ugaps = self.unified.validate()
         checks.extend(uchecks)

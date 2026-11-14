@@ -8,8 +8,11 @@ No LLM call, no voting. Fixture names are entity ids only, never
 invented person/place/faction names; towns come from the registry.
 """
 import pickle
+from types import SimpleNamespace
 
 import pytest
+
+from runners.lane_figures.tax_payment import register as tax_register
 
 from world_sim.companies import (
     CompaniesWorld, Company, CompanyRegistry,
@@ -244,3 +247,193 @@ def test_levy_reversal_split_ops_vs_services():
     # full 11.0 returns to capital. Net revenue: 21.0 - 1.21.
     assert (sum(g.revenue_total for g in w2.gov.governments.values())
             - rev_before2) == pytest.approx(21.0 - 11.0 * 0.11)
+
+
+def _coverage_gaps(w):
+    _passed, _checks, gaps = w.validate()
+    return [g for g in gaps if "tax coverage" in g]
+
+
+def _recompute(w, tmp_path):
+    ctx = SimpleNamespace(gov=w, tol_trace=1e-6, tampered_tax=None,
+                          out=tmp_path)
+    return tax_register(ctx)
+
+
+def test_coverage_census_recorded_per_day_and_matches_rows():
+    w, cw, _reg, _comp, op = _world_with_op(cash=100000.0)
+    _fiscal(w, cw, day=1)
+    _fiscal(w, cw, day=2)
+    assert set(w.tax_census_by_day) == {1, 2}
+    for day in (1, 2):
+        assert set(w.tax_census_by_day[day]) == {op.entity_id}
+        row = [r for r in w.tax_payments if r.day == day][0]
+        assert w.tax_census_by_day[day][op.entity_id] == row.tax_due
+    assert _coverage_gaps(w) == []
+    _passed, _checks, gaps = w.validate()
+    assert not [g for g in gaps if "tax" in g.lower()], gaps
+
+
+def test_coverage_whole_day_deletion_fails_both_readers(tmp_path):
+    w, cw, _reg, _comp, op = _world_with_op(cash=100000.0)
+    _fiscal(w, cw, day=1)
+    _fiscal(w, cw, day=2)
+    w.tax_payments = [r for r in w.tax_payments if r.day != 2]
+    gaps = _coverage_gaps(w)
+    assert len(gaps) == 2, gaps  # absent op + orphaned credit
+    assert any("tax coverage day 2: operation op_test_1" in g
+               and "expected due 22.000000" in g for g in gaps), gaps
+    assert any("orphaned credit" in g for g in gaps), gaps
+    out = _recompute(w, tmp_path)
+    assert out["figures"]["gov_tax_validation_passed"] is False
+    assert out["figures"]["gov_tax_coverage_gaps"] == 2
+    assert any("op_test_1" in g
+               for g in out["figures"]["gov_tax_coverage_gap_list"])
+
+
+def test_coverage_row_plus_credit_deletion_fails(tmp_path):
+    w, cw, _reg, _comp, op = _world_with_op(cash=100000.0)
+    _fiscal(w, cw, day=1)
+    _fiscal(w, cw, day=2)
+    victim = [r for r in w.tax_payments if r.day == 2][0]
+    w.tax_payments = [r for r in w.tax_payments if r is not victim]
+    rev = w.fiscal_tax_revenue_by_day[2]
+    rev["country"] -= victim.paid_country
+    rev["state"] -= victim.paid_state
+    rev["county"] -= victim.paid_county
+    rev["town"] -= victim.paid_town
+    gaps = _coverage_gaps(w)
+    assert len(gaps) == 1, gaps  # absent op only; no orphaned credit
+    assert "tax coverage day 2: operation op_test_1" in gaps[0]
+    assert "expected due 22.000000" in gaps[0]
+    # The paid-vs-credited identity stays silent: paid == credited.
+    _passed, _checks, all_gaps = w.validate()
+    assert not [g for g in all_gaps
+                if "tax paid" in g and "treasury fiscal credit" in g], all_gaps
+    out = _recompute(w, tmp_path)
+    assert out["figures"]["gov_tax_validation_passed"] is False
+    assert out["figures"]["gov_tax_coverage_gaps"] == 1
+
+
+def test_coverage_post_pickle_whole_day_deletion_fails():
+    w, cw, _reg, _comp, op = _world_with_op(cash=100000.0)
+    _fiscal(w, cw, day=1)
+    _fiscal(w, cw, day=2)
+    blob = pickle.dumps(w)
+    w2 = pickle.loads(blob)
+    assert w2.tax_census_by_day == w.tax_census_by_day
+    w2.tax_payments = [r for r in w2.tax_payments if r.day != 1]
+    gaps = _coverage_gaps(w2)
+    assert len(gaps) == 2, gaps
+    assert any("tax coverage day 1: operation op_test_1" in g for g in gaps)
+
+
+def test_coverage_orphaned_credit_predicate():
+    w, cw, _reg, _comp, op = _world_with_op(cash=100000.0)
+    _fiscal(w, cw, day=1)
+    # Zero-credit day with no rows: not an orphaned credit.
+    w.fiscal_tax_revenue_by_day[99] = {"country": 0.0, "state": 0.0,
+                                       "county": 0.0, "town": 0.0}
+    assert _coverage_gaps(w) == []
+    # Nonzero credit with no rows: orphaned credit, named.
+    w.fiscal_tax_revenue_by_day[98] = {"country": 66.0, "state": 0.0,
+                                       "county": 0.0, "town": 0.0}
+    gaps = _coverage_gaps(w)
+    assert len(gaps) == 1, gaps
+    assert "tax coverage day 98" in gaps[0]
+    assert "orphaned credit" in gaps[0]
+    assert "66.000000" in gaps[0]
+
+
+def test_coverage_zero_cash_and_excluded_kinds_pass():
+    w, cw, _reg, comp, op = _world_with_op(cash=0.0)
+    op2 = COperation(entity_id="op_gen", name="op_gen",
+                     town=TOWN_IRON, output="power", inputs={},
+                     capacity=100.0, workforce=0.0, labourers=0.0,
+                     skilled=0.0, price=1.0, margin=5.0,
+                     sector="power", kind="generator")
+    cw.operations[op2.entity_id] = op2
+    op3 = COperation(entity_id="op_neg", name="op_neg",
+                     town=TOWN_IRON, output="metal", inputs={},
+                     capacity=100.0, workforce=0.0, labourers=0.0,
+                     skilled=0.0, price=1.0, margin=-1.0,
+                     sector="metal")
+    cw.operations[op3.entity_id] = op3
+    _fiscal(w, cw, day=1)
+    assert set(w.tax_census_by_day[1]) == {op.entity_id}
+    assert _coverage_gaps(w) == []
+    _passed, _checks, gaps = w.validate()
+    assert not [g for g in gaps if "tax" in g.lower()], gaps
+
+
+def test_coverage_a9_single_row_deletion_still_caught():
+    w, cw, _reg, comp, op = _world_with_op(cash=100000.0)
+    op2 = COperation(entity_id="op_test_2", name="op_test_2",
+                     town=TOWN_IRON, output="metal", inputs={},
+                     capacity=100.0, workforce=0.0, labourers=0.0,
+                     skilled=0.0, price=1.0, margin=2.0,
+                     sector="metal")
+    cw.operations[op2.entity_id] = op2
+    # company_for_source(op) keys on source_id: op2 needs its own
+    # company or it owes 22.0 but pays 0.0 (no cash).
+    comp2 = Company(entity_id="company_0002", name="company_0002",
+                    town=TOWN_IRON, kind="construction",
+                    source_id="op_test_2", cash=100000.0)
+    _reg.add(comp2)
+    _fiscal(w, cw, day=1)
+    assert len([r for r in w.tax_payments if r.day == 1]) == 2
+    victim = [r for r in w.tax_payments if r.operation == "op_test_2"][0]
+    w.tax_payments = [r for r in w.tax_payments if r is not victim]
+    _passed, _checks, gaps = w.validate()
+    assert any("tax paid 22.000000 != treasury fiscal credit 44.000000" in g
+               for g in gaps), gaps
+
+
+def test_coverage_census_survives_checkpoint():
+    w, cw, _reg, _comp, _op = _world_with_op(cash=100000.0)
+    _fiscal(w, cw, day=1)
+    _fiscal(w, cw, day=2)
+    blob = pickle.dumps(w)
+    w2 = pickle.loads(blob)
+    assert w2.tax_census_by_day == w.tax_census_by_day
+    assert w2.tax_payment_totals(day=1) == w.tax_payment_totals(day=1)
+    assert w2.tax_payment_totals(day=2) == w.tax_payment_totals(day=2)
+    assert _coverage_gaps(w2) == []
+
+
+def test_coverage_tamper_tax_still_caught_and_coverage_clean():
+    w, cw, _reg, _comp, _op = _world_with_op(cash=100000.0)
+    _fiscal(w, cw, day=1)
+    _fiscal(w, cw, day=2)
+    w.tax_payments[0].tax_paid += 1.0
+    _passed, _checks, gaps = w.validate()
+    assert [g for g in gaps if "tax" in g.lower()], gaps
+    assert _coverage_gaps(w) == []
+
+
+def test_coverage_recomputation_clean(tmp_path):
+    w, cw, _reg, _comp, _op = _world_with_op(cash=100000.0)
+    _fiscal(w, cw, day=1)
+    _fiscal(w, cw, day=2)
+    out = _recompute(w, tmp_path)
+    assert out["figures"]["gov_tax_validation_passed"] is True
+    assert out["figures"]["gov_tax_coverage_gaps"] == 0
+    assert out["figures"]["gov_tax_coverage_gap_list"] == []
+    assert out["figures"]["gov_tax_validation_gaps"] == []
+
+
+def test_coverage_recomputation_row_plus_credit_deletion(tmp_path):
+    w, cw, _reg, _comp, op = _world_with_op(cash=100000.0)
+    _fiscal(w, cw, day=1)
+    _fiscal(w, cw, day=2)
+    victim = [r for r in w.tax_payments if r.day == 2][0]
+    w.tax_payments = [r for r in w.tax_payments if r is not victim]
+    rev = w.fiscal_tax_revenue_by_day[2]
+    rev["country"] -= victim.paid_country
+    rev["state"] -= victim.paid_state
+    rev["county"] -= victim.paid_county
+    rev["town"] -= victim.paid_town
+    out = _recompute(w, tmp_path)
+    assert out["figures"]["gov_tax_validation_passed"] is False
+    assert out["figures"]["gov_tax_coverage_gaps"] == 1
+    assert "op_test_1" in out["figures"]["gov_tax_coverage_gap_list"][0]

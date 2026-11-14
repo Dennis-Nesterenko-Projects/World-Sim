@@ -51,11 +51,34 @@ def register(ctx):
                     {"day": int(r.day), "enterprise": r.enterprise,
                      "operation": r.operation,
                      "tax_due": float(r.tax_due)})
+    # :23632 tax-coverage reader, same predicate as validate(): every
+    # (day, operation) in the fiscal step's per-day census must have a
+    # row, and a day with a nonzero treasury fiscal credit but no rows
+    # is an orphaned credit. TOL 1e-6.
+    tax_census = dict(getattr(gov, "tax_census_by_day", {}) or {})
+    tax_row_keys = {(int(r.day), r.operation) for r in tax_rows}
+    tax_row_days = {int(r.day) for r in tax_rows}
+    tax_coverage_list = []
+    for _d in sorted(tax_census):
+        for _op, _due in sorted(tax_census[_d].items()):
+            if (_d, _op) not in tax_row_keys:
+                tax_coverage_list.append(
+                    f"tax coverage day {_d}: operation {_op} in taxable "
+                    f"census but no tax row (expected due {float(_due):.6f})")
+    for _d in sorted(tax_rev_by_day):
+        if _d in tax_row_days:
+            continue
+        _credited = sum((tax_rev_by_day.get(_d) or {}).values())
+        if abs(_credited) > TOL_TRACE:
+            tax_coverage_list.append(
+                f"tax coverage day {_d}: treasury fiscal credit "
+                f"{_credited:.6f} with no tax rows (orphaned credit)")
     tax_gaps = []
     if tax_row_gap > TOL_TRACE:
         tax_gaps.append(f"tax row identity worst gap {tax_row_gap:.6f}")
     if tax_credit_gap > TOL_TRACE:
         tax_gaps.append(f"tax paid-vs-credited worst gap {tax_credit_gap:.6f}")
+    tax_gaps.extend(tax_coverage_list)
     tax_passed = not tax_gaps
     tax_payment = {
             "mode": "post-fix",
@@ -91,6 +114,8 @@ def register(ctx):
         "figures": {
             "gov_tax_validation_passed": tax_passed,
             "gov_tax_validation_gaps": tax_gaps,
+            "gov_tax_coverage_gaps": len(tax_coverage_list),
+            "gov_tax_coverage_gap_list": tax_coverage_list,
         },
         "report": {"tax_payment": tax_payment},
         "csvs": [str(out / "TaxPayments.csv")],
