@@ -274,6 +274,10 @@ class BacklogLot:
     qty: float
     age: int = 0
     buyer: str = ""  # "household" or company entity_id
+    # TC1: the operation this lot belongs to ("" when the lot is
+    # not an operation-deficit lot). Carried so a later fill of
+    # the lot credits the right operation's tool stock.
+    op_id: str = ""
 
 
 @dataclass
@@ -374,6 +378,11 @@ class MarketDayRecord:
     flow_to_buyers: float = 0.0
     flow_to_distributor: float = 0.0
     flow_to_distributor_contract: float = 0.0
+    # TC1: flow bought by the country pool (need item + surplus
+    # mop-up). Enters the flow identity as its own term, so the
+    # identity reads supply = to_buyers + to_distributor +
+    # to_distributor_contract + to_pool + unsold.
+    flow_to_pool: float = 0.0
     unsold_flow: float = 0.0
     filled_today: float = 0.0
     filled_backlog: float = 0.0
@@ -400,6 +409,35 @@ class MarketDayRecord:
     gap_stock: float = 0.0
     gap_backlog: float = 0.0
     gap_demand: float = 0.0
+
+
+class _PoolBuyer:
+    """Adapter letting a country's construction pool buy on the
+    market (TC1). `.cash` delegates to the country capital pool:
+    a debit charges capital (spent total), a credit credits it
+    (earned total), so `_transfer`'s `buyer.cash -= amount` lands
+    on the pool exactly once. Not a Company: no registry entry,
+    no cash account, no contracts. Buyer key "pool:<country_id>".
+    """
+
+    def __init__(self, market: "MarketWorld", country_id: str):
+        self._market = market
+        self.country_id = country_id
+        self.entity_id = f"pool:{country_id}"
+        self.name = f"Pool {country_id}"
+
+    @property
+    def cash(self) -> float:
+        return self._market.cw.pool_capital(self.country_id)
+
+    @cash.setter
+    def cash(self, value: float) -> None:
+        cw = self._market.cw
+        old = cw.pool_capital(self.country_id)
+        if value < old:
+            cw.charge_capital(self.country_id, old - value)
+        elif value > old:
+            cw.credit_capital(self.country_id, value - old)
 
 
 # ---------------------------------------------------------------- world
@@ -447,6 +485,20 @@ class MarketWorld:
         # settle (old behaviour: buyer free, seller paid by the
         # capital pool in full). Diagnostic only, never a default.
         self._spot_settle_off = False
+        # TC1 tool-chain state (single-sourced from _market_day,
+        # never recomputed elsewhere). Per-(day, town) tool record:
+        # bought (op fills + pool buys), op_fills, pool_bought,
+        # pool_surplus_bought, producer_cash (seller-received over
+        # producer sales: spot fills + contract flow deliveries +
+        # distributor buys; distributor resales excluded -- the
+        # producer was already paid at the buy), filled, physical,
+        # filled_minus_physical. Deferred fill credits, applied in
+        # step() after _step_market: op entity_id -> tools to add
+        # to its tool_stock; country -> tools to add to its pool.
+        self._tc1_pre_fix_control = False
+        self.tool_day: Dict[Tuple[int, str], Dict[str, float]] = {}
+        self._tc1_op_fills_pending: Dict[str, float] = {}
+        self._tc1_pool_pending: Dict[str, float] = {}
         self.transfer_log: List[Dict[str, object]] = []
         # R7: transfer-tax shares that could not be paid to any
         # government (town in neither registry nor settlement
@@ -638,6 +690,45 @@ class MarketWorld:
         return best_id
 
     # -- money ---------------------------------------------------------
+    def _tc1_pool_buyer(self, buyer_key: str):
+        """Pool adapter for a "pool:<country>" buyer key, else None.
+
+        TC1: the country pool buys tools on the market (its need
+        item, and the surplus mop-up). The adapter is stateless
+        apart from the market reference; a fresh one per call is
+        fine.
+        """
+        if not isinstance(buyer_key, str):
+            return None
+        if not buyer_key.startswith("pool:"):
+            return None
+        return _PoolBuyer(self, buyer_key[5:])
+
+    def _apply_tc1_credits(self) -> None:
+        """Apply deferred TC1 fill credits after _step_market.
+
+        Operation fills add to the operation's tool_stock;
+        pool buys add to the country's pool tools stock. Deferred
+        (not credited at fill time) so every (town, good) market
+        day in the step reads the same pre-market stocks: the
+        pool-need apportionment and the seller capacities are
+        order-independent across towns. A fill for an operation
+        that no longer exists is ignored for stock (the money
+        already moved; noted in the build report).
+        """
+        pending_op = getattr(self, "_tc1_op_fills_pending", None) or {}
+        for op_id, qty in list(pending_op.items()):
+            op = self.cw.operations.get(op_id)
+            if op is not None and qty > 0:
+                op.tool_stock += qty
+        pending_pool = getattr(self, "_tc1_pool_pending", None) or {}
+        for country, qty in list(pending_pool.items()):
+            if qty > 0:
+                self.cw.pool_stock(country)["tools"] = (
+                    self.cw.pool_stock(country).get("tools", 0.0) + qty)
+        self._tc1_op_fills_pending = {}
+        self._tc1_pool_pending = {}
+
     def _transfer(self, buyer, seller, amount: float, town: str,
                   kind: str) -> float:
         """Company -> company sale at `amount`, tax split to tiers.
@@ -749,6 +840,11 @@ class MarketWorld:
             return
         self._ensure_state()
         self._step_market()
+        # TC1: deferred fill credits (operation tool stocks, pool
+        # tools stock) land after the whole market step, so no
+        # (town, good) day inside it reads a half-credited stock.
+        if not getattr(self, "_tc1_pre_fix_control", False):
+            self._apply_tc1_credits()
 
     def run(self, days: int) -> "MarketWorld":
         for _ in range(days):
@@ -1059,7 +1155,11 @@ class MarketWorld:
         backlog_open = sum(lot.qty for lot in lots)
         items: List[List[object]] = []
         for lot in lots:
-            items.append([lot.buyer, lot.qty, "backlog"])
+            # TC1: the item keeps the lot's operation, so a later
+            # fill of the lot credits the right operation's tool
+            # stock. (getattr: pre-TC1 checkpoints lack op_id.)
+            items.append([lot.buyer, lot.qty, "backlog",
+                          getattr(lot, "op_id", "")])
         buyer_demand: Dict[str, float] = {}
         today_items_demand = 0.0
         demand_unmatched = 0.0
@@ -1077,6 +1177,100 @@ class MarketWorld:
             today_items_demand += d
             buyer_demand[comp.entity_id] = buyer_demand.get(
                 comp.entity_id, 0.0) + d
+        # TC1: operation tool deficits and the country pool's tool
+        # need become ordinary "today" demand items for good ==
+        # "tools" only, post-fix. The routing needs seller
+        # companies, so it runs only when a registry is attached
+        # (reg is None in a standalone market, where no company
+        # exists to sell). One item per operation with tool_stock
+        # < tool_required, qty = deficit net of the operation's
+        # outstanding backlog (a deficit already carried as backlog
+        # is not demanded twice). Backlog lots for the same
+        # operation stay as "backlog" items and fill first.
+        # The BUYER of an operation's tools is the country pool,
+        # not the operation's company: pre-fix the cost was charged
+        # to country capital, and that incidence is preserved; the
+        # fix is that the producing enterprise is now PAID, at the
+        # market price, through the settlement. Making the company
+        # pay was tried and REVERTED 2026-11-13: companies start
+        # near zero cash, the tool purchases drove them insolvent
+        # (mass "bankruptcy: company insolvent" closures), the
+        # primary sector died input-starved, metal hit 0.0, and
+        # every site froze by day 75 on the canonical run
+        # (ops 52, farms 0, food produced 0.0 at day 360). The
+        # 4th item element still names the operation, so the fill
+        # credits the operation's tool stock; only the payer is
+        # the pool. A company-pays incidence is a follow-up lane,
+        # gated on a working company-cash economy.
+        if (good == "tools" and not getattr(
+                self, "_tc1_pre_fix_control", False)
+                and reg is not None):
+            # One pass over the backlog lots for this (town,
+            # good): per-operation and per-buyer outstanding
+            # totals. A per-operation scan here would be
+            # O(operations x lots) a day on a backlog that grows
+            # every day, which blows the D20 time ratio.
+            _tc1_out_by_op = {}
+            _tc1_out_by_buyer = {}
+            for _lot in lots:
+                if _lot.op_id:
+                    _tc1_out_by_op[_lot.op_id] = (
+                        _tc1_out_by_op.get(_lot.op_id, 0.0) + _lot.qty)
+                _tc1_out_by_buyer[_lot.buyer] = (
+                    _tc1_out_by_buyer.get(_lot.buyer, 0.0) + _lot.qty)
+            pool_country = self.cw._country_of_town(town)
+            pool_key = f"pool:{pool_country}"
+            for op in self.cw.operations.values():
+                if op.town != town or op.tool_required <= 0:
+                    continue
+                if op.tool_stock >= op.tool_required:
+                    continue
+                deficit = op.tool_required - op.tool_stock
+                outstanding = _tc1_out_by_op.get(op.entity_id, 0.0)
+                qty = max(0.0, deficit - outstanding)
+                if qty <= 0:
+                    continue
+                items.append([pool_key, qty, "today",
+                              op.entity_id])
+                today_items_demand += qty
+                buyer_demand[pool_key] = buyer_demand.get(
+                    pool_key, 0.0) + qty
+            # The country pool buys its tool need for this town's
+            # construction sites: the FULL remaining requirement
+            # (tools_required minus tools_delivered over the town's
+            # sites), net of the pool stock apportioned by need
+            # across the country's towns and of the pool's
+            # outstanding backlog in this town. A one-day need
+            # would leave the pool just-in-time with no buffer,
+            # so sites stall whenever supply dips; the pool is the
+            # construction stockholder and holds the pipeline's
+            # tools as inventory. Buyer key "pool:<country>".
+            # No lantern term: no lantern exists on any chain
+            # with a market (the lantern lives only in
+            # UnifiedWorld, which has no market).
+            site_need = 0.0
+            country_need = 0.0
+            for site in self.cw.sites.values():
+                if not site.duration:
+                    continue
+                td = (site.tools_required
+                      - getattr(site, "tools_delivered", 0.0))
+                if self.cw._country_of_town(site.town) == pool_country:
+                    country_need += td
+                    if site.town == town:
+                        site_need += td
+            pool_stock_now = self.cw.pool_stock(pool_country).get(
+                "tools", 0.0)
+            stock_share = (pool_stock_now * site_need / country_need
+                           if country_need > 0 else 0.0)
+            pool_outstanding = _tc1_out_by_buyer.get(pool_key, 0.0)
+            pool_qty = max(0.0, site_need - stock_share
+                           - pool_outstanding)
+            if pool_qty > 0:
+                items.append([pool_key, pool_qty, "today", ""])
+                today_items_demand += pool_qty
+                buyer_demand[pool_key] = buyer_demand.get(
+                    pool_key, 0.0) + pool_qty
 
         dist = self._distributor_for(town, good)
         dist_comp = (reg.companies.get(dist.company_id)
@@ -1089,10 +1283,20 @@ class MarketWorld:
         flow_cap_remaining: Optional[float] = None
         flow_to_distributor = 0.0
         flow_to_distributor_contract = 0.0
+        flow_to_pool = 0.0
         sold_from_stock = 0.0
         sold_stock_to_backlog = 0.0
         sold_stock_to_today = 0.0
         shadow = 0.0
+        # TC1 tool-chain accumulators for this (town, good) day.
+        # op fills: tools credited to operations (spot, contract,
+        # stock sales); pool buys: tools credited to the country
+        # pool (need item + surplus mop-up); producer cash:
+        # seller-received over producer sales only.
+        tc1_op_fills = 0.0
+        tc1_pool_bought = 0.0
+        tc1_pool_surplus_bought = 0.0
+        tc1_producer_cash = 0.0
         # :19942 spot settlement accumulators for this day record.
         spot_settled_qty = 0.0
         spot_settled_cash = 0.0
@@ -1104,13 +1308,17 @@ class MarketWorld:
             return seller_comp.get(op_id)
 
         def fill_from_sellers(buyer_key: str, qty: float,
-                              vintage: str) -> float:
+                              vintage: str, op_id: str = "") -> float:
             """Fill `qty` of one demand item from flow sellers, in
-            ask/quality order. Returns the filled amount."""
+            ask/quality order. Returns the filled amount. TC1:
+            `op_id` names the operation a tools fill belongs to
+            ("" for non-operation items); its fill is recorded
+            for the deferred tool-stock credit."""
             nonlocal flow_to_buyers, flow_cap_remaining
             nonlocal spot_settled_qty, spot_settled_cash
             nonlocal spot_settled_tax, spot_seller_received
             nonlocal spot_unpaid_qty
+            nonlocal tc1_op_fills, tc1_pool_bought, tc1_producer_cash
             filled = 0.0
             for eid in sorted(seller_remaining,
                               key=lambda e: seller_ask[e] / seller_q[e]):
@@ -1125,10 +1333,42 @@ class MarketWorld:
                     flow_cap_remaining -= take
                     if take <= 0:
                         break
+                # TC1 fix: cap pool fills by affordability (the
+                # Phase 4.5 pattern at ~:1900). A pool fill never
+                # exceeds available pool cash / clearing; the
+                # remainder stays unfilled (deferred), never
+                # overdrawn. Tools only, flag off under
+                # --tc1-pre-fix-control.
+                if (good == "tools"
+                        and not getattr(self, "_tc1_pre_fix_control", False)
+                        and buyer_key.startswith("pool:")
+                        and clearing is not None and clearing > 0):
+                    _pool_buyer = self._tc1_pool_buyer(buyer_key)
+                    _affordable = max(0.0, _pool_buyer.cash / clearing)
+                    take = min(take, _affordable)
+                if take <= 0 and not getattr(
+                        self, "_tc1_pre_fix_control", False):
+                    break
                 seller_remaining[eid] = avail - take
                 flow_to_buyers += take
                 filled += take
                 qty -= take
+                # TC1: record the fill for the deferred credit.
+                # An operation fill credits the operation's tool
+                # stock; a pool fill credits the country pool.
+                if good == "tools" and not getattr(
+                        self, "_tc1_pre_fix_control", False):
+                    if op_id:
+                        tc1_op_fills += take
+                        self._tc1_op_fills_pending[op_id] = (
+                            self._tc1_op_fills_pending.get(op_id, 0.0)
+                            + take)
+                    elif buyer_key.startswith("pool:"):
+                        tc1_pool_bought += take
+                        _pc = buyer_key[5:]
+                        self._tc1_pool_pending[_pc] = (
+                            self._tc1_pool_pending.get(_pc, 0.0)
+                            + take)
                 sc = company_of_op(eid)
                 if sc is not None:
                     key = (buyer_key, sc.entity_id)
@@ -1143,6 +1383,10 @@ class MarketWorld:
                 if buyer_key != "household":
                     buyer_comp = (reg.companies.get(buyer_key)
                                   if reg is not None else None)
+                    if buyer_comp is None:
+                        # TC1: the country pool buys through its
+                        # adapter (no registry entry).
+                        buyer_comp = self._tc1_pool_buyer(buyer_key)
                     if (clearing is not None
                             and not self._spot_settle_off
                             and buyer_comp is not None
@@ -1154,6 +1398,11 @@ class MarketWorld:
                         spot_settled_cash += amount
                         spot_settled_tax += tax
                         spot_seller_received += amount - tax
+                        if good == "tools":
+                            # Producer sale: the seller is a
+                            # producing operation, paid in full
+                            # (gross minus tax).
+                            tc1_producer_cash += amount - tax
                         self.spot_sold_by_op[(day, eid)] = (
                             self.spot_sold_by_op.get((day, eid), 0.0)
                             + take)
@@ -1239,6 +1488,14 @@ class MarketWorld:
                                 and it[1] > 0:
                             cut = min(float(it[1]), delivered)
                             it[1] = float(it[1]) - cut
+                            # TC1: a cut of an operation's tools
+                            # item is a fill for that operation.
+                            if (good == "tools" and len(it) > 3
+                                    and it[3]):
+                                tc1_op_fills += cut
+                                self._tc1_op_fills_pending[it[3]] = (
+                                    self._tc1_op_fills_pending.get(
+                                        it[3], 0.0) + cut)
                             delivered -= cut
                             if delivered <= 0:
                                 break
@@ -1263,11 +1520,25 @@ class MarketWorld:
                     c.tax_on_deliveries += tax
                     c.delivered += delivered
                     c.outstanding -= delivered
+                    if good == "tools":
+                        # Producer sale: flow delivery from a
+                        # producing operation, paid in full (gross
+                        # minus tax). Read before the cut loop
+                        # below mutates `delivered`.
+                        tc1_producer_cash += delivered * c.price - tax
                     for it in items:
                         if it[0] == c.buyer_id and it[2] == "today" \
                                 and it[1] > 0:
                             cut = min(float(it[1]), delivered)
                             it[1] = float(it[1]) - cut
+                            # TC1: a cut of an operation's tools
+                            # item is a fill for that operation.
+                            if (good == "tools" and len(it) > 3
+                                    and it[3]):
+                                tc1_op_fills += cut
+                                self._tc1_op_fills_pending[it[3]] = (
+                                    self._tc1_op_fills_pending.get(
+                                        it[3], 0.0) + cut)
                             delivered -= cut
                             if delivered <= 0:
                                 break
@@ -1354,8 +1625,14 @@ class MarketWorld:
                 if take <= 0:
                     continue
                 sc = company_of_op(eid)
-                self._transfer(dist_comp, sc, take * clearing,
-                               town, "distributor_buy")
+                _tax = self._transfer(dist_comp, sc, take * clearing,
+                                      town, "distributor_buy")
+                if good == "tools" and sc is not None:
+                    # Producer sale: the seller is a producing
+                    # operation, paid in full (gross minus tax).
+                    # When the seller has no company the transfer
+                    # moves nothing, so nothing is counted.
+                    tc1_producer_cash += take * clearing - _tax
                 dist.stock += take
                 dist.bought_total += take
                 dist.bought_value += take * clearing
@@ -1453,22 +1730,81 @@ class MarketWorld:
                     - flow_to_distributor_contract)
         backlog_items = [it for it in items if it[2] == "backlog"]
         today_items = [it for it in items if it[2] == "today"]
+        # TC1: on a supply-constrained good the shadow household
+        # backlog grows unboundedly (about 120 units a day for
+        # tools against about 14 of supply) and would eat every
+        # unit before any paid operation or pool demand is reached.
+        # Money-moving operation and pool items therefore fill
+        # first; the household keeps the remainder. Stable sorts
+        # keep the order inside each class. Tools only, flag off
+        # under --tc1-pre-fix-control.
+        tc1_active = (good == "tools" and not getattr(
+            self, "_tc1_pre_fix_control", False))
+
+        # TC1 fill order for tools: money-moving operation and
+        # pool items before the shadow household backlog, which
+        # grows unboundedly (about 120 units a day for tools
+        # against about 14 of supply) and would otherwise eat
+        # every unit before any paid demand is reached. Stable
+        # partitions keep the order inside each class. Tools only,
+        # flag off under --tc1-pre-fix-control. (A three-rank
+        # operations-first order was tried and REVERTED 2026-11-13:
+        # it starved the pool to 0.0 bought through day 50, sites
+        # never completed, and operations collapsed 16 to 2 by day
+        # 50 on the 75-day market run. The pool is the growth
+        # engine and must be fed continuously, not after the
+        # operations clear.)
+        def _tc1_rank(it):
+            return 0 if ((len(it) > 3 and str(it[3]))
+                         or str(it[0]).startswith("pool:")) else 1
+
+        if tc1_active:
+            backlog_items = ([it for it in backlog_items
+                             if _tc1_rank(it) == 0]
+                             + [it for it in backlog_items
+                                if _tc1_rank(it) != 0])
+            today_items = ([it for it in today_items
+                           if _tc1_rank(it) == 0]
+                           + [it for it in today_items
+                              if _tc1_rank(it) != 0])
         for it in backlog_items:
             if float(it[1]) <= 0:
                 continue
-            filled = fill_from_sellers(str(it[0]), float(it[1]), "backlog")
+            filled = fill_from_sellers(str(it[0]), float(it[1]),
+                                       "backlog",
+                                       str(it[3]) if len(it) > 3 else "")
             it[1] = float(it[1]) - filled
         total_today = sum(float(it[1]) for it in today_items)
         supply_left = sum(seller_remaining.values())
         if total_today > 0 and supply_left > 0:
+            if tc1_active:
+                # TC1 today items fill in full first; the rest
+                # share only the remainder pro-rata as before.
+                for it in today_items:
+                    if _tc1_rank(it) != 0 or float(it[1]) <= 0:
+                        continue
+                    if supply_left <= 0:
+                        break
+                    filled = fill_from_sellers(
+                        str(it[0]), min(float(it[1]), supply_left),
+                        "today",
+                        str(it[3]) if len(it) > 3 else "")
+                    it[1] = float(it[1]) - filled
+                    supply_left -= filled
+                total_today = sum(float(it[1]) for it in today_items
+                                  if _tc1_rank(it) != 0)
             for it in today_items:
                 if float(it[1]) <= 0:
+                    continue
+                if tc1_active and _tc1_rank(it) == 0:
                     continue
                 if supply_left >= total_today:
                     want = float(it[1])
                 else:
                     want = float(it[1]) * supply_left / total_today
-                filled = fill_from_sellers(str(it[0]), want, "today")
+                filled = fill_from_sellers(str(it[0]), want, "today",
+                                           str(it[3])
+                                           if len(it) > 3 else "")
                 it[1] = float(it[1]) - filled
                 supply_left -= filled
 
@@ -1486,6 +1822,15 @@ class MarketWorld:
                     continue
                 take = min(dist.stock, qty, cap_room)
                 buyer_key = str(it[0])
+                # TC1 fix: cap pool fills by affordability (same
+                # pattern as Phase 3 and Phase 4.5). A pool fill
+                # never exceeds available pool cash / clearing.
+                if (good == "tools"
+                        and not getattr(self, "_tc1_pre_fix_control", False)
+                        and buyer_key.startswith("pool:")
+                        and clearing is not None and clearing > 0):
+                    _pool_buyer = self._tc1_pool_buyer(buyer_key)
+                    take = min(take, max(0.0, _pool_buyer.cash / clearing))
                 if buyer_key == "household":
                     shadow += take * clearing
                     self.mkt_shadow_total += take * clearing
@@ -1518,6 +1863,10 @@ class MarketWorld:
                     dist.handling_earned += handling_fee
                 else:
                     buyer_c = reg.companies.get(buyer_key) if reg else None
+                    if buyer_c is None:
+                        # TC1: the country pool buys through its
+                        # adapter (no registry entry).
+                        buyer_c = self._tc1_pool_buyer(buyer_key)
                     tax = self._transfer(buyer_c, dist_comp,
                                          take * clearing, town,
                                          "distributor_sale")
@@ -1537,7 +1886,66 @@ class MarketWorld:
                     sold_stock_to_backlog += take
                 else:
                     sold_stock_to_today += take
+                # TC1: record the stock-sale fill for the deferred
+                # credit (an operation fill credits the operation,
+                # a pool fill credits the country pool).
+                if good == "tools" and not getattr(
+                        self, "_tc1_pre_fix_control", False):
+                    if len(it) > 3 and it[3]:
+                        tc1_op_fills += take
+                        self._tc1_op_fills_pending[it[3]] = (
+                            self._tc1_op_fills_pending.get(it[3], 0.0)
+                            + take)
+                    elif buyer_key.startswith("pool:"):
+                        tc1_pool_bought += take
+                        _pc = buyer_key[5:]
+                        self._tc1_pool_pending[_pc] = (
+                            self._tc1_pool_pending.get(_pc, 0.0) + take)
                 it[1] = qty - take
+
+        # --- Phase 4.5 (TC1): pool buys the remaining tool surplus.
+        # After spot allocation and distributor stock sales, any
+        # unsold tool flow is bought by the country pool at the
+        # clearing price (producer paid via _transfer, seller
+        # received counted as producer cash). The pool is the
+        # buyer of last resort for the stock it feeds to
+        # construction sites, so filled == produced exactly on
+        # every tools day. The stock credit is DEFERRED (pending
+        # dict, applied after _step_market) so the next town's
+        # pool-need item still reads the pre-market stock. Capped
+        # by pool affordability; an unaffordable remainder stays
+        # unsold and the §2.4 identity fails loud for that day. A
+        # seller with no company cannot settle, so its flow stays
+        # unsold rather than unpaid.
+        if (good == "tools" and not getattr(
+                self, "_tc1_pre_fix_control", False)
+                and clearing is not None and clearing > 0):
+            pool_country = self.cw._country_of_town(town)
+            pool_buyer = self._tc1_pool_buyer(f"pool:{pool_country}")
+            for eid in sorted(seller_remaining,
+                              key=lambda e: seller_ask[e] / seller_q[e]):
+                avail = seller_remaining.get(eid, 0.0)
+                if avail <= 0:
+                    continue
+                affordable = max(0.0, pool_buyer.cash / clearing)
+                take = min(avail, affordable)
+                if take <= 0:
+                    continue
+                sc = company_of_op(eid)
+                if sc is None:
+                    continue
+                tax = self._transfer(pool_buyer, sc, take * clearing,
+                                     town, "pool_buy")
+                seller_remaining[eid] = avail - take
+                flow_to_pool += take
+                tc1_pool_bought += take
+                tc1_pool_surplus_bought += take
+                tc1_producer_cash += take * clearing - tax
+                self._tc1_pool_pending[pool_country] = (
+                    self._tc1_pool_pending.get(pool_country, 0.0)
+                    + take)
+                key = (f"pool:{pool_country}", sc.entity_id)
+                pair_fulfilled[key] = pair_fulfilled.get(key, 0.0) + take
 
         # --- Phase 5: remaining unfilled becomes backlog lots. ---
         # Exact per-vintage fills, from measured item remainders:
@@ -1555,20 +1963,27 @@ class MarketWorld:
         lot_idx = 0
         for it in items:
             qty = float(it[1])
+            # TC1: the lot keeps the operation it belongs to, so a
+            # later fill credits the right operation's tool stock.
+            # Age matching is by (buyer, op_id), exact.
+            item_op = str(it[3]) if len(it) > 3 else ""
             if it[2] == "backlog":
                 age = 0
                 while lot_idx < len(lots):
                     src_lot = lots[lot_idx]
                     lot_idx += 1
-                    if src_lot.buyer == str(it[0]):
+                    if (src_lot.buyer == str(it[0])
+                            and src_lot.op_id == item_op):
                         age = src_lot.age
                         break
                 if qty > 0:
                     aged_lots.append(BacklogLot(qty=qty, age=age,
-                                                buyer=str(it[0])))
+                                                buyer=str(it[0]),
+                                                op_id=item_op))
             elif qty > 0:
                 aged_lots.append(BacklogLot(qty=qty, age=0,
-                                            buyer=str(it[0])))
+                                            buyer=str(it[0]),
+                                            op_id=item_op))
         self.backlog[(town, good)] = aged_lots
         backlog_close = sum(lot.qty for lot in aged_lots)
         unsold_flow = sum(seller_remaining.values())
@@ -1591,6 +2006,7 @@ class MarketWorld:
             ask_mean=ask_mean, flow_to_buyers=flow_to_buyers,
             flow_to_distributor=flow_to_distributor,
             flow_to_distributor_contract=flow_to_distributor_contract,
+            flow_to_pool=flow_to_pool,
             unsold_flow=unsold_flow, filled_today=filled_today,
             filled_backlog=filled_backlog, sold_from_stock=sold_from_stock,
             new_unfilled=today_remaining,
@@ -1608,15 +2024,37 @@ class MarketWorld:
             spot_unpaid_qty=spot_unpaid_qty)
         # Flow identity: contract flow to a distributor buyer was
         # netted out of flow_to_buyers at fill time, so it appears
-        # as its own term here.
+        # as its own term here. TC1: the pool buy is its own term
+        # too (flow_to_pool).
         rec.gap_flow = supply - (flow_to_buyers + flow_to_distributor
                                  + flow_to_distributor_contract
-                                 + unsold_flow)
+                                 + flow_to_pool + unsold_flow)
         rec.gap_stock = 0.0  # finalised in _close_distributor_day
         rec.gap_backlog = 0.0
         rec.gap_demand = ((today_items_demand + backlog_open)
                           - (filled_today + filled_backlog + backlog_close))
         self.day_records.append(rec)
+        # TC1 §2.1: per-(day, town) tool-chain record, single-
+        # sourced from this day's accumulators. filled counts
+        # every flow disposition (buyers + distributor + contract
+        # + pool); physical is the seller supply; the identity
+        # filled - physical must be 0.0 within 1e-6 every day
+        # post-fix (it equals -unsold_flow, which the pool mop-up
+        # drives to zero). Under the pre-fix control the TC1
+        # accumulators are 0.0 and the identity records the old
+        # behaviour's gap honestly.
+        if good == "tools":
+            _filled = (flow_to_buyers + flow_to_distributor
+                       + flow_to_distributor_contract + flow_to_pool)
+            self.tool_day[(day, town)] = {
+                "bought": tc1_op_fills + tc1_pool_bought,
+                "op_fills": tc1_op_fills,
+                "pool_bought": tc1_pool_bought,
+                "pool_surplus_bought": tc1_pool_surplus_bought,
+                "producer_cash": tc1_producer_cash,
+                "filled": _filled,
+                "physical": supply,
+                "filled_minus_physical": _filled - supply}
         # Module lane publish: today's unfilled share (premium)
         # and leftover unfilled qty for the module need signal.
         _shares = getattr(self, "unfilled_share_today", None)
@@ -2200,6 +2638,7 @@ class MarketWorld:
         for r in self.day_records:
             gap = abs(r.supply - (r.flow_to_buyers + r.flow_to_distributor
                                   + r.flow_to_distributor_contract
+                                  + getattr(r, "flow_to_pool", 0.0)
                                   + r.unsold_flow))
             worst_flow = max(worst_flow, gap)
             r.gap_flow = gap

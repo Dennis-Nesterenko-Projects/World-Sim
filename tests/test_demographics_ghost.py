@@ -112,7 +112,12 @@ def test_merge_day_identity(full_run):
     # -365.2137 -> -363.9665. Refreshed Town.population moves
     # the merge-day residual on the refreshed chain; the
     # conservation identity itself still holds exactly.
-    assert rec["final_delta"] == pytest.approx(-363.9665, abs=1.0)
+    # TC1 RE-BASELINE (2026-11-13, SE-panel ruling register 2845-2887 Q1):
+    # final_delta -363.9665 -> -365.66343413218533. The merge-day residual
+    # moves because the frozen-op economy changes refreshed Town.population
+    # on the merge chain; the conservation identity itself still holds
+    # exactly (series days 245/246/247/250/360 all ~0.0).
+    assert rec["final_delta"] == pytest.approx(-365.66343413218533, abs=1.0)
     assert MERGED not in demo.settlement_cohorts
     for name, tc in demo.settlement_cohorts.items():
         s = next(x for x in demo.exp.settlements if x.name == name)

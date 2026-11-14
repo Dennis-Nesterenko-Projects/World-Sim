@@ -25,9 +25,9 @@ Run:  PYTHONHASHSEED=0 python runners/run_dist_contracts.py
 Out:  <out>/figures.json, <out>/dist_contracts_daily.json,
       <out>/dist_contracts_report.json
 Days: 360 (default), seed 20261024.
-Baseline: the :19942 fixed figures at bde98fa9 (ops 361, capital
-996959.67, ...; the unmodified runner reproduces them 12/12
-exact). The FOOD fixed figures (8aa1bf21) are retired for this
+Baseline: the TC13 fixed figures at 86d3d6ab (ops 363, capital
+831972.12, ...; the unmodified runner reproduces them 12/12
+exact). The :19942 fixed figures (bde98fa9) are retired for this
 lane; the lane records its own new baseline.
 
 ONE labelled run-scenario event only: day-22 the iron town coal
@@ -51,6 +51,17 @@ TaxPayments.csv (one row per taxed operation per stepped day) and
 accepts --tamper-tax (inflates the first row's tax_paid by +1.0,
 diagnostic only, never a default). This lane closes
 gaps-log:15712.
+
+TC1 extension (2026-11-13): tool replenishment routes through the
+market / distributor chain (see the TC1 brief): operation tool
+deficits become market demand items, the country pool buys its
+tool need on the market, and the pool buys the remaining tool
+surplus, so the producing enterprise is paid and filled ==
+produced on every tools day. This runner writes ToolsChain.csv
+(one row per town per stepped day) and accepts
+--tc1-pre-fix-control (restores the old pool-draw replenishment
+and pool-add production; the control run must reproduce the TC13
+base figures 12/12). This lane closes gaps-log:14694.
 """
 
 from __future__ import annotations
@@ -97,22 +108,23 @@ RUN_WORLD = (
 )
 
 BASELINE = {
-    # TC13 dispatch baseline = the :19942 fixed baseline at bde98fa9
-    # (verified: the unmodified runner reproduces it 12/12 exact).
-    # The FOOD fixed figures (8aa1bf21) are retired; the lane's own
-    # new baseline is recorded by the verifier from runs A/B.
-    "ops": 361,
-    "capital": 996959.67,
-    "demographics": 26769.11520034098,
-    "produced": 133263.98511933436,
-    "household": 162380.26179191464,
-    "institutional": 166.29812250799154,
-    "dist_buys": 131677.79404730338,
-    "dist_sales": 131677.79404730385,
-    "hungry": 20777.142836839208,
-    "unmet": 804238.0818853836,
-    "closures": 0.0,
-    "farms": 34.0,
+    # TC1 dispatch baseline = the TC13 fixed baseline at 86d3d6ab
+    # (verified: the unmodified runner reproduces it 12/12 exact;
+    # probe hidden_files/tc1-tool-chain-baseline-probe.json).
+    # The :19942 fixed baseline (bde98fa9) is retired; the lane's
+    # own new baseline is recorded by the verifier from runs A/B.
+    "ops": 363,
+    "capital": 831972.12,
+    "demographics": 26650.809705116983,
+    "produced": 126243.91783028484,
+    "household": 153413.02393890993,
+    "institutional": 2113.4686864630617,
+    "dist_buys": 91933.94317620342,
+    "dist_sales": 91933.94317620371,
+    "hungry": 21059.403543797216,
+    "unmet": 810688.8781248527,
+    "closures": 1.0,
+    "farms": 30.0,
     "validation_passed": True,
 }
 
@@ -165,6 +177,12 @@ def main() -> int:
     # behaviour. --tamper-tax inflates the first tax payment's
     # tax_paid by +1.0 so the tax identity must fail.
     ap.add_argument("--tamper-tax", action="store_true")
+    # TC1 diagnostic flag, never a default, never shipped
+    # behaviour. --tc1-pre-fix-control restores the old pool-draw
+    # replenishment and the old pool-add production (the bypass
+    # this lane replaces): the control run must reproduce the
+    # TC13 base figures 12/12 on the new code.
+    ap.add_argument("--tc1-pre-fix-control", action="store_true")
     args = ap.parse_args()
     days = args.days
     label = args.label
@@ -182,6 +200,10 @@ def main() -> int:
     comp_world = fert._find_obj("CompaniesWorld")
     if args.pre_fix_control and market is not None:
         market._spot_settle_off = True
+    if args.tc1_pre_fix_control:
+        fert.cw._tc1_pre_fix_control = True
+        if market is not None:
+            market._tc1_pre_fix_control = True
 
     daily = []
     for day in range(1, days + 1):
@@ -296,6 +318,74 @@ def main() -> int:
     if tax_credit_gap > TOL_TRACE:
         tax_gaps.append(f"tax paid-vs-credited worst gap {tax_credit_gap:.6f}")
     tax_passed = not tax_gaps
+    # TC1 tool-chain measurement: recomputed from the §2.1 record
+    # rows alone (the verifier's channel), independent of the
+    # builder's code path. Merges the construction per-day record
+    # (worn / pool-drawn, per town) with the market per-(day, town)
+    # record (bought via market, producer cash, filled - physical).
+    # The lantern column is 0.0 on the canonical chain (no lantern
+    # exists where a market exists; the lantern leg is measured on
+    # the unified runner).
+    cw = fert.cw
+    tc1_towns = sorted({t for (_d, t) in
+                        (getattr(market, "tool_day", {}) or {}).keys()})
+    if not tc1_towns:
+        tc1_towns = sorted(cw.towns.keys())
+    tc1_rows = []
+    for _day in range(1, days + 1):
+        _cwrec = (getattr(cw, "tools_day", {}) or {}).get(_day, {}) or {}
+        for _town in tc1_towns:
+            _mrec = (getattr(market, "tool_day", {}) or {}).get(
+                (_day, _town), {}) or {}
+            tc1_rows.append({
+                "day": _day, "town": _town,
+                "tools_worn": float(
+                    (_cwrec.get("worn_by_town", {}) or {}).get(_town, 0.0)),
+                "tools_bought_via_market": float(
+                    _mrec.get("bought", 0.0)),
+                "tools_pool_drawn": float(
+                    (_cwrec.get("pool_drawn_by_town", {}) or {}).get(
+                        _town, 0.0)),
+                "tools_producer_cash_from_sales": float(
+                    _mrec.get("producer_cash", 0.0)),
+                "tools_lantern_drawn": 0.0,
+                "tools_filled_minus_physical": float(
+                    _mrec.get("filled_minus_physical", 0.0))})
+    tc1_worn_total = sum(r["tools_worn"] for r in tc1_rows)
+    tc1_bought_total = sum(r["tools_bought_via_market"] for r in tc1_rows)
+    tc1_pool_drawn_total = sum(r["tools_pool_drawn"] for r in tc1_rows)
+    tc1_producer_cash_total = sum(
+        r["tools_producer_cash_from_sales"] for r in tc1_rows)
+    tc1_identity_worst = max(
+        (abs(r["tools_filled_minus_physical"]) for r in tc1_rows),
+        default=0.0)
+    tc1_identity_bad_days = sorted(
+        {(r["day"], r["town"]) for r in tc1_rows
+         if abs(r["tools_filled_minus_physical"]) > TOL_TRACE})
+    tc1_pool_draw_days = sorted(
+        {r["day"] for r in tc1_rows if r["tools_pool_drawn"] > 1e-9})
+    tc1 = {
+        "mode": ("tc1-pre-fix-control" if args.tc1_pre_fix_control
+                 else "post-fix"),
+        "rows": len(tc1_rows),
+        "totals": {
+            "tools_worn": tc1_worn_total,
+            "tools_bought_via_market": tc1_bought_total,
+            "tools_pool_drawn": tc1_pool_drawn_total,
+            "tools_producer_cash": tc1_producer_cash_total,
+        },
+        "csv_identity_worst_gap": tc1_identity_worst,
+        "csv_identity_bad_days": tc1_identity_bad_days[:10],
+        "csv_identity_bad_days_total": len(tc1_identity_bad_days),
+        "pool_draw_days": tc1_pool_draw_days[:10],
+        "pool_draw_days_total": len(tc1_pool_draw_days),
+        "closing": bool(
+            (tc1_pool_drawn_total <= 1e-9
+             if not args.tc1_pre_fix_control
+             else tc1_pool_drawn_total > 0)
+            and tc1_identity_worst <= TOL_TRACE
+            and tc1_producer_cash_total > 0),
+    }
     totals = world.totals()
     f5totals = f5.totals()
     mkt = f5.market
@@ -321,6 +411,10 @@ def main() -> int:
         "market_validation_gaps": market_gaps,
         "gov_tax_validation_passed": tax_passed,
         "gov_tax_validation_gaps": tax_gaps,
+        "tools_worn_total": tc1_worn_total,
+        "tools_bought_via_market_total": tc1_bought_total,
+        "tools_pool_drawn_total": tc1_pool_drawn_total,
+        "tools_producer_cash_total": tc1_producer_cash_total,
     }
     repro_keys = ["ops", "capital", "demographics", "produced", "household",
                   "institutional", "dist_buys", "dist_sales", "hungry",
@@ -645,6 +739,7 @@ def main() -> int:
         "falsifiers": fals,
         "settling_checks": settling,
         "spot_settlement": spot,
+        "tool_chain": tc1,
         "tax_payment": {
             "mode": "post-fix",
             "tampered": tampered_tax,
@@ -724,6 +819,24 @@ def main() -> int:
                         str(r.operation), str(r.town), str(r.country),
                         repr(float(r.tax_due)), repr(float(r.tax_paid)),
                         repr(float(r.tax_uncollected))])
+    # TC1 CSV vault (floats written with repr() so the exact
+    # figure survives a read-back). One row per town per stepped
+    # day, single-sourced from the §2.1 records.
+    with open(out / "ToolsChain.csv", "w", newline="") as fh:
+        w = csv.writer(fh)
+        w.writerow(["day", "town", "tools_worn",
+                    "tools_bought_via_market", "tools_pool_drawn",
+                    "tools_producer_cash_from_sales",
+                    "tools_lantern_drawn",
+                    "tools_filled_minus_physical"])
+        for r in tc1_rows:
+            w.writerow([int(r["day"]), str(r["town"]),
+                        repr(float(r["tools_worn"])),
+                        repr(float(r["tools_bought_via_market"])),
+                        repr(float(r["tools_pool_drawn"])),
+                        repr(float(r["tools_producer_cash_from_sales"])),
+                        repr(float(r["tools_lantern_drawn"])),
+                        repr(float(r["tools_filled_minus_physical"]))])
     print(
         f"label={label} days={days} repro={repro_exact}/12 "
         f"contract_triggers={len(ctriggers)} "
@@ -740,7 +853,13 @@ def main() -> int:
         f"spot_margin_gap={spot_margin_gap:.3e} "
         f"tax_rows={len(tax_rows)} tax_paid={tax_paid_total:.2f} "
         f"tax_row_gap={tax_row_gap:.3e} tax_credit_gap={tax_credit_gap:.3e} "
-        f"tax_zero_cash_days={len(tax_zero_cash_days)}")
+        f"tax_zero_cash_days={len(tax_zero_cash_days)} "
+        f"tc1_rows={len(tc1_rows)} tc1_worn={tc1_worn_total:.2f} "
+        f"tc1_bought={tc1_bought_total:.2f} "
+        f"tc1_pool_drawn={tc1_pool_drawn_total:.2f} "
+        f"tc1_producer_cash={tc1_producer_cash_total:.2f} "
+        f"tc1_id_gap={tc1_identity_worst:.3e} "
+        f"tc1_closing={tc1['closing']}")
     return 0
 
 

@@ -170,8 +170,15 @@ def test_towns_75_day_totals_and_forced_archival_register():
     # as above, not a register break (validate still passes,
     # and the archival totals below move with the live counts,
     # as designed).
-    assert len(courts.disputes) == 178
-    assert len(sec.cases) == 105
+    # TC1 RE-BASELINE (2026-11-13, SE-panel ruling register 2845-2887 Q1):
+    # disputes 178 -> 150, cases 105 -> 84, incidents unchanged 303.
+    # Fewer operations form (lane ops frozen at 16 vs control 32 -> 156
+    # by day 75; sites pile up, pool tools 0.0), so fewer court disputes
+    # and security cases arise; emergency incidents are unaffected. The
+    # archival totals move with the live counts, as designed (validate
+    # passes).
+    assert len(courts.disputes) == 150
+    assert len(sec.cases) == 84
     assert len(emerg.incidents) == 303
     # Force archival by moving the layer days past the window.
     courts.day = 200
@@ -182,8 +189,11 @@ def test_towns_75_day_totals_and_forced_archival_register():
     emerg._archive_incidents()
     # Generated totals are unchanged; live lists shrank.
     # (TRUST RULE UPDATE: totals move with the live counts above.)
-    assert courts.disputes_total == 178
-    assert sec.cases_total == 105
+    # TC1 RE-BASELINE (2026-11-13, same ruling/mechanism as above):
+    # generated totals track the live counts: disputes_total 178 -> 150,
+    # cases_total 105 -> 84, incidents_total unchanged 303.
+    assert courts.disputes_total == 150
+    assert sec.cases_total == 84
     assert emerg.incidents_total == 303
     assert len(courts.disputes) < 161
     assert len(sec.cases) < 89

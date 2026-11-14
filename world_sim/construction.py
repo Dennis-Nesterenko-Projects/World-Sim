@@ -858,6 +858,17 @@ class ConstructionWorld:
         self.materials_consumed: Dict[str, float] = {k: 0.0 for k in SEED_STOCK}
         self.tools_consumed_total: float = 0.0
         self.tools_replenished_total: float = 0.0
+        # TC1 tool-chain record (single-sourced with the §2.1 vault
+        # figures): cumulative worn / pool-drawn / produced tools,
+        # plus the per-day record the §2.2 alarm reads. The
+        # pre-fix control flag restores the old pool-draw
+        # behaviour; default False is the shipped fix. The flag is
+        # set by the runners after construction, never by a default.
+        self.tools_worn_total: float = 0.0
+        self.tools_pool_draw_total: float = 0.0
+        self.tools_produced_total: float = 0.0
+        self.tools_day: Dict[int, Dict[str, float]] = {}
+        self._tc1_pre_fix_control: bool = False
         self.sites_started: int = 0
         self.sites_opened: int = 0
         self.sites_stalled_days: int = 0
@@ -1075,10 +1086,25 @@ class ConstructionWorld:
         return self.materials_stock_by_country[country_id]
 
     def charge_capital(self, country_id: str, amount: float) -> None:
-        """Debit a country's capital pool and its spent total."""
+        """Debit a country's capital pool and its spent total.
+
+        TC1 fix: floored at zero (flag off only). A charge never
+        takes capital below zero; the debit is truncated to the
+        available balance (a negative charge is a no-op, never a
+        credit). The market affordability cap is the primary guard;
+        the floor is the backstop so no path can overdraw. Under
+        --tc1-pre-fix-control the floor is off (pre-fix behavior
+        restored) so the control reproduces the TC13 baseline.
+        """
         self._ensure_pools()
-        self.capital_by_country[country_id] -= amount
-        self.capital_spent_by_country[country_id] += amount
+        if getattr(self, "_tc1_pre_fix_control", False):
+            debit = amount
+        else:
+            debit = min(amount, self.capital_by_country[country_id])
+            if debit < 0.0:
+                debit = 0.0
+        self.capital_by_country[country_id] -= debit
+        self.capital_spent_by_country[country_id] += debit
 
     def credit_capital(self, country_id: str, amount: float) -> None:
         """Credit a country's capital pool and its earned total."""
@@ -1159,10 +1185,19 @@ class ConstructionWorld:
         self.capital_by_country[self._country_of_town(town)] = float(value)
 
     def add_capital(self, town: str, delta: float) -> None:
+        # TC1 fix: floored at zero, same as charge_capital
+        # (flag off only; under --tc1-pre-fix-control the
+        # pre-fix unfloored behavior is restored). A negative
+        # delta never takes capital below zero; the debit is
+        # truncated to the available balance. No spent/earned
+        # bookkeeping here (this path never touched those totals).
         self._ensure_pools()
         cid = self._country_of_town(town)
-        self.capital_by_country[cid] = float(
-            self.capital_by_country[cid]) + float(delta)
+        new_value = float(self.capital_by_country[cid]) + float(delta)
+        if new_value < 0.0 and not getattr(
+                self, "_tc1_pre_fix_control", False):
+            new_value = 0.0
+        self.capital_by_country[cid] = new_value
 
     def materials_of(self, town: str) -> Dict[str, float]:
         # Returns the country's dict object itself, so in-place
@@ -3168,7 +3203,17 @@ class ConstructionWorld:
             tools_daily = site.tools_required / site.duration if site.duration else 0.0
             wage_daily = site.planned_workforce * _wage_for(self, site.town)
             mat_cost = sum(mat_daily[k] * MAT_PRICES[k] for k in mat_daily)
-            tools_cost = tools_daily * MAT_PRICES["tools"]
+            # TC1: post-fix the site tools charge is ZEROED. The
+            # country pays the market price once, through the pool
+            # purchase (the pool buys tools on the market); the
+            # list-price site charge on top would pay twice for
+            # the same tools. Under the pre-fix control the old
+            # charge runs unchanged. The PHYSICAL draw below is
+            # unchanged in both modes: sites still draw tools
+            # from the pool, and the new operation's tool stock
+            # still comes from site.tools_delivered.
+            tools_cost = (tools_daily * MAT_PRICES["tools"]
+                          if self._tc1_pre_fix_control else 0.0)
             daily_cost = mat_cost + tools_cost + wage_daily
             reasons = []
             # HOOK (companies/junk-hauling layer): a site whose
@@ -3655,6 +3700,28 @@ class ConstructionWorld:
                         rg.entity_id, self.academia_town))
 
     # -- one day ---------------------------------------------------------------
+    def _tc1_day_record(self) -> Dict[str, float]:
+        """Per-day TC1 tool-chain record for the current day.
+
+        Keys: worn (tools worn by operations), pool_drawn (tools
+        drawn from the pool for replenishment), produced (tools
+        added to the pool by the production loop). Created lazily;
+        old checkpoints lack tools_day, so every reader uses
+        getattr defaults.
+        """
+        rec = self.tools_day.get(self.day)
+        if rec is None:
+            rec = self.tools_day[self.day] = {
+                "worn": 0.0, "pool_drawn": 0.0, "produced": 0.0,
+                # Per-town splits for the §2.1 ToolsChain.csv
+                # (one row per town per day): the wear loop and
+                # the production loop both know the operation's
+                # town; a pool draw is attributed to the drawing
+                # operation's town.
+                "worn_by_town": {}, "pool_drawn_by_town": {},
+                "produced_by_town": {}}
+        return rec
+
     def step(self) -> None:
         self.day += 1
         # Production scaling, step 0: fold yesterday's published food
@@ -3679,26 +3746,58 @@ class ConstructionWorld:
             if op.tool_required > 0:
                 wear = op.capacity * TOOL_WEAR_PER_CAP
                 op.tool_stock = max(0.0, op.tool_stock - wear)
+                self.tools_worn_total += wear
+                _trec = self._tc1_day_record()
+                _trec["worn"] += wear
+                _trec["worn_by_town"][op.town] = (
+                    _trec["worn_by_town"].get(op.town, 0.0) + wear)
                 if op.tool_stock < op.tool_required:
                     deficit = op.tool_required - op.tool_stock
-                    op_country = self._country_of_town(op.town)
-                    op_stock = self.pool_stock(op_country)
-                    affordable = self.pool_capital(op_country) / MAT_PRICES["tools"] if MAT_PRICES["tools"] else 0.0
-                    take = min(deficit, op_stock.get("tools", 0.0), affordable)
-                    if take > 0:
-                        op.tool_stock += take
-                        self.tools_replenished_total += take
-                        op_stock["tools"] -= take
-                        cost = take * MAT_PRICES["tools"]
-                        self.charge_capital(op_country, cost)
+                    # TC1: post-fix the pool draw is DELETED.
+                    # Replenishment routes through the market /
+                    # distributor chain (the op's deficit becomes a
+                    # market demand item; the producer is paid).
+                    # Under the pre-fix control the old draw runs
+                    # unchanged, so the control reproduces the
+                    # pre-fix behaviour on the new code.
+                    if self._tc1_pre_fix_control:
+                        op_country = self._country_of_town(op.town)
+                        op_stock = self.pool_stock(op_country)
+                        affordable = self.pool_capital(op_country) / MAT_PRICES["tools"] if MAT_PRICES["tools"] else 0.0
+                        take = min(deficit, op_stock.get("tools", 0.0), affordable)
+                        if take > 0:
+                            op.tool_stock += take
+                            self.tools_replenished_total += take
+                            self.tools_pool_draw_total += take
+                            _trec = self._tc1_day_record()
+                            _trec["pool_drawn"] += take
+                            _trec["pool_drawn_by_town"][op.town] = (
+                                _trec["pool_drawn_by_town"].get(
+                                    op.town, 0.0) + take)
+                            op_stock["tools"] -= take
+                            cost = take * MAT_PRICES["tools"]
+                            self.charge_capital(op_country, cost)
         # Material / tool production replenishes each producing
         # operation town's country's stock (S0).
         for op in self.operations.values():
-            if op.output in ("lumber", "metal", "housing_material", "tools"):
+            # TC1: tools are EXCLUDED from the pool add post-fix
+            # (the same effective_capacity is offered as market
+            # seller supply the same day -- selling stock the
+            # pool never physically held). Under the pre-fix
+            # control the old add runs unchanged.
+            if op.output in ("lumber", "metal", "housing_material") or (
+                    op.output == "tools" and self._tc1_pre_fix_control):
                 op_stock = self.pool_stock(self._country_of_town(op.town))
                 op_stock[op.output] = (
                     op_stock.get(op.output, 0.0)
                     + op.effective_capacity)
+                if op.output == "tools":
+                    self.tools_produced_total += op.effective_capacity
+                    _trec = self._tc1_day_record()
+                    _trec["produced"] += op.effective_capacity
+                    _trec["produced_by_town"][op.town] = (
+                        _trec["produced_by_town"].get(op.town, 0.0)
+                        + op.effective_capacity)
         # Grid: maintenance first (existing infrastructure before new
         # construction), then generation/allocation for today.
         self._grid_maintenance()
@@ -3949,4 +4048,19 @@ class ConstructionWorld:
         # phase; a non-None value here means it leaked.
         if getattr(self, "_formation_ctx", None) is not None:
             gaps.append("formation index leaked outside formation phase")
+        # TC1 §2.2: post-fix, no tool replenishment may draw on the
+        # pool (replenishment routes through the market). The
+        # per-day pool-draw record is single-sourced with the §2.1
+        # vault figures. Under the pre-fix control the old pool
+        # draw is expected, so the alarm is off there.
+        if not getattr(self, "_tc1_pre_fix_control", False):
+            _bad_days = [d for d, r in
+                         getattr(self, "tools_day", {}).items()
+                         if float(r.get("pool_drawn", 0.0)) > 1e-9]
+            if _bad_days:
+                gaps.append(
+                    f"TC1: pool tool draw on days "
+                    f"{sorted(_bad_days)[:5]}"
+                    f"{'...' if len(_bad_days) > 5 else ''} "
+                    f"(post-fix replenishment must route via market)")
         return ValidationReport(passed=len(gaps) == 0, checks=checks, gaps=gaps)

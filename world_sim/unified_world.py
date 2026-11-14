@@ -391,6 +391,10 @@ class UnifiedWorld:
         self.cross_system: List[Dict] = []
         self._pending_wage_multiplier = 1.0
         self._tool_factor = 1.0
+        # TC1: lantern tool-draw counters (single-sourced with the
+        # §2.4 lantern identity): cumulative draw and per-day draws.
+        self.tools_lantern_draw_total: float = 0.0
+        self.tools_lantern_draw_by_day: Dict[int, float] = {}
         self._last_lantern_record = None
         self._graduates_recorded = False
         self._primary_permit_recorded = False
@@ -729,6 +733,10 @@ class UnifiedWorld:
         stock_before = self.cw.materials_stock.get("tools", 0.0)
         self._tool_factor = self.lantern_tool_factor()
         drawn = min(wear, stock_before)
+        # TC1: record the draw for the §2.4 lantern identity.
+        self.tools_lantern_draw_total += drawn
+        self.tools_lantern_draw_by_day[day] = (
+            self.tools_lantern_draw_by_day.get(day, 0.0) + drawn)
         self.cw.materials_stock["tools"] = max(0.0, stock_before - drawn)
         if self._tool_factor < 1.0:
             self.lantern.nodes["node_assembly"].output_multiplier *= self._tool_factor

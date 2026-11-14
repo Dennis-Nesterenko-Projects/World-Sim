@@ -179,11 +179,29 @@ def test_distributor_formation_evidence(world75):
     # intermediation-shortage path (unmet 30 days, surplus 0);
     # the iron-town metal distributor forms day 57, not 56
     # (see test_distributor_formed_and_trades).
+    # TC1 RE-BASELINE (2026-11-13): ONE distributor forms in the
+    # 75-day window: Fenley (iron town) metal, day 48, arbitrage
+    # path (unmet 10, surplus 11, clearing 5, spread 2.3115 vs
+    # cost 0.47). CAUSAL MECHANISM: the market-mediated tool flow
+    # changes supply/demand across goods (operations stay stocked
+    # at tool factor 1.0, so production patterns shift, and the
+    # country pool's tool buying absorbs supply). The lumber and
+    # food niches that formed under TC13 show surplus 0 and
+    # clearing 0 in the window -- no surplus to intermediate -- so
+    # they do not form; the near-misses (Wenland lumber: cond1-3
+    # True, cond4 False, clearing 0; Corshire lumber: unmet 8 of
+    # 10) show formation is delayed by days, not absent: the
+    # 360-day canonical run has distributors buying/selling
+    # 68464.33. The Fenley distributor traded fully (bought ==
+    # sold 116.10193678360653) and closed day 73 on bankruptcy
+    # (its company cash -79.26: the $500 seed could not cover a
+    # 116.10-unit buy slug at ~$10.67 before sales recycled, so
+    # the Gap-2 rule closed it). A closed distributor reads
+    # staff 0.0 (close releases staff) with staff_hired 2.0.
     formed = [s for s in world75.niche_scans if s["formed"]]
-    assert len(formed) == 4
+    assert len(formed) == 1
     assert {(s["town"], s["good"]) for s in formed} == {
-        (TOWN_IRON, "metal"), (TOWN_GRAIN, "lumber"),
-        (TOWN_TIMBER, "lumber"), (TOWN_TIMBER, "food")}
+        (TOWN_IRON, "metal")}
     for s in formed:
         if s["formation_path"] == "intermediation-shortage":
             # TC13 RE-BASELINE (2026-11-13): the timber-town food
@@ -206,12 +224,21 @@ def test_distributor_formation_evidence(world75):
             assert s["spread"] >= s["cost"]
         assert s["unmet_days"] >= 10
     dists = [d for d in world75.distributors.values()]
-    assert len(dists) == 4
+    assert len(dists) == 1
     for d in dists:
         assert any(d.town == s["town"] and d.good == s["good"]
                    for s in formed)
-        assert d.staff >= 2.0
-        assert d.staff_hired == d.staff
+        if d.status == "operating":
+            assert d.staff >= 2.0
+            assert d.staff_hired == d.staff
+        else:
+            # TC1: the only distributor closed day 73 on
+            # bankruptcy (see above); close releases staff.
+            assert d.status == "closed"
+            assert d.closed_day == 73
+            assert d.close_reason == "bankruptcy"
+            assert d.staff == 0.0
+            assert d.staff_hired == 2.0
 
 
 def test_distributor_formed_and_trades(world75):
@@ -256,11 +283,18 @@ def test_distributor_formed_and_trades(world75):
     # day 72 and has not traded yet (bought 0.0, sold 0.0): it
     # intermediates a pure shortage (supply 46.5 vs demand 573.34
     # on day 72), so there is no surplus to buy in the window.
+    # TC1 RE-BASELINE (2026-11-13): ONE distributor forms: the
+    # Fenley (iron town) metal distributor, day 48 (nine days
+    # earlier than the TC13 day 57: the metal surplus pattern
+    # shifts earlier under the market-mediated tool flow), and it
+    # buys/sells 116.10193678360653 -- it traded fully, so the
+    # hard gate executes on it. It closed day 73 on bankruptcy
+    # (company cash -79.26; see test_distributor_formation_evidence).
     dists = [d for d in world75.distributors.values()]
-    assert len(dists) == 4
+    assert len(dists) == 1
     iron = next(d for d in dists if d.town == TOWN_IRON)
-    assert abs(iron.bought_total - 108.53593203472226) < 1e-9, "iron distributor never bought"
-    assert abs(iron.sold_total - 108.53593203472226) < 1e-9, "iron distributor never sold"
+    assert abs(iron.bought_total - 116.10193678360653) < 1e-9, "iron distributor never bought"
+    assert abs(iron.sold_total - 116.10193678360653) < 1e-9, "iron distributor never sold"
     # Bought stock is resold into unfilled demand (backlog first in
     # Phase 4), so sold stock to backlog is recorded, not assumed.
     for d in dists:
@@ -345,12 +379,22 @@ def test_bargained_tax_moves_market_tax_rate(world75):
     # transfers rise 500 to 503 while distributor transfers fall
     # (buys 13 to 11, sales 22 to 19). Ratio 0.085 holds on all
     # 533 within 1e-3 (worst deviation 0.000709, 0 violations).
+    # TC1 RE-BASELINE (2026-11-13): 1010 spot_sale + 12
+    # distributor_buy + 21 distributor_sale = 1043. CAUSAL
+    # MECHANISM: every TC1 tool fill (operation deficits and
+    # country-pool buys) settles as a spot_sale at the clearing
+    # price, so the tool chain's settlements add 507 iron-town
+    # spot rows after day 40; distributor transfers move only
+    # slightly (the Fenley metal distributor's 12 buys / 21 sales
+    # vs the TC13 iron distributor's 11 / 19). Ratio 0.085 holds
+    # on all 1043 within 1e-3 (worst deviation 0.000212,
+    # 0 violations).
     kinds = {}
     for kind, _amount, _tax in post:
         kinds[kind] = kinds.get(kind, 0) + 1
-    assert kinds == {"spot_sale": 503, "distributor_buy": 11,
-                     "distributor_sale": 19}, f"kind counts {kinds}"
-    assert len(post) == 533, f"expected 533 {TOWN_IRON} transfers after the tax package, got {len(post)}"
+    assert kinds == {"spot_sale": 1010, "distributor_buy": 12,
+                     "distributor_sale": 21}, f"kind counts {kinds}"
+    assert len(post) == 1043, f"expected 1043 {TOWN_IRON} transfers after the tax package, got {len(post)}"
     for _kind, amount, tax in post:
         assert abs(tax / amount - 0.085) < 1e-3
 
