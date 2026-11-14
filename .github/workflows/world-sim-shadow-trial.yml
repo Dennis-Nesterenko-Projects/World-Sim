@@ -1,8 +1,8 @@
 # Sharding ADOPTED 2026-11-13 (SE-panel ruling register 2803-2844, third trial PASS):
 # each gate leg runs as TWO workflow runs (shard A and shard B) via the `files` input,
 # per hidden_files/q1-sharding-partition.md (A 857 collected / 840 selected / 17 deselected;
-# B 923 / 911 / 12). Each shard run checks itself; a leg passes only when BOTH shard runs
-# pass and counts sum to 1780 collected / 1751 selected / 29 deselected. Never mix sharded
+# B 930 / 918 / 12). Each shard run checks itself; a leg passes only when BOTH shard runs
+# pass and counts sum to 1787 collected / 1758 selected / 29 deselected. Never mix sharded
 # and unsharded legs in one cycle. --durations=20 adopted with Q2 (register 2760-2802).
 # World-Sim shadow-trial workflow — SE panel ruling 2026-10-31, TRIAL ONLY.
 # Shadow evidence only. Remote runs never serve as sole gate evidence.
@@ -11,7 +11,7 @@
 # only: the trial-3 checker demanded the literal text "29 deselected" in
 # the pytest summary line, which pytest-xdist (-n 2) never prints.
 # Trial-4's checker counts --deselect flags in this file (29) and
-# verifies collected counts via --collect-only (inputs expected_collected / expected_selected, defaults 1780/1751) instead.
+# verifies collected counts via --collect-only (inputs expected_collected / expected_selected, defaults 1787/1758) instead.
 # Lock 1 spans local
 # and remote runners as one global lock: the main agent triggers a run
 # only when the local suite lock is free, and no second GATE CYCLE is
@@ -39,14 +39,14 @@ on:
         default: "trial-1"
         type: string
       expected_collected:
-        description: "Expected tests collected without deselects (default 1780 = master HEAD; a lane passes base + its added tests)"
+        description: "Expected tests collected without deselects (default 1787 = master HEAD; a lane passes base + its added tests)"
         required: false
-        default: "1780"
+        default: "1787"
         type: string
       expected_selected:
-        description: "Expected tests collected with the 29 deselect flags (default 1751 = master HEAD; a lane passes base + its added tests)"
+        description: "Expected tests collected with the 29 deselect flags (default 1758 = master HEAD; a lane passes base + its added tests)"
         required: false
-        default: "1751"
+        default: "1758"
         type: string
       files:
         description: "Space-separated pytest paths for this shard (whole test files and/or individual node IDs); empty means the whole suite"
@@ -185,8 +185,8 @@ jobs:
           echo "collect-only counts verified: ${{ inputs.expected_collected }} / ${{ inputs.expected_selected }}"
           python3 - <<'PYEOF'
           import json, os, re, sys
-          expected_collected = int(os.environ.get("EXPECTED_COLLECTED", "1780"))
-          expected_selected = int(os.environ.get("EXPECTED_SELECTED", "1751"))
+          expected_collected = int(os.environ.get("EXPECTED_COLLECTED", "1787"))
+          expected_selected = int(os.environ.get("EXPECTED_SELECTED", "1758"))
           log_path = "suite.log"
           try:
               log = open(log_path, encoding="utf-8", errors="replace").read()
