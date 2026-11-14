@@ -7,6 +7,100 @@ from __future__ import annotations
 
 import csv
 
+from world_sim.emergent_generation import _slug
+
+
+# :23601 fix 2 (register 3098-3122 Q1): same sources as
+# MarketWorld.validate() -- permit join and timeline lifespans are
+# duplicated here, not imported from market.py, so the recomputation
+# stays an independent reader of the same live state.
+def _permit_sources(cw):
+    """Approved permits grouped for the ordinal join.
+
+    Returns (groups, town_slugs): groups[(town_slug, output_slug)] is
+    the list of (decision_day, append_index, permit) in site-creation
+    order; town_slugs are the cw town slugs, longest first.
+    """
+    permits = list(getattr(cw, "permits", None) or [])
+    groups = {}
+    for idx, p in enumerate(permits):
+        if getattr(p, "status", None) not in ("approved",
+                                              "approved_with_conditions"):
+            continue
+        key = (_slug(str(p.town)), _slug(str(p.output)))
+        groups.setdefault(key, []).append((int(p.decision_day), idx, p))
+    for k in groups:
+        groups[k].sort(key=lambda t: (t[0], t[1]))
+    towns = getattr(cw, "towns", None) or {}
+    town_slugs = sorted((_slug(str(t)) for t in towns),
+                        key=len, reverse=True)
+    return groups, town_slugs
+
+
+def _permit_for(oid, groups, town_slugs):
+    """(margin, capacity) for an op id via the ordinal permit join.
+
+    Capacity is scaled by 0.8 for approved_with_conditions, matching
+    _process_permits (cap = app.capacity * factor). Returns None when
+    the id does not parse or no permit joins (no-skip: the caller
+    records a named gap).
+    """
+    if not isinstance(oid, str) or not oid.startswith("ent_"):
+        return None
+    rest = oid[4:]
+    for ts in town_slugs:
+        if not rest.startswith(ts + "_"):
+            continue
+        out_n = rest[len(ts) + 1:]
+        head, _, n = out_n.rpartition("_")
+        if not head or not n.isdigit():
+            return None
+        key_out = "grain" if head == "farm" else head
+        grp = groups.get((ts, key_out))
+        if not grp or int(n) < 1 or int(n) > len(grp):
+            return None
+        p = grp[int(n) - 1][2]
+        factor = 0.8 if getattr(p, "status", None) == \
+            "approved_with_conditions" else 1.0
+        return (float(p.margin), float(p.capacity) * factor)
+    return None
+
+
+def _op_lifespans(cw):
+    """({op_id: opened_day}, {op_id: closure_day}) from the timeline."""
+    opened, closed = {}, {}
+    for e in list(getattr(cw, "timeline", None) or []):
+        kind = getattr(e, "kind", None)
+        eid = str(getattr(e, "entity_id", "") or "")
+        if not eid:
+            continue
+        if kind == "construction_opened":
+            opened.setdefault(eid, int(getattr(e, "day", 0)))
+        elif kind == "closure":
+            closed.setdefault(eid, int(getattr(e, "day", 0)))
+    return opened, closed
+
+
+def _closure_reasons(cw):
+    """{op_id: closure reason} from the timeline (duplicated, not
+    imported from market.py, so the recomputation stays an
+    independent reader). The reason prefix is the closure path,
+    measured per call site against _merge_day (fix 5, probe-fix5
+    grid 0 gaps on canonical 360d + 150d + 90d): "bankruptcy: ..."
+    closes AFTER the margin loop; "grain-starved: ..." closes AFTER
+    _merge_day (food step runs after the base chain containing it);
+    "input-starved: ..." closes BEFORE _merge_day. Unrecognized
+    reasons default to the pre-_merge_day bound; none exists on any
+    measured fixture."""
+    reasons = {}
+    for e in list(getattr(cw, "timeline", None) or []):
+        if getattr(e, "kind", None) != "closure":
+            continue
+        eid = str(getattr(e, "entity_id", "") or "")
+        if eid and eid not in reasons:
+            reasons[eid] = str(getattr(e, "reason", "") or "")
+    return reasons
+
 
 def register(ctx):
     market = ctx.market
@@ -46,6 +140,470 @@ def register(ctx):
         (abs(float(m["margin_paid_from_capital"])
              - (float(m["margin_due"]) - float(m["margin_on_sold"])))
          for m in margin_rows), default=0.0)
+    # :23601 aggregate + coverage + true-up recomputation.
+    _by_op = {}
+    _netted = {}
+    _tu_terminal = 0.0
+    _tu_closure = 0.0
+    _tu_rows = 0
+    for m in margin_rows:
+        _oid = str(m["operation_id"])
+        _due, _sold, _paid = _by_op.get(_oid, (0.0, 0.0, 0.0))
+        _by_op[_oid] = (_due + float(m["margin_due"]),
+                        _sold + float(m["margin_on_sold"]),
+                        _paid + float(m["margin_paid_from_capital"]))
+        _d = int(m["day"])
+        if m.get("true_up"):
+            _tu_rows += 1
+            if m["true_up"] == "terminal":
+                _tu_terminal += float(m["margin_on_sold"])
+            elif m["true_up"] == "closure":
+                _tu_closure += float(m["margin_on_sold"])
+            _netted[(_d, _oid)] = _netted.get((_d, _oid), 0.0) + float(m["sold_qty"])
+        else:
+            _netted[(_d - 1, _oid)] = _netted.get((_d - 1, _oid), 0.0) + float(m["sold_qty"])
+    _tu_agg_worst = 0.0
+    for _oid in _by_op:
+        _due, _sold, _paid = _by_op[_oid]
+        _tu_agg_worst = max(_tu_agg_worst, abs(_paid - (_due - _sold)))
+    _sold_by_op = market.spot_sold_by_op if market is not None else {}
+    _tu_unnetted = 0
+    _tu_unnetted_list = []
+    for (d, _oid), _qty in sorted(_sold_by_op.items()):
+        if float(_qty) <= 0.0:
+            continue
+        if _netted.get((int(d), str(_oid)), 0.0) < float(_qty) - TOL_TRACE:
+            _tu_unnetted += 1
+            if len(_tu_unnetted_list) < 10:
+                _tu_unnetted_list.append({"day": int(d), "operation_id": str(_oid),
+                                          "sold_qty": float(_qty)})
+    # :23601 fix (register 3073-3097 Q1): same four checks as
+    # MarketWorld.validate(), same TOL 1e-6, over ALL margin rows.
+    # Sale-day keying: true-up row day = sale day; ordinary row day
+    # D nets sale day D-1. The expected true-up set is re-derived
+    # from independent sources -- SpotSettlements.csv sold pairs for
+    # qty, the operation's ordinary-row rate for the rate -- not by
+    # re-summing spot_margin_rows. no_double_payment stays per-row.
+    _sold_settle = {}
+    for r in spot_rows:
+        _k = (int(r["day"]), str(r["seller_op_id"]))
+        _sold_settle[_k] = _sold_settle.get(_k, 0.0) + float(r["qty"])
+    _ord_cov = {}
+    for m in margin_rows:
+        if m.get("true_up"):
+            continue
+        _oid = str(m["operation_id"])
+        _sday = int(m["day"]) - 1
+        _ord_cov[(_sday, _oid)] = (_ord_cov.get((_sday, _oid), 0.0)
+                                    + float(m["sold_qty"]))
+    _live_ops = {}
+    _permit_groups = {}
+    _permit_towns = []
+    _opened_map = {}
+    _closed_map = {}
+    _cur_day = 0
+    if market is not None:
+        _cw = getattr(market, "cw", None)
+        if _cw is not None:
+            _live_ops = getattr(_cw, "operations", None) or {}
+            _permit_groups, _permit_towns = _permit_sources(_cw)
+            _opened_map, _closed_map = _op_lifespans(_cw)
+            _cur_day = max(int(getattr(market, "day", 0) or 0),
+                           int(getattr(_cw, "day", 0) or 0))
+    _dup_list = []
+    _over_list = []
+    _rate_list = []
+    _sign_list = []
+    _tu_qty_list = []
+    _dup_count = 0
+    _over_count = 0
+    _rate_count = 0
+    _sign_count = 0
+    _seen_keys = {}
+    _tu_seen = {}
+    for m in margin_rows:
+        _oid = str(m["operation_id"])
+        _sday = int(m["day"]) if m.get("true_up") else int(m["day"]) - 1
+        _kind = str(m.get("true_up") or "ordinary")
+        _k = (_sday, _oid, _kind)
+        _seen_keys[_k] = _seen_keys.get(_k, 0) + 1
+        if m.get("true_up"):
+            _tk = (_sday, _oid)
+            _tu_seen[_tk] = _tu_seen.get(_tk, 0) + 1
+    for (_sday, _oid, _kind), _n in sorted(_seen_keys.items()):
+        if _n > 1:
+            _dup_count += 1
+            if len(_dup_list) < 10:
+                _dup_list.append({"day": _sday, "operation_id": _oid,
+                                  "kind": _kind, "count": _n})
+    for (_sday, _oid), _n in sorted(_tu_seen.items()):
+        if _n > 1:
+            _dup_count += 1
+            if len(_dup_list) < 10:
+                _dup_list.append({"day": _sday, "operation_id": _oid,
+                                  "kind": "true-up", "count": _n})
+    for (_sday, _oid), _total in sorted(_netted.items()):
+        _sold = float(_sold_by_op.get((_sday, _oid), 0.0))
+        if _total > _sold + TOL_TRACE:
+            _over_count += 1
+            if len(_over_list) < 10:
+                _over_list.append({"day": _sday, "operation_id": _oid,
+                                   "netted": _total, "sold": _sold})
+    # :23601 fix 3 (register 3123-3147 Q1): rate-field cross-check on
+    # EVERY margin row (ordinary + true-up), qty-independent:
+    # margin_rate == authoritative rate within TOL. The on_sold check
+    # alone is vacuous at qty 0 and never reads the row's own rate
+    # field (F3). The due check is re-anchored to live capacity x
+    # authoritative rate -- NEVER the row's own rate field (the
+    # row-rate form self-verifies against a forged rate and is
+    # deleted, not kept). New figure: csv_margin_rate_field_gaps.
+    # CSV-alone path (market None) keeps the intra-op single-rate
+    # consistency fallback; a fully consistent rate-field forgery
+    # evades that path by construction (ruling open limitation).
+    _field_count = 0
+    _field_list = []
+    _due_count = 0
+    _due_list = []
+    _tu_due_count = 0
+    _tu_due_list = []
+    _qty_count = 0
+    _qty_list = []
+    _life_count = 0
+    _life_list = []
+    _content_seen = {}
+    _src_cache = {}
+    _rates_by_op = {}
+    _tu_qty_by_pair = {}
+    for m in margin_rows:
+        _oid = str(m["operation_id"])
+        _qty = float(m["sold_qty"])
+        _rate = float(m["margin_rate"])
+        _on_sold = float(m["margin_on_sold"])
+        _due = float(m["margin_due"])
+        _sday = int(m["day"]) if m.get("true_up") else int(m["day"]) - 1
+        if _qty < -TOL_TRACE:
+            _sign_count += 1
+            if len(_sign_list) < 10:
+                _sign_list.append({"day": int(m["day"]),
+                                   "operation_id": _oid,
+                                   "sold_qty": _qty})
+        elif _qty > TOL_TRACE:
+            _s_on = 1 if _on_sold > TOL_TRACE else (
+                -1 if _on_sold < -TOL_TRACE else 0)
+            _s_rate = 1 if _rate > TOL_TRACE else (
+                -1 if _rate < -TOL_TRACE else 0)
+            if _s_on != _s_rate:
+                _sign_count += 1
+                if len(_sign_list) < 10:
+                    _sign_list.append({"day": int(m["day"]),
+                                       "operation_id": _oid,
+                                       "margin_on_sold": _on_sold,
+                                       "margin_rate": _rate})
+        # Per-op sources, cached.
+        if _oid not in _src_cache:
+            _live = _live_ops.get(_oid)
+            if _live is not None:
+                _src_cache[_oid] = (
+                    float(getattr(_live, "margin")),
+                    getattr(_live, "capacity", None),
+                    getattr(_live, "opened_day", None),
+                    _cur_day, "current day")
+            else:
+                _pf = _permit_for(_oid, _permit_groups, _permit_towns)
+                _src_cache[_oid] = (
+                    (_pf[0] if _pf is not None else None),
+                    (_pf[1] if _pf is not None else None),
+                    _opened_map.get(_oid),
+                    _closed_map.get(_oid), "closed day")
+        _auth, _cap, _start, _end, _end_kind = _src_cache[_oid]
+        _rates_by_op.setdefault(_oid, set()).add(_rate)
+        if market is not None:
+            if _auth is None:
+                _rate_count += 1
+                if len(_rate_list) < 10:
+                    _rate_list.append({"day": int(m["day"]),
+                                       "operation_id": _oid,
+                                       "reason": "no rate source"})
+            else:
+                if abs(_rate - _auth) > TOL_TRACE:
+                    _field_count += 1
+                    if len(_field_list) < 10:
+                        _field_list.append({"day": int(m["day"]),
+                                            "operation_id": _oid,
+                                            "reason": "rate field mismatch",
+                                            "value": _rate - _auth})
+                if abs(_on_sold - _qty * _auth) > TOL_TRACE:
+                    _rate_count += 1
+                    if len(_rate_list) < 10:
+                        _rate_list.append({"day": int(m["day"]),
+                                           "operation_id": _oid,
+                                           "margin_on_sold": _on_sold,
+                                           "sold_qty": _qty, "rate": _auth})
+        # Due + sold_qty: ordinary capacity-basis rows only. Booking:
+        # due = basis x rate, sold_qty = min(sold, basis); the sold x
+        # rate due form is EXCLUDED (measured 76414/80313 gaps on the
+        # canonical run). The due check is anchored on the
+        # AUTHORITATIVE rate (fix 3): capacity x the row's own rate
+        # self-verifies against a forged rate and does not ship in
+        # any form. Sold here is settlements-derived (_sold_settle).
+        if (market is not None and not m.get("true_up")
+                and str(m.get("output_basis")) == "capacity"
+                and _cap is not None):
+            _capf = float(_cap)
+            if abs(_due - _capf * _auth) > TOL_TRACE:
+                _due_count += 1
+                if len(_due_list) < 10:
+                    _due_list.append({"day": int(m["day"]),
+                                      "operation_id": _oid,
+                                      "reason": "due mismatch",
+                                      "value": _due - _capf * _auth})
+            _sold = float(_sold_settle.get((_sday, _oid), 0.0))
+            if abs(_qty - min(_sold, _capf)) > TOL_TRACE:
+                _qty_count += 1
+                if len(_qty_list) < 10:
+                    _qty_list.append({"day": int(m["day"]),
+                                      "operation_id": _oid,
+                                      "reason": "sold_qty mismatch",
+                                      "value": _qty - min(_sold, _capf)})
+        # :23601 fix 5 (ii): true-up due pin -- same predicate
+        # as MarketWorld.validate(); needs only the row, so it runs
+        # in both paths (market present and CSV-alone).
+        if m.get("true_up") and abs(_due) > TOL_TRACE:
+            _tu_due_count += 1
+            if len(_tu_due_list) < 10:
+                _tu_due_list.append({"day": int(m["day"]),
+                                     "operation_id": _oid,
+                                     "reason": "true-up due nonzero",
+                                     "value": _due})
+        # Lifespan: sale day inside the op's booked day range.
+        if market is not None:
+            if _start is not None and _sday < int(_start) - 1:
+                _life_count += 1
+                if len(_life_list) < 10:
+                    _life_list.append({"day": _sday, "operation_id": _oid,
+                                       "reason": "row before op opened",
+                                       "value": _sday - int(_start)})
+            if _end is not None and _sday > int(_end):
+                _life_count += 1
+                if len(_life_list) < 10:
+                    _life_list.append({
+                        "day": _sday, "operation_id": _oid,
+                        "reason": ("row after op closed"
+                                   if _end_kind == "closed day"
+                                   else "row after current day"),
+                        "value": _sday - int(_end)})
+        # Content duplicate: actual-basis ordinary rows only.
+        if (not m.get("true_up")
+                and str(m.get("output_basis")) == "actual"
+                and _qty > TOL_TRACE):
+            _ckey = (_oid, _qty, _rate, _due, _on_sold,
+                     float(m["margin_paid_from_capital"]))
+            _content_seen.setdefault(_ckey, set()).add(_sday)
+        if m.get("true_up"):
+            _tk = (_sday, _oid)
+            _tu_qty_by_pair[_tk] = _tu_qty_by_pair.get(_tk, 0.0) + _qty
+    # CSV-alone path (market None): intra-op single-rate consistency.
+    if market is None:
+        for _oid, _rates in sorted(_rates_by_op.items()):
+            if len(_rates) > 1:
+                _rate_count += 1
+                if len(_rate_list) < 10:
+                    _rate_list.append({"day": -1, "operation_id": _oid,
+                                       "reason": "inconsistent rates",
+                                       "value": max(_rates) - min(_rates)})
+    _content_count = 0
+    _content_list = []
+    for _ckey, _days in sorted(_content_seen.items()):
+        if len(_days) > 1:
+            _content_count += 1
+            if len(_content_list) < 10:
+                _content_list.append({"day": min(_days),
+                                      "operation_id": _ckey[0],
+                                      "reason": "content duplicate",
+                                      "value": float(len(_days))})
+    _tu_qty_count = 0
+    for (_sday, _oid), _actual in sorted(_tu_qty_by_pair.items()):
+        _expected = (float(_sold_settle.get((_sday, _oid), 0.0))
+                     - float(_ord_cov.get((_sday, _oid), 0.0)))
+        if abs(_actual - _expected) > TOL_TRACE:
+            _tu_qty_count += 1
+            if len(_tu_qty_list) < 10:
+                _tu_qty_list.append({"day": _sday, "operation_id": _oid,
+                                     "true_up_qty": _actual,
+                                     "expected_qty": _expected})
+    # :23601 fix 4 (register 3284-3324 Q1): ordinary/terminal split
+    # from the booking calendar -- same predicate + TOL 1e-6 as
+    # MarketWorld.validate(). (A) ordinary row on a
+    # not-booking-ran pair; (B) ordinary row absent on a
+    # booking-ran pair with sold > 0 (sold == 0 pairs excluded:
+    # measured 13925/94238 booking-ran pairs on the canonical run
+    # have sold 0 and no row -- generator/distributor kinds never
+    # row); (C) true-up qty vs the booking-derived split, only
+    # when a true-up row exists. Fix 5 (i): grain-starved moves to
+    # the after bucket (end_live = closure day). Fix 5 (ii):
+    # true-up due pin (margin_due == 0.0 on true-up rows, X7).
+    # Fix 5 (iii): never-booked existence -- a gen/dist-kind or
+    # no-registry-company pair never ran booking, any ordinary row
+    # on it is a named never-booked gap (X8/X10). Sold here is
+    # settlements-derived
+    # (_sold_settle), the reader's independent source; validate()
+    # reads the live market record. CSV-alone path (market None)
+    # ships only the terminal-day clause: the terminal rows' day
+    # IS the final day (true_up_terminal is called once with it)
+    # and the final day's booking never ran, so no ordinary row
+    # may net it. Closure pairs are NOT pinned here (a capped
+    # booking-ran pair legitimately carries both an ordinary row
+    # and a closure row); the full predicate in validate() is the
+    # backstop. No terminal rows -> clause skipped (a run with no
+    # final-day sales has no terminal pair to forge).
+    _split_count = 0
+    _split_list = []
+    if market is not None:
+        _split_reasons = _closure_reasons(_cw) if _cw is not None else {}
+        # :23601 fix 5 (iii): never-booked existence reads the
+        # company registry via comp_world; absent registry -> the
+        # lookup is skipped, no gap invented.
+        _sp_registry = None
+        try:
+            _sp_reg = getattr(comp_world, "registry", None)
+            # Unlinked registry (bare fixtures / CSV-alone stubs:
+            # by_source empty) proves nothing about booking; see
+            # market.py.
+            if _sp_reg is not None and getattr(_sp_reg, "by_source", None):
+                _sp_registry = _sp_reg
+        except Exception:
+            _sp_registry = None
+        _sp_never_booked_cache = {}
+        _sp_ord_cnt = {}
+        _sp_ord_basis = {}
+        _sp_tu_qty = {}
+        _sp_tu_cnt = {}
+        for m in margin_rows:
+            _oid = str(m["operation_id"])
+            _sday = int(m["day"]) if m.get("true_up") else int(m["day"]) - 1
+            if m.get("true_up"):
+                _sp_tu_qty[(_sday, _oid)] = _sp_tu_qty.get(
+                    (_sday, _oid), 0.0) + float(m["sold_qty"])
+                _sp_tu_cnt[(_sday, _oid)] = _sp_tu_cnt.get(
+                    (_sday, _oid), 0) + 1
+            else:
+                _sp_ord_cnt[(_sday, _oid)] = _sp_ord_cnt.get(
+                    (_sday, _oid), 0) + 1
+                _sp_ord_basis[(_sday, _oid)] = str(m.get("output_basis"))
+        _sp_pairs = set(_sp_ord_cnt) | set(_sp_tu_cnt)
+        for (_d, _o), _s in _sold_settle.items():
+            if float(_s) > TOL_TRACE:
+                _sp_pairs.add((int(_d), str(_o)))
+        for (_sday, _oid) in sorted(_sp_pairs):
+            _sold = float(_sold_settle.get((_sday, _oid), 0.0))
+            if _oid in _src_cache:
+                _a, _c, _start, _end, _end_kind = _src_cache[_oid]
+            else:
+                _live = _live_ops.get(_oid)
+                if _live is not None:
+                    _a = float(getattr(_live, "margin"))
+                    _c = getattr(_live, "capacity", None)
+                    _start = getattr(_live, "opened_day", None)
+                    _end = _cur_day
+                    _end_kind = "current day"
+                else:
+                    _pf = _permit_for(_oid, _permit_groups, _permit_towns)
+                    _a = _pf[0] if _pf is not None else None
+                    _c = _pf[1] if _pf is not None else None
+                    _start = _opened_map.get(_oid)
+                    _end = _closed_map.get(_oid)
+                    _end_kind = "closed day"
+            if _end is not None and _end_kind == "closed day":
+                _reason = _split_reasons.get(_oid)
+                _end_live = (int(_end) if _reason is not None
+                             and (_reason.startswith("bankruptcy:")
+                                  or _reason.startswith("grain-starved:"))
+                             else int(_end) - 1)
+            elif _end is not None:
+                _end_live = int(_end)
+            else:
+                _end_live = None
+            if _start is None and _end is None:
+                _split_count += 1
+                if len(_split_list) < 10:
+                    _split_list.append({"day": _sday, "operation_id": _oid,
+                                        "reason": "no lifespan source",
+                                        "value": 0.0})
+                continue
+            _ran = True
+            if _sday + 1 > _cur_day:
+                _ran = False
+            elif _start is not None and _sday + 1 < int(_start):
+                _ran = False
+            elif _end_live is not None and _sday + 1 > _end_live:
+                _ran = False
+            # :23601 fix 5 (iii): gen/dist-kind or no-registry
+            # company -> booking never ran, regardless of lifespan.
+            _sp_never_booked = False
+            if _sp_registry is not None:
+                if _oid not in _sp_never_booked_cache:
+                    try:
+                        _cc = _sp_registry.company_for_source(_oid)
+                    except Exception:
+                        _cc = None
+                    _sp_never_booked_cache[_oid] = (
+                        _cc is None
+                        or getattr(_cc, "kind", None) in (
+                            "generator", "distributor"))
+                _sp_never_booked = _sp_never_booked_cache[_oid]
+            if _sp_never_booked:
+                _ran = False
+            if not _ran and _sp_ord_cnt.get((_sday, _oid), 0) > 0:
+                _split_count += 1
+                if len(_split_list) < 10:
+                    _split_list.append({
+                        "day": _sday, "operation_id": _oid,
+                        "reason": ("ordinary on never-booked pair"
+                                   if _sp_never_booked else
+                                   "ordinary on terminal/closure pair"),
+                        "value": 0.0})
+            if (_ran and _sold > TOL_TRACE
+                    and _sp_ord_cnt.get((_sday, _oid), 0) == 0):
+                _split_count += 1
+                if len(_split_list) < 10:
+                    _split_list.append({"day": _sday, "operation_id": _oid,
+                                        "reason": "ordinary absent on live pair",
+                                        "value": _sold})
+            if _sp_tu_cnt.get((_sday, _oid), 0) > 0:
+                if not _ran:
+                    _exp = _sold
+                    if abs(_sp_tu_qty[(_sday, _oid)] - _exp) > TOL_TRACE:
+                        _split_count += 1
+                        if len(_split_list) < 10:
+                            _split_list.append({"day": _sday, "operation_id": _oid,
+                                                "reason": "true-up qty != sold",
+                                                "value": _sp_tu_qty[(_sday, _oid)] - _exp})
+                elif (_sp_ord_cnt.get((_sday, _oid), 0) > 0
+                        and _sp_ord_basis.get((_sday, _oid)) == "capacity"
+                        and _c is not None):
+                    _exp = _sold - min(_sold, float(_c))
+                    if abs(_sp_tu_qty[(_sday, _oid)] - _exp) > TOL_TRACE:
+                        _split_count += 1
+                        if len(_split_list) < 10:
+                            _split_list.append({"day": _sday, "operation_id": _oid,
+                                                "reason": "true-up qty != sold-min(sold,cap)",
+                                                "value": _sp_tu_qty[(_sday, _oid)] - _exp})
+    else:
+        _term_days = [int(m["day"]) for m in margin_rows
+                      if m.get("true_up") == "terminal"]
+        if _term_days:
+            _term_day = max(_term_days)
+            for m in margin_rows:
+                if m.get("true_up"):
+                    continue
+                _sday = int(m["day"]) - 1
+                if _sday == _term_day:
+                    _split_count += 1
+                    if len(_split_list) < 10:
+                        _split_list.append({"day": _sday,
+                                            "operation_id": str(m["operation_id"]),
+                                            "reason": "ordinary on terminal pair",
+                                            "value": 0.0})
     spot = {
         "mode": "pre-fix-control" if args.pre_fix_control else "post-fix",
         "tampered": tampered,
@@ -66,6 +624,37 @@ def register(ctx):
         "csv_seller_received": sum(g["recv"] for g in spot_groups.values()),
         "csv_cash_identity_worst_gap": spot_cash_gap,
         "csv_margin_identity_worst_gap": spot_margin_gap,
+        "csv_margin_aggregate_worst_gap": _tu_agg_worst,
+        "csv_coverage_unnetted": _tu_unnetted,
+        "csv_coverage_unnetted_list": _tu_unnetted_list,
+        "csv_margin_duplicate_rows": _dup_count,
+        "csv_margin_duplicate_list": _dup_list,
+        "csv_margin_overnetted": _over_count,
+        "csv_margin_overnetted_list": _over_list,
+        "csv_margin_rate_gaps": _rate_count,
+        "csv_margin_rate_list": _rate_list,
+        "csv_margin_rate_field_gaps": _field_count,
+        "csv_margin_rate_field_list": _field_list,
+        "csv_margin_due_gaps": _due_count,
+        "csv_margin_due_list": _due_list,
+        "csv_margin_qty_gaps": _qty_count,
+        "csv_margin_qty_list": _qty_list,
+        "csv_margin_lifespan_gaps": _life_count,
+        "csv_margin_lifespan_list": _life_list,
+        "csv_margin_content_gaps": _content_count,
+        "csv_margin_content_list": _content_list,
+        "csv_margin_sign_gaps": _sign_count,
+        "csv_margin_sign_list": _sign_list,
+        "csv_true_up_qty_gaps": _tu_qty_count,
+        "csv_true_up_qty_list": _tu_qty_list,
+        "csv_true_up_due_gaps": _tu_due_count,
+        "csv_true_up_due_list": _tu_due_list,
+        "csv_margin_split_gaps": _split_count,
+        "csv_margin_split_list": _split_list,
+        "true_up_rows": _tu_rows,
+        "true_up_terminal_total": _tu_terminal,
+        "true_up_closure_total": _tu_closure,
+        "true_up_total": _tu_terminal + _tu_closure,
         "margin_paid_from_capital_total": sum(
             float(m["margin_paid_from_capital"]) for m in margin_rows),
         "margin_due_total": sum(float(m["margin_due"])
@@ -109,7 +698,8 @@ def register(ctx):
         w = csv.writer(fh)
         w.writerow(["day", "operation_id", "town", "output_basis",
                     "margin_rate", "margin_due", "sold_qty",
-                    "margin_on_sold", "margin_paid_from_capital"])
+                    "margin_on_sold", "margin_paid_from_capital",
+                    "true_up"])
         for m in margin_rows:
             w.writerow([int(m["day"]), str(m["operation_id"]),
                         str(m["town"]), str(m["output_basis"]),
@@ -117,7 +707,8 @@ def register(ctx):
                         repr(float(m["margin_due"])),
                         repr(float(m["sold_qty"])),
                         repr(float(m["margin_on_sold"])),
-                        repr(float(m["margin_paid_from_capital"]))])
+                        repr(float(m["margin_paid_from_capital"])),
+                        str(m.get("true_up", ""))])
     # TC13 CSV vault (floats written with repr() so the exact
     # figure survives a read-back).
     return {
