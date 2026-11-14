@@ -65,6 +65,7 @@ def f5_90():
 def f5_90_control():
     world = F5World(seed=SEED)
     world.market._spot_settle_off = True
+    world.market._margin_netting_off = True
     for _ in range(FIXTURE_DAYS):
         world.step()
     return world
@@ -127,8 +128,14 @@ def test_spot_sale_moves_cash_through_transfer_log(f5_90):
 def test_margin_netting_uses_previous_day_sales(f5_90):
     mkt = f5_90.market
     comp = f5_90.fertility._find_obj("CompaniesWorld")
-    sold = dict(mkt.spot_sold_by_op)
-    assert sold, "no spot-sold qty recorded in 90 days"
+    # :23625: the netted qty is the union of the three netted legs
+    # (spot + contract flow + Phase 2 buys).
+    sold = {}
+    for _src in (mkt.spot_sold_by_op, mkt.contract_sold_by_op,
+                 mkt.distributor_bought_by_op):
+        for _k, _v in _src.items():
+            sold[_k] = sold.get(_k, 0.0) + float(_v)
+    assert sold, "no sold qty recorded in 90 days"
     # :23601: true-up rows share the (day, operation) key with the
     # ordinary row booked that day (their day is the sale day, not
     # the booking day); this test proves next-day netting only, so
@@ -213,6 +220,13 @@ def test_spot_settle_flag_defaults_off():
     assert mkt._spot_settle_off is False
     mkt.step()
     assert mkt._spot_settle_off is False
+
+
+def test_margin_netting_flag_defaults_off():
+    mkt = MarketWorld(seed=SEED)
+    assert mkt._margin_netting_off is False
+    mkt.step()
+    assert mkt._margin_netting_off is False
 
 
 # :23601 fix tests (register 3073-3097 Q1) ---------------------------
@@ -477,3 +491,134 @@ def test_spot_section_flags_x8_never_booked_split_gap(tmp_path):
     assert rep["csv_margin_rate_gaps"] == 0
     assert rep["csv_margin_rate_field_gaps"] == 0
     assert rep["csv_margin_overnetted"] == 0
+
+
+# :23625 margin-netting (contract + Phase 2 legs; 2b recorded-not-netted).
+def test_per_leg_columns_sum_to_writer_dicts(f5_90):
+    mkt = f5_90.market
+    comp = f5_90.fertility._find_obj("CompaniesWorld")
+    rows = comp.spot_margin_rows
+    assert rows, "no margin row booked in 90 days"
+    # Contract + Phase 2 columns sum to the writer dicts over all
+    # rows (ordinary + true-up clawbacks carry their leg split);
+    # 2b sums over ordinary rows only (true-ups never carry 2b).
+    # Writer side counts sale days before the current day, plus
+    # final-day pairs with a terminal row (none on this fixture).
+    term_pairs = {(int(r["day"]), str(r["operation_id"])) for r in rows
+                  if r.get("true_up") == "terminal"}
+    for name, srcd, col, incl_term, ordinary_only in (
+            ("contract", mkt.contract_sold_by_op,
+             "contract_sold_qty", True, False),
+            ("distributor", mkt.distributor_bought_by_op,
+             "distributor_sold_qty", True, False),
+            ("distributor_2b", mkt.distributor_bought_2b_by_op,
+             "distributor_2b_qty", False, True)):
+        w = sum(float(q) for (d, _o), q in srcd.items()
+                if int(d) < FIXTURE_DAYS
+                or (incl_term and (int(d), _o) in term_pairs))
+        r = sum(float(x.get(col, 0.0)) for x in rows
+                if not ordinary_only or not x.get("true_up"))
+        assert r == pytest.approx(w, abs=TOL), \
+            f"{name} leg: rows {r} != sold {w}"
+    # Per ordinary row, each leg column is bounded by its writer
+    # qty at the sale day, and the 2b column equals it exactly
+    # (recorded, never capped -- it is not netted).
+    for r in rows:
+        if r.get("true_up"):
+            continue
+        sday = int(r["day"]) - 1
+        oid = str(r["operation_id"])
+        assert float(r.get("contract_sold_qty", 0.0)) <= float(
+            mkt.contract_sold_by_op.get((sday, oid), 0.0)) + TOL
+        assert float(r.get("distributor_sold_qty", 0.0)) <= float(
+            mkt.distributor_bought_by_op.get((sday, oid), 0.0)) + TOL
+        assert float(r.get("distributor_2b_qty", 0.0)) == pytest.approx(
+            float(mkt.distributor_bought_2b_by_op.get((sday, oid), 0.0)),
+            abs=TOL)
+        spot_res = (float(r["sold_qty"])
+                    - float(r.get("contract_sold_qty", 0.0))
+                    - float(r.get("distributor_sold_qty", 0.0)))
+        assert spot_res >= -TOL
+        assert spot_res <= float(
+            mkt.spot_sold_by_op.get((sday, oid), 0.0)) + TOL
+
+
+def test_contract_and_distributor_netting_reduces_capital_payment(f5_90):
+    mkt = f5_90.market
+    comp = f5_90.fertility._find_obj("CompaniesWorld")
+    by_day_op = {(int(r["day"]), str(r["operation_id"])): r
+                 for r in comp.spot_margin_rows if not r.get("true_up")}
+    checked_c = checked_d = 0
+    for (day, op_id), qty in sorted(mkt.contract_sold_by_op.items()):
+        if day + 1 > FIXTURE_DAYS or float(qty) <= 0.0:
+            continue
+        nxt = by_day_op.get((day + 1, op_id))
+        if nxt is None:
+            continue
+        assert float(nxt.get("contract_sold_qty", 0.0)) > 0.0
+        assert float(nxt["margin_paid_from_capital"]) == pytest.approx(
+            float(nxt["margin_due"]) - float(nxt["margin_on_sold"]),
+            abs=TOL)
+        checked_c += 1
+    for (day, op_id), qty in sorted(mkt.distributor_bought_by_op.items()):
+        if day + 1 > FIXTURE_DAYS or float(qty) <= 0.0:
+            continue
+        nxt = by_day_op.get((day + 1, op_id))
+        if nxt is None:
+            continue
+        assert float(nxt.get("distributor_sold_qty", 0.0)) > 0.0
+        assert float(nxt["margin_paid_from_capital"]) == pytest.approx(
+            float(nxt["margin_due"]) - float(nxt["margin_on_sold"]),
+            abs=TOL)
+        checked_d += 1
+    assert checked_c > 0, "no contract pair netted by a next-day row"
+    assert checked_d > 0, "no Phase 2 pair netted by a next-day row"
+
+
+def test_distributor_2b_buy_is_recorded_not_netted():
+    world = F5World(seed=SEED)
+    comp = world.fertility._find_obj("CompaniesWorld")
+    cw = world.market.cw
+    # Step until a live, margin-booked operation exists (none on
+    # day 5: operations open over the first weeks).
+    target = None
+    for _ in range(30):
+        world.step()
+        for op in cw.operations.values():
+            if op.kind in ("generator", "distributor"):
+                continue
+            if comp.registry.company_for_source(op.entity_id) is None:
+                continue
+            target = op
+            break
+        if target is not None:
+            break
+    assert target is not None, "no live margin-booked operation in 30 days"
+    cw.spot_sold_prev_day = {}
+    cw.contract_sold_prev_day = {}
+    cw.distributor_bought_prev_day = {}
+    cw.distributor_bought_2b_prev_day = {target.entity_id: 10.0}
+    before = len(comp.spot_margin_rows)
+    comp._merge_day()
+    rows = [r for r in comp.spot_margin_rows[before:]
+            if str(r["operation_id"]) == target.entity_id
+            and not r.get("true_up")]
+    assert len(rows) == 1, "expected exactly one new ordinary row"
+    row = rows[0]
+    assert float(row.get("distributor_2b_qty", -1.0)) == pytest.approx(
+        10.0, abs=TOL)
+    assert float(row["sold_qty"]) == pytest.approx(0.0, abs=TOL)
+    assert float(row["margin_on_sold"]) == pytest.approx(0.0, abs=TOL)
+    assert float(row["margin_paid_from_capital"]) == pytest.approx(
+        float(row["margin_due"]), abs=TOL)
+
+
+def test_tamper_contract_leg_column_fails_validation():
+    mkt = _bare_mkt_with_ordinary_pair()
+    _, _, gaps = mkt.validate()
+    assert not any("contract leg" in g for g in gaps)
+    row = dict(mkt.cw.spot_margin_rows[0])
+    row["contract_sold_qty"] = 1.0
+    mkt.cw.spot_margin_rows = [row]
+    _, _, gaps = mkt.validate()
+    assert any("contract leg" in g for g in gaps)

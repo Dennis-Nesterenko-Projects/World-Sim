@@ -336,6 +336,7 @@ def main() -> int:
     comp_world = fert._find_obj("CompaniesWorld")
     if args.pre_fix_control and market is not None:
         market._spot_settle_off = True
+        market._margin_netting_off = True
     if args.tc1_pre_fix_control:
         fert.cw._tc1_pre_fix_control = True
         if market is not None:
@@ -362,8 +363,15 @@ def main() -> int:
     # which have no next-day booking; closure booking stays in
     # world code (CompaniesWorld._merge_day). No figures computed
     # here, no CSVs written, no validate() called.
+    # :23625: pass the other netted legs too -- the terminal rows
+    # carry their leg split (contract + Phase 2); Phase 2b is
+    # never passed (never netted, never clawed back).
     if comp_world is not None and market is not None:
-        comp_world.true_up_terminal(market.spot_sold_by_op, days)
+        comp_world.true_up_terminal(
+            market.spot_sold_by_op, days,
+            contract_by_op=getattr(market, "contract_sold_by_op", None),
+            distributor_by_op=getattr(
+                market, "distributor_bought_by_op", None))
 
     # :19942 tamper control: inflate the first spot settlement
     # amount_paid by +1.0, and the same figure on its day record,

@@ -166,7 +166,21 @@ def register(ctx):
     for _oid in _by_op:
         _due, _sold, _paid = _by_op[_oid]
         _tu_agg_worst = max(_tu_agg_worst, abs(_paid - (_due - _sold)))
-    _sold_by_op = market.spot_sold_by_op if market is not None else {}
+    # :23625: the sold reference is the union of the three netted
+    # legs (spot + contract flow + Phase 2 buys). Phase 2b is NOT
+    # in the union: recorded, never netted (panel 3410-3423, B 5-0).
+    _spot_by_op = market.spot_sold_by_op if market is not None else {}
+    _contract_by_op = (getattr(market, "contract_sold_by_op", None) or {}
+                       if market is not None else {})
+    _dist2_by_op = (getattr(market, "distributor_bought_by_op", None) or {}
+                    if market is not None else {})
+    _dist2b_by_op = (getattr(market, "distributor_bought_2b_by_op", None)
+                     or {} if market is not None else {})
+    _sold_by_op = {}
+    for _src in (_spot_by_op, _contract_by_op, _dist2_by_op):
+        for (_d, _o), _q in _src.items():
+            _sold_by_op[(int(_d), str(_o))] = _sold_by_op.get(
+                (int(_d), str(_o)), 0.0) + float(_q)
     _tu_unnetted = 0
     _tu_unnetted_list = []
     for (d, _oid), _qty in sorted(_sold_by_op.items()):
@@ -188,6 +202,16 @@ def register(ctx):
     for r in spot_rows:
         _k = (int(r["day"]), str(r["seller_op_id"]))
         _sold_settle[_k] = _sold_settle.get(_k, 0.0) + float(r["qty"])
+    # :23625: the settlement-channel mirror -- contract flow
+    # deliveries + Phase 2 buys, same (day, seller_op_id) keying.
+    # Phase 2b settlements are excluded: never netted.
+    if market is not None:
+        for _r in (list(getattr(market, "contract_settlements", None)
+                        or [])
+                   + list(getattr(market, "distributor_settlements",
+                                  None) or [])):
+            _k = (int(_r["day"]), str(_r["seller_op_id"]))
+            _sold_settle[_k] = _sold_settle.get(_k, 0.0) + float(_r["qty"])
     _ord_cov = {}
     for m in margin_rows:
         if m.get("true_up"):
@@ -604,6 +628,41 @@ def register(ctx):
                                             "operation_id": str(m["operation_id"]),
                                             "reason": "ordinary on terminal pair",
                                             "value": 0.0})
+    # :23625 per-leg identity: the row columns must sum to the
+    # writer dicts per leg (contract + Phase 2 over ALL rows incl.
+    # true-up clawbacks, which carry their leg split; 2b over
+    # ordinary rows only -- true-ups never carry 2b, it is never
+    # netted). Writer side counts sale days before the current day,
+    # plus final-day pairs that have a terminal row (the terminal
+    # true-up covers them); 2b counts sale days before the current
+    # day only. Same predicate + TOL as MarketWorld.validate().
+    _term_pairs_r = {(int(m["day"]), str(m["operation_id"]))
+                     for m in margin_rows
+                     if m.get("true_up") == "terminal"}
+    _leg_rows_r = {"contract": 0.0, "distributor": 0.0,
+                   "distributor_2b": 0.0}
+    for _m in margin_rows:
+        _leg_rows_r["contract"] += float(_m.get("contract_sold_qty", 0.0))
+        _leg_rows_r["distributor"] += float(
+            _m.get("distributor_sold_qty", 0.0))
+        if not _m.get("true_up"):
+            _leg_rows_r["distributor_2b"] += float(
+                _m.get("distributor_2b_qty", 0.0))
+    _leg_gaps_r = {}
+    for _name, _src_r, _col_r, _incl in (
+            ("contract", _contract_by_op, "contract", True),
+            ("distributor", _dist2_by_op, "distributor", True),
+            ("distributor_2b", _dist2b_by_op, "distributor_2b", False)):
+        _w_r = 0.0
+        for (_d, _o), _q in _src_r.items():
+            if int(_d) < _cur_day or (
+                    _incl and (int(_d), str(_o)) in _term_pairs_r):
+                _w_r += float(_q)
+        _leg_gaps_r[_col_r] = (abs(_leg_rows_r[_col_r] - _w_r)
+                               if market is not None else 0.0)
+    _leg_contract_gap = _leg_gaps_r["contract"]
+    _leg_dist2_gap = _leg_gaps_r["distributor"]
+    _leg_2b_gap = _leg_gaps_r["distributor_2b"]
     spot = {
         "mode": "pre-fix-control" if args.pre_fix_control else "post-fix",
         "tampered": tampered,
@@ -651,6 +710,15 @@ def register(ctx):
         "csv_true_up_due_list": _tu_due_list,
         "csv_margin_split_gaps": _split_count,
         "csv_margin_split_list": _split_list,
+        "contract_sold_qty_total": sum(
+            float(v) for v in _contract_by_op.values()),
+        "distributor_bought_qty_total": sum(
+            float(v) for v in _dist2_by_op.values()),
+        "distributor_2b_qty_total": sum(
+            float(v) for v in _dist2b_by_op.values()),
+        "csv_margin_contract_qty_gap": _leg_contract_gap,
+        "csv_margin_distributor_qty_gap": _leg_dist2_gap,
+        "csv_margin_2b_recorded_gap": _leg_2b_gap,
         "true_up_rows": _tu_rows,
         "true_up_terminal_total": _tu_terminal,
         "true_up_closure_total": _tu_closure,
@@ -699,7 +767,8 @@ def register(ctx):
         w.writerow(["day", "operation_id", "town", "output_basis",
                     "margin_rate", "margin_due", "sold_qty",
                     "margin_on_sold", "margin_paid_from_capital",
-                    "true_up"])
+                    "true_up", "contract_sold_qty",
+                    "distributor_sold_qty", "distributor_2b_qty"])
         for m in margin_rows:
             w.writerow([int(m["day"]), str(m["operation_id"]),
                         str(m["town"]), str(m["output_basis"]),
@@ -708,7 +777,10 @@ def register(ctx):
                         repr(float(m["sold_qty"])),
                         repr(float(m["margin_on_sold"])),
                         repr(float(m["margin_paid_from_capital"])),
-                        str(m.get("true_up", ""))])
+                        str(m.get("true_up", "")),
+                        repr(float(m.get("contract_sold_qty", 0.0))),
+                        repr(float(m.get("distributor_sold_qty", 0.0))),
+                        repr(float(m.get("distributor_2b_qty", 0.0)))])
     # TC13 CSV vault (floats written with repr() so the exact
     # figure survives a read-back).
     return {

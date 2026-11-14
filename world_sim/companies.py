@@ -1290,9 +1290,43 @@ class CompaniesWorld:
                 # shape. In pre-fix control the market records no
                 # sales, so sold is 0 and the margin books in full
                 # (old behaviour).
+                # :23625: net the margin on units sold outside spot
+                # too -- contract flow deliveries (buyer paid in
+                # full via _transfer "contract_delivery") and Phase
+                # 2 distributor buys (distributor paid in full via
+                # _transfer "distributor_buy"). Each leg's take is
+                # capped in fixed order (spot, contract, Phase 2)
+                # against the booking basis, so the netted total
+                # equals min(spot + contract + Phase 2, basis) and
+                # never exceeds it; the legs draw from one flow, so
+                # a unit is sold once. Phase 2b buys are recorded
+                # in distributor_2b_qty and NEVER netted (SE panel
+                # register 3410-3423, B 5-0): the 2b buy is
+                # cash-neutral by design, the household sale is
+                # shadow (handling fee only), and the food-layer
+                # earnings booking into capital is the producer's
+                # only payment for those units -- netting would pay
+                # the producer zero times for consumed units.
                 _sold_prev = getattr(cw, "spot_sold_prev_day", None) or {}
-                sold_qty = min(float(_sold_prev.get(op.entity_id, 0.0)),
-                               output_basis)
+                _contract_prev = getattr(
+                    cw, "contract_sold_prev_day", None) or {}
+                _dist2_prev = getattr(
+                    cw, "distributor_bought_prev_day", None) or {}
+                _dist2b_prev = getattr(
+                    cw, "distributor_bought_2b_prev_day", None) or {}
+                _remaining = float(output_basis)
+                _spot_qty = min(
+                    float(_sold_prev.get(op.entity_id, 0.0)), _remaining)
+                _remaining -= _spot_qty
+                _contract_qty = min(
+                    float(_contract_prev.get(op.entity_id, 0.0)),
+                    _remaining)
+                _remaining -= _contract_qty
+                _dist2_qty = min(
+                    float(_dist2_prev.get(op.entity_id, 0.0)), _remaining)
+                sold_qty = _spot_qty + _contract_qty + _dist2_qty
+                _dist2b_qty = float(
+                    _dist2b_prev.get(op.entity_id, 0.0))
                 margin_on_sold = sold_qty * op.margin
                 margin = margin_due - margin_on_sold
                 self.spot_margin_rows.append({
@@ -1300,7 +1334,10 @@ class CompaniesWorld:
                     "town": op.town, "output_basis": basis_kind,
                     "margin_rate": op.margin, "margin_due": margin_due,
                     "sold_qty": sold_qty, "margin_on_sold": margin_on_sold,
-                    "margin_paid_from_capital": margin, "true_up": ""})
+                    "margin_paid_from_capital": margin, "true_up": "",
+                    "contract_sold_qty": _contract_qty,
+                    "distributor_sold_qty": _dist2_qty,
+                    "distributor_2b_qty": _dist2b_qty})
                 self.cw.spot_margin_rows = self.spot_margin_rows
                 # Wage backbone: operation wage bill at the town's
                 # operative blended wage (yesterday's published
@@ -1478,7 +1515,10 @@ class CompaniesWorld:
     # :23601 terminal/closure margin true-up ----------------------
     def _book_true_up_row(self, sale_day: int, op_id: str, town: str,
                           sold_qty: float, margin_rate: float,
-                          kind: str) -> Dict[str, object]:
+                          kind: str, contract_qty: float = 0.0,
+                          distributor_qty: float = 0.0,
+                          distributor_2b_qty: float = 0.0
+                          ) -> Dict[str, object]:
         """Book one true-up margin row and claw the margin back.
 
         A true-up row nets a (sale_day, operation) pair whose sales
@@ -1510,6 +1550,9 @@ class CompaniesWorld:
             "margin_on_sold": on_sold,
             "margin_paid_from_capital": -on_sold,
             "true_up": kind,
+            "contract_sold_qty": float(contract_qty),
+            "distributor_sold_qty": float(distributor_qty),
+            "distributor_2b_qty": float(distributor_2b_qty),
         }
         self.spot_margin_rows.append(row)
         self.cw.spot_margin_rows = self.spot_margin_rows
@@ -1532,16 +1575,39 @@ class CompaniesWorld:
         each day, and distress bankruptcies close operations after
         the margin loop, so either path leaves the last sale day's
         sales without a next-day row. The booking is coverage-rule
-        based, not path-based: for every (operation, qty) in
-        cw.spot_sold_prev_day it nets qty minus whatever today's
-        ordinary row already covered (a capped row's remainder, not
-        a duplicate), priced at the operation's last margin row's
-        rate and town. A pair with no margin-row history has no rate
+        based, not path-based: for every (operation, qty) in the
+        union of cw.spot_sold_prev_day, cw.contract_sold_prev_day
+        and cw.distributor_bought_prev_day it nets qty minus
+        whatever today's ordinary row already covered (a capped
+        row's remainder, not a duplicate), priced at the
+        operation's last margin row's rate and town. Phase 2b is
+        NOT in the union: never netted, nothing to claw back
+        (panel 3410-3423, B 5-0). A pair with no margin-row
+        history has no rate
         to price with and is skipped here; MarketWorld.validate()'s
         coverage check flags it loudly instead of passing silently.
         Each (sale_day, operation) gets at most one true-up row.
         """
-        sold_prev = getattr(self.cw, "spot_sold_prev_day", None) or {}
+        # :23625: the sold reference is the union of the three
+        # netted legs (spot + contract flow + Phase 2 buys), with
+        # the per-leg split kept so the clawback row carries the
+        # same leg columns as an ordinary row.
+        _spot_prev = getattr(self.cw, "spot_sold_prev_day", None) or {}
+        _contract_prev = getattr(
+            self.cw, "contract_sold_prev_day", None) or {}
+        _dist2_prev = getattr(
+            self.cw, "distributor_bought_prev_day", None) or {}
+        _legs: Dict[str, Tuple[float, float, float]] = {}
+        for _oid, _q in _spot_prev.items():
+            _a, _b, _c = _legs.get(str(_oid), (0.0, 0.0, 0.0))
+            _legs[str(_oid)] = (_a + float(_q), _b, _c)
+        for _oid, _q in _contract_prev.items():
+            _a, _b, _c = _legs.get(str(_oid), (0.0, 0.0, 0.0))
+            _legs[str(_oid)] = (_a, _b + float(_q), _c)
+        for _oid, _q in _dist2_prev.items():
+            _a, _b, _c = _legs.get(str(_oid), (0.0, 0.0, 0.0))
+            _legs[str(_oid)] = (_a, _b, _c + float(_q))
+        sold_prev = {oid: sum(v) for oid, v in _legs.items()}
         if not sold_prev:
             return
         sale_day = int(self.day) - 1
@@ -1563,8 +1629,22 @@ class CompaniesWorld:
             oid = str(oid)
             if (sale_day, oid) in booked:
                 continue
-            covered = float(today_rows[oid]["sold_qty"]) if oid in today_rows else 0.0
-            remainder = qty - covered
+            # The remainder's leg split: today's ordinary row took
+            # each leg in fixed order (spot, contract, Phase 2),
+            # so the remainder per leg is the leg qty minus the
+            # row's take on that leg (0.0 when no row booked).
+            _s_leg, _c_leg, _d_leg = _legs[oid]
+            _t = today_rows.get(oid)
+            if _t is not None:
+                _cov_c = float(_t.get("contract_sold_qty", 0.0))
+                _cov_d = float(_t.get("distributor_sold_qty", 0.0))
+                _cov_s = float(_t["sold_qty"]) - _cov_c - _cov_d
+            else:
+                _cov_s = _cov_c = _cov_d = 0.0
+            _rem_s = max(0.0, _s_leg - _cov_s)
+            _rem_c = max(0.0, _c_leg - _cov_c)
+            _rem_d = max(0.0, _d_leg - _cov_d)
+            remainder = _rem_s + _rem_c + _rem_d
             if remainder <= 1e-6:
                 continue
             last = last_row.get(oid)
@@ -1572,9 +1652,11 @@ class CompaniesWorld:
                 continue
             self._book_true_up_row(
                 sale_day, oid, str(last["town"]), remainder,
-                float(last["margin_rate"]), "closure")
+                float(last["margin_rate"]), "closure",
+                contract_qty=_rem_c, distributor_qty=_rem_d)
 
-    def true_up_terminal(self, sold_by_op, day: int) -> Dict[str, object]:
+    def true_up_terminal(self, sold_by_op, day: int, contract_by_op=None,
+                         distributor_by_op=None) -> Dict[str, object]:
         """Net the final day's sales: the run's terminal true-up.
 
         Called exactly once by the runner, immediately after the day
@@ -1590,6 +1672,14 @@ class CompaniesWorld:
         on the final day gets one row, not two). Idempotent: a
         second call books nothing. No figures are computed here and
         no CSVs are written; the runner validates afterwards.
+        :23625: `sold_by_op` is the SPOT dict; the other netted
+        legs arrive via `contract_by_op` / `distributor_by_op`
+        (the runner passes the market's three dicts). The union is
+        built here; each terminal row carries its leg split (the
+        full leg qtys -- no ordinary row exists for the final day).
+        Phase 2b is never passed here: never netted, never clawed
+        back. Legacy callers passing only the spot dict get leg
+        columns of 0.0.
         """
         booked = {(int(r["day"]), str(r["operation_id"]))
                   for r in self.spot_margin_rows if r.get("true_up")}
@@ -1600,8 +1690,23 @@ class CompaniesWorld:
                 last_row[oid] = r
         rows_booked = 0
         terminal_total = 0.0
-        for (d, oid), qty in sorted(sold_by_op.items()):
-            if int(d) != int(day) or float(qty) <= 0.0:
+        _contract = contract_by_op or {}
+        _dist2 = distributor_by_op or {}
+        _pairs: Dict[Tuple[int, str], Tuple[float, float, float]] = {}
+        for (d, oid), q in sold_by_op.items():
+            _s, _c, _t = _pairs.get((int(d), str(oid)), (0.0, 0.0, 0.0))
+            _pairs[(int(d), str(oid))] = (_s + float(q), _c, _t)
+        for (d, oid), q in _contract.items():
+            _s, _c, _t = _pairs.get((int(d), str(oid)), (0.0, 0.0, 0.0))
+            _pairs[(int(d), str(oid))] = (_s, _c + float(q), _t)
+        for (d, oid), q in _dist2.items():
+            _s, _c, _t = _pairs.get((int(d), str(oid)), (0.0, 0.0, 0.0))
+            _pairs[(int(d), str(oid))] = (_s, _c, _t + float(q))
+        for (d, oid), (_s_leg, _c_leg, _d_leg) in sorted(_pairs.items()):
+            if int(d) != int(day):
+                continue
+            qty = _s_leg + _c_leg + _d_leg
+            if float(qty) <= 0.0:
                 continue
             oid = str(oid)
             if (int(day), oid) in booked:
@@ -1617,7 +1722,9 @@ class CompaniesWorld:
                         f"true-up terminal: no margin rate for {oid} on day {day}")
                 rate = float(live.margin)
                 town = str(live.town)
-            self._book_true_up_row(int(day), oid, town, float(qty), rate, "terminal")
+            self._book_true_up_row(int(day), oid, town, float(qty), rate,
+                                   "terminal", contract_qty=_c_leg,
+                                   distributor_qty=_d_leg)
             terminal_total += float(qty) * rate
             rows_booked += 1
         return {"rows_booked": rows_booked, "terminal_total": terminal_total}
