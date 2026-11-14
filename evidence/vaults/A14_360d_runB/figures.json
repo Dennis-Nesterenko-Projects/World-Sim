@@ -1,0 +1,14 @@
+{
+ "days": 360,
+ "total": 26907.548637541935,
+ "births": 320.51646384667185,
+ "deaths": 412.9678263047102,
+ "gap_day360": -2.546585164964199e-11,
+ "gap_abs_max": 2.9103830456733704e-11,
+ "gap_day0": 0.0,
+ "jumps_over_1": 0,
+ "retirements": 1,
+ "settlements_formed": 4,
+ "settlements_live": 3,
+ "validation_passed": false
+}

@@ -26,9 +26,11 @@ world_sim.fixture_conservation.check_population_identity and
 writes its rows to population_identity.csv (all rows) and
 settlement_identity.csv (settlement rows only) in the vault.
 The 12 reproduction figures keep their names, values, and
-file bytes exactly; the 4 settlement figures live in
+file bytes exactly; the settlement figures live in
 settlement_figures.json (and in the report's "settlement"
-section), never inside figures.json.  --tamper-settlement is
+section), never inside figures.json. A14 adds the departed
+pair (settlement_departed_names, settlement_departed_count)
+to the settlement figures.  --tamper-settlement is
 a DIAGNOSTIC control only, mirroring --retire-off: it adds
 1.0 to one settlement cohort mid-run (first live settlement
 on or after day 250).  On the tampered run the settlement
@@ -312,6 +314,10 @@ def main() -> int:
         "settlement_identity_passed": settlement_identity_passed,
         "settlement_migration_aggregate_abs_max": (
             settlement_migration_aggregate_abs_max),
+        "settlement_departed_names": sorted(
+            identity_prev.get("settlement_departed_names", [])),
+        "settlement_departed_count": len(
+            identity_prev.get("settlement_departed_names", [])),
         "identity_verdict_full_all_days": all(identity_verdicts),
         "tamper_settlement_control": bool(args.tamper_settlement),
         "tampered_from_day": tampered_from,
