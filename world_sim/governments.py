@@ -637,6 +637,16 @@ class GovernmentsWorld:
         # so the record survives checkpoint save/load with the world
         # graph (TC13 record pattern). Never derived from the rows.
         self.tax_census_by_day: Dict[int, Dict[str, float]] = {}
+        # Fiscal-paid ledger (:23632 fix, panel 3448-3639 Q1(b)):
+        # per-day per-company sum of tax_paid for fiscal-step
+        # payments only: {day: {company entity_id: sum tax_paid}}.
+        # Written by the fiscal step alongside the rows/census/
+        # credit; validate() + the tax recomputation check it
+        # against sum rows.tax_paid per (company, day). Record-only;
+        # no arithmetic change. Plain nested dicts, so the record
+        # survives checkpoint save/load with the world graph
+        # (TC13 record pattern).
+        self.tax_fiscal_paid_by_company_day: Dict[int, Dict[str, float]] = {}
         # Voting v1 records phase (design §12): pure-records state
         # owned by GovernmentsWorld, exactly as bargaining state
         # already lives here. Records only: no step() hook, no
@@ -2094,6 +2104,11 @@ class GovernmentsWorld:
         if census_by_day is None:
             census_by_day = self.tax_census_by_day = {}
         _day_census = census_by_day.setdefault(self.day, {})
+        _fiscal_paid = getattr(
+            self, "tax_fiscal_paid_by_company_day", None)
+        if _fiscal_paid is None:
+            _fiscal_paid = self.tax_fiscal_paid_by_company_day = {}
+        _day_ledger = _fiscal_paid.setdefault(self.day, {})
         # Treasury revenue deltas for this entry's credit calls,
         # measured on the treasury objects themselves.
         _rev_before = {gid: gov.revenue_total
@@ -2142,6 +2157,9 @@ class GovernmentsWorld:
                 paid_county=paid_county, paid_town=paid_town))
             _day_census[op.entity_id] = (
                 _day_census.get(op.entity_id, 0.0) + tax_due)
+            if comp is not None:
+                _day_ledger[comp.entity_id] = (
+                    _day_ledger.get(comp.entity_id, 0.0) + tax_paid)
         day_rev = rev_by_day.setdefault(
             self.day, {"country": 0.0, "state": 0.0, "county": 0.0,
                        "town": 0.0})
@@ -2386,12 +2404,24 @@ class GovernmentsWorld:
         _census = getattr(self, "tax_census_by_day", None) or {}
         _row_keys = {(r.day, r.operation) for r in _tax_rows}
         _row_days = {r.day for r in _tax_rows}
+        _row_due = {}
+        for _r in _tax_rows:
+            _k = (_r.day, _r.operation)
+            _row_due[_k] = _row_due.get(_k, 0.0) + _r.tax_due
         for _day in sorted(_census):
             for _op, _due in sorted(_census[_day].items()):
                 if (_day, _op) not in _row_keys:
                     gaps.append(f"tax coverage day {_day}: operation "
                                 f"{_op} in taxable census but no tax "
                                 f"row (expected due {_due:.6f})")
+                elif abs(_due - _row_due[(_day, _op)]) > 1e-6:
+                    # :23632 fix (a): census due must equal the row
+                    # due. A consistent forgery that moves due and
+                    # uncollected together passes the row identity
+                    # (due == paid + uncollected) but not this.
+                    gaps.append(f"tax coverage day {_day}: operation "
+                                f"{_op} census due {_due:.6f} != tax "
+                                f"row due {_row_due[(_day, _op)]:.6f}")
         for _day in sorted(_rev_by_day):
             if _day in _row_days:
                 continue
@@ -2400,6 +2430,68 @@ class GovernmentsWorld:
                 gaps.append(f"tax coverage day {_day}: treasury fiscal "
                             f"credit {_credited:.6f} with no tax rows "
                             f"(orphaned credit)")
+        # :23632 fix (a2): uncollected is due - paid and paid =
+        # min(due, cash) <= due, so a genuine row never has
+        # uncollected < 0. A negative uncollected is a forgery
+        # (the both-consistent NEG direction).
+        for _r in _tax_rows:
+            if _r.tax_uncollected < -1e-6:
+                gaps.append(f"tax coverage day {_r.day}: operation "
+                            f"{_r.operation} tax_uncollected "
+                            f"{_r.tax_uncollected:.6f} < 0")
+        # :23632 fix (b): per-(company, day) fiscal-paid ledger
+        # anchor. The ledger is written by the same fiscal step as
+        # the rows, but it sums paid per company, so deleting a
+        # row + its census + its credit (triple-delete) leaves the
+        # ledger above the rows. The forward check fires ONLY where
+        # the census cannot already see the deletion: a (company,
+        # day) the census vouches for (its op is in the census
+        # that day) is already caught by the absent-op rule, so
+        # the anchor never double-counts a census-visible deletion
+        # — R-COVERAGE (a)/(b)/(c) keep their 16/1/16 counts and
+        # the 31 existing tests keep passing. A company owns
+        # exactly one source op (CompanyRegistry.by_source), so
+        # vouching is exact. A missing ledger record (pre-fix
+        # checkpoint resume) skips the anchor entirely, like the
+        # census check. The reverse direction (rows with no ledger
+        # entry) fires unscoped: the rows themselves prove the
+        # payment, and no ruled shape deletes a ledger entry.
+        _ledger = getattr(self, "tax_fiscal_paid_by_company_day", None)
+        if _ledger is not None:
+            _paid_by_company_day = {}
+            for _r in _tax_rows:
+                if not _r.enterprise:
+                    continue
+                _k = (_r.enterprise, _r.day)
+                _paid_by_company_day[_k] = (
+                    _paid_by_company_day.get(_k, 0.0) + _r.tax_paid)
+            _vouched = set()
+            _cw = getattr(getattr(self, "unified", None), "cw", None)
+            _comp_reg = getattr(_cw, "company_registry", None)
+            if _comp_reg is not None:
+                for _day, _ops in _census.items():
+                    for _op in _ops:
+                        _c = _comp_reg.company_for_source(_op)
+                        if _c is not None:
+                            _vouched.add((_c.entity_id, _day))
+            for _day in sorted(_ledger):
+                for _comp, _led in sorted(_ledger[_day].items()):
+                    if (_comp, _day) in _vouched:
+                        continue
+                    _rows_paid = _paid_by_company_day.get((_comp, _day), 0.0)
+                    if abs(_led - _rows_paid) > 1e-6:
+                        gaps.append(f"tax coverage day {_day}: company "
+                                    f"{_comp} fiscal paid ledger "
+                                    f"{_led:.6f} != tax rows paid "
+                                    f"{_rows_paid:.6f}")
+            for (_comp, _day), _rows_paid in sorted(
+                    _paid_by_company_day.items()):
+                if _day not in _ledger or _comp not in _ledger[_day]:
+                    if abs(_rows_paid) > 1e-6:
+                        gaps.append(f"tax coverage day {_day}: company "
+                                    f"{_comp} tax rows paid "
+                                    f"{_rows_paid:.6f} with no fiscal "
+                                    f"paid ledger entry")
         # Unified backbone validation (permits, grid, graduates, workforce).
         passed, uchecks, ugaps = self.unified.validate()
         checks.extend(uchecks)
