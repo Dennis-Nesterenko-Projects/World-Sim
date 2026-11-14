@@ -92,6 +92,8 @@ def register(ctx):
             },
             "csv_row_identity_worst_gap": tax_row_gap,
             "csv_paid_vs_credited_worst_gap": tax_credit_gap,
+            "tax_coverage_gaps": len(tax_coverage_list),
+            "tax_coverage_gap_list": tax_coverage_list,
             "zero_cash_enterprise_days": len(tax_zero_cash_days),
             "zero_cash_enterprise_days_sample": tax_zero_cash_days[:10],
             "closing": bool(
@@ -114,8 +116,6 @@ def register(ctx):
         "figures": {
             "gov_tax_validation_passed": tax_passed,
             "gov_tax_validation_gaps": tax_gaps,
-            "gov_tax_coverage_gaps": len(tax_coverage_list),
-            "gov_tax_coverage_gap_list": tax_coverage_list,
         },
         "report": {"tax_payment": tax_payment},
         "csvs": [str(out / "TaxPayments.csv")],

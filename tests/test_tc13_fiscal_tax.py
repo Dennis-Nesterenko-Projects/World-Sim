@@ -286,9 +286,9 @@ def test_coverage_whole_day_deletion_fails_both_readers(tmp_path):
     assert any("orphaned credit" in g for g in gaps), gaps
     out = _recompute(w, tmp_path)
     assert out["figures"]["gov_tax_validation_passed"] is False
-    assert out["figures"]["gov_tax_coverage_gaps"] == 2
+    assert out["report"]["tax_payment"]["tax_coverage_gaps"] == 2
     assert any("op_test_1" in g
-               for g in out["figures"]["gov_tax_coverage_gap_list"])
+               for g in out["report"]["tax_payment"]["tax_coverage_gap_list"])
 
 
 def test_coverage_row_plus_credit_deletion_fails(tmp_path):
@@ -312,7 +312,7 @@ def test_coverage_row_plus_credit_deletion_fails(tmp_path):
                 if "tax paid" in g and "treasury fiscal credit" in g], all_gaps
     out = _recompute(w, tmp_path)
     assert out["figures"]["gov_tax_validation_passed"] is False
-    assert out["figures"]["gov_tax_coverage_gaps"] == 1
+    assert out["report"]["tax_payment"]["tax_coverage_gaps"] == 1
 
 
 def test_coverage_post_pickle_whole_day_deletion_fails():
@@ -417,8 +417,8 @@ def test_coverage_recomputation_clean(tmp_path):
     _fiscal(w, cw, day=2)
     out = _recompute(w, tmp_path)
     assert out["figures"]["gov_tax_validation_passed"] is True
-    assert out["figures"]["gov_tax_coverage_gaps"] == 0
-    assert out["figures"]["gov_tax_coverage_gap_list"] == []
+    assert out["report"]["tax_payment"]["tax_coverage_gaps"] == 0
+    assert out["report"]["tax_payment"]["tax_coverage_gap_list"] == []
     assert out["figures"]["gov_tax_validation_gaps"] == []
 
 
@@ -435,5 +435,5 @@ def test_coverage_recomputation_row_plus_credit_deletion(tmp_path):
     rev["town"] -= victim.paid_town
     out = _recompute(w, tmp_path)
     assert out["figures"]["gov_tax_validation_passed"] is False
-    assert out["figures"]["gov_tax_coverage_gaps"] == 1
-    assert "op_test_1" in out["figures"]["gov_tax_coverage_gap_list"][0]
+    assert out["report"]["tax_payment"]["tax_coverage_gaps"] == 1
+    assert "op_test_1" in out["report"]["tax_payment"]["tax_coverage_gap_list"][0]
