@@ -39,6 +39,7 @@ netted margin is taxed via _levy_taxes on the netted figure.
 """
 import sys
 from pathlib import Path
+from types import SimpleNamespace
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
@@ -128,8 +129,12 @@ def test_margin_netting_uses_previous_day_sales(f5_90):
     comp = f5_90.fertility._find_obj("CompaniesWorld")
     sold = dict(mkt.spot_sold_by_op)
     assert sold, "no spot-sold qty recorded in 90 days"
+    # :23601: true-up rows share the (day, operation) key with the
+    # ordinary row booked that day (their day is the sale day, not
+    # the booking day); this test proves next-day netting only, so
+    # it reads ordinary rows.
     by_day_op = {(int(r["day"]), str(r["operation_id"])): r
-                 for r in comp.spot_margin_rows}
+                 for r in comp.spot_margin_rows if not r.get("true_up")}
     checked = 0
     skipped = 0
     for (day, op_id), qty in sorted(sold.items()):
@@ -208,3 +213,267 @@ def test_spot_settle_flag_defaults_off():
     assert mkt._spot_settle_off is False
     mkt.step()
     assert mkt._spot_settle_off is False
+
+
+# :23601 fix tests (register 3073-3097 Q1) ---------------------------
+# Same four checks as MarketWorld.validate(), same TOL 1e-6, over ALL
+# margin rows, in the spot-section recomputation -- plus the
+# independent re-derivation of the expected true-up set from
+# SpotSettlements.csv sold pairs and ordinary-row rates.
+
+def _bare_mkt_with_ordinary_pair():
+    mkt = MarketWorld(seed=SEED)
+    mkt.day = 10
+    mkt.spot_sold_by_op[(5, "ent_fenley_metal_2")] = 10.0
+    mkt.cw.operations["ent_fenley_metal_2"] = SimpleNamespace(
+        margin=2.0, capacity=10.0, opened_day=1, town="Fenley")
+    mkt.cw.spot_margin_rows = [{
+        "day": 6, "operation_id": "ent_fenley_metal_2", "town": "Fenley",
+        "output_basis": "capacity", "margin_rate": 2.0,
+        "margin_due": 20.0, "sold_qty": 10.0, "margin_on_sold": 20.0,
+        "margin_paid_from_capital": 0.0, "true_up": ""}]
+    return mkt
+
+
+def test_duplicate_ordinary_margin_row_fails_validation():
+    mkt = _bare_mkt_with_ordinary_pair()
+    _, _, gaps = mkt.validate()
+    assert not any("spot margin duplicate" in g for g in gaps)
+    assert not any("spot margin over-netted" in g for g in gaps)
+    mkt.cw.spot_margin_rows.append(dict(mkt.cw.spot_margin_rows[0]))
+    _, _, gaps = mkt.validate()
+    assert any("spot margin duplicate" in g for g in gaps)
+    assert any("spot margin over-netted" in g for g in gaps)
+
+
+def test_spot_section_recomputation_flags_duplicate_row(tmp_path):
+    from types import SimpleNamespace
+
+    from runners.lane_figures import spot_settlement
+
+    world = F5World(seed=SEED)
+    for _ in range(FIXTURE_DAYS):
+        world.step()
+    mkt = world.market
+    comp = world.fertility._find_obj("CompaniesWorld")
+
+    def _run(out):
+        out.mkdir(parents=True, exist_ok=True)
+        passed, _checks, gaps = mkt.validate()
+        ctx = SimpleNamespace(
+            market=mkt, comp_world=comp, base_totals={}, tampered=False,
+            gaps=list(gaps), tol_trace=TOL, out=out,
+            market_passed=passed, market_gaps=gaps,
+            args=SimpleNamespace(pre_fix_control=False))
+        return spot_settlement.register(ctx)["report"]["spot_settlement"]
+
+    clean = _run(tmp_path / "clean")
+    assert clean["csv_margin_duplicate_rows"] == 0
+    assert clean["csv_margin_overnetted"] == 0
+    assert clean["csv_margin_rate_gaps"] == 0
+    assert clean["csv_margin_rate_field_gaps"] == 0
+    assert clean["csv_margin_sign_gaps"] == 0
+    assert clean["csv_true_up_qty_gaps"] == 0
+    assert clean["csv_margin_due_gaps"] == 0
+    assert clean["csv_margin_qty_gaps"] == 0
+    assert clean["csv_margin_lifespan_gaps"] == 0
+    assert clean["csv_margin_content_gaps"] == 0
+    assert clean["csv_margin_split_gaps"] == 0
+    closure = [r for r in comp.spot_margin_rows
+               if r.get("true_up") == "closure"]
+    assert closure, "no closure row in 90-day fixture"
+    comp.spot_margin_rows.append(dict(closure[0]))
+    dup = _run(tmp_path / "dup")
+    assert dup["csv_margin_duplicate_rows"] >= 1
+    assert dup["csv_margin_overnetted"] >= 1
+    assert dup["csv_true_up_qty_gaps"] >= 1
+    assert dup["csv_margin_duplicate_list"], "duplicate list must name the row"
+
+
+# :23601 fix 2 spot tests (register 3098-3122 Q1) --------------------
+# The spot-section recomputation mirrors validate(): F1 fires the
+# rate figure, F2 the sold_qty figure, on the same verbatim rows.
+
+def _spot_run(mkt, comp, out):
+    from types import SimpleNamespace
+
+    from runners.lane_figures import spot_settlement
+
+    out.mkdir(parents=True, exist_ok=True)
+    passed, _checks, gaps = mkt.validate()
+    ctx = SimpleNamespace(
+        market=mkt, comp_world=comp, base_totals={}, tampered=False,
+        gaps=list(gaps), tol_trace=TOL, out=out,
+        market_passed=passed, market_gaps=gaps,
+        args=SimpleNamespace(pre_fix_control=False))
+    return spot_settlement.register(ctx)["report"]["spot_settlement"]
+
+
+def test_spot_section_flags_f1_rate_gap(tmp_path):
+    world = F5World(seed=SEED)
+    for _ in range(FIXTURE_DAYS):
+        world.step()
+    mkt = world.market
+    comp = world.fertility._find_obj("CompaniesWorld")
+    comp.spot_margin_rows.append({
+        "day": 91, "operation_id": "ent_fenley_lumber_4", "town": "Fenley",
+        "output_basis": "capacity", "margin_rate": 99.0,
+        "margin_due": 1245.4171379222746, "sold_qty": 6.0,
+        "margin_on_sold": 594.0,
+        "margin_paid_from_capital": 651.4171379222746, "true_up": ""})
+    comp.spot_margin_rows.append({
+        "day": 90, "operation_id": "ent_fenley_lumber_4", "town": "Fenley",
+        "output_basis": "", "margin_rate": 99.0,
+        "margin_due": 0.0, "sold_qty": 6.579971090123987,
+        "margin_on_sold": 651.4171379222747,
+        "margin_paid_from_capital": -651.4171379222747,
+        "true_up": "terminal"})
+    rep = _spot_run(mkt, comp, tmp_path / "f1")
+    assert rep["csv_margin_rate_gaps"] >= 1
+    assert any(r.get("operation_id") == "ent_fenley_lumber_4"
+               for r in rep["csv_margin_rate_list"])
+
+
+def test_spot_section_flags_f2_qty_gap(tmp_path):
+    world = F5World(seed=SEED)
+    for _ in range(FIXTURE_DAYS):
+        world.step()
+    mkt = world.market
+    comp = world.fertility._find_obj("CompaniesWorld")
+    real = [r for r in comp.spot_margin_rows
+            if not r.get("true_up") and int(r["day"]) == 90
+            and str(r["operation_id"]) == "ent_fenley_tools_15"]
+    assert len(real) == 1, "F2 source row missing from fixture"
+    copy = dict(real[0])
+    copy["day"] = 91
+    comp.spot_margin_rows.append(copy)
+    _term_qty = 0.7385129862322337
+    _term_on_sold = _term_qty * 14.71
+    comp.spot_margin_rows.append({
+        "day": 90, "operation_id": "ent_fenley_tools_15", "town": "Fenley",
+        "output_basis": "", "margin_rate": 14.71,
+        "margin_due": 0.0, "sold_qty": _term_qty,
+        "margin_on_sold": _term_on_sold,
+        "margin_paid_from_capital": -_term_on_sold, "true_up": "terminal"})
+    rep = _spot_run(mkt, comp, tmp_path / "f2")
+    assert rep["csv_margin_qty_gaps"] >= 1
+    assert any(r.get("operation_id") == "ent_fenley_tools_15"
+               for r in rep["csv_margin_qty_list"])
+    assert rep["csv_margin_rate_gaps"] == 0
+    assert rep["csv_margin_rate_field_gaps"] == 0
+
+
+# :23601 fix 3 spot test (register 3123-3147 Q1) ---------------------
+# The spot-section recomputation mirrors validate(): F3a fires the
+# rate-field figure (and the re-anchored due figure) on the verbatim
+# row, while the on_sold rate figure stays 0 -- the forgery keeps
+# on_sold at qty x authoritative rate.
+
+def test_spot_section_flags_f3a_rate_field_gap(tmp_path):
+    world = F5World(seed=SEED)
+    for _ in range(FIXTURE_DAYS):
+        world.step()
+    mkt = world.market
+    comp = world.fertility._find_obj("CompaniesWorld")
+    real = [r for r in comp.spot_margin_rows
+            if not r.get("true_up") and int(r["day"]) == 35
+            and str(r["operation_id"]) == "ent_fenley_tools_1"]
+    assert len(real) == 1, "F3a source row missing from fixture"
+    real[0]["margin_rate"] = 99.0
+    real[0]["margin_due"] = 1485.0
+    real[0]["margin_paid_from_capital"] = 1309.554
+    rep = _spot_run(mkt, comp, tmp_path / "f3a")
+    assert rep["csv_margin_rate_field_gaps"] >= 1
+    assert any(r.get("operation_id") == "ent_fenley_tools_1"
+               for r in rep["csv_margin_rate_field_list"])
+    assert rep["csv_margin_rate_gaps"] == 0
+    assert rep["csv_margin_due_gaps"] >= 1
+
+
+# :23601 fix 4 spot test (register 3284-3324 Q1) ---------------------
+# The spot-section recomputation mirrors validate(): X6 fires the
+# split figure (and only it) on the verbatim rows, while the
+# on_sold rate, rate-field, over-netted and true-up-qty figures
+# stay 0 -- the forgery is at true rates with consistent qtys.
+
+def test_spot_section_flags_x6_split_gap(tmp_path):
+    world = F5World(seed=SEED)
+    for _ in range(FIXTURE_DAYS):
+        world.step()
+    mkt = world.market
+    comp = world.fertility._find_obj("CompaniesWorld")
+    op = "ent_corshire_lumber_9"
+    sold = float(mkt.spot_sold_by_op[(90, op)])
+    assert sold == pytest.approx(2.455587967577123, abs=TOL)
+    comp.spot_margin_rows.append({
+        "day": 91, "operation_id": op, "town": "Corshire",
+        "output_basis": "capacity", "margin_rate": 2.96,
+        "margin_due": 30.784, "sold_qty": sold,
+        "margin_on_sold": sold * 2.96,
+        "margin_paid_from_capital": 30.784 - sold * 2.96, "true_up": ""})
+    comp.spot_margin_rows.append({
+        "day": 90, "operation_id": op, "town": "Corshire",
+        "output_basis": "", "margin_rate": 2.96,
+        "margin_due": 0.0, "sold_qty": 0.0, "margin_on_sold": 0.0,
+        "margin_paid_from_capital": 0.0, "true_up": "terminal"})
+    rep = _spot_run(mkt, comp, tmp_path / "x6")
+    assert rep["csv_margin_split_gaps"] >= 1
+    assert any(r.get("operation_id") == op
+               for r in rep["csv_margin_split_list"])
+    assert rep["csv_margin_rate_gaps"] == 0
+    assert rep["csv_margin_rate_field_gaps"] == 0
+    assert rep["csv_margin_overnetted"] == 0
+    assert rep["csv_true_up_qty_gaps"] == 0
+
+
+# :23601 fix 5 spot tests (panel 5 Q1) ------------------------------
+# X7 due pin + X8 never-booked gap in the spot-section recomputation
+# (same predicate + TOL 1e-6 as MarketWorld.validate()).
+
+def test_spot_section_flags_x7_true_up_due_gap(tmp_path):
+    world = F5World(seed=SEED)
+    for _ in range(FIXTURE_DAYS):
+        world.step()
+    mkt = world.market
+    comp = world.fertility._find_obj("CompaniesWorld")
+    op = "ent_fenley_tools_1"
+    assert float(mkt.spot_sold_by_op[(34, op)]) == pytest.approx(
+        11.4, abs=TOL)
+    comp.spot_margin_rows.append({
+        "day": 34, "operation_id": op, "town": "Fenley",
+        "output_basis": "", "margin_rate": 15.39, "margin_due": 10.00,
+        "sold_qty": 0.0, "margin_on_sold": 0.0,
+        "margin_paid_from_capital": 10.00, "true_up": "terminal"})
+    rep = _spot_run(mkt, comp, tmp_path / "x7")
+    assert rep["csv_true_up_due_gaps"] >= 1
+    assert any(r.get("operation_id") == op
+               for r in rep["csv_true_up_due_list"])
+    assert rep["csv_margin_split_gaps"] == 0
+    assert rep["csv_margin_rate_gaps"] == 0
+    assert rep["csv_margin_rate_field_gaps"] == 0
+    assert rep["csv_margin_overnetted"] == 0
+    assert rep["csv_true_up_qty_gaps"] == 0
+
+
+def test_spot_section_flags_x8_never_booked_split_gap(tmp_path):
+    world = F5World(seed=SEED)
+    for _ in range(FIXTURE_DAYS):
+        world.step()
+    mkt = world.market
+    comp = world.fertility._find_obj("CompaniesWorld")
+    op = "ent_fenley_power_distribution_1"
+    assert int(mkt.cw.operations[op].opened_day) == 35
+    comp.spot_margin_rows.append({
+        "day": 35, "operation_id": op, "town": "Fenley",
+        "output_basis": "capacity", "margin_rate": 2.0,
+        "margin_due": 19.20, "sold_qty": 0.0, "margin_on_sold": 0.0,
+        "margin_paid_from_capital": 19.20, "true_up": ""})
+    rep = _spot_run(mkt, comp, tmp_path / "x8")
+    assert rep["csv_margin_split_gaps"] >= 1
+    assert any(r.get("operation_id") == op
+               and r.get("reason") == "ordinary on never-booked pair"
+               for r in rep["csv_margin_split_list"])
+    assert rep["csv_true_up_due_gaps"] == 0
+    assert rep["csv_margin_rate_gaps"] == 0
+    assert rep["csv_margin_rate_field_gaps"] == 0
+    assert rep["csv_margin_overnetted"] == 0

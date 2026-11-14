@@ -662,7 +662,8 @@ class CompaniesWorld:
         # here and from the shared cw, where it is published each
         # day). Row keys: day, operation_id, town, output_basis
         # ("actual" | "capacity"), margin_rate, margin_due,
-        # sold_qty, margin_on_sold, margin_paid_from_capital.
+        # sold_qty, margin_on_sold, margin_paid_from_capital,
+        # true_up ("", "closure", "terminal"; :23601).
         self.spot_margin_rows: List[Dict[str, object]] = []
         # Household-cash wage trace (SETT item 13): today + cumulative,
         # keyed kind -> town -> {gross, withholding, net_credited,
@@ -1299,7 +1300,7 @@ class CompaniesWorld:
                     "town": op.town, "output_basis": basis_kind,
                     "margin_rate": op.margin, "margin_due": margin_due,
                     "sold_qty": sold_qty, "margin_on_sold": margin_on_sold,
-                    "margin_paid_from_capital": margin})
+                    "margin_paid_from_capital": margin, "true_up": ""})
                 self.cw.spot_margin_rows = self.spot_margin_rows
                 # Wage backbone: operation wage bill at the town's
                 # operative blended wage (yesterday's published
@@ -1374,6 +1375,12 @@ class CompaniesWorld:
                 self._record_wage_trace(
                     "ops", op.town, wage_bill, _withholding, False,
                     "margin-netted: wage bill already netted in operating margin, no separate cash outflow (construction.py:29-30, :3757)")
+        # :23601 closure true-up: sales whose operation closed
+        # before the next day's margin booking have no next-day row;
+        # book the clawback rows here, after the loop netted
+        # yesterday's sales for the operations still present.
+        self._book_closure_true_ups()
+
         # Service companies.
         from world_sim.services import SERVICE_NEEDS as _NEEDS
         for biz in self.svc.businesses:
@@ -1467,6 +1474,153 @@ class CompaniesWorld:
         # after the pre-merge closure record: record their
         # demolition debris now (deduplicated by _record_closures).
         self._record_closures()
+
+    # :23601 terminal/closure margin true-up ----------------------
+    def _book_true_up_row(self, sale_day: int, op_id: str, town: str,
+                          sold_qty: float, margin_rate: float,
+                          kind: str) -> Dict[str, object]:
+        """Book one true-up margin row and claw the margin back.
+
+        A true-up row nets a (sale_day, operation) pair whose sales
+        never got a next-day ordinary row: the operation closed
+        before the next day's margin booking ("closure", booked by
+        _book_closure_true_ups in _merge_day) or the run ended on
+        the sale day ("terminal", booked once by true_up_terminal
+        from the runner). margin_due is 0.0: the margin was already
+        paid from capital when the sale day's output was booked;
+        the row records only the clawback of the margin on the sold
+        part. margin_paid_from_capital is negative on_sold: capital
+        is credited back (the pool pays the margin twice without
+        this row -- :23601). The clawback is a capital transfer,
+        not a profit event: no _levy_taxes call, tax stays as paid.
+        The closed company's cash balance persists on its record
+        (the bankruptcy write-off is a log line only), so the debit
+        lands there like on any operating company; no money is
+        created or destroyed (capital + company cash unchanged in
+        total). The formula is sign-agnostic: a negative-margin
+        operation's negative on_sold credits its cash and debits
+        capital.
+        """
+        on_sold = float(sold_qty) * float(margin_rate)
+        row: Dict[str, object] = {
+            "day": int(sale_day), "operation_id": str(op_id),
+            "town": str(town), "output_basis": "",
+            "margin_rate": float(margin_rate),
+            "margin_due": 0.0, "sold_qty": float(sold_qty),
+            "margin_on_sold": on_sold,
+            "margin_paid_from_capital": -on_sold,
+            "true_up": kind,
+        }
+        self.spot_margin_rows.append(row)
+        self.cw.spot_margin_rows = self.spot_margin_rows
+        comp = self.registry.company_for_source(str(op_id))
+        if comp is None:
+            raise ValueError(
+                f"true-up {kind}: no company for operation {op_id}")
+        comp.cash -= on_sold
+        self.cw.add_capital(str(town), on_sold)
+        return row
+
+    def _book_closure_true_ups(self) -> None:
+        """Book closure true-up rows for yesterday's sales of closed operations.
+
+        Runs at the end of the margin loop in _merge_day, when the
+        loop has just netted yesterday's sales for the operations
+        still present. A (sale_day, operation) pair is unnetted when
+        the operation closed before this day's booking: backbone
+        closures (_allocation_and_closures) happen before _merge_day
+        each day, and distress bankruptcies close operations after
+        the margin loop, so either path leaves the last sale day's
+        sales without a next-day row. The booking is coverage-rule
+        based, not path-based: for every (operation, qty) in
+        cw.spot_sold_prev_day it nets qty minus whatever today's
+        ordinary row already covered (a capped row's remainder, not
+        a duplicate), priced at the operation's last margin row's
+        rate and town. A pair with no margin-row history has no rate
+        to price with and is skipped here; MarketWorld.validate()'s
+        coverage check flags it loudly instead of passing silently.
+        Each (sale_day, operation) gets at most one true-up row.
+        """
+        sold_prev = getattr(self.cw, "spot_sold_prev_day", None) or {}
+        if not sold_prev:
+            return
+        sale_day = int(self.day) - 1
+        today_rows: Dict[str, Dict[str, object]] = {}
+        last_row: Dict[str, Dict[str, object]] = {}
+        booked = set()
+        for r in self.spot_margin_rows:
+            oid = str(r["operation_id"])
+            if r.get("true_up"):
+                booked.add((int(r["day"]), oid))
+            if int(r["day"]) == int(self.day) and not r.get("true_up"):
+                today_rows[oid] = r
+            if oid not in last_row or int(r["day"]) > int(last_row[oid]["day"]):
+                last_row[oid] = r
+        for oid, qty in sorted(sold_prev.items()):
+            qty = float(qty)
+            if qty <= 0.0:
+                continue
+            oid = str(oid)
+            if (sale_day, oid) in booked:
+                continue
+            covered = float(today_rows[oid]["sold_qty"]) if oid in today_rows else 0.0
+            remainder = qty - covered
+            if remainder <= 1e-6:
+                continue
+            last = last_row.get(oid)
+            if last is None:
+                continue
+            self._book_true_up_row(
+                sale_day, oid, str(last["town"]), remainder,
+                float(last["margin_rate"]), "closure")
+
+    def true_up_terminal(self, sold_by_op, day: int) -> Dict[str, object]:
+        """Net the final day's sales: the run's terminal true-up.
+
+        Called exactly once by the runner, immediately after the day
+        loop and before validation (the admitted single-use
+        exception, ruling register 2934-2973). The final day's sales
+        have no next-day booking, so without this call the margin on
+        them is paid twice (:23601). Books one "terminal" row per
+        (day, operation) pair with day == `day` and qty > 0, priced
+        at the operation's last margin row's rate and town (or the
+        live operation's margin/town when it never had a row), and
+        claws the margin back through _book_true_up_row. A pair that
+        already has a true-up row is skipped (an operation closing
+        on the final day gets one row, not two). Idempotent: a
+        second call books nothing. No figures are computed here and
+        no CSVs are written; the runner validates afterwards.
+        """
+        booked = {(int(r["day"]), str(r["operation_id"]))
+                  for r in self.spot_margin_rows if r.get("true_up")}
+        last_row: Dict[str, Dict[str, object]] = {}
+        for r in self.spot_margin_rows:
+            oid = str(r["operation_id"])
+            if oid not in last_row or int(r["day"]) > int(last_row[oid]["day"]):
+                last_row[oid] = r
+        rows_booked = 0
+        terminal_total = 0.0
+        for (d, oid), qty in sorted(sold_by_op.items()):
+            if int(d) != int(day) or float(qty) <= 0.0:
+                continue
+            oid = str(oid)
+            if (int(day), oid) in booked:
+                continue
+            last = last_row.get(oid)
+            if last is not None:
+                rate = float(last["margin_rate"])
+                town = str(last["town"])
+            else:
+                live = self.cw.operations.get(oid)
+                if live is None:
+                    raise ValueError(
+                        f"true-up terminal: no margin rate for {oid} on day {day}")
+                rate = float(live.margin)
+                town = str(live.town)
+            self._book_true_up_row(int(day), oid, town, float(qty), rate, "terminal")
+            terminal_total += float(qty) * rate
+            rows_booked += 1
+        return {"rows_booked": rows_booked, "terminal_total": terminal_total}
 
     def _update_budgets(self) -> None:
         """Company budget plans (daily) and corporation sums.

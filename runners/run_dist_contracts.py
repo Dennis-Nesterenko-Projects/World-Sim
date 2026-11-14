@@ -308,6 +308,11 @@ def main() -> int:
     # behaviour. --tamper-tax inflates the first tax payment's
     # tax_paid by +1.0 so the tax identity must fail.
     ap.add_argument("--tamper-tax", action="store_true")
+    # :23601 diagnostic flag, never a default, never shipped
+    # behaviour. --tamper-trueup inflates the first true-up margin
+    # row's margin_on_sold by +1.0 so the margin identity must
+    # fail (in the CSVs and in validate()).
+    ap.add_argument("--tamper-trueup", action="store_true")
     # TC1 diagnostic flag, never a default, never shipped
     # behaviour. --tc1-pre-fix-control restores the old pool-draw
     # replenishment and the old pool-add production (the bypass
@@ -351,6 +356,15 @@ def main() -> int:
         step_seconds = time.perf_counter() - t0
         daily.append({"day": day, "step_seconds": step_seconds})
 
+    # :23601 terminal true-up (admitted single-use exception,
+    # ruling register 2934-2973): exactly one call, after the day
+    # loop and before validation. Nets the final day's sales,
+    # which have no next-day booking; closure booking stays in
+    # world code (CompaniesWorld._merge_day). No figures computed
+    # here, no CSVs written, no validate() called.
+    if comp_world is not None and market is not None:
+        comp_world.true_up_terminal(market.spot_sold_by_op, days)
+
     # :19942 tamper control: inflate the first spot settlement
     # amount_paid by +1.0, and the same figure on its day record,
     # so the settlement identity must fail (in the CSVs and in
@@ -379,6 +393,15 @@ def main() -> int:
         trow.tax_paid = float(trow.tax_paid) + 1.0
         tampered_tax = {"day": trow.day, "enterprise": trow.enterprise,
                         "operation": trow.operation, "inflation": 1.0}
+
+    # :23601 diagnostic tamper control: inflate the first true-up
+    # row's margin_on_sold by +1.0, so the margin identity must
+    # fail in the CSVs and in validate(). Diagnostic only, never
+    # a default. (The record verdict stays False on a tampered run.)
+    if args.tamper_trueup and comp_world is not None:
+        _tu = [r for r in comp_world.spot_margin_rows if r.get("true_up")]
+        if _tu:
+            _tu[0]["margin_on_sold"] = float(_tu[0]["margin_on_sold"]) + 1.0
 
     passed, _checks, gaps = world.validate()
     # :19942 fix (SE-panel ruling register 2652-2688 Q3 R4): the
@@ -501,6 +524,8 @@ def main() -> int:
         f"spot_rows={spot["settlement_rows"]} spot_unpaid={spot["csv_unpaid_qty"]:.6f} "
         f"spot_cash_gap={spot["csv_cash_identity_worst_gap"]:.3e} "
         f"spot_margin_gap={spot["csv_margin_identity_worst_gap"]:.3e} "
+        f"true_up_rows={spot["true_up_rows"]} true_up_terminal={spot["true_up_terminal_total"]:.2f} "
+        f"true_up_closure={spot["true_up_closure_total"]:.2f} coverage_unnetted={spot["csv_coverage_unnetted"]} "
         f"tax_rows={tax_payment["payment_rows"]} tax_paid={tax_payment["totals"]["tax_paid"]:.2f} "
         f"tax_row_gap={tax_payment["csv_row_identity_worst_gap"]:.3e} tax_credit_gap={tax_payment["csv_paid_vs_credited_worst_gap"]:.3e} "
         f"tax_zero_cash_days={tax_payment["zero_cash_enterprise_days"]} "
