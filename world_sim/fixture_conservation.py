@@ -279,6 +279,32 @@ def _backbone_handles(demo: Any) -> Tuple[Any, Any, Dict[str, Any]] | None:
     return exp, cw, cohorts
 
 
+def _effective_retired_names(demo: Any) -> set:
+    """Names with a retirement record not cleared by re-formation.
+
+    (:24009 reform-delete fix.) The retirement audit list stays
+    append-only; a re-formation appends a clear record in
+    demo.settlement_retirement_clears naming the retirement
+    record it clears (settlement + retirement day). A name is
+    prune-effective retired only while it holds an uncleared
+    record: a cleared name re-enters the departed memory, and
+    a second-life retire re-writes a fresh (uncleared) record
+    and prunes again. Old pickles lack the clears attribute
+    and default to empty, reproducing the pre-fix prune.
+    """
+    retirements = getattr(demo, "settlement_retirements", None) or []
+    clears = getattr(demo, "settlement_retirement_clears", None) or []
+    cleared = {
+        (str(c.get("settlement")),
+         int(c.get("cleared_retirement_day", -1)))
+        for c in clears
+    }
+    return {
+        str(rec["settlement"]) for rec in retirements
+        if (str(rec["settlement"]), int(rec.get("day", -1))) not in cleared
+    }
+
+
 def check_population_identity(
     demo: Any, day: int, prev: Dict[str, Any] | None = None
 ) -> Tuple[List[PopulationIdentityRow], bool, Dict[str, Any]]:
@@ -562,11 +588,13 @@ def check_population_identity(
     # from the formation trace (demo.settlement_formations,
     # names recorded at formation in DemographicsWorld.step —
     # gaps-log :23849 first-appearance fix), unioned daily,
-    # pruned when a retirement record appears. The formation
-    # leg closes the same-day form-and-delete window: a name
-    # formed and deleted before its first record call is in
-    # the trace although no prior call ever saw it.
-    retired_names = {str(rec["settlement"]) for rec in retirements}
+    # pruned when an uncleared retirement record appears
+    # (:24009 reform-delete fix: a re-formation clears the
+    # record it supersedes, see _effective_retired_names).
+    # The formation leg closes the same-day form-and-delete
+    # window: a name formed and deleted before its first record
+    # call is in the trace although no prior call ever saw it.
+    retired_names = _effective_retired_names(demo)
     departed_prev = set((prev or {}).get("settlement_departed_names", []))
     formations = set(getattr(demo, "settlement_formations", None) or [])
     departed_new = (departed_prev | set(prev_settlement) | formations) - retired_names
@@ -612,12 +640,15 @@ def reconstruct_identity_prev(demo: Any, exp: Any,
     demo state — a name formed on day `day`-1 is in the
     day-(`day`-1) call's departed list via the trace, and the
     trace at the resume point holds exactly the formations
-    through day-1), minus names with a retirement record in
-    demo.settlement_retirements (persisted in demo state).
+    through day-1), minus names with an uncleared retirement
+    record in demo.settlement_retirements (persisted in demo
+    state; a re-formation clears the record it supersedes via
+    demo.settlement_retirement_clears — :24009 reform-delete
+    fix, see _effective_retired_names).
     That is exactly the carried list the record would hold:
     seeded from names that held a cohorts entry in a prior
     call plus names recorded at formation, unioned daily,
-    pruned on a retirement record. Days 1..`day`-2, not
+    pruned on an uncleared retirement record. Days 1..`day`-2, not
     1..`day`-1: a name that first held cohorts on day
     `day`-1 enters the memory only via the day-`day` call's
     own union with prev settlement state — or via the trace,
@@ -658,10 +689,7 @@ def reconstruct_identity_prev(demo: Any, exp: Any,
         new_settlement[name] = (
             float(tc.births_total), float(tc.deaths_total),
             town_population, float(tc.total))
-    retired_names = {
-        str(rec["settlement"])
-        for rec in (getattr(demo, "settlement_retirements", None) or [])
-    }
+    retired_names = _effective_retired_names(demo)
     departed = set()
     with open(identity_csv_path, newline="", encoding="utf-8") as handle:
         reader = csv.DictReader(handle)

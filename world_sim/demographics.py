@@ -625,6 +625,20 @@ class DemographicsWorld:
         # (closed is terminal) and a resumed run finds the
         # entry already gone, so removal happens exactly once.
         self.settlement_retirements: List[dict] = []
+        # Retirement-clear register (:24009 reform-delete fix):
+        # one entry per retirement record cleared by a later
+        # re-formation of the same settlement. The audit list
+        # above stays append-only: a clear never deletes,
+        # rewrites, or discards a retirement record; it only
+        # marks that record prune-ineffective, so the departed
+        # reader stops subtracting the re-formed name. Plain
+        # dicts so they pickle with the world; a resumed run
+        # finds the clears already recorded. Old pickles lack
+        # the attribute; readers default it to empty, which
+        # reproduces the pre-fix prune (NOT retroactive: a
+        # name re-formed before this fix keeps its stale
+        # record on resume).
+        self.settlement_retirement_clears: List[dict] = []
         # Formation trace (:23849 first-appearance gap): names that
         # ever held a settlement cohorts entry, in formation order,
         # appended exactly once per name at the formation point in
@@ -819,6 +833,45 @@ class DemographicsWorld:
             f"cohort total {total_before:,.2f} -> "
             f"{tc.total:,.2f} after final delta {applied:,.2f}, "
             f"entry removed from live accounting.")
+
+    def _clear_retirement_on_reformation(self, name: str) -> None:
+        """Clear the prune-effective retirement entry on re-formation.
+
+        (:24009 reform-delete fix, panel-ruled writer-side
+        clear.) A settlement re-formed after a legitimate
+        retire re-enters the formation trace, but the prune in
+        fixture_conservation.py would still subtract it on the
+        stale retirement record, leaving no standing departed
+        trace when it is deleted again. This appends one clear
+        record for the latest uncleared retirement record of
+        that name; the audit list stays append-only, and a
+        second-life retire re-writes a fresh record. No-op
+        when no uncleared record exists (first formation).
+        Plain dicts so the clears pickle with the world; old
+        pickles lack the attribute and default to empty.
+        """
+        retirements = getattr(self, "settlement_retirements", None) or []
+        clears = getattr(self, "settlement_retirement_clears", None)
+        if clears is None:
+            clears = self.settlement_retirement_clears = []
+        cleared = {
+            (str(c.get("settlement")),
+             int(c.get("cleared_retirement_day", -1)))
+            for c in clears
+        }
+        candidates = [
+            rec for rec in retirements
+            if str(rec.get("settlement")) == name
+            and (name, int(rec.get("day", -1))) not in cleared
+        ]
+        if not candidates:
+            return
+        latest = max(candidates, key=lambda rec: int(rec.get("day", -1)))
+        clears.append({
+            "day": self.day,
+            "settlement": name,
+            "cleared_retirement_day": int(latest.get("day", -1)),
+        })
 
     # -- war deaths (War Stage A, demographic side) --------------
     def queue_war_deaths(self, town: str, count: float, day: int,
@@ -1022,6 +1075,13 @@ class DemographicsWorld:
                     formations = self.settlement_formations = []
                 if settlement.name not in formations:
                     formations.append(settlement.name)
+                # Reform-delete clear (:24009): a re-formed name
+                # (cohorts entry recreated) clears only the
+                # prune-effective retirement entry for that name
+                # — the latest uncleared record. The audit list
+                # is untouched; a second-life retire re-writes a
+                # fresh record and prunes again.
+                self._clear_retirement_on_reformation(settlement.name)
             prev = self._prev_settlement_pop.get(settlement.name, 0.0)
             delta = float(settlement.population) - prev
             origins = list(getattr(settlement, "origins", []) or [])

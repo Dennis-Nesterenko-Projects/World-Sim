@@ -333,3 +333,120 @@ def test_first_appearance_forge_fails_settlement_verdict():
     assert abs(attacked_total - 412.00) < 0.01
     assert false_days == [29]
     assert attacked_name in prev["settlement_departed_names"]
+
+
+def _reform_delete_run(mode):
+    """Reform-delete replay (:24009 fix, red-team instrument verbatim).
+
+    60-day BailWorld, seed 20261024, day-22 coal event, daily
+    identity call. NT1 forms day 29 (412.00), legitimately
+    retired day 41 (status flip + population zeroed, no migrant
+    return — a _close_settlement return would raise origin
+    remaining by the same 544 and cancel the retire-day
+    migration transient, -544.0), re-formed day 45 (status
+    operating + population restored to 544.0), deleted before
+    the day-45 call (sameday) or left operating until deleted
+    day 50 (established). Returns (false_days, departed_final,
+    clears, retirements, attacked_day, attacked_total, target).
+    """
+    world = BailWorld(seed=20261024)
+    demo = _find_objs(world, "DemographicsWorld")[0]
+    exp = _find_objs(world, "ExpansionWorld")[0]
+    prev = None
+    seen = set()
+    target = None
+    target_obj = None
+    target_pop = None
+    attacked_day = None
+    attacked_total = None
+    false_days = []
+    for _ in range(60):
+        day = world.day + 1
+        if day == 22:
+            try:
+                world.cw.towns[TOWN_IRON].resources["coal"] = 100
+            except Exception:
+                pass
+        if day == 41 and target_obj is not None:
+            target_pop = float(target_obj.population)
+            target_obj.status = "closed"
+            target_obj.closure_reason = "reform-delete probe"
+            target_obj.closed_day = 41
+            target_obj.population = 0.0
+        if day == 45 and target_obj is not None:
+            target_obj.status = "operating"
+            target_obj.population = target_pop
+        world.step()
+        d = world.day
+        if attacked_day is None:
+            new = [n for n in demo.settlement_cohorts if n not in seen]
+            if new:
+                target = new[0]
+                attacked_day = d
+                attacked_total = float(demo.settlement_cohorts[target].total)
+                target_obj = next(s for s in exp.settlements
+                                  if s.name == target)
+        seen |= set(demo.settlement_cohorts)
+        if mode == "sameday" and d == 45:
+            del demo.settlement_cohorts[target]
+            exp.settlements = [s for s in exp.settlements
+                               if s.name != target]
+        if mode == "established" and d == 50:
+            del demo.settlement_cohorts[target]
+            exp.settlements = [s for s in exp.settlements
+                               if s.name != target]
+        _rows, _verdict, prev = check_population_identity(demo, d, prev)
+        if not bool(prev.get("settlement_verdict", False)):
+            false_days.append(d)
+    return (false_days, list(prev["settlement_departed_names"]),
+            list(getattr(demo, "settlement_retirement_clears", [])),
+            list(demo.settlement_retirements),
+            attacked_day, attacked_total, target)
+
+
+def test_reform_delete_sameday_caught():
+    """Reform-delete-sameday (:24009): re-formed then deleted day 45.
+
+    Pre-fix bar (red team): 2 false days [41, 45], departed
+    [NT2] — the stale retirement record pruned the re-formed
+    name. Post-fix: verdict False day 45 + departed [NT1]
+    standing to day 60; exactly one clear record (day 45,
+    clearing the day-41 retirement); the audit list keeps its
+    single retirement record untouched.
+    """
+    (false_days, departed, clears, retirements,
+     attacked_day, attacked_total, target) = _reform_delete_run("sameday")
+    assert attacked_day == 29
+    assert abs(attacked_total - 412.00) < 0.01
+    assert false_days == [41] + list(range(45, 61))
+    assert target in departed
+    assert len(clears) == 1
+    assert clears[0]["day"] == 45
+    assert clears[0]["settlement"] == target
+    assert clears[0]["cleared_retirement_day"] == 41
+    assert len(retirements) == 1
+    assert retirements[0]["settlement"] == target
+
+
+def test_reform_delete_established_caught():
+    """Reform-delete-established (:24009): re-formed day 45, deleted 50.
+
+    Pre-fix bar (red team): 7 false days [41, 45–50], silent
+    51–60. Post-fix: False days 45–50 standing after 50
+    (false through 60); departed [NT1] standing; exactly one
+    clear record (day 45, clearing the day-41 retirement);
+    the audit list keeps its single retirement record untouched.
+    """
+    (false_days, departed, clears, retirements,
+     attacked_day, attacked_total, target) = _reform_delete_run(
+        "established")
+    assert attacked_day == 29
+    assert abs(attacked_total - 412.00) < 0.01
+    assert false_days == [41] + list(range(45, 61))
+    assert target in departed
+    assert len(clears) == 1
+    assert clears[0]["day"] == 45
+    assert clears[0]["settlement"] == target
+    assert clears[0]["cleared_retirement_day"] == 41
+    assert len(retirements) == 1
+    assert retirements[0]["settlement"] == target
