@@ -543,6 +543,203 @@ def test_per_leg_columns_sum_to_writer_dicts(f5_90):
             mkt.spot_sold_by_op.get((sday, oid), 0.0)) + TOL
 
 
+# :23625 fix (register 3424-3438 Q1): the per-row per-leg predicate
+# ported into both shipped readers. True-up kind rules + exact-sum
+# over the fixture's own rows, then verbatim F7a / F7f / F7aT
+# compensating-pair replays (red-team report values). Each test
+# builds its own world: the module fixture is shared and must not
+# be mutated.
+def test_per_leg_true_up_rows_and_exact_sum(tmp_path):
+    world = F5World(seed=SEED)
+    for _ in range(FIXTURE_DAYS):
+        world.step()
+    mkt = world.market
+    comp = world.fertility._find_obj("CompaniesWorld")
+    comp.true_up_terminal(
+        mkt.spot_sold_by_op, FIXTURE_DAYS,
+        contract_by_op=getattr(mkt, "contract_sold_by_op", None),
+        distributor_by_op=getattr(mkt, "distributor_bought_by_op", None))
+    rows = comp.spot_margin_rows
+    ord_take = {}
+    pair_sum = {}
+    pair_2b_ord = {}
+    for r in rows:
+        sday = int(r["day"]) if r.get("true_up") else int(r["day"]) - 1
+        oid = str(r["operation_id"])
+        c = float(r.get("contract_sold_qty", 0.0))
+        d = float(r.get("distributor_sold_qty", 0.0))
+        b = float(r.get("distributor_2b_qty", 0.0))
+        sres = float(r["sold_qty"]) - c - d
+        a = pair_sum.get((sday, oid), (0.0, 0.0, 0.0))
+        pair_sum[(sday, oid)] = (a[0] + c, a[1] + d, a[2] + sres)
+        if not r.get("true_up"):
+            o = ord_take.get((sday, oid), (0.0, 0.0, 0.0))
+            ord_take[(sday, oid)] = (o[0] + c, o[1] + d, o[2] + sres)
+            pair_2b_ord[(sday, oid)] = (
+                pair_2b_ord.get((sday, oid), 0.0) + b)
+    n_term = n_close = 0
+    for r in rows:
+        kind = str(r.get("true_up") or "ordinary")
+        sday = int(r["day"]) if r.get("true_up") else int(r["day"]) - 1
+        oid = str(r["operation_id"])
+        c = float(r.get("contract_sold_qty", 0.0))
+        d = float(r.get("distributor_sold_qty", 0.0))
+        b = float(r.get("distributor_2b_qty", 0.0))
+        sres = float(r["sold_qty"]) - c - d
+        cw = float(mkt.contract_sold_by_op.get((sday, oid), 0.0))
+        dw = float(mkt.distributor_bought_by_op.get((sday, oid), 0.0))
+        bw = float(mkt.distributor_bought_2b_by_op.get((sday, oid), 0.0))
+        sw = float(mkt.spot_sold_by_op.get((sday, oid), 0.0))
+        if kind == "terminal":
+            n_term += 1
+            assert c == pytest.approx(cw, abs=TOL)
+            assert d == pytest.approx(dw, abs=TOL)
+            assert b == pytest.approx(0.0, abs=TOL)
+            assert sres == pytest.approx(sw, abs=TOL)
+        elif kind == "closure":
+            n_close += 1
+            oc, od, osr = ord_take.get((sday, oid), (0.0, 0.0, 0.0))
+            assert c == pytest.approx(max(0.0, cw - oc), abs=TOL)
+            assert d == pytest.approx(max(0.0, dw - od), abs=TOL)
+            assert b == pytest.approx(0.0, abs=TOL)
+            assert sres == pytest.approx(max(0.0, sw - osr), abs=TOL)
+    assert n_term > 0 and n_close > 0, "fixture has no true-up rows"
+    for (sday, oid), (sc, sd, ss) in sorted(pair_sum.items()):
+        assert sc == pytest.approx(
+            float(mkt.contract_sold_by_op.get((sday, oid), 0.0)), abs=TOL)
+        assert sd == pytest.approx(
+            float(mkt.distributor_bought_by_op.get((sday, oid), 0.0)),
+            abs=TOL)
+        assert ss == pytest.approx(
+            float(mkt.spot_sold_by_op.get((sday, oid), 0.0)), abs=TOL)
+        if sday < FIXTURE_DAYS:
+            assert pair_2b_ord.get((sday, oid), 0.0) == pytest.approx(
+                float(mkt.distributor_bought_2b_by_op.get((sday, oid),
+                                                          0.0)),
+                abs=TOL)
+    passed, _checks, gaps = mkt.validate()
+    assert passed, f"validate() gaps on genuine rows: {gaps[:5]}"
+    rep = _spot_run(mkt, comp, tmp_path / "leg-trueup")
+    assert rep["csv_margin_leg_row_gaps"] == 0
+    assert rep["csv_margin_leg_exact_gaps"] == 0
+
+
+def test_f7a_compensating_contract_pair_caught(tmp_path):
+    world = F5World(seed=SEED)
+    for _ in range(FIXTURE_DAYS):
+        world.step()
+    mkt = world.market
+    comp = world.fertility._find_obj("CompaniesWorld")
+    by_day_op = {(int(r["day"]), str(r["operation_id"])): r
+                 for r in comp.spot_margin_rows if not r.get("true_up")}
+    op = "ent_wenland_lumber_4"
+    r69 = by_day_op[(69, op)]
+    r70 = by_day_op[(70, op)]
+    assert float(r69.get("contract_sold_qty", 0.0)) == pytest.approx(
+        1.30907925937798, abs=TOL)
+    assert float(r70.get("contract_sold_qty", 0.0)) == pytest.approx(
+        1.30907925937798, abs=TOL)
+    r69["contract_sold_qty"] = 0.30907925937798
+    r70["contract_sold_qty"] = 2.30907925937798
+    passed, _checks, gaps = mkt.validate()
+    assert not passed
+    leg_gaps = [g for g in gaps if g.startswith("spot margin leg row:")]
+    assert leg_gaps, f"no per-row leg gap: {gaps}"
+    assert any("ordinary contract" in g and op in g for g in leg_gaps)
+    assert not any(g.startswith("spot margin contract leg:")
+                   for g in gaps), "aggregate must still cancel"
+    rep = _spot_run(mkt, comp, tmp_path / "f7a")
+    assert rep["csv_margin_leg_row_gaps"] >= 1
+    assert rep["csv_margin_leg_exact_gaps"] >= 1
+    assert any(r.get("operation_id") == op
+               and "ordinary contract > writer" in r.get("reason", "")
+               for r in rep["csv_margin_leg_row_list"])
+    assert rep["csv_margin_contract_qty_gap"] == pytest.approx(0.0,
+                                                               abs=TOL)
+
+
+def test_f7f_compensating_2b_pair_caught(tmp_path):
+    world = F5World(seed=SEED)
+    for _ in range(150):
+        world.step()
+    mkt = world.market
+    comp = world.fertility._find_obj("CompaniesWorld")
+    by_day_op = {(int(r["day"]), str(r["operation_id"])): r
+                 for r in comp.spot_margin_rows if not r.get("true_up")}
+    op = "ent_corshire_food_1"
+    r121 = by_day_op[(121, op)]
+    r122 = by_day_op[(122, op)]
+    assert float(r121.get("distributor_2b_qty", 0.0)) == pytest.approx(
+        24.626624808809677, abs=TOL)
+    assert float(r122.get("distributor_2b_qty", 0.0)) == pytest.approx(
+        24.614550222981514, abs=TOL)
+    r121["distributor_2b_qty"] = 23.626624808809677
+    r122["distributor_2b_qty"] = 25.614550222981514
+    passed, _checks, gaps = mkt.validate()
+    assert not passed
+    leg_gaps = [g for g in gaps if g.startswith("spot margin leg row:")]
+    assert leg_gaps, f"no per-row leg gap: {gaps}"
+    assert any("ordinary distributor_2b" in g and op in g
+               for g in leg_gaps)
+    assert not any(g.startswith("spot margin distributor_2b leg:")
+                   for g in gaps), "aggregate must still cancel"
+    rep = _spot_run(mkt, comp, tmp_path / "f7f")
+    assert rep["csv_margin_leg_row_gaps"] >= 1
+    assert rep["csv_margin_leg_exact_gaps"] >= 1
+    assert any(r.get("operation_id") == op
+               and "ordinary distributor_2b != writer" in r.get("reason", "")
+               for r in rep["csv_margin_leg_row_list"])
+    assert rep["csv_margin_2b_recorded_gap"] == pytest.approx(0.0, abs=TOL)
+
+
+def test_f7at_terminal_contract_pair_caught(tmp_path):
+    world = F5World(seed=SEED)
+    for _ in range(150):
+        world.step()
+    mkt = world.market
+    comp = world.fertility._find_obj("CompaniesWorld")
+    comp.true_up_terminal(
+        mkt.spot_sold_by_op, 150,
+        contract_by_op=getattr(mkt, "contract_sold_by_op", None),
+        distributor_by_op=getattr(mkt, "distributor_bought_by_op", None))
+    terms = sorted(
+        (r for r in comp.spot_margin_rows
+         if r.get("true_up") == "terminal"
+         and float(r.get("contract_sold_qty", 0.0)) > TOL),
+        key=lambda r: str(r["operation_id"]))
+    assert len(terms) >= 2, (
+        f"fixture needs >=2 terminal contract rows, got {len(terms)}")
+    r1, r2 = terms[0], terms[1]
+    assert str(r1["operation_id"]) == "ent_fenley_metal_6"
+    assert str(r2["operation_id"]) == "ent_wenland_metal_1"
+    assert float(r1.get("contract_sold_qty", 0.0)) == pytest.approx(
+        1.2810626238667349, abs=TOL)
+    assert float(r2.get("contract_sold_qty", 0.0)) == pytest.approx(
+        1.9174381194480945, abs=TOL)
+    r1["contract_sold_qty"] = 0.2810626238667349
+    r2["contract_sold_qty"] = 2.9174381194480945
+    passed, _checks, gaps = mkt.validate()
+    assert not passed
+    leg_gaps = [g for g in gaps if g.startswith("spot margin leg row:")]
+    assert any("terminal contract" in g
+               and "ent_fenley_metal_6" in g for g in leg_gaps)
+    assert any("terminal contract" in g
+               and "ent_wenland_metal_1" in g for g in leg_gaps)
+    assert not any(g.startswith("spot margin contract leg:")
+                   for g in gaps), "aggregate must still cancel"
+    rep = _spot_run(mkt, comp, tmp_path / "f7at")
+    assert rep["csv_margin_leg_row_gaps"] >= 2
+    assert rep["csv_margin_leg_exact_gaps"] >= 2
+    assert any(r.get("operation_id") == "ent_fenley_metal_6"
+               and "terminal contract != writer" in r.get("reason", "")
+               for r in rep["csv_margin_leg_row_list"])
+    assert any(r.get("operation_id") == "ent_wenland_metal_1"
+               and "terminal contract != writer" in r.get("reason", "")
+               for r in rep["csv_margin_leg_row_list"])
+    assert rep["csv_margin_contract_qty_gap"] == pytest.approx(0.0,
+                                                               abs=TOL)
+
+
 def test_contract_and_distributor_netting_reduces_capital_payment(f5_90):
     mkt = f5_90.market
     comp = f5_90.fertility._find_obj("CompaniesWorld")

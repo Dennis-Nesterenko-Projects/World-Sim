@@ -3196,6 +3196,48 @@ class MarketWorld:
         # canonical run: steady buyers repeat the same round qty)
         # and does not ship; the sold_qty + due checks catch F2 on
         # capacity rows.
+        # :23625 fix (register 3424-3438 Q1): per-(day, op, leg)
+        # predicate, same predicate + TOL 1e-6 as the spot-section
+        # recomputation. The aggregate leg check above reads leg
+        # columns only in total, so a +delta/-delta compensating
+        # pair on one leg across two rows cancels and evades (F7a
+        # contract, F7f 2b). Per-row kind rules, against the writer
+        # dicts at the row's sale day (ordinary: day-1; true-up:
+        # day): ordinary -- contract/dist2 <= writer, 2b == writer
+        # exactly, spot residual in [0, spot writer]; terminal --
+        # contract/dist2 == writer exactly, 2b == 0.0, spot residual
+        # == spot writer (full leg qtys, no ordinary row exists for
+        # the final day); closure -- each leg == max(0, writer -
+        # ordinary take), 2b == 0.0, spot residual likewise. The
+        # exact-sum form below (per-(day, op, leg) ordinary +
+        # true-up legs == writer) is the backstop for
+        # conditional-headroom triples. Placement: this loop runs
+        # OUTSIDE the capacity-basis branch -- F7f food rows are
+        # actual-basis and the sold_qty check above is capacity-gated.
+        _leg_cw = getattr(self, "contract_sold_by_op", None) or {}
+        _leg_dw = getattr(self, "distributor_bought_by_op", None) or {}
+        _leg_bw = getattr(self, "distributor_bought_2b_by_op", None) or {}
+        _leg_sw = getattr(self, "spot_sold_by_op", None) or {}
+        _leg_ord_take: Dict[Tuple[int, str], Tuple[float, float, float]] = {}
+        _leg_pair_sum: Dict[Tuple[int, str], Tuple[float, float, float]] = {}
+        _leg_pair_2b_ord: Dict[Tuple[int, str], float] = {}
+        for _lr in margin_rows:
+            _loid = str(_lr["operation_id"])
+            _lsday = (int(_lr["day"]) if _lr.get("true_up")
+                      else int(_lr["day"]) - 1)
+            _lc = float(_lr.get("contract_sold_qty", 0.0))
+            _ld = float(_lr.get("distributor_sold_qty", 0.0))
+            _lb = float(_lr.get("distributor_2b_qty", 0.0))
+            _ls = float(_lr["sold_qty"]) - _lc - _ld
+            _lk = (_lsday, _loid)
+            _a = _leg_pair_sum.get(_lk, (0.0, 0.0, 0.0))
+            _leg_pair_sum[_lk] = (_a[0] + _lc, _a[1] + _ld, _a[2] + _ls)
+            if not _lr.get("true_up"):
+                _o = _leg_ord_take.get(_lk, (0.0, 0.0, 0.0))
+                _leg_ord_take[_lk] = (_o[0] + _lc, _o[1] + _ld, _o[2] + _ls)
+                _leg_pair_2b_ord[_lk] = _leg_pair_2b_ord.get(_lk, 0.0) + _lb
+        leg_row_bad = 0
+        leg_exact_bad = 0
         rate_bad = 0
         field_bad = 0
         sign_bad = 0
@@ -3299,6 +3341,100 @@ class MarketWorld:
                 gaps.append(
                     f"spot margin true-up due: day {r['day']} "
                     f"op {oid} margin_due {due:.6f} != 0.0")
+            # :23625 fix: per-row per-leg bounds (precompute above).
+            # Same predicate + TOL as the recomputation. An unknown
+            # true_up kind falls through to the closure rule (the
+            # remainder form) -- no row kind skips the check.
+            _lk = (sday, oid)
+            _lc = float(r.get("contract_sold_qty", 0.0))
+            _ld = float(r.get("distributor_sold_qty", 0.0))
+            _lb = float(r.get("distributor_2b_qty", 0.0))
+            _ls = qty - _lc - _ld
+            _lcw = float(_leg_cw.get(_lk, 0.0))
+            _ldw = float(_leg_dw.get(_lk, 0.0))
+            _lbw = float(_leg_bw.get(_lk, 0.0))
+            _lsw = float(_leg_sw.get(_lk, 0.0))
+            _lkind = str(r.get("true_up") or "ordinary")
+            if _lkind == "ordinary":
+                if _lc > _lcw + TOL:
+                    leg_row_bad += 1
+                    gaps.append(
+                        f"spot margin leg row: day {sday} op {oid} "
+                        f"ordinary contract {_lc:.6f} > writer "
+                        f"{_lcw:.6f} (gap {_lc - _lcw:.6e})")
+                if _ld > _ldw + TOL:
+                    leg_row_bad += 1
+                    gaps.append(
+                        f"spot margin leg row: day {sday} op {oid} "
+                        f"ordinary distributor {_ld:.6f} > writer "
+                        f"{_ldw:.6f} (gap {_ld - _ldw:.6e})")
+                if abs(_lb - _lbw) > TOL:
+                    leg_row_bad += 1
+                    gaps.append(
+                        f"spot margin leg row: day {sday} op {oid} "
+                        f"ordinary distributor_2b {_lb:.6f} != writer "
+                        f"{_lbw:.6f} (gap {_lb - _lbw:.6e})")
+                if _ls < -TOL or _ls > _lsw + TOL:
+                    leg_row_bad += 1
+                    gaps.append(
+                        f"spot margin leg row: day {sday} op {oid} "
+                        f"ordinary spot residual {_ls:.6f} outside "
+                        f"[0, {_lsw:.6f}]")
+            elif _lkind == "terminal":
+                if abs(_lc - _lcw) > TOL:
+                    leg_row_bad += 1
+                    gaps.append(
+                        f"spot margin leg row: day {sday} op {oid} "
+                        f"terminal contract {_lc:.6f} != writer "
+                        f"{_lcw:.6f} (gap {_lc - _lcw:.6e})")
+                if abs(_ld - _ldw) > TOL:
+                    leg_row_bad += 1
+                    gaps.append(
+                        f"spot margin leg row: day {sday} op {oid} "
+                        f"terminal distributor {_ld:.6f} != writer "
+                        f"{_ldw:.6f} (gap {_ld - _ldw:.6e})")
+                if abs(_lb) > TOL:
+                    leg_row_bad += 1
+                    gaps.append(
+                        f"spot margin leg row: day {sday} op {oid} "
+                        f"terminal distributor_2b {_lb:.6f} != 0.0")
+                if abs(_ls - _lsw) > TOL:
+                    leg_row_bad += 1
+                    gaps.append(
+                        f"spot margin leg row: day {sday} op {oid} "
+                        f"terminal spot residual {_ls:.6f} != writer "
+                        f"{_lsw:.6f} (gap {_ls - _lsw:.6e})")
+            else:
+                _oc, _od, _os = _leg_ord_take.get(_lk, (0.0, 0.0, 0.0))
+                _ec = max(0.0, _lcw - _oc)
+                _ed = max(0.0, _ldw - _od)
+                _es = max(0.0, _lsw - _os)
+                if abs(_lc - _ec) > TOL:
+                    leg_row_bad += 1
+                    gaps.append(
+                        f"spot margin leg row: day {sday} op {oid} "
+                        f"{_lkind} contract {_lc:.6f} != max(0, "
+                        f"writer {_lcw:.6f} - ordinary {_oc:.6f}) "
+                        f"(gap {_lc - _ec:.6e})")
+                if abs(_ld - _ed) > TOL:
+                    leg_row_bad += 1
+                    gaps.append(
+                        f"spot margin leg row: day {sday} op {oid} "
+                        f"{_lkind} distributor {_ld:.6f} != max(0, "
+                        f"writer {_ldw:.6f} - ordinary {_od:.6f}) "
+                        f"(gap {_ld - _ed:.6e})")
+                if abs(_lb) > TOL:
+                    leg_row_bad += 1
+                    gaps.append(
+                        f"spot margin leg row: day {sday} op {oid} "
+                        f"{_lkind} distributor_2b {_lb:.6f} != 0.0")
+                if abs(_ls - _es) > TOL:
+                    leg_row_bad += 1
+                    gaps.append(
+                        f"spot margin leg row: day {sday} op {oid} "
+                        f"{_lkind} spot residual {_ls:.6f} != max(0, "
+                        f"writer {_lsw:.6f} - ordinary {_os:.6f}) "
+                        f"(gap {_ls - _es:.6e})")
             # Lifespan: sale day inside the op's booked day range.
             if _start is not None and sday < int(_start) - 1:
                 life_bad += 1
@@ -3325,6 +3461,55 @@ class MarketWorld:
                     f"spot margin content duplicate: op {_ckey[0]} "
                     f"qty {_ckey[1]:.6f} rate {_ckey[2]:.6f} due "
                     f"{_ckey[3]:.6f} on sale days {sorted(_days)}")
+        # :23625 fix: exact-sum per (sale-day, operation, leg) --
+        # ordinary + true-up legs == writer. Backstop for
+        # conditional-headroom triples: a forgery that shifts a leg
+        # between the ordinary row and the true-up row on the same
+        # pair keeps every per-row bound but breaks the sum. 2b sums
+        # over ordinary rows only (true-ups never carry 2b) and only
+        # for sale days before the current day: the final day's 2b
+        # is recorded on no row (terminal rows carry 2b 0.0 while
+        # writer 2b > 0). Same scope as the aggregate above.
+        for (_sday, _oid), (_sc, _sd, _ss) in sorted(
+                _leg_pair_sum.items()):
+            _lcw = float(_leg_cw.get((_sday, _oid), 0.0))
+            _ldw = float(_leg_dw.get((_sday, _oid), 0.0))
+            _lsw = float(_leg_sw.get((_sday, _oid), 0.0))
+            if abs(_sc - _lcw) > TOL:
+                leg_exact_bad += 1
+                gaps.append(
+                    f"spot margin leg exact-sum: day {_sday} op {_oid} "
+                    f"contract rows {_sc:.6f} != writer {_lcw:.6f} "
+                    f"(gap {_sc - _lcw:.6e})")
+            if abs(_sd - _ldw) > TOL:
+                leg_exact_bad += 1
+                gaps.append(
+                    f"spot margin leg exact-sum: day {_sday} op {_oid} "
+                    f"distributor rows {_sd:.6f} != writer {_ldw:.6f} "
+                    f"(gap {_sd - _ldw:.6e})")
+            if abs(_ss - _lsw) > TOL:
+                leg_exact_bad += 1
+                gaps.append(
+                    f"spot margin leg exact-sum: day {_sday} op {_oid} "
+                    f"spot rows {_ss:.6f} != writer {_lsw:.6f} "
+                    f"(gap {_ss - _lsw:.6e})")
+            if _sday < _cur_day_v:
+                _lbw = float(_leg_bw.get((_sday, _oid), 0.0))
+                _sb = _leg_pair_2b_ord.get((_sday, _oid), 0.0)
+                if abs(_sb - _lbw) > TOL:
+                    leg_exact_bad += 1
+                    gaps.append(
+                        f"spot margin leg exact-sum: day {_sday} op "
+                        f"{_oid} distributor_2b rows {_sb:.6f} != "
+                        f"writer {_lbw:.6f} (gap {_sb - _lbw:.6e})")
+        if leg_row_bad == 0:
+            checks.append(
+                "spot margin per-row per-leg: every row's leg columns "
+                "within the writer bounds for its kind")
+        if leg_exact_bad == 0:
+            checks.append(
+                "spot margin per-leg exact-sum: ordinary + true-up "
+                "legs equal the writer dicts per (day, operation)")
         # :23601 fix 4 (register 3284-3324 Q1): ordinary/terminal
         # split from the booking calendar. The booking appends one
         # ordinary row per live op per day (companies.py _merge_day
