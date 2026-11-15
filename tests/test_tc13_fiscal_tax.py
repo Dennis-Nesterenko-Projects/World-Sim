@@ -538,7 +538,8 @@ def test_coverage_fix_triple_delete_fails_both_readers(tmp_path):
 def test_coverage_fix_due_forge_row_consistent_fails_both_readers(
         tmp_path):
     # Row due 22.0 -> 32.0, uncollected 0.0 -> 10.0: the row identity
-    # (due == paid + uncollected) still holds, so only (a) fires.
+    # (due == paid + uncollected) still holds, so (a) fires -- and
+    # :23646 §3.1 fires too (row due 32.0 vs spot-expected 22.0).
     w, cw, _reg, _comp, op = _world_with_op(cash=100000.0)
     _fiscal(w, cw, day=1)
     _fiscal(w, cw, day=2)
@@ -546,16 +547,19 @@ def test_coverage_fix_due_forge_row_consistent_fails_both_readers(
     victim.tax_due = 32.0
     victim.tax_uncollected = 10.0
     gaps = _coverage_gaps(w)
-    assert len(gaps) == 1, gaps
+    assert len(gaps) == 2, gaps
     assert ("tax coverage day 2: operation op_test_1 census due "
             "22.000000 != tax row due 32.000000") in gaps
+    assert ("tax coverage day 2: operation op_test_1 flat due 32.000000 "
+            "!= 0.11 x prior-day netted 22.000000") in gaps
     assert _recompute_gaps(w, tmp_path) == gaps
 
 
 def test_coverage_fix_due_forge_row_consistent_neg_fails_both_readers(
         tmp_path):
     # Row due 22.0 -> 17.0, uncollected 0.0 -> -5.0: (a) fires at
-    # gap 5.00 and (a2) fires at -5.00.
+    # gap 5.00 and (a2) fires at -5.00; :23646 §3.1 fires too
+    # (row due 17.0 vs spot-expected 22.0).
     w, cw, _reg, _comp, op = _world_with_op(cash=100000.0)
     _fiscal(w, cw, day=1)
     _fiscal(w, cw, day=2)
@@ -563,10 +567,12 @@ def test_coverage_fix_due_forge_row_consistent_neg_fails_both_readers(
     victim.tax_due = 17.0
     victim.tax_uncollected = -5.0
     gaps = _coverage_gaps(w)
-    assert len(gaps) == 2, gaps
+    assert len(gaps) == 3, gaps
     assert any("census due 22.000000 != tax row due 17.000000" in g
                for g in gaps), gaps
     assert any("tax_uncollected -5.000000 < 0" in g for g in gaps), gaps
+    assert any("flat due 17.000000 != 0.11 x prior-day netted 22.000000"
+               in g for g in gaps), gaps
     assert _recompute_gaps(w, tmp_path) == gaps
 
 
@@ -588,7 +594,8 @@ def test_coverage_fix_due_forge_census_fails_both_readers(tmp_path):
 def test_coverage_fix_both_consistent_neg_fails_via_uncollected(
         tmp_path):
     # Row + census due 22.0 -> 17.0, uncollected 0.0 -> -5.0: (a)
-    # passes (equal), (a2) fires at -5.00.
+    # passes (equal), (a2) fires at -5.00; :23646 §3.1 fires too
+    # (row due 17.0 vs spot-expected 22.0).
     w, cw, _reg, _comp, op = _world_with_op(cash=100000.0)
     _fiscal(w, cw, day=1)
     _fiscal(w, cw, day=2)
@@ -597,8 +604,10 @@ def test_coverage_fix_both_consistent_neg_fails_via_uncollected(
     victim.tax_uncollected = -5.0
     w.tax_census_by_day[2]["op_test_1"] = 17.0
     gaps = _coverage_gaps(w)
-    assert len(gaps) == 1, gaps
+    assert len(gaps) == 2, gaps
     assert "tax_uncollected -5.000000 < 0" in gaps[0]
+    assert ("tax coverage day 2: operation op_test_1 flat due 17.000000 "
+            "!= 0.11 x prior-day netted 22.000000") in gaps[1]
     assert _recompute_gaps(w, tmp_path) == gaps
 
 
@@ -650,11 +659,14 @@ def test_coverage_fix_sub_tol_orphan_boundary(tmp_path):
     assert _recompute_gaps(w, tmp_path) == gaps
 
 
-def test_coverage_fix_both_consistent_pos_escapes_ceiling(tmp_path):
-    # Panel Q5 ceiling (NOT a closing test): row + census due
-    # 22.0 -> 32.0, uncollected 0.0 -> 10.0. (a) passes (equal),
-    # (a2) passes (uncollected >= 0), (b) passes (paid unchanged).
-    # H4-class consistent multi-record forgery; stays open.
+def test_coverage_fix_both_consistent_pos_caught_by_due_vs_spot(tmp_path):
+    # Was a panel Q5 ceiling (row + census due 22.0 -> 32.0,
+    # uncollected 0.0 -> 10.0: (a), (a2), (b) all pass). :23646 fix
+    # panel 3900-3940 Q3 NARROWS it: the post-hoc variant is NO
+    # LONGER a ceiling -- base (c) voids the "no per-day store"
+    # premise, and §3.1 catches it at 10.00. Live-input variants
+    # (DELETE-live, SPOT-DUE-DOWN-ACTUAL-live) join the ceilings list
+    # instead; they are not tested here.
     w, cw, _reg, _comp, op = _world_with_op(cash=100000.0)
     _fiscal(w, cw, day=1)
     _fiscal(w, cw, day=2)
@@ -662,8 +674,11 @@ def test_coverage_fix_both_consistent_pos_escapes_ceiling(tmp_path):
     victim.tax_due = 32.0
     victim.tax_uncollected = 10.0
     w.tax_census_by_day[2]["op_test_1"] = 32.0
-    assert _coverage_gaps(w) == []
-    assert _recompute_gaps(w, tmp_path) == []
+    gaps = _coverage_gaps(w)
+    assert len(gaps) == 1, gaps
+    assert ("tax coverage day 2: operation op_test_1 flat due 32.000000 "
+            "!= 0.11 x prior-day netted 22.000000") in gaps
+    assert _recompute_gaps(w, tmp_path) == gaps
 def test_coverage_fix_ledger_silent_when_census_vouches(tmp_path):
     # The (b) anchor fires only where the census cannot see the
     # deletion. Row + credit deleted, census kept: the absent-op
@@ -1039,3 +1054,112 @@ def test_flat_base_uses_latest_prior_day_only(tmp_path):
     assert row.tax_paid == pytest.approx(50.0 * 0.11)
     assert _coverage_gaps(w) == []
     assert _recompute_gaps(w, tmp_path) == []
+
+
+def test_fix_due_forge_pos_fails_both_readers(tmp_path):
+    # :23646 fix, panel 3900-3940 Q1(1): DUE-FORGE-POS at fixture scale
+    # (canonical day 107, +10.0). Row due 22.0 -> 32.0, uncollected
+    # 0.0 -> 10.0, census 22.0 -> 32.0. Row identity holds, (a) holds
+    # (census == row), (a2) holds (uncollected >= 0), (b) holds (paid
+    # untouched) -- only the §3.1 due-vs-spot check can fire, at 10.00.
+    w, cw, _reg, _comp, op = _world_with_op(cash=100000.0)
+    _fiscal(w, cw, day=1)
+    _fiscal(w, cw, day=2)
+    victim = _victim_row(w)
+    victim.tax_due += 10.0
+    victim.tax_uncollected += 10.0
+    w.tax_census_by_day[2]["op_test_1"] += 10.0
+    gaps = _coverage_gaps(w)
+    assert len(gaps) == 1, gaps
+    assert ("tax coverage day 2: operation op_test_1 flat due 32.000000 "
+            "!= 0.11 x prior-day netted 22.000000") in gaps
+    assert _per_level_gaps(w) == []
+    assert _row_internal_gaps(w) == []
+    assert _recompute_gaps(w, tmp_path) == gaps
+
+
+def test_fix_due_forge_down_fails_both_readers(tmp_path):
+    # :23646 fix, panel 3900-3940 Q1(2): DUE-FORGE-DOWN at fixture scale
+    # (canonical day 157, -1.0). Partially-paid row (cash 5.0 of due
+    # 22.0): due 22.0 -> 21.0, uncollected 17.0 -> 16.0, census
+    # 22.0 -> 21.0. Identity holds, (a) holds, (a2) holds, (b) holds --
+    # only §3.1 fires, at 1.00. An aggregate-ratio-only predicate would
+    # silently pass this (dev 2.7e-7 < 1e-6 on the canonical victim);
+    # the per-row lagged join does not.
+    w, cw, _reg, _comp, op = _world_with_op(cash=5.0)
+    _fiscal(w, cw, day=1)
+    victim = _victim_row(w, day=1)
+    victim.tax_due -= 1.0
+    victim.tax_uncollected -= 1.0
+    w.tax_census_by_day[1]["op_test_1"] -= 1.0
+    gaps = _coverage_gaps(w)
+    assert len(gaps) == 1, gaps
+    assert ("tax coverage day 1: operation op_test_1 flat due 21.000000 "
+            "!= 0.11 x prior-day netted 22.000000") in gaps
+    assert _per_level_gaps(w) == []
+    assert _row_internal_gaps(w) == []
+    assert _recompute_gaps(w, tmp_path) == gaps
+
+
+def test_fix_due_vs_spot_predicate_conformance(tmp_path):
+    # :23646 fix, panel 3900-3940 Q1(3): the §3.1 predicate, facet by
+    # facet. Lagged day-1 join (not a sum over days); booking rows only
+    # (true-up rows excluded); actual-basis rows included (capacity-only
+    # would silently pass both forge victims); TOL 1e-6 (a sub-TOL
+    # deviation stays silent, a supra-TOL one fires). Every sub-case:
+    # V gaps == R gaps.
+    # (a) lagged join: day-1 netted 100.0 + day-2 netted 50.0 -> the
+    # day-3 due reads day 2 only (5.5), not the sum (16.5).
+    w, cw, _reg, _comp, op = _world_with_op(cash=100000.0)
+    cw.spot_margin_rows = []
+    _seed_prior_day(cw, op, 100.0, day=1)
+    _seed_prior_day(cw, op, 50.0, day=2)
+    _fiscal(w, cw, day=3)
+    assert _coverage_gaps(w) == []
+    assert _recompute_gaps(w, tmp_path) == []
+    # (b) booking-rows-only: a day-1 true-up row (-150.0) must not
+    # enter the expected; forge the due +10.0 and the check still reads
+    # the booking row (expected 22.0).
+    w, cw, _reg, _comp, op = _world_with_op(cash=100000.0)
+    cw.spot_margin_rows = []
+    _seed_prior_day(cw, op, 200.0, day=1)
+    _seed_prior_day(cw, op, -150.0, day=1, true_up="spot")
+    _fiscal(w, cw, day=2)
+    assert _coverage_gaps(w) == []
+    assert _recompute_gaps(w, tmp_path) == []
+    victim = _victim_row(w)
+    victim.tax_due += 10.0
+    victim.tax_uncollected += 10.0
+    w.tax_census_by_day[2]["op_test_1"] += 10.0
+    gaps = _coverage_gaps(w)
+    assert len(gaps) == 1, gaps
+    assert ("tax coverage day 2: operation op_test_1 flat due 32.000000 "
+            "!= 0.11 x prior-day netted 22.000000") in gaps
+    assert _recompute_gaps(w, tmp_path) == gaps
+    # (c) actual-basis included: a day-1 actual-basis row (100.0)
+    # books the due (11.0); a capacity-only reader would expect 0.0
+    # and false-fire.
+    w, cw, _reg, _comp, op = _world_with_op(cash=100000.0)
+    cw.spot_margin_rows = []
+    _seed_prior_day(cw, op, 100.0, day=1, output_basis="actual")
+    _fiscal(w, cw, day=2)
+    assert _coverage_gaps(w) == []
+    assert _recompute_gaps(w, tmp_path) == []
+    # (d) TOL 1e-6: +5e-7 stays silent, +2e-6 fires exactly once.
+    w, cw, _reg, _comp, op = _world_with_op(cash=100000.0)
+    _fiscal(w, cw, day=1)
+    _fiscal(w, cw, day=2)
+    victim = _victim_row(w)
+    victim.tax_due += 5e-7
+    victim.tax_uncollected += 5e-7
+    w.tax_census_by_day[2]["op_test_1"] += 5e-7
+    assert _coverage_gaps(w) == []
+    assert _recompute_gaps(w, tmp_path) == []
+    victim.tax_due += 1.5e-6
+    victim.tax_uncollected += 1.5e-6
+    w.tax_census_by_day[2]["op_test_1"] += 1.5e-6
+    gaps = _coverage_gaps(w)
+    assert len(gaps) == 1, gaps
+    assert ("tax coverage day 2: operation op_test_1 flat due 22.000002 "
+            "!= 0.11 x prior-day netted 22.000000") in gaps
+    assert _recompute_gaps(w, tmp_path) == gaps

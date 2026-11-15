@@ -5,9 +5,11 @@ town food stock roll-up: farm store, distributor warehouse, shop
 shelf, household pantry, storage reserve, institution stock.  The
 module fixture steps 150 days: food production first goes nonzero
 on day 86 (seed 20261024), the first intermediation distributor
-forms on day 100 (Wenland), and all three towns have one by day
-119, so 150 days covers formation and nonzero holder-to-buyer
-sales in every town.  The hoarding test runs last and mutates the
+forms on day 93 (Wenland), Fenley follows on day 138 and Corshire
+on day 170, so 150 days covers formation and nonzero
+holder-to-buyer sales in Wenland and Fenley; Corshire's distributor
+forms after the fixture horizon (see the hoarding test's town
+selection).  The hoarding test runs last and mutates the
 shared fixture, so it stays at the end of the file.
 """
 
@@ -291,12 +293,14 @@ def test_hoarding_withholds_grain_while_town_sells(hl_150):
     processors consumed only newly harvested grain (none of the
     hoarded stock) and the hoarded grain is still in the roll-up.
     The hoard town is chosen by a schedule-independent
-    precondition: the town whose farm store holds the most grain
-    at day 150.  Farm formation timing shifts under modules, so
-    one fixed town's store may hold 0.0 grain on the hoard day
-    (Fenley holds 0.0 under modules at day 150, Corshire holds
-    6249.17).  The town-sells check is likewise
-    schedule-independent: the chosen town's cumulative
+    precondition: among the towns whose distributors have sold
+    food before the hoard day, the one whose farm store holds the
+    most grain at day 150.  Farm/distributor formation timing
+    shifts under modules, so the max-grain town overall may have
+    sold nothing: under the flat-margin base Corshire holds
+    6783.36 grain at day 150 but its distributors sold 0.0, while
+    Fenley holds 2164.28 and sold 930.44.  The town-sells check is
+    likewise schedule-independent: the chosen town's cumulative
     distributor food sales before the hoard day must be nonzero;
     sales on the hoard day itself may be 0.0.
     """
@@ -304,8 +308,14 @@ def test_hoarding_withholds_grain_while_town_sells(hl_150):
     # Schedule-independent hoard precondition: hoard in the town
     # whose farm store holds the most grain at day 150.  A fixed
     # town may hold 0.0 grain under modules (Fenley, day 150).
+    # :23646 rebase (panel 3900-3940 Q2 guard (b)): the hoard town
+    # is the max-grain town AMONG towns whose distributors have sold
+    # food before the hoard day (Fenley: 2164.28 grain, 930.44 sold).
     town = max(
-        ("Corshire", "Fenley", "Wenland"),
+        (t for t in ("Corshire", "Fenley", "Wenland")
+         if sum(d.sold_total for d in
+                hl_150.market.distributors.values()
+                if d.town == t and d.good == "food") > 0.0),
         key=lambda t: float(
             holders.record(t, "farm_store", "grain").balance))
     farm = holders.record(town, "farm_store", "grain")

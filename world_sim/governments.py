@@ -2561,6 +2561,29 @@ class GovernmentsWorld:
                                     f"{_comp} tax rows paid "
                                     f"{_rows_paid:.6f} with no fiscal "
                                     f"paid ledger entry")
+        # :23646 fix (panel 3900-3940 Q1): due-vs-spot recomputation.
+        # The flat due for (day, op) must equal 0.11 x the op's
+        # prior-day netted margin, recomputed from spot_margin_rows
+        # (booking rows only, day == row day - 1, missing -> 0.0).
+        # A post-hoc due forgery that moves due + uncollected +
+        # census together passes every other reader; the spot rows
+        # disagree by exactly the forged amount. TOL 1e-6, same
+        # predicate in the tax recomputation.
+        _fm_cw = getattr(getattr(self, "unified", None), "cw", None)
+        _fm_spot = getattr(_fm_cw, "spot_margin_rows", None) or []
+        _fm_netted = {}
+        for _s in _fm_spot:
+            if str(_s.get("true_up", "")) != "":
+                continue
+            _sk = (int(_s.get("day", -1)), str(_s.get("operation_id", "")))
+            _fm_netted[_sk] = (_fm_netted.get(_sk, 0.0)
+                               + float(_s.get("margin_paid_from_capital", 0.0)))
+        for (_day, _op), _due in sorted(_row_due.items()):
+            _expected = 0.11 * _fm_netted.get((_day - 1, _op), 0.0)
+            if abs(_due - _expected) > 1e-6:
+                gaps.append(f"tax coverage day {_day}: operation {_op} "
+                            f"flat due {_due:.6f} != 0.11 x prior-day "
+                            f"netted {_expected:.6f}")
         # Unified backbone validation (permits, grid, graduates, workforce).
         passed, uchecks, ugaps = self.unified.validate()
         checks.extend(uchecks)
