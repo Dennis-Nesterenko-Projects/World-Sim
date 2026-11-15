@@ -20,7 +20,7 @@ from world_sim.companies import (
 from world_sim.construction import COperation
 from world_sim.country_registry import FIRST_ENTRY
 from world_sim.governments import GovernmentsWorld
-from world_sim.neutral_gen import TOWN_IRON
+from world_sim.neutral_gen import TOWN_IRON, TOWN_TIMBER
 
 
 def _first_entry(world):
@@ -1163,3 +1163,114 @@ def test_fix_due_vs_spot_predicate_conformance(tmp_path):
     assert ("tax coverage day 2: operation op_test_1 flat due 22.000002 "
             "!= 0.11 x prior-day netted 22.000000") in gaps
     assert _recompute_gaps(w, tmp_path) == gaps
+
+
+def test_fix2_rate_change_day_pair_uses_recorded_rate(tmp_path):
+    # :23646 fix 2, panel 3963-3986 Q2(a): rate-change day pair.
+    # Canonical victim ent_corshire_lumber_1, netted 35.36: day 39
+    # due 3.1824 at rate 0.09, day 40 due 3.0056 at 0.085. Fixture
+    # mirrors the canonical days exactly (seeded rows day 38/39,
+    # policies moved as the canonical run moved them: base_tax_rate
+    # 0.05 -> 0.03 day 39, local_fee 0.01 -> 0.005 day 40).
+    w, cw, _reg, comp, op = _world_with_op(cash=100000.0)
+    cw.spot_margin_rows = []
+    _seed_prior_day(cw, op, 35.36, day=38)
+    _seed_prior_day(cw, op, 35.36, day=39)
+    entry = _first_entry(w)
+    country_gov = w.governments[entry.government_id]
+    town_gov = w.governments[entry.town_government_id(TOWN_IRON)]
+    country_gov.policies["base_tax_rate"] = 0.03
+    _fiscal(w, cw, day=39)
+    row39 = [r for r in w.tax_payments if r.day == 39][0]
+    assert row39.tax_due == pytest.approx(3.1824)
+    town_gov.policies["local_fee"] = 0.005
+    _fiscal(w, cw, day=40)
+    row40 = [r for r in w.tax_payments if r.day == 40][0]
+    assert row40.tax_due == pytest.approx(3.0056)
+    assert w.tax_rate_sum_by_day[39][entry.country_id][TOWN_IRON] == (
+        pytest.approx(0.09))
+    assert w.tax_rate_sum_by_day[40][entry.country_id][TOWN_IRON] == (
+        pytest.approx(0.085))
+    assert _coverage_gaps(w) == []
+    assert _recompute_gaps(w, tmp_path) == []
+
+
+def test_fix2_same_day_town_split_uses_per_op_leg_sum(tmp_path):
+    # :23646 fix 2, panel 3963-3986 Q2(b): same-day town split.
+    # Two ops, two towns, one day: Fenley at 0.085 (local_fee
+    # 0.005) vs Corshire at 0.09 (local_fee 0.01), base_tax_rate
+    # 0.03. A dict-sum predicate would expect sum(rates.values())
+    # for both and false-fire on the genuine dues; the per-op leg
+    # sum passes both — and a due forged to the dict-sum value is
+    # caught with the per-op rate in the string.
+    w, cw, reg, _comp, op = _world_with_op(cash=100000.0)
+    comp2 = Company(entity_id="company_0002", name="company_0002",
+                    town=TOWN_TIMBER, kind="construction",
+                    source_id="op_test_2", cash=100000.0)
+    reg.add(comp2)
+    op2 = COperation(entity_id="op_test_2", name="op_test_2",
+                     town=TOWN_TIMBER, output="metal", inputs={},
+                     capacity=100.0, workforce=0.0, labourers=0.0,
+                     skilled=0.0, price=1.0, margin=2.0,
+                     sector="metal", kind="enterprise")
+    cw.operations[op2.entity_id] = op2
+    cw.spot_margin_rows = []
+    _seed_prior_day(cw, op, 100.0, day=0)
+    _seed_prior_day(cw, op2, 100.0, day=0)
+    entry = _first_entry(w)
+    w.governments[entry.government_id].policies["base_tax_rate"] = 0.03
+    w.governments[entry.town_government_id(TOWN_IRON)].policies[
+        "local_fee"] = 0.005
+    _fiscal(w, cw, day=1)
+    row1 = [r for r in w.tax_payments
+            if r.operation == "op_test_1"][0]
+    row2 = [r for r in w.tax_payments
+            if r.operation == "op_test_2"][0]
+    assert row1.tax_due == pytest.approx(8.5)
+    assert row2.tax_due == pytest.approx(9.0)
+    assert _coverage_gaps(w) == []
+    assert _recompute_gaps(w, tmp_path) == []
+    # Trap control: forge op_test_1's due to the dict-sum value
+    # (sum of every leg in the rates dict), consistently with
+    # uncollected + census so only §3.1 can fire.
+    trap = sum(_rates(w).values())
+    assert trap == pytest.approx(0.105)
+    victim = row1
+    victim.tax_due = trap * 100.0
+    victim.tax_uncollected = trap * 100.0 - victim.tax_paid
+    w.tax_census_by_day[1]["op_test_1"] = trap * 100.0
+    gaps = _coverage_gaps(w)
+    assert len(gaps) == 1, gaps
+    assert ("tax coverage day 1: operation op_test_1 flat due 10.500000 "
+            "!= 0.085 x prior-day netted 8.500000") in gaps
+    assert _recompute_gaps(w, tmp_path) == gaps
+
+
+def test_fix2_recorded_rates_not_end_of_run(tmp_path):
+    # :23646 fix 2, panel 3963-3986 Q2(c): history-not-final. Rates
+    # move 0.11 -> 0.09 -> 0.11 across days 1/2/3; the end-of-run
+    # rate is 0.11, but day 2 was charged at 0.09. A reader calling
+    # bare _effective_tax_rates() at validate time would misprice
+    # day 2 and false-fire; the recorded day rates pass.
+    w, cw, _reg, comp, op = _world_with_op(cash=100000.0)
+    _seed_prior_day(cw, op, 200.0, day=2)
+    entry = _first_entry(w)
+    country_gov = w.governments[entry.government_id]
+    _fiscal(w, cw, day=1)
+    country_gov.policies["base_tax_rate"] = 0.03
+    _fiscal(w, cw, day=2)
+    country_gov.policies["base_tax_rate"] = 0.05
+    _fiscal(w, cw, day=3)
+    rows = {r.day: r for r in w.tax_payments
+            if r.operation == op.entity_id}
+    assert rows[1].tax_due == pytest.approx(22.0)
+    assert rows[2].tax_due == pytest.approx(18.0)
+    assert rows[3].tax_due == pytest.approx(22.0)
+    assert w.tax_rate_sum_by_day[1][entry.country_id][TOWN_IRON] == (
+        pytest.approx(0.11))
+    assert w.tax_rate_sum_by_day[2][entry.country_id][TOWN_IRON] == (
+        pytest.approx(0.09))
+    assert w.tax_rate_sum_by_day[3][entry.country_id][TOWN_IRON] == (
+        pytest.approx(0.11))
+    assert _coverage_gaps(w) == []
+    assert _recompute_gaps(w, tmp_path) == []

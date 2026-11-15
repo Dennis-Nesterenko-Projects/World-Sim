@@ -168,11 +168,14 @@ def register(ctx):
                         f"tax coverage day {_d}: company {_comp} tax rows "
                         f"paid {_rows_paid:.6f} with no fiscal paid ledger "
                         f"entry")
-    # :23646 fix (panel 3900-3940 Q1): due-vs-spot recomputation,
-    # same predicate as validate(). The flat due for (day, op) must
-    # equal 0.11 x the op's prior-day netted margin, recomputed from
-    # spot_margin_rows (booking rows only, day == row day - 1,
-    # missing -> 0.0). TOL 1e-6.
+    # :23646 fix 2 (second fix-first panel, register 3963-3986 Q1):
+    # due-vs-spot recomputation, same predicate as validate(). The
+    # flat due for (day, op) must equal
+    # rate_sum_recorded(day, country, town) x the op's prior-day
+    # netted margin, recomputed from spot_margin_rows (booking rows
+    # only, day == row day - 1, missing -> 0.0). The rate moves live;
+    # a missing record skips that (day, op)
+    # (RATE-HISTORY-UNAVAILABLE, ruled ceiling). TOL 1e-6.
     tax_fm_cw = getattr(getattr(gov, "unified", None), "cw", None)
     tax_fm_spot = getattr(tax_fm_cw, "spot_margin_rows", None) or []
     tax_fm_netted = {}
@@ -182,12 +185,23 @@ def register(ctx):
         _sk = (int(_s.get("day", -1)), str(_s.get("operation_id", "")))
         tax_fm_netted[_sk] = (tax_fm_netted.get(_sk, 0.0)
                              + float(_s.get("margin_paid_from_capital", 0.0)))
+    tax_fm_rates = dict(getattr(gov, "tax_rate_sum_by_day", {}) or {})
+    tax_fm_row_ct = {}
+    for _r in tax_rows:
+        tax_fm_row_ct.setdefault(
+            (int(_r.day), _r.operation), (_r.country, _r.town))
     for (_d, _op), _due in sorted(tax_row_due.items()):
-        _expected = 0.11 * tax_fm_netted.get((_d - 1, _op), 0.0)
+        _ct = tax_fm_row_ct.get((_d, _op))
+        if _ct is None:
+            continue
+        _rate = (tax_fm_rates.get(_d) or {}).get(_ct[0], {}).get(_ct[1])
+        if _rate is None:
+            continue
+        _expected = _rate * tax_fm_netted.get((_d - 1, _op), 0.0)
         if abs(float(_due) - _expected) > TOL_TRACE:
             tax_coverage_list.append(
                 f"tax coverage day {_d}: operation {_op} flat due "
-                f"{float(_due):.6f} != 0.11 x prior-day netted "
+                f"{float(_due):.6f} != {_rate:g} x prior-day netted "
                 f"{_expected:.6f}")
     tax_gaps = []
     if tax_row_gap > TOL_TRACE:
