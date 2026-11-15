@@ -134,6 +134,7 @@ def register(ctx):
             tax_paid_by_company_day[_k] = (
                 tax_paid_by_company_day.get(_k, 0.0) + float(_r.tax_paid))
         tax_vouched = set()
+        tax_comp_op = {}
         tax_cw = getattr(getattr(gov, "unified", None), "cw", None)
         tax_comp_reg = getattr(tax_cw, "company_registry", None)
         if tax_comp_reg is not None:
@@ -142,10 +143,17 @@ def register(ctx):
                     _c = tax_comp_reg.company_for_source(_op)
                     if _c is not None:
                         tax_vouched.add((_c.entity_id, _d))
+                        tax_comp_op[_c.entity_id] = _op
         for _d in sorted(tax_ledger):
             for _comp, _led in sorted(tax_ledger[_d].items()):
                 if (_comp, _d) in tax_vouched:
-                    continue
+                    # :23639 fix (panel 3835-3881 Q2): see
+                    # validate() -- skip only when no row
+                    # exists for (day, op); rows-present is
+                    # keyed on (day, op), not enterprise.
+                    _op = tax_comp_op.get(_comp)
+                    if _op is None or (_d, _op) not in tax_row_keys:
+                        continue
                 _rows_paid = tax_paid_by_company_day.get((_comp, _d), 0.0)
                 if abs(float(_led) - _rows_paid) > TOL_TRACE:
                     tax_coverage_list.append(

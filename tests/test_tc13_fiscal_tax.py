@@ -401,14 +401,22 @@ def test_coverage_census_survives_checkpoint():
     assert _coverage_gaps(w2) == []
 
 
-def test_coverage_tamper_tax_still_caught_and_coverage_clean():
+def test_coverage_tamper_tax_still_caught_and_coverage_clean(tmp_path):
     w, cw, _reg, _comp, _op = _world_with_op(cash=100000.0)
     _fiscal(w, cw, day=1)
     _fiscal(w, cw, day=2)
     w.tax_payments[0].tax_paid += 1.0
     _passed, _checks, gaps = w.validate()
     assert [g for g in gaps if "tax" in g.lower()], gaps
-    assert _coverage_gaps(w) == []
+    # :23639 fix (panel 3835-3881 Q2): the tamper changes a row's paid
+    # amount on a vouched pair with rows present, so the (b) anchor
+    # now fires too -- the ledger (22.0) genuinely disagrees with the
+    # tampered rows (23.0). The old `== []` expectation encoded the
+    # pre-fix scoping where (b) stayed silent on vouched pairs.
+    assert _coverage_gaps(w) == [
+        "tax coverage day 1: company company_0001 fiscal paid "
+        "ledger 22.000000 != tax rows paid 23.000000"]
+    assert _recompute_gaps(w, tmp_path) == _coverage_gaps(w)
 
 
 def test_coverage_recomputation_clean(tmp_path):
@@ -808,3 +816,75 @@ def test_per_level_coverage_counts_preserved(tmp_path):
     assert rep["tax_coverage_gaps"] == 2
     assert rep["tax_per_level_gaps"] == 0
     assert out["figures"]["gov_tax_validation_passed"] is False
+
+
+def test_fix_row_total_credit_neg_fails_both_readers(tmp_path):
+    # :23639 fix, panel 3835-3881 Q3(1): vouched-pair paid forgery.
+    # Row paid_country -1.0, tax_paid -1.0, uncollected +1.0, credit
+    # country -1.0. Due identity holds (22.0 == 21.0 + 1.0), (a2)
+    # passes (uncollected +1.0 >= 0), per-level sums match the forged
+    # credit -- only the (b) anchor can fire, and only once it is
+    # conditioned on rows-present.
+    w, cw, _reg, _comp, op = _world_with_op(cash=100000.0)
+    _fiscal(w, cw, day=1)
+    _fiscal(w, cw, day=2)
+    victim = _victim_row(w)
+    victim.paid_country -= 1.0
+    victim.tax_paid -= 1.0
+    victim.tax_uncollected += 1.0
+    w.fiscal_tax_revenue_by_day[2]["country"] -= 1.0
+    gaps = _coverage_gaps(w)
+    assert len(gaps) == 1, gaps
+    assert ("tax coverage day 2: company company_0001 fiscal paid "
+            "ledger 22.000000 != tax rows paid 21.000000") in gaps
+    assert _per_level_gaps(w) == []
+    assert _row_internal_gaps(w) == []
+    assert _recompute_gaps(w, tmp_path) == gaps
+
+
+def test_fix_row_total_credit_pos_partial_fails_both_readers(tmp_path):
+    # :23639 fix, panel Q3(2): partially-paid row, positive
+    # direction. Cash 5.0 of due 22.0 paid; forge paid +1.0,
+    # uncollected -1.0, credit country +1.0, paid_country +1.0. The
+    # uncollected headroom (17.0 -> 16.0) absorbs the -1.0 and stays
+    # >= 0, so only (b) can fire.
+    w, cw, _reg, _comp, op = _world_with_op(cash=5.0)
+    _fiscal(w, cw, day=1)
+    victim = _victim_row(w, day=1)
+    victim.paid_country += 1.0
+    victim.tax_paid += 1.0
+    victim.tax_uncollected -= 1.0
+    w.fiscal_tax_revenue_by_day[1]["country"] += 1.0
+    gaps = _coverage_gaps(w)
+    assert len(gaps) == 1, gaps
+    assert ("tax coverage day 1: company company_0001 fiscal paid "
+            "ledger 5.000000 != tax rows paid 6.000000") in gaps
+    assert _per_level_gaps(w) == []
+    assert _row_internal_gaps(w) == []
+    assert _recompute_gaps(w, tmp_path) == gaps
+
+
+def test_fix_row_total_credit_neg_enterprise_blank_fails_both_readers(
+        tmp_path):
+    # :23639 fix, panel Q3(3): same NEG forgery as (1) with the row's
+    # enterprise blanked. The row still exists, so rows-present is
+    # true and (b) must compare -- against a per-company sum of 0.0,
+    # because the blanked row contributes nothing to it. An
+    # enterprise-keyed rows-present test would read rows-absent here
+    # and let the forgery escape.
+    w, cw, _reg, _comp, op = _world_with_op(cash=100000.0)
+    _fiscal(w, cw, day=1)
+    _fiscal(w, cw, day=2)
+    victim = _victim_row(w)
+    victim.paid_country -= 1.0
+    victim.tax_paid -= 1.0
+    victim.tax_uncollected += 1.0
+    w.fiscal_tax_revenue_by_day[2]["country"] -= 1.0
+    victim.enterprise = None
+    gaps = _coverage_gaps(w)
+    assert len(gaps) == 1, gaps
+    assert ("tax coverage day 2: company company_0001 fiscal paid "
+            "ledger 22.000000 != tax rows paid 0.000000") in gaps
+    assert _per_level_gaps(w) == []
+    assert _row_internal_gaps(w) == []
+    assert _recompute_gaps(w, tmp_path) == gaps

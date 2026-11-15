@@ -2476,6 +2476,10 @@ class GovernmentsWorld:
         # day) the census vouches for (its op is in the census
         # that day) is already caught by the absent-op rule, so
         # the anchor never double-counts a census-visible deletion
+        # -- unless rows exist for the pair (:23639 fix, panel
+        # 3835-3881 Q2): the census records due only, never paid,
+        # so a paid-amount forgery on a vouched pair with rows
+        # present must still be compared, keyed on (day, op).
         # — R-COVERAGE (a)/(b)/(c) keep their 16/1/16 counts and
         # the 31 existing tests keep passing. A company owns
         # exactly one source op (CompanyRegistry.by_source), so
@@ -2494,6 +2498,7 @@ class GovernmentsWorld:
                 _paid_by_company_day[_k] = (
                     _paid_by_company_day.get(_k, 0.0) + _r.tax_paid)
             _vouched = set()
+            _comp_op = {}
             _cw = getattr(getattr(self, "unified", None), "cw", None)
             _comp_reg = getattr(_cw, "company_registry", None)
             if _comp_reg is not None:
@@ -2502,10 +2507,24 @@ class GovernmentsWorld:
                         _c = _comp_reg.company_for_source(_op)
                         if _c is not None:
                             _vouched.add((_c.entity_id, _day))
+                            _comp_op[_c.entity_id] = _op
             for _day in sorted(_ledger):
                 for _comp, _led in sorted(_ledger[_day].items()):
                     if (_comp, _day) in _vouched:
-                        continue
+                        # :23639 fix (panel 3835-3881 Q2): the
+                        # anchor is scoped off for a vouched pair
+                        # ONLY when no row exists for the pair.
+                        # A paid-amount forgery on a vouched pair
+                        # with rows present is invisible to the
+                        # census (due only, never paid), so the
+                        # anchor must compare. Rows-present is
+                        # keyed on (day, op), NOT on enterprise:
+                        # a blanked enterprise still leaves the
+                        # row present. Rows-absent stays silent
+                        # here -- (a) absent-op already fires.
+                        _op = _comp_op.get(_comp)
+                        if _op is None or (_day, _op) not in _row_keys:
+                            continue
                     _rows_paid = _paid_by_company_day.get((_comp, _day), 0.0)
                     if abs(_led - _rows_paid) > 1e-6:
                         gaps.append(f"tax coverage day {_day}: company "
