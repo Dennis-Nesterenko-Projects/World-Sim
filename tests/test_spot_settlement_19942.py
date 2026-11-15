@@ -711,69 +711,77 @@ def test_f7f_compensating_2b_pair_caught(tmp_path):
 
 
 def test_f7at_terminal_contract_pair_caught(tmp_path):
-    # :23646 rebase (panel 3900-3940 Q2 guards (a)+(d)) -- PREMISE
-    # CORRECTION, panel ratification owed: guard (a) anchors "first
-    # day with >=2 rows", but no such day exists on the fix commit.
-    # Measured live (F5World seed 20261024, PYTHONHASHSEED=0): days
-    # 150-720 scanned day by day, every day has at most ONE op with
-    # contract sales > 1e-6 (246 days with exactly 1, 5 with 0 in
-    # 150-400; all 320 days exactly 1 in 401-720). The contract
-    # windows run sequentially (fenley_metal_6 to ~day 156,
-    # wenland_metal_1 from ~day 157), never overlapping. The rebase
-    # therefore anchors at day 360 (guard (d)'s day) with the pair
-    # formed from the single contract-positive terminal row
-    # (ent_wenland_metal_1, 3.691...) and the alphabetically-first
-    # zero-contract terminal row (ent_corshire_lumber_13, contract
-    # leg 0.0). The compensating-pair mechanism is intact: forge
-    # -1.0 / +1.0 on the contract legs, the aggregate cancels, and
-    # the leg-row gaps fire for both ops.
+    # :23646 rebase (panel 3900-3940 Q2 guards (a)+(d); narrow panel
+    # 3941-3962 Q1 REWORK): guard (a) anchors "first day with >=2
+    # rows" -- the anchor is DYNAMIC, computed from contract_sold_by_op
+    # over a 150-day run, with a bounded tripwire on the day itself
+    # (93). The fix builder's 150-720 scan missed the window below its
+    # floor: 57 contiguous days 93-149 hold 2 contract-positive rows
+    # (proxy == terminal proven by the ADVERSARY scan: distributions
+    # 0: 84, 1: 579, 2: 57 identical). The day-360 variant (single +
+    # zero leg) is NOT ratified -- a fixed day-360 anchor is itself a
+    # hardcoded day, which guard (a) forbids. The rework anchors at the
+    # first >=2 day (93) with the genuine 2-real pair
+    # (ent_fenley_metal_5 2.315... + ent_fenley_metal_6 1.281...).
+    # Guard (d)'s @360 limb is replaced by the first->=2-day == 93
+    # tripwire. The compensating-pair mechanism is unchanged.
     world = F5World(seed=SEED)
-    for _ in range(360):
+    for _ in range(150):
+        world.step()
+    mkt = world.market
+    comp = world.fertility._find_obj("CompaniesWorld")
+    per_day = {}
+    for (d, o), q in mkt.contract_sold_by_op.items():
+        if float(q) > TOL:
+            per_day.setdefault(int(d), []).append(str(o))
+    first = min(d for d, ops in per_day.items() if len(ops) >= 2)
+    assert first == 93, f"first >=2-contract day moved: {first}"
+    world = F5World(seed=SEED)
+    for _ in range(first):
         world.step()
     mkt = world.market
     comp = world.fertility._find_obj("CompaniesWorld")
     comp.true_up_terminal(
-        mkt.spot_sold_by_op, 360,
+        mkt.spot_sold_by_op, first,
         contract_by_op=getattr(mkt, "contract_sold_by_op", None),
         distributor_by_op=getattr(mkt, "distributor_bought_by_op", None))
     terms = sorted(
         (r for r in comp.spot_margin_rows
          if r.get("true_up") == "terminal"),
         key=lambda r: str(r["operation_id"]))
-    assert len(terms) >= 2, (
-        f"fixture needs >=2 terminal rows, got {len(terms)}")
+    assert len(terms) == 37, (
+        f"fixture needs 37 terminal rows, got {len(terms)}")
     contract_rows = [r for r in terms
                      if float(r.get("contract_sold_qty", 0.0)) > TOL]
-    assert len(contract_rows) == 1, (
-        "fixture needs exactly 1 contract-positive terminal row, "
+    assert len(contract_rows) == 2, (
+        "fixture needs exactly 2 contract-positive terminal rows, "
         f"got {len(contract_rows)}")
-    r1 = contract_rows[0]
-    r2 = next(r for r in terms
-              if float(r.get("contract_sold_qty", 0.0)) == 0.0)
-    assert str(r1["operation_id"]) == "ent_wenland_metal_1"
-    assert str(r2["operation_id"]) == "ent_corshire_lumber_13"
+    r1 = next(r for r in contract_rows
+              if str(r["operation_id"]) == "ent_fenley_metal_5")
+    r2 = next(r for r in contract_rows
+              if str(r["operation_id"]) == "ent_fenley_metal_6")
     assert float(r1.get("contract_sold_qty", 0.0)) == pytest.approx(
-        3.6913530344538557, abs=TOL)
+        2.31565553574229, abs=TOL)
     assert float(r2.get("contract_sold_qty", 0.0)) == pytest.approx(
-        0.0, abs=TOL)
-    r1["contract_sold_qty"] = 2.6913530344538557
-    r2["contract_sold_qty"] = 1.0
+        1.2810626238667349, abs=TOL)
+    r1["contract_sold_qty"] = 1.31565553574229
+    r2["contract_sold_qty"] = 2.2810626238667346
     passed, _checks, gaps = mkt.validate()
     assert not passed
     leg_gaps = [g for g in gaps if g.startswith("spot margin leg row:")]
     assert any("terminal contract" in g
-               and "ent_wenland_metal_1" in g for g in leg_gaps)
+               and "ent_fenley_metal_5" in g for g in leg_gaps)
     assert any("terminal contract" in g
-               and "ent_corshire_lumber_13" in g for g in leg_gaps)
+               and "ent_fenley_metal_6" in g for g in leg_gaps)
     assert not any(g.startswith("spot margin contract leg:")
                    for g in gaps), "aggregate must still cancel"
     rep = _spot_run(mkt, comp, tmp_path / "f7at")
     assert rep["csv_margin_leg_row_gaps"] >= 2
     assert rep["csv_margin_leg_exact_gaps"] >= 2
-    assert any(r.get("operation_id") == "ent_wenland_metal_1"
+    assert any(r.get("operation_id") == "ent_fenley_metal_5"
                and "terminal contract != writer" in r.get("reason", "")
                for r in rep["csv_margin_leg_row_list"])
-    assert any(r.get("operation_id") == "ent_corshire_lumber_13"
+    assert any(r.get("operation_id") == "ent_fenley_metal_6"
                and "terminal contract != writer" in r.get("reason", "")
                for r in rep["csv_margin_leg_row_list"])
     assert rep["csv_margin_contract_qty_gap"] == pytest.approx(0.0,
