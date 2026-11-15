@@ -2079,12 +2079,13 @@ class GovernmentsWorld:
         # TC13: the fiscal-step tax is paid by the taxed enterprises
         # themselves, out of their own cash — never from the capital
         # pool. Per operation with margin > 0, tax_due is the
-        # operation's margin share (capacity x margin) times the
-        # entry's effective rates, split per level exactly as the
-        # old total_tax / add_revenue lines computed it. Payment is
-        # capped at cash on hand; the unpaid remainder is recorded
-        # as uncollected, never collected from the pool, never
-        # written off. Operations with margin <= 0 owe zero.
+        # operation's margin share (prior-day netted margin, :23646
+        # base (c)) times the entry's effective rates, split per
+        # level exactly as the old total_tax / add_revenue lines
+        # computed it. Payment is capped at cash on hand; the unpaid
+        # remainder is recorded as uncollected, never collected from
+        # the pool, never written off. Operations with margin <= 0
+        # owe zero.
         # The company registry rides the shared cw (published by
         # CompaniesWorld; None in a governments-only world, where
         # every due is recorded uncollected and treasuries are
@@ -2092,7 +2093,9 @@ class GovernmentsWorld:
         # canonical chain): this fiscal step runs BEFORE
         # CompaniesWorld._merge_day credits the day's margins, so
         # the cash visible at payment time is yesterday's — a
-        # one-day lag, documented as the design's timing.
+        # one-day lag, documented as the design's timing. The flat
+        # base lags the same day: it reads yesterday's booked
+        # netted margin (:23646 base (c)).
         comp_reg = getattr(cw, "company_registry", None)
         rows = getattr(self, "tax_payments", None)
         if rows is None:
@@ -2113,6 +2116,25 @@ class GovernmentsWorld:
         # measured on the treasury objects themselves.
         _rev_before = {gid: gov.revenue_total
                        for gid, gov in self.governments.items()}
+        # :23646 (panel 3883-3899 Q1, base (c)): the flat base is the
+        # op's PRIOR-DAY NETTED MARGIN (margin_due - margin_on_sold
+        # as booked in _merge_day), not capacity x margin. The
+        # fiscal step runs BEFORE _merge_day credits the day's
+        # margins, so the rows visible here are through yesterday;
+        # the base is a prior-day flow with a one-day lag. Booking
+        # rows only (true_up == ""); true-up rows carry negative
+        # margin_paid_from_capital and must never enter the base.
+        # Missing op -> 0.0 (no prior-day booking, e.g. day 1).
+        _netted_prev = {}
+        for _r in (getattr(cw, "spot_margin_rows", None) or []):
+            if int(_r.get("day", -1)) != self.day - 1:
+                continue
+            if str(_r.get("true_up", "")) != "":
+                continue
+            _oid = str(_r.get("operation_id", ""))
+            _netted_prev[_oid] = (
+                _netted_prev.get(_oid, 0.0)
+                + float(_r.get("margin_paid_from_capital", 0.0)))
         for op in cw.operations.values():
             if op.town not in towns:
                 continue
@@ -2120,7 +2142,7 @@ class GovernmentsWorld:
                 continue
             if op.margin <= 0:
                 continue
-            base = op.capacity * op.margin
+            base = max(0.0, _netted_prev.get(op.entity_id, 0.0))
             due_country = base * rates["country"]
             due_state = base * rates["state"]
             due_county = base * rates["county"]

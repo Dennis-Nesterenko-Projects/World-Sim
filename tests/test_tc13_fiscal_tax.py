@@ -27,6 +27,29 @@ def _first_entry(world):
     return world._registry().entries[FIRST_ENTRY.country_id]
 
 
+def _seed_prior_day(cw, op, netted, day=0, margin_due=None,
+                    output_basis="capacity", true_up=""):
+    """Booking row for (op, day) with the given netted margin.
+
+    Mirrors CompaniesWorld._merge_day's booking row shape. The
+    fiscal step reads only rows with day == self.day - 1 and
+    true_up == "" (:23646 base (c)).
+    """
+    rows = getattr(cw, "spot_margin_rows", None)
+    if rows is None:
+        rows = cw.spot_margin_rows = []
+    rows.append({"day": int(day), "operation_id": op.entity_id,
+                 "town": op.town, "output_basis": output_basis,
+                 "margin_rate": op.margin,
+                 "margin_due": (netted if margin_due is None
+                                else margin_due),
+                 "sold_qty": 0.0, "margin_on_sold": 0.0,
+                 "margin_paid_from_capital": float(netted),
+                 "true_up": true_up,
+                 "contract_sold_qty": 0.0, "distributor_sold_qty": 0.0,
+                 "distributor_2b_qty": 0.0})
+
+
 def _world_with_op(cash, margin=2.0, capacity=100.0, kind="enterprise"):
     """GovernmentsWorld with one taxed operation and its company.
 
@@ -47,6 +70,14 @@ def _world_with_op(cash, margin=2.0, capacity=100.0, kind="enterprise"):
                     skilled=0.0, price=1.0, margin=margin,
                     sector="metal", kind=kind)
     cw.operations[op.entity_id] = op
+    # :23646 base (c): the flat base is the op's prior-day netted
+    # margin, so the fixture seeds prior-day booking rows at full
+    # margin (sold 0) for days 0 and 1. Day-1 dues read the day-0
+    # row, day-2 dues the day-1 row, so the legacy due assertions
+    # (22.0 = 200.0 x 0.11) keep their values. The new closing
+    # tests below control the rows explicitly instead.
+    _seed_prior_day(cw, op, capacity * margin, day=0)
+    _seed_prior_day(cw, op, capacity * margin, day=1)
     return w, cw, reg, comp, op
 
 
@@ -157,6 +188,9 @@ def test_operation_without_company_recorded_uncollected():
                     skilled=0.0, price=1.0, margin=2.0,
                     sector="metal")
     cw.operations[op.entity_id] = op
+    # :23646 base (c): seed the prior-day booking row at full margin
+    # so the orphan op owes 22.0 (else its base is 0.0 with no rows).
+    _seed_prior_day(cw, op, 200.0, day=0)
     _fiscal(w, cw)
     row = [r for r in w.tax_payments if r.operation == op.entity_id][0]
     assert row.enterprise == ""
@@ -380,6 +414,9 @@ def test_coverage_a9_single_row_deletion_still_caught():
                     town=TOWN_IRON, kind="construction",
                     source_id="op_test_2", cash=100000.0)
     _reg.add(comp2)
+    # :23646 base (c): seed op2's prior-day booking row at full
+    # margin so it owes 22.0 like op_test_1 (else its base is 0.0).
+    _seed_prior_day(cw, op2, 200.0, day=0)
     _fiscal(w, cw, day=1)
     assert len([r for r in w.tax_payments if r.day == 1]) == 2
     victim = [r for r in w.tax_payments if r.operation == "op_test_2"][0]
@@ -724,6 +761,11 @@ def test_per_level_row_internal_only_forgery(tmp_path):
                     town=TOWN_IRON, kind="construction",
                     source_id="op_test_2", cash=100000.0)
     _reg.add(comp2)
+    # :23646 base (c): seed op2's prior-day booking rows at full
+    # margin so both rows carry 22.0 (else op2's base is 0.0 and
+    # the forgery moves paid between a 22.0 row and a 0.0 row).
+    _seed_prior_day(cw, op2, 200.0, day=0)
+    _seed_prior_day(cw, op2, 200.0, day=1)
     _fiscal(w, cw, day=1)
     _fiscal(w, cw, day=2)
     rows = [r for r in w.tax_payments if r.day == 2]
@@ -749,6 +791,10 @@ def test_per_level_zero_cash_and_no_company_pass():
                      skilled=0.0, price=1.0, margin=2.0,
                      sector="metal")
     cw.operations[op2.entity_id] = op2
+    # :23646 base (c): seed op2's prior-day booking row at full
+    # margin so the orphan op owes 22.0 and pays 0.0 (else its
+    # due is 0.0 and the no-company path is untested).
+    _seed_prior_day(cw, op2, 200.0, day=0)
     _fiscal(w, cw, day=1)
     rows = [r for r in w.tax_payments if r.day == 1]
     assert len(rows) == 2
@@ -888,3 +934,108 @@ def test_fix_row_total_credit_neg_enterprise_blank_fails_both_readers(
     assert _per_level_gaps(w) == []
     assert _row_internal_gaps(w) == []
     assert _recompute_gaps(w, tmp_path) == gaps
+
+
+def test_flat_base_is_prior_day_netted_margin(tmp_path):
+    # :23646, panel 3883-3899 Q1 base (c): the flat base is the op's
+    # prior-day netted margin, not capacity x margin. Capacity 100
+    # x margin 2.0 = 200.0 would owe 22.0; the seeded prior-day
+    # netted margin is 150.0, so due is 16.5. Both readers agree.
+    w, cw, _reg, comp, op = _world_with_op(cash=100000.0)
+    cw.spot_margin_rows = []
+    _seed_prior_day(cw, op, 150.0, day=1)
+    _fiscal(w, cw, day=2)
+    row = [r for r in w.tax_payments if r.operation == op.entity_id][0]
+    assert row.tax_due == pytest.approx(150.0 * 0.11)
+    assert row.tax_paid == pytest.approx(150.0 * 0.11)
+    assert row.tax_uncollected == pytest.approx(0.0)
+    assert comp.tax_paid_total == pytest.approx(150.0 * 0.11)
+    assert _coverage_gaps(w) == []
+    assert _per_level_gaps(w) == []
+    assert _row_internal_gaps(w) == []
+    assert _recompute_gaps(w, tmp_path) == []
+
+
+def test_flat_base_zero_without_prior_day_rows(tmp_path):
+    # :23646 Q1: no prior-day booking row -> base 0.0 -> due 0.0,
+    # paid 0.0, uncollected 0.0. The row still exists and every
+    # identity holds; both readers stay clean.
+    w, cw, _reg, comp, op = _world_with_op(cash=100000.0)
+    cw.spot_margin_rows = []
+    _fiscal(w, cw, day=1)
+    row = [r for r in w.tax_payments if r.operation == op.entity_id][0]
+    assert row.tax_due == 0.0
+    assert row.tax_paid == 0.0
+    assert row.tax_uncollected == 0.0
+    assert comp.tax_paid_total == 0.0
+    assert _coverage_gaps(w) == []
+    assert _per_level_gaps(w) == []
+    assert _row_internal_gaps(w) == []
+    assert _recompute_gaps(w, tmp_path) == []
+
+
+def test_flat_base_ignores_true_up_rows(tmp_path):
+    # :23646 Q4: booking-rows-only. A true-up row for day 1 with a
+    # negative margin_paid_from_capital must never enter the base;
+    # with no booking row the due is 0.0, not negative.
+    w, cw, _reg, comp, op = _world_with_op(cash=100000.0)
+    cw.spot_margin_rows = []
+    _seed_prior_day(cw, op, -150.0, day=1, true_up="spot")
+    _fiscal(w, cw, day=2)
+    row = [r for r in w.tax_payments if r.operation == op.entity_id][0]
+    assert row.tax_due == 0.0
+    assert row.tax_paid == 0.0
+    assert _coverage_gaps(w) == []
+    assert _recompute_gaps(w, tmp_path) == []
+
+
+def test_flat_base_zero_output_op_pays_zero_next_day(tmp_path):
+    # :23646 Q3: the ent_fenley_food_3 shape — an actual-basis op
+    # whose prior-day output was zero books margin_due 0.0 and
+    # netted 0.0, so the next day's flat is 0.0. Lag-labelled: the
+    # day-2 flat reflects the day-1 output, not day 2's.
+    w, cw, _reg, comp, op = _world_with_op(cash=100000.0)
+    cw.spot_margin_rows = []
+    _seed_prior_day(cw, op, 0.0, day=1, margin_due=0.0,
+                    output_basis="actual")
+    _fiscal(w, cw, day=2)
+    row = [r for r in w.tax_payments if r.operation == op.entity_id][0]
+    assert row.tax_due == 0.0
+    assert row.tax_paid == 0.0
+    assert _coverage_gaps(w) == []
+    assert _recompute_gaps(w, tmp_path) == []
+
+
+def test_flat_due_ratio_is_11pct_on_uncapped_rows(tmp_path):
+    # :23646 Q2 (§3.1 CORRECTED): flat DUE / ruled base = 0.11
+    # within 1e-6 — the ratio is on DUE, not paid (the cash cap
+    # :2134 can hold paid below due). Uncapped row: paid ratio is
+    # 0.11 too. Capped row (cash 5.0 < due 22.0): DUE ratio stays
+    # 0.11 while PAID ratio is 5.0 / 200.0.
+    w, cw, _reg, comp, op = _world_with_op(cash=100000.0)
+    _fiscal(w, cw, day=1)
+    row = [r for r in w.tax_payments if r.operation == op.entity_id][0]
+    assert abs(row.tax_due / 200.0 - 0.11) <= 1e-6
+    assert abs(row.tax_paid / 200.0 - 0.11) <= 1e-6
+    w2, cw2, _reg2, comp2, op2 = _world_with_op(cash=5.0)
+    _fiscal(w2, cw2, day=1)
+    row2 = [r for r in w2.tax_payments if r.operation == op2.entity_id][0]
+    assert abs(row2.tax_due / 200.0 - 0.11) <= 1e-6
+    assert row2.tax_paid == 5.0
+    assert abs(row2.tax_paid / 200.0 - 0.11) > 1e-6
+
+
+def test_flat_base_uses_latest_prior_day_only(tmp_path):
+    # :23646 Q1: the base reads day == self.day - 1 only. Day-1
+    # netted 100.0 and day-2 netted 50.0 -> the day-3 due is
+    # 50.0 x 0.11, not the sum of both days.
+    w, cw, _reg, comp, op = _world_with_op(cash=100000.0)
+    cw.spot_margin_rows = []
+    _seed_prior_day(cw, op, 100.0, day=1)
+    _seed_prior_day(cw, op, 50.0, day=2)
+    _fiscal(w, cw, day=3)
+    row = [r for r in w.tax_payments if r.operation == op.entity_id][0]
+    assert row.tax_due == pytest.approx(50.0 * 0.11)
+    assert row.tax_paid == pytest.approx(50.0 * 0.11)
+    assert _coverage_gaps(w) == []
+    assert _recompute_gaps(w, tmp_path) == []
