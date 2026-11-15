@@ -27,6 +27,8 @@ def register(ctx):
              - (float(r.tax_paid) + float(r.tax_uncollected)))
          for r in tax_rows), default=0.0)
     tax_credit_gap = 0.0
+    tax_per_level_worst_gap = 0.0
+    tax_per_level_gap_list = []
     tax_paid_total = 0.0
     tax_due_total = 0.0
     tax_uncollected_total = 0.0
@@ -51,6 +53,33 @@ def register(ctx):
                     {"day": int(r.day), "enterprise": r.enterprise,
                      "operation": r.operation,
                      "tax_due": float(r.tax_due)})
+        # :23639 per-level paid split, same predicate as validate():
+        # per (day, level) rows' paid_<level> vs that level's treasury
+        # fiscal credit, plus the row-internal paid_* sum identity.
+        _rev_day = tax_rev_by_day.get(_d) or {}
+        for _lv, _fld in (("country", "paid_country"),
+                          ("state", "paid_state"),
+                          ("county", "paid_county"),
+                          ("town", "paid_town")):
+            _lvl_paid = sum(float(getattr(r, _fld)) for r in _drows)
+            _lvl_cred = float(_rev_day.get(_lv) or 0.0)
+            _lvl_gap = abs(_lvl_paid - _lvl_cred)
+            tax_per_level_worst_gap = max(tax_per_level_worst_gap, _lvl_gap)
+            if _lvl_gap > TOL_TRACE:
+                tax_per_level_gap_list.append(
+                    f"day {_d}: tax {_fld} {_lvl_paid:.6f} != treasury "
+                    f"fiscal credit {_lv} {_lvl_cred:.6f}")
+        for r in _drows:
+            _split = (float(r.paid_country) + float(r.paid_state)
+                      + float(r.paid_county) + float(r.paid_town))
+            _split_gap = abs(_split - float(r.tax_paid))
+            tax_per_level_worst_gap = max(tax_per_level_worst_gap,
+                                          _split_gap)
+            if _split_gap > TOL_TRACE:
+                tax_per_level_gap_list.append(
+                    f"day {_d}: {r.operation} paid_country + paid_state + "
+                    f"paid_county + paid_town {_split:.6f} != tax_paid "
+                    f"{float(r.tax_paid):.6f}")
     # :23632 tax-coverage reader, same predicate as validate(): every
     # (day, operation) in the fiscal step's per-day census must have a
     # row, and a day with a nonzero treasury fiscal credit but no rows
@@ -137,6 +166,7 @@ def register(ctx):
     if tax_credit_gap > TOL_TRACE:
         tax_gaps.append(f"tax paid-vs-credited worst gap {tax_credit_gap:.6f}")
     tax_gaps.extend(tax_coverage_list)
+    tax_gaps.extend(tax_per_level_gap_list)
     tax_passed = not tax_gaps
     tax_payment = {
             "mode": "post-fix",
@@ -152,6 +182,9 @@ def register(ctx):
             "csv_paid_vs_credited_worst_gap": tax_credit_gap,
             "tax_coverage_gaps": len(tax_coverage_list),
             "tax_coverage_gap_list": tax_coverage_list,
+            "tax_per_level_worst_gap": tax_per_level_worst_gap,
+            "tax_per_level_gaps": len(tax_per_level_gap_list),
+            "tax_per_level_gap_list": tax_per_level_gap_list,
             "zero_cash_enterprise_days": len(tax_zero_cash_days),
             "zero_cash_enterprise_days_sample": tax_zero_cash_days[:10],
             "closing": bool(
@@ -161,12 +194,15 @@ def register(ctx):
     with open(out / "TaxPayments.csv", "w", newline="") as fh:
         w = csv.writer(fh)
         w.writerow(["day", "enterprise", "operation", "town", "country",
-                    "tax_due", "tax_paid", "tax_uncollected"])
+                    "tax_due", "tax_paid", "tax_uncollected",
+                    "paid_country", "paid_state", "paid_county", "paid_town"])
         for r in tax_rows:
             w.writerow([int(r.day), str(r.enterprise),
                         str(r.operation), str(r.town), str(r.country),
                         repr(float(r.tax_due)), repr(float(r.tax_paid)),
-                        repr(float(r.tax_uncollected))])
+                        repr(float(r.tax_uncollected)),
+                        repr(float(r.paid_country)), repr(float(r.paid_state)),
+                        repr(float(r.paid_county)), repr(float(r.paid_town))])
     # TC1 CSV vault (floats written with repr() so the exact
     # figure survives a read-back). One row per town per stepped
     # day, single-sourced from the §2.1 records.

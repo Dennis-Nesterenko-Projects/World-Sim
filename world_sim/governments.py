@@ -2390,6 +2390,34 @@ class GovernmentsWorld:
                                 f"{_r.tax_due:.6f} != paid {_r.tax_paid:.6f} "
                                 f"+ uncollected {_r.tax_uncollected:.6f}")
                     break
+            # :23639 per-level paid split: for each level, the sum of
+            # the rows' paid_<level> must equal that level's treasury
+            # fiscal credit for the day. The credit side is measured
+            # from treasury revenue_total deltas, not copied from the
+            # rows, so a row-field forgery cannot pass by construction.
+            # Row-internal identity: the four paid_* fields must sum
+            # to tax_paid. TOL 1e-6, same predicate in the tax
+            # recomputation. Days with rows only -- a credit-only day
+            # is the coverage reader's orphaned credit, not a
+            # per-level gap, so the two checks never double-count.
+            _rev_day = _rev_by_day.get(_day) or {}
+            for _lv, _fld in (("country", "paid_country"),
+                              ("state", "paid_state"),
+                              ("county", "paid_county"),
+                              ("town", "paid_town")):
+                _lvl_paid = sum(getattr(_r, _fld) for _r in _day_rows)
+                _lvl_cred = _rev_day.get(_lv) or 0.0
+                if abs(_lvl_paid - _lvl_cred) > 1e-6:
+                    gaps.append(f"day {_day}: tax {_fld} {_lvl_paid:.6f} "
+                                f"!= treasury fiscal credit {_lv} "
+                                f"{_lvl_cred:.6f}")
+            for _r in _day_rows:
+                _split = (_r.paid_country + _r.paid_state
+                          + _r.paid_county + _r.paid_town)
+                if abs(_split - _r.tax_paid) > 1e-6:
+                    gaps.append(f"day {_day}: {_r.operation} paid_country + "
+                                f"paid_state + paid_county + paid_town "
+                                f"{_split:.6f} != tax_paid {_r.tax_paid:.6f}")
             checks.append(f"day {_day}: tax due "
                           f"{sum(r.tax_due for r in _day_rows):,.2f}, paid "
                           f"{_paid:,.2f}, uncollected "
