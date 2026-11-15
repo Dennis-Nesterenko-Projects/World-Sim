@@ -218,6 +218,13 @@ def register(ctx):
             continue
         _expected = _rate * tax_fm_netted.get((_d - 1, _op), 0.0)
         if abs(float(_due) - _expected) > TOL_TRACE:
+            # Panel #4 Q2(7) pin: the second number is _expected
+            # (rate x prior-day netted), labelled "prior-day
+            # netted" for historical reasons. Pinned as-is:
+            # correcting it would churn every asserted string
+            # in the tests + live probes + forge scripts for
+            # zero detection value; V==R holds and the compared
+            # value is _expected.
             tax_coverage_list.append(
                 f"tax coverage day {_d}: operation {_op} flat due "
                 f"{float(_due):.6f} != {_rate:g} x prior-day netted "

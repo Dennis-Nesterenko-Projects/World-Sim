@@ -1344,13 +1344,24 @@ def test_fix3_town_relabel_fails_both_readers(tmp_path):
 def test_fix3_town_relabel_reverse_fails_both_readers(tmp_path):
     # F7: timber row town timber->iron, due 9.0->8.5 (down
     # direction, cash-limited so paid <= due). Same shape as F6.
+    # Fix 4 Q1(a): the (a2) uncollected gap fires on the fixture
+    # too (forged due 8.5 < paid 9.0), so the §3.1 count filters
+    # to "flat due" gaps, symmetric on both readers.
     w, _cw, _entry, _op, _op2, _row1, row2 = _town_split_world()
     _forge_due(w, row2, 8.5, town=TOWN_IRON)
-    gaps = _coverage_gaps(w)
+    gaps_all = _coverage_gaps(w)
+    # Q2(2) side-observation: the unfiltered list still carries
+    # the pre-existing (a2) gap — the signal stays visible while
+    # the §3.1 count stays uncoupled.
+    assert any("tax_uncollected -0.500000 < 0" in g for g in gaps_all), gaps_all
+    gaps = [g for g in gaps_all if "flat due" in g]
     assert len(gaps) == 1, gaps
     assert ("tax coverage day 1: operation op_test_2 flat due 8.500000 "
             "!= 0.09 x prior-day netted 9.000000") in gaps
-    assert _recompute_gaps(w, tmp_path) == gaps
+    r_all = _recompute_gaps(w, tmp_path)
+    assert r_all == gaps_all
+    assert any("tax_uncollected -0.500000 < 0" in g for g in r_all), r_all
+    assert [g for g in r_all if "flat due" in g] == gaps
 
 
 def test_fix3_bogus_town_fires_both_readers(tmp_path):
@@ -1484,3 +1495,79 @@ def test_fix3_missing_record_still_escapes_both_readers(tmp_path):
     _forge_due(w, row1, 18.5)
     assert _coverage_gaps(w) == []
     assert _recompute_gaps(w, tmp_path) == []
+
+
+def test_fix4_guard_value_pin_road_one_for_countyless_town():
+    # Q2(3): town_grievance on a town with no county record
+    # returns without raising and equals the road=1.0 value —
+    # the fix-4 guard substitutes the road_factor start value.
+    w, _cw, _entry, _op, _op2, _row1, _row2 = _town_split_world()
+    reg = w._registry()
+    county = reg.town_county(TOWN_IRON)
+    assert county is not None
+    w.road_factor[county] = 1.0
+    expected = w.town_grievance(TOWN_IRON)
+    saved = reg.town_country.pop(TOWN_IRON)
+    try:
+        assert reg.town_county(TOWN_IRON) is None
+        assert w.town_grievance(TOWN_IRON) == expected
+    finally:
+        reg.town_country[TOWN_IRON] = saved
+
+
+def test_fix4_guard_bound_missing_road_factor_still_raises():
+    # Q2(4): a county present in the registry but absent from
+    # road_factor still raises KeyError — the fix-4 guard is
+    # None-only; .get() would have swallowed this case.
+    w, _cw, _entry, _op, _op2, _row1, _row2 = _town_split_world()
+    reg = w._registry()
+    county = reg.town_county(TOWN_IRON)
+    assert county is not None
+    assert county in w.road_factor
+    saved = w.road_factor.pop(county)
+    try:
+        with pytest.raises(KeyError) as excinfo:
+            w.town_grievance(TOWN_IRON)
+        assert county in str(excinfo.value)
+    finally:
+        w.road_factor[county] = saved
+
+
+def test_fix4_unattributed_town_plus_forgery_both_gaps(tmp_path):
+    # Q2(5): an unattributed town does not blind the reader to
+    # an independent flat-due forgery in the same world — both
+    # gaps are returned, in both readers.
+    w, _cw, _entry, _op, _op2, _row1, row2 = _town_split_world()
+    reg = w._registry()
+    assert reg.country_of_town(TOWN_IRON) is not None
+    saved = reg.town_country.pop(TOWN_IRON)
+    try:
+        _forge_due(w, row2, 99.0)
+        gaps = _coverage_gaps(w)
+        assert len(gaps) == 2, gaps
+        assert (f"tax coverage day 1: operation op_test_1 town "
+                f"{TOWN_IRON} has no country record") in gaps
+        assert ("tax coverage day 1: operation op_test_2 flat due 99.000000 "
+                "!= 0.09 x prior-day netted 9.000000") in gaps
+        assert _recompute_gaps(w, tmp_path) == gaps
+    finally:
+        reg.town_country[TOWN_IRON] = saved
+
+
+def test_fix4_closed_op_forged_due_skipped_and_counted(tmp_path):
+    # Q2(6): forge due +10 on a CLOSED op (op_test_2, 9.0->19.0).
+    # The reader SKIPs the pair (panel Q1(5)) — 0 gaps — and
+    # reports the skip count in V checks and the R report. Pins
+    # the escape as defined behavior; a future tombstone fix
+    # flips it to a gap.
+    w, cw, _entry, _op, op2, _row1, row2 = _town_split_world()
+    del cw.operations[op2.entity_id]
+    _forge_due(w, row2, 19.0)
+    assert _coverage_gaps(w) == []
+    assert _recompute_gaps(w, tmp_path) == []
+    _passed, checks, _gaps = w.validate()
+    assert any("tax coverage skipped 1 closed-op (day, operation) rows"
+               in c for c in checks), checks
+    out = _recompute(w, tmp_path)
+    assert (out["report"]["tax_payment"]
+            ["tax_coverage_skipped_closed_op_rows"] == 1)

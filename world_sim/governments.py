@@ -1900,7 +1900,16 @@ class GovernmentsWorld:
         else:
             _sub = False
         subsidy_effect = 0.10 if _sub else 0.0
-        road = self.road_factor[reg.town_county(town)]
+        # :23646 fix 4 (fourth fix-first panel, register 3995-4008
+        # Q1(b)): a town with no county record (unattributed town)
+        # takes road 1.0 — the road_factor start value, zero road
+        # penalty, neutral, no invented county. The pre-fix line
+        # raised KeyError: None here (town_county -> None), which
+        # crashed validate() before the §3.1 predicate could fail
+        # loud. A real county present in the registry but absent
+        # from road_factor still raises KeyError: <county>.
+        _county = reg.town_county(town)
+        road = self.road_factor[_county] if _county is not None else 1.0
         ssf_by = getattr(self, "state_service_factor_by_country", None)
         if cid == PRIMARY_COUNTRY_ID:
             ssf = self.state_service_factor
@@ -2649,6 +2658,13 @@ class GovernmentsWorld:
                 continue
             _expected = _rate * _fm_netted.get((_day - 1, _op), 0.0)
             if abs(_due - _expected) > 1e-6:
+                # Panel #4 Q2(7) pin: the second number is _expected
+                # (rate x prior-day netted), labelled "prior-day
+                # netted" for historical reasons. Pinned as-is:
+                # correcting it would churn every asserted string
+                # in the tests + live probes + forge scripts for
+                # zero detection value; V==R holds and the compared
+                # value is _expected.
                 gaps.append(f"tax coverage day {_day}: operation {_op} "
                             f"flat due {_due:.6f} != {_rate:g} x prior-day "
                             f"netted {_expected:.6f}")
