@@ -18,8 +18,9 @@ from world_sim.companies import (
     CompaniesWorld, Company, CompanyRegistry,
 )
 from world_sim.construction import COperation
-from world_sim.country_registry import FIRST_ENTRY
-from world_sim.governments import GovernmentsWorld
+from world_sim.country_registry import FIRST_ENTRY, \
+    generate_second_entry
+from world_sim.governments import GovernmentsWorld, TaxPayment
 from world_sim.neutral_gen import TOWN_IRON, TOWN_TIMBER
 
 
@@ -50,13 +51,14 @@ def _seed_prior_day(cw, op, netted, day=0, margin_due=None,
                  "distributor_2b_qty": 0.0})
 
 
-def _world_with_op(cash, margin=2.0, capacity=100.0, kind="enterprise"):
+def _world_with_op(cash, margin=2.0, capacity=100.0, kind="enterprise",
+                   countries=None):
     """GovernmentsWorld with one taxed operation and its company.
 
     The company registry rides the world's shared cw, exactly as
     CompaniesWorld publishes it on the canonical chain.
     """
-    w = GovernmentsWorld(seed=20261024)
+    w = GovernmentsWorld(seed=20261024, countries=countries)
     cw = w.unified.cw
     reg = CompanyRegistry()
     cw.company_registry = reg
@@ -1272,5 +1274,213 @@ def test_fix2_recorded_rates_not_end_of_run(tmp_path):
         pytest.approx(0.09))
     assert w.tax_rate_sum_by_day[3][entry.country_id][TOWN_IRON] == (
         pytest.approx(0.11))
+    assert _coverage_gaps(w) == []
+    assert _recompute_gaps(w, tmp_path) == []
+
+
+# :23646 fix 3 (third fix-first panel, register 3987-3994 Q1/Q2):
+# the rate-record key comes from the OP, never from the tax row.
+# Every closer below must fire V>=1 + R>=1 with V==R counts +
+# strings, except the inert/skip cases, which must stay silent.
+
+
+def _town_split_world(cash=100000.0, countries=None):
+    """Two-op / two-town fixture (fix 2 test (b) setup, shared by
+    the fix-3 closers): op_test_1 in TOWN_IRON at 0.085, op_test_2
+    in TOWN_TIMBER at 0.09, netted 100.0 day 0, dues 8.5 / 9.0 day 1.
+    Returns (w, cw, entry, op1, op2, row1, row2)."""
+    w, cw, reg, _comp, op = _world_with_op(cash=cash, countries=countries)
+    comp2 = Company(entity_id="company_0002", name="company_0002",
+                    town=TOWN_TIMBER, kind="construction",
+                    source_id="op_test_2", cash=cash)
+    reg.add(comp2)
+    op2 = COperation(entity_id="op_test_2", name="op_test_2",
+                     town=TOWN_TIMBER, output="metal", inputs={},
+                     capacity=100.0, workforce=0.0, labourers=0.0,
+                     skilled=0.0, price=1.0, margin=2.0,
+                     sector="metal", kind="enterprise")
+    cw.operations[op2.entity_id] = op2
+    cw.spot_margin_rows = []
+    _seed_prior_day(cw, op, 100.0, day=0)
+    _seed_prior_day(cw, op2, 100.0, day=0)
+    entry = _first_entry(w)
+    w.governments[entry.government_id].policies["base_tax_rate"] = 0.03
+    w.governments[entry.town_government_id(TOWN_IRON)].policies[
+        "local_fee"] = 0.005
+    _fiscal(w, cw, day=1)
+    row1 = [r for r in w.tax_payments if r.operation == "op_test_1"][0]
+    row2 = [r for r in w.tax_payments if r.operation == "op_test_2"][0]
+    assert row1.tax_due == pytest.approx(8.5)
+    assert row2.tax_due == pytest.approx(9.0)
+    assert _coverage_gaps(w) == []
+    return w, cw, entry, op, op2, row1, row2
+
+
+def _forge_due(w, row, due, town=None, country=None):
+    """Forge a tax row's due (and town/country) consistently with
+    uncollected + census, so only §3.1 can fire."""
+    if town is not None:
+        row.town = town
+    if country is not None:
+        row.country = country
+    row.tax_due = due
+    row.tax_uncollected = due - row.tax_paid
+    w.tax_census_by_day[row.day][row.operation] = due
+
+
+def test_fix3_town_relabel_fails_both_readers(tmp_path):
+    # F6: iron row town iron->timber, due 8.5->9.0. Fix 2 reads
+    # the row's town and agrees with the forgery (V/R 0/0); fix 3
+    # keys from op.town (iron, 0.085) and fires exactly once.
+    w, _cw, _entry, _op, _op2, row1, _row2 = _town_split_world()
+    _forge_due(w, row1, 9.0, town=TOWN_TIMBER)
+    gaps = _coverage_gaps(w)
+    assert len(gaps) == 1, gaps
+    assert ("tax coverage day 1: operation op_test_1 flat due 9.000000 "
+            "!= 0.085 x prior-day netted 8.500000") in gaps
+    assert _recompute_gaps(w, tmp_path) == gaps
+
+
+def test_fix3_town_relabel_reverse_fails_both_readers(tmp_path):
+    # F7: timber row town timber->iron, due 9.0->8.5 (down
+    # direction, cash-limited so paid <= due). Same shape as F6.
+    w, _cw, _entry, _op, _op2, _row1, row2 = _town_split_world()
+    _forge_due(w, row2, 8.5, town=TOWN_IRON)
+    gaps = _coverage_gaps(w)
+    assert len(gaps) == 1, gaps
+    assert ("tax coverage day 1: operation op_test_2 flat due 8.500000 "
+            "!= 0.09 x prior-day netted 9.000000") in gaps
+    assert _recompute_gaps(w, tmp_path) == gaps
+
+
+def test_fix3_bogus_town_fires_both_readers(tmp_path):
+    # F8: row town -> "" + due -> 99.0. Fix 2 skips (no record for
+    # the blanked key, ruled ceiling (2)); fix 3 keys from the op,
+    # the record exists, and the due fires.
+    w, _cw, _entry, _op, _op2, row1, _row2 = _town_split_world()
+    _forge_due(w, row1, 99.0, town="")
+    gaps = _coverage_gaps(w)
+    assert len(gaps) == 1, gaps
+    assert ("tax coverage day 1: operation op_test_1 flat due 99.000000 "
+            "!= 0.085 x prior-day netted 8.500000") in gaps
+    assert _recompute_gaps(w, tmp_path) == gaps
+
+
+def test_fix3_bogus_country_fires_both_readers(tmp_path):
+    # F9: row country -> "" + due -> 99.0. Same shape as F8.
+    w, _cw, _entry, _op, _op2, row1, _row2 = _town_split_world()
+    _forge_due(w, row1, 99.0, country="")
+    gaps = _coverage_gaps(w)
+    assert len(gaps) == 1, gaps
+    assert ("tax coverage day 1: operation op_test_1 flat due 99.000000 "
+            "!= 0.085 x prior-day netted 8.500000") in gaps
+    assert _recompute_gaps(w, tmp_path) == gaps
+
+
+def test_fix3_spot_row_town_forgery_fails_both_readers(tmp_path):
+    # (i): spot row town + tax row town + due forged consistently
+    # (iron->timber, 8.5->9.0). A fix that scanned spot rows for
+    # the key would agree; the registry key catches it.
+    w, cw, _entry, op, _op2, row1, _row2 = _town_split_world()
+    _forge_due(w, row1, 9.0, town=TOWN_TIMBER)
+    spot = [s for s in cw.spot_margin_rows
+            if s["operation_id"] == op.entity_id and s["day"] == 0]
+    assert len(spot) == 1
+    spot[0]["town"] = TOWN_TIMBER
+    gaps = _coverage_gaps(w)
+    assert len(gaps) == 1, gaps
+    assert ("tax coverage day 1: operation op_test_1 flat due 9.000000 "
+            "!= 0.085 x prior-day netted 8.500000") in gaps
+    assert _recompute_gaps(w, tmp_path) == gaps
+
+
+def test_fix3_zero_margin_spot_row_insert_is_inert(tmp_path):
+    # (ii): a zero-margin spot row with a forged town is inert —
+    # it adds 0.0 to the netted sum and the key never scans spot
+    # rows. Must stay silent in both readers.
+    w, cw, _entry, op, _op2, _row1, _row2 = _town_split_world()
+    _seed_prior_day(cw, op, 0.0, day=0)
+    cw.spot_margin_rows[-1]["town"] = TOWN_TIMBER
+    assert _coverage_gaps(w) == []
+    assert _recompute_gaps(w, tmp_path) == []
+
+
+def test_fix3_closed_op_forged_due_skipped_and_counted(tmp_path):
+    # (iii): op closed (removed from cw.operations), historical due
+    # forged 8.5->18.5. The reader SKIPs the pair (Q1(5)) — 0 gaps
+    # — and reports the skip count in V checks and the R report.
+    w, cw, _entry, op, _op2, row1, _row2 = _town_split_world()
+    del cw.operations[op.entity_id]
+    _forge_due(w, row1, 18.5)
+    assert _coverage_gaps(w) == []
+    assert _recompute_gaps(w, tmp_path) == []
+    _passed, checks, _gaps = w.validate()
+    assert any("tax coverage skipped 1 closed-op (day, operation) rows"
+               in c for c in checks), checks
+    out = _recompute(w, tmp_path)
+    assert (out["report"]["tax_payment"]
+            ["tax_coverage_skipped_closed_op_rows"] == 1)
+
+
+def test_fix3_row_country_to_other_country_fires_both_readers(tmp_path):
+    # (iv): row country -> the second entry's real country id (not
+    # "") + due -> 99.0. Fix 2 skips (no record for the wrong
+    # country); fix 3 keys from the op and fires.
+    w, _cw, entry, _op, _op2, row1, _row2 = _town_split_world(
+        countries=[generate_second_entry()])
+    others = [cid for cid in w._registry().entries
+              if cid != entry.country_id]
+    assert len(others) == 1
+    _forge_due(w, row1, 99.0, country=others[0])
+    gaps = _coverage_gaps(w)
+    assert len(gaps) == 1, gaps
+    assert ("tax coverage day 1: operation op_test_1 flat due 99.000000 "
+            "!= 0.085 x prior-day netted 8.500000") in gaps
+    assert _recompute_gaps(w, tmp_path) == gaps
+
+
+def test_fix3_duplicate_zero_due_row_with_forged_town_is_inert(tmp_path):
+    # (v): a duplicate zero-due tax row with a forged town inserted
+    # FIRST. A scanned key (first-row-wins) flips to the forged
+    # town while the summed census compare stays blind (0.0 adds
+    # nothing); the registry key ignores the duplicate entirely.
+    w, _cw, _entry, _op, _op2, row1, _row2 = _town_split_world()
+    dup = TaxPayment(day=1, enterprise=row1.enterprise,
+                     operation=row1.operation, town=TOWN_TIMBER,
+                     country=row1.country, tax_due=0.0, tax_paid=0.0,
+                     tax_uncollected=0.0, paid_country=0.0,
+                     paid_state=0.0, paid_county=0.0, paid_town=0.0)
+    w.tax_payments.insert(0, dup)
+    assert _coverage_gaps(w) == []
+    assert _recompute_gaps(w, tmp_path) == []
+
+
+def test_fix3_unattributed_town_fails_loud(tmp_path):
+    # (vi): the op's town has no country record (popped from this
+    # world's registry map). No silent PRIMARY_COUNTRY_ID fallback:
+    # the reader fails loud with a tax-coverage gap in both readers.
+    w, _cw, _entry, _op, _op2, _row1, _row2 = _town_split_world()
+    reg = w._registry()
+    assert reg.country_of_town(TOWN_IRON) is not None
+    saved = reg.town_country.pop(TOWN_IRON)
+    try:
+        gaps = _coverage_gaps(w)
+        assert len(gaps) == 1, gaps
+        assert (f"tax coverage day 1: operation op_test_1 town "
+                f"{TOWN_IRON} has no country record") in gaps
+        assert _recompute_gaps(w, tmp_path) == gaps
+    finally:
+        reg.town_country[TOWN_IRON] = saved
+
+
+def test_fix3_missing_record_still_escapes_both_readers(tmp_path):
+    # Q3(2) boundary, fixture half: the op-derived key has no
+    # record (day-1 record deleted) -> defined skip, 0 gaps in both
+    # readers. BOGUS fires because its record exists; MISSING-RECORD
+    # escapes because its record does not — the record's presence,
+    # not the row's content, decides.
+    w, _cw, entry, _op, _op2, row1, _row2 = _town_split_world()
+    del w.tax_rate_sum_by_day[1][entry.country_id][TOWN_IRON]
+    _forge_due(w, row1, 18.5)
     assert _coverage_gaps(w) == []
     assert _recompute_gaps(w, tmp_path) == []

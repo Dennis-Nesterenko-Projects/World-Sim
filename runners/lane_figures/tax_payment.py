@@ -186,15 +186,34 @@ def register(ctx):
         tax_fm_netted[_sk] = (tax_fm_netted.get(_sk, 0.0)
                              + float(_s.get("margin_paid_from_capital", 0.0)))
     tax_fm_rates = dict(getattr(gov, "tax_rate_sum_by_day", {}) or {})
-    tax_fm_row_ct = {}
-    for _r in tax_rows:
-        tax_fm_row_ct.setdefault(
-            (int(_r.day), _r.operation), (_r.country, _r.town))
+    # :23646 fix 3 (third fix-first panel, register 3987-3994 Q1):
+    # the rate-record key comes from the OP, never from the tax
+    # row (TOWN-RELABEL, ledger 440 — same shape as validate()).
+    # Town from cw.operations[op].town by direct dict lookup;
+    # country from the town->country map (country_registry.
+    # country_of_town via gov._registry()); spot rows never govern
+    # the key. Closed op -> SKIP, counted in
+    # tax_fm_skipped_closed. Unattributed town -> fail loud (gap),
+    # never a silent PRIMARY_COUNTRY_ID fallback. Missing record
+    # -> skip (RATE-HISTORY-UNAVAILABLE, ruled ceiling). TOL_TRACE.
+    tax_fm_ops = getattr(tax_fm_cw, "operations", None) or {}
+    _reg_fn = getattr(gov, "_registry", None)
+    tax_fm_reg = _reg_fn() if callable(_reg_fn) else None
+    tax_fm_skipped_closed = 0
     for (_d, _op), _due in sorted(tax_row_due.items()):
-        _ct = tax_fm_row_ct.get((_d, _op))
-        if _ct is None:
+        _op_obj = tax_fm_ops.get(_op)
+        if _op_obj is None:
+            tax_fm_skipped_closed += 1
             continue
-        _rate = (tax_fm_rates.get(_d) or {}).get(_ct[0], {}).get(_ct[1])
+        _town = _op_obj.town
+        _country = (tax_fm_reg.country_of_town(_town)
+                    if tax_fm_reg is not None else None)
+        if _country is None:
+            tax_coverage_list.append(
+                f"tax coverage day {_d}: operation {_op} town {_town} "
+                f"has no country record")
+            continue
+        _rate = (tax_fm_rates.get(_d) or {}).get(_country, {}).get(_town)
         if _rate is None:
             continue
         _expected = _rate * tax_fm_netted.get((_d - 1, _op), 0.0)
@@ -225,6 +244,7 @@ def register(ctx):
             "csv_paid_vs_credited_worst_gap": tax_credit_gap,
             "tax_coverage_gaps": len(tax_coverage_list),
             "tax_coverage_gap_list": tax_coverage_list,
+            "tax_coverage_skipped_closed_op_rows": tax_fm_skipped_closed,
             "tax_per_level_worst_gap": tax_per_level_worst_gap,
             "tax_per_level_gaps": len(tax_per_level_gap_list),
             "tax_per_level_gap_list": tax_per_level_gap_list,

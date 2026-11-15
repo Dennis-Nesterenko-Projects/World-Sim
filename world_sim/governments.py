@@ -2612,15 +2612,39 @@ class GovernmentsWorld:
             _fm_netted[_sk] = (_fm_netted.get(_sk, 0.0)
                                + float(_s.get("margin_paid_from_capital", 0.0)))
         _fm_rates = getattr(self, "tax_rate_sum_by_day", None) or {}
-        _fm_row_ct = {}
-        for _r in _tax_rows:
-            _fm_row_ct.setdefault((_r.day, _r.operation),
-                                  (_r.country, _r.town))
+        # :23646 fix 3 (third fix-first panel, register 3987-3994
+        # Q1): the rate-record key comes from the OP, never from
+        # the tax row. Fix 2 took (country, town) from the attacked
+        # row itself, so a relabelled town + a due forged to that
+        # town's recorded rate passed every reader (TOWN-RELABEL,
+        # ledger 440). Registry trusted, rows not: town from
+        # cw.operations[op].town (direct dict lookup, never a scan
+        # of tax/spot rows — a zero-due duplicate row with a forged
+        # town flips a scanned key while invisible to the summed
+        # census compare), country from the town->country map
+        # (country_registry.country_of_town via self._registry()).
+        # Spot rows never govern the key. Op absent from
+        # cw.operations (closed op, historical rows persist) ->
+        # SKIP, counted in _fm_skipped_closed. Unattributed town ->
+        # fail loud (gap), never a silent PRIMARY_COUNTRY_ID
+        # fallback. Missing record -> skip (RATE-HISTORY-
+        # UNAVAILABLE, ruled ceiling). TOL 1e-6, same predicate in
+        # the tax recomputation.
+        _fm_ops = getattr(_fm_cw, "operations", None) or {}
+        _fm_reg = self._registry()
+        _fm_skipped_closed = 0
         for (_day, _op), _due in sorted(_row_due.items()):
-            _ct = _fm_row_ct.get((_day, _op))
-            if _ct is None:
+            _op_obj = _fm_ops.get(_op)
+            if _op_obj is None:
+                _fm_skipped_closed += 1
                 continue
-            _rate = (_fm_rates.get(_day) or {}).get(_ct[0], {}).get(_ct[1])
+            _town = _op_obj.town
+            _country = _fm_reg.country_of_town(_town)
+            if _country is None:
+                gaps.append(f"tax coverage day {_day}: operation {_op} "
+                            f"town {_town} has no country record")
+                continue
+            _rate = (_fm_rates.get(_day) or {}).get(_country, {}).get(_town)
             if _rate is None:
                 continue
             _expected = _rate * _fm_netted.get((_day - 1, _op), 0.0)
@@ -2628,6 +2652,10 @@ class GovernmentsWorld:
                 gaps.append(f"tax coverage day {_day}: operation {_op} "
                             f"flat due {_due:.6f} != {_rate:g} x prior-day "
                             f"netted {_expected:.6f}")
+        if _fm_skipped_closed:
+            checks.append(f"tax coverage skipped {_fm_skipped_closed} "
+                          f"closed-op (day, operation) rows (operation "
+                          f"absent from the registry)")
         # Unified backbone validation (permits, grid, graduates, workforce).
         passed, uchecks, ugaps = self.unified.validate()
         checks.extend(uchecks)
