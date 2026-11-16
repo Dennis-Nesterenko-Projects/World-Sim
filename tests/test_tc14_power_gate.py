@@ -13,6 +13,13 @@ exempt alongside "tools" (the metal chain feeds the toolmaker --
 the supplier check precedes the gate, so a toolmaker needs an
 operating metal supplier); test 4 asserts the strengthened settling
 measurement (completed metal enterprises, metal supplier non-null).
+Third fix-first ruling register 4079-4096 Q1(a): outputs "lumber"
+and "housing_material" are exempt alongside "tools" and "metal"
+(the lumber chain feeds construction -- lumber exhaustion stalled
+all sites under the two-output exemption); test 4 asserts the
+restated settling measurement (exempt-output permits on shortfall
+days, lumber/housing_material completed, tools via the adopted
+market.tool_day physical meter).
 """
 import unittest
 
@@ -233,10 +240,10 @@ class TestCanonicalSettlingCheck(unittest.TestCase):
     def test_canonical_360d_settling_check(self):
         # (4) canonical-scale 360d twin: F5World seed 20261024 +
         # HouseholdCashWorld, day-22 coal event, same shape as
-        # runners/run_dist_contracts.py. Q8: no energy-hungry
-        # formation on any shortfall day; formation happens on
-        # surplus days (gate does not strand everything); generators
-        # recover in every town (no deadlock).
+        # runners/run_dist_contracts.py. Q8: no NON-EXEMPT formation
+        # on any shortfall day; exempt-output permits form on
+        # shortfall days (the exemption works); generators recover
+        # in every town (no deadlock).
         from world_sim.f5_world import F5World
         from world_sim.household_cash import HouseholdCashWorld
         from world_sim.neutral_gen import TOWN_IRON as _IRON
@@ -264,12 +271,14 @@ class TestCanonicalSettlingCheck(unittest.TestCase):
                 if st.get("delivered", 0.0) > 0 and town not in first_delivered_day:
                     first_delivered_day[town] = day
         # No NON-EXEMPT enterprise/farm permit was submitted on a
-        # shortfall day (second fix-first Q1(a): "tools" and "metal"
-        # outputs are exempt -- the metal chain feeds the toolmaker).
+        # shortfall day (third fix-first Q1(a): "tools", "metal",
+        # "lumber" and "housing_material" outputs are exempt -- the
+        # material chain feeding the toolmaker must form).
         gated = [p for p in cw.permits if p.kind in ("enterprise", "farm")]
         self.assertGreater(len(gated), 0)
-        bad = [p for p in gated if p.output not in ("tools", "metal")
-               and p.submitted_day in shortfall_days[p.town]]
+        bad = [p for p in gated if p.output not in (
+            "tools", "metal", "lumber", "housing_material")
+            and p.submitted_day in shortfall_days[p.town]]
         self.assertEqual(bad, [])
         # Metal chain formed: at least one metal permit, and at least
         # one COMPLETED metal enterprise (a permit is not a site --
@@ -284,9 +293,9 @@ class TestCanonicalSettlingCheck(unittest.TestCase):
             any(cw.find_supplier("metal", t) is not None
                 for t in cw.towns),
             msg="no metal supplier")
-        # HISTORIAN dissent (recorded, not adopted): report lumber +
-        # housing_material formation; zero formation with the bar passed
-        # is a residual for the panel, not a re-gate blocker.
+        # Third fix-first Q1/Q5: lumber + housing_material completed
+        # are PASS conditions (the amended chain must form end to
+        # end) -- the HISTORIAN dissent is adopted, not a residual.
         lumber_permits = [p for p in gated if p.output == "lumber"]
         housing_permits = [p for p in gated
                            if p.output == "housing_material"]
@@ -300,10 +309,19 @@ class TestCanonicalSettlingCheck(unittest.TestCase):
               f"completed={len(lumber_completed)}; housing_material "
               f"permits={len(housing_permits)} "
               f"completed={len(housing_completed)}")
-        # Formation happened on surplus days (not stranded).
-        surplus_forms = [p for p in gated
-                         if p.submitted_day not in shortfall_days[p.town]]
-        self.assertGreater(len(surplus_forms), 0)
+        self.assertGreater(len(lumber_completed), 0,
+                           msg="no completed lumber enterprise")
+        self.assertGreater(len(housing_completed), 0,
+                           msg="no completed housing_material enterprise")
+        # Third fix-first Q1(ii): the restated metric -- exempt-output
+        # permits formed on shortfall days (the old surplus_forms
+        # count was invariant to the exemption: it counted only
+        # permits submitted on non-shortfall days).
+        exempt_shortfall_forms = [
+            p for p in gated
+            if p.output in ("tools", "metal", "lumber", "housing_material")
+            and p.submitted_day in shortfall_days[p.town]]
+        self.assertGreater(len(exempt_shortfall_forms), 0)
         # Gate bit: blocks were logged in at least one town.
         self.assertGreater(sum(cw._energy_blocks_total.values()), 0)
         # Generator recovery: every town has a generator operating.
@@ -311,10 +329,11 @@ class TestCanonicalSettlingCheck(unittest.TestCase):
             gens = [o for o in cw.operations.values()
                     if o.town == town and o.kind == "generator"]
             self.assertGreater(len(gens), 0, msg=f"no generator in {town}")
-        # Second fix-first Q1 settling measurement: delivered > 0 in
+        # Third fix-first Q1 settling measurement: delivered > 0 in
         # every town by day 180, pf above the 0.50 floor everywhere at
-        # day 360, and tools actually produced (the deadlock break);
-        # metal enterprises completed and a metal supplier live.
+        # day 360, and tools actually produced via the ADOPTED METER
+        # (the deadlock break); metal enterprises completed and a
+        # metal supplier live; lumber + housing_material completed.
         for town in cw.towns:
             self.assertIn(town, first_delivered_day,
                           msg=f"no delivery in {town} by day 360")
@@ -323,7 +342,16 @@ class TestCanonicalSettlingCheck(unittest.TestCase):
                                      f"{first_delivered_day[town]}")
             self.assertGreater(cw.grid_state[town].get("power_factor", 0.0),
                                0.50, msg=f"pf not recovered in {town}")
-        self.assertGreater(cw.tools_produced_total, 0.0)
+        # Third fix-first Q1(i): tools via the ADOPTED METER -- sum of
+        # market.tool_day "physical" over the 360d run. The cw counter
+        # (tools_produced_total) is gated on _tc1_pre_fix_control
+        # (default False) and never increments; it never counts.
+        tools_physical = sum(
+            rec.get("physical", 0.0)
+            for rec in getattr(_market, "tool_day", {}).values())
+        print(f"[settling] tools physical (adopted meter)={tools_physical:.3f} "
+              f"cw.tools_produced_total={cw.tools_produced_total}")
+        self.assertGreater(tools_physical, 0.0)
 
 
 if __name__ == "__main__":

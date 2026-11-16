@@ -1922,6 +1922,14 @@ class ConstructionWorld:
         only.  Within-town distribution is simplified: local
         generation supplies its own town without a line."""
         if self.grid_last_day == self.day:
+            # TC14 third fix-first Q1(iii): a same-day re-call (sites
+            # completed after the grid phase change live demand) --
+            # refresh the stamped demand from live operations before
+            # returning, so the stamped demand matches grid_demand().
+            # The allocation itself is NOT re-run: delivered,
+            # shortfall and power_factor stay as stamped.
+            for town in self.towns:
+                self.grid_state[town]["demand"] = self.grid_demand(town)
             return
         self.grid_last_day = self.day
         # Generator outputs.
@@ -2872,9 +2880,10 @@ class ConstructionWorld:
         """TC14 Q0(a)/Q1/Q6: hard formation gate on same-day grid shortfall.
 
         Block iff grid_state[town].shortfall > 0 AND output NOT IN
-        {"tools", "metal"} (second fix-first ruling register 4050-4063
-        Q1(a): tool- and metal-producing enterprises are exempt -- the
-        supplier chain feeding the toolmaker must be able to form).
+        {"tools", "metal", "lumber", "housing_material"} (third
+        fix-first ruling register 4079-4096 Q1(a): the whole material
+        chain feeding the toolmaker is exempt -- lumber exhaustion
+        stalled all construction under the two-output exemption).
         Unstamped worlds (no _grid_allocate yet) read shortfall 0.0 and
         pass, like the Step 6 gates on unattached towns. Mines,
         generators, lines and distributors never call this gate
@@ -2882,7 +2891,7 @@ class ConstructionWorld:
         shortfall town); farms call it from try_form_farm with
         output "farm" (still gated). Returns True when blocked.
         """
-        if output in ("tools", "metal"):
+        if output in ("tools", "metal", "lumber", "housing_material"):
             return False
         st = self.grid_state.get(town, {})
         if st.get("shortfall", 0.0) > 0:
@@ -2983,8 +2992,9 @@ class ConstructionWorld:
         # distributors/lines never call this gate (separate, ungated
         # formation paths -- the escape from a shortfall town);
         # farms call the same helper from try_form_farm.
-        # Fix-first ruling register 4037-4049 Q1(a): output "tools"
-        # is exempt (tool-circularity deadlock break).
+        # Third fix-first ruling register 4079-4096 Q1(a): outputs
+        # "tools", "metal", "lumber", "housing_material" are exempt
+        # (the material chain feeding the toolmaker must form).
         if self._energy_shortfall_block(town, output):
             return None
         if self.water_used(town) + capacity * WATER_PER_UNIT > self.towns[town].water_supply + 1e-9:
