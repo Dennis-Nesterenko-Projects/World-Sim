@@ -16,7 +16,10 @@ so they can be tuned rather than hidden:
   Required tools: 0.50 per planned worker.
   Required construction labour: the planned workforce itself, split
   70% labourers / 30% skilled, recruited from the town pool
-  (displaced workers first, then free labour).
+  (displaced workers first, then free labour). When free skilled
+  labour is short, the hire takes the skilled available and covers
+  the shortfall with labourers, headcount unchanged (TC14 redesign
+  Q9, register 4184-4200).
   Build duration by planned capacity: <=10 -> 2 days, <=20 -> 4 days,
   >20 -> 6 days.  Each day a site may advance one day only if it
   can take that day's share of materials and tools from the country
@@ -1581,7 +1584,14 @@ class ConstructionWorld:
         """Recruit (labourers, skilled) for `bucket` ('construction' or
         'operating' or 'faculty'). Displaced workers first. Returns
         None if the free + displaced pool is insufficient; on success
-        the counters are updated and displaced counts fall."""
+        the counters are updated and displaced counts fall.
+        TC14 redesign Q9 (register 4184-4200): the construction
+        bucket hires PARTIAL-skilled -- the skilled available plus
+        labourers covering the shortfall, headcount unchanged -- so
+        a site starts when free skilled labour is 0 but free
+        labourers suffice. Other buckets keep the strict gate (a
+        faculty hire cannot be a labourer). The returned mix is the
+        ACTUAL hire (labourers, skilled), not the requested split."""
         led = self.ledgers[town]
         need_lab = total * (1 - skilled_share)
         need_sk = total * skilled_share
@@ -1590,8 +1600,27 @@ class ConstructionWorld:
         from_disp_sk = min(need_sk, led.displaced_skilled)
         rem_lab = need_lab - from_disp_lab
         rem_sk = need_sk - from_disp_sk
-        if rem_lab > led.free_lab + 1e-9 or rem_sk > led.free_skilled + 1e-9:
-            return None
+        # TC14 redesign Q9 (register 4184-4200), mechanism (ii):
+        # partial-skilled recruitment for construction only. Hire
+        # the skilled available (free + displaced) and cover the
+        # shortfall with labourers; the site still gets `total`
+        # workers. Fails only when even the labourer cover does not
+        # fit the free labour pool. The graduates-pool decrement
+        # below uses the ACTUAL non-displaced skilled hire.
+        if bucket == "construction":
+            sk_from_free = min(rem_sk, led.free_skilled)
+            sk_shortfall = rem_sk - sk_from_free
+            if rem_lab + sk_shortfall > led.free_lab + 1e-9:
+                return None
+            lab_hired = need_lab + sk_shortfall
+            sk_hired = from_disp_sk + sk_from_free
+        else:
+            if (rem_lab > led.free_lab + 1e-9
+                    or rem_sk > led.free_skilled + 1e-9):
+                return None
+            lab_hired = need_lab
+            sk_hired = need_sk
+            sk_from_free = rem_sk
         led.displaced_lab -= from_disp_lab
         led.displaced_skilled -= from_disp_sk
         # TC14 eighth fix-first Q4(i): the graduates pool is a
@@ -1600,12 +1629,15 @@ class ConstructionWorld:
         # of the NEW (non-displaced) skilled hire; displaced re-hires
         # do not consume it (they already did on first hire). The
         # decrement floors at 0 -- once the pool is empty, beyond-base
-        # hiring stops on its own via the free_skilled gate above.
+        # hiring stops on its own via the free_skilled gate above
+        # (strict buckets); the construction bucket instead covers
+        # a skilled shortfall with labourers (redesign Q9), so its
+        # skilled hire is the available amount only.
         # Faculty hires draw the same way (skilled_share 1.0).
         _usage_sk = (led.employed_skilled + led.construction_skilled
                      + led.faculty)
         _base_sk = led.labour_pool * SKILLED_SHARE
-        _dec = (max(0.0, _usage_sk + rem_sk - _base_sk)
+        _dec = (max(0.0, _usage_sk + sk_from_free - _base_sk)
                 - max(0.0, _usage_sk - _base_sk))
         if _dec > 0.0:
             led.graduates_skilled_pool = max(
@@ -1615,16 +1647,16 @@ class ConstructionWorld:
         # record of displacement, with size reduced in step() reporting
         # via the ledger totals, not by editing every group here.
         if bucket == "construction":
-            led.construction_lab += need_lab
-            led.construction_skilled += need_sk
+            led.construction_lab += lab_hired
+            led.construction_skilled += sk_hired
         elif bucket == "operating":
-            led.employed_lab += need_lab
-            led.employed_skilled += need_sk
+            led.employed_lab += lab_hired
+            led.employed_skilled += sk_hired
         elif bucket == "faculty":
-            led.faculty += need_sk + need_lab  # faculty counted as skilled pool use
+            led.faculty += sk_hired + lab_hired  # faculty counted as skilled pool use
             # faculty counter is a headcount; skilled pool accounting
             # in free_skilled subtracts led.faculty as a whole.
-        return (need_lab, need_sk)
+        return (lab_hired, sk_hired)
 
     def _release_construction_to_operating(self, town: str, lab: float, sk: float) -> None:
         led = self.ledgers[town]
