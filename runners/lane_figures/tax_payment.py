@@ -168,6 +168,67 @@ def register(ctx):
                         f"tax coverage day {_d}: company {_comp} tax rows "
                         f"paid {_rows_paid:.6f} with no fiscal paid ledger "
                         f"entry")
+    # :23646 fix 2 (second fix-first panel, register 3963-3986 Q1):
+    # due-vs-spot recomputation, same predicate as validate(). The
+    # flat due for (day, op) must equal
+    # rate_sum_recorded(day, country, town) x the op's prior-day
+    # netted margin, recomputed from spot_margin_rows (booking rows
+    # only, day == row day - 1, missing -> 0.0). The rate moves live;
+    # a missing record skips that (day, op)
+    # (RATE-HISTORY-UNAVAILABLE, ruled ceiling). TOL 1e-6.
+    tax_fm_cw = getattr(getattr(gov, "unified", None), "cw", None)
+    tax_fm_spot = getattr(tax_fm_cw, "spot_margin_rows", None) or []
+    tax_fm_netted = {}
+    for _s in tax_fm_spot:
+        if str(_s.get("true_up", "")) != "":
+            continue
+        _sk = (int(_s.get("day", -1)), str(_s.get("operation_id", "")))
+        tax_fm_netted[_sk] = (tax_fm_netted.get(_sk, 0.0)
+                             + float(_s.get("margin_paid_from_capital", 0.0)))
+    tax_fm_rates = dict(getattr(gov, "tax_rate_sum_by_day", {}) or {})
+    # :23646 fix 3 (third fix-first panel, register 3987-3994 Q1):
+    # the rate-record key comes from the OP, never from the tax
+    # row (TOWN-RELABEL, ledger 440 — same shape as validate()).
+    # Town from cw.operations[op].town by direct dict lookup;
+    # country from the town->country map (country_registry.
+    # country_of_town via gov._registry()); spot rows never govern
+    # the key. Closed op -> SKIP, counted in
+    # tax_fm_skipped_closed. Unattributed town -> fail loud (gap),
+    # never a silent PRIMARY_COUNTRY_ID fallback. Missing record
+    # -> skip (RATE-HISTORY-UNAVAILABLE, ruled ceiling). TOL_TRACE.
+    tax_fm_ops = getattr(tax_fm_cw, "operations", None) or {}
+    _reg_fn = getattr(gov, "_registry", None)
+    tax_fm_reg = _reg_fn() if callable(_reg_fn) else None
+    tax_fm_skipped_closed = 0
+    for (_d, _op), _due in sorted(tax_row_due.items()):
+        _op_obj = tax_fm_ops.get(_op)
+        if _op_obj is None:
+            tax_fm_skipped_closed += 1
+            continue
+        _town = _op_obj.town
+        _country = (tax_fm_reg.country_of_town(_town)
+                    if tax_fm_reg is not None else None)
+        if _country is None:
+            tax_coverage_list.append(
+                f"tax coverage day {_d}: operation {_op} town {_town} "
+                f"has no country record")
+            continue
+        _rate = (tax_fm_rates.get(_d) or {}).get(_country, {}).get(_town)
+        if _rate is None:
+            continue
+        _expected = _rate * tax_fm_netted.get((_d - 1, _op), 0.0)
+        if abs(float(_due) - _expected) > TOL_TRACE:
+            # Panel #4 Q2(7) pin: the second number is _expected
+            # (rate x prior-day netted), labelled "prior-day
+            # netted" for historical reasons. Pinned as-is:
+            # correcting it would churn every asserted string
+            # in the tests + live probes + forge scripts for
+            # zero detection value; V==R holds and the compared
+            # value is _expected.
+            tax_coverage_list.append(
+                f"tax coverage day {_d}: operation {_op} flat due "
+                f"{float(_due):.6f} != {_rate:g} x prior-day netted "
+                f"{_expected:.6f}")
     tax_gaps = []
     if tax_row_gap > TOL_TRACE:
         tax_gaps.append(f"tax row identity worst gap {tax_row_gap:.6f}")
@@ -190,6 +251,7 @@ def register(ctx):
             "csv_paid_vs_credited_worst_gap": tax_credit_gap,
             "tax_coverage_gaps": len(tax_coverage_list),
             "tax_coverage_gap_list": tax_coverage_list,
+            "tax_coverage_skipped_closed_op_rows": tax_fm_skipped_closed,
             "tax_per_level_worst_gap": tax_per_level_worst_gap,
             "tax_per_level_gaps": len(tax_per_level_gap_list),
             "tax_per_level_gap_list": tax_per_level_gap_list,

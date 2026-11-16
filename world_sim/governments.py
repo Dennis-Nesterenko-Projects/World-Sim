@@ -637,6 +637,17 @@ class GovernmentsWorld:
         # so the record survives checkpoint save/load with the world
         # graph (TC13 record pattern). Never derived from the rows.
         self.tax_census_by_day: Dict[int, Dict[str, float]] = {}
+        # Charge-time rate record (:23646 fix 2, second fix-first
+        # panel, register 3963-3986 Q1): per-day rate sum the fiscal
+        # step actually charged, {day: {country: {town: rate_sum}}}.
+        # Written by the fiscal step alongside the census; the §3.1
+        # readers look up rate_sum_recorded(day, country, town) here
+        # — never from a bare _effective_tax_rates() call at validate
+        # time, which returns end-of-run rates. Keyed (country,
+        # town), never town alone. Record-only; no arithmetic change.
+        # Plain nested dicts, so the record survives checkpoint
+        # save/load with the world graph (TC13 record pattern).
+        self.tax_rate_sum_by_day: Dict[int, Dict[str, Dict[str, float]]] = {}
         # Fiscal-paid ledger (:23632 fix, panel 3448-3639 Q1(b)):
         # per-day per-company sum of tax_paid for fiscal-step
         # payments only: {day: {company entity_id: sum tax_paid}}.
@@ -1889,7 +1900,16 @@ class GovernmentsWorld:
         else:
             _sub = False
         subsidy_effect = 0.10 if _sub else 0.0
-        road = self.road_factor[reg.town_county(town)]
+        # :23646 fix 4 (fourth fix-first panel, register 3995-4008
+        # Q1(b)): a town with no county record (unattributed town)
+        # takes road 1.0 — the road_factor start value, zero road
+        # penalty, neutral, no invented county. The pre-fix line
+        # raised KeyError: None here (town_county -> None), which
+        # crashed validate() before the §3.1 predicate could fail
+        # loud. A real county present in the registry but absent
+        # from road_factor still raises KeyError: <county>.
+        _county = reg.town_county(town)
+        road = self.road_factor[_county] if _county is not None else 1.0
         ssf_by = getattr(self, "state_service_factor_by_country", None)
         if cid == PRIMARY_COUNTRY_ID:
             ssf = self.state_service_factor
@@ -2076,15 +2096,33 @@ class GovernmentsWorld:
         # OWN treasuries — crediting the second entry's tax to the
         # first entry's treasuries would be cross-country leakage.
         rates = self._effective_tax_rates(entry.country_id)
+        # :23646 fix 2 (register 3963-3986 Q1(a)): record the
+        # charge-time rate sum per (day, country, town) — the
+        # per-op leg sum rates["country"] + rates["state"] +
+        # rates["county"] + rates[f"town_{town}"], never
+        # sum(rates.values()) (dict-sum trap: the dict holds one
+        # town leg per town in the entry). Written before the per-op
+        # loop, so the recorded sum is exactly the sum used to charge
+        # every op this day. Pure audit record.
+        _rate_by_day = getattr(self, "tax_rate_sum_by_day", None)
+        if _rate_by_day is None:
+            _rate_by_day = self.tax_rate_sum_by_day = {}
+        _day_rates = _rate_by_day.setdefault(self.day, {})
+        _country_rates = _day_rates.setdefault(entry.country_id, {})
+        for _town in entry.towns:
+            _country_rates[_town] = (
+                rates["country"] + rates["state"] + rates["county"]
+                + rates[f"town_{_town}"])
         # TC13: the fiscal-step tax is paid by the taxed enterprises
         # themselves, out of their own cash — never from the capital
         # pool. Per operation with margin > 0, tax_due is the
-        # operation's margin share (capacity x margin) times the
-        # entry's effective rates, split per level exactly as the
-        # old total_tax / add_revenue lines computed it. Payment is
-        # capped at cash on hand; the unpaid remainder is recorded
-        # as uncollected, never collected from the pool, never
-        # written off. Operations with margin <= 0 owe zero.
+        # operation's margin share (prior-day netted margin, :23646
+        # base (c)) times the entry's effective rates, split per
+        # level exactly as the old total_tax / add_revenue lines
+        # computed it. Payment is capped at cash on hand; the unpaid
+        # remainder is recorded as uncollected, never collected from
+        # the pool, never written off. Operations with margin <= 0
+        # owe zero.
         # The company registry rides the shared cw (published by
         # CompaniesWorld; None in a governments-only world, where
         # every due is recorded uncollected and treasuries are
@@ -2092,7 +2130,9 @@ class GovernmentsWorld:
         # canonical chain): this fiscal step runs BEFORE
         # CompaniesWorld._merge_day credits the day's margins, so
         # the cash visible at payment time is yesterday's — a
-        # one-day lag, documented as the design's timing.
+        # one-day lag, documented as the design's timing. The flat
+        # base lags the same day: it reads yesterday's booked
+        # netted margin (:23646 base (c)).
         comp_reg = getattr(cw, "company_registry", None)
         rows = getattr(self, "tax_payments", None)
         if rows is None:
@@ -2113,6 +2153,25 @@ class GovernmentsWorld:
         # measured on the treasury objects themselves.
         _rev_before = {gid: gov.revenue_total
                        for gid, gov in self.governments.items()}
+        # :23646 (panel 3883-3899 Q1, base (c)): the flat base is the
+        # op's PRIOR-DAY NETTED MARGIN (margin_due - margin_on_sold
+        # as booked in _merge_day), not capacity x margin. The
+        # fiscal step runs BEFORE _merge_day credits the day's
+        # margins, so the rows visible here are through yesterday;
+        # the base is a prior-day flow with a one-day lag. Booking
+        # rows only (true_up == ""); true-up rows carry negative
+        # margin_paid_from_capital and must never enter the base.
+        # Missing op -> 0.0 (no prior-day booking, e.g. day 1).
+        _netted_prev = {}
+        for _r in (getattr(cw, "spot_margin_rows", None) or []):
+            if int(_r.get("day", -1)) != self.day - 1:
+                continue
+            if str(_r.get("true_up", "")) != "":
+                continue
+            _oid = str(_r.get("operation_id", ""))
+            _netted_prev[_oid] = (
+                _netted_prev.get(_oid, 0.0)
+                + float(_r.get("margin_paid_from_capital", 0.0)))
         for op in cw.operations.values():
             if op.town not in towns:
                 continue
@@ -2120,7 +2179,7 @@ class GovernmentsWorld:
                 continue
             if op.margin <= 0:
                 continue
-            base = op.capacity * op.margin
+            base = max(0.0, _netted_prev.get(op.entity_id, 0.0))
             due_country = base * rates["country"]
             due_state = base * rates["state"]
             due_county = base * rates["county"]
@@ -2539,6 +2598,80 @@ class GovernmentsWorld:
                                     f"{_comp} tax rows paid "
                                     f"{_rows_paid:.6f} with no fiscal "
                                     f"paid ledger entry")
+        # :23646 fix 2 (second fix-first panel, register 3963-3986
+        # Q1): due-vs-spot recomputation against the RECORDED
+        # charge-time rate sum. The flat due for (day, op) must equal
+        # rate_sum_recorded(day, country, town) x the op's prior-day
+        # netted margin, recomputed from spot_margin_rows (booking
+        # rows only, day == row day - 1, missing -> 0.0). The rate
+        # moves live (0.11 -> 0.09 day 39 -> 0.085 day 40); a
+        # hardcoded 0.11 misprices every post-change day. A missing
+        # record skips that (day, op) (RATE-HISTORY-UNAVAILABLE,
+        # ruled ceiling). A post-hoc due forgery that moves due +
+        # uncollected + census together passes every other reader;
+        # the spot rows disagree by exactly the forged amount. TOL
+        # 1e-6, same predicate in the tax recomputation.
+        _fm_cw = getattr(getattr(self, "unified", None), "cw", None)
+        _fm_spot = getattr(_fm_cw, "spot_margin_rows", None) or []
+        _fm_netted = {}
+        for _s in _fm_spot:
+            if str(_s.get("true_up", "")) != "":
+                continue
+            _sk = (int(_s.get("day", -1)), str(_s.get("operation_id", "")))
+            _fm_netted[_sk] = (_fm_netted.get(_sk, 0.0)
+                               + float(_s.get("margin_paid_from_capital", 0.0)))
+        _fm_rates = getattr(self, "tax_rate_sum_by_day", None) or {}
+        # :23646 fix 3 (third fix-first panel, register 3987-3994
+        # Q1): the rate-record key comes from the OP, never from
+        # the tax row. Fix 2 took (country, town) from the attacked
+        # row itself, so a relabelled town + a due forged to that
+        # town's recorded rate passed every reader (TOWN-RELABEL,
+        # ledger 440). Registry trusted, rows not: town from
+        # cw.operations[op].town (direct dict lookup, never a scan
+        # of tax/spot rows — a zero-due duplicate row with a forged
+        # town flips a scanned key while invisible to the summed
+        # census compare), country from the town->country map
+        # (country_registry.country_of_town via self._registry()).
+        # Spot rows never govern the key. Op absent from
+        # cw.operations (closed op, historical rows persist) ->
+        # SKIP, counted in _fm_skipped_closed. Unattributed town ->
+        # fail loud (gap), never a silent PRIMARY_COUNTRY_ID
+        # fallback. Missing record -> skip (RATE-HISTORY-
+        # UNAVAILABLE, ruled ceiling). TOL 1e-6, same predicate in
+        # the tax recomputation.
+        _fm_ops = getattr(_fm_cw, "operations", None) or {}
+        _fm_reg = self._registry()
+        _fm_skipped_closed = 0
+        for (_day, _op), _due in sorted(_row_due.items()):
+            _op_obj = _fm_ops.get(_op)
+            if _op_obj is None:
+                _fm_skipped_closed += 1
+                continue
+            _town = _op_obj.town
+            _country = _fm_reg.country_of_town(_town)
+            if _country is None:
+                gaps.append(f"tax coverage day {_day}: operation {_op} "
+                            f"town {_town} has no country record")
+                continue
+            _rate = (_fm_rates.get(_day) or {}).get(_country, {}).get(_town)
+            if _rate is None:
+                continue
+            _expected = _rate * _fm_netted.get((_day - 1, _op), 0.0)
+            if abs(_due - _expected) > 1e-6:
+                # Panel #4 Q2(7) pin: the second number is _expected
+                # (rate x prior-day netted), labelled "prior-day
+                # netted" for historical reasons. Pinned as-is:
+                # correcting it would churn every asserted string
+                # in the tests + live probes + forge scripts for
+                # zero detection value; V==R holds and the compared
+                # value is _expected.
+                gaps.append(f"tax coverage day {_day}: operation {_op} "
+                            f"flat due {_due:.6f} != {_rate:g} x prior-day "
+                            f"netted {_expected:.6f}")
+        if _fm_skipped_closed:
+            checks.append(f"tax coverage skipped {_fm_skipped_closed} "
+                          f"closed-op (day, operation) rows (operation "
+                          f"absent from the registry)")
         # Unified backbone validation (permits, grid, graduates, workforce).
         passed, uchecks, ugaps = self.unified.validate()
         checks.extend(uchecks)
