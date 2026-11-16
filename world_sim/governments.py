@@ -2672,6 +2672,53 @@ class GovernmentsWorld:
             checks.append(f"tax coverage skipped {_fm_skipped_closed} "
                           f"closed-op (day, operation) rows (operation "
                           f"absent from the registry)")
+        # New-data lane (panel 4064-4078 Q1-Q5): independent
+        # actual-output record cross-check. The record is written by
+        # _merge_day at booking time from food_actual_prev / capacity
+        # -- never from spot_margin_rows -- so a post-booking forgery
+        # of the spot row cannot move the record. Iterate the
+        # RECORD's keys (town/country at write time, no op lookup):
+        # op-deletion cannot swallow the gap (Q4 condition). At most
+        # one gap per record entry. A missing rate record never gates
+        # this check (Q5): it reads no rate record. TOL 1e-6, same
+        # predicate in the tax recomputation.
+        _aod = getattr(_fm_cw, "actual_output_by_day", None) or {}
+        _aod_spot_due = {}
+        for _s in _fm_spot:
+            if str(_s.get("true_up", "")) != "":
+                continue
+            _ak = (int(_s.get("day", -1)), str(_s.get("operation_id", "")))
+            _aod_spot_due[_ak] = (_aod_spot_due.get(_ak, 0.0)
+                                  + float(_s.get("margin_due", 0.0)))
+        _aod_max_tax_day = max((_d for (_d, _o) in _row_due), default=0)
+        for _rday in sorted(_aod):
+            for _rop in sorted(_aod[_rday]):
+                _rent = _aod[_rday][_rop]
+                _actual = float(_rent.get("actual", 0.0))
+                if _actual <= 0.0:
+                    continue
+                _mrate = float(_rent.get("margin_rate", 0.0))
+                _fday = int(_rday) + 1
+                _claimed = float(_row_due.get((_fday, _rop), 0.0))
+                if (_rday, _rop) not in _aod_spot_due:
+                    gaps.append(f"tax coverage day {_fday}: operation "
+                                f"{_rop} actual-output booking row "
+                                f"missing, actual {_actual:.6f} x "
+                                f"margin_rate {_mrate:g}, claimed due "
+                                f"{_claimed:.6f}")
+                elif abs(_aod_spot_due[(_rday, _rop)]
+                         - _actual * _mrate) > 1e-6:
+                    gaps.append(f"tax coverage day {_fday}: operation "
+                                f"{_rop} actual-output margin_due "
+                                f"{_aod_spot_due[(_rday, _rop)]:.6f} != "
+                                f"actual {_actual:.6f} x margin_rate "
+                                f"{_mrate:g}")
+                elif (_mrate > 0.0 and _fday <= _aod_max_tax_day
+                      and (_fday, _rop) not in _row_due):
+                    gaps.append(f"tax coverage day {_fday}: operation "
+                                f"{_rop} actual-output tax row missing, "
+                                f"actual {_actual:.6f} x margin_rate "
+                                f"{_mrate:g}, claimed due 0.000000")
         # Unified backbone validation (permits, grid, graduates, workforce).
         passed, uchecks, ugaps = self.unified.validate()
         checks.extend(uchecks)

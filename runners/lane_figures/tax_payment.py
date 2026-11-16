@@ -229,6 +229,54 @@ def register(ctx):
                 f"tax coverage day {_d}: operation {_op} flat due "
                 f"{float(_due):.6f} != {_rate:g} x prior-day netted "
                 f"{_expected:.6f}")
+    # New-data lane (panel 4064-4078 Q1-Q5): independent actual-output
+    # record cross-check, same predicate as validate(). The record is
+    # written by _merge_day at booking time from food_actual_prev /
+    # capacity -- never from spot_margin_rows -- so a post-booking
+    # forgery of the spot row cannot move the record. Iterate the
+    # RECORD's keys (town/country at write time, no op lookup):
+    # op-deletion cannot swallow the gap (Q4 condition). At most one
+    # gap per record entry. A missing rate record never gates this
+    # check (Q5): it reads no rate record. TOL_TRACE, same predicate
+    # in validate().
+    nd_record = getattr(tax_fm_cw, "actual_output_by_day", None) or {}
+    nd_spot_due = {}
+    for _s in tax_fm_spot:
+        if str(_s.get("true_up", "")) != "":
+            continue
+        _ak = (int(_s.get("day", -1)), str(_s.get("operation_id", "")))
+        nd_spot_due[_ak] = (nd_spot_due.get(_ak, 0.0)
+                            + float(_s.get("margin_due", 0.0)))
+    nd_max_tax_day = max((_d for (_d, _o) in tax_row_due), default=0)
+    for _rday in sorted(nd_record):
+        for _rop in sorted(nd_record[_rday]):
+            _rent = nd_record[_rday][_rop]
+            _actual = float(_rent.get("actual", 0.0))
+            if _actual <= 0.0:
+                continue
+            _mrate = float(_rent.get("margin_rate", 0.0))
+            _fday = int(_rday) + 1
+            _claimed = float(tax_row_due.get((_fday, _rop), 0.0))
+            if (_rday, _rop) not in nd_spot_due:
+                tax_coverage_list.append(
+                    f"tax coverage day {_fday}: operation {_rop} "
+                    f"actual-output booking row missing, actual "
+                    f"{_actual:.6f} x margin_rate {_mrate:g}, claimed "
+                    f"due {_claimed:.6f}")
+            elif abs(nd_spot_due[(_rday, _rop)]
+                     - _actual * _mrate) > TOL_TRACE:
+                tax_coverage_list.append(
+                    f"tax coverage day {_fday}: operation {_rop} "
+                    f"actual-output margin_due "
+                    f"{nd_spot_due[(_rday, _rop)]:.6f} != actual "
+                    f"{_actual:.6f} x margin_rate {_mrate:g}")
+            elif (_mrate > 0.0 and _fday <= nd_max_tax_day
+                  and (_fday, _rop) not in tax_row_due):
+                tax_coverage_list.append(
+                    f"tax coverage day {_fday}: operation {_rop} "
+                    f"actual-output tax row missing, actual "
+                    f"{_actual:.6f} x margin_rate {_mrate:g}, claimed "
+                    f"due 0.000000")
     tax_gaps = []
     if tax_row_gap > TOL_TRACE:
         tax_gaps.append(f"tax row identity worst gap {tax_row_gap:.6f}")

@@ -1339,6 +1339,30 @@ class CompaniesWorld:
                     "distributor_sold_qty": _dist2_qty,
                     "distributor_2b_qty": _dist2b_qty})
                 self.cw.spot_margin_rows = self.spot_margin_rows
+                # New-data lane (panel 4064-4078 Q2): independent
+                # actual-output record. _merge_day is the SOLE writer:
+                # one entry per booking row, (day, op) -> the basis
+                # actually booked (food_actual_prev for grain/food,
+                # capacity otherwise) + the margin rate snapshotted
+                # at booking. Derived from the booking basis, NEVER
+                # from spot_margin_rows (circular: a forged row would
+                # move the record with it). Stored separately from
+                # spot_margin_rows; the fiscal step and the readers
+                # never write it. Town + country at write time, so
+                # the actual-output check iterates the record's keys
+                # and never looks the op up (Q4 condition).
+                _aod = getattr(self, "actual_output_by_day", None)
+                if _aod is None:
+                    _aod = self.actual_output_by_day = {}
+                _aod_day = _aod.setdefault(int(self.day), {})
+                _aod_day[op.entity_id] = {
+                    "actual": float(output_basis),
+                    "margin_rate": float(op.margin),
+                    "town": str(op.town),
+                    "country": str(
+                        get_registry(cw).country_of_town(op.town) or ""),
+                }
+                self.cw.actual_output_by_day = _aod
                 # Wage backbone: operation wage bill at the town's
                 # operative blended wage (yesterday's published
                 # wage), not the flat $2.00 constant.
