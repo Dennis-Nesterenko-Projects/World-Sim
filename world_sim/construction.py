@@ -2737,7 +2737,12 @@ class ConstructionWorld:
         # the same gate, so a denied non-exempt permit cannot re-enter
         # on a shortfall day. Exempt outputs pass unchanged
         # (_energy_shortfall_block returns False for them).
-        if self._energy_shortfall_block(old.town, old.output):
+        # TC14 sixth fix-first Q1(d) (register 4129-4144): mine
+        # reapplies are carved out -- fresh mine formation is
+        # by-design exempt (mines never call the gate), so gating the
+        # reapply channel for the same mine is incoherent churn
+        # (1179/1825 blocked reapplies, all mine outputs, seed A/B).
+        if old.kind != "mine" and self._energy_shortfall_block(old.town, old.output):
             return None
         new = self._apply_for_permit(
             old.town, old.output, old.inputs, old.price, old.margin,
@@ -3331,7 +3336,85 @@ class ConstructionWorld:
             if site.progress >= site.duration:
                 self._open_site(site)
 
+    def _pacing_open_allowed(self, site: CSite) -> bool:
+        """TC14 sixth fix-first Q1(b) (register 4129-4144): formation
+        and closure must agree on live supply. Re-check raw
+        availability before opening a site whose output consumes a
+        mined resource: if opening it would push the global
+        allocation ratio for that resource below STARVED_RATIO, the
+        cohort would starve and close in 3 days
+        (_allocation_and_closures), so defer the opening -- the site
+        stays pending and is retried daily as timber/ore/coal caps
+        grow. Mirrors the closure metric exactly (same supply and
+        demand sums as _allocation_and_closures); the prospective
+        demand uses the op's opening-day effective capacity, computed
+        here from the site the same way _open_site builds the op
+        below. Mine/farm/distributor/power_line/academia sites have
+        no direct mined-resource inputs and always pass."""
+        if site.kind in ("power_line", "academia"):
+            return True
+        if site.kind in ("mine", "farm"):
+            inputs: Dict[str, float] = {}
+        elif site.kind in ("energy", "generator"):
+            spec = GENERATOR_TYPES.get(site.generator_type,
+                                       GENERATOR_TYPES["coal"])
+            inputs = ({"coal": spec["fuel_per_output"]}
+                      if spec["fuel"] == "coal" else {})
+        elif site.kind == "distributor":
+            inputs = {}
+        else:
+            inputs, _, _ = TRANSFORMS[site.output]
+        mine_inputs = {r: q for r, q in inputs.items()
+                       if r in MINE_OPERATION_RESOURCES}
+        if not mine_inputs:
+            return True
+        _open_country = self._country_of_town(site.town)
+        is_first_toolmaker = (site.output == "tools"
+                              and not self._bootstrap_opened("tools", _open_country))
+        is_first_mine = (site.kind == "mine"
+                         and not self._bootstrap_opened("mine", _open_country))
+        if is_first_toolmaker or is_first_mine:
+            tool_stock = 5.0
+            training = 0.75 if is_first_toolmaker else TRAINING_START
+        else:
+            tool_stock = site.tools_delivered
+            training = TRAINING_START
+        tool_required = round(site.planned_workforce * TOOLS_PER_WORKER, 2)
+        if tool_stock <= 0:
+            tool_factor = 0.50
+        elif tool_stock < 0.25 * tool_required:
+            tool_factor = 0.75
+        else:
+            tool_factor = 1.0
+        effcap = site.planned_capacity * training * tool_factor
+        for resource, qty in mine_inputs.items():
+            demand = sum(o.effective_capacity * o.inputs.get(resource, 0.0)
+                         for o in self.operations.values())
+            supply = self._mine_supply(resource)
+            total = demand + effcap * qty
+            ratio = 1.0 if total <= 0 else min(1.0, supply / total)
+            if ratio < STARVED_RATIO:
+                deferred = getattr(self, "_pacing_deferred", None)
+                if deferred is None:
+                    deferred = self._pacing_deferred = {}
+                deferred[site.output] = deferred.get(site.output, 0) + 1
+                self._pacing_deferred_total = (
+                    getattr(self, "_pacing_deferred_total", 0) + 1)
+                self.timeline.append(LogEntry(
+                    self.day, "construction_pacing_deferred", site.name,
+                    f"pacing: {site.output} open deferred in {site.town} -- "
+                    f"{resource} ratio would be {ratio:.2f} < {STARVED_RATIO} "
+                    f"(supply {supply:.1f}, demand {demand:.1f} + "
+                    f"{effcap * qty:.1f})",
+                    site.entity_id, site.town))
+                return False
+        return True
+
     def _open_site(self, site: CSite) -> None:
+        # TC14 sixth fix-first Q1(b): pacing gate -- a deferred site
+        # stays pending and is retried daily by _advance_sites.
+        if not self._pacing_open_allowed(site):
+            return
         del self.sites[site.entity_id]
         self.sites_opened += 1
         if site.kind == "power_line":

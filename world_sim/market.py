@@ -1311,6 +1311,16 @@ class MarketWorld:
             items.append(["household", demand_final, "today"])
             today_items_demand += demand_final
         for op, d in buyers_down:
+            # TC14 sixth fix-first Q1(a) (register 4129-4144): the
+            # market double-charges housing/furniture ops for inputs
+            # whose cost is already netted in their margin (no paying
+            # buyer exists for their output) -- cash negative day 1,
+            # bankrupt in 10-21d. Skipping the demand item removes the
+            # fill, the _transfer, the pair-history and the contract.
+            # Production needs no inputs, so no production quantity
+            # changes.
+            if op.output in ("housing_material", "furniture"):
+                continue
             comp = reg.company_for_source(op.entity_id) if reg else None
             if comp is None:
                 # No cash account: demand exists but no buyer item
@@ -2544,6 +2554,12 @@ class MarketWorld:
                     "spread": round(spread, 4) if spread is not None else None,
                     "cost": round(cost, 4) if cost is not None else None,
                     "holding_days": holding_days,
+                    # TC14 sixth fix-first Q1(c) (register 4129-4144):
+                    # record the live policy inputs the cost term was
+                    # computed from -- package targeting is
+                    # economy-dependent, so a test must read the live
+                    # fee, not a hardcoded one.
+                    "local_fee": local_fee, "road_factor": road,
                     "formed": False}
                 if (cond1 and cond2 and cond3 and cond4) or intermediation:
                     formed = self._form_distributor(

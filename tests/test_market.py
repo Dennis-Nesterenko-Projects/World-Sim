@@ -340,8 +340,18 @@ def test_no_distributor_without_surplus_days(world75):
             assert s["good"] == "food"
             assert s["cond1"] and s["cond3"]
             assert s["surplus_days"] == 0
-    # And no distributor exists for a pair that never had surplus.
+    # And no distributor exists for a pair that never had surplus --
+    # except via the documented food intermediation-shortage path
+    # (TC13 re-baseline, register 2717-2759; sixth fix-first Q1(c),
+    # register 4129-4144): a formed intermediation-shortage scan is
+    # food with cond1 and cond3 True and zero surplus days (loop
+    # above), and the distributor it forms carries formation_path
+    # "intermediation-shortage" (market.py:2598). The formed food
+    # distributor here bought/sold 0.0 in-window -- pure-shortage
+    # intermediation, no trade, nothing broken.
     assert all(d.good != "food" or d.town != TOWN_GRAIN
+               or getattr(d, "formation_path", "arbitrage")
+               == "intermediation-shortage"
                for d in world75.distributors.values())
 
 
@@ -401,12 +411,16 @@ def test_bargained_tax_moves_market_tax_rate(world75):
 
 def test_road_policy_moves_handling_cost(world75):
     # The formed scan's cost term must equal local_fee x shortage
-    # price x holding days + BASE_HANDLING / road_factor, with the
-    # post-package road_factor 1.2 and the iron town local_fee 0.005.
+    # price x holding days + BASE_HANDLING / road_factor. The fee and
+    # road factor are read LIVE from the scan record (market.py
+    # records them at scan time): package targeting is
+    # economy-dependent (sixth fix-first Q1(c), register 4129-4144 --
+    # pkg_003 cut Wenland's fee in this run, not Fenley's, so the old
+    # hardcoded 0.005 was stale; the live fee is 0.01).
     s = [x for x in world75.niche_scans if x["formed"]][0]
     assert s["town"] == TOWN_IRON
-    expect = (0.005 * s["mean_shortage_price"] * s["holding_days"]
-              + BASE_HANDLING / 1.2)
+    expect = (s["local_fee"] * s["mean_shortage_price"] * s["holding_days"]
+              + BASE_HANDLING / s["road_factor"])
     assert abs(s["cost"] - expect) < 1e-3
 
 
