@@ -277,6 +277,9 @@ class COperation:
     power_factor: float = 1.0  # grid-delivered power factor, set daily by grid allocation
     condition: float = 1.0  # generator condition, 1.0 = new, falls with use
     cash: float = 0.0  # company cash for generator/distributor operations
+    # TC14 seventh fix-first Q1(a)(ii) (register 4145-4160): input-ratio
+    # throttle, set daily by _allocation_and_closures (1.0 = unthrottled).
+    throttle_factor: float = 1.0
 
     @property
     def tool_factor(self) -> float:
@@ -289,9 +292,19 @@ class COperation:
         return 1.0
 
     @property
-    def effective_capacity(self) -> float:
+    def base_effective_capacity(self) -> float:
+        # Unthrottled capacity: the closure/pacing metric. Yesterday's
+        # throttle must not feed tomorrow's ratio (seventh fix-first
+        # Q1(a)(ii)).
         pf = self.power_factor if self.kind not in ("mine", "generator", "distributor", "energy") else 1.0
         return self.capacity * self.productivity_factor * self.training_factor * self.tool_factor * pf
+
+    @property
+    def effective_capacity(self) -> float:
+        # Throttled capacity: what the op actually produces and sells.
+        # getattr default: pre-fix checkpoints lack the field (same
+        # pattern as grace_until_day).
+        return self.base_effective_capacity * getattr(self, "throttle_factor", 1.0)
 
 
 @dataclass
@@ -3337,7 +3350,7 @@ class ConstructionWorld:
                 self._open_site(site)
 
     def _pacing_open_allowed(self, site: CSite) -> bool:
-        """TC14 sixth fix-first Q1(b) (register 4129-4144): formation
+        """TC14 seventh fix-first Q1(a)(i) (register 4145-4160): formation
         and closure must agree on live supply. Re-check raw
         availability before opening a site whose output consumes a
         mined resource: if opening it would push the global
@@ -3347,10 +3360,18 @@ class ConstructionWorld:
         stays pending and is retried daily as timber/ore/coal caps
         grow. Mirrors the closure metric exactly (same supply and
         demand sums as _allocation_and_closures); the prospective
-        demand uses the op's opening-day effective capacity, computed
-        here from the site the same way _open_site builds the op
-        below. Mine/farm/distributor/power_line/academia sites have
-        no direct mined-resource inputs and always pass."""
+        demand uses the op's MAXIMUM ATTAINABLE effective capacity --
+        planned_capacity x productivity_max (TOOLS_PRODUCTIVITY_BOOST
+        for tools, 1.0 else) x 1.0 training x 1.0 tool_factor x 1.0 pf
+        -- not its opening-day capacity: the sixth fix paced on
+        opening-day effcap (TRAINING_START 0.50) while closures kill
+        on live trained effcap, so demand doubled after opening and
+        the ratio halved below 0.5. The op itself still opens at
+        TRAINING_START (see _open_site); only the pacing estimate
+        uses the maximum. Demand sums use base (unthrottled)
+        effective capacity so yesterday's throttle never feeds
+        tomorrow's ratio. Mine/farm/distributor/power_line/academia
+        sites have no direct mined-resource inputs and always pass."""
         if site.kind in ("power_line", "academia"):
             return True
         if site.kind in ("mine", "farm"):
@@ -3368,27 +3389,11 @@ class ConstructionWorld:
                        if r in MINE_OPERATION_RESOURCES}
         if not mine_inputs:
             return True
-        _open_country = self._country_of_town(site.town)
-        is_first_toolmaker = (site.output == "tools"
-                              and not self._bootstrap_opened("tools", _open_country))
-        is_first_mine = (site.kind == "mine"
-                         and not self._bootstrap_opened("mine", _open_country))
-        if is_first_toolmaker or is_first_mine:
-            tool_stock = 5.0
-            training = 0.75 if is_first_toolmaker else TRAINING_START
-        else:
-            tool_stock = site.tools_delivered
-            training = TRAINING_START
-        tool_required = round(site.planned_workforce * TOOLS_PER_WORKER, 2)
-        if tool_stock <= 0:
-            tool_factor = 0.50
-        elif tool_stock < 0.25 * tool_required:
-            tool_factor = 0.75
-        else:
-            tool_factor = 1.0
-        effcap = site.planned_capacity * training * tool_factor
+        productivity_max = (TOOLS_PRODUCTIVITY_BOOST
+                            if site.output == "tools" else 1.0)
+        effcap = site.planned_capacity * productivity_max
         for resource, qty in mine_inputs.items():
-            demand = sum(o.effective_capacity * o.inputs.get(resource, 0.0)
+            demand = sum(o.base_effective_capacity * o.inputs.get(resource, 0.0)
                          for o in self.operations.values())
             supply = self._mine_supply(resource)
             total = demand + effcap * qty
@@ -3601,7 +3606,10 @@ class ConstructionWorld:
         _demand: Dict[str, float] = {}
         _mine_cap_lists: Dict[str, List[float]] = {r: [] for r in MINE_OPERATION_RESOURCES}
         for _op in self.operations.values():
-            _cap = _op.effective_capacity
+            # Seventh fix-first Q1(a)(ii): demand from BASE (unthrottled)
+            # effective capacity -- yesterday's throttle must not feed
+            # tomorrow's ratio.
+            _cap = _op.base_effective_capacity
             for _item, _qty in _op.inputs.items():
                 _demand[_item] = _demand.get(_item, 0.0) + _cap * _qty
             if _op.kind == "mine" and _op.resource in _mine_cap_lists:
@@ -3635,11 +3643,33 @@ class ConstructionWorld:
             if not direct:
                 continue
             ratio = min(ratios[r] for r in direct)
-            if ratio < STARVED_RATIO:
+            # TC14 seventh fix-first Q1(a)(ii) (register 4145-4160):
+            # throttle production by the input ratio (scale by ratio
+            # when < 1.0); close only when the ratio is exactly 0
+            # sustained STARVED_DAYS_TO_CLOSE days. The throttle set
+            # here applies to the market phase today and to
+            # tomorrow's pool add (the pool add runs before this
+            # method in step(), so today's add uses yesterday's
+            # throttle -- a one-day lag, by construction).
+            op.throttle_factor = ratio if ratio < 1.0 else 1.0
+            if ratio < 1.0:
+                _tlog = getattr(self, "_throttle_log", None)
+                if _tlog is None:
+                    _tlog = self._throttle_log = []
+                _binding = min(direct, key=lambda r: ratios[r])
+                _tlog.append({
+                    "day": self.day, "op_id": op.entity_id,
+                    "output": op.output, "town": op.town,
+                    "resource": _binding, "ratio": ratio,
+                    "throttle_factor": op.throttle_factor,
+                    "base_effcap": op.base_effective_capacity,
+                    "throttled_effcap": op.effective_capacity,
+                })
+            if ratio == 0.0:
                 op.starved_days += 1
                 if op.starved_days >= STARVED_DAYS_TO_CLOSE:
                     self._close_operation(
-                        op, f"input-starved: allocation {ratio:.2f} < {STARVED_RATIO} "
+                        op, f"input-starved: allocation {ratio:.2f} == 0 "
                             f"for {STARVED_DAYS_TO_CLOSE} days")
             else:
                 op.starved_days = 0

@@ -6,6 +6,7 @@ readers); unit tests cover the pure rules. No test touches the main
 tree, no test commits anything, and no threshold is tuned to force a
 firing: the niche scan is asserted exactly as the engine produced it.
 """
+from world_sim.emergent_generation import TRANSFORMS
 from world_sim.neutral_gen import (
     TOWN_GRAIN,
     TOWN_IRON,
@@ -119,8 +120,19 @@ def test_no_tariff_or_sheriff_transfer_kinds(world75):
 
 # ---------------------------------------------------------------- quality
 def test_quality_in_band_and_not_preset(world75):
+    # TC14 seventh fix-first Q1(c) (register 4145-4160): the >50 pin
+    # was a population count, not a band property -- fix-6 has 33
+    # quality-tracked ops in 75 days, fix-7 has 19 (fewer ops, not
+    # broken quality). The band property is asserted over the entries
+    # present; the count is population-relative: it must equal the ops
+    # the engine tracks, one entry per TRANSFORMS-output op
+    # (_drift_quality, market.py), never a fitted absolute. Falsifier:
+    # any value out of band, or entries/op falling vs the tracked set.
     qs = list(world75.quality.values())
-    assert len(qs) > 50
+    tracked = [op for op in world75.cw.operations.values()
+               if op.output in TRANSFORMS]
+    assert len(qs) == len(tracked), (
+        f"quality entries {len(qs)} != tracked ops {len(tracked)}")
     assert all(QUALITY_MIN <= q <= QUALITY_MAX for q in qs)
     # Starting spread: enterprises in one town are not identical.
     assert len(set(round(q, 4) for q in qs)) > 10
@@ -151,17 +163,26 @@ def test_shortage_days_price_above_surplus_days(world75):
 
 
 # ---------------------------------------------------------------- contracts
-def test_contracts_form_and_hold_identity(world75):
-    assert len(world75.contracts) >= 1
-    for c in world75.contracts.values():
+def test_contracts_form_and_hold_identity(canonical360):
+    # TC14 seventh fix-first Q1(c) (register 4145-4160): re-scoped
+    # from world75 to the 360d canonical world. The sixth fix's market
+    # skip removes the housing/furniture shortage that fed world75
+    # pair history, so no contract forms in 75 days (0 on fix-6 and
+    # fix-7); the contract path is alive at canonical scale (31
+    # contracts on fix-7, first start day 302; runner-measured
+    # contract_triggers 14, first_day 90 on fix-6). The count is
+    # asserted > 0 only -- never pinned to a measured value.
+    assert len(canonical360.market.contracts) >= 1
+    for c in canonical360.market.contracts.values():
         total = c.delivered + c.outstanding + c.breached + c.released
         assert abs(total - c.volume) < 1e-6
         if c.status == "live":
             assert c.released == 0.0
     # At least one contract actually delivered volume.
-    assert any(c.delivered > 0 for c in world75.contracts.values())
+    assert any(c.delivered > 0
+               for c in canonical360.market.contracts.values())
     # Terms are the tabled O3 values.
-    for c in world75.contracts.values():
+    for c in canonical360.market.contracts.values():
         assert c.term_days == CONTRACT_TERM_DAYS
 
 
@@ -409,19 +430,27 @@ def test_bargained_tax_moves_market_tax_rate(world75):
         assert abs(tax / amount - 0.085) < 1e-3
 
 
-def test_road_policy_moves_handling_cost(world75):
-    # The formed scan's cost term must equal local_fee x shortage
-    # price x holding days + BASE_HANDLING / road_factor. The fee and
-    # road factor are read LIVE from the scan record (market.py
-    # records them at scan time): package targeting is
-    # economy-dependent (sixth fix-first Q1(c), register 4129-4144 --
-    # pkg_003 cut Wenland's fee in this run, not Fenley's, so the old
-    # hardcoded 0.005 was stale; the live fee is 0.01).
-    s = [x for x in world75.niche_scans if x["formed"]][0]
-    assert s["town"] == TOWN_IRON
+def test_road_policy_moves_handling_cost(canonical360, world75):
+    # TC14 seventh fix-first Q1(d) (register 4145-4160): re-scoped
+    # from world75 to the 360d canonical world -- never re-pin to
+    # empty, never re-baseline world75 to 0. The formed scan's cost
+    # term must equal local_fee x shortage price x holding days +
+    # BASE_HANDLING / road_factor. The fee and road factor are read
+    # LIVE from the scan record (market.py records them at scan time).
+    # First formed scan on fix-7 canonical: Wenland metal, day 54
+    # (arbitrage; the 360d window covers it).
+    formed = [x for x in canonical360.market.niche_scans if x["formed"]]
+    assert formed, "no formed scan in 360d canonical"
+    s = formed[0]
     expect = (s["local_fee"] * s["mean_shortage_price"] * s["holding_days"]
               + BASE_HANDLING / s["road_factor"])
     assert abs(s["cost"] - expect) < 1e-3
+    # World75 guard: FAILS with "no formed scan" (never IndexError,
+    # never silent pass). If world75 still forms 0 scans after the
+    # seventh fix's pacing, the eighth panel re-rules the distributor
+    # tests as a group.
+    formed75 = [x for x in world75.niche_scans if x["formed"]]
+    assert formed75, "no formed scan in world75"
 
 
 # ---------------------------------------------------------------- checkpoint

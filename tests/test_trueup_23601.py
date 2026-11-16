@@ -723,35 +723,87 @@ def test_f3b_qty_zero_rate_field_fails_validation():
     assert not any("spot margin rate mismatch" in g for g in gaps)
 
 
-def test_f3c_closed_op_rate_field_fails_validation():
-    # F3c verbatim: closed op, qty 0, appended closure-day row.
-    # ent_corshire_housing_material_1, permit margin 2.69,
-    # capacity 12.0, closure day 74. Appended ordinary row day 75
-    # (sale day 74, sold 0.0): qty 0.0, rate 7.69 (= 2.69 + 5.0),
-    # due 92.28 (= 12.0 x 7.69), on_sold 0.0, paid 92.28. True due
-    # at the permit margin would be 32.28. No duplicate (no
-    # ordinary row exists for sale day 74); lifespan passes (sale
-    # day == closure day).
-    world = _fixture_90()
-    mkt = world.market
-    assert "ent_corshire_housing_material_1" not in mkt.cw.operations
-    comp = world.fertility._find_obj("CompaniesWorld")
-    assert not any(not r.get("true_up") and int(r["day"]) - 1 == 74
-                   and str(r["operation_id"])
-                   == "ent_corshire_housing_material_1"
-                   for r in comp.spot_margin_rows)
+def test_f3c_closed_op_rate_field_fails_validation(canonical360):
+    # F3c RE-BASELINE (seventh fix-first Q1(c), register 4145-4160):
+    # the old premise op (ent_corshire_housing_material_1, closed day
+    # 74) is removed by the ruled fix's INTENDED effect -- housing now
+    # survives, so the op is still operating at day 90 and the premise
+    # assert fails. The anchor is re-derived at runtime by the
+    # RECORDED SELECTION RULE, never a hardcoded name: the
+    # earliest-closing op in the fixture (smallest closure true-up day;
+    # ties broken by operation_id), with margin/capacity read from its
+    # last capacity-basis ordinary row (rate = authoritative margin,
+    # capacity = due / rate). Fixture extension per the ruling's own
+    # falsifier path: the 90d fixture has ZERO closure rows on
+    # seventh-fix code (the input-ratio throttle keeps ops alive), so
+    # no closed op exists by day 90 there -- the fixture extends to
+    # canonical360, where closures exist.
+    mkt = canonical360.market
+    comp = canonical360.fertility._find_obj("CompaniesWorld")
+    rows = comp.spot_margin_rows
+    closure_rows = [r for r in rows if r.get("true_up") == "closure"]
+    assert closure_rows, "no closure true-up row in canonical360"
+    # Earliest closure day with a genuinely closed anchor op: an op id
+    # can be live at day 360 while holding a closure row (the original
+    # closed, a new op of the same town+output reuses the ordinal id --
+    # cf. _permit_for op-id ordinal join, market.py:476). Such an id is
+    # not a closed-op anchor; skip it (and its closure day if no other
+    # candidate on that day qualifies).
+    op_id = None
+    anchor = None
+    closure_day = None
+    for first_day in sorted({int(r["day"]) for r in closure_rows}):
+        for cand in sorted({str(r["operation_id"]) for r in closure_rows
+                            if int(r["day"]) == first_day}):
+            if cand in mkt.cw.operations:
+                continue
+            ordinary = [r for r in rows
+                        if not r.get("true_up")
+                        and str(r["operation_id"]) == cand
+                        and str(r.get("output_basis")) == "capacity"
+                        and float(r.get("margin_due", 0.0)) > 0]
+            if not ordinary:
+                continue
+            last = max(ordinary, key=lambda r: int(r["day"]))
+            margin = float(last["margin_rate"])
+            if margin <= 0:
+                continue
+            op_id = cand
+            anchor = (margin, float(last["margin_due"]) / margin,
+                      str(last["town"]))
+            closure_day = first_day
+            break
+        if op_id is not None:
+            break
+    assert op_id is not None, "no closable anchor op in canonical360"
+    margin, capacity, town = anchor
+    assert op_id not in mkt.cw.operations
+    # No duplicate (no ordinary row exists for the sale day) and
+    # lifespan passes (sale day == closure day).
+    assert not any(not r.get("true_up")
+                   and int(r["day"]) - 1 == closure_day
+                   and str(r["operation_id"]) == op_id for r in rows)
+    forged_rate = margin + 5.0
+    forged_due = capacity * forged_rate
     comp.spot_margin_rows.append({
-        "day": 75, "operation_id": "ent_corshire_housing_material_1",
-        "town": "Corshire", "output_basis": "capacity",
-        "margin_rate": 7.69, "margin_due": 92.28, "sold_qty": 0.0,
-        "margin_on_sold": 0.0, "margin_paid_from_capital": 92.28,
+        "day": closure_day + 1, "operation_id": op_id,
+        "town": town, "output_basis": "capacity",
+        "margin_rate": forged_rate, "margin_due": forged_due,
+        "sold_qty": 0.0,
+        "margin_on_sold": 0.0, "margin_paid_from_capital": forged_due,
         "true_up": ""})
-    valid, _, gaps = mkt.validate()
+    try:
+        valid, _, gaps = mkt.validate()
+    finally:
+        # canonical360 is session-scoped and shared with the netting
+        # re-scope (runs after f3c, reads comp.spot_margin_rows):
+        # remove the forged row so later tests see unmodified rows.
+        comp.spot_margin_rows.pop()
     assert not valid
     assert any("spot margin rate field mismatch" in g
-               and "ent_corshire_housing_material_1" in g for g in gaps)
+               and op_id in g for g in gaps)
     assert any("spot margin due mismatch" in g
-               and "ent_corshire_housing_material_1" in g for g in gaps)
+               and op_id in g for g in gaps)
     assert not any("spot margin rate mismatch" in g for g in gaps)
     assert not any("spot margin duplicate" in g for g in gaps)
 

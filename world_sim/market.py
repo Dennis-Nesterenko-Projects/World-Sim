@@ -632,6 +632,13 @@ class MarketWorld:
         self._tc1_op_fills_pending: Dict[str, float] = {}
         self._tc1_pool_pending: Dict[str, float] = {}
         self.transfer_log: List[Dict[str, object]] = []
+        # TC14 seventh fix-first Q1(b) (register 4145-4160, diag7):
+        # every _penalty call (payer/payee/contract/kind/amount/good).
+        self._penalty_log: List[Dict[str, object]] = []
+        # TC14 seventh fix-first Q1(c): demand_interm counterfactual
+        # -- the clearing with skipped housing/furniture demand
+        # included, logged whenever it differs from the real clearing.
+        self._demand_interm_cf_log: List[Dict[str, object]] = []
         # R7: transfer-tax shares that could not be paid to any
         # government (town in neither registry nor settlement
         # map, or a missing county/town government) are recorded
@@ -939,10 +946,23 @@ class MarketWorld:
             "amount": round(amount, 4), "tax": round(tax, 4)})
         return tax
 
-    def _penalty(self, payer, payee, amount: float, kind: str) -> None:
+    def _penalty(self, payer, payee, amount: float, kind: str,
+                 contract_id=None, good=None, town=None) -> None:
         """Untaxed penalty transfer (breach / shortfall fee)."""
         if amount <= 0.0 or payer is None or payee is None:
             return
+        # TC14 seventh fix-first Q1(b) (diag7): log every penalty
+        # with payer/payee/contract/kind/amount/good. The log is the
+        # instrumentation; the transfer itself is unchanged and there
+        # is no cap and no housing exemption (ruled diagnostic-first).
+        self._penalty_log.append({
+            "day": self.day, "kind": kind,
+            "payer": getattr(payer, "entity_id", None),
+            "payer_name": getattr(payer, "name", "?"),
+            "payee": getattr(payee, "entity_id", None),
+            "payee_name": getattr(payee, "name", "?"),
+            "amount": round(amount, 4),
+            "contract_id": contract_id, "good": good, "town": town})
         payer.cash -= amount
         payee.cash += amount
         # Distributor cash ledgers track every distributor cash
@@ -1173,7 +1193,9 @@ class MarketWorld:
             fee = CONTRACT_SHORTFALL_FEE_RATE * missing * c.price
             buyer = reg.companies.get(c.buyer_id) if reg else None
             seller = reg.companies.get(c.seller_id) if reg else None
-            self._penalty(buyer, seller, fee, "shortfall_fee")
+            self._penalty(buyer, seller, fee, "shortfall_fee",
+                          contract_id=c.contract_id, good=c.good,
+                          town=c.town)
             c.shortfall_fees_paid += fee
             c.shortfall_windows.append(
                 (c.window_start, c.window_ordered, c.window_share))
@@ -1257,37 +1279,70 @@ class MarketWorld:
         supply = sum(seller_cap.values())
         demand_final = cw.final_demand(town, good) if good in NEEDS else 0.0
         buyers_down = self._downstream_buyers(town, good)
-        demand_interm = sum(d for _op, d in buyers_down)
+        # TC14 seventh fix-first Q1(c) (register 4145-4160): the sixth
+        # fix's skip below removes housing/furniture demand items, but
+        # demand_interm was still computed from the FULL buyers_down
+        # above it, so skipped demand inflated the clearing premium
+        # for the other buyers. Exclude the skipped outputs here, so
+        # demand matches the items that can actually fill.
+        demand_interm = sum(d for op, d in buyers_down
+                            if op.output not in ("housing_material", "furniture"))
+        demand_interm_all = sum(d for _op, d in buyers_down)
         demand = demand_final + demand_interm
         unfilled = max(0.0, demand - supply)
-        premium = min(unfilled / demand, 1.0) if demand > 0 else 0.0
-        bid = ref * (1.0 + premium)
-        # Clearing price: volume-weighted matched asks + bid, halved.
         matched_vol = min(supply, demand)
-        ask_mean: Optional[float] = None
-        if matched_vol > 0:
-            order = sorted(seller_cap,
-                           key=lambda e: seller_ask[e] / seller_q[e])
-            rem = matched_vol
-            ask_sum = 0.0
-            ask_vol = 0.0
-            for eid in order:
-                take = min(seller_cap[eid], rem)
-                ask_sum += seller_ask[eid] * take
-                ask_vol += take
-                rem -= take
-                if rem <= 0:
-                    break
-            ask_mean = ask_sum / ask_vol if ask_vol > 0 else bid
-            clearing = (ask_mean + bid) / 2.0 if demand > 0 else ask_mean
-        elif supply > 0:
-            ask_mean = (sum(seller_ask[e] * seller_cap[e]
+
+        def _clear(dem: float):
+            # Clearing price for a given demand: volume-weighted
+            # matched asks + bid, halved. One shared helper for the
+            # real clearing and the counterfactual below, so the two
+            # cannot drift apart.
+            _unfilled = max(0.0, dem - supply)
+            _premium = min(_unfilled / dem, 1.0) if dem > 0 else 0.0
+            _bid = ref * (1.0 + _premium)
+            _matched = min(supply, dem)
+            _ask: Optional[float] = None
+            if _matched > 0:
+                _order = sorted(seller_cap,
+                                key=lambda e: seller_ask[e] / seller_q[e])
+                _rem = _matched
+                _ask_sum = 0.0
+                _ask_vol = 0.0
+                for _eid in _order:
+                    _take = min(seller_cap[_eid], _rem)
+                    _ask_sum += seller_ask[_eid] * _take
+                    _ask_vol += _take
+                    _rem -= _take
+                    if _rem <= 0:
+                        break
+                _ask = _ask_sum / _ask_vol if _ask_vol > 0 else _bid
+                _clearing = (_ask + _bid) / 2.0 if dem > 0 else _ask
+            elif supply > 0:
+                _ask = (sum(seller_ask[e] * seller_cap[e]
                             for e in seller_cap) / supply)
-            clearing = ask_mean
-        elif demand > 0:
-            clearing = bid
-        else:
-            clearing = None
+                _clearing = _ask
+            elif dem > 0:
+                _clearing = _bid
+            else:
+                _clearing = None
+            return _premium, _bid, _clearing, _ask
+
+        premium, bid, clearing, ask_mean = _clear(demand)
+        # Counterfactual: the clearing with skipped demand included
+        # (the sixth-fix behaviour). Logged whenever it differs, so
+        # the settling script can measure the exclusion's price effect
+        # within-run (Q1(c) falsifier: metal clearing moves >5% on
+        # exclusion).
+        if demand_interm_all != demand_interm:
+            _prem_all, _bid_all, _clear_all, _ask_all = _clear(
+                demand_final + demand_interm_all)
+            self._demand_interm_cf_log.append({
+                "day": day, "town": town, "good": good,
+                "demand": demand,
+                "demand_all": demand_final + demand_interm_all,
+                "premium": premium, "premium_all": _prem_all,
+                "clearing": clearing, "clearing_all": _clear_all,
+            })
 
         # Demand items, in fill priority order: backlog lots oldest
         # first, then today's orders (household, then downstream
@@ -1737,7 +1792,9 @@ class MarketWorld:
                     pair_ordered.get((c.buyer_id, c.seller_id), 0.0) + order
             if shortfall > 0:
                 fee = CONTRACT_BREACH_FEE_RATE * shortfall * c.price
-                self._penalty(seller_comp_obj, buyer_comp, fee, "breach_fee")
+                self._penalty(seller_comp_obj, buyer_comp, fee, "breach_fee",
+                              contract_id=c.contract_id, good=c.good,
+                              town=c.town)
                 c.breach_fees_paid += fee
                 c.breached += shortfall
                 c.outstanding -= shortfall

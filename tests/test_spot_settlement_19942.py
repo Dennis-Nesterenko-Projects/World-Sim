@@ -788,14 +788,22 @@ def test_f7at_terminal_contract_pair_caught(tmp_path):
                                                                abs=TOL)
 
 
-def test_contract_and_distributor_netting_reduces_capital_payment(f5_90):
-    mkt = f5_90.market
-    comp = f5_90.fertility._find_obj("CompaniesWorld")
+def test_contract_and_distributor_netting_reduces_capital_payment(canonical360):
+    # TC14 seventh fix-first Q1(c) (register 4145-4160): re-scoped
+    # from the 90d fixture to the 360d canonical world. On fix-6 the
+    # 90d fixture netted 0 distributor pairs (checked_d == 0); the
+    # distributor economy is alive at canonical scale on fix-6
+    # (dist_buys == dist_sales == 8668.17). Falsifier: checked_d == 0
+    # in the re-baselined run, or any netting identity fails. The
+    # 8668.17 is the fix-6 reference level, never a pin: the test
+    # asserts the buys==sales identity and the counts, not the value.
+    mkt = canonical360.market
+    comp = canonical360.fertility._find_obj("CompaniesWorld")
     by_day_op = {(int(r["day"]), str(r["operation_id"])): r
                  for r in comp.spot_margin_rows if not r.get("true_up")}
     checked_c = checked_d = 0
     for (day, op_id), qty in sorted(mkt.contract_sold_by_op.items()):
-        if day + 1 > FIXTURE_DAYS or float(qty) <= 0.0:
+        if day + 1 > 360 or float(qty) <= 0.0:
             continue
         nxt = by_day_op.get((day + 1, op_id))
         if nxt is None:
@@ -806,7 +814,7 @@ def test_contract_and_distributor_netting_reduces_capital_payment(f5_90):
             abs=TOL)
         checked_c += 1
     for (day, op_id), qty in sorted(mkt.distributor_bought_by_op.items()):
-        if day + 1 > FIXTURE_DAYS or float(qty) <= 0.0:
+        if day + 1 > 360 or float(qty) <= 0.0:
             continue
         nxt = by_day_op.get((day + 1, op_id))
         if nxt is None:
@@ -818,6 +826,10 @@ def test_contract_and_distributor_netting_reduces_capital_payment(f5_90):
         checked_d += 1
     assert checked_c > 0, "no contract pair netted by a next-day row"
     assert checked_d > 0, "no Phase 2 pair netted by a next-day row"
+    dist_buys = sum(d.bought_total for d in mkt.distributors.values())
+    dist_sales = sum(d.sold_total for d in mkt.distributors.values())
+    assert abs(dist_buys - dist_sales) < TOL, (
+        f"distributor buys {dist_buys} != sales {dist_sales}")
 
 
 def test_distributor_2b_buy_is_recorded_not_netted():
