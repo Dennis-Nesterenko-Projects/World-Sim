@@ -2684,7 +2684,18 @@ class ConstructionWorld:
         consistent. Displaced workers are re-recruitable (displaced
         first), so shedding also frees labour for the Q9 build
         queue. Recorded in self._pool_shed_log for the settling
-        script."""
+        script.
+
+        TC14 pool-mechanics lane (twelfth panel 4231-4246, Q5):
+        ledger-backed shed. Each site/op take is capped at its
+        ledger counter, so the log can no longer count headcount
+        the ledger never held (the phantom: site labourers with
+        construction_lab already 0.0). When headcount is exhausted
+        but excess survives -- the residual is ledger-only
+        employed_skilled -- the remainder is released directly
+        from the ledger counters (employed_skilled first) into
+        displaced. Every logged unit now reduces S by exactly
+        that amount, so logged shed == true dS on every entry."""
         for town in sorted(self.towns):
             led = self.ledgers[town]
             s = (led.employed_lab + led.employed_skilled
@@ -2702,7 +2713,8 @@ class ConstructionWorld:
                     break
                 if site.town != town:
                     continue
-                take_lab = min(excess, site.labourers)
+                take_lab = min(excess, site.labourers,
+                               led.construction_lab)
                 site.labourers = max(0.0, site.labourers - take_lab)
                 site.planned_workforce = max(
                     0.0, site.planned_workforce - take_lab)
@@ -2710,7 +2722,8 @@ class ConstructionWorld:
                     0.0, led.construction_lab - take_lab)
                 shed_lab += take_lab
                 excess -= take_lab
-                take_sk = min(excess, site.skilled)
+                take_sk = min(excess, site.skilled,
+                              led.construction_skilled)
                 site.skilled = max(0.0, site.skilled - take_sk)
                 site.planned_workforce = max(
                     0.0, site.planned_workforce - take_sk)
@@ -2725,19 +2738,50 @@ class ConstructionWorld:
                     break
                 if op.town != town:
                     continue
-                take_lab = min(excess, op.labourers)
+                take_lab = min(excess, op.labourers,
+                               led.employed_lab)
                 op.labourers = max(0.0, op.labourers - take_lab)
                 op.workforce = max(0.0, op.workforce - take_lab)
                 led.employed_lab = max(0.0, led.employed_lab - take_lab)
                 shed_lab += take_lab
                 excess -= take_lab
-                take_sk = min(excess, op.skilled)
+                take_sk = min(excess, op.skilled,
+                              led.employed_skilled)
                 op.skilled = max(0.0, op.skilled - take_sk)
                 op.workforce = max(0.0, op.workforce - take_sk)
                 led.employed_skilled = max(
                     0.0, led.employed_skilled - take_sk)
                 shed_sk += take_sk
                 excess -= take_sk
+            # TC14 pool-mechanics lane (twelfth panel 4231-4246, Q5):
+            # ledger-residual release. The caps above kill the
+            # phantom log (a take can no longer exceed its ledger
+            # counter), but when the ledger-only residual is all
+            # that remains -- employed_skilled with zero op/site
+            # headcount behind it, the observed breach state -- the
+            # headcount loops shed nothing and excess survives.
+            # Release the remainder directly from the ledger
+            # counters (employed_skilled first), into displaced,
+            # logging only ledger-real amounts. The cascade covers
+            # the excess whenever S allows it (S is the sum of the
+            # four counters, excess < S while the pool is positive),
+            # so day-end S lands on pool - 30.
+            for _attr, _is_sk in (("employed_skilled", True),
+                                  ("employed_lab", False),
+                                  ("construction_skilled", True),
+                                  ("construction_lab", False)):
+                if excess <= 1e-9:
+                    break
+                _avail = getattr(led, _attr)
+                _rel = min(excess, _avail)
+                if _rel <= 1e-9:
+                    continue
+                setattr(led, _attr, _avail - _rel)
+                if _is_sk:
+                    shed_sk += _rel
+                else:
+                    shed_lab += _rel
+                excess -= _rel
             if shed_lab + shed_sk > 1e-9:
                 led.displaced_lab += shed_lab
                 led.displaced_skilled += shed_sk
