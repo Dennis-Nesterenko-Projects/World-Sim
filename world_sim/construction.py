@@ -2868,20 +2868,25 @@ class ConstructionWorld:
             f"day {self.day}: {label} in {town} blocked: gate {refusal}")
         return True
 
-    def _energy_shortfall_block(self, town: str, label: str) -> bool:
+    def _energy_shortfall_block(self, town: str, output: str) -> bool:
         """TC14 Q0(a)/Q1/Q6: hard formation gate on same-day grid shortfall.
 
-        Block iff grid_state[town].shortfall > 0. Unstamped worlds
-        (no _grid_allocate yet) read shortfall 0.0 and pass, like the
-        Step 6 gates on unattached towns. Mines, generators, lines and
-        distributors never call this gate (separate, ungated formation
-        paths -- the escape from a shortfall town); farms call it from
-        try_form_farm. Returns True when blocked.
+        Block iff grid_state[town].shortfall > 0 AND output != "tools"
+        (fix-first ruling register 4037-4049 Q1(a): tool-producing
+        enterprises are exempt -- the tool-circularity deadlock break).
+        Unstamped worlds (no _grid_allocate yet) read shortfall 0.0 and
+        pass, like the Step 6 gates on unattached towns. Mines,
+        generators, lines and distributors never call this gate
+        (separate, ungated formation paths -- the escape from a
+        shortfall town); farms call it from try_form_farm with
+        output "farm" (still gated). Returns True when blocked.
         """
+        if output == "tools":
+            return False
         st = self.grid_state.get(town, {})
         if st.get("shortfall", 0.0) > 0:
             self._blocked_log.append(
-                f"day {self.day}: {label} in {town} blocked: energy shortfall")
+                f"day {self.day}: {output} in {town} blocked: energy shortfall")
             self._energy_blocks_today[town] = self._energy_blocks_today.get(town, 0) + 1
             self._energy_blocks_total[town] = self._energy_blocks_total.get(town, 0) + 1
             return True
@@ -2977,6 +2982,8 @@ class ConstructionWorld:
         # distributors/lines never call this gate (separate, ungated
         # formation paths -- the escape from a shortfall town);
         # farms call the same helper from try_form_farm.
+        # Fix-first ruling register 4037-4049 Q1(a): output "tools"
+        # is exempt (tool-circularity deadlock break).
         if self._energy_shortfall_block(town, output):
             return None
         if self.water_used(town) + capacity * WATER_PER_UNIT > self.towns[town].water_supply + 1e-9:

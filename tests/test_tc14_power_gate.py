@@ -5,7 +5,9 @@ Q0(a) hard gate in try_form_site on grid delivered/shortfall; Q1 block
 iff grid_state[town].shortfall > 0, same-day grid_state, exemptions
 mirror the power-factor set; Q2 lantern throttled-only (no demand
 term); Q3 cap deleted; Q6 farms gated via the shared helper, Step 6
-keeps precedence; Q8 settling check at canonical scale (test 4).
+keeps precedence; Q8 settling check at canonical scale (test 4). Fix-first ruling
+register 4037-4049 Q1(a): output "tools" is exempt from the gate
+(tool-circularity deadlock break); test 4 asserts the new predicate.
 """
 import unittest
 
@@ -51,6 +53,15 @@ def _ent(town, capacity=20.0, output="food"):
         output=output, inputs={"grain": 1.0}, capacity=capacity,
         workforce=capacity, labourers=capacity * 0.7, skilled=capacity * 0.3,
         price=6.0, margin=2.8, sector="Food", tool_stock=capacity * 0.5,
+        tool_required=capacity * 0.5, training_factor=1.0)
+
+
+def _metal(town, capacity=20.0):
+    return COperation(
+        entity_id=f"metal_{town}", name=f"{town} Metal Works", town=town,
+        output="metal", inputs={"iron_ore": 1.0}, capacity=capacity,
+        workforce=capacity, labourers=capacity * 0.7, skilled=capacity * 0.3,
+        price=10.0, margin=2.0, sector="Metal", tool_stock=capacity * 0.5,
         tool_required=capacity * 0.5, training_factor=1.0)
 
 
@@ -141,6 +152,24 @@ class TestShortfallGate(unittest.TestCase):
         self.assertEqual(w._energy_blocks_total.get(TOWN_IRON, 0), 0)
         self.assertEqual(len(_energy_lines(w)), 2)
 
+    def test_tools_exempt_in_shortfall_town(self):
+        # Fix-first Q1(a) closer: a toolmaker forms in a shortfall
+        # town -- the gate exempts output "tools"; food still blocks.
+        w = shortfall_world()
+        self.assertGreater(w.grid_state[TOWN_GRAIN]["shortfall"], 0.0)
+        # A metal supplier must exist for the toolmaker's input (the
+        # supplier check runs before the energy gate); seed one in
+        # the surplus iron town, as the canonical run has.
+        w.operations["metal_iron"] = _metal(TOWN_IRON)
+        self.assertFalse(w._energy_shortfall_block(TOWN_GRAIN, "tools"))
+        self.assertTrue(w._energy_shortfall_block(TOWN_GRAIN, "food"))
+        self.assertEqual(len(_energy_lines(w, TOWN_GRAIN)), 1)
+        app = w.try_form_site(TOWN_GRAIN, "tools", "test")
+        self.assertIsNotNone(app)
+        self.assertEqual(app.output, "tools")
+        self.assertEqual([ln for ln in _energy_lines(w, TOWN_GRAIN)
+                          if "tools" in ln], [])
+
     def test_farm_blocked_in_shortfall(self):
         # (10) farms are gated by the same shortfall>0 check (shared helper).
         w = shortfall_world()
@@ -176,6 +205,7 @@ class TestCanonicalSettlingCheck(unittest.TestCase):
         _comp_world = fert._find_obj("CompaniesWorld")
         cw = f5.fertility.cw
         shortfall_days = {t: set() for t in cw.towns}
+        first_delivered_day = {}
         for day in range(1, 361):
             if day == 22:
                 world.base.fertility.cw.towns[_IRON].resources["coal"] = 100
@@ -183,10 +213,14 @@ class TestCanonicalSettlingCheck(unittest.TestCase):
             for town, st in cw.grid_state.items():
                 if st.get("shortfall", 0.0) > 0:
                     shortfall_days[town].add(day)
-        # No enterprise/farm permit was submitted on a shortfall day.
+                if st.get("delivered", 0.0) > 0 and town not in first_delivered_day:
+                    first_delivered_day[town] = day
+        # No NON-TOOLS enterprise/farm permit was submitted on a
+        # shortfall day (fix-first Q1(a): "tools" output is exempt).
         gated = [p for p in cw.permits if p.kind in ("enterprise", "farm")]
         self.assertGreater(len(gated), 0)
-        bad = [p for p in gated if p.submitted_day in shortfall_days[p.town]]
+        bad = [p for p in gated if p.output != "tools"
+               and p.submitted_day in shortfall_days[p.town]]
         self.assertEqual(bad, [])
         # Formation happened on surplus days (not stranded).
         surplus_forms = [p for p in gated
@@ -199,6 +233,18 @@ class TestCanonicalSettlingCheck(unittest.TestCase):
             gens = [o for o in cw.operations.values()
                     if o.town == town and o.kind == "generator"]
             self.assertGreater(len(gens), 0, msg=f"no generator in {town}")
+        # Fix-first Q1 settling measurement: delivered > 0 in every
+        # town by day 180, pf above the 0.50 floor everywhere at day
+        # 360, and tools actually produced (the deadlock break).
+        for town in cw.towns:
+            self.assertIn(town, first_delivered_day,
+                          msg=f"no delivery in {town} by day 360")
+            self.assertLessEqual(first_delivered_day[town], 180,
+                                 msg=f"first delivery in {town} day "
+                                     f"{first_delivered_day[town]}")
+            self.assertGreater(cw.grid_state[town].get("power_factor", 0.0),
+                               0.50, msg=f"pf not recovered in {town}")
+        self.assertGreater(cw.tools_produced_total, 0.0)
 
 
 if __name__ == "__main__":
