@@ -2583,6 +2583,26 @@ class MarketWorld:
                 clearing_days = sum(1 for h in hist
                                     if _is_clearing_tuple(h))
                 cond4 = clearing_days >= 1
+                # TC14 eighth fix-first Q1 (register 4161-4183):
+                # live-surplus fast path -- the trailing-30 conditions
+                # are hindsight: surplus ends day 47 but the window
+                # only sees it a week later, so distributors form on
+                # stale surplus and never buy (bought=sold=0.0,
+                # bankrupt days 82/88/89 on the $500 seed). Form when
+                # the niche (cond1) and a live producer (cond3) exist
+                # AND today itself is a surplus day (today's flow
+                # balance > 0). The 30-day window floor still applies
+                # (len(hist) >= WINDOW_DAYS above), so earliest
+                # formation is day 30, inside surplus window 15-47.
+                # Stock-buy variant REJECTED (breaks netting
+                # attribution -- distributor_bought_by_op keyed
+                # (day, op)).
+                today_hist = (hist[-1] if hist and hist[-1][0] == day
+                              else None)
+                today_surplus = (float(today_hist[1])
+                                 if today_hist is not None else 0.0)
+                live_surplus = today_surplus > 0.0
+                live_surplus_path = cond1 and cond3 and live_surplus
                 # Intermediation path (sale-backing lane): in a pure
                 # shortage world there is no surplus day, so cond2
                 # (spread) can never be True and cond4 (a
@@ -2594,7 +2614,8 @@ class MarketWorld:
                 # arbitrage path is unchanged.
                 intermediation = (good == "food" and cond1 and cond3
                                   and surplus_days == 0)
-                formation_path = ("intermediation-shortage"
+                formation_path = ("live-surplus" if live_surplus_path
+                                  else "intermediation-shortage"
                                   if intermediation else "arbitrage")
                 scan = {
                     "day": day, "town": town, "good": good,
@@ -2608,6 +2629,8 @@ class MarketWorld:
                     "cond1": cond1, "cond2": cond2, "cond3": cond3,
                     "cond4": cond4, "clearing_days": clearing_days,
                     "formation_path": formation_path,
+                    "live_surplus": live_surplus_path,
+                    "today_surplus": round(today_surplus, 2),
                     "spread": round(spread, 4) if spread is not None else None,
                     "cost": round(cost, 4) if cost is not None else None,
                     "holding_days": holding_days,
@@ -2618,7 +2641,8 @@ class MarketWorld:
                     # fee, not a hardcoded one.
                     "local_fee": local_fee, "road_factor": road,
                     "formed": False}
-                if (cond1 and cond2 and cond3 and cond4) or intermediation:
+                if ((cond1 and cond2 and cond3 and cond4)
+                        or intermediation or live_surplus_path):
                     formed = self._form_distributor(
                         town, good, day, reg, scan)
                     scan["formed"] = formed

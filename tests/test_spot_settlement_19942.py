@@ -261,12 +261,17 @@ def test_duplicate_ordinary_margin_row_fails_validation():
 
 
 def test_spot_section_recomputation_flags_duplicate_row(tmp_path):
+    # TC14 eighth fix-first Q3 (register 4161-4183): re-scoped from
+    # the 90d fixture to an own 360d world (the test appends a
+    # duplicate row, so it must not touch a shared fixture).
+    # Falsifier: no closure row at 360d -> FAIL; duplicate not
+    # flagged -> FAIL driver (validator bug).
     from types import SimpleNamespace
 
     from runners.lane_figures import spot_settlement
 
     world = F5World(seed=SEED)
-    for _ in range(FIXTURE_DAYS):
+    for _ in range(360):
         world.step()
     mkt = world.market
     comp = world.fertility._find_obj("CompaniesWorld")
@@ -295,7 +300,7 @@ def test_spot_section_recomputation_flags_duplicate_row(tmp_path):
     assert clean["csv_margin_split_gaps"] == 0
     closure = [r for r in comp.spot_margin_rows
                if r.get("true_up") == "closure"]
-    assert closure, "no closure row in 90-day fixture"
+    assert closure, "no closure row in 360-day world"
     comp.spot_margin_rows.append(dict(closure[0]))
     dup = _run(tmp_path / "dup")
     assert dup["csv_margin_duplicate_rows"] >= 1
@@ -550,13 +555,18 @@ def test_per_leg_columns_sum_to_writer_dicts(f5_90):
 # builds its own world: the module fixture is shared and must not
 # be mutated.
 def test_per_leg_true_up_rows_and_exact_sum(tmp_path):
+    # TC14 eighth fix-first Q3 (register 4161-4183): re-scoped from
+    # the 90d fixture to an own 360d world (the test mutates rows via
+    # true_up_terminal, so it must not touch a shared fixture).
+    # True-up rows 728 in the canonical log (fix-7 reference level).
+    # Falsifier: 0 true-up rows at 360d -> FAIL.
     world = F5World(seed=SEED)
-    for _ in range(FIXTURE_DAYS):
+    for _ in range(360):
         world.step()
     mkt = world.market
     comp = world.fertility._find_obj("CompaniesWorld")
     comp.true_up_terminal(
-        mkt.spot_sold_by_op, FIXTURE_DAYS,
+        mkt.spot_sold_by_op, 360,
         contract_by_op=getattr(mkt, "contract_sold_by_op", None),
         distributor_by_op=getattr(mkt, "distributor_bought_by_op", None))
     rows = comp.spot_margin_rows
@@ -612,7 +622,7 @@ def test_per_leg_true_up_rows_and_exact_sum(tmp_path):
             abs=TOL)
         assert ss == pytest.approx(
             float(mkt.spot_sold_by_op.get((sday, oid), 0.0)), abs=TOL)
-        if sday < FIXTURE_DAYS:
+        if sday < 360:
             assert pair_2b_ord.get((sday, oid), 0.0) == pytest.approx(
                 float(mkt.distributor_bought_2b_by_op.get((sday, oid),
                                                           0.0)),

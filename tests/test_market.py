@@ -152,8 +152,15 @@ def test_quality_drifts_toward_competence_target(world75):
 
 
 # ---------------------------------------------------------------- clearing
-def test_shortage_days_price_above_surplus_days(world75):
-    recs = [r for r in world75.day_records
+def test_shortage_days_price_above_surplus_days(canonical360):
+    # TC14 eighth fix-first Q3 (register 4161-4183): re-scoped from
+    # world75 to the 360d canonical world. The 75d fixture premise is
+    # dead (no shortage day survives at that scale); at canonical
+    # scale Fenley metal has shortage 315/360 and surplus 31/360
+    # (fix-7 reference levels). Falsifier: no shortage or no surplus
+    # day in 360d -> DROP with a panel ruling, never manufacture
+    # shortage.
+    recs = [r for r in canonical360.market.day_records
             if r.town == TOWN_IRON and r.good == "metal"
             and r.clearing_price is not None]
     shortage = [r.clearing_price for r in recs if r.supply < r.demand]
@@ -326,9 +333,11 @@ def test_strict_formation_blocks_non_clearing_scans(world75):
     # Condition 4 must actually bite: scans passing cond1-3 without
     # a backlog-clearing day must never form, and at least one such
     # scan must exist in the run (otherwise the test is vacuous).
+    # TC14 eighth fix-first Q1: the live-surplus fast path is a
+    # third formation disjunct -- a blocked scan must fail that too.
     blocked = [s for s in world75.niche_scans
                if s["cond1"] and s["cond2"] and s["cond3"]
-               and not s["cond4"]]
+               and not s["cond4"] and not s.get("live_surplus")]
     assert blocked, "no scan exercised the strict condition"
     assert all(not s["formed"] for s in blocked)
     # TC13 RE-BASELINE (2026-11-13, SE-panel ruling register
@@ -341,7 +350,9 @@ def test_strict_formation_blocks_non_clearing_scans(world75):
                                 and s["cond4"])
                                or (s["good"] == "food" and s["cond1"]
                                    and s["cond3"]
-                                   and s["surplus_days"] == 0))
+                                   and s["surplus_days"] == 0)
+                               or (s["cond1"] and s["cond3"]
+                                   and s.get("live_surplus")))
                for s in world75.niche_scans if s["formed"])
 
 
@@ -374,6 +385,53 @@ def test_no_distributor_without_surplus_days(world75):
                or getattr(d, "formation_path", "arbitrage")
                == "intermediation-shortage"
                for d in world75.distributors.values())
+
+
+# ---------------------------------------------------------------- courts Q2 fixture
+def test_courts_appeal_and_dismiss_fixture():
+    # TC14 eighth fix-first Q8 (register 4161-4183): deterministic
+    # JusticeWorld fixture forcing one dispute through appeal +
+    # dismiss-on-delay. Live, the appeal path is structurally
+    # unreachable: all 5 decided disputes with claim >= 2000 have
+    # outcome punished_white_collar (excluded from _appeals,
+    # courts.py:1361), and the 102 decided non-excluded outcomes all
+    # claim < 2000 (max 1350.00). The fixture forces the appeal by
+    # raising one decided "settle" dispute's claim to 2500.0 and
+    # controlling the coin (random.Random(1).random() == 0.134 < 0.5).
+    # Dismiss-on-delay is exercised live (1 dispute, court_001
+    # Fenley) and asserted as-is. Fenley court legitimacy 1.0, so
+    # the claim gate is the only appeal trigger. Falsifier: 0 appeals
+    # or 0 dismissals when seeded -> path unreachable -> FAIL driver.
+    import random
+
+    from world_sim.courts import JusticeWorld
+
+    world = JusticeWorld(seed=20261024)
+    for _ in range(75):
+        world.step()
+    decided = world.decided_cases()
+    assert decided, "no decided dispute in fixture"
+    # Dismiss-on-delay, live: at least one, with a court.
+    delayed = [d for d in decided if d.outcome == "dismissed_on_delay"]
+    assert delayed, "no dismiss-on-delay in fixture"
+    assert delayed[0].court_id is not None
+    assert delayed[0].town == TOWN_IRON
+    # No appeal live: the path is unexercised without forcing.
+    assert not any(d.status == "appealed" for d in world.disputes)
+    assert not any(e.kind == "case_appealed" for e in world.events)
+    # Force the appeal: first decided "settle" dispute, the only
+    # eligible dispute once its claim crosses APPEAL_CLAIM_MIN.
+    target = next(d for d in decided if d.outcome == "settle")
+    assert target.claim < 2000.0
+    target.claim = 2500.0
+    world.rng = random.Random(1)
+    world._appeals()
+    assert target.status == "appealed"
+    assert target.appeal_count == 1
+    assert target.outcome is None
+    assert sum(1 for d in world.disputes if d.status == "appealed") == 1
+    assert any(e.kind == "case_appealed" and e.name == target.entity_id
+               for e in world.events)
 
 
 # ---------------------------------------------------------------- policy readers

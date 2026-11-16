@@ -128,6 +128,13 @@ MAT_PRICES = {"lumber": 7.0, "metal": 8.0, "housing_material": 16.0, "tools": 25
 TOOLS_PER_WORKER = 0.50
 TOOL_WEAR_PER_CAP = 0.02
 SKILLED_SHARE = 0.30
+# TC14 eighth fix-first Q4: the pool shed leaves this much
+# headroom below the labour pool, absorbing same-day hiring
+# by subsystems that step after construction (services,
+# governments, courts, transport, market), which _recruit
+# cannot gate. Shed workers are re-recruitable (displaced
+# first), so the headroom also feeds the Q9 build queue.
+_POOL_SHED_HEADROOM = 30.0
 TRAINING_START = 0.50
 TRAINING_STEP = 0.15
 MINED_RESOURCES = {"iron_ore", "coal"}
@@ -1587,6 +1594,22 @@ class ConstructionWorld:
             return None
         led.displaced_lab -= from_disp_lab
         led.displaced_skilled -= from_disp_sk
+        # TC14 eighth fix-first Q4(i): the graduates pool is a
+        # consumable stock. Skilled hiring beyond the base share
+        # (labour_pool x SKILLED_SHARE) draws it down by the excess
+        # of the NEW (non-displaced) skilled hire; displaced re-hires
+        # do not consume it (they already did on first hire). The
+        # decrement floors at 0 -- once the pool is empty, beyond-base
+        # hiring stops on its own via the free_skilled gate above.
+        # Faculty hires draw the same way (skilled_share 1.0).
+        _usage_sk = (led.employed_skilled + led.construction_skilled
+                     + led.faculty)
+        _base_sk = led.labour_pool * SKILLED_SHARE
+        _dec = (max(0.0, _usage_sk + rem_sk - _base_sk)
+                - max(0.0, _usage_sk - _base_sk))
+        if _dec > 0.0:
+            led.graduates_skilled_pool = max(
+                0.0, led.graduates_skilled_pool - _dec)
         # Remove displaced PopulationGroup sizes proportionally is
         # approximated in the ledger; the group objects remain as a
         # record of displacement, with size reduced in step() reporting
@@ -2483,7 +2506,7 @@ class ConstructionWorld:
         # TC14 fifth fix-first Q1(a) (register 4113-4128): first-entrant
         # exempt permits delay but never deny -- floor the score at the
         # delay threshold when no same-sector operation exists yet.
-        if same_count == 0 and app.output in ("tools", "metal", "lumber", "housing_material"):
+        if same_count == 0 and app.output in ("tools", "metal", "lumber", "housing_material", "grain"):
             score = max(score, 0.40)
         breakdown = {
             "baseline": 0.50, "economic": round(economic * auth.economic_weight * 0.30, 3),
@@ -2555,8 +2578,143 @@ class ConstructionWorld:
             f"other suppliers of {app.output} gain market power while supply stays low",
             app.entity_id, app.town))
 
+    def _log_permit_delay(self, app: PermitApplication, cause: str,
+                          score: float) -> None:
+        """TC14 eighth fix-first Q9 (register 4161-4183): per-permit
+        delay-cause split (score vs labour) for the settling script.
+        Lazily created; appended once per delay event."""
+        log = getattr(self, "_permit_delay_log", None)
+        if log is None:
+            log = self._permit_delay_log = []
+        same_count = sum(1 for e in self.operations.values()
+                         if e.town == app.town and e.sector == app.sector)
+        log.append({"day": self.day, "town": app.town,
+                    "output": app.output, "kind": app.kind,
+                    "cause": cause, "delay_count": app.delay_count,
+                    "score": round(score, 4), "same_count": same_count})
+
+    def _retry_pending_builds(self) -> None:
+        """TC14 eighth fix-first Q9 (register 4161-4183): retry queued
+        approved builds when construction labour frees. A queued permit
+        stays approved -- no status flip, no delay_count increment, no
+        re-decision. The old code cycled delay_count unboundedly (326
+        grain delays on fix-7, >=91% post-approval labour-delay). The
+        queue drains only when the Q4 pool fix frees labour (or other
+        hiring releases it)."""
+        pending = getattr(self, "_pending_builds", None) or []
+        if not pending:
+            return
+        still = []
+        for item in pending:
+            app = item["app"]
+            site = self._make_site(
+                app.town, app.output, app.inputs, app.price, app.margin,
+                app.sector, app.suppliers, item["cap"], item["wf"],
+                app.kind, app.resource, app.reason, fee=item["fee"],
+                generator_type=app.generator_type)
+            if site is None:
+                still.append(item)
+                continue
+            self._set_permit_status(app, item["decision"])
+            self.timeline.append(LogEntry(
+                self.day, "permit_approved" if item["decision"] == "approved" else "permit_conditions",
+                f"Permit for {app.town} {app.output}",
+                f"{item['decision']}: queued build started after labour freed, "
+                f"capacity {item['cap']:.0f}; approved day {item['approved_day']}",
+                app.entity_id, app.town))
+        self._pending_builds = still
+
+    def _shed_over_pool(self) -> None:
+        """TC14 eighth fix-first Q4(ii): pool-tracking release.
+        The labour pool shrinks as population falls (hunger) while
+        employment S is flat after hiring stops -- diag8: first
+        overshoot day 248 post-Q1/Q9, S ~3950 flat, pool 4035 ->
+        3772, overshoot +428.3 at day 360. When S exceeds the pool
+        (minus headroom), shed the excess -- construction sites
+        first, then operating ops, largest first -- into displaced,
+        so validate()'s S <= pool invariant holds every day. Shed
+        workers keep their op/site capacity (production is
+        training-based, not headcount-based); op/site workforce falls
+        with the headcount so wage bills and company workforce stay
+        consistent. Displaced workers are re-recruitable (displaced
+        first), so shedding also frees labour for the Q9 build
+        queue. Recorded in self._pool_shed_log for the settling
+        script."""
+        for town in sorted(self.towns):
+            led = self.ledgers[town]
+            s = (led.employed_lab + led.employed_skilled
+                 + led.construction_lab + led.construction_skilled)
+            excess = s - (led.labour_pool - _POOL_SHED_HEADROOM)
+            if excess <= 1e-9:
+                continue
+            shed_lab = shed_sk = 0.0
+            # Construction first: reduce the sites' own headcounts
+            # (and planned workforce) so the later transfer to
+            # operating stays consistent.
+            for site in sorted(self.sites.values(),
+                               key=lambda st: st.entity_id):
+                if excess <= 1e-9:
+                    break
+                if site.town != town:
+                    continue
+                take_lab = min(excess, site.labourers)
+                site.labourers = max(0.0, site.labourers - take_lab)
+                site.planned_workforce = max(
+                    0.0, site.planned_workforce - take_lab)
+                led.construction_lab = max(
+                    0.0, led.construction_lab - take_lab)
+                shed_lab += take_lab
+                excess -= take_lab
+                take_sk = min(excess, site.skilled)
+                site.skilled = max(0.0, site.skilled - take_sk)
+                site.planned_workforce = max(
+                    0.0, site.planned_workforce - take_sk)
+                led.construction_skilled = max(
+                    0.0, led.construction_skilled - take_sk)
+                shed_sk += take_sk
+                excess -= take_sk
+            # Then operating ops, largest first.
+            for op in sorted(self.operations.values(),
+                             key=lambda o: -(o.labourers + o.skilled)):
+                if excess <= 1e-9:
+                    break
+                if op.town != town:
+                    continue
+                take_lab = min(excess, op.labourers)
+                op.labourers = max(0.0, op.labourers - take_lab)
+                op.workforce = max(0.0, op.workforce - take_lab)
+                led.employed_lab = max(0.0, led.employed_lab - take_lab)
+                shed_lab += take_lab
+                excess -= take_lab
+                take_sk = min(excess, op.skilled)
+                op.skilled = max(0.0, op.skilled - take_sk)
+                op.workforce = max(0.0, op.workforce - take_sk)
+                led.employed_skilled = max(
+                    0.0, led.employed_skilled - take_sk)
+                shed_sk += take_sk
+                excess -= take_sk
+            if shed_lab + shed_sk > 1e-9:
+                led.displaced_lab += shed_lab
+                led.displaced_skilled += shed_sk
+                log = getattr(self, "_pool_shed_log", None)
+                if log is None:
+                    log = self._pool_shed_log = []
+                log.append({"day": self.day, "town": town,
+                            "shed_lab": round(shed_lab, 2),
+                            "shed_sk": round(shed_sk, 2),
+                            "s_before": round(s, 2),
+                            "pool": round(led.labour_pool, 2)})
+                self.timeline.append(LogEntry(
+                    self.day, "pool_shed", f"Pool shed in {town}",
+                    f"labour pool shrank below employment: shed "
+                    f"{shed_lab:.1f} labourers + {shed_sk:.1f} skilled "
+                    f"to displaced (S {s:.1f} vs pool "
+                    f"{led.labour_pool:.1f})",
+                    "", town))
+
     def _process_permits(self) -> None:
         self._permits_sync()
+        self._retry_pending_builds()
         for app in list(self.permits):
             if app.status not in ("pending", "delayed") or self.day < app.decision_day:
                 continue
@@ -2567,6 +2725,7 @@ class ConstructionWorld:
             app.support, app.opposition = support, opposition
             if decision == "delayed":
                 app.delay_count += 1
+                self._log_permit_delay(app, "score", score)
                 self._set_permit_status(app, "delayed")
                 app.decision_day = self.day + 3
                 self.timeline.append(LogEntry(
@@ -2602,6 +2761,7 @@ class ConstructionWorld:
                 if recruited is None:
                     self._set_permit_status(app, "delayed")
                     app.delay_count += 1
+                    self._log_permit_delay(app, "labour", score)
                     app.decision_day = self.day + 3
                     self.timeline.append(LogEntry(
                         self.day, "permit_delayed", f"Permit for {app.town} academia",
@@ -2655,6 +2815,7 @@ class ConstructionWorld:
                     if recruited is None:
                         self._set_permit_status(app, "delayed")
                         app.delay_count += 1
+                        self._log_permit_delay(app, "labour", score)
                         app.decision_day = self.day + 3
                         self.timeline.append(LogEntry(
                             self.day, "permit_delayed", f"Permit for {app.town} power_line",
@@ -2705,12 +2866,35 @@ class ConstructionWorld:
                     app.sector, app.suppliers, cap, wf, app.kind, app.resource,
                     app.reason, fee=fee, generator_type=app.generator_type)
                 if site is None:
-                    self._set_permit_status(app, "delayed")
-                    app.delay_count += 1
-                    app.decision_day = self.day + 3
+                    # TC14 eighth fix-first Q9: the permit stays
+                    # approved; the site enters the build queue and is
+                    # retried when labour frees -- no status flip, no
+                    # delay_count increment, no re-decision.
+                    self._log_permit_delay(app, "labour", score)
+                    self._set_permit_status(app, decision)
+                    _pc = self.permit_decisions_by_town.setdefault(
+                        app.town, {"approved": 0, "denied": 0})
+                    _pc["approved"] += 1
+                    ident = self._identity_distance(app)
+                    if ident > 0.2:
+                        for sec in {e.sector for e in self.operations.values() if e.town == app.town}:
+                            if sec != app.sector:
+                                self.rival_grievance[(app.town, sec)] = (
+                                    self.rival_grievance.get((app.town, sec), 0.0) + 0.05)
+                    key = (app.town, app.sector)
+                    self.applicant_reputation[key] = min(1.0, self.applicant_reputation.get(key, 0.60) + 0.02)
+                    auth = self.authorities[app.town]
+                    auth.trust = min(1.0, auth.trust + (0.02 if decision == "approved" else 0.01))
+                    pending = getattr(self, "_pending_builds", None)
+                    if pending is None:
+                        pending = self._pending_builds = []
+                    pending.append({"app": app, "cap": cap, "wf": wf,
+                                    "fee": fee, "decision": decision,
+                                    "approved_day": self.day})
                     self.timeline.append(LogEntry(
-                        self.day, "permit_delayed", f"Permit for {app.town} {app.output}",
-                        "delayed: construction labour unavailable at approval",
+                        self.day, "permit_approved" if decision == "approved" else "permit_conditions",
+                        f"Permit for {app.town} {app.output}",
+                        f"{decision}: score {score:.2f}, build queued -- construction labour unavailable, retries when labour frees (no re-decision)",
                         app.entity_id, app.town))
                     continue
                 self._set_permit_status(app, decision)
@@ -4126,6 +4310,11 @@ class ConstructionWorld:
         for key in list(self.applicant_grievance):
             gr, res = self.applicant_grievance[key]
             self.applicant_grievance[key] = (gr * 0.90, res * 0.98)
+        # TC14 eighth fix-first Q4(ii): pool-tracking release, last
+        # in the day so it sees every construction hire (permits
+        # above). Other subsystems hire after this step; the headroom
+        # in _POOL_SHED_HEADROOM absorbs them.
+        self._shed_over_pool()
 
     def run(self, days: int) -> "ConstructionWorld":
         for _ in range(days):

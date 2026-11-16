@@ -114,13 +114,23 @@ def f5_90_terminal():
     return world
 
 
-def test_closure_true_up_books_unnetted_sales(f5_90):
-    mkt = f5_90.market
-    comp = f5_90.fertility._find_obj("CompaniesWorld")
+def test_closure_true_up_books_unnetted_sales():
+    # TC14 eighth fix-first Q3 (register 4161-4183): re-scoped from
+    # the 90d fixture to an own 360d world, assertion reworded to the
+    # coverage rule -- a closure row books unnetted sales for a
+    # (sale_day, op) pair, not "op closed" (closure rows 691/498 at
+    # canonical scale are capped remainders for LIVE ops,
+    # _book_closure_true_ups companies.py:1567+, coverage-based).
+    # Falsifier: 0 closure rows at 360d -> FAIL.
+    world = F5World(seed=SEED)
+    for _ in range(360):
+        world.step()
+    mkt = world.market
+    comp = world.fertility._find_obj("CompaniesWorld")
     rows = comp.spot_margin_rows
-    assert rows, "no margin row booked in 90 days"
+    assert rows, "no margin row booked in 360 days"
     closure = [r for r in rows if r.get("true_up") == "closure"]
-    assert closure, "no closure true-up row booked in 90 days"
+    assert closure, "no closure true-up row booked in 360 days"
     for r in closure:
         assert float(r["margin_due"]) == pytest.approx(0.0, abs=TOL)
         assert float(r["margin_paid_from_capital"]) == pytest.approx(
@@ -144,7 +154,7 @@ def test_closure_true_up_books_unnetted_sales(f5_90):
         for _k, _v in _src.items():
             sold_u[_k] = sold_u.get(_k, 0.0) + float(_v)
     for (day, op_id), qty in sorted(sold_u.items()):
-        if day >= FIXTURE_DAYS:
+        if day >= 360:
             continue
         qty = float(qty)
         ord_cov = ordinary.get((day, op_id), 0.0)
@@ -154,7 +164,7 @@ def test_closure_true_up_books_unnetted_sales(f5_90):
         if ord_cov < qty - TOL:
             covered_only_by_trueup += 1
     assert covered_only_by_trueup > 0, \
-        "no pair covered only by a true-up row in 90 days"
+        "no pair covered only by a true-up row in 360 days"
     _, _, gaps = mkt.validate()
     assert not any("spot margin coverage" in g for g in gaps)
 
@@ -723,66 +733,89 @@ def test_f3b_qty_zero_rate_field_fails_validation():
     assert not any("spot margin rate mismatch" in g for g in gaps)
 
 
-def test_f3c_closed_op_rate_field_fails_validation(canonical360):
-    # F3c RE-BASELINE (seventh fix-first Q1(c), register 4145-4160):
-    # the old premise op (ent_corshire_housing_material_1, closed day
-    # 74) is removed by the ruled fix's INTENDED effect -- housing now
-    # survives, so the op is still operating at day 90 and the premise
-    # assert fails. The anchor is re-derived at runtime by the
-    # RECORDED SELECTION RULE, never a hardcoded name: the
-    # earliest-closing op in the fixture (smallest closure true-up day;
-    # ties broken by operation_id), with margin/capacity read from its
-    # last capacity-basis ordinary row (rate = authoritative margin,
-    # capacity = due / rate). Fixture extension per the ruling's own
-    # falsifier path: the 90d fixture has ZERO closure rows on
-    # seventh-fix code (the input-ratio throttle keeps ops alive), so
-    # no closed op exists by day 90 there -- the fixture extends to
-    # canonical360, where closures exist.
-    mkt = canonical360.market
-    comp = canonical360.fertility._find_obj("CompaniesWorld")
+def test_f3c_closed_op_rate_field_fails_validation():
+    # TC14 eighth fix-first Q2 (register 4161-4183): RE-SCOPED to a
+    # constructed validator fixture. The canonical anchor is DROPPED:
+    # closure rows 691/498 are capped remainders for LIVE ops
+    # (_book_closure_true_ups, companies.py:1567+, coverage-based),
+    # so no genuinely closed anchor op exists at canonical scale.
+    # Build one: pick an op with capacity-basis ordinary rows, close
+    # it on day D (last ordinary sale day + 1, with zero writer
+    # entries for (D, op)), append a zero closure true-up row + a
+    # closure timeline entry (reason "bankruptcy: company insolvent"
+    # -- bankruptcy closes AFTER _merge_day, so a closure-day row is
+    # in-bounds), remove the op from operations (rate authority then
+    # falls back to the permit join, market.py:_permit_for). Assert
+    # validate() passes clean, then forge an ordinary row (day D+1,
+    # rate auth+5) and assert the field + due gaps fire and the
+    # rate-mismatch + duplicate gaps do not. Falsifier: rewritten
+    # test fails to flag forgery, or passes on a forged clean
+    # fixture, or no closed op constructible -> DROP with a panel
+    # ruling (ninth panel).
+    from world_sim.construction import LogEntry
+
+    world = _fixture_90()
+    mkt = world.market
+    comp = world.fertility._find_obj("CompaniesWorld")
     rows = comp.spot_margin_rows
-    closure_rows = [r for r in rows if r.get("true_up") == "closure"]
-    assert closure_rows, "no closure true-up row in canonical360"
-    # Earliest closure day with a genuinely closed anchor op: an op id
-    # can be live at day 360 while holding a closure row (the original
-    # closed, a new op of the same town+output reuses the ordinal id --
-    # cf. _permit_for op-id ordinal join, market.py:476). Such an id is
-    # not a closed-op anchor; skip it (and its closure day if no other
-    # candidate on that day qualifies).
+    # Capacity-basis ordinary rows, grouped by op.
+    by_op = {}
+    for r in rows:
+        if r.get("true_up") or str(r.get("output_basis")) != "capacity":
+            continue
+        if float(r.get("margin_rate", 0.0)) <= 0:
+            continue
+        by_op.setdefault(str(r["operation_id"]), []).append(r)
+    assert by_op, "no capacity-basis op in 90-day fixture"
     op_id = None
     anchor = None
     closure_day = None
-    for first_day in sorted({int(r["day"]) for r in closure_rows}):
-        for cand in sorted({str(r["operation_id"]) for r in closure_rows
-                            if int(r["day"]) == first_day}):
-            if cand in mkt.cw.operations:
-                continue
-            ordinary = [r for r in rows
-                        if not r.get("true_up")
-                        and str(r["operation_id"]) == cand
-                        and str(r.get("output_basis")) == "capacity"
-                        and float(r.get("margin_due", 0.0)) > 0]
-            if not ordinary:
-                continue
-            last = max(ordinary, key=lambda r: int(r["day"]))
-            margin = float(last["margin_rate"])
-            if margin <= 0:
-                continue
-            op_id = cand
-            anchor = (margin, float(last["margin_due"]) / margin,
-                      str(last["town"]))
-            closure_day = first_day
-            break
-        if op_id is not None:
-            break
-    assert op_id is not None, "no closable anchor op in canonical360"
+    for cand in sorted(by_op):
+        ordinary = by_op[cand]
+        last = max(ordinary, key=lambda r: int(r["day"]))
+        D = int(last["day"])  # last ordinary sale day + 1
+        # Zero writer entries for (D, op) and no ordinary row for
+        # sale day D, so the zero closure row's legs are all 0.
+        if (float(mkt.spot_sold_by_op.get((D, cand), 0.0)) != 0.0
+                or float(mkt.contract_sold_by_op.get((D, cand), 0.0)) != 0.0
+                or float(mkt.distributor_bought_by_op.get((D, cand), 0.0)) != 0.0):
+            continue
+        if any(not r.get("true_up") and int(r["day"]) - 1 == D
+               and str(r["operation_id"]) == cand for r in rows):
+            continue
+        margin = float(last["margin_rate"])
+        op_id = cand
+        anchor = (margin, float(last["margin_due"]) / margin,
+                  str(last["town"]))
+        closure_day = D
+        break
+    assert op_id is not None, "no closable anchor op in fixture"
     margin, capacity, town = anchor
-    assert op_id not in mkt.cw.operations
-    # No duplicate (no ordinary row exists for the sale day) and
-    # lifespan passes (sale day == closure day).
-    assert not any(not r.get("true_up")
-                   and int(r["day"]) - 1 == closure_day
-                   and str(r["operation_id"]) == op_id for r in rows)
+    op = mkt.cw.operations[op_id]
+    assert op_id in mkt.cw.operations
+    # Genuinely close it: timeline entry + zero closure true-up row,
+    # then remove the op (rate authority falls back to the permit
+    # join). The closure row's sale day is the closure day itself.
+    # The timeline entry goes on the CONSTRUCTION world's timeline
+    # (market.py _op_lifespans reads cw.timeline); the row goes on
+    # the CompaniesWorld's spot_margin_rows.
+    mkt.cw.timeline.append(LogEntry(
+        closure_day, "closure", op.name,
+        "bankruptcy: company insolvent",
+        op_id, town))
+    comp.spot_margin_rows.append({
+        "day": closure_day, "operation_id": op_id,
+        "town": town, "output_basis": "capacity",
+        "margin_rate": margin, "margin_due": 0.0,
+        "sold_qty": 0.0, "margin_on_sold": 0.0,
+        "margin_paid_from_capital": 0.0,
+        "contract_sold_qty": 0.0, "distributor_sold_qty": 0.0,
+        "distributor_2b_qty": 0.0, "true_up": "closure"})
+    del mkt.cw.operations[op_id]
+    valid, _, gaps = mkt.validate()
+    assert valid, f"clean constructed fixture fails: {gaps[:5]}"
+    # Forge an ordinary row on the closure day (day closure_day + 1,
+    # sale day closure_day): rate auth + 5, due capacity x forged.
     forged_rate = margin + 5.0
     forged_due = capacity * forged_rate
     comp.spot_margin_rows.append({
@@ -792,13 +825,7 @@ def test_f3c_closed_op_rate_field_fails_validation(canonical360):
         "sold_qty": 0.0,
         "margin_on_sold": 0.0, "margin_paid_from_capital": forged_due,
         "true_up": ""})
-    try:
-        valid, _, gaps = mkt.validate()
-    finally:
-        # canonical360 is session-scoped and shared with the netting
-        # re-scope (runs after f3c, reads comp.spot_margin_rows):
-        # remove the forged row so later tests see unmodified rows.
-        comp.spot_margin_rows.pop()
+    valid, _, gaps = mkt.validate()
     assert not valid
     assert any("spot margin rate field mismatch" in g
                and op_id in g for g in gaps)
@@ -806,7 +833,6 @@ def test_f3c_closed_op_rate_field_fails_validation(canonical360):
                and op_id in g for g in gaps)
     assert not any("spot margin rate mismatch" in g for g in gaps)
     assert not any("spot margin duplicate" in g for g in gaps)
-
 
 def test_f3d_trueup_row_rate_field_fails_validation():
     # F3d verbatim: true-up row rate field only, money impact nil.
