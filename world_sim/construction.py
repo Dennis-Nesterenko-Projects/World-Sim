@@ -2467,6 +2467,11 @@ class ConstructionWorld:
                  + saturation
                  + app.appeal_bonus)
         score = max(0.0, min(1.0, score))
+        # TC14 fifth fix-first Q1(a) (register 4113-4128): first-entrant
+        # exempt permits delay but never deny -- floor the score at the
+        # delay threshold when no same-sector operation exists yet.
+        if same_count == 0 and app.output in ("tools", "metal", "lumber", "housing_material"):
+            score = max(score, 0.40)
         breakdown = {
             "baseline": 0.50, "economic": round(economic * auth.economic_weight * 0.30, 3),
             "safety_risk": round(-risk * auth.safety_weight * 1.20, 3),
@@ -2726,6 +2731,13 @@ class ConstructionWorld:
         if old is None or old.status != "denied":
             return None
         if old.denied_day is None or self.day < old.denied_day + 5:
+            return None
+        # TC14 fifth fix-first Q1(c) (register 4113-4128): the energy
+        # gate is a hard formation gate -- an appeal re-files through
+        # the same gate, so a denied non-exempt permit cannot re-enter
+        # on a shortfall day. Exempt outputs pass unchanged
+        # (_energy_shortfall_block returns False for them).
+        if self._energy_shortfall_block(old.town, old.output):
             return None
         new = self._apply_for_permit(
             old.town, old.output, old.inputs, old.price, old.margin,
