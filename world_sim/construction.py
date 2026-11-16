@@ -2756,6 +2756,13 @@ class ConstructionWorld:
             # housing production could never start once the seed
             # stockpile is spent.  It is built from lumber + metal.
             mats["housing_material"] = 0.0
+        if output == "lumber":
+            # Bootstrap exception (TC14 fourth fix-first ruling
+            # Q1(a)(2), register 4097-4112): a lumber works cannot
+            # require lumber to build itself, otherwise lumber
+            # production could never start once the seed stockpile
+            # is spent.  It is built from metal + housing material.
+            mats["lumber"] = 0.0
         return mats
 
     def _make_site(self, town: str, output: str, inputs: Dict[str, float],
@@ -3016,6 +3023,18 @@ class ConstructionWorld:
         for item, qty in inputs.items():
             if item in RESOURCE_PRICES:
                 supply = self._resource_supply(item)
+                # TC14 fourth fix-first ruling Q1(a)(1) (register
+                # 4097-4112): raw-gate bootstrap. A mined resource
+                # with no operating mine yet reads geological
+                # potential instead of mine supply, so the first
+                # enterprise using that resource can form (mirrors
+                # find_supplier :1734-1743). Never touch
+                # _resource_supply globally -- try_form_mine reads
+                # live mine supply to decide whether a mine is needed.
+                if (item in MINE_OPERATION_RESOURCES
+                        and self._mine_supply(item) <= 0):
+                    supply = sum(t.resources.get(item, 0.0)
+                                 for t in self.towns.values())
                 demand = self._resource_demand(item)
                 stock_cover = self._resource_stock_cover(item)
                 if demand + capacity * qty > supply + stock_cover + 1e-9:
