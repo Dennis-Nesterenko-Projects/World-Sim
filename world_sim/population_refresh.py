@@ -80,15 +80,18 @@ INCLUDED as a test in tests/test_population_refresh.py (an AST-based
 inventory pin over .towns.values()/.items() bodies -- For loops,
 comprehensions, and lambda keys -- with local aliases and result
 uses documented as out of scope); (b) town_energy_supply is a
-JUSTIFIED EXCLUSION, not an accessor: direct reads of
-Town.energy_supply already exist in live formation/validation
+JUSTIFIED EXCLUSION, not an accessor: Town.energy_supply was DELETED
+(TC14 Q3, 2026-11-15, panel ruling register 4020-4036) -- there is no
+per-town supply field left to read, and grid delivered power is the
+only power number, read via ConstructionWorld.grid_state. An accessor
+would add interface with no underlying field, not capability. Owner
+for revisiting: none -- the exclusion stands unless a per-town supply
+field is ever reintroduced by a panel ruling.
+(CORRECTED 2026-11-15 per TC14 Q7: the 2026-10-27 correction itself
+is stale -- the live formation/validation reads it cited
 (emergent_generation.py try_form energy-capacity check and
-validate()), so an accessor adds interface, not capability, and
-migrating those reads would touch formation-gate logic, which
-this contract forbids. Owner for revisiting: the first build
-that needs an energy read (e.g. Step 3 environment/energy work).
-(CORRECTED 2026-10-27 per verifier: the original header sentence
-claiming "no live sim-layer readers" was wrong.)
+validate()) were deleted with the cap, so "live readers exist" is
+no longer the ground; the deletion is.)
 
 NO-ROLLBACK: the refresh extends the forward record (a truer
 Town.population each day). It never restores, branches, or rewinds.

@@ -195,7 +195,6 @@ from world_sim.neutral_gen import (
 TOWNS = [
     Town(t, _FIRST_ENTRY.town_population[t],
          dict(_FIRST_ENTRY.town_resources[t]),
-         energy_supply=_FIRST_ENTRY.energy_supply[t],
          water_supply=_FIRST_ENTRY.water_supply[t])
     for t in _FIRST_ENTRY.towns
 ]
@@ -333,14 +332,13 @@ class UnifiedWorld:
                 self.town_list.append(Town(
                     t, entry.town_population[t],
                     dict(entry.town_resources[t]),
-                    energy_supply=entry.energy_supply[t],
                     water_supply=entry.water_supply[t]))
         distances = {}
         for entry in reg.entries.values():
             distances.update(entry.abstract_distances)
         self.cw = UnifiedConstructionWorld(
             [Town(t.name, t.population, dict(t.resources),
-                  energy_supply=t.energy_supply, water_supply=t.water_supply)
+                  water_supply=t.water_supply)
              for t in self.town_list], seed=seed, distances=distances,
             import_enabled=False,
             # Border-trade fix F1b: per-country authority ramp

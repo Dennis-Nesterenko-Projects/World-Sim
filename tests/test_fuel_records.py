@@ -26,10 +26,10 @@ def make_world():
     towns = [
         Town(TOWN_IRON, 12000,
              {"iron_ore": 400, "coal": 300, "timber": 50, "grain": 30,
-              "herbs": 0, "fibre": 20}, energy_supply=600, water_supply=400),
+              "herbs": 0, "fibre": 20}, water_supply=400),
         Town(TOWN_GRAIN, 9000,
              {"iron_ore": 20, "coal": 20, "timber": 100, "grain": 400,
-              "herbs": 20, "fibre": 80}, energy_supply=500, water_supply=600),
+              "herbs": 20, "fibre": 80}, water_supply=600),
     ]
     return ConstructionWorld(towns, seed=20261024, distances={},
                              import_enabled=False)

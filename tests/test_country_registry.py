@@ -93,7 +93,6 @@ def test_unified_towns_match_entry():
     for t in TOWNS:
         assert t.population == FIRST_ENTRY.town_population[t.name]
         assert t.resources == FIRST_ENTRY.town_resources[t.name]
-        assert t.energy_supply == FIRST_ENTRY.energy_supply[t.name]
         assert t.water_supply == FIRST_ENTRY.water_supply[t.name]
 
 

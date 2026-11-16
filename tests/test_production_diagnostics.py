@@ -31,13 +31,13 @@ def _world():
     towns = [
         Town(TOWN_IRON, 12000,
              {"iron_ore": 400, "coal": 300, "timber": 50, "grain": 30,
-              "herbs": 0, "fibre": 20}, energy_supply=600, water_supply=400),
+              "herbs": 0, "fibre": 20}, water_supply=400),
         Town(TOWN_GRAIN, 9000,
              {"iron_ore": 20, "coal": 20, "timber": 100, "grain": 400,
-              "herbs": 20, "fibre": 80}, energy_supply=500, water_supply=600),
+              "herbs": 20, "fibre": 80}, water_supply=600),
         Town(TOWN_TIMBER, 6000,
              {"iron_ore": 50, "coal": 50, "timber": 300, "grain": 200,
-              "herbs": 100, "fibre": 50}, energy_supply=400, water_supply=400),
+              "herbs": 100, "fibre": 50}, water_supply=400),
     ]
     return ConstructionWorld(
         towns, seed=20261024,
@@ -178,7 +178,12 @@ def test_subsidy_split_keys_present_without_companies():
     assert out["combined_subsidy_total"] is None
     assert out["split_residual_vs_combined"] is None
     assert out["capital_total"] >= 0.0
-    assert out["operations_count"] == len(w._construction().operations)
+    # operations_count excludes generators/distributors by definition
+    # (production_diagnostics.py subsidy_split); the gate lets relief
+    # paths open first, so count the non-relief operations.
+    assert out["operations_count"] == len(
+        [op for op in w._construction().operations.values()
+         if op.kind not in ("generator", "distributor")])
 
 
 # --- steps 2-4 mechanism tests -------------------------------------------

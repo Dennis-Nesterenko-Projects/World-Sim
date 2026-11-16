@@ -78,13 +78,13 @@ def build_world() -> ConstructionWorld:
     towns = [
         Town(TOWN_IRON, 12000,
              {"iron_ore": 400, "coal": 300, "timber": 50, "grain": 30,
-              "herbs": 0, "fibre": 20}, energy_supply=600, water_supply=400),
+              "herbs": 0, "fibre": 20}, water_supply=400),
         Town(TOWN_GRAIN, 9000,
              {"iron_ore": 20, "coal": 20, "timber": 100, "grain": 400,
-              "herbs": 20, "fibre": 80}, energy_supply=500, water_supply=600),
+              "herbs": 20, "fibre": 80}, water_supply=600),
         Town(TOWN_TIMBER, 6000,
              {"iron_ore": 50, "coal": 50, "timber": 300, "grain": 200,
-              "herbs": 100, "fibre": 50}, energy_supply=400, water_supply=400),
+              "herbs": 100, "fibre": 50}, water_supply=400),
     ]
     distances = {(TOWN_IRON, TOWN_GRAIN): 2.0,
                  (TOWN_IRON, TOWN_TIMBER): 3.0,
@@ -113,7 +113,6 @@ def run(days: int = DAYS, tc1_pre_fix_control: bool = False) -> None:
             f"# {town.name}\n\n- Population: {fmt(town.population)}\n"
             f"- Resources (per day, geological potential): "
             f"{', '.join(f'{k} {fmt(v)}' for k, v in town.resources.items())}\n"
-            f"- Energy supply (town cap, before energy enterprises): {fmt(town.energy_supply)}, "
             f"water supply (potential cap): {fmt(town.water_supply)}\n")
         rewritten += 1
     print("Day | Ops | Sites | Permits pend | Capital | Materials stock")
@@ -367,7 +366,7 @@ def run(days: int = DAYS, tc1_pre_fix_control: bool = False) -> None:
                f"(wholesale - fuel cost - wage) x average capacity factor - construction cost / 50, with coal fuel "
                f"transport distance x $0.40; hydro requires water >= 400, coal requires a coal mine in the country, "
                f"gas requires gas potential (none in these towns, so gas never scores)",
-               f"- Usable energy by town at end: { {t: round(world.usable_energy(t), 1) for t in world.towns} }",
+               f"- Grid delivered by town at end: { {t: round(world.grid_state.get(t, {}).get('delivered', 0.0), 1) for t in world.towns} }",
                f"- Total workforce: {fmt(world.total_workforce())}",
                f"- Academia stage: {world.academia_stage} in {world.academia_town or '—'}; "
                f"students {fmt(world.academia_students)}, faculty {fmt(world.academia_faculty)}, "

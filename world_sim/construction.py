@@ -140,8 +140,6 @@ MINED_RESOURCES = {"iron_ore", "coal"}
 # legacy min(caps, town potentials) timber rule (Q2 fallback).
 MINE_OPERATION_RESOURCES = {"iron_ore", "coal", "timber"}
 MINE_OUTPUTS = {"iron_ore": "Mine", "coal": "Mine", "timber": "Timber Camp"}
-ENERGY_PER_ENERGY_CAP = 20.0
-ENERGY_BASELINE = 50.0
 # --- energy grid constants (documented in run summary) ---
 WHOLESALE_PRICE = 4.0  # $/energy unit, generator -> distributor
 RETAIL_PRICE = 6.0  # $/energy unit, distributor -> consumers
@@ -915,6 +913,11 @@ class ConstructionWorld:
         # strings stay the human record; these are the counters).
         self._water_blocks_today: Dict[str, int] = {}
         self._water_blocks_total: Dict[str, int] = {}
+        # Structured energy-gate block counts (TC14 Q0/Q1/Q6; the
+        # _blocked_log strings stay the human record; these are the
+        # counters, mirroring the water-gate pair above).
+        self._energy_blocks_today: Dict[str, int] = {}
+        self._energy_blocks_total: Dict[str, int] = {}
         # Water-supply creation values + expansion ledger (EN-P2
         # water leg, step 2 writer; step 0 only records the base).
         self.water_supply_base: Dict[str, float] = {
@@ -1376,17 +1379,6 @@ class ConstructionWorld:
             if resource in e.inputs:
                 total += e.effective_capacity * e.inputs[resource]
         return total
-
-    def usable_energy(self, town: str) -> float:
-        # Legacy helper, kept for compatibility: primitive baseline
-        # plus old energy enterprises plus grid generators.  The
-        # grid allocation (delivered power) is the authoritative
-        # figure in reports; this helper is no longer a formation
-        # blocker (see try_form_site: energy is a power factor,
-        # not a hard cap).
-        return ENERGY_BASELINE + sum(
-            e.capacity * ENERGY_PER_ENERGY_CAP for e in self.operations.values()
-            if e.town == town and e.kind in ("energy", "generator"))
 
     def energy_used(self, town: str) -> float:
         _ctx = getattr(self, "_formation_ctx", None)
@@ -2876,6 +2868,25 @@ class ConstructionWorld:
             f"day {self.day}: {label} in {town} blocked: gate {refusal}")
         return True
 
+    def _energy_shortfall_block(self, town: str, label: str) -> bool:
+        """TC14 Q0(a)/Q1/Q6: hard formation gate on same-day grid shortfall.
+
+        Block iff grid_state[town].shortfall > 0. Unstamped worlds
+        (no _grid_allocate yet) read shortfall 0.0 and pass, like the
+        Step 6 gates on unattached towns. Mines, generators, lines and
+        distributors never call this gate (separate, ungated formation
+        paths -- the escape from a shortfall town); farms call it from
+        try_form_farm. Returns True when blocked.
+        """
+        st = self.grid_state.get(town, {})
+        if st.get("shortfall", 0.0) > 0:
+            self._blocked_log.append(
+                f"day {self.day}: {label} in {town} blocked: energy shortfall")
+            self._energy_blocks_today[town] = self._energy_blocks_today.get(town, 0) + 1
+            self._energy_blocks_total[town] = self._energy_blocks_total.get(town, 0) + 1
+            return True
+        return False
+
     def try_form_site(self, town: str, output: str, reason_kind: str) -> Optional[PermitApplication]:
         """Candidate formation, old checks, but the result is a PERMIT
         application.  No site starts until approval (see _process_permits)."""
@@ -2957,11 +2968,17 @@ class ConstructionWorld:
             self._blocked_log.append(
                 f"day {self.day}: {output} in {town} blocked: labour pool exhausted")
             return None
-        # Energy: NOT a hard cap in the grid world.  A site can form
-        # even if grid power is short; it will operate at a reduced
-        # power factor (0.5 + 0.5 * delivered/demand) until generators
-        # and lines catch up.  Mines/generators/distributors are
-        # exempt from this factor in effective_capacity anyway.
+        # Energy: HARD GATE (TC14 Q0(a)/Q1, panel ruling register
+        # 4020-4036). A site cannot form while its town is in grid
+        # shortfall (same-day grid_state, computed by _grid_allocate
+        # before the formation phase). Once formed, a site operates
+        # at a reduced power factor (0.5 + 0.5 * delivered/demand)
+        # until generators and lines catch up. Mines/generators/
+        # distributors/lines never call this gate (separate, ungated
+        # formation paths -- the escape from a shortfall town);
+        # farms call the same helper from try_form_farm.
+        if self._energy_shortfall_block(town, output):
+            return None
         if self.water_used(town) + capacity * WATER_PER_UNIT > self.towns[town].water_supply + 1e-9:
             self._blocked_log.append(
                 f"day {self.day}: {output} in {town} blocked: water capacity")
@@ -3149,6 +3166,11 @@ class ConstructionWorld:
             land_ceiling=max(6.0, self.towns[town].resources.get("grain", 0.0)))
         workforce = capacity
         if (_used + workforce > led.labour_pool + 1e-9):
+            return None
+        # Energy: same hard gate as try_form_site (TC14 Q6) -- farms
+        # draw via energy_used, so a farm cannot form in a shortfall
+        # town. Shared helper, called from both formation paths.
+        if self._energy_shortfall_block(town, "farm"):
             return None
         if self.water_used(town) + capacity * WATER_PER_UNIT > self.towns[town].water_supply + 1e-9:
             self._blocked_log.append(
@@ -3730,6 +3752,7 @@ class ConstructionWorld:
         # counters before the formation phase. Read-only state only.
         self._update_grain_stock_estimate()
         self._water_blocks_today = {}
+        self._energy_blocks_today = {}
         # Academia-start hook runs before _advance_academia so day 1
         # already uses real start state (and so _advance_academia
         # cannot spuriously fire stage 1 tutoring on day 1 first).

@@ -15,13 +15,13 @@ def small_world(seed=1, import_enabled=False):
     towns = [
         Town(TOWN_IRON, 12000,
              {"iron_ore": 400, "coal": 300, "timber": 50, "grain": 30,
-              "herbs": 0, "fibre": 20}, energy_supply=600, water_supply=400),
+              "herbs": 0, "fibre": 20}, water_supply=400),
         Town(TOWN_GRAIN, 9000,
              {"iron_ore": 20, "coal": 20, "timber": 100, "grain": 400,
-              "herbs": 20, "fibre": 80}, energy_supply=500, water_supply=600),
+              "herbs": 20, "fibre": 80}, water_supply=600),
         Town(TOWN_TIMBER, 6000,
              {"iron_ore": 50, "coal": 50, "timber": 300, "grain": 200,
-              "herbs": 100, "fibre": 50}, energy_supply=400, water_supply=400),
+              "herbs": 100, "fibre": 50}, water_supply=400),
     ]
     distances = {(TOWN_IRON, TOWN_GRAIN): 2.0,
                  (TOWN_IRON, TOWN_TIMBER): 3.0,
@@ -43,7 +43,7 @@ class TestEmergentGeneration(unittest.TestCase):
         towns = [
             Town("NoIron", 5000, {"iron_ore": 0, "coal": 100, "timber": 100,
                                   "grain": 200, "herbs": 0, "fibre": 0},
-                 energy_supply=500, water_supply=500),
+                 water_supply=500),
         ]
         w = EmergentWorld(towns, seed=7, import_enabled=False).run(10)
         outputs = {e.output for e in w.enterprises.values()}
@@ -53,7 +53,7 @@ class TestEmergentGeneration(unittest.TestCase):
     def test_low_surplus_no_university(self):
         towns = [Town("Tiny", 200, {"iron_ore": 10, "coal": 10, "timber": 10,
                                     "grain": 10, "herbs": 0, "fibre": 0},
-                       energy_supply=500, water_supply=500)]
+                       water_supply=500)]
         w = EmergentWorld(towns, seed=3, import_enabled=False).run(5)
         self.assertLess(w.academia.stage, 4)
         self.assertEqual(w.academia.university_id, "")

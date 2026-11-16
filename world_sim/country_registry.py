@@ -78,7 +78,6 @@ class CountryEntry:
     county_towns: Dict[str, List[str]]
     county_names: Dict[str, str]
     town_resources: Dict[str, Dict[str, float]]
-    energy_supply: Dict[str, float]
     water_supply: Dict[str, float]
     route_km: Dict[Tuple[str, str], float]  # intra-country legs only
     treasury_starts: Dict[str, float]       # country/state/county/town
