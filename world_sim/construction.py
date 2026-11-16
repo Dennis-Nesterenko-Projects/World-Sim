@@ -2871,9 +2871,10 @@ class ConstructionWorld:
     def _energy_shortfall_block(self, town: str, output: str) -> bool:
         """TC14 Q0(a)/Q1/Q6: hard formation gate on same-day grid shortfall.
 
-        Block iff grid_state[town].shortfall > 0 AND output != "tools"
-        (fix-first ruling register 4037-4049 Q1(a): tool-producing
-        enterprises are exempt -- the tool-circularity deadlock break).
+        Block iff grid_state[town].shortfall > 0 AND output NOT IN
+        {"tools", "metal"} (second fix-first ruling register 4050-4063
+        Q1(a): tool- and metal-producing enterprises are exempt -- the
+        supplier chain feeding the toolmaker must be able to form).
         Unstamped worlds (no _grid_allocate yet) read shortfall 0.0 and
         pass, like the Step 6 gates on unattached towns. Mines,
         generators, lines and distributors never call this gate
@@ -2881,7 +2882,7 @@ class ConstructionWorld:
         shortfall town); farms call it from try_form_farm with
         output "farm" (still gated). Returns True when blocked.
         """
-        if output == "tools":
+        if output in ("tools", "metal"):
             return False
         st = self.grid_state.get(town, {})
         if st.get("shortfall", 0.0) > 0:

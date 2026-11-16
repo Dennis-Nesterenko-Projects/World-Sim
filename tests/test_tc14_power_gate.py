@@ -8,6 +8,11 @@ term); Q3 cap deleted; Q6 farms gated via the shared helper, Step 6
 keeps precedence; Q8 settling check at canonical scale (test 4). Fix-first ruling
 register 4037-4049 Q1(a): output "tools" is exempt from the gate
 (tool-circularity deadlock break); test 4 asserts the new predicate.
+Second fix-first ruling register 4050-4063 Q1(a): output "metal" is
+exempt alongside "tools" (the metal chain feeds the toolmaker --
+the supplier check precedes the gate, so a toolmaker needs an
+operating metal supplier); test 4 asserts the strengthened settling
+measurement (completed metal enterprises, metal supplier non-null).
 """
 import unittest
 
@@ -54,6 +59,26 @@ def _ent(town, capacity=20.0, output="food"):
         workforce=capacity, labourers=capacity * 0.7, skilled=capacity * 0.3,
         price=6.0, margin=2.8, sector="Food", tool_stock=capacity * 0.5,
         tool_required=capacity * 0.5, training_factor=1.0)
+
+
+def _mine(town, resource):
+    # Operating mine, as the canonical run has (4 mines): metal
+    # formation needs mine supply for the raw-availability gate
+    # (:3005-3014) -- the resource: fallback supplies only the
+    # supplier string; iron_ore/coal stock cover is 0.0 (only grain
+    # has a stock record), so without a mine the gate blocks on
+    # "iron_ore supply exhausted".
+    return COperation(
+        entity_id=f"mine_{town}_{resource}", name=f"{town} {resource} Mine",
+        town=town, output=resource, inputs={}, capacity=50.0,
+        workforce=50.0, labourers=35.0, skilled=15.0, price=2.0,
+        margin=0.0, sector="Mine", kind="mine", resource=resource,
+        tool_stock=25.0, tool_required=25.0, training_factor=1.0)
+
+
+def _seed_mines(w):
+    w.operations["mine_iron_ore"] = _mine(TOWN_IRON, "iron_ore")
+    w.operations["mine_coal"] = _mine(TOWN_IRON, "coal")
 
 
 def _metal(town, capacity=20.0):
@@ -143,14 +168,18 @@ class TestShortfallGate(unittest.TestCase):
 
     def test_gate_bite_evidence(self):
         # (9) gate-bite evidence at fixture scale: blocks counted per town,
-        # surplus town zero, shortfall town positive.
+        # surplus town zero, shortfall town positive. Second fix-first
+        # Q1(a): "metal" is exempt alongside "tools", so only food blocks.
         w = shortfall_world()
+        _seed_mines(w)  # mine supply for the metal raw-availability gate
         w.try_form_site(TOWN_GRAIN, "food", "test")
-        w.try_form_site(TOWN_GRAIN, "metal", "test")
+        metal_app = w.try_form_site(TOWN_GRAIN, "metal", "test")
+        self.assertIsNotNone(metal_app)
+        self.assertEqual(metal_app.output, "metal")
         w.try_form_site(TOWN_IRON, "food", "test")
-        self.assertEqual(w._energy_blocks_total.get(TOWN_GRAIN, 0), 2)
+        self.assertEqual(w._energy_blocks_total.get(TOWN_GRAIN, 0), 1)
         self.assertEqual(w._energy_blocks_total.get(TOWN_IRON, 0), 0)
-        self.assertEqual(len(_energy_lines(w)), 2)
+        self.assertEqual(len(_energy_lines(w)), 1)
 
     def test_tools_exempt_in_shortfall_town(self):
         # Fix-first Q1(a) closer: a toolmaker forms in a shortfall
@@ -169,6 +198,25 @@ class TestShortfallGate(unittest.TestCase):
         self.assertEqual(app.output, "tools")
         self.assertEqual([ln for ln in _energy_lines(w, TOWN_GRAIN)
                           if "tools" in ln], [])
+
+    def test_metal_exempt_in_shortfall_town(self):
+        # Second fix-first Q1(a) closer: a metal enterprise forms in a
+        # shortfall town -- the gate exempts output "metal" alongside
+        # "tools"; the metal chain feeds the toolmaker. Metal inputs
+        # (iron_ore + coal) resolve via operating mines (seeded, as
+        # the canonical run has); the resource: fallback supplies only
+        # the supplier string, not the raw-availability gate.
+        w = shortfall_world()
+        _seed_mines(w)  # mine supply for the metal raw-availability gate
+        self.assertGreater(w.grid_state[TOWN_GRAIN]["shortfall"], 0.0)
+        self.assertFalse(w._energy_shortfall_block(TOWN_GRAIN, "metal"))
+        self.assertTrue(w._energy_shortfall_block(TOWN_GRAIN, "food"))
+        self.assertEqual(len(_energy_lines(w, TOWN_GRAIN)), 1)
+        app = w.try_form_site(TOWN_GRAIN, "metal", "test")
+        self.assertIsNotNone(app)
+        self.assertEqual(app.output, "metal")
+        self.assertEqual([ln for ln in _energy_lines(w, TOWN_GRAIN)
+                          if "metal" in ln], [])
 
     def test_farm_blocked_in_shortfall(self):
         # (10) farms are gated by the same shortfall>0 check (shared helper).
@@ -215,13 +263,43 @@ class TestCanonicalSettlingCheck(unittest.TestCase):
                     shortfall_days[town].add(day)
                 if st.get("delivered", 0.0) > 0 and town not in first_delivered_day:
                     first_delivered_day[town] = day
-        # No NON-TOOLS enterprise/farm permit was submitted on a
-        # shortfall day (fix-first Q1(a): "tools" output is exempt).
+        # No NON-EXEMPT enterprise/farm permit was submitted on a
+        # shortfall day (second fix-first Q1(a): "tools" and "metal"
+        # outputs are exempt -- the metal chain feeds the toolmaker).
         gated = [p for p in cw.permits if p.kind in ("enterprise", "farm")]
         self.assertGreater(len(gated), 0)
-        bad = [p for p in gated if p.output != "tools"
+        bad = [p for p in gated if p.output not in ("tools", "metal")
                and p.submitted_day in shortfall_days[p.town]]
         self.assertEqual(bad, [])
+        # Metal chain formed: at least one metal permit, and at least
+        # one COMPLETED metal enterprise (a permit is not a site --
+        # construction draws tools_daily from finite site stock).
+        metal_permits = [p for p in gated if p.output == "metal"]
+        self.assertGreater(len(metal_permits), 0, msg="no metal permit")
+        metal_completed = [o for o in cw.operations.values()
+                           if o.output == "metal"]
+        self.assertGreater(len(metal_completed), 0,
+                           msg="no completed metal enterprise")
+        self.assertTrue(
+            any(cw.find_supplier("metal", t) is not None
+                for t in cw.towns),
+            msg="no metal supplier")
+        # HISTORIAN dissent (recorded, not adopted): report lumber +
+        # housing_material formation; zero formation with the bar passed
+        # is a residual for the panel, not a re-gate blocker.
+        lumber_permits = [p for p in gated if p.output == "lumber"]
+        housing_permits = [p for p in gated
+                           if p.output == "housing_material"]
+        lumber_completed = [o for o in cw.operations.values()
+                            if o.output == "lumber"]
+        housing_completed = [o for o in cw.operations.values()
+                             if o.output == "housing_material"]
+        print(f"[settling] metal permits={len(metal_permits)} "
+              f"completed={len(metal_completed)}; lumber "
+              f"permits={len(lumber_permits)} "
+              f"completed={len(lumber_completed)}; housing_material "
+              f"permits={len(housing_permits)} "
+              f"completed={len(housing_completed)}")
         # Formation happened on surplus days (not stranded).
         surplus_forms = [p for p in gated
                          if p.submitted_day not in shortfall_days[p.town]]
@@ -233,9 +311,10 @@ class TestCanonicalSettlingCheck(unittest.TestCase):
             gens = [o for o in cw.operations.values()
                     if o.town == town and o.kind == "generator"]
             self.assertGreater(len(gens), 0, msg=f"no generator in {town}")
-        # Fix-first Q1 settling measurement: delivered > 0 in every
-        # town by day 180, pf above the 0.50 floor everywhere at day
-        # 360, and tools actually produced (the deadlock break).
+        # Second fix-first Q1 settling measurement: delivered > 0 in
+        # every town by day 180, pf above the 0.50 floor everywhere at
+        # day 360, and tools actually produced (the deadlock break);
+        # metal enterprises completed and a metal supplier live.
         for town in cw.towns:
             self.assertIn(town, first_delivered_day,
                           msg=f"no delivery in {town} by day 360")
