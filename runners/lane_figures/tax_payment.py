@@ -248,6 +248,24 @@ def register(ctx):
         nd_spot_due[_ak] = (nd_spot_due.get(_ak, 0.0)
                             + float(_s.get("margin_due", 0.0)))
     nd_max_tax_day = max((_d for (_d, _o) in tax_row_due), default=0)
+    # New-data tombstone fix (re-rule panel 4265-4280 Q1(a)):
+    # {op: (closure_day, reason)} from the timeline (record data,
+    # never cw.operations). A closed op gets no TaxPayment row for
+    # the fiscal day after its last booking, so branch 3 must not
+    # fire on the closure boundary. Bound is reason-dependent
+    # (market.py _closure_reasons): input-starved closes BEFORE
+    # _merge_day -> skip iff _fday >= closure_day; grain-starved /
+    # bankruptcy close AFTER _merge_day -> skip iff _fday >
+    # closure_day. Unrecognized reasons default to the pre-
+    # _merge_day bound (>=). Branches 1+2 are never skipped.
+    nd_closed = {}
+    for _e in list(getattr(tax_fm_cw, "timeline", None) or []):
+        if getattr(_e, "kind", None) != "closure":
+            continue
+        _eid = str(getattr(_e, "entity_id", "") or "")
+        if _eid and _eid not in nd_closed:
+            nd_closed[_eid] = (int(getattr(_e, "day", 0)),
+                               str(getattr(_e, "reason", "") or ""))
     for _rday in sorted(nd_record):
         for _rop in sorted(nd_record[_rday]):
             _rent = nd_record[_rday][_rop]
@@ -257,6 +275,15 @@ def register(ctx):
             _mrate = float(_rent.get("margin_rate", 0.0))
             _fday = int(_rday) + 1
             _claimed = float(tax_row_due.get((_fday, _rop), 0.0))
+            _nd_cb = nd_closed.get(_rop)
+            _nd_skip_b3 = False
+            if _nd_cb is not None:
+                _cday, _creason = _nd_cb
+                if (_creason.startswith("grain-starved")
+                        or _creason.startswith("bankruptcy")):
+                    _nd_skip_b3 = _fday > _cday
+                else:
+                    _nd_skip_b3 = _fday >= _cday
             if (_rday, _rop) not in nd_spot_due:
                 tax_coverage_list.append(
                     f"tax coverage day {_fday}: operation {_rop} "
@@ -271,7 +298,8 @@ def register(ctx):
                     f"{nd_spot_due[(_rday, _rop)]:.6f} != actual "
                     f"{_actual:.6f} x margin_rate {_mrate:g}")
             elif (_mrate > 0.0 and _fday <= nd_max_tax_day
-                  and (_fday, _rop) not in tax_row_due):
+                  and (_fday, _rop) not in tax_row_due
+                  and not _nd_skip_b3):
                 tax_coverage_list.append(
                     f"tax coverage day {_fday}: operation {_rop} "
                     f"actual-output tax row missing, actual "

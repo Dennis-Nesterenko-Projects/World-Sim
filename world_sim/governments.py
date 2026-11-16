@@ -2691,6 +2691,24 @@ class GovernmentsWorld:
             _aod_spot_due[_ak] = (_aod_spot_due.get(_ak, 0.0)
                                   + float(_s.get("margin_due", 0.0)))
         _aod_max_tax_day = max((_d for (_d, _o) in _row_due), default=0)
+        # New-data tombstone fix (re-rule panel 4265-4280 Q1(a)):
+        # {op: (closure_day, reason)} from the timeline (record data,
+        # never cw.operations). A closed op gets no TaxPayment row for
+        # the fiscal day after its last booking, so branch 3 must not
+        # fire on the closure boundary. Bound is reason-dependent
+        # (market.py _closure_reasons): input-starved closes BEFORE
+        # _merge_day -> skip iff _fday >= closure_day; grain-starved /
+        # bankruptcy close AFTER _merge_day -> skip iff _fday >
+        # closure_day. Unrecognized reasons default to the pre-
+        # _merge_day bound (>=). Branches 1+2 are never skipped.
+        _aod_closed = {}
+        for _e in list(getattr(_fm_cw, "timeline", None) or []):
+            if getattr(_e, "kind", None) != "closure":
+                continue
+            _eid = str(getattr(_e, "entity_id", "") or "")
+            if _eid and _eid not in _aod_closed:
+                _aod_closed[_eid] = (int(getattr(_e, "day", 0)),
+                                     str(getattr(_e, "reason", "") or ""))
         for _rday in sorted(_aod):
             for _rop in sorted(_aod[_rday]):
                 _rent = _aod[_rday][_rop]
@@ -2700,6 +2718,15 @@ class GovernmentsWorld:
                 _mrate = float(_rent.get("margin_rate", 0.0))
                 _fday = int(_rday) + 1
                 _claimed = float(_row_due.get((_fday, _rop), 0.0))
+                _aod_cb = _aod_closed.get(_rop)
+                _aod_skip_b3 = False
+                if _aod_cb is not None:
+                    _cday, _creason = _aod_cb
+                    if (_creason.startswith("grain-starved")
+                            or _creason.startswith("bankruptcy")):
+                        _aod_skip_b3 = _fday > _cday
+                    else:
+                        _aod_skip_b3 = _fday >= _cday
                 if (_rday, _rop) not in _aod_spot_due:
                     gaps.append(f"tax coverage day {_fday}: operation "
                                 f"{_rop} actual-output booking row "
@@ -2714,7 +2741,8 @@ class GovernmentsWorld:
                                 f"actual {_actual:.6f} x margin_rate "
                                 f"{_mrate:g}")
                 elif (_mrate > 0.0 and _fday <= _aod_max_tax_day
-                      and (_fday, _rop) not in _row_due):
+                      and (_fday, _rop) not in _row_due
+                      and not _aod_skip_b3):
                     gaps.append(f"tax coverage day {_fday}: operation "
                                 f"{_rop} actual-output tax row missing, "
                                 f"actual {_actual:.6f} x margin_rate "
