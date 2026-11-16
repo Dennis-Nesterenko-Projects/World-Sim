@@ -773,6 +773,12 @@ class ConstructionWorld:
         self.grid_last_day: int = -1
         self.sites: Dict[str, CSite] = {}
         self.permits: List[PermitApplication] = []
+        # TC14 re-scoped tenth fix (eleventh panel 4215-4230): count
+        # of partial-skilled construction hires (mechanism (ii)
+        # firing: skilled shortfall covered by labourers). Diagnostic
+        # only -- the settling script reports it, never bars on it.
+        self._partial_skilled_hires: Dict[str, object] = {
+            "total": 0, "by_town": {}}
         # POPULATION TRAITS HOOK (2026-10-25): running per-town
         # counts of final permit decisions (approved /
         # approved_with_conditions / denied), incremented exactly
@@ -1612,6 +1618,13 @@ class ConstructionWorld:
             sk_shortfall = rem_sk - sk_from_free
             if rem_lab + sk_shortfall > led.free_lab + 1e-9:
                 return None
+            # TC14 re-scoped tenth fix (eleventh panel 4215-4230):
+            # count partial-skilled hires (mechanism (ii) firing:
+            # skilled shortfall covered by labourers).
+            if sk_from_free < rem_sk:
+                self._partial_skilled_hires["total"] += 1
+                _bt = self._partial_skilled_hires["by_town"]
+                _bt[town] = _bt.get(town, 0) + 1
             lab_hired = need_lab + sk_shortfall
             sk_hired = from_disp_sk + sk_from_free
         else:
