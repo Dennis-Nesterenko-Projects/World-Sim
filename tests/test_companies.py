@@ -314,3 +314,21 @@ def test_company_budget_plan():
     # (e.g. a waste hauler billing $2/unit, or a service
     # business billing at a positive price).
     assert any(c.budget_revenue_day > 0.0 for c in operating)
+
+
+def test_transform_merge_day_supplier_split():
+    """Transform-16020 Q1(b): _merge_day pays the recorded input
+    draw cost to the supplier company (not the buyer, not capital)
+    and debits capital gross. Short canonical run (30 days): the
+    draw/credit identity must already hold, and at least one
+    supplier credit row must exist."""
+    from runners.lane_figures.transform_settlement import (
+        run_canonical_and_verify)
+    res, _cw = run_canonical_and_verify(seed=20261024, days=30)
+    assert res["draw_eq_credit"], res["mismatches"][:5]
+    assert res["stock_nonnegative"], res["stock_negative"]
+    assert res["draws_le_production"], res["overdrawn"]
+    total_draw = sum(res["per_input_draw"].values())
+    total_credit = sum(res["per_input_credit"].values())
+    assert total_draw > 0.0, "no draws in 30 days"
+    assert abs(total_draw - total_credit) <= 1e-6
