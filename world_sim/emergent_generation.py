@@ -164,7 +164,6 @@ class Town:
     name: str
     population: float
     resources: Dict[str, float] = field(default_factory=dict)  # per-day supply
-    energy_supply: float = 500.0
     water_supply: float = 500.0
     # Step 6 (R6-1): Earth-mode cell attachment. None means
     # unattached (every the first entry town): cell_for_town maps such
@@ -494,13 +493,13 @@ class EmergentWorld:
             self._blocked_log.append(
                 f"day {self.day}: {output} in {town} blocked: labour pool exhausted")
             return None
-        # Energy / water capacity in town.
-        energy_used = sum(e.capacity for e in self.enterprises.values() if e.town == town) * ENERGY_PER_UNIT
+        # Water capacity in town. (TC14 Q3: the energy-capacity gate
+        # is deleted with the Town.energy_supply cap. EmergentWorld
+        # has no grid -- no grid_state, no _grid_allocate -- so the
+        # cap check cannot be re-pointed to grid delivered here; the
+        # live chain's hard gate is the grid-shortfall gate in
+        # ConstructionWorld.try_form_site (TC14 Q0(a)/Q1).)
         water_used = sum(e.capacity for e in self.enterprises.values() if e.town == town) * WATER_PER_UNIT
-        if energy_used + capacity * ENERGY_PER_UNIT > t.energy_supply:
-            self._blocked_log.append(
-                f"day {self.day}: {output} in {town} blocked: energy capacity")
-            return None
         if water_used + capacity * WATER_PER_UNIT > t.water_supply:
             self._blocked_log.append(
                 f"day {self.day}: {output} in {town} blocked: water capacity")
@@ -854,10 +853,7 @@ class EmergentWorld:
             wf = self.town_workforce(town)
             if wf > t.population * LABOUR_SHARE + 1e-9:
                 gaps.append(f"{town}: workforce {wf:.0f} exceeds labour pool {t.population * LABOUR_SHARE:.0f}")
-            energy = sum(e.capacity for e in self.enterprises.values() if e.town == town) * ENERGY_PER_UNIT
             water = sum(e.capacity for e in self.enterprises.values() if e.town == town) * WATER_PER_UNIT
-            if energy > t.energy_supply + 1e-9:
-                gaps.append(f"{town}: energy demand {energy:.0f} > supply {t.energy_supply:.0f}")
             if water > t.water_supply + 1e-9:
                 gaps.append(f"{town}: water demand {water:.0f} > supply {t.water_supply:.0f}")
         a = self.academia

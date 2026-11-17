@@ -163,3 +163,23 @@ def test_quick_start_court_and_organic_mode_still_works():
     world2 = JusticeWorld(seed=20261024)
     assert world2.courts == []
     assert world2.trades.schools == []
+
+
+def test_dismissed_on_delay_carries_court_id_through_appeals():
+    # TC14 fix-first Q2 closer: dismiss-on-delay must attribute the
+    # dismissing court, or _appeals dereferences None (courts.py:1380).
+    world, court = _world_with_court()
+    world.day = 10
+    d = world._file_dispute("contract", TOWN_IRON, "Plaintiff Co", "Defendant Co",
+                            "Metal", "Tools", 5000.0, "test contract", 0.5)
+    world.day = 31  # filed_day 10 + 21 >= CASE_WAIT_DISMISS_DAYS (20)
+    world._hear_cases()
+    assert d.outcome == "dismissed_on_delay"
+    assert d.court_id == court.entity_id
+    assert d.court_name == court.name
+    # Appeal path: claim 5000 >= APPEAL_CLAIM_MIN (2000.0). Force the
+    # rng gate so the _appeals f-string executes deterministically.
+    world.rng.random = lambda: 0.0
+    world._appeals()  # must not raise AttributeError
+    assert d.status == "appealed"
+    assert d.appeal_count == 1

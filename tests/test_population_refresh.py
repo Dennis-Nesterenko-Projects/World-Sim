@@ -455,9 +455,14 @@ def test_no_writer_no_earth_assumption():
         TOWN_TIMBER,
     ):
         assert banned not in text
-    # Q-PR-11b: town_energy_supply is a JUSTIFIED EXCLUSION, documented
-    # in the module header (live readers exist at
-    # emergent_generation.py try_form/validate, so the exclusion
-    # rests on interface-not-capability, not on absence of readers).
+    # Q-PR-11b (TC14 Q7, 2026-11-15): town_energy_supply is a
+    # JUSTIFIED EXCLUSION, documented in the module header. The ground
+    # is now the DELETION: Town.energy_supply was deleted (TC14 Q3),
+    # so there is no per-town supply field left to read, and grid
+    # delivered power is the only power number (via grid_state).
+    # The 2026-10-27 ground ("live readers exist at
+    # emergent_generation.py try_form/validate") is stale -- those
+    # reads were deleted with the cap.
     assert "town_energy_supply" in text
     assert "JUSTIFIED EXCLUSION" in text
+    assert "Town.energy_supply was DELETED" in text

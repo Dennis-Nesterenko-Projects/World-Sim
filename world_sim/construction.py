@@ -16,7 +16,10 @@ so they can be tuned rather than hidden:
   Required tools: 0.50 per planned worker.
   Required construction labour: the planned workforce itself, split
   70% labourers / 30% skilled, recruited from the town pool
-  (displaced workers first, then free labour).
+  (displaced workers first, then free labour). When free skilled
+  labour is short, the hire takes the skilled available and covers
+  the shortfall with labourers, headcount unchanged (TC14 redesign
+  Q9, register 4184-4200).
   Build duration by planned capacity: <=10 -> 2 days, <=20 -> 4 days,
   >20 -> 6 days.  Each day a site may advance one day only if it
   can take that day's share of materials and tools from the country
@@ -128,6 +131,13 @@ MAT_PRICES = {"lumber": 7.0, "metal": 8.0, "housing_material": 16.0, "tools": 25
 TOOLS_PER_WORKER = 0.50
 TOOL_WEAR_PER_CAP = 0.02
 SKILLED_SHARE = 0.30
+# TC14 eighth fix-first Q4: the pool shed leaves this much
+# headroom below the labour pool, absorbing same-day hiring
+# by subsystems that step after construction (services,
+# governments, courts, transport, market), which _recruit
+# cannot gate. Shed workers are re-recruitable (displaced
+# first), so the headroom also feeds the Q9 build queue.
+_POOL_SHED_HEADROOM = 30.0
 TRAINING_START = 0.50
 TRAINING_STEP = 0.15
 MINED_RESOURCES = {"iron_ore", "coal"}
@@ -140,8 +150,6 @@ MINED_RESOURCES = {"iron_ore", "coal"}
 # legacy min(caps, town potentials) timber rule (Q2 fallback).
 MINE_OPERATION_RESOURCES = {"iron_ore", "coal", "timber"}
 MINE_OUTPUTS = {"iron_ore": "Mine", "coal": "Mine", "timber": "Timber Camp"}
-ENERGY_PER_ENERGY_CAP = 20.0
-ENERGY_BASELINE = 50.0
 # --- energy grid constants (documented in run summary) ---
 WHOLESALE_PRICE = 4.0  # $/energy unit, generator -> distributor
 RETAIL_PRICE = 6.0  # $/energy unit, distributor -> consumers
@@ -279,6 +287,9 @@ class COperation:
     power_factor: float = 1.0  # grid-delivered power factor, set daily by grid allocation
     condition: float = 1.0  # generator condition, 1.0 = new, falls with use
     cash: float = 0.0  # company cash for generator/distributor operations
+    # TC14 seventh fix-first Q1(a)(ii) (register 4145-4160): input-ratio
+    # throttle, set daily by _allocation_and_closures (1.0 = unthrottled).
+    throttle_factor: float = 1.0
 
     @property
     def tool_factor(self) -> float:
@@ -291,9 +302,19 @@ class COperation:
         return 1.0
 
     @property
-    def effective_capacity(self) -> float:
+    def base_effective_capacity(self) -> float:
+        # Unthrottled capacity: the closure/pacing metric. Yesterday's
+        # throttle must not feed tomorrow's ratio (seventh fix-first
+        # Q1(a)(ii)).
         pf = self.power_factor if self.kind not in ("mine", "generator", "distributor", "energy") else 1.0
         return self.capacity * self.productivity_factor * self.training_factor * self.tool_factor * pf
+
+    @property
+    def effective_capacity(self) -> float:
+        # Throttled capacity: what the op actually produces and sells.
+        # getattr default: pre-fix checkpoints lack the field (same
+        # pattern as grace_until_day).
+        return self.base_effective_capacity * getattr(self, "throttle_factor", 1.0)
 
 
 @dataclass
@@ -752,6 +773,12 @@ class ConstructionWorld:
         self.grid_last_day: int = -1
         self.sites: Dict[str, CSite] = {}
         self.permits: List[PermitApplication] = []
+        # TC14 re-scoped tenth fix (eleventh panel 4215-4230): count
+        # of partial-skilled construction hires (mechanism (ii)
+        # firing: skilled shortfall covered by labourers). Diagnostic
+        # only -- the settling script reports it, never bars on it.
+        self._partial_skilled_hires: Dict[str, object] = {
+            "total": 0, "by_town": {}}
         # POPULATION TRAITS HOOK (2026-10-25): running per-town
         # counts of final permit decisions (approved /
         # approved_with_conditions / denied), incremented exactly
@@ -915,6 +942,11 @@ class ConstructionWorld:
         # strings stay the human record; these are the counters).
         self._water_blocks_today: Dict[str, int] = {}
         self._water_blocks_total: Dict[str, int] = {}
+        # Structured energy-gate block counts (TC14 Q0/Q1/Q6; the
+        # _blocked_log strings stay the human record; these are the
+        # counters, mirroring the water-gate pair above).
+        self._energy_blocks_today: Dict[str, int] = {}
+        self._energy_blocks_total: Dict[str, int] = {}
         # Water-supply creation values + expansion ledger (EN-P2
         # water leg, step 2 writer; step 0 only records the base).
         self.water_supply_base: Dict[str, float] = {
@@ -1377,17 +1409,6 @@ class ConstructionWorld:
                 total += e.effective_capacity * e.inputs[resource]
         return total
 
-    def usable_energy(self, town: str) -> float:
-        # Legacy helper, kept for compatibility: primitive baseline
-        # plus old energy enterprises plus grid generators.  The
-        # grid allocation (delivered power) is the authoritative
-        # figure in reports; this helper is no longer a formation
-        # blocker (see try_form_site: energy is a power factor,
-        # not a hard cap).
-        return ENERGY_BASELINE + sum(
-            e.capacity * ENERGY_PER_ENERGY_CAP for e in self.operations.values()
-            if e.town == town and e.kind in ("energy", "generator"))
-
     def energy_used(self, town: str) -> float:
         _ctx = getattr(self, "_formation_ctx", None)
         if _ctx is not None:
@@ -1569,7 +1590,14 @@ class ConstructionWorld:
         """Recruit (labourers, skilled) for `bucket` ('construction' or
         'operating' or 'faculty'). Displaced workers first. Returns
         None if the free + displaced pool is insufficient; on success
-        the counters are updated and displaced counts fall."""
+        the counters are updated and displaced counts fall.
+        TC14 redesign Q9 (register 4184-4200): the construction
+        bucket hires PARTIAL-skilled -- the skilled available plus
+        labourers covering the shortfall, headcount unchanged -- so
+        a site starts when free skilled labour is 0 but free
+        labourers suffice. Other buckets keep the strict gate (a
+        faculty hire cannot be a labourer). The returned mix is the
+        ACTUAL hire (labourers, skilled), not the requested split."""
         led = self.ledgers[town]
         need_lab = total * (1 - skilled_share)
         need_sk = total * skilled_share
@@ -1578,25 +1606,70 @@ class ConstructionWorld:
         from_disp_sk = min(need_sk, led.displaced_skilled)
         rem_lab = need_lab - from_disp_lab
         rem_sk = need_sk - from_disp_sk
-        if rem_lab > led.free_lab + 1e-9 or rem_sk > led.free_skilled + 1e-9:
-            return None
+        # TC14 redesign Q9 (register 4184-4200), mechanism (ii):
+        # partial-skilled recruitment for construction only. Hire
+        # the skilled available (free + displaced) and cover the
+        # shortfall with labourers; the site still gets `total`
+        # workers. Fails only when even the labourer cover does not
+        # fit the free labour pool. The graduates-pool decrement
+        # below uses the ACTUAL non-displaced skilled hire.
+        if bucket == "construction":
+            sk_from_free = min(rem_sk, led.free_skilled)
+            sk_shortfall = rem_sk - sk_from_free
+            if rem_lab + sk_shortfall > led.free_lab + 1e-9:
+                return None
+            # TC14 re-scoped tenth fix (eleventh panel 4215-4230):
+            # count partial-skilled hires (mechanism (ii) firing:
+            # skilled shortfall covered by labourers).
+            if sk_from_free < rem_sk:
+                self._partial_skilled_hires["total"] += 1
+                _bt = self._partial_skilled_hires["by_town"]
+                _bt[town] = _bt.get(town, 0) + 1
+            lab_hired = need_lab + sk_shortfall
+            sk_hired = from_disp_sk + sk_from_free
+        else:
+            if (rem_lab > led.free_lab + 1e-9
+                    or rem_sk > led.free_skilled + 1e-9):
+                return None
+            lab_hired = need_lab
+            sk_hired = need_sk
+            sk_from_free = rem_sk
         led.displaced_lab -= from_disp_lab
         led.displaced_skilled -= from_disp_sk
+        # TC14 eighth fix-first Q4(i): the graduates pool is a
+        # consumable stock. Skilled hiring beyond the base share
+        # (labour_pool x SKILLED_SHARE) draws it down by the excess
+        # of the NEW (non-displaced) skilled hire; displaced re-hires
+        # do not consume it (they already did on first hire). The
+        # decrement floors at 0 -- once the pool is empty, beyond-base
+        # hiring stops on its own via the free_skilled gate above
+        # (strict buckets); the construction bucket instead covers
+        # a skilled shortfall with labourers (redesign Q9), so its
+        # skilled hire is the available amount only.
+        # Faculty hires draw the same way (skilled_share 1.0).
+        _usage_sk = (led.employed_skilled + led.construction_skilled
+                     + led.faculty)
+        _base_sk = led.labour_pool * SKILLED_SHARE
+        _dec = (max(0.0, _usage_sk + sk_from_free - _base_sk)
+                - max(0.0, _usage_sk - _base_sk))
+        if _dec > 0.0:
+            led.graduates_skilled_pool = max(
+                0.0, led.graduates_skilled_pool - _dec)
         # Remove displaced PopulationGroup sizes proportionally is
         # approximated in the ledger; the group objects remain as a
         # record of displacement, with size reduced in step() reporting
         # via the ledger totals, not by editing every group here.
         if bucket == "construction":
-            led.construction_lab += need_lab
-            led.construction_skilled += need_sk
+            led.construction_lab += lab_hired
+            led.construction_skilled += sk_hired
         elif bucket == "operating":
-            led.employed_lab += need_lab
-            led.employed_skilled += need_sk
+            led.employed_lab += lab_hired
+            led.employed_skilled += sk_hired
         elif bucket == "faculty":
-            led.faculty += need_sk + need_lab  # faculty counted as skilled pool use
+            led.faculty += sk_hired + lab_hired  # faculty counted as skilled pool use
             # faculty counter is a headcount; skilled pool accounting
             # in free_skilled subtracts led.faculty as a whole.
-        return (need_lab, need_sk)
+        return (lab_hired, sk_hired)
 
     def _release_construction_to_operating(self, town: str, lab: float, sk: float) -> None:
         led = self.ledgers[town]
@@ -1930,6 +2003,14 @@ class ConstructionWorld:
         only.  Within-town distribution is simplified: local
         generation supplies its own town without a line."""
         if self.grid_last_day == self.day:
+            # TC14 third fix-first Q1(iii): a same-day re-call (sites
+            # completed after the grid phase change live demand) --
+            # refresh the stamped demand from live operations before
+            # returning, so the stamped demand matches grid_demand().
+            # The allocation itself is NOT re-run: delivered,
+            # shortfall and power_factor stay as stamped.
+            for town in self.towns:
+                self.grid_state[town]["demand"] = self.grid_demand(town)
             return
         self.grid_last_day = self.day
         # Generator outputs.
@@ -2467,6 +2548,11 @@ class ConstructionWorld:
                  + saturation
                  + app.appeal_bonus)
         score = max(0.0, min(1.0, score))
+        # TC14 fifth fix-first Q1(a) (register 4113-4128): first-entrant
+        # exempt permits delay but never deny -- floor the score at the
+        # delay threshold when no same-sector operation exists yet.
+        if same_count == 0 and app.output in ("tools", "metal", "lumber", "housing_material", "grain"):
+            score = max(score, 0.40)
         breakdown = {
             "baseline": 0.50, "economic": round(economic * auth.economic_weight * 0.30, 3),
             "safety_risk": round(-risk * auth.safety_weight * 1.20, 3),
@@ -2537,8 +2623,187 @@ class ConstructionWorld:
             f"other suppliers of {app.output} gain market power while supply stays low",
             app.entity_id, app.town))
 
+    def _log_permit_delay(self, app: PermitApplication, cause: str,
+                          score: float) -> None:
+        """TC14 eighth fix-first Q9 (register 4161-4183): per-permit
+        delay-cause split (score vs labour) for the settling script.
+        Lazily created; appended once per delay event."""
+        log = getattr(self, "_permit_delay_log", None)
+        if log is None:
+            log = self._permit_delay_log = []
+        same_count = sum(1 for e in self.operations.values()
+                         if e.town == app.town and e.sector == app.sector)
+        log.append({"day": self.day, "town": app.town,
+                    "output": app.output, "kind": app.kind,
+                    "cause": cause, "delay_count": app.delay_count,
+                    "score": round(score, 4), "same_count": same_count})
+
+    def _retry_pending_builds(self) -> None:
+        """TC14 eighth fix-first Q9 (register 4161-4183): retry queued
+        approved builds when construction labour frees. A queued permit
+        stays approved -- no status flip, no delay_count increment, no
+        re-decision. The old code cycled delay_count unboundedly (326
+        grain delays on fix-7, >=91% post-approval labour-delay). The
+        queue drains only when the Q4 pool fix frees labour (or other
+        hiring releases it)."""
+        pending = getattr(self, "_pending_builds", None) or []
+        if not pending:
+            return
+        still = []
+        for item in pending:
+            app = item["app"]
+            site = self._make_site(
+                app.town, app.output, app.inputs, app.price, app.margin,
+                app.sector, app.suppliers, item["cap"], item["wf"],
+                app.kind, app.resource, app.reason, fee=item["fee"],
+                generator_type=app.generator_type)
+            if site is None:
+                still.append(item)
+                continue
+            self._set_permit_status(app, item["decision"])
+            self.timeline.append(LogEntry(
+                self.day, "permit_approved" if item["decision"] == "approved" else "permit_conditions",
+                f"Permit for {app.town} {app.output}",
+                f"{item['decision']}: queued build started after labour freed, "
+                f"capacity {item['cap']:.0f}; approved day {item['approved_day']}",
+                app.entity_id, app.town))
+        self._pending_builds = still
+
+    def _shed_over_pool(self) -> None:
+        """TC14 eighth fix-first Q4(ii): pool-tracking release.
+        The labour pool shrinks as population falls (hunger) while
+        employment S is flat after hiring stops -- diag8: first
+        overshoot day 248 post-Q1/Q9, S ~3950 flat, pool 4035 ->
+        3772, overshoot +428.3 at day 360. When S exceeds the pool
+        (minus headroom), shed the excess -- construction sites
+        first, then operating ops, largest first -- into displaced,
+        so validate()'s S <= pool invariant holds every day. Shed
+        workers keep their op/site capacity (production is
+        training-based, not headcount-based); op/site workforce falls
+        with the headcount so wage bills and company workforce stay
+        consistent. Displaced workers are re-recruitable (displaced
+        first), so shedding also frees labour for the Q9 build
+        queue. Recorded in self._pool_shed_log for the settling
+        script.
+
+        TC14 pool-mechanics lane (twelfth panel 4231-4246, Q5):
+        ledger-backed shed. Each site/op take is capped at its
+        ledger counter, so the log can no longer count headcount
+        the ledger never held (the phantom: site labourers with
+        construction_lab already 0.0). When headcount is exhausted
+        but excess survives -- the residual is ledger-only
+        employed_skilled -- the remainder is released directly
+        from the ledger counters (employed_skilled first) into
+        displaced. Every logged unit now reduces S by exactly
+        that amount, so logged shed == true dS on every entry."""
+        for town in sorted(self.towns):
+            led = self.ledgers[town]
+            s = (led.employed_lab + led.employed_skilled
+                 + led.construction_lab + led.construction_skilled)
+            excess = s - (led.labour_pool - _POOL_SHED_HEADROOM)
+            if excess <= 1e-9:
+                continue
+            shed_lab = shed_sk = 0.0
+            # Construction first: reduce the sites' own headcounts
+            # (and planned workforce) so the later transfer to
+            # operating stays consistent.
+            for site in sorted(self.sites.values(),
+                               key=lambda st: st.entity_id):
+                if excess <= 1e-9:
+                    break
+                if site.town != town:
+                    continue
+                take_lab = min(excess, site.labourers,
+                               led.construction_lab)
+                site.labourers = max(0.0, site.labourers - take_lab)
+                site.planned_workforce = max(
+                    0.0, site.planned_workforce - take_lab)
+                led.construction_lab = max(
+                    0.0, led.construction_lab - take_lab)
+                shed_lab += take_lab
+                excess -= take_lab
+                take_sk = min(excess, site.skilled,
+                              led.construction_skilled)
+                site.skilled = max(0.0, site.skilled - take_sk)
+                site.planned_workforce = max(
+                    0.0, site.planned_workforce - take_sk)
+                led.construction_skilled = max(
+                    0.0, led.construction_skilled - take_sk)
+                shed_sk += take_sk
+                excess -= take_sk
+            # Then operating ops, largest first.
+            for op in sorted(self.operations.values(),
+                             key=lambda o: -(o.labourers + o.skilled)):
+                if excess <= 1e-9:
+                    break
+                if op.town != town:
+                    continue
+                take_lab = min(excess, op.labourers,
+                               led.employed_lab)
+                op.labourers = max(0.0, op.labourers - take_lab)
+                op.workforce = max(0.0, op.workforce - take_lab)
+                led.employed_lab = max(0.0, led.employed_lab - take_lab)
+                shed_lab += take_lab
+                excess -= take_lab
+                take_sk = min(excess, op.skilled,
+                              led.employed_skilled)
+                op.skilled = max(0.0, op.skilled - take_sk)
+                op.workforce = max(0.0, op.workforce - take_sk)
+                led.employed_skilled = max(
+                    0.0, led.employed_skilled - take_sk)
+                shed_sk += take_sk
+                excess -= take_sk
+            # TC14 pool-mechanics lane (twelfth panel 4231-4246, Q5):
+            # ledger-residual release. The caps above kill the
+            # phantom log (a take can no longer exceed its ledger
+            # counter), but when the ledger-only residual is all
+            # that remains -- employed_skilled with zero op/site
+            # headcount behind it, the observed breach state -- the
+            # headcount loops shed nothing and excess survives.
+            # Release the remainder directly from the ledger
+            # counters (employed_skilled first), into displaced,
+            # logging only ledger-real amounts. The cascade covers
+            # the excess whenever S allows it (S is the sum of the
+            # four counters, excess < S while the pool is positive),
+            # so day-end S lands on pool - 30.
+            for _attr, _is_sk in (("employed_skilled", True),
+                                  ("employed_lab", False),
+                                  ("construction_skilled", True),
+                                  ("construction_lab", False)):
+                if excess <= 1e-9:
+                    break
+                _avail = getattr(led, _attr)
+                _rel = min(excess, _avail)
+                if _rel <= 1e-9:
+                    continue
+                setattr(led, _attr, _avail - _rel)
+                if _is_sk:
+                    shed_sk += _rel
+                else:
+                    shed_lab += _rel
+                excess -= _rel
+            if shed_lab + shed_sk > 1e-9:
+                led.displaced_lab += shed_lab
+                led.displaced_skilled += shed_sk
+                log = getattr(self, "_pool_shed_log", None)
+                if log is None:
+                    log = self._pool_shed_log = []
+                log.append({"day": self.day, "town": town,
+                            "shed_lab": round(shed_lab, 2),
+                            "shed_sk": round(shed_sk, 2),
+                            "s_before": round(s, 2),
+                            "pool": round(led.labour_pool, 2)})
+                self.timeline.append(LogEntry(
+                    self.day, "pool_shed", f"Pool shed in {town}",
+                    f"labour pool shrank below employment: shed "
+                    f"{shed_lab:.1f} labourers + {shed_sk:.1f} skilled "
+                    f"to displaced (S {s:.1f} vs pool "
+                    f"{led.labour_pool:.1f})",
+                    "", town))
+
     def _process_permits(self) -> None:
         self._permits_sync()
+        self._retry_pending_builds()
         for app in list(self.permits):
             if app.status not in ("pending", "delayed") or self.day < app.decision_day:
                 continue
@@ -2549,6 +2814,7 @@ class ConstructionWorld:
             app.support, app.opposition = support, opposition
             if decision == "delayed":
                 app.delay_count += 1
+                self._log_permit_delay(app, "score", score)
                 self._set_permit_status(app, "delayed")
                 app.decision_day = self.day + 3
                 self.timeline.append(LogEntry(
@@ -2584,6 +2850,7 @@ class ConstructionWorld:
                 if recruited is None:
                     self._set_permit_status(app, "delayed")
                     app.delay_count += 1
+                    self._log_permit_delay(app, "labour", score)
                     app.decision_day = self.day + 3
                     self.timeline.append(LogEntry(
                         self.day, "permit_delayed", f"Permit for {app.town} academia",
@@ -2637,6 +2904,7 @@ class ConstructionWorld:
                     if recruited is None:
                         self._set_permit_status(app, "delayed")
                         app.delay_count += 1
+                        self._log_permit_delay(app, "labour", score)
                         app.decision_day = self.day + 3
                         self.timeline.append(LogEntry(
                             self.day, "permit_delayed", f"Permit for {app.town} power_line",
@@ -2687,12 +2955,35 @@ class ConstructionWorld:
                     app.sector, app.suppliers, cap, wf, app.kind, app.resource,
                     app.reason, fee=fee, generator_type=app.generator_type)
                 if site is None:
-                    self._set_permit_status(app, "delayed")
-                    app.delay_count += 1
-                    app.decision_day = self.day + 3
+                    # TC14 eighth fix-first Q9: the permit stays
+                    # approved; the site enters the build queue and is
+                    # retried when labour frees -- no status flip, no
+                    # delay_count increment, no re-decision.
+                    self._log_permit_delay(app, "labour", score)
+                    self._set_permit_status(app, decision)
+                    _pc = self.permit_decisions_by_town.setdefault(
+                        app.town, {"approved": 0, "denied": 0})
+                    _pc["approved"] += 1
+                    ident = self._identity_distance(app)
+                    if ident > 0.2:
+                        for sec in {e.sector for e in self.operations.values() if e.town == app.town}:
+                            if sec != app.sector:
+                                self.rival_grievance[(app.town, sec)] = (
+                                    self.rival_grievance.get((app.town, sec), 0.0) + 0.05)
+                    key = (app.town, app.sector)
+                    self.applicant_reputation[key] = min(1.0, self.applicant_reputation.get(key, 0.60) + 0.02)
+                    auth = self.authorities[app.town]
+                    auth.trust = min(1.0, auth.trust + (0.02 if decision == "approved" else 0.01))
+                    pending = getattr(self, "_pending_builds", None)
+                    if pending is None:
+                        pending = self._pending_builds = []
+                    pending.append({"app": app, "cap": cap, "wf": wf,
+                                    "fee": fee, "decision": decision,
+                                    "approved_day": self.day})
                     self.timeline.append(LogEntry(
-                        self.day, "permit_delayed", f"Permit for {app.town} {app.output}",
-                        "delayed: construction labour unavailable at approval",
+                        self.day, "permit_approved" if decision == "approved" else "permit_conditions",
+                        f"Permit for {app.town} {app.output}",
+                        f"{decision}: score {score:.2f}, build queued -- construction labour unavailable, retries when labour frees (no re-decision)",
                         app.entity_id, app.town))
                     continue
                 self._set_permit_status(app, decision)
@@ -2727,6 +3018,18 @@ class ConstructionWorld:
             return None
         if old.denied_day is None or self.day < old.denied_day + 5:
             return None
+        # TC14 fifth fix-first Q1(c) (register 4113-4128): the energy
+        # gate is a hard formation gate -- an appeal re-files through
+        # the same gate, so a denied non-exempt permit cannot re-enter
+        # on a shortfall day. Exempt outputs pass unchanged
+        # (_energy_shortfall_block returns False for them).
+        # TC14 sixth fix-first Q1(d) (register 4129-4144): mine
+        # reapplies are carved out -- fresh mine formation is
+        # by-design exempt (mines never call the gate), so gating the
+        # reapply channel for the same mine is incoherent churn
+        # (1179/1825 blocked reapplies, all mine outputs, seed A/B).
+        if old.kind != "mine" and self._energy_shortfall_block(old.town, old.output):
+            return None
         new = self._apply_for_permit(
             old.town, old.output, old.inputs, old.price, old.margin,
             old.sector, old.suppliers, old.capacity, old.workforce,
@@ -2756,6 +3059,13 @@ class ConstructionWorld:
             # housing production could never start once the seed
             # stockpile is spent.  It is built from lumber + metal.
             mats["housing_material"] = 0.0
+        if output == "lumber":
+            # Bootstrap exception (TC14 fourth fix-first ruling
+            # Q1(a)(2), register 4097-4112): a lumber works cannot
+            # require lumber to build itself, otherwise lumber
+            # production could never start once the seed stockpile
+            # is spent.  It is built from metal + housing material.
+            mats["lumber"] = 0.0
         return mats
 
     def _make_site(self, town: str, output: str, inputs: Dict[str, float],
@@ -2876,6 +3186,32 @@ class ConstructionWorld:
             f"day {self.day}: {label} in {town} blocked: gate {refusal}")
         return True
 
+    def _energy_shortfall_block(self, town: str, output: str) -> bool:
+        """TC14 Q0(a)/Q1/Q6: hard formation gate on same-day grid shortfall.
+
+        Block iff grid_state[town].shortfall > 0 AND output NOT IN
+        {"tools", "metal", "lumber", "housing_material"} (third
+        fix-first ruling register 4079-4096 Q1(a): the whole material
+        chain feeding the toolmaker is exempt -- lumber exhaustion
+        stalled all construction under the two-output exemption).
+        Unstamped worlds (no _grid_allocate yet) read shortfall 0.0 and
+        pass, like the Step 6 gates on unattached towns. Mines,
+        generators, lines and distributors never call this gate
+        (separate, ungated formation paths -- the escape from a
+        shortfall town); farms call it from try_form_farm with
+        output "farm" (still gated). Returns True when blocked.
+        """
+        if output in ("tools", "metal", "lumber", "housing_material"):
+            return False
+        st = self.grid_state.get(town, {})
+        if st.get("shortfall", 0.0) > 0:
+            self._blocked_log.append(
+                f"day {self.day}: {output} in {town} blocked: energy shortfall")
+            self._energy_blocks_today[town] = self._energy_blocks_today.get(town, 0) + 1
+            self._energy_blocks_total[town] = self._energy_blocks_total.get(town, 0) + 1
+            return True
+        return False
+
     def try_form_site(self, town: str, output: str, reason_kind: str) -> Optional[PermitApplication]:
         """Candidate formation, old checks, but the result is a PERMIT
         application.  No site starts until approval (see _process_permits)."""
@@ -2957,11 +3293,20 @@ class ConstructionWorld:
             self._blocked_log.append(
                 f"day {self.day}: {output} in {town} blocked: labour pool exhausted")
             return None
-        # Energy: NOT a hard cap in the grid world.  A site can form
-        # even if grid power is short; it will operate at a reduced
-        # power factor (0.5 + 0.5 * delivered/demand) until generators
-        # and lines catch up.  Mines/generators/distributors are
-        # exempt from this factor in effective_capacity anyway.
+        # Energy: HARD GATE (TC14 Q0(a)/Q1, panel ruling register
+        # 4020-4036). A site cannot form while its town is in grid
+        # shortfall (same-day grid_state, computed by _grid_allocate
+        # before the formation phase). Once formed, a site operates
+        # at a reduced power factor (0.5 + 0.5 * delivered/demand)
+        # until generators and lines catch up. Mines/generators/
+        # distributors/lines never call this gate (separate, ungated
+        # formation paths -- the escape from a shortfall town);
+        # farms call the same helper from try_form_farm.
+        # Third fix-first ruling register 4079-4096 Q1(a): outputs
+        # "tools", "metal", "lumber", "housing_material" are exempt
+        # (the material chain feeding the toolmaker must form).
+        if self._energy_shortfall_block(town, output):
+            return None
         if self.water_used(town) + capacity * WATER_PER_UNIT > self.towns[town].water_supply + 1e-9:
             self._blocked_log.append(
                 f"day {self.day}: {output} in {town} blocked: water capacity")
@@ -2981,6 +3326,18 @@ class ConstructionWorld:
         for item, qty in inputs.items():
             if item in RESOURCE_PRICES:
                 supply = self._resource_supply(item)
+                # TC14 fourth fix-first ruling Q1(a)(1) (register
+                # 4097-4112): raw-gate bootstrap. A mined resource
+                # with no operating mine yet reads geological
+                # potential instead of mine supply, so the first
+                # enterprise using that resource can form (mirrors
+                # find_supplier :1734-1743). Never touch
+                # _resource_supply globally -- try_form_mine reads
+                # live mine supply to decide whether a mine is needed.
+                if (item in MINE_OPERATION_RESOURCES
+                        and self._mine_supply(item) <= 0):
+                    supply = sum(t.resources.get(item, 0.0)
+                                 for t in self.towns.values())
                 demand = self._resource_demand(item)
                 stock_cover = self._resource_stock_cover(item)
                 if demand + capacity * qty > supply + stock_cover + 1e-9:
@@ -3150,6 +3507,11 @@ class ConstructionWorld:
         workforce = capacity
         if (_used + workforce > led.labour_pool + 1e-9):
             return None
+        # Energy: same hard gate as try_form_site (TC14 Q6) -- farms
+        # draw via energy_used, so a farm cannot form in a shortfall
+        # town. Shared helper, called from both formation paths.
+        if self._energy_shortfall_block(town, "farm"):
+            return None
         if self.water_used(town) + capacity * WATER_PER_UNIT > self.towns[town].water_supply + 1e-9:
             self._blocked_log.append(
                 f"day {self.day}: farm in {town} blocked: water capacity")
@@ -3260,7 +3622,77 @@ class ConstructionWorld:
             if site.progress >= site.duration:
                 self._open_site(site)
 
+    def _pacing_open_allowed(self, site: CSite) -> bool:
+        """TC14 seventh fix-first Q1(a)(i) (register 4145-4160): formation
+        and closure must agree on live supply. Re-check raw
+        availability before opening a site whose output consumes a
+        mined resource: if opening it would push the global
+        allocation ratio for that resource below STARVED_RATIO, the
+        cohort would starve and close in 3 days
+        (_allocation_and_closures), so defer the opening -- the site
+        stays pending and is retried daily as timber/ore/coal caps
+        grow. Mirrors the closure metric exactly (same supply and
+        demand sums as _allocation_and_closures); the prospective
+        demand uses the op's MAXIMUM ATTAINABLE effective capacity --
+        planned_capacity x productivity_max (TOOLS_PRODUCTIVITY_BOOST
+        for tools, 1.0 else) x 1.0 training x 1.0 tool_factor x 1.0 pf
+        -- not its opening-day capacity: the sixth fix paced on
+        opening-day effcap (TRAINING_START 0.50) while closures kill
+        on live trained effcap, so demand doubled after opening and
+        the ratio halved below 0.5. The op itself still opens at
+        TRAINING_START (see _open_site); only the pacing estimate
+        uses the maximum. Demand sums use base (unthrottled)
+        effective capacity so yesterday's throttle never feeds
+        tomorrow's ratio. Mine/farm/distributor/power_line/academia
+        sites have no direct mined-resource inputs and always pass."""
+        if site.kind in ("power_line", "academia"):
+            return True
+        if site.kind in ("mine", "farm"):
+            inputs: Dict[str, float] = {}
+        elif site.kind in ("energy", "generator"):
+            spec = GENERATOR_TYPES.get(site.generator_type,
+                                       GENERATOR_TYPES["coal"])
+            inputs = ({"coal": spec["fuel_per_output"]}
+                      if spec["fuel"] == "coal" else {})
+        elif site.kind == "distributor":
+            inputs = {}
+        else:
+            inputs, _, _ = TRANSFORMS[site.output]
+        mine_inputs = {r: q for r, q in inputs.items()
+                       if r in MINE_OPERATION_RESOURCES}
+        if not mine_inputs:
+            return True
+        productivity_max = (TOOLS_PRODUCTIVITY_BOOST
+                            if site.output == "tools" else 1.0)
+        effcap = site.planned_capacity * productivity_max
+        for resource, qty in mine_inputs.items():
+            demand = sum(o.base_effective_capacity * o.inputs.get(resource, 0.0)
+                         for o in self.operations.values())
+            supply = self._mine_supply(resource)
+            total = demand + effcap * qty
+            ratio = 1.0 if total <= 0 else min(1.0, supply / total)
+            if ratio < STARVED_RATIO:
+                deferred = getattr(self, "_pacing_deferred", None)
+                if deferred is None:
+                    deferred = self._pacing_deferred = {}
+                deferred[site.output] = deferred.get(site.output, 0) + 1
+                self._pacing_deferred_total = (
+                    getattr(self, "_pacing_deferred_total", 0) + 1)
+                self.timeline.append(LogEntry(
+                    self.day, "construction_pacing_deferred", site.name,
+                    f"pacing: {site.output} open deferred in {site.town} -- "
+                    f"{resource} ratio would be {ratio:.2f} < {STARVED_RATIO} "
+                    f"(supply {supply:.1f}, demand {demand:.1f} + "
+                    f"{effcap * qty:.1f})",
+                    site.entity_id, site.town))
+                return False
+        return True
+
     def _open_site(self, site: CSite) -> None:
+        # TC14 sixth fix-first Q1(b): pacing gate -- a deferred site
+        # stays pending and is retried daily by _advance_sites.
+        if not self._pacing_open_allowed(site):
+            return
         del self.sites[site.entity_id]
         self.sites_opened += 1
         if site.kind == "power_line":
@@ -3447,7 +3879,10 @@ class ConstructionWorld:
         _demand: Dict[str, float] = {}
         _mine_cap_lists: Dict[str, List[float]] = {r: [] for r in MINE_OPERATION_RESOURCES}
         for _op in self.operations.values():
-            _cap = _op.effective_capacity
+            # Seventh fix-first Q1(a)(ii): demand from BASE (unthrottled)
+            # effective capacity -- yesterday's throttle must not feed
+            # tomorrow's ratio.
+            _cap = _op.base_effective_capacity
             for _item, _qty in _op.inputs.items():
                 _demand[_item] = _demand.get(_item, 0.0) + _cap * _qty
             if _op.kind == "mine" and _op.resource in _mine_cap_lists:
@@ -3481,11 +3916,33 @@ class ConstructionWorld:
             if not direct:
                 continue
             ratio = min(ratios[r] for r in direct)
-            if ratio < STARVED_RATIO:
+            # TC14 seventh fix-first Q1(a)(ii) (register 4145-4160):
+            # throttle production by the input ratio (scale by ratio
+            # when < 1.0); close only when the ratio is exactly 0
+            # sustained STARVED_DAYS_TO_CLOSE days. The throttle set
+            # here applies to the market phase today and to
+            # tomorrow's pool add (the pool add runs before this
+            # method in step(), so today's add uses yesterday's
+            # throttle -- a one-day lag, by construction).
+            op.throttle_factor = ratio if ratio < 1.0 else 1.0
+            if ratio < 1.0:
+                _tlog = getattr(self, "_throttle_log", None)
+                if _tlog is None:
+                    _tlog = self._throttle_log = []
+                _binding = min(direct, key=lambda r: ratios[r])
+                _tlog.append({
+                    "day": self.day, "op_id": op.entity_id,
+                    "output": op.output, "town": op.town,
+                    "resource": _binding, "ratio": ratio,
+                    "throttle_factor": op.throttle_factor,
+                    "base_effcap": op.base_effective_capacity,
+                    "throttled_effcap": op.effective_capacity,
+                })
+            if ratio == 0.0:
                 op.starved_days += 1
                 if op.starved_days >= STARVED_DAYS_TO_CLOSE:
                     self._close_operation(
-                        op, f"input-starved: allocation {ratio:.2f} < {STARVED_RATIO} "
+                        op, f"input-starved: allocation {ratio:.2f} == 0 "
                             f"for {STARVED_DAYS_TO_CLOSE} days")
             else:
                 op.starved_days = 0
@@ -3730,6 +4187,7 @@ class ConstructionWorld:
         # counters before the formation phase. Read-only state only.
         self._update_grain_stock_estimate()
         self._water_blocks_today = {}
+        self._energy_blocks_today = {}
         # Academia-start hook runs before _advance_academia so day 1
         # already uses real start state (and so _advance_academia
         # cannot spuriously fire stage 1 tutoring on day 1 first).
@@ -3941,6 +4399,11 @@ class ConstructionWorld:
         for key in list(self.applicant_grievance):
             gr, res = self.applicant_grievance[key]
             self.applicant_grievance[key] = (gr * 0.90, res * 0.98)
+        # TC14 eighth fix-first Q4(ii): pool-tracking release, last
+        # in the day so it sees every construction hire (permits
+        # above). Other subsystems hire after this step; the headroom
+        # in _POOL_SHED_HEADROOM absorbs them.
+        self._shed_over_pool()
 
     def run(self, days: int) -> "ConstructionWorld":
         for _ in range(days):

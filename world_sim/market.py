@@ -632,6 +632,13 @@ class MarketWorld:
         self._tc1_op_fills_pending: Dict[str, float] = {}
         self._tc1_pool_pending: Dict[str, float] = {}
         self.transfer_log: List[Dict[str, object]] = []
+        # TC14 seventh fix-first Q1(b) (register 4145-4160, diag7):
+        # every _penalty call (payer/payee/contract/kind/amount/good).
+        self._penalty_log: List[Dict[str, object]] = []
+        # TC14 seventh fix-first Q1(c): demand_interm counterfactual
+        # -- the clearing with skipped housing/furniture demand
+        # included, logged whenever it differs from the real clearing.
+        self._demand_interm_cf_log: List[Dict[str, object]] = []
         # R7: transfer-tax shares that could not be paid to any
         # government (town in neither registry nor settlement
         # map, or a missing county/town government) are recorded
@@ -939,10 +946,23 @@ class MarketWorld:
             "amount": round(amount, 4), "tax": round(tax, 4)})
         return tax
 
-    def _penalty(self, payer, payee, amount: float, kind: str) -> None:
+    def _penalty(self, payer, payee, amount: float, kind: str,
+                 contract_id=None, good=None, town=None) -> None:
         """Untaxed penalty transfer (breach / shortfall fee)."""
         if amount <= 0.0 or payer is None or payee is None:
             return
+        # TC14 seventh fix-first Q1(b) (diag7): log every penalty
+        # with payer/payee/contract/kind/amount/good. The log is the
+        # instrumentation; the transfer itself is unchanged and there
+        # is no cap and no housing exemption (ruled diagnostic-first).
+        self._penalty_log.append({
+            "day": self.day, "kind": kind,
+            "payer": getattr(payer, "entity_id", None),
+            "payer_name": getattr(payer, "name", "?"),
+            "payee": getattr(payee, "entity_id", None),
+            "payee_name": getattr(payee, "name", "?"),
+            "amount": round(amount, 4),
+            "contract_id": contract_id, "good": good, "town": town})
         payer.cash -= amount
         payee.cash += amount
         # Distributor cash ledgers track every distributor cash
@@ -1173,7 +1193,9 @@ class MarketWorld:
             fee = CONTRACT_SHORTFALL_FEE_RATE * missing * c.price
             buyer = reg.companies.get(c.buyer_id) if reg else None
             seller = reg.companies.get(c.seller_id) if reg else None
-            self._penalty(buyer, seller, fee, "shortfall_fee")
+            self._penalty(buyer, seller, fee, "shortfall_fee",
+                          contract_id=c.contract_id, good=c.good,
+                          town=c.town)
             c.shortfall_fees_paid += fee
             c.shortfall_windows.append(
                 (c.window_start, c.window_ordered, c.window_share))
@@ -1257,37 +1279,70 @@ class MarketWorld:
         supply = sum(seller_cap.values())
         demand_final = cw.final_demand(town, good) if good in NEEDS else 0.0
         buyers_down = self._downstream_buyers(town, good)
-        demand_interm = sum(d for _op, d in buyers_down)
+        # TC14 seventh fix-first Q1(c) (register 4145-4160): the sixth
+        # fix's skip below removes housing/furniture demand items, but
+        # demand_interm was still computed from the FULL buyers_down
+        # above it, so skipped demand inflated the clearing premium
+        # for the other buyers. Exclude the skipped outputs here, so
+        # demand matches the items that can actually fill.
+        demand_interm = sum(d for op, d in buyers_down
+                            if op.output not in ("housing_material", "furniture"))
+        demand_interm_all = sum(d for _op, d in buyers_down)
         demand = demand_final + demand_interm
         unfilled = max(0.0, demand - supply)
-        premium = min(unfilled / demand, 1.0) if demand > 0 else 0.0
-        bid = ref * (1.0 + premium)
-        # Clearing price: volume-weighted matched asks + bid, halved.
         matched_vol = min(supply, demand)
-        ask_mean: Optional[float] = None
-        if matched_vol > 0:
-            order = sorted(seller_cap,
-                           key=lambda e: seller_ask[e] / seller_q[e])
-            rem = matched_vol
-            ask_sum = 0.0
-            ask_vol = 0.0
-            for eid in order:
-                take = min(seller_cap[eid], rem)
-                ask_sum += seller_ask[eid] * take
-                ask_vol += take
-                rem -= take
-                if rem <= 0:
-                    break
-            ask_mean = ask_sum / ask_vol if ask_vol > 0 else bid
-            clearing = (ask_mean + bid) / 2.0 if demand > 0 else ask_mean
-        elif supply > 0:
-            ask_mean = (sum(seller_ask[e] * seller_cap[e]
+
+        def _clear(dem: float):
+            # Clearing price for a given demand: volume-weighted
+            # matched asks + bid, halved. One shared helper for the
+            # real clearing and the counterfactual below, so the two
+            # cannot drift apart.
+            _unfilled = max(0.0, dem - supply)
+            _premium = min(_unfilled / dem, 1.0) if dem > 0 else 0.0
+            _bid = ref * (1.0 + _premium)
+            _matched = min(supply, dem)
+            _ask: Optional[float] = None
+            if _matched > 0:
+                _order = sorted(seller_cap,
+                                key=lambda e: seller_ask[e] / seller_q[e])
+                _rem = _matched
+                _ask_sum = 0.0
+                _ask_vol = 0.0
+                for _eid in _order:
+                    _take = min(seller_cap[_eid], _rem)
+                    _ask_sum += seller_ask[_eid] * _take
+                    _ask_vol += _take
+                    _rem -= _take
+                    if _rem <= 0:
+                        break
+                _ask = _ask_sum / _ask_vol if _ask_vol > 0 else _bid
+                _clearing = (_ask + _bid) / 2.0 if dem > 0 else _ask
+            elif supply > 0:
+                _ask = (sum(seller_ask[e] * seller_cap[e]
                             for e in seller_cap) / supply)
-            clearing = ask_mean
-        elif demand > 0:
-            clearing = bid
-        else:
-            clearing = None
+                _clearing = _ask
+            elif dem > 0:
+                _clearing = _bid
+            else:
+                _clearing = None
+            return _premium, _bid, _clearing, _ask
+
+        premium, bid, clearing, ask_mean = _clear(demand)
+        # Counterfactual: the clearing with skipped demand included
+        # (the sixth-fix behaviour). Logged whenever it differs, so
+        # the settling script can measure the exclusion's price effect
+        # within-run (Q1(c) falsifier: metal clearing moves >5% on
+        # exclusion).
+        if demand_interm_all != demand_interm:
+            _prem_all, _bid_all, _clear_all, _ask_all = _clear(
+                demand_final + demand_interm_all)
+            self._demand_interm_cf_log.append({
+                "day": day, "town": town, "good": good,
+                "demand": demand,
+                "demand_all": demand_final + demand_interm_all,
+                "premium": premium, "premium_all": _prem_all,
+                "clearing": clearing, "clearing_all": _clear_all,
+            })
 
         # Demand items, in fill priority order: backlog lots oldest
         # first, then today's orders (household, then downstream
@@ -1311,6 +1366,16 @@ class MarketWorld:
             items.append(["household", demand_final, "today"])
             today_items_demand += demand_final
         for op, d in buyers_down:
+            # TC14 sixth fix-first Q1(a) (register 4129-4144): the
+            # market double-charges housing/furniture ops for inputs
+            # whose cost is already netted in their margin (no paying
+            # buyer exists for their output) -- cash negative day 1,
+            # bankrupt in 10-21d. Skipping the demand item removes the
+            # fill, the _transfer, the pair-history and the contract.
+            # Production needs no inputs, so no production quantity
+            # changes.
+            if op.output in ("housing_material", "furniture"):
+                continue
             comp = reg.company_for_source(op.entity_id) if reg else None
             if comp is None:
                 # No cash account: demand exists but no buyer item
@@ -1421,6 +1486,66 @@ class MarketWorld:
                      if (reg is not None and dist is not None) else None)
         stock_open = dist.stock if dist is not None else 0.0
         seller_remaining = dict(seller_cap)
+        # TC14 redesign Q1 (register 4184-4200): in-market-day
+        # live-surplus formation -- buy at formation. The step-5
+        # scan reads the surplus only after the buy window closed,
+        # so a distributor formed there first buys on D+1, after
+        # the surplus flow has vanished (unsold flow is not stock:
+        # it is recorded in the MarketDayRecord only). Form HERE,
+        # inside _market_day, when the niche (cond1) and a live
+        # producer (cond3) exist AND today's live flow is surplus
+        # AND a clearing price exists: Phase 2 then buys on the
+        # formation day itself (Phase 1 deliveries preserve or
+        # increase the surplus, so the gate still holds at Phase
+        # 2). The full scan (arbitrage / intermediation) still
+        # runs at step 5; this hook fires the live-surplus path
+        # only, and only when no distributor exists for this
+        # (town, good) yet. The scan record is appended when
+        # formation is attempted (formed False on a sponsor /
+        # staff wait), mirroring the step-5 precedent; step 5
+        # then appends its own record for the same day, since the
+        # distributor still does not exist.
+        if (reg is not None and dist is None
+                and clearing is not None and clearing > 0):
+            _hist = self.history.get((town, good), deque())
+            if len(_hist) >= WINDOW_DAYS:
+                _today_remaining = sum(float(it[1]) for it in items
+                                       if it[2] == "today")
+                _supply_remaining = sum(seller_remaining.values())
+                _live_surplus = _supply_remaining - _today_remaining
+                if _live_surplus > 0.0:
+                    # Today's history tuple, built from the same
+                    # live locals _market_day appends at its end
+                    # (:2387) -- the step-5 scan evaluates cond1/
+                    # cond3 on the window INCLUDING today, so the
+                    # hook must too: on the window ending yesterday
+                    # cond1 flips a day late and step 5 pre-empts
+                    # the hook (smoke75: live-surplus formed days
+                    # 69/73 via step 5, bought 0.0). The synthetic
+                    # tuple is identical in construction to the
+                    # appended one, so the predicate matches step 5
+                    # exactly; the record's today_surplus is the
+                    # tuple balance (supply - demand), as at step 5.
+                    _today_tuple = (
+                        day, supply - demand,
+                        max(0.0, demand - supply), demand, clearing,
+                        supply < demand, supply > demand, backlog_open)
+                    _scan = self._niche_scan_record(
+                        town, good, day,
+                        list(_hist) + [_today_tuple],
+                        supply - demand, reg,
+                        live_flow_surplus=_live_surplus)
+                    if _scan["live_surplus"]:
+                        _formed = self._form_distributor(
+                            town, good, day, reg, _scan)
+                        _scan["formed"] = _formed
+                        self.niche_scans.append(_scan)
+                        dist = self._distributor_for(town, good)
+                        dist_comp = (reg.companies.get(dist.company_id)
+                                     if (reg is not None
+                                         and dist is not None) else None)
+                        stock_open = (dist.stock
+                                      if dist is not None else 0.0)
         pair_fulfilled: Dict[Tuple[str, str], float] = {}
         pair_ordered: Dict[Tuple[str, str], float] = {}
         flow_to_buyers = 0.0
@@ -1727,7 +1852,9 @@ class MarketWorld:
                     pair_ordered.get((c.buyer_id, c.seller_id), 0.0) + order
             if shortfall > 0:
                 fee = CONTRACT_BREACH_FEE_RATE * shortfall * c.price
-                self._penalty(seller_comp_obj, buyer_comp, fee, "breach_fee")
+                self._penalty(seller_comp_obj, buyer_comp, fee, "breach_fee",
+                              contract_id=c.contract_id, good=c.good,
+                              town=c.town)
                 c.breach_fees_paid += fee
                 c.breached += shortfall
                 c.outstanding -= shortfall
@@ -2431,6 +2558,171 @@ class MarketWorld:
                     f"{fulfilled_days} fulfilled days.")
 
     # -- distributor scan / formation --------------------------------------
+    def _niche_scan_record(self, town: str, good: str, day: int,
+                           hist, today_surplus: float, reg,
+                           live_flow_surplus=None):
+        """Build the niche-scan record for (town, good) from the
+        trailing history window. Pure computation, no side effects:
+        the same record _scan_distributors used to build inline
+        (TC14 redesign Q1, register 4184-4200 -- extracted so the
+        in-market-day live-surplus hook in _market_day can evaluate
+        the identical predicate on the live flow). `today_surplus`
+        is the tuple balance of the current
+        day (supply - demand), recorded for comparability with
+        step 5: from the appended history tuple at step 5, from
+        the synthetic today tuple inside _market_day (built from
+        the same live locals the appended tuple uses). The
+        live-surplus PREDICATE uses the buyable flow surplus
+        (`live_flow_surplus`, passed by the hook): the tuple
+        balance understates today's demand, so a tuple-surplus
+        day need not be buyable. At step 5 the flow surplus is
+        unmeasurable (the day's flows already happened), so the
+        record's live_surplus there is the tuple-based diagnostic
+        and never triggers formation."""
+        # h = (day, balance, unmet, demand, clearing, shortage, surplus)
+        unmet_days = sum(1 for h in hist if h[5])
+        surplus_days = sum(1 for h in hist if h[6])
+        mean_unfilled = sum(h[2] for h in hist) / len(hist)
+        mean_demand = sum(h[3] for h in hist) / len(hist)
+        cond1 = (unmet_days >= NICHE_MIN_UNMET_DAYS
+                 and mean_demand > 0
+                 and mean_unfilled >= NICHE_MIN_UNFILLED_SHARE
+                 * mean_demand)
+        # Condition 2: spread across shortage/surplus days.
+        shortage_prices = [h[4] for h in hist
+                           if h[5] and h[4] is not None]
+        surplus_prices = [h[4] for h in hist
+                          if h[6] and h[4] is not None]
+        # Mean surplus -> next shortage gap (holding days).
+        holding_days = None
+        last_surplus = None
+        gaps = []
+        for h in hist:
+            if h[6]:
+                last_surplus = h[0]
+            elif h[5] and last_surplus is not None:
+                gaps.append(h[0] - last_surplus)
+                last_surplus = None
+        if gaps:
+            holding_days = sum(gaps) / len(gaps)
+        snap = self._policy_snapshot or {}
+        pol = snap.get(town, {})
+        local_fee = pol.get("town_fee", 0.01)
+        road = pol.get("road_factor", 1.0)
+        mean_shortage_price = (sum(shortage_prices) / len(shortage_prices)
+                               if shortage_prices else None)
+        mean_surplus_price = (sum(surplus_prices) / len(surplus_prices)
+                              if surplus_prices else None)
+        spread = None
+        cost = None
+        cond2 = False
+        if (mean_shortage_price is not None
+                and mean_surplus_price is not None
+                and holding_days is not None):
+            spread = mean_shortage_price - mean_surplus_price
+            storage_unit = local_fee * mean_shortage_price
+            handling = BASE_HANDLING / road if road > 0 else BASE_HANDLING
+            cost = storage_unit * holding_days + handling
+            cond2 = spread >= cost
+        # Condition 3: a producing enterprise with live
+        # allocation history in this town for this good
+        # (pair history is keyed by company ids).
+        sellers = self._producers(town, good)
+        cond3 = False
+        for op in sellers:
+            sc = reg.company_for_source(op.entity_id) \
+                if reg is not None else None
+            if sc is None:
+                continue
+            for k, ph in self.pair_history.items():
+                if (k[1] == sc.entity_id and k[2] == good
+                        and k[3] == town and len(ph) > 0
+                        and sum(d.fulfilled for d in ph) > 0):
+                    cond3 = True
+                    break
+            if cond3:
+                break
+        # Condition 4 (fix build, owner decision): a
+        # BACKLOG-CLEARING day in the window -- a day with
+        # real demand whose flow covers all carried backlog
+        # plus all of that day's demand. This is what makes
+        # formation strict: flow-surplus days alone (or a
+        # transient window while downstream demand is still
+        # 0) do not form a distributor. Clearing days are
+        # counted from the same trailing-30 history; a day
+        # with no recorded backlog_open never counts.
+        clearing_days = sum(1 for h in hist
+                            if _is_clearing_tuple(h))
+        cond4 = clearing_days >= 1
+        # TC14 eighth fix-first Q1 (register 4161-4183):
+        # live-surplus fast path -- the trailing-30 conditions
+        # are hindsight: surplus ends day 47 but the window
+        # only sees it a week later, so distributors form on
+        # stale surplus and never buy (bought=sold=0.0,
+        # bankrupt days 82/88/89 on the $500 seed). Form when
+        # the niche (cond1) and a live producer (cond3) exist
+        # AND today itself is a surplus day (today's flow
+        # balance > 0). The 30-day window floor still applies
+        # (len(hist) >= WINDOW_DAYS above), so earliest
+        # formation is day 30, inside surplus window 15-47.
+        # Stock-buy variant REJECTED (breaks netting
+        # attribution -- distributor_bought_by_op keyed
+        # (day, op)).
+        # The live-surplus path fires on a BUYABLE surplus:
+        # the live flow surplus above all of today's demand (the
+        # Phase 2 gate's quantity), not the tuple balance, which
+        # understates today's demand (it excludes the tool-pool
+        # items and unmatched downstream) -- fix-8: 3/11
+        # live-surplus distributors never bought, all tools
+        # pairs, formed on tuple-surplus days with no flow
+        # surplus. Inside _market_day the hook passes the live
+        # flow surplus; at step 5 it is unmeasurable (the day's
+        # flows already happened), so step 5 no longer forms on
+        # this path at all (see _scan_distributors).
+        if live_flow_surplus is None:
+            live_surplus = today_surplus > 0.0
+        else:
+            live_surplus = live_flow_surplus > 0.0
+        live_surplus_path = cond1 and cond3 and live_surplus
+        # Intermediation path (sale-backing lane): in a pure
+        # shortage world there is no surplus day, so cond2
+        # (spread) can never be True and cond4 (a
+        # backlog-clearing day) can never be True either.
+        # A food distributor that intermediates the flow --
+        # buying the day's flow and selling it from stock --
+        # is still viable when the niche (cond1) and a live
+        # producer (cond3) exist.  Scoped to food only; the
+        # arbitrage path is unchanged.
+        intermediation = (good == "food" and cond1 and cond3
+                          and surplus_days == 0)
+        formation_path = ("live-surplus" if live_surplus_path
+                          else "intermediation-shortage"
+                          if intermediation else "arbitrage")
+        return {
+            "day": day, "town": town, "good": good,
+            "unmet_days": unmet_days, "surplus_days": surplus_days,
+            "mean_unfilled": round(mean_unfilled, 2),
+            "mean_demand": round(mean_demand, 2),
+            "mean_shortage_price": round(mean_shortage_price, 4)
+            if mean_shortage_price is not None else None,
+            "mean_surplus_price": round(mean_surplus_price, 4)
+            if mean_surplus_price is not None else None,
+            "cond1": cond1, "cond2": cond2, "cond3": cond3,
+            "cond4": cond4, "clearing_days": clearing_days,
+            "formation_path": formation_path,
+            "live_surplus": live_surplus_path,
+            "today_surplus": round(today_surplus, 2),
+            "spread": round(spread, 4) if spread is not None else None,
+            "cost": round(cost, 4) if cost is not None else None,
+            "holding_days": holding_days,
+            # TC14 sixth fix-first Q1(c) (register 4129-4144):
+            # record the live policy inputs the cost term was
+            # computed from -- package targeting is
+            # economy-dependent, so a test must read the live
+            # fee, not a hardcoded one.
+            "local_fee": local_fee, "road_factor": road,
+            "formed": False}
+
     def _scan_distributors(self, day: int, reg) -> None:
         if reg is None:
             return
@@ -2441,111 +2733,25 @@ class MarketWorld:
                 hist = self.history.get((town, good), deque())
                 if len(hist) < WINDOW_DAYS:
                     continue
-                # h = (day, balance, unmet, demand, clearing, shortage, surplus)
-                unmet_days = sum(1 for h in hist if h[5])
-                surplus_days = sum(1 for h in hist if h[6])
-                mean_unfilled = sum(h[2] for h in hist) / len(hist)
-                mean_demand = sum(h[3] for h in hist) / len(hist)
-                cond1 = (unmet_days >= NICHE_MIN_UNMET_DAYS
-                         and mean_demand > 0
-                         and mean_unfilled >= NICHE_MIN_UNFILLED_SHARE
-                         * mean_demand)
-                # Condition 2: spread across shortage/surplus days.
-                shortage_prices = [h[4] for h in hist
-                                   if h[5] and h[4] is not None]
-                surplus_prices = [h[4] for h in hist
-                                  if h[6] and h[4] is not None]
-                # Mean surplus -> next shortage gap (holding days).
-                holding_days = None
-                last_surplus = None
-                gaps = []
-                for h in hist:
-                    if h[6]:
-                        last_surplus = h[0]
-                    elif h[5] and last_surplus is not None:
-                        gaps.append(h[0] - last_surplus)
-                        last_surplus = None
-                if gaps:
-                    holding_days = sum(gaps) / len(gaps)
-                snap = self._policy_snapshot or {}
-                pol = snap.get(town, {})
-                local_fee = pol.get("town_fee", 0.01)
-                road = pol.get("road_factor", 1.0)
-                mean_shortage_price = (sum(shortage_prices) / len(shortage_prices)
-                                       if shortage_prices else None)
-                mean_surplus_price = (sum(surplus_prices) / len(surplus_prices)
-                                      if surplus_prices else None)
-                spread = None
-                cost = None
-                cond2 = False
-                if (mean_shortage_price is not None
-                        and mean_surplus_price is not None
-                        and holding_days is not None):
-                    spread = mean_shortage_price - mean_surplus_price
-                    storage_unit = local_fee * mean_shortage_price
-                    handling = BASE_HANDLING / road if road > 0 else BASE_HANDLING
-                    cost = storage_unit * holding_days + handling
-                    cond2 = spread >= cost
-                # Condition 3: a producing enterprise with live
-                # allocation history in this town for this good
-                # (pair history is keyed by company ids).
-                sellers = self._producers(town, good)
-                cond3 = False
-                for op in sellers:
-                    sc = reg.company_for_source(op.entity_id) \
-                        if reg is not None else None
-                    if sc is None:
-                        continue
-                    for k, ph in self.pair_history.items():
-                        if (k[1] == sc.entity_id and k[2] == good
-                                and k[3] == town and len(ph) > 0
-                                and sum(d.fulfilled for d in ph) > 0):
-                            cond3 = True
-                            break
-                    if cond3:
-                        break
-                # Condition 4 (fix build, owner decision): a
-                # BACKLOG-CLEARING day in the window -- a day with
-                # real demand whose flow covers all carried backlog
-                # plus all of that day's demand. This is what makes
-                # formation strict: flow-surplus days alone (or a
-                # transient window while downstream demand is still
-                # 0) do not form a distributor. Clearing days are
-                # counted from the same trailing-30 history; a day
-                # with no recorded backlog_open never counts.
-                clearing_days = sum(1 for h in hist
-                                    if _is_clearing_tuple(h))
-                cond4 = clearing_days >= 1
-                # Intermediation path (sale-backing lane): in a pure
-                # shortage world there is no surplus day, so cond2
-                # (spread) can never be True and cond4 (a
-                # backlog-clearing day) can never be True either.
-                # A food distributor that intermediates the flow --
-                # buying the day's flow and selling it from stock --
-                # is still viable when the niche (cond1) and a live
-                # producer (cond3) exist.  Scoped to food only; the
-                # arbitrage path is unchanged.
-                intermediation = (good == "food" and cond1 and cond3
-                                  and surplus_days == 0)
-                formation_path = ("intermediation-shortage"
-                                  if intermediation else "arbitrage")
-                scan = {
-                    "day": day, "town": town, "good": good,
-                    "unmet_days": unmet_days, "surplus_days": surplus_days,
-                    "mean_unfilled": round(mean_unfilled, 2),
-                    "mean_demand": round(mean_demand, 2),
-                    "mean_shortage_price": round(mean_shortage_price, 4)
-                    if mean_shortage_price is not None else None,
-                    "mean_surplus_price": round(mean_surplus_price, 4)
-                    if mean_surplus_price is not None else None,
-                    "cond1": cond1, "cond2": cond2, "cond3": cond3,
-                    "cond4": cond4, "clearing_days": clearing_days,
-                    "formation_path": formation_path,
-                    "spread": round(spread, 4) if spread is not None else None,
-                    "cost": round(cost, 4) if cost is not None else None,
-                    "holding_days": holding_days,
-                    "formed": False}
-                if (cond1 and cond2 and cond3 and cond4) or intermediation:
+                today_hist = (hist[-1] if hist and hist[-1][0] == day
+                              else None)
+                today_surplus = (float(today_hist[1])
+                                 if today_hist is not None else 0.0)
+                scan = self._niche_scan_record(
+                    town, good, day, hist, today_surplus, reg)
+                # TC14 redesign Q1 (register 4184-4200): the
+                # live-surplus path does NOT form here. The tuple
+                # balance cannot tell whether a buy is possible
+                # (it understates today's demand); only the
+                # in-market-day hook measures the buyable flow
+                # surplus, so the hook is the sole live-surplus
+                # former. The record still carries live_surplus
+                # (diagnostic: a tuple-surplus day the hook
+                # declined for want of a flow surplus).
+                if ((scan["cond1"] and scan["cond2"] and scan["cond3"]
+                        and scan["cond4"])
+                        or scan["formation_path"]
+                        == "intermediation-shortage"):
                     formed = self._form_distributor(
                         town, good, day, reg, scan)
                     scan["formed"] = formed
@@ -2563,20 +2769,15 @@ class MarketWorld:
                 f"Day {day}: niche passes for {town} {good} but no "
                 f"sponsor holds ${DISTRIBUTOR_SEED:.0f} spare; formation waits.")
             return False
-        from world_sim.companies import Company
-        dist_id = self._next_id("mktdist")
-        name = f"{town} {good} Distribution D{day}"
-        comp = Company(
-            entity_id=reg._next_id("company"), name=name, town=town,
-            kind="distributor", sector="Distribution",
-            cash=DISTRIBUTOR_SEED, cash_start=DISTRIBUTOR_SEED,
-            formed_day=day)
-        reg.add(comp)
-        sponsor.cash -= DISTRIBUTOR_SEED
-        self.mkt_seed_out_total += DISTRIBUTOR_SEED
-        self.mkt_seed_in_total += DISTRIBUTOR_SEED
         # Staff: minimum 2, 1 per 200 units/day handled (day-1 need
         # uses the niche mean unfilled as the handled estimate).
+        # TC14 redesign Q1 (register 4184-4200): the staff floor is
+        # a FORMATION requirement, not a request -- _hire_staff
+        # clamps to headroom, so a distributor formed on headroom
+        # < 2 would have no handling capacity and could never buy.
+        # Hire BEFORE creating the company: on headroom < 2 the
+        # formation waits (no company, no sponsor cash taken), the
+        # partial hire is released, exactly like the sponsor wait.
         need = max(DISTRIBUTOR_MIN_STAFF,
                    float(scan.get("mean_unfilled", 0.0))
                    / DISTRIBUTOR_UNITS_PER_STAFF)
@@ -2591,6 +2792,25 @@ class MarketWorld:
             hired = float(need)
         else:
             hired = self._hire_staff(town, float(need))
+            if hired < DISTRIBUTOR_MIN_STAFF:
+                self._release_staff(town, hired)
+                self.events.append(
+                    f"Day {day}: niche passes for {town} {good} but "
+                    f"skilled headroom {hired:.0f} < "
+                    f"{DISTRIBUTOR_MIN_STAFF}; formation waits.")
+                return False
+        from world_sim.companies import Company
+        dist_id = self._next_id("mktdist")
+        name = f"{town} {good} Distribution D{day}"
+        comp = Company(
+            entity_id=reg._next_id("company"), name=name, town=town,
+            kind="distributor", sector="Distribution",
+            cash=DISTRIBUTOR_SEED, cash_start=DISTRIBUTOR_SEED,
+            formed_day=day)
+        reg.add(comp)
+        sponsor.cash -= DISTRIBUTOR_SEED
+        self.mkt_seed_out_total += DISTRIBUTOR_SEED
+        self.mkt_seed_in_total += DISTRIBUTOR_SEED
         d = Distributor(
             dist_id=dist_id, company_id=comp.entity_id, name=name,
             town=town, good=good, formed_day=day, staff=hired,

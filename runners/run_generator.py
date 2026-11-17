@@ -46,15 +46,15 @@ def build_world() -> EmergentWorld:
         Town(TOWN_IRON, 12000,
              {"iron_ore": 400, "coal": 300, "timber": 50, "grain": 30,
               "herbs": 0, "fibre": 20},
-             energy_supply=600, water_supply=400),
+             water_supply=400),
         Town(TOWN_GRAIN, 9000,
              {"iron_ore": 20, "coal": 20, "timber": 100, "grain": 400,
               "herbs": 20, "fibre": 80},
-             energy_supply=500, water_supply=600),
+             water_supply=600),
         Town(TOWN_TIMBER, 6000,
              {"iron_ore": 50, "coal": 50, "timber": 300, "grain": 200,
               "herbs": 100, "fibre": 50},
-             energy_supply=400, water_supply=400),
+             water_supply=400),
     ]
     distances = {(TOWN_IRON, TOWN_GRAIN): 2.0,
                  (TOWN_IRON, TOWN_TIMBER): 3.0,
@@ -99,7 +99,7 @@ def run() -> None:
         (VAULT / "Entities" / f"town_{town.name.lower()}.md").write_text(
             f"# {town.name}\n\n- Population: {fmt(town.population)}\n"
             f"- Resources (per day): {', '.join(f'{k} {fmt(v)}' for k, v in town.resources.items())}\n"
-            f"- Energy supply: {fmt(town.energy_supply)}, water supply: {fmt(town.water_supply)}\n")
+            f"- Water supply: {fmt(town.water_supply)}\n")
         rewritten += 1
     print("Day | Enterprises | Factions | Academia | Wealth | Displaced")
     for day in range(1, DAYS + 1):

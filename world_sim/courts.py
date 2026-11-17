@@ -1156,6 +1156,12 @@ class JusticeWorld:
                     dispute.status = "decided"
                     dispute.decided_day = self.day
                     dispute.outcome = "dismissed_on_delay"
+                    # TC14 fix-first Q2 (register 4037-4049): attribute
+                    # the dismissing court, mirroring the heard branch
+                    # below -- _appeals dereferences court.legitimacy
+                    # via dispute.court_id and crashes on None.
+                    dispute.court_id = court.entity_id
+                    dispute.court_name = court.name
                     court.legitimacy = max(0.0, court.legitimacy - 0.02)
                     self.events.append(CourtEvent(
                         self.day, "case_dismissed_on_delay", dispute.entity_id,

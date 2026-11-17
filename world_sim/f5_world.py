@@ -85,6 +85,13 @@ class F5World:
         self.book.step(self.day)
         self.g1.step(self.day)
         self._step_modules()
+        # TC14 re-scoped tenth fix (eleventh panel 4215-4230), Q2 (a)
+        # shed-after-all: first point after all hiring + demographics
+        # refresh (ConstructionWorld exits first, its shed fires first
+        # in the day; MarketWorld/TransportLeg hire after it). The
+        # second shed catches post-shed hiring; no-op when
+        # S <= pool - _POOL_SHED_HEADROOM (30.0).
+        self.fertility.cw._shed_over_pool()
         filled_day = float(self.book.filled_today)
         book_totals = self.book.totals()
         self.records.append(F5DayRecord(

@@ -79,7 +79,6 @@ _FIRST_RESOURCES = (
     {"iron_ore": 50, "coal": 50, "timber": 300,
      "grain": 200, "herbs": 100, "fibre": 50},
 )
-_FIRST_ENERGY = (600.0, 500.0, 400.0)
 _FIRST_WATER = (400.0, 600.0, 400.0)
 _FIRST_ROUTES = ((0, 1, 120.0), (0, 2, 180.0), (1, 2, 90.0))
 _FIRST_ABSTRACT = ((0, 1, 2.0), (0, 2, 3.0), (1, 2, 2.0))
@@ -243,7 +242,6 @@ def first_entry_kwargs(seed: int = SEED) -> Dict:
                          county_grain: n["county_grain"] + " County"},
         "town_resources": {t: dict(r) for t, r in
                            zip(towns, _FIRST_RESOURCES)},
-        "energy_supply": {t: v for t, v in zip(towns, _FIRST_ENERGY)},
         "water_supply": {t: v for t, v in zip(towns, _FIRST_WATER)},
         "route_km": {(towns[a], towns[b]): km
                      for a, b, km in _FIRST_ROUTES},
@@ -318,7 +316,13 @@ def second_entry_kwargs(seed: int = SEED) -> Dict:
         town_resources[town] = dict(zip(_RESOURCES, vec))
 
     rng_sup = _stream(seed, "second|supplies")
-    energy_supply = {t: float(rng_sup.randint(300, 600)) for t in towns}
+    # TC14 Q3: the energy draw is deleted with the cap. Advance the
+    # shared stream by exactly one draw per town -- the draws the
+    # deleted energy dict used to consume -- so the water draws below
+    # (Valmont 430, Thornson 412) and route_km/abstract after them
+    # are bit-identical to before (stream-coupling condition).
+    for _ in towns:
+        rng_sup.randint(300, 600)
     water_supply = {t: float(rng_sup.randint(300, 600)) for t in towns}
     route_km = float(rng_sup.randint(60, 200))
     abstract = math.ceil(route_km / 60.0)
@@ -354,7 +358,6 @@ def second_entry_kwargs(seed: int = SEED) -> Dict:
         "county_towns": {county_id: [capital, border]},
         "county_names": {county_id: county_word + " County"},
         "town_resources": town_resources,
-        "energy_supply": energy_supply,
         "water_supply": water_supply,
         "route_km": {(capital, border): route_km},
         "treasury_starts": {"country": 120000.0, "state": 30000.0,
