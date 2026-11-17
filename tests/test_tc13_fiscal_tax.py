@@ -51,8 +51,26 @@ def _seed_prior_day(cw, op, netted, day=0, margin_due=None,
                  "distributor_2b_qty": 0.0})
 
 
+def _seed_actual_record(cw, op, actual, day=0, margin_rate=None, country=""):
+    # New-data lane: seed the independent actual-output record the
+    # way _merge_day writes it at booking -- one entry per booking
+    # row, (day, op) -> (actual, margin_rate snapshotted at booking).
+    # country resolves from the registry when not given.
+    if margin_rate is None:
+        margin_rate = op.margin
+    if not country:
+        country = ""
+    rec = getattr(cw, "actual_output_by_day", None)
+    if rec is None:
+        rec = cw.actual_output_by_day = {}
+    rec.setdefault(int(day), {})[op.entity_id] = {
+        "actual": float(actual), "margin_rate": float(margin_rate),
+        "town": str(op.town), "country": str(country)}
+
+
 def _world_with_op(cash, margin=2.0, capacity=100.0, kind="enterprise",
-                   countries=None):
+                   countries=None, output="metal", actual=None,
+                   output_basis="capacity"):
     """GovernmentsWorld with one taxed operation and its company.
 
     The company registry rides the world's shared cw, exactly as
@@ -67,10 +85,10 @@ def _world_with_op(cash, margin=2.0, capacity=100.0, kind="enterprise",
                    source_id="op_test_1", cash=cash)
     reg.add(comp)
     op = COperation(entity_id="op_test_1", name="op_test_1",
-                    town=TOWN_IRON, output="metal", inputs={},
+                    town=TOWN_IRON, output=output, inputs={},
                     capacity=capacity, workforce=0.0, labourers=0.0,
                     skilled=0.0, price=1.0, margin=margin,
-                    sector="metal", kind=kind)
+                    sector=output, kind=kind)
     cw.operations[op.entity_id] = op
     # :23646 base (c): the flat base is the op's prior-day netted
     # margin, so the fixture seeds prior-day booking rows at full
@@ -78,8 +96,14 @@ def _world_with_op(cash, margin=2.0, capacity=100.0, kind="enterprise",
     # row, day-2 dues the day-1 row, so the legacy due assertions
     # (22.0 = 200.0 x 0.11) keep their values. The new closing
     # tests below control the rows explicitly instead.
-    _seed_prior_day(cw, op, capacity * margin, day=0)
-    _seed_prior_day(cw, op, capacity * margin, day=1)
+    _seed_prior_day(cw, op, capacity * margin, day=0,
+                    output_basis=output_basis)
+    _seed_prior_day(cw, op, capacity * margin, day=1,
+                    output_basis=output_basis)
+    if output in ("grain", "food"):
+        # _merge_day books grain/food ops on food_actual_prev.
+        cw.food_actual_prev = {op.entity_id: float(actual if actual is not None
+                                                   else capacity)}
     return w, cw, reg, comp, op
 
 
@@ -1571,3 +1595,53 @@ def test_fix4_closed_op_forged_due_skipped_and_counted(tmp_path):
     out = _recompute(w, tmp_path)
     assert (out["report"]["tax_payment"]
             ["tax_coverage_skipped_closed_op_rows"] == 1)
+
+
+def test_newdata_delete_live_fails_both_readers(tmp_path):
+    # DELETE-live (panel 4064-4078 Q1 (i)): the prior-day spot booking
+    # row is deleted BEFORE the fiscal step reads it -> netted 0.0 ->
+    # due 0.0, readers pass while the op produced output that day. The
+    # independent actual-output record (written by _merge_day at
+    # booking) still holds actual 100.0 for day 0, so both readers
+    # fire exactly one gap: the booking row is missing.
+    w, cw, reg, comp, op = _world_with_op(100000.0)
+    country = w._registry().country_of_town(op.town)
+    _seed_actual_record(cw, op, 100.0, day=0, country=country)
+    cw.spot_margin_rows[:] = [r for r in cw.spot_margin_rows
+                             if not (r.get("day") == 0
+                                     and r.get("operation_id") == op.entity_id)]
+    _fiscal(w, cw, day=1)
+    gaps = _coverage_gaps(w)
+    assert gaps == ["tax coverage day 1: operation op_test_1 "
+                    "actual-output booking row missing, actual 100.000000 "
+                    "x margin_rate 2, claimed due 0.000000"]
+    assert _per_level_gaps(w) == []
+    assert _row_internal_gaps(w) == []
+    assert _recompute_gaps(w, tmp_path) == gaps
+
+
+def test_newdata_spot_due_down_actual_live_fails_both_readers(tmp_path):
+    # SPOT-DUE-DOWN-ACTUAL-live (panel 4064-4078 Q1): the spot booking
+    # row's netted margin is forged DOWN before the fiscal step reads
+    # it, margin_due AND margin_paid_from_capital lowered together so
+    # the per-row identity still holds and §3.1's expected due drops
+    # to the forged row due. The record still holds actual 100.0 at
+    # margin_rate 2, so both readers fire exactly one gap: the row's
+    # margin_due (100.0) != actual x margin_rate (200.0).
+    w, cw, reg, comp, op = _world_with_op(100000.0, output="food",
+                                          actual=100.0,
+                                          output_basis="actual")
+    country = w._registry().country_of_town(op.town)
+    _seed_actual_record(cw, op, 100.0, day=0, country=country)
+    for r in cw.spot_margin_rows:
+        if r.get("day") == 0 and r.get("operation_id") == op.entity_id:
+            r["margin_due"] = 100.0
+            r["margin_paid_from_capital"] = 100.0
+    _fiscal(w, cw, day=1)
+    gaps = _coverage_gaps(w)
+    assert gaps == ["tax coverage day 1: operation op_test_1 "
+                    "actual-output margin_due 100.000000 != actual "
+                    "100.000000 x margin_rate 2"]
+    assert _per_level_gaps(w) == []
+    assert _row_internal_gaps(w) == []
+    assert _recompute_gaps(w, tmp_path) == gaps
