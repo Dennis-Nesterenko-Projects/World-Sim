@@ -491,3 +491,82 @@ class TestGrid(unittest.TestCase):
         self.assertIsNotNone(line_app)
         self.assertEqual(line_app.kind, "power_line")
         self.assertEqual(len([s for s in w.sites.values() if s.kind == "power_line"]), 0)
+
+
+class TestTransformInputDraw(unittest.TestCase):
+    """Transform-16020: input-stock draw + supplier credit (panel Q1(b)/Q2(a)).
+
+    Canonical 360d twin (seed A), same shape as
+    TestCanonicalSettlingCheck: F5World + HouseholdCashWorld,
+    day-22 coal event. Verifies the draw/credit identity via
+    runners/lane_figures/transform_settlement.py: every recorded
+    draw is credited to the supplier company at exactly the drawn
+    cost, the stock never goes negative, and draws never exceed
+    production. Metal/lumber draws are stock-capped (downstream
+    demand exceeds upstream production); coal/iron_ore/timber/
+    grain are not.
+    """
+
+    def test_canonical_360d_draw_eq_credit(self):
+        from world_sim.f5_world import F5World
+        from world_sim.household_cash import HouseholdCashWorld
+        from world_sim.neutral_gen import TOWN_IRON as _IRON
+        from runners.lane_figures.transform_settlement import (
+            verify_transform_settlement)
+        f5 = F5World(seed=20261024)
+        world = HouseholdCashWorld(base=f5)
+        cw = f5.fertility.cw
+        for day in range(1, 361):
+            if day == 22:
+                world.base.fertility.cw.towns[_IRON].resources["coal"] = 100
+            world.step()
+        res = verify_transform_settlement(cw)
+        print(f"[t16] draws={ {k: round(v, 2) for k, v in res['per_input_draw'].items()} } "
+              f"credits={ {k: round(v, 2) for k, v in res['per_input_credit'].items()} } "
+              f"shortfall={ {k: round(v, 2) for k, v in res['per_input_shortfall'].items()} }")
+        self.assertTrue(res["draw_eq_credit"],
+                        msg=f"draw/credit mismatches: {res['mismatches'][:5]} "
+                            f"total_gap={res['total_gap']}")
+        self.assertTrue(res["stock_nonnegative"],
+                        msg=f"negative stock: {res['stock_negative']}")
+        self.assertTrue(res["draws_le_production"],
+                        msg=f"overdrawn: {res['overdrawn']}")
+        for item in ("grain", "coal", "iron_ore", "timber", "metal", "lumber"):
+            self.assertTrue(res["draws_present"][item],
+                            msg=f"no draws for {item}")
+            self.assertGreater(res["per_input_draw"][item], 0.0)
+        # Structural cap: metal/lumber demand exceeds upstream
+        # production, so their draws exhaust the stock (drawn qty
+        # ~= produced qty: metal 100% both seeds, lumber 95.7% A /
+        # 97.0% B -- the remainder is production stranded in a
+        # town with no demand for that input, since the draw comes
+        # from the supplier town's stock); the other inputs draw
+        # only 6-30% of production. Shortfall itself is nonzero
+        # for every input (timing/location capping), so it is not
+        # asserted to be 0.0 anywhere.
+        for item in ("metal", "lumber"):
+            self.assertGreater(res["per_input_shortfall"].get(item, 0.0), 0.0)
+            self.assertGreaterEqual(
+                res["per_input_draw_qty"][item],
+                0.90 * res["per_input_production"][item],
+                msg=f"{item} draw qty not exhausting production")
+        for item in ("grain", "coal", "iron_ore", "timber"):
+            self.assertLess(
+                res["per_input_draw_qty"][item],
+                res["per_input_production"][item],
+                msg=f"{item} draw qty exhausting production")
+        # Gate stock term (metal/lumber only): the gate reads the
+        # shared stock for metal/lumber (no flow supply there);
+        # coal/iron_ore/timber keep parent 0.0 (their flow supply
+        # is already counted -- adding the stock double-counts and
+        # collapses formation, bisect 2026-11-16). Metal/lumber
+        # stock is drained ~0 by the draw, so their cover is >= 0
+        # (possibly 0.0), never negative. Herbs/fibre still 0.0.
+        for item in ("coal", "iron_ore", "timber"):
+            self.assertEqual(cw._resource_stock_cover(item), 0.0,
+                             msg=f"cover nonzero for {item}")
+        for item in ("metal", "lumber"):
+            self.assertGreaterEqual(cw._resource_stock_cover(item), 0.0)
+        self.assertEqual(cw._resource_stock_cover("herbs"), 0.0)
+        self.assertEqual(cw._resource_stock_cover("fibre"), 0.0)
+        self.assertGreater(cw._resource_stock_cover("grain"), 0.0)

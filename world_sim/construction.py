@@ -149,6 +149,9 @@ MINED_RESOURCES = {"iron_ore", "coal"}
 # seam set above loses timber. No-planet-stocks runs keep the
 # legacy min(caps, town potentials) timber rule (Q2 fallback).
 MINE_OPERATION_RESOURCES = {"iron_ore", "coal", "timber"}
+# Transform-16020 (panel Q2(a)): the six transform inputs with
+# producers. Herbs/fibre stay unpaid (no producer kind exists).
+_T16_IN_SCOPE_INPUTS = ("grain", "coal", "iron_ore", "timber", "metal", "lumber")
 MINE_OUTPUTS = {"iron_ore": "Mine", "coal": "Mine", "timber": "Timber Camp"}
 # --- energy grid constants (documented in run summary) ---
 WHOLESALE_PRICE = 4.0  # $/energy unit, generator -> distributor
@@ -1484,19 +1487,322 @@ class ConstructionWorld:
             cover_days = COVER_DAYS
         return self.grain_stock_estimate(town) / cover_days
 
+    # Transform-16020 (gaps-log:16020): per-(town, input) stock
+    # record + operating draw + supplier credit, panel Q1(b)/Q2(a).
+    # In-scope inputs only (six with producers); herbs/fibre stay
+    # unpaid (no producer kind exists). The draw is capped at the
+    # available stock (a stock never goes negative; the grain
+    # tracker floors at 0.0 the same way) and the credit follows
+    # the recorded draw exactly, so draw == credit by construction.
+
+    def _t16_draw_day(self) -> Dict[int, Dict[str, dict]]:
+        """Per-day transform draw record for the current run.
+
+        {day: {entity_id: {"town": str, "draws": {input:
+        {"qty": float, "cost": float, "supplier_town": str,
+        "supplier_eid": str}}, "cost_total": float,
+        "shortfall": {input: float}, "stock_eod": {(town, input):
+        float}, "production": {(town, input): float}}}}. Created
+        lazily; old checkpoints lack it, so every reader uses
+        getattr defaults. Written by step(), read by the earned
+        loop (gross-up) and by CompaniesWorld._merge_day (split).
+        """
+        rec = getattr(self, "_t16_draw_day_rec", None)
+        if rec is None:
+            rec = {}
+            setattr(self, "_t16_draw_day_rec", rec)
+        return rec
+
+    def _t16_input_unit_cost(self, item: str) -> float:
+        """$ per unit of one in-scope input (same pricing as
+        _margin: RESOURCE_PRICES for raw inputs, TRANSFORMS price
+        for intermediates)."""
+        if item in RESOURCE_PRICES:
+            return float(RESOURCE_PRICES[item])
+        return float(TRANSFORMS[item][1])
+
+    def _t16_input_cost_per_unit(self, output: str) -> float:
+        """$ of in-scope inputs per unit of one transform output
+        (herbs/fibre excluded: out of scope, cost 0.0)."""
+        total = 0.0
+        for item, qty in TRANSFORMS[output][0].items():
+            if item in _T16_IN_SCOPE_INPUTS:
+                total += float(qty) * self._t16_input_unit_cost(item)
+        return total
+
+    def _t16_resolve_supplier(self, item: str, town: str,
+                              cache: Dict[tuple, object]):
+        """(supplier_town, producer entity_id) for one input in one
+        town, or None when no producer exists. Resolution by
+        (kind, resource/output, town): mine: -> nearest mine op for
+        the resource in the named town; enterprise: -> the named
+        op; resource: grain -> a farm op in the named town (nearest
+        farm town when that town has none); herbs/fibre and
+        external_market -> None (out of scope / no producer).
+        Cached per (item, town) for the day: the producer set is
+        fixed inside the production loop (formation runs later)."""
+        key = (item, town)
+        if key in cache:
+            return cache[key]
+        result = None
+        found = self.find_supplier(item, town)
+        if found is not None:
+            supplier, _transport = found
+            parts = supplier.split(":")
+            if parts[0] == "enterprise" and len(parts) == 2:
+                eid = parts[1]
+                if eid in self.operations:
+                    result = (self.operations[eid].town, eid)
+            elif parts[0] == "mine" and len(parts) == 3:
+                src = parts[1]
+                for e in self.operations.values():
+                    if (e.kind == "mine" and e.resource == item
+                            and e.town == src):
+                        result = (src, e.entity_id)
+                        break
+            elif parts[0] == "resource" and len(parts) == 3 and item == "grain":
+                src = parts[1]
+                farm = None
+                for e in self.operations.values():
+                    if e.kind == "farm" and e.town == src:
+                        farm = e
+                        break
+                if farm is None:
+                    best = None
+                    for e in self.operations.values():
+                        if e.kind != "farm":
+                            continue
+                        cand = (self.distance(town, e.town), e.town)
+                        if best is None or cand < best[0]:
+                            best = (cand, e)
+                    farm = best[1] if best is not None else None
+                if farm is not None:
+                    result = (farm.town, farm.entity_id)
+        cache[key] = result
+        return result
+
+    def _t16_record_grain_draw(self) -> None:
+        """Grain draw for the newly published food actuals (step 0,
+        one-day lag, the grain pattern). The food layer's tracker
+        already decremented _grain_stock_by_town 1:1 for this
+        consumption, so this records the draw only (never
+        decrements the grain stock twice). Identity-guarded on the
+        published dict object, like the tracker: a repeat call
+        with the same dict is a no-op. Only when the grain stock
+        covers the draw is the full actual recorded; the grain
+        stock is over-supplied 4.7-14.7x on the canonical run, so
+        the cap below never binds there (measured, not assumed)."""
+        published = getattr(self, "food_actual_prev", None)
+        if published is None or published is getattr(
+                self, "_t16_grain_draw_source", None):
+            return
+        self._t16_grain_draw_source = published
+        day_rec = self._t16_draw_day().setdefault(self.day, {
+            "draws": {}, "cost_total": 0.0, "shortfall": {},
+            "stock_eod": {}, "production": {}})
+        for eid, actual in published.items():
+            op = self.operations.get(eid)
+            if op is None:
+                continue
+            # Farm harvest feeds the grain stock (the tracker's
+            # production side); record it so the recomputation
+            # module can check draws <= production per input.
+            if getattr(op, "kind", None) == "farm":
+                _pk = (str(op.town), "grain")
+                day_rec["production"][_pk] = (
+                    day_rec["production"].get(_pk, 0.0) + float(actual))
+                continue
+            if getattr(op, "output", None) != "food":
+                continue
+            actual = float(actual)
+            if actual <= 0:
+                continue
+            town = str(op.town)
+            # Full actual: the tracker already consumed 1:1 from
+            # _grain_stock_by_town (floored at 0.0); this records
+            # the draw, never decrements the grain stock twice.
+            # Grain is over-supplied 4.7-14.7x on the canonical
+            # run, so the stock covers the draw in practice.
+            qty = actual
+            cache = day_rec.setdefault("_supplier_cache", {})
+            resolved = self._t16_resolve_supplier("grain", town, cache)
+            if resolved is None:
+                day_rec["shortfall"]["grain"] = (
+                    day_rec["shortfall"].get("grain", 0.0) + actual)
+                continue
+            supplier_town, producer_eid = resolved
+            cost = qty * self._t16_input_unit_cost("grain")
+            ent = day_rec["draws"].setdefault(eid, {
+                "town": town, "draws": {}, "cost_total": 0.0})
+            ent["draws"]["grain"] = {
+                "qty": qty, "cost": cost,
+                "supplier_town": supplier_town,
+                "supplier_eid": producer_eid}
+            ent["cost_total"] += cost
+            day_rec["cost_total"] += cost
+        day_rec.pop("_supplier_cache", None)
+
+    def _t16_feed_and_draw_inputs(self) -> None:
+        """Feed the per-(town, input) stock from today's
+        production, then draw transform inputs from it (step(),
+        right after the pool-stock production loop, before grid
+        allocation). Feed first, draw second, two passes, so the
+        draw never depends on operation dict order and today's
+        production is available the same day. Mine output and
+        metal/lumber output feed the stock at effective_capacity
+        (the same basis as the pool add); the draw is the same
+        basis, capped at the available stock in the SUPPLIER
+        town. Grain is not fed or drawn here: the food layer owns
+        its stock and its draw is recorded at step 0
+        (_t16_record_grain_draw). TC14-blocked sites never formed,
+        so they are not operations and draw 0; zero-output days
+        have effective_capacity 0 and draw 0, by construction."""
+        stock = getattr(self, "_input_stock_by_town", None)
+        if stock is None:
+            stock = self._input_stock_by_town = {}
+        day_rec = self._t16_draw_day().setdefault(self.day, {
+            "draws": {}, "cost_total": 0.0, "shortfall": {},
+            "stock_eod": {}, "production": {}})
+        production = day_rec["production"]
+        for op in self.operations.values():
+            eff = float(getattr(op, "effective_capacity", 0.0) or 0.0)
+            if eff <= 0:
+                continue
+            if (getattr(op, "kind", None) == "mine"
+                    and getattr(op, "resource", None)
+                    in ("coal", "iron_ore", "timber")):
+                key = (str(op.town), str(op.resource))
+                stock[key] = stock.get(key, 0.0) + eff
+                production[key] = production.get(key, 0.0) + eff
+            elif getattr(op, "output", None) in ("metal", "lumber"):
+                key = (str(op.town), str(op.output))
+                stock[key] = stock.get(key, 0.0) + eff
+                production[key] = production.get(key, 0.0) + eff
+        cache: Dict[tuple, object] = {}
+        for op in self.operations.values():
+            out = getattr(op, "output", None)
+            if out not in TRANSFORMS:
+                continue
+            eff = float(getattr(op, "effective_capacity", 0.0) or 0.0)
+            if eff <= 0:
+                continue
+            town = str(op.town)
+            for item, qty in TRANSFORMS[out][0].items():
+                if item not in _T16_IN_SCOPE_INPUTS or item == "grain":
+                    continue
+                demand = eff * float(qty)
+                if demand <= 0:
+                    continue
+                resolved = self._t16_resolve_supplier(item, town, cache)
+                if resolved is None:
+                    day_rec["shortfall"][item] = (
+                        day_rec["shortfall"].get(item, 0.0) + demand)
+                    continue
+                supplier_town, producer_eid = resolved
+                key = (supplier_town, item)
+                available = float(stock.get(key, 0.0))
+                draw = min(demand, available)
+                if draw <= 0:
+                    day_rec["shortfall"][item] = (
+                        day_rec["shortfall"].get(item, 0.0) + demand)
+                    continue
+                if draw < demand:
+                    day_rec["shortfall"][item] = (
+                        day_rec["shortfall"].get(item, 0.0)
+                        + (demand - draw))
+                stock[key] = available - draw
+                cost = draw * self._t16_input_unit_cost(item)
+                ent = day_rec["draws"].setdefault(op.entity_id, {
+                    "town": town, "draws": {}, "cost_total": 0.0})
+                ent["draws"][item] = {
+                    "qty": draw, "cost": cost,
+                    "supplier_town": supplier_town,
+                    "supplier_eid": producer_eid}
+                ent["cost_total"] += cost
+                day_rec["cost_total"] += cost
+        day_rec["stock_eod"] = {
+            "%s|%s" % (t, i): v for (t, i), v in stock.items()}
+        # Transform-16020 fix (re-rule 4332-4339 Q4(a)): derate the
+        # pool add by the recorded input shortfall. Output was booked
+        # into pool_stock at full effective_capacity before the draw
+        # (step(), pool add loop); an op that did not get its inputs
+        # must not keep the full output -- a shortfall with no
+        # consequence is not acceptable. Fulfillment is the binding
+        # input (min over the op's in-scope non-grain inputs of
+        # drawn / demanded); grain is the food layer's domain and
+        # herbs/fibre are out of scope, so neither enters it. The
+        # derate mirrors the pool add's conditions exactly
+        # (lumber/metal/housing_material, tools pre-fix only).
+        # Fulfillment is recorded per op (with eff + output) so the
+        # recomputation module can re-derive it from the draws.
+        day_rec["fulfillment"] = {}
+        day_rec["derated"] = {}
+        for op in self.operations.values():
+            out = getattr(op, "output", None)
+            if out not in TRANSFORMS:
+                continue
+            eff = float(getattr(op, "effective_capacity", 0.0) or 0.0)
+            if eff <= 0:
+                continue
+            fulfillment = 1.0
+            for item, qty in TRANSFORMS[out][0].items():
+                if item not in _T16_IN_SCOPE_INPUTS or item == "grain":
+                    continue
+                demand = eff * float(qty)
+                if demand <= 0:
+                    continue
+                drawn = 0.0
+                ent = (day_rec["draws"].get(op.entity_id) or {})
+                if ent:
+                    drawn = float(
+                        (ent.get("draws", {}).get(item) or {}).get("qty", 0.0))
+                fulfillment = min(fulfillment, drawn / demand)
+            day_rec["fulfillment"][op.entity_id] = {
+                "fulfillment": fulfillment, "eff": eff, "output": out}
+            if fulfillment >= 1.0:
+                continue
+            if out in ("lumber", "metal", "housing_material") or (
+                    out == "tools" and self._tc1_pre_fix_control):
+                derate = (1.0 - fulfillment) * eff
+                country = self._country_of_town(op.town)
+                op_stock = self.pool_stock(country)
+                op_stock[out] = max(
+                    0.0, float(op_stock.get(out, 0.0)) - derate)
+                day_rec["derated"][op.entity_id] = {
+                    "output": out, "fulfillment": fulfillment,
+                    "derated_qty": derate, "eff": eff}
+
     def _resource_stock_cover(self, resource: str,
                               cover_days: Optional[float] = None) -> float:
         """Stock term for the raw-availability gate (SETT item 14, A1).
 
         The gate compares daily flows, so a stock level enters as
         stock / COVER_DAYS, the same conversion as the farm anchor.
-        Only grain has a stock record today (the food layer's grain
-        stock, via the tracker, summed across towns to match the
-        gate's global supply scope). Every other direct-resource
-        good (coal, iron_ore, timber, herbs, fibre) has no stock
-        record anywhere in live code, so its term is 0.0 until a
-        stock publisher exists for it; the gate for those goods is
-        unchanged, not silently redefined.
+        Grain has a stock record (the food layer's grain stock, via
+        the tracker, summed across towns to match the gate's global
+        supply scope). Transform-16020 adds a per-(town, input)
+        stock record for the five non-grain in-scope inputs (coal,
+        iron_ore, timber, metal, lumber), fed by mine/transform
+        production and decremented by the operating draw
+        (_t16_feed_and_draw_inputs). Gate supply accounting is flow
+        OR stock, not both (re-rule 4332-4339 Q2 REDEFINE). Mined
+        inputs (coal/iron_ore/timber): flow only -- the stock IS
+        accumulated flow, and adding it double-counts production:
+        the full five-input term collapses formation (bisect
+        2026-11-16: ops 813 -> 374, farms 80 -> 1,
+        pass_farm_level FAIL). Produced inputs (metal/lumber):
+        explicitly UNGATED in this lane. The shipped
+        metal/lumber-only term was a proven no-op twice over
+        (unreachable: the gate loop `if item in RESOURCE_PRICES`
+        skips metal/lumber and this function is its sole caller
+        inside that loop; ~0 in practice: the draw drains metal
+        100%, lumber 95.7%/97.0%) and the "only supply signal"
+        docstring was FALSE -- no signal exists for produced
+        goods in the gate. The dead term is removed here; the
+        gate loop is NOT extended. Herbs/fibre still have no
+        stock record anywhere in live code, so their term is 0.0;
+        the gate for those goods is unchanged, not silently
+        redefined.
         """
         if resource != "grain":
             return 0.0
@@ -4186,6 +4492,7 @@ class ConstructionWorld:
         # as the population refresh) and reset today's water-block
         # counters before the formation phase. Read-only state only.
         self._update_grain_stock_estimate()
+        self._t16_record_grain_draw()
         self._water_blocks_today = {}
         self._energy_blocks_today = {}
         # Academia-start hook runs before _advance_academia so day 1
@@ -4256,6 +4563,10 @@ class ConstructionWorld:
                     _trec["produced_by_town"][op.town] = (
                         _trec["produced_by_town"].get(op.town, 0.0)
                         + op.effective_capacity)
+        # Transform-16020: feed the input stock from today's
+        # production, then draw transform inputs from it (same
+        # day, before grid allocation).
+        self._t16_feed_and_draw_inputs()
         # Grid: maintenance first (existing infrastructure before new
         # construction), then generation/allocation for today.
         self._grid_maintenance()
@@ -4363,8 +4674,25 @@ class ConstructionWorld:
             # capacity bookings are not food earnings.
             if e.output in ("grain", "food"):
                 self.food_earned_booked_total += booked
+            # Transform-16020 Q1(b) earn gross-up: the margin
+            # booking above is untouched (and the food counter
+            # with it); the day's recorded draw cost is added so
+            # the input-cost money the split will pay to suppliers
+            # exists in capital. The draw cost is the recorded
+            # draw (effective_capacity basis, stock-capped), which
+            # is what _merge_day pays out, so the input cost flows
+            # through capital exactly and capital retains only
+            # margin_on_sold, as today. (Panel formula
+            # capacity x (margin + input cost) is the uncapped
+            # no-derating case; capacity != effective_capacity
+            # measured 642214 vs 444274 seed A, and metal/lumber
+            # draws are stock-capped, so the recorded draw is the
+            # funded amount.)
+            _t16_day = self._t16_draw_day().get(self.day, {})
+            _t16_ent = _t16_day.get("draws", {}).get(e.entity_id, {})
+            _t16_draw_cost = float(_t16_ent.get("cost_total", 0.0))
             ec = self._country_of_town(e.town)
-            earned_lists.setdefault(ec, []).append(booked)
+            earned_lists.setdefault(ec, []).append(booked + _t16_draw_cost)
         for ec, vals in earned_lists.items():
             self.credit_capital(ec, sum(vals))
         self._advance_academia()

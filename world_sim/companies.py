@@ -1329,6 +1329,17 @@ class CompaniesWorld:
                     _dist2b_prev.get(op.entity_id, 0.0))
                 margin_on_sold = sold_qty * op.margin
                 margin = margin_due - margin_on_sold
+                # Transform-16020 Q1(b): the day's recorded input
+                # draw cost for this operation (step() recorded it;
+                # 0.0 when nothing was drawn). The credit follows
+                # the draw exactly, never a recomputation from
+                # capacity (capacity != effective_capacity, and
+                # metal/lumber draws are stock-capped).
+                _t16_day = cw._t16_draw_day().get(self.day, {})
+                _t16_ent = _t16_day.get("draws", {}).get(
+                    op.entity_id, {})
+                _t16_draw_cost = float(
+                    _t16_ent.get("cost_total", 0.0))
                 self.spot_margin_rows.append({
                     "day": int(self.day), "operation_id": op.entity_id,
                     "town": op.town, "output_basis": basis_kind,
@@ -1394,7 +1405,7 @@ class CompaniesWorld:
                 # double-counted (it keeps the margin AND the
                 # company receives it) and balloons -- an early
                 # version of this layer did exactly that.
-                self.cw.add_capital(op.town, -margin)
+                self.cw.add_capital(op.town, -(margin + _t16_draw_cost))
                 if op.kind in ("mine", "farm") and margin < 0:
                     # Mines and farms are cost centres by backbone
                     # design (construction.py: "their value is in
@@ -1430,6 +1441,39 @@ class CompaniesWorld:
                     _withholding = self._levy_taxes(
                         comp, margin, wage_bill, flat,
                         reverse_flat_tax=False)
+                # Transform-16020 Q1(b) split: the recorded input
+                # cost goes to the SUPPLIER's owning company cash
+                # (company_for_source, never op.cash), per input,
+                # from the day's draw record. The margin above went
+                # to the buyer company; capital was debited gross.
+                # The supplier receipt is a pass-through of input
+                # cost, not profit: cash + revenue_total, no tax
+                # levy on it (the fiscal base is the netted margin,
+                # unchanged). Mine/farm operations never draw
+                # (their output is not a transform), so their
+                # subsidy branch above is untouched.
+                if _t16_draw_cost > 0.0:
+                    _t16_rows = getattr(cw, "_t16_credit_rows", None)
+                    if _t16_rows is None:
+                        _t16_rows = cw._t16_credit_rows = []
+                    for _item, _d in sorted(
+                            _t16_ent.get("draws", {}).items()):
+                        _sup = self.registry.company_for_source(
+                            _d["supplier_eid"])
+                        if _sup is None:
+                            continue
+                        _sup.cash += float(_d["cost"])
+                        _sup.revenue_total += float(_d["cost"])
+                        _t16_rows.append({
+                            "day": int(self.day),
+                            "operation_id": op.entity_id,
+                            "town": op.town,
+                            "input": _item,
+                            "qty": float(_d["qty"]),
+                            "cost": float(_d["cost"]),
+                            "supplier_town": _d["supplier_town"],
+                            "supplier_eid": _d["supplier_eid"],
+                            "supplier_company_id": _sup.entity_id})
                 # Wage trace (household cash): ops wage bill is
                 # margin-netted, never a separate cash outflow;
                 # net credited stays 0.0, flagged, not estimated.
