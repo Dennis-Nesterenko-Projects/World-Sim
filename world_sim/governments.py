@@ -2672,6 +2672,140 @@ class GovernmentsWorld:
             checks.append(f"tax coverage skipped {_fm_skipped_closed} "
                           f"closed-op (day, operation) rows (operation "
                           f"absent from the registry)")
+        # R1 follow-up lane 3-1-1 (panel 4281-4299 Q1): rate-history
+        # replay. The §3.1 flat-due check above recomputes the
+        # expected due from the RECORDED charge-time rate sum, so a
+        # pre-fiscal lowering of the rate SOURCE moves record and
+        # charge together and escapes (R1 probe: halved source rate
+        # 0.11 -> 0.055 escapes with zero gaps; escaped day-360 tax
+        # 757.3008403238555). This reader replays the enacted rate
+        # history instead: construction-time defaults from the
+        # registry entry.tax_rates, advanced forward through the
+        # append-only policy_changes log (sole writer
+        # _apply_policy_change), and compares the replayed rate sum
+        # per (day, country, town) against the recorded sum. A
+        # source patch bypassing enactment leaves policy_changes
+        # silent, so replay vs record diverges and the gap fires.
+        # A change enacted on day D lands before the day-D fiscal
+        # step (step(): _maybe_policy_change + _bargaining_rounds
+        # run before _fiscal_step), so it applies from day D onward.
+        # State/county legs have no enactment log (fixed
+        # entry.tax_rates): registry tax_rates are fixed
+        # construction data; a forge there is construction-data
+        # forgery, outside §3.1's remit. policy_changes keys
+        # "{level} {policy}" carry no government id: the government
+        # is resolved from the paired policy_change GovEvent
+        # (government name + day + "{policy} {old} -> {new}" in the
+        # reason text). Events are consumed in order; policy_changes
+        # and gov_events are appended together in
+        # _apply_policy_change, so order matches even when two
+        # governments change the same policy on the same day. A
+        # change with no matching event is skipped for its scope
+        # from its day onward, never silently passed. A forge
+        # rewriting policy state + policy_changes consistently is
+        # indistinguishable from legitimate bargaining; enacted cuts
+        # are logged and pass §3.1 by design. Gaps only — no check
+        # string, so a clean run is byte-identical to the pre-lane
+        # output. TOL 1e-6, same predicate in the tax recomputation.
+        _r1_rates = getattr(self, "tax_rate_sum_by_day", None) or {}
+        _r1_reg = self._registry()
+        _r1_changes = sorted(
+            (c for c in (self.policy_changes or [])
+             if str(c.get("policy", "")) in (
+                 "country base_tax_rate", "town local_fee")),
+            key=lambda c: int(c.get("day", 0)))
+        _r1_events = []
+        for _ev in (getattr(self, "gov_events", None) or []):
+            if getattr(_ev, "kind", None) != "policy_change":
+                continue
+            _r1_events.append([int(getattr(_ev, "day", 0)),
+                               str(getattr(_ev, "name", "")),
+                               str(getattr(_ev, "reason", "") or "")])
+        _r1_gov_by_name = {}
+        for _gid, _gov in self.governments.items():
+            _r1_gov_by_name[_gov.name] = (_gid, _gov.level)
+        _r1_cleg = {}
+        _r1_tleg = {}
+        for _cid, _entry in _r1_reg.entries.items():
+            _r1_cleg[_cid] = float(_entry.tax_rates["country"])
+            for _town in _entry.towns:
+                _r1_tleg[(_cid, _town)] = float(_entry.tax_rates["town"])
+        _r1_skip_country = {}
+        _r1_skip_town = {}
+        _r1_ci = 0
+        for _day in sorted(_r1_rates):
+            while (_r1_ci < len(_r1_changes)
+                   and int(_r1_changes[_r1_ci].get("day", 0)) <= _day):
+                _ch = _r1_changes[_r1_ci]
+                _r1_ci += 1
+                _pol = str(_ch.get("policy", ""))
+                _bare = _pol.split(" ", 1)[1]
+                _cday = int(_ch.get("day", 0))
+                _new = float(_ch.get("new", 0.0))
+                _old = _ch.get("old")
+                _resolved = None
+                for _ei, (_eday, _ename, _ersn) in enumerate(_r1_events):
+                    if _eday != _cday or not _ename.endswith(" " + _bare):
+                        continue
+                    if f"{_bare} {_old} -> {_new}" not in _ersn:
+                        continue
+                    _resolved = _ename[: -len(" " + _bare)]
+                    del _r1_events[_ei]
+                    break
+                if _resolved is None or _resolved not in _r1_gov_by_name:
+                    if _pol == "country base_tax_rate":
+                        for _cid in _r1_reg.entries:
+                            _r1_skip_country[_cid] = min(
+                                _r1_skip_country.get(_cid, _cday), _cday)
+                    else:
+                        for _cid, _entry in _r1_reg.entries.items():
+                            for _town in _entry.towns:
+                                _r1_skip_town[(_cid, _town)] = min(
+                                    _r1_skip_town.get((_cid, _town), _cday),
+                                    _cday)
+                    continue
+                _gid, _level = _r1_gov_by_name[_resolved]
+                if _pol == "country base_tax_rate" and _level == "country":
+                    for _cid, _entry in _r1_reg.entries.items():
+                        if _entry.government_id == _gid:
+                            _r1_cleg[_cid] = _new
+                elif _pol == "town local_fee" and _level == "town":
+                    for _cid, _entry in _r1_reg.entries.items():
+                        for _town in _entry.towns:
+                            if _entry.town_government_id(_town) == _gid:
+                                _r1_tleg[(_cid, _town)] = _new
+                else:
+                    if _pol == "country base_tax_rate":
+                        for _cid in _r1_reg.entries:
+                            _r1_skip_country[_cid] = min(
+                                _r1_skip_country.get(_cid, _cday), _cday)
+                    else:
+                        for _cid, _entry in _r1_reg.entries.items():
+                            for _town in _entry.towns:
+                                _r1_skip_town[(_cid, _town)] = min(
+                                    _r1_skip_town.get((_cid, _town), _cday),
+                                    _cday)
+            for _country in sorted(_r1_rates[_day]):
+                _entry = _r1_reg.entries.get(_country)
+                if _entry is None:
+                    continue
+                _state = float(_entry.tax_rates["state"])
+                _county = float(_entry.tax_rates["county"])
+                for _town in sorted(_r1_rates[_day][_country]):
+                    if (_country, _town) not in _r1_tleg:
+                        continue
+                    if (_day >= _r1_skip_country.get(_country, 1 << 30)
+                            or _day >= _r1_skip_town.get(
+                                (_country, _town), 1 << 30)):
+                        continue
+                    _exp = (_r1_cleg[_country] + _state + _county
+                            + _r1_tleg[(_country, _town)])
+                    _rec = _r1_rates[_day][_country][_town]
+                    if abs(_exp - _rec) > 1e-6:
+                        gaps.append(
+                            f"tax coverage day {_day}: rate history "
+                            f"{_country} {_town} expected {_exp:g} != "
+                            f"recorded {_rec:g}")
         # New-data lane (panel 4064-4078 Q1-Q5): independent
         # actual-output record cross-check. The record is written by
         # _merge_day at booking time from food_actual_prev / capacity
