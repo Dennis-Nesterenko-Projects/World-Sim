@@ -1722,6 +1722,55 @@ class ConstructionWorld:
                 day_rec["cost_total"] += cost
         day_rec["stock_eod"] = {
             "%s|%s" % (t, i): v for (t, i), v in stock.items()}
+        # Transform-16020 fix (re-rule 4332-4339 Q4(a)): derate the
+        # pool add by the recorded input shortfall. Output was booked
+        # into pool_stock at full effective_capacity before the draw
+        # (step(), pool add loop); an op that did not get its inputs
+        # must not keep the full output -- a shortfall with no
+        # consequence is not acceptable. Fulfillment is the binding
+        # input (min over the op's in-scope non-grain inputs of
+        # drawn / demanded); grain is the food layer's domain and
+        # herbs/fibre are out of scope, so neither enters it. The
+        # derate mirrors the pool add's conditions exactly
+        # (lumber/metal/housing_material, tools pre-fix only).
+        # Fulfillment is recorded per op (with eff + output) so the
+        # recomputation module can re-derive it from the draws.
+        day_rec["fulfillment"] = {}
+        day_rec["derated"] = {}
+        for op in self.operations.values():
+            out = getattr(op, "output", None)
+            if out not in TRANSFORMS:
+                continue
+            eff = float(getattr(op, "effective_capacity", 0.0) or 0.0)
+            if eff <= 0:
+                continue
+            fulfillment = 1.0
+            for item, qty in TRANSFORMS[out][0].items():
+                if item not in _T16_IN_SCOPE_INPUTS or item == "grain":
+                    continue
+                demand = eff * float(qty)
+                if demand <= 0:
+                    continue
+                drawn = 0.0
+                ent = (day_rec["draws"].get(op.entity_id) or {})
+                if ent:
+                    drawn = float(
+                        (ent.get("draws", {}).get(item) or {}).get("qty", 0.0))
+                fulfillment = min(fulfillment, drawn / demand)
+            day_rec["fulfillment"][op.entity_id] = {
+                "fulfillment": fulfillment, "eff": eff, "output": out}
+            if fulfillment >= 1.0:
+                continue
+            if out in ("lumber", "metal", "housing_material") or (
+                    out == "tools" and self._tc1_pre_fix_control):
+                derate = (1.0 - fulfillment) * eff
+                country = self._country_of_town(op.town)
+                op_stock = self.pool_stock(country)
+                op_stock[out] = max(
+                    0.0, float(op_stock.get(out, 0.0)) - derate)
+                day_rec["derated"][op.entity_id] = {
+                    "output": out, "fulfillment": fulfillment,
+                    "derated_qty": derate, "eff": eff}
 
     def _resource_stock_cover(self, resource: str,
                               cover_days: Optional[float] = None) -> float:
@@ -1735,28 +1784,26 @@ class ConstructionWorld:
         stock record for the five non-grain in-scope inputs (coal,
         iron_ore, timber, metal, lumber), fed by mine/transform
         production and decremented by the operating draw
-        (_t16_feed_and_draw_inputs). The gate reads that stock ONLY
-        for metal/lumber: they have no flow supply in the gate
-        (_resource_supply returns town potential 0 for produced
-        goods), so the stock is their only supply signal there.
-        Coal/iron_ore/timber keep the parent 0.0 -- the gate
-        already counts their FLOW supply (_resource_supply ->
-        _mine_supply), and adding the accumulated stock
-        double-counts production: the full five-input term
-        collapses formation (bisect 2026-11-16: ops 813 -> 374,
-        farms 80 -> 1, pass_farm_level FAIL; metal/lumber-only
-        term ops 825, farms 74, mines 386, identical to the
-        reverted gate). Herbs/fibre still have no stock record
-        anywhere in live code, so their term is 0.0; the gate for
-        those goods is unchanged, not silently redefined.
+        (_t16_feed_and_draw_inputs). Gate supply accounting is flow
+        OR stock, not both (re-rule 4332-4339 Q2 REDEFINE). Mined
+        inputs (coal/iron_ore/timber): flow only -- the stock IS
+        accumulated flow, and adding it double-counts production:
+        the full five-input term collapses formation (bisect
+        2026-11-16: ops 813 -> 374, farms 80 -> 1,
+        pass_farm_level FAIL). Produced inputs (metal/lumber):
+        explicitly UNGATED in this lane. The shipped
+        metal/lumber-only term was a proven no-op twice over
+        (unreachable: the gate loop `if item in RESOURCE_PRICES`
+        skips metal/lumber and this function is its sole caller
+        inside that loop; ~0 in practice: the draw drains metal
+        100%, lumber 95.7%/97.0%) and the "only supply signal"
+        docstring was FALSE -- no signal exists for produced
+        goods in the gate. The dead term is removed here; the
+        gate loop is NOT extended. Herbs/fibre still have no
+        stock record anywhere in live code, so their term is 0.0;
+        the gate for those goods is unchanged, not silently
+        redefined.
         """
-        if resource in ("metal", "lumber"):
-            if cover_days is None:
-                cover_days = COVER_DAYS
-            _stock = getattr(self, "_input_stock_by_town", {}) or {}
-            total = sum(float(_stock.get((t, resource), 0.0))
-                        for t in self.towns)
-            return total / cover_days if cover_days else 0.0
         if resource != "grain":
             return 0.0
         if cover_days is None:

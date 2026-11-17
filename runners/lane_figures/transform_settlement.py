@@ -9,6 +9,13 @@ and verifies, with no re-derivation from code:
   (d) per input total: sum(draws) <= sum(production) (a stock is fed
       only by production; it starts at 0.0);
   (e) draws exist (> 0) for every in-scope input.
+  (f) the recorded shortfall has a consequence: each op's recorded
+      fulfillment re-derives from its draws, each derated row's qty
+      equals (1 - fulfillment) * eff, and every pool-added op with
+      fulfillment < 1 has a derated row (re-rule 4332-4339 Q4(a)).
+Totals are computed here from the per-input sums, never hand-added
+(first build's report mis-added them: A $1,329,928.73 / B
+$1,282,582.21 vs the records' A $1,361,929.93 / B $1,311,143.20).
 Grain production is the farm harvest recorded in the day record; the
 food layer owns the grain stock and floors it at 0.0.
 """
@@ -101,6 +108,57 @@ def verify_records(draw_day, credit_rows, tol=1e-6):
         for item in per_input_draw_qty
         if per_input_draw_qty.get(item, 0.0)
         > per_input_production.get(item, 0.0) + tol}
+    # Transform-16020 fix (re-rule 4332-4339 Q4(a)): the recorded
+    # shortfall must have a consequence. Re-derive each op's
+    # fulfillment from its draws (drawn / demanded per in-scope
+    # non-grain input, binding = min) and check the recorded
+    # fulfillment matches; check each derated row's qty equals
+    # (1 - fulfillment) * eff; and check every pool-added op with
+    # fulfillment < 1 has a derated row (no missing derate).
+    # Pool-added outputs are lumber/metal/housing_material (tools
+    # is pre-fix only and is not checked here).
+    derate_mismatches = []
+    for day in days:
+        rec = draw_day[day]
+        draws = rec.get("draws", {}) or {}
+        fulfillment = rec.get("fulfillment", {}) or {}
+        derated = rec.get("derated", {}) or {}
+        for eid, f in fulfillment.items():
+            ful = float(f["fulfillment"])
+            eff = float(f["eff"])
+            out = str(f["output"])
+            recomputed = 1.0
+            for item, qty in TRANSFORMS[out][0].items():
+                if item not in T16_IN_SCOPE_INPUTS or item == "grain":
+                    continue
+                demand = eff * float(qty)
+                if demand <= 0:
+                    continue
+                ent = draws.get(eid) or {}
+                drawn = float(
+                    (ent.get("draws", {}).get(item) or {}).get("qty", 0.0))
+                recomputed = min(recomputed, drawn / demand)
+            if abs(recomputed - ful) > tol:
+                derate_mismatches.append({
+                    "day": day, "op": eid, "kind": "fulfillment",
+                    "recorded": ful, "recomputed": recomputed})
+            if ful < 1.0 and out in ("lumber", "metal", "housing_material"):
+                if eid not in derated:
+                    derate_mismatches.append({
+                        "day": day, "op": eid, "kind": "missing_derate",
+                        "fulfillment": ful})
+        for eid, d in derated.items():
+            ful = float(d["fulfillment"])
+            eff = float(d["eff"])
+            dq = float(d["derated_qty"])
+            if abs(dq - (1.0 - ful) * eff) > tol:
+                derate_mismatches.append({
+                    "day": day, "op": eid, "kind": "derated_qty",
+                    "recorded": dq, "expected": (1.0 - ful) * eff})
+            if ful >= 1.0:
+                derate_mismatches.append({
+                    "day": day, "op": eid, "kind": "derated_but_full",
+                    "fulfillment": ful})
     return {
         "days": days,
         "per_input_draw": per_input_draw,
@@ -109,6 +167,10 @@ def verify_records(draw_day, credit_rows, tol=1e-6):
         "per_input_production": per_input_production,
         "per_input_shortfall": per_input_shortfall,
         "total_gap": total_gap,
+        "total_draw": sum(per_input_draw.values()),
+        "total_credit": sum(per_input_credit.values()),
+        "derate_ok": not derate_mismatches,
+        "derate_mismatches": derate_mismatches,
         "mismatches": mismatches,
         "stock_negative": stock_negative,
         "overdrawn": overdrawn,
@@ -223,10 +285,10 @@ if __name__ == "__main__":
     _seed = int(sys.argv[1]) if len(sys.argv) > 1 else 20261024
     _days = int(sys.argv[2]) if len(sys.argv) > 2 else 360
     _res, _cw = run_canonical_and_verify(seed=_seed, days=_days)
-    dump_records(_cw, "/home/dennis/t16-verify-%d-records.json" % _seed)
+    dump_records(_cw, "/home/dennis/t16f2-verify-%d-records.json" % _seed)
     print(json.dumps(_res, indent=2, sort_keys=True, default=str))
     _ok = (_res["draw_eq_credit"] and _res["stock_nonnegative"]
-           and _res["draws_le_production"]
+           and _res["draws_le_production"] and _res["derate_ok"]
            and all(_res["draws_present"].values()))
     print("T16-VERIFY", "PASS" if _ok else "FAIL")
     sys.exit(0 if _ok else 1)
