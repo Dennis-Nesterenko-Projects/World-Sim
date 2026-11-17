@@ -381,6 +381,16 @@ def register(ctx):
         _ak = (int(_s.get("day", -1)), str(_s.get("operation_id", "")))
         nd_spot_due[_ak] = (nd_spot_due.get(_ak, 0.0)
                             + float(_s.get("margin_due", 0.0)))
+    nd_spot_sold = {}
+    for _s in tax_fm_spot:
+        if str(_s.get("true_up", "")) != "":
+            continue
+        _ak = (int(_s.get("day", -1)), str(_s.get("operation_id", "")))
+        _sq, _mos, _mpfc = nd_spot_sold.get(_ak, (0.0, 0.0, 0.0))
+        nd_spot_sold[_ak] = (
+            _sq + float(_s.get("sold_qty", 0.0)),
+            _mos + float(_s.get("margin_on_sold", 0.0)),
+            _mpfc + float(_s.get("margin_paid_from_capital", 0.0)))
     nd_max_tax_day = max((_d for (_d, _o) in tax_row_due), default=0)
     # New-data tombstone fix (re-rule panel 4265-4280 Q1(a)):
     # {op: (closure_day, reason)} from the timeline (record data,
@@ -439,6 +449,50 @@ def register(ctx):
                     f"actual-output tax row missing, actual "
                     f"{_actual:.6f} x margin_rate {_mrate:g}, claimed "
                     f"due 0.000000")
+    # R2 follow-up lane (panel 4281-4299 Q2): sold-legs
+    # cross-check, separate `if` after branch 2 -- never an
+    # elif. Same predicate as validate(): the record's sold legs
+    # are written at booking time from the same computed values
+    # as the spot row, so a post-booking forgery of the spot row
+    # (lower paid, inflate on_sold, margin_due unchanged -- the
+    # R2 escape shape) cannot move the record. The check fires
+    # only where the margin_due check (branch 2) passes: a
+    # margin_due mismatch is already branch 2's gap, and a
+    # moved/deleted row is already branch 1/2's gap, so gating
+    # on branch 2 passing keeps the tombstone grid's gap counts
+    # unchanged. The record is the anchor: spot legs vs record
+    # legs, TOL_TRACE, same predicate in validate(). At most one
+    # gap per record entry, naming all three sold legs.
+    for _rday in sorted(nd_record):
+        for _rop in sorted(nd_record[_rday]):
+            _rent = nd_record[_rday][_rop]
+            if (_rday, _rop) not in nd_spot_sold:
+                continue
+            if ("sold_qty" not in _rent
+                    or "margin_on_sold" not in _rent
+                    or "margin_paid_from_capital" not in _rent):
+                continue
+            _actual = float(_rent.get("actual", 0.0))
+            _mrate = float(_rent.get("margin_rate", 0.0))
+            if (abs(nd_spot_due.get((_rday, _rop), 0.0)
+                    - _actual * _mrate) > TOL_TRACE):
+                continue
+            _sq, _mos, _mpfc = nd_spot_sold[(_rday, _rop)]
+            _rsq = float(_rent.get("sold_qty", 0.0))
+            _rmos = float(_rent.get("margin_on_sold", 0.0))
+            _rmpfc = float(_rent.get("margin_paid_from_capital", 0.0))
+            if (abs(_sq - _rsq) > TOL_TRACE
+                    or abs(_mos - _rmos) > TOL_TRACE
+                    or abs(_mpfc - _rmpfc) > TOL_TRACE):
+                _fday = int(_rday) + 1
+                tax_coverage_list.append(
+                    f"tax coverage day {_fday}: operation {_rop} "
+                    f"{_rent.get('country', '')} "
+                    f"{_rent.get('town', '')} sold legs mismatch: "
+                    f"sold_qty spot {_sq:.6f} != record {_rsq:.6f}; "
+                    f"margin_on_sold spot {_mos:.6f} != record "
+                    f"{_rmos:.6f}; margin_paid_from_capital spot "
+                    f"{_mpfc:.6f} != record {_rmpfc:.6f}")
     tax_gaps = []
     if tax_row_gap > TOL_TRACE:
         tax_gaps.append(f"tax row identity worst gap {tax_row_gap:.6f}")
