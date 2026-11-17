@@ -3870,7 +3870,14 @@ class ConstructionWorld:
             mat_daily = {k: v / site.duration for k, v in site.materials_required.items()}
             tools_daily = site.tools_required / site.duration if site.duration else 0.0
             wage_daily = site.planned_workforce * _wage_for(self, site.town)
-            mat_cost = sum(mat_daily[k] * MAT_PRICES[k] for k in mat_daily)
+            # Housing: the site housing_material charge is ZEROED
+            # (mirror of the tools_cost zeroing below). The country
+            # pays the market price once, through the pool purchase
+            # (the pool buys housing_material on the market); the
+            # list-price site charge on top would pay twice for the
+            # same material. The PHYSICAL draw below is unchanged.
+            mat_cost = sum(mat_daily[k] * MAT_PRICES[k] for k in mat_daily
+                           if k != "housing_material")
             # TC1: post-fix the site tools charge is ZEROED. The
             # country pays the market price once, through the pool
             # purchase (the pool buys tools on the market); the
@@ -4550,7 +4557,12 @@ class ConstructionWorld:
             # seller supply the same day -- selling stock the
             # pool never physically held). Under the pre-fix
             # control the old add runs unchanged.
-            if op.output in ("lumber", "metal", "housing_material") or (
+            # Housing: housing_material is EXCLUDED from the S0 pool
+            # add. The country pool buys housing_material on the
+            # market (pool-need item); S0 production would inflate
+            # pool_stock and swamp the pool-need qty, so the sites
+            # would never buy. Lumber/metal/tools untouched.
+            if op.output in ("lumber", "metal") or (
                     op.output == "tools" and self._tc1_pre_fix_control):
                 op_stock = self.pool_stock(self._country_of_town(op.town))
                 op_stock[op.output] = (

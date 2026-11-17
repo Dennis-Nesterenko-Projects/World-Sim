@@ -861,10 +861,18 @@ class MarketWorld:
             if op is not None and qty > 0:
                 op.tool_stock += qty
         pending_pool = getattr(self, "_tc1_pool_pending", None) or {}
-        for country, qty in list(pending_pool.items()):
+        for _key, qty in list(pending_pool.items()):
+            # Housing: pending is keyed (country, good) — tools
+            # entries carry ("<country>", "tools"), housing
+            # entries ("<country>", "housing_material"). A bare
+            # country string (pre-housing shape) means tools.
+            if isinstance(_key, tuple):
+                country, _good = _key
+            else:
+                country, _good = _key, "tools"
             if qty > 0:
-                self.cw.pool_stock(country)["tools"] = (
-                    self.cw.pool_stock(country).get("tools", 0.0) + qty)
+                self.cw.pool_stock(country)[_good] = (
+                    self.cw.pool_stock(country).get(_good, 0.0) + qty)
         self._tc1_op_fills_pending = {}
         self._tc1_pool_pending = {}
 
@@ -1411,7 +1419,7 @@ class MarketWorld:
         # credits the operation's tool stock; only the payer is
         # the pool. A company-pays incidence is a follow-up lane,
         # gated on a working company-cash economy.
-        if (good == "tools" and not getattr(
+        if (good in ("tools", "housing_material") and not getattr(
                 self, "_tc1_pre_fix_control", False)
                 and reg is not None):
             # One pass over the backlog lots for this (town,
@@ -1429,7 +1437,12 @@ class MarketWorld:
                     _tc1_out_by_buyer.get(_lot.buyer, 0.0) + _lot.qty)
             pool_country = self.cw._country_of_town(town)
             pool_key = f"pool:{pool_country}"
-            for op in self.cw.operations.values():
+            # Tools only: operation tool deficits. Housing has no
+            # op-level deficit (housing_material is a site input,
+            # not an operation input); the housing pool item is the
+            # site-need branch below.
+            for op in (self.cw.operations.values()
+                       if good == "tools" else []):
                 if op.town != town or op.tool_required <= 0:
                     continue
                 if op.tool_stock >= op.tool_required:
@@ -1480,6 +1493,45 @@ class MarketWorld:
                 today_items_demand += pool_qty
                 buyer_demand[pool_key] = buyer_demand.get(
                     pool_key, 0.0) + pool_qty
+            # Housing: the country pool buys its housing_material
+            # need for this town's construction sites (mirror of
+            # the tool need above, materials fields not tools
+            # fields): the FULL remaining requirement
+            # (materials_required minus materials_delivered over
+            # the town's sites), net of the pool stock apportioned
+            # by need across the country's towns and of the pool's
+            # outstanding backlog in this town. Buyer key
+            # "pool:<country>". The 4th item element is "" (no
+            # operation): the fill credits the country pool via
+            # _tc1_pool_pending keyed (country, good).
+            if good == "housing_material":
+                site_need_h = 0.0
+                country_need_h = 0.0
+                for site in self.cw.sites.values():
+                    if not site.duration:
+                        continue
+                    td = (site.materials_required.get(
+                              "housing_material", 0.0)
+                          - site.materials_delivered.get(
+                              "housing_material", 0.0))
+                    if (self.cw._country_of_town(site.town)
+                            == pool_country):
+                        country_need_h += td
+                        if site.town == town:
+                            site_need_h += td
+                pool_stock_now_h = self.cw.pool_stock(
+                    pool_country).get("housing_material", 0.0)
+                stock_share_h = (pool_stock_now_h * site_need_h
+                                 / country_need_h
+                                 if country_need_h > 0 else 0.0)
+                pool_outstanding_h = _tc1_out_by_buyer.get(pool_key, 0.0)
+                pool_qty_h = max(0.0, site_need_h - stock_share_h
+                                 - pool_outstanding_h)
+                if pool_qty_h > 0:
+                    items.append([pool_key, pool_qty_h, "today", ""])
+                    today_items_demand += pool_qty_h
+                    buyer_demand[pool_key] = buyer_demand.get(
+                        pool_key, 0.0) + pool_qty_h
 
         dist = self._distributor_for(town, good)
         dist_comp = (reg.companies.get(dist.company_id)
@@ -1589,14 +1641,46 @@ class MarketWorld:
             nonlocal spot_unpaid_qty
             nonlocal tc1_op_fills, tc1_pool_bought, tc1_producer_cash
             filled = 0.0
-            for eid in sorted(seller_remaining,
-                              key=lambda e: seller_ask[e] / seller_q[e]):
+            # Housing: a pool fill allocates PRO-RATA over
+            # seller_remaining (not cheapest-first), so every
+            # seller with stock sells some (B3 universality).
+            # Shares sum exactly to min(qty, affordable, total
+            # remaining); the last seller (sorted order) absorbs
+            # float rounding. Tools fills keep ask/quality order.
+            _pr_shares = None
+            _pr_order = sorted(seller_remaining,
+                               key=lambda e: seller_ask[e] / seller_q[e])
+            if (good == "housing_material"
+                    and not getattr(self, "_tc1_pre_fix_control", False)
+                    and buyer_key.startswith("pool:")):
+                _total_rem = sum(v for v in seller_remaining.values()
+                                 if v > 0)
+                if _total_rem > 0:
+                    _want = min(qty, _total_rem)
+                    if clearing is not None and clearing > 0:
+                        _pb = self._tc1_pool_buyer(buyer_key)
+                        _want = min(_want, max(0.0, _pb.cash / clearing))
+                    _pr_order = sorted(seller_remaining)
+                    _pr_shares = {}
+                    _acc = 0.0
+                    _eids = [e for e in _pr_order
+                             if seller_remaining.get(e, 0.0) > 0]
+                    for _i, _e in enumerate(_eids):
+                        if _i == len(_eids) - 1:
+                            _pr_shares[_e] = _want - _acc
+                        else:
+                            _pr_shares[_e] = (
+                                _want * seller_remaining[_e] / _total_rem)
+                            _acc += _pr_shares[_e]
+            for eid in _pr_order:
                 if qty <= 0:
                     break
                 avail = seller_remaining.get(eid, 0.0)
                 if avail <= 0:
                     continue
                 take = min(avail, qty)
+                if _pr_shares is not None:
+                    take = min(take, _pr_shares.get(eid, 0.0))
                 if flow_cap_remaining is not None:
                     take = min(take, flow_cap_remaining)
                     flow_cap_remaining -= take
@@ -1606,9 +1690,9 @@ class MarketWorld:
                 # Phase 4.5 pattern at ~:1900). A pool fill never
                 # exceeds available pool cash / clearing; the
                 # remainder stays unfilled (deferred), never
-                # overdrawn. Tools only, flag off under
-                # --tc1-pre-fix-control.
-                if (good == "tools"
+                # overdrawn. Tools + housing_material pool fills,
+                # flag off under --tc1-pre-fix-control.
+                if (good in ("tools", "housing_material")
                         and not getattr(self, "_tc1_pre_fix_control", False)
                         and buyer_key.startswith("pool:")
                         and clearing is not None and clearing > 0):
@@ -1625,7 +1709,7 @@ class MarketWorld:
                 # TC1: record the fill for the deferred credit.
                 # An operation fill credits the operation's tool
                 # stock; a pool fill credits the country pool.
-                if good == "tools" and not getattr(
+                if good in ("tools", "housing_material") and not getattr(
                         self, "_tc1_pre_fix_control", False):
                     if op_id:
                         tc1_op_fills += take
@@ -1634,7 +1718,7 @@ class MarketWorld:
                             + take)
                     elif buyer_key.startswith("pool:"):
                         tc1_pool_bought += take
-                        _pc = buyer_key[5:]
+                        _pc = (buyer_key[5:], good)
                         self._tc1_pool_pending[_pc] = (
                             self._tc1_pool_pending.get(_pc, 0.0)
                             + take)
@@ -1759,8 +1843,8 @@ class MarketWorld:
                             it[1] = float(it[1]) - cut
                             # TC1: a cut of an operation's tools
                             # item is a fill for that operation.
-                            if (good == "tools" and len(it) > 3
-                                    and it[3]):
+                            if (good in ("tools", "housing_material")
+                                    and len(it) > 3 and it[3]):
                                 tc1_op_fills += cut
                                 self._tc1_op_fills_pending[it[3]] = (
                                     self._tc1_op_fills_pending.get(
@@ -1824,8 +1908,8 @@ class MarketWorld:
                             it[1] = float(it[1]) - cut
                             # TC1: a cut of an operation's tools
                             # item is a fill for that operation.
-                            if (good == "tools" and len(it) > 3
-                                    and it[3]):
+                            if (good in ("tools", "housing_material")
+                                    and len(it) > 3 and it[3]):
                                 tc1_op_fills += cut
                                 self._tc1_op_fills_pending[it[3]] = (
                                     self._tc1_op_fills_pending.get(
@@ -2064,13 +2148,15 @@ class MarketWorld:
         # unit before any paid operation or pool demand is reached.
         # Money-moving operation and pool items therefore fill
         # first; the household keeps the remainder. Stable sorts
-        # keep the order inside each class. Tools only, flag off
-        # under --tc1-pre-fix-control.
-        tc1_active = (good == "tools" and not getattr(
-            self, "_tc1_pre_fix_control", False))
+        # keep the order inside each class. Tools + housing_material
+        # pool items, flag off under --tc1-pre-fix-control.
+        tc1_active = (good in ("tools", "housing_material")
+                      and not getattr(
+                          self, "_tc1_pre_fix_control", False))
 
-        # TC1 fill order for tools: money-moving operation and
-        # pool items before the shadow household backlog, which
+        # TC1 fill order for tools + housing_material: money-moving
+        # operation and pool items before the shadow household backlog,
+        # which
         # grows unboundedly (about 120 units a day for tools
         # against about 14 of supply) and would otherwise eat
         # every unit before any paid demand is reached. Stable
@@ -2153,7 +2239,7 @@ class MarketWorld:
                 # TC1 fix: cap pool fills by affordability (same
                 # pattern as Phase 3 and Phase 4.5). A pool fill
                 # never exceeds available pool cash / clearing.
-                if (good == "tools"
+                if (good in ("tools", "housing_material")
                         and not getattr(self, "_tc1_pre_fix_control", False)
                         and buyer_key.startswith("pool:")
                         and clearing is not None and clearing > 0):
@@ -2222,7 +2308,7 @@ class MarketWorld:
                 # TC1: record the stock-sale fill for the deferred
                 # credit (an operation fill credits the operation,
                 # a pool fill credits the country pool).
-                if good == "tools" and not getattr(
+                if good in ("tools", "housing_material") and not getattr(
                         self, "_tc1_pre_fix_control", False):
                     if len(it) > 3 and it[3]:
                         tc1_op_fills += take
@@ -2231,7 +2317,7 @@ class MarketWorld:
                             + take)
                     elif buyer_key.startswith("pool:"):
                         tc1_pool_bought += take
-                        _pc = buyer_key[5:]
+                        _pc = (buyer_key[5:], good)
                         self._tc1_pool_pending[_pc] = (
                             self._tc1_pool_pending.get(_pc, 0.0) + take)
                 it[1] = qty - take
