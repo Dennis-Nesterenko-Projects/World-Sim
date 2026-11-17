@@ -1,8 +1,8 @@
 # Sharding ADOPTED 2026-11-13 (SE-panel ruling register 2803-2844, third trial PASS):
 # each gate leg runs as TWO workflow runs (shard A and shard B) via the `files` input,
-# per hidden_files/q1-sharding-partition.md (A 932 collected / 915 selected / 17 deselected;
-# B 940 / 928 / 12). Each shard run checks itself; a leg passes only when BOTH shard runs
-# pass and counts sum to 1872 collected / 1843 selected / 29 deselected. Never mix sharded
+# per hidden_files/q1-sharding-partition.md (A 933 collected / 916 selected / 17 deselected;
+# B 941 / 929 / 12). Each shard run checks itself; a leg passes only when BOTH shard runs
+# pass and counts sum to 1874 collected / 1845 selected / 29 deselected. Never mix sharded
 # and unsharded legs in one cycle. --durations=20 adopted with Q2 (register 2760-2802).
 # World-Sim shadow-trial workflow — SE panel ruling 2026-10-31, TRIAL ONLY.
 # Shadow evidence only. Remote runs never serve as sole gate evidence.
@@ -11,7 +11,7 @@
 # only: the trial-3 checker demanded the literal text "29 deselected" in
 # the pytest summary line, which pytest-xdist (-n 2) never prints.
 # Trial-4's checker counts --deselect flags in this file (29) and
-# verifies collected counts via --collect-only (inputs expected_collected / expected_selected, defaults 1872/1843) instead.
+# verifies collected counts via --collect-only (inputs expected_collected / expected_selected, defaults 1874/1845) instead.
 # Lock 1 spans local
 # and remote runners as one global lock: the main agent triggers a run
 # only when the local suite lock is free, and no second GATE CYCLE is
@@ -39,14 +39,14 @@ on:
         default: "trial-1"
         type: string
       expected_collected:
-        description: "Expected tests collected without deselects (default 1872 = master HEAD; a lane passes base + its added tests)"
+        description: "Expected tests collected without deselects (default 1874 = master HEAD; a lane passes base + its added tests)"
         required: false
-        default: "1872"
+        default: "1874"
         type: string
       expected_selected:
-        description: "Expected tests collected with the 29 deselect flags (default 1843 = master HEAD; a lane passes base + its added tests)"
+        description: "Expected tests collected with the 29 deselect flags (default 1845 = master HEAD; a lane passes base + its added tests)"
         required: false
-        default: "1843"
+        default: "1845"
         type: string
       files:
         description: "Space-separated pytest paths for this shard (whole test files and/or individual node IDs); empty means the whole suite"
