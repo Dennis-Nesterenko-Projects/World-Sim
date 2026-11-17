@@ -125,7 +125,20 @@ from world_sim.world_state import town_water_supply
 
 # ---------------------------------------------------------------- constants
 CAPITAL_SEED = 10000.0
-SEED_STOCK = {"lumber": 150.0, "metal": 120.0, "housing_material": 150.0, "tools": 50.0}
+# Housing redesign (register 4355-4363 Q1 rule 1): housing_material
+# is RETIRED from the seed stock -- no country pool holds it. The
+# pool starts empty for this good and nothing adds to it.
+SEED_STOCK = {"lumber": 150.0, "metal": 120.0, "tools": 50.0}
+# Housing redesign: warehouse delivery fee is 25% of the clearing
+# price per unit. Break-even against the _transfer tax: fee >=
+# clearing * t / (1 - t); at the canonical total tax rate 0.11 the
+# break-even is 12.4% of clearing, so 25% leaves the warehouse a
+# small margin on every sale and its cash grows instead of bleeding
+# to zero. Flat per-facility capacity (units of one good) bounds
+# total warehouse stock by construction.
+DELIVERY_FEE_RATE = 0.25
+WAREHOUSE_CAPACITY_UNITS = 100.0
+WAREHOUSE_SEED_CASH = 150.0
 # Materials per unit of planned capacity.
 MAT_PER_CAP = {"lumber": 0.40, "metal": 0.30, "housing_material": 0.50}
 MAT_PRICES = {"lumber": 7.0, "metal": 8.0, "housing_material": 16.0, "tools": 25.0}
@@ -775,6 +788,61 @@ class _MaterialsStockView(MutableMapping):
         return repr(self._stock)
 
 
+# ---------------------------------------------------------------- facilities
+# Housing redesign (register 4355-4363 Q1 rules 2/4): a facility is the
+# ONLY stock-holding entity for a pooled good. No record -> no stock,
+# ever. Capacity is finite per facility per good and binds every buy.
+STORAGE_REQUIREMENTS = {
+    # good -> kind -> provisions a facility of that kind must record
+    # to hold the good. A yard records only {"fenced"} at formation,
+    # so it meets no housing_material row and holds zero of it.
+    "housing_material": {
+        "warehouse": {"covered", "dry"},
+        "depot": {"covered"},
+        "silo": {"dry"},
+        "store": {"covered", "dry"},
+        "yard": {"covered", "fenced", "dry"},
+    },
+}
+
+
+@dataclass
+class CFacility:
+    """A located stock-holding facility (housing redesign).
+
+    The facility record is the stock authority for its goods;
+    holders.py mirrors it and never originates stock. bought/sold
+    are cumulative ledgers per good: bought - sold == stock - stock0
+    exactly (stock0 is 0.0: a facility is born empty).
+    """
+    entity_id: str
+    town: str
+    kind: str  # warehouse | depot | silo | store | yard
+    owner_id: str  # Company entity_id, or a government id
+    owner_kind: str  # "company" | "government"
+    capacity: Dict[str, float] = field(default_factory=dict)
+    stock: Dict[str, float] = field(default_factory=dict)
+    provisions: Set[str] = field(default_factory=set)
+    formed_day: int = 0
+    status: str = "building"  # building | operating | closed
+    bought: Dict[str, float] = field(default_factory=dict)
+    sold: Dict[str, float] = field(default_factory=dict)
+    delivery_revenue: float = 0.0
+
+
+def facility_can_hold(facility: CFacility, good: str) -> bool:
+    """True when the facility's recorded provisions meet the good's
+    row in STORAGE_REQUIREMENTS for its kind. A good not listed for
+    the kind, or a kind with no row for the good, holds zero."""
+    rows = STORAGE_REQUIREMENTS.get(good)
+    if rows is None:
+        return False
+    required = rows.get(facility.kind)
+    if required is None:
+        return False
+    return required <= set(facility.provisions)
+
+
 class ConstructionWorld:
     """Emergent world with a real construction loop."""
 
@@ -917,6 +985,11 @@ class ConstructionWorld:
         self.capital_earned_by_country: Dict[str, float] = {}
         self.materials_stock_by_country: Dict[str, Dict[str, float]] = {}
         self.materials_consumed_by_country: Dict[str, Dict[str, float]] = {}
+        # Housing redesign: located facility stocks (the ONLY
+        # stock-holding entities for pooled goods) + pending
+        # warehouse sales awaiting market settlement.
+        self.facilities: Dict[str, CFacility] = {}
+        self._warehouse_sales_pending: List[Dict[str, object]] = []
         self.capital: float = CAPITAL_SEED
         self.capital_spent_total: float = 0.0
         self.capital_earned_total: float = 0.0
@@ -1294,6 +1367,66 @@ class ConstructionWorld:
         cid = self._country_of_town(town)
         return _MaterialsStockView(
             self, cid, self.materials_stock_by_country[cid])
+
+    # -- warehouse facilities (housing redesign, 4355-4363 Q1) --------
+    def facilities_in_town(self, town: str, good: str) -> List["CFacility"]:
+        """Facilities in `town` whose recorded provisions meet the
+        good's storage row, in entity_id order (deterministic)."""
+        return sorted(
+            (f for f in self.facilities.values()
+             if f.town == town and f.status == "operating"
+             and facility_can_hold(f, good)),
+            key=lambda f: f.entity_id)
+
+    def warehouse_stock_in_town(self, town: str, good: str) -> float:
+        """Total stock of `good` held by facilities in `town` that
+        can hold it. No facility, or none that can hold it, is 0.0."""
+        return sum(
+            float(f.stock.get(good, 0.0))
+            for f in self.facilities.values()
+            if f.town == town and f.status == "operating"
+            and facility_can_hold(f, good))
+
+    def warehouse_capacity_remaining(self, facility: CFacility,
+                                     good: str) -> float:
+        """Remaining capacity for `good` in one facility (<= 0 when
+        full or when the facility cannot hold the good)."""
+        if not facility_can_hold(facility, good):
+            return 0.0
+        return max(0.0, float(facility.capacity.get(good, 0.0))
+                   - float(facility.stock.get(good, 0.0)))
+
+    def draw_from_warehouses(self, town: str, good: str, qty: float,
+                             payer_kind: str, payer_id: str) -> float:
+        """Draw up to `qty` of `good` from the town's facilities that
+        can hold it, in entity_id order (deterministic). Each
+        facility's stock drops, its sold ledger rises, and the money
+        settlement is queued for the market step. Returns the qty
+        actually drawn (0.0 when the town holds none)."""
+        want = float(qty)
+        if want <= 0.0:
+            return 0.0
+        drawn = 0.0
+        for fac in sorted(
+                (f for f in self.facilities.values()
+                 if f.town == town and f.status == "operating"
+                 and facility_can_hold(f, good)),
+                key=lambda f: f.entity_id):
+            if drawn >= want:
+                break
+            take = min(want - drawn, float(fac.stock.get(good, 0.0)))
+            if take <= 0.0:
+                continue
+            fac.stock[good] = float(fac.stock.get(good, 0.0)) - take
+            fac.sold[good] = fac.sold.get(good, 0.0) + take
+            self._warehouse_sales_pending.append({
+                "day": self.day, "facility_id": fac.entity_id,
+                "town": town,
+                "country": self._country_of_town(town), "good": good,
+                "qty": take, "payer_kind": payer_kind,
+                "payer_id": payer_id})
+            drawn += take
+        return drawn
 
     # -- basic helpers --------------------------------------------------
     def distance(self, a: str, b: str) -> float:
@@ -3440,6 +3573,17 @@ class ConstructionWorld:
             # production could never start once the seed stockpile
             # is spent.  It is built from metal + housing material.
             mats["lumber"] = 0.0
+        if output == "tools":
+            # Bootstrap exception (housing redesign, register
+            # 4355-4363): a tools works cannot require housing
+            # material to build itself, otherwise NEITHER production
+            # could ever start -- tools sites need housing material
+            # (the pool holds none, the warehouse has no stock, no
+            # producer exists) and housing sites need tools (the
+            # pool holds only the 50-unit seed, no tools producer
+            # exists). A tools works is a workshop, built from
+            # lumber + metal like the mine/farm camp above.
+            mats["housing_material"] = 0.0
         return mats
 
     def _make_site(self, town: str, output: str, inputs: Dict[str, float],
@@ -3940,10 +4084,12 @@ class ConstructionWorld:
             wage_daily = site.planned_workforce * _wage_for(self, site.town)
             # Housing: the site housing_material charge is ZEROED
             # (mirror of the tools_cost zeroing below). The country
-            # pays the market price once, through the pool purchase
-            # (the pool buys housing_material on the market); the
-            # list-price site charge on top would pay twice for the
-            # same material. The PHYSICAL draw below is unchanged.
+            # pays the market price once, through the warehouse
+            # purchase (the warehouse buys housing_material on the
+            # market and the site buys it from the warehouse, at
+            # clearing + delivery fee, settled in the market step);
+            # the list-price site charge on top would pay twice for
+            # the same material.
             mat_cost = sum(mat_daily[k] * MAT_PRICES[k] for k in mat_daily
                            if k != "housing_material")
             # TC1: post-fix the site tools charge is ZEROED. The
@@ -3968,13 +4114,31 @@ class ConstructionWorld:
                 reasons.append("refuse unhauled at site (above haul threshold)")
             if site.town in getattr(self, "refuse_blocked_towns", set()):
                 reasons.append("demolition refuse unhauled in town (above threshold)")
+            # Housing redesign: housing_material is bought from
+            # the town's warehouses, not drawn from the country pool.
+            # The stall check reads warehouse stock; the capital
+            # check adds the estimated purchase (list price + fee)
+            # so a site never draws material the country cannot pay
+            # for at settlement.
+            housing_need = float(mat_daily.get("housing_material", 0.0))
+            housing_stock = (self.warehouse_stock_in_town(
+                site.town, "housing_material") if housing_need > 0
+                else 0.0)
             for k, need in mat_daily.items():
+                if k == "housing_material":
+                    if housing_stock + 1e-9 < need:
+                        reasons.append(
+                            f"{k} short (need {need:.1f}, stock {housing_stock:.1f})")
+                    continue
                 if site_stock.get(k, 0.0) + 1e-9 < need:
                     reasons.append(f"{k} short (need {need:.1f}, stock {site_stock.get(k, 0.0):.1f})")
             if tools_daily > 0 and site_stock.get("tools", 0.0) + 1e-9 < tools_daily:
                 reasons.append(f"tools short (need {tools_daily:.1f}, stock {site_stock.get('tools', 0.0):.1f})")
-            if self.pool_capital(site_country) + 1e-9 < daily_cost:
-                reasons.append(f"capital short (need ${daily_cost:,.0f}, capital ${self.pool_capital(site_country):,.0f})")
+            housing_cost_est = (housing_need
+                                * MAT_PRICES["housing_material"]
+                                * (1.0 + DELIVERY_FEE_RATE))
+            if self.pool_capital(site_country) + 1e-9 < daily_cost + housing_cost_est:
+                reasons.append(f"capital short (need ${daily_cost + housing_cost_est:,.0f}, capital ${self.pool_capital(site_country):,.0f})")
             if reasons:
                 site.stalled_days += 1
                 self.sites_stalled_days += 1
@@ -3985,8 +4149,23 @@ class ConstructionWorld:
                     site.entity_id, site.town))
                 continue
             # Consume materials/tools, pay wages/materials, from
-            # the site town's country's pool (S0).
+            # the site town's country's pool (S0) -- except
+            # housing_material, which the site BUYS from its town's
+            # warehouses (a real sale: clearing + delivery fee,
+            # settled in the market step; free draw deleted).
             for k, need in mat_daily.items():
+                if k == "housing_material":
+                    # Over-delivery guard (Q5 held): never deliver
+                    # past the site's remaining need.
+                    remaining = max(0.0, site.materials_required.get(
+                        k, 0.0) - site.materials_delivered.get(k, 0.0))
+                    take = min(need, remaining)
+                    drawn = self.draw_from_warehouses(
+                        site.town, k, take, "capital", site_country)
+                    self.materials_consumed_by_country[site_country][k] = (
+                        self.materials_consumed_by_country[site_country].get(k, 0.0) + drawn)
+                    site.materials_delivered[k] = site.materials_delivered.get(k, 0.0) + drawn
+                    continue
                 site_stock[k] = max(0.0, site_stock[k] - need)
                 self.materials_consumed_by_country[site_country][k] = (
                     self.materials_consumed_by_country[site_country].get(k, 0.0) + need)

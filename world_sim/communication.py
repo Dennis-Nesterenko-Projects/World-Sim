@@ -135,6 +135,9 @@ class TelecomNode:
     proto_day: Optional[int] = None
     formed_day: Optional[int] = None
     premises_days_remaining: int = 3
+    # Housing redesign: days the premises build stalled for want of
+    # warehouse housing_material (no warehouse / no stock in town).
+    premises_stalled_days: int = 0
     delivered_today: float = 0.0
     demand_today: float = 0.0
     billed_total: float = 0.0
@@ -283,6 +286,20 @@ class CommunicationLayer:
                             town=town, kind="telecom",
                             sector="telecom", formed_day=day)
                         self.registry.add(comp)
+                        # Housing redesign: the telecom company needs
+                        # cash to buy its premises housing_material
+                        # from a warehouse (clearing + delivery fee:
+                        # 6 units over the 3-day build, ~$180 at
+                        # clearing $24, ~$240 at clearing $32).
+                        # Seed $500 via a documented investment
+                        # transfer from country construction capital;
+                        # a zero-cash company buys nothing. $300
+                        # drained during a long premises stall (same
+                        # cause as the utility seed; see companies.py).
+                        _tseed = min(500.0, self.cw.capital_of(town))
+                        if _tseed > 0:
+                            self.cw.add_capital(town, -_tseed)
+                            comp.cash += _tseed
                         node = TelecomNode(town=town,
                                            company_id=comp.entity_id,
                                            proto_day=day)
@@ -293,12 +310,24 @@ class CommunicationLayer:
                 continue
             if node.status == "building":
                 gov = self.gov.governments.get(f"town_{town.lower()}")
+                # Housing redesign (Q1 rule 9): housing_material is
+                # bought from the town's warehouses (a real sale at
+                # clearing + delivery fee), not drawn from the
+                # country pool. No warehouse stock -> the premises
+                # stalls the day (no draws, no decrement), like the
+                # courts stall.
+                if (self.cw.warehouse_stock_in_town(
+                        town, "housing_material") + 1e-9 < 2.0):
+                    node.premises_stalled_days += 1
+                    continue
                 if gov is not None:
                     gov.add_spending(200.0 / 3.0)
-                for mat, amt in (("lumber", 2.0), ("metal", 1.0),
-                                 ("housing_material", 2.0)):
+                for mat, amt in (("lumber", 2.0), ("metal", 1.0)):
                     self.cw.materials_of(town)[mat] = max(
                         0.0, self.cw.materials_of(town).get(mat, 0.0) - amt)
+                self.cw.draw_from_warehouses(
+                    town, "housing_material", 2.0, "company",
+                    node.company_id)
                 node.premises_days_remaining -= 1
                 if node.premises_days_remaining <= 0:
                     comp = self.registry.companies[node.company_id]

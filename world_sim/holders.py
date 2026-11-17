@@ -224,6 +224,12 @@ class HolderBook:
             self._new(town, "farm_store", "grain")
             self._new(town, "distributor_warehouse", "food")
             self._new(town, "distributor_warehouse", "grain")
+            # Housing redesign: mirror of the town's located
+            # warehouse stock for housing_material (the facility
+            # records are the authority; this record never
+            # originates stock and never enters the food/grain
+            # town-balance sums in check_town_balance).
+            self._new(town, "warehouse_stock", "housing_material")
             self._new(town, "shop_shelf", "food")
             self._new(town, "household_pantry", "food")
             self._new(town, "storage_reserve", "food",
@@ -311,6 +317,21 @@ class HolderBook:
                 if rec is None:
                     continue
                 rec.balance = float(getattr(d, "stock", 0.0))
+            # Housing redesign: mirror the town's located warehouse
+            # stock for housing_material from the live facility
+            # records (sum over all facilities in the town -- the
+            # mirror shows total located stock, any status).
+            cw = getattr(market, "cw", None)
+            if cw is not None:
+                for town in self.towns:
+                    rec = self.records.get(
+                        (town, "warehouse_stock", "housing_material"))
+                    if rec is None:
+                        continue
+                    rec.balance = float(sum(
+                        float(f.stock.get("housing_material", 0.0))
+                        for f in getattr(cw, "facilities", {}).values()
+                        if f.town == town))
         # Morning: the reserve stocks the shelf for the day.
         for town in self.towns:
             reserve = self.record(town, "storage_reserve", "food")

@@ -16,7 +16,8 @@ from world_sim.neutral_gen import (
 import unittest
 
 from world_sim.construction import (
-    CFaction, CLine, COperation, ConstructionWorld, PermitApplication, _duration_for,
+    CFacility, CFaction, CLine, COperation, ConstructionWorld, PermitApplication,
+    _duration_for, facility_can_hold,
 )
 from world_sim.emergent_generation import Town
 
@@ -44,6 +45,21 @@ def stock_up(world):
     world.materials_stock = {"lumber": 10000.0, "metal": 10000.0,
                              "housing_material": 10000.0, "tools": 10000.0}
     world.capital = 1000000.0
+    # Housing redesign: the site draw for housing_material buys
+    # from a warehouse facility, not the pool. A bare
+    # ConstructionWorld has no market/companies, so stock the
+    # facility directly (ample stock + capacity); the pending sale
+    # never settles here, which is fine -- the tests assert site
+    # progress / opening, i.e. the draw itself.
+    for _town in list(world.towns):
+        _fac = CFacility(
+            entity_id=f"test_wh_{_town}", town=_town, kind="warehouse",
+            owner_id="company_test", owner_kind="company",
+            capacity={"housing_material": 10000.0},
+            stock={"housing_material": 10000.0},
+            provisions={"covered", "dry"}, formed_day=0,
+            status="operating")
+        world.facilities[_fac.entity_id] = _fac
 
 
 def approve_pending(world):
@@ -239,6 +255,96 @@ class TestConstruction(unittest.TestCase):
         self.assertEqual(_duration_for(8.0), 2)
         self.assertEqual(_duration_for(15.0), 4)
         self.assertEqual(_duration_for(25.0), 6)
+
+
+class TestWarehouseFacilities(unittest.TestCase):
+    """Housing redesign (register 4355-4363 Q1 rules 2/4/5/7): the
+    facility record is the ONLY stock-holding entity; a yard holds
+    a good only when its provisions meet the good's row; capacity
+    binds; the site draw is a real sale from the town's operating
+    facilities."""
+
+    def _facility(self, eid, town, kind="warehouse", provisions=None,
+                  capacity=100.0, stock=0.0, status="operating"):
+        from world_sim.construction import CFacility
+        return CFacility(
+            entity_id=eid, town=town, kind=kind,
+            owner_id=eid, owner_kind="company",
+            capacity={"housing_material": capacity},
+            stock={"housing_material": stock} if stock else {},
+            provisions=set(provisions if provisions is not None
+                           else {"covered", "dry"}),
+            formed_day=0, status=status)
+
+    def test_yard_without_provisions_holds_zero(self):
+        # A yard records only {"fenced"} at formation: it meets no
+        # housing_material row, so it holds zero of the good.
+        yard = self._facility("yard_1", TOWN_IRON, kind="yard",
+                              provisions={"fenced"})
+        assert not facility_can_hold(yard, "housing_material")
+        wh = self._facility("wh_1", TOWN_IRON)
+        assert facility_can_hold(wh, "housing_material")
+        # A store without "dry" does not meet the row either.
+        store = self._facility("store_1", TOWN_IRON, kind="store",
+                               provisions={"covered"})
+        assert not facility_can_hold(store, "housing_material")
+        # A good with no table row holds zero everywhere.
+        assert not facility_can_hold(wh, "unobtainium")
+
+    def test_capacity_remaining_binds(self):
+        w = make_world()
+        fac = self._facility("wh_1", TOWN_IRON, capacity=100.0, stock=30.0)
+        assert w.warehouse_capacity_remaining(fac, "housing_material") == 70.0
+        fac.stock["housing_material"] = 100.0
+        assert w.warehouse_capacity_remaining(fac, "housing_material") == 0.0
+        fac.stock["housing_material"] = 150.0
+        assert w.warehouse_capacity_remaining(fac, "housing_material") == 0.0
+        yard = self._facility("yard_1", TOWN_IRON, kind="yard",
+                              provisions={"fenced"})
+        assert w.warehouse_capacity_remaining(yard, "housing_material") == 0.0
+
+    def test_draw_from_warehouses_in_entity_order(self):
+        w = make_world()
+        a = self._facility("wh_a", TOWN_IRON, stock=10.0)
+        b = self._facility("wh_b", TOWN_IRON, stock=10.0)
+        w.facilities["wh_b"] = b
+        w.facilities["wh_a"] = a
+        drawn = w.draw_from_warehouses(TOWN_IRON, "housing_material",
+                                       15.0, "capital", "stonemont")
+        assert drawn == 15.0
+        assert a.stock["housing_material"] == 0.0
+        assert a.sold["housing_material"] == 10.0
+        assert b.stock["housing_material"] == 5.0
+        assert b.sold["housing_material"] == 5.0
+        assert len(w._warehouse_sales_pending) == 2
+        assert w._warehouse_sales_pending[0]["facility_id"] == "wh_a"
+        assert w._warehouse_sales_pending[0]["payer_kind"] == "capital"
+
+    def test_draw_caps_at_available_stock(self):
+        w = make_world()
+        a = self._facility("wh_a", TOWN_IRON, stock=4.0)
+        w.facilities["wh_a"] = a
+        assert w.draw_from_warehouses(TOWN_IRON, "housing_material",
+                                      10.0, "capital", "stonemont") == 4.0
+        assert a.stock["housing_material"] == 0.0
+        # No facility in town, and a building facility, draw nothing.
+        assert w.draw_from_warehouses(TOWN_GRAIN, "housing_material",
+                                      5.0, "capital", "stonemont") == 0.0
+        building = self._facility("wh_c", TOWN_IRON, stock=9.0,
+                                  status="building")
+        w.facilities["wh_c"] = building
+        assert w.draw_from_warehouses(TOWN_IRON, "housing_material",
+                                      5.0, "capital", "stonemont") == 0.0
+
+    def test_facilities_in_town_operating_only(self):
+        w = make_world()
+        w.facilities["wh_a"] = self._facility("wh_a", TOWN_IRON)
+        w.facilities["wh_b"] = self._facility(
+            "wh_b", TOWN_IRON, status="building")
+        w.facilities["wh_c"] = self._facility("wh_c", TOWN_GRAIN)
+        assert [f.entity_id for f in
+                w.facilities_in_town(TOWN_IRON, "housing_material")] == ["wh_a"]
+        assert w.warehouse_stock_in_town(TOWN_IRON, "housing_material") == 0.0
 
 
 class TestPermits(unittest.TestCase):

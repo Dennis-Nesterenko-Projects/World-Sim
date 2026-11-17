@@ -250,6 +250,7 @@ import random
 from dataclasses import dataclass, field
 from typing import Dict, List, Optional, Tuple
 
+from world_sim.construction import CFacility
 from world_sim.courts import JusticeWorld
 from world_sim.modules import ModuleBook
 from world_sim.services import SERVICE_NEEDS, TOWN_POPULATION, TOWNS
@@ -487,6 +488,9 @@ class Utility:
     status: str = "building"  # building | operating | closed
     proto_day: int = 0
     premises_days_remaining: int = 3
+    # Housing redesign: days the premises build stalled for want of
+    # warehouse housing_material (no warehouse / no stock in town).
+    premises_stalled_days: int = 0
     formed_day: Optional[int] = None
     delivered_today: float = 0.0
     demand_today: float = 0.0
@@ -507,6 +511,23 @@ class WasteHauler:
     hauled_total: float = 0.0
     hauled_today: float = 0.0
     revenue_total: float = 0.0
+
+
+@dataclass
+class Warehouse:
+    """A warehouse company that stores building materials (housing
+    redesign, register 4355-4363 Q1 rule 3): formed on unmet site /
+    premises housing_material demand in its town, one per town. The
+    company buys housing_material at clearing from its own cash and
+    sells it to construction sites and building premises in the same
+    town at clearing + delivery fee. The facility record in
+    ConstructionWorld is the stock authority (same entity_id as the
+    company); its status mirrors this dataclass."""
+    company_id: str
+    town: str
+    status: str = "building"  # building | operating | closed
+    premises_days_remaining: int = 3
+    formed_day: Optional[int] = None
 
 
 # ---------------------------------------------------------------- registry
@@ -623,6 +644,9 @@ class CompaniesWorld:
         self.town_household_overflow: Dict[str, float] = {t: 0.0 for t in self.cw.towns}
         self.town_disposal: Dict[str, float] = {t: 0.0 for t in self.cw.towns}
         self.waste_haulers: List[WasteHauler] = []
+        # Housing redesign: one warehouse company per town, formed
+        # on unmet housing_material demand (see _step_warehouses).
+        self.warehouses: List[Warehouse] = []
         self.refuse_generated_total: float = 0.0
         self.refuse_hauled_total: float = 0.0
         self.waste_generated_by_stream: Dict[str, float] = {
@@ -1968,6 +1992,26 @@ class CompaniesWorld:
                                 town=town, kind=f"utility_{kind}",
                                 sector="utilities", formed_day=self.day)
                             self.registry.add(comp)
+                            # Housing redesign: the utility company
+                            # needs cash to buy its premises
+                            # housing_material from a warehouse
+                            # (clearing + delivery fee: 6 units over
+                            # the 3-day build, ~$180 at clearing $24,
+                            # ~$240 at clearing $32). Seed $500 via a
+                            # documented investment transfer from
+                            # country construction capital; a
+                            # zero-cash company buys nothing. $300
+                            # drained during a long premises stall
+                            # (~$2/day bleed; Corshire utilities
+                            # stall ~78 days waiting for stock),
+                            # leaving the company short at draw time
+                            # (measured: company deferrals 13-38
+                            # days, cash_min $0.10-21.63 on seed A).
+                            _useed = min(500.0, self.cw.capital_of(town))
+                            if _useed > 0:
+                                self.cw.add_capital(town, -_useed)
+                                comp.cash += _useed
+                                self.investment_transfers_total += _useed
                             util = Utility(company_id=comp.entity_id, kind=kind,
                                            town=town, status="building",
                                            proto_day=self.day)
@@ -1979,12 +2023,24 @@ class CompaniesWorld:
                     continue
                 if util.status == "building":
                     gov = self.gov.governments.get(f"town_{town.lower()}")
+                    # Housing redesign (Q1 rule 9): housing_material
+                    # is bought from the town's warehouses (a real
+                    # sale at clearing + delivery fee), not drawn
+                    # from the country pool. No warehouse stock ->
+                    # the premises stalls the day (no draws, no
+                    # decrement), like the courts stall.
+                    if (self.cw.warehouse_stock_in_town(
+                            town, "housing_material") + 1e-9 < 2.0):
+                        util.premises_stalled_days += 1
+                        continue
                     if gov is not None:
                         gov.add_spending(200.0 / 3.0)
-                    for mat, amt in (("lumber", 2.0), ("metal", 1.0),
-                                     ("housing_material", 2.0)):
+                    for mat, amt in (("lumber", 2.0), ("metal", 1.0)):
                         self.cw.materials_of(town)[mat] = max(
                             0.0, self.cw.materials_of(town).get(mat, 0.0) - amt)
+                    self.cw.draw_from_warehouses(
+                        town, "housing_material", 2.0, "company",
+                        util.company_id)
                     util.premises_days_remaining -= 1
                     if util.premises_days_remaining <= 0:
                         comp = self.registry.companies[util.company_id]
@@ -2374,6 +2430,96 @@ class CompaniesWorld:
             else:
                 comp.negative_days = 0
 
+    def _step_warehouses(self) -> None:
+        # Housing redesign (register 4355-4363 Q1 rules 3/5/6):
+        # formation on unmet housing_material demand in the town --
+        # sites' remaining need + building utilities' daily need --
+        # at >= 20 units (hauler precedent), ONE warehouse per town
+        # (any status blocks a second). The facility record is
+        # created at formation (empty, building); the company builds
+        # its premises for 3 days (lumber/metal from the pool, like
+        # the hauler -- no housing_material: the warehouse cannot
+        # buy from itself before it exists) and starts trading when
+        # operating. Cash seed $150 via a documented investment
+        # transfer from country construction capital: a warehouse
+        # with zero cash buys nothing (Q1 rule 6).
+        for town in self.cw.towns:
+            if any(w.town == town for w in self.warehouses):
+                continue
+            demand = 0.0
+            for site in self.cw.sites.values():
+                if site.town != town or not site.duration:
+                    continue
+                demand += max(0.0, site.materials_required.get(
+                    "housing_material", 0.0)
+                    - site.materials_delivered.get(
+                        "housing_material", 0.0))
+            for util in self.utilities:
+                if util.town == town and util.status == "building":
+                    demand += 2.0
+            if demand < 20.0:
+                continue
+            comp = Company(
+                entity_id=self.registry._next_id("company"),
+                name=f"{town} Warehouse",
+                town=town, kind="warehouse",
+                sector="storage", formed_day=self.day)
+            self.registry.add(comp)
+            # Housing redesign: working capital for buying the
+            # town's sites' housing need and holding a buffer above
+            # the daily draw. $500 buys ~25 units, so the warehouse
+            # cannot build a buffer and the stock hovers near 0
+            # (measured: 426 stall-days after the first buy on
+            # seed A). $1000 buys ~50 units at the observed
+            # clearing ~$20, half the 100-unit capacity, so a spike
+            # day is covered; it recycles daily via sales (margin
+            # ~11%/unit covers the ~$2.14/day wage). Documented
+            # investment transfer from country construction capital;
+            # a zero-cash warehouse buys nothing.
+            seed = min(1000.0, self.cw.capital_of(town))
+            if seed > 0:
+                self.cw.add_capital(town, -seed)
+                comp.cash += seed
+                self.investment_transfers_total += seed
+            self.warehouses.append(Warehouse(
+                company_id=comp.entity_id, town=town,
+                formed_day=self.day))
+            self.cw.facilities[comp.entity_id] = CFacility(
+                entity_id=comp.entity_id, town=town, kind="warehouse",
+                owner_id=comp.entity_id, owner_kind="company",
+                capacity={"housing_material": 100.0},
+                stock={}, provisions={"covered", "dry"},
+                formed_day=self.day)
+            self.events.append(
+                f"day {self.day}: warehouse formed in {town} "
+                f"(unmet housing_material demand {demand:.1f} units)")
+        # Premises, then operating.
+        for wh in list(self.warehouses):
+            comp = self.registry.companies[wh.company_id]
+            if wh.status == "building":
+                if self.cw.capital_of(wh.town) >= 50.0:
+                    self.cw.add_capital(wh.town, -50.0)
+                    self.investment_transfers_total += 50.0
+                for mat, amt in (("lumber", 2.0 / 3.0), ("metal", 2.0 / 3.0)):
+                    self.cw.materials_of(wh.town)[mat] = max(
+                        0.0, self.cw.materials_of(wh.town).get(mat, 0.0) - amt)
+                wh.premises_days_remaining -= 1
+                if wh.premises_days_remaining <= 0:
+                    lab, sk = self.svc._hire_staff(wh.town, 3, 0.20)
+                    comp.staff_lab, comp.staff_skilled = lab, sk
+                    comp.staff = lab + sk
+                    comp.workforce = comp.staff
+                    # Capacity 5 units/staff/day (hauler precedent):
+                    # the warehouse delivers with its own staff.
+                    comp.capacity = comp.staff * 5.0
+                    wh.status = "operating" if comp.staff > 0 else "closed"
+                    fac = self.cw.facilities.get(wh.company_id)
+                    if fac is not None:
+                        fac.status = wh.status
+                    self.events.append(
+                        f"day {self.day}: warehouse operating in "
+                        f"{wh.town}: staff {comp.staff:.0f}")
+
     # -- refuse blocks for tomorrow's backbone step --------------------------
     def _set_refuse_blocks(self) -> None:
         blocked_sites = {sid for sid, stock in self.site_refuse.items()
@@ -2415,6 +2561,7 @@ class CompaniesWorld:
         self._step_privatisation()
         self._generate_industrial_waste()
         self._step_waste_hauling()
+        self._step_warehouses()
         # Refuse-stall confirmation: backbone timeline entries
         # today with a refuse reason (LogEntry.reason, not detail).
         # CURSOR (Tier A item 6): scan only the slice appended

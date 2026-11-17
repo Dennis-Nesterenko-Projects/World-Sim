@@ -440,6 +440,78 @@ class _PoolBuyer:
             cw.credit_capital(self.country_id, value - old)
 
 
+class _WarehouseBuyer:
+    """Adapter letting a warehouse buy on the market (housing
+    redesign, register 4355-4363 Q1 rule 6). `.cash` delegates to
+    the warehouse's owner Company, so `_transfer`'s `buyer.cash -=
+    amount` lands on that company's cash exactly once. Buyer key
+    "warehouse:<town>:<facility entity_id>". Not a Company: no
+    registry entry of its own, no contracts.
+    """
+
+    def __init__(self, market: "MarketWorld", facility):
+        self._market = market
+        self.facility = facility
+        self.entity_id = (f"warehouse:{facility.town}:"
+                          f"{facility.entity_id}")
+        self.name = f"Warehouse {facility.town} {facility.entity_id}"
+
+    def _company(self):
+        reg = self._market._registry()
+        if reg is None:
+            return None
+        return reg.companies.get(self.facility.owner_id)
+
+    @property
+    def cash(self) -> float:
+        comp = self._company()
+        return comp.cash if comp is not None else 0.0
+
+    @cash.setter
+    def cash(self, value: float) -> None:
+        comp = self._company()
+        if comp is not None:
+            comp.cash = value
+
+
+class _GovernmentBuyer:
+    """Adapter letting a government buy on the market (housing
+    redesign: courts premises buy housing_material from a
+    warehouse, payer = chartering government). `.cash` delegates
+    to the government treasury via add_spending/add_revenue, so
+    the purchase is recorded government spending. Buyer key
+    "government:<government id>".
+    """
+
+    def __init__(self, market: "MarketWorld", government_id: str):
+        self._market = market
+        self.government_id = government_id
+        self.entity_id = f"government:{government_id}"
+        self.name = f"Government {government_id}"
+
+    def _gov(self):
+        govw = self._market._governments()
+        if govw is None:
+            return None
+        return govw.governments.get(self.government_id)
+
+    @property
+    def cash(self) -> float:
+        gov = self._gov()
+        return gov.treasury if gov is not None else 0.0
+
+    @cash.setter
+    def cash(self, value: float) -> None:
+        gov = self._gov()
+        if gov is None:
+            return
+        old = gov.treasury
+        if value < old:
+            gov.add_spending(old - value)
+        elif value > old:
+            gov.add_revenue(value - old)
+
+
 # ---------------------------------------------------------------- world
 # :23601 fix 2 (register 3098-3122 Q1): independent rate/due/lifespan
 # sources for the margin-row readers. Margin is set once at creation
@@ -631,6 +703,16 @@ class MarketWorld:
         self.tool_day: Dict[Tuple[int, str], Dict[str, float]] = {}
         self._tc1_op_fills_pending: Dict[str, float] = {}
         self._tc1_pool_pending: Dict[str, float] = {}
+        # Housing redesign: warehouse fills pending the deferred
+        # credit, keyed (buyer key, good); settled warehouse sales
+        # (one row per _transfer); settlement/credit gaps, measured
+        # never silent; latest clearing per (town, good) for the
+        # same-day settlement price (B4 lag 0/1).
+        self._tc1_warehouse_pending: Dict[Tuple[str, str], float] = {}
+        self.warehouse_sales: List[Dict[str, object]] = []
+        self.warehouse_settlement_gaps: List[Dict[str, object]] = []
+        self.warehouse_credit_gaps: List[Dict[str, object]] = []
+        self._last_clearing: Dict[Tuple[str, str], float] = {}
         self.transfer_log: List[Dict[str, object]] = []
         # TC14 seventh fix-first Q1(b) (register 4145-4160, diag7):
         # every _penalty call (payer/payee/contract/kind/amount/good).
@@ -843,6 +925,56 @@ class MarketWorld:
             return None
         return _PoolBuyer(self, buyer_key[5:])
 
+    def _tc1_warehouse_buyer(self, buyer_key: str):
+        """Warehouse adapter for a "warehouse:<town>:<id>" buyer key,
+        else None. The facility entity_id carries no colons, so the
+        key splits cleanly on the first two."""
+        if not isinstance(buyer_key, str):
+            return None
+        if not buyer_key.startswith("warehouse:"):
+            return None
+        parts = buyer_key.split(":", 2)
+        if len(parts) != 3:
+            return None
+        fac = self.cw.facilities.get(parts[2])
+        if fac is None:
+            return None
+        return _WarehouseBuyer(self, fac)
+
+    def _tc1_buyer_for(self, buyer_key: str):
+        """Adapter for any non-registry buyer key: the country pool
+        ("pool:<country>") or a warehouse
+        ("warehouse:<town>:<id>"). Returns None for anything else
+        (registry companies and households resolve elsewhere)."""
+        if not isinstance(buyer_key, str):
+            return None
+        if buyer_key.startswith("pool:"):
+            return self._tc1_pool_buyer(buyer_key)
+        if buyer_key.startswith("warehouse:"):
+            return self._tc1_warehouse_buyer(buyer_key)
+        return None
+
+    def _warehouse_sale_buyer(self, sale: Dict[str, object]):
+        """Buyer adapter for a pending warehouse sale, by payer
+        kind: "capital" -> the country pool adapter (site-side payer
+        is country construction capital, interim per Q1 rule 7);
+        "company" -> the registry Company; "government" -> the
+        treasury adapter. Returns None when the payer is gone."""
+        kind = sale.get("payer_kind")
+        pid = sale.get("payer_id")
+        if kind == "capital":
+            return self._tc1_pool_buyer(f"pool:{pid}")
+        if kind == "company":
+            reg = self._registry()
+            if reg is None or not isinstance(pid, str):
+                return None
+            return reg.companies.get(pid)
+        if kind == "government":
+            if not isinstance(pid, str):
+                return None
+            return _GovernmentBuyer(self, pid)
+        return None
+
     def _apply_tc1_credits(self) -> None:
         """Apply deferred TC1 fill credits after _step_market.
 
@@ -873,6 +1005,34 @@ class MarketWorld:
             if qty > 0:
                 self.cw.pool_stock(country)[_good] = (
                     self.cw.pool_stock(country).get(_good, 0.0) + qty)
+        # Housing redesign: warehouse fills credit the NAMED
+        # facility's stock (never the country pool). Capacity binds
+        # at credit time too: never credit past the facility's
+        # remaining capacity (the fill already capped by it; a
+        # shortfall here is a measured gap, never silent).
+        pending_wh = getattr(self, "_tc1_warehouse_pending", None) or {}
+        for _wkey, qty in list(pending_wh.items()):
+            if qty <= 0:
+                continue
+            _wb = self._tc1_warehouse_buyer(_wkey[0])
+            if _wb is None:
+                continue
+            _fac = _wb.facility
+            _good = _wkey[1]
+            _room = self.cw.warehouse_capacity_remaining(_fac, _good)
+            _credit = min(qty, _room)
+            if _credit > 0:
+                _fac.stock[_good] = (
+                    _fac.stock.get(_good, 0.0) + _credit)
+                _fac.bought[_good] = (
+                    _fac.bought.get(_good, 0.0) + _credit)
+            if _credit < qty - 1e-9:
+                self.warehouse_credit_gaps.append({
+                    "day": self.day, "facility_id": _fac.entity_id,
+                    "town": _fac.town, "good": _good,
+                    "pending": qty, "credited": _credit,
+                    "shortfall": qty - _credit})
+        self._tc1_warehouse_pending = {}
         self._tc1_op_fills_pending = {}
         self._tc1_pool_pending = {}
 
@@ -1005,6 +1165,85 @@ class MarketWorld:
         # (town, good) day inside it reads a half-credited stock.
         if not getattr(self, "_tc1_pre_fix_control", False):
             self._apply_tc1_credits()
+        # Housing redesign: settle today's warehouse sales (drawn
+        # during base.step()) at today's clearing, lag 0.
+        self._settle_warehouse_sales()
+
+    def _settle_warehouse_sales(self) -> None:
+        """Settle pending warehouse sales (housing redesign).
+
+        Each pending sale is a site/premises draw that already moved
+        the material (facility stock dropped at draw time). The money
+        settles here, in the market step, at the clearing for the
+        town+good (today's when the pair traded, else the last known
+        clearing -- a sale exists only where the warehouse bought
+        stock at a clearing, so one always exists). Price = clearing
+        + delivery fee per unit; one _transfer: buyer pays, the
+        warehouse company cash receives minus tax; the fee is
+        recorded on the facility as delivery revenue. A sale whose
+        buyer cannot cover the amount is DEFERRED to tomorrow
+        (kept pending, gap row recorded); a sale whose warehouse
+        company is gone is recorded and dropped, never silent.
+        """
+        from world_sim.construction import DELIVERY_FEE_RATE
+        pending = list(getattr(
+            self.cw, "_warehouse_sales_pending", []) or [])
+        if not pending:
+            return
+        still_pending = []
+        for sale in pending:
+            town = sale["town"]
+            good = sale["good"]
+            clearing = self._last_clearing.get((town, good))
+            if clearing is None or clearing <= 0:
+                still_pending.append(sale)
+                continue
+            qty = float(sale["qty"])
+            fee = clearing * DELIVERY_FEE_RATE
+            amount = qty * (clearing + fee)
+            buyer = self._warehouse_sale_buyer(sale)
+            fac = self.cw.facilities.get(sale["facility_id"])
+            reg = self._registry()
+            seller = (reg.companies.get(fac.owner_id)
+                      if (fac is not None and reg is not None) else None)
+            if seller is None:
+                self.warehouse_settlement_gaps.append({
+                    "day": self.day, "facility_id": sale["facility_id"],
+                    "town": town, "good": good, "qty": qty,
+                    "reason": "warehouse company gone"})
+                continue
+            # Housing redesign: a government buyer settles even
+            # when its treasury is negative -- governments in this
+            # sim run deficits (the state treasury is -$46,852 on
+            # seed A) and the courts' other spending uses
+            # add_spending with no cash check. Deferring a
+            # government sale left the warehouse unpaid for 176
+            # days (669 of 828 gaps on seed A). Only company /
+            # capital buyers defer when short.
+            if buyer is None or (sale.get("payer_kind") != "government"
+                                 and buyer.cash + 1e-9 < amount):
+                self.warehouse_settlement_gaps.append({
+                    "day": self.day, "facility_id": sale["facility_id"],
+                    "town": town, "good": good, "qty": qty,
+                    "reason": "buyer short",
+                    "payer_kind": sale.get("payer_kind"),
+                    "payer_id": sale.get("payer_id"),
+                    "buyer_cash": (buyer.cash if buyer is not None
+                                   else None),
+                    "amount": amount})
+                still_pending.append(sale)
+                continue
+            tax = self._transfer(buyer, seller, amount, town,
+                                 "warehouse_sale")
+            fac.delivery_revenue += qty * fee
+            self.warehouse_sales.append({
+                "day": self.day, "facility_id": fac.entity_id,
+                "town": town, "good": good, "qty": qty,
+                "clearing": clearing, "fee_per_unit": fee,
+                "amount": amount, "tax": tax,
+                "seller_received": amount - tax,
+                "lag": self.day - int(sale["day"])})
+        self.cw._warehouse_sales_pending = still_pending
 
     def run(self, days: int) -> "MarketWorld":
         for _ in range(days):
@@ -1336,6 +1575,12 @@ class MarketWorld:
             return _premium, _bid, _clearing, _ask
 
         premium, bid, clearing, ask_mean = _clear(demand)
+        # Housing redesign: remember the latest clearing per
+        # (town, good) so warehouse sales drawn this morning settle
+        # at today's clearing, or the last known clearing when the
+        # pair did not trade today (B4 lag 0/1).
+        if clearing is not None:
+            self._last_clearing[(town, good)] = clearing
         # Counterfactual: the clearing with skipped demand included
         # (the sixth-fix behaviour). Logged whenever it differs, so
         # the settling script can measure the exclusion's price effect
@@ -1488,62 +1733,71 @@ class MarketWorld:
             pool_outstanding = _tc1_out_by_buyer.get(pool_key, 0.0)
             pool_qty = max(0.0, site_need - stock_share
                            - pool_outstanding)
-            if pool_qty > 0:
+            # Housing redesign: the tools site-need item is
+            # appended on TOOLS days only. This block runs inside
+            # the `good in ("tools", "housing_material")` guard, so
+            # without the good check the pool would buy the town's
+            # tools need in housing units on every housing day and
+            # the credit would land it in the country pool as
+            # housing_material (Q1 rule 1 violation).
+            if pool_qty > 0 and good == "tools":
                 items.append([pool_key, pool_qty, "today", ""])
                 today_items_demand += pool_qty
                 buyer_demand[pool_key] = buyer_demand.get(
                     pool_key, 0.0) + pool_qty
-            # Housing: the country pool buys its housing_material
-            # need for this town's construction sites (mirror of
-            # the tool need above, materials fields not tools
-            # fields): the FULL remaining requirement
-            # (materials_required minus materials_delivered over
-            # the town's sites), net of the pool stock apportioned
-            # by need across the country's towns and of the pool's
-            # outstanding backlog in this town. Buyer key
-            # "pool:<country>". The 4th item element is "" (no
-            # operation): the fill credits the country pool via
-            # _tc1_pool_pending keyed (country, good).
+            # Housing redesign (register 4355-4363 Q1 rules 6/10):
+            # each warehouse in this town buys the town's
+            # housing_material need for its construction sites: the
+            # FULL remaining requirement (materials_required minus
+            # materials_delivered over the town's sites), net of the
+            # town's warehouse stock and of the warehouses'
+            # outstanding backlog, apportioned across the town's
+            # facilities by remaining capacity (a full warehouse
+            # buys nothing). Buyer key
+            # "warehouse:<town>:<facility entity_id>". The 4th item
+            # element is "" (no operation): the fill credits the
+            # NAMED warehouse via _tc1_warehouse_pending keyed
+            # (buyer key, good). The country pool buys NOTHING for
+            # housing_material (Q1 rule 1). The N=30 per-site
+            # formula and the measured-D formula are DISCARDED
+            # (third panel SUPERSEDED by the redesign ruling):
+            # capacity is now the stock bound, not D.
             if good == "housing_material":
-                site_need_h = 0.0
-                country_need_h = 0.0
+                town_facilities = self.cw.facilities_in_town(
+                    town, "housing_material")
+                town_need_w = 0.0
                 for site in self.cw.sites.values():
-                    if not site.duration:
+                    if site.town != town or not site.duration:
                         continue
-                    # Near-term need (housing re-rule Q2, register
-                    # 4340-4347, N = 30 days): cap each site's term
-                    # at 30 days of its daily draw (mat_daily =
-                    # required / duration), so the pool holds ~one
-                    # sim-month of cover instead of the site's full
-                    # lifetime remaining need. Stock equilibrates
-                    # near 30 x daily draw (~201), not near the
-                    # lifetime total.
-                    _remaining_h = (site.materials_required.get(
-                                        "housing_material", 0.0)
-                                    - site.materials_delivered.get(
-                                        "housing_material", 0.0))
-                    _mat_daily_h = (site.materials_required.get(
-                                        "housing_material", 0.0)
-                                    / site.duration)
-                    td = min(_remaining_h, _mat_daily_h * 30.0)
-                    if (self.cw._country_of_town(site.town)
-                            == pool_country):
-                        country_need_h += td
-                        if site.town == town:
-                            site_need_h += td
-                pool_stock_now_h = self.cw.pool_stock(
-                    pool_country).get("housing_material", 0.0)
-                stock_share_h = (pool_stock_now_h * site_need_h
-                                 / country_need_h
-                                 if country_need_h > 0 else 0.0)
-                pool_outstanding_h = _tc1_out_by_buyer.get(pool_key, 0.0)
-                pool_qty_h = max(0.0, site_need_h - stock_share_h
-                                 - pool_outstanding_h)
-                if pool_qty_h > 0:
-                    items.append([pool_key, pool_qty_h, "today", ""])
-                    today_items_demand += pool_qty_h
-                    buyer_demand[pool_key] = buyer_demand.get(
-                        pool_key, 0.0) + pool_qty_h
+                    town_need_w += max(0.0, site.materials_required.get(
+                        "housing_material", 0.0)
+                        - site.materials_delivered.get(
+                            "housing_material", 0.0))
+                total_stock_w = sum(
+                    float(f.stock.get("housing_material", 0.0))
+                    for f in town_facilities)
+                total_out_w = sum(
+                    _tc1_out_by_buyer.get(
+                        f"warehouse:{town}:{f.entity_id}", 0.0)
+                    for f in town_facilities)
+                buy_need_w = max(0.0, town_need_w - total_stock_w
+                                 - total_out_w)
+                total_cap_rem_w = sum(
+                    self.cw.warehouse_capacity_remaining(
+                        f, "housing_material")
+                    for f in town_facilities)
+                for fac in town_facilities:
+                    if buy_need_w <= 0 or total_cap_rem_w <= 0:
+                        break
+                    cap_rem_w = self.cw.warehouse_capacity_remaining(
+                        fac, "housing_material")
+                    wqty = buy_need_w * cap_rem_w / total_cap_rem_w
+                    if wqty > 0:
+                        wkey = f"warehouse:{town}:{fac.entity_id}"
+                        items.append([wkey, wqty, "today", ""])
+                        today_items_demand += wqty
+                        buyer_demand[wkey] = buyer_demand.get(
+                            wkey, 0.0) + wqty
 
         dist = self._distributor_for(town, good)
         dist_comp = (reg.companies.get(dist.company_id)
@@ -1628,6 +1882,7 @@ class MarketWorld:
         # seller-received over producer sales only.
         tc1_op_fills = 0.0
         tc1_pool_bought = 0.0
+        tc1_warehouse_bought = 0.0
         tc1_pool_surplus_bought = 0.0
         tc1_producer_cash = 0.0
         # :19942 spot settlement accumulators for this day record.
@@ -1652,6 +1907,7 @@ class MarketWorld:
             nonlocal spot_settled_tax, spot_seller_received
             nonlocal spot_unpaid_qty
             nonlocal tc1_op_fills, tc1_pool_bought, tc1_producer_cash
+            nonlocal tc1_warehouse_bought
             filled = 0.0
             # Housing: a pool fill allocates PRO-RATA over
             # seller_remaining (not cheapest-first), so every
@@ -1662,16 +1918,23 @@ class MarketWorld:
             _pr_shares = None
             _pr_order = sorted(seller_remaining,
                                key=lambda e: seller_ask[e] / seller_q[e])
+            # Housing redesign: the warehouse buyer fills
+            # PRO-RATA (B3 universality), capped by its company cash
+            # AND by the facility's remaining capacity (Q1 rule 5).
+            # The country pool no longer buys housing_material.
             if (good == "housing_material"
                     and not getattr(self, "_tc1_pre_fix_control", False)
-                    and buyer_key.startswith("pool:")):
+                    and buyer_key.startswith("warehouse:")):
                 _total_rem = sum(v for v in seller_remaining.values()
                                  if v > 0)
                 if _total_rem > 0:
                     _want = min(qty, _total_rem)
                     if clearing is not None and clearing > 0:
-                        _pb = self._tc1_pool_buyer(buyer_key)
-                        _want = min(_want, max(0.0, _pb.cash / clearing))
+                        _wb = self._tc1_warehouse_buyer(buyer_key)
+                        if _wb is not None:
+                            _want = min(_want, max(0.0, _wb.cash / clearing))
+                            _want = min(_want, self.cw.warehouse_capacity_remaining(
+                                _wb.facility, "housing_material"))
                     _pr_order = sorted(seller_remaining)
                     _pr_shares = {}
                     _acc = 0.0
@@ -1706,9 +1969,9 @@ class MarketWorld:
                 # flag off under --tc1-pre-fix-control.
                 if (good in ("tools", "housing_material")
                         and not getattr(self, "_tc1_pre_fix_control", False)
-                        and buyer_key.startswith("pool:")
+                        and buyer_key.startswith(("pool:", "warehouse:"))
                         and clearing is not None and clearing > 0):
-                    _pool_buyer = self._tc1_pool_buyer(buyer_key)
+                    _pool_buyer = self._tc1_buyer_for(buyer_key)
                     _affordable = max(0.0, _pool_buyer.cash / clearing)
                     take = min(take, _affordable)
                 if take <= 0 and not getattr(
@@ -1727,6 +1990,14 @@ class MarketWorld:
                         tc1_op_fills += take
                         self._tc1_op_fills_pending[op_id] = (
                             self._tc1_op_fills_pending.get(op_id, 0.0)
+                            + take)
+                    elif buyer_key.startswith("warehouse:"):
+                        # Housing redesign: the fill credits the
+                        # NAMED warehouse, never the country pool.
+                        tc1_warehouse_bought += take
+                        _wc = (buyer_key, good)
+                        self._tc1_warehouse_pending[_wc] = (
+                            self._tc1_warehouse_pending.get(_wc, 0.0)
                             + take)
                     elif buyer_key.startswith("pool:"):
                         tc1_pool_bought += take
@@ -1749,9 +2020,10 @@ class MarketWorld:
                     buyer_comp = (reg.companies.get(buyer_key)
                                   if reg is not None else None)
                     if buyer_comp is None:
-                        # TC1: the country pool buys through its
-                        # adapter (no registry entry).
-                        buyer_comp = self._tc1_pool_buyer(buyer_key)
+                        # TC1 / housing redesign: the country pool
+                        # and warehouses buy through adapters (no
+                        # registry entry).
+                        buyer_comp = self._tc1_buyer_for(buyer_key)
                     if (clearing is not None
                             and not self._spot_settle_off
                             and buyer_comp is not None
@@ -2181,8 +2453,14 @@ class MarketWorld:
         # engine and must be fed continuously, not after the
         # operations clear.)
         def _tc1_rank(it):
+            # Housing redesign: the warehouse buyer is money-moving
+            # (pays via _transfer), like the country pool it replaces,
+            # so it ranks 0 with the pool and the operation items.
+            # A warehouse: key ranks 1 by the old rule and its lots
+            # starve behind the household backlog (measured: 0.0
+            # warehouse units bought before day 87 on seed A).
             return 0 if ((len(it) > 3 and str(it[3]))
-                         or str(it[0]).startswith("pool:")) else 1
+                         or str(it[0]).startswith(("pool:", "warehouse:"))) else 1
 
         if tc1_active:
             backlog_items = ([it for it in backlog_items

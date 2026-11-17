@@ -19,6 +19,8 @@ from collections import deque
 import pytest
 
 from world_sim.bail_prison import BailWorld
+from world_sim.companies import Company
+from world_sim.construction import CFacility
 from world_sim.market import (
     BASE_HANDLING,
     CONTRACT_TERM_DAYS,
@@ -29,6 +31,57 @@ from world_sim.market import (
     _md5_unit,
     is_backlog_clearing_day,
 )
+
+
+def _warehouse_market():
+    """A fresh MarketWorld with one operating warehouse facility in
+    TOWN_IRON, owned by a company with $100 cash. No days are run."""
+    m = MarketWorld(seed=20261024)
+    cw = m.cw
+    reg = m._registry()
+    comp = Company(entity_id="company_9999", name="Test Warehouse",
+                   town=TOWN_IRON, kind="warehouse", sector="storage",
+                   cash=100.0)
+    reg.add(comp)
+    fac = CFacility(entity_id="company_9999", town=TOWN_IRON,
+                    kind="warehouse", owner_id="company_9999",
+                    owner_kind="company",
+                    capacity={"housing_material": 100.0},
+                    stock={"housing_material": 40.0},
+                    provisions={"covered", "dry"},
+                    formed_day=0, status="operating")
+    cw.facilities["company_9999"] = fac
+    return m, comp, fac
+
+
+def test_warehouse_buyer_cash_delegates_to_owner_company():
+    m, comp, fac = _warehouse_market()
+    buyer = m._tc1_warehouse_buyer(
+        f"warehouse:{TOWN_IRON}:company_9999")
+    assert buyer is not None
+    assert buyer.cash == 100.0
+    buyer.cash = 60.0
+    assert comp.cash == 60.0
+    assert buyer.facility is fac
+
+
+def test_warehouse_buyer_key_parsing():
+    m, comp, fac = _warehouse_market()
+    # Unknown facility, malformed key, and non-warehouse keys -> None.
+    assert m._tc1_warehouse_buyer(
+        f"warehouse:{TOWN_IRON}:company_0000") is None
+    assert m._tc1_warehouse_buyer("warehouse:nope") is None
+    assert m._tc1_warehouse_buyer("pool:stonemont") is None
+    assert m._tc1_warehouse_buyer("company_9999") is None
+
+
+def test_buyer_for_routes_pool_and_warehouse():
+    m, comp, fac = _warehouse_market()
+    assert m._tc1_buyer_for(f"pool:stonemont") is not None
+    assert m._tc1_buyer_for(
+        f"warehouse:{TOWN_IRON}:company_9999") is not None
+    assert m._tc1_buyer_for("company_9999") is None
+    assert m._tc1_buyer_for("household") is None
 
 
 def test_backlog_clearing_day_predicate():
@@ -113,9 +166,11 @@ def test_no_tariff_or_sheriff_transfer_kinds(world75):
     # brief prescribes kind "spot_sale" for settled Phase 3 fills
     # (brief §1 rule 4), so it joins the allow-list.
     kinds = {t["kind"] for t in world75.transfer_log}
+    # Housing redesign: "warehouse_sale" is the legitimate kind for
+    # a site/premises draw settled against a warehouse company.
     assert kinds <= {"contract_delivery", "distributor_buy",
                      "distributor_sale", "closure_sale", "breach_fee",
-                     "shortfall_fee", "spot_sale"}
+                     "shortfall_fee", "spot_sale", "warehouse_sale"}
 
 
 # ---------------------------------------------------------------- quality
@@ -407,6 +462,18 @@ def test_courts_appeal_and_dismiss_fixture():
     from world_sim.courts import JusticeWorld
 
     world = JusticeWorld(seed=20261024)
+    # Housing redesign: a standalone JusticeWorld forms no
+    # warehouses, so seed one operating facility per town in the
+    # world's cw or the courts' premises stall forever.
+    for _town in list(world.cw.towns):
+        _fac = CFacility(
+            entity_id=f"test_wh_{_town}", town=_town, kind="warehouse",
+            owner_id="company_test", owner_kind="company",
+            capacity={"housing_material": 10000.0},
+            stock={"housing_material": 10000.0},
+            provisions={"covered", "dry"}, formed_day=0,
+            status="operating")
+        world.cw.facilities[_fac.entity_id] = _fac
     for _ in range(75):
         world.step()
     decided = world.decided_cases()

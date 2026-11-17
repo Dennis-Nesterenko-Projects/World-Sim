@@ -3,10 +3,26 @@ from world_sim.neutral_gen import (
     TOWN_IRON,
 )
 
+from world_sim.construction import CFacility
 from world_sim.courts import (
     Court, JusticeWorld, audit_detection_probability, detection_probability,
     jurisdiction_for_claim,
 )
+
+
+def _seed_warehouse(world):
+    """Housing redesign: seed one operating warehouse facility per
+    town in the world's cw, so court premises (housing_material)
+    can draw. A standalone JusticeWorld forms no warehouses."""
+    for _town in list(world.cw.towns):
+        _fac = CFacility(
+            entity_id=f"test_wh_{_town}", town=_town, kind="warehouse",
+            owner_id="company_test", owner_kind="company",
+            capacity={"housing_material": 10000.0},
+            stock={"housing_material": 10000.0},
+            provisions={"covered", "dry"}, formed_day=0,
+            status="operating")
+        world.cw.facilities[_fac.entity_id] = _fac
 
 
 def _world_with_court(seed=20261024):
@@ -137,6 +153,7 @@ def test_petty_and_white_collar_punishment():
 
 def test_full_run_produces_court_lawsuit_and_crimes():
     world = JusticeWorld(seed=20261024)
+    _seed_warehouse(world)
     world.run(75)
     assert len(world.operating_courts()) >= 1, "no court operating in 75-day run"
     decided = world.decided_cases()
