@@ -1809,3 +1809,113 @@ def test_rate_history_unresolvable_change_skips_scope(tmp_path):
     assert _rate_history_gaps(w) == []
     assert _coverage_gaps(w) == []
     assert _recompute_gaps(w, tmp_path) == []
+
+
+def _r2_seed_sold_legs(cw, op, day=0, sold_qty=25.0, margin_on_sold=50.0,
+                       margin_paid=150.0):
+    # R2 lane: seed the spot row + the record with CONSISTENT sold
+    # legs (the way _merge_day writes them at booking) -- the
+    # record's legs are the anchor the new branch checks the spot
+    # row against.
+    for r in cw.spot_margin_rows:
+        if (r.get("day") == day
+                and r.get("operation_id") == op.entity_id
+                and str(r.get("true_up", "")) == ""):
+            r["sold_qty"] = float(sold_qty)
+            r["margin_on_sold"] = float(margin_on_sold)
+            r["margin_paid_from_capital"] = float(margin_paid)
+    rec = cw.actual_output_by_day[day][op.entity_id]
+    rec["sold_qty"] = float(sold_qty)
+    rec["margin_on_sold"] = float(margin_on_sold)
+    rec["margin_paid_from_capital"] = float(margin_paid)
+
+
+def _r2_expected_gap(country, town, fday=1, sq=50.0, mos=100.0, mpfc=100.0,
+                     rsq=25.0, rmos=50.0, rmpfc=150.0):
+    return (f"tax coverage day {fday}: operation op_test_1 {country} "
+            f"{town} sold legs mismatch: sold_qty spot {sq:.6f} != "
+            f"record {rsq:.6f}; margin_on_sold spot {mos:.6f} != record "
+            f"{rmos:.6f}; margin_paid_from_capital spot {mpfc:.6f} != "
+            f"record {rmpfc:.6f}")
+
+
+def test_r2_clean_sold_legs_no_gaps(tmp_path):
+    # (a) Clean control: spot row + record carry the same sold legs
+    # (a real 25-unit sale: sold 25, on_sold 50, paid 150 of due
+    # 200) -- 0 gaps V==R. The fiscal step charges on the netted
+    # paid (150), so the due follows the sale and §3.1 stays silent.
+    w, cw, _reg, _comp, op = _world_with_op(100000.0)
+    country = w._registry().country_of_town(op.town)
+    _seed_actual_record(cw, op, 100.0, day=0, country=country)
+    _r2_seed_sold_legs(cw, op, day=0)
+    _fiscal(w, cw, day=1)
+    assert _coverage_gaps(w) == []
+    assert _recompute_gaps(w, tmp_path) == []
+
+
+def test_r2_writer_dict_sold_inflation_caught_both_readers(tmp_path):
+    # (b) R2 Variant 2 at unit scale: the spot row's sold legs are
+    # forged post-booking (sold 25 -> 50, on_sold 50 -> 100, paid
+    # 150 -> 100; margin_due stays 200) while the record keeps the
+    # true legs -- the §3.1 flat-due check stays silent (due follows
+    # the forged paid) and branch 2 stays silent (margin_due
+    # unchanged), but the sold-legs branch fires exactly one gap
+    # naming both legs, V==R.
+    w, cw, _reg, _comp, op = _world_with_op(100000.0)
+    country = w._registry().country_of_town(op.town)
+    _seed_actual_record(cw, op, 100.0, day=0, country=country)
+    _r2_seed_sold_legs(cw, op, day=0)
+    for r in cw.spot_margin_rows:
+        if (r.get("day") == 0
+                and r.get("operation_id") == op.entity_id
+                and str(r.get("true_up", "")) == ""):
+            r["sold_qty"] = 50.0
+            r["margin_on_sold"] = 100.0
+            r["margin_paid_from_capital"] = 100.0
+    _fiscal(w, cw, day=1)
+    gaps = _coverage_gaps(w)
+    expected = _r2_expected_gap(country, op.town)
+    assert gaps == [expected], gaps
+    assert "margin_on_sold" in gaps[0] and "margin_paid_from_capital" in gaps[0]
+    assert not [g for g in gaps if "flat due" in g], gaps
+    assert _recompute_gaps(w, tmp_path) == gaps
+
+
+def test_r2_legitimate_sale_passes_both_readers(tmp_path):
+    # (c) Legitimate heavy sale: 80 of 100 units sold (sold 80,
+    # on_sold 160, paid 40 of due 200), spot row + record agree --
+    # the reader does not false-fire on real sales, V==R, 0 gaps.
+    # The fiscal step charges on the netted paid (40).
+    w, cw, _reg, _comp, op = _world_with_op(100000.0)
+    country = w._registry().country_of_town(op.town)
+    _seed_actual_record(cw, op, 100.0, day=0, country=country)
+    _r2_seed_sold_legs(cw, op, day=0, sold_qty=80.0,
+                        margin_on_sold=160.0, margin_paid=40.0)
+    _fiscal(w, cw, day=1)
+    assert _coverage_gaps(w) == []
+    assert _recompute_gaps(w, tmp_path) == []
+
+
+def test_r2_row_only_forge_caught_by_sold_legs_branch(tmp_path):
+    # (d) R2 Variant 1 at unit scale: the spot row's margin legs are
+    # forged (on_sold 50 -> 100, paid 150 -> 100) but sold_qty stays
+    # 25 -- the row violates the market rate identity (on_sold 100
+    # != sold_qty 25 x margin_rate 2), the shape the market
+    # validate rate cross-check (3) fires on (proven at full scale
+    # by the probe re-run: 181 market gaps), and the sold-legs
+    # branch fires exactly one gap, V==R.
+    w, cw, _reg, _comp, op = _world_with_op(100000.0)
+    country = w._registry().country_of_town(op.town)
+    _seed_actual_record(cw, op, 100.0, day=0, country=country)
+    _r2_seed_sold_legs(cw, op, day=0)
+    for r in cw.spot_margin_rows:
+        if (r.get("day") == 0
+                and r.get("operation_id") == op.entity_id
+                and str(r.get("true_up", "")) == ""):
+            r["margin_on_sold"] = 100.0
+            r["margin_paid_from_capital"] = 100.0
+    _fiscal(w, cw, day=1)
+    gaps = _coverage_gaps(w)
+    expected = _r2_expected_gap(country, op.town, sq=25.0)
+    assert gaps == [expected], gaps
+    assert _recompute_gaps(w, tmp_path) == gaps

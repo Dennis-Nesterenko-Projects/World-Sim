@@ -1372,6 +1372,14 @@ class CompaniesWorld:
                     "town": str(op.town),
                     "country": str(
                         get_registry(cw).country_of_town(op.town) or ""),
+                    # R2 follow-up lane (panel 4281-4299 Q2): sold
+                    # legs, written at booking time from the same
+                    # computed values as the spot row -- never from
+                    # spot_margin_rows. A post-booking forgery of
+                    # the spot row cannot move the record.
+                    "sold_qty": float(sold_qty),
+                    "margin_on_sold": float(margin_on_sold),
+                    "margin_paid_from_capital": float(margin),
                 }
                 self.cw.actual_output_by_day = _aod
                 # Wage backbone: operation wage bill at the town's
