@@ -1205,11 +1205,19 @@ def test_fix2_rate_change_day_pair_uses_recorded_rate(tmp_path):
     entry = _first_entry(w)
     country_gov = w.governments[entry.government_id]
     town_gov = w.governments[entry.town_government_id(TOWN_IRON)]
-    country_gov.policies["base_tax_rate"] = 0.03
+    # R1 lane: rate moves go through enactment (policy_changes log),
+    # not direct assignment -- the log is now a reader input, and an
+    # unlogged move is the R1 forge shape. w.day is set to the fiscal
+    # day the change first affects, so the logged day is exact.
+    w.day = 39
+    w._apply_policy_change(country_gov, "base_tax_rate", 0.03,
+                           "test enactment", None)
     _fiscal(w, cw, day=39)
     row39 = [r for r in w.tax_payments if r.day == 39][0]
     assert row39.tax_due == pytest.approx(3.1824)
-    town_gov.policies["local_fee"] = 0.005
+    w.day = 40
+    w._apply_policy_change(town_gov, "local_fee", 0.005,
+                           "test enactment", None)
     _fiscal(w, cw, day=40)
     row40 = [r for r in w.tax_payments if r.day == 40][0]
     assert row40.tax_due == pytest.approx(3.0056)
@@ -1244,9 +1252,16 @@ def test_fix2_same_day_town_split_uses_per_op_leg_sum(tmp_path):
     _seed_prior_day(cw, op, 100.0, day=0)
     _seed_prior_day(cw, op2, 100.0, day=0)
     entry = _first_entry(w)
-    w.governments[entry.government_id].policies["base_tax_rate"] = 0.03
-    w.governments[entry.town_government_id(TOWN_IRON)].policies[
-        "local_fee"] = 0.005
+    # R1 lane: rate moves go through enactment (see the rate-change
+    # day pair above) -- w.day is the fiscal day the change first
+    # affects, so the logged day is exact.
+    w.day = 1
+    w._apply_policy_change(
+        w.governments[entry.government_id], "base_tax_rate", 0.03,
+        "test enactment", None)
+    w._apply_policy_change(
+        w.governments[entry.town_government_id(TOWN_IRON)], "local_fee",
+        0.005, "test enactment", None)
     _fiscal(w, cw, day=1)
     row1 = [r for r in w.tax_payments
             if r.operation == "op_test_1"][0]
@@ -1283,9 +1298,16 @@ def test_fix2_recorded_rates_not_end_of_run(tmp_path):
     entry = _first_entry(w)
     country_gov = w.governments[entry.government_id]
     _fiscal(w, cw, day=1)
-    country_gov.policies["base_tax_rate"] = 0.03
+    # R1 lane: rate moves go through enactment (see the rate-change
+    # day pair above) -- w.day is the fiscal day the change first
+    # affects, so the logged day is exact.
+    w.day = 2
+    w._apply_policy_change(country_gov, "base_tax_rate", 0.03,
+                           "test enactment", None)
     _fiscal(w, cw, day=2)
-    country_gov.policies["base_tax_rate"] = 0.05
+    w.day = 3
+    w._apply_policy_change(country_gov, "base_tax_rate", 0.05,
+                           "test enactment", None)
     _fiscal(w, cw, day=3)
     rows = {r.day: r for r in w.tax_payments
             if r.operation == op.entity_id}
@@ -1328,9 +1350,16 @@ def _town_split_world(cash=100000.0, countries=None):
     _seed_prior_day(cw, op, 100.0, day=0)
     _seed_prior_day(cw, op2, 100.0, day=0)
     entry = _first_entry(w)
-    w.governments[entry.government_id].policies["base_tax_rate"] = 0.03
-    w.governments[entry.town_government_id(TOWN_IRON)].policies[
-        "local_fee"] = 0.005
+    # R1 lane: rate moves go through enactment (see the rate-change
+    # day pair above) -- w.day is the fiscal day the change first
+    # affects, so the logged day is exact.
+    w.day = 1
+    w._apply_policy_change(
+        w.governments[entry.government_id], "base_tax_rate", 0.03,
+        "test enactment", None)
+    w._apply_policy_change(
+        w.governments[entry.town_government_id(TOWN_IRON)], "local_fee",
+        0.005, "test enactment", None)
     _fiscal(w, cw, day=1)
     row1 = [r for r in w.tax_payments if r.operation == "op_test_1"][0]
     row2 = [r for r in w.tax_payments if r.operation == "op_test_2"][0]
@@ -1645,3 +1674,138 @@ def test_newdata_spot_due_down_actual_live_fails_both_readers(tmp_path):
     assert _per_level_gaps(w) == []
     assert _row_internal_gaps(w) == []
     assert _recompute_gaps(w, tmp_path) == gaps
+def _rate_history_gaps(w):
+    return [g for g in _coverage_gaps(w) if "rate history" in g]
+
+
+def _entry_rates(w):
+    entry = _first_entry(w)
+    rates = entry.tax_rates
+    return (entry.country_id, list(entry.towns),
+            rates["country"] + rates["state"] + rates["county"]
+            + rates["town"])
+
+
+def test_rate_history_clean_no_gaps(tmp_path):
+    # R1 lane: replayed defaults match the recorded sums on a clean
+    # run (no rate-policy change fires) -- 0 rate-history gaps.
+    w, cw, _reg, _comp, op = _world_with_op(cash=100000.0)
+    _fiscal(w, cw, day=1)
+    _fiscal(w, cw, day=2)
+    cid, towns, default_sum = _entry_rates(w)
+    for day in (1, 2):
+        for town in towns:
+            assert w.tax_rate_sum_by_day[day][cid][town] == pytest.approx(
+                default_sum)
+    assert _rate_history_gaps(w) == []
+    assert _coverage_gaps(w) == []
+    assert _recompute_gaps(w, tmp_path) == []
+
+
+def test_rate_history_unlogged_source_change_caught_both_readers(tmp_path):
+    # R1 forge at unit scale: the rate source moves (country gov
+    # policy set directly) with policy_changes silent -- the §3.1
+    # flat-due check stays silent (due follows the lowered rate)
+    # but the replay fires one gap per town, V==R.
+    w, cw, _reg, _comp, op = _world_with_op(cash=100000.0)
+    entry = _first_entry(w)
+    cid, towns, default_sum = _entry_rates(w)
+    lowered = (0.025 + entry.tax_rates["state"]
+               + entry.tax_rates["county"] + entry.tax_rates["town"])
+    w.governments[entry.government_id].policies["base_tax_rate"] = 0.025
+    assert w.policy_changes == []
+    _fiscal(w, cw, day=1)
+    for town in towns:
+        assert w.tax_rate_sum_by_day[1][cid][town] == pytest.approx(lowered)
+    expected = [f"tax coverage day 1: rate history {cid} {town} "
+                f"expected {default_sum:g} != recorded {lowered:g}"
+                for town in sorted(towns)]
+    gaps = _coverage_gaps(w)
+    assert _rate_history_gaps(w) == expected, gaps
+    assert not [g for g in gaps if "flat due" in g], gaps
+    assert _recompute_gaps(w, tmp_path) == gaps
+
+
+def test_rate_history_logged_enactment_passes_both_readers(tmp_path):
+    # Ceiling (c): a legitimate enacted cut is logged, so the replay
+    # follows it and passes by design -- the cut lowers the charge
+    # (recorded 0.085) and no gap fires.
+    w, cw, _reg, _comp, op = _world_with_op(cash=100000.0)
+    entry = _first_entry(w)
+    cid, towns, default_sum = _entry_rates(w)
+    lowered = (0.025 + entry.tax_rates["state"]
+               + entry.tax_rates["county"] + entry.tax_rates["town"])
+    w._apply_policy_change(w.governments[entry.government_id],
+                           "base_tax_rate", 0.025, "test trigger", None)
+    assert len(w.policy_changes) == 1
+    assert w.policy_changes[0]["policy"] == "country base_tax_rate"
+    _fiscal(w, cw, day=1)
+    _fiscal(w, cw, day=2)
+    for day in (1, 2):
+        for town in towns:
+            assert w.tax_rate_sum_by_day[day][cid][town] == pytest.approx(
+                lowered)
+    assert _rate_history_gaps(w) == []
+    assert _coverage_gaps(w) == []
+    assert _recompute_gaps(w, tmp_path) == []
+
+
+def test_rate_history_logged_town_fee_passes(tmp_path):
+    # A logged town local_fee enactment moves only that town's leg;
+    # the replay follows per town -- 0 gaps.
+    w, cw, _reg, _comp, op = _world_with_op(cash=100000.0)
+    entry = _first_entry(w)
+    cid, towns, default_sum = _entry_rates(w)
+    raised = (entry.tax_rates["country"] + entry.tax_rates["state"]
+              + entry.tax_rates["county"] + 0.02)
+    town_gov = w.governments[entry.town_government_id(op.town)]
+    w._apply_policy_change(town_gov, "local_fee", 0.02,
+                           "test trigger", None)
+    _fiscal(w, cw, day=1)
+    assert w.tax_rate_sum_by_day[1][cid][op.town] == pytest.approx(raised)
+    for town in towns:
+        if town != op.town:
+            assert w.tax_rate_sum_by_day[1][cid][town] == pytest.approx(
+                default_sum)
+    assert _rate_history_gaps(w) == []
+    assert _coverage_gaps(w) == []
+    assert _recompute_gaps(w, tmp_path) == []
+
+
+def test_rate_history_unlogged_town_fee_caught_for_that_town_only(tmp_path):
+    # Unlogged town-fee move: the gap fires for that town only, V==R.
+    w, cw, _reg, _comp, op = _world_with_op(cash=100000.0)
+    entry = _first_entry(w)
+    cid, towns, default_sum = _entry_rates(w)
+    raised = (entry.tax_rates["country"] + entry.tax_rates["state"]
+              + entry.tax_rates["county"] + 0.02)
+    w.governments[entry.town_government_id(op.town)].policies[
+        "local_fee"] = 0.02
+    assert w.policy_changes == []
+    _fiscal(w, cw, day=1)
+    expected = [f"tax coverage day 1: rate history {cid} {op.town} "
+                f"expected {default_sum:g} != recorded {raised:g}"]
+    gaps = _coverage_gaps(w)
+    assert _rate_history_gaps(w) == expected, gaps
+    assert _recompute_gaps(w, tmp_path) == gaps
+
+
+def test_rate_history_unresolvable_change_skips_scope(tmp_path):
+    # Ceiling (b): a policy_changes entry with no matching GovEvent
+    # cannot be attributed, so its scope is skipped from its day
+    # onward -- the reader neither crashes nor false-fires. (The
+    # skip means a forge in that scope would escape; that is the
+    # honest ceiling, ruled in the build report, not a pass.)
+    w, cw, _reg, _comp, op = _world_with_op(cash=100000.0)
+    entry = _first_entry(w)
+    cid, towns, _default = _entry_rates(w)
+    w.governments[entry.government_id].policies["base_tax_rate"] = 0.025
+    w.policy_changes.append(
+        {"day": 1, "trigger": "test", "policy": "country base_tax_rate",
+         "old": 0.05, "new": 0.025, "package_id": None,
+         "effect": "test"})
+    assert not [e for e in w.gov_events if e.kind == "policy_change"]
+    _fiscal(w, cw, day=1)
+    assert _rate_history_gaps(w) == []
+    assert _coverage_gaps(w) == []
+    assert _recompute_gaps(w, tmp_path) == []
