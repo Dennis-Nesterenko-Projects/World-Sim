@@ -1510,10 +1510,22 @@ class MarketWorld:
                 for site in self.cw.sites.values():
                     if not site.duration:
                         continue
-                    td = (site.materials_required.get(
-                              "housing_material", 0.0)
-                          - site.materials_delivered.get(
-                              "housing_material", 0.0))
+                    # Near-term need (housing re-rule Q2, register
+                    # 4340-4347, N = 30 days): cap each site's term
+                    # at 30 days of its daily draw (mat_daily =
+                    # required / duration), so the pool holds ~one
+                    # sim-month of cover instead of the site's full
+                    # lifetime remaining need. Stock equilibrates
+                    # near 30 x daily draw (~201), not near the
+                    # lifetime total.
+                    _remaining_h = (site.materials_required.get(
+                                        "housing_material", 0.0)
+                                    - site.materials_delivered.get(
+                                        "housing_material", 0.0))
+                    _mat_daily_h = (site.materials_required.get(
+                                        "housing_material", 0.0)
+                                    / site.duration)
+                    td = min(_remaining_h, _mat_daily_h * 30.0)
                     if (self.cw._country_of_town(site.town)
                             == pool_country):
                         country_need_h += td

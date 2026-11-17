@@ -107,6 +107,7 @@ import random
 import re
 from dataclasses import dataclass, field
 from typing import Dict, List, Optional, Set, Tuple
+from collections.abc import MutableMapping
 
 from world_sim.emergent_generation import (
     ENERGY_PER_UNIT, FINAL_GOODS, LABOUR_SHARE, NEEDS, PROBLEM_FIELDS,
@@ -733,6 +734,47 @@ def default_fuel_ledger() -> FuelLedger:
 
 
 # ---------------------------------------------------------------- world
+class _MaterialsStockView(MutableMapping):
+    """Recording view over one country's pool-stock dict.
+
+    Forwards every Mapping operation to the stored plain dict, so
+    reads, iteration, equality and dict(view) behave exactly like
+    the dict itself. __setitem__ additionally records the ACTUAL
+    decrement (old - new, when positive) into the world's
+    materials_consumed_by_country for that country and good.
+    """
+
+    def __init__(self, world, country: str, stock: Dict[str, float]):
+        self._world = world
+        self._country = country
+        self._stock = stock
+
+    def __getitem__(self, key):
+        return self._stock[key]
+
+    def __setitem__(self, key, value):
+        old = float(self._stock.get(key, 0.0))
+        new = float(value)
+        self._stock[key] = new
+        dec = old - new
+        if dec > 0.0:
+            cons = self._world.materials_consumed_by_country.setdefault(
+                self._country, {})
+            cons[key] = cons.get(key, 0.0) + dec
+
+    def __delitem__(self, key):
+        del self._stock[key]
+
+    def __iter__(self):
+        return iter(self._stock)
+
+    def __len__(self):
+        return len(self._stock)
+
+    def __repr__(self):
+        return repr(self._stock)
+
+
 class ConstructionWorld:
     """Emergent world with a real construction loop."""
 
@@ -1234,11 +1276,24 @@ class ConstructionWorld:
             new_value = 0.0
         self.capital_by_country[cid] = new_value
 
-    def materials_of(self, town: str) -> Dict[str, float]:
-        # Returns the country's dict object itself, so in-place
-        # mutations by callers land in the right pool.
+    def materials_of(self, town: str) -> MutableMapping[str, float]:
+        # Recording view over the country's pool-stock dict (housing
+        # re-rule Q1, register 4340-4347): external layers (companies,
+        # courts, exchange, institutions, services, trades,
+        # communication) draw premises materials through this accessor,
+        # and every decrement is recorded at its ACTUAL size into
+        # materials_consumed_by_country -- so a fourth premises path
+        # auto-counts, and a floored draw (max(0.0, stock - amt))
+        # records only what left the pool. Increments are not
+        # recorded. Construction-internal paths (site draw, S0 add,
+        # derate, salvage, market credit) go through pool_stock(),
+        # which keeps returning the raw dict, so the site draw's
+        # explicit recording is not double-counted and the derate
+        # correction is not booked as consumption.
         self._ensure_pools()
-        return self.materials_stock_by_country[self._country_of_town(town)]
+        cid = self._country_of_town(town)
+        return _MaterialsStockView(
+            self, cid, self.materials_stock_by_country[cid])
 
     # -- basic helpers --------------------------------------------------
     def distance(self, a: str, b: str) -> float:
