@@ -685,43 +685,81 @@ class TradesWorld:
                     f"charter denied (score {app.score:.2f}); proto resets, "
                     f"5-day cooldown"))
 
+    def _advance_one_premises(self, school, allow_defer: bool = True) -> str:
+        """Advance one building trade school a day; returns "advanced" | "stalled" | "deferred". Housing redesign fix (panel #5): a housing-only shortage defers (no stall recorded) when allow_defer, for a same-day retry after the afternoon warehouse buy; housing_material is bought from the town's warehouses (payer: town government). Body is the former _advance_premises loop body, unchanged for non-deferred paths."""
+        total_days = school.premises_total_days or school.premises_days_remaining
+        daily_mats = {k: v / total_days for k, v in school.premises_materials_total.items()} \
+            if total_days else {}
+        # Housing redesign fix (panel #5): housing_material
+        # is bought from the town's warehouses, not drawn from the
+        # country pool (which holds none of it) -- same rule-9
+        # re-route as courts/utilities; lumber/metal pool draws
+        # untouched.
+        short = []
+        for k, need in daily_mats.items():
+            if k == "housing_material":
+                avail = self.cw.warehouse_stock_in_town(school.town, k)
+            else:
+                avail = self.cw.materials_of(school.town).get(k, 0.0)
+            if avail + 1e-9 < need:
+                short.append(k)
+        daily_cost = school.premises_cost / total_days if total_days else school.premises_cost
+        if short:
+            # Housing redesign fix: a housing-only shortage defers
+            # to the post-buy retry instead of stalling. No stall
+            # is recorded on deferral.
+            if allow_defer and all(k == "housing_material" for k in short):
+                self.cw._housing_defer_draw("TradesWorld",
+                                            school.entity_id)
+                return "deferred"
+            school.premises_stalled_days += 1
+            self.events.append(TradeEvent(
+                self.day, "trade_premises_stalled", school.name,
+                f"premises stalled: materials short {short}"))
+            return "stalled"
+        for k, need in daily_mats.items():
+            if k == "housing_material":
+                self.cw.draw_from_warehouses(
+                    school.town, k, need, "government",
+                    f"town_{school.town.lower()}")
+            else:
+                self.cw.materials_of(school.town)[k] = max(
+                    0.0, self.cw.materials_of(school.town)[k] - need)
+            school.premises_materials_done[k] = school.premises_materials_done.get(k, 0.0) + need
+        # Government-funded premises: town government pays.
+        self.gov.governments[f"town_{school.town.lower()}"].add_spending(daily_cost)
+        school.premises_days_remaining -= 1
+        if school.premises_days_remaining <= 0:
+            led = self.cw.ledgers[school.town]
+            instructors = min(TRADE_STAFF, max(0.0, led.free_skilled))
+            led.faculty += instructors
+            school.instructors = instructors
+            school.status = "operating"
+            school.formed_day = self.day
+            self.events.append(TradeEvent(
+                self.day, "trade_school_opened", school.name,
+                f"trade school opened in {school.town} for {school.trade}: "
+                f"instructors {instructors:.0f} hired from skilled pool "
+                f"(counted in ledger faculty), premises stalled "
+                f"{school.premises_stalled_days} days, government-funded"))
+        return "advanced"
+
+    def _retry_deferred_housing_draw(self, record) -> str:
+        """Housing redesign fix: retry one deferred premises draw
+        with allow_defer=False (a housing short now is a real
+        stall). Returns the _advance_one_premises outcome."""
+        ent = next((e for e in self.schools
+                    if e.entity_id == record.get("entity_id", "")), None)
+        if ent is None or ent.status != "building":
+            return "stalled"
+        return self._advance_one_premises(ent, allow_defer=False)
+
+
     def _advance_premises(self) -> None:
         for school in list(self.schools):
             if school.status != "building":
                 continue
-            total_days = school.premises_total_days or school.premises_days_remaining
-            daily_mats = {k: v / total_days for k, v in school.premises_materials_total.items()} \
-                if total_days else {}
-            short = [k for k, need in daily_mats.items()
-                     if self.cw.materials_of(school.town).get(k, 0.0) + 1e-9 < need]
-            daily_cost = school.premises_cost / total_days if total_days else school.premises_cost
-            if short:
-                school.premises_stalled_days += 1
-                self.events.append(TradeEvent(
-                    self.day, "trade_premises_stalled", school.name,
-                    f"premises stalled: materials short {short}"))
-                continue
-            for k, need in daily_mats.items():
-                self.cw.materials_of(school.town)[k] = max(
-                    0.0, self.cw.materials_of(school.town)[k] - need)
-                school.premises_materials_done[k] = school.premises_materials_done.get(k, 0.0) + need
-            # Government-funded premises: town government pays.
-            self.gov.governments[f"town_{school.town.lower()}"].add_spending(daily_cost)
-            school.premises_days_remaining -= 1
-            if school.premises_days_remaining <= 0:
-                led = self.cw.ledgers[school.town]
-                instructors = min(TRADE_STAFF, max(0.0, led.free_skilled))
-                led.faculty += instructors
-                school.instructors = instructors
-                school.status = "operating"
-                school.formed_day = self.day
-                self.events.append(TradeEvent(
-                    self.day, "trade_school_opened", school.name,
-                    f"trade school opened in {school.town} for {school.trade}: "
-                    f"instructors {instructors:.0f} hired from skilled pool "
-                    f"(counted in ledger faculty), premises stalled "
-                    f"{school.premises_stalled_days} days, government-funded"))
-
+            self._advance_one_premises(school)
     def _operate_schools(self) -> None:
         for school in list(self.schools):
             if school.status != "operating":

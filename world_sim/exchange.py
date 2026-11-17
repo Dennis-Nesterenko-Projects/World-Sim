@@ -1153,6 +1153,73 @@ class ExchangeWorld:
                 f"day {self.day}: DELISTED {listing.ticker} "
                 f"({self._entity_name(listing)} bankrupt/closed)")
 
+    def _advance_one_exchange_premises(self, _ex,
+                                       allow_defer: bool = True) -> str:
+        """Advance one building exchange's premises a day; returns
+        "advanced" | "stalled" | "deferred". Housing redesign fix
+        (panel #5): housing_material is bought from the town's
+        warehouses (payer: the town government); a housing-only
+        shortage defers (no stall recorded) when allow_defer, for
+        a same-day retry after the afternoon warehouse buy. On
+        retry failure the countdown holds (no spending, no draw).
+        Lumber/metal stay pool draws. Body is the former inline
+        premises block in step(), unchanged for non-deferred
+        paths."""
+        # Housing redesign fix (panel #5): the exchange
+        # premises stalls when the town's warehouse has no
+        # housing_material -- the old code drew it from the pool
+        # unconditionally (clamped at 0) and the countdown
+        # proceeded, so the exchange never stalled. A housing-only
+        # shortage defers (no stall recorded) when allow_defer,
+        # for a same-day retry after the afternoon warehouse buy;
+        # on retry failure the countdown holds (no spending, no
+        # draw). Lumber/metal stay pool draws.
+        if (self.cw.warehouse_stock_in_town(
+                _ex.town, "housing_material") + 1e-9 < 2.0):
+            if allow_defer:
+                self.cw._housing_defer_draw("ExchangeWorld",
+                                            _ex.entity_id)
+                return "deferred"
+            self.events.append(
+                f"day {self.day}: exchange premises stalled in "
+                f"{_ex.town}: housing_material short")
+            return "stalled"
+        gov = self.gov.governments.get(f"town_{_ex.town.lower()}")
+        if gov is not None:
+            gov.add_spending(100.0)
+        for mat, amt in (("lumber", 2.0), ("metal", 1.0)):
+            self.cw.materials_of(_ex.town)[mat] = max(
+                0.0, self.cw.materials_of(_ex.town).get(mat, 0.0) - amt)
+        self.cw.draw_from_warehouses(
+            _ex.town, "housing_material", 2.0, "government",
+            f"town_{_ex.town.lower()}")
+        _left = self.premises_by_exchange.get(_ex.entity_id, 3) - 1
+        self.premises_by_exchange[_ex.entity_id] = _left
+        if _ex is self.exchange:
+            self.premises_days_remaining = _left
+        if _left <= 0:
+            lab, sk = self.svc._hire_staff(_ex.town, 5, 0.80)
+            _ex.staff = lab + sk
+            _ex.status = "operating" if _ex.staff > 0 else "closed"
+            _ex.formed_day = self.day
+            self.events.append(
+                f"day {self.day}: STOCK EXCHANGE operating in "
+                f"{_ex.town}: staff {_ex.staff:.0f}, "
+                f"listings {len(self.operating_listings())}")
+        return "advanced"
+
+    def _retry_deferred_housing_draw(self, record) -> str:
+        """Housing redesign fix: retry one deferred EXCHANGE
+        premises draw with allow_defer=False (a housing short now
+        is a real stall -- countdown holds)."""
+        ex = next((e for e in self.exchanges_by_country.values()
+                   if e is not None
+                   and e.entity_id == record.get("entity_id", "")), None)
+        if ex is None or ex.status != "building":
+            return "stalled"
+        return self._advance_one_exchange_premises(ex, allow_defer=False)
+
+
     def _step_exchange(self) -> None:
         # Pre-registry checkpoints lack the per-country attrs;
         # rebuild them from the legacy single-exchange attrs.
@@ -1339,26 +1406,7 @@ class ExchangeWorld:
         for _ex in list(self.exchanges_by_country.values()):
             if _ex is None or _ex.status != "building":
                 continue
-            gov = self.gov.governments.get(f"town_{_ex.town.lower()}")
-            if gov is not None:
-                gov.add_spending(100.0)
-            for mat, amt in (("lumber", 2.0), ("metal", 1.0),
-                             ("housing_material", 2.0)):
-                self.cw.materials_of(_ex.town)[mat] = max(
-                    0.0, self.cw.materials_of(_ex.town).get(mat, 0.0) - amt)
-            _left = self.premises_by_exchange.get(_ex.entity_id, 3) - 1
-            self.premises_by_exchange[_ex.entity_id] = _left
-            if _ex is self.exchange:
-                self.premises_days_remaining = _left
-            if _left <= 0:
-                lab, sk = self.svc._hire_staff(_ex.town, 5, 0.80)
-                _ex.staff = lab + sk
-                _ex.status = "operating" if _ex.staff > 0 else "closed"
-                _ex.formed_day = self.day
-                self.events.append(
-                    f"day {self.day}: STOCK EXCHANGE operating in "
-                    f"{_ex.town}: staff {_ex.staff:.0f}, "
-                    f"listings {len(self.operating_listings())}")
+            self._advance_one_exchange_premises(_ex)
         # Trading, dividends, delistings (proto listings trade too,
         # at formula prices, before formalisation -- that IS the
         # proto-trading record).

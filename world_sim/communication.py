@@ -138,6 +138,10 @@ class TelecomNode:
     # Housing redesign: days the premises build stalled for want of
     # warehouse housing_material (no warehouse / no stock in town).
     premises_stalled_days: int = 0
+    # Housing redesign fix (panel #5): the $500 seed is held in
+    # country construction capital until the first successful draw
+    # day (paid in _advance_one_telecom), not at formation.
+    seed_paid: bool = False
     delivered_today: float = 0.0
     demand_today: float = 0.0
     billed_total: float = 0.0
@@ -263,6 +267,87 @@ class CommunicationLayer:
             f"{tech.effect}")
 
     # -- one day ------------------------------------------------------
+    def _advance_one_telecom(self, town, node, day,
+                             allow_defer: bool = True) -> str:
+        """Advance one building telecom node a day; returns
+        "advanced" | "stalled" | "deferred". Housing redesign fix
+        (panel #5): a housing-only shortage defers (no stall
+        recorded) when allow_defer; the $500 seed is paid on the
+        first successful draw day (Q2b "hold seed"). Body is the
+        former step() building branch, unchanged for non-deferred
+        paths."""
+        gov = self.gov.governments.get(f"town_{town.lower()}")
+        # Housing redesign (Q1 rule 9): housing_material is
+        # bought from the town's warehouses (a real sale at
+        # clearing + delivery fee), not drawn from the
+        # country pool. No warehouse stock -> the premises
+        # stalls the day (no draws, no decrement), like the
+        # courts stall.
+        if (self.cw.warehouse_stock_in_town(
+                town, "housing_material") + 1e-9 < 2.0):
+            # Housing redesign fix: a housing-only shortage defers
+            # to the post-buy retry instead of stalling (the
+            # telecom steps after the market buy, so its retry is
+            # the next day's own step; the deferral only keeps the
+            # stock-out day out of the stall count). No stall is
+            # recorded on deferral.
+            if allow_defer:
+                self.cw._housing_defer_draw("CommunicationLayer",
+                                            node.company_id)
+                return "deferred"
+            node.premises_stalled_days += 1
+            return "stalled"
+        if gov is not None:
+            gov.add_spending(200.0 / 3.0)
+        for mat, amt in (("lumber", 2.0), ("metal", 1.0)):
+            self.cw.materials_of(town)[mat] = max(
+                0.0, self.cw.materials_of(town).get(mat, 0.0) - amt)
+        if not node.seed_paid:
+            # Housing redesign fix (panel #5, Q2b "hold seed"):
+            # pay the $500 seed now, on the first day the
+            # warehouse has stock.
+            _tseed = min(500.0, self.cw.capital_of(town))
+            if _tseed > 0:
+                self.cw.add_capital(town, -_tseed)
+                self.registry.companies[node.company_id].cash += _tseed
+            node.seed_paid = True
+        self.cw.draw_from_warehouses(
+            town, "housing_material", 2.0, "company",
+            node.company_id)
+        node.premises_days_remaining -= 1
+        if node.premises_days_remaining <= 0:
+            comp = self.registry.companies[node.company_id]
+            lab, sk = self.svc._hire_staff(
+                town, TELECOM_STAFF, 0.30)
+            comp.staff_lab, comp.staff_skilled = lab, sk
+            comp.staff = lab + sk
+            comp.workforce = comp.staff
+            comp.capacity = (comp.staff * TELECOM_RATE
+                             * self.capacity_multiplier)
+            node.status = "operating" if comp.staff > 0 else "closed"
+            node.formed_day = day
+            self.events.append(
+                f"day {day}: telecom operating in {town}: "
+                f"staff {comp.staff:.0f}, capacity "
+                f"{comp.capacity:.0f} units/day")
+        return "advanced"
+
+    def _retry_deferred_housing_draw(self, record) -> str:
+        """Housing redesign fix: retry one deferred TELECOM draw
+        with allow_defer=False (a housing short now is a real
+        stall). The telecom steps after the market buy, so a
+        same-day retry is normally stale-skipped by the market
+        (its next own step retries); this method exists so the
+        market retry resolves the world uniformly."""
+        node = next((n for n in self.nodes
+                     if n.company_id == record.get("entity_id", "")), None)
+        if node is None:
+            return "stalled"
+        return self._advance_one_telecom(node.town, node,
+                                         record.get("day", self.day),
+                                         allow_defer=False)
+
+
     def step(self, day: int) -> None:
         self.day = day
         # Telecom formation / operation (mirrors utilities).
@@ -286,20 +371,20 @@ class CommunicationLayer:
                             town=town, kind="telecom",
                             sector="telecom", formed_day=day)
                         self.registry.add(comp)
-                        # Housing redesign: the telecom company needs
-                        # cash to buy its premises housing_material
-                        # from a warehouse (clearing + delivery fee:
-                        # 6 units over the 3-day build, ~$180 at
-                        # clearing $24, ~$240 at clearing $32).
-                        # Seed $500 via a documented investment
-                        # transfer from country construction capital;
-                        # a zero-cash company buys nothing. $300
-                        # drained during a long premises stall (same
-                        # cause as the utility seed; see companies.py).
-                        _tseed = min(500.0, self.cw.capital_of(town))
-                        if _tseed > 0:
-                            self.cw.add_capital(town, -_tseed)
-                            comp.cash += _tseed
+                        # Housing redesign fix (panel #5):
+                        # the telecom company needs cash to buy its
+                        # premises housing_material from a warehouse
+                        # (clearing + delivery fee: 6 units over the
+                        # 3-day build, ~$180 at clearing $24, ~$240
+                        # at clearing $32). The $500 seed is HELD in
+                        # country construction capital until the
+                        # first successful draw day (paid in
+                        # _advance_one_telecom): a seed paid at
+                        # formation is drained during the
+                        # pre-warehouse wait by exchange share
+                        # purchases (~$423) + insurance premiums,
+                        # leaving the company short at draw time.
+                        # A zero-cash company buys nothing.
                         node = TelecomNode(town=town,
                                            company_id=comp.entity_id,
                                            proto_day=day)
@@ -309,41 +394,7 @@ class CommunicationLayer:
                             f"{town} (town government funded)")
                 continue
             if node.status == "building":
-                gov = self.gov.governments.get(f"town_{town.lower()}")
-                # Housing redesign (Q1 rule 9): housing_material is
-                # bought from the town's warehouses (a real sale at
-                # clearing + delivery fee), not drawn from the
-                # country pool. No warehouse stock -> the premises
-                # stalls the day (no draws, no decrement), like the
-                # courts stall.
-                if (self.cw.warehouse_stock_in_town(
-                        town, "housing_material") + 1e-9 < 2.0):
-                    node.premises_stalled_days += 1
-                    continue
-                if gov is not None:
-                    gov.add_spending(200.0 / 3.0)
-                for mat, amt in (("lumber", 2.0), ("metal", 1.0)):
-                    self.cw.materials_of(town)[mat] = max(
-                        0.0, self.cw.materials_of(town).get(mat, 0.0) - amt)
-                self.cw.draw_from_warehouses(
-                    town, "housing_material", 2.0, "company",
-                    node.company_id)
-                node.premises_days_remaining -= 1
-                if node.premises_days_remaining <= 0:
-                    comp = self.registry.companies[node.company_id]
-                    lab, sk = self.svc._hire_staff(
-                        town, TELECOM_STAFF, 0.30)
-                    comp.staff_lab, comp.staff_skilled = lab, sk
-                    comp.staff = lab + sk
-                    comp.workforce = comp.staff
-                    comp.capacity = (comp.staff * TELECOM_RATE
-                                     * self.capacity_multiplier)
-                    node.status = "operating" if comp.staff > 0 else "closed"
-                    node.formed_day = day
-                    self.events.append(
-                        f"day {day}: telecom operating in {town}: "
-                        f"staff {comp.staff:.0f}, capacity "
-                        f"{comp.capacity:.0f} units/day")
+                self._advance_one_telecom(town, node, day)
                 continue
             if node.status != "operating":
                 continue

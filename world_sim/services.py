@@ -584,75 +584,121 @@ class ServicesWorld:
                 # Keep the closed record for audit, but remove it
                 # from the building list by status; it never operates.
 
+    def _advance_one_premises(self, biz, allow_defer: bool = True) -> str:
+        """Advance one building service business a day; returns "advanced" | "stalled" | "deferred". Housing redesign fix (panel #5): a housing-only shortage defers (no stall recorded) when allow_defer, for a same-day retry after the afternoon warehouse buy; housing_material is bought from the town's warehouses (payer: the funding town government for public premises, country construction capital for market premises). A construction-capital shortage stays a stall, never a deferral. Body is the former _advance_premises loop body, unchanged for non-deferred paths."""
+        # A building business whose permit was denied is
+        # already closed by _process_permits; skip it.
+        total_days = biz.premises_total_days or biz.premises_days_remaining
+        daily_mats = {k: v / total_days for k, v in biz.premises_materials_total.items()} \
+            if total_days else {}
+        # Housing redesign fix (panel #5): housing_material
+        # is bought from the town's warehouses, not drawn from the
+        # country pool (which holds none of it) -- same rule-9
+        # re-route as courts/utilities; lumber/metal pool draws
+        # untouched.
+        short = []
+        for k, need_amt in daily_mats.items():
+            if k == "housing_material":
+                avail = self.cw.warehouse_stock_in_town(biz.town, k)
+            else:
+                avail = self.cw.materials_of(biz.town).get(k, 0.0)
+            if avail + 1e-9 < need_amt:
+                short.append(k)
+        daily_cost = biz.premises_cost / total_days if total_days else biz.premises_cost
+        if short:
+            # Housing redesign fix: a housing-only shortage defers
+            # to the post-buy retry instead of stalling. No stall
+            # is recorded on deferral.
+            if allow_defer and all(k == "housing_material" for k in short):
+                self.cw._housing_defer_draw("ServicesWorld",
+                                            biz.entity_id)
+                return "deferred"
+            biz.premises_stalled_days += 1
+            self.events.append(ServiceEvent(
+                self.day, "service_premises_stalled", biz.name,
+                f"premises stalled: materials short {short}"))
+            return "stalled"
+        # Cash: market premises from pooled construction
+        # capital; public premises from the funding town
+        # government (its budget moves, as required).
+        if biz.funding == "public":
+            gov = self.gov.governments[f"town_{biz.town.lower()}"]
+            gov.add_spending(daily_cost)
+            biz.cost_total += daily_cost
+        else:
+            if self.cw.capital_of(biz.town) < daily_cost:
+                biz.premises_stalled_days += 1
+                self.events.append(ServiceEvent(
+                    self.day, "service_premises_stalled", biz.name,
+                    "premises stalled: construction capital short"))
+                return "stalled"
+            self.cw.add_capital(biz.town, -daily_cost)
+            biz.cost_total += daily_cost
+        for k, need_amt in daily_mats.items():
+            if k == "housing_material":
+                # Public premises: the funding town government
+                # pays. Market premises: country construction
+                # capital pays (as for the daily cost).
+                if biz.funding == "public":
+                    _pk, _pid = ("government",
+                                 f"town_{biz.town.lower()}")
+                else:
+                    _pk, _pid = ("capital",
+                                 self.cw._country_of_town(biz.town))
+                self.cw.draw_from_warehouses(
+                    biz.town, k, need_amt, _pk, _pid)
+            else:
+                self.cw.materials_of(biz.town)[k] = max(
+                    0.0, self.cw.materials_of(biz.town)[k] - need_amt)
+            biz.premises_materials_done[k] = biz.premises_materials_done.get(k, 0.0) + need_amt
+        biz.premises_days_remaining -= 1
+        if biz.premises_days_remaining <= 0:
+            need = SERVICE_NEEDS[biz.need]
+            lab, sk = self._hire_staff(biz.town, biz.planned_staff, need.skilled_share)
+            biz.staff_lab, biz.staff_skilled = lab, sk
+            biz.staff = lab + sk
+            if biz.planned_staff > 0:
+                skilled_target = need.skilled_share
+                achieved = (sk / biz.staff) if biz.staff else 0.0
+                ratio = (achieved / skilled_target) if skilled_target else 1.0
+                biz.quality = round(min(1.0, max(0.50, 0.70 + 0.30 * ratio)), 4)
+            biz.status = "operating" if biz.staff > 0 else "closed"
+            biz.formed_day = self.day
+            free_before = self.cw.ledgers[biz.town].free_lab + self.cw.ledgers[biz.town].free_skilled
+            self.events.append(ServiceEvent(
+                self.day, "service_opened", biz.name,
+                f"service business opened in {biz.town}: staff "
+                f"{biz.staff:.0f} hired from {biz.town} labour pool "
+                f"(free pool now {free_before:.0f}), quality "
+                f"{biz.quality:.2f}, funding {biz.funding}; "
+                f"premises stalled {biz.premises_stalled_days} days; "
+                f"demand first unmet day "
+                f"{self.first_unmet_day.get((biz.town, biz.need), self.day)}"))
+            if any(s.town == biz.town for s in self.cw.sites.values()):
+                self.events.append(ServiceEvent(
+                    self.day, "labour_competition", biz.name,
+                    f"labour competition in {biz.town}: service hiring "
+                    f"{biz.staff:.0f} workers while construction sites "
+                    f"are active in the same town; free pool now "
+                    f"{free_before:.0f}"))
+        return "advanced"
+
+    def _retry_deferred_housing_draw(self, record) -> str:
+        """Housing redesign fix: retry one deferred premises draw
+        with allow_defer=False (a housing short now is a real
+        stall). Returns the _advance_one_premises outcome."""
+        ent = next((e for e in self.businesses
+                    if e.entity_id == record.get("entity_id", "")), None)
+        if ent is None or ent.status != "building":
+            return "stalled"
+        return self._advance_one_premises(ent, allow_defer=False)
+
+
     def _advance_premises(self) -> None:
         for biz in list(self.businesses):
             if biz.status != "building" or biz.permit_app_id in self._pending:
                 continue
-            # A building business whose permit was denied is
-            # already closed by _process_permits; skip it.
-            total_days = biz.premises_total_days or biz.premises_days_remaining
-            daily_mats = {k: v / total_days for k, v in biz.premises_materials_total.items()} \
-                if total_days else {}
-            short = [k for k, need_amt in daily_mats.items()
-                     if self.cw.materials_of(biz.town).get(k, 0.0) + 1e-9 < need_amt]
-            daily_cost = biz.premises_cost / total_days if total_days else biz.premises_cost
-            if short:
-                biz.premises_stalled_days += 1
-                self.events.append(ServiceEvent(
-                    self.day, "service_premises_stalled", biz.name,
-                    f"premises stalled: materials short {short}"))
-                continue
-            # Cash: market premises from pooled construction
-            # capital; public premises from the funding town
-            # government (its budget moves, as required).
-            if biz.funding == "public":
-                gov = self.gov.governments[f"town_{biz.town.lower()}"]
-                gov.add_spending(daily_cost)
-                biz.cost_total += daily_cost
-            else:
-                if self.cw.capital_of(biz.town) < daily_cost:
-                    biz.premises_stalled_days += 1
-                    self.events.append(ServiceEvent(
-                        self.day, "service_premises_stalled", biz.name,
-                        "premises stalled: construction capital short"))
-                    continue
-                self.cw.add_capital(biz.town, -daily_cost)
-                biz.cost_total += daily_cost
-            for k, need_amt in daily_mats.items():
-                self.cw.materials_of(biz.town)[k] = max(
-                    0.0, self.cw.materials_of(biz.town)[k] - need_amt)
-                biz.premises_materials_done[k] = biz.premises_materials_done.get(k, 0.0) + need_amt
-            biz.premises_days_remaining -= 1
-            if biz.premises_days_remaining <= 0:
-                need = SERVICE_NEEDS[biz.need]
-                lab, sk = self._hire_staff(biz.town, biz.planned_staff, need.skilled_share)
-                biz.staff_lab, biz.staff_skilled = lab, sk
-                biz.staff = lab + sk
-                if biz.planned_staff > 0:
-                    skilled_target = need.skilled_share
-                    achieved = (sk / biz.staff) if biz.staff else 0.0
-                    ratio = (achieved / skilled_target) if skilled_target else 1.0
-                    biz.quality = round(min(1.0, max(0.50, 0.70 + 0.30 * ratio)), 4)
-                biz.status = "operating" if biz.staff > 0 else "closed"
-                biz.formed_day = self.day
-                free_before = self.cw.ledgers[biz.town].free_lab + self.cw.ledgers[biz.town].free_skilled
-                self.events.append(ServiceEvent(
-                    self.day, "service_opened", biz.name,
-                    f"service business opened in {biz.town}: staff "
-                    f"{biz.staff:.0f} hired from {biz.town} labour pool "
-                    f"(free pool now {free_before:.0f}), quality "
-                    f"{biz.quality:.2f}, funding {biz.funding}; "
-                    f"premises stalled {biz.premises_stalled_days} days; "
-                    f"demand first unmet day "
-                    f"{self.first_unmet_day.get((biz.town, biz.need), self.day)}"))
-                if any(s.town == biz.town for s in self.cw.sites.values()):
-                    self.events.append(ServiceEvent(
-                        self.day, "labour_competition", biz.name,
-                        f"labour competition in {biz.town}: service hiring "
-                        f"{biz.staff:.0f} workers while construction sites "
-                        f"are active in the same town; free pool now "
-                        f"{free_before:.0f}"))
-
+            self._advance_one_premises(biz)
     # -- daily operation --------------------------------------------------
     def _operate_services(self) -> None:
         for town in TOWNS:

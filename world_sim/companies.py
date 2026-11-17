@@ -491,6 +491,10 @@ class Utility:
     # Housing redesign: days the premises build stalled for want of
     # warehouse housing_material (no warehouse / no stock in town).
     premises_stalled_days: int = 0
+    # Housing redesign fix (panel #5): the $500 seed is held in
+    # country construction capital until the first successful draw
+    # day (paid in _advance_one_utility), not at formation.
+    seed_paid: bool = False
     formed_day: Optional[int] = None
     delivered_today: float = 0.0
     demand_today: float = 0.0
@@ -1962,6 +1966,85 @@ class CompaniesWorld:
             else TOWN_POPULATION[town]
         return pop * spec["per_capita"] + ops * spec["per_enterprise"]
 
+    def _advance_one_utility(self, town, kind, spec, util,
+                             allow_defer: bool = True) -> str:
+        """Advance one building utility a day; returns "advanced" |
+        "stalled" | "deferred". Housing redesign fix (panel #5):
+        a housing-only shortage defers (no stall recorded) when
+        allow_defer, for a same-day retry after the afternoon
+        warehouse buy; the $500 seed is paid on the first
+        successful draw day (Q2b "hold seed"). Body is the former
+        _step_utilities building branch, unchanged for
+        non-deferred paths."""
+        gov = self.gov.governments.get(f"town_{town.lower()}")
+        # Housing redesign (Q1 rule 9): housing_material
+        # is bought from the town's warehouses (a real
+        # sale at clearing + delivery fee), not drawn
+        # from the country pool. No warehouse stock ->
+        # the premises stalls the day (no draws, no
+        # decrement), like the courts stall.
+        if (self.cw.warehouse_stock_in_town(
+                town, "housing_material") + 1e-9 < 2.0):
+            # Housing redesign fix: a housing-only shortage defers
+            # to the post-buy retry instead of stalling -- the
+            # warehouse buy lands this afternoon. No stall is
+            # recorded on deferral.
+            if allow_defer:
+                self.cw._housing_defer_draw("CompaniesWorld",
+                                            util.company_id)
+                return "deferred"
+            util.premises_stalled_days += 1
+            return "stalled"
+        if gov is not None:
+            gov.add_spending(200.0 / 3.0)
+        for mat, amt in (("lumber", 2.0), ("metal", 1.0)):
+            self.cw.materials_of(town)[mat] = max(
+                0.0, self.cw.materials_of(town).get(mat, 0.0) - amt)
+        if not util.seed_paid:
+            # Housing redesign fix (panel #5, Q2b "hold seed"):
+            # pay the $500 seed now, on the first day the
+            # warehouse has stock -- the company buys its first
+            # 2.0 units today and settles them today.
+            _useed = min(500.0, self.cw.capital_of(town))
+            if _useed > 0:
+                self.cw.add_capital(town, -_useed)
+                self.registry.companies[util.company_id].cash += _useed
+                self.investment_transfers_total += _useed
+            util.seed_paid = True
+        self.cw.draw_from_warehouses(
+            town, "housing_material", 2.0, "company",
+            util.company_id)
+        util.premises_days_remaining -= 1
+        if util.premises_days_remaining <= 0:
+            comp = self.registry.companies[util.company_id]
+            lab, sk = self.svc._hire_staff(town, spec["staff"], 0.30)
+            comp.staff_lab, comp.staff_skilled = lab, sk
+            comp.staff = lab + sk
+            comp.workforce = comp.staff
+            comp.capacity = comp.staff * spec["rate"]
+            util.status = "operating" if comp.staff > 0 else "closed"
+            util.formed_day = self.day
+            self.events.append(
+                f"day {self.day}: {kind} utility operating in "
+                f"{town}: staff {comp.staff:.0f}, capacity "
+                f"{comp.capacity:.0f} units/day")
+        return "advanced"
+
+    def _retry_deferred_housing_draw(self, record) -> str:
+        """Housing redesign fix: retry one deferred UTILITY draw
+        with allow_defer=False (a housing short now is a real
+        stall). Returns the _advance_one_utility outcome."""
+        util = next((u for u in self.utilities
+                     if u.company_id == record.get("entity_id", "")), None)
+        if util is None:
+            return "stalled"
+        spec = self._utility_specs().get(util.kind)
+        if spec is None:
+            return "stalled"
+        return self._advance_one_utility(util.town, util.kind, spec,
+                                         util, allow_defer=False)
+
+
     def _step_utilities(self) -> None:
         specs = self._utility_specs()
         for town in self.cw.towns:
@@ -1992,26 +2075,22 @@ class CompaniesWorld:
                                 town=town, kind=f"utility_{kind}",
                                 sector="utilities", formed_day=self.day)
                             self.registry.add(comp)
-                            # Housing redesign: the utility company
-                            # needs cash to buy its premises
-                            # housing_material from a warehouse
-                            # (clearing + delivery fee: 6 units over
-                            # the 3-day build, ~$180 at clearing $24,
-                            # ~$240 at clearing $32). Seed $500 via a
-                            # documented investment transfer from
-                            # country construction capital; a
-                            # zero-cash company buys nothing. $300
-                            # drained during a long premises stall
-                            # (~$2/day bleed; Corshire utilities
-                            # stall ~78 days waiting for stock),
-                            # leaving the company short at draw time
-                            # (measured: company deferrals 13-38
-                            # days, cash_min $0.10-21.63 on seed A).
-                            _useed = min(500.0, self.cw.capital_of(town))
-                            if _useed > 0:
-                                self.cw.add_capital(town, -_useed)
-                                comp.cash += _useed
-                                self.investment_transfers_total += _useed
+                            # Housing redesign fix (panel #5):
+                            # the utility company needs cash to buy
+                            # its premises housing_material from a
+                            # warehouse (clearing + delivery fee: 6
+                            # units over the 3-day build, ~$180 at
+                            # clearing $24, ~$240 at clearing $32).
+                            # The $500 seed is HELD in country
+                            # construction capital until the first
+                            # successful draw day (paid in
+                            # _advance_one_utility): a seed paid at
+                            # formation is drained during the
+                            # pre-warehouse wait by exchange share
+                            # purchases (~$461) + insurance premiums
+                            # (~$2.22/day), leaving cash $0.10-21.63
+                            # at draw time and deferrals up to 47
+                            # days. A zero-cash company buys nothing.
                             util = Utility(company_id=comp.entity_id, kind=kind,
                                            town=town, status="building",
                                            proto_day=self.day)
@@ -2022,39 +2101,7 @@ class CompaniesWorld:
                                 f"town government funded)")
                     continue
                 if util.status == "building":
-                    gov = self.gov.governments.get(f"town_{town.lower()}")
-                    # Housing redesign (Q1 rule 9): housing_material
-                    # is bought from the town's warehouses (a real
-                    # sale at clearing + delivery fee), not drawn
-                    # from the country pool. No warehouse stock ->
-                    # the premises stalls the day (no draws, no
-                    # decrement), like the courts stall.
-                    if (self.cw.warehouse_stock_in_town(
-                            town, "housing_material") + 1e-9 < 2.0):
-                        util.premises_stalled_days += 1
-                        continue
-                    if gov is not None:
-                        gov.add_spending(200.0 / 3.0)
-                    for mat, amt in (("lumber", 2.0), ("metal", 1.0)):
-                        self.cw.materials_of(town)[mat] = max(
-                            0.0, self.cw.materials_of(town).get(mat, 0.0) - amt)
-                    self.cw.draw_from_warehouses(
-                        town, "housing_material", 2.0, "company",
-                        util.company_id)
-                    util.premises_days_remaining -= 1
-                    if util.premises_days_remaining <= 0:
-                        comp = self.registry.companies[util.company_id]
-                        lab, sk = self.svc._hire_staff(town, spec["staff"], 0.30)
-                        comp.staff_lab, comp.staff_skilled = lab, sk
-                        comp.staff = lab + sk
-                        comp.workforce = comp.staff
-                        comp.capacity = comp.staff * spec["rate"]
-                        util.status = "operating" if comp.staff > 0 else "closed"
-                        util.formed_day = self.day
-                        self.events.append(
-                            f"day {self.day}: {kind} utility operating in "
-                            f"{town}: staff {comp.staff:.0f}, capacity "
-                            f"{comp.capacity:.0f} units/day")
+                    self._advance_one_utility(town, kind, spec, util)
                     continue
                 if util.status != "operating":
                     continue

@@ -990,6 +990,14 @@ class ConstructionWorld:
         # warehouse sales awaiting market settlement.
         self.facilities: Dict[str, CFacility] = {}
         self._warehouse_sales_pending: List[Dict[str, object]] = []
+        # Housing redesign fix (panel #5): site/premises draws
+        # deferred this morning for housing_material shortage,
+        # retried by the market after the afternoon warehouse buy.
+        # Each record: {"world": <world class name>, "entity_id",
+        # "day"}. Rebuilt daily; consumed by the market retry.
+        self._deferred_housing_draws: List[Dict[str, object]] = []
+        self._housing_retry_stats: Dict[str, int] = {
+            "deferred": 0, "retried_ok": 0, "retried_stall": 0}
         self.capital: float = CAPITAL_SEED
         self.capital_spent_total: float = 0.0
         self.capital_earned_total: float = 0.0
@@ -4046,6 +4054,153 @@ class ConstructionWorld:
 
 
     # -- construction progress ----------------------------------------------
+    def _housing_defer_draw(self, world: str, entity_id: str) -> None:
+        """Housing redesign fix (panel #5): record a site/premises
+        draw deferred for housing_material shortage, for the
+        market's post-buy retry. No stall is recorded here."""
+        self._deferred_housing_draws.append(
+            {"world": world, "entity_id": entity_id, "day": self.day})
+        self._housing_retry_stats["deferred"] = (
+            self._housing_retry_stats.get("deferred", 0) + 1)
+
+    def _retry_deferred_housing_draw(self, record) -> str:
+        """Housing redesign fix: retry one deferred SITE draw with
+        allow_defer=False (a housing short now is a real stall).
+        Returns the _advance_one_site outcome."""
+        site = self.sites.get(record.get("entity_id", ""))
+        if site is None:
+            return "stalled"
+        return self._advance_one_site(site, allow_defer=False)
+
+    def _advance_one_site(self, site, allow_defer: bool = True) -> str:
+        """Advance one site a day; returns "advanced" | "stalled" |
+        "deferred". Housing redesign fix (panel #5): a site whose
+        ONLY stall reasons are housing_material shortage defers
+        (no stall recorded, no consumption) when allow_defer, for
+        a same-day retry after the afternoon warehouse buy; on
+        retry (allow_defer=False) the same shortage is a real
+        stall. Body is the former _advance_sites loop body,
+        unchanged for non-deferred paths."""
+        # S0: this site draws on its own town's country's pool.
+        site_country = self._country_of_town(site.town)
+        site_stock = self.pool_stock(site_country)
+        # Daily shares.
+        mat_daily = {k: v / site.duration for k, v in site.materials_required.items()}
+        tools_daily = site.tools_required / site.duration if site.duration else 0.0
+        wage_daily = site.planned_workforce * _wage_for(self, site.town)
+        # Housing: the site housing_material charge is ZEROED
+        # (mirror of the tools_cost zeroing below). The country
+        # pays the market price once, through the warehouse
+        # purchase (the warehouse buys housing_material on the
+        # market and the site buys it from the warehouse, at
+        # clearing + delivery fee, settled in the market step);
+        # the list-price site charge on top would pay twice for
+        # the same material.
+        mat_cost = sum(mat_daily[k] * MAT_PRICES[k] for k in mat_daily
+                       if k != "housing_material")
+        # TC1: post-fix the site tools charge is ZEROED. The
+        # country pays the market price once, through the pool
+        # purchase (the pool buys tools on the market); the
+        # list-price site charge on top would pay twice for
+        # the same tools. Under the pre-fix control the old
+        # charge runs unchanged. The PHYSICAL draw below is
+        # unchanged in both modes: sites still draw tools
+        # from the pool, and the new operation's tool stock
+        # still comes from site.tools_delivered.
+        tools_cost = (tools_daily * MAT_PRICES["tools"]
+                      if self._tc1_pre_fix_control else 0.0)
+        daily_cost = mat_cost + tools_cost + wage_daily
+        reasons = []
+        # HOOK (companies/junk-hauling layer): a site whose
+        # refuse stock is at/above threshold, or whose town's
+        # demolition-refuse stock is at/above threshold, stalls
+        # until the refuse is hauled.  Absent the hook the sets
+        # are empty and behaviour is exactly the original.
+        if site.entity_id in getattr(self, "refuse_blocked_sites", set()):
+            reasons.append("refuse unhauled at site (above haul threshold)")
+        if site.town in getattr(self, "refuse_blocked_towns", set()):
+            reasons.append("demolition refuse unhauled in town (above threshold)")
+        # Housing redesign: housing_material is bought from
+        # the town's warehouses, not drawn from the country pool.
+        # The stall check reads warehouse stock; the capital
+        # check adds the estimated purchase (list price + fee)
+        # so a site never draws material the country cannot pay
+        # for at settlement.
+        housing_need = float(mat_daily.get("housing_material", 0.0))
+        housing_stock = (self.warehouse_stock_in_town(
+            site.town, "housing_material") if housing_need > 0
+            else 0.0)
+        for k, need in mat_daily.items():
+            if k == "housing_material":
+                if housing_stock + 1e-9 < need:
+                    reasons.append(
+                        f"{k} short (need {need:.1f}, stock {housing_stock:.1f})")
+                continue
+            if site_stock.get(k, 0.0) + 1e-9 < need:
+                reasons.append(f"{k} short (need {need:.1f}, stock {site_stock.get(k, 0.0):.1f})")
+        if tools_daily > 0 and site_stock.get("tools", 0.0) + 1e-9 < tools_daily:
+            reasons.append(f"tools short (need {tools_daily:.1f}, stock {site_stock.get('tools', 0.0):.1f})")
+        housing_cost_est = (housing_need
+                            * MAT_PRICES["housing_material"]
+                            * (1.0 + DELIVERY_FEE_RATE))
+        if self.pool_capital(site_country) + 1e-9 < daily_cost + housing_cost_est:
+            reasons.append(f"capital short (need ${daily_cost + housing_cost_est:,.0f}, capital ${self.pool_capital(site_country):,.0f})")
+        if reasons:
+            # Housing redesign fix: a housing-only shortage defers
+            # to the post-buy retry instead of stalling -- the
+            # warehouse buy lands this afternoon, so the same draw
+            # may succeed hours later. Any other reason (other
+            # material, tools, capital, refuse) stalls now: the
+            # afternoon buy cannot fix those.
+            if (allow_defer and housing_need > 0
+                    and all(r.startswith("housing_material short")
+                            for r in reasons)):
+                self._housing_defer_draw("ConstructionWorld",
+                                         site.entity_id)
+                return "deferred"
+            site.stalled_days += 1
+            self.sites_stalled_days += 1
+            site.stall_reasons.append("; ".join(reasons))
+            self.timeline.append(LogEntry(
+                self.day, "construction_stalled", site.name,
+                f"stalled: {'; '.join(reasons)}; progress {site.progress}/{site.duration}",
+                site.entity_id, site.town))
+            return "stalled"
+        # Consume materials/tools, pay wages/materials, from
+        # the site town's country's pool (S0) -- except
+        # housing_material, which the site BUYS from its town's
+        # warehouses (a real sale: clearing + delivery fee,
+        # settled in the market step; free draw deleted).
+        for k, need in mat_daily.items():
+            if k == "housing_material":
+                # Over-delivery guard (Q5 held): never deliver
+                # past the site's remaining need.
+                remaining = max(0.0, site.materials_required.get(
+                    k, 0.0) - site.materials_delivered.get(k, 0.0))
+                take = min(need, remaining)
+                drawn = self.draw_from_warehouses(
+                    site.town, k, take, "capital", site_country)
+                self.materials_consumed_by_country[site_country][k] = (
+                    self.materials_consumed_by_country[site_country].get(k, 0.0) + drawn)
+                site.materials_delivered[k] = site.materials_delivered.get(k, 0.0) + drawn
+                continue
+            site_stock[k] = max(0.0, site_stock[k] - need)
+            self.materials_consumed_by_country[site_country][k] = (
+                self.materials_consumed_by_country[site_country].get(k, 0.0) + need)
+            site.materials_delivered[k] = site.materials_delivered.get(k, 0.0) + need
+        if tools_daily > 0:
+            site_stock["tools"] = max(0.0, site_stock["tools"] - tools_daily)
+            self.materials_consumed_by_country[site_country]["tools"] = (
+                self.materials_consumed_by_country[site_country].get("tools", 0.0) + tools_daily)
+            site.tools_delivered += tools_daily
+            self.tools_consumed_total += tools_daily
+        self.charge_capital(site_country, daily_cost)
+        site.capital_spent += daily_cost
+        site.progress += 1
+        if site.progress >= site.duration:
+            self._open_site(site)
+        return "advanced"
+
     def _advance_sites(self) -> None:
         # Priority: academia first (public works), then grid
         # infrastructure (generators, power lines) -- a generator
@@ -4074,113 +4229,12 @@ class ConstructionWorld:
             if site.kind == "distributor":
                 return 4
             return 5
+        # Housing redesign fix: the deferred registry is rebuilt
+        # each day -- cleared here, at the first housing draw of
+        # the day, before any site/premises defers into it.
+        self._deferred_housing_draws = []
         for site in sorted(self.sites.values(), key=_prio):
-            # S0: this site draws on its own town's country's pool.
-            site_country = self._country_of_town(site.town)
-            site_stock = self.pool_stock(site_country)
-            # Daily shares.
-            mat_daily = {k: v / site.duration for k, v in site.materials_required.items()}
-            tools_daily = site.tools_required / site.duration if site.duration else 0.0
-            wage_daily = site.planned_workforce * _wage_for(self, site.town)
-            # Housing: the site housing_material charge is ZEROED
-            # (mirror of the tools_cost zeroing below). The country
-            # pays the market price once, through the warehouse
-            # purchase (the warehouse buys housing_material on the
-            # market and the site buys it from the warehouse, at
-            # clearing + delivery fee, settled in the market step);
-            # the list-price site charge on top would pay twice for
-            # the same material.
-            mat_cost = sum(mat_daily[k] * MAT_PRICES[k] for k in mat_daily
-                           if k != "housing_material")
-            # TC1: post-fix the site tools charge is ZEROED. The
-            # country pays the market price once, through the pool
-            # purchase (the pool buys tools on the market); the
-            # list-price site charge on top would pay twice for
-            # the same tools. Under the pre-fix control the old
-            # charge runs unchanged. The PHYSICAL draw below is
-            # unchanged in both modes: sites still draw tools
-            # from the pool, and the new operation's tool stock
-            # still comes from site.tools_delivered.
-            tools_cost = (tools_daily * MAT_PRICES["tools"]
-                          if self._tc1_pre_fix_control else 0.0)
-            daily_cost = mat_cost + tools_cost + wage_daily
-            reasons = []
-            # HOOK (companies/junk-hauling layer): a site whose
-            # refuse stock is at/above threshold, or whose town's
-            # demolition-refuse stock is at/above threshold, stalls
-            # until the refuse is hauled.  Absent the hook the sets
-            # are empty and behaviour is exactly the original.
-            if site.entity_id in getattr(self, "refuse_blocked_sites", set()):
-                reasons.append("refuse unhauled at site (above haul threshold)")
-            if site.town in getattr(self, "refuse_blocked_towns", set()):
-                reasons.append("demolition refuse unhauled in town (above threshold)")
-            # Housing redesign: housing_material is bought from
-            # the town's warehouses, not drawn from the country pool.
-            # The stall check reads warehouse stock; the capital
-            # check adds the estimated purchase (list price + fee)
-            # so a site never draws material the country cannot pay
-            # for at settlement.
-            housing_need = float(mat_daily.get("housing_material", 0.0))
-            housing_stock = (self.warehouse_stock_in_town(
-                site.town, "housing_material") if housing_need > 0
-                else 0.0)
-            for k, need in mat_daily.items():
-                if k == "housing_material":
-                    if housing_stock + 1e-9 < need:
-                        reasons.append(
-                            f"{k} short (need {need:.1f}, stock {housing_stock:.1f})")
-                    continue
-                if site_stock.get(k, 0.0) + 1e-9 < need:
-                    reasons.append(f"{k} short (need {need:.1f}, stock {site_stock.get(k, 0.0):.1f})")
-            if tools_daily > 0 and site_stock.get("tools", 0.0) + 1e-9 < tools_daily:
-                reasons.append(f"tools short (need {tools_daily:.1f}, stock {site_stock.get('tools', 0.0):.1f})")
-            housing_cost_est = (housing_need
-                                * MAT_PRICES["housing_material"]
-                                * (1.0 + DELIVERY_FEE_RATE))
-            if self.pool_capital(site_country) + 1e-9 < daily_cost + housing_cost_est:
-                reasons.append(f"capital short (need ${daily_cost + housing_cost_est:,.0f}, capital ${self.pool_capital(site_country):,.0f})")
-            if reasons:
-                site.stalled_days += 1
-                self.sites_stalled_days += 1
-                site.stall_reasons.append("; ".join(reasons))
-                self.timeline.append(LogEntry(
-                    self.day, "construction_stalled", site.name,
-                    f"stalled: {'; '.join(reasons)}; progress {site.progress}/{site.duration}",
-                    site.entity_id, site.town))
-                continue
-            # Consume materials/tools, pay wages/materials, from
-            # the site town's country's pool (S0) -- except
-            # housing_material, which the site BUYS from its town's
-            # warehouses (a real sale: clearing + delivery fee,
-            # settled in the market step; free draw deleted).
-            for k, need in mat_daily.items():
-                if k == "housing_material":
-                    # Over-delivery guard (Q5 held): never deliver
-                    # past the site's remaining need.
-                    remaining = max(0.0, site.materials_required.get(
-                        k, 0.0) - site.materials_delivered.get(k, 0.0))
-                    take = min(need, remaining)
-                    drawn = self.draw_from_warehouses(
-                        site.town, k, take, "capital", site_country)
-                    self.materials_consumed_by_country[site_country][k] = (
-                        self.materials_consumed_by_country[site_country].get(k, 0.0) + drawn)
-                    site.materials_delivered[k] = site.materials_delivered.get(k, 0.0) + drawn
-                    continue
-                site_stock[k] = max(0.0, site_stock[k] - need)
-                self.materials_consumed_by_country[site_country][k] = (
-                    self.materials_consumed_by_country[site_country].get(k, 0.0) + need)
-                site.materials_delivered[k] = site.materials_delivered.get(k, 0.0) + need
-            if tools_daily > 0:
-                site_stock["tools"] = max(0.0, site_stock["tools"] - tools_daily)
-                self.materials_consumed_by_country[site_country]["tools"] = (
-                    self.materials_consumed_by_country[site_country].get("tools", 0.0) + tools_daily)
-                site.tools_delivered += tools_daily
-                self.tools_consumed_total += tools_daily
-            self.charge_capital(site_country, daily_cost)
-            site.capital_spent += daily_cost
-            site.progress += 1
-            if site.progress >= site.duration:
-                self._open_site(site)
+            self._advance_one_site(site)
 
     def _pacing_open_allowed(self, site: CSite) -> bool:
         """TC14 seventh fix-first Q1(a)(i) (register 4145-4160): formation

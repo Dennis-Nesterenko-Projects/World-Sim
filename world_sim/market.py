@@ -512,6 +512,38 @@ class _GovernmentBuyer:
             gov.add_revenue(value - old)
 
 
+class _InstitutionBuyer:
+    """Adapter letting a bank/union buy on the market (housing
+    redesign fix, panel #5: a bank premises buys
+    housing_material from a warehouse, payer = the institution
+    itself, from its own cash). `.cash` delegates to inst.cash.
+    Buyer key "institution:<institution id>"."""
+
+    def __init__(self, market: "MarketWorld", institution_id: str):
+        self._market = market
+        self.institution_id = institution_id
+        self.entity_id = f"institution:{institution_id}"
+        self.name = f"Institution {institution_id}"
+
+    def _inst(self):
+        instw = self._market._find_obj("InstitutionsWorld")
+        if instw is None:
+            return None
+        return next((i for i in instw.institutions
+                     if i.entity_id == self.institution_id), None)
+
+    @property
+    def cash(self) -> float:
+        inst = self._inst()
+        return inst.cash if inst is not None else 0.0
+
+    @cash.setter
+    def cash(self, value: float) -> None:
+        inst = self._inst()
+        if inst is not None:
+            inst.cash = value
+
+
 # ---------------------------------------------------------------- world
 # :23601 fix 2 (register 3098-3122 Q1): independent rate/due/lifespan
 # sources for the margin-row readers. Margin is set once at creation
@@ -959,7 +991,9 @@ class MarketWorld:
         kind: "capital" -> the country pool adapter (site-side payer
         is country construction capital, interim per Q1 rule 7);
         "company" -> the registry Company; "government" -> the
-        treasury adapter. Returns None when the payer is gone."""
+        treasury adapter; "institution" -> the institution itself
+        (bank premises, own cash). Returns None when the payer
+        is gone."""
         kind = sale.get("payer_kind")
         pid = sale.get("payer_id")
         if kind == "capital":
@@ -973,6 +1007,10 @@ class MarketWorld:
             if not isinstance(pid, str):
                 return None
             return _GovernmentBuyer(self, pid)
+        if kind == "institution":
+            if not isinstance(pid, str):
+                return None
+            return _InstitutionBuyer(self, pid)
         return None
 
     def _apply_tc1_credits(self) -> None:
@@ -1165,9 +1203,49 @@ class MarketWorld:
         # (town, good) day inside it reads a half-credited stock.
         if not getattr(self, "_tc1_pre_fix_control", False):
             self._apply_tc1_credits()
+        # Housing redesign fix (panel #5): retry site/premises
+        # draws deferred this morning for housing_material
+        # shortage -- the afternoon warehouse buy has now landed,
+        # so a retry that succeeds settles same-day (lag 0) in
+        # today's _settle_warehouse_sales below.
+        self._retry_deferred_housing_draws()
         # Housing redesign: settle today's warehouse sales (drawn
         # during base.step()) at today's clearing, lag 0.
         self._settle_warehouse_sales()
+
+    def _retry_deferred_housing_draws(self) -> None:
+        """Housing redesign fix (panel #5): retry today's deferred
+        housing draws after the afternoon warehouse buy has
+        landed (credits applied). Each record resolves its world
+        by class name and re-runs the draw with allow_defer=False
+        (a housing short now is a real stall). Retry draws settle
+        in today's _settle_warehouse_sales (lag 0). Stale records
+        (not from today) are skipped; the registry is cleared."""
+        cw = self.cw
+        records = list(getattr(cw, "_deferred_housing_draws", []) or [])
+        cw._deferred_housing_draws = []
+        stats = getattr(cw, "_housing_retry_stats", None)
+        for rec in records:
+            if rec.get("day") != self.day:
+                continue
+            _wname = str(rec.get("world", ""))
+            # ConstructionWorld is not reachable via _walk (the
+            # chain walk starts at self.base and stops above it);
+            # the market holds it directly as self.cw.
+            world = (self.cw if _wname == "ConstructionWorld"
+                     else self._find_obj(_wname))
+            if world is None:
+                continue
+            retry = getattr(world, "_retry_deferred_housing_draw", None)
+            if retry is None:
+                continue
+            outcome = retry(rec)
+            if stats is not None:
+                if outcome == "advanced":
+                    stats["retried_ok"] = stats.get("retried_ok", 0) + 1
+                elif outcome == "stalled":
+                    stats["retried_stall"] = (
+                        stats.get("retried_stall", 0) + 1)
 
     def _settle_warehouse_sales(self) -> None:
         """Settle pending warehouse sales (housing redesign).
