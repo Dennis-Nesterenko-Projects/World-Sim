@@ -1764,10 +1764,23 @@ class ConstructionWorld:
             if out in ("lumber", "metal", "housing_material") or (
                     out == "tools" and self._tc1_pre_fix_control):
                 derate = (1.0 - fulfillment) * eff
-                country = self._country_of_town(op.town)
-                op_stock = self.pool_stock(country)
-                op_stock[out] = max(
-                    0.0, float(op_stock.get(out, 0.0)) - derate)
+                # Housing: NO pool-stock subtraction. The subtraction
+                # corrects the S0 production add (the op's full
+                # effective_capacity was added to pool_stock, so a
+                # derated op over-added by `derate`). Housing_material
+                # is EXCLUDED from the S0 add (this lane), so there
+                # is no over-add to correct -- subtracting would
+                # drain the pool-bought stock the sites draw from
+                # (~80/day from day 50, the B5 identity gap).
+                # Lumber/metal keep the subtraction (their S0 adds
+                # stand). The derate record below is kept for all
+                # outputs (the transform fix's fulfillment accounting).
+                if out in ("lumber", "metal") or (
+                        out == "tools" and self._tc1_pre_fix_control):
+                    country = self._country_of_town(op.town)
+                    op_stock = self.pool_stock(country)
+                    op_stock[out] = max(
+                        0.0, float(op_stock.get(out, 0.0)) - derate)
                 day_rec["derated"][op.entity_id] = {
                     "output": out, "fulfillment": fulfillment,
                     "derated_qty": derate, "eff": eff}
