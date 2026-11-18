@@ -541,7 +541,21 @@ class _InstitutionBuyer:
     def cash(self, value: float) -> None:
         inst = self._inst()
         if inst is not None:
+            # Housing redesign fix-2 (panel #6 Q1/Q2, bounded):
+            # the premises purchase is expensed -- equity falls
+            # with cash, mirroring the daily_cost treatment in
+            # InstitutionsWorld._advance_one_premises (equity and
+            # cash debited together). The purchase is gap-neutral
+            # under this booking; it does NOT close the measured
+            # loan/deposit gap, which is a separate lane.
+            # Clamped at zero like the daily_cost path; a credit
+            # (positive delta) raises equity symmetrically. This
+            # adapter is constructed only in _warehouse_sale_buyer
+            # for a bank premises payer, so the only cash movement
+            # through it is the premises housing purchase.
+            _delta = float(value) - float(inst.cash)
             inst.cash = value
+            inst.equity = max(0.0, float(inst.equity) + _delta)
 
 
 # ---------------------------------------------------------------- world
@@ -744,6 +758,12 @@ class MarketWorld:
         self.warehouse_sales: List[Dict[str, object]] = []
         self.warehouse_settlement_gaps: List[Dict[str, object]] = []
         self.warehouse_credit_gaps: List[Dict[str, object]] = []
+        # Housing redesign fix-2 (panel #6 Q1 conditions): one
+        # diagnostic row per warehouse buy attempt (day, town,
+        # buyer key, item qty, capped want, owner cash, clearing,
+        # cash/clearing, seller remaining, capacity remaining).
+        # Append-only evidence; never read by any bar or gate.
+        self.warehouse_buy_diagnostics: List[Dict[str, object]] = []
         self._last_clearing: Dict[Tuple[str, str], float] = {}
         self.transfer_log: List[Dict[str, object]] = []
         # TC14 seventh fix-first Q1(b) (register 4145-4160, diag7):
@@ -2005,14 +2025,40 @@ class MarketWorld:
                     and buyer_key.startswith("warehouse:")):
                 _total_rem = sum(v for v in seller_remaining.values()
                                  if v > 0)
+                # Housing redesign fix-2 (panel #6 Q1 conditions):
+                # the capped want + its four caps, recorded per
+                # attempt for the analyze script. Behavior is
+                # unchanged: _want is exactly the old computation
+                # (caps apply only when clearing > 0 and the
+                # buyer adapter resolves, as before).
+                _want = 0.0
+                _wb_cash = 0.0
+                _wb_cash_over_clearing = 0.0
+                _wb_cap_rem = 0.0
                 if _total_rem > 0:
                     _want = min(qty, _total_rem)
-                    if clearing is not None and clearing > 0:
-                        _wb = self._tc1_warehouse_buyer(buyer_key)
-                        if _wb is not None:
-                            _want = min(_want, max(0.0, _wb.cash / clearing))
-                            _want = min(_want, self.cw.warehouse_capacity_remaining(
+                    _wb = self._tc1_warehouse_buyer(buyer_key)
+                    if _wb is not None:
+                        _wb_cash = float(_wb.cash)
+                        _wb_cap_rem = (
+                            self.cw.warehouse_capacity_remaining(
                                 _wb.facility, "housing_material"))
+                    if (clearing is not None and clearing > 0
+                            and _wb is not None):
+                        _wb_cash_over_clearing = max(
+                            0.0, _wb_cash / clearing)
+                        _want = min(_want, _wb_cash_over_clearing)
+                        _want = min(_want, _wb_cap_rem)
+                    self.warehouse_buy_diagnostics.append({
+                        "day": day, "town": town, "buyer_key": buyer_key,
+                        "want_item_qty": float(qty),
+                        "want_capped": float(_want),
+                        "owner_cash": _wb_cash,
+                        "clearing": (float(clearing)
+                                     if clearing is not None else None),
+                        "cash_over_clearing": _wb_cash_over_clearing,
+                        "seller_total_rem": float(_total_rem),
+                        "capacity_remaining": _wb_cap_rem})
                     _pr_order = sorted(seller_remaining)
                     _pr_shares = {}
                     _acc = 0.0

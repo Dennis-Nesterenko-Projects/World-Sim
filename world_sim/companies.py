@@ -309,6 +309,18 @@ WAGE_PER_DAY = 2.0
 # arrives; bankruptcy is for sustained insolvency, not one bad day.
 DISTRESS_GRACE_DAYS = 10
 
+# Housing redesign fix-2 (panel #6, register 4382-4390 Q1): standing
+# warehouse-owner cash floor, topped up daily from country
+# construction capital. $2,000 buys one full 100-unit capacity refill
+# at the observed clearing ~$20, and covers 30 days of the highest
+# measured per-facility draw (3.35 units/day x $20 = $2,010) -- inside
+# the ruled $1,300-$2,100 range. A flat per-warehouse floor, not a
+# one-time seed and not a buffer target: _step_warehouses tops every
+# non-closed warehouse back up to the floor each day, so share-
+# purchase / insurance bleed and settlement lag can never strand the
+# warehouse with zero buy cash again.
+WAREHOUSE_CASH_FLOOR = 2000.0
+
 
 def bracket_tax(annual_income: float) -> float:
     """Total personal tax due on an annual income, by the
@@ -683,6 +695,15 @@ class CompaniesWorld:
         self.court_to_untracked_total: float = 0.0
         self.capital_court_payments_total: float = 0.0  # always 0 with registry
         self.investment_transfers_total: float = 0.0
+        # Housing redesign fix-2: standing cash-floor top-ups per
+        # warehouse (facility entity_id -> total topped up / days
+        # topped up), plus the unfunded shortfall when country
+        # construction capital cannot cover the floor (diagnostic:
+        # the floor is capital-capped, never money-creating).
+        self._warehouse_topup_total: Dict[str, float] = {}
+        self._warehouse_topup_days: Dict[str, int] = {}
+        self._warehouse_topup_shortfall_total: Dict[str, float] = {}
+        self._warehouse_topup_shortfall_days: Dict[str, int] = {}
         self.mine_subsidies_total: float = 0.0
         # :19942 spot margin record: one row per margin-booked
         # operation per day, appended in _merge_day (single source;
@@ -2566,6 +2587,51 @@ class CompaniesWorld:
                     self.events.append(
                         f"day {self.day}: warehouse operating in "
                         f"{wh.town}: staff {comp.staff:.0f}")
+        # Housing redesign fix-2 (panel #6 Q1/Q2): standing cash
+        # floor. Every non-closed warehouse is topped back up to
+        # WAREHOUSE_CASH_FLOOR each day from country construction
+        # capital via a documented investment transfer -- the same
+        # path as the $1,000 formation seed above (add_capital +
+        # company cash + investment_transfers_total). The top-up is
+        # capped by available capital, so it can never create money
+        # or drive capital negative (add_capital floors at zero);
+        # any unfunded shortfall is recorded, never silently
+        # covered. A building warehouse is topped up too: the floor
+        # is standing from formation, so the first buy (the day the
+        # warehouse starts operating) is never cash-capped.
+        for wh in list(self.warehouses):
+            if wh.status == "closed":
+                continue
+            comp = self.registry.companies.get(wh.company_id)
+            if comp is None:
+                continue
+            _short = WAREHOUSE_CASH_FLOOR - float(comp.cash)
+            if _short <= 0:
+                continue
+            _top = min(_short, self.cw.capital_of(wh.town))
+            if _top <= 0:
+                self._warehouse_topup_shortfall_total[wh.company_id] = (
+                    self._warehouse_topup_shortfall_total.get(
+                        wh.company_id, 0.0) + _short)
+                self._warehouse_topup_shortfall_days[wh.company_id] = (
+                    self._warehouse_topup_shortfall_days.get(
+                        wh.company_id, 0) + 1)
+                continue
+            if _top < _short:
+                self._warehouse_topup_shortfall_total[wh.company_id] = (
+                    self._warehouse_topup_shortfall_total.get(
+                        wh.company_id, 0.0) + (_short - _top))
+                self._warehouse_topup_shortfall_days[wh.company_id] = (
+                    self._warehouse_topup_shortfall_days.get(
+                        wh.company_id, 0) + 1)
+            self.cw.add_capital(wh.town, -_top)
+            comp.cash += _top
+            self.investment_transfers_total += _top
+            self._warehouse_topup_total[wh.company_id] = (
+                self._warehouse_topup_total.get(wh.company_id, 0.0)
+                + _top)
+            self._warehouse_topup_days[wh.company_id] = (
+                self._warehouse_topup_days.get(wh.company_id, 0) + 1)
 
     # -- refuse blocks for tomorrow's backbone step --------------------------
     def _set_refuse_blocks(self) -> None:
