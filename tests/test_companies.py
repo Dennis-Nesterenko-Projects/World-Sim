@@ -199,6 +199,52 @@ def test_waste_hauling_by_stream():
     assert w.town_demolition_refuse[TOWN_IRON] == 15.0
 
 
+def _lm_site(lumber=15.0, metal=10.0, town=TOWN_IRON):
+    from world_sim.construction import CSite
+    return CSite(entity_id="site_test_wh", name="Test Site",
+                 town=town, output="tools", planned_capacity=10.0,
+                 planned_workforce=10.0, labourers=7.0, skilled=3.0,
+                 price=10.0, margin=1.0, sector="Tools", suppliers={},
+                 transport="",
+                 materials_required={"lumber": lumber, "metal": metal},
+                 materials_delivered={"lumber": 0.0, "metal": 0.0},
+                 duration=4)
+
+
+def test_warehouse_formation_on_unmet_demand():
+    w = CompaniesWorld(seed=20261024)
+    w.cw.sites["site_test_wh"] = _lm_site(lumber=15.0, metal=10.0)
+    w._step_warehouses()
+    formed = [x for x in w.warehouses if x.town == TOWN_IRON]
+    assert len(formed) == 1
+    assert formed[0].status == "building"
+    # One facility record, empty stock, warehouse provisions,
+    # capacity 100 per good.
+    fac = w.cw.facilities[formed[0].company_id]
+    assert fac.town == TOWN_IRON
+    assert fac.kind == "warehouse"
+    assert fac.capacity == {"lumber": 100.0, "metal": 100.0}
+    assert fac.stock.get("lumber", 0.0) == 0.0
+    assert fac.stock.get("metal", 0.0) == 0.0
+    assert fac.provisions == {"covered", "dry"}
+    # Cash seed: the company can buy (zero cash buys nothing).
+    comp = w.registry.companies[formed[0].company_id]
+    # Seed $1000 + same-step floor top-up $1000 (the floor loop runs in
+    # the same _step_warehouses call, capped by surplus + $1000 float).
+    assert comp.cash == 2000.0
+    # One per town: a second step forms none.
+    w._step_warehouses()
+    assert len([x for x in w.warehouses if x.town == TOWN_IRON]) == 1
+
+
+def test_warehouse_formation_below_threshold():
+    w = CompaniesWorld(seed=20261024)
+    w.cw.sites["site_test_wh"] = _lm_site(lumber=5.0, metal=5.0)
+    w._step_warehouses()
+    assert w.warehouses == []
+    assert w.cw.facilities == {}
+
+
 def test_refuse_blocks_sites():
     w = CompaniesWorld(seed=20261024)
     # A site with refuse >= 5 blocks; a town with demolition

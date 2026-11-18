@@ -124,7 +124,24 @@ from world_sim.world_state import town_water_supply
 
 # ---------------------------------------------------------------- constants
 CAPITAL_SEED = 10000.0
-SEED_STOCK = {"lumber": 150.0, "metal": 120.0, "housing_material": 150.0, "tools": 50.0}
+# Lumber+metal warehouse lane (re-parenting panel #1, register
+# 4441-4451, P2 rule 1): lumber and metal are RETIRED from the seed
+# stock -- no country pool holds them. The pool starts empty for
+# these goods and nothing adds to it (the S0 production add
+# excludes them below); all lumber/metal stock lives in facility
+# records. Housing_material and tools keep their pool mechanics.
+SEED_STOCK = {"housing_material": 150.0, "tools": 50.0}
+# Lumber+metal warehouse lane: delivery fee is 25% of the clearing
+# price per unit (housing precedent, register 4355-4363).
+# Break-even against the _transfer tax: fee >= clearing * t /
+# (1 - t); at the canonical total tax rate 0.11 the break-even is
+# 12.4% of clearing, so 25% leaves the warehouse a small margin
+# on every sale and its cash grows instead of bleeding to zero.
+# Flat per-facility capacity (units of one good) bounds total
+# warehouse stock by construction.
+DELIVERY_FEE_RATE = 0.25
+WAREHOUSE_CAPACITY_UNITS = 100.0
+WAREHOUSE_SEED_CASH = 1000.0
 # Materials per unit of planned capacity.
 MAT_PER_CAP = {"lumber": 0.40, "metal": 0.30, "housing_material": 0.50}
 MAT_PRICES = {"lumber": 7.0, "metal": 8.0, "housing_material": 16.0, "tools": 25.0}
@@ -733,6 +750,86 @@ def default_fuel_ledger() -> FuelLedger:
 
 
 # ---------------------------------------------------------------- world
+# ---------------------------------------------------------------- facilities
+# Lumber+metal warehouse lane (register 4441-4451, P2 rules 2/4): a
+# facility is the ONLY stock-holding entity for a pooled good. No
+# record -> no stock, ever. Capacity is finite per facility per
+# good and binds every buy. The table is created WHOLE (housing +
+# lumber + metal rows); the housing row is design-only on this
+# tree (no housing warehouse code exists here).
+STORAGE_REQUIREMENTS = {
+    # good -> kind -> provisions a facility of that kind must record
+    # to hold the good. A yard records only {"fenced"} at formation,
+    # so it meets no row and holds zero of every good.
+    "housing_material": {
+        "warehouse": {"covered", "dry"},
+        "depot": {"covered"},
+        "silo": {"dry"},
+        "store": {"covered", "dry"},
+        "yard": {"covered", "fenced", "dry"},
+    },
+    "lumber": {
+        "warehouse": {"covered", "dry"},
+        "depot": {"covered"},
+        "silo": {"dry"},
+        "store": {"covered", "dry"},
+        "yard": {"covered", "fenced", "dry"},
+    },
+    "metal": {
+        "warehouse": {"covered", "dry"},
+        "depot": {"covered"},
+        "silo": {"dry"},
+        "store": {"covered", "dry"},
+        "yard": {"covered", "fenced", "dry"},
+    },
+}
+
+
+@dataclass
+class CFacility:
+    """A located stock-holding facility (lumber+metal warehouse lane).
+
+    The facility record is the stock authority for its goods;
+    holders.py mirrors it and never originates stock. bought/sold/
+    loss/recycled are cumulative ledgers per good: bought +
+    recycled - sold - loss == stock - stock0 exactly (stock0 is
+    0.0: a facility is born empty). delivery_revenue is per good
+    (the fee on settled warehouse sales). trade_bought/
+    trade_sold_amount are the facility totals for the cash-floor
+    funding cap.
+    """
+    entity_id: str
+    town: str
+    kind: str  # warehouse | depot | silo | store | yard
+    owner_id: str  # Company entity_id, or a government id
+    owner_kind: str  # "company" | "government"
+    capacity: Dict[str, float] = field(default_factory=dict)
+    stock: Dict[str, float] = field(default_factory=dict)
+    provisions: Set[str] = field(default_factory=set)
+    formed_day: int = 0
+    status: str = "building"  # building | operating | closed
+    bought: Dict[str, float] = field(default_factory=dict)
+    sold: Dict[str, float] = field(default_factory=dict)
+    loss: Dict[str, float] = field(default_factory=dict)
+    recycled: Dict[str, float] = field(default_factory=dict)
+    delivery_revenue: Dict[str, float] = field(default_factory=dict)
+    trade_bought_amount: float = 0.0
+    trade_sold_amount: float = 0.0
+
+
+def facility_can_hold(facility: CFacility, good: str) -> bool:
+    """True when the facility's recorded provisions meet the good's
+    row in STORAGE_REQUIREMENTS for its kind. A good not listed for
+    the kind, or a kind with no row for the good, holds zero."""
+    rows = STORAGE_REQUIREMENTS.get(good)
+    if rows is None:
+        return False
+    required = rows.get(facility.kind)
+    if required is None:
+        return False
+    return required <= set(facility.provisions)
+
+
 class ConstructionWorld:
     """Emergent world with a real construction loop."""
 
@@ -875,6 +972,22 @@ class ConstructionWorld:
         self.capital_earned_by_country: Dict[str, float] = {}
         self.materials_stock_by_country: Dict[str, Dict[str, float]] = {}
         self.materials_consumed_by_country: Dict[str, Dict[str, float]] = {}
+        # Lumber+metal warehouse lane: located facility stocks (the ONLY
+        # stock-holding entities for pooled goods) + pending
+        # warehouse sales awaiting market settlement.
+        self.facilities: Dict[str, CFacility] = {}
+        self._warehouse_sales_pending: List[Dict[str, object]] = []
+        # Lumber+metal warehouse lane: site/premises draws deferred
+        # this morning for lumber/metal shortage, retried by the
+        # market after the afternoon warehouse buy. Each record:
+        # {"world": <world class name>, "entity_id", "day"}. Rebuilt
+        # daily; consumed by the market retry.
+        self._deferred_warehouse_draws: List[Dict[str, object]] = []
+        self._warehouse_retry_stats: Dict[str, int] = {
+            "deferred": 0, "retried_ok": 0, "retried_stall": 0}
+        # Recycling-credit remainder that found no warehouse to
+        # land in (communication.py re-route): recorded, never silent.
+        self._recycling_credit_gaps: List[Dict[str, object]] = []
         self.capital: float = CAPITAL_SEED
         self.capital_spent_total: float = 0.0
         self.capital_earned_total: float = 0.0
@@ -1239,6 +1352,75 @@ class ConstructionWorld:
         # mutations by callers land in the right pool.
         self._ensure_pools()
         return self.materials_stock_by_country[self._country_of_town(town)]
+
+    # -- warehouse facilities (lumber+metal lane, P2 rules 2/4/5/7) --
+    def facilities_in_town(self, town: str, good: str) -> List["CFacility"]:
+        """Facilities in `town` whose recorded provisions meet the
+        good's storage row, in entity_id order (deterministic)."""
+        return sorted(
+            (f for f in self.facilities.values()
+             if f.town == town and f.status == "operating"
+             and facility_can_hold(f, good)),
+            key=lambda f: f.entity_id)
+
+    def warehouse_stock_in_town(self, town: str, good: str) -> float:
+        """Total stock of `good` held by facilities in `town` that
+        can hold it. No facility, or none that can hold it, is 0.0."""
+        return sum(
+            float(f.stock.get(good, 0.0))
+            for f in self.facilities.values()
+            if f.town == town and f.status == "operating"
+            and facility_can_hold(f, good))
+
+    def warehouse_capacity_remaining(self, facility: CFacility,
+                                     good: str) -> float:
+        """Remaining capacity for `good` in one facility (<= 0 when
+        full or when the facility cannot hold the good)."""
+        if not facility_can_hold(facility, good):
+            return 0.0
+        return max(0.0, float(facility.capacity.get(good, 0.0))
+                   - float(facility.stock.get(good, 0.0)))
+
+    def draw_from_warehouses(self, town: str, good: str, qty: float,
+                             payer_kind: str, payer_id: str) -> float:
+        """Draw up to `qty` of `good` from the town's facilities that
+        can hold it, in entity_id order (deterministic). Each
+        facility's stock drops, its sold ledger rises, and the money
+        settlement is queued for the market step. Returns the qty
+        actually drawn (0.0 when the town holds none)."""
+        want = float(qty)
+        if want <= 0.0:
+            return 0.0
+        drawn = 0.0
+        for fac in sorted(
+                (f for f in self.facilities.values()
+                 if f.town == town and f.status == "operating"
+                 and facility_can_hold(f, good)),
+                key=lambda f: f.entity_id):
+            if drawn >= want:
+                break
+            take = min(want - drawn, float(fac.stock.get(good, 0.0)))
+            if take <= 0.0:
+                continue
+            fac.stock[good] = float(fac.stock.get(good, 0.0)) - take
+            fac.sold[good] = fac.sold.get(good, 0.0) + take
+            self._warehouse_sales_pending.append({
+                "day": self.day, "facility_id": fac.entity_id,
+                "town": town,
+                "country": self._country_of_town(town), "good": good,
+                "qty": take, "payer_kind": payer_kind,
+                "payer_id": payer_id})
+            drawn += take
+        return drawn
+
+    def _defer_warehouse_draw(self, world: str, entity_id: str) -> None:
+        """Record a site/premises draw deferred for lumber/metal
+        shortage, for the market's post-buy retry. No stall is
+        recorded here."""
+        self._deferred_warehouse_draws.append(
+            {"world": world, "entity_id": entity_id, "day": self.day})
+        self._warehouse_retry_stats["deferred"] = (
+            self._warehouse_retry_stats.get("deferred", 0) + 1)
 
     # -- basic helpers --------------------------------------------------
     def distance(self, a: str, b: str) -> float:
@@ -1764,13 +1946,34 @@ class ConstructionWorld:
             if out in ("lumber", "metal", "housing_material") or (
                     out == "tools" and self._tc1_pre_fix_control):
                 derate = (1.0 - fulfillment) * eff
-                country = self._country_of_town(op.town)
-                op_stock = self.pool_stock(country)
-                op_stock[out] = max(
-                    0.0, float(op_stock.get(out, 0.0)) - derate)
+                # Lumber+metal warehouse lane (E13, correcting
+                # E6): NO stock subtraction for lumber/metal.
+                # The subtraction corrects the S0 production add
+                # (the op's full effective_capacity was added to
+                # pool_stock, so a derated op over-added by
+                # `derate`). Lumber/metal are EXCLUDED from the
+                # S0 add (this lane), so there is no over-add to
+                # correct -- and the panel bar forbids a stock
+                # subtraction for a good without an S0 add. E6
+                # subtracted the production-scaled derate from
+                # warehouse stock (100 cap) and destroyed 69-78%
+                # of bought stock by day 40, killing every
+                # warehouse's cash cycle. The derate stays
+                # RECORDED below (derated_qty/eff) so the
+                # recomputation module can re-derive it.
+                # Housing_material/tools keep the pool subtraction.
+                _derate_unabsorbed = 0.0
+                if out in ("lumber", "metal"):
+                    _derate_unabsorbed = derate
+                else:
+                    country = self._country_of_town(op.town)
+                    op_stock = self.pool_stock(country)
+                    op_stock[out] = max(
+                        0.0, float(op_stock.get(out, 0.0)) - derate)
                 day_rec["derated"][op.entity_id] = {
                     "output": out, "fulfillment": fulfillment,
-                    "derated_qty": derate, "eff": eff}
+                    "derated_qty": derate, "eff": eff,
+                    "warehouse_derate_unabsorbed": _derate_unabsorbed}
 
     def _resource_stock_cover(self, resource: str,
                               cover_days: Optional[float] = None) -> float:
@@ -3372,6 +3575,17 @@ class ConstructionWorld:
             # production could never start once the seed stockpile
             # is spent.  It is built from metal + housing material.
             mats["lumber"] = 0.0
+        if output == "metal":
+            # Bootstrap exception (lumber+metal lane, same
+            # rationale): a metal works cannot require lumber or
+            # metal to build itself, otherwise NEITHER production
+            # could ever start -- metal sites need lumber (the
+            # warehouse has no stock, no producer exists) and
+            # lumber sites need metal the same way. A metal works
+            # is a furnace building, built from housing material
+            # (the pooled good) alone.
+            mats["lumber"] = 0.0
+            mats["metal"] = 0.0
         return mats
 
     def _make_site(self, town: str, output: str, inputs: Dict[str, float],
@@ -3427,6 +3641,21 @@ class ConstructionWorld:
             if is_first_material:
                 materials = {k: 0.0 for k in materials}
                 tools_required = 0.0
+            # Lumber+metal lane: primitive construction bootstrap
+            # for the first mine of each resource in a country
+            # (see E11 note in the lane report). A mine whose
+            # resource has no live production in the country is
+            # built from raw labour alone: lumber/metal site
+            # inputs zeroed. Without this the first mine stalls
+            # for lumber/metal that only lumber/metal enterprises
+            # can replenish, no timber flows, and lumber works
+            # stay pacing-blocked on timber supply forever.
+            is_first_resource_mine = (kind == "mine"
+                and self._supply_for_country(_site_country,
+                                             resource) <= 0)
+            if is_first_resource_mine:
+                materials["lumber"] = 0.0
+                materials["metal"] = 0.0
             duration = _duration_for(capacity)
         key = (town, output if kind != "academia" else f"academia_{academia_stage}")
         n = self._counters.get(key, 0) + 1
@@ -3834,6 +4063,148 @@ class ConstructionWorld:
 
 
     # -- construction progress ----------------------------------------------
+    def _retry_deferred_warehouse_draw(self, record) -> str:
+        """Retry one deferred SITE draw with allow_defer=False (a
+        lumber/metal short now is a real stall). Returns the
+        _advance_one_site outcome."""
+        site = self.sites.get(record.get("entity_id", ""))
+        if site is None:
+            return "stalled"
+        return self._advance_one_site(site, allow_defer=False)
+
+    def _advance_one_site(self, site, allow_defer: bool = True) -> str:
+        """Advance one site a day; returns "advanced" | "stalled" |
+        "deferred". Lumber+metal warehouse lane: a site whose ONLY
+        stall reasons are lumber/metal shortage defers (no stall
+        recorded, no consumption) when allow_defer, for a same-day
+        retry after the afternoon warehouse buy; on retry
+        (allow_defer=False) the same shortage is a real stall.
+        Body is the former _advance_sites loop body, unchanged for
+        non-deferred paths except lumber/metal now buy from the
+        town's warehouses (a real sale: clearing + delivery fee,
+        settled in the market step) instead of drawing free from
+        the country pool."""
+        # S0: this site draws on its own town's country's pool.
+        site_country = self._country_of_town(site.town)
+        site_stock = self.pool_stock(site_country)
+        # Daily shares.
+        mat_daily = {k: v / site.duration for k, v in site.materials_required.items()}
+        tools_daily = site.tools_required / site.duration if site.duration else 0.0
+        wage_daily = site.planned_workforce * _wage_for(self, site.town)
+        # Lumber+metal: the site lumber/metal charge is ZEROED
+        # (mirror of the tools_cost zeroing below). The country
+        # pays the market price once, through the warehouse
+        # purchase (the warehouse buys lumber/metal on the market
+        # and the site buys it from the warehouse, at clearing +
+        # delivery fee, settled in the market step); the list-price
+        # site charge on top would pay twice for the same material.
+        mat_cost = sum(mat_daily[k] * MAT_PRICES[k] for k in mat_daily
+                       if k not in ("lumber", "metal"))
+        # TC1: post-fix the site tools charge is ZEROED. The
+        # country pays the market price once, through the pool
+        # purchase (the pool buys tools on the market); the
+        # list-price site charge on top would pay twice for
+        # the same tools. Under the pre-fix control the old
+        # charge runs unchanged. The PHYSICAL draw below is
+        # unchanged in both modes: sites still draw tools
+        # from the pool, and the new operation's tool stock
+        # still comes from site.tools_delivered.
+        tools_cost = (tools_daily * MAT_PRICES["tools"]
+                      if self._tc1_pre_fix_control else 0.0)
+        daily_cost = mat_cost + tools_cost + wage_daily
+        reasons = []
+        # HOOK (companies/junk-hauling layer): a site whose
+        # refuse stock is at/above threshold, or whose town's
+        # demolition-refuse stock is at/above threshold, stalls
+        # until the refuse is hauled.  Absent the hook the sets
+        # are empty and behaviour is exactly the original.
+        if site.entity_id in getattr(self, "refuse_blocked_sites", set()):
+            reasons.append("refuse unhauled at site (above haul threshold)")
+        if site.town in getattr(self, "refuse_blocked_towns", set()):
+            reasons.append("demolition refuse unhauled in town (above threshold)")
+        # Lumber+metal: bought from the town's warehouses, not
+        # drawn from the country pool. The stall check reads
+        # warehouse stock; the capital check adds the estimated
+        # purchase (list price + fee) so a site never draws
+        # material the country cannot pay for at settlement.
+        wh_need = {k: float(mat_daily.get(k, 0.0))
+                   for k in ("lumber", "metal")}
+        wh_stock = {k: (self.warehouse_stock_in_town(site.town, k)
+                        if wh_need[k] > 0 else 0.0)
+                    for k in ("lumber", "metal")}
+        for k, need in mat_daily.items():
+            if k in ("lumber", "metal"):
+                if wh_stock[k] + 1e-9 < need:
+                    reasons.append(
+                        f"{k} short (need {need:.1f}, stock {wh_stock[k]:.1f})")
+                continue
+            if site_stock.get(k, 0.0) + 1e-9 < need:
+                reasons.append(f"{k} short (need {need:.1f}, stock {site_stock.get(k, 0.0):.1f})")
+        if tools_daily > 0 and site_stock.get("tools", 0.0) + 1e-9 < tools_daily:
+            reasons.append(f"tools short (need {tools_daily:.1f}, stock {site_stock.get('tools', 0.0):.1f})")
+        wh_cost_est = sum(
+            wh_need[k] * MAT_PRICES[k] * (1.0 + DELIVERY_FEE_RATE)
+            for k in ("lumber", "metal"))
+        if self.pool_capital(site_country) + 1e-9 < daily_cost + wh_cost_est:
+            reasons.append(f"capital short (need ${daily_cost + wh_cost_est:,.0f}, capital ${self.pool_capital(site_country):,.0f})")
+        if reasons:
+            # A lumber/metal-only shortage defers to the post-buy
+            # retry instead of stalling -- the warehouse buy lands
+            # this afternoon, so the same draw may succeed hours
+            # later. Any other reason (other material, tools,
+            # capital, refuse) stalls now: the afternoon buy cannot
+            # fix those.
+            if (allow_defer
+                    and any(wh_need[k] > 0 for k in ("lumber", "metal"))
+                    and all(r.startswith("lumber short")
+                            or r.startswith("metal short")
+                            for r in reasons)):
+                self._defer_warehouse_draw("ConstructionWorld",
+                                           site.entity_id)
+                return "deferred"
+            site.stalled_days += 1
+            self.sites_stalled_days += 1
+            site.stall_reasons.append("; ".join(reasons))
+            self.timeline.append(LogEntry(
+                self.day, "construction_stalled", site.name,
+                f"stalled: {'; '.join(reasons)}; progress {site.progress}/{site.duration}",
+                site.entity_id, site.town))
+            return "stalled"
+        # Consume materials/tools, pay wages/materials, from
+        # the site town's country's pool (S0) -- except
+        # lumber/metal, which the site BUYS from its town's
+        # warehouses (a real sale: clearing + delivery fee,
+        # settled in the market step; free draw deleted).
+        for k, need in mat_daily.items():
+            if k in ("lumber", "metal"):
+                # Over-delivery guard: never deliver past the
+                # site's remaining need.
+                remaining = max(0.0, site.materials_required.get(
+                    k, 0.0) - site.materials_delivered.get(k, 0.0))
+                take = min(need, remaining)
+                drawn = self.draw_from_warehouses(
+                    site.town, k, take, "capital", site_country)
+                self.materials_consumed_by_country[site_country][k] = (
+                    self.materials_consumed_by_country[site_country].get(k, 0.0) + drawn)
+                site.materials_delivered[k] = site.materials_delivered.get(k, 0.0) + drawn
+                continue
+            site_stock[k] = max(0.0, site_stock[k] - need)
+            self.materials_consumed_by_country[site_country][k] = (
+                self.materials_consumed_by_country[site_country].get(k, 0.0) + need)
+            site.materials_delivered[k] = site.materials_delivered.get(k, 0.0) + need
+        if tools_daily > 0:
+            site_stock["tools"] = max(0.0, site_stock["tools"] - tools_daily)
+            self.materials_consumed_by_country[site_country]["tools"] = (
+                self.materials_consumed_by_country[site_country].get("tools", 0.0) + tools_daily)
+            site.tools_delivered += tools_daily
+            self.tools_consumed_total += tools_daily
+        self.charge_capital(site_country, daily_cost)
+        site.capital_spent += daily_cost
+        site.progress += 1
+        if site.progress >= site.duration:
+            self._open_site(site)
+        return "advanced"
+
     def _advance_sites(self) -> None:
         # Priority: academia first (public works), then grid
         # infrastructure (generators, power lines) -- a generator
@@ -3862,72 +4233,12 @@ class ConstructionWorld:
             if site.kind == "distributor":
                 return 4
             return 5
+        # Lumber+metal lane: the deferred registry is rebuilt each
+        # day -- cleared here, at the first warehouse draw of the
+        # day, before any site/premises defers into it.
+        self._deferred_warehouse_draws = []
         for site in sorted(self.sites.values(), key=_prio):
-            # S0: this site draws on its own town's country's pool.
-            site_country = self._country_of_town(site.town)
-            site_stock = self.pool_stock(site_country)
-            # Daily shares.
-            mat_daily = {k: v / site.duration for k, v in site.materials_required.items()}
-            tools_daily = site.tools_required / site.duration if site.duration else 0.0
-            wage_daily = site.planned_workforce * _wage_for(self, site.town)
-            mat_cost = sum(mat_daily[k] * MAT_PRICES[k] for k in mat_daily)
-            # TC1: post-fix the site tools charge is ZEROED. The
-            # country pays the market price once, through the pool
-            # purchase (the pool buys tools on the market); the
-            # list-price site charge on top would pay twice for
-            # the same tools. Under the pre-fix control the old
-            # charge runs unchanged. The PHYSICAL draw below is
-            # unchanged in both modes: sites still draw tools
-            # from the pool, and the new operation's tool stock
-            # still comes from site.tools_delivered.
-            tools_cost = (tools_daily * MAT_PRICES["tools"]
-                          if self._tc1_pre_fix_control else 0.0)
-            daily_cost = mat_cost + tools_cost + wage_daily
-            reasons = []
-            # HOOK (companies/junk-hauling layer): a site whose
-            # refuse stock is at/above threshold, or whose town's
-            # demolition-refuse stock is at/above threshold, stalls
-            # until the refuse is hauled.  Absent the hook the sets
-            # are empty and behaviour is exactly the original.
-            if site.entity_id in getattr(self, "refuse_blocked_sites", set()):
-                reasons.append("refuse unhauled at site (above haul threshold)")
-            if site.town in getattr(self, "refuse_blocked_towns", set()):
-                reasons.append("demolition refuse unhauled in town (above threshold)")
-            for k, need in mat_daily.items():
-                if site_stock.get(k, 0.0) + 1e-9 < need:
-                    reasons.append(f"{k} short (need {need:.1f}, stock {site_stock.get(k, 0.0):.1f})")
-            if tools_daily > 0 and site_stock.get("tools", 0.0) + 1e-9 < tools_daily:
-                reasons.append(f"tools short (need {tools_daily:.1f}, stock {site_stock.get('tools', 0.0):.1f})")
-            if self.pool_capital(site_country) + 1e-9 < daily_cost:
-                reasons.append(f"capital short (need ${daily_cost:,.0f}, capital ${self.pool_capital(site_country):,.0f})")
-            if reasons:
-                site.stalled_days += 1
-                self.sites_stalled_days += 1
-                site.stall_reasons.append("; ".join(reasons))
-                self.timeline.append(LogEntry(
-                    self.day, "construction_stalled", site.name,
-                    f"stalled: {'; '.join(reasons)}; progress {site.progress}/{site.duration}",
-                    site.entity_id, site.town))
-                continue
-            # Consume materials/tools, pay wages/materials, from
-            # the site town's country's pool (S0).
-            for k, need in mat_daily.items():
-                site_stock[k] = max(0.0, site_stock[k] - need)
-                self.materials_consumed_by_country[site_country][k] = (
-                    self.materials_consumed_by_country[site_country].get(k, 0.0) + need)
-                site.materials_delivered[k] = site.materials_delivered.get(k, 0.0) + need
-            if tools_daily > 0:
-                site_stock["tools"] = max(0.0, site_stock["tools"] - tools_daily)
-                self.materials_consumed_by_country[site_country]["tools"] = (
-                    self.materials_consumed_by_country[site_country].get("tools", 0.0) + tools_daily)
-                site.tools_delivered += tools_daily
-                self.tools_consumed_total += tools_daily
-            self.charge_capital(site_country, daily_cost)
-            site.capital_spent += daily_cost
-            site.progress += 1
-            if site.progress >= site.duration:
-                self._open_site(site)
-
+            self._advance_one_site(site)
     def _pacing_open_allowed(self, site: CSite) -> bool:
         """TC14 seventh fix-first Q1(a)(i) (register 4145-4160): formation
         and closure must agree on live supply. Re-check raw
@@ -4550,7 +4861,15 @@ class ConstructionWorld:
             # seller supply the same day -- selling stock the
             # pool never physically held). Under the pre-fix
             # control the old add runs unchanged.
-            if op.output in ("lumber", "metal", "housing_material") or (
+            # Lumber+metal warehouse lane: lumber and metal are
+            # EXCLUDED from the S0 pool add (housing_material keeps
+            # its pool add on this tree -- the housing lane never
+            # merged). Production sells on the market instead; the
+            # warehouses buy it there and the sites buy it from the
+            # warehouses. S0 production would inflate pool_stock
+            # and swamp the warehouse-buy qty, so the sites would
+            # never buy. Tools untouched (pre-fix control only).
+            if op.output in ("housing_material",) or (
                     op.output == "tools" and self._tc1_pre_fix_control):
                 op_stock = self.pool_stock(self._country_of_town(op.town))
                 op_stock[op.output] = (

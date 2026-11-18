@@ -135,6 +135,14 @@ class TelecomNode:
     proto_day: Optional[int] = None
     formed_day: Optional[int] = None
     premises_days_remaining: int = 3
+    # Lumber+metal warehouse lane: days the premises build stalled
+    # for want of warehouse lumber/metal (no warehouse / no stock
+    # in town).
+    premises_stalled_days: int = 0
+    # Lumber+metal warehouse lane: the $500 seed is held in
+    # country construction capital until the first successful draw
+    # day (paid in _advance_one_telecom), not at formation.
+    seed_paid: bool = False
     delivered_today: float = 0.0
     demand_today: float = 0.0
     billed_total: float = 0.0
@@ -249,15 +257,124 @@ class CommunicationLayer:
                 recovered = 0.05 * disposal
                 if recovered > 0:
                     self.comp.town_disposal[town] = disposal - recovered
-                    self.cw.materials_of(town)["lumber"] = (
-                        self.cw.materials_of(town).get("lumber", 0.0)
-                        + recovered * 0.5)
-                    self.cw.materials_of(town)["metal"] = (
-                        self.cw.materials_of(town).get("metal", 0.0)
-                        + recovered * 0.5)
+                    # Lumber+metal warehouse lane: the recovered
+                    # lumber+metal lands in the town's FIRST
+                    # operating warehouse that can hold the good,
+                    # capped by remaining capacity -- never back
+                    # in the country pool (P2 rule 1). The
+                    # placed qty is recorded on the facility as
+                    # recycled inflow (B5 identity term); the
+                    # unplaced remainder is recorded, never
+                    # silently dropped.
+                    for _g in ("lumber", "metal"):
+                        _qty = recovered * 0.5
+                        for _fac in self.cw.facilities_in_town(
+                                town, _g):
+                            _room = (
+                                self.cw.warehouse_capacity_remaining(
+                                    _fac, _g))
+                            _place = min(_qty, _room)
+                            if _place > 0:
+                                _fac.stock[_g] = float(
+                                    _fac.stock.get(_g, 0.0)) + _place
+                                _fac.recycled[_g] = _fac.recycled.get(
+                                    _g, 0.0) + _place
+                                _qty -= _place
+                            if _qty <= 0:
+                                break
+                        if _qty > 0:
+                            self.cw._recycling_credit_gaps.append({
+                                "day": self.day, "town": town,
+                                "good": _g, "unplaced": _qty})
         self.events.append(
             f"day {self.day}: TECH UNLOCKED {tech.name} ({tech.branch}): "
             f"{tech.effect}")
+
+    def _advance_one_telecom(self, town, node, day,
+                             allow_defer: bool = True) -> str:
+        """Advance one building telecom node a day; returns
+        "advanced" | "stalled" | "deferred". Lumber+metal
+        warehouse lane (Q1 rule 9): lumber + metal are bought
+        from the town's warehouses (a real sale at clearing +
+        delivery fee), not drawn from the country pool. No
+        warehouse stock -> the premises defers (no stall
+        recorded) when allow_defer; the $500 seed is paid on the
+        first successful draw day (Q2b "hold seed"). Body is the
+        former step() building branch, unchanged for non-deferred
+        paths. (The telecom steps after the market buy, so its
+        retry is the next day's own step; the deferral only
+        keeps the stock-out day out of the stall count.)"""
+        gov = self.gov.governments.get(f"town_{town.lower()}")
+        # Lumber+metal warehouse lane (Q1 rule 9): lumber +
+        # metal are bought from the town's warehouses (a real
+        # sale at clearing + delivery fee), not drawn from the
+        # country pool. No warehouse stock -> the premises
+        # stalls the day (no draws, no decrement), like the
+        # courts stall.
+        if (self.cw.warehouse_stock_in_town(
+                town, "lumber") + 1e-9 < 2.0
+                or self.cw.warehouse_stock_in_town(
+                    town, "metal") + 1e-9 < 1.0):
+            # A lumber/metal-only shortage defers to the
+            # post-buy retry instead of stalling (the telecom
+            # steps after the market buy, so a same-day retry is
+            # normally stale-skipped by the market; its next own
+            # step retries). No stall is recorded on deferral.
+            if allow_defer:
+                self.cw._defer_warehouse_draw("CommunicationLayer",
+                                            node.company_id)
+                return "deferred"
+            node.premises_stalled_days += 1
+            return "stalled"
+        if gov is not None:
+            gov.add_spending(200.0 / 3.0)
+        self.cw.materials_of(town)["housing_material"] = max(
+            0.0, self.cw.materials_of(town).get("housing_material", 0.0)
+            - 2.0)
+        if not node.seed_paid:
+            # Pay the $500 seed now, on the first day the
+            # warehouse has stock.
+            _tseed = min(500.0, self.cw.capital_of(town))
+            if _tseed > 0:
+                self.cw.add_capital(town, -_tseed)
+                self.registry.companies[node.company_id].cash += _tseed
+            node.seed_paid = True
+        self.cw.draw_from_warehouses(
+            town, "lumber", 2.0, "company", node.company_id)
+        self.cw.draw_from_warehouses(
+            town, "metal", 1.0, "company", node.company_id)
+        node.premises_days_remaining -= 1
+        if node.premises_days_remaining <= 0:
+            comp = self.registry.companies[node.company_id]
+            lab, sk = self.svc._hire_staff(
+                town, TELECOM_STAFF, 0.30)
+            comp.staff_lab, comp.staff_skilled = lab, sk
+            comp.staff = lab + sk
+            comp.workforce = comp.staff
+            comp.capacity = (comp.staff * TELECOM_RATE
+                             * self.capacity_multiplier)
+            node.status = "operating" if comp.staff > 0 else "closed"
+            node.formed_day = day
+            self.events.append(
+                f"day {day}: telecom operating in {town}: "
+                f"staff {comp.staff:.0f}, capacity "
+                f"{comp.capacity:.0f} units/day")
+        return "advanced"
+
+    def _retry_deferred_warehouse_draw(self, record) -> str:
+        """Retry one deferred TELECOM draw with allow_defer=False
+        (a lumber/metal short now is a real stall). The telecom
+        steps after the market buy, so a same-day retry is
+        normally stale-skipped by the market (its next own step
+        retries); this method exists so the market retry resolves
+        the world uniformly."""
+        node = next((n for n in self.nodes
+                     if n.company_id == record.get("entity_id", "")), None)
+        if node is None:
+            return "stalled"
+        return self._advance_one_telecom(node.town, node,
+                                         record.get("day", self.day),
+                                         allow_defer=False)
 
     # -- one day ------------------------------------------------------
     def step(self, day: int) -> None:
@@ -292,29 +409,7 @@ class CommunicationLayer:
                             f"{town} (town government funded)")
                 continue
             if node.status == "building":
-                gov = self.gov.governments.get(f"town_{town.lower()}")
-                if gov is not None:
-                    gov.add_spending(200.0 / 3.0)
-                for mat, amt in (("lumber", 2.0), ("metal", 1.0),
-                                 ("housing_material", 2.0)):
-                    self.cw.materials_of(town)[mat] = max(
-                        0.0, self.cw.materials_of(town).get(mat, 0.0) - amt)
-                node.premises_days_remaining -= 1
-                if node.premises_days_remaining <= 0:
-                    comp = self.registry.companies[node.company_id]
-                    lab, sk = self.svc._hire_staff(
-                        town, TELECOM_STAFF, 0.30)
-                    comp.staff_lab, comp.staff_skilled = lab, sk
-                    comp.staff = lab + sk
-                    comp.workforce = comp.staff
-                    comp.capacity = (comp.staff * TELECOM_RATE
-                                     * self.capacity_multiplier)
-                    node.status = "operating" if comp.staff > 0 else "closed"
-                    node.formed_day = day
-                    self.events.append(
-                        f"day {day}: telecom operating in {town}: "
-                        f"staff {comp.staff:.0f}, capacity "
-                        f"{comp.capacity:.0f} units/day")
+                self._advance_one_telecom(town, node, day)
                 continue
             if node.status != "operating":
                 continue
