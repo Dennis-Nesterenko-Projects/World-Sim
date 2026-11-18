@@ -565,57 +565,113 @@ class InstitutionsWorld:
                     f"5-day cooldown before reapplying; no formal "
                     f"institution operates in {proto.town} from this proto"))
 
+    def _advance_one_premises(self, inst, allow_defer: bool = True) -> str:
+        """Advance one building institution a day; returns
+        "advanced" | "stalled" | "deferred". Lumber+metal
+        warehouse lane (Q1 rule 9): lumber + metal are bought
+        from the town's warehouses (a real sale at clearing +
+        delivery fee), not drawn from the country pool. A
+        lumber/metal-only shortage defers (no stall recorded)
+        when allow_defer, for a same-day retry after the
+        afternoon warehouse buy; payer: the bank itself for a
+        bank, country construction capital for a union. Body is
+        the former _advance_premises loop body, unchanged for
+        non-deferred paths."""
+        # Daily share is total / ORIGINAL duration, not total /
+        # remaining days: dividing by remaining days would
+        # over-charge (1/4 + 1/3 + 1/2 + 1/1 = 2.08x the total).
+        total_days = inst.premises_total_days or inst.premises_days_remaining
+        daily_mats = {k: v / total_days for k, v in inst.premises_materials_total.items()} \
+            if total_days else {}
+        # Materials are physical: stall if the country stock
+        # cannot supply today's share (same rule as sites).
+        # Lumber+metal warehouse lane: lumber/metal are bought
+        # from the town's warehouses, not drawn from the country
+        # pool (which holds none of them) -- same rule-9
+        # re-route as courts/utilities.
+        short = []
+        for k, need in daily_mats.items():
+            if k in ("lumber", "metal"):
+                avail = self.cw.warehouse_stock_in_town(inst.town, k)
+            else:
+                avail = self.cw.materials_of(inst.town).get(k, 0.0)
+            if avail + 1e-9 < need:
+                short.append(k)
+        daily_cost = inst.premises_cost / total_days if total_days else inst.premises_cost
+        if short:
+            # A lumber/metal-only shortage defers to the
+            # post-buy retry instead of stalling. No stall is
+            # recorded on deferral.
+            if allow_defer and all(k in ("lumber", "metal")
+                                   for k in short):
+                self.cw._defer_warehouse_draw("InstitutionsWorld",
+                                            inst.entity_id)
+                return "deferred"
+            inst.premises_stalled_days += 1
+            self.events.append(InstEvent(
+                self.day, "premises_stalled", inst.name,
+                f"premises stalled: materials short {short}; "
+                f"{inst.premises_days_remaining} days remaining"))
+            return "stalled"
+        for k, need in daily_mats.items():
+            if k in ("lumber", "metal"):
+                # Bank premises: the bank itself pays (own cash,
+                # via the "institution" buyer). Union hall: the
+                # country construction capital pays (its members'
+                # contributions, as for the daily cost).
+                if inst.kind == "bank":
+                    _pk, _pid = "institution", inst.entity_id
+                else:
+                    _pk, _pid = ("capital",
+                                 self.cw._country_of_town(inst.town))
+                self.cw.draw_from_warehouses(
+                    inst.town, k, need, _pk, _pid)
+            else:
+                self.cw.materials_of(inst.town)[k] = max(
+                    0.0, self.cw.materials_of(inst.town)[k] - need)
+            inst.premises_materials_done[k] = inst.premises_materials_done.get(k, 0.0) + need
+        # Premises cost is paid from bank equity / union fund
+        # seed (bank) or from construction capital for a union
+        # hall (its members' contributions, recorded here).
+        if inst.kind == "bank":
+            inst.equity = max(0.0, inst.equity - daily_cost)
+            inst.cash = max(0.0, inst.cash - daily_cost)
+        else:
+            self.cw.set_capital(inst.town, max(
+                0.0, self.cw.capital_of(inst.town) - daily_cost))
+        inst.premises_days_remaining -= 1
+        if inst.premises_days_remaining <= 0:
+            lab, sk = self._hire_staff(inst.town, inst.staff)
+            inst.staff_lab, inst.staff_skilled = lab, sk
+            inst.staff = lab + sk
+            inst.status = "operating"
+            inst.formed_day = self.day
+            if inst.kind == "union":
+                inst.members = min(200.0, max(20.0, self._town_workforce(inst.town) * 0.25))
+            self.events.append(InstEvent(
+                self.day, "institution_opened", inst.name,
+                f"formal {inst.kind} opened in {inst.town}: staff "
+                f"{inst.staff:.0f} hired from {inst.town} labour pool, "
+                f"premises cost ${inst.premises_cost:,.0f}, "
+                f"stalled {inst.premises_stalled_days} days, "
+                f"legitimacy {inst.legitimacy:.2f}"))
+        return "advanced"
+
+    def _retry_deferred_warehouse_draw(self, record) -> str:
+        """Retry one deferred premises draw with allow_defer=False
+        (a lumber/metal short now is a real stall). Returns the
+        _advance_one_premises outcome."""
+        ent = next((e for e in self.institutions
+                    if e.entity_id == record.get("entity_id", "")), None)
+        if ent is None or ent.status != "building":
+            return "stalled"
+        return self._advance_one_premises(ent, allow_defer=False)
+
     def _advance_premises(self) -> None:
         for inst in list(self.institutions):
             if inst.status != "building":
                 continue
-            # Daily share is total / ORIGINAL duration, not total /
-            # remaining days: dividing by remaining days would
-            # over-charge (1/4 + 1/3 + 1/2 + 1/1 = 2.08x the total).
-            total_days = inst.premises_total_days or inst.premises_days_remaining
-            daily_mats = {k: v / total_days for k, v in inst.premises_materials_total.items()} \
-                if total_days else {}
-            # Materials are physical: stall if the country stock
-            # cannot supply today's share (same rule as sites).
-            short = [k for k, need in daily_mats.items()
-                     if self.cw.materials_of(inst.town).get(k, 0.0) + 1e-9 < need]
-            daily_cost = inst.premises_cost / total_days if total_days else inst.premises_cost
-            if short:
-                inst.premises_stalled_days += 1
-                self.events.append(InstEvent(
-                    self.day, "premises_stalled", inst.name,
-                    f"premises stalled: materials short {short}; "
-                    f"{inst.premises_days_remaining} days remaining"))
-                continue
-            for k, need in daily_mats.items():
-                self.cw.materials_of(inst.town)[k] = max(
-                    0.0, self.cw.materials_of(inst.town)[k] - need)
-                inst.premises_materials_done[k] = inst.premises_materials_done.get(k, 0.0) + need
-            # Premises cost is paid from bank equity / union fund
-            # seed (bank) or from construction capital for a union
-            # hall (its members' contributions, recorded here).
-            if inst.kind == "bank":
-                inst.equity = max(0.0, inst.equity - daily_cost)
-                inst.cash = max(0.0, inst.cash - daily_cost)
-            else:
-                self.cw.set_capital(inst.town, max(
-                    0.0, self.cw.capital_of(inst.town) - daily_cost))
-            inst.premises_days_remaining -= 1
-            if inst.premises_days_remaining <= 0:
-                lab, sk = self._hire_staff(inst.town, inst.staff)
-                inst.staff_lab, inst.staff_skilled = lab, sk
-                inst.staff = lab + sk
-                inst.status = "operating"
-                inst.formed_day = self.day
-                if inst.kind == "union":
-                    inst.members = min(200.0, max(20.0, self._town_workforce(inst.town) * 0.25))
-                self.events.append(InstEvent(
-                    self.day, "institution_opened", inst.name,
-                    f"formal {inst.kind} opened in {inst.town}: staff "
-                    f"{inst.staff:.0f} hired from {inst.town} labour pool, "
-                    f"premises cost ${inst.premises_cost:,.0f}, "
-                    f"stalled {inst.premises_stalled_days} days, "
-                    f"legitimacy {inst.legitimacy:.2f}"))
+            self._advance_one_premises(inst)
 
     # -- bank operations ----------------------------------------------
     def _borrowing_demand(self, town: str) -> float:

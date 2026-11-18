@@ -130,6 +130,10 @@ HOLDER_KINDS = (
     "household_pantry",
     "storage_reserve",
     "institution_stock",
+    # Lumber+metal warehouse lane: mirror of a town's located
+    # warehouse stock per good (facility records are the
+    # authority; see HolderBook.__init__ / begin_day).
+    "warehouse_stock",
 )
 # Holder kinds whose stock is for sale (G1 sellable subset).
 SELLABLE_KINDS = (
@@ -224,6 +228,13 @@ class HolderBook:
             self._new(town, "farm_store", "grain")
             self._new(town, "distributor_warehouse", "food")
             self._new(town, "distributor_warehouse", "grain")
+            # Lumber+metal warehouse lane: mirror of the town's
+            # located warehouse stock per good (the facility
+            # records are the authority; this record never
+            # originates stock and never enters the food/grain
+            # town-balance sums in check_town_balance).
+            self._new(town, "warehouse_stock", "lumber")
+            self._new(town, "warehouse_stock", "metal")
             self._new(town, "shop_shelf", "food")
             self._new(town, "household_pantry", "food")
             self._new(town, "storage_reserve", "food",
@@ -311,6 +322,24 @@ class HolderBook:
                 if rec is None:
                     continue
                 rec.balance = float(getattr(d, "stock", 0.0))
+            # Lumber+metal warehouse lane: mirror the town's
+            # located warehouse stock per good from the live
+            # facility records (sum over all facilities in the
+            # town -- the mirror shows total located stock, any
+            # status).
+            cw = getattr(market, "cw", None)
+            if cw is not None:
+                for town in self.towns:
+                    for _g in ("lumber", "metal"):
+                        rec = self.records.get(
+                            (town, "warehouse_stock", _g))
+                        if rec is None:
+                            continue
+                        rec.balance = float(sum(
+                            float(f.stock.get(_g, 0.0))
+                            for f in getattr(
+                                cw, "facilities", {}).values()
+                            if f.town == town))
         # Morning: the reserve stocks the shelf for the day.
         for town in self.towns:
             reserve = self.record(town, "storage_reserve", "food")
@@ -459,6 +488,30 @@ class HolderBook:
                 seller=self._name("distributor_warehouse", town, dist_id),
                 buyer=self._name("household_pantry", town),
                 good="food", amount=float(amount)))
+
+    def warehouse_buy(self, day, town, fac_id, good, amount):
+        """Warehouse buy: producer -> warehouse_stock (a sale).
+        Ledger only: the facility stock itself is the authority
+        (refreshed live in begin_day); this records the move so
+        a future caller can reconcile buys against stock. No
+        caller is wired in this lane."""
+        if amount:
+            self.moves.append(HolderMove(
+                day=day, kind="sale",
+                seller="produced",
+                buyer=self._name("warehouse_stock", town, fac_id),
+                good=good, amount=float(amount)))
+
+    def warehouse_sale(self, day, town, fac_id, good, amount):
+        """Warehouse sale to a site/premises: warehouse_stock ->
+        consumed (the buyer is a construction site, not a holder).
+        Ledger only; no caller is wired in this lane."""
+        if amount:
+            self.moves.append(HolderMove(
+                day=day, kind="sale",
+                seller=self._name("warehouse_stock", town, fac_id),
+                buyer="consumed",
+                good=good, amount=float(amount)))
 
     def household_draw(self, day, town, amount):
         """Household draw: shelf -> pantry, then pantry -> consumed.
@@ -669,6 +722,16 @@ class HolderBook:
         gaps: List[str] = list(self.gaps)
         net = self._net_moves()
         for (town, kind, good), rec in sorted(self.records.items()):
+            # Lumber+metal fix-1 (re-rule Q6): warehouse_stock is a
+            # live-refreshed mirror of the facility records (the
+            # facility is the authority; begin_day overwrites the
+            # balance), never a moves-ledger holder -- a moves
+            # identity can never close on it. Excluded from the
+            # identity loop, same exclusion as check_town_balance
+            # (which sums food/grain holders only). No caller wiring:
+            # the mirror is read-only by design.
+            if kind == "warehouse_stock":
+                continue
             moved = net.get((town, kind, good), 0.0)
             expect = float(rec.opening) + moved
             gap = abs(float(rec.balance) - expect)

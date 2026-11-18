@@ -250,6 +250,7 @@ import random
 from dataclasses import dataclass, field
 from typing import Dict, List, Optional, Tuple
 
+from world_sim.construction import CFacility
 from world_sim.courts import JusticeWorld
 from world_sim.modules import ModuleBook
 from world_sim.services import SERVICE_NEEDS, TOWN_POPULATION, TOWNS
@@ -307,6 +308,25 @@ WAGE_PER_DAY = 2.0
 # its inputs (food, materials) are short, and recover when supply
 # arrives; bankruptcy is for sustained insolvency, not one bad day.
 DISTRESS_GRACE_DAYS = 10
+
+# Lumber+metal warehouse lane (housing fix-2/fix-3 values carried):
+# standing warehouse-owner cash floor, topped up daily from country
+# construction capital. $2,000 buys one full 100-unit capacity refill
+# at the observed clearing ~$20. A flat per-warehouse floor, not a
+# one-time seed and not a buffer target: _step_warehouses tops every
+# non-closed warehouse back up to the floor each day, so share-
+# purchase / insurance bleed and settlement lag can never strand the
+# warehouse with zero buy cash again.
+WAREHOUSE_CASH_FLOOR = 2000.0
+# Lumber+metal warehouse lane (housing fix-3): one float-fill per
+# warehouse for the standing floor. Cumulative top-ups per
+# warehouse never exceed the warehouse's realized lumber+metal
+# trade surplus (sold - bought, $) plus this float: early the surplus
+# is ~0, so top-ups are bounded by the float and site-formation
+# capital survives (fix-2 drew $13.5k and lost one lumber
+# completion); later the earned surplus raises the cap. The
+# $1,000 formation seed is separate and is not counted here.
+WAREHOUSE_TRADE_FLOAT = 1000.0
 
 
 def bracket_tax(annual_income: float) -> float:
@@ -487,6 +507,14 @@ class Utility:
     status: str = "building"  # building | operating | closed
     proto_day: int = 0
     premises_days_remaining: int = 3
+    # Lumber+metal warehouse lane: days the premises build stalled
+    # for want of warehouse lumber/metal (no warehouse / no stock
+    # in town).
+    premises_stalled_days: int = 0
+    # Lumber+metal warehouse lane: the $500 seed is held in
+    # country construction capital until the first successful draw
+    # day (paid in _advance_one_utility), not at formation.
+    seed_paid: bool = False
     formed_day: Optional[int] = None
     delivered_today: float = 0.0
     demand_today: float = 0.0
@@ -503,10 +531,33 @@ class WasteHauler:
     town: str
     status: str = "building"  # building | operating | closed
     premises_days_remaining: int = 3
+    # Lumber+metal warehouse lane: days the premises build stalled
+    # for want of warehouse lumber/metal; $500 seed held until the
+    # first successful draw day (paid in _advance_one_waste_hauler).
+    premises_stalled_days: int = 0
+    seed_paid: bool = False
     formed_day: Optional[int] = None
     hauled_total: float = 0.0
     hauled_today: float = 0.0
     revenue_total: float = 0.0
+
+
+@dataclass
+class Warehouse:
+    """A warehouse company that stores building materials
+    (lumber+metal warehouse lane, register 4441-4451 Q1 rule 3):
+    formed on unmet site / premises lumber+metal demand in its
+    town, one per town. The company buys lumber and metal at
+    clearing from its own cash and sells them to construction
+    sites and building premises in the same town at clearing +
+    delivery fee. The facility record in ConstructionWorld is
+    the stock authority (same entity_id as the company); its
+    status mirrors this dataclass."""
+    company_id: str
+    town: str
+    status: str = "building"  # building | operating | closed
+    premises_days_remaining: int = 3
+    formed_day: Optional[int] = None
 
 
 # ---------------------------------------------------------------- registry
@@ -599,6 +650,9 @@ class CompaniesWorld:
         self.tax_events: List[str] = []
         # Utilities.
         self.utilities: List[Utility] = []
+        # Lumber+metal warehouse lane: one warehouse company per
+        # town (see _step_warehouses).
+        self.warehouses: List[Warehouse] = []
         self.utility_proto_days: Dict[Tuple[str, str], int] = {}
         self.utility_grievance: Dict[str, float] = {t: 0.0 for t in self.cw.towns}
         self.water_factor_by_town: Dict[str, float] = {t: 1.0 for t in self.cw.towns}
@@ -623,6 +677,12 @@ class CompaniesWorld:
         self.town_household_overflow: Dict[str, float] = {t: 0.0 for t in self.cw.towns}
         self.town_disposal: Dict[str, float] = {t: 0.0 for t in self.cw.towns}
         self.waste_haulers: List[WasteHauler] = []
+        # Lumber+metal warehouse lane: floor top-up books, per
+        # warehouse company id (housing fix-3 pattern).
+        self._warehouse_topup_total: Dict[str, float] = {}
+        self._warehouse_topup_days: Dict[str, int] = {}
+        self._warehouse_topup_shortfall_total: Dict[str, float] = {}
+        self._warehouse_topup_shortfall_days: Dict[str, int] = {}
         self.refuse_generated_total: float = 0.0
         self.refuse_hauled_total: float = 0.0
         self.waste_generated_by_stream: Dict[str, float] = {
@@ -1919,6 +1979,154 @@ class CompaniesWorld:
         # own bankruptcy hook (it reads company status each day).
 
     # -- utilities ----------------------------------------------------------
+    def _advance_one_utility(self, town, kind, spec, util,
+                             allow_defer: bool = True) -> str:
+        """Advance one building utility a day; returns "advanced" |
+        "stalled" | "deferred". Lumber+metal warehouse lane (Q1
+        rule 9): lumber + metal are bought from the town's
+        warehouses (a real sale at clearing + delivery fee), not
+        drawn from the country pool. No warehouse stock -> the
+        premises defers (no stall recorded) when allow_defer, for
+        a same-day retry after the afternoon warehouse buy; the
+        $500 seed is paid on the first successful draw day (Q2b
+        "hold seed"). Housing_material keeps its pool draw (out
+        of this lane). Body is the former _step_utilities building
+        branch, unchanged for non-deferred paths."""
+        gov = self.gov.governments.get(f"town_{town.lower()}")
+        # Lumber+metal warehouse lane (Q1 rule 9): lumber +
+        # metal are bought from the town's warehouses (a real
+        # sale at clearing + delivery fee), not drawn from the
+        # country pool. No warehouse stock -> the premises
+        # stalls the day (no draws, no decrement), like the
+        # courts stall.
+        if (self.cw.warehouse_stock_in_town(
+                town, "lumber") + 1e-9 < 2.0
+                or self.cw.warehouse_stock_in_town(
+                    town, "metal") + 1e-9 < 1.0):
+            # A lumber/metal-only shortage defers to the
+            # post-buy retry instead of stalling -- the
+            # warehouse buy lands this afternoon. No stall is
+            # recorded on deferral.
+            if allow_defer:
+                self.cw._defer_warehouse_draw("CompaniesWorld",
+                                            util.company_id)
+                return "deferred"
+            util.premises_stalled_days += 1
+            return "stalled"
+        if gov is not None:
+            gov.add_spending(200.0 / 3.0)
+        self.cw.materials_of(town)["housing_material"] = max(
+            0.0, self.cw.materials_of(town).get("housing_material", 0.0)
+            - 2.0)
+        if not util.seed_paid:
+            # The $500 seed is paid now, on the first day the
+            # warehouse has stock -- the company buys its first
+            # 2.0 lumber + 1.0 metal today and settles them today.
+            _useed = min(500.0, self.cw.capital_of(town))
+            if _useed > 0:
+                self.cw.add_capital(town, -_useed)
+                self.registry.companies[util.company_id].cash += _useed
+                self.investment_transfers_total += _useed
+            util.seed_paid = True
+        self.cw.draw_from_warehouses(
+            town, "lumber", 2.0, "company", util.company_id)
+        self.cw.draw_from_warehouses(
+            town, "metal", 1.0, "company", util.company_id)
+        util.premises_days_remaining -= 1
+        if util.premises_days_remaining <= 0:
+            comp = self.registry.companies[util.company_id]
+            lab, sk = self.svc._hire_staff(town, spec["staff"], 0.30)
+            comp.staff_lab, comp.staff_skilled = lab, sk
+            comp.staff = lab + sk
+            comp.workforce = comp.staff
+            comp.capacity = comp.staff * spec["rate"]
+            util.status = "operating" if comp.staff > 0 else "closed"
+            util.formed_day = self.day
+            self.events.append(
+                f"day {self.day}: {kind} utility operating in "
+                f"{town}: staff {comp.staff:.0f}, capacity "
+                f"{comp.capacity:.0f} units/day")
+        return "advanced"
+
+    def _advance_one_waste_hauler(self, hauler,
+                                  allow_defer: bool = True) -> str:
+        """Advance one building waste hauler a day; returns
+        "advanced" | "stalled" | "deferred". Lumber+metal
+        warehouse lane (Q1 rule 9): lumber + metal are bought
+        from the town's warehouses (a real sale at clearing +
+        delivery fee), not drawn from the country pool. No
+        warehouse stock -> defer (allow_defer) for a same-day
+        retry after the afternoon warehouse buy; the $500 seed
+        is paid on the first successful draw day. Body is the
+        former _step_waste_hauling building branch."""
+        comp = self.registry.companies[hauler.company_id]
+        if (self.cw.warehouse_stock_in_town(
+                hauler.town, "lumber") + 1e-9 < 2.0 / 3.0
+                or self.cw.warehouse_stock_in_town(
+                    hauler.town, "metal") + 1e-9 < 2.0 / 3.0):
+            if allow_defer:
+                self.cw._defer_warehouse_draw("CompaniesWorld",
+                                            hauler.company_id)
+                return "deferred"
+            hauler.premises_stalled_days += 1
+            return "stalled"
+        if self.cw.capital_of(hauler.town) >= 50.0:
+            self.cw.add_capital(hauler.town, -50.0)
+            self.investment_transfers_total += 50.0
+        if not hauler.seed_paid:
+            _hseed = min(500.0, self.cw.capital_of(hauler.town))
+            if _hseed > 0:
+                self.cw.add_capital(hauler.town, -_hseed)
+                comp.cash += _hseed
+                self.investment_transfers_total += _hseed
+            hauler.seed_paid = True
+        self.cw.draw_from_warehouses(
+            hauler.town, "lumber", 2.0 / 3.0, "company",
+            hauler.company_id)
+        self.cw.draw_from_warehouses(
+            hauler.town, "metal", 2.0 / 3.0, "company",
+            hauler.company_id)
+        hauler.premises_days_remaining -= 1
+        if hauler.premises_days_remaining <= 0:
+            lab, sk = self.svc._hire_staff(hauler.town, 3, 0.20)
+            comp.staff_lab, comp.staff_skilled = lab, sk
+            comp.staff = lab + sk
+            comp.workforce = comp.staff
+            # Capacity 5 units/staff/day (not 3): at 3,
+            # haulers were always exhausted by site and
+            # demolition refuse, so household overflow
+            # (last in priority) was never hauled at all.
+            comp.capacity = comp.staff * 5.0
+            hauler.status = "operating" if comp.staff > 0 else "closed"
+            hauler.formed_day = self.day
+            self.events.append(
+                f"day {self.day}: waste-hauling business operating "
+                f"in {hauler.town}: staff {comp.staff:.0f}, "
+                f"capacity {comp.capacity:.1f} units/day")
+        return "advanced"
+
+    def _retry_deferred_warehouse_draw(self, record) -> str:
+        """Retry one deferred COMPANIES premises draw (utility or
+        waste hauler) with allow_defer=False (a lumber/metal short
+        now is a real stall). Returns the _advance_one_* outcome.
+        The record's entity_id is the premises company id."""
+        util = next((u for u in self.utilities
+                     if u.company_id == record.get("entity_id", "")), None)
+        if util is not None:
+            spec = self._utility_specs().get(util.kind)
+            if spec is None:
+                return "stalled"
+            return self._advance_one_utility(util.town, util.kind,
+                                             spec, util,
+                                             allow_defer=False)
+        hauler = next((h for h in self.waste_haulers
+                       if h.company_id == record.get("entity_id", "")),
+                      None)
+        if hauler is not None:
+            return self._advance_one_waste_hauler(hauler,
+                                                  allow_defer=False)
+        return "stalled"
+
     def _utility_specs(self) -> Dict[str, dict]:
         return {
             "water": {"per_capita": 0.01, "per_enterprise": 1.0,
@@ -1978,27 +2186,7 @@ class CompaniesWorld:
                                 f"town government funded)")
                     continue
                 if util.status == "building":
-                    gov = self.gov.governments.get(f"town_{town.lower()}")
-                    if gov is not None:
-                        gov.add_spending(200.0 / 3.0)
-                    for mat, amt in (("lumber", 2.0), ("metal", 1.0),
-                                     ("housing_material", 2.0)):
-                        self.cw.materials_of(town)[mat] = max(
-                            0.0, self.cw.materials_of(town).get(mat, 0.0) - amt)
-                    util.premises_days_remaining -= 1
-                    if util.premises_days_remaining <= 0:
-                        comp = self.registry.companies[util.company_id]
-                        lab, sk = self.svc._hire_staff(town, spec["staff"], 0.30)
-                        comp.staff_lab, comp.staff_skilled = lab, sk
-                        comp.staff = lab + sk
-                        comp.workforce = comp.staff
-                        comp.capacity = comp.staff * spec["rate"]
-                        util.status = "operating" if comp.staff > 0 else "closed"
-                        util.formed_day = self.day
-                        self.events.append(
-                            f"day {self.day}: {kind} utility operating in "
-                            f"{town}: staff {comp.staff:.0f}, capacity "
-                            f"{comp.capacity:.0f} units/day")
+                    self._advance_one_utility(town, kind, spec, util)
                     continue
                 if util.status != "operating":
                     continue
@@ -2247,29 +2435,7 @@ class CompaniesWorld:
         for hauler in list(self.waste_haulers):
             comp = self.registry.companies[hauler.company_id]
             if hauler.status == "building":
-                if self.cw.capital_of(hauler.town) >= 50.0:
-                    self.cw.add_capital(hauler.town, -50.0)
-                    self.investment_transfers_total += 50.0
-                for mat, amt in (("lumber", 2.0 / 3.0), ("metal", 2.0 / 3.0)):
-                    self.cw.materials_of(hauler.town)[mat] = max(
-                        0.0, self.cw.materials_of(hauler.town).get(mat, 0.0) - amt)
-                hauler.premises_days_remaining -= 1
-                if hauler.premises_days_remaining <= 0:
-                    lab, sk = self.svc._hire_staff(hauler.town, 3, 0.20)
-                    comp.staff_lab, comp.staff_skilled = lab, sk
-                    comp.staff = lab + sk
-                    comp.workforce = comp.staff
-                    # Capacity 5 units/staff/day (not 3): at 3,
-                    # haulers were always exhausted by site and
-                    # demolition refuse, so household overflow
-                    # (last in priority) was never hauled at all.
-                    comp.capacity = comp.staff * 5.0
-                    hauler.status = "operating" if comp.staff > 0 else "closed"
-                    hauler.formed_day = self.day
-                    self.events.append(
-                        f"day {self.day}: waste-hauling business operating "
-                        f"in {hauler.town}: staff {comp.staff:.0f}, "
-                        f"capacity {comp.capacity:.1f} units/day")
+                self._advance_one_waste_hauler(hauler)
                 continue
             if hauler.status != "operating":
                 continue
@@ -2374,6 +2540,159 @@ class CompaniesWorld:
             else:
                 comp.negative_days = 0
 
+    def _step_warehouses(self) -> None:
+        # Lumber+metal warehouse lane (register 4441-4451 Q1 rules
+        # 3/5/6): formation on unmet lumber+metal demand in the
+        # town -- sites' remaining need (lumber + metal
+        # combined) + building utilities' daily need (2.0 lumber
+        # + 1.0 metal each) -- at >= 20 units (hauler precedent),
+        # ONE warehouse per town (any status blocks a second).
+        # The facility record is created at formation (empty,
+        # building); the company builds its premises for 3 days
+        # (capital $50/day ONLY -- no physical lumber/metal draw:
+        # the first warehouse in a town has no warehouse to buy
+        # from, and a pool draw would fail the static check) and
+        # starts trading when operating. Cash seed $1,000 via a
+        # documented investment transfer from country construction
+        # capital: a warehouse with zero cash buys nothing (Q1
+        # rule 6). Capacity 100.0 units per good (flat
+        # per-facility value, WAREHOUSE_CAPACITY_UNITS).
+        for town in self.cw.towns:
+            if any(w.town == town for w in self.warehouses):
+                continue
+            demand = 0.0
+            for site in self.cw.sites.values():
+                if site.town != town or not site.duration:
+                    continue
+                for _g in ("lumber", "metal"):
+                    demand += max(0.0, site.materials_required.get(
+                        _g, 0.0)
+                        - site.materials_delivered.get(_g, 0.0))
+            for util in self.utilities:
+                if util.town == town and util.status == "building":
+                    demand += 3.0
+            if demand < 20.0:
+                continue
+            comp = Company(
+                entity_id=self.registry._next_id("company"),
+                name=f"{town} Warehouse",
+                town=town, kind="warehouse",
+                sector="storage", formed_day=self.day)
+            self.registry.add(comp)
+            seed = min(1000.0, self.cw.capital_of(town))
+            if seed > 0:
+                self.cw.add_capital(town, -seed)
+                comp.cash += seed
+                self.investment_transfers_total += seed
+            self.warehouses.append(Warehouse(
+                company_id=comp.entity_id, town=town,
+                formed_day=self.day))
+            self.cw.facilities[comp.entity_id] = CFacility(
+                entity_id=comp.entity_id, town=town, kind="warehouse",
+                owner_id=comp.entity_id, owner_kind="company",
+                capacity={"lumber": 100.0, "metal": 100.0},
+                stock={}, provisions={"covered", "dry"},
+                formed_day=self.day)
+            self.events.append(
+                f"day {self.day}: warehouse formed in {town} "
+                f"(unmet lumber+metal demand {demand:.1f} units)")
+        # Premises, then operating.
+        for wh in list(self.warehouses):
+            comp = self.registry.companies[wh.company_id]
+            if wh.status == "building":
+                if self.cw.capital_of(wh.town) >= 50.0:
+                    self.cw.add_capital(wh.town, -50.0)
+                    self.investment_transfers_total += 50.0
+                # No physical lumber/metal draw for the
+                # warehouse's own premises (see formation
+                # comment above): the first warehouse in a town
+                # has no warehouse to buy from.
+                wh.premises_days_remaining -= 1
+                if wh.premises_days_remaining <= 0:
+                    lab, sk = self.svc._hire_staff(wh.town, 3, 0.20)
+                    comp.staff_lab, comp.staff_skilled = lab, sk
+                    comp.staff = lab + sk
+                    comp.workforce = comp.staff
+                    # Capacity 5 units/staff/day (hauler precedent):
+                    # the warehouse delivers with its own staff.
+                    comp.capacity = comp.staff * 5.0
+                    wh.status = "operating" if comp.staff > 0 else "closed"
+                    fac = self.cw.facilities.get(wh.company_id)
+                    if fac is not None:
+                        fac.status = wh.status
+                    self.events.append(
+                        f"day {self.day}: warehouse operating in "
+                        f"{wh.town}: staff {comp.staff:.0f}")
+        # Standing cash floor (housing fix-2/fix-3 pattern): every
+        # non-closed warehouse is topped back up to
+        # WAREHOUSE_CASH_FLOOR each day from country construction
+        # capital via a documented investment transfer. The
+        # top-up is capped by available capital, so it can never
+        # create money or drive capital negative (add_capital
+        # floors at zero); any unfunded shortfall is recorded,
+        # never silently covered. A building warehouse is topped
+        # up too: the floor is standing from formation, so the
+        # first buy (the day the warehouse starts operating) is
+        # never cash-capped.
+        for wh in list(self.warehouses):
+            if wh.status == "closed":
+                continue
+            comp = self.registry.companies.get(wh.company_id)
+            if comp is None:
+                continue
+            _short = WAREHOUSE_CASH_FLOOR - float(comp.cash)
+            if _short <= 0:
+                continue
+            # The floor is funded from the warehouse's own
+            # realized lumber+metal-trade surplus plus one
+            # float-fill -- never by an uncapped draw on country
+            # construction capital. REVOLVING (lumber+metal E12):
+            # the cap bounds OUTSTANDING support -- top-ups minus
+            # sales revenue repaid -- not the lifetime draw. A
+            # lifetime cap kills the warehouse once the float is
+            # spent (measured: derate consumes ~40% of bought
+            # stock as recorded loss, surplus stays 0, cash 0.0
+            # from ~day 40, no buys/sales ever again). Each sale
+            # frees line capacity, so the warehouse revolves
+            # through the stocking cycle; exposure stays bounded
+            # by surplus + $1000 float at every moment.
+            _fac = self.cw.facilities.get(wh.company_id)
+            _surplus = 0.0
+            _sold_amt = 0.0
+            if _fac is not None:
+                _sold_amt = float(getattr(
+                    _fac, "trade_sold_amount", 0.0))
+                _surplus = max(0.0, _sold_amt - float(getattr(
+                    _fac, "trade_bought_amount", 0.0)))
+            _cap = _surplus + WAREHOUSE_TRADE_FLOAT
+            _outstanding = max(0.0, self._warehouse_topup_total.get(
+                wh.company_id, 0.0) - _sold_amt)
+            _top = min(_short, self.cw.capital_of(wh.town),
+                       max(0.0, _cap - _outstanding))
+            if _top <= 0:
+                self._warehouse_topup_shortfall_total[wh.company_id] = (
+                    self._warehouse_topup_shortfall_total.get(
+                        wh.company_id, 0.0) + _short)
+                self._warehouse_topup_shortfall_days[wh.company_id] = (
+                    self._warehouse_topup_shortfall_days.get(
+                        wh.company_id, 0) + 1)
+                continue
+            if _top < _short:
+                self._warehouse_topup_shortfall_total[wh.company_id] = (
+                    self._warehouse_topup_shortfall_total.get(
+                        wh.company_id, 0.0) + (_short - _top))
+                self._warehouse_topup_shortfall_days[wh.company_id] = (
+                    self._warehouse_topup_shortfall_days.get(
+                        wh.company_id, 0) + 1)
+            self.cw.add_capital(wh.town, -_top)
+            comp.cash += _top
+            self.investment_transfers_total += _top
+            self._warehouse_topup_total[wh.company_id] = (
+                self._warehouse_topup_total.get(wh.company_id, 0.0)
+                + _top)
+            self._warehouse_topup_days[wh.company_id] = (
+                self._warehouse_topup_days.get(wh.company_id, 0) + 1)
+
     # -- refuse blocks for tomorrow's backbone step --------------------------
     def _set_refuse_blocks(self) -> None:
         blocked_sites = {sid for sid, stock in self.site_refuse.items()
@@ -2415,6 +2734,7 @@ class CompaniesWorld:
         self._step_privatisation()
         self._generate_industrial_waste()
         self._step_waste_hauling()
+        self._step_warehouses()
         # Refuse-stall confirmation: backbone timeline entries
         # today with a refuse reason (LogEntry.reason, not detail).
         # CURSOR (Tier A item 6): scan only the slice appended

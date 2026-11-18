@@ -1048,49 +1048,104 @@ class JusticeWorld:
                     f"charter denied (score {app.score:.2f}); proto resets, "
                     f"5-day cooldown"))
 
+    def _advance_one_premises(self, court, allow_defer: bool = True) -> str:
+        """Advance one building court a day; returns "advanced" |
+        "stalled" | "deferred". Lumber+metal warehouse lane (Q1
+        rule 9): lumber + metal are bought from the town's
+        warehouses (a real sale at clearing + delivery fee), not
+        drawn from the country pool. A lumber/metal-only shortage
+        defers (no stall recorded) when allow_defer, for a
+        same-day retry after the afternoon warehouse buy. Body is
+        the former _advance_premises loop body, unchanged for
+        non-deferred paths."""
+        total_days = court.premises_total_days or court.premises_days_remaining
+        daily_mats = {k: v / total_days for k, v in court.premises_materials_total.items()} \
+            if total_days else {}
+        # Lumber+metal warehouse lane (Q1 rule 9): lumber/metal
+        # availability is the town's warehouse stock, not the
+        # country pool (which holds none of them). The stall check
+        # below (court_premises_stalled) is unchanged.
+        from world_sim.governments import STATE_ID
+        short = []
+        for k, need in daily_mats.items():
+            if k in ("lumber", "metal"):
+                avail = self.cw.warehouse_stock_in_town(
+                    court.town, k)
+            else:
+                avail = self.cw.materials_of(court.town).get(k, 0.0)
+            if avail + 1e-9 < need:
+                short.append(k)
+        daily_cost = court.premises_cost / total_days if total_days else court.premises_cost
+        if short:
+            # A lumber/metal-only shortage defers to the
+            # post-buy retry instead of stalling. No stall is
+            # recorded on deferral.
+            if allow_defer and all(k in ("lumber", "metal")
+                                   for k in short):
+                self.cw._defer_warehouse_draw("JusticeWorld",
+                                            court.entity_id)
+                return "deferred"
+            court.premises_stalled_days += 1
+            self.events.append(CourtEvent(
+                self.day, "court_premises_stalled", court.name,
+                f"premises stalled: materials short {short}"))
+            return "stalled"
+        for k, need in daily_mats.items():
+            if k in ("lumber", "metal"):
+                # Lumber+metal warehouse lane: bought from the
+                # town's warehouses (a real sale at clearing +
+                # delivery fee); payer = chartering government
+                # (town gov for town courts, state gov otherwise
+                # -- the pending sale records the government id
+                # for the market settlement).
+                _gov_id = (f"town_{court.town.lower()}"
+                           if court.jurisdiction == "town"
+                           else STATE_ID)
+                self.cw.draw_from_warehouses(
+                    court.town, k, need, "government", _gov_id)
+            else:
+                self.cw.materials_of(court.town)[k] = max(
+                    0.0, self.cw.materials_of(court.town)[k] - need)
+            court.premises_materials_done[k] = court.premises_materials_done.get(k, 0.0) + need
+        # Chartering government pays: town gov for town court,
+        # county/state gov by jurisdiction (via routed authority
+        # name mapping below, simplified to town gov for town
+        # courts and state gov otherwise, documented).
+        if court.jurisdiction == "town":
+            self.gov.governments[f"town_{court.town.lower()}"].add_spending(daily_cost)
+        else:
+            self.gov.governments[STATE_ID].add_spending(daily_cost)
+        court.premises_days_remaining -= 1
+        if court.premises_days_remaining <= 0:
+            led = self.cw.ledgers[court.town]
+            staff = min(COURT_STAFF, max(0.0, led.free_skilled))
+            led.employed_skilled += staff
+            court.staff = staff
+            court.status = "operating"
+            court.formed_day = self.day
+            self.events.append(CourtEvent(
+                self.day, "court_opened", court.name,
+                f"court opened in {court.town} ({court.jurisdiction} jurisdiction): "
+                f"staff {staff:.0f} hired from skilled pool, premises "
+                f"stalled {court.premises_stalled_days} days, legitimacy "
+                f"{court.legitimacy:.2f}"))
+        return "advanced"
+
+    def _retry_deferred_warehouse_draw(self, record) -> str:
+        """Retry one deferred premises draw with allow_defer=False
+        (a lumber/metal short now is a real stall). Returns the
+        _advance_one_premises outcome."""
+        ent = next((e for e in self.courts
+                    if e.entity_id == record.get("entity_id", "")), None)
+        if ent is None or ent.status != "building":
+            return "stalled"
+        return self._advance_one_premises(ent, allow_defer=False)
+
     def _advance_premises(self) -> None:
         for court in list(self.courts):
             if court.status != "building":
                 continue
-            total_days = court.premises_total_days or court.premises_days_remaining
-            daily_mats = {k: v / total_days for k, v in court.premises_materials_total.items()} \
-                if total_days else {}
-            short = [k for k, need in daily_mats.items()
-                     if self.cw.materials_of(court.town).get(k, 0.0) + 1e-9 < need]
-            daily_cost = court.premises_cost / total_days if total_days else court.premises_cost
-            if short:
-                court.premises_stalled_days += 1
-                self.events.append(CourtEvent(
-                    self.day, "court_premises_stalled", court.name,
-                    f"premises stalled: materials short {short}"))
-                continue
-            for k, need in daily_mats.items():
-                self.cw.materials_of(court.town)[k] = max(
-                    0.0, self.cw.materials_of(court.town)[k] - need)
-                court.premises_materials_done[k] = court.premises_materials_done.get(k, 0.0) + need
-            # Chartering government pays: town gov for town court,
-            # county/state gov by jurisdiction (via routed authority
-            # name mapping below, simplified to town gov for town
-            # courts and state gov otherwise, documented).
-            if court.jurisdiction == "town":
-                self.gov.governments[f"town_{court.town.lower()}"].add_spending(daily_cost)
-            else:
-                from world_sim.governments import STATE_ID
-                self.gov.governments[STATE_ID].add_spending(daily_cost)
-            court.premises_days_remaining -= 1
-            if court.premises_days_remaining <= 0:
-                led = self.cw.ledgers[court.town]
-                staff = min(COURT_STAFF, max(0.0, led.free_skilled))
-                led.employed_skilled += staff
-                court.staff = staff
-                court.status = "operating"
-                court.formed_day = self.day
-                self.events.append(CourtEvent(
-                    self.day, "court_opened", court.name,
-                    f"court opened in {court.town} ({court.jurisdiction} jurisdiction): "
-                    f"staff {staff:.0f} hired from skilled pool, premises "
-                    f"stalled {court.premises_stalled_days} days, legitimacy "
-                    f"{court.legitimacy:.2f}"))
+            self._advance_one_premises(court)
 
     # -- hearing ---------------------------------------------------------------
     def _hear_cases(self) -> None:
