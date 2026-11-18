@@ -277,8 +277,13 @@ def test_duplicate_ordinary_margin_row_fails_validation():
 def test_spot_section_recomputation_flags_duplicate_row(tmp_path):
     # TC14 eighth fix-first Q3 (register 4161-4183): own 360d world
     # (the test appends a duplicate row, so it must not touch a
-    # shared fixture). Falsifier: no closure row at 360d -> FAIL;
+    # shared fixture). Falsifier: no terminal row at 360d -> FAIL;
     # duplicate not flagged -> FAIL driver (validator bug).
+    # Panel #3 Q2 (register 4497-4501): the warehouse tree books
+    # no closure rows (n_close = 0 by design -- warehouse_sale is
+    # correctly absent from true-up), so the duplicate specimen is
+    # a terminal row; recomputation flags any duplicate true-up
+    # row, falsifier intent preserved.
     from types import SimpleNamespace
 
     from runners.lane_figures import spot_settlement
@@ -324,10 +329,18 @@ def test_spot_section_recomputation_flags_duplicate_row(tmp_path):
     assert clean["csv_margin_lifespan_gaps"] == 0
     assert clean["csv_margin_content_gaps"] == 0
     assert clean["csv_margin_split_gaps"] == 0
-    closure = [r for r in comp.spot_margin_rows
-               if r.get("true_up") == "closure"]
-    assert closure, "no closure row in 360-day world"
-    comp.spot_margin_rows.append(dict(closure[0]))
+    # Panel #3 Q2 (register 4497-4501): terminal rows are booked
+    # by this explicit call -- the 360d run books none on the
+    # warehouse tree (closure 0 by design, terminal only via
+    # true_up_terminal). The per-leg test books them the same way.
+    comp.true_up_terminal(
+        mkt.spot_sold_by_op, 360,
+        contract_by_op=getattr(mkt, "contract_sold_by_op", None),
+        distributor_by_op=getattr(mkt, "distributor_bought_by_op", None))
+    terminal = [r for r in comp.spot_margin_rows
+                if r.get("true_up") == "terminal"]
+    assert terminal, "no terminal row in 360-day world"
+    comp.spot_margin_rows.append(dict(terminal[0]))
     dup = _run(tmp_path / "dup")
     assert dup["csv_margin_duplicate_rows"] >= 1
     assert dup["csv_margin_overnetted"] >= 1
@@ -598,9 +611,10 @@ def test_per_leg_columns_sum_to_writer_dicts(f5_90):
 def test_per_leg_true_up_rows_and_exact_sum(tmp_path):
     # TC14 eighth fix-first Q3 (register 4161-4183): own 360d world
     # (the test mutates rows via true_up_terminal, so it must not
-    # touch a shared fixture). True-up rows 728 in the canonical log
-    # (fix-7 reference level). Falsifier: 0 true-up rows at 360d
-    # -> FAIL.
+    # touch a shared fixture). True-up rows pinned by panel #3 Q2
+    # (register 4497-4501): 82 terminal / 0 closure on this tree --
+    # warehouse_sale is correctly absent from true-up, so no closure
+    # rows exist; the per-leg exact-sum assertions below stand.
     # Re-scoped (lumber+metal re-rule Q3): the plain 360d F5World
     # books no true-up rows on the warehouse tree (spot qty
     # collapsed), so the assertions run on the canonical
@@ -667,7 +681,8 @@ def test_per_leg_true_up_rows_and_exact_sum(tmp_path):
             assert d == pytest.approx(max(0.0, dw - od), abs=TOL)
             assert b == pytest.approx(0.0, abs=TOL)
             assert sres == pytest.approx(max(0.0, sw - osr), abs=TOL)
-    assert n_term > 0 and n_close > 0, "fixture has no true-up rows"
+    assert (n_term, n_close) == (82, 0), \
+        "fixture true-up rows changed (panel #3 pin: 82 terminal / 0 closure)"
     for (sday, oid), (sc, sd, ss) in sorted(pair_sum.items()):
         assert sc == pytest.approx(
             float(mkt.contract_sold_by_op.get((sday, oid), 0.0)), abs=TOL)

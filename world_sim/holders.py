@@ -232,9 +232,11 @@ class HolderBook:
             # located warehouse stock per good (the facility
             # records are the authority; this record never
             # originates stock and never enters the food/grain
-            # town-balance sums in check_town_balance).
+            # town-balance sums in check_town_balance). Tools
+            # warehouse lane: tools joins the mirror.
             self._new(town, "warehouse_stock", "lumber")
             self._new(town, "warehouse_stock", "metal")
+            self._new(town, "warehouse_stock", "tools")
             self._new(town, "shop_shelf", "food")
             self._new(town, "household_pantry", "food")
             self._new(town, "storage_reserve", "food",
@@ -326,11 +328,11 @@ class HolderBook:
             # located warehouse stock per good from the live
             # facility records (sum over all facilities in the
             # town -- the mirror shows total located stock, any
-            # status).
+            # status). Tools warehouse lane: tools joins the mirror.
             cw = getattr(market, "cw", None)
             if cw is not None:
                 for town in self.towns:
-                    for _g in ("lumber", "metal"):
+                    for _g in ("lumber", "metal", "tools"):
                         rec = self.records.get(
                             (town, "warehouse_stock", _g))
                         if rec is None:

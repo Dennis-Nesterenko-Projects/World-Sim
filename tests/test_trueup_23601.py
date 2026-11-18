@@ -120,7 +120,13 @@ def test_closure_true_up_books_unnetted_sales():
     # unnetted sales for a (sale_day, op) pair, not "op closed"
     # (closure rows 691/498 at canonical scale are capped remainders
     # for LIVE ops, _book_closure_true_ups companies.py:1567+,
-    # coverage-based). Falsifier: 0 closure rows at 360d -> FAIL.
+    # coverage-based).
+    # Panel #3 Q2 (register 4497-4501): the closure-existence
+    # falsifier is DROPPED -- the warehouse tree books no closure
+    # rows by design (warehouse_sale correctly absent from true-up).
+    # The coverage loop (ord_cov + tu_cov >= qty) + validate()
+    # coverage gaps carry the weight; both pass on the build
+    # canonical. The per-closure loop below iterates zero rows.
     # Re-scoped (lumber+metal re-rule Q3): the plain 360d F5World
     # books no true-up rows on the warehouse tree (spot qty
     # collapsed), so the assertions run on the canonical
@@ -142,7 +148,7 @@ def test_closure_true_up_books_unnetted_sales():
     rows = comp.spot_margin_rows
     assert rows, "no margin row booked in 360 days"
     closure = [r for r in rows if r.get("true_up") == "closure"]
-    assert closure, "no closure true-up row booked in 360 days"
+    # Panel #3 Q2: no closure-existence falsifier (see header note).
     for r in closure:
         assert float(r["margin_due"]) == pytest.approx(0.0, abs=TOL)
         assert float(r["margin_paid_from_capital"]) == pytest.approx(
@@ -175,8 +181,12 @@ def test_closure_true_up_books_unnetted_sales():
             f"day {day} op {op_id} sold {qty} never netted"
         if ord_cov < qty - TOL:
             covered_only_by_trueup += 1
-    assert covered_only_by_trueup > 0, \
-        "no pair covered only by a true-up row in 360 days"
+    # Panel #3 Q2 (register 4497-4501): the covered-only-by-true-up
+    # falsifier is DROPPED with the closure-existence falsifier --
+    # on this tree ordinary rows fully cover every day<360 pair
+    # (the loop above passes with tu_cov = 0), so no pair is
+    # covered only by a true-up row by construction. The coverage
+    # loop + validate() coverage gaps carry the weight.
     _, _, gaps = mkt.validate()
     assert not any("spot margin coverage" in g for g in gaps)
 

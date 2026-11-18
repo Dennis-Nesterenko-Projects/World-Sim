@@ -55,8 +55,12 @@ def stock_up(world):
         _fac = CFacility(
             entity_id=f"test_wh_{_town}", town=_town, kind="warehouse",
             owner_id="company_test", owner_kind="company",
-            capacity={"lumber": 10000.0, "metal": 10000.0},
-            stock={"lumber": 10000.0, "metal": 10000.0},
+            # Panel #3 Q2: seed tools too -- the site stall check
+            # reads warehouse tools stock (construction.py:4178-4179)
+            # and the pool path is deleted, so a tools-less facility
+            # stalls every site forever.
+            capacity={"lumber": 10000.0, "metal": 10000.0, "tools": 10000.0},
+            stock={"lumber": 10000.0, "metal": 10000.0, "tools": 10000.0},
             provisions={"covered", "dry"}, formed_day=0,
             status="operating")
         world.facilities[_fac.entity_id] = _fac

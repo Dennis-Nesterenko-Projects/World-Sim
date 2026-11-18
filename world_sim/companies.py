@@ -2542,11 +2542,14 @@ class CompaniesWorld:
 
     def _step_warehouses(self) -> None:
         # Lumber+metal warehouse lane (register 4441-4451 Q1 rules
-        # 3/5/6): formation on unmet lumber+metal demand in the
-        # town -- sites' remaining need (lumber + metal
-        # combined) + building utilities' daily need (2.0 lumber
-        # + 1.0 metal each) -- at >= 20 units (hauler precedent),
-        # ONE warehouse per town (any status blocks a second).
+        # 3/5/6) + tools warehouse lane (re-parenting panel #2,
+        # register 4489-4496, Q1): formation on unmet
+        # lumber+metal+tools demand in the town -- sites' remaining
+        # need (lumber + metal combined, tools separately) +
+        # operations' tool deficits (tools only) + building
+        # utilities' daily need (2.0 lumber + 1.0 metal each) --
+        # at >= 20 units (hauler precedent), ONE warehouse per town
+        # (any status blocks a second).
         # The facility record is created at formation (empty,
         # building); the company builds its premises for 3 days
         # (capital $50/day ONLY -- no physical lumber/metal draw:
@@ -2568,6 +2571,19 @@ class CompaniesWorld:
                     demand += max(0.0, site.materials_required.get(
                         _g, 0.0)
                         - site.materials_delivered.get(_g, 0.0))
+                # Tools warehouse lane: the site's remaining tools
+                # need (tools_required - tools_delivered).
+                demand += max(0.0, site.tools_required
+                              - getattr(site, "tools_delivered", 0.0))
+            # Tools warehouse lane: the town's operations' tool
+            # deficits (tool_required - tool_stock) -- a tools-only
+            # town (ops wearing tools, no sites) still forms a
+            # warehouse, so op replenishment has a facility to
+            # draw from.
+            for op in self.cw.operations.values():
+                if op.town != town or op.tool_required <= 0:
+                    continue
+                demand += max(0.0, op.tool_required - op.tool_stock)
             for util in self.utilities:
                 if util.town == town and util.status == "building":
                     demand += 3.0
@@ -2590,12 +2606,13 @@ class CompaniesWorld:
             self.cw.facilities[comp.entity_id] = CFacility(
                 entity_id=comp.entity_id, town=town, kind="warehouse",
                 owner_id=comp.entity_id, owner_kind="company",
-                capacity={"lumber": 100.0, "metal": 100.0},
+                capacity={"lumber": 100.0, "metal": 100.0,
+                          "tools": 100.0},
                 stock={}, provisions={"covered", "dry"},
                 formed_day=self.day)
             self.events.append(
                 f"day {self.day}: warehouse formed in {town} "
-                f"(unmet lumber+metal demand {demand:.1f} units)")
+                f"(unmet lumber+metal+tools demand {demand:.1f} units)")
         # Premises, then operating.
         for wh in list(self.warehouses):
             comp = self.registry.companies[wh.company_id]
@@ -2644,7 +2661,7 @@ class CompaniesWorld:
             if _short <= 0:
                 continue
             # The floor is funded from the warehouse's own
-            # realized lumber+metal-trade surplus plus one
+            # realized lumber+metal+tools-trade surplus plus one
             # float-fill -- never by an uncapped draw on country
             # construction capital. REVOLVING (lumber+metal E12):
             # the cap bounds OUTSTANDING support -- top-ups minus
