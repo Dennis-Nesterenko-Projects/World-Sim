@@ -1232,6 +1232,16 @@ class MarketWorld:
         # Housing redesign: settle today's warehouse sales (drawn
         # during base.step()) at today's clearing, lag 0.
         self._settle_warehouse_sales()
+        # Housing redesign fix-3 (panel #7 Q3): backfill quality
+        # entries for TRANSFORMS-output ops that opened after the
+        # day's drift pass (they form during the market phases, so
+        # _drift_quality never saw them that day). Creation only --
+        # the md5 initial value, no drift, no quality_path append --
+        # so by the next drift pass the value is identical to an
+        # op _drift_quality created itself. Without this, an op
+        # opening on the final day has no entry at all (fix-2:
+        # test_quality_in_band_and_not_preset, 82 != 83).
+        self._backfill_quality()
 
     def _retry_deferred_housing_draws(self) -> None:
         """Housing redesign fix (panel #5): retry today's deferred
@@ -1334,6 +1344,12 @@ class MarketWorld:
             tax = self._transfer(buyer, seller, amount, town,
                                  "warehouse_sale")
             fac.delivery_revenue += qty * fee
+            # Housing redesign fix-3 (panel #7 Q1/Q3): warehouse
+            # sale receipts, for the floor-funding cap
+            # (CFacility.trade_sold_amount). seller_received is
+            # amount - tax; all pending sales are housing_material.
+            if good == "housing_material":
+                fac.trade_sold_amount += amount - tax
             self.warehouse_sales.append({
                 "day": self.day, "facility_id": fac.entity_id,
                 "town": town, "good": good, "qty": qty,
@@ -1491,6 +1507,93 @@ class MarketWorld:
             eid: qty for (d, eid), qty in self.distributor_bought_2b_by_op.items()
             if d == day}
 
+    def _premises_housing_need(self, town: str) -> float:
+        """Housing redesign fix-3: remaining housing_material need
+        of every building premises in this town, across all 7
+        worlds. Dict-based premises (services/trades/institutions/
+        courts) report total - done; fixed-draw premises
+        (utilities/telecom/exchanges) report 2.0/day x days
+        remaining. A missing world contributes 0.0."""
+        total = 0.0
+        util_w = self._find_obj("CompaniesWorld")
+        if util_w is not None:
+            for u in getattr(util_w, "utilities", []) or []:
+                if getattr(u, "status", None) != "building":
+                    continue
+                if getattr(u, "town", None) != town:
+                    continue
+                total += 2.0 * max(0, int(getattr(
+                    u, "premises_days_remaining", 0)))
+        svc_w = self._find_obj("ServicesWorld")
+        if svc_w is not None:
+            for biz in getattr(svc_w, "businesses", []) or []:
+                if getattr(biz, "status", None) != "building":
+                    continue
+                if getattr(biz, "town", None) != town:
+                    continue
+                total += max(0.0, float((getattr(
+                    biz, "premises_materials_total", {}) or {}).get(
+                    "housing_material", 0.0)) - float((getattr(
+                    biz, "premises_materials_done", {}) or {}).get(
+                    "housing_material", 0.0)))
+        tr_w = self._find_obj("TradesWorld")
+        if tr_w is not None:
+            for sch in getattr(tr_w, "schools", []) or []:
+                if getattr(sch, "status", None) != "building":
+                    continue
+                if getattr(sch, "town", None) != town:
+                    continue
+                total += max(0.0, float((getattr(
+                    sch, "premises_materials_total", {}) or {}).get(
+                    "housing_material", 0.0)) - float((getattr(
+                    sch, "premises_materials_done", {}) or {}).get(
+                    "housing_material", 0.0)))
+        inst_w = self._find_obj("InstitutionsWorld")
+        if inst_w is not None:
+            for inst in getattr(inst_w, "institutions", []) or []:
+                if getattr(inst, "status", None) != "building":
+                    continue
+                if getattr(inst, "town", None) != town:
+                    continue
+                total += max(0.0, float((getattr(
+                    inst, "premises_materials_total", {}) or {}).get(
+                    "housing_material", 0.0)) - float((getattr(
+                    inst, "premises_materials_done", {}) or {}).get(
+                    "housing_material", 0.0)))
+        just_w = self._find_obj("JusticeWorld")
+        if just_w is not None:
+            for ct in getattr(just_w, "courts", []) or []:
+                if getattr(ct, "status", None) != "building":
+                    continue
+                if getattr(ct, "town", None) != town:
+                    continue
+                total += max(0.0, float((getattr(
+                    ct, "premises_materials_total", {}) or {}).get(
+                    "housing_material", 0.0)) - float((getattr(
+                    ct, "premises_materials_done", {}) or {}).get(
+                    "housing_material", 0.0)))
+        ex_w = self._find_obj("ExchangeWorld")
+        if ex_w is not None:
+            for ex in (getattr(
+                    ex_w, "exchanges_by_country", {}) or {}).values():
+                if getattr(ex, "status", None) != "building":
+                    continue
+                if getattr(ex, "town", None) != town:
+                    continue
+                total += 2.0 * max(0, int((getattr(
+                    ex_w, "premises_by_exchange", {}) or {}).get(
+                    getattr(ex, "entity_id", ""), 3)))
+        tel_w = self._find_obj("CommunicationLayer")
+        if tel_w is not None:
+            for nd in getattr(tel_w, "nodes", []) or []:
+                if getattr(nd, "status", None) != "building":
+                    continue
+                if getattr(nd, "town", None) != town:
+                    continue
+                total += 2.0 * max(0, int(getattr(
+                    nd, "premises_days_remaining", 0)))
+        return total
+
     # -- quality ---------------------------------------------------------
     def _drift_quality(self, day: int) -> None:
         seen = set()
@@ -1513,6 +1616,22 @@ class MarketWorld:
         for eid in list(self.quality.keys()):
             if eid not in seen:
                 del self.quality[eid]
+
+    def _backfill_quality(self) -> None:
+        """Housing redesign fix-3: create quality entries for
+        TRANSFORMS-output ops that opened after today's drift
+        pass. Creation only (md5 initial value, no drift, no
+        quality_path append); by the next drift pass the value
+        equals what _drift_quality would have produced."""
+        for op in self.cw.operations.values():
+            if op.output not in TRANSFORMS:
+                continue
+            if op.entity_id in self.quality:
+                continue
+            var = (_md5_unit(f"quality:{op.entity_id}") - 0.5) * 2.0 \
+                * QUALITY_START_SPREAD
+            self.quality[op.entity_id] = _clamp(
+                QUALITY_START + var, QUALITY_MIN, QUALITY_MAX)
 
     # -- contracts: maintenance -----------------------------------------
     def _maintain_contracts(self, day: int, reg) -> None:
@@ -1871,6 +1990,17 @@ class MarketWorld:
                         "housing_material", 0.0)
                         - site.materials_delivered.get(
                             "housing_material", 0.0))
+                # Housing redesign fix-3 (panel #7 Q1/Q3): premises
+                # demand is provisioned too. Building premises in
+                # this town draw housing_material from the same
+                # warehouse stock, and utility retries drain it
+                # before site retries when unprovisioned (fix-2:
+                # Corshire stock 0.0 at retry days 47-54, utility
+                # stalled 254/289 days). Remaining need per premises
+                # = total - done (services/trades/institutions/
+                # courts) or 2.0/day x days remaining (utilities/
+                # telecom/exchanges, fixed daily draw).
+                town_need_w += self._premises_housing_need(town)
                 total_stock_w = sum(
                     float(f.stock.get("housing_material", 0.0))
                     for f in town_facilities)
@@ -2175,6 +2305,18 @@ class MarketWorld:
                             "qty": take, "clearing_price": clearing,
                             "amount_paid": amount, "tax": tax,
                             "seller_received": amount - tax})
+                        # Housing redesign fix-3 (panel #7 Q1/Q3):
+                        # warehouse buy spend, for the floor-funding
+                        # cap (CFacility.trade_bought_amount). Only
+                        # the settled branch, only housing_material,
+                        # only the warehouse-buyer adapter (which
+                        # carries .facility).
+                        if good == "housing_material" and isinstance(
+                                buyer_key, str) and buyer_key.startswith(
+                                "warehouse:"):
+                            _fac = getattr(buyer_comp, "facility", None)
+                            if _fac is not None:
+                                _fac.trade_bought_amount += amount
                     else:
                         # No settlement possible: pre-fix control,
                         # a None clearing price, or a missing buyer

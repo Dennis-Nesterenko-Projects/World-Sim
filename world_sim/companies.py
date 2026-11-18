@@ -320,6 +320,15 @@ DISTRESS_GRACE_DAYS = 10
 # purchase / insurance bleed and settlement lag can never strand the
 # warehouse with zero buy cash again.
 WAREHOUSE_CASH_FLOOR = 2000.0
+# Housing redesign fix-3 (panel #7 Q1/Q3): one float-fill per
+# warehouse for the standing floor. Cumulative top-ups per
+# warehouse never exceed the warehouse's realized housing-trade
+# surplus (sold - bought, $) plus this float: early the surplus
+# is ~0, so top-ups are bounded by the float and site-formation
+# capital survives (fix-2 drew $13.5k and lost one lumber
+# completion); later the earned surplus raises the cap. The
+# $1,000 formation seed is separate and is not counted here.
+WAREHOUSE_TRADE_FLOAT = 1000.0
 
 
 def bracket_tax(annual_income: float) -> float:
@@ -2608,7 +2617,24 @@ class CompaniesWorld:
             _short = WAREHOUSE_CASH_FLOOR - float(comp.cash)
             if _short <= 0:
                 continue
-            _top = min(_short, self.cw.capital_of(wh.town))
+            # Housing redesign fix-3 (panel #7 Q1/Q3): the
+            # floor is funded from the warehouse's own realized
+            # housing-trade surplus plus one float-fill -- never
+            # by an uncapped draw on country construction capital.
+            # A top-up rule repeating fix-2's B1 cost (one lumber
+            # completion lost to $13.5k of top-ups) fails the bar
+            # by construction.
+            _fac = self.cw.facilities.get(wh.company_id)
+            _surplus = 0.0
+            if _fac is not None:
+                _surplus = max(0.0, float(getattr(
+                    _fac, "trade_sold_amount", 0.0)) - float(getattr(
+                    _fac, "trade_bought_amount", 0.0)))
+            _cap = _surplus + WAREHOUSE_TRADE_FLOAT
+            _spent = self._warehouse_topup_total.get(
+                wh.company_id, 0.0)
+            _top = min(_short, self.cw.capital_of(wh.town),
+                       max(0.0, _cap - _spent))
             if _top <= 0:
                 self._warehouse_topup_shortfall_total[wh.company_id] = (
                     self._warehouse_topup_shortfall_total.get(

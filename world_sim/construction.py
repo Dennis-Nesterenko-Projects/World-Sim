@@ -828,6 +828,16 @@ class CFacility:
     bought: Dict[str, float] = field(default_factory=dict)
     sold: Dict[str, float] = field(default_factory=dict)
     delivery_revenue: float = 0.0
+    # Housing redesign fix-3 (panel #7 Q1/Q3): cumulative $ amounts
+    # for the warehouse's own housing trade -- the floor-funding
+    # cap. trade_bought_amount sums amount_paid on warehouse-buyer
+    # spot settlements for housing_material; trade_sold_amount sums
+    # seller_received (amount - tax) on settled warehouse sales.
+    # Surplus = sold - bought; the standing floor is funded from
+    # surplus + one float-fill, never from site-formation capital
+    # directly.
+    trade_bought_amount: float = 0.0
+    trade_sold_amount: float = 0.0
 
 
 def facility_can_hold(facility: CFacility, good: str) -> bool:
