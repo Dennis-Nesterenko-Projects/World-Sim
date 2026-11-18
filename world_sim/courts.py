@@ -527,11 +527,14 @@ class JusticeWorld:
             paid = min(amount, avail) if inst is not None else 0.0
             if inst is not None:
                 inst.cash -= paid
-                # HOOK (companies layer, registry active only): a
-                # bank fine is a loss, so equity falls by the same
-                # amount and the balance sheet still reconciles.
-                if getattr(self, "company_registry", None) is not None:
-                    inst.equity -= paid
+                # Panel #3 (register 4497-4501, Q3): unconditional
+                # bank equity offset -- a bank fine is a loss, so
+                # equity falls by the same amount and the balance
+                # sheet still reconciles. The company_registry gate
+                # dropped the offset in standalone JusticeWorld runs
+                # (registry never set), leaving a bank cash/equity
+                # gap (bank-identity probe finding, panel #8 Q3).
+                inst.equity -= paid
         elif fk == "treasury":
             gov = self.gov.governments.get(fid)
             # Treasuries may go negative (debt, as in governments);
@@ -567,11 +570,11 @@ class JusticeWorld:
             inst = next((i for i in self.inst.institutions if i.entity_id == tid), None)
             if inst is not None:
                 inst.cash += paid
-                # HOOK (companies layer, registry active only): a
-                # bank award is income, so equity rises by the
-                # same amount and the balance sheet reconciles.
-                if getattr(self, "company_registry", None) is not None:
-                    inst.equity += paid
+                # Panel #3 (register 4497-4501, Q3): unconditional
+                # bank equity offset -- a bank award is income, so
+                # equity rises by the same amount and the balance
+                # sheet still reconciles (see payer side above).
+                inst.equity += paid
         elif tk == "treasury":
             gov = self.gov.governments.get(tid)
             if gov is not None:

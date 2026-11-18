@@ -470,8 +470,10 @@ def test_courts_appeal_and_dismiss_fixture():
         _fac = CFacility(
             entity_id=f"test_wh_{_town}", town=_town, kind="warehouse",
             owner_id="company_test", owner_kind="company",
-            capacity={"lumber": 10000.0, "metal": 10000.0},
-            stock={"lumber": 10000.0, "metal": 10000.0},
+            # Panel #3 Q2: seed tools too -- court premises need
+            # tools from the warehouse like lumber/metal.
+            capacity={"lumber": 10000.0, "metal": 10000.0, "tools": 10000.0},
+            stock={"lumber": 10000.0, "metal": 10000.0, "tools": 10000.0},
             provisions={"covered", "dry"}, formed_day=0,
             status="operating")
         world.cw.facilities[_fac.entity_id] = _fac
