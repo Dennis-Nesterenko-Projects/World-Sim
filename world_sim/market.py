@@ -1494,7 +1494,7 @@ class MarketWorld:
                                  "warehouse_sale")
             fac.delivery_revenue[good] = (
                 fac.delivery_revenue.get(good, 0.0) + qty * fee)
-            if good in ("lumber", "metal"):
+            if good in ("lumber", "metal", "tools"):
                 fac.trade_sold_amount += amount - tax
             self.warehouse_sales.append({
                 "day": self.day, "facility_id": fac.entity_id,
@@ -1857,31 +1857,40 @@ class MarketWorld:
             today_items_demand += d
             buyer_demand[comp.entity_id] = buyer_demand.get(
                 comp.entity_id, 0.0) + d
-        # TC1: operation tool deficits and the country pool's tool
-        # need become ordinary "today" demand items for good ==
-        # "tools" only, post-fix. The routing needs seller
-        # companies, so it runs only when a registry is attached
-        # (reg is None in a standalone market, where no company
-        # exists to sell). One item per operation with tool_stock
-        # < tool_required, qty = deficit net of the operation's
-        # outstanding backlog (a deficit already carried as backlog
-        # is not demanded twice). Backlog lots for the same
-        # operation stay as "backlog" items and fill first.
-        # The BUYER of an operation's tools is the country pool,
-        # not the operation's company: pre-fix the cost was charged
-        # to country capital, and that incidence is preserved; the
-        # fix is that the producing enterprise is now PAID, at the
-        # market price, through the settlement. Making the company
-        # pay was tried and REVERTED 2026-11-13: companies start
-        # near zero cash, the tool purchases drove them insolvent
-        # (mass "bankruptcy: company insolvent" closures), the
-        # primary sector died input-starved, metal hit 0.0, and
-        # every site froze by day 75 on the canonical run
-        # (ops 52, farms 0, food produced 0.0 at day 360). The
-        # 4th item element still names the operation, so the fill
-        # credits the operation's tool stock; only the payer is
-        # the pool. A company-pays incidence is a follow-up lane,
-        # gated on a working company-cash economy.
+        # Tools warehouse lane (re-parenting panel #2, register
+        # 4489-4496, Q1(b)): the town's tools need becomes ordinary
+        # "today" demand items for good == "tools" only, post-fix
+        # -- but the BUYER is the town's WAREHOUSE, not the country
+        # pool and not the operation's company. The routing needs
+        # seller companies, so it runs only when a registry is
+        # attached (reg is None in a standalone market, where no
+        # company exists to sell). The warehouse buys the town's
+        # FULL remaining tools need (sites' remaining requirement
+        # + operations' tool deficits net of per-op outstanding
+        # backlog + building premises' remaining need), net of the
+        # town's warehouse stock and of the warehouses' outstanding
+        # backlog, apportioned across the town's facilities by
+        # remaining capacity. The fill credits the NAMED warehouse
+        # inline at fill time (credit-at-fill, capped at remaining
+        # capacity). Who pays whom: the warehouse owner Company
+        # pays the tools producer at clearing via spot _transfer
+        # when stocking (seller receives clearing - tax); country
+        # construction capital pays the warehouse owner Company
+        # clearing + 0.25 fee via _settle_warehouse_sales when an
+        # op/site/premises draws (payer_kind "capital"); the op
+        # pays nothing and its company cash is untouched. The
+        # operation's deficit is replenished by a warehouse DRAW
+        # at wear time (construction.py step), NOT by a market
+        # demand item -- the op-deficit item is DELETED with the
+        # pool path below, and the site-need pool buy with it.
+        # Making the company pay was tried and REVERTED
+        # 2026-11-13: companies start near zero cash, the tool
+        # purchases drove them insolvent (mass "bankruptcy:
+        # company insolvent" closures), the primary sector died
+        # input-starved, metal hit 0.0, and every site froze by
+        # day 75 on the canonical run (ops 52, farms 0, food
+        # produced 0.0 at day 360). A company-pays incidence is a
+        # follow-up lane, gated on a working company-cash economy.
         if (good in ("tools", "lumber", "metal") and not getattr(
                 self, "_tc1_pre_fix_control", False)
                 and reg is not None):
@@ -1898,97 +1907,72 @@ class MarketWorld:
                         _tc1_out_by_op.get(_lot.op_id, 0.0) + _lot.qty)
                 _tc1_out_by_buyer[_lot.buyer] = (
                     _tc1_out_by_buyer.get(_lot.buyer, 0.0) + _lot.qty)
-            pool_country = self.cw._country_of_town(town)
-            pool_key = f"pool:{pool_country}"
-            # Tools only: operation tool deficits. Lumber/metal
-            # have no op-level deficit (they are site/premises
-            # inputs, not operation inputs); the warehouse item
-            # is the site-need branch below.
-            for op in (self.cw.operations.values()
-                       if good == "tools" else []):
-                if op.town != town or op.tool_required <= 0:
-                    continue
-                if op.tool_stock >= op.tool_required:
-                    continue
-                deficit = op.tool_required - op.tool_stock
-                outstanding = _tc1_out_by_op.get(op.entity_id, 0.0)
-                qty = max(0.0, deficit - outstanding)
-                if qty <= 0:
-                    continue
-                items.append([pool_key, qty, "today",
-                              op.entity_id])
-                today_items_demand += qty
-                buyer_demand[pool_key] = buyer_demand.get(
-                    pool_key, 0.0) + qty
-            # The country pool buys its tool need for this town's
-            # construction sites: the FULL remaining requirement
-            # (tools_required minus tools_delivered over the town's
-            # sites), net of the pool stock apportioned by need
-            # across the country's towns and of the pool's
-            # outstanding backlog in this town. A one-day need
-            # would leave the pool just-in-time with no buffer,
-            # so sites stall whenever supply dips; the pool is the
-            # construction stockholder and holds the pipeline's
-            # tools as inventory. Buyer key "pool:<country>".
-            # No lantern term: no lantern exists on any chain
-            # with a market (the lantern lives only in
-            # UnifiedWorld, which has no market).
-            site_need = 0.0
-            country_need = 0.0
-            for site in self.cw.sites.values():
-                if not site.duration:
-                    continue
-                td = (site.tools_required
-                      - getattr(site, "tools_delivered", 0.0))
-                if self.cw._country_of_town(site.town) == pool_country:
-                    country_need += td
-                    if site.town == town:
-                        site_need += td
-            pool_stock_now = self.cw.pool_stock(pool_country).get(
-                "tools", 0.0)
-            stock_share = (pool_stock_now * site_need / country_need
-                           if country_need > 0 else 0.0)
-            pool_outstanding = _tc1_out_by_buyer.get(pool_key, 0.0)
-            pool_qty = max(0.0, site_need - stock_share
-                           - pool_outstanding)
-            # The tools site-need item is appended on TOOLS days
-            # only. This block runs inside the `good in ("tools",
-            # "lumber", "metal")` guard, so without the good check
-            # the pool would buy the town's tools need in lumber/
-            # metal units on every lumber/metal day and the credit
-            # would land it in the country pool as lumber/metal
-            # (P2 rule 1 violation).
-            if pool_qty > 0 and good == "tools":
-                items.append([pool_key, pool_qty, "today", ""])
-                today_items_demand += pool_qty
-                buyer_demand[pool_key] = buyer_demand.get(
-                    pool_key, 0.0) + pool_qty
-            # Lumber+metal warehouse lane (P2 rules 6/10): each
-            # warehouse in this town buys the town's need for
+            # Tools warehouse lane (re-parenting panel #2, register
+            # 4489-4496, Q1(b)): the op-deficit pool-buy item is
+            # DELETED -- ops are replenished by warehouse draws at
+            # wear time (construction.py step), and the warehouse
+            # buys to cover the town's op deficits (branch below).
+            # Tools warehouse lane (re-parenting panel #2, register
+            # 4489-4496, Q1(b)): the site-need pool buy is DELETED
+            # -- sites buy tools from the town's warehouses (branch
+            # below); the country pool holds no tools.
+            # Lumber+metal warehouse lane (P2 rules 6/10) +
+            # tools warehouse lane (re-parenting panel #2 Q1(b)):
+            # each warehouse in this town buys the town's need for
             # this good: the FULL remaining requirement
             # (materials_required minus materials_delivered over
             # the town's sites, plus building premises' remaining
             # need), net of the town's warehouse stock and of the
             # warehouses' outstanding backlog, apportioned across
             # the town's facilities by remaining capacity (a full
-            # warehouse buys nothing). Buyer key
-            # "warehouse:<town>:<facility entity_id>". The 4th
-            # item element is "" (no operation): the fill credits
-            # the NAMED warehouse inline at fill time (fix-1
-            # credit-at-fill, capped at remaining capacity).
+            # warehouse buys nothing). For tools the site term is
+            # tools_required minus tools_delivered, PLUS the town's
+            # operations' tool deficits (tool_required minus
+            # tool_stock, net of each op's outstanding backlog as
+            # the deleted op-deficit item did), PLUS building
+            # premises' remaining need (_premises_need, live value).
+            # Buyer key "warehouse:<town>:<facility entity_id>".
+            # The 4th item element is "" (no operation): the fill
+            # credits the NAMED warehouse inline at fill time
+            # (fix-1 credit-at-fill, capped at remaining capacity).
             # The country pool buys NOTHING for
-            # lumber/metal (P2 rule 1). Capacity is the stock
+            # lumber/metal/tools (P2 rule 1). Capacity is the stock
             # bound, not D.
-            if good in ("lumber", "metal"):
+            if good in ("lumber", "metal", "tools"):
                 town_facilities = self.cw.facilities_in_town(
                     town, good)
                 town_need_w = 0.0
                 for site in self.cw.sites.values():
                     if site.town != town or not site.duration:
                         continue
-                    town_need_w += max(0.0, site.materials_required.get(
-                        good, 0.0)
-                        - site.materials_delivered.get(good, 0.0))
+                    if good == "tools":
+                        town_need_w += max(0.0, site.tools_required
+                            - getattr(site, "tools_delivered", 0.0))
+                    else:
+                        town_need_w += max(0.0, site.materials_required.get(
+                            good, 0.0)
+                            - site.materials_delivered.get(good, 0.0))
+                if good == "tools":
+                    # Op deficits, net of per-op outstanding
+                    # backlog (the deleted op-deficit item's
+                    # netting): a deficit already carried as
+                    # backlog is not demanded twice. On the build
+                    # tree no op-id lots exist (warehouse items
+                    # carry op_id ""), so the netting is 0 and
+                    # the term is the plain deficit; the lookup
+                    # stays so the formula is exact if op-id lots
+                    # ever exist again.
+                    for op in self.cw.operations.values():
+                        if op.town != town or op.tool_required <= 0:
+                            continue
+                        if op.tool_stock >= op.tool_required:
+                            continue
+                        _op_deficit = (op.tool_required
+                                       - op.tool_stock)
+                        _op_out = _tc1_out_by_op.get(
+                            op.entity_id, 0.0)
+                        town_need_w += max(0.0,
+                                           _op_deficit - _op_out)
                 town_need_w += self._premises_need(town, good)
                 total_stock_w = sum(
                     float(f.stock.get(good, 0.0))
@@ -2137,8 +2121,11 @@ class MarketWorld:
                                key=lambda e: seller_ask[e] / seller_q[e])
             # The warehouse buyer fills PRO-RATA (B3 universality),
             # capped by its company cash AND by the facility's
-            # remaining capacity (P2 rule 5).
-            if (good in ("lumber", "metal")
+            # remaining capacity (P2 rule 5). Tools warehouse lane:
+            # tools joins the pro-rata fill -- B3 universality for
+            # tools (every Corshire tools seller sells >= 1 unit)
+            # rests on it exactly as lumber/metal does.
+            if (good in ("lumber", "metal", "tools")
                     and not getattr(self, "_tc1_pre_fix_control", False)
                     and buyer_key.startswith("warehouse:")):
                 _total_rem = sum(v for v in seller_remaining.values()
@@ -2217,7 +2204,7 @@ class MarketWorld:
                 # the stock. Guarded by the same pre-fix-control
                 # flag as the affordability cap, so control runs
                 # stay bit-identical.
-                if (good in ("lumber", "metal")
+                if (good in ("lumber", "metal", "tools")
                         and buyer_key.startswith("warehouse:")
                         and not getattr(
                             self, "_tc1_pre_fix_control", False)):
@@ -2333,7 +2320,7 @@ class MarketWorld:
                         # settled branch, only lumber/metal, only
                         # the warehouse-buyer adapter (which carries
                         # .facility).
-                        if good in ("lumber", "metal") and isinstance(
+                        if good in ("lumber", "metal", "tools") and isinstance(
                                 buyer_key, str) and buyer_key.startswith(
                                 "warehouse:"):
                             _fac = getattr(buyer_comp, "facility", None)
@@ -2826,7 +2813,7 @@ class MarketWorld:
                 # a warehouse fill never exceeds the facility's
                 # remaining capacity at fill time, so fills ==
                 # credited. Same pre-fix-control guard as Phase 3.
-                if (good in ("lumber", "metal")
+                if (good in ("lumber", "metal", "tools")
                         and buyer_key.startswith("warehouse:")
                         and not getattr(
                             self, "_tc1_pre_fix_control", False)):
@@ -2913,7 +2900,14 @@ class MarketWorld:
                         # capacity above, so credited == filled).
                         # The gap record stays as the detector.
                         tc1_warehouse_bought += take
-                        if good in ("lumber", "metal"):
+                        # Tools warehouse lane (panel #2 Q1,
+                        # spec-completing): the Phase-4 credit
+                        # gate MUST include tools, or a Phase-4
+                        # warehouse fill pays but never credits
+                        # stock (fills != credited, silently lost,
+                        # no gap record fires -- the credit block
+                        # is the only place the stock lands).
+                        if good in ("lumber", "metal", "tools"):
                             _fac = getattr(buyer_c, "facility", None)
                             if _fac is not None:
                                 _room4 = (
@@ -2945,49 +2939,11 @@ class MarketWorld:
                             self._tc1_pool_pending.get(_pc, 0.0) + take)
                 it[1] = qty - take
 
-        # --- Phase 4.5 (TC1): pool buys the remaining tool surplus.
-        # After spot allocation and distributor stock sales, any
-        # unsold tool flow is bought by the country pool at the
-        # clearing price (producer paid via _transfer, seller
-        # received counted as producer cash). The pool is the
-        # buyer of last resort for the stock it feeds to
-        # construction sites, so filled == produced exactly on
-        # every tools day. The stock credit is DEFERRED (pending
-        # dict, applied after _step_market) so the next town's
-        # pool-need item still reads the pre-market stock. Capped
-        # by pool affordability; an unaffordable remainder stays
-        # unsold and the §2.4 identity fails loud for that day. A
-        # seller with no company cannot settle, so its flow stays
-        # unsold rather than unpaid.
-        if (good == "tools" and not getattr(
-                self, "_tc1_pre_fix_control", False)
-                and clearing is not None and clearing > 0):
-            pool_country = self.cw._country_of_town(town)
-            pool_buyer = self._tc1_pool_buyer(f"pool:{pool_country}")
-            for eid in sorted(seller_remaining,
-                              key=lambda e: seller_ask[e] / seller_q[e]):
-                avail = seller_remaining.get(eid, 0.0)
-                if avail <= 0:
-                    continue
-                affordable = max(0.0, pool_buyer.cash / clearing)
-                take = min(avail, affordable)
-                if take <= 0:
-                    continue
-                sc = company_of_op(eid)
-                if sc is None:
-                    continue
-                tax = self._transfer(pool_buyer, sc, take * clearing,
-                                     town, "pool_buy")
-                seller_remaining[eid] = avail - take
-                flow_to_pool += take
-                tc1_pool_bought += take
-                tc1_pool_surplus_bought += take
-                tc1_producer_cash += take * clearing - tax
-                self._tc1_pool_pending[pool_country] = (
-                    self._tc1_pool_pending.get(pool_country, 0.0)
-                    + take)
-                key = (f"pool:{pool_country}", sc.entity_id)
-                pair_fulfilled[key] = pair_fulfilled.get(key, 0.0) + take
+        # Tools warehouse lane (re-parenting panel #2, register
+        # 4489-4496, Q1(b)): Phase 4.5 is DELETED -- the country
+        # pool is no longer the buyer of last resort for tools
+        # (it holds no tools); unsold tools flow stays unsold
+        # (unsold_flow) and the §2.4 identity closes on it.
 
         # --- Phase 5: remaining unfilled becomes backlog lots. ---
         # Exact per-vintage fills, from measured item remainders:
