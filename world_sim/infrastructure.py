@@ -84,8 +84,8 @@ STAFF, EFFECTIVENESS, WEATHER
 Staff targets: rail 12 per line, airport 10 per town,
 port 8 per town, transit 6 per town, postal 6 per
 town.  Recruitment is capped by both the target and
-the demographics labour cap (read through the base
-layer, never subtracted from backbone labour ledgers).
+the town ledger's free_lab / free_skilled (TC6 debit at
+intake, released on closure).
 Training: rail 5 days, airport 7, port 3, transit 3,
 postal 2.  Effectiveness = (trained / target) *
 quality, quality = 0.75 + 0.20 * md5_offset(facility).
@@ -188,6 +188,13 @@ class Facility:
     staff_trained: float = 0.0
     staff_trainees: float = 0.0  # stored as (count, days_remaining) pairs
     trainees: List[List[float]] = field(default_factory=list)
+    # TC6 mirrors (design panel 4420-4429): amounts this facility
+    # has debited from the town ledgers (70/30 lab/skilled), and
+    # the per-town split for pair facilities (hired_by_town[town]
+    # = [lab, sk]). Debit at trainee intake, release on closure.
+    hired_lab: float = 0.0
+    hired_sk: float = 0.0
+    hired_by_town: Dict[str, List[float]] = field(default_factory=dict)
     quality: float = 0.85
     cash: float = SEED_CASH
     revenue: float = 0.0
@@ -229,7 +236,8 @@ class Facility:
 class InfrastructureWorld:
     """EnvironmentWorld + rail, air, ports, intra-town transit, postal.
 
-    Backbone ledgers are never mutated.
+    Backbone ledgers are mutated ONLY by the TC6 labour debit
+    (staff debited at intake, released on closure).
     """
 
     def __init__(self, seed: int = 20261024, countries=None):
@@ -307,6 +315,14 @@ class InfrastructureWorld:
                     self._ensure("air", a, b)
 
     # -- staff ------------------------------------------------------------
+    def _release_facility_mirror(self, fac: Facility) -> None:
+        """TC6: release the facility's whole mirror (closure)."""
+        for town, (lab, sk) in list(fac.hired_by_town.items()):
+            self.cw.release_labour(town, lab, sk)
+        fac.hired_by_town = {}
+        fac.hired_lab = 0.0
+        fac.hired_sk = 0.0
+
     def _step_staff(self, fac: Facility) -> None:
         if fac.status == "closed":
             return
@@ -318,11 +334,41 @@ class InfrastructureWorld:
             else:
                 still.append([count, days_left - 1])
         fac.trainees = still
-        # Recruit up to target, capped by the labour cap (read-only).
-        cap = self._labour_cap(fac.town)
-        headroom = max(0.0, min(fac.target - fac.staff_total(), cap))
-        if headroom > 0 and fac.cash >= 0:
-            fac.trainees.append([headroom, float(TRAIN_DAYS[fac.kind])])
+        # TC6 E5: recruit up to target, capped by the town
+        # ledger's free_lab + free_skilled, debited whole at once
+        # per facility in step order (70/30 lab/skilled). Pair
+        # facilities (rail/air) split the debit 50/50 across
+        # fac.town/fac.other. No rate-limit: bulk intake is the
+        # layer's design (targets <= 12).
+        if fac.cash < 0:
+            return
+        need = max(0.0, fac.target - fac.staff_total())
+        if need <= 0:
+            return
+        towns = [fac.town] if not fac.other else [fac.town, fac.other]
+        hired_total = 0.0
+        for town in towns:
+            share = need / len(towns)
+            led = self.cw.ledgers.get(town)
+            if led is None:
+                led = self.cw.ensure_settlement_ledger(
+                    town, self._labour_cap(town) / 0.45)
+            lab = min(share * 0.70, led.free_lab)
+            sk = min(share * 0.30, led.free_skilled)
+            if lab <= 0 and sk <= 0:
+                continue
+            self.cw.debit_labour(town, lab, sk)
+            fac.hired_lab += lab
+            fac.hired_sk += sk
+            cur = fac.hired_by_town.get(town)
+            if cur is None:
+                fac.hired_by_town[town] = [lab, sk]
+            else:
+                cur[0] += lab
+                cur[1] += sk
+            hired_total += lab + sk
+        if hired_total > 0:
+            fac.trainees.append([hired_total, float(TRAIN_DAYS[fac.kind])])
 
     # -- one facility, one day --------------------------------------------
     def _step_facility(self, fac: Facility) -> None:
@@ -414,6 +460,8 @@ class InfrastructureWorld:
         if fac.cash < 0:
             fac.distress_days += 1
             if fac.distress_days >= DISTRESS_CLOSE_DAYS:
+                # TC6: release the whole mirror before closing.
+                self._release_facility_mirror(fac)
                 fac.status = "closed"
                 self._event_once(f"close:{fac.key}",
                                  f"Day {self.day}: {fac.kind} closed in {fac.town}")
@@ -471,6 +519,8 @@ class InfrastructureWorld:
         if fac.cash < 0:
             fac.distress_days += 1
             if fac.distress_days >= DISTRESS_CLOSE_DAYS:
+                # TC6: release the whole mirror before closing.
+                self._release_facility_mirror(fac)
                 fac.status = "closed"
                 self._event_once(f"close:{fac.key}",
                                  f"Day {self.day}: postal closed in {fac.town}")

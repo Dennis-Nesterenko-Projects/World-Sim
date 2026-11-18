@@ -979,6 +979,9 @@ class WarLayer:
         self.emit_casualties(sec, radical.location, killed_b,
                              eng.engagement_id, day)
         self._add_broken(force, broken_b, day)
+        # TC6: killed release their mirror; broken stay debited
+        # (held in the force broken stock, rejoin without re-debit).
+        sec._release_force_mirror(force, killed_b)
         eng.disruption = True
         eng.output_lost = 0.25
         self._apply_backlash(sec, force, level, radical, eng)
@@ -1125,6 +1128,8 @@ class WarLayer:
         self.emit_casualties(sec, radical.location, killed_b,
                              eng.engagement_id, day)
         self._add_broken(force, broken_b, day)
+        # TC6: killed release their mirror; broken stay debited.
+        sec._release_force_mirror(force, killed_b)
         # Deployment-pattern cost to force cash (audit C6:
         # identity-safe via deployment_total).
         cost = state.committed_staff * 2.0
@@ -1244,6 +1249,9 @@ class WarLayer:
                     force.trainees.append(TraineeCohort(
                         count=rejoin, entered_day=day))
                 if desert > 0:
+                    # TC6: deserters release their mirror;
+                    # rejoiners above stay debited (no re-debit).
+                    sec._release_force_mirror(force, desert)
                     self.displaced_stock.append({
                         "town": force.town, "count": desert,
                         "day": day, "deserter": True,

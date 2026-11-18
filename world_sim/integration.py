@@ -41,10 +41,14 @@ and the reason it stays ledger-only is stated plainly:
   retroactively change their step; it is the integrated
   record of who works where, and it is what binds when
   claims exceed supply (shortage days, measured).  In the
-  run, claims sit well below supply, so allocated equals
-  claimed everywhere and shortage is 0 — the value of the
-  pass in-run is that distinctness is now PROVED by
-  sequential allocation, where before it was unproven.
+  run, claims are the debited ledger amounts (TC6: every layer
+  hire debits the town ledger at intake, so the claim set --
+  backbone residual + layers + construction + faculty +
+  distributor-shortage + landlords, military country-level --
+  covers the full ledger), and shortage is the diagnostic
+  cross-check against the full-ledger excess: both must be 0.
+  The value of the pass in-run is that distinctness is now
+  PROVED by sequential allocation, where before it was unproven.
   Shortage allocation itself is proved in tests with
   injected claims above supply.
 * Unified money — RECONCILED LEDGER, not a backbone
@@ -181,9 +185,13 @@ from world_sim.services import TOWNS, TOWN_POPULATION
 FIRE_CONDITION_PER_DAMAGE = 0.00001
 FIRE_CONDITION_CAP = 0.05
 FIRE_CONDITION_FLOOR = 0.10
-LABOUR_ORDER = ("backbone_employed", "security", "emergency", "health",
-                "education", "infrastructure", "religion", "innovation",
-                "individual_landlord")
+# TC6: the claim set covers the full ledger. Construction and faculty
+# are ledger counters (backbone-side), so they sit right after
+# backbone_employed; distributor_shortage is a layer-like claim.
+LABOUR_ORDER = ("backbone_employed", "construction", "faculty",
+                "security", "emergency", "health", "education",
+                "infrastructure", "religion", "innovation",
+                "distributor_shortage", "individual_landlord")
 # Trade graduates are, by definition, skilled: skill 1.0 in the
 # integrated workforce skill average (documented assumption).
 TRADE_SKILL = 1.0
@@ -260,6 +268,10 @@ class IntegrationWorld:
         self.military_claim: float = 0.0
         self.military_allocated: float = 0.0
         self.military_shortage: float = 0.0
+        # TC6: towns whose backbone residual went negative
+        # (mirror exceeds the ledger -- an accounting error,
+        # clamped to 0 in the claim row and flagged here).
+        self.labour_residual_negative_by_town: Dict[str, float] = {}
         # --- unified money ---
         self.funds: Dict[str, FundLedger] = {
             name: FundLedger(name=name) for name in
@@ -461,87 +473,139 @@ class IntegrationWorld:
             return float(self._place_population(town) * 0.45)
 
     # -- unified labour ------------------------------------------------
-    def _labour_claims(self) -> Tuple[Dict[str, Dict[str, float]], float]:
+    def _labour_claims(self) -> Tuple[Dict[str, Dict[str, float]], float, float]:
+        """TC6 claim set (design panel 4420-4429).
+
+        Layer rows read the hired mirrors (the amounts actually
+        debited to the town ledgers), never staff totals: the mirror
+        is the ledger-consistent count (closed records have a zero
+        mirror; religion/innovation mirrors include trainees). The
+        backbone_employed row is the RESIDUAL (ledger employed -
+        layer mirrors - distributor-shortage staff), so the claim
+        set sums to the full ledger exactly once and the diagnostic
+        shortage agrees with the full-ledger excess. Construction
+        and faculty are ledger counters read from the town ledger.
+        Military is a country-level claim (its target) with the
+        debited mirror as the allocation; it never enters a town
+        row (its town debits stay inside the residual).
+        Returns (claims, military_claim, military_mirror).
+        """
         claims: Dict[str, Dict[str, float]] = {}
         for town in self.places():
             claims[town] = {layer: 0.0 for layer in LABOUR_ORDER}
-        # Backbone employed (economy layer).
-        econ = self._find_obj("EconomyWorld")
-        if econ is not None:
-            for town, emp in (getattr(econ, "employed_by_town", {}) or {}).items():
-                if town in claims:
-                    claims[town]["backbone_employed"] = float(emp)
-        # Security forces: town forces per town, military national.
+        # Layer mirrors first (needed for the residual).
+        layer_by_town: Dict[str, float] = {t: 0.0 for t in claims}
         sec = self._find_obj("SecurityForcesWorld")
-        military = 0.0
+        military_claim = 0.0
+        military_mirror = 0.0
         if sec is not None:
             for force in (getattr(sec, "forces", {}) or {}).values():
-                staff = float(force.staff_total)
+                staff = float(getattr(force, "hired_lab", 0.0)
+                              + getattr(force, "hired_sk", 0.0))
                 if getattr(force, "town", "") == COUNTRY_NAME:
-                    military += staff
+                    military_claim += float(getattr(
+                        force, "target_staff", 0.0))
+                    military_mirror += staff
                 elif force.town in claims:
                     claims[force.town]["security"] += staff
-        # Emergency stations.
+                    layer_by_town[force.town] += staff
         emerg = self._find_obj("EmergencyWorld")
         if emerg is not None:
             for st in (getattr(emerg, "stations", {}) or {}).values():
-                if st.town in claims and getattr(st, "status", "") == "operating":
-                    claims[st.town]["emergency"] += _staff_total(st)
-        # Health hospitals.
+                if st.town in claims:
+                    staff = float(getattr(st, "hired_lab", 0.0)
+                                  + getattr(st, "hired_sk", 0.0))
+                    claims[st.town]["emergency"] += staff
+                    layer_by_town[st.town] += staff
         health = self._find_obj("HealthWorld")
         if health is not None:
             for hosp in (getattr(health, "hospitals", {}) or {}).values():
-                if hosp.town in claims and getattr(hosp, "status", "") == "operating":
-                    claims[hosp.town]["health"] += _staff_total(hosp)
-        # Education schools: fused step-local pass when step()
-        # built one (same per-town addition sequence as the
-        # original scan: operating schools, dict order, each
-        # contribution float(trained + trainees)); direct calls
-        # without a cache fall back to the original scan.
-        schools_cache = getattr(self, "_step_schools", None)
-        if schools_cache is not None:
-            for town, row in schools_cache.items():
-                if town in claims:
-                    claims[town]["education"] += row["edu_claim"]
-            edu = None
-        else:
-            edu = self._find_obj("EducationWorld")
+                if hosp.town in claims:
+                    staff = float(getattr(hosp, "hired_lab", 0.0)
+                                  + getattr(hosp, "hired_sk", 0.0))
+                    claims[hosp.town]["health"] += staff
+                    layer_by_town[hosp.town] += staff
+        edu = self._find_obj("EducationWorld")
         if edu is not None:
             for school in (getattr(edu, "schools", {}) or {}).values():
-                if school.town in claims and getattr(school, "status", "") == "operating":
-                    trained = sum((getattr(school, "trained", {}) or {}).values())
-                    trainees = sum(c.count for c in getattr(school, "trainees", []))
-                    claims[school.town]["education"] += float(trained + trainees)
-        # Infrastructure facilities: pair facilities split 50/50.
+                if school.town in claims:
+                    staff = float(getattr(school, "hired_lab", 0.0)
+                                  + getattr(school, "hired_sk", 0.0))
+                    claims[school.town]["education"] += staff
+                    layer_by_town[school.town] += staff
         infra = self._find_obj("InfrastructureWorld")
         if infra is not None:
             for fac in (getattr(infra, "facilities", {}) or {}).values():
-                if getattr(fac, "status", "") != "operating":
-                    continue
-                staff = _staff_total(fac)
-                other = getattr(fac, "other", "")
-                if other and other in claims and fac.town in claims:
-                    claims[fac.town]["infrastructure"] += staff / 2.0
-                    claims[other]["infrastructure"] += staff / 2.0
-                elif fac.town in claims:
-                    claims[fac.town]["infrastructure"] += staff
-        # Religion leaders.
+                by_town = getattr(fac, "hired_by_town", None) or {}
+                if by_town:
+                    for town, (lab, sk) in by_town.items():
+                        if town in claims:
+                            staff = float(lab) + float(sk)
+                            claims[town]["infrastructure"] += staff
+                            layer_by_town[town] += staff
+                else:
+                    # No per-town split recorded: fall back to the
+                    # mirror total on fac.town.
+                    staff = float(getattr(fac, "hired_lab", 0.0)
+                                  + getattr(fac, "hired_sk", 0.0))
+                    if fac.town in claims:
+                        claims[fac.town]["infrastructure"] += staff
+                        layer_by_town[fac.town] += staff
         rel = self._find_obj("ReligionCultureWorld")
         if rel is not None:
             for org in (getattr(rel, "orgs", {}) or {}).values():
-                if org.town in claims and getattr(org, "status", "") == "operating":
-                    claims[org.town]["religion"] += float(org.leaders_trained)
-        # Innovation researchers.
+                if org.town in claims:
+                    staff = float(getattr(org, "hired_lab", 0.0)
+                                  + getattr(org, "hired_sk", 0.0))
+                    claims[org.town]["religion"] += staff
+                    layer_by_town[org.town] += staff
         innov = self._find_obj("InnovationWorld")
         if innov is not None:
             for lab in (getattr(innov, "labs", {}) or {}).values():
-                if lab.town in claims and getattr(lab, "status", "") == "operating":
-                    claims[lab.town]["innovation"] += float(lab.researchers_trained)
+                if lab.town in claims:
+                    staff = float(getattr(lab, "hired_lab", 0.0)
+                                  + getattr(lab, "hired_sk", 0.0))
+                    claims[lab.town]["innovation"] += staff
+                    layer_by_town[lab.town] += staff
+        # Intermediation-shortage distributors: staff debited via
+        # _hire_staff, so they are inside the ledger employed
+        # counters and must be subtracted in the residual. The
+        # market publishes the by-town staff on cw (it is not
+        # reachable from the fertility chain).
+        dist_by_town: Dict[str, float] = dict(
+            getattr(self.cw, "distributor_shortage_staff_by_town", {}) or {})
+        for town, staff in dist_by_town.items():
+            if town in claims:
+                claims[town]["distributor_shortage"] += float(staff)
         # Individual landlords: self-employed, one per operating landlord.
         for landlord in self.base.operating_landlords():
             if landlord.town in claims:
                 claims[landlord.town]["individual_landlord"] += 1.0
-        return claims, military
+        # Backbone residual + construction + faculty from the ledger.
+        self.labour_residual_negative_by_town = {}
+        for town in claims:
+            led = self.cw.ledgers.get(town)
+            if led is None:
+                claims[town]["backbone_employed"] = 0.0
+                claims[town]["construction"] = 0.0
+                claims[town]["faculty"] = 0.0
+                continue
+            employed = float(getattr(led, "employed_lab", 0.0)
+                             + getattr(led, "employed_skilled", 0.0))
+            residual = (employed - layer_by_town.get(town, 0.0)
+                        - dist_by_town.get(town, 0.0))
+            if residual < 0:
+                # Accounting error (mirror exceeds the ledger):
+                # clamp the row at 0 and flag it for the
+                # instrument to check.
+                self.labour_residual_negative_by_town[town] = residual
+                residual = 0.0
+            claims[town]["backbone_employed"] = residual
+            claims[town]["construction"] = float(
+                getattr(led, "construction_lab", 0.0)
+                + getattr(led, "construction_skilled", 0.0))
+            claims[town]["faculty"] = float(getattr(led, "faculty", 0.0))
+        return claims, military_claim, military_mirror
 
     @staticmethod
     def _allocate(claims_for_town: Dict[str, float], supply: float):
@@ -558,8 +622,15 @@ class IntegrationWorld:
         return allocated, shortage
 
     def _update_labour(self) -> None:
-        claims, military = self._labour_claims()
-        self.military_claim = military
+        # TC6: every town the diagnostic iterates has a ledger
+        # (settlement ledgers are created on first hire by the
+        # layers; this backstop covers towns no layer hired in).
+        for town in self._step_towns():
+            if town not in self.cw.ledgers:
+                self.cw.ensure_settlement_ledger(
+                    town, self._labour_supply(town) / 0.45)
+        claims, military_claim, military_mirror = self._labour_claims()
+        self.military_claim = military_claim
         country_supply = 0.0
         country_allocated = 0.0
         for town in self._step_towns():
@@ -582,10 +653,12 @@ class IntegrationWorld:
                     self.labour_shortage_days_by_town.get(town, 0) + 1
             self.labour_remaining_by_town[town] = remaining
             country_allocated += allocated_total
-        # National military from the country remainder.
-        country_remaining = max(0.0, country_supply - country_allocated)
-        self.military_allocated = min(military, country_remaining)
-        self.military_shortage = military - self.military_allocated
+        # National military (TC6): the claim is the force target,
+        # the allocation is the amount actually debited to the town
+        # ledgers -- not min(claim, country_remaining), which
+        # yields ~0 once the town ledgers saturate.
+        self.military_allocated = military_mirror
+        self.military_shortage = military_claim - military_mirror
 
     # -- unified money ---------------------------------------------------
     def _update_money(self) -> None:

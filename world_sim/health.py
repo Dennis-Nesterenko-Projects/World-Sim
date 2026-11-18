@@ -74,9 +74,9 @@ Hospital cash, supply stocks, patient counts, and disease
 deaths are THIS layer's ledgers, seeded as documented
 primitives (like the emergency station seeds).  They are
 never added to a backbone total, and backbone ledgers are
-never mutated: staff are capped by the demographics
-labour supply but are NOT subtracted from backbone
-construction labour ledgers; housing condition, elderly
+mutated ONLY by the TC6 labour debit: staff are debited to
+the town labour ledger at intake (capped by free_lab /
+free_skilled) and released on closure; housing condition, elderly
 share, and grievance are READ, never written; and layer
 disease deaths are abstract and must NEVER be summed
 with backbone demographics deaths (which are a separate,
@@ -159,6 +159,11 @@ class Hospital:
     trained: Dict[str, float] = field(default_factory=dict)
     trainees: List[TraineeCohort] = field(default_factory=list)
     targets: Dict[str, float] = field(default_factory=dict)
+    # TC6 mirrors (design panel 4420-4429): amounts this hospital
+    # has debited from the town ledger (doctor/nurse skilled,
+    # support lab). Debit at trainee intake, release on closure.
+    hired_lab: float = 0.0
+    hired_sk: float = 0.0
     cash: float = 0.0
     seed: float = 0.0
     allocations_total: float = 0.0
@@ -235,7 +240,8 @@ class Outbreak:
 
 class HealthWorld:
     """EmergencyWorld + hospitals, disease, and doctors.
-    Backbone ledgers are never mutated."""
+    Backbone ledgers are mutated ONLY by the TC6 labour debit
+    (staff debited at intake, released on closure)."""
 
     def __init__(self, seed: int = 20261024, countries=None):
         self.seed = seed
@@ -396,19 +402,37 @@ class HealthWorld:
                 hosp.graduates_total[cohort.role] = hosp.graduates_total.get(cohort.role, 0) + cohort.count
                 hosp.trainees.remove(cohort)
         if hosp.status in ("operating", "distressed"):
-            cap = self._labour_cap(hosp.town)
-            # staff ceiling is shared across roles in this ledger:
-            # do not exceed the town labour cap in total.
+            # TC6 E2: the town ledger is the shared ceiling, re-read
+            # per role (doctor/nurse skilled, support lab). The
+            # shared-cap quantity (cap - total_staff) is replaced
+            # by free_lab + free_skilled, re-read per role.
             total_staff = hosp.staff_total()
             for role in ("doctor", "nurse", "support"):
                 target = hosp.targets[role]
                 current = hosp.trained.get(role, 0.0) + sum(
                     c.count for c in hosp.trainees if c.role == role)
-                room = max(0.0, min(target, cap) - current)
-                room = max(0.0, min(room, max(0.0, cap - total_staff)))
-                recruits = min(float(RECRUITS_PER_DAY[role]), room)
+                led = self.cw.ledgers.get(hosp.town)
+                if led is None:
+                    led = self.cw.ensure_settlement_ledger(
+                        hosp.town, self._labour_cap(hosp.town) / 0.45)
+                free_total = led.free_lab + led.free_skilled
+                free_bucket = (led.free_skilled
+                               if role in ("doctor", "nurse")
+                               else led.free_lab)
+                room = max(0.0, min(target, free_total) - current)
+                room = max(0.0, min(room, free_total))
+                recruits = min(float(RECRUITS_PER_DAY[role]), room,
+                               free_bucket)
                 if recruits >= 1:
                     n = int(recruits)
+                    # TC6: debit at intake, before the trainee
+                    # is appended.
+                    if role in ("doctor", "nurse"):
+                        self.cw.debit_labour(hosp.town, 0.0, float(n))
+                        hosp.hired_sk += float(n)
+                    else:
+                        self.cw.debit_labour(hosp.town, float(n), 0.0)
+                        hosp.hired_lab += float(n)
                     quality = 0.75 + md5_offset(f"medtrain|{hosp.hospital_id}|{role}|{self.day}") * 0.20
                     hosp.trainees.append(TraineeCohort(role=role, count=n,
                                                       entered_day=self.day, quality=quality))
@@ -482,6 +506,11 @@ class HealthWorld:
                 hosp.cash < 0 or hosp.shortage_factor_today < 1.0):
             hosp.distress_days += 1
             if hosp.distress_days >= DISTRESS_GRACE_DAYS and hosp.cash < 0:
+                # TC6: release the whole mirror before closing.
+                self.cw.release_labour(hosp.town, hosp.hired_lab,
+                                       hosp.hired_sk)
+                hosp.hired_lab = 0.0
+                hosp.hired_sk = 0.0
                 hosp.status = "closed"
                 self.events.append(
                     f"Day {self.day}: hospital in {hosp.town} closed "

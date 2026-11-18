@@ -80,9 +80,9 @@ School cash, supply stocks, enrolment, graduations, and
 skill points are THIS layer's ledgers, seeded as
 documented primitives (like the hospital seeds).  They
 are never added to a backbone total, and backbone ledgers
-are never mutated: staff are capped by the demographics
-labour supply but are NOT subtracted from backbone
-construction labour ledgers; the child cohort is READ,
+are mutated ONLY by the TC6 labour debit: staff are debited
+to the town labour ledger at intake (capped by free_lab /
+free_skilled) and released on closure; the child cohort is READ,
 never written; and school graduates are NOT added to
 backbone graduates, trade-skilled stock, or any backbone
 graduate pool.  Supplies are a layer ledger, not backbone
@@ -160,6 +160,11 @@ class School:
     trained: Dict[str, float] = field(default_factory=dict)
     trainees: List[TraineeCohort] = field(default_factory=list)
     targets: Dict[str, float] = field(default_factory=dict)
+    # TC6 mirrors (design panel 4420-4429): amounts this school
+    # has debited from the town ledger (teacher skilled, support
+    # lab). Debit at trainee intake, release on closure.
+    hired_lab: float = 0.0
+    hired_sk: float = 0.0
     cash: float = 0.0
     seed: float = 0.0
     allocations_total: float = 0.0
@@ -236,7 +241,8 @@ class School:
 
 class EducationWorld:
     """HealthWorld + primary and secondary schools.
-    Backbone ledgers are never mutated."""
+    Backbone ledgers are mutated ONLY by the TC6 labour debit
+    (staff debited at intake, released on closure)."""
 
     def __init__(self, seed: int = 20261024, countries=None):
         self.seed = seed
@@ -371,16 +377,36 @@ class EducationWorld:
                     school.graduates_total[cohort.role] = school.graduates_total.get(cohort.role, 0) + cohort.count
                     school.trainees.remove(cohort)
             if school.status in ("operating", "distressed"):
-                cap = self._labour_cap(school.town)
+                # TC6 E3: the town ledger is the shared ceiling,
+                # fresh free_lab + free_skilled per role iteration.
+                # The town_staff accumulator stays for own-school
+                # sharing (both schools in a town).
                 for role in ("teacher", "support"):
                     target = school.targets[role]
                     current = school.trained.get(role, 0.0) + sum(
                         c.count for c in school.trainees if c.role == role)
-                    room = max(0.0, min(target, cap) - current)
-                    room = max(0.0, min(room, max(0.0, cap - town_staff.get(school.town, 0.0))))
-                    recruits = min(float(RECRUITS_PER_DAY[role]), room)
+                    led = self.cw.ledgers.get(school.town)
+                    if led is None:
+                        led = self.cw.ensure_settlement_ledger(
+                            school.town,
+                            self._labour_cap(school.town) / 0.45)
+                    free_total = led.free_lab + led.free_skilled
+                    free_bucket = (led.free_skilled if role == "teacher"
+                                   else led.free_lab)
+                    room = max(0.0, min(target, free_total) - current)
+                    room = max(0.0, min(room, max(0.0, free_total - town_staff.get(school.town, 0.0))))
+                    recruits = min(float(RECRUITS_PER_DAY[role]), room,
+                                   free_bucket)
                     if recruits >= 1:
                         n = int(recruits)
+                        # TC6: debit at intake, before the trainee
+                        # is appended.
+                        if role == "teacher":
+                            self.cw.debit_labour(school.town, 0.0, float(n))
+                            school.hired_sk += float(n)
+                        else:
+                            self.cw.debit_labour(school.town, float(n), 0.0)
+                            school.hired_lab += float(n)
                         quality = 0.75 + md5_offset(f"teachertrain|{school.school_id}|{role}|{self.day}") * 0.20
                         school.trainees.append(TraineeCohort(role=role, count=n,
                                                              entered_day=self.day, quality=quality))
@@ -499,7 +525,12 @@ class EducationWorld:
                 town_staff = sum(
                     s.staff_total() for s in self.schools.values()
                     if s.town == school.town)
-                if school.cash >= cost and town_staff < self._labour_cap(school.town):
+                # TC6: the expansion gate reads the ledger free
+                # headroom, not the full labour supply.
+                _led = self.cw.ledgers.get(school.town)
+                _free = ((_led.free_lab + _led.free_skilled)
+                         if _led is not None else 0.0)
+                if school.cash >= cost and _free > 0:
                     school.cash -= cost
                     school.expansion_total += cost
                     school.expansion_pending_days = EXPANSION_LAG_DAYS
@@ -548,6 +579,11 @@ class EducationWorld:
                 school.cash < 0 or school.shortage_factor_today < 1.0):
             school.distress_days += 1
             if school.distress_days >= DISTRESS_GRACE_DAYS and school.cash < 0:
+                # TC6: release the whole mirror before closing.
+                self.cw.release_labour(school.town, school.hired_lab,
+                                       school.hired_sk)
+                school.hired_lab = 0.0
+                school.hired_sk = 0.0
                 school.status = "closed"
                 self.events.append(
                     f"Day {self.day}: {school.band} school in {school.town} "

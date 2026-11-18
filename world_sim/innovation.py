@@ -96,9 +96,9 @@ projects, patents, and the productivity index are THIS
 layer's ledgers, seeded as documented primitives (like
 the hospital, school, and organisation seeds).  They are
 never added to a backbone total, and backbone ledgers
-are never mutated: staff are capped by the demographics
-labour supply but are NOT subtracted from backbone
-construction labour ledgers; town population, skill
+are mutated ONLY by the TC6 labour debit: staff are debited
+to the town labour ledger at intake (capped by free_lab /
+free_skilled) and released on closure; town population, skill
 index, and grievance are READ, never written; and
 researchers/inventors are aggregate counts by town,
 never named individuals.
@@ -163,6 +163,11 @@ class Lab:
     researchers_trained: float = 0.0
     researchers_target: float = 0.0
     trainees: List[ResearcherCohort] = field(default_factory=list)
+    # TC6 mirrors (design panel 4420-4429): amounts this lab has
+    # debited from the town ledger (researchers skilled-only).
+    # Debit at trainee intake, release on closure.
+    hired_lab: float = 0.0
+    hired_sk: float = 0.0
     researchers_quality_total: float = 0.0
     researchers_graduates: int = 0
     equipment: int = EQUIPMENT_BASE
@@ -553,9 +558,19 @@ class InnovationWorld:
         in_training = sum(c.count for c in lab.trainees)
         need = lab.researchers_target - lab.researchers_trained - in_training
         if need > 0:
-            cap = self._labour_cap(lab.town)
-            recruits = min(int(need), 2, max(0, int(cap // 100)))
+            # TC6 E7: researchers are skilled-only; the debit reads
+            # the ledger's free_skilled fresh (never the supply cap,
+            # whose //100 is dead). Free near 0 -> 0, never 1.
+            led = self.cw.ledgers.get(lab.town)
+            if led is None:
+                led = self.cw.ensure_settlement_ledger(
+                    lab.town, self._labour_cap(lab.town) / 0.45)
+            recruits = min(int(need), 2, int(led.free_skilled))
             if recruits > 0:
+                # TC6: debit at intake, before the trainee
+                # is appended.
+                self.cw.debit_labour(lab.town, 0.0, float(recruits))
+                lab.hired_sk += float(recruits)
                 quality = clamp(0.70 + 0.20 * lab.researcher_ratio()
                                 + 0.10 * md5_offset(
                                     f"{lab.town}:lab:{self.day}"),
@@ -624,6 +639,10 @@ class InnovationWorld:
         else:
             lab.distress_days = 0
         if lab.distress_days >= DISTRESS_GRACE_DAYS:
+            # TC6: release the whole mirror before closing.
+            self.cw.release_labour(lab.town, lab.hired_lab, lab.hired_sk)
+            lab.hired_lab = 0.0
+            lab.hired_sk = 0.0
             lab.status = "closed"
             self.events.append(
                 f"Day {self.day}: lab closed in {lab.town} "

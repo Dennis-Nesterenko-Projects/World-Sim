@@ -96,9 +96,9 @@ and the cohesion/grievance/trust indices are THIS
 layer's ledgers, seeded as documented primitives (like
 the hospital and school seeds).  They are never added
 to a backbone total, and backbone ledgers are never
-mutated: staff are capped by the demographics labour
-supply but are NOT subtracted from backbone
-construction labour ledgers; town grievance, school
+mutated ONLY by the TC6 labour debit: staff are debited to
+the town labour ledger at intake (capped by free_lab /
+free_skilled) and released on closure; town grievance, school
 unplaced counts, and population are READ, never
 written; and members/leaders are aggregate counts by
 town, never named individuals (families are not named
@@ -230,6 +230,14 @@ class Org:
     leaders_trained: float = 0.0
     leaders_target: float = 0.0
     trainees: List[LeaderCohort] = field(default_factory=list)
+    # TC6 mirrors (design panel 4420-4429): amounts this org has
+    # debited from the town ledger (leaders skilled-only). Debit
+    # at trainee intake, release on closure. The mirror equals
+    # leaders_trained + trainees (integer all-skilled recruits),
+    # so a split moves half the trained mirror to the daughter
+    # and a merge moves the absorbed mirror to the survivor.
+    hired_lab: float = 0.0
+    hired_sk: float = 0.0
     leaders_quality_total: float = 0.0
     leaders_graduates: int = 0
     cash: float = 0.0
@@ -295,7 +303,8 @@ class OrgChange:
 
 class ReligionCultureWorld:
     """EconomyWorld + emergent religion/culture institutions.
-    Backbone ledgers are never mutated."""
+    Backbone ledgers are mutated ONLY by the TC6 labour debit
+    (staff debited at intake, released on closure)."""
 
     def __init__(self, seed: int = 20261024, countries=None):
         self.seed = seed
@@ -650,9 +659,19 @@ class ReligionCultureWorld:
         in_training = sum(c.count for c in org.trainees)
         need = org.leaders_target - org.leaders_trained - in_training
         if need > 0:
-            cap = self._cached("labour", org.town, self._labour_cap)
-            recruits = min(int(need), 2, max(0, int(cap // 100)))
+            # TC6 E6: leaders are skilled-only; the debit reads the
+            # ledger's free_skilled fresh (never the cached supply
+            # cap, whose //100 is dead). Free near 0 -> 0, never 1.
+            led = self.cw.ledgers.get(org.town)
+            if led is None:
+                led = self.cw.ensure_settlement_ledger(
+                    org.town, self._labour_cap(org.town) / 0.45)
+            recruits = min(int(need), 2, int(led.free_skilled))
             if recruits > 0:
+                # TC6: debit at intake, before the trainee
+                # is appended.
+                self.cw.debit_labour(org.town, 0.0, float(recruits))
+                org.hired_sk += float(recruits)
                 quality = clamp(0.70 + 0.20 * org.leader_ratio()
                                 + 0.10 * md5_offset(
                                     f"{org.town}:{org.kind}:{self.day}"),
@@ -688,6 +707,10 @@ class ReligionCultureWorld:
         else:
             org.distress_days = 0
         if org.distress_days >= DISTRESS_GRACE_DAYS:
+            # TC6: release the whole mirror before closing.
+            self.cw.release_labour(org.town, org.hired_lab, org.hired_sk)
+            org.hired_lab = 0.0
+            org.hired_sk = 0.0
             self._operating_add(org, -1.0)
             self._unregister_active(org)
             org.status = "closed"
@@ -776,6 +799,9 @@ class ReligionCultureWorld:
         org.cash = half_cash
         org.split_out_total += half_cash
         org.leaders_trained = half_leaders
+        # TC6: the mirror splits with the trained leaders
+        # (trainees stay with the parent).
+        org.hired_sk -= half_leaders
         org.capacity = float(half_capacity)
         org.leaders_target = max(1.0, half_capacity / 100.0)
         org.last_split_day = self.day
@@ -786,6 +812,7 @@ class ReligionCultureWorld:
             premises_days_remaining=0, members=float(half_members),
             members_cum=float(half_members),
             leaders_trained=float(half_leaders),
+            hired_sk=float(half_leaders),
             leaders_target=max(1.0, half_capacity / 100.0),
             cash=float(half_cash), seed=float(half_cash),
             split_from=org.org_id,
@@ -837,6 +864,11 @@ class ReligionCultureWorld:
         surv.merge_in_total += absorbed.cash
         surv.cash += absorbed.cash
         surv.leaders_trained += absorbed.leaders_trained
+        # TC6: the absorbed org's mirror moves to the survivor
+        # (its trainees stay on the absorbed record, frozen, but
+        # their debits are now the survivor's obligation).
+        surv.hired_sk += absorbed.hired_sk
+        absorbed.hired_sk = 0.0
         self._unregister_active(absorbed)
         absorbed.status = "merged"
         absorbed.members = 0.0

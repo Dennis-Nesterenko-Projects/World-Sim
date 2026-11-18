@@ -2782,23 +2782,19 @@ class MarketWorld:
                    float(scan.get("mean_unfilled", 0.0))
                    / DISTRIBUTOR_UNITS_PER_STAFF)
         need = int(need) if need == int(need) else int(need) + 1
-        # Sale-backing lane: an intermediation-shortage food
-        # distributor does not hire from the shared skilled pool
-        # (that would starve other operations and move ops/capital/
-        # demographics).  Its staff count is set directly; it is
-        # still paid wages from the distributor's own cash.
-        if str(scan.get("formation_path", "arbitrage")) \
-                == "intermediation-shortage":
-            hired = float(need)
-        else:
-            hired = self._hire_staff(town, float(need))
-            if hired < DISTRIBUTOR_MIN_STAFF:
-                self._release_staff(town, hired)
-                self.events.append(
-                    f"Day {day}: niche passes for {town} {good} but "
-                    f"skilled headroom {hired:.0f} < "
-                    f"{DISTRIBUTOR_MIN_STAFF}; formation waits.")
-                return False
+        # TC6 E8: every distributor hires through _hire_staff from
+        # the town ledger's free_skilled (the intermediation-
+        # shortage direct-set branch is deleted). Formation waits
+        # when hired < DISTRIBUTOR_MIN_STAFF (partial hire
+        # released, event logged).
+        hired = self._hire_staff(town, float(need))
+        if hired < DISTRIBUTOR_MIN_STAFF:
+            self._release_staff(town, hired)
+            self.events.append(
+                f"Day {day}: niche passes for {town} {good} but "
+                f"skilled headroom {hired:.0f} < "
+                f"{DISTRIBUTOR_MIN_STAFF}; formation waits.")
+            return False
         from world_sim.companies import Company
         dist_id = self._next_id("mktdist")
         name = f"{town} {good} Distribution D{day}"
@@ -2820,6 +2816,13 @@ class MarketWorld:
                             if isinstance(v, (int, float))},
             sponsor_id=sponsor.entity_id, sponsor_name=sponsor.name)
         self.distributors[dist_id] = d
+        # TC6: publish intermediation-shortage distributor staff by
+        # town on cw for the integration diagnostic (the market is
+        # not reachable from the fertility chain). Arbitrage
+        # distributors stay inside the backbone residual.
+        if d.formation_path == "intermediation-shortage":
+            _dst = self.cw.distributor_shortage_staff_by_town
+            _dst[d.town] = _dst.get(d.town, 0.0) + float(hired)
         self.events.append(
             f"Day {day}: distributor {name} forms on niche "
             f"({scan.get('formation_path', 'arbitrage')}; unmet "
@@ -2828,32 +2831,38 @@ class MarketWorld:
         return True
 
     def _hire_staff(self, town: str, need: float) -> float:
-        """Draw staff from the town skilled pool, bounded by headroom."""
-        try:
-            led = self.cw.ledgers[town]
-            pool = float(getattr(led, "labour_pool", 0.0))
-            employed = float(getattr(led, "employed_lab", 0.0)) \
-                + float(getattr(led, "employed_skilled", 0.0)) \
-                + float(getattr(led, "construction_lab", 0.0)) \
-                + float(getattr(led, "construction_skilled", 0.0))
-            headroom = max(0.0, pool - employed)
-            hired = min(need, headroom) if pool > 0 else need
-        except Exception:
-            hired = need
+        """TC6: draw staff from the town ledger's free_skilled.
+
+        Headroom is free_skilled exactly (pool x 0.30 + graduates
+        - employed_skilled - construction_skilled - faculty), so a
+        distributor can never hire past the skilled headroom. A
+        missing ledger returns 0 (formation waits) and logs an
+        event -- a loud failure, never a silent direct set.
+        """
+        led = self.cw.ledgers.get(town)
+        if led is None:
+            self.events.append(
+                f"Day {self.day}: no TownLedger for {town}; "
+                "distributor hire returns 0.")
+            return 0.0
+        hired = min(float(need), led.free_skilled)
         if hired > 0:
-            try:
-                self.cw.ledgers[town].employed_skilled += hired
-            except Exception:
-                pass
+            led.employed_skilled += hired
         return hired
 
     def _release_staff(self, town: str, n: float) -> None:
-        try:
-            led = self.cw.ledgers[town]
-            led.employed_skilled = max(
-                0.0, float(led.employed_skilled) - n)
-        except Exception:
-            pass
+        """TC6: release only actually-debited staff (staff_hired).
+
+        Callers pass the distributor's staff_hired -- the amount
+        _hire_staff debited. A missing ledger is a no-op (nothing
+        was debited there).
+        """
+        if n <= 0:
+            return
+        led = self.cw.ledgers.get(town)
+        if led is None:
+            return
+        led.employed_skilled = max(0.0, float(led.employed_skilled) - n)
 
     # -- distributor end-of-day ---------------------------------------------
     def _close_distributor_day(self, day: int, snap, reg) -> None:
@@ -2968,8 +2977,13 @@ class MarketWorld:
         if rec is not None:
             rec.stock_close = 0.0
             rec.spoiled += closure_spoiled
+        # TC6: unpublish the distributor's staff from the cw dict.
+        if d.formation_path == "intermediation-shortage" and d.staff_hired > 0:
+            _dst = self.cw.distributor_shortage_staff_by_town
+            _dst[d.town] = max(0.0, _dst.get(d.town, 0.0) - float(d.staff_hired))
         self._release_staff(d.town, d.staff_hired)
         d.staff = 0.0
+        d.staff_hired = 0.0
         d.status = "closed"
         d.closed_day = day
         d.close_reason = reason

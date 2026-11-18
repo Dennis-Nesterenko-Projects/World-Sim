@@ -744,6 +744,13 @@ class ConstructionWorld:
         self.towns: Dict[str, Town] = {t.name: t for t in towns}
         self.ledgers: Dict[str, TownLedger] = {
             t.name: TownLedger(population=t.population) for t in towns}
+        # TC6: intermediation-shortage distributor staff by town,
+        # published by MarketWorld (formation/closure) for the
+        # integration diagnostic -- the market is not reachable
+        # from the fertility chain, so cw carries this one record.
+        # Arbitrage distributors are NOT here: their staff stays
+        # inside the backbone residual.
+        self.distributor_shortage_staff_by_town: Dict[str, float] = {}
         # FUEL LEDGER (records phase only, lane-6): pure data, no
         # step() behaviour. Later phases fill stocks, funds, and
         # availability, and wire draw() and fuel_day() to it.
@@ -991,6 +998,65 @@ class ConstructionWorld:
         self._first_mine_by_country: Dict[str, bool] = {}
         self._first_toolmaker_opened: bool = False
         self._first_mine_opened: bool = False
+
+    # -- TC6 labour-settling helpers (design panel 4420-4429) --------
+    # Direct counter debit: layer hiring debits the town ledger in
+    # the same step as the recruit (never via a pool; the pool is a
+    # derived rate, population x LABOUR_SHARE, not a stock). The
+    # ledger is the shared town accumulator: every layer reads
+    # free_lab/free_skilled fresh and debits immediately, so the
+    # next layer in the same day sees the reduced headroom.
+    def ensure_settlement_ledger(self, town: str,
+                                 population: float) -> "TownLedger":
+        """Create a TownLedger for a settlement town (TC6).
+
+        Backbone towns are ledgered at construction; settlements
+        are not in cw.towns, so the first layer to hire there
+        creates the ledger, frozen at the creation population
+        (same rule as the backbone ledgers: labour_pool =
+        population x LABOUR_SHARE). Idempotent: first creator
+        wins, later calls return the existing ledger.
+        """
+        led = self.ledgers.get(town)
+        if led is None:
+            led = TownLedger(population=float(population))
+            self.ledgers[town] = led
+        return led
+
+    def debit_labour(self, town: str, lab: float, sk: float,
+                     population: Optional[float] = None) -> "TownLedger":
+        """TC6 direct counter debit: employed_lab/skilled += .
+
+        Creates the settlement ledger first when the town has
+        none (population required then: the layer's labour
+        supply / LABOUR_SHARE). Raises KeyError when the ledger
+        is missing and no population is given -- a layer hiring
+        into a town it cannot ledger is a loud failure, never a
+        silent undocumented hire.
+        """
+        led = self.ledgers.get(town)
+        if led is None:
+            if population is None:
+                raise KeyError(
+                    f"TC6: no TownLedger for {town} and no "
+                    "population to create one")
+            led = self.ensure_settlement_ledger(town, population)
+        led.employed_lab += float(lab)
+        led.employed_skilled += float(sk)
+        return led
+
+    def release_labour(self, town: str, lab: float, sk: float) -> None:
+        """TC6 mirror release: employed_lab/skilled -= , floored at 0.
+
+        Only ever called with amounts the record actually debited
+        (its hired_lab/hired_sk mirrors); the floor is a guard
+        against a double release, never a normal path.
+        """
+        led = self.ledgers.get(town)
+        if led is None:
+            return
+        led.employed_lab = max(0.0, led.employed_lab - float(lab))
+        led.employed_skilled = max(0.0, led.employed_skilled - float(sk))
 
     # -- per-country construction pools (border core S0) -----------
     def _ensure_pools(self) -> None:

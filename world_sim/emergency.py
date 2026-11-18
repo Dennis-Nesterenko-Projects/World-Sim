@@ -70,8 +70,8 @@ outcomes are THIS layer's ledgers, seeded as documented
 primitives (like the security-forces force seeds and the
 central bank's reserves seed).  They are never added to a
 backbone total, and backbone ledgers are never mutated:
-staff are capped by the demographics labour supply but are
-NOT subtracted from backbone construction labour ledgers;
+staff are debited to the town labour ledger at intake (TC6,
+capped by free_lab / free_skilled) and released on closure;
 housing condition is READ from the housing layer, never
 written; backbone vehicles are read for accident risk,
 never dispatched by this layer; and layer medical deaths
@@ -185,6 +185,12 @@ class Station:
     premises_days_remaining: int = STATION_PREMISES_DAYS
     trained: float = 0.0
     trainees: List[TraineeCohort] = field(default_factory=list)
+    # TC6 mirrors (design panel 4420-4429): amounts this station
+    # has debited from the town ledger (all skilled: a lab share
+    # would need a new Station field -- rejected). Debit at trainee
+    # intake, release on closure.
+    hired_lab: float = 0.0
+    hired_sk: float = 0.0
     cash: float = 0.0
     seed: float = 0.0
     allocations_total: float = 0.0
@@ -296,7 +302,8 @@ def response_hours(origin: str, dest: str, exp, road_condition: float,
 
 class EmergencyWorld:
     """WiringWorld + emergency services (fire / ambulance /
-    rescue).  Backbone ledgers are never mutated."""
+    rescue).  Backbone ledgers are mutated ONLY by the TC6
+    labour debit (staff debited at intake, released on closure)."""
 
     def __init__(self, seed: int = 20261024, countries=None):
         self.seed = seed
@@ -542,11 +549,24 @@ class EmergencyWorld:
         # 30 — wages outran allocations and stations closed.
         # Recruitment now stops at target.)
         if st.status in ("operating", "distressed"):
-            cap = self._labour_cap(st.town)
-            room = max(0.0, min(st.target_staff, cap) - st.staff_total)
-            recruits = min(float(SERVICE_SPECS[st.service]["recruits"]), room)
+            # TC6 E4: all skilled; the room reads free_lab +
+            # free_skilled fresh per station (the ledger IS the
+            # shared town accumulator -- each station debits
+            # immediately, the next re-reads).
+            led = self.cw.ledgers.get(st.town)
+            if led is None:
+                led = self.cw.ensure_settlement_ledger(
+                    st.town, self._labour_cap(st.town) / 0.45)
+            free_total = led.free_lab + led.free_skilled
+            room = max(0.0, min(st.target_staff, free_total) - st.staff_total)
+            recruits = min(float(SERVICE_SPECS[st.service]["recruits"]), room,
+                           led.free_skilled)
             if recruits >= 1 and sum(c.count for c in st.trainees) < max(5, int(st.target_staff // 4)):
                 n = int(recruits)
+                # TC6: debit at intake, before the trainee
+                # is appended.
+                self.cw.debit_labour(st.town, 0.0, float(n))
+                st.hired_sk += float(n)
                 quality = 0.75 + md5_offset(f"train|{st.station_id}|{self.day}") * 0.20
                 st.trainees.append(TraineeCohort(count=n, entered_day=self.day,
                                                 quality=quality))
@@ -640,6 +660,10 @@ class EmergencyWorld:
                 st.cash < 0 or st.shortage_factor_today < 1.0):
             st.distress_days += 1
             if st.distress_days >= DISTRESS_GRACE_DAYS and st.cash < 0:
+                # TC6: release the whole mirror before closing.
+                self.cw.release_labour(st.town, st.hired_lab, st.hired_sk)
+                st.hired_lab = 0.0
+                st.hired_sk = 0.0
                 st.status = "closed"
                 self.events.append(
                     f"Day {self.day}: {st.service} station in {st.town} "

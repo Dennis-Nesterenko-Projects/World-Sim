@@ -272,6 +272,15 @@ class Force:
     premises_days_remaining: int = BASE_PREMISES_DAYS
     trained: float = 0.0
     trainees: List[TraineeCohort] = field(default_factory=list)
+    # TC6 mirrors (design panel 4420-4429): the amounts this force
+    # has debited from the town ledgers, and the per-town split for
+    # the national military force (hired_by_town[town] = [lab, sk]).
+    # The mirror moves only on debit (intake) and release (closure,
+    # sanction, war killed/deserted); broken staff stay debited and
+    # rejoining trainees are never re-debited.
+    hired_lab: float = 0.0
+    hired_sk: float = 0.0
+    hired_by_town: Dict[str, List[float]] = field(default_factory=dict)
     # War Stage A broken stock (audit §14.3: Force carried
     # trained + trainees only before this). Broken staff leave
     # trained, wait BROKEN_RECOVERY_DAYS, then split into
@@ -407,7 +416,9 @@ class OversightCase:
 class SecurityForcesWorld:
     """GodModeWorld + security institutions (forces, bases,
     training, supply, logistics, pipeline, prison, military
-    roles, oversight).  Backbone ledgers are never mutated."""
+    roles, oversight).  Backbone ledgers are mutated ONLY by
+    the TC6 labour debit (staff debited at intake, released on
+    closure)."""
 
     def __init__(self, seed: int = 20261024, countries=None):
         self.seed = seed
@@ -682,6 +693,136 @@ class SecurityForcesWorld:
         # (staff_total includes trainees), so no double count.
         force.shortage_factor_today = worst
 
+    # -- TC6 labour debit / release (design panel 4420-4429) ----------
+    def _tc6_population(self, town: str) -> float:
+        """Settlement-ledger population: labour supply / 0.45."""
+        try:
+            return float(self._labour_supply(town)) / 0.45
+        except Exception:
+            return float(self._place_population(town))
+
+    def _debit_force(self, force: Force, n: float) -> float:
+        """TC6 E1: debit n recruits (90/10 skilled/lab) to the ledger.
+
+        Town forces debit their own town's ledger, headcount-capped
+        so trainee cohorts stay integral: hire = min(n,
+        floor(free_lab / 0.10), floor(free_skilled / 0.90)). The
+        national military force (town == COUNTRY_NAME) debits every
+        ledgered town proportionally to labour supply, recomputed
+        per hire day, skilled-first capped per town; its hired
+        total is fractional by construction. Returns the amount
+        actually hired (0 when no headroom anywhere). The mirror
+        moves with the debit, never at graduation.
+        """
+        if n <= 0:
+            return 0.0
+        want_sk = float(n) * 0.90
+        want_lab = float(n) * 0.10
+        if force.town == COUNTRY_NAME:
+            towns = list(self.cw.ledgers)
+            supplies = {}
+            total_supply = 0.0
+            for t in towns:
+                try:
+                    s = float(self._labour_supply(t))
+                except Exception:
+                    s = 0.0
+                supplies[t] = s
+                total_supply += s
+            if total_supply <= 0:
+                return 0.0
+            hired_lab = 0.0
+            hired_sk = 0.0
+            for t in towns:
+                w = supplies[t] / total_supply
+                led = self.cw.ledgers[t]
+                lab = min(want_lab * w, led.free_lab)
+                sk = min(want_sk * w, led.free_skilled)
+                if lab <= 0 and sk <= 0:
+                    continue
+                self.cw.debit_labour(t, lab, sk)
+                hired_lab += lab
+                hired_sk += sk
+                cur = force.hired_by_town.get(t)
+                if cur is None:
+                    force.hired_by_town[t] = [lab, sk]
+                else:
+                    cur[0] += lab
+                    cur[1] += sk
+            force.hired_lab += hired_lab
+            force.hired_sk += hired_sk
+            return hired_lab + hired_sk
+        led = self.cw.ledgers.get(force.town)
+        if led is None:
+            led = self.cw.ensure_settlement_ledger(
+                force.town, self._tc6_population(force.town))
+        hire_n = min(int(n), int(led.free_lab / 0.10),
+                     int(led.free_skilled / 0.90))
+        if hire_n <= 0:
+            return 0.0
+        hire_lab = hire_n * 0.10
+        hire_sk = hire_n * 0.90
+        self.cw.debit_labour(force.town, hire_lab, hire_sk)
+        force.hired_lab += hire_lab
+        force.hired_sk += hire_sk
+        cur = force.hired_by_town.get(force.town)
+        if cur is None:
+            force.hired_by_town[force.town] = [hire_lab, hire_sk]
+        else:
+            cur[0] += hire_lab
+            cur[1] += hire_sk
+        return float(hire_n)
+
+    def _release_force_mirror(self, force: Force, n: float) -> None:
+        """TC6: release n people from the force mirror + ledgers.
+
+        Proportional 90/10 split (the intake split). Town forces
+        release to their town; the military releases proportionally
+        across its hired_by_town apportionment, per bucket. Broken
+        staff are never released here (held in the mirror); callers
+        release killed and deserted only.
+        """
+        if n <= 0:
+            return
+        n = min(float(n), force.hired_lab + force.hired_sk)
+        if n <= 0:
+            return
+        rel_lab = n * 0.10
+        rel_sk = n * 0.90
+        if force.town == COUNTRY_NAME:
+            tot_lab = force.hired_lab
+            tot_sk = force.hired_sk
+            for t, (lab, sk) in list(force.hired_by_town.items()):
+                r_lab = rel_lab * (lab / tot_lab) if tot_lab > 0 else 0.0
+                r_sk = rel_sk * (sk / tot_sk) if tot_sk > 0 else 0.0
+                if r_lab <= 0 and r_sk <= 0:
+                    continue
+                self.cw.release_labour(t, r_lab, r_sk)
+                force.hired_by_town[t] = [lab - r_lab, sk - r_sk]
+            force.hired_lab = max(0.0, force.hired_lab - rel_lab)
+            force.hired_sk = max(0.0, force.hired_sk - rel_sk)
+            return
+        self.cw.release_labour(force.town, rel_lab, rel_sk)
+        force.hired_lab = max(0.0, force.hired_lab - rel_lab)
+        force.hired_sk = max(0.0, force.hired_sk - rel_sk)
+        cur = force.hired_by_town.get(force.town)
+        if cur is not None:
+            cur[0] = max(0.0, cur[0] - rel_lab)
+            cur[1] = max(0.0, cur[1] - rel_sk)
+
+    def _release_force_full(self, force: Force) -> None:
+        """TC6: release the force's entire mirror (closure)."""
+        if force.town == COUNTRY_NAME:
+            for t, (lab, sk) in list(force.hired_by_town.items()):
+                self.cw.release_labour(t, lab, sk)
+            force.hired_by_town = {}
+        else:
+            self.cw.release_labour(force.town, force.hired_lab,
+                                   force.hired_sk)
+            force.hired_by_town.pop(force.town, None)
+        force.hired_lab = 0.0
+        force.hired_sk = 0.0
+
     # -- force daily step ----------------------------------------------
     def _step_force(self, force: Force) -> None:
         base = self.bases.get(force.force_id)
@@ -710,6 +851,13 @@ class SecurityForcesWorld:
                            else RECRUIT_POLICE_PER_DAY)
                 recruit = min(room, per_day,
                               int(force.target_staff - force.staff_total))
+                if recruit > 0:
+                    # TC6 E1: debit the ledger (90/10) before
+                    # intake; zero headroom -> recruit 0, retry
+                    # next day. Trainees are paid and counted,
+                    # so the debit is at intake, never at
+                    # graduation.
+                    recruit = self._debit_force(force, recruit)
                 if recruit > 0:
                     # Uniform on entry, from stock (or shortage).
                     have = force.stocks.get("uniforms", 0.0)
@@ -795,6 +943,8 @@ class SecurityForcesWorld:
         if force.distress_days >= 5 and force.status == "operating":
             force.status = "distressed"
         if force.cash < -1000.0 and force.distress_days >= 10:
+            # TC6: release the whole mirror before closing.
+            self._release_force_full(force)
             force.status = "closed"
             self.events.append(
                 f"Day {self.day}: force closed: {force.kind} in "
@@ -1127,6 +1277,9 @@ class SecurityForcesWorld:
                 force.cash -= case.fine
                 if force.trained > 5:
                     force.trained -= 1
+                    # TC6: a sanctioned trained person leaves the
+                    # mirror (proportional 90/10 release).
+                    self._release_force_mirror(force, 1.0)
                 force.loyalty = clamp(force.loyalty - 0.03, 0.0, 1.0)
                 self.layer_trust_effect -= 0.05
                 if case.kind == "bribe_influence":
