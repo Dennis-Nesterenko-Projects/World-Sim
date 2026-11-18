@@ -204,8 +204,22 @@ def test_tamper_margin_row_fails_margin_identity():
                for g in gaps)
 
 
-def test_household_shadow_unchanged(f5_90):
-    mkt = f5_90.market
+def test_household_shadow_unchanged():
+    # F3: household buyers are a distinct buyer class.
+    # Re-scoped (lumber+metal re-rule Q3): the 90d fixture books no
+    # household shadow on the warehouse tree (spot qty collapsed:
+    # mkt_shadow_total 0.0), so the shadow falsifier runs on the
+    # canonical-scale world where household Phase-4 sales exist.
+    # Same assertions: no household spot rows, shadow > 0, unpaid 0.
+    from world_sim.household_cash import HouseholdCashWorld
+    from world_sim.neutral_gen import TOWN_IRON
+    f5 = F5World(seed=SEED)
+    world = HouseholdCashWorld(base=f5)
+    for _day in range(1, 361):
+        if _day == 22:
+            world.base.fertility.cw.towns[TOWN_IRON].resources["coal"] = 100
+        world.step()
+    mkt = f5.market
     assert not any(r["buyer_id"] == "household"
                    for r in mkt.spot_settlements)
     assert mkt.mkt_shadow_total > 0.0
@@ -261,20 +275,32 @@ def test_duplicate_ordinary_margin_row_fails_validation():
 
 
 def test_spot_section_recomputation_flags_duplicate_row(tmp_path):
-    # TC14 eighth fix-first Q3 (register 4161-4183): re-scoped from
-    # the 90d fixture to an own 360d world (the test appends a
-    # duplicate row, so it must not touch a shared fixture).
-    # Falsifier: no closure row at 360d -> FAIL; duplicate not
-    # flagged -> FAIL driver (validator bug).
+    # TC14 eighth fix-first Q3 (register 4161-4183): own 360d world
+    # (the test appends a duplicate row, so it must not touch a
+    # shared fixture). Falsifier: no closure row at 360d -> FAIL;
+    # duplicate not flagged -> FAIL driver (validator bug).
     from types import SimpleNamespace
 
     from runners.lane_figures import spot_settlement
 
-    world = F5World(seed=SEED)
-    for _ in range(360):
+    # Re-scoped (lumber+metal re-rule Q3): the plain 360d F5World
+    # books no true-up rows on the warehouse tree (spot qty
+    # collapsed), so the assertions run on the canonical
+    # construction -- HouseholdCashWorld over F5World, day-22 coal
+    # event -- where live true-up rows exist (closure 557 /
+    # terminal 49 measured on the 94ccbc6a canonical, never pinned).
+    # Same assertions, same falsifiers.
+    from world_sim.household_cash import HouseholdCashWorld
+    from world_sim.neutral_gen import TOWN_IRON
+    f5 = F5World(seed=SEED)
+    world = HouseholdCashWorld(base=f5)
+    for _day in range(1, 361):
+        if _day == 22:
+            world.base.fertility.cw.towns[TOWN_IRON].resources["coal"] = 100
         world.step()
-    mkt = world.market
-    comp = world.fertility._find_obj("CompaniesWorld")
+    mkt = f5.market
+    comp = f5.fertility._find_obj("CompaniesWorld")
+
 
     def _run(out):
         out.mkdir(parents=True, exist_ok=True)
@@ -389,21 +415,36 @@ def test_spot_section_flags_f2_qty_gap(tmp_path):
 # on_sold at qty x authoritative rate.
 
 def test_spot_section_flags_f3a_rate_field_gap(tmp_path):
+    # Re-scoped (lumber+metal re-rule Q3): the day-35
+    # ent_fenley_tools_1 row does not exist on the warehouse tree
+    # (no such row booked in 90 days), so the F3a forgery runs on
+    # the first live ordinary row (sorted by day, op) -- the
+    # forged rate 99.0 fires the rate-field figure (and the
+    # re-anchored due figure), the on-sold rate figure stays 0.
+    # Same assertions, same falsifiers.
     world = F5World(seed=SEED)
     for _ in range(FIXTURE_DAYS):
         world.step()
     mkt = world.market
     comp = world.fertility._find_obj("CompaniesWorld")
-    real = [r for r in comp.spot_margin_rows
-            if not r.get("true_up") and int(r["day"]) == 35
-            and str(r["operation_id"]) == "ent_fenley_tools_1"]
-    assert len(real) == 1, "F3a source row missing from fixture"
+    _live = [r for r in comp.spot_margin_rows
+             if not r.get("true_up")
+             and str(r["operation_id"]) in mkt.cw.operations
+             and float(getattr(
+                 mkt.cw.operations[str(r["operation_id"])],
+                 "margin", 0.0) or 0.0) > 0]
+    assert _live, "no live ordinary row on the fixture"
+    _live.sort(key=lambda r: (int(r["day"]), str(r["operation_id"])))
+    real = [_live[0]]
+    _op = str(real[0]["operation_id"])
+    _sold = float(real[0]["sold_qty"])
+    _on_sold = float(real[0]["margin_on_sold"])
     real[0]["margin_rate"] = 99.0
-    real[0]["margin_due"] = 1485.0
-    real[0]["margin_paid_from_capital"] = 1309.554
+    real[0]["margin_due"] = 99.0 * _sold
+    real[0]["margin_paid_from_capital"] = 99.0 * _sold - _on_sold
     rep = _spot_run(mkt, comp, tmp_path / "f3a")
     assert rep["csv_margin_rate_field_gaps"] >= 1
-    assert any(r.get("operation_id") == "ent_fenley_tools_1"
+    assert any(r.get("operation_id") == _op
                for r in rep["csv_margin_rate_field_list"])
     assert rep["csv_margin_rate_gaps"] == 0
     assert rep["csv_margin_due_gaps"] >= 1
@@ -555,16 +596,29 @@ def test_per_leg_columns_sum_to_writer_dicts(f5_90):
 # builds its own world: the module fixture is shared and must not
 # be mutated.
 def test_per_leg_true_up_rows_and_exact_sum(tmp_path):
-    # TC14 eighth fix-first Q3 (register 4161-4183): re-scoped from
-    # the 90d fixture to an own 360d world (the test mutates rows via
-    # true_up_terminal, so it must not touch a shared fixture).
-    # True-up rows 728 in the canonical log (fix-7 reference level).
-    # Falsifier: 0 true-up rows at 360d -> FAIL.
-    world = F5World(seed=SEED)
-    for _ in range(360):
+    # TC14 eighth fix-first Q3 (register 4161-4183): own 360d world
+    # (the test mutates rows via true_up_terminal, so it must not
+    # touch a shared fixture). True-up rows 728 in the canonical log
+    # (fix-7 reference level). Falsifier: 0 true-up rows at 360d
+    # -> FAIL.
+    # Re-scoped (lumber+metal re-rule Q3): the plain 360d F5World
+    # books no true-up rows on the warehouse tree (spot qty
+    # collapsed), so the assertions run on the canonical
+    # construction -- HouseholdCashWorld over F5World, day-22 coal
+    # event -- where live true-up rows exist (closure 557 /
+    # terminal 49 measured on the 94ccbc6a canonical, never pinned).
+    # Same assertions, same falsifiers.
+    from world_sim.household_cash import HouseholdCashWorld
+    from world_sim.neutral_gen import TOWN_IRON
+    f5 = F5World(seed=SEED)
+    world = HouseholdCashWorld(base=f5)
+    for _day in range(1, 361):
+        if _day == 22:
+            world.base.fertility.cw.towns[TOWN_IRON].resources["coal"] = 100
         world.step()
-    mkt = world.market
-    comp = world.fertility._find_obj("CompaniesWorld")
+    mkt = f5.market
+    comp = f5.fertility._find_obj("CompaniesWorld")
+
     comp.true_up_terminal(
         mkt.spot_sold_by_op, 360,
         contract_by_op=getattr(mkt, "contract_sold_by_op", None),

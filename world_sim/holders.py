@@ -722,6 +722,16 @@ class HolderBook:
         gaps: List[str] = list(self.gaps)
         net = self._net_moves()
         for (town, kind, good), rec in sorted(self.records.items()):
+            # Lumber+metal fix-1 (re-rule Q6): warehouse_stock is a
+            # live-refreshed mirror of the facility records (the
+            # facility is the authority; begin_day overwrites the
+            # balance), never a moves-ledger holder -- a moves
+            # identity can never close on it. Excluded from the
+            # identity loop, same exclusion as check_town_balance
+            # (which sums food/grain holders only). No caller wiring:
+            # the mirror is read-only by design.
+            if kind == "warehouse_stock":
+                continue
             moved = net.get((town, kind, good), 0.0)
             expect = float(rec.opening) + moved
             gap = abs(float(rec.balance) - expect)

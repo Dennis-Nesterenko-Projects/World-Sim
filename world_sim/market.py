@@ -1095,33 +1095,12 @@ class MarketWorld:
             if qty > 0:
                 self.cw.pool_stock(country)[_good] = (
                     self.cw.pool_stock(country).get(_good, 0.0) + qty)
-        # Lumber+metal warehouse lane: warehouse fills credit the
-        # NAMED facility's stock (never the country pool). Capacity
-        # binds at credit time too: never credit past the facility's
-        # remaining capacity (the fill already capped by it; a
-        # shortfall here is a measured gap, never silent).
-        pending_wh = getattr(self, "_tc1_warehouse_pending", None) or {}
-        for _wkey, qty in list(pending_wh.items()):
-            if qty <= 0:
-                continue
-            _wb = self._tc1_warehouse_buyer(_wkey[0])
-            if _wb is None:
-                continue
-            _fac = _wb.facility
-            _good = _wkey[1]
-            _room = self.cw.warehouse_capacity_remaining(_fac, _good)
-            _credit = min(qty, _room)
-            if _credit > 0:
-                _fac.stock[_good] = (
-                    _fac.stock.get(_good, 0.0) + _credit)
-                _fac.bought[_good] = (
-                    _fac.bought.get(_good, 0.0) + _credit)
-            if _credit < qty - 1e-9:
-                self.warehouse_credit_gaps.append({
-                    "day": self.day, "facility_id": _fac.entity_id,
-                    "town": _fac.town, "good": _good,
-                    "pending": qty, "credited": _credit,
-                    "shortfall": qty - _credit})
+        # Lumber+metal fix-1 (credit-at-fill, re-rule Q4):
+        # warehouse fills are credited inline at fill time
+        # (Phase 3 / Phase 4), capped at remaining capacity
+        # there, so no deferred warehouse credit exists anymore.
+        # The pending dict stays (empty) for shape-compat; the
+        # gap record stays as the detector and must never fire.
         self._tc1_warehouse_pending = {}
         self._tc1_op_fills_pending = {}
         self._tc1_pool_pending = {}
@@ -1995,8 +1974,9 @@ class MarketWorld:
             # warehouse buys nothing). Buyer key
             # "warehouse:<town>:<facility entity_id>". The 4th
             # item element is "" (no operation): the fill credits
-            # the NAMED warehouse via _tc1_warehouse_pending keyed
-            # (buyer key, good). The country pool buys NOTHING for
+            # the NAMED warehouse inline at fill time (fix-1
+            # credit-at-fill, capped at remaining capacity).
+            # The country pool buys NOTHING for
             # lumber/metal (P2 rule 1). Capacity is the stock
             # bound, not D.
             if good in ("lumber", "metal"):
@@ -2230,6 +2210,23 @@ class MarketWorld:
                     _pool_buyer = self._tc1_buyer_for(buyer_key)
                     _affordable = max(0.0, _pool_buyer.cash / clearing)
                     take = min(take, _affordable)
+                # Lumber+metal fix-1 (credit-at-fill, re-rule Q4):
+                # a warehouse fill never exceeds the facility's
+                # remaining capacity at fill time, so fills ==
+                # credited and no deferred-credit race can short
+                # the stock. Guarded by the same pre-fix-control
+                # flag as the affordability cap, so control runs
+                # stay bit-identical.
+                if (good in ("lumber", "metal")
+                        and buyer_key.startswith("warehouse:")
+                        and not getattr(
+                            self, "_tc1_pre_fix_control", False)):
+                    _wb_room = self._tc1_warehouse_buyer(buyer_key)
+                    if _wb_room is not None:
+                        take = min(
+                            take,
+                            self.cw.warehouse_capacity_remaining(
+                                _wb_room.facility, good))
                 if take <= 0 and not getattr(
                         self, "_tc1_pre_fix_control", False):
                     break
@@ -2248,13 +2245,36 @@ class MarketWorld:
                             self._tc1_op_fills_pending.get(op_id, 0.0)
                             + take)
                     elif buyer_key.startswith("warehouse:"):
-                        # The fill credits the NAMED warehouse,
-                        # never the country pool.
+                        # Fix-1 credit-at-fill: the fill credits
+                        # the NAMED warehouse NOW, never the country
+                        # pool, never deferred. The take was capped
+                        # at remaining capacity above, so credited
+                        # == filled; the gap record stays as the
+                        # detector and must never fire.
                         tc1_warehouse_bought += take
-                        _wc = (buyer_key, good)
-                        self._tc1_warehouse_pending[_wc] = (
-                            self._tc1_warehouse_pending.get(_wc, 0.0)
-                            + take)
+                        _wb_fill = self._tc1_warehouse_buyer(buyer_key)
+                        if _wb_fill is not None:
+                            _room_now = (
+                                self.cw.warehouse_capacity_remaining(
+                                    _wb_fill.facility, good))
+                            _credit_now = min(take, _room_now)
+                            if _credit_now > 0:
+                                _wb_fill.facility.stock[good] = (
+                                    _wb_fill.facility.stock.get(good, 0.0)
+                                    + _credit_now)
+                                _wb_fill.facility.bought[good] = (
+                                    _wb_fill.facility.bought.get(good, 0.0)
+                                    + _credit_now)
+                            if _credit_now < take - 1e-9:
+                                self.warehouse_credit_gaps.append({
+                                    "day": day,
+                                    "facility_id":
+                                        _wb_fill.facility.entity_id,
+                                    "town": _wb_fill.facility.town,
+                                    "good": good,
+                                    "pending": take,
+                                    "credited": _credit_now,
+                                    "shortfall": take - _credit_now})
                     elif buyer_key.startswith("pool:"):
                         tc1_pool_bought += take
                         _pc = (buyer_key[5:], good)
@@ -2802,6 +2822,20 @@ class MarketWorld:
                         and clearing is not None and clearing > 0):
                     _pool_buyer = self._tc1_buyer_for(buyer_key)
                     take = min(take, max(0.0, _pool_buyer.cash / clearing))
+                # Lumber+metal fix-1 (credit-at-fill, re-rule Q4):
+                # a warehouse fill never exceeds the facility's
+                # remaining capacity at fill time, so fills ==
+                # credited. Same pre-fix-control guard as Phase 3.
+                if (good in ("lumber", "metal")
+                        and buyer_key.startswith("warehouse:")
+                        and not getattr(
+                            self, "_tc1_pre_fix_control", False)):
+                    _wb4_room = self._tc1_warehouse_buyer(buyer_key)
+                    if _wb4_room is not None:
+                        take = min(
+                            take,
+                            self.cw.warehouse_capacity_remaining(
+                                _wb4_room.facility, good))
                 if buyer_key == "household":
                     shadow += take * clearing
                     self.mkt_shadow_total += take * clearing
@@ -2874,14 +2908,34 @@ class MarketWorld:
                             self._tc1_op_fills_pending.get(it[3], 0.0)
                             + take)
                     elif buyer_key.startswith("warehouse:"):
+                        # Fix-1 credit-at-fill: credit the NAMED
+                        # warehouse NOW (take was capped at remaining
+                        # capacity above, so credited == filled).
+                        # The gap record stays as the detector.
                         tc1_warehouse_bought += take
-                        _wc = (buyer_key, good)
-                        self._tc1_warehouse_pending[_wc] = (
-                            self._tc1_warehouse_pending.get(_wc, 0.0)
-                            + take)
                         if good in ("lumber", "metal"):
                             _fac = getattr(buyer_c, "facility", None)
                             if _fac is not None:
+                                _room4 = (
+                                    self.cw.warehouse_capacity_remaining(
+                                        _fac, good))
+                                _credit4 = min(take, _room4)
+                                if _credit4 > 0:
+                                    _fac.stock[good] = (
+                                        _fac.stock.get(good, 0.0)
+                                        + _credit4)
+                                    _fac.bought[good] = (
+                                        _fac.bought.get(good, 0.0)
+                                        + _credit4)
+                                if _credit4 < take - 1e-9:
+                                    self.warehouse_credit_gaps.append({
+                                        "day": day,
+                                        "facility_id": _fac.entity_id,
+                                        "town": _fac.town,
+                                        "good": good,
+                                        "pending": take,
+                                        "credited": _credit4,
+                                        "shortfall": take - _credit4})
                                 _fac.trade_bought_amount += (
                                     take * clearing)
                     elif buyer_key.startswith("pool:"):

@@ -115,18 +115,30 @@ def f5_90_terminal():
 
 
 def test_closure_true_up_books_unnetted_sales():
-    # TC14 eighth fix-first Q3 (register 4161-4183): re-scoped from
-    # the 90d fixture to an own 360d world, assertion reworded to the
-    # coverage rule -- a closure row books unnetted sales for a
-    # (sale_day, op) pair, not "op closed" (closure rows 691/498 at
-    # canonical scale are capped remainders for LIVE ops,
-    # _book_closure_true_ups companies.py:1567+, coverage-based).
-    # Falsifier: 0 closure rows at 360d -> FAIL.
-    world = F5World(seed=SEED)
-    for _ in range(360):
+    # TC14 eighth fix-first Q3 (register 4161-4183): own 360d world,
+    # assertion reworded to the coverage rule -- a closure row books
+    # unnetted sales for a (sale_day, op) pair, not "op closed"
+    # (closure rows 691/498 at canonical scale are capped remainders
+    # for LIVE ops, _book_closure_true_ups companies.py:1567+,
+    # coverage-based). Falsifier: 0 closure rows at 360d -> FAIL.
+    # Re-scoped (lumber+metal re-rule Q3): the plain 360d F5World
+    # books no true-up rows on the warehouse tree (spot qty
+    # collapsed), so the assertions run on the canonical
+    # construction -- HouseholdCashWorld over F5World, day-22 coal
+    # event -- where live true-up rows exist (closure 557 /
+    # terminal 49 measured on the 94ccbc6a canonical, never pinned).
+    # Same assertions, same falsifiers.
+    from world_sim.household_cash import HouseholdCashWorld
+    from world_sim.neutral_gen import TOWN_IRON
+    f5 = F5World(seed=SEED)
+    world = HouseholdCashWorld(base=f5)
+    for _day in range(1, 361):
+        if _day == 22:
+            world.base.fertility.cw.towns[TOWN_IRON].resources["coal"] = 100
         world.step()
-    mkt = world.market
-    comp = world.fertility._find_obj("CompaniesWorld")
+    mkt = f5.market
+    comp = f5.fertility._find_obj("CompaniesWorld")
+
     rows = comp.spot_margin_rows
     assert rows, "no margin row booked in 360 days"
     closure = [r for r in rows if r.get("true_up") == "closure"]
@@ -169,13 +181,32 @@ def test_closure_true_up_books_unnetted_sales():
     assert not any("spot margin coverage" in g for g in gaps)
 
 
-def test_terminal_true_up_nets_final_day_sales(f5_90_terminal):
-    mkt = f5_90_terminal.market
-    comp = f5_90_terminal.fertility._find_obj("CompaniesWorld")
+def test_terminal_true_up_nets_final_day_sales():
+    # Re-scoped (lumber+metal re-rule Q3): the 90d fixture books no
+    # terminal rows on the warehouse tree (no final-day sales at
+    # day 90), so the terminal falsifier runs on the canonical-scale
+    # world where final-day sales exist. Same assertions: every
+    # final-day pair has a terminal row netting it exactly, leg
+    # splits sum to the final-day writer totals, no 2b on terminal
+    # rows, no coverage gaps.
+    from world_sim.household_cash import HouseholdCashWorld
+    from world_sim.neutral_gen import TOWN_IRON
+    f5 = F5World(seed=SEED)
+    world = HouseholdCashWorld(base=f5)
+    for _day in range(1, 361):
+        if _day == 22:
+            world.base.fertility.cw.towns[TOWN_IRON].resources["coal"] = 100
+        world.step()
+    mkt = f5.market
+    comp = f5.fertility._find_obj("CompaniesWorld")
+    comp.true_up_terminal(
+        mkt.spot_sold_by_op, 360,
+        contract_by_op=mkt.contract_sold_by_op,
+        distributor_by_op=mkt.distributor_bought_by_op)
     rows = comp.spot_margin_rows
     terminal = [r for r in rows if r.get("true_up") == "terminal"]
     assert terminal, "no terminal true-up row booked"
-    assert all(int(r["day"]) == FIXTURE_DAYS for r in terminal)
+    assert all(int(r["day"]) == 360 for r in terminal)
     # :23625: final-day pairs are the union of the three netted legs.
     _sold_u = {}
     for _src in (mkt.spot_sold_by_op, mkt.contract_sold_by_op,
@@ -183,8 +214,8 @@ def test_terminal_true_up_nets_final_day_sales(f5_90_terminal):
         for _k, _v in _src.items():
             _sold_u[_k] = _sold_u.get(_k, 0.0) + float(_v)
     final_pairs = {(op, qty) for (day, op), qty in _sold_u.items()
-                   if day == FIXTURE_DAYS and float(qty) > 0.0}
-    assert final_pairs, "no final-day sales recorded in 90 days"
+                   if day == 360 and float(qty) > 0.0}
+    assert final_pairs, "no final-day sales recorded in 360 days"
     for op, qty in sorted(final_pairs):
         tu = [r for r in terminal if str(r["operation_id"]) == op]
         assert tu, f"final-day op {op} has no terminal row"
@@ -200,11 +231,11 @@ def test_terminal_true_up_nets_final_day_sales(f5_90_terminal):
     assert sum(float(r.get("contract_sold_qty", 0.0))
                for r in terminal) == pytest.approx(
         sum(float(q) for (d, _o), q in mkt.contract_sold_by_op.items()
-            if d == FIXTURE_DAYS), abs=TOL)
+            if d == 360), abs=TOL)
     assert sum(float(r.get("distributor_sold_qty", 0.0))
                for r in terminal) == pytest.approx(
         sum(float(q) for (d, _o), q in mkt.distributor_bought_by_op.items()
-            if d == FIXTURE_DAYS), abs=TOL)
+            if d == 360), abs=TOL)
     assert all(float(r.get("distributor_2b_qty", 0.0)) == pytest.approx(
         0.0, abs=TOL) for r in terminal)
     _, _, gaps = mkt.validate()
@@ -552,36 +583,90 @@ def test_f2_shifted_duplicate_ordinary_row_fails_validation():
 
 
 def test_rate_source_live_op_no_ordinary_row_fixture():
-    # Rate-source re-proof (fix 1 §3 item 5, re-run under fix 2):
-    # ent_fenley_power_distribution_1 has live margin 2.0 and no
-    # ordinary row, and sold 0 on every day of the fixture, so the
-    # fabricated sale day's sold qty is set to 1.0 (same fixture
-    # construction as the bare pair) and the row nets exactly it. A
-    # row priced at the live margin 2.0 passes every new check
-    # EXCEPT the fix-5 never-booked gap: the distributor kind never
-    # gets a _merge_day row (companies.py:1250), so any ordinary row
-    # on the pair is a named gap (X8). The same row priced at margin
-    # + 0.5 (2.5) fails with a rate gap plus the never-booked gap --
-    # no due, sold_qty, lifespan, over-netted or duplicate gap fires
-    # alongside them.
-    world = _fixture_90()
-    mkt = world.market
-    op = mkt.cw.operations["ent_fenley_power_distribution_1"]
-    assert float(op.margin) == pytest.approx(2.0, abs=TOL)
-    comp = world.fertility._find_obj("CompaniesWorld")
-    assert not any(not r.get("true_up")
-                   and str(r["operation_id"])
-                   == "ent_fenley_power_distribution_1"
-                   for r in comp.spot_margin_rows)
-    _sale = int(getattr(op, "opened_day", 0)) + 5
+    # Rate-source re-proof (fix 1 §3 item 5, re-run under fix 2).
+    # Re-scoped (lumber+metal re-rule Q3): ent_fenley_power_
+    # distribution_1 never forms on the warehouse tree, and the 90d
+    # fixture holds NO never-booked op at all (probe2: 21 ops, all
+    # kind construction, 0 power_distribution) -- so the fabricated
+    # pair uses a live never-booked op selected at test time on the
+    # canonical-scale world (360d, HouseholdCashWorld over F5World,
+    # day-22 coal event; probe3: 262 candidates, incl.
+    # ent_corshire_power_distribution_1, distributor kind, margin
+    # 2.0, capacity 8.96, opened_day 61). Predicate: registry
+    # company None or kind generator/distributor, live margin > 0,
+    # capacity >= 1.0, sold 0 on every day in all three legs, no
+    # ordinary row, opened_day <= 354; prefer a power_distribution
+    # op. The fabricated sale day's sold qty is set to 1.0 (same
+    # fixture construction as the bare pair) and the row nets exactly
+    # it. A row priced at the live margin passes every new check
+    # EXCEPT the fix-5 never-booked gap: generator/distributor kinds
+    # never get a _merge_day row (companies.py:1250), so any ordinary
+    # row on the pair is a named gap (X8). The same row priced at
+    # margin + 0.5 fails with a rate gap plus the never-booked gap
+    # -- no due, sold_qty, lifespan, over-netted or duplicate gap
+    # fires alongside them.
+    from world_sim.household_cash import HouseholdCashWorld
+    from world_sim.neutral_gen import TOWN_IRON
+    f5 = F5World(seed=SEED)
+    world = HouseholdCashWorld(base=f5)
+    for _day in range(1, 361):
+        if _day == 22:
+            world.base.fertility.cw.towns[TOWN_IRON].resources["coal"] = 100
+        world.step()
+    mkt = f5.market
+    comp = f5.fertility._find_obj("CompaniesWorld")
+    _reg = getattr(comp, "registry", None)
+    assert _reg is not None, "no registry on the canonical world"
+    _cands = []
+    for _o in sorted(mkt.cw.operations.values(),
+                     key=lambda o: o.entity_id):
+        try:
+            _cc = _reg.company_for_source(_o.entity_id)
+        except Exception:
+            _cc = None
+        if _cc is not None and getattr(_cc, "kind", None) not in (
+                "generator", "distributor"):
+            continue
+        if float(getattr(_o, "margin", 0.0) or 0.0) <= 0:
+            continue
+        if float(getattr(_o, "capacity", 0.0) or 0.0) < 1.0:
+            continue
+        if int(getattr(_o, "opened_day", 999)) > 354:
+            continue
+        if any(float(q) > 0
+               for (d, oid), q in mkt.spot_sold_by_op.items()
+               if oid == _o.entity_id):
+            continue
+        if any(float(q) > 0
+               for (d, oid), q in mkt.contract_sold_by_op.items()
+               if oid == _o.entity_id):
+            continue
+        if any(float(q) > 0
+               for (d, oid), q in mkt.distributor_bought_by_op.items()
+               if oid == _o.entity_id):
+            continue
+        if any(not r.get("true_up")
+               and str(r["operation_id"]) == _o.entity_id
+               for r in comp.spot_margin_rows):
+            continue
+        _cands.append(_o)
+    assert _cands, "no live never-booked op on the canonical world"
+    _pd = [o for o in _cands if "power_distribution" in o.entity_id]
+    op = _pd[0] if _pd else _cands[0]
+    _op_id = op.entity_id
+    _margin = float(op.margin)
     _cap = float(op.capacity)
-    mkt.spot_sold_by_op[(_sale, "ent_fenley_power_distribution_1")] = 1.0
+    _sale = int(getattr(op, "opened_day", 0)) + 5
+    mkt.spot_sold_by_op[(_sale, _op_id)] = 1.0
     comp.spot_margin_rows.append({
         "day": _sale + 1,
-        "operation_id": "ent_fenley_power_distribution_1",
-        "town": "Fenley", "output_basis": "capacity", "margin_rate": 2.0,
-        "margin_due": _cap * 2.0, "sold_qty": 1.0, "margin_on_sold": 2.0,
-        "margin_paid_from_capital": _cap * 2.0 - 2.0, "true_up": ""})
+        "operation_id": _op_id,
+        "town": str(getattr(op, "town", "Fenley")),
+        "output_basis": "capacity", "margin_rate": _margin,
+        "margin_due": _cap * _margin, "sold_qty": 1.0,
+        "margin_on_sold": _margin,
+        "margin_paid_from_capital": _cap * _margin - _margin,
+        "true_up": ""})
     _, _, gaps = mkt.validate()
     # Fix 5 (iii): the consistent row fires ONLY the never-booked
     # gap -- the rate source still reads the live margin 2.0, and
@@ -590,11 +675,13 @@ def test_rate_source_live_op_no_ordinary_row_fixture():
     assert len(_new) == 1, f"expected only the never-booked gap: {_new}"
     assert any("spot margin split: ordinary row present on "
                "never-booked pair" in g
-               and "ent_fenley_power_distribution_1" in g for g in _new)
-    comp.spot_margin_rows[-1]["margin_rate"] = 2.5
-    comp.spot_margin_rows[-1]["margin_on_sold"] = 2.5
-    comp.spot_margin_rows[-1]["margin_due"] = _cap * 2.5
-    comp.spot_margin_rows[-1]["margin_paid_from_capital"] = _cap * 2.5 - 2.5
+               and _op_id in g for g in _new)
+    _wrong = _margin + 0.5
+    comp.spot_margin_rows[-1]["margin_rate"] = _wrong
+    comp.spot_margin_rows[-1]["margin_on_sold"] = _wrong
+    comp.spot_margin_rows[-1]["margin_due"] = _cap * _wrong
+    comp.spot_margin_rows[-1]["margin_paid_from_capital"] = (
+        _cap * _wrong - _wrong)
     valid, _, gaps = mkt.validate()
     assert not valid
     _new = _new_check_gaps(gaps)
@@ -611,7 +698,7 @@ def test_rate_source_live_op_no_ordinary_row_fixture():
     assert all(any(s in g for s in ("spot margin rate",
                                     "spot margin due",
                                     "spot margin split")) for g in _new)
-    assert any("ent_fenley_power_distribution_1" in g for g in _new)
+    assert any(_op_id in g for g in _new)
     assert not any("spot margin over-netted" in g for g in gaps)
     assert not any("spot margin duplicate" in g for g in gaps)
 
