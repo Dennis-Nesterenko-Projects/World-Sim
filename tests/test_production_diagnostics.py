@@ -266,3 +266,34 @@ def test_water_writer_expands_only_on_blocks_and_charges_capital():
     cw._water_blocks_today = {TOWN_IRON: 1}
     cw._expand_water_supply()
     assert cw.towns[TOWN_IRON].water_supply == before + 6.0
+
+
+def test_tc3_water_draw_decrements_supply_and_records():
+    # TC3 CAP-DRAW (panel register 4527-4531): the pending delivery
+    # is drawn from Town.water_supply on the next construction step;
+    # the record captures stock_before/stock_after per town.
+    cw = _world()
+    cw.day = 2
+    cw.towns[TOWN_IRON].water_supply = 100.0
+    cw._tc3_pending_water_draw = {TOWN_IRON: (1, 30.0, 0.5)}
+    cw._tc3_apply_water_draw()
+    assert cw.towns[TOWN_IRON].water_supply == 70.0
+    rec = cw._tc3_water_day()[1]
+    assert rec["deliveries"][TOWN_IRON]["delivered"] == 30.0
+    assert rec["deliveries"][TOWN_IRON]["drawn"] == 30.0
+    assert rec["deliveries"][TOWN_IRON]["stock_before"] == 100.0
+    assert rec["deliveries"][TOWN_IRON]["stock_after"] == 70.0
+    assert rec["deliveries"][TOWN_IRON]["price"] == 0.5
+    assert rec["deliveries"][TOWN_IRON]["billed"] == 15.0
+    assert rec["tc3_water_delivered"] == 30.0
+    assert rec["tc3_water_drawn"] == 30.0
+    # Pending is consumed: a second call draws nothing.
+    cw._tc3_apply_water_draw()
+    assert cw.towns[TOWN_IRON].water_supply == 70.0
+    # Stale entry (delivery day not yesterday) is skipped, never drawn.
+    cw.day = 5
+    cw._tc3_pending_water_draw = {TOWN_IRON: (1, 30.0, 0.5)}
+    cw._tc3_apply_water_draw()
+    assert cw.towns[TOWN_IRON].water_supply == 70.0
+    assert cw._tc3_water_day()[1]["tc3_water_drawn"] == 30.0
+    assert cw._tc3_pending_water_draw == {}

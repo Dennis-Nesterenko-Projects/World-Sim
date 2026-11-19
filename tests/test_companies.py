@@ -274,6 +274,60 @@ def test_utility_demand_and_shortfall_factor():
     assert factor == 0.75
 
 
+def test_tc3_water_delivery_capped_by_supply():
+    # TC3 CAP-DRAW (panel register 4527-4531): a water utility
+    # delivers only what the town's water_supply cap still holds.
+    from world_sim.companies import Utility
+    w = CompaniesWorld(seed=20261024)
+    comp = Company(entity_id="company_util_tc3", name=f"{TOWN_IRON} Water Utility",
+                   town=TOWN_IRON, kind="utility_water",
+                   sector="utilities", cash=1000.0, staff=5.0, capacity=150.0)
+    w.registry.add(comp)
+    util = Utility(company_id=comp.entity_id, kind="water",
+                   town=TOWN_IRON, status="operating")
+    w.utilities.append(util)
+    # Demand 120.0 (pop only), capacity 150.0; cap the supply below
+    # both and the delivery follows the cap.
+    w.cw.towns[TOWN_IRON].water_supply = 10.0
+    w._step_utilities()
+    assert util.delivered_today == 10.0
+    assert comp.delivered_total == 10.0
+    assert util.shortfall_today == 110.0
+    # Pending draw staged for the next construction step: (day, qty, price).
+    pend = w.cw._tc3_pending_water_draw
+    assert pend[TOWN_IRON][0] == w.day
+    assert pend[TOWN_IRON][1] == 10.0
+    assert pend[TOWN_IRON][2] == 0.5
+    # A generous cap does not bind: delivery is min(capacity, demand).
+    w.cw.towns[TOWN_IRON].water_supply = 10000.0
+    w._step_utilities()
+    assert util.delivered_today == 120.0
+
+
+def test_tc3_merge_day_records_water_debit_rows():
+    # TC3: _merge_day reads yesterday's draw record and appends one
+    # debit row per (day, town); debit == drawn, no cash leg.
+    w = CompaniesWorld(seed=20261024)
+    cw = w.cw
+    w.day = 5
+    cw._tc3_water_day()[4] = {
+        "deliveries": {TOWN_IRON: {
+            "delivered": 30.0, "drawn": 30.0,
+            "stock_before": 400.0, "stock_after": 370.0,
+            "price": 0.5, "billed": 15.0}},
+        "tc3_water_delivered": 30.0, "tc3_water_drawn": 30.0}
+    w._merge_day()
+    rows = getattr(cw, "tc3_debit_rows", [])
+    assert len(rows) == 1
+    assert rows[0]["day"] == 4
+    assert rows[0]["town"] == TOWN_IRON
+    assert rows[0]["delivered"] == 30.0
+    assert rows[0]["drawn"] == 30.0
+    assert rows[0]["debit"] == 30.0
+    assert rows[0]["price"] == 0.5
+    assert rows[0]["billed"] == 15.0
+
+
 def test_companies_run_short():
     w = CompaniesWorld(seed=20261024)
     w.run(20)

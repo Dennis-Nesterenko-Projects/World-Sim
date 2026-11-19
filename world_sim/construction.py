@@ -1810,6 +1810,71 @@ class ConstructionWorld:
         day_rec["stock_after"][skey] = float(stock.get(key, 0.0))
         return cost, draw
 
+    def _tc3_water_day(self) -> Dict[int, Dict[str, dict]]:
+        """Per-day water draw record for the current run.
+
+        {day: {"deliveries": {town: {"delivered": float,
+        "drawn": float, "stock_before": float, "stock_after":
+        float, "price": float, "billed": float}},
+        "tc3_water_delivered": float, "tc3_water_drawn": float}}.
+        Created lazily; old checkpoints lack it, so every reader
+        uses getattr defaults. Written by _tc3_apply_water_draw
+        (called from step() before the formation phase), read by
+        CompaniesWorld._merge_day (debit rows) and by the TC3
+        settling check. Keys are DELIVERY days: the record for
+        day d is written on day d+1's construction step, when the
+        pending draw left by _step_utilities on day d is applied.
+        """
+        rec = getattr(self, "_tc3_water_day_rec", None)
+        if rec is None:
+            rec = {}
+            setattr(self, "_tc3_water_day_rec", rec)
+        return rec
+
+    def _tc3_apply_water_draw(self) -> None:
+        """Draw yesterday's water deliveries from Town.water_supply.
+
+        Called from step() before the formation phase, so the
+        reduced cap bites the same day's formation gates and
+        _expand_water_supply (after formation) can raise it again
+        on proven blocks. Delivered was capped at the cap when
+        _step_utilities computed it, and nothing else writes
+        water_supply, so stock_before >= delivered and the cap
+        never goes negative; the record captures stock_before /
+        stock_after per town so the settling check verifies it
+        rather than assuming it. A missing town, a non-positive
+        delivery, or a stale entry (delivery day not yesterday)
+        is skipped, never drawn.
+        """
+        pend = getattr(self, "_tc3_pending_water_draw", None)
+        if not pend:
+            return
+        for town, entry in sorted(pend.items()):
+            day_d, delivered, price = entry
+            if int(day_d) != int(self.day) - 1:
+                continue
+            town_obj = self.towns.get(town)
+            if town_obj is None:
+                continue
+            delivered = float(delivered)
+            if delivered <= 0:
+                continue
+            before = float(town_obj.water_supply)
+            drawn = min(delivered, max(0.0, before))
+            town_obj.water_supply = before - drawn
+            day_rec = self._tc3_water_day().setdefault(int(day_d), {
+                "deliveries": {}, "tc3_water_delivered": 0.0,
+                "tc3_water_drawn": 0.0})
+            day_rec["deliveries"][str(town)] = {
+                "delivered": delivered, "drawn": drawn,
+                "stock_before": before,
+                "stock_after": float(town_obj.water_supply),
+                "price": float(price),
+                "billed": delivered * float(price)}
+            day_rec["tc3_water_delivered"] += delivered
+            day_rec["tc3_water_drawn"] += drawn
+        self._tc3_pending_water_draw = {}
+
     def _t16_input_unit_cost(self, item: str) -> float:
         """$ per unit of one in-scope input (same pricing as
         _margin: RESOURCE_PRICES for raw inputs, TRANSFORMS price
@@ -5166,6 +5231,12 @@ class ConstructionWorld:
         # output is 0 and the starvation is starve-recorded,
         # never silent. Unknown deposits extract nothing.
         self._decrement_planet_stocks()
+        # TC3 CAP-DRAW (panel register 4527-4531): apply
+        # yesterday's water deliveries against Town.water_supply
+        # BEFORE the formation phase, so the reduced cap bites the
+        # same day's formation gates (and _expand_water_supply,
+        # after formation, can raise it again on proven blocks).
+        self._tc3_apply_water_draw()
         # FORMATION PHASE (Tier A item 4): build the phase-scoped
         # index, run the formation loops, discard it -- in a
         # finally so it can never leak into _process_permits or

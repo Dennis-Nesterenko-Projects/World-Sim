@@ -1588,6 +1588,30 @@ class CompaniesWorld:
         # yesterday's sales for the operations still present.
         self._book_closure_true_ups()
 
+        # TC3 (panel register 4527-4531): the water draw is an
+        # ownerless-source stock debit -- no cash leg, no supplier
+        # company to credit (the cap is Town.water_supply, not a
+        # producer's stock). _merge_day runs before _step_utilities,
+        # so it reads yesterday's completed draw record: the debit
+        # rows are the companies-layer audit trail for the debit
+        # ConstructionWorld applied on this day's step. One row per
+        # (day, town) with a draw; debit == drawn by construction.
+        _tc3_day = getattr(cw, "_tc3_water_day", None)
+        _tc3_rec = _tc3_day().get(self.day - 1, {}) if _tc3_day is not None else {}
+        if _tc3_rec.get("deliveries"):
+            _tc3_rows = getattr(cw, "tc3_debit_rows", None)
+            if _tc3_rows is None:
+                _tc3_rows = cw.tc3_debit_rows = []
+            for _town, _e in sorted(_tc3_rec["deliveries"].items()):
+                _tc3_rows.append({
+                    "day": int(self.day - 1), "town": str(_town),
+                    "kind": "water",
+                    "delivered": float(_e["delivered"]),
+                    "drawn": float(_e["drawn"]),
+                    "debit": float(_e["drawn"]),
+                    "price": float(_e["price"]),
+                    "billed": float(_e["billed"])})
+
         # Service companies.
         from world_sim.services import SERVICE_NEEDS as _NEEDS
         for biz in self.svc.businesses:
@@ -2228,7 +2252,18 @@ class CompaniesWorld:
                     continue
                 comp = self.registry.companies[util.company_id]
                 demand = self._utility_demand(kind, town)
-                delivered = min(comp.capacity, demand)
+                # TC3 CAP-DRAW (panel register 4527-4531): a water
+                # utility delivers only what the town's water_supply
+                # cap still holds; the delivery is drawn from that
+                # cap by ConstructionWorld on the next day's step
+                # (1-day lag: _merge_day reads the record for day
+                # d-1). Other utilities are uncapped (no stock).
+                if kind == "water":
+                    _supply = float(getattr(
+                        self.cw.towns.get(town), "water_supply", 0.0) or 0.0)
+                    delivered = min(comp.capacity, demand, max(0.0, _supply))
+                else:
+                    delivered = min(comp.capacity, demand)
                 shortfall = max(0.0, demand - delivered)
                 # Privatised utilities charge a 20% private markup
                 # (see _step_privatisation); public utilities charge
@@ -2263,6 +2298,17 @@ class CompaniesWorld:
                 util.delivered_today = delivered
                 util.demand_today = demand
                 util.shortfall_today = shortfall
+                # TC3: stage the delivery for the next construction
+                # step's draw (pending dict on cw -- data only; the
+                # MUTATION of Town.water_supply lives in
+                # construction.py). price is the billed per-unit
+                # price (spec x multiplier x scarcity) for the
+                # debit-row record.
+                if kind == "water" and delivered > 0:
+                    _pend = getattr(self.cw, "_tc3_pending_water_draw", None)
+                    if _pend is None:
+                        _pend = self.cw._tc3_pending_water_draw = {}
+                    _pend[town] = (int(self.day), float(delivered), float(price))
                 util.billed_total += revenue
                 # Shortfall effects (documented, next-day hooks).
                 share = (shortfall / demand) if demand > 0 else 0.0

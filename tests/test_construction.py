@@ -867,3 +867,66 @@ class TestGeneratorFuelSale(unittest.TestCase):
         for _eid in sorted(_suppliers):
             self.assertGreater(sold.get(_eid, 0.0), 0.0,
                                msg=f"resolved coal supplier {_eid} never sold fuel")
+
+
+class TestWaterSourceDraw(unittest.TestCase):
+    """TC3: water utility delivery is drawn from Town.water_supply
+    (gaps-log:14715, panel Q3). Micro-tests pin the cap + draw +
+    debit rows; the canonical twin pins the identities end to end
+    over 360d (1-day lag: delivery-days 1..359 recorded).
+    """
+
+    def test_canonical_360d_water_draw(self):
+        from world_sim.f5_world import F5World
+        from world_sim.household_cash import HouseholdCashWorld
+        f5 = F5World(seed=20261024)
+        world = HouseholdCashWorld(base=f5)
+        cw = f5.fertility.cw
+        for day in range(1, 361):
+            if day == 22:
+                world.base.fertility.cw.towns[TOWN_IRON].resources["coal"] = 100
+            world.step()
+        # Keys exist on the build tree (parent: absent -> FAIL).
+        recs = cw._tc3_water_day()
+        self.assertTrue(len(recs) > 0, msg="no tc3 day records")
+        delivered = sum(r.get("tc3_water_delivered", 0.0) for r in recs.values())
+        drawn = sum(r.get("tc3_water_drawn", 0.0) for r in recs.values())
+        self.assertGreater(delivered, 0.0)
+        self.assertGreater(drawn, 0.0)
+        days = {d for d, r in recs.items() if r.get("tc3_water_delivered", 0.0) > 1e-9}
+        self.assertGreaterEqual(len(days), 10)
+        self.assertGreaterEqual(delivered, 10.0)
+        # Identities, 1e-6: delivery == drawn, stock (before - after
+        # == drawn per town), debit (rows == drawn per day, count + sum).
+        max_dd = 0.0
+        max_stock = 0.0
+        for d, r in recs.items():
+            for town, e in (r.get("deliveries", {}) or {}).items():
+                max_dd = max(max_dd, abs(float(e["delivered"]) - float(e["drawn"])))
+                max_stock = max(max_stock, abs(
+                    (float(e["stock_before"]) - float(e["stock_after"])) - float(e["drawn"])))
+        self.assertLessEqual(max_dd, 1e-6)
+        self.assertLessEqual(max_stock, 1e-6)
+        debit = {}
+        debit_count = 0
+        for row in getattr(cw, "tc3_debit_rows", []) or []:
+            debit[int(row["day"])] = debit.get(int(row["day"]), 0.0) + float(row["debit"])
+            debit_count += 1
+        max_debit = 0.0
+        for d, r in recs.items():
+            max_debit = max(max_debit, abs(
+                debit.get(d, 0.0) - r.get("tc3_water_drawn", 0.0)))
+        self.assertLessEqual(max_debit, 1e-6)
+        entries = sum(len(r.get("deliveries", {})) for r in recs.values())
+        self.assertEqual(debit_count, entries)
+        # Cap-draw: per-town source, so the delivered towns are the
+        # drawn towns, each town delivered >= 1 over the run.
+        towns_d = {t for r in recs.values() for t in r.get("deliveries", {})}
+        self.assertGreater(len(towns_d), 0)
+        for t in sorted(towns_d):
+            tot = sum(float(e["delivered"]) for r in recs.values()
+                      for tt, e in (r.get("deliveries", {}) or {}).items() if tt == t)
+            self.assertGreaterEqual(tot, 1.0)
+        # The cap never goes negative.
+        for t, tobj in cw.towns.items():
+            self.assertGreaterEqual(float(tobj.water_supply), 0.0)
