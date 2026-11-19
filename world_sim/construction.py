@@ -217,8 +217,8 @@ STARVATION_GRACE_FLOOR_DAYS = 30
 # re-derived the first entry arithmetic (shortfall ~2542 units). Probe
 # values: expansion is demand-proven only (a water block that day),
 # costed from pool capital, capped per town per day.
-WATER_EXPANSION_PER_DAY = 6.0  # supply units per town per blocked day
-WATER_EXPANSION_COST_PER_UNIT = 5.0  # $ per supply unit, pool capital
+WATER_EXPANSION_PER_DAY = 300.0  # supply units per town per blocked day
+WATER_EXPANSION_COST_PER_UNIT = 0.10  # $ per supply unit, pool capital
 ACADEMIA_SITE = {
     # stage: (students, faculty, construction workers, duration days)
     2: (100.0, 10.0, 20.0, 4),

@@ -256,8 +256,8 @@ def test_water_writer_expands_only_on_blocks_and_charges_capital():
     assert cw.towns[TOWN_IRON].water_supply == before
     cw._water_blocks_today = {TOWN_IRON: 3}
     cw._expand_water_supply()
-    assert cw.towns[TOWN_IRON].water_supply == before + 6.0
-    assert cw.water_expansion_by_town[TOWN_IRON] == 6.0
+    assert cw.towns[TOWN_IRON].water_supply == before + 300.0
+    assert cw.water_expansion_by_town[TOWN_IRON] == 300.0
     assert len(cw.water_expansion_log) == 1
     assert cw.water_expansion_log[0]["cost"] == 30.0
     assert cw.pool_capital(cw._country_of_town(TOWN_IRON)) == 10000.0 - 30.0
@@ -265,7 +265,7 @@ def test_water_writer_expands_only_on_blocks_and_charges_capital():
     cw.set_capital(TOWN_IRON, 0.0)
     cw._water_blocks_today = {TOWN_IRON: 1}
     cw._expand_water_supply()
-    assert cw.towns[TOWN_IRON].water_supply == before + 6.0
+    assert cw.towns[TOWN_IRON].water_supply == before + 300.0
 
 
 def test_tc3_water_draw_decrements_supply_and_records():
