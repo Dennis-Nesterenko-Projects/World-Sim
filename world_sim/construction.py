@@ -1738,6 +1738,78 @@ class ConstructionWorld:
             setattr(self, "_t16_draw_day_rec", rec)
         return rec
 
+    def _tc2_fuel_day(self) -> Dict[int, Dict[str, dict]]:
+        """Per-day generator-fuel draw record for the current run.
+
+        {day: {"draws": {gen_eid: {"town": str, "draws": {"coal":
+        {"qty": float, "cost": float, "supplier_town": str,
+        "supplier_eid": str}}, "cost_total": float}},
+        "tc2_fuel_paid": float, "tc2_coal_burned": float,
+        "shortfall": {town: float}, "stock_before": {"town|coal":
+        float}, "stock_after": {"town|coal": float}}}. Created
+        lazily; old checkpoints lack it, so every reader uses
+        getattr defaults. Written by _grid_allocate (via
+        _tc2_draw_fuel), read by CompaniesWorld._merge_day
+        (supplier credit) and by the TC2 settling check.
+        """
+        rec = getattr(self, "_tc2_fuel_day_rec", None)
+        if rec is None:
+            rec = {}
+            setattr(self, "_tc2_fuel_day_rec", rec)
+        return rec
+
+    def _tc2_draw_fuel(self, op, fuel_burned, cache):
+        """Draw one generator's burned coal from
+        _input_stock_by_town and record it in the TC2 day record.
+        Returns (fuel_cost, drawn). The draw is capped at the
+        supplier town's stock; the payment is exactly drawn x
+        RESOURCE_PRICES["coal"], so the fuel payment == the
+        recorded draw cost by construction. A missing stock (the
+        feed never ran, e.g. a direct _grid_allocate call in a
+        unit fixture) or no coal-mine supplier records a shortfall
+        and pays nothing -- the generator keeps its output (the
+        rate cap already allowed it) but buys no fuel.
+        """
+        day_rec = self._tc2_fuel_day().setdefault(self.day, {
+            "draws": {}, "tc2_fuel_paid": 0.0, "tc2_coal_burned": 0.0,
+            "shortfall": {}, "stock_before": {}, "stock_after": {}})
+        if fuel_burned <= 0:
+            return 0.0, 0.0
+        stock = getattr(self, "_input_stock_by_town", None)
+        resolved = None
+        if stock is not None:
+            resolved = self._t16_resolve_supplier("coal", str(op.town), cache)
+        if resolved is None:
+            day_rec["shortfall"][str(op.town)] = (
+                day_rec["shortfall"].get(str(op.town), 0.0) + fuel_burned)
+            return 0.0, 0.0
+        supplier_town, supplier_eid = resolved
+        key = (str(supplier_town), "coal")
+        skey = "%s|%s" % key
+        if skey not in day_rec["stock_before"]:
+            day_rec["stock_before"][skey] = float(stock.get(key, 0.0))
+        available = float(stock.get(key, 0.0))
+        draw = min(fuel_burned, available)
+        if draw <= 0:
+            day_rec["shortfall"][str(op.town)] = (
+                day_rec["shortfall"].get(str(op.town), 0.0) + fuel_burned)
+            return 0.0, 0.0
+        if draw < fuel_burned:
+            day_rec["shortfall"][str(op.town)] = (
+                day_rec["shortfall"].get(str(op.town), 0.0) + (fuel_burned - draw))
+        stock[key] = available - draw
+        cost = draw * float(RESOURCE_PRICES["coal"])
+        ent = day_rec["draws"].setdefault(op.entity_id, {
+            "town": str(op.town), "draws": {}, "cost_total": 0.0})
+        ent["draws"]["coal"] = {"qty": draw, "cost": cost,
+                                "supplier_town": str(supplier_town),
+                                "supplier_eid": str(supplier_eid)}
+        ent["cost_total"] += cost
+        day_rec["tc2_fuel_paid"] += cost
+        day_rec["tc2_coal_burned"] += draw
+        day_rec["stock_after"][skey] = float(stock.get(key, 0.0))
+        return cost, draw
+
     def _t16_input_unit_cost(self, item: str) -> float:
         """$ per unit of one in-scope input (same pricing as
         _margin: RESOURCE_PRICES for raw inputs, TRANSFORMS price
@@ -2715,6 +2787,9 @@ class ConstructionWorld:
         for line in self.lines.values():
             if line.flow > 0:
                 exported[line.source_town] += line.flow / (1.0 - line.loss) if line.loss < 1 else line.flow
+        # TC2 fuel draw: one supplier-resolution cache for the
+        # day (producer set fixed inside the production loop).
+        _tc2_cache: Dict[tuple, object] = {}
         for op in self.operations.values():
             if op.kind != "generator":
                 continue
@@ -2731,7 +2806,20 @@ class ConstructionWorld:
             spec = GENERATOR_TYPES.get(op.generator_type, GENERATOR_TYPES["coal"])
             fuel_cost = 0.0
             if spec["fuel"] == "coal":
-                fuel_cost = share * town_used_total * spec["fuel_per_output"] * RESOURCE_PRICES["coal"]
+                # TC2: the fuel payment buys coal from a mine.
+                # Draw the burned coal from _input_stock_by_town
+                # (fed with mine output by
+                # _t16_feed_and_draw_inputs, drawn by transforms
+                # first -- this loop runs after it in step()),
+                # capped at the supplier town's stock; the payment
+                # is exactly the drawn qty x the coal price, so
+                # the mine-cash delta == fuel payment AND the
+                # stock delta == amount burned, 1e-6. No pool
+                # draw, no seam re-decrement (the seam is already
+                # decremented by mine output in
+                # _decrement_planet_stocks).
+                _burned = share * town_used_total * spec["fuel_per_output"]
+                fuel_cost, _drawn = self._tc2_draw_fuel(op, _burned, _tc2_cache)
             wage = op.workforce * _wage_for(self, op.town)
             op.cash += wholesale_rev - fuel_cost - wage
         for op in self.operations.values():

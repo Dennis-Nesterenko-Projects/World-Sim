@@ -700,3 +700,170 @@ class TestTransformInputDraw(unittest.TestCase):
         self.assertEqual(cw._resource_stock_cover("herbs"), 0.0)
         self.assertEqual(cw._resource_stock_cover("fibre"), 0.0)
         self.assertGreater(cw._resource_stock_cover("grain"), 0.0)
+
+
+class TestGeneratorFuelSale(unittest.TestCase):
+    """TC2: generator fuel payment reaches a coal mine + the coal
+    stock falls by the amount burned (gaps-log:14707, panel Q3).
+    Micro-tests pin the draw + payment + credit exactly; the
+    canonical twin pins the identities end to end over 360d.
+    """
+
+    def _fuel_world(self, stock_coal=100.0):
+        w = make_world()
+        w.operations["gen_iron"] = TestGrid()._gen(TOWN_IRON)
+        mine = COperation(
+            entity_id="mine_coal", name="Coal Mine", town=TOWN_IRON,
+            output="coal", inputs={}, capacity=20.0, workforce=20.0,
+            labourers=14.0, skilled=6.0, price=1.0, margin=-1.2,
+            sector="Mine", kind="mine", resource="coal",
+            tool_stock=10.0, tool_required=10.0, training_factor=1.0)
+        w.operations["mine_coal"] = mine
+        # Seed the input stock directly (the feed loop would fill
+        # it from mine output; the draw is what this test pins).
+        w._input_stock_by_town = {(TOWN_IRON, "coal"): float(stock_coal)}
+        w.day = 1
+        return w
+
+    def test_fuel_draw_pays_mine_and_decrements_stock(self):
+        w = self._fuel_world(stock_coal=100.0)
+        gen = w.operations["gen_iron"]
+        w._grid_allocate()
+        # Single coal gen, capacity 20, cf 1.0, no lines: desired
+        # 20, town demand 12 (12000 pop x 0.001), used 12, burned
+        # 12 x 0.5 = 6.0 coal at $1.00.
+        rec = w._tc2_fuel_day()[1]
+        self.assertEqual(rec["tc2_coal_burned"], 6.0)
+        self.assertEqual(rec["tc2_fuel_paid"], 6.0)
+        ent = rec["draws"][gen.entity_id]
+        self.assertEqual(ent["draws"]["coal"]["qty"], 6.0)
+        self.assertEqual(ent["draws"]["coal"]["cost"], 6.0)
+        self.assertEqual(ent["draws"]["coal"]["supplier_eid"], "mine_coal")
+        self.assertEqual(ent["draws"]["coal"]["supplier_town"], TOWN_IRON)
+        self.assertEqual(w._input_stock_by_town[(TOWN_IRON, "coal")], 94.0)
+        # Generator cash: 1000 + wholesale 12x4 - fuel 6 - wage 20x2.
+        self.assertAlmostEqual(gen.cash, 1002.0, places=9)
+        self.assertEqual(rec["shortfall"], {})
+
+    def test_fuel_draw_shortfall_pays_nothing(self):
+        w = self._fuel_world(stock_coal=0.0)
+        gen = w.operations["gen_iron"]
+        w._grid_allocate()
+        rec = w._tc2_fuel_day()[1]
+        self.assertEqual(rec["tc2_coal_burned"], 0.0)
+        self.assertEqual(rec["tc2_fuel_paid"], 0.0)
+        self.assertEqual(rec["draws"], {})
+        self.assertEqual(rec["shortfall"][TOWN_IRON], 6.0)
+        # No fuel bought: 1000 + 48 - 0 - 40.
+        self.assertAlmostEqual(gen.cash, 1008.0, places=9)
+
+    def test_merge_day_credits_supplier_mine_cash(self):
+        from world_sim.companies import CompaniesWorld, Company
+        w = CompaniesWorld(seed=20261024)
+        cw = w.cw
+        mine = COperation(
+            entity_id="mine_coal", name="Coal Mine", town=TOWN_IRON,
+            output="coal", inputs={}, capacity=20.0, workforce=20.0,
+            labourers=14.0, skilled=6.0, price=1.0, margin=0.0,
+            sector="Mine", kind="mine", resource="coal",
+            tool_stock=10.0, tool_required=10.0, training_factor=1.0)
+        cw.operations["mine_coal"] = mine
+        gen = TestGrid()._gen(TOWN_IRON)
+        cw.operations["gen_iron"] = gen
+        w._sync_companies_from_backbone()
+        sup = w.registry.company_for_source("mine_coal")
+        self.assertIsNotNone(sup)
+        # Margin 0.0 isolates the credit: the mine's own booking
+        # moves its cash by exactly 0.
+        self.assertEqual(sup.cash, 0.0)
+        w.day = 1
+        cw._tc2_fuel_day()[1] = {
+            "draws": {gen.entity_id: {
+                "town": TOWN_IRON,
+                "draws": {"coal": {"qty": 6.0, "cost": 6.0,
+                                   "supplier_town": TOWN_IRON,
+                                   "supplier_eid": "mine_coal"}},
+                "cost_total": 6.0}},
+            "tc2_fuel_paid": 6.0, "tc2_coal_burned": 6.0,
+            "shortfall": {}, "stock_before": {}, "stock_after": {}}
+        before = sup.cash
+        w._merge_day()
+        self.assertAlmostEqual(sup.cash - before, 6.0, places=9)
+        rows = getattr(cw, "tc2_credit_rows", [])
+        self.assertEqual(len(rows), 1)
+        self.assertEqual(rows[0]["supplier_eid"], "mine_coal")
+        self.assertEqual(rows[0]["cost"], 6.0)
+        self.assertEqual(rows[0]["qty"], 6.0)
+
+    def test_canonical_360d_fuel_sale(self):
+        from world_sim.f5_world import F5World
+        from world_sim.household_cash import HouseholdCashWorld
+        f5 = F5World(seed=20261024)
+        world = HouseholdCashWorld(base=f5)
+        cw = f5.fertility.cw
+        for day in range(1, 361):
+            if day == 22:
+                world.base.fertility.cw.towns[TOWN_IRON].resources["coal"] = 100
+            world.step()
+        # Keys exist on the build tree (parent: absent -> FAIL).
+        recs = cw._tc2_fuel_day()
+        self.assertTrue(len(recs) > 0, msg="no tc2 day records")
+        paid = sum(r.get("tc2_fuel_paid", 0.0) for r in recs.values())
+        burned = sum(r.get("tc2_coal_burned", 0.0) for r in recs.values())
+        self.assertGreater(paid, 0.0)
+        self.assertGreater(burned, 0.0)
+        days = {d for d, r in recs.items() if r.get("tc2_fuel_paid", 0.0) > 1e-9}
+        self.assertGreaterEqual(len(days), 10)
+        # Identities, 1e-6: money (paid == burned x $1.00), stock
+        # (before - after == burned per key), credit (rows == paid).
+        max_money = 0.0
+        max_stock = 0.0
+        for d, r in recs.items():
+            max_money = max(max_money, abs(
+                r.get("tc2_fuel_paid", 0.0) - r.get("tc2_coal_burned", 0.0) * 1.0))
+            drawn = {}
+            for ent in (r.get("draws", {}) or {}).values():
+                for item, dd in (ent.get("draws", {}) or {}).items():
+                    if item != "coal":
+                        continue
+                    k = "%s|%s" % (dd["supplier_town"], "coal")
+                    drawn[k] = drawn.get(k, 0.0) + float(dd["qty"])
+            for k, q in drawn.items():
+                before = float((r.get("stock_before", {}) or {}).get(k, 0.0))
+                after = float((r.get("stock_after", {}) or {}).get(k, 0.0))
+                max_stock = max(max_stock, abs((before - after) - q))
+        self.assertLessEqual(max_money, 1e-6)
+        self.assertLessEqual(max_stock, 1e-6)
+        credit = {}
+        for row in getattr(cw, "tc2_credit_rows", []) or []:
+            credit[int(row["day"])] = credit.get(int(row["day"]), 0.0) + float(row["cost"])
+        max_credit = 0.0
+        for d, r in recs.items():
+            max_credit = max(max_credit, abs(
+                credit.get(d, 0.0) - r.get("tc2_fuel_paid", 0.0)))
+        self.assertLessEqual(max_credit, 1e-6)
+        # TC2 re-rule panel #2 (register 4522-4526): resolved-supplier
+        # clause -- every town with fuel draws buys from exactly one
+        # supplier mine (T16 single-supplier-per-town); assert each
+        # resolved supplier sold > 0. Resolution is computed from the
+        # live sim, not from the credit rows.
+        sold = {}
+        for row in getattr(cw, "tc2_credit_rows", []) or []:
+            sold[row["supplier_eid"]] = sold.get(row["supplier_eid"], 0.0) + float(row["qty"])
+        _draw_towns = set()
+        for _r in recs.values():
+            for _g in (_r.get("draws", {}) or {}).values():
+                _draw_towns.add(_g.get("town"))
+        _draw_towns.discard(None)
+        _suppliers = set()
+        for _t in sorted(_draw_towns):
+            _sup = cw._t16_resolve_supplier("coal", _t, {})
+            if _sup is not None:
+                _suppliers.add(_sup[1])
+        self.assertGreater(len(_suppliers), 0, msg="no resolved coal supplier")
+        self.assertEqual(len(_suppliers), len(_draw_towns),
+                         msg="one seller per selling town")
+        self.assertLessEqual(len(_suppliers), 3)
+        for _eid in sorted(_suppliers):
+            self.assertGreater(sold.get(_eid, 0.0), 0.0,
+                               msg=f"resolved coal supplier {_eid} never sold fuel")

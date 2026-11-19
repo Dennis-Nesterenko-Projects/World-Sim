@@ -1315,6 +1315,40 @@ class CompaniesWorld:
                 comp.cash += delta
                 comp.revenue_total += max(0.0, delta)
                 _withholding = self._levy_taxes(comp, delta, 0.0, 0.0)
+                # TC2: the generator's fuel payment goes to the
+                # supplier mine's owning company (T16 supplier-
+                # credit pattern: cash + revenue_total, no tax
+                # levy on the pass-through -- the fiscal base is
+                # the netted delta, unchanged). The fuel cost was
+                # already debited from the generator company via
+                # the op.cash delta above; this is the receipt
+                # leg, never a second debit. Rows live on cw
+                # (tc2_credit_rows), separate from
+                # _t16_credit_rows so the transform settlement
+                # recomputation stays transform-only.
+                _tc2_day = getattr(cw, "_tc2_fuel_day", None)
+                _tc2_rec = _tc2_day().get(self.day, {}) if _tc2_day is not None else {}
+                _tc2_ent = _tc2_rec.get("draws", {}).get(op.entity_id, {})
+                if _tc2_ent.get("cost_total", 0.0) > 0.0:
+                    _tc2_rows = getattr(cw, "tc2_credit_rows", None)
+                    if _tc2_rows is None:
+                        _tc2_rows = cw.tc2_credit_rows = []
+                    for _item, _d in sorted(_tc2_ent.get("draws", {}).items()):
+                        _sup = self.registry.company_for_source(_d["supplier_eid"])
+                        if _sup is None:
+                            continue
+                        _sup.cash += float(_d["cost"])
+                        _sup.revenue_total += float(_d["cost"])
+                        _tc2_rows.append({
+                            "day": int(self.day),
+                            "operation_id": op.entity_id,
+                            "town": op.town,
+                            "input": _item,
+                            "qty": float(_d["qty"]),
+                            "cost": float(_d["cost"]),
+                            "supplier_town": _d["supplier_town"],
+                            "supplier_eid": _d["supplier_eid"],
+                            "supplier_company_id": _sup.entity_id})
                 # Wage trace (household cash): grid wages sit inside
                 # backbone grid cash; wage_bill_day is 0.0.
                 self._record_wage_trace(
