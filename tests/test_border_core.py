@@ -421,3 +421,146 @@ def test_totals_empty_world():
     assert t["cb_customs_storage"] == 0.0
     assert t["cb_crossings"] == 0.0
     assert "shipments" in t  # leg totals merged
+
+
+
+
+# ---------------------------------------------------------------- TC5: border double-draw guard
+# Panel #1 (register 4557-4561) ruled AUTHORIZE: _stage must write
+# staged_flow so the next scan cell sees the reduced surplus.
+# The zero-event two-country harness stages nothing on any tree
+# (75/150/360d parent runs: 0 shipments; crossings never form), so
+# these tests drive the real _scan/_stage path on the two-country
+# world with a forced crossing (the established pattern from
+# test_border_stage_registry.py) and measure the guard there.
+# Town names are seed-generated, so exporter/importer towns are read
+# off the live world, never the module constants.
+
+def _tc5_priced():
+    return {"landed_unit": 10.0, "p_exp": 9.0, "p_imp": 11.0,
+            "rate": 1.0, "tariff_rate": 0.05, "freight_imp": 2.0,
+            "delay_unit": 1.0, "duty_unit": 0.45,
+            "importer_pass": True, "exporter_pass": True}
+
+
+def _tc5_world(monkeypatch, seed=20261024, cap=60.0):
+    """Two-country world, forced crossing, stubbed spread/companies.
+
+    Spread is stubbed to pass so the staging path is reachable: the
+    live spread never passes on the zero-event harness (importer
+    clearing price never exceeds landed cost), which is why the
+    harness stages nothing. The stub changes no staging/guard logic.
+    Returns (world, exporter town, importer towns).
+    """
+    w = BorderCoreWorld(
+        seed=seed, countries=[generate_second_entry(seed)])
+    exp_towns = [t for t in w._market_towns()
+                 if w._country_of_town(t) == PRIMARY_COUNTRY_ID]
+    # The second country id is seed-generated (kelhart at 20261024,
+    # wenmont at 20261025) — read it off the live world, never the
+    # module constant.
+    second_c = next(c for c in w._countries()
+                    if c != PRIMARY_COUNTRY_ID)
+    imp_towns = [t for t in w._market_towns()
+                 if w._country_of_town(t) == second_c]
+    exp_town = exp_towns[0]
+    w._form_crossing(exp_town, PRIMARY_COUNTRY_ID,
+                     imp_towns[1], second_c, 11.0)
+    exporter = types.SimpleNamespace(entity_id="comp_exp")
+    importer = types.SimpleNamespace(entity_id="comp_imp")
+    permit = types.SimpleNamespace(decision="approved")
+    monkeypatch.setattr(w.base, "_fleet_cap", lambda: cap)
+    monkeypatch.setattr(w, "_exporter_company",
+                        lambda town, good: exporter)
+    monkeypatch.setattr(w, "_importer_company",
+                        lambda town, good: (importer, "distributor"))
+    monkeypatch.setattr(w, "_trader_permit", lambda *a, **k: permit)
+    monkeypatch.setattr(w, "_spread_test",
+                        lambda *a, **k: dict(_tc5_priced()))
+    return w, exp_town, imp_towns
+
+
+def _tc5_day_records(w, exp_town, imp_towns, day,
+                     unsold=100.0, backlog=100.0):
+    """One day of market records: exporter lumber unsold, importer
+    lumber backlog. Sets both world days so _scan/_unsold_remaining
+    agree on the day."""
+    from world_sim.market import MarketDayRecord
+    w.day = day
+    w.base.day = day
+    market = w._market()
+    market.day_records.append(MarketDayRecord(
+        day=day, town=exp_town, good="lumber",
+        unsold_flow=unsold, backlog_close=0.0))
+    for imp in imp_towns:
+        market.day_records.append(MarketDayRecord(
+            day=day, town=imp, good="lumber",
+            unsold_flow=0.0, backlog_close=backlog))
+
+
+def test_tc5_second_cell_sees_reduced_surplus(monkeypatch):
+    """Settling check, single day: two importer towns, one
+    (town, good, day). Pre-fix cell 2 logs surplus 100.0 and stages
+    60 more (total 120 > unsold 100); post-fix cell 2 logs 40.0 and
+    total staged == unsold_flow exactly."""
+    w, exp_town, imp_towns = _tc5_world(monkeypatch)
+    assert len(imp_towns) >= 2
+    _tc5_day_records(w, exp_town, imp_towns, 1)
+    w._scan()
+    cells = [e for e in w.scan_log if e["good"] == "lumber"
+             and e["exp_town"] == exp_town]
+    staged = [e for e in cells
+              if str(e["outcome"]).startswith("staged:")]
+    assert len(staged) == 2
+    assert [e["surplus"] for e in cells] == [100.0, 40.0]
+    assert w.base.staged_flow[(exp_town, "lumber", 1)] == 100.0
+    assert w.base._unsold_remaining(exp_town, "lumber") == 0.0
+    assert sum(s.qty for s in w.shipments.values()) == 100.0
+    pair = next(iter(w.formation_demand))
+    assert w.formation_demand[pair][1] == 40.0
+    assert w.formation_demand[pair][1] <= 100.0
+    passed, _checks, gaps = w.validate()
+    assert passed and not gaps
+
+
+def test_tc5_no_write_on_failed_stage(monkeypatch):
+    """A permit-refused cell writes no staged_flow: the write sits
+    strictly after the last early return in _stage."""
+    w, exp_town, imp_towns = _tc5_world(monkeypatch)
+    _tc5_day_records(w, exp_town, imp_towns, 1)
+    refused = types.SimpleNamespace(decision="denied")
+    monkeypatch.setattr(w, "_trader_permit", lambda *a, **k: refused)
+    w._scan()
+    assert w.base.staged_flow.get((exp_town, "lumber", 1), 0.0) == 0.0
+    assert len(w.shipments) == 0
+
+
+@pytest.mark.parametrize("seed", [20261024, 20261025])
+def test_tc5_ten_day_driven_run(monkeypatch, seed):
+    """B2/B3 measurement on the driven two-country scenario: 10 days,
+    each day two importer towns, cap 60, unsold 100. First-staged qty
+    60.0 per seed (cap-bound) -> B2 floor 0.5 x 60.0 = 30.0. Volume
+    1000 over 10 days, every day staged, every (town, good, day)
+    total <= unsold_flow."""
+    w, exp_town, imp_towns = _tc5_world(monkeypatch, seed=seed)
+    first_qty = None
+    days_staged = 0
+    total = 0.0
+    for day in range(1, 11):
+        _tc5_day_records(w, exp_town, imp_towns, day)
+        before = len(w.shipments)
+        w._scan()
+        new = [s for s in list(w.shipments.values())[before:]]
+        assert len(new) == 2
+        if first_qty is None:
+            first_qty = new[0].qty
+        day_total = sum(s.qty for s in new)
+        assert day_total == 100.0
+        assert w.base.staged_flow[(exp_town, "lumber", day)] == 100.0
+        total += day_total
+        days_staged += 1
+    assert first_qty == 60.0
+    assert total == 1000.0
+    assert days_staged == 10
+    passed, _checks, gaps = w.validate()
+    assert passed and not gaps
