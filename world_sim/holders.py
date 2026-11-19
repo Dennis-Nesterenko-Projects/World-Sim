@@ -332,7 +332,7 @@ class HolderBook:
             cw = getattr(market, "cw", None)
             if cw is not None:
                 for town in self.towns:
-                    for _g in ("lumber", "metal", "tools"):
+                    for _g in ("lumber", "metal", "tools", "housing_material"):
                         rec = self.records.get(
                             (town, "warehouse_stock", _g))
                         if rec is None:

@@ -1071,7 +1071,7 @@ class JusticeWorld:
         from world_sim.governments import STATE_ID
         short = []
         for k, need in daily_mats.items():
-            if k in ("lumber", "metal"):
+            if k in ("lumber", "metal", "housing_material"):
                 avail = self.cw.warehouse_stock_in_town(
                     court.town, k)
             else:
@@ -1080,10 +1080,10 @@ class JusticeWorld:
                 short.append(k)
         daily_cost = court.premises_cost / total_days if total_days else court.premises_cost
         if short:
-            # A lumber/metal-only shortage defers to the
+            # A lumber/metal/housing_material-only shortage defers to the
             # post-buy retry instead of stalling. No stall is
             # recorded on deferral.
-            if allow_defer and all(k in ("lumber", "metal")
+            if allow_defer and all(k in ("lumber", "metal", "housing_material")
                                    for k in short):
                 self.cw._defer_warehouse_draw("JusticeWorld",
                                             court.entity_id)
@@ -1094,7 +1094,7 @@ class JusticeWorld:
                 f"premises stalled: materials short {short}"))
             return "stalled"
         for k, need in daily_mats.items():
-            if k in ("lumber", "metal"):
+            if k in ("lumber", "metal", "housing_material"):
                 # Lumber+metal warehouse lane: bought from the
                 # town's warehouses (a real sale at clearing +
                 # delivery fee); payer = chartering government

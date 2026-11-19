@@ -454,8 +454,10 @@ def test_courts_appeal_and_dismiss_fixture():
     # claim < 2000 (max 1350.00). The fixture forces the appeal by
     # raising one decided "settle" dispute's claim to 2500.0 and
     # controlling the coin (random.Random(1).random() == 0.134 < 0.5).
-    # Dismiss-on-delay is exercised live (1 dispute, court_001
-    # Fenley) and asserted as-is. Fenley court legitimacy 1.0, so
+    # Dismiss-on-delay is exercised live (4 disputes, court_001
+    # Fenley, first town TOWN_IRON -- TC7 two-phase fixture, day-25
+    # housing delivery) and asserted as-is. Fenley court legitimacy
+    # 1.0, so
     # the claim gate is the only appeal trigger. Falsifier: 0 appeals
     # or 0 dismissals when seeded -> path unreachable -> FAIL driver.
     import random
@@ -471,13 +473,31 @@ def test_courts_appeal_and_dismiss_fixture():
             entity_id=f"test_wh_{_town}", town=_town, kind="warehouse",
             owner_id="company_test", owner_kind="company",
             # Panel #3 Q2: seed tools too -- court premises need
-            # tools from the warehouse like lumber/metal.
-            capacity={"lumber": 10000.0, "metal": 10000.0, "tools": 10000.0},
+            # tools from the warehouse like lumber/metal. TC7: seed
+            # housing_material too -- court premises draw housing
+            # from the warehouse, and the pool path is deleted, so
+            # a housing-less facility stalls every court forever.
+            capacity={"lumber": 10000.0, "metal": 10000.0, "tools": 10000.0,
+                      "housing_material": 10000.0},
             stock={"lumber": 10000.0, "metal": 10000.0, "tools": 10000.0},
             provisions={"covered", "dry"}, formed_day=0,
             status="operating")
         world.cw.facilities[_fac.entity_id] = _fac
-    for _ in range(75):
+    for _ in range(25):
+        world.step()
+    # TC7: day-25 housing delivery. The facility is seeded without
+    # housing stock on purpose: the pre-court window lets early
+    # disputes age past the 20-day dismiss-on-delay threshold. With
+    # housing stocked from day 0 the courts form immediately and hear
+    # every dispute within about 4 days, so the dismiss path is
+    # live-unreachable in this fixture (0 dismissals at day 75 and at
+    # day 150). Two-phase reproduces the tools-tree shape: there the
+    # courts were delayed by pool starvation (1 dismissal); here the
+    # delay is the delivery day (4 dismissals, first court_001 Fenley,
+    # first town TOWN_IRON).
+    for _fac in world.cw.facilities.values():
+        _fac.stock["housing_material"] = 10000.0
+    for _ in range(50):
         world.step()
     decided = world.decided_cases()
     assert decided, "no decided dispute in fixture"

@@ -1989,8 +1989,9 @@ class CompaniesWorld:
         premises defers (no stall recorded) when allow_defer, for
         a same-day retry after the afternoon warehouse buy; the
         $500 seed is paid on the first successful draw day (Q2b
-        "hold seed"). Housing_material keeps its pool draw (out
-        of this lane). Body is the former _step_utilities building
+        "hold seed"). TC7 double-count lane: housing_material is
+        bought from the town's warehouses the same way. Body is
+        the former _step_utilities building
         branch, unchanged for non-deferred paths."""
         gov = self.gov.governments.get(f"town_{town.lower()}")
         # Lumber+metal warehouse lane (Q1 rule 9): lumber +
@@ -2002,8 +2003,10 @@ class CompaniesWorld:
         if (self.cw.warehouse_stock_in_town(
                 town, "lumber") + 1e-9 < 2.0
                 or self.cw.warehouse_stock_in_town(
-                    town, "metal") + 1e-9 < 1.0):
-            # A lumber/metal-only shortage defers to the
+                    town, "metal") + 1e-9 < 1.0
+                or self.cw.warehouse_stock_in_town(
+                    town, "housing_material") + 1e-9 < 2.0):
+            # A lumber/metal/housing_material-only shortage defers to the
             # post-buy retry instead of stalling -- the
             # warehouse buy lands this afternoon. No stall is
             # recorded on deferral.
@@ -2015,9 +2018,6 @@ class CompaniesWorld:
             return "stalled"
         if gov is not None:
             gov.add_spending(200.0 / 3.0)
-        self.cw.materials_of(town)["housing_material"] = max(
-            0.0, self.cw.materials_of(town).get("housing_material", 0.0)
-            - 2.0)
         if not util.seed_paid:
             # The $500 seed is paid now, on the first day the
             # warehouse has stock -- the company buys its first
@@ -2032,6 +2032,8 @@ class CompaniesWorld:
             town, "lumber", 2.0, "company", util.company_id)
         self.cw.draw_from_warehouses(
             town, "metal", 1.0, "company", util.company_id)
+        self.cw.draw_from_warehouses(
+            town, "housing_material", 2.0, "company", util.company_id)
         util.premises_days_remaining -= 1
         if util.premises_days_remaining <= 0:
             comp = self.registry.companies[util.company_id]
@@ -2567,7 +2569,7 @@ class CompaniesWorld:
             for site in self.cw.sites.values():
                 if site.town != town or not site.duration:
                     continue
-                for _g in ("lumber", "metal"):
+                for _g in ("lumber", "metal", "housing_material"):
                     demand += max(0.0, site.materials_required.get(
                         _g, 0.0)
                         - site.materials_delivered.get(_g, 0.0))
@@ -2607,12 +2609,12 @@ class CompaniesWorld:
                 entity_id=comp.entity_id, town=town, kind="warehouse",
                 owner_id=comp.entity_id, owner_kind="company",
                 capacity={"lumber": 100.0, "metal": 100.0,
-                          "tools": 100.0},
+                          "tools": 100.0, "housing_material": 100.0},
                 stock={}, provisions={"covered", "dry"},
                 formed_day=self.day)
             self.events.append(
                 f"day {self.day}: warehouse formed in {town} "
-                f"(unmet lumber+metal+tools demand {demand:.1f} units)")
+                f"(unmet lumber+metal+tools+housing_material demand {demand:.1f} units)")
         # Premises, then operating.
         for wh in list(self.warehouses):
             comp = self.registry.companies[wh.company_id]
