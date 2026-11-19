@@ -704,7 +704,7 @@ class TradesWorld:
         # country pool (which holds none of them).
         short = []
         for k, need in daily_mats.items():
-            if k in ("lumber", "metal"):
+            if k in ("lumber", "metal", "housing_material"):
                 avail = self.cw.warehouse_stock_in_town(school.town, k)
             else:
                 avail = self.cw.materials_of(school.town).get(k, 0.0)
@@ -712,10 +712,10 @@ class TradesWorld:
                 short.append(k)
         daily_cost = school.premises_cost / total_days if total_days else school.premises_cost
         if short:
-            # A lumber/metal-only shortage defers to the
+            # A lumber/metal/housing_material-only shortage defers to the
             # post-buy retry instead of stalling. No stall is
             # recorded on deferral.
-            if allow_defer and all(k in ("lumber", "metal")
+            if allow_defer and all(k in ("lumber", "metal", "housing_material")
                                    for k in short):
                 self.cw._defer_warehouse_draw("TradesWorld",
                                             school.entity_id)
@@ -726,7 +726,7 @@ class TradesWorld:
                 f"premises stalled: materials short {short}"))
             return "stalled"
         for k, need in daily_mats.items():
-            if k in ("lumber", "metal"):
+            if k in ("lumber", "metal", "housing_material"):
                 self.cw.draw_from_warehouses(
                     school.town, k, need, "government",
                     f"town_{school.town.lower()}")

@@ -609,7 +609,7 @@ class ServicesWorld:
         # re-route as courts/utilities.
         short = []
         for k, need_amt in daily_mats.items():
-            if k in ("lumber", "metal"):
+            if k in ("lumber", "metal", "housing_material"):
                 avail = self.cw.warehouse_stock_in_town(biz.town, k)
             else:
                 avail = self.cw.materials_of(biz.town).get(k, 0.0)
@@ -617,10 +617,10 @@ class ServicesWorld:
                 short.append(k)
         daily_cost = biz.premises_cost / total_days if total_days else biz.premises_cost
         if short:
-            # A lumber/metal-only shortage defers to the
+            # A lumber/metal/housing_material-only shortage defers to the
             # post-buy retry instead of stalling. No stall is
             # recorded on deferral.
-            if allow_defer and all(k in ("lumber", "metal")
+            if allow_defer and all(k in ("lumber", "metal", "housing_material")
                                    for k in short):
                 self.cw._defer_warehouse_draw("ServicesWorld",
                                             biz.entity_id)
@@ -647,7 +647,7 @@ class ServicesWorld:
             self.cw.add_capital(biz.town, -daily_cost)
             biz.cost_total += daily_cost
         for k, need_amt in daily_mats.items():
-            if k in ("lumber", "metal"):
+            if k in ("lumber", "metal", "housing_material"):
                 # Public premises: the funding town government
                 # pays. Market premises: country construction
                 # capital pays (as for the daily cost).

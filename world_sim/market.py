@@ -1494,7 +1494,7 @@ class MarketWorld:
                                  "warehouse_sale")
             fac.delivery_revenue[good] = (
                 fac.delivery_revenue.get(good, 0.0) + qty * fee)
-            if good in ("lumber", "metal", "tools"):
+            if good in ("lumber", "metal", "tools", "housing_material"):
                 fac.trade_sold_amount += amount - tax
             self.warehouse_sales.append({
                 "day": self.day, "facility_id": fac.entity_id,
@@ -1520,7 +1520,7 @@ class MarketWorld:
                     continue
                 if getattr(u, "town", None) != town:
                     continue
-                _per = 2.0 if good == "lumber" else 1.0
+                _per = 2.0 if good in ("lumber", "housing_material") else 1.0
                 total += _per * max(0, int(getattr(
                     u, "premises_days_remaining", 0)))
         svc_w = self._find_obj("ServicesWorld")
@@ -1579,7 +1579,7 @@ class MarketWorld:
                     continue
                 if getattr(ex, "town", None) != town:
                     continue
-                _per = 2.0 if good == "lumber" else 1.0
+                _per = 2.0 if good in ("lumber", "housing_material") else 1.0
                 total += _per * max(0, int((getattr(
                     ex_w, "premises_by_exchange", {}) or {}).get(
                     getattr(ex, "entity_id", ""), 3)))
@@ -1590,7 +1590,7 @@ class MarketWorld:
                     continue
                 if getattr(nd, "town", None) != town:
                     continue
-                _per = 2.0 if good == "lumber" else 1.0
+                _per = 2.0 if good in ("lumber", "housing_material") else 1.0
                 total += _per * max(0, int(getattr(
                     nd, "premises_days_remaining", 0)))
         return total
@@ -1891,7 +1891,7 @@ class MarketWorld:
         # day 75 on the canonical run (ops 52, farms 0, food
         # produced 0.0 at day 360). A company-pays incidence is a
         # follow-up lane, gated on a working company-cash economy.
-        if (good in ("tools", "lumber", "metal") and not getattr(
+        if (good in ("tools", "lumber", "metal", "housing_material") and not getattr(
                 self, "_tc1_pre_fix_control", False)
                 and reg is not None):
             # One pass over the backlog lots for this (town,
@@ -1938,7 +1938,7 @@ class MarketWorld:
             # The country pool buys NOTHING for
             # lumber/metal/tools (P2 rule 1). Capacity is the stock
             # bound, not D.
-            if good in ("lumber", "metal", "tools"):
+            if good in ("lumber", "metal", "tools", "housing_material"):
                 town_facilities = self.cw.facilities_in_town(
                     town, good)
                 town_need_w = 0.0
@@ -2125,7 +2125,7 @@ class MarketWorld:
             # tools joins the pro-rata fill -- B3 universality for
             # tools (every Corshire tools seller sells >= 1 unit)
             # rests on it exactly as lumber/metal does.
-            if (good in ("lumber", "metal", "tools")
+            if (good in ("lumber", "metal", "tools", "housing_material")
                     and not getattr(self, "_tc1_pre_fix_control", False)
                     and buyer_key.startswith("warehouse:")):
                 _total_rem = sum(v for v in seller_remaining.values()
@@ -2190,7 +2190,7 @@ class MarketWorld:
                 # remainder stays unfilled (deferred), never
                 # overdrawn. Tools only, flag off under
                 # --tc1-pre-fix-control.
-                if (good in ("tools", "lumber", "metal")
+                if (good in ("tools", "lumber", "metal", "housing_material")
                         and not getattr(self, "_tc1_pre_fix_control", False)
                         and buyer_key.startswith(("pool:", "warehouse:"))
                         and clearing is not None and clearing > 0):
@@ -2204,7 +2204,7 @@ class MarketWorld:
                 # the stock. Guarded by the same pre-fix-control
                 # flag as the affordability cap, so control runs
                 # stay bit-identical.
-                if (good in ("lumber", "metal", "tools")
+                if (good in ("lumber", "metal", "tools", "housing_material")
                         and buyer_key.startswith("warehouse:")
                         and not getattr(
                             self, "_tc1_pre_fix_control", False)):
@@ -2224,7 +2224,7 @@ class MarketWorld:
                 # TC1: record the fill for the deferred credit.
                 # An operation fill credits the operation's tool
                 # stock; a pool fill credits the country pool.
-                if good in ("tools", "lumber", "metal") and not getattr(
+                if good in ("tools", "lumber", "metal", "housing_material") and not getattr(
                         self, "_tc1_pre_fix_control", False):
                     if op_id:
                         tc1_op_fills += take
@@ -2320,7 +2320,7 @@ class MarketWorld:
                         # settled branch, only lumber/metal, only
                         # the warehouse-buyer adapter (which carries
                         # .facility).
-                        if good in ("lumber", "metal", "tools") and isinstance(
+                        if good in ("lumber", "metal", "tools", "housing_material") and isinstance(
                                 buyer_key, str) and buyer_key.startswith(
                                 "warehouse:"):
                             _fac = getattr(buyer_comp, "facility", None)
@@ -2402,7 +2402,7 @@ class MarketWorld:
                             it[1] = float(it[1]) - cut
                             # TC1: a cut of an operation's tools
                             # item is a fill for that operation.
-                            if (good in ("tools", "lumber", "metal")
+                            if (good in ("tools", "lumber", "metal", "housing_material")
                                     and len(it) > 3 and it[3]):
                                 tc1_op_fills += cut
                                 self._tc1_op_fills_pending[it[3]] = (
@@ -2467,7 +2467,7 @@ class MarketWorld:
                             it[1] = float(it[1]) - cut
                             # TC1: a cut of an operation's tools
                             # item is a fill for that operation.
-                            if (good in ("tools", "lumber", "metal")
+                            if (good in ("tools", "lumber", "metal", "housing_material")
                                     and len(it) > 3 and it[3]):
                                 tc1_op_fills += cut
                                 self._tc1_op_fills_pending[it[3]] = (
@@ -2709,7 +2709,7 @@ class MarketWorld:
         # first; the household keeps the remainder. Stable sorts
         # keep the order inside each class. Tools only, flag off
         # under --tc1-pre-fix-control.
-        tc1_active = (good in ("tools", "lumber", "metal")
+        tc1_active = (good in ("tools", "lumber", "metal", "housing_material")
                       and not getattr(
                           self, "_tc1_pre_fix_control", False))
 
@@ -2803,7 +2803,7 @@ class MarketWorld:
                 # TC1 fix: cap pool fills by affordability (same
                 # pattern as Phase 3 and Phase 4.5). A pool fill
                 # never exceeds available pool cash / clearing.
-                if (good in ("tools", "lumber", "metal")
+                if (good in ("tools", "lumber", "metal", "housing_material")
                         and not getattr(self, "_tc1_pre_fix_control", False)
                         and buyer_key.startswith(("pool:", "warehouse:"))
                         and clearing is not None and clearing > 0):
@@ -2813,7 +2813,7 @@ class MarketWorld:
                 # a warehouse fill never exceeds the facility's
                 # remaining capacity at fill time, so fills ==
                 # credited. Same pre-fix-control guard as Phase 3.
-                if (good in ("lumber", "metal", "tools")
+                if (good in ("lumber", "metal", "tools", "housing_material")
                         and buyer_key.startswith("warehouse:")
                         and not getattr(
                             self, "_tc1_pre_fix_control", False)):
@@ -2887,7 +2887,7 @@ class MarketWorld:
                 # TC1: record the stock-sale fill for the deferred
                 # credit (an operation fill credits the operation,
                 # a pool fill credits the country pool).
-                if good in ("tools", "lumber", "metal") and not getattr(
+                if good in ("tools", "lumber", "metal", "housing_material") and not getattr(
                         self, "_tc1_pre_fix_control", False):
                     if len(it) > 3 and it[3]:
                         tc1_op_fills += take
@@ -2907,7 +2907,7 @@ class MarketWorld:
                         # stock (fills != credited, silently lost,
                         # no gap record fires -- the credit block
                         # is the only place the stock lands).
-                        if good in ("lumber", "metal", "tools"):
+                        if good in ("lumber", "metal", "tools", "housing_material"):
                             _fac = getattr(buyer_c, "facility", None)
                             if _fac is not None:
                                 _room4 = (

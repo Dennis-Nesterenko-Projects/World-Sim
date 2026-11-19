@@ -612,7 +612,11 @@ def test_per_leg_true_up_rows_and_exact_sum(tmp_path):
     # TC14 eighth fix-first Q3 (register 4161-4183): own 360d world
     # (the test mutates rows via true_up_terminal, so it must not
     # touch a shared fixture). True-up rows pinned by panel #3 Q2
-    # (register 4497-4501): 82 terminal / 0 closure on this tree --
+    # (register 4497-4501): 82 terminal / 0 closure on the tools tree --
+    # TC7 double-count lane: re-pinned 158 terminal / 0 closure, measured
+    # on the TC7 tree. The per-leg exact-sum assertions below all pass --
+    # every terminal row reconciles exactly against the market series,
+    # there are simply more terminal ops on the changed economy.
     # warehouse_sale is correctly absent from true-up, so no closure
     # rows exist; the per-leg exact-sum assertions below stand.
     # Re-scoped (lumber+metal re-rule Q3): the plain 360d F5World
@@ -681,8 +685,8 @@ def test_per_leg_true_up_rows_and_exact_sum(tmp_path):
             assert d == pytest.approx(max(0.0, dw - od), abs=TOL)
             assert b == pytest.approx(0.0, abs=TOL)
             assert sres == pytest.approx(max(0.0, sw - osr), abs=TOL)
-    assert (n_term, n_close) == (82, 0), \
-        "fixture true-up rows changed (panel #3 pin: 82 terminal / 0 closure)"
+    assert (n_term, n_close) == (158, 0), \
+        "fixture true-up rows changed (TC7 pin: 158 terminal / 0 closure)"
     for (sday, oid), (sc, sd, ss) in sorted(pair_sum.items()):
         assert sc == pytest.approx(
             float(mkt.contract_sold_by_op.get((sday, oid), 0.0)), abs=TOL)

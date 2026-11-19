@@ -1160,11 +1160,12 @@ class ExchangeWorld:
         warehouse lane (Q1 rule 9): lumber + metal are bought
         from the town's warehouses (a real sale at clearing +
         delivery fee), not drawn from the country pool; payer =
-        the town government. A lumber/metal-only shortage defers
-        (no stall recorded) when allow_defer, for a same-day
-        retry after the afternoon warehouse buy. On retry failure
-        the countdown holds (no spending, no draw).
-        Housing_material stays a pool draw. Body is the former
+        the town government. A lumber/metal/housing_material-only
+        shortage defers (no stall recorded) when allow_defer, for
+        a same-day retry after the afternoon warehouse buy. On
+        retry failure the countdown holds (no spending, no draw).
+        TC7 double-count lane: housing_material is bought from
+        the town's warehouses the same way. Body is the former
         inline premises block in step(), unchanged for
         non-deferred paths."""
         # Lumber+metal warehouse lane: the exchange premises
@@ -1175,11 +1176,14 @@ class ExchangeWorld:
         # defers (no stall recorded) when allow_defer, for a
         # same-day retry after the afternoon warehouse buy; on
         # retry failure the countdown holds (no spending, no
-        # draw). Housing_material stays a pool draw.
+        # draw). TC7 double-count lane: housing_material is
+        # bought from the town's warehouses the same way.
         if (self.cw.warehouse_stock_in_town(
                 _ex.town, "lumber") + 1e-9 < 2.0
                 or self.cw.warehouse_stock_in_town(
-                    _ex.town, "metal") + 1e-9 < 1.0):
+                    _ex.town, "metal") + 1e-9 < 1.0
+                or self.cw.warehouse_stock_in_town(
+                    _ex.town, "housing_material") + 1e-9 < 2.0):
             if allow_defer:
                 self.cw._defer_warehouse_draw("ExchangeWorld",
                                             _ex.entity_id)
@@ -1191,14 +1195,14 @@ class ExchangeWorld:
         gov = self.gov.governments.get(f"town_{_ex.town.lower()}")
         if gov is not None:
             gov.add_spending(100.0)
-        self.cw.materials_of(_ex.town)["housing_material"] = max(
-            0.0, self.cw.materials_of(_ex.town).get("housing_material", 0.0)
-            - 2.0)
         self.cw.draw_from_warehouses(
             _ex.town, "lumber", 2.0, "government",
             f"town_{_ex.town.lower()}")
         self.cw.draw_from_warehouses(
             _ex.town, "metal", 1.0, "government",
+            f"town_{_ex.town.lower()}")
+        self.cw.draw_from_warehouses(
+            _ex.town, "housing_material", 2.0, "government",
             f"town_{_ex.town.lower()}")
         _left = self.premises_by_exchange.get(_ex.entity_id, 3) - 1
         self.premises_by_exchange[_ex.entity_id] = _left

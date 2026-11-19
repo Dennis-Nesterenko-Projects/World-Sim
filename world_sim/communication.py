@@ -314,8 +314,10 @@ class CommunicationLayer:
         if (self.cw.warehouse_stock_in_town(
                 town, "lumber") + 1e-9 < 2.0
                 or self.cw.warehouse_stock_in_town(
-                    town, "metal") + 1e-9 < 1.0):
-            # A lumber/metal-only shortage defers to the
+                    town, "metal") + 1e-9 < 1.0
+                or self.cw.warehouse_stock_in_town(
+                    town, "housing_material") + 1e-9 < 2.0):
+            # A lumber/metal/housing_material-only shortage defers to the
             # post-buy retry instead of stalling (the telecom
             # steps after the market buy, so a same-day retry is
             # normally stale-skipped by the market; its next own
@@ -328,9 +330,6 @@ class CommunicationLayer:
             return "stalled"
         if gov is not None:
             gov.add_spending(200.0 / 3.0)
-        self.cw.materials_of(town)["housing_material"] = max(
-            0.0, self.cw.materials_of(town).get("housing_material", 0.0)
-            - 2.0)
         if not node.seed_paid:
             # Pay the $500 seed now, on the first day the
             # warehouse has stock.
@@ -343,6 +342,8 @@ class CommunicationLayer:
             town, "lumber", 2.0, "company", node.company_id)
         self.cw.draw_from_warehouses(
             town, "metal", 1.0, "company", node.company_id)
+        self.cw.draw_from_warehouses(
+            town, "housing_material", 2.0, "company", node.company_id)
         node.premises_days_remaining -= 1
         if node.premises_days_remaining <= 0:
             comp = self.registry.companies[node.company_id]

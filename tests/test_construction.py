@@ -58,9 +58,13 @@ def stock_up(world):
             # Panel #3 Q2: seed tools too -- the site stall check
             # reads warehouse tools stock (construction.py:4178-4179)
             # and the pool path is deleted, so a tools-less facility
-            # stalls every site forever.
-            capacity={"lumber": 10000.0, "metal": 10000.0, "tools": 10000.0},
-            stock={"lumber": 10000.0, "metal": 10000.0, "tools": 10000.0},
+            # stalls every site forever. TC7: seed housing_material
+            # too -- sites draw housing from the warehouse like
+            # lumber/metal/tools, and the pool path is deleted.
+            capacity={"lumber": 10000.0, "metal": 10000.0, "tools": 10000.0,
+                      "housing_material": 10000.0},
+            stock={"lumber": 10000.0, "metal": 10000.0, "tools": 10000.0,
+                   "housing_material": 10000.0},
             provisions={"covered", "dry"}, formed_day=0,
             status="operating")
         world.facilities[_fac.entity_id] = _fac

@@ -135,8 +135,11 @@ CAPITAL_SEED = 10000.0
 # starts empty for tools and nothing adds to it (salvage re-routed
 # to the named warehouse facility, Phase 4.5 deleted, S0 add
 # excluded post-fix); all tools stock lives in facility records.
-# Housing_material keeps its pool mechanics.
-SEED_STOCK = {"housing_material": 150.0}
+# TC7 double-count lane (register 4502-4506): housing_material
+# is RETIRED from the seed stock the same way -- the pool
+# starts empty for it and nothing adds to it (S0 add excluded
+# below); all housing_material stock lives in facility records.
+SEED_STOCK = {}
 # Lumber+metal warehouse lane: delivery fee is 25% of the clearing
 # price per unit (housing precedent, register 4355-4363).
 # Break-even against the _transfer tax: fee >= clearing * t /
@@ -1227,6 +1230,22 @@ class ConstructionWorld:
             else:
                 self._first_mine_opened = True
 
+    def _town_has_tool_production(self, town: str) -> bool:
+        """True when an operating tools producer exists in `town`.
+        TC7 double-count lane (register 4502-4506): the first-
+        toolmaker / first-mine bootstrap is per-TOWN, not per-
+        country. The market is per-town, so a town with no tool
+        production cannot obtain construction tools from another
+        town's toolmaker; its first toolmaker / first mine needs
+        no construction tools it cannot yet obtain. A live
+        predicate like _first_material_for (not a one-shot flag):
+        the country's first toolmaker opening elsewhere must not
+        deny a second town its own first one (seed-B Corshire
+        froze permanently on the one-shot country flag)."""
+        return any(
+            e.output == "tools" and e.town == town
+            for e in self.operations.values())
+
     def _supply_for_country(self, country: str, good: str) -> float:
         """Operating production of `good` inside one country only.
         Unlike country_supply (a world-global sum, kept for its
@@ -1985,9 +2004,13 @@ class ConstructionWorld:
                 # warehouse's cash cycle. The derate stays
                 # RECORDED below (derated_qty/eff) so the
                 # recomputation module can re-derive it.
-                # Housing_material/tools keep the pool subtraction.
+                # TC7 double-count lane: housing_material joins
+                # lumber/metal -- no pool subtraction for a good
+                # without an S0 add (the panel bar forbids it).
+                # Tools keep the pool subtraction (pre-fix
+                # control only).
                 _derate_unabsorbed = 0.0
-                if out in ("lumber", "metal"):
+                if out in ("lumber", "metal", "housing_material"):
                     _derate_unabsorbed = derate
                 else:
                     country = self._country_of_town(op.town)
@@ -3610,6 +3633,16 @@ class ConstructionWorld:
             # (the pooled good) alone.
             mats["lumber"] = 0.0
             mats["metal"] = 0.0
+        if output == "tools":
+            # Bootstrap exception (TC7 double-count lane, register
+            # 4502-4506, same rationale): a tools works cannot
+            # require housing_material to build itself. On the TC7
+            # tree the pool holds no housing_material and no
+            # warehouse stocks it yet (no housing works exists),
+            # so the first toolmaker stalls forever, no tools flow,
+            # and every op's tool_stock decays to zero. A tools
+            # works is built from lumber + metal.
+            mats["housing_material"] = 0.0
         return mats
 
     def _make_site(self, town: str, output: str, inputs: Dict[str, float],
@@ -3642,13 +3675,16 @@ class ConstructionWorld:
             # THIS town's country's production and opened state,
             # not the world-global flag/supply the first entry already set.
             _site_country = self._country_of_town(town)
+            # TC7 double-count lane: per-town bootstrap (see
+            # _town_has_tool_production). A town with no tool
+            # production yet cannot obtain construction tools, so
+            # its first toolmaker / first mine needs none.
             is_first_toolmaker = (output == "tools"
-                                  and not self._bootstrap_opened(
-                                      "tools", _site_country)
-                                  and self._supply_for_country(
-                                      _site_country, "tools") <= 0)
-            is_first_mine = (kind == "mine" and not self._bootstrap_opened(
-                "mine", _site_country))
+                                  and not self._town_has_tool_production(
+                                      town))
+            is_first_mine = (kind == "mine"
+                             and not self._town_has_tool_production(
+                                 town))
             # Primitive hand tools: the first mine, like the first
             # toolmaker, needs no construction tools it cannot yet obtain.
             tools_required = 0.0 if (is_first_toolmaker or is_first_mine) else round(workforce * TOOLS_PER_WORKER, 2)
@@ -4104,8 +4140,13 @@ class ConstructionWorld:
         retry after the afternoon warehouse buy; on retry
         (allow_defer=False) the same shortage is a real stall.
         Tools warehouse lane: tools shortage defers the same way.
+        TC7 double-count lane: housing_material shortage defers the same way.
+        TC7: defer only when a buy could land -- an operating facility
+        in the town with remaining capacity for a short good; with no
+        such facility the shortage stalls (no possible supply).
         Body is the former _advance_sites loop body, unchanged for
-        non-deferred paths except lumber/metal/tools now buy from the
+        non-deferred paths except lumber/metal/tools/housing_material
+        now buy from the
         town's warehouses (a real sale: clearing + delivery fee,
         settled in the market step) instead of drawing free from
         the country pool."""
@@ -4116,10 +4157,12 @@ class ConstructionWorld:
         mat_daily = {k: v / site.duration for k, v in site.materials_required.items()}
         tools_daily = site.tools_required / site.duration if site.duration else 0.0
         wage_daily = site.planned_workforce * _wage_for(self, site.town)
-        # Lumber+metal: the site lumber/metal charge is ZEROED
+        # Lumber+metal+housing_material: the site
+        # lumber/metal/housing_material charge is ZEROED
         # (mirror of the tools_cost zeroing below). The country
         # pays the market price once, through the warehouse
-        # purchase (the warehouse buys lumber/metal on the market
+        # purchase (the warehouse buys lumber/metal/housing_material
+        # on the market
         # and the site buys it from the warehouse, at clearing +
         # delivery fee, settled in the market step); the list-price
         # site charge on top would pay twice for the same material.
@@ -4128,7 +4171,7 @@ class ConstructionWorld:
         # settled in the market step); the free pool draw below is
         # deleted and the tools stall check reads warehouse stock.
         mat_cost = sum(mat_daily[k] * MAT_PRICES[k] for k in mat_daily
-                       if k not in ("lumber", "metal"))
+                       if k not in ("lumber", "metal", "housing_material"))
         # TC1: post-fix the site tools charge is ZEROED. The
         # country pays the market price once, through the pool
         # purchase (the pool buys tools on the market); the
@@ -4162,13 +4205,13 @@ class ConstructionWorld:
         # the tools purchase (tools_cost is zeroed post-fix; the
         # country pays once, through the warehouse purchase).
         wh_need = {k: float(mat_daily.get(k, 0.0))
-                   for k in ("lumber", "metal")}
+                   for k in ("lumber", "metal", "housing_material")}
         wh_need["tools"] = tools_daily
         wh_stock = {k: (self.warehouse_stock_in_town(site.town, k)
                         if wh_need[k] > 0 else 0.0)
-                    for k in ("lumber", "metal", "tools")}
+                    for k in ("lumber", "metal", "tools", "housing_material")}
         for k, need in mat_daily.items():
-            if k in ("lumber", "metal"):
+            if k in ("lumber", "metal", "housing_material"):
                 if wh_stock[k] + 1e-9 < need:
                     reasons.append(
                         f"{k} short (need {need:.1f}, stock {wh_stock[k]:.1f})")
@@ -4179,7 +4222,7 @@ class ConstructionWorld:
             reasons.append(f"tools short (need {tools_daily:.1f}, stock {wh_stock['tools']:.1f})")
         wh_cost_est = sum(
             wh_need[k] * MAT_PRICES[k] * (1.0 + DELIVERY_FEE_RATE)
-            for k in ("lumber", "metal", "tools"))
+            for k in ("lumber", "metal", "tools", "housing_material"))
         if self.pool_capital(site_country) + 1e-9 < daily_cost + wh_cost_est:
             reasons.append(f"capital short (need ${daily_cost + wh_cost_est:,.0f}, capital ${self.pool_capital(site_country):,.0f})")
         if reasons:
@@ -4188,13 +4231,32 @@ class ConstructionWorld:
             # buy lands this afternoon, so the same draw may succeed
             # hours later. Any other reason (other material,
             # capital, refuse) stalls now: the afternoon buy cannot
-            # fix those.
+            # fix those. TC7: defer only when a buy could land --
+            # an operating facility in this town with remaining
+            # capacity for at least one short good. With no such
+            # facility no afternoon buy can arrive, so the shortage
+            # is a real stall: otherwise a site with no possible
+            # supply defers forever and is never counted stalled
+            # (pre-TC7 the tree always stalled here because a
+            # housing short was never deferrable).
+            _short_wh = [k for k in ("lumber", "metal", "tools",
+                                     "housing_material")
+                         if any(r.startswith(k + " short")
+                                for r in reasons)]
+            _buy_possible = any(
+                self.warehouse_capacity_remaining(f, k) > 1e-9
+                for f in self.facilities.values()
+                if f.town == site.town and f.status == "operating"
+                for k in _short_wh)
             if (allow_defer
                     and any(wh_need[k] > 0
-                            for k in ("lumber", "metal", "tools"))
+                            for k in ("lumber", "metal", "tools",
+                                    "housing_material"))
+                    and _buy_possible
                     and all(r.startswith("lumber short")
                             or r.startswith("metal short")
                             or r.startswith("tools short")
+                            or r.startswith("housing_material short")
                             for r in reasons)):
                 self._defer_warehouse_draw("ConstructionWorld",
                                            site.entity_id)
@@ -4209,11 +4271,12 @@ class ConstructionWorld:
             return "stalled"
         # Consume materials/tools, pay wages/materials, from
         # the site town's country's pool (S0) -- except
-        # lumber/metal/tools, which the site BUYS from its town's
+        # lumber/metal/tools/housing_material, which the site BUYS
+        # from its town's
         # warehouses (a real sale: clearing + delivery fee,
         # settled in the market step; free draw deleted).
         for k, need in mat_daily.items():
-            if k in ("lumber", "metal"):
+            if k in ("lumber", "metal", "housing_material"):
                 # Over-delivery guard: never deliver past the
                 # site's remaining need.
                 remaining = max(0.0, site.materials_required.get(
@@ -4384,11 +4447,16 @@ class ConstructionWorld:
         # Transfer construction workers to operating workers.
         self._release_construction_to_operating(site.town, site.labourers, site.skilled)
         _open_country = self._country_of_town(site.town)
+        # TC7 double-count lane: per-town bootstrap (see
+        # _town_has_tool_production). The site itself is not an
+        # operation yet, so the predicate is True for the town's
+        # first toolmaker / first mine.
         is_first_toolmaker = (site.output == "tools"
-                              and not self._bootstrap_opened(
-                                  "tools", _open_country))
-        is_first_mine = (site.kind == "mine" and not self._bootstrap_opened(
-            "mine", _open_country))
+                              and not self._town_has_tool_production(
+                                  site.town))
+        is_first_mine = (site.kind == "mine"
+                         and not self._town_has_tool_production(
+                             site.town))
         if site.output == "tools":
             self._bootstrap_mark("tools", _open_country)
         if site.kind == "mine":
@@ -4960,15 +5028,20 @@ class ConstructionWorld:
             # pool never physically held). Under the pre-fix
             # control the old add runs unchanged.
             # Lumber+metal warehouse lane: lumber and metal are
-            # EXCLUDED from the S0 pool add (housing_material keeps
-            # its pool add on this tree -- the housing lane never
-            # merged). Production sells on the market instead; the
-            # warehouses buy it there and the sites buy it from the
-            # warehouses. S0 production would inflate pool_stock
-            # and swamp the warehouse-buy qty, so the sites would
-            # never buy. Tools untouched (pre-fix control only).
-            if op.output in ("housing_material",) or (
-                    op.output == "tools" and self._tc1_pre_fix_control):
+            # EXCLUDED from the S0 pool add. Production sells on
+            # the market instead; the warehouses buy it there and
+            # the sites buy it from the warehouses. S0 production
+            # would inflate pool_stock and swamp the warehouse-buy
+            # qty, so the sites would never buy.
+            # TC7 double-count lane (register 4502-4506):
+            # housing_material is EXCLUDED the same way -- the
+            # S0 add was the pool half of the double-count (the
+            # same effective_capacity offered as market supply
+            # while pooled). No good keeps an S0 pool add on
+            # this tree; all four goods sell on the market and
+            # the warehouses buy them there. Tools are excluded
+            # post-fix (pre-fix control only).
+            if op.output == "tools" and self._tc1_pre_fix_control:
                 op_stock = self.pool_stock(self._country_of_town(op.town))
                 op_stock[op.output] = (
                     op_stock.get(op.output, 0.0)
