@@ -676,6 +676,9 @@ class CompaniesWorld:
         self.town_industrial_waste: Dict[str, float] = {t: 0.0 for t in self.cw.towns}
         self.town_household_overflow: Dict[str, float] = {t: 0.0 for t in self.cw.towns}
         self.town_disposal: Dict[str, float] = {t: 0.0 for t in self.cw.towns}
+        # TC9: 5% recycling draw per town (communication.py),
+        # for the disposal identity in validate().
+        self.recycled_recovered_by_town: Dict[str, float] = {t: 0.0 for t in self.cw.towns}
         self.waste_haulers: List[WasteHauler] = []
         # Lumber+metal warehouse lane: floor top-up books, per
         # warehouse company id (housing fix-3 pattern).
@@ -2275,6 +2278,10 @@ class CompaniesWorld:
                     self.utility_grievance[town] += share * 0.02
                 if kind == "garbage":
                     self.utility_grievance[town] += share * 0.02
+                    # TC9: collected garbage is disposed, not
+                    # vanished -- the utility's delivered flow
+                    # enters the town disposal stock the same day.
+                    self.town_disposal[town] += delivered
                     # GENERALISED HAULING: uncollected household
                     # waste does not vanish -- it becomes hauling
                     # demand (household_overflow stream) for the
@@ -2872,6 +2879,68 @@ class CompaniesWorld:
             checks.append(f"waste stream {stream}: generated "
                           f"{self.waste_generated_by_stream[stream]:.1f}, "
                           f"hauled {self.waste_hauled_by_stream[stream]:.1f}")
+        # TC9: cumulative disposal identity per town -- every
+        # unit that entered the disposal stock (garbage
+        # delivered by the utility + waste hauled) minus the
+        # one-time 5% recycling recovery must equal the stock,
+        # at 1e-6. The write set is closed: garbage branch
+        # (delivered), haulers (take), recycling draw
+        # (communication.py). Delivered is summed over the
+        # registry (kind "utility_garbage"), NOT over
+        # self.utilities: a closed utility is removed from
+        # that list (companies.py:2197) while its company
+        # keeps its delivered_total, so the utility-based
+        # sum would undercount after a closure.
+        for town in self.cw.towns:
+            delivered = sum(
+                comp.delivered_total
+                for comp in self.registry.companies.values()
+                if comp.kind == "utility_garbage"
+                and comp.town == town)
+            hauled = sum(
+                hauler.hauled_total for hauler in self.waste_haulers
+                if hauler.town == town)
+            recovered = getattr(
+                self, "recycled_recovered_by_town", {}).get(town, 0.0)
+            expected = delivered + hauled - recovered
+            actual = self.town_disposal.get(town, 0.0)
+            if abs(actual - expected) > 1e-6:
+                gaps.append(f"TC9 disposal identity gap in {town}: "
+                            f"disposal {actual:.6f} != delivered "
+                            f"{delivered:.6f} + hauled {hauled:.6f} - "
+                            f"recovered {recovered:.6f}")
+            else:
+                checks.append(f"TC9 disposal reconciles in {town}: "
+                              f"{actual:.1f} = delivered {delivered:.1f} "
+                              f"+ hauled {hauled:.1f} - recovered "
+                              f"{recovered:.1f}")
+        # TC9: per-stream conservation -- generated == hauled +
+        # remaining stock, at 1e-6. Remaining stock per stream:
+        # construction = site refuse + town site pool;
+        # demolition = town demolition refuse; industrial =
+        # town industrial waste; household_overflow = town
+        # household overflow.
+        _remaining = {
+            "construction": (sum(self.site_refuse.values())
+                             + sum(self.town_site_pool.values())),
+            "demolition": sum(self.town_demolition_refuse.values()),
+            "industrial": sum(self.town_industrial_waste.values()),
+            "household_overflow": sum(
+                self.town_household_overflow.values()),
+        }
+        for stream in ("construction", "demolition", "industrial",
+                       "household_overflow"):
+            _gen = self.waste_generated_by_stream[stream]
+            _hau = self.waste_hauled_by_stream[stream]
+            _rem = _remaining[stream]
+            if abs(_gen - (_hau + _rem)) > 1e-6:
+                gaps.append(f"TC9 waste stream {stream} does not "
+                            f"conserve: generated {_gen:.6f} != hauled "
+                            f"{_hau:.6f} + remaining {_rem:.6f}")
+            else:
+                checks.append(f"TC9 waste stream {stream} conserves: "
+                              f"generated {_gen:.1f} = hauled {_hau:.1f} "
+                              f"+ remaining {_rem:.1f}")
         # Capital was never drained by a court payment when the
         # registry is active: court payments from capital are 0
         # by construction (unknown parties pay $0, companies pay

@@ -291,6 +291,7 @@ class SettlementUtility:
     maint_total: float = 0.0
     subsidy_total: float = 0.0
     uncollected_total: float = 0.0  # garbage only
+    disposed_total: float = 0.0  # garbage only (TC9)
 
 
 @dataclass
@@ -392,6 +393,8 @@ class SettlementBackboneWorld:
         self._court_tracked: Dict[str, SettlementCourtCase] = {}
         self.settlement_services: List[SettlementService] = []
         self.settlement_utilities: List[SettlementUtility] = []
+        # TC9: collected garbage disposed per settlement.
+        self.settlement_disposal: Dict[str, float] = {}
         self.settlement_telecom: List[SettlementTelecomNode] = []
         self.settlement_media: List[SettlementMediaOutlet] = []
         self.settlement_corruption: List[SettlementCorruptDecision] = []
@@ -749,6 +752,15 @@ class SettlementBackboneWorld:
                 util.maint_total += maint
                 if kind == "garbage":
                     util.uncollected_total += shortfall
+                    # TC9: collected garbage is disposed, not
+                    # vanished -- per-settlement disposal stock.
+                    util.disposed_total = getattr(
+                        util, "disposed_total", 0.0) + delivered
+                    _disposal = getattr(self, "settlement_disposal", None)
+                    if _disposal is None:
+                        _disposal = self.settlement_disposal = {}
+                    _disposal[s.name] = (
+                        _disposal.get(s.name, 0.0) + delivered)
                 if net >= 0:
                     util.cash += net
                 else:
@@ -1156,6 +1168,11 @@ class SettlementBackboneWorld:
             s["corruption_convicted"])
         t["migset_utility_subsidy"] = float(s["utility_subsidy_total"])
         t["migset_telecom_subsidy"] = float(s["telecom_subsidy_total"])
+        t["migset_settlement_disposal_total"] = float(
+            sum(getattr(self, "settlement_disposal", {}).values()))
+        t["migset_settlement_garbage_disposed_total"] = float(sum(
+            getattr(u, "disposed_total", 0.0)
+            for u in self.settlement_utilities if u.kind == "garbage"))
         return t
 
     def settlement_backbone_summary(self) -> Dict[str, object]:
@@ -1340,4 +1357,26 @@ class SettlementBackboneWorld:
                 if abs(m.cash - expected) > 1.0:
                     gaps.append(f"settlement media {m.town} cash "
                                 f"off by ${m.cash - expected:,.2f}")
+        # TC9: settlement disposal identity -- per-settlement
+        # disposed stock equals the garbage utilities'
+        # cumulative disposed total, at 1e-6. Settlement
+        # utilities are never removed from the list, so the
+        # utility sum is exact.
+        _disposed_by_town: Dict[str, float] = {}
+        for _u in self.settlement_utilities:
+            if _u.kind == "garbage":
+                _disposed_by_town[_u.town] = (
+                    _disposed_by_town.get(_u.town, 0.0)
+                    + getattr(_u, "disposed_total", 0.0))
+        _disposal = getattr(self, "settlement_disposal", {})
+        for _name in sorted(set(_disposed_by_town) | set(_disposal)):
+            _expected = _disposed_by_town.get(_name, 0.0)
+            _actual = _disposal.get(_name, 0.0)
+            if abs(_actual - _expected) > 1e-6:
+                gaps.append(f"TC9 settlement disposal gap in {_name}: "
+                            f"disposal {_actual:.6f} != disposed "
+                            f"{_expected:.6f}")
+            else:
+                checks.append(f"TC9 settlement disposal reconciles in "
+                              f"{_name}: {_actual:.1f} disposed")
         return len(gaps) == 0, checks, gaps
