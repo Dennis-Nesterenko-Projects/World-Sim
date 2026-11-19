@@ -21,8 +21,8 @@ def _seed_warehouse(world):
             owner_id="company_test", owner_kind="company",
             # Panel #3 Q2: seed tools too -- court premises need
             # tools from the warehouse like lumber/metal.
-            capacity={"lumber": 10000.0, "metal": 10000.0, "tools": 10000.0},
-            stock={"lumber": 10000.0, "metal": 10000.0, "tools": 10000.0},
+            capacity={"lumber": 10000.0, "metal": 10000.0, "tools": 10000.0, "housing_material": 10000.0},
+            stock={"lumber": 10000.0, "metal": 10000.0, "tools": 10000.0, "housing_material": 10000.0},
             provisions={"covered", "dry"}, formed_day=0,
             status="operating")
         world.cw.facilities[_fac.entity_id] = _fac
