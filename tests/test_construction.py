@@ -842,12 +842,28 @@ class TestGeneratorFuelSale(unittest.TestCase):
             max_credit = max(max_credit, abs(
                 credit.get(d, 0.0) - r.get("tc2_fuel_paid", 0.0)))
         self.assertLessEqual(max_credit, 1e-6)
-        # Every coal mine with capacity > 0 sells >= 1 unit.
+        # TC2 re-rule panel #2 (register 4522-4526): resolved-supplier
+        # clause -- every town with fuel draws buys from exactly one
+        # supplier mine (T16 single-supplier-per-town); assert each
+        # resolved supplier sold > 0. Resolution is computed from the
+        # live sim, not from the credit rows.
         sold = {}
         for row in getattr(cw, "tc2_credit_rows", []) or []:
             sold[row["supplier_eid"]] = sold.get(row["supplier_eid"], 0.0) + float(row["qty"])
-        for o in list(cw.operations.values()):
-            if getattr(o, "kind", None) == "mine" and getattr(o, "resource", None) == "coal":
-                if float(getattr(o, "capacity", 0.0)) > 0:
-                    self.assertGreater(sold.get(o.entity_id, 0.0), 0.0,
-                                       msg=f"coal mine {o.entity_id} never sold fuel")
+        _draw_towns = set()
+        for _r in recs.values():
+            for _g in (_r.get("draws", {}) or {}).values():
+                _draw_towns.add(_g.get("town"))
+        _draw_towns.discard(None)
+        _suppliers = set()
+        for _t in sorted(_draw_towns):
+            _sup = cw._t16_resolve_supplier("coal", _t, {})
+            if _sup is not None:
+                _suppliers.add(_sup[1])
+        self.assertGreater(len(_suppliers), 0, msg="no resolved coal supplier")
+        self.assertEqual(len(_suppliers), len(_draw_towns),
+                         msg="one seller per selling town")
+        self.assertLessEqual(len(_suppliers), 3)
+        for _eid in sorted(_suppliers):
+            self.assertGreater(sold.get(_eid, 0.0), 0.0,
+                               msg=f"resolved coal supplier {_eid} never sold fuel")

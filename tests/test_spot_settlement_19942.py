@@ -340,7 +340,13 @@ def test_spot_section_recomputation_flags_duplicate_row(tmp_path):
     terminal = [r for r in comp.spot_margin_rows
                 if r.get("true_up") == "terminal"]
     assert terminal, "no terminal row in 360-day world"
-    comp.spot_margin_rows.append(dict(terminal[0]))
+    # TC2 re-rule panel #2 (register 4522-4526): duplicate the first
+    # terminal row with sold_qty > TOL (1e-6), not terminal[0] -- on
+    # the TC2 tree terminal[0] is floating-point dust (8.14e-16),
+    # duplicating it adds ~1e-15, below any overnetting threshold.
+    _dup_spec = next(r for r in terminal
+                   if float(r.get("sold_qty", 0.0)) > TOL)
+    comp.spot_margin_rows.append(dict(_dup_spec))
     dup = _run(tmp_path / "dup")
     assert dup["csv_margin_duplicate_rows"] >= 1
     assert dup["csv_margin_overnetted"] >= 1
@@ -614,7 +620,9 @@ def test_per_leg_true_up_rows_and_exact_sum(tmp_path):
     # touch a shared fixture). True-up rows pinned by panel #3 Q2
     # (register 4497-4501): 82 terminal / 0 closure on the tools tree --
     # TC7 double-count lane: re-pinned 158 terminal / 0 closure, measured
-    # on the TC7 tree. The per-leg exact-sum assertions below all pass --
+    # on the TC7 tree. TC2 re-rule panel #2 (register 4522-4526):
+    # re-pinned 137 terminal / 0 closure, measured on the TC2 tree.
+    # The per-leg exact-sum assertions below all pass --
     # every terminal row reconciles exactly against the market series,
     # there are simply more terminal ops on the changed economy.
     # warehouse_sale is correctly absent from true-up, so no closure
@@ -685,8 +693,8 @@ def test_per_leg_true_up_rows_and_exact_sum(tmp_path):
             assert d == pytest.approx(max(0.0, dw - od), abs=TOL)
             assert b == pytest.approx(0.0, abs=TOL)
             assert sres == pytest.approx(max(0.0, sw - osr), abs=TOL)
-    assert (n_term, n_close) == (158, 0), \
-        "fixture true-up rows changed (TC7 pin: 158 terminal / 0 closure)"
+    assert (n_term, n_close) == (137, 0), \
+        "fixture true-up rows changed (TC2 pin: 137 terminal / 0 closure)"
     for (sday, oid), (sc, sd, ss) in sorted(pair_sum.items()):
         assert sc == pytest.approx(
             float(mkt.contract_sold_by_op.get((sday, oid), 0.0)), abs=TOL)
