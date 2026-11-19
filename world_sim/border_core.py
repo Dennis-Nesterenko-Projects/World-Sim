@@ -1276,15 +1276,23 @@ class BorderCoreWorld:
                 "delay_unit", "landed_unit", "importer_pass",
                 "exporter_pass")})
             if priced["importer_pass"] and priced["exporter_pass"]:
-                demand = min(surplus, shortage)
-                self._record_formation_demand(exp_town, exp_c,
-                                              imp_town, imp_c, demand)
                 if crossing is None:
+                    demand = min(surplus, shortage)
+                    self._record_formation_demand(exp_town, exp_c,
+                                                  imp_town, imp_c, demand)
                     log["outcome"] = "demand_no_crossing"
                 else:
                     log["outcome"] = self._stage(
                         exp_c, imp_c, exp_town, imp_town, good,
                         surplus, shortage, crossing, priced)
+                    # TC5 (F4): formation demand follows the reduced
+                    # surplus — re-read after staging, so demand
+                    # never counts surplus already staged away.
+                    remaining = self.base._unsold_remaining(exp_town,
+                                                            good)
+                    demand = min(remaining, shortage)
+                    self._record_formation_demand(exp_town, exp_c,
+                                                  imp_town, imp_c, demand)
             else:
                 log["outcome"] = (
                     "spread_fail_importer" if not priced["importer_pass"]
@@ -1370,6 +1378,13 @@ class BorderCoreWorld:
             freight_est=priced["freight_imp"],
             delay_est=priced["delay_unit"])
         self.shipments[sid] = s
+        # TC5: record the staged qty in the shared guard so the next
+        # scan cell for the same (town, good, day) sees the reduced
+        # surplus via _unsold_remaining (mirrors the three domestic
+        # writers in transport_leg.py).
+        self.base.staged_flow[(exp_town, good, self.day)] = \
+            self.base.staged_flow.get((exp_town, good, self.day), 0.0) \
+            + qty
         # Register both legs in the registry route table at
         # staging, so the vehicles layer's _road distance equals
         # the freight distance (otherwise _distance_live falls
@@ -2120,6 +2135,32 @@ class BorderCoreWorld:
                 f"{self.cb_seed_out_total - self.cb_seed_in_total:.6f}")
         if len(gaps) == _before:
             checks.append("border seed mirror holds")
+        _before = len(gaps)
+        # TC5: per-(town, good, day) total staged never exceeds
+        # that day's unsold flow — the border guard (_stage writes
+        # staged_flow; _unsold_remaining subtracts it).
+        _before = len(gaps)
+        market = self._market()
+        recs = {}
+        if market is not None:
+            for r in market.day_records:
+                recs[(r.town, r.good, r.day)] = float(r.unsold_flow)
+        for (town, good, day), staged in sorted(
+                self.base.staged_flow.items()):
+            if staged <= 0.0:
+                continue
+            unsold = recs.get((town, good, day))
+            if unsold is None:
+                gaps.append(
+                    f"staged {town}/{good}/day {day} has no day record")
+            elif staged - unsold > 1e-6:
+                gaps.append(
+                    f"staged {staged:.6f} exceeds unsold {unsold:.6f} "
+                    f"for {town}/{good}/day {day}")
+        if len(gaps) == _before:
+            checks.append(
+                "border staged-vs-unsold holds on "
+                f"{len(self.base.staged_flow)} staged keys")
         _before = len(gaps)
         # Legacy tariff scalar stays 0.0 whenever the border table
         # is live (two countries registered).
