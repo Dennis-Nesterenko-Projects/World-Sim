@@ -101,11 +101,6 @@ def cell_center(cell_id: int) -> Tuple[float, float]:
     return (-89.5 + lat_idx, -179.5 + lon_idx)
 
 
-def cell_bounds(cell_id: int) -> Tuple[float, float, float, float]:
-    """(lat_min, lat_max, lon_min, lon_max) of the cell in degrees."""
-    lat_idx, lon_idx = cell_lat_lon(cell_id)
-    return (-90.0 + lat_idx, -89.0 + lat_idx,
-            -180.0 + lon_idx, -179.0 + lon_idx)
 
 
 def neighbours(cell_id: int) -> List[int]:

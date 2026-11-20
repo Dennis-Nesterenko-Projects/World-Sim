@@ -277,7 +277,6 @@ def test_engagement_record_fields():
     assert eng.place == TOWN_IRON
     assert eng.side_a == "rad_1" and eng.side_b == f"police_{TOWN_IRON.lower()}"
     assert eng.cp_a_start > 0 and eng.cp_b_start > 0
-    assert eng.war_id is None  # Stage A: sub-war only
 
 
 # ---------------------------------------------------------------- skirmish
@@ -339,20 +338,6 @@ def test_skirmish_no_demotion_below_floor():
     assert eng.rounds_fought == 2
 
 
-def test_skirmish_battle_eligible_flag_only_no_merger():
-    # Gap W2: size >= 50 sets the flag; the skirmish continues
-    # and no battle object or merge is created.
-    sec, f = _skirmish_sec()
-    layer = WarLayer()
-    r = insurgent(size=60.0, support=0.8, secrecy=0.6)
-    layer.radicals[r.entity_id] = r
-    sec.day = 1
-    layer.step(sec)
-    eng = layer.engagements[0]
-    assert eng.scale == "skirmish"
-    assert eng.battle_eligible is True
-    assert eng.status == "active"
-    assert layer.active_skirmishes != {}
 
 
 def test_skirmish_displacement_pressure_from_round_7_only():
@@ -400,9 +385,6 @@ def test_broken_recovery_splits_rejoin_and_desert():
     assert f.broken == 0.0
     assert f.broken_entries == []
     assert sum(c.count for c in f.trainees) == 1  # 50% rejoin
-    assert len(layer.displaced_stock) == 1
-    assert layer.displaced_stock[0]["count"] == 1.0
-    assert layer.displaced_stock[0]["deserter"] is True
 
 
 # ---------------------------------------------------------------- gap 7

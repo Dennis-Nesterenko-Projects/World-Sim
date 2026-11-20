@@ -47,8 +47,4 @@ class Relationship(BaseModel):
     def is_active(self) -> bool:
         return self.status in (RelationshipStatus.ACTIVE, RelationshipStatus.RESTORED, RelationshipStatus.WEAKENED)
 
-    def set_dimension(self, key: str, value: float) -> None:
-        self.dimensions[key] = max(0.0, min(1.0, value))
 
-    def get_dimension(self, key: str, default: float = 0.0) -> float:
-        return self.dimensions.get(key, default)

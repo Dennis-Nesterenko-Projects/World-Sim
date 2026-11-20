@@ -540,8 +540,6 @@ class ExchangeWorld:
         held = sum(self.holdings.get(listing.ticker, {}).values())
         return held == listing.shares_issued
 
-    def _list(self, comp: Company, listed_ids=None) -> Optional[Listing]:
-        return self._list_entity(comp, is_corp=False, listed_ids=listed_ids)
 
     def _list_corp(self, corp, listed_ids=None) -> Optional[Listing]:
         return self._list_entity(corp, is_corp=True, listed_ids=listed_ids)

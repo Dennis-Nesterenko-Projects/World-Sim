@@ -171,9 +171,6 @@ def set_policy_rate(rate: float, country: str = PRIMARY_COUNTRY_ID) -> None:
     _POLICY_RATE[country] = float(rate)
 
 
-def policy_rate(country: str = PRIMARY_COUNTRY_ID) -> float:
-    """Current central bank policy rate (default 0.03)."""
-    return _POLICY_RATE.get(country, POLICY_RATE_BASELINE)
 
 
 def interest_rate(borrowing_demand: float, supply: float,

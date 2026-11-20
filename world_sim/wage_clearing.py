@@ -49,7 +49,6 @@ __all__ = [
     "SKILLED_SHARE",
     "WAGE_CAP_FACTOR",
     "WAGE_FLOOR_FACTOR",
-    "WageClearingWorld",
     "adjust_wage",
     "clamp",
     "free_shares_from_ledgers",
@@ -57,22 +56,3 @@ __all__ = [
 ]
 
 
-class WageClearingWorld:
-    """Retired wrapper.  Instantiation is an error, by design.
-
-    The wage authority is now ``EconomyWorld`` in the backbone
-    chain: build a ``BailWorld`` (or any world wrapping it)
-    and read ``economy.band_wage`` / ``cw.wage_blended_by_town``.
-    Keeping a working wrapper alongside the backbone would mean
-    two wage authorities in one run, which is exactly the gap
-    the backbone build closes.
-    """
-
-    def __init__(self, *args, **kwargs):  # noqa: ARG002
-        raise RuntimeError(
-            "WageClearingWorld is retired (wage-backbone completion, "
-            "D8 step 2): wage clearing now lives in EconomyWorld "
-            "(world_sim/wage_service.py).  Build a BailWorld-"
-            "based world instead and read its economy wage; see "
-            "run_wage_backbone.py."
-        )

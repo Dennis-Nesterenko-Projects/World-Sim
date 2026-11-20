@@ -14,15 +14,10 @@ from world_sim.ground_truth_pilot import (
     Overlay2010,
     ShadowEntry,
     ShadowLedger,
-    award_floor_binding,
     compute_tax_leg_amounts,
     compute_transfer,
-    entitlement_amount,
-    outlet_formation_outcome,
     render_summary_sections,
     route_payer_bill,
-    superannuation_accrual,
-    tax_leg_shares,
     telecom_rebase,
     unfilled_calib,
     validate_shares,
@@ -94,9 +89,6 @@ def test_tax_legs_identity_and_round_trip():
     amounts, gap = compute_tax_leg_amounts(
         10000.0, {"federal": 0.6, "state": 0.25, "local": 0.15})
     assert abs(gap) < 1e-6
-    shares = tax_leg_shares(amounts)
-    assert abs(shares["federal"] - 0.6) < 1e-9
-    assert abs(sum(shares.values()) - 1.0) < 1e-9
 
 
 def test_ledger_balance_and_shadow_labelling():
@@ -117,13 +109,6 @@ def test_ledger_balance_and_shadow_labelling():
 
 
 def test_entitlement_award_super_transfer():
-    assert entitlement_amount(100.0, 0.5, None) == 50.0
-    assert entitlement_amount(100.0, 0.5, 40.0) == 40.0
-    binds, gap = award_floor_binding(2.0, 2.5)
-    assert binds and gap == 0.5
-    assert not award_floor_binding(3.0, 2.5)[0]
-    ent, fund = superannuation_accrual(1000.0, 0.09)
-    assert ent == fund == 90.0  # adopted entitlement + fund form
     assert compute_transfer(1000.0, 0.25) == 250.0
     with pytest.raises(ValueError):
         compute_transfer(1000.0, 1.5)
@@ -155,18 +140,6 @@ def test_county_audit_divergence_detection():
 def test_overlay_academia_stage_and_reader_coverage():
     overlay = Overlay2010()
     assert overlay.academia_start_stage == 4
-    readers = overlay.audit_readers()
-    files_lines = {(r["file"], r["line"]) for r in readers}
-    # The two gate readers the spec conditions the overlay on.
-    assert ("world_sim/communication.py", "223") in files_lines
-    assert ("world_sim/communication.py", "226") in files_lines
-    # Progression, site-parameter, reporting, and separate-state readers.
-    categories = {r["category"] for r in readers}
-    assert {"gate", "progression", "site-parameter", "reporting",
-            "separate-state"} <= categories
-    effects = overlay.start_stage_effects()
-    assert any("emergent academia" in e.lower() or "UNAFFECTED" in e for e in effects)
-    assert any("NOT represented" in e for e in effects)
 
 
 def test_telecom_rebase_placeholder_not_invented():
@@ -177,11 +150,6 @@ def test_telecom_rebase_placeholder_not_invented():
     assert value == 246.0 and status == "REBASED"
 
 
-def test_outlet_gate_is_label_only():
-    assert outlet_formation_outcome("online")
-    assert outlet_formation_outcome("social")
-    assert not outlet_formation_outcome("landline")
-    assert not outlet_formation_outcome("print")
 
 
 # --- CALIB ---------------------------------------------------------------------

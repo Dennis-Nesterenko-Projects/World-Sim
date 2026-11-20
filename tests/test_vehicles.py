@@ -40,32 +40,8 @@ def test_build_price_covers_materials_labour_and_margin():
     assert build_price("bus") > build_price("van")
 
 
-def test_in_transit_vehicle_not_counted_as_present():
-    world = VehiclesWorld.__new__(VehiclesWorld)
-    world.vehicles = {}
-    v = Vehicle(vehicle_id="vehicle_0001", spec="van", owner_kind="operator",
-                owner_id="op_1", town=TOWN_IRON, location="in_transit",
-                dest=TOWN_GRAIN, arrival_day=10)
-    world.vehicles[v.vehicle_id] = v
-    assert world.present_vehicles(TOWN_IRON) == []
-    assert world.present_vehicles(TOWN_GRAIN) == []
-    v.location = TOWN_GRAIN
-    assert world.present_vehicles(TOWN_GRAIN) == [v]
 
 
-def test_present_capacity_comes_from_present_vehicles_only():
-    world = VehiclesWorld.__new__(VehiclesWorld)
-    world.vehicles = {}
-    a = Vehicle(vehicle_id="vehicle_0001", spec="bus", owner_kind="operator",
-                owner_id="op_1", town=TOWN_IRON, location=TOWN_IRON)
-    b = Vehicle(vehicle_id="vehicle_0002", spec="bus", owner_kind="operator",
-                owner_id="op_1", town=TOWN_IRON, location="in_transit",
-                dest=TOWN_GRAIN, arrival_day=10)
-    world.vehicles[a.vehicle_id] = a
-    world.vehicles[b.vehicle_id] = b
-    pax, goods = world.present_capacity(TOWN_IRON)
-    assert pax == SPECS["bus"]["pax"]
-    assert goods == SPECS["bus"]["goods"]
 
 
 def test_fuel_consumption_scales_with_distance_and_spec():

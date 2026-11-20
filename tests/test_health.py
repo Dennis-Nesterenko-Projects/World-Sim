@@ -66,23 +66,8 @@ def test_disease_specs_are_generic_rows():
         assert spec["transmissibility"] > 0 and spec["severity"] > 0 and spec["duration"] > 0
 
 
-def test_hospital_capacity_limits_admissions():
-    # Direct unit check of the admission cap logic used in the
-    # world: free beds bound admissions, the rest turn away.
-    beds, occupied, need = 24.0, 20.0, 10.0
-    admitted = min(need, max(0.0, beds - occupied))
-    turned = need - admitted
-    assert admitted == 4.0 and turned == 6.0
 
 
-def test_doctor_shortage_worsens_mortality_formula():
-    # Mortality in hospital: severity * 0.10 * (1.5 - doctor_eff),
-    # clamped [0.02, 0.30] — lower doctor effectiveness = higher mortality.
-    def mort(sev, eff):
-        return max(0.02, min(0.30, sev * 0.10 * (1.5 - eff)))
-    assert mort(0.5, 0.0) > mort(0.5, 1.0)
-    assert abs(mort(0.7, 0.0) - 0.105) < 1e-9
-    assert abs(mort(0.7, 1.0) - 0.035) < 1e-9
 
 
 def test_outbreak_accounting_identity():
@@ -130,13 +115,3 @@ def test_capacity_limits_admissions_in_world():
     assert occ <= hosp.beds + 0.01
 
 
-def test_distress_closure_path():
-    # A hospital with negative cash past the grace period closes
-    # (same rule as emergency stations); here we exercise the
-    # rule directly on the object state the world uses.
-    h = _hosp()
-    h.cash = -10.0
-    h.distress_days = 10
-    # The world's _daily_costs closes only when cash < 0 after
-    # grace days; simulate that branch condition.
-    assert h.cash < 0 and h.distress_days >= 10

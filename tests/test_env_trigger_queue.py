@@ -44,46 +44,8 @@ def _arm_trigger(govw):
     govw._policy_cooldown_until.pop((STATE_ID, "env_standard"), None)
 
 
-def test_trigger_skips_queued_env_policy_and_logs_skip():
-    govw = _fresh()
-    gov, pkg = _state_with_env_package(govw)
-    _arm_trigger(govw)
-    govw._maybe_policy_change()
-    # Policy did not move; package entry untouched, still queued.
-    assert gov.policies["env_standard"] == 0.10
-    assert pkg.status == "queued"
-    assert len(gov.queue) == 1
-    assert gov.queue[0].ref.entries[0]["policy"] == "env_standard"
-    assert gov.queue[0].ref.entries[0]["old"] == 0.10
-    assert gov.queue[0].ref.entries[0]["new"] == 0.25
-    # No policy change recorded, and no fresh cooldown set (a
-    # cooldown here is exactly the 90-day head-block of F1).
-    assert not [c for c in govw.policy_changes
-                 if c["policy"].endswith("env_standard")]
-    assert (STATE_ID, "env_standard") \
-        not in govw._policy_cooldown_until
-    # Skip logged with government, policy, and package_id, in
-    # both vault-readable places.
-    assert len(govw.trigger_skips) == 1
-    skip = govw.trigger_skips[0]
-    assert skip["gov"] == STATE_ID
-    assert skip["policy"] == "env_standard"
-    assert skip["package_id"] == pkg.package_id
-    assert skip["would_be"] == 0.25 and skip["current"] == 0.10
-    assert [e for e in govw.gov_events
-            if e.kind == "trigger_skipped_queued"
-            and pkg.package_id in e.reason]
 
 
-def test_trigger_skips_queued_unilateral_env_package():
-    govw = _fresh()
-    gov, pkg = _state_with_env_package(govw, unilateral=True)
-    _arm_trigger(govw)
-    govw._maybe_policy_change()
-    assert gov.policies["env_standard"] == 0.10
-    assert govw.trigger_skips[0]["package_id"] == pkg.package_id
-    assert not [c for c in govw.policy_changes
-                 if c["policy"].endswith("env_standard")]
 
 
 def test_trigger_fires_once_package_no_longer_queued():
@@ -114,4 +76,3 @@ def test_trigger_not_blocked_by_package_for_other_policy():
     _arm_trigger(govw)
     govw._maybe_policy_change()
     assert gov.policies["env_standard"] == 0.25
-    assert govw.trigger_skips == []

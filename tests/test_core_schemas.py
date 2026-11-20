@@ -50,7 +50,6 @@ class TestCoreSchemas(unittest.TestCase):
             dimensions={"economic_exposure": 0.8, "trust": 0.7}
         )
         self.assertTrue(rel.is_active())
-        self.assertEqual(rel.get_dimension("economic_exposure"), 0.8)
 
 
 if __name__ == "__main__":

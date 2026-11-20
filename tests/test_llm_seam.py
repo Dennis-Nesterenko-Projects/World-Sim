@@ -18,7 +18,7 @@ from world_sim.agents.llm_seam import (
     ACTIONS, ACTOR_ID, COMPANY_ID, NODE_ID, ActorScope, GarbageGateway,
     MockGateway, ModelAdapterConfig, ModelAdapterGateway,
     RecordedDecisionGateway, apply_effects,
-    build_director_context, build_director_persona, build_persona_sheet,
+    build_director_context, build_persona_sheet,
     decide_via_seam, make_request,
     rule_based_fallback, validate_seam_response,
 )
@@ -239,7 +239,6 @@ class TestPersonaSheet(unittest.TestCase):
         sheet1 = build_persona_sheet(context())
         sheet2 = build_persona_sheet(context())
         self.assertEqual(sheet1, sheet2)
-        self.assertEqual(build_director_persona(context()), sheet1)
         # A rebuilt context packet (same inputs) renders identically.
         self.assertEqual(build_persona_sheet(context()), sheet1)
 

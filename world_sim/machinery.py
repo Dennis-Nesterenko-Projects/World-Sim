@@ -380,8 +380,6 @@ def loads_for(cls: str) -> int:
     return max(1, math.ceil(SPECS[cls]["weight"] / TRUCK_LOAD_TONNES))
 
 
-def loads_for_weight(weight_tonnes: float) -> int:
-    return max(1, math.ceil(weight_tonnes / TRUCK_LOAD_TONNES))
 
 
 def is_oversize(cls: str) -> bool:

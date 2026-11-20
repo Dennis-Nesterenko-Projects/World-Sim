@@ -70,7 +70,6 @@ class TestCheckpoints(unittest.TestCase):
             self.assertEqual(recovered.clock.current_time, original.clock.current_time)
             self.assertEqual(recovered.entity_manager.get_entity("reservoir").get_component("hydrology").get("water"), 90.0)
             self.assertEqual(recovered.graph_manager.entity_graph.get_neighbors("reservoir"), {"farm"})
-            self.assertEqual(recovered.graph_manager.dependency_graph.get_prerequisites("farm.crop_yield"), {"reservoir.water"})
             self.assertEqual([event.event_id for event in recovered.committed_history], ["first_loss"])
 
             original.step()

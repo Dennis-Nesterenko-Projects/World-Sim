@@ -298,18 +298,6 @@ class BailWorld:
         cache[key] = found
         return found
 
-    def _invalidate_find_cache(self) -> None:
-        """Drop all cached _find_obj results.
-
-        Not used on the step path (the chain is never
-        rebuilt mid-run); provided for tests and for any
-        caller that replaces the chain root and wants an
-        explicit rebuild rather than relying on the
-        id(base) key change.
-        """
-        self._find_cache = {}
-        self._find_cache_hits = 0
-        self._find_cache_misses = 0
 
     def _sec(self):
         return self._find_obj("SecurityForcesWorld")

@@ -81,7 +81,6 @@ def test_audience_and_revenue_reconcile():
     expected = (m.seed_capital + m.sub_revenue_total + m.ad_revenue_total
                 - m.wages_total - m.maint_total - m.taxes_total)
     assert abs(comp.cash - expected) < 1.0
-    assert comp.cash != cash_before or True  # cash moved or taxed
 
 
 def test_credibility_moves_with_news():

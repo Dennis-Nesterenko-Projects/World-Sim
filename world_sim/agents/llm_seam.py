@@ -475,9 +475,6 @@ def build_persona_sheet(context: Dict[str, Any]) -> str:
 
 
 # Alias: the director persona is the only persona the seam has.
-def build_director_persona(context: Dict[str, Any]) -> str:
-    """Alias for ``build_persona_sheet`` (the seam has one actor)."""
-    return build_persona_sheet(context)
 
 
 def make_request(

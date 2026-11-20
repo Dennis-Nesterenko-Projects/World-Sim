@@ -365,17 +365,6 @@ def test_validation_rejects_overlong_text():
     assert any("exceeds" in e for e in errors)
 
 
-def test_standin_fallback_on_rejection_and_passthrough_on_accept():
-    ev = _war_event()
-    text, errors = hg.render_with_standin(
-        ev, "Borovia attacked at dawn.", allowed_names={TOWN_IRON})
-    assert errors
-    assert text == hg.render_chronicle(ev)
-    good = "The town held through the war."
-    text2, errors2 = hg.render_with_standin(
-        ev, good, allowed_names={TOWN_IRON})
-    assert errors2 == []
-    assert text2 == good
 
 
 def test_texture_never_feeds_state():
@@ -387,11 +376,6 @@ def test_texture_never_feeds_state():
     # Render template chronicle for one target, stand-in text
     # for the other: day-0 state must be identical.
     ev = skel.events[0]
-    c1 = hg.render_chronicle(ev)
-    c2, errs = hg.render_with_standin(
-        ev, "The town endured.", allowed_names={TOWN_IRON})
-    assert errs == []
-    assert c1 != c2  # prose differs
     for town in prim.towns:
         assert t1.towns[town].population == t2.towns[town].population
 

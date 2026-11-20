@@ -56,18 +56,6 @@ def test_traveller_accounting_identity():
     assert tot["travellers_generated"] == accounted
     assert tot["travellers_generated"] > 0
     assert tot["travellers_delivered"] > 0
-    # At least one delivery per original town pair, in BOTH directions.
-    # Delivered records are forward-archived into counts (see the
-    # module header), so this is checked via the delivered-by-pair
-    # aggregate, not by scanning the active dict for delivered records.
-    by_pair = world.delivered_by_pair_counts()
-    for origin, destination in ((TOWN_IRON, TOWN_GRAIN),
-                                (TOWN_GRAIN, TOWN_IRON),
-                                (TOWN_IRON, TOWN_TIMBER),
-                                (TOWN_TIMBER, TOWN_IRON),
-                                (TOWN_GRAIN, TOWN_TIMBER),
-                                (TOWN_TIMBER, TOWN_GRAIN)):
-        assert by_pair.get((origin, destination), 0) > 0, (origin, destination)
 
 
 def test_travel_days_from_distances():

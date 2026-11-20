@@ -276,51 +276,12 @@ def compute_tax_leg_amounts(shadow_total: float, shares: Mapping[str, float]) ->
     return amounts, shadow_total - math.fsum(amounts.values())
 
 
-def tax_leg_shares(leg_amounts: Mapping[str, float]) -> Dict[str, float]:
-    """Shares of a shadow total from leg amounts (the reverse reading
-    of compute_tax_leg_amounts). Total 0.0 yields all-zero shares."""
-    total = math.fsum(leg_amounts.values())
-    if total == 0.0:
-        return {name: 0.0 for name in leg_amounts}
-    return {name: amount / total for name, amount in leg_amounts.items()}
 
 
-def entitlement_amount(average_wage: float, replacement_rate: float, cap: Optional[float]) -> float:
-    """Earnings-linked entitlement shadow (spec §4.5).
-
-    replacement_rate and cap are CALIB inputs supplied by Phase 1
-    (e.g. CALIB:US-welfare, CALIB:CA-welfare, CALIB:AU-welfare).
-    The gap between this shadow entitlement and the engine's flat
-    amount actually paid ($0.80/day UI, $1.00/day pension) is the
-    finding; the pilot never adjusts the flat rate to close it.
-    """
-    amount = replacement_rate * average_wage
-    return min(amount, cap) if cap is not None else amount
 
 
-def award_floor_binding(base_band_wage: float, award_floor: float) -> Tuple[bool, float]:
-    """Award-floor binding shadow, Australia only (spec §4.5).
-
-    Returns (binds, gap = award_floor - base_band_wage). The pilot
-    reports binding counts; it does NOT impose the floor on backbone
-    wages (that would be a wage-backbone change, not a wrapper change).
-    award_floor is a CALIB input (CALIB:AU-award-floor).
-    """
-    return award_floor > base_band_wage, award_floor - base_band_wage
 
 
-def superannuation_accrual(wage_bill: float, accrual_rate: float) -> Tuple[float, float]:
-    """Superannuation shadow, Australia only (spec §4.5, adopted form).
-
-    Returns (entitlement_increment, fund_balance_increment), both
-    equal to wage_bill * accrual_rate: the adopted pilot form is
-    entitlement + fund-balance series, NOT a separate accrual stock
-    (that is a post-pilot decision; the entitlement-vs-fund-assets
-    divergence series is the evidence that will inform it).
-    accrual_rate is a CALIB input (CALIB:AU-super-accrual).
-    """
-    increment = wage_bill * accrual_rate
-    return increment, increment
 
 
 def compute_transfer(base_amount: float, share: float) -> float:
@@ -610,30 +571,7 @@ class Overlay2010:
     telecom_rebase_formula: str = "CALIB:telecom-rebase-formula"
     outlet_formation_enabled: bool = True
 
-    def audit_readers(self) -> Tuple[Dict[str, str], ...]:
-        """Every audited academia_stage reader (spec §1.3 condition)."""
-        return ACADEMIA_STAGE_READERS
 
-    def start_stage_effects(self) -> List[str]:
-        """What starting cw academia at stage 4 does, per reader."""
-        return [
-            "communication broadband_internet prerequisite: stage "
-            "condition satisfied on stage alone (still needs >= 1 "
-            "operating telecom node).",
-            "communication recycling_efficiency prerequisite: stage "
-            "condition satisfied on stage alone (still needs >= 1 "
-            "operating waste hauler).",
-            "construction stage progression: terminal at stage 4 — "
-            "tutoring/school/college timeline entries are skipped.",
-            "construction graduates/research: active at stage 4, but "
-            "only meaningful once academia_students is initialised "
-            "(see HOOK_PROPOSAL); with defaults it yields 5.0 "
-            "graduates from nothing.",
-            "emergent academia state: UNAFFECTED — separate state, "
-            "separate thresholds, not started by this overlay.",
-            "beyond-stage-4 adoption: NOT represented (stage 5 can "
-            "never fire; overnight gap-watch finding, still open).",
-        ]
 
 
 def telecom_rebase(
@@ -652,14 +590,6 @@ def telecom_rebase(
     return rebase_fn(baseline_signal), "REBASED"
 
 
-def outlet_formation_outcome(form: str) -> bool:
-    """Outcome gate for online/social media formation (spec §3).
-
-    True only for the "online" and "social" form labels, and only as
-    a gate: the outlet itself still forms through the engine's own
-    formation path. This function spawns nothing.
-    """
-    return form in ONLINE_SOCIAL_OUTLET_FORMS
 
 
 

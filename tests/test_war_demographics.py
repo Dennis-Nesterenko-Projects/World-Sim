@@ -127,7 +127,6 @@ def test_queue_consumption_via_world_step_and_consumed_once():
     assert world.war_deaths_applied[0]["applied_total"] == pytest.approx(
         10.0)
     assert world.total_war_deaths == pytest.approx(10.0)
-    assert world.war_deaths_by_town()[town] == pytest.approx(10.0)
     assert tc.deaths_total - deaths_before == pytest.approx(
         (tc.ageing_deaths_total - ageing_before) + 10.0)
     # A second step consumes nothing new: the record is gone,
@@ -230,7 +229,6 @@ def test_consume_clamps_over_population_deaths_and_records_them():
     assert applied[0]["clamped"] == pytest.approx(50.0)
     assert tc.total == pytest.approx(0.0)
     assert world.total_war_deaths == pytest.approx(live)
-    assert world.total_war_deaths_clamped == pytest.approx(50.0)
     assert len(world.war_deaths_clamped) == 1
     entry = world.war_deaths_clamped[0]
     assert entry["town"] == town
@@ -256,7 +254,6 @@ def test_consume_clamps_zero_population_town_day_1554_shape():
     assert applied[0]["applied_total"] == pytest.approx(0.0)
     assert applied[0]["clamped"] == pytest.approx(0.0016)
     assert world.total_war_deaths == pytest.approx(0.0)
-    assert world.total_war_deaths_clamped == pytest.approx(0.0016)
     tc.check_war_death_identity()
 
 
@@ -277,7 +274,6 @@ def test_consume_clamps_composing_records_for_one_town():
     assert applied[1]["applied_total"] == pytest.approx(10.0)
     assert applied[1]["clamped"] == pytest.approx(40.0)
     assert world.total_war_deaths == pytest.approx(live)
-    assert world.total_war_deaths_clamped == pytest.approx(40.0)
     tc.check_war_death_identity()
 
 

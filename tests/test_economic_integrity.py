@@ -127,95 +127,12 @@ def _exchange_company(eid, name, cash=5000.0, profit=1000.0):
                    profit_total=profit, workforce=20.0)
 
 
-def test_exchange_price_mean_reverts_instead_of_drifting_up():
-    w = ExchangeWorld(seed=20261024)
-    comp = _exchange_company("company_0001", "Big Works")
-    buyer = _exchange_company("company_0002", "Buyer Works")
-    w.registry.add(comp)
-    w.registry.add(buyer)
-    listing = w._list(comp)
-    # Fundamentals: cash after the $100 fee (~$4,900) + no recent
-    # profit, per 1,000 shares, is ~$4.90 -- well below the $6 price.
-    w._profit_day[listing.entity_id] = 0.0
-    w._fines_day[listing.entity_id] = False
-    w._profit_history[listing.entity_id] = [0.0] * 30
-    old_price = listing.price
-    w._step_trading()
-    assert listing.price < old_price
-    assert listing.price > 4.0
 
 
-def test_exchange_dividend_needs_recent_profit_not_cumulative():
-    w = ExchangeWorld(seed=20261024)
-    comp = _exchange_company("company_0001", "Big Works", cash=5000.0, profit=1000.0)
-    w.registry.add(comp)
-    listing = w._list(comp)
-    # A non-treasury holder is needed for any dividend to pay.
-    w.holdings[listing.ticker] = {
-        f"TREASURY:{comp.entity_id}": 900,
-        f"POP:{TOWN_IRON}:low": 100}
-    # Cumulative profit is positive, but there is no recent profit.
-    w._profit_history[listing.entity_id] = []
-    for d in range(7):
-        w.day = d
-        w._step_dividends()
-    assert listing.dividends_total == 0.0
-    # Now give it recent profit: a dividend must pay within a week.
-    w._profit_history[listing.entity_id] = [100.0] * 30
-    for d in range(7):
-        w.day = d
-        w._step_dividends()
-    assert listing.dividends_total > 0.0
 
 
-def test_exchange_dividend_tax_withheld_at_existing_rate():
-    w = ExchangeWorld(seed=20261024)
-    comp = _exchange_company("company_0001", "Big Works", cash=5000.0, profit=1000.0)
-    w.registry.add(comp)
-    listing = w._list(comp)
-    # One pop-pool holder with 100 of 1,000 shares (low tier: 10%).
-    w.holdings[listing.ticker] = {
-        f"TREASURY:{comp.entity_id}": 900,
-        f"POP:{TOWN_IRON}:low": 100}
-    w._profit_history[listing.entity_id] = [100.0] * 30
-    pool = w._pop_pool(f"POP:{TOWN_IRON}:low")
-    cash_before = pool.cash
-    for d in range(7):
-        w.day = d
-        w._step_dividends()
-    assert listing.dividends_total > 0.0
-    assert listing.dividends_tax_total > 0.0
-    # The pool is the sole non-treasury holder, so it receives
-    # the whole gross dividend minus 10% (low-tier) tax.
-    gross = listing.dividends_total
-    assert pool.cash - cash_before == pytest.approx(gross - listing.dividends_tax_total, abs=1e-6)
-    assert listing.dividends_tax_total == pytest.approx(gross * 0.10, abs=1e-6)
 
 
-def test_exchange_gain_tax_uses_average_cost_basis():
-    w = ExchangeWorld(seed=20261024)
-    comp = _exchange_company("company_0001", "Big Works")
-    buyer = _exchange_company("company_0002", "Buyer Works")
-    buyer2 = _exchange_company("company_0003", "Buyer Two")
-    w.registry.add(comp)
-    w.registry.add(buyer)
-    w.registry.add(buyer2)
-    listing = w._list(comp)
-    # Buyer buys 100 shares from treasury at $6: basis $600.
-    trade = w._trade(listing, buyer.entity_id, buyer.name,
-                     f"TREASURY:{comp.entity_id}", comp.name + " (treasury)", 100)
-    assert trade is not None
-    assert w._cost_basis[(listing.ticker, buyer.entity_id)] == [100.0, 600.0]
-    # Price rises to $10; buyer sells 50: gain $200, tax 21% = $42.
-    listing.price = 10.0
-    cash_before = buyer.cash
-    trade2 = w._trade(listing, buyer2.entity_id, buyer2.name,
-                      buyer.entity_id, buyer.name, 50)
-    assert trade2 is not None
-    assert buyer.cash == pytest.approx(cash_before + 500.0 - 42.0)
-    assert listing.gain_tax_total == pytest.approx(42.0)
-    assert w._cost_basis[(listing.ticker, buyer.entity_id)] == [50.0, 300.0]
-    assert w._register_reconciles(listing)
 
 
 def test_debt_default_is_not_reissued_next_day():

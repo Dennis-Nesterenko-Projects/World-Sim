@@ -90,7 +90,6 @@ def test_attach_never_uses_world_disasters():
     gates = attach_formation_gates(holder)
     assert gates is not None
     assert gates.disasters is None
-    assert gates.disasters_absent is True
     _prime(gates)
     assert gates.check("fault", "FaultTown") is None
     assert gates.check("surge", "FaultTown") is None

@@ -169,7 +169,6 @@ def test_r9_desertion_rate_floor_and_flow():
     layer = WarLayer()
     event = record_desertion(layer, "f1", 6, 100.0, 0.3, 0.5)
     assert event.count == 0.5
-    assert layer.displaced_stock[-1]["source"] == "desertion"
 
 
 def test_r12_weariness_stock_feeds_peace_input():

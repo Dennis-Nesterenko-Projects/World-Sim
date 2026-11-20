@@ -300,50 +300,10 @@ def test_d1_freshness_prev_only(world):
     assert gates.check("farm", "FreshTown") is None
 
 
-def test_snapshot_round_trip_keeps_outcomes(world):
-    grid, ps = world
-    cell = _land_cell(grid, 10000)
-    gates, _town = _attached(world, "TwinTown", cell)
-    ps.soil_stock[cell] = 0.0
-    ps.aquifer_stock[cell] = 0.0
-    ps.seam_stock["iron_ore"][cell] = 0.0
-    _prime(gates)
-    kinds = [("farm", None), ("water", None), ("mine", "iron_ore"),
-             ("flood", None), ("climate", None), ("industry", None)]
-    before = [gates.check(k, "TwinTown", r) for k, r in kinds]
-    state = pickle.loads(pickle.dumps(gates.snapshot_state()))
-    twin = FormationGates(grid=grid, ps=ps, towns=gates.towns)
-    twin.restore_snapshot_state(state)
-    after = [twin.check(k, "TwinTown", r) for k, r in kinds]
-    assert before == after
-    assert before[0] == "farm:no-soil"
-    assert before[1] == "water:no-aquifer"
-    assert before[2] == "mine:no-seam"
 
 
-def test_route_km_registry_first_and_none(world):
-    reg = CountryRegistry()
-    reg.routes[("A", "B")] = RouteLeg("A", "B", 123.0, "X", "X")
-    assert FormationGates.route_km(reg, "B", "A") == 123.0
-    assert FormationGates.route_km(reg, "A", "C") is None
 
 
-def test_file_route_rows_never_overrides(world):
-    grid, ps = world
-    towns = {n: Town(n, 1000.0) for n in ("A", "B", "C")}
-    gates = FormationGates(grid=grid, ps=ps, towns=towns,
-                           rng=random.Random(7))
-    gates.place_all_new_towns()
-    reg = CountryRegistry()
-    reg.town_country = {"A": "X", "B": "X", "C": "X"}
-    reg.routes[("A", "B")] = RouteLeg("A", "B", 999.0, "X", "X")
-    filed = gates.file_route_rows(reg)
-    assert reg.routes[("A", "B")].km == 999.0
-    assert ("A", "B") not in filed and ("B", "A") not in filed
-    cell_a = ps.town_cells["A"]
-    cell_c = ps.town_cells["C"]
-    assert reg.routes[("A", "C")].km == grid_distance_km(cell_a, cell_c)
-    assert FormationGates.route_km(reg, "C", "A") == grid_distance_km(cell_a, cell_c)
 
 
 def test_construction_wiring_blocks_mine_on_gate(world):

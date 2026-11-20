@@ -1842,19 +1842,6 @@ def validate_chronicle_text(text: str, event: HistoryEvent,
     return errors
 
 
-def render_with_standin(event: HistoryEvent, text: str,
-                        allowed_names: Optional[set] = None
-                        ) -> Tuple[str, List[str]]:
-    """Manual stand-in path (labelled ``manual_muse_standin``
-    by callers): validate stand-in text through the same gate.
-    On ANY error returns the template + errors (never repair,
-    never partial application). On pass returns the text.
-    The returned text is chronicle_text ONLY — nothing in this
-    module or its callers parses it back into state."""
-    errors = validate_chronicle_text(text, event, allowed_names)
-    if errors:
-        return render_chronicle(event), errors
-    return text, []
 
 
 # ---------------------------------------------------------------- H1 seed stub

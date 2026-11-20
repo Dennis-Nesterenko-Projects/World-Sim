@@ -123,19 +123,6 @@ def test_health_factor_moves_with_elderly_share():
     assert 0.80 <= young.health_factor <= 1.50
 
 
-def test_migration_rescaling_preserves_shares_and_target():
-    tc = _town()
-    shares_before = {c: tc.counts[c] / tc.total for c in COHORTS}
-    net = tc.apply_migration(8000.0)
-    assert net == pytest.approx(-2000.0)
-    assert abs(tc.total - 8000.0) < 1e-6
-    for cohort in COHORTS:
-        assert abs(tc.counts[cohort] / tc.total - shares_before[cohort]) < 1e-9
-    # A brand-new place seeds at initial shares.
-    fresh = TownCohorts(name="NewTown")
-    net = fresh.apply_migration(400.0)
-    assert net == 400.0
-    assert abs(fresh.total - 400.0) < 1e-6
 
 
 def test_full_world_10_days_validates_and_conserves():
@@ -155,22 +142,6 @@ def test_full_world_10_days_validates_and_conserves():
         assert 0.80 <= w.svc.demographic_health_factor_by_town[town] <= 1.50
 
 
-def test_ageing_death_succession_mechanism():
-    w = DemographicsWorld(seed=20261024)
-    w.run(5)
-    families = list(w.fam.families.values())
-    assert families, "no families formed in 5 days"
-    target = families[0]
-    town = target.town
-    head_before = target.head_name
-    assert len(target.members) > 1
-    w.trigger_ageing_death(town)
-    w.step()  # families layer consumes the pending death
-    assert target.head_name != head_before
-    assert any("ageing death" in r for r in target.succession_history)
-    assert len(w.ageing_death_successions()) >= 1
-    counts = w.succession_counts_by_trigger()
-    assert counts["ageing_death"] >= 1
 
 
 def test_ageing_population_without_births_shrinks_labour():

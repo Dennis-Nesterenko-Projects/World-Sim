@@ -166,7 +166,6 @@ SKILLED_SHARE = 0.30
 _POOL_SHED_HEADROOM = 30.0
 TRAINING_START = 0.50
 TRAINING_STEP = 0.15
-MINED_RESOURCES = {"iron_ore", "coal"}
 # Step 3 ruling 9: timber leaves MINED_RESOURCES (mines no longer
 # produce timber; EC-3 forest stock is the ONE timber source).
 # Timber CAMPS are still mine-kind operations, so every loop that

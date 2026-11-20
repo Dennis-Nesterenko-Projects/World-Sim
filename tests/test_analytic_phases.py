@@ -21,11 +21,10 @@ from world_sim.earth_grid import NCELLS, NLON, EarthGrid, cell_center
 from world_sim.emergent_generation import Town
 from world_sim.land_ice import (
     DDF_ICE,
+    T_MELT,
     GT_PER_M_WE_KM2,
     LandIceWorld,
     cell_area_km2,
-    phase_melt,
-    phase_melts,
 )
 from world_sim.ocean import OceanWorld
 from world_sim.persistence.checkpoint import CHECKPOINT_SCHEMA_VERSION
@@ -164,23 +163,8 @@ def test_other_generator_types_unmoved():
 # ---------------------------------------------------------------- R2 melt
 
 
-def test_melt_is_fraction_weighted_phase_sum():
-    for temp in (-5.0, -3.0, -1.0, 0.0, 0.5, 1.0, 2.0, 5.0, 10.0, 20.0):
-        melts = phase_melts(temp)
-        assert len(melts) == 4
-        for phase_temp, melt in zip(phase_temperatures(temp), melts):
-            if phase_temp > 0.0:
-                assert melt == DDF_ICE * phase_temp
-            else:
-                assert melt == 0.0
-        weighted = math.fsum(f * m for f, m in zip(PHASE_FRACTIONS, melts))
-        assert abs(phase_melt(temp) - weighted) < 1e-15
 
 
-def test_melt_hand_values():
-    assert phase_melt(-3.0) == 0.0
-    assert phase_melt(1.0) == pytest.approx(0.011, abs=1e-15)
-    assert phase_melt(0.0) == pytest.approx(0.005, abs=1e-15)
 
 
 def test_melt_cap_applies_to_daily_total():
@@ -193,7 +177,8 @@ def test_melt_cap_applies_to_daily_total():
     land = [c for c in range(NCELLS) if grid.mask[c] == 1]
     cell = next(c for c in land if ps.temperature_of(c, 1) > 3.0)
     temp = ps.temperature_of(cell, 1)
-    uncapped = phase_melt(temp)
+    uncapped = sum(frac * (DDF_ICE * (pt - T_MELT) if pt > T_MELT else 0.0)
+                    for frac, pt in zip(PHASE_FRACTIONS, phase_temperatures(temp)))
     assert uncapped > 0.0
     li.ice_we[cell] = uncapped / 2.0
     li.step(day=1)

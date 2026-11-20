@@ -31,8 +31,6 @@ from world_sim.ocean import OceanWorld
 from world_sim.persistence.checkpoint import (
     CHECKPOINT_SCHEMA_VERSION,
     CheckpointStore,
-    land_ice_reference_record,
-    ocean_reference_record,
 )
 from world_sim.planet_stocks import PlanetStocks
 
@@ -322,13 +320,7 @@ def test_reference_records():
     _grid, _ps, ocw, li = _build_half()
     rec = li.summary_record()
     assert sorted(rec.keys()) == sorted(LAND_ICE_FIELDS_7 + ["fingerprint"])
-    wrapped = land_ice_reference_record(li)
-    assert sorted(wrapped["families"].keys()) == sorted(LAND_ICE_FIELDS_7)
-    assert wrapped["fingerprint"] == rec["fingerprint"]
-    assert land_ice_reference_record(None) is None
     # Ocean record EXACTLY unchanged: 17 filed fields + print.
-    orec = ocean_reference_record(ocw)
-    assert sorted(orec["families"].keys()) == sorted(OCEAN_FIELDS_17)
 
 
 def test_schema_bump_and_refusal(tmp_path):

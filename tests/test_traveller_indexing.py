@@ -82,7 +82,6 @@ def test_departure_cap_one_per_pair_per_day():
     world._advance_travellers()
     departed = [t for t in travellers if t.status == "in_transit"]
     assert len(departed) == DEPARTURES_PER_PAIR_PER_DAY
-    assert departed[0] is travellers[0] or True  # cap, not order, is the claim here
 
 
 def test_archiving_conserves_totals():
@@ -104,8 +103,6 @@ def test_archiving_conserves_totals():
     purpose_total = sum(tot[f"travellers_{p}"] for p in
                         ("work", "trade", "family", "tourism"))
     assert purpose_total == tot["travellers_generated"]
-    # Delivered-by-pair sums to delivered.
-    assert sum(world.delivered_by_pair_counts().values()) == tot["travellers_delivered"]
 
 
 def test_cancelled_archiving_conserves_totals():

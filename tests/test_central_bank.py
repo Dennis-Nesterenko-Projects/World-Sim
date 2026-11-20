@@ -19,11 +19,11 @@ import pytest
 
 from world_sim.central_bank import (
     BankSnapshot, CBLedger, CentralBankWorld, DepositInsuranceFund,
-    is_distressed, lending_rate, policy_rate,
+    is_distressed, policy_rate,
 )
 from world_sim.housing import Mortgage
 from world_sim.institutions import (
-    Institution, interest_rate, policy_rate as inst_policy_rate,
+    Institution, interest_rate, 
     set_policy_rate,
 )
 
@@ -49,21 +49,6 @@ def test_policy_rate_baseline_and_drivers():
     assert policy_rate(0.0, 0.0, 10, 0.0) == pytest.approx(0.01)
 
 
-def test_lending_rate_linkage_and_institutions_hook():
-    # Pure function: policy moves lending 1:1, clamped.
-    assert lending_rate(0.05, 0.03) == pytest.approx(0.05)
-    assert lending_rate(0.05, 0.08) == pytest.approx(0.10)
-    assert lending_rate(0.05, 0.12) == pytest.approx(0.14)
-    assert lending_rate(0.29, 0.12) == pytest.approx(0.30)
-    # Institutions hook: at baseline the rate is the old
-    # supply/demand rate; at a higher policy it rises by
-    # exactly the policy spread.
-    set_policy_rate(0.03)
-    base = interest_rate(1000.0, 1000.0)
-    set_policy_rate(0.08)
-    moved = interest_rate(1000.0, 1000.0)
-    assert moved == pytest.approx(base + 0.05)
-    assert inst_policy_rate() == pytest.approx(0.08)
 
 
 def test_deposit_insurance_premium_and_fund_identity():

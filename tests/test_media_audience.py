@@ -157,14 +157,6 @@ def test_audience_closure_fires_after_grace():
     assert weak.failed_day is not None
 
 
-def test_best_outlet_helper_is_gone_and_ranking_unread():
-    src = Path("world_sim/media.py").read_text()
-    # The old best-outlet helper name must not appear at all
-    # (the production comment was worded to avoid it).
-    assert "media_for_town" not in src
-    # The reporting ranking exists but no production step
-    # reads it: its only occurrence is its definition.
-    assert src.count("ranked_outlets_for_town") == 1
 
 
 def test_unserved_audience_gate():

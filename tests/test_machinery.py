@@ -9,7 +9,7 @@ from types import SimpleNamespace
 
 from world_sim.machinery import (
     SPECS, build_price, breakdown_prob, is_oversize, loads_for,
-    loads_for_weight, machine_class_for, resale_price, road_factor,
+    machine_class_for, resale_price, road_factor,
     scrap_value, travel_days, Machine, MachineryWorld, OwnerAccount,
 )
 
@@ -34,7 +34,6 @@ def test_build_price_covers_materials_labour_and_margin():
 
 def test_loads_and_oversize_rule():
     # Tungsten-cube reference case: 19,250 t / 20 t = 962.5 -> 963.
-    assert loads_for_weight(19250.0) == 963
     assert loads_for("extraction") == 3
     assert loads_for("earthmoving") == 2
     assert loads_for("plant") == 2
