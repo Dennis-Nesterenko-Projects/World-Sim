@@ -170,7 +170,8 @@ def test_r7_settlement_transfer_no_crash_explicit_attribution():
     mw._find_obj = lambda name: None
     buyer = SimpleNamespace(cash=10000.0, name="buyer")
     seller = SimpleNamespace(cash=100.0, name="seller")
-    tax = mw._transfer(buyer, seller, 1000.0, f"{COUNTRY_NAME} New Town 1", "spot")
+    paid, tax = mw._transfer(buyer, seller, 1000.0, f"{COUNTRY_NAME} New Town 1", "spot")
+    assert paid == 1000.0
     assert tax == 1000.0 * 0.11
     assert buyer.cash == 9000.0
     assert seller.cash == 100.0 + 1000.0 - tax
