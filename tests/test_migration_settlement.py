@@ -314,3 +314,23 @@ def test_fire_pricing_prunes_closed_settlements():
                                     "deductible": 10.0}
     w._step_fire()
     assert "Ghost Town" not in w.fire_pricing
+
+
+# -- TC9: settlement collected garbage is disposed ---------------------
+
+def test_tc9_settlement_collected_garbage_disposed():
+    w = SettlementBackboneWorld(seed=20261024)
+    w.run(75)
+    disposed = sum(getattr(u, "disposed_total", 0.0)
+                   for u in w.settlement_utilities if u.kind == "garbage")
+    # Probe (parent tree, 75d, seed 20261024): one settlement,
+    # 34 operating garbage days, 154.08 delivered, 0 shortfall.
+    assert disposed > 100.0
+    for name, stock in w.settlement_disposal.items():
+        expected = sum(getattr(u, "disposed_total", 0.0)
+                       for u in w.settlement_utilities
+                       if u.kind == "garbage" and u.town == name)
+        assert abs(stock - expected) <= 1e-6
+    assert w.totals()["migset_settlement_disposal_total"] == disposed
+    _, _, gaps = w.validate()
+    assert not [g for g in gaps if g.startswith("TC9")], gaps

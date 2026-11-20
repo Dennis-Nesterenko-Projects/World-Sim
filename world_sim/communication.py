@@ -257,6 +257,13 @@ class CommunicationLayer:
                 recovered = 0.05 * disposal
                 if recovered > 0:
                     self.comp.town_disposal[town] = disposal - recovered
+                    # TC9: count the recovery per town, for the
+                    # disposal identity in companies.py validate().
+                    _rec = getattr(
+                        self.comp, "recycled_recovered_by_town", None)
+                    if _rec is None:
+                        _rec = self.comp.recycled_recovered_by_town = {}
+                    _rec[town] = _rec.get(town, 0.0) + recovered
                     # Lumber+metal warehouse lane: the recovered
                     # lumber+metal lands in the town's FIRST
                     # operating warehouse that can hold the good,

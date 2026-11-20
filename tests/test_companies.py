@@ -378,3 +378,51 @@ def test_transform_merge_day_supplier_split():
     total_credit = sum(res["per_input_credit"].values())
     assert total_draw > 0.0, "no draws in 30 days"
     assert abs(total_draw - total_credit) <= 1e-6
+
+
+# -- TC9: collected garbage enters disposal ---------------------------
+
+def _tc9_garbage_world():
+    """CompaniesWorld with one operating garbage utility in TOWN_IRON."""
+    w = CompaniesWorld(seed=20261024)
+    comp = Company(entity_id="company_9998",
+                   name=f"{TOWN_IRON} Garbage Utility",
+                   town=TOWN_IRON, kind="utility_garbage",
+                   sector="utilities", cash=10000.0)
+    comp.staff = 5.0
+    comp.capacity = 75.0
+    w.registry.add(comp)
+    from world_sim.companies import Utility
+    util = Utility(company_id=comp.entity_id, kind="garbage",
+                   town=TOWN_IRON, status="operating")
+    w.utilities.append(util)
+    return w, comp, util
+
+
+def test_tc9_collected_garbage_enters_disposal():
+    w, comp, util = _tc9_garbage_world()
+    before = w.town_disposal[TOWN_IRON]
+    w._step_utilities()
+    assert util.delivered_today > 0.0
+    assert w.town_disposal[TOWN_IRON] == before + util.delivered_today
+    assert comp.delivered_total == util.delivered_today
+    _, _, gaps = w.validate()
+    assert not [g for g in gaps if g.startswith("TC9")], gaps
+
+
+def test_tc9_disposal_identity_catches_forgery():
+    w, comp, util = _tc9_garbage_world()
+    w._step_utilities()
+    assert util.delivered_today > 0.0
+    w.town_disposal[TOWN_IRON] += 1.0
+    _, _, gaps = w.validate()
+    assert any(g.startswith("TC9 disposal identity gap")
+               for g in gaps)
+
+
+def test_tc9_stream_conservation_catches_forgery():
+    w = CompaniesWorld(seed=20261024)
+    w.waste_generated_by_stream["industrial"] += 1.0
+    _, _, gaps = w.validate()
+    assert any("TC9 waste stream industrial does not conserve" in g
+               for g in gaps)
