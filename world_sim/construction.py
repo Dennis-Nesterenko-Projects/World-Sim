@@ -1017,6 +1017,10 @@ class ConstructionWorld:
         # layer; the food layer validates it against its own
         # published actuals (one-day lag + opening-day capacity).
         self.food_earned_booked_total: float = 0.0
+        # TC8 fix evidence (panel #4 Q4 (xi)): retry-open bookings
+        # made by _retry_deferred_warehouse_draw -- count + total.
+        self.retry_open_booked_count: int = 0
+        self.retry_open_booked_total: float = 0.0
         self.materials_stock: Dict[str, float] = dict(SEED_STOCK)
         self.materials_consumed: Dict[str, float] = {k: 0.0 for k in SEED_STOCK}
         self.tools_consumed_total: float = 0.0
@@ -4218,7 +4222,25 @@ class ConstructionWorld:
         site = self.sites.get(record.get("entity_id", ""))
         if site is None:
             return "stalled"
-        return self._advance_one_site(site, allow_defer=False)
+        eid = site.entity_id.replace("site_", "ent_", 1)
+        was_open = eid in self.operations
+        outcome = self._advance_one_site(site, allow_defer=False)
+        # TC8 fix (panel #4, register 4602-4606): a site opened by the
+        # post-earnings retry never had its opening-day capacity x
+        # margin booked -- the earnings loop (:5239-5255) already ran
+        # before the market retry -- while the food layer counts it in
+        # expected (food_chain.py:995-1005 sums every opened_day ==
+        # day grain/food op). Book it here, once, on its opening day.
+        # The opened check is mandatory: _open_site (:4505) can refuse
+        # via pacing while _advance_one_site still returns "advanced".
+        if (not was_open and site.entity_id not in self.sites
+                and eid in self.operations):
+            op = self.operations[eid]
+            if op.opened_day == self.day and op.output in ("grain", "food"):
+                self.food_earned_booked_total += op.capacity * op.margin
+                self.retry_open_booked_count += 1
+                self.retry_open_booked_total += op.capacity * op.margin
+        return outcome
 
     def _advance_one_site(self, site, allow_defer: bool = True) -> str:
         """Advance one site a day; returns "advanced" | "stalled" |
