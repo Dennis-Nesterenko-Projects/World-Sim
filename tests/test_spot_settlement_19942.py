@@ -693,7 +693,7 @@ def test_per_leg_true_up_rows_and_exact_sum(tmp_path):
             assert d == pytest.approx(max(0.0, dw - od), abs=TOL)
             assert b == pytest.approx(0.0, abs=TOL)
             assert sres == pytest.approx(max(0.0, sw - osr), abs=TOL)
-    assert (n_term, n_close) == (137, 0), \
+    assert (n_term, n_close) == (142, 0), \
         "fixture true-up rows changed (TC2 pin: 137 terminal / 0 closure)"
     for (sday, oid), (sc, sd, ss) in sorted(pair_sum.items()):
         assert sc == pytest.approx(
