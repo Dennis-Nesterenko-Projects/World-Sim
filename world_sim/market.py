@@ -1106,18 +1106,31 @@ class MarketWorld:
         self._tc1_pool_pending = {}
 
     def _transfer(self, buyer, seller, amount: float, town: str,
-                  kind: str) -> float:
+                  kind: str) -> tuple:
         """Company -> company sale at `amount`, tax split to tiers.
 
-        Buyer pays the full amount; seller receives amount - tax;
-        treasuries receive the tax split. Returns the tax charged.
+        R3 affordability floor (register 4617-4621): no SALE may
+        drive a buyer below zero. The buyer pays
+        ``paid = min(amount, buyer.cash)`` (cash floored at 0) and
+        tax is charged ONLY on the paid amount; the seller receives
+        paid - tax and treasuries receive the tax split on paid.
+        Government buyers settle in full: treasuries run deficits
+        by design (the warehouse-sale deferral exempts them the
+        same way), so the floor does not apply to _GovernmentBuyer.
+        A shortfall (paid < amount) is recorded in
+        mkt_backstop_unpaid and fails validate() loud -- the
+        backstop is a detector for fills the take-caps missed,
+        never a silent refusal. Returns (paid, tax).
         """
         if amount <= 0.0 or buyer is None or seller is None:
-            return 0.0
+            return 0.0, 0.0
+        paid = float(amount)
+        if not isinstance(buyer, _GovernmentBuyer):
+            paid = min(float(amount), max(0.0, float(buyer.cash)))
         total_rate, rates = self._tax_rate_total(town)
-        tax = amount * total_rate
-        buyer.cash -= amount
-        seller.cash += amount - tax
+        tax = paid * total_rate
+        buyer.cash -= paid
+        seller.cash += paid - tax
         govw = self._governments()
         if govw is not None:
             # REGISTRY (phase 2) + BORDER CORE R7: the tax split
@@ -1149,16 +1162,21 @@ class MarketWorld:
             skipped = getattr(self, "transfer_tax_skipped", None)
             if skipped is None:
                 skipped = self.transfer_tax_skipped = []
+            _skipped_by_kind = getattr(self, "mkt_skipped_by_kind", None)
+            if _skipped_by_kind is None:
+                _skipped_by_kind = self.mkt_skipped_by_kind = {}
 
             def _pay(gid, share, level):
                 if gid is not None and gid in govs:
-                    govs[gid].add_revenue(amount * share)
+                    govs[gid].add_revenue(paid * share)
                 else:
                     skipped.append({
                         "day": self.day, "kind": kind, "town": town,
-                        "level": level, "amount": amount,
-                        "tax_share": amount * share,
+                        "level": level, "amount": paid,
+                        "tax_share": paid * share,
                         "reason": "no government for town share"})
+                    _skipped_by_kind[kind] = (
+                        _skipped_by_kind.get(kind, 0.0) + paid * share)
 
             if entry is not None:
                 _pay(entry.government_id, rates["country"], "country")
@@ -1168,20 +1186,51 @@ class MarketWorld:
                                        ("state", rates["state"])):
                     skipped.append({
                         "day": self.day, "kind": kind, "town": town,
-                        "level": _level, "amount": amount,
-                        "tax_share": amount * _share,
+                        "level": _level, "amount": paid,
+                        "tax_share": paid * _share,
                         "reason": "town in neither registry nor settlement map"})
+                    _skipped_by_kind[kind] = (
+                        _skipped_by_kind.get(kind, 0.0) + paid * _share)
             _pay(county_gov, rates["county"], "county")
             _pay(f"town_{town.lower()}", rates["town"], "town")
-        self.mkt_paid_total += amount
-        self.mkt_received_net_total += amount - tax
+        self.mkt_paid_total += paid
+        self.mkt_received_net_total += paid - tax
         self.mkt_tax_total += tax
+        _paid_by_kind = getattr(self, "mkt_paid_by_kind", None)
+        if _paid_by_kind is None:
+            _paid_by_kind = self.mkt_paid_by_kind = {}
+        _received_by_kind = getattr(self, "mkt_received_by_kind", None)
+        if _received_by_kind is None:
+            _received_by_kind = self.mkt_received_by_kind = {}
+        _tax_by_kind = getattr(self, "mkt_tax_by_kind", None)
+        if _tax_by_kind is None:
+            _tax_by_kind = self.mkt_tax_by_kind = {}
+        _paid_by_kind[kind] = _paid_by_kind.get(kind, 0.0) + paid
+        _received_by_kind[kind] = (
+            _received_by_kind.get(kind, 0.0) + paid - tax)
+        _tax_by_kind[kind] = _tax_by_kind.get(kind, 0.0) + tax
+        if paid < amount - 1e-9:
+            _backstop = getattr(self, "mkt_backstop_unpaid", None)
+            if _backstop is None:
+                _backstop = self.mkt_backstop_unpaid = []
+            _backstop.append({
+                "day": self.day, "kind": kind, "town": town,
+                "buyer": getattr(buyer, "entity_id",
+                                 getattr(buyer, "name", "?")),
+                "seller": getattr(seller, "entity_id",
+                                  getattr(seller, "name", "?")),
+                "requested": float(amount), "paid": float(paid),
+                "shortfall": float(amount - paid)})
+            self.mkt_backstop_shortfall_total = (
+                float(getattr(self, "mkt_backstop_shortfall_total", 0.0)
+                      or 0.0) + float(amount - paid))
         self.transfer_log.append({
             "day": self.day, "kind": kind, "town": town,
             "buyer": getattr(buyer, "name", "?"),
             "seller": getattr(seller, "name", "?"),
-            "amount": round(amount, 4), "tax": round(tax, 4)})
-        return tax
+            "amount": round(paid, 4), "requested": round(amount, 4),
+            "tax": round(tax, 4)})
+        return paid, tax
 
     def _penalty(self, payer, payee, amount: float, kind: str,
                  contract_id=None, good=None, town=None) -> None:
@@ -1490,18 +1539,18 @@ class MarketWorld:
                     "amount": amount})
                 still_pending.append(sale)
                 continue
-            tax = self._transfer(buyer, seller, amount, town,
-                                 "warehouse_sale")
+            paid, tax = self._transfer(buyer, seller, amount, town,
+                                       "warehouse_sale")
             fac.delivery_revenue[good] = (
                 fac.delivery_revenue.get(good, 0.0) + qty * fee)
             if good in ("lumber", "metal", "tools", "housing_material"):
-                fac.trade_sold_amount += amount - tax
+                fac.trade_sold_amount += paid - tax
             self.warehouse_sales.append({
                 "day": self.day, "facility_id": fac.entity_id,
                 "town": town, "good": good, "qty": qty,
                 "clearing": clearing, "fee_per_unit": fee,
-                "amount": amount, "tax": tax,
-                "seller_received": amount - tax,
+                "amount": paid, "tax": tax,
+                "seller_received": paid - tax,
                 "lag": self.day - int(sale["day"])})
         self.cw._warehouse_sales_pending = still_pending
 
@@ -2184,19 +2233,23 @@ class MarketWorld:
                     flow_cap_remaining -= take
                     if take <= 0:
                         break
-                # TC1 fix: cap pool fills by affordability (the
-                # Phase 4.5 pattern at ~:1900). A pool fill never
-                # exceeds available pool cash / clearing; the
-                # remainder stays unfilled (deferred), never
-                # overdrawn. Tools only, flag off under
-                # --tc1-pre-fix-control.
-                if (good in ("tools", "lumber", "metal", "housing_material")
-                        and not getattr(self, "_tc1_pre_fix_control", False)
-                        and buyer_key.startswith(("pool:", "warehouse:"))
-                        and clearing is not None and clearing > 0):
-                    _pool_buyer = self._tc1_buyer_for(buyer_key)
-                    _affordable = max(0.0, _pool_buyer.cash / clearing)
-                    take = min(take, _affordable)
+                # R3 affordability floor: cap every non-household
+                # fill by the buyer's cash / clearing (the TC1 pool
+                # pattern, generalized to all buyers and goods).
+                # The remainder stays unfilled, never overdrawn.
+                # Government buyers are exempt (deficit treasuries);
+                # household fills are shadow and never settle.
+                if (buyer_key != "household"
+                        and clearing is not None and clearing > 0
+                        and not getattr(self, "_tc1_pre_fix_control", False)):
+                    _cap_buyer = (reg.companies.get(buyer_key)
+                                  if reg is not None else None)
+                    if _cap_buyer is None:
+                        _cap_buyer = self._tc1_buyer_for(buyer_key)
+                    if (_cap_buyer is not None
+                            and not isinstance(_cap_buyer, _GovernmentBuyer)):
+                        take = min(take, max(
+                            0.0, float(_cap_buyer.cash) / clearing))
                 # Lumber+metal fix-1 (credit-at-fill, re-rule Q4):
                 # a warehouse fill never exceeds the facility's
                 # remaining capacity at fill time, so fills ==
@@ -2292,17 +2345,17 @@ class MarketWorld:
                             and buyer_comp is not None
                             and sc is not None):
                         amount = take * clearing
-                        tax = self._transfer(buyer_comp, sc, amount,
-                                             town, "spot_sale")
+                        paid, tax = self._transfer(buyer_comp, sc, amount,
+                                                   town, "spot_sale")
                         spot_settled_qty += take
-                        spot_settled_cash += amount
+                        spot_settled_cash += paid
                         spot_settled_tax += tax
-                        spot_seller_received += amount - tax
+                        spot_seller_received += paid - tax
                         if good == "tools":
                             # Producer sale: the seller is a
-                            # producing operation, paid in full
-                            # (gross minus tax).
-                            tc1_producer_cash += amount - tax
+                            # producing operation, paid on the settled
+                            # amount (gross minus tax).
+                            tc1_producer_cash += paid - tax
                         self.spot_sold_by_op[(day, eid)] = (
                             self.spot_sold_by_op.get((day, eid), 0.0)
                             + take)
@@ -2312,8 +2365,8 @@ class MarketWorld:
                             "seller_id": sc.entity_id,
                             "seller_op_id": eid, "vintage": vintage,
                             "qty": take, "clearing_price": clearing,
-                            "amount_paid": amount, "tax": tax,
-                            "seller_received": amount - tax})
+                            "amount_paid": paid, "tax": tax,
+                            "seller_received": paid - tax})
                         # Lumber+metal lane: warehouse buy spend,
                         # for the floor-funding cap
                         # (CFacility.trade_bought_amount). Only the
@@ -2325,7 +2378,7 @@ class MarketWorld:
                                 "warehouse:"):
                             _fac = getattr(buyer_comp, "facility", None)
                             if _fac is not None:
-                                _fac.trade_bought_amount += amount
+                                _fac.trade_bought_amount += paid
                     else:
                         # No settlement possible: pre-fix control,
                         # a None clearing price, or a missing buyer
@@ -2378,6 +2431,16 @@ class MarketWorld:
             if seller_dist is not None:
                 avail = seller_dist.stock
                 delivered = min(order, avail)
+                # R3 affordability floor: a contract delivery never
+                # exceeds what the buyer can pay at the contract
+                # price; the remainder stays outstanding (like a
+                # supply shortfall), never unpaid cash.
+                if (c.price is not None and c.price > 0
+                        and buyer_comp is not None
+                        and not getattr(self, "_tc1_pre_fix_control", False)):
+                    delivered = min(
+                        delivered,
+                        max(0.0, float(buyer_comp.cash) / c.price))
                 shortfall = order - delivered
                 if delivered > 0:
                     seller_dist.stock -= delivered
@@ -2387,11 +2450,11 @@ class MarketWorld:
                     setattr(seller_dist, "_handled_today",
                             getattr(seller_dist, "_handled_today", 0.0)
                             + delivered)
-                    tax = self._transfer(buyer_comp, seller_comp_obj,
-                                         delivered * c.price, town,
-                                         "contract_delivery")
+                    paid, tax = self._transfer(
+                        buyer_comp, seller_comp_obj,
+                        delivered * c.price, town, "contract_delivery")
                     seller_dist.tax_withheld_on_sales += tax
-                    seller_dist.cash_ledger += delivered * c.price - tax
+                    seller_dist.cash_ledger += paid - tax
                     sold_from_stock += (order - shortfall)
                     sold_stock_to_today += (order - shortfall)
                     # Attribute to today's demand of the buyer.
@@ -2422,13 +2485,23 @@ class MarketWorld:
                 op_id = getattr(seller_comp_obj, "source_id", "")
                 avail = seller_remaining.get(op_id, 0.0)
                 delivered = min(order, avail)
+                # R3 affordability floor: a contract delivery never
+                # exceeds what the buyer can pay at the contract
+                # price; the remainder stays outstanding (like a
+                # supply shortfall), never unpaid cash.
+                if (c.price is not None and c.price > 0
+                        and buyer_comp is not None
+                        and not getattr(self, "_tc1_pre_fix_control", False)):
+                    delivered = min(
+                        delivered,
+                        max(0.0, float(buyer_comp.cash) / c.price))
                 shortfall = order - delivered
                 if delivered > 0:
                     seller_remaining[op_id] = avail - delivered
                     flow_to_buyers += delivered
-                    tax = self._transfer(buyer_comp, seller_comp_obj,
-                                         delivered * c.price, town,
-                                         "contract_delivery")
+                    paid, tax = self._transfer(
+                        buyer_comp, seller_comp_obj,
+                        delivered * c.price, town, "contract_delivery")
                     c.tax_on_deliveries += tax
                     c.delivered += delivered
                     c.outstanding -= delivered
@@ -2551,7 +2624,11 @@ class MarketWorld:
             surplus = supply_remaining - today_remaining
             cap_room = max(0.0, dist.staff * DISTRIBUTOR_UNITS_PER_STAFF
                            - getattr(dist, "_handled_today", 0.0))
-            affordable = max(0.0, (dist_comp.cash + 10000.0) / clearing)
+            # R3: the +10000.0 overdraft allowance is RULED AN
+            # ACCIDENT and removed (register 4617-4621); the cap is
+            # the distributor's cash / clearing, same shape as the
+            # pool cap. No generalized credit limit replaces it.
+            affordable = max(0.0, dist_comp.cash / clearing)
             buy_target = min(surplus, cap_room, affordable)
             for eid in sorted(seller_remaining,
                               key=lambda e: seller_ask[e] / seller_q[e]):
@@ -2561,8 +2638,9 @@ class MarketWorld:
                 if take <= 0:
                     continue
                 sc = company_of_op(eid)
-                _tax = self._transfer(dist_comp, sc, take * clearing,
-                                      town, "distributor_buy")
+                paid, _tax = self._transfer(
+                    dist_comp, sc, take * clearing,
+                    town, "distributor_buy")
                 # :23625: Phase 2 PAYS the producer (see the stale
                 # premise correction in the brief S2.4) -- record the
                 # buy per producing op for the margin netting.
@@ -2579,19 +2657,20 @@ class MarketWorld:
                         "seller_id": sc.entity_id,
                         "seller_op_id": eid, "qty": take,
                         "clearing_price": clearing,
-                        "amount_paid": take * clearing,
+                        "amount_paid": paid,
                         "tax": _tax,
-                        "seller_received": take * clearing - _tax})
+                        "seller_received": paid - _tax})
                 if good == "tools" and sc is not None:
                     # Producer sale: the seller is a producing
-                    # operation, paid in full (gross minus tax).
-                    # When the seller has no company the transfer
-                    # moves nothing, so nothing is counted.
-                    tc1_producer_cash += take * clearing - _tax
+                    # operation, paid on the settled amount
+                    # (gross minus tax). When the seller has no
+                    # company the transfer moves nothing, so
+                    # nothing is counted.
+                    tc1_producer_cash += paid - _tax
                 dist.stock += take
                 dist.bought_total += take
                 dist.bought_value += take * clearing
-                dist.cash_ledger -= take * clearing
+                dist.cash_ledger -= paid
                 dist.handled_total += take
                 setattr(dist, "_handled_today",
                         getattr(dist, "_handled_today", 0.0) + take)
@@ -2800,15 +2879,23 @@ class MarketWorld:
                     continue
                 take = min(dist.stock, qty, cap_room)
                 buyer_key = str(it[0])
-                # TC1 fix: cap pool fills by affordability (same
-                # pattern as Phase 3 and Phase 4.5). A pool fill
-                # never exceeds available pool cash / clearing.
-                if (good in ("tools", "lumber", "metal", "housing_material")
-                        and not getattr(self, "_tc1_pre_fix_control", False)
-                        and buyer_key.startswith(("pool:", "warehouse:"))
-                        and clearing is not None and clearing > 0):
-                    _pool_buyer = self._tc1_buyer_for(buyer_key)
-                    take = min(take, max(0.0, _pool_buyer.cash / clearing))
+                # R3 affordability floor: cap every non-household
+                # sale by the buyer's cash / clearing (the TC1 pool
+                # pattern, generalized to all buyers and goods).
+                # The remainder stays unsold, never overdrawn.
+                # Government buyers are exempt (deficit treasuries);
+                # household sales are shadow and never settle.
+                if (buyer_key != "household"
+                        and clearing is not None and clearing > 0
+                        and not getattr(self, "_tc1_pre_fix_control", False)):
+                    _cap_buyer = (reg.companies.get(buyer_key)
+                                  if reg is not None else None)
+                    if _cap_buyer is None:
+                        _cap_buyer = self._tc1_buyer_for(buyer_key)
+                    if (_cap_buyer is not None
+                            and not isinstance(_cap_buyer, _GovernmentBuyer)):
+                        take = min(take, max(
+                            0.0, float(_cap_buyer.cash) / clearing))
                 # Lumber+metal fix-1 (credit-at-fill, re-rule Q4):
                 # a warehouse fill never exceeds the facility's
                 # remaining capacity at fill time, so fills ==
@@ -2860,11 +2947,11 @@ class MarketWorld:
                         # and warehouses buy through adapters (no
                         # registry entry).
                         buyer_c = self._tc1_buyer_for(buyer_key)
-                    tax = self._transfer(buyer_c, dist_comp,
-                                         take * clearing, town,
-                                         "distributor_sale")
+                    paid, tax = self._transfer(
+                        buyer_c, dist_comp,
+                        take * clearing, town, "distributor_sale")
                     dist.tax_withheld_on_sales += tax
-                    dist.cash_ledger += take * clearing - tax
+                    dist.cash_ledger += paid - tax
                     # :23625 probe: Phase 4 sale to a company buyer
                     # (household sales are the shadow branch above).
                     self.distributor_sold_company[(day, town, good)] = (
@@ -3600,12 +3687,25 @@ class MarketWorld:
                         kept.append(lot)
                         continue
                     take = min(d.stock, lot.qty)
+                    # R3 affordability floor: a closure sale never
+                    # exceeds what the buyer can pay; the remainder
+                    # stays in the backlog lot, never unpaid cash.
+                    if lot.buyer != "household":
+                        _cb = (reg.companies.get(lot.buyer)
+                               if reg is not None else None)
+                        if (_cb is not None and price is not None
+                                and price > 0
+                                and not getattr(
+                                    self, "_tc1_pre_fix_control", False)):
+                            take = min(take, max(
+                                0.0, float(_cb.cash) / price))
                     if lot.buyer != "household":
                         buyer = reg.companies.get(lot.buyer)
-                        tax = self._transfer(buyer, comp, take * price,
-                                             d.town, "closure_sale")
+                        paid, tax = self._transfer(
+                            buyer, comp, take * price,
+                            d.town, "closure_sale")
                         d.tax_withheld_on_sales += tax
-                        d.cash_ledger += take * price - tax
+                        d.cash_ledger += paid - tax
                     else:
                         self.mkt_shadow_total += take * price
                         _by_town = getattr(self, "mkt_shadow_by_town", None)
@@ -3710,6 +3810,19 @@ class MarketWorld:
             float(r.spot_seller_received) for r in self.day_records))
         t["market_spot_unpaid_qty"] = float(sum(
             float(r.spot_unpaid_qty) for r in self.day_records))
+        # R3 affordability: the per-kind transfer aggregates live on
+        # the market object (mkt_paid_by_kind etc.) and are checked
+        # in validate(); totals() stays scalar-only -- dict-valued
+        # keys break generic totals consumers (checkpoint roundtrip
+        # test diffs every key arithmetically). Only scalar
+        # backstop/skipped summaries are published here.
+        t["market_transfer_tax_skipped_total"] = float(sum(
+            float(r.get("tax_share", 0.0))
+            for r in (getattr(self, "transfer_tax_skipped", None) or [])))
+        t["market_backstop_shortfall_total"] = float(
+            getattr(self, "mkt_backstop_shortfall_total", 0.0) or 0.0)
+        t["market_backstop_firings"] = float(len(
+            getattr(self, "mkt_backstop_unpaid", None) or []))
         return t
 
     def validate(self):
@@ -3819,6 +3932,47 @@ class MarketWorld:
                 f"${self.mkt_paid_total:,.2f} = received "
                 f"${self.mkt_received_net_total:,.2f} + tax "
                 f"${self.mkt_tax_total:,.2f}")
+        # R3 affordability: per-kind transfer identity, skipped-tax
+        # decomposition, and the backstop detector. The backstop
+        # fires only when a fill escaped its take-cap; any firing
+        # fails validate() loud, never silent.
+        _paid_by_kind = getattr(self, "mkt_paid_by_kind", None) or {}
+        _received_by_kind = getattr(
+            self, "mkt_received_by_kind", None) or {}
+        _tax_by_kind = getattr(self, "mkt_tax_by_kind", None) or {}
+        _skipped_by_kind = getattr(
+            self, "mkt_skipped_by_kind", None) or {}
+        for _kind in sorted(_paid_by_kind):
+            _gap = abs(_paid_by_kind[_kind] - (
+                _received_by_kind.get(_kind, 0.0)
+                + _tax_by_kind.get(_kind, 0.0)))
+            if _gap > TOL:
+                gaps.append(
+                    f"market transfer identity broken for kind {_kind}: "
+                    f"paid {_paid_by_kind[_kind]:.6f} != received "
+                    f"{_received_by_kind.get(_kind, 0.0):.6f} + tax "
+                    f"{_tax_by_kind.get(_kind, 0.0):.6f}")
+        _skipped_total = float(sum(
+            float(r.get("tax_share", 0.0))
+            for r in (getattr(self, "transfer_tax_skipped", None) or [])))
+        _skipped_by_kind_total = float(sum(_skipped_by_kind.values()))
+        if abs(_skipped_total - _skipped_by_kind_total) > TOL:
+            gaps.append(
+                "market skipped-tax decomposition broken: records "
+                f"{_skipped_total:.6f} != by-kind "
+                f"{_skipped_by_kind_total:.6f}")
+        _backstop_total = float(
+            getattr(self, "mkt_backstop_shortfall_total", 0.0) or 0.0)
+        if _backstop_total > TOL:
+            _firings = len(getattr(self, "mkt_backstop_unpaid", None) or [])
+            gaps.append(
+                f"market affordability backstop fired {_firings} times: "
+                f"shortfall {_backstop_total:.6f} routed to unpaid")
+        else:
+            checks.append(
+                "market affordability backstop silent: no shortfall "
+                f"routed to unpaid (skipped tax "
+                f"${_skipped_total:,.2f})")
         # :19942 settlement identity per day record: the buyer-paid
         # gross equals seller-received plus tax, and no company
         # fill is left unpaid (household flow is shadow by design
