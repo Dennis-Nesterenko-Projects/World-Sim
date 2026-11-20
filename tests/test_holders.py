@@ -17,10 +17,10 @@ import pytest
 
 from world_sim.f5_world import F5World
 from world_sim.holders import HolderBook, HolderMove
+from tests.helpers import TOWNS
 
 SEED = 20261024
 FIXTURE_DAYS = 150
-TOWNS = ("Corshire", "Fenley", "Wenland")
 KINDS = ("farm_store", "distributor_warehouse", "shop_shelf",
          "household_pantry", "storage_reserve", "institution_stock")
 

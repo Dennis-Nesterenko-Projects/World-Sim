@@ -16,10 +16,7 @@ import pytest
 
 from world_sim.governments import GovernmentsWorld, QueueItem, STATE_ID
 from world_sim.corruption import CorruptionWorld
-
-
-def _fresh():
-    return GovernmentsWorld(seed=20261024)
+from tests.helpers import _fresh
 
 
 def _set_influences(govw, **kw):

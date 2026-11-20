@@ -18,10 +18,7 @@ tests/test_bureaucracy.py.
 """
 
 from world_sim.governments import GovernmentsWorld, STATE_ID
-
-
-def _fresh():
-    return GovernmentsWorld(seed=20261024)
+from tests.helpers import _fresh
 
 
 def _state_with_env_package(govw, unilateral=False):

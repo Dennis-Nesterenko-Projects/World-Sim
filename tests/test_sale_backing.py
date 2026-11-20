@@ -19,10 +19,10 @@ import pytest
 
 from world_sim.f5_world import F5World
 from world_sim.shared_stock import SharedStockRecord
+from tests.helpers import TOWNS
 
 SEED = 20261024
 FIXTURE_DAYS = 150
-TOWNS = ("Corshire", "Fenley", "Wenland")
 
 
 @pytest.fixture(scope="module")

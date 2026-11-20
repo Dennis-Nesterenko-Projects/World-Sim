@@ -30,6 +30,7 @@ from __future__ import annotations
 import sys as _sys
 from pathlib import Path as _Path
 _sys.path.insert(0, str(_Path(__file__).resolve().parent.parent))
+from runners.run_evidence_common import _slug
 from world_sim.paths import   VAULTS_ROOT
 
 from world_sim.neutral_gen import (
@@ -42,10 +43,6 @@ from world_sim.population_traits import PopulationTraitsWorld
 VAULT = VAULTS_ROOT / "PopulationTraits_Vault"
 DAYS = 75
 SEED = 20261024
-
-
-def _slug(text: str) -> str:
-    return "".join(c if c.isalnum() else "_" for c in text).strip("_")
 
 
 def run() -> None:

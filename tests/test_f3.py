@@ -24,10 +24,10 @@ from world_sim.cash_debit import (
 )
 from world_sim.f5_world import F5World
 from world_sim.household_cash import HouseholdCashLedger, HouseholdCashWorld
+from tests.helpers import TOWNS
 
 SEED = 20261024
 FIXTURE_DAYS = 150
-TOWNS = ("Corshire", "Fenley", "Wenland")
 TOL = 1e-6
 
 

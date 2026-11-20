@@ -13,10 +13,10 @@ import pytest
 
 from world_sim.f5_world import F5World
 from world_sim.world_state import housing_stock, housing_stocks
+from tests.helpers import TOWNS
 
 SEED = 20261024
 FIXTURE_DAYS = 90
-TOWNS = ("Corshire", "Fenley", "Wenland")
 
 
 @pytest.fixture(scope="module")

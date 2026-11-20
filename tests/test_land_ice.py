@@ -33,14 +33,9 @@ from world_sim.persistence.checkpoint import (
     CheckpointStore,
 )
 from world_sim.planet_stocks import PlanetStocks
+from tests.helpers import OCEAN_FIELDS_17
 
 # Step 4's filed 17-field ocean record list (unchanged by LI).
-OCEAN_FIELDS_17 = [
-    "sst_mean", "sst_min", "sst_max", "current_cells", "sea_level_m",
-    "ice_cells", "ice_cover_mean", "fish_total", "reef_total", "ph_mean",
-    "heat_total", "uptake_total", "emitted_total", "remainder_total",
-    "sediment_total", "coast_cells", "day",
-]
 
 LAND_ICE_FIELDS_7 = [
     "ice_total_Gt", "ice_total_SLE_m", "cum_snow_Gt", "cum_melt_Gt",

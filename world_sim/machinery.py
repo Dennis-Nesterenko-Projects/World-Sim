@@ -297,7 +297,7 @@ from typing import Dict, List, Optional, Tuple
 
 from world_sim.population_traits import PopulationTraitsWorld
 from world_sim.services import TOWNS
-from world_sim.transport import ROUTE_DISTANCE
+from world_sim.transport import ROUTE_DISTANCE, route_key
 
 # Machine specs: general rows by WORK CLASS, not brand types.
 # metal/lumber units, weight tonnes, speed km/day, build days,
@@ -348,10 +348,6 @@ def md5_offset(key: str) -> float:
 
 def clamp(x: float, lo: float, hi: float) -> float:
     return min(hi, max(lo, x))
-
-
-def route_key(a: str, b: str) -> Tuple[str, str]:
-    return (a, b) if (a, b) in ROUTE_DISTANCE else (b, a)
 
 
 def road_factor(condition: float) -> float:

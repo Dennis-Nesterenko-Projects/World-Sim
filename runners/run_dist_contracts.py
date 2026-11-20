@@ -72,6 +72,7 @@ import sys as _sys
 from pathlib import Path as _Path
 
 _sys.path.insert(0, str(_Path(__file__).resolve().parent.parent))
+from runners.run_evidence_common import _d20_ratio, _validate_shape
 from world_sim.paths import VAULTS_ROOT
 
 from world_sim.neutral_gen import (
@@ -135,36 +136,6 @@ BASELINE = {
 
 TOL_TRACE = 1e-6
 TOL_REPRO = 1e-9
-
-
-def _d20_ratio(daily):
-    """Early/late window means, D20 ratio, gate verdict."""
-    early = [r["step_seconds"] for r in daily if r["day"] <= EARLY_WINDOW_DAYS]
-    late = [r["step_seconds"] for r in daily if r["day"] >= LATE_WINDOW_START_DAY]
-    if len(early) != EARLY_WINDOW_DAYS or len(late) != D20_DAYS - LATE_WINDOW_START_DAY + 1:
-        return None, None, None, "NOT_MEASURED"
-    early_mean = sum(early) / len(early)
-    late_mean = sum(late) / len(late)
-    ratio = late_mean / early_mean if early_mean > 0 else None
-    if ratio is None:
-        return early_mean, late_mean, None, "NOT_MEASURED"
-    gate = "PASS" if ratio <= D20_GATE_RATIO else "FAIL"
-    return early_mean, late_mean, ratio, gate
-
-
-def _validate_shape(name, obj):
-    try:
-        result = obj.validate()
-    except Exception as exc:  # noqa: BLE001 - shape table records failure
-        return {"world": name, "shape": "RAISED", "passed": False,
-                "error": str(exc)}
-    if isinstance(result, tuple):
-        return {"world": name, "shape": f"{len(result)}-tuple",
-                "passed": bool(result[0]), "gaps": list(result[2])
-                if len(result) > 2 else []}
-    return {"world": name, "shape": type(result).__name__,
-            "passed": bool(getattr(result, "passed", result))}
-
 
 
 _FIGURES_KEY_ORDER = [

@@ -28,6 +28,7 @@ change equals minus the flow debit; the food identity holds).
 """
 import sys
 from pathlib import Path
+from tests.helpers import TOWNS
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
@@ -41,7 +42,6 @@ from world_sim.neutral_gen import TOWN_IRON
 
 SEED = 20261024
 FIXTURE_DAYS = 90
-TOWNS = ("Corshire", "Fenley", "Wenland")
 
 
 def _op(eid, town, output, kind, capacity, workforce, margin, sector="Food"):

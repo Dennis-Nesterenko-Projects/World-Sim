@@ -48,6 +48,7 @@ from __future__ import annotations
 import sys as _sys
 from pathlib import Path as _Path
 _sys.path.insert(0, str(_Path(__file__).resolve().parent.parent))
+from runners.run_evidence_common import fmt_dec as fmt
 from world_sim.paths import   VAULTS_ROOT
 
 from world_sim.neutral_gen import (
@@ -357,10 +358,6 @@ def run_days(world, refs, days, thresholds, year_snaps, monthly, timings):
                   f"stage {snap['academia_stage']}, pension ${snap['pension_balance']:,.2f}, "
                   f"settlements {snap['settlements']:.0f}, food {snap['food_stock']:,.1f}", flush=True)
     return world.day - start_day
-
-
-def fmt(v, dec=1):
-    return f"{v:,.{dec}f}"
 
 
 def year_md(snap, prev=None):

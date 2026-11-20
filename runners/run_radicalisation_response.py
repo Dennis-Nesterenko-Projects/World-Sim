@@ -43,6 +43,7 @@ from __future__ import annotations
 import sys as _sys
 from pathlib import Path as _Path
 _sys.path.insert(0, str(_Path(__file__).resolve().parent.parent))
+from runners.run_evidence_common import fmt_auto2 as fmt
 from world_sim.paths import   VAULTS_ROOT
 
 from world_sim.neutral_gen import (
@@ -76,10 +77,6 @@ QUOTA = 55.0
 MANAGER_STUBBORNNESS = 0.95
 POOL_LABOURERS = 32.0
 TOWN_REFERENCE = 327.0
-
-
-def fmt(x):
-    return f"{x:,.2f}" if abs(float(x) - round(float(x))) > 0.01 else f"{x:,.0f}"
 
 
 # ---------------------------------------------------------------- vault

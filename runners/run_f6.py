@@ -50,6 +50,7 @@ import sys as _sys
 from pathlib import Path as _Path
 
 _sys.path.insert(0, str(_Path(__file__).resolve().parent.parent))
+from runners.run_evidence_common import _d20_ratio
 from world_sim.paths import VAULTS_ROOT
 
 from world_sim.neutral_gen import (
@@ -76,22 +77,6 @@ D20_DAYS = 360
 D20_GATE_RATIO = 3.0
 EARLY_WINDOW_DAYS = 15
 LATE_WINDOW_START_DAY = 301
-
-
-
-def _d20_ratio(daily):
-    """Early/late window means, D20 ratio, gate verdict."""
-    early = [r["step_seconds"] for r in daily if r["day"] <= EARLY_WINDOW_DAYS]
-    late = [r["step_seconds"] for r in daily if r["day"] >= LATE_WINDOW_START_DAY]
-    if len(early) != EARLY_WINDOW_DAYS or len(late) != D20_DAYS - LATE_WINDOW_START_DAY + 1:
-        return None, None, None, "NOT_MEASURED"
-    early_mean = sum(early) / len(early)
-    late_mean = sum(late) / len(late)
-    ratio = late_mean / early_mean if early_mean > 0 else None
-    if ratio is None:
-        return early_mean, late_mean, None, "NOT_MEASURED"
-    gate = "PASS" if ratio <= D20_GATE_RATIO else "FAIL"
-    return early_mean, late_mean, ratio, gate
 
 
 def _live_decided_hash(courts):

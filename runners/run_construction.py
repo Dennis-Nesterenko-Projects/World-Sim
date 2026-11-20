@@ -54,6 +54,7 @@ from __future__ import annotations
 import sys as _sys
 from pathlib import Path as _Path
 _sys.path.insert(0, str(_Path(__file__).resolve().parent.parent))
+from runners.run_evidence_common import fmt_auto2 as fmt
 from world_sim.paths import   VAULTS_ROOT
 
 from world_sim.neutral_gen import (
@@ -91,10 +92,6 @@ def build_world() -> ConstructionWorld:
                  (TOWN_GRAIN, TOWN_TIMBER): 2.0}
     return ConstructionWorld(towns, seed=SEED, distances=distances,
                              import_enabled=False)
-
-
-def fmt(x):
-    return f"{x:,.2f}" if abs(float(x) - round(float(x))) > 0.01 else f"{x:,.0f}"
 
 
 def run(days: int = DAYS, tc1_pre_fix_control: bool = False) -> None:

@@ -33,8 +33,7 @@ from world_sim.modules import (
     module_investment,
     sector_good,
 )
-
-TOWNS = ("Corshire", "Fenley", "Wenland")
+from tests.helpers import TOWNS
 
 
 @dataclass

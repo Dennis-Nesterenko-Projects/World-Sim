@@ -23,8 +23,7 @@ from world_sim.modules import (
     _market_day_snapshot,
     eligible_kinds_for_sector,
 )
-
-TOWNS = ("Corshire", "Fenley", "Wenland")
+from tests.helpers import TOWNS
 
 
 @dataclass
