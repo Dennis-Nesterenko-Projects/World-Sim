@@ -216,7 +216,7 @@ def clamp(x: float, lo: float, hi: float) -> float:
     return max(lo, min(hi, x))
 
 
-def md5_draw(key: str) -> float:
+def md5_draw128(key: str) -> float:
     import hashlib
     return int(hashlib.md5(key.encode()).hexdigest(), 16) / float(2 ** 128)
 
@@ -968,7 +968,7 @@ class SettlementBackboneWorld:
                     for c in self.settlement_courts) else 0.0
                 dec.detection_probability = self._corruption_detection_p(
                     dec.town, trust, court_legit)
-                if md5_draw(
+                if md5_draw128(
                         f"corrupt-detect|{dec.decision_id}|{self.day}") \
                         < dec.detection_probability:
                     dec.status = "detected"
@@ -1047,7 +1047,7 @@ class SettlementBackboneWorld:
                 continue
             trust = authority.trust
             p_form = clamp(0.10 + 0.50 * (1.0 - trust), 0.05, 0.40)
-            if md5_draw(f"corrupt-form|{s.name}|{self.day}") >= p_form:
+            if md5_draw128(f"corrupt-form|{s.name}|{self.day}") >= p_form:
                 continue
             payers = [e for e in s.enterprises
                       if e.status == "operating"

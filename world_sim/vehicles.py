@@ -119,7 +119,7 @@ from typing import Dict, List, Optional, Tuple
 
 from world_sim.security_forces import SecurityForcesWorld
 from world_sim.services import TOWNS, TOWN_POPULATION
-from world_sim.transport import ROUTE_DISTANCE
+from world_sim.transport import ROUTE_DISTANCE, route_key
 
 # Vehicle specs: general rows.  pax, goods, speed km/day, build
 # cost (materials + labour, before margin), maintenance/day,
@@ -162,10 +162,6 @@ def md5_offset(key: str) -> float:
 
 def clamp(x: float, lo: float, hi: float) -> float:
     return min(hi, max(lo, x))
-
-
-def route_key(a: str, b: str) -> Tuple[str, str]:
-    return (a, b) if (a, b) in ROUTE_DISTANCE else (b, a)
 
 
 def road_factor(condition: float) -> float:

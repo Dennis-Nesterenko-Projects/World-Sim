@@ -29,8 +29,7 @@ from world_sim.modules import (
     _niche_scans_today,
     eligible_kinds_for_sector,
 )
-
-TOWNS = ("Corshire", "Fenley", "Wenland")
+from tests.helpers import TOWNS
 
 
 @dataclass

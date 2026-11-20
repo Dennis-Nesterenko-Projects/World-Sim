@@ -23,8 +23,7 @@ from world_sim.modules import (
     _live_contract_for,
     eligible_kinds_for_sector,
 )
-
-TOWNS = ("Corshire", "Fenley", "Wenland")
+from tests.helpers import TOWNS
 
 
 @dataclass
