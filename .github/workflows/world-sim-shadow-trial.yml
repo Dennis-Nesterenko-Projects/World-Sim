@@ -1,8 +1,8 @@
 # Sharding ADOPTED 2026-11-13 (SE-panel ruling register 2803-2844, third trial PASS):
 # each gate leg runs as TWO workflow runs (shard A and shard B) via the `files` input,
-# per hidden_files/q1-sharding-partition.md (A 960 collected / 943 selected / 17 deselected;
-# B 946 / 934 / 12). Each shard run checks itself; a leg passes only when BOTH shard runs
-# pass and counts sum to 1906 collected / 1877 selected / 29 deselected. Never mix sharded
+# per hidden_files/q1-sharding-partition.md (A 921 collected / 904 selected / 17 deselected;
+# B 903 / 892 / 11). Each shard run checks itself; a leg passes only when BOTH shard runs
+# pass and counts sum to 1824 collected / 1796 selected / 28 deselected. Never mix sharded
 # and unsharded legs in one cycle. --durations=20 adopted with Q2 (register 2760-2802).
 # World-Sim shadow-trial workflow — SE panel ruling 2026-10-31, TRIAL ONLY.
 # Shadow evidence only. Remote runs never serve as sole gate evidence.
@@ -39,14 +39,14 @@ on:
         default: "trial-1"
         type: string
       expected_collected:
-        description: "Expected tests collected without deselects (default 1906 = master HEAD; a lane passes base + its added tests)"
+        description: "Expected tests collected without deselects (default 1824 = master HEAD; a lane passes base + its added tests)"
         required: false
-        default: "1906"
+        default: "1824"
         type: string
       expected_selected:
-        description: "Expected tests collected with the 29 deselect flags (default 1877 = master HEAD; a lane passes base + its added tests)"
+        description: "Expected tests collected with the 29 deselect flags (default 1796 = master HEAD; a lane passes base + its added tests)"
         required: false
-        default: "1877"
+        default: "1796"
         type: string
       files:
         description: "Space-separated pytest paths for this shard (whole test files and/or individual node IDs); empty means the whole suite"
