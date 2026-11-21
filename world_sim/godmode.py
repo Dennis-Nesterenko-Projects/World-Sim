@@ -578,6 +578,12 @@ class GodModeWorld:
             return self.apply_spawn_facility(**kwargs)
         if kind == "remove_facility":
             return self.apply_remove_facility(**kwargs)
+        if kind == "force_field_event":
+            field_kind = kwargs.pop("field_kind", None)
+            if field_kind is None:
+                return self._reject(self.day, "force_field_event", "", "", kwargs,
+                                    "missing field_kind: apply('force_field_event', field_kind=<kind>, ...)")
+            return self.force_field_event(kind=field_kind, **kwargs)
         return self._reject(self.day, kind, "", "", kwargs,
                             f"unknown intervention kind: {kind!r}")
 
