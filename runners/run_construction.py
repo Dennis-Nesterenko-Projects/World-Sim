@@ -1,7 +1,7 @@
 """Construction-loop proof run, with a general permit layer.
 
 NEW script and NEW vault only. It does NOT overwrite Detailed_Vault/,
-vault/, Vespera_Vault/, SupplyChain_Vault/, Demand_Vault/,
+vault/, SupplyChain_Vault/, Demand_Vault/,
 Security_Vault/, LLM_Vault/, Generator_Vault/, or any run_*.py.
 
 Same 3 towns / primitives / seed as run_generator.py, 60 days

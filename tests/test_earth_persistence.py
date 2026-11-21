@@ -194,7 +194,7 @@ def test_sidecar_and_json_carry_same_world_mode(tmp_path):
 
 
 # ---------------------------------------------------------------- Q-3 versions
-def test_json_schema_v2_and_v1_refused(tmp_path):
+def test_json_schema_v8_and_v1_refused(tmp_path):
     # Step 3 tribunal (Q-3/Q-5): schema bumped 2 -> 3 for the
     # planet-stocks reference fields; old versions are refused.
     # Step 5 (R5-11(f)): bumped 4 -> 5; land ice (Q6): 5 -> 6.

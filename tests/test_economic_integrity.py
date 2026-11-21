@@ -77,7 +77,7 @@ def test_media_influence_stock_is_capped():
     assert w.media_influence_stock_by_faction["faction_green"] <= 0.25 + 1e-9
 
 
-def test_media_best_outlet_blocks_repeated_upgrade():
+def test_upgrade_gate_blocks_repeated_upgrade():
     w, m, comp = _media_outlet(medium="print")
     broadcast = MediaCompany(company_id=comp.entity_id, town=TOWN_IRON,
                              medium="broadcast", stance_faction="faction_green",

@@ -1,7 +1,7 @@
 """Emergent world generation, proved on one country / three towns.
 
 NEW script and NEW vault only. It does NOT overwrite Detailed_Vault/,
-vault/, Vespera_Vault/, SupplyChain_Vault/, Demand_Vault/,
+vault/, SupplyChain_Vault/, Demand_Vault/,
 Security_Vault/, LLM_Vault/, or any run_*.py.
 
 Starting primitives ONLY (see world_sim/emergent_generation.py):

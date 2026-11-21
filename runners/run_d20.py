@@ -8,9 +8,7 @@ InfrastructureWorld -> EnvironmentWorld, with Step 3
 PlanetStocks, Step 4 OceanWorld, and LandIceWorld attached
 before day 1), on the frozen D20 fixture manifest published
 by world_sim/earth_world.py (tribunal rulings T1-T5,
-2026-10-29). The A9 probe runner (run_a9_probe.py) stays
-the frozen 75-day instrument; this harness never supersedes
-it and never extends it into a 360-day mode.
+The A9 75-day probe stays the frozen instrument; this harness never supersedes it and never extends it into a 360-day mode.
 
 Panel decisions implemented (D20 harness design, 2026-10-31):
 - Q1: one shared builder used by probe and D20; the builder

@@ -1,7 +1,7 @@
 """Demands, conflict, replacement and resentment, proved on the
 the region Field Lantern chain. NEW script and NEW vault only.
 
-It does NOT overwrite Detailed_Vault/, vault/, Vespera_Vault/,
+It does NOT overwrite Detailed_Vault/, vault/, 
 SupplyChain_Vault/ (the previous run's record, left intact) or
 run_supply_chain.py. It REUSES run_supply_chain.build_world() for
 the chain itself (same nodes, companies, workforce, links) so the

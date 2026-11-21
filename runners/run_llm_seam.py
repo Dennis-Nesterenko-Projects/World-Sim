@@ -1,7 +1,7 @@
 """One-actor LLM reaction seam, proved on the regional Field Lantern
 chain. NEW script and NEW vault only.
 
-It does NOT overwrite Detailed_Vault/, vault/, Vespera_Vault/,
+It does NOT overwrite Detailed_Vault/, vault/, 
 SupplyChain_Vault/, Demand_Vault/, Security_Vault/,
 run_supply_chain.py, run_demands.py, or run_radicalisation_response.py. It REUSES
 run_supply_chain.build_world() for the chain, and the demands /
@@ -683,16 +683,13 @@ def run() -> None:
     lines += ["", "## Security arc", ""]
     for d, event in security_log:
         lines.append(f"- Day {d}: {event}")
-    lines += ["", "| Day | Assembly output | Store stock | Store price | Insurgent size | Lone |",
+    lines += ["", "| Day | Assembly output | Store stock | Store price |",
              "|----:|----------------:|------------:|------------:|---------------:|-----:|"]
-    # Rebuild insurgent/lone sizes per day from daily reports is not
-    # stored here; the table uses output/store from day records and
-    # the final radical sizes are in the end state below.
     for rec in world.day_records:
         iv = rec.node_inventory
         lines.append(f"| {rec.day} | {rec.production.get('node_assembly', 0):.0f} | "
                      f"{iv['node_store'].get('packaged_lantern', 0):.0f} | "
-                     f"${rec.prices.get('node_store', 0):.0f} | (see daily reports) | (see daily reports) |")
+                     f"${rec.prices.get('node_store', 0):.0f} |")
     lines += ["", "## End state (day 20)", "",
               f"- Assembly output day 20: {final.production.get('node_assembly', 0):.0f} "
               f"vs quota {quota:.0f} (baseline quota 55)",

@@ -60,6 +60,7 @@ class TestCheckpoints(unittest.TestCase):
             # reference fields; old versions refused.
             # Step 5 (R5-11(f)): bumped 4 -> 5; old versions refused.
             # Land ice (Q6): bumped 5 -> 6; Step 5's 5 stands.
+            # Step 6: bumped 6 -> 7.
             # Step 7: bumped 7 -> 8.
             self.assertEqual(saved["schema_version"], 8)
             self.assertEqual(len(saved["event_queue"]["pending"]), 1)

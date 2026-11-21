@@ -11,8 +11,7 @@ on the engagement; the output layer owns application).
 
 Scope is Stage A ONLY: shootout + skirmish + engagement record +
 gap-7 wiring (insurgent/lone-actor formation inside the live
-chain). Battle, the war state machine, the tension index, war
-aims, and peace terms are NOT built here.
+chain). Battle and the tension index are NOT built here; war-state, war-aim, and peace-term records are defined here.
 
 Audit corrections applied (design
 ``world_sim-think-tank-war-combat.md`` §14 governs where it

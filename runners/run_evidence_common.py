@@ -100,7 +100,6 @@ def build_spine_figures(*, base_totals, chain, ckpt_info, ckpt_note,
         "validation_gaps": gaps,
         "checkpoint_day30": ckpt_info,
         "checkpoint_note": ckpt_note,
-        "resumed_from_day": None,
         "closures": chain.closures,
         "fertility": fert_totals,
         "spine": {

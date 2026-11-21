@@ -1,7 +1,6 @@
 """Shared Earth chain builder (SE panel D20 harness design Q1, 2026-10-31).
 
 One construction path for the A9 probe runner and the D20 harness.
-The probe runner (run_a9_probe.py) stays the frozen A9 instrument;
 the D20 harness is a separate runner reusing this builder. The
 builder is harness, not a simulation system: it creates no World,
 no registry entry, no Town object, no county, holder, or
@@ -77,7 +76,7 @@ def build_earth_chain(
 ) -> Tuple[Any, Any, Any, List[Any], Any]:
     """Grid, fixture town cells, named chain, DemographicsWorld.
 
-    Mirrors run_a9_probe.py build_chain exactly: the grid is
+    Mirrors the A9 probe build chain exactly: the grid is
     generated through the seed reader, fixture towns attach to
     grid cells by rule, PlanetStocks and OceanWorld attach to
     the EnvironmentWorld leg. The frozen manifest is verified
