@@ -449,7 +449,16 @@ class FoodChainWorld:
                         and d.status == "operating"
                         and getattr(d, "formation_path", "arbitrage")
                         != "intermediation-shortage")
-        return STORAGE_PER_PREMISE * (ops + dists)
+        # Chain build: store facilities hold food at retail; their
+        # recorded per-good capacity adds to the town food storage
+        # capacity (additive: zero stores live at d31e2f8f, so the
+        # figure is unchanged until store formation lands).
+        stores = sum(
+            float(f.capacity.get("food", 0.0))
+            for f in getattr(con, "facilities", {}).values()
+            if getattr(f, "town", None) == town
+            and getattr(f, "kind", None) == "store")
+        return STORAGE_PER_PREMISE * (ops + dists) + stores
 
     def _room(self, stock: float, capacity: float) -> float:
         """Inflow room under the 90% refusal rule: nothing in at or
@@ -638,7 +647,7 @@ class FoodChainWorld:
                     # Holder lane: grain leaves the farm store and
                     # food lands on the shop shelf; the town grain
                     # stock is then assigned from the farm store.
-                    holders.convert(day, town, output, output)
+                    holders.convert(day, town, output, output, cw=self.cw)
                     st.grain_stock = holders.balance(
                         town, "farm_store", "grain")
                     st.grain_consumed_cum += output
@@ -733,7 +742,7 @@ class FoodChainWorld:
             # operation, exactly as the master does -- not the
             # per-distributor split (float association would drift
             # the shelf from the town stock and feed the buy cap).
-            holders.shelf_debit(town, buys_draw)
+            holders.shelf_debit(town, buys_draw, cw=self.cw)
             for dist_id in sorted(self._dist_deltas):
                 delta = self._dist_deltas[dist_id]
                 if delta["town"] != town:
@@ -758,7 +767,7 @@ class FoodChainWorld:
                 st.food_stock -= flow_debit
                 st.food_market_fill_debit_cum = getattr(
                     st, "food_market_fill_debit_cum", 0.0) + flow_debit
-                holders.shelf_debit(town, flow_debit)
+                holders.shelf_debit(town, flow_debit, cw=self.cw)
                 holders.market_fill(day, town, flow_debit)
             self._market_fill_debit_today[town] = flow_debit
             # Sale-backing lane, remaining-need allocation: the
@@ -793,7 +802,7 @@ class FoodChainWorld:
             # Holder lane: the shelf debits the single combined
             # operation, exactly as the master does -- not the
             # household and institution split.
-            holders.shelf_debit(town, hh_direct + inst_filled)
+            holders.shelf_debit(town, hh_direct + inst_filled, cw=self.cw)
             # Holder lane: the household draw debits the pantry
             # only (shelf -> pantry, then pantry -> consumed, so
             # the town stock is never debited directly for it).
@@ -837,7 +846,7 @@ class FoodChainWorld:
                 st.food_transfer_out_cum += share
                 sst.food_stock += share
                 sst.food_transfer_in_cum += share
-                holders.settlement_share(day, town, s.name, share)
+                holders.settlement_share(day, town, s.name, share, cw=self.cw)
             # Household shortfall -> hunger bookkeeping (backbone town).
             unmet = hh_need - hh_draw
             st.unmet_cum += unmet
@@ -924,7 +933,7 @@ class FoodChainWorld:
             # Holder lane: food spoilage leaves the shop shelf
             # (backbone towns only; settlements hold no records).
             if town in backbone_set:
-                holders.spoilage(day, town, spoiled_f, 0.0)
+                holders.spoilage(day, town, spoiled_f, 0.0, cw=self.cw)
 
         # --- 6. Publish (one-day lag readers). ---
         delivered = {}
@@ -1011,6 +1020,7 @@ class FoodChainWorld:
             day,
             inst_stocks=inst_stocks,
             inst_openings=inst_openings,
+            market=mkt,
             master={town: (self.town_state[town].food_stock,
                            self.town_state[town].grain_stock)
                     for town in towns
@@ -1160,7 +1170,7 @@ class FoodChainWorld:
         # ledger-vs-balance identity per holder per good.
         holders = getattr(self, "holders", None)
         if holders is not None:
-            _hp, hchecks, hgaps = holders.validate()
+            _hp, hchecks, hgaps = holders.validate(cw=self.cw)
             checks.extend(hchecks)
             gaps.extend(hgaps)
         # Earnings booking: construction books day-1 capacity, then

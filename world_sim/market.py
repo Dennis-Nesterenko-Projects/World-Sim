@@ -1019,17 +1019,40 @@ class MarketWorld:
             return None
         return _WarehouseBuyer(self, fac)
 
+    def _tc1_store_buyer(self, buyer_key: str):
+        """Store adapter for a "store:<town>:<id>" buyer key,
+        else None. Mirrors _tc1_warehouse_buyer: `.cash`
+        delegates to the store facility's owner Company via
+        _WarehouseBuyer (same adapter: it only needs .facility
+        and the owner lookup), so `_transfer` lands on that
+        company's cash exactly once. The facility entity_id
+        carries no colons, so the key splits cleanly on the
+        first two."""
+        if not isinstance(buyer_key, str):
+            return None
+        if not buyer_key.startswith("store:"):
+            return None
+        parts = buyer_key.split(":", 2)
+        if len(parts) != 3:
+            return None
+        fac = self.cw.facilities.get(parts[2])
+        if fac is None:
+            return None
+        return _WarehouseBuyer(self, fac)
+
     def _tc1_buyer_for(self, buyer_key: str):
         """Adapter for any non-registry buyer key: the country pool
-        ("pool:<country>") or a warehouse
-        ("warehouse:<town>:<id>"). Returns None for anything else
-        (registry companies and households resolve elsewhere)."""
+        ("pool:<country>"), a warehouse ("warehouse:<town>:<id>"),
+        or a store ("store:<town>:<id>"). Returns None for anything
+        else (registry companies and households resolve elsewhere)."""
         if not isinstance(buyer_key, str):
             return None
         if buyer_key.startswith("pool:"):
             return self._tc1_pool_buyer(buyer_key)
         if buyer_key.startswith("warehouse:"):
             return self._tc1_warehouse_buyer(buyer_key)
+        if buyer_key.startswith("store:"):
+            return self._tc1_store_buyer(buyer_key)
         return None
 
     def _warehouse_sale_buyer(self, sale: Dict[str, object]):
@@ -1543,7 +1566,7 @@ class MarketWorld:
                                        "warehouse_sale")
             fac.delivery_revenue[good] = (
                 fac.delivery_revenue.get(good, 0.0) + qty * fee)
-            if good in ("lumber", "metal", "tools", "housing_material"):
+            if good in ("lumber", "metal", "tools", "housing_material", "food"):
                 fac.trade_sold_amount += paid - tax
             self.warehouse_sales.append({
                 "day": self.day, "facility_id": fac.entity_id,
@@ -1940,7 +1963,7 @@ class MarketWorld:
         # day 75 on the canonical run (ops 52, farms 0, food
         # produced 0.0 at day 360). A company-pays incidence is a
         # follow-up lane, gated on a working company-cash economy.
-        if (good in ("tools", "lumber", "metal", "housing_material") and not getattr(
+        if (good in ("tools", "lumber", "metal", "housing_material", "food") and not getattr(
                 self, "_tc1_pre_fix_control", False)
                 and reg is not None):
             # One pass over the backlog lots for this (town,
@@ -1987,7 +2010,7 @@ class MarketWorld:
             # The country pool buys NOTHING for
             # lumber/metal/tools (P2 rule 1). Capacity is the stock
             # bound, not D.
-            if good in ("lumber", "metal", "tools", "housing_material"):
+            if good in ("lumber", "metal", "tools", "housing_material", "food"):
                 town_facilities = self.cw.facilities_in_town(
                     town, good)
                 town_need_w = 0.0
@@ -2048,6 +2071,46 @@ class MarketWorld:
                         buyer_demand[wkey] = buyer_demand.get(
                             wkey, 0.0) + wqty
 
+        # Food chain lane: the town's stores buy the household
+        # food demand (demand_final), net of the town's store
+        # stock and of the stores' outstanding backlog,
+        # apportioned across the town's store facilities by
+        # remaining capacity. Buyer key
+        # "store:<town>:<facility entity_id>". The household
+        # item appended above is reduced by the store-bought
+        # qty so the same demand is never carried twice; when
+        # the stores cover it fully the household item reaches
+        # 0 and Phase 4 sells distributor stock to the store,
+        # not the household.
+        if good == "food" and reg is not None:
+            _store_facs = [f for f in self.cw.facilities_in_town(town, good)
+                           if f.kind == "store"]
+            _store_stock = sum(float(f.stock.get(good, 0.0))
+                               for f in _store_facs)
+            _store_out = sum(
+                float(_lot.qty) for _lot in lots
+                if any(_lot.buyer == f"store:{town}:{f.entity_id}"
+                       for f in _store_facs))
+            _store_need = max(0.0, demand_final - _store_stock - _store_out)
+            _store_cap = sum(self.cw.warehouse_capacity_remaining(f, good)
+                             for f in _store_facs)
+            for _fac in _store_facs:
+                if _store_need <= 0 or _store_cap <= 0:
+                    break
+                _cap_rem = self.cw.warehouse_capacity_remaining(_fac, good)
+                _sqty = _store_need * _cap_rem / _store_cap
+                if _sqty > 0:
+                    _skey = f"store:{town}:{_fac.entity_id}"
+                    items.append([_skey, _sqty, "today", ""])
+                    today_items_demand += _sqty
+                    buyer_demand[_skey] = buyer_demand.get(_skey, 0.0) + _sqty
+                    for _it in items:
+                        if _it[0] == "household" and _it[2] == "today":
+                            _cut = min(float(_it[1]), _sqty)
+                            _it[1] = float(_it[1]) - _cut
+                            today_items_demand -= _cut
+                            break
+        
         dist = self._distributor_for(town, good)
         dist_comp = (reg.companies.get(dist.company_id)
                      if (reg is not None and dist is not None) else None)
@@ -2174,9 +2237,9 @@ class MarketWorld:
             # tools joins the pro-rata fill -- B3 universality for
             # tools (every Corshire tools seller sells >= 1 unit)
             # rests on it exactly as lumber/metal does.
-            if (good in ("lumber", "metal", "tools", "housing_material")
+            if (good in ("lumber", "metal", "tools", "housing_material", "food")
                     and not getattr(self, "_tc1_pre_fix_control", False)
-                    and buyer_key.startswith("warehouse:")):
+                    and buyer_key.startswith(("warehouse:", "store:"))):
                 _total_rem = sum(v for v in seller_remaining.values()
                                  if v > 0)
                 _want = 0.0
@@ -2257,8 +2320,8 @@ class MarketWorld:
                 # the stock. Guarded by the same pre-fix-control
                 # flag as the affordability cap, so control runs
                 # stay bit-identical.
-                if (good in ("lumber", "metal", "tools", "housing_material")
-                        and buyer_key.startswith("warehouse:")
+                if (good in ("lumber", "metal", "tools", "housing_material", "food")
+                        and buyer_key.startswith(("warehouse:", "store:"))
                         and not getattr(
                             self, "_tc1_pre_fix_control", False)):
                     _wb_room = self._tc1_warehouse_buyer(buyer_key)
@@ -2277,7 +2340,7 @@ class MarketWorld:
                 # TC1: record the fill for the deferred credit.
                 # An operation fill credits the operation's tool
                 # stock; a pool fill credits the country pool.
-                if good in ("tools", "lumber", "metal", "housing_material") and not getattr(
+                if good in ("tools", "lumber", "metal", "housing_material", "food") and not getattr(
                         self, "_tc1_pre_fix_control", False):
                     if op_id:
                         tc1_op_fills += take
@@ -2293,7 +2356,11 @@ class MarketWorld:
                         # detector and must never fire.
                         tc1_warehouse_bought += take
                         _wb_fill = self._tc1_warehouse_buyer(buyer_key)
-                        if _wb_fill is not None:
+                        # Chain-build Q3: no facility credit for food
+                        # (the food layer's conversion already lands
+                        # the production on the shelf; a flow-seller
+                        # credit here is unbacked by the town master).
+                        if _wb_fill is not None and good != "food":
                             _room_now = (
                                 self.cw.warehouse_capacity_remaining(
                                     _wb_fill.facility, good))
@@ -2311,6 +2378,41 @@ class MarketWorld:
                                     "facility_id":
                                         _wb_fill.facility.entity_id,
                                     "town": _wb_fill.facility.town,
+                                    "good": good,
+                                    "pending": take,
+                                    "credited": _credit_now,
+                                    "shortfall": take - _credit_now})
+                    elif buyer_key.startswith("store:"):
+                        # Chain-build Q3: NO facility credit for a
+                        # store fill of food. The food layer's
+                        # conversion already lands the day's
+                        # production on the shelf (holders.convert),
+                        # so crediting the market fill as well lands
+                        # the same units twice (Corshire day 232:
+                        # take 0.007168 inside cap 3.36041, gap
+                        # 0.007168). The fill still settles cash and
+                        # counts in flow_to_buyers; only the stock
+                        # credit is removed.
+                        tc1_warehouse_bought += take
+                        _sb_fill = self._tc1_store_buyer(buyer_key)
+                        if _sb_fill is not None and good != "food":
+                            _room_now = (
+                                self.cw.warehouse_capacity_remaining(
+                                    _sb_fill.facility, good))
+                            _credit_now = min(take, _room_now)
+                            if _credit_now > 0:
+                                _sb_fill.facility.stock[good] = (
+                                    _sb_fill.facility.stock.get(good, 0.0)
+                                    + _credit_now)
+                                _sb_fill.facility.bought[good] = (
+                                    _sb_fill.facility.bought.get(good, 0.0)
+                                    + _credit_now)
+                            if _credit_now < take - 1e-9:
+                                self.warehouse_credit_gaps.append({
+                                    "day": day,
+                                    "facility_id":
+                                        _sb_fill.facility.entity_id,
+                                    "town": _sb_fill.facility.town,
                                     "good": good,
                                     "pending": take,
                                     "credited": _credit_now,
@@ -2373,9 +2475,9 @@ class MarketWorld:
                         # settled branch, only lumber/metal, only
                         # the warehouse-buyer adapter (which carries
                         # .facility).
-                        if good in ("lumber", "metal", "tools", "housing_material") and isinstance(
+                        if good in ("lumber", "metal", "tools", "housing_material", "food") and isinstance(
                                 buyer_key, str) and buyer_key.startswith(
-                                "warehouse:"):
+                                ("warehouse:", "store:")):
                             _fac = getattr(buyer_comp, "facility", None)
                             if _fac is not None:
                                 _fac.trade_bought_amount += paid
@@ -2414,6 +2516,15 @@ class MarketWorld:
                     break
             buyer_is_dist = (dist is not None
                              and c.buyer_id == dist.company_id)
+            # Food chain lane: a store owner's demand items
+            # are keyed "store:<town>:<facility>"; count them
+            # as the buyer's own demand, so a store-owner
+            # contract can order and deliver.
+            _buyer_keys = {c.buyer_id}
+            for _fac in self.cw.facilities.values():
+                if (_fac.kind == "store" and _fac.town == town
+                        and _fac.owner_id == c.buyer_id):
+                    _buyer_keys.add(f"store:{town}:{_fac.entity_id}")
             if buyer_is_dist:
                 assert dist is not None
                 cap_room = max(0.0, dist.staff * DISTRIBUTOR_UNITS_PER_STAFF
@@ -2422,7 +2533,7 @@ class MarketWorld:
             else:
                 # Buyer's remaining demand today (across items).
                 rem_dem = sum(float(it[1]) for it in items
-                              if it[0] == c.buyer_id and it[2] == "today")
+                              if it[0] in _buyer_keys and it[2] == "today")
                 order = min(c.daily_share, rem_dem)
             c.window_share += c.daily_share
             if order <= 0:
@@ -2459,7 +2570,7 @@ class MarketWorld:
                     sold_stock_to_today += (order - shortfall)
                     # Attribute to today's demand of the buyer.
                     for it in items:
-                        if it[0] == c.buyer_id and it[2] == "today" \
+                        if it[0] in _buyer_keys and it[2] == "today" \
                                 and it[1] > 0:
                             cut = min(float(it[1]), delivered)
                             it[1] = float(it[1]) - cut
@@ -2475,6 +2586,30 @@ class MarketWorld:
                             if delivered <= 0:
                                 break
                     c.delivered += (order - shortfall)
+                    # Food chain lane: a contract delivery to a
+                    # store owner credits the owner's store
+                    # facilities in this town (capacity-capped,
+                    # entity_id order), as the Phase 3/4
+                    # credit-at-fill does for spot/stock sales.
+                    if good == "food":
+                        _deliv = (order - shortfall)
+                        for _fac in sorted(
+                                (f for f in self.cw.facilities.values()
+                                 if f.kind == "store" and f.town == town
+                                 and f.owner_id == c.buyer_id
+                                 and f.status == "operating"),
+                                key=lambda f: f.entity_id):
+                            if _deliv <= 0:
+                                break
+                            _room = self.cw.warehouse_capacity_remaining(
+                                _fac, good)
+                            _cr = min(_deliv, _room)
+                            if _cr > 0:
+                                _fac.stock[good] = (
+                                    _fac.stock.get(good, 0.0) + _cr)
+                                _fac.bought[good] = (
+                                    _fac.bought.get(good, 0.0) + _cr)
+                            _deliv -= _cr
                     c.outstanding -= (order - shortfall)
                 pair_ordered[(c.buyer_id, c.seller_id)] = \
                     pair_ordered.get((c.buyer_id, c.seller_id), 0.0) + order
@@ -2609,18 +2744,18 @@ class MarketWorld:
                               if it[2] == "today")
         supply_remaining = sum(seller_remaining.values())
         # Sale-backing lane: an intermediation-shortage food
-        # distributor never uses the cash surplus buy -- Phase 2b is
-        # its only buy path (cash-neutral).  Otherwise the surplus
-        # buy fires on days when the remaining demand is small and
-        # drains the distributor's cash (it pays producers cash and
-        # sells to households for free).
+        # distributor never uses the cash surplus buy on a
+        # shortage day -- the surplus condition does not fire
+        # there, and its buy path is the Phase 2-shortage branch
+        # below (re-rule #3 Q2). On a surplus day the surplus buy
+        # may still fire for it, capped by its cash like every
+        # distributor; it pays producers cash and sells to
+        # households for the handling fee only, so the affordable
+        # cap is what bounds the drain.
         if (dist is not None and dist.status == "operating"
                 and dist_comp is not None
                 and supply_remaining > today_remaining
-                and clearing is not None and clearing > 0
-                and not (good == "food"
-                         and getattr(dist, "formation_path", "arbitrage")
-                         == "intermediation-shortage")):
+                and clearing is not None and clearing > 0):
             surplus = supply_remaining - today_remaining
             cap_room = max(0.0, dist.staff * DISTRIBUTOR_UNITS_PER_STAFF
                            - getattr(dist, "_handled_today", 0.0))
@@ -2682,30 +2817,26 @@ class MarketWorld:
                     pair_fulfilled[key] = pair_fulfilled.get(key, 0.0) + take
                     pair_ordered[key] = pair_ordered.get(key, 0.0) + take
 
-        # --- Phase 2b: food intermediation buy (sale-backing lane).
-        # An intermediation-shortage food distributor buys the day's
-        # flow up to the day's remaining demand (not just the surplus
-        # above it -- in a pure shortage world there is no surplus,
-        # so the Phase 2 surplus buy never fires).  The buy is capped
-        # by staff handling capacity and by the realizable physical
-        # stock (leftover food stock + today's realizable
-        # production), so the buy is backed by physical stock at
-        # food-layer reconciliation and the unbacked term stays zero.
-        # The buy fires only when there is no surplus (supply at or
-        # below today's demand), so it never overlaps the Phase 2
-        # surplus buy.  The buy is a physical transfer from the
-        # shared stock, not a cash purchase: the household food chain
-        # is shadow by design (households hold no cash), the food
-        # layer already pays the producing operations through its
-        # earnings booking, and a cash purchase here would drive the
-        # distributor's cash negative on day one and bankrupt it
-        # within the 10-day distress grace period.  Cash movement
-        # still applies to company buyers, which pay cash in Phase
-        # 4; there are no company buyers for food in this world, so
-        # the food distributor's cash movement is zero.  The
-        # distributor sells the bought stock in Phase 4 (shadow to
-        # households), and the food layer nets the sale against the
-        # household draw so total consumption is unchanged.
+        # --- Phase 2-shortage: cash food buy for an
+        # intermediation-shortage distributor (chain-build
+        # re-rule #3 Q2). Phase 2's surplus buy never fires for
+        # food in permanent shortage (supply_remaining <=
+        # today_remaining on every day) and Phase 2b is deleted,
+        # so without this branch a food distributor has no buy
+        # path at all (attempt-2 diagnosis: parent Phase 2 food
+        # rows 0, Phase 2b carried 100% of buys). The branch buys
+        # the day's flow up to the day's remaining demand, paying
+        # cash at clearing through _transfer (kind
+        # "distributor_buy", same as Phase 2) and recording into
+        # distributor_bought_by_op (same leg as Phase 2), so the
+        # margin netting treats it exactly like a Phase 2 buy: no
+        # companies.py change, no double payment, and the
+        # distributor_2b leg stays empty. It fires only when
+        # Phase 2 did NOT fire for food (shortage, not surplus):
+        # the two conditions are mutually exclusive on the
+        # pre-Phase-2 supply_remaining / today_remaining values,
+        # and Phase 2 buys nothing for food on shortage days, so
+        # those values are still exact here.
         if (dist is not None and dist.status == "operating"
                 and dist_comp is not None
                 and good == "food"
@@ -2714,55 +2845,77 @@ class MarketWorld:
                 and clearing is not None and clearing > 0
                 and supply_remaining > 0 and today_remaining > 0
                 and supply_remaining <= today_remaining):
-            cap_room = max(0.0, dist.staff * DISTRIBUTOR_UNITS_PER_STAFF
-                           - getattr(dist, "_handled_today", 0.0))
-            # Pass-through: buy and sell both count toward handling,
-            # so the buy takes at most half the remaining handling
-            # capacity, reserving half for the sale.  Otherwise the
-            # distributor holds stock overnight and the food layer
-            # over-draws the town stock.
-            buy_handling = cap_room / 2.0
-            stock_cap = self._food_stock_cap(town)
-            buy_target = min(supply_remaining, today_remaining,
-                             buy_handling, stock_cap)
+            _short_cap_room = max(
+                0.0, dist.staff * DISTRIBUTOR_UNITS_PER_STAFF
+                - getattr(dist, "_handled_today", 0.0))
+            # Pass-through: buy and sell both count toward
+            # handling, so the buy takes at most half the
+            # remaining handling capacity, reserving half for the
+            # sale (same rule as the deleted Phase 2b; otherwise
+            # the distributor holds stock overnight and the food
+            # layer over-draws the town stock).
+            _short_handling = _short_cap_room / 2.0
+            # Physical stock: the town-level realizable cap
+            # (_food_stock_cap, same proxy as the Phase 3 cap),
+            # less what Phase 1 contracts and the Phase 2 surplus
+            # buy already claimed. The buy never exceeds
+            # realizable physical stock, and flow_to_distributor
+            # grows by the buy, so Phase 3's cap shrinks by
+            # exactly the buy: the same unit is never claimed
+            # twice.
+            _short_stock = max(
+                0.0, self._food_stock_cap(town) - flow_to_distributor
+                - flow_to_distributor_contract)
+            # R3: cash cap, same shape as Phase 2 (no overdraft
+            # allowance); _transfer floors at buyer cash, and the
+            # one-shot affordable cap keeps the backstop detector
+            # silent.
+            _short_affordable = max(0.0, dist_comp.cash / clearing)
+            _short_target = min(supply_remaining, today_remaining,
+                                _short_handling, _short_stock,
+                                _short_affordable)
             for eid in sorted(seller_remaining,
                               key=lambda e: seller_ask[e] / seller_q[e]):
-                if buy_target <= 0:
+                if _short_target <= 0:
                     break
-                take = min(seller_remaining[eid], buy_target)
+                take = min(seller_remaining[eid], _short_target)
                 if take <= 0:
                     continue
                 sc = company_of_op(eid)
-                # Cash-neutral: no _transfer, no cash_ledger move.
-                # :23625: cash-neutral 2b buy -- recorded separately
-                # and NOT netted (see E1). The row carries zero
-                # payment: the producer's only payment for this unit
-                # is the _merge_day margin.
-                if sc is not None:
-                    self.distributor_bought_2b_by_op[(day, eid)] = (
-                        self.distributor_bought_2b_by_op.get((day, eid), 0.0)
+                if sc is None:
+                    # No company to pay: _transfer would pay
+                    # nothing and the stock would be free. Skip
+                    # the seller, take nothing from it.
+                    continue
+                paid, _tax = self._transfer(
+                    dist_comp, sc, take * clearing,
+                    town, "distributor_buy")
+                if not getattr(self, "_margin_netting_off", False):
+                    self.distributor_bought_by_op[(day, eid)] = (
+                        self.distributor_bought_by_op.get((day, eid), 0.0)
                         + take)
-                self.distributor_settlements_2b.append({
-                    "day": day, "town": town, "good": good,
-                    "buyer_id": dist.company_id,
-                    "seller_id": sc.entity_id if sc is not None else "",
-                    "seller_op_id": eid, "qty": take,
-                    "clearing_price": clearing,
-                    "amount_paid": 0.0, "tax": 0.0,
-                    "seller_received": 0.0})
+                    self.distributor_settlements.append({
+                        "day": day, "town": town, "good": good,
+                        "buyer_id": dist.company_id,
+                        "seller_id": sc.entity_id,
+                        "seller_op_id": eid, "qty": take,
+                        "clearing_price": clearing,
+                        "amount_paid": paid,
+                        "tax": _tax,
+                        "seller_received": paid - _tax})
                 dist.stock += take
                 dist.bought_total += take
                 dist.bought_value += take * clearing
+                dist.cash_ledger -= paid
                 dist.handled_total += take
                 setattr(dist, "_handled_today",
                         getattr(dist, "_handled_today", 0.0) + take)
                 seller_remaining[eid] -= take
                 flow_to_distributor += take
-                buy_target -= take
-                if sc is not None:
-                    key = (dist.company_id, sc.entity_id)
-                    pair_fulfilled[key] = pair_fulfilled.get(key, 0.0) + take
-                    pair_ordered[key] = pair_ordered.get(key, 0.0) + take
+                _short_target -= take
+                key = (dist.company_id, sc.entity_id)
+                pair_fulfilled[key] = pair_fulfilled.get(key, 0.0) + take
+                pair_ordered[key] = pair_ordered.get(key, 0.0) + take
 
         # --- Phase 3: spot allocation. Backlog items first (in
         # order), then today's items pro-rata. ---
@@ -2788,7 +2941,7 @@ class MarketWorld:
         # first; the household keeps the remainder. Stable sorts
         # keep the order inside each class. Tools only, flag off
         # under --tc1-pre-fix-control.
-        tc1_active = (good in ("tools", "lumber", "metal", "housing_material")
+        tc1_active = (good in ("tools", "lumber", "metal", "housing_material", "food")
                       and not getattr(
                           self, "_tc1_pre_fix_control", False))
 
@@ -2813,7 +2966,7 @@ class MarketWorld:
             # the old rule and its lots starve behind the
             # household backlog.
             return 0 if ((len(it) > 3 and str(it[3]))
-                         or str(it[0]).startswith(("pool:", "warehouse:"))) else 1
+                         or str(it[0]).startswith(("pool:", "warehouse:", "store:"))) else 1
 
         if tc1_active:
             backlog_items = ([it for it in backlog_items
@@ -2940,6 +3093,65 @@ class MarketWorld:
                     dist_comp.cash += handling_fee
                     dist.cash_ledger += handling_fee
                     dist.handling_earned += handling_fee
+                elif buyer_key.startswith("store:"):
+                    # Food chain lane: distributor sells stock
+                    # to a store facility at the RETAIL price
+                    # (clearing + handling). The store owner
+                    # Company pays via _transfer; the handling
+                    # margin sits inside the price
+                    # (handling_earned books the per-unit
+                    # handling on the sale). The store facility
+                    # is credited inline at fill time, capped
+                    # at remaining capacity (credit-at-fill, as
+                    # the warehouse branch below). The household
+                    # leg (store -> household) stays shadow.
+                    _store_buyer = self._tc1_buyer_for(buyer_key)
+                    if _store_buyer is None:
+                        continue
+                    _road = (snap or {}).get(town, {}).get("road_factor", 1.0)
+                    _handling = (BASE_HANDLING / _road if _road > 0
+                                 else BASE_HANDLING)
+                    _retail = clearing + _handling
+                    take = min(take, self.cw.warehouse_capacity_remaining(
+                        _store_buyer.facility, good))
+                    if _retail > 0:
+                        take = min(take, max(
+                            0.0, float(_store_buyer.cash) / _retail))
+                    if take <= 0:
+                        continue
+                    paid, tax = self._transfer(
+                        _store_buyer, dist_comp,
+                        take * _retail, town, "distributor_sale")
+                    dist.tax_withheld_on_sales += tax
+                    dist.cash_ledger += paid - tax
+                    dist.handling_earned += take * _handling
+                    self.distributor_sold_company[(day, town, good)] = (
+                        self.distributor_sold_company.get(
+                            (day, town, good), 0.0) + take)
+                    _store_comp = _store_buyer._company()
+                    _pair_buyer = (_store_comp.entity_id
+                                   if _store_comp is not None else buyer_key)
+                    key = (_pair_buyer, dist.company_id)
+                    pair_fulfilled[key] = pair_fulfilled.get(key, 0.0) + take
+                    pair_ordered[key] = pair_ordered.get(key, 0.0) + take
+                    _fac = _store_buyer.facility
+                    _room = self.cw.warehouse_capacity_remaining(_fac, good)
+                    _credit = min(take, _room)
+                    if _credit > 0:
+                        _fac.stock[good] = (
+                            _fac.stock.get(good, 0.0) + _credit)
+                        _fac.bought[good] = (
+                            _fac.bought.get(good, 0.0) + _credit)
+                    if _credit < take - 1e-9:
+                        self.warehouse_credit_gaps.append({
+                            "day": day,
+                            "facility_id": _fac.entity_id,
+                            "town": _fac.town,
+                            "good": good,
+                            "pending": take,
+                            "credited": _credit,
+                            "shortfall": take - _credit})
+                    _fac.trade_bought_amount += take * clearing
                 else:
                     buyer_c = reg.companies.get(buyer_key) if reg else None
                     if buyer_c is None:
@@ -3192,6 +3404,14 @@ class MarketWorld:
                     if op_id in seller_ask:
                         below = (seller_ask[op_id]
                                  / max(seller_q[op_id], 1e-9)) <= clearing
+                    elif any(d.company_id == seller_id
+                             and d.status == "operating"
+                             for d in self.distributors.values()):
+                        # Distributor sellers sell stock at the
+                        # clearing price itself, so the
+                        # ask/quality <= clearing test holds by
+                        # construction (their source_id is "").
+                        below = True
             ph = self.pair_history.setdefault(
                 (buyer_key, seller_id, good, town), deque())
             ph.append(PairDay(day=day, ordered=ordered,
@@ -3249,20 +3469,33 @@ class MarketWorld:
         if reg is None:
             return
         # Sale-backing lane: intermediation-shortage food
-        # distributors buy only via Phase 2b (capped by realizable
-        # stock).  A contract would deliver uncapped buys and break
-        # the unbacked term, so no contract forms with one as buyer.
+        # distributors buy only via the Phase 2-shortage branch
+        # (capped by realizable stock; re-rule #3 Q2). A contract
+        # would deliver uncapped buys and break the unbacked term,
+        # so no contract forms with one as buyer.
         _intermediation_buyers = {
             d.company_id for d in self.distributors.values()
             if d.good == "food"
             and getattr(d, "formation_path", "arbitrage")
             == "intermediation-shortage"}
+        _store_owners = {
+            f.owner_id for f in self.cw.facilities.values()
+            if f.kind == "store" and f.status == "operating"}
         for key, ph in list(self.pair_history.items()):
             buyer_id, seller_id, good, town = key
             if buyer_id == "household":
                 continue
             if good == "food" and buyer_id in _intermediation_buyers:
                 continue
+            if good == "food" and buyer_id in _store_owners:
+                # Food chain lane: a store owner buys food only
+                # from a distributor (stock seller). A producer
+                # seller would bypass the distributor leg.
+                _seller_is_dist = any(
+                    d.company_id == seller_id and d.status == "operating"
+                    for d in self.distributors.values())
+                if not _seller_is_dist:
+                    continue
             if buyer_id not in reg.companies or seller_id not in reg.companies:
                 continue
             # Skip if a live contract already covers this pair/good.

@@ -794,6 +794,16 @@ STORAGE_REQUIREMENTS = {
         "store": {"covered", "dry"},
         "yard": {"covered", "fenced", "dry"},
     },
+    # Food chain-build lane: food row, same provisions as
+    # lumber/metal/tools. Without it facilities_in_town(town,
+    # "food") returns [] and every food warehouse draw destroys.
+    "food": {
+        "warehouse": {"covered", "dry"},
+        "depot": {"covered"},
+        "silo": {"dry"},
+        "store": {"covered", "dry"},
+        "yard": {"covered", "fenced", "dry"},
+    },
 }
 
 

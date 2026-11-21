@@ -219,6 +219,14 @@ class HolderBook:
         self.records: Dict[Tuple[str, str, str], HolderRecord] = {}
         self.moves: List[HolderMove] = []
         self.gaps: List[str] = []
+        # Towns observed to hold >= 1 store-kind facility, recorded
+        # at begin_day/end_day when cw is passed (Q2 fix form).
+        # No cw reference is kept on the book (it pickles with the
+        # world); this set is the book's own memory of store
+        # presence for validate() calls made without cw.  Old
+        # pickles predate the attribute: all readers use getattr
+        # with a set() default, never direct access.
+        self._store_towns: set = set()
         # Town-balance check maxima (master vs holder sum).
         self.holder_gap_max_food: float = 0.0
         self.holder_gap_max_grain: float = 0.0
@@ -237,6 +245,9 @@ class HolderBook:
             self._new(town, "warehouse_stock", "lumber")
             self._new(town, "warehouse_stock", "metal")
             self._new(town, "warehouse_stock", "tools")
+            # Chain build: food joins the warehouse mirror (the
+            # facility records are the authority; see begin_day).
+            self._new(town, "warehouse_stock", "food")
             self._new(town, "shop_shelf", "food")
             self._new(town, "household_pantry", "food")
             self._new(town, "storage_reserve", "food",
@@ -332,7 +343,7 @@ class HolderBook:
             cw = getattr(market, "cw", None)
             if cw is not None:
                 for town in self.towns:
-                    for _g in ("lumber", "metal", "tools", "housing_material"):
+                    for _g in ("lumber", "metal", "tools", "housing_material", "food"):
                         rec = self.records.get(
                             (town, "warehouse_stock", _g))
                         if rec is None:
@@ -342,23 +353,147 @@ class HolderBook:
                             for f in getattr(
                                 cw, "facilities", {}).values()
                             if f.town == town))
-        # Morning: the reserve stocks the shelf for the day.
+        # Morning: the reserve stocks the store facilities for
+        # the day (the shelf then mirrors the facility stock
+        # exactly, so the distributor buy cap against the shelf is
+        # the cap against store stock).  The credit is
+        # capacity-capped per facility; uncredited reserve stays in
+        # the reserve.
+        cw = getattr(market, "cw", None) if market is not None else None
+        if cw is not None:
+            # Q2 fix form: record store presence while cw is in
+            # hand.  cw None leaves the set untouched (no
+            # observation, not evidence of no stores).
+            self._store_towns = {t for t in self.towns
+                                 if self._has_stores(cw, t)}
         for town in self.towns:
             reserve = self.record(town, "storage_reserve", "food")
             shelf = self.record(town, "shop_shelf", "food")
             amount = float(reserve.balance)
             if amount:
-                reserve.balance -= amount
-                shelf.balance += amount
-                self.moves.append(HolderMove(
-                    day=day, kind="transfer",
-                    seller=self._name("storage_reserve", town),
-                    buyer=self._name("shop_shelf", town),
-                    good="food", amount=amount))
+                if self._has_stores(cw, town):
+                    credited = self._store_credit(cw, town, "food", amount)
+                    if credited:
+                        reserve.balance -= credited
+                        self.moves.append(HolderMove(
+                            day=day, kind="transfer",
+                            seller=self._name("storage_reserve", town),
+                            buyer=self._name("shop_shelf", town),
+                            good="food", amount=credited))
+                else:
+                    reserve.balance -= amount
+                    shelf.balance += amount
+                    self.moves.append(HolderMove(
+                        day=day, kind="transfer",
+                        seller=self._name("storage_reserve", town),
+                        buyer=self._name("shop_shelf", town),
+                        good="food", amount=amount))
+            if self._has_stores(cw, town):
+                self._refresh_shelf(cw, town)
+
+    # -- store facilities (chain build): the shop shelf is a live
+    # mirror of the town's store-facility food stock.  Facility
+    # records are the authority (construction.CFacility); the mirror
+    # reads f.stock directly, any status, same pattern as the
+    # warehouse_stock mirror above (not facilities_in_town, which
+    # gates on facility_can_hold -- no "food" row exists in
+    # STORAGE_REQUIREMENTS at d31e2f8f).  No cw reference is kept on
+    # self: the book pickles with the world, so cw is passed per
+    # call from the food step.
+    @staticmethod
+    def _store_facilities(cw, town):
+        """Store-kind facilities in `town`, entity_id order."""
+        if cw is None:
+            return []
+        return sorted(
+            (f for f in getattr(cw, "facilities", {}).values()
+             if getattr(f, "town", None) == town
+             and getattr(f, "kind", None) == "store"),
+            key=lambda f: getattr(f, "entity_id", ""))
+
+    @staticmethod
+    def _has_stores(cw, town):
+        """True iff `town` holds >= 1 store-kind facility in the
+        live facility record (cw None -> False).  Fallback gate:
+        every facility op below runs only under this; with no
+        stores the legacy holder op runs and _refresh_shelf is
+        never called, so the shelf is never re-mirrored to 0."""
+        return bool(HolderBook._store_facilities(cw, town))
+    @staticmethod
+    def _store_stock(cw, town, good="food"):
+        """Live store-facility stock of `good` in `town` (0.0: no
+        store facility, or none holding the good)."""
+        return float(sum(
+            float(getattr(f, "stock", {}).get(good, 0.0))
+            for f in HolderBook._store_facilities(cw, town)))
+
+    @staticmethod
+    def _store_credit(cw, town, good, amount):
+        """Credit `amount` of `good` into the town's store
+        facilities, capacity-capped per facility (CFacility.
+        capacity per good; the facility bought ledger rises so
+        bought + recycled - sold - loss == stock - stock0 stays
+        exact).  Returns the amount actually credited (0.0 when
+        the town holds no store facility)."""
+        want = float(amount)
+        if want <= 0.0:
+            return 0.0
+        credited = 0.0
+        for fac in HolderBook._store_facilities(cw, town):
+            if credited >= want:
+                break
+            room = max(0.0, float(
+                getattr(fac, "capacity", {}).get(good, 0.0))
+                - float(getattr(fac, "stock", {}).get(good, 0.0)))
+            take = min(want - credited, room)
+            if take <= 0.0:
+                continue
+            fac.stock[good] = float(
+                fac.stock.get(good, 0.0)) + take
+            fac.bought[good] = fac.bought.get(good, 0.0) + take
+            credited += take
+        return credited
+
+    @staticmethod
+    def _store_debit(cw, town, good, amount, loss=False):
+        """Debit `amount` of `good` from the town's store
+        facilities in entity_id order (deterministic).  Outflow
+        books to sold, or to loss for spoilage, so the facility
+        ledger identity stays exact.  Returns the amount actually
+        debited (0.0 when the town holds no store stock)."""
+        want = float(amount)
+        if want <= 0.0:
+            return 0.0
+        debited = 0.0
+        for fac in HolderBook._store_facilities(cw, town):
+            if debited >= want:
+                break
+            take = min(want - debited,
+                       float(getattr(fac, "stock", {}).get(good, 0.0)))
+            if take <= 0.0:
+                continue
+            fac.stock[good] = float(
+                fac.stock.get(good, 0.0)) - take
+            if loss:
+                fac.loss[good] = fac.loss.get(good, 0.0) + take
+            else:
+                fac.sold[good] = fac.sold.get(good, 0.0) + take
+            debited += take
+        return debited
+
+    def _refresh_shelf(self, cw, town):
+        """Overwrite the shop-shelf balance from the live store
+        facilities (the mirror)."""
+        rec = self.records.get((town, "shop_shelf", "food"))
+        if rec is not None:
+            rec.balance = self._store_stock(cw, town, "food")
 
     def end_day(self, day, inst_stocks=None, inst_openings=None,
-                master=None):
+                master=None, market=None):
         """Night return, institution refresh, town balance check.
+        market (default None) carries cw: the night return debits
+        the store facilities, so the caller threads the market
+        through.
 
         Institution balances are read live from the per-town
         institution stock totals the food layer passes in
@@ -381,19 +516,42 @@ class HolderBook:
                 if inst_openings is not None:
                     rec.opening = float(
                         inst_openings.get((town, good), 0.0))
-        # Night: the unsold shelf remainder returns to the reserve.
+        # Night: the unsold store stock returns to the reserve.
+        # The shelf mirrors the facilities, so the remainder is
+        # read from the facilities and debited there, never from
+        # the holder balance.
+        cw = getattr(market, "cw", None) if market is not None else None
+        if cw is not None:
+            # Q2 fix form: same recording as begin_day, so a book
+            # validated after end_day is current even if begin_day
+            # ran without a market that day.
+            self._store_towns = {t for t in self.towns
+                                 if self._has_stores(cw, t)}
         for town in self.towns:
             shelf = self.record(town, "shop_shelf", "food")
             reserve = self.record(town, "storage_reserve", "food")
-            amount = float(shelf.balance)
-            if amount:
-                shelf.balance -= amount
-                reserve.balance += amount
-                self.moves.append(HolderMove(
-                    day=day, kind="transfer",
-                    seller=self._name("shop_shelf", town),
-                    buyer=self._name("storage_reserve", town),
-                    good="food", amount=amount))
+            if self._has_stores(cw, town):
+                amount = self._store_stock(cw, town, "food")
+                if amount:
+                    returned = self._store_debit(cw, town, "food", amount)
+                    if returned:
+                        reserve.balance += returned
+                        self.moves.append(HolderMove(
+                            day=day, kind="transfer",
+                            seller=self._name("shop_shelf", town),
+                            buyer=self._name("storage_reserve", town),
+                            good="food", amount=returned))
+                self._refresh_shelf(cw, town)
+            else:
+                amount = float(shelf.balance)
+                if amount:
+                    shelf.balance -= amount
+                    reserve.balance += amount
+                    self.moves.append(HolderMove(
+                        day=day, kind="transfer",
+                        seller=self._name("shop_shelf", town),
+                        buyer=self._name("storage_reserve", town),
+                        good="food", amount=amount))
             # Pantry ends each day at zero by construction.
             pantry = self.record(town, "household_pantry", "food")
             if abs(pantry.balance) > HOLDER_TOL:
@@ -430,13 +588,29 @@ class HolderBook:
                 buyer=self._name("farm_store", town),
                 good="grain", amount=float(amount)))
 
-    def convert(self, day, town, grain_amount, food_amount):
+    def convert(self, day, town, grain_amount, food_amount, cw=None):
         """Processor conversion: grain out of the farm store, food
-        onto the shop shelf."""
+        into the town's store facilities (the shelf mirrors the
+        facility stock; with no store facilities in the town, or
+        cw None, the legacy shelf credit stands)."""
         farm = self.record(town, "farm_store", "grain")
         shelf = self.record(town, "shop_shelf", "food")
         farm.balance -= float(grain_amount)
-        shelf.balance += float(food_amount)
+        _credited = float(food_amount)
+        if self._has_stores(cw, town):
+            _credited = self._store_credit(cw, town, "food",
+                                           float(food_amount))
+            _overflow = float(food_amount) - _credited
+            if _overflow > 0.0:
+                _res = self.record(town, "storage_reserve", "food")
+                _res.balance += _overflow
+                self.moves.append(HolderMove(
+                    day=day, kind="production", seller="produced",
+                    buyer=self._name("storage_reserve", town),
+                    good="food", amount=_overflow))
+            self._refresh_shelf(cw, town)
+        else:
+            shelf.balance += float(food_amount)
         if grain_amount:
             self.moves.append(HolderMove(
                 day=day, kind="consumption",
@@ -447,7 +621,7 @@ class HolderBook:
             self.moves.append(HolderMove(
                 day=day, kind="production", seller="produced",
                 buyer=self._name("shop_shelf", town),
-                good="food", amount=float(food_amount)))
+                good="food", amount=_credited))
 
     def backed_buy(self, town, amount, good="food"):
         """Distributor buy backed by the shelf: an empty shelf
@@ -455,7 +629,7 @@ class HolderBook:
         return min(float(amount),
                    max(0.0, self.shelf_balance(town, good)))
 
-    def shelf_debit(self, town, amount, good="food"):
+    def shelf_debit(self, town, amount, good="food", cw=None):
         """One balance debit of a holder, mirroring one master
         TownFood update exactly.  The master debits the town stock
         in single operations (buys_draw; hh_direct + inst_filled),
@@ -465,9 +639,35 @@ class HolderBook:
         split sums differ from the master single op by ulps, and
         the drift feeds the buy cap and the household draws).  The
         attribution lives in the ledger moves, not in this debit.
+        With stores in the town the debit leaves the store
+        facilities and the shelf re-mirrors; with no stores (or
+        cw None) the legacy holder debit stands, and the shelf is
+        never re-mirrored to 0. When the facilities cannot cover
+        the amount, the remainder is drawn from the storage
+        reserve (recorded as a reserve -> shelf transfer), so the
+        holder sum always moves by exactly the requested amount;
+        only when facility + reserve jointly fall short does the
+        debit return less than requested.
         """
+        if good == "food" and self._has_stores(cw, town):
+            debited = self._store_debit(cw, town, good, float(amount))
+            shortfall = float(amount) - debited
+            if shortfall > 0.0:
+                reserve = self.record(town, "storage_reserve", good)
+                cover = min(shortfall, max(0.0, float(reserve.balance)))
+                if cover > 0.0:
+                    reserve.balance -= cover
+                    debited += cover
+                    self.moves.append(HolderMove(
+                        day=self.day, kind="transfer",
+                        seller=self._name("storage_reserve", town),
+                        buyer=self._name("shop_shelf", town),
+                        good=good, amount=cover))
+            self._refresh_shelf(cw, town)
+            return debited
         rec = self.record(town, "shop_shelf", good)
         rec.balance -= float(amount)
+        return float(amount)
 
     def distributor_buy(self, day, town, dist_id, amount):
         """Distributor buy: shelf -> warehouse (a sale).  Ledger
@@ -580,10 +780,25 @@ class HolderBook:
                 buyer="consumed", good="food",
                 amount=float(amount)))
 
-    def settlement_share(self, day, town, settlement, amount):
+    def settlement_share(self, day, town, settlement, amount, cw=None):
         """Settlement share: shelf -> settlement place stock."""
-        shelf = self.record(town, "shop_shelf", "food")
-        shelf.balance -= float(amount)
+        if self._has_stores(cw, town):
+            _deb = self._store_debit(cw, town, "food", float(amount))
+            _short = float(amount) - _deb
+            if _short > 0.0:
+                _res = self.record(town, "storage_reserve", "food")
+                _cov = min(_short, max(0.0, float(_res.balance)))
+                if _cov > 0.0:
+                    _res.balance -= _cov
+                    self.moves.append(HolderMove(
+                        day=day, kind="transfer",
+                        seller=self._name("storage_reserve", town),
+                        buyer=self._name("shop_shelf", town),
+                        good="food", amount=_cov))
+            self._refresh_shelf(cw, town)
+        else:
+            shelf = self.record(town, "shop_shelf", "food")
+            shelf.balance -= float(amount)
         if amount:
             self.moves.append(HolderMove(
                 day=day, kind="transfer",
@@ -591,11 +806,27 @@ class HolderBook:
                 buyer=f"settlement:{settlement}",
                 good="food", amount=float(amount)))
 
-    def spoilage(self, day, town, food_amount, grain_amount):
+    def spoilage(self, day, town, food_amount, grain_amount, cw=None):
         """Daily spoilage: shelf (food), farm store (grain)."""
         if food_amount:
-            shelf = self.record(town, "shop_shelf", "food")
-            shelf.balance -= float(food_amount)
+            if self._has_stores(cw, town):
+                _deb = self._store_debit(cw, town, "food",
+                                         float(food_amount), loss=True)
+                _short = float(food_amount) - _deb
+                if _short > 0.0:
+                    _res = self.record(town, "storage_reserve", "food")
+                    _cov = min(_short, max(0.0, float(_res.balance)))
+                    if _cov > 0.0:
+                        _res.balance -= _cov
+                        self.moves.append(HolderMove(
+                            day=day, kind="transfer",
+                            seller=self._name("storage_reserve", town),
+                            buyer=self._name("shop_shelf", town),
+                            good="food", amount=_cov))
+                self._refresh_shelf(cw, town)
+            else:
+                shelf = self.record(town, "shop_shelf", "food")
+                shelf.balance -= float(food_amount)
             self.moves.append(HolderMove(
                 day=day, kind="spoilage",
                 seller=self._name("shop_shelf", town),
@@ -719,10 +950,27 @@ class HolderBook:
             self.sellable(town, "grain") for town in self.towns))
         return t
 
-    def validate(self):
+    def validate(self, cw=None):
+        """Moves-ledger identity per holder per good, plus the
+        store-town shelf mirror check when cw is supplied.
+
+        Q2 fix form (panel #4): store presence is per town, not
+        global.  A store town's shelf is a live mirror of the
+        store facilities (_refresh_shelf overwrites it; market.py
+        credits facility stock with no HolderMove), so its moves
+        identity cannot close: the gap equals the facility stock
+        inherited without a ledger move.  A no-store town's shelf
+        is a plain ledger holder (legacy ops only) and its identity
+        must close.  Store presence comes from cw when passed
+        (live _has_stores, authoritative at validate time), else
+        from the set recorded at begin_day/end_day
+        (self._store_towns).  validate() itself writes no book
+        state except rec.identity_gap_max, as before.
+        """
         checks: List[str] = []
         gaps: List[str] = list(self.gaps)
         net = self._net_moves()
+        store_towns = set(getattr(self, "_store_towns", set()))
         for (town, kind, good), rec in sorted(self.records.items()):
             # Lumber+metal fix-1 (re-rule Q6): warehouse_stock is a
             # live-refreshed mirror of the facility records (the
@@ -734,6 +982,40 @@ class HolderBook:
             # the mirror is read-only by design.
             if kind == "warehouse_stock":
                 continue
+            if kind == "shop_shelf":
+                is_store_town = (
+                    self._has_stores(cw, town) if cw is not None
+                    else town in store_towns)
+                if is_store_town:
+                    # Store town: the moves identity does not apply
+                    # (see docstring).  With cw, check the mirror
+                    # instead: shelf balance vs live store-facility
+                    # stock.  Without cw the mirror cannot be read
+                    # and the shelf is unchecked here -- the town
+                    # balance check (check_town_balance, daily via
+                    # end_day) still covers the holder sum.
+                    if cw is not None:
+                        fac = self._store_stock(cw, town, good)
+                        mgap = abs(float(rec.balance) - fac)
+                        if mgap > HOLDER_TOL:
+                            gaps.append(
+                                f"holder mirror failed in "
+                                f"{town}:shop_shelf:{good}: shelf "
+                                f"{rec.balance:.6f} vs store "
+                                f"facilities {fac:.6f} (gap "
+                                f"{mgap:.6f} > {HOLDER_TOL})")
+                        else:
+                            checks.append(
+                                f"holder {town}:shop_shelf:{good}: "
+                                f"mirror shelf {rec.balance:.2f} == "
+                                f"store facilities {fac:.2f}")
+                    else:
+                        checks.append(
+                            f"holder {town}:shop_shelf:{good}: "
+                            f"store town, moves identity not "
+                            f"applicable (mirror, no cw supplied)")
+                    continue
+                # No-store town: fall through to the identity check.
             moved = net.get((town, kind, good), 0.0)
             expect = float(rec.opening) + moved
             gap = abs(float(rec.balance) - expect)

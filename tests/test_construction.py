@@ -301,6 +301,20 @@ class TestWarehouseFacilities(unittest.TestCase):
             # A good with no table row holds zero everywhere.
             assert not facility_can_hold(wh, "unobtainium")
 
+    def test_food_row_holds_for_warehouse_and_store(self):
+        # Chain build (food): covered+dry holds food in a
+        # warehouse and in a store; a yard or a store without
+        # "dry" does not.
+        for kind in ("warehouse", "store"):
+            fac = self._facility("f1", TOWN_IRON, "food", kind=kind)
+            assert facility_can_hold(fac, "food")
+        yard = self._facility("yard_1", TOWN_IRON, "food",
+                              kind="yard", provisions={"fenced"})
+        assert not facility_can_hold(yard, "food")
+        store = self._facility("store_1", TOWN_IRON, "food",
+                               kind="store", provisions={"covered"})
+        assert not facility_can_hold(store, "food")
+
     def test_capacity_remaining_binds(self):
         w = make_world()
         for _g in ("lumber", "metal"):

@@ -20,10 +20,11 @@ import pytest
 
 from world_sim.bail_prison import BailWorld
 from world_sim.companies import Company
-from world_sim.construction import CFacility
+from world_sim.construction import CFacility, COperation, CSite
 from world_sim.market import (
     BASE_HANDLING,
     CONTRACT_TERM_DAYS,
+    Distributor,
     MarketWorld,
     QUALITY_MAX,
     QUALITY_MIN,
@@ -31,6 +32,8 @@ from world_sim.market import (
     _md5_unit,
     is_backlog_clearing_day,
 )
+
+from world_sim.holders import HolderBook
 
 
 def _warehouse_market():
@@ -82,6 +85,363 @@ def test_buyer_for_routes_pool_and_warehouse():
         f"warehouse:{TOWN_IRON}:company_9999") is not None
     assert m._tc1_buyer_for("company_9999") is None
     assert m._tc1_buyer_for("household") is None
+
+
+def _store_market():
+    """A fresh MarketWorld with one operating store facility in
+    TOWN_IRON, owned by a company with $100 cash. No days are run."""
+    m = MarketWorld(seed=20261024)
+    cw = m.cw
+    reg = m._registry()
+    comp = Company(entity_id="company_9998", name="Test Store",
+                   town=TOWN_IRON, kind="store", sector="storage",
+                   cash=100.0)
+    reg.add(comp)
+    fac = CFacility(entity_id="company_9998", town=TOWN_IRON,
+                    kind="store", owner_id="company_9998",
+                    owner_kind="company",
+                    capacity={"food": 100.0},
+                    stock={"food": 40.0},
+                    provisions={"covered", "dry"},
+                    formed_day=0, status="operating")
+    cw.facilities["company_9998"] = fac
+    return m, comp, fac
+
+
+def test_store_buyer_cash_delegates_to_owner_company():
+    m, comp, fac = _store_market()
+    buyer = m._tc1_store_buyer(
+        f"store:{TOWN_IRON}:company_9998")
+    assert buyer is not None
+    assert buyer.cash == 100.0
+    buyer.cash = 60.0
+    assert comp.cash == 60.0
+    assert buyer.facility is fac
+
+
+def test_store_buyer_key_parsing():
+    m, comp, fac = _store_market()
+    # Unknown facility, malformed key, and non-store keys -> None.
+    assert m._tc1_store_buyer(
+        f"store:{TOWN_IRON}:company_0000") is None
+    assert m._tc1_store_buyer("store:nope") is None
+    assert m._tc1_store_buyer("pool:stonemont") is None
+    assert m._tc1_store_buyer("company_9998") is None
+
+
+def test_buyer_for_routes_store():
+    m, comp, fac = _store_market()
+    assert m._tc1_buyer_for(
+        f"store:{TOWN_IRON}:company_9998") is not None
+    assert m._tc1_buyer_for("store:nope") is None
+
+
+def test_phase2_guard_deleted_and_spot_detector_stands():
+    # Chain build: the Phase 2 guard that barred the
+    # intermediation-shortage distributor from the cash buy is
+    # gone; exactly one amount_paid 0.0 site stands (the spot
+    # settlement detector), and the store buyer exists.
+    import world_sim.market as market_mod
+    import inspect
+    src = inspect.getsource(market_mod)
+    assert 'and not (good == "food"' not in src
+    assert src.count('"amount_paid": 0.0') == 1
+    assert "_tc1_store_buyer" in src
+
+
+
+def _shortage_market(cash=500.0, formation_path="intermediation-shortage",
+                     good="food", stock=50.0, grain=1000.0, staff=2.0,
+                     cap=100.0, seller_company=True, pop=None):
+    """Fresh MarketWorld with one food seller op, one operating
+    distributor (cash `cash`, path `formation_path`), and a published
+    food_derived entry. No days are run; _market_day is driven directly
+    (same shape as the _store_market helpers)."""
+    m = MarketWorld(seed=20261024)
+    cw = m.cw
+    if pop is not None:
+        cw.towns["Fenley"].population = pop
+    reg = m._registry()
+    op = COperation(entity_id="op_food_0001", name="Test Foods",
+                    town="Fenley", output="food", inputs={},
+                    capacity=cap, workforce=1.0, labourers=1.0,
+                    skilled=0.0, price=6.0, margin=0.2, sector="food")
+    cw.operations[op.entity_id] = op
+    seller = None
+    if seller_company:
+        seller = Company(entity_id="company_9001", name="Test Foods Co",
+                         town="Fenley", kind="enterprise", sector="food",
+                         cash=1000.0, source_id=op.entity_id)
+        reg.add(seller)
+    dcomp = Company(entity_id="company_9002", name="Test Distributor",
+                    town="Fenley", kind="distributor", sector="trade",
+                    cash=cash)
+    reg.add(dcomp)
+    dist = Distributor(dist_id="mktdist_9001", company_id="company_9002",
+                       name="Test Distributor", town="Fenley", good=good,
+                       formed_day=0, status="operating",
+                       staff=staff, formation_path=formation_path)
+    m.distributors[dist.dist_id] = dist
+    cw.food_derived = {"Fenley": {"stock": stock, "grain_stock": grain}}
+    return m, reg, op, seller, dcomp, dist
+
+
+def _food_settlement_rows(m):
+    return [r for r in m.distributor_settlements
+            if r["day"] == 1 and r["town"] == "Fenley"
+            and r["good"] == "food"]
+
+
+def test_phase2_shortage_buys_food_with_cash():
+    # Chain build Q2: an intermediation-shortage food distributor buys
+    # the day's flow with real cash at clearing through the netted
+    # Phase 2 leg (the 2b leg stays empty). Affordable cap binds:
+    # qty == cash / clearing, paid == cash exactly.
+    m, reg, op, seller, dcomp, dist = _shortage_market()
+    m._market_day("Fenley", "food", 1, {}, reg)
+    clearing = m._last_clearing[("Fenley", "food")]
+    rows = _food_settlement_rows(m)
+    assert len(rows) >= 1
+    qty = sum(r["qty"] for r in rows)
+    assert qty == pytest.approx(500.0 / clearing, rel=1e-9)
+    for r in rows:
+        assert r["amount_paid"] > 0
+        assert r["amount_paid"] == pytest.approx(
+            r["qty"] * r["clearing_price"], rel=1e-9)
+    assert m.distributor_bought_by_op[(1, op.entity_id)] == pytest.approx(
+        qty, rel=1e-9)
+    assert m.distributor_bought_2b_by_op == {}
+    assert dist.bought_total == pytest.approx(qty, rel=1e-9)
+    # Phase 4 sells the whole buy to the household (shadow leg).
+    assert dist.sold_total == pytest.approx(qty, rel=1e-9)
+    assert dist.stock == pytest.approx(0.0)
+    # The buy spent exactly the $500 seed; only the handling fee
+    # came back (cash == handling_earned).
+    assert dcomp.cash == pytest.approx(dist.handling_earned, abs=1e-9)
+    assert seller.cash == pytest.approx(1000.0 + 500.0 - 55.0, abs=1e-9)
+
+
+def test_phase2_shortage_respects_affordable_cap():
+    # Cash below the full-target cost: the buy is capped at
+    # cash / clearing, the buyer never goes negative, and the
+    # backstop detector stays silent.
+    m, reg, op, seller, dcomp, dist = _shortage_market(cash=50.0)
+    m._market_day("Fenley", "food", 1, {}, reg)
+    clearing = m._last_clearing[("Fenley", "food")]
+    rows = _food_settlement_rows(m)
+    assert len(rows) >= 1
+    qty = sum(r["qty"] for r in rows)
+    assert qty == pytest.approx(50.0 / clearing, rel=1e-9)
+    assert qty <= 50.0 / clearing
+    assert sum(r["amount_paid"] for r in rows) == pytest.approx(
+        50.0, abs=1e-9)
+    assert dcomp.cash >= 0.0
+    assert getattr(m, "mkt_backstop_unpaid", None) in (None, [])
+
+
+def test_phase2_shortage_respects_physical_stock_cap():
+    # The buy never exceeds the realizable physical stock cap, and
+    # Phase 3's flow cap shrinks by exactly the buy (same unit
+    # never claimed twice): with cap 10.0 the household flow fill
+    # is 0 and the unfilled qty stays 1200 - 10.
+    m, reg, op, seller, dcomp, dist = _shortage_market(
+        stock=0.0, grain=10.0)
+    assert m._food_stock_cap("Fenley") == pytest.approx(10.0)
+    m._market_day("Fenley", "food", 1, {}, reg)
+    assert dist.bought_total == pytest.approx(10.0)
+    assert dist.sold_total == pytest.approx(10.0)
+    assert m.unfilled_qty_today[("Fenley", "food")] == pytest.approx(
+        1190.0)
+    # With a zero cap the branch buys nothing and writes no rows.
+    m, reg, op, seller, dcomp, dist = _shortage_market(
+        stock=0.0, grain=0.0)
+    assert m._food_stock_cap("Fenley") == 0.0
+    m._market_day("Fenley", "food", 1, {}, reg)
+    assert _food_settlement_rows(m) == []
+    assert dist.bought_total == 0.0
+
+
+def test_phase2_shortage_noop_branches():
+    # Chain build Q2 fallback (vi): every degenerate branch is a
+    # no-op that writes no settlement row and no 2b entry.
+    # (a) Surplus day: Phase 2 (unchanged) is the only buy path —
+    # the shortage branch adds exactly 0 (differential vs an
+    # arbitrage-path distributor, which can never take the branch).
+    m1, reg1, op1, _, _, dist1 = _shortage_market(
+        cap=2000.0, formation_path="intermediation-shortage")
+    m1._market_day("Fenley", "food", 1, {}, reg1)
+    m2, reg2, op2, _, _, dist2 = _shortage_market(
+        cap=2000.0, formation_path="arbitrage")
+    m2._market_day("Fenley", "food", 1, {}, reg2)
+    assert dist1.bought_total == pytest.approx(dist2.bought_total)
+    assert m1.distributor_bought_2b_by_op == {}
+    assert m2.distributor_bought_2b_by_op == {}
+    # (b) Arbitrage-path distributor on a shortage day: no branch.
+    m, reg, op, seller, dcomp, dist = _shortage_market(
+        formation_path="arbitrage")
+    m._market_day("Fenley", "food", 1, {}, reg)
+    assert _food_settlement_rows(m) == []
+    assert dist.bought_total == 0.0
+    assert m.distributor_bought_2b_by_op == {}
+    # (c) Non-food good: the branch is never entered.
+    m, reg, op, seller, dcomp, dist = _shortage_market()
+    m._market_day("Fenley", "tools", 1, {}, reg)
+    assert _food_settlement_rows(m) == []
+    assert dist.bought_total == 0.0
+    # (d) No clearing price (supply 0 and demand 0): no-op.
+    m = MarketWorld(seed=20261024)
+    cw = m.cw
+    cw.towns["Fenley"].population = 0.0
+    reg = m._registry()
+    dcomp = Company(entity_id="company_9002", name="Test Distributor",
+                    town="Fenley", kind="distributor", sector="trade",
+                    cash=500.0)
+    reg.add(dcomp)
+    dist = Distributor(dist_id="mktdist_9001", company_id="company_9002",
+                       name="Test Distributor", town="Fenley", good="food",
+                       formed_day=0, status="operating", staff=2.0,
+                       formation_path="intermediation-shortage")
+    m.distributors[dist.dist_id] = dist
+    cw.food_derived = {"Fenley": {"stock": 50.0, "grain_stock": 1000.0}}
+    m._market_day("Fenley", "food", 1, {}, reg)
+    assert m._last_clearing.get(("Fenley", "food")) is None
+    assert _food_settlement_rows(m) == []
+    assert dist.bought_total == 0.0
+    # (e) Distributor cash 0.0: no-op, _transfer never called.
+    m, reg, op, seller, dcomp, dist = _shortage_market(cash=0.0)
+    m._market_day("Fenley", "food", 1, {}, reg)
+    assert _food_settlement_rows(m) == []
+    assert dist.bought_total == 0.0
+    assert dcomp.cash == 0.0
+    # (f) Seller op with no company: skipped, takes nothing.
+    m, reg, op, seller, dcomp, dist = _shortage_market(
+        seller_company=False)
+    m._market_day("Fenley", "food", 1, {}, reg)
+    assert _food_settlement_rows(m) == []
+    assert dist.bought_total == 0.0
+    assert dist.stock == 0.0
+
+
+def test_phase2_shortage_margin_netting_composition():
+    # The shortage buy is visible in the netted Phase 2 leg only:
+    # the per-leg aggregate holds and the 2b leg stays 0.0, so the
+    # producer is paid exactly once (no double payment).
+    m, reg, op, seller, dcomp, dist = _shortage_market()
+    m._market_day("Fenley", "food", 1, {}, reg)
+    assert sum(m.distributor_bought_by_op.values()) == pytest.approx(
+        dist.bought_total, rel=1e-9)
+    assert sum(m.distributor_bought_2b_by_op.values()) == 0.0
+    clearing = m._last_clearing[("Fenley", "food")]
+    assert sum(r["amount_paid"] for r in _food_settlement_rows(m)) == (
+        pytest.approx(dist.bought_total * clearing, rel=1e-9))
+    assert all(r["amount_paid"] != 0.0 for r in _food_settlement_rows(m))
+
+
+def _fill_market(good="food", stock=0.0, grain=1000.0, store_stock=None,
+                 wh_stock=None, site_need=None, buyer_cash=100.0):
+    """Fresh MarketWorld with one seller op, one store or warehouse
+    facility (owned by a company with `buyer_cash`), and an optional
+    construction site driving warehouse demand. No days are run."""
+    m = MarketWorld(seed=20261024)
+    cw = m.cw
+    reg = m._registry()
+    price = 6.0 if good == "food" else 7.0
+    op = COperation(entity_id=f"op_{good}_0001", name=f"Test {good}",
+                    town="Fenley", output=good, inputs={},
+                    capacity=100.0, workforce=1.0, labourers=1.0,
+                    skilled=0.0, price=price, margin=0.2, sector=good)
+    cw.operations[op.entity_id] = op
+    seller = Company(entity_id="company_9001", name="Test Seller",
+                     town="Fenley", kind="enterprise", sector=good,
+                     cash=1000.0, source_id=op.entity_id)
+    reg.add(seller)
+    if store_stock is not None:
+        comp = Company(entity_id="company_9003", name="Test Store",
+                       town="Fenley", kind="store", sector="storage",
+                       cash=buyer_cash)
+        fac = CFacility(entity_id="company_9003", town="Fenley",
+                        kind="store", owner_id="company_9003",
+                        owner_kind="company", capacity={"food": 100.0},
+                        stock={"food": store_stock},
+                        provisions={"covered", "dry"},
+                        formed_day=0, status="operating")
+    else:
+        comp = Company(entity_id="company_9004", name="Test Warehouse",
+                       town="Fenley", kind="warehouse", sector="storage",
+                       cash=buyer_cash)
+        fac = CFacility(entity_id="company_9004", town="Fenley",
+                        kind="warehouse", owner_id="company_9004",
+                        owner_kind="company", capacity={good: 100.0},
+                        stock={good: wh_stock or 0.0},
+                        provisions={"covered", "dry"},
+                        formed_day=0, status="operating")
+    reg.add(comp)
+    cw.facilities[fac.entity_id] = fac
+    if site_need is not None:
+        site = CSite(entity_id="site_1", name="S1", town="Fenley",
+                     output=good, planned_capacity=10.0,
+                     planned_workforce=1.0, labourers=1.0, skilled=0.0,
+                     price=price, margin=0.2, sector=good,
+                     suppliers={}, transport="",
+                     materials_required={good: site_need},
+                     materials_delivered={})
+        cw.sites["site_1"] = site
+    cw.food_derived = {"Fenley": {"stock": stock, "grain_stock": grain}}
+    return m, reg, op, seller, comp, fac
+
+
+def test_phase3_store_fill_credits_no_food_stock():
+    # Chain build Q3 fix 1a: a store food fill settles cash + flow
+    # but credits NO facility stock — the food layer's conversion
+    # already lands the production. Master stock 0, cap-legal fill
+    # (cap 100.0): the facility keeps its 40.0, bought stays empty,
+    # and the settlement still settles (store pays, seller is paid).
+    m, reg, op, seller, comp, fac = _fill_market(
+        stock=0.0, grain=1000.0, store_stock=40.0)
+    assert m._food_stock_cap("Fenley") == pytest.approx(100.0)
+    m._market_day("Fenley", "food", 1, {}, reg)
+    assert fac.stock == {"food": 40.0}
+    assert fac.bought == {}
+    assert comp.cash == pytest.approx(0.0)
+    assert seller.cash == pytest.approx(1089.0, abs=1e-9)
+
+
+def test_phase3_store_fill_then_convert_lands_once():
+    # Chain build Q3 fix 1a (T2): with production P > 0 the fill
+    # credits nothing and convert lands exactly P — never P + take.
+    # Town balance holds end of day.
+    m, reg, op, seller, comp, fac = _fill_market(
+        stock=50.0, grain=1000.0, store_stock=0.0)
+    m._market_day("Fenley", "food", 1, {}, reg)
+    assert fac.stock == {"food": 0.0}
+    assert fac.bought == {}
+    hb = HolderBook(["Fenley"], {"Fenley": 0.0})
+    hb.begin_day(1, market=None)
+    hb.record("Fenley", "farm_store", "grain").balance = 50.0
+    hb.convert(1, "Fenley", 50.0, 50.0, cw=m.cw)
+    assert fac.stock == {"food": 50.0}
+    assert hb.balance("Fenley", "shop_shelf", "food") == 50.0
+    hb.check_town_balance(1, "Fenley", 50.0, 0.0)
+    assert hb.gaps == []
+
+
+def test_phase3_warehouse_fill_credits_lumber_not_food():
+    # Chain build Q3 fix 1a' (T3): a warehouse lumber fill still
+    # credits the facility; a warehouse food fill credits 0.0
+    # (no live food draw from warehouses exists).
+    m, reg, op, seller, comp, fac = _fill_market(
+        good="lumber", site_need=100.0, wh_stock=0.0)
+    m._market_day("Fenley", "lumber", 1, {}, reg)
+    assert fac.stock["lumber"] > 0.0
+    assert fac.bought["lumber"] == pytest.approx(fac.stock["lumber"])
+    m, reg, op, seller, comp, fac = _fill_market(
+        good="food", stock=0.0, grain=1000.0, site_need=100.0,
+        wh_stock=0.0)
+    m._market_day("Fenley", "food", 1, {}, reg)
+    assert fac.stock == {"food": 0.0}
+    assert fac.bought == {}
+    # The food fill still settled (warehouse paid its cash).
+    assert comp.cash == pytest.approx(0.0)
 
 
 def test_backlog_clearing_day_predicate():
