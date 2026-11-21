@@ -2771,6 +2771,12 @@ class CompaniesWorld:
             self._warehouse_topup_days[wh.company_id] = (
                 self._warehouse_topup_days.get(wh.company_id, 0) + 1)
 
+    # Store formation never draws construction capital below the
+    # in-flight site-advance wave: seed-B wave cost $3623.41 over
+    # days 12-15 (capital $3623.41 -> $0.00), so the reserve covers
+    # it with margin. Panel #6 Seat B mechanism.
+    STORE_CAPITAL_RESERVE = 4000.0
+
     def _step_stores(self) -> None:
         # Store lane (chain design Q2): formation on measured
         # unmet household food demand in the town -- yesterday's
@@ -2803,6 +2809,17 @@ class CompaniesWorld:
             need = float(self.cw.towns[town].population) * 0.10
             demand = share * need
             if demand < 20.0:
+                continue
+            # Capital headroom gate: form only when the country
+            # pool holds the $1000 seed PLUS the reserve for
+            # in-flight site advance. Otherwise formation waits
+            # (no company, no facility, no cash taken) — the
+            # distributor sponsor-wait precedent
+            # (market.py:3752-3757). Without the gate the day-12
+            # seeds ($3150.00) stall every advancing site on
+            # capital (construction.py:4338-4339) and freeze
+            # Corshire to day 254.
+            if self.cw.capital_of(town) < 1000.0 + self.STORE_CAPITAL_RESERVE:
                 continue
             comp = Company(
                 entity_id=self.registry._next_id("company"),
