@@ -255,6 +255,7 @@ from world_sim.courts import JusticeWorld
 from world_sim.modules import ModuleBook
 from world_sim.services import SERVICE_NEEDS, TOWN_POPULATION, TOWNS
 from world_sim.wage_service import published_blended_wage as _wage_for
+from world_sim.world_state import town_population
 
 # ---------------------------------------------------------------- taxes
 # US-law structure, simplified (see module docstring for the full
@@ -2806,7 +2807,7 @@ class CompaniesWorld:
                 continue
             share = float(getattr(
                 self.cw, "food_hunger_share_prev", {}).get(town, 0.0))
-            need = float(self.cw.towns[town].population) * 0.10
+            need = float(town_population(self.cw.towns[town])) * 0.10
             demand = share * need
             if demand < 20.0:
                 continue
