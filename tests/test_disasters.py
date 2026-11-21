@@ -508,6 +508,28 @@ def test_godmode_force_field_event_and_legacy():
     assert "LEGACY" in GodModeWorld.apply_weather.__doc__
 
 
+def test_godmode_apply_dispatches_force_field_event():
+    from world_sim.godmode import GodModeWorld
+    _, ps_a, _, dis_a = _world()
+    gm_a = GodModeWorld(seed=20261024)
+    gm_a.disasters = dis_a
+    direct = gm_a.force_field_event("terrain", day=5, cell=_cell(100, 200), delta_m=25.0)
+    _, ps_b, _, dis_b = _world()
+    gm_b = GodModeWorld(seed=20261024)
+    gm_b.disasters = dis_b
+    via_apply = gm_b.apply("force_field_event", field_kind="terrain", day=5,
+                           cell=_cell(100, 200), delta_m=25.0)
+    assert (via_apply.status, via_apply.kind, via_apply.day, via_apply.target,
+            via_apply.params, via_apply.immediate_change,
+            via_apply.intervention_id) == (direct.status, direct.kind, direct.day,
+            direct.target, direct.params, direct.immediate_change,
+            direct.intervention_id)
+    assert ps_b._grid_elevation[_cell(100, 200)] == pytest.approx(125.0)
+    missing = gm_b.apply("force_field_event", day=5, cell=_cell(100, 200), delta_m=25.0)
+    assert missing.status == "rejected"
+    assert "field_kind" in missing.immediate_change
+
+
 def test_godmode_forced_quake_depletes_exactly():
     cell = _cell(100, 300)
     grid, ps, ocw, dis = _world(fault_cells=(cell,))
