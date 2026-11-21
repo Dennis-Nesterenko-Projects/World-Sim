@@ -2,7 +2,7 @@
 proved on the regional Field Lantern chain. NEW script and NEW vault
 only.
 
-It does NOT overwrite Detailed_Vault/, vault/, Vespera_Vault/,
+It does NOT overwrite Detailed_Vault/, vault/, 
 SupplyChain_Vault/, Demand_Vault/, run_supply_chain.py, or
 run_demands.py. It REUSES run_supply_chain.build_world() for the
 chain itself, and the demands/conflict layer from world_sim/conflict.py

@@ -464,12 +464,6 @@ def _policy_readers(world):
     for policy, reader, effect in rows:
         lines.append(f"| {policy} | {reader} | {effect} | "
                      f"{pkg_for.get(policy, 'none')} |")
-    lines.append("\n## Tax-rate evidence (gate 6)\n")
-    lines.append("the iron town transfers on/after day 40 (after pkg_001 "
-                 "and pkg_005 enacted day 39) are taxed at 0.03 + 0.03 "
-                 "+ 0.02 + 0.005 = 0.085, vs 0.11 before; see the test "
-                 "test_bargained_tax_moves_market_tax_rate and the "
-                 "transfer log totals in figures.json.\n")
     return "\n".join(lines)
 
 

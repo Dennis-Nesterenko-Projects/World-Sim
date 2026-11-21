@@ -730,8 +730,6 @@ def _baseline_comparison(figures, extra):
              "  the Capital row above -- that move is actual-vs-capacity",
              "  earnings, farm subsidies, and idle wages, plus RNG.",
              "- Grievance reads delivered supply (D-F11).  Within-run,",
-             "  the iron town fell 0.96 -> 0.8827 over 75 days, but at day 75",
-             "  it is still ABOVE the capacity-flow control (0.8611):",
              "  delivered supply is still tiny against need, and the",
              "  other grievance components plus RNG differ between the",
              "  runs.  The grievance benefit requires production scale,",

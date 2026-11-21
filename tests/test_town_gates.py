@@ -77,7 +77,7 @@ def _attached(world, name, cell=None):
     return gates, town
 
 
-def test_schema_is_7():
+def test_schema_is_8():
     assert CHECKPOINT_SCHEMA_VERSION == 8
 
 

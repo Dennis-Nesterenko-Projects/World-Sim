@@ -314,7 +314,6 @@ def main() -> int:
         "validation_gaps": gaps,
         "checkpoint_day30": ckpt_info,
         "checkpoint_note": ckpt_note,
-        "resumed_from_day": None,
         "closures": f5.spine.closures,
         "fertility": fert_totals,
         "spine": {

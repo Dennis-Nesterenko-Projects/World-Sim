@@ -7,26 +7,6 @@ figures["distributors"] (cash, ledger, wages, handling, distress).
 
 Run:  python run_g2.py [--days N] [--vault DIR]
 
-F5 evidence run (roadmap Step 0, F5).
-
-Runs F5World (FertilityWorld over the live SpineWorld, plus the
-SharedStockBook and the G1 price reader) for 360 days at seed
-20261024 and writes a vault with the same figures shape as
-run_spine.py, so the 12 cbbe6ba baseline fields compare directly.
-Also writes the per-day F5 record (F5Record.csv), per-day step
-timings (StepTimings.csv) with the D20 ratio, the shared-stock
-identity maxima, and the F5 validate() verdict.
-
-Run:  python run_f5.py [--days N] [--vault DIR]
-Vault: evidence/vaults/F5_Vault/ (default)
-Days: 360 (default), seed 20261024, mode population_growth, capital
-       the iron town.
-Chain: F5World wrapping FertilityWorld wrapping SpineWorld wrapping
-       TransportLegWorld over MarketWorld over BailWorld.
-
-ONE labelled run-scenario event only: day-22 the iron town coal seam
-thinning 300 -> 100, as in the food-chain baseline, so this run is
-comparable to the cbbe6ba baseline.
 
 No god-mode interventions. No LLM calls. No voting. No rollback.
 """
@@ -139,7 +119,7 @@ def main() -> int:
                 from world_sim.checkpoint import save_checkpoint
 
                 ckpt_info = save_checkpoint(
-                    vault / "checkpoints", world, {"run": "f5"})
+                    vault / "checkpoints", world, {"run": "g2"})
             except Exception as exc:  # noqa: BLE001 - checkpoint is not gated
                 ckpt_note = f"day-30 checkpoint skipped: {exc}"
                 world.events.append(ckpt_note)
@@ -274,7 +254,7 @@ def main() -> int:
 
     with open(vault / "Reports" / "Run_Summary.md", "w") as fh:
         fh.write(
-            "# F5 run summary\n\n"
+            "# G2 run summary\n\n"
             f"- Days: {days}\n"
             f"- Operations: {figures['ops']}\n"
             f"- Capital: ${figures['capital']:,.2f}\n"

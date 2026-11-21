@@ -301,7 +301,7 @@ from world_sim.country_registry import FIRST_ENTRY, get_registry
 GOV_SPLIT = FIRST_ENTRY.gov_split
 TOWN_COUNTY = FIRST_ENTRY.town_county
 WAGE_PER_DAY = 2.0
-# Distress grace period for market companies and junk haulers:
+# Distress grace period for market companies and waste haulers:
 # 10 days of negative cash before bankruptcy (utilities keep a
 # 5-day failure rule, as documented in their section).  The grace
 # exists because a company can be temporarily unprofitable while
@@ -387,7 +387,7 @@ class Company:
     town: str
     kind: str  # construction | service | lantern | generator |
                # distributor | utility_water | utility_sewage |
-               # utility_garbage | junk
+               # utility_garbage
     source_id: str = ""  # operation / business / node id, if any
     sector: str = ""
     cash: float = 0.0
@@ -617,7 +617,7 @@ class CompanyRegistry:
 # ---------------------------------------------------------------- world
 
 class CompaniesWorld:
-    """JusticeWorld plus companies, bracket taxes, utilities, junk."""
+    """JusticeWorld plus companies, bracket taxes, utilities."""
 
     def __init__(self, seed: int = 20261024, countries=None):
         self.seed = seed

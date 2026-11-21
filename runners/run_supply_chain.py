@@ -1,6 +1,6 @@
 """Supply-chain core, proved with one complete chain. NEW script and
 NEW vault only. It does not touch Detailed_Vault/, vault/,
-Vespera_Vault/, run_legacy_detailed_world.py, run_legacy_demo.py, or
+run_legacy_detailed_world.py, run_legacy_demo.py, or
 run_demo_weather_vault.py, and it does NOT call
 LegacyDemoOrchestrator.sync_to_obsidian() (full-vault rewrite every day).
 

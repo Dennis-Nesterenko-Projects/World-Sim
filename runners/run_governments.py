@@ -9,11 +9,11 @@ Construction_Vault/, Unified_Vault/, or any existing run_*.py.
 Hierarchy (see world_sim/governments.py for the full design):
   the continent (continent, geography only)
     the region (region, geography/weather only -- NOT a state)
-      the first entry (country, Government of the first entry, Chancellor Voss)
-        the state (NEW state/province, Governor Marsh)
-          the iron county (Executive Whitfield) -> the iron town, the timber town
-          the grain county (Executive Fontaine) -> the grain town
-            towns (mayors Keller / Nair / Ortiz) -> suburbs (geography only)
+      the first entry (country, Government of the first entry, Chancellor)
+        the state (NEW state/province, Governor)
+          the iron county (Executive) -> the iron town, the timber town
+          the grain county (Executive) -> the grain town
+            towns (mayors) -> suburbs (geography only)
 
 What is new here, versus the unified run:
   * Budgets that step daily at every level (taxes on operating

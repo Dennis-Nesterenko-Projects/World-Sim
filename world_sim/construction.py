@@ -83,14 +83,7 @@ so they can be tuned rather than hidden:
   Engineering research boosting tools productivity x1.10 after a
   3-day lag once output >= 10; other research loses 10% funding
   after 8 days unused.
-* MATERIALS STOCK, SEEDED NOT FREE.  The country starts with a
-  finite primitive stockpile -- lumber 120, metal 80,
-  housing_material 100, tools 30 -- representing pre-existing
-  hand tools and scavenged / primitive material.  It is consumed
-  by construction and tool replenishment and replenished only by
-  operating material / tool enterprises.  Later sites stall when
-  it runs out until those enterprises open.  That is the intended
-  stall mechanism, not a bug.
+* MATERIALS STOCK, SEEDED NOT FREE.  The country starts with no seeded stockpile (SEED_STOCK is empty); materials live in facility records only (warehouse lane: lumber/metal retired, tools retired, housing_material retired).  Sites draw from warehouse stock, not from a country pool.
 
 No voting system, no LLM call, no hardcoded ethnic / union /
 faction names.  Names are generated from place + input/output or
@@ -4070,7 +4063,7 @@ class ConstructionWorld:
             total += demand * indirect(good, resource, 3)
         return total
 
-    def try_form_mine(self, town: str, resource: str) -> Optional[CSite]:
+    def try_form_mine(self, town: str, resource: str) -> Optional[PermitApplication]:
         """Form a mine / timber camp site if demand for that resource
         exceeds current mine supply and geological potential exists.
         Demand is operating demand, or projected population-need

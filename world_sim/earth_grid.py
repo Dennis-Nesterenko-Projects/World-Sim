@@ -4,7 +4,7 @@ The grid is the sim's first spatial layer: 1-degree cells = regions.
 Static base fields (land/ocean mask, elevation, bathymetry, coastline
 cells) come from the Earth seed artifact at generation time ONLY
 (see ``earth_seed.py``, the sole seed reader). Time-varying fields
-(cloud, temperature, rainfall daily; wind, ocean 3-day interpolated)
+(cloud, temperature, rainfall daily; wind 3-day interpolated)
 are pure functions of (field, cell, day) — day-keyed deterministic
 noise, never counter-keyed, so a resume never restarts a field.
 
@@ -46,7 +46,7 @@ NCELLS = NLON * NLAT  # 64,800
 RESOLUTION_DEG = 1.0
 
 # Time-varying field names. Daily: cloud, temp, rain. 3-day anchors
-# with linear interpolation: wind, ocean.
+# with linear interpolation: wind.
 DAILY_FIELDS = ("cloud", "temp", "rain")
 INTERPOLATED_FIELDS = ("wind",)
 ALL_FIELDS = DAILY_FIELDS + INTERPOLATED_FIELDS
@@ -157,7 +157,7 @@ def field_value(field: str, cell_id: int, day: int) -> float:
     """Time-varying field value for one cell on one day.
 
     Daily fields (cloud, temp, rain) sample day-keyed noise directly.
-    Interpolated fields (wind, ocean) sample 3-day anchors and linearly
+    Interpolated fields (wind) sample 3-day anchors and linearly
     interpolate between them: anchor days are multiples of 3, so a
     resume mid-interval reproduces the same values.
     """

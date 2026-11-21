@@ -4,7 +4,7 @@ save_checkpoint() must stream the pickle straight to the temp
 file (pickle.dump) instead of building the full bytes object
 in RAM (pickle.dumps) and then writing it.  For protocol 4
 the bytes are identical, the format version is unchanged
-(v1), the loader is unchanged, and old checkpoints load
+(v2), the loader is unchanged, and old checkpoints load
 unchanged.  This is a RAM saving only — it is NOT a
 step-time fix, and no test here claims one.
 
@@ -53,7 +53,7 @@ def test_streamed_bytes_identical_to_dumps(tmp_path):
 
 
 def test_old_dumps_checkpoint_loads_unchanged(tmp_path):
-    """Format v1 is retained: a checkpoint written the old
+    """Format v2 is retained: a checkpoint written the old
     way (dumps + write) loads through the unchanged loader
     and verifies, and a streamed checkpoint has the same
     sidecar shape."""

@@ -74,9 +74,8 @@ transfer between persons — the family account does not move
 on succession, the head does.  Succession is triggered by
 a documented departure, NOT by ageing (age cohorts are NOT
 built, and this layer invents no ageing system):
-  (a) headship term ended — 45 days as family head;
-  (b) the family's home company closed (bankruptcy);
-  (c) a court role removal naming the family's home company.
+  (a) the family's home company closed (bankruptcy);
+  (b) a court role removal naming the family's home company.
 On succession, the heir is the member with the highest
 relationship to the outgoing head.  If the family holds an
 office and the heir's relationship >= 0.60, the heir inherits

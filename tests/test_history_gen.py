@@ -325,6 +325,7 @@ def test_validation_rejects_digit():
 
 def test_validation_rejects_new_actor_at_sentence_start():
     errors = hg.validate_chronicle_text(
+        # Invented name "Borovia" — allowed here only: validator-rejection test; the name must be rejected, never admitted.
         "Borovia attacked at dawn. The town held.",
         _war_event(), allowed_names={TOWN_IRON})
     assert any("Borovia" in e for e in errors)

@@ -74,11 +74,11 @@ TRAITS (all bounded [0, 1], per town and per group)
    cap), and is relieved by subsidies, permit approvals, and
    concessions.
 5. radicalisation_pressure -- a CONTINUOUS 0-1 score, DISTINCT
-   from the old threshold RadicalGroup outcome in the early
-   standalone security.py (insurgent / lone_actor formed at
-   fixed thresholds, a module current runs do not use).  This
-   layer does NOT resurrect security.py, does NOT spawn a
-   RadicalGroup, and does NOT script an act.  Pressure decays
+   from the old threshold RadicalGroup outcome in the early standalone
+   security.py (insurgent / lone_actor formed at fixed thresholds; the forming
+   functions try_form_insurgent and try_form_lone_actor are called live by
+   war.py, run_radicalisation_response.py, and run_llm_seam.py).  This layer
+   does NOT spawn a RadicalGroup and does NOT script an act.  Pressure decays
    x0.98/day, rises with grievance above 0.50, fear, reactivity,
    corruption decisions, court disputes, and displacement /
    refusal, and is relieved by concessions, subsidies, and

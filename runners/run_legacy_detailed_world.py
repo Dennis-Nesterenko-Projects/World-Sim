@@ -2,7 +2,7 @@
 facilities, and split worker groups, with a branching drought cascade.
 
 NEW script and NEW vault only. It does not touch run_legacy_demo.py,
-run_demo_weather_vault.py, vault/, or Vespera_Vault/.
+run_demo_weather_vault.py, vault/.
 
 No LLM is called and no voting system is built. Government "response" here
 is a deterministic, scripted Day-2 event plus deterministic faction-tension

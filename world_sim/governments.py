@@ -134,8 +134,7 @@ Thresholds are the same: >=0.70 approve, >=0.55 conditions,
 
 POLICY CHANGE BY FACTION INFLUENCE, NEVER BY VOTING
 ---------------------------------------------------
-There are no elections, votes, or ballot entities anywhere
-in this module.  The first entry's faction influences move by rule
+The first entry's faction influences move by rule
 from permit outcomes: a denied high-risk (risk >= 0.30)
 site raises the green faction's influence by 0.01; an approved
 industrial-sector site raises the industrial faction by 0.005;
@@ -149,7 +148,7 @@ recorded in policy_changes.
 
 No LLM call, no voting, no hardcoded ethnic/union names,
 no families/dynasties, no god-mode force/spawn notes, no
-second country, no rollback/branch-restore.  History is
+no rollback/branch-restore.  History is
 incremental only (unified timeline + governments events +
 daily reports), as in the unified run.
 """
