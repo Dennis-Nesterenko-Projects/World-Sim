@@ -693,12 +693,17 @@ def test_per_leg_true_up_rows_and_exact_sum(tmp_path):
             assert d == pytest.approx(max(0.0, dw - od), abs=TOL)
             assert b == pytest.approx(0.0, abs=TOL)
             assert sres == pytest.approx(max(0.0, sw - osr), abs=TOL)
-    # R3 re-pin: 142 -> 82 terminal on the floor tree (the
-    # exact-sum assertions above are the reader; they all pass).
-    # Fewer terminal rows because refused fills leave fewer
-    # operations with a terminal true-up row; closure stays 0.
-    assert (n_term, n_close) == (82, 0), \
-        "fixture true-up rows changed (R3 pin: 82 terminal / 0 closure)"
+    # Chain-build panel #10 re-pin: 82 -> 108 terminal on the
+    # chain-build tree (attempt 9 R5: assert (108, 0) == (82, 0),
+    # build 26 failed / 177 passed, 592.00s; single-test re-run
+    # agrees exactly). The exact-sum assertions above are the
+    # reader; they all pass. More terminal rows because the
+    # changed economy sells on day 360 from more operations
+    # (extra 46 / missing 20 / net +26; housing_material +19
+    # Corshire, lumber Corshire -> Wenland 18-for-18, food +2);
+    # closure stays 0.
+    assert (n_term, n_close) == (108, 0), \
+        "fixture true-up rows changed (chain-build panel #10 pin: 108 terminal / 0 closure)"
     for (sday, oid), (sc, sd, ss) in sorted(pair_sum.items()):
         assert sc == pytest.approx(
             float(mkt.contract_sold_by_op.get((sday, oid), 0.0)), abs=TOL)
