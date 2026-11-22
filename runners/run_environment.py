@@ -36,6 +36,7 @@ from world_sim.neutral_gen import (
 
 
 from world_sim.environment import EnvironmentWorld, ECO_SPECS
+from runners.run_evidence_common import emit_vault_conservation
 
 VAULT = VAULTS_ROOT / "Environment_Vault"
 DAYS = 75
@@ -102,6 +103,7 @@ def run() -> None:
                   f"{tot['drought_days']:.0f} | {tot['pollution_avg']:.2f}")
 
     passed, checks, gaps = world.validate()
+    emit_vault_conservation(VAULT, world)
     (VAULT / "Reports" / "Validation.md").write_text(
         "# Validation\n\n"
         f"- Passed: {passed}\n- Gaps: {len(gaps)}\n\n"

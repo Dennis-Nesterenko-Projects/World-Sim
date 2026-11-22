@@ -37,6 +37,7 @@ from world_sim.neutral_gen import (
 
 
 from world_sim.individualisation import PURPOSES, IndividualisationWorld
+from runners.run_evidence_common import emit_vault_conservation
 
 VAULT = VAULTS_ROOT / "Individualisation_Vault"
 DAYS = 75
@@ -93,6 +94,7 @@ def run() -> None:
                   f"{tot['travellers_delivered']:.0f}")
 
     passed, checks, gaps = world.validate()
+    emit_vault_conservation(VAULT, world)
     (VAULT / "Reports" / "Validation.md").write_text(
         "# Validation\n\n"
         f"- Passed: {passed}\n- Gaps: {len(gaps)}\n\n"

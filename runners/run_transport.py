@@ -40,6 +40,7 @@ from world_sim.neutral_gen import (
 from world_sim.transport import TransportWorld, ROUTE_DISTANCE, VEHICLE_SPECS
 from world_sim.services import TOWNS
 from world_sim.unified_world import UnifiedEvent
+from runners.run_evidence_common import emit_vault_conservation
 
 VAULT = VAULTS_ROOT / "Transport_Vault"
 DAYS = 75
@@ -139,6 +140,7 @@ def run() -> None:
                   f"{snap['pax_delivered']:,.0f} | {snap['goods_delivered']:,.0f} | {snap['arrivals_today']:,.0f}")
 
     passed, checks, gaps = world.validate()
+    emit_vault_conservation(VAULT, world)
     (VAULT / "Reports" / "Validation.md").write_text(
         "# Validation\n\n"
         f"- Passed: {passed}\n- Gaps: {len(gaps)}\n\n"

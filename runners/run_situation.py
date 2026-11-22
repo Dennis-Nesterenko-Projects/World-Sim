@@ -45,6 +45,7 @@ if str(REPO_ROOT) not in sys.path:
     sys.path.insert(0, str(REPO_ROOT))
 
 from world_sim.integration import IntegrationWorld
+from runners.run_evidence_common import emit_vault_conservation
 
 DAYS = 30
 SEED = 20261024
@@ -350,6 +351,7 @@ def run(vault: Path | None = None) -> dict:
                   f"{snap.get('population', 0.0):,.1f}")
 
     passed, checks, gaps = world.validate()
+    emit_vault_conservation(vault, world)
     (vault / "Reports" / "Validation.md").write_text(
         "# Validation\n\n"
         f"- Passed: {passed}\n- Gaps: {len(gaps)}\n\n## Gaps\n\n"

@@ -240,3 +240,171 @@ def test_population_identity_first_call_after_day_one_false():
     rows, verdict, _prev = check_population_identity(demo, 2, None)
     assert verdict is False
     assert len(rows) == 35
+
+
+# ---------------------------------------------------------------------
+# C1 Class B vault conservation (register 4772-4778, as repaired
+# register 4834-4841 (a2): the helper computes the legs from live
+# world state; no validate() capture exists any more)
+# ---------------------------------------------------------------------
+
+from runners.run_evidence_common import emit_vault_conservation
+from world_sim.exchange import ExchangeWorld
+from world_sim.fixture_conservation import (
+    VAULT_CONSERVATION_HEADER,
+    read_vault_conservation,
+    summarise_vault_conservation,
+)
+from world_sim.towns_capital import TownsCapitalWorld
+
+
+def _towns_capital_world():
+    return TownsCapitalWorld(seed=20261024,
+                             expansion_mode="population_growth")
+
+
+def test_c1_helper_computes_cohort_rows(tmp_path):
+    """Helper computes the legs from live state, no validate() needed.
+
+    The earth chain's demographics top reaches the cohort +
+    expansion legs; the towns-capital wrapper reaches the
+    expansion-ledger leg. The earth chain itself carries no
+    TownsCapitalWorld, so its ledger row is the helper's
+    reimplementation from the ExpansionWorld (the DE form).
+    Two consecutive validate() calls return identical (passed,
+    checks, gaps) and store no capture attribute anywhere (the
+    capture writes were moved into the helper). The helper's rows
+    equal total - expected recomputed from the live cohort store,
+    and the per-leg statuses are MEASURED / NOT_MEASURABLE_BY_CONSTRUCTION.
+    """
+    _economy, _a, _b, _c, demo = build_earth_chain()
+    first = demo.validate()
+    second = demo.validate()
+    assert first == second
+    assert not hasattr(demo, "_c1_capture")
+    assert not hasattr(demo.exp, "_c1_capture")
+    summary = emit_vault_conservation(tmp_path, demo)
+    assert summary["status"] == "MEASURED"
+    assert summary["legs"]["cohort"]["status"] == "MEASURED"
+    assert summary["legs"]["expansion"]["status"] == "MEASURED"
+    assert summary["legs"]["expansion_ledger"]["status"] == "MEASURED"
+    assert summary["legs"]["cohort"]["rows"] >= 1
+    assert summary["legs"]["expansion"]["rows"] >= 1
+    assert summary["legs"]["expansion_ledger"]["rows"] == 1
+    assert summary["located"]["TownsCapitalWorld"] is False
+    assert summary["verdict"] is True
+    path = tmp_path / "Conservation.csv"
+    rows, read_summary = read_vault_conservation(path)
+    assert len(rows) == summary["rows"]
+    assert read_summary["verdict"] == summary["verdict"]
+    for leg, town, total, expected, diff in rows:
+        assert leg in ("cohort", "expansion", "expansion_ledger")
+        assert diff == total - expected
+    cohort_rows = [r for r in rows if r[0] == "cohort"]
+    assert cohort_rows
+    for _leg, town, total, expected, diff in cohort_rows:
+        tc = demo.cohorts[town]
+        assert total == float(tc.total)
+        assert expected == (demo.exp.remaining_population(town)
+                            + tc.births_total - tc.deaths_total)
+        assert diff == total - expected
+    exp_rows = [r for r in rows if r[0] == "expansion"]
+    assert exp_rows and exp_rows[-1][1] == "ALL"
+    with open(path, newline="", encoding="utf-8") as handle:
+        parsed = list(csv.reader(handle))
+    assert parsed[0] == VAULT_CONSERVATION_HEADER
+    assert len(parsed) == summary["rows"] + 1
+    world = _towns_capital_world()
+    world.validate()
+    assert not hasattr(world, "_c1_capture")
+    tc_summary = emit_vault_conservation(tmp_path / "tc", world)
+    assert tc_summary["status"] == "MEASURED"
+    assert tc_summary["legs"]["expansion_ledger"]["rows"] == 1
+    assert tc_summary["legs"]["expansion_ledger"]["status"] == "MEASURED"
+    assert tc_summary["verdict"] is True
+
+
+def test_c1_helper_no_demo_case(tmp_path):
+    """World with no Demographics/Expansion/TownsCapital object:
+    all three legs NOT_MEASURABLE_BY_CONSTRUCTION, header-only
+    CSV, verdict False (ExchangeWorld is a NONE top: it contains
+    none of the three objects, so no population quantity exists
+    for the helper to measure)."""
+    world = ExchangeWorld(seed=20261024)
+    summary = emit_vault_conservation(tmp_path, world)
+    assert summary["status"] == "NOT_MEASURED"
+    assert summary["verdict"] is False
+    assert summary["rows"] == 0
+    assert summary["located"] == {
+        "DemographicsWorld": False,
+        "ExpansionWorld": False,
+        "TownsCapitalWorld": False,
+    }
+    for leg in ("cohort", "expansion", "expansion_ledger"):
+        assert summary["legs"][leg]["status"] == \
+            "NOT_MEASURABLE_BY_CONSTRUCTION"
+        assert summary["legs"][leg]["rows"] == 0
+    path = tmp_path / "Conservation.csv"
+    with open(path, newline="", encoding="utf-8") as handle:
+        parsed = list(csv.reader(handle))
+    assert parsed == [VAULT_CONSERVATION_HEADER]
+
+
+def test_c1_helper_ledger_reimplementation_matches_tc(tmp_path):
+    """Ledger rows from the TownsCapitalWorld path equal the
+    reimplemented rows from the bare ExpansionWorld path, on the
+    same expansion object: the DE/E reimplementation is the same
+    arithmetic as TownsCapitalWorld.expansion_population_total()
+    plus the same baseline rule."""
+    world = _towns_capital_world()
+    exp = world._find_obj("ExpansionWorld")
+    assert exp is not None
+    tc_total = world.expansion_population_total()
+    tc_summary = emit_vault_conservation(tmp_path / "tc", world)
+    tc_ledger = [r for r in
+                 read_vault_conservation(tmp_path / "tc"
+                                         / "Conservation.csv")[0]
+                 if r[0] == "expansion_ledger"]
+    assert len(tc_ledger) == 1
+    assert tc_ledger[0][2] == float(tc_total)
+    exp_summary = emit_vault_conservation(tmp_path / "exp", exp)
+    assert exp_summary["legs"]["cohort"]["status"] == \
+        "NOT_MEASURABLE_BY_CONSTRUCTION"
+    assert exp_summary["legs"]["expansion"]["status"] == "MEASURED"
+    assert exp_summary["legs"]["expansion_ledger"]["status"] == "MEASURED"
+    exp_ledger = [r for r in
+                  read_vault_conservation(tmp_path / "exp"
+                                          / "Conservation.csv")[0]
+                  if r[0] == "expansion_ledger"]
+    assert len(exp_ledger) == 1
+    assert exp_ledger[0] == tc_ledger[0]
+    assert tc_summary["legs"]["expansion_ledger"]["max_abs_diff"] == \
+        exp_summary["legs"]["expansion_ledger"]["max_abs_diff"]
+
+
+def test_c1_validate_and_emit_are_read_only(tmp_path):
+    """World state identical after validate() + emit (no capture
+    attribute is stored anywhere any more)."""
+    world = _towns_capital_world()
+    demo = world._find_obj("DemographicsWorld")
+    exp = world._find_obj("ExpansionWorld")
+
+    def snapshot():
+        return {
+            "cohort_totals": {t: tc.total
+                              for t, tc in demo.cohorts.items()},
+            "cohort_counts": {t: dict(tc.counts)
+                              for t, tc in demo.cohorts.items()},
+            "remaining": {t: exp.remaining_population(t)
+                          for t in exp._union_towns()},
+            "ledger_total": world.expansion_population_total(),
+            "total_population": demo.total_population,
+        }
+
+    before = snapshot()
+    world.validate()
+    emit_vault_conservation(tmp_path, world)
+    assert snapshot() == before
+    assert not hasattr(world, "_c1_capture")
+    assert not hasattr(demo, "_c1_capture")
+    assert not hasattr(exp, "_c1_capture")

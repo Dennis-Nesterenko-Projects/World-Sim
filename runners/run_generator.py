@@ -36,6 +36,7 @@ from world_sim.neutral_gen import (
 
 
 from world_sim.emergent_generation import EmergentWorld, Town
+from runners.run_evidence_common import emit_vault_conservation
 
 VAULT = VAULTS_ROOT / "Generator_Vault"
 DAYS = 30
@@ -175,6 +176,7 @@ def run() -> None:
         tl.append(f"- Day {e.day:02d} [{e.kind}] {e.name} ({e.town}): {e.reason}")
     (VAULT / "Reports" / "Timeline.md").write_text("\n".join(tl) + "\n")
     val = world.validate()
+    emit_vault_conservation(VAULT, world)
     by_output: Dict[str, int] = {}
     for ent in world.enterprises.values():
         by_output[ent.output] = by_output.get(ent.output, 0) + 1

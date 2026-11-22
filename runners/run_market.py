@@ -52,6 +52,7 @@ import json
 from pathlib import Path
 
 from world_sim.market import MarketWorld
+from runners.run_evidence_common import emit_vault_conservation
 
 SEED = 20261024
 SNAP_DAYS = (15, 30, 45, 60, 75)
@@ -126,6 +127,7 @@ def run(days: int, vault: Path, resume_from=None) -> None:
                          f"{json.dumps(snaps[day], indent=1)}\n```\n")
 
     passed, checks, gaps = world.validate()
+    emit_vault_conservation(vault, world)
     totals = world.totals()
     s = world.market_summary()
     govw = world._find_obj("GovernmentsWorld")

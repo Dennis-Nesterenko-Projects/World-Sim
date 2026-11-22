@@ -42,6 +42,7 @@ from world_sim.neutral_gen import (
 
 
 from world_sim.bail_prison import BailWorld
+from runners.run_evidence_common import emit_vault_conservation
 
 VAULT = VAULTS_ROOT / "BailPrison_Vault"
 DAYS = 75
@@ -103,6 +104,7 @@ def run() -> None:
                   f"{tot['register_prison']:.0f} | {tot['security_prison']:.0f}")
 
     passed, checks, gaps = world.validate()
+    emit_vault_conservation(VAULT, world)
     (VAULT / "Reports" / "Validation.md").write_text(
         "# Validation\n\n"
         f"- Passed: {passed}\n- Gaps: {len(gaps)}\n\n"

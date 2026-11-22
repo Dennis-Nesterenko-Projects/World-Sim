@@ -49,6 +49,7 @@ import json
 from world_sim.bail_prison import BailWorld
 from world_sim.media import MEDIUM_SPECS
 from world_sim.services import TOWN_POPULATION, TOWNS
+from runners.run_evidence_common import emit_vault_conservation
 
 VAULT = VAULTS_ROOT / "MediaAudience_Vault"
 DAYS = 75
@@ -121,6 +122,7 @@ def run() -> None:
                          f"{json.dumps(snaps[day], indent=1)}\n```\n")
 
     passed, checks, gaps = world.validate()
+    emit_vault_conservation(VAULT, world)
     totals = world.totals()
     figures = {
         "ops": len(cw.operations),

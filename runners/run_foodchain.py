@@ -53,6 +53,7 @@ from pathlib import Path
 
 from world_sim.fertility import FACTOR_SPECS, FertilityWorld
 from world_sim.food_chain import FoodChainWorld
+from runners.run_evidence_common import emit_vault_conservation
 
 SEED = 20261024
 SNAP_DAYS = (15, 30, 45, 60, 75)
@@ -448,6 +449,7 @@ def run(days: int, vault: Path, resume_from=None,
         fh.write("\n".join(_fertility_lines(world)))
 
     passed, checks, gaps = world.validate()
+    emit_vault_conservation(vault, world)
     totals = world.totals()
     # Backbone figures live on MarketWorld totals (TransportLegWorld
     # totals are leg-only); the food layer's own totals carry fc_*.

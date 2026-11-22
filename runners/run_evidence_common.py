@@ -182,3 +182,192 @@ def build_spine_figures(*, base_totals, chain, ckpt_info, ckpt_note,
                 totals.get("shared_holder_gap_max_grain", 0.0)),
         },
     }
+
+
+# ---------------------------------------------------------------------
+# C1 vault conservation emission (register 4772-4778, as repaired
+# by the cascade panel register 4834-4841 (a2): the helper COMPUTES
+# the three legs from live world state instead of reading validate()
+# captures — the validate cascades do not reach all three legs from
+# every runner top. No base.validate() calls are added anywhere.
+# ---------------------------------------------------------------------
+
+def _c1_walk(root):
+    """Vars-traversal of the world graph (the layers' own _walk
+    pattern): yields every reachable object exactly once."""
+    seen = set()
+    stack = [root]
+    while stack:
+        obj = stack.pop()
+        if obj is None or id(obj) in seen:
+            continue
+        seen.add(id(obj))
+        yield obj
+        try:
+            vals = list(vars(obj).values())
+        except Exception:
+            continue
+        for v in vals:
+            if isinstance(v, dict):
+                stack.extend(v.values())
+            elif isinstance(v, (list, tuple)):
+                stack.extend(v)
+            elif hasattr(v, "__dict__"):
+                stack.append(v)
+
+
+def _c1_find(root, type_name):
+    """First object of the named type in the vars-graph walk, or None."""
+    for obj in _c1_walk(root):
+        if type(obj).__name__ == type_name:
+            return obj
+    return None
+
+
+def _c1_cohort_rows(demo, exp):
+    """Cohort leg, same arithmetic as DemographicsWorld.validate():
+    per town in exp._union_towns() only (the settlement lines at
+    demographics.py:1165+ are NOT this leg's row set)."""
+    rows = []
+    for town in exp._union_towns():
+        tc = demo.cohorts[town]
+        expected = (exp.remaining_population(town)
+                    + tc.births_total - tc.deaths_total)
+        rows.append((str(town), float(tc.total), float(expected),
+                     float(tc.total) - float(expected)))
+    return rows
+
+
+def _c1_expansion_rows(exp):
+    """Expansion leg, same arithmetic as ExpansionWorld.validate():
+    per-country rows keyed by country_id plus the global "ALL" row."""
+    from world_sim.country_registry import get_registry
+
+    reg = get_registry(exp.cw)
+    rows = []
+    for entry in reg.entries_in_order():
+        etowns = entry.towns
+        eset = [s for s in exp.settlements
+                if exp._settlement_country(s) == entry.country_id]
+        etotal = (sum(exp.remaining_population(t) for t in etowns)
+                  + sum(s.population for s in eset))
+        eday1 = sum(exp._town_population(t) for t in etowns)
+        rows.append((str(entry.country_id), float(etotal),
+                     float(eday1), float(etotal) - float(eday1)))
+    total = sum(exp.remaining_population(t) for t in exp._union_towns()) + sum(
+        s.population for s in exp.settlements)
+    day1 = sum(exp._town_population(t) for t in exp._union_towns())
+    rows.append(("ALL", float(total), float(day1),
+                 float(total) - float(day1)))
+    return rows
+
+
+def _c1_ledger_baseline(exp):
+    """Expansion-ledger baseline, same rule as
+    TownsCapitalWorld.validate(): the geography constant, unless
+    generated pre-sim history recorded day-0 populations on the
+    expansion object (history_gen.py)."""
+    from world_sim.expansion import TOWN_POPULATION
+    from world_sim.services import TOWNS
+
+    day0 = getattr(exp, "history_day0_populations", None) \
+        if exp is not None else None
+    if day0:
+        return sum(day0.get(t, TOWN_POPULATION.get(t, 0.0))
+                   for t in TOWNS)
+    return sum(TOWN_POPULATION.values())
+
+
+def _c1_ledger_row(exp):
+    """Expansion-ledger leg reimplemented from the located
+    ExpansionWorld: same arithmetic as
+    TownsCapitalWorld.expansion_population_total() (origin-remaining
+    over TOWNS plus settlements) with the same baseline rule.
+    Used when no TownsCapitalWorld is in the graph (DE/E tops)."""
+    from world_sim.services import TOWNS
+
+    total = (sum(exp.remaining_population(t) for t in TOWNS)
+             + sum(s.population for s in exp.settlements))
+    baseline = _c1_ledger_baseline(exp)
+    return ("ALL", float(total), float(baseline),
+            float(total) - float(baseline))
+
+
+def emit_vault_conservation(out_dir, world):
+    """Write <out_dir>/Conservation.csv from live world state.
+
+    Locates DemographicsWorld / ExpansionWorld / TownsCapitalWorld
+    via the vars-graph walk and computes each leg's rows with the
+    same arithmetic the validate() legs use (cohort:
+    demographics.py:1141-1146 town loop only; expansion:
+    expansion.py:1311 per-country + :1320 global; ledger:
+    towns_capital.py:419-428 + baseline :588-595, reimplemented
+    from the ExpansionWorld when no TownsCapitalWorld is present).
+    Per-leg status in the returned summary is MEASURED when the
+    leg's objects were located, NOT_MEASURABLE_BY_CONSTRUCTION
+    when the world contains no substrate for the leg (no
+    DemographicsWorld / cohort store, no ExpansionWorld, no
+    TownsCapitalWorld + no ExpansionWorld). A located object whose
+    arithmetic fails raises: a missing measurement for a present
+    object is a defect, never NOT_MEASURABLE. Prints one
+    C1_CONSERVATION_SUMMARY JSON line to stdout so the measurement
+    driver can persist the per-leg statuses (the CSV alone cannot
+    distinguish absent-by-construction from absent-by-omission).
+    Read-only: never writes sim state.
+    """
+    import json as _json
+    import os as _os
+
+    from world_sim.fixture_conservation import (
+        summarise_vault_conservation,
+        write_vault_conservation_csv,
+    )
+
+    demo = _c1_find(world, "DemographicsWorld")
+    exp = _c1_find(world, "ExpansionWorld")
+    tc = _c1_find(world, "TownsCapitalWorld")
+    rows = []
+    statuses = {}
+    if demo is not None:
+        for row in _c1_cohort_rows(demo, demo.exp):
+            rows.append(("cohort",) + row)
+        statuses["cohort"] = "MEASURED"
+    else:
+        statuses["cohort"] = "NOT_MEASURABLE_BY_CONSTRUCTION"
+    if exp is not None:
+        for row in _c1_expansion_rows(exp):
+            rows.append(("expansion",) + row)
+        statuses["expansion"] = "MEASURED"
+    else:
+        statuses["expansion"] = "NOT_MEASURABLE_BY_CONSTRUCTION"
+    if tc is not None:
+        total = tc.expansion_population_total()
+        baseline = _c1_ledger_baseline(exp)
+        rows.append(("expansion_ledger", "ALL", float(total),
+                     float(baseline), float(total) - float(baseline)))
+        statuses["expansion_ledger"] = "MEASURED"
+    elif exp is not None:
+        rows.append(("expansion_ledger",) + _c1_ledger_row(exp))
+        statuses["expansion_ledger"] = "MEASURED"
+    else:
+        statuses["expansion_ledger"] = "NOT_MEASURABLE_BY_CONSTRUCTION"
+    _os.makedirs(out_dir, exist_ok=True)
+    csv_path = _os.path.join(_os.fspath(out_dir), "Conservation.csv")
+    write_vault_conservation_csv(csv_path, rows)
+    summary = summarise_vault_conservation(rows, statuses)
+    result = {
+        "status": "MEASURED" if rows else "NOT_MEASURED",
+        "verdict": bool(summary["verdict"]),
+        "legs": {leg: summary[leg]
+                 for leg in ("cohort", "expansion", "expansion_ledger")},
+        "rows": len(rows),
+        "csv": csv_path,
+        "located": {
+            "DemographicsWorld": demo is not None,
+            "ExpansionWorld": exp is not None,
+            "TownsCapitalWorld": tc is not None,
+        },
+    }
+    print("C1_CONSERVATION_SUMMARY " + _json.dumps(result, default=str),
+          flush=True)
+    return result

@@ -37,6 +37,7 @@ from collections import Counter, defaultdict
 from world_sim.insurance import InsuranceWorld, UNPRICED_TYPES
 from world_sim.services import TOWNS
 from world_sim.unified_world import UnifiedEvent
+from runners.run_evidence_common import emit_vault_conservation
 
 VAULT = VAULTS_ROOT / "Insurance_Vault"
 DAYS = 75
@@ -142,6 +143,7 @@ def run() -> None:
                   f"{snap['policies_active']} | {snap['claims_paid']} | ${snap['premiums']:,.0f}")
 
     passed, checks, gaps = world.validate()
+    emit_vault_conservation(VAULT, world)
     (VAULT / "Reports" / "Validation.md").write_text(
         "# Validation\n\n"
         f"- Passed: {passed}\n- Gaps: {len(gaps)}\n\n"

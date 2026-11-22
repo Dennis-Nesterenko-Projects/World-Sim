@@ -751,3 +751,99 @@ def write_population_identity_csv(path: Any,
                 _identity_field(row, "accounted_change"),
                 _identity_field(row, "diff"),
             ])
+
+
+# ---------------------------------------------------------------------
+# C1 Class B vault conservation (register 4772-4778)
+# ---------------------------------------------------------------------
+
+VAULT_CONSERVATION_HEADER = ["leg", "town", "total", "expected", "diff"]
+
+# The legs' own live-code tolerances (people): demographics.py
+# cohort leg, expansion.py population legs, towns_capital.py
+# expansion-ledger leg all gap at abs(diff) > 1.0.
+VAULT_CONSERVATION_TOLERANCES = {
+    "cohort": 1.0,
+    "expansion": 1.0,
+    "expansion_ledger": 1.0,
+}
+
+
+def summarise_vault_conservation(rows, statuses=None):
+    """Per-leg summary of Class B Conservation.csv rows.
+
+    rows: sequence of (leg, town, total, expected, diff).
+    statuses: optional dict leg -> "MEASURED" |
+    "NOT_MEASURABLE_BY_CONSTRUCTION", as reported by the emitter
+    (register 4834-4841 (a2)). When omitted, a leg with rows is
+    MEASURED and a leg without rows is NOT_MEASURED (the CSV
+    alone cannot tell absent-by-construction from
+    absent-by-omission). Returns one entry per ruled leg ({rows,
+    max_abs_diff, tolerance, verdict, status}) plus "verdict"
+    overall: True only when at least one leg is MEASURED and
+    every MEASURED leg's max|diff| is within tolerance
+    (any-row-fail aggregation, register 4776). A
+    NOT_MEASURABLE_BY_CONSTRUCTION leg neither passes nor fails
+    the verdict; a leg with no rows and no status is NOT_MEASURED
+    and fails it.
+    """
+    summary = {}
+    for leg, tolerance in VAULT_CONSERVATION_TOLERANCES.items():
+        leg_rows = [r for r in rows if r[0] == leg]
+        if statuses is not None:
+            status = statuses.get(leg, "NOT_MEASURED")
+        else:
+            status = "MEASURED" if leg_rows else "NOT_MEASURED"
+        if leg_rows:
+            max_abs = max(abs(float(r[4])) for r in leg_rows)
+            summary[leg] = {
+                "rows": len(leg_rows),
+                "max_abs_diff": max_abs,
+                "tolerance": tolerance,
+                "verdict": bool(max_abs <= tolerance),
+                "status": status,
+            }
+        else:
+            summary[leg] = {
+                "rows": 0,
+                "max_abs_diff": None,
+                "tolerance": tolerance,
+                "verdict": False,
+                "status": status,
+            }
+    measured = [leg for leg in VAULT_CONSERVATION_TOLERANCES
+                if summary[leg]["status"] == "MEASURED"]
+    summary["verdict"] = bool(
+        measured and all(summary[leg]["verdict"] for leg in measured))
+    return summary
+
+
+def read_vault_conservation(path):
+    """Read a Conservation.csv back into (rows, summary)."""
+    rows = []
+    with open(path, newline="", encoding="utf-8") as handle:
+        reader = csv.reader(handle)
+        header = next(reader, None)
+        if header != VAULT_CONSERVATION_HEADER:
+            return [], summarise_vault_conservation([])
+        for line in reader:
+            if not line:
+                continue
+            rows.append((line[0], line[1], float(line[2]),
+                         float(line[3]), float(line[4])))
+    return rows, summarise_vault_conservation(rows)
+
+
+def write_vault_conservation_csv(path, rows):
+    """Write Conservation.csv (overwrite; one run per vault dir).
+
+    Schema leg,town,total,expected,diff; floats via repr() so
+    the exact diff survives a read-back.
+    """
+    path = os.fspath(path)
+    with open(path, "w", newline="", encoding="utf-8") as handle:
+        writer = csv.writer(handle)
+        writer.writerow(VAULT_CONSERVATION_HEADER)
+        for leg, town, total, expected, diff in rows:
+            writer.writerow([leg, town, repr(float(total)),
+                             repr(float(expected)), repr(float(diff))])

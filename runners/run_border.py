@@ -52,6 +52,7 @@ from pathlib import Path
 
 from world_sim.country_registry import generate_second_entry
 from world_sim.border_core import BorderCoreWorld
+from runners.run_evidence_common import emit_vault_conservation
 
 SEED = 20261024
 
@@ -314,6 +315,7 @@ def run(days: int, vault: Path, resume_from=None, baseline_json=None,
             "application": history_store.report["application"],
             "deferred": history_store.report["application"]["deferred"],
         }
+    emit_vault_conservation(vault, world)
     with open(vault / "figures.json", "w") as fh:
         json.dump(figures, fh, indent=1, default=str)
     if history_store is not None:

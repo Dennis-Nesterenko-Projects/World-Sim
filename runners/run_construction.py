@@ -69,6 +69,7 @@ import csv
 
 from world_sim.construction import ConstructionWorld
 from world_sim.emergent_generation import LogEntry, Town
+from runners.run_evidence_common import emit_vault_conservation
 
 VAULT = VAULTS_ROOT / "Construction_Vault"
 DAYS = 60  # 60, not 40: generators open ~day 38 (tool chain), lines need permit+construction after that, and grid maintenance threshold needs ~16 days of generator operation
@@ -206,6 +207,7 @@ def run(days: int = DAYS, tc1_pre_fix_control: bool = False) -> None:
         tl.append(f"- Day {e.day:02d} [{e.kind}] {e.name} ({e.town}): {e.reason}")
     (VAULT / "Reports" / "Timeline.md").write_text("\n".join(tl) + "\n")
     val = world.validate()
+    emit_vault_conservation(VAULT, world)
     by_output = {}
     for op in world.operations.values():
         by_output[op.output] = by_output.get(op.output, 0) + 1

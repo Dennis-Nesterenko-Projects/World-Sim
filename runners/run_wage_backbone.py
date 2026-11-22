@@ -44,6 +44,7 @@ from world_sim.neutral_gen import (
 import json
 
 from world_sim.bail_prison import BailWorld
+from runners.run_evidence_common import emit_vault_conservation
 
 VAULT = VAULTS_ROOT / "WageBackbone_Vault"
 DAYS = 75
@@ -103,6 +104,7 @@ def run() -> None:
                   f"${etot_day.get('wage_bill_diff', 0.0):,.2f}")
 
     passed, checks, gaps = world.validate()
+    emit_vault_conservation(VAULT, world)
     (VAULT / "Reports" / "Validation.md").write_text(
         "# Validation\n\n"
         f"- Passed: {passed}\n- Gaps: {len(gaps)}\n\n"
