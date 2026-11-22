@@ -383,6 +383,7 @@ class Shipment:
     arrival_broken: bool = False
     unloaded_qty: float = 0.0
     buffered_qty: float = 0.0
+    facility_credited_qty: float = 0.0
     delivered_qty: float = 0.0
     damaged_qty: float = 0.0
     spoiled_qty: float = 0.0
@@ -438,6 +439,7 @@ class TransportLegWorld:
         self.freight_tax_total = 0.0
         self.freight_net_total = 0.0
         self.buffer_sales_total = 0.0
+        self.facility_arrival_total = 0.0
         self.holding_total = 0.0
         self.spoiled_total = 0.0
         self.driver_counts_log: List[dict] = []
@@ -946,7 +948,93 @@ class TransportLegWorld:
         self.inbound.setdefault((s.dest, s.good), []).append(
             [s.shipment_id, unloaded])
         self._buf_terms(s.dest, s.good)["in_arrived"] += unloaded
+        self._settle_facility_arrival(s)
         return True
+
+    def _settle_facility_arrival(self, s: Shipment) -> None:
+        """Facility-arrival-credit + buyer-pays-on-arrival.
+
+        Moves arrived qty out of the leg inbound buffer into the
+        destination's operating facilities that can hold the good
+        (construction.py facilities_in_town, entity_id order), and
+        the facility's owner company buys it on arrival at the
+        destination clearing price, taxed market-transfer pattern
+        (_tax_split). No facility that can hold the good, no room,
+        or no buyer cash -> the qty stays in the inbound buffer
+        (current behaviour); nothing is credited twice. The buffer
+        identity is exact: the credited qty is an in_allocated
+        move out of the inbound lot, so in_arrived == in_allocated
+        + in_spoiled + in_stock + in_shipped_out still holds.
+        Chain-build Q3: food arrivals NEVER credit a facility.
+        The food layer owns the town food stock (production lands
+        on the shelf via convert; inter-town arrivals have no
+        transfer_in recording), so a facility credit here is
+        unbacked in the destination town's town-balance check
+        (Wenland day 235: +0.001626 with master 0.0). The qty
+        stays in the inbound buffer, as before the lane added
+        the food row to STORAGE_REQUIREMENTS."""
+        if s.good == "food":
+            return
+        if s.unloaded_qty <= TOL or s.buffered_qty <= TOL:
+            return
+        get_facilities = getattr(self.cw, "facilities_in_town", None)
+        room_for = getattr(self.cw, "warehouse_capacity_remaining",
+                           None)
+        if get_facilities is None or room_for is None:
+            return
+        reg = self._registry()
+        if reg is None:
+            return
+        shipper = reg.companies.get(s.shipper_id)
+        if shipper is None:
+            return
+        price = self._latest_clearing(s.dest, s.good)
+        if price <= 0.0:
+            return
+        remaining = s.buffered_qty
+        for fac in get_facilities(s.dest, s.good):
+            if remaining <= TOL:
+                break
+            if fac.owner_kind != "company":
+                continue
+            buyer = reg.companies.get(fac.owner_id)
+            if buyer is None:
+                continue
+            room = room_for(fac, s.good)
+            affordable = max(0.0, float(buyer.cash) / price)
+            credit = min(remaining, room, affordable)
+            if credit <= TOL:
+                continue
+            amount = credit * price
+            tax, net = self._tax_split(amount, s.dest)
+            buyer.cash -= amount
+            shipper.cash += net
+            fac.stock[s.good] = float(fac.stock.get(s.good, 0.0)) \
+                + credit
+            fac.bought[s.good] = float(fac.bought.get(s.good, 0.0)) \
+                + credit
+            fac.trade_bought_amount += amount
+            for lot in self.inbound.get((s.dest, s.good), []):
+                if lot[0] == s.shipment_id:
+                    lot[1] -= credit
+                    if lot[1] <= TOL:
+                        self.inbound[(s.dest, s.good)].remove(lot)
+                    break
+            self._buf_terms(s.dest, s.good)["in_allocated"] += credit
+            s.facility_credited_qty += credit
+            s.delivered_qty += credit
+            s.buffered_qty -= credit
+            self.facility_arrival_total += amount
+            self.transfers.append({
+                "day": self.day, "kind": "facility_arrival_sale",
+                "shipper": s.shipper_id,
+                "operator": fac.owner_id,
+                "shipment": s.shipment_id, "gross": amount,
+                "tax": tax, "net": net})
+            remaining -= credit
+        if s.buffered_qty <= TOL and s.status in ("buffered",
+                                                  "damaged"):
+            s.status = "delivered"
 
     def _free_vehicle(self, vehicle, s: Shipment) -> None:
         """Clear leg markers; the vehicle becomes a backhaul
@@ -1842,6 +1930,7 @@ class TransportLegWorld:
             "freight_tax": self.freight_tax_total,
             "freight_net": self.freight_net_total,
             "buffer_sales": self.buffer_sales_total,
+            "facility_arrival_sales": self.facility_arrival_total,
             "holding_fees": self.holding_total,
             "spoiled": self.spoiled_total,
             "leg_wages": self.leg_wages_total,

@@ -245,6 +245,50 @@ def test_warehouse_formation_below_threshold():
     assert w.cw.facilities == {}
 
 
+def test_store_formation_on_unmet_food_demand():
+    # Chain build (food): one store per town on measured unmet
+    # household food demand (hunger share x pop x 0.10 >= 20).
+    w = CompaniesWorld(seed=20261024)
+    w.cw.food_hunger_share_prev = {t: 0.5 for t in w.cw.towns}
+    w._step_stores()
+    assert len(w.stores) == 3
+    for st in w.stores:
+        assert st.status == "building"
+        fac = w.cw.facilities[st.company_id]
+        assert fac.town == st.town
+        assert fac.kind == "store"
+        assert fac.capacity == {"food": 100.0}
+        assert fac.stock.get("food", 0.0) == 0.0
+        assert fac.provisions == {"covered", "dry"}
+        comp = w.registry.companies[st.company_id]
+        assert comp.kind == "store"
+        # Cash seed: the company can buy (zero cash buys nothing).
+        assert comp.cash == 1000.0
+    # One per town: a second step forms none.
+    w._step_stores()
+    assert len(w.stores) == 3
+
+
+def test_store_formation_below_threshold():
+    w = CompaniesWorld(seed=20261024)
+    w.cw.food_hunger_share_prev = {t: 0.01 for t in w.cw.towns}
+    w._step_stores()
+    assert w.stores == []
+    assert w.cw.facilities == {}
+
+
+def test_store_operating_after_premises():
+    w = CompaniesWorld(seed=20261024)
+    w.cw.food_hunger_share_prev = {t: 0.5 for t in w.cw.towns}
+    for day in (1, 2, 3):
+        w.day = day
+        w._step_stores()
+    assert all(st.status == "operating" for st in w.stores)
+    comp = w.registry.companies[w.stores[0].company_id]
+    assert abs(comp.staff - 3.0) < 1e-9
+    assert abs(comp.capacity - 15.0) < 1e-9
+
+
 def test_refuse_blocks_sites():
     w = CompaniesWorld(seed=20261024)
     # A site with refuse >= 5 blocks; a town with demolition

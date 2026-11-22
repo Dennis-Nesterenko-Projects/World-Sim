@@ -255,6 +255,7 @@ from world_sim.courts import JusticeWorld
 from world_sim.modules import ModuleBook
 from world_sim.services import SERVICE_NEEDS, TOWN_POPULATION, TOWNS
 from world_sim.wage_service import published_blended_wage as _wage_for
+from world_sim.world_state import town_population
 
 # ---------------------------------------------------------------- taxes
 # US-law structure, simplified (see module docstring for the full
@@ -559,6 +560,21 @@ class Warehouse:
     premises_days_remaining: int = 3
     formed_day: Optional[int] = None
 
+@dataclass
+class Store:
+    """A store company that sells food at retail (chain design Q2):
+    formed on measured unmet household food demand in its town,
+    one per town. The company buys food at clearing from its own
+    cash and sells it to households in the same town at clearing +
+    delivery fee. The facility record in ConstructionWorld is
+    the stock authority (same entity_id as the company); its
+    status mirrors this dataclass."""
+    company_id: str
+    town: str
+    status: str = "building"  # building | operating | closed
+    premises_days_remaining: int = 3
+    formed_day: Optional[int] = None
+
 
 # ---------------------------------------------------------------- registry
 
@@ -653,6 +669,9 @@ class CompaniesWorld:
         # Lumber+metal warehouse lane: one warehouse company per
         # town (see _step_warehouses).
         self.warehouses: List[Warehouse] = []
+        # Store lane: one store company per town
+        # (see _step_stores).
+        self.stores: List[Store] = []
         self.utility_proto_days: Dict[Tuple[str, str], int] = {}
         self.utility_grievance: Dict[str, float] = {t: 0.0 for t in self.cw.towns}
         self.water_factor_by_town: Dict[str, float] = {t: 1.0 for t in self.cw.towns}
@@ -2753,6 +2772,106 @@ class CompaniesWorld:
             self._warehouse_topup_days[wh.company_id] = (
                 self._warehouse_topup_days.get(wh.company_id, 0) + 1)
 
+    # Store formation never draws construction capital below the
+    # in-flight site-advance wave: seed-B wave cost $3623.41 over
+    # days 12-15 (capital $3623.41 -> $0.00), so the reserve covers
+    # it with margin. Panel #6 Seat B mechanism.
+    STORE_CAPITAL_RESERVE = 4000.0
+
+    def _step_stores(self) -> None:
+        # Store lane (chain design Q2): formation on measured
+        # unmet household food demand in the town -- yesterday's
+        # published hunger share (cw.food_hunger_share_prev,
+        # food_chain.py section 6: unmet_today / need_today, one-day
+        # lag, same prev pattern as food_actual_prev) times today's
+        # household need (live town population x
+        # FOOD_NEED_PER_PERSON 0.10, food_chain.py:105) -- at
+        # >= 20 units (hauler/warehouse precedent), ONE store per
+        # town (any status blocks a second).
+        # The facility record is created at formation (empty,
+        # building); the company builds its premises for 3 days
+        # (capital $50/day ONLY -- no physical food draw: the first
+        # store in a town has no store to buy from) and starts
+        # trading when operating. Cash seed $1,000 via a documented
+        # investment transfer from country construction capital: a
+        # store with zero cash buys nothing (warehouse Q1 rule 6).
+        # Capacity 100.0 units of food (flat per-facility value,
+        # WAREHOUSE_CAPACITY_UNITS, construction.py:145). No
+        # standing cash floor: market.py trade_bought/trade_sold
+        # accrual (:1547, :2372-2381) covers lumber/metal/tools/
+        # housing_material only, so a food floor's funding cap
+        # would strand after the $1,000 float; the floor is a later
+        # market.py extension, not copied here.
+        for town in self.cw.towns:
+            if any(s.town == town for s in self.stores):
+                continue
+            share = float(getattr(
+                self.cw, "food_hunger_share_prev", {}).get(town, 0.0))
+            need = float(town_population(self.cw.towns[town])) * 0.10
+            demand = share * need
+            if demand < 20.0:
+                continue
+            # Capital headroom gate: form only when the country
+            # pool holds the $1000 seed PLUS the reserve for
+            # in-flight site advance. Otherwise formation waits
+            # (no company, no facility, no cash taken) — the
+            # distributor sponsor-wait precedent
+            # (market.py:3752-3757). Without the gate the day-12
+            # seeds ($3150.00) stall every advancing site on
+            # capital (construction.py:4338-4339) and freeze
+            # Corshire to day 254.
+            if self.cw.capital_of(town) < 1000.0 + self.STORE_CAPITAL_RESERVE:
+                continue
+            comp = Company(
+                entity_id=self.registry._next_id("company"),
+                name=f"{town} Store",
+                town=town, kind="store",
+                sector="storage", formed_day=self.day)
+            self.registry.add(comp)
+            seed = min(1000.0, self.cw.capital_of(town))
+            if seed > 0:
+                self.cw.add_capital(town, -seed)
+                comp.cash += seed
+                self.investment_transfers_total += seed
+            self.stores.append(Store(
+                company_id=comp.entity_id, town=town,
+                formed_day=self.day))
+            self.cw.facilities[comp.entity_id] = CFacility(
+                entity_id=comp.entity_id, town=town, kind="store",
+                owner_id=comp.entity_id, owner_kind="company",
+                capacity={"food": 100.0},
+                stock={}, provisions={"covered", "dry"},
+                formed_day=self.day)
+            self.events.append(
+                f"day {self.day}: store formed in {town} "
+                f"(unmet household food demand {demand:.1f} units)")
+        # Premises, then operating.
+        for st in list(self.stores):
+            comp = self.registry.companies[st.company_id]
+            if st.status == "building":
+                if self.cw.capital_of(st.town) >= 50.0:
+                    self.cw.add_capital(st.town, -50.0)
+                    self.investment_transfers_total += 50.0
+                # No physical food draw for the store's own
+                # premises (see formation comment above): the
+                # first store in a town has no store to buy from.
+                st.premises_days_remaining -= 1
+                if st.premises_days_remaining <= 0:
+                    lab, sk = self.svc._hire_staff(st.town, 3, 0.20)
+                    comp.staff_lab, comp.staff_skilled = lab, sk
+                    comp.staff = lab + sk
+                    comp.workforce = comp.staff
+                    # Capacity 5 units/staff/day (hauler precedent):
+                    # the store delivers with its own staff.
+                    comp.capacity = comp.staff * 5.0
+                    st.status = "operating" if comp.staff > 0 else "closed"
+                    fac = self.cw.facilities.get(st.company_id)
+                    if fac is not None:
+                        fac.status = st.status
+                    self.events.append(
+                        f"day {self.day}: store operating in "
+                        f"{st.town}: staff {comp.staff:.0f}")
+
     # -- refuse blocks for tomorrow's backbone step --------------------------
     def _set_refuse_blocks(self) -> None:
         blocked_sites = {sid for sid, stock in self.site_refuse.items()
@@ -2795,6 +2914,7 @@ class CompaniesWorld:
         self._generate_industrial_waste()
         self._step_waste_hauling()
         self._step_warehouses()
+        self._step_stores()
         # Refuse-stall confirmation: backbone timeline entries
         # today with a refuse reason (LogEntry.reason, not detail).
         # CURSOR (Tier A item 6): scan only the slice appended

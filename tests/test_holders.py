@@ -285,6 +285,229 @@ def test_falsifier_holder_sum_differs_from_rollup():
     assert any("town balance" in g for g in book.gaps)
 
 
+class _EmptyCW:
+    """Construction world with no facilities (no stores)."""
+
+    def __init__(self):
+        self.facilities = {}
+
+
+class _StoreCW:
+    """Construction world with one operating store facility."""
+
+    def __init__(self, stock=40.0, capacity=100.0):
+        from world_sim.construction import CFacility
+        self.fac = CFacility(
+            entity_id="st_1", town="T", kind="store",
+            owner_id="st_1", owner_kind="company",
+            capacity={"food": capacity},
+            stock={"food": stock} if stock else {},
+            provisions={"covered", "dry"})
+        self.facilities = {"st_1": self.fac}
+
+
+class _FakeMarket:
+    def __init__(self, cw):
+        self.cw = cw
+        self.distributors = {}
+
+
+def _fresh_book():
+    return HolderBook(["T"], {"T": 0.0})
+
+
+def test_store_fallback_morning_no_store_legacy():
+    """Chain build (vi): with no store facilities the morning
+    reserve->shelf credit is the legacy holder op, never 0."""
+    hb = _fresh_book()
+    hb.record("T", "storage_reserve", "food").balance = 100.0
+    hb.begin_day(1, market=None)
+    assert hb.balance("T", "shop_shelf", "food") == 100.0
+    assert hb.balance("T", "storage_reserve", "food") == 0.0
+    # Same with cw set but no store facilities in the town.
+    hb = _fresh_book()
+    hb.record("T", "storage_reserve", "food").balance = 100.0
+    hb.begin_day(1, market=_FakeMarket(_EmptyCW()))
+    assert hb.balance("T", "shop_shelf", "food") == 100.0
+    assert hb.balance("T", "storage_reserve", "food") == 0.0
+
+
+def test_store_fallback_morning_with_store_facility():
+    cw = _StoreCW(stock=40.0)
+    hb = _fresh_book()
+    hb.record("T", "storage_reserve", "food").balance = 100.0
+    hb.begin_day(1, market=_FakeMarket(cw))
+    # Capacity-capped: 40 stock + 60 credited = 100 capacity;
+    # the uncredited 40 stays in the reserve.
+    assert cw.fac.stock["food"] == 100.0
+    assert hb.balance("T", "shop_shelf", "food") == 100.0
+    assert hb.balance("T", "storage_reserve", "food") == 40.0
+
+
+def test_store_fallback_night_and_flows_no_store():
+    """Night return + convert + shelf_debit + settlement_share +
+    spoilage all fall back to the legacy holder op with no stores."""
+    hb = _fresh_book()
+    hb.record("T", "shop_shelf", "food").balance = 60.0
+    hb.end_day(1, market=None)
+    assert hb.balance("T", "shop_shelf", "food") == 0.0
+    assert hb.balance("T", "storage_reserve", "food") == 60.0
+    hb = _fresh_book()
+    hb.record("T", "farm_store", "grain").balance = 50.0
+    hb.convert(1, "T", 50.0, 30.0, cw=None)
+    assert hb.balance("T", "farm_store", "grain") == 0.0
+    assert hb.balance("T", "shop_shelf", "food") == 30.0
+    hb.shelf_debit("T", 25.0, cw=None)
+    assert hb.balance("T", "shop_shelf", "food") == 5.0
+    hb.settlement_share(1, "T", "S1", 5.0, cw=None)
+    assert hb.balance("T", "shop_shelf", "food") == 0.0
+    hb.record("T", "shop_shelf", "food").balance = 80.0
+    hb.spoilage(1, "T", 5.0, 0.0, cw=None)
+    assert hb.balance("T", "shop_shelf", "food") == 75.0
+
+
+def test_store_fallback_full_day_no_store_balance():
+    """The attempt-1 divergence, closed: a full no-store day
+    leaves the town balance exact (reserve 75.0, gaps [])."""
+    hb = _fresh_book()
+    hb.record("T", "storage_reserve", "food").balance = 100.0
+    hb.begin_day(1, market=None)
+    assert hb.balance("T", "shop_shelf", "food") == 100.0
+    hb.shelf_debit("T", 25.0, cw=None)
+    assert hb.balance("T", "shop_shelf", "food") == 75.0
+    hb.end_day(1, market=None)
+    assert hb.balance("T", "shop_shelf", "food") == 0.0
+    assert hb.balance("T", "storage_reserve", "food") == 75.0
+    hb.check_town_balance(1, "T", 75.0, 0.0)
+    assert hb.gaps == []
+
+
+
+def test_shelf_debit_reserve_backstop():
+    """Chain build Q3 fix 2: when the store facilities cannot cover a
+    shelf debit, the remainder comes from the storage reserve
+    (recorded as a reserve -> shelf transfer); only when facility +
+    reserve jointly fall short does the debit return less than
+    requested (and the gap then correctly surfaces)."""
+    cw = _StoreCW(stock=2.0)
+    hb = _fresh_book()
+    hb.begin_day(1, market=None)
+    hb.record("T", "storage_reserve", "food").balance = 5.0
+    assert hb.shelf_debit("T", 6.0, cw=cw) == 6.0
+    assert cw.fac.stock["food"] == 0.0
+    assert hb.balance("T", "storage_reserve", "food") == 1.0
+    assert hb.balance("T", "shop_shelf", "food") == 0.0
+    assert any(mv.kind == "transfer"
+               and mv.seller == "storage_reserve:T"
+               and mv.buyer == "shop_shelf:T"
+               and mv.amount == 4.0 for mv in hb.moves)
+    # Jointly short: only 3.0 exists, so the debit returns 3.0.
+    cw = _StoreCW(stock=2.0)
+    hb = _fresh_book()
+    hb.begin_day(1, market=None)
+    hb.record("T", "storage_reserve", "food").balance = 1.0
+    assert hb.shelf_debit("T", 6.0, cw=cw) == 3.0
+    assert cw.fac.stock["food"] == 0.0
+    assert hb.balance("T", "storage_reserve", "food") == 0.0
+
+
+def test_settlement_spoilage_convert_backstop():
+    """Chain build Q3 fixes 2b/2c: settlement_share + spoilage draw
+    the facility shortfall from the reserve (holder sum moves by
+    exactly the requested amount); convert overflow goes to the
+    reserve, never dropped."""
+    # Settlement share: facility 2.0 + reserve 5.0, share 6.0.
+    cw = _StoreCW(stock=2.0)
+    hb = _fresh_book()
+    hb.begin_day(1, market=None)
+    hb.record("T", "storage_reserve", "food").balance = 5.0
+    hb.settlement_share(1, "T", "S1", 6.0, cw=cw)
+    assert cw.fac.stock["food"] == 0.0
+    assert hb.balance("T", "storage_reserve", "food") == 1.0
+    assert any(mv.kind == "transfer"
+               and mv.seller == "storage_reserve:T"
+               and mv.buyer == "shop_shelf:T"
+               and mv.amount == 4.0 for mv in hb.moves)
+    # Spoilage: facility 2.0 + reserve 5.0, spoil 6.0.
+    cw = _StoreCW(stock=2.0)
+    hb = _fresh_book()
+    hb.begin_day(1, market=None)
+    hb.record("T", "storage_reserve", "food").balance = 5.0
+    hb.spoilage(1, "T", 6.0, 0.0, cw=cw)
+    assert cw.fac.stock["food"] == 0.0
+    assert hb.balance("T", "storage_reserve", "food") == 1.0
+    assert cw.fac.loss["food"] == 2.0
+    # Convert overflow: facility room 1.0 + output 5.0.
+    cw = _StoreCW(stock=99.0)
+    hb = _fresh_book()
+    hb.begin_day(1, market=None)
+    hb.record("T", "farm_store", "grain").balance = 50.0
+    hb.convert(1, "T", 50.0, 5.0, cw=cw)
+    assert hb.balance("T", "shop_shelf", "food") == 100.0
+    assert hb.balance("T", "storage_reserve", "food") == 4.0
+    prod = [mv for mv in hb.moves if mv.kind == "production"]
+    assert sum(mv.amount for mv in prod) == 5.0
+
+
+def _store_town_day():
+    """Panel #4 §3 scenario 1: one scripted store-town day.
+
+    Reserve 100.0, one store facility with 40.0 stock.  Morning
+    credits 60.0 into the facility (capacity 100); convert adds
+    30.0 food with the facility full (overflow 30.0 to the
+    reserve); distributor buy 25.0 + shelf debits 25.0/10.0 +
+    household draw/consume 10.0; spoilage 5.0; night return drains
+    the facility to the reserve.  End: shelf 0.0, facility 0.0.
+    The shelf's moves identity is off by exactly the 40.0 of
+    pre-existing facility stock it inherited with no ledger move.
+    """
+    cw = _StoreCW(stock=40.0)
+    hb = _fresh_book()
+    hb.record("T", "storage_reserve", "food").balance = 100.0
+    hb.begin_day(1, market=_FakeMarket(cw))
+    hb.convert(1, "T", 50.0, 30.0, cw=cw)
+    hb.distributor_buy(1, "T", "d1", 25.0)
+    hb.shelf_debit("T", 25.0, cw=cw)
+    hb.shelf_debit("T", 10.0, cw=cw)
+    hb.household_draw(1, "T", 10.0)
+    hb.household_consume(1, "T", 10.0)
+    hb.spoilage(1, "T", 5.0, 0.0, cw=cw)
+    hb.end_day(1, market=_FakeMarket(cw))
+    return cw, hb
+
+
+def test_store_town_shelf_mirror_not_moves_identity():
+    """Panel #4 Q2: in a store town the shelf is a mirror, not a
+    moves-ledger holder — validate() checks the mirror, never the
+    moves identity, and the 40.0 inherited-stock gap is the proof
+    the exclusion is load-bearing, not vacuous."""
+    cw, hb = _store_town_day()
+    _passed, checks, gaps = hb.validate(cw=cw)
+    assert not any("shop_shelf" in g for g in gaps)
+    assert any("mirror shelf 0.00 == store facilities 0.00" in c
+               for c in checks)
+    _passed2, checks2, gaps2 = hb.validate()
+    assert not any("shop_shelf" in g for g in gaps2)
+    assert any("moves identity not applicable" in c for c in checks2)
+    rec = hb.record("T", "shop_shelf", "food")
+    net = hb._net_moves().get(("T", "shop_shelf", "food"), 0.0)
+    gap = abs(float(rec.balance) - (float(rec.opening) + net))
+    assert gap == pytest.approx(40.0, abs=1e-6)
+
+
+def test_store_town_shelf_mirror_tamper_fails():
+    """Panel #4 Q2: an external facility write after end_day must
+    fail the mirror check with cw, and stay invisible without cw
+    (the (vi-b) coverage gap, documented not silent)."""
+    cw, hb = _store_town_day()
+    cw.fac.stock["food"] += 5.0
+    passed, _checks, gaps = hb.validate(cw=cw)
+    assert not passed
+    assert any("shop_shelf" in g and "mirror" in g for g in gaps)
+    _passed2, _checks2, gaps2 = hb.validate()
+    assert not any("shop_shelf" in g for g in gaps2)
+
+
 def test_hoarding_withholds_grain_while_town_sells(hl_150):
     """A hoarding farm withholds grain while the town still sells.
 

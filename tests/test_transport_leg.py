@@ -356,3 +356,127 @@ def test_integration_60_day_run_validate_and_no_split():
     assert any(s.status in ("in_transit", "buffered", "delivered",
                             "damaged", "empty_done")
                for s in w.shipments.values())
+
+
+def test_facility_arrival_credit_buys_on_arrival():
+    # Chain build (F5): an arrived leg credits the destination
+    # facility and the owner company buys it at clearing.
+    from world_sim.construction import CFacility
+    leg = object.__new__(TransportLegWorld)
+    leg.day = 1
+    fac = CFacility(entity_id="wh_1", town=TOWN_IRON, kind="warehouse",
+                    owner_id="wh_1", owner_kind="company",
+                    capacity={"lumber": 100.0}, stock={"lumber": 0.0},
+                    provisions={"covered", "dry"})
+    class _CW:
+        def __init__(self):
+            self.facilities = {"wh_1": fac}
+        def facilities_in_town(self, town, good):
+            return [f for f in self.facilities.values()
+                    if f.town == town]
+        def warehouse_capacity_remaining(self, f, good):
+            return max(0.0, f.capacity.get(good, 0.0)
+                       - f.stock.get(good, 0.0))
+    leg.cw = _CW()
+    leg.inbound = {(TOWN_IRON, "lumber"): [["s1", 5.0]]}
+    leg.transfers = []
+    leg.facility_arrival_total = 0.0
+    _buf = {(TOWN_IRON, "lumber"): {"in_allocated": 0.0}}
+    leg._buf_terms = lambda d, g: _buf[(d, g)]
+    class _Co:
+        def __init__(self, cash):
+            self.cash = cash
+    _reg = {"ship": _Co(0.0), "wh_1": _Co(500.0)}
+    leg._registry = lambda: type("R", (), {"companies": _reg})()
+    leg._latest_clearing = lambda d, g: 7.0
+    leg._tax_split = lambda amt, d: (0.0, amt)
+    sh = Shipment(shipment_id="s1", shipper_id="ship", origin="O",
+                  dest=TOWN_IRON, good="lumber", qty=5.0,
+                  unloaded_qty=5.0, buffered_qty=5.0, delivered_qty=0.0)
+    leg._settle_facility_arrival(sh)
+    assert sh.facility_credited_qty == 5.0
+    assert fac.stock["lumber"] == 5.0
+    assert leg.facility_arrival_total == 35.0
+    assert _reg["wh_1"].cash == 500.0 - 35.0
+
+
+def test_facility_arrival_no_facility_stays_buffered():
+    # No facility that can hold the good: the qty stays in the
+    # inbound buffer (current behaviour), nothing credited.
+    leg = object.__new__(TransportLegWorld)
+    leg.day = 1
+    class _CWEmpty:
+        def __init__(self):
+            self.facilities = {}
+        def facilities_in_town(self, town, good):
+            return []
+        def warehouse_capacity_remaining(self, f, good):
+            return 0.0
+    leg.cw = _CWEmpty()
+    leg.inbound = {(TOWN_IRON, "food"): [["s1", 4.0]]}
+    leg.transfers = []
+    leg.facility_arrival_total = 0.0
+    _buf = {(TOWN_IRON, "food"): {"in_allocated": 0.0}}
+    leg._buf_terms = lambda d, g: _buf[(d, g)]
+    class _Co:
+        def __init__(self, cash):
+            self.cash = cash
+    _reg = {"ship": _Co(0.0)}
+    leg._registry = lambda: type("R", (), {"companies": _reg})()
+    leg._latest_clearing = lambda d, g: 6.0
+    leg._tax_split = lambda amt, d: (0.0, amt)
+    sh = Shipment(shipment_id="s1", shipper_id="ship", origin="O",
+                  dest=TOWN_IRON, good="food", qty=4.0,
+                  unloaded_qty=4.0, buffered_qty=4.0, delivered_qty=0.0)
+    leg._settle_facility_arrival(sh)
+    assert sh.facility_credited_qty == 0.0
+    assert sh.buffered_qty == 4.0
+    assert leg.facility_arrival_total == 0.0
+
+
+def test_facility_arrival_food_stays_buffered():
+    # Chain build Q3 fix 1b: a food arrival NEVER credits a facility
+    # — even with an operating store and buyer cash present. The
+    # food layer owns the town food stock, so the qty stays in the
+    # inbound buffer exactly as before the lane added the food row.
+    # (Contrast: the lumber test above still credits, unchanged.)
+    from world_sim.construction import CFacility
+    leg = object.__new__(TransportLegWorld)
+    leg.day = 1
+    fac = CFacility(entity_id="st_1", town=TOWN_IRON, kind="store",
+                    owner_id="st_1", owner_kind="company",
+                    capacity={"food": 100.0}, stock={"food": 0.0},
+                    provisions={"covered", "dry"})
+    class _CW:
+        def __init__(self):
+            self.facilities = {"st_1": fac}
+        def facilities_in_town(self, town, good):
+            return [f for f in self.facilities.values()
+                    if f.town == town]
+        def warehouse_capacity_remaining(self, f, good):
+            return max(0.0, f.capacity.get(good, 0.0)
+                       - f.stock.get(good, 0.0))
+    leg.cw = _CW()
+    leg.inbound = {(TOWN_IRON, "food"): [["s1", 4.0]]}
+    leg.transfers = []
+    leg.facility_arrival_total = 0.0
+    _buf = {(TOWN_IRON, "food"): {"in_allocated": 0.0}}
+    leg._buf_terms = lambda d, g: _buf[(d, g)]
+    class _Co:
+        def __init__(self, cash):
+            self.cash = cash
+    _reg = {"ship": _Co(0.0), "st_1": _Co(500.0)}
+    leg._registry = lambda: type("R", (), {"companies": _reg})()
+    leg._latest_clearing = lambda d, g: 6.0
+    leg._tax_split = lambda amt, d: (0.0, amt)
+    sh = Shipment(shipment_id="s1", shipper_id="ship", origin="O",
+                  dest=TOWN_IRON, good="food", qty=4.0,
+                  unloaded_qty=4.0, buffered_qty=4.0, delivered_qty=0.0)
+    leg._settle_facility_arrival(sh)
+    assert sh.facility_credited_qty == 0.0
+    assert sh.buffered_qty == 4.0
+    assert fac.stock["food"] == 0.0
+    assert fac.bought.get("food", 0.0) == 0.0
+    assert leg.facility_arrival_total == 0.0
+    assert leg.transfers == []
+    assert _reg["st_1"].cash == 500.0
