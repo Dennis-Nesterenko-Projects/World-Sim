@@ -266,13 +266,16 @@ def test_c1_capture_records_diffs_prose_unchanged():
     Two consecutive validate() calls return identical
     (passed, checks, gaps); the capture rows' diffs equal
     total - expected recomputed from the live cohort store.
+    The earth chain's demographics top reaches the cohort +
+    expansion legs; the towns-capital wrapper reaches the
+    expansion-ledger leg (the validate cascades are disjoint
+    on the live tree: MissingGapsWorld.validate does not call
+    base.validate(), so no single top reaches all three).
     """
-    world = _towns_capital_world()
-    first = world.validate()
-    demo = world._find_obj("DemographicsWorld")
-    assert demo is not None
+    _economy, _a, _b, _c, demo = build_earth_chain()
+    first = demo.validate()
     rows_first = list(demo._c1_capture["cohort"])
-    second = world.validate()
+    second = demo.validate()
     assert first == second
     assert demo._c1_capture["cohort"] == rows_first
     assert rows_first
@@ -282,12 +285,12 @@ def test_c1_capture_records_diffs_prose_unchanged():
         assert expected == (demo.exp.remaining_population(town)
                             + tc.births_total - tc.deaths_total)
         assert diff == total - expected
-    exp = world._find_obj("ExpansionWorld")
-    assert exp is not None
-    exp_rows = exp._c1_capture["expansion"]
+    exp_rows = demo.exp._c1_capture["expansion"]
     assert exp_rows and exp_rows[-1][0] == "ALL"
     for _name, total, expected, diff in exp_rows:
         assert diff == total - expected
+    world = _towns_capital_world()
+    world.validate()
     tc_rows = world._c1_capture["expansion_ledger"]
     assert len(tc_rows) == 1 and tc_rows[0][0] == "ALL"
     assert tc_rows[0][3] == tc_rows[0][1] - tc_rows[0][2]
@@ -296,14 +299,19 @@ def test_c1_capture_records_diffs_prose_unchanged():
 def test_c1_helper_measured_case(tmp_path):
     """After validate(), the helper writes a MEASURED CSV whose
     rows round-trip exactly and whose summary matches the reader."""
-    world = _towns_capital_world()
-    world.validate()
-    summary = emit_vault_conservation(tmp_path, world)
+    _economy, _a, _b, _c, demo = build_earth_chain()
+    demo.validate()
+    summary = emit_vault_conservation(tmp_path, demo)
     assert summary["status"] == "MEASURED"
     assert summary["rows"] > 0
-    for leg in ("cohort", "expansion", "expansion_ledger"):
+    for leg in ("cohort", "expansion"):
         assert summary["legs"][leg]["rows"] >= 1
         assert summary["legs"][leg]["tolerance"] == 1.0
+    world = _towns_capital_world()
+    world.validate()
+    tc_summary = emit_vault_conservation(tmp_path / "tc", world)
+    assert tc_summary["status"] == "MEASURED"
+    assert tc_summary["legs"]["expansion_ledger"]["rows"] == 1
     path = tmp_path / "Conservation.csv"
     assert path.exists()
     rows, read_summary = read_vault_conservation(path)
