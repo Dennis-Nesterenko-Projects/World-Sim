@@ -769,18 +769,31 @@ VAULT_CONSERVATION_TOLERANCES = {
 }
 
 
-def summarise_vault_conservation(rows):
+def summarise_vault_conservation(rows, statuses=None):
     """Per-leg summary of Class B Conservation.csv rows.
 
     rows: sequence of (leg, town, total, expected, diff).
-    Returns one entry per ruled leg ({rows, max_abs_diff,
-    tolerance, verdict}) plus "verdict" overall: True only when
-    every ruled leg is present and every leg's max|diff| is
-    within tolerance (any-row-fail aggregation, register 4776).
+    statuses: optional dict leg -> "MEASURED" |
+    "NOT_MEASURABLE_BY_CONSTRUCTION", as reported by the emitter
+    (register 4834-4841 (a2)). When omitted, a leg with rows is
+    MEASURED and a leg without rows is NOT_MEASURED (the CSV
+    alone cannot tell absent-by-construction from
+    absent-by-omission). Returns one entry per ruled leg ({rows,
+    max_abs_diff, tolerance, verdict, status}) plus "verdict"
+    overall: True only when at least one leg is MEASURED and
+    every MEASURED leg's max|diff| is within tolerance
+    (any-row-fail aggregation, register 4776). A
+    NOT_MEASURABLE_BY_CONSTRUCTION leg neither passes nor fails
+    the verdict; a leg with no rows and no status is NOT_MEASURED
+    and fails it.
     """
     summary = {}
     for leg, tolerance in VAULT_CONSERVATION_TOLERANCES.items():
         leg_rows = [r for r in rows if r[0] == leg]
+        if statuses is not None:
+            status = statuses.get(leg, "NOT_MEASURED")
+        else:
+            status = "MEASURED" if leg_rows else "NOT_MEASURED"
         if leg_rows:
             max_abs = max(abs(float(r[4])) for r in leg_rows)
             summary[leg] = {
@@ -788,6 +801,7 @@ def summarise_vault_conservation(rows):
                 "max_abs_diff": max_abs,
                 "tolerance": tolerance,
                 "verdict": bool(max_abs <= tolerance),
+                "status": status,
             }
         else:
             summary[leg] = {
@@ -795,10 +809,12 @@ def summarise_vault_conservation(rows):
                 "max_abs_diff": None,
                 "tolerance": tolerance,
                 "verdict": False,
+                "status": status,
             }
+    measured = [leg for leg in VAULT_CONSERVATION_TOLERANCES
+                if summary[leg]["status"] == "MEASURED"]
     summary["verdict"] = bool(
-        all(summary[leg]["rows"] > 0 and summary[leg]["verdict"]
-            for leg in VAULT_CONSERVATION_TOLERANCES))
+        measured and all(summary[leg]["verdict"] for leg in measured))
     return summary
 
 
