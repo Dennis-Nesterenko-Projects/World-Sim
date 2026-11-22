@@ -46,6 +46,7 @@ import json
 
 from world_sim.bail_prison import BailWorld
 from world_sim.governments import trust_state
+from runners.run_evidence_common import emit_vault_conservation
 
 VAULT = VAULTS_ROOT / "Grievance_Vault"
 DAYS = 75
@@ -159,6 +160,7 @@ def main():
             snapshots[day] = grievance_snapshot(
                 world, govw, integ, mig, traits, sec)
     valid, checks, gaps = world.validate()
+    emit_vault_conservation(VAULT, world)
     tot = world.totals()
     trust_snap = {}
     for gid, gov in govw.governments.items():

@@ -51,6 +51,7 @@ import json
 from pathlib import Path
 
 from world_sim.bail_prison import BailWorld
+from runners.run_evidence_common import emit_vault_conservation
 
 VAULT = VAULTS_ROOT / "Bureaucracy_Vault"
 SEED = 20261024
@@ -118,6 +119,7 @@ def run(days: int, vault: Path = VAULT) -> None:
                          f"{json.dumps(snaps[day], indent=1)}\n```\n")
 
     passed, checks, gaps = world.validate()
+    emit_vault_conservation(VAULT, world)
     totals = world.totals()
     figures = {
         "days": days,

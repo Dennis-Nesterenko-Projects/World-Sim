@@ -240,3 +240,118 @@ def test_population_identity_first_call_after_day_one_false():
     rows, verdict, _prev = check_population_identity(demo, 2, None)
     assert verdict is False
     assert len(rows) == 35
+
+
+# ---------------------------------------------------------------------
+# C1 Class B vault conservation (register 4772-4778)
+# ---------------------------------------------------------------------
+
+from runners.run_evidence_common import emit_vault_conservation
+from world_sim.fixture_conservation import (
+    VAULT_CONSERVATION_HEADER,
+    read_vault_conservation,
+    summarise_vault_conservation,
+)
+from world_sim.towns_capital import TownsCapitalWorld
+
+
+def _towns_capital_world():
+    return TownsCapitalWorld(seed=20261024,
+                             expansion_mode="population_growth")
+
+
+def test_c1_capture_records_diffs_prose_unchanged():
+    """validate() captures the legs' diffs; prose/return unchanged.
+
+    Two consecutive validate() calls return identical
+    (passed, checks, gaps); the capture rows' diffs equal
+    total - expected recomputed from the live cohort store.
+    """
+    world = _towns_capital_world()
+    first = world.validate()
+    demo = world._find_obj("DemographicsWorld")
+    assert demo is not None
+    rows_first = list(demo._c1_capture["cohort"])
+    second = world.validate()
+    assert first == second
+    assert demo._c1_capture["cohort"] == rows_first
+    assert rows_first
+    for town, total, expected, diff in rows_first:
+        tc = demo.cohorts[town]
+        assert total == float(tc.total)
+        assert expected == (demo.exp.remaining_population(town)
+                            + tc.births_total - tc.deaths_total)
+        assert diff == total - expected
+    exp = world._find_obj("ExpansionWorld")
+    assert exp is not None
+    exp_rows = exp._c1_capture["expansion"]
+    assert exp_rows and exp_rows[-1][0] == "ALL"
+    for _name, total, expected, diff in exp_rows:
+        assert diff == total - expected
+    tc_rows = world._c1_capture["expansion_ledger"]
+    assert len(tc_rows) == 1 and tc_rows[0][0] == "ALL"
+    assert tc_rows[0][3] == tc_rows[0][1] - tc_rows[0][2]
+
+
+def test_c1_helper_measured_case(tmp_path):
+    """After validate(), the helper writes a MEASURED CSV whose
+    rows round-trip exactly and whose summary matches the reader."""
+    world = _towns_capital_world()
+    world.validate()
+    summary = emit_vault_conservation(tmp_path, world)
+    assert summary["status"] == "MEASURED"
+    assert summary["rows"] > 0
+    for leg in ("cohort", "expansion", "expansion_ledger"):
+        assert summary["legs"][leg]["rows"] >= 1
+        assert summary["legs"][leg]["tolerance"] == 1.0
+    path = tmp_path / "Conservation.csv"
+    assert path.exists()
+    rows, read_summary = read_vault_conservation(path)
+    assert len(rows) == summary["rows"]
+    assert read_summary == summarise_vault_conservation(rows)
+    assert summary["verdict"] == read_summary["verdict"]
+    for leg, _town, total, expected, diff in rows:
+        assert leg in ("cohort", "expansion", "expansion_ledger")
+        assert diff == total - expected
+    with open(path, newline="", encoding="utf-8") as handle:
+        parsed = list(csv.reader(handle))
+    assert parsed[0] == VAULT_CONSERVATION_HEADER
+    assert len(parsed) == summary["rows"] + 1
+
+
+def test_c1_helper_no_capture_case(tmp_path):
+    """validate() never called: NOT_MEASURED, header-only, False."""
+    world = _towns_capital_world()
+    summary = emit_vault_conservation(tmp_path, world)
+    assert summary["status"] == "NOT_MEASURED"
+    assert summary["verdict"] is False
+    assert summary["rows"] == 0
+    path = tmp_path / "Conservation.csv"
+    with open(path, newline="", encoding="utf-8") as handle:
+        parsed = list(csv.reader(handle))
+    assert parsed == [VAULT_CONSERVATION_HEADER]
+
+
+def test_c1_validate_and_emit_are_read_only(tmp_path):
+    """World state identical after validate() + emit (the capture
+    attribute itself is the only addition)."""
+    world = _towns_capital_world()
+    demo = world._find_obj("DemographicsWorld")
+    exp = world._find_obj("ExpansionWorld")
+
+    def snapshot():
+        return {
+            "cohort_totals": {t: tc.total
+                              for t, tc in demo.cohorts.items()},
+            "cohort_counts": {t: dict(tc.counts)
+                              for t, tc in demo.cohorts.items()},
+            "remaining": {t: exp.remaining_population(t)
+                          for t in exp._union_towns()},
+            "ledger_total": world.expansion_population_total(),
+            "total_population": demo.total_population,
+        }
+
+    before = snapshot()
+    world.validate()
+    emit_vault_conservation(tmp_path, world)
+    assert snapshot() == before

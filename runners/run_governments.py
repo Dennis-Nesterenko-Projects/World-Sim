@@ -79,6 +79,7 @@ from world_sim.unified_world import (
     CHARACTERS, GEOGRAPHY, MAYOR_OF_TOWN, NAMED_PLACES, TOWNS,
     PRIMARY_FACTIONS, UnifiedEvent,
 )
+from runners.run_evidence_common import emit_vault_conservation
 
 VAULT = VAULTS_ROOT / "Governments_Vault"
 DAYS = 75
@@ -217,6 +218,7 @@ def run() -> None:
         + "\n".join(f"- Day {d:02d} {text}" for d, text in merged) + "\n")
 
     passed, checks, gaps = world.validate()
+    emit_vault_conservation(VAULT, world)
     by_output = {}
     for op in uw.cw.operations.values():
         by_output[op.output] = by_output.get(op.output, 0) + 1

@@ -1301,6 +1301,7 @@ class ExpansionWorld:
         # check is identical to the old one.
         from world_sim.country_registry import get_registry
         _reg = get_registry(self.cw)
+        _c1_expansion_rows = []
         for _entry in _reg.entries_in_order():
             _etowns = _entry.towns
             _eset = [s for s in self.settlements
@@ -1308,6 +1309,9 @@ class ExpansionWorld:
             _etotal = (sum(self.remaining_population(t) for t in _etowns)
                        + sum(s.population for s in _eset))
             _eday1 = sum(self._town_population(t) for t in _etowns)
+            _c1_expansion_rows.append(
+                (str(_entry.country_id), float(_etotal),
+                 float(_eday1), float(_etotal) - float(_eday1)))
             if abs(_etotal - _eday1) > 1.0:
                 gaps.append(f"population does not conserve in "
                             f"{_entry.country_id}: {_etotal:,.2f} != {_eday1:,.2f}")
@@ -1317,6 +1321,13 @@ class ExpansionWorld:
         total = sum(self.remaining_population(t) for t in self._union_towns()) + sum(
             s.population for s in self.settlements)
         _day1 = sum(self._town_population(t) for t in self._union_towns())
+        # C1 capture (register 4772-4778): read-only numeric
+        # record of this leg's diffs (per-country :1311 +
+        # global :1320); no prose/return change.
+        _c1_expansion_rows.append(
+            ("ALL", float(total), float(_day1),
+             float(total) - float(_day1)))
+        self._c1_capture = {"expansion": _c1_expansion_rows}
         if abs(total - _day1) > 1.0:
             gaps.append(f"population does not conserve: {total:,.2f} != "
                         f"{_day1:,.2f}")

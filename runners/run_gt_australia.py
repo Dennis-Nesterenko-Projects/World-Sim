@@ -33,6 +33,7 @@ from world_sim.gt_australia import (  # noqa: E402
     UNFILLED_CALIB,
     GT_Australia_World)
 from world_sim.ground_truth_pilot import render_summary_sections  # noqa: E402
+from runners.run_evidence_common import emit_vault_conservation
 
 DAYS = 75
 SEED = 20261024
@@ -219,6 +220,7 @@ def main() -> None:
         snapshots[target] = {k: v for k, v in totals.items()
                              if isinstance(v, (int, float))}
     passed, checks, gaps = world.validate()
+    emit_vault_conservation(VAULT, world)
     totals = world.totals()
     backbone = backbone_figures(world)
     os.makedirs(os.path.join(VAULT, "Reports"), exist_ok=True)

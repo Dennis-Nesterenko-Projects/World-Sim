@@ -45,6 +45,7 @@ import json
 
 from world_sim.bail_prison import BailWorld
 from world_sim.governments import trust_state
+from runners.run_evidence_common import emit_vault_conservation
 
 VAULT = VAULTS_ROOT / "Trust_Vault"
 DAYS = 75
@@ -152,6 +153,7 @@ def run() -> None:
                 + "\n")
 
     valid, _checks, gaps = world.validate()
+    emit_vault_conservation(VAULT, world)
     figures = {
         "ops": len(cw.operations),
         "capital": round(cw.capital, 2),

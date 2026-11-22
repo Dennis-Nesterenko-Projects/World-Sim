@@ -43,6 +43,7 @@ from world_sim.neutral_gen import (
 from world_sim.expansion import ExpansionWorld
 from world_sim.services import TOWNS, TOWN_POPULATION
 from world_sim.unified_world import UnifiedEvent
+from runners.run_evidence_common import emit_vault_conservation
 
 VAULT = VAULTS_ROOT / "Expansion_Vault"
 DAYS = 75
@@ -124,6 +125,7 @@ def run() -> None:
                   f"{snap['rents'][TOWN_IRON]:.2f}/{snap['rents'][TOWN_GRAIN]:.2f}/{snap['rents'][TOWN_TIMBER]:.2f}")
 
     passed, checks, gaps = world.validate()
+    emit_vault_conservation(VAULT, world)
     (VAULT / "Reports" / "Validation.md").write_text(
         "# Validation\n\n"
         f"- Passed: {passed}\n- Gaps: {len(gaps)}\n\n"

@@ -50,6 +50,7 @@ from world_sim.services import TOWNS
 from world_sim.unified_world import (
     CHARACTERS, GEOGRAPHY, NAMED_PLACES, PRIMARY_FACTIONS, UnifiedEvent,
 )
+from runners.run_evidence_common import emit_vault_conservation
 
 _STEEL_DIRECTOR = next(
     n.split(",")[0] for _, n, _p, _, _ in CHARACTERS if _p == "steel_plant")
@@ -184,6 +185,7 @@ def run() -> None:
         demo_cultures_by_town[culture.town] = demo_cultures_by_town.get(culture.town, 0) + 1
 
     passed, checks, gaps = world.validate()
+    emit_vault_conservation(VAULT, world)
     by_output = {}
     for op in uw.cw.operations.values():
         by_output[op.output] = by_output.get(op.output, 0) + 1

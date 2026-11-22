@@ -593,6 +593,11 @@ class TownsCapitalWorld:
                            for t in TOWNS)
         else:
             baseline = sum(TOWN_POPULATION.values())
+        # C1 capture (register 4772-4778): read-only numeric
+        # record of this leg's diff; no prose/return change.
+        self._c1_capture = {"expansion_ledger": [
+            ("ALL", float(total), float(baseline),
+             float(total) - float(baseline))]}
         if abs(total - baseline) > 1.0:
             gaps.append(f"expansion population does not conserve: {total:,.2f} != "
                         f"{baseline:,.2f}")

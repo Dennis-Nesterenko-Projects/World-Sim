@@ -52,6 +52,7 @@ from pathlib import Path
 from world_sim.country_registry import generate_second_entry
 from world_sim.country_registry import get_registry
 from world_sim.transport_leg import TransportLegWorld
+from runners.run_evidence_common import emit_vault_conservation
 
 SEED = 20261024
 
@@ -312,6 +313,7 @@ def run(days: int, vault: Path, resume_from=None, baseline_json=None,
                 vault / "checkpoints", world, {"run": "registry"})
 
     figures = _figures(world, days, ckpt_info, start_day)
+    emit_vault_conservation(vault, world)
     with open(vault / "figures.json", "w") as fh:
         json.dump(figures, fh, indent=1, default=str)
 

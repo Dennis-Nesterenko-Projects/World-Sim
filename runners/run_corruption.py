@@ -41,6 +41,7 @@ from world_sim.neutral_gen import (
 from world_sim.corruption import CorruptionWorld
 from world_sim.services import TOWNS, TOWN_POPULATION
 from world_sim.unified_world import UnifiedEvent
+from runners.run_evidence_common import emit_vault_conservation
 
 VAULT = VAULTS_ROOT / "Corruption_Vault"
 DAYS = 75
@@ -123,6 +124,7 @@ def run() -> None:
                   f"${snap['payments']:,.0f} | ${snap['fines_paid']:,.0f} | ${snap['waived']:,.0f}")
 
     passed, checks, gaps = world.validate()
+    emit_vault_conservation(VAULT, world)
     (VAULT / "Reports" / "Validation.md").write_text(
         "# Validation\n\n"
         f"- Passed: {passed}\n- Gaps: {len(gaps)}\n\n"

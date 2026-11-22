@@ -182,3 +182,76 @@ def build_spine_figures(*, base_totals, chain, ckpt_info, ckpt_note,
                 totals.get("shared_holder_gap_max_grain", 0.0)),
         },
     }
+
+
+# ---------------------------------------------------------------------
+# C1 vault conservation emission (register 4772-4778)
+# ---------------------------------------------------------------------
+
+def _c1_walk(root):
+    """Vars-traversal of the world graph (the layers' own _walk
+    pattern): yields every reachable object exactly once."""
+    seen = set()
+    stack = [root]
+    while stack:
+        obj = stack.pop()
+        if obj is None or id(obj) in seen:
+            continue
+        seen.add(id(obj))
+        yield obj
+        try:
+            vals = list(vars(obj).values())
+        except Exception:
+            continue
+        for v in vals:
+            if isinstance(v, dict):
+                stack.extend(v.values())
+            elif isinstance(v, (list, tuple)):
+                stack.extend(v)
+            elif hasattr(v, "__dict__"):
+                stack.append(v)
+
+
+def emit_vault_conservation(out_dir, world):
+    """Write <out_dir>/Conservation.csv from validate() captures.
+
+    Reads the read-only _c1_capture records the demographics /
+    expansion / towns_capital validate legs stored on their
+    layer objects (register 4772-4778). Returns a summary dict:
+    {"status": "MEASURED"|"NOT_MEASURED", "verdict": bool,
+    "legs": {leg: {rows, max_abs_diff, tolerance, verdict}},
+    "rows": n, "csv": path}. When no layer captured (validate()
+    not called), writes a header-only CSV and reports
+    NOT_MEASURED with verdict False. Read-only: never writes
+    sim state.
+    """
+    import os as _os
+
+    from world_sim.fixture_conservation import (
+        summarise_vault_conservation,
+        write_vault_conservation_csv,
+    )
+
+    captures = {}
+    for obj in _c1_walk(world):
+        cap = getattr(obj, "_c1_capture", None)
+        if isinstance(cap, dict):
+            for leg, leg_rows in cap.items():
+                captures.setdefault(leg, []).extend(leg_rows)
+    rows = []
+    for leg in ("cohort", "expansion", "expansion_ledger"):
+        for town, total, expected, diff in captures.get(leg, []):
+            rows.append((leg, town, float(total), float(expected),
+                         float(diff)))
+    _os.makedirs(out_dir, exist_ok=True)
+    csv_path = _os.path.join(_os.fspath(out_dir), "Conservation.csv")
+    write_vault_conservation_csv(csv_path, rows)
+    summary = summarise_vault_conservation(rows)
+    return {
+        "status": "MEASURED" if rows else "NOT_MEASURED",
+        "verdict": bool(summary["verdict"]),
+        "legs": {leg: summary[leg]
+                 for leg in ("cohort", "expansion", "expansion_ledger")},
+        "rows": len(rows),
+        "csv": csv_path,
+    }

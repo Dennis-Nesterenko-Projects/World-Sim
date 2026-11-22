@@ -38,6 +38,7 @@ from world_sim.gt_usa import (
     UNFILLED_CALIB,
     GT_USA_World)
 from world_sim.ground_truth_pilot import render_summary_sections
+from runners.run_evidence_common import emit_vault_conservation
 
 VAULT = VAULTS_ROOT / "GT_USA_Vault"
 DAYS = 75
@@ -181,6 +182,7 @@ def run() -> None:
                 f"{s['resource_mix']}.\n")
 
     passed, checks, gaps = world.validate()
+    emit_vault_conservation(VAULT, world)
     pilot_gaps = [g for g in gaps if "gt_usa" in g or "shadow" in g]
     tot = world.totals()
     (VAULT / "Reports" / "Validation.md").write_text(

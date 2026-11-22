@@ -34,6 +34,7 @@ from world_sim.neutral_gen import (
 import math
 
 from world_sim.vehicles import SPECS, VehiclesWorld
+from runners.run_evidence_common import emit_vault_conservation
 
 VAULT = VAULTS_ROOT / "Vehicles_Vault"
 DAYS = 75
@@ -87,6 +88,7 @@ def run() -> None:
                   f"{world.breakdowns} | {world.resales}")
 
     passed, checks, gaps = world.validate()
+    emit_vault_conservation(VAULT, world)
     (VAULT / "Reports" / "Validation.md").write_text(
         "# Validation\n\n"
         f"- Passed: {passed}\n- Gaps: {len(gaps)}\n\n"

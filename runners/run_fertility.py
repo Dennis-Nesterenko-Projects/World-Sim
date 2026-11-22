@@ -29,6 +29,7 @@ from world_sim.neutral_gen import (
 
 
 from world_sim.fertility import FACTOR_SPECS, FertilityWorld
+from runners.run_evidence_common import emit_vault_conservation
 
 VAULT = VAULTS_ROOT / "Fertility_Vault"
 DAYS = 75
@@ -79,6 +80,7 @@ def run() -> None:
                   f"{h.counterfactual_births_today:.2f}")
 
     passed, checks, gaps = world.validate()
+    emit_vault_conservation(VAULT, world)
     (VAULT / "Reports" / "Validation.md").write_text(
         "# Validation\n\n"
         f"- Passed: {passed}\n- Gaps: {len(gaps)}\n\n"

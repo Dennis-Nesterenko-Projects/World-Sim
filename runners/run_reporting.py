@@ -52,6 +52,7 @@ from world_sim.reporting import (
 )
 from world_sim.services import TOWNS, TOWN_POPULATION
 from world_sim.unified_world import UnifiedEvent
+from runners.run_evidence_common import emit_vault_conservation
 
 VAULT = VAULTS_ROOT / "Reporting_Vault"
 DAYS = 75
@@ -359,6 +360,7 @@ def run() -> None:
                 for r in reports for g in r.gaps] + cross_gaps
 
     passed, checks, gaps = world.validate()
+    emit_vault_conservation(VAULT, world)
     (VAULT / "Reports" / "Validation.md").write_text(
         "# Validation\n\n"
         f"- Passed: {passed}\n- Gaps: {len(gaps)}\n\n"

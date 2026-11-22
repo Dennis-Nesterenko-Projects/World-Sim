@@ -1139,10 +1139,17 @@ class DemographicsWorld:
         checks.extend(base_checks)
         gaps.extend(base_gaps)
         # Cohort conservation per place.
+        # C1 capture (register 4772-4778): read-only numeric
+        # record of this leg's per-town diffs for the vault
+        # Conservation.csv emitter; no prose/return change.
+        _c1_cohort_rows = []
         for town in self.exp._union_towns():
             tc = self.cohorts[town]
             expected = (self.exp.remaining_population(town)
                         + tc.births_total - tc.deaths_total)
+            _c1_cohort_rows.append(
+                (str(town), float(tc.total), float(expected),
+                 float(tc.total) - float(expected)))
             if abs(tc.total - expected) > 1.0:
                 gaps.append(
                     f"{town} cohorts do not conserve: {tc.total:,.2f} != "
@@ -1269,4 +1276,5 @@ class DemographicsWorld:
             f"labour supply {self.total_labour_supply:,.0f}, "
             f"ageing-death successions "
             f"{len(self.ageing_death_successions())}")
+        self._c1_capture = {"cohort": _c1_cohort_rows}
         return len(gaps) == 0, checks, gaps

@@ -61,6 +61,7 @@ import sys
 import time
 
 from world_sim.towns_capital import TownsCapitalWorld
+from runners.run_evidence_common import emit_vault_conservation
 VAULT = VAULTS_ROOT / "TenYear_Vault"
 SEED = 20261024
 PILOT_DAYS = 360
@@ -420,6 +421,7 @@ def main():
     gate_pass = ratio <= GATE_RATIO
     pilot_snap = year_snaps[-1] if year_snaps else snapshot(world, refs)
     passed, checks, gaps = world.validate()
+    emit_vault_conservation(VAULT, world)
     pilot_lines = [
         "# Pilot — 360 days\n\n",
         f"- Run: 360 days, seed {SEED}, mode population_growth, capital the iron town, the first entry only.\n",
