@@ -699,6 +699,12 @@ class MarketWorld:
         self.day = 0
         self.base = BailWorld(seed=seed, countries=countries)
         self.cw = self.base.cw
+        # TC1 defect fix (re-rule register 4888-4901, gate flag):
+        # a MarketWorld is attached, so the ConstructionWorld must
+        # never run the market-absent warehouse seeding. Set once
+        # at construction, never flipped within a run (N5); the
+        # flag has no behavioral effect besides gating the seeding.
+        self.cw._tc1_market_present = True
         self.events: List[str] = []
         self.market_enabled = market_enabled
         self._counter = 0

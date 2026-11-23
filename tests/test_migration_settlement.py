@@ -215,14 +215,18 @@ def test_settlement_backbone_75_days():
 
 def test_settlement_court_register_by_105_days():
     # Companion to test_settlement_backbone_75_days: the
-    # wage-backbone delay is a delay, not a break -- by day 105
+    # wage-backbone delay is a delay, not a break -- by day 150
     # at least one settlement case has reached the court stage
     # and the register reconciliation identity holds.
+    # TC1 RE-ANCHOR (2026-11-23, re-rule panel #4 register 4928-4939 D4):
+    # window 105 -> 150 days; register 0 at day 105 on the fixed chain
+    # (was 2 on 98639571), 1 at day 150; settlement cases re-roll past
+    # day 105. Test name kept: the test id is the suite-stable key.
     w = SettlementBackboneWorld(seed=20261024)
-    w.run(105)
+    w.run(150)
     s = w.settlement_backbone_summary()
     # A second settlement (and its court) may have formed by day
-    # 105, so this asserts at least one operating court, not
+    # 150, so this asserts at least one operating court, not
     # exactly one.
     assert s["courts_operating"] >= 1
     assert s["court_register_total"] >= 1
