@@ -1061,6 +1061,10 @@ class ConstructionWorld:
         self._tc1_seeded_day: Dict[Tuple[int, str, str], float] = {}
         self._tc1_unseeded_capacity_day: Dict[
             Tuple[int, str, str], float] = {}
+        # Mine-formation lane (re-rule Q1/Q2, C1): waived quantities
+        # per (day, town, good); the waived qty IS the debit. Created
+        # lazily where used, so old checkpoints lack it safely.
+        self._mine_waived_day: Dict[Tuple[int, str, str], float] = {}
         self.sites_started: int = 0
         self.sites_opened: int = 0
         self.sites_stalled_days: int = 0
@@ -1592,6 +1596,12 @@ class ConstructionWorld:
         for op in list(self.operations.values()):
             if op.kind != "mine":
                 continue
+            # Mine-formation lane (re-rule Q1(c)): a mine opening
+            # today is credited 0 by the feed (feed runs before
+            # _advance_sites), so skip its decrement the same day
+            # and credit == decrement holds per op-day.
+            if getattr(op, "opened_day", 0) == self.day:
+                continue
             cell = ps.town_cells.get(op.town)
             if cell is None:
                 continue
@@ -1989,6 +1999,12 @@ class ConstructionWorld:
             "draws": {}, "cost_total": 0.0, "shortfall": {},
             "stock_eod": {}, "production": {}})
         production = day_rec["production"]
+        # Mine-formation lane (re-rule Q1(c)): the feed credits the
+        # exact decrement expressions on attached worlds so N6
+        # balances; fallback eff when planet stocks are unattached
+        # or the town cell is unknown (pilot unchanged).
+        from world_sim.planet_stocks import K_BASE, planet_stocks_of
+        _ps = planet_stocks_of(self)
         for op in self.operations.values():
             eff = float(getattr(op, "effective_capacity", 0.0) or 0.0)
             if eff <= 0:
@@ -1997,8 +2013,20 @@ class ConstructionWorld:
                     and getattr(op, "resource", None)
                     in ("coal", "iron_ore", "timber")):
                 key = (str(op.town), str(op.resource))
-                stock[key] = stock.get(key, 0.0) + eff
-                production[key] = production.get(key, 0.0) + eff
+                credit = eff
+                if _ps is not None:
+                    cell = _ps.town_cells.get(op.town)
+                    if cell is not None:
+                        res = str(op.resource)
+                        if res in ("iron_ore", "coal"):
+                            credit = (_ps.mine_output(cell, res, eff)
+                                      if _ps.known[res][cell] else 0.0)
+                        elif res == "timber":
+                            frac = (_ps.forest_stock[cell] / K_BASE["forest"]
+                                    if K_BASE["forest"] > 0 else 0.0)
+                            credit = eff * max(0.0, min(1.0, frac))
+                stock[key] = stock.get(key, 0.0) + credit
+                production[key] = production.get(key, 0.0) + credit
             elif getattr(op, "output", None) in ("metal", "lumber"):
                 key = (str(op.town), str(op.output))
                 stock[key] = stock.get(key, 0.0) + eff
@@ -3328,7 +3356,7 @@ class ConstructionWorld:
                 app.town, app.output, app.inputs, app.price, app.margin,
                 app.sector, app.suppliers, item["cap"], item["wf"],
                 app.kind, app.resource, app.reason, fee=item["fee"],
-                generator_type=app.generator_type)
+                generator_type=app.generator_type, app=app)
             if site is None:
                 still.append(item)
                 continue
@@ -3625,7 +3653,8 @@ class ConstructionWorld:
                 site = self._make_site(
                     app.town, app.output, app.inputs, app.price, app.margin,
                     app.sector, app.suppliers, cap, wf, app.kind, app.resource,
-                    app.reason, fee=fee, generator_type=app.generator_type)
+                    app.reason, fee=fee, generator_type=app.generator_type,
+                    app=app)
                 if site is None:
                     # TC14 eighth fix-first Q9: the permit stays
                     # approved; the site enters the build queue and is
@@ -3768,7 +3797,8 @@ class ConstructionWorld:
                    kind: str, resource: str, reason: str,
                    academia_stage: int = 0, students: float = 0.0,
                    faculty: float = 0.0, fee: float = 0.0,
-                   generator_type: str = "") -> Optional[CSite]:
+                   generator_type: str = "",
+                   app: Optional[PermitApplication] = None) -> Optional[CSite]:
         # Recruit construction labour first; if it fails, no site.
         recruited = self._recruit(town, workforce, SKILLED_SHARE, "construction")
         if recruited is None:
@@ -3776,6 +3806,9 @@ class ConstructionWorld:
                 f"day {self.day}: {output} site in {town} blocked: labour pool exhausted")
             return None
         lab, sk = recruited
+        # Mine-formation lane (re-rule Q2, C1): waived quantities for
+        # a latched waived mine; {} when no waiver applies.
+        waived: Dict[str, float] = {}
         materials = self._site_materials_for(output, capacity, kind) if kind != "academia" else {}
         if kind == "academia":
             materials = {
@@ -3794,16 +3827,52 @@ class ConstructionWorld:
             # TC7 double-count lane: per-town bootstrap (see
             # _town_has_tool_production). A town with no tool
             # production yet cannot obtain construction tools, so
-            # its first toolmaker / first mine needs none.
+            # its first toolmaker needs none.
             is_first_toolmaker = (output == "tools"
                                   and not self._town_has_tool_production(
                                       town))
-            is_first_mine = (kind == "mine"
-                             and not self._town_has_tool_production(
-                                 town))
-            # Primitive hand tools: the first mine, like the first
-            # toolmaker, needs no construction tools it cannot yet obtain.
-            tools_required = 0.0 if (is_first_toolmaker or is_first_mine) else round(workforce * TOOLS_PER_WORKER, 2)
+            # Mine-formation lane (re-rule Q2, form A): one waived
+            # mine per (town, resource), resource in {coal,
+            # iron_ore}. The latch replaces the old per-town /
+            # per-country mine predicates -- those are NOT the latch
+            # and waive nothing on their own. pending_excl excludes
+            # the permit being approved (still pending at _make_site
+            # time: _process_permits calls _make_site before
+            # _set_permit_status).
+            is_waived_mine = False
+            if kind == "mine" and resource in ("coal", "iron_ore"):
+                _live_mine_op = any(
+                    getattr(o, "kind", None) == "mine"
+                    and getattr(o, "resource", None) == resource
+                    and o.town == town
+                    for o in self.operations.values())
+                _mine_site_inflight = any(
+                    s.town == town and s.resource == resource
+                    and s.kind == "mine"
+                    for s in self.sites.values())
+                _pending_raw = self._pending_town_resource_kind(
+                    town, resource, "mine")
+                _pending_excl = _pending_raw - (
+                    1 if (app is not None
+                          and self._permit_is_pending(app)) else 0)
+                is_waived_mine = (not _live_mine_op
+                                   and not _mine_site_inflight
+                                   and _pending_excl == 0)
+            # Primitive hand tools: the first toolmaker needs no
+            # construction tools it cannot yet obtain; a latched
+            # waived mine needs none either. Timber mines keep the
+            # parent bootstrap (first mine in a town with no tool
+            # production needs no tools): the re-rule latch waives
+            # coal/iron_ore only and the panel never ruled the timber
+            # bootstrap away -- without it the timber chain cannot
+            # start and d60 collapses (build measured 9 vs parent 73).
+            is_first_timber_mine = (kind == "mine"
+                                    and resource == "timber"
+                                    and not self._town_has_tool_production(
+                                        town))
+            tools_required = 0.0 if (is_first_toolmaker
+                                     or is_waived_mine
+                                     or is_first_timber_mine) else round(workforce * TOOLS_PER_WORKER, 2)
             # Primitive construction bootstrap: the first lumber and
             # first metal works in a country are built from raw
             # timber/iron directly, not from stockpiled lumber/metal
@@ -3817,16 +3886,30 @@ class ConstructionWorld:
             if is_first_material:
                 materials = {k: 0.0 for k in materials}
                 tools_required = 0.0
-            # Lumber+metal lane: primitive construction bootstrap
-            # for the first mine of each resource in a country
-            # (see E11 note in the lane report). A mine whose
-            # resource has no live production in the country is
-            # built from raw labour alone: lumber/metal site
-            # inputs zeroed. Without this the first mine stalls
-            # for lumber/metal that only lumber/metal enterprises
-            # can replenish, no timber flows, and lumber works
-            # stay pacing-blocked on timber supply forever.
+            # Mine-formation lane (re-rule Q2): a latched waived mine
+            # is built from raw labour alone -- lumber/metal site
+            # inputs zeroed. The old per-country first-resource-mine
+            # predicate is NOT the latch and waives nothing on its
+            # own. C1: the waived qty is recorded (timeline +
+            # _mine_waived_day, keyed waived_<good>) so the debit is
+            # auditable; the waived qty IS the debit.
+            if is_waived_mine:
+                waived = {
+                    "lumber": float(materials.get("lumber", 0.0)),
+                    "metal": float(materials.get("metal", 0.0)),
+                    "tools": round(workforce * TOOLS_PER_WORKER, 2),
+                }
+                materials["lumber"] = 0.0
+                materials["metal"] = 0.0
+                tools_required = 0.0
+            # Parent bootstrap for timber mines (see tools note
+            # above): the first timber mine in a country is built
+            # from raw labour alone. Scoped to timber only -- coal /
+            # iron_ore materials are governed solely by the latch,
+            # and timber takes no C1 waiver record (parent behavior,
+            # not the ruled waiver).
             is_first_resource_mine = (kind == "mine"
+                and resource == "timber"
                 and self._supply_for_country(_site_country,
                                              resource) <= 0)
             if is_first_resource_mine:
@@ -3865,6 +3948,28 @@ class ConstructionWorld:
             started_day=self.day, formed_reason=reason)
         self.sites[eid] = site
         self.sites_started += 1
+        if waived:
+            # Mine-formation lane (re-rule Q2, C1): explicit waiver
+            # record -- per-(day, town, good) counter + timeline
+            # entry naming the waived qty at list prices.
+            _wd = getattr(self, "_mine_waived_day", None)
+            if _wd is None:
+                _wd = self._mine_waived_day = {}
+            for _g, _q in waived.items():
+                if _q > 0.0:
+                    _wd[(self.day, town, _g)] = (
+                        _wd.get((self.day, town, _g), 0.0) + _q)
+            self.timeline.append(LogEntry(
+                self.day, "mine_waiver", name,
+                f"waived mine ({town}, {resource}): lumber "
+                f"{waived.get('lumber', 0.0):.2f}, metal "
+                f"{waived.get('metal', 0.0):.2f}, tools "
+                f"{waived.get('tools', 0.0):.2f} at list prices "
+                f"(lumber ${MAT_PRICES['lumber']:.2f}, metal "
+                f"${MAT_PRICES['metal']:.2f}, tools "
+                f"${MAT_PRICES['tools']:.2f}); permit "
+                f"{app.entity_id if app is not None else 'retry'}",
+                eid, town))
         self.timeline.append(LogEntry(
             self.day, "construction_started", name,
             f"site started: capacity {capacity:.0f}, workforce {workforce:.0f} "
@@ -4103,7 +4208,7 @@ class ConstructionWorld:
         if self.towns[town].resources.get(resource, 0.0) <= 0:
             return None
         pending = self._pending_town_resource_kind(town, resource, "mine")
-        if pending >= 2:
+        if pending >= 1:
             return None
         if sum(1 for st in self.sites.values()
                if st.town == town and st.resource == resource and st.kind == "mine") >= 2:
@@ -5098,6 +5203,20 @@ class ConstructionWorld:
         totals["unseeded_value"] = sum(
             totals["unseeded_capacity_" + g] * MAT_PRICES[g]
             for g in self._TC1_SEED_GOODS)
+        return totals
+
+    def mine_waiver_totals(self) -> Dict[str, float]:
+        """Mine-formation lane diagnostics (N1, re-rule Q1/Q2):
+        cumulative waived quantities per good, keyed waived_<good>.
+        The waived qty IS the debit (C1); never folded into
+        seeded_<good>. Diagnostics only; never feeds any rule or
+        total. Created lazily; old checkpoints lack the counter."""
+        waived = getattr(self, "_mine_waived_day", {}) or {}
+        totals: Dict[str, float] = {}
+        for good in ("lumber", "metal", "tools"):
+            totals["waived_" + good] = sum(
+                float(v) for (_d, _t, g), v in waived.items()
+                if g == good)
         return totals
 
     def _tc1_seed_warehouses(self) -> None:
