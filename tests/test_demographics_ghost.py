@@ -117,7 +117,11 @@ def test_merge_day_identity(full_run):
     # moves because the frozen-op economy changes refreshed Town.population
     # on the merge chain; the conservation identity itself still holds
     # exactly (series days 245/246/247/250/360 all ~0.0).
-    assert rec["final_delta"] == pytest.approx(-365.66343413218533, abs=1.0)
+    # TC1 RE-ANCHOR (2026-11-23, re-rule panel #4 register 4928-4939 D1):
+    # final_delta -365.66343413218533 -> -359.30441842784614. The fix
+    # unfreezes operations (16 -> 73); refreshed Town.population moves
+    # the merge-day residual +6.36; the identity still holds exactly.
+    assert rec["final_delta"] == pytest.approx(-359.30441842784614, abs=1.0)
     assert MERGED not in demo.settlement_cohorts
     for name, tc in demo.settlement_cohorts.items():
         s = next(x for x in demo.exp.settlements if x.name == name)

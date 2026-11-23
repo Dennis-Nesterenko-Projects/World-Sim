@@ -53,10 +53,16 @@ def test_pollution_sources_and_health_factor():
     # pin, still 0 on capped code: the strict inequalities are amended
     # to equalities on the measured window, not deleted. The
     # health-factor identity still holds exactly.
+    # TC1 RE-ANCHOR (2026-11-23, re-rule panel #4 register 4928-4939 D2):
+    # fixed-chain env ops 21 -> 72 (Fenley 11 -> 23, Corshire 5 -> 27,
+    # Wenland 5 -> 22); add = ops*0.02 + pop/1000*0.02 + opened*0.5
+    # exceeds rain washout -> iron pollution 4.632126812286671 steady
+    # state; timber (Corshire) 3.1910140949814414; health identity
+    # 1.0 + 4.632126812286671/400 = 1.0115803170307167 still exact.
     iron = world.env[TOWN_IRON]
-    assert iron.pollution == 0.0
-    assert world.env[TOWN_TIMBER].pollution == 0.0
-    assert iron.health_factor == 1.0
+    assert iron.pollution == 4.632126812286671
+    assert world.env[TOWN_TIMBER].pollution == 3.1910140949814414
+    assert iron.health_factor == 1.0115803170307167
     assert iron.health_factor == 1.0 + iron.pollution / 400.0
 
 

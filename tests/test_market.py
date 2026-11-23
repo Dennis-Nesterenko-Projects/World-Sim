@@ -493,7 +493,54 @@ def test_layer_off_control_exact():
     off = _run(MarketWorld(seed=20261024, market_enabled=False), 30)
     tb, to = base.totals(), off.totals()
     assert set(tb) == set(to)
+    # TC1 RE-SCOPE (2026-11-23, re-rule panel #4 register 4928-4939 D3):
+    # the premise "market layer leaves all totals unchanged" is false
+    # by design on any tree where the fix works: market-on forms 37
+    # ops by day 30 vs 21 market-off (warehouse buys restock tools ->
+    # _open_site fires); ops -> stimulus re-roll -> shock -> reactivity.
+    # 31 keys differ on the fixed chain, 0 on 98639571 (parent V filed
+    # in tc1-market-v-r4-parent.json). Each excluded key is pinned to
+    # its live repr from the re-anchor commit run (abs=1e-9); all other
+    # keys stay exact-equal. (base, off) = (market-on, market-off).
+    _MARKET_MEDIATED = {
+        "trait_reactivity_mean": (0.242025, 0.239175),
+        "trait_reactivity_max": (0.3839, 0.3761),
+        "trait_fear_mean": (0.278275, 0.2924),
+        "trait_fear_max": (0.4408, 0.4429),
+        "trait_radicalisation_pressure_mean": (0.185425, 0.1921),
+        "trait_radicalisation_pressure_max": (0.2948, 0.2877),
+        "trait_risk_index_mean": (1.079825, 1.0824),
+        "trait_risk_index_max": (1.1265, 1.1262),
+        "trait_corruption_index_mean": (0.094, 0.095375),
+        "trait_corruption_index_max": (0.1197, 0.1191),
+        "trait_threshold_shift_mean": (-0.040725, -0.040575),
+        "trait_media_multiplier_mean": (1.2036499999999999, 1.202825),
+        "trait_media_multiplier_max": (1.3434, 1.3117),
+        "trait_rescue_bonus_mean": (0.040725, 0.040575),
+        "trait_rescue_bonus_max": (0.0687, 0.0624),
+        "trait_stimulus_disputes": (51.0, 47.0),
+        "trait_stimulus_permit_denied": (97.0, 99.0),
+        "trait_stimulus_permit_approved": (68.0, 59.0),
+        "trait_stimulus_security_cases": (32.0, 31.0),
+        "trait_group_rad_mean": (0.364, 0.4008),
+        "trait_group_rad_max": (0.364, 0.4008),
+        "trait_group_fear_mean": (0.214, 0.2819),
+        "mach_eligible_enterprises": (37.0, 21.0),
+        "mach_owner_accounts": (37.0, 21.0),
+        "mach_supplier_cash": (14545.0, 13651.0),
+        "demo_pkg_labour_claims": (1888.4539434075857, 1615.3654425045156),
+        "demo_pkg_labour_utilisation": (0.15618546991793947, 0.1335995572502637),
+        "bail_released_days": (11.0, 12.0),
+        "bail_remanded_days": (14.0, 13.0),
+        "bail_posted_total": (1096.06, 1080.8600000000001),
+        "bail_escrow_held": (199.82999999999993, 184.6300000000001),
+    }
+    for k, (vb, vo) in _MARKET_MEDIATED.items():
+        assert tb[k] == pytest.approx(vb, abs=1e-9), f"base moved on {k}"
+        assert to[k] == pytest.approx(vo, abs=1e-9), f"off moved on {k}"
     for k in tb:
+        if k in _MARKET_MEDIATED:
+            continue
         assert tb[k] == to[k], f"layer-off differs on {k}"
     assert off.day_records == []
     assert off.contracts == {}
