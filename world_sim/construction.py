@@ -4474,7 +4474,8 @@ class ConstructionWorld:
         # day, before any site/premises defers into it.
         self._deferred_warehouse_draws = []
         for site in sorted(self.sites.values(), key=_prio):
-            self._advance_one_site(site)
+            self._advance_one_site(site,
+                                   allow_defer=self._tc1_market_present)
     def _pacing_open_allowed(self, site: CSite) -> bool:
         """TC14 seventh fix-first Q1(a)(i) (register 4145-4160): formation
         and closure must agree on live supply. Re-check raw

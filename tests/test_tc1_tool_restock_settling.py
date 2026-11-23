@@ -1,4 +1,4 @@
-"""Tests for the TC1 tool-chain restock fix (re-rule register 4888-4901).
+"""Tests for the TC1 tool-chain restock fix (re-rule register 4888-4901; re-rule #2 register 4902-4915 adds B1 market-absent defer-disable and the staged bar).
 
 Market-absent residual-transfer warehouse seeding: on worlds with no
 MarketWorld attached, ConstructionWorld seeds warehouse stock from
@@ -21,13 +21,20 @@ SEED = 20261024
 TOL = 1e-6
 
 
+GOODS = ("lumber", "metal", "tools", "housing_material")
+
+
 def _pilot(days=360, seed=SEED):
     """TownsCapitalWorld pilot, same world/seed/day-22 coal event as
-    runners/run_ten_year.py --pilot-only. Returns (world, samples)
-    with ops counts at days 30/60/360."""
+    runners/run_ten_year.py --pilot-only. Returns (world, samples,
+    diag) with ops counts at days 30/60/360 and B1 diagnostics:
+    sites_stalled_days at 60/360, deferred total, site snapshots
+    (entity_id -> town/progress/stalled_days) at 60/360, warehouse
+    stock per town/good at 360."""
     world = TownsCapitalWorld(seed=seed, expansion_mode="population_growth",
                               capital_town=TOWN_IRON)
     samples = {}
+    diag = {"stalled_days": {}, "sites": {}, "stock": {}}
     for day in range(1, days + 1):
         if day == 22:
             try:
@@ -37,24 +44,59 @@ def _pilot(days=360, seed=SEED):
         world.step()
         if day in (30, 60, 360):
             samples[day] = len(world.cw.operations)
-    return world, samples
+        if day in (60, 360):
+            diag["stalled_days"][day] = int(world.cw.sites_stalled_days)
+            diag["sites"][day] = {
+                s.entity_id: {
+                    "town": s.town, "progress": s.progress,
+                    "stalled_days": s.stalled_days}
+                for s in world.cw.sites.values()}
+    diag["stock"] = {
+        t: {g: float(world.cw.warehouse_stock_in_town(t, g)) for g in GOODS}
+        for t in sorted(world.cw.towns)}
+    diag["deferred"] = int(
+        (world.cw._warehouse_retry_stats or {}).get("deferred", 0))
+    return world, samples, diag
 
 
 def test_pilot_acceptance_ops():
-    # Ruled bar (re-rule 4888-4901): d360 ops > 300 AND d60 ops > 30.
-    # Build-tree measurement (seed 20261024): d60 79 (PASS), d360 79
-    # (FAIL). The seeding unblocks tools (21 -> 79 ops, 23
-    # toolmakers) but the metal residual is zero after day 60
-    # (transform draws consume all metal/lumber eff daily) and
-    # pending sites defer to the market-step retry, which never runs
-    # without a market. Build STOP 2026-11-23; see
-    # hidden_files/tc1-build-evidence/tc1-build-report.md. The
-    # d360 assertion below fails on this tree by design: it encodes
-    # the ruled bar, not the measured value.
-    world, samples = _pilot()
+    # Ruled bar, Stage 1 (re-rule #2, register 4902-4915): d60 ops >
+    # 30 AND d360 ops > 60 AND toolmakers >= 10 at d360 AND the
+    # defer freeze broken (no site at progress 0 with stalled_days 0
+    # for 300 days while warehouse stock > 0 for a short good).
+    # Build-tree measurement (seed 20261024): d60 79, d360 79, 23
+    # toolmakers. The d360 > 300 bound lives in the mine lane's bar
+    # now (Stage 2); this lane closes as the tools-link partial.
+    # The prior d360 > 300 assertion is REPLACED by the Stage 1
+    # assertions below, not deleted without replacement.
+    world, samples, diag = _pilot()
     cw = world.cw
     assert samples[60] > 30
-    assert samples[360] > 300
+    assert samples[360] > 60
+    toolmakers = sum(
+        1 for o in cw.operations.values()
+        if getattr(o, "output", "") == "tools")
+    assert toolmakers >= 10
+    # B1 proof: zero defers on the market-absent pilot, and the
+    # stall counter strictly increases while shorts persist.
+    assert diag["deferred"] == 0
+    assert diag["stalled_days"][360] > diag["stalled_days"][60]
+    # Defer-freeze check: no site present at day 60 and day 360
+    # with progress 0 and stalled_days 0 at both, while its town
+    # holds warehouse stock > 0 for a short good at day 360.
+    frozen = []
+    for eid, s0 in diag["sites"][60].items():
+        s1 = diag["sites"][360].get(eid)
+        if s1 is None:
+            continue
+        if (s0["progress"] == 0 and (s0["stalled_days"] or 0) == 0
+                and s1["progress"] == 0
+                and (s1["stalled_days"] or 0) == 0):
+            stocked = [g for g in GOODS
+                       if diag["stock"][s1["town"]].get(g, 0.0) > 0]
+            if stocked:
+                frozen.append((eid, s1["town"], stocked))
+    assert frozen == []
     # N1: seeding ran and landed stock on the pilot.
     totals = cw.tc1_seeding_totals()
     assert totals["seeded_tools"] > 0.0
@@ -84,7 +126,7 @@ def test_seeding_disabled_control_reproduces_baseline(
     # Control run (seeding disabled): reproduces the step-0 baseline
     # exactly -- ops 21/21/21, capital $802,330.52, no seeding.
     monkeypatch.setenv("TC1_DISABLE_SEEDING", "1")
-    world, samples = _pilot()
+    world, samples, _diag = _pilot()
     cw = world.cw
     assert samples[30] == 21
     assert samples[60] == 21
