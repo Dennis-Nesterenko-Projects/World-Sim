@@ -156,6 +156,12 @@ class DelayedSignal:
     to_town: str
     kind: str  # faction | price
     value: float
+    # GP-A (GP18): sender actor (country of from_town), content
+    # identifier (unique per signal), provenance (layer + origin +
+    # day + delay). Defaults keep old positional construction valid.
+    sender_actor: str = ""
+    content_id: str = ""
+    provenance: str = ""
 
 
 def delay_for(unlocked: Dict[str, Optional[int]], shortfall_share: float) -> int:
@@ -178,6 +184,8 @@ class CommunicationLayer:
         self.gov = base.gov
         self.registry = base.registry
         self.day = 0
+        # GP-A (GP18): emission counter for unique content ids.
+        self._sig_seq: int = 0
         self.nodes: List[TelecomNode] = []
         self.proto_days: Dict[str, int] = {}
         self.technologies: Dict[str, Technology] = {
@@ -385,6 +393,20 @@ class CommunicationLayer:
                                          allow_defer=False)
 
     # -- one day ------------------------------------------------------
+    def _country_of_town(self, town: str) -> str:
+        """GP-A (GP18): country id of a town, "" when unresolvable.
+        The CountryRegistry lives behind gov (self.registry is the
+        CompanyRegistry — it has no country_of_town)."""
+        gov = getattr(self, "gov", None)
+        reg = gov._registry() if gov is not None \
+            and hasattr(gov, "_registry") else None
+        if reg is None:
+            return ""
+        fn = getattr(reg, "country_of_town", None)
+        if fn is None:
+            return ""
+        return fn(town) or ""
+
     def step(self, day: int) -> None:
         self.day = day
         # Telecom formation / operation (mirrors utilities).
@@ -497,10 +519,20 @@ class CommunicationLayer:
                 if other == town:
                     continue
                 d = self.delay_days[town]
+                # GP-A (GP18): attribution on every emitted signal.
+                sender = self._country_of_town(town)
                 self.signals_queued.append(DelayedSignal(
-                    day, day + d, town, other, "faction", faction_signal))
+                    day, day + d, town, other, "faction", faction_signal,
+                    sender_actor=sender,
+                    content_id=f"sig:faction:{day}:{town}:{other}:{self._sig_seq}",
+                    provenance=f"CommunicationLayer:{town}:{day}:delay={d}"))
+                self._sig_seq += 1
                 self.signals_queued.append(DelayedSignal(
-                    day, day + d, town, other, "price", price_signal))
+                    day, day + d, town, other, "price", price_signal,
+                    sender_actor=sender,
+                    content_id=f"sig:price:{day}:{town}:{other}:{self._sig_seq}",
+                    provenance=f"CommunicationLayer:{town}:{day}:delay={d}"))
+                self._sig_seq += 1
         due = [s for s in self.signals_queued if s.day_delivered <= day]
         self.signals_delivered.extend(due)
         self.signals_queued = [s for s in self.signals_queued

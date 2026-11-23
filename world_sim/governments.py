@@ -248,6 +248,18 @@ BUR_UNILATERAL_GRIEVANCE = 0.02
 BUR_UNILATERAL_GRIEVANCE_DECAY = 0.001
 BUR_UNILATERAL_SUPPORT_MARGIN = 0.05
 BUR_DISCRETION_MAX = 0.10
+# GP-A (register 4842-4857, re-set 4858-4868): per-dyad external posture
+# + treaty records. Every figure below is a filed constant with a
+# build-tree justification in the build report; none is tuned after
+# filing (O7 binds: zero treaties under the filed figures is a
+# finding, never a re-tune). T/P/C come from the BUILD-tree
+# two-country harness distributions, post-decay (correction C-R1).
+GP_A_DISCOUNT_FACTOR = 0.99  # one filed constant in (0, 1), all dyads
+GP_A_TREATY_TENSION_T = 0.5  # tension > T, single number in (0, 1.0]
+GP_A_POSTURE_P_RANGE = (0.20, 0.80)  # p = econ share of a in (a, b)
+GP_A_POSTURE_C_RANGE = (0.30, 0.90)  # c = 0.5*tension + 0.25*tariff + 0.25*trade_share
+GP_A_POSTURE_SCORE_WEIGHT = 0.20  # score_routed posture term weight
+GP_A_TREATY_SCORE_BONUS = 0.05  # score_routed treaty term, live treaty only
 # One staff step is worth one policy-step unit in stance terms:
 # policy deltas are 0.10-0.20, so an unscaled staff stance
 # (influence x share, up to ~0.9) would swamp every policy stance
@@ -579,6 +591,37 @@ class PackageRecord:
     unilateral: bool = False
 
 
+@dataclass
+class PostureRecord:
+    """GP-A (GP1): one government's per-dyad external posture, one
+    row per ordered dyad per stepped day, written by
+    GovernmentsWorld._step_posture_and_treaties. p = live treasury
+    share of a in (a, b); c = conflict pressure from live tension,
+    live tariff rates and live settlement value; stake = settlement
+    value in the trailing 7-day window (0.0 when no trade)."""
+    dyad: Tuple[str, str]
+    day: int
+    stake: float
+    p: float
+    c: float
+    discount_factor: float
+
+
+@dataclass
+class TreatyRecord:
+    """GP-A (GP2): one live agreement record. kind admits "alliance"
+    (register 4842-4857 Q1). The writer fires only under the re-set
+    trigger (register 4858-4868 Q2): tension > T AND p/c inside the
+    filed ranges, both seeds, both directions of every ordered dyad."""
+    parties: Tuple[str, str]
+    kind: str  # accord | alliance
+    terms: Dict[str, float]
+    formed_day: int
+    tension_at_formation: float
+    p_at_formation: float
+    c_at_formation: float
+
+
 class GovernmentsWorld:
     """UnifiedWorld plus county / state / country governments."""
 
@@ -622,6 +665,10 @@ class GovernmentsWorld:
         # stepped day (see TaxPayment). Plain dataclass rows, so the
         # record survives checkpoint save/load with the world graph.
         self.tax_payments: List[TaxPayment] = []
+        # GP-A (GP1/GP2): stores live on GovernmentsWorld, never
+        # fields on Government (register 4842-4857 Q1).
+        self.posture_records: List[PostureRecord] = []
+        self.treaties: List[TreatyRecord] = []
         # Fiscal-step treasury credit per day, measured from the
         # treasury objects themselves (revenue_total delta around
         # the fiscal credit calls): {day: {"country": ..,
@@ -850,7 +897,93 @@ class GovernmentsWorld:
                 opposition = min(0.30, opposition + fac["influence"] * 0.10)
         return support, opposition
 
-    def score_routed(self, app: RoutedPermit, gov: Government) -> Tuple[str, float, Dict[str, float]]:
+    def _step_posture_and_treaties(self) -> None:
+        """GP-A: one PostureRecord row per ordered dyad per stepped day
+        (GP1) + the treaty writer (GP2, re-set trigger 4858-4868 Q2).
+
+        Runs after _decide_routed, so a permit decision on day d
+        reads the day-(d-1) posture row; the tension read is the
+        latest BorderCoreWorld level (previous day's write on the
+        first days, same-day thereafter — GovernmentsWorld steps
+        before BorderCoreWorld._step_tension each day). Returns early
+        with no rows on the canonical runner (one registry entry)
+        and when no BorderCoreWorld is reachable, so the canonical
+        md5 cannot move through this path. Trade is RECORDED as a
+        diagnostic (stake / trade_share), never a trigger leg.
+        """
+        border = self.unified._find_outer_world("BorderCoreWorld")
+        if border is None:
+            return
+        entries = self._registry().entries_in_order()
+        cids = [e.country_id for e in entries]
+        if len(cids) < 2:
+            return
+        by_id = {e.country_id: e for e in entries}
+        day = self.day
+        start = day - 7 + 1  # trailing 7-day window, same as tension
+        for a in cids:
+            for b in cids:
+                if a == b:
+                    continue
+                dyad = (a, b)
+                gov_a = self.governments.get(by_id[a].government_id)
+                gov_b = self.governments.get(by_id[b].government_id)
+                if gov_a is None or gov_b is None:
+                    continue
+                econ_a = float(gov_a.treasury)
+                econ_b = float(gov_b.treasury)
+                total = econ_a + econ_b
+                p = (econ_a / total) if total > 0 else 0.5
+                p = min(1.0, max(0.0, p))
+                tension = float(border._tension_level(a, b))
+                rates = [v for (imp_c, _g), v in border.tariffs.items()
+                         if imp_c == b]
+                tariff_mean = (sum(rates) / len(rates)) if rates else 0.0
+                trade_value = 0.0
+                trade_total = 0.0
+                for s in border.settlements:
+                    if s.get("day", 0) < start or s.get("day", 0) > day:
+                        continue
+                    v = float(s.get("value_dollars", 0.0))
+                    trade_total += v
+                    if s.get("direction") == dyad:
+                        trade_value += v
+                trade_share = (trade_value / trade_total) if trade_total > 0 else 0.0
+                c = min(1.0, max(0.0, 0.5 * tension + 0.25 * tariff_mean
+                                  + 0.25 * trade_share))
+                self.posture_records.append(PostureRecord(
+                    dyad=dyad, day=day, stake=round(trade_value, 2),
+                    p=round(p, 6), c=round(c, 6),
+                    discount_factor=GP_A_DISCOUNT_FACTOR))
+                # Re-set treaty trigger: tension + posture ONLY.
+                if tension > GP_A_TREATY_TENSION_T \
+                        and GP_A_POSTURE_P_RANGE[0] <= p <= GP_A_POSTURE_P_RANGE[1] \
+                        and GP_A_POSTURE_C_RANGE[0] <= c <= GP_A_POSTURE_C_RANGE[1] \
+                        and not any(t.parties == dyad for t in self.treaties):
+                    self.treaties.append(TreatyRecord(
+                        parties=dyad, kind="accord",
+                        terms={"stake_share": round(p, 6),
+                               "side_payment": 0.0},
+                        formed_day=day,
+                        tension_at_formation=round(tension, 6),
+                        p_at_formation=round(p, 6),
+                        c_at_formation=round(c, 6)))
+
+    def posture_for(self, a: str, b: str) -> Optional[PostureRecord]:
+        """Latest PostureRecord for ordered dyad (a, b), or None."""
+        for row in reversed(self.posture_records):
+            if row.dyad == (a, b):
+                return row
+        return None
+
+    def treaty_for(self, a: str, b: str) -> Optional[TreatyRecord]:
+        """Latest live TreatyRecord for ordered dyad (a, b), or None."""
+        for t in reversed(self.treaties):
+            if t.parties == (a, b):
+                return t
+        return None
+
+    def score_routed(self, app: RoutedPermit, gov: Government, dyad: Optional[Tuple[str, str]] = None) -> Tuple[str, float, Dict[str, float]]:
         """Extension of the construction permit formula (see docstring)."""
         cw = self.unified.cw
         sector_wf = sum(e.workforce for e in cw.operations.values()
@@ -896,6 +1029,17 @@ class GovernmentsWorld:
         saturation = -gov.precedent_fear * 0.05 if same_count >= 5 else 0.0
         holder_term = (gov.holder.influence - 0.5) * 0.20
         backing = 0.05 if (app.kind == "national_grid" and self.grid_backing > 0.10) else 0.0
+        # GP-A (GP1/GP2): the live posture reader. A dyad is passed
+        # only by cross-border callers (BorderCoreWorld._trader_permit);
+        # domestic callers pass none and both terms are exactly 0.0.
+        posture_term = 0.0
+        treaty_term = 0.0
+        if dyad is not None:
+            row = self.posture_for(dyad[0], dyad[1])
+            if row is not None:
+                posture_term = (row.p - 0.5) * GP_A_POSTURE_SCORE_WEIGHT
+            if self.treaty_for(dyad[0], dyad[1]) is not None:
+                treaty_term = GP_A_TREATY_SCORE_BONUS
         score = (0.50
                  + economic * gov.economic_weight * 0.30
                  - app.risk * effective_safety * 1.20
@@ -904,7 +1048,8 @@ class GovernmentsWorld:
                  + (gov.reputation - 0.5) * 0.40
                  + net
                  + (gov.trust - 0.5) * 0.20
-                 + saturation + holder_term + backing)
+                 + saturation + holder_term + backing
+                 + posture_term + treaty_term)
         score = max(0.0, min(1.0, score))
         breakdown = {
             "baseline": 0.50, "economic": round(economic * gov.economic_weight * 0.30, 3),
@@ -918,6 +1063,8 @@ class GovernmentsWorld:
             "saturation": round(saturation, 3),
             "office_holder": round(holder_term, 3),
             "country_backing": round(backing, 3),
+            "posture": round(posture_term, 3),
+            "treaty": round(treaty_term, 3),
             "effective_safety": round(effective_safety, 3),
             "safety_floor": round(safety_floor, 3),
             "building_code_adj": round(building_adj, 3),
@@ -2279,6 +2426,9 @@ class GovernmentsWorld:
         self._maybe_policy_change()
         self._generate_routed()
         self._decide_routed()
+        # GP-A: daily posture rows + treaty writer, after the routed
+        # decisions (which may read the rows), before bargaining.
+        self._step_posture_and_treaties()
         # Bargaining AFTER queue processing, BEFORE fiscal: agreed
         # packages wait from the next day's processing, and any
         # staff-target change lands in the fiscal step only after

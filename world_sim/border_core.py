@@ -58,6 +58,12 @@ SCAN_THRESHOLD = 10.0           # §5.1: surplus > 10 AND shortage > 10
 FORMATION_THRESHOLD = 10.0      # §3.2: trailing-7-day mean demand/day
 FORMATION_WINDOW = 7            # §3.2: trailing-7-day window
 TENSION_WINDOW_DAYS = 7         # panel 2026-11-04 Q2: trailing window
+# GP-A re-rule 4858-4868 Q3: geometric decay toward 0.0 on
+# empty-window days only. Retention 0.9 per day -> half-life
+# ln(0.5)/ln(0.9) = 6.58 days, about one tension window; a
+# one-day spike decays to half inside the window it was earned in.
+# Single filed constant, same for all dyads; gate verifies constancy.
+TENSION_RETENTION = 0.9
 TRADER_LARGE_VALUE = 500.0     # §3.8: large/sensitive shipment value
 HELD_GRACE_DAYS = 10            # §3.6: confiscation after 10-day grace
 REDUCED_HOURS_DAYS = 30         # §3.7: customs < $0 for 30 days
@@ -238,6 +244,12 @@ class TensionRecord:
     delivered: int = 0
     tariff_downs: int = 0
     window_days: int = 7
+    # GP-A (GP18 -> _step_tension): attributed-news grievance summed
+    # for this ordered dyad in the trailing window, 0.0 when no
+    # MediaWorld is reachable (standalone border harness) or no
+    # cross-dyad news exists. Added into friction, never a level
+    # of its own.
+    news_grievance: float = 0.0
 
 
 # ------------------------------------------------------------------ world
@@ -344,16 +356,49 @@ class BorderCoreWorld:
              for other in self._countries() if other != imp_c),
             default=0.0)
 
+    def _news_grievance(self, a: str, b: str, day: int, start: int,
+                        media) -> float:
+        """GP-A (Q4): attributed-news grievance for ordered dyad
+        (a, b) in the trailing window. Sums grievance over DELIVERED
+        NewsSignal rows whose sender_actor is a and whose to_town
+        sits in b. Returns 0.0 when no MediaWorld is reachable
+        (standalone border harness: base._find_obj finds none) or
+        no such news exists. The read path is base._find_obj
+        ("MediaWorld") — resolved once per day in _step_tension;
+        no runner edit, no new world module (4858-4868 Q4)."""
+        if media is None:
+            return 0.0
+        total = 0.0
+        for sig in getattr(media, "news_delivered", []) or []:
+            if sig.day_delivered < start or sig.day_delivered > day:
+                continue
+            if getattr(sig, "sender_actor", "") != a:
+                continue
+            if self._country_of_town(sig.to_town) != b:
+                continue
+            total += float(sig.grievance)
+        return total
+
     def _step_tension(self) -> None:
         """Daily tension writer. Runs at the end of step(),
         after border + government steps, before any war or
         media consumer reads the record. One record per
-        ordered pair per day."""
+        ordered pair per day.
+        GP-A re-rule 4858-4868 Q3 AMENDS the latch only: on an
+        empty window the level now decays geometrically toward 0.0
+        (TENSION_RETENTION per day) instead of carrying forward
+        forever. Q4 adds attributed-news grievance into friction.
+        Canonical effect: none — the <2-countries early return
+        fires before any of this on the canonical runner."""
         self._ensure_tension_state()
         if len(self._countries()) < 2:
             return
         day = self.day
         start = day - TENSION_WINDOW_DAYS + 1
+        # Q4 read path: one MediaWorld lookup per day; None on the
+        # standalone harness (no MediaWorld in the base graph).
+        media = self.base._find_obj("MediaWorld") \
+            if hasattr(self.base, "_find_obj") else None
         for pair in self._ordered_pairs():
             a, b = pair
             denied = refused = tariff_ups = 0
@@ -391,12 +436,15 @@ class BorderCoreWorld:
                     continue
                 if s.get("direction") == (a, b):
                     delivered += 1
-            friction = denied + refused + tariff_ups
+            news_grievance = self._news_grievance(a, b, day, start, media)
+            friction = denied + refused + tariff_ups + news_grievance
             calm = approved + delivered + tariff_downs
             if friction + calm > 0:
                 level = friction / (friction + calm)
             else:
-                level = self.tension_levels.get(pair, 0.0)
+                # Q3 decay: empty window no longer latches the level
+                # forever; it decays toward 0.0 at TENSION_RETENTION.
+                level = self.tension_levels.get(pair, 0.0) * TENSION_RETENTION
             if pair not in self.tension_baseline:
                 self.tension_baseline[pair] = level
             baseline = self.tension_baseline[pair]
@@ -408,6 +456,7 @@ class BorderCoreWorld:
                 denied=denied, refused=refused,
                 tariff_ups=tariff_ups, approved=approved,
                 delivered=delivered, tariff_downs=tariff_downs,
+                news_grievance=round(news_grievance, 6),
                 window_days=TENSION_WINDOW_DAYS))
 
     def _market(self):
@@ -1469,7 +1518,11 @@ class BorderCoreWorld:
             submitted_day=self.day, decision_day=self.day)
         if permit is not None:
             app.delay_count = permit.delay_count
-        decision, score, breakdown = govw.score_routed(app, gov)
+        # GP-A: pass the ordered dyad so score_routed's live posture
+        # reader can price it; domestic callers pass none (terms 0.0).
+        dyad = (exp_country, imp_c) \
+            if exp_country and exp_country != imp_c else None
+        decision, score, breakdown = govw.score_routed(app, gov, dyad=dyad)
         breakdown = dict(breakdown)
         term, _tension_day = self._tension_breakdown_term(
             exp_country or "", imp_c)

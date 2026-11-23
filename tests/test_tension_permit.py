@@ -9,7 +9,9 @@ from world_sim.neutral_gen import (
 import pytest
 
 from world_sim.country_registry import generate_second_entry
-from world_sim.border_core import BorderCoreWorld, TraderPermit
+from world_sim.border_core import (
+    BorderCoreWorld, TENSION_RETENTION, TraderPermit,
+)
 
 
 def _two_country():
@@ -99,7 +101,12 @@ def test_writer_single_country_is_inert():
     assert w.tension_records == []
 
 
-def test_writer_carries_level_forward_without_events():
+def test_writer_decays_level_without_events():
+    """GP-A re-rule Q3 (register 4858-4868): the tension latch is NOT
+    accepted — on an empty 7-day window the level decays
+    geometrically toward 0.0 (TENSION_RETENTION per empty-window
+    step) instead of carrying forward forever. Baseline stays
+    frozen at the day-1 level, so delta goes negative."""
     w = _two_country()
     w.day = 1
     w.permits[("t1", SECOND_COUNTRY_ID, "Food")] = _permit("denied", 1)
@@ -110,8 +117,9 @@ def test_writer_carries_level_forward_without_events():
     rec = [r for r in w.tension_records
            if r.pair == (PRIMARY_COUNTRY_ID, SECOND_COUNTRY_ID)
            and r.day == 9][0]
-    assert rec.level == 1.0  # no events in window; level carries
-    assert rec.baseline == 1.0 and rec.delta == 0.0
+    assert rec.level == pytest.approx(TENSION_RETENTION)
+    assert rec.baseline == 1.0
+    assert rec.delta == pytest.approx(TENSION_RETENTION - 1.0)
 
 
 def test_step_writes_tension_records_daily():
