@@ -35,6 +35,17 @@ def _pilot(days=360, seed=SEED):
                               capital_town=TOWN_IRON)
     samples = {}
     diag = {"stalled_days": {}, "sites": {}, "stock": {}}
+    seeded_metal = {}
+    metal_eod_days = 0
+    # N6 pilot accounting (diagnostic-only, mine re-rule Q1): cumulative
+    # mine credit per (town, resource) from the _t16 production record
+    # vs the independent sum over live mine op-days (opening-day ops
+    # excluded: the feed runs before _advance_sites, so an op opened
+    # today is credited 0 today); each op-day eff must be <= the
+    # town's resource potential (formation cap).
+    n6_credit = {}
+    n6_opday_eff = {}
+    n6_potential_violations = []
     for day in range(1, days + 1):
         if day == 22:
             try:
@@ -42,6 +53,35 @@ def _pilot(days=360, seed=SEED):
             except Exception:
                 pass
         world.step()
+        rec = world.cw._t16_draw_day().get(day, {}) or {}
+        for (town, good), qty in (rec.get("production", {}) or {}).items():
+            if good in ("coal", "iron_ore", "timber"):
+                n6_credit[(town, good)] = (
+                    n6_credit.get((town, good), 0.0) + float(qty))
+        for op in world.cw.operations.values():
+            if getattr(op, "kind", None) != "mine":
+                continue
+            if getattr(op, "opened_day", 0) == day:
+                continue
+            res = getattr(op, "resource", None)
+            eff = float(getattr(op, "effective_capacity", 0.0) or 0.0)
+            if eff <= 0:
+                continue
+            n6_opday_eff[(op.town, res)] = (
+                n6_opday_eff.get((op.town, res), 0.0) + eff)
+            pot = float(world.cw.towns[op.town].resources.get(res, 0.0))
+            if eff > pot + TOL:
+                n6_potential_violations.append(
+                    (day, op.town, res, eff, pot))
+        if day in (60, 360):
+            seeded_metal[day] = float(
+                world.cw.tc1_seeding_totals().get("seeded_metal", 0.0))
+        if day >= 61:
+            eod = rec.get("stock_eod", {}) or {}
+            metal_eod = sum(v for k, v in eod.items()
+                            if k.endswith("|metal"))
+            if metal_eod > 0.0:
+                metal_eod_days += 1
         if day in (30, 60, 360):
             samples[day] = len(world.cw.operations)
         if day in (60, 360):
@@ -51,6 +91,11 @@ def _pilot(days=360, seed=SEED):
                     "town": s.town, "progress": s.progress,
                     "stalled_days": s.stalled_days}
                 for s in world.cw.sites.values()}
+    diag["seeded_metal"] = seeded_metal
+    diag["metal_eod_gt0_days_61_360"] = metal_eod_days
+    diag["n6_credit"] = n6_credit
+    diag["n6_opday_eff"] = n6_opday_eff
+    diag["n6_potential_violations"] = n6_potential_violations
     diag["stock"] = {
         t: {g: float(world.cw.warehouse_stock_in_town(t, g)) for g in GOODS}
         for t in sorted(world.cw.towns)}
@@ -65,23 +110,46 @@ def _pilot(days=360, seed=SEED):
 
 
 def test_pilot_acceptance_ops():
-    # Ruled bar, Stage 1 (re-rule #2, register 4902-4915): d60 ops >
-    # 30 AND d360 ops > 60 AND toolmakers >= 10 at d360 AND the
-    # defer freeze broken (no site at progress 0 with stalled_days 0
-    # for 300 days while warehouse stock > 0 for a short good).
-    # Build-tree measurement (seed 20261024): d60 73, d360 73, 16
-    # toolmakers. The d360 > 300 bound lives in the mine lane's bar
-    # now (Stage 2); this lane closes as the tools-link partial.
-    # The prior d360 > 300 assertion is REPLACED by the Stage 1
-    # assertions below, not deleted without replacement.
+    # Ruled bar, Stage 2 RE-DERIVED (mine re-rule #2, register
+    # 4970-4979 Q1): d60 ops > 30 AND d360 ops > 80 AND toolmakers
+    # >= 10 at d360 AND the mine-cause binding (9 mine ops live +
+    # 6/6 waivers at the measured totals + N6 pilot diff 0.0 AND
+    # d360 83 > parent plateau 73). Seeded-metal growth and metal
+    # eod are DIAGNOSTICS ONLY (Q3): seeded metal is frozen on
+    # both trees (36 toolmakers draw 100% of the post-draw residual
+    # -> seed 0); metal eod 0 days = full-draw proof (control 0
+    # toolmakers -> 300/300, seeded 16/36 toolmakers -> 0/300 both
+    # trees). d360 > 300 is ABANDONED as a Stage 2 bound (no
+    # measured basis on any tree) and MOVED to the
+    # materials-supply lane's bar. The bar is strict on every bound.
     world, samples, diag = _pilot()
     cw = world.cw
     assert samples[60] > 30
-    assert samples[360] > 60
+    assert samples[360] > 80
+    assert samples[360] > 73
     toolmakers = sum(
         1 for o in cw.operations.values()
         if getattr(o, "output", "") == "tools")
     assert toolmakers >= 10
+    # Seeded-metal + metal eod are diagnostics only (Q3) -- filed
+    # per-day in diag and in the builder's filed probe log, never
+    # bound: frozen 239.52 on the build tree (parent 321.098);
+    # 0 eod days on the build tree. No assert here by design.
+    # Mine-cause binding (Q1, replaced): the ops growth
+    # decomposes to a mine-form cause -- 9 mine ops live, all 6
+    # waivers fired at the measured totals, N6 pilot accounting
+    # exact, and d360 beats the parent plateau.
+    mine_ops = [o for o in cw.operations.values()
+                if getattr(o, "kind", None) == "mine"]
+    assert len(mine_ops) == 9
+    waiver_totals = cw.mine_waiver_totals()
+    assert waiver_totals["waived_lumber"] == pytest.approx(42.88, abs=1e-6)
+    assert waiver_totals["waived_metal"] == pytest.approx(32.16, abs=1e-6)
+    assert waiver_totals["waived_tools"] == pytest.approx(53.60, abs=1e-6)
+    n6_max_diff = max(
+        [abs(c - diag["n6_opday_eff"].get(k, 0.0))
+         for k, c in diag["n6_credit"].items()] or [0.0])
+    assert n6_max_diff <= TOL
     # B1 proof (C1, re-rule #3): zero ConstructionWorld defers on
     # the market-absent pilot (per-world counter; the shared total
     # aggregates 8 worlds), and the stall counter strictly
@@ -125,22 +193,43 @@ def test_pilot_acceptance_ops():
     assert cw.tools_pool_draw_total == 0.0
     assert all(float(cw.pool_stock(c).get("tools", 0.0)) == 0.0
                for c in cw.capital_by_country)
+    # N6 (pilot accounting, diagnostic-only, mine re-rule Q1): the
+    # fallback feed credits eff per live mine op-day, so cumulative
+    # credit == the independent op-day sum per (town, resource);
+    # every op-day eff is <= the town's resource potential. The
+    # decrement side is 0.0 in the pilot (planet stocks unattached)
+    # and is filed, not asserted -- N6 binds on attached worlds
+    # (canonical leg (a)) only.
+    for key, credit in diag["n6_credit"].items():
+        assert abs(credit - diag["n6_opday_eff"].get(key, 0.0)) <= TOL
+    for key in diag["n6_opday_eff"]:
+        assert key in diag["n6_credit"]
+    assert diag["n6_potential_violations"] == []
     # The validate alarm stays silent.
     assert cw.validate().passed
 
 
 def test_seeding_disabled_control_reproduces_baseline(
         monkeypatch):
-    # Control run (seeding disabled, B1 on): reproduces the B1-on
-    # baseline exactly -- ops 21/21/21, capital $901,017.76, no
-    # seeding (C2, re-rule #3 register 4916-4927).
+    # Control run (seeding disabled, B1 on): reproduces the
+    # RE-ANCHORED baseline exactly -- ops 16/18/19, capital
+    # $807,784.84, toolmakers 0, no seeding (mine re-rule #2,
+    # register 4970-4979 Q4). Old pins 21/21/21 + $901,017.76 are
+    # VOID. Mechanism: latch + cap fix SOLE mover (neither
+    # seeding-gated; feed inert in pilot/control, timber neutral).
+    # Parent control toolmakers = 0 (16 is the parent SEEDED count).
     monkeypatch.setenv("TC1_DISABLE_SEEDING", "1")
     world, samples, _diag = _pilot()
     cw = world.cw
-    assert samples[30] == 21
-    assert samples[60] == 21
-    assert samples[360] == 21
-    assert cw.capital == pytest.approx(901017.76, abs=0.01)
+    assert samples[30] == 16
+    assert samples[60] == 18
+    assert samples[360] == 19
+    assert cw.capital == pytest.approx(807784.84, abs=0.01)
+    toolmakers = sum(
+        1 for o in cw.operations.values()
+        if getattr(o, "output", "") == "tools")
+    assert toolmakers == 0
+    assert cw._tc1_market_present is False
     totals = cw.tc1_seeding_totals()
     assert all(v == 0.0 for v in totals.values())
     assert cw.validate().passed
