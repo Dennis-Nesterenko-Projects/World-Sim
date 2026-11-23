@@ -96,6 +96,7 @@ from world_sim.neutral_gen import (
 )
 
 import math
+import os
 import random
 import re
 from dataclasses import dataclass, field
@@ -1045,6 +1046,20 @@ class ConstructionWorld:
         self.tools_salvaged_destroyed_total: float = 0.0
         self.tools_day: Dict[int, Dict[str, float]] = {}
         self._tc1_pre_fix_control: bool = False
+        # TC1 defect fix (re-rule register 4888-4901, A1-A3):
+        # market-absent residual-transfer warehouse seeding.
+        # _tc1_market_present is True only when a MarketWorld is
+        # attached (set by MarketWorld.__init__ at construction);
+        # the seeding runs only while it is False. Set once at
+        # world construction, never flipped within a run (N5).
+        # The seeded / capacity-unseeded counters are diagnostics
+        # only (N1/N3) and never feed any rule or total; keyed
+        # (day, town, good). Created lazily where used, so old
+        # checkpoints lack them safely.
+        self._tc1_market_present: bool = False
+        self._tc1_seeded_day: Dict[Tuple[int, str, str], float] = {}
+        self._tc1_unseeded_capacity_day: Dict[
+            Tuple[int, str, str], float] = {}
         self.sites_started: int = 0
         self.sites_opened: int = 0
         self.sites_stalled_days: int = 0
@@ -5050,6 +5065,118 @@ class ConstructionWorld:
                 "warehouse_drawn_by_town": {}}
         return rec
 
+    _TC1_SEED_GOODS = ("lumber", "metal", "tools", "housing_material")
+
+    def tc1_seeding_totals(self) -> Dict[str, float]:
+        """TC1 defect-fix diagnostics (N1/N3): cumulative seeded and
+        capacity-unseeded quantities per good, plus shadow value at
+        MAT_PRICES. Keys: seeded_<good>, unseeded_capacity_<good>,
+        seeded_value, unseeded_value. Diagnostics only; never feeds
+        any rule or total. Created lazily; old checkpoints lack the
+        counters."""
+        totals: Dict[str, float] = {}
+        seeded = getattr(self, "_tc1_seeded_day", {}) or {}
+        uncap = getattr(self, "_tc1_unseeded_capacity_day", {}) or {}
+        for good in self._TC1_SEED_GOODS:
+            totals["seeded_" + good] = sum(
+                float(v) for (_d, _t, g), v in seeded.items()
+                if g == good)
+            totals["unseeded_capacity_" + good] = sum(
+                float(v) for (_d, _t, g), v in uncap.items()
+                if g == good)
+        totals["seeded_value"] = sum(
+            totals["seeded_" + g] * MAT_PRICES[g]
+            for g in self._TC1_SEED_GOODS)
+        totals["unseeded_value"] = sum(
+            totals["unseeded_capacity_" + g] * MAT_PRICES[g]
+            for g in self._TC1_SEED_GOODS)
+        return totals
+
+    def _tc1_seed_warehouses(self) -> None:
+        """TC1 defect fix (re-rule register 4888-4901, A1-A3):
+        market-absent residual-transfer warehouse seeding.
+
+        Runs once per step, after _t16_feed_and_draw_inputs and
+        before _advance_sites, ONLY when no MarketWorld is attached
+        (cw._tc1_market_present False -- set by MarketWorld.__init__
+        at construction). On a market-attached world this is a
+        no-op, so the canonical chain is byte-identical.
+
+        Lumber/metal seed ONLY as the post-_t16 residual,
+        TRANSFERRED out of _input_stock (the _input_stock decrement
+        is the debit; the same units never sit in two ledgers).
+        The residual is already net of the day's transform draws
+        (the fulfillment events). Tools/housing_material seed at
+        eff * fulfillment per op (their _t16 feed covers mines +
+        metal/lumber only, so the warehouse credit is the sole
+        landing; an op that did not get its inputs does not seed
+        its full output). Every credit is capped by
+        warehouse_capacity_remaining of the first facility in
+        entity_id order (salvage pattern); the unlanded remainder
+        is recorded, never booked destroyed. No payment (no
+        MarketWorld steps in the pilot, so no clearing and no price
+        basis; no recipient Company, so no capital debit)."""
+        if getattr(self, "_tc1_market_present", False):
+            return
+        if os.environ.get("TC1_DISABLE_SEEDING") == "1":
+            return
+        stock = getattr(self, "_input_stock_by_town", None)
+        t16_day = self._t16_draw_day().get(self.day, {})
+        fulfillment = t16_day.get("fulfillment", {}) or {}
+        seed: Dict[Tuple[str, str], float] = {}
+        if stock:
+            for (town, good), qty in list(stock.items()):
+                if good not in ("lumber", "metal"):
+                    continue
+                qty = float(qty or 0.0)
+                if qty <= 0.0:
+                    continue
+                key = (str(town), good)
+                seed[key] = seed.get(key, 0.0) + qty
+        for op in self.operations.values():
+            out = getattr(op, "output", None)
+            if out not in ("tools", "housing_material"):
+                continue
+            eff = float(getattr(op, "effective_capacity", 0.0) or 0.0)
+            if eff <= 0.0:
+                continue
+            frec = fulfillment.get(getattr(op, "entity_id", ""), {})
+            ful = (float(frec.get("fulfillment", 1.0))
+                   if isinstance(frec, dict) else 1.0)
+            qty = eff * ful
+            if qty <= 0.0:
+                continue
+            key = (str(getattr(op, "town", "")), out)
+            seed[key] = seed.get(key, 0.0) + qty
+        if not seed:
+            return
+        seeded_day = getattr(self, "_tc1_seeded_day", None)
+        if seeded_day is None:
+            seeded_day = self._tc1_seeded_day = {}
+        uncap_day = getattr(self, "_tc1_unseeded_capacity_day", None)
+        if uncap_day is None:
+            uncap_day = self._tc1_unseeded_capacity_day = {}
+        for key, qty in sorted(seed.items()):
+            town, good = key
+            facs = self.facilities_in_town(town, good)
+            credited = 0.0
+            if facs:
+                room = self.warehouse_capacity_remaining(facs[0], good)
+                credited = min(qty, max(0.0, float(room or 0.0)))
+                if credited > 0.0:
+                    facs[0].stock[good] = float(
+                        facs[0].stock.get(good, 0.0)) + credited
+            if credited > 0.0:
+                dkey = (self.day, town, good)
+                seeded_day[dkey] = seeded_day.get(dkey, 0.0) + credited
+                if good in ("lumber", "metal") and stock is not None:
+                    stock[(town, good)] = max(
+                        0.0, float(stock.get((town, good), 0.0))
+                        - credited)
+            if qty - credited > 0.0:
+                dkey = (self.day, town, good)
+                uncap_day[dkey] = uncap_day.get(dkey, 0.0) + (qty - credited)
+
     def step(self) -> None:
         self.day += 1
         # Production scaling, step 0: fold yesterday's published food
@@ -5169,6 +5296,11 @@ class ConstructionWorld:
         # production, then draw transform inputs from it (same
         # day, before grid allocation).
         self._t16_feed_and_draw_inputs()
+        # TC1 defect fix (re-rule register 4888-4901, A3): one
+        # seeding step after _t16 (residual known) and before
+        # _advance_sites (sites see stock the same day, lag 0).
+        # No-op on any market-attached world.
+        self._tc1_seed_warehouses()
         # Grid: maintenance first (existing infrastructure before new
         # construction), then generation/allocation for today.
         self._grid_maintenance()
