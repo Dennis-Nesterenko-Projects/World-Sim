@@ -564,3 +564,22 @@ def test_tc5_ten_day_driven_run(monkeypatch, seed):
     assert days_staged == 10
     passed, _checks, gaps = w.validate()
     assert passed and not gaps
+
+def test_tension_decay_on_empty_window():
+    """GP-A re-rule Q3: an empty 7-day window decays the level
+    geometrically (retention 0.9/day) instead of latching it
+    forever. No events exist in this fresh two-country world, so
+    both ordered dyads take the decay branch."""
+    from world_sim.border_core import TENSION_RETENTION
+    w = _two_country()
+    w.day = 10
+    w._ensure_tension_state()
+    pair = w._ordered_pairs()[0]
+    w.tension_levels[pair] = 1.0
+    w._step_tension()
+    assert w.tension_levels[pair] == pytest.approx(TENSION_RETENTION)
+    w._step_tension()
+    assert w.tension_levels[pair] == pytest.approx(TENSION_RETENTION ** 2)
+    recs = [r for r in w.tension_records if r.pair == pair]
+    assert len(recs) == 2
+    assert all(r.news_grievance == 0.0 for r in recs)

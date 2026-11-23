@@ -172,3 +172,24 @@ def test_service_funding_cut_hurts():
     cut = w.town_grievance(TOWN_IRON)
     assert cut > funded
     assert abs((cut - funded) - 0.05) < 1e-6
+
+def test_gp_a_posture_and_treaty_records():
+    """GP-A (GP1/GP2): record shapes; TreatyRecord kind admits
+    "alliance"; posture_for/treaty_for read the latest row and
+    return None for the reverse dyad."""
+    from world_sim.governments import PostureRecord, TreatyRecord
+    w = _world()
+    assert w.posture_records == []
+    assert w.treaties == []
+    w.posture_records.append(PostureRecord(
+        dyad=("stonemont", "kelhart"), day=1, stake=0.0, p=0.5, c=0.4,
+        discount_factor=0.99))
+    w.treaties.append(TreatyRecord(
+        parties=("stonemont", "kelhart"), kind="alliance",
+        terms={"stake_share": 0.5}, formed_day=1,
+        tension_at_formation=0.6, p_at_formation=0.5,
+        c_at_formation=0.4))
+    assert w.posture_for("stonemont", "kelhart").p == 0.5
+    assert w.treaty_for("stonemont", "kelhart").kind == "alliance"
+    assert w.posture_for("kelhart", "stonemont") is None
+    assert w.treaty_for("kelhart", "stonemont") is None

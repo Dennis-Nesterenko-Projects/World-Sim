@@ -337,6 +337,12 @@ class NewsSignal:
     to_town: str
     grievance: float
     seq: int = 0
+    # GP-A (GP18): sender actor (country of from_town), content
+    # identifier (unique per signal), provenance (layer + origin +
+    # day). Assigned by _queue_news, the only append path.
+    sender_actor: str = ""
+    content_id: str = ""
+    provenance: str = ""
     # Emission sequence (Tier A item 10, media buckets): assigned by
     # _queue_news in append order. Delivery re-sorts due signals by
     # seq so bucket drainage reproduces the old scan's emission
@@ -781,6 +787,21 @@ class MediaWorld:
             self._news_buckets_sync()
         sig.seq = self._news_seq
         self._news_seq += 1
+        # GP-A (GP18): attribution assigned here, the only append
+        # path for news_queued. sender_actor is the country of the
+        # sending town ("" when unresolvable); the content id is
+        # unique per signal (seq is emission-order unique). The
+        # CountryRegistry lives behind gov (self.registry is the
+        # CompanyRegistry — it has no country_of_town).
+        _gov = getattr(self, "gov", None)
+        _reg = _gov._registry() if _gov is not None \
+            and hasattr(_gov, "_registry") else None
+        _cofn = getattr(_reg, "country_of_town", None) \
+            if _reg is not None else None
+        sig.sender_actor = (_cofn(sig.from_town) or "") if _cofn else ""
+        sig.content_id = (f"news:{sig.day_sent}:{sig.from_town}:"
+                          f"{sig.to_town}:{sig.seq}")
+        sig.provenance = f"MediaWorld:{sig.from_town}:{sig.day_sent}"
         self.news_queued.append(sig)
         self._news_buckets.setdefault(sig.day_delivered, []).append(sig)
 
