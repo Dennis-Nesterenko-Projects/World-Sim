@@ -1006,8 +1006,9 @@ class ConstructionWorld:
         # {"world": <world class name>, "entity_id", "day"}. Rebuilt
         # daily; consumed by the market retry.
         self._deferred_warehouse_draws: List[Dict[str, object]] = []
-        self._warehouse_retry_stats: Dict[str, int] = {
-            "deferred": 0, "retried_ok": 0, "retried_stall": 0}
+        self._warehouse_retry_stats: Dict[str, object] = {
+            "deferred": 0, "retried_ok": 0, "retried_stall": 0,
+            "deferred_by_world": {}}
         # Recycling-credit remainder that found no warehouse to
         # land in (communication.py re-route): recorded, never silent.
         self._recycling_credit_gaps: List[Dict[str, object]] = []
@@ -1485,6 +1486,12 @@ class ConstructionWorld:
             {"world": world, "entity_id": entity_id, "day": self.day})
         self._warehouse_retry_stats["deferred"] = (
             self._warehouse_retry_stats.get("deferred", 0) + 1)
+        # C1 (re-rule #3): per-world defer count, keyed by the
+        # `world` arg. setdefault covers worlds restored without
+        # __init__ (checkpoint unpickle predating the key).
+        _by_world = self._warehouse_retry_stats.setdefault(
+            "deferred_by_world", {})
+        _by_world[world] = _by_world.get(world, 0) + 1
 
     # -- basic helpers --------------------------------------------------
     def distance(self, a: str, b: str) -> float:

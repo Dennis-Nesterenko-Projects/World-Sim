@@ -1,4 +1,4 @@
-"""Tests for the TC1 tool-chain restock fix (re-rule register 4888-4901; re-rule #2 register 4902-4915 adds B1 market-absent defer-disable and the staged bar).
+"""Tests for the TC1 tool-chain restock fix (re-rule register 4888-4901; re-rule #2 register 4902-4915 adds B1 market-absent defer-disable and the staged bar; re-rule #3 register 4916-4927 adds the C1 per-world defer counter and the C2 re-anchored control).
 
 Market-absent residual-transfer warehouse seeding: on worlds with no
 MarketWorld attached, ConstructionWorld seeds warehouse stock from
@@ -56,6 +56,11 @@ def _pilot(days=360, seed=SEED):
         for t in sorted(world.cw.towns)}
     diag["deferred"] = int(
         (world.cw._warehouse_retry_stats or {}).get("deferred", 0))
+    # Shared total stays a diagnostic only (8 worlds); the B1 proof
+    # reads the per-world counter (C1, re-rule #3).
+    diag["deferred_by_world"] = dict(
+        (world.cw._warehouse_retry_stats or {}).get(
+            "deferred_by_world", {}))
     return world, samples, diag
 
 
@@ -64,7 +69,7 @@ def test_pilot_acceptance_ops():
     # 30 AND d360 ops > 60 AND toolmakers >= 10 at d360 AND the
     # defer freeze broken (no site at progress 0 with stalled_days 0
     # for 300 days while warehouse stock > 0 for a short good).
-    # Build-tree measurement (seed 20261024): d60 79, d360 79, 23
+    # Build-tree measurement (seed 20261024): d60 73, d360 73, 16
     # toolmakers. The d360 > 300 bound lives in the mine lane's bar
     # now (Stage 2); this lane closes as the tools-link partial.
     # The prior d360 > 300 assertion is REPLACED by the Stage 1
@@ -77,9 +82,12 @@ def test_pilot_acceptance_ops():
         1 for o in cw.operations.values()
         if getattr(o, "output", "") == "tools")
     assert toolmakers >= 10
-    # B1 proof: zero defers on the market-absent pilot, and the
-    # stall counter strictly increases while shorts persist.
-    assert diag["deferred"] == 0
+    # B1 proof (C1, re-rule #3): zero ConstructionWorld defers on
+    # the market-absent pilot (per-world counter; the shared total
+    # aggregates 8 worlds), and the stall counter strictly
+    # increases while shorts persist.
+    assert cw._warehouse_retry_stats["deferred_by_world"].get(
+        "ConstructionWorld", 0) == 0
     assert diag["stalled_days"][360] > diag["stalled_days"][60]
     # Defer-freeze check: no site present at day 60 and day 360
     # with progress 0 and stalled_days 0 at both, while its town
@@ -123,15 +131,16 @@ def test_pilot_acceptance_ops():
 
 def test_seeding_disabled_control_reproduces_baseline(
         monkeypatch):
-    # Control run (seeding disabled): reproduces the step-0 baseline
-    # exactly -- ops 21/21/21, capital $802,330.52, no seeding.
+    # Control run (seeding disabled, B1 on): reproduces the B1-on
+    # baseline exactly -- ops 21/21/21, capital $901,017.76, no
+    # seeding (C2, re-rule #3 register 4916-4927).
     monkeypatch.setenv("TC1_DISABLE_SEEDING", "1")
     world, samples, _diag = _pilot()
     cw = world.cw
     assert samples[30] == 21
     assert samples[60] == 21
     assert samples[360] == 21
-    assert cw.capital == pytest.approx(802330.52, abs=0.01)
+    assert cw.capital == pytest.approx(901017.76, abs=0.01)
     totals = cw.tc1_seeding_totals()
     assert all(v == 0.0 for v in totals.values())
     assert cw.validate().passed
