@@ -160,6 +160,22 @@ def test_day1_pass_day2_gate_on_live_step():
     ps.seam_stock["iron_ore"][cell] = 0.0
     cw.step()
     assert not any("gate mine:no-seam" in line for line in cw._blocked_log)
+    # Permit pending after day 1 (measured: pending == 1, gate False);
+    # it clears DURING the day-2 step, so pending == 1 is asserted here,
+    # before day 2 — asserting it after day 2 reads 0.
+    assert cw._pending_town_resource_kind("MineTown", "iron_ore", "mine") == 1
+    cw.step()
+    assert not any("gate mine:no-seam" in line for line in cw._blocked_log)
+    # Ruled cap (>= 1) short-circuits day-2 try_form_mine while the day-1
+    # permit is still pending at the start of day 2: the gate is never
+    # reached, so the gate cannot fire on day 2. The permit's final
+    # decision lands during the day-2 step; wait until pending clears,
+    # then the next formation attempt reaches the gate.
+    for _ in range(30):
+        if cw._pending_town_resource_kind("MineTown", "iron_ore", "mine") == 0:
+            break
+        cw.step()
+    assert cw._pending_town_resource_kind("MineTown", "iron_ore", "mine") == 0
     cw.step()
     assert any("gate mine:no-seam" in line for line in cw._blocked_log)
 

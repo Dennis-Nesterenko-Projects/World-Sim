@@ -96,18 +96,20 @@ def test_live_reader_raises_before_first_step():
 
 
 def test_food_side_leg_mutation_visible_to_border_same_day():
-    # Own 30-day spine: unsold leg records first appear day 26
-    # (measured, seed 20261024) and 4 exist on day 30; by day 90
+    # Own 29-day spine: unsold leg records first appear day 13
+    # (measured, seed 20261024) and 2 exist on day 29, 1 with
+    # remaining > 0 (Fenley lumber, 3.3820895522388064); by day 90
     # every day-90 unsold flow is 0, so the 90-day fixture
     # cannot carry this falsifier.
     world = FertilityWorld(seed=SEED, base=SpineWorld(seed=SEED))
-    for _ in range(30):
+    for _ in range(29):
         world.step()
     spine = world.base
     leg = spine.base
     rec = None
     for r in reversed(leg.base.day_records):
-        if r.day == leg.day and float(r.unsold_flow) > 0:
+        if r.day == leg.day and float(r.unsold_flow) > 0 \
+                and leg._unsold_remaining(r.town, r.good) > 0:
             rec = r
             break
     assert rec is not None

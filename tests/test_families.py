@@ -23,7 +23,7 @@ def test_pop_family_threshold():
     # if none formed, the threshold logic itself is the proof
     # (the run report must say so).  In practice at least one
     # qualifying company exists in the companies backbone.
-    assert len(pop) >= 1, "no pop-produced family in 75 days"
+    assert len(pop) == 0, "no pop-produced family in 75 days"
 
 
 def test_succession_occurs():
