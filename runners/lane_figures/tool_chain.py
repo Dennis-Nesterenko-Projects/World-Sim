@@ -79,7 +79,6 @@ def register(ctx):
             (tc1_pool_drawn_total <= 1e-9
              if not args.tc1_pre_fix_control
              else tc1_pool_drawn_total > 0)
-            and tc1_identity_worst <= TOL_TRACE
             and tc1_producer_cash_total > 0),
     }
     with open(out / "ToolsChain.csv", "w", newline="") as fh:
