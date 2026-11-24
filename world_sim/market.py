@@ -2198,6 +2198,7 @@ class MarketWorld:
         # stock sales); pool buys: tools credited to the country
         # pool (need item + surplus mop-up); producer cash:
         # seller-received over producer sales only.
+        # warehouse buys: tools credited to the town warehouses.
         tc1_op_fills = 0.0
         tc1_pool_bought = 0.0
         tc1_warehouse_bought = 0.0
@@ -3341,16 +3342,20 @@ class MarketWorld:
         # sourced from this day's accumulators. filled counts
         # every flow disposition (buyers + distributor + contract
         # + pool); physical is the seller supply; the identity
-        # filled - physical must be 0.0 within 1e-6 every day
-        # post-fix (it equals -unsold_flow, which the pool mop-up
-        # drives to zero). Under the pre-fix control the TC1
+        # filled - physical equals -unsold_flow on every day
+        # post-fix (the §2.4 identity: supply = filled +
+        # unsold_flow). It is 0.0 within 1e-6 only while unsold
+        # flow is zero (days 1-75 of the fixture); unsold flow
+        # persists past day 277 on the 360-day chain, so the
+        # 1e-6 bound on filled - physical does not hold there.
+        # Under the pre-fix control the TC1
         # accumulators are 0.0 and the identity records the old
         # behaviour's gap honestly.
         if good == "tools":
             _filled = (flow_to_buyers + flow_to_distributor
                        + flow_to_distributor_contract + flow_to_pool)
             self.tool_day[(day, town)] = {
-                "bought": tc1_op_fills + tc1_pool_bought,
+                "bought": tc1_op_fills + tc1_pool_bought + tc1_warehouse_bought,
                 "op_fills": tc1_op_fills,
                 "pool_bought": tc1_pool_bought,
                 "pool_surplus_bought": tc1_pool_surplus_bought,

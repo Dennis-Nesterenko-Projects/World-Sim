@@ -1,10 +1,10 @@
 """Tests for the Tier 1 TC1 tool-chain lane (gaps-log:14694).
 
 Tool replenishment routes through the market / distributor chain:
-operation tool deficits become market demand items, the country
-pool buys its tool need on the market, and the pool buys the
-remaining tool surplus, so the producing enterprise is paid and
-filled == produced on every tools day. No test touches the main
+operation tool deficits become market demand items, the town
+warehouses buy tools on the market to cover the town's op deficits,
+so the producing enterprise is paid and filled == produced on
+every tools day. No test touches the main
 tree, no test commits anything, and no threshold is tuned to force
 a firing.
 """
@@ -110,18 +110,17 @@ def test_tool_chain_record_per_town_per_day(canonical75):
         assert abs(entry["filled_minus_physical"]
                    + rec.unsold_flow) <= 1e-9
         worst = max(worst, abs(entry["filled_minus_physical"]))
-    # Post-fix the pool mop-up drives unsold flow to zero, so the
-    # identity holds on every tools day.
+    # Post-fix the pool mop-up is deleted, so the identity holds on every tools day of this 75-day fixture (unsold flow persists past day 277 on the 360-day chain; see Q5 carry).
     assert worst <= TOL
     # The construction record and the market record agree on the
     # pool draw: zero post-fix on every day.
     assert cw.tools_pool_draw_total == 0.0
     assert all(r["pool_drawn"] == 0.0 for r in cw.tools_day.values())
     # Tools were worn (the chain is live), and the market bought
-    # tools for operations and the pool.
+    # tools for the town warehouses.
     assert cw.tools_worn_total > 0.0
     assert sum(e["bought"] for e in market.tool_day.values()) > 0.0
-    assert sum(e["op_fills"] for e in market.tool_day.values()) > 0.0
+    wh_rows = [r for r in market.spot_settlements if str(r["good"]) == "tools" and str(r["buyer_id"]).startswith("warehouse:")]; assert len(wh_rows) > 0; assert all(float(r["amount_paid"]) > 0 for r in wh_rows)
 
 
 def test_producer_cash_paid_via_market(canonical75):
@@ -142,15 +141,12 @@ def test_producer_cash_paid_via_market(canonical75):
         if str(r["good"]) == "tools" and float(r["amount_paid"]) > 0)
     assert producer_cash >= spot_received - 1e-9
     # No unpaid company-buyer tool fills: every company fill
-    # settled, including the pool's (buyer_id "pool:...").
+    # settled, including the warehouses' (buyer_id "warehouse:...").
     unpaid_tools = sum(
         float(r["qty"]) for r in market.spot_settlements
         if str(r["good"]) == "tools" and float(r["amount_paid"]) == 0)
     assert unpaid_tools == 0.0
-    pool_rows = [r for r in market.spot_settlements
-                 if str(r["buyer_id"]).startswith("pool:")]
-    assert len(pool_rows) > 0
-    assert all(float(r["amount_paid"]) > 0 for r in pool_rows)
+    wh_rows = [r for r in market.spot_settlements if str(r["good"]) == "tools" and str(r["buyer_id"]).startswith("warehouse:")]; assert len(wh_rows) > 0; assert all(float(r["amount_paid"]) > 0 for r in wh_rows)
 
 
 def test_pre_fix_control_reproduces_pool_draw():
