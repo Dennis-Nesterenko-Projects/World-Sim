@@ -1436,16 +1436,18 @@ class SpoilsRecord:
 
 @dataclass
 class HouseholdWarContribution:
-    """Household war-finance leg (G2-7). Bond purchases the
-    household is assessed for. Cash movement itself waits on
-    the person-cash fork: households hold no cash stock yet,
-    so fork_pending stays True until that fork resolves."""
+    """Household war-finance leg (G2-7), GP-C form: a TOWN-level bond
+    record. household_id carries the town id — no per-household
+    record exists (keys are towns, never households). fork_pending
+    is False: the person-cash fork has landed (HouseholdCashPool),
+    and every record follows a real ledger debit (see
+    declare_war)."""
 
     household_id: str
     war_id: str
     bonds: float = 0.0
     day: int = 0
-    fork_pending: bool = True
+    fork_pending: bool = False
 
 
 @dataclass
@@ -2056,10 +2058,15 @@ def record_spoils(layer, battle_id: str, place: str, victor: str,
 def record_household_contribution(layer, household_id: str, war_id: str,
                                   bonds: float, day: int
                                   ) -> HouseholdWarContribution:
-    """Assess a household war-bond contribution (G2-7).
-    fork_pending stays True until the person-cash fork lands."""
+    """Assess a household war-bond contribution (G2-7), GP-C form:
+    town-level only — household_id carries the TOWN id (no
+    per-household record exists); fork_pending is False — the
+    person-cash fork has landed (HouseholdCashPool) and the cash
+    movement (ledger debit + treasury credit) is performed by
+    declare_war before this record is filed."""
     record = HouseholdWarContribution(
-        household_id=household_id, war_id=war_id, bonds=bonds, day=day)
+        household_id=household_id, war_id=war_id, bonds=bonds, day=day,
+        fork_pending=False)
     layer.war_rounds.household_finance.append(record)
     return record
 
@@ -2354,6 +2361,67 @@ def assess_declaration_cost(layer, country: str, war_id: str,
         total_first_month=total)
     layer.war_rounds.declaration_costs.append(record)
     return record
+
+
+def household_pool_balance(pool_or_ledger, town: str) -> float:
+    """GP-C Q7 pool reader: the household-cash balance of one town.
+    Accepts a HouseholdCashLedger (reads .pools[town].balance) or a
+    HouseholdCashPool (reads .balance). Returns 0.0 when the town
+    has no pool or the object carries no readable balance — never
+    raises, never invents a balance."""
+    try:
+        pools = getattr(pool_or_ledger, "pools", None)
+        if isinstance(pools, dict):
+            pool = pools.get(town)
+            if pool is None:
+                return 0.0
+            return float(getattr(pool, "balance", 0.0))
+        return float(getattr(pool_or_ledger, "balance", 0.0))
+    except (TypeError, ValueError):
+        return 0.0
+
+
+def declare_war(layer, country: str, war_id: str, staff: float,
+                scope: str, day: int, government,
+                household_cash_ledger, towns) -> dict:
+    """GP-C Q4/Q5 live declaration path: declare war and pay for it.
+    (1) Assess the declaration cost (R5: staff x $2.00 x 30 days).
+    (2) Debit the declaring country's treasury via
+    Government.add_spending for the full first-month total — the
+    skirmish debit to Force.cash is NOT a treasury payment and is
+    never used here. (3) Raise war bonds from the declaring
+    country's towns: each town is assessed an equal share of the
+    total; the contribution is capped at that town's
+    household-cash pool balance and skipped when the balance is
+    <= 0 (Q7 reader above). Each bond is a
+    HouseholdCashLedger.debit(town, "bonds_bought") plus a
+    Government.add_revenue credit to the same treasury. (The
+    ledger's debit row keeps its pre-existing market payee label
+    — the method was written for the market-shadow debit; the
+    bond record + treasury credit are the auditable trail.)
+    Returns {"cost": WarDeclarationCost, "raised": float,
+    "contributions": [HouseholdWarContribution]}. No war fires on
+    canonical seeds, so this path moves no canonical figure."""
+    cost = assess_declaration_cost(layer, country, war_id, staff, scope)
+    total = float(cost.total_first_month)
+    government.add_spending(total)
+    towns = sorted(set(towns)) if towns else []
+    share = total / len(towns) if towns else 0.0
+    raised = 0.0
+    contributions = []
+    for town in towns:
+        balance = household_pool_balance(household_cash_ledger, town)
+        if balance <= 0.0:
+            continue
+        bonds = min(share, balance)
+        if bonds <= 0.0:
+            continue
+        household_cash_ledger.debit(town, "bonds_bought", bonds)
+        government.add_revenue(bonds)
+        contributions.append(record_household_contribution(
+            layer, town, war_id, bonds, day))
+        raised = round(raised + bonds, 4)
+    return {"cost": cost, "raised": raised, "contributions": contributions}
 
 
 def register_country_formation(layer, country: str, military_staff: float,

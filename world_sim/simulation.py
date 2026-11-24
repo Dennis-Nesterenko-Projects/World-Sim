@@ -46,6 +46,8 @@ class LegacyDemoOrchestrator:
         self._ingested_injections = set()
         self._daily_processes: list[Callable[[float], Optional[SimulationEvent]]] = []
         self._daily_process_ticks: set[float] = set()
+        # GP-C (GP6/Q1): the analyst observation reader runs daily.
+        self._daily_processes.append(self._analyst_observation_process)
         self.clock = SimulationClock()
         self.clock.set_resolution(clock_resolution)
         self.event_queue = EventQueue()
@@ -181,6 +183,14 @@ class LegacyDemoOrchestrator:
         if self.vault_exporter:
             self.vault_exporter.export_context_packet(packet)
         return packet
+
+    def _analyst_observation_process(self, sim_time: float) -> Optional[SimulationEvent]:
+        """GP-C daily reader (Q1): the ContextRetriever analyst
+        observes every actor with an active relationship and
+        writes beliefs to the InformationGraph. Returns None:
+        observation writes no event and moves no figure."""
+        self.context_retriever.observe_all_actors(sim_time)
+        return None
 
     def register_deterministic_system(
         self,
