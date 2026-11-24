@@ -1858,9 +1858,17 @@ class BorderCoreWorld:
             if gov is not None and gov.treasury < 0:
                 treasury_need = 0.10
                 support += treasury_need
+        # GP-B (GP15): tension-driven protection. The coercion term
+        # adds 0.10 x the importer's live tension level to support,
+        # mirroring the treasury-need magnitude (graded, not binary);
+        # sign positive only (tension raises protection).
+        tension = self._tension_for_importer(imp_country)
+        tension_term = 0.10 * tension
+        support += tension_term
         return {"support": support, "gains": gains, "losses": losses,
                 "factor": factor, "margin_delta": delta,
-                "treasury_need": treasury_need, "detail": detail}
+                "treasury_need": treasury_need, "detail": detail,
+                "tension_term": tension_term}
 
     def _move_tariffs(self) -> None:
         """Daily tariff movement (§4.2): one 0.05 step in the
@@ -1899,6 +1907,7 @@ class BorderCoreWorld:
                         "losses": calc["losses"], "factor": calc["factor"],
                         "margin_delta": calc["margin_delta"],
                         "treasury_need": calc["treasury_need"],
+                        "tension_term": calc["tension_term"],
                         "tension": round(tension, 3),
                         "detail": calc["detail"]})
 
