@@ -2,7 +2,7 @@
 
 The real household-cash pay-IN debit ledger: the missing half of
 person-cash fork 13(a). One per-town per-day debit row for each of
-three edges, all through the frozen interface
+four edges, all through the frozen interface
 HouseholdCashLedger.debit (world_sim/household_cash.py:246) or
 through the ledger's record methods:
 
@@ -24,6 +24,13 @@ through the ledger's record methods:
   equals the pool fund-inflow for the town that day, and the
   fund balance identity (before + pay-in - paid = after) holds
   within 1e-6.
+- treasury_to_mobilisation (GP-D, register 5187-5196): a named
+  country treasury funds a mobilisation debit (a dyadic demand
+  signal, GP12). The row amount equals the demand's
+  mobilisation_cost (staff x filed GP12 rate x days). The town
+  field carries the sender country identifier as a scope marker
+  (mobilisation is country-level); the row is identity-checked
+  generically by the reader, with no live-value branch.
 
 CashDebitReader is an outside reader over the ledger. It is
 stepped daily by HouseholdCashWorld.step, recomputes every row
@@ -42,6 +49,7 @@ TOLERANCE = 1e-6
 EDGE_POOL_TO_MARKET = "pool_to_market"
 EDGE_TREASURY_TO_FUND = "treasury_to_fund"
 EDGE_FUND_TO_POOL = "fund_to_pool"
+EDGE_TREASURY_TO_MOBILISATION = "treasury_to_mobilisation"
 
 FUND_KINDS = ("welfare", "pension", "unemployment")
 
@@ -53,9 +61,11 @@ class DebitRow:
     day: int
     town: str
     kind: str  # market_spending | welfare | pension | unemployment
+               # | mobilisation
     amount: float
     payer: str  # pool:<town> | treasury:<gov_id> | fund:<kind>:<town>
     payee: str  # market:<town> | fund:<kind>:<town> | pool:<town>
+                # | mobilisation:<country>
     balance_before: float
     balance_after: float
     source_counterpart: str

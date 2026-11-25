@@ -101,6 +101,7 @@ from world_sim.cash_debit import (
     EDGE_FUND_TO_POOL,
     EDGE_POOL_TO_MARKET,
     EDGE_TREASURY_TO_FUND,
+    EDGE_TREASURY_TO_MOBILISATION,
     CashDebitReader,
     DebitRow,
     TreasuryDebitor,
@@ -307,6 +308,38 @@ class HouseholdCashLedger:
                 - float(treasury_after)),
             edge=EDGE_TREASURY_TO_FUND,
         ).to_dict())
+
+    def record_mobilisation_debit(
+        self, day: int, town: str, kind: str, amount: float,
+        gov_id: str, gov_name: str,
+        treasury_before: float, treasury_after: float,
+    ) -> Dict:
+        """Record a mobilisation debit from a named country treasury
+        (F3, GP-D register 5187-5196). The debit funds a dyadic
+        demand signal (GP12); the payee is mobilisation:<country>
+        and the edge is treasury_to_mobilisation. town carries the
+        sender country identifier as a scope marker (mobilisation is
+        country-level; DebitRow.town is mandatory and no capital or
+        seat field exists on Government). Unlike the sibling record
+        methods this one RETURNS the appended row dict, so the GP-D
+        demand writer can treat a missing ledger as no debit and
+        write no demand. The reader enforces row identity
+        generically (cash_debit.py:339-345, validate :437-457); no
+        live-value branch exists for this edge."""
+        row = DebitRow(
+            day=int(day), town=str(town), kind=str(kind),
+            amount=float(amount), payer=f"treasury:{gov_id}",
+            payee=f"mobilisation:{town}",
+            balance_before=float(treasury_before),
+            balance_after=float(treasury_after),
+            source_counterpart="treasury.mobilisation",
+            identity_gap=abs(
+                float(treasury_before) - float(amount)
+                - float(treasury_after)),
+            edge=EDGE_TREASURY_TO_MOBILISATION,
+        ).to_dict()
+        self.debit_rows.append(row)
+        return row
 
     def record_fund_payment(
         self, day: int, town: str, kind: str, amount: float,

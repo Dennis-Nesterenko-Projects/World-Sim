@@ -443,6 +443,10 @@ class WarLayer:
         self.morale: Dict[str, MoraleState] = {}
         self.recent_routs: List[dict] = []
         self._fought_today: Set[str] = set()
+        # GP-D (Q4): forces whose honour/abandon outcome already
+        # fired today (reliability step, transfer, reputation cut
+        # happen once per force per day, not once per round).
+        self._gp_d_honoured_today: Set[str] = set()
         self._counter = 0
         # War rounds (Programme 28): all record registries in
         # one plain container so they pickle with the world.
@@ -846,6 +850,125 @@ class WarLayer:
         eng.morale_a_end = 1.0
         eng.morale_b_end = self.morale_of(force.force_id)
 
+    def _gp_d_materialise_alliances(self, sec) -> None:
+        """GP-D (Q3): one Alliance record per live kind="alliance"
+        treaty, materialised from WarLayer.step reading the live
+        treaty via sec.gov. Deduped by alliance_id (the treaty key:
+        parties + formed_day). Terms render the live treaty dict;
+        reliability starts at the filed initial."""
+        gov = getattr(sec, "gov", None)
+        if gov is None:
+            return
+        from world_sim.governments import (
+            GP_D_ALLIANCE_RELIABILITY_INITIAL)
+        for treaty in list(getattr(gov, "treaties", []) or []):
+            if treaty.kind != "alliance":
+                continue
+            aid = (f"alliance:{treaty.parties[0]}:{treaty.parties[1]}"
+                   f":{treaty.formed_day}")
+            if any(a.alliance_id == aid
+                   for a in self.war_rounds.alliances):
+                continue
+            terms = ", ".join(
+                f"{k}={v}" for k, v in sorted(treaty.terms.items()))
+            form_alliance(self, aid, list(treaty.parties), terms, [],
+                          reliability=GP_D_ALLIANCE_RELIABILITY_INITIAL)
+
+    def _gp_d_alliance_factor(self, sec, force, day: int,
+                              ledger=None) -> float:
+        """GP-D (Q4): honour-or-abandon for the engaged force's
+        alliance, inside the live engagement paths. Returns the
+        combat-power multiplier for the allied (force) side: the
+        alliance_coordination factor on honour, 1.0 otherwise.
+        Honour iff a live Alliance exists AND reliability >= the
+        filed floor; honour raises reliability by the filed step
+        and executes the side_payment transfer (if any); abandon
+        lowers reliability by the filed step and cuts the force
+        country's government reputation by 0.02 (floor 0.30, the
+        :1308 pattern). Reliability step, transfer and reputation
+        cut fire once per force per day, not once per round; the
+        multiplier itself is stateless."""
+        gov = getattr(sec, "gov", None)
+        if gov is None:
+            return 1.0
+        country = gov._registry().country_of_town(force.town)
+        if not country:
+            return 1.0
+        alliance = None
+        for rec in self.war_rounds.alliances:
+            if country in rec.members:
+                alliance = rec
+                break
+        if alliance is None:
+            return 1.0
+        from world_sim.governments import (
+            GP_D_ALLIANCE_RELIABILITY_ABANDON_STEP,
+            GP_D_ALLIANCE_RELIABILITY_FLOOR,
+            GP_D_ALLIANCE_RELIABILITY_HONOUR_STEP,
+            GP_D_ALLIANCE_RELIABILITY_INITIAL)
+        if getattr(alliance, "reliability", None) is None:
+            alliance.reliability = GP_D_ALLIANCE_RELIABILITY_INITIAL
+        key = getattr(force, "force_id", None)
+        first = (key is not None
+                 and key not in self._gp_d_honoured_today)
+        if first:
+            self._gp_d_honoured_today.add(key)
+        if alliance.reliability >= GP_D_ALLIANCE_RELIABILITY_FLOOR:
+            if first:
+                alliance.reliability = min(
+                    1.0, alliance.reliability
+                    + GP_D_ALLIANCE_RELIABILITY_HONOUR_STEP)
+                self._gp_d_alliance_transfer(sec, gov, alliance,
+                                             country, day, ledger)
+            return alliance_coordination(len(alliance.members))
+        if first:
+            alliance.reliability = max(
+                0.0, alliance.reliability
+                - GP_D_ALLIANCE_RELIABILITY_ABANDON_STEP)
+            entry = gov._registry().entries.get(country)
+            if entry is not None:
+                abandoner = gov.governments.get(entry.government_id)
+                if abandoner is not None:
+                    abandoner.reputation = max(
+                        0.30, float(abandoner.reputation) - 0.02)
+        return 1.0
+
+    def _gp_d_alliance_transfer(self, sec, gov, alliance, country: str,
+                                day: int, ledger=None) -> None:
+        """GP-D (Q4): the side_payment term, executed only at honour
+        time. The engaged country pays its ally for the honour: a
+        paired treasury debit (with an F3 row) + revenue credit. No
+        transfer at formation; no transfer when side_payment is 0.0
+        or no ledger is reachable (the debit is atomic: no F3 row,
+        no spending, no credit)."""
+        treaty = None
+        for t in gov.treaties:
+            if t.kind == "alliance" and set(t.parties) == set(
+                    alliance.members):
+                treaty = t
+                break
+        if treaty is None:
+            return
+        amount = float(treaty.terms.get("side_payment", 0.0))
+        if amount <= 0.0:
+            return
+        others = [m for m in alliance.members if m != country]
+        if not others:
+            return
+        registry = gov._registry()
+        sender_entry = registry.entries.get(country)
+        receiver_entry = registry.entries.get(others[0])
+        if sender_entry is None or receiver_entry is None:
+            return
+        sender = gov.governments.get(sender_entry.government_id)
+        receiver = gov.governments.get(receiver_entry.government_id)
+        if sender is None or receiver is None:
+            return
+        row = gov._gp_d_debit(sender, country, amount, day,
+                              ledger=ledger)
+        if row is not None:
+            receiver.add_revenue(amount)
+
     def _shootout(self, sec, radical, force, level: str, day: int,
                   contact_effectiveness: float) -> None:
         """One-day shootout. Band-check FIRST (audit C11),
@@ -887,6 +1010,10 @@ class WarLayer:
         self._apply_pending_contagion(force, radical.location, day)
         morale_b_start = self.morale_of(force.force_id)
         cp_b = combat_power(base_eff, posture, line, morale_b_start)
+        # GP-D (Q4): the allied side's combat power carries the
+        # honour factor when the force's country holds a live
+        # alliance (1.0 otherwise). The band above is unaffected.
+        cp_b = cp_b * self._gp_d_alliance_factor(sec, force, day)
         cp_a = combat_power(eff_cap, ATTACKER_POSTURE,
                             line_state_for(radical.location, radical.location),
                             1.0)
@@ -1089,6 +1216,10 @@ class WarLayer:
             cp_b = combat_power(force.effectiveness(),
                                 ATTACKER_POSTURE, LINE_TRAVELLED,
                                 self.morale_of(force.force_id))
+        # GP-D (Q4): the allied side's combat power carries the
+        # honour factor when the force's country holds a live
+        # alliance (1.0 otherwise).
+        cp_b = cp_b * self._gp_d_alliance_factor(sec, force, day)
         total = cp_a + cp_b
         if total <= 0:
             return
@@ -1251,6 +1382,11 @@ class WarLayer:
         fought-today and shortage factors are current."""
         day = sec.day
         self._fought_today = set()
+        self._gp_d_honoured_today = set()
+        # GP-D (Q3): materialise one Alliance record per live
+        # kind="alliance" treaty before the fast path, so alliances
+        # exist even in quiet worlds (no radicals, no engagements).
+        self._gp_d_materialise_alliances(sec)
         parents = self.parent_groups(sec)
         if not self.radicals and not parents \
                 and not self.active_skirmishes:
@@ -1477,12 +1613,19 @@ class Entrenchment:
 
 @dataclass
 class Alliance:
-    """Alliance record (R10): members, terms, shared aims."""
+    """Alliance record (R10): members, terms, shared aims.
+
+    GP-D (Q4): reliability starts at the filed initial
+    (GP_D_ALLIANCE_RELIABILITY_INITIAL) and moves ONLY on
+    honour/abandon outcomes, never tuned (O7)."""
 
     alliance_id: str
     members: List[str] = field(default_factory=list)
     terms: str = ""
     shared_aims: List[str] = field(default_factory=list)
+    # 0.0 is a placeholder only; form_alliance always sets the filed
+    # initial (GP_D_ALLIANCE_RELIABILITY_INITIAL).
+    reliability: float = 0.0
 
 
 @dataclass
@@ -2091,10 +2234,17 @@ def build_entrenchment(layer, place: str, level: float,
 
 
 def form_alliance(layer, alliance_id: str, members: List[str],
-                  terms: str, aims: List[str]) -> Alliance:
-    """Form an alliance (R10)."""
+                  terms: str, aims: List[str],
+                  reliability: Optional[float] = None) -> Alliance:
+    """Form an alliance (R10). GP-D (Q4): reliability defaults to
+    the filed initial (GP_D_ALLIANCE_RELIABILITY_INITIAL)."""
+    if reliability is None:
+        from world_sim.governments import (
+            GP_D_ALLIANCE_RELIABILITY_INITIAL)
+        reliability = GP_D_ALLIANCE_RELIABILITY_INITIAL
     record = Alliance(alliance_id=alliance_id, members=list(members),
-                      terms=terms, shared_aims=list(aims))
+                      terms=terms, shared_aims=list(aims),
+                      reliability=float(reliability))
     layer.war_rounds.alliances.append(record)
     return record
 

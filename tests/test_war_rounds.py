@@ -3,6 +3,13 @@
 Records live in world_sim/war.py only. No existing behaviour is
 changed by this build, so these tests assert the new records
 and pure functions, never a changed Stage A outcome.
+
+GP-D (register 5177-5186, Q7): three of the 28 test-only functions
+now have live callers -- form_alliance (materialised from
+WarLayer.step, war.py), alliance_coordination (the honour factor
+inside _shootout / _skirmish_round), record_peace_violation (the
+GP-D breach detector in GovernmentsWorld._step_posture_and_treaties).
+GP22 closes separately, incrementally; 25 functions remain test-only.
 """
 from world_sim.neutral_gen import (
     SECOND_COUNTRY_NAME,
@@ -185,6 +192,10 @@ def test_r8_entrenchment_bonus_capped_and_decays():
 
 
 def test_r10_alliance_coordination_factor():
+    # GP-D (Q7): form_alliance + alliance_coordination now have
+    # live callers -- form_alliance is materialised from
+    # WarLayer.step (war.py), alliance_coordination multiplies the
+    # allied side's combat_power inside _shootout / _skirmish_round.
     layer = WarLayer()
     form_alliance(layer, "a1", ["X", "Y", "Z"], "mutual defence",
                   ["hold_pass"])
@@ -278,6 +289,9 @@ def test_g2_4_defeat_memory_revanchism_input():
 
 
 def test_g3_1_peace_violation_after_seven_days():
+    # GP-D (Q7): record_peace_violation now has a live caller --
+    # the breach detector in GovernmentsWorld
+    # ._step_posture_and_treaties (governments.py).
     assert peace_violated(6) is False
     assert peace_violated(7) is True
     layer = WarLayer()

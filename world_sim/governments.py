@@ -156,7 +156,7 @@ daily reports), as in the unified run.
 from __future__ import annotations
 
 from dataclasses import dataclass, field
-from typing import Dict, List, Optional, Tuple
+from typing import Dict, List, Optional, Set, Tuple
 
 from world_sim.country_registry import FIRST_ENTRY, default_registry
 from world_sim.neutral_gen import (
@@ -260,6 +260,20 @@ GP_A_POSTURE_P_RANGE = (0.20, 0.80)  # p = econ share of a in (a, b)
 GP_A_POSTURE_C_RANGE = (0.30, 0.90)  # c = 0.5*tension + 0.25*tariff + 0.25*trade_share
 GP_A_POSTURE_SCORE_WEIGHT = 0.20  # score_routed posture term weight
 GP_A_TREATY_SCORE_BONUS = 0.05  # score_routed treaty term, live treaty only
+# GP-D (register 5177-5186, re-rule 5187-5196): demand signal (GP12) +
+# alliance (GP7) + violation (GP3). Filed constants, same pattern as
+# GP_A_*: values stated in the build report, never tuned after filing
+# (O7 binds). (1) GP12 mobilisation rate: demand debit = staff x rate
+# x DECLARATION_FIRST_MONTH_DAYS (war.py:1421, 30.0) -- NOT the $2.00
+# declaration figure (war.py:1420). (2) Alliance reliability: initial
+# + floor (honour iff reliability >= floor) + honour/abandon steps.
+# (3) Violation reputation decrement (floor 0.30, :1237/:1308 pattern).
+GP_D_MOBILISATION_RATE = 0.50  # $ per staff per day
+GP_D_ALLIANCE_RELIABILITY_INITIAL = 0.80
+GP_D_ALLIANCE_RELIABILITY_FLOOR = 0.50
+GP_D_ALLIANCE_RELIABILITY_HONOUR_STEP = 0.05
+GP_D_ALLIANCE_RELIABILITY_ABANDON_STEP = 0.05
+GP_D_VIOLATION_REPUTATION_DECREMENT = 0.05
 # One staff step is worth one policy-step unit in stance terms:
 # policy deltas are 0.10-0.20, so an unscaled staff stance
 # (influence x share, up to ~0.9) would swamp every policy stance
@@ -612,7 +626,10 @@ class TreatyRecord:
     """GP-A (GP2): one live agreement record. kind admits "alliance"
     (register 4842-4857 Q1). The writer fires only under the re-set
     trigger (register 4858-4868 Q2): tension > T AND p/c inside the
-    filed ranges, both seeds, both directions of every ordered dyad."""
+    filed ranges, both seeds, both directions of every ordered dyad.
+    GP-D (Q3): an accord upgrades in place to kind "alliance" (one
+    record per ordered dyad, ever -- the GP2 seen-set); alliance_day
+    is the upgrade day, None while the record is an accord."""
     parties: Tuple[str, str]
     kind: str  # accord | alliance
     terms: Dict[str, float]
@@ -620,6 +637,32 @@ class TreatyRecord:
     tension_at_formation: float
     p_at_formation: float
     c_at_formation: float
+    alliance_day: Optional[int] = None
+
+
+@dataclass
+class DemandRecord:
+    """GP-D (GP12/Q1): one dyadic demand signal. Written by
+    GovernmentsWorld._step_posture_and_treaties when the filed GP-A
+    tension threshold re-fires on a dyad with no demand yet for that
+    ordered dyad; content derived from live posture/tension rows, no
+    preset demand list. Readers: (a) the recipient dyad's
+    _step_posture_and_treaties (a demand inside the trailing 7-day
+    window blocks accord formation); (b) public demands file an
+    attributed NewsSignal via MediaWorld._queue_news, consumed by
+    _step_tension as grievance; private demands reach (a) + (c) only;
+    (c) the Q2 debit reads mobilisation_cost. Attribution fields
+    mirror NewsSignal (media.py:333): sender_actor is the sender
+    country, content_id is unique per demand, provenance names the
+    writer + sender + day."""
+    dyad: Tuple[str, str]  # (sender, recipient)
+    day: int
+    sender: str
+    public: bool
+    mobilisation_cost: float
+    sender_actor: str = ""
+    content_id: str = ""
+    provenance: str = ""
 
 
 class GovernmentsWorld:
@@ -669,6 +712,15 @@ class GovernmentsWorld:
         # fields on Government (register 4842-4857 Q1).
         self.posture_records: List[PostureRecord] = []
         self.treaties: List[TreatyRecord] = []
+        # GP-D (GP12/Q1): dyadic demand records + writer state. The
+        # breach-day lists are per ordered dyad, days on which the
+        # counterparty raised a tariff or denied a permit; violated
+        # holds treaty keys already recorded, so one treaty yields
+        # one violation + one reputation cut.
+        self.demands: List[DemandRecord] = []
+        self._demand_seq: int = 0
+        self._gp_d_breach_days: Dict[Tuple[str, str], List[int]] = {}
+        self._gp_d_violated_treaties: Set[str] = set()
         # Fiscal-step treasury credit per day, measured from the
         # treasury objects themselves (revenue_total delta around
         # the fiscal credit calls): {day: {"country": ..,
@@ -897,6 +949,47 @@ class GovernmentsWorld:
                 opposition = min(0.30, opposition + fac["influence"] * 0.10)
         return support, opposition
 
+    def _gp_d_ledger(self):
+        """HouseholdCashLedger reachable through the wrapping
+        HouseholdCashWorld, or None. The F3 row for a GP-D debit is
+        written on this ledger; with no wrapper in the chain there
+        is no row to write, so the demand is not written either
+        (demand + debit + F3 row are one atomic write)."""
+        hcw = self.unified._find_outer_world("HouseholdCashWorld")
+        if hcw is None:
+            return None
+        return getattr(hcw, "ledger", None)
+
+    def _gp_d_debit(self, gov, country_id: str, amount: float, day: int,
+                    ledger=None):
+        """GP-D (Q2/Q4): debit amount from the sender country's
+        treasury via add_spending AND record the F3 DebitRow on the
+        mobilisation edge. Returns the row, or None when no debit
+        was made (amount <= 0, or no ledger reachable). Bare
+        add_spending alone is never the record -- the F3 row is
+        required, and without it the caller writes nothing. town is
+        the sender country identifier (scope marker, re-rule
+        5187-5196: DebitRow.town is mandatory, mobilisation is
+        country-level, no capital/seat field exists)."""
+        if amount <= 0.0:
+            return None
+        if ledger is None:
+            ledger = self._gp_d_ledger()
+        if ledger is None:
+            return None
+        before = float(gov.treasury)
+        gov.add_spending(amount)
+        after = float(gov.treasury)
+        return ledger.record_mobilisation_debit(
+            day=day, town=str(country_id), kind="mobilisation",
+            amount=float(amount), gov_id=gov.entity_id, gov_name=gov.name,
+            treasury_before=before, treasury_after=after)
+
+    def _gp_d_live_demand(self, dyad, start: int, day: int) -> bool:
+        """A demand for dyad inside the trailing window [start, day]."""
+        return any(d.dyad == dyad and start <= d.day <= day
+                   for d in self.demands)
+
     def _step_posture_and_treaties(self) -> None:
         """GP-A: one PostureRecord row per ordered dyad per stepped day
         (GP1) + the treaty writer (GP2, re-set trigger 4858-4868 Q2).
@@ -920,6 +1013,12 @@ class GovernmentsWorld:
             return
         by_id = {e.country_id: e for e in entries}
         day = self.day
+        # GP-D cross-module reads, lazy (war.py / media.py import
+        # lazily to avoid a module cycle; cf. _step_war).
+        from world_sim.media import NewsSignal
+        from world_sim.war import (
+            DECLARATION_FIRST_MONTH_DAYS, PEACE_VIOLATION_DAYS,
+            record_peace_violation)
         start = day - 7 + 1  # trailing 7-day window, same as tension
         for a in cids:
             for b in cids:
@@ -956,10 +1055,17 @@ class GovernmentsWorld:
                     p=round(p, 6), c=round(c, 6),
                     discount_factor=GP_A_DISCOUNT_FACTOR))
                 # Re-set treaty trigger: tension + posture ONLY.
-                if tension > GP_A_TREATY_TENSION_T \
-                        and GP_A_POSTURE_P_RANGE[0] <= p <= GP_A_POSTURE_P_RANGE[1] \
-                        and GP_A_POSTURE_C_RANGE[0] <= c <= GP_A_POSTURE_C_RANGE[1] \
-                        and not any(t.parties == dyad for t in self.treaties):
+                trigger = (
+                    tension > GP_A_TREATY_TENSION_T
+                    and GP_A_POSTURE_P_RANGE[0] <= p
+                    <= GP_A_POSTURE_P_RANGE[1]
+                    and GP_A_POSTURE_C_RANGE[0] <= c
+                    <= GP_A_POSTURE_C_RANGE[1])
+                live_treaty = self.treaty_for(a, b)
+                if trigger and live_treaty is None \
+                        and not self._gp_d_live_demand(dyad, start, day):
+                    # GP-D (Q1a): a demand inside the trailing window
+                    # blocks accord formation for the dyad.
                     self.treaties.append(TreatyRecord(
                         parties=dyad, kind="accord",
                         terms={"stake_share": round(p, 6),
@@ -968,6 +1074,105 @@ class GovernmentsWorld:
                         tension_at_formation=round(tension, 6),
                         p_at_formation=round(p, 6),
                         c_at_formation=round(c, 6)))
+                elif trigger and live_treaty is not None \
+                        and live_treaty.kind == "accord" \
+                        and live_treaty.formed_day < day:
+                    # GP-D (Q3): the filed trigger re-fires on a dyad
+                    # holding a live accord -- the accord upgrades in
+                    # place to an alliance (one record per ordered
+                    # dyad, ever). Terms stay the live dict.
+                    live_treaty.kind = "alliance"
+                    live_treaty.alliance_day = day
+                # GP-D (Q1/Q2): demand writer. One demand per ordered
+                # dyad, ever; fires when the filed tension threshold
+                # holds and the sender has staff to mobilise. The
+                # debit + F3 row come first -- no record without them.
+                if tension > GP_A_TREATY_TENSION_T \
+                        and not any(d.dyad == dyad for d in self.demands) \
+                        and float(gov_a.staff) > 0.0:
+                    amount = (float(gov_a.staff)
+                              * GP_D_MOBILISATION_RATE
+                              * DECLARATION_FIRST_MONTH_DAYS)
+                    row = self._gp_d_debit(gov_a, a, amount, day)
+                    if row is not None:
+                        self._demand_seq += 1
+                        demand = DemandRecord(
+                            dyad=dyad, day=day, sender=a, public=True,
+                            mobilisation_cost=float(amount),
+                            sender_actor=a,
+                            content_id=(
+                                f"demand:{day}:{a}:{b}:{self._demand_seq}"),
+                            provenance=f"GovernmentsWorld:{a}:{day}")
+                        self.demands.append(demand)
+                        # GP-D (Q1b): public demands file an
+                        # attributed NewsSignal, consumed by
+                        # _step_tension as grievance. No MediaWorld
+                        # on the standalone harness: the leg is
+                        # skipped there, the demand still stands.
+                        media = self.unified._find_outer_world(
+                            "MediaWorld")
+                        if media is not None and by_id[a].towns \
+                                and by_id[b].towns:
+                            try:
+                                delay = media.fam.comm.delay_days.get(
+                                    by_id[a].towns[0], 1)
+                            except Exception:
+                                delay = 1
+                            media._queue_news(NewsSignal(
+                                day_sent=day, day_delivered=day + delay,
+                                from_town=by_id[a].towns[0],
+                                to_town=by_id[b].towns[0],
+                                grievance=tension))
+                # GP-D (Q5/Q6): breach detector. One broken day per
+                # trailing-window day on which the counterparty (b)
+                # raised a tariff on the dyad or denied a permit for
+                # a's goods into b -- the two behaviours _step_tension
+                # already measures. At broken_days >= 7 the violation
+                # is written via record_peace_violation and the
+                # violator's reputation is cut in the same step. One
+                # violation + one cut per treaty. Tariff moves land a
+                # day late (written after the gov step), so the window
+                # scan reads the raw lists, not the day.
+                live_treaty = self.treaty_for(a, b)
+                if live_treaty is not None:
+                    tariff_days = set()
+                    deny_days = set()
+                    for m in border.tariff_moves:
+                        if start <= m.get("day", 0) <= day \
+                                and m.get("country") == b \
+                                and m.get("direction") == "up":
+                            tariff_days.add(int(m["day"]))
+                    for permit in border.permits.values():
+                        if start <= permit.last_scored_day <= day \
+                                and permit.imp_country == b \
+                                and border._country_of_town(
+                                    permit.exporter_town) == a \
+                                and permit.decision == "denied":
+                            deny_days.add(int(permit.last_scored_day))
+                    breach_days = tariff_days | deny_days
+                    self._gp_d_breach_days[dyad] = sorted(breach_days)
+                    broken = len(breach_days)
+                    treaty_key = (f"{live_treaty.parties[0]}:"
+                                  f"{live_treaty.parties[1]}:"
+                                  f"{live_treaty.formed_day}")
+                    if broken >= PEACE_VIOLATION_DAYS \
+                            and treaty_key not in \
+                            self._gp_d_violated_treaties:
+                        sec = self.unified._find_outer_world(
+                            "SecurityForcesWorld")
+                        layer = (sec.war_layer if sec is not None
+                                 else None)
+                        if layer is not None:
+                            clause = ("tariff_up" if len(tariff_days)
+                                      >= len(deny_days)
+                                      else "permit_denied")
+                            record_peace_violation(
+                                layer, treaty_key, clause, broken, False)
+                            live_treaty.terms[clause] = float(broken)
+                            gov_b.reputation = max(
+                                0.30, float(gov_b.reputation)
+                                - GP_D_VIOLATION_REPUTATION_DECREMENT)
+                            self._gp_d_violated_treaties.add(treaty_key)
 
     def posture_for(self, a: str, b: str) -> Optional[PostureRecord]:
         """Latest PostureRecord for ordered dyad (a, b), or None."""
