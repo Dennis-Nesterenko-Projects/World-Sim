@@ -193,3 +193,31 @@ def test_gp_a_posture_and_treaty_records():
     assert w.treaty_for("stonemont", "kelhart").kind == "alliance"
     assert w.posture_for("kelhart", "stonemont") is None
     assert w.treaty_for("kelhart", "stonemont") is None
+
+def test_gp_d_treaty_alliance_day_and_demand_record():
+    """GP-D (Q3/Q1): an accord carries alliance_day None; the
+    upgrade stamps it. A DemandRecord carries the dyad, the public
+    flag, the mobilisation cost and the GP-A attribution fields."""
+    from world_sim.governments import DemandRecord, TreatyRecord
+    w = _world()
+    accord = TreatyRecord(
+        parties=("stonemont", "kelhart"), kind="accord",
+        terms={"stake_share": 0.5, "side_payment": 0.0},
+        formed_day=1, tension_at_formation=0.6,
+        p_at_formation=0.5, c_at_formation=0.4)
+    assert accord.alliance_day is None
+    accord.kind = "alliance"
+    accord.alliance_day = 9
+    assert w.treaty_for("stonemont", "kelhart") is None
+    w.treaties.append(accord)
+    assert w.treaty_for("stonemont", "kelhart").alliance_day == 9
+    demand = DemandRecord(
+        dyad=("stonemont", "kelhart"), day=2, sender="stonemont",
+        public=True, mobilisation_cost=30.0,
+        sender_actor="stonemont", content_id="demand:2:x:y:1",
+        provenance="GovernmentsWorld:stonemont:2")
+    w.demands.append(demand)
+    assert w.demands[0].dyad == ("stonemont", "kelhart")
+    assert w.demands[0].public is True
+    assert w.demands[0].mobilisation_cost == 30.0
+    assert w.demands[0].sender_actor == "stonemont"
