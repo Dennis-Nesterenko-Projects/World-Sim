@@ -55,9 +55,9 @@ from world_sim.neutral_gen import (
 
 from runners.run_supply_chain import build_world
 from world_sim.conflict import (
-    Authority, ConflictState, LabourPool, attempt_replacement,
+    Authority, ConflictState,
     generate_demands, make_displaced_group, political_spillover,
-    solidarity_bump, town_spillover, training_factor,
+    solidarity_bump, town_spillover,
 )
 from world_sim.population_groups import EmergentGroupEngine, PopulationGroup
 from world_sim.security import (
@@ -75,7 +75,6 @@ HALT_DAYS = {5, 6}
 HALT_NODE = "node_spring"
 QUOTA = 55.0
 MANAGER_STUBBORNNESS = 0.95
-POOL_LABOURERS = 32.0
 TOWN_REFERENCE = 327.0
 
 
@@ -211,11 +210,6 @@ def run() -> None:
     consecutive = 0
     last_tags = set()
     conflict: ConflictState | None = None
-    pool = LabourPool(labourers=POOL_LABOURERS)
-    replacement = None
-    replacement_day = None
-    replacement_role = "labourers"
-    replacement_hired = 0.0
     displaced: PopulationGroup | None = None
     displaced_group = None
     town_grievance = 0.10
@@ -312,12 +306,6 @@ def run() -> None:
         if conflict and conflict.stage in ("refused", "strike"):
             world.nodes["node_assembly"].output_multiplier *= conflict_multiplier
         world.nodes["node_assembly"].output_multiplier *= disruption
-        if replacement is not None and replacement_day is not None:
-            days_since = day - replacement_day
-            factor = training_factor(replacement_role, days_since)
-            for g in world.workforce:
-                if g.entity_id == "pop_assembly_replacements":
-                    g.workers = round(replacement_hired * factor, 2)
 
         halted = {HALT_NODE} if day in HALT_DAYS else set()
         record = world.step_day(day, halted_ids=halted)
@@ -325,7 +313,7 @@ def run() -> None:
 
         # --- 4. Quota pressure / emergent group / conflict (as in demands run) ---
         pressure = None
-        if replacement is None:
+        if True:  # F2: replacement deleted; quota pressure always applies
             shortfall = max(0.0, (QUOTA - output) / QUOTA) if QUOTA else 0.0
             if shortfall > 0:
                 consecutive += 1
@@ -383,41 +371,12 @@ def run() -> None:
             decision = authority.decide_after_strike(conflict.demand)
             conflict_events.append(f"After strike, authority decision: {decision.action.upper()}")
             conflict_log.append((day, f"After strike: {decision.action}"))
-            if decision.action == "replace":
-                active_group = next((g for g in engine.active.values()
-                                     if g.entity_id == conflict.group_id), None)
-                needed = active_group.size if active_group else parent.size
-                replacement = attempt_replacement(authority, pool, needed, role=replacement_role)
-                replacement_day = day
-                replacement_hired = replacement.hired
-                displaced = make_displaced_group(
-                    active_group if active_group else parent, size=needed)
-                displaced_log.append((day, f"Displaced group created: {displaced.name}, "
-                                           f"{displaced.size:.0f} members, resentment {displaced.resentment:.2f}"))
-                conflict_log.append((day, f"Replacement: hired {replacement.hired:.0f} of "
-                                          f"{replacement.needed:.0f}, vacant {replacement.vacant:.0f}, "
-                                          f"cost ${replacement.total_cost:,.0f}, reputation "
-                                          f"{replacement.reputation_before:.2f} -> {replacement.reputation_after:.2f}"))
-                for g in world.workforce:
-                    if g.entity_id == "pop_assembly_workforce":
-                        g.workers = 0.0
-                world.workforce.append(WorkforceGroup(
-                    "pop_assembly_replacements", "Assembly Replacement Labourers",
-                    "node_assembly", replacement_hired * training_factor(replacement_role, 0), 10.0))
-                co = world.companies["co_assembly"]
-                world._set_cash("co_assembly", co.cash - replacement.total_cost, day,
-                                "replacement hiring + training cost")
-                if active_group is not None:
-                    engine.dissolve(active_group)
-                conflict.stage = "replacement"
-            else:
-                conflict.advance(decision, parent)
+            conflict.advance(decision, parent)
 
         # --- 5. Displaced: decay, spillover, re-organisation ---
         displaced_events = []
         if displaced is not None:
-            if day > replacement_day:
-                displaced.decay_day()
+            displaced.decay_day()
             town_grievance = round(0.10 + town_spillover(
                 displaced.size, TOWN_REFERENCE, displaced.resentment)
                 + security_town_delta, 4)
@@ -448,13 +407,6 @@ def run() -> None:
                 displaced_group = formed
                 displaced_events.append(f"Displaced emergent group active: {formed.name} "
                                         f"({formed.size:.0f} members, influence {formed.influence:.2f})")
-        if replacement is not None and replacement_day is not None and day > replacement_day:
-            factor = training_factor(replacement_role, day - replacement_day)
-            gap_wage = replacement_hired * (1.0 - factor) * 10.0
-            if gap_wage > 0:
-                co = world.companies["co_assembly"]
-                world._set_cash("co_assembly", co.cash - gap_wage, day,
-                                "replacement training wages (hired but not yet productive)")
 
         # --- 5b. Backlash replenishment: an unsuppressed insurgent
         # group regrows while its parent stays above the thresholds
@@ -470,7 +422,7 @@ def run() -> None:
         if insurgent is None and displaced is not None:
             candidate_parent = displaced_group if displaced_group is not None else displaced
             formed = try_form_insurgent(
-                candidate_parent, day, conflict_reached_replacement=(replacement is not None))
+                candidate_parent, day, conflict_reached_replacement=False)
             if formed is not None:
                 insurgent = formed
                 radical_events.append(
@@ -556,7 +508,7 @@ def run() -> None:
             cand = displaced_group if displaced_group is not None else displaced
             lines.append(f"- Parent for radicalisation today: {cand.name}, effective grievance "
                          f"{cand.effective_grievance():.2f}, resentment {cand.resentment:.2f}, "
-                         f"cohesion {cand.cohesion:.2f}, replacement reached: {replacement is not None}")
+                         f"cohesion {cand.cohesion:.2f}, replacement reached: False")
         else:
             lines.append("- No displaced parent yet; radicalisation cannot form.")
         lines += ["", "## Insurgent / lone actor", ""]
@@ -602,12 +554,6 @@ def run() -> None:
                 lines.append(f"- {event}")
         else:
             lines.append("- No conflict yet.")
-        lines += ["", "## Replacement / displaced", ""]
-        if replacement is not None:
-            lines.append(f"- Replacement: hired {replacement.hired:.0f} of {replacement.needed:.0f}, "
-                         f"vacant {replacement.vacant:.0f}, reputation {replacement.reputation_after:.2f}")
-        else:
-            lines.append("- No replacement attempted yet.")
         for event in displaced_events:
             lines.append(f"- {event}")
         if not displaced_events:

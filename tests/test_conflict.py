@@ -9,7 +9,7 @@ from world_sim.neutral_gen import (
 )
 
 from world_sim.conflict import (
-    Authority, ConflictState, Decision, LabourPool, attempt_replacement,
+    Authority, ConflictState, Decision,
     generate_demands, make_displaced_group, political_spillover,
     solidarity_bump, town_spillover, training_factor,
 )
@@ -77,22 +77,30 @@ def test_refusal_escalates_to_strike_and_concession_reduces_grievance():
     assert conflict2.stage == "resolved"
 
 
-def test_replacement_partial_when_pool_insufficient_and_training_lags():
+def test_after_strike_authority_capitulates_and_nothing_hired():
+    # F2: replacement deleted — a strike ends in capitulation, never a hire.
+    # All-vacant outcome: nothing hired, no cost, reputation untouched.
     authority = Authority("auth", "Mgmt", stubbornness=0.95, cash=500000.0)
-    pool = LabourPool(labourers=32.0)
-    result = attempt_replacement(authority, pool, needed=48.0, role="labourers")
-    assert result.hired == 32.0
-    assert result.vacant == 16.0
-    assert result.total_cost == 32.0 * 450.0
-    assert result.reputation_after == 0.70
-    # Training: labourers recover faster than technicians.
+    group = _group({"quota_push", "shortage"})
+    demand = generate_demands(group)
+    decision = authority.decide_after_strike(demand)
+    assert decision.action == "concede"
+    # No replacement attempt ever happens: reputation stays at 1.0.
+    assert authority.labour_reputation == 1.0
+    # The strike resolves on concession, grievance falls.
+    conflict = ConflictState(group_id=group.entity_id, group_name=group.name)
+    conflict.demand = demand
+    conflict.advance(decision, group)
+    assert conflict.stage == "resolved"
+    # The displaced group is still formed (displacement persists).
+    displaced = make_displaced_group(group, size=48.0)
+    assert displaced.status == "displaced"
+    assert displaced.size == 48.0
+    # Training: labourers recover faster than technicians (kept).
     assert training_factor("labourers", 0) == 0.40
     assert training_factor("technicians", 0) == 0.30
     assert training_factor("labourers", 3) == 0.95
     assert training_factor("technicians", 3) == 0.85
-    # A second replacement is harder: reputation scales the pool.
-    pool2 = LabourPool(labourers=100.0)
-    assert pool2.available("labourers", reputation=0.70) == 70.0
 
 
 def test_displaced_persists_with_slow_resentment_decay_and_amplification():
