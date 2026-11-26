@@ -1281,8 +1281,12 @@ class TransportLegWorld:
                     # (shadow cash, as before); record it for the
                     # food layer.
                     if good == "food":
+                        # Shadow delivery: no cash moves, so
+                        # gross is 0.0 (the leg money identity
+                        # requires gross == net + tax per kind;
+                        # the food layer reads qty, not gross).
                         self._record_food_transfer_row(
-                            s, take, amount, 0.0, 0.0, "household")
+                            s, take, 0.0, 0.0, 0.0, "household")
                 else:
                     buyer = reg.companies.get(lot.buyer) if reg else None
                     shipper = reg.companies.get(s.shipper_id) if reg else None
@@ -1313,6 +1317,7 @@ class TransportLegWorld:
                         # warehouse/store fill that pays but never
                         # credits stock is the shadow-fill defect.
                         _bfac = getattr(buyer, "facility", None)
+                        _bcredit = 0.0
                         if _bfac is not None:
                             _broom = self.cw.warehouse_capacity_remaining(
                                 _bfac, good)
@@ -1324,10 +1329,18 @@ class TransportLegWorld:
                                     _bfac.bought.get(good, 0.0)) + _bcredit
                         # FT lane: a food lot drained from the
                         # buffer to a paying buyer is a real arrival
-                        # in the destination town; record it.
-                        if good == "food":
+                        # in the destination town; record it. The
+                        # row qty is the amount actually credited
+                        # to the facility (_bcredit), not the full
+                        # drained take: the food layer's §4
+                        # in-credit (master) must match the
+                        # holders' rise (facility credit), or the
+                        # town balance leaks by (take - _bcredit)
+                        # per lot. Only record when credited (a
+                        # regular-company buyer has no facility).
+                        if good == "food" and _bcredit > TOL:
                             self._record_food_transfer_row(
-                                s, take, amount, tax, net,
+                                s, _bcredit, amount, tax, net,
                                 str(lot.buyer))
                             self.food_transfer_total += amount
                     else:
