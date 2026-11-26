@@ -65,9 +65,9 @@ from world_sim.agents.llm_seam import (
     decide_via_seam, make_request,
 )
 from world_sim.conflict import (
-    Authority, ConflictState, LabourPool, attempt_replacement,
+    Authority, ConflictState,
     generate_demands, make_displaced_group, political_spillover,
-    solidarity_bump, town_spillover, training_factor,
+    solidarity_bump, town_spillover,
 )
 from world_sim.population_groups import EmergentGroupEngine, PopulationGroup
 from world_sim.security import (
@@ -85,7 +85,6 @@ HALT_DAYS = {5, 6}
 HALT_NODE = "node_spring"
 QUOTA = 55.0
 MANAGER_STUBBORNNESS = 0.95
-POOL_LABOURERS = 32.0
 TOWN_REFERENCE = 327.0
 SEAM_DAY = 11
 GARBAGE_DAY = 16
@@ -222,11 +221,6 @@ def run() -> None:
     consecutive = 0
     last_tags = set()
     conflict: ConflictState | None = None
-    pool = LabourPool(labourers=POOL_LABOURERS)
-    replacement = None
-    replacement_day = None
-    replacement_role = "labourers"
-    replacement_hired = 0.0
     displaced: PopulationGroup | None = None
     displaced_group = None
     town_grievance = 0.10
@@ -315,18 +309,13 @@ def run() -> None:
             world.nodes["node_assembly"].output_multiplier *= conflict.output_multiplier()
         world.nodes["node_assembly"].output_multiplier *= disruption
         world.nodes["node_assembly"].wage_multiplier *= seam_wage_multiplier
-        if replacement is not None and replacement_day is not None:
-            factor = training_factor(replacement_role, day - replacement_day)
-            for g in world.workforce:
-                if g.entity_id == "pop_assembly_replacements":
-                    g.workers = round(replacement_hired * factor, 2)
 
         halted = {HALT_NODE} if day in HALT_DAYS else set()
         record = world.step_day(day, halted_ids=halted)
         output = record.production.get("node_assembly", 0.0)
 
         # 4. Quota pressure / emergent group / conflict (pre-seam arc).
-        if replacement is None:
+        if True:  # F2: replacement deleted; quota pressure always applies
             shortfall = max(0.0, (quota - output) / quota) if quota else 0.0
             if shortfall > 0:
                 consecutive += 1
@@ -375,38 +364,12 @@ def run() -> None:
             decision = authority.decide_after_strike(conflict.demand)
             conflict_events.append(f"After strike, authority decision: {decision.action.upper()}")
             conflict_log.append((day, f"After strike: {decision.action}"))
-            if decision.action == "replace":
-                active_group = next((g for g in engine.active.values()
-                                     if g.entity_id == conflict.group_id), None)
-                needed = active_group.size if active_group else parent.size
-                replacement = attempt_replacement(authority, pool, needed, role=replacement_role)
-                replacement_day = day
-                replacement_hired = replacement.hired
-                displaced = make_displaced_group(
-                    active_group if active_group else parent, size=needed)
-                conflict_log.append((day, f"Replacement: hired {replacement.hired:.0f} of "
-                                          f"{replacement.needed:.0f}, vacant {replacement.vacant:.0f}, "
-                                          f"cost ${replacement.total_cost:,.0f}"))
-                for g in world.workforce:
-                    if g.entity_id == "pop_assembly_workforce":
-                        g.workers = 0.0
-                world.workforce.append(WorkforceGroup(
-                    "pop_assembly_replacements", "Assembly Replacement Labourers",
-                    "node_assembly", replacement_hired * training_factor(replacement_role, 0), 10.0))
-                co = world.companies["co_assembly"]
-                world._set_cash("co_assembly", co.cash - replacement.total_cost, day,
-                                "replacement hiring + training cost")
-                if active_group is not None:
-                    engine.dissolve(active_group)
-                conflict.stage = "replacement"
-            else:
-                conflict.advance(decision, parent)
+            conflict.advance(decision, parent)
 
         # 5. Displaced decay / spillover / re-organisation.
         displaced_events = []
         if displaced is not None:
-            if day > replacement_day:
-                displaced.decay_day()
+            displaced.decay_day()
             town_grievance = round(0.10 + town_spillover(
                 displaced.size, TOWN_REFERENCE, displaced.resentment)
                 + security_town_delta, 4)
@@ -429,13 +392,6 @@ def run() -> None:
                 verb = "re-organised" if formed.entity_id not in before else "active"
                 displaced_events.append(f"Displaced emergent group {verb}: {formed.name} "
                                         f"({formed.size:.0f} members, influence {formed.influence:.2f})")
-        if replacement is not None and replacement_day is not None and day > replacement_day:
-            factor = training_factor(replacement_role, day - replacement_day)
-            gap_wage = replacement_hired * (1.0 - factor) * 10.0
-            if gap_wage > 0:
-                co = world.companies["co_assembly"]
-                world._set_cash("co_assembly", co.cash - gap_wage, day,
-                                "replacement training wages")
 
         # 5b. Insurgent replenishment, then radicalisation.
         if insurgent is not None and displaced is not None:
@@ -445,7 +401,7 @@ def run() -> None:
         if insurgent is None and displaced is not None:
             cand_parent = displaced_group if displaced_group is not None else displaced
             formed = try_form_insurgent(
-                cand_parent, day, conflict_reached_replacement=(replacement is not None))
+                cand_parent, day, conflict_reached_replacement=False)
             if formed is not None:
                 insurgent = formed
                 radical_events.append(f"Insurgent FORMED by threshold rule: {formed.name} "

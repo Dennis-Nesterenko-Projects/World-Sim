@@ -47,9 +47,7 @@ and concession is the documented outcome for a flexible authority
 facing a high-influence group with a cheap demand. It is not a coin
 flip and it is not "refuse on day X".
 
-After a strike, a second decision is made (see
-``decide_after_strike``): stubborn authorities (>= 0.70) attempt
-replacement; others capitulate and concede.
+After a strike, the authority capitulates (see ``decide_after_strike``).
 
 Escalation ladder
 -----------------
@@ -60,23 +58,6 @@ better: on refusal, an extra slowdown multiplier (0.85) applies; on
 strike, output for that node is multiplied by 0.05 (near zero) for
 at least one day. The tracker, not the run script, owns the stage.
 
-Replacement (NOT a free win)
-----------------------------
-* Needed = the size of the displaced group. Hired = min(needed,
-  labour pool for that role, adjusted by reputation: hiring is
-  harder after a previous replacement, see LabourPool).
-* Cost: HIRING_COST per hire + TRAINING_COST per hire.
-* Training lag and productivity, by role (documented factors):
-  labourers recover faster than technicians:
-    labourers:   day 0: 0.40, day 1: 0.60, day 2: 0.80, day 3+: 0.95
-    technicians: day 0: 0.30, day 1: 0.50, day 2: 0.70, day 3: 0.85,
-                 day 4+: 0.95
-  Effective workers on a day = hired * training_factor(role, days).
-  If the pool is insufficient, hired < needed, positions stay vacant
-  and output stays depressed even after training completes.
-* Reputation damage: labour_reputation falls by 0.30 after a
-  replacement attempt (floored at 0.20). Future hiring capacity is
-  multiplied by reputation, so a second replacement is harder.
 
 Displaced pops and resentment (see population_groups.py)
 ---------------------------------------------------------
@@ -264,16 +245,9 @@ class Authority:
                         effective_refusal_cost=round(effective_refusal, 2))
 
     def decide_after_strike(self, demand: Demand) -> "Decision":
-        """After a strike: stubborn authorities try replacement."""
-        if self.stubbornness >= REPLACE_STUBBORNNESS_MIN:
-            return Decision(action="replace",
-                            reason=(f"stubbornness {self.stubbornness:.2f} >= "
-                                    f"{REPLACE_STUBBORNNESS_MIN} after strike; "
-                                    f"attempting replacement instead of capitulating"),
-                            demand=demand)
+        """After a strike: the authority capitulates (replacement deleted)."""
         return Decision(action="concede",
-                        reason=(f"stubbornness {self.stubbornness:.2f} below "
-                                f"replacement threshold; capitulating after strike"),
+                        reason="capitulating after strike (replacement deleted)",
                         demand=demand)
 
 
@@ -330,10 +304,6 @@ class ConflictState:
                 group.resentment = min(1.0, group.resentment + REFUSAL_RESENTMENT)
                 group.grievance = min(1.0, group.grievance + 0.05)
                 return self.stage
-            if decision.action == "replace":
-                self.stage = "replacement"
-                self.days_in_stage = 0
-                return self.stage
         # No new decision: let refusal escalate to strike after two
         # further days in the refused stage (so a demand refused on
         # day N strikes on day N+2 if nothing changes). Each day the
@@ -351,59 +321,6 @@ class ConflictState:
 
 
 # ---------------------------------------------------------------- replacement
-@dataclass
-class LabourPool:
-    """Available workers by role. This is the town labour pool the
-    authority can draw replacements from; it is NOT infinite."""
-    labourers: float = 0.0
-    technicians: float = 0.0
-    management: float = 0.0
-
-    def available(self, role: str, reputation: float = 1.0) -> float:
-        """Hiring capacity for a role, scaled by labour reputation:
-        after a replacement attempt, future hiring is harder."""
-        base = {"labourers": self.labourers, "technicians": self.technicians,
-                "management": self.management}.get(role, 0.0)
-        return max(0.0, base * max(REPUTATION_FLOOR, reputation))
-
-
-@dataclass
-class ReplacementResult:
-    needed: float
-    hired: float
-    vacant: float
-    hiring_cost: float
-    training_cost: float
-    total_cost: float
-    reputation_before: float
-    reputation_after: float
-    role: str = "labourers"
-
-
-def attempt_replacement(authority: Authority, pool: LabourPool,
-                        needed: float, role: str = "labourers") -> ReplacementResult:
-    """Attempt replacement. Hired is capped by the pool (scaled by
-    reputation); the rest stays vacant. Reputation falls."""
-    available = pool.available(role, authority.labour_reputation)
-    hired = min(float(needed), available)
-    # Draw down the underlying pool by the hired amount (unscaled).
-    if role == "labourers":
-        pool.labourers = max(0.0, pool.labourers - hired)
-    elif role == "technicians":
-        pool.technicians = max(0.0, pool.technicians - hired)
-    elif role == "management":
-        pool.management = max(0.0, pool.management - hired)
-    before = authority.labour_reputation
-    after = max(REPUTATION_FLOOR, before - REPUTATION_DAMAGE)
-    authority.labour_reputation = after
-    hiring = hired * HIRING_COST
-    training = hired * TRAINING_COST
-    return ReplacementResult(
-        needed=float(needed), hired=float(hired),
-        vacant=float(needed - hired), hiring_cost=hiring,
-        training_cost=training, total_cost=hiring + training,
-        reputation_before=before, reputation_after=after, role=role)
-
 
 def make_displaced_group(original: PopulationGroup, size: float,
                          resentment_bump: float = DISPLACEMENT_RESENTMENT) -> PopulationGroup:

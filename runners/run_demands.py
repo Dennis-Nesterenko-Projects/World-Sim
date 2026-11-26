@@ -45,9 +45,9 @@ from world_sim.neutral_gen import (
 
 from runners.run_supply_chain import build_world
 from world_sim.conflict import (
-    Authority, ConflictState, LabourPool, attempt_replacement,
+    Authority, ConflictState,
     generate_demands, make_displaced_group, political_spillover,
-    solidarity_bump, town_spillover, training_factor,
+    solidarity_bump, town_spillover,
 )
 from world_sim.population_groups import (
      EmergentGroupEngine, PopulationGroup)
@@ -60,10 +60,6 @@ HALT_NODE = "node_spring"
 QUOTA = 55.0
 # Stubborn manager + cash pressure: the documented refusal outcome.
 MANAGER_STUBBORNNESS = 0.95
-# Finite the iron town labour pool for replacement (labourers only are
-# replaced here; technicians/management stay). 32 < 48 needed, so
-# replacement is partial by arithmetic, not by script.
-POOL_LABOURERS = 32.0
 # Reference population for town spillover: the chain's the iron town
 # workforce (327 workers across all nodes), documented in the
 # summary. This is a workforce share, not a census share.
@@ -194,11 +190,6 @@ def run() -> None:
     last_tags = set()
 
     conflict: ConflictState | None = None
-    pool = LabourPool(labourers=POOL_LABOURERS)
-    replacement = None  # ReplacementResult, once attempted
-    replacement_day = None
-    replacement_role = "labourers"
-    replacement_hired = 0.0
     displaced: PopulationGroup | None = None
     displaced_group = None  # emergent subgroup formed from displaced
     town_grievance = 0.10
@@ -221,14 +212,6 @@ def run() -> None:
         conflict_multiplier = conflict.output_multiplier() if conflict else 1.0
         if conflict and conflict.stage in ("refused", "strike"):
             world.nodes["node_assembly"].output_multiplier *= conflict_multiplier
-        # Replacement training: effective workers rise with training.
-        if replacement is not None and replacement_day is not None:
-            days_since = day - replacement_day
-            factor = training_factor(replacement_role, days_since)
-            effective = replacement_hired * factor
-            for g in world.workforce:
-                if g.entity_id == "pop_assembly_replacements":
-                    g.workers = round(effective, 2)
 
         halted = {HALT_NODE} if day in HALT_DAYS else set()
         record = world.step_day(day, halted_ids=halted)
@@ -236,7 +219,7 @@ def run() -> None:
 
         # --- Quota pressure on the original workforce (while employed) ---
         pressure = None
-        if replacement is None:
+        if True:  # F2: replacement deleted; quota pressure always applies
             shortfall = max(0.0, (QUOTA - output) / QUOTA) if QUOTA else 0.0
             if shortfall > 0:
                 consecutive += 1
@@ -302,52 +285,13 @@ def run() -> None:
             decision = authority.decide_after_strike(conflict.demand)
             conflict_events.append(f"After strike, authority decision: {decision.action.upper()} — {decision.reason}")
             conflict_log.append((day, f"After strike: {decision.action} — {decision.reason}"))
-            if decision.action == "replace":
-                active_group = next((g for g in engine.active.values()
-                                     if g.entity_id == conflict.group_id), None)
-                needed = active_group.size if active_group else parent.size
-                replacement = attempt_replacement(authority, pool, needed, role=replacement_role)
-                replacement_day = day
-                replacement_hired = replacement.hired
-                # Displaced workers persist as their own group.
-                displaced = make_displaced_group(
-                    active_group if active_group else parent, size=needed)
-                displaced_log.append((day, f"Displaced group created: {displaced.name}, "
-                                           f"{displaced.size:.0f} members, resentment {displaced.resentment:.2f}"))
-                conflict_log.append((day, f"Replacement attempted: needed {replacement.needed:.0f}, "
-                                          f"hired {replacement.hired:.0f}, vacant {replacement.vacant:.0f}, "
-                                          f"cost ${replacement.total_cost:,.0f}, reputation "
-                                          f"{replacement.reputation_before:.2f} -> {replacement.reputation_after:.2f}"))
-                # Workforce change from tomorrow's production: original
-                # labourers go to 0, replacements start at training day 0.
-                for g in world.workforce:
-                    if g.entity_id == "pop_assembly_workforce":
-                        g.workers = 0.0
-                world.workforce.append(WorkforceGroup(
-                    "pop_assembly_replacements", "Assembly Replacement Labourers",
-                    "node_assembly", replacement_hired * training_factor(replacement_role, 0), 10.0))
-                # Deduct hiring/training cost from the assembly company.
-                co = world.companies["co_assembly"]
-                world._set_cash("co_assembly", co.cash - replacement.total_cost, day,
-                                "replacement hiring + training cost")
-                # Original emergent group dissolves as an employed group;
-                # its members persist in the displaced group, above.
-                if active_group is not None:
-                    engine.dissolve(active_group)
-                conflict.stage = "replacement"
-                conflict_events.append(
-                    f"Replacement: hired {replacement.hired:.0f} of {replacement.needed:.0f} needed, "
-                    f"{replacement.vacant:.0f} positions vacant, cost ${replacement.total_cost:,.0f}, "
-                    f"reputation {replacement.reputation_before:.2f} -> {replacement.reputation_after:.2f}")
-            else:
-                conflict.advance(decision, parent)
+            conflict.advance(decision, parent)
         # --- Displaced group: decay, spillover, re-organisation ---
         displaced_events = []
         if displaced is not None:
             # Decay is applied once per day, before evaluation, so the
             # daily report shows the decayed values for that day.
-            if day > replacement_day:
-                displaced.decay_day()
+            displaced.decay_day()
             town_grievance = round(0.10 + town_spillover(
                 displaced.size, TOWN_REFERENCE, displaced.resentment), 4)
             tech_grievance = round(0.10 + solidarity_bump(displaced.resentment), 4)
@@ -386,18 +330,6 @@ def run() -> None:
                 displaced_group = formed
                 displaced_events.append(f"Displaced emergent group active: {formed.name} "
                                         f"({formed.size:.0f} members, influence {formed.influence:.2f})")
-        # --- Replacement training wages for non-productive workers ---
-        if replacement is not None and replacement_day is not None and day > replacement_day:
-            factor = training_factor(replacement_role, day - replacement_day)
-            unpaid_productive_gap = replacement_hired * (1.0 - factor)
-            # Hired workers are paid in full even while training; the
-            # supply-chain wage bill only covers effective workers, so
-            # deduct the gap here and note it honestly.
-            gap_wage = unpaid_productive_gap * 10.0
-            if gap_wage > 0:
-                co = world.companies["co_assembly"]
-                world._set_cash("co_assembly", co.cash - gap_wage, day,
-                                "replacement training wages (hired but not yet productive)")
 
         delta = world.current_day_delta()
         extra = []
@@ -434,19 +366,6 @@ def run() -> None:
                 lines.append(f"- {event}")
         else:
             lines.append("- No conflict yet (no emergent group has made a demand).")
-        lines += ["", "## Replacement", ""]
-        if replacement is not None:
-            factor = training_factor(replacement_role, day - replacement_day) if replacement_day else 0.0
-            lines += [f"- Needed: {replacement.needed:.0f}, hired: {replacement.hired:.0f}, "
-                      f"vacant: {replacement.vacant:.0f}",
-                      f"- Training day: {day - replacement_day}, training factor ({replacement_role}): {factor:.2f}, "
-                      f"effective replacement workers: {replacement.hired * factor:.1f}",
-                      f"- Hiring + training cost: ${replacement.total_cost:,.0f}",
-                      f"- Labour reputation: {replacement.reputation_before:.2f} -> {replacement.reputation_after:.2f} "
-                      f"(future hiring scaled by reputation)",
-                      f"- Labour pool remaining (labourers): {pool.labourers:.0f}"]
-        else:
-            lines.append("- No replacement attempted yet.")
         lines += ["", "## Displaced workers & resentment", ""]
         if displaced_events:
             for event in displaced_events:
@@ -520,9 +439,6 @@ def run() -> None:
     if displaced_group is not None:
         lines.append(f"- Final displaced emergent group: {displaced_group.name}, "
                      f"{displaced_group.size:.0f} members, influence {displaced_group.influence:.2f}.")
-    if replacement is not None:
-        lines.append(f"- Final replacement: hired {replacement.hired:.0f} of {replacement.needed:.0f}, "
-                     f"{replacement.vacant:.0f} vacant, reputation {replacement.reputation_after:.2f}.")
     final_output = world.day_records[-1].production.get("node_assembly", 0.0)
     lines += ["", f"## End state (day {DAYS})",
               "",
