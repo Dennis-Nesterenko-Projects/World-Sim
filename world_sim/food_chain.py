@@ -904,15 +904,63 @@ class FoodChainWorld:
                                 good="food", amount=_from_res))
                         _rem = cover - _from_res
                         if _rem > 0:
-                            _shelf = holders.record(
-                                town, "shop_shelf", "food")
-                            _shelf.balance -= _rem
-                            holders.moves.append(HolderMove(
-                                day=day, kind="transfer",
-                                seller=holders._name(
-                                    "shop_shelf", town),
-                                buyer="shipped",
-                                good="food", amount=_rem))
+                            # Debit the facility stock, NOT
+                            # the shelf mirror: _refresh_shelf
+                            # re-derives the shelf from
+                            # fac.stock, so a direct shelf
+                            # debit is overwritten and leaks
+                            # _rem per transfer. _store_debit
+                            # caps at the facility stock and
+                            # books to sold.
+                            _from_store = (
+                                HolderBook._store_debit(
+                                    self.cw, town, "food",
+                                    _rem))
+                            if _from_store > 0:
+                                holders.moves.append(
+                                    HolderMove(
+                                        day=day,
+                                        kind="transfer",
+                                        seller=holders._name(
+                                            "shop_shelf",
+                                            town),
+                                        buyer="shipped",
+                                        good="food",
+                                        amount=_from_store))
+                            _rem2 = _rem - _from_store
+                            if _rem2 > 0 and not (
+                                    HolderBook._has_stores(
+                                        self.cw, town)):
+                                # No-store town: the shelf is
+                                # a standalone holder record,
+                                # never re-mirrored, so a
+                                # direct debit sticks (begin_day
+                                # emptied the reserve into it).
+                                # A store town never reaches
+                                # here: its shelf is a mirror
+                                # (re-derived by _refresh_shelf)
+                                # and the facility debit above
+                                # is the only shelf path.
+                                _shelf = holders.record(
+                                    town, "shop_shelf",
+                                    "food")
+                                _from_shelf = min(
+                                    _rem2, max(
+                                        0.0,
+                                        float(
+                                            _shelf.balance)))
+                                if _from_shelf > 0:
+                                    _shelf.balance -= _from_shelf
+                                    holders.moves.append(
+                                        HolderMove(
+                                            day=day,
+                                            kind="transfer",
+                                            seller=holders._name(
+                                                "shop_shelf",
+                                                town),
+                                            buyer="shipped",
+                                            good="food",
+                                            amount=_from_shelf))
                     if out_debit < ft_out_spot - 1e-9:
                         self._ft_out_shortfalls.append({
                             "day": day, "town": town,
