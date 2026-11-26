@@ -100,6 +100,7 @@ from world_sim.wage_service import trace_rows_for_bills
 from world_sim.cash_debit import (
     EDGE_FUND_TO_POOL,
     EDGE_POOL_TO_MARKET,
+    EDGE_POOL_TO_STORE,
     EDGE_TREASURY_TO_FUND,
     EDGE_TREASURY_TO_MOBILISATION,
     CashDebitReader,
@@ -124,6 +125,9 @@ OUTFLOW_KINDS = (
     "bonds_bought",
     "remittances_sent",
     "collections",
+    # FT lane C2: pool reimburses a store at retail for the
+    # food it bought for the town's households.
+    "store_payment",
 )
 
 # Fund pay-OUT kinds, as credited by the safety-net sink.
@@ -337,6 +341,37 @@ class HouseholdCashLedger:
                 float(treasury_before) - float(amount)
                 - float(treasury_after)),
             edge=EDGE_TREASURY_TO_MOBILISATION,
+        ).to_dict()
+        self.debit_rows.append(row)
+        return row
+
+    def record_store_payment(
+        self, day: int, town: str, facility: str, amount: float,
+        pool_before: float, pool_after: float,
+    ) -> Dict:
+        """Record a store reimbursement debited from the
+        household cash pool (FT lane C2). The store bought food
+        for the town's households at retail (market Phase 4);
+        the pool reimburses the store at retail, so the store
+        is a pass-through (pays the distributor retail,
+        reimbursed by the pool at retail; net 0) and no money
+        is created. The payee is store:<facility> and the edge
+        is pool_to_store. Mirrors record_mobilisation_debit:
+        RETURNS the appended row dict, so the caller can treat
+        a missing ledger as no debit. The reader enforces the
+        live-value identity (cash_debit.py
+        pool_to_store_vs_store_sales)."""
+        row = DebitRow(
+            day=int(day), town=str(town), kind="store_payment",
+            amount=float(amount), payer=f"pool:{town}",
+            payee=f"store:{facility}",
+            balance_before=float(pool_before),
+            balance_after=float(pool_after),
+            source_counterpart="household_store_purchases_by_town",
+            identity_gap=abs(
+                float(pool_before) - float(amount)
+                - float(pool_after)),
+            edge=EDGE_POOL_TO_STORE,
         ).to_dict()
         self.debit_rows.append(row)
         return row
@@ -740,6 +775,17 @@ class HouseholdCashWorld:
             out.setdefault(str(getattr(fam, "town", "")), []).append(fam)
         return out
 
+    def _market_store_purchases(self) -> Dict[tuple, float]:
+        """Market's cumulative household store purchases, keyed
+        (town, facility entity_id) (FT lane C2 publish)."""
+        if self._market is None:
+            return {}
+        hsp = getattr(self._market, "household_store_purchases", None)
+        if hsp is None:
+            return {}
+        return {(str(t), str(f)): float(v)
+                for (t, f), v in hsp.items()}
+
     def _market_shadow_by_town(self) -> Dict[str, float]:
         if self._market is None:
             return {}
@@ -750,6 +796,7 @@ class HouseholdCashWorld:
 
     def step(self) -> None:
         shadow_before = self._market_shadow_by_town()
+        store_before = self._market_store_purchases()
         self._attach_sink()
         self.base.step()
         self.day = int(getattr(self.base, "day", self.day + 1))
@@ -779,6 +826,33 @@ class HouseholdCashWorld:
                 self.ledger.anomalies.append(
                     f"day {self.day}: market shadow decreased in {town} by {-diff}"
                 )
+                self.ledger.ensure_pool(town)
+        # FT lane C2: the pool reimburses each store at retail
+        # for the food it bought for the town's households
+        # (market Phase 4 publish). The store owner Company is
+        # credited via the market store adapter (its .cash
+        # delegates to the owner Company), so the store nets 0.
+        store_after = self._market_store_purchases()
+        for (town, facility) in sorted(
+                set(store_before) | set(store_after)):
+            diff = (store_after.get((town, facility), 0.0)
+                    - store_before.get((town, facility), 0.0))
+            if diff > 0.0:
+                pool = self.ledger.ensure_pool(town)
+                before = float(pool.balance)
+                pool.debit("store_payment", diff)
+                after = float(pool.balance)
+                self.ledger.record_store_payment(
+                    self.day, town, facility, diff, before, after)
+                if self._market is not None:
+                    _adapter = self._market._tc1_store_buyer(
+                        f"store:{town}:{facility}")
+                    if _adapter is not None:
+                        _adapter.cash += diff
+            elif diff < 0.0:
+                self.ledger.anomalies.append(
+                    f"day {self.day}: store purchases decreased in "
+                    f"{town} {facility} by {-diff}")
                 self.ledger.ensure_pool(town)
         if self.reader is not None:
             self.reader.step(self.day)

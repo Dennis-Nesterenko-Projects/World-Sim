@@ -95,7 +95,7 @@ from dataclasses import dataclass, field
 from typing import Dict, List, Optional, Tuple
 
 from world_sim.transport_leg import TransportLegWorld
-from world_sim.holders import HolderBook
+from world_sim.holders import HolderBook, HolderMove
 from world_sim.wage_service import published_blended_wage as _wage_for
 from world_sim.world_state import town_population
 
@@ -144,6 +144,10 @@ class TownFood:
     food_overflow_cum: float = 0.0  # potential output throttled by storage
     food_transfer_out_cum: float = 0.0  # to settlements (origin towns)
     food_transfer_in_cum: float = 0.0  # from origin town (settlements)
+    # FT lane (R4): DISTINCT inter-town terms -- the settlement-
+    # share terms above are cashless and must never be reused.
+    food_transfer_inter_town_out_cum: float = 0.0
+    food_transfer_inter_town_in_cum: float = 0.0
     # hunger bookkeeping (derived-view fields)
     consumption_cum: float = 0.0  # household consumption (derived view)
     unmet_cum: float = 0.0
@@ -552,6 +556,53 @@ class FoodChainWorld:
         self._market_filled_today = dict(market_filled)
         self._market_flow_today = dict(market_flow)
         self._dist_sales_today = dict(dist_sales)
+        # FT lane: today's inter-town food-transfer rows (leg
+        # transfers, kind "food_transfer", written by the
+        # transport leg during the base step that already ran
+        # today). Both sources land in the destination (in_cum);
+        # the origin's out_cum takes both sources too (the
+        # distributor-source leg draw already counted as a sale
+        # in the origin via the F1c §1 sold_total delta, and
+        # d_now falls by the same qty, so the out_cum is what
+        # balances the origin identity -- a distributor-source
+        # lot must NOT also debit the origin stock, which
+        # already fell at buy time). Only a spot-source lot
+        # debits the origin stock (the out-debit in §4, capped
+        # by the stock on hand; the origin store debit recorded
+        # on the row is the shelf part, the reserve covers the
+        # rest).
+        self._ft_out_today = {}
+        self._ft_out_spot_today = {}
+        self._ft_in_today = {}
+        self._ft_in_household_today = {}
+        self._ft_origin_debited_today = {}
+        self._ft_out_shortfalls = []
+        for _r in (getattr(self.base, "transfers", None) or []):
+            if _r.get("kind") != "food_transfer":
+                continue
+            if int(_r.get("day", -1)) != int(day):
+                continue
+            _qty = float(_r.get("qty", 0.0) or 0.0)
+            if _qty <= 0.0:
+                continue
+            _origin = _r.get("origin")
+            _dest = _r.get("dest")
+            _src = _r.get("source")
+            _od = float(_r.get("origin_debited", 0.0) or 0.0)
+            if _origin:
+                self._ft_out_today[_origin] = (
+                    self._ft_out_today.get(_origin, 0.0) + _qty)
+                if _src == "unsold_flow":
+                    self._ft_out_spot_today[_origin] = (
+                        self._ft_out_spot_today.get(_origin, 0.0) + _qty)
+                self._ft_origin_debited_today[_origin] = (
+                    self._ft_origin_debited_today.get(_origin, 0.0) + _od)
+            if _dest:
+                self._ft_in_today[_dest] = (
+                    self._ft_in_today.get(_dest, 0.0) + _qty)
+                if _r.get("operator") == "household":
+                    self._ft_in_household_today[_dest] = (
+                        self._ft_in_household_today.get(_dest, 0.0) + _qty)
         # Holder lane: today's institution food consumption, from
         # the hospitals' and stations' consumed counters (the base
         # step already ran today).
@@ -770,6 +821,103 @@ class FoodChainWorld:
                 holders.shelf_debit(town, flow_debit, cw=self.cw)
                 holders.market_fill(day, town, flow_debit)
             self._market_fill_debit_today[town] = flow_debit
+            # FT lane: inter-town food transfers (leg rows read
+            # in §1). The destination town receives the shipped
+            # qty (both sources); the origin town ships it out.
+            # The origin's out-debit touches the stock ONLY for
+            # a spot-source lot (a distributor-source lot already
+            # left the stock at buy time, and d_now falls by the
+            # same qty). The origin store already debited the
+            # row's origin_debited share (leg, shelf part); the
+            # storage reserve covers the remainder so the holder
+            # sum falls by exactly the shipped qty. A
+            # leg-delivered household lot bypasses the shelf, so
+            # its share credits the pantry directly.
+            ft_in = self._ft_in_today.get(town, 0.0)
+            ft_in_hh = self._ft_in_household_today.get(town, 0.0)
+            ft_out = self._ft_out_today.get(town, 0.0)
+            ft_out_spot = self._ft_out_spot_today.get(town, 0.0)
+            ft_od = self._ft_origin_debited_today.get(town, 0.0)
+            if ft_in > 0:
+                st.food_stock += ft_in
+                st.food_transfer_inter_town_in_cum = getattr(
+                    st, "food_transfer_inter_town_in_cum", 0.0) + ft_in
+                if ft_in_hh > 0:
+                    # Leg-delivered household food is eaten on
+                    # arrival (the pantry must be empty at
+                    # night). Credit the pantry from the LEG,
+                    # never household_draw: that records a
+                    # shelf -> pantry move with no shelf debit
+                    # (the shelf identity breaks). Then consume
+                    # it the same day; the master consumes it
+                    # too, so the stock nets +ft_in_store only.
+                    _pan = holders.record(
+                        town, "household_pantry", "food")
+                    _pan.balance += ft_in_hh
+                    holders.moves.append(HolderMove(
+                        day=day, kind="transfer", seller="leg",
+                        buyer=holders._name(
+                            "household_pantry", town),
+                        good="food", amount=ft_in_hh))
+                    holders.household_consume(day, town, ft_in_hh)
+                    st.food_stock -= ft_in_hh
+                    st.food_consumed_hh_cum += ft_in_hh
+                    st.consumption_cum += ft_in_hh
+            if ft_out > 0:
+                # Out-cum takes the full shipped qty (both
+                # sources); the stock debit below is spot-only,
+                # capped at the stock on hand. A capped debit
+                # is recorded (the food physically left); the
+                # identity stays exact because the out-cum
+                # books only the distributor share + the capped
+                # spot debit.
+                out_debit = min(ft_out_spot, max(0.0, st.food_stock))
+                st.food_transfer_inter_town_out_cum = getattr(
+                    st, "food_transfer_inter_town_out_cum", 0.0) \
+                    + (ft_out - ft_out_spot) + out_debit
+                if ft_out_spot > 0:
+                    # Cover for the part the origin store did
+                    # not debit (the shelf already fell by
+                    # ft_od via the leg debit + the §4 re-mirror;
+                    # do NOT shelf_debit here, it would debit
+                    # the store a second time). The cover comes
+                    # from the reserve first, then the shelf:
+                    # begin_day empties the reserve into the
+                    # shelf for a no-store town, so a
+                    # reserve-only cover caps at 0. Cover
+                    # moves use buyer "shipped" (a sink for
+                    # _move_key): the food left the town, no
+                    # holder gains it.
+                    cover = max(0.0, out_debit - ft_od)
+                    if cover > 0:
+                        _res = holders.record(
+                            town, "storage_reserve", "food")
+                        _from_res = min(
+                            cover, max(0.0, float(_res.balance)))
+                        if _from_res > 0:
+                            _res.balance -= _from_res
+                            holders.moves.append(HolderMove(
+                                day=day, kind="transfer",
+                                seller=holders._name(
+                                    "storage_reserve", town),
+                                buyer="shipped",
+                                good="food", amount=_from_res))
+                        _rem = cover - _from_res
+                        if _rem > 0:
+                            _shelf = holders.record(
+                                town, "shop_shelf", "food")
+                            _shelf.balance -= _rem
+                            holders.moves.append(HolderMove(
+                                day=day, kind="transfer",
+                                seller=holders._name(
+                                    "shop_shelf", town),
+                                buyer="shipped",
+                                good="food", amount=_rem))
+                    if out_debit < ft_out_spot - 1e-9:
+                        self._ft_out_shortfalls.append({
+                            "day": day, "town": town,
+                            "short": float(ft_out_spot - out_debit)})
+                    st.food_stock -= out_debit
             # Sale-backing lane, remaining-need allocation: the
             # distributor's sales today go to households first, so
             # only the household need left after those sales, plus
@@ -1137,10 +1285,13 @@ class FoodChainWorld:
                 if mkt is not None:
                     d_now = sum(float(d.stock) for d in mkt.distributors.values()
                                 if d.town == town and d.good == "food")
-                lhs_f = st.food_produced_cum + st.seed_food
+                lhs_f = (st.food_produced_cum + st.seed_food
+                         + getattr(st, "food_transfer_inter_town_in_cum", 0.0))
                 rhs_f = (st.food_consumed_hh_cum + st.food_consumed_inst_cum
                          + st.food_spoiled_cum + st.food_dist_spoiled_cum
-                         + st.food_transfer_out_cum + st.food_stock + d_now)
+                         + st.food_transfer_out_cum
+                         + getattr(st, "food_transfer_inter_town_out_cum", 0.0)
+                         + st.food_stock + d_now)
                 # Sale-backing lane: the masking term is removed.  The
                 # unbacked term must vanish (buys capped by realizable
                 # physical stock), not cancel.  If unbacked buys are

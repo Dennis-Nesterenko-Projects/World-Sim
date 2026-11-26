@@ -293,3 +293,27 @@ def test_publisher_writes_csv_and_json(tmp_path):
     assert loaded["day"] == 1
     assert loaded["identities_ok"] is True
     assert loaded["pools"][0]["balance"] == 6.0
+
+
+def test_record_store_payment_row():
+    # FT lane C2: record_store_payment writes a pool_to_store row
+    # (payer pool:<town>, payee store:<facility>, kind
+    # store_payment) and returns the row dict, mirroring
+    # record_mobilisation_debit.
+    from world_sim.household_cash import HouseholdCashLedger
+    led = HouseholdCashLedger()
+    led.ensure_pool("Fenley")
+    pool = led.pools["Fenley"]
+    pool.credit("wages_net", 100.0)
+    before = float(pool.balance)
+    pool.debit("store_payment", 25.0)
+    after = float(pool.balance)
+    row = led.record_store_payment(
+        1, "Fenley", "st_1", 25.0, before, after)
+    assert row["edge"] == "pool_to_store"
+    assert row["payer"] == "pool:Fenley"
+    assert row["payee"] == "store:st_1"
+    assert row["kind"] == "store_payment"
+    assert row["amount"] == 25.0
+    assert row["identity_gap"] == 0.0
+    assert row in led.debit_rows

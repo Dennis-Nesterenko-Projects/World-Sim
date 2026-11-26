@@ -264,3 +264,61 @@ def test_wired_main_run_publishes_fertility_logs(tmp_path):
                      for r in rows)
     assert abs(row_births - figures["fertility"]["fertility_births"]) < 0.02
     assert len(world.history) == 3
+
+
+def test_inter_town_food_transfer_identity():
+    # FT lane Q1/Q3: a leg food_transfer row (spot source,
+    # household-drain landing) moves qty from the origin town
+    # stock to the destination town stock, and the backbone food
+    # identity still holds exactly (the origin reserve covers the
+    # part the origin store did not debit -- here there is no
+    # origin store, so the reserve covers the full qty; the
+    # destination pantry takes the household-drain share).
+    w = FoodChainWorld(seed=20261024)
+    w.step()  # day 1
+    towns = w._backbone_towns()
+    origin, dest = towns[0], towns[1]
+    assert origin != dest
+    st_o = w.town_state[origin]
+    st_d = w.town_state[dest]
+    stock_o_before = st_o.food_stock
+    stock_d_before = st_d.food_stock
+    assert stock_o_before >= 1.0
+    day = w.day + 1
+    w.base.transfers.append({
+        "day": day, "kind": "food_transfer", "shipper": "ship",
+        "operator": "household", "shipment": "s1", "gross": 6.50,
+        "tax": 0.0, "net": 6.50, "origin": origin, "dest": dest,
+        "good": "food", "qty": 1.0, "source": "unsold_flow",
+        "origin_debited": 0.0})
+    w.step()  # day 2: section 1 reads the row, section 4 applies it
+    assert st_o.food_transfer_inter_town_out_cum == 1.0
+    assert st_d.food_transfer_inter_town_in_cum == 1.0
+    assert st_o.food_stock < stock_o_before
+    # The destination stock is NOT asserted above its day-1
+    # value: the day's household consumption (~1.4k) swamps
+    # the 1.0 transfer credit. The in_cum + identity below
+    # are the exact checks.
+    # Backbone food identity holds per town (0.01 tolerance).
+    for town, st in w.town_state.items():
+        if town not in w._backbone_towns():
+            continue
+        mkt = w._market()
+        d_now = 0.0
+        if mkt is not None:
+            d_now = sum(float(d.stock) for d in mkt.distributors.values()
+                        if d.town == town and d.good == "food")
+        lhs = (st.food_produced_cum + st.seed_food
+               + st.food_transfer_inter_town_in_cum)
+        rhs = (st.food_consumed_hh_cum + st.food_consumed_inst_cum
+               + st.food_spoiled_cum + st.food_dist_spoiled_cum
+               + st.food_transfer_out_cum
+               + st.food_transfer_inter_town_out_cum
+               + st.food_stock + d_now)
+        assert abs(lhs - rhs) <= 0.01, (town, lhs, rhs)
+    # No inter-town out-debit shortfall was recorded.
+    assert w._ft_out_shortfalls == []
+    # The holders balance holds too (origin reserve covered the
+    # out-debit; destination pantry took the household share).
+    hpassed, _hc, hgaps = w.holders.validate(cw=w.cw)
+    assert hpassed, hgaps
