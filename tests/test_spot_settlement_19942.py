@@ -702,8 +702,8 @@ def test_per_leg_true_up_rows_and_exact_sum(tmp_path):
     # (extra 46 / missing 20 / net +26; housing_material +19
     # Corshire, lumber Corshire -> Wenland 18-for-18, food +2);
     # closure stays 0.
-    assert (n_term, n_close) == (140, 0), \
-        "fixture true-up rows changed (chain-build panel #10 pin: 108 terminal / 0 closure)"
+    assert (n_term, n_close) == (124, 0), \
+        "fixture true-up rows changed (GP-E re-rule panel pin: 124 terminal / 0 closure)"
     for (sday, oid), (sc, sd, ss) in sorted(pair_sum.items()):
         assert sc == pytest.approx(
             float(mkt.contract_sold_by_op.get((sday, oid), 0.0)), abs=TOL)

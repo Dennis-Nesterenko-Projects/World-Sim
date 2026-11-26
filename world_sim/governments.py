@@ -274,6 +274,14 @@ GP_D_ALLIANCE_RELIABILITY_FLOOR = 0.50
 GP_D_ALLIANCE_RELIABILITY_HONOUR_STEP = 0.05
 GP_D_ALLIANCE_RELIABILITY_ABANDON_STEP = 0.05
 GP_D_VIOLATION_REPUTATION_DECREMENT = 0.05
+# GP-E (register 5328-5337): bargaining + initiation + offer
+# window. Filed constants, never tuned (O7). (1) Initiation
+# margin: war payoff must beat the best believed deal by this
+# much; also the settlement side-payment rate (5% of the stake)
+# and the accept/reject threshold. (2) Offer window: a
+# proposed offer lapses after this many days unanswered.
+GP_E_INITIATION_MARGIN = 0.05
+GP_E_OFFER_WINDOW_DAYS = 7
 # One staff step is worth one policy-step unit in stance terms:
 # policy deltas are 0.10-0.20, so an unscaled staff stance
 # (influence x share, up to ~0.9) would swamp every policy stance
@@ -665,6 +673,27 @@ class DemandRecord:
     provenance: str = ""
 
 
+@dataclass
+class BargainOffer:
+    """GP-E (GP4/Q1): one dyadic bargain offer. Written by
+    GovernmentsWorld._step_posture_and_treaties when the filed
+    treaty trigger re-fires on a dyad holding a live treaty;
+    read by the same stepper on the delivery day (day_sent + 1),
+    when it resolves to accept or reject. Accept writes the
+    settlement terms into the live treaty (Q2) and ends the
+    fighting (Q7); reject leaves the engagement advancing.
+    Attribution fields mirror DemandRecord/NewsSignal."""
+    dyad: Tuple[str, str]  # (sender, recipient)
+    day_sent: int
+    day_delivered: int  # day_sent + 1
+    kind: str  # propose | accept | reject
+    stake_share: float
+    side_payment: float
+    sender_actor: str = ""
+    content_id: str = ""
+    provenance: str = ""
+
+
 class GovernmentsWorld:
     """UnifiedWorld plus county / state / country governments."""
 
@@ -721,6 +750,13 @@ class GovernmentsWorld:
         self._demand_seq: int = 0
         self._gp_d_breach_days: Dict[Tuple[str, str], List[int]] = {}
         self._gp_d_violated_treaties: Set[str] = set()
+        # GP-E (GP4/Q1/Q6): bargain offers + writer state.
+        # _gp_e_initiated_dyads holds ordered dyads that already
+        # initiated a war (one initiation per dyad, ever: the
+        # declaration cost is charged in full on every call).
+        self.offers: List[BargainOffer] = []
+        self._gp_e_offer_seq: int = 0
+        self._gp_e_initiated_dyads: Set[Tuple[str, str]] = set()
         # Fiscal-step treasury credit per day, measured from the
         # treasury objects themselves (revenue_total delta around
         # the fiscal credit calls): {day: {"country": ..,
@@ -1173,6 +1209,166 @@ class GovernmentsWorld:
                                 0.30, float(gov_b.reputation)
                                 - GP_D_VIOLATION_REPUTATION_DECREMENT)
                             self._gp_d_violated_treaties.add(treaty_key)
+                # GP-E (Q4/Q1/Q6): trajectory row, bargain offer
+                # propose/resolve, war initiation -- one call per
+                # ordered dyad per stepped day.
+                self._gp_e_step_dyad(a, b, by_id, day, tension, p, c,
+                                     trade_value, trigger)
+
+    def _gp_e_force_power(self, sec, layer, country):
+        """GP-E (Q4): a country's mean force effectiveness and
+        mean morale (1.0 each when it fields no forces)."""
+        forces = [f for f in getattr(sec, "forces", {}).values()
+                  if self._registry().country_of_town(f.town) == country]
+        if not forces:
+            return 1.0, 1.0
+        eff = sum(float(f.effectiveness()) for f in forces) / len(forces)
+        morale = sum(layer.morale_of(f.force_id) for f in forces) / len(forces)
+        return eff, morale
+
+    def _gp_e_step_dyad(self, a, b, by_id, day, tension, p, c,
+                        trade_value, trigger) -> None:
+        """GP-E (Q4/Q1/Q6): one dyad's bargaining step per stepped
+        day. (1) Trajectory: one projected-power row per ordered
+        dyad (Q4). (2) Offer resolve: a pending propose due today
+        accepts or rejects (Q1). (3) Offer propose: the filed
+        treaty trigger re-firing on a live treaty proposes terms
+        (Q1). (4) Initiation: war payoff beating the best believed
+        deal by the filed margin declares war (Q6). No WarLayer
+        yet (no _step_war has run) means no trajectory, no offer,
+        no initiation -- the step is a no-op that day."""
+        sec = self.unified._find_outer_world("SecurityForcesWorld")
+        layer = sec.war_layer if sec is not None else None
+        if layer is None:
+            return
+        from world_sim.war import (
+            LINE_TRAVELLED, combat_power, record_power_trajectory)
+        dyad = (a, b)
+        gov_a = self.governments.get(by_id[a].government_id)
+        gov_b = self.governments.get(by_id[b].government_id)
+        if gov_a is None or gov_b is None:
+            return
+        # (1) Trajectory (Q4): posture-implied projected power.
+        eff_a, morale_a = self._gp_e_force_power(sec, layer, a)
+        eff_b, morale_b = self._gp_e_force_power(sec, layer, b)
+        projected_a = combat_power(eff_a, p, LINE_TRAVELLED, morale_a)
+        projected_b = combat_power(eff_b, 1.0 - p, LINE_TRAVELLED,
+                                   morale_b)
+        total = projected_a + projected_b
+        share_a = (projected_a / total) if total > 0 else 0.5
+        record_power_trajectory(layer, dyad, day, projected_a,
+                                projected_b, share_a, p, c)
+        # (2) Offer resolve (Q1): a pending propose due today.
+        for offer in list(self.offers):
+            if offer.dyad != dyad or offer.kind != "propose":
+                continue
+            if offer.day_delivered != day:
+                continue
+            self._gp_e_resolve_offer(offer, layer, by_id, day)
+        # (3) Offer propose (Q1): trigger re-firing on a live treaty.
+        live_treaty = self.treaty_for(a, b)
+        pending = any(
+            o.dyad == dyad and o.kind == "propose"
+            and day <= o.day_sent + GP_E_OFFER_WINDOW_DAYS
+            for o in self.offers)
+        if trigger and live_treaty is not None and not pending:
+            self._gp_e_offer_seq += 1
+            self.offers.append(BargainOffer(
+                dyad=dyad, day_sent=day, day_delivered=day + 1,
+                kind="propose", stake_share=round(p, 6),
+                side_payment=round(
+                    trade_value * GP_E_INITIATION_MARGIN, 2),
+                sender_actor=a,
+                content_id=(
+                    f"bargain:{day}:{a}:{b}:{self._gp_e_offer_seq}"),
+                provenance=f"GovernmentsWorld:{a}:{day}"))
+        # (4) Initiation (Q6): war payoff beats the best believed
+        # deal by the filed margin.
+        if dyad not in self._gp_e_initiated_dyads:
+            self._gp_e_maybe_initiate(a, b, by_id, day, layer)
+
+    def _gp_e_resolve_offer(self, offer, layer, by_id, day) -> None:
+        """GP-E (Q1/Q2/Q7): resolve a pending propose due today.
+        The recipient accepts when its war payoff does NOT beat
+        the deal by the filed margin; otherwise it rejects.
+        Accept writes the settlement terms into the live treaty
+        and ends the fighting; reject leaves the engagement
+        advancing."""
+        from world_sim.war import terminate_civil_war
+        a, b = offer.dyad
+        # Recipient b's war payoff: latest projected share for (b, a).
+        war_b = 0.5
+        for row in reversed(layer.war_rounds.power_trajectories):
+            if row.dyad == (b, a):
+                war_b = row.share_a
+                break
+        # Recipient b's deal: its share of the division plus the
+        # side payment as a share of the stake.
+        stake = 0.0
+        for row in reversed(self.posture_records):
+            if row.dyad == (a, b) and row.day == offer.day_sent:
+                stake = row.stake
+                break
+        deal_b = 1.0 - offer.stake_share
+        if stake > 0:
+            deal_b += offer.side_payment / stake
+        if war_b - deal_b >= GP_E_INITIATION_MARGIN:
+            offer.kind = "reject"
+            return
+        offer.kind = "accept"
+        live_treaty = self.treaty_for(a, b)
+        if live_treaty is not None:
+            live_treaty.terms["stake_share"] = offer.stake_share
+            live_treaty.terms["side_payment"] = offer.side_payment
+        # End the fighting in both countries' towns (Q7).
+        towns = set(by_id[a].towns) | set(by_id[b].towns)
+        for eng in list(layer.engagements):
+            if eng.status == "active" and eng.place in towns:
+                layer.settle_engagement(eng, day)
+        for cw in list(layer.war_rounds.civil_wars):
+            if cw.country in (a, b) and cw.stage == "war":
+                war_id = f"{cw.country}:{cw.insurgent_id}"
+                terminate_civil_war(layer, cw, war_id=war_id)
+                radical = layer.radicals.get(cw.insurgent_id)
+                layer._gp_e_ceasefire_acts[war_id] = (
+                    radical.acts if radical is not None else 0)
+
+    def _gp_e_maybe_initiate(self, a, b, by_id, day, layer) -> None:
+        """GP-E (Q6): declare war when a's expected war payoff
+        beats its best believed deal by the filed margin. The
+        deal is the live treaty's stake_share; with no accord
+        the baseline is the projected future share (linear
+        extrapolation over the trailing 7-day trajectory). One
+        initiation per ordered dyad, ever."""
+        from world_sim.war import declare_war
+        dyad = (a, b)
+        rows = [r for r in layer.war_rounds.power_trajectories
+                if r.dyad == dyad]
+        if not rows:
+            return
+        war_value = rows[-1].share_a
+        live_treaty = self.treaty_for(a, b)
+        if live_treaty is not None:
+            deal_value = float(live_treaty.terms.get("stake_share", 0.5))
+        else:
+            window = [r for r in rows if day - 6 <= r.day <= day]
+            if len(window) >= 2:
+                deal_value = window[-1].share_a + (
+                    window[-1].share_a - window[0].share_a)
+            else:
+                deal_value = rows[-1].share_a
+            deal_value = min(1.0, max(0.0, deal_value))
+        if war_value - deal_value < GP_E_INITIATION_MARGIN:
+            return
+        gov_a = self.governments.get(by_id[a].government_id)
+        if gov_a is None:
+            return
+        declare_war(layer, a, f"war:{a}:{b}:{day}",
+                    staff=float(gov_a.staff), scope="limited", day=day,
+                    government=gov_a,
+                    household_cash_ledger=self._gp_d_ledger(),
+                    towns=list(by_id[a].towns))
+        self._gp_e_initiated_dyads.add(dyad)
 
     def posture_for(self, a: str, b: str) -> Optional[PostureRecord]:
         """Latest PostureRecord for ordered dyad (a, b), or None."""
