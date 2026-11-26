@@ -125,7 +125,7 @@ once, via the People builder's flow).
 from __future__ import annotations
 
 from dataclasses import dataclass, field
-from typing import Dict, List, Optional, Set
+from typing import Dict, List, Optional, Set, Tuple
 
 from world_sim.population_groups import PopulationGroup
 from world_sim.security import (
@@ -176,6 +176,10 @@ COMMITTED_MILITARY_STAFF = 30.0
 # Shared combat-power vocabulary (design §2).
 DEFENDER_POSTURE = 1.25
 ATTACKER_POSTURE = 1.0
+# GP-E (Q5, register 5328-5337): first-strike bonus. Filed
+# constant, never tuned (O7). Multiplies the attacker's
+# effective combat power on the first round only.
+GP_E_FIRST_STRIKE_BONUS = 1.10
 LINE_HOME = 1.0
 LINE_TRAVELLED = 0.75
 
@@ -347,7 +351,10 @@ class Engagement:
     displaced: float = 0.0  # displacement PRESSURE only, never routed
     status: str = "active"  # active | ended
     end_kind: str = ""  # escaped | contested | detained | suppressed |
-    # rout | withdrawn | exhausted (skirmish)
+    # rout | withdrawn | exhausted | settled (skirmish)
+    # GP-E (Q5): first-strike bonus applied on the first round
+    # (1.10 on a shootout / round-1 skirmish, 0.0 = none).
+    first_strike_bonus: float = 0.0
     # EXT: shootout trigger band (C11: recorded, never asserted).
     band_low: float = 0.0
     band_high: float = 0.0
@@ -447,6 +454,10 @@ class WarLayer:
         # fired today (reliability step, transfer, reputation cut
         # happen once per force per day, not once per round).
         self._gp_d_honoured_today: Set[str] = set()
+        # GP-E (Q7): per-war breach days (ceasefire) and the
+        # radical act count at ceasefire (the breach baseline).
+        self._gp_e_breach_days: Dict[str, List[int]] = {}
+        self._gp_e_ceasefire_acts: Dict[str, int] = {}
         self._counter = 0
         # War rounds (Programme 28): all record registries in
         # one plain container so they pickle with the world.
@@ -849,6 +860,11 @@ class WarLayer:
             self._apply_morale(force.force_id, delta)
         eng.morale_a_end = 1.0
         eng.morale_b_end = self.morale_of(force.force_id)
+        # GP-E (GP11): a fought engagement records combat
+        # experience for the force (R6). The force survives a
+        # shootout (it is never routed here); the skirmish end
+        # passes survived=False when the force is routed.
+        record_combat_experience(self, force.force_id, True)
 
     def _gp_d_materialise_alliances(self, sec) -> None:
         """GP-D (Q3): one Alliance record per live kind="alliance"
@@ -969,6 +985,92 @@ class WarLayer:
         if row is not None:
             receiver.add_revenue(amount)
 
+    def _gp_e_experience_of(self, force_id: str) -> float:
+        """GP-E (GP11): the force's latest recorded combat
+        experience (0.0 when it has never fought)."""
+        exp = 0.0
+        for entry in reversed(self.war_rounds.experience):
+            if entry.force_id == force_id:
+                exp = entry.experience
+                break
+        return exp
+
+    def _gp_e_maybe_declare_civil_war(self, sec, force, radical,
+                                      day: int) -> None:
+        """GP-E (Q3): find-or-create the CivilWar for the force's
+        country and the routing radical, and put it at stage
+        \"war\". Aims come from the radical's parent group tags
+        (sorted), falling back to the radical's own tags; empty
+        when neither exists (no invented aims)."""
+        gov = getattr(sec, "gov", None)
+        country = None
+        if gov is not None:
+            country = gov._registry().country_of_town(force.town)
+        if not country:
+            return
+        for cw in self.war_rounds.civil_wars:
+            if cw.country == country and cw.insurgent_id == radical.entity_id:
+                cw.stage = "war"
+                return
+        aims = []
+        parent = None
+        for pid in list(radical.parent_ids or []):
+            parent = self._find_parent(sec, pid)
+            if parent is not None:
+                break
+        tags = getattr(parent, "tags", None) if parent is not None else None
+        if tags:
+            aims = sorted(str(t) for t in tags)
+        else:
+            rtags = getattr(radical, "tags", None)
+            if rtags:
+                aims = sorted(str(t) for t in rtags)
+        declare_civil_war(self, country, radical.entity_id, aims).stage = "war"
+
+    def settle_engagement(self, eng, day: int) -> None:
+        """GP-E (GP4): end an active engagement by settlement
+        (the accepted bargain ends the fighting). The engagement
+        closes with end_kind \"settled\"; a skirmish state for it
+        is removed so WarLayer.step stops advancing it."""
+        eng.status = "ended"
+        eng.day_ended = day
+        eng.end_kind = "settled"
+        eng.morale_a_end = 1.0
+        eng.morale_b_end = self.morale_of(eng.side_b)
+        for key, state in list(self.active_skirmishes.items()):
+            if state.engagement is eng:
+                del self.active_skirmishes[key]
+
+    def _gp_e_terminate_civil_wars(self, day: int) -> None:
+        """GP-E (Q7): the live termination path in WarLayer.step.
+        A war in stage \"war\" whose insurgent is suppressed or
+        gone ends in a ceasefire; a war in stage \"ceasefire\"
+        whose insurgent acts again accrues breach days, and
+        freezes at the filed threshold (PEACE_VIOLATION_DAYS)."""
+        for cw in list(self.war_rounds.civil_wars):
+            war_id = f"{cw.country}:{cw.insurgent_id}"
+            radical = self.radicals.get(cw.insurgent_id)
+            if cw.stage == "war":
+                if radical is None or radical.suppressed:
+                    terminate_civil_war(self, cw, war_id=war_id)
+                    self._gp_e_ceasefire_acts[war_id] = (
+                        radical.acts if radical is not None else 0)
+            elif cw.stage == "ceasefire":
+                if radical is None:
+                    continue
+                baseline = self._gp_e_ceasefire_acts.get(war_id)
+                if baseline is None:
+                    self._gp_e_ceasefire_acts[war_id] = radical.acts
+                    continue
+                if radical.acts > baseline:
+                    days = self._gp_e_breach_days.setdefault(war_id, [])
+                    if day not in days:
+                        days.append(day)
+                    if len(days) >= PEACE_VIOLATION_DAYS:
+                        terminate_civil_war(
+                            self, cw, war_id=war_id, breach=True,
+                            broken_days=len(days))
+
     def _shootout(self, sec, radical, force, level: str, day: int,
                   contact_effectiveness: float) -> None:
         """One-day shootout. Band-check FIRST (audit C11),
@@ -1017,7 +1119,12 @@ class WarLayer:
         cp_a = combat_power(eff_cap, ATTACKER_POSTURE,
                             line_state_for(radical.location, radical.location),
                             1.0)
-        ratio = cp_a / cp_b
+        # GP-E (Q5): first-strike bonus multiplies the attacker's
+        # effective combat power for the round outcome (the
+        # escape/prevail ratio) only. cp_a_start keeps the base
+        # power (pinned by test_shootout_c1); the bonus is
+        # recorded on the engagement.
+        ratio = cp_a * GP_E_FIRST_STRIKE_BONUS / cp_b
         # Engaged stock (M-C5): police fight at full trained;
         # military at committed staff (same rule as skirmish).
         engaged_b = float(force.trained) if force.kind == "police" \
@@ -1027,6 +1134,7 @@ class WarLayer:
             day_started=day, place=radical.location,
             side_a=radical.entity_id, side_b=force.force_id,
             cp_a_start=cp_a, cp_b_start=cp_b, rounds_fought=1,
+            first_strike_bonus=GP_E_FIRST_STRIKE_BONUS,
             band_low=band_low, band_high=band_high,
             capability=eff_cap, contact_effectiveness=contact_effectiveness,
             morale_a_start=1.0, morale_b_start=morale_b_start,
@@ -1220,6 +1328,18 @@ class WarLayer:
         # honour factor when the force's country holds a live
         # alliance (1.0 otherwise).
         cp_b = cp_b * self._gp_d_alliance_factor(sec, force, day)
+        # GP-E (Q5): first-strike bonus multiplies the attacker's
+        # effective combat power on the first round only
+        # (state.rounds == 0). The loss split and rout check use
+        # the effective power; cp_a_start keeps the base power.
+        if state.rounds == 0:
+            cp_a = cp_a * GP_E_FIRST_STRIKE_BONUS
+            eng.first_strike_bonus = GP_E_FIRST_STRIKE_BONUS
+        # GP-E (GP11): the force's accumulated combat experience
+        # mitigates its losses (the R6 reader). No record yet
+        # means no mitigation (existing engagements unaffected).
+        mitigation = experience_mitigation(
+            self._gp_e_experience_of(force.force_id))
         total = cp_a + cp_b
         if total <= 0:
             return
@@ -1234,7 +1354,7 @@ class WarLayer:
         loss_a = min(SKIRMISH_INTENSITY * cp_b / total * stock_a,
                      SKIRMISH_DAILY_LOSS_CAP_SHARE * stock_a)
         loss_b = min(SKIRMISH_INTENSITY * cp_a / total * stock_b,
-                     SKIRMISH_DAILY_LOSS_CAP_SHARE * stock_b)
+                     SKIRMISH_DAILY_LOSS_CAP_SHARE * stock_b) * (1.0 - mitigation)
         killed_a, broken_a = split_killed_broken(loss_a, SKIRMISH_KILLED_SHARE)
         killed_b, broken_b = split_killed_broken(loss_b, SKIRMISH_KILLED_SHARE)
         radical.size = round(max(0.0, stock_a - loss_a), 4)
@@ -1338,6 +1458,17 @@ class WarLayer:
             eng.morale_b_end = self.morale_of(force.force_id)
             if end == "rout" and eng.routed_side == "b":
                 self._record_rout(sec, force, radical.location, day)
+            # GP-E (GP11): record combat experience for the force
+            # at engagement end. The force survived unless it was
+            # routed.
+            record_combat_experience(
+                self, force.force_id,
+                not (end == "rout" and eng.routed_side == "b"))
+            # GP-E (Q3): a force routed by the insurgent escalates
+            # the fight to a civil war (first live
+            # declare_civil_war call).
+            if end == "rout" and eng.routed_side == "b":
+                self._gp_e_maybe_declare_civil_war(sec, force, radical, day)
             del self.active_skirmishes[radical.entity_id]
             sec.events.append(
                 f"Day {day}: skirmish in {radical.location} ended "
@@ -1387,6 +1518,11 @@ class WarLayer:
         # kind="alliance" treaty before the fast path, so alliances
         # exist even in quiet worlds (no radicals, no engagements).
         self._gp_d_materialise_alliances(sec)
+        # GP-E (Q7): civil-war termination (ceasefire on a
+        # suppressed/gone insurgent; frozen on a breached
+        # ceasefire). Runs before the fast path so a war ends
+        # even in a quiet world.
+        self._gp_e_terminate_civil_wars(day)
         parents = self.parent_groups(sec)
         if not self.radicals and not parents \
                 and not self.active_skirmishes:
@@ -1850,6 +1986,23 @@ class SurrenderRecord:
 
 
 @dataclass
+class PowerTrajectory:
+    """GP-E (Q4): one projected-power trajectory row per
+    ordered dyad per stepped day. Projected combat power is
+    the posture-implied power (combat_power over the dyad's
+    p/c rows); share_a is a's projected share. Recorded, not
+    local-only: the Q6 initiation payoff reads it back."""
+
+    dyad: Tuple[str, str]
+    day: int
+    projected_a: float
+    projected_b: float
+    share_a: float
+    p: float
+    c: float
+
+
+@dataclass
 class CommanderRecord:
     """Commander record (R1), keyed by force_id. Judgment,
     perception, and trust are the commander's traits; the
@@ -2179,6 +2332,10 @@ class WarRounds:
         default_factory=list)
     country_formations: List[CountryFormation] = field(
         default_factory=list)
+    # GP-E (Q4): one projected-power trajectory row per ordered
+    # dyad per stepped day (29th registry, NEW in GP-E).
+    power_trajectories: List[PowerTrajectory] = field(
+        default_factory=list)
 
 
 # ---------------------------------------------------------------- war-round writes
@@ -2307,6 +2464,22 @@ def record_combat_experience(layer, force_id: str, survived: bool,
         battles_survived=battles + (1 if survived else 0),
         experience=experience_after(current, survived, days))
     layer.war_rounds.experience.append(record)
+    return record
+
+
+def record_power_trajectory(layer, dyad: Tuple[str, str], day: int,
+                            projected_a: float, projected_b: float,
+                            share_a: float, p: float, c: float
+                            ) -> PowerTrajectory:
+    """GP-E (Q4): one projected-power trajectory row per ordered
+    dyad per stepped day. Projected combat power is the
+    posture-implied power (combat_power over the dyad's p/c
+    rows); share_a is a's projected share. Recorded, not
+    local-only: the Q6 initiation payoff reads it back."""
+    record = PowerTrajectory(
+        dyad=dyad, day=day, projected_a=projected_a,
+        projected_b=projected_b, share_a=share_a, p=p, c=c)
+    layer.war_rounds.power_trajectories.append(record)
     return record
 
 
@@ -2497,6 +2670,24 @@ def declare_civil_war(layer, country: str, insurgent_id: str,
                       stage="tension", aims=list(aims))
     layer.war_rounds.civil_wars.append(record)
     return record
+
+
+def terminate_civil_war(layer, civil_war, war_id: str = "",
+                        breach: bool = False, broken_days: int = 0
+                        ) -> CivilWar:
+    """GP-E (Q7): terminate a civil war. Ceasefire when the
+    insurgent is suppressed or gone; frozen on a breach of the
+    ceasefire (broken compliance >= PEACE_VIOLATION_DAYS).
+    Writes civil_wars (the stage change is on the record) and,
+    on breach, a peace_violations row. Never writes the treaty
+    record (TreatyRecord.kind admits accord|alliance only)."""
+    civil_war.stage = "frozen" if breach else "ceasefire"
+    if breach:
+        record_peace_violation(
+            layer,
+            war_id or f"{civil_war.country}:{civil_war.insurgent_id}",
+            "ceasefire", broken_days, False)
+    return civil_war
 
 
 def assess_declaration_cost(layer, country: str, war_id: str,
