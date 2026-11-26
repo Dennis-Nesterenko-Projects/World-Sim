@@ -346,12 +346,14 @@ class SharedStockBook:
             if good == "food" and self.food is not None:
                 st = getattr(self.food, "town_state", {}).get(town)
                 if st is not None:
-                    lhs = float(st.food_produced_cum) + float(st.seed_food)
+                    lhs = (float(st.food_produced_cum) + float(st.seed_food)
+                           + float(getattr(st, "food_transfer_inter_town_in_cum", 0.0)))
                     rhs = (float(st.food_consumed_hh_cum)
                            + float(st.food_consumed_inst_cum)
                            + float(st.food_spoiled_cum)
                            + float(st.food_dist_spoiled_cum)
                            + float(st.food_transfer_out_cum)
+                           + float(getattr(st, "food_transfer_inter_town_out_cum", 0.0))
                            + float(st.food_stock)
                            + rec.distributor_stock)
                     gap = abs(lhs - rhs)
