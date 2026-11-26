@@ -583,3 +583,41 @@ def test_tension_decay_on_empty_window():
     recs = [r for r in w.tension_records if r.pair == pair]
     assert len(recs) == 2
     assert all(r.news_grievance == 0.0 for r in recs)
+
+
+# ---------------------------------------------------------------- GP14
+def test_gp14_no_sanction_second_entry_tariffs_stay_zero():
+    """GP14/Q2 (no-op case): with no sanctions, _move_tariffs leaves
+    the second-entry importer's tariffs at 0 — it has no factions,
+    so the normal path never moves its rates."""
+    w = _two_country()
+    w._move_tariffs()
+    raised = {k: v for k, v in w.tariffs.items()
+              if k[0] == SECOND_COUNTRY_ID}
+    assert raised == {}
+
+
+def test_gp14_active_sanction_forces_second_entry_tariffs():
+    """GP14/Q2: an active sanction by the second-entry importer
+    forces its tariffs up one step on every good, logged with the
+    sanction's content id."""
+    from world_sim.governments import DyadicSanctionRecord
+    w = _two_country()
+    govw = w.base._find_obj("GovernmentsWorld")
+    govw.sanctions.append(DyadicSanctionRecord(
+        dyad=(SECOND_COUNTRY_ID, PRIMARY_COUNTRY_ID), day=0,
+        sender_cost=60.0, target_cost=50.0,
+        terms={"stake_share": 0.5, "side_payment": 0.0,
+               "tariff_up": 7.0},
+        compliance_condition="tariff_up", broken_days=7,
+        status="active", sender_actor=SECOND_COUNTRY_ID,
+        content_id="sanction:0:x:y:1",
+        provenance="GovernmentsWorld:x:0"))
+    w._move_tariffs()
+    raised = {k: v for k, v in w.tariffs.items()
+              if k[0] == SECOND_COUNTRY_ID}
+    assert len(raised) == 9
+    assert set(raised.values()) == {0.05}
+    marked = [m for m in w.tariff_moves if m.get("sanction")]
+    assert len(marked) == 9
+    assert all(m["sanction"] == "sanction:0:x:y:1" for m in marked)

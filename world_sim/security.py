@@ -389,3 +389,49 @@ def apply_response(force: SecurityForce, level: str, sympathy: float,
 def act_succeeds(radical: RadicalGroup, patrol_effectiveness: float) -> bool:
     """Abstract disruption check: effective capability vs patrol."""
     return radical.effective_capability() > patrol_effectiveness
+
+
+def collect_radical_act_leak(layer, radical: RadicalGroup, day: int,
+                             graph) -> Optional[object]:
+    """GP-F (GP20): convert one live radical-act outcome into an
+    attributed DelayedSignal + one ObservationRecord on the given
+    InformationGraph. The signal carries day + location + act-kind
+    only (no group identity: no entity_id, name, parent_ids or
+    tags — the Q6 boundary: a leak that names the group is
+    detection, and detection is GP13 HELD). The belief leg rides
+    observe_signal's record shape (target = sending town,
+    component "signal", attribute = the signal kind, confidence
+    from the GP-C provenance scale). The signal is filed on
+    layer.leak_signals; the belief is written via
+    graph.record_belief. Returns the signal, or None when no
+    graph is attached (the caller guards that; the canonical
+    runner attaches no graph, so the leak is inert there by
+    construction). The observer is the sending town itself —
+    the first observer of its own disruption."""
+    if graph is None:
+        return None
+    from world_sim.agents.memory import confidence_for_provenance
+    from world_sim.communication import DelayedSignal
+    from world_sim.core.graphs import ObservationRecord
+    kind = f"radical_act:{radical.kind}"
+    value = (INSURGENT_OUTPUT_MULTIPLIER if radical.kind == "insurgent"
+             else LONE_OUTPUT_MULTIPLIER)
+    signal = DelayedSignal(
+        day_sent=day, day_delivered=day,
+        from_town=radical.location, to_town=radical.location,
+        kind=kind, value=value,
+        sender_actor=radical.location,
+        content_id=f"leak:{day}:{radical.location}:{radical.kind}",
+        provenance=f"WarLayer:{radical.location}:{day}")
+    layer.leak_signals.append(signal)
+    record = ObservationRecord(
+        observer_id=radical.location,
+        target_entity_id=signal.from_town,
+        target_component="signal",
+        target_attribute=signal.kind,
+        believed_value=signal.value,
+        confidence=confidence_for_provenance(signal.provenance),
+        recorded_at=float(day),
+        is_accurate=True)
+    graph.record_belief(record)
+    return signal

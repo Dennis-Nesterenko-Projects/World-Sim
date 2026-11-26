@@ -1880,12 +1880,58 @@ class BorderCoreWorld:
             return
         for imp_c in self._countries():
             tension = self._tension_for_importer(imp_c)
+            # GP-F (GP14/Q2): the active sanction by this importer
+            # (if any) — one lookup per country per day. The sender
+            # of the sanction is the importer: the sanction forces
+            # the importer's tariffs up, pricing the target through
+            # landed cost (duty pricing :1254).
+            govw = self._governments()
+            sanc = None
+            if govw is not None:
+                for s in getattr(govw, "sanctions", []) or []:
+                    if s.status == "active" and s.dyad[0] == imp_c:
+                        sanc = s
+                        break
             for good in GOODS:
                 key = (imp_c, good)
                 last = self.tariff_last_move.get(key)
                 if last is not None and self.day - last < TARIFF_COOLDOWN_DAYS:
                     continue
                 calc = self._tariff_support(imp_c, good)
+                if sanc is not None:
+                    # GP-F (GP14/Q2): the sanction block — the
+                    # trade-blocking reader. The forced move
+                    # bypasses the faction-detail gate below (Q2
+                    # caveat (a)): the second-entry importer has
+                    # no factions, so without this the block could
+                    # never fire for it. Cooldown (above) + cap
+                    # still apply. The move is logged with the
+                    # sanction's content id, and the breach
+                    # detector skips sanction-marked moves (a
+                    # sanction is the response to a breach, not a
+                    # breach). Caveat (b): the tariff key has no
+                    # exporter dimension, so the block raises the
+                    # importer's tariffs on ALL goods.
+                    old = self.tariffs.get(key, 0.0)
+                    new = min(TARIFF_MAX, old + TARIFF_STEP)
+                    if new != old:
+                        self.tariffs[key] = new
+                        self.tariff_last_move[key] = self.day
+                        self.tariff_moves.append({
+                            "day": self.day, "country": imp_c,
+                            "good": good, "old": old, "new": new,
+                            "direction": "up",
+                            "support": calc["support"],
+                            "gains": calc["gains"],
+                            "losses": calc["losses"],
+                            "factor": calc["factor"],
+                            "margin_delta": calc["margin_delta"],
+                            "treasury_need": calc["treasury_need"],
+                            "tension_term": calc["tension_term"],
+                            "tension": round(tension, 3),
+                            "detail": calc["detail"],
+                            "sanction": sanc.content_id})
+                    continue
                 if not calc["detail"]:
                     continue  # no factions: rates stay 0
                 old = self.tariffs.get(key, 0.0)

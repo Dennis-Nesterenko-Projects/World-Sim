@@ -694,6 +694,44 @@ class BargainOffer:
     provenance: str = ""
 
 
+@dataclass
+class DyadReputationRecord:
+    """GP-F (GP19): one government's per-dyad reputation — b's
+    standing as seen by a, one record per ordered dyad (a, b),
+    updated in place on the named events (TreatyRecord
+    precedent). The reader is score_routed (Q7); the writers
+    are treaty formation (initial value), violation (cut),
+    honour (rise) and abandon (cut)."""
+    dyad: Tuple[str, str]  # ordered (a, b): b's standing as seen by a
+    value: float
+    day: int  # last updated day
+    event: str  # formation | violation | honour | abandon
+
+
+@dataclass
+class DyadicSanctionRecord:
+    """GP-F (GP14): one dyadic sanction — a coercive instrument
+    one state applies to another. Imposed by the sender on a
+    live treaty violation (7-broken-day test); lifted when the
+    breach clears. Sender cost is debited via _gp_d_debit (F3
+    row, no record without it); target cost is the measured duty
+    increase on the dyad's trailing-7-day trade (trade value x
+    one tariff step). The trade-blocking reader lives in
+    BorderCoreWorld._move_tariffs (Q2)."""
+    dyad: Tuple[str, str]  # (sender, target), ordered
+    day: int  # imposed day
+    sender_cost: float
+    target_cost: float
+    terms: Dict[str, float]  # live treaty terms at impose
+    compliance_condition: str  # breach clause: tariff_up | permit_denied
+    broken_days: int  # trailing-7d breach count at impose
+    status: str  # active | lifted
+    day_lifted: Optional[int] = None
+    sender_actor: str = ""
+    content_id: str = ""
+    provenance: str = ""
+
+
 class GovernmentsWorld:
     """UnifiedWorld plus county / state / country governments."""
 
@@ -757,6 +795,15 @@ class GovernmentsWorld:
         self.offers: List[BargainOffer] = []
         self._gp_e_offer_seq: int = 0
         self._gp_e_initiated_dyads: Set[Tuple[str, str]] = set()
+        # GP-F (GP14/GP19): per-dyad reputation records + dyadic
+        # sanction records (stores live on GovernmentsWorld, never
+        # fields on Government — GP-A Q1 precedent). One
+        # DyadReputationRecord per ordered dyad, updated in place;
+        # one DyadicSanctionRecord per imposed sanction (active
+        # until the breach clears, then lifted).
+        self.dyad_reputations: List[DyadReputationRecord] = []
+        self.sanctions: List[DyadicSanctionRecord] = []
+        self._gp_f_sanction_seq: int = 0
         # Fiscal-step treasury credit per day, measured from the
         # treasury objects themselves (revenue_total delta around
         # the fiscal credit calls): {day: {"country": ..,
@@ -1026,6 +1073,68 @@ class GovernmentsWorld:
         return any(d.dyad == dyad and start <= d.day <= day
                    for d in self.demands)
 
+    def _gp_f_step_dyad(self, a, b, by_id, day, trade_value) -> None:
+        """GP-F (GP14/Q3): one dyad's sanction step per stepped
+        day. Impose: a live treaty whose trailing-7-day breach
+        count is >= PEACE_VIOLATION_DAYS and no active sanction
+        for the dyad -> the sender imposes a sanction (sender
+        cost debited via _gp_d_debit, F3 row atomic with the
+        record — no row, no record, mirroring the demand writer;
+        target cost is the measured duty increase on the dyad's
+        trailing-7-day trade, trade value x one tariff step).
+        Lift: an active sanction whose breach count fell below
+        the threshold lifts (no cost). One sanction per violation
+        episode; a new episode imposes a new record. No live
+        treaty -> no sanction (the compliance condition is the
+        treaty; the breach detector runs earlier in the same
+        step, so the violated clause is already in the terms)."""
+        from world_sim.war import PEACE_VIOLATION_DAYS
+        live_treaty = self.treaty_for(a, b)
+        if live_treaty is None:
+            return
+        breach_days = self._gp_d_breach_days.get((a, b), [])
+        broken = len(breach_days)
+        active = [s for s in self.sanctions
+                  if s.dyad == (a, b) and s.status == "active"]
+        if broken >= PEACE_VIOLATION_DAYS and not active:
+            gov_a = self.governments.get(by_id[a].government_id)
+            gov_b = self.governments.get(by_id[b].government_id)
+            if gov_a is None or gov_b is None:
+                return
+            if float(gov_a.staff) <= 0.0:
+                return
+            if "tariff_up" in live_treaty.terms:
+                clause = "tariff_up"
+            elif "permit_denied" in live_treaty.terms:
+                clause = "permit_denied"
+            else:
+                return  # no violation recorded yet: no sanction
+            from world_sim.border_core import TARIFF_STEP
+            from world_sim.war import (DECLARATION_FIRST_MONTH_DAYS,
+                                       PEACE_VIOLATION_DAYS)
+            amount = (float(gov_a.staff) * GP_D_MOBILISATION_RATE
+                      * DECLARATION_FIRST_MONTH_DAYS)
+            row = self._gp_d_debit(gov_a, a, amount, day)
+            if row is None:
+                return
+            target_cost = round(float(trade_value) * TARIFF_STEP, 2)
+            self._gp_f_sanction_seq += 1
+            record = DyadicSanctionRecord(
+                dyad=(a, b), day=day, sender_cost=float(amount),
+                target_cost=target_cost,
+                terms=dict(live_treaty.terms),
+                compliance_condition=clause, broken_days=int(broken),
+                status="active",
+                sender_actor=a,
+                content_id=(f"sanction:{day}:{a}:{b}:"
+                            f"{self._gp_f_sanction_seq}"),
+                provenance=f"GovernmentsWorld:{a}:{day}")
+            self.sanctions.append(record)
+        elif broken < PEACE_VIOLATION_DAYS and active:
+            for s in active:
+                s.status = "lifted"
+                s.day_lifted = day
+
     def _step_posture_and_treaties(self) -> None:
         """GP-A: one PostureRecord row per ordered dyad per stepped day
         (GP1) + the treaty writer (GP2, re-set trigger 4858-4868 Q2).
@@ -1110,6 +1219,13 @@ class GovernmentsWorld:
                         tension_at_formation=round(tension, 6),
                         p_at_formation=round(p, 6),
                         c_at_formation=round(c, 6)))
+                    # GP-F (GP19/Q4): treaty formation writes the
+                    # initial per-dyad reputation for (a, b) — b's
+                    # standing as seen by a starts at b's live
+                    # single-authority reputation (a live figure,
+                    # not a tuned constant).
+                    self.write_dyad_reputation(
+                        a, b, float(gov_b.reputation), day, "formation")
                 elif trigger and live_treaty is not None \
                         and live_treaty.kind == "accord" \
                         and live_treaty.formed_day < day:
@@ -1176,7 +1292,13 @@ class GovernmentsWorld:
                     for m in border.tariff_moves:
                         if start <= m.get("day", 0) <= day \
                                 and m.get("country") == b \
-                                and m.get("direction") == "up":
+                                and m.get("direction") == "up" \
+                                and not m.get("sanction"):
+                            # GP-F (GP14/Q2): a sanction-forced
+                            # tariff rise is the response to a
+                            # breach, not a breach — it must not
+                            # count as a fresh breach (no
+                            # escalation spiral).
                             tariff_days.add(int(m["day"]))
                     for permit in border.permits.values():
                         if start <= permit.last_scored_day <= day \
@@ -1205,15 +1327,35 @@ class GovernmentsWorld:
                             record_peace_violation(
                                 layer, treaty_key, clause, broken, False)
                             live_treaty.terms[clause] = float(broken)
+                            rep_before = float(gov_b.reputation)
                             gov_b.reputation = max(
-                                0.30, float(gov_b.reputation)
+                                0.30, rep_before
                                 - GP_D_VIOLATION_REPUTATION_DECREMENT)
+                            # GP-F (GP19/Q4/Q7): the violation cut
+                            # lands on the (a, b) dyad record too —
+                            # b's standing as seen by a falls by the
+                            # filed decrement (the single-authority
+                            # cut above is kept: the GP-D settling
+                            # tests assert it). The register :1306
+                            # flag discharges here: the dyad record
+                            # now carries the violation.
+                            cur = self.dyad_reputation_for(a, b)
+                            base = (cur.value if cur is not None
+                                    else rep_before)
+                            self.write_dyad_reputation(
+                                a, b, max(
+                                    0.30, base
+                                    - GP_D_VIOLATION_REPUTATION_DECREMENT),
+                                day, "violation")
                             self._gp_d_violated_treaties.add(treaty_key)
                 # GP-E (Q4/Q1/Q6): trajectory row, bargain offer
                 # propose/resolve, war initiation -- one call per
                 # ordered dyad per stepped day.
                 self._gp_e_step_dyad(a, b, by_id, day, tension, p, c,
                                      trade_value, trigger)
+                # GP-F (GP14): sanction impose/lift -- one call per
+                # ordered dyad per stepped day.
+                self._gp_f_step_dyad(a, b, by_id, day, trade_value)
 
     def _gp_e_force_power(self, sec, layer, country):
         """GP-E (Q4): a country's mean force effectiveness and
@@ -1384,6 +1526,33 @@ class GovernmentsWorld:
                 return t
         return None
 
+    def dyad_reputation_for(self, a: str,
+                            b: str) -> Optional[DyadReputationRecord]:
+        """Latest DyadReputationRecord for ordered dyad (a, b), or None."""
+        for r in reversed(self.dyad_reputations):
+            if r.dyad == (a, b):
+                return r
+        return None
+
+    def write_dyad_reputation(self, a: str, b: str, value: float,
+                              day: int, event: str) -> DyadReputationRecord:
+        """GP-F (GP19/Q4/Q7): set the per-dyad reputation for
+        ordered dyad (a, b) — b's standing as seen by a — to
+        value, creating the record if none exists. One record per
+        ordered dyad, updated in place (TreatyRecord precedent).
+        The caller computes the value from a filed constant or a
+        live figure; this method records it."""
+        rec = self.dyad_reputation_for(a, b)
+        if rec is None:
+            rec = DyadReputationRecord(dyad=(a, b), value=float(value),
+                                       day=day, event=event)
+            self.dyad_reputations.append(rec)
+        else:
+            rec.value = float(value)
+            rec.day = day
+            rec.event = event
+        return rec
+
     def score_routed(self, app: RoutedPermit, gov: Government, dyad: Optional[Tuple[str, str]] = None) -> Tuple[str, float, Dict[str, float]]:
         """Extension of the construction permit formula (see docstring)."""
         cw = self.unified.cw
@@ -1441,12 +1610,23 @@ class GovernmentsWorld:
                 posture_term = (row.p - 0.5) * GP_A_POSTURE_SCORE_WEIGHT
             if self.treaty_for(dyad[0], dyad[1]) is not None:
                 treaty_term = GP_A_TREATY_SCORE_BONUS
+        # GP-F (GP19/Q7): for dyad callers the dyadic term REPLACES
+        # the single-authority term (same 0.40 weight, same
+        # thresholds); domestic callers (dyad is None) keep the
+        # existing gov.reputation term. No dyad record yet (no
+        # treaty formed) -> fall back to gov.reputation. Adding
+        # both would double-count reputation.
+        rep_for_score = float(gov.reputation)
+        if dyad is not None:
+            drec = self.dyad_reputation_for(dyad[0], dyad[1])
+            if drec is not None:
+                rep_for_score = float(drec.value)
         score = (0.50
                  + economic * gov.economic_weight * 0.30
                  - app.risk * effective_safety * 1.20
                  + applicant_influence * gov.political_weight * 0.40
                  - identity * gov.political_weight * 0.40
-                 + (gov.reputation - 0.5) * 0.40
+                 + (rep_for_score - 0.5) * 0.40
                  + net
                  + (gov.trust - 0.5) * 0.20
                  + saturation + holder_term + backing
@@ -1457,7 +1637,7 @@ class GovernmentsWorld:
             "safety_risk": round(-app.risk * effective_safety * 1.20, 3),
             "applicant_influence": round(applicant_influence * gov.political_weight * 0.40, 3),
             "identity_distance": round(-identity * gov.political_weight * 0.40, 3),
-            "reputation": round((gov.reputation - 0.5) * 0.40, 3),
+            "reputation": round((rep_for_score - 0.5) * 0.40, 3),
             "net_interested": round(net, 3), "support": round(support, 3),
             "opposition": round(opposition, 3),
             "trust": round((gov.trust - 0.5) * 0.20, 3),

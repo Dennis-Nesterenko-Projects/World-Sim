@@ -414,6 +414,22 @@ class SkirmishState:
 
 
 # ---------------------------------------------------------------- layer
+def _gp_f_dyad_value(gov, a, b, default: float) -> float:
+    """GP-F (GP19): the current per-dyad reputation for ordered
+    dyad (a, b), or the target country's live single-authority
+    reputation when no dyad record exists yet (a treaty appended
+    by hand skips the formation write), or the default."""
+    rec = gov.dyad_reputation_for(a, b)
+    if rec is not None:
+        return float(rec.value)
+    entry = gov._registry().entries.get(b)
+    target = (gov.governments.get(entry.government_id)
+              if entry is not None else None)
+    if target is not None:
+        return float(target.reputation)
+    return float(default)
+
+
 class WarLayer:
     """Stage A war state, driven from ``SecurityForcesWorld``.
 
@@ -458,6 +474,15 @@ class WarLayer:
         # radical act count at ceasefire (the breach baseline).
         self._gp_e_breach_days: Dict[str, List[int]] = {}
         self._gp_e_ceasefire_acts: Dict[str, int] = {}
+        # GP-F (GP20): the leak collection graph + the filed leak
+        # signals. information_graph is None unless whoever
+        # constructs the layer attaches one (the settling harness
+        # does; the canonical runner does not, so the leak is
+        # inert on the canonical by construction). leak_signals
+        # holds one DelayedSignal per collected act (day +
+        # location + act-kind only, no group identity).
+        self.information_graph = None
+        self.leak_signals = []
         self._counter = 0
         # War rounds (Programme 28): all record registries in
         # one plain container so they pickle with the world.
@@ -936,11 +961,39 @@ class WarLayer:
                     + GP_D_ALLIANCE_RELIABILITY_HONOUR_STEP)
                 self._gp_d_alliance_transfer(sec, gov, alliance,
                                              country, day, ledger)
+                # GP-F (GP19/Q4): honour writes the per-dyad
+                # reputation too — the honoured country's standing
+                # with each ally rises by the filed honour step.
+                # (gov is the GovernmentsWorld; the dyad key is
+                # (ally, country): country's standing as seen by
+                # the ally.) Fires once per force per day (first).
+                for _other in [m for m in alliance.members
+                               if m != country]:
+                    gov.write_dyad_reputation(
+                        _other, country, min(
+                            1.0, _gp_f_dyad_value(gov, _other, country,
+                                                  0.60)
+                            + GP_D_ALLIANCE_RELIABILITY_HONOUR_STEP),
+                        day, "honour")
             return alliance_coordination(len(alliance.members))
         if first:
             alliance.reliability = max(
                 0.0, alliance.reliability
                 - GP_D_ALLIANCE_RELIABILITY_ABANDON_STEP)
+            # GP-F (GP19/Q4): abandon writes the per-dyad
+            # reputation too — the abandoner's standing with each
+            # ally falls by the same 0.02 as the single-authority
+            # cut below (kept: the GP-D settling tests assert it).
+            # The dyad write reads the pre-cut reputation as its
+            # base, so it runs before the cut. Fires once per
+            # force per day (first).
+            for _other in [m for m in alliance.members
+                           if m != country]:
+                gov.write_dyad_reputation(
+                    _other, country, max(
+                        0.30, _gp_f_dyad_value(gov, _other, country, 0.60)
+                        - 0.02),
+                    day, "abandon")
             entry = gov._registry().entries.get(country)
             if entry is not None:
                 abandoner = gov.governments.get(entry.government_id)
@@ -1580,6 +1633,14 @@ class WarLayer:
             radical._war_act_yesterday = act_today
             if act_today:
                 radical.acts += 1
+                # GP-F (GP20): the live act outcome reaches the
+                # leak collection step when a graph is attached;
+                # no graph attached -> no leak written.
+                graph = getattr(self, "information_graph", None)
+                if graph is not None:
+                    from world_sim.security import (
+                        collect_radical_act_leak)
+                    collect_radical_act_leak(self, radical, day, graph)
             if level not in ("arrest", "military"):
                 continue
             # Skirmish start? (insurgent at/above floor +

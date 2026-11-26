@@ -221,3 +221,40 @@ def test_gp_d_treaty_alliance_day_and_demand_record():
     assert w.demands[0].public is True
     assert w.demands[0].mobilisation_cost == 30.0
     assert w.demands[0].sender_actor == "stonemont"
+
+
+# ---------------------------------------------------------------- GP19
+def test_gp19_dyad_reputation_store_and_reader():
+    """GP19/Q4: one DyadReputationRecord per ordered dyad, updated
+    in place; the reader returns None when no record exists, and
+    the ordered dyads (a, b) and (b, a) are distinct records."""
+    w = _world()
+    assert w.dyad_reputation_for("stonemont", "kelhart") is None
+    rec = w.write_dyad_reputation("stonemont", "kelhart", 0.60, 5,
+                                  "formation")
+    assert rec.dyad == ("stonemont", "kelhart")
+    assert rec.value == 0.60 and rec.day == 5
+    assert rec.event == "formation"
+    assert w.dyad_reputation_for("stonemont", "kelhart") is rec
+    w.write_dyad_reputation("stonemont", "kelhart", 0.55, 10,
+                            "violation")
+    assert len(w.dyad_reputations) == 1
+    assert w.dyad_reputation_for("stonemont", "kelhart").value == 0.55
+    assert w.dyad_reputation_for("stonemont", "kelhart").day == 10
+    assert w.dyad_reputation_for("stonemont", "kelhart").event == \
+        "violation"
+    assert w.dyad_reputation_for("kelhart", "stonemont") is None
+    w.write_dyad_reputation("kelhart", "stonemont", 0.70, 10, "honour")
+    assert len(w.dyad_reputations) == 2
+
+
+def test_gp19_score_routed_dyad_fallback_no_record():
+    """GP19/Q7: with a dyad but no dyad record, score_routed falls
+    back to the single-authority reputation — the same decision and
+    score as a domestic caller."""
+    w = _world()
+    gov = w.governments[f"town_{TOWN_IRON.lower()}"]
+    d0, s0, _ = w.score_routed(_ref_app(), gov)
+    d1, s1, _ = w.score_routed(_ref_app(), gov,
+                               dyad=("stonemont", "kelhart"))
+    assert (d1, s1) == (d0, s0)
