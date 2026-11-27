@@ -144,6 +144,9 @@ SEED_STOCK = {}
 # warehouse stock by construction.
 DELIVERY_FEE_RATE = 0.25
 WAREHOUSE_CAPACITY_UNITS = 100.0
+# Refuse lane (pool-programme item #4): per-(facility, stream)
+# disposal capacity, mirroring WAREHOUSE_CAPACITY_UNITS.
+DISPOSAL_CAPACITY_UNITS = 100.0
 WAREHOUSE_SEED_CASH = 1000.0
 # Materials per unit of planned capacity.
 MAT_PER_CAP = {"lumber": 0.40, "metal": 0.30, "housing_material": 0.50}
@@ -804,6 +807,22 @@ STORAGE_REQUIREMENTS = {
         "silo": {"dry"},
         "store": {"covered", "dry"},
         "yard": {"covered", "fenced", "dry"},
+    },
+    # Refuse lane (pool-programme item #4): the four refuse
+    # streams. Only the yard kind holds them, and a yard records
+    # only {"fenced"} at formation, so the yard row requires
+    # exactly {"fenced"} -- any stricter row is dead on arrival.
+    "construction": {
+        "yard": {"fenced"},
+    },
+    "demolition": {
+        "yard": {"fenced"},
+    },
+    "industrial": {
+        "yard": {"fenced"},
+    },
+    "household_overflow": {
+        "yard": {"fenced"},
     },
 }
 
