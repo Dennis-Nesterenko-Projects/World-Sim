@@ -9,7 +9,10 @@ from world_sim.cash_debit import (
     EDGE_POOL_TO_STORE,
     CashDebitReader,
 )
-from world_sim.household_cash import HouseholdCashLedger
+from world_sim.household_cash import (
+    HouseholdCashLedger,
+    HouseholdCashWorld,
+)
 
 
 class _Market:
@@ -62,3 +65,34 @@ def test_pool_to_store_mismatch_fails():
     ok, _checks, gaps = reader.validate()
     assert not ok
     assert gaps
+
+
+def test_live_publish_wiring_pool_to_store_rows_and_reader_identity():
+    # FT fix (b): LIVE wiring, not a fake market. A real
+    # HouseholdCashWorld run (default FoodChainWorld base, seed
+    # 20261024) publishes store food purchases from the live
+    # Phase 3 + arrival + Phase 4 sites; the wrapper's step()
+    # debits pool_to_store rows from the published diff; the live
+    # reader's identity holds exactly. First pool_to_store row
+    # lands day 277 (Fenley, probed live on the fix tree); the
+    # run covers exactly that day. The Fenley first publish is
+    # dust-quantity (1.99e-28) -- the town's stores acquire
+    # ~nothing that early in permanent shortage -- so this test
+    # proves the WIRING (rows + identity), not the magnitude;
+    # magnitude is the probe's job (both seeds, 360d).
+    world = HouseholdCashWorld(seed=20261024)
+    world.run(277)
+    rows = [r for r in world.ledger.debit_rows
+            if r["edge"] == EDGE_POOL_TO_STORE]
+    assert rows, "no pool_to_store rows on the live run"
+    assert world._market.household_store_purchases
+    by_town = dict(world._market.household_store_purchases_by_town)
+    assert by_town
+    # Independent recomputation: per-town row totals == published.
+    for town, total in by_town.items():
+        row_total = sum(float(r["amount"]) for r in rows
+                        if r["town"] == town)
+        assert row_total == total
+    assert world.reader.maxima["pool_to_store_vs_store_sales"] == 0.0
+    ok, _checks, gaps = world.reader.validate()
+    assert ok, gaps

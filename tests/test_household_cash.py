@@ -317,3 +317,33 @@ def test_record_store_payment_row():
     assert row["amount"] == 25.0
     assert row["identity_gap"] == 0.0
     assert row in led.debit_rows
+
+
+def test_live_step_debits_pool_to_store_on_published_rows():
+    # FT fix (b): LIVE step() wiring. A real HouseholdCashWorld
+    # run (default FoodChainWorld base, seed 20261024) publishes
+    # store food purchases from the live sites; the wrapper's
+    # step() debits the pool (store_payment) and records
+    # pool_to_store rows via record_store_payment, crediting the
+    # store owner via the market store adapter. First row day 277
+    # (Fenley, probed live on the fix tree); the run covers
+    # exactly that day. See test_cash_debit for the dust note:
+    # this test proves the step() WIRING, not the magnitude.
+    world = HouseholdCashWorld(seed=20261024)
+    world.run(277)
+    rows = [r for r in world.ledger.debit_rows
+            if r["edge"] == "pool_to_store"]
+    assert rows, "no pool_to_store rows on the live run"
+    for r in rows:
+        assert r["kind"] == "store_payment"
+        assert r["payer"].startswith("pool:")
+        assert r["payee"].startswith("store:")
+        assert r["identity_gap"] == 0.0
+    # The pool's store_payment outflow equals the published total.
+    out = sum(p.outflows["store_payment"]
+              for p in world.ledger.pools.values())
+    pub = sum(world._market.household_store_purchases_by_town.values())
+    assert out == pub
+    assert world.reader.maxima["pool_to_store_vs_store_sales"] == 0.0
+    ok, _checks, gaps = world.reader.validate()
+    assert ok, gaps
