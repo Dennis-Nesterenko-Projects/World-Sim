@@ -50,6 +50,7 @@ EDGE_POOL_TO_MARKET = "pool_to_market"
 EDGE_TREASURY_TO_FUND = "treasury_to_fund"
 EDGE_FUND_TO_POOL = "fund_to_pool"
 EDGE_TREASURY_TO_MOBILISATION = "treasury_to_mobilisation"
+EDGE_POOL_TO_STORE = "pool_to_store"
 
 FUND_KINDS = ("welfare", "pension", "unemployment")
 
@@ -61,11 +62,11 @@ class DebitRow:
     day: int
     town: str
     kind: str  # market_spending | welfare | pension | unemployment
-               # | mobilisation
+               # | mobilisation | store_payment
     amount: float
     payer: str  # pool:<town> | treasury:<gov_id> | fund:<kind>:<town>
     payee: str  # market:<town> | fund:<kind>:<town> | pool:<town>
-                # | mobilisation:<country>
+                # | mobilisation:<country> | store:<facility>
     balance_before: float
     balance_after: float
     source_counterpart: str
@@ -225,12 +226,14 @@ class CashDebitReader:
         self.governments = governments
         self.day = 0
         self.last_shadow: Dict[str, float] = {}
+        self.last_store_purchases: Dict[str, float] = {}
         self.last_pool_in: Dict[str, Dict[str, float]] = {}
         self.last_fund_payin: Dict[str, Dict[str, float]] = {}
         self.last_fund_paid: Dict[str, Dict[str, float]] = {}
         self.maxima = {
             "pool_to_market_vs_shadow": 0.0,
             "pool_to_market_vs_day_record": 0.0,
+            "pool_to_store_vs_store_sales": 0.0,
             "treasury_vs_payin": 0.0,
             "fund_vs_pool": 0.0,
             "fund_identity": 0.0,
@@ -301,6 +304,19 @@ class CashDebitReader:
             self.last_pool_in[town] = cur
         return out
 
+    def _store_purchases_now(self) -> Dict[str, float]:
+        """Cumulative household store purchases per town (FT
+        lane C2): the market's published retail amounts for the
+        food the stores bought for households. The pool
+        reimburses the store at retail via pool_to_store."""
+        if self.market is None:
+            return {}
+        hsp = getattr(self.market,
+                      "household_store_purchases_by_town", None)
+        if hsp is None:
+            return {}
+        return {str(k): float(v) for k, v in hsp.items()}
+
     def step(self, day: int) -> None:
         """Read one day's rows and check them against live values."""
         self.day = int(day)
@@ -312,6 +328,11 @@ class CashDebitReader:
                        - float(self.last_shadow.get(t, 0.0))
                        for t in set(shadow_now) | set(self.last_shadow)}
         self.last_shadow = shadow_now
+        store_now = self._store_purchases_now()
+        store_diff = {t: float(store_now.get(t, 0.0))
+                      - float(self.last_store_purchases.get(t, 0.0))
+                      for t in set(store_now) | set(self.last_store_purchases)}
+        self.last_store_purchases = store_now
         day_record = self._day_record_shadow(int(day))
         pool_in_today = self._pool_in_today()
         payin_cum, paid_cum = fund_cumulative(self.safety_net)
@@ -413,6 +434,15 @@ class CashDebitReader:
                     self.gaps.append(
                         f"day {day} fund_to_pool {town} {kind}: paid "
                         f"{amount:.2f} != pool inflow {want:.2f}")
+            elif edge == EDGE_POOL_TO_STORE:
+                want = store_diff.get(town, 0.0)
+                d = abs(amount - want)
+                self.maxima["pool_to_store_vs_store_sales"] = max(
+                    self.maxima["pool_to_store_vs_store_sales"], d)
+                if d > TOLERANCE:
+                    self.gaps.append(
+                        f"day {day} pool_to_store {town}: debit "
+                        f"{amount:.2f} != store sales diff {want:.2f}")
 
         # Unbacked pay-ins: a fund pay-in today with no matching
         # treasury_to_fund row for the same town-day-kind.

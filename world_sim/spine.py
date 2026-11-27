@@ -110,10 +110,13 @@ def _food_identity_max(food: FoodChainWorld) -> float:
             if mkt is not None:
                 d_now = sum(float(d.stock) for d in mkt.distributors.values()
                             if d.town == town and d.good == "food")
-            lhs_f = st.food_produced_cum + st.seed_food
+            lhs_f = (st.food_produced_cum + st.seed_food
+                     + getattr(st, "food_transfer_inter_town_in_cum", 0.0))
             rhs_f = (st.food_consumed_hh_cum + st.food_consumed_inst_cum
                      + st.food_spoiled_cum + st.food_dist_spoiled_cum
-                     + st.food_transfer_out_cum + st.food_stock + d_now
+                     + st.food_transfer_out_cum
+                     + getattr(st, "food_transfer_inter_town_out_cum", 0.0)
+                     + st.food_stock + d_now
                      - st.food_dist_buys_unbacked_cum)
             worst = max(worst, abs(lhs_f - rhs_f))
         else:

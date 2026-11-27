@@ -480,3 +480,223 @@ def test_facility_arrival_food_stays_buffered():
     assert leg.facility_arrival_total == 0.0
     assert leg.transfers == []
     assert _reg["st_1"].cash == 500.0
+
+
+def _ft_leg():
+    """Minimal TransportLegWorld stub for _settle_food_arrival tests
+    (mirrors test_facility_arrival_credit_buys_on_arrival)."""
+    from types import SimpleNamespace
+    from world_sim.construction import CFacility
+    leg = object.__new__(TransportLegWorld)
+    leg.day = 1
+    leg.food_transfer_total = 0.0
+    leg.tax_split_drops = []
+    dest_fac = CFacility(entity_id="st_d", town=TOWN_IRON, kind="store",
+                         owner_id="st_d", owner_kind="company",
+                         capacity={"food": 100.0}, stock={"food": 0.0},
+                         provisions={"covered", "dry"})
+    orig_fac = CFacility(entity_id="st_o", town="O", kind="store",
+                         owner_id="st_o", owner_kind="company",
+                         capacity={"food": 100.0}, stock={"food": 10.0},
+                         provisions={"covered", "dry"})
+    class _CW:
+        def __init__(self):
+            self.facilities = {"st_d": dest_fac, "st_o": orig_fac}
+        def facilities_in_town(self, town, good):
+            return [f for f in self.facilities.values()
+                    if f.town == town]
+        def warehouse_capacity_remaining(self, f, good):
+            return max(0.0, f.capacity.get(good, 0.0)
+                       - f.stock.get(good, 0.0))
+    leg.cw = _CW()
+    leg.inbound = {(TOWN_IRON, "food"): [["s1", 4.0]]}
+    leg.transfers = []
+    _buf = {(TOWN_IRON, "food"): {"in_allocated": 0.0}}
+    leg._buf_terms = lambda d, g: _buf[(d, g)]
+    class _Co:
+        def __init__(self, cash):
+            self.cash = cash
+    _reg = {"ship": _Co(0.0), "st_d": _Co(500.0), "st_o": _Co(500.0)}
+    leg._registry = lambda: type("R", (), {"companies": _reg})()
+    leg._latest_clearing = lambda d, g: 6.0
+    leg._policy_for = lambda d: {"road_factor": 1.0}
+    def _xfer(buyer, seller, amount, town, kind):
+        paid = min(amount, buyer.cash)
+        buyer.cash -= paid
+        seller.cash += paid
+        return paid, 0.0
+    leg.base = SimpleNamespace(_transfer=_xfer)
+    return leg, dest_fac, orig_fac, _reg
+
+
+def test_settle_food_arrival_credits_store_and_pays():
+    # FT lane Q1: a food arrival credits the destination STORE (not
+    # the F5 writer), the store owner buys it at retail (clearing
+    # 6.0 + handling 0.50 / road 1.0 = 6.50), and one food_transfer
+    # row lands with the spot-source origin store debit.
+    leg, dest_fac, orig_fac, _reg = _ft_leg()
+    sh = Shipment(shipment_id="s1", shipper_id="ship", origin="O",
+                  dest=TOWN_IRON, good="food", qty=4.0,
+                  unloaded_qty=4.0, buffered_qty=4.0, delivered_qty=0.0,
+                  status="buffered", source="unsold_flow")
+    leg._settle_food_arrival(sh)
+    assert dest_fac.stock["food"] == 4.0
+    assert dest_fac.bought["food"] == 4.0
+    assert _reg["st_d"].cash == 500.0 - 4.0 * 6.50
+    assert _reg["ship"].cash == 4.0 * 6.50
+    assert sh.facility_credited_qty == 4.0
+    assert sh.buffered_qty == 0.0
+    assert sh.status == "delivered"
+    assert leg.food_transfer_total == 4.0 * 6.50
+    rows = [t for t in leg.transfers if t["kind"] == "food_transfer"]
+    assert len(rows) == 1
+    assert rows[0]["qty"] == 4.0
+    assert rows[0]["origin"] == "O" and rows[0]["dest"] == TOWN_IRON
+    assert rows[0]["source"] == "unsold_flow"
+    assert rows[0]["origin_debited"] == 4.0
+    assert orig_fac.stock["food"] == 10.0 - 4.0
+
+
+def test_settle_food_arrival_distributor_source_no_origin_debit():
+    # FT lane Q1: a distributor-source lot is NOT debited at the
+    # origin (its stock already left at buy time; the leg draw
+    # counted as a sale there). The destination still credits.
+    leg, dest_fac, orig_fac, _reg = _ft_leg()
+    sh = Shipment(shipment_id="s1", shipper_id="ship", origin="O",
+                  dest=TOWN_IRON, good="food", qty=4.0,
+                  unloaded_qty=4.0, buffered_qty=4.0, delivered_qty=0.0,
+                  status="buffered", source="distributor_stock")
+    leg._settle_food_arrival(sh)
+    assert dest_fac.stock["food"] == 4.0
+    rows = [t for t in leg.transfers if t["kind"] == "food_transfer"]
+    assert len(rows) == 1
+    assert rows[0]["origin_debited"] == 0.0
+    assert orig_fac.stock["food"] == 10.0
+
+
+def test_settle_food_arrival_publishes_paid_at_retail():
+    # FT fix (b): a food arrival publishes the ACTUAL PAID amount
+    # (retail: clearing 6.0 + handling 0.50 / road 1.0 = 6.50)
+    # into the market's household_store_purchases, per store
+    # facility, and the published total == trade_bought_amount.
+    leg, dest_fac, orig_fac, _reg = _ft_leg()
+    leg.base.household_store_purchases = {}
+    leg.base.household_store_purchases_by_town = {}
+    sh = Shipment(shipment_id="s1", shipper_id="ship", origin="O",
+                  dest=TOWN_IRON, good="food", qty=4.0,
+                  unloaded_qty=4.0, buffered_qty=4.0, delivered_qty=0.0,
+                  status="buffered", source="unsold_flow")
+    leg._settle_food_arrival(sh)
+    assert dest_fac.trade_bought_amount == 26.0
+    assert leg.base.household_store_purchases == {
+        (TOWN_IRON, "st_d"): 26.0}
+    assert leg.base.household_store_purchases_by_town == {
+        TOWN_IRON: 26.0}
+
+
+def test_settle_food_arrival_distributor_source_publishes_paid():
+    # FT fix (b): a distributor-source lot also publishes (the
+    # destination store still bought the food at retail); only
+    # the origin debit differs (none: stock left at buy time).
+    leg, dest_fac, orig_fac, _reg = _ft_leg()
+    leg.base.household_store_purchases = {}
+    leg.base.household_store_purchases_by_town = {}
+    sh = Shipment(shipment_id="s1", shipper_id="ship", origin="O",
+                  dest=TOWN_IRON, good="food", qty=4.0,
+                  unloaded_qty=4.0, buffered_qty=4.0, delivered_qty=0.0,
+                  status="buffered", source="distributor_stock")
+    leg._settle_food_arrival(sh)
+    assert dest_fac.trade_bought_amount == 26.0
+    assert leg.base.household_store_purchases == {
+        (TOWN_IRON, "st_d"): 26.0}
+    assert leg.base.household_store_purchases_by_town == {
+        TOWN_IRON: 26.0}
+    assert orig_fac.stock["food"] == 10.0
+
+
+def test_settle_food_arrival_no_store_stays_buffered():
+    # FT lane Q1/Q5: no store in the destination town -> the qty
+    # stays in the inbound buffer (refused lot); no row, no cash.
+    leg, dest_fac, orig_fac, _reg = _ft_leg()
+    leg.cw.facilities = {"st_o": orig_fac}
+    sh = Shipment(shipment_id="s1", shipper_id="ship", origin="O",
+                  dest=TOWN_IRON, good="food", qty=4.0,
+                  unloaded_qty=4.0, buffered_qty=4.0, delivered_qty=0.0,
+                  status="buffered", source="unsold_flow")
+    leg._settle_food_arrival(sh)
+    assert sh.buffered_qty == 4.0
+    assert sh.facility_credited_qty == 0.0
+    assert leg.transfers == []
+    assert leg.food_transfer_total == 0.0
+
+
+def test_tax_split_drop_recorded_not_silent():
+    # FT lane C6: a failed tier credit is RECORDED (never silently
+    # dropped) and the surviving tiers still credit. The tax still
+    # leaves the seller (net = amount - tax).
+    from world_sim.country_registry import FIRST_ENTRY
+    from world_sim.governments import STATE_ID
+    leg = object.__new__(TransportLegWorld)
+    leg.day = 1
+    leg.tax_split_drops = []
+    leg._policy_for = lambda town: {
+        "country": 0.05, "state": 0.03, "county": 0.02,
+        "town_fee": 0.01, "road_factor": 1.0}
+    class _Gov:
+        def __init__(self):
+            self.revenue = 0.0
+        def add_revenue(self, amount):
+            self.revenue += amount
+    _govs = {FIRST_ENTRY.government_id: _Gov(), STATE_ID: _Gov()}
+    leg._governments = lambda: type(
+        "G", (), {"governments": _govs})()
+    tax, net = leg._tax_split(100.0, TOWN_IRON)
+    assert tax == 11.0
+    assert net == 89.0
+    assert _govs[FIRST_ENTRY.government_id].revenue == 5.0
+    assert _govs[STATE_ID].revenue == 3.0
+    # County (2.0) + town (1.0) tiers are absent -> 2 drops.
+    assert len(leg.tax_split_drops) == 2
+    assert sorted(d["amount"] for d in leg.tax_split_drops) == [1.0, 2.0]
+    assert all(d["day"] == 1 and d["town"] == TOWN_IRON
+               for d in leg.tax_split_drops)
+
+
+def test_allocate_buffers_warehouse_buyer_credits_stock():
+    # FT lane Q5(a): a warehouse buyer lot in _allocate_buffers
+    # pays via the market adapter AND credits the buying
+    # facility's stock (capacity-capped). Before the fix the fill
+    # paid but never credited stock (shadow-fill defect).
+    from world_sim.companies import Company
+    from world_sim.construction import CFacility
+    from world_sim.market import BacklogLot
+    w = TransportLegWorld(seed=20261024)
+    w.day = 10
+    reg = w._registry()
+    shipper = next(iter(reg.companies.values()))
+    comp = Company(entity_id="company_9999", name="Test Warehouse",
+                   town=TOWN_IRON, kind="warehouse", sector="storage",
+                   cash=500.0)
+    reg.add(comp)
+    fac = CFacility(entity_id="company_9999", town=TOWN_IRON,
+                    kind="warehouse", owner_id="company_9999",
+                    owner_kind="company",
+                    capacity={"lumber": 100.0}, stock={"lumber": 0.0},
+                    provisions={"covered", "dry"},
+                    formed_day=0, status="operating")
+    w.cw.facilities["company_9999"] = fac
+    s = Shipment(shipment_id="s_buf", good="lumber", qty=5.0,
+                 origin=TOWN_TIMBER, dest=TOWN_IRON,
+                 shipper_id=shipper.entity_id, shipper_name=shipper.name,
+                 kind="spot", status="buffered", buffered_qty=5.0)
+    w.shipments[s.shipment_id] = s
+    w.inbound[(TOWN_IRON, "lumber")] = [["s_buf", 5.0]]
+    w.base.backlog[(TOWN_IRON, "lumber")] = [
+        BacklogLot(qty=5.0, age=1,
+                   buyer=f"warehouse:{TOWN_IRON}:company_9999")]
+    w._ensure_state()
+    w._allocate_buffers()
+    assert fac.stock["lumber"] == 5.0
+    assert fac.bought["lumber"] == 5.0
+    assert comp.cash < 500.0
+    assert w.buffer_sales_total > 0.0

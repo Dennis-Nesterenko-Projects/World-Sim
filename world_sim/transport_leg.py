@@ -98,7 +98,8 @@ import hashlib
 from dataclasses import dataclass, field
 from typing import Dict, List, Optional, Tuple
 
-from world_sim.market import MarketWorld, REF_PRICE, TOWNS_BACKBONE
+from world_sim.market import MarketWorld, REF_PRICE, TOWNS_BACKBONE, BASE_HANDLING
+from world_sim.holders import HolderBook
 from world_sim.transport import ROUTE_DISTANCE
 from world_sim.country_registry import get_registry, FIRST_ENTRY
 
@@ -440,6 +441,10 @@ class TransportLegWorld:
         self.freight_net_total = 0.0
         self.buffer_sales_total = 0.0
         self.facility_arrival_total = 0.0
+        # FT lane: food-transfer cash total + the C6 silent
+        # tax-drop record (a non-empty list fails validate).
+        self.food_transfer_total = 0.0
+        self.tax_split_drops: List[dict] = []
         self.holding_total = 0.0
         self.spoiled_total = 0.0
         self.driver_counts_log: List[dict] = []
@@ -560,18 +565,31 @@ class TransportLegWorld:
         tax = amount * sum(rates.values())
         govw = self._governments()
         if govw is not None:
-            try:
-                from world_sim.governments import STATE_ID, TOWN_COUNTY
-                govs = govw.governments
-                govs[FIRST_ENTRY.government_id].add_revenue(
-                    amount * rates["country"])
-                govs[STATE_ID].add_revenue(amount * rates["state"])
-                govs[TOWN_COUNTY[town]].add_revenue(
-                    amount * rates["county"])
-                govs[f"town_{town.lower()}"].add_revenue(
-                    amount * rates["town"])
-            except Exception:
-                pass
+            from world_sim.governments import STATE_ID, TOWN_COUNTY
+            govs = govw.governments
+            # FT lane C6: each tier's credit is guarded
+            # separately; a failed credit is RECORDED (never
+            # silently dropped). The tax still leaves the seller
+            # (net = amount - tax); a recorded drop fails the
+            # leg validate loud (see validate()).
+            for _gid, _share in (
+                    (FIRST_ENTRY.government_id, rates["country"]),
+                    (STATE_ID, rates["state"]),
+                    (TOWN_COUNTY.get(town), rates["county"]),
+                    (f"town_{town.lower()}", rates["town"])):
+                try:
+                    if _gid is None or _gid not in govs:
+                        raise KeyError(_gid)
+                    govs[_gid].add_revenue(amount * _share)
+                except Exception as _exc:
+                    _drops = getattr(self, "tax_split_drops", None)
+                    if _drops is None:
+                        _drops = self.tax_split_drops = []
+                    _drops.append({
+                        "day": self.day, "town": town,
+                        "government": str(_gid),
+                        "amount": float(amount * _share),
+                        "error": str(_exc)})
         return tax, amount - tax
 
     def _shortage_signal(self, town: str, good: str) -> bool:
@@ -949,6 +967,10 @@ class TransportLegWorld:
             [s.shipment_id, unloaded])
         self._buf_terms(s.dest, s.good)["in_arrived"] += unloaded
         self._settle_facility_arrival(s)
+        # FT lane Q1: food arrivals settle here, never through
+        # _settle_facility_arrival (its :976-977 food early
+        # return stays).
+        self._settle_food_arrival(s)
         return True
 
     def _settle_facility_arrival(self, s: Shipment) -> None:
@@ -1036,6 +1058,166 @@ class TransportLegWorld:
                                                   "damaged"):
             s.status = "delivered"
 
+    def _record_food_transfer_row(self, s: Shipment, qty: float,
+                                    gross: float, tax: float, net: float,
+                                    operator: str) -> float:
+        """Append one food_transfer leg row + the origin store debit
+        (spot source only). Returns the origin-debited amount. The
+        food layer's §1 read sums these rows per (origin, dest, day)."""
+        origin_debited = 0.0
+        if s.source == "unsold_flow" and qty > TOL:
+            origin_debited = HolderBook._store_debit(
+                self.cw, s.origin, "food", qty)
+        self.transfers.append({
+            "day": self.day, "kind": "food_transfer",
+            "shipper": s.shipper_id, "operator": operator,
+            "shipment": s.shipment_id, "gross": gross,
+            "tax": tax, "net": net,
+            "origin": s.origin, "dest": s.dest, "good": s.good,
+            "qty": qty, "source": s.source,
+            "origin_debited": origin_debited})
+        return origin_debited
+
+    def _settle_food_arrival(self, s: Shipment) -> None:
+        """Food-arrival credit + buyer-pays-on-arrival (FT lane Q1).
+
+        Mirrors _settle_facility_arrival for food, which that writer
+        must never touch. Moves arrived qty out of the leg inbound
+        buffer into the destination's operating STORE facilities
+        (HolderBook._store_facilities, entity_id order), and the
+        store's owner company buys it on arrival at the destination
+        RETAIL price (clearing + handling, BASE_HANDLING / road) via
+        the market _transfer (kind "food_transfer"). No store, no
+        room, or no buyer cash -> the qty stays in the inbound buffer
+        (refused lot, Q5); nothing is credited twice. The buffer
+        identity is exact: the credited qty is an in_allocated move
+        out of the inbound lot. The stock credit lines are identical
+        to HolderBook._store_credit (same facilities, order, cap);
+        the per-facility loop is used (not the helper) because cash
+        must be attributed per facility (each store owner pays its
+        own credit) and _store_credit returns only the total.
+
+        Origin debit (Q1 step 1, spot source only): the origin STORE
+        facility is debited via HolderBook._store_debit; the food
+        layer's §4 apply covers the remainder from the storage
+        reserve (town balance). A distributor-source lot is NOT
+        debited at the origin: its stock already left the origin town
+        at buy time and the leg draw already counted as a sale there
+        (F1c); debiting the origin store would break the town
+        balance. Same-country only (creation already enforces it;
+        re-checked here).
+        """
+        if s.good != "food":
+            return
+        if s.unloaded_qty <= TOL or s.buffered_qty <= TOL:
+            return
+        reg = self._registry()
+        if reg is None:
+            return
+        shipper = reg.companies.get(s.shipper_id)
+        if shipper is None:
+            return
+        _creg = get_registry(self.cw)
+        if (_creg is not None
+                and _creg.country_of_town(s.origin) is not None
+                and _creg.country_of_town(s.dest) is not None
+                and _creg.country_of_town(s.origin)
+                != _creg.country_of_town(s.dest)):
+            return
+        clearing = self._latest_clearing(s.dest, s.good)
+        if clearing <= 0.0:
+            return
+        road = float(self._policy_for(s.dest).get("road_factor", 1.0))
+        handling = BASE_HANDLING / road if road > 0 else BASE_HANDLING
+        retail = clearing + handling
+        if retail <= 0.0:
+            return
+        stores = HolderBook._store_facilities(self.cw, s.dest)
+        if not stores:
+            return
+        room_for = getattr(self.cw, "warehouse_capacity_remaining", None)
+        if room_for is None:
+            return
+        total_credited = 0.0
+        total_amount = 0.0
+        total_tax = 0.0
+        total_net = 0.0
+        first_buyer = ""
+        remaining = s.buffered_qty
+        for fac in stores:
+            if remaining <= TOL:
+                break
+            if fac.owner_kind != "company":
+                continue
+            buyer = reg.companies.get(fac.owner_id)
+            if buyer is None:
+                continue
+            room = room_for(fac, s.good)
+            affordable = max(0.0, float(buyer.cash) / retail)
+            credit = min(remaining, room, affordable)
+            if credit <= TOL:
+                continue
+            amount = credit * retail
+            _transfer = getattr(self.base, "_transfer", None)
+            if _transfer is not None:
+                paid, tax = _transfer(
+                    buyer, shipper, amount, s.dest, "food_transfer")
+            else:
+                paid = min(amount, max(0.0, float(buyer.cash)))
+                tax, net = self._tax_split(paid, s.dest)
+                buyer.cash -= paid
+                shipper.cash += net
+            if paid <= 0.0:
+                continue
+            if paid < amount - 1e-9:
+                credit = min(credit, paid / retail)
+            if credit <= TOL:
+                continue
+            if not first_buyer:
+                first_buyer = str(fac.owner_id)
+            fac.stock[s.good] = float(fac.stock.get(s.good, 0.0)) + credit
+            fac.bought[s.good] = float(fac.bought.get(s.good, 0.0)) + credit
+            fac.trade_bought_amount += paid
+            # FT fix (b): publish the store's arrival purchase at
+            # retail (clearing + handling). The store bought this
+            # food for the town's households; the pool reimburses
+            # the store via pool_to_store. Same key shape as the
+            # Phase 4 site: (dest town, store facility
+            # entity_id). The published amount is the ACTUAL PAID
+            # amount -- the same value trade_bought_amount books.
+            # The base may be a stub (unit tests) without the
+            # publish dicts; then there is nothing to publish to.
+            _hsp = getattr(self.base, "household_store_purchases", None)
+            _hsp_town = getattr(
+                self.base, "household_store_purchases_by_town", None)
+            if _hsp is not None and _hsp_town is not None:
+                _c2key = (s.dest, str(fac.entity_id))
+                _hsp[_c2key] = _hsp.get(_c2key, 0.0) + float(paid)
+                _hsp_town[s.dest] = _hsp_town.get(s.dest, 0.0) + float(paid)
+            for lot in self.inbound.get((s.dest, s.good), []):
+                if lot[0] == s.shipment_id:
+                    lot[1] -= credit
+                    if lot[1] <= TOL:
+                        self.inbound[(s.dest, s.good)].remove(lot)
+                    break
+            self._buf_terms(s.dest, s.good)["in_allocated"] += credit
+            s.facility_credited_qty += credit
+            s.delivered_qty += credit
+            s.buffered_qty -= credit
+            total_credited += credit
+            total_amount += paid
+            total_tax += tax
+            total_net += paid - tax
+            remaining -= credit
+        if total_credited <= TOL:
+            return
+        self.food_transfer_total += total_amount
+        self._record_food_transfer_row(
+            s, total_credited, total_amount, total_tax, total_net,
+            first_buyer)
+        if s.buffered_qty <= TOL and s.status in ("buffered", "damaged"):
+            s.status = "delivered"
+
     def _free_vehicle(self, vehicle, s: Shipment) -> None:
         """Clear leg markers; the vehicle becomes a backhaul
         candidate at its destination (or stays put if broken)."""
@@ -1110,9 +1292,31 @@ class TransportLegWorld:
                 amount = take * price
                 if lot.buyer == "household":
                     self.leg_shadow_total += amount
+                    # FT lane: a food lot delivered to a household
+                    # is a real arrival in the destination town
+                    # (shadow cash, as before); record it for the
+                    # food layer.
+                    if good == "food":
+                        # Shadow delivery: no cash moves, so
+                        # gross is 0.0 (the leg money identity
+                        # requires gross == net + tax per kind;
+                        # the food layer reads qty, not gross).
+                        self._record_food_transfer_row(
+                            s, take, 0.0, 0.0, 0.0, "household")
                 else:
                     buyer = reg.companies.get(lot.buyer) if reg else None
                     shipper = reg.companies.get(s.shipper_id) if reg else None
+                    # FT lane Q5(a): a warehouse/store buyer is not
+                    # a registry company; resolve it via the market
+                    # adapter (owner-company cash + facility).
+                    _adapter = None
+                    if (buyer is None and isinstance(lot.buyer, str)
+                            and lot.buyer.startswith(("warehouse:", "store:"))):
+                        _bfn = getattr(self.base, "_tc1_buyer_for", None)
+                        if _bfn is not None:
+                            _adapter = _bfn(lot.buyer)
+                        if _adapter is not None:
+                            buyer = _adapter
                     if buyer is not None and shipper is not None:
                         tax, net = self._tax_split(amount, town)
                         buyer.cash -= amount
@@ -1124,6 +1328,37 @@ class TransportLegWorld:
                             "operator": "",
                             "shipment": sid, "gross": amount,
                             "tax": tax, "net": net})
+                        # FT lane Q5(a): credit the buying
+                        # facility's stock (capacity-capped); a
+                        # warehouse/store fill that pays but never
+                        # credits stock is the shadow-fill defect.
+                        _bfac = getattr(buyer, "facility", None)
+                        _bcredit = 0.0
+                        if _bfac is not None:
+                            _broom = self.cw.warehouse_capacity_remaining(
+                                _bfac, good)
+                            _bcredit = min(take, max(0.0, _broom))
+                            if _bcredit > 0:
+                                _bfac.stock[good] = float(
+                                    _bfac.stock.get(good, 0.0)) + _bcredit
+                                _bfac.bought[good] = float(
+                                    _bfac.bought.get(good, 0.0)) + _bcredit
+                        # FT lane: a food lot drained from the
+                        # buffer to a paying buyer is a real arrival
+                        # in the destination town; record it. The
+                        # row qty is the amount actually credited
+                        # to the facility (_bcredit), not the full
+                        # drained take: the food layer's §4
+                        # in-credit (master) must match the
+                        # holders' rise (facility credit), or the
+                        # town balance leaks by (take - _bcredit)
+                        # per lot. Only record when credited (a
+                        # regular-company buyer has no facility).
+                        if good == "food" and _bcredit > TOL:
+                            self._record_food_transfer_row(
+                                s, _bcredit, amount, tax, net,
+                                str(lot.buyer))
+                            self.food_transfer_total += amount
                     else:
                         self.leg_shadow_total += amount
                 lot.qty -= take
@@ -1911,6 +2146,16 @@ class TransportLegWorld:
                 break
         else:
             checks.append("all staged shipments published in queue")
+        # FT lane C6: a recorded _tax_split drop is a silent tax
+        # loss and fails validate loud, never silently.
+        _drops = getattr(self, "tax_split_drops", None) or []
+        if _drops:
+            gaps.append(
+                f"tax_split dropped {_drops[0]['amount']:.2f} to "
+                f"{_drops[0]['government']} on day "
+                f"{_drops[0]['day']} ({len(_drops)} drops total)")
+        else:
+            checks.append("tax_split: no dropped tier credits")
         return len(gaps) == 0, checks, gaps
 
     def totals(self) -> Dict[str, float]:

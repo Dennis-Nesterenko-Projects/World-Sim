@@ -691,6 +691,172 @@ def _closure_reasons(cw):
     return reasons
 
 
+class TransferNeedsReader:
+    """Outside reader over the FT transfer_needs record (Q3 reader c).
+
+    Stepped once per (town, good) market day, right after the demand
+    build and before any fill, so the live values it reads are the
+    ones the demand build used. Recomputes each row's need from live
+    final_demand / facility stock / backlog and compares to the row.
+    Never writes to the world (reads the market + cw only). Company
+    rows get an arithmetic check only: their demand comes from company
+    orders, whose formula lives in the demand build.
+    Holds plain-data state only (no market reference), so the market
+    pickles cleanly; a checkpoint restore resets the accumulated
+    maxima (the rows + snapshots on the market survive, so reader (b)
+    still covers a restored run).
+    """
+
+    def __init__(self):
+        self.rows_checked = 0
+        self.rows_recomputed = 0
+        self.maxima = {"need_gap": 0.0, "qty_gap": 0.0}
+        self.gaps: List[str] = []
+
+    def _warehouse_recompute(self, town, good, market, backlog_by_buyer):
+        """Re-derive the warehouse branch's per-facility qty from live
+        sites / operations / premises / facilities / backlog."""
+        cw = getattr(market, "cw", None)
+        if cw is None:
+            return None
+        town_need = 0.0
+        for site in (getattr(cw, "sites", {}) or {}).values():
+            if site.town != town or not site.duration:
+                continue
+            if good == "tools":
+                town_need += max(
+                    0.0, site.tools_required
+                    - getattr(site, "tools_delivered", 0.0))
+            else:
+                town_need += max(
+                    0.0, site.materials_required.get(good, 0.0)
+                    - site.materials_delivered.get(good, 0.0))
+        if good == "tools":
+            lots = (getattr(market, "backlog", None) or {}).get(
+                (town, good), [])
+            for op in (getattr(cw, "operations", {}) or {}).values():
+                if op.town != town or op.tool_required <= 0:
+                    continue
+                if op.tool_stock >= op.tool_required:
+                    continue
+                _out = sum(
+                    float(lot.qty) for lot in lots
+                    if getattr(lot, "op_id", "") == op.entity_id)
+                town_need += max(
+                    0.0, (op.tool_required - op.tool_stock) - _out)
+        town_need += float(market._premises_need(town, good))
+        facs = cw.facilities_in_town(town, good)
+        total_stock = sum(float(f.stock.get(good, 0.0)) for f in facs)
+        total_out = sum(
+            backlog_by_buyer.get(f"warehouse:{town}:{f.entity_id}", 0.0)
+            for f in facs)
+        buy_need = max(0.0, town_need - total_stock - total_out)
+        total_cap = sum(
+            cw.warehouse_capacity_remaining(f, good) for f in facs)
+        per_fac = {}
+        for f in facs:
+            if buy_need <= 0 or total_cap <= 0:
+                break
+            per_fac[f.entity_id] = (
+                buy_need * cw.warehouse_capacity_remaining(f, good)
+                / total_cap)
+        return {"per_fac": per_fac}
+
+    def _store_recompute(self, town, good, demand_final, market, lots):
+        """Re-derive the store branch's per-facility qty from live
+        final_demand / store stock / store backlog / capacity."""
+        cw = getattr(market, "cw", None)
+        if cw is None or good != "food":
+            return None
+        facs = [f for f in cw.facilities_in_town(town, good)
+                if f.kind == "store"]
+        stock = sum(float(f.stock.get(good, 0.0)) for f in facs)
+        out = sum(
+            float(lot.qty) for lot in lots
+            if any(str(lot.buyer) == f"store:{town}:{f.entity_id}"
+                   for f in facs))
+        need = max(0.0, demand_final - stock - out)
+        cap = sum(cw.warehouse_capacity_remaining(f, good) for f in facs)
+        per_fac = {}
+        for f in facs:
+            if need <= 0 or cap <= 0:
+                break
+            per_fac[f.entity_id] = (
+                need * cw.warehouse_capacity_remaining(f, good) / cap)
+        return {"per_fac": per_fac}
+
+    def step(self, day, town, good, items, demand_final, market):
+        rows = [r for r in (getattr(market, "transfer_needs", None) or [])
+                if int(r["day"]) == int(day)
+                and str(r["town"]) == str(town)
+                and str(r["good"]) == str(good)]
+        if not rows:
+            return
+        lots = (getattr(market, "backlog", None) or {}).get((town, good), [])
+        backlog_by_buyer: Dict[str, float] = {}
+        for lot in lots:
+            backlog_by_buyer[str(lot.buyer)] = (
+                backlog_by_buyer.get(str(lot.buyer), 0.0) + float(lot.qty))
+        hh_qty = 0.0
+        for it in items:
+            if it[0] == "household" and it[2] == "today":
+                hh_qty = float(it[1])
+                break
+        wh = None
+        if any(str(r["buyer_key"]).startswith("warehouse:")
+               for r in rows):
+            wh = self._warehouse_recompute(
+                town, good, market, backlog_by_buyer)
+        st = None
+        if any(str(r["buyer_key"]).startswith("store:")
+               for r in rows):
+            st = self._store_recompute(
+                town, good, demand_final, market, lots)
+        for row in rows:
+            self.rows_checked += 1
+            bk = str(row["buyer_key"])
+            out = backlog_by_buyer.get(bk, 0.0)
+            if bk == "household":
+                exp_qty, exp_need = hh_qty, hh_qty + out
+                self.rows_recomputed += 1
+            elif bk.startswith("warehouse:") and wh is not None:
+                exp_qty = wh["per_fac"].get(bk.split(":", 2)[2], 0.0)
+                exp_need = exp_qty + out
+                self.rows_recomputed += 1
+            elif bk.startswith("store:") and st is not None:
+                exp_qty = st["per_fac"].get(bk.split(":", 2)[2], 0.0)
+                exp_need = exp_qty + out
+                self.rows_recomputed += 1
+            else:
+                exp_qty = float(row["qty"])
+                exp_need = float(row["qty"]) + out
+            dq = abs(float(row["qty"]) - exp_qty)
+            dn = abs(float(row["need"]) - exp_need)
+            self.maxima["qty_gap"] = max(self.maxima["qty_gap"], dq)
+            self.maxima["need_gap"] = max(self.maxima["need_gap"], dn)
+            if dq > TOL or dn > TOL:
+                self.gaps.append(
+                    f"day {day} {town} {good} {bk}: row qty "
+                    f"{float(row['qty']):.6f} need "
+                    f"{float(row['need']):.6f} != recomputed qty "
+                    f"{exp_qty:.6f} need {exp_need:.6f}")
+
+    def totals(self) -> Dict[str, object]:
+        return {"rows_checked": self.rows_checked,
+                "rows_recomputed": self.rows_recomputed,
+                "maxima": dict(self.maxima),
+                "gaps": len(self.gaps)}
+
+    def validate(self):
+        checks = [f"transfer_needs reader: {self.rows_checked} rows "
+                  f"checked, {self.rows_recomputed} recomputed, max "
+                  f"need gap {self.maxima['need_gap']:.2e}, max qty gap "
+                  f"{self.maxima['qty_gap']:.2e}"]
+        ok = (all(v <= TOL for v in self.maxima.values())
+              and not self.gaps)
+        return ok, checks, list(self.gaps)
+
+
 class MarketWorld:
     """BailWorld + town markets, contracts, distributors."""
 
@@ -832,6 +998,21 @@ class MarketWorld:
         self.mkt_shadow_by_town: Dict[str, float] = {}
         self.mkt_spoiled_total = 0.0
         self._cache: Dict[str, object] = {}
+        # FT lane Q3: transfer-needs record (one row per (day,
+        # town, good, buyer_key), written atomically with the
+        # demand item) + the three readers' state. C2: household
+        # store purchases at retail, published for the
+        # HouseholdCashWorld wrapper (pool_to_store edge).
+        self.transfer_needs: List[Dict[str, object]] = []
+        self._transfer_needs_index: Dict[Tuple[int, str, str, str], Dict[str, object]] = {}
+        self._transfer_needs_items_snap: Dict[Tuple[int, str, str], List[Tuple[str, float, str]]] = {}
+        self._transfer_needs_filled: Dict[Tuple[int, str, str, str], float] = {}
+        self._transfer_needs_backlog_close: Dict[Tuple[int, str, str, str], float] = {}
+        self.transfer_needs_missing: List[Dict[str, object]] = []
+        self.transfer_needs_mismatches: List[Dict[str, object]] = []
+        self.household_store_purchases: Dict[Tuple[str, str], float] = {}
+        self.household_store_purchases_by_town: Dict[str, float] = {}
+        self.transfer_needs_reader = TransferNeedsReader()
 
     def _ensure_state(self) -> None:
         """getattr fallbacks for pre-market checkpoints (defensive)."""
@@ -1790,6 +1971,38 @@ class MarketWorld:
             f"price {new_price:.2f}, volume {new_volume:.1f}.")
 
     # -- one market day ---------------------------------------------------
+    def _record_transfer_need(self, day: int, town: str, good: str,
+                              buyer_key: str, demand: float,
+                              stock: float, outstanding: float,
+                              cap_rem: float, qty: float,
+                              facility_shares) -> Dict[str, object]:
+        """FT lane Q3: persist one transfer-needs row per (day,
+        town, good, buyer_key). A second call for the same key
+        aggregates (company items share a buyer_key across ops);
+        need is qty + outstanding throughout, recomputed here."""
+        key = (int(day), str(town), str(good), str(buyer_key))
+        row = self._transfer_needs_index.get(key)
+        if row is None:
+            row = {"day": int(day), "town": str(town),
+                   "good": str(good), "buyer_key": str(buyer_key),
+                   "need": 0.0, "demand": 0.0, "stock": 0.0,
+                   "outstanding": 0.0, "cap_rem": 0.0, "qty": 0.0,
+                   "facility_shares": {}}
+            self.transfer_needs.append(row)
+            self._transfer_needs_index[key] = row
+        row["qty"] = float(row["qty"]) + float(qty)
+        row["demand"] = float(row["demand"]) + float(demand)
+        row["stock"] = max(float(row["stock"]), float(stock))
+        row["outstanding"] = max(float(row["outstanding"]),
+                                float(outstanding))
+        row["cap_rem"] = max(float(row["cap_rem"]), float(cap_rem))
+        row["need"] = float(row["qty"]) + float(row["outstanding"])
+        for _fid, _q in (facility_shares or {}).items():
+            row["facility_shares"][str(_fid)] = (
+                float(row["facility_shares"].get(str(_fid), 0.0))
+                + float(_q))
+        return row
+
     def _market_day(self, town: str, good: str, day: int, snap, reg) -> None:
         """One (town, good) market day.
 
@@ -1901,6 +2114,13 @@ class MarketWorld:
         for lot in lots:
             lot.age += 1
         backlog_open = sum(lot.qty for lot in lots)
+        # FT lane Q3: per-buyer outstanding at day open, for the
+        # transfer-needs rows (need = today qty + outstanding).
+        _backlog_by_buyer: Dict[str, float] = {}
+        for _lot in lots:
+            _backlog_by_buyer[str(_lot.buyer)] = (
+                _backlog_by_buyer.get(str(_lot.buyer), 0.0)
+                + float(_lot.qty))
         items: List[List[object]] = []
         for lot in lots:
             # TC1: the item keeps the lot's operation, so a later
@@ -1914,6 +2134,12 @@ class MarketWorld:
         if demand_final > 0:
             items.append(["household", demand_final, "today"])
             today_items_demand += demand_final
+            # FT lane Q3: household row (qty refreshed after the
+            # store branch reduces the item, below).
+            self._record_transfer_need(
+                day, town, good, "household", demand_final, 0.0,
+                _backlog_by_buyer.get("household", 0.0), 0.0,
+                demand_final, {})
         for op, d in buyers_down:
             # TC14 sixth fix-first Q1(a) (register 4129-4144): the
             # market double-charges housing/furniture ops for inputs
@@ -1933,6 +2159,11 @@ class MarketWorld:
                 continue
             items.append([comp.entity_id, d, "today"])
             today_items_demand += d
+            # FT lane Q3: company row.
+            self._record_transfer_need(
+                day, town, good, comp.entity_id, d, 0.0,
+                _backlog_by_buyer.get(comp.entity_id, 0.0), 0.0,
+                d, {})
             buyer_demand[comp.entity_id] = buyer_demand.get(
                 comp.entity_id, 0.0) + d
         # Tools warehouse lane (re-parenting panel #2, register
@@ -2016,7 +2247,12 @@ class MarketWorld:
             # The country pool buys NOTHING for
             # lumber/metal/tools (P2 rule 1). Capacity is the stock
             # bound, not D.
-            if good in ("lumber", "metal", "tools", "housing_material", "food"):
+            # FT lane R5: "food" OUT of the warehouse-buy tuple:
+            # a warehouse food fill pays cash for food the fill
+            # never credits (chain-build Q3 no-credit guard), a
+            # live cash-burn. Store food demand is served by the
+            # store branch below, not the warehouse branch.
+            if good in ("lumber", "metal", "tools", "housing_material"):
                 town_facilities = self.cw.facilities_in_town(
                     town, good)
                 town_need_w = 0.0
@@ -2074,6 +2310,12 @@ class MarketWorld:
                         wkey = f"warehouse:{town}:{fac.entity_id}"
                         items.append([wkey, wqty, "today", ""])
                         today_items_demand += wqty
+                        # FT lane Q3: warehouse row.
+                        self._record_transfer_need(
+                            day, town, good, wkey, town_need_w,
+                            total_stock_w,
+                            _tc1_out_by_buyer.get(wkey, 0.0),
+                            cap_rem_w, wqty, {fac.entity_id: wqty})
                         buyer_demand[wkey] = buyer_demand.get(
                             wkey, 0.0) + wqty
 
@@ -2109,6 +2351,13 @@ class MarketWorld:
                     _skey = f"store:{town}:{_fac.entity_id}"
                     items.append([_skey, _sqty, "today", ""])
                     today_items_demand += _sqty
+                    # FT lane Q3: store row.
+                    _s_out = sum(float(_lot.qty) for _lot in lots
+                               if str(_lot.buyer) == _skey)
+                    self._record_transfer_need(
+                        day, town, good, _skey, _store_need,
+                        _store_stock, _s_out, _cap_rem, _sqty,
+                        {_fac.entity_id: _sqty})
                     buyer_demand[_skey] = buyer_demand.get(_skey, 0.0) + _sqty
                     for _it in items:
                         if _it[0] == "household" and _it[2] == "today":
@@ -2117,6 +2366,25 @@ class MarketWorld:
                             today_items_demand -= _cut
                             break
         
+        # FT lane Q3: the household row's qty is final only after
+        # the store branch reduced the household item (above);
+        # refresh it to the item's final qty. Snapshot the items
+        # for reader (b); step reader (c) on the pre-fill live
+        # values (backlog + facilities still at day open).
+        for _it in items:
+            if _it[0] == "household" and _it[2] == "today":
+                _hrow = self._transfer_needs_index.get(
+                    (day, town, good, "household"))
+                if _hrow is not None:
+                    _hrow["qty"] = float(_it[1])
+                    _hrow["need"] = (float(_it[1])
+                                   + float(_hrow["outstanding"]))
+                break
+        self._transfer_needs_items_snap[(day, town, good)] = [
+            (str(_it[0]), float(_it[1]), str(_it[2]))
+            for _it in items]
+        self.transfer_needs_reader.step(
+            day, town, good, items, demand_final, self)
         dist = self._distributor_for(town, good)
         dist_comp = (reg.companies.get(dist.company_id)
                      if (reg is not None and dist is not None) else None)
@@ -2227,6 +2495,27 @@ class MarketWorld:
             nonlocal spot_unpaid_qty
             nonlocal tc1_op_fills, tc1_pool_bought, tc1_producer_cash
             nonlocal tc1_warehouse_bought
+            # FT lane Q3 reader (a): a "today" warehouse/store
+            # fill reads the persisted transfer_needs row's qty
+            # as the cap (the row governs; a fill must never
+            # exceed the persisted need). A missing row or an
+            # over-cap qty is recorded, never silently defaulted.
+            if (vintage == "today"
+                    and buyer_key.startswith(("warehouse:", "store:"))):
+                _tn_row = self._transfer_needs_index.get(
+                    (day, town, good, buyer_key))
+                if _tn_row is None:
+                    self.transfer_needs_missing.append({
+                        "day": day, "town": town, "good": good,
+                        "buyer_key": buyer_key,
+                        "qty": float(qty)})
+                elif float(qty) > float(_tn_row["qty"]) + 1e-9:
+                    self.transfer_needs_mismatches.append({
+                        "day": day, "town": town, "good": good,
+                        "buyer_key": buyer_key,
+                        "row_qty": float(_tn_row["qty"]),
+                        "item_qty": float(qty)})
+                    qty = float(_tn_row["qty"])
             filled = 0.0
             # Lumber+metal warehouse lane: a warehouse fill
             # allocates PRO-RATA over seller_remaining (not
@@ -2488,6 +2777,29 @@ class MarketWorld:
                             _fac = getattr(buyer_comp, "facility", None)
                             if _fac is not None:
                                 _fac.trade_bought_amount += paid
+                        # FT fix (b): publish the store's Phase 3
+                        # spot purchase at clearing. The store
+                        # bought this food for the town's
+                        # households; the pool reimburses the store
+                        # via pool_to_store. Food + store: only
+                        # (the warehouse-buy tuple excludes food).
+                        # The published amount is the ACTUAL PAID
+                        # amount -- the same value
+                        # trade_bought_amount books -- so the
+                        # published total == trade_bought_amount
+                        # per store facility.
+                        if (good == "food"
+                                and isinstance(buyer_key, str)
+                                and buyer_key.startswith("store:")):
+                            _pfac = getattr(buyer_comp, "facility", None)
+                            if _pfac is not None:
+                                _c2key = (town, str(_pfac.entity_id))
+                                self.household_store_purchases[_c2key] = (
+                                    self.household_store_purchases.get(
+                                        _c2key, 0.0) + float(paid))
+                                self.household_store_purchases_by_town[town] = (
+                                    self.household_store_purchases_by_town.get(
+                                        town, 0.0) + float(paid))
                     else:
                         # No settlement possible: pre-fix control,
                         # a None clearing price, or a missing buyer
@@ -3077,29 +3389,14 @@ class MarketWorld:
                     if _by_town is None:
                         _by_town = self.mkt_shadow_by_town = {}
                     _by_town[town] = _by_town.get(town, 0.0) + take * clearing
-                    # Gap 2 handling fee: the distributor buys and
-                    # sells intermediated stock at the same clearing
-                    # price, capturing no spread, so its operating
-                    # costs (wages, premiums, freight) have no
-                    # revenue against them and its cash falls
-                    # without bound. The tabled handling price
-                    # (BASE_HANDLING / road, the same rate the
-                    # formation niche test charges as the handling
-                    # cost) is booked as earnings for the handling
-                    # service, on household sales only: company
-                    # buyers already pay cash through _transfer,
-                    # so no fee is charged twice. The fee is
-                    # credited to both the company cash and the
-                    # cash ledger, so the market cash identity
-                    # (cash_delta == ledger_delta - storage -
-                    # wages) still closes exactly. Same booking
-                    # treatment as producer earnings in the shadow
-                    # household economy.
-                    road = (snap or {}).get(town, {}).get("road_factor", 1.0)
-                    handling_fee = take * (BASE_HANDLING / road if road > 0 else BASE_HANDLING)
-                    dist_comp.cash += handling_fee
-                    dist.cash_ledger += handling_fee
-                    dist.handling_earned += handling_fee
+                    # FT lane C2: the Gap-2 handling fee is DELETED.
+                    # It created money from nothing on household
+                    # sales (credited to distributor cash + ledger
+                    # with no payer). The household leg now pays
+                    # real cash via the pool_to_store edge: the
+                    # store-branch fills below publish the retail
+                    # amount, HouseholdCashWorld records it and
+                    # debits the pool. The shadow above stays.
                 elif buyer_key.startswith("store:"):
                     # Food chain lane: distributor sells stock
                     # to a store facility at the RETAIL price
@@ -3158,7 +3455,23 @@ class MarketWorld:
                             "pending": take,
                             "credited": _credit,
                             "shortfall": take - _credit})
-                    _fac.trade_bought_amount += take * clearing
+                    # FT lane C4: book the PAID retail amount, not
+                    # take x clearing (which understated store spend
+                    # by take x handling per lot).
+                    _fac.trade_bought_amount += paid
+                    # FT lane C2: publish the household's
+                    # store-mediated purchase at retail (the store
+                    # bought this food for the households; the pool
+                    # reimburses the store via pool_to_store).
+                    # Food only: store items exist for food alone.
+                    if good == "food":
+                        _c2key = (town, str(_fac.entity_id))
+                        self.household_store_purchases[_c2key] = (
+                            self.household_store_purchases.get(
+                                _c2key, 0.0) + float(paid))
+                        self.household_store_purchases_by_town[town] = (
+                            self.household_store_purchases_by_town.get(
+                                town, 0.0) + float(paid))
                 else:
                     buyer_c = reg.companies.get(buyer_key) if reg else None
                     if buyer_c is None:
@@ -3290,6 +3603,33 @@ class MarketWorld:
                                             op_id=item_op))
         self.backlog[(town, good)] = aged_lots
         backlog_close = sum(lot.qty for lot in aged_lots)
+        # FT lane Q3 reader (b): per-buyer filled + backlog_close
+        # snapshots. The items list holds remainders; the snapshot
+        # holds day-open quantities, so filled = open - remainder
+        # (all fill phases reduce it[1]).
+        _snap = self._transfer_needs_items_snap.get(
+            (day, town, good), [])
+        _orig_by_buyer: Dict[str, float] = {}
+        for (_b, _q, _v) in _snap:
+            _orig_by_buyer[_b] = _orig_by_buyer.get(_b, 0.0) + _q
+        _rem_by_buyer: Dict[str, float] = {}
+        for _it in items:
+            _rem_by_buyer[str(_it[0])] = (
+                _rem_by_buyer.get(str(_it[0]), 0.0) + float(_it[1]))
+        for _b in set(_orig_by_buyer) | set(_rem_by_buyer):
+            self._transfer_needs_filled[(day, town, good, _b)] = (
+                _orig_by_buyer.get(_b, 0.0) - _rem_by_buyer.get(_b, 0.0))
+        _close_by_buyer: Dict[str, float] = {}
+        for _lot in aged_lots:
+            _close_by_buyer[str(_lot.buyer)] = (
+                _close_by_buyer.get(str(_lot.buyer), 0.0)
+                + float(_lot.qty))
+        for _b, _c in _close_by_buyer.items():
+            self._transfer_needs_backlog_close[(day, town, good, _b)] = _c
+        for _b in _orig_by_buyer:
+            if _b not in _close_by_buyer:
+                self._transfer_needs_backlog_close[
+                    (day, town, good, _b)] = 0.0
         unsold_flow = sum(seller_remaining.values())
         stock_close = dist.stock if dist is not None else 0.0
         # Household shadow from spot fills: household pair fills at
@@ -4165,6 +4505,40 @@ class MarketWorld:
                             f"volume {c.released:.6f}")
         checks.append(
             f"contract identity holds on {len(self.contracts)} contracts")
+        # FT lane Q3 reader (b): per-buyer transfer-needs identity
+        # (filled + backlog_close == need per (town, good,
+        # buyer_key) at 1e-6). Reader (c) is the outside reader.
+        _tn_gaps = 0
+        for _row in self.transfer_needs:
+            _key = (int(_row["day"]), str(_row["town"]),
+                    str(_row["good"]), str(_row["buyer_key"]))
+            _filled = self._transfer_needs_filled.get(_key, 0.0)
+            _close = self._transfer_needs_backlog_close.get(_key, 0.0)
+            _need = float(_row["need"])
+            if abs((_filled + _close) - _need) > TOL:
+                _tn_gaps += 1
+                gaps.append(
+                    f"transfer_needs identity failed day {_key[0]} "
+                    f"{_key[1]} {_key[2]} {_key[3]}: filled "
+                    f"{_filled:.6f} + close {_close:.6f} != need "
+                    f"{_need:.6f}")
+        if _tn_gaps == 0 and self.transfer_needs:
+            checks.append(
+                f"transfer_needs identity holds on "
+                f"{len(self.transfer_needs)} rows")
+        if self.transfer_needs_missing:
+            gaps.append(
+                f"transfer_needs missing rows: "
+                f"{len(self.transfer_needs_missing)} "
+                f"(first {self.transfer_needs_missing[0]})")
+        if self.transfer_needs_mismatches:
+            gaps.append(
+                f"transfer_needs qty mismatches: "
+                f"{len(self.transfer_needs_mismatches)} "
+                f"(first {self.transfer_needs_mismatches[0]})")
+        _rok, _rchecks, _rgaps = self.transfer_needs_reader.validate()
+        checks.extend(_rchecks)
+        gaps.extend(_rgaps)
         # Transfer identity.
         if abs(self.mkt_paid_total - (self.mkt_received_net_total
                                       + self.mkt_tax_total)) > TOL:

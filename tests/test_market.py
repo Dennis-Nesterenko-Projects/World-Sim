@@ -406,6 +406,25 @@ def test_phase3_store_fill_credits_no_food_stock():
     assert seller.cash == pytest.approx(1089.0, abs=1e-9)
 
 
+def test_phase3_spot_publish_fires_for_store_food_buyers():
+    # FT fix (b): a Phase 3 spot fill for a store: food buyer
+    # publishes the ACTUAL PAID amount (clearing) into
+    # household_store_purchases, per store facility, and the
+    # published total == trade_bought_amount for that store.
+    # No distributor exists in this fixture, so the Phase 4 site
+    # adds nothing: the dict holds exactly the Phase 3 entry.
+    m, reg, op, seller, comp, fac = _fill_market(
+        stock=0.0, grain=1000.0, store_stock=40.0)
+    m._market_day("Fenley", "food", 1, {}, reg)
+    assert comp.cash == pytest.approx(0.0)
+    assert seller.cash == pytest.approx(1089.0, abs=1e-9)
+    assert fac.trade_bought_amount == pytest.approx(100.0)
+    assert m.household_store_purchases == {
+        ("Fenley", "company_9003"): pytest.approx(100.0)}
+    assert m.household_store_purchases_by_town == {
+        "Fenley": pytest.approx(100.0)}
+
+
 def test_phase3_store_fill_then_convert_lands_once():
     # Chain build Q3 fix 1a (T2): with production P > 0 the fill
     # credits nothing and convert lands exactly P — never P + take.
@@ -440,8 +459,12 @@ def test_phase3_warehouse_fill_credits_lumber_not_food():
     m._market_day("Fenley", "food", 1, {}, reg)
     assert fac.stock == {"food": 0.0}
     assert fac.bought == {}
-    # The food fill still settled (warehouse paid its cash).
-    assert comp.cash == pytest.approx(0.0)
+    # FT lane R5: the warehouse-buy tuple excludes food, so the
+    # warehouse buys NO food for the site (no cash-burn: before
+    # R5 it paid its cash for a fill the no-credit guard never
+    # credited to stock). The site's food need is served by the
+    # store branch, not the warehouse branch.
+    assert comp.cash == pytest.approx(100.0)
 
 
 def test_backlog_clearing_day_predicate():
@@ -1024,3 +1047,42 @@ def test_checkpoint_roundtrip_resume():
         assert abs(ta[k] - tb[k]) < 1e-6, (k, ta[k], tb[k])
     passed, _c, gaps = b2.validate()
     assert passed, gaps
+
+
+def test_warehouse_buy_excludes_food():
+    # FT lane R5: the warehouse-buy tuple excludes food (a store
+    # paying for food it never receives is a live cash-burn
+    # defect). A site demanding food drives warehouse demand, but
+    # no warehouse transfer_needs row for food is written (the
+    # warehouse never buys food to stock); lumber still rows.
+    m, reg, op, seller, comp, fac = _fill_market(
+        good="food", stock=0.0, grain=1000.0, site_need=100.0,
+        wh_stock=0.0)
+    m._market_day("Fenley", "food", 1, {}, reg)
+    wh_food = [r for r in m.transfer_needs
+               if r["good"] == "food"
+               and str(r["buyer_key"]).startswith("warehouse:")]
+    assert wh_food == []
+    m2, reg2, op2, seller2, comp2, fac2 = _fill_market(
+        good="lumber", site_need=100.0, wh_stock=0.0)
+    m2._market_day("Fenley", "lumber", 1, {}, reg2)
+    wh_lumber = [r for r in m2.transfer_needs
+                 if r["good"] == "lumber"
+                 and str(r["buyer_key"]).startswith("warehouse:")]
+    assert len(wh_lumber) >= 1
+
+
+def test_transfer_needs_rows_persist_and_reader_validates():
+    # FT lane Q3: transfer_needs rows are written daily (one per
+    # (day, town, good, buyer_key)) and the outside reader (c)
+    # recomputes need from live values and validates.
+    m, reg, op, seller, comp, fac = _fill_market(
+        good="lumber", site_need=100.0, wh_stock=0.0)
+    m._market_day("Fenley", "lumber", 1, {}, reg)
+    assert len(m.transfer_needs) >= 1
+    assert all(r["day"] == 1 and r["town"] == "Fenley"
+               and r["good"] == "lumber" for r in m.transfer_needs)
+    assert all(r["need"] >= 0.0 and r["qty"] >= 0.0
+               for r in m.transfer_needs)
+    ok, checks, gaps = m.transfer_needs_reader.validate()
+    assert ok, gaps
