@@ -398,8 +398,7 @@ def run() -> None:
                    if cw.sites.get(sid) is not None
                    and cw.sites[sid].town == town)
         lines.append(
-            f"- {town}: site refuse {site:.1f}, site pool "
-            f"{comp.town_site_pool[town]:.1f}, demolition "
+            f"- {town}: site refuse {site:.1f}, demolition "
             f"{comp.town_demolition_refuse[town]:.1f}, industrial "
             f"{comp.town_industrial_waste[town]:.1f}, household overflow "
             f"{comp.town_household_overflow[town]:.1f}, disposal "

@@ -310,6 +310,21 @@ WAGE_PER_DAY = 2.0
 # arrives; bankruptcy is for sustained insolvency, not one bad day.
 DISTRESS_GRACE_DAYS = 10
 
+# Refuse lane (pool-programme item #4): fee + generation rates +
+# thresholds, filed verbatim (O7: never tuned). The literals they
+# replace lived inline at the use sites; the constants are the
+# single source of truth.
+HAULING_FEE_PER_UNIT = 2.0
+SITE_REFUSE_RATE = 0.50
+DEMOLITION_DEBRIS_RATE = 2.0
+INDUSTRIAL_WASTE_RATE = 0.2
+HAULER_FORMATION_THRESHOLDS = ((20, 1), (50, 2), (100, 3), (200, 4))
+SITE_STALL_THRESHOLD = 5.0
+TOWN_BLOCK_THRESHOLD = 100.0
+RECYCLING_RECOVERY_RATE = 0.05
+REFUSE_STREAMS = ("construction", "demolition", "industrial",
+                  "household_overflow")
+
 # Lumber+metal warehouse lane (housing fix-2/fix-3 values carried):
 # standing warehouse-owner cash floor, topped up daily from country
 # construction capital. $2,000 buys one full 100-unit capacity refill
@@ -690,11 +705,20 @@ class CompaniesWorld:
         # remains a separate public utility (see _step_utilities);
         # only its uncollected overflow enters hauling demand.
         self.site_refuse: Dict[str, float] = {}  # site id -> units
-        self.town_site_pool: Dict[str, float] = {t: 0.0 for t in self.cw.towns}  # construction refuse from opened sites (registry towns, not the first entry literal)
         self.town_demolition_refuse: Dict[str, float] = {t: 0.0 for t in self.cw.towns}
         self.town_industrial_waste: Dict[str, float] = {t: 0.0 for t in self.cw.towns}
         self.town_household_overflow: Dict[str, float] = {t: 0.0 for t in self.cw.towns}
-        self.town_disposal: Dict[str, float] = {t: 0.0 for t in self.cw.towns}
+        # Refuse lane: fee ledger + shortfall record + per-site
+        # generation/haul accumulators (R2/R3/R6 evidence). The fee
+        # rows mirror market.transfer_log shape (day/kind/town/
+        # buyer/seller/amount = paid / requested = billed fee / tax).
+        self.refuse_fee_rows: List[Dict] = []
+        self.refuse_fee_shortfalls: List[Dict] = []
+        self.refuse_tax_skipped: List[Dict] = []
+        self.refuse_fees_paid_total: float = 0.0
+        self.refuse_fees_tax_total: float = 0.0
+        self.site_refuse_generated: Dict[str, float] = {}
+        self.site_refuse_hauled: Dict[str, float] = {}
         # TC9: 5% recycling draw per town (communication.py),
         # for the disposal identity in validate().
         self.recycled_recovered_by_town: Dict[str, float] = {t: 0.0 for t in self.cw.towns}
@@ -802,13 +826,45 @@ class CompaniesWorld:
         return [c for c in self.registry.companies.values()
                 if c.status in ("operating", "distressed")]
 
+    @property
+    def town_disposal(self) -> Dict[str, float]:
+        """Derived disposal stock: sum of yard-facility stock per town.
+
+        Refuse lane: the stored disposal dict is deleted; the sink
+        is the yard facilities' stock. This read-only view keeps the
+        exchange.py / run_companies.py readers working without edits
+        (both files are outside this lane's set). It is a data
+        descriptor (setter raises), so a stale dict restored from an
+        old checkpoint never shadows it. Writers must deposit into
+        a yard facility instead.
+        """
+        out: Dict[str, float] = {t: 0.0 for t in self.cw.towns}
+        for fac in self.cw.facilities.values():
+            if getattr(fac, "kind", None) != "yard":
+                continue
+            for qty in getattr(fac, "stock", {}).values():
+                if fac.town in out:
+                    out[fac.town] += float(qty)
+        return out
+
+    @town_disposal.setter
+    def town_disposal(self, value) -> None:
+        raise AttributeError(
+            "town_disposal is derived from yard facility stock; "
+            "deposit refuse into a yard facility instead")
+
     # -- snapshots before the backbone step ---------------------------
     def _snapshot(self) -> None:
         cw = self.cw
         self._site_materials_snapshot = {
             sid: sum(s.materials_delivered.values())
             for sid, s in cw.sites.items()}
-        self._site_town_snapshot = {sid: s.town for sid, s in cw.sites.items()}
+        # Refuse lane: the snapshot ACCUMULATES (update, not
+        # replace) so an opened site's refuse keeps its town until
+        # the hauler clears it -- a replaced snapshot forgets the
+        # town the day after the site opens and the refuse strands.
+        self._site_town_snapshot.update(
+            {sid: s.town for sid, s in cw.sites.items()})
         self._op_ids_snapshot = set(cw.operations.keys())
         self._biz_cash_snapshot = {b.entity_id: b.cash
                                    for b in self.svc.businesses}
@@ -2300,7 +2356,20 @@ class CompaniesWorld:
                     # TC9: collected garbage is disposed, not
                     # vanished -- the utility's delivered flow
                     # enters the town disposal stock the same day.
-                    self.town_disposal[town] += delivered
+                    # Refuse lane: collected garbage enters the
+                    # town's disposal yard (household_overflow
+                    # stream, form F2) the same day; the yard is
+                    # chartered on demand when none has room.
+                    if delivered > 0:
+                        self._deposit_refuse(
+                            town, "household_overflow", delivered)
+                        # Delivered garbage bypasses the haul: it is
+                        # tracked by the utility's delivered_total
+                        # and checked by the TC9 disposal identity,
+                        # NOT counted in generated (generated is the
+                        # shortfall only -- the flow the hauler
+                        # moves -- so generated == hauled +
+                        # remaining closes on staging).
                     # GENERALISED HAULING: uncollected household
                     # waste does not vanish -- it becomes hauling
                     # demand (household_overflow stream) for the
@@ -2386,7 +2455,7 @@ class CompaniesWorld:
         for op in self.cw.operations.values():
             ops_by_town[op.town] = ops_by_town.get(op.town, 0) + 1
         for town, count in ops_by_town.items():
-            gen = 0.2 * count
+            gen = INDUSTRIAL_WASTE_RATE * count
             self.town_industrial_waste[town] += gen
             self.waste_generated_by_stream["industrial"] += gen
             self.refuse_generated_total += gen
@@ -2394,18 +2463,12 @@ class CompaniesWorld:
     def _refuse_from_sites(self) -> None:
         """Generate site refuse from today's materials consumption,
         and demolition debris from today's closures."""
-        # A site that opened today no longer exists as a site: its
-        # remaining refuse transfers to the town pool (it still
-        # needs hauling, it just no longer blocks that site).
-        for sid in list(self.site_refuse.keys()):
-            if sid in self._site_town_snapshot and sid not in self.cw.sites:
-                town = self._site_town_snapshot[sid]
-                amt = self.site_refuse.pop(sid)
-                if amt > 0:
-                    # Still construction stream, just no longer
-                    # attached to a site: it goes to the town's
-                    # site-refuse pool, not to demolition stock.
-                    self.town_site_pool[town] += amt
+        # Refuse lane: the town pool is deleted, so an opened
+        # site's refuse STAYS on site_refuse[sid] (it still needs
+        # hauling, it just no longer blocks that site). Nothing is
+        # popped here, so opened-site refuse never vanishes (R2);
+        # the hauler's site leg resolves its town from the
+        # accumulative _site_town_snapshot.
         # Site refuse: 0.50 x materials delivered today per site.
         # (Raised from 0.25: at 0.25 a site's refuse rarely reached
         # the 5-unit stall threshold before the hauler cleared it,
@@ -2415,8 +2478,10 @@ class CompaniesWorld:
             prev = self._site_materials_snapshot.get(sid, today)
             consumed = max(0.0, today - prev)
             if consumed > 0:
-                gen = 0.50 * consumed
+                gen = SITE_REFUSE_RATE * consumed
                 self.site_refuse[sid] = self.site_refuse.get(sid, 0.0) + gen
+                self.site_refuse_generated[sid] = (
+                    self.site_refuse_generated.get(sid, 0.0) + gen)
                 self.waste_generated_by_stream["construction"] += gen
                 self.refuse_generated_total += gen
         # Demolition debris: 2.0 x capacity for operations that
@@ -2440,7 +2505,7 @@ class CompaniesWorld:
             recorded.add(oid)
             cap, town = caps.get(oid, (0.0, ""))
             if cap > 0 and town:
-                debris = 2.0 * cap
+                debris = DEMOLITION_DEBRIS_RATE * cap
                 self.town_demolition_refuse[town] += debris
                 self.waste_generated_by_stream["demolition"] += debris
                 self.refuse_generated_total += debris
@@ -2454,13 +2519,288 @@ class CompaniesWorld:
         privileged: a town with only industrial waste, or only
         household overflow, forms a hauler on the same threshold
         as a town with only construction refuse."""
-        return (sum(v for sid, v in self.site_refuse.items()
-                    if self.cw.sites.get(sid) is not None
-                    and self.cw.sites[sid].town == town)
-                + self.town_site_pool[town]
+        return (self._site_refuse_in_town(town)
                 + self.town_demolition_refuse[town]
                 + self.town_industrial_waste[town]
                 + self.town_household_overflow[town])
+
+
+    # -- refuse disposal yards (pool-programme item #4) ---------------
+    def _site_refuse_in_town(self, town: str) -> float:
+        """Site refuse (live + opened sites) in `town`. An opened
+        site's town comes from the accumulative snapshot."""
+        total = 0.0
+        for sid, v in self.site_refuse.items():
+            site = self.cw.sites.get(sid)
+            if site is not None:
+                if site.town == town:
+                    total += v
+            elif self._site_town_snapshot.get(sid) == town:
+                total += v
+        return total
+
+    def _refuse_charterer(self, town: str) -> Tuple[str, str]:
+        """Yard charterer for `town`: the town government, else the
+        country government (gov-missing fallback, form F5). The
+        registry always names a country government, so a charterer
+        always resolves; a yard is never ownerless."""
+        govw = getattr(self, "gov", None)
+        govs = getattr(govw, "governments", {}) if govw is not None else {}
+        town_gid = f"town_{town.lower()}"
+        if town_gid in govs:
+            return town_gid, "government"
+        entry = get_registry(self.cw).entry_for_town(town)
+        if entry is not None:
+            return entry.government_id, "government"
+        return town_gid, "government"
+
+    def _yard_facilities(self, town: str) -> List["CFacility"]:
+        """Operating yard facilities in `town`, entity_id order."""
+        return sorted(
+            (f for f in self.cw.facilities.values()
+             if f.town == town and f.kind == "yard"
+             and f.status == "operating"),
+            key=lambda f: f.entity_id)
+
+    def _charter_yard(self, town: str) -> "CFacility":
+        """Charter a disposal yard in `town` (formation trigger:
+        unmet disposal need; overflow: a second yard when the
+        town's yards are full). Born operating -- a yard is fenced
+        land, not a building; no premises to build. Born empty,
+        capacity DISPOSAL_CAPACITY_UNITS per stream, provisions
+        {"fenced"} (the only provisions a yard records, so the
+        refuse rows must require a subset of {"fenced"})."""
+        from world_sim.construction import DISPOSAL_CAPACITY_UNITS
+        owner_id, owner_kind = self._refuse_charterer(town)
+        fac = CFacility(
+            entity_id=self.registry._next_id("yard"),
+            town=town, kind="yard",
+            owner_id=owner_id, owner_kind=owner_kind,
+            capacity={s: DISPOSAL_CAPACITY_UNITS
+                      for s in REFUSE_STREAMS},
+            stock={}, provisions={"fenced"},
+            formed_day=self.day, status="operating")
+        self.cw.facilities[fac.entity_id] = fac
+        self.events.append(
+            f"day {self.day}: disposal yard chartered in {town} "
+            f"(owner {owner_id})")
+        return fac
+
+    def _disposal_yard_for(self, town: str, stream: str) -> "CFacility":
+        """The yard a `stream` write in `town` lands in: the first
+        operating yard with remaining capacity for the stream, else
+        a freshly chartered overflow yard. Never returns None."""
+        for fac in self._yard_facilities(town):
+            if self.cw.warehouse_capacity_remaining(fac, stream) > 0:
+                return fac
+        return self._charter_yard(town)
+
+    def _deposit_refuse(self, town: str, stream: str,
+                        qty: float) -> Optional["CFacility"]:
+        """Deposit `qty` of `stream` refuse into the town's yard.
+        Books the facility bought ledger (inflow) so the CFacility
+        identity (bought - sold == stock - stock0) stays exact.
+        Splits across overflow yards if one yard's remaining
+        capacity is short (a single deposit never overfills)."""
+        remaining = float(qty)
+        last = None
+        while remaining > 0:
+            fac = self._disposal_yard_for(town, stream)
+            room = self.cw.warehouse_capacity_remaining(fac, stream)
+            take = min(remaining, room)
+            if take <= 0:
+                # Defensive: _disposal_yard_for charters a fresh
+                # yard with full capacity when none has room, so
+                # room > 0 always; break rather than loop forever.
+                break
+            fac.stock[stream] = float(fac.stock.get(stream, 0.0)) + take
+            fac.bought[stream] = fac.bought.get(stream, 0.0) + take
+            remaining -= take
+            last = fac
+        return last
+
+    def _step_disposal_yards(self) -> None:
+        """Proactive yard formation: any town holding refuse with
+        no operating yard having room for it charters a yard; a
+        town whose yards are full charters an overflow yard. Runs
+        before _step_utilities so the day's garbage delivery finds
+        a yard. The lazy _deposit_refuse path is the backstop for
+        same-day generation."""
+        for town in self.cw.towns:
+            held = {
+                "construction": self._site_refuse_in_town(town),
+                "demolition": self.town_demolition_refuse.get(town, 0.0),
+                "industrial": self.town_industrial_waste.get(town, 0.0),
+                "household_overflow":
+                    self.town_household_overflow.get(town, 0.0),
+            }
+            if not any(v > 0 for v in held.values()):
+                continue
+            yards = self._yard_facilities(town)
+            for stream, qty in held.items():
+                if qty <= 0:
+                    continue
+                if not any(self.cw.warehouse_capacity_remaining(f, stream) > 0
+                           for f in yards):
+                    self._charter_yard(town)
+                    break
+
+    def _refuse_fee_tax_rate(self, town: str) -> Tuple[float, Dict[str, float]]:
+        """Transaction-tax rate for a refuse fee in `town`, from the
+        same sources as MarketWorld._tax_rate_total (government
+        policies + registry entry tax rates; defaults 0.05 / 0.03 /
+        0.02 / 0.01). The market is unreachable from this layer
+        (live probe: no attribute path from CompaniesWorld), so the
+        rate is re-derived here rather than read off a MarketWorld.
+        """
+        govw = getattr(self, "gov", None)
+        govs = getattr(govw, "governments", {}) if govw is not None else {}
+        reg = get_registry(self.cw)
+        entry = reg.entry_for_town(town) if reg is not None else None
+        if entry is None:
+            country_rate = 0.05
+            state_rate, county_rate = 0.03, 0.02
+        else:
+            cgov = govs.get(entry.government_id)
+            country_rate = float(cgov.policies.get(
+                "base_tax_rate", entry.tax_rates["country"])) \
+                if cgov is not None else entry.tax_rates["country"]
+            state_rate = entry.tax_rates["state"]
+            county_rate = entry.tax_rates["county"]
+        tgov = govs.get(f"town_{town.lower()}")
+        town_fee = float(tgov.policies.get("local_fee", 0.01)) \
+            if tgov is not None else 0.01
+        rates = {"country": country_rate, "state": state_rate,
+                 "county": county_rate, "town": town_fee}
+        return sum(rates.values()), rates
+
+    def _settle_haul_fee(self, payer_kind: str, town: str, stream: str,
+                         hauler: "WasteHauler", seller: "Company",
+                         amount: float) -> Tuple[float, float, bool]:
+        """Settle one haul fee (HAULING_FEE_PER_UNIT x take) by the
+        named _transfer semantics. The MarketWorld is unreachable
+        from this layer (live probe), so the payment follows the
+        transport_leg-sanctioned pattern: market._transfer when a
+        market IS attached to self.base, else a cash fallback that
+        replicates _transfer exactly (paid, tax split, seller net,
+        tier credits, backstop record). Returns (paid, tax,
+        covered). When the payer cannot cover the fee, NOTHING
+        moves, the shortfall is recorded (refuse_fee_shortfalls),
+        and the caller must NOT apply the take (R3: paid == billed
+        or FAIL, never an unpaid remainder)."""
+        fee = float(amount)
+        if fee <= 0:
+            return 0.0, 0.0, True
+        # D1 cap site: quote the payer balance BEFORE any move.
+        country = self.cw._country_of_town(town)
+        town_gid = f"town_{town.lower()}"
+        govw = getattr(self, "gov", None)
+        govs = getattr(govw, "governments", {}) if govw is not None else {}
+        gov = None
+        if payer_kind == "capital":
+            balance = float(self.cw.capital_of(town))
+        else:
+            gov = govs.get(town_gid)
+            if gov is None:
+                # Gov-missing fallback (form F5): the town-stream
+                # fee falls back to country construction capital.
+                payer_kind = "capital"
+                balance = float(self.cw.capital_of(town))
+            else:
+                balance = float(gov.treasury)
+        paid = min(fee, max(0.0, balance))
+        if paid < fee - 1e-9:
+            self.refuse_fee_shortfalls.append({
+                "day": self.day, "town": town, "stream": stream,
+                "hauler": hauler.company_id, "fee": fee,
+                "paid": paid, "payer_kind": payer_kind})
+            self.events.append(
+                f"day {self.day}: refuse fee shortfall in {town} "
+                f"({stream}): billed ${fee:.2f}, payer holds "
+                f"${balance:.2f} -- haul skipped")
+            return 0.0, 0.0, False
+        # Market path (transport_leg pattern): only when a market
+        # is attached to self.base. Never true in the canonical
+        # chain (probe), kept for compositions that attach one.
+        transfer = getattr(self.base, "_transfer", None)
+        if transfer is not None:
+            from world_sim.market import _GovernmentBuyer, _PoolBuyer
+            if payer_kind == "capital":
+                buyer = _PoolBuyer(self.base, country)
+                buyer_key = f"pool:{country}"
+            else:
+                buyer = _GovernmentBuyer(self.base, town_gid)
+                buyer_key = f"government:{town_gid}"
+            paid, tax = transfer(buyer, seller, fee, town,
+                                 "refuse_haul_fee")
+            if paid < fee - 1e-9:
+                self.refuse_fee_shortfalls.append({
+                    "day": self.day, "town": town, "stream": stream,
+                    "hauler": hauler.company_id, "fee": fee,
+                    "paid": paid, "payer_kind": payer_kind})
+                return paid, tax, False
+            self.refuse_fee_rows.append({
+                "day": self.day, "kind": "refuse_haul_fee",
+                "town": town, "stream": stream,
+                "hauler": hauler.company_id, "buyer": buyer_key,
+                "seller": seller.entity_id,
+                "amount": paid, "requested": fee,
+                "tax": tax, "payer_kind": payer_kind})
+            self.refuse_fees_paid_total += paid
+            self.refuse_fees_tax_total += tax
+            return paid, tax, True
+        # Cash fallback: replicates _transfer exactly.
+        total_rate, rates = self._refuse_fee_tax_rate(town)
+        tax = paid * total_rate
+        if payer_kind == "capital":
+            self.cw.charge_capital(country, paid)
+            buyer_key = f"pool:{country}"
+        else:
+            gov.add_spending(paid)
+            buyer_key = f"government:{town_gid}"
+        seller.cash += paid - tax
+        # Tax split to tier treasuries (mirror _transfer._pay):
+        # country -> entry government, state -> entry state,
+        # county -> the town's county, town -> town government. A
+        # missing tier is RECORDED (refuse_tax_skipped), never
+        # silently defaulted; validate() fails loud on a skip.
+        reg = get_registry(self.cw)
+        entry = reg.entry_for_town(town) if reg is not None else None
+        county_gov = entry.town_county[town] if entry is not None else None
+
+        def _pay_tier(gid, share, level):
+            if gid is not None and gid in govs:
+                govs[gid].add_revenue(paid * share)
+            else:
+                self.refuse_tax_skipped.append({
+                    "day": self.day, "kind": "refuse_haul_fee",
+                    "town": town, "level": level, "amount": paid,
+                    "tax_share": paid * share,
+                    "reason": "no government for town share"})
+
+        if entry is not None:
+            _pay_tier(entry.government_id, rates["country"], "country")
+            _pay_tier(entry.state_id, rates["state"], "state")
+        else:
+            for _level, _share in (("country", rates["country"]),
+                                   ("state", rates["state"])):
+                self.refuse_tax_skipped.append({
+                    "day": self.day, "kind": "refuse_haul_fee",
+                    "town": town, "level": _level, "amount": paid,
+                    "tax_share": paid * _share,
+                    "reason": "town in neither registry nor settlement map"})
+        _pay_tier(county_gov, rates["county"], "county")
+        _pay_tier(town_gid, rates["town"], "town")
+        self.refuse_fee_rows.append({
+            "day": self.day, "kind": "refuse_haul_fee",
+            "town": town, "stream": stream,
+            "hauler": hauler.company_id, "buyer": buyer_key,
+            "seller": seller.entity_id,
+            "amount": paid, "requested": fee,
+            "tax": tax, "payer_kind": payer_kind})
+        self.refuse_fees_paid_total += paid
+        self.refuse_fees_tax_total += tax
+        return paid, tax, True
 
     def _step_waste_hauling(self) -> None:
         # Formation: total unmet hauling demand (all streams)
@@ -2477,7 +2817,7 @@ class CompaniesWorld:
             building = [h for h in self.waste_haulers
                         if h.town == town and h.status == "building"]
             target = 0
-            for threshold, count in ((20, 1), (50, 2), (100, 3), (200, 4)):
+            for threshold, count in HAULER_FORMATION_THRESHOLDS:
                 if total_refuse >= threshold:
                     target = count
             if target > len(operating) + len(building):
@@ -2496,6 +2836,10 @@ class CompaniesWorld:
         # Premises, then hauling.
         for hauler in list(self.waste_haulers):
             comp = self.registry.companies[hauler.company_id]
+            # hauled_today is today's take: a hauler that does not
+            # run this step (building, closed) reports 0, never a
+            # stale value from its last operating day.
+            hauler.hauled_today = 0.0
             if hauler.status == "building":
                 self._advance_one_waste_hauler(hauler)
                 continue
@@ -2505,76 +2849,84 @@ class CompaniesWorld:
             hauled = 0.0
             fees_received = 0.0
             # Hauling priority: site refuse first (it blocks
-            # construction), then the town site pool, then
-            # demolition, industrial, and household overflow --
-            # all through the same mechanism, $2/unit, to the
-            # town disposal stock (recovery 0%: no free materials).
+            # construction), then demolition, industrial, and
+            # household overflow -- all through the same mechanism,
+            # $2/unit, into the town's disposal yard. The pool leg
+            # is gone (the pool dict is deleted): the site leg IS
+            # the facility leg now, and the town-stream legs haul
+            # from pre-haul staging into the yard.
             for sid in sorted(list(self.site_refuse.keys())):
                 if hauled >= capacity:
                     break
                 site = self.cw.sites.get(sid)
-                if site is None or site.town != hauler.town:
+                if site is not None:
+                    if site.town != hauler.town:
+                        continue
+                elif self._site_town_snapshot.get(sid) != hauler.town:
                     continue
                 stock = self.site_refuse.get(sid, 0.0)
                 if stock <= 0:
                     continue
                 take = min(stock, capacity - hauled)
+                fee = HAULING_FEE_PER_UNIT * take
+                # Payer: the construction site's investment capital
+                # (interim, general-pool item 3).
+                paid, tax, covered = self._settle_haul_fee(
+                    "capital", hauler.town, "construction",
+                    hauler, comp, fee)
+                if not covered:
+                    continue
                 self.site_refuse[sid] = stock - take
+                self.site_refuse_hauled[sid] = (
+                    self.site_refuse_hauled.get(sid, 0.0) + take)
                 hauled += take
+                fees_received += paid - tax
                 self.waste_hauled_by_stream["construction"] += take
-                self.town_disposal[hauler.town] += take
-                # Payer: the construction site's investment capital.
-                # Only the amount actually paid is received; if
-                # capital is short, the remainder is unpaid, never
-                # created.
-                fee = take * 2.0
-                paid_fee = min(fee, max(0.0, self.cw.capital_of(hauler.town)))
-                self.cw.add_capital(hauler.town, -paid_fee)
-                comp.cash += paid_fee
-                fees_received += paid_fee
-            # Town-level streams, in priority order.  Payer for
+                self._deposit_refuse(
+                    hauler.town, "construction", take)
+            # Town-level streams, in priority order. Payer for
             # all three is the town government (public collection
             # of demolition, industrial, and uncollected household
             # waste -- per-enterprise billing is not tracked, so
             # a per-company payer would be invented; the town
-            # government payer is documented and reconciled).
-            town_streams = [
-                ("construction", self.town_site_pool, "capital"),
-                ("demolition", self.town_demolition_refuse, "gov"),
-                ("industrial", self.town_industrial_waste, "gov"),
-                ("household_overflow", self.town_household_overflow, "gov"),
-            ]
-            for stream, stock_dict, payer in town_streams:
+            # government payer is documented and reconciled), with
+            # the capital fallback when no town government exists
+            # (form F5).
+            for stream, staging in (
+                    ("demolition", self.town_demolition_refuse),
+                    ("industrial", self.town_industrial_waste),
+                    ("household_overflow",
+                     self.town_household_overflow)):
                 if hauled >= capacity:
                     break
-                stock = stock_dict[hauler.town]
-                take = min(stock, capacity - hauled)
-                if take <= 0:
+                stock = staging.get(hauler.town, 0.0)
+                if stock <= 0:
                     continue
-                stock_dict[hauler.town] = stock - take
+                take = min(stock, capacity - hauled)
+                fee = HAULING_FEE_PER_UNIT * take
+                govw = getattr(self, "gov", None)
+                govs = (getattr(govw, "governments", {})
+                        if govw is not None else {})
+                payer = ("government"
+                         if f"town_{hauler.town.lower()}" in govs
+                         else "capital")
+                paid, tax, covered = self._settle_haul_fee(
+                    payer, hauler.town, stream, hauler, comp, fee)
+                if not covered:
+                    continue
+                staging[hauler.town] = stock - take
                 hauled += take
+                fees_received += paid - tax
                 self.waste_hauled_by_stream[stream] += take
-                self.town_disposal[hauler.town] += take
-                fee = take * 2.0
-                if payer == "capital":
-                    paid_fee = min(fee, max(0.0, self.cw.capital_of(hauler.town)))
-                    self.cw.add_capital(hauler.town, -paid_fee)
-                    comp.cash += paid_fee
-                    fees_received += paid_fee
-                else:
-                    gov = self.gov.governments.get(f"town_{hauler.town.lower()}")
-                    if gov is not None:
-                        gov.add_spending(fee)
-                    comp.cash += fee
-                    fees_received += fee
+                self._deposit_refuse(hauler.town, stream, take)
             # Wage backbone: operative blended wage for the
             # hauler's town (cash deduction, clearing wage).
             wages = comp.staff * _wage_for(self.cw, hauler.town)
             comp.cash -= wages
             comp.wages_total += wages
             # Revenue and profit are on fees RECEIVED, not billed:
-            # any site-fee shortfall (capital short) is unpaid,
-            # never created.
+            # a fee shortfall is a recorded FAIL and the haul is
+            # skipped, never an unpaid remainder.
             comp.revenue_total += fees_received
             hauler.hauled_today = hauled
             hauler.hauled_total += hauled
@@ -2875,9 +3227,10 @@ class CompaniesWorld:
     # -- refuse blocks for tomorrow's backbone step --------------------------
     def _set_refuse_blocks(self) -> None:
         blocked_sites = {sid for sid, stock in self.site_refuse.items()
-                         if stock >= 5.0 and sid in self.cw.sites}
+                         if stock >= SITE_STALL_THRESHOLD
+                         and sid in self.cw.sites}
         blocked_towns = {t for t, stock in self.town_demolition_refuse.items()
-                         if stock >= 100.0}
+                         if stock >= TOWN_BLOCK_THRESHOLD}
         self.cw.refuse_blocked_sites = blocked_sites  # type: ignore[attr-defined]
         self.cw.refuse_blocked_towns = blocked_towns  # type: ignore[attr-defined]
         # Record which sites are actually stalled by refuse: a
@@ -2909,6 +3262,7 @@ class CompaniesWorld:
         self._record_closures()
         self._refuse_from_sites()
         self._merge_day()
+        self._step_disposal_yards()
         self._step_utilities()
         self._step_privatisation()
         self._generate_industrial_waste()
@@ -3035,14 +3389,18 @@ class CompaniesWorld:
                               f"+ hauled {hauled:.1f} - recovered "
                               f"{recovered:.1f}")
         # TC9: per-stream conservation -- generated == hauled +
-        # remaining stock, at 1e-6. Remaining stock per stream:
-        # construction = site refuse + town site pool;
-        # demolition = town demolition refuse; industrial =
-        # town industrial waste; household_overflow = town
-        # household overflow.
+        # remaining stock, at 1e-6. Remaining stock per stream is
+        # SOURCE-SIDE stock only -- what has not been hauled yet:
+        # construction = site refuse; demolition = town demolition
+        # refuse (pre-haul staging); industrial = town industrial
+        # waste (staging); household_overflow = town household
+        # overflow (staging). The yard stock is the DISPOSAL SINK
+        # (hauled material accumulates there); it is checked by
+        # the disposal identity above, never counted here -- the
+        # first restatement counted it in both places and the
+        # identity double-counted every hauled unit.
         _remaining = {
-            "construction": (sum(self.site_refuse.values())
-                             + sum(self.town_site_pool.values())),
+            "construction": sum(self.site_refuse.values()),
             "demolition": sum(self.town_demolition_refuse.values()),
             "industrial": sum(self.town_industrial_waste.values()),
             "household_overflow": sum(
@@ -3071,6 +3429,15 @@ class CompaniesWorld:
                       f"${self.court_paid_from_company_total:,.2f}; "
                       f"assessed but unpaid (no cash account): "
                       f"${self.court_unpaid_total:,.2f}")
+        # Refuse lane: a fee shortfall (paid < billed) or a skipped
+        # tax-tier credit is a FAIL, never a silent remainder.
+        for _sf in getattr(self, "refuse_fee_shortfalls", []):
+            gaps.append(f"refuse fee shortfall in {_sf['town']} "
+                        f"({_sf['stream']}): billed ${_sf['fee']:.2f}, "
+                        f"paid ${_sf['paid']:.2f}")
+        for _sk in getattr(self, "refuse_tax_skipped", []):
+            gaps.append(f"refuse fee tax skipped in {_sk['town']} "
+                        f"({_sk['level']}): ${_sk['tax_share']:.2f}")
         passed, tchecks, tgaps = self.base.validate()
         checks.extend(tchecks)
         gaps.extend(tgaps)

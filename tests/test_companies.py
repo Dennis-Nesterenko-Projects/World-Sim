@@ -197,6 +197,20 @@ def test_waste_hauling_by_stream():
     # order), so demolition hauled 15, industrial 0 this day.
     assert w.waste_hauled_by_stream["demolition"] == 15.0
     assert w.town_demolition_refuse[TOWN_IRON] == 15.0
+    # Refuse lane: the haul lands in a yard facility and the fee is
+    # paid in full on the government leg (paid == billed).
+    yards = w._yard_facilities(TOWN_IRON)
+    assert yards, "no yard formed for the haul"
+    assert sum(f.stock.get("demolition", 0.0) for f in yards) == 15.0
+    assert len(w.refuse_fee_rows) == 1
+    row = w.refuse_fee_rows[0]
+    assert row["stream"] == "demolition"
+    assert row["payer_kind"] == "government"
+    assert row["requested"] == 30.0 and row["amount"] == 30.0
+    rate, _rates = w._refuse_fee_tax_rate(TOWN_IRON)
+    assert row["tax"] == round(30.0 * rate, 4)
+    assert hauler.revenue_total == 30.0 - 30.0 * rate
+    assert not w.refuse_fee_shortfalls
 
 
 def _lm_site(lumber=15.0, metal=10.0, town=TOWN_IRON):
@@ -456,7 +470,13 @@ def test_tc9_disposal_identity_catches_forgery():
     w, comp, util = _tc9_garbage_world()
     w._step_utilities()
     assert util.delivered_today > 0.0
-    w.town_disposal[TOWN_IRON] += 1.0
+    # Refuse lane: the disposal stock lives in the yard facility;
+    # tamper it there (the derived town_disposal view cannot be
+    # assigned through).
+    yards = w._yard_facilities(TOWN_IRON)
+    assert yards, "no yard formed for the delivery"
+    yards[0].stock["household_overflow"] = (
+        yards[0].stock.get("household_overflow", 0.0) + 1.0)
     _, _, gaps = w.validate()
     assert any(g.startswith("TC9 disposal identity gap")
                for g in gaps)
@@ -468,3 +488,177 @@ def test_tc9_stream_conservation_catches_forgery():
     _, _, gaps = w.validate()
     assert any("TC9 waste stream industrial does not conserve" in g
                for g in gaps)
+
+
+# -- Refuse lane (pool-programme item #4) ---------------------------
+
+def test_refuse_yard_formation_and_holding():
+    from world_sim.construction import facility_can_hold
+    w = CompaniesWorld(seed=20261024)
+    w.town_demolition_refuse[TOWN_IRON] = 25.0
+    assert not w._yard_facilities(TOWN_IRON)
+    w._step_disposal_yards()
+    yards = w._yard_facilities(TOWN_IRON)
+    assert len(yards) == 1
+    yard = yards[0]
+    assert yard.status == "operating"
+    assert yard.provisions == {"fenced"}
+    assert yard.capacity["demolition"] == 100.0
+    assert yard.stock == {}
+    # The refuse rows are satisfiable by a yard's formation
+    # provisions: a formed yard holds every refuse stream.
+    for stream in ("construction", "demolition", "industrial",
+                   "household_overflow"):
+        assert facility_can_hold(yard, stream)
+        assert yard in w.cw.facilities_in_town(TOWN_IRON, stream)
+    # No yard in a town with no refuse.
+    assert not w._yard_facilities(TOWN_GRAIN)
+
+
+def test_refuse_site_retention_opened_site():
+    w = CompaniesWorld(seed=20261024)
+    from world_sim.construction import CSite
+    from world_sim.companies import WasteHauler
+    site = CSite(entity_id="site_test_open", name="Test Site",
+                 town=TOWN_IRON, output="tools", planned_capacity=10.0,
+                 planned_workforce=10.0, labourers=7.0, skilled=3.0,
+                 price=10.0, margin=1.0, sector="Tools", suppliers={},
+                 transport="", materials_required={})
+    w.cw.sites["site_test_open"] = site
+    w._site_town_snapshot["site_test_open"] = TOWN_IRON
+    w.site_refuse["site_test_open"] = 6.0
+    w.site_refuse_generated["site_test_open"] = 6.0
+    # The site opens (completes): it leaves cw.sites, its refuse stays.
+    del w.cw.sites["site_test_open"]
+    w._refuse_from_sites()
+    assert w.site_refuse.get("site_test_open") == 6.0
+    # A hauler clears it via the snapshot town (capital leg).
+    comp = Company(entity_id="company_9999", name=f"{TOWN_IRON} Waste Hauling",
+                   town=TOWN_IRON, kind="waste_hauling", sector="waste",
+                   cash=1000.0)
+    w.registry.add(comp)
+    hauler = WasteHauler(company_id=comp.entity_id, town=TOWN_IRON,
+                         status="operating")
+    comp.staff = 3.0
+    comp.capacity = 15.0
+    w.waste_haulers.append(hauler)
+    w._step_waste_hauling()
+    assert w.site_refuse.get("site_test_open", 0.0) == 0.0
+    yards = w._yard_facilities(TOWN_IRON)
+    assert sum(f.stock.get("construction", 0.0) for f in yards) == 6.0
+    assert w.site_refuse_hauled["site_test_open"] == 6.0
+    row = w.refuse_fee_rows[0]
+    assert row["stream"] == "construction"
+    assert row["payer_kind"] == "capital"
+    assert row["requested"] == 12.0 and row["amount"] == 12.0
+
+
+def test_refuse_fee_paid_equals_billed_both_legs():
+    w = CompaniesWorld(seed=20261024)
+    from world_sim.construction import CSite
+    from world_sim.companies import WasteHauler
+    site = CSite(entity_id="site_test_fee", name="Test Site",
+                 town=TOWN_IRON, output="tools", planned_capacity=10.0,
+                 planned_workforce=10.0, labourers=7.0, skilled=3.0,
+                 price=10.0, margin=1.0, sector="Tools", suppliers={},
+                 transport="", materials_required={})
+    w.cw.sites["site_test_fee"] = site
+    w._site_town_snapshot["site_test_fee"] = TOWN_IRON
+    w.site_refuse["site_test_fee"] = 10.0
+    w.site_refuse_generated["site_test_fee"] = 10.0
+    w.town_demolition_refuse[TOWN_IRON] = 10.0
+    comp = Company(entity_id="company_9999", name=f"{TOWN_IRON} Waste Hauling",
+                   town=TOWN_IRON, kind="waste_hauling", sector="waste",
+                   cash=1000.0)
+    w.registry.add(comp)
+    hauler = WasteHauler(company_id=comp.entity_id, town=TOWN_IRON,
+                         status="operating")
+    comp.staff = 3.0
+    comp.capacity = 25.0
+    w.waste_haulers.append(hauler)
+    gov_before = w.gov.governments[f"town_{TOWN_IRON.lower()}"].treasury
+    cap_before = w.cw.capital_of(TOWN_IRON)
+    w._step_waste_hauling()
+    assert len(w.refuse_fee_rows) == 2
+    by_stream = {r["stream"]: r for r in w.refuse_fee_rows}
+    assert by_stream["construction"]["payer_kind"] == "capital"
+    assert by_stream["construction"]["requested"] == 20.0
+    assert by_stream["construction"]["amount"] == 20.0
+    assert by_stream["demolition"]["payer_kind"] == "government"
+    assert by_stream["demolition"]["requested"] == 20.0
+    assert by_stream["demolition"]["amount"] == 20.0
+    assert not w.refuse_fee_shortfalls
+    # Payer balances moved by exactly the billed fees (capital leg);
+    # the government also receives small tax credits, so its net
+    # move is bounded, not exact.
+    assert w.cw.capital_of(TOWN_IRON) == cap_before - 20.0
+    gov_after = w.gov.governments[f"town_{TOWN_IRON.lower()}"].treasury
+    assert gov_after <= gov_before - 15.0
+    # The hauler received each fee net of tax.
+    rate, _rates = w._refuse_fee_tax_rate(TOWN_IRON)
+    assert hauler.revenue_total == 40.0 - 40.0 * rate
+
+
+def test_refuse_capacity_binds_and_overflow_yard():
+    w = CompaniesWorld(seed=20261024)
+    w._step_disposal_yards()  # no refuse yet: no yard
+    assert not w._yard_facilities(TOWN_IRON)
+    # Fill one yard to capacity for demolition, then deposit more.
+    yard = w._charter_yard(TOWN_IRON)
+    yard.stock["demolition"] = 100.0
+    yard.bought["demolition"] = 100.0
+    w._deposit_refuse(TOWN_IRON, "demolition", 30.0)
+    yards = w._yard_facilities(TOWN_IRON)
+    assert len(yards) == 2
+    total = sum(f.stock.get("demolition", 0.0) for f in yards)
+    assert total == 130.0
+    for f in yards:
+        assert f.stock.get("demolition", 0.0) <= f.capacity["demolition"]
+    # The town disposal view is the sum of yard stock.
+    assert w.town_disposal[TOWN_IRON] == 130.0
+
+
+def test_refuse_fee_shortfall_blocks_haul():
+    w = CompaniesWorld(seed=20261024)
+    # Drain the town treasury (the demolition leg's payer) via its
+    # own spending method, so the government still reconciles.
+    w.gov.governments[f"town_{TOWN_IRON.lower()}"].add_spending(5000.0)
+    assert w.gov.governments[f"town_{TOWN_IRON.lower()}"].treasury == 0.0
+    w.town_demolition_refuse[TOWN_IRON] = 30.0
+    w.waste_generated_by_stream["demolition"] = 30.0
+    comp = Company(entity_id="company_9999", name=f"{TOWN_IRON} Waste Hauling",
+                   town=TOWN_IRON, kind="waste_hauling", sector="waste",
+                   cash=1000.0)
+    w.registry.add(comp)
+    from world_sim.companies import WasteHauler
+    hauler = WasteHauler(company_id=comp.entity_id, town=TOWN_IRON,
+                         status="operating")
+    comp.staff = 3.0
+    comp.capacity = 15.0
+    w.waste_haulers.append(hauler)
+    w._step_waste_hauling()
+    # No take: the fee cannot be covered, so the haul is skipped.
+    assert w.town_demolition_refuse[TOWN_IRON] == 30.0
+    assert w.waste_hauled_by_stream["demolition"] == 0.0
+    assert not w.refuse_fee_rows
+    assert len(w.refuse_fee_shortfalls) == 1
+    assert w.refuse_fee_shortfalls[0]["fee"] == 30.0
+    assert w.refuse_fee_shortfalls[0]["paid"] == 0.0
+    # A shortfall is a loud validate failure, not a silent remainder.
+    _, _, gaps = w.validate()
+    assert any("refuse fee shortfall" in g for g in gaps)
+
+
+def test_refuse_derived_disposal_and_no_pool_dict():
+    import pytest
+    w = CompaniesWorld(seed=20261024)
+    # The pool dict is deleted (R0); the disposal sink is a
+    # derived view of yard stock, never a stored dict.
+    assert not hasattr(w, "town_site_" + "pool")
+    assert w.town_disposal[TOWN_IRON] == 0.0
+    yard = w._charter_yard(TOWN_IRON)
+    yard.stock["demolition"] = 40.0
+    yard.bought["demolition"] = 40.0
+    assert w.town_disposal[TOWN_IRON] == 40.0
+    with pytest.raises(AttributeError):
+        w.town_disposal = {}

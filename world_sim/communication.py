@@ -93,7 +93,8 @@ from __future__ import annotations
 from dataclasses import dataclass, field
 from typing import Dict, List, Optional, Tuple
 
-from world_sim.companies import Company
+from world_sim.companies import (
+    Company, RECYCLING_RECOVERY_RATE, REFUSE_STREAMS)
 from world_sim.services import TOWN_POPULATION, TOWNS
 from world_sim.wage_service import published_blended_wage as _wage_for
 
@@ -262,9 +263,26 @@ class CommunicationLayer:
         elif tech.key == "recycling_efficiency":
             for town in TOWNS:
                 disposal = self.comp.town_disposal.get(town, 0.0)
-                recovered = 0.05 * disposal
+                recovered = RECYCLING_RECOVERY_RATE * disposal
                 if recovered > 0:
-                    self.comp.town_disposal[town] = disposal - recovered
+                    # Refuse lane: draw the recovery rate of EACH
+                    # stream's yard stock (sums to the rate of
+                    # disposal exactly); the stored disposal dict
+                    # is gone, so the draw reduces the yard
+                    # facilities directly and books the yard sold
+                    # ledger (outflow). The recorded recovery is
+                    # the amount actually taken.
+                    _taken = 0.0
+                    for _stream in REFUSE_STREAMS:
+                        for _fac in self.comp._yard_facilities(town):
+                            _stock = float(_fac.stock.get(_stream, 0.0))
+                            _draw = RECYCLING_RECOVERY_RATE * _stock
+                            if _draw > 0:
+                                _fac.stock[_stream] = _stock - _draw
+                                _fac.sold[_stream] = _fac.sold.get(
+                                    _stream, 0.0) + _draw
+                                _taken += _draw
+                    recovered = _taken
                     # TC9: count the recovery per town, for the
                     # disposal identity in companies.py validate().
                     _rec = getattr(
