@@ -2777,6 +2777,29 @@ class MarketWorld:
                             _fac = getattr(buyer_comp, "facility", None)
                             if _fac is not None:
                                 _fac.trade_bought_amount += paid
+                        # FT fix (b): publish the store's Phase 3
+                        # spot purchase at clearing. The store
+                        # bought this food for the town's
+                        # households; the pool reimburses the store
+                        # via pool_to_store. Food + store: only
+                        # (the warehouse-buy tuple excludes food).
+                        # The published amount is the ACTUAL PAID
+                        # amount -- the same value
+                        # trade_bought_amount books -- so the
+                        # published total == trade_bought_amount
+                        # per store facility.
+                        if (good == "food"
+                                and isinstance(buyer_key, str)
+                                and buyer_key.startswith("store:")):
+                            _pfac = getattr(buyer_comp, "facility", None)
+                            if _pfac is not None:
+                                _c2key = (town, str(_pfac.entity_id))
+                                self.household_store_purchases[_c2key] = (
+                                    self.household_store_purchases.get(
+                                        _c2key, 0.0) + float(paid))
+                                self.household_store_purchases_by_town[town] = (
+                                    self.household_store_purchases_by_town.get(
+                                        town, 0.0) + float(paid))
                     else:
                         # No settlement possible: pre-fix control,
                         # a None clearing price, or a missing buyer

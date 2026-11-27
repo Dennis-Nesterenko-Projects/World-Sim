@@ -574,6 +574,46 @@ def test_settle_food_arrival_distributor_source_no_origin_debit():
     assert orig_fac.stock["food"] == 10.0
 
 
+def test_settle_food_arrival_publishes_paid_at_retail():
+    # FT fix (b): a food arrival publishes the ACTUAL PAID amount
+    # (retail: clearing 6.0 + handling 0.50 / road 1.0 = 6.50)
+    # into the market's household_store_purchases, per store
+    # facility, and the published total == trade_bought_amount.
+    leg, dest_fac, orig_fac, _reg = _ft_leg()
+    leg.base.household_store_purchases = {}
+    leg.base.household_store_purchases_by_town = {}
+    sh = Shipment(shipment_id="s1", shipper_id="ship", origin="O",
+                  dest=TOWN_IRON, good="food", qty=4.0,
+                  unloaded_qty=4.0, buffered_qty=4.0, delivered_qty=0.0,
+                  status="buffered", source="unsold_flow")
+    leg._settle_food_arrival(sh)
+    assert dest_fac.trade_bought_amount == 26.0
+    assert leg.base.household_store_purchases == {
+        (TOWN_IRON, "st_d"): 26.0}
+    assert leg.base.household_store_purchases_by_town == {
+        TOWN_IRON: 26.0}
+
+
+def test_settle_food_arrival_distributor_source_publishes_paid():
+    # FT fix (b): a distributor-source lot also publishes (the
+    # destination store still bought the food at retail); only
+    # the origin debit differs (none: stock left at buy time).
+    leg, dest_fac, orig_fac, _reg = _ft_leg()
+    leg.base.household_store_purchases = {}
+    leg.base.household_store_purchases_by_town = {}
+    sh = Shipment(shipment_id="s1", shipper_id="ship", origin="O",
+                  dest=TOWN_IRON, good="food", qty=4.0,
+                  unloaded_qty=4.0, buffered_qty=4.0, delivered_qty=0.0,
+                  status="buffered", source="distributor_stock")
+    leg._settle_food_arrival(sh)
+    assert dest_fac.trade_bought_amount == 26.0
+    assert leg.base.household_store_purchases == {
+        (TOWN_IRON, "st_d"): 26.0}
+    assert leg.base.household_store_purchases_by_town == {
+        TOWN_IRON: 26.0}
+    assert orig_fac.stock["food"] == 10.0
+
+
 def test_settle_food_arrival_no_store_stays_buffered():
     # FT lane Q1/Q5: no store in the destination town -> the qty
     # stays in the inbound buffer (refused lot); no row, no cash.

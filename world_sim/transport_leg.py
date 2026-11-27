@@ -1178,6 +1178,22 @@ class TransportLegWorld:
             fac.stock[s.good] = float(fac.stock.get(s.good, 0.0)) + credit
             fac.bought[s.good] = float(fac.bought.get(s.good, 0.0)) + credit
             fac.trade_bought_amount += paid
+            # FT fix (b): publish the store's arrival purchase at
+            # retail (clearing + handling). The store bought this
+            # food for the town's households; the pool reimburses
+            # the store via pool_to_store. Same key shape as the
+            # Phase 4 site: (dest town, store facility
+            # entity_id). The published amount is the ACTUAL PAID
+            # amount -- the same value trade_bought_amount books.
+            # The base may be a stub (unit tests) without the
+            # publish dicts; then there is nothing to publish to.
+            _hsp = getattr(self.base, "household_store_purchases", None)
+            _hsp_town = getattr(
+                self.base, "household_store_purchases_by_town", None)
+            if _hsp is not None and _hsp_town is not None:
+                _c2key = (s.dest, str(fac.entity_id))
+                _hsp[_c2key] = _hsp.get(_c2key, 0.0) + float(paid)
+                _hsp_town[s.dest] = _hsp_town.get(s.dest, 0.0) + float(paid)
             for lot in self.inbound.get((s.dest, s.good), []):
                 if lot[0] == s.shipment_id:
                     lot[1] -= credit
