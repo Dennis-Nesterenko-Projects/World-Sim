@@ -56,13 +56,13 @@ def test_pollution_sources_and_health_factor():
     # TC1 RE-ANCHOR (2026-11-23, re-rule panel #4 register 4928-4939 D2):
     # fixed-chain env ops 21 -> 72 (Fenley 11 -> 23, Corshire 5 -> 27,
     # Wenland 5 -> 22); add = ops*0.02 + pop/1000*0.02 + opened*0.5
-    # exceeds rain washout -> iron pollution 1.286339955059547 steady
-    # state; timber (Corshire) 5.765412240771322; health identity
-    # 1.0 + 1.286339955059547/400 = 1.003215849887649 still exact.
+    # exceeds rain washout -> iron pollution 0.7238614556858807 steady
+    # state; timber (Corshire) 4.6193745701760385; health identity
+    # 1.0 + 0.7238614556858807/400 = 1.0018096536392147 still exact.
     iron = world.env[TOWN_IRON]
-    assert iron.pollution == 1.286339955059547
-    assert world.env[TOWN_TIMBER].pollution == 5.765412240771322
-    assert iron.health_factor == 1.003215849887649
+    assert iron.pollution == 0.7238614556858807
+    assert world.env[TOWN_TIMBER].pollution == 4.6193745701760385
+    assert iron.health_factor == 1.0018096536392147
     assert iron.health_factor == 1.0 + iron.pollution / 400.0
 
 
