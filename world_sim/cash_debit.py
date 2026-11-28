@@ -51,6 +51,7 @@ EDGE_TREASURY_TO_FUND = "treasury_to_fund"
 EDGE_FUND_TO_POOL = "fund_to_pool"
 EDGE_TREASURY_TO_MOBILISATION = "treasury_to_mobilisation"
 EDGE_POOL_TO_STORE = "pool_to_store"
+EDGE_FAMILY_TO_STORE = "family_to_store"
 EDGE_TREASURY_TO_DEPOT = "treasury_to_depot"
 EDGE_DEPOT_TO_TREASURY = "depot_to_treasury"
 
@@ -276,6 +277,7 @@ class CashDebitReader:
             "pool_to_market_vs_shadow": 0.0,
             "pool_to_market_vs_day_record": 0.0,
             "pool_to_store_vs_store_sales": 0.0,
+            "family_to_store_vs_store_sales": 0.0,
             "treasury_vs_payin": 0.0,
             "fund_vs_pool": 0.0,
             "fund_identity": 0.0,
@@ -513,6 +515,15 @@ class CashDebitReader:
                 if d > TOLERANCE:
                     self.gaps.append(
                         f"day {day} pool_to_store {town}: debit "
+                        f"{amount:.2f} != store sales diff {want:.2f}")
+            elif edge == EDGE_FAMILY_TO_STORE:
+                want = store_diff.get(town, 0.0)
+                d = abs(amount - want)
+                self.maxima["family_to_store_vs_store_sales"] = max(
+                    self.maxima["family_to_store_vs_store_sales"], d)
+                if d > TOLERANCE:
+                    self.gaps.append(
+                        f"day {day} family_to_store {town}: debit "
                         f"{amount:.2f} != store sales diff {want:.2f}")
             elif edge == EDGE_TREASURY_TO_DEPOT:
                 # Repair/maint rows and resale rows share the edge

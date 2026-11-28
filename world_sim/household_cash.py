@@ -99,6 +99,7 @@ from world_sim.wage_service import trace_rows_for_bills
 
 from world_sim.cash_debit import (
     EDGE_DEPOT_TO_TREASURY,
+    EDGE_FAMILY_TO_STORE,
     EDGE_FUND_TO_POOL,
     EDGE_POOL_TO_MARKET,
     EDGE_POOL_TO_STORE,
@@ -390,6 +391,36 @@ class HouseholdCashLedger:
                 float(pool_before) - float(amount)
                 - float(pool_after)),
             edge=EDGE_POOL_TO_STORE,
+        ).to_dict()
+        self.debit_rows.append(row)
+        return row
+
+    def record_family_to_store(
+        self, day: int, town: str, facility: str, family_id: str,
+        amount: float, family_before: float, family_after: float,
+    ) -> Dict:
+        """Record a store reimbursement paid by a named family
+        (G6, post-P3 replacement edge). The family pays the store
+        at retail for the food it bought for the town's
+        households (market Phase 4); the store is a pass-through
+        and nets 0. The payer is family:<entity_id>, the payee
+        is store:<facility>, the edge is family_to_store.
+        Mirrors record_store_payment; the edge constant is
+        imported from cash_debit.py, whose reader carries the
+        family_to_store_vs_store_sales maxima branch (Q5,
+        re-panel 2): the summed live-value check runs in the
+        reader."""
+        row = DebitRow(
+            day=int(day), town=str(town), kind="store_payment",
+            amount=float(amount), payer=f"family:{family_id}",
+            payee=f"store:{facility}",
+            balance_before=float(family_before),
+            balance_after=float(family_after),
+            source_counterpart="household_store_purchases_by_town",
+            identity_gap=abs(
+                float(family_before) - float(amount)
+                - float(family_after)),
+            edge=EDGE_FAMILY_TO_STORE,
         ).to_dict()
         self.debit_rows.append(row)
         return row
@@ -975,6 +1006,34 @@ class HouseholdCashWorld:
             out.setdefault(str(getattr(fam, "town", "")), []).append(fam)
         return out
 
+    def _family_payers_for_town(self, town: str, amount: float):
+        """G6: the named families that pay a store reimbursement
+        in town. Deterministic: families in town by entity_id,
+        each paying min(cash, remaining) until the amount is
+        covered. Returns [] when the town's families together
+        hold less than the amount (the shortfall is then an
+        event, never invented cash). Spread, not single-payer:
+        the 277-day probe paid only $34.42 of $312.54 with a
+        single payer (Wenland $278.12 unfunded day 274 while
+        the town held $15,741.87) -- one family's cash is not
+        the town's capacity."""
+        remaining = float(amount)
+        payers = []
+        fams = (self._families_by_town() or {}).get(str(town), [])
+        fams = sorted(fams, key=lambda f: str(getattr(f, "entity_id", "")))
+        for fam in fams:
+            if remaining <= 0:
+                break
+            cash = float(getattr(fam, "cash", 0.0))
+            if cash <= 0:
+                continue
+            pay = min(cash, remaining)
+            payers.append((fam, pay))
+            remaining -= pay
+        if remaining > 0:
+            return []
+        return payers
+
     def _market_store_purchases(self) -> Dict[tuple, float]:
         """Market's cumulative household store purchases, keyed
         (town, facility entity_id) (FT lane C2 publish)."""
@@ -1049,17 +1108,32 @@ class HouseholdCashWorld:
             diff = (store_after.get((town, facility), 0.0)
                     - store_before.get((town, facility), 0.0))
             if diff > 0.0:
-                pool = self.ledger.ensure_pool(town)
-                before = float(pool.balance)
-                pool.debit("store_payment", diff)
-                after = float(pool.balance)
-                self.ledger.record_store_payment(
-                    self.day, town, facility, diff, before, after)
-                if self._market is not None:
-                    _adapter = self._market._tc1_store_buyer(
-                        f"store:{town}:{facility}")
-                    if _adapter is not None:
-                        _adapter.cash += diff
+                # G6: the store reimbursement is paid by named
+                # families in town (entity_id order, spread until
+                # covered), never by the pool. A town whose
+                # families together cannot cover the cost leaves
+                # it unfunded (event, P4 VP5 pattern): no cash
+                # is invented and the store is not credited.
+                payers = self._family_payers_for_town(town, diff)
+                if payers:
+                    for fam, pay in payers:
+                        before = float(fam.cash)
+                        fam.cash -= pay
+                        after = float(fam.cash)
+                        self.ledger.record_family_to_store(
+                            self.day, town, facility,
+                            str(getattr(fam, "entity_id", "")), pay,
+                            before, after)
+                    if self._market is not None:
+                        _adapter = self._market._tc1_store_buyer(
+                            f"store:{town}:{facility}")
+                        if _adapter is not None:
+                            _adapter.cash += diff
+                else:
+                    self.ledger.anomalies.append(
+                        f"day {self.day}: store payment ${diff:.2f} in "
+                        f"{town} {facility} unfunded after G6 (town "
+                        "families hold less; store not credited)")
             elif diff < 0.0:
                 self.ledger.anomalies.append(
                     f"day {self.day}: store purchases decreased in "
