@@ -63,6 +63,38 @@ def test_p1_wage_rows_pending_no_cash_moves():
     assert "credited_to_family" not in ledger.wage_payment_traces_today[0]
     assert fam.cash == 10.0
     assert ledger.pools == {}
+
+def test_p1b_proved_wage_credits_family_not_pool():
+    # P1b (ruled move): with the switch on, a proved-kind aggregate
+    # trace stops crediting the pool, and the per-payment row credits
+    # the named family net of withholding; ops rows stay record-only.
+    fam = SimpleNamespace(
+        entity_id="family_0001", name="Test family",
+        home_company_id="comp-1", town=TOWN_IRON, cash=0.0)
+    ledger = HouseholdCashLedger()
+    ledger.wage_credit_to_families = True
+    net = ledger.apply_wage_trace_entry(
+        "services", TOWN_IRON, 100.0, 10.0, True, "proved")
+    assert net == 90.0
+    assert TOWN_IRON not in ledger.pools
+    bills = [
+        {"day": 1, "employer_id": "comp-1", "employer_name": "Svc Co",
+         "employer_kind": "services", "town": TOWN_IRON,
+         "workforce": 2.0, "wage_rate": 50.0, "amount": 100.0,
+         "withholding": 10.0},
+        {"day": 1, "employer_id": "comp-1", "employer_name": "Op Co",
+         "employer_kind": "ops", "town": TOWN_IRON,
+         "workforce": 1.0, "wage_rate": 7.0, "amount": 7.0,
+         "withholding": 0.0},
+    ]
+    out = ledger.apply_wage_payment_traces(
+        1, bills, {TOWN_IRON: [fam]}, credit_families=True)
+    assert len(out["rows"]) == 2
+    assert out["unresolved"] == []
+    assert out["credited_total"] == 90.0
+    assert out["pending"][0]["credited_to_family"] == 90.0
+    assert out["pending"][1]["credited_to_family"] == 0.0
+    assert fam.cash == 90.0
 def test_pool_identity_and_deficit():
     pool = HouseholdCashPool(town=TOWN_IRON)
     pool.credit("pension", 100.0)
@@ -145,6 +177,16 @@ def test_pool_keys_are_towns_never_households():
 # -- live chain: wage trace, fund identity, shadow -------------------
 def test_live_wage_trace_present_kinds():
     world = HouseholdCashWorld(seed=20261024)
+    # Capture the join's pending rows across the run (G2 family side).
+    _pending_rows = []
+    _orig_apply = world.ledger.apply_wage_payment_traces
+
+    def _capturing_apply(day, bills, families_by_town, **kw):
+        joined = _orig_apply(day, bills, families_by_town, **kw)
+        _pending_rows.extend(dict(p) for p in joined.get("pending", []))
+        return joined
+
+    world.ledger.apply_wage_payment_traces = _capturing_apply
     world.run(30)
     assert world.validate()[0] is True
     cum = world._companies.wage_trace_cum
@@ -173,13 +215,32 @@ def test_live_wage_trace_present_kinds():
         assert rec["gross"] == 0.0
         assert rec["net_credited"] == 0.0
         assert rec["proved"] is False
-    # Ledger wages_net equals the proved trace nets, town by town.
+    # P1b restatement (re-panel G1/G2; register 5683-5692): the proved-kind
+    # pool credit stops when the switch is on, and the same nets land in
+    # named families per payment. The pre-P1b invariant (pool wages_net
+    # == proved nets) is the OLD behaviour; asserting it now would pin
+    # the ruled-away credit. Builder addition B2.
+    assert world.wage_credit_to_families is True
     for town, pool in world.ledger.pools.items():
+        assert pool.inflows["wages_net"] == 0.0
+    # Family-credited nets, accumulated per town from the join's pending
+    # rows, equal the proved trace nets town by town (G2, 1e-6).
+    credited_by_town = {}
+    for _pend in _pending_rows:
+        if _pend.get("employer_kind") not in ("services", "utilities", "haulers"):
+            continue
+        _t = str(_pend.get("town", ""))
+        credited_by_town[_t] = credited_by_town.get(_t, 0.0) + float(
+            _pend.get("credited_to_family", 0.0))
+    for town in sorted(set(credited_by_town) | {
+            t for kind in ("services", "utilities", "haulers")
+            for t in cum.get(kind, {})}):
         expected = sum(
             rec["net_credited"]
             for kind in ("services", "utilities", "haulers")
             for t, rec in cum.get(kind, {}).items() if t == town)
-        assert pool.inflows["wages_net"] == pytest.approx(expected)
+        assert credited_by_town.get(town, 0.0) == pytest.approx(
+            expected, abs=1e-6)
 
 
 def test_live_fund_payments_equal_pool_fund_inflows():

@@ -550,7 +550,13 @@ class HouseholdCashLedger:
                 prior["proved"] = bool(proved)
                 prior["reason"] = reason
         if net > 0.0:
-            self.credit(town, "wages_net", net)
+            if getattr(self, "wage_credit_to_families", False):
+                # P1b (ruled move): proved-kind net is family-credited
+                # per-payment via apply_wage_payment_traces; the pool
+                # credit stops here, so no wage lands twice.
+                pass
+            else:
+                self.credit(town, "wages_net", net)
         else:
             self.ensure_pool(town)
         return net
@@ -575,7 +581,8 @@ class HouseholdCashLedger:
         return credited
 
     def apply_wage_payment_traces(
-        self, day: int, bills, families_by_town: Dict[str, list]
+        self, day: int, bills, families_by_town: Dict[str, list],
+        credit_families: bool = False,
     ) -> Dict[str, Any]:
         """Build per-payment trace rows for one day's wage bills.
 
@@ -584,6 +591,13 @@ class HouseholdCashLedger:
         no pool is credited, no cash moves, no amount changes.
         P1: pending family credits are recorded separately (each
         pending row carries credited_to_family 0.0); no cash moves.
+        P1b: with credit_families, proved-kind rows (services /
+        utilities / haulers) credit the named family net of the
+        bill's withholding; ops/grid rows stay record-only
+        (margin-netted, no cash outflow: crediting them would
+        invent cash). The pool credit for proved kinds stops in
+        apply_wage_trace_entry when the P1b switch is on, so no
+        wage lands twice.
         Returns {"rows": [...], "unresolved": [...]}; rows land
         in wage_payment_traces_today/_cum.
         """
@@ -594,9 +608,41 @@ class HouseholdCashLedger:
         self.wage_payment_traces_unresolved = [
             dict(b) for b in unresolved]
         pending = [dict(r, credited_to_family=0.0) for r in rows]
+        credited_total = 0.0
+        if credit_families:
+            _bills = [dict(b) for b in (bills or [])]
+            for _row, _pend in zip(rows, pending):
+                if _row.get("employer_kind") not in PROVED_WAGE_KINDS:
+                    continue
+                _bill = None
+                for _cand in _bills:
+                    if (str(_cand.get("employer_id", "")) == str(_row.get("employer_id", ""))
+                            and str(_cand.get("town", "")) == str(_row.get("town", ""))
+                            and float(_cand.get("amount", 0.0)) == float(_row.get("amount", 0.0))):
+                        _bill = _cand
+                        _bills.remove(_cand)
+                        break
+                if _bill is None:
+                    continue
+                _fam = None
+                for _fams in (families_by_town or {}).values():
+                    for _f in _fams:
+                        if str(getattr(_f, "entity_id", "")) == str(_row.get("recipient_family_id", "")):
+                            _fam = _f
+                            break
+                    if _fam is not None:
+                        break
+                if _fam is None:
+                    continue
+                _net = max(0.0, float(_row.get("amount", 0.0))
+                           - float(_bill.get("withholding", 0.0)))
+                _fam.cash += _net
+                _pend["credited_to_family"] = _net
+                credited_total += _net
         return {"rows": [dict(r) for r in rows],
                 "unresolved": [dict(b) for b in unresolved],
-                "pending": [dict(p) for p in pending]}
+                "pending": [dict(p) for p in pending],
+                "credited_total": credited_total}
 
     def identities_ok(self, tol: float = 1e-6) -> bool:
         return all(abs(p.identity_gap()) <= tol for p in self.pools.values())
@@ -772,6 +818,14 @@ class HouseholdCashWorld:
     exactly as in the base world.
     """
 
+    # P1b (builder addition B1, re-panel G1): the wage-crediting
+    # switch is ON from the P1b phase: proved-kind wage nets
+    # credit named families per-payment instead of the pool.
+    # The form provides the switch (read in step() /
+    # apply_wage_trace_entry) but no setter; without this line
+    # P1b is vacuous in-run and G2 cannot hold.
+    wage_credit_to_families = True
+
     def __init__(self, seed: int = 20261024, base: Any = None):
         if base is None:
             from world_sim.food_chain import FoodChainWorld
@@ -925,6 +979,8 @@ class HouseholdCashWorld:
         self.ledger.begin_day(self.day)
         if self._companies is not None:
             trace = getattr(self._companies, "wage_trace_today", None) or {}
+            self.ledger.wage_credit_to_families = bool(
+                getattr(self, "wage_credit_to_families", False))
             self.ledger.apply_wage_trace(trace)
         # Wage lane leg 1: join today's per-operation wage bills
         # with live family records into per-payment trace rows.
@@ -933,7 +989,9 @@ class HouseholdCashWorld:
             bills = getattr(
                 self._companies, "wage_payment_bills_today", None) or []
             joined = self.ledger.apply_wage_payment_traces(
-                self.day, bills, self._families_by_town())
+                self.day, bills, self._families_by_town(),
+                credit_families=bool(
+                    getattr(self, "wage_credit_to_families", False)))
             self.wage_payment_traces_today = joined["rows"]
             self.wage_payment_traces_unresolved_today = joined["unresolved"]
             self.wage_payment_traces_pending_today = joined["pending"]

@@ -1705,6 +1705,26 @@ class CompaniesWorld:
             self._record_wage_trace(
                 "services", comp.town, wage_day, _withholding, True,
                 "wage leaves company cash; withholding levied in same call")
+            # P1b: per-payment bill for the family credit. The
+            # workforce split (1.0 x wage_day) is a decomposition
+            # placeholder the builder must replace with the live
+            # headcount split; employer, town, amount, withholding
+            # are exact. wage_service validates amount ==
+            # workforce * wage_rate, which 1.0 x amount satisfies.
+            # VP1 (live headcount split): workforce is the live
+            # headcount (comp.workforce = biz.staff); wage_day is
+            # a cost residual, so the per-worker rate is derived
+            # (round-trip error ~1 ULP, far inside the 1e-9
+            # validator); staff 0 keeps the 1.0 placeholder.
+            _wf = float(comp.workforce)
+            _wr = float(wage_day) / _wf if _wf > 0.0 else float(wage_day)
+            _wf = _wf if _wf > 0.0 else 1.0
+            self.wage_payment_bills_today.append({
+                "day": int(self.day), "employer_id": str(comp.entity_id),
+                "employer_name": str(comp.name), "employer_kind": "services",
+                "town": str(comp.town), "workforce": _wf,
+                "wage_rate": _wr, "amount": float(wage_day),
+                "withholding": float(_withholding)})
         # Lantern companies: cash delta is their operating flow.
         # They are NOT bracket-taxed in this build (their cash
         # model predates the tax layer and includes large starting
@@ -2336,6 +2356,16 @@ class CompaniesWorld:
                 self._record_wage_trace(
                     "utilities", town, wages, _withholding, True,
                     "wages leave company cash; withholding levied in same call")
+                # P1b: per-payment bill for the family credit (see the
+                # services site: workforce split is a placeholder).
+                # VP1 (live headcount split): exact -- wages =
+                # comp.staff * _wage_for(self.cw, town) above.
+                self.wage_payment_bills_today.append({
+                    "day": int(self.day), "employer_id": str(comp.entity_id),
+                    "employer_name": str(comp.name), "employer_kind": "utilities",
+                    "town": str(town), "workforce": float(comp.staff),
+                    "wage_rate": _wage_for(self.cw, town), "amount": float(wages),
+                    "withholding": float(_withholding)})
                 comp.delivered_total += delivered
                 comp.demand_total += demand
                 util.delivered_today = delivered
@@ -2939,6 +2969,16 @@ class CompaniesWorld:
             self._record_wage_trace(
                 "haulers", hauler.town, wages, _withholding, True,
                 "wages leave company cash; withholding levied in same call")
+            # P1b: per-payment bill for the family credit (see the
+            # services site: workforce split is a placeholder).
+            # VP1 (live headcount split): exact -- wages =
+            # comp.staff * _wage_for(self.cw, hauler.town) above.
+            self.wage_payment_bills_today.append({
+                "day": int(self.day), "employer_id": str(comp.entity_id),
+                "employer_name": str(comp.name), "employer_kind": "haulers",
+                "town": str(hauler.town), "workforce": float(comp.staff),
+                "wage_rate": _wage_for(self.cw, hauler.town), "amount": float(wages),
+                "withholding": float(_withholding)})
             if comp.cash < 0:
                 comp.negative_days += 1
                 if comp.negative_days >= DISTRESS_GRACE_DAYS:
