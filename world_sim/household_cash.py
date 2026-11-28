@@ -243,6 +243,13 @@ class HouseholdCashLedger:
     def __init__(self) -> None:
         self.pools: Dict[str, HouseholdCashPool] = {}
         self.day: int = 0
+        # P0 baseline facts (family-cash lane, re-panel): per-town
+        # minimum pool balance, deficit days, and wages_net credited.
+        # Behaviour-neutral counters only: never read by snapshot(),
+        # to_state(), or any settling path, so P0 cannot move canonical.
+        self.p0_min_balance: Dict[str, float] = {}
+        self.p0_deficit_days: Dict[str, int] = {}
+        self.p0_wages_net_credited: Dict[str, float] = {}
         self.wage_trace_cum: Dict[str, Dict[str, Dict[str, Any]]] = {}
         self.wage_trace_today: Dict[str, Dict[str, Dict[str, Any]]] = {}
         # Wage lane leg 1 (gaps-log:15651): per-payment trace rows
@@ -269,6 +276,12 @@ class HouseholdCashLedger:
     def credit(self, town: str, kind: str, amount: float) -> HouseholdCashPool:
         pool = self.ensure_pool(town)
         pool.credit(kind, amount)
+        # P0 fact: per-town minimum balance (counters only).
+        self.p0_min_balance[town] = min(
+            self.p0_min_balance.get(town, float("inf")), pool.balance)
+        if kind == "wages_net":
+            self.p0_wages_net_credited[town] = (
+                self.p0_wages_net_credited.get(town, 0.0) + float(amount))
         return pool
 
     def debit(self, town: str, kind: str, amount: float) -> HouseholdCashPool:
@@ -285,6 +298,9 @@ class HouseholdCashLedger:
         before = float(pool.balance)
         pool.debit(kind, amount)
         after = float(pool.balance)
+        # P0 fact: per-town minimum balance (counters only).
+        self.p0_min_balance[town] = min(
+            self.p0_min_balance.get(town, float("inf")), after)
         self.debit_rows.append(DebitRow(
             day=int(self.day), town=str(town), kind=str(kind),
             amount=float(amount), payer=f"pool:{town}",
@@ -583,6 +599,15 @@ class HouseholdCashLedger:
 
     def identity_gaps(self) -> Dict[str, float]:
         return {t: p.identity_gap() for t, p in sorted(self.pools.items())}
+
+    def p0_facts(self) -> Dict[str, Any]:
+        """P0 baseline facts for the family-cash lane (re-panel).
+        Counters only; not part of snapshot()/to_state()."""
+        return {
+            "p0_min_balance": dict(self.p0_min_balance),
+            "p0_deficit_days": dict(self.p0_deficit_days),
+            "p0_wages_net_credited": dict(self.p0_wages_net_credited),
+        }
 
     def snapshot(
         self,
@@ -953,6 +978,12 @@ class HouseholdCashWorld:
         recipients = self._recipients_today()
         snap = collect_day(self.ledger, self.day, populations, recipients, sources)
         self.history.append(snap)
+        # P0 baseline facts: per-town deficit days (pool balance < 0
+        # at day end). Behaviour-neutral counters only.
+        for _town, _pool in self.ledger.pools.items():
+            if _pool.balance < 0.0:
+                _d = self.ledger.p0_deficit_days
+                _d[_town] = _d.get(_town, 0) + 1
 
     def run(self, days: int) -> "HouseholdCashWorld":
         for _ in range(days):
