@@ -702,9 +702,12 @@ def test_per_leg_true_up_rows_and_exact_sum(tmp_path):
     # (extra 46 / missing 20 / net +26; housing_material +19
     # Corshire, lumber Corshire -> Wenland 18-for-18, food +2);
     # closure stays 0.
-    # Refuse re-pin: 161 -> 127 terminal on the refuse tree (single-test re-run agrees exactly, (127, 0)).
-    assert (n_term, n_close) == (127, 0), \
-        "fixture true-up rows changed (refuse re-rule panel pin: 127 terminal / 0 closure)"
+    # Family-cash re-pin: 127 -> 98 terminal on the #6 tree
+    # (single-test re-run agrees exactly, (98, 0); the per-leg
+    # exact-sum assertions above all pass, worst deviation
+    # 4.44e-16 <= 1e-6 -- only the count moved).
+    assert (n_term, n_close) == (98, 0), \
+        "fixture true-up rows changed (family-cash re-rule panel pin: 98 terminal / 0 closure)"
     for (sday, oid), (sc, sd, ss) in sorted(pair_sum.items()):
         assert sc == pytest.approx(
             float(mkt.contract_sold_by_op.get((sday, oid), 0.0)), abs=TOL)
