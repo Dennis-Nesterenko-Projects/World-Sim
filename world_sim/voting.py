@@ -146,7 +146,8 @@ SEAT_BANDS_ORGANISATION: Tuple[Tuple[float, int], ...] = (
 SESSION_MIN_GAP_DAYS = 7
 MOTION_LEAD_DAYS = 3
 MOTION_DEFERRAL_LAPSE_COUNT = 3
-MOTION_TYPES: Tuple[str, ...] = ("ordinary", "confidence", "constitutional")
+MOTION_TYPES: Tuple[str, ...] = ("ordinary", "confidence", "constitutional",
+                                 "depot_upkeep")
 MOTION_STATUSES: Tuple[str, ...] = ("queued", "deferred", "lapsed")
 COUNCIL_VOTE_OUTCOMES: Tuple[str, ...] = ("pass", "fail", "deferred", "lapsed")
 

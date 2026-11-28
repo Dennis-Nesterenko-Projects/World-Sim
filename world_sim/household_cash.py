@@ -98,9 +98,11 @@ from world_sim.world_state import town_population
 from world_sim.wage_service import trace_rows_for_bills
 
 from world_sim.cash_debit import (
+    EDGE_DEPOT_TO_TREASURY,
     EDGE_FUND_TO_POOL,
     EDGE_POOL_TO_MARKET,
     EDGE_POOL_TO_STORE,
+    EDGE_TREASURY_TO_DEPOT,
     EDGE_TREASURY_TO_FUND,
     EDGE_TREASURY_TO_MOBILISATION,
     CashDebitReader,
@@ -372,6 +374,97 @@ class HouseholdCashLedger:
                 float(pool_before) - float(amount)
                 - float(pool_after)),
             edge=EDGE_POOL_TO_STORE,
+        ).to_dict()
+        self.debit_rows.append(row)
+        return row
+
+    def record_depot_debit(
+        self, day: int, town: str, kind: str, amount: float,
+        gov_id: str, gov_name: str,
+        treasury_before: float, treasury_after: float,
+        facility_id: str,
+    ) -> Dict:
+        """Record a depot repair/maint charge from a town treasury
+        (F2, machinery depot lane, pool programme #5). The depot
+        owns orphaned machines; the town government pays their
+        maintenance and breakdown repair. The payee is
+        depot:<facility_id> and the edge is treasury_to_depot.
+        Mirrors record_mobilisation_debit: RETURNS the appended
+        row dict, so the caller can treat a missing ledger as no
+        debit. The reader enforces the live-value identity
+        (cash_debit.py treasury_to_depot_vs_live). A charge may
+        drive the treasury negative (Q1c): add_spending has no
+        floor by design; the negative is a deficit, never a gap,
+        and the row records the true before/after."""
+        row = DebitRow(
+            day=int(day), town=str(town), kind=str(kind),
+            amount=float(amount), payer=f"treasury:{gov_id}",
+            payee=f"depot:{facility_id}",
+            balance_before=float(treasury_before),
+            balance_after=float(treasury_after),
+            source_counterpart="treasury.depot_repair"
+            if kind == "depot_repair" else "treasury.depot_maint",
+            identity_gap=abs(
+                float(treasury_before) - float(amount)
+                - float(treasury_after)),
+            edge=EDGE_TREASURY_TO_DEPOT,
+        ).to_dict()
+        self.debit_rows.append(row)
+        return row
+
+    def record_depot_resale(
+        self, day: int, town: str, amount: float,
+        buyer_id: str, gov_id: str, gov_name: str,
+        buyer_before: float, buyer_after: float,
+        facility_id: str,
+    ) -> Dict:
+        """Record a depot resale receipt into the town treasury
+        (F3, machinery depot lane). The buyer enterprise pays the
+        resale price; the town treasury is credited. The payer is
+        enterprise:<buyer_id>, the payee treasury:<gov_id>, the
+        edge treasury_to_depot. The resale and the repair/maint
+        flows share the edge name but have distinct payers and
+        kinds; the reader sums them SEPARATELY by row kind.
+        RETURNS the appended row dict."""
+        row = DebitRow(
+            day=int(day), town=str(town), kind="depot_resale",
+            amount=float(amount), payer=f"enterprise:{buyer_id}",
+            payee=f"treasury:{gov_id}",
+            balance_before=float(buyer_before),
+            balance_after=float(buyer_after),
+            source_counterpart="treasury.depot_resale",
+            identity_gap=abs(
+                float(buyer_before) - float(amount)
+                - float(buyer_after)),
+            edge=EDGE_TREASURY_TO_DEPOT,
+        ).to_dict()
+        self.debit_rows.append(row)
+        return row
+
+    def record_depot_scrap_credit(
+        self, day: int, town: str, amount: float,
+        gov_id: str, gov_name: str,
+        treasury_before: float, treasury_after: float,
+        facility_id: str,
+    ) -> Dict:
+        """Record a depot scrap credit into the town treasury
+        (F4, machinery depot lane). A scrapped depot machine's
+        scrap value is credited to the town treasury. The payer
+        is depot:<facility_id>, the payee treasury:<gov_id>, the
+        edge depot_to_treasury. The identity is a credit
+        identity (before + amount = after), unlike the debit
+        rows. RETURNS the appended row dict."""
+        row = DebitRow(
+            day=int(day), town=str(town), kind="depot_scrap_credit",
+            amount=float(amount), payer=f"depot:{facility_id}",
+            payee=f"treasury:{gov_id}",
+            balance_before=float(treasury_before),
+            balance_after=float(treasury_after),
+            source_counterpart="depot.scrap_credit",
+            identity_gap=abs(
+                float(treasury_before) + float(amount)
+                - float(treasury_after)),
+            edge=EDGE_DEPOT_TO_TREASURY,
         ).to_dict()
         self.debit_rows.append(row)
         return row
