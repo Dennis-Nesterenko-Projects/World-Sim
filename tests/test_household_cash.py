@@ -95,6 +95,26 @@ def test_p1b_proved_wage_credits_family_not_pool():
     assert out["pending"][0]["credited_to_family"] == 90.0
     assert out["pending"][1]["credited_to_family"] == 0.0
     assert fam.cash == 90.0
+
+def test_p3_delete_pool_when_residual_zero():
+    # P3: a pool deletes only at residual exactly 0.0 with a clean
+    # identity gap; any other balance raises.
+    ledger = HouseholdCashLedger()
+    ledger.credit(TOWN_IRON, "wages_net", 100.0)
+    ledger.debit(TOWN_IRON, "market_spending", 100.0)
+    assert ledger.pools[TOWN_IRON].balance == 0.0
+    assert ledger.pools[TOWN_IRON].identity_gap() == 0.0
+    ledger.delete_pool_when_residual_zero(TOWN_IRON)
+    assert TOWN_IRON not in ledger.pools
+    assert TOWN_IRON in ledger.deleted_pools
+    ledger.credit(TOWN_IRON, "wages_net", 50.0)
+    try:
+        ledger.delete_pool_when_residual_zero(TOWN_IRON)
+    except ValueError:
+        pass
+    else:
+        raise AssertionError("non-zero residual must raise")
+    assert TOWN_IRON in ledger.pools
 def test_pool_identity_and_deficit():
     pool = HouseholdCashPool(town=TOWN_IRON)
     pool.credit("pension", 100.0)
@@ -282,14 +302,16 @@ def test_live_pool_identities_and_denominators():
 
 
 def test_live_market_shadow_identity():
+    # P3: the pool no longer pays market shadow (unconditional debit
+    # deleted); the market-side shadow total is unchanged, the pool
+    # outflow is 0.0, and each unfunded day is recorded as an anomaly.
     world = HouseholdCashWorld(seed=20261024)
     world.run(30)
     by_town = world._market.household_shadow_by_town()
     assert sum(by_town.values()) == pytest.approx(world._market.mkt_shadow_total)
-    # Shadow outflow in pools equals the shadow total diffed
-    # across the run (zero here: no household fills in 30 days).
     shadow_out = sum(p.outflows["market_spending"] for p in world.ledger.pools.values())
-    assert shadow_out == pytest.approx(world._market.mkt_shadow_total)
+    assert shadow_out == 0.0
+    assert any("unfunded after P3" in a for a in world.ledger.anomalies)
     # Reader returns a copy: mutating it changes nothing live.
     by_town[TOWN_IRON] = 999999.0
     assert world._market.household_shadow_by_town()[TOWN_IRON] != 999999.0

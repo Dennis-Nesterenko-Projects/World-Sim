@@ -761,6 +761,26 @@ class FamiliesWorld:
             pool.cash += amount
         source.cash = 0.0
 
+    def _transfer_family_cash_to_family(self, source: Family, dest: Family) -> float:
+        """P3: move a dissolving family's cash+deposit to a named
+        surviving family (never back to a pool). Mirrors the
+        deposit-withdrawal prologue of _transfer_family_cash."""
+        if source.deposit > 0:
+            bank = next((i for i in self.base.inst.institutions
+                         if i.kind == "bank" and i.status == "operating"
+                         and i.town == source.town), None)
+            if bank is not None:
+                bank.cash -= source.deposit
+                bank.deposits -= source.deposit
+            source.cash += source.deposit
+            source.deposit = 0.0
+        amount = float(source.cash)
+        if amount <= 0:
+            return 0.0
+        dest.cash += amount
+        source.cash = 0.0
+        return amount
+
     def _dissolve_and_merge(self) -> None:
         """Dissolution and merger, only where they cannot
         strand a book or a share register:
@@ -794,13 +814,47 @@ class FamiliesWorld:
             if self._holdings_for(fam) > 0 or fam.controls:
                 continue
             transfer = fam.cash + fam.deposit
-            self._transfer_family_cash(fam, fam.town, transfer)
+            same_town = [g for g in self.families.values()
+                         if g.entity_id != fam.entity_id
+                         and g.town == fam.town
+                         and len(g.members) > 1]
+            same_town.sort(key=lambda g: (-len(g.members), g.entity_id))
+            dest = same_town[0] if same_town else None
+            dest_label = "treasury"
+            if dest is not None:
+                moved = self._transfer_family_cash_to_family(fam, dest)
+                budget_dst = self.budgets.household.get(dest.entity_id)
+                if budget_dst is not None:
+                    budget_dst.income_total += moved
+                dest_label = dest.name
+            else:
+                gov = self.gov.governments.get(f"town_{fam.town.lower()}")
+                if gov is not None:
+                    if fam.deposit > 0:
+                        bank = next((i for i in self.base.inst.institutions
+                                     if i.kind == "bank" and i.status == "operating"
+                                     and i.town == fam.town), None)
+                        if bank is not None:
+                            bank.cash -= fam.deposit
+                            bank.deposits -= fam.deposit
+                        fam.cash += fam.deposit
+                        fam.deposit = 0.0
+                    gov.add_revenue(float(fam.cash))
+                    fam.cash = 0.0
+                else:
+                    # No surviving family and no town government:
+                    # the family stays dormant with its cash (never
+                    # to a pool); the record is NOT popped.
+                    self.events.append(
+                        f"day {self.day}: FAMILY DORMANT: {fam.name} "
+                        f"({fam.town}, 1 member, ${transfer:,.2f}, no destination)")
+                    continue
             budget = self.budgets.household.get(fam.entity_id)
             if budget is not None:
                 budget.spending_total += transfer
             self.events.append(
                 f"day {self.day}: FAMILY DISSOLVED: {fam.name} "
-                f"({fam.town}, 1 member, ${transfer:,.2f} to pop pools)")
+                f"({fam.town}, 1 member, ${transfer:,.2f} to {dest_label})")
             self.families.pop(fam.entity_id, None)
             self.base.family_accounts.pop(fam.entity_id, None)
             self.budgets.household.pop(fam.entity_id, None)

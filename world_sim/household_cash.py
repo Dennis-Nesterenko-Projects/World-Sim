@@ -659,6 +659,30 @@ class HouseholdCashLedger:
             "p0_wages_net_credited": dict(self.p0_wages_net_credited),
         }
 
+    def delete_pool_when_residual_zero(self, town: str) -> Dict[str, Any]:
+        """P3: delete one town's pool once its residual is exactly
+        0.0. Raises ValueError otherwise; the class itself is
+        deleted only when no pools remain (zero-callers grep).
+        Precondition: no step-path caller may re-create a deleted
+        pool via ensure_pool; the builder verifies this before
+        deleting the HouseholdCashPool class."""
+        pool = self.pools.get(town)
+        if pool is None:
+            raise ValueError(f"no pool for town {town!r}")
+        if float(pool.balance) != 0.0:
+            raise ValueError(
+                f"pool {town!r} residual {pool.balance} != 0.0")
+        if abs(pool.identity_gap()) > 1e-6:
+            raise ValueError(
+                f"pool {town!r} identity gap {pool.identity_gap()}")
+        row = pool.to_dict()
+        del self.pools[town]
+        deleted = getattr(self, "deleted_pools", None)
+        if deleted is None:
+            deleted = self.deleted_pools = set()
+        deleted.add(town)
+        return row
+
     def snapshot(
         self,
         day: int,
@@ -1002,7 +1026,13 @@ class HouseholdCashWorld:
         for town in sorted(set(shadow_before) | set(shadow_after)):
             diff = shadow_after.get(town, 0.0) - shadow_before.get(town, 0.0)
             if diff > 0.0:
-                self.ledger.debit(town, "market_spending", diff)
+                # P3: the unconditional market debit is DELETED.
+                # Household spending no longer draws the pool; the
+                # shadow diff is recorded, never paid from the pool.
+                self.ledger.anomalies.append(
+                    f"day {self.day}: market shadow +{diff:.2f} in {town} "
+                    "unfunded after P3 (pool pays nothing)")
+                self.ledger.ensure_pool(town)
             elif diff < 0.0:
                 self.ledger.anomalies.append(
                     f"day {self.day}: market shadow decreased in {town} by {-diff}"
