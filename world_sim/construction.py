@@ -808,6 +808,14 @@ STORAGE_REQUIREMENTS = {
         "store": {"covered", "dry"},
         "yard": {"covered", "fenced", "dry"},
     },
+    # Machinery depot lane (pool-programme item #5): machinery
+    # row, depot kind only. A depot holds machines as counted
+    # rows (machine_stock / machine_ids), never as a stock float:
+    # stock["machinery"] must never exist on any depot. Without
+    # this row facility_can_hold(depot, "machinery") is False.
+    "machinery": {
+        "depot": {"covered"},
+    },
     # Refuse lane (pool-programme item #4): the four refuse
     # streams. Only the yard kind holds them, and a yard records
     # only {"fenced"} at formation, so the yard row requires
@@ -850,6 +858,13 @@ class CFacility:
     provisions: Set[str] = field(default_factory=set)
     formed_day: int = 0
     status: str = "building"  # building | operating | closed
+    # Machinery depot lane (pool-programme item #5): per-machine-
+    # class counts and machine ids for a depot facility. Machines
+    # are counted rows, never a stock float: stock["machinery"]
+    # must never exist on any depot. Empty on every non-depot
+    # facility; existing constructions are unaffected (defaults).
+    machine_stock: Dict[str, int] = field(default_factory=dict)
+    machine_ids: List[str] = field(default_factory=list)
     bought: Dict[str, float] = field(default_factory=dict)
     sold: Dict[str, float] = field(default_factory=dict)
     loss: Dict[str, float] = field(default_factory=dict)

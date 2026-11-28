@@ -51,6 +51,8 @@ EDGE_TREASURY_TO_FUND = "treasury_to_fund"
 EDGE_FUND_TO_POOL = "fund_to_pool"
 EDGE_TREASURY_TO_MOBILISATION = "treasury_to_mobilisation"
 EDGE_POOL_TO_STORE = "pool_to_store"
+EDGE_TREASURY_TO_DEPOT = "treasury_to_depot"
+EDGE_DEPOT_TO_TREASURY = "depot_to_treasury"
 
 FUND_KINDS = ("welfare", "pension", "unemployment")
 
@@ -179,6 +181,8 @@ class TreasuryDebitor:
             return self._single_level("state")
         if kind == "welfare":
             return self._town_government(town)
+        if kind in ("depot_repair", "depot_maint"):
+            return self._town_government(town)
         return None
 
     def debit(self, day: int, kind: str, town: str, amount: float):
@@ -210,6 +214,41 @@ class TreasuryDebitor:
             treasury_before=before, treasury_after=after)
         return gov.entity_id
 
+    def debit_depot(self, day: int, kind: str, town: str, amount: float,
+                    facility_id: str):
+        """Debit the town treasury for a depot repair/maint charge.
+
+        Machinery depot lane (pool programme #5, dispatch panel
+        register 5622-5630): the depot owns orphaned machines;
+        the town government pays their maintenance and breakdown
+        repair from its treasury. Mirrors debit(): zero charges
+        move no cash and record no row; a charge with no town
+        government records an anomaly and returns None without
+        touching any treasury. Returns the gov id or None.
+        """
+        if amount == 0.0:
+            return None
+        gov = self.government_for(kind, town)
+        if gov is None:
+            self.unassigned.append(
+                {"day": int(day), "kind": kind, "town": str(town),
+                 "amount": float(amount)})
+            self.unassigned_total += float(amount)
+            self.ledger.anomalies.append(
+                {"type": "treasury_unassigned",
+                 "day": int(day), "kind": kind, "town": str(town),
+                 "amount": float(amount)})
+            return None
+        before = float(gov.treasury)
+        gov.add_spending(amount)
+        after = float(gov.treasury)
+        self.ledger.record_depot_debit(
+            day=day, town=town, kind=kind, amount=amount,
+            gov_id=gov.entity_id, gov_name=gov.name,
+            treasury_before=before, treasury_after=after,
+            facility_id=facility_id)
+        return gov.entity_id
+
 
 class CashDebitReader:
     """Outside reader over the F3 debit ledger.
@@ -219,17 +258,20 @@ class CashDebitReader:
     Never writes to the world.
     """
 
-    def __init__(self, ledger, market, safety_net, governments):
+    def __init__(self, ledger, market, safety_net, governments,
+                 machinery=None):
         self.ledger = ledger
         self.market = market
         self.safety_net = safety_net
         self.governments = governments
+        self.machinery = machinery
         self.day = 0
         self.last_shadow: Dict[str, float] = {}
         self.last_store_purchases: Dict[str, float] = {}
         self.last_pool_in: Dict[str, Dict[str, float]] = {}
         self.last_fund_payin: Dict[str, Dict[str, float]] = {}
         self.last_fund_paid: Dict[str, Dict[str, float]] = {}
+        self.last_depot: Dict[str, Dict[str, float]] = {}
         self.maxima = {
             "pool_to_market_vs_shadow": 0.0,
             "pool_to_market_vs_day_record": 0.0,
@@ -238,6 +280,9 @@ class CashDebitReader:
             "fund_vs_pool": 0.0,
             "fund_identity": 0.0,
             "row_identity": 0.0,
+            "treasury_to_depot_vs_live": 0.0,
+            "treasury_to_depot_resale_vs_live": 0.0,
+            "depot_to_treasury_vs_live": 0.0,
         }
         self.totals_all = {
             "rows": 0,
@@ -304,6 +349,31 @@ class CashDebitReader:
             self.last_pool_in[town] = cur
         return out
 
+    def _depot_flow_today(self) -> Dict[str, Dict[str, float]]:
+        """Today's depot flow diffs per town, from the machinery
+        world's cumulative per-town depot-flow counters
+        (repair/maint paid, resale received, scrap credited).
+        Empty when no machinery world is attached: the depot
+        live-value leg is then excluded from validate() (see
+        below). The depot ledger is only ever written by
+        MachineryWorld, which always attaches itself, so a depot
+        row with no machinery world cannot arise in either
+        chain."""
+        if self.machinery is None:
+            return {}
+        cur = {str(t): {str(k): float(v) for k, v in kinds.items()}
+               for t, kinds in
+               getattr(self.machinery, "depot_flow_cum", {}).items()}
+        out = {}
+        for town in set(cur) | set(self.last_depot):
+            kinds = set(cur.get(town, {})) | set(self.last_depot.get(town, {}))
+            out[town] = {
+                k: float(cur.get(town, {}).get(k, 0.0))
+                - float(self.last_depot.get(town, {}).get(k, 0.0))
+                for k in kinds}
+        self.last_depot = cur
+        return out
+
     def _store_purchases_now(self) -> Dict[str, float]:
         """Cumulative household store purchases per town (FT
         lane C2): the market's published retail amounts for the
@@ -351,6 +421,7 @@ class CashDebitReader:
                 | set(self.last_fund_paid.get(kind, {}))}
         self.last_fund_payin = payin_cum
         self.last_fund_paid = paid_cum
+        depot_today = self._depot_flow_today()
 
         # Per-row counting and row-identity checks.
         agg: Dict = {}
@@ -443,6 +514,43 @@ class CashDebitReader:
                     self.gaps.append(
                         f"day {day} pool_to_store {town}: debit "
                         f"{amount:.2f} != store sales diff {want:.2f}")
+            elif edge == EDGE_TREASURY_TO_DEPOT:
+                # Repair/maint rows and resale rows share the edge
+                # name but have distinct payers/kinds: sum them
+                # SEPARATELY by row kind against the live flow.
+                if self.machinery is None:
+                    continue
+                if kind in ("depot_repair", "depot_maint"):
+                    want = depot_today.get(town, {}).get(kind, 0.0)
+                    d = abs(amount - want)
+                    self.maxima["treasury_to_depot_vs_live"] = max(
+                        self.maxima["treasury_to_depot_vs_live"], d)
+                    if d > TOLERANCE:
+                        self.gaps.append(
+                            f"day {day} treasury_to_depot {town} "
+                            f"{kind}: debit {amount:.2f} != live "
+                            f"{want:.2f}")
+                elif kind == "depot_resale":
+                    want = depot_today.get(town, {}).get("depot_resale", 0.0)
+                    d = abs(amount - want)
+                    self.maxima["treasury_to_depot_resale_vs_live"] = max(
+                        self.maxima["treasury_to_depot_resale_vs_live"], d)
+                    if d > TOLERANCE:
+                        self.gaps.append(
+                            f"day {day} treasury_to_depot {town} "
+                            f"depot_resale: receipt {amount:.2f} != "
+                            f"live {want:.2f}")
+            elif edge == EDGE_DEPOT_TO_TREASURY:
+                if self.machinery is None:
+                    continue
+                want = depot_today.get(town, {}).get("depot_scrap_credit", 0.0)
+                d = abs(amount - want)
+                self.maxima["depot_to_treasury_vs_live"] = max(
+                    self.maxima["depot_to_treasury_vs_live"], d)
+                if d > TOLERANCE:
+                    self.gaps.append(
+                        f"day {day} depot_to_treasury {town}: credit "
+                        f"{amount:.2f} != live {want:.2f}")
 
         # Unbacked pay-ins: a fund pay-in today with no matching
         # treasury_to_fund row for the same town-day-kind.
@@ -482,6 +590,15 @@ class CashDebitReader:
         record is written, so it diverges on closure days. It is
         reported in totals(), never in ok.
 
+        The depot live-value maxima (treasury_to_depot_vs_live,
+        treasury_to_depot_resale_vs_live, depot_to_treasury_vs_live)
+        are contract legs only when a machinery world is attached
+        (machinery is not None): without it the live depot flow
+        cannot be recomputed. They are reported in totals(),
+        excluded from ok when no machinery world is attached.
+        MachineryWorld always attaches itself, so the legs are
+        live there.
+
         The unbacked settlement-welfare pay-ins are NOT in ok:
         they are a known coverage anomaly (no town treasury
         exists for a settlement), recorded in anomalies and in
@@ -492,6 +609,10 @@ class CashDebitReader:
         checks = dict(self.maxima)
         checks["payin_unbacked"] = self.totals_all["payin_unbacked"]
         contract = {k: v for k, v in self.maxima.items()
-                    if k != "pool_to_market_vs_day_record"}
+                    if k != "pool_to_market_vs_day_record"
+                    and not (self.machinery is None
+                             and k in ("treasury_to_depot_vs_live",
+                                       "treasury_to_depot_resale_vs_live",
+                                       "depot_to_treasury_vs_live"))}
         ok = all(v <= TOLERANCE for v in contract.values())
         return ok, checks, list(self.gaps)
