@@ -16,8 +16,9 @@ from world_sim.neutral_gen import (
 
 import pickle
 
+from world_sim.families import Family
 from world_sim.vehicles import (
-    Driver, Manufacturer, Operator, PrivatePool, Vehicle, VehiclesWorld,
+    Driver, Manufacturer, Operator, Vehicle, VehiclesWorld,
 )
 
 
@@ -31,7 +32,6 @@ def _bare_world():
     world.drivers = {}
     world.manufacturers = {}
     world.operators = {}
-    world.pools = {}
     world.roads = {}
     world.day = 10
     world.exp = _Exp()
@@ -102,19 +102,26 @@ def test_orders_grouping_matches_scans():
     world.manufacturers["m3"] = Manufacturer(manufacturer_id="m3",
                                              town=TOWN_TIMBER,
                                              status="operating", queue=[])
-    world.pools[TOWN_IRON] = PrivatePool(pool_id=f"pool_{TOWN_IRON}",
-                                            town=TOWN_IRON, cash=100000.0)
-    world.pools[TOWN_GRAIN] = PrivatePool(pool_id=f"pool_{TOWN_GRAIN}",
-                                          town=TOWN_GRAIN, cash=100000.0)
-    world.pools[TOWN_TIMBER] = PrivatePool(pool_id=f"pool_{TOWN_TIMBER}",
-                                             town=TOWN_TIMBER,
-                                             cash=100000.0)
-    # the iron town pool already owns 3 -> skipped; the timber town pool owns
-    # 0 -> orders a car.
+    world.families = {
+        "family_0001": Family(entity_id="family_0001", name="Tamper family",
+                              town=TOWN_IRON, founder_person_id="person_0001",
+                              founder_name="Tamper Founder", tier="medium", origin="pop",
+                              cash=100000.0),
+        "family_0002": Family(entity_id="family_0002", name="Tamper family",
+                              town=TOWN_GRAIN, founder_person_id="person_0001",
+                              founder_name="Tamper Founder", tier="medium", origin="pop",
+                              cash=100000.0),
+        "family_0003": Family(entity_id="family_0003", name="Tamper family",
+                              town=TOWN_TIMBER, founder_person_id="person_0001",
+                              founder_name="Tamper Founder", tier="medium", origin="pop",
+                              cash=100000.0),
+    }
+    # the iron town family already owns 3 -> skipped; the timber town family
+    # owns 0 -> orders a car.
     for i in range(3):
         world.vehicles[f"p{i}"] = Vehicle(
             vehicle_id=f"p{i}", spec="car", owner_kind="private",
-            owner_id=f"pool_{TOWN_IRON}", town=TOWN_IRON,
+            owner_id="family_0001", town=TOWN_IRON,
             location=TOWN_IRON, status="operating")
     # Unmet demand: the iron town pax dominates goods -> bus order.
     world.pax_queue[(TOWN_IRON, TOWN_GRAIN)] = 500.0
@@ -123,13 +130,13 @@ def test_orders_grouping_matches_scans():
     assert len(world.manufacturers["m1"].queue) == 1
     assert world.manufacturers["m1"].queue[0]["spec"] == "bus"
     assert world.manufacturers["m1"].queue[0]["buyer_id"] == "op1"
-    # the grain town pool owns 0 -> it orders a car from m2 as well.
+    # the grain town family owns 0 -> it orders a car from m2 as well.
     assert len(world.manufacturers["m2"].queue) == 1
     assert world.manufacturers["m2"].queue[0]["spec"] == "car"
-    assert world.manufacturers["m2"].queue[0]["buyer_id"] == f"pool_{TOWN_GRAIN}"
+    assert world.manufacturers["m2"].queue[0]["buyer_id"] == "family_0002"
     assert len(world.manufacturers["m3"].queue) == 1
     assert world.manufacturers["m3"].queue[0]["spec"] == "car"
-    assert world.manufacturers["m3"].queue[0]["buyer_id"] == f"pool_{TOWN_TIMBER}"
+    assert world.manufacturers["m3"].queue[0]["buyer_id"] == "family_0003"
 
 
 def test_resale_count_dict_tracks_resales_within_loop():
@@ -144,9 +151,13 @@ def test_resale_count_dict_tracks_resales_within_loop():
             vehicle_id=f"b{i}", spec="bus", owner_kind="operator",
             owner_id="b", town=TOWN_IRON, location=TOWN_IRON,
             status="operating", age_days=10.0)
-    # Pool cannot afford either vehicle, so the operator path decides.
-    world.pools[TOWN_IRON] = PrivatePool(pool_id=f"pool_{TOWN_IRON}",
-                                            town=TOWN_IRON, cash=0.0)
+    # Family cannot afford either vehicle, so the operator path decides.
+    world.families = {
+        "family_0001": Family(entity_id="family_0001", name="Tamper family",
+                              town=TOWN_IRON, founder_person_id="person_0001",
+                              founder_name="Tamper Founder", tier="medium", origin="pop",
+                              cash=0.0),
+    }
     world.vehicles["v1"] = Vehicle(
         vehicle_id="v1", spec="bus", owner_kind="operator", owner_id="s",
         town=TOWN_IRON, location=TOWN_IRON, status="operating",
