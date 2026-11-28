@@ -267,19 +267,6 @@ class Operator:
 
 
 @dataclass
-class PrivatePool:
-    pool_id: str
-    town: str
-    cash: float = PRIVATE_SEED
-    seed: float = PRIVATE_SEED
-    contributions_total: float = 0.0
-    fuel_total: float = 0.0
-    maint_total: float = 0.0
-    repair_total: float = 0.0
-    purchase_total: float = 0.0
-    sale_total: float = 0.0
-
-
 @dataclass
 class Road:
     a: str
@@ -308,7 +295,6 @@ class VehiclesWorld:
         self.drivers: Dict[str, Driver] = {}
         self.manufacturers: Dict[str, Manufacturer] = {}
         self.operators: Dict[str, Operator] = {}
-        self.pools: Dict[str, PrivatePool] = {}
         self.roads: Dict[Tuple[str, str], Road] = {}
         self._proto_op: Dict[str, int] = {}
         self._proto_mfr: Dict[str, int] = {}
@@ -490,9 +476,6 @@ class VehiclesWorld:
             places = self.places()
             for town in places:
                 self._ensure_driver_pool(town)
-                if town not in self.pools:
-                    self.pools[town] = PrivatePool(pool_id=f"pool_{town}",
-                                                   town=town)
                 self.fuel_shortage_days.setdefault(town, 0)
             if not hasattr(self, "fuel_stock"):
                 self.fuel_stock: Dict[str, float] = {t: 500.0 for t in places}
@@ -571,7 +554,7 @@ class VehiclesWorld:
                     self.repairs += 1
                     # P2 wiring: a completed repair charges the
                     # documented per-spec price from the owning
-                    # operator or private pool, so breakdowns are
+                    # operator or owning family, so breakdowns are
                     # no longer free and repair_total observes it.
                     cost = repair_cost(v.spec)
                     if v.owner_kind == "operator":
@@ -580,10 +563,18 @@ class VehiclesWorld:
                             op.cash -= cost
                             op.repair_total += cost
                     else:
-                        pool = getattr(self, "pools", {}).get(v.town)
-                        if pool is not None:
-                            pool.cash -= cost
-                            pool.repair_total += cost
+                        fam = self._family_payer_for_town(v.town)
+                        if fam is not None and fam.cash >= cost:
+                            fam.cash -= cost
+                        elif fam is not None:
+                            self.events.append(
+                                f"Day {self.day}: private repair ${cost:,.2f} "
+                                f"unfunded in {v.town} (family {fam.entity_id} "
+                                f"cash ${fam.cash:,.2f})")
+                        else:
+                            self.events.append(
+                                f"Day {self.day}: private repair ${cost:,.2f} "
+                                f"unfunded in {v.town} (no family record)")
 
     def _form_operators(self, places: List[str]) -> None:
         for town in places:
@@ -701,24 +692,31 @@ class VehiclesWorld:
                     op.cash -= maint
                     op.maint_total += maint
             else:
-                pool = self.pools.get(v.town)
-                if pool is not None:
-                    pool.cash -= maint
-                    pool.maint_total += maint
+                fam = self._family_payer_for_town(v.town)
+                if fam is not None and fam.cash >= maint:
+                    fam.cash -= maint
+                elif fam is not None:
+                    self.events.append(
+                        f"Day {self.day}: private maint ${maint:,.2f} "
+                        f"unfunded in {v.town} (family {fam.entity_id} "
+                        f"cash ${fam.cash:,.2f})")
+                else:
+                    self.events.append(
+                        f"Day {self.day}: private maint ${maint:,.2f} "
+                        f"unfunded in {v.town} (no family record)")
 
     def _close_operator(self, op: Operator) -> None:
         for v in [x for x in self.vehicles.values()
                   if x.owner_kind == "operator" and x.owner_id == op.operator_id
                   and x.status != "scrapped"]:
-            pool = self.pools.get(v.town)
+            fam = self._family_payer_for_town(v.town)
             price = resale_price(v.spec, v.age_days, v.condition)
-            if pool is not None and pool.cash >= price:
-                pool.cash -= price
-                pool.purchase_total += price
+            if fam is not None and fam.cash >= price:
+                fam.cash -= price
                 op.cash += price
                 op.sale_total += price
                 v.owner_kind = "private"
-                v.owner_id = pool.pool_id
+                v.owner_id = fam.entity_id
                 self.resales += 1
                 self.resale_total += price
             else:
@@ -773,16 +771,27 @@ class VehiclesWorld:
                             op.cash -= price
                             op.purchase_total += price
                     else:
-                        pool = self.pools.get(buyer_town)
-                        if pool is not None:
-                            pool.cash -= price
-                            pool.purchase_total += price
+                        fam = (getattr(self, "families", {}) or {}).get(
+                            build["buyer_id"])
+                        if fam is not None and fam.cash >= price:
+                            fam.cash -= price
                     self.events.append(
                         f"Day {self.day}: {spec} manufactured in "
                         f"{mfr.town} for {build['buyer_kind']} in "
                         f"{buyer_town} at ${price:,.2f}.")
             mfr.queue = [b for b in mfr.queue if b["days_left"] > 0
                          or b.get("delivered")]
+
+    def _family_payer_for_town(self, town: str):
+        """P4: the named family that pays private-vehicle costs in
+        town. Deterministic: first family in town by entity_id.
+        Returns None when the town has no family record."""
+        fams = [f for f in (getattr(self, "families", {}) or {}).values()
+                if str(getattr(f, "town", "")) == str(town)]
+        if not fams:
+            return None
+        fams.sort(key=lambda f: str(getattr(f, "entity_id", "")))
+        return fams[0]
 
     def _orders(self) -> None:
         # Tier A item-7 follow-up: one by-owner grouping pass instead
@@ -831,21 +840,22 @@ class VehiclesWorld:
                               "buyer_id": op.operator_id,
                               "buyer_town": op.town,
                               "days_left": int(SPECS[spec]["build"])})
-        # Private pools order a car when they own few vehicles.
-        for town, pool in self.pools.items():
-            owned = fleet_by_owner.get(("private", pool.pool_id), [])
+        # P4: a named family orders a car when the town's private
+        # fleet is small. The $50 pool top-up is DELETED (invented
+        # cash, no payer); the family pays the full build price
+        # at delivery from its own cash (delivery site below).
+        for town in self.places():
+            fam = self._family_payer_for_town(town)
+            if fam is None:
+                continue
+            owned = fleet_by_owner.get(("private", fam.entity_id), [])
             if len(owned) >= 3:
                 continue
-            price = build_price("car")
-            if pool.cash < price:
-                # Documented household contributions, a layer primitive.
-                pool.cash += 50.0
-                pool.contributions_total += 50.0
             mfrs = mfrs_by_town.get(town, [])
             if not mfrs or len(mfrs[0].queue) >= 3:
                 continue
             mfrs[0].queue.append({"spec": "car", "buyer_kind": "private",
-                                  "buyer_id": pool.pool_id,
+                                  "buyer_id": fam.entity_id,
                                   "buyer_town": town,
                                   "days_left": int(SPECS["car"]["build"])})
 
@@ -871,11 +881,11 @@ class VehiclesWorld:
                     or v.condition >= 0.92:
                 continue
             price = resale_price(v.spec, v.age_days, v.condition)
-            pool = self.pools.get(v.town)
+            fam = self._family_payer_for_town(v.town)
             buyer_kind = None
             buyer_id = None
-            if pool is not None and pool.cash >= price:
-                buyer_kind, buyer_id = "private", pool.pool_id
+            if fam is not None and fam.cash >= price:
+                buyer_kind, buyer_id = "private", fam.entity_id
             else:
                 # Another operating operator may buy it; the vehicle
                 # stays in its current town and is dispatched from
@@ -893,9 +903,8 @@ class VehiclesWorld:
             if op is not None:
                 op.cash += price
                 op.sale_total += price
-            if buyer_kind == "private" and pool is not None:
-                pool.cash -= price
-                pool.purchase_total += price
+            if buyer_kind == "private" and fam is not None:
+                fam.cash -= price
             else:
                 buyer = self.operators.get(buyer_id)
                 if buyer is not None:
@@ -1212,10 +1221,14 @@ class VehiclesWorld:
                         op.cash -= fuel_cost
                         op.fuel_total += fuel_cost
                 else:
-                    pool = self.pools.get(town)
-                    if pool is not None:
-                        pool.cash -= fuel_cost
-                        pool.fuel_total += fuel_cost
+                    fam = self._family_payer_for_town(town)
+                    if fam is not None and fam.cash >= fuel_cost:
+                        fam.cash -= fuel_cost
+                    elif fam is not None:
+                        self.events.append(
+                            f"Day {self.day}: private fuel ${fuel_cost:,.2f} "
+                            f"unfunded in {town} (family {fam.entity_id} "
+                            f"cash ${fam.cash:,.2f})")
                 self.fuel_fund += fuel_cost
                 self.fuel_fund_in += fuel_cost
                 # Load, capped by spec and by queue.
@@ -1347,12 +1360,6 @@ class VehiclesWorld:
                       - op.repair_total - op.purchase_total)
             if abs(op.cash - expect) > 0.01:
                 gaps.append(f"operator {op.operator_id} cash gap")
-        for pool in self.pools.values():
-            expect = (pool.seed + pool.contributions_total + pool.sale_total
-                      - pool.fuel_total - pool.maint_total
-                      - pool.repair_total - pool.purchase_total)
-            if abs(pool.cash - expect) > 0.01:
-                gaps.append(f"pool {pool.pool_id} cash gap")
         if abs(self.fuel_fund - (FUEL_FUND_SEED + self.fuel_fund_in
                                  - self.fuel_fund_out)) > 0.01:
             gaps.append("fuel fund identity gap")
