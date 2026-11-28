@@ -38,9 +38,31 @@ from world_sim.safety_net import (
     UNEMPLOYMENT_RATE,
     WELFARE_RATE,
 )
+from types import SimpleNamespace
 
 
 # -- pool unit ------------------------------------------------------
+def test_p1_wage_rows_pending_no_cash_moves():
+    # P1 (annotation-only): per-payment rows resolve a recipient and
+    # record a pending family credit of 0.0; no cash moves, no pool
+    # is created, stored rows are unmodified.
+    fam = SimpleNamespace(
+        entity_id="family_0001", name="Test family",
+        home_company_id="comp-1", town=TOWN_IRON, cash=10.0)
+    bill = {"day": 1, "employer_id": "comp-1", "employer_name": "Op Co",
+            "employer_kind": "ops", "town": TOWN_IRON,
+            "workforce": 2.0, "wage_rate": 2.0, "amount": 4.0}
+    ledger = HouseholdCashLedger()
+    out = ledger.apply_wage_payment_traces(1, [bill], {TOWN_IRON: [fam]})
+    assert len(out["rows"]) == 1
+    assert out["unresolved"] == []
+    assert len(out["pending"]) == 1
+    assert out["pending"][0]["amount"] == 4.0
+    assert out["pending"][0]["credited_to_family"] == 0.0
+    assert out["pending"][0]["recipient_family_id"] == "family_0001"
+    assert "credited_to_family" not in ledger.wage_payment_traces_today[0]
+    assert fam.cash == 10.0
+    assert ledger.pools == {}
 def test_pool_identity_and_deficit():
     pool = HouseholdCashPool(town=TOWN_IRON)
     pool.credit("pension", 100.0)

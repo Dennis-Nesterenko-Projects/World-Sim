@@ -582,6 +582,8 @@ class HouseholdCashLedger:
         Joins CompaniesWorld per-operation bills with live family
         records (wage_service.trace_rows_for_bills). Record only:
         no pool is credited, no cash moves, no amount changes.
+        P1: pending family credits are recorded separately (each
+        pending row carries credited_to_family 0.0); no cash moves.
         Returns {"rows": [...], "unresolved": [...]}; rows land
         in wage_payment_traces_today/_cum.
         """
@@ -591,8 +593,10 @@ class HouseholdCashLedger:
         self.wage_payment_traces_cum.extend(dict(r) for r in rows)
         self.wage_payment_traces_unresolved = [
             dict(b) for b in unresolved]
+        pending = [dict(r, credited_to_family=0.0) for r in rows]
         return {"rows": [dict(r) for r in rows],
-                "unresolved": [dict(b) for b in unresolved]}
+                "unresolved": [dict(b) for b in unresolved],
+                "pending": [dict(p) for p in pending]}
 
     def identities_ok(self, tol: float = 1e-6) -> bool:
         return all(abs(p.identity_gap()) <= tol for p in self.pools.values())
@@ -932,6 +936,7 @@ class HouseholdCashWorld:
                 self.day, bills, self._families_by_town())
             self.wage_payment_traces_today = joined["rows"]
             self.wage_payment_traces_unresolved_today = joined["unresolved"]
+            self.wage_payment_traces_pending_today = joined["pending"]
         else:
             self.wage_payment_traces_today = []
             self.wage_payment_traces_unresolved_today = []
