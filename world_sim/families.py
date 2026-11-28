@@ -359,22 +359,6 @@ class FamiliesWorld:
         self._counter += 1
         return f"family_{self._counter:04d}"
 
-    def _seed_from_pool(self, town: str, amount: float) -> float:
-        """Transfer seed wealth from pop pools in town to a new
-        family: real transfer, pop-pool cash falls, family cash
-        rises by the same amount.  Returns amount transferred."""
-        remaining = amount
-        for tier in ("elite", "high", "medium", "low"):
-            if remaining <= 0:
-                break
-            pool = next((p for p in self.pop_pools
-                         if p.town == town and p.tier == tier), None)
-            if pool is not None and pool.cash > 0:
-                take = min(remaining, pool.cash)
-                pool.cash -= take
-                remaining -= take
-        return amount - remaining
-
     def _deposit_half(self, family: Family) -> None:
         bank = next((i for i in self.inst.institutions
                      if i.kind == "bank" and i.status == "operating"
@@ -389,10 +373,11 @@ class FamiliesWorld:
     def _form_family(self, person: Dict, origin: str,
                      home_company_id: str = "") -> Optional[Family]:
         town = person["town"]
-        seed_amount = IMPORTANT_SEED if origin == "important" else POP_SEED
-        transferred = self._seed_from_pool(town, seed_amount)
-        if transferred <= 0:
-            return None
+        # P2': the formation seed draw is DELETED (seeded from
+        # already-seeded pop pools: invented wealth, no payer).
+        # Families form with cash 0.0; cash arrives only through
+        # traced flows (wages, trade, fund payments).
+        transferred = 0.0
         fid = self._next_id()
         surname = _surname(person["name"])
         name = f"{surname} family — {town}"
