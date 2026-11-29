@@ -343,6 +343,9 @@ class VehiclesWorld:
         self.road_fund_out = 0.0
         self.supplier_cash = SUPPLIER_SEED
         self.supplier_sales = 0.0
+        # P-V2: ownership-migration records (one per migrated vehicle,
+        # $0 cash moved; vacuous at P0 -- the pool is already deleted).
+        self.migration_records: List[dict] = []
         self._first_events: set = set()
 
     # -- helpers ------------------------------------------------------
@@ -494,6 +497,10 @@ class VehiclesWorld:
                 self.fuel_stock: Dict[str, float] = {t: 500.0 for t in places}
             for town in places:
                 self.fuel_stock.setdefault(town, 500.0)
+            # P-V2: ownership migration (idempotent; vacuous at P0 --
+            # no pool-owned vehicle exists after #6 P4). Runs before
+            # any owner-charging logic so the step sees migrated owners.
+            self.apply_migration()
             self._arrivals()
             self._repair()
             self._form_operators(places)
@@ -856,6 +863,58 @@ class VehiclesWorld:
         return {"pool_owned": total, "mapped": mapped,
                 "unmapped": unmapped, "vacuous": total == 0,
                 "accounted": len(mapped) + len(unmapped) == total}
+
+    def apply_migration(self) -> dict:
+        """P-V2 ownership migration: apply compute_migration_mapping().
+
+        Record change only, $0 cash moved (the pool purchase cash was
+        invented seed + $50 top-ups; a "sale" would charge families
+        real cash for invented value). Per vehicle one record
+        {vehicle_id, from_owner, to_family, day, book_value,
+        cash_moved, disposition} with book_value = resale_price(spec,
+        age_days, condition) at migration day. Unmapped vehicles stay
+        pool-owned, recorded with disposition closure_listing_pending
+        (the listing itself is P-V3). Idempotent: after migration no
+        pool-owned vehicle remains. At P0 on ba056fee the pool is
+        already deleted (#6 P4), so the migration is vacuous
+        (0 records) -- reported explicitly, never a silent pass.
+        """
+        mapping = self.compute_migration_mapping()
+        vehicles = getattr(self, "vehicles", {}) or {}
+        records = getattr(self, "migration_records", None)
+        if records is None:
+            records = self.migration_records = []
+        moved = 0
+        pending = 0
+        for vid, fid in mapping["mapped"].items():
+            v = vehicles.get(vid)
+            if v is None:
+                continue
+            records.append({"vehicle_id": vid,
+                            "from_owner": str(v.owner_id),
+                            "to_family": fid,
+                            "day": int(getattr(self, "day", 0)),
+                            "book_value": resale_price(
+                                v.spec, v.age_days, v.condition),
+                            "cash_moved": 0.0,
+                            "disposition": "migrated"})
+            v.owner_id = fid
+            moved += 1
+        for u in mapping["unmapped"]:
+            v = vehicles.get(u["vehicle_id"])
+            if v is None:
+                continue
+            records.append({"vehicle_id": u["vehicle_id"],
+                            "from_owner": str(v.owner_id),
+                            "to_family": None,
+                            "day": int(getattr(self, "day", 0)),
+                            "book_value": resale_price(
+                                v.spec, v.age_days, v.condition),
+                            "cash_moved": 0.0,
+                            "disposition": "closure_listing_pending"})
+            pending += 1
+        return {"moved": moved, "pending": pending,
+                "records": len(records)}
 
     def _orders(self) -> None:
         # Tier A item-7 follow-up: one by-owner grouping pass instead
