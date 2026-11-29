@@ -32,7 +32,6 @@ from world_sim.war import (
     entrenchment_decay,
     experience_after,
     experience_mitigation,
-    household_pool_balance,
     merge_groups,
     merged_capability,
     nearest_town,
@@ -106,58 +105,39 @@ def test_g2_7_household_contribution_town_level_fork_landed():
     assert record.household_id == TOWN_IRON
 
 
-def test_gp9_pool_reader_zero_for_missing_town():
-    ledger = HouseholdCashLedger()
-    assert household_pool_balance(ledger, "Nowhere") == 0.0
-    pool = ledger.ensure_pool(TOWN_GRAIN)
-    pool.credit("wages_net", 250.0)
-    assert household_pool_balance(ledger, TOWN_GRAIN) == 250.0
-    assert household_pool_balance(pool, TOWN_GRAIN) == 250.0
-
-
 def test_gp9_declare_war_debits_treasury_and_raises_bonds():
+    # T3: no war bonds are raised from household cash (no pool
+    # exists); the declaration cost stands, debited from the
+    # treasury in full.
     layer = WarLayer()
     gov = _government()
     ledger = HouseholdCashLedger()
-    ledger.credit(TOWN_GRAIN, "wages_net", 5000.0)
-    ledger.credit(TOWN_IRON, "wages_net", 100.0)
     result = declare_war(layer, SECOND_COUNTRY_NAME, "w1", 100.0,
                          "limited", 3, gov, ledger,
                          [TOWN_GRAIN, TOWN_IRON])
-    # total = 100 staff x $2.00 x 30 days = $6,000; share $3,000/town.
+    # total = 100 staff x $2.00 x 30 days = $6,000.
     assert result["cost"].total_first_month == 6000.0
-    assert result["raised"] == 3100.0
-    assert len(result["contributions"]) == 2
-    assert gov.treasury == pytest.approx(100000.0 - 6000.0 + 3100.0)
+    assert result["raised"] == 0.0
+    assert result["contributions"] == []
+    assert gov.treasury == pytest.approx(100000.0 - 6000.0)
     assert gov.reconciles()
-    assert ledger.pools[TOWN_GRAIN].balance == 2000.0
-    assert ledger.pools[TOWN_IRON].balance == 0.0
-    assert ledger.pools[TOWN_GRAIN].outflows["bonds_bought"] == 3000.0
-    assert ledger.pools[TOWN_IRON].outflows["bonds_bought"] == 100.0
-    assert ledger.identities_ok()
-    assert all(r.fork_pending is False
-               for r in layer.war_rounds.household_finance)
-    by_town = {r.household_id: r.bonds
-               for r in layer.war_rounds.household_finance}
-    assert by_town == {TOWN_GRAIN: 3000.0, TOWN_IRON: 100.0}
+    assert layer.war_rounds.household_finance == []
 
 
 def test_gp9_declare_war_skips_empty_pool():
+    # T3: no pool exists to skip or cap against; nothing is
+    # raised, nothing is contributed, the treasury pays the
+    # full cost. total = 10 x $2.00 x 30 = $600.
     layer = WarLayer()
     gov = _government()
     ledger = HouseholdCashLedger()
-    ledger.ensure_pool(TOWN_GRAIN)
-    ledger.credit(TOWN_IRON, "wages_net", 50.0)
     result = declare_war(layer, SECOND_COUNTRY_NAME, "w1", 10.0,
                          "limited", 3, gov, ledger,
                          [TOWN_GRAIN, TOWN_IRON])
-    # total = 10 x $2.00 x 30 = $600; share $300/town; grain skipped
-    # (balance 0), iron capped at its $50 balance.
     assert result["cost"].total_first_month == 600.0
-    assert result["raised"] == 50.0
-    assert len(result["contributions"]) == 1
-    assert result["contributions"][0].household_id == TOWN_IRON
-    assert gov.treasury == pytest.approx(100000.0 - 600.0 + 50.0)
+    assert result["raised"] == 0.0
+    assert result["contributions"] == []
+    assert gov.treasury == pytest.approx(100000.0 - 600.0)
     assert gov.reconciles()
 
 
