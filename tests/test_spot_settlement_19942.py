@@ -706,8 +706,11 @@ def test_per_leg_true_up_rows_and_exact_sum(tmp_path):
     # (single-test re-run agrees exactly, (98, 0); the per-leg
     # exact-sum assertions above all pass, worst deviation
     # 4.44e-16 <= 1e-6 -- only the count moved).
-    assert (n_term, n_close) == (98, 0), \
-        "fixture true-up rows changed (family-cash re-rule panel pin: 98 terminal / 0 closure)"
+    # Family-vehicles #7 re-pin: 98 -> 101 terminal on the 759fcd33 tree
+    # (single-test re-run agrees exactly, (101, 0); the per-leg
+    # exact-sum assertions above all pass -- only the count moved).
+    assert (n_term, n_close) == (101, 0), \
+        "fixture true-up rows changed (family-vehicles #7 re-pin panel pin: 101 terminal / 0 closure)"
     for (sday, oid), (sc, sd, ss) in sorted(pair_sum.items()):
         assert sc == pytest.approx(
             float(mkt.contract_sold_by_op.get((sday, oid), 0.0)), abs=TOL)
