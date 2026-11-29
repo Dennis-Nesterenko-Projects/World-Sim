@@ -1,12 +1,17 @@
-"""Tests for household-cash pools (SETT item 13, side (a)).
+"""Tests for household cash (SETT item 13, side (a)) — T3 form.
 
-Gates proved here: wage-cash trace per kind with conservation
-(gross - withholding - net == 0.0 for proved kinds, net 0.0 for
-ops/grid, flagged); every pool identity balances to $0.00;
-pool figures publish from the first run via the publisher;
-fills are zero-diff (base totals identical with/without the
-wrapper); pools round-trip checkpoint by pickle. No threshold,
-rate, or tax changes: pay-OUT rates are asserted unchanged.
+No pool exists: the household-cash pool class and ledger.pools were deleted
+(Q5, register 5741-5749); fund payments credit named families
+directly (or the level-matched treasury), and the ledger holds
+trace/reader identities only. Gates proved here: wage-cash
+trace per kind with conservation (gross - withholding - net ==
+0.0 for proved kinds, net 0.0 for ops/grid, flagged); fund
+debit-row sums equal the funds' paid totals per kind/town;
+family_to_store rows equal the market's published store
+purchases; fills are zero-diff (base totals identical
+with/without the wrapper); the ledger round-trips checkpoint
+by pickle. No threshold, rate, or tax changes: pay-OUT rates
+are asserted unchanged.
 """
 from world_sim.neutral_gen import (
     TOWN_GRAIN,
@@ -23,12 +28,17 @@ import pytest
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
-from world_sim.cash_debit import CashDebitReader
+from world_sim.cash_debit import (
+    EDGE_FUND_TO_FAMILY,
+    EDGE_FUND_TO_TREASURY,
+    EDGE_POOL_TO_MARKET,
+    EDGE_POOL_TO_STORE,
+    CashDebitReader,
+)
 from world_sim.food_chain import FoodChainWorld
 from world_sim.household_cash import (
     EDGE_FAMILY_TO_STORE,
     HouseholdCashLedger,
-    HouseholdCashPool,
     HouseholdCashWorld,
     collect_day,
     pool_rows,
@@ -64,7 +74,8 @@ def test_p1_wage_rows_pending_no_cash_moves():
     assert out["pending"][0]["recipient_family_id"] == "family_0001"
     assert "credited_to_family" not in ledger.wage_payment_traces_today[0]
     assert fam.cash == 10.0
-    assert ledger.pools == {}
+    assert not hasattr(ledger, "pools")
+    assert ledger.snapshot(1, {}, {}, {})["pools"] == []
 
 def test_p1b_proved_wage_credits_family_not_pool():
     # P1b (ruled move): with the switch on, a proved-kind aggregate
@@ -78,7 +89,7 @@ def test_p1b_proved_wage_credits_family_not_pool():
     net = ledger.apply_wage_trace_entry(
         "services", TOWN_IRON, 100.0, 10.0, True, "proved")
     assert net == 90.0
-    assert TOWN_IRON not in ledger.pools
+    assert ledger.snapshot(1, {}, {}, {})["pools"] == []
     bills = [
         {"day": 1, "employer_id": "comp-1", "employer_name": "Svc Co",
          "employer_kind": "services", "town": TOWN_IRON,
@@ -97,27 +108,6 @@ def test_p1b_proved_wage_credits_family_not_pool():
     assert out["pending"][0]["credited_to_family"] == 90.0
     assert out["pending"][1]["credited_to_family"] == 0.0
     assert fam.cash == 90.0
-
-def test_p3_delete_pool_when_residual_zero():
-    # P3: a pool deletes only at residual exactly 0.0 with a clean
-    # identity gap; any other balance raises.
-    ledger = HouseholdCashLedger()
-    ledger.credit(TOWN_IRON, "wages_net", 100.0)
-    ledger.debit(TOWN_IRON, "market_spending", 100.0)
-    assert ledger.pools[TOWN_IRON].balance == 0.0
-    assert ledger.pools[TOWN_IRON].identity_gap() == 0.0
-    ledger.delete_pool_when_residual_zero(TOWN_IRON)
-    assert TOWN_IRON not in ledger.pools
-    assert TOWN_IRON in ledger.deleted_pools
-    ledger.credit(TOWN_IRON, "wages_net", 50.0)
-    try:
-        ledger.delete_pool_when_residual_zero(TOWN_IRON)
-    except ValueError:
-        pass
-    else:
-        raise AssertionError("non-zero residual must raise")
-    assert TOWN_IRON in ledger.pools
-
 
 def test_g6_family_to_store_row():
     # G6 (mirrors test_cash_debit.py:36): a named family pays
@@ -231,51 +221,18 @@ def test_g6_family_to_store_reader_mismatch():
 def test_g6_family_to_store_reader_live_wiring():
     # G6+Q5 (mirrors test_cash_debit.py:70): LIVE wiring on the
     # G6-commit run. A real HouseholdCashWorld run (seed 20261024,
-    # 277 days) records family_to_store rows from the live sites;
-    # the live reader's family maxima holds exactly.
+    # 360 days) records family_to_store rows from the live sites;
+    # the live reader's family maxima holds exactly. First row
+    # day 281 on the fix tip (probe: 102 rows / $48,626.50 by
+    # day 360); 277 days sees zero rows.
     world = HouseholdCashWorld(seed=20261024)
-    world.run(277)
+    world.run(360)
     rows = [r for r in world.ledger.debit_rows
             if r["edge"] == EDGE_FAMILY_TO_STORE]
     assert rows, "no family_to_store rows on the live run"
     assert world.reader.maxima["family_to_store_vs_store_sales"] == 0.0
     ok, _checks, gaps = world.reader.validate()
     assert ok, gaps
-
-
-def test_pool_identity_and_deficit():
-    pool = HouseholdCashPool(town=TOWN_IRON)
-    pool.credit("pension", 100.0)
-    pool.credit("wages_net", 50.0)
-    pool.debit("market_spending", 200.0)
-    assert pool.balance == -50.0
-    assert pool.deficit == 50.0
-    assert pool.identity_gap() == 0.0
-    assert pool.balance_per_capita(100.0) == -0.5
-    assert pool.balance_per_capita(0.0) is None
-    assert pool.balance_per_recipient(0.0) is None
-    assert pool.balance_per_recipient(25.0) == -2.0
-
-
-def test_pool_rejects_unknown_and_negative():
-    pool = HouseholdCashPool(town=TOWN_IRON)
-    with pytest.raises(ValueError):
-        pool.credit("households", 1.0)
-    with pytest.raises(ValueError):
-        pool.debit("wages_net", 1.0)
-    with pytest.raises(ValueError):
-        pool.credit("pension", -1.0)
-    with pytest.raises(ValueError):
-        pool.debit("market_spending", -1.0)
-
-
-def test_pool_dict_round_trip():
-    pool = HouseholdCashPool(town=TOWN_GRAIN)
-    pool.credit("welfare", 12.5)
-    pool.debit("market_spending", 2.5)
-    restored = HouseholdCashPool.from_dict(pool.to_dict())
-    assert restored.to_dict() == pool.to_dict()
-    assert restored.identity_gap() == 0.0
 
 
 def test_pay_out_rates_unchanged():
@@ -291,35 +248,29 @@ def test_ledger_proved_and_unproved_trace():
     net = ledger.apply_wage_trace_entry(
         "services", TOWN_IRON, 100.0, 10.0, True, "proved")
     assert net == 90.0
-    assert ledger.pools[TOWN_IRON].inflows["wages_net"] == 90.0
+    assert ledger.wage_trace_cum["services"][TOWN_IRON]["net_credited"] == 90.0
     net_ops = ledger.apply_wage_trace_entry(
         "ops", TOWN_IRON, 100.0, 10.0, False, "margin-netted")
     assert net_ops == 0.0
-    assert ledger.pools[TOWN_IRON].inflows["wages_net"] == 90.0
+    assert ledger.wage_trace_cum["services"][TOWN_IRON]["net_credited"] == 90.0
+    assert ledger.wage_trace_cum["ops"][TOWN_IRON]["net_credited"] == 0.0
     assert "ops" in ledger.wage_flags
     assert ledger.identities_ok()
     snap = ledger.snapshot(1, {TOWN_IRON: 100.0}, {TOWN_IRON: 10.0},
                            {TOWN_IRON: "test"})
     assert snap["identities_ok"] is True
-    assert snap["pools"][0]["balance_per_capita"] == pytest.approx(0.9)
-    assert snap["pools"][0]["population_source"] == "test"
+    assert snap["pools"] == []
+    assert {r["kind"]: r["net_credited"]
+            for r in snap["wage_trace_today"]} == {"services": 90.0, "ops": 0.0}
 
 
 def test_ledger_state_round_trip():
     ledger = HouseholdCashLedger()
     ledger.begin_day(2)
-    ledger.credit(TOWN_GRAIN, "pension", 25.0)
     ledger.apply_wage_trace_entry("haulers", TOWN_GRAIN, 20.0, 2.0, True, "proved")
     restored = HouseholdCashLedger.from_state(ledger.to_state())
     assert restored.to_state() == ledger.to_state()
     assert restored.identities_ok()
-
-
-def test_pool_keys_are_towns_never_households():
-    world = HouseholdCashWorld(seed=20261024)
-    world.run(5)
-    assert set(world.ledger.pools) == set(world.places())
-    assert all(isinstance(t, str) for t in world.ledger.pools)
 
 
 # -- live chain: wage trace, fund identity, shadow -------------------
@@ -369,8 +320,7 @@ def test_live_wage_trace_present_kinds():
     # == proved nets) is the OLD behaviour; asserting it now would pin
     # the ruled-away credit. Builder addition B2.
     assert world.wage_credit_to_families is True
-    for town, pool in world.ledger.pools.items():
-        assert pool.inflows["wages_net"] == 0.0
+    assert world.ledger.snapshot(30, {}, {}, {})["pools"] == []
     # Family-credited nets, accumulated per town from the join's pending
     # rows, equal the proved trace nets town by town (G2, 1e-6).
     credited_by_town = {}
@@ -392,41 +342,54 @@ def test_live_wage_trace_present_kinds():
 
 
 def test_live_fund_payments_equal_pool_fund_inflows():
+    # T3: fund payments land as debit rows (edges fund_to_family /
+    # fund_to_treasury), one row per town-day-kind; the per-kind
+    # row sums equal the funds' paid totals per town. Welfare
+    # funds never write payments_by_town (safety_net.py _welfare
+    # accumulates payments_total only), so the welfare leg reads
+    # payments_total per town fund; pension/unemployment read
+    # payments_by_town.
     world = HouseholdCashWorld(seed=20261024)
     world.run(30)
     sn = world._safety_net
     pension_by_town = dict(sn.pension_fund.payments_by_town)
     unemp_by_town = dict(sn.unemployment_fund.payments_by_town)
     welfare_by_town = {t: f.payments_total for t, f in sn.welfare_funds.items()}
-    for town, pool in world.ledger.pools.items():
-        assert pool.inflows["pension"] == pytest.approx(pension_by_town.get(town, 0.0))
-        assert pool.inflows["unemployment"] == pytest.approx(unemp_by_town.get(town, 0.0))
-        assert pool.inflows["welfare"] == pytest.approx(welfare_by_town.get(town, 0.0))
-    assert sum(p.inflows["pension"] for p in world.ledger.pools.values()) == pytest.approx(
+    rows = [r for r in world.ledger.debit_rows
+            if r["edge"] in (EDGE_FUND_TO_FAMILY, EDGE_FUND_TO_TREASURY)]
+    for town in sorted(set(pension_by_town) | set(unemp_by_town)
+                       | set(welfare_by_town)):
+        for kind, by_town in (("pension", pension_by_town),
+                              ("unemployment", unemp_by_town),
+                              ("welfare", welfare_by_town)):
+            total = sum(float(r["amount"]) for r in rows
+                        if r["town"] == town and r["kind"] == kind)
+            assert total == pytest.approx(by_town.get(town, 0.0))
+    assert sum(float(r["amount"]) for r in rows
+               if r["kind"] == "pension") == pytest.approx(
         sn.pension_fund.payments_total)
 
 
 def test_live_pool_identities_and_denominators():
+    # T3: no pools exist; the snapshot carries pool_count 0 and
+    # pools []. The live denominators (population, recipients)
+    # are still proved via _populations_and_sources /
+    # _recipients_today: the iron town's population is the live
+    # refreshed figure, never the seed table.
     world = HouseholdCashWorld(seed=20261024)
     world.run(30)
     assert world.ledger.identities_ok()
     snap = world.history[-1]
     assert snap["identities_ok"] is True
-    assert snap["pool_count"] == len(world.places())
-    for row in snap["pools"]:
-        assert row["identity_gap"] == pytest.approx(0.0, abs=1e-6)
-        # Population denominator is the live refreshed town
-        # population, never the seed table: the iron town moves.
-        assert row["population"] > 0.0
-        assert row["population_source"] in (
-            "cw_town_population_refreshed", "safety_net_place_population")
-    iron = [r for r in snap["pools"] if r["town"] == TOWN_IRON][0]
-    assert iron["population"] != 12000.0
-    assert iron["recipients_today"] > 0.0
-    assert iron["balance_per_capita"] == pytest.approx(
-        iron["balance"] / iron["population"])
-    assert iron["balance_per_recipient"] == pytest.approx(
-        iron["balance"] / iron["recipients_today"])
+    assert snap["pool_count"] == 0
+    assert snap["pools"] == []
+    pops, sources = world._populations_and_sources()
+    assert pops[TOWN_IRON] > 0.0
+    assert pops[TOWN_IRON] != 12000.0
+    assert sources[TOWN_IRON] in (
+        "cw_town_population_refreshed", "safety_net_place_population")
+    recipients = world._recipients_today()
+    assert recipients[TOWN_IRON] > 0.0
 
 
 def test_live_market_shadow_identity():
@@ -437,8 +400,9 @@ def test_live_market_shadow_identity():
     world.run(30)
     by_town = world._market.household_shadow_by_town()
     assert sum(by_town.values()) == pytest.approx(world._market.mkt_shadow_total)
-    shadow_out = sum(p.outflows["market_spending"] for p in world.ledger.pools.values())
-    assert shadow_out == 0.0
+    assert world.ledger.snapshot(30, {}, {}, {})["total_outflows"] == 0.0
+    assert not [r for r in world.ledger.debit_rows
+                if r["edge"] == EDGE_POOL_TO_MARKET]
     assert any("unfunded after P3" in a for a in world.ledger.anomalies)
     # Reader returns a copy: mutating it changes nothing live.
     by_town[TOWN_IRON] = 999999.0
@@ -503,53 +467,26 @@ def test_checkpoint_round_trip():
 
 # -- publisher ---------------------------------------------------------
 def test_publisher_writes_csv_and_json(tmp_path):
+    # T3: no pools exist; the publisher writes a header-only CSV
+    # (0 data rows) and a snapshot whose pools list is empty.
     ledger = HouseholdCashLedger()
     ledger.begin_day(1)
-    ledger.credit(TOWN_IRON, "pension", 10.0)
-    ledger.debit(TOWN_IRON, "market_spending", 4.0)
     snap = collect_day(ledger, 1, {TOWN_IRON: 50.0}, {TOWN_IRON: 5.0},
                        {TOWN_IRON: "test"})
     rows = pool_rows(snap)
-    assert len(rows) == 1
-    assert rows[0]["in_pension"] == 10.0
-    assert rows[0]["out_market_spending"] == 4.0
+    assert rows == []
     csv_path = tmp_path / "daily.csv"
     write_daily_csv(rows, csv_path)
     with open(csv_path, newline="") as fh:
         read_rows = list(csv.DictReader(fh))
-    assert read_rows[0]["town"] == TOWN_IRON
-    assert float(read_rows[0]["balance"]) == 6.0
+    assert read_rows == []
     json_path = tmp_path / "snapshot.json"
     write_snapshot_json(snap, json_path)
     with open(json_path) as fh:
         loaded = json.load(fh)
     assert loaded["day"] == 1
     assert loaded["identities_ok"] is True
-    assert loaded["pools"][0]["balance"] == 6.0
-
-
-def test_record_store_payment_row():
-    # FT lane C2: record_store_payment writes a pool_to_store row
-    # (payer pool:<town>, payee store:<facility>, kind
-    # store_payment) and returns the row dict, mirroring
-    # record_mobilisation_debit.
-    from world_sim.household_cash import HouseholdCashLedger
-    led = HouseholdCashLedger()
-    led.ensure_pool("Fenley")
-    pool = led.pools["Fenley"]
-    pool.credit("wages_net", 100.0)
-    before = float(pool.balance)
-    pool.debit("store_payment", 25.0)
-    after = float(pool.balance)
-    row = led.record_store_payment(
-        1, "Fenley", "st_1", 25.0, before, after)
-    assert row["edge"] == "pool_to_store"
-    assert row["payer"] == "pool:Fenley"
-    assert row["payee"] == "store:st_1"
-    assert row["kind"] == "store_payment"
-    assert row["amount"] == 25.0
-    assert row["identity_gap"] == 0.0
-    assert row in led.debit_rows
+    assert loaded["pools"] == []
 
 
 def test_live_step_debits_family_to_store_on_published_rows():
@@ -559,16 +496,16 @@ def test_live_step_debits_family_to_store_on_published_rows():
     # sites; the wrapper's step() debits the town's families
     # (spread, entity_id order) and records family_to_store rows via
     # record_family_to_store, crediting the store owner via the
-    # market store adapter. First row day 277 (Fenley, probed live
-    # on the fix tree); the run covers exactly that day. See
-    # test_cash_debit for the dust note: this test proves the
-    # step() WIRING, not the magnitude. The pool pays nothing:
-    # its store_payment outflow is 0.0 and the pool_to_store
-    # reader maxima is frozen (no new pool_to_store rows); the
-    # live check is family row totals == published, and the
-    # reader's family_to_store maxima == 0.0 (Q5 branch).
+    # market store adapter. First row day 281 on the fix tip
+    # (probe: 102 rows / $48,626.50 by day 360); the run covers
+    # 360 days. See test_cash_debit for the dust note: this test
+    # proves the step() WIRING, not the magnitude. The pool pays
+    # nothing: no pool_to_store rows exist and the pool_to_store
+    # reader maxima is frozen; the live check is family row totals
+    # == published, and the reader's family_to_store maxima == 0.0
+    # (Q5 branch).
     world = HouseholdCashWorld(seed=20261024)
-    world.run(277)
+    world.run(360)
     rows = [r for r in world.ledger.debit_rows
             if r["edge"] == EDGE_FAMILY_TO_STORE]
     assert rows, "no family_to_store rows on the live run"
@@ -581,9 +518,8 @@ def test_live_step_debits_family_to_store_on_published_rows():
     paid = sum(float(r["amount"]) for r in rows)
     pub = sum(world._market.household_store_purchases_by_town.values())
     assert paid == pub
-    out = sum(p.outflows["store_payment"]
-              for p in world.ledger.pools.values())
-    assert out == 0.0
+    assert not [r for r in world.ledger.debit_rows
+                if r["edge"] == EDGE_POOL_TO_STORE]
     assert world.reader.maxima["pool_to_store_vs_store_sales"] == 0.0
     assert world.reader.maxima["family_to_store_vs_store_sales"] == 0.0
     ok, _checks, gaps = world.reader.validate()
