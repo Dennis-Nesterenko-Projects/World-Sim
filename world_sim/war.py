@@ -1772,7 +1772,7 @@ class HouseholdWarContribution:
     """Household war-finance leg (G2-7), GP-C form: a TOWN-level bond
     record. household_id carries the town id — no per-household
     record exists (keys are towns, never households). fork_pending
-    is False: the person-cash fork has landed (HouseholdCashPool),
+    is False: the person-cash fork has landed (household cash),
     and every record follows a real ledger debit (see
     declare_war)."""
 
@@ -2422,7 +2422,7 @@ def record_household_contribution(layer, household_id: str, war_id: str,
     """Assess a household war-bond contribution (G2-7), GP-C form:
     town-level only — household_id carries the TOWN id (no
     per-household record exists); fork_pending is False — the
-    person-cash fork has landed (HouseholdCashPool) and the cash
+    person-cash fork has landed (household cash) and the cash
     movement (ledger debit + treasury credit) is performed by
     declare_war before this record is filed."""
     record = HouseholdWarContribution(
@@ -2765,24 +2765,6 @@ def assess_declaration_cost(layer, country: str, war_id: str,
     return record
 
 
-def household_pool_balance(pool_or_ledger, town: str) -> float:
-    """GP-C Q7 pool reader: the household-cash balance of one town.
-    Accepts a HouseholdCashLedger (reads .pools[town].balance) or a
-    HouseholdCashPool (reads .balance). Returns 0.0 when the town
-    has no pool or the object carries no readable balance — never
-    raises, never invents a balance."""
-    try:
-        pools = getattr(pool_or_ledger, "pools", None)
-        if isinstance(pools, dict):
-            pool = pools.get(town)
-            if pool is None:
-                return 0.0
-            return float(getattr(pool, "balance", 0.0))
-        return float(getattr(pool_or_ledger, "balance", 0.0))
-    except (TypeError, ValueError):
-        return 0.0
-
-
 def declare_war(layer, country: str, war_id: str, staff: float,
                 scope: str, day: int, government,
                 household_cash_ledger, towns) -> dict:
@@ -2791,43 +2773,17 @@ def declare_war(layer, country: str, war_id: str, staff: float,
     (2) Debit the declaring country's treasury via
     Government.add_spending for the full first-month total — the
     skirmish debit to Force.cash is NOT a treasury payment and is
-    never used here. (3) Raise war bonds from the declaring
-    country's towns: each town is assessed an equal share of the
-    total; the contribution is capped at that town's
-    household-cash pool balance and skipped when the balance is
-    <= 0 (Q7 reader above). Each bond is a
-    HouseholdCashLedger.debit(town, "bonds_bought") plus a
-    Government.add_revenue credit to the same treasury. (The
-    ledger's debit row keeps its pre-existing market payee label
-    — the method was written for the market-shadow debit; the
-    bond record + treasury credit are the auditable trail.)
+    never used here. (3) T3: no war bonds are raised from household cash (no pool
+    exists); the declaration cost stands (treasury debited.)
     Returns {"cost": WarDeclarationCost, "raised": float,
     "contributions": [HouseholdWarContribution]}. No war fires on
     canonical seeds, so this path moves no canonical figure."""
     cost = assess_declaration_cost(layer, country, war_id, staff, scope)
     total = float(cost.total_first_month)
     government.add_spending(total)
-    if household_cash_ledger is None:
-        # P3 disposition: no pool exists, so no bonds are raised
-        # from household cash; the declaration cost stands.
-        return {"cost": cost, "raised": 0.0, "contributions": []}
-    towns = sorted(set(towns)) if towns else []
-    share = total / len(towns) if towns else 0.0
-    raised = 0.0
-    contributions = []
-    for town in towns:
-        balance = household_pool_balance(household_cash_ledger, town)
-        if balance <= 0.0:
-            continue
-        bonds = min(share, balance)
-        if bonds <= 0.0:
-            continue
-        household_cash_ledger.debit(town, "bonds_bought", bonds)
-        government.add_revenue(bonds)
-        contributions.append(record_household_contribution(
-            layer, town, war_id, bonds, day))
-        raised = round(raised + bonds, 4)
-    return {"cost": cost, "raised": raised, "contributions": contributions}
+    # T3: no household-cash pool exists, so no bonds are raised
+    # from household cash; the declaration cost stands.
+    return {"cost": cost, "raised": 0.0, "contributions": []}
 
 
 def register_country_formation(layer, country: str, military_staff: float,

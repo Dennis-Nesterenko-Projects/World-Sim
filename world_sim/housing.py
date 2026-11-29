@@ -428,7 +428,6 @@ class HousingWorld:
         self.inst = self.fam.inst
         self.registry = self.fam.registry
         self.families = self.fam.families
-        self.pop_pools = self.fam.pop_pools
         self.rng = random.Random(seed + 53)
         self.events: List[str] = []
         self.stocks: Dict[str, TownStock] = {}

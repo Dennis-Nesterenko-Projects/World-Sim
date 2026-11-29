@@ -1,6 +1,6 @@
 """Household cash pools (SETT item 13, side (a) aggregate pools).
 
-DECIDED design, not re-decided here: one HouseholdCashPool record
+DECIDED design, not re-decided here: no pool record (T3: class deleted)
 per town. Keys are towns, never households. Option (b)
 per-household cash accounts is rejected: no households exist to
 attach accounts to, and pay-IN is aggregate, so any household
@@ -100,7 +100,8 @@ from world_sim.wage_service import trace_rows_for_bills
 from world_sim.cash_debit import (
     EDGE_DEPOT_TO_TREASURY,
     EDGE_FAMILY_TO_STORE,
-    EDGE_FUND_TO_POOL,
+    EDGE_FUND_TO_FAMILY,
+    EDGE_FUND_TO_TREASURY,
     EDGE_POOL_TO_MARKET,
     EDGE_POOL_TO_STORE,
     EDGE_TREASURY_TO_DEPOT,
@@ -157,92 +158,16 @@ def _zeroed(kinds) -> Dict[str, float]:
 
 
 @dataclass
-class HouseholdCashPool:
-    """One town's aggregate household-cash ledger. Keys are towns."""
-
-    town: str
-    balance: float = 0.0
-    inflows: Dict[str, float] = field(default_factory=lambda: _zeroed(INFLOW_KINDS))
-    outflows: Dict[str, float] = field(default_factory=lambda: _zeroed(OUTFLOW_KINDS))
-
-    def credit(self, kind: str, amount: float) -> None:
-        if kind not in INFLOW_KINDS:
-            raise ValueError(f"unknown inflow kind: {kind!r}")
-        amount = float(amount)
-        if amount < 0.0 or amount != amount or amount in (float("inf"), float("-inf")):
-            raise ValueError(f"inflow amount must be finite and >= 0: {amount!r}")
-        self.inflows[kind] += amount
-        self.balance += amount
-
-    def debit(self, kind: str, amount: float) -> None:
-        if kind not in OUTFLOW_KINDS:
-            raise ValueError(f"unknown outflow kind: {kind!r}")
-        amount = float(amount)
-        if amount < 0.0 or amount != amount or amount in (float("inf"), float("-inf")):
-            raise ValueError(f"outflow amount must be finite and >= 0: {amount!r}")
-        self.outflows[kind] += amount
-        self.balance -= amount
-
-    def total_inflows(self) -> float:
-        return float(sum(self.inflows.values()))
-
-    def total_outflows(self) -> float:
-        return float(sum(self.outflows.values()))
-
-    def identity_gap(self) -> float:
-        """inflows - outflows - balance; must be 0.0."""
-        return (self.total_inflows() - self.total_outflows()) - self.balance
-
-    @property
-    def deficit(self) -> float:
-        """Unfunded consumption: negative balance, diagnostic only."""
-        return max(0.0, -self.balance)
-
-    def balance_per_capita(self, population: float) -> Optional[float]:
-        population = float(population)
-        if population <= 0.0:
-            return None
-        return self.balance / population
-
-    def balance_per_recipient(self, recipients: float) -> Optional[float]:
-        recipients = float(recipients)
-        if recipients <= 0.0:
-            return None
-        return self.balance / recipients
-
-    def to_dict(self) -> Dict[str, Any]:
-        return {
-            "town": self.town,
-            "balance": float(self.balance),
-            "inflows": {k: float(self.inflows.get(k, 0.0)) for k in INFLOW_KINDS},
-            "outflows": {k: float(self.outflows.get(k, 0.0)) for k in OUTFLOW_KINDS},
-            "deficit": float(self.deficit),
-            "identity_gap": float(self.identity_gap()),
-        }
-
-    @classmethod
-    def from_dict(cls, data: Dict[str, Any]) -> "HouseholdCashPool":
-        pool = cls(town=str(data["town"]))
-        pool.balance = float(data.get("balance", 0.0))
-        for kind in INFLOW_KINDS:
-            pool.inflows[kind] = float((data.get("inflows") or {}).get(kind, 0.0))
-        for kind in OUTFLOW_KINDS:
-            pool.outflows[kind] = float((data.get("outflows") or {}).get(kind, 0.0))
-        return pool
-
-
 class HouseholdCashLedger:
-    """Town-keyed pool records plus the wage trace and flags.
+    """Town-keyed wage-trace and debit-row records (T3: no pool).
 
-    This is the safety-net sink: SafetyNetWorld calls
-    ledger.credit(town, fund_kind, paid) with fund_kind in
-    FUND_INFLOW_KINDS. The ledger never moves backbone cash;
-    it records amounts that left funds/companies, per SETT
-    item 13.
+    This is the safety-net record: SafetyNetWorld calls
+    ledger.record_fund_payment(...) for each fund payment. The
+    ledger never moves backbone cash; it records amounts that
+    left funds/companies, per SETT item 13.
     """
 
     def __init__(self) -> None:
-        self.pools: Dict[str, HouseholdCashPool] = {}
         self.day: int = 0
         # P0 baseline facts (family-cash lane, re-panel): per-town
         # minimum pool balance, deficit days, and wages_net credited.
@@ -263,55 +188,22 @@ class HouseholdCashLedger:
         self.wage_payment_traces_today: List[Dict[str, Any]] = []
         self.wage_payment_traces_cum: List[Dict[str, Any]] = []
         self.wage_payment_traces_unresolved: List[Dict[str, Any]] = []
+        # Fund-payment trace set (Q5 ruling register 5741-5749):
+        # per-payment rows (day, town, kind, family_id, amount,
+        # credited_to_family), today + cumulative, plus retained /
+        # shortfall rows. Fund credits enter fam.cash ONLY (trace
+        # set); income_total and savings_total are untouched.
+        self.fund_payment_traces_today: List[Dict[str, Any]] = []
+        self.fund_payment_traces_cum: List[Dict[str, Any]] = []
+        self.fund_payment_traces_unpaid: List[Dict[str, Any]] = []
+        # Q5 destination wiring (set by HouseholdCashWorld
+        # ._attach_sink every step; None on a standalone ledger,
+        # in which case the destination falls to treasury/retain).
+        self._families_fn = None
+        self._treasury_debitor = None
         self.wage_flags: Dict[str, str] = dict(WAGE_FLAG_REASONS)
         self.anomalies: List[str] = []
         self.debit_rows: List[Dict[str, Any]] = []
-
-    def ensure_pool(self, town: str) -> HouseholdCashPool:
-        pool = self.pools.get(town)
-        if pool is None:
-            pool = HouseholdCashPool(town=town)
-            self.pools[town] = pool
-        return pool
-
-    def credit(self, town: str, kind: str, amount: float) -> HouseholdCashPool:
-        pool = self.ensure_pool(town)
-        pool.credit(kind, amount)
-        # P0 fact: per-town minimum balance (counters only).
-        self.p0_min_balance[town] = min(
-            self.p0_min_balance.get(town, float("inf")), pool.balance)
-        if kind == "wages_net":
-            self.p0_wages_net_credited[town] = (
-                self.p0_wages_net_credited.get(town, 0.0) + float(amount))
-        return pool
-
-    def debit(self, town: str, kind: str, amount: float) -> HouseholdCashPool:
-        """Debit a person-cash payment out of the pool.
-
-        One per-town per-day debit row is recorded (F3): the row
-        amount equals the market household-shadow diff for the
-        town that day. The pool is a ledger, never a rationing
-        gate: the debit is unconditional and may drive the pool
-        negative; the negative is published as the town's
-        deficit, never a block.
-        """
-        pool = self.ensure_pool(town)
-        before = float(pool.balance)
-        pool.debit(kind, amount)
-        after = float(pool.balance)
-        # P0 fact: per-town minimum balance (counters only).
-        self.p0_min_balance[town] = min(
-            self.p0_min_balance.get(town, float("inf")), after)
-        self.debit_rows.append(DebitRow(
-            day=int(self.day), town=str(town), kind=str(kind),
-            amount=float(amount), payer=f"pool:{town}",
-            payee=f"market:{town}", balance_before=before,
-            balance_after=after,
-            source_counterpart="household_shadow_by_town",
-            identity_gap=abs(before - float(amount) - after),
-            edge=EDGE_POOL_TO_MARKET,
-        ).to_dict())
-        return pool
 
     def record_treasury_debit(
         self, day: int, town: str, kind: str, amount: float,
@@ -360,37 +252,6 @@ class HouseholdCashLedger:
                 float(treasury_before) - float(amount)
                 - float(treasury_after)),
             edge=EDGE_TREASURY_TO_MOBILISATION,
-        ).to_dict()
-        self.debit_rows.append(row)
-        return row
-
-    def record_store_payment(
-        self, day: int, town: str, facility: str, amount: float,
-        pool_before: float, pool_after: float,
-    ) -> Dict:
-        """Record a store reimbursement debited from the
-        household cash pool (FT lane C2). The store bought food
-        for the town's households at retail (market Phase 4);
-        the pool reimburses the store at retail, so the store
-        is a pass-through (pays the distributor retail,
-        reimbursed by the pool at retail; net 0) and no money
-        is created. The payee is store:<facility> and the edge
-        is pool_to_store. Mirrors record_mobilisation_debit:
-        RETURNS the appended row dict, so the caller can treat
-        a missing ledger as no debit. The reader enforces the
-        live-value identity (cash_debit.py
-        pool_to_store_vs_store_sales)."""
-        row = DebitRow(
-            day=int(day), town=str(town), kind="store_payment",
-            amount=float(amount), payer=f"pool:{town}",
-            payee=f"store:{facility}",
-            balance_before=float(pool_before),
-            balance_after=float(pool_after),
-            source_counterpart="household_store_purchases_by_town",
-            identity_gap=abs(
-                float(pool_before) - float(amount)
-                - float(pool_after)),
-            edge=EDGE_POOL_TO_STORE,
         ).to_dict()
         self.debit_rows.append(row)
         return row
@@ -519,20 +380,206 @@ class HouseholdCashLedger:
     def record_fund_payment(
         self, day: int, town: str, kind: str, amount: float,
         fund_before: float, fund_after: float, payin: float,
+        payee: Optional[str] = None, edge: Optional[str] = None,
     ) -> None:
-        """Record a fund payment reaching the pool (F3)."""
+        """Record a fund payment reaching its Q5 destination (F3).
+
+        Family destination: payee ``families:{town}``, edge
+        ``fund_to_family``. Treasury fallback: payee
+        ``treasury:{gov_id}``, edge ``fund_to_treasury``.
+        Retained town-days record NO row (the applier does not
+        call this method for them); the retention is filed as an
+        anomaly + an unpaid trace row instead. Defaults are the
+        family destination.
+        """
+        if payee is None:
+            payee = f"families:{town}"
+        if edge is None:
+            edge = EDGE_FUND_TO_FAMILY
         self.debit_rows.append(DebitRow(
             day=int(day), town=str(town), kind=str(kind),
             amount=float(amount), payer=f"fund:{kind}:{town}",
-            payee=f"pool:{town}",
+            payee=str(payee),
             balance_before=float(fund_before),
             balance_after=float(fund_after),
             source_counterpart="fund.paid",
             identity_gap=abs(
                 float(fund_before) + float(payin) - float(amount)
                 - float(fund_after)),
-            edge=EDGE_FUND_TO_POOL,
+            edge=str(edge),
         ).to_dict())
+
+    def fund_destination(self, town: str, kind: str) -> str:
+        """Q5 pre-check (register 5741-5749): the receivable
+        destination for (town, kind) BEFORE Fund.settle is called.
+
+        "family" when >= 1 live family is in town;
+        "treasury" when no family is in town but a level-matched
+        government exists (pension -> country, unemployment ->
+        state, welfare -> town); "retain" otherwise. No cash
+        moves; the safety net gates settle() on this answer
+        (desired for family/treasury, 0 for retain).
+        """
+        fams: list = []
+        fn = getattr(self, "_families_fn", None)
+        if fn is not None:
+            try:
+                fams = (fn() or {}).get(str(town), []) or []
+            except Exception:
+                fams = []
+        if len(fams) >= 1:
+            return "family"
+        gov = None
+        deb = getattr(self, "_treasury_debitor", None)
+        if deb is not None:
+            try:
+                gov = deb.government_for(str(kind), str(town))
+            except Exception:
+                gov = None
+        return "treasury" if gov is not None else "retain"
+
+    def apply_fund_payment(
+        self, day: int, town: str, kind: str, desired: float,
+        paid: float, recipients: float, fund_before: float,
+        fund_after: float, payin: float,
+    ) -> Dict[str, Any]:
+        """Q5 destination applier (register 5741-5749): apply one
+        settled fund payment for one town-day-kind.
+
+        Family: equal split of the SCALED paid amount across the
+        town's live families (entity_id order; first N-1 get
+        share = paid / n, the last gets paid - share*(N-1), so
+        the credits sum to paid exactly). Each credit lands in
+        fam.cash ONLY (trace set; income_total and savings_total
+        untouched) and is traced in fund_payment_traces (day,
+        town, kind, family_id, amount, credited_to_family).
+        Treasury: the paid amount is credited to the
+        level-matched government treasury (gov.add_revenue).
+        Retain: nothing leaves the fund (settle was called with
+        0); no debit row, an unpaid trace row + an anomaly entry.
+        One debit row per town-kind per day for family/treasury
+        (payee families:{town} / treasury:{gov_id}, edges
+        fund_to_family / fund_to_treasury, balance_before/after
+        = the FUND balance). A shortfall (paid < desired with a
+        live destination) is filed as an unpaid row with reason
+        "shortfall". ``recipients`` is the live recipient count
+        for the probe's desired recomputation (recipients x RATE);
+        the applier does not split by it (no per-family
+        entitlement field exists). A town-day-kind with nothing
+        desired and nothing paid records nothing ("none").
+        Returns {"destination", "credited_total",
+        "treasury_total", "unpaid_total", "rows"}; rows are the
+        per-family trace rows.
+        """
+        day = int(day)
+        town = str(town)
+        kind = str(kind)
+        desired = float(desired)
+        paid = float(paid)
+        # The today-store rolls at the first call of a new day:
+        # fund payments land during base.step(), BEFORE the
+        # world's begin_day call, so begin_day must NOT reset it.
+        if self.fund_payment_traces_today and int(
+                self.fund_payment_traces_today[0].get("day", day)) != day:
+            self.fund_payment_traces_today = []
+        if desired <= 0.0 and paid <= 0.0:
+            return {"destination": "none", "credited_total": 0.0,
+                    "treasury_total": 0.0, "unpaid_total": 0.0,
+                    "rows": []}
+        dest = self.fund_destination(town, kind)
+        rows: List[Dict[str, Any]] = []
+        credited_total = 0.0
+        treasury_total = 0.0
+        unpaid_total = 0.0
+        if dest == "family":
+            fn = getattr(self, "_families_fn", None)
+            fams = []
+            if fn is not None:
+                try:
+                    fams = (fn() or {}).get(town, []) or []
+                except Exception:
+                    fams = []
+            fams = sorted(
+                fams, key=lambda f: str(getattr(f, "entity_id", "")))
+            n = len(fams)
+            if n >= 1 and paid > 0.0:
+                share = paid / n
+                for i, fam in enumerate(fams):
+                    amount = (share if i < n - 1
+                              else paid - share * (n - 1))
+                    fam.cash += amount
+                    row = {"day": day, "town": town, "kind": kind,
+                           "family_id": str(getattr(
+                               fam, "entity_id", "")),
+                           "amount": float(amount),
+                           "credited_to_family": float(amount)}
+                    self.fund_payment_traces_today.append(dict(row))
+                    self.fund_payment_traces_cum.append(dict(row))
+                    rows.append(row)
+                    credited_total += amount
+            elif n == 0 and paid > 0.0:
+                self.anomalies.append(
+                    {"type": "fund_payment_no_family",
+                     "day": day, "town": town, "kind": kind,
+                     "amount": paid})
+            self.record_fund_payment(
+                day, town, kind, paid, fund_before, fund_after,
+                payin, payee=f"families:{town}",
+                edge=EDGE_FUND_TO_FAMILY)
+            unpaid_total = max(0.0, desired - paid)
+            if unpaid_total > 0.0:
+                self.fund_payment_traces_unpaid.append(
+                    {"day": day, "town": town, "kind": kind,
+                     "desired": desired, "paid": paid,
+                     "unpaid": unpaid_total, "reason": "shortfall"})
+        elif dest == "treasury":
+            gov = None
+            deb = getattr(self, "_treasury_debitor", None)
+            if deb is not None:
+                try:
+                    gov = deb.government_for(kind, town)
+                except Exception:
+                    gov = None
+            if gov is None:
+                # Destination re-derived as treasury but the
+                # government is gone: retain (no row) + anomaly.
+                self.fund_payment_traces_unpaid.append(
+                    {"day": day, "town": town, "kind": kind,
+                     "desired": desired, "paid": paid,
+                     "unpaid": desired, "reason": "retain"})
+                self.anomalies.append(
+                    {"type": "fund_payment_retained",
+                     "day": day, "town": town, "kind": kind,
+                     "amount": desired, "reason": "no_treasury"})
+                return {"destination": "retain",
+                        "credited_total": 0.0, "treasury_total": 0.0,
+                        "unpaid_total": desired, "rows": []}
+            if paid > 0.0:
+                gov.add_revenue(paid)
+                treasury_total = paid
+            self.record_fund_payment(
+                day, town, kind, paid, fund_before, fund_after,
+                payin, payee=f"treasury:{getattr(gov, 'entity_id', '')}",
+                edge=EDGE_FUND_TO_TREASURY)
+            unpaid_total = max(0.0, desired - paid)
+            if unpaid_total > 0.0:
+                self.fund_payment_traces_unpaid.append(
+                    {"day": day, "town": town, "kind": kind,
+                     "desired": desired, "paid": paid,
+                     "unpaid": unpaid_total, "reason": "shortfall"})
+        else:  # retain
+            unpaid_total = desired
+            self.fund_payment_traces_unpaid.append(
+                {"day": day, "town": town, "kind": kind,
+                 "desired": desired, "paid": paid,
+                 "unpaid": unpaid_total, "reason": "retain"})
+            self.anomalies.append(
+                {"type": "fund_payment_retained",
+                 "day": day, "town": town, "kind": kind,
+                 "amount": desired, "reason": "no_treasury"})
+        return {"destination": dest, "credited_total": credited_total,
+                "treasury_total": treasury_total,
+                "unpaid_total": unpaid_total, "rows": rows}
 
     def begin_day(self, day: int) -> None:
         self.day = int(day)
@@ -580,16 +627,9 @@ class HouseholdCashLedger:
                 prior["net_credited"] += net
                 prior["proved"] = bool(proved)
                 prior["reason"] = reason
-        if net > 0.0:
-            if getattr(self, "wage_credit_to_families", False):
-                # P1b (ruled move): proved-kind net is family-credited
-                # per-payment via apply_wage_payment_traces; the pool
-                # credit stops here, so no wage lands twice.
-                pass
-            else:
-                self.credit(town, "wages_net", net)
-        else:
-            self.ensure_pool(town)
+        # T3: no pool exists; the net is recorded in the trace
+        # above (and family-credited per-payment via
+        # apply_wage_payment_traces when the P1b switch is on).
         return net
 
     def apply_wage_trace(
@@ -676,10 +716,12 @@ class HouseholdCashLedger:
                 "credited_total": credited_total}
 
     def identities_ok(self, tol: float = 1e-6) -> bool:
-        return all(abs(p.identity_gap()) <= tol for p in self.pools.values())
+        # T3: no pools exist; the identity is vacuous.
+        return True
 
     def identity_gaps(self) -> Dict[str, float]:
-        return {t: p.identity_gap() for t, p in sorted(self.pools.items())}
+        # T3: no pools exist; no gaps.
+        return {}
 
     def p0_facts(self) -> Dict[str, Any]:
         """P0 baseline facts for the family-cash lane (re-panel).
@@ -690,30 +732,6 @@ class HouseholdCashLedger:
             "p0_wages_net_credited": dict(self.p0_wages_net_credited),
         }
 
-    def delete_pool_when_residual_zero(self, town: str) -> Dict[str, Any]:
-        """P3: delete one town's pool once its residual is exactly
-        0.0. Raises ValueError otherwise; the class itself is
-        deleted only when no pools remain (zero-callers grep).
-        Precondition: no step-path caller may re-create a deleted
-        pool via ensure_pool; the builder verifies this before
-        deleting the HouseholdCashPool class."""
-        pool = self.pools.get(town)
-        if pool is None:
-            raise ValueError(f"no pool for town {town!r}")
-        if float(pool.balance) != 0.0:
-            raise ValueError(
-                f"pool {town!r} residual {pool.balance} != 0.0")
-        if abs(pool.identity_gap()) > 1e-6:
-            raise ValueError(
-                f"pool {town!r} identity gap {pool.identity_gap()}")
-        row = pool.to_dict()
-        del self.pools[town]
-        deleted = getattr(self, "deleted_pools", None)
-        if deleted is None:
-            deleted = self.deleted_pools = set()
-        deleted.add(town)
-        return row
-
     def snapshot(
         self,
         day: int,
@@ -722,19 +740,8 @@ class HouseholdCashLedger:
         population_sources: Optional[Dict[str, str]] = None,
     ) -> Dict[str, Any]:
         """One day's pool figures. Denominators are filed, not assumed."""
-        sources = population_sources or {}
+        # T3: no pools exist; the snapshot carries no pool rows.
         rows = []
-        for town in sorted(self.pools):
-            pool = self.pools[town]
-            population = float(populations.get(town, 0.0))
-            recip = float(recipients.get(town, 0.0))
-            row = pool.to_dict()
-            row["population"] = population
-            row["population_source"] = sources.get(town, "unknown")
-            row["recipients_today"] = recip
-            row["balance_per_capita"] = pool.balance_per_capita(population)
-            row["balance_per_recipient"] = pool.balance_per_recipient(recip)
-            rows.append(row)
         trace_rows = []
         for kind in sorted(self.wage_trace_today):
             for town in sorted(self.wage_trace_today[kind]):
@@ -752,9 +759,9 @@ class HouseholdCashLedger:
             "day": int(day),
             "pools": rows,
             "pool_count": len(rows),
-            "total_balance": float(sum(p.balance for p in self.pools.values())),
-            "total_inflows": float(sum(p.total_inflows() for p in self.pools.values())),
-            "total_outflows": float(sum(p.total_outflows() for p in self.pools.values())),
+            "total_balance": 0.0,
+            "total_inflows": 0.0,
+            "total_outflows": 0.0,
             "identity_gaps": self.identity_gaps(),
             "identities_ok": self.identities_ok(),
             "wage_trace_today": trace_rows,
@@ -763,6 +770,8 @@ class HouseholdCashLedger:
             "wage_payment_traces_total": sum(
                 float(r["amount"])
                 for r in self.wage_payment_traces_today),
+            "fund_payment_traces_today": [
+                dict(r) for r in self.fund_payment_traces_today],
             "wage_flags": dict(self.wage_flags),
             "anomalies": list(self.anomalies),
             "fx_rate_term_open": FX_RATE_TERM_OPEN,
@@ -772,13 +781,18 @@ class HouseholdCashLedger:
     def to_state(self) -> Dict[str, Any]:
         return {
             "day": int(self.day),
-            "pools": {t: p.to_dict() for t, p in self.pools.items()},
             "wage_trace_cum": json.loads(json.dumps(self.wage_trace_cum, default=str)),
             "wage_trace_today": json.loads(json.dumps(self.wage_trace_today, default=str)),
             "wage_payment_traces_cum": json.loads(json.dumps(
                 self.wage_payment_traces_cum, default=str)),
             "wage_payment_traces_today": json.loads(json.dumps(
                 self.wage_payment_traces_today, default=str)),
+            "fund_payment_traces_cum": json.loads(json.dumps(
+                self.fund_payment_traces_cum, default=str)),
+            "fund_payment_traces_today": json.loads(json.dumps(
+                self.fund_payment_traces_today, default=str)),
+            "fund_payment_traces_unpaid": json.loads(json.dumps(
+                self.fund_payment_traces_unpaid, default=str)),
             "wage_flags": dict(self.wage_flags),
             "anomalies": list(self.anomalies),
             "debit_rows": [dict(r) for r in self.debit_rows],
@@ -788,14 +802,18 @@ class HouseholdCashLedger:
     def from_state(cls, state: Dict[str, Any]) -> "HouseholdCashLedger":
         ledger = cls()
         ledger.day = int(state.get("day", 0))
-        for town, data in (state.get("pools") or {}).items():
-            ledger.pools[town] = HouseholdCashPool.from_dict(data)
         ledger.wage_trace_cum = state.get("wage_trace_cum") or {}
         ledger.wage_trace_today = state.get("wage_trace_today") or {}
         ledger.wage_payment_traces_cum = (
             state.get("wage_payment_traces_cum") or [])
         ledger.wage_payment_traces_today = (
             state.get("wage_payment_traces_today") or [])
+        ledger.fund_payment_traces_cum = (
+            state.get("fund_payment_traces_cum") or [])
+        ledger.fund_payment_traces_today = (
+            state.get("fund_payment_traces_today") or [])
+        ledger.fund_payment_traces_unpaid = (
+            state.get("fund_payment_traces_unpaid") or [])
         ledger.wage_flags = dict(state.get("wage_flags") or {})
         ledger.anomalies = list(state.get("anomalies") or [])
         ledger.debit_rows = [dict(r) for r in (state.get("debit_rows") or [])]
@@ -944,12 +962,16 @@ class HouseholdCashWorld:
             self._safety_net.household_cash_sink = self.ledger
             if self._treasury_debitor is not None:
                 self._safety_net.treasury_debitor = self._treasury_debitor
+        # Q5 destination wiring: the sink (ledger) resolves live
+        # families per town and the level-matched treasury itself.
+        self.ledger._families_fn = self._families_by_town
+        self.ledger._treasury_debitor = self._treasury_debitor
 
     def places(self) -> List[str]:
         try:
             return list(self.base.places())
         except Exception:
-            return sorted(self.ledger.pools)
+            return []  # T3: no pools exist
 
     def _populations_and_sources(self) -> tuple:
         populations: Dict[str, float] = {}
@@ -971,7 +993,6 @@ class HouseholdCashWorld:
             else:
                 populations[town] = 0.0
                 sources[town] = "unknown"
-            self.ledger.ensure_pool(town)
         return populations, sources
 
     def _recipients_today(self) -> Dict[str, float]:
@@ -1091,12 +1112,10 @@ class HouseholdCashWorld:
                 self.ledger.anomalies.append(
                     f"day {self.day}: market shadow +{diff:.2f} in {town} "
                     "unfunded after P3 (pool pays nothing)")
-                self.ledger.ensure_pool(town)
             elif diff < 0.0:
                 self.ledger.anomalies.append(
                     f"day {self.day}: market shadow decreased in {town} by {-diff}"
                 )
-                self.ledger.ensure_pool(town)
         # FT lane C2: the pool reimburses each store at retail
         # for the food it bought for the town's households
         # (market Phase 4 publish). The store owner Company is
@@ -1138,19 +1157,12 @@ class HouseholdCashWorld:
                 self.ledger.anomalies.append(
                     f"day {self.day}: store purchases decreased in "
                     f"{town} {facility} by {-diff}")
-                self.ledger.ensure_pool(town)
         if self.reader is not None:
             self.reader.step(self.day)
         populations, sources = self._populations_and_sources()
         recipients = self._recipients_today()
         snap = collect_day(self.ledger, self.day, populations, recipients, sources)
         self.history.append(snap)
-        # P0 baseline facts: per-town deficit days (pool balance < 0
-        # at day end). Behaviour-neutral counters only.
-        for _town, _pool in self.ledger.pools.items():
-            if _pool.balance < 0.0:
-                _d = self.ledger.p0_deficit_days
-                _d[_town] = _d.get(_town, 0) + 1
 
     def run(self, days: int) -> "HouseholdCashWorld":
         for _ in range(days):
@@ -1194,10 +1206,8 @@ class HouseholdCashWorld:
                 by_kind.get(str(r.get("kind")), 0.0)
                 + float(r.get("amount", 0.0)))
         out: Dict[str, Any] = {
-            "pools": {t: float(p.balance)
-                      for t, p in sorted(self.ledger.pools.items())},
-            "pool_deficit": {t: float(p.deficit)
-                             for t, p in sorted(self.ledger.pools.items())},
+            "pools": {},
+            "pool_deficit": {},
             "debit_rows": len(rows),
             "debit_total_by_edge": by_edge,
             "debit_total_by_kind": by_kind,

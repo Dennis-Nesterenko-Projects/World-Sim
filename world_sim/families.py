@@ -289,7 +289,6 @@ class FamiliesWorld:
         self.registry = self.base.registry
         self.listings = self.base.listings
         self.holdings = self.base.holdings
-        self.pop_pools = self.base.pop_pools
         self.rng = random.Random(seed + 41)
         self.comm = CommunicationLayer(self.base)
         self.budgets = BudgetLayer(self.base)
@@ -437,7 +436,7 @@ class FamiliesWorld:
     def step(self) -> None:
         # 1. Income factor from yesterday's spendable wealth.
         self.budgets.compute_income_factor(
-            list(self.families.values()), self.pop_pools)
+            list(self.families.values()))
         # 2. Backbone (includes exchange trading; families in
         # family_accounts trade there via the exchange hook).
         trades_before = len(self.base.trades_list)
@@ -747,30 +746,6 @@ class FamiliesWorld:
                         f"in {fam.town} (relationship "
                         f"{leaver.relationship:.2f} < 0.30)")
 
-    def _transfer_family_cash(self, source: Family, dest_pool_town: str,
-                              amount: float) -> None:
-        """Move a family's cash+deposit to a pop pool in
-        town, withdrawing any bank deposit first.  Used
-        only by dissolution/merger, where the family
-        leaves the families dict afterwards."""
-        if source.deposit > 0:
-            bank = next((i for i in self.base.inst.institutions
-                         if i.kind == "bank" and i.status == "operating"
-                         and i.town == source.town), None)
-            if bank is not None:
-                bank.cash -= source.deposit
-                bank.deposits -= source.deposit
-            source.cash += source.deposit
-            source.deposit = 0.0
-        amount = source.cash
-        if amount <= 0:
-            return
-        pool = next((p for p in self.pop_pools
-                     if p.town == dest_pool_town), None)
-        if pool is not None:
-            pool.cash += amount
-        source.cash = 0.0
-
     def _transfer_family_cash_to_family(self, source: Family, dest: Family) -> float:
         """P3: move a dissolving family's cash+deposit to a named
         surviving family (never back to a pool). Mirrors the
@@ -976,11 +951,8 @@ class FamiliesWorld:
         if treasury > 0:
             seller_key = f"TREASURY:{listing.company_id}"
         else:
-            pop_sellers = [(k, v) for k, v in held.items()
-                           if k.startswith("POP:") and v > 0]
-            if not pop_sellers:
-                return
-            seller_key = pop_sellers[0][0]
+            # T3: no pop pools exist; no POP: seller can exist.
+            return
         shares = min(10, int(fam.cash // (listing.price * 1.01)))
         if shares <= 0:
             return
@@ -995,10 +967,6 @@ class FamiliesWorld:
         fam.share_purchases += value + fee
         if seller_key.startswith("TREASURY:"):
             self.base._entity_add_cash(listing, value)
-        else:
-            pool = self.base._pop_pool(seller_key)
-            if pool is not None:
-                pool.cash += value
         _fex = self.base._exchange_for_country(_fc)
         if _fex is not None \
                 and _fex.status == "operating":
