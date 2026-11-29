@@ -95,7 +95,7 @@ def run() -> None:
         "## Gaps\n\n" + ("\n".join(f"- {g}" for g in gaps) + "\n" if gaps else "- none\n") +
         "\n## Checks\n\n" + "\n".join(f"- {c}" for c in checks) + "\n")
 
-    # Entities: vehicles, manufacturers, operators, pools, roads, drivers.
+    # Entities: vehicles, manufacturers, operators, roads, drivers.
     for v in world.vehicles.values():
         (VAULT / "Entities" / f"vehicle_{_slug(v.vehicle_id)}.md").write_text(
             f"# Vehicle — {v.vehicle_id}\n\n"
@@ -160,13 +160,20 @@ def run() -> None:
         lines.append(f"- {op.town}: {op.status}, formed day "
                      f"{op.formed_day}, revenue ${op.revenue_total:,.2f}, "
                      f"cash ${op.cash:,.2f}\n")
-    lines.append("\n## Private pools\n\n")
-    for pool in sorted(world.pools.values(), key=lambda p: p.town):
-        owned = [v for v in live if v.owner_kind == "private"
-                 and v.owner_id == pool.pool_id]
-        lines.append(f"- {pool.town}: {len(owned)} vehicles, cash "
-                     f"${pool.cash:,.2f} (contributions "
-                     f"${pool.contributions_total:,.2f})\n")
+    lines.append("\n## Family-owned vehicles\n\n")
+    fam_owned = [v for v in live if v.owner_kind == "private"
+                 and v.owner_id
+                 and not str(v.owner_id).startswith("pool_")]
+    fam_by_town: dict = {}
+    for v in fam_owned:
+        fam_by_town.setdefault(v.town, []).append(v)
+    for town in sorted(fam_by_town):
+        owned = fam_by_town[town]
+        ids = sorted({v.owner_id for v in owned})
+        lines.append(f"- {town}: {len(owned)} vehicles, owner families "
+                     f"{', '.join(ids)}\n")
+    lines.append(f"- Family-owned total: {len(fam_owned)} of {len(live)} "
+                 f"live vehicles\n")
     lines.append("\n## Drivers\n\n")
     for town in world.places():
         licensed = sum(1 for d in world.drivers.values()
@@ -233,7 +240,7 @@ def run() -> None:
         f"- Resales: {world.resales} totalling ${world.resale_total:,.2f}\n"
         f"- Manufacturers: {len(world.operating_manufacturers)} operating; "
         f"operators: {len(world.operating_operators)} operating; "
-        f"private pools: {len(world.pools)}\n"
+        f"family-owned vehicles: {len(fam_owned)}\n"
         f"- Passengers delivered: {world.pax_delivered:.0f} (generated "
         f"{world.pax_generated:.0f}, in transit {world.pax_in_transit:.0f}); "
         f"goods delivered: {world.goods_delivered:.0f} (generated "
@@ -254,8 +261,8 @@ def run() -> None:
         "backbone transport companies keep their fleet-sum fleets and "
         "cash, and this layer's demand is its own.  Layer totals and "
         "backbone transport totals must never be summed.\n"
-        "- Private pools are aggregate households, not named family "
-        "cash; individual private drivers are NOT claimed.\n"
+        "- Family-owned vehicles belong to named families (owner_id is "
+        "the family entity_id); individual private drivers are NOT claimed.\n"
         "- Manufacturer materials are a manufacturing ledger, not "
         "backbone construction materials.\n"
         "- Any vehicle element that did not occur in the run is proved "
