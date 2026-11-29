@@ -153,6 +153,19 @@ FUEL_FUND_SEED = 5000.0
 ROAD_FUND_SEED = 3000.0
 SUPPLIER_SEED = 10000.0
 MAX_FLEET = 10
+# Family vehicles #7 (design panel Q5, filed constants, never tuned, O7).
+RESALE_MIN_AGE_DAYS = 20.0  # C1
+RESALE_MAX_CONDITION = 0.92  # C2
+RESALE_AGE_DIVISOR_DAYS = 1000.0  # C3
+RESALE_MIN_FACTOR = 0.20  # C4
+MAX_FAMILY_VEHICLES = 3  # C5
+FAMILY_CAR_ORDER_SPEC = "car"  # C6
+FAMILY_ORDER_RATE = 1  # C7: one order per town per step
+CLOSURE_RESALE_WINDOW_DAYS = 7  # C8
+FAMILY_CASH_FLOOR = 0.0  # C9
+MIGRATION_COMPLETENESS = 1.00  # C10
+# C11 POOL_RESIDUAL_WRITEOFF is a rule, not a value: panel 2026-11-28
+# ruled (a) 3-0 that #6 P4's deletion settles C11; no retrospective row.
 
 
 def md5_offset(key: str) -> float:
@@ -792,6 +805,57 @@ class VehiclesWorld:
             return None
         fams.sort(key=lambda f: str(getattr(f, "entity_id", "")))
         return fams[0]
+
+    def compute_migration_mapping(self) -> dict:
+        """P-V1 trace-only: map pool-owned vehicles to families.
+
+        Deterministic: per town, pool-owned vehicles in vehicle_id
+        order go to the family with the fewest vehicles, tie broken
+        by lowest entity_id, cap MAX_FAMILY_VEHICLES (3); at-cap
+        families are skipped. No eligible family -> unmapped (the
+        vehicle goes to a closure listing). Pure computation: no
+        state changes, no cash moves. At P0 on ba056fee the pool is
+        already deleted (#6 P4), so the mapping is vacuous
+        (pool-owned 0, mapped 0) -- reported explicitly by the
+        probe, never a silent pass.
+        """
+        pool_owned = [v for v in (getattr(self, "vehicles", {}) or {}).values()
+                      if v.owner_kind == "private"
+                      and str(v.owner_id).startswith("pool_")
+                      and v.status != "scrapped"]
+        owned_counts: dict = {}
+        for v in (getattr(self, "vehicles", {}) or {}).values():
+            if v.owner_kind == "private" and v.status != "scrapped" \
+                    and not str(v.owner_id).startswith("pool_"):
+                owned_counts[str(v.owner_id)] = \
+                    owned_counts.get(str(v.owner_id), 0) + 1
+        mapped: dict = {}
+        unmapped = []
+        for v in sorted(pool_owned, key=lambda x: x.vehicle_id):
+            town = v.town
+            fams = [f for f in (getattr(self, "families", {}) or {}).values()
+                    if str(getattr(f, "town", "")) == str(town)]
+            fams.sort(key=lambda f: (
+                owned_counts.get(str(getattr(f, "entity_id", "")), 0),
+                str(getattr(f, "entity_id", ""))))
+            target = None
+            for f in fams:
+                fid = str(getattr(f, "entity_id", ""))
+                if owned_counts.get(fid, 0) < MAX_FAMILY_VEHICLES:
+                    target = f
+                    break
+            if target is None:
+                unmapped.append({"vehicle_id": v.vehicle_id,
+                                 "town": town,
+                                 "reason": "no_eligible_family"})
+            else:
+                fid = str(getattr(target, "entity_id", ""))
+                mapped[v.vehicle_id] = fid
+                owned_counts[fid] = owned_counts.get(fid, 0) + 1
+        total = len(pool_owned)
+        return {"pool_owned": total, "mapped": mapped,
+                "unmapped": unmapped, "vacuous": total == 0,
+                "accounted": len(mapped) + len(unmapped) == total}
 
     def _orders(self) -> None:
         # Tier A item-7 follow-up: one by-owner grouping pass instead
