@@ -8,7 +8,7 @@ identity closes), fund_to_treasury (fund payment reaches the
 level-matched treasury where the town has no families).
 pool_to_market is DELETED by the ruled P3' move (family-cash
 lane): the unconditional market debit is gone; the shadow diff
-is recorded as an anomaly, never paid. fund_to_pool is DELETED
+is recorded as an anomaly, never paid. The old fund-to-pool edge is DELETED
 by the ruled T3 move (Q5 design panel, register 5775-5783):
 the pools are gone; fund payments credit families or the
 treasury directly.
@@ -359,7 +359,7 @@ def test_market_spending_debit_deleted_after_p3(f3_150):
     # P3' re-scope (family-cash re-rule Q2, 2026-11-28): the ruled
     # P3' deletion removed the unconditional market debit, so the
     # live 150-day run carries ZERO pool_to_market rows. T3
-    # re-scope (register 5775-5783): the old fund_to_pool amount
+    # re-scope (register 5775-5783): the old fund-to-pool amount
     # is gone with the pools; the live run's fund edges are
     # fund_to_family + fund_to_treasury. The old >0 asserts are
     # void; the deletion itself is the assertion now.
