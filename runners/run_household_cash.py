@@ -10,11 +10,12 @@ run_d20.py, unified_world.py, and every integrator-owned file
 market.py, simulation.py, reporting.py, world_factory.py).
 HouseholdCashWorld arithmetic is untouched.
 
-Semantics (SETT item 13, side (a), decided): aggregate pools,
-one HouseholdCashPool record per town, keys are towns never
+Semantics (SETT item 13, side (a), decided; T3 form, Q5
+register 5741-5749): no pool exists — fund payments credit
+named families directly (or the level-matched treasury); the
+ledger holds trace/reader identities only, keys are towns never
 households. Pay-OUT rates unchanged: welfare $0.50, pension
-$1.00, unemployment $0.80 per day. The pool is a ledger in v1,
-never a rationing gate.
+$1.00, unemployment $0.80 per day.
 
 Checkpoint (panel verdict): FORMAT_VERSION is 2, no schema
 change. Checkpoints written by this runner record the wrapper
@@ -282,8 +283,9 @@ def _market_section(wrapped: Any) -> Dict[str, Any]:
     """
     market = getattr(wrapped, "_market", None)
     spending = sum(
-        pool.outflows.get("market_spending", 0.0)
-        for pool in wrapped.ledger.pools.values()
+        float(r.get("amount", 0.0))
+        for r in (getattr(wrapped.ledger, "debit_rows", None) or [])
+        if r.get("edge") == "pool_to_market"
     )
     return {
         "market_present": market is not None,
@@ -339,7 +341,7 @@ def step_leg(
         snap = wrapped.history[-1]
         pool_rows_all.extend(pool_rows(snap))
         if day % 15 == 0 or day == end_day:
-            print(f"  day {day}: pools {len(wrapped.ledger.pools)}, "
+            print(f"  day {day}: pools {snap['pool_count']}, "
                   f"balance {snap['total_balance']:.2f}", flush=True)
         if save_checkpoint_at is not None and day == save_checkpoint_at:
             checkpoint_info = save_wrapped_checkpoint(output_dir, wrapped)
@@ -388,7 +390,7 @@ def write_vault(
         "commit_hash": _commit_hash(),
         "pythonhashseed": os.environ.get("PYTHONHASHSEED", "unset"),
         "hash_randomization": sys.flags.hash_randomization,
-        "pool_count": len(wrapped.ledger.pools),
+        "pool_count": snap["pool_count"],
         "total_balance": snap["total_balance"],
         "identities_ok": wrapped.ledger.identities_ok(),
         "identity_gaps": wrapped.ledger.identity_gaps(),
