@@ -95,8 +95,9 @@ def test_removing_trace_removes_traced_payment():
 
 def test_live_trace_conserved_vs_ops_bill():
     # Live run world, 25 days: operations exist from ~day 11, so
-    # traced payments exist and sum per town per day to the ops
-    # wage bill booked at the companies.py wage-bill site.
+    # traced payments exist and sum per town per day to the wage
+    # bills booked at the companies.py wage-bill sites, and per
+    # kind per town to the aggregate traces booked in the same step.
     world = HouseholdCashWorld(base=F5World(seed=20261024))
     housing = world.base.housing
     fams_by_town = {}
@@ -116,11 +117,26 @@ def test_live_trace_conserved_vs_ops_bill():
         for town in bill_by_town:
             max_diff = max(max_diff, abs(
                 row_by_town[town] - bill_by_town[town]))
-        # Against the aggregate ops trace booked in the same step.
-        trace_ops = world._companies.wage_trace_today.get("ops") or {}
-        for town, rec in trace_ops.items():
-            assert abs(row_by_town.get(town, 0.0)
-                       - float(rec["gross"])) <= 1e-6
+        # Against the aggregate traces booked in the same step, PER
+        # KIND (#6 re-rule Q2, 2026-11-28): rows carry every bill
+        # kind (ops / services / utilities / haulers), but the old
+        # assert compared the all-kinds row sum against the
+        # ops-only gross -- it fails the first day any non-ops bill
+        # is nonzero (day 25 Fenley: the first haulers bill,
+        # company_0057 'Fenley Waste Hauling', $4.1082, traced
+        # exactly under 'haulers'). Per-kind sums conserve exactly;
+        # kinds with no bills ('module', 'grid') carry no rows and
+        # are outside this billed-payment comparison, as before.
+        row_by_kind_town: dict = {}
+        for row in rows:
+            key = (row.get("employer_kind", "?"), row["town"])
+            row_by_kind_town[key] = row_by_kind_town.get(
+                key, 0.0) + float(row["amount"])
+        trace = world._companies.wage_trace_today
+        for (kind, town), total in row_by_kind_town.items():
+            rec = (trace.get(kind) or {}).get(town)
+            assert rec is not None, (kind, town)
+            assert abs(total - float(rec["gross"])) <= 1e-6
         for row in rows:
             fam = housing.fam.families.get(row["recipient_family_id"])
             assert fam is not None

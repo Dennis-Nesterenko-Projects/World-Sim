@@ -842,7 +842,9 @@ def test_f3c_closed_op_rate_field_fails_validation():
     # closure timeline entry (reason "bankruptcy: company insolvent"
     # -- bankruptcy closes AFTER _merge_day, so a closure-day row is
     # in-bounds), remove the op from operations (rate authority then
-    # falls back to the permit join, market.py:_permit_for). Assert
+    # falls back to the permit join, market.py:_permit_for), then run
+    # the machinery orphan sweep so the op's live machine re-homes to
+    # the town depot instead of failing the clean assert. Assert
     # validate() passes clean, then forge an ordinary row (day D+1,
     # rate auth+5) and assert the field + due gaps fire and the
     # rate-mismatch + duplicate gaps do not. Falsifier: rewritten
@@ -909,6 +911,18 @@ def test_f3c_closed_op_rate_field_fails_validation():
         "contract_sold_qty": 0.0, "distributor_sold_qty": 0.0,
         "distributor_2b_qty": 0.0, "true_up": "closure"})
     del mkt.cw.operations[op_id]
+    # #6 re-rule Q2 (2026-11-28): deleting the anchor op orphans its
+    # live machine (machine_0031 on ent_fenley_iron_ore_1 -- and all
+    # 3 constructible anchors own exactly one live machine each, so
+    # no machine-less anchor exists; a machine-owner guard cannot
+    # pick). Run the production orphan sweep (machinery.py _orphans,
+    # the same sweep MachineryWorld.step runs): the machine moves to
+    # the town depot (depot_0100, Fenley) instead of failing the
+    # clean-fixture assert on a self-inflicted gap. Probed live on
+    # f14978b5: valid=True, gaps=[] after the sweep.
+    _mw = world.fertility._find_obj("MachineryWorld")
+    if _mw is not None:
+        _mw._orphans()
     valid, _, gaps = mkt.validate()
     assert valid, f"clean constructed fixture fails: {gaps[:5]}"
     # Forge an ordinary row on the closure day (day closure_day + 1,

@@ -20,9 +20,9 @@ from runners.run_long_run import check_thresholds
 from world_sim.companies import CompaniesWorld, Company, Utility
 from world_sim.environment import EnvironmentWorld
 from world_sim.services import SERVICE_NEEDS, ServicesWorld
+from world_sim.families import Family
 from world_sim.vehicles import (
     Operator,
-    PrivatePool,
     Vehicle,
     VehiclesWorld,
     repair_cost,
@@ -63,7 +63,6 @@ def test_vehicle_repair_charges_operator():
     world = VehiclesWorld.__new__(VehiclesWorld)
     world.vehicles = {}
     world.operators = {}
-    world.pools = {}
     world.out_of_service_days = 0
     world.repairs = 0
     op = Operator(operator_id="op_1", town=TOWN_IRON, cash=1000.0)
@@ -84,20 +83,22 @@ def test_vehicle_repair_charges_private_pool():
     world = VehiclesWorld.__new__(VehiclesWorld)
     world.vehicles = {}
     world.operators = {}
-    world.pools = {}
     world.out_of_service_days = 0
     world.repairs = 0
-    pool = PrivatePool(pool_id="pool_1", town=TOWN_IRON, cash=500.0)
-    world.pools[TOWN_IRON] = pool
+    fam = Family(entity_id="family_0001", name="Tamper family",
+                 town=TOWN_IRON, founder_person_id="person_0001",
+                 founder_name="Tamper Founder", tier="medium", origin="pop",
+                 cash=500.0)
+    world.families = {"family_0001": fam}
     v = Vehicle(vehicle_id="vehicle_0002", spec="car", owner_kind="private",
-                owner_id="pool_1", town=TOWN_IRON, location=TOWN_IRON,
+                owner_id="family_0001", town=TOWN_IRON, location=TOWN_IRON,
                 status="broken", repair_days_left=1)
     world.vehicles[v.vehicle_id] = v
     assert repair_cost("car") == 15.0
     world._repair()
     assert v.status == "operating"
-    assert pool.cash == 485.0
-    assert pool.repair_total == 15.0
+    assert v.condition == 0.85
+    assert fam.cash == 485.0
 
 
 def test_hunger_share_raises_health_services_demand():

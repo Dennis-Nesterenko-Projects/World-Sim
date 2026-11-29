@@ -6,6 +6,7 @@ pool_to_store rows against the market's published cumulative
 household store purchases per town.
 """
 from world_sim.cash_debit import (
+    EDGE_FAMILY_TO_STORE,
     EDGE_POOL_TO_STORE,
     CashDebitReader,
 )
@@ -67,24 +68,29 @@ def test_pool_to_store_mismatch_fails():
     assert gaps
 
 
-def test_live_publish_wiring_pool_to_store_rows_and_reader_identity():
-    # FT fix (b): LIVE wiring, not a fake market. A real
-    # HouseholdCashWorld run (default FoodChainWorld base, seed
-    # 20261024) publishes store food purchases from the live
-    # Phase 3 + arrival + Phase 4 sites; the wrapper's step()
-    # debits pool_to_store rows from the published diff; the live
-    # reader's identity holds exactly. First pool_to_store row
-    # lands day 277 (Fenley, probed live on the fix tree); the
-    # run covers exactly that day. The Fenley first publish is
-    # dust-quantity (1.99e-28) -- the town's stores acquire
-    # ~nothing that early in permanent shortage -- so this test
-    # proves the WIRING (rows + identity), not the magnitude;
-    # magnitude is the probe's job (both seeds, 360d).
+def test_live_publish_wiring_family_to_store_rows_and_reader_identity():
+    # G6 re-scope (family-cash re-rule Q2, 2026-11-28): LIVE wiring,
+    # not a fake market. A real HouseholdCashWorld run (default
+    # FoodChainWorld base, seed 20261024) publishes store food
+    # purchases from the live Phase 3 + arrival + Phase 4 sites;
+    # the wrapper's step() debits family_to_store rows from the
+    # published diff (ruled G6 move: named families pay the store,
+    # never the pool); the live reader's identity holds exactly.
+    # First family_to_store row lands day 269 (Fenley, dust
+    # 1.11e-31, family_0001 -> store company_0189); by day 277 the
+    # run carries 5 rows totalling $312.54 (Wenland $278.12,
+    # Corshire $34.42, Fenley dust 3.33e-31) and ZERO pool_to_store
+    # rows (probed live on f14978b5) -- so this test proves the
+    # WIRING (rows + identity), not the magnitude; magnitude is
+    # the probe's job (both seeds, 360d).
     world = HouseholdCashWorld(seed=20261024)
     world.run(277)
     rows = [r for r in world.ledger.debit_rows
-            if r["edge"] == EDGE_POOL_TO_STORE]
-    assert rows, "no pool_to_store rows on the live run"
+            if r["edge"] == EDGE_FAMILY_TO_STORE]
+    assert rows, "no family_to_store rows on the live run"
+    # G6: the pool edge is gone on the live run -- no pool pays a store.
+    assert not [r for r in world.ledger.debit_rows
+                if r["edge"] == EDGE_POOL_TO_STORE]
     assert world._market.household_store_purchases
     by_town = dict(world._market.household_store_purchases_by_town)
     assert by_town
@@ -93,6 +99,6 @@ def test_live_publish_wiring_pool_to_store_rows_and_reader_identity():
         row_total = sum(float(r["amount"]) for r in rows
                         if r["town"] == town)
         assert row_total == total
-    assert world.reader.maxima["pool_to_store_vs_store_sales"] == 0.0
+    assert world.reader.maxima["family_to_store_vs_store_sales"] == 0.0
     ok, _checks, gaps = world.reader.validate()
     assert ok, gaps

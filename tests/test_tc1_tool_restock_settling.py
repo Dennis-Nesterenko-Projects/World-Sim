@@ -213,9 +213,11 @@ def test_seeding_disabled_control_reproduces_baseline(
         monkeypatch):
     # Control run (seeding disabled, B1 on): reproduces the
     # RE-ANCHORED baseline exactly -- ops 16/18/19, capital
-    # $811,127.17, toolmakers 0, no seeding (mine re-rule #2,
-    # register 4970-4979 Q4). Old pins 21/21/21 + $901,017.76 are
-    # VOID. Mechanism: latch + cap fix SOLE mover (neither
+    # $800,038.31, toolmakers 0, no seeding (mine re-rule #2,
+    # register 4970-4979 Q4; family-cash re-pin: capital
+    # $811,127.17 -> $800,038.31 on the #6 tree f14978b5,
+    # measured on the full-suite run and re-probed live).
+    # Old pins 21/21/21 + $901,017.76 are VOID. Mechanism: latch + cap fix SOLE mover (neither
     # seeding-gated; feed inert in pilot/control, timber neutral).
     # Parent control toolmakers = 0 (16 is the parent SEEDED count).
     monkeypatch.setenv("TC1_DISABLE_SEEDING", "1")
@@ -224,7 +226,7 @@ def test_seeding_disabled_control_reproduces_baseline(
     assert samples[30] == 16
     assert samples[60] == 18
     assert samples[360] == 19
-    assert cw.capital == pytest.approx(811127.1688175501, abs=0.01)
+    assert cw.capital == pytest.approx(800038.307112015, abs=0.01)
     toolmakers = sum(
         1 for o in cw.operations.values()
         if getattr(o, "output", "") == "tools")

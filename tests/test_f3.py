@@ -1,10 +1,11 @@
 """F3 tests: the real household-cash pay-IN debit ledger.
 
-One per-town per-day debit row for each of three edges:
-pool_to_market (debit equals the market household-shadow diff
-AND the day-record shadow_expenditure), treasury_to_fund (fund
-pay-in equals a named treasury debit), fund_to_pool (fund
-payment equals the pool fund-inflow, fund identity closes).
+One per-town per-day debit row for each live edge:
+treasury_to_fund (fund pay-in equals a named treasury debit),
+fund_to_pool (fund payment equals the pool fund-inflow, fund
+identity closes). pool_to_market is DELETED by the ruled P3'
+move (family-cash lane): the unconditional market debit is gone;
+the shadow diff is recorded as an anomaly, never paid.
 The pool stays a ledger, never a rationing gate: a debit may
 drive it negative; the negative is published as a deficit.
 """
@@ -320,12 +321,21 @@ def test_wrapper_totals_publishes_debit_rows(f3_150):
     assert len(totals["treasuries"]) > 0
 
 
-def test_market_spending_debit_matches_shadow_and_day_record(f3_150):
+def test_market_spending_debit_deleted_after_p3(f3_150):
+    # P3' re-scope (family-cash re-rule Q2, 2026-11-28): the ruled
+    # P3' deletion removed the unconditional market debit, so the
+    # live 150-day run carries ZERO pool_to_market rows (probed live
+    # on f14978b5: amount_by_edge holds treasury_to_fund
+    # $991,139.57 + fund_to_pool $580,924.83 only). The old >0
+    # asserts are void; the deletion itself is the assertion now.
+    # The maxima / day-record legs below still hold (both 0.0 /
+    # empty on the live run).
     totals = f3_150.totals()
     reader = totals["reader"]
-    assert reader["amount_by_edge"].get(EDGE_POOL_TO_MARKET, 0.0) > 0.0
-    assert reader["rows_by_edge"].get(EDGE_POOL_TO_MARKET, 0) > 0
-    # Contract leg (b1): debit equals the shadow diff.
+    assert reader["amount_by_edge"].get(EDGE_POOL_TO_MARKET, 0.0) == 0.0
+    assert reader["rows_by_edge"].get(EDGE_POOL_TO_MARKET, 0) == 0
+    # Contract leg (b1) is VOID with the debit deleted: no debit
+    # exists to equal the shadow diff.
     assert reader["maxima"]["pool_to_market_vs_shadow"] <= TOL
     # Cross-check: debit equals the day-record shadow, except on
     # distributor closure days, where a closure sale adds shadow

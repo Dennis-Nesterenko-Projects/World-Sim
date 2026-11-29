@@ -2807,6 +2807,10 @@ def declare_war(layer, country: str, war_id: str, staff: float,
     cost = assess_declaration_cost(layer, country, war_id, staff, scope)
     total = float(cost.total_first_month)
     government.add_spending(total)
+    if household_cash_ledger is None:
+        # P3 disposition: no pool exists, so no bonds are raised
+        # from household cash; the declaration cost stands.
+        return {"cost": cost, "raised": 0.0, "contributions": []}
     towns = sorted(set(towns)) if towns else []
     share = total / len(towns) if towns else 0.0
     raised = 0.0

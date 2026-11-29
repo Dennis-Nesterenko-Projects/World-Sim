@@ -320,18 +320,11 @@ class ExchangeWorld:
         return None
 
     def _seed_pop_pools(self) -> List[PopWealthPool]:
-        # REGISTRY (phase 2): one pool per town per tier for
-        # every registry town (first-entry-only: the same three
-        # towns, same pops, same order as the old literal).
-        pools: List[PopWealthPool] = []
-        mix = {"low": 0.70, "medium": 0.29, "high": 0.009, "elite": 0.001}
-        for town, tobj in self.cw.towns.items():
-            pop = tobj.population
-            for tier, share in mix.items():
-                cash = pop * 2.0 * share
-                pools.append(PopWealthPool(town=town, tier=tier,
-                                           cash=cash, cash_start=cash))
-        return pools
+        # P2': the $2/capita seed is DELETED (seeded from
+        # already-seeded pop pools: invented wealth, no payer).
+        # Pop pools start empty; wealth arrives only through
+        # traced flows (trades, dividends, family purchases).
+        return []
 
     def _pop_pool(self, key: str) -> Optional[PopWealthPool]:
         # key format: "POP:<town>:<tier>"; pools are seeded once
@@ -347,6 +340,77 @@ class ExchangeWorld:
             if pool.town == parts[1] and pool.tier == parts[2]:
                 return pool
         return None
+
+    def migrate_pop_holding_to_family(self, ticker: str, pop_key: str, family_id: str):
+        """P2': move one POP: holding to a named family by purchase
+        at the live listing price (real transfer, no allocation):
+        the family pays the pool, shares re-key POP: -> FAM:.
+        Returns the migration row, or None when the family cannot
+        pay, the pool/holding/listing is missing, or shares are 0."""
+        held = self.holdings.get(ticker, {})
+        shares = int(held.get(pop_key, 0))
+        if shares <= 0:
+            return None
+        fam = getattr(self, "family_accounts", {}).get(family_id)
+        if fam is None:
+            return None
+        listing = next((l for l in self.listings if l.ticker == ticker), None)
+        if listing is None:
+            return None
+        value = float(shares) * float(listing.price)
+        if float(getattr(fam, "cash", 0.0)) < value:
+            return None
+        pool = self._pop_pool(pop_key)
+        if pool is None:
+            return None
+        fam.cash -= value
+        pool.cash += value
+        held.pop(pop_key, None)
+        fam_key = f"FAM:{family_id}"
+        held[fam_key] = held.get(fam_key, 0) + shares
+        basis = getattr(self, "_cost_basis", None)
+        if isinstance(basis, dict):
+            basis[(ticker, fam_key)] = [shares, value]
+        versions = getattr(self, "_holdings_version", None)
+        if isinstance(versions, dict):
+            versions[ticker] = versions.get(ticker, 0) + 1
+        row = {"ticker": ticker, "pop_key": pop_key, "family_id": family_id,
+               "shares": shares, "price": float(listing.price), "value": value}
+        rows = getattr(self, "pop_migration_rows", None)
+        if rows is None:
+            rows = self.pop_migration_rows = []
+        rows.append(row)
+        return row
+
+    def migrate_all_pop_holdings(self) -> dict:
+        """P2' driver: offer every POP: holding to a named family in
+        the pool's town (first family by entity_id with enough cash).
+        Holdings no family can pay stay POP: and are listed under
+        "skipped": POP: holdings == 0 after P2' is then a build
+        outcome, not a form guarantee."""
+        moved = []
+        skipped = []
+        for ticker, held in list(self.holdings.items()):
+            for pop_key in [k for k in list(held) if k.startswith("POP:")]:
+                shares = int(held.get(pop_key, 0))
+                if shares <= 0:
+                    continue
+                town = pop_key.split(":")[1] if len(pop_key.split(":")) > 1 else ""
+                fams = [f for f in getattr(self, "family_accounts", {}).values()
+                        if str(getattr(f, "town", "")) == town]
+                fams.sort(key=lambda f: str(getattr(f, "entity_id", "")))
+                row = None
+                for fam in fams:
+                    row = self.migrate_pop_holding_to_family(
+                        ticker, pop_key, str(getattr(fam, "entity_id", "")))
+                    if row is not None:
+                        break
+                if row is not None:
+                    moved.append(row)
+                else:
+                    skipped.append({"ticker": ticker, "pop_key": pop_key,
+                                    "shares": shares})
+        return {"moved": moved, "skipped": skipped}
 
     def pop_holdings(self) -> Dict[str, Dict[str, int]]:
         """Pop investor holdings, separately from company/bank
