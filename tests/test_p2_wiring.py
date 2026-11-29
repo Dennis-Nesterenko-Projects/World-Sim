@@ -79,7 +79,7 @@ def test_vehicle_repair_charges_operator():
     assert op.repair_total == 20.0
 
 
-def test_vehicle_repair_charges_private_pool():
+def test_vehicle_repair_charges_owner_family():
     world = VehiclesWorld.__new__(VehiclesWorld)
     world.vehicles = {}
     world.operators = {}

@@ -54,6 +54,10 @@ EDGE_POOL_TO_STORE = "pool_to_store"
 EDGE_FAMILY_TO_STORE = "family_to_store"
 EDGE_TREASURY_TO_DEPOT = "treasury_to_depot"
 EDGE_DEPOT_TO_TREASURY = "depot_to_treasury"
+# Family vehicles #7 (P-V3): named family vehicle payments.
+EDGE_FAMILY_TO_MANUFACTURER = "family_to_manufacturer"
+EDGE_FAMILY_TO_FUEL_FUND = "family_to_fuel_fund"
+EDGE_FAMILY_TO_OPERATOR = "family_to_operator"
 
 FUND_KINDS = ("welfare", "pension", "unemployment")
 
@@ -66,6 +70,7 @@ class DebitRow:
     town: str
     kind: str  # market_spending | welfare | pension | unemployment
                # | mobilisation | store_payment
+               # | vehicle_purchase | vehicle_fuel | vehicle_resale
     amount: float
     payer: str  # pool:<town> | treasury:<gov_id> | fund:<kind>:<town>
     payee: str  # market:<town> | fund:<kind>:<town> | pool:<town>

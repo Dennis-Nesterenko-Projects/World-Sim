@@ -84,8 +84,14 @@ def test_driver_training_graduates_to_licensed():
 
 
 def test_full_world_short_run_validates():
+    # P-V3: 30 days, not 10 -- family orders wait until a family
+    # can afford the 178.80 build price (order rule), so the first
+    # manufacture lands days 12-24, not day ~5 as under P4 (which
+    # ordered regardless of affordability). V-E1 pins the day-30
+    # family-owned vehicle, so a 30-day short run still asserts
+    # manufacture, vehicles, and fuel.
     world = VehiclesWorld(seed=20261024)
-    for _ in range(10):
+    for _ in range(30):
         world.step()
     passed, checks, gaps = world.validate()
     assert passed, gaps
@@ -93,3 +99,210 @@ def test_full_world_short_run_validates():
     assert len(world.vehicles) >= 1
     assert world.pax_delivered >= 0
     assert world.fuel_consumed > 0
+
+
+def test_resale_family_buyer_pays_named_with_row():
+    # V-RESALE (family vehicles #7, P-V3): age 30.0, condition
+    # 0.50, family cash >= resale_price -> ownership moves, both
+    # cash legs exact, resales == 1, one vehicle_resale DebitRow.
+    from world_sim.families import Family
+    from world_sim.vehicles import Operator
+    world = VehiclesWorld.__new__(VehiclesWorld)
+    world.day = 1
+    world.vehicles = {}
+    world.operators = {}
+    world.families = {}
+    world.resales = 0
+    world.resale_total = 0.0
+    world.events = []
+    op = Operator(operator_id="operator_0001", town=TOWN_IRON,
+                  status="operating", cash=1000.0)
+    world.operators[op.operator_id] = op
+    price = resale_price("car", 30.0, 0.50)
+    fam = Family(entity_id="family_0001", name="family_0001",
+                 town=TOWN_IRON, founder_person_id="person_0001",
+                 founder_name="person_0001", tier="medium",
+                 origin="pop", cash=price + 100.0)
+    world.families[fam.entity_id] = fam
+    v = Vehicle(vehicle_id="vehicle_0001", spec="car",
+                owner_kind="operator", owner_id=op.operator_id,
+                town=TOWN_IRON, location=TOWN_IRON,
+                status="operating", age_days=30.0, condition=0.50)
+    world.vehicles[v.vehicle_id] = v
+    world._resale()
+    assert v.owner_kind == "private"
+    assert v.owner_id == fam.entity_id
+    assert fam.cash == 100.0
+    assert op.cash == 1000.0 + price
+    assert op.sale_total == price
+    assert world.resales == 1
+    assert world.resale_total == price
+    assert fam.vehicle_purchase_total == price
+    rows = [r for r in world.vehicle_debit_rows
+            if r.kind == "vehicle_resale"]
+    assert len(rows) == 1
+    row = rows[0]
+    assert row.amount == price
+    assert row.payer == fam.entity_id
+    assert row.payee == op.operator_id
+    assert row.balance_before == price + 100.0
+    assert row.balance_after == 100.0
+    assert row.balance_before - row.amount == row.balance_after
+
+
+def test_close_operator_zero_family_town_lists_and_scraps():
+    # V-CLOSE-ZERO (family vehicles #7, P-V3; panel Q2): a closing
+    # operator in a town with no family lists the vehicle and
+    # scraps it at once (reason no_family_in_town, scrap on the
+    # listing day), counted per town.
+    from world_sim.vehicles import Operator
+    world = VehiclesWorld.__new__(VehiclesWorld)
+    world.day = 5
+    world.vehicles = {}
+    world.operators = {}
+    world.families = {}
+    world.scrapped = 0
+    op = Operator(operator_id="operator_0001", town=TOWN_IRON,
+                  status="closed", cash=1000.0)
+    world.operators[op.operator_id] = op
+    v = Vehicle(vehicle_id="vehicle_0001", spec="car",
+                owner_kind="operator", owner_id=op.operator_id,
+                town=TOWN_IRON, location=TOWN_IRON,
+                status="operating", age_days=10.0, condition=0.80)
+    world.vehicles[v.vehicle_id] = v
+    world._close_operator(op)
+    assert v.status == "scrapped"
+    assert world.scrapped == 1
+    assert len(world.closure_scrapped) == 1
+    rec = world.closure_scrapped[0]
+    assert rec["reason"] == "no_family_in_town"
+    assert rec["listed_day"] == 5
+    assert rec["scrap_day"] == 5
+    assert world.vehicles_scrapped_no_family_town[TOWN_IRON] == 1
+    assert world.closure_listings == {}
+
+
+def test_closure_listing_sale_within_window():
+    # V-CLOSE-ORDER (sale leg): a listed vehicle sells to the
+    # first affording under-cap family in town within the 7-day
+    # window, at the frozen listing price.
+    from world_sim.families import Family
+    from world_sim.vehicles import Operator
+    world = VehiclesWorld.__new__(VehiclesWorld)
+    world.day = 5
+    world.vehicles = {}
+    world.operators = {}
+    world.families = {}
+    world.resales = 0
+    world.resale_total = 0.0
+    world.scrapped = 0
+    world.events = []
+    op = Operator(operator_id="operator_0001", town=TOWN_IRON,
+                  status="closed", cash=1000.0)
+    world.operators[op.operator_id] = op
+    price = resale_price("car", 30.0, 0.50)
+    fam = Family(entity_id="family_0001", name="family_0001",
+                 town=TOWN_IRON, founder_person_id="person_0001",
+                 founder_name="person_0001", tier="medium",
+                 origin="pop", cash=price + 50.0)
+    world.families[fam.entity_id] = fam
+    v = Vehicle(vehicle_id="vehicle_0001", spec="car",
+                owner_kind="operator", owner_id=op.operator_id,
+                town=TOWN_IRON, location=TOWN_IRON,
+                status="operating", age_days=30.0, condition=0.50)
+    world.vehicles[v.vehicle_id] = v
+    world._close_operator(op)
+    assert v.vehicle_id in world.closure_listings
+    assert world.closure_listings[v.vehicle_id]["price"] == price
+    assert world.closure_listings[v.vehicle_id]["listed_day"] == 5
+    world._process_closure_listings()
+    assert v.owner_kind == "private"
+    assert v.owner_id == fam.entity_id
+    assert fam.cash == 50.0
+    assert world.resales == 1
+    assert world.closure_listings == {}
+
+
+def test_closure_listing_scraps_at_window_expiry():
+    # V-CLOSE-ORDER (scrap leg): no affording family in 7 days ->
+    # scrap on listed_day + 7, reason no_buyer_in_window. The
+    # listing survives day listed_day + 6.
+    from world_sim.families import Family
+    from world_sim.vehicles import Operator
+    world = VehiclesWorld.__new__(VehiclesWorld)
+    world.day = 5
+    world.vehicles = {}
+    world.operators = {}
+    world.families = {}
+    world.resales = 0
+    world.resale_total = 0.0
+    world.scrapped = 0
+    world.events = []
+    op = Operator(operator_id="operator_0001", town=TOWN_IRON,
+                  status="closed", cash=1000.0)
+    world.operators[op.operator_id] = op
+    price = resale_price("car", 30.0, 0.50)
+    fam = Family(entity_id="family_0001", name="family_0001",
+                 town=TOWN_IRON, founder_person_id="person_0001",
+                 founder_name="person_0001", tier="medium",
+                 origin="pop", cash=10.0)
+    world.families[fam.entity_id] = fam
+    v = Vehicle(vehicle_id="vehicle_0001", spec="car",
+                owner_kind="operator", owner_id=op.operator_id,
+                town=TOWN_IRON, location=TOWN_IRON,
+                status="operating", age_days=30.0, condition=0.50)
+    world.vehicles[v.vehicle_id] = v
+    world._close_operator(op)
+    assert v.vehicle_id in world.closure_listings
+    world.day = 11
+    world._process_closure_listings()
+    assert v.status == "operating"
+    assert v.vehicle_id in world.closure_listings
+    world.day = 12
+    world._process_closure_listings()
+    assert v.status == "scrapped"
+    assert world.scrapped == 1
+    assert len(world.closure_scrapped) == 1
+    rec = world.closure_scrapped[0]
+    assert rec["reason"] == "no_buyer_in_window"
+    assert rec["listed_day"] == 5
+    assert rec["scrap_day"] == 12
+    assert world.closure_listings == {}
+
+
+def test_no_private_pool_or_seed_remains_in_vehicles_source():
+    # V-NO50 (family vehicles #7, P-V3): the pool, its seed, and
+    # the $50 top-up are gone from vehicles.py -- definition and
+    # references alike.
+    import inspect
+    import world_sim.vehicles as veh_mod
+    src = inspect.getsource(veh_mod)
+    for banned in ("PRIVATE_SEED", "PrivatePool", "contributions_total",
+                   "pool.cash += 50"):
+        assert banned not in src, banned
+
+
+def test_family_vehicle_payments_reconcile_over_75_days():
+    # V-IDENT + V-E3 (family vehicles #7, P-V3): a 75-day run
+    # writes >= 1 vehicle_purchase row; every row balances and
+    # the per-family row sums equal the family vehicle totals.
+    world = VehiclesWorld(seed=20261024)
+    for _ in range(75):
+        world.step()
+    rows = [r for r in world.vehicle_debit_rows
+            if r.kind == "vehicle_purchase"]
+    assert len(rows) >= 1
+    for r in world.vehicle_debit_rows:
+        assert abs((r.balance_before - r.amount)
+                   - r.balance_after) < 1e-6
+    for fam in world.families.values():
+        fam_rows = [r for r in world.vehicle_debit_rows
+                    if r.payer == fam.entity_id]
+        purch = sum(r.amount for r in fam_rows
+                    if r.kind in ("vehicle_purchase", "vehicle_resale"))
+        fuel = sum(r.amount for r in fam_rows
+                   if r.kind == "vehicle_fuel")
+        assert abs(purch - fam.vehicle_purchase_total) < 1e-6
+        assert abs(fuel - fam.vehicle_fuel_total) < 1e-6
+    passed, _checks, gaps = world.validate()
+    assert passed, gaps
