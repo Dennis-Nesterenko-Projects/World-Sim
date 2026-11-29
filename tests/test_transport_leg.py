@@ -362,6 +362,26 @@ def test_integration_60_day_run_validate_and_no_split():
         if s.status in ("in_transit", "buffered", "delivered",
                         "damaged"):
             assert abs(s.loaded_qty - s.qty) < 1e-9
+    # V-DRIVER (family vehicles #7, P-V3; C11/R6/V-DRIVER panel):
+    # the leg-shaped registry call -- reg.validate with the leg's
+    # _country_of (settlement towns resolved via the expansion
+    # layer) -- passes. The bare reg.validate(cw) call is NOT the
+    # check: it omits settlement resolution and reports the
+    # Thornwick settlement as unclaimed.
+    reg = w._register()
+    _exp = w._find_obj("ExpansionWorld")
+
+    def _country_of(_town):
+        if _exp is not None:
+            for _s in _exp.settlements:
+                if _s.name == _town:
+                    return _exp._settlement_country(_s)
+        return None
+
+    _reg_checks, reg_gaps = reg.validate(cw=w.cw, country_of=_country_of)
+    assert reg_gaps == [], reg_gaps
+    # V-LEG: zero leg transfers name a family.
+    assert all("family_" not in str(t) for t in w.transfers)
     # At least one shipment loads in 60 days (spot lumber/metal).
     assert any(s.status in ("in_transit", "buffered", "delivered",
                             "damaged", "empty_done")

@@ -706,8 +706,11 @@ def test_per_leg_true_up_rows_and_exact_sum(tmp_path):
     # (single-test re-run agrees exactly, (98, 0); the per-leg
     # exact-sum assertions above all pass, worst deviation
     # 4.44e-16 <= 1e-6 -- only the count moved).
-    assert (n_term, n_close) == (98, 0), \
-        "fixture true-up rows changed (family-cash re-rule panel pin: 98 terminal / 0 closure)"
+    # Family-vehicles #7 re-pin: 98 -> 101 terminal on the 759fcd33 tree
+    # (single-test re-run agrees exactly, (101, 0); the per-leg
+    # exact-sum assertions above all pass -- only the count moved).
+    assert (n_term, n_close) == (101, 0), \
+        "fixture true-up rows changed (family-vehicles #7 re-pin panel pin: 101 terminal / 0 closure)"
     for (sday, oid), (sc, sd, ss) in sorted(pair_sum.items()):
         assert sc == pytest.approx(
             float(mkt.contract_sold_by_op.get((sday, oid), 0.0)), abs=TOL)
@@ -901,10 +904,33 @@ def test_contract_and_distributor_netting_reduces_capital_payment(canonical360):
     # in the re-baselined run, or any netting identity fails. The
     # 8668.17 is the fix-6 reference level, never a pin: the test
     # asserts the buys==sales identity and the counts, not the value.
+    # Vehicles #7 re-pin panel Q2 (2026-11-28) RE-SCOPE: the old
+    # premise -- a distributor buy on day D implies the day-D+1 row
+    # nets distributor_sold_qty > 0 -- is FALSE. _merge_day nets
+    # each leg capped at the booking basis in fixed order (spot,
+    # contract, distributor; companies.py _merge_day), so a leg nets
+    # min(writer qty, residual basis), which is 0 when the basis is
+    # 0 or already consumed by an earlier leg. Measured on the P-V3
+    # tree (759fcd33, canonical360, PYTHONHASHSEED=0): the old
+    # assert fails on 6 distributor pairs, every one floating-point
+    # dust (writer 1.4495319133436092e-31 to 4.8317730444786977e-31)
+    # with booking basis 0.0 (actual output 0.0, margin_due 0.0,
+    # spot 0.0, contract 0.0); first hit sale day 298 / row day 299,
+    # ent_fenley_food_5. The Fenley food distributor holds stock 0.0
+    # throughout (the dust is bought and sold the same day); no
+    # day-299 buy exists and Fenley food demand is flat (~880/day),
+    # so no demand-side reading is available here. The test now
+    # asserts the exact capped netting per leg instead of "> 0.0":
+    # a netting break (wrong leg, wrong order, uncapped netting)
+    # still fails; a 0 forced by the cap passes. Falsifier: any
+    # leg's netted qty != min(writer qty, residual basis), any
+    # margin identity failure, checked_c == 0, checked_d == 0, or
+    # buys != sales.
     mkt = canonical360.market
     comp = canonical360.fertility._find_obj("CompaniesWorld")
     by_day_op = {(int(r["day"]), str(r["operation_id"])): r
                  for r in comp.spot_margin_rows if not r.get("true_up")}
+    aod = getattr(comp, "actual_output_by_day", {}) or {}
     checked_c = checked_d = 0
     for (day, op_id), qty in sorted(mkt.contract_sold_by_op.items()):
         if day + 1 > 360 or float(qty) <= 0.0:
@@ -912,7 +938,15 @@ def test_contract_and_distributor_netting_reduces_capital_payment(canonical360):
         nxt = by_day_op.get((day + 1, op_id))
         if nxt is None:
             continue
-        assert float(nxt.get("contract_sold_qty", 0.0)) > 0.0
+        _rec = aod.get(day + 1, {}).get(op_id)
+        _rate = float(nxt["margin_rate"])
+        _basis = float(_rec["actual"]) if _rec is not None else (
+            float(nxt["margin_due"]) / _rate if _rate > 0 else 0.0)
+        _spot_net = min(float(mkt.spot_sold_by_op.get((day, op_id), 0.0)),
+                        _basis)
+        _expected_c = min(float(qty), max(0.0, _basis - _spot_net))
+        assert float(nxt.get("contract_sold_qty", 0.0)) == pytest.approx(
+            _expected_c, abs=TOL)
         assert float(nxt["margin_paid_from_capital"]) == pytest.approx(
             float(nxt["margin_due"]) - float(nxt["margin_on_sold"]),
             abs=TOL)
@@ -923,7 +957,19 @@ def test_contract_and_distributor_netting_reduces_capital_payment(canonical360):
         nxt = by_day_op.get((day + 1, op_id))
         if nxt is None:
             continue
-        assert float(nxt.get("distributor_sold_qty", 0.0)) > 0.0
+        _rec = aod.get(day + 1, {}).get(op_id)
+        _rate = float(nxt["margin_rate"])
+        _basis = float(_rec["actual"]) if _rec is not None else (
+            float(nxt["margin_due"]) / _rate if _rate > 0 else 0.0)
+        _spot_net = min(float(mkt.spot_sold_by_op.get((day, op_id), 0.0)),
+                        _basis)
+        _rem = max(0.0, _basis - _spot_net)
+        _contract_net = min(
+            float(mkt.contract_sold_by_op.get((day, op_id), 0.0)), _rem)
+        _rem -= _contract_net
+        _expected_d = min(float(qty), _rem)
+        assert float(nxt.get("distributor_sold_qty", 0.0)) == pytest.approx(
+            _expected_d, abs=TOL)
         assert float(nxt["margin_paid_from_capital"]) == pytest.approx(
             float(nxt["margin_due"]) - float(nxt["margin_on_sold"]),
             abs=TOL)

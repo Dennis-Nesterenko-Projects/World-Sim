@@ -20,20 +20,20 @@ def _world_with_fleet():
     world.vehicles = {}
     world.drivers = {}
     world.day = 10
-    # (id, spec, owner_kind, location, status)
+    # (id, spec, owner_kind, owner_id, location, status)
     fleet = [
-        ("v1", "bus", "operator", TOWN_IRON, "operating"),
-        ("v2", "truck", "operator", TOWN_IRON, "operating"),
-        ("v3", "car", "private", TOWN_IRON, "operating"),
-        ("v4", "bus", "operator", TOWN_IRON, "broken"),
-        ("v5", "bus", "operator", "in_transit", "operating"),
-        ("v6", "car", "private", TOWN_GRAIN, "operating"),
-        ("v7", "van", "operator", TOWN_IRON, "operating"),
-        ("v8", "van", "private", TOWN_IRON, "scrapped"),
+        ("v1", "bus", "operator", "operator_0001", TOWN_IRON, "operating"),
+        ("v2", "truck", "operator", "operator_0001", TOWN_IRON, "operating"),
+        ("v3", "car", "private", "family_0001", TOWN_IRON, "operating"),
+        ("v4", "bus", "operator", "operator_0001", TOWN_IRON, "broken"),
+        ("v5", "bus", "operator", "operator_0001", "in_transit", "operating"),
+        ("v6", "car", "private", "family_0002", TOWN_GRAIN, "operating"),
+        ("v7", "van", "operator", "operator_0001", TOWN_IRON, "operating"),
+        ("v8", "van", "private", "family_0001", TOWN_IRON, "scrapped"),
     ]
-    for vid, spec, kind, loc, status in fleet:
+    for vid, spec, kind, oid, loc, status in fleet:
         world.vehicles[vid] = Vehicle(
-            vehicle_id=vid, spec=spec, owner_kind=kind, owner_id="o",
+            vehicle_id=vid, spec=spec, owner_kind=kind, owner_id=oid,
             town=TOWN_IRON, location=loc, status=status)
     # (id, town, licensed, status)
     drivers = [

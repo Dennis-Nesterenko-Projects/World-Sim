@@ -59,11 +59,12 @@ preset lists:
   moves.  Scrapping at $0 on closure is no longer the
   only end: sales, prices, and scrapped vehicles are
   reported separately.
-* PRIVATE OWNERSHIP: a private pool per town (aggregate
-  households, reported as a pool -- individual private
-  drivers are NOT claimed) can own vehicles, make personal
-  trips, and buy used vehicles.  Personal travel demand
-  is reported separately from commercial demand.
+* PRIVATE OWNERSHIP: named families own private vehicles
+  (family cash, reported per family -- the per-town private
+  pool was deleted by lane 6 P4 and the family-vehicle lane
+  #7) can own vehicles, make personal trips, and buy used
+  vehicles.  Personal travel demand is reported separately
+  from commercial demand.
 * DRIVER LICENSING: drivers are entities with a licence
   state.  Training takes 5 days in a per-town training
   queue and graduates to licensed.  A commercial vehicle
@@ -92,16 +93,16 @@ preset lists:
 
 ACCOUNTING BOUNDARY (read this before claiming integration)
 -----------------------------------------------------------
-All cash in this layer -- manufacturers, operators, private
-pools, the fuel fund, the road fund, the material supplier
--- is THIS layer's ledger, seeded as documented primitives
-(like the central bank's $20,000 reserves seed and the
-expansion layer's $5,000 settlement seed).  It is never
-added to a backbone total, and backbone ledgers are never
-mutated by this layer: backbone transport companies keep
-their own fleets and cash, backbone families keep their
-own books (private pools are aggregate pools, not family
-cash), and backbone construction materials are never
+All cash in this layer -- manufacturers, operators, family
+vehicle owners, the fuel fund, the road fund, the material
+supplier -- is THIS layer's ledger, seeded as documented
+primitives (like the central bank's $20,000 reserves seed
+and the expansion layer's $5,000 settlement seed).  It is
+never added to a backbone total, and backbone ledgers are
+never mutated by this layer: backbone transport companies
+keep their own fleets and cash, backbone families keep their
+own books (private vehicles are family-owned, paid from
+family cash), and backbone construction materials are never
 drawn.  Layer passenger/goods totals overlap the backbone
 transport totals by design (both move people and goods
 between the same towns) and must NEVER be summed.
@@ -120,6 +121,10 @@ from typing import Dict, List, Optional, Tuple
 from world_sim.security_forces import SecurityForcesWorld
 from world_sim.services import TOWNS, TOWN_POPULATION
 from world_sim.transport import ROUTE_DISTANCE, route_key
+# Family vehicles #7 (P-V3): named family payments write DebitRows.
+from world_sim.cash_debit import (
+    DebitRow, EDGE_FAMILY_TO_FUEL_FUND, EDGE_FAMILY_TO_MANUFACTURER,
+    EDGE_FAMILY_TO_OPERATOR, TOLERANCE)
 
 # Vehicle specs: general rows.  pax, goods, speed km/day, build
 # cost (materials + labour, before margin), maintenance/day,
@@ -148,11 +153,27 @@ WAGE = 2.0
 REPAIR_DAYS = 2
 OPERATOR_SEED = 1000.0
 MANUFACTURER_SEED = 1000.0
-PRIVATE_SEED = 500.0
+# The per-town private-pool seed constant (was 500.0) is deleted
+# by family vehicles #7 (P-V3, C13): the per-town private pool
+# was deleted by lane 6 P4 and its seed was invented money with
+# no payer; no replacement seed, no pool, no re-valuation.
 FUEL_FUND_SEED = 5000.0
 ROAD_FUND_SEED = 3000.0
 SUPPLIER_SEED = 10000.0
 MAX_FLEET = 10
+# Family vehicles #7 (design panel Q5, filed constants, never tuned, O7).
+RESALE_MIN_AGE_DAYS = 20.0  # C1
+RESALE_MAX_CONDITION = 0.92  # C2
+RESALE_AGE_DIVISOR_DAYS = 1000.0  # C3
+RESALE_MIN_FACTOR = 0.20  # C4
+MAX_FAMILY_VEHICLES = 3  # C5
+FAMILY_CAR_ORDER_SPEC = "car"  # C6
+FAMILY_ORDER_RATE = 1  # C7: one order per town per step
+CLOSURE_RESALE_WINDOW_DAYS = 7  # C8
+FAMILY_CASH_FLOOR = 0.0  # C9
+MIGRATION_COMPLETENESS = 1.00  # C10
+# C11 POOL_RESIDUAL_WRITEOFF is a rule, not a value: panel 2026-11-28
+# ruled (a) 3-0 that #6 P4's deletion settles C11; no retrospective row.
 
 
 def md5_offset(key: str) -> float:
@@ -330,6 +351,22 @@ class VehiclesWorld:
         self.road_fund_out = 0.0
         self.supplier_cash = SUPPLIER_SEED
         self.supplier_sales = 0.0
+        # P-V2: ownership-migration records (one per migrated vehicle,
+        # $0 cash moved; vacuous at P0 -- the pool is already deleted).
+        self.migration_records: List[dict] = []
+        # P-V3: named family payments. vehicle_debit_rows holds one
+        # DebitRow per family payment (purchase/fuel/resale);
+        # closure_listings holds ACTIVE listings only (vehicle_id ->
+        # listing record); closure_scrapped records every listing
+        # that ended in scrap; vehicle_shortfall_records records
+        # every refused/deferred/grounded vehicle payment;
+        # vehicles_scrapped_no_family_town counts scraps in towns
+        # with no family to sell to, per town (0 where none).
+        self.vehicle_debit_rows: List[DebitRow] = []
+        self.closure_listings: Dict[str, dict] = {}
+        self.closure_scrapped: List[dict] = []
+        self.vehicle_shortfall_records: List[dict] = []
+        self.vehicles_scrapped_no_family_town: Dict[str, int] = {}
         self._first_events: set = set()
 
     # -- helpers ------------------------------------------------------
@@ -481,6 +518,10 @@ class VehiclesWorld:
                 self.fuel_stock: Dict[str, float] = {t: 500.0 for t in places}
             for town in places:
                 self.fuel_stock.setdefault(town, 500.0)
+            # P-V2: ownership migration (idempotent; vacuous at P0 --
+            # no pool-owned vehicle exists after #6 P4). Runs before
+            # any owner-charging logic so the step sees migrated owners.
+            self.apply_migration()
             self._arrivals()
             self._repair()
             self._form_operators(places)
@@ -490,6 +531,12 @@ class VehiclesWorld:
             self._manufacturing()
             self._orders()
             self._resale()
+            # P-V3: closure listings -- offer listed vehicles to
+            # families in town (7-day window, frozen price) before
+            # demand is generated, so a vehicle bought today can
+            # carry personal demand today, and a listed vehicle
+            # never dispatches while listed.
+            self._process_closure_listings()
             self._generate_demand(places)
             self._dispatch_commercial(places)
             # Border core: dispatch border-queue legs from
@@ -547,11 +594,14 @@ class VehiclesWorld:
         for v in self.vehicles.values():
             if v.status == "broken":
                 self.out_of_service_days += 1
+                # P-V3: a listed vehicle is sold as-is -- no repair
+                # is charged to a closing operator and the frozen
+                # listing price must not stale.
+                if v.vehicle_id in (getattr(self, "closure_listings", {})
+                                    or {}):
+                    continue
                 v.repair_days_left -= 1
                 if v.repair_days_left <= 0:
-                    v.status = "operating"
-                    v.condition = 0.85
-                    self.repairs += 1
                     # P2 wiring: a completed repair charges the
                     # documented per-spec price from the owning
                     # operator or owning family, so breakdowns are
@@ -562,19 +612,30 @@ class VehiclesWorld:
                         if op is not None:
                             op.cash -= cost
                             op.repair_total += cost
+                        v.status = "operating"
+                        v.condition = 0.85
+                        self.repairs += 1
                     else:
-                        fam = self._family_payer_for_town(v.town)
-                        if fam is not None and fam.cash >= cost:
-                            fam.cash -= cost
-                        elif fam is not None:
-                            self.events.append(
-                                f"Day {self.day}: private repair ${cost:,.2f} "
-                                f"unfunded in {v.town} (family {fam.entity_id} "
-                                f"cash ${fam.cash:,.2f})")
+                        # P-V3: the OWNER family pays (own-account
+                        # debit, no row). On success the repair
+                        # completes; on failure the vehicle stays
+                        # broken and the charge is retried daily
+                        # (repair_days_left stays <= 0), with a
+                        # shortfall record naming the family.
+                        fam = (getattr(self, "families", {}) or {}).get(
+                            v.owner_id)
+                        if self._family_own_cost(
+                                fam, cost, "vehicle_repair",
+                                v.vehicle_id):
+                            v.status = "operating"
+                            v.condition = 0.85
+                            self.repairs += 1
                         else:
-                            self.events.append(
-                                f"Day {self.day}: private repair ${cost:,.2f} "
-                                f"unfunded in {v.town} (no family record)")
+                            self._record_vehicle_shortfall(
+                                fam, v.town, v.vehicle_id,
+                                "vehicle_repair", cost,
+                                "no_owner_family" if fam is None
+                                else "unaffordable")
 
     def _form_operators(self, places: List[str]) -> None:
         for town in places:
@@ -681,9 +742,14 @@ class VehiclesWorld:
             if mfr.distress_days >= 10:
                 mfr.status = "closed"
         # Vehicle maintenance: flat per present operating vehicle,
-        # paid by its owner (operator or private pool).
+        # paid by its owner (operator or owning family).
         for v in self.vehicles.values():
             if v.status != "operating" or v.location == "in_transit":
+                continue
+            # P-V3: no maint is charged while a vehicle is listed
+            # for closure resale (price frozen at listing).
+            if v.vehicle_id in (getattr(self, "closure_listings", {})
+                                or {}):
                 continue
             maint = SPECS[v.spec]["maint"]
             if v.owner_kind == "operator":
@@ -692,36 +758,42 @@ class VehiclesWorld:
                     op.cash -= maint
                     op.maint_total += maint
             else:
-                fam = self._family_payer_for_town(v.town)
-                if fam is not None and fam.cash >= maint:
-                    fam.cash -= maint
-                elif fam is not None:
-                    self.events.append(
-                        f"Day {self.day}: private maint ${maint:,.2f} "
-                        f"unfunded in {v.town} (family {fam.entity_id} "
-                        f"cash ${fam.cash:,.2f})")
-                else:
-                    self.events.append(
-                        f"Day {self.day}: private maint ${maint:,.2f} "
-                        f"unfunded in {v.town} (no family record)")
+                # P-V3: the OWNER family pays (own-account debit,
+                # no row). On failure the vehicle keeps operating
+                # and the day's maint is skipped, with a shortfall
+                # record naming the family.
+                fam = (getattr(self, "families", {}) or {}).get(
+                    v.owner_id)
+                if not self._family_own_cost(
+                        fam, maint, "vehicle_maint", v.vehicle_id):
+                    self._record_vehicle_shortfall(
+                        fam, v.town, v.vehicle_id, "vehicle_maint",
+                        maint, "no_owner_family" if fam is None
+                        else "unaffordable")
 
     def _close_operator(self, op: Operator) -> None:
+        # P-V3: closure resale first, else scrap -- no pool buy.
+        # Every non-scrapped operator vehicle enters the closure
+        # listings at its resale_price, frozen at listing; status
+        # stays operating, owner stays the closing operator,
+        # dispatch and maintenance skip it while listed. A family
+        # in town buys it through _process_closure_listings (7-day
+        # window); at expiry with no taker it is scrapped. A town
+        # with no family at all lists and scraps at once (reason
+        # no_family_in_town) -- the bar permits scrap on the
+        # listing day for that reason.
         for v in [x for x in self.vehicles.values()
                   if x.owner_kind == "operator" and x.owner_id == op.operator_id
                   and x.status != "scrapped"]:
-            fam = self._family_payer_for_town(v.town)
+            if v.vehicle_id in (getattr(self, "closure_listings", {})
+                                or {}):
+                continue
             price = resale_price(v.spec, v.age_days, v.condition)
-            if fam is not None and fam.cash >= price:
-                fam.cash -= price
-                op.cash += price
-                op.sale_total += price
-                v.owner_kind = "private"
-                v.owner_id = fam.entity_id
-                self.resales += 1
-                self.resale_total += price
-            else:
-                v.status = "scrapped"
-                self.scrapped += 1
+            self._list_closure_vehicle(v, "operator", op.operator_id,
+                                       price)
+            if not any(f.town == v.town for f in
+                       (getattr(self, "families", {}) or {}).values()):
+                self._scrap_closure_vehicle(v, "no_family_in_town")
 
     def _manufacturing(self) -> None:
         for mfr in list(self.manufacturers.values()):
@@ -763,18 +835,42 @@ class VehiclesWorld:
                         location=buyer_town)
                     self.manufactured += 1
                     mfr.builds_completed += 1
-                    mfr.cash += price
-                    mfr.sales_total += price
+                    # P-V3: the manufacturer is credited only when
+                    # the buyer actually pays (no invented credit
+                    # on a refused delivery). Operator buyer pays
+                    # in-branch; family buyer pays via
+                    # _family_payment (which credits the
+                    # manufacturer). A refused family delivery
+                    # (no buyer family, or cash < price) is held
+                    # for sale: owner cleared, listed at BUILD
+                    # price (not resale_price -- a new car's
+                    # resale_price exceeds its build price and
+                    # would make the listing unsellable), with a
+                    # shortfall record naming the family.
                     if build["buyer_kind"] == "operator":
                         op = self.operators.get(build["buyer_id"])
                         if op is not None:
                             op.cash -= price
                             op.purchase_total += price
+                            mfr.cash += price
+                            mfr.sales_total += price
                     else:
                         fam = (getattr(self, "families", {}) or {}).get(
                             build["buyer_id"])
-                        if fam is not None and fam.cash >= price:
-                            fam.cash -= price
+                        if not self._family_payment(
+                                fam, "manufacturer",
+                                mfr.manufacturer_id, price,
+                                "vehicle_purchase",
+                                EDGE_FAMILY_TO_MANUFACTURER, vid):
+                            self._record_vehicle_shortfall(
+                                fam, buyer_town, vid,
+                                "vehicle_delivery", price,
+                                "no_owner_family" if fam is None
+                                else "unaffordable")
+                            self.vehicles[vid].owner_id = ""
+                            self._list_closure_vehicle(
+                                self.vehicles[vid], "manufacturer",
+                                mfr.manufacturer_id, price)
                     self.events.append(
                         f"Day {self.day}: {spec} manufactured in "
                         f"{mfr.town} for {build['buyer_kind']} in "
@@ -782,16 +878,344 @@ class VehiclesWorld:
             mfr.queue = [b for b in mfr.queue if b["days_left"] > 0
                          or b.get("delivered")]
 
-    def _family_payer_for_town(self, town: str):
-        """P4: the named family that pays private-vehicle costs in
-        town. Deterministic: first family in town by entity_id.
-        Returns None when the town has no family record."""
-        fams = [f for f in (getattr(self, "families", {}) or {}).values()
-                if str(getattr(f, "town", "")) == str(town)]
-        if not fams:
-            return None
-        fams.sort(key=lambda f: str(getattr(f, "entity_id", "")))
-        return fams[0]
+    def compute_migration_mapping(self) -> dict:
+        """P-V1 trace-only: map pool-owned vehicles to families.
+
+        Deterministic: per town, pool-owned vehicles in vehicle_id
+        order go to the family with the fewest vehicles, tie broken
+        by lowest entity_id, cap MAX_FAMILY_VEHICLES (3); at-cap
+        families are skipped. No eligible family -> unmapped (the
+        vehicle goes to a closure listing). Pure computation: no
+        state changes, no cash moves. At P0 on ba056fee the pool is
+        already deleted (#6 P4), so the mapping is vacuous
+        (pool-owned 0, mapped 0) -- reported explicitly by the
+        probe, never a silent pass.
+        """
+        pool_owned = [v for v in (getattr(self, "vehicles", {}) or {}).values()
+                      if v.owner_kind == "private"
+                      and str(v.owner_id).startswith("pool_")
+                      and v.status != "scrapped"]
+        owned_counts: dict = {}
+        for v in (getattr(self, "vehicles", {}) or {}).values():
+            if v.owner_kind == "private" and v.status != "scrapped" \
+                    and not str(v.owner_id).startswith("pool_"):
+                owned_counts[str(v.owner_id)] = \
+                    owned_counts.get(str(v.owner_id), 0) + 1
+        mapped: dict = {}
+        unmapped = []
+        for v in sorted(pool_owned, key=lambda x: x.vehicle_id):
+            town = v.town
+            fams = [f for f in (getattr(self, "families", {}) or {}).values()
+                    if str(getattr(f, "town", "")) == str(town)]
+            fams.sort(key=lambda f: (
+                owned_counts.get(str(getattr(f, "entity_id", "")), 0),
+                str(getattr(f, "entity_id", ""))))
+            target = None
+            for f in fams:
+                fid = str(getattr(f, "entity_id", ""))
+                if owned_counts.get(fid, 0) < MAX_FAMILY_VEHICLES:
+                    target = f
+                    break
+            if target is None:
+                unmapped.append({"vehicle_id": v.vehicle_id,
+                                 "town": town,
+                                 "reason": "no_eligible_family"})
+            else:
+                fid = str(getattr(target, "entity_id", ""))
+                mapped[v.vehicle_id] = fid
+                owned_counts[fid] = owned_counts.get(fid, 0) + 1
+        total = len(pool_owned)
+        return {"pool_owned": total, "mapped": mapped,
+                "unmapped": unmapped, "vacuous": total == 0,
+                "accounted": len(mapped) + len(unmapped) == total}
+
+    def apply_migration(self) -> dict:
+        """P-V2 ownership migration: apply compute_migration_mapping().
+
+        Record change only, $0 cash moved (the pool purchase cash was
+        invented seed + $50 top-ups; a "sale" would charge families
+        real cash for invented value). Per vehicle one record
+        {vehicle_id, from_owner, to_family, day, book_value,
+        cash_moved, disposition} with book_value = resale_price(spec,
+        age_days, condition) at migration day. Unmapped vehicles stay
+        pool-owned, recorded with disposition closure_listing_pending
+        (the listing itself is P-V3). Idempotent: after migration no
+        pool-owned vehicle remains. At P0 on ba056fee the pool is
+        already deleted (#6 P4), so the migration is vacuous
+        (0 records) -- reported explicitly, never a silent pass.
+        """
+        mapping = self.compute_migration_mapping()
+        vehicles = getattr(self, "vehicles", {}) or {}
+        records = getattr(self, "migration_records", None)
+        if records is None:
+            records = self.migration_records = []
+        moved = 0
+        pending = 0
+        for vid, fid in mapping["mapped"].items():
+            v = vehicles.get(vid)
+            if v is None:
+                continue
+            records.append({"vehicle_id": vid,
+                            "from_owner": str(v.owner_id),
+                            "to_family": fid,
+                            "day": int(getattr(self, "day", 0)),
+                            "book_value": resale_price(
+                                v.spec, v.age_days, v.condition),
+                            "cash_moved": 0.0,
+                            "disposition": "migrated"})
+            v.owner_id = fid
+            moved += 1
+        for u in mapping["unmapped"]:
+            v = vehicles.get(u["vehicle_id"])
+            if v is None:
+                continue
+            records.append({"vehicle_id": u["vehicle_id"],
+                            "from_owner": str(v.owner_id),
+                            "to_family": None,
+                            "day": int(getattr(self, "day", 0)),
+                            "book_value": resale_price(
+                                v.spec, v.age_days, v.condition),
+                            "cash_moved": 0.0,
+                            "disposition": "closure_listing_pending"})
+            pending += 1
+        return {"moved": moved, "pending": pending,
+                "records": len(records)}
+
+    # -- P-V3: named family payments + closure listings ----------
+    def _family_payment(self, fam, payee_kind: str, payee_id: str,
+                        amount: float, kind: str, edge: str,
+                        vehicle_id: str = "") -> bool:
+        """Charge one named family for a vehicle payment.
+
+        Tax-free, named payee, one DebitRow appended to
+        self.vehicle_debit_rows, family vehicle totals updated.
+        Returns False (no cash moves, no row) when unaffordable
+        (fam.cash < amount), when fam is None, or when the named
+        payee does not exist. Callers pass amount > 0. The
+        family-cash floor is C9 (0.0): cash never goes negative
+        on a vehicle payment. Payee credit: manufacturer gets
+        cash + sales_total, operator gets cash + sale_total,
+        fuel fund gets fuel_fund + fuel_fund_in. kind is
+        vehicle_purchase | vehicle_fuel | vehicle_resale; a
+        resale is a PURCHASE from the buying family's book
+        (vehicle_purchase_total), because no family seller
+        exists in this lane (vehicle_sale_total stays 0.0).
+        """
+        if fam is None or amount <= 0.0:
+            return False
+        if fam.cash < amount:
+            return False
+        if payee_kind == "manufacturer":
+            payee = (getattr(self, "manufacturers", {}) or {}).get(
+                payee_id)
+            if payee is None:
+                return False
+        elif payee_kind == "operator":
+            payee = (getattr(self, "operators", {}) or {}).get(payee_id)
+            if payee is None:
+                return False
+        elif payee_kind == "fuel_fund":
+            payee = None
+        else:
+            return False
+        before = fam.cash
+        fam.cash -= amount
+        if payee_kind == "manufacturer":
+            payee.cash += amount
+            payee.sales_total += amount
+        elif payee_kind == "operator":
+            payee.cash += amount
+            payee.sale_total += amount
+        elif payee_kind == "fuel_fund":
+            self.fuel_fund += amount
+            self.fuel_fund_in += amount
+        if kind in ("vehicle_purchase", "vehicle_resale"):
+            fam.vehicle_purchase_total += amount
+        elif kind == "vehicle_fuel":
+            fam.vehicle_fuel_total += amount
+        rows = getattr(self, "vehicle_debit_rows", None)
+        if rows is None:
+            rows = self.vehicle_debit_rows = []
+        rows.append(DebitRow(
+            day=int(getattr(self, "day", 0)),
+            town=fam.town,
+            kind=kind,
+            amount=float(amount),
+            payer=fam.entity_id,
+            payee=payee_id,
+            balance_before=float(before),
+            balance_after=float(fam.cash),
+            source_counterpart=str(vehicle_id),
+            identity_gap=0.0,
+            edge=edge))
+        return True
+
+    def _family_own_cost(self, fam, amount: float, kind: str,
+                         vehicle_id: str = "") -> bool:
+        """Charge a family for its own vehicle's maint/repair.
+
+        Own-account debit: no DebitRow, no payee credit (mirrors
+        the live operator own-account debits). kind is
+        vehicle_maint | vehicle_repair. Returns False (no cash
+        moves) when unaffordable or fam is None. Condition is
+        set by the caller only on success.
+        """
+        if fam is None or amount <= 0.0:
+            return False
+        if fam.cash < amount:
+            return False
+        fam.cash -= amount
+        if kind == "vehicle_maint":
+            fam.vehicle_maint_total += amount
+        elif kind == "vehicle_repair":
+            fam.vehicle_repair_total += amount
+        return True
+
+    def _family_vehicle_count(self, fid: str) -> int:
+        """Non-scrapped private vehicles owned by one family."""
+        return sum(
+            1 for v in (getattr(self, "vehicles", {}) or {}).values()
+            if v.status != "scrapped" and v.owner_kind == "private"
+            and v.owner_id == fid)
+
+    def _under_cap_families(self, town: str) -> list:
+        """Families in town with owned < MAX_FAMILY_VEHICLES (C5),
+        in entity_id order."""
+        out = [f for f in (getattr(self, "families", {}) or {}).values()
+               if f.town == town
+               and self._family_vehicle_count(f.entity_id)
+               < MAX_FAMILY_VEHICLES]
+        out.sort(key=lambda f: f.entity_id)
+        return out
+
+    def _family_buyer_for_town(self, town: str, price: float):
+        """First under-cap family in town with cash >= price, else
+        None. Entity_id order."""
+        for fam in self._under_cap_families(town):
+            if fam.cash >= price:
+                return fam
+        return None
+
+    def _record_vehicle_shortfall(self, fam, town: str,
+                                  vehicle_id, kind: str,
+                                  amount: float, reason: str) -> None:
+        """Record a refused/deferred/grounded vehicle payment.
+
+        kind: vehicle_order_shortfall | vehicle_delivery |
+        vehicle_fuel | vehicle_maint | vehicle_repair. reason:
+        unaffordable | no_owner_family | no_family_in_town.
+        A shortfall is a finding, published daily, never a
+        silent skip -- and never a negative cash balance.
+        """
+        recs = getattr(self, "vehicle_shortfall_records", None)
+        if recs is None:
+            recs = self.vehicle_shortfall_records = []
+        recs.append({
+            "family_id": fam.entity_id if fam is not None else "none",
+            "town": town,
+            "day": int(getattr(self, "day", 0)),
+            "kind": kind,
+            "amount": float(amount),
+            "balance": float(fam.cash) if fam is not None else 0.0,
+            "vehicle_id": vehicle_id,
+            "reason": reason})
+        self.events.append(
+            f"Day {int(getattr(self, 'day', 0))}: {kind} shortfall "
+            f"${float(amount):,.2f} in {town} (family "
+            f"{fam.entity_id if fam is not None else 'none'} cash "
+            f"${float(fam.cash) if fam is not None else 0.0:,.2f}, "
+            f"{reason})")
+
+    def _list_closure_vehicle(self, v, seller_kind: str,
+                              seller_id: str, price: float) -> None:
+        """Enter a vehicle in the closure listings at a frozen
+        price. Status stays operating, owner stays the seller,
+        dispatch and maintenance skip it while listed."""
+        listings = getattr(self, "closure_listings", None)
+        if listings is None:
+            listings = self.closure_listings = {}
+        listings[v.vehicle_id] = {
+            "vehicle_id": v.vehicle_id,
+            "listed_day": int(getattr(self, "day", 0)),
+            "price": float(price),
+            "town": v.town,
+            "seller_kind": seller_kind,
+            "seller_id": seller_id}
+
+    def _scrap_closure_vehicle(self, v, reason: str) -> None:
+        """Scrap a listed vehicle. reason: no_buyer_in_window |
+        no_family_in_town. The no_family_in_town count is kept
+        per town (0 where none), never silent."""
+        listings = getattr(self, "closure_listings", None)
+        listing = None
+        if listings is not None:
+            listing = listings.pop(v.vehicle_id, None)
+        v.status = "scrapped"
+        self.scrapped += 1
+        recs = getattr(self, "closure_scrapped", None)
+        if recs is None:
+            recs = self.closure_scrapped = []
+        recs.append({
+            "vehicle_id": v.vehicle_id,
+            "town": v.town,
+            "listed_day": (listing or {}).get(
+                "listed_day", int(getattr(self, "day", 0))),
+            "scrap_day": int(getattr(self, "day", 0)),
+            "reason": reason,
+            "seller_kind": (listing or {}).get("seller_kind"),
+            "seller_id": (listing or {}).get("seller_id"),
+            "price": (listing or {}).get("price")})
+        if reason == "no_family_in_town":
+            counts = getattr(self, "vehicles_scrapped_no_family_town",
+                             None)
+            if counts is None:
+                counts = self.vehicles_scrapped_no_family_town = {}
+            counts[v.town] = counts.get(v.town, 0) + 1
+
+    def _process_closure_listings(self) -> None:
+        """Offer active closure listings to families in town.
+
+        A listing lives CLOSURE_RESALE_WINDOW_DAYS (C8) days at
+        its frozen price. While the window is open, the first
+        under-cap family in town with cash >= price buys via
+        _family_payment (kind vehicle_resale); ownership moves
+        to the family, resales/resale_total accrue, the listing
+        closes. At expiry with no taker the vehicle is scrapped
+        (reason no_buyer_in_window). A payment that fails (the
+        payee is gone) leaves the listing for the next day.
+        """
+        listings = getattr(self, "closure_listings", None)
+        if not listings:
+            return
+        for vid, listing in list(listings.items()):
+            v = (getattr(self, "vehicles", {}) or {}).get(vid)
+            if v is None or v.status == "scrapped":
+                listings.pop(vid, None)
+                continue
+            if v.owner_kind == "private":
+                listings.pop(vid, None)
+                continue
+            price = float(listing["price"])
+            if (int(getattr(self, "day", 0))
+                    - int(listing["listed_day"])
+                    >= CLOSURE_RESALE_WINDOW_DAYS):
+                self._scrap_closure_vehicle(v, "no_buyer_in_window")
+                continue
+            buyer = self._family_buyer_for_town(v.town, price)
+            if buyer is None:
+                continue
+            edge = (EDGE_FAMILY_TO_MANUFACTURER
+                    if listing["seller_kind"] == "manufacturer"
+                    else EDGE_FAMILY_TO_OPERATOR)
+            if self._family_payment(
+                    buyer, listing["seller_kind"],
+                    listing["seller_id"], price, "vehicle_resale",
+                    edge, vid):
+                v.owner_id = buyer.entity_id
+                v.owner_kind = "private"
+                self.resales += 1
+                self.resale_total += price
+                listings.pop(vid, None)
 
     def _orders(self) -> None:
         # Tier A item-7 follow-up: one by-owner grouping pass instead
@@ -840,24 +1264,37 @@ class VehiclesWorld:
                               "buyer_id": op.operator_id,
                               "buyer_town": op.town,
                               "days_left": int(SPECS[spec]["build"])})
-        # P4: a named family orders a car when the town's private
-        # fleet is small. The $50 pool top-up is DELETED (invented
-        # cash, no payer); the family pays the full build price
-        # at delivery from its own cash (delivery site below).
+        # P-V3: a named family orders a car when the town's private
+        # fleet is small. One order per town per step (C7), the
+        # FIRST family in entity_id order with owned < 3 (C5) AND
+        # cash >= build_price("car") (178.80). The $50 pool top-up
+        # is DELETED (invented cash, no payer); the family pays
+        # the full build price at delivery from its own cash
+        # (delivery site). An unaffordable order WAITS, with one
+        # shortfall record for the first under-cap family that day
+        # (a finding, published daily, never a silent skip). No
+        # manufacturer capacity is not a cash shortfall -- it waits
+        # silently.
         for town in self.places():
-            fam = self._family_payer_for_town(town)
-            if fam is None:
+            price = build_price(FAMILY_CAR_ORDER_SPEC)
+            fams = self._under_cap_families(town)
+            if not fams:
                 continue
-            owned = fleet_by_owner.get(("private", fam.entity_id), [])
-            if len(owned) >= 3:
+            fam = next((f for f in fams if f.cash >= price), None)
+            if fam is None:
+                self._record_vehicle_shortfall(
+                    fams[0], town, None, "vehicle_order_shortfall",
+                    price, "unaffordable")
                 continue
             mfrs = mfrs_by_town.get(town, [])
             if not mfrs or len(mfrs[0].queue) >= 3:
                 continue
-            mfrs[0].queue.append({"spec": "car", "buyer_kind": "private",
+            mfrs[0].queue.append({"spec": FAMILY_CAR_ORDER_SPEC,
+                                  "buyer_kind": "private",
                                   "buyer_id": fam.entity_id,
                                   "buyer_town": town,
-                                  "days_left": int(SPECS["car"]["build"])})
+                                  "days_left": int(SPECS[
+                                      FAMILY_CAR_ORDER_SPEC]["build"])})
 
     def _resale(self) -> None:
         # Tier A item-7 follow-up: one by-owner fleet-count pass
@@ -877,14 +1314,22 @@ class VehiclesWorld:
         for v in list(self.vehicles.values()):
             if v.status != "operating" or v.location == "in_transit":
                 continue
-            if v.owner_kind != "operator" or v.age_days <= 20.0 \
-                    or v.condition >= 0.92:
+            # P-V3: a listed vehicle is sold through its listing,
+            # never through the resale loop.
+            if v.vehicle_id in (getattr(self, "closure_listings", {})
+                                or {}):
+                continue
+            if v.owner_kind != "operator" \
+                    or v.age_days <= RESALE_MIN_AGE_DAYS \
+                    or v.condition >= RESALE_MAX_CONDITION:
                 continue
             price = resale_price(v.spec, v.age_days, v.condition)
-            fam = self._family_payer_for_town(v.town)
+            # P-V3: family buyer must be under the cap (C5) as well
+            # as affording the price.
+            fam = self._family_buyer_for_town(v.town, price)
             buyer_kind = None
             buyer_id = None
-            if fam is not None and fam.cash >= price:
+            if fam is not None:
                 buyer_kind, buyer_id = "private", fam.entity_id
             else:
                 # Another operating operator may buy it; the vehicle
@@ -899,18 +1344,26 @@ class VehiclesWorld:
                             break
             if buyer_kind is None:
                 continue
-            op = self.operators.get(v.owner_id)
-            if op is not None:
-                op.cash += price
-                op.sale_total += price
-            if buyer_kind == "private" and fam is not None:
-                fam.cash -= price
+            seller_id = v.owner_id
+            if buyer_kind == "private":
+                # P-V3: the family pays via _family_payment, which
+                # credits the selling operator -- the pre-block
+                # seller credit must not also run (double-credit).
+                # A payment failure (seller gone) transfers nothing.
+                if not self._family_payment(
+                        fam, "operator", seller_id, price,
+                        "vehicle_resale", EDGE_FAMILY_TO_OPERATOR,
+                        v.vehicle_id):
+                    continue
             else:
+                op = self.operators.get(seller_id)
+                if op is not None:
+                    op.cash += price
+                    op.sale_total += price
                 buyer = self.operators.get(buyer_id)
                 if buyer is not None:
                     buyer.cash -= price
                     buyer.purchase_total += price
-            seller_id = v.owner_id
             fleet_count[seller_id] = fleet_count.get(seller_id, 0) - 1
             if buyer_kind == "operator":
                 fleet_count[buyer_id] = fleet_count.get(buyer_id, 0) + 1
@@ -969,8 +1422,14 @@ class VehiclesWorld:
         # pickle fallback is needed. present_vehicles() itself
         # is unchanged and remains the canonical full scan for
         # present_capacity() and tests.
+        # P-V3: listed vehicles never dispatch -- they are for sale,
+        # not for carrying. The exclusion lives in the snapshot so
+        # it covers the leg queue, the border queue, and both
+        # dispatch loops, which all re-filter from it.
+        _listed = getattr(self, "closure_listings", None) or {}
         veh_snapshot = [v for v in self.vehicles.values()
-                        if v.location == town and v.status == "operating"]
+                        if v.location == town and v.status == "operating"
+                        and v.vehicle_id not in _listed]
         drv_snapshot = [d for d in self.drivers.values()
                         if d.town == town]
         # -- Transport leg (D8 step 9): published queue first. --
@@ -1212,25 +1671,38 @@ class VehiclesWorld:
                     self.fuel_shortage_days[town] = \
                         self.fuel_shortage_days.get(town, 0) + 1
                     continue
-                self.fuel_stock[town] -= fuel_need
-                self.fuel_consumed += fuel_need
                 fuel_cost = fuel_need * FUEL_PRICE
                 if commercial:
                     op = self.operators.get(v.owner_id)
                     if op is not None:
                         op.cash -= fuel_cost
                         op.fuel_total += fuel_cost
+                    self.fuel_stock[town] -= fuel_need
+                    self.fuel_consumed += fuel_need
+                    self.fuel_fund += fuel_cost
+                    self.fuel_fund_in += fuel_cost
                 else:
-                    fam = self._family_payer_for_town(town)
-                    if fam is not None and fam.cash >= fuel_cost:
-                        fam.cash -= fuel_cost
-                    elif fam is not None:
-                        self.events.append(
-                            f"Day {self.day}: private fuel ${fuel_cost:,.2f} "
-                            f"unfunded in {town} (family {fam.entity_id} "
-                            f"cash ${fam.cash:,.2f})")
-                self.fuel_fund += fuel_cost
-                self.fuel_fund_in += fuel_cost
+                    # P-V3: the OWNER family pays for its own
+                    # vehicle's fuel (named payment, row written,
+                    # fund credited inside _family_payment). On
+                    # failure the trip is grounded: no stock
+                    # decrement, no fund credit, no departure,
+                    # queue stays -- the unconditional fund credit
+                    # that leaked invented money here is deleted.
+                    fam = (getattr(self, "families", {}) or {}).get(
+                        v.owner_id)
+                    if not self._family_payment(
+                            fam, "fuel_fund", "fuel_fund", fuel_cost,
+                            "vehicle_fuel", EDGE_FAMILY_TO_FUEL_FUND,
+                            v.vehicle_id):
+                        self.grounded_days += 1
+                        self._record_vehicle_shortfall(
+                            fam, town, v.vehicle_id, "vehicle_fuel",
+                            fuel_cost, "no_owner_family" if fam is None
+                            else "unaffordable")
+                        continue
+                    self.fuel_stock[town] -= fuel_need
+                    self.fuel_consumed += fuel_need
                 # Load, capped by spec and by queue.
                 if commercial:
                     pax = min(SPECS[v.spec]["pax"],
@@ -1367,9 +1839,43 @@ class VehiclesWorld:
             gaps.append("road fund identity gap")
         if abs(self.supplier_cash - (SUPPLIER_SEED + self.supplier_sales)) > 0.01:
             gaps.append("supplier identity gap")
+        # P-V3: family-vehicle payment identity (V-IDENT leg).
+        # Per family: the DebitRow sums must equal the family
+        # vehicle totals, and every row must balance
+        # (balance_before - amount == balance_after), at the
+        # cash_debit tolerance (1e-6). Maint/repair are
+        # own-account debits with no rows, so they are checked
+        # by the probe's snapshot recomputation, not here.
+        veh_gaps: List[str] = []
+        rows = getattr(self, "vehicle_debit_rows", None) or []
+        for fam in (getattr(self, "families", {}) or {}).values():
+            fam_rows = [r for r in rows if r.payer == fam.entity_id]
+            purch = sum(r.amount for r in fam_rows
+                        if r.kind in ("vehicle_purchase", "vehicle_resale"))
+            fuel = sum(r.amount for r in fam_rows
+                       if r.kind == "vehicle_fuel")
+            if abs(purch - fam.vehicle_purchase_total) > TOLERANCE:
+                veh_gaps.append(
+                    f"family {fam.entity_id} purchase identity gap: "
+                    f"rows ${purch:,.2f} vs total "
+                    f"${fam.vehicle_purchase_total:,.2f}")
+            if abs(fuel - fam.vehicle_fuel_total) > TOLERANCE:
+                veh_gaps.append(
+                    f"family {fam.entity_id} fuel identity gap: rows "
+                    f"${fuel:,.2f} vs total ${fam.vehicle_fuel_total:,.2f}")
+        for r in rows:
+            if abs((r.balance_before - r.amount) - r.balance_after) \
+                    > TOLERANCE:
+                veh_gaps.append(
+                    f"vehicle row day {r.day} {r.kind} ${r.amount:,.2f} "
+                    f"does not balance")
+        gaps.extend(veh_gaps)
+        if not veh_gaps:
+            checks.append("family vehicle payments reconcile: row sums "
+                          "== family totals, every row balances (1e-6)")
         if not gaps:
             checks.append("cash ledgers reconcile: manufacturers, operators, "
-                          "private pools, fuel fund, road fund, supplier")
+                          "family vehicles, fuel fund, road fund, supplier")
         # Road bounds.
         if any(not (0.0 <= r.condition <= 1.0) for r in self.roads.values()):
             gaps.append("road condition out of bounds")

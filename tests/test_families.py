@@ -58,7 +58,12 @@ def test_family_wealth_reconciliation():
         expected = (fam.cash_start + budget.income_total
                     - budget.spending_total - budget.tax_total
                     + fam.dividends_total - fam.share_purchases
-                    + fam.share_sales)
+                    + fam.share_sales
+                    - fam.vehicle_purchase_total
+                    - fam.vehicle_fuel_total
+                    - fam.vehicle_maint_total
+                    - fam.vehicle_repair_total
+                    + fam.vehicle_sale_total)
         actual = fam.cash + fam.deposit
         assert abs(expected - actual) <= 1.0, (
             fam.name, expected, actual)

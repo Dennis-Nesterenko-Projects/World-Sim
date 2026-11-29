@@ -207,6 +207,16 @@ class Family:
     dividends_total: float = 0.0
     share_purchases: float = 0.0  # value + fees paid
     share_sales: float = 0.0  # value received
+    # Family vehicles #7 (P-V3): vehicle cash totals, all 0.0 at
+    # formation. purchase = delivery + resale buys; fuel = fuel
+    # fund payments; maint/repair = own-account debits (no row);
+    # sale = received from selling a vehicle (0.0 in this lane:
+    # no family seller exists, book completeness only).
+    vehicle_purchase_total: float = 0.0
+    vehicle_fuel_total: float = 0.0
+    vehicle_maint_total: float = 0.0
+    vehicle_repair_total: float = 0.0
+    vehicle_sale_total: float = 0.0
     succession_count: int = 0
     succession_history: List[str] = field(default_factory=list)
     controls: List[str] = field(default_factory=list)
@@ -1101,7 +1111,11 @@ class FamiliesWorld:
         checks: List[str] = []
         gaps: List[str] = []
         # Family book reconciliation: cash+deposit = seed + income
-        # - spending - tax + dividends - purchases + sales.
+        # - spending - tax + dividends - purchases + sales
+        # - vehicle payments (purchase/fuel/maint/repair) + vehicle
+        # sales. The vehicle totals are charged by the vehicles
+        # layer outside the budgets (P-V3); they must be counted
+        # here or every vehicle-owning family fails this check.
         for fam in self.families.values():
             budget = self.budgets.household.get(fam.entity_id)
             if budget is None:
@@ -1110,7 +1124,12 @@ class FamiliesWorld:
             expected = (fam.cash_start + budget.income_total
                         - budget.spending_total - budget.tax_total
                         + fam.dividends_total - fam.share_purchases
-                        + fam.share_sales)
+                        + fam.share_sales
+                        - fam.vehicle_purchase_total
+                        - fam.vehicle_fuel_total
+                        - fam.vehicle_maint_total
+                        - fam.vehicle_repair_total
+                        + fam.vehicle_sale_total)
             actual = fam.cash + fam.deposit
             if abs(expected - actual) > 1.0:
                 gaps.append(
