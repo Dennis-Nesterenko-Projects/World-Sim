@@ -8,8 +8,8 @@ trace per kind with conservation (gross - withholding - net ==
 0.0 for proved kinds, net 0.0 for ops/grid, flagged); fund
 debit-row sums equal the funds' paid totals per kind/town;
 family_to_store rows equal the market's published store
-purchases; fills are zero-diff (base totals identical
-with/without the wrapper); the ledger round-trips checkpoint
+purchases; fills are zero-diff except the Q5 vehicle effect (base totals identical
+with/without the wrapper except vehicles / register_entries — fund-credited families buy vehicles); the ledger round-trips checkpoint
 by pickle. No threshold, rate, or tax changes: pay-OUT rates
 are asserted unchanged.
 """
@@ -410,11 +410,29 @@ def test_live_market_shadow_identity():
 
 
 def test_wrapper_is_zero_diff_on_base_totals():
+    # Q5 exception (family-cash T3 re-rule panel #3): the blanket
+    # zero-diff premise is refuted — fund credits land in named
+    # families' cash (register 5741-5749) and families spend it.
+    # Measured on fix tip d9e668e7 (12 days, seed 20261024):
+    # 68 of 70 base totals identical; only vehicles 9.0 vs 4.0
+    # and register_entries 36.0 vs 33.0 differ. Mechanism (probe
+    # /home/dennis/rerule3-q1-probe.log): 17 families credited
+    # $45,583.57 in 12 days; 7 vehicles end family-owned (4
+    # closure resales + 3 new builds, both cash-gated,
+    # vehicles.py:1092-1096 / :860-873); 3 more drivers hired
+    # (driver_0035/0036/0039), net of driver-town churn.
+    # No magnitude is pinned: the assert is the diff SET, not
+    # the values — a pinned 9.0/4.0 or 36/33 would be a re-pin.
     plain = FoodChainWorld(seed=20261024)
     plain.run(12)
     wrapped = HouseholdCashWorld(seed=20261024)
     wrapped.run(12)
-    assert wrapped.base.totals() == plain.totals()
+    wtot = wrapped.base.totals()
+    ptot = plain.totals()
+    assert set(wtot) == set(ptot)
+    diff = {k for k in wtot if wtot[k] != ptot[k]}
+    assert diff == {"vehicles", "register_entries"}, \
+        f"wrapper moved base totals beyond the Q5 vehicle effect: {sorted(diff)}"
     assert wrapped.base.day == plain.day
     # Fund settlement is unchanged by the sink: fund totals match.
     assert wrapped._safety_net.pension_fund.payments_total == pytest.approx(

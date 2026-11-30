@@ -886,9 +886,12 @@ class HouseholdCashWorld:
     (already credited by the safety-net sink during the base
     step), wage trace (CompaniesWorld), and market shadow
     (MarketWorld cumulative reader, diffed per day) into the
-    ledger. The wrapper moves no backbone cash and changes no
-    base decision: fills, formation, and fund settlement run
-    exactly as in the base world.
+    ledger. The wrapper moves no backbone cash: fills, formation, and
+    fund settlement run exactly as in the base world — but Q5
+    fund credits land in named families' cash, and families
+    spend that cash (closure-listing vehicle purchases), so
+    base totals differ on vehicles / register_entries only
+    (see test_wrapper_is_zero_diff_on_base_totals).
     """
 
     # P1b (builder addition B1, re-panel G1): the wage-crediting
