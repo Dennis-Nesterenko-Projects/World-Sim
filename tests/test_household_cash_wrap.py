@@ -94,8 +94,10 @@ def test_no_market_means_no_debit_and_no_anomaly():
     assert world._companies is None
     world.run(3)
     assert world.day == 3
-    pool = world.ledger.pools["place-0"]
-    assert pool.outflows["market_spending"] == 0.0
+    snap = world.ledger.snapshot(
+        3, {"place-0": 50.0}, {"place-0": 5.0}, {"place-0": "test"})
+    assert snap["pools"] == []
+    assert snap["total_outflows"] == 0.0
     assert world.ledger.anomalies == []
     assert world.ledger.identities_ok()
 

@@ -20,10 +20,13 @@ through the ledger's record methods:
   pay-in for a town with no town government (a settlement) has
   no named treasury: NO debit is invented. It is recorded as an
   unbacked pay-in on the ledger anomalies and counted separately.
-- fund_to_pool: a fund payment reaches the pool. The row amount
-  equals the pool fund-inflow for the town that day, and the
-  fund balance identity (before + pay-in - paid = after) holds
-  within 1e-6.
+- fund_to_family: a fund payment reaches the town's recipient
+  families directly (Q5 ruling register 5741-5749). The row
+  amount equals the fund's paid amount for the town that day,
+  and the fund balance identity (before + pay-in - paid = after)
+  holds within 1e-6.
+- fund_to_treasury: a fund payment reaches the level-matched
+  treasury where the town has no families. Same identity.
 - treasury_to_mobilisation (GP-D, register 5187-5196): a named
   country treasury funds a mobilisation debit (a dyadic demand
   signal, GP12). The row amount equals the demand's
@@ -48,7 +51,8 @@ TOLERANCE = 1e-6
 
 EDGE_POOL_TO_MARKET = "pool_to_market"
 EDGE_TREASURY_TO_FUND = "treasury_to_fund"
-EDGE_FUND_TO_POOL = "fund_to_pool"
+EDGE_FUND_TO_FAMILY = "fund_to_family"
+EDGE_FUND_TO_TREASURY = "fund_to_treasury"
 EDGE_TREASURY_TO_MOBILISATION = "treasury_to_mobilisation"
 EDGE_POOL_TO_STORE = "pool_to_store"
 EDGE_FAMILY_TO_STORE = "family_to_store"
@@ -72,8 +76,9 @@ class DebitRow:
                # | mobilisation | store_payment
                # | vehicle_purchase | vehicle_fuel | vehicle_resale
     amount: float
-    payer: str  # pool:<town> | treasury:<gov_id> | fund:<kind>:<town>
-    payee: str  # market:<town> | fund:<kind>:<town> | pool:<town>
+    payer: str  # treasury:<gov_id> | fund:<kind>:<town>
+    payee: str  # market:<town> | fund:<kind>:<town>
+                # | families:<town> | treasury:<gov_id>
                 # | mobilisation:<country> | store:<facility>
     balance_before: float
     balance_after: float
@@ -284,7 +289,8 @@ class CashDebitReader:
             "pool_to_store_vs_store_sales": 0.0,
             "family_to_store_vs_store_sales": 0.0,
             "treasury_vs_payin": 0.0,
-            "fund_vs_pool": 0.0,
+            "fund_vs_family": 0.0,
+            "fund_vs_treasury": 0.0,
             "fund_identity": 0.0,
             "row_identity": 0.0,
             "treasury_to_depot_vs_live": 0.0,
@@ -347,8 +353,11 @@ class CashDebitReader:
         return out
 
     def _pool_in_today(self):
+        # T3: no pools exist, so no pool inflows exist; returns {}
+        # always. Retained for future readers; the fund_vs_pool
+        # branch that consumed it is deleted (Q5 ruling).
         out = {}
-        for town, pool in sorted(self.ledger.pools.items()):
+        for town, pool in sorted(getattr(self.ledger, "pools", {}).items()):
             prev = self.last_pool_in.get(town, {})
             cur = {k: float(v) for k, v in pool.inflows.items()}
             out[town] = {k: float(cur.get(k, 0.0)) - float(prev.get(k, 0.0))
@@ -453,7 +462,7 @@ class CashDebitReader:
                     f"gap {gap:.3e}")
             key = (edge, town, kind)
             agg[key] = agg.get(key, 0.0) + amount
-            if edge == EDGE_FUND_TO_POOL:
+            if edge in (EDGE_FUND_TO_FAMILY, EDGE_FUND_TO_TREASURY):
                 payin = payin_today.get(kind, {}).get(town, 0.0)
                 before = float(row.get("balance_before", 0.0))
                 after = float(row.get("balance_after", 0.0))
@@ -462,7 +471,7 @@ class CashDebitReader:
                     self.maxima["fund_identity"], d2)
                 if d2 > TOLERANCE:
                     self.gaps.append(
-                        f"day {day} fund_to_pool {town} {kind}: fund "
+                        f"day {day} {edge} {town} {kind}: fund "
                         f"identity gap {d2:.3e}")
 
         # Aggregate checks: the SUMMED rows per (edge, town, kind)
@@ -503,15 +512,26 @@ class CashDebitReader:
                         f"day {day} treasury_to_fund {town} {kind}: "
                         f"debit {amount:.2f} != fund pay-in "
                         f"{want:.2f}")
-            elif edge == EDGE_FUND_TO_POOL:
-                want = pool_in_today.get(town, {}).get(kind, 0.0)
+            elif edge == EDGE_FUND_TO_FAMILY:
+                want = paid_today.get(kind, {}).get(town, 0.0)
                 d = abs(amount - want)
-                self.maxima["fund_vs_pool"] = max(
-                    self.maxima["fund_vs_pool"], d)
+                self.maxima["fund_vs_family"] = max(
+                    self.maxima["fund_vs_family"], d)
                 if d > TOLERANCE:
                     self.gaps.append(
-                        f"day {day} fund_to_pool {town} {kind}: paid "
-                        f"{amount:.2f} != pool inflow {want:.2f}")
+                        f"day {day} fund_to_family {town} {kind}: "
+                        f"credited {amount:.2f} != fund paid "
+                        f"{want:.2f}")
+            elif edge == EDGE_FUND_TO_TREASURY:
+                want = paid_today.get(kind, {}).get(town, 0.0)
+                d = abs(amount - want)
+                self.maxima["fund_vs_treasury"] = max(
+                    self.maxima["fund_vs_treasury"], d)
+                if d > TOLERANCE:
+                    self.gaps.append(
+                        f"day {day} fund_to_treasury {town} {kind}: "
+                        f"credited {amount:.2f} != fund paid "
+                        f"{want:.2f}")
             elif edge == EDGE_POOL_TO_STORE:
                 want = store_diff.get(town, 0.0)
                 d = abs(amount - want)

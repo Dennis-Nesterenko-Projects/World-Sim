@@ -2,12 +2,16 @@
 
 One per-town per-day debit row for each live edge:
 treasury_to_fund (fund pay-in equals a named treasury debit),
-fund_to_pool (fund payment equals the pool fund-inflow, fund
-identity closes). pool_to_market is DELETED by the ruled P3'
-move (family-cash lane): the unconditional market debit is gone;
-the shadow diff is recorded as an anomaly, never paid.
-The pool stays a ledger, never a rationing gate: a debit may
-drive it negative; the negative is published as a deficit.
+fund_to_family (fund payment reaches the town's recipient
+families directly, Q5 ruling register 5741-5749; fund
+identity closes), fund_to_treasury (fund payment reaches the
+level-matched treasury where the town has no families).
+pool_to_market is DELETED by the ruled P3' move (family-cash
+lane): the unconditional market debit is gone; the shadow diff
+is recorded as an anomaly, never paid. The old fund-to-pool edge is DELETED
+by the ruled T3 move (Q5 design panel, register 5775-5783):
+the pools are gone; fund payments credit families or the
+treasury directly.
 """
 
 import pickle
@@ -16,7 +20,8 @@ from types import SimpleNamespace
 import pytest
 
 from world_sim.cash_debit import (
-    EDGE_FUND_TO_POOL,
+    EDGE_FUND_TO_FAMILY,
+    EDGE_FUND_TO_TREASURY,
     EDGE_POOL_TO_MARKET,
     EDGE_TREASURY_TO_FUND,
     CashDebitReader,
@@ -104,22 +109,24 @@ class _FakeMarket:
 
 
 def test_ledger_debit_records_a_row():
+    # T3 re-scope (register 5775-5783): ledger.debit() + the pool
+    # ledger are DELETED with the pools; the live record method is
+    # record_fund_payment, defaulting to the family destination.
     ledger = HouseholdCashLedger()
     ledger.begin_day(3)
-    ledger.debit("test-town", "market_spending", 100.0)
+    ledger.record_fund_payment(
+        day=3, town="test-town", kind="pension", amount=100.0,
+        fund_before=1000.0, fund_after=900.0, payin=0.0)
     assert len(ledger.debit_rows) == 1
     row = ledger.debit_rows[0]
     assert row["day"] == 3
     assert row["town"] == "test-town"
-    assert row["kind"] == "market_spending"
+    assert row["kind"] == "pension"
     assert row["amount"] == 100.0
-    assert row["payer"] == "pool:test-town"
-    assert row["payee"] == "market:test-town"
-    assert row["edge"] == EDGE_POOL_TO_MARKET
+    assert row["payer"] == "fund:pension:test-town"
+    assert row["payee"] == "families:test-town"
+    assert row["edge"] == EDGE_FUND_TO_FAMILY
     assert row["identity_gap"] == 0.0
-    # Ledger, never a rationing gate: the debit is unconditional.
-    assert ledger.pools["test-town"].balance == -100.0
-    assert ledger.pools["test-town"].deficit == 100.0
 
 
 def test_treasury_and_fund_rows_close():
@@ -137,9 +144,9 @@ def test_treasury_and_fund_rows_close():
     assert t_row["payer"] == "treasury:gov-c"
     assert t_row["payee"] == "fund:pension:test-town"
     assert t_row["identity_gap"] == 0.0
-    assert f_row["edge"] == EDGE_FUND_TO_POOL
+    assert f_row["edge"] == EDGE_FUND_TO_FAMILY
     assert f_row["payer"] == "fund:pension:test-town"
-    assert f_row["payee"] == "pool:test-town"
+    assert f_row["payee"] == "families:test-town"
     assert f_row["identity_gap"] == 0.0
 
 
@@ -154,10 +161,19 @@ def test_debit_row_round_trip():
 
 
 def test_ledger_state_keeps_rows():
+    # T3 re-scope (register 5775-5783): ledger.debit() is DELETED
+    # with the pools; state round-trip is exercised with the live
+    # record_treasury_debit method instead.
     ledger = HouseholdCashLedger()
     ledger.begin_day(1)
-    ledger.debit("test-town", "market_spending", 10.0)
-    ledger.debit("test-town", "market_spending", 5.0)
+    ledger.record_treasury_debit(
+        day=1, town="test-town", kind="pension", amount=10.0,
+        gov_id="gov-c", gov_name="gov-gov-c",
+        treasury_before=1000.0, treasury_after=990.0)
+    ledger.record_treasury_debit(
+        day=1, town="test-town", kind="pension", amount=5.0,
+        gov_id="gov-c", gov_name="gov-gov-c",
+        treasury_before=990.0, treasury_after=985.0)
     restored = HouseholdCashLedger.from_state(ledger.to_state())
     assert restored.debit_rows == ledger.debit_rows
     assert restored.day == 1
@@ -195,9 +211,18 @@ def test_treasury_debitor_resolves_named_governments():
 
 
 def test_reader_rejects_mismatched_shadow():
+    # T3 re-scope (register 5775-5783): ledger.debit() is DELETED
+    # with the pools; the reader still reads debit_rows, so the
+    # market row is appended directly as a DebitRow dict. The
+    # reader leg under test (pool_to_market vs shadow) is unchanged.
     ledger = HouseholdCashLedger()
     ledger.begin_day(1)
-    ledger.debit("A", "market_spending", 40.0)
+    ledger.debit_rows.append(DebitRow(
+        day=1, town="A", kind="market_spending", amount=40.0,
+        payer="pool:A", payee="market:A",
+        balance_before=40.0, balance_after=0.0,
+        source_counterpart="pool.market", identity_gap=0.0,
+        edge=EDGE_POOL_TO_MARKET).to_dict())
     market = _FakeMarket({"A": 50.0}, [])
     reader = CashDebitReader(ledger, market, _FakeNet(), None)
     reader.step(1)
@@ -209,9 +234,17 @@ def test_reader_rejects_mismatched_shadow():
 
 
 def test_reader_accepts_matching_rows():
+    # T3 re-scope (register 5775-5783): same as the mismatch test
+    # above — ledger.debit() is DELETED; the market row is
+    # appended directly as a DebitRow dict.
     ledger = HouseholdCashLedger()
     ledger.begin_day(1)
-    ledger.debit("A", "market_spending", 50.0)
+    ledger.debit_rows.append(DebitRow(
+        day=1, town="A", kind="market_spending", amount=50.0,
+        payer="pool:A", payee="market:A",
+        balance_before=50.0, balance_after=0.0,
+        source_counterpart="pool.market", identity_gap=0.0,
+        edge=EDGE_POOL_TO_MARKET).to_dict())
     record = SimpleNamespace(day=1, good="food", town="A",
                              shadow_expenditure=50.0)
     market = _FakeMarket({"A": 50.0}, [record])
@@ -316,7 +349,8 @@ def test_wrapper_totals_publishes_debit_rows(f3_150):
     assert totals["reader"]["rows"] == totals["debit_rows"]
     edges = totals["debit_total_by_edge"]
     assert edges.get(EDGE_TREASURY_TO_FUND, 0.0) > 0.0
-    assert edges.get(EDGE_FUND_TO_POOL, 0.0) > 0.0
+    assert edges.get(EDGE_FUND_TO_FAMILY, 0.0) > 0.0
+    assert edges.get(EDGE_FUND_TO_TREASURY, 0.0) > 0.0
     assert "treasuries" in totals
     assert len(totals["treasuries"]) > 0
 
@@ -324,10 +358,11 @@ def test_wrapper_totals_publishes_debit_rows(f3_150):
 def test_market_spending_debit_deleted_after_p3(f3_150):
     # P3' re-scope (family-cash re-rule Q2, 2026-11-28): the ruled
     # P3' deletion removed the unconditional market debit, so the
-    # live 150-day run carries ZERO pool_to_market rows (probed live
-    # on f14978b5: amount_by_edge holds treasury_to_fund
-    # $991,139.57 + fund_to_pool $580,924.83 only). The old >0
-    # asserts are void; the deletion itself is the assertion now.
+    # live 150-day run carries ZERO pool_to_market rows. T3
+    # re-scope (register 5775-5783): the old fund-to-pool amount
+    # is gone with the pools; the live run's fund edges are
+    # fund_to_family + fund_to_treasury. The old >0 asserts are
+    # void; the deletion itself is the assertion now.
     # The maxima / day-record legs below still hold (both 0.0 /
     # empty on the live run).
     totals = f3_150.totals()
@@ -369,11 +404,17 @@ def test_fund_payin_equals_treasury_debit(f3_150):
 
 
 def test_fund_payment_matches_pool_inflow(f3_150):
+    # T3 re-scope (register 5775-5783): fund_vs_pool is DELETED
+    # with the pools; the live maxima are fund_vs_family and
+    # fund_vs_treasury, and the live edges are fund_to_family and
+    # fund_to_treasury. Test name kept (stable id).
     totals = f3_150.totals()
     reader = totals["reader"]
-    assert reader["maxima"]["fund_vs_pool"] <= TOL
+    assert reader["maxima"]["fund_vs_family"] <= TOL
+    assert reader["maxima"]["fund_vs_treasury"] <= TOL
     assert reader["maxima"]["fund_identity"] <= TOL
-    assert reader["amount_by_edge"].get(EDGE_FUND_TO_POOL, 0.0) > 0.0
+    assert reader["amount_by_edge"].get(EDGE_FUND_TO_FAMILY, 0.0) > 0.0
+    assert reader["amount_by_edge"].get(EDGE_FUND_TO_TREASURY, 0.0) > 0.0
 
 
 def test_wrapper_validate_folds_reader(f3_150):

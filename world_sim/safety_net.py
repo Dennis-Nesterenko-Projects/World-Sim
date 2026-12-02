@@ -240,9 +240,14 @@ class SafetyNetWorld:
         self._claimants_today: Dict[str, float] = {}
         self._welfare_today: Dict[str, float] = {}
         self._welfare_desired_today: Dict[str, float] = {}
-        # Household-cash reroute destination (SETT item 13):
-        # when set, fund payments are credited to the town pool
-        # as welfare_in/pension_in/unemployment_in. None keeps
+        # Household-cash reroute destination (SETT item 13, Q5
+        # ruling register 5741-5749): when set, each fund payment
+        # is credited to the town's recipient families directly
+        # (equal split per town/day/kind), or to the level-matched
+        # treasury where the town has no families, or retained in
+        # the fund where no treasury exists. The sink reports the
+        # destination BEFORE Fund.settle is called; settle takes
+        # desired for family/treasury, 0 for retain. None keeps
         # today's destination (paid amount forwarded nowhere).
         # Rate, rule, and fund accounting are unchanged.
         self.household_cash_sink = None
@@ -303,17 +308,20 @@ class SafetyNetWorld:
             if debitor is not None:
                 debitor.debit(self.day, "pension", town, contribution)
             fund_before = float(fund.balance)
-            paid = fund.settle(desired, contribution=contribution)
+            _sink = getattr(self, "household_cash_sink", None)
+            _dest = (_sink.fund_destination(town, "pension")
+                     if _sink is not None else None)
+            paid = fund.settle(
+                desired if _dest != "retain" else 0.0,
+                contribution=contribution)
             fund.contrib_by_town[town] = fund.contrib_by_town.get(town, 0.0) + contribution
             fund.payments_by_town[town] = fund.payments_by_town.get(town, 0.0) + paid
             fund.recipients_by_town[town] = pensioners
-            _sink = getattr(self, "household_cash_sink", None)
             if _sink is not None:
-                _sink.credit(town, "pension", paid)
-                if hasattr(_sink, "record_fund_payment"):
-                    _sink.record_fund_payment(
-                        self.day, town, "pension", paid,
-                        fund_before, float(fund.balance), contribution)
+                _sink.apply_fund_payment(
+                    self.day, town, "pension", desired, paid,
+                    pensioners, fund_before, float(fund.balance),
+                    contribution)
             if paid > 0 and self._first_pension_day is None:
                 self._first_pension_day = self.day
                 self._event_once("first_pension",
@@ -401,17 +409,20 @@ class SafetyNetWorld:
             if debitor is not None:
                 debitor.debit(self.day, "unemployment", town, contribution)
             fund_before = float(fund.balance)
-            paid = fund.settle(desired, contribution=contribution)
+            _sink = getattr(self, "household_cash_sink", None)
+            _dest = (_sink.fund_destination(town, "unemployment")
+                     if _sink is not None else None)
+            paid = fund.settle(
+                desired if _dest != "retain" else 0.0,
+                contribution=contribution)
             fund.contrib_by_town[town] = fund.contrib_by_town.get(town, 0.0) + contribution
             fund.payments_by_town[town] = fund.payments_by_town.get(town, 0.0) + paid
             fund.recipients_by_town[town] = active
-            _sink = getattr(self, "household_cash_sink", None)
             if _sink is not None:
-                _sink.credit(town, "unemployment", paid)
-                if hasattr(_sink, "record_fund_payment"):
-                    _sink.record_fund_payment(
-                        self.day, town, "unemployment", paid,
-                        fund_before, float(fund.balance), contribution)
+                _sink.apply_fund_payment(
+                    self.day, town, "unemployment", desired, paid,
+                    active, fund_before, float(fund.balance),
+                    contribution)
 
     # -- welfare ---------------------------------------------------------
     def _welfare(self) -> None:
@@ -438,15 +449,18 @@ class SafetyNetWorld:
             if debitor is not None:
                 debitor.debit(self.day, "welfare", town, allocation)
             fund_before = float(fund.balance)
-            paid = fund.settle(desired, allocation=allocation)
-            fund.recipients_by_town[town] = recipients
             _sink = getattr(self, "household_cash_sink", None)
+            _dest = (_sink.fund_destination(town, "welfare")
+                     if _sink is not None else None)
+            paid = fund.settle(
+                desired if _dest != "retain" else 0.0,
+                allocation=allocation)
+            fund.recipients_by_town[town] = recipients
             if _sink is not None:
-                _sink.credit(town, "welfare", paid)
-                if hasattr(_sink, "record_fund_payment"):
-                    _sink.record_fund_payment(
-                        self.day, town, "welfare", paid,
-                        fund_before, float(fund.balance), allocation)
+                _sink.apply_fund_payment(
+                    self.day, town, "welfare", desired, paid,
+                    recipients, fund_before, float(fund.balance),
+                    allocation)
             if paid > 0 and self._first_welfare_day is None:
                 self._first_welfare_day = self.day
                 self._event_once("first_welfare",

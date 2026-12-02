@@ -265,13 +265,12 @@ class BudgetLayer:
                 "tax": tax, "savings": savings, "deposit": deposit}
 
     # -- income factor (before the backbone step) ---------------------
-    def compute_income_factor(self, families, pop_pools) -> None:
+    def compute_income_factor(self, families) -> None:
         # Registry (phase 2): union towns, cw Town populations.
         for town, _tobj in self.base.cw.towns.items():
             fam_wealth = sum(f.cash + f.deposit for f in families
                              if f.town == town)
-            pool_wealth = sum(p.cash for p in pop_pools
-                              if p.town == town)
+            pool_wealth = 0.0  # T3: no pop pools exist
             per_capita = (fam_wealth + pool_wealth) / _tobj.population
             if town not in self.baseline_per_capita:
                 self.baseline_per_capita[town] = per_capita

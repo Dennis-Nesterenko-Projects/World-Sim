@@ -175,7 +175,7 @@ def delay_for(unlocked: Dict[str, Optional[int]], shortfall_share: float) -> int
 class CommunicationLayer:
     """Communication infrastructure + tech trees, layered on an
     ExchangeWorld (duck-typed: .comp, .cw, .svc, .gov, .registry,
-    .listings, .holdings, .pop_pools, .day)."""
+    .listings, .holdings, .day)."""
 
     def __init__(self, base):
         self.base = base

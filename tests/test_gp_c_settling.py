@@ -28,7 +28,6 @@ from world_sim.simulation import LegacyDemoOrchestrator
 from world_sim.war import (
     WarLayer,
     declare_war,
-    household_pool_balance,
 )
 
 SEEDS = (20261024, 20261025)
@@ -112,47 +111,36 @@ class TestGpCSettling(unittest.TestCase):
                                       if b.target_component == "signal"]), 1)
 
     def test_gp9_declare_war_pays_from_treasury_and_bonds(self):
+        # T3: no war bonds are raised from household cash (no pool
+        # exists); the declaration cost stands, debited from the
+        # treasury in full.
         layer = WarLayer()
         gov = _government()
         ledger = HouseholdCashLedger()
-        ledger.credit(TOWN_GRAIN, "wages_net", 5000.0)
-        ledger.credit(TOWN_IRON, "wages_net", 100.0)
         result = declare_war(layer, SECOND_COUNTRY_NAME, "w1", 100.0,
                              "limited", 3, gov, ledger,
                              [TOWN_GRAIN, TOWN_IRON])
         self.assertEqual(result["cost"].total_first_month, 6000.0)
-        self.assertEqual(result["raised"], 3100.0)
-        self.assertEqual(len(result["contributions"]), 2)
-        self.assertAlmostEqual(gov.treasury, 100000.0 - 6000.0 + 3100.0)
+        self.assertEqual(result["raised"], 0.0)
+        self.assertEqual(result["contributions"], [])
+        self.assertAlmostEqual(gov.treasury, 100000.0 - 6000.0)
         self.assertTrue(gov.reconciles())
-        self.assertEqual(ledger.pools[TOWN_GRAIN].balance, 2000.0)
-        self.assertEqual(ledger.pools[TOWN_IRON].balance, 0.0)
-        self.assertEqual(ledger.pools[TOWN_GRAIN].outflows["bonds_bought"], 3000.0)
-        self.assertEqual(ledger.pools[TOWN_IRON].outflows["bonds_bought"], 100.0)
-        self.assertTrue(ledger.identities_ok())
-        self.assertTrue(all(r.fork_pending is False
-                            for r in layer.war_rounds.household_finance))
+        self.assertEqual(layer.war_rounds.household_finance, [])
 
     def test_gp9_contribution_capped_and_skipped_at_empty_pool(self):
+        # T3: no pool exists to cap against; nothing is raised,
+        # nothing is contributed, the treasury pays the full cost.
         layer = WarLayer()
         gov = _government()
         ledger = HouseholdCashLedger()
-        ledger.ensure_pool(TOWN_GRAIN)
-        ledger.credit(TOWN_IRON, "wages_net", 50.0)
         result = declare_war(layer, SECOND_COUNTRY_NAME, "w1", 10.0,
                              "limited", 3, gov, ledger,
                              [TOWN_GRAIN, TOWN_IRON])
         self.assertEqual(result["cost"].total_first_month, 600.0)
-        self.assertEqual(result["raised"], 50.0)
-        self.assertEqual(len(result["contributions"]), 1)
-        self.assertEqual(result["contributions"][0].household_id, TOWN_IRON)
-        self.assertAlmostEqual(gov.treasury, 100000.0 - 600.0 + 50.0)
+        self.assertEqual(result["raised"], 0.0)
+        self.assertEqual(result["contributions"], [])
+        self.assertAlmostEqual(gov.treasury, 100000.0 - 600.0)
         self.assertTrue(gov.reconciles())
-
-    def test_gp9_pool_reader_returns_zero_without_pool(self):
-        ledger = HouseholdCashLedger()
-        self.assertEqual(household_pool_balance(ledger, "Nowhere"), 0.0)
-        self.assertEqual(household_pool_balance(None, TOWN_GRAIN), 0.0)
 
     def test_gp23_live_writer_without_restore(self):
         """GP23: a belief is present after a live world.step with no

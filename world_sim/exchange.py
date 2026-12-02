@@ -48,18 +48,13 @@ outstanding, where outstanding = issued - treasury.
 
 TRADING AND PRICE DISCOVERY
 ---------------------------
-Traders in THIS build are cash-holding entities plus pop
-investor wealth pools: other companies/corporations, banks,
+Traders in THIS build are cash-holding entities: other companies/corporations, banks,
 governments (where documented: the exchange town government may
-buy, as a public investor, up to $500 per listing), and pop
-wealth pools (PopWealthPool: one aggregate pool per town per
-class tier, with its own reconciled cash account, labelled as
-an aggregate proxy in every report -- NOT individual household
-accounts, which come in the next milestone with household
-budgets and families).  Pops do NOT buy shares individually in
-this build; they invest only through their town/tier aggregate
-pool, and pop holdings are reported separately from company and
-bank holdings.
+buy, as a public investor, up to $500 per listing), and named families
+(FAM:).  Pops do NOT buy shares individually in this build
+(T3: the pop wealth pools are deleted); family investing is
+through named family accounts, and family holdings are reported
+separately from company and bank holdings.
 Each day, for each listing, up to 2 trades are attempted:
 a buyer is chosen deterministically (by day and listing, from
 eligible traders with cash), a seller is a current holder other
@@ -174,37 +169,6 @@ class Exchange:
 
 
 @dataclass
-class PopWealthPool:
-    """A pop investor wealth pool: an AGGREGATE proxy, NOT
-    individual household accounts.
-
-    Because pops have wealth they can spend, they should be able
-    to invest -- but household budgets do not exist yet (next
-    milestone, with families/dynasties), so there are no
-    individual household savings accounts to draw from.  Each
-    pool is therefore one town's wealth aggregate for one class
-    tier, with its own reconciled cash account, clearly labelled
-    as an aggregate proxy in every report.  Seeding: $2 per capita
-    in the town, split by the fallback tier mix (70% low / 29%
-    medium / 0.9% high / 0.1% elite, matching the courts-run
-    class shape), as a proxy for pre-existing household savings
-    that sits outside the tracked cash system before this layer
-    (the same justification as service revenue, which is also
-    paid by customers whose income is outside the tracked cash
-    system until household budgets exist).  After seeding, every
-    movement is a real cash transfer: pool cash falls on buys
-    (plus fee), rises on sells and dividends, and never goes
-    negative (trades check cash first).  Individual household /
-    family investing comes in the next milestone with budgets
-    and families; this pool must not be presented as that.
-    """
-    town: str
-    tier: str
-    cash: float = 0.0
-    cash_start: float = 0.0
-    seeded_day: int = 0
-
-
 class ExchangeWorld:
     """CompaniesWorld plus an emergent stock exchange."""
 
@@ -264,11 +228,6 @@ class ExchangeWorld:
         self._cost_basis: Dict[tuple, List[float]] = {}  # (ticker, holder) -> [shares, total_cost]
         self.dividend_tax_total: float = 0.0
         self.gain_tax_total: float = 0.0
-        # Pop investor wealth pools (aggregate proxy, see
-        # PopWealthPool): one per town per class tier.
-        self.pop_pools: List[PopWealthPool] = self._seed_pop_pools()
-        self._pop_pool_by_key: Dict[str, PopWealthPool] = {
-            f"POP:{pool.town}:{pool.tier}": pool for pool in self.pop_pools}
 
     def _country_registry(self):
         from world_sim.country_registry import get_registry
@@ -309,108 +268,12 @@ class ExchangeWorld:
         (unattributed buyers are EXCLUDED from a listing's
         eligible set — refusing beats guessing a country)."""
         reg = self._country_registry()
-        if buyer_id.startswith("POP:"):
-            parts = buyer_id.split(":")
-            return reg.country_of_town(parts[1]) if len(parts) > 1 else None
         if buyer_id.startswith("GOV:"):
             return reg.government_country(buyer_id[4:])
         town = getattr(obj, "town", None)
         if town is not None:
             return self._town_country(town)
         return None
-
-    def _seed_pop_pools(self) -> List[PopWealthPool]:
-        # P2': the $2/capita seed is DELETED (seeded from
-        # already-seeded pop pools: invented wealth, no payer).
-        # Pop pools start empty; wealth arrives only through
-        # traced flows (trades, dividends, family purchases).
-        return []
-
-    def _pop_pool(self, key: str) -> Optional[PopWealthPool]:
-        # key format: "POP:<town>:<tier>"; pools are seeded once
-        # and never replaced, so the dict is exact (scan fallback
-        # only for a caller that appended a pool directly).
-        pool = getattr(self, "_pop_pool_by_key", {}).get(key)
-        if pool is not None:
-            return pool
-        parts = key.split(":")
-        if len(parts) != 3:
-            return None
-        for pool in self.pop_pools:
-            if pool.town == parts[1] and pool.tier == parts[2]:
-                return pool
-        return None
-
-    def migrate_pop_holding_to_family(self, ticker: str, pop_key: str, family_id: str):
-        """P2': move one POP: holding to a named family by purchase
-        at the live listing price (real transfer, no allocation):
-        the family pays the pool, shares re-key POP: -> FAM:.
-        Returns the migration row, or None when the family cannot
-        pay, the pool/holding/listing is missing, or shares are 0."""
-        held = self.holdings.get(ticker, {})
-        shares = int(held.get(pop_key, 0))
-        if shares <= 0:
-            return None
-        fam = getattr(self, "family_accounts", {}).get(family_id)
-        if fam is None:
-            return None
-        listing = next((l for l in self.listings if l.ticker == ticker), None)
-        if listing is None:
-            return None
-        value = float(shares) * float(listing.price)
-        if float(getattr(fam, "cash", 0.0)) < value:
-            return None
-        pool = self._pop_pool(pop_key)
-        if pool is None:
-            return None
-        fam.cash -= value
-        pool.cash += value
-        held.pop(pop_key, None)
-        fam_key = f"FAM:{family_id}"
-        held[fam_key] = held.get(fam_key, 0) + shares
-        basis = getattr(self, "_cost_basis", None)
-        if isinstance(basis, dict):
-            basis[(ticker, fam_key)] = [shares, value]
-        versions = getattr(self, "_holdings_version", None)
-        if isinstance(versions, dict):
-            versions[ticker] = versions.get(ticker, 0) + 1
-        row = {"ticker": ticker, "pop_key": pop_key, "family_id": family_id,
-               "shares": shares, "price": float(listing.price), "value": value}
-        rows = getattr(self, "pop_migration_rows", None)
-        if rows is None:
-            rows = self.pop_migration_rows = []
-        rows.append(row)
-        return row
-
-    def migrate_all_pop_holdings(self) -> dict:
-        """P2' driver: offer every POP: holding to a named family in
-        the pool's town (first family by entity_id with enough cash).
-        Holdings no family can pay stay POP: and are listed under
-        "skipped": POP: holdings == 0 after P2' is then a build
-        outcome, not a form guarantee."""
-        moved = []
-        skipped = []
-        for ticker, held in list(self.holdings.items()):
-            for pop_key in [k for k in list(held) if k.startswith("POP:")]:
-                shares = int(held.get(pop_key, 0))
-                if shares <= 0:
-                    continue
-                town = pop_key.split(":")[1] if len(pop_key.split(":")) > 1 else ""
-                fams = [f for f in getattr(self, "family_accounts", {}).values()
-                        if str(getattr(f, "town", "")) == town]
-                fams.sort(key=lambda f: str(getattr(f, "entity_id", "")))
-                row = None
-                for fam in fams:
-                    row = self.migrate_pop_holding_to_family(
-                        ticker, pop_key, str(getattr(fam, "entity_id", "")))
-                    if row is not None:
-                        break
-                if row is not None:
-                    moved.append(row)
-                else:
-                    skipped.append({"ticker": ticker, "pop_key": pop_key,
-                                    "shares": shares})
-        return {"moved": moved, "skipped": skipped}
 
     def pop_holdings(self) -> Dict[str, Dict[str, int]]:
         """Pop investor holdings, separately from company/bank
@@ -702,13 +565,6 @@ class ExchangeWorld:
         governments are exempt (government to government)."""
         if holder_key.startswith("GOV:") or holder_key.startswith("TREASURY:"):
             return 0.0
-        if holder_key.startswith("POP:"):
-            try:
-                tier = holder_key.rsplit(":", 1)[1]
-                inc = PERSONAL_INCOME_BY_TIER.get(tier, 2.0)
-                return personal_daily_tax_per_worker(tier) / inc if inc else 0.10
-            except Exception:
-                return 0.10
         if holder_key.startswith("FAM:"):
             return 0.10
         return CORPORATE_TAX_RATE
@@ -724,10 +580,6 @@ class ExchangeWorld:
             fam = getattr(self, "family_accounts", {}).get(holder_key[4:])
             if fam is not None:
                 fam.cash -= tax
-        elif holder_key.startswith("POP:"):
-            pool = self._pop_pool(holder_key)
-            if pool is not None:
-                pool.cash -= tax
         elif holder_key.startswith("CORP:"):
             corp = self.registry.corporations.get(holder_key[5:])
             if corp is not None:
@@ -785,11 +637,6 @@ class ExchangeWorld:
             if fam is None or fam.cash < value + fee:
                 return None
             fam.cash -= value + fee
-        elif buyer_id.startswith("POP:"):
-            pool = self._pop_pool(buyer_id)
-            if pool is None or pool.cash < value + fee:
-                return None
-            pool.cash -= value + fee
         elif buyer_id.startswith("CORP:"):
             corp = self.registry.corporations.get(buyer_id[5:])
             if corp is None or corp.cash < value + fee:
@@ -821,10 +668,6 @@ class ExchangeWorld:
             fam = getattr(self, "family_accounts", {}).get(seller_key[4:])
             if fam is not None:
                 fam.cash += value
-        elif seller_key.startswith("POP:"):
-            pool = self._pop_pool(seller_key)
-            if pool is not None:
-                pool.cash += value
         elif seller_key.startswith("CORP:"):
             corp = self.registry.corporations.get(seller_key[5:])
             if corp is not None:
@@ -964,9 +807,6 @@ class ExchangeWorld:
             inst_by_id[inst.entity_id] = inst
             if inst.status == "operating":
                 order.append((f"BANK:{inst.entity_id}", inst.name, inst, None))
-        for pool in self.pop_pools:
-            order.append((f"POP:{pool.town}:{pool.tier}",
-                          f"Pop wealth pool — {pool.town} ({pool.tier})", pool, None))
         fam_accounts = getattr(self, "family_accounts", {})
         for fid, fam in fam_accounts.items():
             order.append((f"FAM:{fid}", fam.name, fam, None))
@@ -1031,8 +871,6 @@ class ExchangeWorld:
             elif seller_key.startswith("FAM:"):
                 fam = fam_accounts.get(seller_key[4:])
                 seller_name = fam.name if fam is not None else seller_key
-            elif seller_key.startswith("POP:"):
-                seller_name = f"Pop wealth pool — {seller_key[4:]}"
             elif seller_key.startswith("CORP:"):
                 seller_name = self.registry.corporations[seller_key[5:]].name
             elif seller_key.startswith("BANK:"):
@@ -1144,10 +982,6 @@ class ExchangeWorld:
                     if fam is not None:
                         fam.cash += _net
                         fam.dividends_total += _net
-                elif holder.startswith("POP:"):
-                    pool = self._pop_pool(holder)
-                    if pool is not None:
-                        pool.cash += _net
                 elif holder.startswith("CORP:"):
                     corp = self.registry.corporations.get(holder[5:])
                     if corp is not None:
@@ -1537,13 +1371,6 @@ class ExchangeWorld:
                               f"since day {_ex.formed_day}, staff "
                               f"{_ex.staff:.0f}, fees "
                               f"${_ex.fees_total:,.2f}")
-        for pool in self.pop_pools:
-            if pool.cash < -1e-9:
-                gaps.append(f"pop pool {pool.town}/{pool.tier} negative cash")
-            else:
-                checks.append(f"pop pool {pool.town}/{pool.tier}: "
-                              f"cash ${pool.cash:,.2f} (seeded "
-                              f"${pool.cash_start:,.2f}, aggregate proxy)")
         for listing in self.listings:
             if listing.status == "listed" and not listing.is_corporation:
                 gaps.append(f"{listing.ticker}: standalone company listed "

@@ -709,8 +709,19 @@ def test_per_leg_true_up_rows_and_exact_sum(tmp_path):
     # Family-vehicles #7 re-pin: 98 -> 101 terminal on the 759fcd33 tree
     # (single-test re-run agrees exactly, (101, 0); the per-leg
     # exact-sum assertions above all pass -- only the count moved).
-    assert (n_term, n_close) == (101, 0), \
-        "fixture true-up rows changed (family-vehicles #7 re-pin panel pin: 101 terminal / 0 closure)"
+    # Family-cash T3 re-pin: 101 -> 126 terminal on the fix tip
+    # d9e668e7 (single-test re-run agrees exactly, (126, 0);
+    # per-leg exact-sum assertions above the pin all pass;
+    # canonical true_up_rows=126 / true_up_closure=0.00
+    # independently agrees, famcash-t3-fix2-canon-A.log:1). The
+    # T3 economy sells on day 360 from 25 more operations than
+    # the #7 tree: Corshire 45 / Fenley 28 / Wenland 53; food 11
+    # / lumber 46 / metal 18 / tools 51; closure stays 0. (The
+    # "extra 46 / missing 20 / net +26" decomposition in the
+    # chain-build comment above describes the 82 -> 108 move,
+    # not this one.)
+    assert (n_term, n_close) == (126, 0), \
+        "fixture true-up rows changed (family-cash T3 re-pin panel pin: 126 terminal / 0 closure)"
     for (sday, oid), (sc, sd, ss) in sorted(pair_sum.items()):
         assert sc == pytest.approx(
             float(mkt.contract_sold_by_op.get((sday, oid), 0.0)), abs=TOL)
