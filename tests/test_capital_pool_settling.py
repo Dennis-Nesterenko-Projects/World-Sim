@@ -657,3 +657,69 @@ def test_l1_stall_rule_renamed():
         f"stall reasons: {site.stall_reasons}")
     assert not any("capital" in r for r in site.stall_reasons), (
         f"old stall reason survives: {site.stall_reasons}")
+
+
+def test_l1_distributor_backstop_advances():
+    # Capital fix (re-rule register 5867-5873, Q1): a
+    # distributor-kind site whose company sponsor fails the stall
+    # check ADVANCES; the town government treasury pays the daily
+    # cost (government-backstop daily row); the site keeps its
+    # company sponsor (attribution unchanged) and its
+    # capital_spent grows by the daily cost.
+    from world_sim.construction import ConstructionWorld, CSite
+    from world_sim.companies import Company, CompanyRegistry
+    from world_sim.neutral_gen import TOWN_IRON as _TI
+    from world_sim.towns_capital import TownsCapitalWorld as _TCW
+    _w = _TCW(seed=20261024, expansion_mode="population_growth",
+              capital_town=_TI)
+    cw = _w.cw
+    reg = CompanyRegistry()
+    cw.company_registry = reg
+    comp = Company(entity_id="company_sponsor_test", name="Sponsor Test",
+                   town=_TI, kind="construction", cash=1.0)
+    reg.add(comp)
+    site = CSite(entity_id="site_backstop_test", name="Backstop Test",
+                 town=_TI, output="tools", planned_capacity=10.0,
+                 planned_workforce=10.0, labourers=7.0, skilled=3.0,
+                 price=10.0, margin=1.0, sector="Tools", suppliers={},
+                 transport="", materials_required={"lumber": 1.0})
+    site.kind = "distributor"
+    site.sponsor_id = comp.entity_id
+    site.sponsor_kind = "company"
+    site.sponsor_rule = "company-pick"
+    site.capital_cost = 100000.0
+    cw.sites[site.entity_id] = site
+    cw.materials_stock = {"lumber": 10000.0, "metal": 10000.0,
+                          "housing_material": 10000.0, "tools": 10000.0}
+    # Warehouse lane: the site buys lumber from the town's
+    # warehouses, so the town needs an operating warehouse
+    # facility with stock (same stock_up pattern as
+    # tests/test_construction.py); without it the site stalls
+    # on lumber-short and the sponsor check never matters.
+    from world_sim.construction import CFacility
+    _fac = CFacility(
+        entity_id="test_wh_backstop", town=_TI, kind="warehouse",
+        owner_id="company_test", owner_kind="company",
+        capacity={"lumber": 10000.0, "metal": 10000.0,
+                  "tools": 10000.0, "housing_material": 10000.0},
+        stock={"lumber": 10000.0, "metal": 10000.0,
+               "tools": 10000.0, "housing_material": 10000.0},
+        provisions={"covered", "dry"}, formed_day=0,
+        status="operating")
+    cw.facilities[_fac.entity_id] = _fac
+    rows_before = len(cw.sponsor_decisions)
+    cw._advance_sites()
+    assert site.stalled_days == 0, (
+        f"short-sponsored distributor stalled: {site.stall_reasons}")
+    assert site.progress >= 1, "distributor site did not advance"
+    assert float(site.capital_spent) > 0.0, "site spent nothing"
+    assert site.sponsor_id == comp.entity_id, "site sponsor changed"
+    assert site.sponsor_kind == "company", "site sponsor kind changed"
+    rows = [r for r in cw.sponsor_decisions[rows_before:]
+            if r.site_id == site.entity_id and r.decision_kind == "daily"]
+    assert len(rows) == 1, f"daily rows for site: {len(rows)}"
+    row = rows[0]
+    assert row.sponsor_kind == "government", row
+    assert row.rule_fired == "government-backstop", row
+    assert row.sponsor_id == f"town_{_TI.lower()}", row
+    assert abs(float(row.amount) - float(site.capital_spent)) <= TOL, row

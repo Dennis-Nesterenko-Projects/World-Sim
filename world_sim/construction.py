@@ -4887,15 +4887,25 @@ class ConstructionWorld:
         # counts unchanged (a "sponsor short" reason is not a
         # lumber/metal/tools/housing_material short, so it
         # stalls rather than deferring, as "capital short" did).
+        # Capital fix (re-rule register 5867-5873, Q1): a
+        # distributor-kind site whose company sponsor fails the
+        # stall check ADVANCES; the town government treasury pays
+        # the daily cost below (government-backstop, uncapped,
+        # deficit by design). The formation wait (cash >= 500.0)
+        # and the $1000 opening gate are unchanged.
+        _backstop = False
         if site.sponsor_kind == "company":
             _sreg = getattr(self, "company_registry", None)
             _scomp = (_sreg.companies.get(site.sponsor_id)
                       if _sreg is not None else None)
             _sbal = float(_scomp.cash) if _scomp is not None else 0.0
             if _sbal + 1e-9 < daily_cost + wh_cost_est:
-                reasons.append(
-                    f"sponsor short (need ${daily_cost + wh_cost_est:,.0f}, "
-                    f"sponsor ${site.sponsor_id} cash ${_sbal:,.0f})")
+                if site.kind == "distributor":
+                    _backstop = True
+                else:
+                    reasons.append(
+                        f"sponsor short (need ${daily_cost + wh_cost_est:,.0f}, "
+                        f"sponsor ${site.sponsor_id} cash ${_sbal:,.0f})")
         if reasons:
             # A lumber/metal/tools-only shortage defers to the
             # post-buy retry instead of stalling -- the warehouse
@@ -4996,18 +5006,33 @@ class ConstructionWorld:
         # was gated at the stall check above, so this debit
         # cannot go negative.
         if site.sponsor_id:
-            _before, _after = self._debit_sponsor(
-                site.sponsor_kind, site.sponsor_id, site.town, daily_cost)
-            self.record_sponsor_decision(
-                day=self.day, site_id=site.entity_id,
-                site_kind=site.kind, town=site.town,
-                country_id=site_country, permit_id="",
-                sponsor_id=site.sponsor_id,
-                sponsor_kind=site.sponsor_kind,
-                rule_fired=site.sponsor_rule or "government-backstop",
-                decision_kind="daily", amount=daily_cost,
-                sponsor_cash_before=_before, sponsor_cash_after=_after,
-                formed_reason=site.formed_reason)
+            if _backstop:
+                _gov_id = f"town_{site.town.lower()}"
+                _before, _after = self._debit_sponsor(
+                    "government", _gov_id, site.town, daily_cost)
+                self.record_sponsor_decision(
+                    day=self.day, site_id=site.entity_id,
+                    site_kind=site.kind, town=site.town,
+                    country_id=site_country, permit_id="",
+                    sponsor_id=_gov_id,
+                    sponsor_kind="government",
+                    rule_fired="government-backstop",
+                    decision_kind="daily", amount=daily_cost,
+                    sponsor_cash_before=_before, sponsor_cash_after=_after,
+                    formed_reason=site.formed_reason)
+            else:
+                _before, _after = self._debit_sponsor(
+                    site.sponsor_kind, site.sponsor_id, site.town, daily_cost)
+                self.record_sponsor_decision(
+                    day=self.day, site_id=site.entity_id,
+                    site_kind=site.kind, town=site.town,
+                    country_id=site_country, permit_id="",
+                    sponsor_id=site.sponsor_id,
+                    sponsor_kind=site.sponsor_kind,
+                    rule_fired=site.sponsor_rule or "government-backstop",
+                    decision_kind="daily", amount=daily_cost,
+                    sponsor_cash_before=_before, sponsor_cash_after=_after,
+                    formed_reason=site.formed_reason)
         site.capital_spent += daily_cost
         site.progress += 1
         if site.progress >= site.duration:

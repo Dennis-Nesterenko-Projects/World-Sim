@@ -226,7 +226,7 @@ def test_seeding_disabled_control_reproduces_baseline(
     monkeypatch.setenv("TC1_DISABLE_SEEDING", "1")
     world, samples, _diag = _pilot()
     cw = world.cw
-    assert samples[30] == 16
+    assert samples[30] == 18
     assert samples[60] == 18
     assert samples[360] == 19
     # Capital-pool replacement: the re-pin figure is the
