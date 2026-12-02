@@ -596,15 +596,19 @@ class MotionQueueEntry:
 
 @dataclass
 class CouncilVoteRecord:
-    """V03: one council vote record (design §10).
+    """V03: one council vote record (design §§2, 10).
 
     Quorum is derived from record fields alone: more than 50% of
-    filled seats casting yes, no, or abstain. The outcome is stored
-    as given, never derived here: ordinary, confidence, and
-    constitutional passage rules are council-vote machinery, OUT of
-    this phase. In hereditary, appointed, and force_held regimes a
-    council body is advisory only and its deliberation is an advice
-    note, never a CouncilVoteRecord.
+    filled seats casting yes, no, or abstain (design §2). The outcome
+    is stored as given, never derived here: ordinary, confidence, and
+    constitutional passage rules (decided in design §2) are council-vote
+    machinery, OUT of this phase. Design §2 holds that in hereditary,
+    appointed, and force_held regimes a council body is advisory only
+    and its deliberation is an advice note, never a CouncilVoteRecord;
+    that rule is NOT enforced here — this record carries no regime
+    field, no constructor checks regime, and the depot-upkeep
+    constructor (machinery.py) records CouncilVoteRecords for town
+    governments, which default to appointed.
     """
     gov_id: str
     council_id: str
