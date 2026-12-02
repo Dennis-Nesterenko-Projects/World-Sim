@@ -2879,7 +2879,7 @@ class GovernmentsWorld:
         # margins, so the rows visible here are through yesterday;
         # the base is a prior-day flow with a one-day lag. Booking
         # rows only (true_up == ""); true-up rows carry negative
-        # margin_paid_from_capital and must never enter the base.
+        # margin_paid_to_company and must never enter the base.
         # Missing op -> 0.0 (no prior-day booking, e.g. day 1).
         _netted_prev = {}
         for _r in (getattr(cw, "spot_margin_rows", None) or []):
@@ -2890,7 +2890,7 @@ class GovernmentsWorld:
             _oid = str(_r.get("operation_id", ""))
             _netted_prev[_oid] = (
                 _netted_prev.get(_oid, 0.0)
-                + float(_r.get("margin_paid_from_capital", 0.0)))
+                + float(_r.get("margin_paid_to_company", 0.0)))
         for op in cw.operations.values():
             if op.town not in towns:
                 continue
@@ -3341,7 +3341,7 @@ class GovernmentsWorld:
                 continue
             _sk = (int(_s.get("day", -1)), str(_s.get("operation_id", "")))
             _fm_netted[_sk] = (_fm_netted.get(_sk, 0.0)
-                               + float(_s.get("margin_paid_from_capital", 0.0)))
+                               + float(_s.get("margin_paid_to_company", 0.0)))
         _fm_rates = getattr(self, "tax_rate_sum_by_day", None) or {}
         # :23646 fix 3 (third fix-first panel, register 3987-3994
         # Q1): the rate-record key comes from the OP, never from
@@ -3555,7 +3555,7 @@ class GovernmentsWorld:
             _aod_spot_sold[_ak] = (
                 _sq + float(_s.get("sold_qty", 0.0)),
                 _mos + float(_s.get("margin_on_sold", 0.0)),
-                _mpfc + float(_s.get("margin_paid_from_capital", 0.0)))
+                _mpfc + float(_s.get("margin_paid_to_company", 0.0)))
         _aod_max_tax_day = max((_d for (_d, _o) in _row_due), default=0)
         # New-data tombstone fix (re-rule panel 4265-4280 Q1(a)):
         # {op: (closure_day, reason)} from the timeline (record data,
@@ -3634,7 +3634,7 @@ class GovernmentsWorld:
                     continue
                 if ("sold_qty" not in _rent
                         or "margin_on_sold" not in _rent
-                        or "margin_paid_from_capital" not in _rent):
+                        or "margin_paid_to_company" not in _rent):
                     continue
                 _actual = float(_rent.get("actual", 0.0))
                 _mrate = float(_rent.get("margin_rate", 0.0))
@@ -3644,7 +3644,7 @@ class GovernmentsWorld:
                 _sq, _mos, _mpfc = _aod_spot_sold[(_rday, _rop)]
                 _rsq = float(_rent.get("sold_qty", 0.0))
                 _rmos = float(_rent.get("margin_on_sold", 0.0))
-                _rmpfc = float(_rent.get("margin_paid_from_capital", 0.0))
+                _rmpfc = float(_rent.get("margin_paid_to_company", 0.0))
                 if (abs(_sq - _rsq) > 1e-6 or abs(_mos - _rmos) > 1e-6
                         or abs(_mpfc - _rmpfc) > 1e-6):
                     _fday = int(_rday) + 1
@@ -3654,7 +3654,7 @@ class GovernmentsWorld:
                         f"{_rent.get('town', '')} sold legs mismatch: "
                         f"sold_qty spot {_sq:.6f} != record {_rsq:.6f}; "
                         f"margin_on_sold spot {_mos:.6f} != record "
-                        f"{_rmos:.6f}; margin_paid_from_capital spot "
+                        f"{_rmos:.6f}; margin_paid_to_company spot "
                         f"{_mpfc:.6f} != record {_rmpfc:.6f}")
         # Unified backbone validation (permits, grid, graduates, workforce).
         passed, uchecks, ugaps = self.unified.validate()

@@ -35,7 +35,7 @@ COURTS EMERGE, FOLLOWING THE INSTITUTIONS PATTERN
   Then a routed-permit charter (governments routed-permit
   machinery, town level for a town court, county for a county
   court, state for a state court), then premises (small build,
-  materials/capital, stalled if materials short, paid by the
+  materials, stalled if materials short, paid by the
   chartering government), then staff hired from the town skilled
   pool (judges/clerks, counted in employed_skilled, capped by
   free_skilled).  Names are generated from jurisdiction + town +
@@ -60,9 +60,10 @@ CASE HANDLING, WITH CAUSAL CLOSURE
   (50% of claim + fees), award (full claim + fees), permit
   upheld, permit reversed.  Every outcome moves real state:
   cash transfers between the parties' real accounts (business
-  cash, construction capital as the enterprise/pop proxy, a
-  government treasury, or a bank's cash -- documented per case,
-  never created money), grievance/resentment (via the backbone
+  cash, a government treasury, or a bank's cash -- documented per
+  case, never created money; a party with no tracked account pays
+  nothing and an award to one is recorded unpaid, never
+  created), grievance/resentment (via the backbone
   applicant_grievance overlay), reputation (operation margin
   is not faked; reputation is recorded on the case and, for a
   bank/enterprise party, on its legitimacy/margin record in the
@@ -427,7 +428,8 @@ class JusticeWorld:
 
         Service business -> its cash; bank -> bank cash; government
         -> its treasury; anything else (operation, pop group,
-        authority) -> construction capital as the proxy pool.
+        authority) -> ("none", ""): the amount is assessed but
+        unpaid, never created and never drained from a pool.
 
         HOOK (companies layer, world_sim/companies.py): when
         ``self.company_registry`` is set by CompaniesWorld, a party
@@ -436,8 +438,8 @@ class JusticeWorld:
         (a pop group, "Offender — <town>", an applicant group) maps
         to ("none", "") so the amount is assessed but unpaid --
         never drained from shared construction capital.  When the
-        registry is absent (all earlier runs/tests) behaviour is
-        exactly the original capital fallback.
+        registry is absent the fallback is ("none", "") too: the
+        pool is deleted, so there is no capital fallback.
         """
         reg = getattr(self, "company_registry", None)
         if reg is not None:
@@ -448,7 +450,7 @@ class JusticeWorld:
                 return ("none", "")
             # A pop-group plaintiff/defendant that is not a company,
             # bank, or government has no cash account: unpaid, not
-            # capital.  (Service/bank/treasury checks below still run
+            # created.  (Service/bank/treasury checks below still run
             # first for parties that do have those accounts.)
             for biz in self.svc.businesses:
                 if biz.name == party and biz.status == "operating":
@@ -469,20 +471,31 @@ class JusticeWorld:
         for gid, gov in self.gov.governments.items():
             if gov.name == party:
                 return ("treasury", gid)
-        return ("capital", "")
+        return ("none", "")
 
     def _pay(self, from_party: str, to_party: str, amount: float, town: str) -> float:
         """Transfer amount between real accounts, conserving money.
 
         Amount is capped by the payer's available balance where the
         payer has a tracked balance (service cash, bank cash,
-        treasury, construction capital); the unpaid remainder is
-        returned as unpaid, not created.  Returns amount actually paid.
+        treasury); the unpaid remainder is returned as unpaid, not
+        created.  An award to an untracked payee is assessed but
+        unpaid: the payer is NOT debited.  Returns amount actually
+        paid.
         """
         if amount <= 0:
             return 0.0
         fk, fid = self._account(from_party, town)
         tk, tid = self._account(to_party, town)
+        if tk == "none":
+            # Untracked payee (pop group / applicant group): the
+            # award is assessed but unpaid -- the payer is NOT
+            # debited, nothing is created or held in a pool. The
+            # full amount is recorded as unpaid.
+            reg = getattr(self, "company_registry", None)
+            if reg is not None:
+                reg.court_unpaid_today.append((to_party, amount, town))
+            return 0.0
         # Payer balance.
         # HOOK (companies layer): a company pays from its own cash
         # first, then from its corporation's cash up to that balance
@@ -542,26 +555,16 @@ class JusticeWorld:
             paid = amount
             if gov is not None:
                 gov.add_spending(amount)
-        else:
-            avail = max(0.0, self.cw.capital_of(town))
-            paid = min(amount, avail)
-            self.cw.add_capital(town, -paid)
         # Payee.
         # HOOK (companies layer): a company payee receives into its
-        # own cash, not into the service/business or capital pool.
+        # own cash, not into the service/business or a pool.
+        # (tk == "none" returns early above: the award is unpaid
+        # and the payer is not debited.)
         if tk == "company":
             reg = getattr(self, "company_registry", None)
             comp = reg.companies.get(tid) if reg is not None else None
             if comp is not None:
                 comp.cash += paid
-        elif tk == "none":
-            # Untracked payee (pop group / applicant group): the money
-            # is held in the shared pool as unallocated, not created
-            # or destroyed; CompaniesWorld reports it separately.
-            reg = getattr(self, "company_registry", None)
-            if reg is not None:
-                reg.court_to_untracked_today.append((to_party, paid, town))
-            self.cw.add_capital(town, paid)
         elif tk == "service":
             biz = next((b for b in self.svc.businesses if b.entity_id == tid), None)
             if biz is not None:
@@ -579,8 +582,6 @@ class JusticeWorld:
             gov = self.gov.governments.get(tid)
             if gov is not None:
                 gov.add_revenue(paid)
-        else:
-            self.cw.add_capital(town, paid)
         self.transfer_total_out += paid
         self.transfer_total_in += paid
         return paid

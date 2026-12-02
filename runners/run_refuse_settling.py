@@ -213,17 +213,21 @@ def settle(seed, days):
             r6_failures.append({"hauler": hauler.company_id,
                                 "revenue_total": hauler.revenue_total,
                                 "expect": expect})
-    # Payer-side cash: the fee payers are the country construction
-    # capital (site leg) and the town treasuries (town legs). The
-    # capital is floored at 0 by charge_capital/add_capital and the
-    # fee is capped at the payer balance (D1), so neither payer can
-    # be overdrawn by a fee. (Hauler-company cash going negative is
-    # the distress mechanism -- wages exceed revenue, negative_days
-    # accrue, the hauler closes -- not a payer overdraw; it is not
-    # flagged here.)
+    # Payer-side cash (capital-pool replacement): the fee payers
+    # are the hauled site's sponsor (site leg) and the town
+    # treasuries (town legs). A company sponsor is floored at 0 by
+    # the sponsor-balance stall, and the fee is capped at the payer
+    # balance (D1), so neither payer can be overdrawn by a fee.
+    # (Hauler-company cash going negative is the distress mechanism
+    # -- wages exceed revenue, negative_days accrue, the hauler
+    # closes -- not a payer overdraw; it is not flagged here.)
+    # Government sponsors run deficits by design and are not
+    # flagged; only a negative COMPANY sponsor is a violation.
     neg_capital = sorted(
-        cid for cid, bal in world.cw.capital_by_country.items()
-        if bal < -TOL)
+        {(r.sponsor_id, r.day)
+         for r in world.cw.sponsor_decisions
+         if r.sponsor_kind == "company"
+         and float(r.sponsor_cash_after) < -TOL})
     r6 = {"failures": r6_failures, "negative_capital": neg_capital,
           "fee_rows": len(world.refuse_fee_rows),
           "fees_paid": world.refuse_fees_paid_total,

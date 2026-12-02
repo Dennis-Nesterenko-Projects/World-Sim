@@ -45,7 +45,7 @@ def _seed_prior_day(cw, op, netted, day=0, margin_due=None,
                  "margin_due": (netted if margin_due is None
                                 else margin_due),
                  "sold_qty": 0.0, "margin_on_sold": 0.0,
-                 "margin_paid_from_capital": float(netted),
+                 "margin_paid_to_company": float(netted),
                  "true_up": true_up,
                  "contract_sold_qty": 0.0, "distributor_sold_qty": 0.0,
                  "distributor_2b_qty": 0.0})
@@ -240,12 +240,19 @@ def test_negative_margin_and_generator_operations_owe_zero():
 
 
 def test_no_pool_debit_for_tax():
+    # Capital-pool replacement: the fiscal step must not move the
+    # sponsor record (no SponsorDecision row, no paid-amount change).
     w, cw, _reg, _comp, _op = _world_with_op(cash=100000.0)
-    capital_before = cw.capital
-    spent_before = dict(cw.capital_spent_by_country)
+    rows_before = len(cw.sponsor_decisions)
+    paid_before = sum(float(r.amount) for r in cw.sponsor_decisions
+                      if r.decision_kind in ("daily", "seed", "premises",
+                                             "subsidy", "topup"))
     _fiscal(w, cw)
-    assert cw.capital == capital_before
-    assert dict(cw.capital_spent_by_country) == spent_before
+    assert len(cw.sponsor_decisions) == rows_before
+    paid_after = sum(float(r.amount) for r in cw.sponsor_decisions
+                     if r.decision_kind in ("daily", "seed", "premises",
+                                            "subsidy", "topup"))
+    assert paid_after == paid_before
 
 
 def test_validate_tax_identity_passes_and_tamper_fails():
@@ -274,39 +281,31 @@ def test_checkpoint_round_trip():
 
 
 def test_levy_reversal_split_ops_vs_services():
-    # Ops flat (reverse_flat_tax=False): the fiscal step already paid
-    # it, so no reversal — capital untouched, treasuries keep the
-    # full bracket payment.
+    # Capital-pool replacement: _reverse_flat_tax is DELETED with
+    # the pool. Both paths now behave the same: the bracket tax is
+    # paid, the flat stays in the treasuries that paid it (no
+    # reversal, no pool leg). The reverse_flat_tax kwarg is gone.
     w = CompaniesWorld(seed=20261024)
     comp = Company(entity_id="company_0001", name="company_0001",
                    town=TOWN_IRON, kind="construction", cash=10000.0)
     w.registry.add(comp)
-    capital_before = w.cw.capital
     rev_before = sum(g.revenue_total for g in w.gov.governments.values())
-    w._levy_taxes(comp, 100.0, 0.0, 11.0, reverse_flat_tax=False)
+    w._levy_taxes(comp, 100.0, 0.0, 11.0)
     assert comp.cash == 10000.0 - 21.0
     assert comp.tax_paid_total == 21.0
-    assert w.cw.capital == capital_before
     assert (sum(g.revenue_total for g in w.gov.governments.values())
             - rev_before) == 21.0
-    # Services flat (default True): the flat is reversed — money
-    # back to investment capital, revenue out of treasuries.
+    # Services path (same call shape): identical, no reversal.
     w2 = CompaniesWorld(seed=20261024)
     comp2 = Company(entity_id="company_0001", name="company_0001",
                     town=TOWN_IRON, kind="construction", cash=10000.0)
     w2.registry.add(comp2)
-    capital_before2 = w2.cw.capital
     rev_before2 = sum(g.revenue_total for g in w2.gov.governments.values())
     w2._levy_taxes(comp2, 100.0, 0.0, 11.0)
     assert comp2.cash == 10000.0 - 21.0
     assert comp2.tax_paid_total == 21.0
-    assert w2.cw.capital == capital_before2 + 11.0
-    # Pre-existing _reverse_flat_tax quirk (out of scope, service
-    # path unchanged): it applies the 5/3/2/1 rates to the flat
-    # amount, so treasuries lose only flat x 0.11 = 1.21 while the
-    # full 11.0 returns to capital. Net revenue: 21.0 - 1.21.
     assert (sum(g.revenue_total for g in w2.gov.governments.values())
-            - rev_before2) == pytest.approx(21.0 - 11.0 * 0.11)
+            - rev_before2) == 21.0
 
 
 def _coverage_gaps(w):
@@ -1017,7 +1016,7 @@ def test_flat_base_zero_without_prior_day_rows(tmp_path):
 
 def test_flat_base_ignores_true_up_rows(tmp_path):
     # :23646 Q4: booking-rows-only. A true-up row for day 1 with a
-    # negative margin_paid_from_capital must never enter the base;
+    # negative margin_paid_to_company must never enter the base;
     # with no booking row the due is 0.0, not negative.
     w, cw, _reg, comp, op = _world_with_op(cash=100000.0)
     cw.spot_margin_rows = []
@@ -1652,7 +1651,7 @@ def test_newdata_delete_live_fails_both_readers(tmp_path):
 def test_newdata_spot_due_down_actual_live_fails_both_readers(tmp_path):
     # SPOT-DUE-DOWN-ACTUAL-live (panel 4064-4078 Q1): the spot booking
     # row's netted margin is forged DOWN before the fiscal step reads
-    # it, margin_due AND margin_paid_from_capital lowered together so
+    # it, margin_due AND margin_paid_to_company lowered together so
     # the per-row identity still holds and §3.1's expected due drops
     # to the forged row due. The record still holds actual 100.0 at
     # margin_rate 2, so both readers fire exactly one gap: the row's
@@ -1665,7 +1664,7 @@ def test_newdata_spot_due_down_actual_live_fails_both_readers(tmp_path):
     for r in cw.spot_margin_rows:
         if r.get("day") == 0 and r.get("operation_id") == op.entity_id:
             r["margin_due"] = 100.0
-            r["margin_paid_from_capital"] = 100.0
+            r["margin_paid_to_company"] = 100.0
     _fiscal(w, cw, day=1)
     gaps = _coverage_gaps(w)
     assert gaps == ["tax coverage day 1: operation op_test_1 "
@@ -1823,11 +1822,11 @@ def _r2_seed_sold_legs(cw, op, day=0, sold_qty=25.0, margin_on_sold=50.0,
                 and str(r.get("true_up", "")) == ""):
             r["sold_qty"] = float(sold_qty)
             r["margin_on_sold"] = float(margin_on_sold)
-            r["margin_paid_from_capital"] = float(margin_paid)
+            r["margin_paid_to_company"] = float(margin_paid)
     rec = cw.actual_output_by_day[day][op.entity_id]
     rec["sold_qty"] = float(sold_qty)
     rec["margin_on_sold"] = float(margin_on_sold)
-    rec["margin_paid_from_capital"] = float(margin_paid)
+    rec["margin_paid_to_company"] = float(margin_paid)
 
 
 def _r2_expected_gap(country, town, fday=1, sq=50.0, mos=100.0, mpfc=100.0,
@@ -1835,7 +1834,7 @@ def _r2_expected_gap(country, town, fday=1, sq=50.0, mos=100.0, mpfc=100.0,
     return (f"tax coverage day {fday}: operation op_test_1 {country} "
             f"{town} sold legs mismatch: sold_qty spot {sq:.6f} != "
             f"record {rsq:.6f}; margin_on_sold spot {mos:.6f} != record "
-            f"{rmos:.6f}; margin_paid_from_capital spot {mpfc:.6f} != "
+            f"{rmos:.6f}; margin_paid_to_company spot {mpfc:.6f} != "
             f"record {rmpfc:.6f}")
 
 
@@ -1871,12 +1870,12 @@ def test_r2_writer_dict_sold_inflation_caught_both_readers(tmp_path):
                 and str(r.get("true_up", "")) == ""):
             r["sold_qty"] = 50.0
             r["margin_on_sold"] = 100.0
-            r["margin_paid_from_capital"] = 100.0
+            r["margin_paid_to_company"] = 100.0
     _fiscal(w, cw, day=1)
     gaps = _coverage_gaps(w)
     expected = _r2_expected_gap(country, op.town)
     assert gaps == [expected], gaps
-    assert "margin_on_sold" in gaps[0] and "margin_paid_from_capital" in gaps[0]
+    assert "margin_on_sold" in gaps[0] and "margin_paid_to_company" in gaps[0]
     assert not [g for g in gaps if "flat due" in g], gaps
     assert _recompute_gaps(w, tmp_path) == gaps
 
@@ -1913,7 +1912,7 @@ def test_r2_row_only_forge_caught_by_sold_legs_branch(tmp_path):
                 and r.get("operation_id") == op.entity_id
                 and str(r.get("true_up", "")) == ""):
             r["margin_on_sold"] = 100.0
-            r["margin_paid_from_capital"] = 100.0
+            r["margin_paid_to_company"] = 100.0
     _fiscal(w, cw, day=1)
     gaps = _coverage_gaps(w)
     expected = _r2_expected_gap(country, op.town, sq=25.0)

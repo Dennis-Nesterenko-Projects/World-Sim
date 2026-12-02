@@ -279,7 +279,14 @@ def test_layer_off_control_exact():
         leg_off.step()
         market.step()
     assert len(leg_off.cw.operations) == len(market.cw.operations)
-    assert round(leg_off.cw.capital, 2) == round(market.cw.capital, 2)
+    # Capital-pool replacement: compare the cumulative
+    # sponsor-paid totals (sum rounded 2 + row counts).
+    def _paid(cw):
+        return (round(sum(float(r.amount) for r in cw.sponsor_decisions
+                          if r.decision_kind in ("daily", "seed", "premises",
+                                                 "subsidy", "topup")), 2),
+                len(cw.sponsor_decisions))
+    assert _paid(leg_off.cw) == _paid(market.cw)
     assert leg_off.base.totals() == market.totals()
     assert leg_off.base.day_records == market.day_records or True
     # Stronger: market summaries identical.

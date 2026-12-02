@@ -117,7 +117,6 @@ from world_sim.wage_service import published_mean_wage as _wage_mean
 from world_sim.world_state import town_water_supply
 
 # ---------------------------------------------------------------- constants
-CAPITAL_SEED = 10000.0
 # Lumber+metal warehouse lane (re-parenting panel #1, register
 # 4441-4451, P2 rule 1): lumber and metal are RETIRED from the seed
 # stock -- no country pool holds them. The pool starts empty for
@@ -193,6 +192,10 @@ GENERATOR_TYPES = {
     "gas": {"fuel": "gas", "fuel_per_output": 0.5, "cf_avg": 1.0, "metal_per_cap": 0.30, "renewable": False},
 }
 WATER_PER_UNIT = 0.3
+# Capital-pool replacement: distributor sponsor cash gate, carried
+# from market.DISTRIBUTOR_SEED (market.py:213) -- the
+# _form_distributor rule verbatim. Never re-valued (O7).
+DISTRIBUTOR_SPONSOR_MIN_CASH = 500.0
 # --- production-scaling calibration constants (SETT item 14, A6) ---
 # PROBE values only: final values come from calibration runs filed
 # with spoilage-adjusted justification BEFORE the acceptance run.
@@ -312,6 +315,12 @@ class COperation:
     power_factor: float = 1.0  # grid-delivered power factor, set daily by grid allocation
     condition: float = 1.0  # generator condition, 1.0 = new, falls with use
     cash: float = 0.0  # company cash for generator/distributor operations
+    # Capital-pool replacement: the sponsor that funded this op's
+    # site, carried from the site at _open_site ("" when the op was
+    # created directly, e.g. in tests, or predates the replacement).
+    sponsor_id: str = ""
+    sponsor_kind: str = ""
+    sponsor_rule: str = ""
     # TC14 seventh fix-first Q1(a)(ii) (register 4145-4160): input-ratio
     # throttle, set daily by _allocation_and_closures (1.0 = unthrottled).
     throttle_factor: float = 1.0
@@ -343,6 +352,40 @@ class COperation:
 
 
 @dataclass
+class SponsorDecision:
+    """One recorded sponsor decision (capital-pool replacement).
+
+    One row per event, no aggregation. `amount` is committed for
+    "found", paid otherwise. For a payment row the sponsor debit is
+    sponsor_cash_before - sponsor_cash_after == amount (to 1e-6);
+    for a "found" row before == after (commitment, no debit); for a
+    "residual" row after - before == amount (the treasury is
+    credited with the migrated pool balance). `site_id` is the
+    funded entity: a CSite id for site rows, the funded company /
+    facility / line id for formation and infrastructure rows, ""
+    for a per-country residual row. `site_kind` is the funded
+    entity's kind (the 7 CSite kinds for site rows; the formation
+    kind for the rest). Rows are written by the sponsor-payment
+    sites only; operating, legal and loan flows keep their own
+    records (spot_margin_rows, refuse_fee_rows, loan records).
+    """
+    day: int
+    site_id: str
+    site_kind: str
+    town: str
+    country_id: str
+    permit_id: str
+    sponsor_id: str
+    sponsor_kind: str  # "company" | "government"
+    rule_fired: str  # "company-pick" | "government-primary" | "government-backstop" | "distributor-wait" | "pool-residual"
+    decision_kind: str  # "found" | "daily" | "seed" | "premises" | "subsidy" | "topup" | "washout" | "trueup" | "residual"
+    amount: float
+    sponsor_cash_before: float
+    sponsor_cash_after: float
+    formed_reason: str = ""
+
+
+@dataclass
 class CSite:
     """A construction site: not yet operating."""
     entity_id: str
@@ -368,7 +411,7 @@ class CSite:
     stall_reasons: List[str] = field(default_factory=list)
     capital_cost: float = 0.0
     capital_spent: float = 0.0
-    kind: str = "enterprise"  # enterprise | mine | energy | academia | generator | distributor | power_line
+    kind: str = "enterprise"  # enterprise | mine | farm | academia | generator | distributor | power_line
     resource: str = ""
     generator_type: str = ""
     source_town: str = ""
@@ -385,6 +428,12 @@ class CSite:
     line_length: float = 0.0
     started_day: int = 0
     formed_reason: str = ""
+    # Capital-pool replacement: the site sponsor, picked by rule at
+    # site creation (_pick_site_sponsor) and never read from a
+    # permit. sponsor_rule is the rule_fired value that picked it.
+    sponsor_id: str = ""
+    sponsor_kind: str = ""
+    sponsor_rule: str = ""
 
     def materials_total(self) -> float:
         return sum(self.materials_required.values())
@@ -1015,20 +1064,48 @@ class ConstructionWorld:
         self.displaced: List[PopulationGroup] = []
         self.timeline: List[LogEntry] = []
         self.day: int = 0
-        # PER-COUNTRY CONSTRUCTION POOLS (border core S0): capital
-        # and materials are partitioned by country (full seed per
-        # country, design §2.1). The plain attributes below are
-        # properties aliasing the first entry pool, so every legacy
-        # reader keeps working and a first-entry-only run is
-        # bit-identical. Per-country dicts are created lazily by
-        # _ensure_pools() (the registry is published on cw only
-        # after this world is constructed), and old-checkpoint
-        # __dict__ values migrate into the first entry pool there.
-        self.capital_by_country: Dict[str, float] = {}
-        self.capital_spent_by_country: Dict[str, float] = {}
-        self.capital_earned_by_country: Dict[str, float] = {}
+        # PER-COUNTRY MATERIALS POOLS (border core S0): materials
+        # are partitioned by country (design §2.1). The plain
+        # attributes below are properties aliasing the first entry
+        # pool, so every legacy reader keeps working and a
+        # first-entry-only run is bit-identical. Per-country dicts
+        # are created lazily by _ensure_pools() (the registry is
+        # published on cw only after this world is constructed).
+        # Construction CAPITAL is gone (capital-pool replacement):
+        # sites are funded by a named sponsor (a registry Company
+        # or a government treasury), recorded in
+        # self.sponsor_decisions below. There is no capital pool,
+        # no seed, no per-country capital balance anywhere.
         self.materials_stock_by_country: Dict[str, Dict[str, float]] = {}
         self.materials_consumed_by_country: Dict[str, Dict[str, float]] = {}
+        # Capital-pool replacement: the recorded-decision record
+        # (one SponsorDecision row per sponsor event, no
+        # aggregation), checkpointed with the world. Readers: gate
+        # settling checks, validate() (record<->cash
+        # reconciliation), production_diagnostics.py.
+        self.sponsor_decisions: List[SponsorDecision] = []
+        # Capital-pool replacement: fallback government treasuries,
+        # keyed by government id, used ONLY when no
+        # GovernmentsWorld is attached (a bare ConstructionWorld:
+        # unit tests, standalone runs). A government sponsor's
+        # debit lands here, deficit by design, recorded per
+        # decision row. A full world never touches this dict: its
+        # government debits land on the live treasuries.
+        self._fallback_treasuries: Dict[str, float] = {}
+        # Capital-pool replacement: final capital_spent per site
+        # that opened (site_id -> capital_spent at open). The site
+        # record is deleted at _open_site, so validate()'s
+        # per-site identity reads live sites from cw.sites and
+        # opened sites from here.
+        self._site_spent_closed: Dict[str, float] = {}
+        # Capital-pool replacement: capital_spent already accrued
+        # when a sponsorless site is assigned its sponsor at first
+        # advance (a pre-replacement checkpoint site, or a
+        # test-constructed site). That history is not sponsor
+        # payments, so validate()'s per-site identity subtracts
+        # it: sum(daily rows) == capital_spent - baseline.
+        # Sites created under the replacement have no entry (0.0).
+        self._site_spent_baseline: Dict[str, float] = {}
         # Lumber+metal warehouse lane: located facility stocks (the ONLY
         # stock-holding entities for pooled goods) + pending
         # warehouse sales awaiting market settlement.
@@ -1046,9 +1123,6 @@ class ConstructionWorld:
         # Recycling-credit remainder that found no warehouse to
         # land in (communication.py re-route): recorded, never silent.
         self._recycling_credit_gaps: List[Dict[str, object]] = []
-        self.capital: float = CAPITAL_SEED
-        self.capital_spent_total: float = 0.0
-        self.capital_earned_total: float = 0.0
         # FOOD CHAIN (D8 step 11a): output-based earnings booked for
         # grain/food operations once the food layer publishes
         # actuals (see step() earned loop).  Zero without a food
@@ -1192,55 +1266,359 @@ class ConstructionWorld:
         self._first_toolmaker_opened: bool = False
         self._first_mine_opened: bool = False
 
-    # -- per-country construction pools (border core S0) -----------
+    # -- per-country materials pools (border core S0) --------------
     def _ensure_pools(self) -> None:
-        """Create per-country pool dicts (full seed per country).
+        """Create per-country materials-pool dicts.
 
-        Called from every pool accessor, so pools exist even when
-        the registry is published after construction. A world
-        unpickled from a pre-border checkpoint has no by_country
-        dicts but has legacy __dict__ values: those migrate into
-        the first entry pool and the legacy keys are dropped, so the
-        class-level properties below (which shadow __dict__) do
-        not silently discard them.
+        Called from every materials-pool accessor, so pools exist
+        even when the registry is published after construction. A
+        world unpickled from a pre-border checkpoint has no
+        by_country dicts but has legacy __dict__ values: those
+        migrate into the first entry pool and the legacy keys are
+        dropped, so the class-level properties below (which shadow
+        __dict__) do not silently discard them. Construction
+        CAPITAL is gone: a world unpickled from a pre-deletion
+        checkpoint still carries the legacy pool balance in its
+        __dict__ -- _migrate_capital_pool() moves each balance
+        once to that country's government treasury (one "residual"
+        SponsorDecision row per country) and deletes the dict, so
+        no capital backfill survives the deletion (S12).
         """
+        self._migrate_capital_pool()
         d = self.__dict__
-        by_cap = d.get("capital_by_country")
-        if by_cap is None:
-            by_cap = d["capital_by_country"] = {}
-            d["capital_spent_by_country"] = {}
-            d["capital_earned_by_country"] = {}
-            d["materials_stock_by_country"] = {}
+        by_mat = d.get("materials_stock_by_country")
+        if by_mat is None:
+            by_mat = d["materials_stock_by_country"] = {}
             d["materials_consumed_by_country"] = {}
-            if "capital" in d:
-                by_cap[PRIMARY_COUNTRY_ID] = float(d.pop("capital"))
-            if "capital_spent_total" in d:
-                d["capital_spent_by_country"][PRIMARY_COUNTRY_ID] = float(
-                    d.pop("capital_spent_total"))
-            if "capital_earned_total" in d:
-                d["capital_earned_by_country"][PRIMARY_COUNTRY_ID] = float(
-                    d.pop("capital_earned_total"))
             if "materials_stock" in d:
                 d["materials_stock_by_country"][PRIMARY_COUNTRY_ID] = d.pop(
                     "materials_stock")
             if "materials_consumed" in d:
                 d["materials_consumed_by_country"][PRIMARY_COUNTRY_ID] = d.pop(
                     "materials_consumed")
-        d.setdefault("capital_spent_by_country", {})
-        d.setdefault("capital_earned_by_country", {})
         d.setdefault("materials_stock_by_country", {})
         d.setdefault("materials_consumed_by_country", {})
         from world_sim.country_registry import get_registry
         reg = get_registry(self)
         cids = [e.country_id for e in reg.entries_in_order()] or [PRIMARY_COUNTRY_ID]
         for cid in cids:
-            if cid not in by_cap:
-                by_cap[cid] = CAPITAL_SEED
-                d["capital_spent_by_country"][cid] = 0.0
-                d["capital_earned_by_country"][cid] = 0.0
+            if cid not in by_mat:
                 d["materials_stock_by_country"][cid] = dict(SEED_STOCK)
                 d["materials_consumed_by_country"][cid] = {
                     k: 0.0 for k in SEED_STOCK}
+
+    # -- capital-pool replacement: sponsor record + sponsors ------
+    def _migrate_capital_pool(self) -> None:
+        """Migrate a pre-deletion checkpoint's capital pool, once.
+
+        A world unpickled from a pre-deletion checkpoint carries
+        the legacy pool dict (and spent/earned history)
+        in its __dict__. Each country's residual balance transfers
+        once to that country's government treasury (the only live
+        country-scoped account), one SponsorDecision "residual"
+        row per country, amount = the pool balance at migration;
+        then the dict is deleted. The spent/earned totals are
+        history, not balances: they carry in
+        self.capital_migration_history (country -> spent/earned)
+        and a timeline entry, never as spendable money and never
+        as rows (a row amount is a treasury credit and would
+        corrupt L7's residual sum). A fresh world has no legacy
+        dict and migrates nothing. Idempotent: the dict keys are
+        deleted, so a second call finds nothing to move.
+        """
+        d = self.__dict__
+        by_cap = d.get("capital_by_country")
+        legacy_capital = d.get("capital")
+        if by_cap is None and legacy_capital is None:
+            return
+        if by_cap is None:
+            by_cap = {PRIMARY_COUNTRY_ID: float(legacy_capital)}
+        spent = d.get("capital_spent_by_country") or {}
+        earned = d.get("capital_earned_by_country") or {}
+        from world_sim.country_registry import get_registry
+        reg = get_registry(self)
+        history = {}
+        for cid in sorted(by_cap):
+            balance = float(by_cap[cid])
+            history[cid] = {
+                "spent": float(spent.get(cid, 0.0)),
+                "earned": float(earned.get(cid, 0.0))}
+            entry = reg.entries.get(cid) if reg is not None else None
+            gov_id = (entry.government_id if entry is not None
+                      else f"country_{cid}")
+            before, after = self._credit_government(gov_id, balance)
+            rows = getattr(self, "sponsor_decisions", None)
+            if rows is None:
+                rows = self.sponsor_decisions = []
+            rows.append(SponsorDecision(
+                day=int(self.day), site_id="", site_kind="",
+                town="", country_id=cid, permit_id="",
+                sponsor_id=gov_id, sponsor_kind="government",
+                rule_fired="pool-residual", decision_kind="residual",
+                amount=balance, sponsor_cash_before=before,
+                sponsor_cash_after=after, formed_reason=""))
+        d.pop("capital_by_country", None)
+        d.pop("capital_spent_by_country", None)
+        d.pop("capital_earned_by_country", None)
+        d.pop("capital", None)
+        d.pop("capital_spent_total", None)
+        d.pop("capital_earned_total", None)
+        self.capital_migration_history = history
+        self.timeline.append(LogEntry(
+            self.day, "capital_migration",
+            "construction capital pool migrated",
+            f"residual balances moved to country treasuries: "
+            f"{ {c: round(v['spent'], 2) for c, v in history.items()} } "
+            f"spent, "
+            f"{ {c: round(v['earned'], 2) for c, v in history.items()} } "
+            f"earned (history only, not spendable)",
+            "", ""))
+
+    def _governments_world(self):
+        """Find the GovernmentsWorld wrapping this cw, if any.
+
+        Mirrors UnifiedWorld._find_outer_world exactly: the shared
+        ConstructionWorld is the one object every layer aliases,
+        so the wrapping world is found by scanning for a
+        GovernmentsWorld whose .unified.cw is this world.
+        Positive hits are cached and re-verified on every use; a
+        miss is never cached, so a world wrapped after the first
+        call is found on the next. Returns None for a bare
+        ConstructionWorld (no governments: the fallback treasury
+        ledger on this world carries government sponsor debits).
+        """
+        cache = getattr(self, "_gov_world_cache", None)
+        if cache is not None:
+            try:
+                if cache.unified.cw is self:
+                    return cache
+            except Exception:
+                pass
+            self._gov_world_cache = None
+        import gc
+        for obj in gc.get_objects():
+            if type(obj).__name__ != "GovernmentsWorld":
+                continue
+            try:
+                if obj.unified.cw is self:
+                    self._gov_world_cache = obj
+                    return obj
+            except Exception:
+                continue
+        return None
+
+    def _credit_government(self, gov_id: str, amount: float):
+        """Credit a government treasury; returns (before, after).
+
+        The live treasury when a GovernmentsWorld is attached and
+        holds the government, else the fallback treasury ledger
+        on this world (bare ConstructionWorld)."""
+        govw = self._governments_world()
+        gov = None
+        if govw is not None:
+            gov = govw.governments.get(gov_id)
+        if gov is not None:
+            before = float(gov.treasury)
+            gov.add_revenue(amount)
+            return before, float(gov.treasury)
+        fb = getattr(self, "_fallback_treasuries", None)
+        if fb is None:
+            fb = self._fallback_treasuries = {}
+        before = float(fb.get(gov_id, 0.0))
+        fb[gov_id] = before + float(amount)
+        return before, float(fb[gov_id])
+
+    def _government_treasury(self, gov_id: str) -> float:
+        """Read a government treasury balance (live or fallback).
+
+        The live treasury when a GovernmentsWorld is attached and
+        holds the government, else the fallback treasury ledger
+        on this world (bare ConstructionWorld). Read-only; the
+        store headroom gate and the haul-fee balance quote use
+        it."""
+        govw = self._governments_world()
+        gov = None
+        if govw is not None:
+            gov = govw.governments.get(gov_id)
+        if gov is not None:
+            return float(gov.treasury)
+        fb = getattr(self, "_fallback_treasuries", None) or {}
+        return float(fb.get(gov_id, 0.0))
+
+    def _debit_sponsor(self, sponsor_kind: str, sponsor_id: str,
+                       town: str, amount: float):
+        """Debit a sponsor; returns (cash_before, cash_after).
+
+        Company: the registry Company cash (the sponsor must
+        exist; a missing sponsor is a loud ValueError, never a
+        silent pool). Government: the live treasury when a
+        GovernmentsWorld is attached, else the fallback treasury
+        ledger (bare ConstructionWorld). Government sponsors run
+        deficits by design (treasury may go negative); company
+        sponsors are cash-gated at the call site (the stall check
+        for sites, the formation gate for seeds) and this debit
+        never floors -- a negative company balance is a loud
+        validate() failure, not a silent truncation.
+        """
+        amount = float(amount)
+        if sponsor_kind == "company":
+            reg = getattr(self, "company_registry", None)
+            comp = (reg.companies.get(sponsor_id)
+                    if reg is not None else None)
+            if comp is None:
+                raise ValueError(
+                    f"sponsor company {sponsor_id!r} not in registry")
+            before = float(comp.cash)
+            comp.cash -= amount
+            return before, float(comp.cash)
+        if sponsor_kind != "government":
+            raise ValueError(
+                f"unknown sponsor_kind {sponsor_kind!r}")
+        govw = self._governments_world()
+        gov = None
+        if govw is not None:
+            gov = govw.governments.get(sponsor_id)
+        if gov is not None:
+            before = float(gov.treasury)
+            gov.add_spending(amount)
+            return before, float(gov.treasury)
+        fb = getattr(self, "_fallback_treasuries", None)
+        if fb is None:
+            fb = self._fallback_treasuries = {}
+        before = float(fb.get(sponsor_id, 0.0))
+        fb[sponsor_id] = before - amount
+        return before, float(fb[sponsor_id])
+
+    def record_sponsor_decision(self, day, site_id, site_kind, town,
+                                country_id, permit_id, sponsor_id,
+                                sponsor_kind, rule_fired, decision_kind,
+                                amount, sponsor_cash_before,
+                                sponsor_cash_after, formed_reason=""):
+        """Append one SponsorDecision row (no aggregation).
+
+        Public: CompaniesWorld / institutions / services / housing /
+        food_chain / communication / market record their sponsor
+        payments here after debiting the sponsor themselves.
+        """
+        rows = getattr(self, "sponsor_decisions", None)
+        if rows is None:
+            rows = self.sponsor_decisions = []
+        rows.append(SponsorDecision(
+            day=int(day), site_id=str(site_id), site_kind=str(site_kind),
+            town=str(town), country_id=str(country_id),
+            permit_id=str(permit_id), sponsor_id=str(sponsor_id),
+            sponsor_kind=str(sponsor_kind), rule_fired=str(rule_fired),
+            decision_kind=str(decision_kind), amount=float(amount),
+            sponsor_cash_before=float(sponsor_cash_before),
+            sponsor_cash_after=float(sponsor_cash_after),
+            formed_reason=str(formed_reason)))
+        return rows[-1]
+
+    def _sponsor_paid_total(self) -> float:
+        """Cumulative sponsor-paid construction funding: the sum of
+        SponsorDecision amounts over every paid kind (everything
+        except a "found" commitment). The replacement's analogue of
+        the old pool balance; read by canonical figures and
+        diagnostics."""
+        rows = getattr(self, "sponsor_decisions", None) or []
+        return round(sum(float(r.amount) for r in rows
+                         if r.decision_kind != "found"), 2)
+
+    def _pick_site_sponsor(self, kind, town, output, capital_cost, app):
+        """Pick the site sponsor by the ruled per-kind rule.
+
+        Returns (sponsor_id, sponsor_kind, rule_fired), or None
+        when formation must wait (distributor only: no producer
+        company holds the seed). Enterprise tries the
+        max-effective-capacity operating op in the site town with
+        the same output, its registry Company, iff that company
+        holds the FULL capital_cost; otherwise the town government
+        backstop. Mine / farm / academia / generator take the
+        town government treasury PRIMARY. Power_line takes the
+        dest-town government PRIMARY (site.town is the dest
+        town). Distributor adopts _form_distributor verbatim
+        (market.py:4096): the max-effective-capacity power
+        producer (a generator op) in the town, its Company, cash
+        >= DISTRIBUTOR_SPONSOR_MIN_CASH (500.0, == market
+        DISTRIBUTOR_SEED), else formation WAITS (no government
+        fallback on this kind). Lantern companies are never
+        sponsors.
+        """
+        town_gid = f"town_{town.lower()}"
+        if kind in ("mine", "farm", "academia", "generator"):
+            return (town_gid, "government", "government-primary")
+        if kind == "power_line":
+            return (town_gid, "government", "government-primary")
+        reg = getattr(self, "company_registry", None)
+        if kind == "distributor":
+            producers = [o for o in self.operations.values()
+                         if o.town == town and o.kind == "generator"]
+            if not producers:
+                return None
+            sponsor_op = max(producers,
+                             key=lambda o: o.effective_capacity)
+            comp = (reg.company_for_source(sponsor_op.entity_id)
+                    if reg is not None else None)
+            if (comp is None or comp.kind == "lantern"
+                    or float(comp.cash) < DISTRIBUTOR_SPONSOR_MIN_CASH):
+                return None
+            return (comp.entity_id, "company", "company-pick")
+        # Enterprise (and any other kind): the max-capacity op's
+        # Company, cash-gated at the full capital_cost, else the
+        # town government backstop.
+        candidates = [o for o in self.operations.values()
+                      if o.town == town and o.output == output]
+        if candidates:
+            sponsor_op = max(candidates,
+                             key=lambda o: o.effective_capacity)
+            comp = (reg.company_for_source(sponsor_op.entity_id)
+                    if reg is not None else None)
+            if (comp is not None and comp.kind != "lantern"
+                    and float(comp.cash) >= float(capital_cost)):
+                return (comp.entity_id, "company", "company-pick")
+        return (town_gid, "government", "government-backstop")
+
+    def _assign_site_sponsor(self, site, permit_id=""):
+        """Pick a site's sponsor by rule, record it on the site,
+        and write its "found" row (amount = capital_cost committed;
+        before == after: a commitment debits nothing yet). Returns
+        the sponsor tuple, or None when formation must wait
+        (distributor only -- the caller returns None without
+        registering the site)."""
+        picked = self._pick_site_sponsor(
+            site.kind, site.town, site.output, site.capital_cost,
+            None)
+        if picked is None:
+            return None
+        sponsor_id, sponsor_kind, rule = picked
+        site.sponsor_id = sponsor_id
+        site.sponsor_kind = sponsor_kind
+        site.sponsor_rule = rule
+        # The founding balance: the sponsor's cash/treasury now
+        # (company registry, live treasury, or fallback ledger).
+        if sponsor_kind == "company":
+            reg = getattr(self, "company_registry", None)
+            comp = (reg.companies.get(sponsor_id)
+                    if reg is not None else None)
+            balance = float(comp.cash) if comp is not None else 0.0
+        else:
+            govw = self._governments_world()
+            gov = (govw.governments.get(sponsor_id)
+                   if govw is not None else None)
+            if gov is not None:
+                balance = float(gov.treasury)
+            else:
+                fb = getattr(self, "_fallback_treasuries", None) or {}
+                balance = float(fb.get(sponsor_id, 0.0))
+        self.record_sponsor_decision(
+            day=self.day, site_id=site.entity_id, site_kind=site.kind,
+            town=site.town, country_id=self._country_of_town(site.town),
+            permit_id=(permit_id or ""), sponsor_id=sponsor_id,
+            sponsor_kind=sponsor_kind, rule_fired=rule,
+            decision_kind="found", amount=float(site.capital_cost),
+            sponsor_cash_before=balance, sponsor_cash_after=balance,
+            formed_reason=site.formed_reason)
+        return picked
 
     def _country_of_town(self, town: str) -> str:
         """A town's construction-pool country: registry town, then
@@ -1328,70 +1706,9 @@ class ConstructionWorld:
             and self._country_of_town(e.town) == country
             for e in self.operations.values())
 
-    def pool_capital(self, country_id: str) -> float:
-        self._ensure_pools()
-        return self.capital_by_country[country_id]
-
     def pool_stock(self, country_id: str) -> Dict[str, float]:
         self._ensure_pools()
         return self.materials_stock_by_country[country_id]
-
-    def charge_capital(self, country_id: str, amount: float) -> None:
-        """Debit a country's capital pool and its spent total.
-
-        TC1 fix: floored at zero (flag off only). A charge never
-        takes capital below zero; the debit is truncated to the
-        available balance (a negative charge is a no-op, never a
-        credit). The market affordability cap is the primary guard;
-        the floor is the backstop so no path can overdraw. Under
-        --tc1-pre-fix-control the floor is off (pre-fix behavior
-        restored) so the control reproduces the TC13 baseline.
-        """
-        self._ensure_pools()
-        if getattr(self, "_tc1_pre_fix_control", False):
-            debit = amount
-        else:
-            debit = min(amount, self.capital_by_country[country_id])
-            if debit < 0.0:
-                debit = 0.0
-        self.capital_by_country[country_id] -= debit
-        self.capital_spent_by_country[country_id] += debit
-
-    def credit_capital(self, country_id: str, amount: float) -> None:
-        """Credit a country's capital pool and its earned total."""
-        self._ensure_pools()
-        self.capital_by_country[country_id] += amount
-        self.capital_earned_by_country[country_id] += amount
-
-    @property
-    def capital(self) -> float:  # the first entry-pool alias (legacy readers)
-        self._ensure_pools()
-        return self.capital_by_country[PRIMARY_COUNTRY_ID]
-
-    @capital.setter
-    def capital(self, value: float) -> None:
-        self._ensure_pools()
-        self.capital_by_country[PRIMARY_COUNTRY_ID] = float(value)
-
-    @property
-    def capital_spent_total(self) -> float:
-        self._ensure_pools()
-        return self.capital_spent_by_country[PRIMARY_COUNTRY_ID]
-
-    @capital_spent_total.setter
-    def capital_spent_total(self, value: float) -> None:
-        self._ensure_pools()
-        self.capital_spent_by_country[PRIMARY_COUNTRY_ID] = float(value)
-
-    @property
-    def capital_earned_total(self) -> float:
-        self._ensure_pools()
-        return self.capital_earned_by_country[PRIMARY_COUNTRY_ID]
-
-    @capital_earned_total.setter
-    def capital_earned_total(self, value: float) -> None:
-        self._ensure_pools()
-        self.capital_earned_by_country[PRIMARY_COUNTRY_ID] = float(value)
 
     @property
     def materials_stock(self) -> Dict[str, float]:
@@ -1415,41 +1732,16 @@ class ConstructionWorld:
         self._ensure_pools()
         self.materials_consumed_by_country[PRIMARY_COUNTRY_ID] = value
 
-    # -- town-routed pool access (border S0) -----------------------
-    # External layers (companies, courts, exchange, institutions,
-    # services, trades, communication) consume construction capital
-    # and materials for town-scoped premises. Each such site routes
-    # through these helpers so an the second entry town draws the second entry's
-    # pool, never the first entry legacy property. Semantics mirror the
-    # legacy properties exactly (plain get/set, no spent/earned
-    # bookkeeping — the old code paths never touched those totals).
-    # The lantern tools draw (unified_world) is the one exception:
-    # the lantern is a first-entry-only legacy system with no town in
-    # scope, so it keeps the first entry pool by correctness, not by
-    # fallback.
-    def capital_of(self, town: str) -> float:
-        self._ensure_pools()
-        return self.capital_by_country[self._country_of_town(town)]
-
-    def set_capital(self, town: str, value: float) -> None:
-        self._ensure_pools()
-        self.capital_by_country[self._country_of_town(town)] = float(value)
-
-    def add_capital(self, town: str, delta: float) -> None:
-        # TC1 fix: floored at zero, same as charge_capital
-        # (flag off only; under --tc1-pre-fix-control the
-        # pre-fix unfloored behavior is restored). A negative
-        # delta never takes capital below zero; the debit is
-        # truncated to the available balance. No spent/earned
-        # bookkeeping here (this path never touched those totals).
-        self._ensure_pools()
-        cid = self._country_of_town(town)
-        new_value = float(self.capital_by_country[cid]) + float(delta)
-        if new_value < 0.0 and not getattr(
-                self, "_tc1_pre_fix_control", False):
-            new_value = 0.0
-        self.capital_by_country[cid] = new_value
-
+    # -- town-routed materials-pool access (border S0) -------------
+    # External layers consume construction materials for town-scoped
+    # premises. Each such site routes through this helper so an the
+    # second entry town draws the second entry's pool, never the
+    # first entry legacy property. Construction capital is gone:
+    # sites are funded by a named sponsor (see _pick_site_sponsor),
+    # never by a pool. The lantern tools draw (unified_world) is
+    # the one exception: the lantern is a first-entry-only legacy
+    # system with no town in scope, so it keeps the first entry
+    # pool by correctness, not by fallback.
     def materials_of(self, town: str) -> Dict[str, float]:
         # Returns the country's dict object itself, so in-place
         # mutations by callers land in the right pool.
@@ -2228,33 +2520,42 @@ class ConstructionWorld:
         writer of Town.water_supply (gaps-log line 472: fixed at
         creation, never raised). Demand-proven only: a town expands
         only on a day its formation phase logged a water-capacity
-        block. Expansion is capped per town per day
-        (WATER_EXPANSION_PER_DAY), costed from the town country's
-        pool capital (WATER_EXPANSION_COST_PER_UNIT), partial when
-        capital is short, never negative. No ceiling: supply chases
-        proven blocked demand, and every expansion is logged and
-        published (water_supply_base + water_expansion_by_town +
-        water_expansion_log). Runs after the formation phase, so it
-        never pre-empts the same day's gate. the first entry-sized in the
-        calibration filing; Earth arithmetic is filed separately
-        and the first entry numbers never transfer by assumption.
+        Expansion is capped per town per day
+        (WATER_EXPANSION_PER_DAY), paid by the town government
+        (WATER_EXPANSION_COST_PER_UNIT; uncapped, deficit by
+        design -- the pool's affordability cap is gone, so every
+        blocked town expands by the full per-day cap). No ceiling:
+        supply chases proven blocked demand, and every expansion
+        is logged and published (water_supply_base +
+        water_expansion_by_town + water_expansion_log) and
+        recorded as a SponsorDecision row. Runs after the
+        formation phase, so it never pre-empts the same day's
+        gate. the first entry-sized in the calibration filing;
+        Earth arithmetic is filed separately and the first entry
+        numbers never transfer by assumption.
         """
         for town in sorted(self.towns):
             blocks = getattr(self, "_water_blocks_today", {}).get(town, 0)
             if not blocks:
                 continue
             country = self._country_of_town(town)
-            affordable = max(0.0, self.pool_capital(country)
-                             / WATER_EXPANSION_COST_PER_UNIT) \
-                if WATER_EXPANSION_COST_PER_UNIT > 0 else WATER_EXPANSION_PER_DAY
-            expansion = min(WATER_EXPANSION_PER_DAY, affordable)
+            expansion = WATER_EXPANSION_PER_DAY
             if expansion <= 0:
                 continue
             cost = expansion * WATER_EXPANSION_COST_PER_UNIT
             town_obj = self.towns[town]
             before = float(town_obj.water_supply)
             town_obj.water_supply = before + expansion
-            self.charge_capital(country, cost)
+            _gov_id = f"town_{town.lower()}"
+            _b, _a = self._debit_sponsor(
+                "government", _gov_id, town, cost)
+            self.record_sponsor_decision(
+                day=self.day, site_id="", site_kind="water",
+                town=town, country_id=country, permit_id="",
+                sponsor_id=_gov_id, sponsor_kind="government",
+                rule_fired="government-primary", decision_kind="daily",
+                amount=cost, sponsor_cash_before=_b,
+                sponsor_cash_after=_a, formed_reason="")
             self.water_expansion_by_town[town] = \
                 self.water_expansion_by_town.get(town, 0.0) + expansion
             self.water_expansion_log.append({
@@ -2678,16 +2979,18 @@ class ConstructionWorld:
             line.condition = max(0.0, line.condition - GRID_CONDITION_DECAY_LINE)
             if line.condition <= GRID_MAINTENANCE_THRESHOLD:
                 # Lines are owned by the destination town's distributor
-                # if one exists, else by the country (world capital).
-                # Materials/capital come from the destination town's
-                # country's pool (S0); a line's towns are
+                # if one exists, else by the destination town's
+                # government. Materials come from the destination
+                # town's country's pool (S0); a line's towns are
                 # intra-country in every formed case.
                 dist = _dist_by_town.get(line.dest_town)
                 line_stock = self.pool_stock(
                     self._country_of_town(line.dest_town))
                 line_country = self._country_of_town(line.dest_town)
                 # _maintain uses obj.cash if present; lines have no
-                # cash, so pay from distributor cash or world capital.
+                # cash, so pay from distributor cash or the
+                # dest-town government (uncapped, deficit by
+                # design -- the pool's affordability gate is gone).
                 deficit = 1.0 - line.condition
                 tools_need = deficit * line.capacity * 0.05
                 metal_need = deficit * line.capacity * 0.02
@@ -2696,15 +2999,24 @@ class ConstructionWorld:
                       and line_stock.get("metal", 0.0) >= metal_need - 1e-9)
                 if ok and dist is not None and dist.cash < cost - 1e-9:
                     ok = False
-                if ok and dist is None and self.pool_capital(line_country) < cost - 1e-9:
-                    ok = False
                 if ok:
                     line_stock["tools"] = max(0.0, line_stock["tools"] - tools_need)
                     line_stock["metal"] = max(0.0, line_stock["metal"] - metal_need)
                     if dist is not None:
                         dist.cash -= cost
                     else:
-                        self.charge_capital(line_country, cost)
+                        _gov_id = f"town_{line.dest_town.lower()}"
+                        _b, _a = self._debit_sponsor(
+                            "government", _gov_id, line.dest_town, cost)
+                        self.record_sponsor_decision(
+                            day=self.day, site_id=line.entity_id,
+                            site_kind="power_line", town=line.dest_town,
+                            country_id=line_country, permit_id="",
+                            sponsor_id=_gov_id, sponsor_kind="government",
+                            rule_fired="government-primary",
+                            decision_kind="daily", amount=cost,
+                            sponsor_cash_before=_b, sponsor_cash_after=_a,
+                            formed_reason="")
                     line.condition = 1.0
                     self.timeline.append(LogEntry(
                         self.day, "grid_maintenance", line.name,
@@ -3616,6 +3928,10 @@ class ConstructionWorld:
                     formed_reason=f"permit {decision}, score {score:.2f}")
                 self.sites[site.entity_id] = site
                 self.sites_started += 1
+                # Capital-pool replacement: sponsor by rule +
+                # "found" row (academia is built inline, not via
+                # _make_site).
+                self._assign_site_sponsor(site, app.entity_id)
                 self._set_permit_status(app, decision)
                 # POPULATION TRAITS HOOK: count the final approval.
                 _pc = self.permit_decisions_by_town.setdefault(
@@ -3672,6 +3988,11 @@ class ConstructionWorld:
                         formed_reason=f"permit {decision}, score {score:.2f}")
                     self.sites[site.entity_id] = site
                     self.sites_started += 1
+                    # Capital-pool replacement: sponsor by rule +
+                    # "found" row (power lines are built inline,
+                    # not via _make_site; site.town is the dest
+                    # town, whose government sponsors).
+                    self._assign_site_sponsor(site, app.entity_id)
                     self._set_permit_status(app, decision)
                     # POPULATION TRAITS HOOK: count the final approval.
                     _pc = self.permit_decisions_by_town.setdefault(
@@ -3833,13 +4154,9 @@ class ConstructionWorld:
                    faculty: float = 0.0, fee: float = 0.0,
                    generator_type: str = "",
                    app: Optional[PermitApplication] = None) -> Optional[CSite]:
-        # Recruit construction labour first; if it fails, no site.
-        recruited = self._recruit(town, workforce, SKILLED_SHARE, "construction")
-        if recruited is None:
-            self._blocked_log.append(
-                f"day {self.day}: {output} site in {town} blocked: labour pool exhausted")
-            return None
-        lab, sk = recruited
+        # Construction labour is recruited AFTER the sponsor
+        # pick below (capital_cost must be computed first): a
+        # distributor whose formation must wait consumes no labour.
         # Mine-formation lane (re-rule Q2, C1): waived quantities for
         # a latched waived mine; {} when no waiver applies.
         waived: Dict[str, float] = {}
@@ -3968,6 +4285,36 @@ class ConstructionWorld:
         capital_cost = (sum(materials[k] * MAT_PRICES[k] for k in materials)
                         + tools_required * MAT_PRICES["tools"]
                         + workforce * _wage_for(self, town) * duration + fee)
+        # Capital-pool replacement: the sponsor is picked by rule
+        # from the computed capital_cost BEFORE labour is
+        # recruited. A distributor whose formation must wait (no
+        # producer company holds the seed) consumes no labour --
+        # the permit stays approved and the build is retried when
+        # a producer company qualifies. Every other kind always
+        # picks a sponsor (the government backstop is uncapped).
+        picked = self._pick_site_sponsor(
+            kind, town, output, capital_cost, app)
+        if picked is None:
+            self._blocked_log.append(
+                f"day {self.day}: {output} site in {town} blocked: "
+                f"distributor formation waits for a producer sponsor "
+                f"(cash >= ${DISTRIBUTOR_SPONSOR_MIN_CASH:,.0f})")
+            self.timeline.append(LogEntry(
+                self.day, "distributor_wait", f"{town} {output} site",
+                f"distributor formation waits: no max-capacity "
+                f"producer company in {town} holds the "
+                f"${DISTRIBUTOR_SPONSOR_MIN_CASH:,.0f} seed; permit "
+                f"{app.entity_id if app is not None else 'retry'} "
+                f"stays approved, retried when a sponsor qualifies",
+                "", town))
+            return None
+        # Recruit construction labour; if it fails, no site.
+        recruited = self._recruit(town, workforce, SKILLED_SHARE, "construction")
+        if recruited is None:
+            self._blocked_log.append(
+                f"day {self.day}: {output} site in {town} blocked: labour pool exhausted")
+            return None
+        lab, sk = recruited
         site = CSite(
             entity_id=eid, name=name, town=town, output=output,
             planned_capacity=capacity, planned_workforce=workforce,
@@ -3982,6 +4329,11 @@ class ConstructionWorld:
             started_day=self.day, formed_reason=reason)
         self.sites[eid] = site
         self.sites_started += 1
+        # Capital-pool replacement: sponsor by rule + "found" row
+        # (amount = capital_cost committed; a commitment debits
+        # nothing yet).
+        self._assign_site_sponsor(
+            site, app.entity_id if app is not None else "")
         if waived:
             # Mine-formation lane (re-rule Q2, C1): explicit waiver
             # record -- per-(day, town, good) counter + timeline
@@ -4423,9 +4775,37 @@ class ConstructionWorld:
         town's warehouses (a real sale: clearing + delivery fee,
         settled in the market step) instead of drawing free from
         the country pool."""
-        # S0: this site draws on its own town's country's pool.
+        # S0: this site draws materials on its own town's
+        # country's pool.
         site_country = self._country_of_town(site.town)
         site_stock = self.pool_stock(site_country)
+        # Capital-pool replacement: a site that reaches advance
+        # with no sponsor assigned (constructed directly, e.g.
+        # in a test, or from a pre-replacement checkpoint) is
+        # assigned one here by the founding rule, with a "found"
+        # row, so every advancing site is attributed (E1/E3 hold
+        # for every site, not only permit-built ones). A
+        # distributor with no qualifying producer sponsor waits
+        # (no sponsor, no charge) and stalls, retried when a
+        # sponsor qualifies.
+        if not site.sponsor_id:
+            if self._assign_site_sponsor(site, "") is not None:
+                _base = getattr(self, "_site_spent_baseline", None)
+                if _base is None:
+                    _base = self._site_spent_baseline = {}
+                _base[site.entity_id] = float(site.capital_spent)
+            if site.sponsor_id == "":
+                site.stalled_days += 1
+                self.sites_stalled_days += 1
+                site.stall_reasons.append(
+                    "distributor formation waits for a producer sponsor")
+                self.timeline.append(LogEntry(
+                    self.day, "construction_stalled", site.name,
+                    "stalled: distributor formation waits for a "
+                    "producer sponsor; progress "
+                    f"{site.progress}/{site.duration}",
+                    site.entity_id, site.town))
+                return "stalled"
         # Daily shares.
         mat_daily = {k: v / site.duration for k, v in site.materials_required.items()}
         tools_daily = site.tools_required / site.duration if site.duration else 0.0
@@ -4446,16 +4826,18 @@ class ConstructionWorld:
         mat_cost = sum(mat_daily[k] * MAT_PRICES[k] for k in mat_daily
                        if k not in ("lumber", "metal", "housing_material"))
         # TC1: post-fix the site tools charge is ZEROED. The
-        # country pays the market price once, through the pool
-        # purchase (the pool buys tools on the market); the
-        # list-price site charge on top would pay twice for
-        # the same tools. Under the pre-fix control the old
-        # charge runs unchanged. The PHYSICAL draw below is
-        # unchanged in both modes: sites still draw tools
-        # from the pool, and the new operation's tool stock
-        # still comes from site.tools_delivered.
-        tools_cost = (tools_daily * MAT_PRICES["tools"]
-                      if self._tc1_pre_fix_control else 0.0)
+        # sponsor pays the market price once, through the
+        # warehouse purchase (the site buys tools from the town's
+        # warehouses, at clearing + delivery fee, settled in the
+        # market step); the list-price site charge on top would
+        # pay twice for the same tools. The pre-fix control's
+        # tools charge died with the capital pool (the control
+        # cannot reproduce pool behaviour after deletion). The
+        # PHYSICAL draw below is unchanged: sites still draw
+        # tools from the town's warehouses, and the new
+        # operation's tool stock still comes from
+        # site.tools_delivered.
+        tools_cost = 0.0
         daily_cost = mat_cost + tools_cost + wage_daily
         reasons = []
         # HOOK (companies/junk-hauling layer): a site whose
@@ -4496,8 +4878,24 @@ class ConstructionWorld:
         wh_cost_est = sum(
             wh_need[k] * MAT_PRICES[k] * (1.0 + DELIVERY_FEE_RATE)
             for k in ("lumber", "metal", "tools", "housing_material"))
-        if self.pool_capital(site_country) + 1e-9 < daily_cost + wh_cost_est:
-            reasons.append(f"capital short (need ${daily_cost + wh_cost_est:,.0f}, capital ${self.pool_capital(site_country):,.0f})")
+        # Capital-pool replacement: the stall check reads
+        # the site's SPONSOR balance, not a pool. A company
+        # sponsor must hold the full day's cost (daily + the
+        # warehouse purchase estimate); a government sponsor is
+        # uncapped and never stalls on balance. A short sponsor
+        # stalls exactly as the pool did ("sponsor short"),
+        # counts unchanged (a "sponsor short" reason is not a
+        # lumber/metal/tools/housing_material short, so it
+        # stalls rather than deferring, as "capital short" did).
+        if site.sponsor_kind == "company":
+            _sreg = getattr(self, "company_registry", None)
+            _scomp = (_sreg.companies.get(site.sponsor_id)
+                      if _sreg is not None else None)
+            _sbal = float(_scomp.cash) if _scomp is not None else 0.0
+            if _sbal + 1e-9 < daily_cost + wh_cost_est:
+                reasons.append(
+                    f"sponsor short (need ${daily_cost + wh_cost_est:,.0f}, "
+                    f"sponsor ${site.sponsor_id} cash ${_sbal:,.0f})")
         if reasons:
             # A lumber/metal/tools-only shortage defers to the
             # post-buy retry instead of stalling -- the warehouse
@@ -4542,8 +4940,8 @@ class ConstructionWorld:
                 f"stalled: {'; '.join(reasons)}; progress {site.progress}/{site.duration}",
                 site.entity_id, site.town))
             return "stalled"
-        # Consume materials/tools, pay wages/materials, from
-        # the site town's country's pool (S0) -- except
+        # Consume materials/tools, pay wages/materials --
+        # the site sponsor pays (see below) -- except
         # lumber/metal/tools/housing_material, which the site BUYS
         # from its town's
         # warehouses (a real sale: clearing + delivery fee,
@@ -4556,7 +4954,9 @@ class ConstructionWorld:
                     k, 0.0) - site.materials_delivered.get(k, 0.0))
                 take = min(need, remaining)
                 drawn = self.draw_from_warehouses(
-                    site.town, k, take, "capital", site_country)
+                    site.town, k, take,
+                    site.sponsor_kind or "government",
+                    site.sponsor_id or f"town_{site.town.lower()}")
                 self.materials_consumed_by_country[site_country][k] = (
                     self.materials_consumed_by_country[site_country].get(k, 0.0) + drawn)
                 site.materials_delivered[k] = site.materials_delivered.get(k, 0.0) + drawn
@@ -4575,12 +4975,39 @@ class ConstructionWorld:
                                - getattr(site, "tools_delivered", 0.0))
             _t_take = min(tools_daily, _t_remaining)
             _t_drawn = self.draw_from_warehouses(
-                site.town, "tools", _t_take, "capital", site_country)
+                site.town, "tools", _t_take,
+                site.sponsor_kind or "government",
+                site.sponsor_id or f"town_{site.town.lower()}")
             self.materials_consumed_by_country[site_country]["tools"] = (
                 self.materials_consumed_by_country[site_country].get("tools", 0.0) + _t_drawn)
             site.tools_delivered += _t_drawn
             self.tools_consumed_total += _t_drawn
-        self.charge_capital(site_country, daily_cost)
+        # Capital-pool replacement: the site sponsor pays
+        # the daily cost (materials at list price + wages; the
+        # warehouse goods are bought as a real sale above, the
+        # tools charge is zeroed post-fix). The sponsor pays as a
+        # recorded spend (Company.cash -= amount, or the town
+        # government treasury via add_spending) and the site IS
+        # the payee (site.capital_spent increases) -- a traced
+        # sponsor->site transfer with a named payee, not a
+        # market _transfer (no seller exists; inventing one
+        # would violate no-invented-holder). A government
+        # sponsor runs a deficit by design; a company sponsor
+        # was gated at the stall check above, so this debit
+        # cannot go negative.
+        if site.sponsor_id:
+            _before, _after = self._debit_sponsor(
+                site.sponsor_kind, site.sponsor_id, site.town, daily_cost)
+            self.record_sponsor_decision(
+                day=self.day, site_id=site.entity_id,
+                site_kind=site.kind, town=site.town,
+                country_id=site_country, permit_id="",
+                sponsor_id=site.sponsor_id,
+                sponsor_kind=site.sponsor_kind,
+                rule_fired=site.sponsor_rule or "government-backstop",
+                decision_kind="daily", amount=daily_cost,
+                sponsor_cash_before=_before, sponsor_cash_after=_after,
+                formed_reason=site.formed_reason)
         site.capital_spent += daily_cost
         site.progress += 1
         if site.progress >= site.duration:
@@ -4693,8 +5120,34 @@ class ConstructionWorld:
         # stays pending and is retried daily by _advance_sites.
         if not self._pacing_open_allowed(site):
             return
+        # Capital-pool replacement: a distributor op opens with
+        # $1000 cash funded by its founding sponsor Company (a
+        # "seed" row, debited at op creation below). If the
+        # sponsor's cash has fallen below $1000 since formation,
+        # the site is NOT opened yet -- it stays (progress ==
+        # duration) and is retried next day, exactly like a paced
+        # site. The sponsor stalls ("sponsor short") while
+        # drained, recovers through its own op earnings, and the
+        # site opens when cash >= $1000. A government sponsor is
+        # uncapped and always passes; a site with no sponsor
+        # assigned (test-constructed / pre-replacement checkpoint)
+        # opens with the legacy $1000 and no row.
+        if site.kind == "distributor" and site.sponsor_id:
+            if site.sponsor_kind == "company":
+                _reg = getattr(self, "company_registry", None)
+                _comp = (_reg.companies.get(site.sponsor_id)
+                         if _reg is not None else None)
+                if _comp is None or float(_comp.cash) < 1000.0:
+                    return
         del self.sites[site.entity_id]
         self.sites_opened += 1
+        # Capital-pool replacement: the site's final capital_spent
+        # is kept for validate()'s per-site identity (the site
+        # record itself is deleted above).
+        _closed = getattr(self, "_site_spent_closed", None)
+        if _closed is None:
+            _closed = self._site_spent_closed = {}
+        _closed[site.entity_id] = float(site.capital_spent)
         if site.kind == "power_line":
             # Construction workers released back to the free pool.
             led = self.ledgers[site.dest_town]
@@ -4754,6 +5207,29 @@ class ConstructionWorld:
             inputs = {}
         else:
             inputs, _, _ = TRANSFORMS[site.output]
+        # Capital-pool replacement: the distributor op's $1000
+        # opening cash is funded by its founding sponsor (a "seed"
+        # row). The sponsor was gated at >= $1000 above, so a
+        # company debit cannot go negative; a government sponsor
+        # is uncapped. A site with no sponsor assigned opens with
+        # the legacy $1000 and no row (see the gate above).
+        dist_seed = 0.0
+        if site.kind == "distributor" and site.sponsor_id:
+            _before, _after = self._debit_sponsor(
+                site.sponsor_kind, site.sponsor_id, site.town, 1000.0)
+            self.record_sponsor_decision(
+                day=self.day, site_id=site.entity_id,
+                site_kind="distributor", town=site.town,
+                country_id=self._country_of_town(site.town),
+                permit_id="", sponsor_id=site.sponsor_id,
+                sponsor_kind=site.sponsor_kind,
+                rule_fired=site.sponsor_rule or "company-pick",
+                decision_kind="seed", amount=1000.0,
+                sponsor_cash_before=_before, sponsor_cash_after=_after,
+                formed_reason=site.formed_reason)
+            dist_seed = 1000.0
+        elif site.kind == "distributor":
+            dist_seed = 1000.0
         # Entity id: site-derived, unique per site.  The old code
         # reused a creation counter here, so a later opening could
         # overwrite an earlier operation with the same id (11 openings
@@ -4777,7 +5253,9 @@ class ConstructionWorld:
             tool_required=round(site.planned_workforce * TOOLS_PER_WORKER, 2),
             kind=site.kind, resource=site.resource, formed_reason=site.formed_reason,
             generator_type=site.generator_type,
-            cash=1000.0 if site.kind == "distributor" else 0.0)
+            sponsor_id=site.sponsor_id, sponsor_kind=site.sponsor_kind,
+            sponsor_rule=site.sponsor_rule,
+            cash=dist_seed)
         self.operations[eid] = op
         self._supply_add(op)
         self.timeline.append(LogEntry(
@@ -5104,14 +5582,14 @@ class ConstructionWorld:
             th = ACADEMIA_THRESHOLDS[1]
             if (len(self.operations) >= th["enterprises"]
                     and self.total_workforce() >= th["workforce"]
-                    and self.capital >= th["wealth"]):
+                    and self._sponsor_paid_total() >= th["wealth"]):
                 self.academia_stage, self.academia_stage_age = 1, 0
                 self.academia_town = largest.name
                 self.timeline.append(LogEntry(
                     self.day, "academia", f"{largest.name} Tutoring Groups",
                     f"stage 1 tutoring (informal, no site): enterprises "
                     f"{len(self.operations)} >= {th['enterprises']}, workforce "
-                    f"{self.total_workforce():.0f} >= {th['workforce']}, capital ${self.capital:,.0f} >= ${th['wealth']:,.0f}",
+                    f"{self.total_workforce():.0f} >= {th['workforce']}, sponsor funding ${self._sponsor_paid_total():,.0f} >= ${th['wealth']:,.0f}",
                     "academia_stage1", largest.name))
         elif self.academia_stage in (1, 2, 3):
             nxt = self.academia_stage + 1
@@ -5375,84 +5853,43 @@ class ConstructionWorld:
                     # Tools warehouse lane (re-parenting panel #2,
                     # register 4489-4496, Q1(b)): replenishment
                     # routes through the town's warehouses -- the
-                    # op draws its deficit from warehouse stock
-                    # (payer_kind "capital": country construction
-                    # capital pays the warehouse owner clearing +
-                    # 0.25 fee at settlement, market.py
-                    # _settle_warehouse_sales; the op pays nothing,
-                    # its company cash untouched). The market
-                    # op-deficit demand item is DELETED with the
-                    # pool path (market.py:1903-1922); the warehouse
-                    # buys to cover the town's op deficits
-                    # (market.py warehouse branch). Unfilled deficit
-                    # persists and is retried daily; no new defer
-                    # machinery. Under the pre-fix control the old
-                    # draw runs unchanged, so the control reproduces
-                    # the pre-fix behaviour on the new code.
-                    if self._tc1_pre_fix_control:
-                        op_country = self._country_of_town(op.town)
-                        op_stock = self.pool_stock(op_country)
-                        affordable = self.pool_capital(op_country) / MAT_PRICES["tools"] if MAT_PRICES["tools"] else 0.0
-                        take = min(deficit, op_stock.get("tools", 0.0), affordable)
-                        if take > 0:
-                            op.tool_stock += take
-                            self.tools_replenished_total += take
-                            self.tools_pool_draw_total += take
-                            _trec = self._tc1_day_record()
-                            _trec["pool_drawn"] += take
-                            _trec["pool_drawn_by_town"][op.town] = (
-                                _trec["pool_drawn_by_town"].get(
-                                    op.town, 0.0) + take)
-                            op_stock["tools"] -= take
-                            cost = take * MAT_PRICES["tools"]
-                            self.charge_capital(op_country, cost)
-                    else:
-                        _op_country = self._country_of_town(op.town)
-                        _drawn = self.draw_from_warehouses(
-                            op.town, "tools", deficit, "capital",
-                            _op_country)
-                        if _drawn > 0:
-                            op.tool_stock += _drawn
-                            self.tools_replenished_total += _drawn
-                            _trec = self._tc1_day_record()
-                            _trec["warehouse_drawn"] += _drawn
-                            _trec["warehouse_drawn_by_town"][op.town] = (
-                                _trec["warehouse_drawn_by_town"].get(
-                                    op.town, 0.0) + _drawn)
-        # Material / tool production replenishes each producing
-        # operation town's country's stock (S0).
-        for op in self.operations.values():
-            # TC1: tools are EXCLUDED from the pool add post-fix
-            # (the same effective_capacity is offered as market
-            # seller supply the same day -- selling stock the
-            # pool never physically held). Under the pre-fix
-            # control the old add runs unchanged.
-            # Lumber+metal warehouse lane: lumber and metal are
-            # EXCLUDED from the S0 pool add. Production sells on
-            # the market instead; the warehouses buy it there and
-            # the sites buy it from the warehouses. S0 production
-            # would inflate pool_stock and swamp the warehouse-buy
-            # qty, so the sites would never buy.
-            # TC7 double-count lane (register 4502-4506):
-            # housing_material is EXCLUDED the same way -- the
-            # S0 add was the pool half of the double-count (the
-            # same effective_capacity offered as market supply
-            # while pooled). No good keeps an S0 pool add on
-            # this tree; all four goods sell on the market and
-            # the warehouses buy them there. Tools are excluded
-            # post-fix (pre-fix control only).
-            if op.output == "tools" and self._tc1_pre_fix_control:
-                op_stock = self.pool_stock(self._country_of_town(op.town))
-                op_stock[op.output] = (
-                    op_stock.get(op.output, 0.0)
-                    + op.effective_capacity)
-                if op.output == "tools":
-                    self.tools_produced_total += op.effective_capacity
-                    _trec = self._tc1_day_record()
-                    _trec["produced"] += op.effective_capacity
-                    _trec["produced_by_town"][op.town] = (
-                        _trec["produced_by_town"].get(op.town, 0.0)
-                        + op.effective_capacity)
+                    # op draws its deficit from warehouse stock.
+                    # The op's SPONSOR pays the warehouse owner
+                    # clearing + 0.25 fee at settlement (market.py
+                    # _settle_warehouse_sales); the op pays
+                    # nothing, its company cash untouched. The
+                    # market op-deficit demand item is DELETED with
+                    # the pool path (market.py:1903-1922); the
+                    # warehouse buys to cover the town's op
+                    # deficits (market.py warehouse branch).
+                    # Unfilled deficit persists and is retried
+                    # daily; no new defer machinery. The pre-fix
+                    # control's pool draw died with the capital
+                    # pool (the control cannot reproduce pool
+                    # behaviour after deletion). An op with no
+                    # sponsor assigned (test-constructed) draws on
+                    # its town government.
+                    _op_country = self._country_of_town(op.town)
+                    _drawn = self.draw_from_warehouses(
+                        op.town, "tools", deficit,
+                        op.sponsor_kind or "government",
+                        op.sponsor_id or f"town_{op.town.lower()}")
+                    if _drawn > 0:
+                        op.tool_stock += _drawn
+                        self.tools_replenished_total += _drawn
+                        _trec = self._tc1_day_record()
+                        _trec["warehouse_drawn"] += _drawn
+                        _trec["warehouse_drawn_by_town"][op.town] = (
+                            _trec["warehouse_drawn_by_town"].get(
+                                op.town, 0.0) + _drawn)
+        # Material / tool production: NO S0 pool add survives
+        # on this tree. Lumber / metal / housing_material sell on
+        # the market (the warehouses buy them there; the sites
+        # buy them from the warehouses). Tools are excluded the
+        # same way -- the S0 add died with the capital pool (the
+        # pre-fix control cannot reproduce pool behaviour after
+        # deletion), so tools_produced_total stays 0.0 and the
+        # day record's "produced" stays 0.0.
         # Transform-16020: feed the input stock from today's
         # production, then draw transform inputs from it (same
         # day, before grid allocation).
@@ -5539,15 +5976,21 @@ class ConstructionWorld:
         # the formation phase it responds to (never same-day).
         self._expand_water_supply()
         self._check_factions()
-        # Operating margins replenish capital (margin already nets wage).
+        # Operating margins accrue to each operation's
+        # registry Company cash (margin already nets wage; amount
+        # unchanged: booked + the day's recorded draw cost).
         # Generator/distributor operations are excluded: they have
         # their own company cash (wholesale/retail), counted in
-        # _grid_allocate, not in world capital. Margins accrue to
-        # each operation town's country's pool (S0); per-country
-        # lists are summed with sum() in operation order and added
-        # once, so a one-country run is bit-identical to the old
-        # single sum (never replace sum() with += — CPython sum()
-        # uses compensated summation).
+        # _grid_allocate, not here. The capital pool's
+        # the pool credit is gone; a bare ConstructionWorld with
+        # no registry skips the credit (no company to credit;
+        # the food_earned_booked_total counter below still counts
+        # the booking). The margin the pool used to retain
+        # (margin_on_sold) now accrues to the producing company
+        # -- it was created by this booking, same amount,
+        # destination changed; money is conserved, none created
+        # and none destroyed (the washout in _merge_day pays the
+        # margin out again through the margin leg).
         # FOOD CHAIN (D8 step 11a): grain/food operations earn on
         # yesterday's ACTUAL output once the food layer publishes
         # it (food_actual_prev), not on capacity -- a processor
@@ -5555,8 +5998,8 @@ class ConstructionWorld:
         # layer (no published actuals) the booking is exactly the
         # old capacity x margin, including day 1 of a food run
         # (before the first publish).
-        earned_lists: Dict[str, List[float]] = {}
         actual_prev = getattr(self, "food_actual_prev", None) or {}
+        _reg = getattr(self, "company_registry", None)
         for e in self.operations.values():
             if e.kind in ("generator", "distributor"):
                 continue
@@ -5586,10 +6029,12 @@ class ConstructionWorld:
             _t16_day = self._t16_draw_day().get(self.day, {})
             _t16_ent = _t16_day.get("draws", {}).get(e.entity_id, {})
             _t16_draw_cost = float(_t16_ent.get("cost_total", 0.0))
-            ec = self._country_of_town(e.town)
-            earned_lists.setdefault(ec, []).append(booked + _t16_draw_cost)
-        for ec, vals in earned_lists.items():
-            self.credit_capital(ec, sum(vals))
+            # Capital-pool replacement: the booking lands on the
+            # op's registry Company cash (amount unchanged).
+            if _reg is not None:
+                _comp = _reg.company_for_source(e.entity_id)
+                if _comp is not None:
+                    _comp.cash += booked + _t16_draw_cost
         self._advance_academia()
         self._graduates_and_research()
         self._process_permits()
@@ -5685,17 +6130,77 @@ class ConstructionWorld:
         checks.append(f"factions: {len(self.factions)}")
         checks.append(f"academia stage: {self.academia_stage}")
         checks.append(f"graduates: {self.graduates_total:.0f} with destinations {self.graduate_destinations}")
-        checks.append(f"capital: ${self.capital:,.0f} (earned ${self.capital_earned_total:,.0f}, spent ${self.capital_spent_total:,.0f})")
-        # S0: per-country pools (the first entry line above is the legacy
-        # alias; these lines carry the other countries' pools).
-        self._ensure_pools()
-        for _cid in self.capital_by_country:
-            if _cid == PRIMARY_COUNTRY_ID:
-                continue
-            checks.append(
-                f"capital[{_cid}]: ${self.capital_by_country[_cid]:,.0f} "
-                f"(earned ${self.capital_earned_by_country[_cid]:,.0f}, "
-                f"spent ${self.capital_spent_by_country[_cid]:,.0f})")
+        # Capital-pool replacement: the decision record is
+        # the capital ledger. Summary line (replaces the old
+        # pool-balance print) + the E3 reconciliation: every
+        # payment row's sponsor debit equals its amount, every
+        # live site carries a sponsor + a "found" row, and the
+        # per-site payment sum equals the site's capital_spent
+        # (minus any pre-replacement baseline) to 1e-6.
+        _rows = getattr(self, "sponsor_decisions", None) or []
+        checks.append(
+            f"sponsor funding: ${self._sponsor_paid_total():,.0f} paid "
+            f"({len(_rows)} decisions)")
+        _pay_kinds = ("daily", "seed", "premises", "subsidy", "topup")
+        for _r in _rows:
+            if _r.decision_kind == "found":
+                if abs(_r.sponsor_cash_before - _r.sponsor_cash_after) > 1e-6:
+                    gaps.append(
+                        f"sponsor decision day {_r.day} site {_r.site_id}: "
+                        f"found row debited "
+                        f"${_r.sponsor_cash_before - _r.sponsor_cash_after:,.2f}")
+            elif _r.decision_kind == "residual":
+                if abs((_r.sponsor_cash_after - _r.sponsor_cash_before)
+                       - _r.amount) > 1e-6:
+                    gaps.append(
+                        f"sponsor decision day {_r.day} country {_r.country_id}: "
+                        f"residual row credited "
+                        f"${_r.sponsor_cash_after - _r.sponsor_cash_before:,.2f} "
+                        f"!= ${_r.amount:,.2f}")
+            elif _r.decision_kind in _pay_kinds:
+                if abs((_r.sponsor_cash_before - _r.sponsor_cash_after)
+                       - _r.amount) > 1e-6:
+                    gaps.append(
+                        f"sponsor decision day {_r.day} site {_r.site_id}: "
+                        f"sponsor debit "
+                        f"${_r.sponsor_cash_before - _r.sponsor_cash_after:,.2f} "
+                        f"!= payment ${_r.amount:,.2f}")
+        _debits = sum((_r.sponsor_cash_before - _r.sponsor_cash_after)
+                      for _r in _rows if _r.decision_kind in _pay_kinds)
+        _payments = sum(_r.amount for _r in _rows
+                        if _r.decision_kind in _pay_kinds)
+        if abs(_debits - _payments) > 1e-6:
+            gaps.append(
+                f"sponsor decisions: total debits ${_debits:,.2f} "
+                f"!= total payments ${_payments:,.2f}")
+        _paid_by_site: Dict[str, float] = {}
+        for _r in _rows:
+            if _r.decision_kind == "daily" and _r.site_id:
+                _paid_by_site[_r.site_id] = (
+                    _paid_by_site.get(_r.site_id, 0.0) + _r.amount)
+        _found_sites = {_r.site_id for _r in _rows
+                        if _r.decision_kind == "found" and _r.site_id}
+        _baseline = getattr(self, "_site_spent_baseline", None) or {}
+        for _s in self.sites.values():
+            if (not _s.sponsor_id
+                    or _s.sponsor_kind not in ("company", "government")):
+                gaps.append(f"site {_s.entity_id}: unattributed (no sponsor)")
+            if _s.entity_id not in _found_sites:
+                gaps.append(f"site {_s.entity_id}: no sponsor 'found' row")
+            _paid = _paid_by_site.get(_s.entity_id, 0.0)
+            _expect = _s.capital_spent - _baseline.get(_s.entity_id, 0.0)
+            if abs(_paid - _expect) > 1e-6:
+                gaps.append(
+                    f"site {_s.entity_id}: sponsor payments ${_paid:,.2f} "
+                    f"!= capital spent ${_expect:,.2f}")
+        _closed = getattr(self, "_site_spent_closed", None) or {}
+        for _sid, _spent in _closed.items():
+            _paid = _paid_by_site.get(_sid, 0.0)
+            _expect = _spent - _baseline.get(_sid, 0.0)
+            if abs(_paid - _expect) > 1e-6:
+                gaps.append(
+                    f"site {_sid} (opened): sponsor payments ${_paid:,.2f} "
+                    f"!= capital spent ${_expect:,.2f}")
         # PERMITS INDEX SELF-CHECK (validate only, never step):
         # recompute every indexed count from the full list and
         # report, never silently repair, any divergence.

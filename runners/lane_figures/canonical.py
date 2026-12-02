@@ -18,7 +18,15 @@ def register(ctx):
     figures = {
         "days": days,
         "ops": len(f5.fertility.cw.operations),
-        "capital": round(f5.fertility.cw.capital, 2),
+        # Capital-pool replacement: "capital" is the cumulative
+        # sponsor-paid construction funding (SponsorDecision paid
+        # amounts, payment kinds only), not a pool balance. Key
+        # name stays for shape-compat; the value moves by design.
+        "capital": round(sum(
+            float(r.amount) for r in
+            getattr(f5.fertility.cw, "sponsor_decisions", [])
+            if r.decision_kind in ("daily", "seed", "premises",
+                                   "subsidy", "topup")), 2),
         "demographics": base_totals.get("demographics_total"),
         "produced": f5totals.get("fc_food_produced"),
         "household": f5totals.get("fc_food_consumed_hh"),

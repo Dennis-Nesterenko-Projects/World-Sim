@@ -161,7 +161,6 @@ class TestPermitsIndex(unittest.TestCase):
         w = make_world()
         w.materials_stock = {"lumber": 10000.0, "metal": 10000.0,
                              "housing_material": 10000.0, "tools": 10000.0}
-        w.capital = 1000000.0
         for _ in range(30):
             w.step()
         self.assertEqual(indexed(w), full_scan(w))

@@ -22,7 +22,7 @@ from world_sim.neutral_gen import (
 from types import SimpleNamespace
 
 from world_sim.country_registry import generate_second_entry
-from world_sim.construction import CAPITAL_SEED, SEED_STOCK, ConstructionWorld
+from world_sim.construction import SEED_STOCK, ConstructionWorld
 from world_sim.country_registry import CountryRegistry, FIRST_ENTRY
 from world_sim.emergent_generation import Town
 
@@ -45,30 +45,51 @@ def _two_country_cw():
 
 
 def test_pools_seeded_per_country_full_seed():
+    # Capital-pool replacement: no pool exists. The per-country
+    # isolation the pool provided is now carried by the
+    # SponsorDecision record (one row per payment, country_id on
+    # every row) and by the migration "residual" rows (one per
+    # country). The materials pool (pool_stock) still works.
     cw = _two_country_cw()
-    assert cw.pool_capital(PRIMARY_COUNTRY_ID) == CAPITAL_SEED
-    assert cw.pool_capital(SECOND_COUNTRY_ID) == CAPITAL_SEED
+    assert not hasattr(cw, "capital_by_country")
     assert cw.pool_stock(PRIMARY_COUNTRY_ID) == dict(SEED_STOCK)
     assert cw.pool_stock(SECOND_COUNTRY_ID) == dict(SEED_STOCK)
-    # Legacy properties alias the the first entry pool, not a third pool.
-    assert cw.capital == CAPITAL_SEED
     assert cw.materials_stock == dict(SEED_STOCK)
 
 
 def test_charge_credit_routed_per_country():
+    # Capital-pool replacement: sponsor debits/credits route per
+    # country through the SponsorDecision record. A legacy pool
+    # injected into __dict__ (a pre-deletion checkpoint shape)
+    # migrates once to the country treasuries ("residual" rows)
+    # and the dict is deleted; the spent/earned history is
+    # preserved in capital_migration_history, not spendable.
     cw = _two_country_cw()
-    cw.charge_capital(SECOND_COUNTRY_ID, 500.0)
-    assert cw.pool_capital(SECOND_COUNTRY_ID) == CAPITAL_SEED - 500.0
-    assert cw.pool_capital(PRIMARY_COUNTRY_ID) == CAPITAL_SEED
-    assert cw.capital_spent_by_country[SECOND_COUNTRY_ID] == 500.0
-    assert cw.capital_spent_by_country[PRIMARY_COUNTRY_ID] == 0.0
-    cw.credit_capital(SECOND_COUNTRY_ID, 125.0)
-    assert cw.pool_capital(SECOND_COUNTRY_ID) == CAPITAL_SEED - 375.0
-    assert cw.capital_earned_by_country[SECOND_COUNTRY_ID] == 125.0
-    # Legacy alias writes land in the first entry only.
-    cw.capital -= 10.0
-    assert cw.pool_capital(PRIMARY_COUNTRY_ID) == CAPITAL_SEED - 10.0
-    assert cw.pool_capital(SECOND_COUNTRY_ID) == CAPITAL_SEED - 375.0
+    cw.__dict__["capital_by_country"] = {
+        PRIMARY_COUNTRY_ID: 1000.0, SECOND_COUNTRY_ID: 500.0}
+    cw.__dict__["capital_spent_by_country"] = {
+        PRIMARY_COUNTRY_ID: 0.0, SECOND_COUNTRY_ID: 500.0}
+    cw.__dict__["capital_earned_by_country"] = {
+        PRIMARY_COUNTRY_ID: 0.0, SECOND_COUNTRY_ID: 125.0}
+    cw._ensure_pools()
+    assert not hasattr(cw, "capital_by_country")
+    residuals = [r for r in cw.sponsor_decisions
+                 if r.decision_kind == "residual"]
+    assert len(residuals) == 2
+    by_country = {r.country_id: r.amount for r in residuals}
+    assert by_country[PRIMARY_COUNTRY_ID] == 1000.0
+    assert by_country[SECOND_COUNTRY_ID] == 500.0
+    # Per-country isolation: each residual credits only its own
+    # country's government treasury (fallback ledger, bare cw).
+    from world_sim.country_registry import get_registry
+    reg = get_registry(cw)
+    assert cw._government_treasury(
+        reg.entries[PRIMARY_COUNTRY_ID].government_id) == 1000.0
+    assert cw._government_treasury(
+        reg.entries[SECOND_COUNTRY_ID].government_id) == 500.0
+    # Spent/earned history preserved, not spendable.
+    assert cw.capital_migration_history[SECOND_COUNTRY_ID]["spent"] == 500.0
+    assert cw.capital_migration_history[SECOND_COUNTRY_ID]["earned"] == 125.0
 
 
 def test_country_of_town_registry_and_settlement_fallback():

@@ -817,28 +817,35 @@ class HousingWorld:
             return
         if stock.vacancy_rate >= BUILD_TRIGGER_VACANCY:
             return
-        # Capital gate only (materials are priced into the cost
-        # and recorded in the housing ledger, not drawn from the
-        # shared enterprise materials stock — see module
-        # docstring for the bisect that forced this). S0: the
-        # build debits the build town's country's capital pool.
+        # Capital-pool replacement: the pool-balance gate is
+        # REMOVED (the town government payer is uncapped, deficit
+        # by design); builds proceed on the vacancy trigger.
+        # Materials are priced into the cost and recorded in the
+        # housing ledger, not drawn from the shared enterprise
+        # materials stock. The town government pays the full cost,
+        # recorded as a SponsorDecision "premises" row.
         mat_cost = {"lumber": 7.0, "metal": 8.0, "housing_material": 16.0,
                     "tools": 25.0}
         cost = sum(BUILD_MATERIALS[m] * mat_cost[m] for m in BUILD_MATERIALS) \
             + BUILD_LABOUR_COST
         build_country = self.cw._country_of_town(town)
-        if self.cw.pool_capital(build_country) < cost:
-            self.events.append(
-                f"day {self.day}: housing build in {town} stalled: "
-                f"investment capital short (need ${cost:,.2f}, have "
-                f"${self.cw.pool_capital(build_country):,.2f})")
-            return
         for mat, need in BUILD_MATERIALS.items():
             pass
-        self.cw.charge_capital(build_country, cost)
         proj = BuildProject(
             entity_id=self._next_id("housing_project"), town=town,
             cost=cost, started_day=self.day)
+        _hgov = f"town_{town.lower()}"
+        _hb, _ha = self.cw._debit_sponsor(
+            "government", _hgov, town, cost)
+        self.cw.record_sponsor_decision(
+            day=self.day, site_id=proj.entity_id,
+            site_kind="housing", town=town,
+            country_id=build_country, permit_id="",
+            sponsor_id=_hgov, sponsor_kind="government",
+            rule_fired="government-primary",
+            decision_kind="premises", amount=cost,
+            sponsor_cash_before=_hb, sponsor_cash_after=_ha,
+            formed_reason="")
         self.projects.append(proj)
         self.events.append(
             f"day {self.day}: housing build started in {town}: "

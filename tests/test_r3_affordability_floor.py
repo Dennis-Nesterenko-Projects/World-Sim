@@ -24,7 +24,6 @@ import pytest
 from world_sim.f5_world import F5World
 from world_sim.market import (
     _GovernmentBuyer,
-    _PoolBuyer,
     MarketWorld,
 )
 
@@ -140,31 +139,33 @@ def test_transfer_government_buyer_settles_in_full():
     assert getattr(mw, "mkt_backstop_unpaid", []) == []
 
 
-def test_transfer_pool_buyer_pays_from_pool_capital():
+def test_transfer_government_buyer_settles_in_full():
+    # Capital-pool replacement: the pool buyer is deleted. The
+    # government buyer (the replacement adapter for government
+    # payers) settles in full -- treasuries run deficits by design,
+    # so the R3 affordability floor does not apply to it.
     mw = _bare_market()
-    pool = {"stonemont": 60.0}
-    spent = {"stonemont": 0.0}
+    treasury = {"town_fenley": 60.0}
 
     class FakeCW:
-        def pool_capital(self, country):
-            return pool[country]
+        def _government_treasury(self, gov_id):
+            return treasury[gov_id]
 
-        def charge_capital(self, country, amount):
-            debit = min(amount, pool[country])
-            pool[country] -= debit
-            spent[country] += debit
+        def _debit_sponsor(self, kind, gov_id, town, amount):
+            before = treasury[gov_id]
+            treasury[gov_id] -= amount
+            return before, treasury[gov_id]
 
-        def credit_capital(self, country, amount):
-            pool[country] += amount
+        def _credit_government(self, gov_id, amount):
+            treasury[gov_id] += amount
 
     mw.cw = FakeCW()
-    buyer = _PoolBuyer(mw, "stonemont")
+    buyer = _GovernmentBuyer(mw, "town_fenley")
     seller = _seller()
     paid, tax = mw._transfer(buyer, seller, 1000.0, "Fenley", "spot_sale")
-    assert paid == 60.0
-    assert pool["stonemont"] == 0.0
-    assert spent["stonemont"] == 60.0
-    assert len(mw.mkt_backstop_unpaid) == 1
+    assert paid == 1000.0
+    assert treasury["town_fenley"] == pytest.approx(60.0 - 1000.0)
+    assert len(mw.mkt_backstop_unpaid) == 0
 
 
 def test_transfer_log_records_paid_and_requested():

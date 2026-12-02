@@ -99,7 +99,7 @@ def test_spot_margin_identity_on_f5_stack(f5_90):
     assert rows, "no margin row booked in 90 days"
     worst = 0.0
     for r in rows:
-        gap = abs(float(r["margin_paid_from_capital"])
+        gap = abs(float(r["margin_paid_to_company"])
                   - (float(r["margin_due"]) - float(r["margin_on_sold"])))
         worst = max(worst, gap)
     assert worst <= TOL
@@ -174,7 +174,7 @@ def test_pre_fix_control_shows_unpaid_and_full_margin(f5_90_control):
     assert mrows, "no margin row booked in 90 control days"
     assert all(float(r["margin_on_sold"]) == 0.0 for r in mrows)
     for r in mrows:
-        assert float(r["margin_paid_from_capital"]) == pytest.approx(
+        assert float(r["margin_paid_to_company"]) == pytest.approx(
             float(r["margin_due"]), abs=TOL)
     _, _, gaps = mkt.validate()
     assert any("spot settlement" in g for g in gaps)
@@ -198,7 +198,7 @@ def test_tamper_margin_row_fails_margin_identity():
         "day": 2, "operation_id": "ent_fenley_metal_2", "town": "Fenley",
         "output_basis": "capacity", "margin_rate": 1.0,
         "margin_due": 100.0, "sold_qty": 5.0, "margin_on_sold": 5.0,
-        "margin_paid_from_capital": 96.0}]
+        "margin_paid_to_company": 96.0}]
     _, _, gaps = mkt.validate()
     assert any("spot margin" in g and "ent_fenley_metal_2" in g
                for g in gaps)
@@ -259,7 +259,7 @@ def _bare_mkt_with_ordinary_pair():
         "day": 6, "operation_id": "ent_fenley_metal_2", "town": "Fenley",
         "output_basis": "capacity", "margin_rate": 2.0,
         "margin_due": 20.0, "sold_qty": 10.0, "margin_on_sold": 20.0,
-        "margin_paid_from_capital": 0.0, "true_up": ""}]
+        "margin_paid_to_company": 0.0, "true_up": ""}]
     return mkt
 
 
@@ -384,13 +384,13 @@ def test_spot_section_flags_f1_rate_gap(tmp_path):
         "output_basis": "capacity", "margin_rate": 99.0,
         "margin_due": 1245.4171379222746, "sold_qty": 6.0,
         "margin_on_sold": 594.0,
-        "margin_paid_from_capital": 651.4171379222746, "true_up": ""})
+        "margin_paid_to_company": 651.4171379222746, "true_up": ""})
     comp.spot_margin_rows.append({
         "day": 90, "operation_id": "ent_fenley_lumber_4", "town": "Fenley",
         "output_basis": "", "margin_rate": 99.0,
         "margin_due": 0.0, "sold_qty": 6.579971090123987,
         "margin_on_sold": 651.4171379222747,
-        "margin_paid_from_capital": -651.4171379222747,
+        "margin_paid_to_company": -651.4171379222747,
         "true_up": "terminal"})
     rep = _spot_run(mkt, comp, tmp_path / "f1")
     assert rep["csv_margin_rate_gaps"] >= 1
@@ -418,7 +418,7 @@ def test_spot_section_flags_f2_qty_gap(tmp_path):
         "output_basis": "", "margin_rate": 14.71,
         "margin_due": 0.0, "sold_qty": _term_qty,
         "margin_on_sold": _term_on_sold,
-        "margin_paid_from_capital": -_term_on_sold, "true_up": "terminal"})
+        "margin_paid_to_company": -_term_on_sold, "true_up": "terminal"})
     rep = _spot_run(mkt, comp, tmp_path / "f2")
     assert rep["csv_margin_qty_gaps"] >= 1
     assert any(r.get("operation_id") == "ent_fenley_tools_15"
@@ -460,7 +460,7 @@ def test_spot_section_flags_f3a_rate_field_gap(tmp_path):
     _on_sold = float(real[0]["margin_on_sold"])
     real[0]["margin_rate"] = 99.0
     real[0]["margin_due"] = 99.0 * _sold
-    real[0]["margin_paid_from_capital"] = 99.0 * _sold - _on_sold
+    real[0]["margin_paid_to_company"] = 99.0 * _sold - _on_sold
     rep = _spot_run(mkt, comp, tmp_path / "f3a")
     assert rep["csv_margin_rate_field_gaps"] >= 1
     assert any(r.get("operation_id") == _op
@@ -489,12 +489,12 @@ def test_spot_section_flags_x6_split_gap(tmp_path):
         "output_basis": "capacity", "margin_rate": 2.96,
         "margin_due": 30.784, "sold_qty": sold,
         "margin_on_sold": sold * 2.96,
-        "margin_paid_from_capital": 30.784 - sold * 2.96, "true_up": ""})
+        "margin_paid_to_company": 30.784 - sold * 2.96, "true_up": ""})
     comp.spot_margin_rows.append({
         "day": 90, "operation_id": op, "town": "Corshire",
         "output_basis": "", "margin_rate": 2.96,
         "margin_due": 0.0, "sold_qty": 0.0, "margin_on_sold": 0.0,
-        "margin_paid_from_capital": 0.0, "true_up": "terminal"})
+        "margin_paid_to_company": 0.0, "true_up": "terminal"})
     rep = _spot_run(mkt, comp, tmp_path / "x6")
     assert rep["csv_margin_split_gaps"] >= 1
     assert any(r.get("operation_id") == op
@@ -522,7 +522,7 @@ def test_spot_section_flags_x7_true_up_due_gap(tmp_path):
         "day": 34, "operation_id": op, "town": "Fenley",
         "output_basis": "", "margin_rate": 15.39, "margin_due": 10.00,
         "sold_qty": 0.0, "margin_on_sold": 0.0,
-        "margin_paid_from_capital": 10.00, "true_up": "terminal"})
+        "margin_paid_to_company": 10.00, "true_up": "terminal"})
     rep = _spot_run(mkt, comp, tmp_path / "x7")
     assert rep["csv_true_up_due_gaps"] >= 1
     assert any(r.get("operation_id") == op
@@ -546,7 +546,7 @@ def test_spot_section_flags_x8_never_booked_split_gap(tmp_path):
         "day": 35, "operation_id": op, "town": "Fenley",
         "output_basis": "capacity", "margin_rate": 2.0,
         "margin_due": 19.20, "sold_qty": 0.0, "margin_on_sold": 0.0,
-        "margin_paid_from_capital": 19.20, "true_up": ""})
+        "margin_paid_to_company": 19.20, "true_up": ""})
     rep = _spot_run(mkt, comp, tmp_path / "x8")
     assert rep["csv_margin_split_gaps"] >= 1
     assert any(r.get("operation_id") == op
@@ -958,7 +958,7 @@ def test_contract_and_distributor_netting_reduces_capital_payment(canonical360):
         _expected_c = min(float(qty), max(0.0, _basis - _spot_net))
         assert float(nxt.get("contract_sold_qty", 0.0)) == pytest.approx(
             _expected_c, abs=TOL)
-        assert float(nxt["margin_paid_from_capital"]) == pytest.approx(
+        assert float(nxt["margin_paid_to_company"]) == pytest.approx(
             float(nxt["margin_due"]) - float(nxt["margin_on_sold"]),
             abs=TOL)
         checked_c += 1
@@ -981,7 +981,7 @@ def test_contract_and_distributor_netting_reduces_capital_payment(canonical360):
         _expected_d = min(float(qty), _rem)
         assert float(nxt.get("distributor_sold_qty", 0.0)) == pytest.approx(
             _expected_d, abs=TOL)
-        assert float(nxt["margin_paid_from_capital"]) == pytest.approx(
+        assert float(nxt["margin_paid_to_company"]) == pytest.approx(
             float(nxt["margin_due"]) - float(nxt["margin_on_sold"]),
             abs=TOL)
         checked_d += 1
@@ -1027,7 +1027,7 @@ def test_distributor_2b_buy_is_recorded_not_netted():
         10.0, abs=TOL)
     assert float(row["sold_qty"]) == pytest.approx(0.0, abs=TOL)
     assert float(row["margin_on_sold"]) == pytest.approx(0.0, abs=TOL)
-    assert float(row["margin_paid_from_capital"]) == pytest.approx(
+    assert float(row["margin_paid_to_company"]) == pytest.approx(
         float(row["margin_due"]), abs=TOL)
 
 

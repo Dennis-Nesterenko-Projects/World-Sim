@@ -151,7 +151,7 @@ def test_closure_true_up_books_unnetted_sales():
     # Panel #3 Q2: no closure-existence falsifier (see header note).
     for r in closure:
         assert float(r["margin_due"]) == pytest.approx(0.0, abs=TOL)
-        assert float(r["margin_paid_from_capital"]) == pytest.approx(
+        assert float(r["margin_paid_to_company"]) == pytest.approx(
             -float(r["margin_on_sold"]), abs=TOL)
         assert float(r["margin_on_sold"]) == pytest.approx(
             float(r["sold_qty"]) * float(r["margin_rate"]), abs=TOL)
@@ -233,7 +233,7 @@ def test_terminal_true_up_nets_final_day_sales():
             qty, abs=TOL)
         for r in tu:
             assert float(r["margin_due"]) == pytest.approx(0.0, abs=TOL)
-            assert float(r["margin_paid_from_capital"]) == pytest.approx(
+            assert float(r["margin_paid_to_company"]) == pytest.approx(
                 -float(r["margin_on_sold"]), abs=TOL)
     # :23625: terminal rows carry the leg split; the contract +
     # Phase 2 columns sum to the final-day writer totals, and no
@@ -261,7 +261,7 @@ def test_aggregate_margin_identity_per_op(f5_90_terminal):
         due, sold, paid = by_op.get(oid, (0.0, 0.0, 0.0))
         by_op[oid] = (due + float(r["margin_due"]),
                       sold + float(r["margin_on_sold"]),
-                      paid + float(r["margin_paid_from_capital"]))
+                      paid + float(r["margin_paid_to_company"]))
     assert by_op, "no margin rows"
     worst = 0.0
     for oid, (due, sold, paid) in sorted(by_op.items()):
@@ -288,7 +288,7 @@ def test_coverage_check_flags_unnetted_pair():
         "day": 6, "operation_id": "ent_fenley_metal_2", "town": "Fenley",
         "output_basis": "capacity", "margin_rate": 1.0,
         "margin_due": 10.0, "sold_qty": 10.0, "margin_on_sold": 10.0,
-        "margin_paid_from_capital": 0.0, "true_up": ""}]
+        "margin_paid_to_company": 0.0, "true_up": ""}]
     _, _, gaps = mkt.validate()
     assert not any("spot margin coverage" in g for g in gaps)
 
@@ -302,7 +302,7 @@ def test_tamper_trueup_row_fails_margin_identity():
         "margin_due": 0.0, "sold_qty": 5.0,
         # True on_sold is 5.0; inflated by +1.0, as --tamper-trueup does.
         "margin_on_sold": 6.0,
-        "margin_paid_from_capital": -5.0, "true_up": "closure"}]
+        "margin_paid_to_company": -5.0, "true_up": "closure"}]
     _, _, gaps = mkt.validate()
     assert any("spot margin" in g and "ent_fenley_metal_2" in g
                for g in gaps)
@@ -355,11 +355,11 @@ def _bare_mkt_with_pair():
         {"day": 6, "operation_id": "ent_fenley_metal_2", "town": "Fenley",
          "output_basis": "capacity", "margin_rate": 2.0,
          "margin_due": 12.0, "sold_qty": 6.0, "margin_on_sold": 12.0,
-         "margin_paid_from_capital": 0.0, "true_up": ""},
+         "margin_paid_to_company": 0.0, "true_up": ""},
         {"day": 5, "operation_id": "ent_fenley_metal_2", "town": "Fenley",
          "output_basis": "", "margin_rate": 2.0,
          "margin_due": 0.0, "sold_qty": 4.0, "margin_on_sold": 8.0,
-         "margin_paid_from_capital": -8.0, "true_up": "closure"}]
+         "margin_paid_to_company": -8.0, "true_up": "closure"}]
     return mkt
 
 
@@ -414,7 +414,7 @@ def test_forged_trueup_row_fails_validation():
         "day": 50, "operation_id": "ent_fenley_metal_2", "town": "Fenley",
         "output_basis": "", "margin_rate": 1.5,
         "margin_due": 0.0, "sold_qty": 5.0, "margin_on_sold": 7.5,
-        "margin_paid_from_capital": -7.5, "true_up": "closure"})
+        "margin_paid_to_company": -7.5, "true_up": "closure"})
     _, _, gaps = mkt.validate()
     # No duplicate: the forged row is the only true-up row for the
     # pair (the ordinary row covered it fully, so no real closure
@@ -433,7 +433,7 @@ def test_rate_forged_trueup_row_fails_validation():
     closure = [r for r in rows if r.get("true_up") == "closure"][0]
     closure["margin_rate"] = 2.5
     closure["margin_on_sold"] = 10.0
-    closure["margin_paid_from_capital"] = -10.0
+    closure["margin_paid_to_company"] = -10.0
     _, _, gaps = mkt.validate()
     assert any("spot margin rate" in g for g in gaps)
     assert not any("spot margin duplicate" in g for g in gaps)
@@ -450,7 +450,7 @@ def test_redated_duplicate_trueup_row_fails_validation():
         "day": 7, "operation_id": "ent_fenley_metal_2", "town": "Fenley",
         "output_basis": "capacity", "margin_rate": 2.0,
         "margin_due": 12.0, "sold_qty": 4.0, "margin_on_sold": 8.0,
-        "margin_paid_from_capital": 4.0, "true_up": ""})
+        "margin_paid_to_company": 4.0, "true_up": ""})
     _, _, gaps = mkt.validate()
     assert _new_check_gaps(gaps) == [], f"clean setup must pass: {gaps}"
     closure = [r for r in mkt.cw.spot_margin_rows
@@ -473,11 +473,11 @@ def test_compensating_pair_trueup_rows_fail_validation():
     rows.append({"day": 5, "operation_id": "ent_fenley_metal_2",
                  "town": "Fenley", "output_basis": "", "margin_rate": 3.0,
                  "margin_due": 0.0, "sold_qty": 5.0, "margin_on_sold": 15.0,
-                 "margin_paid_from_capital": -15.0, "true_up": "closure"})
+                 "margin_paid_to_company": -15.0, "true_up": "closure"})
     rows.append({"day": 5, "operation_id": "ent_fenley_metal_2",
                  "town": "Fenley", "output_basis": "", "margin_rate": 3.0,
                  "margin_due": 0.0, "sold_qty": -5.0, "margin_on_sold": -15.0,
-                 "margin_paid_from_capital": 15.0, "true_up": "closure"})
+                 "margin_paid_to_company": 15.0, "true_up": "closure"})
     _, _, gaps = mkt.validate()
     assert any("spot margin sign" in g or "spot margin negative" in g
                for g in gaps)
@@ -496,7 +496,7 @@ def test_trueup_row_without_ordinary_row_uses_live_op_rate():
         "day": 5, "operation_id": "ent_probe_op", "town": "Fenley",
         "output_basis": "", "margin_rate": 2.5,
         "margin_due": 0.0, "sold_qty": 10.0, "margin_on_sold": 25.0,
-        "margin_paid_from_capital": -25.0, "true_up": "closure"}]
+        "margin_paid_to_company": -25.0, "true_up": "closure"}]
     _, _, gaps = mkt.validate()
     assert any("spot margin rate: no rate source" in g for g in gaps)
     mkt.cw.operations["ent_probe_op"] = SimpleNamespace(
@@ -537,13 +537,13 @@ def test_f1_wrong_rate_ordinary_row_fails_validation():
         "output_basis": "capacity", "margin_rate": 99.0,
         "margin_due": 1245.4171379222746, "sold_qty": 6.0,
         "margin_on_sold": 594.0,
-        "margin_paid_from_capital": 651.4171379222746, "true_up": ""})
+        "margin_paid_to_company": 651.4171379222746, "true_up": ""})
     comp.spot_margin_rows.append({
         "day": 90, "operation_id": "ent_fenley_lumber_4", "town": "Fenley",
         "output_basis": "", "margin_rate": 99.0,
         "margin_due": 0.0, "sold_qty": 6.579971090123987,
         "margin_on_sold": 651.4171379222747,
-        "margin_paid_from_capital": -651.4171379222747,
+        "margin_paid_to_company": -651.4171379222747,
         "true_up": "terminal"})
     valid, _, gaps = mkt.validate()
     assert not valid
@@ -583,7 +583,7 @@ def test_f2_shifted_duplicate_ordinary_row_fails_validation():
         "output_basis": "", "margin_rate": 14.71,
         "margin_due": 0.0, "sold_qty": _term_qty,
         "margin_on_sold": _term_on_sold,
-        "margin_paid_from_capital": -_term_on_sold, "true_up": "terminal"})
+        "margin_paid_to_company": -_term_on_sold, "true_up": "terminal"})
     valid, _, gaps = mkt.validate()
     assert not valid
     assert any("spot margin sold_qty mismatch" in g
@@ -675,7 +675,7 @@ def test_rate_source_live_op_no_ordinary_row_fixture():
         "output_basis": "capacity", "margin_rate": _margin,
         "margin_due": _cap * _margin, "sold_qty": 1.0,
         "margin_on_sold": _margin,
-        "margin_paid_from_capital": _cap * _margin - _margin,
+        "margin_paid_to_company": _cap * _margin - _margin,
         "true_up": ""})
     _, _, gaps = mkt.validate()
     # Fix 5 (iii): the consistent row fires ONLY the never-booked
@@ -690,7 +690,7 @@ def test_rate_source_live_op_no_ordinary_row_fixture():
     comp.spot_margin_rows[-1]["margin_rate"] = _wrong
     comp.spot_margin_rows[-1]["margin_on_sold"] = _wrong
     comp.spot_margin_rows[-1]["margin_due"] = _cap * _wrong
-    comp.spot_margin_rows[-1]["margin_paid_from_capital"] = (
+    comp.spot_margin_rows[-1]["margin_paid_to_company"] = (
         _cap * _wrong - _wrong)
     valid, _, gaps = mkt.validate()
     assert not valid
@@ -726,7 +726,7 @@ def test_due_and_sold_qty_checks_catch_stale_booking():
     ordinary["margin_due"] = 12.0
     ordinary["sold_qty"] = 5.0
     ordinary["margin_on_sold"] = 10.0
-    ordinary["margin_paid_from_capital"] = 2.0
+    ordinary["margin_paid_to_company"] = 2.0
     _, _, gaps = mkt.validate()
     assert any("spot margin sold_qty mismatch" in g for g in gaps)
 
@@ -745,11 +745,11 @@ def test_lifespan_check_flags_row_outside_op_days():
         {"day": 4, "operation_id": "ent_fenley_metal_2", "town": "Fenley",
          "output_basis": "capacity", "margin_rate": 2.0,
          "margin_due": 12.0, "sold_qty": 4.0, "margin_on_sold": 8.0,
-         "margin_paid_from_capital": 4.0, "true_up": ""},
+         "margin_paid_to_company": 4.0, "true_up": ""},
         {"day": 12, "operation_id": "ent_fenley_metal_2", "town": "Fenley",
          "output_basis": "capacity", "margin_rate": 2.0,
          "margin_due": 12.0, "sold_qty": 4.0, "margin_on_sold": 8.0,
-         "margin_paid_from_capital": 4.0, "true_up": ""}]
+         "margin_paid_to_company": 4.0, "true_up": ""}]
     _, _, gaps = mkt.validate()
     assert any("spot margin row before op opened" in g for g in gaps)
     assert any("spot margin row after op current day" in g for g in gaps)
@@ -785,11 +785,11 @@ def test_f3a_rate_field_only_ordinary_row_fails_validation():
     assert float(real[0]["margin_due"]) == pytest.approx(230.85, abs=TOL)
     assert float(real[0]["margin_on_sold"]) == pytest.approx(
         175.446, abs=TOL)
-    assert float(real[0]["margin_paid_from_capital"]) == pytest.approx(
+    assert float(real[0]["margin_paid_to_company"]) == pytest.approx(
         55.404, abs=TOL)
     real[0]["margin_rate"] = 99.0
     real[0]["margin_due"] = 1485.0
-    real[0]["margin_paid_from_capital"] = 1309.554
+    real[0]["margin_paid_to_company"] = 1309.554
     valid, _, gaps = mkt.validate()
     assert not valid
     assert any("spot margin rate field mismatch" in g
@@ -818,11 +818,11 @@ def test_f3b_qty_zero_rate_field_fails_validation():
     assert float(real[0]["margin_rate"]) == pytest.approx(0.3, abs=TOL)
     assert float(real[0]["margin_due"]) == pytest.approx(5.52, abs=TOL)
     assert float(real[0]["margin_on_sold"]) == pytest.approx(0.0, abs=TOL)
-    assert float(real[0]["margin_paid_from_capital"]) == pytest.approx(
+    assert float(real[0]["margin_paid_to_company"]) == pytest.approx(
         5.52, abs=TOL)
     real[0]["margin_rate"] = 99.0
     real[0]["margin_due"] = 1821.6
-    real[0]["margin_paid_from_capital"] = 1821.6
+    real[0]["margin_paid_to_company"] = 1821.6
     valid, _, gaps = mkt.validate()
     assert not valid
     assert any("spot margin rate field mismatch" in g
@@ -907,7 +907,7 @@ def test_f3c_closed_op_rate_field_fails_validation():
         "town": town, "output_basis": "capacity",
         "margin_rate": margin, "margin_due": 0.0,
         "sold_qty": 0.0, "margin_on_sold": 0.0,
-        "margin_paid_from_capital": 0.0,
+        "margin_paid_to_company": 0.0,
         "contract_sold_qty": 0.0, "distributor_sold_qty": 0.0,
         "distributor_2b_qty": 0.0, "true_up": "closure"})
     del mkt.cw.operations[op_id]
@@ -934,7 +934,7 @@ def test_f3c_closed_op_rate_field_fails_validation():
         "town": town, "output_basis": "capacity",
         "margin_rate": forged_rate, "margin_due": forged_due,
         "sold_qty": 0.0,
-        "margin_on_sold": 0.0, "margin_paid_from_capital": forged_due,
+        "margin_on_sold": 0.0, "margin_paid_to_company": forged_due,
         "true_up": ""})
     valid, _, gaps = mkt.validate()
     assert not valid
@@ -988,10 +988,10 @@ def test_f4_actual_basis_due_forgery_still_evades():
     assert float(real[0]["margin_due"]) == pytest.approx(
         -1.8677868863045193, abs=TOL)
     assert float(real[0]["margin_on_sold"]) == pytest.approx(0.0, abs=TOL)
-    assert float(real[0]["margin_paid_from_capital"]) == pytest.approx(
+    assert float(real[0]["margin_paid_to_company"]) == pytest.approx(
         -1.8677868863045193, abs=TOL)
     real[0]["margin_due"] = 8.132213113695482
-    real[0]["margin_paid_from_capital"] = 8.132213113695482
+    real[0]["margin_paid_to_company"] = 8.132213113695482
     valid, _, gaps = mkt.validate()
     assert valid, f"F4 must still evade after fix 4: {gaps}"
     assert _new_check_gaps(gaps) == []
@@ -1022,12 +1022,12 @@ def test_x6_forged_ordinary_row_on_terminal_pair_fails_validation():
         "town": "Corshire", "output_basis": "capacity",
         "margin_rate": 2.96, "margin_due": 30.784, "sold_qty": sold,
         "margin_on_sold": sold * 2.96,
-        "margin_paid_from_capital": 30.784 - sold * 2.96, "true_up": ""})
+        "margin_paid_to_company": 30.784 - sold * 2.96, "true_up": ""})
     comp.spot_margin_rows.append({
         "day": 90, "operation_id": "ent_corshire_lumber_9",
         "town": "Corshire", "output_basis": "", "margin_rate": 2.96,
         "margin_due": 0.0, "sold_qty": 0.0, "margin_on_sold": 0.0,
-        "margin_paid_from_capital": 0.0, "true_up": "terminal"})
+        "margin_paid_to_company": 0.0, "true_up": "terminal"})
     valid, _, gaps = mkt.validate()
     assert not valid
     assert any("spot margin split: ordinary row present on "
@@ -1056,21 +1056,21 @@ def test_x6c_zeroed_terminal_row_plus_forged_ordinary_fails_validation():
     assert float(term[0]["sold_qty"]) == pytest.approx(
         2.455587967577123, abs=TOL)
     assert float(term[0]["margin_rate"]) == pytest.approx(2.96, abs=TOL)
-    paid_before = sum(float(r["margin_paid_from_capital"])
+    paid_before = sum(float(r["margin_paid_to_company"])
                       for r in comp.spot_margin_rows
                       if str(r["operation_id"]) == op)
     assert paid_before == pytest.approx(203.97150099985782, abs=TOL)
     term[0]["sold_qty"] = 0.0
     term[0]["margin_on_sold"] = 0.0
-    term[0]["margin_paid_from_capital"] = 0.0
+    term[0]["margin_paid_to_company"] = 0.0
     sold = float(mkt.spot_sold_by_op[(90, op)])
     comp.spot_margin_rows.append({
         "day": 91, "operation_id": op, "town": "Corshire",
         "output_basis": "capacity", "margin_rate": 2.96,
         "margin_due": 30.784, "sold_qty": sold,
         "margin_on_sold": sold * 2.96,
-        "margin_paid_from_capital": 30.784 - sold * 2.96, "true_up": ""})
-    paid_after = sum(float(r["margin_paid_from_capital"])
+        "margin_paid_to_company": 30.784 - sold * 2.96, "true_up": ""})
+    paid_after = sum(float(r["margin_paid_to_company"])
                      for r in comp.spot_margin_rows
                      if str(r["operation_id"]) == op)
     assert paid_after == pytest.approx(234.75550099985784, abs=TOL)
@@ -1106,13 +1106,13 @@ def test_closure_variant_forged_ordinary_row_fails_validation():
     assert sold == pytest.approx(12.20410652747107, abs=TOL)
     clo[0]["sold_qty"] = 0.0
     clo[0]["margin_on_sold"] = 0.0
-    clo[0]["margin_paid_from_capital"] = 0.0
+    clo[0]["margin_paid_to_company"] = 0.0
     comp.spot_margin_rows.append({
         "day": 57, "operation_id": op, "town": "Fenley",
         "output_basis": "capacity", "margin_rate": 4.42,
         "margin_due": 27.0 * 4.42, "sold_qty": sold,
         "margin_on_sold": sold * 4.42,
-        "margin_paid_from_capital": 27.0 * 4.42 - sold * 4.42,
+        "margin_paid_to_company": 27.0 * 4.42 - sold * 4.42,
         "true_up": ""})
     valid, _, gaps = mkt.validate()
     assert not valid
@@ -1147,7 +1147,7 @@ def test_mirror_deleted_ordinary_row_fails_validation():
         "output_basis": "", "margin_rate": 15.39,
         "margin_due": 0.0, "sold_qty": sold,
         "margin_on_sold": sold * 15.39,
-        "margin_paid_from_capital": -(sold * 15.39), "true_up": "closure"})
+        "margin_paid_to_company": -(sold * 15.39), "true_up": "closure"})
     valid, _, gaps = mkt.validate()
     assert not valid
     assert any("spot margin split: ordinary row absent on live pair" in g
@@ -1182,15 +1182,15 @@ def test_x7_forged_trueup_row_nonzero_due_fails_validation():
     assert any(not r.get("true_up") and int(r["day"]) == 35
                and str(r["operation_id"]) == op
                for r in comp.spot_margin_rows)
-    paid_before = sum(float(r["margin_paid_from_capital"])
+    paid_before = sum(float(r["margin_paid_to_company"])
                       for r in comp.spot_margin_rows
                       if str(r["operation_id"]) == op)
     comp.spot_margin_rows.append({
         "day": 34, "operation_id": op, "town": "Fenley",
         "output_basis": "", "margin_rate": 15.39, "margin_due": 10.00,
         "sold_qty": 0.0, "margin_on_sold": 0.0,
-        "margin_paid_from_capital": 10.00, "true_up": "terminal"})
-    paid_after = sum(float(r["margin_paid_from_capital"])
+        "margin_paid_to_company": 10.00, "true_up": "terminal"})
+    paid_after = sum(float(r["margin_paid_to_company"])
                      for r in comp.spot_margin_rows
                      if str(r["operation_id"]) == op)
     assert paid_after - paid_before == pytest.approx(10.00, abs=TOL)
@@ -1212,15 +1212,15 @@ def test_x7c_forged_trueup_row_cap_rate_due_fails_validation():
     op = "ent_fenley_tools_1"
     assert float(mkt.spot_sold_by_op[(34, op)]) == pytest.approx(
         11.4, abs=TOL)
-    paid_before = sum(float(r["margin_paid_from_capital"])
+    paid_before = sum(float(r["margin_paid_to_company"])
                       for r in comp.spot_margin_rows
                       if str(r["operation_id"]) == op)
     comp.spot_margin_rows.append({
         "day": 34, "operation_id": op, "town": "Fenley",
         "output_basis": "", "margin_rate": 15.39, "margin_due": 230.85,
         "sold_qty": 0.0, "margin_on_sold": 0.0,
-        "margin_paid_from_capital": 230.85, "true_up": "terminal"})
-    paid_after = sum(float(r["margin_paid_from_capital"])
+        "margin_paid_to_company": 230.85, "true_up": "terminal"})
+    paid_after = sum(float(r["margin_paid_to_company"])
                      for r in comp.spot_margin_rows
                      if str(r["operation_id"]) == op)
     assert paid_after - paid_before == pytest.approx(230.85, abs=TOL)
@@ -1253,15 +1253,15 @@ def test_x8_forged_ordinary_row_on_never_booked_pair_fails_validation():
     assert not any(not r.get("true_up")
                    and str(r["operation_id"]) == op
                    for r in comp.spot_margin_rows)
-    paid_before = sum(float(r["margin_paid_from_capital"])
+    paid_before = sum(float(r["margin_paid_to_company"])
                       for r in comp.spot_margin_rows
                       if str(r["operation_id"]) == op)
     comp.spot_margin_rows.append({
         "day": 35, "operation_id": op, "town": "Fenley",
         "output_basis": "capacity", "margin_rate": 2.0,
         "margin_due": 19.20, "sold_qty": 0.0, "margin_on_sold": 0.0,
-        "margin_paid_from_capital": 19.20, "true_up": ""})
-    paid_after = sum(float(r["margin_paid_from_capital"])
+        "margin_paid_to_company": 19.20, "true_up": ""})
+    paid_after = sum(float(r["margin_paid_to_company"])
                      for r in comp.spot_margin_rows
                      if str(r["operation_id"]) == op)
     assert paid_after - paid_before == pytest.approx(19.20, abs=TOL)
@@ -1290,7 +1290,7 @@ def test_x10_opened_day_edge_forged_ordinary_row_fails_validation():
         "day": 35, "operation_id": op, "town": "Fenley",
         "output_basis": "capacity", "margin_rate": 2.0,
         "margin_due": 19.20, "sold_qty": 0.0, "margin_on_sold": 0.0,
-        "margin_paid_from_capital": 19.20, "true_up": ""})
+        "margin_paid_to_company": 19.20, "true_up": ""})
     valid, _, gaps = mkt.validate()
     assert not valid
     assert any("spot margin split: ordinary row present on "

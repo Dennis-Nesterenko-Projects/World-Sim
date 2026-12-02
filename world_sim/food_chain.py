@@ -687,13 +687,31 @@ class FoodChainWorld:
                     # Idling still costs clearing wages (design s3.2):
                     # margin nets wage only when producing, so an
                     # idle operation pays its workforce explicitly
-                    # from the shared capital pool.
-                    # S0 routing: idle wages come from the
-                    # processor town's country's pool, never the
-                    # the first entry legacy property.
+                    # from the op's own Company cash, capped at the
+                    # company's balance (the shortfall is arrears,
+                    # derivable: wage - paid). No stall. If the op
+                    # has no Company yet, the wage is unpaid and no
+                    # row is written.
                     wage = float(op.workforce) * float(_wage_for(con, town))
-                    con.add_capital(town, -wage)
-                    idle_wages += wage
+                    _reg = getattr(con, "company_registry", None)
+                    _comp = (_reg.company_for_source(op.entity_id)
+                             if _reg is not None else None)
+                    if _comp is not None:
+                        _paid = min(wage, max(0.0, float(_comp.cash)))
+                        _cb = float(_comp.cash)
+                        _comp.cash -= _paid
+                        con.record_sponsor_decision(
+                            day=day, site_id=op.entity_id,
+                            site_kind=op.kind, town=town,
+                            country_id=con._country_of_town(town),
+                            permit_id="", sponsor_id=_comp.entity_id,
+                            sponsor_kind="company",
+                            rule_fired="company-pick",
+                            decision_kind="daily", amount=_paid,
+                            sponsor_cash_before=_cb,
+                            sponsor_cash_after=float(_comp.cash),
+                            formed_reason="")
+                        idle_wages += _paid
                 else:
                     # Holder lane: grain leaves the farm store and
                     # food lands on the shop shelf; the town grain

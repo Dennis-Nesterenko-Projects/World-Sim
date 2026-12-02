@@ -184,7 +184,7 @@ def register(ctx):
             continue
         _sk = (int(_s.get("day", -1)), str(_s.get("operation_id", "")))
         tax_fm_netted[_sk] = (tax_fm_netted.get(_sk, 0.0)
-                             + float(_s.get("margin_paid_from_capital", 0.0)))
+                             + float(_s.get("margin_paid_to_company", 0.0)))
     tax_fm_rates = dict(getattr(gov, "tax_rate_sum_by_day", {}) or {})
     # :23646 fix 3 (third fix-first panel, register 3987-3994 Q1):
     # the rate-record key comes from the OP, never from the tax
@@ -390,7 +390,7 @@ def register(ctx):
         nd_spot_sold[_ak] = (
             _sq + float(_s.get("sold_qty", 0.0)),
             _mos + float(_s.get("margin_on_sold", 0.0)),
-            _mpfc + float(_s.get("margin_paid_from_capital", 0.0)))
+            _mpfc + float(_s.get("margin_paid_to_company", 0.0)))
     nd_max_tax_day = max((_d for (_d, _o) in tax_row_due), default=0)
     # New-data tombstone fix (re-rule panel 4265-4280 Q1(a)):
     # {op: (closure_day, reason)} from the timeline (record data,
@@ -470,7 +470,7 @@ def register(ctx):
                 continue
             if ("sold_qty" not in _rent
                     or "margin_on_sold" not in _rent
-                    or "margin_paid_from_capital" not in _rent):
+                    or "margin_paid_to_company" not in _rent):
                 continue
             _actual = float(_rent.get("actual", 0.0))
             _mrate = float(_rent.get("margin_rate", 0.0))
@@ -480,7 +480,7 @@ def register(ctx):
             _sq, _mos, _mpfc = nd_spot_sold[(_rday, _rop)]
             _rsq = float(_rent.get("sold_qty", 0.0))
             _rmos = float(_rent.get("margin_on_sold", 0.0))
-            _rmpfc = float(_rent.get("margin_paid_from_capital", 0.0))
+            _rmpfc = float(_rent.get("margin_paid_to_company", 0.0))
             if (abs(_sq - _rsq) > TOL_TRACE
                     or abs(_mos - _rmos) > TOL_TRACE
                     or abs(_mpfc - _rmpfc) > TOL_TRACE):
@@ -491,7 +491,7 @@ def register(ctx):
                     f"{_rent.get('town', '')} sold legs mismatch: "
                     f"sold_qty spot {_sq:.6f} != record {_rsq:.6f}; "
                     f"margin_on_sold spot {_mos:.6f} != record "
-                    f"{_rmos:.6f}; margin_paid_from_capital spot "
+                    f"{_rmos:.6f}; margin_paid_to_company spot "
                     f"{_mpfc:.6f} != record {_rmpfc:.6f}")
     tax_gaps = []
     if tax_row_gap > TOL_TRACE:

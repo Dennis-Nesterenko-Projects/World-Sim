@@ -216,7 +216,10 @@ def snapshot(world, refs):
         "day": world.day, "population": pop, "births": births, "deaths": deaths,
         "retirements": retire, "elderly": elderly, "elderly_share": elderly / pop if pop else 0.0,
         "labour_supply_demo": labour, "dependency": (pop - labour) / labour if labour else 0.0,
-        "operations": len(cw.operations), "capital": _f(cw.capital),
+        "operations": len(cw.operations), "capital": _f(sum(
+            float(r.amount) for r in getattr(cw, "sponsor_decisions", [])
+            if r.decision_kind in ("daily", "seed", "premises",
+                                   "subsidy", "topup"))),
         "academia_stage": int(getattr(cw, "academia_stage", 0)),
         "backbone_graduates": _f(getattr(cw, "graduates_total", 0.0)),
         "settlements": _f(tt.get("settlements_operating", 0.0)),

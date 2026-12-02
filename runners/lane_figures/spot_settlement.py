@@ -137,7 +137,7 @@ def register(ctx):
          for g in spot_groups.values()), default=0.0)
     spot_csv_unpaid = sum(g["unpaid"] for g in spot_groups.values())
     spot_margin_gap = max(
-        (abs(float(m["margin_paid_from_capital"])
+        (abs(float(m["margin_paid_to_company"])
              - (float(m["margin_due"]) - float(m["margin_on_sold"])))
          for m in margin_rows), default=0.0)
     # :23601 aggregate + coverage + true-up recomputation.
@@ -151,7 +151,7 @@ def register(ctx):
         _due, _sold, _paid = _by_op.get(_oid, (0.0, 0.0, 0.0))
         _by_op[_oid] = (_due + float(m["margin_due"]),
                         _sold + float(m["margin_on_sold"]),
-                        _paid + float(m["margin_paid_from_capital"]))
+                        _paid + float(m["margin_paid_to_company"]))
         _d = int(m["day"])
         if m.get("true_up"):
             _tu_rows += 1
@@ -519,7 +519,7 @@ def register(ctx):
                 and str(m.get("output_basis")) == "actual"
                 and _qty > TOL_TRACE):
             _ckey = (_oid, _qty, _rate, _due, _on_sold,
-                     float(m["margin_paid_from_capital"]))
+                     float(m["margin_paid_to_company"]))
             _content_seen.setdefault(_ckey, set()).add(_sday)
         if m.get("true_up"):
             _tk = (_sday, _oid)
@@ -857,8 +857,8 @@ def register(ctx):
         "true_up_terminal_total": _tu_terminal,
         "true_up_closure_total": _tu_closure,
         "true_up_total": _tu_terminal + _tu_closure,
-        "margin_paid_from_capital_total": sum(
-            float(m["margin_paid_from_capital"]) for m in margin_rows),
+        "margin_paid_to_company_total": sum(
+            float(m["margin_paid_to_company"]) for m in margin_rows),
         "margin_due_total": sum(float(m["margin_due"])
                                 for m in margin_rows),
         "margin_on_sold_total": sum(float(m["margin_on_sold"])
@@ -900,7 +900,7 @@ def register(ctx):
         w = csv.writer(fh)
         w.writerow(["day", "operation_id", "town", "output_basis",
                     "margin_rate", "margin_due", "sold_qty",
-                    "margin_on_sold", "margin_paid_from_capital",
+                    "margin_on_sold", "margin_paid_to_company",
                     "true_up", "contract_sold_qty",
                     "distributor_sold_qty", "distributor_2b_qty"])
         for m in margin_rows:
@@ -910,7 +910,7 @@ def register(ctx):
                         repr(float(m["margin_due"])),
                         repr(float(m["sold_qty"])),
                         repr(float(m["margin_on_sold"])),
-                        repr(float(m["margin_paid_from_capital"])),
+                        repr(float(m["margin_paid_to_company"])),
                         str(m.get("true_up", "")),
                         repr(float(m.get("contract_sold_qty", 0.0))),
                         repr(float(m.get("distributor_sold_qty", 0.0))),

@@ -58,17 +58,26 @@ def test_court_payment_from_company_not_capital():
     comp = Company(entity_id="company_0001", name="Payer Works",
                    town=TOWN_IRON, kind="construction", cash=1000.0)
     reg.add(comp)
-    capital_before = w.cw.capital
+    # Capital-pool replacement: court payments must not touch the
+    # sponsor record (no SponsorDecision row, no paid-amount change).
+    rows_before = len(w.cw.sponsor_decisions)
+    paid_before = sum(float(r.amount) for r in w.cw.sponsor_decisions
+                      if r.decision_kind in ("daily", "seed", "premises",
+                                             "subsidy", "topup"))
     paid = base._pay("Payer Works", f"{TOWN_IRON} Town Council", 400.0,
                      TOWN_IRON)
     assert paid == 400.0
     assert comp.cash == 600.0
-    assert w.cw.capital == capital_before  # capital untouched
-    # A party with no cash account pays nothing, never from capital.
+    assert len(w.cw.sponsor_decisions) == rows_before
+    # A party with no cash account pays nothing, never created.
     paid2 = base._pay(f"Offender — {TOWN_IRON}", f"{TOWN_IRON} Town Council",
                       400.0, TOWN_IRON)
     assert paid2 == 0.0
-    assert w.cw.capital == capital_before
+    assert len(w.cw.sponsor_decisions) == rows_before
+    paid_after = sum(float(r.amount) for r in w.cw.sponsor_decisions
+                     if r.decision_kind in ("daily", "seed", "premises",
+                                            "subsidy", "topup"))
+    assert paid_after == paid_before
 
 
 def test_court_payment_capped_by_company_and_corp_cash():
@@ -334,7 +343,11 @@ def test_companies_run_short():
     w = CompaniesWorld(seed=20261024)
     w.run(20)
     assert len(w.registry.companies) > 0
-    assert w.cw.capital >= 0  # investment capital never negative here
+    # Capital-pool replacement: no company sponsor ever goes negative
+    # (the sponsor-balance stall is the guard).
+    assert all(float(r.sponsor_cash_after) >= -1e-9
+               for r in w.cw.sponsor_decisions
+               if r.sponsor_kind == "company")
     # Court payments from capital stay 0 when the registry is active.
     assert w.capital_court_payments_total == 0.0
     # At least one waste hauler or utility is forming by day 20
@@ -532,7 +545,8 @@ def test_refuse_site_retention_opened_site():
     del w.cw.sites["site_test_open"]
     w._refuse_from_sites()
     assert w.site_refuse.get("site_test_open") == 6.0
-    # A hauler clears it via the snapshot town (capital leg).
+    # A hauler clears it via the snapshot town (government leg:
+    # the site opened and its op is gone, so the town government pays).
     comp = Company(entity_id="company_9999", name=f"{TOWN_IRON} Waste Hauling",
                    town=TOWN_IRON, kind="waste_hauling", sector="waste",
                    cash=1000.0)
@@ -549,7 +563,7 @@ def test_refuse_site_retention_opened_site():
     assert w.site_refuse_hauled["site_test_open"] == 6.0
     row = w.refuse_fee_rows[0]
     assert row["stream"] == "construction"
-    assert row["payer_kind"] == "capital"
+    assert row["payer_kind"] == "government"
     assert row["requested"] == 12.0 and row["amount"] == 12.0
 
 
@@ -577,23 +591,22 @@ def test_refuse_fee_paid_equals_billed_both_legs():
     comp.capacity = 25.0
     w.waste_haulers.append(hauler)
     gov_before = w.gov.governments[f"town_{TOWN_IRON.lower()}"].treasury
-    cap_before = w.cw.capital_of(TOWN_IRON)
     w._step_waste_hauling()
     assert len(w.refuse_fee_rows) == 2
     by_stream = {r["stream"]: r for r in w.refuse_fee_rows}
-    assert by_stream["construction"]["payer_kind"] == "capital"
+    # Capital-pool replacement: the construction site has no sponsor
+    # (manually placed), so the town government pays both legs.
+    assert by_stream["construction"]["payer_kind"] == "government"
     assert by_stream["construction"]["requested"] == 20.0
     assert by_stream["construction"]["amount"] == 20.0
     assert by_stream["demolition"]["payer_kind"] == "government"
     assert by_stream["demolition"]["requested"] == 20.0
     assert by_stream["demolition"]["amount"] == 20.0
     assert not w.refuse_fee_shortfalls
-    # Payer balances moved by exactly the billed fees (capital leg);
-    # the government also receives small tax credits, so its net
-    # move is bounded, not exact.
-    assert w.cw.capital_of(TOWN_IRON) == cap_before - 20.0
+    # The government paid both fees ($40); it also receives small
+    # tax credits, so its net move is bounded, not exact.
     gov_after = w.gov.governments[f"town_{TOWN_IRON.lower()}"].treasury
-    assert gov_after <= gov_before - 15.0
+    assert gov_after <= gov_before - 35.0
     # The hauler received each fee net of tax.
     rate, _rates = w._refuse_fee_tax_rate(TOWN_IRON)
     assert hauler.revenue_total == 40.0 - 40.0 * rate
