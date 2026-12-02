@@ -74,7 +74,10 @@ def test_pool_draw_alarm_post_fix_and_control():
     _report = w.validate()
     gaps = _report.gaps
     assert not any("TC1: pool tool draw" in g for g in gaps)
-    # Inject a drawn day: the alarm fires on it.
+    # Inject a drawn day: the alarm fires on it. The alarm is
+    # off while the pre-fix control is on (validate() skips the
+    # check there), so turn the control off first.
+    w._tc1_pre_fix_control = False
     w.tools_day[1]["pool_drawn"] = 1.0
     _report = w.validate()
     gaps = _report.gaps

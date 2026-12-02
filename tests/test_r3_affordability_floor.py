@@ -165,7 +165,7 @@ def test_transfer_government_buyer_settles_in_full():
     paid, tax = mw._transfer(buyer, seller, 1000.0, "Fenley", "spot_sale")
     assert paid == 1000.0
     assert treasury["town_fenley"] == pytest.approx(60.0 - 1000.0)
-    assert len(mw.mkt_backstop_unpaid) == 0
+    assert len(getattr(mw, "mkt_backstop_unpaid", [])) == 0
 
 
 def test_transfer_log_records_paid_and_requested():

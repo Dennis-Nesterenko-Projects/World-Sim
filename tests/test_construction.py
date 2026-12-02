@@ -223,7 +223,14 @@ class TestConstruction(unittest.TestCase):
         self.assertIsNotNone(site)
         self.assertEqual(site.academia_stage, 2)
         self.assertGreater(sum(site.materials_required.values()), 0)
-        spent_before = sum(s.capital_spent for s in w.sites.values())
+        # Capital-pool replacement: the academia site opens
+        # under the build (government sponsor never stalls on
+        # balance), so it leaves cw.sites; its final capital_spent
+        # is kept in _site_spent_closed. Sum both.
+        def _spent():
+            return (sum(s.capital_spent for s in w.sites.values())
+                    + sum(getattr(w, "_site_spent_closed", {}).values()))
+        spent_before = _spent()
         for _ in range(site.duration):
             w._advance_sites()
         self.assertEqual(w.academia_stage, 2)
@@ -232,8 +239,7 @@ class TestConstruction(unittest.TestCase):
         led = w.ledgers[TOWN_IRON]
         self.assertEqual(led.students, 100.0)
         self.assertLessEqual(led.students, led.population - led.labour_pool + 1e-9)
-        self.assertGreater(
-            sum(s.capital_spent for s in w.sites.values()), spent_before)
+        self.assertGreater(_spent(), spent_before)
 
     def test_mine_closure_reduces_supply(self):
         w = make_world()

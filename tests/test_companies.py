@@ -286,7 +286,11 @@ def test_store_formation_on_unmet_food_demand():
         comp = w.registry.companies[st.company_id]
         assert comp.kind == "store"
         # Cash seed: the company can buy (zero cash buys nothing).
-        assert comp.cash == 1000.0
+        # Capital-pool replacement: the $1000 seed is paid at
+        # formation and the $50/day premises (store Company own
+        # cash, RULED) is charged in the same step, so cash is
+        # 950.0 after day 1 (parent: premises from the pool).
+        assert comp.cash == 950.0
     # One per town: a second step forms none.
     w._step_stores()
     assert len(w.stores) == 3
