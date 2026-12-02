@@ -1868,9 +1868,7 @@ class EvacuationDecision:
 
 @dataclass
 class Mobilisation:
-    """War-scope level (G2-6). Limited and total war must not
-    mobilise identically: the level gates conscription,
-    finance, and rationing mechanisms that key off it."""
+    """War-scope level (G2-6). Limited and total war must not mobilise identically."""
 
     country: str
     war_id: str
