@@ -708,6 +708,7 @@ def test_l1_distributor_backstop_advances():
         status="operating")
     cw.facilities[_fac.entity_id] = _fac
     rows_before = len(cw.sponsor_decisions)
+    pending_before = len(cw._warehouse_sales_pending)
     cw._advance_sites()
     assert site.stalled_days == 0, (
         f"short-sponsored distributor stalled: {site.stall_reasons}")
@@ -722,4 +723,18 @@ def test_l1_distributor_backstop_advances():
     assert row.sponsor_kind == "government", row
     assert row.rule_fired == "government-backstop", row
     assert row.sponsor_id == f"town_{_TI.lower()}", row
+    # Re-rule #2 Q1: the warehouse draws for a backstopped site
+    # are charged to the town government too, not the short company
+    # sponsor -- the pending sale rows carry payer_kind government.
+    _draws = [r for r in cw._warehouse_sales_pending[pending_before:]
+              if r["good"] == "lumber"]
+    assert _draws, "no warehouse-draw pending rows"
+    assert all(r["payer_kind"] == "government" for r in _draws), (
+        f"pending rows: {_draws}")
+    assert all(r["payer_id"] == f"town_{_TI.lower()}"
+               for r in _draws), f"pending rows: {_draws}"
+    assert not any(r["payer_kind"] == "company"
+                   and r["payer_id"] == comp.entity_id
+                   for r in cw._warehouse_sales_pending[pending_before:]), (
+        "short sponsor charged a draw")
     assert abs(float(row.amount) - float(site.capital_spent)) <= TOL, row

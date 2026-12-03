@@ -212,7 +212,7 @@ def test_pilot_acceptance_ops():
 def test_seeding_disabled_control_reproduces_baseline(
         monkeypatch):
     # Control run (seeding disabled, B1 on): reproduces the
-    # RE-ANCHORED baseline exactly -- ops 16/18/19, capital
+    # RE-ANCHORED baseline exactly -- ops 16/18/20, capital
     # $784,741.18, toolmakers 0, no seeding (mine re-rule #2,
     # register 4970-4979 Q4; family-cash re-pin: capital
     # $811,127.17 -> $800,038.31 on the #6 tree f14978b5,
@@ -228,7 +228,7 @@ def test_seeding_disabled_control_reproduces_baseline(
     cw = world.cw
     assert samples[30] == 18
     assert samples[60] == 18
-    assert samples[360] == 19
+    assert samples[360] == 20
     # Capital-pool replacement: the re-pin figure is the
     # cumulative sponsor-paid total (the pool balance is gone).
     # The pinned value moves with the replacement; the anchor is

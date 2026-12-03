@@ -4950,6 +4950,14 @@ class ConstructionWorld:
                 f"stalled: {'; '.join(reasons)}; progress {site.progress}/{site.duration}",
                 site.entity_id, site.town))
             return "stalled"
+        # Capital fix #2 (re-rule register 5874-5881, Q1): when the
+        # backstop fires, the warehouse draws are charged to the town
+        # government too, not the short company sponsor -- otherwise
+        # the sales pend buyer-short (S3). The daily-cost debit
+        # below uses the same government id.
+        _gov_id = f"town_{site.town.lower()}"
+        _draw_kind, _draw_id = (("government", _gov_id) if _backstop
+                                else (site.sponsor_kind, site.sponsor_id))
         # Consume materials/tools, pay wages/materials --
         # the site sponsor pays (see below) -- except
         # lumber/metal/tools/housing_material, which the site BUYS
@@ -4964,9 +4972,7 @@ class ConstructionWorld:
                     k, 0.0) - site.materials_delivered.get(k, 0.0))
                 take = min(need, remaining)
                 drawn = self.draw_from_warehouses(
-                    site.town, k, take,
-                    site.sponsor_kind or "government",
-                    site.sponsor_id or f"town_{site.town.lower()}")
+                    site.town, k, take, _draw_kind, _draw_id)
                 self.materials_consumed_by_country[site_country][k] = (
                     self.materials_consumed_by_country[site_country].get(k, 0.0) + drawn)
                 site.materials_delivered[k] = site.materials_delivered.get(k, 0.0) + drawn
@@ -4985,9 +4991,7 @@ class ConstructionWorld:
                                - getattr(site, "tools_delivered", 0.0))
             _t_take = min(tools_daily, _t_remaining)
             _t_drawn = self.draw_from_warehouses(
-                site.town, "tools", _t_take,
-                site.sponsor_kind or "government",
-                site.sponsor_id or f"town_{site.town.lower()}")
+                site.town, "tools", _t_take, _draw_kind, _draw_id)
             self.materials_consumed_by_country[site_country]["tools"] = (
                 self.materials_consumed_by_country[site_country].get("tools", 0.0) + _t_drawn)
             site.tools_delivered += _t_drawn
