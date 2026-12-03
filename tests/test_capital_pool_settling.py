@@ -394,10 +394,43 @@ def test_l3_seed_amounts(pilot):
         by_kind.setdefault(r.site_kind, set()).add(float(r.amount))
     for kind, want in (("warehouse", 1000.0), ("store", 1000.0),
                        ("utility", 500.0), ("waste_hauling", 500.0),
-                       ("telecom", 500.0), ("distributor", 500.0)):
+                       ("telecom", 500.0)):
         if kind in by_kind:
             assert by_kind[kind] == {want}, (
                 f"{kind} seed amounts {by_kind[kind]} != {{{want}}}")
+    # Re-rule #4 Q1: L3 SPLIT, re-pin REJECTED. The distributor
+    # ("distributor", 500.0) expectation is VOID. Formation seeds
+    # (500.0) and opening seeds (1000.0, ruled government backstop)
+    # are measured as separate classes over decision_kind == "seed"
+    # rows grouped by amount -- a merged-set assertion would pass a
+    # swapped-amount defect (formation at 1000.0 + opening at 500.0
+    # still yields the set {500.0, 1000.0}).
+    dist = [r for r in seeds if r.site_kind == "distributor"]
+    assert dist, "0 distributor seed rows"
+    amounts = {float(r.amount) for r in dist}
+    assert amounts <= {500.0, 1000.0}, (
+        f"unexpected distributor seed amounts {amounts}")
+    formation = {float(r.amount) for r in dist
+                 if float(r.amount) == 500.0}
+    opening = {float(r.amount) for r in dist
+               if float(r.amount) == 1000.0}
+    assert formation == {500.0}, (
+        f"formation seed amounts {formation} != {{500.0}}")
+    # Opening-seed leg exercised only on seed 20261025 (sites open
+    # there); seed 20261024 opens 0 sites, so no opening rows.
+    if pilot["seed"] == 20261025:
+        assert opening == {1000.0}, (
+            f"opening seed amounts {opening} != {{1000.0}}")
+    else:
+        assert opening == set(), (
+            f"unexpected opening seed rows on seed {pilot['seed']}: "
+            f"{opening}")
+    for r in dist:
+        if float(r.amount) == 1000.0:
+            assert (r.rule_fired == "government-backstop") == (
+                r.sponsor_kind == "government"), (
+                f"opening seed rule_fired {r.rule_fired} vs sponsor "
+                f"{r.sponsor_kind} (site {r.site_id})")
     premises = [r for r in cw.sponsor_decisions
                 if r.decision_kind == "premises"]
     for r in premises:
