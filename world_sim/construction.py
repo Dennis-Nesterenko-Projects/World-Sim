@@ -5151,23 +5151,25 @@ class ConstructionWorld:
             return
         # Capital-pool replacement: a distributor op opens with
         # $1000 cash funded by its founding sponsor Company (a
-        # "seed" row, debited at op creation below). If the
+        # "seed" row, debited at op creation below). Capital fix
+        # #3 (re-rule register 5882-5889, Q2): if the company
         # sponsor's cash has fallen below $1000 since formation,
-        # the site is NOT opened yet -- it stays (progress ==
-        # duration) and is retried next day, exactly like a paced
-        # site. The sponsor stalls ("sponsor short") while
-        # drained, recovers through its own op earnings, and the
-        # site opens when cash >= $1000. A government sponsor is
-        # uncapped and always passes; a site with no sponsor
-        # assigned (test-constructed / pre-replacement checkpoint)
-        # opens with the legacy $1000 and no row.
+        # the site opens anyway -- the town government pays the
+        # $1000 seed below (government-backstop seed row). A
+        # government sponsor is uncapped and always passes; a
+        # site with no sponsor assigned (test-constructed /
+        # pre-replacement checkpoint) opens with the legacy $1000
+        # and no row. A missing company record still blocks
+        # opening (no sponsor to attribute the site to).
+        _seed_gov = False
         if site.kind == "distributor" and site.sponsor_id:
             if site.sponsor_kind == "company":
                 _reg = getattr(self, "company_registry", None)
                 _comp = (_reg.companies.get(site.sponsor_id)
                          if _reg is not None else None)
-                if _comp is None or float(_comp.cash) < 1000.0:
+                if _comp is None:
                     return
+                _seed_gov = float(_comp.cash) < 1000.0
         del self.sites[site.entity_id]
         self.sites_opened += 1
         # Capital-pool replacement: the site's final capital_spent
@@ -5238,24 +5240,41 @@ class ConstructionWorld:
             inputs, _, _ = TRANSFORMS[site.output]
         # Capital-pool replacement: the distributor op's $1000
         # opening cash is funded by its founding sponsor (a "seed"
-        # row). The sponsor was gated at >= $1000 above, so a
-        # company debit cannot go negative; a government sponsor
-        # is uncapped. A site with no sponsor assigned opens with
-        # the legacy $1000 and no row (see the gate above).
+        # row) -- or, when the company sponsor is short (fix #3
+        # Q2), by the town government (a government-backstop seed
+        # row, same town id as the daily-cost backstop debit). A
+        # government sponsor is uncapped. A site with no sponsor
+        # assigned opens with the legacy $1000 and no row (see the
+        # gate above).
         dist_seed = 0.0
         if site.kind == "distributor" and site.sponsor_id:
-            _before, _after = self._debit_sponsor(
-                site.sponsor_kind, site.sponsor_id, site.town, 1000.0)
-            self.record_sponsor_decision(
-                day=self.day, site_id=site.entity_id,
-                site_kind="distributor", town=site.town,
-                country_id=self._country_of_town(site.town),
-                permit_id="", sponsor_id=site.sponsor_id,
-                sponsor_kind=site.sponsor_kind,
-                rule_fired=site.sponsor_rule or "company-pick",
-                decision_kind="seed", amount=1000.0,
-                sponsor_cash_before=_before, sponsor_cash_after=_after,
-                formed_reason=site.formed_reason)
+            if _seed_gov:
+                _gov_id = f"town_{site.town.lower()}"
+                _before, _after = self._debit_sponsor(
+                    "government", _gov_id, site.town, 1000.0)
+                self.record_sponsor_decision(
+                    day=self.day, site_id=site.entity_id,
+                    site_kind="distributor", town=site.town,
+                    country_id=self._country_of_town(site.town),
+                    permit_id="", sponsor_id=_gov_id,
+                    sponsor_kind="government",
+                    rule_fired="government-backstop",
+                    decision_kind="seed", amount=1000.0,
+                    sponsor_cash_before=_before, sponsor_cash_after=_after,
+                    formed_reason=site.formed_reason)
+            else:
+                _before, _after = self._debit_sponsor(
+                    site.sponsor_kind, site.sponsor_id, site.town, 1000.0)
+                self.record_sponsor_decision(
+                    day=self.day, site_id=site.entity_id,
+                    site_kind="distributor", town=site.town,
+                    country_id=self._country_of_town(site.town),
+                    permit_id="", sponsor_id=site.sponsor_id,
+                    sponsor_kind=site.sponsor_kind,
+                    rule_fired=site.sponsor_rule or "company-pick",
+                    decision_kind="seed", amount=1000.0,
+                    sponsor_cash_before=_before, sponsor_cash_after=_after,
+                    formed_reason=site.formed_reason)
             dist_seed = 1000.0
         elif site.kind == "distributor":
             dist_seed = 1000.0

@@ -325,13 +325,31 @@ def test_s2_per_site_spent_independent(pilot):
 
 # -- S3/L2: warehouse settlement --------------------------------------
 def test_s3_settlement_unsettled_zero(pilot):
+    # Re-rule #3 Q1: S3 splits. S3-gov (gated): 0 pending at day
+    # 360 among draws with payer_kind "government". S3-company
+    # (diagnostic): company-payer pending/gap rows are reported,
+    # not gated -- the residual causes (op-deficit draws,
+    # pass-then-short, enterprise-site draws) are outside the
+    # backstop's ruled scope.
     cw = pilot["cw"]
     pending = getattr(cw, "_warehouse_sales_pending", []) or []
-    assert len(pending) == 0, f"unsettled at day 360: {len(pending)}"
+    gov_pending = [s for s in pending
+                   if s.get("payer_kind") == "government"]
+    assert gov_pending == [], (
+        f"government-payer unsettled at day 360: {len(gov_pending)}")
+    company_pending = [s for s in pending
+                       if s.get("payer_kind") == "company"]
+    pilot["s3_company_pending"] = len(company_pending)
+    pilot["s3_other_pending"] = (
+        len(pending) - len(gov_pending) - len(company_pending))
     market = pilot["market"]
     if market is not None:
-        assert market.warehouse_settlement_gaps == [], (
-            f"settlement gaps: {market.warehouse_settlement_gaps[:3]}")
+        gov_gaps = [g for g in market.warehouse_settlement_gaps
+                    if g.get("payer_kind") == "government"]
+        assert gov_gaps == [], f"government-payer gaps: {gov_gaps[:3]}"
+        company_gaps = [g for g in market.warehouse_settlement_gaps
+                        if g.get("payer_kind") == "company"]
+        pilot["s3_company_gaps"] = len(company_gaps)
 
 
 def test_l2_pending_payer_kinds(pilot):
@@ -707,6 +725,10 @@ def test_l1_distributor_backstop_advances():
         provisions={"covered", "dry"}, formed_day=0,
         status="operating")
     cw.facilities[_fac.entity_id] = _fac
+    # Re-rule #3 Q2: drive the site to completion so _open_site
+    # runs -- the $1 sponsor is short of the $1000 opening gate,
+    # so the town government must pay the seed for it to open.
+    site.progress = site.duration - 1
     rows_before = len(cw.sponsor_decisions)
     pending_before = len(cw._warehouse_sales_pending)
     cw._advance_sites()
@@ -738,3 +760,19 @@ def test_l1_distributor_backstop_advances():
                    for r in cw._warehouse_sales_pending[pending_before:]), (
         "short sponsor charged a draw")
     assert abs(float(row.amount) - float(site.capital_spent)) <= TOL, row
+    # Re-rule #3 Q2: the short-sponsored site opens anyway -- the
+    # town government pays the $1000 opening seed (decision_kind
+    # "seed", government payer, government-backstop rule).
+    assert site.entity_id not in cw.sites, "short-sponsored site did not open"
+    _seeds = [r for r in cw.sponsor_decisions[rows_before:]
+              if r.site_id == site.entity_id and r.decision_kind == "seed"]
+    assert len(_seeds) == 1, f"seed rows for site: {len(_seeds)}"
+    _seed = _seeds[0]
+    assert _seed.sponsor_kind == "government", _seed
+    assert _seed.sponsor_id == f"town_{_TI.lower()}", _seed
+    assert _seed.rule_fired == "government-backstop", _seed
+    assert abs(float(_seed.amount) - 1000.0) <= TOL, _seed
+    _op_id = site.entity_id.replace("site_", "ent_", 1)
+    assert _op_id in cw.operations, "opened op missing"
+    assert abs(float(cw.operations[_op_id].cash) - 1000.0) <= TOL, (
+        cw.operations[_op_id])
