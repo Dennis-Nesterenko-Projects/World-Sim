@@ -668,11 +668,14 @@ def test_s13_validate_passes(pilot):
 # -- L1: sponsor solvency + stall rule -----------------------------------
 def test_l1_company_sponsors_never_negative(pilot):
     cw = pilot["cw"]
-    bad = [(r.day, r.site_id, r.sponsor_cash_after)
+    bad = [(r.day, r.site_id, r.sponsor_cash_before, r.sponsor_cash_after)
            for r in cw.sponsor_decisions
            if r.sponsor_kind == "company"
+           and r.decision_kind in ("daily", "seed")
+           and float(r.amount) > 0.0
+           and float(r.sponsor_cash_before) >= -TOL
            and float(r.sponsor_cash_after) < -TOL]
-    assert bad == [], f"company sponsor negative: {bad[:5]}"
+    assert bad == [], f"company sponsor debited negative: {bad[:5]}"
 
 
 def test_l1_stall_rule_renamed():

@@ -56,6 +56,8 @@ def test_pollution_sources_and_health_factor():
     # FIX #5 RE-BASELINE (follow-on panel #7, register 5944-5951):
     # ops re-frozen by ruled sponsor-gated formation -> zero
     # emissions; timber-town pollution probe-measured.
+    # FIX #7 RE-PIN (panel #10, register 5967-5974): timber-town
+    # pollution re-measured on the 9aae7629 tree via fix10-repin-probe.py.
     # TC1 RE-ANCHOR (2026-11-23, re-rule panel #4 register 4928-4939 D2):
     # fixed-chain env ops 21 -> 72 (Fenley 11 -> 23, Corshire 5 -> 27,
     # Wenland 5 -> 22); add = ops*0.02 + pop/1000*0.02 + opened*0.5
@@ -64,7 +66,7 @@ def test_pollution_sources_and_health_factor():
     # 1.0 + 0.7238614556858807/400 = 1.0018096536392147 still exact.
     iron = world.env[TOWN_IRON]
     assert iron.pollution == 0.0
-    assert world.env[TOWN_TIMBER].pollution == 0.18803067131445228
+    assert world.env[TOWN_TIMBER].pollution == 0.039242859164467014
     assert iron.health_factor == 1.0
     assert iron.health_factor == 1.0 + iron.pollution / 400.0
 

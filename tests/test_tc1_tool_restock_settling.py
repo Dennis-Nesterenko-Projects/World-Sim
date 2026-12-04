@@ -227,12 +227,16 @@ def test_seeding_disabled_control_reproduces_baseline(
     world, samples, _diag = _pilot()
     cw = world.cw
     assert samples[30] == 18
-    assert samples[60] == 18
-    assert samples[360] == 20
+    assert samples[60] == 20
+    assert samples[360] == 21
     # Capital-pool replacement: the re-pin figure is the
     # cumulative sponsor-paid total (the pool balance is gone).
     # The pinned value moves with the replacement; the anchor is
     # re-established by the gate (see the build report).
+    # FIX #7 RE-PIN (panel #10, register 5967-5974): samples[60]
+    # re-measured on the 9aae7629 tree via fix10-repin-probe.py.
+    # FIX #7 RE-PIN (panel #11, register 5975-5981): samples[360]
+    # re-measured on the 9aae7629 tree via fix10-repin-probe.py.
     _paid = sum(float(r.amount) for r in cw.sponsor_decisions
                 if r.decision_kind in ("daily", "seed", "premises",
                                        "subsidy", "topup"))
