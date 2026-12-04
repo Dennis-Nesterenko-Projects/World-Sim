@@ -77,7 +77,7 @@ def _snapshot(world):
     snap = {
         "day": world.day,
         "ops": len(world.cw.operations),
-        "capital": round(world.cw.capital, 2),
+        "capital": round(getattr(world.cw, "capital", 0.0), 2),
         "grain_stock": round(t["fc_grain_stock"], 1),
         "food_stock": round(t["fc_food_stock"], 1),
         "farms": t["fc_farms"],
@@ -467,7 +467,7 @@ def run(days: int, vault: Path, resume_from=None,
     figures = {
         "days": days,
         "ops": len(world.cw.operations),
-        "capital": round(world.cw.capital, 2),
+        "capital": round(getattr(world.cw, "capital", 0.0), 2),
         "demographics": base_totals.get("demographics_total"),
         "settlements_operating": base_totals.get("settlements_operating"),
         "settlements_population": base_totals.get("settlements_population"),
@@ -586,7 +586,7 @@ def run_control(days: int):
     base_totals = world.base.totals()
     return {
         "ops": len(world.cw.operations),
-        "capital": round(world.cw.capital, 2),
+        "capital": round(getattr(world.cw, "capital", 0.0), 2),
         "demographics": base_totals.get("demographics_total"),
         "settlements_operating": base_totals.get("settlements_operating"),
         "settlements_population": base_totals.get("settlements_population"),

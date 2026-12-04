@@ -2752,7 +2752,9 @@ class CompaniesWorld:
         covered). When the payer cannot cover the fee, NOTHING
         moves, the shortfall is recorded (refuse_fee_shortfalls),
         and the caller must NOT apply the take (R3: paid == billed
-        or FAIL, never an unpaid remainder). The payer is the
+        or FAIL, never an unpaid remainder). Government payers always
+        cover in full (deficit by design, follow-on panel #7 Q2):
+        the cap below applies to company payers only. The payer is the
         hauled site's sponsor for the construction stream
         (payer_kind "company" + sponsor id, or "government" +
         town government id) and the town government for the town
@@ -2781,17 +2783,24 @@ class CompaniesWorld:
             payer_kind = "government"
             payer_id = town_gid
             balance = float(self.cw._government_treasury(town_gid))
-        paid = min(fee, max(0.0, balance))
-        if paid < fee - 1e-9:
-            self.refuse_fee_shortfalls.append({
-                "day": self.day, "town": town, "stream": stream,
-                "hauler": hauler.company_id, "fee": fee,
-                "paid": paid, "payer_kind": payer_kind})
-            self.events.append(
-                f"day {self.day}: refuse fee shortfall in {town} "
-                f"({stream}): billed ${fee:.2f}, payer holds "
-                f"${balance:.2f} -- haul skipped")
-            return 0.0, 0.0, False
+        if payer_kind == "government":
+            # Follow-on panel #7 Q2 (register 5944-5951): the
+            # government leg settles the FULL fee even when the
+            # treasury is negative (deficit by design); the cap
+            # below applies to the company leg only.
+            paid = fee
+        else:
+            paid = min(fee, max(0.0, balance))
+            if paid < fee - 1e-9:
+                self.refuse_fee_shortfalls.append({
+                    "day": self.day, "town": town, "stream": stream,
+                    "hauler": hauler.company_id, "fee": fee,
+                    "paid": paid, "payer_kind": payer_kind})
+                self.events.append(
+                    f"day {self.day}: refuse fee shortfall in {town} "
+                    f"({stream}): billed ${fee:.2f}, payer holds "
+                    f"${balance:.2f} -- haul skipped")
+                return 0.0, 0.0, False
         # Market path (transport_leg pattern): only when a market
         # is attached to self.base. Never true in the canonical
         # chain (probe), kept for compositions that attach one.

@@ -467,7 +467,7 @@ def light_sample(world, refs):
     cw = world.cw
     s.update({
         "operations": float(len(cw.operations)),
-        "capital": _f(cw.capital),
+        "capital": _f(getattr(cw, "capital", 0.0)),
         "academia_stage": float(getattr(cw, "academia_stage", 0)),
         "backbone_graduates": _f(getattr(cw, "graduates_total", 0.0)),
     })
@@ -828,7 +828,7 @@ def year_snapshot(world, refs):
         "retirements": retire, "elderly": elderly,
         "elderly_share": elderly / pop if pop else 0.0,
         "labour_supply_demo": labour, "dependency": (pop - labour) / labour if labour else 0.0,
-        "operations": len(cw.operations), "capital": _f(cw.capital),
+        "operations": len(cw.operations), "capital": _f(getattr(cw, "capital", 0.0)),
         "academia_stage": int(getattr(cw, "academia_stage", 0)),
         "backbone_graduates": _f(getattr(cw, "graduates_total", 0.0)),
         "settlements": _f(tt.get("settlements_operating", 0.0)),
@@ -934,7 +934,7 @@ def identity_at_year(world, refs, initial_trade_stock):
     trade_change = trade_stock - _f(initial_trade_stock)
     labour_claims = _f(it.get("labour_claims_total", 0.0))
     labour_supply = _f(it.get("labour_supply_total", 0.0))
-    capital = _f(world.cw.capital)
+    capital = _f(getattr(world.cw, "capital", 0.0))
     ops = float(len(world.cw.operations))
     # Float forward vs reverse: a concrete, documented list.
     values = []
