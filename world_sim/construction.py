@@ -1527,21 +1527,21 @@ class ConstructionWorld:
     def _pick_site_sponsor(self, kind, town, output, capital_cost, app):
         """Pick the site sponsor by the ruled per-kind rule.
 
-        Returns (sponsor_id, sponsor_kind, rule_fired), or None
-        when formation must wait (distributor only: no producer
-        company holds the seed). Enterprise tries the
+        Returns (sponsor_id, sponsor_kind, rule_fired); no kind
+        returns None (distributor: company pick else government
+        backstop). Enterprise tries the
         max-effective-capacity operating op in the site town with
         the same output, its registry Company, iff that company
         holds the FULL capital_cost; otherwise the town government
         backstop. Mine / farm / academia / generator take the
         town government treasury PRIMARY. Power_line takes the
         dest-town government PRIMARY (site.town is the dest
-        town). Distributor adopts _form_distributor verbatim
-        (market.py:4096): the max-effective-capacity power
-        producer (a generator op) in the town, its Company, cash
-        >= DISTRIBUTOR_SPONSOR_MIN_CASH (500.0, == market
-        DISTRIBUTOR_SEED), else formation WAITS (no government
-        fallback on this kind). Lantern companies are never
+        town). Distributor (panel #9 Q1, register 5960-5966):
+        the max-effective-capacity power producer (a generator
+        op) in the town among generator companies with cash >=
+        DISTRIBUTOR_SPONSOR_MIN_CASH (500.0, == market
+        DISTRIBUTOR_SEED), else the town government sponsor
+        ("government-backstop"). Lantern companies are never
         sponsors.
         """
         town_gid = f"town_{town.lower()}"
@@ -1554,15 +1554,24 @@ class ConstructionWorld:
             producers = [o for o in self.operations.values()
                          if o.town == town and o.kind == "generator"]
             if not producers:
-                return None
-            sponsor_op = max(producers,
-                             key=lambda o: o.effective_capacity)
-            comp = (reg.company_for_source(sponsor_op.entity_id)
-                    if reg is not None else None)
-            if (comp is None or comp.kind == "lantern"
-                    or float(comp.cash) < DISTRIBUTOR_SPONSOR_MIN_CASH):
-                return None
-            return (comp.entity_id, "company", "company-pick")
+                return (town_gid, "government", "government-backstop")
+            # Panel #9 Q1 (register 5960-5966), unified (c)+(a):
+            # among the town's generator companies with cash >=
+            # DISTRIBUTOR_SPONSOR_MIN_CASH pick max-effective-capacity;
+            # else the town government sponsor.
+            qualifying = []
+            for op in producers:
+                comp = (reg.company_for_source(op.entity_id)
+                        if reg is not None else None)
+                if (comp is not None and comp.kind != "lantern"
+                        and float(comp.cash)
+                        >= DISTRIBUTOR_SPONSOR_MIN_CASH):
+                    qualifying.append((op, comp))
+            if qualifying:
+                sponsor_op, comp = max(
+                    qualifying, key=lambda oc: oc[0].effective_capacity)
+                return (comp.entity_id, "company", "company-pick")
+            return (town_gid, "government", "government-backstop")
         # Enterprise (and any other kind): the max-capacity op's
         # Company, cash-gated at the full capital_cost, else the
         # town government backstop.
