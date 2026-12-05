@@ -3337,18 +3337,26 @@ class CompaniesWorld:
             demand = share * need
             if demand < 20.0:
                 continue
-            # Capital headroom gate: form only when the town
-            # government treasury holds the $1000 seed PLUS the
-            # reserve for in-flight site advance. Otherwise
-            # formation waits (no company, no facility, no cash
-            # taken) — the distributor sponsor-wait precedent
-            # (market.py:3752-3757). Without the gate the day-12
-            # seeds ($3150.00) stall every advancing site on
-            # capital (construction.py:4338-4339) and freeze
-            # Corshire to day 254.
-            if (self.cw._government_treasury(f"town_{town.lower()}")
-                    < 1000.0 + self.STORE_CAPITAL_RESERVE):
-                continue
+            # Fix #8 (panel #12 Q2(d)): the capital-headroom gate
+            # is REMOVED. Probe (fix11-repin-probe.json, hcw_360):
+            # stores_formed 0; first demand fires day 11 in all
+            # three towns (demand 144-246, bar 20.0); treasuries
+            # then Corshire 444.50, Fenley -3898.35, Wenland
+            # -948.87, all below the $5,000 bar; day-1 treasuries
+            # already 4654-4754 (< $5,000); day-360 treasuries
+            # Fenley -1,344,763 / Wenland -518,105 /
+            # Corshire -430,089. Lowering the bar cannot work
+            # (below $1,000 at first demand, negative forever
+            # after); funding treasuries cannot work (a flow
+            # draining to -$1.3M, not a stock). The gate's
+            # rationale is dead: the $1,000 seed is a
+            # _debit_sponsor("government", ...) debit and
+            # government sponsors run deficits by design
+            # (construction.py:1448-1510 docstring), so the seed
+            # never draws construction capital and cannot stall
+            # site advances (also government-funded, uncapped).
+            # STORE_CAPITAL_RESERVE (4000.0) is now unused; left
+            # in place (outside the fix #8 closed set to remove).
             comp = Company(
                 entity_id=self.registry._next_id("company"),
                 name=f"{town} Store",

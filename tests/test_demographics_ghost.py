@@ -121,7 +121,9 @@ def test_merge_day_identity(full_run):
     # final_delta -365.66343413218533 -> -359.30441842784614. The fix
     # unfreezes operations (16 -> 73); refreshed Town.population moves
     # the merge-day residual +6.36; the identity still holds exactly.
-    assert rec["final_delta"] == pytest.approx(-363.87557800660284, abs=1.0)
+    # Fix #8 re-pin (panel #12 Q2(c), adjudication confirms):
+    # final_delta -363.87557800660284 -> -359.40079025656104 (probe bail_360).
+    assert rec["final_delta"] == pytest.approx(-359.40079025656104, abs=1.0)
     assert MERGED not in demo.settlement_cohorts
     for name, tc in demo.settlement_cohorts.items():
         s = next(x for x in demo.exp.settlements if x.name == name)

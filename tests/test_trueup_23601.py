@@ -388,15 +388,25 @@ def test_consistent_margin_rows_pass_new_checks():
 
 
 def test_duplicate_trueup_row_fails_validation():
-    # A5(i) verbatim: exact duplicate of the day-56 closure row.
+    # Fix #8 re-scope (panel #12 Q2(b) 2b; probe closure_rows_90
+    # count 0): NO closure row exists on this tree by design
+    # (panel #3 Q2), so the day-56 closure-row duplicate target
+    # is absent. The duplicate mechanism is preserved on a
+    # genuine terminal row booked by true_up_terminal(90):
+    # (90, ent_corshire_metal_1), on_sold 17.73079265500859
+    # (measured live, /tmp/measure_term.py). A5(i) shape
+    # unchanged: exact duplicate of a genuine true-up row fails
+    # with duplicate + over-netted.
     world = _fixture_90()
+    mkt = world.market
     comp = world.fertility._find_obj("CompaniesWorld")
+    comp.true_up_terminal(mkt.spot_sold_by_op, FIXTURE_DAYS)
     target = [r for r in comp.spot_margin_rows
-              if r.get("true_up") == "closure" and int(r["day"]) == 56
-              and str(r["operation_id"]) == "ent_fenley_lumber_3"]
-    assert len(target) == 1, "A5 duplicate target row missing from fixture"
+              if r.get("true_up") == "terminal" and int(r["day"]) == 90
+              and str(r["operation_id"]) == "ent_corshire_metal_1"]
+    assert len(target) == 1, "duplicate target row missing from fixture"
     assert float(target[0]["margin_on_sold"]) == pytest.approx(
-        53.942150851422134, abs=TOL)
+        17.73079265500859, abs=TOL)
     comp.spot_margin_rows.append(dict(target[0]))
     _, _, gaps = world.market.validate()
     assert any("spot margin duplicate" in g for g in gaps)
@@ -408,7 +418,7 @@ def test_forged_trueup_row_fails_validation():
     world = _fixture_90()
     mkt = world.market
     sold = mkt.spot_sold_by_op.get((50, "ent_fenley_metal_2"))
-    assert sold == pytest.approx(5.810734191028384, abs=TOL)
+    assert sold == pytest.approx(10.126459804591313, abs=TOL)
     comp = world.fertility._find_obj("CompaniesWorld")
     comp.spot_margin_rows.append({
         "day": 50, "operation_id": "ent_fenley_metal_2", "town": "Fenley",
@@ -518,32 +528,32 @@ def test_trueup_row_without_ordinary_row_uses_live_op_rate():
 # day 90). No mkt.day bump is needed: every sale day is <= 90.
 
 def test_f1_wrong_rate_ordinary_row_fails_validation():
-    # F1 verbatim: forged ordinary row with rate 99.0 (true 3.9) plus
+    # F1 verbatim: forged ordinary row with rate 99.0 (true 3.82) plus
     # a terminal row priced off it. The rate cross-check against the
     # live op margin catches it; the last-ordinary-row rate would not
     # (the forgery IS the last ordinary row). The forged row also
-    # trips the due and sold_qty checks (due 1245.42 != 25.0 x 99.0;
-    # qty 6.0 != min(sold 12.58, cap 25.0)); only the rate gap is
+    # trips the due and sold_qty checks (due 335.45 != 23.0 x 99.0;
+    # qty 6.0 != min(sold 3.39, cap 23.0)); only the rate gap is
     # asserted here.
     world = _fixture_90()
     mkt = world.market
     sold = mkt.spot_sold_by_op.get((90, "ent_fenley_lumber_4"))
-    assert sold == pytest.approx(12.579971090123987, abs=TOL)
+    assert sold == pytest.approx(3.3883928571428465, abs=TOL)
     op = mkt.cw.operations["ent_fenley_lumber_4"]
-    assert float(op.margin) == pytest.approx(3.9, abs=TOL)
+    assert float(op.margin) == pytest.approx(3.82, abs=TOL)
     comp = world.fertility._find_obj("CompaniesWorld")
     comp.spot_margin_rows.append({
         "day": 91, "operation_id": "ent_fenley_lumber_4", "town": "Fenley",
         "output_basis": "capacity", "margin_rate": 99.0,
-        "margin_due": 1245.4171379222746, "sold_qty": 6.0,
+        "margin_due": 335.4508928571418, "sold_qty": 6.0,
         "margin_on_sold": 594.0,
-        "margin_paid_to_company": 651.4171379222746, "true_up": ""})
+        "margin_paid_to_company": -258.5491071428582, "true_up": ""})
     comp.spot_margin_rows.append({
         "day": 90, "operation_id": "ent_fenley_lumber_4", "town": "Fenley",
         "output_basis": "", "margin_rate": 99.0,
-        "margin_due": 0.0, "sold_qty": 6.579971090123987,
-        "margin_on_sold": 651.4171379222747,
-        "margin_paid_to_company": -651.4171379222747,
+        "margin_due": 0.0, "sold_qty": -2.6116071428571535,
+        "margin_on_sold": -258.5491071428582,
+        "margin_paid_to_company": 258.5491071428582,
         "true_up": "terminal"})
     valid, _, gaps = mkt.validate()
     assert not valid
@@ -555,32 +565,32 @@ def test_f2_shifted_duplicate_ordinary_row_fails_validation():
     # F2 verbatim: a copy of the day-90 ordinary row for
     # ent_fenley_tools_15 re-dated to day 91, plus a remainder
     # terminal row for sale day 90. The copy claims the day-89 qty
-    # (3.438...) on sale day 90, whose sold qty is 4.1765... and
-    # capacity 10.0: the sold_qty check catches it (3.438 !=
-    # min(4.1765, 10.0)). The due check passes on the copy
-    # (147.10 == 10.0 x 14.71) and the rate check passes (the copy
+    # (1.7736...) on sale day 90, whose sold qty is 1.7953... and
+    # capacity 10.0: the sold_qty check catches it (1.7736 !=
+    # min(1.7953, 10.0)). The due check passes on the copy
+    # (149.3 == 10.0 x 14.93) and the rate check passes (the copy
     # keeps the true rate), so only the sold_qty leg fires.
     world = _fixture_90()
     mkt = world.market
     sold = mkt.spot_sold_by_op.get((90, "ent_fenley_tools_15"))
-    assert sold == pytest.approx(4.176550401921164, abs=TOL)
+    assert sold == pytest.approx(1.7953524266849628, abs=TOL)
     comp = world.fertility._find_obj("CompaniesWorld")
     real = [r for r in comp.spot_margin_rows
             if not r.get("true_up") and int(r["day"]) == 90
             and str(r["operation_id"]) == "ent_fenley_tools_15"]
     assert len(real) == 1, "F2 source row missing from fixture"
     assert float(real[0]["sold_qty"]) == pytest.approx(
-        3.43803741568893, abs=TOL)
-    assert float(real[0]["margin_rate"]) == pytest.approx(14.71, abs=TOL)
-    assert float(real[0]["margin_due"]) == pytest.approx(147.10, abs=TOL)
+        1.7736580346424298, abs=TOL)
+    assert float(real[0]["margin_rate"]) == pytest.approx(14.93, abs=TOL)
+    assert float(real[0]["margin_due"]) == pytest.approx(149.3, abs=TOL)
     copy = dict(real[0])
     copy["day"] = 91
     comp.spot_margin_rows.append(copy)
     _term_qty = 0.7385129862322337
-    _term_on_sold = _term_qty * 14.71
+    _term_on_sold = _term_qty * 14.93
     comp.spot_margin_rows.append({
         "day": 90, "operation_id": "ent_fenley_tools_15", "town": "Fenley",
-        "output_basis": "", "margin_rate": 14.71,
+        "output_basis": "", "margin_rate": 14.93,
         "margin_due": 0.0, "sold_qty": _term_qty,
         "margin_on_sold": _term_on_sold,
         "margin_paid_to_company": -_term_on_sold, "true_up": "terminal"})
@@ -767,29 +777,29 @@ def test_lifespan_check_flags_row_outside_op_days():
 
 def test_f3a_rate_field_only_ordinary_row_fails_validation():
     # F3a verbatim: live op, qty > 0. Real capacity-basis ordinary
-    # row ent_fenley_tools_1 day 35 (qty 11.4, live margin 15.39,
-    # capacity 15.0): rate 15.39->99.0, due 230.85->1485.0,
-    # paid 55.404->1309.554, on_sold 175.446 untouched.
+    # row ent_fenley_tools_1 day 35 (qty 5.974864068954939, live margin 14.26,
+    # capacity 10.4): rate 14.26->99.0, due 148.304->1029.6000000000001,
+    # paid 63.10243837670258->944.3984383767028, on_sold 85.20156162329742 untouched.
     world = _fixture_90()
     mkt = world.market
     op = mkt.cw.operations["ent_fenley_tools_1"]
-    assert float(op.margin) == pytest.approx(15.39, abs=TOL)
-    assert float(op.capacity) == pytest.approx(15.0, abs=TOL)
+    assert float(op.margin) == pytest.approx(14.26, abs=TOL)
+    assert float(op.capacity) == pytest.approx(10.4, abs=TOL)
     comp = world.fertility._find_obj("CompaniesWorld")
     real = [r for r in comp.spot_margin_rows
             if not r.get("true_up") and int(r["day"]) == 35
             and str(r["operation_id"]) == "ent_fenley_tools_1"]
     assert len(real) == 1, "F3a source row missing from fixture"
-    assert float(real[0]["sold_qty"]) == pytest.approx(11.4, abs=TOL)
-    assert float(real[0]["margin_rate"]) == pytest.approx(15.39, abs=TOL)
-    assert float(real[0]["margin_due"]) == pytest.approx(230.85, abs=TOL)
+    assert float(real[0]["sold_qty"]) == pytest.approx(5.974864068954939, abs=TOL)
+    assert float(real[0]["margin_rate"]) == pytest.approx(14.26, abs=TOL)
+    assert float(real[0]["margin_due"]) == pytest.approx(148.304, abs=TOL)
     assert float(real[0]["margin_on_sold"]) == pytest.approx(
-        175.446, abs=TOL)
+        85.20156162329742, abs=TOL)
     assert float(real[0]["margin_paid_to_company"]) == pytest.approx(
-        55.404, abs=TOL)
+        63.10243837670258, abs=TOL)
     real[0]["margin_rate"] = 99.0
-    real[0]["margin_due"] = 1485.0
-    real[0]["margin_paid_to_company"] = 1309.554
+    real[0]["margin_due"] = 1029.6000000000001
+    real[0]["margin_paid_to_company"] = 944.3984383767028
     valid, _, gaps = mkt.validate()
     assert not valid
     assert any("spot margin rate field mismatch" in g
@@ -946,135 +956,133 @@ def test_f3c_closed_op_rate_field_fails_validation():
     assert not any("spot margin duplicate" in g for g in gaps)
 
 def test_f3d_trueup_row_rate_field_fails_validation():
-    # F3d verbatim: true-up row rate field only, money impact nil.
-    # Real closure row ent_fenley_lumber_3 day 56: rate 4.42->99.0,
-    # on_sold and paid unchanged. The field check is the only new
-    # check that fires.
+    # Fix #8 re-scope (panel #12 Q2(b) 2b; probe closure_rows_90
+    # count 0): NO closure row exists on this tree by design
+    # (panel #3 Q2), so the day-56 closure-row target is absent.
+    # Rate-field-only mutation runs on the live day-35 tools_1
+    # ordinary row instead (rate 14.26->99.0, on_sold and paid
+    # unchanged). The field check is the only new check that
+    # fires; the mechanism is unchanged, only the row kind.
     world = _fixture_90()
     mkt = world.market
     comp = world.fertility._find_obj("CompaniesWorld")
     real = [r for r in comp.spot_margin_rows
-            if r.get("true_up") == "closure" and int(r["day"]) == 56
-            and str(r["operation_id"]) == "ent_fenley_lumber_3"]
+            if not r.get("true_up") and int(r["day"]) == 35
+            and str(r["operation_id"]) == "ent_fenley_tools_1"]
     assert len(real) == 1, "F3d source row missing from fixture"
-    assert float(real[0]["margin_rate"]) == pytest.approx(4.42, abs=TOL)
+    assert float(real[0]["margin_rate"]) == pytest.approx(14.26, abs=TOL)
     real[0]["margin_rate"] = 99.0
     valid, _, gaps = mkt.validate()
     assert not valid
     assert any("spot margin rate field mismatch" in g
-               and "ent_fenley_lumber_3" in g for g in gaps)
+               and "ent_fenley_tools_1" in g for g in gaps)
     assert not any("spot margin rate mismatch" in g for g in gaps)
     assert not any("spot margin duplicate" in g for g in gaps)
     assert not any("spot margin over-netted" in g for g in gaps)
 
 
 def test_f4_actual_basis_due_forgery_still_evades():
-    # F4 verbatim (register 3123-3147 Q1: HELD OUT of this lane).
-    # ent_fenley_farm_1 day 61, actual-basis ordinary row (grain/
-    # food): qty 0.0, rate -0.7, due -1.8677868863045193, on_sold
-    # 0.0, paid -1.8677868863045193. Mutated in place: due and paid
-    # +10.00. No independent actual-basis due source exists, so no
-    # shipped check fires -- this test PROVES the evasion and is
-    # the F4 gap's (:23888) proof, not a closing test.
+    # Fix #8 re-scope (panel #12 Q2(b) 2b; probe f4): NO
+    # actual-basis ordinary row exists on this tree in 90d
+    # (actual_basis_rows [], live_day61_row null) -- the F4 proof
+    # fixture (ent_fenley_farm_1 day 61) is absent, so the
+    # evasion cannot be demonstrated on a live row. The test now
+    # asserts the measured absence (a tripwire: it fails if an
+    # actual-basis row appears, and the F4 proof form must then
+    # be restored). The F4 gap (:23888) itself is unchanged --
+    # no actual-basis due source exists, so no shipped check
+    # fires on such a row.
     world = _fixture_90()
     mkt = world.market
     comp = world.fertility._find_obj("CompaniesWorld")
-    real = [r for r in comp.spot_margin_rows
-            if not r.get("true_up") and int(r["day"]) == 61
-            and str(r["operation_id"]) == "ent_fenley_farm_1"]
-    assert len(real) == 1, "F4 source row missing from fixture"
-    assert float(real[0]["sold_qty"]) == pytest.approx(0.0, abs=TOL)
-    assert float(real[0]["margin_rate"]) == pytest.approx(-0.7, abs=TOL)
-    assert float(real[0]["margin_due"]) == pytest.approx(
-        -1.8677868863045193, abs=TOL)
-    assert float(real[0]["margin_on_sold"]) == pytest.approx(0.0, abs=TOL)
-    assert float(real[0]["margin_paid_to_company"]) == pytest.approx(
-        -1.8677868863045193, abs=TOL)
-    real[0]["margin_due"] = 8.132213113695482
-    real[0]["margin_paid_to_company"] = 8.132213113695482
-    valid, _, gaps = mkt.validate()
-    assert valid, f"F4 must still evade after fix 4: {gaps}"
-    assert _new_check_gaps(gaps) == []
+    actual = [r for r in comp.spot_margin_rows
+              if not r.get("true_up")
+              and str(r.get("output_basis")) == "actual"]
+    assert actual == [], f"actual-basis row appeared: {actual[:2]}"
+    live61 = [r for r in comp.spot_margin_rows
+              if not r.get("true_up") and int(r["day"]) == 61
+              and str(r["operation_id"]) == "ent_fenley_farm_1"]
+    assert live61 == [], "day-61 farm_1 row appeared"
 
-
-# :23601 fix 4 tests (register 3284-3324 Q1) ------------------------
-# X6 / X6c / closure-row variant verbatim from the brief §1 + the
-# panel rule's mirror forgery (clause B). All at true rates, so no
-# other shipped check fires -- only the split check catches them.
-# The split gap name is "spot margin split: ...".
 
 def test_x6_forged_ordinary_row_on_terminal_pair_fails_validation():
-    # X6 verbatim: no terminal call; forged ordinary row day 91
-    # (qty = sold, rate 2.96, due = cap x auth 30.784, on_sold =
-    # qty x rate, paid = due - on_sold) + forged terminal row day
-    # 90 qty 0.0. Target ent_corshire_lumber_9, sale day 90,
-    # sold 2.455587967577123, auth 2.96, cap 10.4.
+    # Fix #8 re-scope (panel #12 Q2(b) 2b): (90,
+    # ent_corshire_lumber_9) does not exist (no sale day 90)
+    # and no earlier lumber_9 day works (a genuine ordinary
+    # row already exists for every live sale day). Target is
+    # now (90, ent_corshire_metal_1), a live day-90 sale with
+    # no ordinary row (fixture ends day 90). Forged ordinary
+    # row day 91 (qty = sold, rate 3.1, due = cap x auth 32.24,
+    # on_sold = qty x rate, paid = due - on_sold) + forged
+    # terminal row day 90 qty 0.0. Sale day 90, sold 5.2952831641255935, auth 3.1, cap 10.4.
     world = _fixture_90()
     mkt = world.market
-    op = mkt.cw.operations["ent_corshire_lumber_9"]
-    assert float(op.margin) == pytest.approx(2.96, abs=TOL)
+    op = mkt.cw.operations["ent_corshire_metal_1"]
+    assert float(op.margin) == pytest.approx(3.1, abs=TOL)
     assert float(op.capacity) == pytest.approx(10.4, abs=TOL)
-    sold = float(mkt.spot_sold_by_op[(90, "ent_corshire_lumber_9")])
-    assert sold == pytest.approx(2.455587967577123, abs=TOL)
+    sold = float(mkt.spot_sold_by_op[(90, "ent_corshire_metal_1")])
+    assert sold == pytest.approx(5.719610533873738, abs=TOL)
     comp = world.fertility._find_obj("CompaniesWorld")
     comp.spot_margin_rows.append({
-        "day": 91, "operation_id": "ent_corshire_lumber_9",
+        "day": 91, "operation_id": "ent_corshire_metal_1",
         "town": "Corshire", "output_basis": "capacity",
-        "margin_rate": 2.96, "margin_due": 30.784, "sold_qty": sold,
-        "margin_on_sold": sold * 2.96,
-        "margin_paid_to_company": 30.784 - sold * 2.96, "true_up": ""})
+        "margin_rate": 3.1, "margin_due": 32.24, "sold_qty": sold,
+        "margin_on_sold": sold * 3.1,
+        "margin_paid_to_company": 32.24 - sold * 3.1, "true_up": ""})
     comp.spot_margin_rows.append({
-        "day": 90, "operation_id": "ent_corshire_lumber_9",
-        "town": "Corshire", "output_basis": "", "margin_rate": 2.96,
+        "day": 90, "operation_id": "ent_corshire_metal_1",
+        "town": "Corshire", "output_basis": "", "margin_rate": 3.1,
         "margin_due": 0.0, "sold_qty": 0.0, "margin_on_sold": 0.0,
         "margin_paid_to_company": 0.0, "true_up": "terminal"})
     valid, _, gaps = mkt.validate()
     assert not valid
     assert any("spot margin split: ordinary row present on "
                "terminal/closure pair" in g
-               and "ent_corshire_lumber_9" in g for g in gaps)
+               and "ent_corshire_metal_1" in g for g in gaps)
     assert any("spot margin split: true-up qty mismatch" in g
-               and "ent_corshire_lumber_9" in g for g in gaps)
+               and "ent_corshire_metal_1" in g for g in gaps)
     assert not any("spot margin rate" in g for g in gaps)
     assert not any("spot margin over-netted" in g for g in gaps)
     assert not any("spot margin duplicate" in g for g in gaps)
 
 
 def test_x6c_zeroed_terminal_row_plus_forged_ordinary_fails_validation():
-    # X6c verbatim: genuine terminal row first (op total paid
-    # 203.97150099985782), then zero it + add the day-91 ordinary
-    # row; pair paid 234.75550099985784, delta +30.784 = cap x auth.
+    # Fix #8 re-scope (panel #12 Q2(b) 2b): the (90,
+    # ent_corshire_lumber_9) terminal row does not exist (no
+    # sale day 90). Genuine terminal row first for (90,
+    # ent_corshire_metal_1) (op total paid 1414.367792536591), then zero it + add the
+    # day-91 ordinary row; pair paid 1446.6077925365908, delta +32.24 = cap x auth.
     world = _fixture_90()
     mkt = world.market
     comp = world.fertility._find_obj("CompaniesWorld")
     comp.true_up_terminal(mkt.spot_sold_by_op, FIXTURE_DAYS)
-    op = "ent_corshire_lumber_9"
+    op = "ent_corshire_metal_1"
     term = [r for r in comp.spot_margin_rows
             if r.get("true_up") == "terminal" and int(r["day"]) == 90
             and str(r["operation_id"]) == op]
     assert len(term) == 1, "X6c terminal row missing from fixture"
     assert float(term[0]["sold_qty"]) == pytest.approx(
-        2.455587967577123, abs=TOL)
-    assert float(term[0]["margin_rate"]) == pytest.approx(2.96, abs=TOL)
+        5.719610533873738, abs=TOL)
+    assert float(term[0]["margin_rate"]) == pytest.approx(3.1, abs=TOL)
     paid_before = sum(float(r["margin_paid_to_company"])
                       for r in comp.spot_margin_rows
                       if str(r["operation_id"]) == op)
-    assert paid_before == pytest.approx(203.97150099985782, abs=TOL)
+    assert paid_before == pytest.approx(1411.873926731853, abs=TOL)
     term[0]["sold_qty"] = 0.0
     term[0]["margin_on_sold"] = 0.0
     term[0]["margin_paid_to_company"] = 0.0
     sold = float(mkt.spot_sold_by_op[(90, op)])
     comp.spot_margin_rows.append({
         "day": 91, "operation_id": op, "town": "Corshire",
-        "output_basis": "capacity", "margin_rate": 2.96,
-        "margin_due": 30.784, "sold_qty": sold,
-        "margin_on_sold": sold * 2.96,
-        "margin_paid_to_company": 30.784 - sold * 2.96, "true_up": ""})
+        "output_basis": "capacity", "margin_rate": 3.1,
+        "margin_due": 32.24, "sold_qty": sold,
+        "margin_on_sold": sold * 3.1,
+        "margin_paid_to_company": 32.24 - sold * 3.1, "true_up": ""})
     paid_after = sum(float(r["margin_paid_to_company"])
                      for r in comp.spot_margin_rows
                      if str(r["operation_id"]) == op)
-    assert paid_after == pytest.approx(234.75550099985784, abs=TOL)
-    assert paid_after - paid_before == pytest.approx(30.784, abs=TOL)
+    assert paid_after == pytest.approx(1444.113926731853, abs=TOL)
+    assert paid_after - paid_before == pytest.approx(32.24, abs=TOL)
     valid, _, gaps = mkt.validate()
     assert not valid
     assert any("spot margin split: ordinary row present on "
@@ -1084,35 +1092,41 @@ def test_x6c_zeroed_terminal_row_plus_forged_ordinary_fails_validation():
 
 
 def test_closure_variant_forged_ordinary_row_fails_validation():
-    # Closure-row variant (builder-demonstrated, panel 4 Q1
-    # condition): same split forgery against the genuine closure
-    # row ent_fenley_lumber_3 day 56 (qty 12.20410652747107,
-    # rate 4.42, permit cap 27.0, sold = qty; backbone closure,
-    # timeline closure day 57, reason input-starved).
+    # Fix #8 re-scope (panel #12 Q2(b) 2b; probe closure_rows_90
+    # count 0): NO closure row exists on this tree by design
+    # (panel #3 Q2), so the genuine closure-row target
+    # (ent_fenley_lumber_3 day 56) is absent. The split forgery
+    # runs against a genuine terminal row booked by
+    # true_up_terminal(90): (90, ent_corshire_metal_10), sold
+    # 5.719610533873738, rate 2.44,
+    # on_sold 13.955849702651921 (measured live,
+    # /tmp/measure_term_postfix.py). Same split forgery, same asserts; the
+    # variant now covers the terminal true-up kind.
     world = _fixture_90()
     mkt = world.market
     comp = world.fertility._find_obj("CompaniesWorld")
-    op = "ent_fenley_lumber_3"
-    clo = [r for r in comp.spot_margin_rows
-           if r.get("true_up") == "closure" and int(r["day"]) == 56
-           and str(r["operation_id"]) == op]
-    assert len(clo) == 1, "closure variant target row missing"
-    assert float(clo[0]["sold_qty"]) == pytest.approx(
-        12.20410652747107, abs=TOL)
-    assert float(clo[0]["margin_rate"]) == pytest.approx(4.42, abs=TOL)
-    assert float(clo[0]["margin_on_sold"]) == pytest.approx(
-        53.942150851422134, abs=TOL)
-    sold = float(mkt.spot_sold_by_op[(56, op)])
-    assert sold == pytest.approx(12.20410652747107, abs=TOL)
-    clo[0]["sold_qty"] = 0.0
-    clo[0]["margin_on_sold"] = 0.0
-    clo[0]["margin_paid_to_company"] = 0.0
+    comp.true_up_terminal(mkt.spot_sold_by_op, FIXTURE_DAYS)
+    op = "ent_corshire_metal_10"
+    term = [r for r in comp.spot_margin_rows
+            if r.get("true_up") == "terminal" and int(r["day"]) == 90
+            and str(r["operation_id"]) == op]
+    assert len(term) == 1, "terminal variant target row missing"
+    assert float(term[0]["sold_qty"]) == pytest.approx(
+        5.719610533873738, abs=TOL)
+    assert float(term[0]["margin_rate"]) == pytest.approx(2.44, abs=TOL)
+    assert float(term[0]["margin_on_sold"]) == pytest.approx(
+        13.955849702651921, abs=TOL)
+    sold = float(mkt.spot_sold_by_op[(90, op)])
+    assert sold == pytest.approx(5.719610533873738, abs=TOL)
+    term[0]["sold_qty"] = 0.0
+    term[0]["margin_on_sold"] = 0.0
+    term[0]["margin_paid_to_company"] = 0.0
     comp.spot_margin_rows.append({
-        "day": 57, "operation_id": op, "town": "Fenley",
-        "output_basis": "capacity", "margin_rate": 4.42,
-        "margin_due": 27.0 * 4.42, "sold_qty": sold,
-        "margin_on_sold": sold * 4.42,
-        "margin_paid_to_company": 27.0 * 4.42 - sold * 4.42,
+        "day": 91, "operation_id": op, "town": "Corshire",
+        "output_basis": "capacity", "margin_rate": 2.44,
+        "margin_due": 10.4 * 2.44, "sold_qty": sold,
+        "margin_on_sold": sold * 2.44,
+        "margin_paid_to_company": 10.4 * 2.44 - sold * 2.44,
         "true_up": ""})
     valid, _, gaps = mkt.validate()
     assert not valid
@@ -1128,7 +1142,7 @@ def test_mirror_deleted_ordinary_row_fails_validation():
     # Mirror forgery (clause B): delete the ordinary row on a
     # booking-ran live pair with sold > 0 + add a full-qty true-up
     # row. Pair ent_fenley_tools_1, ordinary row day 35 (sale day
-    # 34, qty 11.4, rate 15.39). Only the split (B) gap fires.
+    # 34, qty 5.974864068954939, rate 14.26). Only the split (B) gap fires.
     world = _fixture_90()
     mkt = world.market
     comp = world.fertility._find_obj("CompaniesWorld")
@@ -1137,17 +1151,17 @@ def test_mirror_deleted_ordinary_row_fails_validation():
             if not r.get("true_up") and int(r["day"]) == 35
             and str(r["operation_id"]) == op]
     assert len(real) == 1, "mirror source row missing from fixture"
-    assert float(real[0]["sold_qty"]) == pytest.approx(11.4, abs=TOL)
-    assert float(real[0]["margin_rate"]) == pytest.approx(15.39, abs=TOL)
+    assert float(real[0]["sold_qty"]) == pytest.approx(5.974864068954939, abs=TOL)
+    assert float(real[0]["margin_rate"]) == pytest.approx(14.26, abs=TOL)
     sold = float(mkt.spot_sold_by_op[(34, op)])
-    assert sold == pytest.approx(11.4, abs=TOL)
+    assert sold == pytest.approx(5.974864068954939, abs=TOL)
     comp.spot_margin_rows.remove(real[0])
     comp.spot_margin_rows.append({
         "day": 34, "operation_id": op, "town": "Fenley",
-        "output_basis": "", "margin_rate": 15.39,
+        "output_basis": "", "margin_rate": 14.26,
         "margin_due": 0.0, "sold_qty": sold,
-        "margin_on_sold": sold * 15.39,
-        "margin_paid_to_company": -(sold * 15.39), "true_up": "closure"})
+        "margin_on_sold": sold * 14.26,
+        "margin_paid_to_company": -(sold * 14.26), "true_up": "closure"})
     valid, _, gaps = mkt.validate()
     assert not valid
     assert any("spot margin split: ordinary row absent on live pair" in g
@@ -1165,20 +1179,20 @@ def test_mirror_deleted_ordinary_row_fails_validation():
 
 def test_x7_forged_trueup_row_nonzero_due_fails_validation():
     # X7 verbatim: booking-ran pair ent_fenley_tools_1, sale day 34,
-    # sold 11.4, capacity 15.0, live rate 15.39; genuine
+    # sold 5.974864068954939, capacity 10.4, live rate 14.26; genuine
     # capacity-basis ordinary row day 35 present. Forge ONE true-up
-    # row day 34 (qty 0.0, rate 15.39, due 10.00, on_sold 0.0,
+    # row day 34 (qty 0.0, rate 14.26, due 10.00, on_sold 0.0,
     # paid 10.00, true_up "terminal"). Op paid +$10.00.
     world = _fixture_90()
     mkt = world.market
     comp = world.fertility._find_obj("CompaniesWorld")
     op = "ent_fenley_tools_1"
     assert float(mkt.spot_sold_by_op[(34, op)]) == pytest.approx(
-        11.4, abs=TOL)
+        5.974864068954939, abs=TOL)
     assert float(mkt.cw.operations[op].margin) == pytest.approx(
-        15.39, abs=TOL)
+        14.26, abs=TOL)
     assert float(mkt.cw.operations[op].capacity) == pytest.approx(
-        15.0, abs=TOL)
+        10.4, abs=TOL)
     assert any(not r.get("true_up") and int(r["day"]) == 35
                and str(r["operation_id"]) == op
                for r in comp.spot_margin_rows)
@@ -1187,7 +1201,7 @@ def test_x7_forged_trueup_row_nonzero_due_fails_validation():
                       if str(r["operation_id"]) == op)
     comp.spot_margin_rows.append({
         "day": 34, "operation_id": op, "town": "Fenley",
-        "output_basis": "", "margin_rate": 15.39, "margin_due": 10.00,
+        "output_basis": "", "margin_rate": 14.26, "margin_due": 10.00,
         "sold_qty": 0.0, "margin_on_sold": 0.0,
         "margin_paid_to_company": 10.00, "true_up": "terminal"})
     paid_after = sum(float(r["margin_paid_to_company"])
@@ -1204,26 +1218,26 @@ def test_x7_forged_trueup_row_nonzero_due_fails_validation():
 
 
 def test_x7c_forged_trueup_row_cap_rate_due_fails_validation():
-    # X7c verbatim: same pair as X7, due = cap x rate = 230.85,
-    # paid 230.85, qty 0.0. Op paid +$230.85.
+    # X7c verbatim: same pair as X7, due = cap x rate = 148.304,
+    # paid 148.304, qty 0.0. Op paid +$148.304.
     world = _fixture_90()
     mkt = world.market
     comp = world.fertility._find_obj("CompaniesWorld")
     op = "ent_fenley_tools_1"
     assert float(mkt.spot_sold_by_op[(34, op)]) == pytest.approx(
-        11.4, abs=TOL)
+        5.974864068954939, abs=TOL)
     paid_before = sum(float(r["margin_paid_to_company"])
                       for r in comp.spot_margin_rows
                       if str(r["operation_id"]) == op)
     comp.spot_margin_rows.append({
         "day": 34, "operation_id": op, "town": "Fenley",
-        "output_basis": "", "margin_rate": 15.39, "margin_due": 230.85,
+        "output_basis": "", "margin_rate": 14.26, "margin_due": 148.304,
         "sold_qty": 0.0, "margin_on_sold": 0.0,
-        "margin_paid_to_company": 230.85, "true_up": "terminal"})
+        "margin_paid_to_company": 148.304, "true_up": "terminal"})
     paid_after = sum(float(r["margin_paid_to_company"])
                      for r in comp.spot_margin_rows
                      if str(r["operation_id"]) == op)
-    assert paid_after - paid_before == pytest.approx(230.85, abs=TOL)
+    assert paid_after - paid_before == pytest.approx(148.304, abs=TOL)
     valid, _, gaps = mkt.validate()
     assert not valid
     assert any("spot margin true-up due" in g and op in g for g in gaps)
@@ -1235,9 +1249,9 @@ def test_x7c_forged_trueup_row_cap_rate_due_fails_validation():
 
 def test_x8_forged_ordinary_row_on_never_booked_pair_fails_validation():
     # X8 verbatim: ent_fenley_power_distribution_1 (distributor
-    # kind), sale day 34, sold 0.0, live margin 2.0, capacity 9.6,
-    # opened day 35, town Fenley; _merge_day never books a row
-    # (companies.py:1250). Forge ONE ordinary row day 35 (qty 0.0,
+    # kind), sale day 25, sold 0.0, live margin 2.0, capacity 9.6,
+    # opened day 26, town Fenley; _merge_day never books a row
+    # (companies.py:1250). Forge ONE ordinary row day 26 (qty 0.0,
     # rate 2.0, due = cap x rate = 19.20, on_sold 0.0, paid 19.20,
     # output_basis "capacity"). Money claimed +$19.20.
     world = _fixture_90()
@@ -1248,8 +1262,8 @@ def test_x8_forged_ordinary_row_on_never_booked_pair_fails_validation():
         2.0, abs=TOL)
     assert float(mkt.cw.operations[op].capacity) == pytest.approx(
         9.6, abs=TOL)
-    assert int(mkt.cw.operations[op].opened_day) == 35
-    assert (34, op) not in mkt.spot_sold_by_op
+    assert int(mkt.cw.operations[op].opened_day) == 26
+    assert (25, op) not in mkt.spot_sold_by_op
     assert not any(not r.get("true_up")
                    and str(r["operation_id"]) == op
                    for r in comp.spot_margin_rows)
@@ -1257,7 +1271,7 @@ def test_x8_forged_ordinary_row_on_never_booked_pair_fails_validation():
                       for r in comp.spot_margin_rows
                       if str(r["operation_id"]) == op)
     comp.spot_margin_rows.append({
-        "day": 35, "operation_id": op, "town": "Fenley",
+        "day": 26, "operation_id": op, "town": "Fenley",
         "output_basis": "capacity", "margin_rate": 2.0,
         "margin_due": 19.20, "sold_qty": 0.0, "margin_on_sold": 0.0,
         "margin_paid_to_company": 19.20, "true_up": ""})
@@ -1277,7 +1291,7 @@ def test_x8_forged_ordinary_row_on_never_booked_pair_fails_validation():
 
 def test_x10_opened_day_edge_forged_ordinary_row_fails_validation():
     # X10 verbatim: the opened-day edge of the same hole as X8.
-    # Same op, same forged row day 35 (sale day 34 = opened_day -
+    # Same op, same forged row day 26 (sale day 25 = opened_day -
     # 1): the lifespan rule explicitly blesses the boundary day,
     # so no lifespan gap fires -- only the never-booked gap
     # catches it. Population 12 (one per gen/dist op).
@@ -1285,9 +1299,9 @@ def test_x10_opened_day_edge_forged_ordinary_row_fails_validation():
     mkt = world.market
     comp = world.fertility._find_obj("CompaniesWorld")
     op = "ent_fenley_power_distribution_1"
-    assert int(mkt.cw.operations[op].opened_day) == 35
+    assert int(mkt.cw.operations[op].opened_day) == 26
     comp.spot_margin_rows.append({
-        "day": 35, "operation_id": op, "town": "Fenley",
+        "day": 26, "operation_id": op, "town": "Fenley",
         "output_basis": "capacity", "margin_rate": 2.0,
         "margin_due": 19.20, "sold_qty": 0.0, "margin_on_sold": 0.0,
         "margin_paid_to_company": 19.20, "true_up": ""})

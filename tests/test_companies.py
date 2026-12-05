@@ -636,6 +636,13 @@ def test_refuse_capacity_binds_and_overflow_yard():
 
 
 def test_refuse_fee_shortfall_blocks_haul():
+    # Fix #8 re-scope (panel #12 Q2(e); ruled panel #7 Q2): the
+    # government leg settles the FULL fee even when the treasury is
+    # negative (deficit by design), so the haul proceeds and no
+    # shortfall is recorded. The shortfall-BLOCKS-haul invariant
+    # moves to a company payer (probe company_leg: billed $20.00,
+    # paid $10.00, haul blocked, shortfall gap).
+    # Government leg (verbatim probe setup).
     w = CompaniesWorld(seed=20261024)
     # Drain the town treasury (the demolition leg's payer) via its
     # own spending method, so the government still reconciles.
@@ -654,16 +661,61 @@ def test_refuse_fee_shortfall_blocks_haul():
     comp.capacity = 15.0
     w.waste_haulers.append(hauler)
     w._step_waste_hauling()
-    # No take: the fee cannot be covered, so the haul is skipped.
-    assert w.town_demolition_refuse[TOWN_IRON] == 30.0
-    assert w.waste_hauled_by_stream["demolition"] == 0.0
-    assert not w.refuse_fee_rows
-    assert len(w.refuse_fee_shortfalls) == 1
-    assert w.refuse_fee_shortfalls[0]["fee"] == 30.0
-    assert w.refuse_fee_shortfalls[0]["paid"] == 0.0
-    # A shortfall is a loud validate failure, not a silent remainder.
+    # Government pays the $30.00 fee in full; the haul proceeds.
+    assert w.town_demolition_refuse[TOWN_IRON] == 15.0
+    assert w.waste_hauled_by_stream["demolition"] == 15.0
+    assert len(w.refuse_fee_rows) == 1
+    assert w.refuse_fee_rows[0]["amount"] == 30.0
+    assert w.refuse_fee_rows[0]["requested"] == 30.0
+    assert w.refuse_fee_rows[0]["payer_kind"] == "government"
+    assert not w.refuse_fee_shortfalls
+    assert abs(w.gov.governments[f"town_{TOWN_IRON.lower()}"].treasury
+               - (-29.30481818181818)) < 1e-6
     _, _, gaps = w.validate()
-    assert any("refuse fee shortfall" in g for g in gaps)
+    assert not any("refuse fee shortfall" in g for g in gaps)
+    # Company-payer leg: the shortfall invariant (probe company_leg).
+    from world_sim.construction import CSite
+    w2 = CompaniesWorld(seed=20261024)
+    sponsor = Company(entity_id="company_test_low",
+                      name="Test Low Cash Sponsor",
+                      town=TOWN_IRON, kind="construction", sector="tools",
+                      cash=10.0)
+    w2.registry.add(sponsor)
+    site = CSite(entity_id="site_test_fee_c", name="Test Site",
+                 town=TOWN_IRON, output="tools", planned_capacity=10.0,
+                 planned_workforce=10.0, labourers=7.0, skilled=3.0,
+                 price=10.0, margin=1.0, sector="Tools", suppliers={},
+                 transport="", materials_required={})
+    site.sponsor_kind = "company"
+    site.sponsor_id = "company_test_low"
+    site.sponsor_rule = "company-pick"
+    w2.cw.sites["site_test_fee_c"] = site
+    w2._site_town_snapshot["site_test_fee_c"] = TOWN_IRON
+    w2.site_refuse["site_test_fee_c"] = 10.0
+    w2.site_refuse_generated["site_test_fee_c"] = 10.0
+    comp2 = Company(entity_id="company_9999",
+                    name=f"{TOWN_IRON} Waste Hauling",
+                    town=TOWN_IRON, kind="waste_hauling", sector="waste",
+                    cash=1000.0)
+    w2.registry.add(comp2)
+    hauler2 = WasteHauler(company_id=comp2.entity_id, town=TOWN_IRON,
+                          status="operating")
+    comp2.staff = 3.0
+    comp2.capacity = 25.0
+    w2.waste_haulers.append(hauler2)
+    w2._step_waste_hauling()
+    # Shortfall blocks the haul: nothing hauled, no fee row, the
+    # shortfall is recorded and validate() flags it.
+    assert w2.waste_hauled_by_stream["construction"] == 0.0
+    assert w2.site_refuse["site_test_fee_c"] == 10.0
+    assert not w2.refuse_fee_rows
+    assert len(w2.refuse_fee_shortfalls) == 1
+    assert w2.refuse_fee_shortfalls[0]["fee"] == 20.0
+    assert w2.refuse_fee_shortfalls[0]["paid"] == 10.0
+    assert w2.refuse_fee_shortfalls[0]["payer_kind"] == "company"
+    assert float(sponsor.cash) == 10.0
+    _, _, gaps2 = w2.validate()
+    assert any("refuse fee shortfall" in g for g in gaps2)
 
 
 def test_refuse_derived_disposal_and_no_pool_dict():
