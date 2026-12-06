@@ -411,35 +411,6 @@ class MarketDayRecord:
     gap_demand: float = 0.0
 
 
-class _PoolBuyer:
-    """Adapter letting a country's construction pool buy on the
-    market (TC1). `.cash` delegates to the country capital pool:
-    a debit charges capital (spent total), a credit credits it
-    (earned total), so `_transfer`'s `buyer.cash -= amount` lands
-    on the pool exactly once. Not a Company: no registry entry,
-    no cash account, no contracts. Buyer key "pool:<country_id>".
-    """
-
-    def __init__(self, market: "MarketWorld", country_id: str):
-        self._market = market
-        self.country_id = country_id
-        self.entity_id = f"pool:{country_id}"
-        self.name = f"Pool {country_id}"
-
-    @property
-    def cash(self) -> float:
-        return self._market.cw.pool_capital(self.country_id)
-
-    @cash.setter
-    def cash(self, value: float) -> None:
-        cw = self._market.cw
-        old = cw.pool_capital(self.country_id)
-        if value < old:
-            cw.charge_capital(self.country_id, old - value)
-        elif value > old:
-            cw.credit_capital(self.country_id, value - old)
-
-
 class _WarehouseBuyer:
     """Adapter letting a warehouse buy on the market (lumber+metal
     warehouse lane, register 4441-4451 P2 rule 6). `.cash` delegates
@@ -497,11 +468,26 @@ class _GovernmentBuyer:
 
     @property
     def cash(self) -> float:
+        # Live treasury, else the cw fallback ledger (a bare cw
+        # has no GovernmentsWorld; the government sponsor is
+        # uncapped there, so the fallback holds the balance).
+        cw = self._market.cw
+        if hasattr(cw, "_government_treasury"):
+            return float(cw._government_treasury(self.government_id))
         gov = self._gov()
         return gov.treasury if gov is not None else 0.0
 
     @cash.setter
     def cash(self, value: float) -> None:
+        cw = self._market.cw
+        if hasattr(cw, "_government_treasury"):
+            old = float(cw._government_treasury(self.government_id))
+            if value < old:
+                cw._debit_sponsor("government", self.government_id,
+                                  "", old - value)
+            elif value > old:
+                cw._credit_government(self.government_id, value - old)
+            return
         gov = self._gov()
         if gov is None:
             return
@@ -925,14 +911,16 @@ class MarketWorld:
         self.distributor_sold_company: Dict[Tuple[int, str, str], float] = {}
         # :19942 pre-fix control flag; when True spot fills do NOT
         # settle (old behaviour: buyer free, seller paid by the
-        # capital pool in full). Diagnostic only, never a default.
+        # capital pool in full -- the pool is deleted, so under the
+        # replacement the seller is simply unpaid while the control
+        # is on). Diagnostic only, never a default.
         self._spot_settle_off = False
         # :23625 pre-fix control flag; when True contract flow
         # deliveries and Phase 2 buys are NOT recorded for margin
         # netting (the _transfer still pays, so the margin books in
-        # full from capital -- the pre-fix double payment). The 2b
-        # record is NOT gated: it is measurement-only, never netted.
-        # Diagnostic only, never a default.
+        # full to the op's company -- the pre-fix double payment).
+        # The 2b record is NOT gated: it is measurement-only,
+        # never netted. Diagnostic only, never a default.
         self._margin_netting_off = False
         # TC1 tool-chain state (single-sourced from _market_day,
         # never recomputed elsewhere). Per-(day, town) tool record:
@@ -1176,20 +1164,6 @@ class MarketWorld:
         return best_id
 
     # -- money ---------------------------------------------------------
-    def _tc1_pool_buyer(self, buyer_key: str):
-        """Pool adapter for a "pool:<country>" buyer key, else None.
-
-        TC1: the country pool buys tools on the market (its need
-        item, and the surplus mop-up). The adapter is stateless
-        apart from the market reference; a fresh one per call is
-        fine.
-        """
-        if not isinstance(buyer_key, str):
-            return None
-        if not buyer_key.startswith("pool:"):
-            return None
-        return _PoolBuyer(self, buyer_key[5:])
-
     def _tc1_warehouse_buyer(self, buyer_key: str):
         """Warehouse adapter for a "warehouse:<town>:<id>" buyer key,
         else None. The facility entity_id carries no colons, so the
@@ -1228,14 +1202,15 @@ class MarketWorld:
         return _WarehouseBuyer(self, fac)
 
     def _tc1_buyer_for(self, buyer_key: str):
-        """Adapter for any non-registry buyer key: the country pool
-        ("pool:<country>"), a warehouse ("warehouse:<town>:<id>"),
-        or a store ("store:<town>:<id>"). Returns None for anything
-        else (registry companies and households resolve elsewhere)."""
+        """Adapter for any non-registry buyer key: a warehouse
+        ("warehouse:<town>:<id>") or a store ("store:<town>:<id>").
+        Returns None for anything else (registry companies and
+        households resolve elsewhere). The country-pool buyer is
+        deleted with the pool: no "pool:" buyer key is generated
+        anywhere, so a stale one resolves to None and settles
+        nothing."""
         if not isinstance(buyer_key, str):
             return None
-        if buyer_key.startswith("pool:"):
-            return self._tc1_pool_buyer(buyer_key)
         if buyer_key.startswith("warehouse:"):
             return self._tc1_warehouse_buyer(buyer_key)
         if buyer_key.startswith("store:"):
@@ -1244,20 +1219,18 @@ class MarketWorld:
 
     def _warehouse_sale_buyer(self, sale: Dict[str, object]):
         """Buyer adapter for a pending warehouse sale, by payer
-        kind: "capital" -> the country pool adapter (site-side payer
-        is country construction capital, interim per P2 rule 7);
-        "company" -> the registry Company; "government" -> the
-        treasury adapter; "institution" -> the institution itself
-        (bank premises, own cash). Returns None when the payer
-        is gone."""
-        # Payer kinds: "capital" (country construction capital),
-        # "company" (registry Company), "government" (treasury
-        # adapter), "institution" (bank/union, own cash),
-        # "service" (operating service business, own cash).
+        kind: "company" -> the registry Company (the site's
+        sponsor); "government" -> the treasury adapter (the site's
+        sponsor, or the town government); "institution" -> the
+        institution itself (bank premises, own cash); "service" ->
+        the operating service business (own cash). Returns None
+        when the payer is gone. A legacy "capital" payer kind
+        resolves to None (settles nothing, buyer-short gap)."""
+        # Payer kinds: "company" (registry Company), "government"
+        # (treasury adapter), "institution" (bank/union, own
+        # cash), "service" (operating service business, own cash).
         kind = sale.get("payer_kind")
         pid = sale.get("payer_id")
-        if kind == "capital":
-            return self._tc1_pool_buyer(f"pool:{pid}")
         if kind == "company":
             reg = self._registry()
             if reg is None or not isinstance(pid, str):
@@ -1294,17 +1267,10 @@ class MarketWorld:
             op = self.cw.operations.get(op_id)
             if op is not None and qty > 0:
                 op.tool_stock += qty
-        pending_pool = getattr(self, "_tc1_pool_pending", None) or {}
-        for _key, qty in list(pending_pool.items()):
-            # Lumber+metal lane: pending is keyed (country, good).
-            # A bare country string (pre-lane shape) means tools.
-            if isinstance(_key, tuple):
-                country, _good = _key
-            else:
-                country, _good = _key, "tools"
-            if qty > 0:
-                self.cw.pool_stock(country)[_good] = (
-                    self.cw.pool_stock(country).get(_good, 0.0) + qty)
+        # Capital-pool replacement: the pool-pending loop is
+        # deleted with the pool (no "pool:" buyer key is generated,
+        # so _tc1_pool_pending is always empty). The dict stays
+        # (reset below) for shape-compat.
         # Lumber+metal fix-1 (credit-at-fill, re-rule Q4):
         # warehouse fills are credited inline at fill time
         # (Phase 3 / Phase 4), capped at remaining capacity
@@ -1734,8 +1700,7 @@ class MarketWorld:
             # A government buyer settles even when its treasury is
             # negative -- governments in this sim run deficits and
             # the courts' other spending uses add_spending with no
-            # cash check. Only company / capital buyers defer when
-            # short.
+            # cash check. Only company buyers defer when short.
             if buyer is None or (sale.get("payer_kind") != "government"
                                  and buyer.cash + 1e-9 < amount):
                 self.warehouse_settlement_gaps.append({
@@ -2183,11 +2148,11 @@ class MarketWorld:
         # inline at fill time (credit-at-fill, capped at remaining
         # capacity). Who pays whom: the warehouse owner Company
         # pays the tools producer at clearing via spot _transfer
-        # when stocking (seller receives clearing - tax); country
-        # construction capital pays the warehouse owner Company
-        # clearing + 0.25 fee via _settle_warehouse_sales when an
-        # op/site/premises draws (payer_kind "capital"); the op
-        # pays nothing and its company cash is untouched. The
+        # when stocking (seller receives clearing - tax); the
+        # drawing site/op's sponsor pays the warehouse owner
+        # Company clearing + 0.25 fee via _settle_warehouse_sales
+        # (payer_kind "company" or "government"); the op pays
+        # nothing and its company cash is untouched. The
         # operation's deficit is replenished by a warehouse DRAW
         # at wear time (construction.py step), NOT by a market
         # demand item -- the op-deficit item is DELETED with the
@@ -2713,12 +2678,6 @@ class MarketWorld:
                                     "pending": take,
                                     "credited": _credit_now,
                                     "shortfall": take - _credit_now})
-                    elif buyer_key.startswith("pool:"):
-                        tc1_pool_bought += take
-                        _pc = (buyer_key[5:], good)
-                        self._tc1_pool_pending[_pc] = (
-                            self._tc1_pool_pending.get(_pc, 0.0)
-                            + take)
                 sc = company_of_op(eid)
                 if sc is not None:
                     key = (buyer_key, sc.entity_id)
@@ -2967,7 +2926,7 @@ class MarketWorld:
                     # the _transfer there pays the distributor, and
                     # the producer's margin was settled at the buy.
                     # Pre-fix control: no record, so the margin
-                    # books in full from capital (old behaviour).
+                    # books in full to the op's company (old behaviour).
                     if not getattr(self, "_margin_netting_off", False):
                         self.contract_sold_by_op[(day, op_id)] = (
                             self.contract_sold_by_op.get((day, op_id), 0.0)
@@ -3099,7 +3058,7 @@ class MarketWorld:
                 # premise correction in the brief S2.4) -- record the
                 # buy per producing op for the margin netting.
                 # Pre-fix control: no record, so the margin books
-                # in full from capital (old behaviour).
+                # in full to the op's company (old behaviour).
                 if sc is not None and not getattr(
                         self, "_margin_netting_off", False):
                     self.distributor_bought_by_op[(day, eid)] = (
@@ -3280,12 +3239,11 @@ class MarketWorld:
         def _tc1_rank(it):
             # Lumber+metal lane: the warehouse buyer is
             # money-moving (pays via _transfer), like the country
-            # pool it replaces, so it ranks 0 with the pool and
-            # the operation items. A warehouse: key ranks 1 by
-            # the old rule and its lots starve behind the
-            # household backlog.
+            # pool it replaces, so it ranks 0 with the operation
+            # items. A warehouse: key ranks 1 by the old rule
+            # and its lots starve behind the household backlog.
             return 0 if ((len(it) > 3 and str(it[3]))
-                         or str(it[0]).startswith(("pool:", "warehouse:", "store:"))) else 1
+                         or str(it[0]).startswith(("warehouse:", "store:"))) else 1
 
         if tc1_active:
             backlog_items = ([it for it in backlog_items
@@ -3551,11 +3509,6 @@ class MarketWorld:
                                         "shortfall": take - _credit4})
                                 _fac.trade_bought_amount += (
                                     take * clearing)
-                    elif buyer_key.startswith("pool:"):
-                        tc1_pool_bought += take
-                        _pc = (buyer_key[5:], good)
-                        self._tc1_pool_pending[_pc] = (
-                            self._tc1_pool_pending.get(_pc, 0.0) + take)
                 it[1] = qty - take
 
         # Tools warehouse lane (re-parenting panel #2, register
@@ -4144,7 +4097,19 @@ class MarketWorld:
             cash=DISTRIBUTOR_SEED, cash_start=DISTRIBUTOR_SEED,
             formed_day=day)
         reg.add(comp)
+        _sponsor_cash_before = float(sponsor.cash)
         sponsor.cash -= DISTRIBUTOR_SEED
+        _record = getattr(self.cw, "record_sponsor_decision", None)
+        if _record is not None:
+            _record(day=day, site_id=comp.entity_id,
+                    site_kind="distributor", town=town,
+                    country_id=self.cw._country_of_town(town),
+                    permit_id="", sponsor_id=sponsor.entity_id,
+                    sponsor_kind="company", rule_fired="company-pick",
+                    decision_kind="seed", amount=DISTRIBUTOR_SEED,
+                    sponsor_cash_before=_sponsor_cash_before,
+                    sponsor_cash_after=float(sponsor.cash),
+                    formed_reason="")
         self.mkt_seed_out_total += DISTRIBUTOR_SEED
         self.mkt_seed_in_total += DISTRIBUTOR_SEED
         d = Distributor(
@@ -4627,7 +4592,7 @@ class MarketWorld:
         margin_bad = 0
         worst_margin = 0.0
         for row in margin_rows:
-            gap = abs(float(row["margin_paid_from_capital"])
+            gap = abs(float(row["margin_paid_to_company"])
                       - (float(row["margin_due"])
                          - float(row["margin_on_sold"])))
             worst_margin = max(worst_margin, gap)
@@ -4636,7 +4601,7 @@ class MarketWorld:
                 gaps.append(
                     f"day {row['day']} {row['operation_id']}: spot "
                     f"margin paid "
-                    f"{row['margin_paid_from_capital']:.6f} != due "
+                    f"{row['margin_paid_to_company']:.6f} != due "
                     f"{row['margin_due']:.6f} - sold "
                     f"{row['margin_on_sold']:.6f}")
         if margin_bad == 0:
@@ -4664,7 +4629,7 @@ class MarketWorld:
             due, sold, paid = by_op.get(oid, (0.0, 0.0, 0.0))
             by_op[oid] = (due + float(r["margin_due"]),
                           sold + float(r["margin_on_sold"]),
-                          paid + float(r["margin_paid_from_capital"]))
+                          paid + float(r["margin_paid_to_company"]))
             day = int(r["day"])
             if r.get("true_up"):
                 key = (day, oid)
@@ -5108,7 +5073,7 @@ class MarketWorld:
                     and str(r.get("output_basis")) == "actual"
                     and qty > TOL):
                 _ckey = (oid, qty, rate, due, on_sold,
-                         float(r["margin_paid_from_capital"]))
+                         float(r["margin_paid_to_company"]))
                 _content_seen.setdefault(_ckey, set()).add(sday)
         content_bad = 0
         for _ckey, _days in sorted(_content_seen.items()):

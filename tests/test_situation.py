@@ -109,9 +109,15 @@ def test_thirty_day_absences_are_reported_not_filled(tmp_path):
     last = result["snapshots"][-1]
     # These are window effects of a 30-day run, documented in the
     # report: they must be zero here, not filled with 75-day numbers.
+    # FIX #5 RE-PIN (follow-on panel #7, register 5944-5951): debt
+    # is not zero — branch routes site costs to treasuries, the
+    # treasury goes negative within 30 days, debt issues by design
+    # (economy.py _step_borrowing); re-confirmed on the fixed tree.
+    # FIX #7 RE-PIN (panel #10, register 5967-5974): debt
+    # re-measured on the 9aae7629 tree via fix10-repin-probe.py.
     assert last["EducationWorld"]["graduates"] == 0.0
     assert last["SafetyNetWorld"]["claimants_active"] == 0
-    assert last["EconomyWorld"]["debt_issued_total"] == 0.0
+    assert last["EconomyWorld"]["debt_issued_total"] == 931.3460303812963
     assert last["EconomyWorld"]["dissolutions"] == 0.0
     text = (tmp_path / "vault" / "Reports" / "Situation.md").read_text()
     assert f"{COUNTY_IRON_NAME} New Town 2 does not form" in text

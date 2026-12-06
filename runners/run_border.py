@@ -73,14 +73,20 @@ def _figures(world, days, ckpt_info, start_day):
                 "spending_total": gov.spending_total,
             }
     reg = getattr(world.cw, "country_registry", None)
+    # Capital-pool replacement: "capital" is the cumulative
+    # sponsor-paid construction funding (SponsorDecision paid
+    # amounts); the per-country pool split is dropped with the
+    # pool (the gate allowlist still filters the old key).
+    _sponsor_paid = float(sum(
+        float(r.amount) for r in
+        getattr(world.cw, "sponsor_decisions", [])
+        if r.decision_kind in ("daily", "seed", "premises",
+                               "subsidy", "topup")))
     figures = {
         "days": days,
         "ops": len(world.cw.operations),
-        "capital": world.cw.capital,
-        "capital_rounded": round(world.cw.capital, 2),
-        "capital_by_country": {
-            cid: round(v, 2)
-            for cid, v in world.cw.capital_by_country.items()},
+        "capital": _sponsor_paid,
+        "capital_rounded": round(_sponsor_paid, 2),
         "demographics": base_totals.get("demographics_total"),
         "settlements_operating": base_totals.get("settlements_operating"),
         "settlements_population": base_totals.get("settlements_population"),
@@ -349,9 +355,8 @@ def run(days: int, vault: Path, resume_from=None, baseline_json=None,
                  f"MarketWorld over BailWorld.\n\n")
         fh.write("## Headline figures\n\n")
         fh.write(f"- Operations: {figures['ops']}\n")
-        fh.write(f"- Construction capital: "
-                 f"${figures['capital_rounded']:,.2f} "
-                 f"(by country: {figures['capital_by_country']})\n")
+        fh.write(f"- Sponsor-paid construction funding: "
+                 f"${figures['capital_rounded']:,.2f}\n")
         fh.write(f"- Demographics: {figures['demographics']}\n")
         fh.write("- Settlements operating/population: "
                  f"{figures['settlements_operating']}/"

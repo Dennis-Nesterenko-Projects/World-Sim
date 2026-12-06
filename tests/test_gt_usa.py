@@ -77,7 +77,15 @@ def test_layer_off_control_exact_75():
     bail.run(75)
     assert pilot.base.totals() == bail.totals()
     assert len(pilot.cw.operations) == len(bail.cw.operations)
-    assert pilot.cw.capital == bail.cw.capital
+    # Capital-pool replacement: compare the cumulative
+    # sponsor-paid totals (sum + row counts; SponsorDecision rows
+    # are dataclasses, so equality is deterministic per seed).
+    def _paid(cw):
+        return (sum(float(r.amount) for r in cw.sponsor_decisions
+                    if r.decision_kind in ("daily", "seed", "premises",
+                                           "subsidy", "topup")),
+                len(cw.sponsor_decisions))
+    assert _paid(pilot.cw) == _paid(bail.cw)
 
 
 def test_enabled_75_validate_and_shadow_balance():

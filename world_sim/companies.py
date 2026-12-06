@@ -18,22 +18,30 @@ DESIGN (all documented, all reconciled)
   construction operations, service businesses, lantern node companies,
   generators, and distributors, plus utility and waste-hauling
   companies created by this layer.
-* The shared construction-capital pool becomes INVESTMENT capital
-  only: seed $10,000 plus documented investment inflows (company
-  reinvestment transfers, bank loans disbursed for construction,
-  share issuance for expansion -- see investment_transfer()).
-  It pays for construction sites, materials, and premises.  Operating
-  margins go to the operating company's cash first; only a documented
-  investment transfer moves money from operating cash into
-  investment capital.  In this build the investment channel that
-  actually fires is company reinvestment: see _investment_transfers().
+* Construction funding is by NAMED SPONSOR, not a pool
+  (capital-pool replacement): every construction site is funded
+  by a registry Company (cash-gated at the full capital cost) or
+  a government treasury (uncapped, deficit by design), picked by
+  rule at site creation and recorded in
+  ConstructionWorld.sponsor_decisions (one row per event; see
+  construction.py SponsorDecision). The construction-capital pool
+  is deleted: no seed, no per-country balance, no
+  investment-transfer channel. Operating margins go to the
+  operating company's cash (the construction earnings booking
+  lands there directly); the margin on sold units is retained by
+  the country government treasury (the pool's successor as
+  construction funder), never double-paid to the company. Seeds
+  and premises are paid by their ruled sponsor (town government
+  for warehouse/store/utility/hauler/telecom seeds; the
+  company's own cash for warehouse/store premises) and recorded
+  as SponsorDecision rows.
 * Court payments come from the defendant's company/corporation cash
   first (hook in world_sim/courts.py _account/_pay, active only when
   CompaniesWorld sets courts.company_registry).  A party with no
   tracked cash account (pop group, "Offender -- <town>", applicant
   group) pays $0 -- assessed but unpaid -- never from shared capital.
-  Payments to untracked payees are held in the shared pool as
-  unallocated, not created or destroyed (courts _pay, "none" branch).
+  Payments to untracked payees are recorded as unpaid, not
+  created (courts _pay, "none" branch).
 * CORPORATION vs COMPANY, per US law: a company is the generic
   business entity (including unincorporated / LLC-like entities,
   documented as such); a corporation is an incorporated, legally
@@ -760,7 +768,6 @@ class CompaniesWorld:
         self.court_unpaid_total: float = 0.0
         self.court_to_untracked_total: float = 0.0
         self.capital_court_payments_total: float = 0.0  # always 0 with registry
-        self.investment_transfers_total: float = 0.0
         self.mine_subsidies_total: float = 0.0
         # :19942 spot margin record: one row per margin-booked
         # operation per day, appended in _merge_day (single source;
@@ -768,7 +775,7 @@ class CompaniesWorld:
         # here and from the shared cw, where it is published each
         # day). Row keys: day, operation_id, town, output_basis
         # ("actual" | "capacity"), margin_rate, margin_due,
-        # sold_qty, margin_on_sold, margin_paid_from_capital,
+        # sold_qty, margin_on_sold, margin_paid_to_company,
         # true_up ("", "closure", "terminal"; :23601).
         self.spot_margin_rows: List[Dict[str, object]] = []
         # Household-cash wage trace (SETT item 13): today + cumulative,
@@ -1012,20 +1019,6 @@ class CompaniesWorld:
         if tier_key:
             self.tax_by_bracket[tier_key] += amount
 
-    def _reverse_flat_tax(self, town: str, amount: float) -> None:
-        """Reverse the backbone's flat 11% for one company: money
-        back to investment capital, revenue out of treasuries."""
-        if amount <= 0:
-            return
-        ids = self._gov_ids_for_town(town)
-        # Flat split was country 5%, state 3%, county 2%, town 1%.
-        for level, pct in (("country", 0.05), ("state", 0.03),
-                           ("county", 0.02), ("town", 0.01)):
-            gov = self.gov.governments.get(ids[level])
-            if gov is not None:
-                gov.add_revenue(-amount * pct)
-        self.cw.add_capital(town, amount)
-
     def _tier_counts(self, town: str) -> Dict[str, float]:
         """Class-tier counts for a town, from the trades layer."""
         try:
@@ -1049,8 +1042,7 @@ class CompaniesWorld:
                 "high": pop * 0.009, "elite": pop * 0.001}
 
     def _levy_taxes(self, comp: Company, profit_day: float,
-                    wage_bill_day: float, flat_tax_day: float,
-                    reverse_flat_tax: bool = True) -> float:
+                    wage_bill_day: float, flat_tax_day: float) -> float:
         """Bracket profit tax + personal withholding for one company.
 
         Returns the personal withholding actually deducted from
@@ -1059,22 +1051,20 @@ class CompaniesWorld:
         formula amount). Existing callers ignore the return;
         no deduction, rate, or cap changes here.
 
-        flat_tax_day is the flat tax the backbone already took for
-        this company today (construction margins / service revenue);
-        it is reversed first, so the company never pays twice —
-        unless reverse_flat_tax is False. TC13: the construction-ops
-        flat is now PAID by the fiscal step (GovernmentsWorld debits
-        company cash directly and treasuries keep it), so reversing
-        it would refund a real payment; the ops call sites pass
-        reverse_flat_tax=False. The service-business flat was never
-        collected from a pool, so its reversal stays (default True).
-        Lantern/generator/distributor companies have flat_tax_day 0
-        in the backbone and are taxed on their cash-flow profit
-        through the same brackets (their profit_day is their
-        source-cash delta, which is already net of wages).
+        flat_tax_day is accepted for call-site compatibility and
+        IGNORED: the flat tax the backbone took for this company
+        today (construction margins / service revenue) is a real
+        payment that stays in the treasuries. The reversal that
+        used to return it to the construction-capital pool is
+        deleted with the pool (capital-pool replacement): the
+        reversal debited treasuries and credited the pool, which
+        created money -- treasuries -amount x 0.11 while the pool
+        +amount. Lantern/generator/distributor companies have
+        flat_tax_day 0 in the backbone and are taxed on their
+        cash-flow profit through the same brackets (their
+        profit_day is their source-cash delta, which is already
+        net of wages).
         """
-        if flat_tax_day and reverse_flat_tax:
-            self._reverse_flat_tax(comp.town, flat_tax_day)
         # Corporate tax: flat 21% on cumulative profit, levied
         # incrementally (due minus already paid), capped at cash.
         if profit_day != 0:
@@ -1173,45 +1163,6 @@ class CompaniesWorld:
                 prior["reason"] = reason
 
     # -- investment capital ---------------------------------------------
-    def _investment_transfers(self) -> None:
-        """Companies reinvest profit into investment capital.
-
-        Rule: an operating company with cash above $500 transfers
-        10% of the excess into investment capital, at most once
-        per company per week (tracked by a 7-day cadence on the
-        company id hash -- deterministic, no scripted company).
-        This is the documented channel that moves money from
-        operating cash into investment capital; bank-loan and
-        share-issuance channels exist in the exchange layer and
-        are reported there when they fire.
-        """
-        for comp in self.operating_companies():
-            # Lantern companies are excluded: their $500,000
-            # starting balances are pre-existing supply-chain
-            # working capital, not operating profit earned in
-            # this layer.  Reinvesting them would flood
-            # investment capital with money that was never
-            # construction investment (an early version did
-            # exactly that: capital $2.17M, mostly lantern
-            # starting balances).
-            if comp.kind == "lantern":
-                continue
-            if comp.cash <= 500.0:
-                continue
-            # Deterministic offset: Python hash() is randomised per process.
-            comp_offset = int(hashlib.md5(comp.entity_id.encode()).hexdigest(), 16) % 7
-            if (self.day + comp_offset) % 7 != 0:
-                continue
-            amt = 0.10 * (comp.cash - 500.0)
-            if amt <= 0:
-                continue
-            comp.cash -= amt
-            self.cw.add_capital(comp.town, amt)
-            self.investment_transfers_total += amt
-            self.events.append(
-                f"day {self.day}: {comp.name} reinvested ${amt:,.2f} "
-                f"of operating cash into investment capital")
-
     # -- corporations -----------------------------------------------------
     def _try_form_corporations(self) -> None:
         """Emergent corporation formation (no preset list).
@@ -1517,7 +1468,7 @@ class CompaniesWorld:
                     "town": op.town, "output_basis": basis_kind,
                     "margin_rate": op.margin, "margin_due": margin_due,
                     "sold_qty": sold_qty, "margin_on_sold": margin_on_sold,
-                    "margin_paid_from_capital": margin, "true_up": "",
+                    "margin_paid_to_company": margin, "true_up": "",
                     "contract_sold_qty": _contract_qty,
                     "distributor_sold_qty": _dist2_qty,
                     "distributor_2b_qty": _dist2b_qty})
@@ -1551,7 +1502,7 @@ class CompaniesWorld:
                     # the spot row cannot move the record.
                     "sold_qty": float(sold_qty),
                     "margin_on_sold": float(margin_on_sold),
-                    "margin_paid_from_capital": float(margin),
+                    "margin_paid_to_company": float(margin),
                 }
                 self.cw.actual_output_by_day = _aod
                 # Wage backbone: operation wage bill at the town's
@@ -1575,52 +1526,84 @@ class CompaniesWorld:
                     "wage_rate": float(_wage_for(self.cw, op.town)),
                     "amount": float(wage_bill),
                 })
-                # INVESTMENT-CAPITAL SEPARATION: the backbone
-                # already added this margin to construction capital
-                # (ConstructionWorld.step: capital += earned).  The
-                # margin belongs to the operating company, not to
-                # investment capital, so it is subtracted from
-                # capital here at the same time it is paid to the
-                # company.  Without this subtraction, capital is
-                # double-counted (it keeps the margin AND the
-                # company receives it) and balloons -- an early
-                # version of this layer did exactly that.
-                self.cw.add_capital(op.town, -(margin + _t16_draw_cost))
+                # CAPITAL-POOL REPLACEMENT (washout): the
+                # construction earnings booking already credited
+                # this company with (margin_due + draw_cost).
+                # The washout removes the parts that do not belong
+                # to the company:
+                #   - draw_cost -> the input suppliers (paid below
+                #     via the _t16 rows, as before);
+                #   - margin_on_sold -> the country government
+                #     treasury (the pool's successor as
+                #     construction funder). The buyer ALSO pays
+                #     margin_on_sold to the company via the spot
+                #     sale, so the company must NOT keep the
+                #     booking's copy -- :19942, a sold unit is
+                #     paid once, by its buyer. (Keeping margin_due
+                #     in the company double-pays margin_on_sold
+                #     -- booking + sale -- and starves
+                #     construction funding.)
+                # The company keeps margin (net). No separate
+                # receipt leg: the booking already put margin_due
+                # in company cash, and this washout leaves margin.
+                _wash_country = (get_registry(cw).country_of_town(op.town)
+                                 or "")
+                _wash_entry = (get_registry(cw).entries.get(_wash_country)
+                               if _wash_country else None)
+                _wash_gov = (_wash_entry.government_id
+                             if _wash_entry is not None
+                             else f"town_{op.town.lower()}")
+                if margin_on_sold != 0.0:
+                    cw._credit_government(_wash_gov, margin_on_sold)
+                comp.cash -= (margin_on_sold + _t16_draw_cost)
                 if op.kind in ("mine", "farm") and margin < 0:
                     # Mines and farms are cost centres by backbone
                     # design (construction.py: "their value is in
-                    # enabling downstream production; the shared
-                    # capital pool absorbs the deficit").  The
-                    # deficit is therefore a documented
-                    # investment-capital subsidy, not company
-                    # insolvency: investment capital pays the
-                    # shortfall, the mine's / farm's cash stays at
-                    # 0, and downstream profits reinvest into
-                    # capital to fund it (see _investment_transfers).
-                    # Without this, every mine bankrupts in days and
-                    # the material chain collapses -- which is
-                    # exactly what an early version of this layer
-                    # did, and what farms did before this branch
-                    # was extended to them (day-57 farms bankrupting
+                    # enabling downstream production; the site
+                    # sponsor absorbs the deficit"). The deficit
+                    # is therefore a documented sponsor subsidy,
+                    # not company insolvency: the site sponsor
+                    # (the town government -- mine/farm take the
+                    # government-primary rule) pays the shortfall
+                    # in full (uncapped, deficit by design), the
+                    # mine's / farm's cash stays at 0. Without
+                    # this, every mine bankrupts in days and the
+                    # material chain collapses -- which is exactly
+                    # what an early version of this layer did, and
+                    # what farms did before this branch was
+                    # extended to them (day-57 farms bankrupting
                     # by day 70 in the first food-chain run).
-                    # S0 routing: the subsidy comes from the
-                    # operation town's country's pool, never the
-                    # the first entry legacy property.
-                    subsidy = min(-margin, max(0.0, self.cw.capital_of(op.town)))
-                    self.cw.add_capital(op.town, -subsidy)
+                    # The company already holds margin (net) from
+                    # the booking minus the washout above, so only
+                    # the subsidy itself is added here (the live
+                    # code's `margin + subsidy` receipt counted a
+                    # margin leg the booking had not yet paid).
+                    subsidy = -margin
+                    _sgov_kind = (op.sponsor_kind or "government")
+                    _sgov_id = (op.sponsor_id
+                                or f"town_{op.town.lower()}")
+                    _sb, _sa = cw._debit_sponsor(
+                        _sgov_kind, _sgov_id, op.town, subsidy)
+                    cw.record_sponsor_decision(
+                        day=self.day, site_id=op.entity_id,
+                        site_kind=op.kind, town=op.town,
+                        country_id=_wash_country, permit_id="",
+                        sponsor_id=_sgov_id, sponsor_kind=_sgov_kind,
+                        rule_fired=(op.sponsor_rule
+                                    or "government-primary"),
+                        decision_kind="subsidy", amount=subsidy,
+                        sponsor_cash_before=_sb, sponsor_cash_after=_sa,
+                        formed_reason=op.formed_reason)
                     self.mine_subsidies_total += subsidy
-                    comp.cash += margin + subsidy
+                    comp.cash += subsidy
                     comp.revenue_total += max(0.0, margin + subsidy)
                     _withholding = self._levy_taxes(
-                        comp, margin + subsidy, wage_bill, margin * 0.11,
-                        reverse_flat_tax=False)
+                        comp, margin + subsidy, wage_bill, margin * 0.11)
                 else:
-                    comp.cash += margin
                     comp.revenue_total += margin
                     flat = margin * 0.11
                     _withholding = self._levy_taxes(
-                        comp, margin, wage_bill, flat,
-                        reverse_flat_tax=False)
+                        comp, margin, wage_bill, flat)
                 # Transform-16020 Q1(b) split: the recorded input
                 # cost goes to the SUPPLIER's owning company cash
                 # (company_for_source, never op.cash), per input,
@@ -1773,7 +1756,6 @@ class CompaniesWorld:
                 self._bankrupt(comp, f"insolvent for {DISTRESS_GRACE_DAYS} days")
 
         self._try_form_corporations()
-        self._investment_transfers()
         self._update_budgets()
         # Bankruptcies in this merge closed backbone operations
         # after the pre-merge closure record: record their
@@ -1795,19 +1777,23 @@ class CompaniesWorld:
         _book_closure_true_ups in _merge_day) or the run ended on
         the sale day ("terminal", booked once by true_up_terminal
         from the runner). margin_due is 0.0: the margin was already
-        paid from capital when the sale day's output was booked;
-        the row records only the clawback of the margin on the sold
-        part. margin_paid_from_capital is negative on_sold: capital
-        is credited back (the pool pays the margin twice without
-        this row -- :23601). The clawback is a capital transfer,
-        not a profit event: no _levy_taxes call, tax stays as paid.
-        The closed company's cash balance persists on its record
-        (the bankruptcy write-off is a log line only), so the debit
+        paid to the company when the sale day's output was booked
+        (the construction earnings booking); the row records only
+        the clawback of the margin on the sold part.
+        margin_paid_to_company is negative on_sold: the country
+        government treasury is credited back (the pool's successor
+        -- the same destination as the washout's margin_on_sold,
+        so a closed op's true-up and an operating op's washout
+        agree; without this row the margin is paid twice --
+        :23601). The clawback is a booking transfer, not a profit
+        event: no _levy_taxes call, tax stays as paid. The closed
+        company's cash balance persists on its record (the
+        bankruptcy write-off is a log line only), so the debit
         lands there like on any operating company; no money is
-        created or destroyed (capital + company cash unchanged in
+        created or destroyed (treasury + company cash unchanged in
         total). The formula is sign-agnostic: a negative-margin
         operation's negative on_sold credits its cash and debits
-        capital.
+        the treasury.
         """
         on_sold = float(sold_qty) * float(margin_rate)
         row: Dict[str, object] = {
@@ -1816,7 +1802,7 @@ class CompaniesWorld:
             "margin_rate": float(margin_rate),
             "margin_due": 0.0, "sold_qty": float(sold_qty),
             "margin_on_sold": on_sold,
-            "margin_paid_from_capital": -on_sold,
+            "margin_paid_to_company": -on_sold,
             "true_up": kind,
             "contract_sold_qty": float(contract_qty),
             "distributor_sold_qty": float(distributor_qty),
@@ -1829,7 +1815,18 @@ class CompaniesWorld:
             raise ValueError(
                 f"true-up {kind}: no company for operation {op_id}")
         comp.cash -= on_sold
-        self.cw.add_capital(str(town), on_sold)
+        # Capital-pool replacement: the pool mirror leg is
+        # deleted; the clawed-back margin goes to the country
+        # government treasury (the pool's successor -- the same
+        # destination as the washout's margin_on_sold).
+        _tu_country = (get_registry(self.cw).country_of_town(str(town))
+                       or "")
+        _tu_entry = (get_registry(self.cw).entries.get(_tu_country)
+                     if _tu_country else None)
+        _tu_gov = (_tu_entry.government_id if _tu_entry is not None
+                   else f"town_{str(town).lower()}")
+        if on_sold != 0.0:
+            self.cw._credit_government(_tu_gov, on_sold)
         return row
 
     def _book_closure_true_ups(self) -> None:
@@ -2125,7 +2122,6 @@ class CompaniesWorld:
         bought from the town's warehouses the same way. Body is
         the former _step_utilities building
         branch, unchanged for non-deferred paths."""
-        gov = self.gov.governments.get(f"town_{town.lower()}")
         # Lumber+metal warehouse lane (Q1 rule 9): lumber +
         # metal are bought from the town's warehouses (a real
         # sale at clearing + delivery fee), not drawn from the
@@ -2148,17 +2144,38 @@ class CompaniesWorld:
                 return "deferred"
             util.premises_stalled_days += 1
             return "stalled"
-        if gov is not None:
-            gov.add_spending(200.0 / 3.0)
+        # Capital-pool replacement: the town government pays
+        # the $200/3-per-day premises (uncapped), recorded as a
+        # "premises" row.
+        _pgov = f"town_{town.lower()}"
+        _pb, _pa = self.cw._debit_sponsor(
+            "government", _pgov, town, 200.0 / 3.0)
+        self.cw.record_sponsor_decision(
+            day=self.day, site_id=util.company_id,
+            site_kind=util.kind, town=town,
+            country_id=self.cw._country_of_town(town), permit_id="",
+            sponsor_id=_pgov, sponsor_kind="government",
+            rule_fired="government-primary", decision_kind="premises",
+            amount=200.0 / 3.0, sponsor_cash_before=_pb,
+            sponsor_cash_after=_pa, formed_reason="")
         if not util.seed_paid:
             # The $500 seed is paid now, on the first day the
             # warehouse has stock -- the company buys its first
             # 2.0 lumber + 1.0 metal today and settles them today.
-            _useed = min(500.0, self.cw.capital_of(town))
-            if _useed > 0:
-                self.cw.add_capital(town, -_useed)
-                self.registry.companies[util.company_id].cash += _useed
-                self.investment_transfers_total += _useed
+            # Capital-pool replacement: the town government pays
+            # (uncapped), recorded as a "seed" row.
+            _ugov = f"town_{town.lower()}"
+            _ub, _ua = self.cw._debit_sponsor(
+                "government", _ugov, town, 500.0)
+            self.cw.record_sponsor_decision(
+                day=self.day, site_id=util.company_id,
+                site_kind=util.kind, town=town,
+                country_id=self.cw._country_of_town(town), permit_id="",
+                sponsor_id=_ugov, sponsor_kind="government",
+                rule_fired="government-primary", decision_kind="seed",
+                amount=500.0, sponsor_cash_before=_ub,
+                sponsor_cash_after=_ua, formed_reason="")
+            self.registry.companies[util.company_id].cash += 500.0
             util.seed_paid = True
         self.cw.draw_from_warehouses(
             town, "lumber", 2.0, "company", util.company_id)
@@ -2204,15 +2221,32 @@ class CompaniesWorld:
                 return "deferred"
             hauler.premises_stalled_days += 1
             return "stalled"
-        if self.cw.capital_of(hauler.town) >= 50.0:
-            self.cw.add_capital(hauler.town, -50.0)
-            self.investment_transfers_total += 50.0
+        # Capital-pool replacement: the town government pays
+        # the $50/day premises (uncapped) and the $500 seed, each
+        # recorded as a SponsorDecision row.
+        _hgov = f"town_{hauler.town.lower()}"
+        _hb, _ha = self.cw._debit_sponsor(
+            "government", _hgov, hauler.town, 50.0)
+        self.cw.record_sponsor_decision(
+            day=self.day, site_id=hauler.company_id,
+            site_kind="waste_hauling", town=hauler.town,
+            country_id=self.cw._country_of_town(hauler.town),
+            permit_id="", sponsor_id=_hgov, sponsor_kind="government",
+            rule_fired="government-primary", decision_kind="premises",
+            amount=50.0, sponsor_cash_before=_hb,
+            sponsor_cash_after=_ha, formed_reason="")
         if not hauler.seed_paid:
-            _hseed = min(500.0, self.cw.capital_of(hauler.town))
-            if _hseed > 0:
-                self.cw.add_capital(hauler.town, -_hseed)
-                comp.cash += _hseed
-                self.investment_transfers_total += _hseed
+            _hb2, _ha2 = self.cw._debit_sponsor(
+                "government", _hgov, hauler.town, 500.0)
+            self.cw.record_sponsor_decision(
+                day=self.day, site_id=hauler.company_id,
+                site_kind="waste_hauling", town=hauler.town,
+                country_id=self.cw._country_of_town(hauler.town),
+                permit_id="", sponsor_id=_hgov, sponsor_kind="government",
+                rule_fired="government-primary", decision_kind="seed",
+                amount=500.0, sponsor_cash_before=_hb2,
+                sponsor_cash_after=_ha2, formed_reason="")
+            comp.cash += 500.0
             hauler.seed_paid = True
         self.cw.draw_from_warehouses(
             hauler.town, "lumber", 2.0 / 3.0, "company",
@@ -2706,7 +2740,8 @@ class CompaniesWorld:
 
     def _settle_haul_fee(self, payer_kind: str, town: str, stream: str,
                          hauler: "WasteHauler", seller: "Company",
-                         amount: float) -> Tuple[float, float, bool]:
+                         amount: float, payer_id: str = "",
+                         rule_fired: str = "") -> Tuple[float, float, bool]:
         """Settle one haul fee (HAULING_FEE_PER_UNIT x take) by the
         named _transfer semantics. The MarketWorld is unreachable
         from this layer (live probe), so the payment follows the
@@ -2717,7 +2752,18 @@ class CompaniesWorld:
         covered). When the payer cannot cover the fee, NOTHING
         moves, the shortfall is recorded (refuse_fee_shortfalls),
         and the caller must NOT apply the take (R3: paid == billed
-        or FAIL, never an unpaid remainder)."""
+        or FAIL, never an unpaid remainder). Government payers always
+        cover in full (deficit by design, follow-on panel #7 Q2):
+        the cap below applies to company payers only. The payer is the
+        hauled site's sponsor for the construction stream
+        (payer_kind "company" + sponsor id, or "government" +
+        town government id) and the town government for the town
+        streams. "capital" is gone: a legacy "capital" payer
+        resolves to the town government. A successful payment is
+        recorded as a SponsorDecision row (decision_kind "daily",
+        site_id "" -- the haul is identified in refuse_fee_rows,
+        not attributed to a site's capital_spent).
+        """
         fee = float(amount)
         if fee <= 0:
             return 0.0, 0.0, True
@@ -2726,41 +2772,55 @@ class CompaniesWorld:
         town_gid = f"town_{town.lower()}"
         govw = getattr(self, "gov", None)
         govs = getattr(govw, "governments", {}) if govw is not None else {}
-        gov = None
-        if payer_kind == "capital":
-            balance = float(self.cw.capital_of(town))
+        if payer_kind == "company":
+            _pcomp = self.registry.companies.get(payer_id)
+            balance = float(_pcomp.cash) if _pcomp is not None else 0.0
+            payer_id = payer_id or ""
         else:
-            gov = govs.get(town_gid)
-            if gov is None:
-                # Gov-missing fallback (form F5): the town-stream
-                # fee falls back to country construction capital.
-                payer_kind = "capital"
-                balance = float(self.cw.capital_of(town))
-            else:
-                balance = float(gov.treasury)
-        paid = min(fee, max(0.0, balance))
-        if paid < fee - 1e-9:
-            self.refuse_fee_shortfalls.append({
-                "day": self.day, "town": town, "stream": stream,
-                "hauler": hauler.company_id, "fee": fee,
-                "paid": paid, "payer_kind": payer_kind})
-            self.events.append(
-                f"day {self.day}: refuse fee shortfall in {town} "
-                f"({stream}): billed ${fee:.2f}, payer holds "
-                f"${balance:.2f} -- haul skipped")
-            return 0.0, 0.0, False
+            # "government" (and legacy "capital", which resolves
+            # to the town government): the town government
+            # treasury, live or via the cw fallback ledger.
+            payer_kind = "government"
+            payer_id = town_gid
+            balance = float(self.cw._government_treasury(town_gid))
+        if payer_kind == "government":
+            # Follow-on panel #7 Q2 (register 5944-5951): the
+            # government leg settles the FULL fee even when the
+            # treasury is negative (deficit by design); the cap
+            # below applies to the company leg only.
+            paid = fee
+        else:
+            paid = min(fee, max(0.0, balance))
+            if paid < fee - 1e-9:
+                self.refuse_fee_shortfalls.append({
+                    "day": self.day, "town": town, "stream": stream,
+                    "hauler": hauler.company_id, "fee": fee,
+                    "paid": paid, "payer_kind": payer_kind})
+                self.events.append(
+                    f"day {self.day}: refuse fee shortfall in {town} "
+                    f"({stream}): billed ${fee:.2f}, payer holds "
+                    f"${balance:.2f} -- haul skipped")
+                return 0.0, 0.0, False
         # Market path (transport_leg pattern): only when a market
         # is attached to self.base. Never true in the canonical
         # chain (probe), kept for compositions that attach one.
         transfer = getattr(self.base, "_transfer", None)
         if transfer is not None:
-            from world_sim.market import _GovernmentBuyer, _PoolBuyer
-            if payer_kind == "capital":
-                buyer = _PoolBuyer(self.base, country)
-                buyer_key = f"pool:{country}"
+            from world_sim.market import _GovernmentBuyer
+            if payer_kind == "company":
+                # The sponsor Company itself is the buyer
+                # (_transfer accepts any object with .cash).
+                buyer = self.registry.companies.get(payer_id)
+                buyer_key = f"company:{payer_id}"
             else:
                 buyer = _GovernmentBuyer(self.base, town_gid)
                 buyer_key = f"government:{town_gid}"
+            if buyer is None:
+                self.refuse_fee_shortfalls.append({
+                    "day": self.day, "town": town, "stream": stream,
+                    "hauler": hauler.company_id, "fee": fee,
+                    "paid": 0.0, "payer_kind": payer_kind})
+                return 0.0, 0.0, False
             paid, tax = transfer(buyer, seller, fee, town,
                                  "refuse_haul_fee")
             if paid < fee - 1e-9:
@@ -2769,6 +2829,16 @@ class CompaniesWorld:
                     "hauler": hauler.company_id, "fee": fee,
                     "paid": paid, "payer_kind": payer_kind})
                 return paid, tax, False
+            self.cw.record_sponsor_decision(
+                day=self.day, site_id="", site_kind=stream, town=town,
+                country_id=country, permit_id="", sponsor_id=payer_id,
+                sponsor_kind=payer_kind,
+                rule_fired=(rule_fired or ("company-pick"
+                                            if payer_kind == "company"
+                                            else "government-primary")),
+                decision_kind="daily", amount=paid,
+                sponsor_cash_before=balance,
+                sponsor_cash_after=balance - paid, formed_reason="")
             self.refuse_fee_rows.append({
                 "day": self.day, "kind": "refuse_haul_fee",
                 "town": town, "stream": stream,
@@ -2782,12 +2852,25 @@ class CompaniesWorld:
         # Cash fallback: replicates _transfer exactly.
         total_rate, rates = self._refuse_fee_tax_rate(town)
         tax = paid * total_rate
-        if payer_kind == "capital":
-            self.cw.charge_capital(country, paid)
-            buyer_key = f"pool:{country}"
+        if payer_kind == "company":
+            _pcomp = self.registry.companies.get(payer_id)
+            if _pcomp is not None:
+                _pcomp.cash -= paid
+            buyer_key = f"company:{payer_id}"
         else:
-            gov.add_spending(paid)
+            self.cw._debit_sponsor(
+                "government", town_gid, town, paid)
             buyer_key = f"government:{town_gid}"
+        self.cw.record_sponsor_decision(
+            day=self.day, site_id="", site_kind=stream, town=town,
+            country_id=country, permit_id="", sponsor_id=payer_id,
+            sponsor_kind=payer_kind,
+            rule_fired=(rule_fired or ("company-pick"
+                                        if payer_kind == "company"
+                                        else "government-primary")),
+            decision_kind="daily", amount=paid,
+            sponsor_cash_before=balance,
+            sponsor_cash_after=balance - paid, formed_reason="")
         seller.cash += paid - tax
         # Tax split to tier treasuries (mirror _transfer._pay):
         # country -> entry government, state -> entry state,
@@ -2899,11 +2982,29 @@ class CompaniesWorld:
                     continue
                 take = min(stock, capacity - hauled)
                 fee = HAULING_FEE_PER_UNIT * take
-                # Payer: the construction site's investment capital
-                # (interim, general-pool item 3).
+                # Payer: the hauled site's sponsor (company or
+                # town government); an opened site's sponsor comes
+                # from its operation; unknown -> town government.
+                if site is not None:
+                    _pk = site.sponsor_kind or "government"
+                    _pid = (site.sponsor_id
+                            or f"town_{hauler.town.lower()}")
+                    _rule = (site.sponsor_rule or "government-primary")
+                else:
+                    _op = self.cw.operations.get(
+                        sid.replace("site_", "ent_", 1))
+                    if _op is not None and _op.sponsor_id:
+                        _pk = _op.sponsor_kind
+                        _pid = _op.sponsor_id
+                        _rule = (_op.sponsor_rule
+                                 or "government-primary")
+                    else:
+                        _pk = "government"
+                        _pid = f"town_{hauler.town.lower()}"
+                        _rule = "government-primary"
                 paid, tax, covered = self._settle_haul_fee(
-                    "capital", hauler.town, "construction",
-                    hauler, comp, fee)
+                    _pk, hauler.town, "construction",
+                    hauler, comp, fee, payer_id=_pid, rule_fired=_rule)
                 if not covered:
                     continue
                 self.site_refuse[sid] = stock - take
@@ -2919,9 +3020,10 @@ class CompaniesWorld:
             # of demolition, industrial, and uncollected household
             # waste -- per-enterprise billing is not tracked, so
             # a per-company payer would be invented; the town
-            # government payer is documented and reconciled), with
-            # the capital fallback when no town government exists
-            # (form F5).
+            # government payer is documented and reconciled). The
+            # treasury resolves live or via the cw fallback ledger
+            # when no GovernmentsWorld is attached (no pool
+            # fallback).
             for stream, staging in (
                     ("demolition", self.town_demolition_refuse),
                     ("industrial", self.town_industrial_waste),
@@ -2934,14 +3036,10 @@ class CompaniesWorld:
                     continue
                 take = min(stock, capacity - hauled)
                 fee = HAULING_FEE_PER_UNIT * take
-                govw = getattr(self, "gov", None)
-                govs = (getattr(govw, "governments", {})
-                        if govw is not None else {})
-                payer = ("government"
-                         if f"town_{hauler.town.lower()}" in govs
-                         else "capital")
                 paid, tax, covered = self._settle_haul_fee(
-                    payer, hauler.town, stream, hauler, comp, fee)
+                    "government", hauler.town, stream, hauler, comp, fee,
+                    payer_id=f"town_{hauler.town.lower()}",
+                    rule_fired="government-primary")
                 if not covered:
                     continue
                 staging[hauler.town] = stock - take
@@ -3009,11 +3107,11 @@ class CompaniesWorld:
         # (capital $50/day ONLY -- no physical lumber/metal draw:
         # the first warehouse in a town has no warehouse to buy
         # from, and a pool draw would fail the static check) and
-        # starts trading when operating. Cash seed $1,000 via a
-        # documented investment transfer from country construction
-        # capital: a warehouse with zero cash buys nothing (Q1
-        # rule 6). Capacity 100.0 units per good (flat
-        # per-facility value, WAREHOUSE_CAPACITY_UNITS).
+        # starts trading when operating. Cash seed $1,000 from
+        # the town government (founding funder, uncapped, recorded
+        # as a SponsorDecision "seed" row): a warehouse with zero
+        # cash buys nothing (Q1 rule 6). Capacity 100.0 units per
+        # good (flat per-facility value, WAREHOUSE_CAPACITY_UNITS).
         for town in self.cw.towns:
             if any(w.town == town for w in self.warehouses):
                 continue
@@ -3049,11 +3147,21 @@ class CompaniesWorld:
                 town=town, kind="warehouse",
                 sector="storage", formed_day=self.day)
             self.registry.add(comp)
-            seed = min(1000.0, self.cw.capital_of(town))
-            if seed > 0:
-                self.cw.add_capital(town, -seed)
-                comp.cash += seed
-                self.investment_transfers_total += seed
+            # Capital-pool replacement: the town government
+            # funds the $1000 seed (uncapped, founding funder),
+            # recorded as a "seed" row.
+            _wgov = f"town_{town.lower()}"
+            _wb, _wa = self.cw._debit_sponsor(
+                "government", _wgov, town, 1000.0)
+            self.cw.record_sponsor_decision(
+                day=self.day, site_id=comp.entity_id,
+                site_kind="warehouse", town=town,
+                country_id=self.cw._country_of_town(town), permit_id="",
+                sponsor_id=_wgov, sponsor_kind="government",
+                rule_fired="government-primary", decision_kind="seed",
+                amount=1000.0, sponsor_cash_before=_wb,
+                sponsor_cash_after=_wa, formed_reason="")
+            comp.cash += 1000.0
             self.warehouses.append(Warehouse(
                 company_id=comp.entity_id, town=town,
                 formed_day=self.day))
@@ -3071,14 +3179,29 @@ class CompaniesWorld:
         for wh in list(self.warehouses):
             comp = self.registry.companies[wh.company_id]
             if wh.status == "building":
-                if self.cw.capital_of(wh.town) >= 50.0:
-                    self.cw.add_capital(wh.town, -50.0)
-                    self.investment_transfers_total += 50.0
-                # No physical lumber/metal draw for the
-                # warehouse's own premises (see formation
-                # comment above): the first warehouse in a town
-                # has no warehouse to buy from.
-                wh.premises_days_remaining -= 1
+                # Capital-pool replacement: premises are paid from
+                # the warehouse Company's own cash ($50/day).
+                # Short -- the premises day stalls (no decrement),
+                # it is not paid from a pool.
+                if comp.cash >= 50.0:
+                    _pb = float(comp.cash)
+                    comp.cash -= 50.0
+                    self.cw.record_sponsor_decision(
+                        day=self.day, site_id=comp.entity_id,
+                        site_kind="warehouse", town=wh.town,
+                        country_id=self.cw._country_of_town(wh.town),
+                        permit_id="", sponsor_id=comp.entity_id,
+                        sponsor_kind="company",
+                        rule_fired="company-pick",
+                        decision_kind="premises", amount=50.0,
+                        sponsor_cash_before=_pb,
+                        sponsor_cash_after=float(comp.cash),
+                        formed_reason="")
+                    # No physical lumber/metal draw for the
+                    # warehouse's own premises (see formation
+                    # comment above): the first warehouse in a town
+                    # has no warehouse to buy from.
+                    wh.premises_days_remaining -= 1
                 if wh.premises_days_remaining <= 0:
                     lab, sk = self.svc._hire_staff(wh.town, 3, 0.20)
                     comp.staff_lab, comp.staff_skilled = lab, sk
@@ -3096,15 +3219,14 @@ class CompaniesWorld:
                         f"{wh.town}: staff {comp.staff:.0f}")
         # Standing cash floor (housing fix-2/fix-3 pattern): every
         # non-closed warehouse is topped back up to
-        # WAREHOUSE_CASH_FLOOR each day from country construction
-        # capital via a documented investment transfer. The
-        # top-up is capped by available capital, so it can never
-        # create money or drive capital negative (add_capital
-        # floors at zero); any unfunded shortfall is recorded,
-        # never silently covered. A building warehouse is topped
-        # up too: the floor is standing from formation, so the
-        # first buy (the day the warehouse starts operating) is
-        # never cash-capped.
+        # WAREHOUSE_CASH_FLOOR each day by its founding sponsor
+        # (the town government, uncapped) within the EXISTING
+        # revolving cap (surplus + WAREHOUSE_TRADE_FLOAT); the
+        # cap is preserved, the pool term is gone. Any shortfall
+        # against the cap is recorded, never silently covered. A
+        # building warehouse is topped up too: the floor is
+        # standing from formation, so the first buy (the day the
+        # warehouse starts operating) is never cash-capped.
         for wh in list(self.warehouses):
             if wh.status == "closed":
                 continue
@@ -3138,8 +3260,7 @@ class CompaniesWorld:
             _cap = _surplus + WAREHOUSE_TRADE_FLOAT
             _outstanding = max(0.0, self._warehouse_topup_total.get(
                 wh.company_id, 0.0) - _sold_amt)
-            _top = min(_short, self.cw.capital_of(wh.town),
-                       max(0.0, _cap - _outstanding))
+            _top = min(_short, max(0.0, _cap - _outstanding))
             if _top <= 0:
                 self._warehouse_topup_shortfall_total[wh.company_id] = (
                     self._warehouse_topup_shortfall_total.get(
@@ -3155,9 +3276,21 @@ class CompaniesWorld:
                 self._warehouse_topup_shortfall_days[wh.company_id] = (
                     self._warehouse_topup_shortfall_days.get(
                         wh.company_id, 0) + 1)
-            self.cw.add_capital(wh.town, -_top)
+            # Capital-pool replacement: the founding sponsor
+            # (town government) funds the top-up within the
+            # revolving cap, recorded as a "topup" row.
+            _tgov = f"town_{wh.town.lower()}"
+            _tb, _ta = self.cw._debit_sponsor(
+                "government", _tgov, wh.town, _top)
+            self.cw.record_sponsor_decision(
+                day=self.day, site_id=comp.entity_id,
+                site_kind="warehouse", town=wh.town,
+                country_id=self.cw._country_of_town(wh.town),
+                permit_id="", sponsor_id=_tgov, sponsor_kind="government",
+                rule_fired="government-primary", decision_kind="topup",
+                amount=_top, sponsor_cash_before=_tb,
+                sponsor_cash_after=_ta, formed_reason="")
             comp.cash += _top
-            self.investment_transfers_total += _top
             self._warehouse_topup_total[wh.company_id] = (
                 self._warehouse_topup_total.get(wh.company_id, 0.0)
                 + _top)
@@ -3184,9 +3317,10 @@ class CompaniesWorld:
         # building); the company builds its premises for 3 days
         # (capital $50/day ONLY -- no physical food draw: the first
         # store in a town has no store to buy from) and starts
-        # trading when operating. Cash seed $1,000 via a documented
-        # investment transfer from country construction capital: a
-        # store with zero cash buys nothing (warehouse Q1 rule 6).
+        # trading when operating. Cash seed $1,000 from the town
+        # government (founding funder, uncapped, recorded as a
+        # SponsorDecision "seed" row): a store with zero cash buys
+        # nothing (warehouse Q1 rule 6).
         # Capacity 100.0 units of food (flat per-facility value,
         # WAREHOUSE_CAPACITY_UNITS, construction.py:145). No
         # standing cash floor: market.py trade_bought/trade_sold
@@ -3203,28 +3337,47 @@ class CompaniesWorld:
             demand = share * need
             if demand < 20.0:
                 continue
-            # Capital headroom gate: form only when the country
-            # pool holds the $1000 seed PLUS the reserve for
-            # in-flight site advance. Otherwise formation waits
-            # (no company, no facility, no cash taken) — the
-            # distributor sponsor-wait precedent
-            # (market.py:3752-3757). Without the gate the day-12
-            # seeds ($3150.00) stall every advancing site on
-            # capital (construction.py:4338-4339) and freeze
-            # Corshire to day 254.
-            if self.cw.capital_of(town) < 1000.0 + self.STORE_CAPITAL_RESERVE:
-                continue
+            # Fix #8 (panel #12 Q2(d)): the capital-headroom gate
+            # is REMOVED. Probe (fix11-repin-probe.json, hcw_360):
+            # stores_formed 0; first demand fires day 11 in all
+            # three towns (demand 144-246, bar 20.0); treasuries
+            # then Corshire 444.50, Fenley -3898.35, Wenland
+            # -948.87, all below the $5,000 bar; day-1 treasuries
+            # already 4654-4754 (< $5,000); day-360 treasuries
+            # Fenley -1,344,763 / Wenland -518,105 /
+            # Corshire -430,089. Lowering the bar cannot work
+            # (below $1,000 at first demand, negative forever
+            # after); funding treasuries cannot work (a flow
+            # draining to -$1.3M, not a stock). The gate's
+            # rationale is dead: the $1,000 seed is a
+            # _debit_sponsor("government", ...) debit and
+            # government sponsors run deficits by design
+            # (construction.py:1448-1510 docstring), so the seed
+            # never draws construction capital and cannot stall
+            # site advances (also government-funded, uncapped).
+            # STORE_CAPITAL_RESERVE (4000.0) is now unused; left
+            # in place (outside the fix #8 closed set to remove).
             comp = Company(
                 entity_id=self.registry._next_id("company"),
                 name=f"{town} Store",
                 town=town, kind="store",
                 sector="storage", formed_day=self.day)
             self.registry.add(comp)
-            seed = min(1000.0, self.cw.capital_of(town))
-            if seed > 0:
-                self.cw.add_capital(town, -seed)
-                comp.cash += seed
-                self.investment_transfers_total += seed
+            # Capital-pool replacement: the town government
+            # funds the $1000 seed (uncapped, founding funder),
+            # recorded as a "seed" row.
+            _sgov = f"town_{town.lower()}"
+            _sb, _sa = self.cw._debit_sponsor(
+                "government", _sgov, town, 1000.0)
+            self.cw.record_sponsor_decision(
+                day=self.day, site_id=comp.entity_id,
+                site_kind="store", town=town,
+                country_id=self.cw._country_of_town(town), permit_id="",
+                sponsor_id=_sgov, sponsor_kind="government",
+                rule_fired="government-primary", decision_kind="seed",
+                amount=1000.0, sponsor_cash_before=_sb,
+                sponsor_cash_after=_sa, formed_reason="")
+            comp.cash += 1000.0
             self.stores.append(Store(
                 company_id=comp.entity_id, town=town,
                 formed_day=self.day))
@@ -3241,13 +3394,28 @@ class CompaniesWorld:
         for st in list(self.stores):
             comp = self.registry.companies[st.company_id]
             if st.status == "building":
-                if self.cw.capital_of(st.town) >= 50.0:
-                    self.cw.add_capital(st.town, -50.0)
-                    self.investment_transfers_total += 50.0
-                # No physical food draw for the store's own
-                # premises (see formation comment above): the
-                # first store in a town has no store to buy from.
-                st.premises_days_remaining -= 1
+                # Capital-pool replacement: premises are paid from
+                # the store Company's own cash ($50/day). Short --
+                # the premises day stalls (no decrement), it is
+                # not paid from a pool.
+                if comp.cash >= 50.0:
+                    _pb = float(comp.cash)
+                    comp.cash -= 50.0
+                    self.cw.record_sponsor_decision(
+                        day=self.day, site_id=comp.entity_id,
+                        site_kind="store", town=st.town,
+                        country_id=self.cw._country_of_town(st.town),
+                        permit_id="", sponsor_id=comp.entity_id,
+                        sponsor_kind="company",
+                        rule_fired="company-pick",
+                        decision_kind="premises", amount=50.0,
+                        sponsor_cash_before=_pb,
+                        sponsor_cash_after=float(comp.cash),
+                        formed_reason="")
+                    # No physical food draw for the store's own
+                    # premises (see formation comment above): the
+                    # first store in a town has no store to buy from.
+                    st.premises_days_remaining -= 1
                 if st.premises_days_remaining <= 0:
                     lab, sk = self.svc._hire_staff(st.town, 3, 0.20)
                     comp.staff_lab, comp.staff_skilled = lab, sk

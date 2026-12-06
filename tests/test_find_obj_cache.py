@@ -33,7 +33,7 @@ _PILOT = (
     "t = w.totals(); s = w.bail_summary(); "
     "print(json.dumps({"
     "'ops': len(w.cw.operations), "
-    "'capital': round(w.cw.capital, 2), "
+    "'capital': round(sum(float(r.amount) for r in w.cw.sponsor_decisions if r.decision_kind in ('daily', 'seed', 'premises', 'subsidy', 'topup')), 2), "
     "'demo': round(t['demo_pkg_total_population'], 4), "
     "'settlements': t['settlements_operating'], "
     "'settlement_pop': t['settlements_population'], "

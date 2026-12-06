@@ -273,9 +273,10 @@ def subsidy_split(cw: Any, companies: Any = None,
     RE-DERIVED per operation from the same booking rule the
     companies layer applies (actuals for grain/food, capacity x
     margin otherwise; subsidy = -margin when margin < 0, before
-    the capital-availability cap), so it is an estimate whenever
+    the sponsor-balance cap), so it is an estimate whenever
     the cap binds; the residual (combined - split) measures the
-    cap effect. Capital per operation is the runaway tripwire.
+    cap effect. Sponsor-paid capital per operation is the
+    runaway tripwire.
     """
     actual_prev = dict(getattr(cw, "food_actual_prev", {}) or {})
     farm_subsidy = 0.0
@@ -300,12 +301,20 @@ def subsidy_split(cw: Any, companies: Any = None,
     combined = None
     if companies is not None:
         combined = float(getattr(companies, "mine_subsidies_total", 0.0))
+    # Capital-pool replacement: per-country totals of
+    # SponsorDecision paid amounts (payment kinds only: "found"
+    # is a commitment and "residual" is a migration credit,
+    # neither is sponsor-paid construction funding). Key names
+    # stay for shape-compat.
     capital = {}
-    ops = 0
-    for country in sorted(getattr(cw, "capital_by_country", {}) or {}):
-        capital[country] = float(cw.capital_by_country[country])
+    for row in getattr(cw, "sponsor_decisions", []) or []:
+        if row.decision_kind not in ("daily", "seed", "premises",
+                                     "subsidy", "topup"):
+            continue
+        capital[row.country_id] = (
+            capital.get(row.country_id, 0.0) + float(row.amount))
     if not capital:
-        capital = {PRIMARY_COUNTRY_ID: float(getattr(cw, "capital", 0.0))}
+        capital = {PRIMARY_COUNTRY_ID: 0.0}
     total_capital = float(sum(capital.values()))
     ops = len([op for op in cw.operations.values()
                if op.kind not in ("generator", "distributor")])
@@ -318,10 +327,10 @@ def subsidy_split(cw: Any, companies: Any = None,
         "split_residual_vs_combined": (
             None if combined is None
             else combined - (farm_subsidy + mine_subsidy)),
-        "capital_by_country": capital,
-        "capital_total": total_capital,
+        "sponsor_paid_by_country": capital,
+        "sponsor_paid_total": total_capital,
         "operations_count": ops,
-        "capital_per_operation": (total_capital / ops if ops else 0.0),
+        "sponsor_paid_per_operation": (total_capital / ops if ops else 0.0),
         "idle_wages_cum": (float(getattr(food, "_idle_wages_cum", 0.0))
                            if food is not None else None),
     }

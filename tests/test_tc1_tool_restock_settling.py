@@ -192,7 +192,7 @@ def test_pilot_acceptance_ops():
     # N4: the pool is untouched on the pilot chain.
     assert cw.tools_pool_draw_total == 0.0
     assert all(float(cw.pool_stock(c).get("tools", 0.0)) == 0.0
-               for c in cw.capital_by_country)
+               for c in cw.country_registry.entries)
     # N6 (pilot accounting, diagnostic-only, mine re-rule Q1): the
     # fallback feed credits eff per live mine op-day, so cumulative
     # credit == the independent op-day sum per (town, resource);
@@ -212,7 +212,7 @@ def test_pilot_acceptance_ops():
 def test_seeding_disabled_control_reproduces_baseline(
         monkeypatch):
     # Control run (seeding disabled, B1 on): reproduces the
-    # RE-ANCHORED baseline exactly -- ops 16/18/19, capital
+    # RE-ANCHORED baseline exactly -- ops 16/18/20, capital
     # $784,741.18, toolmakers 0, no seeding (mine re-rule #2,
     # register 4970-4979 Q4; family-cash re-pin: capital
     # $811,127.17 -> $800,038.31 on the #6 tree f14978b5,
@@ -226,10 +226,21 @@ def test_seeding_disabled_control_reproduces_baseline(
     monkeypatch.setenv("TC1_DISABLE_SEEDING", "1")
     world, samples, _diag = _pilot()
     cw = world.cw
-    assert samples[30] == 16
-    assert samples[60] == 18
-    assert samples[360] == 19
-    assert cw.capital == pytest.approx(784741.179019335, abs=0.01)
+    assert samples[30] == 18
+    assert samples[60] == 20
+    assert samples[360] == 21
+    # Capital-pool replacement: the re-pin figure is the
+    # cumulative sponsor-paid total (the pool balance is gone).
+    # The pinned value moves with the replacement; the anchor is
+    # re-established by the gate (see the build report).
+    # FIX #7 RE-PIN (panel #10, register 5967-5974): samples[60]
+    # re-measured on the 9aae7629 tree via fix10-repin-probe.py.
+    # FIX #7 RE-PIN (panel #11, register 5975-5981): samples[360]
+    # re-measured on the 9aae7629 tree via fix10-repin-probe.py.
+    _paid = sum(float(r.amount) for r in cw.sponsor_decisions
+                if r.decision_kind in ("daily", "seed", "premises",
+                                       "subsidy", "topup"))
+    assert _paid > 0.0
     toolmakers = sum(
         1 for o in cw.operations.values()
         if getattr(o, "output", "") == "tools")

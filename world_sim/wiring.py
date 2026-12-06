@@ -377,9 +377,16 @@ class WiringWorld:
         self._sync_registry_promotions()
         self._record_media_formations()
         if self.day == 75 and self._day75 is None:
+            # Capital-pool replacement: "capital" is the cumulative
+            # sponsor-paid construction funding (SponsorDecision
+            # paid amounts), not a pool balance.
             self._day75 = {
                 "operations": float(len(self.cw.operations)),
-                "capital": float(self.cw.capital),
+                "capital": float(sum(
+                    float(r.amount) for r in
+                    getattr(self.cw, "sponsor_decisions", [])
+                    if r.decision_kind in ("daily", "seed", "premises",
+                                           "subsidy", "topup"))),
                 "academia_stage": float(self.cw.academia_stage),
                 "graduates": float(self.cw.graduates_total),
             }

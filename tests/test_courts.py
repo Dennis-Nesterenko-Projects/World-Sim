@@ -58,18 +58,21 @@ def test_detection_probabilities_below_one():
 def test_lawsuit_award_settle_dismiss():
     world, court = _world_with_court()
     world.day = 10
+    # Fix #8 (panel #12 Q2(e)): tracked government parties
+    # (probe award_working_pairs: Government of Stonemont vs
+    # Norshire Province pay in full, 1000.0/500.0/0.0).
     # Award: high merit.
-    d = world._file_dispute("contract", TOWN_IRON, "Plaintiff Co", "Defendant Co",
+    d = world._file_dispute("contract", TOWN_IRON, "Government of Stonemont", "Norshire Province",
                             "Metal", "Tools", 1000.0, "test contract", 0.9)
     world._decide_case(court, d)
     assert d.outcome == "award" and d.amount_paid > 0
     # Settle: mid merit.
-    d2 = world._file_dispute("contract", TOWN_IRON, "Plaintiff Co", "Defendant Co",
+    d2 = world._file_dispute("contract", TOWN_IRON, "Government of Stonemont", "Norshire Province",
                              "Metal", "Tools", 1000.0, "test contract", 0.5)
     world._decide_case(court, d2)
     assert d2.outcome == "settle"
     # Dismiss: low merit.
-    d3 = world._file_dispute("contract", TOWN_IRON, "Plaintiff Co", "Defendant Co",
+    d3 = world._file_dispute("contract", TOWN_IRON, "Government of Stonemont", "Norshire Province",
                              "Metal", "Tools", 1000.0, "test contract", 0.1)
     world._decide_case(court, d3)
     assert d3.outcome == "dismiss"
@@ -142,9 +145,12 @@ def test_petty_and_white_collar_punishment():
     world._decide_case(court, d)
     assert d.outcome == "punished_petty"
     assert len(world.detained) >= 1
+    # Fix #8 (panel #12 Q2(e)): tracked government parties
+    # (probe white_collar_working_pairs: fines 2000.0,
+    # restitution 1000.0). Petty part untouched.
     # White-collar: high merit, caught case.
-    d2 = world._file_dispute("white_collar", TOWN_IRON, "Bank Co",
-                             "Manager — Bank Co", "Finance", "Finance",
+    d2 = world._file_dispute("white_collar", TOWN_IRON, "Government of Stonemont",
+                             "Norshire Province", "Finance", "Finance",
                              1000.0, "white-collar event", 0.9)
     d2.is_crime = True
     d2.is_white_collar = True

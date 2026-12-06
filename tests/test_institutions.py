@@ -148,10 +148,13 @@ def test_second_institution_proto_precedes_formal_and_service_works():
         grievance=0.85, cohesion=0.6, location=TOWN_IRON,
         status="displaced", resentment=0.5)
     w.cw.displaced.append(displaced)
-    w.cw.capital = 100000.0
+    # Capital-pool replacement: the dues-from-capital leg is deleted,
+    # so dues_total stays 0. Seed the union fund directly (a
+    # premises-era balance); support is paid from the fund.
+    union.fund = 1000.0
     grievance_before = displaced.grievance
     w._operate_unions()
-    assert union.dues_total > 0
+    assert union.dues_total == 0
     assert union.support_paid_total > 0
     assert displaced.grievance < grievance_before
 

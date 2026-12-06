@@ -27,6 +27,15 @@ from world_sim.food_chain import (
 )
 
 
+def _sponsor_paid(cw) -> float:
+    """Cumulative sponsor-paid construction funding (the replacement
+    for the deleted pool balance)."""
+    return float(sum(
+        float(r.amount) for r in getattr(cw, "sponsor_decisions", [])
+        if r.decision_kind in ("daily", "seed", "premises",
+                               "subsidy", "topup")))
+
+
 def _world():
     towns = [
         Town(TOWN_IRON, 12000,
@@ -78,14 +87,14 @@ def test_publisher_is_read_only():
     w.run(10)
     con = w._construction()
     before = (len(con.operations), len(con.sites), len(con.permits),
-              len(con._blocked_log), float(con.capital),
+              len(con._blocked_log), _sponsor_paid(con),
               {t: con.towns[t].population for t in con.towns},
               {t: con.towns[t].water_supply for t in con.towns})
     snap = pub.collect_day(con, w.day, food=w)
     assert snap["day"] == 10
     assert len(snap["formation_signals"]) == len(con.towns)
     after = (len(con.operations), len(con.sites), len(con.permits),
-             len(con._blocked_log), float(con.capital),
+             len(con._blocked_log), _sponsor_paid(con),
              {t: con.towns[t].population for t in con.towns},
              {t: con.towns[t].water_supply for t in con.towns})
     assert before == after
@@ -177,7 +186,7 @@ def test_subsidy_split_keys_present_without_companies():
     out = pub.subsidy_split(w._construction())
     assert out["combined_subsidy_total"] is None
     assert out["split_residual_vs_combined"] is None
-    assert out["capital_total"] >= 0.0
+    assert out["sponsor_paid_total"] >= 0.0
     # operations_count excludes generators/distributors by definition
     # (production_diagnostics.py subsidy_split); the gate lets relief
     # paths open first, so count the non-relief operations.
@@ -248,8 +257,10 @@ def test_stock_aware_gate_reads_grain_stock():
 
 
 def test_water_writer_expands_only_on_blocks_and_charges_capital():
+    # Capital-pool replacement: the town government pays (uncapped),
+    # recorded as a "daily" water row. The old "broke: no capital,
+    # no expansion" case is gone: a second blocked day expands again.
     cw = _world()
-    cw.set_capital(TOWN_IRON, 10000.0)
     before = cw.towns[TOWN_IRON].water_supply
     cw._water_blocks_today = {}
     cw._expand_water_supply()
@@ -260,9 +271,15 @@ def test_water_writer_expands_only_on_blocks_and_charges_capital():
     assert cw.water_expansion_by_town[TOWN_IRON] == 6.0
     assert len(cw.water_expansion_log) == 1
     assert cw.water_expansion_log[0]["cost"] == 30.0
-    assert cw.pool_capital(cw._country_of_town(TOWN_IRON)) == 10000.0 - 30.0
-    # Broke: no capital, no expansion.
-    cw.set_capital(TOWN_IRON, 0.0)
+    rows = [r for r in cw.sponsor_decisions
+            if r.site_kind == "water" and r.decision_kind == "daily"]
+    assert len(rows) == 1
+    assert rows[0].amount == 30.0
+    assert rows[0].sponsor_kind == "government"
     cw._water_blocks_today = {TOWN_IRON: 1}
     cw._expand_water_supply()
-    assert cw.towns[TOWN_IRON].water_supply == before + 6.0
+    assert cw.towns[TOWN_IRON].water_supply == before + 12.0
+    assert len(cw.water_expansion_log) == 2
+    rows = [r for r in cw.sponsor_decisions
+            if r.site_kind == "water" and r.decision_kind == "daily"]
+    assert len(rows) == 2

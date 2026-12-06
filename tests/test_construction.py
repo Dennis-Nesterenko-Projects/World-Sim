@@ -44,7 +44,8 @@ def make_world():
 def stock_up(world):
     world.materials_stock = {"lumber": 10000.0, "metal": 10000.0,
                              "housing_material": 10000.0, "tools": 10000.0}
-    world.capital = 1000000.0
+    # Capital-pool replacement: no pool to seed (the government
+    # backstop is uncapped).
     # Lumber+metal warehouse lane: the site draw for lumber/metal
     # buys from a warehouse facility, not the pool. A bare
     # ConstructionWorld has no market/companies, so stock the
@@ -130,7 +131,6 @@ class TestConstruction(unittest.TestCase):
         self.assertIsNotNone(site)
         w.materials_stock = {"lumber": 0.0, "metal": 0.0,
                              "housing_material": 0.0, "tools": 0.0}
-        w.capital = 1000000.0
         w._advance_sites()
         self.assertEqual(site.progress, 0)
         self.assertGreaterEqual(site.stalled_days, 1)
@@ -154,7 +154,6 @@ class TestConstruction(unittest.TestCase):
         w.ledgers[TOWN_IRON].employed_skilled = 7.5
         op.tool_stock = 0.0
         w.materials_stock["tools"] = 0.0
-        w.capital = 100000.0
         w.step()
         self.assertEqual(op.tool_factor, 0.50)
         # TC1: post-fix the pool draw is deleted -- replenishment
@@ -167,12 +166,13 @@ class TestConstruction(unittest.TestCase):
         self.assertEqual(op.tool_factor, 0.50)
         self.assertEqual(w.tools_replenished_total, 0.0)
         self.assertEqual(w.tools_pool_draw_total, 0.0)
-        # Under the pre-fix control the old pool draw runs: the
-        # operation replenishes and the factor recovers.
+        # Capital-pool replacement: under the pre-fix control the
+        # old pool draw cannot run (the pool is deleted), so the
+        # operation does NOT replenish and the factor stays down.
         w._tc1_pre_fix_control = True
         w.step()
-        self.assertGreater(op.tool_stock, 0.0)
-        self.assertEqual(op.tool_factor, 1.0)
+        self.assertEqual(op.tool_stock, 0.0)
+        self.assertEqual(op.tool_factor, 0.50)
 
     def test_bootstrap_first_toolmaker(self):
         w = make_world()
@@ -215,7 +215,6 @@ class TestConstruction(unittest.TestCase):
         w.academia_stage = 1
         w.academia_stage_age = 10
         w.academia_town = TOWN_IRON
-        w.capital = 1000000.0
         stock_up(w)
         w._advance_academia()
         # Permit, not site yet.
@@ -224,7 +223,14 @@ class TestConstruction(unittest.TestCase):
         self.assertIsNotNone(site)
         self.assertEqual(site.academia_stage, 2)
         self.assertGreater(sum(site.materials_required.values()), 0)
-        spent_before = w.capital_spent_total
+        # Capital-pool replacement: the academia site opens
+        # under the build (government sponsor never stalls on
+        # balance), so it leaves cw.sites; its final capital_spent
+        # is kept in _site_spent_closed. Sum both.
+        def _spent():
+            return (sum(s.capital_spent for s in w.sites.values())
+                    + sum(getattr(w, "_site_spent_closed", {}).values()))
+        spent_before = _spent()
         for _ in range(site.duration):
             w._advance_sites()
         self.assertEqual(w.academia_stage, 2)
@@ -233,7 +239,7 @@ class TestConstruction(unittest.TestCase):
         led = w.ledgers[TOWN_IRON]
         self.assertEqual(led.students, 100.0)
         self.assertLessEqual(led.students, led.population - led.labour_pool + 1e-9)
-        self.assertGreater(w.capital_spent_total, spent_before)
+        self.assertGreater(_spent(), spent_before)
 
     def test_mine_closure_reduces_supply(self):
         w = make_world()
@@ -250,14 +256,20 @@ class TestConstruction(unittest.TestCase):
         self.assertGreater(w.ledgers[TOWN_IRON].displaced_lab, 0)
 
     def test_capital_is_spent_not_just_a_threshold(self):
+        # Capital-pool replacement: the sponsor-paid total rises and
+        # the site's capital_spent rises (no pool balance to read).
         w = make_world()
         w.try_form_site(TOWN_IRON, "food", "test")
         site = approve_pending(w)
         stock_up(w)
-        before = w.capital
+        def _paid(world):
+            return sum(float(r.amount) for r in world.sponsor_decisions
+                       if r.decision_kind in ("daily", "seed", "premises",
+                                              "subsidy", "topup"))
+        before = _paid(w)
         w._advance_sites()
-        self.assertLess(w.capital, before)
-        self.assertGreater(w.capital_spent_total, 0)
+        self.assertGreater(_paid(w), before)
+        self.assertGreater(site.capital_spent, 0)
 
     def test_duration_by_size(self):
         self.assertEqual(_duration_for(8.0), 2)
@@ -338,7 +350,7 @@ class TestWarehouseFacilities(unittest.TestCase):
             w.facilities["wh_b"] = b
             w.facilities["wh_a"] = a
             drawn = w.draw_from_warehouses(TOWN_IRON, _g,
-                                           15.0, "capital", "stonemont")
+                                           15.0, "government", "town_fenley")
             assert drawn == 15.0
             assert a.stock[_g] == 0.0
             assert a.sold[_g] == 10.0
@@ -346,7 +358,7 @@ class TestWarehouseFacilities(unittest.TestCase):
             assert b.sold[_g] == 5.0
             assert len(w._warehouse_sales_pending) == 2
             assert w._warehouse_sales_pending[0]["facility_id"] == "wh_a"
-            assert w._warehouse_sales_pending[0]["payer_kind"] == "capital"
+            assert w._warehouse_sales_pending[0]["payer_kind"] == "government"
             del w.facilities["wh_a"]
             del w.facilities["wh_b"]
             w._warehouse_sales_pending = []
@@ -357,16 +369,16 @@ class TestWarehouseFacilities(unittest.TestCase):
             a = self._facility("wh_a", TOWN_IRON, _g, stock=4.0)
             w.facilities["wh_a"] = a
             assert w.draw_from_warehouses(TOWN_IRON, _g,
-                                          10.0, "capital", "stonemont") == 4.0
+                                          10.0, "government", "town_fenley") == 4.0
             assert a.stock[_g] == 0.0
             # No facility in town, and a building facility, draw nothing.
             assert w.draw_from_warehouses(TOWN_GRAIN, _g,
-                                          5.0, "capital", "stonemont") == 0.0
+                                          5.0, "government", "town_fenley") == 0.0
             building = self._facility("wh_c", TOWN_IRON, _g, stock=9.0,
                                       status="building")
             w.facilities["wh_c"] = building
             assert w.draw_from_warehouses(TOWN_IRON, _g,
-                                          5.0, "capital", "stonemont") == 0.0
+                                          5.0, "government", "town_fenley") == 0.0
             del w.facilities["wh_a"]
             del w.facilities["wh_c"]
 

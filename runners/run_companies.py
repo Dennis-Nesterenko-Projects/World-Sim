@@ -51,6 +51,16 @@ DAYS = 75
 SEED = 20261024
 
 
+def _sponsor_paid_total(cw) -> float:
+    """Cumulative sponsor-paid construction funding (the
+    replacement for the deleted pool balance): sum of
+    SponsorDecision paid amounts (payment kinds only)."""
+    return float(sum(
+        float(r.amount) for r in getattr(cw, "sponsor_decisions", [])
+        if r.decision_kind in ("daily", "seed", "premises",
+                               "subsidy", "topup")))
+
+
 def run() -> None:
     world = ExchangeWorld(seed=SEED)
     comp = world.comp
@@ -81,7 +91,7 @@ def run() -> None:
                         for cid, c in comp.registry.companies.items()}
         cash_before = {cid: c.cash
                        for cid, c in comp.registry.companies.items()}
-        capital_before = cw.capital
+        capital_before = _sponsor_paid_total(cw)
         if day == 22:
             uw.cw.towns[TOWN_IRON].resources["coal"] = 100
             uw.events.append(UnifiedEvent(
@@ -102,7 +112,7 @@ def run() -> None:
                         "cash_before": cash_before.get(cid, 0.0),
                         "cash_after": c.cash,
                         "capital_before": capital_before,
-                        "capital_after": cw.capital,
+                        "capital_after": _sponsor_paid_total(cw),
                     }
                     break
         # Firsts.
@@ -177,7 +187,8 @@ def run() -> None:
         # Daily snapshot.
         snap = {
             "day": day, "ops": len(cw.operations),
-            "capital": cw.capital, "academia": cw.academia_stage,
+            "capital": _sponsor_paid_total(cw),
+            "academia": cw.academia_stage,
             "companies": len(comp.registry.companies),
             "companies_op": len([c for c in comp.registry.companies.values()
                                  if c.status == "operating"]),
@@ -198,7 +209,7 @@ def run() -> None:
         daily.append(snap)
         (VAULT / "Reports" / "Days" / f"Day_{day:03d}.md").write_text(
             f"# Day {day}\n\n"
-            f"- Operations: {snap['ops']}, construction investment capital: "
+            f"- Operations: {snap['ops']}, sponsor-paid construction funding: "
             f"${snap['capital']:,.2f}, academia stage: {snap['academia']}\n"
             f"- Companies: {snap['companies']} total, {snap['companies_op']} operating; "
             f"corporations: {snap['corps']}\n"
@@ -478,8 +489,8 @@ def run() -> None:
         f"- One labelled run-scenario event only: day-22 the iron town coal seam thinning 300 -> 100.\n"
         f"- No company formation, listing, trade, price move, or bankruptcy was scripted for a specific company.\n\n"
         "## The fix for the courts-run regression — plainly\n\n"
-        f"- Construction end state: {ops} operations, construction investment capital "
-        f"${cw.capital:,.2f}, academia stage {cw.academia_stage} "
+        f"- Construction end state: {ops} operations, sponsor-paid construction funding "
+        f"${_sponsor_paid_total(cw):,.2f}, academia stage {cw.academia_stage} "
         f"(graduates {cw.graduates_total:.0f}).\n"
         "- Services run (comparison): 157 operations, $43,747, stage 3. "
         "Courts run (comparison): 29 operations, $1,753, stage 0.\n"
@@ -504,13 +515,13 @@ def run() -> None:
         f"(first: {firsts.get('corporation', ('?', '?'))}).\n"
         f"- Total company cash: ${total_company_cash:,.2f}; total corporation cash: "
         f"${total_corp_cash:,.2f}; governments treasuries total: ${gov_cash:,.2f}; "
-        f"bank cash total: ${bank_cash:,.2f}; construction investment capital: "
-        f"${cw.capital:,.2f}.\n"
-        f"- Investment transfers (operating cash -> investment capital): "
-        f"${comp.investment_transfers_total:,.2f}; mine subsidies from investment capital: "
+        f"bank cash total: ${bank_cash:,.2f}; sponsor-paid construction funding: "
+        f"${_sponsor_paid_total(cw):,.2f}.\n"
+        f"- Mine subsidies (government sponsor): "
         f"${comp.mine_subsidies_total:,.2f}.\n"
         "- Reconciliation: every transfer is accounted for as company cash, corporation "
-        "cash, government treasuries, bank cash, or investment capital, except by "
+        "cash, government treasuries, bank cash, or sponsor-paid construction funding, "
+        "except by "
         "documented production margins (operating revenue, utility billing, service "
         "revenue) and government spending/taxation.  Lantern company cash deltas are "
         "their own supply-chain flows, not bracket-taxed (see Caveats).\n\n"
@@ -644,7 +655,7 @@ def run() -> None:
         "or ticker lists.\n")
 
     print(f"\nDone. Vault: {VAULT}")
-    print(f"Ops {ops}, capital ${cw.capital:,.2f}, academia {cw.academia_stage}, "
+    print(f"Ops {ops}, capital ${_sponsor_paid_total(cw):,.2f}, academia {cw.academia_stage}, "
           f"companies {len(comp.registry.companies)}, corps "
           f"{len(comp.registry.corporations)}, listings {len(world.listings)}, "
           f"trades {len(world.trades_list)}, validate {passed}")

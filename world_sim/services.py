@@ -630,33 +630,43 @@ class ServicesWorld:
                 self.day, "service_premises_stalled", biz.name,
                 f"premises stalled: materials short {short}"))
             return "stalled"
-        # Cash: market premises from pooled construction
-        # capital; public premises from the funding town
-        # government (its budget moves, as required).
+        # Cash: market premises are NOT paid from a pool
+        # (deleted); the cost still accrues (cost_total) and the
+        # service business's own Company bears it via the
+        # _merge_day wage residual once operating. No stall on
+        # cash: the company has no money during premises (its
+        # company forms only when operating), so a cash gate here
+        # would freeze formation forever. Public premises are
+        # paid by the funding town government (uncapped),
+        # recorded as a "premises" row.
         if biz.funding == "public":
-            gov = self.gov.governments[f"town_{biz.town.lower()}"]
-            gov.add_spending(daily_cost)
+            _pgov = f"town_{biz.town.lower()}"
+            _pb, _pa = self.cw._debit_sponsor(
+                "government", _pgov, biz.town, daily_cost)
+            self.cw.record_sponsor_decision(
+                day=self.day, site_id=biz.entity_id,
+                site_kind="service", town=biz.town,
+                country_id=self.cw._country_of_town(biz.town),
+                permit_id="", sponsor_id=_pgov,
+                sponsor_kind="government",
+                rule_fired="government-primary",
+                decision_kind="premises", amount=daily_cost,
+                sponsor_cash_before=_pb, sponsor_cash_after=_pa,
+                formed_reason="")
             biz.cost_total += daily_cost
         else:
-            if self.cw.capital_of(biz.town) < daily_cost:
-                biz.premises_stalled_days += 1
-                self.events.append(ServiceEvent(
-                    self.day, "service_premises_stalled", biz.name,
-                    "premises stalled: construction capital short"))
-                return "stalled"
-            self.cw.add_capital(biz.town, -daily_cost)
             biz.cost_total += daily_cost
         for k, need_amt in daily_mats.items():
             if k in ("lumber", "metal", "housing_material"):
                 # Public premises: the funding town government
-                # pays. Market premises: country construction
-                # capital pays (as for the daily cost).
+                # pays. Market premises: the service business
+                # itself pays (its own cash, via the "service"
+                # buyer; settles once operating).
                 if biz.funding == "public":
                     _pk, _pid = ("government",
                                  f"town_{biz.town.lower()}")
                 else:
-                    _pk, _pid = ("capital",
-                                 self.cw._country_of_town(biz.town))
+                    _pk, _pid = ("service", biz.entity_id)
                 self.cw.draw_from_warehouses(
                     biz.town, k, need_amt, _pk, _pid)
             else:

@@ -58,17 +58,26 @@ def test_court_payment_from_company_not_capital():
     comp = Company(entity_id="company_0001", name="Payer Works",
                    town=TOWN_IRON, kind="construction", cash=1000.0)
     reg.add(comp)
-    capital_before = w.cw.capital
+    # Capital-pool replacement: court payments must not touch the
+    # sponsor record (no SponsorDecision row, no paid-amount change).
+    rows_before = len(w.cw.sponsor_decisions)
+    paid_before = sum(float(r.amount) for r in w.cw.sponsor_decisions
+                      if r.decision_kind in ("daily", "seed", "premises",
+                                             "subsidy", "topup"))
     paid = base._pay("Payer Works", f"{TOWN_IRON} Town Council", 400.0,
                      TOWN_IRON)
     assert paid == 400.0
     assert comp.cash == 600.0
-    assert w.cw.capital == capital_before  # capital untouched
-    # A party with no cash account pays nothing, never from capital.
+    assert len(w.cw.sponsor_decisions) == rows_before
+    # A party with no cash account pays nothing, never created.
     paid2 = base._pay(f"Offender — {TOWN_IRON}", f"{TOWN_IRON} Town Council",
                       400.0, TOWN_IRON)
     assert paid2 == 0.0
-    assert w.cw.capital == capital_before
+    assert len(w.cw.sponsor_decisions) == rows_before
+    paid_after = sum(float(r.amount) for r in w.cw.sponsor_decisions
+                     if r.decision_kind in ("daily", "seed", "premises",
+                                            "subsidy", "topup"))
+    assert paid_after == paid_before
 
 
 def test_court_payment_capped_by_company_and_corp_cash():
@@ -277,7 +286,11 @@ def test_store_formation_on_unmet_food_demand():
         comp = w.registry.companies[st.company_id]
         assert comp.kind == "store"
         # Cash seed: the company can buy (zero cash buys nothing).
-        assert comp.cash == 1000.0
+        # Capital-pool replacement: the $1000 seed is paid at
+        # formation and the $50/day premises (store Company own
+        # cash, RULED) is charged in the same step, so cash is
+        # 950.0 after day 1 (parent: premises from the pool).
+        assert comp.cash == 950.0
     # One per town: a second step forms none.
     w._step_stores()
     assert len(w.stores) == 3
@@ -334,7 +347,11 @@ def test_companies_run_short():
     w = CompaniesWorld(seed=20261024)
     w.run(20)
     assert len(w.registry.companies) > 0
-    assert w.cw.capital >= 0  # investment capital never negative here
+    # Capital-pool replacement: no company sponsor ever goes negative
+    # (the sponsor-balance stall is the guard).
+    assert all(float(r.sponsor_cash_after) >= -1e-9
+               for r in w.cw.sponsor_decisions
+               if r.sponsor_kind == "company")
     # Court payments from capital stay 0 when the registry is active.
     assert w.capital_court_payments_total == 0.0
     # At least one waste hauler or utility is forming by day 20
@@ -532,7 +549,8 @@ def test_refuse_site_retention_opened_site():
     del w.cw.sites["site_test_open"]
     w._refuse_from_sites()
     assert w.site_refuse.get("site_test_open") == 6.0
-    # A hauler clears it via the snapshot town (capital leg).
+    # A hauler clears it via the snapshot town (government leg:
+    # the site opened and its op is gone, so the town government pays).
     comp = Company(entity_id="company_9999", name=f"{TOWN_IRON} Waste Hauling",
                    town=TOWN_IRON, kind="waste_hauling", sector="waste",
                    cash=1000.0)
@@ -549,7 +567,7 @@ def test_refuse_site_retention_opened_site():
     assert w.site_refuse_hauled["site_test_open"] == 6.0
     row = w.refuse_fee_rows[0]
     assert row["stream"] == "construction"
-    assert row["payer_kind"] == "capital"
+    assert row["payer_kind"] == "government"
     assert row["requested"] == 12.0 and row["amount"] == 12.0
 
 
@@ -577,23 +595,22 @@ def test_refuse_fee_paid_equals_billed_both_legs():
     comp.capacity = 25.0
     w.waste_haulers.append(hauler)
     gov_before = w.gov.governments[f"town_{TOWN_IRON.lower()}"].treasury
-    cap_before = w.cw.capital_of(TOWN_IRON)
     w._step_waste_hauling()
     assert len(w.refuse_fee_rows) == 2
     by_stream = {r["stream"]: r for r in w.refuse_fee_rows}
-    assert by_stream["construction"]["payer_kind"] == "capital"
+    # Capital-pool replacement: the construction site has no sponsor
+    # (manually placed), so the town government pays both legs.
+    assert by_stream["construction"]["payer_kind"] == "government"
     assert by_stream["construction"]["requested"] == 20.0
     assert by_stream["construction"]["amount"] == 20.0
     assert by_stream["demolition"]["payer_kind"] == "government"
     assert by_stream["demolition"]["requested"] == 20.0
     assert by_stream["demolition"]["amount"] == 20.0
     assert not w.refuse_fee_shortfalls
-    # Payer balances moved by exactly the billed fees (capital leg);
-    # the government also receives small tax credits, so its net
-    # move is bounded, not exact.
-    assert w.cw.capital_of(TOWN_IRON) == cap_before - 20.0
+    # The government paid both fees ($40); it also receives small
+    # tax credits, so its net move is bounded, not exact.
     gov_after = w.gov.governments[f"town_{TOWN_IRON.lower()}"].treasury
-    assert gov_after <= gov_before - 15.0
+    assert gov_after <= gov_before - 35.0
     # The hauler received each fee net of tax.
     rate, _rates = w._refuse_fee_tax_rate(TOWN_IRON)
     assert hauler.revenue_total == 40.0 - 40.0 * rate
@@ -619,6 +636,13 @@ def test_refuse_capacity_binds_and_overflow_yard():
 
 
 def test_refuse_fee_shortfall_blocks_haul():
+    # Fix #8 re-scope (panel #12 Q2(e); ruled panel #7 Q2): the
+    # government leg settles the FULL fee even when the treasury is
+    # negative (deficit by design), so the haul proceeds and no
+    # shortfall is recorded. The shortfall-BLOCKS-haul invariant
+    # moves to a company payer (probe company_leg: billed $20.00,
+    # paid $10.00, haul blocked, shortfall gap).
+    # Government leg (verbatim probe setup).
     w = CompaniesWorld(seed=20261024)
     # Drain the town treasury (the demolition leg's payer) via its
     # own spending method, so the government still reconciles.
@@ -637,16 +661,61 @@ def test_refuse_fee_shortfall_blocks_haul():
     comp.capacity = 15.0
     w.waste_haulers.append(hauler)
     w._step_waste_hauling()
-    # No take: the fee cannot be covered, so the haul is skipped.
-    assert w.town_demolition_refuse[TOWN_IRON] == 30.0
-    assert w.waste_hauled_by_stream["demolition"] == 0.0
-    assert not w.refuse_fee_rows
-    assert len(w.refuse_fee_shortfalls) == 1
-    assert w.refuse_fee_shortfalls[0]["fee"] == 30.0
-    assert w.refuse_fee_shortfalls[0]["paid"] == 0.0
-    # A shortfall is a loud validate failure, not a silent remainder.
+    # Government pays the $30.00 fee in full; the haul proceeds.
+    assert w.town_demolition_refuse[TOWN_IRON] == 15.0
+    assert w.waste_hauled_by_stream["demolition"] == 15.0
+    assert len(w.refuse_fee_rows) == 1
+    assert w.refuse_fee_rows[0]["amount"] == 30.0
+    assert w.refuse_fee_rows[0]["requested"] == 30.0
+    assert w.refuse_fee_rows[0]["payer_kind"] == "government"
+    assert not w.refuse_fee_shortfalls
+    assert abs(w.gov.governments[f"town_{TOWN_IRON.lower()}"].treasury
+               - (-29.30481818181818)) < 1e-6
     _, _, gaps = w.validate()
-    assert any("refuse fee shortfall" in g for g in gaps)
+    assert not any("refuse fee shortfall" in g for g in gaps)
+    # Company-payer leg: the shortfall invariant (probe company_leg).
+    from world_sim.construction import CSite
+    w2 = CompaniesWorld(seed=20261024)
+    sponsor = Company(entity_id="company_test_low",
+                      name="Test Low Cash Sponsor",
+                      town=TOWN_IRON, kind="construction", sector="tools",
+                      cash=10.0)
+    w2.registry.add(sponsor)
+    site = CSite(entity_id="site_test_fee_c", name="Test Site",
+                 town=TOWN_IRON, output="tools", planned_capacity=10.0,
+                 planned_workforce=10.0, labourers=7.0, skilled=3.0,
+                 price=10.0, margin=1.0, sector="Tools", suppliers={},
+                 transport="", materials_required={})
+    site.sponsor_kind = "company"
+    site.sponsor_id = "company_test_low"
+    site.sponsor_rule = "company-pick"
+    w2.cw.sites["site_test_fee_c"] = site
+    w2._site_town_snapshot["site_test_fee_c"] = TOWN_IRON
+    w2.site_refuse["site_test_fee_c"] = 10.0
+    w2.site_refuse_generated["site_test_fee_c"] = 10.0
+    comp2 = Company(entity_id="company_9999",
+                    name=f"{TOWN_IRON} Waste Hauling",
+                    town=TOWN_IRON, kind="waste_hauling", sector="waste",
+                    cash=1000.0)
+    w2.registry.add(comp2)
+    hauler2 = WasteHauler(company_id=comp2.entity_id, town=TOWN_IRON,
+                          status="operating")
+    comp2.staff = 3.0
+    comp2.capacity = 25.0
+    w2.waste_haulers.append(hauler2)
+    w2._step_waste_hauling()
+    # Shortfall blocks the haul: nothing hauled, no fee row, the
+    # shortfall is recorded and validate() flags it.
+    assert w2.waste_hauled_by_stream["construction"] == 0.0
+    assert w2.site_refuse["site_test_fee_c"] == 10.0
+    assert not w2.refuse_fee_rows
+    assert len(w2.refuse_fee_shortfalls) == 1
+    assert w2.refuse_fee_shortfalls[0]["fee"] == 20.0
+    assert w2.refuse_fee_shortfalls[0]["paid"] == 10.0
+    assert w2.refuse_fee_shortfalls[0]["payer_kind"] == "company"
+    assert float(sponsor.cash) == 10.0
+    _, _, gaps2 = w2.validate()
+    assert any("refuse fee shortfall" in g for g in gaps2)
 
 
 def test_refuse_derived_disposal_and_no_pool_dict():

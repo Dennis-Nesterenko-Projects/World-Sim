@@ -60,20 +60,25 @@ def _deficit_op(world):
 
 
 def test_pool_draw_alarm_post_fix_and_control():
-    # Control ON: the old pool draw runs, the alarm stays off.
+    # Capital-pool replacement: the control can no longer reproduce
+    # the pool draw (the pool is deleted), so control ON now draws
+    # nothing and the alarm stays off. The alarm itself is tested
+    # by injecting a drawn day.
     w = build_construction_world()
     op = _deficit_op(w)
     w.materials_stock["tools"] = 100.0
-    w.capital = 100000.0
     w._tc1_pre_fix_control = True
     w.step()
-    assert w.tools_pool_draw_total > 0.0
-    assert w.tools_day[1]["pool_drawn"] > 0.0
+    assert w.tools_pool_draw_total == 0.0
+    assert w.tools_day[1]["pool_drawn"] == 0.0
     _report = w.validate()
     gaps = _report.gaps
     assert not any("TC1: pool tool draw" in g for g in gaps)
-    # Same record, flag OFF: the alarm fires on the drawn day.
+    # Inject a drawn day: the alarm fires on it. The alarm is
+    # off while the pre-fix control is on (validate() skips the
+    # check there), so turn the control off first.
     w._tc1_pre_fix_control = False
+    w.tools_day[1]["pool_drawn"] = 1.0
     _report = w.validate()
     gaps = _report.gaps
     assert any("TC1: pool tool draw" in g for g in gaps)
@@ -83,7 +88,6 @@ def test_pool_draw_alarm_post_fix_and_control():
     w2 = build_construction_world()
     _deficit_op(w2)
     w2.materials_stock["tools"] = 100.0
-    w2.capital = 100000.0
     w2.step()
     assert w2.tools_pool_draw_total == 0.0
     assert w2.tools_day[1]["pool_drawn"] == 0.0
@@ -149,12 +153,12 @@ def test_producer_cash_paid_via_market(canonical75):
     wh_rows = [r for r in market.spot_settlements if str(r["good"]) == "tools" and str(r["buyer_id"]).startswith("warehouse:")]; assert len(wh_rows) > 0; assert all(float(r["amount_paid"]) > 0 for r in wh_rows)
 
 
-def test_pre_fix_control_reproduces_pool_draw():
-    # Control ON, 75 days: the old pool draw runs and tools are
-    # added to the pool (the bypass this lane replaces). The flag
-    # is set before the first step. (30 days is too short: no
-    # operation has a tool deficit yet in the first month, so
-    # even the old behaviour draws nothing there.)
+def test_pre_fix_control_cannot_reproduce_pool_draw():
+    # Capital-pool replacement: control ON, 75 days -- the old pool
+    # draw cannot run (the pool is deleted), so no tools are drawn,
+    # produced, or replenished from it, and the alarm stays off.
+    # (30 days is too short: no operation has a tool deficit yet in
+    # the first month, so even the old behaviour draws nothing there.)
     f5 = F5World(seed=SEED)
     world = HouseholdCashWorld(base=f5)
     f5.fertility.cw._tc1_pre_fix_control = True
@@ -162,9 +166,9 @@ def test_pre_fix_control_reproduces_pool_draw():
     for _day in range(1, 76):
         world.step()
     cw = f5.fertility.cw
-    assert cw.tools_pool_draw_total > 0.0
-    assert cw.tools_replenished_total > 0.0
-    assert cw.tools_produced_total > 0.0
+    assert cw.tools_pool_draw_total == 0.0
+    assert cw.tools_replenished_total == 0.0
+    assert cw.tools_produced_total == 0.0
     gaps = cw.validate().gaps
     assert not any("TC1: pool tool draw" in g for g in gaps)
 
@@ -209,17 +213,18 @@ def test_lantern_stock_identity():
     assert w.lantern_tool_factor() in (1.0, 0.85, 0.70)
 
 
-def test_country_capital_never_negative_360d():
-    # TC1 FIX (SE-panel ruling register 2845-2887 Q2): country capital
-    # must stay >= 0.0 on every day of the 360-day run. The market
-    # affordability cap is the primary guard; the charge_capital /
-    # add_capital floor is the backstop. Measured on the capped code:
-    # min capital 0.0, zero negative days (~58s).
+def test_company_sponsor_never_negative_360d():
+    # Capital-pool replacement (TC1 FIX ruling, register 2845-2887
+    # Q2, re-scoped): company sponsors must never go negative on
+    # any day of the 360-day run. The sponsor-balance stall is the
+    # guard; government sponsors run deficits by design and are
+    # recorded, never silent (~58s).
     f5 = F5World(seed=SEED)
     world = HouseholdCashWorld(base=f5)
     cw = f5.fertility.cw
-    min_capital = None
     negative_days = []
+    gov_rows = 0
+    seen = 0
     for day in range(1, 361):
         if day == 22:
             try:
@@ -227,10 +232,12 @@ def test_country_capital_never_negative_360d():
             except Exception:
                 pass
         world.step()
-        cw._ensure_pools()
-        day_min = min(cw.capital_by_country.values())
-        min_capital = day_min if min_capital is None else min(min_capital, day_min)
-        if day_min < 0.0:
-            negative_days.append(day)
+        for row in cw.sponsor_decisions[seen:]:
+            if row.sponsor_kind == "company":
+                if row.sponsor_cash_after < -1e-9:
+                    negative_days.append((day, row.site_id))
+            elif row.sponsor_kind == "government":
+                gov_rows += 1
+        seen = len(cw.sponsor_decisions)
     assert negative_days == []
-    assert min_capital is not None and min_capital >= 0.0
+    assert gov_rows > 0

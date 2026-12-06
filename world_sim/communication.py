@@ -337,7 +337,6 @@ class CommunicationLayer:
         paths. (The telecom steps after the market buy, so its
         retry is the next day's own step; the deferral only
         keeps the stock-out day out of the stall count.)"""
-        gov = self.gov.governments.get(f"town_{town.lower()}")
         # Lumber+metal warehouse lane (Q1 rule 9): lumber +
         # metal are bought from the town's warehouses (a real
         # sale at clearing + delivery fee), not drawn from the
@@ -361,15 +360,37 @@ class CommunicationLayer:
                 return "deferred"
             node.premises_stalled_days += 1
             return "stalled"
-        if gov is not None:
-            gov.add_spending(200.0 / 3.0)
+        # Capital-pool replacement: the town government pays
+        # the $200/3-per-day premises (uncapped), recorded as a
+        # "premises" row.
+        _pgov = f"town_{town.lower()}"
+        _pb, _pa = self.cw._debit_sponsor(
+            "government", _pgov, town, 200.0 / 3.0)
+        self.cw.record_sponsor_decision(
+            day=self.day, site_id=node.company_id,
+            site_kind="telecom", town=town,
+            country_id=self.cw._country_of_town(town), permit_id="",
+            sponsor_id=_pgov, sponsor_kind="government",
+            rule_fired="government-primary",
+            decision_kind="premises", amount=200.0 / 3.0,
+            sponsor_cash_before=_pb, sponsor_cash_after=_pa,
+            formed_reason="")
         if not node.seed_paid:
-            # Pay the $500 seed now, on the first day the
-            # warehouse has stock.
-            _tseed = min(500.0, self.cw.capital_of(town))
-            if _tseed > 0:
-                self.cw.add_capital(town, -_tseed)
-                self.registry.companies[node.company_id].cash += _tseed
+            # Capital-pool replacement: the town government pays
+            # the $500 seed in full (uncapped), recorded as a
+            # "seed" row. The node's company receives it.
+            _tb, _ta = self.cw._debit_sponsor(
+                "government", _pgov, town, 500.0)
+            self.registry.companies[node.company_id].cash += 500.0
+            self.cw.record_sponsor_decision(
+                day=self.day, site_id=node.company_id,
+                site_kind="telecom", town=town,
+                country_id=self.cw._country_of_town(town), permit_id="",
+                sponsor_id=_pgov, sponsor_kind="government",
+                rule_fired="government-primary",
+                decision_kind="seed", amount=500.0,
+                sponsor_cash_before=_tb, sponsor_cash_after=_ta,
+                formed_reason="")
             node.seed_paid = True
         self.cw.draw_from_warehouses(
             town, "lumber", 2.0, "company", node.company_id)

@@ -9,10 +9,10 @@ proto-practice, then formalisation, then a life cycle.
 PROBLEM -> PROTO-PRACTICE -> FORMALISATION -> LIFE CYCLE
 ----------------------------------------------------------
 * Problem (bank): enterprises hold idle cash while construction
-  sites stall for capital.  The binding constraint in every
-  previous run is capital / tools / materials, and construction
+  sites stall for sponsor funding.  The binding constraint in every
+  previous run is sponsor cash / tools / materials, and construction
   sites stall for days; at the same time operating margins
-  accumulate as capital.  That surplus + shortage pair is the
+  accumulate as company cash.  That surplus + shortage pair is the
   problem a credit institution solves.
 * Proto-practice (bank): merchants / enterprises in a town lend
   informally to stalled sites.  A proto-bank is tracked per town
@@ -31,14 +31,16 @@ PROBLEM -> PROTO-PRACTICE -> FORMALISATION -> LIFE CYCLE
   (hired only up to the free pool, so the ledger still
   reconciles), written rules, members (depositors), and a
   legitimacy score.
-* Life cycle (bank): an operating bank takes deposits (a real
-  transfer from construction capital, not created money),
-  makes loans (to stalled construction sites in its town,
-  recorded with principal, term, rate, borrower site and
-  town grievance at origination), collects repayments
-  (principal + interest, paid from construction capital),
-  and can default and fail.  Interest EMERGES from capital
-  supply vs borrowing demand (see interest_rate below), it
+* Life cycle (bank): an operating bank takes deposits only
+  from its own premises-era balances (the construction-capital
+  deposit leg is deleted with the pool; deposits grow only via
+  loan repayments returning cash to the bank), makes loans (to
+  stalled construction sites in its town, recorded with
+  principal, term, rate, borrower site and town grievance at
+  origination), collects repayments (principal + interest, paid
+  from the borrower's company or the site's sponsor), and can
+  default and fail.  Interest EMERGES from capital supply vs
+  borrowing demand (see interest_rate below), it
   is not a constant.  A default reduces bank equity; if
   equity falls below zero the bank fails, depositors lose
   the shortfall between deposits and remaining cash, staff
@@ -69,14 +71,15 @@ GovernmentsWorld._new_routed, i.e. the same routed-permit
 machinery as county / state / country facilities, at town
 level for a single-town institution.
 
-MONEY CONSERVATION (banks): deposits are deducted from
-construction capital when taken; a loan disbursement adds
-its principal back to construction capital (the borrower
+MONEY CONSERVATION (banks): deposits are NOT deducted from
+construction capital (the pool leg is deleted with the pool);
+a loan disbursement adds its principal to the borrower's site
+sponsor (company cash or government treasury -- the borrower
 can now pay site costs); a repayment deducts principal +
-interest from construction capital and adds it to bank
-cash, with the interest portion added to bank equity.
-A default removes the remaining principal from loans
-outstanding and from equity, with no cash movement.
+interest from the borrower's company (or the site's sponsor)
+and adds it to bank cash, with the interest portion added to
+bank equity. A default removes the remaining principal from
+loans outstanding and from equity, with no cash movement.
 Hence at all times: bank cash + loans outstanding =
 deposits + equity (up to rounding), i.e. loans <=
 deposits + equity.  Validation checks this, and the run
@@ -571,8 +574,9 @@ class InstitutionsWorld:
         lumber/metal-only shortage defers (no stall recorded)
         when allow_defer, for a same-day retry after the
         afternoon warehouse buy; payer: the bank itself for a
-        bank, country construction capital for a union. Body is
-        the former _advance_premises loop body, unchanged for
+        bank, the union fund (if sufficient) else the town
+        government for a union hall. Body is the former
+        _advance_premises loop body, unchanged for
         non-deferred paths."""
         # Daily share is total / ORIGINAL duration, not total /
         # remaining days: dividing by remaining days would
@@ -614,13 +618,13 @@ class InstitutionsWorld:
             if k in ("lumber", "metal", "housing_material"):
                 # Bank premises: the bank itself pays (own cash,
                 # via the "institution" buyer). Union hall: the
-                # country construction capital pays (its members'
-                # contributions, as for the daily cost).
+                # town government pays (the union fund covers the
+                # daily cost; the draw is a government payment).
                 if inst.kind == "bank":
                     _pk, _pid = "institution", inst.entity_id
                 else:
-                    _pk, _pid = ("capital",
-                                 self.cw._country_of_town(inst.town))
+                    _pk, _pid = ("government",
+                                 f"town_{inst.town.lower()}")
                 self.cw.draw_from_warehouses(
                     inst.town, k, need, _pk, _pid)
             else:
@@ -628,14 +632,29 @@ class InstitutionsWorld:
                     0.0, self.cw.materials_of(inst.town)[k] - need)
             inst.premises_materials_done[k] = inst.premises_materials_done.get(k, 0.0) + need
         # Premises cost is paid from bank equity / union fund
-        # seed (bank) or from construction capital for a union
-        # hall (its members' contributions, recorded here).
+        # seed (bank) or from the union fund for a union hall;
+        # when the fund is short the town government pays the full
+        # daily cost (uncapped), recorded as a "premises" row.
+        # Bank premises are UNCHANGED (own cash/equity).
         if inst.kind == "bank":
             inst.equity = max(0.0, inst.equity - daily_cost)
             inst.cash = max(0.0, inst.cash - daily_cost)
+        elif inst.fund >= daily_cost:
+            inst.fund -= daily_cost
         else:
-            self.cw.set_capital(inst.town, max(
-                0.0, self.cw.capital_of(inst.town) - daily_cost))
+            _ugov = f"town_{inst.town.lower()}"
+            _ub, _ua = self.cw._debit_sponsor(
+                "government", _ugov, inst.town, daily_cost)
+            self.cw.record_sponsor_decision(
+                day=self.day, site_id=inst.entity_id,
+                site_kind="union", town=inst.town,
+                country_id=self.cw._country_of_town(inst.town),
+                permit_id="", sponsor_id=_ugov,
+                sponsor_kind="government",
+                rule_fired="government-primary",
+                decision_kind="premises", amount=daily_cost,
+                sponsor_cash_before=_ub, sponsor_cash_after=_ua,
+                formed_reason="")
         inst.premises_days_remaining -= 1
         if inst.premises_days_remaining <= 0:
             lab, sk = self._hire_staff(inst.town, inst.staff)
@@ -680,13 +699,14 @@ class InstitutionsWorld:
 
     def _make_loan(self, bank: Institution) -> Optional[Loan]:
         town = bank.town
-        # Prefer a site whose stall reasons include capital, then
-        # any stalled site in town, then any site in town.
+        # Prefer a site whose stall reasons include a sponsor
+        # shortfall, then any stalled site in town, then any site
+        # in town.
         candidates = [s for s in self.cw.sites.values() if s.town == town]
         if not candidates:
             return None
         def _key(site):
-            cap = any("capital" in r for r in site.stall_reasons)
+            cap = any("sponsor" in r for r in site.stall_reasons)
             return (0 if cap else 1, -site.stalled_days)
         site = sorted(candidates, key=_key)[0]
         if any(l.borrower_site_id == site.entity_id and l.status == "active"
@@ -713,10 +733,26 @@ class InstitutionsWorld:
         bank.loans.append(loan)
         bank.cash -= amount
         bank.loans_outstanding += amount
-        # Loan money enters construction capital: the borrower can
-        # now pay site costs that were capital-stalled.  This is
-        # the transfer that makes a loan-funded opening possible.
-        self.cw.add_capital(town, amount)
+        # Loan money enters the borrower's site sponsor: the
+        # borrower can now pay site costs that were sponsor-stalled.
+        # This is the transfer that makes a loan-funded opening
+        # possible. The loan record is the trace (no SponsorDecision
+        # row: no "loan" decision_kind in the ruled domain).
+        _sk = site.sponsor_kind or "government"
+        _sid = site.sponsor_id or f"town_{town.lower()}"
+        if _sk == "company":
+            _reg = getattr(self.cw, "company_registry", None)
+            _comp = (_reg.companies.get(_sid)
+                     if _reg is not None else None)
+            if _comp is not None:
+                _comp.cash += amount
+            else:
+                # Sponsor company gone: the town government holds
+                # the loan money instead (the site's backstop).
+                self.cw._credit_government(
+                    f"town_{town.lower()}", amount)
+        else:
+            self.cw._credit_government(_sid, amount)
         self.events.append(InstEvent(
             self.day, "loan_made", bank.name,
             f"loan {loan.entity_id} to {site.name} in {town}: "
@@ -744,16 +780,12 @@ class InstitutionsWorld:
             if bank.kind != "bank" or bank.status != "operating":
                 continue
             town = bank.town
-            # Deposits: a share of today's town margins, a real
-            # transfer from construction capital (not created money).
-            margins = self._town_margins(town)
-            deposit = min(300.0, max(0.0, margins * 0.03),
-                          max(0.0, self.cw.capital_of(town) * 0.05))
-            if deposit > 0:
-                self.cw.add_capital(town, -deposit)
-                bank.deposits += deposit
-                bank.cash += deposit
-                bank.members = bank.deposits / 100.0  # depositor count proxy, documented
+            # Capital-pool replacement: the deposits-from-capital
+            # leg is DELETED with the pool (no pool credit, no
+            # deposits increment). Deposits grow only via loan
+            # repayments returning cash to the bank (bank.cash +=
+            # due below); the bank's funds are its cash + loans
+            # outstanding, never a pool transfer.
             # One new loan per bank per day, at most.
             if bank.cash >= 500.0:
                 self._make_loan(bank)
@@ -781,8 +813,47 @@ class InstitutionsWorld:
                 principal_daily = loan.principal / loan.term
                 interest_daily = loan.principal * loan.rate / loan.term
                 due = principal_daily + interest_daily
-                if self.cw.capital_of(town) >= due:
-                    self.cw.add_capital(town, -due)
+                # Repayment payer: the opened op's Company
+                # (borrower_site_id -> op -> company_for_source);
+                # else the site's sponsor; a gone borrower defaults
+                # the loan ("borrower gone"). Capped at the payer's
+                # balance (live semantics: short -> delinquent).
+                _payer = None
+                _op = self.cw.operations.get(
+                    loan.borrower_site_id.replace("site_", "ent_", 1))
+                if _op is not None:
+                    _creg = getattr(self.cw, "company_registry", None)
+                    _ocomp = (_creg.company_for_source(_op.entity_id)
+                              if _creg is not None else None)
+                    if _ocomp is not None:
+                        _payer = ("company", _ocomp)
+                if _payer is None:
+                    _site = self.cw.sites.get(loan.borrower_site_id)
+                    if _site is not None:
+                        _sk = _site.sponsor_kind or "government"
+                        _sid = (_site.sponsor_id
+                                or f"town_{town.lower()}")
+                        if _sk == "company":
+                            _sreg = getattr(
+                                self.cw, "company_registry", None)
+                            _scomp = (_sreg.companies.get(_sid)
+                                      if _sreg is not None else None)
+                            if _scomp is not None:
+                                _payer = ("company", _scomp)
+                        else:
+                            _payer = ("government", _sid)
+                if _payer is None:
+                    self._default_loan(bank, loan, "borrower gone")
+                    continue
+                _pk, _pobj = _payer
+                _pbal = (float(_pobj.cash) if _pk == "company"
+                         else float(self.cw._government_treasury(_pobj)))
+                if _pbal >= due:
+                    if _pk == "company":
+                        _pobj.cash -= due
+                    else:
+                        self.cw._debit_sponsor(
+                            "government", _pobj, town, due)
                     bank.cash += due
                     bank.loans_outstanding = max(0.0, bank.loans_outstanding - principal_daily)
                     bank.equity += interest_daily
@@ -840,12 +911,10 @@ class InstitutionsWorld:
             workforce = self._town_workforce(town)
             union.members = min(max(20.0, workforce * 0.25),
                                 max(union.members, 20.0)) if workforce else union.members
-            dues = union.members * UNION_DUES_PER_MEMBER
-            dues = min(dues, max(0.0, self.cw.capital_of(town) * 0.02))
-            if dues > 0:
-                self.cw.add_capital(town, -dues)
-                union.fund += dues
-                union.dues_total += dues
+            # Capital-pool replacement: the dues-from-capital
+            # leg is DELETED with the pool (no pool credit, no
+            # fund increment). The union fund grows only from
+            # premises-era balances; dues_total stays 0.
             # Support to displaced workers in town: a real effect
             # on existing displaced groups (grievance/resentment fall).
             displaced = [g for g in self.cw.displaced if g.location == town]

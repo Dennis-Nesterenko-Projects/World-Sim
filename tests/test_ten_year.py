@@ -41,7 +41,12 @@ def test_snapshot_recomputes_from_records():
     demo = Refs(w).get("DemographicsWorld")
     assert snap["population"] == demo.total_population
     assert snap["operations"] == len(w.cw.operations)
-    assert snap["capital"] == w.cw.capital
+    # Capital-pool replacement: the snapshot "capital" is the
+    # cumulative sponsor-paid total.
+    _paid = sum(float(r.amount) for r in w.cw.sponsor_decisions
+                if r.decision_kind in ("daily", "seed", "premises",
+                                       "subsidy", "topup"))
+    assert snap["capital"] == _paid
     assert snap["settlements"] == w.totals()["settlements_operating"]
 
 

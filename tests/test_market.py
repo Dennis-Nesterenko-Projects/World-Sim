@@ -80,7 +80,7 @@ def test_warehouse_buyer_key_parsing():
 
 def test_buyer_for_routes_pool_and_warehouse():
     m, comp, fac = _warehouse_market()
-    assert m._tc1_buyer_for(f"pool:stonemont") is not None
+    assert m._tc1_buyer_for(f"pool:stonemont") is None
     assert m._tc1_buyer_for(
         f"warehouse:{TOWN_IRON}:company_9999") is not None
     assert m._tc1_buyer_for("company_9999") is None
@@ -522,52 +522,56 @@ def test_layer_off_control_exact():
     # ops by day 30 vs 16 market-off (warehouse buys restock tools ->
     # _open_site fires); ops -> stimulus re-roll -> shock -> reactivity.
     # 31 keys differ on the fixed chain, 0 on 98639571 (parent V filed
+    # FIX #5 RE-PIN (follow-on panel #7, register 5944-5951):
+    # values re-measured on the fixed tree via fix5b-repin-probe.py.
+    # FIX #7 RE-PIN (panel #10, register 5967-5974):
+    # values re-measured on the 9aae7629 tree via fix10-repin-probe.py.
     # in tc1-market-v-r4-parent.json). Each excluded key is pinned to
     # its live repr from the re-anchor commit run (abs=1e-9); all other
     # keys stay exact-equal. (base, off) = (market-on, market-off).
     _MARKET_MEDIATED = {
-        "trait_reactivity_mean": (0.22867500000000002, 0.22867500000000002),
-        "trait_reactivity_max": (0.3634, 0.3634),
-        "trait_fear_mean": (0.275675, 0.281325),
-        "trait_fear_max": (0.4236, 0.4331),
-        "trait_radicalisation_pressure_mean": (0.1898, 0.19592500000000002),
-        "trait_radicalisation_pressure_max": (0.2901, 0.3),
-        "trait_risk_index_mean": (1.078, 1.079125),
-        "trait_risk_index_max": (1.1211, 1.123),
-        "trait_corruption_index_mean": (0.0943, 0.0952),
-        "trait_corruption_index_max": (0.1184, 0.1199),
-        "trait_threshold_shift_mean": (-0.038525, -0.039),
-        "trait_media_multiplier_mean": (1.192625, 1.19505),
-        "trait_media_multiplier_max": (1.2946, 1.2971),
-        "trait_rescue_bonus_mean": (0.038525, 0.039),
-        "trait_rescue_bonus_max": (0.0589, 0.0594),
-        "trait_stimulus_disputes": (47.0, 47.0),
-        "trait_stimulus_permit_denied": (80.0, 80.0),
-        "trait_stimulus_permit_approved": (58.0, 53.0),
-        "trait_stimulus_security_cases": (32.0, 32.0),
-        "trait_group_rad_mean": (0.3928, 0.4025),
-        "trait_group_rad_max": (0.3928, 0.4025),
-        "trait_group_fear_mean": (0.2789, 0.2875),
-        "mach_eligible_enterprises": (26.0, 16.0),
-        "mach_owner_accounts": (26.0, 16.0),
-        "mach_supplier_cash": (14011.0, 12819.0),
-        "mach_delivered": (17.0, 16.0),
-        "mach_fuel_consumed": (92.39999999999998, 77.99999999999999),
-        "mach_haul_fund": (3253.7999999999997, 3212.9999999999995),
-        "mach_in_transit": (1.0, 0.0),
-        "mach_live": (18.0, 16.0),
-        "mach_manufactured": (18.0, 16.0),
-        "mach_operating": (18.0, 16.0),
-        "mach_plant": (13.0, 11.0),
-        "mach_plant_delivered": (12.0, 11.0),
-        "mach_plant_in_transit": (1.0, 0.0),
-        "mach_present_Corshire": (6.0, 5.0),
-        "demo_pkg_labour_claims": (1656.4099939795303, 1503.407284768212),
-        "demo_pkg_labour_utilisation": (0.1369941661482328, 0.12434000525629839),
-        "bail_released_days": (10.0, 10.0),
-        "bail_remanded_days": (14.0, 14.0),
-        "bail_posted_total": (1096.06, 1096.06),
-        "bail_escrow_held": (199.82999999999993, 199.82999999999993),
+        "trait_reactivity_mean": (0.22315, 0.21960000000000002),
+        "trait_reactivity_max": (0.3666, 0.3735),
+        "trait_fear_mean": (0.264825, 0.270475),
+        "trait_fear_max": (0.4245, 0.4504),
+        "trait_radicalisation_pressure_mean": (0.1774, 0.187475),
+        "trait_radicalisation_pressure_max": (0.2818, 0.3008),
+        "trait_risk_index_mean": (1.075275, 1.076025),
+        "trait_risk_index_max": (1.1216, 1.1274),
+        "trait_corruption_index_mean": (0.092525, 0.09382499999999999),
+        "trait_corruption_index_max": (0.1176, 0.1208),
+        "trait_threshold_shift_mean": (-0.037525, -0.0377),
+        "trait_media_multiplier_mean": (1.1877, 1.188525),
+        "trait_media_multiplier_max": (1.2932, 1.3095),
+        "trait_rescue_bonus_mean": (0.037525, 0.0377),
+        "trait_rescue_bonus_max": (0.0586, 0.0619),
+        "trait_stimulus_disputes": (44.0, 41.0),
+        "trait_stimulus_permit_denied": (79.0, 80.0),
+        "trait_stimulus_permit_approved": (66.0, 54.0),
+        "trait_stimulus_security_cases": (31.0, 31.0),
+        "trait_group_rad_mean": (0.3747, 0.3778),
+        "trait_group_rad_max": (0.3747, 0.3778),
+        "trait_group_fear_mean": (0.248, 0.2463),
+        "mach_eligible_enterprises": (38.0, 18.0),
+        "mach_owner_accounts": (38.0, 18.0),
+        "mach_supplier_cash": (14489.0, 13117.0),
+        "mach_delivered": (18.0, 18.0),
+        "mach_fuel_consumed": (77.99999999999999, 77.99999999999999),
+        "mach_haul_fund": (3212.9999999999995, 3212.9999999999995),
+        "mach_in_transit": (0.0, 0.0),
+        "mach_live": (18.0, 18.0),
+        "mach_manufactured": (18.0, 18.0),
+        "mach_operating": (18.0, 18.0),
+        "mach_plant": (13.0, 13.0),
+        "mach_plant_delivered": (13.0, 13.0),
+        "mach_plant_in_transit": (0.0, 0.0),
+        "mach_present_Corshire": (6.0, 6.0),
+        "demo_pkg_labour_claims": (1813.8829018663455, 1543.4358819987958),
+        "demo_pkg_labour_utilisation": (0.15001803692014407, 0.12765058918154548),
+        "bail_released_days": (12.0, 12.0),
+        "bail_remanded_days": (12.0, 12.0),
+        "bail_posted_total": (1080.8600000000001, 1080.8600000000001),
+        "bail_escrow_held": (1.1368683772161603e-13, 1.1368683772161603e-13),
     }
     for k, (vb, vo) in _MARKET_MEDIATED.items():
         assert tb[k] == pytest.approx(vb, abs=1e-9), f"base moved on {k}"
