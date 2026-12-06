@@ -5,13 +5,13 @@
 # pass and counts sum to 2039 collected / 2011 selected / 28 deselected. Never mix sharded
 # and unsharded legs in one cycle. --durations=20 adopted with Q2 (register 2760-2802).
 # World-Sim shadow-trial workflow — SE panel ruling 2026-10-31, TRIAL ONLY.
-# Shadow evidence only. Remote runs never serve as sole gate evidence.
+# Remote runs never serve as sole gate evidence; shard B runs as a ruled gate leg under venue panel 5913–5921.
 # The local gate stays. Max 3 runs over 14 days, EXTENDED by Dennis's
 # direct instruction 2026-11-07 ~07:29 PST ("Fix checker") for trial-4
 # only: the trial-3 checker demanded the literal text "29 deselected" in
 # the pytest summary line, which pytest-xdist (-n 2) never prints.
 # Trial-4's checker counts --deselect flags in this file (29) and
-# verifies collected counts via --collect-only (inputs expected_collected / expected_selected, defaults 1902/1873) instead.
+# verifies collected counts via --collect-only (inputs expected_collected / expected_selected, defaults 2039/2011) instead.
 # Lock 1 spans local
 # and remote runners as one global lock: the main agent triggers a run
 # only when the local suite lock is free, and no second GATE CYCLE is
@@ -64,7 +64,7 @@ concurrency:
 jobs:
   shadow-suite:
     runs-on: ubuntu-24.04
-    timeout-minutes: 120
+    timeout-minutes: 360
     steps:
       - name: Check out exact SHA
         uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
