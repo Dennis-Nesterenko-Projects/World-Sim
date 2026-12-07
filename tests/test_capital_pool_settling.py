@@ -355,32 +355,27 @@ def test_s3_settlement_unsettled_zero(pilot):
         pilot["s3_company_gaps"] = len(company_gaps)
         flipped = [s for s in market.warehouse_sales
                    if s.get("rule_fired") == "government-backstop"]
-        pilot["s3_company_flip_gov"] = len(flipped)
-        pilot["s3_company_flip_gov_amount"] = sum(
-            float(s["amount"]) for s in flipped)
 
 
 def test_s3_company_flip_attribution(pilot):
     # S3-company fix (dispatch panel section 9(a)): every flipped
     # settlement (rule_fired == "government-backstop") carries the
     # original payer_kind / payer_id, directly from
-    # market.warehouse_sales; the flipped count and amount match
-    # the pilot's recorded flip totals.
+    # market.warehouse_sales; the flipped count and amount are
+    # computed locally here (re-panel Q5: no test reads keys another
+    # test wrote into the shared module-scoped pilot dict).
     market = pilot["market"]
     assert market is not None
     flipped = [s for s in market.warehouse_sales
                if s.get("rule_fired") == "government-backstop"]
-    assert len(flipped) > 0, "0 flipped settlements"
+    flip_count = len(flipped)
+    flip_amount = sum(float(s["amount"]) for s in flipped)
+    assert flip_count > 0, "0 flipped settlements"
     for s in flipped:
         assert s.get("payer_kind") is not None, f"flip w/o payer_kind: {s}"
         assert s.get("payer_id") is not None, f"flip w/o payer_id: {s}"
         assert s.get("rule_fired") == "government-backstop", s
-    assert len(flipped) == pilot["s3_company_flip_gov"], (
-        f"flipped {len(flipped)} != pilot "
-        f"{pilot['s3_company_flip_gov']}")
-    assert abs(sum(float(s["amount"]) for s in flipped)
-               - pilot["s3_company_flip_gov_amount"]) <= TOL, (
-        "flipped amount != pilot flip amount")
+    assert flip_amount > 0, "flipped amount 0"
 
 
 def test_l2_pending_payer_kinds(pilot):
