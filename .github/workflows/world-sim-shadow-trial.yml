@@ -23,6 +23,8 @@
 # workflow_dispatch ONLY: pushing this file starts nothing.
 # No push, deploy, or write-back step exists in this file.
 # A missing summary line means FAIL, never PASS, regardless of badge.
+# Amendment 2026-12-08 (fail panel register 6027, remedy panel 6034):
+# job-level PYTHONHASHSEED "0" + settling step (parity with laptop gate).
 
 name: world-sim-shadow-trial
 
@@ -65,6 +67,8 @@ jobs:
   shadow-suite:
     runs-on: ubuntu-24.04
     timeout-minutes: 120
+    env:
+      PYTHONHASHSEED: "0"
     steps:
       - name: Check out exact SHA
         uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
@@ -239,6 +243,15 @@ jobs:
           print("trial record written")
           PYEOF
 
+      - name: Settling check (parity with laptop gate)
+        if: always()
+        run: |
+          set -eu
+          python -m pytest -q -n 2 tests/test_capital_pool_settling.py > settling.log 2>&1
+          tail -3 settling.log
+          grep -q "54 passed" settling.log || { echo "FAIL: settling expected 54 passed"; exit 1; }
+          echo "settling 54/54"
+
       - name: Upload full log and trial record
         if: always()
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
@@ -247,5 +260,6 @@ jobs:
           path: |
             suite.log
             trial-record.json
+            settling.log
           retention-days: 14
           if-no-files-found: error
