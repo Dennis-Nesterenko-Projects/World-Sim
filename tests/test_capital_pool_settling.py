@@ -325,12 +325,11 @@ def test_s2_per_site_spent_independent(pilot):
 
 # -- S3/L2: warehouse settlement --------------------------------------
 def test_s3_settlement_unsettled_zero(pilot):
-    # Re-rule #3 Q1: S3 splits. S3-gov (gated): 0 pending at day
-    # 360 among draws with payer_kind "government". S3-company
-    # (diagnostic): company-payer pending/gap rows are reported,
-    # not gated -- the residual causes (op-deficit draws,
-    # pass-then-short, enterprise-site draws) are outside the
-    # backstop's ruled scope.
+    # S3-company fix (S3 dispatch panel section 9, register
+    # 6015-6017): S3-company GATED -- 0 pending / 0 gaps among
+    # company-payer draws at day 360, both seeds; the government
+    # backstop settles every short company sale in full. S3-gov
+    # (gated): 0 pending / 0 gaps among government-payer draws.
     cw = pilot["cw"]
     pending = getattr(cw, "_warehouse_sales_pending", []) or []
     gov_pending = [s for s in pending
@@ -339,6 +338,8 @@ def test_s3_settlement_unsettled_zero(pilot):
         f"government-payer unsettled at day 360: {len(gov_pending)}")
     company_pending = [s for s in pending
                        if s.get("payer_kind") == "company"]
+    assert company_pending == [], (
+        f"company-payer unsettled at day 360: {len(company_pending)}")
     pilot["s3_company_pending"] = len(company_pending)
     pilot["s3_other_pending"] = (
         len(pending) - len(gov_pending) - len(company_pending))
@@ -349,7 +350,32 @@ def test_s3_settlement_unsettled_zero(pilot):
         assert gov_gaps == [], f"government-payer gaps: {gov_gaps[:3]}"
         company_gaps = [g for g in market.warehouse_settlement_gaps
                         if g.get("payer_kind") == "company"]
+        assert company_gaps == [], (
+            f"company-payer gaps: {len(company_gaps)}")
         pilot["s3_company_gaps"] = len(company_gaps)
+        flipped = [s for s in market.warehouse_sales
+                   if s.get("rule_fired") == "government-backstop"]
+
+
+def test_s3_company_flip_attribution(pilot):
+    # S3-company fix (dispatch panel section 9(a)): every flipped
+    # settlement (rule_fired == "government-backstop") carries the
+    # original payer_kind / payer_id, directly from
+    # market.warehouse_sales; the flipped count and amount are
+    # computed locally here (re-panel Q5: no test reads keys another
+    # test wrote into the shared module-scoped pilot dict).
+    market = pilot["market"]
+    assert market is not None
+    flipped = [s for s in market.warehouse_sales
+               if s.get("rule_fired") == "government-backstop"]
+    flip_count = len(flipped)
+    flip_amount = sum(float(s["amount"]) for s in flipped)
+    assert flip_count > 0, "0 flipped settlements"
+    for s in flipped:
+        assert s.get("payer_kind") is not None, f"flip w/o payer_kind: {s}"
+        assert s.get("payer_id") is not None, f"flip w/o payer_id: {s}"
+        assert s.get("rule_fired") == "government-backstop", s
+    assert flip_amount > 0, "flipped amount 0"
 
 
 def test_l2_pending_payer_kinds(pilot):

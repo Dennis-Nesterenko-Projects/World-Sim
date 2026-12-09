@@ -393,7 +393,8 @@ def test_duplicate_trueup_row_fails_validation():
     # (panel #3 Q2), so the day-56 closure-row duplicate target
     # is absent. The duplicate mechanism is preserved on a
     # genuine terminal row booked by true_up_terminal(90):
-    # (90, ent_corshire_metal_1), on_sold 17.73079265500859
+    # (90, ent_corshire_metal_1), on_sold 16.957543782861638
+    # S3 re-pin (remedy panel register 6032-6034): 17.73079265500859 -> 16.957543782861638; cause world_sim/market.py _settle_warehouse_sales government-backstop (S3 2b673e3c); finding hidden_files/s3-code-finding-2026-12-08/finding-report.md, register 6028-6031.
     # (measured live, /tmp/measure_term.py). A5(i) shape
     # unchanged: exact duplicate of a genuine true-up row fails
     # with duplicate + over-netted.
@@ -406,7 +407,7 @@ def test_duplicate_trueup_row_fails_validation():
               and str(r["operation_id"]) == "ent_corshire_metal_1"]
     assert len(target) == 1, "duplicate target row missing from fixture"
     assert float(target[0]["margin_on_sold"]) == pytest.approx(
-        17.73079265500859, abs=TOL)
+        16.957543782861638, abs=TOL)
     comp.spot_margin_rows.append(dict(target[0]))
     _, _, gaps = world.market.validate()
     assert any("spot margin duplicate" in g for g in gaps)
@@ -415,10 +416,11 @@ def test_duplicate_trueup_row_fails_validation():
 
 def test_forged_trueup_row_fails_validation():
     # A5(ii) verbatim: consistent forged row, wrong qty/rate.
+    # S3 re-pin (remedy panel register 6032-6034): 10.126459804591313 -> 10.116809765480728; cause world_sim/market.py _settle_warehouse_sales government-backstop (S3 2b673e3c); finding hidden_files/s3-code-finding-2026-12-08/finding-report.md, register 6028-6031.
     world = _fixture_90()
     mkt = world.market
     sold = mkt.spot_sold_by_op.get((50, "ent_fenley_metal_2"))
-    assert sold == pytest.approx(10.126459804591313, abs=TOL)
+    assert sold == pytest.approx(10.116809765480728, abs=TOL)
     comp = world.fertility._find_obj("CompaniesWorld")
     comp.spot_margin_rows.append({
         "day": 50, "operation_id": "ent_fenley_metal_2", "town": "Fenley",
@@ -528,59 +530,68 @@ def test_trueup_row_without_ordinary_row_uses_live_op_rate():
 # day 90). No mkt.day bump is needed: every sale day is <= 90.
 
 def test_f1_wrong_rate_ordinary_row_fails_validation():
-    # F1 verbatim: forged ordinary row with rate 99.0 (true 3.82) plus
+    # F1 verbatim: forged ordinary row with rate 99.0 (true 3.1) plus
     # a terminal row priced off it. The rate cross-check against the
     # live op margin catches it; the last-ordinary-row rate would not
     # (the forgery IS the last ordinary row). The forged row also
-    # trips the due and sold_qty checks (due 335.45 != 23.0 x 99.0;
-    # qty 6.0 != min(sold 3.39, cap 23.0)); only the rate gap is
+    # trips the due and sold_qty checks (due 541.55 != 10.4 x 99.0;
+    # qty 6.0 != min(sold 5.47, cap 10.4)); only the rate gap is
     # asserted here.
+    # S3 test-side remedy (remedy panel register 6032-6034): re-based
+    # from (90, ent_fenley_lumber_4), whose S3 value is None (row
+    # ABSENT, step1 log:60-61) to the live day-90 sale (90,
+    # ent_corshire_metal_1), sold 5.470175413826334; same rate
+    # cross-check falsifier, no world_sim/ change; finding
+    # hidden_files/s3-code-finding-2026-12-08/finding-report.md,
+    # register 6028-6031.
     world = _fixture_90()
     mkt = world.market
-    sold = mkt.spot_sold_by_op.get((90, "ent_fenley_lumber_4"))
-    assert sold == pytest.approx(3.3883928571428465, abs=TOL)
-    op = mkt.cw.operations["ent_fenley_lumber_4"]
-    assert float(op.margin) == pytest.approx(3.82, abs=TOL)
+    sold = mkt.spot_sold_by_op.get((90, "ent_corshire_metal_1"))
+    assert sold == pytest.approx(5.470175413826334, abs=TOL)
+    op = mkt.cw.operations["ent_corshire_metal_1"]
+    assert float(op.margin) == pytest.approx(3.1, abs=TOL)
     comp = world.fertility._find_obj("CompaniesWorld")
     comp.spot_margin_rows.append({
-        "day": 91, "operation_id": "ent_fenley_lumber_4", "town": "Fenley",
+        "day": 91, "operation_id": "ent_corshire_metal_1", "town": "Corshire",
         "output_basis": "capacity", "margin_rate": 99.0,
-        "margin_due": 335.4508928571418, "sold_qty": 6.0,
+        "margin_due": 541.5473659688071, "sold_qty": 6.0,
         "margin_on_sold": 594.0,
-        "margin_paid_to_company": -258.5491071428582, "true_up": ""})
+        "margin_paid_to_company": -52.45263403119293, "true_up": ""})
     comp.spot_margin_rows.append({
-        "day": 90, "operation_id": "ent_fenley_lumber_4", "town": "Fenley",
+        "day": 90, "operation_id": "ent_corshire_metal_1", "town": "Corshire",
         "output_basis": "", "margin_rate": 99.0,
-        "margin_due": 0.0, "sold_qty": -2.6116071428571535,
-        "margin_on_sold": -258.5491071428582,
-        "margin_paid_to_company": 258.5491071428582,
+        "margin_due": 0.0, "sold_qty": -0.5298245861736657,
+        "margin_on_sold": -52.4526340311929,
+        "margin_paid_to_company": 52.4526340311929,
         "true_up": "terminal"})
     valid, _, gaps = mkt.validate()
     assert not valid
     assert any("spot margin rate mismatch" in g
-               and "ent_fenley_lumber_4" in g for g in gaps)
+               and "ent_corshire_metal_1" in g for g in gaps)
 
 
 def test_f2_shifted_duplicate_ordinary_row_fails_validation():
     # F2 verbatim: a copy of the day-90 ordinary row for
     # ent_fenley_tools_15 re-dated to day 91, plus a remainder
     # terminal row for sale day 90. The copy claims the day-89 qty
-    # (1.7736...) on sale day 90, whose sold qty is 1.7953... and
-    # capacity 10.0: the sold_qty check catches it (1.7736 !=
-    # min(1.7953, 10.0)). The due check passes on the copy
+    # (1.7876...) on sale day 90, whose sold qty is 2.8026... and
+    # capacity 10.0: the sold_qty check catches it (1.7876 !=
+    # min(2.8026, 10.0)). The due check passes on the copy
     # (149.3 == 10.0 x 14.93) and the rate check passes (the copy
     # keeps the true rate), so only the sold_qty leg fires.
+    # S3 re-pin (remedy panel register 6032-6034): 1.7953524266849628 -> 2.802676317118331; cause world_sim/market.py _settle_warehouse_sales government-backstop (S3 2b673e3c); finding hidden_files/s3-code-finding-2026-12-08/finding-report.md, register 6028-6031.
+    # Day-89 qty also moved: real-row sold_qty 1.7736580346424298 -> 1.7876620097626663 (measured live, S3 tree).
     world = _fixture_90()
     mkt = world.market
     sold = mkt.spot_sold_by_op.get((90, "ent_fenley_tools_15"))
-    assert sold == pytest.approx(1.7953524266849628, abs=TOL)
+    assert sold == pytest.approx(2.802676317118331, abs=TOL)
     comp = world.fertility._find_obj("CompaniesWorld")
     real = [r for r in comp.spot_margin_rows
             if not r.get("true_up") and int(r["day"]) == 90
             and str(r["operation_id"]) == "ent_fenley_tools_15"]
     assert len(real) == 1, "F2 source row missing from fixture"
     assert float(real[0]["sold_qty"]) == pytest.approx(
-        1.7736580346424298, abs=TOL)
+        1.7876620097626663, abs=TOL)
     assert float(real[0]["margin_rate"]) == pytest.approx(14.93, abs=TOL)
     assert float(real[0]["margin_due"]) == pytest.approx(149.3, abs=TOL)
     copy = dict(real[0])
@@ -1014,14 +1025,15 @@ def test_x6_forged_ordinary_row_on_terminal_pair_fails_validation():
     # no ordinary row (fixture ends day 90). Forged ordinary
     # row day 91 (qty = sold, rate 3.1, due = cap x auth 32.24,
     # on_sold = qty x rate, paid = due - on_sold) + forged
-    # terminal row day 90 qty 0.0. Sale day 90, sold 5.2952831641255935, auth 3.1, cap 10.4.
+    # terminal row day 90 qty 0.0. Sale day 90, sold 5.470175413826334, auth 3.1, cap 10.4.
+    # S3 re-pin (remedy panel register 6032-6034): 5.719610533873738 -> 5.470175413826334; cause world_sim/market.py _settle_warehouse_sales government-backstop (S3 2b673e3c); finding hidden_files/s3-code-finding-2026-12-08/finding-report.md, register 6028-6031.
     world = _fixture_90()
     mkt = world.market
     op = mkt.cw.operations["ent_corshire_metal_1"]
     assert float(op.margin) == pytest.approx(3.1, abs=TOL)
     assert float(op.capacity) == pytest.approx(10.4, abs=TOL)
     sold = float(mkt.spot_sold_by_op[(90, "ent_corshire_metal_1")])
-    assert sold == pytest.approx(5.719610533873738, abs=TOL)
+    assert sold == pytest.approx(5.470175413826334, abs=TOL)
     comp = world.fertility._find_obj("CompaniesWorld")
     comp.spot_margin_rows.append({
         "day": 91, "operation_id": "ent_corshire_metal_1",
@@ -1061,13 +1073,15 @@ def test_x6c_zeroed_terminal_row_plus_forged_ordinary_fails_validation():
             if r.get("true_up") == "terminal" and int(r["day"]) == 90
             and str(r["operation_id"]) == op]
     assert len(term) == 1, "X6c terminal row missing from fixture"
+    # S3 re-pin (remedy panel register 6032-6034): 5.719610533873738 -> 5.470175413826334; cause world_sim/market.py _settle_warehouse_sales government-backstop (S3 2b673e3c); finding hidden_files/s3-code-finding-2026-12-08/finding-report.md, register 6028-6031.
+    # Paid sums also moved (same cause, measured live): paid_before 1411.873926731853 -> 1408.972936320907, paid_after 1444.113926731853 -> 1441.212936320907.
     assert float(term[0]["sold_qty"]) == pytest.approx(
-        5.719610533873738, abs=TOL)
+        5.470175413826334, abs=TOL)
     assert float(term[0]["margin_rate"]) == pytest.approx(3.1, abs=TOL)
     paid_before = sum(float(r["margin_paid_to_company"])
                       for r in comp.spot_margin_rows
                       if str(r["operation_id"]) == op)
-    assert paid_before == pytest.approx(1411.873926731853, abs=TOL)
+    assert paid_before == pytest.approx(1408.972936320907, abs=TOL)
     term[0]["sold_qty"] = 0.0
     term[0]["margin_on_sold"] = 0.0
     term[0]["margin_paid_to_company"] = 0.0
@@ -1081,7 +1095,7 @@ def test_x6c_zeroed_terminal_row_plus_forged_ordinary_fails_validation():
     paid_after = sum(float(r["margin_paid_to_company"])
                      for r in comp.spot_margin_rows
                      if str(r["operation_id"]) == op)
-    assert paid_after == pytest.approx(1444.113926731853, abs=TOL)
+    assert paid_after == pytest.approx(1441.212936320907, abs=TOL)
     assert paid_after - paid_before == pytest.approx(32.24, abs=TOL)
     valid, _, gaps = mkt.validate()
     assert not valid
@@ -1098,8 +1112,8 @@ def test_closure_variant_forged_ordinary_row_fails_validation():
     # (ent_fenley_lumber_3 day 56) is absent. The split forgery
     # runs against a genuine terminal row booked by
     # true_up_terminal(90): (90, ent_corshire_metal_10), sold
-    # 5.719610533873738, rate 2.44,
-    # on_sold 13.955849702651921 (measured live,
+    # 6.311740862107309, rate 2.43,
+    # on_sold 15.33753029492076 (measured live,
     # /tmp/measure_term_postfix.py). Same split forgery, same asserts; the
     # variant now covers the terminal true-up kind.
     world = _fixture_90()
@@ -1111,22 +1125,27 @@ def test_closure_variant_forged_ordinary_row_fails_validation():
             if r.get("true_up") == "terminal" and int(r["day"]) == 90
             and str(r["operation_id"]) == op]
     assert len(term) == 1, "terminal variant target row missing"
+    # S3 re-pin (remedy panel register 6032-6034): 5.719610533873738 -> 6.311740862107309; cause world_sim/market.py _settle_warehouse_sales government-backstop (S3 2b673e3c); finding hidden_files/s3-code-finding-2026-12-08/finding-report.md, register 6028-6031.
+    # Rate and on_sold also moved (same cause, measured live): rate 2.44 -> 2.43, on_sold 13.955849702651921 -> 15.33753029492076.
     assert float(term[0]["sold_qty"]) == pytest.approx(
-        5.719610533873738, abs=TOL)
-    assert float(term[0]["margin_rate"]) == pytest.approx(2.44, abs=TOL)
+        6.311740862107309, abs=TOL)
+    assert float(term[0]["margin_rate"]) == pytest.approx(2.43, abs=TOL)
     assert float(term[0]["margin_on_sold"]) == pytest.approx(
-        13.955849702651921, abs=TOL)
+        15.33753029492076, abs=TOL)
     sold = float(mkt.spot_sold_by_op[(90, op)])
-    assert sold == pytest.approx(5.719610533873738, abs=TOL)
+    assert sold == pytest.approx(6.311740862107309, abs=TOL)
     term[0]["sold_qty"] = 0.0
     term[0]["margin_on_sold"] = 0.0
     term[0]["margin_paid_to_company"] = 0.0
+    # Forged row built at the TRUE rate (2.43 on the S3 tree; was 2.44):
+    # the split forgery must stay rate-clean, else the rate gap fires
+    # and the test's "no rate gap" assert fails. Same S3 re-pin cause.
     comp.spot_margin_rows.append({
         "day": 91, "operation_id": op, "town": "Corshire",
-        "output_basis": "capacity", "margin_rate": 2.44,
-        "margin_due": 10.4 * 2.44, "sold_qty": sold,
-        "margin_on_sold": sold * 2.44,
-        "margin_paid_to_company": 10.4 * 2.44 - sold * 2.44,
+        "output_basis": "capacity", "margin_rate": 2.43,
+        "margin_due": 10.4 * 2.43, "sold_qty": sold,
+        "margin_on_sold": sold * 2.43,
+        "margin_paid_to_company": 10.4 * 2.43 - sold * 2.43,
         "true_up": ""})
     valid, _, gaps = mkt.validate()
     assert not valid

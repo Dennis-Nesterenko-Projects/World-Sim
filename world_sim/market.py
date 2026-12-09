@@ -1701,18 +1701,31 @@ class MarketWorld:
             # negative -- governments in this sim run deficits and
             # the courts' other spending uses add_spending with no
             # cash check. Only company buyers defer when short.
+            # S3-company flip (S3 dispatch panel section 9, register
+            # 6015-6017): a short company sponsor never defers --
+            # the sale town's government settles in full, always.
+            # The recorded sponsor pays whenever it covers (normal
+            # path below); else the backstop pays here.
             if buyer is None or (sale.get("payer_kind") != "government"
                                  and buyer.cash + 1e-9 < amount):
-                self.warehouse_settlement_gaps.append({
-                    "day": self.day, "facility_id": sale["facility_id"],
+                gov_buyer = _GovernmentBuyer(self, f"town_{town.lower()}")
+                paid, tax = self._transfer(gov_buyer, seller, amount,
+                                           town, "warehouse_sale")
+                fac.delivery_revenue[good] = (
+                    fac.delivery_revenue.get(good, 0.0) + qty * fee)
+                if good in ("lumber", "metal", "tools",
+                            "housing_material", "food"):
+                    fac.trade_sold_amount += paid - tax
+                self.warehouse_sales.append({
+                    "day": self.day, "facility_id": fac.entity_id,
                     "town": town, "good": good, "qty": qty,
-                    "reason": "buyer short",
+                    "clearing": clearing, "fee_per_unit": fee,
+                    "amount": paid, "tax": tax,
+                    "seller_received": paid - tax,
+                    "lag": self.day - int(sale["day"]),
                     "payer_kind": sale.get("payer_kind"),
                     "payer_id": sale.get("payer_id"),
-                    "buyer_cash": (buyer.cash if buyer is not None
-                                   else None),
-                    "amount": amount})
-                still_pending.append(sale)
+                    "rule_fired": "government-backstop"})
                 continue
             paid, tax = self._transfer(buyer, seller, amount, town,
                                        "warehouse_sale")
