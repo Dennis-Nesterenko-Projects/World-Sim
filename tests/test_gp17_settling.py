@@ -31,9 +31,20 @@ from world_sim.towns_capital import TownsCapitalWorld
 SEEDS = (20261024, 20261025)
 
 # Parent digests — measured on parent 2fed0dd6 by the builder's parent
-# probe 2026-12-11 ~08:50 PST (parent-digests.json). Never silently re-pin.
+# probe 2026-12-11 ~08:50 PST (parent-digests.json). Commented reference
+# only since the GP17 re-rule panel (register 6054-6056): S2 asserts the
+# build pin below, never the parent pin. Never silently re-pin.
 PARENT_TRUST_MD5 = {20261024: "9e87b0ae3da0ec4e5d1c1992bce72f87",
                     20261025: "25f633adbd9eb1cb0ef3265bfab07ace"}
+
+# Build digests — trust table on build commit 23855e35, measured on the
+# fresh 360d settling run by the builder 2026-12-11. Re-scoped S2 pin per
+# the GP17 re-rule panel (register 6054-6056): the formation-timing shift
+# (one family forms one day earlier) + ~1e-5 drift are downstream of the
+# Q2-ruled decision effect; the faction branch is byte-identical (parent
+# :507-508, build :520), so the drift is not a faction-path change.
+BUILD_TRUST_MD5 = {20261024: "ca39f895d06d93d65c103327831141c2",
+                   20261025: "d8e4148cbc6a269b44b0babab485426b"}
 PARENT_TRADE_MD5 = {20261024: "0b03abd1c21689da7cbc56940f5860ee",
                     20261025: "c59f40e20fd0cae66fdebe586a1a6c56"}
 PARENT_TRADE_TOTALS = {20261024: (18962, 299),
@@ -143,8 +154,8 @@ def test_s1_reader_consumes_price_signals(pilot):
 
 
 def test_s2_faction_path_unchanged(pilot):
-    assert pilot["trust_md5"] == PARENT_TRUST_MD5[pilot["seed"]], (
-        "S2: trust_signal table moved vs parent")
+    assert pilot["trust_md5"] == BUILD_TRUST_MD5[pilot["seed"]], (
+        "S2: trust_signal table moved vs ruled build pin")
 
 
 def test_s3_determinism(pilot):
