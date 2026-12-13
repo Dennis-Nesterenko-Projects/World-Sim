@@ -484,7 +484,8 @@ def test_spot_section_flags_x6_split_gap(tmp_path):
     op = "ent_corshire_metal_1"
     sold = float(mkt.spot_sold_by_op[(90, op)])
     # S3 re-pin (remedy panel register 6032-6034): 5.719610533873738 -> 5.470175413826334; cause world_sim/market.py _settle_warehouse_sales government-backstop (S3 2b673e3c); finding hidden_files/s3-code-finding-2026-12-08/finding-report.md, register 6028-6031.
-    assert sold == pytest.approx(5.470175413826334, abs=TOL)
+    # GP17 re-pin (leg-2 fail panel register 6057-6059; probe PASS hidden_files/gp17-attribution-probe-2026-12-12/report.md): 5.470175413826334 -> 5.452770912331189; cause live price reader sizing swap (world_sim/families.py, GP17 23855e35), reader-off control restored merge-108 pin exactly.
+    assert sold == pytest.approx(5.452770912331189, abs=TOL)
     comp.spot_margin_rows.append({
         "day": 91, "operation_id": op, "town": "Corshire",
         "output_basis": "capacity", "margin_rate": 3.1,
@@ -730,8 +731,9 @@ def test_per_leg_true_up_rows_and_exact_sum(tmp_path):
     # closure on the S3 tree (step1 control (105, 1)); the per-leg
     # exact-sum assertions above all pass -- only the counts moved.
     # S3 re-pin (remedy panel register 6032-6034): (115, 0) -> (105, 1); cause world_sim/market.py _settle_warehouse_sales government-backstop (S3 2b673e3c); finding hidden_files/s3-code-finding-2026-12-08/finding-report.md, register 6028-6031.
-    assert (n_term, n_close) == (105, 1), \
-        "fixture true-up rows changed (S3 re-pin: 105 terminal / 1 closure)"
+    # GP17 re-pin (leg-2 fail panel register 6057-6059; probe PASS hidden_files/gp17-attribution-probe-2026-12-12/report.md): (105, 1) -> (146, 1); cause live price reader sizing swap (world_sim/families.py, GP17 23855e35), reader-off control restored merge-108 pin exactly.
+    assert (n_term, n_close) == (146, 1), \
+        "fixture true-up rows changed (GP17 re-pin: 146 terminal / 1 closure)"
     for (sday, oid), (sc, sd, ss) in sorted(pair_sum.items()):
         assert sc == pytest.approx(
             float(mkt.contract_sold_by_op.get((sday, oid), 0.0)), abs=TOL)

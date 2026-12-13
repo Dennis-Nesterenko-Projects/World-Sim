@@ -221,6 +221,11 @@ class Family:
     succession_history: List[str] = field(default_factory=list)
     controls: List[str] = field(default_factory=list)
     trust_signal: float = 0.0
+    # GP17: latest delivered price signal for the family's town
+    # (DelayedSignal kind "price"), stored by the scan like
+    # trust_signal; None until the first price arrives. Read by
+    # _family_trade for sizing only; cash debit stays live.
+    latest_delivered_price: Optional[float] = None
 
     def wealth(self, share_value: float) -> float:
         return self.cash + self.deposit + share_value
@@ -296,6 +301,9 @@ class FamiliesWorld:
         self.events: List[str] = []
         self.family_trades_count = 0  # exchange-round appearances
         self.family_direct_trades = 0  # direct family trades
+        # GP17 settling diagnostic (no behaviour): price signals
+        # consumed by the scan (E3).
+        self._price_signals_consumed = 0
         # DEMOGRAPHIC PACKAGE lifecycle counters.
         self.families_dissolved = 0
         self.families_merged = 0
@@ -473,6 +481,11 @@ class FamiliesWorld:
         # signals_delivered list per family); iterating in list
         # order and overwriting keeps the LAST signal, as before.
         _today_faction = {}
+        _today_price = {}
+        # GP17: resume-compat init (mirrors the cursor getattr
+        # pattern): pre-change checkpoints lack the counter.
+        if not hasattr(self, "_price_signals_consumed"):
+            self._price_signals_consumed = 0
         # CURSOR (Tier A item 6): scan only the slice appended
         # since the previous scan, not the whole ever-growing
         # list. Iterating in list order and overwriting keeps the
@@ -506,6 +519,9 @@ class FamiliesWorld:
         for _sig in _sig_scan:
             if _sig.kind == "faction" and _sig.day_delivered == self.day:
                 _today_faction[_sig.to_town] = _sig.value
+            if _sig.kind == "price" and _sig.day_delivered == self.day:
+                _today_price[_sig.to_town] = _sig.value
+                self._price_signals_consumed += 1
         if _sig_future_at is not None:
             self._signals_cursor = _sig_future_at
         else:
@@ -528,6 +544,9 @@ class FamiliesWorld:
                     member.relationship = max(
                         0.0, min(1.0, member.relationship
                                  + (sig - 0.5) * 0.01))
+        for fam in self.families.values():
+            if fam.town in _today_price:
+                fam.latest_delivered_price = _today_price[fam.town]
         # 5. Member churn, dissolution, and merger (package).
         self._member_churn()
         self._dissolve_and_merge()
@@ -953,7 +972,16 @@ class FamiliesWorld:
         else:
             # T3: no pop pools exist; no POP: seller can exist.
             return
-        shares = min(10, int(fam.cash // (listing.price * 1.01)))
+        # GP17: size on the latest delivered price when one has
+        # arrived and is positive; otherwise the live listing
+        # price (parent behaviour — also the guard against a
+        # divide by zero on no-listing days, when the delivered
+        # price is 0.0). Cash debit below stays live.
+        _sizing_price = getattr(
+            fam, "latest_delivered_price", None)
+        if _sizing_price is None or _sizing_price <= 0:
+            _sizing_price = listing.price
+        shares = min(10, int(fam.cash // (_sizing_price * 1.01)))
         if shares <= 0:
             return
         shares = min(shares, held.get(seller_key, 0))
