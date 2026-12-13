@@ -446,6 +446,22 @@ class CommunicationLayer:
             return ""
         return fn(town) or ""
 
+    def _emission_towns(self) -> List[str]:
+        """GP5-r0: emission town universe = registry towns_in_order()
+        (entry order; a 1-entry registry gives TOWNS exact order),
+        fallback TOWNS when the registry is unresolvable. Telecom
+        and delay loops stay TOWNS-only."""
+        gov = getattr(self, "gov", None)
+        reg = gov._registry() if gov is not None \
+            and hasattr(gov, "_registry") else None
+        if reg is None:
+            return list(TOWNS)
+        fn = getattr(reg, "towns_in_order", None)
+        if fn is None:
+            return list(TOWNS)
+        towns = fn()
+        return list(towns) if towns else list(TOWNS)
+
     def step(self, day: int) -> None:
         self.day = day
         # Telecom formation / operation (mirrors utilities).
@@ -553,11 +569,12 @@ class CommunicationLayer:
                          self.base, "listings") else []
         if operating:
             price_signal = sum(l.price for l in operating) / len(operating)
-        for town in TOWNS:
-            for other in TOWNS:
+        emission_towns = self._emission_towns()
+        for town in emission_towns:
+            for other in emission_towns:
                 if other == town:
                     continue
-                d = self.delay_days[town]
+                d = self.delay_days.get(town, 1)
                 # GP-A (GP18): attribution on every emitted signal.
                 sender = self._country_of_town(town)
                 self.signals_queued.append(DelayedSignal(
