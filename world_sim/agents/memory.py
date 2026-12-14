@@ -190,3 +190,67 @@ class ContextRetriever:
             "source": event.source,
             "description": event.description,
         }
+
+
+# -- GP5-r: private-type prior seed + signal update writer --------
+# Register 6060-6062 majority form. The prior is one actor's belief
+# about a counterpart's true projected-power share (the private
+# type, core/graphs.py PrivateTypeRecord), held as an
+# ObservationRecord component "private_type", attribute "share".
+# Evidence is a delivered faction-kind DelayedSignal: its value is
+# the global mean faction influence (climate evidence attributed
+# to the sender, not a sender measurement; the actor can be
+# wrong). Zero new scalars: seed 0.5 (dyad symmetry, the existing
+# share fallback) at UNKNOWN_PROVENANCE_CONFIDENCE, evidence
+# confidence from confidence_for_provenance unchanged.
+PRIVATE_TYPE_COMPONENT = "private_type"
+PRIVATE_TYPE_ATTRIBUTE = "share"
+
+
+def seed_private_type_prior(graph, observer_id: str, target_id: str,
+                            day: float) -> bool:
+    """Seed prior(observer -> target) = 0.5 @ 0.50 if absent.
+    Returns True when a seed was written. is_accurate=False: the
+    writer cannot verify against the target's private type."""
+    if graph.get_belief(observer_id, target_id,
+                        PRIVATE_TYPE_COMPONENT,
+                        PRIVATE_TYPE_ATTRIBUTE) is not None:
+        return False
+    graph.record_belief(ObservationRecord(
+        observer_id=observer_id,
+        target_entity_id=target_id,
+        target_component=PRIVATE_TYPE_COMPONENT,
+        target_attribute=PRIVATE_TYPE_ATTRIBUTE,
+        believed_value=0.5,
+        confidence=UNKNOWN_PROVENANCE_CONFIDENCE,
+        recorded_at=float(day),
+        is_accurate=False))
+    return True
+
+
+def update_private_type_prior(graph, observer_id: str, target_id: str,
+                              evidence_value: float, provenance: str,
+                              day: float) -> ObservationRecord:
+    """One signal updates the prior: v' = (c*v + e*x) / (c + e),
+    c' = c + (1 - c)*e, e = confidence_for_provenance(provenance),
+    x clamped to the [0, 1] share domain. Seeds first if absent.
+    is_accurate=False on every posterior (unverifiable by writer)."""
+    seed_private_type_prior(graph, observer_id, target_id, day)
+    prior = graph.get_belief(observer_id, target_id,
+                             PRIVATE_TYPE_COMPONENT,
+                             PRIVATE_TYPE_ATTRIBUTE)
+    c = float(prior.confidence)
+    v = float(prior.believed_value)
+    e = confidence_for_provenance(provenance)
+    x = min(1.0, max(0.0, float(evidence_value)))
+    record = ObservationRecord(
+        observer_id=observer_id,
+        target_entity_id=target_id,
+        target_component=PRIVATE_TYPE_COMPONENT,
+        target_attribute=PRIVATE_TYPE_ATTRIBUTE,
+        believed_value=(c * v + e * x) / (c + e),
+        confidence=c + (1.0 - c) * e,
+        recorded_at=float(day),
+        is_accurate=False)
+    graph.record_belief(record)
+    return record

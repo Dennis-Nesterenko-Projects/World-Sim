@@ -82,6 +82,19 @@ class ObservationRecord(BaseModel):
     is_accurate: bool = True  # Comparison flag against canonical reality
 
 
+class PrivateTypeRecord(BaseModel):
+    """GP5-r (register 6060-6062): one actor's true projected-power
+    share against one counterpart, in [0, 1]. Owner-held: stored
+    outside _beliefs, so get_all_beliefs and the context packet
+    never carry it; the counterpart reads only its own prior about
+    the owner, never this record. Projected capability share, not
+    a fought battle outcome."""
+    actor_id: str
+    counterpart_id: str
+    value: float
+    day: float = 0.0
+
+
 class InformationGraph:
     """
     Graph 4: Who knows, believes, observes, or communicates what.
@@ -90,10 +103,28 @@ class InformationGraph:
     def __init__(self) -> None:
         # actor_id -> dict of (entity_id, component, attribute) -> ObservationRecord
         self._beliefs: Dict[str, Dict[str, ObservationRecord]] = defaultdict(dict)
+        # GP5-r: (actor_id, counterpart_id) -> PrivateTypeRecord.
+        # Separate store: private types are not beliefs and never
+        # enter get_all_beliefs or any actor packet.
+        self._private_types: Dict[Any, PrivateTypeRecord] = {}
 
     def record_belief(self, record: ObservationRecord) -> None:
         key = f"{record.target_entity_id}:{record.target_component}:{record.target_attribute}"
         self._beliefs[record.observer_id][key] = record
+
+    def get_belief(self, observer_id: str, target_entity_id: str,
+                   target_component: str,
+                   target_attribute: str) -> Optional[ObservationRecord]:
+        key = f"{target_entity_id}:{target_component}:{target_attribute}"
+        return self._beliefs.get(observer_id, {}).get(key)
+
+    def record_private_type(self, record: PrivateTypeRecord) -> None:
+        self._private_types[(record.actor_id,
+                             record.counterpart_id)] = record
+
+    def get_private_type(self, actor_id: str,
+                         counterpart_id: str) -> Optional[PrivateTypeRecord]:
+        return self._private_types.get((actor_id, counterpart_id))
 
 
     def get_all_beliefs(self, actor_id: str) -> List[ObservationRecord]:
@@ -123,6 +154,11 @@ class GraphManager:
                 for records in self.information_graph._beliefs.values()
                 for record in records.values()
             ],
+            "private_types": [
+                record.model_dump(mode="json")
+                for record in
+                self.information_graph._private_types.values()
+            ],
         }
 
     def restore(self, snapshot: dict) -> None:
@@ -138,3 +174,6 @@ class GraphManager:
                 self.causal_graph.record_causality(child, parent)
         for belief in snapshot.get("beliefs", []):
             self.information_graph.record_belief(ObservationRecord.model_validate(belief))
+        for private_type in snapshot.get("private_types", []):
+            self.information_graph.record_private_type(
+                PrivateTypeRecord.model_validate(private_type))
