@@ -804,6 +804,20 @@ class GovernmentsWorld:
         self.dyad_reputations: List[DyadReputationRecord] = []
         self.sanctions: List[DyadicSanctionRecord] = []
         self._gp_f_sanction_seq: int = 0
+        # GP5-r (register 6060-6062): GovernmentsWorld owns its own
+        # InformationGraph (private types + priors). Never attached
+        # to WarLayer.information_graph (leak writer stays inert).
+        # _gp5r_seen_signal_ids: each delivered signal consumed
+        # once, by content_id. Counters reconcile exact:
+        # consumed == updated + skipped.
+        from world_sim.core.graphs import InformationGraph
+        self.information_graph = InformationGraph()
+        self._gp5r_seen_signal_ids: Set[str] = set()
+        self._gp5r_signal_cursor: int = 0
+        self._gp5r_media = None
+        self._gp5r_counts: Dict[str, int] = {
+            "consumed": 0, "updated": 0, "skipped": 0,
+            "seeds": 0, "type_writes": 0}
         # Fiscal-step treasury credit per day, measured from the
         # treasury objects themselves (revenue_total delta around
         # the fiscal credit calls): {day: {"country": ..,
@@ -1368,6 +1382,81 @@ class GovernmentsWorld:
         morale = sum(layer.morale_of(f.force_id) for f in forces) / len(forces)
         return eff, morale
 
+    def _gp5r_graph(self):
+        """GP5-r graph, lazy-created for unpickled pre-GP5-r worlds."""
+        graph = getattr(self, "information_graph", None)
+        if graph is None:
+            from world_sim.core.graphs import InformationGraph
+            graph = InformationGraph()
+            self.information_graph = graph
+            self._gp5r_seen_signal_ids = set()
+            self._gp5r_signal_cursor = 0
+            self._gp5r_media = None
+            self._gp5r_counts = {
+                "consumed": 0, "updated": 0, "skipped": 0,
+                "seeds": 0, "type_writes": 0}
+        return graph
+
+    def _gp5r_seed(self, observer, target, day) -> None:
+        from world_sim.agents.memory import seed_private_type_prior
+        if seed_private_type_prior(self._gp5r_graph(), observer,
+                                   target, day):
+            self._gp5r_counts["seeds"] += 1
+
+    def _gp5r_consume_signals(self, day) -> None:
+        """GP5-r evidence: delivered faction-kind DelayedSignals,
+        read-only via media.fam.comm.signals_delivered (precedent
+        delay_days read in the demand writer). Sender = counterpart
+        (signal.sender_actor), observer = country of to_town.
+        Each content_id consumed once; consumed == updated +
+        skipped exact. Media absent -> prior stands. The faction
+        value is the global mean influence: climate evidence
+        attributed to the sender, not a sender measurement; the
+        actor can be wrong. Price/radical kinds never consumed."""
+        # MediaWorld resolved once and cached (the outer-world
+        # walk is graph-wide; per-dyad-day resolution would tax
+        # every stepped day). Absent media retries next day.
+        media = getattr(self, "_gp5r_media", None)
+        if media is None:
+            media = self.unified._find_outer_world("MediaWorld")
+            if media is None:
+                return
+            self._gp5r_media = media
+        try:
+            signals = media.fam.comm.signals_delivered
+        except Exception:
+            return
+        from world_sim.agents.memory import update_private_type_prior
+        graph = self._gp5r_graph()
+        reg = self._registry()
+        cids = {e.country_id for e in reg.entries_in_order()}
+        # signals_delivered is append-only; scan only past the
+        # cursor (seen-set still guards duplicates exact).
+        cursor = getattr(self, "_gp5r_signal_cursor", 0)
+        if cursor > len(signals):
+            cursor = 0
+        fresh = list(signals[cursor:])
+        self._gp5r_signal_cursor = len(signals)
+        for signal in fresh:
+            content_id = getattr(signal, "content_id", None)
+            if content_id in self._gp5r_seen_signal_ids:
+                continue
+            self._gp5r_seen_signal_ids.add(content_id)
+            self._gp5r_counts["consumed"] += 1
+            observer = reg.country_of_town(
+                getattr(signal, "to_town", None))
+            target = getattr(signal, "sender_actor", None)
+            if (getattr(signal, "kind", None) != "faction"
+                    or observer not in cids or target not in cids
+                    or observer == target):
+                self._gp5r_counts["skipped"] += 1
+                continue
+            self._gp5r_seed(observer, target, day)
+            update_private_type_prior(
+                graph, observer, target, signal.value,
+                signal.provenance, day)
+            self._gp5r_counts["updated"] += 1
+
     def _gp_e_step_dyad(self, a, b, by_id, day, tension, p, c,
                         trade_value, trigger) -> None:
         """GP-E (Q4/Q1/Q6): one dyad's bargaining step per stepped
@@ -1400,6 +1489,23 @@ class GovernmentsWorld:
         share_a = (projected_a / total) if total > 0 else 0.5
         record_power_trajectory(layer, dyad, day, projected_a,
                                 projected_b, share_a, p, c)
+        # GP5-r (register 6060-6062): private types both directions
+        # (true projected shares; share_b = 1 - share_a), prior
+        # seed a->b if absent, then consume delivered faction
+        # signals so initiation below reads the posterior. Type
+        # records stay in the graph's private store: excluded
+        # from beliefs/packet, opponent-read forbidden.
+        from world_sim.core.graphs import PrivateTypeRecord
+        graph = self._gp5r_graph()
+        graph.record_private_type(PrivateTypeRecord(
+            actor_id=a, counterpart_id=b, value=share_a,
+            day=float(day)))
+        graph.record_private_type(PrivateTypeRecord(
+            actor_id=b, counterpart_id=a, value=1.0 - share_a,
+            day=float(day)))
+        self._gp5r_counts["type_writes"] += 2
+        self._gp5r_seed(a, b, day)
+        self._gp5r_consume_signals(day)
         # (2) Offer resolve (Q1): a pending propose due today.
         for offer in list(self.offers):
             if offer.dyad != dyad or offer.kind != "propose":
@@ -1488,7 +1594,21 @@ class GovernmentsWorld:
                 if r.dyad == dyad]
         if not rows:
             return
-        war_value = rows[-1].share_a
+        # GP5-r reader (register 6060-6062): once a's prior about b
+        # has been updated (confidence above the 0.50 seed), war
+        # value is a's believed own share, 1 - posterior(a->b).
+        # Seed alone / no prior -> parent share_a byte-identical.
+        # Deal side, margin, one-initiation-per-dyad unchanged.
+        from world_sim.agents.memory import (
+            PRIVATE_TYPE_ATTRIBUTE, PRIVATE_TYPE_COMPONENT,
+            UNKNOWN_PROVENANCE_CONFIDENCE)
+        prior = self._gp5r_graph().get_belief(
+            a, b, PRIVATE_TYPE_COMPONENT, PRIVATE_TYPE_ATTRIBUTE)
+        if prior is not None and float(prior.confidence) > \
+                UNKNOWN_PROVENANCE_CONFIDENCE:
+            war_value = 1.0 - float(prior.believed_value)
+        else:
+            war_value = rows[-1].share_a
         live_treaty = self.treaty_for(a, b)
         if live_treaty is not None:
             deal_value = float(live_treaty.terms.get("stake_share", 0.5))
