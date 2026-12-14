@@ -13,10 +13,13 @@ Inflows (v1): wages_net, welfare, pension, unemployment,
 remittances, redemptions, other. Outflows (v1): market_spending,
 rent, dues, bonds_bought, remittances_sent, collections. Only
 wages_net (proved kinds only), welfare/pension/unemployment
-(fund reroute), and market_spending (shadow conversion) move in
-v1. Remittances, redemptions, rent, dues, bonds_bought,
-remittances_sent, and collections are ledger lines with no live
-writer yet: they stay 0.0, never estimated.
+(fund reroute), market_spending (shadow conversion), and
+bonds_bought (GP9-household war bond, register 6066-6068: a
+named family debited by war.declare_war, recorded here via
+record_family_bond; the ledger itself never moves cash) move.
+Remittances, redemptions, rent, dues, remittances_sent, and
+collections are ledger lines with no live writer yet: they stay
+0.0, never estimated.
 
 Pay-OUT rates are UNCHANGED: welfare $0.50, pension $1.00,
 unemployment $0.80 per day. The Fund.settle shortfall rule
@@ -100,6 +103,7 @@ from world_sim.wage_service import trace_rows_for_bills
 from world_sim.cash_debit import (
     EDGE_DEPOT_TO_TREASURY,
     EDGE_FAMILY_TO_STORE,
+    EDGE_FAMILY_TO_TREASURY_BOND,
     EDGE_FUND_TO_FAMILY,
     EDGE_FUND_TO_TREASURY,
     EDGE_POOL_TO_MARKET,
@@ -322,6 +326,69 @@ class HouseholdCashLedger:
                 float(family_before) - float(amount)
                 - float(family_after)),
             edge=EDGE_FAMILY_TO_STORE,
+        ).to_dict()
+        self.debit_rows.append(row)
+        return row
+
+    def bond_payers(self, towns, target: float):
+        """Resolve GP9 war-bond payers; record/resolve only, the
+        ledger never moves cash (war.declare_war debits).
+
+        All cash>0 families in the declaring towns, deduped by
+        entity_id, entity_id ascending, each paying
+        min(cash, remaining) toward target=total_first_month;
+        partial cover allowed, no family overdrawn, zero new
+        scalars. Returns [(family, town, amount)]. Raises when
+        no resolver is wired."""
+        fn = getattr(self, "_families_fn", None)
+        if fn is None:
+            raise ValueError(
+                "bond_payers: no families resolver wired "
+                "(attach_housing / HousingWorld-owned ledger)")
+        by_town = fn() or {}
+        seen = set()
+        candidates = []
+        for town in towns:
+            for fam in by_town.get(str(town), []) or []:
+                entity_id = str(getattr(fam, "entity_id", ""))
+                cash = float(getattr(fam, "cash", 0.0))
+                if not entity_id or entity_id in seen or cash <= 0.0:
+                    continue
+                seen.add(entity_id)
+                candidates.append((entity_id, str(town), fam, cash))
+        candidates.sort(key=lambda item: item[0])
+        remaining = float(target)
+        plan = []
+        for _entity_id, town, fam, cash in candidates:
+            if remaining <= 0.0:
+                break
+            amount = min(cash, remaining)
+            plan.append((fam, town, amount))
+            remaining -= amount
+        return plan
+
+    def record_family_bond(
+        self, day: int, town: str, country: str, family_id: str,
+        amount: float, family_before: float, family_after: float,
+    ) -> Dict:
+        """Record a compulsory war bond paid by a named family
+        (GP9-household, register 6066-6068). The debit itself is
+        performed by war.declare_war before this record is filed;
+        the ledger never moves cash. Payer family:<entity_id>,
+        payee treasury:<country>, edge family_to_treasury_bond,
+        kind bonds_bought. Mirrors record_family_to_store;
+        RETURNS the appended row dict."""
+        row = DebitRow(
+            day=int(day), town=str(town), kind="bonds_bought",
+            amount=float(amount), payer=f"family:{family_id}",
+            payee=f"treasury:{country}",
+            balance_before=float(family_before),
+            balance_after=float(family_after),
+            source_counterpart="household_war_bond",
+            identity_gap=abs(
+                float(family_before) - float(amount)
+                - float(family_after)),
+            edge=EDGE_FAMILY_TO_TREASURY_BOND,
         ).to_dict()
         self.debit_rows.append(row)
         return row

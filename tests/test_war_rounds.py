@@ -11,6 +11,8 @@ inside _shootout / _skirmish_round), record_peace_violation (the
 GP-D breach detector in GovernmentsWorld._step_posture_and_treaties).
 GP22 closes separately, incrementally; 25 functions remain test-only.
 """
+import types
+
 from world_sim.neutral_gen import (
     SECOND_COUNTRY_NAME,
     TOWN_GRAIN,
@@ -96,22 +98,24 @@ def test_r11_spoils_awarded_from_loser_stocks():
     assert spoils_for({"grain": 100.0}) == {"grain": 25.0}
 
 
-def test_g2_7_household_contribution_town_level_fork_landed():
-    """GP-C Q5 form: town-level bond record, fork landed."""
+def test_g2_7_household_contribution_family_level_fork_landed():
+    """GP9-household form: household_id is the family entity_id."""
     layer = WarLayer()
-    record = record_household_contribution(layer, TOWN_IRON, "w1", 5.0, 3)
+    record = record_household_contribution(layer, "fam_001", "w1", 5.0, 3)
     assert record.bonds == 5.0
     assert record.fork_pending is False
-    assert record.household_id == TOWN_IRON
+    assert record.household_id == "fam_001"
 
 
 def test_gp9_declare_war_debits_treasury_and_raises_bonds():
-    # T3: no war bonds are raised from household cash (no pool
-    # exists); the declaration cost stands, debited from the
-    # treasury in full.
+    # GP9-household (register 6066-6068): resolver wired, no
+    # families in the declaring towns -> raised 0.0 honest,
+    # treasury debited in full. Bond leg with cash-holding
+    # families: tests/test_gp9_household_settling.py.
     layer = WarLayer()
     gov = _government()
     ledger = HouseholdCashLedger()
+    ledger.attach_housing(types.SimpleNamespace(families={}))
     result = declare_war(layer, SECOND_COUNTRY_NAME, "w1", 100.0,
                          "limited", 3, gov, ledger,
                          [TOWN_GRAIN, TOWN_IRON])
@@ -124,13 +128,14 @@ def test_gp9_declare_war_debits_treasury_and_raises_bonds():
     assert layer.war_rounds.household_finance == []
 
 
-def test_gp9_declare_war_skips_empty_pool():
-    # T3: no pool exists to skip or cap against; nothing is
-    # raised, nothing is contributed, the treasury pays the
-    # full cost. total = 10 x $2.00 x 30 = $600.
+def test_gp9_declare_war_skips_no_cash_families():
+    # GP9-household: no cash-holding families resolved; nothing
+    # raised, nothing contributed, treasury pays the full cost.
+    # total = 10 x $2.00 x 30 = $600.
     layer = WarLayer()
     gov = _government()
     ledger = HouseholdCashLedger()
+    ledger.attach_housing(types.SimpleNamespace(families={}))
     result = declare_war(layer, SECOND_COUNTRY_NAME, "w1", 10.0,
                          "limited", 3, gov, ledger,
                          [TOWN_GRAIN, TOWN_IRON])
