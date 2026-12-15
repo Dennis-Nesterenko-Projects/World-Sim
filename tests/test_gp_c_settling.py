@@ -10,6 +10,7 @@ observe_signal (world_sim/agents/memory.py) -> InformationGraph
 .record_belief (world_sim/core/graphs.py:94); live-run proof is
 test_gp23_live_writer_without_restore below.
 """
+import types
 import unittest
 
 from world_sim.agents.memory import confidence_for_provenance
@@ -111,12 +112,15 @@ class TestGpCSettling(unittest.TestCase):
                                       if b.target_component == "signal"]), 1)
 
     def test_gp9_declare_war_pays_from_treasury_and_bonds(self):
-        # T3: no war bonds are raised from household cash (no pool
-        # exists); the declaration cost stands, debited from the
-        # treasury in full.
+        # GP9-household (register 6066-6068): resolver wired with
+        # no families in the declaring towns -> raised 0.0 honest,
+        # declaration cost debited from the treasury in full. The
+        # cash-holding bond leg is settled in
+        # tests/test_gp9_household_settling.py.
         layer = WarLayer()
         gov = _government()
         ledger = HouseholdCashLedger()
+        ledger.attach_housing(types.SimpleNamespace(families={}))
         result = declare_war(layer, SECOND_COUNTRY_NAME, "w1", 100.0,
                              "limited", 3, gov, ledger,
                              [TOWN_GRAIN, TOWN_IRON])
@@ -127,12 +131,13 @@ class TestGpCSettling(unittest.TestCase):
         self.assertTrue(gov.reconciles())
         self.assertEqual(layer.war_rounds.household_finance, [])
 
-    def test_gp9_contribution_capped_and_skipped_at_empty_pool(self):
-        # T3: no pool exists to cap against; nothing is raised,
-        # nothing is contributed, the treasury pays the full cost.
+    def test_gp9_contribution_capped_and_skipped_no_cash_families(self):
+        # GP9-household: no cash-holding families resolved ->
+        # nothing raised, nothing contributed, treasury pays full.
         layer = WarLayer()
         gov = _government()
         ledger = HouseholdCashLedger()
+        ledger.attach_housing(types.SimpleNamespace(families={}))
         result = declare_war(layer, SECOND_COUNTRY_NAME, "w1", 10.0,
                              "limited", 3, gov, ledger,
                              [TOWN_GRAIN, TOWN_IRON])

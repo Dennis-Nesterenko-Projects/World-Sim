@@ -1769,12 +1769,12 @@ class SpoilsRecord:
 
 @dataclass
 class HouseholdWarContribution:
-    """Household war-finance leg (G2-7), GP-C form: a TOWN-level bond
-    record. household_id carries the town id — no per-household
-    record exists (keys are towns, never households). fork_pending
-    is False: the person-cash fork has landed (household cash),
-    and every record follows a real ledger debit (see
-    declare_war)."""
+    """Household war-finance leg (GP9-household, register
+    6066-6068): a per-family bond record. household_id carries
+    the paying family's entity_id; fork_pending is False: the
+    person-cash fork has landed, and every record filed by
+    declare_war follows a real Family.cash debit plus a ledger
+    DebitRow (edge family_to_treasury_bond)."""
 
     household_id: str
     war_id: str
@@ -2417,12 +2417,12 @@ def record_spoils(layer, battle_id: str, place: str, victor: str,
 def record_household_contribution(layer, household_id: str, war_id: str,
                                   bonds: float, day: int
                                   ) -> HouseholdWarContribution:
-    """Assess a household war-bond contribution (G2-7), GP-C form:
-    town-level only — household_id carries the TOWN id (no
-    per-household record exists); fork_pending is False — the
-    person-cash fork has landed (household cash) and the cash
-    movement (ledger debit + treasury credit) is performed by
-    declare_war before this record is filed."""
+    """File a household war-bond contribution (GP9-household,
+    register 6066-6068): household_id carries the paying
+    family's entity_id; fork_pending is False — the person-cash
+    fork has landed and the cash movement (Family.cash debit +
+    ledger DebitRow, then reader-gated treasury credit) is
+    performed by declare_war around this record."""
     record = HouseholdWarContribution(
         household_id=household_id, war_id=war_id, bonds=bonds, day=day,
         fork_pending=False)
@@ -2766,22 +2766,72 @@ def assess_declaration_cost(layer, country: str, war_id: str,
 def declare_war(layer, country: str, war_id: str, staff: float,
                 scope: str, day: int, government,
                 household_cash_ledger, towns) -> dict:
-    """GP-C Q4/Q5 live declaration path: declare war and pay for it.
-    (1) Assess the declaration cost (R5: staff x $2.00 x 30 days).
-    (2) Debit the declaring country's treasury via
-    Government.add_spending for the full first-month total — the
-    skirmish debit to Force.cash is NOT a treasury payment and is
-    never used here. (3) T3: no war bonds are raised from household cash (no pool
-    exists); the declaration cost stands (treasury debited.)
+    """Live declaration path (GP9-household, register 6066-6068):
+    declare war and pay for it. Settling: one war cost is paid
+    from a named treasury, and one household bond moves cash.
+    (1) Resolve bond payers through the ledger (option 4: ledger
+    resolves via _families_fn/_families_by_town, HousingWorld
+    authoritative; war.py debits; ledger never moves cash).
+    Towns non-empty with ledger/resolver None raises BEFORE any
+    spending; empty towns / no cash -> raised 0.0 honest.
+    (2) Assess the declaration cost (staff x $2.00 x 30 days) and
+    debit the declaring treasury in full via add_spending(total)
+    — the skirmish debit to Force.cash is NOT a treasury payment
+    and is never used here. (3) Compulsory bond (no consent
+    mechanism invented): target=total_first_month,
+    raised=min(target, sum eligible cash), all cash>0 families
+    in the declaring towns deduped by entity_id ascending, each
+    debited min(cash, remaining) from Family.cash, recorded via
+    ledger.record_family_bond (payer family:<entity_id>, payee
+    treasury:<country>, edge family_to_treasury_bond) and a
+    HouseholdWarContribution (household_id=entity_id,
+    fork_pending=False). (4) Reader-gated credit: the
+    CashDebitReader bond maxima must hold within 1e-6 before
+    add_revenue(raised) credits the treasury separately.
     Returns {"cost": WarDeclarationCost, "raised": float,
     "contributions": [HouseholdWarContribution]}. No war fires on
     canonical seeds, so this path moves no canonical figure."""
+    towns_list = [str(town) for town in (towns or [])]
+    target = (float(staff) * DECLARATION_COST_PER_STAFF_DAY
+              * DECLARATION_FIRST_MONTH_DAYS)
+    plan = []
+    if towns_list:
+        if household_cash_ledger is None or getattr(
+                household_cash_ledger, "_families_fn", None) is None:
+            raise ValueError(
+                "declare_war: towns non-empty but household cash "
+                "ledger/resolver missing; bond payers cannot be "
+                "resolved, no treasury spending performed")
+        plan = household_cash_ledger.bond_payers(towns_list, target)
     cost = assess_declaration_cost(layer, country, war_id, staff, scope)
     total = float(cost.total_first_month)
     government.add_spending(total)
-    # T3: no household-cash pool exists, so no bonds are raised
-    # from household cash; the declaration cost stands.
-    return {"cost": cost, "raised": 0.0, "contributions": []}
+    contributions = []
+    raised = 0.0
+    for fam, town, amount in plan:
+        before = float(fam.cash)
+        fam.cash = before - float(amount)
+        after = float(fam.cash)
+        household_cash_ledger.record_family_bond(
+            day, town, country, str(fam.entity_id), amount,
+            before, after)
+        contributions.append(record_household_contribution(
+            layer, str(fam.entity_id), war_id, float(amount), day))
+        raised += float(amount)
+    if raised > 0.0:
+        from world_sim.cash_debit import CashDebitReader
+
+        reader = CashDebitReader(
+            household_cash_ledger, None, None, None)
+        reader.step(int(day))
+        gap = reader.maxima["family_to_treasury_bond_vs_live"]
+        if gap > 1e-6:
+            raise ValueError(
+                "declare_war: bond reader identity gap "
+                f"{gap:.3e} > 1e-6; treasury credit withheld")
+        government.add_revenue(raised)
+    return {"cost": cost, "raised": raised,
+            "contributions": contributions}
 
 
 def register_country_formation(layer, country: str, military_staff: float,

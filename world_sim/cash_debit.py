@@ -27,6 +27,12 @@ through the ledger's record methods:
   holds within 1e-6.
 - fund_to_treasury: a fund payment reaches the level-matched
   treasury where the town has no families. Same identity.
+- family_to_treasury_bond (GP9-household, register 6066-6068): a
+  named family pays a compulsory war bond to the declaring
+  country's treasury. The row amount equals the family's cash
+  fall (balance_before - balance_after); the reader recomputes
+  that identity per town/kind and declare_war gates the treasury
+  credit on it.
 - treasury_to_mobilisation (GP-D, register 5187-5196): a named
   country treasury funds a mobilisation debit (a dyadic demand
   signal, GP12). The row amount equals the demand's
@@ -62,6 +68,7 @@ EDGE_DEPOT_TO_TREASURY = "depot_to_treasury"
 EDGE_FAMILY_TO_MANUFACTURER = "family_to_manufacturer"
 EDGE_FAMILY_TO_FUEL_FUND = "family_to_fuel_fund"
 EDGE_FAMILY_TO_OPERATOR = "family_to_operator"
+EDGE_FAMILY_TO_TREASURY_BOND = "family_to_treasury_bond"
 
 FUND_KINDS = ("welfare", "pension", "unemployment")
 
@@ -73,13 +80,15 @@ class DebitRow:
     day: int
     town: str
     kind: str  # market_spending | welfare | pension | unemployment
-               # | mobilisation | store_payment
+               # | mobilisation | store_payment | bonds_bought
                # | vehicle_purchase | vehicle_fuel | vehicle_resale
     amount: float
     payer: str  # treasury:<gov_id> | fund:<kind>:<town>
+                # | family:<entity_id>
     payee: str  # market:<town> | fund:<kind>:<town>
                 # | families:<town> | treasury:<gov_id>
-                # | mobilisation:<country> | store:<facility>
+                # | treasury:<country> | mobilisation:<country>
+                # | store:<facility>
     balance_before: float
     balance_after: float
     source_counterpart: str
@@ -296,6 +305,7 @@ class CashDebitReader:
             "treasury_to_depot_vs_live": 0.0,
             "treasury_to_depot_resale_vs_live": 0.0,
             "depot_to_treasury_vs_live": 0.0,
+            "family_to_treasury_bond_vs_live": 0.0,
         }
         self.totals_all = {
             "rows": 0,
@@ -474,6 +484,16 @@ class CashDebitReader:
                         f"day {day} {edge} {town} {kind}: fund "
                         f"identity gap {d2:.3e}")
 
+        # GP9 bond live value: summed family cash fall per
+        # (town, kind) from the rows' own before/after balances.
+        bond_live: Dict = {}
+        for row in rows:
+            if row.get("edge") == EDGE_FAMILY_TO_TREASURY_BOND:
+                bkey = (str(row.get("town")), str(row.get("kind")))
+                bond_live[bkey] = bond_live.get(bkey, 0.0) + (
+                    float(row.get("balance_before", 0.0))
+                    - float(row.get("balance_after", 0.0)))
+
         # Aggregate checks: the SUMMED rows per (edge, town, kind)
         # must equal the live value. Summing catches a duplicated
         # leg, which a per-row check cannot (each copy equals the
@@ -576,6 +596,16 @@ class CashDebitReader:
                             f"day {day} treasury_to_depot {town} "
                             f"depot_resale: receipt {amount:.2f} != "
                             f"live {want:.2f}")
+            elif edge == EDGE_FAMILY_TO_TREASURY_BOND:
+                want = bond_live.get((town, kind), 0.0)
+                d = abs(amount - want)
+                self.maxima["family_to_treasury_bond_vs_live"] = max(
+                    self.maxima["family_to_treasury_bond_vs_live"], d)
+                if d > TOLERANCE:
+                    self.gaps.append(
+                        f"day {day} family_to_treasury_bond {town} "
+                        f"{kind}: debit {amount:.2f} != family cash "
+                        f"fall {want:.2f}")
             elif edge == EDGE_DEPOT_TO_TREASURY:
                 if self.machinery is None:
                     continue
