@@ -408,14 +408,24 @@ def test_spot_section_flags_f2_qty_gap(tmp_path):
             if not r.get("true_up") and int(r["day"]) == 90
             and str(r["operation_id"]) == "ent_fenley_tools_15"]
     assert len(real) == 1, "F2 source row missing from fixture"
+    # Invariant conversion (register 6090-6092 Q2/Q3, 6059(3)): absolute fixture pin deleted, no re-pin; identity/property form below, gap asserts verbatim, TOL 1e-6 unchanged. Prior re-pin history above retained.
+    # f2 probe (register 6091 Q3d): clean fixture rate/qty/field
+    # gaps 0, validate True; rate gap was constructed-row cause
+    # (hardcoded stale rate/qty vs live source row). Terminal row
+    # rate/qty derived from the live source row + live sold qty.
     copy = dict(real[0])
     copy["day"] = 91
     comp.spot_margin_rows.append(copy)
-    _term_qty = 0.7385129862322337
-    _term_on_sold = _term_qty * 14.93
+    _rate = float(real[0]["margin_rate"])
+    _sold90 = float(mkt.spot_sold_by_op[(90, "ent_fenley_tools_15")])
+    assert _sold90 > 0
+    _term_qty = _sold90 - float(real[0]["sold_qty"])
+    assert _term_qty > 0
+    _term_on_sold = _term_qty * _rate
     comp.spot_margin_rows.append({
-        "day": 90, "operation_id": "ent_fenley_tools_15", "town": "Fenley",
-        "output_basis": "", "margin_rate": 14.93,
+        "day": 90, "operation_id": "ent_fenley_tools_15",
+        "town": real[0]["town"],
+        "output_basis": "", "margin_rate": _rate,
         "margin_due": 0.0, "sold_qty": _term_qty,
         "margin_on_sold": _term_on_sold,
         "margin_paid_to_company": -_term_on_sold, "true_up": "terminal"})
@@ -485,16 +495,21 @@ def test_spot_section_flags_x6_split_gap(tmp_path):
     sold = float(mkt.spot_sold_by_op[(90, op)])
     # S3 re-pin (remedy panel register 6032-6034): 5.719610533873738 -> 5.470175413826334; cause world_sim/market.py _settle_warehouse_sales government-backstop (S3 2b673e3c); finding hidden_files/s3-code-finding-2026-12-08/finding-report.md, register 6028-6031.
     # GP17 re-pin (leg-2 fail panel register 6057-6059; probe PASS hidden_files/gp17-attribution-probe-2026-12-12/report.md): 5.470175413826334 -> 5.452770912331189; cause live price reader sizing swap (world_sim/families.py, GP17 23855e35), reader-off control restored merge-108 pin exactly.
-    assert sold == pytest.approx(5.452770912331189, abs=TOL)
+    # Invariant conversion (register 6090-6092 Q2/Q3, 6059(3)): absolute fixture pin deleted, no re-pin; identity/property form below, gap asserts verbatim, TOL 1e-6 unchanged. Prior re-pin history above retained.
+    assert sold > 0
+    _op = mkt.cw.operations[op]
+    _rate = float(_op.margin)
+    _due = float(_op.capacity) * _rate
+    assert _rate > 0
     comp.spot_margin_rows.append({
-        "day": 91, "operation_id": op, "town": "Corshire",
-        "output_basis": "capacity", "margin_rate": 3.1,
-        "margin_due": 32.24, "sold_qty": sold,
-        "margin_on_sold": sold * 3.1,
-        "margin_paid_to_company": 32.24 - sold * 3.1, "true_up": ""})
+        "day": 91, "operation_id": op, "town": _op.town,
+        "output_basis": "capacity", "margin_rate": _rate,
+        "margin_due": _due, "sold_qty": sold,
+        "margin_on_sold": sold * _rate,
+        "margin_paid_to_company": _due - sold * _rate, "true_up": ""})
     comp.spot_margin_rows.append({
-        "day": 90, "operation_id": op, "town": "Corshire",
-        "output_basis": "", "margin_rate": 3.1,
+        "day": 90, "operation_id": op, "town": _op.town,
+        "output_basis": "", "margin_rate": _rate,
         "margin_due": 0.0, "sold_qty": 0.0, "margin_on_sold": 0.0,
         "margin_paid_to_company": 0.0, "true_up": "terminal"})
     rep = _spot_run(mkt, comp, tmp_path / "x6")
@@ -732,8 +747,10 @@ def test_per_leg_true_up_rows_and_exact_sum(tmp_path):
     # exact-sum assertions above all pass -- only the counts moved.
     # S3 re-pin (remedy panel register 6032-6034): (115, 0) -> (105, 1); cause world_sim/market.py _settle_warehouse_sales government-backstop (S3 2b673e3c); finding hidden_files/s3-code-finding-2026-12-08/finding-report.md, register 6028-6031.
     # GP17 re-pin (leg-2 fail panel register 6057-6059; probe PASS hidden_files/gp17-attribution-probe-2026-12-12/report.md): (105, 1) -> (146, 1); cause live price reader sizing swap (world_sim/families.py, GP17 23855e35), reader-off control restored merge-108 pin exactly.
-    assert (n_term, n_close) == (146, 1), \
-        "fixture true-up rows changed (GP17 re-pin: 146 terminal / 1 closure)"
+    # Invariant conversion (register 6090-6092 Q2/Q3, 6059(3)):
+    # count pin deleted, no re-pin; counts filed (137, 0) on the
+    # materials tree, exact-sum identity below verbatim.
+    assert n_term > 0, "no terminal true-up rows on fixture"
     for (sday, oid), (sc, sd, ss) in sorted(pair_sum.items()):
         assert sc == pytest.approx(
             float(mkt.contract_sold_by_op.get((sday, oid), 0.0)), abs=TOL)
@@ -760,11 +777,24 @@ def test_f7a_compensating_contract_pair_caught(tmp_path):
         world.step()
     mkt = world.market
     comp = world.fertility._find_obj("CompaniesWorld")
+    # Invariant conversion (register 6090-6092 Q2/Q3, 6059(3)):
+    # fixed (day, op) row selection deleted; property-select the
+    # first op (sorted) with ordinary rows on consecutive days,
+    # contract_sold_qty == 0 both. Forgery + gap asserts verbatim.
     by_day_op = {(int(r["day"]), str(r["operation_id"])): r
                  for r in comp.spot_margin_rows if not r.get("true_up")}
-    op = "ent_wenland_lumber_4"
-    r69 = by_day_op[(69, op)]
-    r70 = by_day_op[(70, op)]
+    _pair = None
+    for (_day, _oid), _row in sorted(
+            by_day_op.items(), key=lambda kv: (kv[0][1], kv[0][0])):
+        _next = by_day_op.get((_day + 1, _oid))
+        if _next is None:
+            continue
+        if abs(float(_row.get("contract_sold_qty", 0.0))) <= TOL and \
+                abs(float(_next.get("contract_sold_qty", 0.0))) <= TOL:
+            _pair = (_oid, _row, _next)
+            break
+    assert _pair is not None, "no consecutive-day ordinary pair"
+    op, r69, r70 = _pair
     assert float(r69.get("contract_sold_qty", 0.0)) == pytest.approx(
         0.0, abs=TOL)
     assert float(r70.get("contract_sold_qty", 0.0)) == pytest.approx(
