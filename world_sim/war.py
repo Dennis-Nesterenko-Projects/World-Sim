@@ -2169,12 +2169,14 @@ class CountryFormation:
 # Pure functions: no layer state, no I/O, deterministic.
 
 
+# GP22-R TEST-ONLY spoils_for: no live world_sim caller (fixpoint census, register 6081-6083); revival deletes this label in the same commit.
 def spoils_for(loser_stocks: Dict[str, float],
               fraction: float = SPOILS_FRACTION) -> Dict[str, float]:
     """Victor's share of each loser stock at battle end."""
     return {good: stock * fraction for good, stock in loser_stocks.items()}
 
 
+# GP22-R TEST-ONLY stand_down_target: no live world_sim caller (fixpoint census, register 6081-6083); revival deletes this label in the same commit.
 def stand_down_target(wartime: float, peacetime: float, day: int,
                       start_day: int = 0,
                       days: int = STAND_DOWN_DAYS) -> float:
@@ -2187,12 +2189,14 @@ def stand_down_target(wartime: float, peacetime: float, day: int,
     return wartime + (peacetime - wartime) * progress
 
 
+# GP22-R TEST-ONLY entrenchment_bonus: no live world_sim caller (fixpoint census, register 6081-6083); revival deletes this label in the same commit.
 def entrenchment_bonus(level: float) -> float:
     """Defender-posture bonus from an entrenchment level,
     capped at ENTRENCHMENT_POSTURE_CAP."""
     return max(0.0, min(ENTRENCHMENT_POSTURE_CAP, level * 0.01))
 
 
+# GP22-R TEST-ONLY entrenchment_decay: no live world_sim caller (fixpoint census, register 6081-6083); revival deletes this label in the same commit.
 def entrenchment_decay(level: float, days_without_maintenance: int) -> float:
     """Entrenchment level after decay without maintenance."""
     level = level * ((1.0 - ENTRENCHMENT_DECAY_DAILY)
@@ -2209,12 +2213,14 @@ def alliance_coordination(member_count: int) -> float:
                1.0 + ALLIANCE_COORDINATION_BONUS * (member_count - 1))
 
 
+# GP22-R TEST-ONLY siege_inbound_factor: no live world_sim caller (fixpoint census, register 6081-6083); revival deletes this label in the same commit.
 def siege_inbound_factor(cut_line: bool) -> float:
     """Town inbound-flow factor under siege: the siege factor
     while a cut-line battle runs at the town, else 1.0."""
     return SIEGE_INBOUND_FACTOR if cut_line else 1.0
 
 
+# GP22-R TEST-ONLY desertion_rate: no live world_sim caller (fixpoint census, register 6081-6083); revival deletes this label in the same commit.
 def desertion_rate(morale: float, trust: float) -> float:
     """Ongoing daily desertion rate: zero while morale and
     trust hold their floors, else DESERTION_BASE_DAILY."""
@@ -2238,6 +2244,7 @@ def experience_mitigation(experience: float) -> float:
     return max(0.0, min(EXPERIENCE_MITIGATION_CAP, experience))
 
 
+# GP22-R TEST-ONLY weariness_after: no live world_sim caller (fixpoint census, register 6081-6083); revival deletes this label in the same commit.
 def weariness_after(current: float, deaths_per_capita: float,
                     displacement: float, duration_days: int,
                     at_peace: bool) -> float:
@@ -2249,6 +2256,7 @@ def weariness_after(current: float, deaths_per_capita: float,
     return max(0.0, value)
 
 
+# GP22-R TEST-ONLY revanchism_input: no live world_sim caller (fixpoint census, register 6081-6083); revival deletes this label in the same commit.
 def revanchism_input(memory: "DefeatMemory", days_since: int) -> float:
     """Sixth tension component from a defeat memory: deaths
     per capita plus reparations plus territory-use lost,
@@ -2265,6 +2273,7 @@ def peace_violated(broken_days: int) -> bool:
     return broken_days >= PEACE_VIOLATION_DAYS
 
 
+# GP22-R TEST-ONLY surrender_check: no live world_sim caller (fixpoint census, register 6081-6083); revival deletes this label in the same commit.
 def surrender_check(cp_ratio: float, line_cut: bool,
                     stocks_below_floor: bool) -> bool:
     """Surrender condition: combat-power ratio below
@@ -2273,6 +2282,7 @@ def surrender_check(cp_ratio: float, line_cut: bool,
             and stocks_below_floor)
 
 
+# GP22-R TEST-ONLY perceived_strength: no live world_sim caller (fixpoint census, register 6081-6083); revival deletes this label in the same commit.
 def perceived_strength(true_strength: float, judgment: float) -> float:
     """Fog-of-war perception: true strength through the
     leader's judgment bias, judgment in [-1, 1]."""
@@ -2280,6 +2290,7 @@ def perceived_strength(true_strength: float, judgment: float) -> float:
     return max(0.0, true_strength * (1.0 + FOG_NOISE_BAND * judgment))
 
 
+# GP22-R TEST-ONLY nearest_town: no live world_sim caller (fixpoint census, register 6081-6083); revival deletes this label in the same commit.
 def nearest_town(origin: tuple, candidates: Dict[str, tuple]) -> tuple:
     """Nearest town to origin from candidate places with
     (lat, lon) coordinates. Returns (place, distance_km)
@@ -2299,6 +2310,7 @@ def nearest_town(origin: tuple, candidates: Dict[str, tuple]) -> tuple:
     return (best_place, best_dist)
 
 
+# GP22-R TEST-ONLY merge_groups: no live world_sim caller (fixpoint census, register 6081-6083); revival deletes this label in the same commit.
 def merge_groups(size_a: float, support_a: float, secrecy_a: float,
                  size_b: float, support_b: float,
                  secrecy_b: float) -> GroupMerge:
@@ -2316,11 +2328,13 @@ def merge_groups(size_a: float, support_a: float, secrecy_a: float,
                       merged_secrecy=min(secrecy_a, secrecy_b))
 
 
+# GP22-R TEST-ONLY merged_capability: no live world_sim caller (fixpoint census, register 6081-6083); revival deletes this label in the same commit.
 def merged_capability(merged_size: float, merged_support: float) -> float:
     """Capability of a merged group: size * (0.4 + support)."""
     return merged_size * (0.4 + merged_support)
 
 
+# GP22-R TEST-ONLY attribute_death: no live world_sim caller (fixpoint census, register 6081-6083); revival deletes this label in the same commit.
 def attribute_death(is_attacker: bool, home_town: str,
                     engagement_town: str, country: str) -> tuple:
     """Death-debit town for one killed record. Attacker deaths
@@ -2335,6 +2349,7 @@ def attribute_death(is_attacker: bool, home_town: str,
     return (f"pool:{country}", True)
 
 
+# GP22-R TEST-ONLY repair_days: no live world_sim caller (fixpoint census, register 6081-6083); revival deletes this label in the same commit.
 def repair_days(cost: float, paid: float) -> Optional[float]:
     """Days to repair a facility at REPAIR_RATE_PER_DAY, scaled
     by paid share. Unpaid (paid share zero) never recovers:
@@ -2347,6 +2362,7 @@ def repair_days(cost: float, paid: float) -> Optional[float]:
     return cost / (REPAIR_RATE_PER_DAY * paid_share)
 
 
+# GP22-R TEST-ONLY pension_due: no live world_sim caller (fixpoint census, register 6081-6083); revival deletes this label in the same commit.
 def pension_due(count: float, rate: float = VETERAN_PENSION_RATE) -> float:
     """Pension due per day: veteran stock times rate."""
     return max(0.0, count) * rate
@@ -2402,6 +2418,7 @@ class WarRounds:
 # registries and returns it. No existing layer state changes.
 
 
+# GP22-R TEST-ONLY record_spoils: no live world_sim caller (fixpoint census, register 6081-6083); revival deletes this label in the same commit.
 def record_spoils(layer, battle_id: str, place: str, victor: str,
                   loser_stocks: Dict[str, float], day: int) -> SpoilsRecord:
     """Award spoils at battle end (R11)."""
@@ -2430,6 +2447,7 @@ def record_household_contribution(layer, household_id: str, war_id: str,
     return record
 
 
+# GP22-R TEST-ONLY plan_stand_down: no live world_sim caller (fixpoint census, register 6081-6083); revival deletes this label in the same commit.
 def plan_stand_down(layer, force_id: str, wartime: float,
                     peacetime: float, start_day: int) -> StandDownPlan:
     """Plan post-peace stand-down (R7 decision rule only)."""
@@ -2440,6 +2458,7 @@ def plan_stand_down(layer, force_id: str, wartime: float,
     return record
 
 
+# GP22-R TEST-ONLY build_entrenchment: no live world_sim caller (fixpoint census, register 6081-6083); revival deletes this label in the same commit.
 def build_entrenchment(layer, place: str, level: float,
                        day: int) -> Entrenchment:
     """Build or refresh an entrenchment stock (R8)."""
@@ -2465,6 +2484,7 @@ def form_alliance(layer, alliance_id: str, members: List[str],
     return record
 
 
+# GP22-R TEST-ONLY declare_siege: no live world_sim caller (fixpoint census, register 6081-6083); revival deletes this label in the same commit.
 def declare_siege(layer, town: str, battle_id: str, day: int) -> SiegeState:
     """Declare a siege: a cut-line battle running at the town
     (R13). The inbound factor is computed here; food_chain
@@ -2476,6 +2496,7 @@ def declare_siege(layer, town: str, battle_id: str, day: int) -> SiegeState:
     return record
 
 
+# GP22-R TEST-ONLY record_leader_entry: no live world_sim caller (fixpoint census, register 6081-6083); revival deletes this label in the same commit.
 def record_leader_entry(layer, leader_id: str, decision: str,
                         estimate: float, outcome: float, day: int,
                         sanction: bool = False) -> LeaderLedgerEntry:
@@ -2487,6 +2508,7 @@ def record_leader_entry(layer, leader_id: str, decision: str,
     return record
 
 
+# GP22-R TEST-ONLY order_evacuation: no live world_sim caller (fixpoint census, register 6081-6083); revival deletes this label in the same commit.
 def order_evacuation(layer, town: str, destination: str,
                      duration_days: int, grievance_price: float,
                      return_key: str, day: int) -> EvacuationDecision:
@@ -2498,6 +2520,7 @@ def order_evacuation(layer, town: str, destination: str,
     return record
 
 
+# GP22-R TEST-ONLY set_mobilisation: no live world_sim caller (fixpoint census, register 6081-6083); revival deletes this label in the same commit.
 def set_mobilisation(layer, country: str, war_id: str, level: str,
                      day: int) -> Mobilisation:
     """Set a war-scope mobilisation level (G2-6)."""
@@ -2542,6 +2565,7 @@ def record_power_trajectory(layer, dyad: Tuple[str, str], day: int,
     return record
 
 
+# GP22-R TEST-ONLY record_desertion: no live world_sim caller (fixpoint census, register 6081-6083); revival deletes this label in the same commit.
 def record_desertion(layer, force_id: str, day: int, staff: float,
                      trust: float, morale: float) -> DesertionEvent:
     """Record one day of desertion flow (R9). Deserters flow
@@ -2554,6 +2578,7 @@ def record_desertion(layer, force_id: str, day: int, staff: float,
     return record
 
 
+# GP22-R TEST-ONLY record_weariness: no live world_sim caller (fixpoint census, register 6081-6083); revival deletes this label in the same commit.
 def record_weariness(layer, country: str, war_id: str,
                      deaths_per_capita: float, displacement: float,
                      duration_days: int, at_peace: bool) -> WarWeariness:
@@ -2572,6 +2597,7 @@ def record_weariness(layer, country: str, war_id: str,
     return record
 
 
+# GP22-R TEST-ONLY record_follower_trust: no live world_sim caller (fixpoint census, register 6081-6083); revival deletes this label in the same commit.
 def record_follower_trust(layer, leader_id: str, group: str,
                           trust: float) -> FollowerTrust:
     """Record a follower-trust stock (G2-2)."""
@@ -2580,6 +2606,7 @@ def record_follower_trust(layer, leader_id: str, group: str,
     return record
 
 
+# GP22-R TEST-ONLY record_defeat: no live world_sim caller (fixpoint census, register 6081-6083); revival deletes this label in the same commit.
 def record_defeat(layer, country: str, deaths_per_capita: float,
                   reparations: float, territory_use_lost: float,
                   day: int) -> DefeatMemory:
@@ -2605,6 +2632,7 @@ def record_peace_violation(layer, war_id: str, term: str,
     return record
 
 
+# GP22-R TEST-ONLY occupy_place: no live world_sim caller (fixpoint census, register 6081-6083); revival deletes this label in the same commit.
 def occupy_place(layer, place: str, occupier: str,
                  policing_force: str) -> Occupation:
     """Administer a gained-use place (G3-2). Tax recipient and
@@ -2616,6 +2644,7 @@ def occupy_place(layer, place: str, occupier: str,
     return record
 
 
+# GP22-R TEST-ONLY record_facility_damage: no live world_sim caller (fixpoint census, register 6081-6083); revival deletes this label in the same commit.
 def record_facility_damage(layer, facility: str, damage: float,
                            cost: float, paid: float,
                            repairer: str = "committing_forces",
@@ -2628,6 +2657,7 @@ def record_facility_damage(layer, facility: str, damage: float,
     return record
 
 
+# GP22-R TEST-ONLY record_veteran: no live world_sim caller (fixpoint census, register 6081-6083); revival deletes this label in the same commit.
 def record_veteran(layer, country: str, count: float,
                    unpaid_days: int = 0) -> VeteranRecord:
     """Record a veteran stock (G3-4). Arrears accrue at stock
@@ -2639,6 +2669,7 @@ def record_veteran(layer, country: str, count: float,
     return record
 
 
+# GP22-R TEST-ONLY record_group_merge: no live world_sim caller (fixpoint census, register 6081-6083); revival deletes this label in the same commit.
 def record_group_merge(layer, size_a: float, support_a: float,
                        secrecy_a: float, size_b: float, support_b: float,
                        secrecy_b: float) -> GroupMerge:
@@ -2649,6 +2680,7 @@ def record_group_merge(layer, size_a: float, support_a: float,
     return record
 
 
+# GP22-R TEST-ONLY hold_prisoners: no live world_sim caller (fixpoint census, register 6081-6083); revival deletes this label in the same commit.
 def hold_prisoners(layer, engagement_id: str, capturing_side: str,
                    count: float, holding_place: str) -> PrisonerRecord:
     """Hold staff as prisoners of war (W4)."""
@@ -2659,6 +2691,7 @@ def hold_prisoners(layer, engagement_id: str, capturing_side: str,
     return record
 
 
+# GP22-R TEST-ONLY surrender_force: no live world_sim caller (fixpoint census, register 6081-6083); revival deletes this label in the same commit.
 def surrender_force(layer, engagement_id: str, force_id: str,
                     cp_ratio: float, line_cut: bool,
                     stocks_below_floor: bool,
@@ -2675,6 +2708,7 @@ def surrender_force(layer, engagement_id: str, force_id: str,
     return record
 
 
+# GP22-R TEST-ONLY register_commander: no live world_sim caller (fixpoint census, register 6081-6083); revival deletes this label in the same commit.
 def register_commander(layer, force_id: str, judgment: float,
                        trust: float) -> CommanderRecord:
     """Register a commander (R1). One record serves the war
@@ -2686,6 +2720,7 @@ def register_commander(layer, force_id: str, judgment: float,
     return record
 
 
+# GP22-R TEST-ONLY register_leader: no live world_sim caller (fixpoint census, register 6081-6083); revival deletes this label in the same commit.
 def register_leader(layer, leader_id: str, kind: str, trait: float,
                     perception: float) -> Leader:
     """Register a leader in the general layer (G2-1)."""
@@ -2695,6 +2730,7 @@ def register_leader(layer, leader_id: str, kind: str, trait: float,
     return record
 
 
+# GP22-R TEST-ONLY attribute_war_death: no live world_sim caller (fixpoint census, register 6081-6083); revival deletes this label in the same commit.
 def attribute_war_death(layer, engagement_id: str, killed: float,
                         is_attacker: bool, home_town: str,
                         engagement_town: str, country: str
@@ -2710,6 +2746,7 @@ def attribute_war_death(layer, engagement_id: str, killed: float,
     return record
 
 
+# GP22-R TEST-ONLY record_perception: no live world_sim caller (fixpoint census, register 6081-6083); revival deletes this label in the same commit.
 def record_perception(layer, engagement_id: str, true_a: float,
                       true_b: float, judgment: float) -> Perception:
     """Record fog-of-war perception (R2)."""
@@ -2834,6 +2871,7 @@ def declare_war(layer, country: str, war_id: str, staff: float,
             "contributions": contributions}
 
 
+# GP22-R TEST-ONLY register_country_formation: no live world_sim caller (fixpoint census, register 6081-6083); revival deletes this label in the same commit.
 def register_country_formation(layer, country: str, military_staff: float,
                                police_staff: float, towns: List[str]
                                ) -> CountryFormation:

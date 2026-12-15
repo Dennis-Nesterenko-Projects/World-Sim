@@ -9,7 +9,7 @@ now have live callers -- form_alliance (materialised from
 WarLayer.step, war.py), alliance_coordination (the honour factor
 inside _shootout / _skirmish_round), record_peace_violation (the
 GP-D breach detector in GovernmentsWorld._step_posture_and_treaties).
-GP22 closes separately, incrementally; 25 functions remain test-only.
+GP22 closes separately, incrementally. 38 functions remain test-only by fixpoint census (register 6081-6083); each carries a GP22-R TEST-ONLY comment in world_sim/war.py.
 """
 import types
 
