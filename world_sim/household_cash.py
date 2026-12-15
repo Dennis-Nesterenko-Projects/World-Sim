@@ -196,14 +196,54 @@ class HouseholdCashLedger:
         self.fund_payment_traces_today: List[Dict[str, Any]] = []
         self.fund_payment_traces_cum: List[Dict[str, Any]] = []
         self.fund_payment_traces_unpaid: List[Dict[str, Any]] = []
-        # Q5 destination wiring (set by HouseholdCashWorld
-        # ._attach_sink every step; None on a standalone ledger,
-        # in which case the destination falls to treasury/retain).
-        self._families_fn = None
+        # GP9 prerequisite (register 6078-6080): the owning
+        # HousingWorld, attached once; families resolve from
+        # housing.families at call time. No stored resolver
+        # callable. None on a standalone ledger, in which case
+        # the fund destination falls to treasury/retain and a
+        # war-bond payer resolution fails loud.
+        self._housing = None
         self._treasury_debitor = None
         self.wage_flags: Dict[str, str] = dict(WAGE_FLAG_REASONS)
         self.anomalies: List[str] = []
         self.debit_rows: List[Dict[str, Any]] = []
+
+    def attach_housing(self, housing) -> None:
+        """Attach the owning HousingWorld (register 6078-6080).
+
+        Identity-checked: re-attaching the same housing is a
+        no-op; attaching a different housing to a ledger that
+        already has one raises, so two stacks can never share
+        or silently swap one household ledger."""
+        current = getattr(self, "_housing", None)
+        if current is not None and current is not housing:
+            raise ValueError(
+                "household cash ledger already attached to a "
+                "different HousingWorld")
+        self._housing = housing
+
+    def families_by_town(self) -> Dict[str, list]:
+        """Live families by town, resolved at call time from the
+        owning HousingWorld.families (authoritative). Empty when
+        no housing is attached; never an invented recipient."""
+        housing = getattr(self, "_housing", None)
+        if housing is None:
+            return {}
+        fams = getattr(housing, "families", None) or {}
+        out: Dict[str, list] = {}
+        for fam in fams.values():
+            out.setdefault(str(getattr(fam, "town", "")), []).append(fam)
+        return out
+
+    @property
+    def _families_fn(self):
+        """Read-only resolver view for bond-payer resolution:
+        the call-time families_by_town bound method when a
+        HousingWorld is attached, else None. Nothing is stored;
+        assignment raises (stored-resolver kill, 6078-6080)."""
+        if getattr(self, "_housing", None) is None:
+            return None
+        return self.families_by_town
 
     def record_treasury_debit(
         self, day: int, town: str, kind: str, amount: float,
@@ -421,12 +461,10 @@ class HouseholdCashLedger:
         (desired for family/treasury, 0 for retain).
         """
         fams: list = []
-        fn = getattr(self, "_families_fn", None)
-        if fn is not None:
-            try:
-                fams = (fn() or {}).get(str(town), []) or []
-            except Exception:
-                fams = []
+        try:
+            fams = (self.families_by_town() or {}).get(str(town), []) or []
+        except Exception:
+            fams = []
         if len(fams) >= 1:
             return "family"
         gov = None
@@ -492,13 +530,11 @@ class HouseholdCashLedger:
         treasury_total = 0.0
         unpaid_total = 0.0
         if dest == "family":
-            fn = getattr(self, "_families_fn", None)
             fams = []
-            if fn is not None:
-                try:
-                    fams = (fn() or {}).get(town, []) or []
-                except Exception:
-                    fams = []
+            try:
+                fams = (self.families_by_town() or {}).get(town, []) or []
+            except Exception:
+                fams = []
             fams = sorted(
                 fams, key=lambda f: str(getattr(f, "entity_id", "")))
             n = len(fams)
@@ -911,7 +947,23 @@ class HouseholdCashWorld:
         self.day = 0
         self.base = base
         self.cw = getattr(base, "cw", None)
-        self.ledger = HouseholdCashLedger()
+        # GP9 prerequisite (register 6078-6080): adopt the
+        # HousingWorld-owned household ledger by identity when
+        # the base stack has one; never create a second. A
+        # housing without the attribute (pre-prerequisite
+        # pickle / mock) gets the new ledger attached as its
+        # own. No HousingWorld (stub base): this wrapper is
+        # the only household-ledger holder in the stack.
+        housing = self._find_obj("HousingWorld")
+        if housing is not None:
+            ledger = getattr(housing, "ledger", None)
+            if ledger is None:
+                ledger = HouseholdCashLedger()
+                housing.ledger = ledger
+            ledger.attach_housing(housing)
+            self.ledger = ledger
+        else:
+            self.ledger = HouseholdCashLedger()
         self.history: List[Dict[str, Any]] = []
         # Wage lane leg 1: today's per-payment trace rows, joined
         # in step() from the companies bills + housing families.
@@ -966,8 +1018,15 @@ class HouseholdCashWorld:
             if self._treasury_debitor is not None:
                 self._safety_net.treasury_debitor = self._treasury_debitor
         # Q5 destination wiring: the sink (ledger) resolves live
-        # families per town and the level-matched treasury itself.
-        self.ledger._families_fn = self._families_by_town
+        # families per town from its HousingWorld at call time
+        # and the level-matched treasury itself. Resumed
+        # pre-prerequisite wrappers re-attach housing here.
+        if getattr(self.ledger, "_housing", None) is None:
+            housing = self._find_obj("HousingWorld")
+            if housing is not None:
+                if getattr(housing, "ledger", None) is None:
+                    housing.ledger = self.ledger
+                self.ledger.attach_housing(housing)
         self.ledger._treasury_debitor = self._treasury_debitor
 
     def places(self) -> List[str]:

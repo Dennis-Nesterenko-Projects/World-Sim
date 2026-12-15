@@ -1057,6 +1057,33 @@ class GovernmentsWorld:
             return None
         return getattr(hcw, "ledger", None)
 
+    def _household_cash_ledger(self):
+        """The single household-cash ledger for war declaration
+        (GP9 prerequisite, register 6078-6080): owned by the
+        HousingWorld in this stack, adopted by identity by any
+        wrapping HouseholdCashWorld. Present bare and wired;
+        resolver reads HousingWorld.families at call time.
+        Pre-prerequisite pickle (housing without the attribute,
+        wrapper holding the ledger): the wrapper ledger is
+        attached to housing, single-ifying the resumed stack.
+        No housing and no wrapper -> None, and declare_war
+        fails loud. GP-D demand/sanction scope is unchanged:
+        _gp_d_ledger above stays wrapper-gated."""
+        housing = self.unified._find_outer_world("HousingWorld")
+        hcw = self.unified._find_outer_world("HouseholdCashWorld")
+        if housing is not None:
+            ledger = getattr(housing, "ledger", None)
+            if ledger is None:
+                ledger = getattr(hcw, "ledger", None)
+                if ledger is None:
+                    from world_sim.household_cash import (
+                        HouseholdCashLedger)
+                    ledger = HouseholdCashLedger()
+                housing.ledger = ledger
+            ledger.attach_housing(housing)
+            return ledger
+        return getattr(hcw, "ledger", None)
+
     def _gp_d_debit(self, gov, country_id: str, amount: float, day: int,
                     ledger=None):
         """GP-D (Q2/Q4): debit amount from the sender country's
@@ -1628,7 +1655,7 @@ class GovernmentsWorld:
         declare_war(layer, a, f"war:{a}:{b}:{day}",
                     staff=float(gov_a.staff), scope="limited", day=day,
                     government=gov_a,
-                    household_cash_ledger=self._gp_d_ledger(),
+                    household_cash_ledger=self._household_cash_ledger(),
                     towns=list(by_id[a].towns))
         self._gp_e_initiated_dyads.add(dyad)
 
