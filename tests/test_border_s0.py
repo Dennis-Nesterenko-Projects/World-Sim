@@ -22,7 +22,7 @@ from world_sim.neutral_gen import (
 from types import SimpleNamespace
 
 from world_sim.country_registry import generate_second_entry
-from world_sim.construction import SEED_STOCK, ConstructionWorld
+from world_sim.construction import ConstructionWorld
 from world_sim.country_registry import CountryRegistry, FIRST_ENTRY
 from world_sim.emergent_generation import Town
 
@@ -49,12 +49,16 @@ def test_pools_seeded_per_country_full_seed():
     # isolation the pool provided is now carried by the
     # SponsorDecision record (one row per payment, country_id on
     # every row) and by the migration "residual" rows (one per
-    # country). The materials pool (pool_stock) still works.
+    # country). Materials-pool replacement: the materials pool
+    # is likewise DELETED -- absence asserts, no successor
+    # aggregate; consumed accounting survives.
     cw = _two_country_cw()
     assert not hasattr(cw, "capital_by_country")
-    assert cw.pool_stock(PRIMARY_COUNTRY_ID) == dict(SEED_STOCK)
-    assert cw.pool_stock(SECOND_COUNTRY_ID) == dict(SEED_STOCK)
-    assert cw.materials_stock == dict(SEED_STOCK)
+    assert not hasattr(cw, "materials_stock_by_country")
+    assert not hasattr(cw, "materials_stock")
+    assert not hasattr(cw, "pool_stock")
+    assert not hasattr(cw, "materials_of")
+    assert cw.materials_consumed_by_country == {}
 
 
 def test_charge_credit_routed_per_country():
@@ -71,7 +75,7 @@ def test_charge_credit_routed_per_country():
         PRIMARY_COUNTRY_ID: 0.0, SECOND_COUNTRY_ID: 500.0}
     cw.__dict__["capital_earned_by_country"] = {
         PRIMARY_COUNTRY_ID: 0.0, SECOND_COUNTRY_ID: 125.0}
-    cw._ensure_pools()
+    cw._migrate_legacy_state()
     assert not hasattr(cw, "capital_by_country")
     residuals = [r for r in cw.sponsor_decisions
                  if r.decision_kind == "residual"]

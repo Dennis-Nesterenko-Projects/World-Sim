@@ -14,7 +14,7 @@ from world_sim.agents.llm_seam import (
     ActorScope, GarbageGateway, MockGateway, build_director_context,
     decide_via_seam, make_request,
 )
-from world_sim.construction import PermitApplication
+from world_sim.construction import CFacility, PermitApplication
 from world_sim.unified_world import (
     CHARACTERS, GEOGRAPHY, PRIMARY_FACTIONS, UnifiedWorld, PrimaryFaction,
 )
@@ -107,9 +107,18 @@ def test_lantern_output_depends_on_grid_power():
 def test_shared_tool_stock_construction_spending_hits_lantern():
     w = _world()
     assert w.lantern_tool_factor() == 1.0  # seed stock 50 covers wear
-    w.cw.materials_stock["tools"] = 0.0
+    # Materials-pool replacement: facility-stock fixture in the
+    # assembly town replaces the pool setter.
+    _fac = CFacility(
+        entity_id="test_wh_lantern",
+        town=w.lantern_towns["node_assembly"], kind="warehouse",
+        owner_id="company_test", owner_kind="company",
+        capacity={"tools": 100.0}, stock={"tools": 0.0},
+        provisions={"covered", "dry"}, formed_day=0,
+        status="operating")
+    w.cw.facilities[_fac.entity_id] = _fac
     assert w.lantern_tool_factor() == 0.70
-    w.cw.materials_stock["tools"] = 3.0  # part of one day's wear (6.86)
+    _fac.stock["tools"] = 3.0  # part of one day's wear (6.86)
     assert w.lantern_tool_factor() == 0.85
 
 

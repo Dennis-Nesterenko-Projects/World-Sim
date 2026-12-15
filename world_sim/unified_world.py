@@ -417,7 +417,10 @@ class UnifiedWorld:
         what tests use to prove construction spending moves it.
         """
         wear = self.lantern_workforce_total * LANTERN_TOOL_WEAR_PER_WORKER
-        stock = self.cw.materials_stock.get("tools", 0.0)
+        # Materials-pool replacement: assembly-town facility stock
+        # (any can-hold facility, warehouse_stock_in_town), no pool.
+        stock = self.cw.warehouse_stock_in_town(
+            self.lantern_towns["node_assembly"], "tools")
         if stock >= wear:
             return 1.0
         if stock > 0:
@@ -726,16 +729,23 @@ class UnifiedWorld:
         # Steel cap from unified mine supply.
         steel = self.lantern.nodes["node_steel"]
         steel.base_capacity = self._lantern_steel_cap()
-        # 4. Shared tools: lantern wear from the shared stock.
+        # 4. Shared tools: lantern wear bought from assembly-town
+        # warehouses (materials-pool replacement; payer = town
+        # government, clearing + delivery fee at settlement --
+        # queued forever on this market-absent chain, filed
+        # diagnostic; no facility in town -> draw 0, factor 0.70).
         wear = self.lantern_workforce_total * LANTERN_TOOL_WEAR_PER_WORKER
-        stock_before = self.cw.materials_stock.get("tools", 0.0)
+        _assembly_town = self.lantern_towns["node_assembly"]
+        stock_before = self.cw.warehouse_stock_in_town(
+            _assembly_town, "tools")
         self._tool_factor = self.lantern_tool_factor()
-        drawn = min(wear, stock_before)
+        drawn = self.cw.draw_from_warehouses(
+            _assembly_town, "tools", min(wear, stock_before),
+            "government", f"town_{_assembly_town.lower()}")
         # TC1: record the draw for the §2.4 lantern identity.
         self.tools_lantern_draw_total += drawn
         self.tools_lantern_draw_by_day[day] = (
             self.tools_lantern_draw_by_day.get(day, 0.0) + drawn)
-        self.cw.materials_stock["tools"] = max(0.0, stock_before - drawn)
         if self._tool_factor < 1.0:
             self.lantern.nodes["node_assembly"].output_multiplier *= self._tool_factor
             self.events.append(UnifiedEvent(

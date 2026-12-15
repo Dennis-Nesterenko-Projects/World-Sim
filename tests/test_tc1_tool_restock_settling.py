@@ -173,12 +173,13 @@ def test_pilot_acceptance_ops():
             if stocked:
                 frozen.append((eid, s1["town"], stocked))
     assert frozen == []
-    # N1: seeding ran and landed stock on the pilot.
+    # N1 re-based (materials-pool replacement, class B): seeding
+    # is DELETED; totals are the zero diagnostic on every chain.
     totals = cw.tc1_seeding_totals()
-    assert totals["seeded_tools"] > 0.0
-    assert totals["seeded_lumber"] > 0.0
-    assert totals["seeded_metal"] > 0.0
-    assert totals["seeded_housing_material"] > 0.0
+    assert totals["seeded_tools"] == 0.0
+    assert totals["seeded_lumber"] == 0.0
+    assert totals["seeded_metal"] == 0.0
+    assert totals["seeded_housing_material"] == 0.0
     # N3: the lumber/metal transfer never exceeds production -- the
     # seeded qty is bounded by the _t16 production record, so the
     # seeding creates no stock.
@@ -189,10 +190,9 @@ def test_pilot_acceptance_ops():
                 production[good] = production.get(good, 0.0) + float(qty)
     assert totals["seeded_lumber"] <= production.get("lumber", 0.0) + TOL
     assert totals["seeded_metal"] <= production.get("metal", 0.0) + TOL
-    # N4: the pool is untouched on the pilot chain.
-    assert cw.tools_pool_draw_total == 0.0
-    assert all(float(cw.pool_stock(c).get("tools", 0.0)) == 0.0
-               for c in cw.country_registry.entries)
+    # N4: the pool is deleted on the pilot chain (absence).
+    assert not hasattr(cw, "tools_pool_draw_total")
+    assert not hasattr(cw, "materials_stock_by_country")
     # N6 (pilot accounting, diagnostic-only, mine re-rule Q1): the
     # fallback feed credits eff per live mine op-day, so cumulative
     # credit == the independent op-day sum per (town, resource);
@@ -271,5 +271,6 @@ def test_canonical_flag_and_n1():
     assert cw._tc1_market_present is True
     totals = cw.tc1_seeding_totals()
     assert all(v == 0.0 for v in totals.values())
-    assert cw.tools_pool_draw_total == 0.0
+    assert not hasattr(cw, "tools_pool_draw_total")
+    assert not hasattr(cw, "materials_stock_by_country")
     assert cw.validate().passed

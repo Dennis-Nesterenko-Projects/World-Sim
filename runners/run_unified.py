@@ -220,7 +220,7 @@ def run(days: int = DAYS, tc1_pre_fix_control: bool = False) -> None:
                   f"assembly power factor the iron town: "
                   f"{world.lantern.nodes['node_assembly'].power_water_factor:.2f}, "
                   f"shared-tool factor: {world._tool_factor:.2f}, "
-                  f"shared tools stock: {fmt(world.cw.materials_stock.get('tools', 0.0))}",
+                  f"shared tools stock: {fmt(world.cw.warehouse_stock_in_town(world.lantern_towns['node_assembly'], 'tools'))}",
                   f"- Store stock: {fmt(store_stock)}, store price: ${fmt(store_price)} (base $110)",
                   f"- Assembly company cash: ${fmt(world.lantern.companies['co_assembly'].cash)}",
                   f"- Permits: {len(permits)} total, {pend} pending/delayed, "
@@ -228,7 +228,7 @@ def run(days: int = DAYS, tc1_pre_fix_control: bool = False) -> None:
                   f"{sum(1 for a in permits if a.status == 'approved_with_conditions')} with conditions, "
                   f"{sum(1 for a in permits if a.status == 'denied')} denied",
                   f"- Construction capital: ${fmt(world.cw.capital)}, "
-                  f"materials stock: {', '.join(f'{k} {fmt(v)}' for k, v in world.cw.materials_stock.items())}",
+                  f"materials stock (facility): {', '.join(f'{k} {fmt(v)}' for k, v in {g: sum(float(f.stock.get(g, 0.0)) for f in world.cw.facilities.values()) for g in ("lumber", "metal", "housing_material", "tools")}.items())}",
                   f"- Unified workforce (ledger, incl. lantern): {fmt(world.cw.total_workforce())}, "
                   f"academia stage: {world.cw.academia_stage} in {world.cw.academia_town or '—'}, "
                   f"students {fmt(world.cw.academia_students)}, faculty {fmt(world.cw.academia_faculty)}, "
@@ -379,7 +379,7 @@ def run(days: int = DAYS, tc1_pre_fix_control: bool = False) -> None:
                 f"- Lantern company cash at end: { {cid: round(c, 0) for cid, c in (final.company_cash.items() if final else [])} }",
                 f"- Construction capital: ${fmt(world.cw.capital)} (earned ${fmt(world.cw.capital_earned_total)}, "
                 f"spent ${fmt(world.cw.capital_spent_total)}), materials stock: "
-                f"{ {k: round(v, 1) for k, v in world.cw.materials_stock.items()} }",
+                f"{ {k: round(v, 1) for k, v in {g: sum(float(f.stock.get(g, 0.0)) for f in world.cw.facilities.values()) for g in ("lumber", "metal", "housing_material", "tools")}.items()} }",
                 f"- Sites started: {world.cw.sites_started}, opened: {world.cw.sites_opened}, "
                 f"still under construction: {len(world.cw.sites)}, stalled site-days: {world.cw.sites_stalled_days}",
                 f"- Unified workforce (ledger, incl. lantern): {fmt(world.cw.total_workforce())}",
@@ -490,7 +490,7 @@ def run(days: int = DAYS, tc1_pre_fix_control: bool = False) -> None:
                         repr(float(r["tools_filled_minus_physical"]))])
     print(f"tc1: days={days} lantern_drawn_total="
           f"{world.tools_lantern_draw_total:.2f} "
-          f"pool_drawn_total={world.cw.tools_pool_draw_total:.2f}")
+          f"pool_drawn_total={_tc1_pool:.2f}")
 
 
 if __name__ == "__main__":

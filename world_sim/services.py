@@ -609,10 +609,7 @@ class ServicesWorld:
         # re-route as courts/utilities.
         short = []
         for k, need_amt in daily_mats.items():
-            if k in ("lumber", "metal", "housing_material"):
-                avail = self.cw.warehouse_stock_in_town(biz.town, k)
-            else:
-                avail = self.cw.materials_of(biz.town).get(k, 0.0)
+            avail = self.cw.warehouse_stock_in_town(biz.town, k)
             if avail + 1e-9 < need_amt:
                 short.append(k)
         daily_cost = biz.premises_cost / total_days if total_days else biz.premises_cost
@@ -657,21 +654,17 @@ class ServicesWorld:
         else:
             biz.cost_total += daily_cost
         for k, need_amt in daily_mats.items():
-            if k in ("lumber", "metal", "housing_material"):
-                # Public premises: the funding town government
-                # pays. Market premises: the service business
-                # itself pays (its own cash, via the "service"
-                # buyer; settles once operating).
-                if biz.funding == "public":
-                    _pk, _pid = ("government",
-                                 f"town_{biz.town.lower()}")
-                else:
-                    _pk, _pid = ("service", biz.entity_id)
-                self.cw.draw_from_warehouses(
-                    biz.town, k, need_amt, _pk, _pid)
+            # Public premises: the funding town government
+            # pays. Market premises: the service business
+            # itself pays (its own cash, via the "service"
+            # buyer; settles once operating).
+            if biz.funding == "public":
+                _pk, _pid = ("government",
+                             f"town_{biz.town.lower()}")
             else:
-                self.cw.materials_of(biz.town)[k] = max(
-                    0.0, self.cw.materials_of(biz.town)[k] - need_amt)
+                _pk, _pid = ("service", biz.entity_id)
+            self.cw.draw_from_warehouses(
+                biz.town, k, need_amt, _pk, _pid)
             biz.premises_materials_done[k] = biz.premises_materials_done.get(k, 0.0) + need_amt
         biz.premises_days_remaining -= 1
         if biz.premises_days_remaining <= 0:

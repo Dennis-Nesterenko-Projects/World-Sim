@@ -560,7 +560,7 @@ def test_l7_migration(pilot):
         cw.country_registry.entries[cid].government_id))
         for cid in countries}
     cw.__dict__["capital_by_country"] = dict(injected)
-    cw._ensure_pools()
+    cw._migrate_legacy_state()
     assert not hasattr(cw, "capital_by_country")
     residuals = [r for r in cw.sponsor_decisions
                  if r.decision_kind == "residual"]
@@ -729,8 +729,6 @@ def test_l1_stall_rule_renamed():
     site.sponsor_rule = "company-pick"
     site.capital_cost = 100000.0
     cw.sites[site.entity_id] = site
-    cw.materials_stock = {"lumber": 10000.0, "metal": 10000.0,
-                          "housing_material": 10000.0, "tools": 10000.0}
     cw._advance_sites()
     assert site.stalled_days >= 1, "short sponsor did not stall"
     assert any("sponsor short" in r for r in site.stall_reasons), (
@@ -769,8 +767,6 @@ def test_l1_distributor_backstop_advances():
     site.sponsor_rule = "company-pick"
     site.capital_cost = 100000.0
     cw.sites[site.entity_id] = site
-    cw.materials_stock = {"lumber": 10000.0, "metal": 10000.0,
-                          "housing_material": 10000.0, "tools": 10000.0}
     # Warehouse lane: the site buys lumber from the town's
     # warehouses, so the town needs an operating warehouse
     # facility with stock (same stock_up pattern as

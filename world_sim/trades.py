@@ -704,10 +704,7 @@ class TradesWorld:
         # country pool (which holds none of them).
         short = []
         for k, need in daily_mats.items():
-            if k in ("lumber", "metal", "housing_material"):
-                avail = self.cw.warehouse_stock_in_town(school.town, k)
-            else:
-                avail = self.cw.materials_of(school.town).get(k, 0.0)
+            avail = self.cw.warehouse_stock_in_town(school.town, k)
             if avail + 1e-9 < need:
                 short.append(k)
         daily_cost = school.premises_cost / total_days if total_days else school.premises_cost
@@ -726,13 +723,9 @@ class TradesWorld:
                 f"premises stalled: materials short {short}"))
             return "stalled"
         for k, need in daily_mats.items():
-            if k in ("lumber", "metal", "housing_material"):
-                self.cw.draw_from_warehouses(
-                    school.town, k, need, "government",
-                    f"town_{school.town.lower()}")
-            else:
-                self.cw.materials_of(school.town)[k] = max(
-                    0.0, self.cw.materials_of(school.town)[k] - need)
+            self.cw.draw_from_warehouses(
+                school.town, k, need, "government",
+                f"town_{school.town.lower()}")
             school.premises_materials_done[k] = school.premises_materials_done.get(k, 0.0) + need
         # Government-funded premises: town government pays.
         self.gov.governments[f"town_{school.town.lower()}"].add_spending(daily_cost)

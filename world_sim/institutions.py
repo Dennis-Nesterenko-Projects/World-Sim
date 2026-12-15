@@ -592,10 +592,7 @@ class InstitutionsWorld:
         # re-route as courts/utilities.
         short = []
         for k, need in daily_mats.items():
-            if k in ("lumber", "metal", "housing_material"):
-                avail = self.cw.warehouse_stock_in_town(inst.town, k)
-            else:
-                avail = self.cw.materials_of(inst.town).get(k, 0.0)
+            avail = self.cw.warehouse_stock_in_town(inst.town, k)
             if avail + 1e-9 < need:
                 short.append(k)
         daily_cost = inst.premises_cost / total_days if total_days else inst.premises_cost
@@ -615,21 +612,17 @@ class InstitutionsWorld:
                 f"{inst.premises_days_remaining} days remaining"))
             return "stalled"
         for k, need in daily_mats.items():
-            if k in ("lumber", "metal", "housing_material"):
-                # Bank premises: the bank itself pays (own cash,
-                # via the "institution" buyer). Union hall: the
-                # town government pays (the union fund covers the
-                # daily cost; the draw is a government payment).
-                if inst.kind == "bank":
-                    _pk, _pid = "institution", inst.entity_id
-                else:
-                    _pk, _pid = ("government",
-                                 f"town_{inst.town.lower()}")
-                self.cw.draw_from_warehouses(
-                    inst.town, k, need, _pk, _pid)
+            # Bank premises: the bank itself pays (own cash,
+            # via the "institution" buyer). Union hall: the
+            # town government pays (the union fund covers the
+            # daily cost; the draw is a government payment).
+            if inst.kind == "bank":
+                _pk, _pid = "institution", inst.entity_id
             else:
-                self.cw.materials_of(inst.town)[k] = max(
-                    0.0, self.cw.materials_of(inst.town)[k] - need)
+                _pk, _pid = ("government",
+                             f"town_{inst.town.lower()}")
+            self.cw.draw_from_warehouses(
+                inst.town, k, need, _pk, _pid)
             inst.premises_materials_done[k] = inst.premises_materials_done.get(k, 0.0) + need
         # Premises cost is paid from bank equity / union fund
         # seed (bank) or from the union fund for a union hall;
