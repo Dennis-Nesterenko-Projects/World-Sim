@@ -273,6 +273,7 @@ from typing import Dict, List, Optional, Tuple
 
 from world_sim.companies import Company, corporate_tax
 from world_sim.families import FamiliesWorld
+from world_sim.household_cash import HouseholdCashLedger
 from world_sim.institutions import interest_rate
 from world_sim.services import TOWN_POPULATION, TOWNS
 
@@ -428,6 +429,14 @@ class HousingWorld:
         self.inst = self.fam.inst
         self.registry = self.fam.registry
         self.families = self.fam.families
+        # GP9 prerequisite (register 6078-6080): HousingWorld owns
+        # the single household-cash ledger, present in every
+        # initiation-capable stack below HouseholdCashWorld; the
+        # wrapper adopts this object by identity, never a second.
+        # The MachineryWorld depot ledger is a separate scoped
+        # depot book and is untouched.
+        self.ledger = HouseholdCashLedger()
+        self.ledger.attach_housing(self)
         self.rng = random.Random(seed + 53)
         self.events: List[str] = []
         self.stocks: Dict[str, TownStock] = {}
