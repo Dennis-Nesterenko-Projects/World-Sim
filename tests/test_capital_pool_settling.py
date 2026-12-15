@@ -588,6 +588,9 @@ def test_s4_no_pool_residue():
     #    mention; the closed file set forbids edits there.
     #  - test_border_s0.py: the migration test, which injects a
     #    legacy pool to prove the migration works.
+    #  - test_materials_pool_settling.py: same migration-test class
+    #    (register 6099-6101) — injects a legacy capital residual
+    #    to prove the combined legacy migration relocates it.
     #  - run_border.py: the figure allowlist filter (drops the
     #    legacy key from figures).
     #  - construction.py _migrate_capital_pool: the RULED migration
@@ -606,6 +609,7 @@ def test_s4_no_pool_residue():
         "towns_capital.py", "test_towns_capital.py",
         "run_towns_capital.py", "modules.py", "test_border_s0.py",
         "run_border.py", "test_capital_pool_settling.py",
+        "test_materials_pool_settling.py",
     }
     hits = []
     for base in ("world_sim", "tests", "runners"):

@@ -530,52 +530,75 @@ def test_layer_off_control_exact():
     # its live repr from the re-anchor commit run (abs=1e-9); all other
     # keys stay exact-equal. (base, off) = (market-on, market-off).
     _MARKET_MEDIATED = {
-        "trait_reactivity_mean": (0.22315, 0.21960000000000002),
-        "trait_reactivity_max": (0.3666, 0.3735),
-        "trait_fear_mean": (0.264825, 0.270475),
-        "trait_fear_max": (0.4245, 0.4504),
-        "trait_radicalisation_pressure_mean": (0.1774, 0.187475),
-        "trait_radicalisation_pressure_max": (0.2818, 0.3008),
-        "trait_risk_index_mean": (1.075275, 1.076025),
-        "trait_risk_index_max": (1.1216, 1.1274),
-        "trait_corruption_index_mean": (0.092525, 0.09382499999999999),
-        "trait_corruption_index_max": (0.1176, 0.1208),
-        "trait_threshold_shift_mean": (-0.037525, -0.0377),
-        "trait_media_multiplier_mean": (1.1877, 1.188525),
-        "trait_media_multiplier_max": (1.2932, 1.3095),
-        "trait_rescue_bonus_mean": (0.037525, 0.0377),
-        "trait_rescue_bonus_max": (0.0586, 0.0619),
-        "trait_stimulus_disputes": (44.0, 41.0),
-        "trait_stimulus_permit_denied": (79.0, 80.0),
-        "trait_stimulus_permit_approved": (66.0, 54.0),
-        "trait_stimulus_security_cases": (31.0, 31.0),
-        "trait_group_rad_mean": (0.3747, 0.3778),
-        "trait_group_rad_max": (0.3747, 0.3778),
-        "trait_group_fear_mean": (0.248, 0.2463),
-        "mach_eligible_enterprises": (38.0, 18.0),
-        "mach_owner_accounts": (38.0, 18.0),
-        "mach_supplier_cash": (14489.0, 13117.0),
-        "mach_delivered": (18.0, 18.0),
-        "mach_fuel_consumed": (77.99999999999999, 77.99999999999999),
-        "mach_haul_fund": (3212.9999999999995, 3212.9999999999995),
-        "mach_in_transit": (0.0, 0.0),
-        "mach_live": (18.0, 18.0),
-        "mach_manufactured": (18.0, 18.0),
-        "mach_operating": (18.0, 18.0),
-        "mach_plant": (13.0, 13.0),
-        "mach_plant_delivered": (13.0, 13.0),
-        "mach_plant_in_transit": (0.0, 0.0),
-        "mach_present_Corshire": (6.0, 6.0),
-        "demo_pkg_labour_claims": (1813.8829018663455, 1543.4358819987958),
-        "demo_pkg_labour_utilisation": (0.15001803692014407, 0.12765058918154548),
-        "bail_released_days": (12.0, 12.0),
-        "bail_remanded_days": (12.0, 12.0),
-        "bail_posted_total": (1080.8600000000001, 1080.8600000000001),
-        "bail_escrow_held": (1.1368683772161603e-13, 1.1368683772161603e-13),
+        "trait_reactivity_mean",
+        "trait_reactivity_max",
+        "trait_fear_mean",
+        "trait_fear_max",
+        "trait_radicalisation_pressure_mean",
+        "trait_radicalisation_pressure_max",
+        "trait_risk_index_mean",
+        "trait_risk_index_max",
+        "trait_corruption_index_mean",
+        "trait_corruption_index_max",
+        "trait_threshold_shift_mean",
+        "trait_media_multiplier_mean",
+        "trait_media_multiplier_max",
+        "trait_rescue_bonus_mean",
+        "trait_rescue_bonus_max",
+        "trait_stimulus_disputes",
+        "trait_stimulus_permit_denied",
+        "trait_stimulus_permit_approved",
+        "trait_stimulus_security_cases",
+        "trait_group_rad_mean",
+        "trait_group_rad_max",
+        "trait_group_fear_mean",
+        "mach_eligible_enterprises",
+        "mach_owner_accounts",
+        "mach_supplier_cash",
+        "mach_delivered",
+        "mach_fuel_consumed",
+        "mach_haul_fund",
+        "mach_in_transit",
+        "mach_live",
+        "mach_manufactured",
+        "mach_operating",
+        "mach_plant",
+        "mach_plant_delivered",
+        "mach_plant_in_transit",
+        "mach_present_Corshire",
+        "demo_pkg_labour_claims",
+        "demo_pkg_labour_utilisation",
+        "bail_released_days",
+        "bail_remanded_days",
+        "bail_posted_total",
+        "bail_escrow_held",
     }
-    for k, (vb, vo) in _MARKET_MEDIATED.items():
-        assert tb[k] == pytest.approx(vb, abs=1e-9), f"base moved on {k}"
-        assert to[k] == pytest.approx(vo, abs=1e-9), f"off moved on {k}"
+    # INVARIANT CONVERSION (register 6099-6101 Q2, 6059(3) third
+    # move; absolute re-pin rejected): mediated absolute
+    # (base, off) census pairs deleted, key set only. Collapse
+    # named exact, never masked: base == off on 40/42 mediated
+    # keys, trait/mach divergence gone (mach_eligible_enterprises
+    # 18.0 == 18.0, was 38.0 vs 18.0); seeding deletion is the
+    # sole mover (round-2 attribution: seed-restore reproduced
+    # the pinned dict exact every key base+off, every other
+    # variant build-exact inert) — ruled-intended consequence,
+    # no seeding restore, no invented stock. Market-on
+    # structures filed exact, build and parent identical:
+    # contracts 0 / distributors 0 at 30d, contracts 0 /
+    # distributors 1 at 75d, day_records 810 / 2025 — contracts
+    # > 0 is unmeetable on both trees and is NOT asserted here;
+    # the successor chain lane bar carries contracts > 0 +
+    # distributors > 0 + trait-or-mach mediated divergence.
+    # Intent asserted: mediated keys present both totals,
+    # mediated differ > 0 with the demo labour keys differing
+    # specifically, non-mediated exact-equal below, off
+    # structures empty below, market-on day_records non-empty.
+    for k in _MARKET_MEDIATED:
+        assert k in tb and k in to, f"mediated key missing: {k}"
+    assert sum(1 for k in _MARKET_MEDIATED if tb[k] != to[k]) > 0
+    assert tb["demo_pkg_labour_claims"] != to["demo_pkg_labour_claims"]
+    assert (tb["demo_pkg_labour_utilisation"]
+            != to["demo_pkg_labour_utilisation"])
     for k in tb:
         if k in _MARKET_MEDIATED:
             continue
@@ -583,6 +606,8 @@ def test_layer_off_control_exact():
     assert off.day_records == []
     assert off.contracts == {}
     assert off.distributors == {}
+    on = _run(MarketWorld(seed=20261024), 30)
+    assert on.day_records != []
 
 
 # ---------------------------------------------------------------- validation

@@ -1285,16 +1285,18 @@ class ConstructionWorld:
         materials_consumed folds into the consumed accounting
         dict. Fresh worlds carry no legacy keys: no-op."""
         d = self.__dict__
+        # Capital residual migrates first (register 6099-6101):
+        # it no-ops on a fresh world, so the materials guard below
+        # needs no capital terms; capital-only / materials-only /
+        # both / fresh semantics preserved.
+        self._migrate_capital_pool()
         pending = d.get("_legacy_materials_pending")
         if (not d.get("_pending_legacy_migration")
                 and not pending
                 and "materials_stock_by_country" not in d
                 and "materials_stock" not in d
-                and "materials_consumed" not in d
-                and "capital_by_country" not in d
-                and "capital" not in d):
+                and "materials_consumed" not in d):
             return
-        self._migrate_capital_pool()
         if pending is None:
             pending = d["_legacy_materials_pending"] = {}
         consumed = d.get("materials_consumed_by_country")
