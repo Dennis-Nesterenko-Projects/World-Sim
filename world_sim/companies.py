@@ -3384,12 +3384,20 @@ class CompaniesWorld:
             self.cw.facilities[comp.entity_id] = CFacility(
                 entity_id=comp.entity_id, town=town, kind="store",
                 owner_id=comp.entity_id, owner_kind="company",
-                capacity={"food": 100.0},
+                capacity={"food": 100.0, "tools": 100.0,
+                          "housing_material": 100.0},
                 stock={}, provisions={"covered", "dry"},
                 formed_day=self.day)
             self.events.append(
                 f"day {self.day}: store formed in {town} "
                 f"(unmet household food demand {demand:.1f} units)")
+        # Successor S1 (register 6130): legacy store
+        # facilities gain the building-goods shelf capacity
+        # exactly once (setdefault is a no-op thereafter).
+        for _fac in self.cw.facilities.values():
+            if _fac.kind == "store":
+                _fac.capacity.setdefault("tools", 100.0)
+                _fac.capacity.setdefault("housing_material", 100.0)
         # Premises, then operating.
         for st in list(self.stores):
             comp = self.registry.companies[st.company_id]

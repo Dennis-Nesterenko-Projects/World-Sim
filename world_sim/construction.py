@@ -811,6 +811,7 @@ STORAGE_REQUIREMENTS = {
         "depot": {"covered"},
         "silo": {"dry"},
         "store": {"covered", "dry"},
+        "distributor": {"covered", "dry"},
         "yard": {"covered", "fenced", "dry"},
     },
     "lumber": {
@@ -836,6 +837,7 @@ STORAGE_REQUIREMENTS = {
         "depot": {"covered"},
         "silo": {"dry"},
         "store": {"covered", "dry"},
+        "distributor": {"covered", "dry"},
         "yard": {"covered", "fenced", "dry"},
     },
     # Food chain-build lane: food row, same provisions as
@@ -890,7 +892,7 @@ class CFacility:
     """
     entity_id: str
     town: str
-    kind: str  # warehouse | depot | silo | store | yard
+    kind: str  # warehouse | depot | silo | store | yard | distributor
     owner_id: str  # Company entity_id, or a government id
     owner_kind: str  # "company" | "government"
     capacity: Dict[str, float] = field(default_factory=dict)
@@ -912,6 +914,13 @@ class CFacility:
     delivery_revenue: Dict[str, float] = field(default_factory=dict)
     trade_bought_amount: float = 0.0
     trade_sold_amount: float = 0.0
+    # Successor S1 (register 6129-6130): weighted-average
+    # acquisition cost basis per good, recorded on every buy
+    # into this facility (distributor and store shelves).
+    # Default empty: legacy facilities load with no basis and
+    # basis-less stock is never sold onward at an invented
+    # price. Read via getattr at every use site.
+    cost_basis: Dict[str, float] = field(default_factory=dict)
 
 
 def facility_can_hold(facility: CFacility, good: str) -> bool:
@@ -1779,9 +1788,15 @@ class ConstructionWorld:
     def facilities_in_town(self, town: str, good: str) -> List["CFacility"]:
         """Facilities in `town` whose recorded provisions meet the
         good's storage row, in entity_id order (deterministic)."""
+        # Successor S1 kind-filter (register 6125/6130):
+        # distributor and store shelves are never warehouse
+        # stock -- site draws, warehouse apportionment and
+        # salvage credits exclude them in the same commit
+        # that gives stores building-goods capacity.
         return sorted(
             (f for f in self.facilities.values()
              if f.town == town and f.status == "operating"
+             and f.kind not in ("distributor", "store")
              and facility_can_hold(f, good)),
             key=lambda f: f.entity_id)
 
@@ -1792,6 +1807,7 @@ class ConstructionWorld:
             float(f.stock.get(good, 0.0))
             for f in self.facilities.values()
             if f.town == town and f.status == "operating"
+            and f.kind not in ("distributor", "store")
             and facility_can_hold(f, good))
 
     def warehouse_capacity_remaining(self, facility: CFacility,
@@ -1817,6 +1833,7 @@ class ConstructionWorld:
         for fac in sorted(
                 (f for f in self.facilities.values()
                  if f.town == town and f.status == "operating"
+                 and f.kind not in ("distributor", "store")
                  and facility_can_hold(f, good)),
                 key=lambda f: f.entity_id):
             if drawn >= want:
