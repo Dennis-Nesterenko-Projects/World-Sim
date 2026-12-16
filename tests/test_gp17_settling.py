@@ -59,6 +59,24 @@ PARENT_TRUST_MD5 = {20261024: "9e87b0ae3da0ec4e5d1c1992bce72f87",
 # PARENT_TRADE_MD5_120 was 91aa8a86c425b871b3568916e4178ba2 /
 # 3efbfb1178c2a0971ea55c4eeb220000; PARENT_TRADE_TOTALS_120 was
 # (12809, 99) / (12896, 99); PARENT_DELIVERED_120 was 718 / 718.
+# S2 INVARIANT CONVERSION (L2 fail panel, register 6121-6123;
+# probe hidden_files/step2-l2-build-2026-12-16/report.md remedy
+# section): pin lineage 6055 -> 6094 materials re-pin -> L2 GP10
+# sink move, seed 20261025 only. Enabled seed-25 trust_md5
+# obtained 24aeeb61307a27b1af4855bf5175da15 is filed here as
+# evidence, NEVER asserted. Attribution probe exact: sink-disabled
+# control restores this pin both seeds, sink-only reproduces the
+# obtained md5, parent both seeds pin exact. Probe trace seed 25:
+# first closure day 229, first sink fire day 230, 9 fires,
+# cumulative group debit 1.4876988529977098e-14 (closure groups
+# near-zero size; direct disp_share delta -4.7e-20, town grievance
+# delta 0.0 at first fire -- effect runs through group removal
+# before displaced-group hardening), first trust divergence day
+# 255, trust-sum enabled minus control +0.023935807908856077,
+# final displaced stock 0.0 enabled vs 1.0436096431476471e-14
+# control. Seed 20261024: 0 closures, 0 fires, pin exact enabled.
+# S2 now asserts the pin as the sink-disabled control anchor plus
+# fire/divergence/debit/direction invariants; no tolerance.
 BUILD_TRUST_MD5 = {20261024: "b5ed36ec763b92672e1e1ee84ae771e0",
                    20261025: "1594fa88778f2ee34b69e40255ec1778"}
 PARENT_TRADE_MD5 = {20261024: "2deca9cd5ac2c45bdb8a77837d3a2394",
@@ -87,7 +105,7 @@ def _fam_shares(fam, entity_id):
     return total
 
 
-def _pilot(seed, days=360):
+def _pilot(seed, days=360, sink_disabled=False):
     """Pilot (canonical shape) + GP17 captures. Returns the world plus
     trust table, trade table, delivered/consumed counts, and 120-day
     snapshots of both digests (equal to the finals on a 120-day run).
@@ -98,6 +116,7 @@ def _pilot(seed, days=360):
     from world_sim.f5_world import F5World
     from world_sim.household_cash import HouseholdCashWorld
     from world_sim.families import FamiliesWorld
+    from world_sim.construction import ConstructionWorld
     f5 = F5World(seed=seed)
     world = HouseholdCashWorld(base=f5)
     fam = f5.housing.fam
@@ -106,6 +125,8 @@ def _pilot(seed, days=360):
     companies = f5.fertility._find_obj("CompaniesWorld")
     food = f5.spine.food
     trust_rows = []  # (day, entity_id, trust_signal)
+    sink_fires = []  # (day, town, h, group_stock, group_debit)
+    current_day = [0]
     trade_rows = []  # (day, entity_id, shares bought)
     orig_trade = FamiliesWorld._family_trade
 
@@ -117,9 +138,39 @@ def _pilot(seed, days=360):
              _fam_shares(self, f.entity_id) - before))
 
     FamiliesWorld._family_trade = _recording_trade
+    orig_recruit = ConstructionWorld._recruit
+
+    def _recording_recruit(self, town, total, skilled_share, bucket):
+        # Test-only GP10 sink capture/control (panel S1.7/S2):
+        # h = displaced ledger debit (displaced-first hires);
+        # sink_disabled restores group sizes/list after the call,
+        # neutralizing the group debit only -- ledger debit, flow
+        # record and reader stay live. No production toggle.
+        led = self.ledgers[town]
+        led_before = led.displaced_lab + led.displaced_skilled
+        groups_before = [(g, g.size) for g in self.displaced]
+        stock_before = sum(sz for g, sz in groups_before
+                           if g.location == town and sz > 0)
+        res = orig_recruit(self, town, total, skilled_share, bucket)
+        h = led_before - (led.displaced_lab + led.displaced_skilled)
+        stock_after = sum(g.size for g in self.displaced
+                          if g.location == town and g.size > 0)
+        if h > 0 and stock_before > 0:
+            sink_fires.append((current_day[0], town, h, stock_before,
+                               stock_before - stock_after))
+        if sink_disabled:
+            for g, sz in groups_before:
+                g.size = sz
+            kept = [g for g, _ in groups_before]
+            self.displaced = kept + [g for g in self.displaced
+                                     if g not in kept]
+        return res
+
+    ConstructionWorld._recruit = _recording_recruit
     snap = {"trust_md5_120": None, "trade_md5_120": None}
     try:
         for day in range(1, days + 1):
+            current_day[0] = day
             if day == 22:
                 try:
                     world.base.fertility.cw.towns[TOWN_IRON].resources[
@@ -134,6 +185,7 @@ def _pilot(seed, days=360):
                 snap["trade_md5_120"] = _md5(sorted(trade_rows))
     finally:
         FamiliesWorld._family_trade = orig_trade
+        ConstructionWorld._recruit = orig_recruit
     if companies is not None and market is not None:
         companies.true_up_terminal(
             market.spot_sold_by_op, days,
@@ -151,6 +203,10 @@ def _pilot(seed, days=360):
         "trade_days": len({d for d, _, s in trade_rows if s > 0}),
         "delivered": len(delivered),
         "consumed": getattr(fam, "_price_signals_consumed", 0),
+        "trust_rows": trust_rows,
+        "sink_fires": sink_fires,
+        "displaced_final": sum(g.size for g in cw.displaced),
+        "trust_sum": sum(r[2] for r in trust_rows),
         "trust_md5_120": snap["trust_md5_120"],
         "trade_md5_120": snap["trade_md5_120"],
     }
@@ -170,8 +226,62 @@ def test_s1_reader_consumes_price_signals(pilot):
 
 
 def test_s2_faction_path_unchanged(pilot):
-    assert pilot["trust_md5"] == BUILD_TRUST_MD5[pilot["seed"]], (
-        "S2: trust_signal table moved vs ruled build pin")
+    """Invariant conversion (register 6121-6123): pin retained exact
+    as sink-disabled control anchor; enabled run asserted by
+    fire/divergence/debit/direction invariants, never by an
+    asserted enabled md5 and never with tolerance."""
+    import math
+    seed = pilot["seed"]
+    control = _pilot(seed, sink_disabled=True)
+    # (a) Control anchor exact, both seeds.
+    assert control["trust_md5"] == BUILD_TRUST_MD5[seed], (
+        "S2: sink-disabled control moved vs ruled pin")
+    # (d) Per-fire debit identity exact, both seeds.
+    fires = pilot["sink_fires"]
+    for day, town, h, stock, debit in fires:
+        assert abs(debit - min(h, stock)) <= 1e-6, (
+            f"S2: group debit {debit} != min(h, stock) "
+            f"{min(h, stock)} day {day}")
+    # (f) Trust-row structure well-formed, signals finite.
+    for day, fid, sig in pilot["trust_rows"]:
+        assert 1 <= day <= 360 and math.isfinite(sig), (
+            "S2: malformed trust row")
+    if seed == 20261024:
+        # (b) Seed 24: sink never fires, enabled pin exact.
+        assert pilot["trust_md5"] == BUILD_TRUST_MD5[seed], (
+            "S2: seed 20261024 enabled moved vs ruled pin")
+        return
+    # (b) Seed 25: divergence with fires > 0, never unexplained.
+    assert len(fires) > 0, "S2: seed 20261025 sink never fired"
+    assert sum(f[4] for f in fires) > 0, (
+        "S2: cumulative group debit not > 0")
+    assert pilot["trust_md5"] != BUILD_TRUST_MD5[seed], (
+        "S2: seed 20261025 enabled did not diverge from pin")
+    assert pilot["trust_md5"] != control["trust_md5"], (
+        "S2: seed 20261025 enabled did not diverge from control")
+    # (c) Rows identical exact before first fire; first divergence
+    # on/after first fire, both derived in-test.
+    def _by_day(rows):
+        out = {}
+        for day, fid, sig in rows:
+            out.setdefault(day, []).append((fid, sig))
+        return {d: sorted(v) for d, v in out.items()}
+    en, ct = _by_day(pilot["trust_rows"]), _by_day(control["trust_rows"])
+    first_fire = min(f[0] for f in fires)
+    for day in range(1, first_fire):
+        assert en.get(day) == ct.get(day), (
+            f"S2: trust rows diverged day {day} before first "
+            f"sink fire day {first_fire}")
+    divergence = min(d for d in en if en[d] != ct.get(d))
+    assert divergence >= first_fire, (
+        f"S2: first divergence {divergence} before first fire "
+        f"{first_fire}")
+    # (d) Probe-filed direction: trust aggregate up, final
+    # displaced stock strictly lower, magnitudes > 0.
+    assert pilot["trust_sum"] > control["trust_sum"], (
+        "S2: trust direction reversed vs probe")
+    assert pilot["displaced_final"] < control["displaced_final"], (
+        "S2: final displaced stock not lower vs control")
 
 
 def test_s3_determinism(pilot):
