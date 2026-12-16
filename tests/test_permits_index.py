@@ -159,8 +159,6 @@ class TestPermitsIndex(unittest.TestCase):
         """Direct ConstructionWorld validate() runs the index
         self-check: no divergence gap after a short live run."""
         w = make_world()
-        w.materials_stock = {"lumber": 10000.0, "metal": 10000.0,
-                             "housing_material": 10000.0, "tools": 10000.0}
         for _ in range(30):
             w.step()
         self.assertEqual(indexed(w), full_scan(w))

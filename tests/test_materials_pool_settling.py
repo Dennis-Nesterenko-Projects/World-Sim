@@ -1,0 +1,420 @@
+"""Settling tests for the materials-pool replacement (last generic
+pool, register 6087-6089 RE-AUTHORIZE).
+
+Settling check, verbatim amended (step-0 re-rule Q2): "on both
+seeds 20261024 and 20261025 the 360-day settling run shows
+facility-record stocks greater than 0 and facility-record sales
+greater than 0 at the producer to warehouse link and drawn
+quantities greater than 0 at the warehouse to site link for each
+of lumber, metal, tools, and housing_material on each seed, and
+drawn quantities greater than 0 in aggregate across the two seeds
+at the warehouse to premises link for each of lumber, metal, and
+housing_material, with the per-seed premises quantities filed
+exactly including any zero, successful warehouse draws for grid
+and generator maintenance greater than 0 where the parent shows 0
+on each seed, with stock in equal to stock out plus stock
+consumed exact to 1e-6 per facility per good, and zero reads or
+writes of materials_stock_by_country or any successor aggregate;
+the warehouse to premises tools link, and the distributor, store,
+and household building-goods links, are filed at 0 and claimed by
+no part of this lane."
+
+Harness: F5World + HouseholdCashWorld canonical 360d, day-22 coal
+event, both seeds. Link split is test-side wrap of
+draw_from_warehouses classified by caller (dispatch Q7); no
+production signature change. MATERIALS_SEED env restricts the
+module fixture to one seed (tamper legs); unset runs both.
+"""
+import copy
+import hashlib
+import inspect
+import json
+import os
+import pickle
+import re
+from collections import Counter, defaultdict
+from pathlib import Path
+
+import pytest
+
+from world_sim.construction import (
+    CFacility, ConstructionWorld, facility_can_hold)
+from world_sim.neutral_gen import PRIMARY_COUNTRY_ID, TOWN_IRON
+
+SEEDS = (20261024, 20261025)
+GOODS = ("lumber", "metal", "tools", "housing_material")
+PREMISES_GOODS = ("lumber", "metal", "housing_material")
+TOL = 1e-6
+PREMISES_FILES = {"trades.py", "institutions.py", "courts.py",
+                  "services.py"}
+
+
+def _run(seed):
+    from world_sim.f5_world import F5World
+    from world_sim.household_cash import HouseholdCashWorld
+    qty = defaultdict(float)
+    calls = Counter()
+    captures = []  # pending-sale rows added per draw, link-tagged
+    maint = {"attempts": Counter(), "success": Counter()}
+    orig_draw = ConstructionWorld.draw_from_warehouses
+    orig_maint = ConstructionWorld._maintain
+
+    def wrap_draw(self, town, good, q, payer_kind, payer_id):
+        before = len(self._warehouse_sales_pending)
+        drawn = orig_draw(self, town, good, q, payer_kind, payer_id)
+        frame = inspect.currentframe().f_back
+        fn = frame.f_code.co_name
+        fname = os.path.basename(frame.f_code.co_filename)
+        if fn == "_advance_one_site":
+            link = "site"
+        elif fn == "_advance_one_premises" and fname in PREMISES_FILES:
+            link = "premises"
+        elif fn in ("_maintain", "_grid_maintenance"):
+            link = "maintain"
+        else:
+            link = "other"
+        qty[f"{link}:{good}"] += drawn
+        calls[f"{link}:{good}"] += 1
+        for row in self._warehouse_sales_pending[before:]:
+            captures.append({"link": link, **dict(row)})
+        return drawn
+
+    def wrap_maint(self, kind, obj):
+        maint["attempts"][kind] += 1
+        ok = orig_maint(self, kind, obj)
+        if ok:
+            maint["success"][kind] += 1
+        return ok
+
+    ConstructionWorld.draw_from_warehouses = wrap_draw
+    ConstructionWorld._maintain = wrap_maint
+    try:
+        f5 = F5World(seed=seed)
+        world = HouseholdCashWorld(base=f5)
+        cw = f5.fertility.cw
+        market = f5.market
+        for day in range(1, 361):
+            if day == 22:
+                try:
+                    cw.towns[TOWN_IRON].resources["coal"] = 100
+                except Exception:
+                    pass
+            world.step()
+    finally:
+        ConstructionWorld.draw_from_warehouses = orig_draw
+        ConstructionWorld._maintain = orig_maint
+    facs = list(cw.facilities.values())
+    identity_err = 0.0
+    capacity_violations = 0
+    stock_not_can_hold = 0
+    for fac in facs:
+        for good in GOODS:
+            stock = float(fac.stock.get(good, 0.0))
+            lhs = (float(fac.bought.get(good, 0.0))
+                   + float(fac.recycled.get(good, 0.0))
+                   - float(fac.sold.get(good, 0.0))
+                   - float(fac.loss.get(good, 0.0)))
+            identity_err = max(identity_err, abs(lhs - stock))
+            if stock < -TOL or stock > float(
+                    fac.capacity.get(good, 0.0)) + TOL:
+                capacity_violations += 1
+            if stock > 0.0 and not facility_can_hold(fac, good):
+                stock_not_can_hold += 1
+    # Cash: match pending captures to settlement rows (multiset on
+    # facility/town/good/qty); debit == seller credit + tax exact.
+    sales = list(getattr(market, "warehouse_sales", []) or [])
+    sale_pool = defaultdict(list)
+    for row in sales:
+        sale_pool[(row["facility_id"], row["town"], row["good"],
+                   float(row["qty"]))].append(row)
+    cash = defaultdict(lambda: {"debit": 0.0, "credit": 0.0,
+                                "qty": 0.0, "matched": 0})
+    unmatched = 0
+    for cap in captures:
+        key = (cap["facility_id"], cap["town"], cap["good"],
+               float(cap["qty"]))
+        if sale_pool.get(key):
+            row = sale_pool[key].pop()
+            slot = cash[cap["link"]]
+            slot["debit"] += float(row["amount"])
+            slot["credit"] += (float(row["seller_received"])
+                               + float(row["tax"]))
+            slot["qty"] += float(row["qty"])
+            slot["matched"] += 1
+        else:
+            unmatched += 1
+    # Producer -> warehouse cash: warehouse-buyer spot rows.
+    producer = {g: {"qty": 0.0, "debit": 0.0, "credit": 0.0}
+                for g in GOODS}
+    for row in getattr(market, "spot_settlements", []) or []:
+        if (str(row.get("buyer_id", "")).startswith("warehouse:")
+                and row.get("good") in producer
+                and float(row.get("amount_paid", 0.0)) > 0.0):
+            slot = producer[row["good"]]
+            slot["qty"] += float(row["qty"])
+            slot["debit"] += float(row["amount_paid"])
+            slot["credit"] += (float(row["seller_received"])
+                               + float(row["tax"]))
+    grid_success = sum(
+        1 for e in cw.timeline if e.kind == "grid_maintenance")
+    food = f5.spine.food
+    summary = {
+        "seed": seed,
+        "draw_qty": dict(sorted(qty.items())),
+        "draw_calls": dict(sorted(calls.items())),
+        "facility_stock": {g: sum(float(f.stock.get(g, 0.0))
+                                  for f in facs) for g in GOODS},
+        "facility_bought": {g: sum(float(f.bought.get(g, 0.0))
+                                   for f in facs) for g in GOODS},
+        "facility_sold": {g: sum(float(f.sold.get(g, 0.0))
+                                 for f in facs) for g in GOODS},
+        "store_building_goods": {
+            g: sum(float(f.stock.get(g, 0.0)) + float(f.bought.get(g, 0.0))
+                   + float(f.sold.get(g, 0.0))
+                   for f in facs if f.kind == "store") for g in GOODS},
+        "identity_err": identity_err,
+        "capacity_violations": capacity_violations,
+        "stock_not_can_hold": stock_not_can_hold,
+        "maintain_attempts": dict(maint["attempts"]),
+        "maintain_success": dict(maint["success"]),
+        "grid_line_success": grid_success - maint["success"].get(
+            "generator", 0),
+        "cash_by_link": {k: dict(v) for k, v in sorted(cash.items())},
+        "cash_unmatched": unmatched,
+        "producer_cash": producer,
+        "pending_end": len(cw._warehouse_sales_pending),
+        "seeding_totals": cw.tc1_seeding_totals(),
+        "legacy_pending": {k: dict(v) for k, v in
+                           cw._legacy_materials_pending.items()},
+        "farms": sum(1 for o in cw.operations.values()
+                     if o.kind == "farm"),
+        "food_produced": float(sum(
+            s.food_produced_cum for s in food.town_state.values())),
+        "validate_passed": bool(cw.validate().passed),
+        "absent": {
+            name: not hasattr(cw, name) for name in (
+                "materials_stock_by_country", "materials_stock",
+                "pool_stock", "materials_of", "tools_pool_draw_total")},
+    }
+    summary["md5"] = hashlib.md5(json.dumps(
+        {k: v for k, v in summary.items() if k != "md5"},
+        sort_keys=True, default=str).encode()).hexdigest()
+    return summary
+
+
+@pytest.fixture(scope="module")
+def runs():
+    env = os.environ.get("MATERIALS_SEED")
+    seeds = (int(env),) if env else SEEDS
+    return {seed: _run(seed) for seed in seeds}
+
+
+def _check_e1(run):
+    """E1 per-seed links; raises AssertionError naming the link."""
+    for good in GOODS:
+        assert run["facility_stock"][good] > 0.0, (
+            f"producer->warehouse stock {good} = 0 seed {run['seed']}")
+        assert run["facility_bought"][good] > 0.0, (
+            f"producer->warehouse bought {good} = 0 seed {run['seed']}")
+        assert run["facility_sold"][good] > 0.0, (
+            f"warehouse sales {good} = 0 seed {run['seed']}")
+        assert run["draw_qty"].get(f"site:{good}", 0.0) > 0.0, (
+            f"warehouse->site {good} = 0 seed {run['seed']}")
+        prod = run["producer_cash"][good]
+        assert prod["qty"] > 0.0 and prod["debit"] > 0.0, (
+            f"producer cash {good} = 0 seed {run['seed']}")
+        assert abs(prod["debit"] - prod["credit"]) <= 1e-6, (
+            f"producer debit != credit {good} seed {run['seed']}")
+    # Premises tools filed 0, asserted exact both seeds.
+    assert run["draw_qty"].get("premises:tools", 0.0) == 0.0, (
+        f"premises tools != 0 seed {run['seed']} "
+        "(definition changed outside closed set)")
+    for link in ("site", "premises", "maintain"):
+        slot = run["cash_by_link"].get(
+            link, {"debit": 0.0, "credit": 0.0})
+        assert abs(slot["debit"] - slot["credit"]) <= 1e-6, (
+            f"{link} cash debit != credit seed {run['seed']}")
+    site_cash = run["cash_by_link"].get("site", {"debit": 0.0})
+    assert site_cash["debit"] > 0.0, (
+        f"site cash debit = 0 seed {run['seed']}")
+
+
+@pytest.mark.parametrize("seed", SEEDS)
+def test_s1_e1_links_per_seed(runs, seed):
+    if seed not in runs:
+        pytest.skip("single-seed tamper mode")
+    _check_e1(runs[seed])
+
+
+def test_s1_premises_aggregate_across_seeds(runs):
+    # Per-seed quantities filed exact including zero (parent:
+    # seed20261024 0/0/0, seed20261025 45.0/30.0/45.0); aggregate
+    # across seeds > 0 per actual premises good binds.
+    for good in PREMISES_GOODS:
+        per_seed = {seed: runs[seed]["draw_qty"].get(
+            f"premises:{good}", 0.0) for seed in runs}
+        assert sum(per_seed.values()) > 0.0, (
+            f"premises aggregate {good} = 0 per-seed {per_seed}")
+    for seed, run in runs.items():
+        assert run["draw_qty"].get("premises:tools", 0.0) == 0.0, seed
+
+
+@pytest.mark.parametrize("seed", SEEDS)
+def test_s7_maintain_grid_divergence_per_seed(runs, seed):
+    if seed not in runs:
+        pytest.skip("single-seed tamper mode")
+    run = runs[seed]
+    # Parent success 0 both seeds (E0/step-0); build > 0 binds.
+    assert run["maintain_attempts"].get("generator", 0) > 0, seed
+    assert run["maintain_success"].get("generator", 0) > 0, (
+        f"S7 generator maintenance success = 0 seed {seed}")
+    assert run["grid_line_success"] > 0, (
+        f"S7 grid line maintenance success = 0 seed {seed}")
+    assert run["draw_qty"].get("maintain:tools", 0.0) > 0.0, seed
+    assert run["draw_qty"].get("maintain:metal", 0.0) > 0.0, seed
+    slot = run["cash_by_link"].get("maintain", {"debit": 0.0})
+    assert slot["debit"] > 0.0, f"maintain cash debit = 0 seed {seed}"
+
+
+@pytest.mark.parametrize("seed", SEEDS)
+def test_e2_e3_absence_identity_capacity_per_seed(runs, seed):
+    if seed not in runs:
+        pytest.skip("single-seed tamper mode")
+    run = runs[seed]
+    assert all(run["absent"].values()), run["absent"]
+    assert all(v == 0.0 for v in run["seeding_totals"].values()), (
+        run["seeding_totals"])
+    assert run["legacy_pending"] == {}, run["legacy_pending"]
+    assert run["identity_err"] <= TOL, run["identity_err"]
+    assert run["capacity_violations"] == 0
+    assert run["stock_not_can_hold"] == 0
+    assert all(v == 0.0 for v in run["store_building_goods"].values()), (
+        run["store_building_goods"])
+    assert run["validate_passed"], seed
+    assert run["md5"], seed
+
+
+@pytest.mark.parametrize("seed", SEEDS)
+def test_s2_farm_l5_per_seed(runs, seed):
+    if seed not in runs:
+        pytest.skip("single-seed tamper mode")
+    assert runs[seed]["farms"] > 0, seed
+    assert runs[seed]["food_produced"] > 0.0, seed
+
+
+def test_s4_no_pool_residue_static():
+    # Zero live pool references in world_sim. Exclusions: the ruled
+    # migration in construction.py must name the legacy keys to
+    # detect/delete them (pop / membership / docstring lines), and
+    # comment-only history lines. Everything else is a reader or
+    # writer and fails.
+    root = Path(__file__).resolve().parent.parent / "world_sim"
+    patterns = (r"\.materials_stock\b", r"\bpool_stock\s*\(",
+                r"\bmaterials_of\s*\(", r"\bSEED_STOCK\b",
+                r"\b_ensure_pools\b", r"\b_tc1_seed_warehouses\b",
+                r"\btools_pool_draw_total\b",
+                r"\bmaterials_stock_by_country\b")
+    hits = []
+    for path in sorted(root.rglob("*.py")):
+        for i, line in enumerate(
+                path.read_text().splitlines(), 1):
+            stripped = line.strip()
+            if stripped.startswith("#"):
+                continue
+            if path.name == "construction.py" and (
+                    'd.pop("materials_stock' in line
+                    or 'd.pop("tools_pool_draw_total"' in line
+                    or '"materials_stock' in line
+                    or "materials_stock" in line
+                    and ("pre-border" in line or "post-border" in line)):
+                continue
+            for pat in patterns:
+                if re.search(pat, line):
+                    hits.append(f"{path.name}:{i}: {stripped[:100]}")
+    assert hits == [], hits
+
+
+def test_s6_tamper_checks_bite(runs):
+    # A check that cannot fail is not a check: zeroing each link in
+    # a copy of the measured summary must break _check_e1 / S7 /
+    # premises aggregate exactly as a production tamper would.
+    seed = sorted(runs)[0]
+    base = runs[seed]
+    _check_e1(base)
+    for link_good in ("site:lumber", "site:tools"):
+        tampered = copy.deepcopy(base)
+        tampered["draw_qty"][link_good] = 0.0
+        with pytest.raises(AssertionError):
+            _check_e1(tampered)
+    tampered = copy.deepcopy(base)
+    tampered["facility_bought"]["metal"] = 0.0
+    with pytest.raises(AssertionError):
+        _check_e1(tampered)
+    tampered = copy.deepcopy(base)
+    tampered["draw_qty"]["premises:tools"] = 1.0
+    with pytest.raises(AssertionError):
+        _check_e1(tampered)
+    assert base["maintain_success"].get("generator", 0) > 0
+
+
+def test_migration_legacy_drain():
+    # Legacy checkpoint shapes drain into same-country facilities:
+    # capacity-capped, recycled booking, remainder pending,
+    # unknown good recorded loss, consumed folded, capital
+    # residual relocated, pickle flag set then cleared by step-top
+    # migration form.
+    from world_sim.country_registry import FIRST_ENTRY
+    from world_sim.emergent_generation import Town
+    towns = [Town(t, FIRST_ENTRY.town_population[t],
+                  dict(FIRST_ENTRY.town_resources[t]))
+             for t in FIRST_ENTRY.towns]
+    cw = ConstructionWorld(towns, seed=20261024)
+    town = towns[0].name
+    fac = CFacility(
+        entity_id="test_wh_migration", town=town, kind="warehouse",
+        owner_id="company_test", owner_kind="company",
+        capacity={"lumber": 10.0, "tools": 100.0},
+        stock={"lumber": 4.0}, provisions={"covered", "dry"},
+        formed_day=0, status="operating")
+    cw.facilities[fac.entity_id] = fac
+    cw.__dict__["materials_stock_by_country"] = {
+        PRIMARY_COUNTRY_ID: {"lumber": 20.0, "tools": 5.0,
+                             "unobtainium": 3.0}}
+    cw.__dict__["materials_stock"] = {"metal": 2.0}
+    cw.__dict__["materials_consumed"] = {"lumber": 7.0}
+    cw.__dict__["capital_by_country"] = {PRIMARY_COUNTRY_ID: 50.0}
+    cw._migrate_legacy_state()
+    assert not hasattr(cw, "materials_stock_by_country")
+    assert not hasattr(cw, "materials_stock")
+    assert not hasattr(cw, "capital_by_country")
+    # Lumber: room 6 of 20 lands, remainder 14 stays pending.
+    assert fac.stock["lumber"] == 10.0
+    assert fac.recycled["lumber"] == 6.0
+    assert cw._legacy_materials_pending[PRIMARY_COUNTRY_ID][
+        "lumber"] == 14.0
+    # Tools land whole; metal has no capacity row here, stays
+    # pending; unknown good is recorded loss, never pending.
+    assert fac.stock["tools"] == 5.0
+    assert fac.recycled["tools"] == 5.0
+    assert cw._legacy_materials_pending[PRIMARY_COUNTRY_ID][
+        "metal"] == 2.0
+    assert cw._legacy_materials_recorded_loss[PRIMARY_COUNTRY_ID][
+        "unobtainium"] == 3.0
+    assert cw.materials_consumed_by_country[PRIMARY_COUNTRY_ID][
+        "lumber"] == 7.0
+    residuals = [r for r in cw.sponsor_decisions
+                 if r.decision_kind == "residual"]
+    assert len(residuals) == 1 and residuals[0].amount == 50.0
+    # Identity holds on the drained facility.
+    for good in ("lumber", "tools"):
+        lhs = (fac.bought.get(good, 0.0) + fac.recycled.get(good, 0.0)
+               - fac.sold.get(good, 0.0) - fac.loss.get(good, 0.0))
+        assert abs(lhs - (fac.stock[good]
+                          - (4.0 if good == "lumber" else 0.0))) <= TOL
+    # Pickle round-trip flags migration; fresh world is a no-op.
+    cw2 = pickle.loads(pickle.dumps(
+        ConstructionWorld(towns, seed=20261024)))
+    assert cw2._pending_legacy_migration is True
+    cw2._migrate_legacy_state()
+    assert cw2._pending_legacy_migration is False
+    assert cw2._legacy_materials_pending == {}

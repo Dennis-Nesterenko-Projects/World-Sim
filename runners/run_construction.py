@@ -186,8 +186,8 @@ def run(days: int = DAYS, tc1_pre_fix_control: bool = False) -> None:
                   f"stalled site-days: {world.sites_stalled_days}",
                   f"- Capital: ${fmt(world.capital)} (earned ${fmt(world.capital_earned_total)}, "
                   f"spent ${fmt(world.capital_spent_total)})",
-                  f"- Materials stock: {', '.join(f'{k} {fmt(v)}' for k, v in world.materials_stock.items())}",
-                  f"- Materials consumed: {', '.join(f'{k} {fmt(v)}' for k, v in world.materials_consumed.items())}",
+                  f"- Materials stock (facility): {', '.join(f'{k} {fmt(v)}' for k, v in {g: sum(float(f.stock.get(g, 0.0)) for f in world.facilities.values()) for g in ("lumber", "metal", "housing_material", "tools")}.items())}",
+                  f"- Materials consumed: {', '.join(f'{k} {fmt(v)}' for k, v in {g: sum(float(d.get(g, 0.0)) for d in world.materials_consumed_by_country.values()) for g in ("lumber", "metal", "housing_material", "tools")}.items())}",
                   f"- Tools consumed in construction: {fmt(world.tools_consumed_total)}, "
                   f"tools replenished to operations: {fmt(world.tools_replenished_total)}",
                   f"- Total workforce: {fmt(world.total_workforce())}",
@@ -200,7 +200,7 @@ def run(days: int = DAYS, tc1_pre_fix_control: bool = False) -> None:
         (VAULT / "Reports" / "Days" / f"Day_{day:04d}.md").write_text("\n".join(lines) + "\n")
         print(f"{day:3d} | {len(world.operations):3d} | {len(world.sites):5d} | "
               f"{pend:12d} | ${world.capital:10,.0f} | "
-              f"{', '.join(f'{k} {v:.0f}' for k, v in world.materials_stock.items())}")
+              f"{', '.join(f'{k} {v:.0f}' for k, v in {g: sum(float(f.stock.get(g, 0.0)) for f in world.facilities.values()) for g in ("lumber", "metal", "housing_material", "tools")}.items())}")
     # Timeline, validation, summary.
     tl = ["# Timeline (permit, construction, operation, academia, in order)", ""]
     for e in world.timeline:
@@ -348,10 +348,10 @@ def run(days: int = DAYS, tc1_pre_fix_control: bool = False) -> None:
                f"still under construction: {len(world.sites)}, stalled site-days: {world.sites_stalled_days}",
                f"- Capital: ${fmt(world.capital)} at end (earned ${fmt(world.capital_earned_total)}, "
                f"spent ${fmt(world.capital_spent_total)})",
-               f"- Materials consumed: { {k: round(v, 1) for k, v in world.materials_consumed.items()} }",
+               f"- Materials consumed: { {k: round(v, 1) for k, v in {g: sum(float(d.get(g, 0.0)) for d in world.materials_consumed_by_country.values()) for g in ("lumber", "metal", "housing_material", "tools")}.items()} }",
                f"- Tools consumed in construction: {fmt(world.tools_consumed_total)}, "
                f"tools replenished to operations: {fmt(world.tools_replenished_total)}",
-               f"- Materials stock at end: { {k: round(v, 1) for k, v in world.materials_stock.items()} }",
+               f"- Materials stock at end (facility): { {k: round(v, 1) for k, v in {g: sum(float(f.stock.get(g, 0.0)) for f in world.facilities.values()) for g in ("lumber", "metal", "housing_material", "tools")}.items()} }",
                f"- Operating enterprises at end: {len(world.operations)} across {len(by_output)} outputs: {by_output}",
                f"- Mines operating: {len(mines)}: {[(o.town, o.output, round(o.capacity, 1)) for o in mines]}",
                f"- Generators operating: {len(energy_ops)}: {[(o.town, o.generator_type, round(o.capacity, 1), round(o.condition, 2), round(o.cash, 0)) for o in energy_ops]}",

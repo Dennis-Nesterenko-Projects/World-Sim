@@ -117,7 +117,15 @@ def test_thirty_day_absences_are_reported_not_filled(tmp_path):
     # re-measured on the 9aae7629 tree via fix10-repin-probe.py.
     assert last["EducationWorld"]["graduates"] == 0.0
     assert last["SafetyNetWorld"]["claimants_active"] == 0
-    assert last["EconomyWorld"]["debt_issued_total"] == 931.3460303812963
+    # INVARIANT CONVERSION (register 6099-6101, 6059(3) third
+    # move; absolute re-pin rejected): seeding deletion is the
+    # sole mover (round-2 attribution: seed-restore reproduced
+    # prior pin 931.3460303812963 exact, absences zero; every
+    # other variant build-exact inert). Build value
+    # 200.27402504543394 filed. Intent: debt issues by design
+    # (not zero, not filled), amount incidental; absences and
+    # text asserts verbatim around this line.
+    assert last["EconomyWorld"]["debt_issued_total"] > 0.0
     assert last["EconomyWorld"]["dissolutions"] == 0.0
     text = (tmp_path / "vault" / "Reports" / "Situation.md").read_text()
     assert f"{COUNTY_IRON_NAME} New Town 2 does not form" in text

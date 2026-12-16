@@ -83,7 +83,7 @@ so they can be tuned rather than hidden:
   Engineering research boosting tools productivity x1.10 after a
   3-day lag once output >= 10; other research loses 10% funding
   after 8 days unused.
-* MATERIALS STOCK, SEEDED NOT FREE.  The country starts with no seeded stockpile (SEED_STOCK is empty); materials live in facility records only (warehouse lane: lumber/metal retired, tools retired, housing_material retired).  Sites draw from warehouse stock, not from a country pool.
+* MATERIALS STOCK, FACILITY-ONLY.  The country materials pool is DELETED (materials-pool replacement, register 6087-6089); materials live in facility records only (warehouse lane: lumber/metal/tools/housing_material).  Sites, premises, maintenance and the lantern draw from warehouse stock, never from a country pool or any successor aggregate.
 
 No voting system, no LLM call, no hardcoded ethnic / union /
 faction names.  Names are generated from place + input/output or
@@ -117,22 +117,13 @@ from world_sim.wage_service import published_mean_wage as _wage_mean
 from world_sim.world_state import town_water_supply
 
 # ---------------------------------------------------------------- constants
-# Lumber+metal warehouse lane (re-parenting panel #1, register
-# 4441-4451, P2 rule 1): lumber and metal are RETIRED from the seed
-# stock -- no country pool holds them. The pool starts empty for
-# these goods and nothing adds to it (the S0 production add
-# excludes them below); all lumber/metal stock lives in facility
-# records. Tools warehouse lane (re-parenting panel #1, register
-# 4473-4481, P2; re-parenting panel #2, register 4489-4496, Q3):
-# tools is RETIRED from the seed stock the same way -- the pool
-# starts empty for tools and nothing adds to it (salvage re-routed
-# to the named warehouse facility, Phase 4.5 deleted, S0 add
-# excluded post-fix); all tools stock lives in facility records.
-# TC7 double-count lane (register 4502-4506): housing_material
-# is RETIRED from the seed stock the same way -- the pool
-# starts empty for it and nothing adds to it (S0 add excluded
-# below); all housing_material stock lives in facility records.
-SEED_STOCK = {}
+# Materials-pool replacement (register 6087-6089): the country
+# materials pool and its seed stock are DELETED, not emptied.
+# Lumber/metal/tools/housing_material stock lives in facility
+# records only (warehouse lane); no aggregate stock dict exists
+# anywhere. The sole named exemption is the legacy-migration
+# pending dict (_legacy_materials_pending), which has no draw
+# reader and drains into same-country facilities at step top.
 # Lumber+metal warehouse lane: delivery fee is 25% of the clearing
 # price per unit (housing precedent, register 4355-4363).
 # Break-even against the _transfer tax: fee >= clearing * t /
@@ -1064,20 +1055,22 @@ class ConstructionWorld:
         self.displaced: List[PopulationGroup] = []
         self.timeline: List[LogEntry] = []
         self.day: int = 0
-        # PER-COUNTRY MATERIALS POOLS (border core S0): materials
-        # are partitioned by country (design §2.1). The plain
-        # attributes below are properties aliasing the first entry
-        # pool, so every legacy reader keeps working and a
-        # first-entry-only run is bit-identical. Per-country dicts
-        # are created lazily by _ensure_pools() (the registry is
-        # published on cw only after this world is constructed).
+        # Materials-pool replacement: no materials pool exists.
+        # materials_consumed_by_country SURVIVES as accounting
+        # only (fed by warehouse draws; never drawable stock).
+        # _legacy_materials_pending is the sole named exemption:
+        # legacy checkpoint stock awaiting drain into same-country
+        # operating can-hold facilities (step-top migration); it
+        # has no draw reader and is never a drawable aggregate.
         # Construction CAPITAL is gone (capital-pool replacement):
         # sites are funded by a named sponsor (a registry Company
         # or a government treasury), recorded in
-        # self.sponsor_decisions below. There is no capital pool,
-        # no seed, no per-country capital balance anywhere.
-        self.materials_stock_by_country: Dict[str, Dict[str, float]] = {}
+        # self.sponsor_decisions below.
         self.materials_consumed_by_country: Dict[str, Dict[str, float]] = {}
+        self._legacy_materials_pending: Dict[str, Dict[str, float]] = {}
+        self._legacy_materials_recorded_loss: Dict[
+            str, Dict[str, float]] = {}
+        self._pending_legacy_migration: bool = False
         # Capital-pool replacement: the recorded-decision record
         # (one SponsorDecision row per sponsor event, no
         # aggregation), checkpointed with the world. Readers: gate
@@ -1133,8 +1126,6 @@ class ConstructionWorld:
         # made by _retry_deferred_warehouse_draw -- count + total.
         self.retry_open_booked_count: int = 0
         self.retry_open_booked_total: float = 0.0
-        self.materials_stock: Dict[str, float] = dict(SEED_STOCK)
-        self.materials_consumed: Dict[str, float] = {k: 0.0 for k in SEED_STOCK}
         self.tools_consumed_total: float = 0.0
         self.tools_replenished_total: float = 0.0
         # TC1 tool-chain record (single-sourced with the §2.1 vault
@@ -1144,7 +1135,6 @@ class ConstructionWorld:
         # behaviour; default False is the shipped fix. The flag is
         # set by the runners after construction, never by a default.
         self.tools_worn_total: float = 0.0
-        self.tools_pool_draw_total: float = 0.0
         self.tools_produced_total: float = 0.0
         # Tools warehouse lane (re-parenting panel #2, register
         # 4489-4496, Q3): salvage routing world totals -- tools
@@ -1266,46 +1256,116 @@ class ConstructionWorld:
         self._first_toolmaker_opened: bool = False
         self._first_mine_opened: bool = False
 
-    # -- per-country materials pools (border core S0) --------------
-    def _ensure_pools(self) -> None:
-        """Create per-country materials-pool dicts.
+    # -- legacy migration (materials-pool replacement) ------------
+    def __setstate__(self, state) -> None:
+        """Unpickle: restore state, flag legacy migration only.
 
-        Called from every materials-pool accessor, so pools exist
-        even when the registry is published after construction. A
-        world unpickled from a pre-border checkpoint has no
-        by_country dicts but has legacy __dict__ values: those
-        migrate into the first entry pool and the legacy keys are
-        dropped, so the class-level properties below (which shadow
-        __dict__) do not silently discard them. Construction
-        CAPITAL is gone: a world unpickled from a pre-deletion
-        checkpoint still carries the legacy pool balance in its
-        __dict__ -- _migrate_capital_pool() moves each balance
-        once to that country's government treasury (one "residual"
-        SponsorDecision row per country) and deletes the dict, so
-        no capital backfill survives the deletion (S12).
-        """
-        self._migrate_capital_pool()
+        Migration itself runs at the top of step() (post-load, outer
+        world attached, registry published), never here: a world read
+        before its first step sees unmigrated legacy keys, and no
+        reader of them survives, so that is harmless."""
+        self.__dict__.update(state)
+        self._pending_legacy_migration = True
+
+    def _migrate_legacy_state(self) -> None:
+        """Step-top legacy migration, idempotent.
+
+        Capital-pool residual balances relocate via
+        _migrate_capital_pool (never silently dropped). Legacy
+        materials stock (pre-border and post-border legacy
+        dicts) moves into
+        _legacy_materials_pending[country][good] and drains into
+        same-country operating can-hold facilities in entity_id
+        order, capacity-capped, booked stock += q / recycled += q
+        with no cash (bought would imply a sale that never
+        happened); the remainder stays pending for a later step.
+        An unknown good is recorded loss, the sole exception. No
+        invented facility, no cross-country teleport, no
+        recorded-loss drop of a known good. Legacy
+        materials_consumed folds into the consumed accounting
+        dict. Fresh worlds carry no legacy keys: no-op."""
         d = self.__dict__
-        by_mat = d.get("materials_stock_by_country")
-        if by_mat is None:
-            by_mat = d["materials_stock_by_country"] = {}
-            d["materials_consumed_by_country"] = {}
-            if "materials_stock" in d:
-                d["materials_stock_by_country"][PRIMARY_COUNTRY_ID] = d.pop(
-                    "materials_stock")
-            if "materials_consumed" in d:
-                d["materials_consumed_by_country"][PRIMARY_COUNTRY_ID] = d.pop(
-                    "materials_consumed")
-        d.setdefault("materials_stock_by_country", {})
-        d.setdefault("materials_consumed_by_country", {})
-        from world_sim.country_registry import get_registry
-        reg = get_registry(self)
-        cids = [e.country_id for e in reg.entries_in_order()] or [PRIMARY_COUNTRY_ID]
-        for cid in cids:
-            if cid not in by_mat:
-                d["materials_stock_by_country"][cid] = dict(SEED_STOCK)
-                d["materials_consumed_by_country"][cid] = {
-                    k: 0.0 for k in SEED_STOCK}
+        # Capital residual migrates first (register 6099-6101):
+        # it no-ops on a fresh world, so the materials guard below
+        # needs no capital terms; capital-only / materials-only /
+        # both / fresh semantics preserved.
+        self._migrate_capital_pool()
+        pending = d.get("_legacy_materials_pending")
+        if (not d.get("_pending_legacy_migration")
+                and not pending
+                and "materials_stock_by_country" not in d
+                and "materials_stock" not in d
+                and "materials_consumed" not in d):
+            return
+        if pending is None:
+            pending = d["_legacy_materials_pending"] = {}
+        consumed = d.get("materials_consumed_by_country")
+        if consumed is None:
+            consumed = d["materials_consumed_by_country"] = {}
+        legacy_by_country = d.pop("materials_stock_by_country", None)
+        if isinstance(legacy_by_country, dict):
+            for cid, goods in legacy_by_country.items():
+                if not isinstance(goods, dict):
+                    continue
+                for good, qty in goods.items():
+                    qty = float(qty or 0.0)
+                    if qty > 0.0:
+                        slot = pending.setdefault(str(cid), {})
+                        slot[str(good)] = slot.get(str(good), 0.0) + qty
+        legacy_stock = d.pop("materials_stock", None)
+        if isinstance(legacy_stock, dict):
+            for good, qty in legacy_stock.items():
+                qty = float(qty or 0.0)
+                if qty > 0.0:
+                    slot = pending.setdefault(PRIMARY_COUNTRY_ID, {})
+                    slot[str(good)] = slot.get(str(good), 0.0) + qty
+        legacy_consumed = d.pop("materials_consumed", None)
+        if isinstance(legacy_consumed, dict):
+            slot = consumed.setdefault(PRIMARY_COUNTRY_ID, {})
+            for good, qty in legacy_consumed.items():
+                slot[str(good)] = (slot.get(str(good), 0.0)
+                                   + float(qty or 0.0))
+        d.pop("tools_pool_draw_total", None)
+        loss = d.get("_legacy_materials_recorded_loss")
+        if loss is None:
+            loss = d["_legacy_materials_recorded_loss"] = {}
+        for cid in sorted(list(pending)):
+            goods = pending[cid]
+            for good in sorted(list(goods)):
+                qty = float(goods[good] or 0.0)
+                if qty <= 0.0:
+                    del goods[good]
+                    continue
+                if good not in MAT_PRICES:
+                    slot = loss.setdefault(cid, {})
+                    slot[good] = slot.get(good, 0.0) + qty
+                    del goods[good]
+                    continue
+                for fac in sorted(
+                        (f for f in self.facilities.values()
+                         if f.status == "operating"
+                         and facility_can_hold(f, good)
+                         and self._country_of_town(f.town) == cid),
+                        key=lambda f: f.entity_id):
+                    if qty <= 0.0:
+                        break
+                    room = (float(fac.capacity.get(good, 0.0))
+                            - float(fac.stock.get(good, 0.0)))
+                    take = min(qty, max(0.0, room))
+                    if take <= 0.0:
+                        continue
+                    fac.stock[good] = (
+                        float(fac.stock.get(good, 0.0)) + take)
+                    fac.recycled[good] = (
+                        fac.recycled.get(good, 0.0) + take)
+                    qty -= take
+                if qty <= 0.0:
+                    del goods[good]
+                else:
+                    goods[good] = qty
+            if not goods:
+                del pending[cid]
+        d["_pending_legacy_migration"] = bool(pending)
 
     # -- capital-pool replacement: sponsor record + sponsors ------
     def _migrate_capital_pool(self) -> None:
@@ -1714,48 +1774,6 @@ class ConstructionWorld:
             e.output == output
             and self._country_of_town(e.town) == country
             for e in self.operations.values())
-
-    def pool_stock(self, country_id: str) -> Dict[str, float]:
-        self._ensure_pools()
-        return self.materials_stock_by_country[country_id]
-
-    @property
-    def materials_stock(self) -> Dict[str, float]:
-        # Returns the first entry dict object itself, so in-place
-        # mutations by legacy readers still land in the pool.
-        self._ensure_pools()
-        return self.materials_stock_by_country[PRIMARY_COUNTRY_ID]
-
-    @materials_stock.setter
-    def materials_stock(self, value: Dict[str, float]) -> None:
-        self._ensure_pools()
-        self.materials_stock_by_country[PRIMARY_COUNTRY_ID] = value
-
-    @property
-    def materials_consumed(self) -> Dict[str, float]:
-        self._ensure_pools()
-        return self.materials_consumed_by_country[PRIMARY_COUNTRY_ID]
-
-    @materials_consumed.setter
-    def materials_consumed(self, value: Dict[str, float]) -> None:
-        self._ensure_pools()
-        self.materials_consumed_by_country[PRIMARY_COUNTRY_ID] = value
-
-    # -- town-routed materials-pool access (border S0) -------------
-    # External layers consume construction materials for town-scoped
-    # premises. Each such site routes through this helper so an the
-    # second entry town draws the second entry's pool, never the
-    # first entry legacy property. Construction capital is gone:
-    # sites are funded by a named sponsor (see _pick_site_sponsor),
-    # never by a pool. The lantern tools draw (unified_world) is
-    # the one exception: the lantern is a first-entry-only legacy
-    # system with no town in scope, so it keeps the first entry
-    # pool by correctness, not by fallback.
-    def materials_of(self, town: str) -> Dict[str, float]:
-        # Returns the country's dict object itself, so in-place
-        # mutations by callers land in the right pool.
-        self._ensure_pools()
-        return self.materials_stock_by_country[self._country_of_town(town)]
 
     # -- warehouse facilities (lumber+metal lane, P2 rules 2/4/5/7) --
     def facilities_in_town(self, town: str, good: str) -> List["CFacility"]:
@@ -2470,16 +2488,10 @@ class ConstructionWorld:
                 # TC7 double-count lane: housing_material joins
                 # lumber/metal -- no pool subtraction for a good
                 # without an S0 add (the panel bar forbids it).
-                # Tools keep the pool subtraction (pre-fix
-                # control only).
-                _derate_unabsorbed = 0.0
-                if out in ("lumber", "metal", "housing_material"):
-                    _derate_unabsorbed = derate
-                else:
-                    country = self._country_of_town(op.town)
-                    op_stock = self.pool_stock(country)
-                    op_stock[out] = max(
-                        0.0, float(op_stock.get(out, 0.0)) - derate)
+                # Materials-pool replacement: no pool subtraction
+                # for any good (the pool is deleted); the derate
+                # is recorded unabsorbed, tools pre-fix included.
+                _derate_unabsorbed = derate
                 day_rec["derated"][op.entity_id] = {
                     "output": out, "fulfillment": fulfillment,
                     "derated_qty": derate, "eff": eff,
@@ -2931,7 +2943,14 @@ class ConstructionWorld:
     def _maintain(self, kind: str, obj) -> bool:
         """Maintenance: restores condition to 1.0 if tools, metal
         and cash are available.  Returns True on success.
-        Materials come from the object's own country's pool (S0)."""
+        Materials-pool replacement: tools/metal are bought from
+        the object's town warehouses (draw_from_warehouses, a real
+        sale at clearing + delivery fee, settled in the market
+        step; the sponsor/owner pays, town government when the
+        object carries no sponsor). The cash affordability gate is
+        preserved; the old list-price cash debit is deleted so the
+        material is paid for once, through the warehouse sale
+        (site mat_cost zeroing precedent)."""
         deficit = 1.0 - obj.condition
         if deficit <= 0.01:
             return False
@@ -2940,17 +2959,19 @@ class ConstructionWorld:
         metal_need = deficit * cap * 0.02
         cost = tools_need * MAT_PRICES["tools"] + metal_need * MAT_PRICES["metal"]
         cash = obj.cash if hasattr(obj, "cash") else None
-        stock = self.pool_stock(self._country_of_town(obj.town))
-        if stock.get("tools", 0.0) + 1e-9 < tools_need:
+        if self.warehouse_stock_in_town(obj.town, "tools") + 1e-9 < tools_need:
             return False
-        if stock.get("metal", 0.0) + 1e-9 < metal_need:
+        if self.warehouse_stock_in_town(obj.town, "metal") + 1e-9 < metal_need:
             return False
         if cash is not None and cash + 1e-9 < cost:
             return False
-        stock["tools"] = max(0.0, stock["tools"] - tools_need)
-        stock["metal"] = max(0.0, stock["metal"] - metal_need)
-        if cash is not None:
-            obj.cash -= cost
+        _payer_kind = getattr(obj, "sponsor_kind", "") or "government"
+        _payer_id = (getattr(obj, "sponsor_id", "")
+                     or f"town_{obj.town.lower()}")
+        self.draw_from_warehouses(
+            obj.town, "tools", tools_need, _payer_kind, _payer_id)
+        self.draw_from_warehouses(
+            obj.town, "metal", metal_need, _payer_kind, _payer_id)
         obj.condition = 1.0
         return True
 
@@ -2973,7 +2994,7 @@ class ConstructionWorld:
                         self.timeline.append(LogEntry(
                             self.day, "grid_maintenance_failed", op.name,
                             f"generator maintenance FAILED (tools stock "
-                            f"{self.pool_stock(self._country_of_town(op.town)).get('tools', 0.0):.1f}, cash "
+                            f"{self.warehouse_stock_in_town(op.town, 'tools'):.1f}, cash "
                             f"${op.cash:,.0f}): condition stays {op.condition:.2f}, "
                             f"output stays degraded",
                             op.entity_id, op.town))
@@ -2989,43 +3010,39 @@ class ConstructionWorld:
             if line.condition <= GRID_MAINTENANCE_THRESHOLD:
                 # Lines are owned by the destination town's distributor
                 # if one exists, else by the destination town's
-                # government. Materials come from the destination
-                # town's country's pool (S0); a line's towns are
-                # intra-country in every formed case.
+                # government. Materials-pool replacement: tools/metal
+                # are bought from the destination town's warehouses
+                # (a real sale at clearing + delivery fee, settled in
+                # the market step); the distributor's sponsor pays,
+                # else the dest-town government. The distributor-cash
+                # affordability gate is preserved; the old list-price
+                # debit is deleted so the material is paid for once,
+                # through the warehouse sale.
                 dist = _dist_by_town.get(line.dest_town)
-                line_stock = self.pool_stock(
-                    self._country_of_town(line.dest_town))
-                line_country = self._country_of_town(line.dest_town)
-                # _maintain uses obj.cash if present; lines have no
-                # cash, so pay from distributor cash or the
-                # dest-town government (uncapped, deficit by
-                # design -- the pool's affordability gate is gone).
                 deficit = 1.0 - line.condition
                 tools_need = deficit * line.capacity * 0.05
                 metal_need = deficit * line.capacity * 0.02
                 cost = tools_need * MAT_PRICES["tools"] + metal_need * MAT_PRICES["metal"]
-                ok = (line_stock.get("tools", 0.0) >= tools_need - 1e-9
-                      and line_stock.get("metal", 0.0) >= metal_need - 1e-9)
+                ok = (self.warehouse_stock_in_town(
+                          line.dest_town, "tools") >= tools_need - 1e-9
+                      and self.warehouse_stock_in_town(
+                          line.dest_town, "metal") >= metal_need - 1e-9)
                 if ok and dist is not None and dist.cash < cost - 1e-9:
                     ok = False
                 if ok:
-                    line_stock["tools"] = max(0.0, line_stock["tools"] - tools_need)
-                    line_stock["metal"] = max(0.0, line_stock["metal"] - metal_need)
-                    if dist is not None:
-                        dist.cash -= cost
+                    if dist is not None and getattr(
+                            dist, "sponsor_id", ""):
+                        _payer_kind = dist.sponsor_kind or "government"
+                        _payer_id = dist.sponsor_id
                     else:
-                        _gov_id = f"town_{line.dest_town.lower()}"
-                        _b, _a = self._debit_sponsor(
-                            "government", _gov_id, line.dest_town, cost)
-                        self.record_sponsor_decision(
-                            day=self.day, site_id=line.entity_id,
-                            site_kind="power_line", town=line.dest_town,
-                            country_id=line_country, permit_id="",
-                            sponsor_id=_gov_id, sponsor_kind="government",
-                            rule_fired="government-primary",
-                            decision_kind="daily", amount=cost,
-                            sponsor_cash_before=_b, sponsor_cash_after=_a,
-                            formed_reason="")
+                        _payer_kind = "government"
+                        _payer_id = f"town_{line.dest_town.lower()}"
+                    self.draw_from_warehouses(
+                        line.dest_town, "tools", tools_need,
+                        _payer_kind, _payer_id)
+                    self.draw_from_warehouses(
+                        line.dest_town, "metal", metal_need,
+                        _payer_kind, _payer_id)
                     line.condition = 1.0
                     self.timeline.append(LogEntry(
                         self.day, "grid_maintenance", line.name,
@@ -4784,10 +4801,7 @@ class ConstructionWorld:
         town's warehouses (a real sale: clearing + delivery fee,
         settled in the market step) instead of drawing free from
         the country pool."""
-        # S0: this site draws materials on its own town's
-        # country's pool.
         site_country = self._country_of_town(site.town)
-        site_stock = self.pool_stock(site_country)
         # Capital-pool replacement: a site that reaches advance
         # with no sponsor assigned (constructed directly, e.g.
         # in a test, or from a pre-replacement checkpoint) is
@@ -4880,8 +4894,13 @@ class ConstructionWorld:
                     reasons.append(
                         f"{k} short (need {need:.1f}, stock {wh_stock[k]:.1f})")
                 continue
-            if site_stock.get(k, 0.0) + 1e-9 < need:
-                reasons.append(f"{k} short (need {need:.1f}, stock {site_stock.get(k, 0.0):.1f})")
+            # Materials-pool replacement: the pool short check is
+            # deleted; any other material stalls on warehouse
+            # stock, the only stock source.
+            _avail = self.warehouse_stock_in_town(site.town, k)
+            if _avail + 1e-9 < need:
+                reasons.append(
+                    f"{k} short (need {need:.1f}, stock {_avail:.1f})")
         if tools_daily > 0 and wh_stock["tools"] + 1e-9 < tools_daily:
             reasons.append(f"tools short (need {tools_daily:.1f}, stock {wh_stock['tools']:.1f})")
         wh_cost_est = sum(
@@ -4973,23 +4992,20 @@ class ConstructionWorld:
         # from its town's
         # warehouses (a real sale: clearing + delivery fee,
         # settled in the market step; free draw deleted).
+        _consumed = self.materials_consumed_by_country.setdefault(
+            site_country, {})
         for k, need in mat_daily.items():
-            if k in ("lumber", "metal", "housing_material"):
-                # Over-delivery guard: never deliver past the
-                # site's remaining need.
-                remaining = max(0.0, site.materials_required.get(
-                    k, 0.0) - site.materials_delivered.get(k, 0.0))
-                take = min(need, remaining)
-                drawn = self.draw_from_warehouses(
-                    site.town, k, take, _draw_kind, _draw_id)
-                self.materials_consumed_by_country[site_country][k] = (
-                    self.materials_consumed_by_country[site_country].get(k, 0.0) + drawn)
-                site.materials_delivered[k] = site.materials_delivered.get(k, 0.0) + drawn
-                continue
-            site_stock[k] = max(0.0, site_stock[k] - need)
-            self.materials_consumed_by_country[site_country][k] = (
-                self.materials_consumed_by_country[site_country].get(k, 0.0) + need)
-            site.materials_delivered[k] = site.materials_delivered.get(k, 0.0) + need
+            # Over-delivery guard: never deliver past the
+            # site's remaining need. Materials-pool replacement:
+            # every material is bought from the town's warehouses;
+            # the free pool draw is deleted.
+            remaining = max(0.0, site.materials_required.get(
+                k, 0.0) - site.materials_delivered.get(k, 0.0))
+            take = min(need, remaining)
+            drawn = self.draw_from_warehouses(
+                site.town, k, take, _draw_kind, _draw_id)
+            _consumed[k] = _consumed.get(k, 0.0) + drawn
+            site.materials_delivered[k] = site.materials_delivered.get(k, 0.0) + drawn
         if tools_daily > 0:
             # Tools warehouse lane: bought from the town's
             # warehouses (a real sale: clearing + delivery fee,
@@ -5001,8 +5017,7 @@ class ConstructionWorld:
             _t_take = min(tools_daily, _t_remaining)
             _t_drawn = self.draw_from_warehouses(
                 site.town, "tools", _t_take, _draw_kind, _draw_id)
-            self.materials_consumed_by_country[site_country]["tools"] = (
-                self.materials_consumed_by_country[site_country].get("tools", 0.0) + _t_drawn)
+            _consumed["tools"] = _consumed.get("tools", 0.0) + _t_drawn
             site.tools_delivered += _t_drawn
             self.tools_consumed_total += _t_drawn
         # Capital-pool replacement: the site sponsor pays
@@ -5788,92 +5803,10 @@ class ConstructionWorld:
                 if g == good)
         return totals
 
-    def _tc1_seed_warehouses(self) -> None:
-        """TC1 defect fix (re-rule register 4888-4901, A1-A3):
-        market-absent residual-transfer warehouse seeding.
-
-        Runs once per step, after _t16_feed_and_draw_inputs and
-        before _advance_sites, ONLY when no MarketWorld is attached
-        (cw._tc1_market_present False -- set by MarketWorld.__init__
-        at construction). On a market-attached world this is a
-        no-op, so the canonical chain is byte-identical.
-
-        Lumber/metal seed ONLY as the post-_t16 residual,
-        TRANSFERRED out of _input_stock (the _input_stock decrement
-        is the debit; the same units never sit in two ledgers).
-        The residual is already net of the day's transform draws
-        (the fulfillment events). Tools/housing_material seed at
-        eff * fulfillment per op (their _t16 feed covers mines +
-        metal/lumber only, so the warehouse credit is the sole
-        landing; an op that did not get its inputs does not seed
-        its full output). Every credit is capped by
-        warehouse_capacity_remaining of the first facility in
-        entity_id order (salvage pattern); the unlanded remainder
-        is recorded, never booked destroyed. No payment (no
-        MarketWorld steps in the pilot, so no clearing and no price
-        basis; no recipient Company, so no capital debit)."""
-        if getattr(self, "_tc1_market_present", False):
-            return
-        if os.environ.get("TC1_DISABLE_SEEDING") == "1":
-            return
-        stock = getattr(self, "_input_stock_by_town", None)
-        t16_day = self._t16_draw_day().get(self.day, {})
-        fulfillment = t16_day.get("fulfillment", {}) or {}
-        seed: Dict[Tuple[str, str], float] = {}
-        if stock:
-            for (town, good), qty in list(stock.items()):
-                if good not in ("lumber", "metal"):
-                    continue
-                qty = float(qty or 0.0)
-                if qty <= 0.0:
-                    continue
-                key = (str(town), good)
-                seed[key] = seed.get(key, 0.0) + qty
-        for op in self.operations.values():
-            out = getattr(op, "output", None)
-            if out not in ("tools", "housing_material"):
-                continue
-            eff = float(getattr(op, "effective_capacity", 0.0) or 0.0)
-            if eff <= 0.0:
-                continue
-            frec = fulfillment.get(getattr(op, "entity_id", ""), {})
-            ful = (float(frec.get("fulfillment", 1.0))
-                   if isinstance(frec, dict) else 1.0)
-            qty = eff * ful
-            if qty <= 0.0:
-                continue
-            key = (str(getattr(op, "town", "")), out)
-            seed[key] = seed.get(key, 0.0) + qty
-        if not seed:
-            return
-        seeded_day = getattr(self, "_tc1_seeded_day", None)
-        if seeded_day is None:
-            seeded_day = self._tc1_seeded_day = {}
-        uncap_day = getattr(self, "_tc1_unseeded_capacity_day", None)
-        if uncap_day is None:
-            uncap_day = self._tc1_unseeded_capacity_day = {}
-        for key, qty in sorted(seed.items()):
-            town, good = key
-            facs = self.facilities_in_town(town, good)
-            credited = 0.0
-            if facs:
-                room = self.warehouse_capacity_remaining(facs[0], good)
-                credited = min(qty, max(0.0, float(room or 0.0)))
-                if credited > 0.0:
-                    facs[0].stock[good] = float(
-                        facs[0].stock.get(good, 0.0)) + credited
-            if credited > 0.0:
-                dkey = (self.day, town, good)
-                seeded_day[dkey] = seeded_day.get(dkey, 0.0) + credited
-                if good in ("lumber", "metal") and stock is not None:
-                    stock[(town, good)] = max(
-                        0.0, float(stock.get((town, good), 0.0))
-                        - credited)
-            if qty - credited > 0.0:
-                dkey = (self.day, town, good)
-                uncap_day[dkey] = uncap_day.get(dkey, 0.0) + (qty - credited)
-
     def step(self) -> None:
+        # Materials-pool replacement: legacy migration hook, pre
+        # day increment (post-load, outer world attached).
+        self._migrate_legacy_state()
         self.day += 1
         # Production scaling, step 0: fold yesterday's published food
         # actuals into the grain-stock estimate (one-day lag, same lag
@@ -5951,11 +5884,11 @@ class ConstructionWorld:
         # production, then draw transform inputs from it (same
         # day, before grid allocation).
         self._t16_feed_and_draw_inputs()
-        # TC1 defect fix (re-rule register 4888-4901, A3): one
-        # seeding step after _t16 (residual known) and before
-        # _advance_sites (sites see stock the same day, lag 0).
-        # No-op on any market-attached world.
-        self._tc1_seed_warehouses()
+        # Materials-pool replacement: market-absent warehouse
+        # seeding is DELETED. No clearing/price/recipient/capital
+        # debit exists without a market, so market-absent
+        # warehouses stay empty and sites stall honestly; stock
+        # creation without a sale is refused.
         # Grid: maintenance first (existing infrastructure before new
         # construction), then generation/allocation for today.
         self._grid_maintenance()

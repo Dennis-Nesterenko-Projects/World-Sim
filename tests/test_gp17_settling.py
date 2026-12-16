@@ -43,16 +43,32 @@ PARENT_TRUST_MD5 = {20261024: "9e87b0ae3da0ec4e5d1c1992bce72f87",
 # (one family forms one day earlier) + ~1e-5 drift are downstream of the
 # Q2-ruled decision effect; the faction branch is byte-identical (parent
 # :507-508, build :520), so the drift is not a faction-path change.
-BUILD_TRUST_MD5 = {20261024: "ca39f895d06d93d65c103327831141c2",
-                   20261025: "d8e4148cbc6a269b44b0babab485426b"}
-PARENT_TRADE_MD5 = {20261024: "0b03abd1c21689da7cbc56940f5860ee",
-                    20261025: "c59f40e20fd0cae66fdebe586a1a6c56"}
-PARENT_TRADE_TOTALS = {20261024: (18962, 299),
-                       20261025: (18788, 268)}  # (shares, buy-days)
-PARENT_TRADE_MD5_120 = {20261024: "91aa8a86c425b871b3568916e4178ba2",
-                        20261025: "3efbfb1178c2a0971ea55c4eeb220000"}
-PARENT_TRADE_TOTALS_120 = {20261024: (12809, 99),
-                           20261025: (12896, 99)}  # (shares, buy-days)
+# MATERIALS RE-PIN / RE-BASE (register 6099-6101, first move
+# since the 6055 pin): trust table + reader-off trade reference
+# re-measured on the materials tree by the attribution probe
+# (build values below; maintain+grid+lantern-disabled control
+# restored the prior trust pin and the prior reader-off 120d
+# pin exact, both seeds — downstream of the ruled re-routes,
+# no families/communication code touched). PARENT_* names kept
+# (asserts verbatim); values are now the reader-off reference
+# ON THE MATERIALS TREE. Prior pins, commented reference only:
+# BUILD_TRUST_MD5 was ca39f895d06d93d65c103327831141c2 /
+# d8e4148cbc6a269b44b0babab485426b; PARENT_TRADE_MD5 was
+# 0b03abd1c21689da7cbc56940f5860ee / c59f40e20fd0cae66fdebe586a1a6c56;
+# PARENT_TRADE_TOTALS was (18962, 299) / (18788, 268);
+# PARENT_TRADE_MD5_120 was 91aa8a86c425b871b3568916e4178ba2 /
+# 3efbfb1178c2a0971ea55c4eeb220000; PARENT_TRADE_TOTALS_120 was
+# (12809, 99) / (12896, 99); PARENT_DELIVERED_120 was 718 / 718.
+BUILD_TRUST_MD5 = {20261024: "b5ed36ec763b92672e1e1ee84ae771e0",
+                   20261025: "1594fa88778f2ee34b69e40255ec1778"}
+PARENT_TRADE_MD5 = {20261024: "2deca9cd5ac2c45bdb8a77837d3a2394",
+                    20261025: "5b5097c320cb7aba5c2f726ff36fd27b"}
+PARENT_TRADE_TOTALS = {20261024: (19046, 298),
+                       20261025: (19796, 287)}  # (shares, buy-days)
+PARENT_TRADE_MD5_120 = {20261024: "4d3f480367a1848f2747a45bcb9b00e7",
+                        20261025: "8556c197837b141c45ef50ff72bca175"}
+PARENT_TRADE_TOTALS_120 = {20261024: (12081, 99),
+                           20261025: (12950, 99)}  # (shares, buy-days)
 PARENT_DELIVERED_120 = {20261024: 718,
                         20261025: 718}  # price signals delivered, 120d
 

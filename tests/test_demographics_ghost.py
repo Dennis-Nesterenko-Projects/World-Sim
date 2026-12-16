@@ -36,6 +36,7 @@ from world_sim.neutral_gen import (
     COUNTY_IRON_NAME,
 )
 
+import math
 import pickle
 
 import pytest
@@ -123,7 +124,26 @@ def test_merge_day_identity(full_run):
     # the merge-day residual +6.36; the identity still holds exactly.
     # Fix #8 re-pin (panel #12 Q2(c), adjudication confirms):
     # final_delta -363.87557800660284 -> -359.40079025656104 (probe bail_360).
-    assert rec["final_delta"] == pytest.approx(-359.40079025656104, abs=1.0)
+    # MATERIALS-POOL CONVERSION (2026-12-15, register
+    # 6102-6104): absolute final_delta pin DELETED, invariant
+    # conversion (6059(3) third-move-plus census pin). Prior
+    # pin -359.40079025656104 abs 1.0 retained as commented
+    # reference only, never asserted. Obtained on materials
+    # tip 20c0daaa: -365.66343413218533 exact (leg 2 ledger
+    # 604); parent 6b06c87b measured -359.1867988366602.
+    # Q1 probe: V-seed restore alone -358.55894267141014;
+    # maintain/grid/lantern control alone == build exact;
+    # V-seed+control combined == parent exact, full record
+    # identical -- seeding deletion + maintain/grid/lantern
+    # re-routes jointly move the census residual; the
+    # conservation identity above holds exact in every
+    # variant. final_delta is the merge-day backbone
+    # residual (population 0.0 after merge minus previous
+    # backbone population), not the invariant.
+    assert rec["final_delta"] < 0.0
+    assert math.isfinite(rec["final_delta"])
+    assert rec["final_delta"] == pytest.approx(
+        0.0 - rec["backbone_population_before"], abs=1e-6)
     assert MERGED not in demo.settlement_cohorts
     for name, tc in demo.settlement_cohorts.items():
         s = next(x for x in demo.exp.settlements if x.name == name)

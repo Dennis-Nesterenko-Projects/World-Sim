@@ -66,10 +66,9 @@ def test_pool_draw_alarm_post_fix_and_control():
     # by injecting a drawn day.
     w = build_construction_world()
     op = _deficit_op(w)
-    w.materials_stock["tools"] = 100.0
     w._tc1_pre_fix_control = True
     w.step()
-    assert w.tools_pool_draw_total == 0.0
+    assert not hasattr(w, "tools_pool_draw_total")
     assert w.tools_day[1]["pool_drawn"] == 0.0
     _report = w.validate()
     gaps = _report.gaps
@@ -87,9 +86,8 @@ def test_pool_draw_alarm_post_fix_and_control():
     # Post-fix from the start: no draw, no alarm.
     w2 = build_construction_world()
     _deficit_op(w2)
-    w2.materials_stock["tools"] = 100.0
     w2.step()
-    assert w2.tools_pool_draw_total == 0.0
+    assert not hasattr(w2, "tools_pool_draw_total")
     assert w2.tools_day[1]["pool_drawn"] == 0.0
     assert w2.tools_replenished_total == 0.0
     _report2 = w2.validate()
@@ -118,7 +116,7 @@ def test_tool_chain_record_per_town_per_day(canonical75):
     assert worst <= TOL
     # The construction record and the market record agree on the
     # pool draw: zero post-fix on every day.
-    assert cw.tools_pool_draw_total == 0.0
+    assert not hasattr(cw, "tools_pool_draw_total")
     assert all(r["pool_drawn"] == 0.0 for r in cw.tools_day.values())
     # Tools were worn (the chain is live), and the market bought
     # tools for the town warehouses.
@@ -166,7 +164,7 @@ def test_pre_fix_control_cannot_reproduce_pool_draw():
     for _day in range(1, 76):
         world.step()
     cw = f5.fertility.cw
-    assert cw.tools_pool_draw_total == 0.0
+    assert not hasattr(cw, "tools_pool_draw_total")
     assert cw.tools_replenished_total == 0.0
     assert cw.tools_produced_total == 0.0
     gaps = cw.validate().gaps
@@ -190,9 +188,12 @@ def test_tc1_inert_without_registry():
 
 
 def test_lantern_stock_identity():
-    # Unified runner, 75 days: the lantern draws only from the
-    # seed stock (50.0) plus any closure salvage into the pool --
-    # there is no market on this runner, so market-bought is 0.
+    # Unified runner, 75 days: class C re-base (materials-pool
+    # replacement) -- the lantern draws only from assembly-town
+    # facility stock; cumulative draw is bounded by facility
+    # sold[tools] in the assembly town plus closure salvage
+    # warehoused. No market on this runner, so no facility forms
+    # and the honest draw is 0.
     w = UnifiedWorld(seed=SEED)
     for _day in range(1, 76):
         w.step()
@@ -202,7 +203,11 @@ def test_lantern_stock_identity():
             m = SALVAGE_RE.search(entry.reason or "")
             if m:
                 salvage += float(m.group(1))
-    assert w.tools_lantern_draw_total <= 50.0 + salvage + 1e-9
+    _assembly = w.lantern_towns["node_assembly"]
+    _sold_tools = sum(
+        float(f.sold.get("tools", 0.0))
+        for f in w.cw.facilities.values() if f.town == _assembly)
+    assert w.tools_lantern_draw_total <= _sold_tools + salvage + 1e-9
     assert abs(w.tools_lantern_draw_total
                - sum(w.tools_lantern_draw_by_day.values())) <= 1e-9
     # Every day's draw is at most one day's wear.

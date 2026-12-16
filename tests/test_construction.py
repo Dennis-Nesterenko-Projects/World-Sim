@@ -42,8 +42,6 @@ def make_world():
 
 
 def stock_up(world):
-    world.materials_stock = {"lumber": 10000.0, "metal": 10000.0,
-                             "housing_material": 10000.0, "tools": 10000.0}
     # Capital-pool replacement: no pool to seed (the government
     # backstop is uncapped).
     # Lumber+metal warehouse lane: the site draw for lumber/metal
@@ -129,8 +127,6 @@ class TestConstruction(unittest.TestCase):
         w.try_form_site(TOWN_IRON, "food", "test")
         site = approve_pending(w)
         self.assertIsNotNone(site)
-        w.materials_stock = {"lumber": 0.0, "metal": 0.0,
-                             "housing_material": 0.0, "tools": 0.0}
         w._advance_sites()
         self.assertEqual(site.progress, 0)
         self.assertGreaterEqual(site.stalled_days, 1)
@@ -153,19 +149,16 @@ class TestConstruction(unittest.TestCase):
         w.ledgers[TOWN_IRON].employed_lab = 17.5
         w.ledgers[TOWN_IRON].employed_skilled = 7.5
         op.tool_stock = 0.0
-        w.materials_stock["tools"] = 0.0
         w.step()
         self.assertEqual(op.tool_factor, 0.50)
         # TC1: post-fix the pool draw is deleted -- replenishment
         # routes through the market, so a bare construction world
-        # (no market attached) does NOT replenish from the pool
-        # even when the pool holds tools.
-        w.materials_stock["tools"] = 100.0
+        # (no market attached) does NOT replenish.
         w.step()
         self.assertEqual(op.tool_stock, 0.0)
         self.assertEqual(op.tool_factor, 0.50)
         self.assertEqual(w.tools_replenished_total, 0.0)
-        self.assertEqual(w.tools_pool_draw_total, 0.0)
+        self.assertFalse(hasattr(w, "tools_pool_draw_total"))
         # Capital-pool replacement: under the pre-fix control the
         # old pool draw cannot run (the pool is deleted), so the
         # operation does NOT replenish and the factor stays down.
@@ -585,23 +578,37 @@ class TestGrid(unittest.TestCase):
         self.assertGreater(w.operations["ent_l"].power_cost, 0.0)
 
     def test_maintenance_falls_and_recovers(self):
+        # Materials-pool replacement: maintenance buys tools/metal
+        # from the town warehouse (facility-stock fixture); the
+        # sale settles in the market step, so op cash is gated
+        # for affordability but not debited here.
         w = make_world()
         gen = self._gen(TOWN_IRON, capacity=10.0)
         gen.condition = 0.4
         w.operations["gen"] = gen
-        w.materials_stock = {"lumber": 100.0, "metal": 100.0,
-                             "housing_material": 100.0, "tools": 100.0}
+        fac = CFacility(
+            entity_id="test_wh_maint", town=TOWN_IRON, kind="warehouse",
+            owner_id="company_test", owner_kind="company",
+            capacity={"tools": 100.0, "metal": 100.0},
+            stock={"tools": 100.0, "metal": 100.0},
+            provisions={"covered", "dry"}, formed_day=0,
+            status="operating")
+        w.facilities[fac.entity_id] = fac
         before_output = 10.0 * (0.5 + 0.5 * 0.4)
         self.assertAlmostEqual(before_output, 7.0)
-        tools_before = w.materials_stock["tools"]
+        tools_before = fac.stock["tools"]
         cash_before = gen.cash
         self.assertTrue(w._maintain("generator", gen))
         self.assertEqual(gen.condition, 1.0)
-        self.assertLess(w.materials_stock["tools"], tools_before)
-        self.assertLess(gen.cash, cash_before)
+        self.assertLess(fac.stock["tools"], tools_before)
+        self.assertEqual(gen.cash, cash_before)
+        self.assertTrue(w._warehouse_sales_pending)
+        self.assertTrue(all(
+            r["payer_kind"] == "government"
+            for r in w._warehouse_sales_pending))
         # Maintenance fails without tools.
         gen.condition = 0.4
-        w.materials_stock["tools"] = 0.0
+        fac.stock["tools"] = 0.0
         self.assertFalse(w._maintain("generator", gen))
         self.assertEqual(gen.condition, 0.4)
 

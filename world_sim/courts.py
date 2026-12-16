@@ -1072,11 +1072,7 @@ class JusticeWorld:
         from world_sim.governments import STATE_ID
         short = []
         for k, need in daily_mats.items():
-            if k in ("lumber", "metal", "housing_material"):
-                avail = self.cw.warehouse_stock_in_town(
-                    court.town, k)
-            else:
-                avail = self.cw.materials_of(court.town).get(k, 0.0)
+            avail = self.cw.warehouse_stock_in_town(court.town, k)
             if avail + 1e-9 < need:
                 short.append(k)
         daily_cost = court.premises_cost / total_days if total_days else court.premises_cost
@@ -1095,21 +1091,17 @@ class JusticeWorld:
                 f"premises stalled: materials short {short}"))
             return "stalled"
         for k, need in daily_mats.items():
-            if k in ("lumber", "metal", "housing_material"):
-                # Lumber+metal warehouse lane: bought from the
-                # town's warehouses (a real sale at clearing +
-                # delivery fee); payer = chartering government
-                # (town gov for town courts, state gov otherwise
-                # -- the pending sale records the government id
-                # for the market settlement).
-                _gov_id = (f"town_{court.town.lower()}"
-                           if court.jurisdiction == "town"
-                           else STATE_ID)
-                self.cw.draw_from_warehouses(
-                    court.town, k, need, "government", _gov_id)
-            else:
-                self.cw.materials_of(court.town)[k] = max(
-                    0.0, self.cw.materials_of(court.town)[k] - need)
+            # Lumber+metal warehouse lane: bought from the
+            # town's warehouses (a real sale at clearing +
+            # delivery fee); payer = chartering government
+            # (town gov for town courts, state gov otherwise
+            # -- the pending sale records the government id
+            # for the market settlement).
+            _gov_id = (f"town_{court.town.lower()}"
+                       if court.jurisdiction == "town"
+                       else STATE_ID)
+            self.cw.draw_from_warehouses(
+                court.town, k, need, "government", _gov_id)
             court.premises_materials_done[k] = court.premises_materials_done.get(k, 0.0) + need
         # Chartering government pays: town gov for town court,
         # county/state gov by jurisdiction (via routed authority
