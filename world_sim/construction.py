@@ -2695,10 +2695,28 @@ class ConstructionWorld:
         if _dec > 0.0:
             led.graduates_skilled_pool = max(
                 0.0, led.graduates_skilled_pool - _dec)
-        # Remove displaced PopulationGroup sizes proportionally is
-        # approximated in the ledger; the group objects remain as a
-        # record of displacement, with size reduced in step() reporting
-        # via the ledger totals, not by editing every group here.
+        # GP10 sink (Step 2 L2): displaced-first rehire debits
+        # the displaced PopulationGroup stock in this town,
+        # proportional to group size, total group debit ==
+        # min(displaced ledger debit, group stock in town).
+        # Ledger debit amounts above are unchanged; excess
+        # above group stock (shed-only ledger stock) debits
+        # the ledger only -- no group is invented and no
+        # stock goes negative. Groups at size <= 1e-9 drop.
+        # Displaced is a sub-stock label: this debit creates
+        # and deletes no canonical people.
+        _disp_hired = from_disp_lab + from_disp_sk
+        if _disp_hired > 0:
+            _groups = [g for g in self.displaced
+                       if g.location == town and g.size > 0]
+            _group_stock = sum(g.size for g in _groups)
+            if _group_stock > 0:
+                _debit = min(_disp_hired, _group_stock)
+                for _g in _groups:
+                    _g.size -= _debit * _g.size / _group_stock
+                self.displaced = [
+                    g for g in self.displaced
+                    if not (g.location == town and g.size <= 1e-9)]
         if bucket == "construction":
             led.construction_lab += lab_hired
             led.construction_skilled += sk_hired

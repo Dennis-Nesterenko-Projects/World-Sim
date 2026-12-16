@@ -659,6 +659,12 @@ class DemographicsWorld:
         # Old pickles lack this attribute; consume uses
         # getattr and creates it on first use.
         self.war_deaths_clamped: List[dict] = []
+        # Step 2 L2 migration-flow reconciliation residual:
+        # diagnostic only, recomputed live in step() from the
+        # expansion flow record; never asserted, never used
+        # to adjust any amount. Pre-L2 pickles lack it;
+        # step() assignment recreates it.
+        self.migration_flow_residual: float = 0.0
         # POPULATION REFRESH (tribunal Q-PR-1, Path 2): daily refresh
         # of Town.population in step(), below. True by default; tests
         # set it False for refresh-OFF comparison runs (R7). Old
@@ -1061,6 +1067,12 @@ class DemographicsWorld:
                 tc.apply_migration_delta(delta)
             self._prev_settlement_pop[settlement.name] = float(
                 settlement.population)
+        # Step 2 L2 flow-record reader, live-called every
+        # step: residual diagnostic only (see
+        # migration_flow_reconciliation). No assert, no
+        # amount adjusted, no decision reads it.
+        self.migration_flow_residual = float(
+            self.migration_flow_reconciliation()["residual"])
         # Ageing, deaths, births everywhere.
         for town in self.exp._union_towns():
             self.cohorts[town].step_day()
@@ -1086,6 +1098,83 @@ class DemographicsWorld:
         for town in self.exp._union_towns():
             factors[town] = self.cohorts[town].health_factor
         self.svc.demographic_health_factor_by_town = factors
+
+    def migration_flow_reconciliation(self) -> dict:
+        """Reconcile the Step 2 L2 flow record against backbone stocks.
+
+        Backbone declaration: backbone settlement population
+        is cumulative net migrants (sum of flow moved in
+        minus return/merge out), derived and non-canonical
+        permanent until re-ruled; settlement cohorts equal
+        backbone plus cumulative settlement natural change
+        (births minus deaths), the exact residual. Natural
+        change is not a migration flow row. Claim only that
+        backbone reconciles as cumulative net migrants with
+        natural change the exact residual, never settlement
+        population reconciled unqualified; closing accounting
+        uses cohorts, never backbone.
+
+        Lag is same-day (measured): the backbone step moves
+        migrants, then this layer reconciles cohort deltas
+        in the same step, so flow rows for a day reconcile
+        against that day's migrants_by_origin and backbone
+        settlement population with no lag term. Residual is
+        the max absolute difference, per origin town
+        (net flow out versus migrants_by_origin) and per
+        settlement (net flow in versus backbone population).
+        Diagnostic only: amounts are never adjusted to fit,
+        nothing asserts or raises, and validate() is
+        untouched. A missing flow record (pre-L2 pickle)
+        reads as empty and reconciles from empty."""
+        flow = getattr(self.exp, "migration_flow", None) or []
+        town_net_out: Dict[str, float] = {}
+        settlement_net_in: Dict[str, float] = {}
+        for row in flow:
+            moved = float(row["moved"])
+            kind = row["kind"]
+            if kind in ("initial", "daily"):
+                town_net_out[row["origin_id"]] = (
+                    town_net_out.get(row["origin_id"], 0.0) + moved)
+                settlement_net_in[row["destination_id"]] = (
+                    settlement_net_in.get(row["destination_id"], 0.0)
+                    + moved)
+            elif kind == "return":
+                town_net_out[row["destination_id"]] = (
+                    town_net_out.get(row["destination_id"], 0.0) - moved)
+                settlement_net_in[row["origin_id"]] = (
+                    settlement_net_in.get(row["origin_id"], 0.0) - moved)
+            elif kind == "merge":
+                settlement_net_in[row["destination_id"]] = (
+                    settlement_net_in.get(row["destination_id"], 0.0)
+                    + moved)
+                settlement_net_in[row["origin_id"]] = (
+                    settlement_net_in.get(row["origin_id"], 0.0) - moved)
+        town_residuals = {}
+        for town in self.exp._union_towns():
+            town_residuals[town] = abs(
+                town_net_out.get(town, 0.0)
+                - float(self.exp.migrants_by_origin.get(town, 0.0)))
+        settlement_residuals = {}
+        seen = set()
+        for s in self.exp.settlements:
+            seen.add(s.settlement_id)
+            settlement_residuals[s.settlement_id] = abs(
+                settlement_net_in.get(s.settlement_id, 0.0)
+                - float(s.population))
+        for sid, net in settlement_net_in.items():
+            if sid not in seen:
+                # Rows naming a settlement not in the list
+                # (a held candidate) reconcile against zero.
+                settlement_residuals[sid] = abs(net)
+        residual = max(
+            list(town_residuals.values())
+            + list(settlement_residuals.values()) + [0.0])
+        return {
+            "residual": residual,
+            "rows": len(flow),
+            "town_residuals": town_residuals,
+            "settlement_residuals": settlement_residuals,
+        }
 
     def run(self, days: int) -> "DemographicsWorld":
         for _ in range(days):
@@ -1116,17 +1205,19 @@ class DemographicsWorld:
           War deaths are included inside deaths, never a separate
           term.
         - Backbone settlement population (the expansion ledger
-          migrant stock) is derived, NOT canonical, and is NOT
-          reconciled here: it counts cumulative migrants moved
-          only, with no births/deaths term, while settlement
-          cohorts carry migration plus their own natural change.
-          The decomposition is filed in the L1 build report; the
-          residual is filed to Step 2 L2. No backbone identity
-          is claimed.
-        - Displaced stock is zero on the canonical chain; GP10
-          remains open, deferred to the Step 2 L2 migration sink.
-          No displaced reader is built here and no GP10 effect
-          is claimed.
+          migrant stock) is derived, NOT canonical: it is
+          cumulative net migrants (Step 2 L2 flow record:
+          moved in minus return/merge out, exact), with no
+          births/deaths term, while settlement cohorts carry
+          migration plus their own natural change, the exact
+          residual. No backbone identity beyond cumulative
+          net migrants is claimed.
+        - Displaced stock is zero on the canonical chain; the
+          GP10 rehire sink is delivered in Step 2 L2 and
+          proved on a fired fixture, with deferred shed /
+          emergent / disaster asymmetries filed exact. No
+          displaced reader is built here and no GP10 effect
+          is claimed on the canonical chain.
         """
         return (sum(tc.total for tc in self.cohorts.values())
                 + sum(tc.total for tc in self.settlement_cohorts.values()))
