@@ -1094,9 +1094,46 @@ class DemographicsWorld:
 
     # -- totals --------------------------------------------------------
     @property
-    def total_population(self) -> float:
+    def canonical_population_total(self) -> float:
+        """THE declared canonical population total (Step 2 L1).
+
+        Canonical = backbone town cohorts plus settlement cohorts,
+        settlement cohorts INCLUDED. This property is the single
+        formula source; total_population delegates to it and the
+        validate() country-total leg reads it. Every other total
+        is derived/scoped, with its lag/scope term stated here:
+
+        - Town-record total (sum of Town.population records) =
+          canonical minus settlement cohorts minus the 1-day
+          natural-change lag: the daily refresh writes remaining
+          population plus natural change through the last
+          completed cohort step, so the town record lags the
+          cohorts by exactly one cohort step (exact at lag 1).
+        - Pinned-base total (sum of the pinned town populations,
+          27000.0 at construction) = the initial canonical total;
+          it reconciles to canonical only via cumulative births
+          minus deaths: canonical = pinned base + births - deaths.
+          War deaths are included inside deaths, never a separate
+          term.
+        - Backbone settlement population (the expansion ledger
+          migrant stock) is derived, NOT canonical, and is NOT
+          reconciled here: it counts cumulative migrants moved
+          only, with no births/deaths term, while settlement
+          cohorts carry migration plus their own natural change.
+          The decomposition is filed in the L1 build report; the
+          residual is filed to Step 2 L2. No backbone identity
+          is claimed.
+        - Displaced stock is zero on the canonical chain; GP10
+          remains open, deferred to the Step 2 L2 migration sink.
+          No displaced reader is built here and no GP10 effect
+          is claimed.
+        """
         return (sum(tc.total for tc in self.cohorts.values())
                 + sum(tc.total for tc in self.settlement_cohorts.values()))
+
+    @property
+    def total_population(self) -> float:
+        return self.canonical_population_total
 
     @property
     def total_births(self) -> float:
@@ -1230,14 +1267,14 @@ class DemographicsWorld:
                     f"{_eday1:,.0f} + births {_ebir:,.1f} "
                     f"- deaths {_edea:,.1f}")
         expected_total = sum(self.exp._town_population(t) for t in self.exp._union_towns()) + self.total_births - self.total_deaths
-        if abs(self.total_population - expected_total) > 1.0:
+        if abs(self.canonical_population_total - expected_total) > 1.0:
             gaps.append(
-                f"country cohorts do not conserve: {self.total_population:,.2f} "
+                f"country cohorts do not conserve: {self.canonical_population_total:,.2f} "
                 f"!= {expected_total - self.total_births + self.total_deaths:,.0f} + births {self.total_births:,.2f} "
                 f"- deaths {self.total_deaths:,.2f}")
         else:
             checks.append(
-                f"country cohorts conserve: {self.total_population:,.0f} = "
+                f"country cohorts conserve: {self.canonical_population_total:,.0f} = "
                 f"{expected_total - self.total_births + self.total_deaths:,.0f} + births {self.total_births:,.1f} "
                 f"- deaths {self.total_deaths:,.1f}")
         # Cohorts are non-negative and sum to the place total.
