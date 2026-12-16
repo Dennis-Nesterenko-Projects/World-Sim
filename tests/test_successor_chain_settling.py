@@ -309,3 +309,127 @@ def test_transport_exit_reconciled_no_resurrection():
     assert len(exits) == 1
     assert exits[0]["qty"] == pytest.approx(12.0)
     assert fac.bought[GOOD] - fac.sold[GOOD] == pytest.approx(18.0)
+
+
+def test_transport_guard_s1_facility_stock_excluded():
+    """Register 6131: operating distributor CFacility stock
+    (tools + housing_material) exits inter-town qty exactly
+    0 at shipment / backhaul / contract sites, stock
+    unchanged; legacy no-facility source still moves."""
+    from types import SimpleNamespace
+
+    from world_sim.country_registry import get_registry
+    from world_sim.transport_leg import TransportLegWorld
+
+    m, reg, d, dist_comp, wh, store, _ = _world(
+        dist_stock=30.0, basis=20.0, store_stock=100.0)
+    creg = get_registry(m.cw)
+    dest = next(t for t in creg.towns_in_order()
+                if t != TOWN and t in m.cw.towns
+                and creg.country_of_town(t)
+                == creg.country_of_town(TOWN))
+    buyer = Company(entity_id="company_9010", name="buyer",
+                    town=dest, kind="producer", sector="x",
+                    cash=1000.0)
+    reg.add(buyer)
+    leg = TransportLegWorld.__new__(TransportLegWorld)
+    leg.base = m
+    leg.cw = m.cw
+    leg.day = 10
+    leg.shipments = {}
+    leg.created_today = {}
+    leg.staged_flow = {}
+    leg.inbound = {}
+    leg.delivered_vehicles = {}
+    created = []
+    leg._registry = lambda: reg
+    leg._fleet_cap = lambda: 50.0
+    leg._shortage_signal = lambda town, good: True
+    leg._unsold_remaining = lambda town, good: 0.0
+    leg._backlog_total = lambda town, good: 40.0
+    leg._leg_cost = lambda *a: 0.0
+    leg._new_shipment = lambda good, qty, origin, dst, sid, \
+        sname, kind, source, **kw: created.append(
+            (good, qty, origin, dst, kind, source))
+    m.backlog[(dest, GOOD)] = [SimpleNamespace(qty=40.0)]
+
+    # Predicate: guarded tools facility; food and both-off not.
+    assert leg._successor_stock_guarded(d)
+    food = Distributor(dist_id="mktdist_0002",
+                       company_id="company_9011", name="food",
+                       town=TOWN, good="food", formed_day=1,
+                       status="operating", stock=30.0,
+                       facility_id="company_9011")
+    m.cw.facilities["company_9011"] = CFacility(
+        entity_id="company_9011", town=TOWN, kind="distributor",
+        owner_id="company_9011", owner_kind="company",
+        capacity={"food": 400.0}, stock={"food": 30.0},
+        provisions={"covered", "dry"}, status="operating")
+    assert not leg._successor_stock_guarded(food)
+    m._successor_off = True
+    assert not leg._successor_stock_guarded(d)
+    m._successor_off = False
+
+    # Shipment creation: guarded tools qty 0, stock unchanged.
+    leg._create_shipments()
+    assert created == []
+    assert d.stock == pytest.approx(30.0)
+
+    # Housing-material facility stock: same exclusion.
+    hd = Distributor(dist_id="mktdist_0003",
+                     company_id="company_9012", name="housing",
+                     town=TOWN, good="housing_material",
+                     formed_day=1, status="operating",
+                     stock=30.0, staff=2.0, staff_hired=2.0,
+                     cost_basis=20.0)
+    m.distributors[hd.dist_id] = hd
+    hfac = m._successor_facility(hd)
+    hfac.status = "operating"
+    assert leg._successor_stock_guarded(hd)
+    m.backlog[(dest, "housing_material")] = [
+        SimpleNamespace(qty=40.0)]
+    leg._create_shipments()
+    assert created == []
+    assert hd.stock == pytest.approx(30.0)
+    del m.distributors[hd.dist_id]
+    del m.backlog[(dest, "housing_material")]
+
+    # Contract path: guarded seller stock unavailable, no
+    # shipment, stock unchanged.
+    m.contracts["contract_1"] = SimpleNamespace(
+        status="live", good=GOOD, buyer_id="company_9010",
+        seller_id="company_9003", seller_name="distributor",
+        daily_share=10.0, contract_id="contract_1")
+    leg.created_today = {}
+    leg._create_shipments()
+    assert created == []
+    assert d.stock == pytest.approx(30.0)
+
+    # Backhaul: guarded stock not loaded, stock unchanged.
+    veh = SimpleNamespace(
+        vehicles={"veh_1": SimpleNamespace(
+            status="operating", location=TOWN, spec="van")},
+        goods_queue={}, operators={},
+        _road=lambda a, b: SimpleNamespace(
+            distance=10.0, condition=1.0))
+    leg._vehicles = lambda: veh
+    leg.delivered_vehicles = {"veh_1": {
+        "home": dest, "outbound": "ship_0", "wait_days": 0}}
+    leg._scan_backhaul()
+    assert created == []
+    assert d.stock == pytest.approx(30.0)
+
+    # Narrowness control: legacy source (no S1 facility)
+    # still moves at every site.
+    m.cw.facilities.pop(d.facility_id)
+    d.facility_id = ""
+    assert not leg._successor_stock_guarded(d)
+    leg._scan_backhaul()
+    assert created and created[-1][4] == "distributor"
+    assert d.stock < 30.0
+    d.stock = 30.0
+    created.clear()
+    leg.created_today = {}
+    leg._create_shipments()
+    assert any(c[4] == "contract" for c in created)
+    assert d.stock < 30.0
