@@ -282,6 +282,39 @@ GP_D_VIOLATION_REPUTATION_DECREMENT = 0.05
 # proposed offer lapses after this many days unanswered.
 GP_E_INITIATION_MARGIN = 0.05
 GP_E_OFFER_WINDOW_DAYS = 7
+# People-first leaders (register 6072-6074 design, 6105-6108
+# dispatch): country-head holder persons only, ordered pair
+# (x, y) = x disposition toward y, lazy on first live diplomacy
+# contact. Filed constants, never tuned (O7): contact step 0.05
+# per field, clamp [0, 1] after each update; decay 0.01/day
+# toward prior (trust 0.50, others 0.00), no RNG. Table rows:
+# kind -> ((direction, field, sign), ...), direction ab = event
+# dyad (a, b) holders pa->pb, ba = pb->pa. One contact record
+# per ordered-pair update, live call order, accumulate.
+LEADER_CONTACT_STEP = 0.05
+LEADER_DECAY_RATE = 0.01
+LEADER_PRIORS = (("trust", 0.50), ("friendship", 0.0),
+                 ("grudge", 0.0), ("rivalry", 0.0))
+LEADER_CONTACT_DELTAS = {
+    "formation": (("ab", "trust", 1), ("ab", "friendship", 1)),
+    "upgrade": (("ab", "trust", 1), ("ab", "friendship", 1)),
+    "demand": (("ba", "grudge", 1), ("ba", "rivalry", 1),
+               ("ab", "rivalry", 1)),
+    "propose": (("ab", "friendship", 1),),
+    "accept": (("ba", "trust", 1), ("ba", "friendship", 1),
+               ("ab", "trust", 1), ("ab", "friendship", 1)),
+    "reject": (("ab", "grudge", 1), ("ab", "rivalry", 1),
+               ("ba", "rivalry", 1)),
+    "sanction_impose": (("ba", "grudge", 1), ("ba", "rivalry", 1),
+                        ("ab", "grudge", 1)),
+    "sanction_lift": (("ab", "trust", 1), ("ba", "trust", 1),
+                      ("ba", "friendship", 1)),
+    "violation": (("ab", "trust", -1), ("ab", "grudge", 1)),
+    "honour": (("ab", "trust", 1), ("ab", "friendship", 1)),
+    "abandon": (("ab", "trust", -1), ("ab", "grudge", 1)),
+    "initiation": (("ab", "rivalry", 1), ("ba", "grudge", 1),
+                   ("ba", "rivalry", 1)),
+}
 # One staff step is worth one policy-step unit in stance terms:
 # policy deltas are 0.10-0.20, so an unscaled staff stance
 # (influence x share, up to ~0.9) would swamp every policy stance
@@ -671,6 +704,7 @@ class DemandRecord:
     sender_actor: str = ""
     content_id: str = ""
     provenance: str = ""
+    sender_person: str = ""  # sending holder entity_id (6106 Q6)
 
 
 @dataclass
@@ -692,6 +726,7 @@ class BargainOffer:
     sender_actor: str = ""
     content_id: str = ""
     provenance: str = ""
+    sender_person: str = ""  # proposing holder entity_id (6106 Q6)
 
 
 @dataclass
@@ -729,6 +764,35 @@ class DyadicSanctionRecord:
     day_lifted: Optional[int] = None
     sender_actor: str = ""
     content_id: str = ""
+    provenance: str = ""
+    sender_person: str = ""  # imposing holder entity_id (6106 Q6)
+
+
+@dataclass
+class LeaderPairRecord:
+    """People-first leaders (6105-6108): one ordered pair of
+    country-head holder persons, pair (x, y) = x disposition
+    toward y. Lazy-created on first live diplomacy contact;
+    succession is a structural reset (new holder = new pair at
+    prior, old pair retained and decaying, no inheritance)."""
+    pair: Tuple[str, str]  # (person_x, person_y) entity_ids
+    trust: float = 0.50
+    friendship: float = 0.0
+    grudge: float = 0.0
+    rivalry: float = 0.0
+    last_contact_day: int = 0
+
+
+@dataclass
+class LeaderContactRecord:
+    """One ordered-pair contact update (replay unit): seq is
+    len(store) at append, kind names the live diplomacy event,
+    dyad is the country dyad (a, b) the event fired on."""
+    seq: int
+    day: int
+    pair: Tuple[str, str]
+    kind: str
+    dyad: Tuple[str, str]
     provenance: str = ""
 
 
@@ -803,6 +867,11 @@ class GovernmentsWorld:
         # until the breach clears, then lifted).
         self.dyad_reputations: List[DyadReputationRecord] = []
         self.sanctions: List[DyadicSanctionRecord] = []
+        # People-first leaders (6106 Q4): pair + contact stores
+        # beside dyad_reputations; getattr lazy-init accessors
+        # cover pre-lane checkpoints.
+        self.leader_pairs: List[LeaderPairRecord] = []
+        self.leader_contacts: List[LeaderContactRecord] = []
         self._gp_f_sanction_seq: int = 0
         # GP5-r (register 6060-6062): GovernmentsWorld owns its own
         # InformationGraph (private types + priors). Never attached
@@ -1169,12 +1238,17 @@ class GovernmentsWorld:
                 sender_actor=a,
                 content_id=(f"sanction:{day}:{a}:{b}:"
                             f"{self._gp_f_sanction_seq}"),
-                provenance=f"GovernmentsWorld:{a}:{day}")
+                provenance=f"GovernmentsWorld:{a}:{day}",
+                sender_person=self._country_holder_person(a))
             self.sanctions.append(record)
+            self._record_leader_contact(
+                "sanction_impose", a, b, day)
         elif broken < PEACE_VIOLATION_DAYS and active:
             for s in active:
                 s.status = "lifted"
                 s.day_lifted = day
+                self._record_leader_contact(
+                    "sanction_lift", a, b, day)
 
     def _step_posture_and_treaties(self) -> None:
         """GP-A: one PostureRecord row per ordered dyad per stepped day
@@ -1241,8 +1315,15 @@ class GovernmentsWorld:
                     p=round(p, 6), c=round(c, 6),
                     discount_factor=GP_A_DISCOUNT_FACTOR))
                 # Re-set treaty trigger: tension + posture ONLY.
+                # Leaders R1 (6106 Q5): pair_term(a->b) adjusts
+                # the trigger leg only; demand leg below and
+                # tension_at_formation stay raw tension; the
+                # bargain propose gate inherits this trigger var
+                # with no second term.
+                tension_adj = tension + \
+                    self._leader_pair_term_countries(a, b)
                 trigger = (
-                    tension > GP_A_TREATY_TENSION_T
+                    tension_adj > GP_A_TREATY_TENSION_T
                     and GP_A_POSTURE_P_RANGE[0] <= p
                     <= GP_A_POSTURE_P_RANGE[1]
                     and GP_A_POSTURE_C_RANGE[0] <= c
@@ -1276,6 +1357,8 @@ class GovernmentsWorld:
                     # dyad, ever). Terms stay the live dict.
                     live_treaty.kind = "alliance"
                     live_treaty.alliance_day = day
+                    self._record_leader_contact(
+                        "upgrade", a, b, day)
                 # GP-D (Q1/Q2): demand writer. One demand per ordered
                 # dyad, ever; fires when the filed tension threshold
                 # holds and the sender has staff to mobilise. The
@@ -1295,8 +1378,12 @@ class GovernmentsWorld:
                             sender_actor=a,
                             content_id=(
                                 f"demand:{day}:{a}:{b}:{self._demand_seq}"),
-                            provenance=f"GovernmentsWorld:{a}:{day}")
+                            provenance=f"GovernmentsWorld:{a}:{day}",
+                            sender_person=
+                            self._country_holder_person(a))
                         self.demands.append(demand)
+                        self._record_leader_contact(
+                            "demand", a, b, day)
                         # GP-D (Q1b): public demands file an
                         # attributed NewsSignal, consumed by
                         # _step_tension as grievance. No MediaWorld
@@ -1556,7 +1643,9 @@ class GovernmentsWorld:
                 sender_actor=a,
                 content_id=(
                     f"bargain:{day}:{a}:{b}:{self._gp_e_offer_seq}"),
-                provenance=f"GovernmentsWorld:{a}:{day}"))
+                provenance=f"GovernmentsWorld:{a}:{day}",
+                sender_person=self._country_holder_person(a)))
+            self._record_leader_contact("propose", a, b, day)
         # (4) Initiation (Q6): war payoff beats the best believed
         # deal by the filed margin.
         if dyad not in self._gp_e_initiated_dyads:
@@ -1587,10 +1676,17 @@ class GovernmentsWorld:
         deal_b = 1.0 - offer.stake_share
         if stake > 0:
             deal_b += offer.side_payment / stake
-        if war_b - deal_b >= GP_E_INITIATION_MARGIN:
+        # Leaders R2 (6106 Q5): reject iff war-deal clears the
+        # margin plus pair_term(b->a), current holders at
+        # resolve; contact lands after the kind mutation and
+        # never feeds its own decision.
+        if war_b - deal_b >= GP_E_INITIATION_MARGIN + \
+                self._leader_pair_term_countries(b, a):
             offer.kind = "reject"
+            self._record_leader_contact("reject", a, b, day)
             return
         offer.kind = "accept"
+        self._record_leader_contact("accept", a, b, day)
         live_treaty = self.treaty_for(a, b)
         if live_treaty is not None:
             live_treaty.terms["stake_share"] = offer.stake_share
@@ -1647,7 +1743,11 @@ class GovernmentsWorld:
             else:
                 deal_value = rows[-1].share_a
             deal_value = min(1.0, max(0.0, deal_value))
-        if war_value - deal_value < GP_E_INITIATION_MARGIN:
+        # Leaders R3 (6106 Q5): declare iff war-deal clears the
+        # margin plus pair_term(a->b); contact only after
+        # declare_war returns and the initiated add lands.
+        if war_value - deal_value < GP_E_INITIATION_MARGIN + \
+                self._leader_pair_term_countries(a, b):
             return
         gov_a = self.governments.get(by_id[a].government_id)
         if gov_a is None:
@@ -1658,6 +1758,7 @@ class GovernmentsWorld:
                     household_cash_ledger=self._household_cash_ledger(),
                     towns=list(by_id[a].towns))
         self._gp_e_initiated_dyads.add(dyad)
+        self._record_leader_contact("initiation", a, b, day)
 
     def posture_for(self, a: str, b: str) -> Optional[PostureRecord]:
         """Latest PostureRecord for ordered dyad (a, b), or None."""
@@ -1681,6 +1782,109 @@ class GovernmentsWorld:
                 return r
         return None
 
+    # -- people-first leaders (6105-6108) --------------------------
+    def _leader_pairs_store(self) -> List[LeaderPairRecord]:
+        store = getattr(self, "leader_pairs", None)
+        if store is None:
+            store = []
+            self.leader_pairs = store
+        return store
+
+    def _leader_contacts_store(self) -> List[LeaderContactRecord]:
+        store = getattr(self, "leader_contacts", None)
+        if store is None:
+            store = []
+            self.leader_contacts = store
+        return store
+
+    def _country_holder_person(self, country_id) -> str:
+        """6105 Q3: registry -> government_id -> country-level
+        holder entity_id; any missing link returns "" and no
+        person is ever invented."""
+        entry = self._registry().entries.get(country_id)
+        if entry is None:
+            return ""
+        gov = self.governments.get(entry.government_id)
+        if gov is None or gov.level != "country":
+            return ""
+        pid = getattr(getattr(gov, "holder", None),
+                      "entity_id", "")
+        return pid if isinstance(pid, str) and pid else ""
+
+    def leader_pair_for(self, pa: str, pb: str):
+        for rec in self._leader_pairs_store():
+            if rec.pair == (pa, pb):
+                return rec
+        return None
+
+    def _leader_pair_term(self, pa: str, pb: str) -> float:
+        """6106 Q5: clamp(0.10*((trust-0.50) + 0.5*friendship
+        - 0.5*grudge - 0.5*rivalry), -0.05, +0.05); exactly 0.0
+        at prior, for unknown/empty/self pairs, and when no
+        pair record exists."""
+        if not pa or not pb or pa == pb:
+            return 0.0
+        rec = self.leader_pair_for(pa, pb)
+        if rec is None:
+            return 0.0
+        term = 0.10 * ((rec.trust - 0.50)
+                       + 0.5 * rec.friendship
+                       - 0.5 * rec.grudge
+                       - 0.5 * rec.rivalry)
+        return min(0.05, max(-0.05, term))
+
+    def _leader_pair_term_countries(self, a: str, b: str) -> float:
+        return self._leader_pair_term(
+            self._country_holder_person(a),
+            self._country_holder_person(b))
+
+    def _record_leader_contact(self, kind: str, a: str, b: str,
+                               day: int) -> None:
+        """6105 Q1: apply the filed two-field table for one live
+        diplomacy event on country dyad (a, b); one contact
+        record per ordered-pair update, fields clamped [0, 1]
+        after each update, unknown/self holders skipped with
+        no pair and no record."""
+        pa = self._country_holder_person(a)
+        pb = self._country_holder_person(b)
+        deltas = LEADER_CONTACT_DELTAS[kind]
+        directions = []
+        for direction, _field, _sign in deltas:
+            if direction not in directions:
+                directions.append(direction)
+        pairs = self._leader_pairs_store()
+        contacts = self._leader_contacts_store()
+        for direction in directions:
+            x, y = (pa, pb) if direction == "ab" else (pb, pa)
+            if not x or not y or x == y:
+                continue
+            rec = self.leader_pair_for(x, y)
+            if rec is None:
+                rec = LeaderPairRecord(pair=(x, y),
+                                       last_contact_day=day)
+                pairs.append(rec)
+            for d2, field_name, sign in deltas:
+                if d2 != direction:
+                    continue
+                value = getattr(rec, field_name) + \
+                    sign * LEADER_CONTACT_STEP
+                setattr(rec, field_name,
+                        min(1.0, max(0.0, value)))
+            rec.last_contact_day = day
+            contacts.append(LeaderContactRecord(
+                seq=len(contacts), day=day, pair=(x, y),
+                kind=kind, dyad=(a, b),
+                provenance=f"GovernmentsWorld:{kind}:{a}:{b}:{day}"))
+
+    def _decay_leader_pairs(self) -> None:
+        """6106 Q4: unconditional daily decay toward prior, all
+        pairs incl. ex-holders, iterated unrounded, no RNG."""
+        for rec in self._leader_pairs_store():
+            for field_name, prior in LEADER_PRIORS:
+                value = getattr(rec, field_name)
+                setattr(rec, field_name,
+                        value + (prior - value) * LEADER_DECAY_RATE)
+
     def write_dyad_reputation(self, a: str, b: str, value: float,
                               day: int, event: str) -> DyadReputationRecord:
         """GP-F (GP19/Q4/Q7): set the per-dyad reputation for
@@ -1698,6 +1902,11 @@ class GovernmentsWorld:
             rec.value = float(value)
             rec.day = day
             rec.event = event
+        # Leaders hook (6105 Q2): formation / violation / honour /
+        # abandon contacts land here only; explicit contact calls
+        # for formation/violation are forbidden (double-count).
+        if event in ("formation", "violation", "honour", "abandon"):
+            self._record_leader_contact(event, a, b, day)
         return rec
 
     def score_routed(self, app: RoutedPermit, gov: Government, dyad: Optional[Tuple[str, str]] = None) -> Tuple[str, float, Dict[str, float]]:
@@ -3149,6 +3358,10 @@ class GovernmentsWorld:
     # -- one day --------------------------------------------------------
     def step(self) -> None:
         self.day += 1
+        # Leaders decay (6106 Q4): before unified.step(), so every
+        # contact landing today is post-decay (contact-day
+        # exemption automatic, replay arithmetic exact).
+        self._decay_leader_pairs()
         self.unified.step()
         self._update_factions_from_cw_permits()
         self._maybe_policy_change()
