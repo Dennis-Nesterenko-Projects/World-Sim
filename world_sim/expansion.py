@@ -191,6 +191,69 @@ and creating a second state inside the first entry would need
 a population and administrative scale this run does
 not reach; it is not built here.
 
+MIGRATION FLOW RECORD, CAPS, BACKBONE (Step 2 L2)
+-------------------------------------------------
+Every attempted migration flow is recorded append-only on
+the expansion world (migration_flow, beside
+migrants_by_origin): one row per (day, origin, destination,
+kind) attempt, kind initial/daily/return/merge, with
+requested (pre-cap ask), moved, both caps in persons
+(rental_cap_persons, remaining_cap_persons), cap_reason
+derived from caps versus requested (none/rental/remaining/
+both), dest_kind (settlement/town), and treasury_contrib
+(the existing settlement government credit, units x
+UNIT_BUILD_COST; no payer exists -- migration mints that
+treasury money, so no chain-complete claim is made).
+Requested > 0 with moved == 0 is recorded (cap evidence);
+no request issued (brake-held, pre-open, settlement cap)
+is no row, so the record proves attempted flows only,
+never total migration demand. Return rows (settlement ->
+origin town) and merge rows (settlement -> host
+settlement) are recorded where close/merge bypass the
+mover. No cohort-mix field is stored and no cohort-vector
+identity is claimed: arrivals mix is weighted by pinned
+town population, not by actual per-origin moved shares
+(mix-weight honesty is filed to Step 2 L3). Inter-town
+migration does not exist here (TC12, filed to L3);
+dest_kind town rows are return rows only.
+
+Caps are declared in their existing form, not re-formed.
+The rental-fuel cap BINDS: per-origin rental units x
+PERSONS_PER_UNIT (4) persons, rental ceiling 15% of
+households at day 1, replenished 0.2%/day of vacant units
+capped at that ceiling -- recycled fuel: a move turns
+rental into vacant, replenishment turns vacant back into
+rental, so the same housing recycles into new fuel. The
+remaining-population cap is pinned base minus net
+migrants; births never refill it, cumulative moved can
+never exceed the pinned-base total, and it never binds at
+360 days; long-horizon binding by construction is filed.
+The old fixed-pool form is already replaced; the residual
+is these two day-1 ceilings, declared honest, never
+closed unqualified. The growth brake reads the same fuel
+function as the cap (_available_rental_migrants, one
+formula source: sum of rental units x 4 persons).
+Expiry: the Step 2 L3 dispatch brief rules cap
+re-form/eligible-stock in/split/defer-with-expiry
+explicitly; in any case a cap re-form panel is owed
+before any 1080-day/3-year run claim or L5 closing,
+whichever first.
+
+Backbone settlement population is cumulative net migrants
+(sum of flow moved in minus return/merge out), derived
+and non-canonical permanent until re-ruled; settlement
+cohorts equal backbone plus cumulative settlement
+natural change (births minus deaths), the exact residual
+reconciled in the demographics reader. Natural-change
+rows are not migration flow rows. Live backbone readers
+(non-canonical is not inert): expansion housing builds,
+enterprise thresholds, county promotion, link demand,
+media coverage, lifecycle triggers and validate;
+demographics migration delta and validate; settlement
+backbone courts/services/utilities/media demand;
+towns-capital totals and validate; unified/security/
+vehicle population reads; fixture conservation.
+
 LIMITATIONS, STATED PLAINLY
 ----------------------------
 - Migrants and settlement residents are aggregate
@@ -514,6 +577,12 @@ class ExpansionWorld:
         self._candidate_proto_town: str = ""
         self.total_migrants: float = 0.0
         self.migrants_by_origin: Dict[str, float] = {t: 0.0 for t in self._union_towns()}
+        # Step 2 L2 flow record: append-only, full retention,
+        # one dict row per attempted flow (see module
+        # docstring). Plain list of dicts, pickles with the
+        # world; pre-L2 pickles lack it and every read/write
+        # site lazy-inits via getattr default [].
+        self.migration_flow: List[dict] = []
         self.origin_vacant_freed: Dict[str, float] = {t: 0.0 for t in self._union_towns()}
         # Rank 1 replenishment: day-1 rental ceiling per origin
         # (15% of households), captured before any migration.
@@ -739,15 +808,56 @@ class ExpansionWorld:
             shares[cand.dominant_origin] + (INITIAL_MIGRANTS - assigned), 2)
         return shares
 
-    def _move_migrants(self, settlement: Settlement, migrants: Dict[str, float]) -> float:
+    def _record_flow(self, origin_id, destination_id, dest_kind, kind,
+                     requested, moved, rental_cap_persons,
+                     remaining_cap_persons, cap_reason,
+                     treasury_contrib) -> None:
+        """Append one migration flow row (Step 2 L2, record-only).
+
+        Fields are exact and closed: day, origin_id,
+        destination_id, dest_kind, kind, requested, moved,
+        rental_cap_persons, remaining_cap_persons, cap_reason,
+        treasury_contrib. Shortfall (requested - moved) is
+        derived by readers, never stored. Lazy-init keeps
+        pre-L2 checkpoint loads working: a missing attribute
+        starts an empty record, never a crash."""
+        flow = getattr(self, "migration_flow", None)
+        if flow is None:
+            flow = self.migration_flow = []
+        flow.append({
+            "day": self.day,
+            "origin_id": origin_id,
+            "destination_id": destination_id,
+            "dest_kind": dest_kind,
+            "kind": kind,
+            "requested": float(requested),
+            "moved": float(moved),
+            "rental_cap_persons": rental_cap_persons,
+            "remaining_cap_persons": remaining_cap_persons,
+            "cap_reason": cap_reason,
+            "treasury_contrib": float(treasury_contrib),
+        })
+
+    def _move_migrants(self, settlement: Settlement,
+                       migrants: Dict[str, float],
+                       kind: str = "daily") -> float:
         """Move migrants into a settlement; free their origin rental
-        units in the backbone housing stock.  Returns migrants moved."""
+        units in the backbone housing stock.  Returns migrants moved.
+        Records one flow row per origin attempt (Step 2 L2),
+        including requested > 0 with moved == 0."""
         moved = 0.0
         for town, amt in migrants.items():
             if amt <= 0:
                 continue
+            requested = float(amt)
             units = amt / PERSONS_PER_UNIT
             stock = self.housing.stocks[town]
+            # Both caps in persons, recorded pre-move: rental
+            # units x PERSONS_PER_UNIT, and remaining
+            # population (pinned base minus net migrants).
+            rental_cap_persons = max(0.0, stock.rental_pop) * PERSONS_PER_UNIT
+            remaining_cap_persons = max(
+                0.0, self.remaining_population(town))
             # Aggregate migrants occupied rental units; never take
             # more rental units than the origin stock holds, and
             # never take more people than remain in the origin
@@ -758,7 +868,27 @@ class ExpansionWorld:
             amt = units * PERSONS_PER_UNIT
             amt = min(amt, max(0.0, self.remaining_population(town)))
             units = amt / PERSONS_PER_UNIT
+            # cap_reason derived from caps versus requested,
+            # never free text: a cap binds only when it is the
+            # moved amount and below the request.
+            if amt >= requested:
+                cap_reason = "none"
+            else:
+                rental_binds = rental_cap_persons == amt
+                remaining_binds = remaining_cap_persons == amt
+                if rental_binds and remaining_binds:
+                    cap_reason = "both"
+                elif rental_binds:
+                    cap_reason = "rental"
+                elif remaining_binds:
+                    cap_reason = "remaining"
+                else:
+                    cap_reason = "none"
             if amt <= 0:
+                self._record_flow(
+                    town, settlement.settlement_id, "settlement", kind,
+                    requested, 0.0, rental_cap_persons,
+                    remaining_cap_persons, cap_reason, 0.0)
                 continue
             stock.rental_pop -= units
             stock.vacant += units
@@ -776,6 +906,10 @@ class ExpansionWorld:
             self.migrants_by_origin[town] += amt
             self.origin_vacant_freed[town] += units
             moved += amt
+            self._record_flow(
+                town, settlement.settlement_id, "settlement", kind,
+                requested, amt, rental_cap_persons,
+                remaining_cap_persons, cap_reason, contrib)
         return moved
 
     def _open_settlement(self, cand: Settlement) -> bool:
@@ -790,7 +924,8 @@ class ExpansionWorld:
         Migrants are moved before the housing cost is
         deducted (order only — final treasury is identical
         to the old order: seed + contributions - cost)."""
-        moved = self._move_migrants(cand, self._initial_migrants(cand))
+        moved = self._move_migrants(cand, self._initial_migrants(cand),
+                                    kind="initial")
         if moved <= 0:
             cand.status = "held"
             cand.days_in_stage = 0
@@ -829,7 +964,7 @@ class ExpansionWorld:
     def _step_settlement(self, s: Settlement) -> None:
         # Daily migration from each origin town.
         daily = {t: DAILY_MIGRANTS_PER_ORIGIN for t in s.origins}
-        self._move_migrants(s, daily)
+        self._move_migrants(s, daily, kind="daily")
         # Housing builds: keep 4 persons/unit, if the treasury
         # covers the backbone unit cost.
         needed = math.ceil(s.population / PERSONS_PER_UNIT) - s.housing_total
@@ -1188,6 +1323,14 @@ class ExpansionWorld:
         for town, amt in shares.items():
             back = min(amt, self.migrants_by_origin.get(town, 0.0))
             self.migrants_by_origin[town] -= back
+            if back > 0:
+                # Return flow row (Step 2 L2): close bypasses
+                # _move_migrants, so record here. Requested ==
+                # moved == amount returned to this town; no
+                # cap applies, no treasury contribution.
+                self._record_flow(
+                    s.settlement_id, town, "town", "return",
+                    back, back, None, None, "none", 0.0)
         s.migrants_by_origin = {t: 0.0 for t in self._union_towns()}
         s.population = 0.0
         for ent in s.enterprises:
@@ -1223,6 +1366,15 @@ class ExpansionWorld:
         revenue/spending history is not polluted with the
         absorbed settlement's history."""
         moved = s.population
+        if moved > 0:
+            # Merge flow row (Step 2 L2): merge bypasses
+            # _move_migrants, so record here. Requested ==
+            # moved == host gain; no cap applies, no treasury
+            # contribution (treasury transfer is the existing
+            # gov_merged_total line, not a flow contribution).
+            self._record_flow(
+                s.settlement_id, host.settlement_id, "settlement",
+                "merge", moved, moved, None, None, "none", 0.0)
         for town, amt in s.migrants_by_origin.items():
             host.migrants_by_origin[town] = (
                 host.migrants_by_origin.get(town, 0.0) + amt)
