@@ -172,6 +172,34 @@ def _run(seed):
             g: sum(float(f.stock.get(g, 0.0)) + float(f.bought.get(g, 0.0))
                    + float(f.sold.get(g, 0.0))
                    for f in facs if f.kind == "store") for g in GOODS},
+        # Successor S1 (register 6132): per-holder shelf sums
+        # and the wholesale rows of the same run, so the
+        # converted check reconciles holders against rows
+        # instead of asserting a filed zero.
+        "holder_goods": {
+            kind: {g: {k: sum(float(getattr(f, k).get(g, 0.0))
+                              for f in facs if f.kind == kind)
+                       for k in ("stock", "bought", "sold", "loss",
+                                 "recycled", "capacity")}
+                   for g in GOODS}
+            for kind in ("store", "distributor", "warehouse")},
+        "successor": {
+            f"{link}:{g}": {
+                "qty": sum(float(r["qty"]) for r in
+                           getattr(market, "successor_sales", []) or []
+                           if r["link"] == link and r["good"] == g),
+                "amount": sum(float(r["amount"]) for r in
+                              getattr(market, "successor_sales", []) or []
+                              if r["link"] == link and r["good"] == g),
+                "debit_gap": max(
+                    (abs(float(r["amount"])
+                         - float(r["seller_received"]) - float(r["tax"]))
+                     for r in getattr(market, "successor_sales", []) or []
+                     if r["link"] == link and r["good"] == g),
+                    default=0.0)}
+            for link in ("warehouse_to_distributor",
+                         "distributor_to_store", "transport_exit")
+            for g in GOODS},
         "identity_err": identity_err,
         "capacity_violations": capacity_violations,
         "stock_not_can_hold": stock_not_can_hold,
@@ -288,8 +316,45 @@ def test_e2_e3_absence_identity_capacity_per_seed(runs, seed):
     assert run["identity_err"] <= TOL, run["identity_err"]
     assert run["capacity_violations"] == 0
     assert run["stock_not_can_hold"] == 0
-    assert all(v == 0.0 for v in run["store_building_goods"].values()), (
-        run["store_building_goods"])
+    # Register 6132 invariant conversion: the filed zero was
+    # this lane's scope fence, and successor S1 is the lane
+    # that builds the distributor and store building-goods
+    # links. Lumber and metal stay exactly 0 on store shelves
+    # (wholesale scope is tools + housing_material only).
+    # Tools and housing reconcile in the same run: every
+    # link cell live, transport exit exactly 0, stores
+    # bought exactly what the rows sold and sold nothing
+    # onward (retail is a later lane), stock conserved per
+    # holder inside capacity. Identity and capacity above
+    # already cover every facility and good; no literal
+    # from the build enters here.
+    for good in ("lumber", "metal"):
+        assert run["store_building_goods"][good] == 0.0, (
+            good, run["store_building_goods"])
+        assert run["successor"][f"distributor_to_store:{good}"]["qty"] \
+            == 0.0
+    for good in ("tools", "housing_material"):
+        for link in ("warehouse_to_distributor", "distributor_to_store"):
+            cell = run["successor"][f"{link}:{good}"]
+            assert cell["qty"] > 0.0 and cell["amount"] > 0.0, (
+                link, good, cell)
+            assert cell["debit_gap"] <= TOL, (link, good, cell)
+        assert run["successor"][f"transport_exit:{good}"]["qty"] == 0.0
+        store = run["holder_goods"]["store"][good]
+        sold_rows = run["successor"][f"distributor_to_store:{good}"]["qty"]
+        assert abs(store["bought"] - sold_rows) <= TOL, (good, store)
+        assert store["sold"] == 0.0, (good, store)
+        assert abs(store["stock"] - (store["bought"] + store["recycled"]
+                                     - store["sold"]
+                                     - store["loss"])) <= TOL
+        assert 0.0 < store["stock"] <= store["capacity"] + TOL
+        dist = run["holder_goods"]["distributor"][good]
+        assert dist["bought"] > 0.0, (good, dist)
+        assert abs(dist["stock"] - (dist["bought"] + dist["recycled"]
+                                    - dist["sold"]
+                                    - dist["loss"])) <= TOL
+        assert 0.0 <= dist["stock"] <= dist["capacity"] + TOL
+        assert dist["sold"] >= sold_rows - TOL, (good, dist)
     assert run["validate_passed"], seed
     assert run["md5"], seed
 

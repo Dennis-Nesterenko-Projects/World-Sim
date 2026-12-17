@@ -105,7 +105,7 @@ def _fam_shares(fam, entity_id):
     return total
 
 
-def _pilot(seed, days=360, sink_disabled=False):
+def _pilot(seed, days=360, sink_disabled=False, successor_off=False):
     """Pilot (canonical shape) + GP17 captures. Returns the world plus
     trust table, trade table, delivered/consumed counts, and 120-day
     snapshots of both digests (equal to the finals on a 120-day run).
@@ -122,6 +122,11 @@ def _pilot(seed, days=360, sink_disabled=False):
     fam = f5.housing.fam
     cw = f5.fertility.cw
     market = f5.market
+    if successor_off:
+        # Register 6132 both-off control: one flag on the cw,
+        # set before stepping; scan, links, kind-filter and
+        # store shelf all revert to parent behaviour.
+        market._successor_off = True
     companies = f5.fertility._find_obj("CompaniesWorld")
     food = f5.spine.food
     trust_rows = []  # (day, entity_id, trust_signal)
@@ -207,9 +212,62 @@ def _pilot(seed, days=360, sink_disabled=False):
         "sink_fires": sink_fires,
         "displaced_final": sum(g.size for g in cw.displaced),
         "trust_sum": sum(r[2] for r in trust_rows),
+        "successor_rows": list(
+            getattr(market, "successor_sales", []) or []),
         "trust_md5_120": snap["trust_md5_120"],
         "trade_md5_120": snap["trade_md5_120"],
     }
+
+
+def _successor_identities(run):
+    """Register 6132: the S1 wholesale mechanisms that moved
+    the trust table, asserted as same-run identities -- every
+    link cell live, debit == seller credit + tax per row,
+    transport exit exactly 0, distributor and facility stock
+    conserved per holder. No build literal anywhere."""
+    rows = run["successor_rows"]
+    cells = {}
+    for link in ("warehouse_to_distributor", "distributor_to_store"):
+        for good in ("tools", "housing_material"):
+            sel = [r for r in rows if r["link"] == link
+                   and r["good"] == good]
+            qty = sum(float(r["qty"]) for r in sel)
+            amt = sum(float(r["amount"]) for r in sel)
+            assert qty > 0 and amt > 0, f"S1 cell {link}:{good} dead"
+            cells[(link, good)] = qty
+    for r in rows:
+        assert abs(float(r["amount"]) - float(r["seller_received"])
+                   - float(r["tax"])) <= 1e-6, "S1 debit != credit"
+        assert float(r["delivery_credit"]) == 0.0
+    assert not [r for r in rows if r["link"] == "transport_exit"], \
+        "S1 stock left inter-town"
+    market, cw = run["market"], run["cw"]
+    for d in market.distributors.values():
+        expect = d.bought_total - d.sold_total - d.spoiled_total
+        assert abs(d.stock - expect) <= 1e-6, \
+            f"distributor {d.dist_id} stock not conserved"
+    for fac in cw.facilities.values():
+        if fac.kind not in ("distributor", "store"):
+            continue
+        for good in ("tools", "housing_material"):
+            stock = float(fac.stock.get(good, 0.0))
+            expect = (float(fac.bought.get(good, 0.0))
+                      + float(fac.recycled.get(good, 0.0))
+                      - float(fac.sold.get(good, 0.0))
+                      - float(fac.loss.get(good, 0.0)))
+            assert abs(stock - expect) <= 1e-6, \
+                f"{fac.kind} {fac.entity_id} {good} identity"
+            assert 0.0 <= stock <= float(
+                fac.capacity.get(good, 0.0)) + 1e-6
+    # Holder reconciliation: what stores bought of a wholesale
+    # good is exactly what the distributor->store rows sold.
+    for good in ("tools", "housing_material"):
+        bought = sum(float(f.bought.get(good, 0.0))
+                     for f in cw.facilities.values()
+                     if f.kind == "store")
+        assert abs(bought - cells[("distributor_to_store", good)]) \
+            <= 1e-6, f"store {good} bought != successor rows"
+    return cells
 
 
 @pytest.fixture(scope="module", params=SEEDS)
@@ -226,47 +284,79 @@ def test_s1_reader_consumes_price_signals(pilot):
 
 
 def test_s2_faction_path_unchanged(pilot):
-    """Invariant conversion (register 6121-6123): pin retained exact
-    as sink-disabled control anchor; enabled run asserted by
-    fire/divergence/debit/direction invariants, never by an
-    asserted enabled md5 and never with tolerance."""
+    """Invariant conversion (register 6121-6123, extended
+    6132): the pin is retained exact only as the
+    both-off + sink-disabled control anchor. The enabled run
+    is asserted by attribution and identities, never by an
+    asserted enabled md5 and never with tolerance. S1
+    wholesale links move company cash from the first link
+    day, so trust diverges from the anchor on both seeds;
+    the GP10 sink attribution runs against a sink-disabled
+    control on the same S1 tree. Probe (go-ahead build,
+    diag-gp17.json): anchor restores the pin exact both
+    seeds, first trust divergence day 34 against a first
+    link day 33, seed 20261024 sink never fires, seed
+    20261025 three real fires (a displaced group the
+    wholesale economy left behind, not the near-zero stock
+    of the L2 probe), first sink divergence day 306 after a
+    first fire day 296, trust aggregate lower with the sink
+    live. That sign replaces the L2 near-zero direction;
+    magnitudes are filed in the probe, never asserted."""
     import math
     seed = pilot["seed"]
+    anchor = _pilot(seed, sink_disabled=True, successor_off=True)
     control = _pilot(seed, sink_disabled=True)
-    # (a) Control anchor exact, both seeds.
-    assert control["trust_md5"] == BUILD_TRUST_MD5[seed], (
-        "S2: sink-disabled control moved vs ruled pin")
-    # (d) Per-fire debit identity exact, both seeds.
-    fires = pilot["sink_fires"]
-    for day, town, h, stock, debit in fires:
-        assert abs(debit - min(h, stock)) <= 1e-6, (
-            f"S2: group debit {debit} != min(h, stock) "
-            f"{min(h, stock)} day {day}")
-    # (f) Trust-row structure well-formed, signals finite.
-    for day, fid, sig in pilot["trust_rows"]:
-        assert 1 <= day <= 360 and math.isfinite(sig), (
-            "S2: malformed trust row")
-    if seed == 20261024:
-        # (b) Seed 24: sink never fires, enabled pin exact.
-        assert pilot["trust_md5"] == BUILD_TRUST_MD5[seed], (
-            "S2: seed 20261024 enabled moved vs ruled pin")
-        return
-    # (b) Seed 25: divergence with fires > 0, never unexplained.
-    assert len(fires) > 0, "S2: seed 20261025 sink never fired"
-    assert sum(f[4] for f in fires) > 0, (
-        "S2: cumulative group debit not > 0")
-    assert pilot["trust_md5"] != BUILD_TRUST_MD5[seed], (
-        "S2: seed 20261025 enabled did not diverge from pin")
-    assert pilot["trust_md5"] != control["trust_md5"], (
-        "S2: seed 20261025 enabled did not diverge from control")
-    # (c) Rows identical exact before first fire; first divergence
-    # on/after first fire, both derived in-test.
+    # (a) Both-off anchor exact, both seeds, no S1 row at all.
+    assert anchor["trust_md5"] == BUILD_TRUST_MD5[seed], (
+        "S2: both-off control moved vs ruled pin")
+    assert anchor["successor_rows"] == []
+    # (b) S1 attribution: links live under the identities,
+    # trust rows identical exact before the first link day,
+    # divergence on/after it. Sink disabled on both sides,
+    # so the wholesale channel is the only difference.
+    _successor_identities(pilot)
+    assert control["successor_rows"], "S2: S1 links dead"
+    assert control["trust_md5"] != anchor["trust_md5"], (
+        "S2: S1 changed no trust row -- attribution vacuous")
+
     def _by_day(rows):
         out = {}
         for day, fid, sig in rows:
             out.setdefault(day, []).append((fid, sig))
         return {d: sorted(v) for d, v in out.items()}
-    en, ct = _by_day(pilot["trust_rows"]), _by_day(control["trust_rows"])
+
+    ct, an = _by_day(control["trust_rows"]), _by_day(anchor["trust_rows"])
+    first_link = min(int(r["day"]) for r in control["successor_rows"])
+    for day in range(1, first_link):
+        assert ct.get(day) == an.get(day), (
+            f"S2: trust diverged day {day} before first S1 "
+            f"link day {first_link}")
+    divergence = min(d for d in ct if ct[d] != an.get(d))
+    assert divergence >= first_link, (
+        f"S2: first divergence {divergence} before first "
+        f"S1 link {first_link}")
+    # (c) Per-fire debit identity exact, both seeds.
+    fires = pilot["sink_fires"]
+    for day, town, h, stock, debit in fires:
+        assert abs(debit - min(h, stock)) <= 1e-6, (
+            f"S2: group debit {debit} != min(h, stock) "
+            f"{min(h, stock)} day {day}")
+    # (d) Trust-row structure well-formed, signals finite.
+    for day, fid, sig in pilot["trust_rows"]:
+        assert 1 <= day <= 360 and math.isfinite(sig), (
+            "S2: malformed trust row")
+    if not fires:
+        # Sink never fires: enabled and sink-disabled agree
+        # exact, so every move from the pin is the S1 channel.
+        assert pilot["trust_md5"] == control["trust_md5"], (
+            "S2: no sink fire, yet enabled != sink-disabled")
+        return
+    # (e) Divergence with fires > 0, never unexplained.
+    assert sum(f[4] for f in fires) > 0, (
+        "S2: cumulative group debit not > 0")
+    assert pilot["trust_md5"] != control["trust_md5"], (
+        "S2: sink fired, yet enabled did not diverge")
+    en = _by_day(pilot["trust_rows"])
     first_fire = min(f[0] for f in fires)
     for day in range(1, first_fire):
         assert en.get(day) == ct.get(day), (
@@ -276,9 +366,9 @@ def test_s2_faction_path_unchanged(pilot):
     assert divergence >= first_fire, (
         f"S2: first divergence {divergence} before first fire "
         f"{first_fire}")
-    # (d) Probe-filed direction: trust aggregate up, final
-    # displaced stock strictly lower, magnitudes > 0.
-    assert pilot["trust_sum"] > control["trust_sum"], (
+    # (f) Probe-filed direction on this tree: trust aggregate
+    # lower, final displaced stock strictly lower.
+    assert pilot["trust_sum"] < control["trust_sum"], (
         "S2: trust direction reversed vs probe")
     assert pilot["displaced_final"] < control["displaced_final"], (
         "S2: final displaced stock not lower vs control")
@@ -339,10 +429,15 @@ def test_s6a_emission_break_fails_s1(monkeypatch):
 
 def test_s6b_reader_break_fails_s7(monkeypatch):
     """Break the reader (force the sizing guard to live price on every
-    trade) -> trade outcomes reproduce the parent exactly -> S7's
-    divergence is 0, i.e. S7 FAILS. Proves S7 bites when the reader
-    contributes nothing. Composes with _pilot's recording wrapper:
-    the recording wrapper wraps this clearing wrapper."""
+    trade) -> trade outcomes reproduce the parent exactly under
+    the successor both-off control -> S7's divergence is 0, i.e.
+    S7 FAILS. Proves S7 bites when the reader contributes
+    nothing. Register 6132: the 120-day pin is the both-off
+    anchor only; with the wholesale channel live the same
+    reader-off run must carry S1 rows and trade differently,
+    so the S1 cash movement is named, never absorbed into a
+    new literal. Composes with _pilot's recording wrapper: the
+    recording wrapper wraps this clearing wrapper."""
     from world_sim.families import FamiliesWorld
     orig_trade = FamiliesWorld._family_trade
 
@@ -354,9 +449,23 @@ def test_s6b_reader_break_fails_s7(monkeypatch):
     for seed in SEEDS:
         assert PARENT_TRADE_TOTALS_120[seed][0] > 0, (
             "S6b vacuous: parent traded 0 shares by 120d")
-        res = _pilot(seed, days=120)
-        assert res["trade_md5"] == PARENT_TRADE_MD5_120[seed], (
-            f"S6b: reader-off run diverged from parent (seed {seed})")
+        anchor = _pilot(seed, days=120, successor_off=True)
+        assert anchor["trade_md5"] == PARENT_TRADE_MD5_120[seed], (
+            f"S6b: reader-off both-off diverged from parent "
+            f"(seed {seed})")
+        assert anchor["successor_rows"] == []
+        live = _pilot(seed, days=120)
+        rows = live["successor_rows"]
+        assert rows, f"S6b: S1 links dead by 120d (seed {seed})"
+        for r in rows:
+            assert abs(float(r["amount"])
+                       - float(r["seller_received"])
+                       - float(r["tax"])) <= 1e-6, \
+                "S6b: S1 debit != credit"
+        assert live["trade_md5"] != anchor["trade_md5"], (
+            f"S6b: wholesale cash changed no family trade "
+            f"(seed {seed})")
+        assert live["delivered"] == anchor["delivered"] > 0
 
 
 def test_s7_decision_effect_divergence(pilot):

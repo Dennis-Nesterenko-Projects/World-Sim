@@ -152,6 +152,29 @@ def test_capacity_and_shrink_no_eviction():
     # 400 capacity floor is held, never evicted.
     assert m.successor_sales == []
     assert d.stock == pytest.approx(500.0)
+    # Buy-need binds uniquely (register 6132 discriminating
+    # fixture): store cap_rem 100 > distributor stock 30 > 0, so
+    # buy-need 70 sits strictly below cap_rem, warehouse stock
+    # and residual 80, handled cap and cash. Dropping the
+    # "- dist.stock" term (or the whole bound) buys 80 and
+    # fails here. Store cash 0: no sale muddies the buy.
+    m, reg, d, dist_comp, wh, store, _ = _world(
+        dist_stock=30.0, basis=20.0, store_cash=0.0,
+        dist_cash=100000.0)
+    _links(m, reg, d, dist_comp)
+    assert [r["link"] for r in m.successor_sales] == [
+        "warehouse_to_distributor"]
+    assert m.successor_sales[0]["qty"] == pytest.approx(70.0)
+    assert d.stock == pytest.approx(100.0)
+    assert wh.stock[GOOD] == pytest.approx(10.0)
+    # Stock already covers the shelf: buy exactly 0.
+    m, reg, d, dist_comp, wh, store, _ = _world(
+        dist_stock=120.0, basis=20.0, store_cash=0.0,
+        dist_cash=100000.0)
+    _links(m, reg, d, dist_comp)
+    assert m.successor_sales == []
+    assert d.stock == pytest.approx(120.0)
+    assert wh.stock[GOOD] == pytest.approx(80.0)
 
 
 def test_site_residual_zero_no_buy():
@@ -240,6 +263,30 @@ def test_controls_single_link_and_both_off():
     _links(m2, reg2, d2, dc2)
     assert [r["link"] for r in m2.successor_sales] == [
         "distributor_to_store"]
+    # Both-off scope (register 6132): the kind-filter reverts
+    # to parent kind-blind inclusion at all three sites, while
+    # single-link controls keep it live. One flag on the cw --
+    # setting it through the market is what construction and
+    # companies read.
+    m, reg, d, dist_comp, wh, store, _ = _world(
+        dist_stock=30.0, basis=20.0, store_stock=25.0)
+    m._successor_wh_off = True
+    assert [f.entity_id for f in m.cw.facilities_in_town(
+        TOWN, GOOD)] == ["company_9001"]
+    m._successor_wh_off = False
+    m._successor_store_off = True
+    assert m.cw.warehouse_stock_in_town(TOWN, GOOD) == \
+        pytest.approx(80.0)
+    m._successor_store_off = False
+    m._successor_off = True
+    ids = [f.entity_id for f in m.cw.facilities_in_town(TOWN, GOOD)]
+    assert "company_9001" in ids and "company_9002" in ids
+    assert d.facility_id in ids
+    assert m.cw.warehouse_stock_in_town(TOWN, GOOD) == \
+        pytest.approx(80.0 + 25.0 + 30.0)
+    drawn = m.cw.draw_from_warehouses(
+        TOWN, GOOD, 1000.0, "company", "company_9001")
+    assert drawn == pytest.approx(135.0)
 
 
 def test_premises_pending_to_operating():

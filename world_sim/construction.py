@@ -923,6 +923,22 @@ class CFacility:
     cost_basis: Dict[str, float] = field(default_factory=dict)
 
 
+def _successor_off(cw) -> bool:
+    """Successor S1 both-links-off control (register 6130/6132).
+
+    Single predicate, single source of truth: the flag lives on
+    the ConstructionWorld, MarketWorld._successor_off is a
+    property delegating to it, and every S1 behaviour site --
+    market scan/links, the kind-filter below, companies store
+    shelf capacity, the transport guard -- reads that one flag.
+    Both-links-off only: the single-link controls
+    (_successor_wh_off / _successor_store_off) disable a link,
+    never the structure, so kind-filter and store capacity stay
+    live under them. Off restores parent behaviour exact; the
+    flag is set before stepping, never toggled mid-run."""
+    return bool(getattr(cw, "_successor_off_flag", False))
+
+
 def facility_can_hold(facility: CFacility, good: str) -> bool:
     """True when the facility's recorded provisions meet the good's
     row in STORAGE_REQUIREMENTS for its kind. A good not listed for
@@ -1792,22 +1808,26 @@ class ConstructionWorld:
         # distributor and store shelves are never warehouse
         # stock -- site draws, warehouse apportionment and
         # salvage credits exclude them in the same commit
-        # that gives stores building-goods capacity.
+        # that gives stores building-goods capacity. Both-off
+        # (register 6132) reverts to the parent kind-blind
+        # inclusion exact; single-link controls keep it live.
+        _kind_off = _successor_off(self)
         return sorted(
             (f for f in self.facilities.values()
              if f.town == town and f.status == "operating"
-             and f.kind not in ("distributor", "store")
+             and (_kind_off or f.kind not in ("distributor", "store"))
              and facility_can_hold(f, good)),
             key=lambda f: f.entity_id)
 
     def warehouse_stock_in_town(self, town: str, good: str) -> float:
         """Total stock of `good` held by facilities in `town` that
         can hold it. No facility, or none that can hold it, is 0.0."""
+        _kind_off = _successor_off(self)
         return sum(
             float(f.stock.get(good, 0.0))
             for f in self.facilities.values()
             if f.town == town and f.status == "operating"
-            and f.kind not in ("distributor", "store")
+            and (_kind_off or f.kind not in ("distributor", "store"))
             and facility_can_hold(f, good))
 
     def warehouse_capacity_remaining(self, facility: CFacility,
@@ -1830,10 +1850,12 @@ class ConstructionWorld:
         if want <= 0.0:
             return 0.0
         drawn = 0.0
+        _kind_off = _successor_off(self)
         for fac in sorted(
                 (f for f in self.facilities.values()
                  if f.town == town and f.status == "operating"
-                 and f.kind not in ("distributor", "store")
+                 and (_kind_off
+                      or f.kind not in ("distributor", "store"))
                  and facility_can_hold(f, good)),
                 key=lambda f: f.entity_id):
             if drawn >= want:

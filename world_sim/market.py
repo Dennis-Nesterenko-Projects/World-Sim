@@ -882,6 +882,27 @@ class MarketWorld:
         self._counter = 0
         self._init_state()
 
+    # Successor S1 both-off (register 6132): one flag, stored on
+    # the ConstructionWorld so construction kind-filter and
+    # companies store capacity read the same source of truth as
+    # the market scan/links (construction._successor_off). No
+    # duplicated flag copy anywhere. A bare market with no cw
+    # (unit stubs) keeps the flag in its own dict.
+    @property
+    def _successor_off(self):
+        cw = self.__dict__.get("cw")
+        if cw is None:
+            return bool(self.__dict__.get("_successor_off_bare", False))
+        return bool(getattr(cw, "_successor_off_flag", False))
+
+    @_successor_off.setter
+    def _successor_off(self, value):
+        cw = self.__dict__.get("cw")
+        if cw is None:
+            self.__dict__["_successor_off_bare"] = bool(value)
+        else:
+            cw._successor_off_flag = bool(value)
+
     # -- state ------------------------------------------------------
     def _init_state(self) -> None:
         self.quality: Dict[str, float] = {}  # enterprise entity_id -> quality
@@ -4577,7 +4598,8 @@ class MarketWorld:
     # -- distributor end-of-day ---------------------------------------------
     def _close_distributor_day(self, day: int, snap, reg) -> None:
         for d in list(self.distributors.values()):
-            if d.status == "pending":
+            if d.status == "pending" and not getattr(
+                    self, "_successor_off", False):
                 # Successor S1 premises: $50/day own cash; a
                 # short day stalls, never a backstop. Operating
                 # requires premises paid and staff >= 2 hired.

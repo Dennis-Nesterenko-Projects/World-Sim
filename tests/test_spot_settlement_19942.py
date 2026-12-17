@@ -848,26 +848,84 @@ def test_f7f_compensating_2b_pair_caught(tmp_path):
 
 
 def test_f7at_terminal_contract_pair_caught(tmp_path):
-    # Fix #8 re-scope (panel #12 Q2(b) 2b; probe f7at): NO
-    # contract-positive day exists on this tree in 150d
-    # (per_day_contract_positive_counts {}, days_with_ge2 [],
-    # first_ge2_day null) -- the contract leg is entirely zero,
-    # so the genuine 2-real terminal pair does not exist. The
-    # test now asserts the measured absence (a tripwire: it fails
-    # if a contract-positive day appears, and the falsifier form
-    # must then be restored).
+    # Register 6132 invariant conversion. The fix #8 absence
+    # tripwire fired as designed: the successor wholesale
+    # economy leaves a real metal contract running by day 78,
+    # so a contract-positive day exists in 150d and the
+    # falsifier form comes back instead of a new absolute.
+    # Asserted from the same run only: the contract leg is
+    # live, every ordinary row nets exactly the capped
+    # contract qty the booking formula derives from the
+    # writer dicts (0 <= part <= whole, margin paid = due -
+    # on_sold, 1e-6), the terminal row carries the full
+    # final-day contract writer qty, and a forged terminal
+    # contract qty is caught by the per-row leg predicate.
     world = F5World(seed=SEED)
     for _ in range(150):
         world.step()
     mkt = world.market
+    comp = world.fertility._find_obj("CompaniesWorld")
     per_day = {}
     for (d, o), q in mkt.contract_sold_by_op.items():
         if float(q) > TOL:
             per_day.setdefault(int(d), []).append(str(o))
-    assert per_day == {}, f"contract-positive day appeared: {per_day}"
-    assert all(float(q) <= TOL
-               for q in mkt.contract_sold_by_op.values()), \
-        "contract leg nonzero on this tree"
+    assert per_day, "contract leg dead again -- re-rule, never re-pin"
+    total = sum(float(q) for q in mkt.contract_sold_by_op.values())
+    assert total > 0.0
+    by_day_op = {(int(r["day"]), str(r["operation_id"])): r
+                 for r in comp.spot_margin_rows if not r.get("true_up")}
+    aod = getattr(comp, "actual_output_by_day", {}) or {}
+    checked = 0
+    for (day, op_id), qty in sorted(mkt.contract_sold_by_op.items()):
+        if day + 1 > 150 or float(qty) <= 0.0:
+            continue
+        nxt = by_day_op.get((day + 1, op_id))
+        if nxt is None:
+            continue
+        _rec = aod.get(day + 1, {}).get(op_id)
+        _rate = float(nxt["margin_rate"])
+        _basis = float(_rec["actual"]) if _rec is not None else (
+            float(nxt["margin_due"]) / _rate if _rate > 0 else 0.0)
+        _spot_net = min(float(mkt.spot_sold_by_op.get((day, op_id), 0.0)),
+                        _basis)
+        _expected = min(float(qty), max(0.0, _basis - _spot_net))
+        _got = float(nxt.get("contract_sold_qty", 0.0))
+        assert _got == pytest.approx(_expected, abs=TOL)
+        assert 0.0 <= _got <= float(qty) + TOL
+        assert float(nxt["margin_paid_to_company"]) == pytest.approx(
+            float(nxt["margin_due"]) - float(nxt["margin_on_sold"]),
+            abs=TOL)
+        checked += 1
+    assert checked > 0, "no contract pair netted by a next-day row"
+    # Terminal pair: book the final day, then the terminal
+    # row's contract leg must equal the writer exactly and
+    # its sold_qty must be the sum of its legs.
+    comp.true_up_terminal(
+        mkt.spot_sold_by_op, 150,
+        contract_by_op=getattr(mkt, "contract_sold_by_op", None),
+        distributor_by_op=getattr(mkt, "distributor_bought_by_op", None))
+    terminal = [r for r in comp.spot_margin_rows
+                if r.get("true_up") == "terminal"
+                and float(r.get("contract_sold_qty", 0.0)) > TOL]
+    assert terminal, "no terminal contract row on the final day"
+    for r in terminal:
+        _k = (int(r["day"]), str(r["operation_id"]))
+        assert float(r["contract_sold_qty"]) == pytest.approx(
+            float(mkt.contract_sold_by_op.get(_k, 0.0)), abs=TOL)
+        assert float(r["sold_qty"]) == pytest.approx(
+            float(r["contract_sold_qty"])
+            + float(r.get("distributor_sold_qty", 0.0))
+            + float(mkt.spot_sold_by_op.get(_k, 0.0)), abs=TOL)
+        assert abs(float(r["margin_due"])) <= TOL
+    # Falsifier restored: forge one terminal contract qty and
+    # the per-row leg predicate must name it.
+    _spec = terminal[0]
+    _spec["contract_sold_qty"] = float(_spec["contract_sold_qty"]) + 1.0
+    passed, _checks, gaps = mkt.validate()
+    assert not passed
+    assert any(g.startswith("spot margin leg row:")
+               and "terminal contract" in g
+               and str(_spec["operation_id"]) in g for g in gaps), gaps
 
 
 def test_contract_and_distributor_netting_reduces_capital_payment(canonical360):
@@ -951,10 +1009,50 @@ def test_contract_and_distributor_netting_reduces_capital_payment(canonical360):
         checked_d += 1
     assert checked_c > 0, "no contract pair netted by a next-day row"
     assert checked_d > 0, "no Phase 2 pair netted by a next-day row"
+    # Register 6132 invariant conversion: buys == sales held
+    # only while no distributor could hold stock. Successor
+    # wholesale distributors hold a real shelf (bought ahead
+    # of store capacity), so the conserved identity is the
+    # full one, per distributor and in aggregate: bought =
+    # sold + spoiled + stock, 1e-6. The S1 rows reconcile
+    # against the holders in the same run -- stores bought
+    # exactly what the distributor->store rows sold, every
+    # leg debit equals seller credit + tax, transport exit
+    # is exactly 0 -- and no build literal enters.
     dist_buys = sum(d.bought_total for d in mkt.distributors.values())
     dist_sales = sum(d.sold_total for d in mkt.distributors.values())
-    assert abs(dist_buys - dist_sales) < TOL, (
-        f"distributor buys {dist_buys} != sales {dist_sales}")
+    dist_spoiled = sum(d.spoiled_total for d in mkt.distributors.values())
+    dist_stock = sum(d.stock for d in mkt.distributors.values())
+    for d in mkt.distributors.values():
+        assert abs(d.bought_total - d.sold_total - d.spoiled_total
+                   - d.stock) <= TOL, (
+            f"distributor {d.dist_id} stock not conserved")
+        assert d.stock >= 0.0
+    assert abs(dist_buys - dist_sales - dist_spoiled - dist_stock) <= TOL, (
+        f"distributor buys {dist_buys} != sales {dist_sales} "
+        f"+ spoiled {dist_spoiled} + stock {dist_stock}")
+    assert dist_stock > 0.0, "no distributor shelf -- S1 dead or drained"
+    rows = list(getattr(mkt, "successor_sales", []) or [])
+    assert rows, "successor wholesale rows missing"
+    assert not [r for r in rows if r["link"] == "transport_exit"]
+    for r in rows:
+        assert abs(float(r["amount"]) - float(r["seller_received"])
+                   - float(r["tax"])) <= TOL, "S1 debit != credit"
+        assert float(r["delivery_credit"]) == 0.0
+    for good in ("tools", "housing_material"):
+        for link in ("warehouse_to_distributor", "distributor_to_store"):
+            assert sum(float(r["qty"]) for r in rows
+                       if r["link"] == link and r["good"] == good) > 0.0, \
+                f"S1 cell {link}:{good} dead"
+        sold_to_stores = sum(
+            float(r["qty"]) for r in rows
+            if r["link"] == "distributor_to_store" and r["good"] == good)
+        store_bought = sum(
+            float(f.bought.get(good, 0.0))
+            for f in mkt.cw.facilities.values() if f.kind == "store")
+        assert abs(store_bought - sold_to_stores) <= TOL, (
+            f"store {good} bought {store_bought} != rows "
+            f"{sold_to_stores}")
 
 
 def test_distributor_2b_buy_is_recorded_not_netted():
