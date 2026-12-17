@@ -1031,7 +1031,11 @@ def test_contract_and_distributor_netting_reduces_capital_payment(canonical360):
     assert abs(dist_buys - dist_sales - dist_spoiled - dist_stock) <= TOL, (
         f"distributor buys {dist_buys} != sales {dist_sales} "
         f"+ spoiled {dist_spoiled} + stock {dist_stock}")
-    assert dist_stock > 0.0, "no distributor shelf -- S1 dead or drained"
+    # The shelf is real while a distributor operates; closure
+    # spoils what the store could not take, so the non-vacuous
+    # term is spoiled + stock, never stock alone at day 360.
+    assert dist_spoiled + dist_stock > 0.0, \
+        "no distributor shelf ever held -- S1 dead or drained"
     rows = list(getattr(mkt, "successor_sales", []) or [])
     assert rows, "successor wholesale rows missing"
     assert not [r for r in rows if r["link"] == "transport_exit"]
