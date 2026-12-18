@@ -217,6 +217,12 @@ DISTRIBUTOR_CLOSE_CASH = 100.0
 DISTRIBUTOR_CLOSE_DAYS = 30
 DISTRIBUTOR_CLOSURE_SALE_DISCOUNT = 0.50
 BASE_HANDLING = 0.50  # $/unit, tabled (design leaves it undefined)
+# Successor S1 wholesale (register 6125/6129/6130): the
+# warehouse-channel distributor goods, premises form copied
+# from the warehouse/store form (3 days x $50 own cash).
+SUCCESSOR_GOODS = ("tools", "housing_material")
+SUCCESSOR_PREMISES_DAYS = 3
+SUCCESSOR_PREMISES_DAILY = 50.0
 SPOILAGE_RATE = {"food": 0.02, "medicine": 0.01}  # others 0.0
 
 QUALITY_START = 0.85
@@ -361,6 +367,15 @@ class Distributor:
     wages_paid: float = 0.0
     tax_withheld_on_sales: float = 0.0
     handled_total: float = 0.0
+    # Successor S1 (register 6130): facility stock authority
+    # for SUCCESSOR_GOODS (stock above is the live mirror),
+    # weighted-average acquisition basis, premises pending
+    # state. Defaults keep legacy checkpoints loadable;
+    # every read site uses getattr.
+    facility_id: str = ""
+    cost_basis: float = 0.0
+    premises_days_remaining: int = 0
+    premises_paid: float = 0.0
 
 
 @dataclass
@@ -754,8 +769,13 @@ class TransferNeedsReader:
         cw = getattr(market, "cw", None)
         if cw is None or good != "food":
             return None
-        facs = [f for f in cw.facilities_in_town(town, good)
-                if f.kind == "store"]
+        from world_sim.construction import facility_can_hold
+        facs = sorted(
+            (f for f in cw.facilities.values()
+             if f.town == town and f.kind == "store"
+             and f.status == "operating"
+             and facility_can_hold(f, good)),
+            key=lambda f: f.entity_id)
         stock = sum(float(f.stock.get(good, 0.0)) for f in facs)
         out = sum(
             float(lot.qty) for lot in lots
@@ -861,6 +881,27 @@ class MarketWorld:
         self.market_enabled = market_enabled
         self._counter = 0
         self._init_state()
+
+    # Successor S1 both-off (register 6132): one flag, stored on
+    # the ConstructionWorld so construction kind-filter and
+    # companies store capacity read the same source of truth as
+    # the market scan/links (construction._successor_off). No
+    # duplicated flag copy anywhere. A bare market with no cw
+    # (unit stubs) keeps the flag in its own dict.
+    @property
+    def _successor_off(self):
+        cw = self.__dict__.get("cw")
+        if cw is None:
+            return bool(self.__dict__.get("_successor_off_bare", False))
+        return bool(getattr(cw, "_successor_off_flag", False))
+
+    @_successor_off.setter
+    def _successor_off(self, value):
+        cw = self.__dict__.get("cw")
+        if cw is None:
+            self.__dict__["_successor_off_bare"] = bool(value)
+        else:
+            cw._successor_off_flag = bool(value)
 
     # -- state ------------------------------------------------------
     def _init_state(self) -> None:
@@ -1000,6 +1041,16 @@ class MarketWorld:
         self.transfer_needs_mismatches: List[Dict[str, object]] = []
         self.household_store_purchases: Dict[Tuple[str, str], float] = {}
         self.household_store_purchases_by_town: Dict[str, float] = {}
+        # Successor S1: one row per settled wholesale link
+        # leg; gaps record basis-less stock refused a sale.
+        # Control flags are diagnostic only, never defaults:
+        # both-off restores the parent canonical exactly,
+        # single-link-off attributes that link only.
+        self.successor_sales: List[Dict[str, object]] = []
+        self.successor_gaps: List[Dict[str, object]] = []
+        self._successor_off = False
+        self._successor_wh_off = False
+        self._successor_store_off = False
         self.transfer_needs_reader = TransferNeedsReader()
 
     def _ensure_state(self) -> None:
@@ -2309,8 +2360,16 @@ class MarketWorld:
         # 0 and Phase 4 sells distributor stock to the store,
         # not the household.
         if good == "food" and reg is not None:
-            _store_facs = [f for f in self.cw.facilities_in_town(town, good)
-                           if f.kind == "store"]
+            # Successor S1 kind-filter: facilities_in_town now
+            # excludes store shelves, so the store branch
+            # reads store facilities directly (same set).
+            from world_sim.construction import facility_can_hold
+            _store_facs = sorted(
+                (f for f in self.cw.facilities.values()
+                 if f.town == town and f.kind == "store"
+                 and f.status == "operating"
+                 and facility_can_hold(f, good)),
+                key=lambda f: f.entity_id)
             _store_stock = sum(float(f.stock.get(good, 0.0))
                                for f in _store_facs)
             _store_out = sum(
@@ -2367,6 +2426,18 @@ class MarketWorld:
         dist_comp = (reg.companies.get(dist.company_id)
                      if (reg is not None and dist is not None) else None)
         stock_open = dist.stock if dist is not None else 0.0
+        # Successor S1 site-priority residual: warehouse stock
+        # at market-day open, after the morning site/premises
+        # draws. Today's warehouse replenishment (Phase 3) is
+        # reserved for sites; the distributor buys only this
+        # residual, later the same day.
+        _s1_residual = {}
+        if good in SUCCESSOR_GOODS:
+            _s1_residual = {
+                f.entity_id: float(f.stock.get(good, 0.0))
+                for f in self.cw.facilities.values()
+                if f.town == town and f.kind == "warehouse"
+                and f.status == "operating"}
         seller_remaining = dict(seller_cap)
         # TC14 redesign Q1 (register 4184-4200): in-market-day
         # live-surplus formation -- buy at formation. The step-5
@@ -2388,6 +2459,8 @@ class MarketWorld:
         # then appends its own record for the same day, since the
         # distributor still does not exist.
         if (reg is not None and dist is None
+                and (good not in SUCCESSOR_GOODS
+                     or getattr(self, "_successor_off", False))
                 and clearing is not None and clearing > 0):
             _hist = self.history.get((town, good), deque())
             if len(_hist) >= WINDOW_DAYS:
@@ -2807,6 +2880,13 @@ class MarketWorld:
                     break
             buyer_is_dist = (dist is not None
                              and c.buyer_id == dist.company_id)
+            # Successor S1: no contract leg for the wholesale
+            # goods (contracts bind the retail lane); a legacy
+            # contract touching one settles nothing here.
+            if good in SUCCESSOR_GOODS and not getattr(
+                    self, "_successor_off", False) and (
+                    seller_dist is not None or buyer_is_dist):
+                continue
             # Food chain lane: a store owner's demand items
             # are keyed "store:<town>:<facility>"; count them
             # as the buyer's own demand, so a store-owner
@@ -3045,6 +3125,8 @@ class MarketWorld:
         # cap is what bounds the drain.
         if (dist is not None and dist.status == "operating"
                 and dist_comp is not None
+                and (good not in SUCCESSOR_GOODS
+                     or getattr(self, "_successor_off", False))
                 and supply_remaining > today_remaining
                 and clearing is not None and clearing > 0):
             surplus = supply_remaining - today_remaining
@@ -3309,8 +3391,13 @@ class MarketWorld:
                 supply_left -= filled
 
         # --- Phase 4: distributor sells from stock to unfilled. ---
+        # Successor S1 goods never sell here: wholesale stock
+        # exits only to a store shelf (link below), spoilage
+        # or closure -- no household retail leak.
         if (dist is not None and dist.status == "operating"
                 and dist_comp is not None and dist.stock > 0
+                and (good not in SUCCESSOR_GOODS
+                     or getattr(self, "_successor_off", False))
                 and clearing is not None):
             cap_room = max(0.0, dist.staff * DISTRIBUTOR_UNITS_PER_STAFF
                            - getattr(dist, "_handled_today", 0.0))
@@ -3530,6 +3617,16 @@ class MarketWorld:
         # (it holds no tools); unsold tools flow stays unsold
         # (unsold_flow) and the §2.4 identity closes on it.
 
+        # --- Successor S1 wholesale links (register 6130):
+        # warehouse -> distributor self-haul at clearing,
+        # then distributor -> store at basis + handling,
+        # same day, buy before sell. ---
+        if good in SUCCESSOR_GOODS and clearing is not None \
+                and clearing > 0 and dist is not None \
+                and dist_comp is not None:
+            self._successor_links(town, good, day, clearing, reg,
+                                  dist, dist_comp, _s1_residual)
+
         # --- Phase 5: remaining unfilled becomes backlog lots. ---
         # Exact per-vintage fills, from measured item remainders:
         # filled_today = today's item demand - today's remainder;
@@ -3742,6 +3839,303 @@ class MarketWorld:
                 return d
         return None
 
+
+    # -- successor S1 wholesale (register 6125/6129/6130) --------
+    def _successor_facility(self, d: Distributor):
+        """The distributor's CFacility (stock authority for
+        SUCCESSOR_GOODS), migrating a legacy distributor
+        exactly once: facility created holding the mirror
+        stock, basis 0 (basis-less stock never sells onward
+        at an invented price)."""
+        fid = getattr(d, "facility_id", "") or ""
+        fac = self.cw.facilities.get(fid) if fid else None
+        if fac is not None:
+            return fac
+        from world_sim.construction import CFacility
+        fac = CFacility(
+            entity_id=d.company_id, town=d.town, kind="distributor",
+            owner_id=d.company_id, owner_kind="company",
+            capacity={d.good: max(
+                2.0 * DISTRIBUTOR_UNITS_PER_STAFF,
+                d.staff * DISTRIBUTOR_UNITS_PER_STAFF)},
+            stock={d.good: float(d.stock)} if d.stock > 0 else {},
+            provisions={"covered", "dry"}, formed_day=d.formed_day,
+            status="operating" if d.status == "operating"
+            else d.status)
+        if d.stock > 0:
+            fac.bought[d.good] = float(d.stock)
+        self.cw.facilities[fac.entity_id] = fac
+        d.facility_id = fac.entity_id
+        if not hasattr(d, "cost_basis"):
+            d.cost_basis = 0.0
+        return fac
+
+    def _successor_reconcile(self, d: Distributor, fac) -> None:
+        """External stock exits (the transport leg draws
+        distributor stock inter-town) reduce the mirror
+        outside the market step. Reconcile the facility
+        authority to the mirror exactly once per drain --
+        never resurrect shipped stock at the next sync --
+        and file the exit row. Basis unchanged."""
+        drain = float(fac.stock.get(d.good, 0.0)) - float(d.stock)
+        if drain > TOL:
+            fac.stock[d.good] = float(d.stock)
+            fac.sold[d.good] = fac.sold.get(d.good, 0.0) + drain
+            rows = getattr(self, "successor_sales", None)
+            if rows is None:
+                rows = self.successor_sales = []
+            rows.append({
+                "day": self.day, "town": d.town, "good": d.good,
+                "link": "transport_exit", "qty": drain,
+                "price": 0.0, "amount": 0.0, "tax": 0.0,
+                "seller_received": 0.0, "delivery_credit": 0.0,
+                "handling": 0.0, "buyer_id": "",
+                "seller_id": d.company_id,
+                "basis_before": float(getattr(d, "cost_basis", 0.0)),
+                "basis_after": float(getattr(d, "cost_basis", 0.0)),
+                "competence": self._competence(d.town)})
+            if d.stock <= 0:
+                d.cost_basis = 0.0
+
+    def _successor_sync(self, d: Distributor, fac) -> None:
+        d.stock = float(fac.stock.get(d.good, 0.0))
+        fac.capacity[d.good] = max(
+            2.0 * DISTRIBUTOR_UNITS_PER_STAFF,
+            d.staff * DISTRIBUTOR_UNITS_PER_STAFF)
+        if d.stock <= 0:
+            d.cost_basis = 0.0
+
+    def _successor_links(self, town, good, day, clearing, reg,
+                         dist, dist_comp, residual) -> None:
+        """Warehouse -> distributor -> store, buy before sell.
+
+        Buy: same-town self-haul at clearing exactly, delivery
+        credit 0, qty = min(buy-need, site-residual warehouse
+        stock, facility cap_rem, handled remaining,
+        cash/clearing), staff < 2 no buy. Buy-need =
+        max(0, operating store cap_rem total - distributor
+        stock). Sell: weighted-average basis + BASE_HANDLING,
+        qty = min(stock, store cap_rem, store cash/price,
+        handled remaining); handled buy+sell <= staff x 200.
+        Partial fills only; short cash shrinks qty, never a
+        backstop, never credit. Debit == credit per leg
+        (seller net + tax == buyer paid) via _transfer."""
+        if getattr(self, "_successor_off", False):
+            return
+        if dist.status != "operating":
+            return
+        fac = self._successor_facility(dist)
+        self._successor_reconcile(dist, fac)
+        self._successor_sync(dist, fac)
+        stores = sorted(
+            (f for f in self.cw.facilities.values()
+             if f.town == town and f.kind == "store"
+             and f.status == "operating"),
+            key=lambda f: f.entity_id)
+        handled_cap = dist.staff * DISTRIBUTOR_UNITS_PER_STAFF
+
+        def handled_left():
+            return max(0.0, handled_cap
+                       - getattr(dist, "_handled_today", 0.0))
+
+        # --- warehouse -> distributor ---
+        if not getattr(self, "_successor_wh_off", False) \
+                and dist.staff >= DISTRIBUTOR_MIN_STAFF:
+            store_cap_rem = sum(
+                self.cw.warehouse_capacity_remaining(f, good)
+                for f in stores)
+            buy_need = max(0.0, store_cap_rem - dist.stock)
+            warehouses = sorted(
+                (f for f in self.cw.facilities.values()
+                 if f.town == town and f.kind == "warehouse"
+                 and f.status == "operating"),
+                key=lambda f: f.entity_id)
+            for wh in warehouses:
+                if buy_need <= 0 or handled_left() <= 0:
+                    break
+                cap_rem = max(0.0, max(
+                    2.0 * DISTRIBUTOR_UNITS_PER_STAFF,
+                    dist.staff * DISTRIBUTOR_UNITS_PER_STAFF)
+                    - dist.stock)
+                qty = min(
+                    buy_need, cap_rem, handled_left(),
+                    float(residual.get(wh.entity_id, 0.0)),
+                    float(wh.stock.get(good, 0.0)),
+                    max(0.0, float(dist_comp.cash) / clearing))
+                if qty <= 0:
+                    continue
+                seller = (reg.companies.get(wh.owner_id)
+                          if reg is not None else None)
+                if seller is None:
+                    continue
+                basis_before = float(getattr(dist, "cost_basis", 0.0))
+                stock_before = dist.stock
+                paid, tax = self._transfer(
+                    dist_comp, seller, qty * clearing, town,
+                    "successor_warehouse_sale")
+                if paid <= 0:
+                    continue
+                qty = paid / clearing
+                wh.stock[good] = float(wh.stock.get(good, 0.0)) - qty
+                wh.sold[good] = wh.sold.get(good, 0.0) + qty
+                wh.trade_sold_amount += paid - tax
+                fac.stock[good] = float(fac.stock.get(good, 0.0)) + qty
+                fac.bought[good] = fac.bought.get(good, 0.0) + qty
+                fac.trade_bought_amount += paid
+                dist.cost_basis = (
+                    (stock_before * basis_before + qty * clearing)
+                    / (stock_before + qty))
+                basis_map = getattr(fac, "cost_basis", None)
+                if basis_map is None:
+                    basis_map = fac.cost_basis = {}
+                basis_map[good] = dist.cost_basis
+                dist.bought_total += qty
+                dist.bought_value += qty * clearing
+                dist.cash_ledger -= paid
+                dist.handled_total += qty
+                setattr(dist, "_handled_today",
+                        getattr(dist, "_handled_today", 0.0) + qty)
+                buy_need -= qty
+                self._successor_sync(dist, fac)
+                self.successor_sales.append({
+                    "day": day, "town": town, "good": good,
+                    "link": "warehouse_to_distributor",
+                    "qty": qty, "price": clearing, "amount": paid,
+                    "tax": tax, "seller_received": paid - tax,
+                    "delivery_credit": 0.0, "handling": 0.0,
+                    "buyer_id": dist.company_id,
+                    "seller_id": wh.owner_id,
+                    "basis_before": basis_before,
+                    "basis_after": dist.cost_basis,
+                    "competence": self._competence(town)})
+
+        # --- distributor -> store ---
+        if getattr(self, "_successor_store_off", False):
+            return
+        if dist.stock <= 0:
+            return
+        basis = float(getattr(dist, "cost_basis", 0.0))
+        if basis <= 0:
+            gaps = getattr(self, "successor_gaps", None)
+            if gaps is None:
+                gaps = self.successor_gaps = []
+            gaps.append({
+                "day": day, "town": town, "good": good,
+                "distributor_id": dist.company_id,
+                "stock": dist.stock,
+                "reason": "basis-less stock refused store sale"})
+            return
+        price = basis + BASE_HANDLING
+        for store in stores:
+            if dist.stock <= 0 or handled_left() <= 0:
+                break
+            owner = (reg.companies.get(store.owner_id)
+                     if reg is not None else None)
+            if owner is None:
+                continue
+            qty = min(
+                dist.stock, handled_left(),
+                self.cw.warehouse_capacity_remaining(store, good),
+                max(0.0, float(owner.cash) / price))
+            if qty <= 0:
+                continue
+            paid, tax = self._transfer(
+                owner, dist_comp, qty * price, town,
+                "successor_store_sale")
+            if paid <= 0:
+                continue
+            qty = paid / price
+            store_stock_before = float(store.stock.get(good, 0.0))
+            store_basis_map = getattr(store, "cost_basis", None)
+            if store_basis_map is None:
+                store_basis_map = store.cost_basis = {}
+            store_basis_before = float(store_basis_map.get(good, 0.0))
+            fac.stock[good] = float(fac.stock.get(good, 0.0)) - qty
+            fac.sold[good] = fac.sold.get(good, 0.0) + qty
+            fac.trade_sold_amount += paid - tax
+            store.stock[good] = store_stock_before + qty
+            store.bought[good] = store.bought.get(good, 0.0) + qty
+            store.trade_bought_amount += paid
+            store_basis_map[good] = (
+                (store_stock_before * store_basis_before
+                 + qty * price) / (store_stock_before + qty))
+            dist.sold_total += qty
+            dist.sold_value += qty * price
+            dist.cash_ledger += paid - tax
+            dist.tax_withheld_on_sales += tax
+            dist.handling_earned += qty * BASE_HANDLING
+            dist.handled_total += qty
+            setattr(dist, "_handled_today",
+                    getattr(dist, "_handled_today", 0.0) + qty)
+            self._successor_sync(dist, fac)
+            self.successor_sales.append({
+                "day": day, "town": town, "good": good,
+                "link": "distributor_to_store",
+                "qty": qty, "price": price, "amount": paid,
+                "tax": tax, "seller_received": paid - tax,
+                "delivery_credit": 0.0,
+                "handling": qty * BASE_HANDLING,
+                "buyer_id": store.owner_id,
+                "seller_id": dist.company_id,
+                "basis_before": basis,
+                "basis_after": float(getattr(dist, "cost_basis", 0.0)),
+                "store_basis_after": store_basis_map[good],
+                "competence": self._competence(town)})
+
+    def _successor_scan_ok(self, town, good, day, scan, reg) -> bool:
+        """Warehouse-channel formation gate (register 6129):
+        cond1 verbatim + operating warehouse stock > 0 +
+        operating store cap_rem > 0 + no operating/pending
+        distributor + sponsor cash >= seed + staff headroom
+        >= 2 + storage rate town_fee x clearing < 0.50 that
+        day (per-day gate; >= 0.50 blocks that scan only)."""
+        if not scan["cond1"]:
+            return False
+        if any(d.town == town and d.good == good
+               and d.status != "closed"
+               for d in self.distributors.values()):
+            return False
+        wh_stock = sum(
+            float(f.stock.get(good, 0.0))
+            for f in self.cw.facilities.values()
+            if f.town == town and f.kind == "warehouse"
+            and f.status == "operating")
+        if wh_stock <= 0:
+            return False
+        store_cap_rem = sum(
+            self.cw.warehouse_capacity_remaining(f, good)
+            for f in self.cw.facilities.values()
+            if f.town == town and f.kind == "store"
+            and f.status == "operating")
+        if store_cap_rem <= 0:
+            return False
+        sellers = self._producers(town, good)
+        if not sellers or reg is None:
+            return False
+        sponsor_op = max(sellers, key=lambda op: op.effective_capacity)
+        sponsor = reg.company_for_source(sponsor_op.entity_id)
+        if sponsor is None or sponsor.cash < DISTRIBUTOR_SEED:
+            return False
+        try:
+            led = self.cw.ledgers[town]
+            pool = float(getattr(led, "labour_pool", 0.0))
+            employed = (float(getattr(led, "employed_lab", 0.0))
+                        + float(getattr(led, "employed_skilled", 0.0))
+                        + float(getattr(led, "construction_lab", 0.0))
+                        + float(getattr(
+                            led, "construction_skilled", 0.0)))
+            headroom = max(0.0, pool - employed)
+            if pool > 0 and headroom < DISTRIBUTOR_MIN_STAFF:
+                return False
+        except Exception:
+            pass
+        clearing = self._last_clearing.get((town, good))
+        if clearing is None or clearing <= 0:
+            return False
+        rate = float(scan.get("local_fee", 0.01)) * clearing
+        scan["storage_rate"] = rate
+        return rate < BASE_HANDLING
+
     def _food_stock_cap(self, town: str) -> float:
         """Realizable food stock cap for (town, food).
 
@@ -3798,9 +4192,17 @@ class MarketWorld:
         _store_owners = {
             f.owner_id for f in self.cw.facilities.values()
             if f.kind == "store" and f.status == "operating"}
+        _successor_dists = {
+            d.company_id for d in self.distributors.values()
+            if d.good in SUCCESSOR_GOODS and d.status != "closed"}
         for key, ph in list(self.pair_history.items()):
             buyer_id, seller_id, good, town = key
             if buyer_id == "household":
+                continue
+            if good in SUCCESSOR_GOODS and not getattr(
+                    self, "_successor_off", False) and (
+                    buyer_id in _successor_dists
+                    or seller_id in _successor_dists):
                 continue
             if good == "food" and buyer_id in _intermediation_buyers:
                 continue
@@ -4041,6 +4443,20 @@ class MarketWorld:
                                  if today_hist is not None else 0.0)
                 scan = self._niche_scan_record(
                     town, good, day, hist, today_surplus, reg)
+                # Successor S1: warehouse channel is the sole
+                # formation path for the wholesale goods; the
+                # arbitrage / live-surplus paths are disabled
+                # for them, other goods unchanged.
+                if good in SUCCESSOR_GOODS and not getattr(
+                        self, "_successor_off", False):
+                    if self._successor_scan_ok(
+                                town, good, day, scan, reg):
+                        scan["formation_path"] = "warehouse-channel"
+                        formed = self._form_distributor(
+                            town, good, day, reg, scan)
+                        scan["formed"] = formed
+                    self.niche_scans.append(scan)
+                    continue
                 # TC14 redesign Q1 (register 4184-4200): the
                 # live-surplus path does NOT form here. The tuple
                 # balance cannot tell whether a buy is possible
@@ -4133,6 +4549,16 @@ class MarketWorld:
             niche_evidence={k: float(v) for k, v in scan.items()
                             if isinstance(v, (int, float))},
             sponsor_id=sponsor.entity_id, sponsor_name=sponsor.name)
+        if good in SUCCESSOR_GOODS and not getattr(
+                self, "_successor_off", False):
+            # Pending premises state: 3 days x $50 from the
+            # distributor's own seed cash, then operating
+            # (staff already actually hired above). Facility
+            # is the stock authority from formation.
+            d.status = "pending"
+            d.premises_days_remaining = SUCCESSOR_PREMISES_DAYS
+            fac = self._successor_facility(d)
+            fac.status = "building"
         self.distributors[dist_id] = d
         self.events.append(
             f"Day {day}: distributor {name} forms on niche "
@@ -4172,6 +4598,36 @@ class MarketWorld:
     # -- distributor end-of-day ---------------------------------------------
     def _close_distributor_day(self, day: int, snap, reg) -> None:
         for d in list(self.distributors.values()):
+            if d.status == "pending" and not getattr(
+                    self, "_successor_off", False):
+                # Successor S1 premises: $50/day own cash; a
+                # short day stalls, never a backstop. Operating
+                # requires premises paid and staff >= 2 hired.
+                comp = reg.companies.get(d.company_id) if reg else None
+                if comp is None:
+                    continue
+                if comp.status == "closed":
+                    self._close_distributor(
+                        d, day, reg, reason="bankruptcy")
+                    continue
+                if comp.cash >= SUCCESSOR_PREMISES_DAILY:
+                    comp.cash -= SUCCESSOR_PREMISES_DAILY
+                    d.cash_ledger -= SUCCESSOR_PREMISES_DAILY
+                    d.premises_paid = float(
+                        getattr(d, "premises_paid", 0.0)) \
+                        + SUCCESSOR_PREMISES_DAILY
+                    d.premises_days_remaining = int(getattr(
+                        d, "premises_days_remaining", 0)) - 1
+                if int(getattr(d, "premises_days_remaining", 0)) <= 0 \
+                        and d.staff >= DISTRIBUTOR_MIN_STAFF:
+                    d.status = "operating"
+                    fac = self._successor_facility(d)
+                    fac.status = "operating"
+                    self.events.append(
+                        f"Day {day}: distributor {d.name} operating "
+                        f"(premises paid, staff {d.staff:.0f}).")
+                setattr(d, "_handled_today", 0.0)
+                continue
             if d.status != "operating":
                 continue
             comp = reg.companies.get(d.company_id) if reg else None
@@ -4190,6 +4646,10 @@ class MarketWorld:
             if comp.status == "closed":
                 self._close_distributor(d, day, reg, reason="bankruptcy")
                 continue
+            if d.good in SUCCESSOR_GOODS and not getattr(
+                    self, "_successor_off", False):
+                self._successor_reconcile(
+                    d, self._successor_facility(d))
             # Spoilage on closing stock (before storage fee).
             rate = SPOILAGE_RATE.get(d.good, 0.0)
             spoiled = d.stock * rate
@@ -4238,7 +4698,9 @@ class MarketWorld:
         # buyers, else spoil after the sale attempt. The day record
         # is updated so every identity still closes exactly.
         closure_sold = 0.0
-        if d.stock > 0 and comp is not None and reason != "bankruptcy":
+        if d.stock > 0 and comp is not None and reason != "bankruptcy" \
+                and (d.good not in SUCCESSOR_GOODS or getattr(
+                    self, "_successor_off", False)):
             clearing = rec.clearing_price if rec is not None else None
             if clearing is not None:
                 lots = self.backlog.get((d.town, d.good), [])
@@ -4292,6 +4754,15 @@ class MarketWorld:
             d.spoiled_total += d.stock
             self.mkt_spoiled_total += d.stock
             d.stock = 0.0
+        if d.good in SUCCESSOR_GOODS and not getattr(
+                self, "_successor_off", False):
+            fac = self._successor_facility(d)
+            if closure_spoiled > 0:
+                fac.loss[d.good] = (fac.loss.get(d.good, 0.0)
+                                    + closure_spoiled)
+            fac.stock[d.good] = 0.0
+            fac.status = "closed"
+            d.cost_basis = 0.0
         if rec is not None:
             rec.stock_close = 0.0
             rec.spoiled += closure_spoiled
@@ -4417,10 +4888,23 @@ class MarketWorld:
         # Stock identity per day record: closing = opening + bought
         # (spot + contract) - sold_from_stock - spoiled. Only
         # records with distributor activity can be non-trivial.
+        _s1_by_day = {}
+        for _row in getattr(self, "successor_sales", None) or []:
+            _k = (int(_row["day"]), str(_row["town"]),
+                  str(_row["good"]))
+            _b, _s = _s1_by_day.get(_k, (0.0, 0.0))
+            if _row["link"] == "warehouse_to_distributor":
+                _b += float(_row["qty"])
+            elif _row["link"] == "distributor_to_store":
+                _s += float(_row["qty"])
+            _s1_by_day[_k] = (_b, _s)
         worst_stock = 0.0
         for r in self.day_records:
+            _s1b, _s1s = _s1_by_day.get((r.day, r.town, r.good),
+                                        (0.0, 0.0))
             expect = (r.stock_open + r.flow_to_distributor
                       + r.flow_to_distributor_contract
+                      + _s1b - _s1s
                       - r.sold_from_stock - r.spoiled)
             gap = abs(r.stock_close - expect)
             worst_stock = max(worst_stock, gap)
@@ -4469,6 +4953,39 @@ class MarketWorld:
         checks.append(
             f"distributor stock identity checked on "
             f"{len(self.distributors)} distributors")
+        # Successor S1 facility identity: bought - sold - loss
+        # == stock per distributor facility/good, mirror ==
+        # authority, basis present whenever stock is held.
+        for d in self.distributors.values():
+            if d.good not in SUCCESSOR_GOODS or getattr(
+                    self, "_successor_off", False):
+                continue
+            fid = getattr(d, "facility_id", "") or ""
+            fac = self.cw.facilities.get(fid) if fid else None
+            if fac is None:
+                if d.status != "closed":
+                    gaps.append(
+                        f"successor distributor {d.name} has no "
+                        f"facility record")
+                continue
+            fstock = float(fac.stock.get(d.good, 0.0))
+            fexpect = (float(fac.bought.get(d.good, 0.0))
+                       - float(fac.sold.get(d.good, 0.0))
+                       - float(fac.loss.get(d.good, 0.0))
+                       + float(fac.recycled.get(d.good, 0.0)))
+            if abs(fstock - fexpect) > TOL:
+                gaps.append(
+                    f"successor facility {d.name} stock off by "
+                    f"{fstock - fexpect:.6f}")
+            if abs(d.stock - fstock) > TOL:
+                gaps.append(
+                    f"successor distributor {d.name} mirror off "
+                    f"by {d.stock - fstock:.6f}")
+            if fstock > 0 and float(
+                    getattr(d, "cost_basis", 0.0)) <= 0:
+                gaps.append(
+                    f"successor distributor {d.name} holds "
+                    f"basis-less stock {fstock:.6f}")
         # Demand/backlog account is proved exactly per record above
         # (gap_demand); this block is intentionally removed, not
         # weakened: the residual form it replaced is not an identity.

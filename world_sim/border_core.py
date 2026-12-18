@@ -39,7 +39,7 @@ from typing import Dict, List, Optional, Tuple
 from world_sim.country_registry import get_registry
 from world_sim.market import (
     GOODS, REF_PRICE, DISTRIBUTOR_SEED, DISTRIBUTOR_MIN_STAFF,
-    DISTRIBUTOR_UNITS_PER_STAFF, Distributor,
+    DISTRIBUTOR_UNITS_PER_STAFF, Distributor, SUCCESSOR_GOODS,
 )
 from world_sim.emergent_generation import TRANSFORMS
 from world_sim.transport_leg import (
@@ -1103,6 +1103,24 @@ class BorderCoreWorld:
                 "value_dollars": value_dollars,
                 "value_exporter_currency": s.price_foreign * delivered})
 
+    def _successor_border_guarded(self, good: str) -> bool:
+        """Successor S1 border guard (register 6137), one predicate
+        for every site: the good is an S1 good and S1 is not
+        both-links-off. Keyed to the GOOD, never to facility
+        presence -- a cross-border-formed or not-yet-migrated
+        distributor has no facility, and those are exactly the
+        records the guard exists for. Single-link controls
+        (_successor_wh_off / _successor_store_off) do not release
+        it, because the facility stays the stock authority under
+        both; both-off restores legacy border behaviour exact.
+        S1 is same-town v1 (6125/6131), so distributor imports
+        stay filed-0 until the inter-town lane designs landed
+        basis, staging capacity/cash reservation, premises, the
+        exporter debit, and row timing by name."""
+        return (good in SUCCESSOR_GOODS
+                and not getattr(self._market(), "_successor_off",
+                                False))
+
     def _deliver_goods(self, s: BorderShipment, qty: float) -> None:
         """Goods to the importer: a distributor importer stocks
         them (sold domestically by the next market day); a spot
@@ -1116,6 +1134,18 @@ class BorderCoreWorld:
         dist = market._distributor_for(s.dest, s.good) \
             if hasattr(market, "_distributor_for") else None
         reg = market._registry()
+        if (dist is not None and dist.status == "operating"
+                and dist.company_id == s.importer_id
+                and self._successor_border_guarded(s.good)):
+            # Selection makes this unreachable in a correct run; a
+            # shipment staged under other rules and resumed, or a
+            # future caller, must be loud instead of crediting a
+            # mirror the next successor sync silently deletes.
+            raise RuntimeError(
+                f"border shipment {s.shipment_id} would deliver "
+                f"guarded successor good {s.good} to distributor "
+                f"{s.importer_id} in {s.dest} (register 6137); "
+                f"distributor imports are filed-0")
         if (dist is not None and dist.status == "operating"
                 and reg is not None
                 and reg.companies.get(dist.company_id) is not None
@@ -1204,8 +1234,12 @@ class BorderCoreWorld:
             if hasattr(market, "_distributor_for") else None
         if (dist is not None and dist.status == "operating"
                 and reg is not None
-                and reg.companies.get(dist.company_id) is not None):
+                and reg.companies.get(dist.company_id) is not None
+                and not self._successor_border_guarded(good)):
             return reg.companies[dist.company_id], "distributor"
+        # A guarded good falls through to the spot backlog buyer;
+        # household-only shortage returns no importer, exactly as
+        # when no distributor exists.
         lots = market.backlog.get((town, good), [])
         best = None
         best_qty = -1.0
@@ -1407,6 +1441,23 @@ class BorderCoreWorld:
         importer, kind = self._importer_company(imp_town, good)
         if importer is None:
             return "no_importer_company"
+        if kind == "spot" and self._successor_border_guarded(good):
+            # Shortage includes household demand, so without this
+            # cap a guarded shipment would stage household-sized
+            # quantities to a small company buyer and the excess
+            # over its lots would vanish into importer-owned stock
+            # no system holds. Cap at the buyer's OWN lots for
+            # (town, good), before the permit. S1-only; other goods
+            # keep today's behaviour and trajectories. Lots draining
+            # domestically in transit can still leave a residual --
+            # that pre-exists for every spot good and the delivery
+            # event names it.
+            own = sum(float(lot.qty) for lot in
+                      self._market().backlog.get((imp_town, good), [])
+                      if str(lot.buyer) == str(importer.entity_id))
+            qty = min(qty, own)
+            if qty <= 0:
+                return "qty_zero"
         # Trader permit (exporter, routed in the exporting country).
         permit = self._trader_permit(exporter, exp_town, imp_c, good,
                                      priced["landed_unit"] * qty)
@@ -1622,6 +1673,12 @@ class BorderCoreWorld:
             if len(dayset) < CB_MIN_SPREAD_DAYS:
                 continue
             exp_c, exp_town, imp_c, imp_town, good = key
+            if self._successor_border_guarded(good):
+                # No border-formed S1 distributor: it would have no
+                # premises, warehouse/store/storage gate, staff
+                # floor, or facility, and could block the domestic
+                # niche scan. Domestic formation keeps its gates.
+                continue
             if (hasattr(market, "_distributor_for")
                     and market._distributor_for(imp_town, good)
                     is not None):
@@ -2282,6 +2339,22 @@ class BorderCoreWorld:
                         break
                 if len(gaps) == _before:
                     checks.append("legacy tariff_schedule is 0.0")
+        _before = len(gaps)
+        # Successor border guard (register 6137): selection never
+        # stages a guarded good to a distributor, so any such
+        # shipment came from a checkpoint or a future caller and
+        # is a gap named by shipment id, whatever its status.
+        for s in self.shipments.values():
+            if (s.kind == "distributor"
+                    and self._successor_border_guarded(s.good)):
+                gaps.append(
+                    f"shipment {s.shipment_id} stages guarded "
+                    f"successor good {s.good} to distributor "
+                    f"{s.importer_id} in {s.dest}; distributor "
+                    f"imports are filed-0 (register 6137)")
+        if len(gaps) == _before:
+            checks.append("border successor guard holds: no guarded "
+                          "distributor shipments")
         return (not gaps), checks, gaps
 
     # -- step ---------------------------------------------------------------

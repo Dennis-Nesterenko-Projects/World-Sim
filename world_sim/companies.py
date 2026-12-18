@@ -258,7 +258,7 @@ import random
 from dataclasses import dataclass, field
 from typing import Dict, List, Optional, Tuple
 
-from world_sim.construction import CFacility
+from world_sim.construction import CFacility, _successor_off
 from world_sim.courts import JusticeWorld
 from world_sim.modules import ModuleBook
 from world_sim.services import SERVICE_NEEDS, TOWN_POPULATION, TOWNS
@@ -3328,6 +3328,11 @@ class CompaniesWorld:
         # housing_material only, so a food floor's funding cap
         # would strand after the $1,000 float; the floor is a later
         # market.py extension, not copied here.
+        # Successor S1 both-off (register 6132): no tools /
+        # housing_material shelf capacity is added at formation
+        # or by the legacy setdefault below -- legacy food-only
+        # capacity exact. Single-link controls keep the shelf.
+        _shelf_off = _successor_off(self.cw)
         for town in self.cw.towns:
             if any(s.town == town for s in self.stores):
                 continue
@@ -3384,12 +3389,21 @@ class CompaniesWorld:
             self.cw.facilities[comp.entity_id] = CFacility(
                 entity_id=comp.entity_id, town=town, kind="store",
                 owner_id=comp.entity_id, owner_kind="company",
-                capacity={"food": 100.0},
+                capacity=({"food": 100.0} if _shelf_off else
+                          {"food": 100.0, "tools": 100.0,
+                           "housing_material": 100.0}),
                 stock={}, provisions={"covered", "dry"},
                 formed_day=self.day)
             self.events.append(
                 f"day {self.day}: store formed in {town} "
                 f"(unmet household food demand {demand:.1f} units)")
+        # Successor S1 (register 6130): legacy store
+        # facilities gain the building-goods shelf capacity
+        # exactly once (setdefault is a no-op thereafter).
+        for _fac in self.cw.facilities.values():
+            if _fac.kind == "store" and not _shelf_off:
+                _fac.capacity.setdefault("tools", 100.0)
+                _fac.capacity.setdefault("housing_material", 100.0)
         # Premises, then operating.
         for st in list(self.stores):
             comp = self.registry.companies[st.company_id]

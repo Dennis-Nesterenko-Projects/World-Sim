@@ -1641,6 +1641,35 @@ class TransportLegWorld:
         maint = dist * SPECS[spec]["maint"] / SPECS[spec]["speed"]
         return fuel + wage + maint
 
+    def _successor_stock_guarded(self, d) -> bool:
+        """Successor S1 guard (register 6131): operating
+        distributor CFacility stock of a wholesale good
+        (tools / housing_material) never leaves inter-town
+        on the transport leg -- shipment creation, backhaul
+        and the contract path all exclude it before any
+        stock drain or cash movement. Same-town wholesale
+        links are its only exit besides spoilage/closure;
+        inter-town named-good movement stays filed-0 until
+        its own lane. Keyed to the facility record, not
+        company kind alone: a legacy distributor with no
+        S1 facility, any other good, and the both-off
+        control are untouched."""
+        if getattr(d, "good", "") not in (
+                "tools", "housing_material"):
+            return False
+        if getattr(d, "status", "") != "operating":
+            return False
+        if getattr(self.base, "_successor_off", False):
+            return False
+        fid = getattr(d, "facility_id", "") or ""
+        if not fid:
+            return False
+        fac = getattr(self.cw, "facilities", {}).get(fid)
+        return (fac is not None
+                and getattr(fac, "kind", "") == "distributor"
+                and getattr(fac, "status", "") == "operating"
+                and getattr(fac, "town", "") == d.town)
+
     def _scan_backhaul(self) -> None:
         """Return-leg decision for every delivered vehicle sitting at
         a non-home town: scan contract -> distributor -> spot ->
@@ -1690,7 +1719,8 @@ class TransportLegWorld:
             if not loaded and not has_staged_backhaul:
                 for d in self.base.distributors.values():
                     if d.town != town or d.status != "operating" \
-                            or d.stock <= 0:
+                            or d.stock <= 0 \
+                            or self._successor_stock_guarded(d):
                         continue
                     if not self._shortage_signal(home, d.good):
                         continue
@@ -1880,7 +1910,9 @@ class TransportLegWorld:
                                     and d.status == "operating":
                                 dist_seller = d
                                 break
-                        if dist_seller is not None and dist_seller.stock > 0:
+                        if dist_seller is not None and dist_seller.stock > 0 \
+                                and not self._successor_stock_guarded(
+                                    dist_seller):
                             avail = dist_seller.stock
                             source = "distributor_stock"
                         else:
@@ -1915,7 +1947,8 @@ class TransportLegWorld:
                 if self._shortage_signal(dest, good):
                     for d in self.base.distributors.values():
                         if d.town == dest or d.status != "operating" \
-                                or d.good != good or d.stock <= 0:
+                                or d.good != good or d.stock <= 0 \
+                                or self._successor_stock_guarded(d):
                             continue
                         if _creg.country_of_town(d.town) != \
                                 _creg.country_of_town(dest):
