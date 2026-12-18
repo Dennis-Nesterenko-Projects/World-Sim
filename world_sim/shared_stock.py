@@ -157,6 +157,17 @@ class SharedStockBook:
         # quadratic over the run).
         self._inst_world = False
         self.gaps: List[str] = []
+        # Successor S1 sale terms (register 6136): the book
+        # aggregates market.successor_sales ITSELF, with no helper
+        # shared with market.py -- the duplicate derivation is what
+        # caught this stale reader, and a shared helper would make
+        # both validators share one failure mode. A cursor consumes
+        # only new rows each step (never a daily rescan), and the
+        # per-(day, town, good) [buys, sales] terms stay available
+        # if a day steps twice.
+        self._successor_cursor: int = 0
+        self._successor_terms: Dict[Tuple[int, str, str],
+                                    List[float]] = {}
 
     # -- joining ------------------------------------------------------
     def _town_stock(self, town: str, good: str) -> float:
@@ -240,12 +251,55 @@ class SharedStockBook:
                 return r
         return None
 
+    def _consume_successor_rows(self) -> None:
+        """Fold new successor_sales rows into the book's own terms.
+
+        Known link kinds are three (register 6137):
+        warehouse_to_distributor and distributor_to_store are the
+        two day terms of the stock identity; transport_exit is
+        known but NOT a day term, because an external drain lands
+        between market days and enters the next day's stock_open.
+        Any other kind fails loud as a validation gap, so a future
+        link cannot leave this reader silently stale again.
+        """
+        rows = getattr(self.market, "successor_sales", None) or []
+        # Pre-6136 checkpoints lack the cursor/terms attributes.
+        if not hasattr(self, "_successor_cursor"):
+            self._successor_cursor = 0
+            self._successor_terms = {}
+        if self._successor_cursor > len(rows):
+            self.gaps.append(
+                f"successor_sales shrank to {len(rows)} rows below "
+                f"the book cursor {self._successor_cursor}")
+            self._successor_cursor = len(rows)
+        while self._successor_cursor < len(rows):
+            row = rows[self._successor_cursor]
+            self._successor_cursor += 1
+            link = str(row.get("link", ""))
+            if link == "transport_exit":
+                continue
+            if link not in ("warehouse_to_distributor",
+                            "distributor_to_store"):
+                self.gaps.append(
+                    f"unknown successor link kind {link!r} on day "
+                    f"{row.get('day')} for {row.get('town')}:"
+                    f"{row.get('good')}; the shared book cannot "
+                    f"check an identity it does not know")
+                continue
+            key = (int(row["day"]), str(row["town"]), str(row["good"]))
+            terms = self._successor_terms.setdefault(key, [0.0, 0.0])
+            if link == "warehouse_to_distributor":
+                terms[0] += float(row["qty"])
+            else:
+                terms[1] += float(row["qty"])
+
     def step(self, day: int) -> None:
         """Join today's five figures into the shared records."""
         self.day = day
         if self.market is None:
             self.gaps.append(f"day {day}: no market world to join")
             return
+        self._consume_successor_rows()
         # Today's day records, indexed once (the list grows daily;
         # a per-pair scan would be quadratic over the run).
         today = {(r.town, r.good): r
@@ -310,9 +364,12 @@ class SharedStockBook:
             if r is not None:
                 filled = float(r.flow_to_buyers) + float(r.sold_from_stock)
                 rec.market_filled += filled
+                _s1_buys, _s1_sales = self._successor_terms.get(
+                    (day, town, good), (0.0, 0.0))
                 expect = (float(r.stock_open)
                           + float(r.flow_to_distributor)
                           + float(r.flow_to_distributor_contract)
+                          + _s1_buys - _s1_sales
                           - float(r.sold_from_stock)
                           - float(r.spoiled))
                 sale_gap = abs(float(r.stock_close) - expect)
