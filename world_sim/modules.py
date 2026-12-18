@@ -354,6 +354,22 @@ def _market_day_snapshot(market, town: str, kind: str,
     buys = (float(getattr(rec, "flow_to_distributor", 0.0) or 0.0)
             + float(getattr(rec, "flow_to_distributor_contract", 0.0) or 0.0))
     sales = float(getattr(rec, "sold_from_stock", 0.0) or 0.0)
+    if kind in ("tools", "housing_material") and not (
+            getattr(market, "_successor_off", False)
+            or getattr(market, "_successor_book_off", False)):
+        # Successor S2 attribution (register 6136/6138): the
+        # warehouse-channel legs bypass the day-record flows, so
+        # the trigger snapshot reads the successor rows for that
+        # town-day directly. Retail is not a distributor sale.
+        _rows = getattr(market, "successor_sales", None) or []
+        buys = sum(float(r["qty"]) for r in _rows
+                   if r.get("link") == "warehouse_to_distributor"
+                   and r.get("town") == town and r.get("good") == kind
+                   and int(r.get("day", -1)) == day)
+        sales = sum(float(r["qty"]) for r in _rows
+                    if r.get("link") == "distributor_to_store"
+                    and r.get("town") == town and r.get("good") == kind
+                    and int(r.get("day", -1)) == day)
     return (getattr(rec, "clearing_price", None),
             getattr(rec, "ask_mean", None), buys, sales)
 

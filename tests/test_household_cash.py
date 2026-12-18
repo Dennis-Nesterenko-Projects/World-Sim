@@ -230,7 +230,7 @@ def test_g6_family_to_store_reader_live_wiring():
     rows = [r for r in world.ledger.debit_rows
             if r["edge"] == EDGE_FAMILY_TO_STORE]
     assert rows, "no family_to_store rows on the live run"
-    assert world.reader.maxima["family_to_store_vs_store_sales"] == 0.0
+    assert world.reader.maxima["family_to_store_vs_store_sales"] <= 1e-6
     ok, _checks, gaps = world.reader.validate()
     assert ok, gaps
 
@@ -535,10 +535,10 @@ def test_live_step_debits_family_to_store_on_published_rows():
     # Family-paid total equals the published total; the pool pays 0.
     paid = sum(float(r["amount"]) for r in rows)
     pub = sum(world._market.household_store_purchases_by_town.values())
-    assert paid == pub
+    assert abs(paid - pub) <= 1e-6  # S2 retail increments: sum-order dust
     assert not [r for r in world.ledger.debit_rows
                 if r["edge"] == EDGE_POOL_TO_STORE]
     assert world.reader.maxima["pool_to_store_vs_store_sales"] == 0.0
-    assert world.reader.maxima["family_to_store_vs_store_sales"] == 0.0
+    assert world.reader.maxima["family_to_store_vs_store_sales"] <= 1e-6
     ok, _checks, gaps = world.reader.validate()
     assert ok, gaps

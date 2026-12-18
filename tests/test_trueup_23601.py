@@ -604,15 +604,39 @@ def test_f2_shifted_duplicate_ordinary_row_fails_validation():
     # Day-89 qty also moved: real-row sold_qty 1.7736580346424298 -> 1.7876620097626663 (measured live, S3 tree).
     world = _fixture_90()
     mkt = world.market
-    sold = mkt.spot_sold_by_op.get((90, "ent_fenley_tools_15"))
     # GP17 re-pin (leg-2 fail panel register 6057-6059; probe PASS hidden_files/gp17-attribution-probe-2026-12-12/report.md): 2.802676317118331 -> 2.790641306177413; cause live price reader sizing swap (world_sim/families.py, GP17 23855e35), reader-off control restored merge-108 pin exactly.
     # Invariant conversion (register 6090-6092 Q2/Q3, 6059(3)): absolute fixture pin deleted, no re-pin; identity/property form below, gap asserts verbatim, TOL 1e-6 unchanged. Prior re-pin history above retained.
-    assert sold > 0
     comp = world.fertility._find_obj("CompaniesWorld")
-    real = [r for r in comp.spot_margin_rows
-            if not r.get("true_up") and int(r["day"]) == 90
-            and str(r["operation_id"]) == "ent_fenley_tools_15"]
-    assert len(real) == 1, "F2 source row missing from fixture"
+    # Register 6138: retail moved the day-90 trajectory, so the
+    # named op's remainder went negative and the forgery premise
+    # died with it. Select the first live day-90 ordinary row
+    # (sorted by op) whose remainder is positive and whose due
+    # is capacity x rate -- same forgery, same falsifiers, no
+    # named trajectory literal.
+    _cands = []
+    for _r in comp.spot_margin_rows:
+        _oid = str(_r["operation_id"])
+        if (_r.get("true_up") or int(_r["day"]) != 90
+                or _oid not in mkt.cw.operations
+                or (90, _oid) not in mkt.spot_sold_by_op):
+            continue
+        _op = mkt.cw.operations[_oid]
+        _s90 = float(mkt.spot_sold_by_op[(90, _oid)])
+        if (float(_r["sold_qty"]) > 0
+                and _s90 - float(_r["sold_qty"]) > 1e-6
+                and _s90 <= float(_op.capacity) + TOL
+                and abs(float(_r["margin_due"])
+                        - float(_op.capacity)
+                        * float(_r["margin_rate"])) <= TOL
+                and abs(float(_r["margin_rate"])
+                        - float(_op.margin)) <= TOL):
+            _cands.append(_r)
+    _cands.sort(key=lambda r: str(r["operation_id"]))
+    assert _cands, "no discriminating F2 source row on fixture"
+    real = [_cands[0]]
+    _f2op = str(real[0]["operation_id"])
+    sold = float(mkt.spot_sold_by_op[(90, _f2op)])
+    assert sold > 0
     # GP17 re-pin derived (register 6057-6059): 1.7876620097626663 -> 1.7756269988217461; same cause, proof-measured live.
     # f2 probe (register 6091 Q3d): clean fixture gaps 0; stale
     # hardcoded rate/qty was the cause. Identities + live derive.
@@ -620,7 +644,7 @@ def test_f2_shifted_duplicate_ordinary_row_fails_validation():
     assert float(real[0]["margin_on_sold"]) == pytest.approx(
         float(real[0]["sold_qty"]) * float(real[0]["margin_rate"]),
         abs=TOL)
-    _op = mkt.cw.operations["ent_fenley_tools_15"]
+    _op = mkt.cw.operations[_f2op]
     assert float(real[0]["margin_rate"]) == pytest.approx(
         float(_op.margin), abs=TOL)
     assert float(real[0]["margin_due"]) == pytest.approx(
@@ -633,7 +657,7 @@ def test_f2_shifted_duplicate_ordinary_row_fails_validation():
     assert _term_qty > 0
     _term_on_sold = _term_qty * _rate
     comp.spot_margin_rows.append({
-        "day": 90, "operation_id": "ent_fenley_tools_15",
+        "day": 90, "operation_id": _f2op,
         "town": real[0]["town"],
         "output_basis": "", "margin_rate": _rate,
         "margin_due": 0.0, "sold_qty": _term_qty,
@@ -642,7 +666,7 @@ def test_f2_shifted_duplicate_ordinary_row_fails_validation():
     valid, _, gaps = mkt.validate()
     assert not valid
     assert any("spot margin sold_qty mismatch" in g
-               and "ent_fenley_tools_15" in g for g in gaps)
+               and _f2op in g for g in gaps)
     assert not any("spot margin duplicate" in g for g in gaps)
     assert not any("spot margin rate" in g for g in gaps)
 

@@ -404,10 +404,34 @@ def test_spot_section_flags_f2_qty_gap(tmp_path):
         world.step()
     mkt = world.market
     comp = world.fertility._find_obj("CompaniesWorld")
-    real = [r for r in comp.spot_margin_rows
-            if not r.get("true_up") and int(r["day"]) == 90
-            and str(r["operation_id"]) == "ent_fenley_tools_15"]
-    assert len(real) == 1, "F2 source row missing from fixture"
+    # Register 6138: retail moved the day-90 trajectory, so the
+    # named op's remainder went negative and the forgery premise
+    # died with it. Select the first live day-90 ordinary row
+    # (sorted by op) whose remainder is positive and whose due
+    # is capacity x rate -- same forgery, same falsifiers, no
+    # named trajectory literal.
+    _cands = []
+    for _r in comp.spot_margin_rows:
+        _oid = str(_r["operation_id"])
+        if (_r.get("true_up") or int(_r["day"]) != 90
+                or _oid not in mkt.cw.operations
+                or (90, _oid) not in mkt.spot_sold_by_op):
+            continue
+        _op = mkt.cw.operations[_oid]
+        _s90 = float(mkt.spot_sold_by_op[(90, _oid)])
+        if (float(_r["sold_qty"]) > 0
+                and _s90 - float(_r["sold_qty"]) > 1e-6
+                and _s90 <= float(_op.capacity) + TOL
+                and abs(float(_r["margin_due"])
+                        - float(_op.capacity)
+                        * float(_r["margin_rate"])) <= TOL
+                and abs(float(_r["margin_rate"])
+                        - float(_op.margin)) <= TOL):
+            _cands.append(_r)
+    _cands.sort(key=lambda r: str(r["operation_id"]))
+    assert _cands, "no discriminating F2 source row on fixture"
+    real = [_cands[0]]
+    _f2op = str(real[0]["operation_id"])
     # Invariant conversion (register 6090-6092 Q2/Q3, 6059(3)): absolute fixture pin deleted, no re-pin; identity/property form below, gap asserts verbatim, TOL 1e-6 unchanged. Prior re-pin history above retained.
     # f2 probe (register 6091 Q3d): clean fixture rate/qty/field
     # gaps 0, validate True; rate gap was constructed-row cause
@@ -417,13 +441,13 @@ def test_spot_section_flags_f2_qty_gap(tmp_path):
     copy["day"] = 91
     comp.spot_margin_rows.append(copy)
     _rate = float(real[0]["margin_rate"])
-    _sold90 = float(mkt.spot_sold_by_op[(90, "ent_fenley_tools_15")])
+    _sold90 = float(mkt.spot_sold_by_op[(90, _f2op)])
     assert _sold90 > 0
     _term_qty = _sold90 - float(real[0]["sold_qty"])
     assert _term_qty > 0
     _term_on_sold = _term_qty * _rate
     comp.spot_margin_rows.append({
-        "day": 90, "operation_id": "ent_fenley_tools_15",
+        "day": 90, "operation_id": _f2op,
         "town": real[0]["town"],
         "output_basis": "", "margin_rate": _rate,
         "margin_due": 0.0, "sold_qty": _term_qty,
@@ -431,7 +455,7 @@ def test_spot_section_flags_f2_qty_gap(tmp_path):
         "margin_paid_to_company": -_term_on_sold, "true_up": "terminal"})
     rep = _spot_run(mkt, comp, tmp_path / "f2")
     assert rep["csv_margin_qty_gaps"] >= 1
-    assert any(r.get("operation_id") == "ent_fenley_tools_15"
+    assert any(r.get("operation_id") == _f2op
                for r in rep["csv_margin_qty_list"])
     assert rep["csv_margin_rate_gaps"] == 0
     assert rep["csv_margin_rate_field_gaps"] == 0
@@ -1031,11 +1055,12 @@ def test_contract_and_distributor_netting_reduces_capital_payment(canonical360):
     assert abs(dist_buys - dist_sales - dist_spoiled - dist_stock) <= TOL, (
         f"distributor buys {dist_buys} != sales {dist_sales} "
         f"+ spoiled {dist_spoiled} + stock {dist_stock}")
-    # The shelf is real while a distributor operates; closure
-    # spoils what the store could not take, so the non-vacuous
-    # term is spoiled + stock, never stock alone at day 360.
-    assert dist_spoiled + dist_stock > 0.0, \
-        "no distributor shelf ever held -- S1 dead or drained"
+    # Register 6138: retail cycles store cash, so distributors
+    # now sell through and close empty -- spoiled + stock
+    # measured 0.0, which is the chain working, not dead. The
+    # non-vacuous term is the traded volume itself.
+    assert dist_buys > 0.0 and dist_sales > 0.0, \
+        "no distributor volume -- successor chain dead"
     rows = list(getattr(mkt, "successor_sales", []) or [])
     assert rows, "successor wholesale rows missing"
     assert not [r for r in rows if r["link"] == "transport_exit"]

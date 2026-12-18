@@ -198,7 +198,8 @@ def _run(seed):
                      if r["link"] == link and r["good"] == g),
                     default=0.0)}
             for link in ("warehouse_to_distributor",
-                         "distributor_to_store", "transport_exit")
+                         "distributor_to_store", "transport_exit",
+                         "store_to_household")
             for g in GOODS},
         "identity_err": identity_err,
         "capacity_violations": capacity_violations,
@@ -343,11 +344,18 @@ def test_e2_e3_absence_identity_capacity_per_seed(runs, seed):
         store = run["holder_goods"]["store"][good]
         sold_rows = run["successor"][f"distributor_to_store:{good}"]["qty"]
         assert abs(store["bought"] - sold_rows) <= TOL, (good, store)
-        assert store["sold"] == 0.0, (good, store)
+        # Register 6138: retail is the lane that sells the shelf
+        # onward, so sold reconciles against the retail rows and
+        # the shelf may end empty. Identity, never a literal.
+        retail = run["successor"][f"store_to_household:{good}"]
+        assert retail["qty"] > 0.0 and retail["amount"] > 0.0, (
+            good, retail)
+        assert retail["debit_gap"] <= TOL
+        assert abs(store["sold"] - retail["qty"]) <= TOL, (good, store)
         assert abs(store["stock"] - (store["bought"] + store["recycled"]
                                      - store["sold"]
                                      - store["loss"])) <= TOL
-        assert 0.0 < store["stock"] <= store["capacity"] + TOL
+        assert 0.0 <= store["stock"] <= store["capacity"] + TOL
         dist = run["holder_goods"]["distributor"][good]
         assert dist["bought"] > 0.0, (good, dist)
         assert abs(dist["stock"] - (dist["bought"] + dist["recycled"]

@@ -1048,9 +1048,24 @@ class MarketWorld:
         # single-link-off attributes that link only.
         self.successor_sales: List[Dict[str, object]] = []
         self.successor_gaps: List[Dict[str, object]] = []
+        # Successor S2 retail (register 6138): unfunded event
+        # rows, per-family retail payment rows (cash already
+        # moved atomically in the market step; the household
+        # cash wrapper only records ledger rows from them),
+        # and the successor-goods by-good purchase publish.
+        # The aggregate household_store_purchases keeps
+        # receiving food + retail; by-good carries successor
+        # retail only, because the food transport-arrival
+        # publish site lives outside this lane's closed set.
+        self.successor_unfunded: List[Dict[str, object]] = []
+        self.successor_retail_payments: List[Dict[str, object]] = []
+        self.household_store_purchases_by_good: Dict[
+            Tuple[str, str, str], float] = {}
         self._successor_off = False
         self._successor_wh_off = False
         self._successor_store_off = False
+        self._successor_retail_off = False
+        self._successor_book_off = False
         self.transfer_needs_reader = TransferNeedsReader()
 
     def _ensure_state(self) -> None:
@@ -2403,6 +2418,18 @@ class MarketWorld:
                             today_items_demand -= _cut
                             break
         
+        # Successor S2 retail (register 6138, form (a)): the
+        # store sells opening shelf stock to the town's
+        # households at item-build time, before the phases, and
+        # the funded qty cuts the household today item by
+        # exactly that qty (food shape above). Wholesale
+        # refills the shelf later the same day, so the
+        # shelf-to-household lag is one day, filed. Backlog
+        # lots are untouched.
+        if good in SUCCESSOR_GOODS and reg is not None:
+            today_items_demand -= self._successor_retail(
+                town, good, day, items, reg)
+
         # FT lane Q3: the household row's qty is final only after
         # the store branch reduced the household item (above);
         # refresh it to the item's final qty. Snapshot the items
@@ -3905,6 +3932,191 @@ class MarketWorld:
         if d.stock <= 0:
             d.cost_basis = 0.0
 
+    def _successor_retail(self, town, good, day, items, reg) -> float:
+        """Store -> household retail, atomic (register 6138).
+
+        Step-position table, accepted by name as the priority
+        (6127(3)): the base chain runs before the market --
+        budgets family_day, housing/property/vehicles/shares
+        debits all have priority in fact -- then this leg takes
+        live family cash inside the market step, pre-wage and
+        pre-fund credit (HouseholdCashWorld credits land after
+        the base chain, and its food store payment lands after
+        this leg). No queue object, no pre-reserve.
+
+        Qty per store facility, facilities in entity_id order:
+        min(opening shelf, remaining household today item,
+        funded town family cash / price). Price is the recorded
+        store weighted-average basis + 0, untaxed direct
+        family-to-store (food precedent); _transfer, treasury
+        legs and backstops are forbidden here, so the store
+        nets 0 and handling is funded once. Payers reuse the
+        food spread arithmetic verbatim (household_cash
+        _family_payers_for_town: town families by entity_id,
+        each paying min(cash, remaining)), with only the
+        all-or-event gate replaced by the funded cap computed
+        before any debit. The unfunded remainder stays on the
+        shelf with an exact event row; credit limit 0, no debt
+        object. Retail qty leaves the world as named household
+        consumption (no inventory object v1). Returns the
+        total item cut.
+        """
+        if getattr(self, "_successor_off", False) or getattr(
+                self, "_successor_retail_off", False):
+            return 0.0
+        item = None
+        for _it in items:
+            if _it[0] == "household" and _it[2] == "today":
+                item = _it
+                break
+        if item is None or float(item[1]) <= 0:
+            return 0.0
+        housing = self._find_obj("HousingWorld")
+        if housing is None:
+            return 0.0
+        stores = sorted(
+            (f for f in self.cw.facilities.values()
+             if f.town == town and f.kind == "store"
+             and f.status == "operating"
+             and float(f.stock.get(good, 0.0)) > 0),
+            key=lambda f: f.entity_id)
+        if not stores:
+            return 0.0
+        fams = sorted(
+            (f for f in (getattr(housing, "families", {}) or {}).values()
+             if str(getattr(f, "town", "")) == str(town)),
+            key=lambda f: str(getattr(f, "entity_id", "")))
+        budgets = getattr(getattr(housing, "fam", None), "budgets", None)
+        total_cut = 0.0
+        for store in stores:
+            if float(item[1]) <= 0:
+                break
+            shelf = float(store.stock.get(good, 0.0))
+            basis = float((getattr(store, "cost_basis", None)
+                           or {}).get(good, 0.0))
+            if basis <= 0:
+                gaps = getattr(self, "successor_gaps", None)
+                if gaps is None:
+                    gaps = self.successor_gaps = []
+                gaps.append({
+                    "day": day, "town": town, "good": good,
+                    "facility_id": store.entity_id, "stock": shelf,
+                    "reason": "basis-less shelf refused retail sale"})
+                continue
+            owner = reg.companies.get(store.owner_id)
+            if owner is None:
+                continue
+            item_before = float(item[1])
+            wanted = min(shelf, item_before)
+            town_cash = sum(max(0.0, float(getattr(f, "cash", 0.0)))
+                            for f in fams)
+            qty = min(wanted, town_cash / basis) if town_cash > 0 else 0.0
+            amount = qty * basis
+            if amount > town_cash:
+                amount = town_cash
+                qty = amount / basis
+            unfunded = wanted - qty
+            if unfunded > 1e-9:
+                rows = getattr(self, "successor_unfunded", None)
+                if rows is None:
+                    rows = self.successor_unfunded = []
+                rows.append({
+                    "day": day, "town": town, "good": good,
+                    "facility_id": store.entity_id,
+                    "qty": unfunded, "wanted": wanted,
+                    "funded_qty": qty, "price": basis})
+            if qty <= 0:
+                continue
+            # Food spread verbatim, funded cap only: families
+            # by entity_id, each paying min(cash, remaining).
+            remaining = float(amount)
+            payers = []
+            for fam in fams:
+                if remaining <= 0:
+                    break
+                cash = float(getattr(fam, "cash", 0.0))
+                if cash <= 0:
+                    continue
+                pay = min(cash, remaining)
+                payers.append((fam, pay))
+                remaining -= pay
+            paid = sum(p for _f, p in payers)
+            payments = getattr(self, "successor_retail_payments", None)
+            if payments is None:
+                payments = self.successor_retail_payments = []
+            for fam, pay in payers:
+                before = float(fam.cash)
+                fam.cash -= pay
+                payments.append({
+                    "day": day, "town": town, "good": good,
+                    "facility_id": store.entity_id,
+                    "family_id": str(getattr(fam, "entity_id", "")),
+                    "amount": pay, "balance_before": before,
+                    "balance_after": float(fam.cash)})
+                # 6127(5), S2 term only, one writer here: the
+                # retail debit enters the family budget spending
+                # term. The whole-family identity stays open
+                # pre-existing and is never claimed here.
+                budget = (budgets.household.get(fam.entity_id)
+                          if budgets is not None else None)
+                if budget is None:
+                    gaps = getattr(self, "successor_gaps", None)
+                    if gaps is None:
+                        gaps = self.successor_gaps = []
+                    gaps.append({
+                        "day": day, "town": town, "good": good,
+                        "facility_id": store.entity_id,
+                        "reason": "retail payer has no budget record"})
+                else:
+                    budget.spending_total += pay
+                    budget.spending_by_kind["successor_retail"] = (
+                        budget.spending_by_kind.get(
+                            "successor_retail", 0.0) + pay)
+            owner.cash += paid
+            store.stock[good] = shelf - qty
+            if store.stock[good] <= 1e-12:
+                store.stock[good] = 0.0
+                # An empty shelf carries no basis; the next
+                # wholesale refill sets it fresh at that price.
+                store.cost_basis[good] = 0.0
+            store.sold[good] = store.sold.get(good, 0.0) + qty
+            store.trade_sold_amount += paid
+            item[1] = item_before - qty
+            total_cut += qty
+            _key = (town, str(store.entity_id))
+            self.household_store_purchases[_key] = (
+                self.household_store_purchases.get(_key, 0.0) + paid)
+            self.household_store_purchases_by_town[town] = (
+                self.household_store_purchases_by_town.get(town, 0.0)
+                + paid)
+            by_good = getattr(
+                self, "household_store_purchases_by_good", None)
+            if by_good is None:
+                by_good = self.household_store_purchases_by_good = {}
+            _gkey = (town, str(store.entity_id), good)
+            by_good[_gkey] = by_good.get(_gkey, 0.0) + paid
+            self.successor_sales.append({
+                "day": day, "town": town, "good": good,
+                "link": "store_to_household",
+                "qty": qty, "price": basis, "amount": paid,
+                "tax": 0.0, "seller_received": paid,
+                "delivery_credit": 0.0, "handling": 0.0,
+                "buyer_id": "household",
+                "seller_id": store.owner_id,
+                "facility_id": store.entity_id,
+                "consumed": qty,
+                "unfunded_qty": max(0.0, unfunded),
+                "item_before": item_before,
+                "item_after": float(item[1]),
+                "shelf_before": shelf,
+                "shelf_after": float(store.stock[good]),
+                "basis_before": basis,
+                "basis_after": float(
+                    (getattr(store, "cost_basis", None) or {}).get(
+                        good, 0.0)),
+                "competence": self._competence(town)})
+        return total_cut
+
     def _successor_links(self, town, good, day, clearing, reg,
                          dist, dist_comp, residual) -> None:
         """Warehouse -> distributor -> store, buy before sell.
@@ -4897,6 +5109,16 @@ class MarketWorld:
                 _b += float(_row["qty"])
             elif _row["link"] == "distributor_to_store":
                 _s += float(_row["qty"])
+            elif _row["link"] in ("transport_exit",
+                                  "store_to_household"):
+                pass  # known; neither is a distributor day term
+            else:
+                gaps.append(
+                    f"unknown successor link kind "
+                    f"{_row['link']!r} on day {_row.get('day')} "
+                    f"for {_row.get('town')}:{_row.get('good')}; "
+                    f"market.validate cannot check an identity "
+                    f"it does not know")
             _s1_by_day[_k] = (_b, _s)
         worst_stock = 0.0
         for r in self.day_records:
@@ -4986,6 +5208,50 @@ class MarketWorld:
                 gaps.append(
                     f"successor distributor {d.name} holds "
                     f"basis-less stock {fstock:.6f}")
+        # Successor S2 store identity (register 6138): bought +
+        # recycled - sold - loss == stock per store facility and
+        # successor good, retail sold being named household
+        # consumption; every retail row's household item cut
+        # equals its funded qty and its debit equals its credit
+        # with no tax term.
+        _retail_rows = [r for r in
+                        getattr(self, "successor_sales", None) or []
+                        if r.get("link") == "store_to_household"]
+        for _fac in self.cw.facilities.values():
+            if _fac.kind != "store":
+                continue
+            for _good in SUCCESSOR_GOODS:
+                _stock = float(_fac.stock.get(_good, 0.0))
+                _expect = (float(_fac.bought.get(_good, 0.0))
+                           + float(_fac.recycled.get(_good, 0.0))
+                           - float(_fac.sold.get(_good, 0.0))
+                           - float(_fac.loss.get(_good, 0.0)))
+                if abs(_stock - _expect) > TOL:
+                    gaps.append(
+                        f"successor store {_fac.entity_id} {_good} "
+                        f"stock off by {_stock - _expect:.6f}")
+        for _row in _retail_rows:
+            if abs((float(_row["item_before"])
+                    - float(_row["item_after"]))
+                   - float(_row["qty"])) > TOL:
+                gaps.append(
+                    f"successor retail item cut != funded qty day "
+                    f"{_row['day']} {_row['town']}:{_row['good']}")
+            if abs(float(_row["amount"])
+                   - float(_row["seller_received"])
+                   - float(_row["tax"])) > TOL \
+                    or float(_row["tax"]) != 0.0:
+                gaps.append(
+                    f"successor retail debit != credit day "
+                    f"{_row['day']} {_row['town']}:{_row['good']}")
+            if abs(float(_row["consumed"]) - float(_row["qty"])) > TOL:
+                gaps.append(
+                    f"successor retail consumed != qty day "
+                    f"{_row['day']} {_row['town']}:{_row['good']}")
+        if _retail_rows:
+            checks.append(
+                f"successor retail identity checked on "
+                f"{len(_retail_rows)} rows")
         # Demand/backlog account is proved exactly per record above
         # (gap_demand); this block is intentionally removed, not
         # weakened: the residual form it replaced is not an identity.

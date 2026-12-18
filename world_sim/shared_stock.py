@@ -72,6 +72,10 @@ class SharedStockRecord:
     town_stock: float = 0.0
     distributor_stock: float = 0.0
     institution_stock: float = 0.0
+    # Successor S2 E join (register 6136/6138), successor goods
+    # only: named facility components, each facility once.
+    warehouse_stock: float = 0.0
+    store_stock: float = 0.0
     # Cumulative flows (food / grain come from TownFood; other goods
     # from the distributor and market records).
     produced: float = 0.0
@@ -254,13 +258,15 @@ class SharedStockBook:
     def _consume_successor_rows(self) -> None:
         """Fold new successor_sales rows into the book's own terms.
 
-        Known link kinds are three (register 6137):
+        Known link kinds are four (register 6137/6138):
         warehouse_to_distributor and distributor_to_store are the
-        two day terms of the stock identity; transport_exit is
-        known but NOT a day term, because an external drain lands
-        between market days and enters the next day's stock_open.
-        Any other kind fails loud as a validation gap, so a future
-        link cannot leave this reader silently stale again.
+        two distributor day terms; store_to_household is the
+        retail day term, checked against the store sold delta;
+        transport_exit is known but NOT a day term, because an
+        external drain lands between market days and enters the
+        next day's stock_open. Any other kind fails loud as a
+        validation gap, so a future link cannot leave this
+        reader silently stale again.
         """
         rows = getattr(self.market, "successor_sales", None) or []
         # Pre-6136 checkpoints lack the cursor/terms attributes.
@@ -279,7 +285,8 @@ class SharedStockBook:
             if link == "transport_exit":
                 continue
             if link not in ("warehouse_to_distributor",
-                            "distributor_to_store"):
+                            "distributor_to_store",
+                            "store_to_household"):
                 self.gaps.append(
                     f"unknown successor link kind {link!r} on day "
                     f"{row.get('day')} for {row.get('town')}:"
@@ -287,11 +294,29 @@ class SharedStockBook:
                     f"check an identity it does not know")
                 continue
             key = (int(row["day"]), str(row["town"]), str(row["good"]))
-            terms = self._successor_terms.setdefault(key, [0.0, 0.0])
+            terms = self._successor_terms.setdefault(
+                key, [0.0, 0.0, 0.0])
+            while len(terms) < 3:
+                terms.append(0.0)
             if link == "warehouse_to_distributor":
                 terms[0] += float(row["qty"])
-            else:
+            elif link == "distributor_to_store":
                 terms[1] += float(row["qty"])
+            else:
+                terms[2] += float(row["qty"])
+
+    def _successor_book_on(self) -> bool:
+        m = self.market
+        return not (getattr(m, "_successor_off", False)
+                    or getattr(m, "_successor_book_off", False))
+
+    def _facility_stock(self, town: str, good: str, kind: str) -> float:
+        cw = getattr(self.market, "cw", None)
+        if cw is None:
+            return 0.0
+        return sum(float(f.stock.get(good, 0.0))
+                   for f in (getattr(cw, "facilities", {}) or {}).values()
+                   if f.town == town and f.kind == kind)
 
     def step(self, day: int) -> None:
         """Join today's five figures into the shared records."""
@@ -321,8 +346,36 @@ class SharedStockBook:
             rec.town_stock = self._town_stock(town, good)
             rec.distributor_stock = self._distributor_stock(town, good)
             rec.institution_stock = self._institution_stock(town, good)
-            rec.balance = (rec.town_stock + rec.distributor_stock
-                           + rec.institution_stock)
+            rec.warehouse_stock = 0.0
+            rec.store_stock = 0.0
+            if good in ("tools", "housing_material") \
+                    and self._successor_book_on():
+                # E join: facility stock by kind replaces the
+                # town + distributor-mirror components. The legacy
+                # town term measured 0.0 every day of the proof
+                # worlds (pre-code census); nonzero fails loud
+                # rather than being silently summed or dropped.
+                # Food never joins: town_stock already holds
+                # shelf + reserve.
+                if abs(rec.town_stock) > MARKET_STOCK_TOL:
+                    self.gaps.append(
+                        f"day {day}: legacy town_stock "
+                        f"{rec.town_stock:.6f} nonzero for successor "
+                        f"good {town}:{good}; E join disjointness "
+                        f"needs a panel, never a guess")
+                rec.warehouse_stock = self._facility_stock(
+                    town, good, "warehouse")
+                rec.distributor_stock = self._facility_stock(
+                    town, good, "distributor")
+                rec.store_stock = self._facility_stock(
+                    town, good, "store")
+                rec.balance = (rec.warehouse_stock
+                               + rec.distributor_stock
+                               + rec.store_stock
+                               + rec.institution_stock)
+            else:
+                rec.balance = (rec.town_stock + rec.distributor_stock
+                               + rec.institution_stock)
             # Cumulative flows: food / grain from TownFood, the
             # distributor terms from the market's Distributor records.
             if self.food is not None:
@@ -364,8 +417,31 @@ class SharedStockBook:
             if r is not None:
                 filled = float(r.flow_to_buyers) + float(r.sold_from_stock)
                 rec.market_filled += filled
-                _s1_buys, _s1_sales = self._successor_terms.get(
-                    (day, town, good), (0.0, 0.0))
+                _terms = self._successor_terms.get(
+                    (day, town, good), (0.0, 0.0, 0.0))
+                _s1_buys, _s1_sales = _terms[0], _terms[1]
+                _retail = _terms[2] if len(_terms) > 2 else 0.0
+                if good in ("tools", "housing_material"):
+                    _checked = getattr(self, "_retail_checked", None)
+                    if _checked is None:
+                        _checked = self._retail_checked = {}
+                        self._store_sold_prev = {}
+                    if _checked.get((town, good), -1) < day:
+                        _checked[(town, good)] = day
+                        _cw = getattr(self.market, "cw", None)
+                        _sold = sum(
+                            float(f.sold.get(good, 0.0))
+                            for f in (getattr(_cw, "facilities", {})
+                                      or {}).values()
+                            if f.town == town and f.kind == "store")
+                        _delta = _sold - self._store_sold_prev.get(
+                            (town, good), 0.0)
+                        self._store_sold_prev[(town, good)] = _sold
+                        if abs(_delta - _retail) > MARKET_STOCK_TOL:
+                            self.gaps.append(
+                                f"day {day}: store sold delta "
+                                f"{_delta:.6f} != retail rows "
+                                f"{_retail:.6f} in {town}:{good}")
                 expect = (float(r.stock_open)
                           + float(r.flow_to_distributor)
                           + float(r.flow_to_distributor_contract)

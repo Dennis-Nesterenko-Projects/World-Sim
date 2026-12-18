@@ -303,6 +303,7 @@ class HouseholdCashLedger:
     def record_family_to_store(
         self, day: int, town: str, facility: str, family_id: str,
         amount: float, family_before: float, family_after: float,
+        good: str = "",
     ) -> Dict:
         """Record a store reimbursement paid by a named family
         (G6, post-P3 replacement edge). The family pays the store
@@ -325,7 +326,7 @@ class HouseholdCashLedger:
             identity_gap=abs(
                 float(family_before) - float(amount)
                 - float(family_after)),
-            edge=EDGE_FAMILY_TO_STORE,
+            edge=EDGE_FAMILY_TO_STORE, good=str(good or ""),
         ).to_dict()
         self.debit_rows.append(row)
         return row
@@ -1251,10 +1252,36 @@ class HouseholdCashWorld:
         # credited via the market store adapter (its .cash
         # delegates to the owner Company), so the store nets 0.
         store_after = self._market_store_purchases()
+        # Successor S2 (register 6138): retail cash already moved
+        # atomically inside the market step, so the wrapper only
+        # records the family_to_store ledger rows from the
+        # market's payment rows and nets the retail publish out
+        # of the food reimbursement diff below -- paying the raw
+        # aggregate diff would debit every retail dollar twice.
+        _retail_by_fac: Dict[tuple, float] = {}
+        if self._market is not None:
+            _payments = getattr(self._market,
+                                "successor_retail_payments", None) or []
+            _cursor = int(getattr(self, "_retail_payment_cursor", 0))
+            for _p in _payments[_cursor:]:
+                self.ledger.record_family_to_store(
+                    int(_p["day"]), str(_p["town"]),
+                    str(_p["facility_id"]), str(_p["family_id"]),
+                    float(_p["amount"]),
+                    float(_p["balance_before"]),
+                    float(_p["balance_after"]),
+                    good=str(_p["good"]))
+                _k = (str(_p["town"]), str(_p["facility_id"]))
+                _retail_by_fac[_k] = (_retail_by_fac.get(_k, 0.0)
+                                      + float(_p["amount"]))
+            self._retail_payment_cursor = len(_payments)
         for (town, facility) in sorted(
                 set(store_before) | set(store_after)):
             diff = (store_after.get((town, facility), 0.0)
-                    - store_before.get((town, facility), 0.0))
+                    - store_before.get((town, facility), 0.0)
+                    - _retail_by_fac.get((town, facility), 0.0))
+            if abs(diff) <= 1e-9:
+                diff = 0.0
             if diff > 0.0:
                 # G6: the store reimbursement is paid by named
                 # families in town (entity_id order, spread until
@@ -1278,6 +1305,12 @@ class HouseholdCashWorld:
                         if _adapter is not None:
                             _adapter.cash += diff
                 else:
+                    _unf = getattr(self.ledger,
+                                   "_store_unfunded_by_day_town", None)
+                    if _unf is None:
+                        _unf = self.ledger._store_unfunded_by_day_town = {}
+                    _unf[(int(self.day), town)] = (
+                        _unf.get((int(self.day), town), 0.0) + diff)
                     self.ledger.anomalies.append(
                         f"day {self.day}: store payment ${diff:.2f} in "
                         f"{town} {facility} unfunded after G6 (town "
