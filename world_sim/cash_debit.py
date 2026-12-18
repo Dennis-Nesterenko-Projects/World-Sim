@@ -69,6 +69,11 @@ EDGE_FAMILY_TO_MANUFACTURER = "family_to_manufacturer"
 EDGE_FAMILY_TO_FUEL_FUND = "family_to_fuel_fund"
 EDGE_FAMILY_TO_OPERATOR = "family_to_operator"
 EDGE_FAMILY_TO_TREASURY_BOND = "family_to_treasury_bond"
+# Tax incidence (6139): buyer-borne successor retail sales tax,
+# family -> the transaction town's own treasuries (tier split in
+# market._pay_tax_split). Its own edge/kind, never folded into
+# household_store_purchases, which carries store credits only.
+EDGE_FAMILY_TO_GOVERNMENT_TAX = "family_to_government_tax"
 
 FUND_KINDS = ("welfare", "pension", "unemployment")
 
@@ -309,6 +314,7 @@ class CashDebitReader:
             "treasury_to_depot_resale_vs_live": 0.0,
             "depot_to_treasury_vs_live": 0.0,
             "family_to_treasury_bond_vs_live": 0.0,
+            "family_to_government_tax_vs_retail_tax": 0.0,
         }
         self.totals_all = {
             "rows": 0,
@@ -618,6 +624,33 @@ class CashDebitReader:
                         f"day {day} family_to_treasury_bond {town} "
                         f"{kind}: debit {amount:.2f} != family cash "
                         f"fall {want:.2f}")
+            elif edge == EDGE_FAMILY_TO_GOVERNMENT_TAX:
+                # Summed tax rows per town-day against the
+                # market's own retail rows for that town-day
+                # (6139). Purchases stay store-credit only, so
+                # this edge is the only place the family tax
+                # debit reconciles; dropping the term, folding
+                # tax into purchases, or crediting the store
+                # each break one of the two branches.
+                want = sum(
+                    float(r.get("tax", 0.0))
+                    for r in (getattr(self.market, "successor_sales",
+                                      None) or [])
+                    if r.get("link") == "store_to_household"
+                    and int(r.get("day", -1)) == int(day)
+                    and str(r.get("town")) == town) \
+                    if self.market is not None else 0.0
+                d = abs(amount - want)
+                self.maxima[
+                    "family_to_government_tax_vs_retail_tax"] = max(
+                        self.maxima.get(
+                            "family_to_government_tax_vs_retail_tax",
+                            0.0), d)
+                if d > TOLERANCE:
+                    self.gaps.append(
+                        f"day {day} family_to_government_tax "
+                        f"{town}: debit {amount:.2f} != retail "
+                        f"tax rows {want:.2f}")
             elif edge == EDGE_DEPOT_TO_TREASURY:
                 if self.machinery is None:
                     continue

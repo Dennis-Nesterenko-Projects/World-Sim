@@ -236,8 +236,14 @@ def _successor_identities(run):
             assert qty > 0 and amt > 0, f"S1 cell {link}:{good} dead"
             cells[(link, good)] = qty
     for r in rows:
-        assert abs(float(r["amount"]) - float(r["seller_received"])
+        # 6139: retail tax sits on top of the store credit, so
+        # the debit is family_debit there; wholesale rows carry
+        # no family_debit and amount is the debit (tax 0.0).
+        _debit = float(r.get("family_debit", r["amount"]))
+        assert abs(_debit - float(r["seller_received"])
                    - float(r["tax"])) <= 1e-6, "S1 debit != credit"
+        if r["link"] != "store_to_household":
+            assert float(r["tax"]) == 0.0, "resale row taxed"
         assert float(r["delivery_credit"]) == 0.0
     assert not [r for r in rows if r["link"] == "transport_exit"], \
         "S1 stock left inter-town"
@@ -464,7 +470,8 @@ def test_s6b_reader_break_fails_s7(monkeypatch):
         rows = live["successor_rows"]
         assert rows, f"S6b: S1 links dead by 120d (seed {seed})"
         for r in rows:
-            assert abs(float(r["amount"])
+            _debit = float(r.get("family_debit", r["amount"]))
+            assert abs(_debit
                        - float(r["seller_received"])
                        - float(r["tax"])) <= 1e-6, \
                 "S6b: S1 debit != credit"

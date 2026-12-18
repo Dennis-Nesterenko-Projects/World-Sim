@@ -872,23 +872,46 @@ def test_f7f_compensating_2b_pair_caught(tmp_path):
 
 
 def test_f7at_terminal_contract_pair_caught(tmp_path):
-    # Register 6132 invariant conversion. The fix #8 absence
-    # tripwire fired as designed: the successor wholesale
-    # economy leaves a real metal contract running by day 78,
-    # so a contract-positive day exists in 150d and the
-    # falsifier form comes back instead of a new absolute.
-    # Asserted from the same run only: the contract leg is
-    # live, every ordinary row nets exactly the capped
-    # contract qty the booking formula derives from the
-    # writer dicts (0 <= part <= whole, margin paid = due -
-    # on_sold, 1e-6), the terminal row carries the full
-    # final-day contract writer qty, and a forged terminal
-    # contract qty is caught by the per-row leg predicate.
-    world = F5World(seed=SEED)
-    for _ in range(150):
+    # Register 6132 invariant conversion, re-scoped by the T1
+    # STOP panel (6154). The oscillation, in numbers: fix #8 left
+    # an absence tripwire when bare F5 formed no contract; 6132
+    # restored the falsifier when one metal contract ran by day
+    # 88 (seed24 only -- seed25 formed zero through 360 even
+    # then); T1's cash moves returned bare F5 to zero both seeds.
+    # The pre-edit probe (8 worlds, sweep at formation time)
+    # showed why: that contract formed only because the pair
+    # stopped trading and old fills aged out (reliability
+    # 0.634 -> 0.8235 by day 87, the one all-three-gates
+    # pair-day in 169,644), while on the candidate the pair kept
+    # trading and missed honestly (day 87: 8 fulfilled days,
+    # reliability 0.602, price share 0.375, never excluded).
+    # Bare F5 clears the price gate on 650 of 173,107 eligible
+    # pair-days; it was never a contract habitat, and a live
+    # contract is this falsifier's specimen, not its subject.
+    # So the test follows the Q3 precedent in this file: own
+    # HouseholdCashWorld over F5World, day-22 coal event, 360
+    # days (own world, not canonical360 -- the test calls
+    # true_up_terminal and forges a row), where the probe
+    # measured 287 contract-positive days, checked 3,684, and
+    # 20 terminal contract rows. Same assertions, same
+    # falsifiers: the contract leg is live, every ordinary row
+    # nets exactly the capped contract qty the booking formula
+    # derives from the writer dicts (0 <= part <= whole, margin
+    # paid = due - on_sold, 1e-6), the terminal row carries the
+    # full final-day contract writer qty, and a forged terminal
+    # contract qty is caught by the per-row leg predicate. The
+    # bare-world zero lives in gate evidence and the contracts
+    # census; nothing here bars contract counts.
+    from world_sim.household_cash import HouseholdCashWorld
+    from world_sim.neutral_gen import TOWN_IRON
+    f5 = F5World(seed=SEED)
+    world = HouseholdCashWorld(base=f5)
+    for _day in range(1, 361):
+        if _day == 22:
+            world.base.fertility.cw.towns[TOWN_IRON].resources["coal"] = 100
         world.step()
-    mkt = world.market
-    comp = world.fertility._find_obj("CompaniesWorld")
+    mkt = f5.market
+    comp = f5.fertility._find_obj("CompaniesWorld")
     per_day = {}
     for (d, o), q in mkt.contract_sold_by_op.items():
         if float(q) > TOL:
@@ -901,7 +924,7 @@ def test_f7at_terminal_contract_pair_caught(tmp_path):
     aod = getattr(comp, "actual_output_by_day", {}) or {}
     checked = 0
     for (day, op_id), qty in sorted(mkt.contract_sold_by_op.items()):
-        if day + 1 > 150 or float(qty) <= 0.0:
+        if day + 1 > 360 or float(qty) <= 0.0:
             continue
         nxt = by_day_op.get((day + 1, op_id))
         if nxt is None:
@@ -925,7 +948,7 @@ def test_f7at_terminal_contract_pair_caught(tmp_path):
     # row's contract leg must equal the writer exactly and
     # its sold_qty must be the sum of its legs.
     comp.true_up_terminal(
-        mkt.spot_sold_by_op, 150,
+        mkt.spot_sold_by_op, 360,
         contract_by_op=getattr(mkt, "contract_sold_by_op", None),
         distributor_by_op=getattr(mkt, "distributor_bought_by_op", None))
     terminal = [r for r in comp.spot_margin_rows
@@ -1065,7 +1088,10 @@ def test_contract_and_distributor_netting_reduces_capital_payment(canonical360):
     assert rows, "successor wholesale rows missing"
     assert not [r for r in rows if r["link"] == "transport_exit"]
     for r in rows:
-        assert abs(float(r["amount"]) - float(r["seller_received"])
+        # 6139: family_debit on retail (tax on top), amount on
+        # exempt wholesale rows.
+        assert abs(float(r.get("family_debit", r["amount"]))
+                   - float(r["seller_received"])
                    - float(r["tax"])) <= TOL, "S1 debit != credit"
         assert float(r["delivery_credit"]) == 0.0
     for good in ("tools", "housing_material"):

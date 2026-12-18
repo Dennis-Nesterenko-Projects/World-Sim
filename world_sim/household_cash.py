@@ -102,6 +102,7 @@ from world_sim.wage_service import trace_rows_for_bills
 
 from world_sim.cash_debit import (
     EDGE_DEPOT_TO_TREASURY,
+    EDGE_FAMILY_TO_GOVERNMENT_TAX,
     EDGE_FAMILY_TO_STORE,
     EDGE_FAMILY_TO_TREASURY_BOND,
     EDGE_FUND_TO_FAMILY,
@@ -327,6 +328,35 @@ class HouseholdCashLedger:
                 float(family_before) - float(amount)
                 - float(family_after)),
             edge=EDGE_FAMILY_TO_STORE, good=str(good or ""),
+        ).to_dict()
+        self.debit_rows.append(row)
+        return row
+
+    def record_family_to_government_tax(
+        self, day: int, town: str, facility: str, family_id: str,
+        amount: float, family_before: float, family_after: float,
+        good: str = "",
+    ) -> Dict:
+        """Record buyer-borne retail sales tax paid by a named
+        family (6139). The market already debited the family and
+        credited the town's own tiers atomically; the ledger
+        never moves cash. Own edge family_to_government_tax and
+        kind retail_sales_tax: household_store_purchases carries
+        sale value only, because the reader reconciles
+        family_to_store against store credits and this edge
+        against the retail rows' tax. Balances chain from the
+        store row's after (the payment's balance_mid)."""
+        row = DebitRow(
+            day=int(day), town=str(town), kind="retail_sales_tax",
+            amount=float(amount), payer=f"family:{family_id}",
+            payee=f"treasuries:{town}",
+            balance_before=float(family_before),
+            balance_after=float(family_after),
+            source_counterpart="successor_retail_tax",
+            identity_gap=abs(
+                float(family_before) - float(amount)
+                - float(family_after)),
+            edge=EDGE_FAMILY_TO_GOVERNMENT_TAX, good=str(good or ""),
         ).to_dict()
         self.debit_rows.append(row)
         return row
@@ -1269,8 +1299,18 @@ class HouseholdCashWorld:
                     str(_p["facility_id"]), str(_p["family_id"]),
                     float(_p["amount"]),
                     float(_p["balance_before"]),
-                    float(_p["balance_after"]),
+                    float(_p.get("balance_mid",
+                                 _p["balance_after"])),
                     good=str(_p["good"]))
+                if float(_p.get("tax_amount", 0.0)) > 0.0:
+                    self.ledger.record_family_to_government_tax(
+                        int(_p["day"]), str(_p["town"]),
+                        str(_p["facility_id"]), str(_p["family_id"]),
+                        float(_p["tax_amount"]),
+                        float(_p.get("balance_mid",
+                                     _p["balance_before"])),
+                        float(_p["balance_after"]),
+                        good=str(_p["good"]))
                 _k = (str(_p["town"]), str(_p["facility_id"]))
                 _retail_by_fac[_k] = (_retail_by_fac.get(_k, 0.0)
                                       + float(_p["amount"]))

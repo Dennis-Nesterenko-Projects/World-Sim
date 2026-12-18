@@ -218,7 +218,28 @@ def test_phase2_shortage_buys_food_with_cash():
     # The buy spent exactly the $500 seed; only the handling fee
     # came back (cash == handling_earned).
     assert dcomp.cash == pytest.approx(dist.handling_earned, abs=1e-9)
-    assert seller.cash == pytest.approx(1000.0 + 500.0 - 55.0, abs=1e-9)
+    # Tax incidence (6139 scope ruling; STOP panel 6153): the buy is
+    # a resale purchase, so the $55 seller withholding is gone by
+    # design and the producer receives the paid amount whole. The
+    # rows carry the proof, not a literal: settlement rows untaxed
+    # exact, distributor_buy tax rows present with a real unexempt
+    # rate recorded (the exemption zeroed the tax, not a zero
+    # rate), paid summing to the fixture's affordable cap, and
+    # seller cash reconciled from the rows' net.
+    for r in rows:
+        assert r["tax"] == 0.0
+        assert r["seller_received"] == r["amount_paid"]
+    tax_rows = [r for r in m.transfer_tax_rows
+                if r["kind"] == "distributor_buy"]
+    assert tax_rows
+    assert sum(r["paid"] for r in tax_rows) == pytest.approx(
+        500.0, abs=1e-9)
+    for r in tax_rows:
+        assert r["tax"] == 0.0
+        assert r["net"] == r["paid"]
+        assert sum(r["tier_rates"].values()) > 0.0
+    assert seller.cash == pytest.approx(
+        1000.0 + sum(r["net"] for r in tax_rows), abs=1e-9)
 
 
 def test_phase2_shortage_respects_affordable_cap():
