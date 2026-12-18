@@ -94,6 +94,7 @@ class DebitRow:
     source_counterpart: str
     identity_gap: float
     edge: str
+    good: str = ""  # successor retail good; "" = food/legacy
 
     def to_dict(self) -> Dict:
         return {
@@ -108,6 +109,7 @@ class DebitRow:
             "source_counterpart": str(self.source_counterpart),
             "identity_gap": float(self.identity_gap),
             "edge": str(self.edge),
+            "good": str(getattr(self, "good", "") or ""),
         }
 
     @classmethod
@@ -124,6 +126,7 @@ class DebitRow:
             source_counterpart=str(d["source_counterpart"]),
             identity_gap=float(d["identity_gap"]),
             edge=str(d["edge"]),
+            good=str(d.get("good", "") or ""),
         )
 
 
@@ -562,7 +565,16 @@ class CashDebitReader:
                         f"day {day} pool_to_store {town}: debit "
                         f"{amount:.2f} != store sales diff {want:.2f}")
             elif edge == EDGE_FAMILY_TO_STORE:
-                want = store_diff.get(town, 0.0)
+                # Published diff minus that day's unfunded food
+                # store payment (recorded by the wrapper when the
+                # town's families cannot cover it): retail is
+                # always funded by construction, food is
+                # all-or-event, and a retail row in an unfunded
+                # food town-day must not fake a reader gap.
+                _unf = getattr(self.ledger,
+                               "_store_unfunded_by_day_town", {}) or {}
+                want = (store_diff.get(town, 0.0)
+                        - float(_unf.get((int(day), town), 0.0)))
                 d = abs(amount - want)
                 self.maxima["family_to_store_vs_store_sales"] = max(
                     self.maxima["family_to_store_vs_store_sales"], d)

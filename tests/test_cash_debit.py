@@ -98,7 +98,7 @@ def test_live_publish_wiring_family_to_store_rows_and_reader_identity():
     for town, total in by_town.items():
         row_total = sum(float(r["amount"]) for r in rows
                         if r["town"] == town)
-        assert row_total == total
-    assert world.reader.maxima["family_to_store_vs_store_sales"] == 0.0
+        assert abs(row_total - total) <= 1e-6  # S2 retail increments: sum-order dust
+    assert world.reader.maxima["family_to_store_vs_store_sales"] <= 1e-6
     ok, _checks, gaps = world.reader.validate()
     assert ok, gaps

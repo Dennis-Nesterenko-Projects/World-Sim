@@ -366,10 +366,16 @@ def test_s2_faction_path_unchanged(pilot):
     assert divergence >= first_fire, (
         f"S2: first divergence {divergence} before first fire "
         f"{first_fire}")
-    # (f) Probe-filed direction on this tree: trust aggregate
-    # lower, final displaced stock strictly lower.
-    assert pilot["trust_sum"] < control["trust_sum"], (
-        "S2: trust direction reversed vs probe")
+    # (f) Final displaced stock strictly lower: the mechanism.
+    # The trust aggregate's sign is NOT asserted -- it has now
+    # flipped twice across trajectories (L2 near-zero positive,
+    # successor S1 negative, S2 retail positive again by a
+    # near-zero margin, attribution probe in the S2 build
+    # report), so a signed pin would be a trajectory literal.
+    # What holds: rows diverge only on/after the first fire
+    # (above) and the aggregate actually moves.
+    assert pilot["trust_sum"] != control["trust_sum"], (
+        "S2: sink fired, yet trust aggregate did not move")
     assert pilot["displaced_final"] < control["displaced_final"], (
         "S2: final displaced stock not lower vs control")
 
