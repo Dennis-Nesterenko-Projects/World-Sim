@@ -791,8 +791,13 @@ class VehiclesWorld:
             price = resale_price(v.spec, v.age_days, v.condition)
             self._list_closure_vehicle(v, "operator", op.operator_id,
                                        price)
-            if not any(f.town == v.town for f in
-                       (getattr(self, "families", {}) or {}).values()):
+            # A vehicle mid-trip is never scrapped with loads and a
+            # driver aboard: the listing stays active, the trip
+            # finishes, and _process_closure_listings resolves it
+            # once placed (register 6135).
+            if v.location != "in_transit" and not any(
+                    f.town == v.town for f in
+                    (getattr(self, "families", {}) or {}).values()):
                 self._scrap_closure_vehicle(v, "no_family_in_town")
 
     def _manufacturing(self) -> None:
@@ -1196,9 +1201,27 @@ class VehiclesWorld:
                 listings.pop(vid, None)
                 continue
             price = float(listing["price"])
+            # Closure scrap resolves only once the vehicle is
+            # placed (register 6135). The town predicate is the
+            # vehicle's own town, identical to _close_operator --
+            # never the arrival location, which would silently
+            # move the listing market. A placed vehicle whose town
+            # holds no family scraps promptly with the original
+            # reason, whether it was deferred in transit or its
+            # town lost its last family mid-window. An expired
+            # listing still in transit waits: no scrap mid-trip
+            # and no sale past the window. A sale within the
+            # window is unchanged, in transit or placed.
+            if v.location != "in_transit" and not any(
+                    f.town == v.town for f in
+                    (getattr(self, "families", {}) or {}).values()):
+                self._scrap_closure_vehicle(v, "no_family_in_town")
+                continue
             if (int(getattr(self, "day", 0))
                     - int(listing["listed_day"])
                     >= CLOSURE_RESALE_WINDOW_DAYS):
+                if v.location == "in_transit":
+                    continue
                 self._scrap_closure_vehicle(v, "no_buyer_in_window")
                 continue
             buyer = self._family_buyer_for_town(v.town, price)
