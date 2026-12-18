@@ -192,7 +192,7 @@ def _run(seed):
                               getattr(market, "successor_sales", []) or []
                               if r["link"] == link and r["good"] == g),
                 "debit_gap": max(
-                    (abs(float(r["amount"])
+                    (abs(float(r.get("family_debit", r["amount"]))
                          - float(r["seller_received"]) - float(r["tax"]))
                      for r in getattr(market, "successor_sales", []) or []
                      if r["link"] == link and r["good"] == g),

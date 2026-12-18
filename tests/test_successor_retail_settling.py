@@ -66,22 +66,30 @@ def test_retail_full_sale_atomic_identities():
     row, = m.successor_sales
     assert row["link"] == "store_to_household"
     assert row["qty"] == row["consumed"] == 10.0
-    assert row["price"] == 20.0 and row["tax"] == 0.0
+    assert row["price"] == 20.0
+    # Buyer-borne final tax (6139): sale value x the recorded
+    # charge-time tiers, on top of the store credit.
+    rate = sum(row["tier_rates"].values())
+    assert rate > 0 and abs(row["tax"] - 200.0 * rate) <= TOL
     assert row["amount"] == row["seller_received"] == 200.0
+    assert abs(row["family_debit"] - 200.0 - row["tax"]) <= TOL
     assert row["delivery_credit"] == row["handling"] == 0.0
     assert row["item_before"] - row["item_after"] == row["qty"]
-    # Family debit == store credit, first family by entity_id pays
-    # first (food spread), store owner credited once.
+    # Family debit == store credit + tax, first family by
+    # entity_id pays first (food spread), owner credited once.
     assert reg.companies["owner_1"].cash == 200.0
-    assert house.families["fam_00"].cash == 800.0
+    assert abs(house.families["fam_00"].cash
+               - (1000.0 - row["family_debit"])) <= TOL
     assert house.families["fam_01"].cash == 1000.0
     assert s.trade_sold_amount == 200.0
     assert m.household_store_purchases[(TOWN, "store_1")] == 200.0
     assert m.household_store_purchases_by_good[
         (TOWN, "store_1", "tools")] == 200.0
     b = house.fam.budgets.household["fam_00"]
-    assert b.spending_total == 200.0
+    assert abs(b.spending_total - row["family_debit"]) <= TOL
     assert b.spending_by_kind["successor_retail"] == 200.0
+    assert abs(b.spending_by_kind["successor_retail_tax"]
+               - row["tax"]) <= TOL
     assert m.successor_unfunded == [] and m.successor_gaps == []
 
 
@@ -96,25 +104,36 @@ def test_retail_demand_caps_and_basis_unchanged():
 
 
 def test_retail_unfunded_partial_event_exact():
-    # Town cash 150 against wanted 10 x 20 = 200: funded 7.5
-    # leaves, 2.5 stays with an exact event, credit 0.
+    # Town cash 150 against wanted 10 x 20 plus tax: the funded
+    # bound includes the tax (6139), so cash / (basis + unit
+    # tax) leaves, the rest stays with an exact event, credit 0.
     s = _store(stock=10.0, basis=20.0)
     m, reg, house = _market([s], cash=(100.0, 50.0))
     items = _items(100.0)
+    rate, _rates = m._tax_rate_total(TOWN)
+    funded = 150.0 / (20.0 * (1.0 + rate))
     cut = m._successor_retail(TOWN, "tools", 5, items, reg)
-    assert abs(cut - 7.5) <= TOL
-    assert abs(s.stock["tools"] - 2.5) <= TOL
+    assert abs(cut - funded) <= TOL
+    assert abs(s.stock["tools"] - (10.0 - funded)) <= TOL
     ev, = m.successor_unfunded
-    assert abs(ev["qty"] - 2.5) <= TOL
-    assert ev["wanted"] == 10.0 and abs(ev["funded_qty"] - 7.5) <= TOL
+    assert abs(ev["qty"] - (10.0 - funded)) <= TOL
+    assert ev["wanted"] == 10.0
+    assert abs(ev["funded_qty"] - funded) <= TOL
+    assert abs(ev["unit_tax"] - 20.0 * rate) <= TOL
     assert ev["facility_id"] == "store_1" and ev["good"] == "tools"
-    # Per-family exact: entity_id order, each min(cash, remaining).
-    pays = {p["family_id"]: p["amount"]
+    # Per-family exact: entity_id order, each min(cash, remaining)
+    # of the whole due; store + tax shares sum to that debit.
+    pays = {p["family_id"]: p["total"]
             for p in m.successor_retail_payments}
     assert pays == {"fam_00": 100.0, "fam_01": 50.0}
+    for p in m.successor_retail_payments:
+        assert abs(p["amount"] + p["tax_amount"] - p["total"]) <= TOL
+        assert p["tax_amount"] > 0
     assert all(f.cash == 0.0 for f in house.families.values())
-    assert reg.companies["owner_1"].cash == 150.0
-    assert abs(items[1][1] - 92.5) <= TOL
+    row, = m.successor_sales
+    assert abs(reg.companies["owner_1"].cash - row["amount"]) <= TOL
+    assert abs(row["family_debit"] - 150.0) <= TOL
+    assert abs(items[1][1] - (100.0 - funded)) <= TOL
 
 
 def test_retail_zero_cash_sells_nothing_event_only():
@@ -349,7 +368,15 @@ def test_live_retail_existence_and_readers(live):
         assert not [r for r in rows if r["link"] == "transport_exit"
                     and r["good"] == good and r["qty"] != 0.0]
     retail = [r for r in rows if r["link"] == "store_to_household"]
-    assert all(r["tax"] == 0.0 for r in retail)
+    # Final tax live (6139): every retail row taxed once at its
+    # recorded charge-time tiers, debit == store credit + tax.
+    assert retail and all(r["tax"] > 0 for r in retail)
+    assert all(abs(r["tax"] - r["amount"]
+                   * sum(r["tier_rates"].values())) <= TOL
+               for r in retail)
+    assert all(abs(r["family_debit"] - r["seller_received"]
+                   - r["tax"]) <= TOL for r in retail)
+    assert all(r["amount"] == r["seller_received"] for r in retail)
     assert all(abs(r["item_before"] - r["item_after"] - r["qty"]) <= TOL
                for r in retail)
     # Store identity + sold == retail rows per facility/good.
@@ -379,6 +406,20 @@ def test_live_retail_existence_and_readers(live):
     spend = sum(b.spending_by_kind.get("successor_retail", 0.0)
                 for b in house.fam.budgets.household.values())
     assert abs(spend - paid) <= TOL
+    tax_paid = sum(p["tax_amount"]
+                   for p in m.successor_retail_payments)
+    assert tax_paid > 0
+    assert abs(tax_paid - sum(r["tax"] for r in retail)) <= TOL
+    spend_tax = sum(b.spending_by_kind.get("successor_retail_tax", 0.0)
+                    for b in house.fam.budgets.household.values())
+    assert abs(spend_tax - tax_paid) <= TOL
+    tax_rows = [r for r in w.ledger.debit_rows
+                if r["edge"] == "family_to_government_tax"]
+    assert tax_rows and all(r["kind"] == "retail_sales_tax"
+                            for r in tax_rows)
+    assert abs(sum(r["amount"] for r in tax_rows) - tax_paid) <= TOL
+    assert w.reader.maxima[
+        "family_to_government_tax_vs_retail_tax"] <= TOL
     ledger = [r for r in w.ledger.debit_rows
               if r["edge"] == "family_to_store"]
     assert abs(sum(r["amount"] for r in ledger)

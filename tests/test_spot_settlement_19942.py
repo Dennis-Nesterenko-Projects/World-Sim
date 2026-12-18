@@ -1065,7 +1065,10 @@ def test_contract_and_distributor_netting_reduces_capital_payment(canonical360):
     assert rows, "successor wholesale rows missing"
     assert not [r for r in rows if r["link"] == "transport_exit"]
     for r in rows:
-        assert abs(float(r["amount"]) - float(r["seller_received"])
+        # 6139: family_debit on retail (tax on top), amount on
+        # exempt wholesale rows.
+        assert abs(float(r.get("family_debit", r["amount"]))
+                   - float(r["seller_received"])
                    - float(r["tax"])) <= TOL, "S1 debit != credit"
         assert float(r["delivery_credit"]) == 0.0
     for good in ("tools", "housing_material"):

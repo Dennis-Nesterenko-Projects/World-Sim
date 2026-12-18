@@ -223,6 +223,21 @@ BASE_HANDLING = 0.50  # $/unit, tabled (design leaves it undefined)
 SUCCESSOR_GOODS = ("tools", "housing_material")
 SUCCESSOR_PREMISES_DAYS = 3
 SUCCESSOR_PREMISES_DAILY = 50.0
+# Tax incidence (register 6139): goods bought for resale in the
+# same form carry no _transfer tax; final consumption is taxed
+# once, buyer-borne (successor retail today); intermediate
+# consumption and services stay taxed as before. This is the
+# census's measured all-resale set, keyed by kind in _transfer
+# so the next intermediary does not rediscover the cascade.
+# Taxed by name until the T2 fiscal panel rules: spot_sale
+# (mixed buyer, $152k), warehouse_sale to sites,
+# contract_delivery, closure_sale, food_transfer, and the
+# transport/refuse replicas outside _transfer. Extending this
+# set without that panel breaches a ruling, not a judgement
+# call. validate() carries its own copy on purpose.
+RESALE_EXEMPT_KINDS = frozenset({
+    "successor_warehouse_sale", "successor_store_sale",
+    "distributor_buy", "distributor_sale"})
 SPOILAGE_RATE = {"food": 0.02, "medicine": 0.01}  # others 0.0
 
 QUALITY_START = 0.85
@@ -1005,6 +1020,12 @@ class MarketWorld:
         # map, or a missing county/town government) are recorded
         # here, never silently defaulted to the first entry.
         self.transfer_tax_skipped: List[Dict[str, object]] = []
+        # Tax incidence (6139): exact per-transfer tax rows
+        # (paid/tax/net, charge-time tier rates, tier credits and
+        # skipped shares). transfer_log rounds to 4dp and mixes
+        # penalties, so the validator recomputes from these.
+        # Diagnostic only; never enters canonical figures.
+        self.transfer_tax_rows: List[Dict[str, object]] = []
         self.niche_scans: List[Dict[str, object]] = []
         self.policy_records: List[Dict[str, object]] = []
         self.market_cash_gaps: List[Tuple[int, str, float]] = []
@@ -1347,6 +1368,81 @@ class MarketWorld:
         self._tc1_op_fills_pending = {}
         self._tc1_pool_pending = {}
 
+    def _pay_tax_split(self, town: str, kind: str, paid: float,
+                       rates: Dict[str, float]):
+        """Credit tax on `paid` to the transaction town's own
+        tiers; return (credits, skipped) by level.
+
+        REGISTRY (phase 2) + BORDER CORE R7: paying another
+        entry's sale tax to the first entry treasuries would be
+        cross-country leakage. Resolution order: registry town,
+        then the settlement map (a settlement town's country,
+        plus its county from the settlement object when
+        findable), then a FLAGGED SKIP -- a share with no
+        government to pay is recorded in transfer_tax_skipped,
+        never silently defaulted to the first entry and never a
+        KeyError on TOWN_COUNTY. With no governments world at
+        all (bare fixtures) every share returns skipped and no
+        skip row is filed, exactly as _transfer always behaved.
+        Successor retail (6139) reuses this one split; there is
+        no second sink."""
+        govw = self._governments()
+        if govw is None:
+            return {}, {k: paid * v for k, v in rates.items()}
+        from world_sim.country_registry import get_registry
+        govs = govw.governments
+        reg = get_registry(self.cw)
+        entry = reg.entry_for_town(town)
+        county_gov = entry.town_county[town] if entry is not None else None
+        if entry is None:
+            smap = getattr(self.cw, "settlement_country", None) or {}
+            scountry = smap.get(town)
+            if scountry is not None:
+                entry = reg.entries.get(scountry)
+                exp = self._find_obj("ExpansionWorld")
+                if exp is not None:
+                    for s in getattr(exp, "settlements", []) or []:
+                        if getattr(s, "name", None) == town:
+                            county_gov = getattr(s, "county_id", None)
+                            break
+        skipped = getattr(self, "transfer_tax_skipped", None)
+        if skipped is None:
+            skipped = self.transfer_tax_skipped = []
+        _skipped_by_kind = getattr(self, "mkt_skipped_by_kind", None)
+        if _skipped_by_kind is None:
+            _skipped_by_kind = self.mkt_skipped_by_kind = {}
+        credits: Dict[str, float] = {}
+        skipped_by_level: Dict[str, float] = {}
+
+        def _skip(level, share, reason):
+            skipped.append({
+                "day": self.day, "kind": kind, "town": town,
+                "level": level, "amount": paid,
+                "tax_share": paid * share, "reason": reason})
+            _skipped_by_kind[kind] = (
+                _skipped_by_kind.get(kind, 0.0) + paid * share)
+            skipped_by_level[level] = (
+                skipped_by_level.get(level, 0.0) + paid * share)
+
+        def _pay(gid, share, level):
+            if gid is not None and gid in govs:
+                govs[gid].add_revenue(paid * share)
+                credits[level] = credits.get(level, 0.0) + paid * share
+            else:
+                _skip(level, share, "no government for town share")
+
+        if entry is not None:
+            _pay(entry.government_id, rates["country"], "country")
+            _pay(entry.state_id, rates["state"], "state")
+        else:
+            for _level, _share in (("country", rates["country"]),
+                                   ("state", rates["state"])):
+                _skip(_level, _share,
+                      "town in neither registry nor settlement map")
+        _pay(county_gov, rates["county"], "county")
+        _pay(f"town_{town.lower()}", rates["town"], "town")
+        return credits, skipped_by_level
+
     def _transfer(self, buyer, seller, amount: float, town: str,
                   kind: str) -> tuple:
         """Company -> company sale at `amount`, tax split to tiers.
@@ -1363,6 +1459,12 @@ class MarketWorld:
         mkt_backstop_unpaid and fails validate() loud -- the
         backstop is a detector for fills the take-caps missed,
         never a silent refusal. Returns (paid, tax).
+
+        Tax incidence (6139): RESALE_EXEMPT_KINDS pay 0.0 exact
+        (seller receives paid whole); every other kind keeps
+        the seller-withheld split. The row in transfer_tax_rows
+        records the unexempt charge-time tier rates either way,
+        so validate() can recompute what should have happened.
         """
         if amount <= 0.0 or buyer is None or seller is None:
             return 0.0, 0.0
@@ -1370,71 +1472,35 @@ class MarketWorld:
         if not isinstance(buyer, _GovernmentBuyer):
             paid = min(float(amount), max(0.0, float(buyer.cash)))
         total_rate, rates = self._tax_rate_total(town)
-        tax = paid * total_rate
+        # Resale exemption (6139). _successor_off means the
+        # pre-successor world exact, so it also disables the
+        # exemption: vacuous for successor legs, decisive for
+        # legacy distributor_buy, which lives in all-off and
+        # must stay taxed there or the fd46ed42 anchor breaks.
+        # Anchor preservation, not a tax toggle.
+        _exemption_off = bool(getattr(self, "_successor_off", False))
+        if kind in RESALE_EXEMPT_KINDS and not _exemption_off:
+            tax = 0.0
+        else:
+            tax = paid * total_rate
         buyer.cash -= paid
         seller.cash += paid - tax
-        govw = self._governments()
-        if govw is not None:
-            # REGISTRY (phase 2) + BORDER CORE R7: the tax split
-            # pays the transaction town's OWN governments. Paying
-            # an the second entry sale's tax to the first entry treasuries would
-            # be cross-country leakage. Resolution order: registry
-            # town, then the settlement map (a settlement town's
-            # country, plus its county from the settlement object
-            # when findable), then a FLAGGED SKIP — a share with
-            # no government to pay is recorded in
-            # transfer_tax_skipped, never silently defaulted to
-            # the first entry and never a KeyError on TOWN_COUNTY.
-            from world_sim.country_registry import get_registry
-            govs = govw.governments
-            reg = get_registry(self.cw)
-            entry = reg.entry_for_town(town)
-            county_gov = entry.town_county[town] if entry is not None else None
-            if entry is None:
-                smap = getattr(self.cw, "settlement_country", None) or {}
-                scountry = smap.get(town)
-                if scountry is not None:
-                    entry = reg.entries.get(scountry)
-                    exp = self._find_obj("ExpansionWorld")
-                    if exp is not None:
-                        for s in getattr(exp, "settlements", []) or []:
-                            if getattr(s, "name", None) == town:
-                                county_gov = getattr(s, "county_id", None)
-                                break
-            skipped = getattr(self, "transfer_tax_skipped", None)
-            if skipped is None:
-                skipped = self.transfer_tax_skipped = []
-            _skipped_by_kind = getattr(self, "mkt_skipped_by_kind", None)
-            if _skipped_by_kind is None:
-                _skipped_by_kind = self.mkt_skipped_by_kind = {}
-
-            def _pay(gid, share, level):
-                if gid is not None and gid in govs:
-                    govs[gid].add_revenue(paid * share)
-                else:
-                    skipped.append({
-                        "day": self.day, "kind": kind, "town": town,
-                        "level": level, "amount": paid,
-                        "tax_share": paid * share,
-                        "reason": "no government for town share"})
-                    _skipped_by_kind[kind] = (
-                        _skipped_by_kind.get(kind, 0.0) + paid * share)
-
-            if entry is not None:
-                _pay(entry.government_id, rates["country"], "country")
-                _pay(entry.state_id, rates["state"], "state")
-            else:
-                for _level, _share in (("country", rates["country"]),
-                                       ("state", rates["state"])):
-                    skipped.append({
-                        "day": self.day, "kind": kind, "town": town,
-                        "level": _level, "amount": paid,
-                        "tax_share": paid * _share,
-                        "reason": "town in neither registry nor settlement map"})
-                    _skipped_by_kind[kind] = (
-                        _skipped_by_kind.get(kind, 0.0) + paid * _share)
-            _pay(county_gov, rates["county"], "county")
-            _pay(f"town_{town.lower()}", rates["town"], "town")
+        if tax > 0.0:
+            _credits, _skipped_levels = self._pay_tax_split(
+                town, kind, paid, rates)
+        else:
+            _credits, _skipped_levels = {}, {}
+        _tax_rows = getattr(self, "transfer_tax_rows", None)
+        if _tax_rows is None:
+            _tax_rows = self.transfer_tax_rows = []
+        _tax_rows.append({
+            "day": self.day, "kind": kind, "town": town,
+            "paid": float(paid), "tax": float(tax),
+            "net": float(paid - tax),
+            "tier_rates": dict(rates),
+            "tier_credits": dict(_credits),
+            "tier_skipped": dict(_skipped_levels),
+            "exemption_disabled": _exemption_off})
         self.mkt_paid_total += paid
         self.mkt_received_net_total += paid - tax
         self.mkt_tax_total += tax
@@ -3946,11 +4012,18 @@ class MarketWorld:
 
         Qty per store facility, facilities in entity_id order:
         min(opening shelf, remaining household today item,
-        funded town family cash / price). Price is the recorded
-        store weighted-average basis + 0, untaxed direct
-        family-to-store (food precedent); _transfer, treasury
-        legs and backstops are forbidden here, so the store
-        nets 0 and handling is funded once. Payers reuse the
+        funded town family cash / (price + unit tax)). Price is
+        the recorded store weighted-average basis + 0. Tax
+        incidence (6139): final consumption taxed once,
+        buyer-borne on top at the live _transfer total rate for
+        this town, read through the same rate source _transfer
+        reads, credited through the same tier split to the
+        town's own treasuries. The store credit stays basis
+        exact, so the store nets 0 and handling is funded once;
+        _transfer and backstops stay forbidden here (direct
+        family-to-store plus a named tax term, never a company
+        transfer), and food reimbursement stays untaxed this
+        lane. Payers reuse the
         food spread arithmetic verbatim (household_cash
         _family_payers_for_town: town families by entity_id,
         each paying min(cash, remaining)), with only the
@@ -4010,11 +4083,22 @@ class MarketWorld:
             wanted = min(shelf, item_before)
             town_cash = sum(max(0.0, float(getattr(f, "cash", 0.0)))
                             for f in fams)
-            qty = min(wanted, town_cash / basis) if town_cash > 0 else 0.0
+            # Live rate at charge time (6139); the funded bound
+            # includes the tax, computed before any debit, so
+            # the water-fill still completes and the unfunded
+            # event stays exact. A cap on basis alone would
+            # over-debit families when cash binds.
+            total_rate, rates = self._tax_rate_total(town)
+            unit_total = basis * (1.0 + total_rate)
+            qty = (min(wanted, town_cash / unit_total)
+                   if town_cash > 0 else 0.0)
             amount = qty * basis
-            if amount > town_cash:
-                amount = town_cash
-                qty = amount / basis
+            tax_due = amount * total_rate
+            if amount + tax_due > town_cash:
+                qty = town_cash / unit_total
+                amount = qty * basis
+                tax_due = amount * total_rate
+            due = amount + tax_due
             unfunded = wanted - qty
             if unfunded > 1e-9:
                 rows = getattr(self, "successor_unfunded", None)
@@ -4024,12 +4108,14 @@ class MarketWorld:
                     "day": day, "town": town, "good": good,
                     "facility_id": store.entity_id,
                     "qty": unfunded, "wanted": wanted,
-                    "funded_qty": qty, "price": basis})
+                    "funded_qty": qty, "price": basis,
+                    "unit_tax": basis * total_rate})
             if qty <= 0:
                 continue
             # Food spread verbatim, funded cap only: families
-            # by entity_id, each paying min(cash, remaining).
-            remaining = float(amount)
+            # by entity_id, each paying min(cash, remaining)
+            # of the whole due (sale value + tax).
+            remaining = float(due)
             payers = []
             for fam in fams:
                 if remaining <= 0:
@@ -4040,18 +4126,29 @@ class MarketWorld:
                 pay = min(cash, remaining)
                 payers.append((fam, pay))
                 remaining -= pay
-            paid = sum(p for _f, p in payers)
             payments = getattr(self, "successor_retail_payments", None)
             if payments is None:
                 payments = self.successor_retail_payments = []
+            paid = 0.0
+            tax = 0.0
             for fam, pay in payers:
+                # Each family bears the tax on its own share:
+                # store share proportional, tax the remainder,
+                # so store + tax == the family debit exact and
+                # the ledger rows chain before -> mid -> after.
+                store_share = pay * amount / due if due > 0 else 0.0
+                tax_share = pay - store_share
+                paid += store_share
+                tax += tax_share
                 before = float(fam.cash)
                 fam.cash -= pay
                 payments.append({
                     "day": day, "town": town, "good": good,
                     "facility_id": store.entity_id,
                     "family_id": str(getattr(fam, "entity_id", "")),
-                    "amount": pay, "balance_before": before,
+                    "amount": store_share, "tax_amount": tax_share,
+                    "total": pay, "balance_before": before,
+                    "balance_mid": before - store_share,
                     "balance_after": float(fam.cash)})
                 # 6127(5), S2 term only, one writer here: the
                 # retail debit enters the family budget spending
@@ -4068,11 +4165,24 @@ class MarketWorld:
                         "facility_id": store.entity_id,
                         "reason": "retail payer has no budget record"})
                 else:
+                    # Spending carries the whole debit (6139);
+                    # the tax stays distinguishable by kind.
                     budget.spending_total += pay
                     budget.spending_by_kind["successor_retail"] = (
                         budget.spending_by_kind.get(
-                            "successor_retail", 0.0) + pay)
+                            "successor_retail", 0.0) + store_share)
+                    budget.spending_by_kind["successor_retail_tax"] = (
+                        budget.spending_by_kind.get(
+                            "successor_retail_tax", 0.0) + tax_share)
             owner.cash += paid
+            # Tax to the town's own tiers through the one split;
+            # skipped shares loud, never defaulted, never
+            # rounded to the store. Money creation HELD: the
+            # tax debited families above, it is not minted.
+            tier_credits, tier_skipped = (
+                self._pay_tax_split(town, "successor_retail_tax",
+                                    paid, rates)
+                if tax > 0.0 else ({}, {}))
             store.stock[good] = shelf - qty
             if store.stock[good] <= 1e-12:
                 store.stock[good] = 0.0
@@ -4099,7 +4209,11 @@ class MarketWorld:
                 "day": day, "town": town, "good": good,
                 "link": "store_to_household",
                 "qty": qty, "price": basis, "amount": paid,
-                "tax": 0.0, "seller_received": paid,
+                "tax": tax, "seller_received": paid,
+                "family_debit": paid + tax,
+                "tier_rates": dict(rates),
+                "tier_credits": dict(tier_credits),
+                "tier_skipped": dict(tier_skipped),
                 "delivery_credit": 0.0, "handling": 0.0,
                 "buyer_id": "household",
                 "seller_id": store.owner_id,
@@ -5212,8 +5326,8 @@ class MarketWorld:
         # recycled - sold - loss == stock per store facility and
         # successor good, retail sold being named household
         # consumption; every retail row's household item cut
-        # equals its funded qty and its debit equals its credit
-        # with no tax term.
+        # equals its funded qty and its family debit equals the
+        # store credit plus the buyer-borne tax (6139).
         _retail_rows = [r for r in
                         getattr(self, "successor_sales", None) or []
                         if r.get("link") == "store_to_household"]
@@ -5237,12 +5351,15 @@ class MarketWorld:
                 gaps.append(
                     f"successor retail item cut != funded qty day "
                     f"{_row['day']} {_row['town']}:{_row['good']}")
-            if abs(float(_row["amount"])
+            if abs(float(_row.get("family_debit",
+                                  float(_row["amount"])
+                                  + float(_row["tax"])))
                    - float(_row["seller_received"])
                    - float(_row["tax"])) > TOL \
-                    or float(_row["tax"]) != 0.0:
+                    or abs(float(_row["amount"])
+                           - float(_row["seller_received"])) > TOL:
                 gaps.append(
-                    f"successor retail debit != credit day "
+                    f"successor retail debit != credit + tax day "
                     f"{_row['day']} {_row['town']}:{_row['good']}")
             if abs(float(_row["consumed"]) - float(_row["qty"])) > TOL:
                 gaps.append(
@@ -5252,6 +5369,86 @@ class MarketWorld:
             checks.append(
                 f"successor retail identity checked on "
                 f"{len(_retail_rows)} rows")
+        # Tax recomputation (6139), independent on purpose: this
+        # block carries its own resale kind set and its own rate
+        # arithmetic, sharing no predicate or helper with the
+        # charging code, so an exemption leaked to spot_sale
+        # fails here instead of moving the check (6136 lesson).
+        # Rates are the raw tier inputs recorded at charge time,
+        # never current policy -- a mid-run policy cut must not
+        # flag honest earlier rows. Scope named honestly:
+        # _transfer rows + successor retail only; the freight,
+        # facility-arrival, buffer and refuse-fallback replicas
+        # stay unvalidated until the T2 fiscal panel.
+        _validator_resale_kinds = {
+            "successor_warehouse_sale", "successor_store_sale",
+            "distributor_buy", "distributor_sale"}
+        _tax_bad = []
+        _tax_rows_all = getattr(self, "transfer_tax_rows", None) or []
+        for _row in _tax_rows_all:
+            _rates = _row.get("tier_rates") or {}
+            _rate = sum(float(v) for v in _rates.values())
+            _paid = float(_row["paid"])
+            _tax = float(_row["tax"])
+            if (str(_row["kind"]) in _validator_resale_kinds
+                    and not _row.get("exemption_disabled", False)):
+                _want = 0.0
+                _exact = _tax != 0.0
+            else:
+                _want = _paid * _rate
+                _exact = False
+            _tiers = (sum(float(v) for v in
+                          (_row.get("tier_credits") or {}).values())
+                      + sum(float(v) for v in
+                            (_row.get("tier_skipped") or {}).values()))
+            if (_exact or abs(_tax - _want) > TOL
+                    or abs(_paid - float(_row["net"]) - _tax) > TOL
+                    or abs(_tiers - _tax) > TOL
+                    or set(_rates) != {"country", "state",
+                                       "county", "town"}):
+                _tax_bad.append(
+                    f"day {_row['day']} {_row['kind']} "
+                    f"{_row['town']}: tax {_tax:.6f} != recomputed "
+                    f"{_want:.6f} (tiers {_tiers:.6f})")
+        if _tax_bad:
+            gaps.append(
+                f"transfer tax recomputation failed on "
+                f"{len(_tax_bad)} rows (first {_tax_bad[0]})")
+        elif _tax_rows_all:
+            checks.append(
+                f"transfer tax recomputed clean on "
+                f"{len(_tax_rows_all)} rows")
+        _retail_tax_bad = []
+        _retail_tax_checked = 0
+        for _row in _retail_rows:
+            _rates = _row.get("tier_rates")
+            if not _rates:
+                continue  # pre-6139 checkpoint row, no tier inputs
+            _retail_tax_checked += 1
+            _rate = sum(float(v) for v in _rates.values())
+            _tax = float(_row["tax"])
+            _want = float(_row["amount"]) * _rate
+            _tiers = (sum(float(v) for v in
+                          (_row.get("tier_credits") or {}).values())
+                      + sum(float(v) for v in
+                            (_row.get("tier_skipped") or {}).values()))
+            if (abs(_tax - _want) > TOL
+                    or abs(_tiers - _tax) > TOL
+                    or set(_rates) != {"country", "state",
+                                       "county", "town"}):
+                _retail_tax_bad.append(
+                    f"day {_row['day']} {_row['town']}:"
+                    f"{_row['good']}: tax {_tax:.6f} != recomputed "
+                    f"{_want:.6f} (tiers {_tiers:.6f})")
+        if _retail_tax_bad:
+            gaps.append(
+                f"retail tax recomputation failed on "
+                f"{len(_retail_tax_bad)} rows "
+                f"(first {_retail_tax_bad[0]})")
+        elif _retail_tax_checked:
+            checks.append(
+                f"retail tax recomputed clean on "
+                f"{_retail_tax_checked} rows")
         # Demand/backlog account is proved exactly per record above
         # (gap_demand); this block is intentionally removed, not
         # weakened: the residual form it replaced is not an identity.
