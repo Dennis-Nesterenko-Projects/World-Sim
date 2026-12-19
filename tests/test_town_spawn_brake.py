@@ -64,15 +64,17 @@ def test_zero_migrant_candidate_held_then_opens():
     assert cand is not None
     cand.status = "building"
     cand.days_in_stage = BUILDING_DAYS - 1
+    # L3a: no migrants means no remaining population, not no
+    # rental units.
     for town in TOWNS:
-        w.housing.stocks[town].rental_pop = 0.0
+        w.migrants_by_origin[town] = w._town_population(town)
     w._step_candidate()
     assert cand.status == "held"
     assert cand not in w.settlements
     assert w._candidate is cand  # held, not dropped
     # Migrants appear: the held candidate opens, not re-founded.
     for town in TOWNS:
-        w.housing.stocks[town].rental_pop = 100.0
+        w.migrants_by_origin[town] = 0.0
     w._step_candidate()
     assert cand.status == "operating"
     assert cand in w.settlements

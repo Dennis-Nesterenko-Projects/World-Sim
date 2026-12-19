@@ -233,6 +233,17 @@ PARTICIPATION = {
     "young_working": 0.65, "prime_working": 0.80, "older_working": 0.60,
 }
 
+# Step 2 L3a ruled migration propensities (panel synthesis Q3,
+# exact set, pre-registered): children move with parents, young
+# most mobile. Same function every voluntary kind and channel;
+# close/merge carry actual stock mix. Never adjusted because
+# divergence looked small or large.
+L3_PROPENSITIES = {
+    "children": 1.0, "young_working": 2.0, "prime_working": 1.5,
+    "older_working": 0.5, "elderly": 0.25,
+}
+L3_VOLUNTARY_KINDS = ("initial", "daily", "inter_town")
+
 BASE_ELDERLY_SHARE = INITIAL_SHARES["elderly"]
 HEALTH_FACTOR_SLOPE = 2.0
 HEALTH_FACTOR_MIN = 0.80
@@ -241,6 +252,65 @@ HEALTH_FACTOR_MAX = 1.50
 
 def clamp(x: float, lo: float, hi: float) -> float:
     return max(lo, min(hi, x))
+
+
+def l3_cohort_vector(counts: Dict[str, float], moved: float,
+                     selective: bool = True,
+                     cap_at_stock: bool = True) -> Dict[str, float]:
+    """Cohort vector for one flow row, total exactly moved.
+
+    Selective: movers per cohort in proportion to propensity x
+    origin stock. Flat (selectivity-off / actual mix): in
+    proportion to stock. Per-cohort stock caps waterfill with
+    reallocation preserving the total; origin stock below moved
+    is a loud failure for voluntary rows, never a clamp. Forced
+    close/merge rows pass cap_at_stock=False: the backbone amount
+    can exceed cohorts by cumulative natural change, and the
+    actual stock mix still has to carry the full amount."""
+    total = sum(max(0.0, float(counts.get(c, 0.0))) for c in COHORTS)
+    if moved <= 0:
+        return {c: 0.0 for c in COHORTS}
+    if total <= 0:
+        raise ValueError(f"L3 cohort vector: origin stock {total} for moved {moved}")
+    if cap_at_stock and moved > total + 1e-6:
+        raise ValueError(
+            f"L3 cohort vector: origin cohort total {total} < moved {moved}")
+    weights = {c: (L3_PROPENSITIES[c] if selective else 1.0)
+               * max(0.0, float(counts.get(c, 0.0))) for c in COHORTS}
+    if not cap_at_stock:
+        w = sum(weights.values())
+        return {c: moved * weights[c] / w for c in COHORTS}
+    out = {c: 0.0 for c in COHORTS}
+    active = [c for c in COHORTS if weights[c] > 0]
+    remaining = float(moved)
+    while active and remaining > 1e-12:
+        w = sum(weights[c] for c in active)
+        capped = []
+        for c in active:
+            share = remaining * weights[c] / w
+            room = max(0.0, float(counts.get(c, 0.0))) - out[c]
+            if share >= room:
+                out[c] += room
+                capped.append(c)
+            else:
+                out[c] += share
+        # Recompute from the total so waterfill cannot drift.
+        remaining = float(moved) - sum(out.values())
+        if not capped:
+            break
+        active = [c for c in active if c not in capped]
+        if remaining > 1e-9 and active:
+            # Capped cohorts kept only their room; loop gives the
+            # shortfall to the rest in the same proportions.
+            continue
+        break
+    # Exact total: dust to the largest uncapped cohort.
+    drift = float(moved) - sum(out.values())
+    if abs(drift) > 1e-12:
+        room = {c: max(0.0, float(counts.get(c, 0.0))) - out[c] for c in COHORTS}
+        c = max(COHORTS, key=lambda k: room[k] if drift > 0 else out[k])
+        out[c] += drift
+    return out
 
 
 @dataclass
@@ -359,7 +429,8 @@ class TownCohorts:
         return delta
 
     def apply_migration_with_mix(self, delta: float,
-                                 shares: Dict[str, float]) -> float:
+                                 shares: Dict[str, float] = None,
+                                 exact_vector: Dict[str, float] = None) -> float:
         """Apply a migration delta carrying an ORIGIN cohort mix,
         not the destination's own mix.
 
@@ -378,7 +449,17 @@ class TownCohorts:
           that place.
         Shares are normalised defensively; a missing or
         empty shares dict falls back to INITIAL_SHARES.
+
+        L3a extension (the one mix function, extended): an
+        exact_vector adds (delta > 0) or subtracts (delta < 0)
+        that cohort vector whole, so arrivals equal departures
+        per row and selective leavers are not re-proportioned.
         """
+        if exact_vector is not None:
+            sign = 1.0 if delta > 0 else -1.0
+            for cohort in COHORTS:
+                self.counts[cohort] += sign * float(exact_vector.get(cohort, 0.0))
+            return delta
         if not shares or abs(sum(shares.values()) - 1.0) > 1e-6:
             norm = {c: INITIAL_SHARES[c] for c in COHORTS}
         else:
@@ -665,6 +746,12 @@ class DemographicsWorld:
         # to adjust any amount. Pre-L2 pickles lack it;
         # step() assignment recreates it.
         self.migration_flow_residual: float = 0.0
+        # L3a: last applied flow-row count (checkpointed with the
+        # world). Legacy pickles lack it; step() pins it to the
+        # existing row count before the base step, because the old
+        # delta path already applied those rows.
+        self._l3_watermark: int = 0
+        self.l3_delta_checks: List[dict] = []
         # POPULATION REFRESH (tribunal Q-PR-1, Path 2): daily refresh
         # of Town.population in step(), below. True by default; tests
         # set it False for refresh-OFF comparison runs (R7). Old
@@ -762,7 +849,12 @@ class DemographicsWorld:
         deaths = tc.deaths_total
         if prev is not None:
             delta = float(settlement.population) - prev
-            applied = tc.apply_migration_delta(delta)
+            if getattr(self.exp, "_l3_off", False):
+                applied = tc.apply_migration_delta(delta)
+            else:
+                # Flow rows already moved the people; applying the
+                # backbone delta again would double-count them.
+                applied = delta
         else:
             # No previous backbone population recorded (cannot
             # happen for a settlement that ever operated, since
@@ -795,6 +887,81 @@ class DemographicsWorld:
             f"cohort total {total_before:,.2f} -> "
             f"{tc.total:,.2f} after final delta {applied:,.2f}, "
             f"entry removed from live accounting.")
+
+
+    def _ensure_settlement_cohorts(self, settlement):
+        tc = self.settlement_cohorts.get(settlement.name)
+        if tc is not None:
+            return tc, False
+        tc = TownCohorts(name=settlement.name)
+        self.settlement_cohorts[settlement.name] = tc
+        formations = getattr(self, "settlement_formations", None)
+        if formations is None:
+            formations = self.settlement_formations = []
+        if settlement.name not in formations:
+            formations.append(settlement.name)
+        self._clear_retirement_on_reformation(settlement.name)
+        return tc, True
+
+    def _l3_apply_flow_rows(self) -> list:
+        """Apply unapplied flow rows exactly once, in row order.
+
+        Demographics is the sole cohort writer: it computes the
+        departure vector from origin stock at the row, writes
+        cohort_moved onto the row once, and arrivals add that
+        exact vector. Voluntary kinds are age-selected (flat
+        under selectivity-off/cap-only); close/merge carry actual
+        stock mix."""
+        flow = getattr(self.exp, "migration_flow", None) or []
+        start = int(getattr(self, "_l3_watermark", len(flow)))
+        applied = []
+        by_id = {s.settlement_id: s for s in self.exp.settlements}
+        cand = getattr(self.exp, "_candidate", None)
+        if cand is not None:
+            by_id.setdefault(cand.settlement_id, cand)
+        flat = bool(getattr(self.exp, "_l3_selectivity_off", False)
+                    or getattr(self.exp, "_l3_cap_only", False))
+        for row in flow[start:]:
+            moved = float(row["moved"])
+            if "cohort_moved" in row:
+                raise ValueError(f"L3 row {row.get('row_id')} applied twice")
+            if moved <= 0:
+                row["cohort_moved"] = {c: 0.0 for c in COHORTS}
+                applied.append(row)
+                continue
+            def place(pid, create=False):
+                if pid in self.cohorts:
+                    return self.cohorts[pid]
+                s = by_id.get(pid)
+                if s is None:
+                    raise ValueError(f"L3 row names unknown place {pid!r}")
+                if create:
+                    return self._ensure_settlement_cohorts(s)[0]
+                tc = self.settlement_cohorts.get(s.name)
+                if tc is None:
+                    raise ValueError(
+                        f"L3 row origin {pid!r} has no cohort stock")
+                return tc
+            origin = place(row["origin_id"])
+            dest = place(row["destination_id"], create=True)
+            voluntary = row["kind"] in L3_VOLUNTARY_KINDS
+            snapshot = {c: float(origin.counts[c]) for c in COHORTS}
+            vector = l3_cohort_vector(
+                snapshot, moved,
+                selective=voluntary and not flat,
+                cap_at_stock=voluntary)
+            if abs(sum(vector.values()) - moved) > 1e-6:
+                raise ValueError("L3 cohort_moved sum != moved")
+            row["origin_cohorts_snapshot"] = snapshot
+            row["cohort_moved"] = vector
+            origin.apply_migration_with_mix(-moved, exact_vector=vector)
+            dest.apply_migration_with_mix(moved, exact_vector=vector)
+            applied.append(row)
+        self._l3_watermark = len(flow)
+        for tc in self.settlement_cohorts.values():
+            if not tc.seed_mix and tc.total > 0:
+                tc.seed_mix = {c: tc.counts[c] / tc.total for c in COHORTS}
+        return applied
 
     def _clear_retirement_on_reformation(self, name: str) -> None:
         """Clear the prune-effective retirement entry on re-formation.
@@ -972,6 +1139,17 @@ class DemographicsWorld:
 
     def step(self) -> None:
         self.day = self.base.day + 1
+        _l3 = not getattr(self.exp, "_l3_off", False)
+        if _l3 and not hasattr(self, "_l3_watermark"):
+            self._l3_watermark = len(getattr(self.exp, "migration_flow", []) or [])
+            self.l3_delta_checks = []
+        _l3_before = None
+        if _l3:
+            _l3_before = (
+                {t: self.exp.remaining_population(t)
+                 for t in self.exp._union_towns()},
+                {s.settlement_id: float(s.population)
+                 for s in self.exp.settlements})
         self.base.step()
         self.day = self.base.day
         # POPULATION REFRESH (tribunal Q-PR-1, Path 2): the single
@@ -991,9 +1169,38 @@ class DemographicsWorld:
         # whose pickles predate the provider attribute).
         if getattr(self, "population_refresh_enabled", True):
             refresh_town_populations(self.exp, self)
+        if _l3:
+            _applied = self._l3_apply_flow_rows()
+            for settlement in self.exp.settlements:
+                if settlement.status != "operating":
+                    self._retire_settlement_cohorts(settlement)
+                else:
+                    self._ensure_settlement_cohorts(settlement)
+                    self._prev_settlement_pop[settlement.name] = float(
+                        settlement.population)
+            for town in self.exp._union_towns():
+                self._prev_remaining[town] = self.exp.remaining_population(town)
+            # Backbone delta is a check, not a driver: filed daily,
+            # proof asserts it. Candidate settlements opening today
+            # enter with before=0.
+            _net = {}
+            for _r in _applied:
+                _net[_r["origin_id"]] = _net.get(_r["origin_id"], 0.0) - float(_r["moved"])
+                _net[_r["destination_id"]] = _net.get(_r["destination_id"], 0.0) + float(_r["moved"])
+            _checks = {}
+            for _t, _b in _l3_before[0].items():
+                _checks[_t] = (self.exp.remaining_population(_t) - _b) - _net.get(_t, 0.0)
+            for _s in self.exp.settlements:
+                _checks[_s.settlement_id] = (
+                    float(_s.population) - _l3_before[1].get(_s.settlement_id, 0.0)
+                    - _net.get(_s.settlement_id, 0.0))
+            self.l3_delta_checks.append({
+                "day": self.day, "per_place": _checks,
+                "max_abs": max((abs(v) for v in _checks.values()), default=0.0),
+                "rows_applied": len(_applied)})
         # Migration reconciliation, backbone towns: only the
         # change in backbone remaining population moves.
-        for town in self.exp._union_towns():
+        for town in ([] if _l3 else self.exp._union_towns()):
             remaining = self.exp.remaining_population(town)
             delta = remaining - self._prev_remaining[town]
             self.cohorts[town].apply_migration_delta(delta)
@@ -1007,7 +1214,7 @@ class DemographicsWorld:
         # themselves are unchanged: their delta is a loss,
         # and proportional scaling already means leavers
         # carry that town's own mix.
-        for settlement in self.exp.settlements:
+        for settlement in ([] if _l3 else self.exp.settlements):
             if settlement.status != "operating":
                 # A settlement that leaves "operating" (merge
                 # or closure) must leave the cohort books in
@@ -1138,6 +1345,11 @@ class DemographicsWorld:
                 settlement_net_in[row["destination_id"]] = (
                     settlement_net_in.get(row["destination_id"], 0.0)
                     + moved)
+            elif kind == "inter_town":
+                town_net_out[row["origin_id"]] = (
+                    town_net_out.get(row["origin_id"], 0.0) + moved)
+                town_net_out[row["destination_id"]] = (
+                    town_net_out.get(row["destination_id"], 0.0) - moved)
             elif kind == "return":
                 town_net_out[row["destination_id"]] = (
                     town_net_out.get(row["destination_id"], 0.0) - moved)

@@ -49,9 +49,14 @@ MERGED = f"{COUNTY_IRON_NAME} New Town 4"
 HOST = f"{COUNTY_IRON_NAME} New Town 1"
 
 
-def _run_bail(days, coal=True):
+def _run_bail(days, coal=True, off=True):
     world = BailWorld(seed=SEED)
     demo = world._find_obj("DemographicsWorld")
+    # L3a: rental removal grows settlements faster and this
+    # chain no longer merges by day 360 live. The merge-day
+    # mechanism stays proved on the exact legacy chain under
+    # _l3_off; live identity is asserted separately below.
+    demo.exp._l3_off = off
     assert demo is not None
     series = {}
     for day in range(1, days + 1):
@@ -77,6 +82,7 @@ def full_run():
 def resumed_run():
     world = BailWorld(seed=SEED)
     demo = world._find_obj("DemographicsWorld")
+    demo.exp._l3_off = True
     for day in range(1, 241):
         if day == 22:
             try:
@@ -162,6 +168,7 @@ def test_validate_demographics_checks_pass(full_run):
 
 def test_retirement_exactly_once_unit():
     world = DemographicsWorld(seed=SEED)
+    world.exp._l3_off = True  # delta-path unit; live rows in L3 tests
     tc = TownCohorts(name="Test Settlement")
     for cohort in ("children", "young_working", "prime_working"):
         tc.counts[cohort] = 100.0
@@ -212,3 +219,12 @@ def test_resume_across_merge_no_double_removal(full_run, resumed_run):
     assert demo2.total_births == pytest.approx(demo.total_births, abs=1e-6)
     assert demo2.total_deaths == pytest.approx(demo.total_deaths, abs=1e-6)
     assert _demographics_gaps(demo2) == []
+
+
+def test_live_l3_identity_no_merge_needed():
+    _world, demo, series = _run_bail(360, off=False)
+    for day in (245, 246, 247, 250, 360):
+        assert series[day] == pytest.approx(0.0, abs=1e-4), day
+    assert _demographics_gaps(demo) == []
+    # Filed, not required: settlements outgrow the merger trigger.
+    assert all(s.population >= 0.0 for s in demo.exp.settlements)
