@@ -1187,7 +1187,8 @@ class HouseholdCashWorld:
             out.setdefault(str(getattr(fam, "town", "")), []).append(fam)
         return out
 
-    def _family_payers_for_town(self, town: str, amount: float):
+    def _family_payers_for_town(self, town: str, amount: float,
+                                partial: bool = False):
         """G6: the named families that pay a store reimbursement
         in town. Deterministic: families in town by entity_id,
         each paying min(cash, remaining) until the amount is
@@ -1211,8 +1212,13 @@ class HouseholdCashWorld:
             pay = min(cash, remaining)
             payers.append((fam, pay))
             remaining -= pay
-        if remaining > 0:
+        if remaining > 0 and not partial:
             return []
+        # Food paid leg (6151): funded-partial keeps this exact
+        # spread -- town families in entity_id order, a town tax
+        # on named families, not a checkout, because most eaters
+        # hold no family cash until L4 -- and only drops the
+        # all-or-event cliff nobody ruled.
         return payers
 
     def _market_store_purchases(self) -> Dict[tuple, float]:
@@ -1237,6 +1243,11 @@ class HouseholdCashWorld:
     def step(self) -> None:
         shadow_before = self._market_shadow_by_town()
         store_before = self._market_store_purchases()
+        _dist_before = {(str(t), str(f)): float(v) for (t, f), v in
+                        (getattr(self._market,
+                                 "food_distributor_reimbursement",
+                                 None) or {}).items()} \
+            if self._market is not None else {}
         self._attach_sink()
         self.base.step()
         self.day = int(getattr(self.base, "day", self.day + 1))
@@ -1322,13 +1333,111 @@ class HouseholdCashWorld:
                     - _retail_by_fac.get((town, facility), 0.0))
             if abs(diff) <= 1e-9:
                 diff = 0.0
-            if diff > 0.0:
-                # G6: the store reimbursement is paid by named
-                # families in town (entity_id order, spread until
-                # covered), never by the pool. A town whose
-                # families together cannot cover the cost leaves
-                # it unfunded (event, P4 VP5 pattern): no cash
-                # is invented and the store is not credited.
+            if diff > 0.0 and self._market is not None and not getattr(
+                    self._market, "_food_paid_leg_off", False):
+                # Food paid leg final tax + funded-partial
+                # (6139/6151, E0 correction 3). The publish diff
+                # mixes spot (already seller-withheld taxed) with
+                # distributor sales, so tax rides the separately
+                # published distributor base only. Families pay
+                # P = min(due, spread cash), split pro-rata: store
+                # P*base/due, tax on the funded distributor base
+                # only. The store bears the base shortfall; the
+                # tax residual is neither owed nor credited. No
+                # backstop, no credit, no treasury rescue, no
+                # minting. Spread kept exact (entity_id town tax).
+                _dist_after = {(str(t), str(f)): float(v)
+                               for (t, f), v in (getattr(
+                                   self._market,
+                                   "food_distributor_reimbursement",
+                                   None) or {}).items()}
+                _dist_base = min(diff, max(0.0, _dist_after.get(
+                    (town, facility), 0.0)
+                    - _dist_before.get((town, facility), 0.0)))
+                _rate, _tiers = self._market._tax_rate_total(town)
+                _tax_due = _dist_base * _rate
+                _due = diff + _tax_due
+                payers = self._family_payers_for_town(
+                    town, _due, partial=True)
+                _paid_total = float(sum(pay for _f, pay in payers))
+                _store_credit = (_paid_total * diff / _due
+                                 if _due > 0 else 0.0)
+                _funded_dist = (_dist_base * _paid_total / _due
+                                if _due > 0 else 0.0)
+                _tax_credit = _paid_total - _store_credit
+                for fam, pay in payers:
+                    _s_share = pay * diff / _due if _due > 0 else 0.0
+                    _t_share = pay - _s_share
+                    before = float(fam.cash)
+                    fam.cash -= pay
+                    self.ledger.record_family_to_store(
+                        self.day, town, facility,
+                        str(getattr(fam, "entity_id", "")),
+                        _s_share, before, before - _s_share)
+                    if _t_share > 0.0:
+                        self.ledger.record_family_to_government_tax(
+                            self.day, town, facility,
+                            str(getattr(fam, "entity_id", "")),
+                            _t_share, before - _s_share,
+                            float(fam.cash), good="food")
+                _adapter = self._market._tc1_store_buyer(
+                    f"store:{town}:{facility}")
+                if _adapter is not None and _store_credit:
+                    _adapter.cash += _store_credit
+                _credits, _skipped = ({}, {})
+                if _funded_dist > 0 and _rate > 0:
+                    _credits, _skipped = self._market._pay_tax_split(
+                        town, "food_retail_tax", _funded_dist, _tiers)
+                _short = diff - _store_credit
+                _rrow = {
+                    "day": int(self.day), "town": town,
+                    "facility_id": facility, "base": float(diff),
+                    "dist_base": float(_dist_base),
+                    "funded_dist_base": float(_funded_dist),
+                    "rate": float(_rate), "tier_rates": dict(_tiers),
+                    "tier_credits": dict(_credits),
+                    "tier_skipped": dict(_skipped),
+                    "tax_due": float(_tax_due), "due": float(_due),
+                    "family_debit": float(_paid_total),
+                    "store_credit": float(_store_credit),
+                    "tax_credit": float(_tax_credit),
+                    "base_shortfall": float(_short),
+                    "unfunded_due": float(_due - _paid_total),
+                    "tax_not_charged": float(_tax_due - _tax_credit),
+                    "n_payers": len(payers)}
+                _rr = getattr(self._market,
+                              "food_reimbursement_rows", None)
+                if _rr is None:
+                    _rr = self._market.food_reimbursement_rows = []
+                _rr.append(_rrow)
+                if _tax_credit > 0.0:
+                    _tr = getattr(self._market,
+                                  "food_final_tax_rows", None)
+                    if _tr is None:
+                        _tr = self._market.food_final_tax_rows = []
+                    _tr.append({"day": int(self.day), "town": town,
+                                "facility_id": facility,
+                                "kind": "retail_sales_tax",
+                                "good": "food",
+                                "base": float(_funded_dist),
+                                "rate": float(_rate),
+                                "tax": float(_tax_credit)})
+                if _short > 1e-9:
+                    _unf = getattr(
+                        self.ledger,
+                        "_store_unfunded_by_day_town", None)
+                    if _unf is None:
+                        _unf = self.ledger._store_unfunded_by_day_town = {}
+                    _unf[(int(self.day), town)] = (
+                        _unf.get((int(self.day), town), 0.0) + _short)
+                    self.ledger.anomalies.append(
+                        f"day {self.day}: food store payment in {town} "
+                        f"{facility} funded-partial: unfunded due "
+                        f"${_due - _paid_total:.2f}, base shortfall "
+                        f"${_short:.2f} borne by store, tax not "
+                        f"charged ${_tax_due - _tax_credit:.2f}")
+            elif diff > 0.0:
+                # G6 legacy (link off): all-or-event, untaxed.
                 payers = self._family_payers_for_town(town, diff)
                 if payers:
                     for fam, pay in payers:
@@ -1387,6 +1496,19 @@ class HouseholdCashWorld:
                 gaps.append(
                     f"market shadow by-town sum {sum(by_town.values())} != total {total}"
                 )
+        # Joined food validator (6151): physical, backing, cash,
+        # buyer split, food shadow by writer, from raw records.
+        # Gate evidence prints this beside market validate, never
+        # market PASS alone.
+        _food = self._find_obj("FoodChainWorld")
+        if _food is not None and self._market is not None:
+            from world_sim.food_validator import validate_food
+            _fgaps = validate_food(self._market, _food, self.ledger)
+            if _fgaps:
+                gaps.extend(_fgaps)
+            elif getattr(_food, "food_day_rows", None):
+                checks.append("food validator: joined terms clean "
+                              "per town-day")
         if self.reader is not None:
             reader_ok, _reader_checks, reader_gaps = self.reader.validate()
             if reader_ok:

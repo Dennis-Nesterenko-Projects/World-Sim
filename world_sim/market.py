@@ -1087,6 +1087,22 @@ class MarketWorld:
         self._successor_store_off = False
         self._successor_retail_off = False
         self._successor_book_off = False
+        # Food paid leg: cap unfilled events (shelf bound below
+        # the realizable estimate at the distributor buy).
+        self.food_cap_unfilled: List[Dict[str, object]] = []
+        # Food paid leg raw rows for the joined validator
+        # (food_validator.py reads these, shares no helper):
+        # Phase 4 food sales by buyer, food shadow by writer,
+        # distributor-sale reimbursement published separately
+        # from spot (spot already seller-withheld taxed; taxing
+        # the whole diff would tax spot food twice), final tax
+        # and reimbursement events written by the cash wrapper.
+        self.food_sale_rows: List[Dict[str, object]] = []
+        self.food_shadow_rows: List[Dict[str, object]] = []
+        self.food_distributor_reimbursement: Dict[Tuple[str, str], float] = {}
+        self.food_final_tax_rows: List[Dict[str, object]] = []
+        self.food_reimbursement_rows: List[Dict[str, object]] = []
+        self._food_paid_leg_off = False
         self.transfer_needs_reader = TransferNeedsReader()
 
     def _ensure_state(self) -> None:
@@ -3332,6 +3348,39 @@ class MarketWorld:
             _short_stock = max(
                 0.0, self._food_stock_cap(town) - flow_to_distributor
                 - flow_to_distributor_contract)
+            # Food paid leg cap (6151 + E0 correction 1): the
+            # debitable balance at reconciliation is the shop
+            # shelf (food_chain buys_draw = min(buys,
+            # holders.backed_buy)), and the shelf mirrors store
+            # facility stock, so it can never exceed store food
+            # capacity. Same-step debit is unreachable here (the
+            # food layer produces after the market step), so the
+            # ruled fallback applies: min(estimate, debitable
+            # bound) plus an explicit unfilled row when the shelf
+            # bound binds. The term caps this buy ONLY, never
+            # _food_stock_cap: Phase 3 reads that estimate too,
+            # and putting the shelf bound inside it cut spot flow
+            # beyond displacement in E0. No store in town = no
+            # shelf mirror, legacy estimate stands.
+            _shelf_caps = [float(f.capacity.get("food", 0.0))
+                           for f in getattr(self.cw, "facilities",
+                                            {}).values()
+                           if f.town == town and f.kind == "store"]
+            if _shelf_caps:
+                _shelf_bound = max(0.0, sum(_shelf_caps)
+                                   - flow_to_distributor
+                                   - flow_to_distributor_contract)
+                if _shelf_bound < _short_stock:
+                    _unf = getattr(self, "food_cap_unfilled", None)
+                    if _unf is None:
+                        _unf = self.food_cap_unfilled = []
+                    _unf.append({
+                        "day": day, "town": town,
+                        "estimate": float(_short_stock),
+                        "shelf_bound": float(_shelf_bound),
+                        "unfilled": float(_short_stock
+                                          - _shelf_bound)})
+                    _short_stock = _shelf_bound
             # R3: cash cap, same shape as Phase 2 (no overdraft
             # allowance); _transfer floors at buyer cash, and the
             # one-shot affordable cap keeps the backstop detector
@@ -3340,6 +3389,18 @@ class MarketWorld:
             _short_target = min(supply_remaining, today_remaining,
                                 _short_handling, _short_stock,
                                 _short_affordable)
+            # Food paid leg (6150): the buy is also capped at
+            # store-addressable today demand in this town. No
+            # store, or no store today item, buys 0 -- a
+            # wholesaler with no buyer doesn't buy, and without
+            # this the closure shadow quietly reopens the
+            # giveaway. E0 measured zero company food items, so
+            # the cap kills no company channel.
+            if not getattr(self, "_food_paid_leg_off", False):
+                _short_target = min(_short_target, sum(
+                    float(_it[1]) for _it in items
+                    if str(_it[0]).startswith("store:")
+                    and _it[2] == "today"))
             for eid in sorted(seller_remaining,
                               key=lambda e: seller_ask[e] / seller_q[e]):
                 if _short_target <= 0:
@@ -3494,7 +3555,25 @@ class MarketWorld:
                 and clearing is not None):
             cap_room = max(0.0, dist.staff * DISTRIBUTOR_UNITS_PER_STAFF
                            - getattr(dist, "_handled_today", 0.0))
-            for it in items:
+            # Food paid leg (6150): Phase 4 food skips household
+            # items entirely and pays today items only, store
+            # first, company paid branch on the residual. The
+            # ~790k household and ~2k store backlog stays
+            # untouched, no expiry invented: food eaten today
+            # can't satisfy last month's hunger. Other goods
+            # keep their Phase 4 paths unchanged in code.
+            _p4_items = items
+            if good == "food" and not getattr(
+                    self, "_food_paid_leg_off", False):
+                _today_paid = [_it for _it in items
+                               if _it[2] == "today"
+                               and str(_it[0]) != "household"]
+                _p4_items = (
+                    [_it for _it in _today_paid
+                     if str(_it[0]).startswith("store:")]
+                    + [_it for _it in _today_paid
+                       if not str(_it[0]).startswith("store:")])
+            for it in _p4_items:
                 if dist.stock <= 0 or cap_room <= 0:
                     break
                 qty = float(it[1])
@@ -3533,8 +3612,19 @@ class MarketWorld:
                             take,
                             self.cw.warehouse_capacity_remaining(
                                 _wb4_room.facility, good))
+                _fs = {"price": float(clearing), "handling": 0.0,
+                       "paid": 0.0, "tax": 0.0, "facility_id": "",
+                       "tier_rates": {}}
                 if buyer_key == "household":
                     shadow += take * clearing
+                    if good == "food" and take > 0:
+                        _sr = getattr(self, "food_shadow_rows", None)
+                        if _sr is None:
+                            _sr = self.food_shadow_rows = []
+                        _sr.append({"day": day, "town": town,
+                                    "writer": "phase4_household",
+                                    "qty": float(take),
+                                    "amount": float(take * clearing)})
                     self.mkt_shadow_total += take * clearing
                     _by_town = getattr(self, "mkt_shadow_by_town", None)
                     if _by_town is None:
@@ -3615,6 +3705,12 @@ class MarketWorld:
                     # bought this food for the households; the pool
                     # reimburses the store via pool_to_store).
                     # Food only: store items exist for food alone.
+                    _fs = {"price": float(_retail),
+                           "handling": float(_handling),
+                           "paid": float(paid), "tax": float(tax),
+                           "facility_id": str(_fac.entity_id),
+                           "tier_rates": dict(
+                               self._tax_rate_total(town)[1])}
                     if good == "food":
                         _c2key = (town, str(_fac.entity_id))
                         self.household_store_purchases[_c2key] = (
@@ -3623,6 +3719,11 @@ class MarketWorld:
                         self.household_store_purchases_by_town[town] = (
                             self.household_store_purchases_by_town.get(
                                 town, 0.0) + float(paid))
+                        _dr = getattr(
+                            self, "food_distributor_reimbursement", None)
+                        if _dr is None:
+                            _dr = self.food_distributor_reimbursement = {}
+                        _dr[_c2key] = _dr.get(_c2key, 0.0) + float(paid)
                 else:
                     buyer_c = reg.companies.get(buyer_key) if reg else None
                     if buyer_c is None:
@@ -3642,6 +3743,29 @@ class MarketWorld:
                             (day, town, good), 0.0) + take)
                     key = (buyer_key, dist.company_id)
                     pair_fulfilled[key] = pair_fulfilled.get(key, 0.0) + take
+                    _fs["paid"] = float(paid)
+                    _fs["tax"] = float(tax)
+                    _fs["tier_rates"] = dict(self._tax_rate_total(town)[1])
+                if good == "food" and take > 0:
+                    _rows = getattr(self, "food_sale_rows", None)
+                    if _rows is None:
+                        _rows = self.food_sale_rows = []
+                    _rows.append({
+                        "day": day, "town": town,
+                        "kind": ("household_shadow"
+                                 if buyer_key == "household"
+                                 else "distributor_sale"),
+                        "buyer_kind": ("household"
+                                       if buyer_key == "household"
+                                       else "store"
+                                       if buyer_key.startswith("store:")
+                                       else "company"),
+                        "buyer_key": buyer_key,
+                        "dist_id": dist.dist_id,
+                        "vintage": str(it[2]),
+                        "item_before": float(qty),
+                        "qty": float(take),
+                        "clearing": float(clearing), **_fs})
                 dist.stock -= take
                 dist.sold_total += take
                 dist.sold_value += take * clearing
@@ -3793,6 +3917,14 @@ class MarketWorld:
         if clearing is not None:
             hh_flow = sum(q for (b, _s), q in pair_fulfilled.items()
                           if b == "household")
+            if good == "food" and hh_flow > 0:
+                _sr = getattr(self, "food_shadow_rows", None)
+                if _sr is None:
+                    _sr = self.food_shadow_rows = []
+                _sr.append({"day": day, "town": town,
+                            "writer": "spot_household",
+                            "qty": float(hh_flow),
+                            "amount": float(hh_flow * clearing)})
             shadow += hh_flow * clearing
             self.mkt_shadow_total += hh_flow * clearing
             _by_town = getattr(self, "mkt_shadow_by_town", None)
@@ -4484,14 +4616,27 @@ class MarketWorld:
         food_stock = float(entry.get("stock", 0.0))
         grain_stock = float(entry.get("grain_stock", 0.0))
         # Storage room under the 90% refusal rule (food_chain.py
-        # STORAGE_PER_PREMISE 500.0, STORAGE_REFUSAL_SHARE 0.90):
-        # capacity counts food operations plus operating food
-        # distributors in this town.
+        # STORAGE_PER_PREMISE 500.0, STORAGE_REFUSAL_SHARE 0.90).
+        # Food paid leg (6151): the predicates are food_chain
+        # _food_capacity exact -- intermediation-shortage
+        # distributors excluded (their stock is their own
+        # storage), store facility food capacity added. The old
+        # form counted every operating distributor at 500 and
+        # no stores, so the estimate drifted from the capacity
+        # reconciliation actually applies.
         ops = len(self._producers(town, "food"))
         dists = sum(1 for d in self.distributors.values()
                     if d.town == town and d.good == "food"
-                    and d.status == "operating")
-        capacity = 500.0 * (ops + dists)
+                    and d.status == "operating"
+                    and getattr(d, "formation_path", "arbitrage")
+                    != "intermediation-shortage")
+        stores = sum(
+            float(f.capacity.get("food", 0.0))
+            for f in getattr(getattr(self, "cw", None),
+                             "facilities", {}).values()
+            if getattr(f, "town", None) == town
+            and getattr(f, "kind", None) == "store")
+        capacity = 500.0 * (ops + dists) + stores
         if capacity <= 0 or food_stock >= 0.90 * capacity:
             room = 0.0
         else:
@@ -5033,6 +5178,17 @@ class MarketWorld:
                 price = DISTRIBUTOR_CLOSURE_SALE_DISCOUNT * clearing
                 kept: List[BacklogLot] = []
                 for lot in lots:
+                    # Food paid leg: food distributor stock never
+                    # becomes household shadow at closure (E0
+                    # firings 0, guard+tamper form). Only a real
+                    # registry company can buy it; household and
+                    # store lots stay, the remainder spoils below.
+                    if (d.good == "food" and not getattr(
+                            self, "_food_paid_leg_off", False)
+                            and (reg is None
+                                 or lot.buyer not in reg.companies)):
+                        kept.append(lot)
+                        continue
                     if d.stock <= 0:
                         kept.append(lot)
                         continue
@@ -5057,6 +5213,14 @@ class MarketWorld:
                         d.tax_withheld_on_sales += tax
                         d.cash_ledger += paid - tax
                     else:
+                        if d.good == "food" and take > 0:
+                            _sr = getattr(self, "food_shadow_rows", None)
+                            if _sr is None:
+                                _sr = self.food_shadow_rows = []
+                            _sr.append({"day": day, "town": d.town,
+                                        "writer": "closure_household",
+                                        "qty": float(take),
+                                        "amount": float(take * price)})
                         self.mkt_shadow_total += take * price
                         _by_town = getattr(self, "mkt_shadow_by_town", None)
                         if _by_town is None:

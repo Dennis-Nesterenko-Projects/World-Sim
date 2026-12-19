@@ -23,6 +23,7 @@ from world_sim.companies import Company
 from world_sim.construction import CFacility, COperation, CSite
 from world_sim.market import (
     BASE_HANDLING,
+    BacklogLot,
     CONTRACT_TERM_DAYS,
     Distributor,
     MarketWorld,
@@ -152,11 +153,25 @@ def test_phase2_guard_deleted_and_spot_detector_stands():
 
 def _shortage_market(cash=500.0, formation_path="intermediation-shortage",
                      good="food", stock=50.0, grain=1000.0, staff=2.0,
-                     cap=100.0, seller_company=True, pop=None):
+                     cap=100.0, seller_company=True, pop=None,
+                     store=True, store_today=None, store_backlog=0.0):
     """Fresh MarketWorld with one food seller op, one operating
     distributor (cash `cash`, path `formation_path`), and a published
     food_derived entry. No days are run; _market_day is driven directly
-    (same shape as the _store_market helpers)."""
+    (same shape as the _store_market helpers).
+
+    Food gate-630 panel (register 6156): the fixture carries an
+    operating store in the distributor's town by default, because the
+    shortage buy is capped at store-addressable today demand and a
+    wholesaler with no buyer doesn't buy. The shape is probe-measured,
+    not guessed: stock 0, cash 10000, food capacity 1000. A poor store
+    doesn't work -- Phase 3 spot runs before Phase 4 and the store's
+    today item ranks first there, so it spends everything on spot food
+    and can't pay the distributor. Production builds the demand item
+    itself from final demand net of store stock and outstanding lots;
+    `store_today` sets the shelf stock so that item comes out at the
+    named qty, and no demand scalar is ever hand-written past the
+    market."""
     m = MarketWorld(seed=20261024)
     cw = m.cw
     if pop is not None:
@@ -183,7 +198,34 @@ def _shortage_market(cash=500.0, formation_path="intermediation-shortage",
                        staff=staff, formation_path=formation_path)
     m.distributors[dist.dist_id] = dist
     cw.food_derived = {"Fenley": {"stock": stock, "grain_stock": grain}}
+    if store:
+        shelf = 0.0
+        if store_today is not None:
+            shelf = cw.final_demand("Fenley", "food") - store_today
+        scomp = Company(entity_id="company_9003", name="Test Store",
+                        town="Fenley", kind="store", sector="storage",
+                        cash=10000.0)
+        reg.add(scomp)
+        cw.facilities["company_9003"] = CFacility(
+            entity_id="company_9003", town="Fenley", kind="store",
+            owner_id="company_9003", owner_kind="company",
+            capacity={"food": shelf + 1000.0},
+            stock={"food": shelf} if shelf else {},
+            provisions={"covered", "dry"}, formed_day=0,
+            status="operating")
+        if store_backlog:
+            m.backlog.setdefault(("Fenley", "food"), []).append(
+                BacklogLot(qty=store_backlog,
+                           buyer="store:Fenley:company_9003"))
     return m, reg, op, seller, dcomp, dist
+
+
+def _store_today_demand(m):
+    """Store today demand the market actually built, from its own
+    item snapshot -- the cap term, not a fixture restatement."""
+    return sum(qty for key, qty, vintage in
+               m._transfer_needs_items_snap.get((1, "Fenley", "food"), [])
+               if key.startswith("store:") and vintage == "today")
 
 
 def _food_settlement_rows(m):
@@ -204,6 +246,10 @@ def test_phase2_shortage_buys_food_with_cash():
     assert len(rows) >= 1
     qty = sum(r["qty"] for r in rows)
     assert qty == pytest.approx(500.0 / clearing, rel=1e-9)
+    # The affordable cap is the one that bound (6156): store today
+    # demand sits strictly above the buy, so fixture drift can't
+    # silently swap the binding cap under this test.
+    assert _store_today_demand(m) > qty
     for r in rows:
         assert r["amount_paid"] > 0
         assert r["amount_paid"] == pytest.approx(
@@ -212,12 +258,24 @@ def test_phase2_shortage_buys_food_with_cash():
         qty, rel=1e-9)
     assert m.distributor_bought_2b_by_op == {}
     assert dist.bought_total == pytest.approx(qty, rel=1e-9)
-    # Phase 4 sells the whole buy to the household (shadow leg).
+    # Phase 4 sells the whole buy to the store, paid at retail.
     assert dist.sold_total == pytest.approx(qty, rel=1e-9)
     assert dist.stock == pytest.approx(0.0)
-    # The buy spent exactly the $500 seed; only the handling fee
-    # came back (cash == handling_earned).
-    assert dcomp.cash == pytest.approx(dist.handling_earned, abs=1e-9)
+    # Gate-630 panel (6156): cash reconciles from the rows. The old
+    # assert (cash == handling_earned) described a giveaway leg
+    # deleted lanes ago -- both sides were 0.0. Paid, the store pays
+    # retail whole, so the distributor ends above its seed.
+    sale_rows = [r for r in m.food_sale_rows
+                 if r["kind"] == "distributor_sale"]
+    assert sale_rows and all(r["buyer_kind"] == "store"
+                             and r["vintage"] == "today"
+                             for r in sale_rows)
+    assert dcomp.cash == pytest.approx(
+        500.0 - sum(r["amount_paid"] for r in rows)
+        + sum(r["paid"] for r in sale_rows), abs=1e-9)
+    assert dist.handling_earned == pytest.approx(
+        sum(r["qty"] * r["handling"] for r in sale_rows), abs=1e-9)
+    assert dcomp.cash > 500.0
     # Tax incidence (6139 scope ruling; STOP panel 6153): the buy is
     # a resale purchase, so the $55 seller withholding is gone by
     # design and the producer receives the paid amount whole. The
@@ -238,8 +296,17 @@ def test_phase2_shortage_buys_food_with_cash():
         assert r["tax"] == 0.0
         assert r["net"] == r["paid"]
         assert sum(r["tier_rates"].values()) > 0.0
+    # The seller also sells the remainder to the store in Phase 3
+    # spot, which runs before Phase 4 and can't be suppressed without
+    # killing the distributor sale too (6156 probe). Both legs carry
+    # rows; reconcile from both, never from a literal.
+    spot_rows = [r for r in m.spot_settlements
+                 if r["good"] == "food"
+                 and r["seller_id"] == seller.entity_id]
+    assert spot_rows
     assert seller.cash == pytest.approx(
-        1000.0 + sum(r["net"] for r in tax_rows), abs=1e-9)
+        1000.0 + sum(r["net"] for r in tax_rows)
+        + sum(r["seller_received"] for r in spot_rows), abs=1e-9)
 
 
 def test_phase2_shortage_respects_affordable_cap():
@@ -254,6 +321,7 @@ def test_phase2_shortage_respects_affordable_cap():
     qty = sum(r["qty"] for r in rows)
     assert qty == pytest.approx(50.0 / clearing, rel=1e-9)
     assert qty <= 50.0 / clearing
+    assert _store_today_demand(m) > qty  # cash bound, not the store
     assert sum(r["amount_paid"] for r in rows) == pytest.approx(
         50.0, abs=1e-9)
     assert dcomp.cash >= 0.0
@@ -270,6 +338,11 @@ def test_phase2_shortage_respects_physical_stock_cap():
     assert m._food_stock_cap("Fenley") == pytest.approx(10.0)
     m._market_day("Fenley", "food", 1, {}, reg)
     assert dist.bought_total == pytest.approx(10.0)
+    # The physical cap bound (6156): store demand and distributor
+    # cash both sit above it. An empty store adds demand and room,
+    # never food.
+    assert _store_today_demand(m) > 10.0
+    assert 500.0 / m._last_clearing[("Fenley", "food")] > 10.0
     assert dist.sold_total == pytest.approx(10.0)
     assert m.unfilled_qty_today[("Fenley", "food")] == pytest.approx(
         1190.0)
@@ -280,6 +353,58 @@ def test_phase2_shortage_respects_physical_stock_cap():
     m._market_day("Fenley", "food", 1, {}, reg)
     assert _food_settlement_rows(m) == []
     assert dist.bought_total == 0.0
+
+
+def test_phase2_shortage_no_store_buys_zero():
+    # Gate-630 panel (6156), the brief's required fixture finally
+    # built: no store in town, no store today item, buys 0. Live towns
+    # all have stores and the no-store town has no distributor, so this
+    # constructed world carries the weight and says so. Scratch tamper
+    # dropping the store-demand cap fails this node by name.
+    m, reg, op, seller, dcomp, dist = _shortage_market(store=False)
+    m._market_day("Fenley", "food", 1, {}, reg)
+    assert _store_today_demand(m) == 0.0
+    assert _food_settlement_rows(m) == []
+    assert dist.bought_total == 0.0
+    assert dcomp.cash == 500.0
+
+
+def test_phase2_shortage_store_demand_cap_binds_exact():
+    # Gate-630 panel (6156), the non-negotiable node: store today
+    # demand D strictly between 0 and every other cap, buy equals D
+    # through the real _market_day path. No-store alone proves a
+    # boolean gate; a cap degraded to "uncapped if a store exists"
+    # passes the negative and all three originals, and fails here.
+    demand = 20.0
+    m, reg, op, seller, dcomp, dist = _shortage_market(
+        store_today=demand)
+    physical = m._food_stock_cap("Fenley")
+    m._market_day("Fenley", "food", 1, {}, reg)
+    clearing = m._last_clearing[("Fenley", "food")]
+    assert _store_today_demand(m) == pytest.approx(demand, abs=1e-9)
+    # Every other cap sits above D, from fixture inputs: affordable,
+    # physical stock, seller supply, half the handling room.
+    assert demand < 500.0 / clearing
+    assert demand < physical
+    assert demand < op.capacity
+    assert demand < dist.staff * 200.0 / 2.0
+    rows = _food_settlement_rows(m)
+    assert sum(r["qty"] for r in rows) == pytest.approx(
+        demand, abs=1e-9)
+    assert dist.bought_total == pytest.approx(demand, abs=1e-9)
+
+
+def test_phase2_shortage_store_today_zero_backlog_buys_zero():
+    # Gate-630 panel (6156): store present, shelf covers today, backlog
+    # outstanding -- buys 0. Today-only was ruled 3-0 (6151) and had no
+    # test at this call site; a tamper reading today+backlog fails here.
+    m, reg, op, seller, dcomp, dist = _shortage_market(
+        store_today=0.0, store_backlog=50.0)
+    m._market_day("Fenley", "food", 1, {}, reg)
+    assert _store_today_demand(m) == 0.0
+    assert _food_settlement_rows(m) == []
+    assert dist.bought_total == 0.0
+    assert dcomp.cash == 500.0
 
 
 def test_phase2_shortage_noop_branches():
@@ -349,6 +474,9 @@ def test_phase2_shortage_margin_netting_composition():
     # producer is paid exactly once (no double payment).
     m, reg, op, seller, dcomp, dist = _shortage_market()
     m._market_day("Fenley", "food", 1, {}, reg)
+    # Non-vacuous (6156): without the store this passed gate 630 at
+    # 0.0 == 0.0.
+    assert dist.bought_total > 0.0
     assert sum(m.distributor_bought_by_op.values()) == pytest.approx(
         dist.bought_total, rel=1e-9)
     assert sum(m.distributor_bought_2b_by_op.values()) == 0.0

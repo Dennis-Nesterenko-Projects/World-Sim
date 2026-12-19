@@ -105,7 +105,8 @@ def _fam_shares(fam, entity_id):
     return total
 
 
-def _pilot(seed, days=360, sink_disabled=False, successor_off=False):
+def _pilot(seed, days=360, sink_disabled=False, successor_off=False,
+           food_link_off=False):
     """Pilot (canonical shape) + GP17 captures. Returns the world plus
     trust table, trade table, delivered/consumed counts, and 120-day
     snapshots of both digests (equal to the finals on a 120-day run).
@@ -127,6 +128,12 @@ def _pilot(seed, days=360, sink_disabled=False, successor_off=False):
         # set before stepping; scan, links, kind-filter and
         # store shelf all revert to parent behaviour.
         market._successor_off = True
+    if food_link_off:
+        # Register 6157: production food paid-leg switch, set before
+        # stepping. The shelf cap and validator stay live -- they're
+        # ungated correctness, and the probe showed the shelf bound
+        # writing unfilled rows without ever binding the target.
+        market._food_paid_leg_off = True
     companies = f5.fertility._find_obj("CompaniesWorld")
     food = f5.spine.food
     trust_rows = []  # (day, entity_id, trust_signal)
@@ -214,6 +221,8 @@ def _pilot(seed, days=360, sink_disabled=False, successor_off=False):
         "trust_sum": sum(r[2] for r in trust_rows),
         "successor_rows": list(
             getattr(market, "successor_sales", []) or []),
+        "food_sale_rows": list(
+            getattr(market, "food_sale_rows", []) or []),
         "trust_md5_120": snap["trust_md5_120"],
         "trade_md5_120": snap["trade_md5_120"],
     }
@@ -291,38 +300,52 @@ def test_s1_reader_consumes_price_signals(pilot):
 
 def test_s2_faction_path_unchanged(pilot):
     """Invariant conversion (register 6121-6123, extended
-    6132): the pin is retained exact only as the
-    both-off + sink-disabled control anchor. The enabled run
-    is asserted by attribution and identities, never by an
-    asserted enabled md5 and never with tolerance. S1
-    wholesale links move company cash from the first link
-    day, so trust diverges from the anchor on both seeds;
-    the GP10 sink attribution runs against a sink-disabled
-    control on the same S1 tree. Probe (go-ahead build,
-    diag-gp17.json): anchor restores the pin exact both
-    seeds, first trust divergence day 34 against a first
-    link day 33, seed 20261024 sink never fires, seed
-    20261025 three real fires (a displaced group the
-    wholesale economy left behind, not the near-zero stock
-    of the L2 probe), first sink divergence day 306 after a
-    first fire day 296, trust aggregate lower with the sink
-    live. That sign replaces the L2 near-zero direction;
-    magnitudes are filed in the probe, never asserted."""
+    6132, extended again 6157): the pin is retained exact
+    only as a control anchor whose off-set grows with every
+    new trajectory mover -- sink disabled, successor off,
+    food paid leg off. The enabled run is asserted by
+    attribution and identities, never by an asserted enabled
+    md5 and never with tolerance. Every pairwise comparison
+    differs in exactly one switch, which is why there are two
+    controls: the successor control also runs food-off, or its
+    divergence confounds wholesale with food after the first
+    food sale; the sink control keeps food live in both runs,
+    so the food effect cancels. The gate-630 probe restored
+    both pins exact with the food flag added, first trust
+    divergence day 34 against a first link day 33, and found
+    the sink firing on neither seed now (final displaced
+    stock 0.0, enabled identical to sink-disabled). The
+    no-fire branch below is designed, but it means the sink
+    attribution currently proves nothing live -- said plainly
+    rather than implied away. Magnitudes file in probe and
+    gate evidence, never asserted."""
     import math
     seed = pilot["seed"]
-    anchor = _pilot(seed, sink_disabled=True, successor_off=True)
+    anchor = _pilot(seed, sink_disabled=True, successor_off=True,
+                    food_link_off=True)
+    succ_control = _pilot(seed, sink_disabled=True, food_link_off=True)
     control = _pilot(seed, sink_disabled=True)
-    # (a) Both-off anchor exact, both seeds, no S1 row at all.
+    # (a) Anchor exact, both seeds, no S1 row and no paid store
+    # food row at all -- while the enabled run has them, so an
+    # anchor that restores the pin because the link is dead
+    # everywhere can't pass quietly.
     assert anchor["trust_md5"] == BUILD_TRUST_MD5[seed], (
-        "S2: both-off control moved vs ruled pin")
+        "S2: control anchor moved vs ruled pin")
     assert anchor["successor_rows"] == []
+    assert not [r for r in anchor["food_sale_rows"]
+                if r["buyer_kind"] == "store"], (
+        "S2: paid store food row inside the food-off anchor")
+    assert [r for r in pilot["food_sale_rows"]
+            if r["buyer_kind"] == "store"], "S2: food link dead live"
     # (b) S1 attribution: links live under the identities,
     # trust rows identical exact before the first link day,
-    # divergence on/after it. Sink disabled on both sides,
-    # so the wholesale channel is the only difference.
+    # divergence on/after it. Sink disabled and food off on
+    # both sides, so the wholesale channel really is the only
+    # difference (6157 -- food live here would confound it
+    # after the first food sale).
     _successor_identities(pilot)
-    assert control["successor_rows"], "S2: S1 links dead"
-    assert control["trust_md5"] != anchor["trust_md5"], (
+    assert succ_control["successor_rows"], "S2: S1 links dead"
+    assert succ_control["trust_md5"] != anchor["trust_md5"], (
         "S2: S1 changed no trust row -- attribution vacuous")
 
     def _by_day(rows):
@@ -331,8 +354,10 @@ def test_s2_faction_path_unchanged(pilot):
             out.setdefault(day, []).append((fid, sig))
         return {d: sorted(v) for d, v in out.items()}
 
-    ct, an = _by_day(control["trust_rows"]), _by_day(anchor["trust_rows"])
-    first_link = min(int(r["day"]) for r in control["successor_rows"])
+    ct, an = (_by_day(succ_control["trust_rows"]),
+              _by_day(anchor["trust_rows"]))
+    first_link = min(int(r["day"])
+                     for r in succ_control["successor_rows"])
     for day in range(1, first_link):
         assert ct.get(day) == an.get(day), (
             f"S2: trust diverged day {day} before first S1 "
@@ -353,7 +378,9 @@ def test_s2_faction_path_unchanged(pilot):
             "S2: malformed trust row")
     if not fires:
         # Sink never fires: enabled and sink-disabled agree
-        # exact, so every move from the pin is the S1 channel.
+        # exact (food live in both), so the sink moved nothing.
+        # This is the branch both seeds take since the food leg
+        # (6157); it asserts an equality, not sink coverage.
         assert pilot["trust_md5"] == control["trust_md5"], (
             "S2: no sink fire, yet enabled != sink-disabled")
         return
@@ -363,6 +390,7 @@ def test_s2_faction_path_unchanged(pilot):
     assert pilot["trust_md5"] != control["trust_md5"], (
         "S2: sink fired, yet enabled did not diverge")
     en = _by_day(pilot["trust_rows"])
+    ct = _by_day(control["trust_rows"])  # sink control, food live
     first_fire = min(f[0] for f in fires)
     for day in range(1, first_fire):
         assert en.get(day) == ct.get(day), (
