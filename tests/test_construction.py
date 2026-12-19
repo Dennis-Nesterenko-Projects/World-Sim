@@ -665,9 +665,9 @@ class TestTransformInputDraw(unittest.TestCase):
     runners/lane_figures/transform_settlement.py: every recorded
     draw is credited to the supplier company at exactly the drawn
     cost, the stock never goes negative, and draws never exceed
-    production. Metal/lumber draws are stock-capped (downstream
-    demand exceeds upstream production); coal/iron_ore/timber/
-    grain are not.
+    production. Which inputs exhaust their stock depends on the
+    trajectory and the seed, so no input carries a categorical
+    exhaustion pin beyond metal/lumber (register 6157).
     """
 
     def test_canonical_360d_draw_eq_credit(self):
@@ -698,26 +698,52 @@ class TestTransformInputDraw(unittest.TestCase):
             self.assertTrue(res["draws_present"][item],
                             msg=f"no draws for {item}")
             self.assertGreater(res["per_input_draw"][item], 0.0)
-        # Structural cap: metal/lumber demand exceeds upstream
-        # production, so their draws exhaust the stock (drawn qty
-        # ~= produced qty: metal 100% both seeds, lumber 95.7% A /
-        # 97.0% B -- the remainder is production stranded in a
-        # town with no demand for that input, since the draw comes
-        # from the supplier town's stock); the other inputs draw
-        # only 6-30% of production. Shortfall itself is nonzero
-        # for every input (timing/location capping), so it is not
-        # asserted to be 0.0 anywhere.
+        # Gate-630 panel (register 6157): exhaustion is a trajectory
+        # state, not a structural category. The strict < that stood
+        # here for grain/coal/iron_ore/timber failed on float dust --
+        # timber already sat at 100% on the parent with closing stock
+        # 0.0, and the pin passed because summation landed -4.4e-11
+        # on the friendly side. Seed 20261025 draws timber at 46%, so
+        # moving timber into an exhausting bucket would be a seed-24
+        # literal in costume. What holds is the identity: a stock
+        # starts at 0 and is fed only by production, so draw never
+        # exceeds production beyond the verifier's own 1e-6. That
+        # bound duplicates draws_le_production above, said plainly;
+        # draw==credit, nonnegative stock and the derate recomputation
+        # are the real bars. Measured seed 24 at the panel: timber,
+        # metal and lumber 100%, grain 68%, iron_ore 17%, coal 10%
+        # (the old "only 6-30%" comment was long stale). Ratios print
+        # and file, never barred.
+        ratios = {item: res["per_input_draw_qty"][item]
+                  / res["per_input_production"][item]
+                  for item in res["per_input_production"]}
+        print(f"[t16] draw/production={ {k: round(v, 4) for k, v in sorted(ratios.items())} }")
+        for item in ("grain", "coal", "iron_ore", "timber",
+                     "metal", "lumber"):
+            self.assertLessEqual(
+                res["per_input_draw_qty"][item],
+                res["per_input_production"][item] + 1e-6,
+                msg=f"{item} draw exceeds production beyond dust")
+        # Discrimination without naming an input: the world has both
+        # exhausted inputs (shortfall is nonzero from timing/location
+        # capping) and slack ones, on both trees and both seeds at
+        # the probe.
+        self.assertTrue(any(
+            ratios[i] >= 0.90
+            and res["per_input_shortfall"].get(i, 0.0) > 0.0
+            for i in ratios), msg="no input exhausts production")
+        self.assertTrue(any(r < 0.90 for r in ratios.values()),
+                        msg="every input saturated -- file, don't fit")
+        # Metal/lumber >=90% stays because it passed; a fix lane
+        # doesn't rewrite passing asserts opportunistically. It is
+        # the same category of trajectory pin, owed the same
+        # treatment the first time one moves (6157).
         for item in ("metal", "lumber"):
             self.assertGreater(res["per_input_shortfall"].get(item, 0.0), 0.0)
             self.assertGreaterEqual(
                 res["per_input_draw_qty"][item],
                 0.90 * res["per_input_production"][item],
                 msg=f"{item} draw qty not exhausting production")
-        for item in ("grain", "coal", "iron_ore", "timber"):
-            self.assertLess(
-                res["per_input_draw_qty"][item],
-                res["per_input_production"][item],
-                msg=f"{item} draw qty exhausting production")
         # Gate stock term (metal/lumber only): the gate reads the
         # shared stock for metal/lumber (no flow supply there);
         # coal/iron_ore/timber keep parent 0.0 (their flow supply
