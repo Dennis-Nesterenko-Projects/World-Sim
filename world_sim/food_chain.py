@@ -503,6 +503,16 @@ class FoodChainWorld:
             return
         day = self.day
         towns = self._backbone_towns()
+        # Joined food validator raw day rows (6151): one row per
+        # backbone town-day, every physical term named, the free
+        # direct draw explicit. food_validator.py recomputes the
+        # identity from these rows and shares no helper here.
+        self._food_row_open = {
+            t: (float(self.town_state[t].food_stock)
+                if t in self.town_state else 0.0,
+                float(self.town_state[t].food_produced_cum)
+                if t in self.town_state else 0.0) for t in towns}
+        self._food_rows_today = {}
         holders = self._ensure_holders()
         # Holder bookkeeping (HL1 lane): step counters, live
         # warehouse balances, shop-holder refresh, and the morning
@@ -789,6 +799,7 @@ class FoodChainWorld:
             # the old cap exactly; an empty shelf sells nothing
             # even while the town record is nonzero.
             buys = dist_buys.get(town, 0.0)
+            _shelf_before_buy = float(holders.shelf_balance(town))
             buys_draw = min(buys, holders.backed_buy(town, buys))
             st.food_stock -= buys_draw
             st.food_dist_buys_cum += buys_draw
@@ -1051,11 +1062,13 @@ class FoodChainWorld:
                 if itown == town:
                     holders.institution_consume(day, town, inst_id, amount)
             holders.household_consume(day, town, hh_draw)
+            _settlement_out = 0.0
             # Settlement shares move to settlement stocks, then the
             # settlement consumes from its own stock.
             for s in settlements_by_origin.get(town, []):
                 sst = self.town_state.setdefault(s.name, TownFood(town=s.name))
                 share = stl_needs.get(s.name, 0.0) * scale_direct
+                _settlement_out += share
                 st.food_stock -= share
                 st.food_transfer_out_cum += share
                 sst.food_stock += share
@@ -1088,6 +1101,39 @@ class FoodChainWorld:
             if spoiled_d:
                 st.food_dist_spoiled_cum += spoiled_d
                 holders.distributor_spoilage(day, town, spoiled_d)
+            _sale_rows = [r for r in (getattr(
+                mkt, "food_sale_rows", None) or [])
+                if int(r["day"]) == int(day) and r["town"] == town] \
+                if mkt is not None else []
+            _by_buyer = {k: float(sum(
+                float(r["qty"]) for r in _sale_rows
+                if r["buyer_kind"] == k))
+                for k in ("store", "household", "company")}
+            _open, _prod0 = self._food_row_open.get(town, (0.0, 0.0))
+            self._food_rows_today[town] = {
+                "day": int(day), "town": town, "link_on": False,
+                "open": _open,
+                "production": float(st.food_produced_cum) - _prod0,
+                "buys": float(buys), "buys_draw": float(buys_draw),
+                "shelf_before_buy": _shelf_before_buy,
+                "flow_debit": float(flow_debit),
+                "ft_in": float(ft_in), "ft_in_hh": float(ft_in_hh),
+                "ft_out_debit": float(out_debit) if ft_out > 0 else 0.0,
+                "store_return": 0.0, "paid_shelf": 0.0,
+                "store_excess": 0.0,
+                "hh_direct": float(hh_direct),
+                "inst_filled": float(inst_filled),
+                "settlement_out": float(_settlement_out),
+                "spoiled": 0.0, "close": 0.0,
+                "need": float(hh_need), "hh_draw": float(hh_draw),
+                "fill_counted": float(fill_counted),
+                "sales_total": float(sales_today),
+                "sale_store": _by_buyer["store"],
+                "sale_household": _by_buyer["household"],
+                "sale_company": _by_buyer["company"],
+                "sale_residual": float(sales_today)
+                - sum(_by_buyer.values()),
+                "dist_spoiled": float(spoiled_d)}
         # Settlement consumption from settlement stocks (closed
         # settlements consume nothing -- they were already skipped
         # for supply lines above).
@@ -1144,6 +1190,14 @@ class FoodChainWorld:
             spoiled_f = st.food_stock * FOOD_SPOILAGE_PER_DAY
             st.food_stock -= spoiled_f
             st.food_spoiled_cum += spoiled_f
+            _frow = getattr(self, "_food_rows_today", {}).get(town)
+            if _frow is not None:
+                _frow["spoiled"] = float(spoiled_f)
+                _frow["close"] = float(st.food_stock)
+                _all = getattr(self, "food_day_rows", None)
+                if _all is None:
+                    _all = self.food_day_rows = []
+                _all.append(_frow)
             # Holder lane: food spoilage leaves the shop shelf
             # (backbone towns only; settlements hold no records).
             if town in backbone_set:

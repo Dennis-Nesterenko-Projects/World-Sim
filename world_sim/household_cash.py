@@ -1387,6 +1387,19 @@ class HouseholdCashWorld:
                 gaps.append(
                     f"market shadow by-town sum {sum(by_town.values())} != total {total}"
                 )
+        # Joined food validator (6151): physical, backing, cash,
+        # buyer split, food shadow by writer, from raw records.
+        # Gate evidence prints this beside market validate, never
+        # market PASS alone.
+        _food = self._find_obj("FoodChainWorld")
+        if _food is not None and self._market is not None:
+            from world_sim.food_validator import validate_food
+            _fgaps = validate_food(self._market, _food, self.ledger)
+            if _fgaps:
+                gaps.extend(_fgaps)
+            elif getattr(_food, "food_day_rows", None):
+                checks.append("food validator: joined terms clean "
+                              "per town-day")
         if self.reader is not None:
             reader_ok, _reader_checks, reader_gaps = self.reader.validate()
             if reader_ok:

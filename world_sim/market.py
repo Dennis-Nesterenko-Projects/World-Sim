@@ -1090,6 +1090,19 @@ class MarketWorld:
         # Food paid leg: cap unfilled events (shelf bound below
         # the realizable estimate at the distributor buy).
         self.food_cap_unfilled: List[Dict[str, object]] = []
+        # Food paid leg raw rows for the joined validator
+        # (food_validator.py reads these, shares no helper):
+        # Phase 4 food sales by buyer, food shadow by writer,
+        # distributor-sale reimbursement published separately
+        # from spot (spot already seller-withheld taxed; taxing
+        # the whole diff would tax spot food twice), final tax
+        # and reimbursement events written by the cash wrapper.
+        self.food_sale_rows: List[Dict[str, object]] = []
+        self.food_shadow_rows: List[Dict[str, object]] = []
+        self.food_distributor_reimbursement: Dict[Tuple[str, str], float] = {}
+        self.food_final_tax_rows: List[Dict[str, object]] = []
+        self.food_reimbursement_rows: List[Dict[str, object]] = []
+        self._food_paid_leg_off = False
         self.transfer_needs_reader = TransferNeedsReader()
 
     def _ensure_state(self) -> None:
@@ -3569,8 +3582,19 @@ class MarketWorld:
                             take,
                             self.cw.warehouse_capacity_remaining(
                                 _wb4_room.facility, good))
+                _fs = {"price": float(clearing), "handling": 0.0,
+                       "paid": 0.0, "tax": 0.0, "facility_id": "",
+                       "tier_rates": {}}
                 if buyer_key == "household":
                     shadow += take * clearing
+                    if good == "food" and take > 0:
+                        _sr = getattr(self, "food_shadow_rows", None)
+                        if _sr is None:
+                            _sr = self.food_shadow_rows = []
+                        _sr.append({"day": day, "town": town,
+                                    "writer": "phase4_household",
+                                    "qty": float(take),
+                                    "amount": float(take * clearing)})
                     self.mkt_shadow_total += take * clearing
                     _by_town = getattr(self, "mkt_shadow_by_town", None)
                     if _by_town is None:
@@ -3651,6 +3675,12 @@ class MarketWorld:
                     # bought this food for the households; the pool
                     # reimburses the store via pool_to_store).
                     # Food only: store items exist for food alone.
+                    _fs = {"price": float(_retail),
+                           "handling": float(_handling),
+                           "paid": float(paid), "tax": float(tax),
+                           "facility_id": str(_fac.entity_id),
+                           "tier_rates": dict(
+                               self._tax_rate_total(town)[1])}
                     if good == "food":
                         _c2key = (town, str(_fac.entity_id))
                         self.household_store_purchases[_c2key] = (
@@ -3659,6 +3689,11 @@ class MarketWorld:
                         self.household_store_purchases_by_town[town] = (
                             self.household_store_purchases_by_town.get(
                                 town, 0.0) + float(paid))
+                        _dr = getattr(
+                            self, "food_distributor_reimbursement", None)
+                        if _dr is None:
+                            _dr = self.food_distributor_reimbursement = {}
+                        _dr[_c2key] = _dr.get(_c2key, 0.0) + float(paid)
                 else:
                     buyer_c = reg.companies.get(buyer_key) if reg else None
                     if buyer_c is None:
@@ -3678,6 +3713,29 @@ class MarketWorld:
                             (day, town, good), 0.0) + take)
                     key = (buyer_key, dist.company_id)
                     pair_fulfilled[key] = pair_fulfilled.get(key, 0.0) + take
+                    _fs["paid"] = float(paid)
+                    _fs["tax"] = float(tax)
+                    _fs["tier_rates"] = dict(self._tax_rate_total(town)[1])
+                if good == "food" and take > 0:
+                    _rows = getattr(self, "food_sale_rows", None)
+                    if _rows is None:
+                        _rows = self.food_sale_rows = []
+                    _rows.append({
+                        "day": day, "town": town,
+                        "kind": ("household_shadow"
+                                 if buyer_key == "household"
+                                 else "distributor_sale"),
+                        "buyer_kind": ("household"
+                                       if buyer_key == "household"
+                                       else "store"
+                                       if buyer_key.startswith("store:")
+                                       else "company"),
+                        "buyer_key": buyer_key,
+                        "dist_id": dist.dist_id,
+                        "vintage": str(it[2]),
+                        "item_before": float(qty),
+                        "qty": float(take),
+                        "clearing": float(clearing), **_fs})
                 dist.stock -= take
                 dist.sold_total += take
                 dist.sold_value += take * clearing
@@ -3829,6 +3887,14 @@ class MarketWorld:
         if clearing is not None:
             hh_flow = sum(q for (b, _s), q in pair_fulfilled.items()
                           if b == "household")
+            if good == "food" and hh_flow > 0:
+                _sr = getattr(self, "food_shadow_rows", None)
+                if _sr is None:
+                    _sr = self.food_shadow_rows = []
+                _sr.append({"day": day, "town": town,
+                            "writer": "spot_household",
+                            "qty": float(hh_flow),
+                            "amount": float(hh_flow * clearing)})
             shadow += hh_flow * clearing
             self.mkt_shadow_total += hh_flow * clearing
             _by_town = getattr(self, "mkt_shadow_by_town", None)
@@ -5106,6 +5172,14 @@ class MarketWorld:
                         d.tax_withheld_on_sales += tax
                         d.cash_ledger += paid - tax
                     else:
+                        if d.good == "food" and take > 0:
+                            _sr = getattr(self, "food_shadow_rows", None)
+                            if _sr is None:
+                                _sr = self.food_shadow_rows = []
+                            _sr.append({"day": day, "town": d.town,
+                                        "writer": "closure_household",
+                                        "qty": float(take),
+                                        "amount": float(take * price)})
                         self.mkt_shadow_total += take * price
                         _by_town = getattr(self, "mkt_shadow_by_town", None)
                         if _by_town is None:
