@@ -214,7 +214,7 @@ def test_empty_shelf_refill_sets_basis_fresh():
     m._successor_retail(TOWN, "tools", 5, _items(), reg)
     assert s.stock["tools"] == 0.0 and s.cost_basis["tools"] == 0.0
     reg.companies["owner_1"].cash = 10000.0
-    m._transfer = lambda buyer, seller, amt, town, kind: (amt, 0.0)
+    m._transfer = lambda buyer, seller, amt, town, kind, **kw: (amt, 0.0)
     dist = NS(status="operating", staff=2.0, stock=50.0, good="tools",
               town=TOWN, company_id="dist_1", facility_id="dist_1",
               cost_basis=30.0, bought_total=50.0, bought_value=0.0,

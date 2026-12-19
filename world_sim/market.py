@@ -207,6 +207,11 @@ CONTRACT_BREACH_FEE_RATE = 0.10
 CONTRACT_BREACHES_TO_TERMINATE = 3
 CONTRACT_RENEGOTIATION_BAND = 0.20
 CONTRACT_SHARE_ROLLOVER_DAYS = 7
+# Successor contract cure (6164): the ruled earning horizon,
+# computed from that constant so nobody can nudge a fresh literal
+# until a replay passes. A lot accrued on day d matures at the
+# end of d + CONTRACT_CURE_DAYS, after that day's tranche.
+CONTRACT_CURE_DAYS = CONTRACT_MIN_FULFILLED_DAYS
 
 NICHE_MIN_UNMET_DAYS = 10
 NICHE_MIN_UNFILLED_SHARE = 0.05
@@ -342,6 +347,41 @@ class Contract:
     window_start: int = 0
     window_ordered: float = 0.0
     window_share: float = 0.0
+    # Successor terms (6160-6166). Defaults keep legacy contracts
+    # and old checkpoints loadable; every successor read site goes
+    # through getattr where a checkpoint could predate the field.
+    # breached above stays seller+buyer missed so the legacy
+    # four-term identity keeps holding beside the five-term split.
+    successor: bool = False
+    leg: str = ""
+    formed_day: int = 0
+    prior_term_id: str = ""
+    end_actual: Optional[int] = None
+    end_cause: str = ""
+    seller_missed: float = 0.0
+    buyer_missed: float = 0.0
+    released_unaccrued: float = 0.0
+    released_unmatured: float = 0.0
+    lots: List[Dict[str, object]] = field(default_factory=list)
+    tranche_rows: List[Dict[str, object]] = field(default_factory=list)
+    fee_rows: List[Dict[str, object]] = field(default_factory=list)
+    credit_rows: List[Dict[str, object]] = field(default_factory=list)
+    window_rows: List[Dict[str, object]] = field(default_factory=list)
+    breach_days: List[int] = field(default_factory=list)
+    booked_days: int = 0
+    tail_days: int = 0
+    called_days: int = 0
+    not_called_days: int = 0
+    zero_days: int = 0
+    delivery_days: int = 0
+    nonrelabel_days: int = 0
+    window_firings: int = 0
+    contract_vs_spot: float = 0.0
+    fees_unpaid_total: float = 0.0
+    max_arrears: float = 0.0
+    formation_record: Dict[str, object] = field(default_factory=dict)
+    renewal_record: Dict[str, object] = field(default_factory=dict)
+    renewal_probe: Dict[str, object] = field(default_factory=dict)
 
 
 @dataclass
@@ -1103,6 +1143,15 @@ class MarketWorld:
         self.food_final_tax_rows: List[Dict[str, object]] = []
         self.food_reimbursement_rows: List[Dict[str, object]] = []
         self._food_paid_leg_off = False
+        # Successor contracts (6160-6166): whole pair history per
+        # (town, good, leg, buyer, seller), pre-watermark days kept
+        # and visibly excluded at formation, plus the watermark
+        # each non-death ending sets. The off switch kills pair
+        # recording, formation, tranches, fees and diagnostics
+        # together, because formation alone moves totals().
+        self.successor_pair_history: Dict[Tuple[str, str, str, str, str], List[Dict[str, object]]] = {}
+        self.successor_watermarks: Dict[Tuple[str, str, str, str, str], int] = {}
+        self._successor_contracts_off = False
         self.transfer_needs_reader = TransferNeedsReader()
 
     def _ensure_state(self) -> None:
@@ -1460,7 +1509,7 @@ class MarketWorld:
         return credits, skipped_by_level
 
     def _transfer(self, buyer, seller, amount: float, town: str,
-                  kind: str) -> tuple:
+                  kind: str, row_extra=None) -> tuple:
         """Company -> company sale at `amount`, tax split to tiers.
 
         R3 affordability floor (register 4617-4621): no SALE may
@@ -1516,7 +1565,8 @@ class MarketWorld:
             "tier_rates": dict(rates),
             "tier_credits": dict(_credits),
             "tier_skipped": dict(_skipped_levels),
-            "exemption_disabled": _exemption_off})
+            "exemption_disabled": _exemption_off,
+            **(row_extra or {})})
         self.mkt_paid_total += paid
         self.mkt_received_net_total += paid - tax
         self.mkt_tax_total += tax
@@ -2023,6 +2073,19 @@ class MarketWorld:
     def _maintain_contracts(self, day: int, reg) -> None:
         for cid, c in list(self.contracts.items()):
             if c.status != "live":
+                continue
+            if getattr(c, "successor", False):
+                # Successor terms close inside their leg (6164);
+                # maintenance only catches a counterparty company
+                # that closed in the base step, before any tranche
+                # could settle against a dead firm.
+                if reg is not None:
+                    _b = reg.companies.get(c.buyer_id)
+                    _s = reg.companies.get(c.seller_id)
+                    if (_b is None or _s is None
+                            or _b.status == "closed"
+                            or _s.status == "closed"):
+                        self._sc_terminate_death(c, day)
                 continue
             if day >= c.end_day:
                 self._expire_contract(c, day, reg)
@@ -2992,6 +3055,8 @@ class MarketWorld:
             # Successor S1: no contract leg for the wholesale
             # goods (contracts bind the retail lane); a legacy
             # contract touching one settles nothing here.
+            if getattr(c, "successor", False):
+                continue  # successor terms settle in _successor_links
             if good in SUCCESSOR_GOODS and not getattr(
                     self, "_successor_off", False) and (
                     seller_dist is not None or buyer_is_dist):
@@ -3838,9 +3903,16 @@ class MarketWorld:
         # warehouse -> distributor self-haul at clearing,
         # then distributor -> store at basis + handling,
         # same day, buy before sell. ---
-        if good in SUCCESSOR_GOODS and clearing is not None \
-                and clearing > 0 and dist is not None \
-                and dist_comp is not None:
+        _sc_live_here = (
+            self._successor_contracts_on()
+            and any(getattr(c, "successor", False)
+                    and c.status == "live" and c.town == town
+                    and c.good == good and c.start_day <= day
+                    for c in self.contracts.values()))
+        if good in SUCCESSOR_GOODS and dist is not None \
+                and dist_comp is not None and (
+                    (clearing is not None and clearing > 0)
+                    or _sc_live_here):
             self._successor_links(town, good, day, clearing, reg,
                                   dist, dist_comp, _s1_residual)
 
@@ -4363,6 +4435,494 @@ class MarketWorld:
                 "competence": self._competence(town)})
         return total_cut
 
+    # -- successor contracts (register 6160-6166) --------------------
+    # Rolling accrual with a cure period: one lot of daily_share a
+    # day for 60 accrual days, the tranche claims undelivered
+    # accrued to date (arrears catch-up; a future lot does not
+    # exist yet, so borrowing is impossible), and liability is
+    # decided once when a lot matures at the end of d+CURE. The
+    # contract reserves nothing and holds no stock across a day
+    # boundary -- v1 is price-fixing plus default discipline, not
+    # supply security, and reservation stays filed with triggers.
+    def _successor_contracts_on(self) -> bool:
+        return not getattr(self, "_successor_off", False) \
+            and not getattr(self, "_successor_contracts_off", False)
+
+    def _sc_state(self):
+        hist = getattr(self, "successor_pair_history", None)
+        if hist is None:
+            hist = self.successor_pair_history = {}
+        marks = getattr(self, "successor_watermarks", None)
+        if marks is None:
+            marks = self.successor_watermarks = {}
+        return hist, marks
+
+    @staticmethod
+    def _sc_key(town, good, leg, buyer_id, seller_id):
+        return (town, good, leg, buyer_id, seller_id)
+
+    def _sc_live_contract(self, town, good, leg, buyer_id, seller_id):
+        for c in self.contracts.values():
+            if (getattr(c, "successor", False) and c.status == "live"
+                    and c.town == town and c.good == good
+                    and getattr(c, "leg", "") == leg
+                    and c.buyer_id == buyer_id
+                    and c.seller_id == seller_id):
+                return c
+        return None
+
+    def _sc_record_history(self, key, day, total, spot_qty, spot_price,
+                           caps=None):
+        hist, _marks = self._sc_state()
+        rows = hist.setdefault(key, [])
+        rows.append({
+            "day": int(day), "total": float(total),
+            "spot_qty": float(spot_qty),
+            "spot_price": (None if spot_price is None
+                           else float(spot_price)),
+            "spot_dollars": float(spot_qty) * float(spot_price or 0.0),
+            # ordered = take, price_below True at clearing / basis
+            # construction: both gates are vacuous pre-contract and
+            # the teeth are 5 fulfilled days in 30 (6143). Filed
+            # honest rather than dressed up as discrimination.
+            "ordered": float(total), "price_below": True,
+            "caps": dict(caps or {})})
+
+    def _sc_sync_identity(self, c) -> None:
+        lots = getattr(c, "lots", []) or []
+        c.delivered = sum(l["delivered"] for l in lots)
+        c.seller_missed = sum(l["arrears"] for l in lots)
+        c.buyer_missed = sum(l["buyer_late"] for l in lots)
+        c.breached = c.seller_missed + c.buyer_missed
+        unmatured = sum(l["qty"] - l["delivered"] for l in lots
+                        if not l["matured"])
+        unaccrued = c.volume - sum(l["qty"] for l in lots)
+        if c.status == "live":
+            c.released = 0.0
+            c.outstanding = unaccrued + unmatured
+        else:
+            c.released_unaccrued = unaccrued
+            c.released_unmatured = unmatured
+            c.released = unaccrued + unmatured
+            c.outstanding = 0.0
+
+    def _sc_plan_tranche(self, c, day, buyer_capacity, seller_avail,
+                         called=True):
+        """Accrue today (or count a tail day), allocate buyer
+        capacity in named priority -- matured seller arrears, then
+        unmatured oldest first, then buyer-late -- and return
+        (qty, deliveries). Plain FIFO would let a buyer-late lot
+        eat the spike that should have cured a seller breach."""
+        if day <= c.start_day + CONTRACT_TERM_DAYS - 1:
+            c.booked_days += 1
+            c.lots.append({
+                "d": int(day), "qty": float(c.daily_share),
+                "delivered": 0.0, "funded_ceiling": 0.0,
+                "matured": False, "arrears": 0.0, "buyer_late": 0.0,
+                "arrears_at_maturity": 0.0,
+                "buyer_late_at_maturity": 0.0,
+                "late_delivered": 0.0, "completed_day": None})
+        else:
+            c.tail_days += 1
+        if called:
+            c.called_days += 1
+        else:
+            c.not_called_days += 1
+        undelivered = sum(l["qty"] - l["delivered"] for l in c.lots)
+        segs = ([(l, "arrears", l["arrears"]) for l in c.lots
+                 if l["matured"] and l["arrears"] > 1e-9]
+                + [(l, "unmatured", l["qty"] - l["delivered"])
+                   for l in c.lots if not l["matured"]
+                   and l["qty"] - l["delivered"] > 1e-9]
+                + [(l, "buyer_late", l["buyer_late"]) for l in c.lots
+                   if l["matured"] and l["buyer_late"] > 1e-9])
+        remaining_bc = max(0.0, float(buyer_capacity))
+        funded = []
+        for lot, bucket, rem in segs:
+            f = min(rem, remaining_bc)
+            remaining_bc -= f
+            funded.append(f)
+            if bucket == "unmatured":
+                # Per-lot funded ceiling: the seller is only ever
+                # liable for demand the buyer demonstrably could
+                # have taken at one moment.
+                lot["funded_ceiling"] = min(
+                    lot["qty"], max(lot["funded_ceiling"],
+                                    lot["delivered"] + f))
+        remaining_s = max(0.0, float(seller_avail))
+        deliveries = []
+        qty = 0.0
+        for (lot, bucket, _rem), f in zip(segs, funded):
+            x = min(f, remaining_s)
+            remaining_s -= x
+            qty += x
+            if x > 0:
+                deliveries.append((lot, bucket, x))
+        c._pending_tranche = {
+            "day": int(day), "qty": float(qty),
+            "undelivered_accrued_before": float(undelivered),
+            "buyer_capacity": float(buyer_capacity),
+            "seller_avail": float(seller_avail), "called": bool(called)}
+        return qty, deliveries
+
+    def _sc_apply_deliveries(self, c, day, deliveries, spot_price):
+        qty = 0.0
+        for lot, bucket, x in deliveries:
+            lot["delivered"] += x
+            qty += x
+            if bucket == "arrears":
+                lot["arrears"] -= x
+                lot["late_delivered"] += x
+            elif bucket == "buyer_late":
+                lot["buyer_late"] -= x
+                lot["late_delivered"] += x
+            if (lot["qty"] - lot["delivered"] <= 1e-9
+                    and lot["completed_day"] is None):
+                lot["completed_day"] = int(day)
+        if qty > 0:
+            c.delivery_days += 1
+            if spot_price and abs(c.price - spot_price) > 1e-9:
+                c.nonrelabel_days += 1
+            c.contract_vs_spot += qty * (
+                c.price - (spot_price or c.price))
+        else:
+            c.zero_days += 1
+        row = getattr(c, "_pending_tranche", None) or {
+            "day": int(day), "qty": float(qty),
+            "undelivered_accrued_before": float(qty), "called": True}
+        row["qty"] = float(qty)
+        row["spot_price"] = spot_price
+        c.tranche_rows.append(row)
+        c._pending_tranche = None
+        self._sc_sync_identity(c)
+
+    def _sc_fee(self, c, day, payer, payee, kind, missed_qty,
+                lot_d=None, window=None):
+        """Successor floored fee path (6161). Cash is read here, and
+        callers assess only after that day's leg settlement, so the
+        tranche that might have cured the lot has already moved.
+        Unpaid is recorded exact and never collected later; no
+        credit object, no government sink, no minted cash."""
+        rate = (CONTRACT_BREACH_FEE_RATE if kind == "breach_fee"
+                else CONTRACT_SHORTFALL_FEE_RATE)
+        fee = rate * float(missed_qty) * c.price
+        if fee <= 0 or payer is None or payee is None:
+            return None
+        paid = min(fee, max(0.0, float(payer.cash)))
+        payer.cash -= paid
+        payee.cash += paid
+        for d in self.distributors.values():
+            if d.company_id == getattr(payer, "entity_id", None):
+                d.cash_ledger -= paid
+            if d.company_id == getattr(payee, "entity_id", None):
+                d.cash_ledger += paid
+        if kind == "breach_fee":
+            self.mkt_breach_fees_total += paid
+            c.breach_fees_paid += paid
+        else:
+            self.mkt_shortfall_fees_total += paid
+            c.shortfall_fees_paid += paid
+        c.fees_unpaid_total += fee - paid
+        row = {
+            "day": int(day), "kind": kind, "town": c.town,
+            "good": c.good, "leg": c.leg, "contract_id": c.contract_id,
+            "payer_id": getattr(payer, "entity_id", ""),
+            "payee_id": getattr(payee, "entity_id", ""),
+            "lot_d": lot_d, "window": window,
+            "missed_qty": float(missed_qty),
+            "fee_base_qty": float(missed_qty),
+            "contract_price": float(c.price),
+            "fee_assessed": float(fee), "paid": float(paid),
+            "unpaid": float(fee - paid), "tax": 0.0,
+            "net": float(paid), "tier_rates": {},
+            "tier_credits": {}, "tier_skipped": {},
+            "exemption_disabled": False}
+        rows = getattr(self, "transfer_tax_rows", None)
+        if rows is None:
+            rows = self.transfer_tax_rows = []
+        rows.append(row)
+        self._penalty_log.append({
+            "day": int(day), "kind": kind,
+            "payer": row["payer_id"], "payer_name": "",
+            "payee": row["payee_id"], "payee_name": "",
+            "amount": float(paid), "fee_assessed": float(fee),
+            "unpaid": float(fee - paid),
+            "contract_id": c.contract_id, "good": c.good,
+            "town": c.town})
+        return row
+
+    def _sc_assess_window(self, c, w, day, buyer_comp, seller_comp):
+        if any(r["window"] == w for r in c.window_rows):
+            return
+        lots = [l for l in c.lots
+                if (l["d"] - c.start_day) // WINDOW_DAYS == w]
+        share = sum(l["qty"] for l in lots)
+        ordered = sum(r["ordered"] for r in c.credit_rows
+                      if r["window"] == w)
+        required = CONTRACT_MIN_ORDER_SHARE * share
+        row = {"window": int(w), "day": int(day), "share": float(share),
+               "ordered": float(ordered), "fee": 0.0, "paid": 0.0,
+               "unpaid": 0.0}
+        if share > 0 and ordered < required - 1e-9:
+            fee_row = self._sc_fee(
+                c, day, buyer_comp, seller_comp, "shortfall_fee",
+                required - ordered, window=int(w))
+            if fee_row is not None:
+                row.update(fee=fee_row["fee_assessed"],
+                           paid=fee_row["paid"],
+                           unpaid=fee_row["unpaid"])
+                c.window_firings += 1
+        c.window_rows.append(row)
+
+    def _sc_finalize(self, c, cause, day):
+        c.end_cause = cause
+        c.end_actual = int(day)
+        c.status = {"breach_termination": "terminated",
+                    "death": "terminated",
+                    "declined_band": "declined"}.get(cause, "expired")
+        self._sc_sync_identity(c)
+        _hist, marks = self._sc_state()
+        if cause not in ("death", "renewed"):
+            marks[self._sc_key(c.town, c.good, c.leg,
+                               c.buyer_id, c.seller_id)] = int(day)
+        self.events.append(
+            f"Day {day}: successor contract {c.contract_id} ends "
+            f"({cause}, {c.leg} {c.good}); delivered "
+            f"{c.delivered:.2f} of {c.volume:.2f}.")
+
+    def _sc_close_day(self, c, day, buyer_comp, seller_comp, reg):
+        """Maturity, fees, buyer windows, breach count, and close,
+        in that order and only after the leg has settled."""
+        for lot in c.lots:
+            if not lot["matured"] and lot["d"] + CONTRACT_CURE_DAYS == day:
+                lot["matured"] = True
+                undelivered = lot["qty"] - lot["delivered"]
+                lot["arrears"] = min(
+                    undelivered,
+                    max(0.0, lot["funded_ceiling"] - lot["delivered"]))
+                lot["buyer_late"] = undelivered - lot["arrears"]
+                lot["arrears_at_maturity"] = lot["arrears"]
+                lot["buyer_late_at_maturity"] = lot["buyer_late"]
+                w = (lot["d"] - c.start_day) // WINDOW_DAYS
+                c.credit_rows.append({
+                    "lot_d": lot["d"], "window": int(w),
+                    "ordered": float(lot["funded_ceiling"])})
+                if lot["arrears"] > 1e-9:
+                    row = self._sc_fee(
+                        c, day, seller_comp, buyer_comp, "breach_fee",
+                        lot["arrears"], lot_d=lot["d"])
+                    if row is not None:
+                        c.fee_rows.append(row)
+        c.max_arrears = max(
+            c.max_arrears, sum(l["arrears"] for l in c.lots))
+        for w in (0, 1):
+            lots = [l for l in c.lots
+                    if (l["d"] - c.start_day) // WINDOW_DAYS == w]
+            if len(lots) == WINDOW_DAYS and all(
+                    l["matured"] for l in lots):
+                self._sc_assess_window(c, w, day, buyer_comp, seller_comp)
+        if sum(l["arrears"] for l in c.lots) > 1e-9:
+            c.breaches += 1
+            c.breach_days.append(int(day))
+        self._sc_sync_identity(c)
+        if c.breaches >= CONTRACT_BREACHES_TO_TERMINATE:
+            self._sc_finalize(c, "breach_termination", day)
+            return
+        if (day >= c.start_day + CONTRACT_TERM_DAYS - 1
+                and c.lots
+                and all(l["matured"] or l["qty"] - l["delivered"] <= 1e-9
+                        for l in c.lots)):
+            for lot in c.lots:
+                if not any(r["lot_d"] == lot["d"]
+                           for r in c.credit_rows):
+                    c.credit_rows.append({
+                        "lot_d": lot["d"],
+                        "window": int((lot["d"] - c.start_day)
+                                      // WINDOW_DAYS),
+                        "ordered": float(lot["funded_ceiling"])})
+            for w in (0, 1):
+                self._sc_assess_window(c, w, day, buyer_comp, seller_comp)
+            self._sc_expire_or_renew(c, day, reg)
+
+    def _sc_spot_vwap(self, rows, day, after=None):
+        recent = [r for r in rows if day - WINDOW_DAYS < r["day"] <= day
+                  and r["spot_qty"] > 0
+                  and (after is None or r["day"] > after)]
+        qty = sum(r["spot_qty"] for r in recent)
+        if qty <= 0:
+            return None, 0.0, []
+        return (sum(r["spot_dollars"] for r in recent) / qty, qty,
+                [r["day"] for r in recent])
+
+    def _sc_expire_or_renew(self, c, day, reg):
+        hist, _marks = self._sc_state()
+        key = self._sc_key(c.town, c.good, c.leg, c.buyer_id, c.seller_id)
+        rows = hist.get(key, [])
+        vwap, spot_qty, _days = self._sc_spot_vwap(rows, day)
+        trailing = sum(r["total"] for r in rows
+                       if day - WINDOW_DAYS < r["day"] <= day)
+        uncapped = trailing / WINDOW_DAYS
+        share = min(uncapped, c.daily_share)
+        moved = (vwap - c.price) / c.price if vwap else None
+        c.renewal_probe = {
+            "spot_vwap": vwap, "moved": moved,
+            "uncapped_share": uncapped, "capped_share": share,
+            "trailing_total": trailing, "spot_qty": spot_qty}
+        if (vwap is None or share <= 0
+                or abs(moved) > CONTRACT_RENEGOTIATION_BAND):
+            cause = ("expired_no_spot" if vwap is None else
+                     "declined_band" if share > 0 and moved is not None
+                     and abs(moved) > CONTRACT_RENEGOTIATION_BAND
+                     else "expired_zero_volume")
+            self._sc_finalize(c, cause, day)
+            return
+        buyer = reg.companies.get(c.buyer_id) if reg else None
+        seller = reg.companies.get(c.seller_id) if reg else None
+        if buyer is None or seller is None:
+            self._sc_finalize(c, "expired_no_spot", day)
+            return
+        self._sc_finalize(c, "renewed", day)
+        volume = share * CONTRACT_TERM_DAYS
+        new = Contract(
+            contract_id=self._next_id("contract"),
+            buyer_id=c.buyer_id, buyer_name=buyer.name,
+            seller_id=c.seller_id, seller_name=seller.name,
+            town=c.town, good=c.good, start_day=day + 1,
+            end_day=day + 1 + CONTRACT_TERM_DAYS, price=vwap,
+            volume=volume, daily_share=share, outstanding=volume,
+            formation_price=vwap, formation_volume=volume,
+            window_start=day + 1)
+        new.successor = True
+        new.leg = c.leg
+        new.formed_day = int(day)
+        new.prior_term_id = c.contract_id
+        new.renewal_record = {
+            "prior_share": c.daily_share, "uncapped_share": uncapped,
+            "trailing_total": trailing, "spot_qty": spot_qty,
+            "moved": moved}
+        self.contracts[new.contract_id] = new
+        self.events.append(
+            f"Day {day}: successor contract {new.contract_id} renews "
+            f"{c.contract_id} ({c.leg} {c.good}) at {vwap:.2f}, "
+            f"share {share:.3f}.")
+
+    def _sc_terminate_death(self, c, day):
+        if c.status == "live":
+            self._sc_finalize(c, "death", day)
+
+    def _sc_operating_pair(self, town, good, leg, buyer_id, seller_id, reg):
+        if reg is None:
+            return False
+        buyer = reg.companies.get(buyer_id)
+        seller = reg.companies.get(seller_id)
+        if buyer is None or seller is None:
+            return False
+        if buyer.status == "closed" or seller.status == "closed":
+            return False
+        dist_id = buyer_id if leg == "warehouse" else seller_id
+        return any(d.company_id == dist_id and d.town == town
+                   and d.good == good and d.status == "operating"
+                   for d in self.distributors.values())
+
+    def _form_successor_contracts(self, day, reg):
+        """Formation from successor pair history only. Every input
+        reads days strictly after the pair-leg watermark inside the
+        trailing 30; the divisor stays 30, never prorated, and
+        contract days earn nothing because no contract is live
+        after a watermark by construction."""
+        if reg is None or not self._successor_contracts_on():
+            return
+        hist, marks = self._sc_state()
+        for key, rows in list(hist.items()):
+            town, good, leg, buyer_id, seller_id = key
+            if self._sc_live_contract(town, good, leg,
+                                      buyer_id, seller_id):
+                continue
+            if not self._sc_operating_pair(town, good, leg,
+                                           buyer_id, seller_id, reg):
+                continue
+            watermark = marks.get(key)
+            recent = [r for r in rows
+                      if day - WINDOW_DAYS < r["day"] <= day
+                      and r["total"] > 0
+                      and (watermark is None or r["day"] > watermark)]
+            if len(recent) < CONTRACT_MIN_FULFILLED_DAYS:
+                continue
+            vwap, spot_qty, spot_days = self._sc_spot_vwap(
+                rows, day, after=watermark)
+            if not vwap:
+                continue
+            trailing = sum(r["total"] for r in recent)
+            volume = trailing / WINDOW_DAYS * CONTRACT_TERM_DAYS
+            if volume <= 0:
+                continue
+            buyer = reg.companies[buyer_id]
+            seller = reg.companies[seller_id]
+            prior = [c for c in self.contracts.values()
+                     if getattr(c, "successor", False)
+                     and (c.town, c.good, c.leg, c.buyer_id, c.seller_id)
+                     == key]
+            c = Contract(
+                contract_id=self._next_id("contract"),
+                buyer_id=buyer_id, buyer_name=buyer.name,
+                seller_id=seller_id, seller_name=seller.name,
+                town=town, good=good, start_day=day + 1,
+                end_day=day + 1 + CONTRACT_TERM_DAYS, price=vwap,
+                volume=volume, daily_share=volume / CONTRACT_TERM_DAYS,
+                outstanding=volume, formation_price=vwap,
+                formation_volume=volume, window_start=day + 1)
+            c.successor = True
+            c.leg = leg
+            c.formed_day = int(day)
+            c.prior_term_id = prior[-1].contract_id if prior else ""
+            c.formation_record = {
+                "watermark": watermark,
+                "earning_days": [r["day"] for r in recent],
+                "trailing_qty": trailing, "spot_qty": spot_qty,
+                "spot_dollars": sum(r["spot_dollars"] for r in rows
+                                    if r["day"] in spot_days),
+                "spot_days": spot_days, "spot_vwap": vwap}
+            self.contracts[c.contract_id] = c
+            self.events.append(
+                f"Day {day}: successor contract {c.contract_id} forms "
+                f"({leg} {town} {good}): price {vwap:.2f}, volume "
+                f"{volume:.1f} over {len(recent)} fulfilled days.")
+
+    def successor_contract_terms(self):
+        """Term records in detector shape, grouped by pair-leg."""
+        grouped = {}
+        for c in self.contracts.values():
+            if not getattr(c, "successor", False):
+                continue
+            key = self._sc_key(c.town, c.good, c.leg,
+                               c.buyer_id, c.seller_id)
+            grouped.setdefault(key, []).append({
+                "contract_id": c.contract_id, "town": c.town,
+                "good": c.good, "leg": c.leg, "buyer_id": c.buyer_id,
+                "seller_id": c.seller_id, "formed_day": c.formed_day,
+                "start_day": c.start_day,
+                "end_actual": (c.end_actual if c.end_actual is not None
+                               else self.day),
+                "end_cause": c.end_cause or "live",
+                "status": c.status, "price": c.price,
+                "volume": c.volume, "daily_share": c.daily_share,
+                "delivered": c.delivered,
+                "seller_missed": c.seller_missed,
+                "buyer_missed": c.buyer_missed,
+                "released": c.released, "outstanding": c.outstanding,
+                "booked_days": c.booked_days, "tail_days": c.tail_days,
+                "breaches": c.breaches, "breach_days": list(c.breach_days),
+                "lots": c.lots, "tranches": c.tranche_rows,
+                "fee_rows": c.fee_rows, "credit_rows": c.credit_rows,
+                "window_rows": c.window_rows,
+                "formation": c.formation_record or None,
+                "renewal_of": c.renewal_record or None,
+                "prior_term_id": c.prior_term_id})
+        for terms in grouped.values():
+            terms.sort(key=lambda t: (t["start_day"], t["formed_day"]))
+        return grouped
+
+
     def _successor_links(self, town, good, day, clearing, reg,
                          dist, dist_comp, residual) -> None:
         """Warehouse -> distributor -> store, buy before sell.
@@ -4377,11 +4937,21 @@ class MarketWorld:
         handled remaining); handled buy+sell <= staff x 200.
         Partial fills only; short cash shrinks qty, never a
         backstop, never credit. Debit == credit per leg
-        (seller net + tax == buyer paid) via _transfer."""
+        (seller net + tax == buyer paid) via _transfer.
+
+        Contracts (6164-6166): a live successor contract claims
+        first on its leg, up to undelivered accrued to date at the
+        contract price, and spot takes the remainder under the
+        same caps decremented by the tranche. Clearing None with
+        a live contract still evaluates both legs from their caps
+        and settles no spot, because an empty market is seller
+        shortfall in substance, not a silent skip.
+        """
         if getattr(self, "_successor_off", False):
             return
         if dist.status != "operating":
             return
+        contracts_on = self._successor_contracts_on()
         fac = self._successor_facility(dist)
         self._successor_reconcile(dist, fac)
         self._successor_sync(dist, fac)
@@ -4396,9 +4966,16 @@ class MarketWorld:
             return max(0.0, handled_cap
                        - getattr(dist, "_handled_today", 0.0))
 
+        def row_extra(contract_id, buyer_id, seller_id, leg, qty, price):
+            if not contracts_on:
+                return None
+            return {"contract_id": contract_id, "buyer_id": buyer_id,
+                    "seller_id": seller_id, "good": good, "leg": leg,
+                    "qty": float(qty), "unit_price": float(price),
+                    "amount": float(qty) * float(price)}
+
         # --- warehouse -> distributor ---
-        if not getattr(self, "_successor_wh_off", False) \
-                and dist.staff >= DISTRIBUTOR_MIN_STAFF:
+        if not getattr(self, "_successor_wh_off", False):
             store_cap_rem = sum(
                 self.cw.warehouse_capacity_remaining(f, good)
                 for f in stores)
@@ -4408,32 +4985,27 @@ class MarketWorld:
                  if f.town == town and f.kind == "warehouse"
                  and f.status == "operating"),
                 key=lambda f: f.entity_id)
-            for wh in warehouses:
-                if buy_need <= 0 or handled_left() <= 0:
-                    break
-                cap_rem = max(0.0, max(
-                    2.0 * DISTRIBUTOR_UNITS_PER_STAFF,
-                    dist.staff * DISTRIBUTOR_UNITS_PER_STAFF)
-                    - dist.stock)
-                qty = min(
-                    buy_need, cap_rem, handled_left(),
-                    float(residual.get(wh.entity_id, 0.0)),
-                    float(wh.stock.get(good, 0.0)),
-                    max(0.0, float(dist_comp.cash) / clearing))
+            residual_left = {
+                f.entity_id: float(residual.get(f.entity_id, 0.0))
+                for f in warehouses}
+            wh_flow = {f.entity_id: [0.0, 0.0] for f in warehouses}
+            wh_caps = {}
+
+            def settle_buy(wh, seller, qty, price, contract_id):
+                nonlocal buy_need
                 if qty <= 0:
-                    continue
-                seller = (reg.companies.get(wh.owner_id)
-                          if reg is not None else None)
-                if seller is None:
-                    continue
+                    return 0.0
                 basis_before = float(getattr(dist, "cost_basis", 0.0))
                 stock_before = dist.stock
                 paid, tax = self._transfer(
-                    dist_comp, seller, qty * clearing, town,
-                    "successor_warehouse_sale")
+                    dist_comp, seller, qty * price, town,
+                    "successor_warehouse_sale",
+                    row_extra=row_extra(contract_id, dist.company_id,
+                                        wh.owner_id, "warehouse",
+                                        qty, price))
                 if paid <= 0:
-                    continue
-                qty = paid / clearing
+                    return 0.0
+                qty = paid / price
                 wh.stock[good] = float(wh.stock.get(good, 0.0)) - qty
                 wh.sold[good] = wh.sold.get(good, 0.0) + qty
                 wh.trade_sold_amount += paid - tax
@@ -4441,39 +5013,124 @@ class MarketWorld:
                 fac.bought[good] = fac.bought.get(good, 0.0) + qty
                 fac.trade_bought_amount += paid
                 dist.cost_basis = (
-                    (stock_before * basis_before + qty * clearing)
+                    (stock_before * basis_before + qty * price)
                     / (stock_before + qty))
                 basis_map = getattr(fac, "cost_basis", None)
                 if basis_map is None:
                     basis_map = fac.cost_basis = {}
                 basis_map[good] = dist.cost_basis
                 dist.bought_total += qty
-                dist.bought_value += qty * clearing
+                dist.bought_value += qty * price
                 dist.cash_ledger -= paid
                 dist.handled_total += qty
                 setattr(dist, "_handled_today",
                         getattr(dist, "_handled_today", 0.0) + qty)
-                buy_need -= qty
+                buy_need = max(0.0, buy_need - qty)
+                residual_left[wh.entity_id] = max(
+                    0.0, residual_left[wh.entity_id] - qty)
                 self._successor_sync(dist, fac)
-                self.successor_sales.append({
+                row = {
                     "day": day, "town": town, "good": good,
                     "link": "warehouse_to_distributor",
-                    "qty": qty, "price": clearing, "amount": paid,
+                    "qty": qty, "price": price, "amount": paid,
                     "tax": tax, "seller_received": paid - tax,
                     "delivery_credit": 0.0, "handling": 0.0,
                     "buyer_id": dist.company_id,
                     "seller_id": wh.owner_id,
                     "basis_before": basis_before,
                     "basis_after": dist.cost_basis,
-                    "competence": self._competence(town)})
+                    "competence": self._competence(town)}
+                if contracts_on:
+                    row["contract_id"] = contract_id
+                self.successor_sales.append(row)
+                return qty
+
+            live_wh = []
+            if contracts_on:
+                for wh in warehouses:
+                    seller = (reg.companies.get(wh.owner_id)
+                              if reg is not None else None)
+                    c = self._sc_live_contract(
+                        town, good, "warehouse", dist.company_id,
+                        wh.owner_id)
+                    if c is None or day < c.start_day:
+                        continue
+                    if seller is None or seller.status == "closed":
+                        self._sc_terminate_death(c, day)
+                        continue
+                    cap_rem = max(0.0, max(
+                        2.0 * DISTRIBUTOR_UNITS_PER_STAFF,
+                        dist.staff * DISTRIBUTOR_UNITS_PER_STAFF)
+                        - dist.stock)
+                    caps = {
+                        "buy_need": buy_need, "facility_room": cap_rem,
+                        "handling": (handled_left() if dist.staff
+                                     >= DISTRIBUTOR_MIN_STAFF else 0.0)}
+                    wh_caps[wh.entity_id] = dict(caps)
+                    capacity = min(
+                        list(caps.values())
+                        + [max(0.0, float(dist_comp.cash) / c.price)])
+                    avail = min(residual_left[wh.entity_id],
+                                float(wh.stock.get(good, 0.0)))
+                    qty, deliveries = self._sc_plan_tranche(
+                        c, day, capacity, avail,
+                        called=clearing is not None)
+                    settled = settle_buy(wh, seller, qty, c.price,
+                                         c.contract_id)
+                    if settled < qty - 1e-9:
+                        # Cash capacity makes this fp-only; trim the
+                        # lot deliveries rather than book unpaid units.
+                        excess = qty - settled
+                        for i in range(len(deliveries) - 1, -1, -1):
+                            lot, bucket, x = deliveries[i]
+                            cut = min(x, excess)
+                            deliveries[i] = (lot, bucket, x - cut)
+                            excess -= cut
+                    self._sc_apply_deliveries(c, day, deliveries, clearing)
+                    wh_flow[wh.entity_id][0] += settled
+                    live_wh.append((wh, seller, c))
+            if (clearing is not None and clearing > 0
+                    and dist.staff >= DISTRIBUTOR_MIN_STAFF):
+                for wh in warehouses:
+                    if buy_need <= 0 or handled_left() <= 0:
+                        break
+                    cap_rem = max(0.0, max(
+                        2.0 * DISTRIBUTOR_UNITS_PER_STAFF,
+                        dist.staff * DISTRIBUTOR_UNITS_PER_STAFF)
+                        - dist.stock)
+                    wh_caps.setdefault(wh.entity_id, {
+                        "buy_need": buy_need, "facility_room": cap_rem,
+                        "handling": handled_left()})
+                    qty = min(
+                        buy_need, cap_rem, handled_left(),
+                        residual_left[wh.entity_id],
+                        float(wh.stock.get(good, 0.0)),
+                        max(0.0, float(dist_comp.cash) / clearing))
+                    if qty <= 0:
+                        continue
+                    seller = (reg.companies.get(wh.owner_id)
+                              if reg is not None else None)
+                    if seller is None:
+                        continue
+                    wh_flow[wh.entity_id][1] += settle_buy(
+                        wh, seller, qty, clearing, "")
+            if contracts_on:
+                for wh in warehouses:
+                    tranche, spot = wh_flow[wh.entity_id]
+                    self._sc_record_history(
+                        self._sc_key(town, good, "warehouse",
+                                     dist.company_id, wh.owner_id),
+                        day, tranche + spot, spot, clearing,
+                        wh_caps.get(wh.entity_id))
+                for _wh, seller, c in live_wh:
+                    if c.status == "live":
+                        self._sc_close_day(c, day, dist_comp, seller, reg)
 
         # --- distributor -> store ---
         if getattr(self, "_successor_store_off", False):
             return
-        if dist.stock <= 0:
-            return
         basis = float(getattr(dist, "cost_basis", 0.0))
-        if basis <= 0:
+        if dist.stock > 0 and basis <= 0:
             gaps = getattr(self, "successor_gaps", None)
             if gaps is None:
                 gaps = self.successor_gaps = []
@@ -4482,26 +5139,24 @@ class MarketWorld:
                 "distributor_id": dist.company_id,
                 "stock": dist.stock,
                 "reason": "basis-less stock refused store sale"})
+            if not contracts_on:
+                return
+        if dist.stock <= 0 and not contracts_on:
             return
-        price = basis + BASE_HANDLING
-        for store in stores:
-            if dist.stock <= 0 or handled_left() <= 0:
-                break
-            owner = (reg.companies.get(store.owner_id)
-                     if reg is not None else None)
-            if owner is None:
-                continue
-            qty = min(
-                dist.stock, handled_left(),
-                self.cw.warehouse_capacity_remaining(store, good),
-                max(0.0, float(owner.cash) / price))
+        spot_price = basis + BASE_HANDLING if basis > 0 else None
+        store_flow = {f.entity_id: [0.0, 0.0] for f in stores}
+        store_caps = {}
+
+        def settle_sell(store, owner, qty, price, contract_id):
             if qty <= 0:
-                continue
+                return 0.0
             paid, tax = self._transfer(
                 owner, dist_comp, qty * price, town,
-                "successor_store_sale")
+                "successor_store_sale",
+                row_extra=row_extra(contract_id, store.owner_id,
+                                    dist.company_id, "store", qty, price))
             if paid <= 0:
-                continue
+                return 0.0
             qty = paid / price
             store_stock_before = float(store.stock.get(good, 0.0))
             store_basis_map = getattr(store, "cost_basis", None)
@@ -4521,24 +5176,92 @@ class MarketWorld:
             dist.sold_value += qty * price
             dist.cash_ledger += paid - tax
             dist.tax_withheld_on_sales += tax
-            dist.handling_earned += qty * BASE_HANDLING
+            handling = 0.0 if contract_id else qty * BASE_HANDLING
+            dist.handling_earned += handling
             dist.handled_total += qty
             setattr(dist, "_handled_today",
                     getattr(dist, "_handled_today", 0.0) + qty)
             self._successor_sync(dist, fac)
-            self.successor_sales.append({
+            row = {
                 "day": day, "town": town, "good": good,
                 "link": "distributor_to_store",
                 "qty": qty, "price": price, "amount": paid,
                 "tax": tax, "seller_received": paid - tax,
                 "delivery_credit": 0.0,
-                "handling": qty * BASE_HANDLING,
+                "handling": handling,
                 "buyer_id": store.owner_id,
                 "seller_id": dist.company_id,
                 "basis_before": basis,
                 "basis_after": float(getattr(dist, "cost_basis", 0.0)),
                 "store_basis_after": store_basis_map[good],
-                "competence": self._competence(town)})
+                "competence": self._competence(town)}
+            if contracts_on:
+                row["contract_id"] = contract_id
+            self.successor_sales.append(row)
+            return qty
+
+        live_store = []
+        if contracts_on:
+            for store in stores:
+                owner = (reg.companies.get(store.owner_id)
+                         if reg is not None else None)
+                c = self._sc_live_contract(
+                    town, good, "store", store.owner_id, dist.company_id)
+                if c is None or day < c.start_day:
+                    continue
+                if owner is None or owner.status == "closed":
+                    self._sc_terminate_death(c, day)
+                    continue
+                room = self.cw.warehouse_capacity_remaining(store, good)
+                store_caps[store.entity_id] = {"shelf_room": room}
+                capacity = min(
+                    room, max(0.0, float(owner.cash) / c.price))
+                avail = (min(dist.stock, handled_left())
+                         if basis > 0 else 0.0)
+                qty, deliveries = self._sc_plan_tranche(
+                    c, day, capacity, avail, called=clearing is not None)
+                settled = settle_sell(store, owner, qty, c.price,
+                                      c.contract_id)
+                if settled < qty - 1e-9:
+                    excess = qty - settled
+                    for i in range(len(deliveries) - 1, -1, -1):
+                        lot, bucket, x = deliveries[i]
+                        cut = min(x, excess)
+                        deliveries[i] = (lot, bucket, x - cut)
+                        excess -= cut
+                self._sc_apply_deliveries(c, day, deliveries, spot_price)
+                store_flow[store.entity_id][0] += settled
+                live_store.append((store, owner, c))
+        if clearing is not None and spot_price is not None:
+            for store in stores:
+                if dist.stock <= 0 or handled_left() <= 0:
+                    break
+                owner = (reg.companies.get(store.owner_id)
+                         if reg is not None else None)
+                if owner is None:
+                    continue
+                room = self.cw.warehouse_capacity_remaining(store, good)
+                store_caps.setdefault(store.entity_id,
+                                      {"shelf_room": room})
+                qty = min(
+                    dist.stock, handled_left(), room,
+                    max(0.0, float(owner.cash) / spot_price))
+                if qty <= 0:
+                    continue
+                store_flow[store.entity_id][1] += settle_sell(
+                    store, owner, qty, spot_price, "")
+        if contracts_on:
+            for store in stores:
+                tranche, spot = store_flow[store.entity_id]
+                self._sc_record_history(
+                    self._sc_key(town, good, "store", store.owner_id,
+                                 dist.company_id),
+                    day, tranche + spot, spot, spot_price,
+                    store_caps.get(store.entity_id))
+            for _store, owner, c in live_store:
+                if c.status == "live":
+                    self._sc_close_day(c, day, owner, dist_comp, reg)
+
 
     def _successor_scan_ok(self, town, good, day, scan, reg) -> bool:
         """Warehouse-channel formation gate (register 6129):
@@ -4731,6 +5454,8 @@ class MarketWorld:
                     f"price {price:.2f}, volume {volume:.1f}, "
                     f"reliability {reliability:.2f} over "
                     f"{fulfilled_days} fulfilled days.")
+
+        self._form_successor_contracts(day, reg)
 
     # -- distributor scan / formation --------------------------------------
     def _niche_scan_record(self, town: str, good: str, day: int,
@@ -5260,6 +5985,10 @@ class MarketWorld:
         d.staff = 0.0
         d.status = "closed"
         d.closed_day = day
+        for _c in list(self.contracts.values()):
+            if (getattr(_c, "successor", False) and _c.status == "live"
+                    and d.company_id in (_c.buyer_id, _c.seller_id)):
+                self._sc_terminate_death(_c, day)
         d.close_reason = reason
         reason_label = "cash distress" if reason == "cash_distress" else reason
         self.events.append(f"Day {day}: distributor {d.name} closes "
@@ -5547,9 +6276,38 @@ class MarketWorld:
         _validator_resale_kinds = {
             "successor_warehouse_sale", "successor_store_sale",
             "distributor_buy", "distributor_sale"}
+        # Every _transfer kind, enumerated statically from call
+        # sites (market.py plus the food_transfer and
+        # refuse_haul_fee replicas that call it), never from
+        # observed rows. A kind in no set fails loud; the old
+        # silent-tax default left the trap armed for the next kind.
+        _validator_taxed_kinds = {
+            "warehouse_sale", "spot_sale", "contract_delivery",
+            "closure_sale", "food_transfer", "refuse_haul_fee"}
+        _validator_penalty_kinds = {"breach_fee", "shortfall_fee"}
         _tax_bad = []
         _tax_rows_all = getattr(self, "transfer_tax_rows", None) or []
         for _row in _tax_rows_all:
+            if str(_row["kind"]) in _validator_penalty_kinds:
+                _fee = float(_row.get("fee_assessed", 0.0))
+                _want_fee = (0.10 * float(_row.get("missed_qty", 0.0))
+                             * float(_row.get("contract_price", 0.0)))
+                if (float(_row["tax"]) != 0.0
+                        or not _row.get("contract_id")
+                        or abs(_fee - _want_fee) > TOL
+                        or abs(float(_row["paid"])
+                               + float(_row.get("unpaid", 0.0))
+                               - _fee) > TOL):
+                    _tax_bad.append(
+                        f"day {_row['day']} {_row['kind']} penalty row "
+                        f"fails tax-0/contract-id/fee recomputation")
+                continue
+            if str(_row["kind"]) not in (
+                    _validator_resale_kinds | _validator_taxed_kinds):
+                _tax_bad.append(
+                    f"day {_row['day']} unknown transfer kind "
+                    f"{_row['kind']!r} in no validator set")
+                continue
             _rates = _row.get("tier_rates") or {}
             _rate = sum(float(v) for v in _rates.values())
             _paid = float(_row["paid"])
@@ -6560,3 +7318,99 @@ class MarketWorld:
                 f"enterprise quality in [{QUALITY_MIN}, {QUALITY_MAX}] "
                 f"on {len(self.quality)} enterprises")
         return len(gaps) == 0, checks, gaps
+
+
+def successor_contract_detector(terms):
+    """Register 6165 detector over one pair-leg's terms, in order.
+
+    The prior end day comes from the sequence itself and the
+    recorded watermark is a claim to verify, because a checker
+    that trusts the record's own labels sits silent on exactly
+    the world it exists to catch. A renewal is sequence plus
+    linkage, not the presence of a dict a tamper could omit.
+    """
+    fires = []
+
+    def is_renewal(i):
+        return (i > 0 and terms[i - 1]["end_cause"] == "renewed"
+                and terms[i]["start_day"] == terms[i - 1]["end_actual"] + 1)
+
+    for i, t in enumerate(terms):
+        if is_renewal(i):
+            r = t.get("renewal_of")
+            if not r:
+                fires.append(f"I4 term{i} renewal record missing")
+            else:
+                if t["daily_share"] > terms[i - 1]["daily_share"] + 1e-9:
+                    fires.append(f"I4 term{i} raised")
+                if abs(t["daily_share"] - min(
+                        r["uncapped_share"],
+                        terms[i - 1]["daily_share"])) > 1e-9:
+                    fires.append(f"I4 term{i} cap")
+        else:
+            f = t.get("formation")
+            if not f:
+                fires.append(f"I3 term{i} formation record missing")
+            else:
+                if i > 0:
+                    prior_end = terms[i - 1]["end_actual"]
+                    if any(d <= prior_end for d in
+                           f["earning_days"] + f["spot_days"]):
+                        fires.append(
+                            f"I1 term{i} input<=prior_end {prior_end}")
+                    if (f.get("watermark") is not None
+                            and f["watermark"] != prior_end
+                            and terms[i - 1]["end_cause"] != "death"):
+                        fires.append(f"I1 term{i} watermark mismatch")
+                    if len([d for d in f["earning_days"]
+                            if d > prior_end]) < 5:
+                        fires.append(f"I2 term{i} earning<5")
+                if abs(t["daily_share"] - f["trailing_qty"] / 30) > 1e-9:
+                    fires.append(f"I3 term{i} share")
+        for tr in t.get("tranches", []):
+            if tr["qty"] > tr["undelivered_accrued_before"] + 1e-9:
+                fires.append(f"I5 term{i} tranche>accrued d{tr['day']}")
+        lots = t.get("lots", [])
+        accrued = sum(l["qty"] for l in lots)
+        recon = (sum(l["delivered"] for l in lots)
+                 + sum(l["arrears"] for l in lots)
+                 + sum(l["buyer_late"] for l in lots)
+                 + sum(l["qty"] - l["delivered"] for l in lots
+                       if not l["matured"]))
+        if abs(accrued - recon) > 1e-9:
+            fires.append(f"I5 term{i} lot recon")
+        for name, rows in (("fee", t.get("fee_rows", [])),
+                           ("credit", t.get("credit_rows", []))):
+            ds = [r["lot_d"] for r in rows if r.get("lot_d") is not None]
+            if len(ds) != len(set(ds)):
+                fires.append(f"I6 term{i} {name} twice")
+        lotq = {l["d"]: l["qty"] for l in lots}
+        for r in t.get("fee_rows", []):
+            if r["fee_base_qty"] > lotq.get(r["lot_d"], 0.0) + 1e-9:
+                fires.append(f"I6 term{i} fee base>lot")
+        if (t["delivered"] == 0 and t["booked_days"] >= 3
+                and t["end_cause"] != "death"):
+            fires.append(f"L3 term{i} empty {t['end_cause']}")
+    bt = [t["end_actual"] for t in terms
+          if t["end_cause"] == "breach_termination"]
+    for i in range(len(bt) - 2):
+        if bt[i + 2] - bt[i] < 90:
+            fires.append(f"L1 breach x3 {bt[i:i + 3]}")
+    phantom = [i for i, t in enumerate(terms)
+               if t["end_cause"] == "breach_termination"
+               and t["booked_days"]
+               and t["delivered"] < 0.25 * t["daily_share"]
+               * t["booked_days"]]
+    if len(phantom) >= 2:
+        fires.append(f"L2 phantom terms{phantom}")
+
+    def rapid(i):
+        t = terms[i]
+        return (i > 0 and not is_renewal(i)
+                and t["end_cause"] == "breach_termination"
+                and t["end_actual"] - t["formed_day"] <= 10)
+
+    for i in range(len(terms) - 1):
+        if rapid(i) and rapid(i + 1):
+            fires.append(f"L4 rapid {i},{i + 1}")
+    return fires
