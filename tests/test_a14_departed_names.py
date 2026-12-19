@@ -330,7 +330,8 @@ def test_first_appearance_forge_fails_settlement_verdict():
         if attacked_day is not None:
             break
     assert attacked_day == 29
-    assert abs(attacked_total - 412.00) < 0.01
+    # Backbone 412 plus one day of selective-cohort natural change.
+    assert abs(attacked_total - 412.00) < 1.0
     assert false_days == [29]
     assert attacked_name in prev["settlement_departed_names"]
 
@@ -417,8 +418,11 @@ def test_reform_delete_sameday_caught():
     (false_days, departed, clears, retirements,
      attacked_day, attacked_total, target) = _reform_delete_run("sameday")
     assert attacked_day == 29
-    assert abs(attacked_total - 412.00) < 0.01
-    assert false_days == [41] + list(range(45, 61))
+    # Backbone 412 plus one day of selective-cohort natural change.
+    assert abs(attacked_total - 412.00) < 1.0
+    # L3a: manually zeroing population without return rows is
+    # unaccounted from day 41 on, so the verdict stands false.
+    assert false_days == list(range(41, 61))
     assert target in departed
     assert len(clears) == 1
     assert clears[0]["day"] == 45
@@ -441,8 +445,11 @@ def test_reform_delete_established_caught():
      attacked_day, attacked_total, target) = _reform_delete_run(
         "established")
     assert attacked_day == 29
-    assert abs(attacked_total - 412.00) < 0.01
-    assert false_days == [41] + list(range(45, 61))
+    # Backbone 412 plus one day of selective-cohort natural change.
+    assert abs(attacked_total - 412.00) < 1.0
+    # L3a: manually zeroing population without return rows is
+    # unaccounted from day 41 on, so the verdict stands false.
+    assert false_days == list(range(41, 61))
     assert target in departed
     assert len(clears) == 1
     assert clears[0]["day"] == 45

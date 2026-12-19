@@ -63,8 +63,13 @@ def test_migration_conserves_population_and_frees_units():
     moved = w._move_migrants(s, {TOWN_IRON: 40.0})
     assert moved == 40.0
     assert s.population == 40.0
-    assert stock.rental_pop == rental_before - 10.0
-    assert stock.vacant == vacant_before + 10.0
+    # L3a: leavers free occupied units at actual occupancy,
+    # rental/owner pro-rata (register 6169), not moved/4 rental.
+    row = w.migration_flow[-1]
+    freed = row["rental_units_freed"] + row["owner_units_freed"]
+    assert 0.0 < freed < 10.0
+    assert stock.rental_pop == rental_before - row["rental_units_freed"]
+    assert stock.vacant == vacant_before + freed
     assert stock.total == rental_before + vacant_before + (
         stock.total - rental_before - vacant_before)
     assert stock.check() is None
@@ -78,9 +83,15 @@ def test_migration_capped_by_available_rental_units():
     s = _settlement(w, pop=0.0)
     stock = w.housing.stocks[TOWN_IRON]
     stock.rental_pop = 2.0
+    # L3a live: rental binds nothing; remaining is the fuel.
     moved = w._move_migrants(s, {TOWN_IRON: 400.0})
-    assert moved == 8.0  # 2 units x 4 persons
-    assert stock.rental_pop == 0.0
+    assert moved == 400.0
+    assert stock.rental_pop >= 0.0  # setup itself broke check()
+    # The rental cap survives only under _l3_off.
+    w2 = _world(); w2._l3_off = True
+    s2 = _settlement(w2, pop=0.0)
+    w2.housing.stocks[TOWN_IRON].rental_pop = 2.0
+    assert w2._move_migrants(s2, {TOWN_IRON: 400.0}) == 8.0
 
 
 def test_charter_routing_by_scale():

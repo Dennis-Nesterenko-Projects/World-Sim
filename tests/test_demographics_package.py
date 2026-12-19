@@ -120,18 +120,18 @@ def test_settlement_seed_mix_recorded_and_drift_is_real():
     for name, tc in demo.settlement_cohorts.items():
         assert tc.seed_mix, f"no seed mix recorded for {name}"
         assert abs(sum(tc.seed_mix.values()) - 1.0) < 1e-9
-        for cohort, share in INITIAL_SHARES.items():
-            # Formation is late enough that origins have
-            # drifted slightly from initial shares, but
-            # the seed must still be near them.
-            assert abs(tc.seed_mix[cohort] - share) < 0.01
+        # L3a: founders are age-selected, so the seed mix is
+        # younger than initial shares by mechanism, not near them.
+        young = tc.seed_mix["young_working"] + tc.seed_mix["prime_working"]
+        assert young > INITIAL_SHARES["young_working"] + INITIAL_SHARES["prime_working"]
+        assert tc.seed_mix["elderly"] < INITIAL_SHARES["elderly"]
     dev = w.settlement_origin_deviation()
     assert dev, "no deviation reported"
     # Real drift over ~46 days since formation: small
     # but nonzero (the old current-origin comparison
     # read 1.4e-16 here, which hid the drift).
     for name, d in dev.items():
-        assert 0.0 < d < 0.01, (name, d)
+        assert 0.0 < d < 0.05, (name, d)
 
 
 def test_package_walk_finds_all_four_layers():

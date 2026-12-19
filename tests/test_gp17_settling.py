@@ -106,7 +106,7 @@ def _fam_shares(fam, entity_id):
 
 
 def _pilot(seed, days=360, sink_disabled=False, successor_off=False,
-           food_link_off=False):
+           food_link_off=False, l3_off=False):
     """Pilot (canonical shape) + GP17 captures. Returns the world plus
     trust table, trade table, delivered/consumed counts, and 120-day
     snapshots of both digests (equal to the finals on a 120-day run).
@@ -134,6 +134,19 @@ def _pilot(seed, days=360, sink_disabled=False, successor_off=False,
         # ungated correctness, and the probe showed the shelf bound
         # writing unfilled rows without ever binding the target.
         market._food_paid_leg_off = True
+    if l3_off:
+        # Register 6168-6170 (Step 2 L3a, BUILD_TRUST_MD5 third
+        # move): inter-town migration + selectivity + rental-fuel
+        # fix move F5 trust/trade trajectories by design. The pin
+        # stays exact only as an anchor whose off-set now also
+        # includes _l3_off (parent whole: channels off, legacy
+        # delta, rental fuel/replenishment, close clamp, L2 keys;
+        # proof restored re-E0 anchors + runner 1422b381 exact).
+        # Controls that isolate S1 also run l3_off on both sides,
+        # or migration confounds wholesale. The sink control
+        # keeps L3 live, matching the enabled pilot. No enabled
+        # md5 asserted, no new literal.
+        f5.fertility._find_obj("DemographicsWorld").exp._l3_off = True
     companies = f5.fertility._find_obj("CompaniesWorld")
     food = f5.spine.food
     trust_rows = []  # (day, entity_id, trust_signal)
@@ -322,8 +335,9 @@ def test_s2_faction_path_unchanged(pilot):
     import math
     seed = pilot["seed"]
     anchor = _pilot(seed, sink_disabled=True, successor_off=True,
-                    food_link_off=True)
-    succ_control = _pilot(seed, sink_disabled=True, food_link_off=True)
+                    food_link_off=True, l3_off=True)
+    succ_control = _pilot(seed, sink_disabled=True, food_link_off=True,
+                          l3_off=True)
     control = _pilot(seed, sink_disabled=True)
     # (a) Anchor exact, both seeds, no S1 row and no paid store
     # food row at all -- while the enabled run has them, so an
@@ -489,12 +503,12 @@ def test_s6b_reader_break_fails_s7(monkeypatch):
     for seed in SEEDS:
         assert PARENT_TRADE_TOTALS_120[seed][0] > 0, (
             "S6b vacuous: parent traded 0 shares by 120d")
-        anchor = _pilot(seed, days=120, successor_off=True)
+        anchor = _pilot(seed, days=120, successor_off=True, l3_off=True)
         assert anchor["trade_md5"] == PARENT_TRADE_MD5_120[seed], (
             f"S6b: reader-off both-off diverged from parent "
             f"(seed {seed})")
         assert anchor["successor_rows"] == []
-        live = _pilot(seed, days=120)
+        live = _pilot(seed, days=120, l3_off=True)
         rows = live["successor_rows"]
         assert rows, f"S6b: S1 links dead by 120d (seed {seed})"
         for r in rows:

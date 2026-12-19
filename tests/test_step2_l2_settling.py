@@ -96,7 +96,9 @@ def _close(w, eid, workforce, labourers, skilled):
 
 
 def test_flow_record_initial_daily_fields_caps_treasury():
-    w = ExpansionWorld(seed=20261024)
+    # L2 key set/caps are the _l3_off legacy form; live rows are
+    # covered in test_step2_l3_settling.py.
+    w = ExpansionWorld(seed=20261024); w._l3_off = True
     s = _settlement()
     w.settlements.append(s)
     rental_before = w.housing.stocks[TOWN_IRON].rental_pop
@@ -132,7 +134,7 @@ def test_flow_record_initial_daily_fields_caps_treasury():
 
 
 def test_flow_record_moved_zero_and_cap_reasons():
-    w = ExpansionWorld(seed=20261024)
+    w = ExpansionWorld(seed=20261024); w._l3_off = True
     s = _settlement()
     w.settlements.append(s)
     # Rental cap binds at zero: row recorded, moved 0.
@@ -153,7 +155,7 @@ def test_flow_record_moved_zero_and_cap_reasons():
     assert row["cap_reason"] == "rental"
     assert row["requested"] - row["moved"] == 2.0
     # Remaining cap binds.
-    w2 = ExpansionWorld(seed=20261024)
+    w2 = ExpansionWorld(seed=20261024); w2._l3_off = True
     s2 = _settlement()
     w2.settlements.append(s2)
     w2.migrants_by_origin[TOWN_IRON] = (
@@ -164,7 +166,7 @@ def test_flow_record_moved_zero_and_cap_reasons():
     assert row["remaining_cap_persons"] == 10.0
     assert row["cap_reason"] == "remaining"
     # Both caps bind at the same moved amount.
-    w3 = ExpansionWorld(seed=20261024)
+    w3 = ExpansionWorld(seed=20261024); w3._l3_off = True
     s3 = _settlement()
     w3.settlements.append(s3)
     w3.housing.stocks[TOWN_IRON].rental_pop = 2.5
@@ -179,7 +181,7 @@ def test_flow_record_moved_zero_and_cap_reasons():
 
 
 def test_flow_record_return_merge_rows_exact():
-    w = ExpansionWorld(seed=20261024)
+    w = ExpansionWorld(seed=20261024); w._l3_off = True
     s = _settlement(population=900.0)
     s.gov_treasury = -6000.0
     w.settlements.append(s)
@@ -201,7 +203,7 @@ def test_flow_record_return_merge_rows_exact():
         assert r["cap_reason"] == "none"
         assert r["treasury_contrib"] == 0.0
     # Merge: host gain exact.
-    w2 = ExpansionWorld(seed=20261024)
+    w2 = ExpansionWorld(seed=20261024); w2._l3_off = True
     small = _settlement(population=300.0, sid="test_small",
                         name="Small Settlement")
     small.gov_treasury = 1000.0
@@ -274,7 +276,7 @@ def test_cap_declaration_and_fuel_identity_brake_same_formula():
     assert "not re-formed" in doc
     assert "L3 dispatch brief rules cap" in doc
     assert "1080-day/3-year run claim or L5 closing" in doc
-    w = ExpansionWorld(seed=20261024)
+    w = ExpansionWorld(seed=20261024); w._l3_off = True
     fuel = w._available_rental_migrants()
     assert abs(fuel - sum(
         w.housing.stocks[t].rental_pop for t in w._union_towns())
@@ -393,7 +395,7 @@ def test_mix_weight_divergence_filed_no_cohort_identity():
     # amounts only (no mix field), headcount exact only.
     step_src = inspect.getsource(DemographicsWorld.step)
     assert "_town_population(origin) / total_pop" in step_src
-    w = ExpansionWorld(seed=20261024)
+    w = ExpansionWorld(seed=20261024); w._l3_off = True
     s = _settlement()
     w.settlements.append(s)
     w._move_migrants(s, {TOWN_IRON: 4.0}, kind="daily")

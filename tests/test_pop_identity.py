@@ -37,7 +37,7 @@ def _gap(demo):
             - (27000.0 + demo.total_births - demo.total_deaths))
 
 
-def _world_with_settlement():
+def _world_with_settlement(off=False):
     """DemographicsWorld + one operating test settlement.
 
     The settlement's 300 people are moved in the backbone books
@@ -47,6 +47,7 @@ def _world_with_settlement():
     """
     world = DemographicsWorld(seed=SEED)
     exp = world.exp
+    exp._l3_off = off
     origin = exp._union_towns()[0]
     s = Settlement(
         settlement_id="test-settlement-1",
@@ -56,12 +57,17 @@ def _world_with_settlement():
         origins=(origin,),
         dominant_origin=origin,
         status="operating",
-        population=POP,
-        migrants_by_origin={origin: POP},
+        population=POP if off else 0.0,
+        migrants_by_origin={origin: POP} if off else {},
     )
     exp.settlements.append(s)
-    exp.migrants_by_origin[origin] = (
-        exp.migrants_by_origin.get(origin, 0.0) + POP)
+    if off:
+        exp.migrants_by_origin[origin] = (
+            exp.migrants_by_origin.get(origin, 0.0) + POP)
+    else:
+        # L3a live: people arrive on a flow row, so cohorts and
+        # backbone cannot disagree by construction.
+        exp._move_migrants(s, {origin: POP}, kind="initial")
     return world, exp, s, origin
 
 
@@ -72,7 +78,10 @@ def test_step_dispatch_retires_closed_settlement():
     assert _gap(world) == pytest.approx(0.0, abs=1e-4)
     pop_before_close = float(s.population)
     assert pop_before_close > POP  # daily migrants arrived day 1
+    mbo_before = exp.migrants_by_origin.get(origin, 0.0)
     exp._close_settlement(s, "treasury distress")
+    assert exp.migrants_by_origin.get(origin, 0.0) == pytest.approx(
+        mbo_before - pop_before_close, abs=1e-6)
     assert s.status == "closed"
     assert float(s.population) == 0.0
     world.step()
@@ -86,13 +95,13 @@ def test_step_dispatch_retires_closed_settlement():
     assert rec["final_delta"] == pytest.approx(
         -pop_before_close, abs=1e-6)
     assert _gap(world) == pytest.approx(0.0, abs=1e-4)
-    # Origins regained exactly what the settlement returned.
-    assert exp.migrants_by_origin.get(origin, 0.0) == pytest.approx(
-        0.0, abs=1e-6)
+    # (Origin regain asserted at close above; inter-town flow
+    # moves net mbo again on the following step.)
 
 
 def test_retire_off_control_reproduces_jump():
-    world, exp, s, _origin = _world_with_settlement()
+    # The orphan jump is the legacy delta path; _l3_off keeps it.
+    world, exp, s, _origin = _world_with_settlement(off=True)
     world.step()
     pop_before_close = float(s.population)
     exp._close_settlement(s, "treasury distress")

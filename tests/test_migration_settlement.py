@@ -68,7 +68,10 @@ def test_replenishment_creates_no_population():
     total = sum(w.remaining_population(t) for t in TOWNS) + sum(
         s.population for s in w.settlements)
     assert abs(total - 27000.0) <= 1.0
-    assert w.replenished_units_total > 0.0
+    # L3a live: replenishment is off, remaining is the fuel and
+    # settlements still grow without recycled rental units.
+    assert w.replenished_units_total == 0.0
+    assert sum(s.population for s in w.settlements) > 0.0
     passed, _checks, gaps = w.validate()
     assert passed, gaps
 
