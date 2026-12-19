@@ -551,23 +551,67 @@ def test_spot_section_flags_x6_split_gap(tmp_path):
 # (same predicate + TOL 1e-6 as MarketWorld.validate()).
 
 def test_spot_section_flags_x7_true_up_due_gap(tmp_path):
+    # Spot-section X7: same forged true-up as the validate() X7
+    # (booking-ran tools pair, sale day 34, qty 0.0, due and paid
+    # the chosen $10.00), read through the spot-section
+    # recomputation. Clean section first, then the forgery.
+    # Gate-638 conversion (register 6171-6173, under 6091): the
+    # fixture derives from the live row, never a trajectory absolute
+    # and never the migration off-switch. Fixed pair and day, so
+    # quantity drift stays benign while fixture death fails loud.
     world = F5World(seed=SEED)
     for _ in range(FIXTURE_DAYS):
         world.step()
     mkt = world.market
     comp = world.fertility._find_obj("CompaniesWorld")
     op = "ent_fenley_tools_1"
-    assert float(mkt.spot_sold_by_op[(34, op)]) == pytest.approx(
-        5.974864068954939, abs=TOL)
+    _op = mkt.cw.operations[op]
+    real = [r for r in comp.spot_margin_rows
+            if not r.get("true_up") and int(r["day"]) == 35
+            and str(r["operation_id"]) == op]
+    assert len(real) == 1, "spot X7 source row missing from fixture"
+    live = dict(real[0])
+    qty = float(live["sold_qty"])
+    rate = float(live["margin_rate"])
+    capacity = float(_op.capacity)
+    on_sold = float(live["margin_on_sold"])
+    due = float(live["margin_due"])
+    paid = float(live["margin_paid_to_company"])
+    assert live["output_basis"] == "capacity"
+    assert 0 < qty < capacity
+    assert rate > 0
+    assert rate == pytest.approx(float(_op.margin), abs=TOL)
+    assert on_sold == pytest.approx(qty * rate, abs=TOL)
+    assert due == pytest.approx(capacity * rate, abs=TOL)
+    assert paid == pytest.approx(due - on_sold, abs=TOL)
+    assert qty == pytest.approx(
+        float(mkt.spot_sold_by_op[(34, op)]), abs=TOL)
+    assert qty > 1000 * TOL
+    _valid, _, _clean_gaps = mkt.validate()
+    assert _valid and _clean_gaps == [], _clean_gaps
+    _counts = ("csv_margin_duplicate_rows", "csv_margin_overnetted",
+               "csv_margin_rate_gaps", "csv_margin_rate_field_gaps",
+               "csv_margin_due_gaps", "csv_margin_qty_gaps",
+               "csv_margin_lifespan_gaps", "csv_margin_content_gaps",
+               "csv_margin_sign_gaps", "csv_true_up_qty_gaps",
+               "csv_true_up_due_gaps", "csv_margin_split_gaps",
+               "csv_margin_leg_row_gaps", "csv_margin_leg_exact_gaps")
+    _clean = _spot_run(mkt, comp, tmp_path / "x7-clean")
+    assert all(_clean[k] == 0 for k in _counts), _clean
+    forged_due = 10.00
+    assert forged_due > 1000 * TOL
     comp.spot_margin_rows.append({
-        "day": 34, "operation_id": op, "town": "Fenley",
-        "output_basis": "", "margin_rate": 14.26, "margin_due": 10.00,
-        "sold_qty": 0.0, "margin_on_sold": 0.0,
-        "margin_paid_to_company": 10.00, "true_up": "terminal"})
+        "day": 34, "operation_id": op, "town": live["town"],
+        "output_basis": "", "margin_rate": rate,
+        "margin_due": forged_due, "sold_qty": 0.0,
+        "margin_on_sold": 0.0,
+        "margin_paid_to_company": forged_due, "true_up": "terminal"})
     rep = _spot_run(mkt, comp, tmp_path / "x7")
-    assert rep["csv_true_up_due_gaps"] >= 1
+    assert rep["csv_true_up_due_gaps"] == 1
     assert any(r.get("operation_id") == op
+               and float(r.get("value")) == forged_due
                for r in rep["csv_true_up_due_list"])
+    assert rep["csv_margin_leg_row_gaps"] == 1
     assert rep["csv_margin_split_gaps"] == 0
     assert rep["csv_margin_rate_gaps"] == 0
     assert rep["csv_margin_rate_field_gaps"] == 0
