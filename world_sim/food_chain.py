@@ -138,6 +138,9 @@ class TownFood:
     food_dist_buys_cum: float = 0.0  # physical draws backing distributor buys
     food_dist_buys_unbacked_cum: float = 0.0
     food_dist_sales_cum: float = 0.0
+    food_dist_company_cum: float = 0.0  # buyer split: company, not eaten by households
+    food_paid_shelf_cum: float = 0.0
+    food_free_draw_cum: float = 0.0
     food_market_fill_debit_cum: float = 0.0  # :14894 spot-flow stock debits
     food_dist_spoiled_cum: float = 0.0
     food_spoiled_cum: float = 0.0
@@ -823,13 +826,46 @@ class FoodChainWorld:
             # per-distributor split (float association would drift
             # the shelf from the town stock and feed the buy cap).
             holders.shelf_debit(town, buys_draw, cw=self.cw)
+            # Food paid leg buyer split (6150): the old delta was
+            # buyer-blind -- every distributor sale landed in
+            # the pantry and counted as household consumption.
+            # The market's Phase 4 rows name the buyer; the
+            # residual (transport/contract sold_total writers)
+            # keeps the legacy household term, named in the day
+            # row. Link off restores the buyer-blind form exact.
+            _link_on = mkt is not None and not getattr(
+                mkt, "_food_paid_leg_off", False)
+            _rows_town = [r for r in (getattr(
+                mkt, "food_sale_rows", None) or [])
+                if int(r["day"]) == int(day) and r["town"] == town] \
+                if mkt is not None else []
+            _split = {k: float(sum(float(r["qty"]) for r in _rows_town
+                                   if r["buyer_kind"] == k))
+                      for k in ("store", "household", "company")}
+            _residual = float(dist_sales.get(town, 0.0)) - sum(_split.values())
             for dist_id in sorted(self._dist_deltas):
                 delta = self._dist_deltas[dist_id]
                 if delta["town"] != town:
                     continue
                 if float(delta["sales"]) > 0:
-                    holders.distributor_sale(
-                        day, town, dist_id, float(delta["sales"]))
+                    if not _link_on:
+                        holders.distributor_sale(
+                            day, town, dist_id, float(delta["sales"]))
+                    else:
+                        _mine = {k: float(sum(
+                            float(r["qty"]) for r in _rows_town
+                            if r["buyer_kind"] == k
+                            and r["dist_id"] == dist_id))
+                            for k in _split}
+                        _res = float(delta["sales"]) - sum(_mine.values())
+                        holders.distributor_sale_to_store(
+                            day, town, dist_id, _mine["store"])
+                        holders.distributor_sale_to_company(
+                            day, town, dist_id, _mine["company"])
+                        if _mine["household"] + _res:
+                            holders.distributor_sale(
+                                day, town, dist_id,
+                                _mine["household"] + _res)
             # :14894: household market fills draw from the town food
             # stock, so one unit has one consumer.  The spot flow
             # (flow_to_buyers) is debited here, capped at the stock
@@ -1002,17 +1038,46 @@ class FoodChainWorld:
             # stock.  The scale applies to the town stock only, so
             # direct draws can never drive food_stock negative.
             sales_today = dist_sales.get(town, 0.0)
+            _paid_shelf = 0.0
+            _store_excess = 0.0
+            _store_return = 0.0
+            if _link_on and _split["store"] > 0:
+                # Store stock is real stock: the market credited
+                # the facility, so the town master takes the same
+                # units back, then the paid shelf debit leaves
+                # through this layer up to remaining household
+                # need. Excess stays store stock (closing, filed;
+                # prepaid-but-uneaten can't hide) and the free
+                # draw below cannot eat it today.
+                _store_return = float(_split["store"])
+                st.food_stock += _store_return
+                _hh_sales = _split["household"] + _residual
+                _paid_shelf = min(_store_return, max(0.0, hh_need
+                    - self._market_fill_debit_today.get(town, 0.0)
+                    - _hh_sales))
+                _store_excess = _store_return - _paid_shelf
+                if _paid_shelf:
+                    st.food_stock -= _paid_shelf
+                    holders.shelf_debit(town, _paid_shelf, cw=self.cw)
+                    holders.paid_shelf_draw(day, town, _paid_shelf)
+                    st.food_paid_shelf_cum = getattr(
+                        st, "food_paid_shelf_cum", 0.0) + _paid_shelf
             # The fill counts toward the household need only as far
             # as it was physically delivered (the capped quantity).
             if getattr(self, "_fill_debit_off", False):
                 fill_counted = sales_today
+            elif _link_on:
+                fill_counted = (self._market_fill_debit_today.get(town, 0.0)
+                              + _paid_shelf + _split["household"]
+                              + _residual)
             else:
                 fill_counted = (self._market_fill_debit_today.get(town, 0.0)
                               + sales_today)
             hh_remaining = max(0.0, hh_need - fill_counted)
             remaining_need = hh_remaining + inst_need + sum(stl_needs.values())
-            if remaining_need > 0 and st.food_stock > 0:
-                scale_direct = min(1.0, st.food_stock / remaining_need)
+            _direct_stock = max(0.0, st.food_stock - _store_excess)
+            if remaining_need > 0 and _direct_stock > 0:
+                scale_direct = min(1.0, _direct_stock / remaining_need)
             else:
                 scale_direct = 0.0 if remaining_need > 0 else 1.0
             # Netting (sale-backing lane): the distributor's sales
@@ -1035,8 +1100,10 @@ class FoodChainWorld:
             # Total household consumption is the distributor sales
             # plus the direct draw; hunger/unmet use this total.
             hh_draw = fill_counted + hh_direct
-            st.food_consumed_hh_cum += hh_direct + flow_debit
-            st.consumption_cum += hh_direct + flow_debit
+            st.food_consumed_hh_cum += hh_direct + flow_debit + _paid_shelf
+            st.consumption_cum += hh_direct + flow_debit + _paid_shelf
+            st.food_free_draw_cum = getattr(
+                st, "food_free_draw_cum", 0.0) + hh_direct
             st.food_consumed_inst_cum += inst_filled
             # Institution settlement: pro-rata by order size.
             if town_orders and inst_need > 0:
@@ -1095,8 +1162,15 @@ class FoodChainWorld:
             sales = dist_sales.get(town, 0.0)
             if sales:
                 st.food_dist_sales_cum += sales
-                st.food_consumed_hh_cum += sales
-                st.consumption_cum += sales
+                if _link_on:
+                    _hh_part = _split["household"] + _residual
+                    st.food_consumed_hh_cum += _hh_part
+                    st.consumption_cum += _hh_part
+                    st.food_dist_company_cum = getattr(
+                        st, "food_dist_company_cum", 0.0) + _split["company"]
+                else:
+                    st.food_consumed_hh_cum += sales
+                    st.consumption_cum += sales
             spoiled_d = dist_spoiled.get(town, 0.0)
             if spoiled_d:
                 st.food_dist_spoiled_cum += spoiled_d
@@ -1111,7 +1185,7 @@ class FoodChainWorld:
                 for k in ("store", "household", "company")}
             _open, _prod0 = self._food_row_open.get(town, (0.0, 0.0))
             self._food_rows_today[town] = {
-                "day": int(day), "town": town, "link_on": False,
+                "day": int(day), "town": town, "link_on": bool(_link_on),
                 "open": _open,
                 "production": float(st.food_produced_cum) - _prod0,
                 "buys": float(buys), "buys_draw": float(buys_draw),
@@ -1119,8 +1193,9 @@ class FoodChainWorld:
                 "flow_debit": float(flow_debit),
                 "ft_in": float(ft_in), "ft_in_hh": float(ft_in_hh),
                 "ft_out_debit": float(out_debit) if ft_out > 0 else 0.0,
-                "store_return": 0.0, "paid_shelf": 0.0,
-                "store_excess": 0.0,
+                "store_return": float(_store_return),
+                "paid_shelf": float(_paid_shelf),
+                "store_excess": float(_store_excess),
                 "hh_direct": float(hh_direct),
                 "inst_filled": float(inst_filled),
                 "settlement_out": float(_settlement_out),
@@ -1411,6 +1486,7 @@ class FoodChainWorld:
                          + st.food_spoiled_cum + st.food_dist_spoiled_cum
                          + st.food_transfer_out_cum
                          + getattr(st, "food_transfer_inter_town_out_cum", 0.0)
+                         + getattr(st, "food_dist_company_cum", 0.0)
                          + st.food_stock + d_now)
                 # Sale-backing lane: the masking term is removed.  The
                 # unbacked term must vanish (buys capped by realizable

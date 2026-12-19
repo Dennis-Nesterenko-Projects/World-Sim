@@ -632,13 +632,21 @@ class CashDebitReader:
                 # debit reconciles; dropping the term, folding
                 # tax into purchases, or crediting the store
                 # each break one of the two branches.
-                want = sum(
+                want = (sum(
                     float(r.get("tax", 0.0))
                     for r in (getattr(self.market, "successor_sales",
                                       None) or [])
                     if r.get("link") == "store_to_household"
                     and int(r.get("day", -1)) == int(day)
-                    and str(r.get("town")) == town) \
+                    and str(r.get("town")) == town)
+                    # Food paid leg: final food tax rows join the
+                    # same edge (retail_sales_tax, good=food).
+                    + sum(float(r.get("tax", 0.0))
+                          for r in (getattr(
+                              self.market, "food_final_tax_rows",
+                              None) or [])
+                          if int(r.get("day", -1)) == int(day)
+                          and str(r.get("town")) == town)) \
                     if self.market is not None else 0.0
                 d = abs(amount - want)
                 self.maxima[

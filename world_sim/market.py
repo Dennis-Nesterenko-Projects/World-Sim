@@ -3389,6 +3389,18 @@ class MarketWorld:
             _short_target = min(supply_remaining, today_remaining,
                                 _short_handling, _short_stock,
                                 _short_affordable)
+            # Food paid leg (6150): the buy is also capped at
+            # store-addressable today demand in this town. No
+            # store, or no store today item, buys 0 -- a
+            # wholesaler with no buyer doesn't buy, and without
+            # this the closure shadow quietly reopens the
+            # giveaway. E0 measured zero company food items, so
+            # the cap kills no company channel.
+            if not getattr(self, "_food_paid_leg_off", False):
+                _short_target = min(_short_target, sum(
+                    float(_it[1]) for _it in items
+                    if str(_it[0]).startswith("store:")
+                    and _it[2] == "today"))
             for eid in sorted(seller_remaining,
                               key=lambda e: seller_ask[e] / seller_q[e]):
                 if _short_target <= 0:
@@ -3543,7 +3555,25 @@ class MarketWorld:
                 and clearing is not None):
             cap_room = max(0.0, dist.staff * DISTRIBUTOR_UNITS_PER_STAFF
                            - getattr(dist, "_handled_today", 0.0))
-            for it in items:
+            # Food paid leg (6150): Phase 4 food skips household
+            # items entirely and pays today items only, store
+            # first, company paid branch on the residual. The
+            # ~790k household and ~2k store backlog stays
+            # untouched, no expiry invented: food eaten today
+            # can't satisfy last month's hunger. Other goods
+            # keep their Phase 4 paths unchanged in code.
+            _p4_items = items
+            if good == "food" and not getattr(
+                    self, "_food_paid_leg_off", False):
+                _today_paid = [_it for _it in items
+                               if _it[2] == "today"
+                               and str(_it[0]) != "household"]
+                _p4_items = (
+                    [_it for _it in _today_paid
+                     if str(_it[0]).startswith("store:")]
+                    + [_it for _it in _today_paid
+                       if not str(_it[0]).startswith("store:")])
+            for it in _p4_items:
                 if dist.stock <= 0 or cap_room <= 0:
                     break
                 qty = float(it[1])
@@ -5148,6 +5178,17 @@ class MarketWorld:
                 price = DISTRIBUTOR_CLOSURE_SALE_DISCOUNT * clearing
                 kept: List[BacklogLot] = []
                 for lot in lots:
+                    # Food paid leg: food distributor stock never
+                    # becomes household shadow at closure (E0
+                    # firings 0, guard+tamper form). Only a real
+                    # registry company can buy it; household and
+                    # store lots stay, the remainder spoils below.
+                    if (d.good == "food" and not getattr(
+                            self, "_food_paid_leg_off", False)
+                            and (reg is None
+                                 or lot.buyer not in reg.companies)):
+                        kept.append(lot)
+                        continue
                     if d.stock <= 0:
                         kept.append(lot)
                         continue

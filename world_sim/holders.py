@@ -691,6 +691,44 @@ class HolderBook:
                 buyer=self._name("household_pantry", town),
                 good="food", amount=float(amount)))
 
+    def distributor_sale_to_store(self, day, town, dist_id, amount):
+        """Distributor sale to a store facility: warehouse ->
+        shop shelf (food paid leg buyer split, 6150). Ledger
+        only: the market credited the facility at fill time and
+        the shelf mirrors it, so a balance credit here would
+        land the same units twice. The sale is not household
+        consumption until the paid shelf debit."""
+        if amount:
+            self.moves.append(HolderMove(
+                day=day, kind="sale",
+                seller=self._name("distributor_warehouse", town, dist_id),
+                buyer=self._name("shop_shelf", town),
+                good="food", amount=float(amount)))
+
+    def distributor_sale_to_company(self, day, town, dist_id, amount):
+        """Distributor sale to a company: warehouse -> company,
+        never the pantry. The buyer holds no holder record."""
+        if amount:
+            self.moves.append(HolderMove(
+                day=day, kind="sale",
+                seller=self._name("distributor_warehouse", town, dist_id),
+                buyer="company",
+                good="food", amount=float(amount)))
+
+    def paid_shelf_draw(self, day, town, amount):
+        """Paid store food to households: shelf -> pantry. The
+        caller debits the shelf (one operation) and this credits
+        the pantry, so consumption from the shelf equals shelf
+        debits and no unit is eaten twice."""
+        pantry = self.record(town, "household_pantry", "food")
+        pantry.balance += float(amount)
+        if amount:
+            self.moves.append(HolderMove(
+                day=day, kind="sale",
+                seller=self._name("shop_shelf", town),
+                buyer=self._name("household_pantry", town),
+                good="food", amount=float(amount)))
+
     def warehouse_buy(self, day, town, fac_id, good, amount):
         """Warehouse buy: producer -> warehouse_stock (a sale).
         Ledger only: the facility stock itself is the authority

@@ -487,6 +487,7 @@ class SharedStockBook:
                            + float(st.food_dist_spoiled_cum)
                            + float(st.food_transfer_out_cum)
                            + float(getattr(st, "food_transfer_inter_town_out_cum", 0.0))
+                           + float(getattr(st, "food_dist_company_cum", 0.0))
                            + float(st.food_stock)
                            + rec.distributor_stock)
                     gap = abs(lhs - rhs)
