@@ -1087,6 +1087,9 @@ class MarketWorld:
         self._successor_store_off = False
         self._successor_retail_off = False
         self._successor_book_off = False
+        # Food paid leg: cap unfilled events (shelf bound below
+        # the realizable estimate at the distributor buy).
+        self.food_cap_unfilled: List[Dict[str, object]] = []
         self.transfer_needs_reader = TransferNeedsReader()
 
     def _ensure_state(self) -> None:
@@ -3332,6 +3335,39 @@ class MarketWorld:
             _short_stock = max(
                 0.0, self._food_stock_cap(town) - flow_to_distributor
                 - flow_to_distributor_contract)
+            # Food paid leg cap (6151 + E0 correction 1): the
+            # debitable balance at reconciliation is the shop
+            # shelf (food_chain buys_draw = min(buys,
+            # holders.backed_buy)), and the shelf mirrors store
+            # facility stock, so it can never exceed store food
+            # capacity. Same-step debit is unreachable here (the
+            # food layer produces after the market step), so the
+            # ruled fallback applies: min(estimate, debitable
+            # bound) plus an explicit unfilled row when the shelf
+            # bound binds. The term caps this buy ONLY, never
+            # _food_stock_cap: Phase 3 reads that estimate too,
+            # and putting the shelf bound inside it cut spot flow
+            # beyond displacement in E0. No store in town = no
+            # shelf mirror, legacy estimate stands.
+            _shelf_caps = [float(f.capacity.get("food", 0.0))
+                           for f in getattr(self.cw, "facilities",
+                                            {}).values()
+                           if f.town == town and f.kind == "store"]
+            if _shelf_caps:
+                _shelf_bound = max(0.0, sum(_shelf_caps)
+                                   - flow_to_distributor
+                                   - flow_to_distributor_contract)
+                if _shelf_bound < _short_stock:
+                    _unf = getattr(self, "food_cap_unfilled", None)
+                    if _unf is None:
+                        _unf = self.food_cap_unfilled = []
+                    _unf.append({
+                        "day": day, "town": town,
+                        "estimate": float(_short_stock),
+                        "shelf_bound": float(_shelf_bound),
+                        "unfilled": float(_short_stock
+                                          - _shelf_bound)})
+                    _short_stock = _shelf_bound
             # R3: cash cap, same shape as Phase 2 (no overdraft
             # allowance); _transfer floors at buyer cash, and the
             # one-shot affordable cap keeps the backstop detector
@@ -4484,14 +4520,27 @@ class MarketWorld:
         food_stock = float(entry.get("stock", 0.0))
         grain_stock = float(entry.get("grain_stock", 0.0))
         # Storage room under the 90% refusal rule (food_chain.py
-        # STORAGE_PER_PREMISE 500.0, STORAGE_REFUSAL_SHARE 0.90):
-        # capacity counts food operations plus operating food
-        # distributors in this town.
+        # STORAGE_PER_PREMISE 500.0, STORAGE_REFUSAL_SHARE 0.90).
+        # Food paid leg (6151): the predicates are food_chain
+        # _food_capacity exact -- intermediation-shortage
+        # distributors excluded (their stock is their own
+        # storage), store facility food capacity added. The old
+        # form counted every operating distributor at 500 and
+        # no stores, so the estimate drifted from the capacity
+        # reconciliation actually applies.
         ops = len(self._producers(town, "food"))
         dists = sum(1 for d in self.distributors.values()
                     if d.town == town and d.good == "food"
-                    and d.status == "operating")
-        capacity = 500.0 * (ops + dists)
+                    and d.status == "operating"
+                    and getattr(d, "formation_path", "arbitrage")
+                    != "intermediation-shortage")
+        stores = sum(
+            float(f.capacity.get("food", 0.0))
+            for f in getattr(getattr(self, "cw", None),
+                             "facilities", {}).values()
+            if getattr(f, "town", None) == town
+            and getattr(f, "kind", None) == "store")
+        capacity = 500.0 * (ops + dists) + stores
         if capacity <= 0 or food_stock >= 0.90 * capacity:
             room = 0.0
         else:
