@@ -10,7 +10,6 @@ from world_sim.neutral_gen import (
     TOWN_GRAIN,
     TOWN_IRON,
     TOWN_TIMBER,
-    COUNTY_IRON_NAME,
 )
 
 import sys
@@ -18,7 +17,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
-from runners.run_situation import DAYS, SEED, run
+from runners.run_situation import DAYS, SEED, absence_records, run
 
 
 def test_thirty_day_run_completes_with_daily_files(tmp_path):
@@ -132,7 +131,28 @@ def test_thirty_day_absences_are_reported_not_filled(tmp_path):
     # text asserts verbatim around this line.
     assert last["EconomyWorld"]["debt_issued_total"] > 0.0
     assert last["EconomyWorld"]["dissolutions"] == 0.0
-    text = (tmp_path / "vault" / "Reports" / "Situation.md").read_text()
-    assert f"{COUNTY_IRON_NAME} New Town 2 does not form" in text
-    assert "first primary graduation is day 33" in text
-    assert "first claim is day 56" in text
+    # L4 runner rider: records, not sentences. The old asserts
+    # checked three hardcoded strings in the report, which
+    # proved only that nobody had edited them -- and the
+    # borrowing sentence beside them had already gone false.
+    # Editing the report's wording must not fail this test;
+    # forging a snapshot record must.
+    records = absence_records(result["snapshots"])
+    settlements = [p for p in last["cohorts"]
+                   if p not in (TOWN_IRON, TOWN_GRAIN, TOWN_TIMBER)]
+    assert settlements, "no settlement cohort to look at"
+    assert records["settlements"] == sorted(settlements)
+    assert records["settlements_operating"] == \
+        last["expansion"]["settlements_operating"]
+    assert records["graduates"] == 0.0
+    assert records["graduates_first_day"] is None
+    assert records["claimants_active"] == 0
+    assert records["claimants_first_day"] is None
+    assert records["dissolutions"] == 0.0
+    assert records["debt_issued_total"] > 0.0
+    assert 1 <= records["debt_first_day"] <= DAYS
+    # Every snapshot agrees, not just the last one.
+    assert all(s["EducationWorld"]["graduates"] == 0.0
+               for s in result["snapshots"])
+    assert all(s["SafetyNetWorld"]["claimants_active"] == 0
+               for s in result["snapshots"])
