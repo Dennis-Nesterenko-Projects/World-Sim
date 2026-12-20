@@ -11,10 +11,12 @@ return, that running totals match a full re-sum, and that the
 from world_sim.neutral_gen import (
     TOWN_GRAIN,
     TOWN_IRON,
-    COUNTY_IRON_NAME,
+    TOWN_TIMBER,
 )
 
-from world_sim.religion import Org, ReligionCultureWorld
+from world_sim.religion import (
+    FORMATION_DEMAND_THRESHOLD, Org, ReligionCultureWorld,
+)
 
 
 def _full_scan_totals(world):
@@ -166,7 +168,16 @@ def test_75_day_baselines_after_split_rule_change():
     assert t["events_total"] == 48.0
     assert t["religious_events"] == 24.0
     assert t["cultural_events"] == 24.0
-    # the iron county's honest zero is locked in: demand ~19.1, just
-    # under the unchanged threshold 20 — no threshold was tuned.
-    assert not any(o.town == f"{COUNTY_IRON_NAME} New Town 2"
-                   for o in world.orgs.values())
+    # Settlement honest zero: no threshold was tuned. Gate 643
+    # (register 6188): the old line named a constructed
+    # generated settlement that no longer exists and quoted a
+    # stale demand figure from a preset-drained world, so it
+    # passed vacuously. Settlements come from places() minus
+    # the original towns, look-counter first; the day-by-day
+    # demand bar lives in test_religion.py.
+    settlements = [p for p in world.places()
+                   if p not in (TOWN_IRON, TOWN_GRAIN, TOWN_TIMBER)]
+    assert len(settlements) > 0
+    for name in settlements:
+        assert world._formation_demand(name) < FORMATION_DEMAND_THRESHOLD
+        assert not any(o.town == name for o in world.orgs.values())

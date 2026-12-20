@@ -1,8 +1,8 @@
 """Tests for the social safety net layer (world_sim/safety_net.py)."""
 from world_sim.neutral_gen import (
+    TOWN_GRAIN,
     TOWN_IRON,
-    COUNTY_GRAIN_NAME,
-    COUNTY_IRON_NAME,
+    TOWN_TIMBER,
 )
 
 from world_sim.safety_net import (
@@ -48,9 +48,18 @@ def test_unemployment_claimants_in_full_run():
     assert tot["unemployment_payments"] == 0
     assert tot["first_claim_day"] == 0
     # Settlements have no backbone displaced population: their
-    # claimant count is honestly 0, not filled.
-    for town in (f"{COUNTY_GRAIN_NAME} New Town 1", f"{COUNTY_IRON_NAME} New Town 2"):
-        assert world.claimants_by_town().get(town, 0.0) == 0.0
+    # claimant count is honestly 0, not filled. Gate 643
+    # (register 6188): the old lines built two generated names
+    # and read them with .get(name, 0.0), which can't fail when
+    # the key vanishes. Settlements come from places() minus
+    # the original towns, look-counter first, subscript read.
+    settlements = [p for p in world.places()
+                   if p not in (TOWN_IRON, TOWN_GRAIN, TOWN_TIMBER)]
+    assert len(settlements) > 0
+    claimants = world.claimants_by_town()
+    for name in settlements:
+        assert claimants[name] == 0.0
+        assert not any(c.town == name for c in world.claims)
 
 
 def test_claimant_duration_and_expiry():

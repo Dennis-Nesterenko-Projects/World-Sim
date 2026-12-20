@@ -18,7 +18,8 @@ from world_sim.neutral_gen import (
 from world_sim.country_registry import FIRST_ENTRY
 
 from world_sim.expansion import (
-    COUNTY_POP_MIN, MAX_SETTLEMENTS, ExpansionWorld, Settlement,
+    COUNTY_POP_MIN, MAX_SETTLEMENTS,
+    MIN_YOUNGEST_SETTLEMENT_POP, ExpansionWorld, Settlement,
     SettlementEnterprise,
 )
 from world_sim.towns_capital import (
@@ -66,20 +67,28 @@ def test_pressure_alone_never_starts_candidate_in_growth_mode():
 
 
 def test_third_town_can_form_under_growth_option():
-    # UPDATED for the 2026-10-25 town-spawn brake: a new
-    # growth candidate only starts once the youngest
-    # operating settlement reaches 1,000 people (~50 days
-    # at 12 migrants/day after its 400-person founding),
-    # plus 3 charter + 5 building days per cycle, so three
-    # towns now need ~125 days, not ~27.  The cap of 2 is
-    # still lifted under the growth option — the brake
-    # slows founding, it does not re-impose the cap.
+    # L3b: settlements no longer grow on a flat preset, and
+    # this stack has no food layer, so a founded town sits at
+    # founding size and the brake blocks the next candidate
+    # forever. That is the finding, not a re-imposed cap. To
+    # prove the cap of 2 is still lifted, the test fills the
+    # youngest town to the brake threshold through real flow
+    # rows (scenario setup, people come from the origins) and
+    # lets the live lifecycle found the next one, twice.
     exp = _exp()
     exp.expansion_mode = "population_growth"
     exp.max_settlements_limit = float("inf")
-    for _ in range(150):
+    for _ in range(300):
         exp._pop_growth_ready = True
         exp.step()
+        if len(exp.settlements) >= 3:
+            break
+        youngest = exp._youngest_operating_settlement()
+        if (youngest is not None and exp._candidate is None
+                and youngest.population < MIN_YOUNGEST_SETTLEMENT_POP):
+            need = MIN_YOUNGEST_SETTLEMENT_POP - youngest.population
+            exp._move_migrants(youngest, {TOWN_IRON: need},
+                               kind="initial")
     assert len(exp.settlements) >= 3
     assert all(s.trigger == "population_growth" for s in exp.settlements)
     # Population conservation in the expansion ledger.

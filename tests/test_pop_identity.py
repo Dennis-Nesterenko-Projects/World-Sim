@@ -77,7 +77,9 @@ def test_step_dispatch_retires_closed_settlement():
     assert "Test Settlement" in world.settlement_cohorts
     assert _gap(world) == pytest.approx(0.0, abs=1e-4)
     pop_before_close = float(s.population)
-    assert pop_before_close > POP  # daily migrants arrived day 1
+    # L3b: no flat daily inflow and no food layer here, so the
+    # settlement holds exactly the people its flow row brought.
+    assert pop_before_close == POP
     mbo_before = exp.migrants_by_origin.get(origin, 0.0)
     exp._close_settlement(s, "treasury distress")
     assert exp.migrants_by_origin.get(origin, 0.0) == pytest.approx(

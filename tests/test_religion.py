@@ -3,11 +3,11 @@ from world_sim.neutral_gen import (
     TOWN_GRAIN,
     TOWN_IRON,
     TOWN_TIMBER,
-    COUNTY_GRAIN_NAME,
-    COUNTY_IRON_NAME,
 )
 
-from world_sim.religion import Org, ReligionCultureWorld
+from world_sim.religion import (
+    FORMATION_DEMAND_THRESHOLD, Org, ReligionCultureWorld,
+)
 
 
 def _world(days=10):
@@ -129,32 +129,124 @@ def test_leader_shortage_lowers_growth():
 
 
 def test_settlement_formation_honest_zero():
-    # DEMOGRAPHIC PACKAGE UPDATE (ranks 3-5, 2026-10-25):
-    # the grain county no longer forms. Rank 4 education drives
-    # unplaced children to ~0, and formation demand is
-    # pop*0.01 + grievance*pop*0.01 + unplaced*0.05, so
-    # the grain county demand falls 24.71 -> 16.44, below the
-    # unchanged threshold 20. the iron county's demand is 13.22,
-    # also below 20, so it forms neither. The threshold was
-    # not tuned away; the demand itself moved.
-    world = _world(75)
-    assert not any(o.town == f"{COUNTY_GRAIN_NAME} New Town 1"
-                   and o.status == "operating" for o in world.orgs.values())
-    assert not any(o.town == f"{COUNTY_IRON_NAME} New Town 2"
-                   for o in world.orgs.values())
-    # GRIEVANCE-TRUTH AUDIT UPDATE (D8 step 4, Class R,
-    # 2026-10-26): settlement grievance is NO LONGER the
-    # documented 0.50 fallback. the iron county New Town 2
-    # never forms, so it is in no hook dict, and the fallback
-    # is now 0.0 WITH a flag -- the 0.50 fallback was deleted
-    # precisely because it sat on decision thresholds and
-    # manufactured pressure in unmeasured layers.
-    assert world.grievance_backbone_by_town[
-        f"{COUNTY_IRON_NAME} New Town 2"] == 0.0
+    # GATE 643 CONVERSION (register 6187): this node used to
+    # construct a generated settlement's name from a county
+    # constant plus an ordinal. The second settlement's
+    # dominant origin moved under L3b, its name followed, and
+    # the fixture KeyErrored while the claim itself held; its
+    # old comments (demands 16.44/13.22, a settlement that
+    # "never forms") were already false on the parent, where
+    # that settlement operated at 880.0. Settlements now come
+    # from the run itself -- places() minus the original
+    # towns, records keyed by settlement_id -- with no county,
+    # ordinal, generated name, founding day or population
+    # literal. The count is filed in the proof, not barred
+    # here: expansion owns the count, and count/days/population
+    # are trajectory.
+    #
+    # Merge-time tripwire, not an eternal truth (6186): small
+    # settlements carry no orgs and no measured grievance
+    # today. When Step 3 gives settlements jobs and they grow
+    # past demand 20, or settlement grievance gets measured
+    # instead of falling back, this fails loud and a panel
+    # reclassifies it. The threshold was not tuned; nobody
+    # lowers it to force a form.
+    assert FORMATION_DEMAND_THRESHOLD == 20.0
+    originals = (TOWN_IRON, TOWN_GRAIN, TOWN_TIMBER)
+    world = ReligionCultureWorld(seed=20261024)
+    exp = world._find_attr("exp")
+    assert exp is not None
+    track = {}
+    for _ in range(75):
+        world.step()
+        # Snapshot fallback before this test reads any demand:
+        # _formation_demand calls _grievance, so a later read
+        # could manufacture the flag the node claims
+        # production set.
+        fallback = list(world.grievance_fallback_towns)
+        places = world.places()
+        for s in exp.settlements:
+            if s.status != "operating":
+                continue
+            row = track.setdefault(s.settlement_id, {
+                "eligible": 0, "in_places": 0, "fallback": 0,
+                "max_demand": 0.0})
+            row["eligible"] += 1
+            row["in_places"] += s.name in places
+            row["fallback"] += s.name in fallback
+            row["max_demand"] = max(
+                row["max_demand"], world._formation_demand(s.name))
+    settlements = [s for s in exp.settlements
+                   if s.status == "operating"]
+    # Look-counter first: an empty loop would pass every zero
+    # below, and so would settlements quietly falling out of
+    # places() where formation never looks at them.
+    assert len(settlements) > 0, track
+    assert [s.name for s in settlements] == [
+        p for p in world.places() if p not in originals], track
+    filed = {"count": len(settlements),
+             "ids": sorted(track),
+             "track": track,
+             "populations": {s.settlement_id: s.population
+                             for s in settlements}}
+    for s in settlements:
+        row = track[s.settlement_id]
+        assert row["eligible"] > 0, filed
+        assert row["in_places"] == row["eligible"], filed
+        assert row["fallback"] == row["eligible"], filed
+        # Demand and zero together: orgs 0 alone can't tell
+        # "below threshold" from "formation wiring is dead".
+        assert row["max_demand"] < FORMATION_DEMAND_THRESHOLD, filed
+        assert not any(o.town == s.name
+                       for o in world.orgs.values()), filed
+        # D8: unmeasured settlement grievance is 0.0 WITH a
+        # flag, never the deleted 0.50 fallback. Subscript,
+        # never .get(name, 0.0) -- a default would turn a
+        # missing hook into the claimed zero.
+        assert world.grievance_backbone_by_town[s.name] == 0.0, filed
+        assert s.name in world.grievance_fallback_towns, filed
     assert world.grievance_fallback_used is True
-    assert f"{COUNTY_IRON_NAME} New Town 2" in \
-        world.grievance_fallback_towns
-
+    assert world.grievance_fallback_towns
+    assert set(world.grievance_fallback_towns) <= {
+        s.name for s in settlements}, filed
+    # Positive control, same run: formation plainly works
+    # where demand clears the line.
+    for town in originals:
+        for kind in ("religious", "cultural"):
+            assert any(o.town == town and o.kind == kind
+                       for o in world.orgs.values())
+    # Real-path scenario (6187): canonical settlement demand
+    # never reaches 20, so the half above can't see settlement
+    # formation die -- skipping settlements in _ensure_orgs
+    # would pass it. Fill the first operating settlement the
+    # run made to a literal 2500.0 (never derived from the
+    # constant under test) through a real flow row from a real
+    # origin, step once, and both kinds must appear. Honest
+    # limit: this does not pin the demand coefficients, since
+    # unplaced children scale with population and could clear
+    # 20 on that term alone if the population coefficient
+    # were gutted.
+    world2 = ReligionCultureWorld(seed=20261024)
+    exp2 = world2._find_attr("exp")
+    filled = None
+    for _ in range(75):
+        world2.step()
+        ops = [s for s in exp2.settlements
+               if s.status == "operating"]
+        if ops:
+            filled = ops[0]
+            break
+    assert filled is not None, "no settlement opened to fill"
+    assert not any(o.town == filled.name
+                   for o in world2.orgs.values())
+    exp2._move_migrants(
+        filled, {TOWN_IRON: 2500.0 - filled.population},
+        kind="initial")
+    assert filled.population == 2500.0
+    world2.step()
+    kinds = sorted(o.kind for o in world2.orgs.values()
+                   if o.town == filled.name)
+    assert kinds == ["cultural", "religious"], (filled.settlement_id, kinds)
 
 def test_md5_determinism():
     a = _world(10)

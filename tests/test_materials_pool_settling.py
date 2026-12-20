@@ -24,6 +24,16 @@ event, both seeds. Link split is test-side wrap of
 draw_from_warehouses classified by caller (dispatch Q7); no
 production signature change. MATERIALS_SEED env restricts the
 module fixture to one seed (tamper legs); unset runs both.
+
+S7 line form amended by the L3b STOP panel (register 6183): the
+per-seed line-success bar was merge-time divergence evidence, and
+the L3b probe measured the denominator it never had -- threshold
+1607/1657 line-days, stock-sufficient 1/0, payable all,
+intersection 1/0, success 1 (day 66)/0, seed 20261025 missing by
+0.017 tools. The test now bars threshold line-days > 0 and
+opportunity-days == line-success-days exact from independent
+counters, files canonical line success exact including zero, and
+a real-path scenario carries the branch's existence teeth.
 """
 import copy
 import hashlib
@@ -38,7 +48,9 @@ from pathlib import Path
 import pytest
 
 from world_sim.construction import (
-    CFacility, ConstructionWorld, facility_can_hold)
+    GRID_CONDITION_DECAY_LINE, GRID_MAINTENANCE_THRESHOLD, MAT_PRICES,
+    STORAGE_REQUIREMENTS, CFacility, CLine, COperation,
+    ConstructionWorld, facility_can_hold)
 from world_sim.neutral_gen import PRIMARY_COUNTRY_ID, TOWN_IRON
 
 SEEDS = (20261024, 20261025)
@@ -58,6 +70,109 @@ def _run(seed):
     maint = {"attempts": Counter(), "success": Counter()}
     orig_draw = ConstructionWorld.draw_from_warehouses
     orig_maint = ConstructionWorld._maintain
+    orig_grid = ConstructionWorld._grid_maintenance
+    # Register 6183/6186: line decision counters live in the
+    # harness permanently, derived independently of production's
+    # gate. The wrap pre-scans raw lines and facility records, sums
+    # town stock directly (operating, can-hold from
+    # STORAGE_REQUIREMENTS, distributor/store shelves excluded;
+    # never warehouse_stock_in_town, never production's ok),
+    # subtracts generator draws captured during that same call for
+    # exact line-loop opening stock, then replays line draws in
+    # call order. Distributor cash isn't debited in-call, so the
+    # pre-scan cash is the decision cash. Invert or narrow the
+    # production predicate and counters diverge from the timeline.
+    line_counters = Counter()
+    opportunity_days = []
+    success_days = []
+    call_events = []
+    in_grid_call = {"active": False}
+
+    def _town_stock(cw):
+        stock = defaultdict(float)
+        for fac in cw.facilities.values():
+            if (fac.status != "operating"
+                    or fac.kind in ("distributor", "store")):
+                continue
+            for good in ("tools", "metal"):
+                required = STORAGE_REQUIREMENTS.get(
+                    good, {}).get(fac.kind)
+                if (required is not None
+                        and required <= set(fac.provisions)):
+                    stock[(fac.town, good)] += float(
+                        fac.stock.get(good, 0.0))
+        return dict(stock)
+
+    def wrap_grid(self):
+        lines = [{"dest": l.dest_town, "capacity": float(l.capacity),
+                  "condition": max(
+                      0.0, l.condition - GRID_CONDITION_DECAY_LINE)}
+                 for l in self.lines.values()]
+        distributors = {}
+        for op in self.operations.values():
+            if op.kind == "distributor" and op.town not in distributors:
+                distributors[op.town] = float(op.cash)
+        stock = _town_stock(self)
+        timeline_before = len(self.timeline)
+        del call_events[:]
+        in_grid_call["active"] = True
+        try:
+            orig_grid(self)
+        finally:
+            in_grid_call["active"] = False
+        line_events = []
+        for ev in call_events:
+            if ev["caller"] == "_maintain":
+                key = (ev["town"], ev["good"])
+                stock[key] = stock.get(key, 0.0) - ev["drawn"]
+            elif ev["caller"] == "_grid_maintenance":
+                line_events.append(ev)
+        line_counters["calls"] += 1
+        line_counters["lines_max"] = max(
+            line_counters["lines_max"], len(lines))
+        day_opportunity = 0
+        cursor = 0
+        for line in lines:
+            line_counters["line_days"] += 1
+            if line["condition"] > GRID_MAINTENANCE_THRESHOLD:
+                continue
+            line_counters["threshold_line_days"] += 1
+            line_counters["attempts"] += 1
+            deficit = 1.0 - line["condition"]
+            need = {"tools": deficit * line["capacity"] * 0.05,
+                    "metal": deficit * line["capacity"] * 0.02}
+            stocked = all(
+                stock.get((line["dest"], g), 0.0) >= need[g] - 1e-9
+                for g in need)
+            cost = sum(need[g] * MAT_PRICES[g] for g in need)
+            cash = distributors.get(line["dest"])
+            payable = cash is None or cash >= cost - 1e-9
+            line_counters["stock_line_days"] += stocked
+            line_counters["payable_line_days"] += payable
+            line_counters["no_distributor_line_days"] += cash is None
+            if stocked and payable:
+                line_counters["intersection_line_days"] += 1
+                day_opportunity += 1
+                pair = line_events[cursor:cursor + 2]
+                if len(pair) == 2 and all(
+                        e["town"] == line["dest"] for e in pair):
+                    for ev in pair:
+                        stock[(ev["town"], ev["good"])] -= ev["drawn"]
+                    cursor += 2
+                    line_counters["intersection_with_draws"] += 1
+                else:
+                    line_counters["intersection_without_draws"] += 1
+        line_counters["unconsumed_line_draws"] += (
+            len(line_events) - cursor)
+        line_success = sum(
+            1 for e in self.timeline[timeline_before:]
+            if e.kind == "grid_maintenance"
+            and str(e.reason).startswith("line maintenance"))
+        line_counters["line_success"] += line_success
+        if day_opportunity:
+            opportunity_days.append(self.day)
+        if line_success:
+            success_days.append(self.day)
 
     def wrap_draw(self, town, good, q, payer_kind, payer_id):
         before = len(self._warehouse_sales_pending)
@@ -73,6 +188,9 @@ def _run(seed):
             link = "maintain"
         else:
             link = "other"
+        if in_grid_call["active"]:
+            call_events.append({"caller": fn, "town": town,
+                                "good": good, "drawn": drawn})
         qty[f"{link}:{good}"] += drawn
         calls[f"{link}:{good}"] += 1
         for row in self._warehouse_sales_pending[before:]:
@@ -88,6 +206,7 @@ def _run(seed):
 
     ConstructionWorld.draw_from_warehouses = wrap_draw
     ConstructionWorld._maintain = wrap_maint
+    ConstructionWorld._grid_maintenance = wrap_grid
     try:
         f5 = F5World(seed=seed)
         world = HouseholdCashWorld(base=f5)
@@ -103,6 +222,7 @@ def _run(seed):
     finally:
         ConstructionWorld.draw_from_warehouses = orig_draw
         ConstructionWorld._maintain = orig_maint
+        ConstructionWorld._grid_maintenance = orig_grid
     facs = list(cw.facilities.values())
     identity_err = 0.0
     capacity_violations = 0
@@ -208,6 +328,9 @@ def _run(seed):
         "maintain_success": dict(maint["success"]),
         "grid_line_success": grid_success - maint["success"].get(
             "generator", 0),
+        "line_counters": dict(line_counters),
+        "line_opportunity_days": opportunity_days,
+        "line_success_days": success_days,
         "cash_by_link": {k: dict(v) for k, v in sorted(cash.items())},
         "cash_unmatched": unmatched,
         "producer_cash": producer,
@@ -293,12 +416,34 @@ def test_s7_maintain_grid_divergence_per_seed(runs, seed):
     if seed not in runs:
         pytest.skip("single-seed tamper mode")
     run = runs[seed]
-    # Parent success 0 both seeds (E0/step-0); build > 0 binds.
+    # Parent success 0 both seeds (E0/step-0). Generator > 0 still
+    # binds per seed. The line bar takes the register 6183 form:
+    # canonical line success is filed exact including zero (L3b:
+    # 1 on 20261024 day 66, 0 on 20261025, closest tools shortfall
+    # 0.017), threshold line-days > 0 binds so the run can't pass
+    # because nothing degraded, and opportunity-days must equal
+    # line-success-days exactly -- an opportunity production
+    # missed, or a success the independent counters can't see,
+    # both fail here. Existence teeth for the branch live in
+    # test_s7_line_maintenance_scenario below; nobody claims line
+    # maintenance happens canonically per seed.
     assert run["maintain_attempts"].get("generator", 0) > 0, seed
     assert run["maintain_success"].get("generator", 0) > 0, (
         f"S7 generator maintenance success = 0 seed {seed}")
-    assert run["grid_line_success"] > 0, (
-        f"S7 grid line maintenance success = 0 seed {seed}")
+    counters = run["line_counters"]
+    filed = {"seed": seed, "line_success": run["grid_line_success"],
+             "counters": counters,
+             "opportunity_days": run["line_opportunity_days"],
+             "success_days": run["line_success_days"]}
+    assert counters.get("lines_max", 0) > 0, filed
+    assert counters.get("threshold_line_days", 0) > 0, (
+        f"S7 no line ever degraded seed {seed}: {filed}")
+    assert run["line_opportunity_days"] == run["line_success_days"], (
+        f"S7 opportunity-days != line-success-days: {filed}")
+    assert counters.get("intersection_without_draws", 0) == 0, filed
+    assert counters.get("unconsumed_line_draws", 0) == 0, filed
+    assert counters.get("line_success", 0) == run["grid_line_success"], (
+        filed)
     assert run["draw_qty"].get("maintain:tools", 0.0) > 0.0, seed
     assert run["draw_qty"].get("maintain:metal", 0.0) > 0.0, seed
     slot = run["cash_by_link"].get("maintain", {"debit": 0.0})
@@ -491,3 +636,100 @@ def test_migration_legacy_drain():
     cw2._migrate_legacy_state()
     assert cw2._pending_legacy_migration is False
     assert cw2._legacy_materials_pending == {}
+
+
+def _line_scenario(stock_factor=2.0, cash_factor=10.0):
+    """Real-path line maintenance setup (register 6183).
+
+    Scenario inputs derive from the production constants, never
+    from a canonical run: one degraded line at the threshold, one
+    operating destination warehouse stocked relative to the
+    longhand need, one destination distributor with a sponsor, so
+    the distributor payer path is the one under test. Scenario
+    stock never counts as canonical evidence.
+    """
+    from world_sim.country_registry import FIRST_ENTRY
+    from world_sim.emergent_generation import Town
+    towns = [Town(x, FIRST_ENTRY.town_population[x],
+                  dict(FIRST_ENTRY.town_resources[x]))
+             for x in FIRST_ENTRY.towns]
+    cw = ConstructionWorld(towns, seed=20261024)
+    source, dest = towns[0].name, towns[1].name
+    capacity = 100.0  # chosen scenario input
+    decayed = GRID_MAINTENANCE_THRESHOLD - GRID_CONDITION_DECAY_LINE
+    deficit = 1.0 - decayed
+    need = {"tools": deficit * capacity * 0.05,
+            "metal": deficit * capacity * 0.02}
+    cost = sum(need[g] * MAT_PRICES[g] for g in need)
+    fac = CFacility(
+        entity_id="test_wh_line", town=dest, kind="warehouse",
+        owner_id="company_test", owner_kind="company",
+        capacity={g: need[g] * 4.0 for g in need},
+        stock={g: need[g] * stock_factor for g in need},
+        bought={g: need[g] * stock_factor for g in need},
+        provisions=set(STORAGE_REQUIREMENTS["tools"]["warehouse"]),
+        formed_day=0, status="operating")
+    cw.facilities[fac.entity_id] = fac
+    dist = COperation(
+        entity_id="test_distributor", name="test distributor",
+        town=dest, output="power", inputs={}, capacity=capacity,
+        workforce=0.0, labourers=0.0, skilled=0.0, price=0.0,
+        margin=0.0, sector="energy", kind="distributor",
+        cash=cost * cash_factor)
+    dist.sponsor_id = "company_sponsor"
+    dist.sponsor_kind = "company"
+    cw.operations[dist.entity_id] = dist
+    line = CLine(entity_id="test_line", name="test line",
+                 source_town=source, dest_town=dest,
+                 capacity=capacity, length=1.0,
+                 condition=GRID_MAINTENANCE_THRESHOLD)
+    cw.lines[line.entity_id] = line
+    return cw, fac, line, need, decayed
+
+
+def test_s7_line_maintenance_scenario():
+    # Register 6183 existence teeth: this file is the line
+    # branch's only suite coverage, and the canonical conditional
+    # alone would pass if someone deleted the branch on a
+    # trajectory where both seeds miss. Live _grid_maintenance,
+    # real facility record, distributor payer.
+    cw, fac, line, need, decayed = _line_scenario()
+    cw._grid_maintenance()
+    assert line.condition == 1.0
+    for good in need:
+        assert abs(fac.stock[good] - need[good]) <= TOL, good
+        assert abs(fac.sold[good] - need[good]) <= TOL, good
+        # Facility identity holds on the drawn record.
+        assert abs((fac.bought[good] - fac.sold[good])
+                   - fac.stock[good]) <= TOL, good
+    pending = {(r["good"]): r for r in cw._warehouse_sales_pending}
+    assert set(pending) == set(need)
+    for good, row in pending.items():
+        assert abs(float(row["qty"]) - need[good]) <= TOL
+        assert row["facility_id"] == fac.entity_id
+        assert row["town"] == line.dest_town
+        assert row["payer_kind"] == "company"
+        assert row["payer_id"] == "company_sponsor"
+    entries = [e for e in cw.timeline
+               if e.kind == "grid_maintenance"
+               and e.entity_id == line.entity_id]
+    assert len(entries) == 1
+    assert str(entries[0].reason).startswith("line maintenance")
+    # Negative case, short stock: no draw, no sale rows, the line
+    # stays degraded at exactly its decayed condition.
+    cw, fac, line, need, decayed = _line_scenario(stock_factor=0.5)
+    before = dict(fac.stock)
+    cw._grid_maintenance()
+    assert line.condition == decayed
+    assert fac.stock == before
+    assert cw._warehouse_sales_pending == []
+    assert not [e for e in cw.timeline
+                if e.kind == "grid_maintenance"]
+    # Negative case, distributor can't pay: stock suffices and
+    # still nothing moves, so the cash gate is under test too.
+    cw, fac, line, need, decayed = _line_scenario(cash_factor=0.5)
+    before = dict(fac.stock)
+    cw._grid_maintenance()
+    assert line.condition == decayed
+    assert fac.stock == before
+    assert cw._warehouse_sales_pending == []

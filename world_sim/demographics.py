@@ -242,7 +242,8 @@ L3_PROPENSITIES = {
     "children": 1.0, "young_working": 2.0, "prime_working": 1.5,
     "older_working": 0.5, "elderly": 0.25,
 }
-L3_VOLUNTARY_KINDS = ("initial", "daily", "inter_town")
+L3_VOLUNTARY_KINDS = ("initial", "daily", "inter_town",
+                      "voluntary_inflow", "voluntary_return")
 
 BASE_ELDERLY_SHARE = INITIAL_SHARES["elderly"]
 HEALTH_FACTOR_SLOPE = 2.0
@@ -1137,8 +1138,27 @@ class DemographicsWorld:
             )
         return float(tc.births_total - tc.deaths_total)
 
+    def _l3b_publish_cohort_totals(self) -> None:
+        """Start-of-day cohort totals for expansion's cohort cap.
+
+        Published before base.step(), exact rather than a lag:
+        cohorts still hold d-1 values and today's flow rows apply
+        against that stock before natural change. Towns by id,
+        settlements by settlement_id. The loud raise in
+        l3_cohort_vector stays as the canary; the shared cap
+        makes it unreachable for voluntary rows."""
+        totals = {t: float(sum(tc.counts.values()))
+                  for t, tc in self.cohorts.items()}
+        for s in self.exp.settlements:
+            tc = self.settlement_cohorts.get(s.name)
+            if tc is not None:
+                totals[s.settlement_id] = float(sum(tc.counts.values()))
+        self.exp._l3b_cohort_totals = totals
+        self.exp._l3b_cohort_provider_expected = True
+
     def step(self) -> None:
         self.day = self.base.day + 1
+        self._l3b_publish_cohort_totals()
         _l3 = not getattr(self.exp, "_l3_off", False)
         if _l3 and not hasattr(self, "_l3_watermark"):
             self._l3_watermark = len(getattr(self.exp, "migration_flow", []) or [])
@@ -1339,7 +1359,7 @@ class DemographicsWorld:
         for row in flow:
             moved = float(row["moved"])
             kind = row["kind"]
-            if kind in ("initial", "daily"):
+            if kind in ("initial", "daily", "voluntary_inflow"):
                 town_net_out[row["origin_id"]] = (
                     town_net_out.get(row["origin_id"], 0.0) + moved)
                 settlement_net_in[row["destination_id"]] = (
@@ -1350,7 +1370,7 @@ class DemographicsWorld:
                     town_net_out.get(row["origin_id"], 0.0) + moved)
                 town_net_out[row["destination_id"]] = (
                     town_net_out.get(row["destination_id"], 0.0) - moved)
-            elif kind == "return":
+            elif kind in ("return", "voluntary_return"):
                 town_net_out[row["destination_id"]] = (
                     town_net_out.get(row["destination_id"], 0.0) - moved)
                 settlement_net_in[row["origin_id"]] = (
