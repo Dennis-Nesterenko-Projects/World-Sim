@@ -277,6 +277,40 @@ most of the movers; families do not move, voluntary return and
 settlement distress do not exist here, and magnitude is filed,
 never tuned.
 
+STEP 2 L3b -- HUNGER SEAM BOTH DIRECTIONS (register 6179-6182)
+-----------------------------------------------------------------
+The flat daily preset leaves the live path (``_l3b_off`` only).
+Operating settlements compete in the hunger channel only, inside
+the existing k*remaining*max_differential outflow split pro-rata,
+so settlement count cannot grow total hunger outflow. Wage is
+never read for a settlement (global bands x skill mix, a
+composition artefact, not an offer) and grievance is recorded
+absent, never defaulted. Eligibility is operating + hunger key
+present + snapshot population > 0: the food layer publishes
+hunger 0.0 when need is 0, so an emptied settlement would read
+as the best-fed place in the world without the population guard.
+need_today is not published to this closed set; population > 0
+is the ruled equivalent, because need is 0 at the food step
+exactly when place population was 0 then, a settlement founded
+at 400 gets need > 0 the same day its key appears, and an
+emptied settlement cannot refill without passing this guard.
+A live path where population > 0 coexists with need-0 hunger
+is a panel stop, not a quiet extra condition.
+
+Voluntary return runs the other way on the same snapshot:
+k*max(0, migrants_by_origin[origin])*positive hunger
+differential per settlement-origin pair, vacant-capped with
+inter-town flow. That allocates flow by origin stock; no
+person-level origin memory exists, so nobody claims the same
+people go home. Every voluntary origin is capped by
+min(backbone stock, start-of-day cohort total) with one
+pro-rata factor across all its requests that day, which makes
+the 720-day cohort crash unreachable by construction.
+Founding keeps the 400 charter preset, split by live remaining
+through the shared cap; the growth brake is untouched.
+Settlements stagnate at founding size until Step 3 gives them
+jobs and food. That is the finding, never a tuning prompt.
+
 LIMITATIONS, STATED PLAINLY
 ----------------------------
 - Migrants and settlement residents are aggregate
@@ -619,6 +653,12 @@ class ExpansionWorld:
         # propensities (demographics reads it); _l3_cap_only is
         # the disclosed cap-only probe flag, gated by _l3_off.
         self._l3_off: bool = False
+        # L3b controls. _l3b_off restores the L3a parent whole
+        # (flat daily, pinned initial shares, no cohort cap, no
+        # return, settlements out of the hunger set);
+        # _l3b_return_off separates return for attribution.
+        self._l3b_off: bool = False
+        self._l3b_return_off: bool = False
         self._l3_selectivity_off: bool = False
         self._l3_cap_only: bool = False
         self.l3_day_records: List[dict] = []
@@ -743,6 +783,9 @@ class ExpansionWorld:
     def _l3_enabled(self) -> bool:
         return not getattr(self, "_l3_off", False)
 
+    def _l3b_enabled(self) -> bool:
+        return self._l3_enabled() and not getattr(self, "_l3b_off", False)
+
     def _l3_country(self, town: str) -> str:
         from world_sim.country_registry import get_registry
         return get_registry(self.cw).country_of_town(town) or PRIMARY_COUNTRY_ID
@@ -760,7 +803,110 @@ class ExpansionWorld:
                 "rental_cap_persons": max(0.0, float(st.rental_pop)) * PERSONS_PER_UNIT,
                 "crowding_remaining": float(self.crowding_remaining(t)),
             }
+        if self._l3b_enabled():
+            # Start-of-day cohort totals, published by demographics
+            # before base.step() (exact: cohorts still hold d-1
+            # values and rows apply against that stock). Standalone
+            # expansion has no provider and records it absent; a
+            # live demographics world missing it is loud.
+            prov = getattr(self, "_l3b_cohort_totals", None)
+            expected = bool(getattr(
+                self, "_l3b_cohort_provider_expected", False))
+            if expected and not isinstance(prov, dict):
+                raise ValueError(
+                    "L3b cohort provider absent in a live demographics world")
+            for t in self._union_towns():
+                total = prov.get(t) if isinstance(prov, dict) else None
+                if expected and total is None:
+                    raise ValueError(f"L3b cohort provider missing town {t!r}")
+                snap[t]["cohort_total"] = (
+                    float(total) if total is not None else None)
+                snap[t]["cohort_provider_present"] = isinstance(prov, dict)
+            for s in self.settlements:
+                if s.status != "operating":
+                    continue
+                total = (prov.get(s.settlement_id)
+                         if isinstance(prov, dict) else None)
+                # A settlement demographics has not seeded yet
+                # (hand-built fixture) carries cohort_total None:
+                # backbone cap only, recorded, never invented.
+                snap[s.settlement_id] = {
+                    "remaining": float(s.population),
+                    "population": float(s.population),
+                    "vacant": float(s.vacant_units),
+                    "housing_total": float(s.housing_total),
+                    "status": s.status,
+                    "migrants_by_origin": {
+                        t: float(v)
+                        for t, v in s.migrants_by_origin.items()},
+                    "cohort_total": float(total) if total is not None else None,
+                    "cohort_provider_present": isinstance(prov, dict),
+                }
         return snap
+
+    def _l3b_settlement_state(self, snap, hd, hunger_present, towns):
+        """Eligibility + absent records for settlements today.
+
+        Guard, load-bearing: operating + hunger key present +
+        snapshot population > 0 (see module docstring for the
+        need-0 equivalence). Wage is never read here and
+        _grievance is never called on a settlement; both are
+        filed as exclusions with reasons and look-counters."""
+        eligible, excluded, operating = [], [], []
+        for s in self.settlements:
+            pop = float(snap.get(s.settlement_id, {}).get(
+                "population", s.population))
+            key = bool(hunger_present and s.name in hd)
+            if s.status == "operating":
+                operating.append(s.settlement_id)
+            if s.status != "operating":
+                reason = "not_operating"
+            elif not key:
+                reason = "absent"
+            elif pop <= 0:
+                reason = "population_zero"
+            else:
+                eligible.append(s)
+                continue
+            excluded.append({"settlement_id": s.settlement_id,
+                             "status": s.status, "population": pop,
+                             "hunger_key_present": key, "reason": reason})
+        cand = self._candidate
+        state = {
+            "cohort_provider_present": bool(
+                towns and snap[towns[0]].get("cohort_provider_present")),
+            "settlements_operating": operating,
+            "eligible_hunger": [s.settlement_id for s in eligible],
+            "excluded": excluded,
+            # Opening-day snapshot has no key and is not eligible,
+            # full stop; filed so proof can see the look.
+            "candidate": ({"settlement_id": cand.settlement_id,
+                           "status": cand.status,
+                           "hunger_key_present": bool(
+                               hunger_present and cand.name in hd),
+                           "eligible": False,
+                           "reason": ("absent" if not (
+                               hunger_present and cand.name in hd)
+                               else "not_operating_at_snapshot")}
+                          if cand is not None else None),
+            "settlement_exclusions": {
+                "wage": {"count": len(operating),
+                         "reason": "wage_not_offer_composition_artefact",
+                         "evaluated": 0},
+                "grievance": {
+                    "present": False,
+                    "reason": "no_settlement_grievance_writer",
+                    "evaluated": 0,
+                    "eligible_pair_days": len(towns) * len(operating),
+                    "count": len(operating)},
+                "hunger_absent_key": {
+                    "count": sum(1 for e in excluded
+                                 if e["reason"] == "absent"),
+                    "reason": "absent"},
+            },
+            "return_off": bool(getattr(self, "_l3b_return_off", False)),
+        }
+        return eligible, state
 
     def _l3_channel_requests(self, snap: dict):
         """Inter-town requests + look-counters from one snapshot.
@@ -791,6 +937,27 @@ class ExpansionWorld:
                   "cap_only": bool(getattr(self, "_l3_cap_only", False)),
                   "snapshot": snap}
         requests = []
+        l3b = self._l3b_enabled()
+        eligible_settlements = []
+        if l3b:
+            # A town falling back to grievance 0.0 is the same fake
+            # as a settlement one; naming an eligible town is loud.
+            bad = [t for t in getattr(self, "grievance_fallback_towns", [])
+                   if t in towns]
+            if bad:
+                raise ValueError(
+                    f"L3b grievance fallback names eligible towns {bad}")
+            eligible_settlements, record["l3b"] = \
+                self._l3b_settlement_state(snap, hd, hunger_present, towns)
+            if not hunger_present:
+                n_op = len(record["l3b"]["settlements_operating"])
+                for key in ("hunger_inflow", "voluntary_return"):
+                    record["l3b"][key] = {
+                        "present": False, "reason": "no_food_layer",
+                        "eligible_settlement_days": n_op,
+                        "eligible_pair_days": n_op * len(towns),
+                        "evaluated": 0, "positive": 0,
+                        "positive_caps": 0, "pairs": []}
         def diff_of(ch, o, d):
             a, b = signals[ch][o], signals[ch][d]
             if ch == "wage":
@@ -820,11 +987,41 @@ class ExpansionWorld:
                 "positive_caps": sum(1 for r in rows
                                      if r["differential"] > 0 and r["caps_positive"]),
                 "pairs": rows}
+            sett_rows = []
+            if l3b and ch == "hunger":
+                for o in towns:
+                    for s in eligible_settlements:
+                        if self._settlement_country(s) != countries[o]:
+                            continue
+                        dif = signals[ch][o] - float(hd[s.name])
+                        sett_rows.append({
+                            "origin_id": o,
+                            "destination_id": s.settlement_id,
+                            "dest_kind": "settlement",
+                            "differential": dif,
+                            "signal_origin": signals[ch][o],
+                            "signal_destination": float(hd[s.name]),
+                            "settlement_population_snapshot":
+                                snap[s.settlement_id]["population"],
+                            "caps_positive": bool(snap[o]["remaining"] > 0)})
+                record["l3b"]["hunger_inflow"] = {
+                    "present": True,
+                    "eligible_settlement_days": len(eligible_settlements),
+                    "eligible_pair_days": len(sett_rows),
+                    "evaluated": len(sett_rows),
+                    "positive": sum(1 for r in sett_rows
+                                    if r["differential"] > 0),
+                    "positive_caps": sum(
+                        1 for r in sett_rows if r["differential"] > 0
+                        and r["caps_positive"]),
+                    "pairs": sett_rows}
             if record["cap_only"]:
                 continue
             for o in towns:
                 pos = [r for r in rows if r["origin_id"] == o
                        and r["differential"] > 0]
+                pos += [r for r in sett_rows if r["origin_id"] == o
+                        and r["differential"] > 0]
                 rem = max(0.0, snap[o]["remaining"])
                 if not pos or rem <= 0:
                     continue
@@ -832,16 +1029,81 @@ class ExpansionWorld:
                 total_dif = sum(r["differential"] for r in pos)
                 outflow = L3_MOBILITY_K * rem * mx
                 for r in pos:
-                    requests.append({
+                    is_sett = r.get("dest_kind") == "settlement"
+                    req = {
                         "origin_id": o, "destination_id": r["destination_id"],
-                        "dest_kind": "town", "kind": "inter_town",
+                        "dest_kind": "settlement" if is_sett else "town",
+                        "kind": "voluntary_inflow" if is_sett else "inter_town",
                         "channel": ch,
                         "requested": outflow * r["differential"] / total_dif,
                         "differential": r["differential"],
                         "signal_origin": r["signal_origin"],
                         "signal_destination": r["signal_destination"],
                         "max_differential": mx,
-                        "differential_sum": total_dif})
+                        "differential_sum": total_dif}
+                    if is_sett:
+                        sid = r["destination_id"]
+                        req["settlement_population_snapshot"] = \
+                            snap[sid]["population"]
+                        req["settlement_vacant_units_snapshot"] = \
+                            snap[sid]["vacant"]
+                    requests.append(req)
+        if l3b and hunger_present:
+            ret_rows = []
+            for s in eligible_settlements:
+                ss = snap[s.settlement_id]
+                origins = list(dict.fromkeys(
+                    list(s.origins) + list(ss["migrants_by_origin"])))
+                for t in origins:
+                    if t not in towns:
+                        continue
+                    stock = float(ss["migrants_by_origin"].get(t, 0.0))
+                    dif = float(hd[s.name]) - signals["hunger"][t]
+                    ret_rows.append({
+                        "origin_id": s.settlement_id, "destination_id": t,
+                        "differential": dif,
+                        "signal_origin": float(hd[s.name]),
+                        "signal_destination": signals["hunger"][t],
+                        "mbo_stock_snapshot": stock,
+                        "settlement_population_snapshot": ss["population"],
+                        "caps_positive": bool(
+                            stock > 0 and ss["population"] > 0
+                            and snap[t]["vacant"] * PERSONS_PER_UNIT > 0)})
+            record["l3b"]["voluntary_return"] = {
+                "present": True,
+                "eligible_settlement_days": len(eligible_settlements),
+                "eligible_pair_days": len(ret_rows),
+                "evaluated": len(ret_rows),
+                "positive": sum(1 for r in ret_rows
+                                if r["differential"] > 0
+                                and r["mbo_stock_snapshot"] > 0),
+                "positive_caps": sum(
+                    1 for r in ret_rows if r["differential"] > 0
+                    and r["caps_positive"]),
+                "pairs": ret_rows}
+            if not record["cap_only"] and not getattr(
+                    self, "_l3b_return_off", False):
+                for r in ret_rows:
+                    amt = (L3_MOBILITY_K
+                           * max(0.0, r["mbo_stock_snapshot"])
+                           * max(0.0, r["differential"]))
+                    if amt <= 0:
+                        continue
+                    sid = r["origin_id"]
+                    requests.append({
+                        "origin_id": sid,
+                        "destination_id": r["destination_id"],
+                        "dest_kind": "town", "kind": "voluntary_return",
+                        "channel": "hunger", "requested": amt,
+                        "differential": r["differential"],
+                        "signal_origin": r["signal_origin"],
+                        "signal_destination": r["signal_destination"],
+                        "max_differential": r["differential"],
+                        "differential_sum": r["differential"],
+                        "mbo_stock_snapshot": r["mbo_stock_snapshot"],
+                        "settlement_population_snapshot":
+                            snap[sid]["population"],
+                        "settlement_vacant_units_snapshot": snap[sid]["vacant"]})
         crowd = []
         for o, d in pairs:
             crowd.append({"origin_id": o, "destination_id": d,
@@ -876,7 +1138,21 @@ class ExpansionWorld:
             by_origin[r["origin_id"]] = by_origin.get(r["origin_id"], 0.0) + r["requested"]
         for r in requests:
             total = by_origin[r["origin_id"]]
-            cap = max(0.0, snap[r["origin_id"]]["remaining"])
+            osnap = snap[r["origin_id"]]
+            cap = max(0.0, osnap["remaining"])
+            if self._l3b_enabled():
+                # One identity, all origins: min(backbone stock,
+                # cohort total), one pro-rata factor across every
+                # voluntary request from that origin today.
+                kind = "population" if "population" in osnap else "remaining"
+                cohort = osnap.get("cohort_total")
+                if cohort is not None and max(0.0, cohort) < cap:
+                    cap, kind = max(0.0, cohort), "cohort_stock"
+                r["origin_cap_persons"] = cap
+                r["origin_cap_kind"] = kind
+                r["cohort_total_snapshot"] = cohort
+                r["cohort_provider_present"] = bool(
+                    osnap.get("cohort_provider_present"))
             r["origin_request_total"] = total
             if total > cap and total > 0:
                 r["origin_cap_factor"] = cap / total
@@ -895,8 +1171,9 @@ class ExpansionWorld:
                     r["destination_cap_factor"] = cap / total
                     r["moved"] *= r["destination_cap_factor"]
             o, d = r["origin_cap_factor"] < 1.0, r["destination_cap_factor"] < 1.0
-            r["cap_reason"] = ("remaining+vacant" if o and d else
-                               "remaining" if o else "vacant" if d else "none")
+            okind = r.get("origin_cap_kind", "remaining")
+            r["cap_reason"] = (f"{okind}+vacant" if o and d else
+                               okind if o else "vacant" if d else "none")
         return requests
 
     def _l3_plan_day(self) -> dict:
@@ -905,34 +1182,46 @@ class ExpansionWorld:
         def add_settlement(s, migrants, kind):
             for t, amt in migrants.items():
                 if amt > 0:
-                    requests.append({
+                    req = {
                         "origin_id": t, "destination_id": s.settlement_id,
                         "dest_kind": "settlement", "kind": kind,
                         "channel": None, "requested": float(amt),
                         "differential": None, "signal_origin": None,
                         "signal_destination": None,
-                        "max_differential": None, "differential_sum": None})
+                        "max_differential": None, "differential_sum": None}
+                    if self._l3b_enabled() and kind == "initial":
+                        req["initial_planned_persons"] = INITIAL_MIGRANTS
+                        req["founding_share_basis"] = "live_remaining"
+                        req["crowding_excess_persons"] = (
+                            snap[t]["remaining"]
+                            - PERSONS_PER_UNIT * snap[t]["occupied_pop"])
+                    requests.append(req)
         cand = self._candidate
         opening = cand is not None and (
             cand.status == "held"
             or (cand.status == "building"
                 and cand.days_in_stage + 1 >= BUILDING_DAYS))
+        initial = {}
         if opening:
-            add_settlement(cand, self._initial_migrants(cand), "initial")
-            # A settlement opening today also steps today, so its
-            # daily request belongs in the same snapshot.
-            add_settlement(cand, {t: DAILY_MIGRANTS_PER_ORIGIN
-                                  for t in cand.origins}, "daily")
-        for s in self.settlements:
-            if s.status == "operating":
-                add_settlement(s, {t: DAILY_MIGRANTS_PER_ORIGIN
-                                   for t in s.origins}, "daily")
+            initial[cand.settlement_id] = self._initial_migrants(cand, snap)
+            add_settlement(cand, initial[cand.settlement_id], "initial")
+            if not self._l3b_enabled():
+                # _l3b_off only: a settlement opening today also
+                # steps today, so its flat daily request belongs
+                # in the same snapshot.
+                add_settlement(cand, {t: DAILY_MIGRANTS_PER_ORIGIN
+                                      for t in cand.origins}, "daily")
+        if not self._l3b_enabled():
+            for s in self.settlements:
+                if s.status == "operating":
+                    add_settlement(s, {t: DAILY_MIGRANTS_PER_ORIGIN
+                                       for t in s.origins}, "daily")
         self._l3_allocate(requests, snap)
         records = getattr(self, "l3_day_records", None)
         if records is None:
             records = self.l3_day_records = []
         records.append(record)
-        plan = {"snapshot": snap, "requests": {
+        plan = {"snapshot": snap, "initial": initial, "requests": {
             (r["kind"], r["origin_id"], r["destination_id"], r["channel"]): r
             for r in requests}}
         self._l3_plan = plan
@@ -974,6 +1263,13 @@ class ExpansionWorld:
                 snap[dest]["vacant"] if dest in snap else None),
             "vacant_units_occupied": occupied_units,
             "unhoused_units": unhoused_units,
+            **{k: r[k] for k in (
+                "origin_cap_persons", "origin_cap_kind",
+                "cohort_total_snapshot", "cohort_provider_present",
+                "mbo_stock_snapshot", "settlement_population_snapshot",
+                "settlement_vacant_units_snapshot",
+                "crowding_excess_persons", "initial_planned_persons",
+                "founding_share_basis") if k in r},
             **housing}
 
     def _l3_apply_inter_town(self, plan: dict) -> float:
@@ -1001,6 +1297,66 @@ class ExpansionWorld:
                 snap[o]["rental_cap_persons"],
                 max(0.0, snap[o]["remaining"]), r["cap_reason"], 0.0,
                 extra=self._l3_row_extra(r, snap, housing, units))
+        return total
+
+    def _l3b_apply_settlement_flows(self, plan: dict) -> float:
+        """Hunger inflow + voluntary return from today's plan,
+        alongside inter-town and before candidate lifecycle.
+
+        Returnees occupy moved/4 vacant into rental (the shared
+        allocator already capped them there); settlement housing
+        does not shrink. Forced close/merge stay outside the
+        cohort cap and run later, on the stock return left."""
+        snap, total = plan["snapshot"], 0.0
+        by_id = {s.settlement_id: s for s in self.settlements}
+        for r in plan["requests"].values():
+            if r["kind"] not in ("voluntary_inflow", "voluntary_return"):
+                continue
+            moved, o, d = float(r["moved"]), r["origin_id"], r["destination_id"]
+            if r["kind"] == "voluntary_inflow":
+                s = by_id[d]
+                housing = self._l3_housing_out(o, moved, snap) if moved > 0 else {
+                    "rental_units_freed": 0.0, "owner_units_freed": 0.0,
+                    "origin_occupied_pop_units": snap[o]["occupied_pop"],
+                    "origin_remaining_snapshot": snap[o]["remaining"]}
+                contrib = ((moved / PERSONS_PER_UNIT) * UNIT_BUILD_COST
+                           if moved > 0 else 0.0)
+                if moved > 0:
+                    s.gov_treasury += contrib
+                    s.gov_contrib_total += contrib
+                    s.population += moved
+                    s.migrants_total += moved
+                    s.migrants_by_origin[o] = (
+                        s.migrants_by_origin.get(o, 0.0) + moved)
+                    self.total_migrants += moved
+                    self.migrants_by_origin[o] += moved
+                    total += moved
+                self._record_flow(
+                    o, d, "settlement", "voluntary_inflow", r["requested"],
+                    moved, snap[o]["rental_cap_persons"],
+                    max(0.0, snap[o]["remaining"]), r["cap_reason"], contrib,
+                    extra=self._l3_row_extra(r, snap, housing))
+            else:
+                s = by_id[o]
+                housing = {"rental_units_freed": 0.0, "owner_units_freed": 0.0,
+                           "origin_occupied_pop_units": None,
+                           "origin_remaining_snapshot": snap[o]["population"]}
+                units = moved / PERSONS_PER_UNIT
+                if moved > 0:
+                    dst = self.housing.stocks[d]
+                    dst.vacant -= units
+                    dst.rental_pop += units
+                    s.population -= moved
+                    s.migrants_by_origin[d] = (
+                        s.migrants_by_origin.get(d, 0.0) - moved)
+                    self.migrants_by_origin[d] -= moved
+                    self.total_migrants += moved
+                    total += moved
+                self._record_flow(
+                    o, d, "town", "voluntary_return", r["requested"],
+                    moved, None, max(0.0, snap[o]["population"]),
+                    r["cap_reason"], 0.0,
+                    extra=self._l3_row_extra(r, snap, housing, units))
         return total
 
     def l3_validate_flow(self) -> dict:
@@ -1130,7 +1486,21 @@ class ExpansionWorld:
                     self._candidate = None
                 # else: held, not cleared — see _step_candidate.
 
-    def _initial_migrants(self, cand: Settlement) -> Dict[str, float]:
+    def _initial_migrants(self, cand: Settlement,
+                          snap: Optional[dict] = None) -> Dict[str, float]:
+        if self._l3b_enabled():
+            # 400 charter preset kept, split by live remaining at
+            # snapshot through the shared origin cap, so an
+            # emptied town is never billed for founders it does
+            # not have. No rounding: requested recomputes exact.
+            rem = {t: max(0.0, float(
+                snap[t]["remaining"] if snap and t in snap
+                else self.remaining_population(t))) for t in cand.origins}
+            total_rem = sum(rem.values())
+            if total_rem <= 0:
+                return {t: 0.0 for t in cand.origins}
+            return {t: INITIAL_MIGRANTS * rem[t] / total_rem
+                    for t in cand.origins}
         total_pop = sum(self._town_population(t) for t in cand.origins)
         shares: Dict[str, float] = {}
         assigned = 0.0
@@ -1326,8 +1696,11 @@ class ExpansionWorld:
         Migrants are moved before the housing cost is
         deducted (order only — final treasury is identical
         to the old order: seed + contributions - cost)."""
-        moved = self._move_migrants(cand, self._initial_migrants(cand),
-                                    kind="initial")
+        plan = getattr(self, "_l3_plan", None) or {}
+        planned_initial = (plan.get("initial") or {}).get(cand.settlement_id)
+        moved = self._move_migrants(
+            cand, planned_initial or self._initial_migrants(cand),
+            kind="initial")
         if moved <= 0:
             cand.status = "held"
             cand.days_in_stage = 0
@@ -1364,9 +1737,12 @@ class ExpansionWorld:
 
     # -- operating settlements -------------------------------------------
     def _step_settlement(self, s: Settlement) -> None:
-        # Daily migration from each origin town.
-        daily = {t: DAILY_MIGRANTS_PER_ORIGIN for t in s.origins}
-        self._move_migrants(s, daily, kind="daily")
+        if not self._l3b_enabled():
+            # Flat daily preset, _l3b_off / legacy only. Live
+            # settlement inflow is the hunger channel, applied
+            # from the day plan before this step.
+            daily = {t: DAILY_MIGRANTS_PER_ORIGIN for t in s.origins}
+            self._move_migrants(s, daily, kind="daily")
         # Housing builds: keep 4 persons/unit, if the treasury
         # covers the backbone unit cost.
         needed = math.ceil(s.population / PERSONS_PER_UNIT) - s.housing_total
@@ -1651,7 +2027,10 @@ class ExpansionWorld:
         # initial/daily consumed from the same plan below.
         self._l3_plan = None
         if self._l3_enabled():
-            self._l3_apply_inter_town(self._l3_plan_day())
+            _plan = self._l3_plan_day()
+            self._l3_apply_inter_town(_plan)
+            if self._l3b_enabled():
+                self._l3b_apply_settlement_flows(_plan)
         # Candidate lifecycle.  In "pressure" mode this is the
         # original behaviour exactly.  In "population_growth"
         # mode pressure alone never starts a candidate: only
