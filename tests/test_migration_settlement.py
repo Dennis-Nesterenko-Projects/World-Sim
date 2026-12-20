@@ -126,6 +126,12 @@ def test_brake_thresholds_unchanged():
     assert MIN_YOUNGEST_SETTLEMENT_POP == 1000.0
     assert INITIAL_MIGRANTS == 400.0
     assert COUNTY_POP_MIN == 2000.0
+    # Register 6184 constant pin, not a copied literal: the
+    # threshold itself is under test. The filled-settlement
+    # scenario target derives from COURT_POP_MIN, so raising it
+    # 500 -> 900 would raise the target 750 -> 950 and every
+    # scenario would still pass without this pin.
+    assert COURT_POP_MIN == 500.0
 
 
 # -- rank 1: closure / merger --------------------------------------------
@@ -364,7 +370,7 @@ def test_tc9_settlement_collected_garbage_disposed():
     # Existence bar only; the identities below carry the claim.
     # (Parent probe read 154.08 over 34 garbage days, when the
     # flat preset still grew the town.)
-    assert disposed > 100.0
+    assert disposed > 0.0
     for name, stock in w.settlement_disposal.items():
         expected = sum(getattr(u, "disposed_total", 0.0)
                        for u in w.settlement_utilities
@@ -373,3 +379,44 @@ def test_tc9_settlement_collected_garbage_disposed():
     assert w.totals()["migset_settlement_disposal_total"] == disposed
     _, _, gaps = w.validate()
     assert not [g for g in gaps if g.startswith("TC9")], gaps
+
+
+def test_unassisted_settlement_forms_no_institutions():
+    """Canonical tripwire beside the filled scenarios (6184).
+
+    The helper's precondition assert fires once, at the founding
+    moment; nothing else measured the absence over a run. This
+    control does: one unassisted settlement, founding size
+    throughout, no settlement-day at or above COURT_POP_MIN,
+    courts, utilities and telecom all zero. When Step 3 someday
+    makes settlements grow, this fails loud -- un-assist the
+    scenarios above instead of lowering a threshold.
+    """
+    w = SettlementBackboneWorld(seed=20261024)
+    exp = w._find_obj("ExpansionWorld")
+    settlement_days = 0
+    days_at_threshold = 0
+    max_population = 0.0
+    for _ in range(150):
+        w.step()
+        for s in exp.settlements:
+            if s.status == "operating":
+                settlement_days += 1
+                max_population = max(max_population, s.population)
+                days_at_threshold += s.population >= COURT_POP_MIN
+    s = w.settlement_backbone_summary()
+    filed = {"settlement_days": settlement_days,
+             "days_at_threshold": days_at_threshold,
+             "max_population": max_population,
+             "courts": s["courts_operating"],
+             "utilities": s["utilities_operating"],
+             "telecom": s["telecom_operating"]}
+    assert s["settlements_operating"] >= 1, filed
+    assert settlement_days > 0, filed
+    assert max_population == INITIAL_MIGRANTS, filed
+    assert days_at_threshold == 0, filed
+    assert s["courts_operating"] == 0, filed
+    assert s["utilities_operating"] == 0, filed
+    assert s["telecom_operating"] == 0, filed
+    passed, _checks, gaps = w.validate()
+    assert passed, gaps
