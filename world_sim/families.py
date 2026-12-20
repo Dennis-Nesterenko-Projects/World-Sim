@@ -226,6 +226,13 @@ class Family:
     # trust_signal; None until the first price arrives. Read by
     # _family_trade for sizing only; cash debit stays live.
     latest_delivered_price: Optional[float] = None
+    # Step 2 L4: promoted from a dynamic attribute written by
+    # housing (_assign_rental / _free_rental / purchase paths).
+    # "" | "renting" | "unhoused" | "owned". Readers keep
+    # getattr(fam, "housing_status", "") because old pickles
+    # lack the field on never-assigned families; no
+    # FORMAT_VERSION bump.
+    housing_status: str = ""
 
     def wealth(self, share_value: float) -> float:
         return self.cash + self.deposit + share_value
