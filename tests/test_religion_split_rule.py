@@ -11,12 +11,14 @@ the split day.  Merge, dissolution, growth, donation,
 wage, maintenance, and formation rules are unchanged.
 """
 from world_sim.neutral_gen import (
+    TOWN_GRAIN,
     TOWN_IRON,
-    COUNTY_IRON_NAME,
+    TOWN_TIMBER,
 )
 
 from world_sim.religion import (
-    Org, ReligionCultureWorld, SPLIT_COOLDOWN_DAYS,
+    FORMATION_DEMAND_THRESHOLD, Org, ReligionCultureWorld,
+    SPLIT_COOLDOWN_DAYS,
 )
 
 
@@ -139,7 +141,15 @@ def test_75_day_new_baselines():
     assert abs(t["members_total"] - 4860.00) < 0.01
     assert t["leaders_total"] == 47.0
     assert t["events_total"] == 48.0
-    # the iron county's honest zero still holds: formation
-    # threshold 20 was not touched.
-    assert not any(o.town == f"{COUNTY_IRON_NAME} New Town 2"
-                   for o in world.orgs.values())
+    # Settlement honest zero still holds: formation threshold
+    # 20 was not touched. Gate 643 (register 6188): the old
+    # line named a constructed generated settlement that no
+    # longer exists, so it passed vacuously. Settlements come
+    # from places() minus the original towns, with the
+    # look-counter before the absence.
+    settlements = [p for p in world.places()
+                   if p not in (TOWN_IRON, TOWN_GRAIN, TOWN_TIMBER)]
+    assert len(settlements) > 0
+    for name in settlements:
+        assert world._formation_demand(name) < FORMATION_DEMAND_THRESHOLD
+        assert not any(o.town == name for o in world.orgs.values())

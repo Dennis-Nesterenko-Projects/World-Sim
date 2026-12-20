@@ -10,7 +10,6 @@ from world_sim.neutral_gen import (
     TOWN_GRAIN,
     TOWN_IRON,
     TOWN_TIMBER,
-    COUNTY_GRAIN_NAME,
     COUNTY_IRON_NAME,
 )
 
@@ -35,14 +34,20 @@ def test_thirty_day_run_completes_with_daily_files(tmp_path):
 
 
 def test_situation_report_structure(tmp_path):
-    run(vault=tmp_path / "vault")
+    result = run(vault=tmp_path / "vault")
     text = (tmp_path / "vault" / "Reports" / "Situation.md").read_text()
     # Day-by-day: all 30 day headings.
     for day in range(1, DAYS + 1):
         assert f"### Day {day}\n" in text
-    # Town-by-town.
-    for town in (TOWN_IRON, TOWN_GRAIN, TOWN_TIMBER,
-                 f"{COUNTY_GRAIN_NAME} New Town 1"):
+    # Town-by-town. Gate 643 retro-scan (register 6188): the
+    # settlement used to be a constructed county-plus-ordinal
+    # name; it now comes from the run's own closing cohorts,
+    # with a look-counter so an empty settlement set fails
+    # instead of passing.
+    settlements = [p for p in result["snapshots"][-1]["cohorts"]
+                   if p not in (TOWN_IRON, TOWN_GRAIN, TOWN_TIMBER)]
+    assert len(settlements) > 0
+    for town in (TOWN_IRON, TOWN_GRAIN, TOWN_TIMBER, *settlements):
         assert town in text
     # System-by-system sections.
     for section in ("Population and demographics",

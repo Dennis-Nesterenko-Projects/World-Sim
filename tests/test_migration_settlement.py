@@ -7,6 +7,7 @@ baselines.  Existing tests are not modified here.
 """
 from world_sim.neutral_gen import (
     COUNTRY_NAME,
+    COUNTY_GRAIN_ID,
     COUNTY_IRON_ID,
     STATE_NAME,
     TOWN_IRON,
@@ -69,6 +70,11 @@ def _run_with_filled_settlement(days):
                 exp._move_migrants(
                     ops[0], {TOWN_IRON: target - ops[0].population},
                     kind="initial")
+                # Gate 643 (register 6188): the helper already
+                # knows which settlement it filled, so callers
+                # read that record instead of constructing its
+                # generated name from a county plus an ordinal.
+                w._filled_settlement = ops[0]
                 filled = True
     assert filled
     return w
@@ -214,8 +220,9 @@ def test_settlement_backbone_75_days():
     # operating, the register identity holds -- not deleted.
     sec = w._find_obj("SecurityForcesWorld")
     live = getattr(sec, "cases", {}) or {}
-    assert any(c.town == f"{COUNTY_IRON_NAME} New Town 1"
-               for c in live.values())
+    filled = w._filled_settlement
+    assert filled.status == "operating"
+    assert any(c.town == filled.name for c in live.values())
     # POPULATION-REFRESH RE-BASELINE (2026-10-27):
     # court_register_total 0 -> 1. On the refreshed chain a
     # settlement case reaches the register by day 75 (surface
@@ -248,8 +255,13 @@ def test_settlement_backbone_75_days():
     for g in s["grievance_by_town"].values():
         assert 0.0 <= g < 0.50
     # County map: settlement sits in an existing county.
+    # Gate 643 retro-scan: which existing county is trajectory
+    # (the dominant origin picks it), so the bar is membership
+    # in the existing counties, with the filled settlement
+    # named in the map first.
+    assert filled.name in s["county_map"]
     for info in s["county_map"].values():
-        assert info["county_id"] == COUNTY_IRON_ID
+        assert info["county_id"] in (COUNTY_IRON_ID, COUNTY_GRAIN_ID)
         assert info["state"] == STATE_NAME
         assert info["country"] == COUNTRY_NAME
     passed, _checks, gaps = w.validate()
