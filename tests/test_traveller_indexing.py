@@ -130,8 +130,8 @@ def test_cancelled_archiving_conserves_totals():
 
 
 def test_75_day_traveller_baselines_unchanged():
-    """75-day individualisation run traveller totals match the
-    baselines exactly (seed 20261024). SCRUB RE-BASELINE
+    """75-day individualisation run traveller totals obey the flow
+    identity (seed 20261024); absolute baselines retired at L3b. SCRUB RE-BASELINE
     (2026-11-05): the scrub renamed the towns, md5(name) draws
     moved, and traveller generation re-rolled: generated 995
     -> 971, delivered 929 -> 916, in transit 39 unchanged,
@@ -141,15 +141,20 @@ def test_75_day_traveller_baselines_unchanged():
     cancelled == generated; purpose split sums to generated)."""
     world = _world(75)
     tot = world.totals()
-    assert tot["travellers_generated"] == 971.0
-    assert tot["travellers_delivered"] == 916.0
-    assert tot["travellers_in_transit"] == 39.0
-    assert tot["travellers_queued"] == 16.0
-    assert tot["travellers_cancelled"] == 0.0
-    assert tot["travellers_work"] == 242.0
-    assert tot["travellers_trade"] == 243.0
-    assert tot["travellers_family"] == 243.0
-    assert tot["travellers_tourism"] == 243.0
+    # L3b invariant conversion (6091/6171 form, no copied
+    # literals): settlement population moved traveller
+    # generation, and L4/L5 will move it again. What binds is
+    # the flow identity and the purpose rotation, read from
+    # this run alone.
+    assert tot["travellers_generated"] > 0
+    assert tot["travellers_delivered"] > 0
+    assert tot["travellers_generated"] == (
+        tot["travellers_delivered"] + tot["travellers_in_transit"]
+        + tot["travellers_queued"] + tot["travellers_cancelled"])
+    purposes = [tot[f"travellers_{p}"] for p in
+                ("work", "trade", "family", "tourism")]
+    assert sum(purposes) == tot["travellers_generated"]
+    assert max(purposes) - min(purposes) <= 1.0
     passed, _checks, gaps = world.validate()
     assert passed, gaps
 

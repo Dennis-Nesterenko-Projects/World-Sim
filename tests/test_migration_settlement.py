@@ -24,7 +24,8 @@ from world_sim.expansion import (
     VACANT_TO_RENTAL_RATE,
     ExpansionWorld,
 )
-from world_sim.migration_settlement import SettlementBackboneWorld
+from world_sim.migration_settlement import (
+    COURT_POP_MIN, SettlementBackboneWorld)
 from world_sim.services import TOWNS
 
 
@@ -37,6 +38,40 @@ def _fake_settlement(name="Test Settlement", county_id=COUNTY_IRON_ID,
         population=population,
         migrants_by_origin={t: population / 3.0 for t in TOWNS})
 
+
+
+def _run_with_filled_settlement(days):
+    """Run live, filling the first settlement once it opens.
+
+    L3b structural change: founding size is below COURT_POP_MIN
+    and this stack has no food layer, so an unassisted settlement
+    never reaches any backbone threshold. That absence is the
+    canonical finding; nobody lowers a threshold to hide it.
+    These tests claim something else -- that courts, utilities
+    and telecom reach a settlement that is big enough, in-run --
+    so the scenario brings the extra people in through a real
+    flow row from a real origin, to the midpoint between the
+    court threshold and the spawn brake. Below the brake, so no
+    second town; above the court line, so every formation gate
+    that follows is the live one.
+    """
+    w = SettlementBackboneWorld(seed=20261024)
+    exp = w._find_obj("ExpansionWorld")
+    target = (COURT_POP_MIN + MIN_YOUNGEST_SETTLEMENT_POP) / 2.0
+    filled = False
+    for _ in range(days):
+        w.step()
+        if not filled:
+            ops = [x for x in exp.settlements if x.status == "operating"]
+            if ops:
+                assert ops[0].population == INITIAL_MIGRANTS
+                assert ops[0].population < COURT_POP_MIN
+                exp._move_migrants(
+                    ops[0], {TOWN_IRON: target - ops[0].population},
+                    kind="initial")
+                filled = True
+    assert filled
+    return w
 
 # -- rank 1: replenishment ----------------------------------------------
 
@@ -156,8 +191,7 @@ def test_merger_moves_population_and_treasury():
 # -- rank 2: settlement backbone in-run ----------------------------------
 
 def test_settlement_backbone_75_days():
-    w = SettlementBackboneWorld(seed=20261024)
-    w.run(75)
+    w = _run_with_filled_settlement(75)
     s = w.settlement_backbone_summary()
     assert s["settlements_operating"] == 1
     # Courts, utilities and telecom reach the settlement in-run.
@@ -225,8 +259,7 @@ def test_settlement_court_register_by_105_days():
     # window 105 -> 150 days; register 0 at day 105 on the fixed chain
     # (was 2 on 98639571), 1 at day 150; settlement cases re-roll past
     # day 105. Test name kept: the test id is the suite-stable key.
-    w = SettlementBackboneWorld(seed=20261024)
-    w.run(150)
+    w = _run_with_filled_settlement(150)
     s = w.settlement_backbone_summary()
     # A second settlement (and its court) may have formed by day
     # 150, so this asserts at least one operating court, not
@@ -240,8 +273,7 @@ def test_settlement_court_register_by_105_days():
 
 
 def test_settlement_court_hook_registered():
-    w = SettlementBackboneWorld(seed=20261024)
-    w.run(75)
+    w = _run_with_filled_settlement(75)
     sec = w._find_obj("SecurityForcesWorld")
     assert sec is not None
     operating_courts = [c for c in w.settlement_courts
@@ -326,12 +358,12 @@ def test_fire_pricing_prunes_closed_settlements():
 # -- TC9: settlement collected garbage is disposed ---------------------
 
 def test_tc9_settlement_collected_garbage_disposed():
-    w = SettlementBackboneWorld(seed=20261024)
-    w.run(75)
+    w = _run_with_filled_settlement(75)
     disposed = sum(getattr(u, "disposed_total", 0.0)
                    for u in w.settlement_utilities if u.kind == "garbage")
-    # Probe (parent tree, 75d, seed 20261024): one settlement,
-    # 34 operating garbage days, 154.08 delivered, 0 shortfall.
+    # Existence bar only; the identities below carry the claim.
+    # (Parent probe read 154.08 over 34 garbage days, when the
+    # flat preset still grew the town.)
     assert disposed > 100.0
     for name, stock in w.settlement_disposal.items():
         expected = sum(getattr(u, "disposed_total", 0.0)

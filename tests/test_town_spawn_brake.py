@@ -102,15 +102,16 @@ def test_county_threshold_unchanged():
 
 
 def test_75_day_new_baselines_after_brake():
-    # RULE CHANGE baselines (old: 6 operating, 3,904.7 people,
-    # populations 936/828/718/608/496/319).  One town, just
-    # under the 1,000 threshold at day 75, no candidate yet:
-    # the second candidate starts only once town 1 fills.
+    # L3b: the flat daily preset is gone and this stack has no
+    # food layer, so the one town sits exactly at founding size,
+    # under the 1,000 threshold, with no candidate. The brake
+    # still binds; nobody lowers it to get more towns.
     w = TownsCapitalWorld(seed=20261024)
     w.run(75)
     totals = w.totals()
     assert totals["settlements_operating"] == 1.0
-    assert abs(totals["settlements_population"] - 964.0) <= 1.0
+    assert totals["settlements_population"] == INITIAL_MIGRANTS
+    assert totals["settlements_population"] < MIN_YOUNGEST_SETTLEMENT_POP
     assert totals["capital_fund_balance"] == 6_500.0
     assert totals["expansion_population_total"] == 27_000.0
     assert totals["candidate_in_progress"] == 0.0
