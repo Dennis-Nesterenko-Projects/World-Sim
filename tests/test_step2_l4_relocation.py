@@ -295,3 +295,94 @@ def test_housing_status_is_a_dataclass_field_that_pickles():
     assert clone.housing_status == "renting" and clone.town == moved.town
     del clone.__dict__["housing_status"]  # old-pickle shape
     assert getattr(clone, "housing_status", "") == ""
+
+
+def test_l4_state_survives_a_real_checkpoint_round_trip(tmp_path):
+    """The brief's checkpoint round-trip, through save_checkpoint
+    and load_checkpoint themselves, not a bare pickle.
+
+    housing_status became a dataclass field with no
+    FORMAT_VERSION bump, so two shapes have to load: a world
+    saved after L4, where relocated families are renting at the
+    destination and the office holder is still unhoused, and a
+    family whose record predates the field. That second shape is
+    made by deleting the field from one non-scenario family
+    before the save, disclosed here; every reader keeps the
+    getattr default, and the loaded world must run the live
+    relocation step without moving or crashing on it.
+    """
+    from pathlib import Path
+
+    from world_sim.checkpoint import (FORMAT_VERSION, load_checkpoint,
+                                      metadata_for, save_checkpoint,
+                                      verify_config)
+    from world_sim.neutral_gen import CAPITAL_TOWN
+
+    w, towns, origin, fams = _scenario()
+    w._l4_relocation_step()
+    office = [f for f in fams if f.office]
+    movers = [f for f in fams if not f.office]
+    assert office and movers
+    assert w.l4_counters["moves"] == len(movers)
+    assert all(f.housing_status == "renting" and f.town != origin
+               for f in movers)
+    assert all(f.housing_status == "unhoused" for f in office)
+
+    scenario_ids = {f.entity_id for f in fams}
+    legacy = sorted((f for f in w.housing.families.values()
+                     if f.entity_id not in scenario_ids),
+                    key=lambda f: f.entity_id)[0]
+    expected = {f.entity_id: (f.town, f.housing_status, f.cash)
+                for f in w.housing.families.values()}
+    stocks = {t: _stock(w, t) for t in towns}
+    counters = dict(w.l4_counters)
+    flow = [dict(r) for r in w.family_relocation_flow]
+    last_fare = dict(w.trans.last_fare)
+    assert flow and last_fare, "round-trip would be vacuous"
+    del legacy.__dict__["housing_status"]  # pre-L4 checkpoint shape
+
+    info = save_checkpoint(
+        tmp_path / "ckpt", w, {"timings": [(w.day, 0.01)]},
+        seed=20261024, expansion_mode=w.expansion_mode,
+        capital_town=CAPITAL_TOWN)
+    assert info["day"] == w.day and info["size_bytes"] > 0
+    meta = metadata_for(Path(info["path"]))
+    assert meta["format_version"] == FORMAT_VERSION == 2
+    verify_config(meta, seed=20261024,
+                  expansion_mode=w.expansion_mode,
+                  capital_town=CAPITAL_TOWN)
+    loaded, harness, meta2 = load_checkpoint(Path(info["path"]))
+
+    assert meta2 == meta
+    assert harness["timings"] == [(w.day, 0.01)]
+    assert loaded.day == w.day
+    assert loaded.l4_counters == counters
+    assert loaded.family_relocation_flow == flow
+    assert loaded.l4_fare_total == w.l4_fare_total
+    assert loaded.trans.last_fare == last_fare
+    assert {t: _stock(loaded, t) for t in towns} == stocks
+    assert set(loaded.housing.families) == set(expected)
+    for entity_id, (town, status, cash) in expected.items():
+        fam = loaded.housing.families[entity_id]
+        assert fam.town == town and fam.cash == cash
+        if entity_id == legacy.entity_id:
+            assert "housing_status" not in fam.__dict__
+            assert getattr(fam, "housing_status", "") == ""
+        else:
+            assert fam.housing_status == status
+    for f in movers:
+        fam = loaded.housing.families[f.entity_id]
+        assert fam.housing_status == "renting" and fam.town == f.town
+    for f in office:
+        fam = loaded.housing.families[f.entity_id]
+        assert fam.housing_status == "unhoused" and fam.town == origin
+
+    # Live readers on the loaded world: the old-shape family
+    # isn't eligible, renting movers don't move again, and the
+    # office holder is counted blocked once more.
+    loaded._l4_relocation_step()
+    assert loaded.l4_counters["moves"] == counters["moves"]
+    assert loaded.l4_counters["blocked_office"] \
+        == counters["blocked_office"] + len(office)
+    assert loaded.housing.families[legacy.entity_id].town \
+        == expected[legacy.entity_id][0]
