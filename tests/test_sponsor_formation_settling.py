@@ -331,11 +331,18 @@ def test_scan_publishes_exact_unrounded_window_supply():
     m, reg = _world()
     _producer(m, reg, 1, capacity=100, cash=5000)
     supply = [1.0 / 3.0] * 29 + [7.123456789]
-    scan = _scan(m, reg, hist=_hist(supply=supply, demand=100.0))
+    hist = _hist(supply=supply, demand=100.0)
+    scan = _scan(m, reg, hist=hist)
     # Today included, nothing rounded: the proof harness
     # recomputes the condition and the staff formula from this.
-    assert scan["window_supply"] == sum(supply)
-    assert scan["mean_supply"] == sum(supply) / 30
+    # The exact expectation comes from the tuples, not from the
+    # supply list, because balance + demand carries the float
+    # cancellation the tuple itself recorded.
+    expected = sum(max(0.0, h[1] + h[3]) for h in hist)
+    assert scan["window_supply"] == expected
+    assert scan["mean_supply"] == expected / 30
+    assert abs(expected - sum(supply)) < 1e-12
+    assert scan["window_supply"] != round(scan["window_supply"], 2)
 
 
 # -- staff off supply that exists ------------------------------------------
