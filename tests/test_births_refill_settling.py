@@ -488,3 +488,88 @@ def test_tc1_gap_partition_has_teeth():
         _assert_validate_gaps_partitioned(
             lumber,
             ["ent_lumber_1: intermediate lumber has no downstream buyer"])
+
+
+def test_births_state_survives_a_real_checkpoint_round_trip(tmp_path):
+    """Register 6227-6228: births' own round-trip, public
+    checkpoint API only, internals never opened.
+
+    The saved state is non-vacuous by assertion, not by hope: a
+    town and the live settlement both carry nonzero natural
+    change, and a scenario closure (treasury distress through the
+    real step, canonical closures don't fire before day 497) puts
+    a retirement record with natural and war components in the
+    saved state beside it. The resumed run then has to equal the
+    uninterrupted run exactly on the births fields and the
+    canonical identity for 15 days, long enough that a stale or
+    wrong-day snapshot, a dropped retirement record, or a
+    double-applied natural term shows. Coverage is exactly that:
+    nonzero natural, scenario closure, 15-day resume. One test
+    doesn't certify every resume path.
+    """
+    from pathlib import Path
+
+    from world_sim.checkpoint import load_checkpoint, save_checkpoint
+    from world_sim.neutral_gen import CAPITAL_TOWN
+
+    demo, exp, s = _world()
+    host = _settlement(sid="settlement_test_2")
+    exp.settlements.append(host)
+    exp._move_migrants(host, {TOWNS[0]: 200.0, TOWNS[2]: 200.0},
+                       kind="initial")
+    demo._l3_apply_flow_rows()
+    for _day in range(1, 21):
+        demo.step()
+    # Scenario closure through the real step, same lever as the
+    # close-conservation test above.
+    s.gov_treasury = -6000.0
+    s.lifecycle_distress_days = 29
+    demo.step()
+    assert s.status == "closed" and host.status == "operating"
+    (rec,) = demo.settlement_retirements
+    snap = exp._births_live_snapshot()
+    assert snap is not None and snap["day"] == demo.day
+    assert any(snap["natural"][t] != 0.0 for t in TOWNS), \
+        "no town carries natural change; save would be vacuous"
+    assert exp._births_applied[host.settlement_id] != 0.0, \
+        "live settlement applied natural is zero; vacuous"
+    assert rec["natural"] != 0.0 and "war_deaths_total" in rec
+    assert exp._births_retired_applied[s.settlement_id] != 0.0
+
+    info = save_checkpoint(
+        tmp_path / "ckpt", demo, {"timings": [(demo.day, 0.01)]},
+        seed=20261024, expansion_mode=exp.expansion_mode,
+        capital_town=CAPITAL_TOWN)
+    assert info["day"] == demo.day and info["size_bytes"] > 0
+    loaded, _harness, _meta = load_checkpoint(Path(info["path"]))
+
+    def fields(d):
+        e = d.exp
+        return {
+            "day": d.day,
+            "canonical": d.canonical_population_total,
+            "totals": (d.total_births, d.total_deaths,
+                       d.total_war_deaths, d.total_retirements),
+            "snapshot": e._births_snapshot,
+            "applied": dict(e._births_applied),
+            "retired_applied": dict(e._births_retired_applied),
+            "retirements": [dict(r) for r in d.settlement_retirements],
+            "settlements": {
+                x.settlement_id: (x.status, x.population,
+                                  dict(x.migrants_by_origin))
+                for x in e.settlements},
+            "towns": {t: (e.remaining_population(t),
+                          d.cw.towns[t].population,
+                          d.cohorts[t].total) for t in TOWNS},
+        }
+
+    assert fields(loaded) == fields(demo)
+    for _ in range(15):
+        demo.step()
+        loaded.step()
+        assert fields(loaded) == fields(demo)
+    # The identity the dropped record would break, on the resume.
+    assert loaded.canonical_population_total == pytest.approx(
+        27000.0 + loaded.total_births - loaded.total_deaths, abs=TOL)
+    ok, _c, gaps = loaded.validate()
+    assert ok, gaps
