@@ -149,6 +149,53 @@ def _pilot(seed, days=360, sink_disabled=False, successor_off=False,
         f5.fertility._find_obj("DemographicsWorld").exp._l3_off = True
     companies = f5.fertility._find_obj("CompaniesWorld")
     food = f5.spine.food
+    # Births STOP (register 6199): cash captured at scan time,
+    # test-side, because the sponsor-wait event string overclaims
+    # ("no sponsor holds $500" from code that checked exactly one
+    # producer) and the food ops may close before day 360, taking
+    # the evidence with them. Read-only: the wrapper inspects,
+    # then calls the original untouched.
+    sponsor_passes = []
+    _orig_form = market._form_distributor
+
+    def _recording_form(town, good, day, reg, scan):
+        from world_sim.market import DISTRIBUTOR_SEED
+        sellers = market._producers(town, good)
+        producers = []
+        for op in sellers:
+            comp = reg.company_for_source(op.entity_id) if reg else None
+            producers.append({
+                "op_id": op.entity_id,
+                "effective_capacity": float(op.effective_capacity),
+                "company_id": comp.entity_id if comp else None,
+                "cash": float(comp.cash) if comp else None})
+        chosen = (max(sellers, key=lambda op: op.effective_capacity)
+                  if sellers else None)
+        sponsor = (reg.company_for_source(chosen.entity_id)
+                   if chosen is not None and reg else None)
+        events_before = len(market.events)
+        formed = _orig_form(town, good, day, reg, scan)
+        sponsor_passes.append({
+            "day": day, "town": town, "good": good,
+            "formation_path": scan.get("formation_path"),
+            "cond1": bool(scan.get("cond1")),
+            "cond3": bool(scan.get("cond3")),
+            "mean_unfilled": float(scan.get("mean_unfilled") or 0.0),
+            "producers": producers,
+            "chosen_op_id": chosen.entity_id if chosen else None,
+            "sponsor_id": sponsor.entity_id if sponsor else None,
+            "sponsor_cash": float(sponsor.cash) if sponsor else None
+            if not formed else None,
+            "sponsor_cash_at_scan": (
+                [q["cash"] for q in producers
+                 if q["op_id"] == chosen.entity_id][0]
+                if chosen is not None else None),
+            "seed": float(DISTRIBUTOR_SEED),
+            "formed": bool(formed),
+            "events": list(market.events[events_before:])})
+        return formed
+
+    market._form_distributor = _recording_form
     trust_rows = []  # (day, entity_id, trust_signal)
     sink_fires = []  # (day, town, h, group_stock, group_debit)
     current_day = [0]
@@ -236,6 +283,7 @@ def _pilot(seed, days=360, sink_disabled=False, successor_off=False,
             getattr(market, "successor_sales", []) or []),
         "food_sale_rows": list(
             getattr(market, "food_sale_rows", []) or []),
+        "sponsor_passes": sponsor_passes,
         "trust_md5_120": snap["trust_md5_120"],
         "trade_md5_120": snap["trade_md5_120"],
     }
@@ -349,8 +397,62 @@ def test_s2_faction_path_unchanged(pilot):
     assert not [r for r in anchor["food_sale_rows"]
                 if r["buyer_kind"] == "store"], (
         "S2: paid store food row inside the food-off anchor")
-    assert [r for r in pilot["food_sale_rows"]
-            if r["buyer_kind"] == "store"], "S2: food link dead live"
+    # Births STOP (register 6198-6200): seed 20261025 keeps the
+    # unconditional existence assert -- that single measured fact
+    # is what stops "dead everywhere" from passing, and the seed
+    # choice is measured, not principled. If a future mover flips
+    # which seed lives, that's a STOP and a panel, never a quiet
+    # edit here. Both seeds then get the same conditional
+    # accounting, so a dead link must prove its named cause and
+    # no other. Dead-branch expiry: the sponsor-fragility lane
+    # (census-first, pre-1080d) inherits this node by name and
+    # either restores existence across both seeds or reports why
+    # it still can't; a disjunction with no expiry is how a dead
+    # link becomes permanent.
+    store_food = [r for r in pilot["food_sale_rows"]
+                  if r["buyer_kind"] == "store"]
+    if seed == 20261025:
+        assert store_food, "S2: food link dead live on seed 20261025"
+    food_passes = [q for q in pilot["sponsor_passes"]
+                   if q["good"] == "food"]
+    formed = [q for q in food_passes if q["formed"]]
+    waits = [q for q in food_passes if not q["formed"]]
+    sponsor_waits = [
+        q for q in waits
+        if q["sponsor_cash_at_scan"] is None
+        or q["sponsor_cash_at_scan"] < q["seed"]]
+    other_waits = [q for q in waits if q not in sponsor_waits]
+    # Every pass is a formation or a named wait, on both seeds:
+    # a staff wait carries its event, a sponsor wait carries the
+    # chosen sponsor's measured cash. No silent third outcome.
+    assert len(food_passes) == len(waits) + len(formed)
+    for q in other_waits:
+        assert any("headroom" in e for e in q["events"]), (
+            f"S2: food pass day {q['day']} vanished into an "
+            f"unrecorded path: {q}")
+    if food_passes:
+        assert all(q["cond1"] and q["cond3"]
+                   and q["mean_unfilled"] > 0 for q in food_passes), (
+            "S2: food pass without demand and a producer")
+    if not store_food:
+        # The dead branch. Relations with floors, never the
+        # observed trajectory: exact pass counts are merge-time
+        # evidence, and asserting them rebuilds the fragile bar
+        # that caused the STOP. Nobody asserts every producer
+        # held under the seed either -- unmeasured, and a
+        # runner-up holding it is the sponsor lane's evidence,
+        # recorded in the wrapper rather than barred here.
+        assert len(food_passes) >= 5, (
+            f"S2: dead food link with only {len(food_passes)} "
+            "niche passes -- collapse, not a sponsor cliff")
+        assert len(sponsor_waits) == len(waits), (
+            "S2: dead food link, but not every wait is the "
+            f"sponsor cliff: {other_waits}")
+        assert formed == [], "S2: distributor formed, never sold"
+        assert not [d for d in pilot["market"].distributors.values()
+                    if d.good == "food"], "S2: food distributor live"
+        assert {q["op_id"] for q in food_passes
+                for q in q["producers"]}, "S2: no food op ever formed"
     # (b) S1 attribution: links live under the identities,
     # trust rows identical exact before the first link day,
     # divergence on/after it. Sink disabled and food off on

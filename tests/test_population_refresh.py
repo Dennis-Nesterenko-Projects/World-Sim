@@ -5,11 +5,16 @@ complete, base b96a9a1). R1-R7 per the tribunal rulings; the draft's
 literal identities are NOT tested (they corrupt remaining_population
 on day 2 without base-pinning). The ruled identity is:
 
-    Town.population(t) = remaining_population(t) + natural_change(t)
+    armed:   Town.population(t) = remaining_population(t)
+    unarmed: Town.population(t) = remaining_population(t)
+                                  + natural_change(t)
 
-with the migration base pinned at creation and _town_population
-reading the base, never the live refreshed value. The natural term on
-day d is through day d-1's cohort step (one-cohort-step lag).
+Births-refill (register 6193-6197) moved natural change into
+remaining itself, so the armed refresh writes live remaining
+alone and the old formula would double-count. The migration base
+stays pinned at creation, _town_population reads the base, and
+the record still trails the cohorts by exactly today's natural
+increment (one-cohort-step lag).
 
 No existing test file is modified by this build; all tests here are
 new. The refresh runs only under a DemographicsWorld step (the only
@@ -80,16 +85,21 @@ def cohort_totals_of(world):
 
 
 def test_r1_identity_direct():
-    """After a refresh, pop == remaining + natural, every town."""
+    """After a refresh, pop == live remaining, every town.
+
+    Remaining already carries natural change through yesterday,
+    so cohorts exceed the record by today's increment alone.
+    """
     world = make_world(refresh=False)
     world.run(10)
     refresh_town_populations(world.exp, world)
     remaining = remaining_of(world)
-    natural = natural_of(world)
+    snap = world.exp._births_live_snapshot()
     for town in towns_of(world):
-        assert pops_of(world)[town] == pytest.approx(
-            remaining[town] + natural[town], rel=1e-9
-        )
+        assert pops_of(world)[town] == remaining[town]
+        n_today = natural_of(world)[town] - snap["natural"][town]
+        assert cohort_totals_of(world)[town] == pytest.approx(
+            remaining[town] + n_today, rel=1e-9)
 
 
 def test_r1_lazy_base_pinning_for_pre_refresh_worlds():
@@ -104,11 +114,8 @@ def test_r1_lazy_base_pinning_for_pre_refresh_worlds():
     refresh_town_populations(world.exp, world)
     assert world.exp._migration_base == SEED_POPS
     remaining = remaining_of(world)
-    natural = natural_of(world)
     for town in towns_of(world):
-        assert pops_of(world)[town] == pytest.approx(
-            remaining[town] + natural[town], rel=1e-9
-        )
+        assert pops_of(world)[town] == remaining[town]
 
 
 def test_r1_identity_live_with_lag():
@@ -118,10 +125,13 @@ def test_r1_identity_live_with_lag():
     natural_before = natural_of(world)
     world.step()
     remaining_now = remaining_of(world)
+    snap = world.exp._births_live_snapshot()
     for town in towns_of(world):
-        assert pops_of(world)[town] == pytest.approx(
-            remaining_now[town] + natural_before[town], rel=1e-9
-        )
+        # The snapshot froze yesterday's natural change, and the
+        # record is the live stock built from it.
+        assert snap["natural"][town] == pytest.approx(
+            natural_before[town], rel=1e-9)
+        assert pops_of(world)[town] == remaining_now[town]
 
 
 # ---------------------------------------------------------------- R7
@@ -169,11 +179,12 @@ def test_r2_per_ledger():
     on.step()
     off.step()
     remaining = remaining_of(on)
-    # Town ledger: refreshed origins == remaining + natural, exactly.
-    assert sum(pops_of(on).values()) == pytest.approx(
-        sum(remaining[t] + natural_before[t] for t in towns_of(on)),
-        rel=1e-9,
-    )
+    # Town ledger: refreshed origins == live remaining, exactly.
+    # The snapshot carries day-14 natural change inside remaining.
+    snap = on.exp._births_live_snapshot()
+    assert all(snap["natural"][t] == pytest.approx(natural_before[t])
+               for t in towns_of(on))
+    assert sum(pops_of(on).values()) == sum(remaining.values())
     # Settlement ledger: separate, and identical ON vs OFF.
     assert [
         (s.name, s.population) for s in on.exp.settlements

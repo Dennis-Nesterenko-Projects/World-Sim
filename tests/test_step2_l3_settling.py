@@ -269,12 +269,21 @@ def test_close_returns_full_stock_when_clamp_would_bite():
     assert exp.l3_validate_flow()["residual"] <= TOL
     demo._l3_apply_flow_rows()
     assert demo.migration_flow_reconciliation()["residual"] <= TOL
-    # Drifted per-origin stock is loud, never normalised.
+    # Stock above the ledger is settlement-born people since
+    # births-refill, not drift: the rows move all 100, allocated
+    # by the positive shares. What's still loud is people with
+    # no shares and no founding rows at all.
     s2 = _settlement(sid="s2", name="Drift", population=100.0,
                      mbo={TOWNS[0]: 90.0})
     exp.settlements.append(s2)
+    exp._close_settlement(s2, "treasury distress")
+    s2rows = [x for x in exp.migration_flow
+              if x["kind"] == "return" and x["origin_id"] == "s2"]
+    assert sum(x["moved"] for x in s2rows) == pytest.approx(100.0)
+    s3 = _settlement(sid="s3", name="Orphan", population=100.0)
+    exp.settlements.append(s3)
     with pytest.raises(ValueError):
-        exp._close_settlement(s2, "treasury distress")
+        exp._close_settlement(s3, "treasury distress")
 
 
 def test_merge_moves_record_whole_town_books_untouched():
@@ -333,7 +342,11 @@ def test_step_channels_delta_check_and_controls():
                     r["moved"], abs=TOL)
         total = sum(demo.exp.remaining_population(t) for t in TOWNS) + \
             sum(s.population for s in demo.exp.settlements)
-        assert total == pytest.approx(27000.0, abs=1e-6)
+        # Live stock is 27,000 plus the snapshot's natural change;
+        # the legacy off config keeps 27,000 exactly.
+        snap = demo.exp._births_live_snapshot()
+        expected = 27000.0 + (snap["global_natural"] if snap else 0.0)
+        assert total == pytest.approx(expected, abs=1e-6)
 
 
 def test_selectivity_off_towns_stay_identical_short():

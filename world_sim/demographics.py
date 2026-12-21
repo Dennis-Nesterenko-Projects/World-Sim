@@ -265,9 +265,14 @@ def l3_cohort_vector(counts: Dict[str, float], moved: float,
     proportion to stock. Per-cohort stock caps waterfill with
     reallocation preserving the total; origin stock below moved
     is a loud failure for voluntary rows, never a clamp. Forced
-    close/merge rows pass cap_at_stock=False: the backbone amount
-    can exceed cohorts by cumulative natural change, and the
-    actual stock mix still has to carry the full amount."""
+    close/merge rows pass cap_at_stock=False, and since
+    births-refill that isn't because the amounts disagree: the
+    rows carry actual live stock, so backbone equals cohorts at
+    the call to dust. The unclamped path stays so the vector
+    carries the exact moved total in the actual stock mix even
+    when dust or a hand-built row puts the cohort total a hair
+    under it, rather than raising on a rounding difference the
+    identity checks already measure."""
     total = sum(max(0.0, float(counts.get(c, 0.0))) for c in COHORTS)
     if moved <= 0:
         return {c: 0.0 for c in COHORTS}
@@ -878,6 +883,28 @@ class DemographicsWorld:
             "births_total": births,
             "deaths_total": deaths,
         }
+        if self.exp._births_enabled():
+            # Retirement ledger (register 6194): the record is the
+            # one place retired history lives, so totals read live
+            # plus all records and nothing drifts against a second
+            # counter. War is inside deaths, stated separately and
+            # never subtracted again. Expansion stashed what the
+            # rows actually moved at the call; a settlement whose
+            # status changed by hand has no stash, and the record
+            # says so by absence rather than inventing a call.
+            record["settlement_id"] = settlement.settlement_id
+            record["war_deaths_total"] = float(
+                getattr(tc, "war_deaths_total", 0.0))
+            record["retirements_total"] = float(tc.retirements_total)
+            record["natural"] = float(births - deaths)
+            pending = getattr(
+                self.exp, "_births_pending_retirements", None) or []
+            for i, item in enumerate(pending):
+                if item.get("settlement_id") == settlement.settlement_id:
+                    record.update(pending.pop(i))
+                    record["day"] = self.day
+                    record["settlement"] = name
+                    break
         self.settlement_retirements.append(record)
         del self.settlement_cohorts[name]
         self._event_once(
@@ -1156,9 +1183,64 @@ class DemographicsWorld:
         self.exp._l3b_cohort_totals = totals
         self.exp._l3b_cohort_provider_expected = True
 
+    def _births_publish_natural(self) -> None:
+        """Day-stamped natural snapshot for live backbone stock.
+
+        Published before base.step(), beside the cohort totals,
+        and ingested here so the L3 delta baseline captures stock
+        that already carries natural change. Live places only in
+        ``natural``; fixture towns are excluded by name, because
+        they have no migration base and their conservation is
+        scoped separately. Natural is births minus deaths, with
+        war already inside deaths. Global is live plus retired at
+        this same moment, frozen here so a closure later today
+        can't move the expectation. A settlement operating
+        without cohorts yet (hand-moved before its first flow
+        apply) carries natural zero, stated.
+        """
+        if not self.exp._births_enabled():
+            return
+        fixtures = set(getattr(self, "fixture_cohorts", {}) or {})
+        natural: Dict[str, float] = {}
+        for town in self.exp._union_towns():
+            if town in fixtures:
+                continue
+            tc = self.cohorts[town]
+            natural[town] = float(tc.births_total - tc.deaths_total)
+        for st in self.exp.settlements:
+            if st.status != "operating" or st.name in fixtures:
+                continue
+            tc = self.settlement_cohorts.get(st.name)
+            natural[st.settlement_id] = (
+                float(tc.births_total - tc.deaths_total)
+                if tc is not None else 0.0)
+        retired: Dict[str, float] = {}
+        by_name = {st.name: st.settlement_id
+                   for st in self.exp.settlements}
+        for rec in getattr(self, "settlement_retirements", None) or []:
+            sid = rec.get("settlement_id") or by_name.get(
+                rec.get("settlement"))
+            if sid is None:
+                continue
+            value = rec.get("natural")
+            if value is None:
+                value = (float(rec.get("births_total", 0.0))
+                         - float(rec.get("deaths_total", 0.0)))
+            retired[sid] = retired.get(sid, 0.0) + float(value)
+        self.exp._births_snapshot = {
+            "day": int(self.day),
+            "natural": natural,
+            "global_natural": float(
+                sum(natural.values()) + sum(retired.values())),
+            "retired_natural": retired,
+        }
+        self.exp._births_provider_expected = True
+        self.exp._births_ingest(int(self.day))
+
     def step(self) -> None:
         self.day = self.base.day + 1
         self._l3b_publish_cohort_totals()
+        self._births_publish_natural()
         _l3 = not getattr(self.exp, "_l3_off", False)
         if _l3 and not hasattr(self, "_l3_watermark"):
             self._l3_watermark = len(getattr(self.exp, "migration_flow", []) or [])
@@ -1329,17 +1411,18 @@ class DemographicsWorld:
     def migration_flow_reconciliation(self) -> dict:
         """Reconcile the Step 2 L2 flow record against backbone stocks.
 
-        Backbone declaration: backbone settlement population
-        is cumulative net migrants (sum of flow moved in
-        minus return/merge out), derived and non-canonical
-        permanent until re-ruled; settlement cohorts equal
-        backbone plus cumulative settlement natural change
-        (births minus deaths), the exact residual. Natural
-        change is not a migration flow row. Claim only that
-        backbone reconciles as cumulative net migrants with
-        natural change the exact residual, never settlement
-        population reconciled unqualified; closing accounting
-        uses cohorts, never backbone.
+        Backbone declaration, re-ruled by births-refill
+        (register 6193-6197): backbone settlement population is
+        cumulative net flow plus applied natural change, live or
+        retired, because demographics publishes natural change
+        into the stock each morning and close/merge rows move the
+        live amount. Settlement cohorts equal backbone plus
+        today's natural increment alone. Natural change still
+        isn't a migration flow row; the applied counter is what
+        keeps that honest instead of letting the residual absorb
+        it. Under _births_off the old declaration holds exactly:
+        net migrants only, natural change the residual, leak
+        included.
 
         Lag is same-day (measured): the backbone step moves
         migrants, then this layer reconciles cohort deltas
@@ -1388,11 +1471,23 @@ class DemographicsWorld:
                 - float(self.exp.migrants_by_origin.get(town, 0.0)))
         settlement_residuals = {}
         seen = set()
+        _applied = (getattr(self.exp, "_births_applied", {}) or {}
+                    if self.exp._births_enabled() else {})
+        _retired_applied = (
+            getattr(self.exp, "_births_retired_applied", {}) or {}
+            if self.exp._births_enabled() else {})
         for s in self.exp.settlements:
             seen.add(s.settlement_id)
-            settlement_residuals[s.settlement_id] = abs(
+            # Live applied for an operating settlement, retired
+            # applied for a closed one; both terms together also
+            # cover a re-formed id, whose first life is still in
+            # the cumulative flow net.
+            _expected = (
                 settlement_net_in.get(s.settlement_id, 0.0)
-                - float(s.population))
+                + float(_applied.get(s.settlement_id, 0.0))
+                + float(_retired_applied.get(s.settlement_id, 0.0)))
+            settlement_residuals[s.settlement_id] = abs(
+                _expected - float(s.population))
         for sid, net in settlement_net_in.items():
             if sid not in seen:
                 # Rows naming a settlement not in the list
@@ -1436,14 +1531,13 @@ class DemographicsWorld:
           minus deaths: canonical = pinned base + births - deaths.
           War deaths are included inside deaths, never a separate
           term.
-        - Backbone settlement population (the expansion ledger
-          migrant stock) is derived, NOT canonical: it is
-          cumulative net migrants (Step 2 L2 flow record:
-          moved in minus return/merge out, exact), with no
-          births/deaths term, while settlement cohorts carry
-          migration plus their own natural change, the exact
-          residual. No backbone identity beyond cumulative
-          net migrants is claimed.
+        - Backbone settlement population is derived, NOT canonical,
+          but since births-refill it is living stock
+          through yesterday: cumulative net flow plus applied
+          natural change, so cohorts exceed it by today's
+          natural increment alone. The lag stated that way is an
+          identity, not slop. Under _births_off it's the old
+          migrant ledger, leak included.
         - Displaced stock is zero on the canonical chain; the
           GP10 rehire sink is delivered in Step 2 L2 and
           proved on a fired fixture, with deferred shed /
@@ -1458,24 +1552,41 @@ class DemographicsWorld:
     def total_population(self) -> float:
         return self.canonical_population_total
 
+    def _births_record_total(self, field_name: str) -> float:
+        """Retired history from the records, all of them.
+
+        Reformation clears are a prune trace; they never subtract
+        history, so a second life doesn't erase the first life's
+        births. Off reads live only, which is the parent's wrong
+        number kept exact for attribution.
+        """
+        if not self.exp._births_enabled():
+            return 0.0
+        return sum(float(rec.get(field_name, 0.0) or 0.0)
+                   for rec in getattr(
+                       self, "settlement_retirements", None) or [])
+
     @property
     def total_births(self) -> float:
         return (sum(tc.births_total for tc in self.cohorts.values())
                 + sum(tc.births_total
-                      for tc in self.settlement_cohorts.values()))
+                      for tc in self.settlement_cohorts.values())
+                + self._births_record_total("births_total"))
 
     @property
     def total_deaths(self) -> float:
         return (sum(tc.deaths_total for tc in self.cohorts.values())
                 + sum(tc.deaths_total
-                      for tc in self.settlement_cohorts.values()))
+                      for tc in self.settlement_cohorts.values())
+                + self._births_record_total("deaths_total"))
 
     @property
     def total_war_deaths(self) -> float:
         """Cumulative war deaths consumed (Stage A acceptance figure)."""
         return (sum(tc.war_deaths_total for tc in self.cohorts.values())
                 + sum(tc.war_deaths_total
-                      for tc in self.settlement_cohorts.values()))
+                      for tc in self.settlement_cohorts.values())
+                + self._births_record_total("war_deaths_total"))
 
 
 
@@ -1483,7 +1594,8 @@ class DemographicsWorld:
     def total_retirements(self) -> float:
         return (sum(tc.retirements_total for tc in self.cohorts.values())
                 + sum(tc.retirements_total
-                      for tc in self.settlement_cohorts.values()))
+                      for tc in self.settlement_cohorts.values())
+                + self._births_record_total("retirements_total"))
 
     @property
     def total_labour_supply(self) -> float:
@@ -1498,11 +1610,23 @@ class DemographicsWorld:
         passed, base_checks, base_gaps = self.base.validate()
         checks.extend(base_checks)
         gaps.extend(base_gaps)
-        # Cohort conservation per place.
+        # Cohort conservation per place. Births-refill form:
+        # cohorts = backbone + today's natural increment alone,
+        # because the backbone already carries natural change
+        # through yesterday. No snapshot for a place keeps the
+        # parent form.
+        _bsnap = self.exp._births_live_snapshot()
+        _bnat = (_bsnap.get("natural") or {}) if _bsnap else {}
+        def _place_expected(_backbone, _tc, _key):
+            if _key in _bnat:
+                return _backbone + (
+                    (_tc.births_total - _tc.deaths_total)
+                    - float(_bnat[_key]))
+            return _backbone + _tc.births_total - _tc.deaths_total
         for town in self.exp._union_towns():
             tc = self.cohorts[town]
-            expected = (self.exp.remaining_population(town)
-                        + tc.births_total - tc.deaths_total)
+            expected = _place_expected(
+                self.exp.remaining_population(town), tc, town)
             if abs(tc.total - expected) > 1.0:
                 gaps.append(
                     f"{town} cohorts do not conserve: {tc.total:,.2f} != "
@@ -1520,8 +1644,9 @@ class DemographicsWorld:
                                if s.name == name), None)
             if settlement is None:
                 continue
-            expected = (float(settlement.population)
-                        + tc.births_total - tc.deaths_total)
+            expected = _place_expected(
+                float(settlement.population), tc,
+                settlement.settlement_id)
             if abs(tc.total - expected) > 1.0:
                 gaps.append(
                     f"settlement {name} cohorts do not conserve: "
@@ -1552,8 +1677,15 @@ class DemographicsWorld:
         # Retired settlements must never reappear in live
         # cohorts: a live entry for a retired name would be
         # the ghost returning (double-counted people).
+        _cleared = {
+            (str(c.get("settlement")),
+             int(c.get("cleared_retirement_day", -1)))
+            for c in (getattr(self, "settlement_retirement_clears", None)
+                      or [])} if self.exp._births_enabled() else set()
         for record in self.settlement_retirements:
-            if record["settlement"] in self.settlement_cohorts:
+            if (record["settlement"] in self.settlement_cohorts
+                    and (str(record["settlement"]),
+                         int(record.get("day", -1))) not in _cleared):
                 gaps.append(
                     f"retired settlement {record['settlement']} "
                     f"cohorts still live (retired day "
@@ -1578,6 +1710,20 @@ class DemographicsWorld:
                     _ecoh += _tc.total
                     _ebir += _tc.births_total
                     _edea += _tc.deaths_total
+            if self.exp._births_enabled():
+                # Retired births/deaths stay in their country: the
+                # people are back in its towns, and dropping the
+                # history would break the country identity by the
+                # retired natural.
+                for _rec in self.settlement_retirements:
+                    _s = next(
+                        (s for s in self.exp.settlements
+                         if s.settlement_id == _rec.get("settlement_id")
+                         or s.name == _rec.get("settlement")), None)
+                    if (_s is not None and self.exp._settlement_country(_s)
+                            == _entry.country_id):
+                        _ebir += float(_rec.get("births_total", 0.0))
+                        _edea += float(_rec.get("deaths_total", 0.0))
             _eday1 = sum(self.exp._town_population(t) for t in _etowns)
             _eexp = _eday1 + _ebir - _edea
             if abs(_ecoh - _eexp) > 1.0:

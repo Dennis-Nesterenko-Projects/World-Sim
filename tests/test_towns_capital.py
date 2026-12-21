@@ -91,9 +91,12 @@ def test_third_town_can_form_under_growth_option():
                                kind="initial")
     assert len(exp.settlements) >= 3
     assert all(s.trigger == "population_growth" for s in exp.settlements)
-    # Population conservation in the expansion ledger.
+    # Population conservation in the expansion ledger. This world
+    # is standalone expansion -- nobody armed a natural snapshot
+    # -- so 27,000 exactly is still the right literal here.
     total = (sum(exp.remaining_population(t) for t in (TOWN_IRON, TOWN_GRAIN, TOWN_TIMBER))
              + sum(s.population for s in exp.settlements))
+    assert exp._births_live_snapshot() is None
     assert abs(total - 27000.0) <= 1.0
 
 
@@ -206,7 +209,10 @@ def test_full_run_mode_trigger_conservation_and_capital():
     assert tot["settlements_operating"] == 1.0
     assert tot["growth_triggered_towns"] == tot["settlements_operating"]
     assert tot["pressure_triggered_towns"] == 0.0
-    assert abs(tot["expansion_population_total"] - 27000.0) <= 1.0
+    # Live ledger: 27,000 plus the snapshot's natural change.
+    _snap = world._find_obj("ExpansionWorld")._births_live_snapshot()
+    assert abs(tot["expansion_population_total"]
+               - (27000.0 + _snap["global_natural"])) <= 1.0
     assert tot["counties_promoted"] == 0.0  # none reaches 2,000 in-run
     assert world.capital.designation_day == 1
     assert abs(world.capital.fund_balance - (CAPITAL_SEED

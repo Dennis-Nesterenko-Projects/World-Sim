@@ -311,6 +311,56 @@ through the shared cap; the growth brake is untouched.
 Settlements stagnate at founding size until Step 3 gives them
 jobs and food. That is the finding, never a tuning prompt.
 
+BIRTHS-REFILL -- LIVE BACKBONE STOCK (register 6193-6197)
+-------------------------------------------------------------
+The L2/L3 declarations above are the ``_births_off`` form; live
+code supersedes them where they say births never refill the
+backbone, settlement population is cumulative net migrants, or
+closure returns the migrant ledger. The cap never bound (0 of
+8,053 origin-days) and closure deleted +4.647 (F5) / +15.363
+(earth, per seed) people while the identity held to 1e-11:
+people born in a settlement stayed in its cohorts, never entered
+``s.population``, and the close rows returned only the migrant
+ledger, so the retirement deleted the difference without any
+validator seeing it.
+
+Demographics now publishes a day-stamped natural snapshot before
+the base step, and expansion stays the sole writer of its stock.
+Towns derive remaining as (pinned base - net migrants) + natural
+through yesterday, in exactly that order. Settlements apply the
+snapshot delta to ``s.population`` once a day, before the L3
+delta baseline, so every direct reader sees living people and the
+delta checks never read natural change as flow. The cohort cap
+stays min(live backbone, cohort total): the terms are equal at
+day start to dust, and the guard is what makes that checkable.
+An absent snapshot in a world nobody armed is backbone-only and
+recorded absent; armed and missing, stamped for the wrong day,
+or missing a place raises before the base step.
+
+Flow rows move the people who are actually there. Closure
+allocates live stock pro-rata by positive migrant shares
+(arithmetic, not lineage), with founding shares from the initial
+flow rows as the fallback and a loud error when neither exists;
+merge gives the host everyone while its own natural counter stays
+its own. Voluntary return scales with the same allocated live
+basis. Retired births and deaths stay in the totals through the
+retirement records, because fixing closure without preserving
+that history would break the global identity by exactly the
+people just rescued. Backbone readers -- migration outflow and
+caps, founding shares, growth brake, crowding_remaining (the L3
+differentials), leaver housing, settlement thresholds and
+housing, and the service readers on remaining -- now read living
+stock through yesterday. Pressure crowding doesn't: _crowding
+still divides the pinned day-1 base by live occupied housing, so
+the pressure trigger, the dominant-town pick and the
+first-operating check keep a mixed vintage until the
+pinned-reader lane re-derives CROWDING_MIN's units openly
+(register 6200, 2-1). Readers of
+pinned TOWN_POPULATION still read the day-1 base; that lane is
+out, with its numbers in the register claim, and population
+isn't live everywhere. ``_births_off`` restores the parent whole,
+leak included, and the older off flags imply it.
+
 LIMITATIONS, STATED PLAINLY
 ----------------------------
 - Migrants and settlement residents are aggregate
@@ -659,6 +709,18 @@ class ExpansionWorld:
         # _l3b_return_off separates return for attribution.
         self._l3b_off: bool = False
         self._l3b_return_off: bool = False
+        # Births-refill (register 6193-6197). _births_off restores
+        # the dispatch parent whole, closure leak included; it
+        # joins the off-set by default (6159(3)), so _l3_off and
+        # _l3b_off imply it and every older off anchor keeps its
+        # numbers. Snapshot/applied/retired state lazy-inits on
+        # use as well, because old pickles lack all of it.
+        self._births_off: bool = False
+        self._births_snapshot: Optional[dict] = None
+        self._births_provider_expected: bool = False
+        self._births_applied: Dict[str, float] = {}
+        self._births_retired_applied: Dict[str, float] = {}
+        self._births_pending_retirements: List[dict] = []
         self._l3_selectivity_off: bool = False
         self._l3_cap_only: bool = False
         self.l3_day_records: List[dict] = []
@@ -797,6 +859,158 @@ class ExpansionWorld:
 
     def _l3b_enabled(self) -> bool:
         return self._l3_enabled() and not getattr(self, "_l3b_off", False)
+
+    def _births_enabled(self) -> bool:
+        # One flag, in the off-set by default: the legacy delta
+        # path (_l3_off) would read ingested natural change as
+        # migration, and _l3b_off anchors predate this lane, so
+        # both imply births off. _births_off alone restores the
+        # immediate parent.
+        return self._l3b_enabled() and not getattr(
+            self, "_births_off", False)
+
+    def _births_live_snapshot(self):
+        """Today's natural snapshot, or None when unarmed/off.
+
+        None means absent -- backbone-only stock, never a
+        measured 0.0. Callers that need the loud form go through
+        _births_check_snapshot.
+        """
+        if not self._births_enabled():
+            return None
+        snap = getattr(self, "_births_snapshot", None)
+        return snap if isinstance(snap, dict) else None
+
+    def _births_dict(self, name: str) -> dict:
+        out = getattr(self, name, None)
+        if not isinstance(out, dict):
+            out = {}
+            setattr(self, name, out)
+        return out
+
+    def _births_check_snapshot(self, expected_day: int):
+        """Loud versus absent, before any base-step work.
+
+        Unarmed and absent is a legitimate standalone world.
+        Armed and missing, stamped for the wrong day, or missing
+        a town or operating settlement raises: the failure to
+        fear isn't a crash, it's a live chain running
+        backbone-only for 360 days looking plausible.
+        """
+        if not self._births_enabled():
+            return None
+        snap = getattr(self, "_births_snapshot", None)
+        armed = bool(getattr(self, "_births_provider_expected", False))
+        if not isinstance(snap, dict):
+            if armed:
+                raise ValueError(
+                    "births snapshot absent in an armed demographics world")
+            return None
+        if int(snap.get("day", -1)) != int(expected_day):
+            raise ValueError(
+                f"births snapshot stamped day {snap.get('day')}, "
+                f"expected {expected_day}")
+        natural = snap.get("natural") or {}
+        missing = [t for t in self._union_towns() if t not in natural]
+        missing += [s.settlement_id for s in self.settlements
+                    if s.status == "operating"
+                    and s.settlement_id not in natural]
+        if missing:
+            raise ValueError(
+                f"births snapshot missing live places {missing}")
+        return snap
+
+    def _births_ingest(self, expected_day: int) -> None:
+        """Apply today's natural snapshot to settlement stock.
+
+        Runs inside demographics' publish, before _l3_before
+        captures the delta baseline. Towns derive their natural
+        term from the snapshot on every read, so only settlements
+        carry an applied counter; the delta form means a repeated
+        publish of the same day moves nothing twice.
+        """
+        snap = self._births_check_snapshot(expected_day)
+        if snap is None:
+            return
+        applied = self._births_dict("_births_applied")
+        for s in self.settlements:
+            if s.status != "operating":
+                continue
+            natural = float(snap["natural"][s.settlement_id])
+            delta = natural - float(applied.get(s.settlement_id, 0.0))
+            s.population += delta
+            applied[s.settlement_id] = natural
+
+    def _births_allocate_live(self, s, live: float, shares=None,
+                              loud: bool = True) -> dict:
+        """Allocate live stock pro-rata by positive migrant shares.
+
+        Negative-share towns get nothing, and their world ledger
+        doesn't move. No positive shares falls back to the
+        founding shares in the initial flow rows for this
+        settlement (seed_mix is cohort bands, not origins).
+        Neither is a loud error at closure, never an equal split;
+        voluntary return passes loud=False because a hand-built
+        settlement with no ledger and no founding rows simply
+        has nobody who can return, and its look-counters say so.
+        """
+        if live == 0.0:
+            return {}
+        raw = dict(s.migrants_by_origin if shares is None else shares)
+        pos = {t: float(v) for t, v in raw.items() if float(v) > 0}
+        if not pos:
+            founding: Dict[str, float] = {}
+            for row in getattr(self, "migration_flow", None) or []:
+                if (row.get("kind") == "initial"
+                        and row.get("destination_id") == s.settlement_id
+                        and float(row.get("moved", 0.0)) > 0):
+                    founding[row["origin_id"]] = (
+                        founding.get(row["origin_id"], 0.0)
+                        + float(row["moved"]))
+            pos = {t: v for t, v in founding.items() if v > 0}
+        if not pos:
+            if loud:
+                raise ValueError(
+                    f"births close: {s.settlement_id} holds {live} "
+                    "people with no positive migrant shares and no "
+                    "founding flow rows")
+            return {}
+        total = sum(pos.values())
+        return {t: live * v / total for t, v in pos.items()}
+
+    def _births_stash_retirement(self, s, kind: str, live: float,
+                                 ledger: dict, moved: dict,
+                                 host=None) -> None:
+        """Pending retirement info for demographics to fold in.
+
+        Expansion knows what the rows actually moved; demographics
+        owns the record. Applied natural moves live -> retired
+        here, at the call, or a re-formed settlement would inherit
+        a negative delta on its first ingest.
+        """
+        pending = getattr(self, "_births_pending_retirements", None)
+        if not isinstance(pending, list):
+            pending = self._births_pending_retirements = []
+        applied = self._births_dict("_births_applied")
+        retired = self._births_dict("_births_retired_applied")
+        own = float(applied.pop(s.settlement_id, 0.0))
+        retired[s.settlement_id] = (
+            float(retired.get(s.settlement_id, 0.0)) + own)
+        pending.append({
+            "kind": kind,
+            "settlement_id": s.settlement_id,
+            "settlement": s.name,
+            "day": int(self.day),
+            "live_at_call": float(live),
+            "migrants_by_origin_at_call": {
+                t: float(v) for t, v in ledger.items()},
+            "actual_moved_by_row": {
+                t: float(v) for t, v in moved.items()},
+            "actual_moved": float(sum(moved.values())),
+            "applied_natural": own,
+            "host_settlement_id": (
+                host.settlement_id if host is not None else None),
+        })
 
     def _l3_country(self, town: str) -> str:
         from world_sim.country_registry import get_registry
@@ -1066,10 +1280,21 @@ class ExpansionWorld:
                 ss = snap[s.settlement_id]
                 origins = list(dict.fromkeys(
                     list(s.origins) + list(ss["migrants_by_origin"])))
+                # Births-refill: the return basis is live stock
+                # allocated by positive migrant shares, so
+                # settlement-born people can leave too. The row
+                # records the ledger and the allocated basis both;
+                # off keeps the per-origin ledger as the basis.
+                basis = (self._births_allocate_live(
+                    s, float(ss["population"]),
+                    shares=ss["migrants_by_origin"], loud=False)
+                    if self._births_enabled() else {})
                 for t in origins:
                     if t not in towns:
                         continue
                     stock = float(ss["migrants_by_origin"].get(t, 0.0))
+                    live_basis = (float(basis.get(t, 0.0))
+                                  if self._births_enabled() else stock)
                     dif = float(hd[s.name]) - signals["hunger"][t]
                     ret_rows.append({
                         "origin_id": s.settlement_id, "destination_id": t,
@@ -1077,9 +1302,10 @@ class ExpansionWorld:
                         "signal_origin": float(hd[s.name]),
                         "signal_destination": signals["hunger"][t],
                         "mbo_stock_snapshot": stock,
+                        "live_basis_snapshot": live_basis,
                         "settlement_population_snapshot": ss["population"],
                         "caps_positive": bool(
-                            stock > 0 and ss["population"] > 0
+                            live_basis > 0 and ss["population"] > 0
                             and snap[t]["vacant"] * PERSONS_PER_UNIT > 0)})
             record["l3b"]["voluntary_return"] = {
                 "present": True,
@@ -1088,7 +1314,7 @@ class ExpansionWorld:
                 "evaluated": len(ret_rows),
                 "positive": sum(1 for r in ret_rows
                                 if r["differential"] > 0
-                                and r["mbo_stock_snapshot"] > 0),
+                                and r["live_basis_snapshot"] > 0),
                 "positive_caps": sum(
                     1 for r in ret_rows if r["differential"] > 0
                     and r["caps_positive"]),
@@ -1097,7 +1323,7 @@ class ExpansionWorld:
                     self, "_l3b_return_off", False):
                 for r in ret_rows:
                     amt = (L3_MOBILITY_K
-                           * max(0.0, r["mbo_stock_snapshot"])
+                           * max(0.0, r["live_basis_snapshot"])
                            * max(0.0, r["differential"]))
                     if amt <= 0:
                         continue
@@ -1113,6 +1339,9 @@ class ExpansionWorld:
                         "max_differential": r["differential"],
                         "differential_sum": r["differential"],
                         "mbo_stock_snapshot": r["mbo_stock_snapshot"],
+                        **({"live_basis_snapshot":
+                            r["live_basis_snapshot"]}
+                           if self._births_enabled() else {}),
                         "settlement_population_snapshot":
                             snap[sid]["population"],
                         "settlement_vacant_units_snapshot": snap[sid]["vacant"]})
@@ -1278,7 +1507,8 @@ class ExpansionWorld:
             **{k: r[k] for k in (
                 "origin_cap_persons", "origin_cap_kind",
                 "cohort_total_snapshot", "cohort_provider_present",
-                "mbo_stock_snapshot", "settlement_population_snapshot",
+                "mbo_stock_snapshot", "live_basis_snapshot",
+                "settlement_population_snapshot",
                 "settlement_vacant_units_snapshot",
                 "crowding_excess_persons", "initial_planned_persons",
                 "founding_share_basis") if k in r},
@@ -1722,6 +1952,12 @@ class ExpansionWorld:
                 f"re-checked daily")
             return False
         cand.status = "operating"
+        _bsnap = self._births_live_snapshot()
+        if _bsnap is not None:
+            # Founding today: natural zero, stated in the snapshot
+            # and the applied counter, never defaulted by a reader.
+            _bsnap["natural"][cand.settlement_id] = 0.0
+            self._births_dict("_births_applied")[cand.settlement_id] = 0.0
         cand.formed_day = self.day
         cand.days_in_stage = 0
         # Initial housing, paid by the settlement government.
@@ -1998,7 +2234,18 @@ class ExpansionWorld:
         # REGISTRY (phase 2): day-1 population from the cw Town
         # (the second entry towns have no services TOWN_POPULATION
         # entry — the old lookup KeyErrored on them).
-        return self._town_population(town) - self.migrants_by_origin.get(town, 0.0)
+        # Births-refill: (base - net migrants) + natural through
+        # yesterday, in exactly that order -- E0 measured 8,640
+        # town-days bit-exact this way and 1,125 different if the
+        # natural term moves inside the subtraction. No snapshot
+        # is the parent expression alone, not that expression
+        # plus 0.0, so standalone and off keep their bits.
+        backbone = (self._town_population(town)
+                    - self.migrants_by_origin.get(town, 0.0))
+        snap = self._births_live_snapshot()
+        if snap is None or town not in (snap.get("natural") or {}):
+            return backbone
+        return backbone + float(snap["natural"][town])
 
     def crowding_remaining(self, town: str) -> float:
         stock = self.housing.stocks[town]
@@ -2010,6 +2257,7 @@ class ExpansionWorld:
     # -- one day ----------------------------------------------------------
     def step(self) -> None:
         self.day = self.media.day + 1
+        self._births_check_snapshot(self.day)
         self.media.step()
         self.day = self.media.day
         # REGISTRY (phase 2): settlement -> country map on the
@@ -2275,6 +2523,147 @@ class ExpansionWorld:
             return
         self._replenish_rental()
 
+    def _births_close_settlement(self, s: Settlement, reason: str) -> None:
+        """Close on live stock: the rows move actual people.
+
+        The whole live amount goes back pro-rata by positive
+        migrant shares, so settlement-born people return with
+        everyone else and a negative-natural settlement returns
+        fewer than its ledger. The old L3 check (shares sum to
+        population) no longer holds by design; what replaces it
+        is sum(allocated) == live, checked before any row moves.
+        Zero live stock writes no rows and records anyway.
+        """
+        live = float(s.population)
+        if live < -1e-6:
+            raise ValueError(
+                f"births close: {s.settlement_id} live stock {live} "
+                "is negative beyond dust")
+        live = max(0.0, live)
+        ledger = dict(s.migrants_by_origin)
+        allocated = self._births_allocate_live(s, live) if live > 0 else {}
+        if abs(sum(allocated.values()) - live) > 1e-6:
+            raise ValueError(
+                f"births close: allocated {sum(allocated.values())} "
+                f"!= live stock {live}")
+        for town, back in allocated.items():
+            if back <= 0:
+                continue
+            self.migrants_by_origin[town] = (
+                self.migrants_by_origin.get(town, 0.0) - back)
+            st = self.housing.stocks[town]
+            want = back / PERSONS_PER_UNIT
+            occupied = min(max(0.0, st.vacant), want)
+            st.vacant -= occupied
+            st.rental_pop += occupied
+            self._record_flow(
+                s.settlement_id, town, "town", "return",
+                back, back, None, None, "none", 0.0,
+                extra={"channel": None, "differential": None,
+                       "signal_origin": None,
+                       "signal_destination": None,
+                       "max_differential": None,
+                       "differential_sum": None,
+                       "destination_cap_persons": None,
+                       "origin_request_total": None,
+                       "destination_request_total": None,
+                       "origin_cap_factor": 1.0,
+                       "destination_cap_factor": 1.0,
+                       "destination_vacant_snapshot": None,
+                       "vacant_units_occupied": occupied,
+                       "unhoused_units": want - occupied,
+                       "rental_units_freed": 0.0,
+                       "owner_units_freed": 0.0,
+                       "origin_occupied_pop_units": None,
+                       "origin_remaining_snapshot": None,
+                       "live_at_call": live,
+                       "mbo_stock_snapshot": float(ledger.get(town, 0.0)),
+                       "live_basis_snapshot": float(back)})
+        self._births_stash_retirement(s, "close", live, ledger, allocated)
+        s.migrants_by_origin = {t: 0.0 for t in self._union_towns()}
+        s.population = 0.0
+        for ent in s.enterprises:
+            ent.status = "closed"
+        if s.gov_treasury < 0:
+            s.debt_written_off = -s.gov_treasury
+            self.debt_written_off_total += s.debt_written_off
+        elif s.gov_treasury > 0:
+            s.surplus_on_close = s.gov_treasury
+            self.surplus_on_close_total += s.surplus_on_close
+        s.gov_treasury = 0.0
+        s.returned_total += live
+        self.returned_total += live
+        s.closed_day = self.day
+        s.closure_reason = reason
+        s.status = "closed"
+        self.closed_settlements += 1
+        self.events.append(
+            f"day {self.day}: SETTLEMENT CLOSED: {s.name} ({reason}); "
+            f"{live:,.0f} people returned to origins; "
+            f"debt written off ${s.debt_written_off:,.2f}, "
+            f"surplus recorded ${s.surplus_on_close:,.2f}")
+
+    def _births_merge_settlement(self, s: Settlement, host: Settlement) -> None:
+        """Merge on live stock.
+
+        The host gains everyone actually there, and its migrant
+        ledger gains the guest's ledger only, negatives included.
+        The host's applied natural stays its own, because the
+        guest's natural change arrived through the flow row and
+        counting it again as host natural would double it.
+        """
+        live = float(s.population)
+        if live < -1e-6:
+            raise ValueError(
+                f"births merge: {s.settlement_id} live stock {live} "
+                "is negative beyond dust")
+        live = max(0.0, live)
+        ledger = dict(s.migrants_by_origin)
+        moved = {host.settlement_id: live} if live > 0 else {}
+        if live > 0:
+            self._record_flow(
+                s.settlement_id, host.settlement_id, "settlement",
+                "merge", live, live, None, None, "none", 0.0,
+                extra={"channel": None, "differential": None,
+                       "signal_origin": None, "signal_destination": None,
+                       "max_differential": None, "differential_sum": None,
+                       "destination_cap_persons": None,
+                       "origin_request_total": None,
+                       "destination_request_total": None,
+                       "origin_cap_factor": 1.0,
+                       "destination_cap_factor": 1.0,
+                       "destination_vacant_snapshot": None,
+                       "vacant_units_occupied": 0.0, "unhoused_units": 0.0,
+                       "rental_units_freed": 0.0, "owner_units_freed": 0.0,
+                       "origin_occupied_pop_units": None,
+                       "origin_remaining_snapshot": None,
+                       "live_at_call": live})
+        self._births_stash_retirement(
+            s, "merge", live, ledger, moved, host=host)
+        for town, amt in ledger.items():
+            host.migrants_by_origin[town] = (
+                host.migrants_by_origin.get(town, 0.0) + amt)
+        host.population += live
+        host.migrants_total += live
+        host.gov_treasury += s.gov_treasury
+        host.gov_merged_total += s.gov_treasury
+        moved_ents = [e for e in s.enterprises if e.status != "closed"]
+        host.enterprises.extend(moved_ents)
+        s.migrants_by_origin = {t: 0.0 for t in self._union_towns()}
+        s.population = 0.0
+        s.gov_treasury = 0.0
+        for ent in s.enterprises:
+            if ent not in moved_ents:
+                ent.status = "closed"
+        s.closed_day = self.day
+        s.closure_reason = "merged"
+        s.merged_into = host.name
+        s.status = "closed"
+        self.merged_settlements += 1
+        self.events.append(
+            f"day {self.day}: SETTLEMENT MERGED: {s.name} into "
+            f"{host.name} ({live:,.0f} people)")
+
     def _close_settlement(self, s: Settlement, reason: str) -> None:
         """Close a settlement: population returns to origins by
         net migrant share, enterprises close, treasury settles
@@ -2282,6 +2671,8 @@ class ExpansionWorld:
         transferred to the backbone).  Ledger-conserving:
         migrants_by_origin falls by the returned amount, so
         origin-remaining rises by exactly that amount."""
+        if self._births_enabled():
+            return self._births_close_settlement(s, reason)
         returned = s.population
         shares = dict(s.migrants_by_origin)
         if self._l3_enabled() and abs(sum(shares.values()) - returned) > 1e-6:
@@ -2364,6 +2755,8 @@ class ExpansionWorld:
         treasury identity stays exact); the host's own
         revenue/spending history is not polluted with the
         absorbed settlement's history."""
+        if self._births_enabled():
+            return self._births_merge_settlement(s, host)
         moved = s.population
         if self._l3_enabled() and abs(
                 sum(s.migrants_by_origin.values()) - moved) > 1e-6:
@@ -2471,13 +2864,37 @@ class ExpansionWorld:
         # check is identical to the old one.
         from world_sim.country_registry import get_registry
         _reg = get_registry(self.cw)
+        # Births-refill: the expectation is day 1 plus the
+        # snapshot's natural, never the sum over places still live
+        # at validate time. On a closure day the closed
+        # settlement's natural change lives in the towns' migrant
+        # ledger, so a live-place sum would fail by exactly the
+        # retired amount. The snapshot froze live and retired
+        # natural at publication, which is why it closes.
+        _bsnap = self._births_live_snapshot()
+        def _country_natural(_cid, _etowns):
+            if _bsnap is None:
+                return 0.0
+            _nat = _bsnap.get("natural") or {}
+            _out = sum(float(_nat.get(t, 0.0)) for t in _etowns)
+            _by_id = {s.settlement_id: s for s in self.settlements}
+            for _sid, _v in _nat.items():
+                _s = _by_id.get(_sid)
+                if _s is not None and self._settlement_country(_s) == _cid:
+                    _out += float(_v)
+            for _sid, _v in (_bsnap.get("retired_natural") or {}).items():
+                _s = _by_id.get(_sid)
+                if _s is not None and self._settlement_country(_s) == _cid:
+                    _out += float(_v)
+            return _out
         for _entry in _reg.entries_in_order():
             _etowns = _entry.towns
             _eset = [s for s in self.settlements
                      if self._settlement_country(s) == _entry.country_id]
             _etotal = (sum(self.remaining_population(t) for t in _etowns)
                        + sum(s.population for s in _eset))
-            _eday1 = sum(self._town_population(t) for t in _etowns)
+            _eday1 = (sum(self._town_population(t) for t in _etowns)
+                      + _country_natural(_entry.country_id, _etowns))
             if abs(_etotal - _eday1) > 1.0:
                 gaps.append(f"population does not conserve in "
                             f"{_entry.country_id}: {_etotal:,.2f} != {_eday1:,.2f}")
@@ -2486,7 +2903,9 @@ class ExpansionWorld:
                               f"{_entry.country_id}: {_etotal:,.0f} = {_eday1:,.0f}")
         total = sum(self.remaining_population(t) for t in self._union_towns()) + sum(
             s.population for s in self.settlements)
-        _day1 = sum(self._town_population(t) for t in self._union_towns())
+        _day1 = (sum(self._town_population(t) for t in self._union_towns())
+                 + (float(_bsnap.get("global_natural", 0.0))
+                    if _bsnap is not None else 0.0))
         if abs(total - _day1) > 1.0:
             gaps.append(f"population does not conserve: {total:,.2f} != "
                         f"{_day1:,.2f}")

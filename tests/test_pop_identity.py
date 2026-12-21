@@ -80,13 +80,21 @@ def test_step_dispatch_retires_closed_settlement():
     # L3b: no flat daily inflow and no food layer here, so the
     # settlement holds exactly the people its flow row brought.
     assert pop_before_close == POP
-    mbo_before = exp.migrants_by_origin.get(origin, 0.0)
-    exp._close_settlement(s, "treasury distress")
-    assert exp.migrants_by_origin.get(origin, 0.0) == pytest.approx(
-        mbo_before - pop_before_close, abs=1e-6)
+    # Births-refill: the close runs inside the next step, the way
+    # the lifecycle actually calls it, after that morning's ingest
+    # put day 1's natural change into the stock. Closing by hand
+    # between steps would strand that increment in the cohorts --
+    # an off-phase call, not the mechanism under test.
+    tc = world.settlement_cohorts["Test Settlement"]
+    live_at_close = POP + (tc.births_total - tc.deaths_total)
+    s.gov_treasury = -6000.0
+    s.lifecycle_distress_days = 29
+    world.step()
     assert s.status == "closed"
     assert float(s.population) == 0.0
-    world.step()
+    returned = [r for r in exp.migration_flow if r["kind"] == "return"]
+    assert sum(r["moved"] for r in returned) == pytest.approx(
+        live_at_close, abs=1e-6)
     assert "Test Settlement" not in world.settlement_cohorts
     assert len(world.settlement_retirements) == 1
     rec = world.settlement_retirements[0]
@@ -97,8 +105,8 @@ def test_step_dispatch_retires_closed_settlement():
     assert rec["final_delta"] == pytest.approx(
         -pop_before_close, abs=1e-6)
     assert _gap(world) == pytest.approx(0.0, abs=1e-4)
-    # (Origin regain asserted at close above; inter-town flow
-    # moves net mbo again on the following step.)
+    assert abs(rec["cohort_total_at_removal"]) <= 1e-6
+    assert rec["actual_moved"] == pytest.approx(live_at_close, abs=1e-6)
 
 
 def test_retire_off_control_reproduces_jump():

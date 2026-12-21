@@ -301,9 +301,11 @@ def test_backbone_declaration_net_flow_identity():
     assert abs(s.population - net) <= TOL
     doc = inspect.getsource(
         DemographicsWorld.migration_flow_reconciliation)
-    assert "cumulative net migrants" in doc
+    # Births-refill re-ruled the declaration: net flow plus
+    # applied natural, with the old form exact under off.
+    assert "cumulative net flow plus applied natural" in doc
     assert "natural change" in doc
-    assert "never settlement" in doc
+    assert "_births_off" in doc
     # No natural-change rows in the flow record.
     assert {r["kind"] for r in exp.migration_flow} <= {
         "initial", "daily", "return", "merge"}

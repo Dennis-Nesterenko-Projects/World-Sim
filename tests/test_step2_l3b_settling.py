@@ -427,8 +427,11 @@ def test_real_path_return_through_live_food_chain():
     assert {r["destination_id"] for r in rows} <= {
         t for t in TOWNS if hd[s.name] - hd[t] > 0}
     for r in rows:
+        # Births-refill: the basis is allocated live stock, and
+        # the row carries the ledger beside it.
         assert r["requested"] == pytest.approx(
-            K * r["mbo_stock_snapshot"] * r["differential"], rel=1e-9)
+            K * r["live_basis_snapshot"] * r["differential"], rel=1e-9)
+        assert "mbo_stock_snapshot" in r
         assert r["moved"] == pytest.approx(
             r["requested"] * r["origin_cap_factor"]
             * r["destination_cap_factor"], rel=1e-9)

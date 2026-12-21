@@ -38,6 +38,7 @@ def records():
     demo = DemographicsWorld(seed=20261024)
     towns = list(demo.exp._union_towns())
     prev_natural = sum(demo.natural_change_by_town(t) for t in towns)
+    prev_settlement_natural = 0.0
     rows = []
     for _day in range(1, DAYS + 1):
         demo.step()
@@ -66,10 +67,12 @@ def records():
             "settlement_natural": sum(
                 tc.births_total - tc.deaths_total
                 for tc in demo.settlement_cohorts.values()),
+            "prev_settlement_natural": prev_settlement_natural,
             "displaced_groups": len(displaced),
             "displaced_size": sum(float(g.size) for g in displaced),
         })
         prev_natural = cur_natural
+        prev_settlement_natural = rows[-1]["settlement_natural"]
     return rows
 
 
@@ -120,22 +123,25 @@ def test_town_record_lag_identity_exact_daily(records):
         lag_term = row["cur_natural"] - row["prev_natural"]
         lhs = row["reader"] - row["town_record"] - row["settlement_term"]
         assert abs(lhs - lag_term) <= TOL
-        # Refresh is live exact at lag 1: remaining + lagged natural.
-        assert abs(row["town_record"]
-                   - (row["remaining"] + row["prev_natural"])) <= TOL
+        # Refresh is live exact at lag 1: since births-refill the
+        # record is live remaining alone, lagged natural inside it.
+        assert abs(row["town_record"] - row["remaining"]) <= TOL
 
 
 def test_backbone_settlement_declared_noncanonical_decomposition(records):
     doc = DemographicsWorld.canonical_population_total.__doc__
     assert "NOT canonical" in doc
-    assert "No backbone identity" in doc
-    # Decomposition: settlement cohorts carry migration plus their
-    # own natural change; the backbone stock counts migrants only,
-    # so the gap between them is settlement natural change. This
-    # decomposes the gap; it claims no backbone identity.
+    assert "living stock" in doc
+    # Decomposition, re-derived by births-refill: backbone stock
+    # carries natural change through yesterday, so the gap to the
+    # cohorts is today's settlement natural increment alone. The
+    # founding day counts too -- its prior natural is zero, and
+    # the increment is that day's cohort step.
     for row in records:
         gap = row["settlement_term"] - row["backbone_settlement"]
-        assert abs(gap - row["settlement_natural"]) <= TOL
+        increment = (row["settlement_natural"]
+                     - row["prev_settlement_natural"])
+        assert abs(gap - increment) <= TOL
 
 
 def test_displaced_zero_filed_gp10_open_no_effect_claim(records):

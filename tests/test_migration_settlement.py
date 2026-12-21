@@ -65,7 +65,15 @@ def _run_with_filled_settlement(days):
         if not filled:
             ops = [x for x in exp.settlements if x.status == "operating"]
             if ops:
-                assert ops[0].population == INITIAL_MIGRANTS
+                # Births STOP (register 6199): founding moment,
+                # natural change zero today. Founding shares split
+                # live remaining now, so the sequential sum in
+                # origin order carries ~6e-14 of addition dust;
+                # 1e-6 is the lane's people tolerance, and exact
+                # float equality on a sum of shares was never a
+                # claim about the sim. The court line stays exact.
+                assert abs(ops[0].population
+                           - INITIAL_MIGRANTS) <= 1e-6
                 assert ops[0].population < COURT_POP_MIN
                 exp._move_migrants(
                     ops[0], {TOWN_IRON: target - ops[0].population},
@@ -106,6 +114,7 @@ def test_replenishment_creates_no_population():
     for _ in range(75):
         w._pop_growth_ready = True
         w.step()
+    # Standalone expansion: no natural snapshot, so 27,000 exact.
     total = sum(w.remaining_population(t) for t in TOWNS) + sum(
         s.population for s in w.settlements)
     assert abs(total - 27000.0) <= 1.0
@@ -158,6 +167,7 @@ def test_closure_returns_population_and_reconciles():
     assert s.debt_written_off == 6000.0
     after_remaining = sum(w.remaining_population(t) for t in TOWNS)
     assert abs((after_remaining - before_remaining) - 900.0) < 1e-9
+    # Standalone close: live stock is the ledger here, 27,000.
     total = after_remaining + sum(x.population for x in w.settlements)
     assert abs(total - 27000.0) <= 1.0
 
@@ -398,34 +408,65 @@ def test_unassisted_settlement_forms_no_institutions():
 
     The helper's precondition assert fires once, at the founding
     moment; nothing else measured the absence over a run. This
-    control does: one unassisted settlement, founding size
-    throughout, no settlement-day at or above COURT_POP_MIN,
-    courts, utilities and telecom all zero. When Step 3 someday
-    makes settlements grow, this fails loud -- un-assist the
-    scenarios above instead of lowering a threshold.
+    control does: one unassisted settlement, founding ledger
+    throughout with the living stock moving only by applied
+    natural change (births-refill, register 6199 -- "founding
+    size throughout" was the bug wearing a test's clothes, since
+    the cohorts always held those people), no settlement-day at
+    or above COURT_POP_MIN, courts, utilities and telecom all
+    zero. The daily identity is what keeps this honest: a final
+    value alone could pass on a world where births never arrive.
+    When Step 3 someday makes settlements grow, this fails loud
+    -- un-assist the scenarios above instead of lowering a
+    threshold.
     """
     w = SettlementBackboneWorld(seed=20261024)
     exp = w._find_obj("ExpansionWorld")
     settlement_days = 0
     days_at_threshold = 0
     max_population = 0.0
+    max_identity = 0.0
+    max_ledger_drift = 0.0
+    applied_final = {}
     for _ in range(150):
         w.step()
+        applied = getattr(exp, "_births_applied", {}) or {}
         for s in exp.settlements:
             if s.status == "operating":
                 settlement_days += 1
                 max_population = max(max_population, s.population)
                 days_at_threshold += s.population >= COURT_POP_MIN
+                ledger = sum(s.migrants_by_origin.values())
+                own = float(applied.get(s.settlement_id, 0.0))
+                applied_final[s.settlement_id] = own
+                # Living stock is the founding ledger plus the
+                # natural change applied through yesterday, every
+                # day, and the ledger itself never moves: no
+                # inflow, no return, stated as the measured fact.
+                max_identity = max(
+                    max_identity, abs(s.population - (ledger + own)))
+                max_ledger_drift = max(
+                    max_ledger_drift, abs(ledger - INITIAL_MIGRANTS))
     s = w.settlement_backbone_summary()
     filed = {"settlement_days": settlement_days,
              "days_at_threshold": days_at_threshold,
              "max_population": max_population,
+             "max_identity": max_identity,
+             "max_ledger_drift": max_ledger_drift,
+             "applied_natural": applied_final,
              "courts": s["courts_operating"],
              "utilities": s["utilities_operating"],
              "telecom": s["telecom_operating"]}
     assert s["settlements_operating"] >= 1, filed
     assert settlement_days > 0, filed
-    assert max_population == INITIAL_MIGRANTS, filed
+    assert max_identity <= 1e-6, filed
+    assert max_ledger_drift <= 1e-6, filed
+    # Look-counter with teeth: natural change really reached the
+    # settlement (positive as measured; the magnitude lives in
+    # proof evidence, never asserted here).
+    assert applied_final and all(v > 0.0
+                                 for v in applied_final.values()), filed
+    assert max_population < COURT_POP_MIN, filed
     assert days_at_threshold == 0, filed
     assert s["courts_operating"] == 0, filed
     assert s["utilities_operating"] == 0, filed

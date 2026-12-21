@@ -8,15 +8,27 @@ real writer and Phase 1b's pilot. Phase 1b's gate stays OPEN through
 this item. The honest status line is "refresh + mapping table +
 interface; writer pending Step 3" -- never "Phase 1b complete".
 
-REFRESH IDENTITY (tribunal Q-PR-1, corrected -- the draft's literal
-identities are WRONG and corrupt remaining_population on day 2 without
-base-pinning)::
+REFRESH IDENTITY (tribunal Q-PR-1, re-derived by births-refill,
+register 6193-6197)::
 
-    Town.population(t) = remaining_population(t) + natural_change(t)
+    armed:    Town.population(t) = remaining_population(t)
+    unarmed:  Town.population(t) = remaining_population(t)
+                                    + natural_change(t)
 
-where natural_change(t) is that town's cumulative births minus deaths
-from its demographics cohorts, and remaining_population(t) is the
-PINNED migration base minus net migrants. The base is pinned at
+The armed form is the whole identity, full stop, because remaining
+already carries natural change through yesterday plus today's
+flows: demographics publishes the natural snapshot before the base
+step and expansion derives remaining as (pinned base - net
+migrants) + natural, in that order. Adding natural change here
+again would double-count by the full cumulative term. The lag
+hasn't moved -- the record still trails the cohorts by exactly
+today's natural increment, because today's cohort step hasn't run
+when the refresh writes -- but now the lag is the only difference
+between the record and cohort truth, stated as an identity rather
+than absorbed as slop. The unarmed/off form keeps the parent
+formula exact: natural_change(t) is cumulative births minus deaths
+from the cohorts, and remaining is the PINNED migration base minus
+net migrants. The base is pinned at
 creation (ExpansionWorld._migration_base, built at init from the live
 population, which equals the seed value on fresh worlds) and
 _town_population reads the base, never the live refreshed value.
@@ -107,8 +119,9 @@ from typing import Any, Dict, List
 def refresh_town_populations(exp: Any, demographics: Any) -> Dict[str, float]:
     """Refresh every backbone town's Town.population record, daily.
 
-    Identity (tribunal Q-PR-1): remaining + natural, with the migration
-    base pinned. ``exp`` is the ExpansionWorld (owner of
+    Identity: live remaining alone when the births snapshot is
+    armed, remaining + natural otherwise, with the migration
+    base pinned either way. ``exp`` is the ExpansionWorld (owner of
     remaining_population and migrants_by_origin); ``demographics`` is
     the DemographicsWorld (owner of the cohorts). The natural term is
     through the last completed cohort step (day d-1 when called from
@@ -131,10 +144,15 @@ def refresh_town_populations(exp: Any, demographics: Any) -> Dict[str, float]:
             # IS the creation value).
             base_map[town] = exp._town_population(town)
         town_obj = exp.cw.towns[town]
-        town_obj.population = (
-            exp.remaining_population(town)
-            + demographics.natural_change_by_town(town)
-        )
+        _snap = (exp._births_live_snapshot()
+                 if hasattr(exp, "_births_live_snapshot") else None)
+        if _snap is not None and town in (_snap.get("natural") or {}):
+            town_obj.population = exp.remaining_population(town)
+        else:
+            town_obj.population = (
+                exp.remaining_population(town)
+                + demographics.natural_change_by_town(town)
+            )
         refreshed[town] = town_obj.population
     return refreshed
 
