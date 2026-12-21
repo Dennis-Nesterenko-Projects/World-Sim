@@ -952,6 +952,51 @@ def facility_can_hold(facility: CFacility, good: str) -> bool:
     return required <= set(facility.provisions)
 
 
+SPONSOR_PAYMENT_KINDS = ("daily", "seed", "premises", "subsidy", "topup")
+
+
+def sponsor_total_check(rows):
+    """Total debits vs total payments over sponsor payment rows,
+    with the tolerance derived from the rows themselves
+    (register 6202-6204, Seat B's form).
+
+    Returns (debits, payments, gap, tolerance), where gap is
+    debits - payments. Each row is after = fl(before - amount),
+    so its rounding error is bounded by half an ulp of after,
+    and reading before - after back costs another half an ulp
+    of that difference. The tolerance is the sum of those two
+    terms over every payment row; every term comes from the row
+    itself, and there's no dial anywhere in it. Both sums use
+    math.fsum, which removes the summation-error term from the
+    derivation entirely rather than merely shrinking it.
+
+    The flat 1e-6 this replaces was already false at 720 days
+    (measured gap -1.528e-6 over 150,266 rows against a derived
+    bound of 2.326e-5, with zero per-row violations in either
+    measured cell), and a flat widening would only have
+    scheduled the same argument again at 1080 days, because
+    rows grow a few hundred a day and balances cross binades.
+    A sqrt(n) form is refuted by the same data: observed gaps
+    run 4.4-8.5x sqrt(n) x worst-per-row, because the row
+    errors are biased, not independent. The derived bound still
+    has teeth -- it sits over 400x below a cent, a single
+    $0.001 forgery is 43x it, and 26 rows shaved by 0.9e-6 each
+    already exceed it, which is exactly the systematic shaving
+    the per-row 1e-6 checks can't see. Those per-row checks stay
+    unmoved; the worst measured row is 4.6e-10.
+    """
+    payment_rows = [r for r in rows
+                     if r.decision_kind in SPONSOR_PAYMENT_KINDS]
+    debits = math.fsum(r.sponsor_cash_before - r.sponsor_cash_after
+                       for r in payment_rows)
+    payments = math.fsum(float(r.amount) for r in payment_rows)
+    tolerance = math.fsum(
+        0.5 * math.ulp(float(r.sponsor_cash_after))
+        + 0.5 * math.ulp(r.sponsor_cash_before - r.sponsor_cash_after)
+        for r in payment_rows)
+    return debits, payments, debits - payments, tolerance
+
+
 class ConstructionWorld:
     """Emergent world with a real construction loop."""
 
@@ -6188,7 +6233,7 @@ class ConstructionWorld:
         checks.append(
             f"sponsor funding: ${self._sponsor_paid_total():,.0f} paid "
             f"({len(_rows)} decisions)")
-        _pay_kinds = ("daily", "seed", "premises", "subsidy", "topup")
+        _pay_kinds = SPONSOR_PAYMENT_KINDS
         for _r in _rows:
             if _r.decision_kind == "found":
                 if abs(_r.sponsor_cash_before - _r.sponsor_cash_after) > 1e-6:
@@ -6212,14 +6257,27 @@ class ConstructionWorld:
                         f"sponsor debit "
                         f"${_r.sponsor_cash_before - _r.sponsor_cash_after:,.2f} "
                         f"!= payment ${_r.amount:,.2f}")
-        _debits = sum((_r.sponsor_cash_before - _r.sponsor_cash_after)
-                      for _r in _rows if _r.decision_kind in _pay_kinds)
-        _payments = sum(_r.amount for _r in _rows
-                        if _r.decision_kind in _pay_kinds)
-        if abs(_debits - _payments) > 1e-6:
+        # Sponsor lane (6202-6204): the total derives its
+        # tolerance from its rows (sponsor_total_check). This
+        # correction is unconditional, not under the market's
+        # _sponsor_off flag -- it's a validator form fix, and
+        # keeping a known-false flat tolerance alive behind a
+        # switch would make the off control fail for a reason
+        # that has nothing to do with the mechanism. The parent
+        # gap is reproduced in a fixture instead. Bound and
+        # actual gap are published so a proof can file both
+        # without recomputing them differently.
+        _debits, _payments, _gap, _tol = sponsor_total_check(_rows)
+        self._sponsor_total_validation = {
+            "rows": sum(1 for _r in _rows
+                        if _r.decision_kind in _pay_kinds),
+            "debits": _debits, "payments": _payments,
+            "gap": _gap, "tolerance": _tol}
+        if abs(_gap) > _tol:
             gaps.append(
                 f"sponsor decisions: total debits ${_debits:,.2f} "
-                f"!= total payments ${_payments:,.2f}")
+                f"!= total payments ${_payments:,.2f} "
+                f"(gap {_gap:.3e} > derived tolerance {_tol:.3e})")
         _paid_by_site: Dict[str, float] = {}
         for _r in _rows:
             if _r.decision_kind == "daily" and _r.site_id:

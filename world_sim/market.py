@@ -228,6 +228,17 @@ BASE_HANDLING = 0.50  # $/unit, tabled (design leaves it undefined)
 SUCCESSOR_GOODS = ("tools", "housing_material")
 SUCCESSOR_PREMISES_DAYS = 3
 SUCCESSOR_PREMISES_DAILY = 50.0
+# Sponsor lane (register 6202-6204): the first blocking reason a
+# warehouse-channel scan can record, in gate order, and the
+# reasons a formation can wait. Sponsor cash is not among them
+# any more -- the picker asks every qualifying producer and then
+# the town government -- but "no_sponsor" stays in the wait
+# enumeration so its counter files 0 instead of disappearing.
+SUCCESSOR_BLOCK_REASONS = (
+    "cond1", "existing", "warehouse_stock", "store_capacity",
+    "no_sellers", "headroom", "no_clearing", "storage_rate")
+FORMATION_WAIT_REASONS = (
+    "no_flow", "headroom", "no_sellers", "no_sponsor")
 # Tax incidence (register 6139): goods bought for resale in the
 # same form carry no _transfer tax; final consumption is taxed
 # once, buyer-borne (successor retail today); intermediate
@@ -1152,6 +1163,20 @@ class MarketWorld:
         self.successor_pair_history: Dict[Tuple[str, str, str, str, str], List[Dict[str, object]]] = {}
         self.successor_watermarks: Dict[Tuple[str, str, str, str, str], int] = {}
         self._successor_contracts_off = False
+        # Sponsor lane (6202-6204): one off flag restores the
+        # parent whole (single max-capacity pick at both sites,
+        # no backstop, no job condition, staff off mean unfilled,
+        # silent successor gate, parent scan records). The
+        # validate total form in construction.py is NOT under
+        # this flag -- it is a validator correction, disclosed.
+        # Block/wait counters start at 0 for every reason, so a
+        # reason that never fires files as 0 with its
+        # look-counter rather than vanishing.
+        self._sponsor_off = False
+        self.successor_block_counts: Dict[str, int] = {
+            r: 0 for r in SUCCESSOR_BLOCK_REASONS}
+        self.formation_wait_counts: Dict[str, int] = {
+            r: 0 for r in FORMATION_WAIT_REASONS}
         self.transfer_needs_reader = TransferNeedsReader()
 
     def _ensure_state(self) -> None:
@@ -5263,40 +5288,140 @@ class MarketWorld:
                     self._sc_close_day(c, day, owner, dist_comp, reg)
 
 
+    def _sponsor_counter(self, name: str, reasons, reason: str) -> None:
+        """Count one named block/wait reason (lazy init: bare
+        worlds and pre-lane checkpoints lack the counter dicts)."""
+        counts = getattr(self, name, None)
+        if counts is None:
+            counts = {r: 0 for r in reasons}
+            setattr(self, name, counts)
+        counts[reason] = counts.get(reason, 0) + 1
+
+    def _pick_distributor_sponsor(self, town, good, reg):
+        """The one distributor sponsor pick, shared by both sites
+        (register 6202-6204).
+
+        Returns (sponsor_id, sponsor_kind, rule_fired, company),
+        where company is the registry Company for a company pick
+        and None for the town government, or None when no sponsor
+        exists. The form copies the power picker
+        (construction._pick_site_sponsor): producers whose
+        registry company exists, is not a lantern (lantern cash
+        is a mirror, so debiting it would show the seed spent
+        and not spent at once), is not closed, and holds at
+        least DISTRIBUTOR_SEED; the max effective capacity among
+        those wins, with ties keeping the existing max order
+        (52 census attempts tied exactly at the top, so a new
+        sort would move canonical picks for no reason). Where
+        the old max-capacity producer qualified, this returns
+        that same producer. No qualifying producer means the
+        town government, deficits included, in the
+        town_{town.lower()} form -- the market distributor was
+        the only seed in the sim with no fallback, and requiring
+        a shortage town's producers to fund the paid outlet out
+        of earnings the outlet is supposed to make possible is a
+        coordination failure written as a cash gate.
+
+        Under _sponsor_off this is the parent pick exactly: the
+        single max-capacity producer, its company, cash >= seed
+        or nobody. The duplicated pick the successor gate used
+        to carry is gone in both modes, which is what makes the
+        off switch an honest parent control rather than two
+        controls that can drift apart.
+        """
+        sellers = self._producers(town, good)
+        if not sellers or reg is None:
+            return None
+        if getattr(self, "_sponsor_off", False):
+            sponsor_op = max(sellers,
+                             key=lambda op: op.effective_capacity)
+            sponsor = reg.company_for_source(sponsor_op.entity_id)
+            if sponsor is None or sponsor.cash < DISTRIBUTOR_SEED:
+                return None
+            return (sponsor.entity_id, "company", "company-pick",
+                    sponsor)
+        qualifying = []
+        for op in sellers:
+            comp = reg.company_for_source(op.entity_id)
+            if (comp is not None and comp.kind != "lantern"
+                    and getattr(comp, "status", "operating") != "closed"
+                    and float(comp.cash) >= DISTRIBUTOR_SEED):
+                qualifying.append((op, comp))
+        if qualifying:
+            _op, comp = max(
+                qualifying, key=lambda oc: oc[0].effective_capacity)
+            return (comp.entity_id, "company", "company-pick", comp)
+        return (f"town_{town.lower()}", "government",
+                "government-backstop", None)
+
     def _successor_scan_ok(self, town, good, day, scan, reg) -> bool:
         """Warehouse-channel formation gate (register 6129):
         cond1 verbatim + operating warehouse stock > 0 +
         operating store cap_rem > 0 + no operating/pending
         distributor + sponsor cash >= seed + staff headroom
         >= 2 + storage rate town_fee x clearing < 0.50 that
-        day (per-day gate; >= 0.50 blocks that scan only)."""
-        if not scan["cond1"]:
+        day (per-day gate; >= 0.50 blocks that scan only).
+
+        Sponsor lane (6202-6204): the sponsor leg is the shared
+        _pick_distributor_sponsor, so sponsor cash can no longer
+        block a successor formation -- it was the only thing
+        that ever did in 720 census days, and 19 silent days
+        cost one pair its distributor for 600 days. Every scan
+        now records its first blocking reason in
+        scan["block_reason"] ("" when the gate passes) and the
+        world counter counts it; that silence can't happen
+        again. The job-existence condition deliberately does
+        not apply here: this gate already requires warehouse
+        stock > 0 and store capacity > 0, and moving existing
+        stock when recent supply is 0 is precisely its job.
+        Under _sponsor_off the gate is silent again, parent
+        scan records included.
+        """
+        _off = getattr(self, "_sponsor_off", False)
+        if not _off:
+            scan["block_reason"] = ""
+
+        def _block(reason: str) -> bool:
+            if not _off:
+                scan["block_reason"] = reason
+                self._sponsor_counter(
+                    "successor_block_counts",
+                    SUCCESSOR_BLOCK_REASONS, reason)
             return False
+
+        if not scan["cond1"]:
+            return _block("cond1")
         if any(d.town == town and d.good == good
                and d.status != "closed"
                for d in self.distributors.values()):
-            return False
+            return _block("existing")
         wh_stock = sum(
             float(f.stock.get(good, 0.0))
             for f in self.cw.facilities.values()
             if f.town == town and f.kind == "warehouse"
             and f.status == "operating")
         if wh_stock <= 0:
-            return False
+            return _block("warehouse_stock")
         store_cap_rem = sum(
             self.cw.warehouse_capacity_remaining(f, good)
             for f in self.cw.facilities.values()
             if f.town == town and f.kind == "store"
             and f.status == "operating")
         if store_cap_rem <= 0:
-            return False
+            return _block("store_capacity")
         sellers = self._producers(town, good)
         if not sellers or reg is None:
+            return _block("no_sellers")
+        picked = self._pick_distributor_sponsor(town, good, reg)
+        if picked is None:
+            # Off mode only: the parent single pick found nobody.
+            # On, the town government always answers, so there is
+            # no sponsor-cash block reason to record.
             return False
-        sponsor_op = max(sellers, key=lambda op: op.effective_capacity)
-        sponsor = reg.company_for_source(sponsor_op.entity_id)
-        if sponsor is None or sponsor.cash < DISTRIBUTOR_SEED:
-            return False
+        if not _off:
+            scan["sponsor_id"] = picked[0]
+            scan["sponsor_kind"] = picked[1]
+            scan["sponsor_rule"] = picked[2]
         try:
             led = self.cw.ledgers[town]
             pool = float(getattr(led, "labour_pool", 0.0))
@@ -5307,15 +5432,17 @@ class MarketWorld:
                             led, "construction_skilled", 0.0)))
             headroom = max(0.0, pool - employed)
             if pool > 0 and headroom < DISTRIBUTOR_MIN_STAFF:
-                return False
+                return _block("headroom")
         except Exception:
             pass
         clearing = self._last_clearing.get((town, good))
         if clearing is None or clearing <= 0:
-            return False
+            return _block("no_clearing")
         rate = float(scan.get("local_fee", 0.01)) * clearing
         scan["storage_rate"] = rate
-        return rate < BASE_HANDLING
+        if rate >= BASE_HANDLING:
+            return _block("storage_rate")
+        return True
 
     def _food_stock_cap(self, town: str) -> float:
         """Realizable food stock cap for (town, food).
@@ -5484,6 +5611,16 @@ class MarketWorld:
         surplus_days = sum(1 for h in hist if h[6])
         mean_unfilled = sum(h[2] for h in hist) / len(hist)
         mean_demand = sum(h[3] for h in hist) / len(hist)
+        # Sponsor lane (6202-6204): real supply over the same
+        # trailing window, exact and unrounded. A tuple's
+        # balance is supply - demand, so balance + demand is
+        # that day's supply; today is already in hist on both
+        # paths (the appended tuple at step 5, the synthetic
+        # today tuple on the live-surplus hook). The clamp hides
+        # nothing canonical -- E0 checked 3,300 tuple-days and
+        # found no negative supply under it.
+        window_supply = sum(max(0.0, h[1] + h[3]) for h in hist)
+        mean_supply = window_supply / len(hist)
         cond1 = (unmet_days >= NICHE_MIN_UNMET_DAYS
                  and mean_demand > 0
                  and mean_unfilled >= NICHE_MIN_UNFILLED_SHARE
@@ -5598,7 +5735,7 @@ class MarketWorld:
         formation_path = ("live-surplus" if live_surplus_path
                           else "intermediation-shortage"
                           if intermediation else "arbitrage")
-        return {
+        record = {
             "day": day, "town": town, "good": good,
             "unmet_days": unmet_days, "surplus_days": surplus_days,
             "mean_unfilled": round(mean_unfilled, 2),
@@ -5622,6 +5759,13 @@ class MarketWorld:
             # fee, not a hardcoded one.
             "local_fee": local_fee, "road_factor": road,
             "formed": False}
+        if not getattr(self, "_sponsor_off", False):
+            # Exact, never rounded: the job condition and the
+            # staff formula read these, and the proof harness
+            # recomputes both from the published window.
+            record["window_supply"] = window_supply
+            record["mean_supply"] = mean_supply
+        return record
 
     def _scan_distributors(self, day: int, reg) -> None:
         if reg is None:
@@ -5673,36 +5817,91 @@ class MarketWorld:
 
     def _form_distributor(self, town: str, good: str, day: int, reg,
                           scan: Dict[str, object]) -> bool:
+        # Sponsor lane order (6202-6204), kept honest: job
+        # condition first, then picker, then hire, then debit.
+        # A headroom failure therefore takes no cash from
+        # anyone, government included.
+        _off = getattr(self, "_sponsor_off", False)
+        _path = str(scan.get("formation_path", "arbitrage"))
+
+        def _wait(reason: str) -> bool:
+            if not _off:
+                scan["wait_reason"] = reason
+                self._sponsor_counter(
+                    "formation_wait_counts",
+                    FORMATION_WAIT_REASONS, reason)
+            return False
+
+        if not _off and _path != "warehouse-channel":
+            # Job-existence condition, flow paths only. Zero is
+            # the only threshold principle supplies -- any number
+            # above it picked from census survivors would be a
+            # viability bar smuggled into code -- and it closes
+            # the hole the backstop would otherwise fund on some
+            # other trajectory. It blocked zero canonical
+            # formations and zero nobody attempts on master
+            # (E0: 29 of 29 had real window supply), so it's
+            # scenario-carried and claimed as such, not sold as a
+            # canonical rescue. Warehouse-channel is exempt by
+            # design (see _successor_scan_ok). A scan that never
+            # published a window (hand-built, never production:
+            # _niche_scan_record always publishes one) isn't
+            # judged on a number it doesn't carry.
+            _window = scan.get("window_supply")
+            if _window is not None and float(_window) <= 0.0:
+                self.events.append(
+                    f"Day {day}: niche passes for {town} {good} but "
+                    f"no supply flowed in the trailing window; "
+                    f"formation waits.")
+                return _wait("no_flow")
         sellers = self._producers(town, good)
         if not sellers:
-            return False
-        sponsor_op = max(sellers, key=lambda op: op.effective_capacity)
-        sponsor = reg.company_for_source(sponsor_op.entity_id) if reg else None
-        if sponsor is None or sponsor.cash < DISTRIBUTOR_SEED:
+            return _wait("no_sellers")
+        picked = self._pick_distributor_sponsor(town, good, reg)
+        if picked is None:
+            # Off mode (the parent single pick), or no registry.
+            # On, with sellers and a registry, the town
+            # government always answers.
             self.events.append(
                 f"Day {day}: niche passes for {town} {good} but no "
                 f"sponsor holds ${DISTRIBUTOR_SEED:.0f} spare; formation waits.")
-            return False
-        # Staff: minimum 2, 1 per 200 units/day handled (day-1 need
-        # uses the niche mean unfilled as the handled estimate).
-        # TC14 redesign Q1 (register 4184-4200): the staff floor is
-        # a FORMATION requirement, not a request -- _hire_staff
-        # clamps to headroom, so a distributor formed on headroom
-        # < 2 would have no handling capacity and could never buy.
-        # Hire BEFORE creating the company: on headroom < 2 the
-        # formation waits (no company, no sponsor cash taken), the
-        # partial hire is released, exactly like the sponsor wait.
+            return _wait("no_sponsor")
+        sponsor_id, sponsor_kind, sponsor_rule, sponsor = picked
+        # A government sponsor's name is its id. Nobody invents a
+        # display name for it.
+        sponsor_name = sponsor.name if sponsor is not None else sponsor_id
+        # Staff: minimum 2, 1 per 200 units/day handled. The
+        # handled estimate is mean supply over the window, not
+        # mean unfilled -- mean unfilled is trailing daily
+        # shortfall, so the parent formula hired 4-7 people in a
+        # famine to move a few units a day and the minimum in a
+        # surplus, where throughput could actually be large. It
+        # sized staff off the handled quantity's inverse. Every
+        # canonical formation lands at the 2-staff floor under
+        # supply sizing, and E0's floor-staff counterfactual
+        # moves handling-covers-wages from 5/16 to 5/16 and
+        # 2/21 to 3/21, so this stops a wage bill that was a
+        # function of missing units; it isn't a survival fix.
+        # Deriving it instead of pinning 2 is what lets it scale
+        # when Step 3 grows supply. TC14 redesign Q1 (register
+        # 4184-4200): the staff floor is a FORMATION requirement,
+        # not a request -- _hire_staff clamps to headroom, so a
+        # distributor formed on headroom < 2 would have no
+        # handling capacity and could never buy. Hire BEFORE
+        # creating the company: on headroom < 2 the formation
+        # waits (no company, no sponsor cash taken), the partial
+        # hire is released, exactly like the sponsor wait.
+        _basis = (float(scan.get("mean_unfilled", 0.0)) if _off
+                  else float(scan.get("mean_supply", 0.0) or 0.0))
         need = max(DISTRIBUTOR_MIN_STAFF,
-                   float(scan.get("mean_unfilled", 0.0))
-                   / DISTRIBUTOR_UNITS_PER_STAFF)
+                   _basis / DISTRIBUTOR_UNITS_PER_STAFF)
         need = int(need) if need == int(need) else int(need) + 1
         # Sale-backing lane: an intermediation-shortage food
         # distributor does not hire from the shared skilled pool
         # (that would starve other operations and move ops/capital/
         # demographics).  Its staff count is set directly; it is
         # still paid wages from the distributor's own cash.
-        if str(scan.get("formation_path", "arbitrage")) \
-                == "intermediation-shortage":
+        if _path == "intermediation-shortage":
             hired = float(need)
         else:
             hired = self._hire_staff(town, float(need))
@@ -5712,7 +5911,7 @@ class MarketWorld:
                     f"Day {day}: niche passes for {town} {good} but "
                     f"skilled headroom {hired:.0f} < "
                     f"{DISTRIBUTOR_MIN_STAFF}; formation waits.")
-                return False
+                return _wait("headroom")
         from world_sim.companies import Company
         dist_id = self._next_id("mktdist")
         name = f"{town} {good} Distribution D{day}"
@@ -5722,18 +5921,39 @@ class MarketWorld:
             cash=DISTRIBUTOR_SEED, cash_start=DISTRIBUTOR_SEED,
             formed_day=day)
         reg.add(comp)
-        _sponsor_cash_before = float(sponsor.cash)
-        sponsor.cash -= DISTRIBUTOR_SEED
+        # The seed goes through the shared cw._debit_sponsor
+        # path, which is what makes the backstop work at all: it
+        # handles registry company cash, the live town treasury
+        # and the bare-world fallback ledger alike, so there's
+        # no "no government either" case to invent. The parent
+        # debited sponsor.cash directly, and a government isn't
+        # an object with cash to debit. For a company the shared
+        # path is the same subtraction on the same object, so the
+        # off switch stays exact; the direct form survives only
+        # for a bare stub world whose cw doesn't hold the
+        # registry the sponsor came from.
+        _debit = getattr(self.cw, "_debit_sponsor", None)
+        _cw_reg = getattr(self.cw, "company_registry", None)
+        if _debit is not None and (
+                sponsor_kind == "government"
+                or (_cw_reg is not None
+                    and sponsor_id in _cw_reg.companies)):
+            _before, _after = _debit(
+                sponsor_kind, sponsor_id, town, DISTRIBUTOR_SEED)
+        else:
+            _before = float(sponsor.cash)
+            sponsor.cash -= DISTRIBUTOR_SEED
+            _after = float(sponsor.cash)
         _record = getattr(self.cw, "record_sponsor_decision", None)
         if _record is not None:
             _record(day=day, site_id=comp.entity_id,
                     site_kind="distributor", town=town,
                     country_id=self.cw._country_of_town(town),
-                    permit_id="", sponsor_id=sponsor.entity_id,
-                    sponsor_kind="company", rule_fired="company-pick",
+                    permit_id="", sponsor_id=sponsor_id,
+                    sponsor_kind=sponsor_kind, rule_fired=sponsor_rule,
                     decision_kind="seed", amount=DISTRIBUTOR_SEED,
-                    sponsor_cash_before=_sponsor_cash_before,
-                    sponsor_cash_after=float(sponsor.cash),
+                    sponsor_cash_before=float(_before),
+                    sponsor_cash_after=float(_after),
                     formed_reason="")
         self.mkt_seed_out_total += DISTRIBUTOR_SEED
         self.mkt_seed_in_total += DISTRIBUTOR_SEED
@@ -5741,10 +5961,20 @@ class MarketWorld:
             dist_id=dist_id, company_id=comp.entity_id, name=name,
             town=town, good=good, formed_day=day, staff=hired,
             staff_hired=hired, cash_ledger=DISTRIBUTOR_SEED,
-            formation_path=str(scan.get("formation_path", "arbitrage")),
+            formation_path=_path,
             niche_evidence={k: float(v) for k, v in scan.items()
                             if isinstance(v, (int, float))},
-            sponsor_id=sponsor.entity_id, sponsor_name=sponsor.name)
+            sponsor_id=sponsor_id, sponsor_name=sponsor_name)
+        if not _off:
+            # Lazy, no dataclass field a checkpoint must learn
+            # about; readers use getattr. The seed row above is
+            # the authority, these are the distributor's copy.
+            d.sponsor_kind = sponsor_kind
+            d.sponsor_rule = sponsor_rule
+            scan["sponsor_id"] = sponsor_id
+            scan["sponsor_kind"] = sponsor_kind
+            scan["sponsor_rule"] = sponsor_rule
+            scan["wait_reason"] = ""
         if good in SUCCESSOR_GOODS and not getattr(
                 self, "_successor_off", False):
             # Pending premises state: 3 days x $50 from the
@@ -5760,7 +5990,7 @@ class MarketWorld:
             f"Day {day}: distributor {name} forms on niche "
             f"({scan.get('formation_path', 'arbitrage')}; unmet "
             f"{scan['unmet_days']}d, spread {scan['spread']} vs "
-            f"cost {scan['cost']}, sponsor {sponsor.name}).")
+            f"cost {scan['cost']}, sponsor {sponsor_name}).")
         return True
 
     def _hire_staff(self, town: str, need: float) -> float:
