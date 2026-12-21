@@ -663,6 +663,18 @@ class ExpansionWorld:
         self._l3_cap_only: bool = False
         self.l3_day_records: List[dict] = []
         self._l3_plan: Optional[dict] = None
+        # Step 2 L4 controls. _l4_off skips selection whole
+        # (parent exact, counters included). The relocation
+        # record is its own list, never migration_flow:
+        # demographics moves cohorts for any migration_flow
+        # row with moved > 0, so a separate container is
+        # excluded from the validator / mbo / cohort writer
+        # by construction. Lazy-init at every site for old
+        # pickles.
+        self._l4_off: bool = False
+        self.family_relocation_flow: List[dict] = []
+        self.l4_counters: Dict[str, int] = {}
+        self.l4_fare_total: float = 0.0
         self.origin_vacant_freed: Dict[str, float] = {t: 0.0 for t in self._union_towns()}
         # Rank 1 replenishment: day-1 rental ceiling per origin
         # (15% of households), captured before any migration.
@@ -2090,6 +2102,168 @@ class ExpansionWorld:
                 self._step_settlement(s)
                 self._check_settlement_lifecycle(s)
         self._l3_plan = None
+        self._l4_relocation_step()
+
+    # -- Step 2 L4: unhoused-family relocation --------------------
+    _L4_COUNTER_KEYS = (
+        "family_days_looked", "unhoused_family_days",
+        "vacant_dest_days", "moves", "blocked_office",
+        "blocked_owner", "blocked_by_cash", "blocked_no_carrier",
+        "blocked_no_vacancy", "controls_moved")
+
+    def _l4_relocation_step(self) -> None:
+        """Move unhoused families to vacant units, if any exist.
+
+        Canonical zero, stated plainly: 0 unhoused families on
+        any day in all four census cells (both worlds, both
+        seeds), vacancy >= 147.1 units in every town. The
+        mechanism is real and its incidence is unobserved; no
+        stock was shrunk and no threshold tuned to make it fire
+        (O7). A real-path scenario proves the move itself.
+
+        Runs at the end of step(), after migration and the
+        candidate lifecycle. Housing already assigned today
+        inside media.step() and only assigns status == "", so
+        unhoused persists to here, and today's fares are in
+        trans.last_fare.
+
+        Selection is housing_status == "unhoused" only, from a
+        snapshot taken at the start of this step, one move per
+        family per day, in entity_id order. Office holders do
+        not move (blocked_office); a family that somehow owns a
+        unit does not move either (blocked_owner -- owners
+        can't be unhoused by construction, so this is a guard,
+        not an observed case). Company controls do NOT block:
+        ownership at a distance is ordinary and the company
+        doesn't move, but controls_moved files how often it
+        happens. Destination is the other union town with the
+        most vacant units (snapshot vacant minus moves already
+        made today, at least 1 left), tie-break union order,
+        among towns a live carrier actually serves from the
+        origin. No hunger / wage / grievance scoring.
+
+        The fare is the last fare that carrier actually charged
+        on that route, times the members on the family record.
+        No new dial, no borrowed settlement constant. A family
+        that can't pay stays (blocked_by_cash): no mint, no
+        waiver, no negative cash. Capacity is bypassed and
+        filed by name -- the family is never injected into the
+        minted purpose queue, and l4_fare_total stays separate
+        from trans.fare_total, which counts that minted queue.
+        Nothing frees at the origin, because an unhoused family
+        holds no unit; the destination goes through live
+        _assign_rental, so tenure here is unhoused -> renting
+        only.
+
+        Accounting is record-only. Rows go in
+        family_relocation_flow with cohort_persons=0.0
+        explicit: families are not reconciled against cohorts,
+        and this step doesn't pretend they are. The births
+        panel owns that relationship.
+        """
+        if getattr(self, "_l4_off", False):
+            return
+        counters = getattr(self, "l4_counters", None)
+        if counters is None:
+            counters = self.l4_counters = {}
+        for key in self._L4_COUNTER_KEYS:
+            counters.setdefault(key, 0)
+        flow = getattr(self, "family_relocation_flow", None)
+        if flow is None:
+            flow = self.family_relocation_flow = []
+        towns = list(self._union_towns())
+        families = list(self.housing.families.values())
+        vacant_snap = {t: float(self.housing.stocks[t].vacant)
+                       for t in towns}
+        counters["family_days_looked"] += len(families)
+        counters["vacant_dest_days"] += sum(
+            1 for t in towns if vacant_snap[t] >= 1.0)
+        eligible = sorted(
+            (f for f in families
+             if getattr(f, "housing_status", "") == "unhoused"),
+            key=lambda f: f.entity_id)
+        counters["unhoused_family_days"] += len(eligible)
+        if not eligible:
+            return
+        last_fare = getattr(self.trans, "last_fare", None) or {}
+        moves_today = {t: 0 for t in towns}
+        for fam in eligible:
+            origin = fam.town
+            if fam.office:
+                counters["blocked_office"] += 1
+                continue
+            if self.housing._family_unit(fam.entity_id) is not None:
+                counters["blocked_owner"] += 1
+                continue
+            vacant_dests = [
+                t for t in towns if t != origin
+                and vacant_snap.get(t, 0.0) - moves_today[t] >= 1.0]
+            if not vacant_dests:
+                counters["blocked_no_vacancy"] += 1
+                continue
+            options = []
+            for dest in vacant_dests:
+                carriers = sorted(
+                    (tc for tc in self.trans.companies
+                     if tc.town == origin
+                     and tc.status in ("operating", "distressed")
+                     and (tc.company_id, origin, dest) in last_fare),
+                    key=lambda tc: tc.company_id)
+                if carriers:
+                    options.append((dest, carriers[0]))
+            if not options:
+                counters["blocked_no_carrier"] += 1
+                continue
+            dest, tc = max(
+                options,
+                key=lambda od: (vacant_snap[od[0]] - moves_today[od[0]],
+                                -towns.index(od[0])))
+            fare_per_pax = float(last_fare[(tc.company_id, origin, dest)])
+            members = len(fam.members)
+            fare = fare_per_pax * members
+            if fam.cash < fare:
+                counters["blocked_by_cash"] += 1
+                continue
+            comp = self.registry.companies[tc.company_id]
+            fam.cash -= fare
+            # Credit shape mirrors transport._step_movement
+            # exactly, minus fare_total (the minted purpose
+            # queue's counter). tc.revenue_total must carry it
+            # or the transport balance validator rightly gaps.
+            comp.cash += fare
+            comp.revenue_total += fare
+            tc.revenue_total += fare
+            tc.trips_total += 1
+            tc.pax_carried += members
+            self.l4_fare_total = getattr(self, "l4_fare_total", 0.0) + fare
+            fam.town = dest
+            fam.housing_status = ""
+            self.housing._assign_rental(fam)
+            if getattr(fam, "housing_status", "") != "renting":
+                raise ValueError(
+                    f"L4 relocation: {fam.entity_id} moved to {dest!r} "
+                    f"with snapshot vacant {vacant_snap[dest]} and "
+                    f"{moves_today[dest]} moves already today, but "
+                    f"_assign_rental left it "
+                    f"{getattr(fam, 'housing_status', '')!r}")
+            moves_today[dest] += 1
+            counters["moves"] += 1
+            if fam.controls:
+                counters["controls_moved"] += 1
+            flow.append({
+                "day": self.day,
+                "kind": "family_relocation",
+                "family_id": fam.entity_id,
+                "origin_id": origin,
+                "destination_id": dest,
+                "members": members,
+                "cohort_persons": 0.0,
+                "fare": fare,
+                "fare_per_pax": fare_per_pax,
+                "company_id": tc.company_id,
+                "vacant_origin_snapshot": vacant_snap.get(origin),
+                "vacant_dest_snapshot": vacant_snap[dest],
+            })
 
     # -- settlement lifecycle (ranks 1-2) -----------------------------
     def _replenish_step(self) -> None:

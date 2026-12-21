@@ -32,8 +32,9 @@ _sys.path.insert(0, str(_Path(__file__).resolve().parent.parent))
 from world_sim.paths import REPO_ROOT, VAULTS_ROOT
 
 from world_sim.neutral_gen import (
-    COUNTY_IRON_NAME,
+    TOWN_GRAIN,
     TOWN_IRON,
+    TOWN_TIMBER,
 )
 
 import json
@@ -85,6 +86,53 @@ def _totals(obj):
         elif isinstance(value, str):
             clean[key] = value
     return clean
+
+
+def absence_records(snapshots: list) -> dict:
+    """What this run's own snapshots say about late-run systems.
+
+    L4 runner rider: the report used to hardcode sentences
+    (a named second settlement not forming until day 36-38,
+    first graduation day 33, first claim day 56, first
+    borrowing day 44) and a test asserted one of those
+    sentences, which proved nothing except that the string
+    hadn't been edited. Some of it had also gone false --
+    debt issues inside 30 days now. Prose below derives from
+    these records, and the test reads records like these, not
+    sentences.
+    """
+    last = snapshots[-1]
+    towns = (TOWN_IRON, TOWN_GRAIN, TOWN_TIMBER)
+    def first_day(read):
+        for i, snap in enumerate(snapshots, start=1):
+            if read(snap) > 0:
+                return i
+        return None
+    return {
+        "settlements": sorted(p for p in last.get("cohorts", {})
+                              if p not in towns),
+        "settlements_operating": last.get("expansion", {}).get(
+            "settlements_operating", 0),
+        "migrants": last.get("expansion", {}).get("migrants", 0.0),
+        "graduates": last.get("EducationWorld", {}).get("graduates", 0.0),
+        "graduates_first_day": first_day(
+            lambda s: s.get("EducationWorld", {}).get("graduates", 0.0)),
+        "claimants_active": last.get("SafetyNetWorld", {}).get(
+            "claimants_active", 0),
+        "claimants_first_day": first_day(
+            lambda s: s.get("SafetyNetWorld", {}).get("claimants_active", 0)),
+        "debt_issued_total": last.get("EconomyWorld", {}).get(
+            "debt_issued_total", 0.0),
+        "debt_first_day": first_day(
+            lambda s: s.get("EconomyWorld", {}).get("debt_issued_total", 0.0)),
+        "dissolutions": last.get("EconomyWorld", {}).get("dissolutions", 0.0),
+    }
+
+
+def _window(value, first_day, label: str) -> str:
+    if first_day is None:
+        return f"{label}: {value} in this run, no first day inside the window"
+    return f"{label}: {value} in this run, first nonzero on day {first_day}"
 
 
 def _snapshot(world: IntegrationWorld) -> dict:
@@ -361,6 +409,7 @@ def run(vault: Path | None = None) -> dict:
     first, last = snapshots[0], snapshots[-1]
     integ_first, integ = first["integration"], last["integration"]
     edu, health, safe = last.get("EducationWorld", {}), last.get("HealthWorld", {}), last.get("SafetyNetWorld", {})
+    absent = absence_records(snapshots)
     econ, infra, env = last.get("EconomyWorld", {}), last.get("InfrastructureWorld", {}), last.get("EnvironmentWorld", {})
     rel, innov, indiv = last.get("ReligionCultureWorld", {}), last.get("InnovationWorld", {}), last.get("IndividualisationWorld", {})
 
@@ -575,9 +624,10 @@ def run(vault: Path | None = None) -> dict:
                  f"unplaced today {edu.get('unplaced_today', 0.0):,.1f}, "
                  f"teachers {edu.get('teachers', 0)}",
                  "cross-system: disease deaths and emergency medical deaths are "
-                 "attributed WITHIN the all-cause register, never added; school "
-                 "graduations are 0 in 30 days (first primary graduation is day 33 "
-                 "in 75-day runs), so the skill feed is 0 here; unplaced children "
+                 "attributed WITHIN the all-cause register, never added; "
+                 + _window(f"{absent['graduates']:.1f}", absent['graduates_first_day'],
+                           "school graduates")
+                 + "; unplaced children "
                  "feed welfare eligibility in the safety-net layer."),
         _section("Safety net",
                  f"pensioners {first.get('SafetyNetWorld', {}).get('pensioners', 0.0):,.1f}",
@@ -590,9 +640,9 @@ def run(vault: Path | None = None) -> dict:
                  f"${safe.get('welfare_payments', 0.0):,.2f}, balance "
                  f"${safe.get('welfare_balance', 0.0):,.2f}; benefit income total "
                  f"${safe.get('benefit_income_total', 0.0):,.2f}",
-                 "unemployment claims are 0 in 30 days (first claim is day 56 in "
-                 "75-day runs) — the unemployment fund grows on contributions "
-                 "alone in this window."),
+                 _window(absent['claimants_active'],
+                         absent['claimants_first_day'],
+                         "unemployment claimants active") + "."),
         _section("Environment and weather",
                  "Spring (the only season in a 30-day run; seasons are 90-day blocks)",
                  f"rain {env.get('rain_days', 0.0):.0f} town-days, storm "
@@ -678,8 +728,10 @@ def run(vault: Path | None = None) -> dict:
                  f"${integ.get('money_distinct_transfers', 0.0):,.2f} (duplicate "
                  f"tenant-rent records eliminated "
                  f"${integ.get('money_duplicate_records_eliminated', 0.0):,.2f}); "
-                 f"debt issued ${integ.get('money_debt_in', 0.0):,.2f} (no government "
-                 "borrowing in 30 days — first borrowing is day 44 in 75-day runs); "
+                 f"debt issued ${integ.get('money_debt_in', 0.0):,.2f} ("
+                 + _window(f"${absent['debt_issued_total']:,.2f}",
+                           absent['debt_first_day'], "economy debt issued")
+                 + "); "
                  f"fire applied {integ.get('fire_applied_total', 0.0):.4f} condition, "
                  f"unapplied {integ.get('fire_unapplied_total', 0.0):,.1f} damage",
                  "money and debt transfers into family books and backbone "
@@ -690,11 +742,10 @@ def run(vault: Path | None = None) -> dict:
         "## Town by town\n\n",
         "The three original towns close below their starting populations "
         "(the iron town 12,000, the grain town 9,000, the timber town 6,000) because "
-        f"{last.get('expansion', {}).get('migrants', 0.0):,.1f} people migrated "
-        "to the grain county New Town 1 (plus births and deaths in each "
-        f"town, listed below); {COUNTY_IRON_NAME} New Town 2 has no "
-        "population in 30 days because it does not form until day 36–38 "
-        "in 75-day runs.\n\n",
+        f"{absent['migrants']:,.1f} people migrated to the settlements "
+        f"in this run's cohorts ({', '.join(absent['settlements']) or 'none'}; "
+        "plus births and deaths in each town, listed below). No other "
+        "settlement has a cohort record in this window.\n\n",
         "".join(town_lines) + "\n",
         "## Day by day\n\n",
     ]
@@ -743,32 +794,34 @@ def run(vault: Path | None = None) -> dict:
         "shorter and the construction cycle has had less time to build; "
         "this is a run-length difference, not a claimed improvement or "
         "regression.\n",
-        "- Systems ABSENT or QUIET in 30 days, and why (each proved in the "
-        "75-day runs or in tests, never filled with a 75-day number):\n",
-        f"  - {COUNTY_IRON_NAME} New Town 2 does not form: it forms on "
-        "day 36–38 in 75-day runs, outside a 30-day window.  Only the grain county "
-        f"County New Town 1 operates here (settlements operating "
-        f"{last.get('expansion', {}).get('settlements_operating', 0)}, migrants "
-        f"{last.get('expansion', {}).get('migrants', 0.0):,.1f}).\n",
-        "  - School graduations are 0: first primary graduation is day 33 "
-        "in 75-day runs, so the skill feed and the integrated graduate "
-        "injection are 0 in 30 days.\n",
-        "  - Unemployment claims are 0: first claim is day 56 in 75-day "
-        "runs; the unemployment fund grows on contributions alone here.\n",
-        "  - Government borrowing is 0: first borrowing is day 44 in "
-        "75-day runs (the grain town Town Council).\n",
-        "  - Corporate dissolutions are 0, bank failures/resolutions are 0, "
-        "religion splits are 0 (first split around day 45), patent "
-        "expiries are 0 (360-day term), and ecosystem collapses are 0 — "
-        "all proved in tests or in 75-day runs, not in this window.\n",
+        "- Systems ABSENT or QUIET in this window, from this run's own "
+        "snapshots (never filled with a 75-day number; a longer run "
+        "would have to be measured, not quoted from memory):\n",
+        f"  - Settlements with a cohort record: "
+        f"{', '.join(absent['settlements']) or 'none'} "
+        f"(settlements operating {absent['settlements_operating']}, "
+        f"migrants {absent['migrants']:,.1f}). No other settlement "
+        "formed inside this window.\n",
+        "  - " + _window(f"{absent['graduates']:.1f}",
+                         absent['graduates_first_day'],
+                         "School graduates") + ".\n",
+        "  - " + _window(absent['claimants_active'],
+                         absent['claimants_first_day'],
+                         "Unemployment claimants active") + ".\n",
+        "  - " + _window(f"${absent['debt_issued_total']:,.2f}",
+                         absent['debt_first_day'],
+                         "Government debt issued") + ".\n",
+        f"  - Corporate dissolutions: {absent['dissolutions']:.0f} in "
+        "this run. Patent expiries run on a 360-day term, so none can "
+        "fall in a 30-day window.\n",
         "  - Seasons other than Spring do not occur: seasons are 90-day "
         "blocks of the 360-day year, so Summer, Autumn, and Winter are "
         "tests-only for any run under 90 days.\n",
-        "  - Online media do not occur here, and broadcast media beyond "
-        "the iron town do not occur here: broadcast does operate in "
-        "the iron town in 30 days (first operating day 22 in the daily "
-        "files), but broadband unlocks around day 76 in 75-day runs, so "
-        "no online outlet can form in 30 days.\n\n",
+        f"  - Media companies operating at the end of this run: "
+        f"{last.get('media', {}).get('companies_operating', 0)}; the "
+        "daily files are the record of when each one started, and "
+        "kinds that need later infrastructure simply aren't in "
+        "them.\n\n",
         "## Honest caveats\n\n",
         "- Every number in this report comes from the 30-day run "
         "snapshots (Reports/Days/) or from the 75-day integration run "
@@ -863,19 +916,17 @@ def run(vault: Path | None = None) -> dict:
         f"- Health cases {health.get('cases', 0.0):.1f}, hospitalisations "
         f"{health.get('hospitalisations', 0.0):.1f}, recovered "
         f"{health.get('recovered', 0.0):.1f}\n"
-        f"- Schools operating {edu.get('operating', 0)}, graduates "
-        f"{edu.get('graduates', 0.0):.1f} (0 in 30 days: first primary "
-        "graduation is day 33 in 75-day runs)\n"
-        f"- Pensioners {safe.get('pensioners', 0.0):,.1f}, unemployment "
-        f"claimants active {safe.get('claimants_active', 0)} (0 in 30 days: "
-        "first claim is day 56 in 75-day runs)\n"
-        f"- Settlements operating "
-        f"{last.get('expansion', {}).get('settlements_operating', 0)} "
-        "(the iron county does not form in 30 days: it forms day 36–38 in "
-        "75-day runs)\n"
-        f"- Government debt issued "
-        f"${integ.get('money_debt_in', 0.0):,.2f} (0 in 30 days: first "
-        "borrowing is day 44 in 75-day runs)\n\n"
+        f"- Schools operating {edu.get('operating', 0)}; "
+        + _window(f"{absent['graduates']:.1f}", absent['graduates_first_day'],
+                  "graduates") + "\n"
+        f"- Pensioners {safe.get('pensioners', 0.0):,.1f}; "
+        + _window(absent['claimants_active'], absent['claimants_first_day'],
+                  "unemployment claimants active") + "\n"
+        f"- Settlements operating {absent['settlements_operating']} "
+        f"({', '.join(absent['settlements']) or 'none'} in the cohorts)\n"
+        f"- Government debt issued ${integ.get('money_debt_in', 0.0):,.2f}; "
+        + _window(f"${absent['debt_issued_total']:,.2f}",
+                  absent['debt_first_day'], "economy debt issued") + "\n\n"
         "## Construction vs 75-day integration run\n\n"
         f"- Construction end state: {last['operations']} operations, "
         f"construction investment capital ${last['capital']:,.2f}, academia "

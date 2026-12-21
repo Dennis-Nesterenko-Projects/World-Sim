@@ -297,6 +297,11 @@ class TransportWorld:
         self.arrivals_by_purpose: Dict[str, float] = {p: 0.0 for p in PURPOSE_ORDER}
         self.goods_delivered_by_town: Dict[str, float] = {t: 0.0 for t in TOWNS}
         self.fare_total = 0.0
+        # Step 2 L4: last fare actually charged per
+        # (company_id, origin, dest), recorded in
+        # _step_movement. State only; nothing in transport
+        # reads it back, so the trajectory cannot move.
+        self.last_fare: Dict[Tuple[str, str, str], float] = {}
         self.freight_total = 0.0
 
     def _next_id(self, prefix: str) -> str:
@@ -601,6 +606,14 @@ class TransportWorld:
                     tc.pax_carried += sum(loaded_pax_by_purpose.values())
                     tc.goods_carried += loaded_goods
                     self.fare_total += sum(loaded_pax_by_purpose.values()) * fare
+                    if loaded_pax_by_purpose:
+                        # L4: a fare passengers actually paid on
+                        # this route today. Goods-only routes do
+                        # not record the no-queue fallback fare.
+                        _lf = getattr(self, "last_fare", None)
+                        if _lf is None:
+                            _lf = self.last_fare = {}
+                        _lf[(tc.company_id, tc.town, dest)] = fare
                     self.freight_total += loaded_goods * freight
                     self._event_once(
                         f"route_{tc.town}_{dest}",

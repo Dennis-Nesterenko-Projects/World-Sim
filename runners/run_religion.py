@@ -38,7 +38,7 @@ from world_sim.neutral_gen import (
 )
 
 
-from world_sim.religion import ReligionCultureWorld
+from world_sim.religion import FORMATION_DEMAND_THRESHOLD, ReligionCultureWorld
 from runners.run_evidence_common import emit_vault_conservation
 
 VAULT = VAULTS_ROOT / "Religion_Vault"
@@ -71,7 +71,7 @@ def run() -> None:
         tot = world.totals()
         lines = [f"# Day {day}\n\n",
                  f"- Operations (backbone, organic): {len(cw.operations)}, "
-                 f"construction investment capital: ${cw.capital:,.2f}, "
+                 
                  f"academia stage: {cw.academia_stage} (graduates "
                  f"{cw.graduates_total:.0f})\n",
                  f"- Organisations operating: {tot['orgs_operating']:.0f}, "
@@ -105,6 +105,32 @@ def run() -> None:
         "\n## Checks\n\n" + "\n".join(f"- {c}" for c in checks) + "\n")
 
     tot = world.totals()
+    # L4 runner rider, found on the way: this runner didn't run
+    # at all on the parent, because it read cw.capital and the
+    # capital pool was replaced lanes ago. The figure is gone
+    # rather than printed as a fake zero; there's no single
+    # construction capital to report any more.
+    # Formation prose comes from this run's own
+    # records. The old text hardcoded demand ~19.1 for a named
+    # settlement and a 0.50 grievance fallback that D8 deleted
+    # (measured demand far lower, fallback 0.0 flagged), so it
+    # printed false numbers to a human reader.
+    demand_by_place = {t: world._formation_demand(t)
+                       for t in world.places()}
+    orgs_by_place = {t: sum(1 for o in world.orgs.values() if o.town == t)
+                     for t in world.places()}
+    formation_lines = "".join(
+        f"- {t}: formation demand {demand_by_place[t]:.3f} against "
+        f"threshold {FORMATION_DEMAND_THRESHOLD:.0f}, organisations "
+        f"formed in this run {orgs_by_place[t]}\n"
+        for t in sorted(demand_by_place))
+    fallback_towns = list(getattr(world, "grievance_fallback_towns", []) or [])
+    fallback_note = (
+        "the grievance fallback is 0.0 with a flag (D8), never a "
+        "silent 0.50; this run "
+        + (f"used it for {', '.join(sorted(fallback_towns))}"
+           if fallback_towns else "did not use it for any place"))
+    formed_records = [c for c in world.changes if c.change == "formed"]
     # Entities: one file per organisation, plus changes and events.
     for org in sorted(world.orgs.values(),
                       key=lambda o: (o.town, o.kind, o.org_id)):
@@ -221,13 +247,15 @@ def run() -> None:
                   for town in sorted(world.cohesion_by_town)),
               "\n## Formation conditions\n\n",
               "- Demand = population*0.01 + grievance*population*0.01 "
-              "+ unplaced children*0.05; formation at demand >= 20. "
-              "Settlement grievance is the documented 0.50 fallback "
-              "(governments layer tracks only backbone towns). "
-              "the iron county New Town 2 ends the run at demand "
-              "~19.1 and forms nothing — reported, not filled. "
-              "Members are memberships per organisation, not unique "
-              "persons. "
+              f"+ unplaced children*0.05; formation at demand >= "
+              f"{FORMATION_DEMAND_THRESHOLD:.0f}. Settlement grievance "
+              "reads the migration layer's measured value where one "
+              f"exists; {fallback_note}. A place under the threshold "
+              "forms nothing — reported below from this run's records, "
+              "not filled, and the threshold was not lowered to make "
+              "it form. Members are memberships per organisation, not "
+              "unique persons. \n",
+              formation_lines,
               "Capacity is 10% of population (religious) or 8% "
               "(cultural); premises take 3 days; leaders train "
               "in 5 days; member growth is 8% of the capacity gap "
@@ -276,7 +304,7 @@ def run() -> None:
             for town in sorted(world.cohesion_by_town))
         + "\n## Construction vs economy run\n\n"
         f"- Construction end state: {len(cw.operations)} operations, "
-        f"construction investment capital ${cw.capital:,.2f}, academia "
+        f"academia "
         f"stage {cw.academia_stage} (graduates {cw.graduates_total:.0f}).\n"
         "- Economy run (comparison): 140 operations, stage 4.\n\n"
         "## Honest caveats\n\n"
@@ -284,16 +312,20 @@ def run() -> None:
         "and the cohesion/grievance/trust indices are this layer's "
         "ledgers, not backbone totals; backbone ledgers are never "
         "mutated.\n"
-        "- the iron county New Town 2 formed NO organisation in "
-        "the run: its formation demand ends at ~19.1, just under "
-        "the 20 threshold (the grain county's clears 20 on day 60 and "
-        "forms both kinds, operating day 62).  This zero is "
-        "reported, not filled, and is locked in by a test; the "
-        "threshold was not lowered to make it form.\n"
-        "- Settlement backbone grievance is the documented 0.50 "
-        "fallback: the governments layer tracks only backbone "
-        "towns, so settlement layer grievance/trust indices are "
-        "fallback-based, not a real settlement grievance read.\n"
+        + formation_lines
+        + f"- Formation records in this run: {len(formed_records)} "
+        + ("(" + "; ".join(
+            f"day {c.day} {c.kind} in {c.town}, {c.detail}"
+            for c in formed_records) + ").\n" if formed_records
+           else "(none).\n")
+        + "- Places under the formation threshold formed nothing in "
+        "this run.  That zero is reported from the records above, "
+        "not filled; the threshold was not lowered to make "
+        "anything form.\n"
+        f"- Settlement grievance: {fallback_note}. Layer "
+        "grievance/trust indices for a place that used the "
+        "fallback are fallback-based, not a real settlement "
+        "grievance read.\n"
         "- Members are memberships per organisation; a town's "
         "total is the sum across organisations and kinds, not a "
         "count of unique persons (one person may hold two "
