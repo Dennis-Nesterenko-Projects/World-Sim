@@ -1177,6 +1177,14 @@ class MarketWorld:
             r: 0 for r in SUCCESSOR_BLOCK_REASONS}
         self.formation_wait_counts: Dict[str, int] = {
             r: 0 for r in FORMATION_WAIT_REASONS}
+        # Penalty lane (6209-6212): one off flag restores the
+        # penalty parent whole (food distributor contracts form,
+        # unfloored fees, no tax rows, no status checks, old
+        # attribution and window ordered, dead parties settle).
+        # Everything the lane adds is lazy -- blocked counter,
+        # arrears rows, termination counters -- so no dataclass
+        # field and nothing a checkpoint must learn (6201).
+        self._penalty_off = False
         self.transfer_needs_reader = TransferNeedsReader()
 
     def _ensure_state(self) -> None:
@@ -1632,41 +1640,167 @@ class MarketWorld:
         return paid, tax
 
     def _penalty(self, payer, payee, amount: float, kind: str,
-                 contract_id=None, good=None, town=None) -> None:
-        """Untaxed penalty transfer (breach / shortfall fee)."""
+                 contract_id=None, good=None, town=None,
+                 missed_qty=None, contract_price=None, day=None):
+        """Untaxed legacy penalty transfer (breach / shortfall fee).
+
+        Penalty lane (6209-6212), copying _sc_fee's shape rather
+        than inventing a second one: the fee floors at the payer's
+        cash, totals take paid only, and the exact unpaid remainder
+        lands in the row as a claim. A claim, not a deletion --
+        this lane builds no credit object and collects nothing,
+        but the row carries payer, payee, day, contract, kind and
+        exact unpaid, so a later liquidation panel can decide
+        priority without a data migration. The transfer_tax_rows
+        row (leg="legacy", tax 0, contract id) is what lets
+        validate() recompute legacy fees, which it had never seen:
+        legacy used to write only transfer_log and _penalty_log.
+        Returns the row; callers book paid/unpaid from it instead
+        of adding the full fee themselves.
+
+        Under _penalty_off this is the parent exactly: unfloored,
+        no tax row, full amount everywhere, returns None.
+        """
         if amount <= 0.0 or payer is None or payee is None:
-            return
-        # TC14 seventh fix-first Q1(b) (diag7): log every penalty
-        # with payer/payee/contract/kind/amount/good. The log is the
-        # instrumentation; the transfer itself is unchanged and there
-        # is no cap and no housing exemption (ruled diagnostic-first).
-        self._penalty_log.append({
-            "day": self.day, "kind": kind,
-            "payer": getattr(payer, "entity_id", None),
-            "payer_name": getattr(payer, "name", "?"),
-            "payee": getattr(payee, "entity_id", None),
-            "payee_name": getattr(payee, "name", "?"),
-            "amount": round(amount, 4),
-            "contract_id": contract_id, "good": good, "town": town})
-        payer.cash -= amount
-        payee.cash += amount
-        # Distributor cash ledgers track every distributor cash
-        # movement, including penalties, so the ledger identity
-        # in validate() holds.
+            return None
+        if getattr(self, "_penalty_off", False):
+            # TC14 seventh fix-first Q1(b) (diag7): log every penalty
+            # with payer/payee/contract/kind/amount/good. The log is the
+            # instrumentation; the transfer itself is unchanged and there
+            # is no cap and no housing exemption (ruled diagnostic-first).
+            self._penalty_log.append({
+                "day": self.day, "kind": kind,
+                "payer": getattr(payer, "entity_id", None),
+                "payer_name": getattr(payer, "name", "?"),
+                "payee": getattr(payee, "entity_id", None),
+                "payee_name": getattr(payee, "name", "?"),
+                "amount": round(amount, 4),
+                "contract_id": contract_id, "good": good, "town": town})
+            payer.cash -= amount
+            payee.cash += amount
+            # Distributor cash ledgers track every distributor cash
+            # movement, including penalties, so the ledger identity
+            # in validate() holds.
+            for d in self.distributors.values():
+                if d.company_id == getattr(payer, "entity_id", None):
+                    d.cash_ledger -= amount
+                if d.company_id == getattr(payee, "entity_id", None):
+                    d.cash_ledger += amount
+            if kind == "breach_fee":
+                self.mkt_breach_fees_total += amount
+            elif kind == "shortfall_fee":
+                self.mkt_shortfall_fees_total += amount
+            self.transfer_log.append({
+                "day": self.day, "kind": kind, "town": "",
+                "buyer": getattr(payer, "name", "?"),
+                "seller": getattr(payee, "name", "?"),
+                "amount": round(amount, 4), "tax": 0.0})
+            return None
+        fee = float(amount)
+        cash_before = float(payer.cash)
+        paid = min(fee, max(0.0, cash_before))
+        payer.cash -= paid
+        payee.cash += paid
         for d in self.distributors.values():
             if d.company_id == getattr(payer, "entity_id", None):
-                d.cash_ledger -= amount
+                d.cash_ledger -= paid
             if d.company_id == getattr(payee, "entity_id", None):
-                d.cash_ledger += amount
+                d.cash_ledger += paid
         if kind == "breach_fee":
-            self.mkt_breach_fees_total += amount
+            self.mkt_breach_fees_total += paid
         elif kind == "shortfall_fee":
-            self.mkt_shortfall_fees_total += amount
+            self.mkt_shortfall_fees_total += paid
+        _day = int(self.day if day is None else day)
+        row = {
+            "day": _day, "kind": kind, "town": town or "",
+            "good": good, "leg": "legacy",
+            "contract_id": contract_id,
+            "payer_id": getattr(payer, "entity_id", ""),
+            "payee_id": getattr(payee, "entity_id", ""),
+            "lot_d": None, "window": None,
+            "missed_qty": float(missed_qty or 0.0),
+            "fee_base_qty": float(missed_qty or 0.0),
+            "contract_price": float(contract_price or 0.0),
+            "fee_assessed": fee, "paid": float(paid),
+            "unpaid": float(fee - paid), "tax": 0.0,
+            "net": float(paid), "tier_rates": {},
+            "tier_credits": {}, "tier_skipped": {},
+            "exemption_disabled": False,
+            "payer_cash_before": cash_before,
+            "payer_cash_after": float(payer.cash)}
+        rows = getattr(self, "transfer_tax_rows", None)
+        if rows is None:
+            rows = self.transfer_tax_rows = []
+        rows.append(row)
+        self._penalty_log.append({
+            "day": _day, "kind": kind,
+            "payer": row["payer_id"],
+            "payer_name": getattr(payer, "name", "?"),
+            "payee": row["payee_id"],
+            "payee_name": getattr(payee, "name", "?"),
+            "amount": float(paid), "fee_assessed": fee,
+            "unpaid": float(fee - paid),
+            "contract_id": contract_id, "good": good, "town": town})
         self.transfer_log.append({
-            "day": self.day, "kind": kind, "town": "",
+            "day": _day, "kind": kind, "town": "",
             "buyer": getattr(payer, "name", "?"),
             "seller": getattr(payee, "name", "?"),
-            "amount": round(amount, 4), "tax": 0.0})
+            "amount": round(paid, 4), "tax": 0.0})
+        return row
+
+    def _legacy_distributor_seller(self, good, seller_id):
+        """The distributor record behind a seller company for this
+        good, any status, or None. Status is deliberately not
+        read here: a closed food distributor's opening stock
+        doesn't exist either, and cash distress closes the record
+        while leaving the company operating, so an operating-only
+        read would reopen the hole on exactly the death route
+        canonical takes."""
+        for d in self.distributors.values():
+            if d.company_id == seller_id and d.good == good:
+                return d
+        return None
+
+    def _legacy_ineligible(self, good, seller_id) -> bool:
+        """The one eligibility predicate (6209-6212): a legacy
+        contract never forms against a food distributor's opening
+        stock, any buyer, because the food chain is a same-day
+        pass-through and that stock doesn't exist -- the contract
+        delivered 0.0 ever while taking 64% of all handling food
+        distributors earned. The defect isn't the store, so the
+        company-buyer residual closes too. Distributor-as-buyer
+        stays legal (a flow seller can genuinely deliver into
+        distributor stock), and a non-food distributor seller
+        stays legal and loud: formation records it by good, and
+        the proof STOPs on one. There are no food supply contracts
+        after this; that category is named in the panel with its
+        triggers, not pretended away here."""
+        return (good == "food"
+                and self._legacy_distributor_seller(good, seller_id)
+                is not None)
+
+    def _terminate_legacy(self, c, day: int, cause: str,
+                          site: str) -> None:
+        """End a legacy contract with a recorded cause, so the
+        semantics can't drift across callers (maintenance,
+        _close_distributor, the Phase 1 death guard). Outstanding
+        is released, no fee in either direction, no window
+        assessment -- a dead firm's unpaid balance is a
+        liquidation question, and inventing a creditor here
+        would prejudge it."""
+        c.status = "terminated"
+        c.end_cause = cause
+        c.end_actual = int(day)
+        c.released += c.outstanding
+        c.outstanding = 0.0
+        counts = getattr(self, "legacy_termination_counts", None)
+        if counts is None:
+            counts = self.legacy_termination_counts = {}
+        key = f"{site}:{cause}"
+        counts[key] = counts.get(key, 0) + 1
+        self.events.append(
+            f"Day {day}: contract {c.contract_id} terminated "
+            f"({cause}, {site}; no fee, no window).")
 
     # -- step ----------------------------------------------------------
     def step(self) -> None:
@@ -2112,6 +2246,26 @@ class MarketWorld:
                             or _s.status == "closed"):
                         self._sc_terminate_death(c, day)
                 continue
+            if not getattr(self, "_penalty_off", False):
+                # Death and ineligibility run before expiry and
+                # the window check, so no corpse gets billed for a
+                # window and renewal with a dead party is
+                # unreachable by construction. The proof bar
+                # counts formed contracts, not live ones, so this
+                # cleanup can't hide a formation leak.
+                if reg is not None:
+                    _b = reg.companies.get(c.buyer_id)
+                    _s = reg.companies.get(c.seller_id)
+                    if (_b is None or _s is None
+                            or getattr(_b, "status", "") == "closed"
+                            or getattr(_s, "status", "") == "closed"):
+                        self._terminate_legacy(
+                            c, day, "death", "maintenance")
+                        continue
+                if self._legacy_ineligible(c.good, c.seller_id):
+                    self._terminate_legacy(
+                        c, day, "ineligible", "maintenance")
+                    continue
             if day >= c.end_day:
                 self._expire_contract(c, day, reg)
                 continue
@@ -2123,20 +2277,55 @@ class MarketWorld:
                 c.window_share = 0.0
 
     def _check_shortfall(self, c: Contract, day: int, reg) -> None:
+        _off = getattr(self, "_penalty_off", False)
+        required = CONTRACT_MIN_ORDER_SHARE * c.window_share
+        row = None
+        if not _off:
+            # The window row lands unconditionally -- share-0
+            # windows included -- so the next census reads windows
+            # checked and the minimum ordered/share off the record
+            # instead of running a probe. shortfall_windows keeps
+            # its tuple form beside the richer window row.
+            c.shortfall_windows.append(
+                (c.window_start, c.window_ordered, c.window_share))
+            row = {"window_start": int(c.window_start),
+                   "day": int(day),
+                   "ordered": float(c.window_ordered),
+                   "share": float(c.window_share),
+                   "required": float(required),
+                   "fee": 0.0, "paid": 0.0, "unpaid": 0.0}
+            c.window_rows.append(row)
         if c.window_share <= 0.0:
             return
-        required = CONTRACT_MIN_ORDER_SHARE * c.window_share
         if c.window_ordered < required:
             missing = required - c.window_ordered
             fee = CONTRACT_SHORTFALL_FEE_RATE * missing * c.price
             buyer = reg.companies.get(c.buyer_id) if reg else None
             seller = reg.companies.get(c.seller_id) if reg else None
-            self._penalty(buyer, seller, fee, "shortfall_fee",
-                          contract_id=c.contract_id, good=c.good,
-                          town=c.town)
-            c.shortfall_fees_paid += fee
-            c.shortfall_windows.append(
-                (c.window_start, c.window_ordered, c.window_share))
+            if _off:
+                self._penalty(buyer, seller, fee, "shortfall_fee",
+                              contract_id=c.contract_id, good=c.good,
+                              town=c.town)
+                c.shortfall_fees_paid += fee
+                c.shortfall_windows.append(
+                    (c.window_start, c.window_ordered, c.window_share))
+                return
+            # Funded ordered can produce the first real shortfall
+            # fees the sim has seen if buyer cash binds. That's
+            # correct economics arriving unmeasured: a firing is
+            # a filed finding under the frozen trigger, never a
+            # builder adjustment, and the floor covers it exactly
+            # as it covers a breach fee.
+            fee_row = self._penalty(
+                buyer, seller, fee, "shortfall_fee",
+                contract_id=c.contract_id, good=c.good, town=c.town,
+                missed_qty=missing, contract_price=c.price, day=day)
+            if fee_row is not None and row is not None:
+                c.shortfall_fees_paid += fee_row["paid"]
+                c.fees_unpaid_total += fee_row["unpaid"]
+                row.update(fee=fee_row["fee_assessed"],
+                           paid=fee_row["paid"],
+                           unpaid=fee_row["unpaid"])
 
     def _expire_contract(self, c: Contract, day: int, reg) -> None:
         # Final shortfall window.
@@ -2175,6 +2364,13 @@ class MarketWorld:
         c.delivered = 0.0
         c.outstanding = new_volume
         c.breached = 0.0
+        if not getattr(self, "_penalty_off", False):
+            # The split resets with breached; renew-in-place
+            # didn't do this before the split existed, and a stale
+            # seller_missed would break the reconciliation on the
+            # new term's first day.
+            c.seller_missed = 0.0
+            c.buyer_missed = 0.0
         c.released = 0.0
         c.breaches = 0
         c.window_start = day
@@ -3066,8 +3262,6 @@ class MarketWorld:
         for c in live_contracts:
             buyer_comp = reg.companies.get(c.buyer_id) if reg else None
             seller_comp_obj = reg.companies.get(c.seller_id) if reg else None
-            if buyer_comp is None or seller_comp_obj is None:
-                continue
             # Seller source: an operation (flow) or a distributor
             # (stock). A distributor seller has no flow capacity.
             seller_dist = None
@@ -3082,6 +3276,21 @@ class MarketWorld:
             # contract touching one settles nothing here.
             if getattr(c, "successor", False):
                 continue  # successor terms settle in _successor_links
+            if not getattr(self, "_penalty_off", False) and (
+                    buyer_comp is None or seller_comp_obj is None
+                    or getattr(buyer_comp, "status", "") == "closed"
+                    or getattr(seller_comp_obj, "status", "") == "closed"):
+                # Defensive death guard: an intra-day closure by a
+                # route maintenance and _close_distributor missed
+                # terminates and counts here, never skips silently.
+                # Death only. Ineligibility gets no Phase 1 skip on
+                # purpose -- a hand-built ineligible contract driven
+                # straight at Phase 1 still settles, and the formed
+                # count is what catches a formation leak.
+                self._terminate_legacy(c, day, "death", "phase1")
+                continue
+            if buyer_comp is None or seller_comp_obj is None:
+                continue
             if good in SUCCESSOR_GOODS and not getattr(
                     self, "_successor_off", False) and (
                     seller_dist is not None or buyer_is_dist):
@@ -3105,17 +3314,28 @@ class MarketWorld:
                 rem_dem = sum(float(it[1]) for it in items
                               if it[0] in _buyer_keys and it[2] == "today")
                 order = min(c.daily_share, rem_dem)
+            # Share accrual, verified and kept (6209-6212): every
+            # day the contract is actually called here, order-0
+            # demand-collapse days included, because demand
+            # collapse accruing share is what take-or-pay means and
+            # nobody has re-ruled the clause. Days it isn't reached
+            # -- successor-goods skip above, dead or missing party,
+            # not yet started -- accrue nothing.
             c.window_share += c.daily_share
             if order <= 0:
                 continue
-            c.window_ordered += order
+            if getattr(self, "_penalty_off", False):
+                c.window_ordered += order
+            _seller_missed = 0.0
+            _buyer_missed = 0.0
             if seller_dist is not None:
                 avail = seller_dist.stock
                 delivered = min(order, avail)
                 # R3 affordability floor: a contract delivery never
                 # exceeds what the buyer can pay at the contract
-                # price; the remainder stays outstanding (like a
-                # supply shortfall), never unpaid cash.
+                # price. The remainder does NOT stay outstanding,
+                # whatever this comment used to say: it books as
+                # breached below, split by cause, never unpaid cash.
                 if (c.price is not None and c.price > 0
                         and buyer_comp is not None
                         and not getattr(self, "_tc1_pre_fix_control", False)):
@@ -3123,6 +3343,8 @@ class MarketWorld:
                         delivered,
                         max(0.0, float(buyer_comp.cash) / c.price))
                 shortfall = order - delivered
+                _seller_missed = order - min(order, avail)
+                _buyer_missed = min(order, avail) - delivered
                 if delivered > 0:
                     seller_dist.stock -= delivered
                     seller_dist.sold_total += delivered
@@ -3181,8 +3403,12 @@ class MarketWorld:
                                     _fac.bought.get(good, 0.0) + _cr)
                             _deliv -= _cr
                     c.outstanding -= (order - shortfall)
+                # Pair history counts the funded order: reliability
+                # stops punishing a seller for a broke buyer.
                 pair_ordered[(c.buyer_id, c.seller_id)] = \
-                    pair_ordered.get((c.buyer_id, c.seller_id), 0.0) + order
+                    pair_ordered.get((c.buyer_id, c.seller_id), 0.0) + (
+                        order if getattr(self, "_penalty_off", False)
+                        else (order - shortfall) + _seller_missed)
                 pair_fulfilled[(c.buyer_id, c.seller_id)] = \
                     pair_fulfilled.get((c.buyer_id, c.seller_id), 0.0) \
                     + (order - shortfall)
@@ -3192,8 +3418,9 @@ class MarketWorld:
                 delivered = min(order, avail)
                 # R3 affordability floor: a contract delivery never
                 # exceeds what the buyer can pay at the contract
-                # price; the remainder stays outstanding (like a
-                # supply shortfall), never unpaid cash.
+                # price. The remainder does NOT stay outstanding,
+                # whatever this comment used to say: it books as
+                # breached below, split by cause, never unpaid cash.
                 if (c.price is not None and c.price > 0
                         and buyer_comp is not None
                         and not getattr(self, "_tc1_pre_fix_control", False)):
@@ -3201,6 +3428,8 @@ class MarketWorld:
                         delivered,
                         max(0.0, float(buyer_comp.cash) / c.price))
                 shortfall = order - delivered
+                _seller_missed = order - min(order, avail)
+                _buyer_missed = min(order, avail) - delivered
                 if delivered > 0:
                     seller_remaining[op_id] = avail - delivered
                     flow_to_buyers += delivered
@@ -3270,16 +3499,70 @@ class MarketWorld:
                         flow_to_distributor_contract += (order - shortfall)
                         flow_to_buyers -= (order - shortfall)
                 pair_ordered[(c.buyer_id, c.seller_id)] = \
-                    pair_ordered.get((c.buyer_id, c.seller_id), 0.0) + order
+                    pair_ordered.get((c.buyer_id, c.seller_id), 0.0) + (
+                        order if getattr(self, "_penalty_off", False)
+                        else (order - shortfall) + _seller_missed)
+            if not getattr(self, "_penalty_off", False):
+                # Funded ordered. Counting unfunded units as ordered
+                # meant a permanently broke buyer never faced the
+                # window; seller misses still count for the buyer,
+                # who showed up with money.
+                c.window_ordered += (order - shortfall) + _seller_missed
             if shortfall > 0:
-                fee = CONTRACT_BREACH_FEE_RATE * shortfall * c.price
-                self._penalty(seller_comp_obj, buyer_comp, fee, "breach_fee",
-                              contract_id=c.contract_id, good=c.good,
-                              town=c.town)
-                c.breach_fees_paid += fee
-                c.breached += shortfall
-                c.outstanding -= shortfall
-                c.breaches += 1
+                if getattr(self, "_penalty_off", False):
+                    fee = CONTRACT_BREACH_FEE_RATE * shortfall * c.price
+                    self._penalty(seller_comp_obj, buyer_comp, fee, "breach_fee",
+                                  contract_id=c.contract_id, good=c.good,
+                                  town=c.town)
+                    c.breach_fees_paid += fee
+                    c.breached += shortfall
+                    c.outstanding -= shortfall
+                    c.breaches += 1
+                else:
+                    # Cause split (6209-6212). The buyer-cash cut used
+                    # to fold into the seller's breach, so a broke
+                    # buyer generated a seller fee, a breach count
+                    # toward termination, and a reliability hit. It
+                    # measured 0.0% only because food supply was zero
+                    # first; after exclusion metal is the whole legacy
+                    # system and buyer cash is the only cut that can
+                    # bind. breached still takes both, so the
+                    # four-term identity holds unchanged.
+                    c.seller_missed += _seller_missed
+                    c.buyer_missed += _buyer_missed
+                    if _buyer_missed > 0:
+                        _arrears = getattr(
+                            self, "legacy_arrears_rows", None)
+                        if _arrears is None:
+                            _arrears = self.legacy_arrears_rows = []
+                        # Arrears, never a breach fee and never a
+                        # termination. No buyer fee is invented here;
+                        # buyer-default termination is Step 3 FIRMS,
+                        # and these rows are what make it measurable.
+                        _arrears.append({
+                            "day": int(day), "town": town,
+                            "good": c.good, "leg": "legacy",
+                            "contract_id": c.contract_id,
+                            "buyer_id": c.buyer_id,
+                            "seller_id": c.seller_id,
+                            "qty": float(_buyer_missed),
+                            "contract_price": float(c.price),
+                            "value": float(_buyer_missed * c.price)})
+                    if _seller_missed > 0:
+                        fee = (CONTRACT_BREACH_FEE_RATE
+                               * _seller_missed * c.price)
+                        _row = self._penalty(
+                            seller_comp_obj, buyer_comp, fee,
+                            "breach_fee", contract_id=c.contract_id,
+                            good=c.good, town=c.town,
+                            missed_qty=_seller_missed,
+                            contract_price=c.price, day=day)
+                        if _row is not None:
+                            c.breach_fees_paid += _row["paid"]
+                            c.fees_unpaid_total += _row["unpaid"]
+                        c.breaches += 1
+                    c.breached += shortfall
+                    c.outstanding -= shortfall
                 if c.breaches >= CONTRACT_BREACHES_TO_TERMINATE:
                     c.status = "terminated"
                     c.released = c.outstanding
@@ -5564,6 +5847,45 @@ class MarketWorld:
                     continue
                 buyer = reg.companies[buyer_id]
                 seller = reg.companies[seller_id]
+                if not getattr(self, "_penalty_off", False):
+                    # Status, explicit on both parties. The census
+                    # zero here was the reliability gate doing the
+                    # status check by accident, and accident isn't
+                    # a guard.
+                    if (getattr(buyer, "status", "") == "closed"
+                            or getattr(seller, "status", "") == "closed"):
+                        _refused = getattr(
+                            self, "legacy_formation_closed_party", 0)
+                        self.legacy_formation_closed_party = _refused + 1
+                        continue
+                    if self._legacy_ineligible(good, seller_id):
+                        # Only pairs that cleared every other gate get
+                        # counted, never every pair scanned: this
+                        # counter is the anti-vacuous bar's
+                        # denominator, and a scan count would let a
+                        # world where the mechanism never fired pass.
+                        _blocked = getattr(
+                            self, "legacy_blocked_by_eligibility", None)
+                        if _blocked is None:
+                            _blocked = self.legacy_blocked_by_eligibility = {}
+                        _reason = "food_distributor_seller"
+                        _blocked[_reason] = _blocked.get(_reason, 0) + 1
+                        continue
+                    if self._legacy_distributor_seller(
+                            good, seller_id) is not None:
+                        # Non-food distributor seller: legal, and
+                        # loud. A durable-goods distributor holding
+                        # real overnight surplus is exactly who a
+                        # stock contract should serve, we have zero
+                        # measurements of one, and any one forming in
+                        # a proof cell is STOP-and-report -- which
+                        # needs this record to be read, not remembered.
+                        _formed = getattr(
+                            self, "legacy_distributor_seller_formed",
+                            None)
+                        if _formed is None:
+                            _formed = self.legacy_distributor_seller_formed = {}
+                        _formed[good] = _formed.get(good, 0) + 1
                 c = Contract(
                     contract_id=self._next_id("contract"),
                     buyer_id=buyer_id, buyer_name=buyer.name,
@@ -6219,6 +6541,21 @@ class MarketWorld:
             if (getattr(_c, "successor", False) and _c.status == "live"
                     and d.company_id in (_c.buyer_id, _c.seller_id)):
                 self._sc_terminate_death(_c, day)
+        if not getattr(self, "_penalty_off", False):
+            # Load-bearing, not defence in depth: cash distress
+            # closes the distributor record and leaves the company
+            # operating, so maintenance can't see this death and
+            # Phase 1 would fall into the operation-flow branch for
+            # a dead firm. Matching is town + good with the company
+            # on either side, precisely because company status
+            # won't change.
+            for _c in list(self.contracts.values()):
+                if (not getattr(_c, "successor", False)
+                        and _c.status == "live"
+                        and _c.town == d.town and _c.good == d.good
+                        and d.company_id in (_c.buyer_id, _c.seller_id)):
+                    self._terminate_legacy(
+                        _c, day, "death", "close_distributor")
         d.close_reason = reason
         reason_label = "cash distress" if reason == "cash_distress" else reason
         self.events.append(f"Day {day}: distributor {d.name} closes "
