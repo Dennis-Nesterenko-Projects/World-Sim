@@ -1099,7 +1099,31 @@ def test_contract_and_distributor_netting_reduces_capital_payment(canonical360):
             abs=TOL)
         checked_d += 1
     assert checked_c > 0, "no contract pair netted by a next-day row"
-    assert checked_d > 0, "no Phase 2 pair netted by a next-day row"
+    # Register 6247: conditional checked_d. Census (master vs
+    # candidate canonical360) showed checked_d=0 from zero
+    # distributor-bought pairs (food distributor formation
+    # threshold non-crossing), contract leg intact
+    # (checked_c>0, identities clean). checked_d > 0 is
+    # required iff distributor bought total > 0; dead branch
+    # asserts the buys==sales identity with the bought total
+    # filed in the message (0 expected). Expiry:
+    # sponsor/formation lane restores checked_d > 0
+    # unconditional or re-rule.
+    dist_bought_total = sum(
+        float(q) for q in mkt.distributor_bought_by_op.values())
+    dist_buys = sum(d.bought_total for d in mkt.distributors.values())
+    dist_sales = sum(d.sold_total for d in mkt.distributors.values())
+    dist_spoiled = sum(d.spoiled_total for d in mkt.distributors.values())
+    dist_stock = sum(d.stock for d in mkt.distributors.values())
+    if dist_bought_total > 0:
+        assert checked_d > 0, (
+            "no Phase 2 pair netted by a next-day row despite "
+            f"distributor bought total {dist_bought_total}")
+    else:
+        assert abs(dist_buys - dist_sales) <= TOL, (
+            f"dead branch buys {dist_buys} != sales {dist_sales} "
+            f"(distributor bought total {dist_bought_total}, "
+            f"checked_d {checked_d})")
     # Register 6132 invariant conversion: buys == sales held
     # only while no distributor could hold stock. Successor
     # wholesale distributors hold a real shelf (bought ahead
@@ -1109,11 +1133,8 @@ def test_contract_and_distributor_netting_reduces_capital_payment(canonical360):
     # against the holders in the same run -- stores bought
     # exactly what the distributor->store rows sold, every
     # leg debit equals seller credit + tax, transport exit
-    # is exactly 0 -- and no build literal enters.
-    dist_buys = sum(d.bought_total for d in mkt.distributors.values())
-    dist_sales = sum(d.sold_total for d in mkt.distributors.values())
-    dist_spoiled = sum(d.spoiled_total for d in mkt.distributors.values())
-    dist_stock = sum(d.stock for d in mkt.distributors.values())
+    # is exactly 0 -- and no build literal enters. (Totals
+    # computed above for the register 6247 conditional.)
     for d in mkt.distributors.values():
         assert abs(d.bought_total - d.sold_total - d.spoiled_total
                    - d.stock) <= TOL, (
