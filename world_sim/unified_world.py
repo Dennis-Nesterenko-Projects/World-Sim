@@ -91,7 +91,8 @@ population of the operating settlements: people who left the
 backbone towns, so they belong on the expected side with the
 live towns. ``natural_change`` is cumulative births minus
 deaths in the backbone towns: the live towns embed it via the
-population refresh (Town.population = remaining + natural),
+population refresh (Town.population = live remaining since
+births-refill, remaining + natural only unarmed/off),
 while the frozen ledger categories partition the original
 population, so it belongs on the accounted side. Without the
 natural term the residual is the whole cumulative natural

@@ -73,7 +73,8 @@ def test_migration_conserves_population_and_frees_units():
     assert stock.total == rental_before + vacant_before + (
         stock.total - rental_before - vacant_before)
     assert stock.check() is None
-    # Expansion ledger conserves the original 27,000.
+    # Standalone expansion conserves 27,000 exactly: nobody armed
+    # a natural snapshot, so the literal is right here.
     total = sum(w.remaining_population(t) for t in (TOWN_IRON, TOWN_GRAIN, TOWN_TIMBER)) + s.population
     assert abs(total - 27000.0) < 1e-6
 
@@ -216,6 +217,7 @@ def test_full_run():
         assert len(s.links) >= 1
     passed, _checks, gaps = w.validate()
     assert passed, gaps
+    # Standalone again: no demographics, no snapshot, 27,000.
     total = sum(w.remaining_population(t) for t in (TOWN_IRON, TOWN_GRAIN, TOWN_TIMBER)) + sum(
         s.population for s in w.settlements)
     assert abs(total - 27000.0) < 1.0

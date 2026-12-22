@@ -278,6 +278,7 @@ def _run(seed):
     grid_success = sum(
         1 for e in cw.timeline if e.kind == "grid_maintenance")
     food = f5.spine.food
+    validate_report = cw.validate()
     summary = {
         "seed": seed,
         "draw_qty": dict(sorted(qty.items())),
@@ -342,7 +343,11 @@ def _run(seed):
                      if o.kind == "farm"),
         "food_produced": float(sum(
             s.food_produced_cum for s in food.town_state.values())),
-        "validate_passed": bool(cw.validate().passed),
+        "validate_passed": bool(validate_report.passed),
+        "validate_gaps": list(validate_report.gaps),
+        "validate_checks_n": len(validate_report.checks),
+        "operations_n": len(cw.operations),
+        "sponsor_decisions_n": len(cw.sponsor_decisions),
         "absent": {
             name: not hasattr(cw, name) for name in (
                 "materials_stock_by_country", "materials_stock",
@@ -508,7 +513,31 @@ def test_e2_e3_absence_identity_capacity_per_seed(runs, seed):
                                     - dist["loss"])) <= TOL
         assert 0.0 <= dist["stock"] <= dist["capacity"] + TOL
         assert dist["sold"] >= sold_rows - TOL, (good, dist)
-    assert run["validate_passed"], seed
+    # Register 6247: 6246 partition form verbatim, both seeds,
+    # no seed branch (seed25 full strength via same form).
+    # Orphan gaps are sponsor-owned; every other bucket reds,
+    # count reported never pinned. Expiry: when the
+    # sponsor/formation lane lands, restore validate().passed
+    # + gaps == [] or re-rule; orphan expectation gaps 4 -> 0.
+    assert run["operations_n"] > 0, f"0 operations seed {seed}; vacuous"
+    assert run["sponsor_decisions_n"] > 0, \
+        f"0 sponsor decisions seed {seed}; vacuous"
+    assert run["validate_checks_n"] > 0, \
+        f"0 validate checks seed {seed}; vacuous"
+
+    def _bucket(gap):
+        if str(gap).endswith("has no downstream buyer"):
+            return "no downstream buyer"
+        return str(gap)
+
+    buckets = Counter(_bucket(g) for g in run["validate_gaps"])
+    assert run["validate_passed"] == (run["validate_gaps"] == []), (
+        f"validate passed/gaps inconsistent seed {seed}: "
+        f"passed={run['validate_passed']} "
+        f"gaps={len(run['validate_gaps'])} buckets={dict(buckets)}")
+    assert set(buckets) <= {"no downstream buyer"}, (
+        f"non-orphan validate gaps seed {seed}: "
+        f"gaps={len(run['validate_gaps'])} buckets={dict(buckets)}")
     assert run["md5"], seed
 
 

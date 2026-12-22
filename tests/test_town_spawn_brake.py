@@ -103,17 +103,25 @@ def test_county_threshold_unchanged():
 
 def test_75_day_new_baselines_after_brake():
     # L3b: the flat daily preset is gone and this stack has no
-    # food layer, so the one town sits exactly at founding size,
-    # under the 1,000 threshold, with no candidate. The brake
-    # still binds; nobody lowers it to get more towns.
+    # food layer, so the one town gets no inflow and sits under
+    # the 1,000 threshold, with no candidate. Since births-refill
+    # its population is founding size plus its own natural change
+    # through yesterday -- living people, not the charter number.
+    # The brake still binds; nobody lowers it to get more towns.
     w = TownsCapitalWorld(seed=20261024)
     w.run(75)
     totals = w.totals()
+    exp = w._find_obj("ExpansionWorld")
+    snap = exp._births_live_snapshot()
+    (settlement,) = w.expansion_settlements()
     assert totals["settlements_operating"] == 1.0
-    assert totals["settlements_population"] == INITIAL_MIGRANTS
+    assert abs(totals["settlements_population"]
+               - (INITIAL_MIGRANTS
+                  + snap["natural"][settlement.settlement_id])) <= 1e-6
     assert totals["settlements_population"] < MIN_YOUNGEST_SETTLEMENT_POP
     assert totals["capital_fund_balance"] == 6_500.0
-    assert totals["expansion_population_total"] == 27_000.0
+    assert abs(totals["expansion_population_total"]
+               - (27_000.0 + snap["global_natural"])) <= 1e-6
     assert totals["candidate_in_progress"] == 0.0
     settlements = w.expansion_settlements()
     assert len(settlements) == 1

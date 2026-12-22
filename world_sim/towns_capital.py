@@ -69,8 +69,10 @@ approval) and bar (0.50), the same BUILDING_DAYS (5),
 the same housing build cost ($18.20/unit), and the same
 migrant rules as a pressure candidate: migrants are
 aggregate population subtracted from origin towns, and
-origin-remaining + settlements sum exactly to 27,000
-in the expansion ledger (validated).  Names follow the
+origin-remaining + settlements sum to 27,000 plus the
+snapshot's natural change in the expansion ledger since
+births-refill (27,000 exactly standalone or off; validated).
+Names follow the
 existing pattern (county + New Town + ordinal).  No
 population is created by a new town, and no named
 individual moves.
@@ -418,9 +420,13 @@ class TownsCapitalWorld:
 
     def expansion_population_total(self) -> float:
         """Expansion-ledger total: origin-remaining + settlements.
-        Must equal 27,000 exactly (no population created).  This is
-        a different ledger from demographics total population,
-        which grows with births minus deaths — never sum them."""
+
+        Since births-refill this is living stock through
+        yesterday, so it equals the baseline plus the snapshot's
+        natural change, and trails demographics canonical by
+        today's natural increment alone. Standalone or off it
+        still equals 27,000 exactly. Never sum the two ledgers;
+        the lag is the stated difference between them."""
         exp = self._find_obj("ExpansionWorld")
         if exp is None:
             return float(sum(TOWN_POPULATION.values()))
@@ -593,6 +599,23 @@ class TownsCapitalWorld:
                            for t in TOWNS)
         else:
             baseline = sum(TOWN_POPULATION.values())
+        # Births-refill: baseline (history day-0 respected above)
+        # plus the snapshot natural scoped to what this total
+        # actually sums -- TOWNS plus the settlements, retired
+        # included, because a closed settlement's natural change
+        # is sitting in the towns' ledger. That scope is the
+        # snapshot global on the single-country chain.
+        _bsnap = (exp._births_live_snapshot()
+                  if exp is not None
+                  and hasattr(exp, "_births_live_snapshot") else None)
+        if _bsnap is not None:
+            _nat = _bsnap.get("natural") or {}
+            baseline += (
+                sum(float(_nat.get(t, 0.0)) for t in TOWNS)
+                + sum(float(_nat.get(s.settlement_id, 0.0))
+                      for s in exp.settlements)
+                + sum(float(v) for v in
+                      (_bsnap.get("retired_natural") or {}).values()))
         if abs(total - baseline) > 1.0:
             gaps.append(f"expansion population does not conserve: {total:,.2f} != "
                         f"{baseline:,.2f}")

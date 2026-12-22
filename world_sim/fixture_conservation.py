@@ -118,6 +118,27 @@ prev state as settlement_verdict, alongside
 settlement_migration_aggregate and
 settlement_retirements_checked; the overall verdict still
 requires every backbone and fixture check too.
+
+BIRTHS-REFILL FORMS (register 6193-6197). When the births
+snapshot is armed, backbone stock R already carries natural
+change through yesterday, so the identities re-derive instead
+of widening: A-live expected = R + n(d); identity B diff =
+Town.population - R, and a resync onto the cohorts still fails
+it by exactly n(d); accounted = (R delta - n(d-1)) + n(d),
+because today's stock delta contains yesterday's ingested
+natural increment and today's flows, so prev state carries the
+prior day_net (day 1: n(0) = 0). The migration aggregate strips
+the same ingest term per place and must still come to zero,
+while the migrant-ledger total is stated separately against
+the retired natural that day, read from the records: closure
+rows return live stock against a smaller ledger, so the ledger
+gains exactly the closed settlement's natural change, and a
+leak would read as a shortfall there. The retirement check
+becomes cohort residual at removal 0 within 1e-6 and
+actual_moved = live_at_call; the old delta_applied arithmetic
+already failed on any closure day, which 360-day harnesses
+never reached. Unarmed and off worlds keep every parent form
+exact, fake demos included.
 """
 
 import csv
@@ -344,6 +365,16 @@ def check_population_identity(
         verdict = False
     prev_fixture = (prev or {}).get("fixture", {})
     prev_backbone = (prev or {}).get("backbone", {})
+    _prev_day_net = (prev or {}).get("births_day_net", {}) or {}
+    _new_day_net: Dict[str, Dict[str, float]] = {
+        "backbone": {}, "settlement": {}}
+    _handles0 = _backbone_handles(demo)
+    _bsnap = None
+    if _handles0 is not None and hasattr(
+            _handles0[0], "_births_live_snapshot"):
+        _bsnap = _handles0[0]._births_live_snapshot()
+    _births = _bsnap is not None
+    _bnat = (_bsnap.get("natural") or {}) if _births else {}
     new_fixture: Dict[str, Tuple[float, float, float]] = {}
     new_backbone: Dict[str, Tuple[float, float, float, float]] = {}
 
@@ -403,9 +434,17 @@ def check_population_identity(
                 day_net = (births - old_births) - (deaths - old_deaths)
                 prev_remaining = old_rem
                 prev_cohort = old_cohort
-            expected = remaining + natural_now
-            diff = town_population - (remaining + natural_now - day_net)
-            accounted = day_net + (remaining - prev_remaining)
+            if _births and town in _bnat:
+                expected = remaining + day_net
+                diff = town_population - remaining
+                _n_prev = float((_prev_day_net.get("backbone") or {})
+                                .get(town, 0.0))
+                accounted = (remaining - prev_remaining - _n_prev) + day_net
+            else:
+                expected = remaining + natural_now
+                diff = town_population - (remaining + natural_now - day_net)
+                accounted = day_net + (remaining - prev_remaining)
+            _new_day_net["backbone"][town] = day_net
             balance = cohort_sum - prev_cohort
             if abs(cohort_sum - expected) > CHECK_TOTAL_TOLERANCE:
                 verdict = False
@@ -477,9 +516,17 @@ def check_population_identity(
                 day_net = (births - old_births) - (deaths - old_deaths)
                 prev_pop = old_pop
                 prev_cohort = old_cohort
-        expected = town_population + births - deaths
+        _sid = getattr(settlement, "settlement_id", None)
+        if _births and _sid in _bnat:
+            expected = town_population + day_net
+            _n_prev = float((_prev_day_net.get("settlement") or {})
+                            .get(name, 0.0))
+            accounted = (town_population - prev_pop - _n_prev) + day_net
+        else:
+            expected = town_population + births - deaths
+            accounted = day_net + (town_population - prev_pop)
         diff = cohort_sum - expected
-        accounted = day_net + (town_population - prev_pop)
+        _new_day_net["settlement"][name] = day_net
         balance = cohort_sum - prev_cohort
         if abs(cohort_sum - expected) > CHECK_TOTAL_TOLERANCE:
             settlement_verdict = False
@@ -525,6 +572,9 @@ def check_population_identity(
             else:
                 remaining_prev = float(base_map.get(town, remaining_now))
             migration_aggregate += remaining_now - remaining_prev
+            if _births:
+                migration_aggregate -= float(
+                    (_prev_day_net.get("backbone") or {}).get(town, 0.0))
         for name in sorted(set(settlements_by_name)
                            | set(prev_settlement)
                            | set(settlement_cohorts)):
@@ -538,9 +588,45 @@ def check_population_identity(
             else:
                 pop_prev = 0.0
             migration_aggregate += pop_now - pop_prev
+            if _births:
+                migration_aggregate -= float(
+                    (_prev_day_net.get("settlement") or {}).get(name, 0.0))
     if abs(migration_aggregate) > CHECK_TOTAL_TOLERANCE:
         settlement_verdict = False
         verdict = False
+    # Migrant-ledger aggregate against retired natural (births
+    # only). Flows are zero-sum in the ledger except closure,
+    # whose rows return live stock while the ledger removed is
+    # smaller by the settlement's natural change; merge moves
+    # ledger to host whole. Expected comes from the records,
+    # never from the residual.
+    _ledger_total = None
+    _retired_natural_day = 0.0
+    if _births and handles is not None:
+        _mbo = getattr(exp, "migrants_by_origin", {}) or {}
+        _ledger_total = (
+            sum(float(exp._town_population(t)) - float(_mbo.get(t, 0.0))
+                for t in sorted(cohorts))
+            + sum(sum(float(v) for v in
+                      (getattr(st, "migrants_by_origin", {}) or {}).values())
+                  for st in getattr(exp, "settlements", None) or []))
+        _retired_natural_day = sum(
+            float(rec.get("natural", 0.0))
+            for rec in (getattr(demo, "settlement_retirements", None) or [])
+            if int(rec.get("day", -1)) == int(day)
+            and rec.get("kind") == "close")
+        if first_call:
+            _ledger_prev = sum(
+                float((getattr(exp, "_migration_base", None) or {})
+                      .get(t, exp._town_population(t)))
+                for t in sorted(cohorts))
+        else:
+            _ledger_prev = (prev or {}).get("births_migrant_ledger_total")
+        if _ledger_prev is not None and abs(
+                (_ledger_total - float(_ledger_prev))
+                - _retired_natural_day) > CHECK_TOTAL_TOLERANCE:
+            settlement_verdict = False
+            verdict = False
 
     # Retirement-delta check (per record in
     # demo.settlement_retirements): the recorded arithmetic
@@ -551,21 +637,35 @@ def check_population_identity(
     retirements_checked = 0
     for rec in retirements:
         retirements_checked += 1
-        if abs(float(rec["cohort_total_before"])
-               + float(rec["delta_applied"])
-               - float(rec["cohort_total_at_removal"])
-               ) > CHECK_TOTAL_TOLERANCE:
-            settlement_verdict = False
-            verdict = False
-        if int(rec.get("day", -1)) == int(day):
-            old = prev_settlement.get(rec["settlement"])
-            if old is not None:
-                if abs((float(rec["cohort_total_at_removal"]) - old[3])
-                       - float(rec["delta_applied"])
-                       ) > CHECK_TOTAL_TOLERANCE:
-                    settlement_verdict = False
-                    verdict = False
-        if rec["settlement"] in settlement_cohorts:
+        if _births and "live_at_call" in rec:
+            # The leak check, plain: nothing left in the cohorts,
+            # and the rows moved everyone who was there.
+            if abs(float(rec["cohort_total_at_removal"])
+                   ) > CHECK_TOTAL_TOLERANCE:
+                settlement_verdict = False
+                verdict = False
+            if abs(float(rec.get("actual_moved", 0.0))
+                   - float(rec["live_at_call"])) > CHECK_TOTAL_TOLERANCE:
+                settlement_verdict = False
+                verdict = False
+        else:
+            if abs(float(rec["cohort_total_before"])
+                   + float(rec["delta_applied"])
+                   - float(rec["cohort_total_at_removal"])
+                   ) > CHECK_TOTAL_TOLERANCE:
+                settlement_verdict = False
+                verdict = False
+            if int(rec.get("day", -1)) == int(day):
+                old = prev_settlement.get(rec["settlement"])
+                if old is not None:
+                    if abs((float(rec["cohort_total_at_removal"]) - old[3])
+                           - float(rec["delta_applied"])
+                           ) > CHECK_TOTAL_TOLERANCE:
+                        settlement_verdict = False
+                        verdict = False
+        if rec["settlement"] in settlement_cohorts and not (
+                _births
+                and rec["settlement"] not in _effective_retired_names(demo)):
             settlement_verdict = False
             verdict = False
 
@@ -616,6 +716,10 @@ def check_population_identity(
                 "settlement_migration_aggregate": migration_aggregate,
                 "settlement_retirements_checked": retirements_checked,
                 "settlement_verdict": settlement_verdict}
+    if _births:
+        new_prev["births_day_net"] = _new_day_net
+        new_prev["births_migrant_ledger_total"] = _ledger_total
+        new_prev["births_retired_natural_day"] = _retired_natural_day
     return rows, verdict, new_prev
 
 
@@ -707,9 +811,36 @@ def reconstruct_identity_prev(demo: Any, exp: Any,
     # demos resumed from pre-lane pickles predate the trace.
     departed |= set(getattr(demo, "settlement_formations", None) or [])
     departed -= retired_names
-    return {"fixture": new_fixture, "backbone": new_backbone,
-            "settlement": new_settlement,
-            "settlement_departed_names": sorted(departed)}
+    out = {"fixture": new_fixture, "backbone": new_backbone,
+           "settlement": new_settlement,
+           "settlement_departed_names": sorted(departed)}
+    _bsnap = (exp._births_live_snapshot()
+              if hasattr(exp, "_births_live_snapshot") else None)
+    if _bsnap is not None:
+        # Prior day_net re-derives from the counters minus the
+        # snapshot, which froze natural through the day before.
+        _nat = _bsnap.get("natural") or {}
+        _cohorts = getattr(demo, "cohorts", {}) or {}
+        out["births_day_net"] = {
+            "backbone": {
+                t: float((tc.births_total - tc.deaths_total)
+                         - float(_nat.get(t, 0.0)))
+                for t, tc in sorted(_cohorts.items())},
+            "settlement": {
+                name: float((tc.births_total - tc.deaths_total)
+                            - float(_nat.get(
+                                getattr(settlements_by_name.get(name),
+                                        "settlement_id", None), 0.0)))
+                for name, tc in sorted(settlement_cohorts.items())},
+        }
+        _mbo = getattr(exp, "migrants_by_origin", {}) or {}
+        out["births_migrant_ledger_total"] = (
+            sum(float(exp._town_population(t)) - float(_mbo.get(t, 0.0))
+                for t in sorted(_cohorts))
+            + sum(sum(float(v) for v in
+                      (getattr(st, "migrants_by_origin", {}) or {}).values())
+                  for st in getattr(exp, "settlements", None) or []))
+    return out
 
 
 _IDENTITY_CSV_HEADER = [

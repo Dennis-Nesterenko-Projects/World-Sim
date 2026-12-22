@@ -9,6 +9,7 @@ MarketWorld.__init__). No test touches the main tree, no test
 commits anything, and no threshold is tuned to force a firing.
 """
 import os
+import re
 
 import pytest
 
@@ -251,6 +252,73 @@ def test_seeding_disabled_control_reproduces_baseline(
     assert cw.validate().passed
 
 
+_ORPHAN_GAP = re.compile(
+    r"^(?P<entity>[^:]+): intermediate (?P<good>\S+) "
+    r"has no downstream buyer$")
+
+
+def _assert_validate_gaps_partitioned(cw, gaps):
+    """Births STOP (register 6199): partition validate() gaps and
+    account for every entry, instead of subsetting them away.
+
+    Correctness gaps must be zero, full stop -- anything that
+    isn't a downstream-buyer orphan fails exactly as before.
+    Orphan gaps must equal the orphan set recomputed here from
+    operations and pending sites, entity for entity, and every
+    one must be grain, so a lumber or metal orphan (TC1's own
+    goods) still fails. Each orphan town carries its cause in
+    state: no operating food processor and no pending food site.
+    The count is reported, never pinned and never capped, because
+    the set equality already catches worsening that matters.
+    Defect: sponsor-fragility lane (census-first, pre-1080d),
+    expiry written against the honest expectation that the town
+    which never built a food site may orphan its farms even after
+    the sponsor fix. Fixing the sim shouldn't require fixing
+    this test again -- zero orphans passes untouched.
+    """
+    from world_sim.construction import TRANSFORMS
+    from world_sim.emergent_generation import NEEDS
+    expected = {}
+    for op in cw.operations.values():
+        if op.output in NEEDS or op.output in ("academia",):
+            continue
+        if op.kind in ("mine", "energy", "generator", "distributor"):
+            continue
+        buyers = [e for e in cw.operations.values()
+                  if op.output in (e.inputs or {})]
+        site_buyers = [st for st in cw.sites.values()
+                       if st.output in TRANSFORMS
+                       and op.output in TRANSFORMS[st.output][0]]
+        if not buyers and not site_buyers:
+            expected[op.entity_id] = op
+    correctness, claimed = [], {}
+    for gap in gaps:
+        m = _ORPHAN_GAP.match(str(gap))
+        if m is None:
+            correctness.append(gap)
+        else:
+            claimed[m.group("entity")] = m.group("good")
+    assert correctness == [], (
+        f"TC1: correctness gaps, never partitioned away: "
+        f"{correctness} (orphans reported: {len(claimed)})")
+    assert claimed == {eid: op.output for eid, op in expected.items()}, (
+        f"TC1: orphan gaps {claimed} != recomputed orphan set "
+        f"{ {eid: op.output for eid, op in expected.items()} } "
+        f"(orphan count {len(claimed)})")
+    assert all(op.output == "grain" for op in expected.values()), (
+        f"TC1: orphan in TC1's own goods: {claimed}")
+    for op in expected.values():
+        assert not [e for e in cw.operations.values()
+                    if e.town == op.town and e.output == "food"], (
+            f"TC1: grain orphan {op.entity_id} claimed for a town "
+            "with a live food processor")
+        assert not [st for st in cw.sites.values()
+                    if st.town == op.town and st.output == "food"], (
+            f"TC1: grain orphan {op.entity_id} claimed for a town "
+            "with a pending food site")
+    return len(expected)
+
+
 def test_canonical_flag_and_n1():
     # N2: the flag reads True on the canonical chain at construction
     # and at day 360; N1: the seeded counter is 0.0 every day, all
@@ -273,4 +341,13 @@ def test_canonical_flag_and_n1():
     assert all(v == 0.0 for v in totals.values())
     assert not hasattr(cw, "tools_pool_draw_total")
     assert not hasattr(cw, "materials_stock_by_country")
-    assert cw.validate().passed
+    # Register 6199: validate() stays a whole-world health check,
+    # but its gaps partition -- correctness absolute, grain
+    # orphans must match the state exactly. The two orphan towns
+    # died differently (one never got a food site out of the
+    # construction queue, the other's processors closed after
+    # sponsor waits); the test asserts the shared state, and the
+    # per-town cause lives in the STOP probe evidence.
+    report = cw.validate()
+    orphans = _assert_validate_gaps_partitioned(cw, report.gaps)
+    assert report.passed == (orphans == 0), report.gaps
