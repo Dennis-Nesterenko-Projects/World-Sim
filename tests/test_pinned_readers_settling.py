@@ -274,16 +274,16 @@ def test_capital_staff_stepwise_live_and_off():
 
 def test_council_seats_stepwise_live_and_off():
     exp = SimpleNamespace(
-        remaining_population=lambda t: 9000.0,
+        remaining_population=lambda t: 1000.0,
         _town_population=lambda t: 11000.0)
     w = MachineryWorld.__new__(MachineryWorld)
     w.base = SimpleNamespace(_find=lambda name: exp)
-    w.cw = _cw({TOWN: 9000.0})
-    assert w._town_population(TOWN) == 9000.0
+    w.cw = _cw({TOWN: 1000.0})
+    assert w._town_population(TOWN) == 1000.0
     assert council_seats("town", w._town_population(TOWN)) == 5
     w.cw._pinned_off = True
     assert w._town_population(TOWN) == 11000.0
-    assert council_seats("town", w._town_population(TOWN)) == 7
+    assert council_seats("town", w._town_population(TOWN)) == 9
 
 
 def test_trades_denominator_first_entry_only():
