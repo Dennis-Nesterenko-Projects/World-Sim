@@ -573,3 +573,139 @@ def test_births_state_survives_a_real_checkpoint_round_trip(tmp_path):
         27000.0 + loaded.total_births - loaded.total_deaths, abs=TOL)
     ok, _c, gaps = loaded.validate()
     assert ok, gaps
+
+
+_COLD_SCRIPT = """
+import pickle, sys
+from pathlib import Path
+sys.path.insert(0, r"{worktree}")
+from world_sim.checkpoint import load_checkpoint
+from world_sim.services import TOWNS
+
+
+def fields(d):
+    e = d.exp
+    return {
+        "day": d.day,
+        "canonical": d.canonical_population_total,
+        "totals": (d.total_births, d.total_deaths,
+                   d.total_war_deaths, d.total_retirements),
+        "snapshot": e._births_snapshot,
+        "applied": dict(e._births_applied),
+        "retired_applied": dict(e._births_retired_applied),
+        "retirements": [dict(r) for r in d.settlement_retirements],
+        "settlements": {
+            x.settlement_id: (x.status, x.population,
+                              dict(x.migrants_by_origin))
+            for x in e.settlements},
+        "towns": {t: (e.remaining_population(t),
+                      d.cw.towns[t].population,
+                      d.cohorts[t].total) for t in TOWNS},
+    }
+
+
+ckpt = sys.argv[1]
+expected = pickle.loads(Path(sys.argv[2]).read_bytes())
+loaded, _harness, _meta = load_checkpoint(Path(ckpt))
+assert fields(loaded) == expected[0]
+for want in expected[1:]:
+    loaded.step()
+    assert fields(loaded) == want
+assert abs(loaded.canonical_population_total
+           - (27000.0 + loaded.total_births
+              - loaded.total_deaths)) <= 1e-6
+ok, _c, gaps = loaded.validate()
+assert ok, gaps
+Path(sys.argv[3]).write_text("ok")
+"""
+
+
+def _births_fields(d):
+    e = d.exp
+    return {
+        "day": d.day,
+        "canonical": d.canonical_population_total,
+        "totals": (d.total_births, d.total_deaths,
+                   d.total_war_deaths, d.total_retirements),
+        "snapshot": e._births_snapshot,
+        "applied": dict(e._births_applied),
+        "retired_applied": dict(e._births_retired_applied),
+        "retirements": [dict(r) for r in d.settlement_retirements],
+        "settlements": {
+            x.settlement_id: (x.status, x.population,
+                              dict(x.migrants_by_origin))
+            for x in e.settlements},
+        "towns": {t: (e.remaining_population(t),
+                      d.cw.towns[t].population,
+                      d.cohorts[t].total) for t in TOWNS},
+    }
+
+
+def test_births_state_survives_cold_subprocess_round_trip(tmp_path):
+    """Register 6230/6245: cold twin of the warm round-trip above.
+
+    Same non-vacuous saved state (nonzero natural in a town,
+    nonzero applied natural on the live settlement, scenario
+    closure retirement record with natural and war components),
+    same 15-day resume span, same exact fields. The difference:
+    load and resume run in a fresh subprocess, so state that
+    only survives through in-process object identity -- a
+    class-level cache, a module global, a shared reference the
+    warm load quietly reuses -- reds here. Public checkpoint
+    API only; coverage is exactly this state and span.
+    """
+    import os
+    import pickle
+    import subprocess
+    import sys
+    from pathlib import Path
+
+    from world_sim.checkpoint import save_checkpoint
+    from world_sim.neutral_gen import CAPITAL_TOWN
+
+    demo, exp, s = _world()
+    host = _settlement(sid="settlement_test_2")
+    exp.settlements.append(host)
+    exp._move_migrants(host, {TOWNS[0]: 200.0, TOWNS[2]: 200.0},
+                       kind="initial")
+    demo._l3_apply_flow_rows()
+    for _day in range(1, 21):
+        demo.step()
+    s.gov_treasury = -6000.0
+    s.lifecycle_distress_days = 29
+    demo.step()
+    assert s.status == "closed" and host.status == "operating"
+    (rec,) = demo.settlement_retirements
+    snap = exp._births_live_snapshot()
+    assert snap is not None and snap["day"] == demo.day
+    assert any(snap["natural"][t] != 0.0 for t in TOWNS), \
+        "no town carries natural change; save would be vacuous"
+    assert exp._births_applied[host.settlement_id] != 0.0, \
+        "live settlement applied natural is zero; vacuous"
+    assert rec["natural"] != 0.0 and "war_deaths_total" in rec
+    assert exp._births_retired_applied[s.settlement_id] != 0.0
+
+    info = save_checkpoint(
+        tmp_path / "ckpt", demo, {"timings": [(demo.day, 0.01)]},
+        seed=20261024, expansion_mode=exp.expansion_mode,
+        capital_town=CAPITAL_TOWN)
+    assert info["day"] == demo.day and info["size_bytes"] > 0
+
+    expected = [_births_fields(demo)]
+    for _ in range(15):
+        demo.step()
+        expected.append(_births_fields(demo))
+    expected_path = tmp_path / "expected.pkl"
+    expected_path.write_bytes(pickle.dumps(expected))
+
+    worktree = Path(__file__).resolve().parents[1]
+    script = tmp_path / "cold_script.py"
+    script.write_text(
+        _COLD_SCRIPT.replace("{worktree}", str(worktree)))
+    done = tmp_path / "cold.done"
+    env = dict(os.environ, PYTHONHASHSEED="0")
+    subprocess.run(
+        [sys.executable, str(script), str(info["path"]),
+         str(expected_path), str(done)],
+        check=True, cwd=str(worktree), env=env)
+    assert done.read_text() == "ok"
