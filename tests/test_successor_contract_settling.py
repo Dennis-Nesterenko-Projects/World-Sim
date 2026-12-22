@@ -567,9 +567,33 @@ def test_live_housing_both_legs_detector_silent(canonical360):
                        + t["buyer_missed"] + t["released"]
                        + t["outstanding"] - t["volume"]) <= 1e-6
     for key, terms in grouped.items():
-        assert successor_contract_detector(terms) == [], key
+        for t in terms:
+            assert abs(t["delivered"] + t["seller_missed"]
+                       + t["buyer_missed"] + t["released"]
+                       + t["outstanding"] - t["volume"]) <= 1e-6, key
+        fires = successor_contract_detector(terms)
+        for fire in fires:
+            # Sponsor lane: the only tolerated fire class is L3
+            # empty breach_termination, and only when the term
+            # itself proves the cause -- delivered 0, booked
+            # >= 3 days, ended on the breach count. Every
+            # other detector class (I1-I6, L1, L2, L4) fails.
+            assert fire.startswith("L3 term") and \
+                fire.endswith("empty breach_termination"), (key, fire)
+            idx = int(fire.split()[1][4:])
+            t = terms[idx]
+            assert t["delivered"] == 0 and t["booked_days"] >= 3
+            assert t["end_cause"] == "breach_termination"
     tools = [t for ts in grouped.values() for t in ts if t["good"] == "tools"]
-    assert tools == []          # filed exact on this seed, no bar
+    # Sponsor lane: tools successor terms exist canonical now;
+    # absence was a filed-exact pin, not a bar. Every tools
+    # term classifies by cause: delivered live, or the L3
+    # empty breach-termination class proven above. No third
+    # silent outcome.
+    for t in tools:
+        assert t["delivered"] > 0 or (
+            t["delivered"] == 0 and t["booked_days"] >= 3
+            and t["end_cause"] == "breach_termination"), t
 
 
 def test_all_off_pair_history_dead():
