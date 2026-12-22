@@ -257,13 +257,22 @@ else:
     assert pops == before["pops"], (pops, before["pops"])
     # Post-resume refresh correctness (base survived the round trip):
     # record day d-1 natural, step once, assert the lagged identity.
+    towns = list(world.exp._union_towns())
+    assert towns, "town union empty; resume identity vacuous"
     natural_before = {{t: world.natural_change_by_town(t)
-                       for t in world.exp._union_towns()}}
+                       for t in towns}}
+    natural_total = sum(abs(v) for v in natural_before.values())
+    assert natural_total > 0, (
+        "natural change zero; armed/unarmed identities coincide",
+        natural_total)
     world.step()
-    for t in world.exp._union_towns():
+    for t in towns:
         got = world.cw.towns[t].population
-        want = world.exp.remaining_population(t) + natural_before[t]
-        assert abs(got - want) <= 1e-9 * max(1.0, abs(want)), (t, got, want)
+        # Armed identity (register 6245): remaining already
+        # carries natural change through yesterday.
+        want = world.exp.remaining_population(t)
+        assert abs(got - want) <= 1e-9 * max(1.0, abs(want)), (
+            t, got, want, natural_before[t])
     Path(str(path) + ".done").write_text("ok")
 '''
 
