@@ -413,6 +413,10 @@ def test_niche_fired_and_scans_today():
 
 
 def test_niche_context_for_requires_sponsor():
+    # Absent sponsor keys (off / hand-built): parent form, a
+    # resolvable sponsor is required exactly as before 6250.
+    # Published government keys: context exists with no
+    # producer at all, sponsor and sponsor_contract None.
     book = ModuleBook(seed=20261024)
     comp = FakeCompany("c1", "C1", "Corshire", "construction",
                        "Timber", 1000.0)
@@ -424,3 +428,107 @@ def test_niche_context_for_requires_sponsor():
     assert today != {}
     assert _niche_context_for(market, cw.registry, comp, "lumber", 10,
                               today) is None
+    scan = _lumber_scan(formed=True)
+    gov_id = f"town_{scan['town'].lower()}"
+    scan.update(sponsor_id=gov_id, sponsor_kind="government",
+                sponsor_rule="government-backstop")
+    market = FakeMarket(_shares(1.0), _qtys(100.0),
+                        niche_scans=[scan],
+                        producers={("Corshire", "lumber"): []})
+    ctx = _niche_context_for(market, cw.registry, comp, "lumber", 10,
+                             _niche_scans_today(market, 10))
+    assert ctx is not None
+    assert ctx["sponsor"] is None
+    assert ctx["sponsor_contract"] is None
+    assert ctx["sponsor_id"] == gov_id
+    assert ctx["sponsor_kind"] == "government"
+    assert ctx["sponsor_rule"] == "government-backstop"
+
+
+def _context_scan(**sponsor_keys):
+    scan = _lumber_scan(formed=True)
+    scan.update(sponsor_keys)
+    return scan
+
+
+def _context_for(scan, comps, producers, contracts=None):
+    holder = comps[0]
+    cw = FakeCompanies(comps)
+    market = FakeMarket(_shares(1.0), _qtys(100.0),
+                        contracts=contracts or {},
+                        niche_scans=[scan],
+                        producers={("Corshire", "lumber"): producers})
+    return _niche_context_for(market, cw.registry, holder, "lumber",
+                              10, _niche_scans_today(market, 10))
+
+
+def test_niche_context_names_runner_up_not_poor_max_capacity():
+    holder = FakeCompany("c1", "C1", "Corshire", "construction",
+                         "Timber", 1000.0)
+    poor = FakeCompany("c2", "C2", "Corshire", "construction",
+                       "Timber", 100.0)
+    runner = FakeCompany("c3", "C3", "Corshire", "construction",
+                         "Timber", 1000.0)
+    contract = FakeContract("contract_0003", "c8", "c3", "Corshire",
+                            "lumber", 1, 60)
+    ctx = _context_for(
+        _context_scan(sponsor_id="c3", sponsor_kind="company",
+                      sponsor_rule="company-pick"),
+        [holder, poor, runner],
+        [FakeOp("c2", 100.0), FakeOp("c3", 10.0)],
+        contracts={"contract_0003": contract})
+    assert ctx is not None
+    assert ctx["sponsor"] is runner
+    assert ctx["sponsor_id"] == "c3"
+    assert ctx["sponsor_kind"] == "company"
+    assert ctx["sponsor_rule"] == "company-pick"
+    assert ctx["sponsor_contract"] is contract
+
+
+def test_niche_context_government_attach_record():
+    scan = _context_scan(sponsor_kind="government",
+                         sponsor_rule="government-backstop")
+    gov_id = f"town_{scan['town'].lower()}"
+    scan["sponsor_id"] = gov_id
+    book, _h, _s, _cw, _m = _niche_book(scan)
+    assert book.attaches_total == 1
+    assert len(book.niche_triggers) == 1
+    trig = next(iter(book.niche_triggers.values()))
+    # The poor max-capacity producer c2 is never named.
+    assert trig.sponsor_id == gov_id
+    assert trig.sponsor_name == gov_id
+    assert trig.sponsor_contract_id == ""
+    assert trig.sponsor_contract_status_at_attach == "none"
+    assert book.validate()[0] is True
+
+
+def test_niche_context_unresolvable_company_id():
+    holder = FakeCompany("c1", "C1", "Corshire", "construction",
+                         "Timber", 1000.0)
+    poor = FakeCompany("c2", "C2", "Corshire", "construction",
+                       "Timber", 100.0)
+    ctx = _context_for(
+        _context_scan(sponsor_id="c_missing",
+                      sponsor_kind="company",
+                      sponsor_rule="company-pick"),
+        [holder, poor], [FakeOp("c2", 100.0)])
+    assert ctx is not None
+    assert ctx["sponsor"] is None
+    assert ctx["sponsor_contract"] is None
+    assert ctx["sponsor_id"] == "c_missing"
+    assert ctx["sponsor_kind"] == "company"
+    assert ctx["sponsor_rule"] == "company-pick"
+
+
+def test_niche_context_absent_keys_parent_form_exact():
+    holder = FakeCompany("c1", "C1", "Corshire", "construction",
+                         "Timber", 1000.0)
+    poor = FakeCompany("c2", "C2", "Corshire", "construction",
+                       "Timber", 100.0)
+    ctx = _context_for(_lumber_scan(), [holder, poor],
+                       [FakeOp("c2", 100.0), FakeOp("c1", 10.0)])
+    assert ctx is not None
+    assert ctx["sponsor"] is poor
+    assert set(ctx) == {"scan", "distributor_id",
+                        "distributor_formed", "sponsor",
+                        "holder_contract", "sponsor_contract"}

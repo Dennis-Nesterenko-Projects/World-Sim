@@ -336,10 +336,20 @@ def test_scan_gate_storage_and_duplicate():
     # Store shelf full blocks.
     store.stock[GOOD] = 100.0
     assert not m._successor_scan_ok(TOWN, GOOD, 10, dict(scan), reg)
-    # Sponsor short blocks.
+    # Sponsor short: the shared pick asks every qualifying
+    # producer then the town government (register 6202-6204),
+    # so a short producer no longer blocks -- the gate passes
+    # on government money and the scan names the sponsor.
+    # Under _sponsor_off the parent single-pick block is exact.
     store.stock[GOOD] = 0.0
     sponsor.cash = 100.0
+    gov_scan = dict(scan)
+    assert m._successor_scan_ok(TOWN, GOOD, 10, gov_scan, reg)
+    assert gov_scan["sponsor_kind"] == "government"
+    assert gov_scan["block_reason"] == ""
+    m._sponsor_off = True
     assert not m._successor_scan_ok(TOWN, GOOD, 10, dict(scan), reg)
+    m._sponsor_off = False
 
 
 def test_transport_exit_reconciled_no_resurrection():

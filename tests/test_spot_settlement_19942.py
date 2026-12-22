@@ -1099,31 +1099,22 @@ def test_contract_and_distributor_netting_reduces_capital_payment(canonical360):
             abs=TOL)
         checked_d += 1
     assert checked_c > 0, "no contract pair netted by a next-day row"
-    # Register 6247: conditional checked_d. Census (master vs
-    # candidate canonical360) showed checked_d=0 from zero
-    # distributor-bought pairs (food distributor formation
-    # threshold non-crossing), contract leg intact
-    # (checked_c>0, identities clean). checked_d > 0 is
-    # required iff distributor bought total > 0; dead branch
-    # asserts the buys==sales identity with the bought total
-    # filed in the message (0 expected). Expiry:
-    # sponsor/formation lane restores checked_d > 0
-    # unconditional or re-rule.
+    # Register 6247 expiry discharged by the sponsor lane:
+    # checked_d > 0 unconditional again (distributor-bought
+    # pairs exist canonical; the conditional dead branch is
+    # deleted, not kept as a disjunction).
     dist_bought_total = sum(
         float(q) for q in mkt.distributor_bought_by_op.values())
     dist_buys = sum(d.bought_total for d in mkt.distributors.values())
     dist_sales = sum(d.sold_total for d in mkt.distributors.values())
     dist_spoiled = sum(d.spoiled_total for d in mkt.distributors.values())
     dist_stock = sum(d.stock for d in mkt.distributors.values())
-    if dist_bought_total > 0:
-        assert checked_d > 0, (
-            "no Phase 2 pair netted by a next-day row despite "
-            f"distributor bought total {dist_bought_total}")
-    else:
-        assert abs(dist_buys - dist_sales) <= TOL, (
-            f"dead branch buys {dist_buys} != sales {dist_sales} "
-            f"(distributor bought total {dist_bought_total}, "
-            f"checked_d {checked_d})")
+    assert dist_bought_total > 0, (
+        "no distributor-bought pairs canonical -- sponsor "
+        "formation dead, 6247 expiry unmet")
+    assert checked_d > 0, (
+        "no Phase 2 pair netted by a next-day row despite "
+        f"distributor bought total {dist_bought_total}")
     # Register 6132 invariant conversion: buys == sales held
     # only while no distributor could hold stock. Successor
     # wholesale distributors hold a real shelf (bought ahead
@@ -1139,7 +1130,9 @@ def test_contract_and_distributor_netting_reduces_capital_payment(canonical360):
         assert abs(d.bought_total - d.sold_total - d.spoiled_total
                    - d.stock) <= TOL, (
             f"distributor {d.dist_id} stock not conserved")
-        assert d.stock >= 0.0
+        # Stock is a conserved remainder (identity above);
+        # float dust inside TOL is not negative stock.
+        assert d.stock >= -TOL
     assert abs(dist_buys - dist_sales - dist_spoiled - dist_stock) <= TOL, (
         f"distributor buys {dist_buys} != sales {dist_sales} "
         f"+ spoiled {dist_spoiled} + stock {dist_stock}")

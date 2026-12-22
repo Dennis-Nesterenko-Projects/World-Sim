@@ -520,12 +520,19 @@ def _niche_scans_today(market, day: int):
     return out
 
 
-def _niche_sponsor_for(market, reg, town: str, good: str):
-    """The niche test's sponsor pick for (town, good), or None.
+def _niche_sponsor_parent_form(market, reg, town: str, good: str):
+    """Parent-form sponsor recompute, absent-keys only (6250).
 
-    Same rule as the market's _form_distributor: the
-    max-effective-capacity producer with a live company. A
-    market without _producers (unit-test fakes) yields None.
+    The pre-sponsor-lane rule: the max-effective-capacity
+    producer with a live company, no cash, lantern, or closed
+    test and no government backstop. It is NOT the market's
+    formation rule any more. It runs only when a scan carries
+    no sponsor keys at all -- _sponsor_off, whose scan records
+    stay parent-exact, or a hand-built scan -- so the off
+    context reproduces the parent context. When sponsor keys
+    are present the scan record is the authority and this
+    recompute is never consulted. A market without _producers
+    (unit-test fakes) yields None.
     """
     try:
         sellers = market._producers(town, good)
@@ -552,19 +559,27 @@ def _niche_context_for(market, reg, comp, kind: str, day: int,
 
     `niche_today` is _niche_scans_today(market, day). A context
     exists only when a scan fired today for the holder's town
-    and kind, the kind is a module kind, and the niche test's
-    sponsor pick resolves to a live company. The distributor
-    is looked up by (town, kind, formed_day == day); a scan
-    whose formation waited names no distributor. The live
-    contracts for the holder and the sponsor are snapshotted
-    here, at attach, through the fixed _live_contract_for
+    and kind and the kind is a module kind. The sponsor is
+    read from the scan record's published sponsor_id /
+    sponsor_kind / sponsor_rule (6250), never recomputed when
+    those keys are present: a company sponsor resolves through
+    the registry and its live contract is snapshotted here.
+    Government-seeded formation: niche context exists with
+    sponsor=None, sponsor_contract=None,
+    sponsor_kind='government', sponsor_id/sponsor_rule as
+    published on the scan record; no company resolved, no
+    contract invented. A company id that does not resolve
+    takes the same form, id/kind/rule named. Absent sponsor
+    keys (_sponsor_off or hand-built) fall back to the
+    parent-form recompute and the parent context shape exact,
+    sponsor required as before. The distributor is looked up
+    by (town, kind, formed_day == day); a scan whose formation
+    waited names no distributor. Live contracts are
+    snapshotted at attach through the fixed _live_contract_for
     status filter; end-of-run status is never used.
     """
     scan = niche_today.get((comp.town, kind))
     if scan is None or kind not in MODULE_KINDS:
-        return None
-    sponsor = _niche_sponsor_for(market, reg, comp.town, kind)
-    if sponsor is None:
         return None
     dist_id = ""
     formed = False
@@ -577,6 +592,37 @@ def _niche_context_for(market, reg, comp, kind: str, day: int,
             break
     holder_contract = _live_contract_for(
         market, comp.entity_id, comp.town, kind, day)
+    if any(k in scan for k in
+           ("sponsor_id", "sponsor_kind", "sponsor_rule")):
+        sponsor_id = scan.get("sponsor_id", "")
+        sponsor_kind = scan.get("sponsor_kind", "")
+        sponsor_rule = scan.get("sponsor_rule", "")
+        sponsor = None
+        sponsor_contract = None
+        if sponsor_kind == "company" and sponsor_id:
+            companies = getattr(reg, "companies", None) or {}
+            try:
+                sponsor = companies.get(sponsor_id)
+            except AttributeError:
+                sponsor = None
+            if sponsor is not None:
+                sponsor_contract = _live_contract_for(
+                    market, sponsor.entity_id, comp.town, kind, day)
+        return {
+            "scan": scan,
+            "distributor_id": dist_id,
+            "distributor_formed": formed,
+            "sponsor": sponsor,
+            "sponsor_id": sponsor_id,
+            "sponsor_kind": sponsor_kind,
+            "sponsor_rule": sponsor_rule,
+            "holder_contract": holder_contract,
+            "sponsor_contract": sponsor_contract,
+        }
+    sponsor = _niche_sponsor_parent_form(
+        market, reg, comp.town, kind)
+    if sponsor is None:
+        return None
     sponsor_contract = _live_contract_for(
         market, sponsor.entity_id, comp.town, kind, day)
     return {
@@ -1197,8 +1243,14 @@ class ModuleBook:
                 cond4=bool(scan.get("cond4", False)),
                 formation_path=str(
                     scan.get("formation_path", "arbitrage")),
-                sponsor_id=str(getattr(sponsor, "entity_id", "") or ""),
-                sponsor_name=str(getattr(sponsor, "name", "") or ""),
+                sponsor_id=str(
+                    niche.get("sponsor_id")
+                    or getattr(sponsor, "entity_id", "") or ""),
+                sponsor_name=str(
+                    getattr(sponsor, "name", "")
+                    or (niche.get("sponsor_id")
+                        if niche.get("sponsor_kind") == "government"
+                        else "") or ""),
                 contract_id=(str(getattr(
                     holder_contract, "contract_id", ""))
                     if holder_contract is not None else ""),
