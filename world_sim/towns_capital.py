@@ -183,6 +183,7 @@ from typing import Dict, List, Optional
 from world_sim.expansion import TOWN_POPULATION
 from world_sim.missing_gaps import MissingGapsWorld
 from world_sim.services import TOWNS
+from world_sim.world_state import live_town_population
 
 # -- documented settings --------------------------------------------
 EXPANSION_MODE = "population_growth"  # mode this milestone runs in
@@ -347,7 +348,10 @@ class TownsCapitalWorld:
 
     # -- capital --------------------------------------------------------
     def _capital_staff_target(self) -> float:
-        pop = TOWN_POPULATION.get(self.capital_town, 0.0)
+        pop = live_town_population(
+            getattr(self, "cw", None), self.capital_town,
+            "capital_staff",
+            TOWN_POPULATION.get(self.capital_town, 0.0))
         return float(max(CAPITAL_STAFF_MIN,
                          int(pop // 1000) * CAPITAL_STAFF_PER_1000))
 

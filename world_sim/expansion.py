@@ -350,16 +350,19 @@ people just rescued. Backbone readers -- migration outflow and
 caps, founding shares, growth brake, crowding_remaining (the L3
 differentials), leaver housing, settlement thresholds and
 housing, and the service readers on remaining -- now read living
-stock through yesterday. Pressure crowding doesn't: _crowding
-still divides the pinned day-1 base by live occupied housing, so
-the pressure trigger, the dominant-town pick and the
-first-operating check keep a mixed vintage until the
-pinned-reader lane re-derives CROWDING_MIN's units openly
-(register 6200, 2-1). Readers of
-pinned TOWN_POPULATION still read the day-1 base; that lane is
-out, with its numbers in the register claim, and population
-isn't live everywhere. ``_births_off`` restores the parent whole,
-leak included, and the older off flags imply it.
+stock through yesterday. Pressure crowding too, since the
+pinned-reader lane (register 6216-6218): _crowding delegates to
+crowding_remaining (same-day remaining over occupied units,
+CROWDING_MIN 4.0 = PERSONS_PER_UNIT, unmoved), and first-entry
+backbone demand (transport/services/media/telecom, grievance
+weights, capital staff, trades denominator) reads living
+population at yesterday's refresh via world_state.
+live_town_population. Named readers still pinned: the L3-off
+branch, demographics settlement mix, exchange charter,
+membership tests, landlord cache, construction/quick-start --
+population isn't live everywhere, and settlements/second-entry/
+earth fixtures have none of the backbone systems at all.
+``_births_off`` restores the parent whole, leak included, and the older off flags imply it.
 
 LIMITATIONS, STATED PLAINLY
 ----------------------------
@@ -371,8 +374,8 @@ LIMITATIONS, STATED PLAINLY
 - One candidate settlement at a time; at most two
   settlements in a run (the second needs a fresh
   10-day pressure run after the first charters).
-- Backbone service/transport/media demand still uses
-  the constant backbone town populations (see above).
+- Backbone demand reads yesterday's refresh (see above);
+  settlements/second-entry/earth have no such systems.
 - No real LLM call, no voting, no second country, no
   god-mode, no rollback, no ageing, no hardcoded ethnic
   identities, family names, company names, or town /
@@ -767,7 +770,19 @@ class ExpansionWorld:
         return f"{prefix}_{self._counter:04d}"
 
     # -- pressure -------------------------------------------------------
+    def _pinned_is_off(self) -> bool:
+        # One transient switch on the shared cw (never
+        # checkpointed; register 6201/6216-6218).
+        return bool(getattr(getattr(self, "cw", None),
+                            "_pinned_off", False))
+
     def _crowding(self, town: str) -> float:
+        # One crowding function: live delegates to
+        # crowding_remaining (same-day remaining / occupied;
+        # housing_stock and stocks[town] are the same record).
+        # _pinned_off restores the pinned-base parent exactly.
+        if not self._pinned_is_off():
+            return self.crowding_remaining(town)
         stock = housing_stock(self.housing, town)
         occupied = stock.total - stock.vacant
         if occupied <= 0:
@@ -2157,7 +2172,10 @@ class ExpansionWorld:
         # Generate today's demand, subject to link capacity.
         n_links = max(1, len(s.links))
         for link in s.links:
-            pax_demand = (s.population * 0.02 + TOWN_POPULATION[link.origin] * 0.001) / n_links
+            origin_pop = (TOWN_POPULATION[link.origin]
+                          if self._pinned_is_off()
+                          else self.remaining_population(link.origin))
+            pax_demand = (s.population * 0.02 + origin_pop * 0.001) / n_links
             goods_demand = (len([e for e in s.enterprises if e.status != "closed"]) * 2.0) / n_links
             pax_room = max(0.0, LINK_CAPACITY_PER_DAY - link.queue_pax)
             goods_room = max(0.0, LINK_CAPACITY_PER_DAY - link.queue_goods)
@@ -2337,7 +2355,11 @@ class ExpansionWorld:
                         # future work; the second entry growth
                         # settlements are evidenced zero.
                         origins = list(TOWNS)
-                        dominant = max(origins, key=lambda t: TOWN_POPULATION[t])
+                        dominant = max(
+                            origins,
+                            key=lambda t: (TOWN_POPULATION[t]
+                                           if self._pinned_is_off()
+                                           else self.remaining_population(t)))
                         self._start_candidate(dominant, origins, "population_growth")
                     else:
                         dominant = max(ready, key=lambda t: self._crowding(t))

@@ -148,6 +148,7 @@ from world_sim.companies import Company, corporate_tax
 from world_sim.services import TOWNS, TOWN_POPULATION
 from world_sim.wage_service import published_blended_wage as _wage_for
 from world_sim.transport import TransportWorld
+from world_sim.world_state import live_town_population
 
 # Medium specs: general rows, not a preset outlet list.
 # penetration: share of town population in the audience.
@@ -551,7 +552,8 @@ class MediaWorld:
                 if m.town == town and m.status in ("operating", "distressed")]
         if not live:
             return 0.0, {}, {}
-        addressable = (TOWN_POPULATION[town]
+        addressable = (live_town_population(
+                           self.cw, town, "media", TOWN_POPULATION[town])
                        * max(MEDIUM_SPECS[m.medium]["penetration"] for m in live))
         affinities = self._stance_affinities(town)
         weights = {m.company_id: self._outlet_weight(m, affinities) for m in live}
@@ -567,9 +569,11 @@ class MediaWorld:
         live = [m for m in self.companies
                 if m.town == town and m.status in ("operating", "distressed")]
         if not live:
-            return float(TOWN_POPULATION[town])
+            return float(live_town_population(
+                self.cw, town, "media", TOWN_POPULATION[town]))
         reach = max(MEDIUM_SPECS[m.medium]["penetration"] for m in live)
-        return float(TOWN_POPULATION[town]) * (1.0 - reach)
+        return float(live_town_population(
+            self.cw, town, "media", TOWN_POPULATION[town])) * (1.0 - reach)
 
     # -- formation ------------------------------------------------------
     def _try_form(self, town: str) -> None:
@@ -609,7 +613,10 @@ class MediaWorld:
         # ladder extends or a duplicate is attempted -- it is
         # stated as an invariant and unit-tested, not sold as
         # a binding constraint in this run.
-        if self._unserved_audience(town) < DEMAND_MIN_SHARE * TOWN_POPULATION[town]:
+        # Gate site reads live too: population cancels against
+        # _unserved_audience only if both sides swap together.
+        if self._unserved_audience(town) < DEMAND_MIN_SHARE * live_town_population(
+                self.cw, town, "media", TOWN_POPULATION[town]):
             return
         ops_here = sum(1 for e in self.cw.operations.values() if e.town == town)
         if ops_here < MEDIA_UNMET_OPS_MIN:

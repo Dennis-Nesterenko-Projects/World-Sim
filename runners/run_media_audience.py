@@ -49,6 +49,7 @@ import json
 from world_sim.bail_prison import BailWorld
 from world_sim.media import MEDIUM_SPECS
 from world_sim.services import TOWN_POPULATION, TOWNS
+from world_sim.world_state import live_town_population
 from runners.run_evidence_common import emit_vault_conservation
 
 VAULT = VAULTS_ROOT / "MediaAudience_Vault"
@@ -72,7 +73,9 @@ def media_snapshot(media):
         for m in media.companies:
             if m.town != town:
                 continue
-            flat = TOWN_POPULATION[town] * MEDIUM_SPECS[m.medium]["penetration"]
+            flat = live_town_population(
+                media.cw, town, "media",
+                TOWN_POPULATION[town]) * MEDIUM_SPECS[m.medium]["penetration"]
             outlets.append({
                 "name": media.registry.companies[m.company_id].name,
                 "medium": m.medium, "stance": m.stance_faction,

@@ -175,6 +175,7 @@ from world_sim.unified_world import (
 )
 from world_sim.voting import VotingRecords
 from world_sim.wage_service import published_blended_wage as _wage_for
+from world_sim.world_state import live_town_population
 
 # ------------------------------------------------------------------ mapping
 # REGISTRY (D8 step 10): these names are views onto the single-source
@@ -2998,6 +2999,14 @@ class GovernmentsWorld:
         return round(min(1.0, max(0.0, base + tax_effect - subsidy_effect
                                   + service_penalty + penalty)), 4)
 
+    def _grievance_weights(self, towns, pinned):
+        # Pinned-reader lane: grievance weights read living
+        # population (yesterday's refresh) via the one helper;
+        # union towns present in cw.towns get live weights too.
+        cw = self.unified.cw
+        return {t: live_town_population(cw, t, "grievance", pinned[t])
+                for t in towns}
+
     def county_grievance(self, county_id: str) -> float:
         reg = self._registry()
         entry = reg.entry_for_county(county_id)
@@ -3007,8 +3016,14 @@ class GovernmentsWorld:
         else:
             towns = entry.county_towns[county_id]
             pops = entry.town_population
-        total = sum(pops[t] for t in towns)
-        return round(sum(self.town_grievance(t) * pops[t] for t in towns) / total, 4)
+        weights = self._grievance_weights(towns, pops)
+        total = sum(weights[t] for t in towns)
+        if total == 0.0:
+            # Zero-people county: 0.0 grievance, recorded as
+            # such, never an invented mean.
+            return 0.0
+        return round(sum(self.town_grievance(t) * weights[t]
+                         for t in towns) / total, 4)
 
     def country_grievance(self, country_id=None) -> float:
         # country_id=None is the legacy first-entry aggregate (same
@@ -3016,9 +3031,12 @@ class GovernmentsWorld:
         # to that entry's towns.
         reg = self._registry()
         entry = reg.entries[country_id or PRIMARY_COUNTRY_ID]
-        pops = entry.town_population
-        total = sum(pops.values())
-        return round(sum(self.town_grievance(t) * pops[t]
+        weights = self._grievance_weights(entry.towns,
+                                          entry.town_population)
+        total = sum(weights.values())
+        if total == 0.0:
+            return 0.0
+        return round(sum(self.town_grievance(t) * weights[t]
                          for t in entry.towns) / total, 4)
 
     def _country_grievance_before_subsidy(self, country_id=None) -> float:
@@ -3467,8 +3485,14 @@ class GovernmentsWorld:
         for cid in COUNTY_TOWNS:
             wg = self.county_grievance(cid)
             towns = COUNTY_TOWNS[cid]
-            expect = sum(self.town_grievance(t) * TOWN_POPULATION[t] for t in towns) / \
-                sum(TOWN_POPULATION[t] for t in towns)
+            # Validator recomputes with the same live weights
+            # county_grievance used (pinned-reader lane, same
+            # commit); zero-people county expects 0.0.
+            weights = self._grievance_weights(towns, TOWN_POPULATION)
+            wtotal = sum(weights[t] for t in towns)
+            expect = (sum(self.town_grievance(t) * weights[t]
+                          for t in towns) / wtotal
+                      if wtotal else 0.0)
             # Town and county grievances are both rounded to 4
             # decimals, so allow rounding-level tolerance, not 1e-6.
             if abs(wg - expect) > 1e-3:
