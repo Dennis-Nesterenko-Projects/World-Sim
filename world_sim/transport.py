@@ -118,6 +118,7 @@ from world_sim.property import PropertyWorld
 from world_sim.country_registry import FIRST_ENTRY
 from world_sim.services import TOWNS, TOWN_POPULATION
 from world_sim.wage_service import published_blended_wage as _wage_for
+from world_sim.world_state import live_town_population
 
 # Routes: unordered town pairs -> distance (sim km).
 # REGISTRY (D8 step 10): view onto the first entry entry, not a literal.
@@ -363,7 +364,9 @@ class TransportWorld:
             ops = sum(1 for e in self.cw.operations.values() if e.town == origin)
             for dest, w in weights.items():
                 for purpose, rate in PURPOSE_RATES.items():
-                    amt = TOWN_POPULATION[origin] * rate * w
+                    amt = (live_town_population(
+                               self.cw, origin, "transport",
+                               TOWN_POPULATION[origin]) * rate * w)
                     self.pax_queue[(origin, dest)][purpose] += amt
                     self.pax_generated += amt
                 g = ops * GOODS_PER_OPERATION * w

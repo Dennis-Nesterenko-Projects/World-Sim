@@ -136,6 +136,7 @@ from world_sim.country_registry import FIRST_ENTRY
 from world_sim.governments import TAX_RATES, TOWN_COUNTY
 from world_sim.institutions import InstitutionsWorld
 from world_sim.wage_service import published_blended_wage as _wage_for
+from world_sim.world_state import live_town_population
 
 # REGISTRY (D8 step 10): views onto the first entry entry, not literals.
 TOWNS = FIRST_ENTRY.towns
@@ -434,7 +435,8 @@ class ServicesWorld:
         led.employed_skilled = max(0.0, led.employed_skilled - sk)
 
     def _demand(self, town: str, need: ServiceNeed) -> float:
-        pop = TOWN_POPULATION[town]
+        pop = live_town_population(self.cw, town, "services",
+                                   TOWN_POPULATION[town])
         ops = sum(1 for e in self.cw.operations.values() if e.town == town)
         d = 0.0
         if "population" in need.customer:

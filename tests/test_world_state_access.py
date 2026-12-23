@@ -19,6 +19,12 @@ Part 2 — grep guard (the migration contract):
     appears, or an old one is migrated without updating this list,
     the test fails naming the change.  Migrating a site means moving
     its count out of UNMIGRATED in the same change.
+  * The accessor's own direct reads are partitioned out first and
+    pinned separately in ACCESSOR (sanctioned, count-pinned, NOT
+    unmigrated debt): ``live_town_population`` in world_state.py is
+    the one sanctioned direct-read site, so its reads must not
+    inflate the UNMIGRATED burn-down figure.  A third such read, or
+    any other direct read in world_state.py, still fails.
   * Scope limit, stated plainly: this guard covers the ``towns[...]``
     pattern only.  Loop-variable reads (``t.population``,
     ``tobj.population`` in exchange.py / emergent_generation.py loops)
@@ -99,6 +105,17 @@ UNMIGRATED = Counter({
 })
 
 
+# Sanctioned accessor reads, count-pinned, NOT unmigrated debt:
+# live_town_population (world_state.py) is the one sanctioned
+# direct-read site; both scanner hits sit inside it (its docstring
+# naming the read, and the read itself).  Partitioned out of the
+# scan before the UNMIGRATED comparison so the burn-down figure
+# stays exact; the count pin means a third read still fails.
+ACCESSOR = Counter({
+    ("world_state.py", "towns[town].population"): 2,
+})
+
+
 def _scan(pattern):
     found = Counter()
     for path in sorted(WORLD_SIM_DIR.glob("*.py")):
@@ -121,11 +138,22 @@ def test_no_direct_town_resource_writes():
 
 def test_unmigrated_inventory_unchanged():
     found = _scan(READ_RE)
-    # The pilot caller contributes nothing to the inventory (migrated);
-    # everything else must match the pinned list exactly.
-    assert found == UNMIGRATED, (
+    # Partition: the accessor's own sanctioned reads are pinned
+    # separately in ACCESSOR, exact count; the remainder is the
+    # unmigrated inventory and must match UNMIGRATED exactly.  The
+    # pilot caller contributes nothing to either (migrated).
+    accessor = Counter({key: found[key] for key in ACCESSOR
+                        if key in found})
+    assert accessor == ACCESSOR, (
+        "Accessor direct-read inventory changed. Found: "
+        f"{dict(accessor)}; pinned: {dict(ACCESSOR)}. The accessor "
+        "in world_sim.world_state is the one sanctioned direct-read "
+        "site and its count is pinned; a new direct read belongs "
+        "behind the accessor, not beside it.")
+    remainder = found - accessor
+    assert remainder == UNMIGRATED, (
         "Direct town-read inventory changed. Added: "
-        f"{dict(found - UNMIGRATED)}; removed/migrated: "
-        f"{dict(UNMIGRATED - found)}. If you migrated a site, move its "
+        f"{dict(remainder - UNMIGRATED)}; removed/migrated: "
+        f"{dict(UNMIGRATED - remainder)}. If you migrated a site, move its "
         "count out of UNMIGRATED in the same change; if you added a "
         "direct read, route it through world_sim.world_state instead.")

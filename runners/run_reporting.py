@@ -52,6 +52,7 @@ from world_sim.reporting import (
 )
 from world_sim.services import TOWNS, TOWN_POPULATION
 from world_sim.unified_world import UnifiedEvent
+from world_sim.world_state import live_town_population
 from runners.run_evidence_common import emit_vault_conservation
 
 VAULT = VAULTS_ROOT / "Reporting_Vault"
@@ -144,7 +145,8 @@ def snapshot(world: CorruptionWorld, day: int, events: list) -> DailyRecord:
         "construction_capital": _num(cw, "capital"),
         "academia_stage": _num(cw, "academia_stage"),
         "academia_graduates": _num(cw, "graduates_total"),
-        "population": float(sum(TOWN_POPULATION.values())),
+        "population": float(sum(live_town_population(
+            cw, t, "reporting", TOWN_POPULATION[t]) for t in TOWNS)),
         "settlements_operating": float(
             sum(1 for s in exp.settlements if s.status == "operating")),
         "settlement_population": _sum_attr(exp.settlements, "population"),

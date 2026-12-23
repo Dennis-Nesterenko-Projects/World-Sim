@@ -793,12 +793,17 @@ class MachineryWorld:
     # -- depot lane (pool-programme item #5) -------------------------
     def _town_population(self, town: str) -> float:
         """Live town population for council sizing, via the
-        expansion layer. 0.0 when the expansion world is not
+        expansion layer: same-day remaining_population
+        (pinned-reader lane; the pinned base only under
+        cw._pinned_off). 0.0 when the expansion world is not
         reachable (a __new__ test world)."""
         try:
             exp = self.base._find("ExpansionWorld")
             if exp is not None:
-                return float(exp._town_population(town))
+                if getattr(getattr(self, "cw", None),
+                           "_pinned_off", False):
+                    return float(exp._town_population(town))
+                return float(exp.remaining_population(town))
         except Exception:
             pass
         return 0.0

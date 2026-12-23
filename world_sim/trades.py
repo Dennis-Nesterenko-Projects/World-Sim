@@ -160,6 +160,7 @@ from typing import Dict, List, Optional, Tuple
 
 from world_sim.services import ServicesWorld, TOWNS, TOWN_POPULATION
 from world_sim.wage_service import published_blended_wage as _wage_for
+from world_sim.world_state import live_town_population
 
 # Physical-goods outputs that are trades in the backbone taxonomy.
 # Not an occupation list: these are construction outputs that
@@ -861,7 +862,12 @@ class TradesWorld:
         # Use today's delivered (last_stats) rather than cumulative:
         today_delivered = sum(s["delivered"] for s in self.svc.last_stats.values()) \
             if self.svc.last_stats else 0.0
-        pop_total = sum(TOWN_POPULATION.values())
+        # First-entry sum only: delivered is first-entry, so a
+        # union-scope denominator would be the one way to get
+        # this wrong (pinned-reader lane).
+        pop_total = sum(live_town_population(
+            self.cw, t, "trades_culture", TOWN_POPULATION[t])
+            for t in TOWNS)
         per_capita = today_delivered / pop_total if pop_total else 0.0
         interaction = 1.0 + min(1.0, per_capita)
         self.culture_engine.update(interaction_weight=interaction)

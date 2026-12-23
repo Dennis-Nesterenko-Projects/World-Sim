@@ -56,6 +56,29 @@ def town_population(town: Any) -> float:
     return float(getattr(town, "population", 0.0))
 
 
+def live_town_population(cw: Any, town: str, reader: str,
+                         pinned_fallback: float) -> float:
+    """Living town population for a backbone demand reader.
+
+    Pinned-reader lane (register 6216-6218): first-entry backbone
+    demand reads ``cw.towns[town].population`` -- yesterday's
+    refresh, stated lag, never "today's population". Town present
+    in ``cw.towns`` -> its population, even if 0.0 (a present town
+    with a broken population is loud, no ``except Exception``
+    here). Town absent -> ``pinned_fallback`` (standalone /
+    ``__new__`` shape). ``reader`` is a greppable label only; it
+    never branches -- one transient switch, ``cw._pinned_off``
+    (never checkpointed; persistence wanting it is a STOP,
+    register 6201), restores the pinned parent whole.
+    """
+    if getattr(cw, "_pinned_off", False):
+        return float(pinned_fallback)
+    towns = getattr(cw, "towns", None) or {}
+    if town not in towns:
+        return float(pinned_fallback)
+    return float(towns[town].population)
+
+
 def town_resource(town: Any, resource: str) -> float:
     """Per-day supply of ``resource`` held on the town (read)."""
     if town is None:

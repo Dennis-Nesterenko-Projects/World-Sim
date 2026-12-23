@@ -97,6 +97,7 @@ from world_sim.companies import (
     Company, RECYCLING_RECOVERY_RATE, REFUSE_STREAMS)
 from world_sim.services import TOWN_POPULATION, TOWNS
 from world_sim.wage_service import published_blended_wage as _wage_for
+from world_sim.world_state import live_town_population
 
 # 1995 baseline tiers: already present at world start.
 BASELINE_1995 = ("landline_1995", "early_cell_1995",
@@ -228,7 +229,8 @@ class CommunicationLayer:
 
     def _telecom_demand(self, town: str) -> float:
         ops = sum(1 for e in self.cw.operations.values() if e.town == town)
-        return (TOWN_POPULATION[town] * 0.01
+        return (live_town_population(self.cw, town, "telecom",
+                                     TOWN_POPULATION[town]) * 0.01
                 + ops * self.per_enterprise_demand)
 
     def _prereqs_met(self, tech: Technology) -> bool:
