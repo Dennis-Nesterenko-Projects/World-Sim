@@ -889,24 +889,29 @@ def test_f7a_compensating_contract_pair_caught(tmp_path):
 
 
 def test_f7f_compensating_2b_pair_caught(tmp_path):
-    # Grid A fail panel Q4 (2026-12-23): the absence tripwire
-    # fired as designed -- a food distributor now forms inside
-    # 200d. Attribution pair measured before this edit: enabled
-    # = food distributor present, operating, bought == sold > 0,
-    # maintenance rows > 0; maint-off = no food distributor,
-    # maintenance rows 0. Grid-caused emergence, proven, not
-    # assumed. BUT no nonzero distributor_2b margin row exists
-    # in the 200d window yet (the distributor forms late; its
-    # 2b buys have not booked into an ordinary margin row), so
-    # the compensating-pair forgery still has no live pair.
-    # Panel branch, binding: existence asserted, tripwire
-    # narrowed to 2b-absence only, falsifier restoration OWED
-    # and filed (register + fix evidence) -- never faked, never
-    # window-extended, never deleted. When a nonzero 2b day
-    # appears this fails loud and the falsifier form (existence
-    # + compensating pair caught, no hardcoded day/id) is
-    # restored then. No day or distributor id literal here:
-    # existence and identities only.
+    # Falsifier restored (TC3 re-panel 2026-12-23 ruling 5;
+    # grid fail panel Q4 owed item). History: the absence
+    # tripwire fired when Grid A formed a food distributor
+    # inside 200d (attribution pair measured: enabled present
+    # operating bought == sold > 0, maint-off absent), and the
+    # tripwire was narrowed to 2b-absence because no nonzero
+    # distributor_2b margin row existed yet. That trigger is
+    # structurally unreachable: Phase 2b is deleted (chain-build
+    # re-rule #3 Q2 -- the Phase 2-shortage branch records food
+    # buys into distributor_bought_by_op and "the
+    # distributor_2b leg stays empty"), and
+    # distributor_bought_2b_by_op has no writer in world_sim/.
+    # Measured 0 nonzero 2b rows / 0 writer pairs in bare F5
+    # 200d and in the HCW canonical 360d world alike. So the
+    # falsifier is restored in the f7a form above: existence
+    # asserted, a consecutive-day ordinary pair property-
+    # selected with distributor_2b_qty == 0 on both rows (no
+    # hardcoded day or operation id), the compensating -1/+1
+    # forgery applied, and both readers must catch it per-row
+    # while the aggregate 2b leg cancels. The absence assert
+    # stays as the structural invariant (writer deleted): a
+    # nonzero 2b row appearing means the leg was re-wired and
+    # this test must be re-ruled, never re-pinned.
     world = F5World(seed=SEED)
     for _ in range(200):
         world.step()
@@ -923,9 +928,40 @@ def test_f7f_compensating_2b_pair_caught(tmp_path):
     nonzero = [(d, o) for (d, o), r in by_day_op.items()
                if float(r.get("distributor_2b_qty", 0.0)) > 0.0]
     assert nonzero == [], (
-        f"nonzero 2b day appeared: {nonzero[:3]} -- restore the "
-        "compensating-pair falsifier (owed, fail panel Q4)")
-
+        f"nonzero 2b day appeared: {nonzero[:3]} -- leg re-wired, "
+        "re-rule this test (Phase 2b writer was deleted)")
+    assert not mkt.distributor_bought_2b_by_op, (
+        "2b writer dict non-empty -- leg re-wired, re-rule")
+    _pair = None
+    for (_day, _oid), _row in sorted(
+            by_day_op.items(), key=lambda kv: (kv[0][1], kv[0][0])):
+        _next = by_day_op.get((_day + 1, _oid))
+        if _next is None:
+            continue
+        if abs(float(_row.get("distributor_2b_qty", 0.0))) <= TOL and \
+                abs(float(_next.get("distributor_2b_qty", 0.0))) <= TOL:
+            _pair = (_oid, _row, _next)
+            break
+    assert _pair is not None, "no consecutive-day ordinary pair"
+    op, r1, r2 = _pair
+    r1["distributor_2b_qty"] = -1.0
+    r2["distributor_2b_qty"] = 1.0
+    passed, _checks, gaps = mkt.validate()
+    assert not passed
+    leg_gaps = [g for g in gaps if g.startswith("spot margin leg row:")]
+    assert leg_gaps, f"no per-row leg gap: {gaps}"
+    assert any("ordinary distributor_2b" in g and op in g
+               for g in leg_gaps), leg_gaps
+    assert not any(g.startswith("spot margin distributor_2b leg")
+                   for g in gaps), "aggregate must still cancel"
+    rep = _spot_run(mkt, comp, tmp_path / "f7f")
+    assert rep["csv_margin_leg_row_gaps"] >= 1
+    assert rep["csv_margin_leg_exact_gaps"] >= 1
+    assert any(r.get("operation_id") == op
+               and "ordinary distributor_2b != writer" in r.get("reason", "")
+               for r in rep["csv_margin_leg_row_list"])
+    assert rep["csv_margin_2b_recorded_gap"] == pytest.approx(
+        0.0, abs=TOL)
 
 def test_f7at_terminal_contract_pair_caught(tmp_path):
     # Register 6132 invariant conversion, re-scoped by the T1
