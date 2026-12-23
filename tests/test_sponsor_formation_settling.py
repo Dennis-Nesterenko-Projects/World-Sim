@@ -54,6 +54,7 @@ def _world():
     m = object.__new__(MarketWorld)
     cw = object.__new__(ConstructionWorld)
     cw.operations = {}
+    cw.lines = {}
     cw.facilities = {}
     cw.ledgers = {TOWN: TownLedger(population=100000.0)}
     cw.sponsor_decisions = []

@@ -122,11 +122,12 @@ def _run(seed):
             in_grid_call["active"] = False
         line_events = []
         for ev in call_events:
-            if ev["caller"] == "_maintain":
+            if ev.get("asset_id") in self.lines:
+                line_events.append(ev)
+            elif ev["caller"] in ("_maintain", "_grid_maintenance",
+                                  "_grid_maint_execute"):
                 key = (ev["town"], ev["good"])
                 stock[key] = stock.get(key, 0.0) - ev["drawn"]
-            elif ev["caller"] == "_grid_maintenance":
-                line_events.append(ev)
         line_counters["calls"] += 1
         line_counters["lines_max"] = max(
             line_counters["lines_max"], len(lines))
@@ -150,7 +151,10 @@ def _run(seed):
             line_counters["stock_line_days"] += stocked
             line_counters["payable_line_days"] += payable
             line_counters["no_distributor_line_days"] += cash is None
-            if stocked and payable:
+            # Grid A: obj/distributor cash gate deleted, sponsor
+            # payer via warehouse sale; payable is diagnostic
+            # only, stocked whole repair is the opportunity.
+            if stocked:
                 line_counters["intersection_line_days"] += 1
                 day_opportunity += 1
                 pair = line_events[cursor:cursor + 2]
@@ -201,7 +205,8 @@ def _run(seed):
             link = "other"
         if in_grid_call["active"]:
             call_events.append({"caller": fn, "town": town,
-                                "good": good, "drawn": drawn})
+                                "good": good, "drawn": drawn,
+                                "asset_id": kwargs.get("asset_id")})
         qty[f"{link}:{good}"] += drawn
         calls[f"{link}:{good}"] += 1
         for row in self._warehouse_sales_pending[before:]:

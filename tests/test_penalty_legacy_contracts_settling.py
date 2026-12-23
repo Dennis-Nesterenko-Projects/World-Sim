@@ -34,6 +34,7 @@ def _world():
     m = object.__new__(MarketWorld)
     cw = object.__new__(ConstructionWorld)
     cw.operations = {}
+    cw.lines = {}
     cw.facilities = {}
     cw.sites = {}
     cw.towns = {TOWN: SimpleNamespace(population=0.0)}
