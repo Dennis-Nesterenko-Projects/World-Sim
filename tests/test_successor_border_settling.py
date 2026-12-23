@@ -141,7 +141,8 @@ def test_distributor_never_importer_and_spot_cap(monkeypatch):
 def _cb_setup(w, good, sponsor_cash=1000.0):
     w.cw.operations[f"op_cb_{good}"] = types.SimpleNamespace(
         town=TOWN_IRON, output=good, effective_capacity=50.0,
-        entity_id=f"op_cb_{good}", inputs={})
+        entity_id=f"op_cb_{good}", inputs={}, kind="enterprise",
+        capacity=50.0, condition=1.0)
     sponsor = _add_company(w, f"comp_sponsor_{good}", TOWN_IRON,
                            cash=sponsor_cash, source_id=f"op_cb_{good}")
     w._market().backlog[(SECOND_CAPITAL_TOWN, good)] = [

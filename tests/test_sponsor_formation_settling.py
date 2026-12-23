@@ -54,6 +54,7 @@ def _world():
     m = object.__new__(MarketWorld)
     cw = object.__new__(ConstructionWorld)
     cw.operations = {}
+    cw.lines = {}
     cw.facilities = {}
     cw.ledgers = {TOWN: TownLedger(population=100000.0)}
     cw.sponsor_decisions = []
@@ -80,7 +81,9 @@ def _producer(m, reg, n, capacity, cash, good="food",
               kind="construction", status="operating"):
     op = SimpleNamespace(
         entity_id=f"op_{n}", town=TOWN, output=good,
-        effective_capacity=float(capacity))
+        kind="enterprise", capacity=float(capacity),
+        condition=1.0, tool_stock=0.0, tool_required=0.0,
+        inputs={}, effective_capacity=float(capacity))
     m.cw.operations[op.entity_id] = op
     comp = Company(
         entity_id=f"company_{n}", name=f"{TOWN} {good} producer {n}",

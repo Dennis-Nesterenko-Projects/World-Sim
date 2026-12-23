@@ -1894,7 +1894,9 @@ class ConstructionWorld:
                    - float(facility.stock.get(good, 0.0)))
 
     def draw_from_warehouses(self, town: str, good: str, qty: float,
-                             payer_kind: str, payer_id: str) -> float:
+                             payer_kind: str, payer_id: str,
+                             purpose: str = "", asset_id: str = "",
+                             maintenance: bool = False) -> float:
         """Draw up to `qty` of `good` from the town's facilities that
         can hold it, in entity_id order (deterministic). Each
         facility's stock drops, its sold ledger rises, and the money
@@ -1903,6 +1905,21 @@ class ConstructionWorld:
         want = float(qty)
         if want <= 0.0:
             return 0.0
+        # Grid A (register 6258/6233): non-maintenance callers are
+        # bounded by stock - reserved for tools/metal, so the
+        # day-start maintenance reservation cannot be skimmed by
+        # op replenishment, site retries or premises draws.
+        _reserved = 0.0
+        if not getattr(self, "_grid_maint_off", False):
+            _reserved = float((getattr(
+                self, "_grid_maint_reserved", None) or {}).get(
+                (town, good), 0.0))
+        if _reserved > 0.0 and not maintenance:
+            want = min(want, max(
+                0.0, self.warehouse_stock_in_town(town, good)
+                - _reserved))
+            if want <= 0.0:
+                return 0.0
         drawn = 0.0
         _kind_off = _successor_off(self)
         for fac in sorted(
@@ -1919,13 +1936,21 @@ class ConstructionWorld:
                 continue
             fac.stock[good] = float(fac.stock.get(good, 0.0)) - take
             fac.sold[good] = fac.sold.get(good, 0.0) + take
-            self._warehouse_sales_pending.append({
+            _row = {
                 "day": self.day, "facility_id": fac.entity_id,
                 "town": town,
                 "country": self._country_of_town(town), "good": good,
                 "qty": take, "payer_kind": payer_kind,
-                "payer_id": payer_id})
+                "payer_id": payer_id}
+            if purpose:
+                _row["purpose"] = purpose
+                _row["asset_id"] = asset_id
+            self._warehouse_sales_pending.append(_row)
             drawn += take
+        if maintenance and _reserved > 0.0 and drawn > 0.0:
+            _rmap = self._grid_maint_reserved
+            _rmap[(town, good)] = max(
+                0.0, float(_rmap.get((town, good), 0.0)) - drawn)
         return drawn
 
     def _defer_warehouse_draw(self, world: str, entity_id: str) -> None:
@@ -3051,17 +3076,247 @@ class ConstructionWorld:
         """Power demand: enterprise demand + town consumer demand."""
         return self.energy_used(town) + self.towns[town].population * POP_POWER_PER_CAPITA
 
+    # -- grid A: maintenance reservation + cash-gate deletion -----
+    # Register 6258/6233. Reservation point stated: cw.step
+    # day-start, before op tool replenishment (first warehouse
+    # draw of the cw day). Whole repairs only, atomic tools+metal,
+    # existing priority (generators operations order, then lines
+    # lines order). Unspent releases at end of _grid_maintenance,
+    # zero day-end, lazy state only (checkpoint HELD, 6201).
+    # _grid_maint_off restores the parent whole: cash gate back,
+    # no reservation, no demand term, no rows/tags.
+
+    def _grid_maint_is_off(self) -> bool:
+        return bool(getattr(self, "_grid_maint_off", False))
+
+    def _grid_maint_sponsor(self, obj, town):
+        """(kind, id) payer, or None for a malformed stamp.
+
+        Stamped sponsor if present; else the town government
+        (municipal default, register 6231 -- the existing payer).
+        A kind stamped with an empty id, or an unknown town, is a
+        missing sponsor: loud row, no repair."""
+        kind = getattr(obj, "sponsor_kind", "") or ""
+        sid = getattr(obj, "sponsor_id", "") or ""
+        if sid:
+            return (kind or "government", sid)
+        if kind:
+            return None
+        if town not in self.towns:
+            return None
+        return ("government", f"town_{town.lower()}")
+
+    def _grid_maintenance_need(self, town: str, good: str) -> float:
+        """Warehouse demand term: maintenance pipeline need.
+
+        Generators in town at/below threshold+decay and lines into
+        town at/below threshold+decay -- assets that will attempt
+        repair tomorrow plus today's failures -- whole-repair need
+        at predicted post-decay deficit. The market buy formula
+        nets stock and outstanding backlog, so the backlog pile is
+        a stock target, never re-asked cumulatively."""
+        if self._grid_maint_is_off() or good not in ("tools", "metal"):
+            return 0.0
+        rate = 0.05 if good == "tools" else 0.02
+        total = 0.0
+        for op in self.operations.values():
+            if op.kind != "generator" or op.town != town:
+                continue
+            after = max(0.0, op.condition - GRID_CONDITION_DECAY_GEN)
+            if after <= GRID_MAINTENANCE_THRESHOLD:
+                total += (1.0 - after) * op.capacity * rate
+        for line in self.lines.values():
+            if line.dest_town != town:
+                continue
+            after = max(0.0, line.condition - GRID_CONDITION_DECAY_LINE)
+            if after <= GRID_MAINTENANCE_THRESHOLD:
+                total += (1.0 - after) * line.capacity * rate
+        return total
+
+    def _grid_maint_reserve_day(self) -> None:
+        """Day-start reservation plan for today's attempts."""
+        if self._grid_maint_is_off():
+            return
+        plan = {}
+        reserved = {}
+        avail = {}
+        def _avail(town, good):
+            if (town, good) not in avail:
+                avail[(town, good)] = self.warehouse_stock_in_town(
+                    town, good)
+            return avail[(town, good)]
+        assets = []
+        for op in self.operations.values():
+            if op.kind != "generator":
+                continue
+            after = max(0.0, op.condition - GRID_CONDITION_DECAY_GEN)
+            if after <= GRID_MAINTENANCE_THRESHOLD:
+                assets.append(("generator", op, op.town, after))
+        for line in self.lines.values():
+            after = max(0.0, line.condition - GRID_CONDITION_DECAY_LINE)
+            if after <= GRID_MAINTENANCE_THRESHOLD:
+                assets.append(("line", line, line.dest_town, after))
+        for kind, obj, town, after in assets:
+            deficit = 1.0 - after
+            tools_need = deficit * obj.capacity * 0.05
+            metal_need = deficit * obj.capacity * 0.02
+            entry = {"kind": kind, "town": town,
+                     "tools_need": tools_need,
+                     "metal_need": metal_need,
+                     "reserved": False, "cause": ""}
+            if kind == "generator":
+                sponsor = self._grid_maint_sponsor(obj, town)
+            else:
+                sponsor = self._grid_line_sponsor(obj)
+            if sponsor is None:
+                entry["cause"] = "sponsor"
+            elif _avail(town, "tools") + 1e-9 < tools_need:
+                entry["cause"] = "tools"
+            elif _avail(town, "metal") + 1e-9 < metal_need:
+                entry["cause"] = "metal"
+            else:
+                entry["reserved"] = True
+                entry["cause"] = "ok"
+                avail[(town, "tools")] -= tools_need
+                avail[(town, "metal")] -= metal_need
+                reserved[(town, "tools")] = (
+                    reserved.get((town, "tools"), 0.0) + tools_need)
+                reserved[(town, "metal")] = (
+                    reserved.get((town, "metal"), 0.0) + metal_need)
+            plan[obj.entity_id] = entry
+        self._grid_maint_plan = {"day": self.day, "entries": plan}
+        self._grid_maint_reserved = dict(reserved)
+        self._grid_maint_reserved_day = dict(reserved)
+
+    def _grid_line_sponsor(self, line):
+        dist = None
+        for op in self.operations.values():
+            if op.kind == "distributor" and op.town == line.dest_town:
+                dist = op
+                break
+        if dist is not None and (getattr(dist, "sponsor_id", "")
+                                 or getattr(dist, "sponsor_kind", "")):
+            return self._grid_maint_sponsor(dist, line.dest_town)
+        if line.dest_town not in self.towns:
+            return None
+        return ("government", f"town_{line.dest_town.lower()}")
+
+    def _grid_maint_record(self, kind, obj, town, tools_need,
+                           metal_need, ok, cause, sponsor,
+                           reserved_flag):
+        rows = getattr(self, "grid_maint_rows", None)
+        if rows is None:
+            rows = self.grid_maint_rows = []
+        rows.append({
+            "day": int(self.day), "asset_id": obj.entity_id,
+            "kind": kind, "town": town,
+            "tools_need": float(tools_need),
+            "metal_need": float(metal_need),
+            "ok": bool(ok), "cause": cause,
+            "reserved": bool(reserved_flag),
+            "sponsor_kind": sponsor[0] if sponsor else "",
+            "sponsor_id": sponsor[1] if sponsor else "",
+            "workforce": float(getattr(obj, "workforce", -1.0)),
+            "cash": (float(obj.cash)
+                     if hasattr(obj, "cash") else None)})
+        if ok:
+            dec = getattr(self, "grid_maint_decisions", None)
+            if dec is None:
+                dec = self.grid_maint_decisions = []
+            dec.append({
+                "day": int(self.day), "asset_id": obj.entity_id,
+                "kind": kind, "town": town,
+                "tools": float(tools_need),
+                "metal": float(metal_need),
+                "sponsor_kind": sponsor[0], "sponsor_id": sponsor[1],
+                "list_cost": float(
+                    tools_need * MAT_PRICES["tools"]
+                    + metal_need * MAT_PRICES["metal"])})
+
+    def _grid_maint_execute(self, kind, obj, town, sponsor):
+        """Draw the whole repair from reserved/free stock, reset
+        condition, record rows. Caller checked stock/sponsor."""
+        plan = getattr(self, "_grid_maint_plan", None) or {}
+        entry = None
+        if plan.get("day") == self.day:
+            entry = (plan.get("entries") or {}).get(obj.entity_id)
+        if entry is not None and entry["reserved"]:
+            tools_need = entry["tools_need"]
+            metal_need = entry["metal_need"]
+        else:
+            deficit = 1.0 - obj.condition
+            tools_need = deficit * obj.capacity * 0.05
+            metal_need = deficit * obj.capacity * 0.02
+        drawn_t = self.draw_from_warehouses(
+            town, "tools", tools_need, sponsor[0], sponsor[1],
+            purpose="grid_maintenance", asset_id=obj.entity_id,
+            maintenance=bool(entry and entry["reserved"]))
+        drawn_m = self.draw_from_warehouses(
+            town, "metal", metal_need, sponsor[0], sponsor[1],
+            purpose="grid_maintenance", asset_id=obj.entity_id,
+            maintenance=bool(entry and entry["reserved"]))
+        assert drawn_t + 1e-9 >= tools_need, (drawn_t, tools_need)
+        assert drawn_m + 1e-9 >= metal_need, (drawn_m, metal_need)
+        obj.condition = 1.0
+        self._grid_maint_record(
+            kind, obj, town, tools_need, metal_need, True, "ok",
+            sponsor, bool(entry and entry["reserved"]))
+        return True
+
     def _maintain(self, kind: str, obj) -> bool:
-        """Maintenance: restores condition to 1.0 if tools, metal
-        and cash are available.  Returns True on success.
-        Materials-pool replacement: tools/metal are bought from
-        the object's town warehouses (draw_from_warehouses, a real
-        sale at clearing + delivery fee, settled in the market
-        step; the sponsor/owner pays, town government when the
-        object carries no sponsor). The cash affordability gate is
-        preserved; the old list-price cash debit is deleted so the
-        material is paid for once, through the warehouse sale
-        (site mat_cost zeroing precedent)."""
+        """Maintenance: restores condition to 1.0 if tools and
+        metal are available. Grid A: the obj.cash affordability
+        gate is DELETED (register 6233) -- the sponsor pays the
+        warehouse sale at settlement, deficits rowed there.
+        _grid_maint_off restores the parent gate exact."""
+        if self._grid_maint_is_off():
+            return self._maintain_parent(kind, obj)
+        deficit = 1.0 - obj.condition
+        if deficit <= 0.01:
+            return False
+        cap = obj.capacity if hasattr(obj, "capacity") else 0.0
+        tools_need = deficit * cap * 0.05
+        metal_need = deficit * cap * 0.02
+        sponsor = self._grid_maint_sponsor(obj, obj.town)
+        plan = getattr(self, "_grid_maint_plan", None) or {}
+        entry = None
+        if plan.get("day") == self.day:
+            entry = (plan.get("entries") or {}).get(obj.entity_id)
+        if sponsor is None:
+            self.timeline.append(LogEntry(
+                self.day, "grid_maintenance_no_sponsor", obj.name,
+                "generator maintenance: MISSING SPONSOR, no repair",
+                obj.entity_id, obj.town))
+            self._grid_maint_record(
+                kind, obj, obj.town, tools_need, metal_need,
+                False, "sponsor", None, False)
+            return False
+        if entry is not None and not entry["reserved"]:
+            self._grid_maint_record(
+                kind, obj, obj.town, entry["tools_need"],
+                entry["metal_need"], False, entry["cause"],
+                sponsor, False)
+            return False
+        if entry is None:
+            _res = getattr(self, "_grid_maint_reserved", {}) or {}
+            if (self.warehouse_stock_in_town(obj.town, "tools")
+                    - _res.get((obj.town, "tools"), 0.0)
+                    + 1e-9 < tools_need):
+                self._grid_maint_record(
+                    kind, obj, obj.town, tools_need, metal_need,
+                    False, "tools", sponsor, False)
+                return False
+            if (self.warehouse_stock_in_town(obj.town, "metal")
+                    - _res.get((obj.town, "metal"), 0.0)
+                    + 1e-9 < metal_need):
+                self._grid_maint_record(
+                    kind, obj, obj.town, tools_need, metal_need,
+                    False, "metal", sponsor, False)
+                return False
+        return self._grid_maint_execute(kind, obj, obj.town, sponsor)
+
+    def _maintain_parent(self, kind: str, obj) -> bool:
+        """Parent _maintain verbatim (_grid_maint_off control)."""
         deficit = 1.0 - obj.condition
         if deficit <= 0.01:
             return False
@@ -3087,6 +3342,112 @@ class ConstructionWorld:
         return True
 
     def _grid_maintenance(self) -> None:
+        """Condition falls with use; at/below threshold, maintenance
+        is attempted. Grid A: reservation plan (day-start) decides
+        whole repairs, cash gate deleted, unspent reservation
+        releases here, zero day-end. Off: parent form exact."""
+        if self._grid_maint_is_off():
+            self._grid_maintenance_parent()
+            return
+        # Direct calls (tests) without a day-start plan: build it
+        # now from pre-decay condition, same form.
+        plan = getattr(self, "_grid_maint_plan", None) or {}
+        if plan.get("day") != self.day:
+            self._grid_maint_reserve_day()
+        try:
+            for op in self.operations.values():
+                if op.kind == "generator":
+                    op.condition = max(
+                        0.0, op.condition - GRID_CONDITION_DECAY_GEN)
+                    if op.condition <= GRID_MAINTENANCE_THRESHOLD:
+                        if self._maintain("generator", op):
+                            self.timeline.append(LogEntry(
+                                self.day, "grid_maintenance", op.name,
+                                f"generator maintenance: condition restored to 1.00, "
+                                f"output recovers (cash ${op.cash:,.0f})",
+                                op.entity_id, op.town))
+                        else:
+                            self.timeline.append(LogEntry(
+                                self.day, "grid_maintenance_failed", op.name,
+                                f"generator maintenance FAILED (tools stock "
+                                f"{self.warehouse_stock_in_town(op.town, 'tools'):.1f}, cash "
+                                f"${op.cash:,.0f}): condition stays {op.condition:.2f}, "
+                                f"output stays degraded",
+                                op.entity_id, op.town))
+            for line in self.lines.values():
+                line.condition = max(
+                    0.0, line.condition - GRID_CONDITION_DECAY_LINE)
+                if line.condition > GRID_MAINTENANCE_THRESHOLD:
+                    continue
+                deficit = 1.0 - line.condition
+                tools_need = deficit * line.capacity * 0.05
+                metal_need = deficit * line.capacity * 0.02
+                sponsor = self._grid_line_sponsor(line)
+                plan = getattr(self, "_grid_maint_plan", None) or {}
+                entry = (plan.get("entries") or {}).get(
+                    line.entity_id)
+                if sponsor is None:
+                    self.timeline.append(LogEntry(
+                        self.day, "grid_maintenance_no_sponsor",
+                        line.name,
+                        "line maintenance: MISSING SPONSOR, no repair",
+                        line.entity_id, line.dest_town))
+                    self._grid_maint_record(
+                        "line", line, line.dest_town, tools_need,
+                        metal_need, False, "sponsor", None, False)
+                    continue
+                if entry is not None and not entry["reserved"]:
+                    self._grid_maint_record(
+                        "line", line, line.dest_town,
+                        entry["tools_need"], entry["metal_need"],
+                        False, entry["cause"], sponsor, False)
+                    continue
+                if entry is None:
+                    _res = getattr(
+                        self, "_grid_maint_reserved", {}) or {}
+                    if (self.warehouse_stock_in_town(
+                            line.dest_town, "tools")
+                            - _res.get((line.dest_town, "tools"), 0.0)
+                            + 1e-9 < tools_need):
+                        self._grid_maint_record(
+                            "line", line, line.dest_town, tools_need,
+                            metal_need, False, "tools", sponsor,
+                            False)
+                        continue
+                    if (self.warehouse_stock_in_town(
+                            line.dest_town, "metal")
+                            - _res.get((line.dest_town, "metal"), 0.0)
+                            + 1e-9 < metal_need):
+                        self._grid_maint_record(
+                            "line", line, line.dest_town, tools_need,
+                            metal_need, False, "metal", sponsor,
+                            False)
+                        continue
+                self._grid_maint_execute(
+                    "line", line, line.dest_town, sponsor)
+                self.timeline.append(LogEntry(
+                    self.day, "grid_maintenance", line.name,
+                    f"line maintenance: condition restored to 1.00",
+                    line.entity_id, line.dest_town))
+        finally:
+            # Release unspent reservation same day, zero day-end.
+            _day_rows = getattr(self, "grid_maint_day_rows", None)
+            if _day_rows is None:
+                _day_rows = self.grid_maint_day_rows = []
+            _reserved_day = getattr(
+                self, "_grid_maint_reserved_day", {}) or {}
+            _left = getattr(self, "_grid_maint_reserved", {}) or {}
+            for (_town, _good), _qty in sorted(_reserved_day.items()):
+                _day_rows.append({
+                    "day": int(self.day), "town": _town,
+                    "good": _good, "reserved": float(_qty),
+                    "released": float(_left.get((_town, _good), 0.0)),
+                    "stock_end": float(self.warehouse_stock_in_town(
+                        _town, _good))})
+            self._grid_maint_reserved = {}
+            self._grid_maint_reserved_day = {}
+
+    def _grid_maintenance_parent(self) -> None:
         """Condition falls with use; at/below threshold, maintenance
         is attempted (tools/metal/cash).  If tools are absent,
         maintenance fails and the generator/line stays degraded --
@@ -5952,6 +6313,9 @@ class ConstructionWorld:
         # day increment (post-load, outer world attached).
         self._migrate_legacy_state()
         self.day += 1
+        # Grid A reservation point: day-start, before op tool
+        # replenishment (first warehouse draw of the cw day).
+        self._grid_maint_reserve_day()
         # Production scaling, step 0: fold yesterday's published food
         # actuals into the grain-stock estimate (one-day lag, same lag
         # as the population refresh) and reset today's water-block

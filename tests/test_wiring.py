@@ -83,7 +83,7 @@ def test_medium_upgrade_gating():
     # Five stub operations so the ops threshold passes.
     for i in range(5):
         world.cw.operations[f"op_{i}"] = SimpleNamespace(
-            town=town, sector="general")
+            town=town, sector="general", kind="enterprise")
     world.registry.add(Company(
         entity_id="sponsor_1", name="Sponsor Co", town=town,
         kind="service", sector="service", cash=10000.0,
