@@ -813,6 +813,30 @@ class TransferNeedsReader:
                 town_need += max(
                     0.0, (op.tool_required - op.tool_stock) - _out)
         town_need += float(market._premises_need(town, good))
+        # Grid A reader mirror (longhand, register 6258): pipeline
+        # maintenance need, same form as the demand build.
+        if good in ("tools", "metal") and not getattr(
+                cw, "_grid_maint_off", False):
+            from world_sim.construction import (
+                GRID_CONDITION_DECAY_GEN, GRID_CONDITION_DECAY_LINE,
+                GRID_MAINTENANCE_THRESHOLD)
+            _rate = 0.05 if good == "tools" else 0.02
+            for _op in (getattr(cw, "operations", {}) or {}).values():
+                if _op.kind != "generator" or _op.town != town:
+                    continue
+                _after = max(0.0, _op.condition
+                             - GRID_CONDITION_DECAY_GEN)
+                if _after <= GRID_MAINTENANCE_THRESHOLD:
+                    town_need += ((1.0 - _after) * _op.capacity
+                                  * _rate)
+            for _line in (getattr(cw, "lines", {}) or {}).values():
+                if _line.dest_town != town:
+                    continue
+                _after = max(0.0, _line.condition
+                             - GRID_CONDITION_DECAY_LINE)
+                if _after <= GRID_MAINTENANCE_THRESHOLD:
+                    town_need += ((1.0 - _after) * _line.capacity
+                                  * _rate)
         facs = cw.facilities_in_town(town, good)
         total_stock = sum(float(f.stock.get(good, 0.0)) for f in facs)
         total_out = sum(
@@ -2083,6 +2107,8 @@ class MarketWorld:
                     "lag": self.day - int(sale["day"]),
                     "payer_kind": sale.get("payer_kind"),
                     "payer_id": sale.get("payer_id"),
+                    "purpose": sale.get("purpose", ""),
+                    "asset_id": sale.get("asset_id", ""),
                     "rule_fired": "government-backstop"})
                 continue
             paid, tax = self._transfer(buyer, seller, amount, town,
@@ -2097,6 +2123,10 @@ class MarketWorld:
                 "clearing": clearing, "fee_per_unit": fee,
                 "amount": paid, "tax": tax,
                 "seller_received": paid - tax,
+                "payer_kind": sale.get("payer_kind"),
+                "payer_id": sale.get("payer_id"),
+                "purpose": sale.get("purpose", ""),
+                "asset_id": sale.get("asset_id", ""),
                 "lag": self.day - int(sale["day"])})
         self.cw._warehouse_sales_pending = still_pending
 
@@ -2699,6 +2729,11 @@ class MarketWorld:
                         town_need_w += max(0.0,
                                            _op_deficit - _op_out)
                 town_need_w += self._premises_need(town, good)
+                # Grid A (6258/6233): maintenance pipeline need
+                # (tools/metal) into warehouse demand, net of
+                # stock+backlog by the buy formula below.
+                town_need_w += self.cw._grid_maintenance_need(
+                    town, good)
                 total_stock_w = sum(
                     float(f.stock.get(good, 0.0))
                     for f in town_facilities)

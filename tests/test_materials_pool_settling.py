@@ -754,11 +754,16 @@ def test_s7_line_maintenance_scenario():
     assert cw._warehouse_sales_pending == []
     assert not [e for e in cw.timeline
                 if e.kind == "grid_maintenance"]
-    # Negative case, distributor can't pay: stock suffices and
-    # still nothing moves, so the cash gate is under test too.
+    # Grid A conversion (register 6258/6233, identity form): the
+    # distributor cash gate is DELETED -- stock suffices and the
+    # line repairs despite distributor cash below list cost; the
+    # sponsor pays the warehouse sale at settlement.
     cw, fac, line, need, decayed = _line_scenario(cash_factor=0.5)
-    before = dict(fac.stock)
     cw._grid_maintenance()
-    assert line.condition == decayed
-    assert fac.stock == before
-    assert cw._warehouse_sales_pending == []
+    assert line.condition == 1.0
+    for good in need:
+        assert abs(fac.sold[good] - need[good]) <= TOL, good
+    assert {(r["good"], r.get("purpose"))
+            for r in cw._warehouse_sales_pending} == {
+        ("tools", "grid_maintenance"),
+        ("metal", "grid_maintenance")}
