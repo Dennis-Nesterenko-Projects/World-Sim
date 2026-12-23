@@ -119,7 +119,28 @@ def test_75_day_new_baselines_after_brake():
                - (INITIAL_MIGRANTS
                   + snap["natural"][settlement.settlement_id])) <= 1e-6
     assert totals["settlements_population"] < MIN_YOUNGEST_SETTLEMENT_POP
-    assert totals["capital_fund_balance"] == 6_500.0
+    # Pinned-readers conversion (stop-panel-refreshoff
+    # synthesis 2026-12-22): capital staff is stepwise from the
+    # live record population, so the fund pin moves by design
+    # (staff below the pinned-population step when the record
+    # sits under that thousand). Identity form only, never a
+    # new fund literal: staff from the record, allocations per
+    # admin day, fund = seed + allocations - spending exact.
+    from world_sim.towns_capital import (
+        CAPITAL_ALLOCATION_PER_DAY,
+        CAPITAL_STAFF_MIN,
+        CAPITAL_STAFF_PER_1000,
+    )
+    cap = w.capital
+    record_pop = w.cw.towns[w.capital_town].population
+    assert totals["capital_staff"] == float(max(
+        CAPITAL_STAFF_MIN,
+        int(record_pop // 1000) * CAPITAL_STAFF_PER_1000))
+    assert cap.admin_days == 75
+    assert cap.allocations_total == (
+        CAPITAL_ALLOCATION_PER_DAY * cap.admin_days)
+    assert totals["capital_fund_balance"] == (
+        cap.fund_seed + cap.allocations_total - cap.spending_total)
     assert abs(totals["expansion_population_total"]
                - (27_000.0 + snap["global_natural"])) <= 1e-6
     assert totals["candidate_in_progress"] == 0.0
