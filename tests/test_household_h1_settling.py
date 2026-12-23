@@ -208,3 +208,77 @@ def test_live_shadow_existence_and_identities():
     ops_gross = math.fsum(r["gross"] for r in ledger.shadow_rows_cum
                           if r["kind"] == "ops_bill")
     assert ops_gross > 0
+
+
+def test_e_capture_missing_supplier_mirror_booked():
+    # Fail-panel pin (gate 667/668): suppliers={} is legal pre-H1
+    # (direct/reapply permit paths); the E capture must not raise.
+    # Mirror-booked semantics: absent supplier -> transport 0 in
+    # the capture, matching a margin booked with no transport on
+    # that path, so transport cancels in the margin difference
+    # and E (formation_wage_term) missing == complete within the
+    # 0.01 rounding step of the two rounded margins.
+    from world_sim.construction import ConstructionWorld
+    from world_sim.emergent_generation import (
+        RESOURCE_PRICES, TRANSFORMS, Town)
+    from world_sim.neutral_gen import (
+        TOWN_GRAIN, TOWN_IRON, TOWN_TIMBER)
+    towns = [
+        Town(TOWN_IRON, 12000,
+             {"iron_ore": 400, "coal": 300, "timber": 50,
+              "grain": 30, "herbs": 0, "fibre": 20},
+             water_supply=400),
+        Town(TOWN_GRAIN, 9000,
+             {"iron_ore": 20, "coal": 20, "timber": 100,
+              "grain": 400, "herbs": 20, "fibre": 80},
+             water_supply=600),
+        Town(TOWN_TIMBER, 6000,
+             {"iron_ore": 50, "coal": 50, "timber": 300,
+              "grain": 200, "herbs": 100, "fibre": 50},
+             water_supply=400),
+    ]
+    distances = {(TOWN_IRON, TOWN_GRAIN): 2.0,
+                 (TOWN_IRON, TOWN_TIMBER): 3.0,
+                 (TOWN_GRAIN, TOWN_TIMBER): 2.0}
+    w = ConstructionWorld(towns, seed=20261024,
+                          distances=distances,
+                          import_enabled=False)
+    inputs = {"grain": 1.0, "coal": 1.0}
+    cost = 0.0
+    for item, qty in inputs.items():
+        if item in RESOURCE_PRICES:
+            cost += qty * RESOURCE_PRICES[item]
+        elif item in TRANSFORMS:
+            cost += qty * TRANSFORMS[item][1]
+    price, wage = 20.0, 1.37
+    # Complete suppliers: transport 0.2 + 0.6 booked in margin.
+    margin_c = round(price - cost - 0.8 - wage, 2)
+    app_c = w._apply_for_permit(
+        TOWN_IRON, "food", dict(inputs), price, margin_c, "Food",
+        {"grain": ("sup_grain", 0.2), "coal": ("sup_coal", 0.6)},
+        25.0, 25.0, "enterprise", "", "e pin complete")
+    assert app_c is not None
+    assert app_c.margin_without_wage == round(price - cost - 0.8, 2)
+    # Empty suppliers: no transport booked, capture carries 0.
+    margin_m = round(price - cost - wage, 2)
+    app_m = w._apply_for_permit(
+        TOWN_GRAIN, "food", dict(inputs), price, margin_m, "Food",
+        {}, 25.0, 25.0, "enterprise", "", "e pin missing")
+    assert app_m is not None
+    assert app_m.margin_without_wage == round(price - cost, 2)
+    # Partial suppliers: present item booked, absent item 0.
+    margin_p = round(price - cost - 0.2 - wage, 2)
+    app_p = w._apply_for_permit(
+        TOWN_TIMBER, "food", dict(inputs), price, margin_p, "Food",
+        {"grain": ("sup_grain", 0.2)},
+        25.0, 25.0, "enterprise", "", "e pin partial")
+    assert app_p is not None
+    assert app_p.margin_without_wage == round(price - cost - 0.2, 2)
+    # E cancellation tested, not asserted: every form recovers
+    # the wage within one rounding step, missing == complete.
+    for app in (app_c, app_m, app_p):
+        assert abs(app.formation_wage_term - wage) <= 0.01 + 1e-9
+    assert abs(app_m.formation_wage_term
+               - app_c.formation_wage_term) <= 0.01 + 1e-9
+    assert abs(app_p.formation_wage_term
+               - app_c.formation_wage_term) <= 0.01 + 1e-9

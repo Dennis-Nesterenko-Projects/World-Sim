@@ -3648,7 +3648,12 @@ class ConstructionWorld:
                     _cost += _qty * RESOURCE_PRICES[_item]
                 elif _item in TRANSFORMS:
                     _cost += _qty * TRANSFORMS[_item][1]
-                _transport += _qty * suppliers[_item][1]
+                # Mirror-booked: an absent supplier booked no
+                # transport on that path, so the capture carries
+                # the same 0 (transport cancels in the margin
+                # difference; see E rounding pin in settling).
+                _sup = suppliers.get(_item)
+                _transport += _qty * (_sup[1] if _sup else 0.0)
             _margin_wo = round(price - _cost - _transport, 2)
         else:
             _margin_wo = margin
