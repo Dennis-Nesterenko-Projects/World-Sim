@@ -67,6 +67,8 @@ def _op(m, reg, n, output, capacity, cash=10000.0, inputs=None,
         status="operating"):
     op = SimpleNamespace(
         entity_id=f"op_{n}", town=TOWN, output=output,
+        kind="enterprise", capacity=float(capacity),
+        condition=1.0, tool_stock=0.0, tool_required=0.0,
         inputs=dict(inputs or {}), effective_capacity=float(capacity))
     m.cw.operations[op.entity_id] = op
     return op, _company(reg, n, cash=cash, status=status,

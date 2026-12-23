@@ -254,7 +254,9 @@ def _bare_mkt_with_ordinary_pair():
     mkt.day = 10
     mkt.spot_sold_by_op[(5, "ent_fenley_metal_2")] = 10.0
     mkt.cw.operations["ent_fenley_metal_2"] = SimpleNamespace(
-        margin=2.0, capacity=10.0, opened_day=1, town="Fenley")
+        margin=2.0, capacity=10.0, opened_day=1, town="Fenley",
+        kind="enterprise", entity_id="ent_fenley_metal_2",
+        output="metal", condition=1.0)
     mkt.cw.spot_margin_rows = [{
         "day": 6, "operation_id": "ent_fenley_metal_2", "town": "Fenley",
         "output_basis": "capacity", "margin_rate": 2.0,
@@ -887,15 +889,24 @@ def test_f7a_compensating_contract_pair_caught(tmp_path):
 
 
 def test_f7f_compensating_2b_pair_caught(tmp_path):
-    # Fix #8 re-scope (panel #12 Q2(b) 2b; probe f7f): NO food
-    # distributor exists on this tree in 200d (distributors_total
-    # 2, food_distributors [], Corshire food sold 0), so there is
-    # NO nonzero distributor_2b day at all (first_nonzero_2b_day
-    # null) -- the compensating-pair forgery has no live pair to
-    # run on. The test now asserts the measured absence (a
-    # tripwire: it fails if a food distributor / nonzero 2b day
-    # appears, and the falsifier form must then be restored).
-    # Cluster-1 consequence, not a fix #8 production locus.
+    # Grid A fail panel Q4 (2026-12-23): the absence tripwire
+    # fired as designed -- a food distributor now forms inside
+    # 200d. Attribution pair measured before this edit: enabled
+    # = food distributor present, operating, bought == sold > 0,
+    # maintenance rows > 0; maint-off = no food distributor,
+    # maintenance rows 0. Grid-caused emergence, proven, not
+    # assumed. BUT no nonzero distributor_2b margin row exists
+    # in the 200d window yet (the distributor forms late; its
+    # 2b buys have not booked into an ordinary margin row), so
+    # the compensating-pair forgery still has no live pair.
+    # Panel branch, binding: existence asserted, tripwire
+    # narrowed to 2b-absence only, falsifier restoration OWED
+    # and filed (register + fix evidence) -- never faked, never
+    # window-extended, never deleted. When a nonzero 2b day
+    # appears this fails loud and the falsifier form (existence
+    # + compensating pair caught, no hardcoded day/id) is
+    # restored then. No day or distributor id literal here:
+    # existence and identities only.
     world = F5World(seed=SEED)
     for _ in range(200):
         world.step()
@@ -903,16 +914,17 @@ def test_f7f_compensating_2b_pair_caught(tmp_path):
     comp = world.fertility._find_obj("CompaniesWorld")
     food_dists = [d for d in mkt.distributors.values()
                   if d.good == "food"]
-    assert food_dists == [], (
-        f"food distributor appeared: {food_dists}")
+    assert food_dists, "food distributor gone again -- re-rule"
+    assert any(d.status == "operating" and d.bought_total > 0.0
+               and d.sold_total > 0.0 for d in food_dists), (
+        f"food distributor present but never traded: {food_dists}")
     by_day_op = {(int(r["day"]), str(r["operation_id"])): r
                  for r in comp.spot_margin_rows if not r.get("true_up")}
     nonzero = [(d, o) for (d, o), r in by_day_op.items()
                if float(r.get("distributor_2b_qty", 0.0)) > 0.0]
-    assert nonzero == [], f"nonzero 2b day appeared: {nonzero[:3]}"
-    assert sum(d.sold_total for d in mkt.distributors.values()
-               if d.town == "Corshire" and d.good == "food") == pytest.approx(
-                   0.0, abs=TOL)
+    assert nonzero == [], (
+        f"nonzero 2b day appeared: {nonzero[:3]} -- restore the "
+        "compensating-pair falsifier (owed, fail panel Q4)")
 
 
 def test_f7at_terminal_contract_pair_caught(tmp_path):

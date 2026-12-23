@@ -174,9 +174,19 @@ def _run(seed):
         if line_success:
             success_days.append(self.day)
 
-    def wrap_draw(self, town, good, q, payer_kind, payer_id):
+    draw_kwargs = []
+
+    def wrap_draw(self, *args, **kwargs):
+        # Fail panel Q2: signature-transparent double. Prod
+        # purpose/asset_id/maintenance kwargs are attribution;
+        # record them, never reject or swallow silently.
+        town, good = args[0], args[1]
+        draw_kwargs.append(dict(kwargs))
+        if kwargs.get("purpose") == "grid_maintenance":
+            assert kwargs.get("asset_id"), (
+                "grid maintenance draw without asset_id")
         before = len(self._warehouse_sales_pending)
-        drawn = orig_draw(self, town, good, q, payer_kind, payer_id)
+        drawn = orig_draw(self, *args, **kwargs)
         frame = inspect.currentframe().f_back
         fn = frame.f_code.co_name
         fname = os.path.basename(frame.f_code.co_filename)
@@ -184,7 +194,8 @@ def _run(seed):
             link = "site"
         elif fn == "_advance_one_premises" and fname in PREMISES_FILES:
             link = "premises"
-        elif fn in ("_maintain", "_grid_maintenance"):
+        elif fn in ("_maintain", "_grid_maintenance",
+                    "_grid_maint_execute"):
             link = "maintain"
         else:
             link = "other"
@@ -283,6 +294,10 @@ def _run(seed):
         "seed": seed,
         "draw_qty": dict(sorted(qty.items())),
         "draw_calls": dict(sorted(calls.items())),
+        "grid_maint_draws": sum(
+            1 for k in draw_kwargs
+            if k.get("purpose") == "grid_maintenance"
+            and k.get("asset_id")),
         "facility_stock": {g: sum(float(f.stock.get(g, 0.0))
                                   for f in facs) for g in GOODS},
         "facility_bought": {g: sum(float(f.bought.get(g, 0.0))
@@ -449,6 +464,8 @@ def test_s7_maintain_grid_divergence_per_seed(runs, seed):
     assert counters.get("unconsumed_line_draws", 0) == 0, filed
     assert counters.get("line_success", 0) == run["grid_line_success"], (
         filed)
+    assert run["grid_maint_draws"] > 0, (
+        f"no purpose=grid_maintenance draw recorded seed {seed}")
     assert run["draw_qty"].get("maintain:tools", 0.0) > 0.0, seed
     assert run["draw_qty"].get("maintain:metal", 0.0) > 0.0, seed
     slot = run["cash_by_link"].get("maintain", {"debit": 0.0})

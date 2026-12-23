@@ -246,7 +246,8 @@ def _cb_world_with_sponsor(sponsor_cash=1000.0, household=True):
     reg = market._registry()
     world.cw.operations["op_cb"] = SimpleNamespace(
         town=TOWN_IRON, output="metal", effective_capacity=50.0,
-        entity_id="op_cb", inputs={})
+        entity_id="op_cb", inputs={}, kind="enterprise",
+        capacity=50.0, condition=1.0)
     sponsor = Company(
         entity_id="comp_cb_sponsor", name="CB Sponsor",
         town=TOWN_IRON, kind="construction", source_id="op_cb",

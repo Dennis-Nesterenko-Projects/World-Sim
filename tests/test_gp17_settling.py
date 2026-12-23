@@ -107,7 +107,8 @@ def _fam_shares(fam, entity_id):
 
 def _pilot(seed, days=360, sink_disabled=False, successor_off=False,
            food_link_off=False, l3_off=False,
-           sponsor_penalty_off=False, pinned_off=False):
+           sponsor_penalty_off=False, pinned_off=False,
+           grid_maint_off=False):
     """Pilot (canonical shape) + GP17 captures. Returns the world plus
     trust table, trade table, delivered/consumed counts, and 120-day
     snapshots of both digests (equal to the finals on a 120-day run).
@@ -171,6 +172,18 @@ def _pilot(seed, days=360, sink_disabled=False, successor_off=False,
         # the enabled pilot. No enabled md5 asserted, no new
         # literal.
         cw._pinned_off = True
+    if grid_maint_off:
+        # Grid A fail panel (2026-12-23): grid maintenance moves
+        # F5 trust/trade trajectories by design (sponsor-paid
+        # repairs, warehouse demand term). The pins stay exact
+        # only as anchors whose off-set now also includes
+        # cw._grid_maint_off, which disables BOTH the market-day
+        # need term and the execute path (parent whole). Controls
+        # isolating S1 run it on both sides, or maintenance churn
+        # confounds wholesale. The sink control keeps maintenance
+        # live, matching the enabled pilot. No enabled md5
+        # asserted, no new literal, no re-pin.
+        cw._grid_maint_off = True
     companies = f5.fertility._find_obj("CompaniesWorld")
     food = f5.spine.food
     # Births STOP (register 6199): cash captured at scan time,
@@ -308,6 +321,8 @@ def _pilot(seed, days=360, sink_disabled=False, successor_off=False,
         "food_sale_rows": list(
             getattr(market, "food_sale_rows", []) or []),
         "sponsor_passes": sponsor_passes,
+        "maint_rows": list(
+            getattr(cw, "grid_maint_rows", []) or []),
         "trust_md5_120": snap["trust_md5_120"],
         "trade_md5_120": snap["trade_md5_120"],
     }
@@ -408,10 +423,11 @@ def test_s2_faction_path_unchanged(pilot):
     seed = pilot["seed"]
     anchor = _pilot(seed, sink_disabled=True, successor_off=True,
                     food_link_off=True, l3_off=True,
-                    sponsor_penalty_off=True, pinned_off=True)
+                    sponsor_penalty_off=True, pinned_off=True,
+                    grid_maint_off=True)
     succ_control = _pilot(seed, sink_disabled=True, food_link_off=True,
                           l3_off=True, sponsor_penalty_off=True,
-                          pinned_off=True)
+                          pinned_off=True, grid_maint_off=True)
     control = _pilot(seed, sink_disabled=True)
     # (a) Anchor exact, both seeds, no S1 row and no paid store
     # food row at all -- while the enabled run has them, so an
@@ -420,6 +436,13 @@ def test_s2_faction_path_unchanged(pilot):
     assert anchor["trust_md5"] == BUILD_TRUST_MD5[seed], (
         "S2: control anchor moved vs ruled pin")
     assert anchor["successor_rows"] == []
+    # Grid maint dead in anchor, live enabled: an anchor that
+    # restores the pin because maintenance is dead everywhere
+    # can't pass quietly (fail panel Q1).
+    assert anchor["maint_rows"] == [], (
+        "S2: grid maintenance row inside the maint-off anchor")
+    assert pilot["maint_rows"], (
+        "S2: grid maintenance dead in the enabled pilot")
     assert not [r for r in anchor["food_sale_rows"]
                 if r["buyer_kind"] == "store"], (
         "S2: paid store food row inside the food-off anchor")
@@ -632,13 +655,17 @@ def test_s6b_reader_break_fails_s7(monkeypatch):
         assert PARENT_TRADE_TOTALS_120[seed][0] > 0, (
             "S6b vacuous: parent traded 0 shares by 120d")
         anchor = _pilot(seed, days=120, successor_off=True, l3_off=True,
-                        sponsor_penalty_off=True, pinned_off=True)
+                        sponsor_penalty_off=True, pinned_off=True,
+                        grid_maint_off=True)
         assert anchor["trade_md5"] == PARENT_TRADE_MD5_120[seed], (
             f"S6b: reader-off both-off diverged from parent "
             f"(seed {seed})")
         assert anchor["successor_rows"] == []
+        assert anchor["maint_rows"] == [], (
+            "S6b: grid maintenance row inside the maint-off anchor")
         live = _pilot(seed, days=120, l3_off=True,
-                      sponsor_penalty_off=True, pinned_off=True)
+                      sponsor_penalty_off=True, pinned_off=True,
+                      grid_maint_off=True)
         rows = live["successor_rows"]
         assert rows, f"S6b: S1 links dead by 120d (seed {seed})"
         for r in rows:

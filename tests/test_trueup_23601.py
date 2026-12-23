@@ -278,7 +278,7 @@ def test_coverage_check_flags_unnetted_pair():
     mkt.day = 10
     mkt.spot_sold_by_op[(5, "ent_fenley_metal_2")] = 10.0
     mkt.cw.operations["ent_fenley_metal_2"] = SimpleNamespace(
-        margin=1.0, capacity=10.0, opened_day=1, town="Fenley")
+        margin=1.0, capacity=10.0, opened_day=1, town="Fenley", kind="enterprise", condition=1.0)
     mkt.cw.spot_margin_rows = []
     _, _, gaps = mkt.validate()
     assert any("spot margin coverage" in g and "ent_fenley_metal_2" in g
@@ -350,7 +350,7 @@ def _bare_mkt_with_pair():
     mkt.day = 10
     mkt.spot_sold_by_op[(5, "ent_fenley_metal_2")] = 10.0
     mkt.cw.operations["ent_fenley_metal_2"] = SimpleNamespace(
-        margin=2.0, capacity=6.0, opened_day=1, town="Fenley")
+        margin=2.0, capacity=6.0, opened_day=1, town="Fenley", kind="enterprise", condition=1.0)
     mkt.cw.spot_margin_rows = [
         {"day": 6, "operation_id": "ent_fenley_metal_2", "town": "Fenley",
          "output_basis": "capacity", "margin_rate": 2.0,
@@ -525,11 +525,11 @@ def test_trueup_row_without_ordinary_row_uses_live_op_rate():
     _, _, gaps = mkt.validate()
     assert any("spot margin rate: no rate source" in g for g in gaps)
     mkt.cw.operations["ent_probe_op"] = SimpleNamespace(
-        margin=2.5, town="Fenley")
+        margin=2.5, town="Fenley", kind="enterprise", condition=1.0)
     _, _, gaps = mkt.validate()
     assert not any("spot margin rate" in g for g in gaps)
     mkt.cw.operations["ent_probe_op"] = SimpleNamespace(
-        margin=3.0, town="Fenley")
+        margin=3.0, town="Fenley", kind="enterprise", condition=1.0)
     _, _, gaps = mkt.validate()
     assert any("spot margin rate mismatch" in g for g in gaps)
 
@@ -819,7 +819,7 @@ def test_lifespan_check_flags_row_outside_op_days():
     mkt.spot_sold_by_op[(3, "ent_fenley_metal_2")] = 4.0
     mkt.spot_sold_by_op[(11, "ent_fenley_metal_2")] = 4.0
     mkt.cw.operations["ent_fenley_metal_2"] = SimpleNamespace(
-        margin=2.0, capacity=6.0, opened_day=5, town="Fenley")
+        margin=2.0, capacity=6.0, opened_day=5, town="Fenley", kind="enterprise", condition=1.0)
     mkt.cw.spot_margin_rows = [
         {"day": 4, "operation_id": "ent_fenley_metal_2", "town": "Fenley",
          "output_basis": "capacity", "margin_rate": 2.0,

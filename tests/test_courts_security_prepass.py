@@ -108,7 +108,9 @@ def test_update_protos_counts_filed_and_appealed_not_decided():
     world = JusticeWorld(seed=20261024)
     world.day = 10
     world.cw.operations = {
-        f"op_{i}": SimpleNamespace(town=TOWN_IRON) for i in range(5)
+        f"op_{i}": SimpleNamespace(town=TOWN_IRON,
+                                   kind="enterprise")
+        for i in range(5)
     }
     disputes = []
     for i in range(3):
