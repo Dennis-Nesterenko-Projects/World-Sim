@@ -158,6 +158,7 @@ from __future__ import annotations
 from dataclasses import dataclass, field
 from typing import Dict, List, Optional, Set, Tuple
 
+from world_sim.households import shadow_wage
 from world_sim.country_registry import FIRST_ENTRY, default_registry
 from world_sim.neutral_gen import (
     CAPITAL_TOWN,
@@ -2886,6 +2887,7 @@ class GovernmentsWorld:
                 wage = gov.staff * rate
                 gov.add_spending(wage)
                 gov.wages_total += wage
+                shadow_wage(self, gov.towns[0] if gov.towns else "", "government", getattr(gov, "entity_id", "") if hasattr(gov, "entity_id") else "", wage, gov.staff, "published_blended_mean", "public_table")
 
     def _refresh_factors(self) -> None:
         """Effective road/sheriff factors = base x policy (cap 1.2).

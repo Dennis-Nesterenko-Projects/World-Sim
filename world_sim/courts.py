@@ -170,6 +170,7 @@ enterprise.  History is incremental only.
 """
 
 from __future__ import annotations
+from world_sim.households import shadow_wage
 from world_sim.neutral_gen import (
     STATE_NAME,
     TOWN_IRON,
@@ -1153,6 +1154,7 @@ class JusticeWorld:
             # Wage backbone: court town's operative blended
             # wage (was a literal $2.00 a constant grep misses).
             wage = court.staff * _wage_for(self.cw, court.town)
+            shadow_wage(self, court.town, "courts", getattr(court, "entity_id", ""), wage, court.staff, "published_blended", "public_table")
             if court.jurisdiction == "town":
                 self.gov.governments[f"town_{court.town.lower()}"].add_spending(wage)
             else:

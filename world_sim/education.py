@@ -102,6 +102,7 @@ import hashlib
 from dataclasses import dataclass, field
 from typing import Dict, List, Optional, Tuple
 
+from world_sim.households import shadow_wage
 from world_sim.health import HealthWorld
 from world_sim.services import TOWNS, TOWN_POPULATION
 
@@ -516,6 +517,7 @@ class EducationWorld:
                  + school.trained.get("support", 0.0) * WAGE["support"]
                  + sum(c.count for c in school.trainees) * WAGE["trainee"])
         school.wages_total += wages
+        shadow_wage(self, school.town, "schools", getattr(school, "entity_id", ""), wages, sum(school.trained.values()) + sum(c.count for c in school.trainees), "role_wage_table", "public_table")
         school.cash -= wages
         maint = school.capacity * 0.05
         school.maint_total += maint

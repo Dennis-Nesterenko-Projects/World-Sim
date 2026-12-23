@@ -185,6 +185,7 @@ from collections import deque
 from dataclasses import dataclass, field
 from typing import Dict, List, Optional, Tuple
 
+from world_sim.households import shadow_wage
 from world_sim.bail_prison import BailWorld
 from world_sim.country_registry import FIRST_ENTRY
 from world_sim.emergent_generation import TRANSFORMS, _slug
@@ -6424,6 +6425,7 @@ class MarketWorld:
             wage_bill = d.staff * wage
             comp.cash -= wage_bill
             d.wages_paid += wage_bill
+            shadow_wage(self, d.town, "distributors", getattr(comp, "entity_id", ""), wage_bill, d.staff, "published_blended")
             # Update today's day record with final stock + spoilage.
             if recs:
                 recs[0].stock_close = d.stock

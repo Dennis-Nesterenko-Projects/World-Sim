@@ -141,6 +141,7 @@ import hashlib
 from dataclasses import dataclass, field
 from typing import Dict, List, Optional, Tuple
 
+from world_sim.households import shadow_wage
 from world_sim.environment import EnvironmentWorld
 from world_sim.services import TOWNS, TOWN_POPULATION
 from world_sim.transport import ROUTE_DISTANCE, route_key
@@ -410,6 +411,7 @@ class InfrastructureWorld:
             var_cost = delivered * VAR_COST["transit"]
         fac.revenue += revenue
         fac.costs += wages + var_cost
+        shadow_wage(self, fac.town, "infrastructure_" + str(fac.kind), getattr(fac, "entity_id", ""), wages, fac.staff_total(), "wage_per_staff_day", "public_table")
         fac.cash += revenue - wages - var_cost
         if fac.cash < 0:
             fac.distress_days += 1
@@ -467,6 +469,7 @@ class InfrastructureWorld:
         var_cost = today_delivered * VAR_COST["postal"]
         fac.revenue += revenue
         fac.costs += wages + var_cost
+        shadow_wage(self, fac.town, "infrastructure_" + str(fac.kind), getattr(fac, "entity_id", ""), wages, fac.staff_total(), "wage_per_staff_day", "public_table")
         fac.cash += revenue - wages - var_cost
         if fac.cash < 0:
             fac.distress_days += 1

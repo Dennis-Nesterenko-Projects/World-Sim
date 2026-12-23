@@ -118,6 +118,7 @@ import math
 from dataclasses import dataclass, field
 from typing import Dict, List, Optional, Tuple
 
+from world_sim.households import shadow_wage
 from world_sim.security_forces import SecurityForcesWorld
 from world_sim.services import TOWNS, TOWN_POPULATION
 from world_sim.transport import ROUTE_DISTANCE, route_key
@@ -722,6 +723,7 @@ class VehiclesWorld:
             wage = op.staff * WAGE
             op.cash -= wage
             op.wages_total += wage
+            shadow_wage(self, op.town, "vehicles_operators", getattr(op, "entity_id", ""), wage, op.staff, "flat_wage")
             if op.cash < 0:
                 op.distress_days += 1
             else:
@@ -735,6 +737,7 @@ class VehiclesWorld:
             wage = mfr.staff * WAGE
             mfr.cash -= wage
             mfr.wages_total += wage
+            shadow_wage(self, mfr.town, "vehicles_manufacturers", getattr(mfr, "entity_id", ""), wage, mfr.staff, "flat_wage")
             if mfr.cash < 0:
                 mfr.distress_days += 1
             else:

@@ -91,6 +91,7 @@ sector + town + cause, as before.
 """
 
 from __future__ import annotations
+from world_sim.households import shadow_wage
 from world_sim.neutral_gen import (
     PRIMARY_COUNTRY_ID,
 )
@@ -315,6 +316,10 @@ class COperation:
     # TC14 seventh fix-first Q1(a)(ii) (register 4145-4160): input-ratio
     # throttle, set daily by _allocation_and_closures (1.0 = unthrottled).
     throttle_factor: float = 1.0
+    # H1 E capture shadow: formation margin without wage term
+    # + wage term per unit. Diagnostic only, never income.
+    margin_without_wage: float = 0.0
+    formation_wage_term: float = 0.0
 
     @property
     def tool_factor(self) -> float:
@@ -425,6 +430,8 @@ class CSite:
     sponsor_id: str = ""
     sponsor_kind: str = ""
     sponsor_rule: str = ""
+    margin_without_wage: float = 0.0
+    formation_wage_term: float = 0.0
 
     def materials_total(self) -> float:
         return sum(self.materials_required.values())
@@ -505,6 +512,8 @@ class PermitApplication:
     dest_town: str = ""
     line_capacity: float = 0.0
     line_length: float = 0.0
+    margin_without_wage: float = 0.0
+    formation_wage_term: float = 0.0
 
 
 @dataclass
@@ -3626,6 +3635,23 @@ class ConstructionWorld:
             return None
         review = 1 + pending_town // 4
         eid = f"permit_{_slug(town)}_{_slug(output)}_{self.day}_{len(self.permits)}"
+        # H1 E capture shadow: difference of the two rounded
+        # margins, formation inputs captured here. Diagnostic
+        # only; margin itself is byte-unchanged.
+        if kind in ("mine", "farm"):
+            _margin_wo = round(price - 0.2, 2)
+        elif inputs:
+            _cost = 0.0
+            _transport = 0.0
+            for _item, _qty in inputs.items():
+                if _item in RESOURCE_PRICES:
+                    _cost += _qty * RESOURCE_PRICES[_item]
+                elif _item in TRANSFORMS:
+                    _cost += _qty * TRANSFORMS[_item][1]
+                _transport += _qty * suppliers[_item][1]
+            _margin_wo = round(price - _cost - _transport, 2)
+        else:
+            _margin_wo = margin
         app = PermitApplication(
             entity_id=eid, town=town, output=output, kind=kind,
             resource=resource, sector=sector, capacity=capacity,
@@ -3635,7 +3661,9 @@ class ConstructionWorld:
             submitted_day=self.day, review_days=review,
             decision_day=self.day + review,
             academia_stage=academia_stage, students=students, faculty=faculty,
-            source_town=source_town, dest_town=dest_town)
+            source_town=source_town, dest_town=dest_town,
+            margin_without_wage=_margin_wo,
+            formation_wage_term=_margin_wo - margin)
         self.permits.append(app)
         self._permit_index_add(app)
         self._permit_index_len = len(self.permits)
@@ -4454,7 +4482,11 @@ class ConstructionWorld:
             capital_cost=round(capital_cost, 2), kind=kind, resource=resource,
             generator_type=generator_type,
             academia_stage=academia_stage, students=students, faculty=faculty,
-            started_day=self.day, formed_reason=reason)
+            started_day=self.day, formed_reason=reason,
+            margin_without_wage=float(getattr(
+                app, "margin_without_wage", 0.0) or 0.0),
+            formation_wage_term=float(getattr(
+                app, "formation_wage_term", 0.0) or 0.0))
         self.sites[eid] = site
         self.sites_started += 1
         # Capital-pool replacement: sponsor by rule + "found" row
@@ -5164,6 +5196,7 @@ class ConstructionWorld:
                     sponsor_cash_before=_before, sponsor_cash_after=_after,
                     formed_reason=site.formed_reason)
         site.capital_spent += daily_cost
+        shadow_wage(self, site.town, "construction_sites", getattr(site, "entity_id", ""), wage_daily, site.planned_workforce, "published_blended")
         site.progress += 1
         if site.progress >= site.duration:
             self._open_site(site)
@@ -5429,6 +5462,10 @@ class ConstructionWorld:
             generator_type=site.generator_type,
             sponsor_id=site.sponsor_id, sponsor_kind=site.sponsor_kind,
             sponsor_rule=site.sponsor_rule,
+            margin_without_wage=float(getattr(
+                site, "margin_without_wage", 0.0) or 0.0),
+            formation_wage_term=float(getattr(
+                site, "formation_wage_term", 0.0) or 0.0),
             cash=dist_seed)
         self.operations[eid] = op
         self._supply_add(op)

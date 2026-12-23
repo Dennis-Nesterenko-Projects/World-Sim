@@ -159,6 +159,7 @@ import hashlib
 from dataclasses import dataclass, field
 from typing import Dict, List, Optional, Tuple
 
+from world_sim.households import shadow_wage
 from world_sim.companies import Company
 from world_sim.housing import HousingWorld
 from world_sim.services import TOWNS
@@ -619,6 +620,7 @@ class InsuranceWorld:
             comp.cash -= wages
             comp.wages_total += wages
             existing.wages_total += wages
+            shadow_wage(self, town, "insurance", getattr(comp, "entity_id", ""), wages, comp.staff, "published_blended")
             if existing.loan_outstanding > 0 and comp.cash > BANK_LOAN_REPAY_DAY * 10:
                 repay = min(BANK_LOAN_REPAY_DAY, existing.loan_outstanding, comp.cash)
                 bank = self._bank_for_town(town)

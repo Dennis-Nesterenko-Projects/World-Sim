@@ -147,6 +147,7 @@ loan age).  History is incremental only.
 """
 
 from __future__ import annotations
+from world_sim.households import shadow_wage
 from world_sim.neutral_gen import (
     TOWN_IRON,
 )
@@ -772,6 +773,7 @@ class TradesWorld:
             # Wage backbone: school town's operative blended
             # wage (was a literal $2.00 a constant grep misses).
             wage = school.instructors * _wage_for(self.cw, town)
+            shadow_wage(self, town, "trade_schools", getattr(school, "entity_id", ""), wage, school.instructors, "published_blended", "public_table")
             if wage > 0:
                 self.gov.governments[f"town_{town.lower()}"].add_spending(wage)
             if school.cohort_size <= 0:

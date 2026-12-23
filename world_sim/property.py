@@ -171,6 +171,7 @@ LIMITATIONS, STATED PLAINLY
 """
 
 from __future__ import annotations
+from world_sim.households import shadow_wage
 from world_sim.neutral_gen import (
     PRIMARY_COUNTRY_ID,
 )
@@ -539,6 +540,7 @@ class PropertyWorld:
             comp.cash -= wages
             comp.wages_total += wages
             firm.wages_total += wages
+            shadow_wage(self, firm.town, "property", getattr(comp, "entity_id", ""), wages, comp.staff, "published_blended")
             profit_day = firm.fees_today + firm.commissions_today - wages
             tax = self._pay_tax(comp, profit_day)
             firm.taxes_total += tax
