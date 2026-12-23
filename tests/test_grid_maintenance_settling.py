@@ -266,3 +266,24 @@ def test_reserved_never_exceeds_stock():
     cw._grid_maintenance()
     assert cw._grid_maint_reserved == {}
     assert all(r["released"] >= 0.0 for r in cw.grid_maint_day_rows)
+
+
+def test_checkpoint_held_reservation_day_end_zero():
+    # 6201 HELD: no checkpoint format edit; reservation is lazy
+    # plain data, zero at day end, pickle round-trips.
+    import pickle
+    cw, towns = _world(); t = towns[0]
+    tn, mn = _need(100.0, GRID_CONDITION_DECAY_GEN)
+    _wh(cw, t, tn, mn)
+    gen = _gen(cw, "g1", t)
+    cw._grid_maintenance()
+    assert gen.condition == 1.0
+    assert cw._grid_maint_reserved == {}
+    cw2 = pickle.loads(pickle.dumps(cw))
+    assert cw2._grid_maint_reserved == {}
+    assert cw2.operations["g1"].condition == 1.0
+    # pre-lane checkpoint form: attrs absent -> defaults hold
+    del cw2._grid_maint_reserved, cw2._grid_maint_plan
+    cw2.day += 1
+    cw2._grid_maint_reserve_day()
+    assert isinstance(cw2._grid_maint_reserved, dict)
