@@ -128,6 +128,7 @@ Python hash(), for every threshold and timing offset.
 """
 
 from __future__ import annotations
+from world_sim.households import shadow_wage
 from world_sim.neutral_gen import (
     COUNTRY_NAME,
 )
@@ -757,6 +758,7 @@ class SecurityForcesWorld:
             c.count for c in force.trainees) * WAGE_TRAINEE
         force.cash -= wages
         force.wages_total += wages
+        shadow_wage(self, force.town, "security", getattr(force, "entity_id", ""), wages, force.trained + sum(c.count for c in force.trainees), "role_wage_table", "public_table")
         prison = self.prisons.get(force.force_id)
         if prison is not None:
             pop = self.prison_population(force.force_id)

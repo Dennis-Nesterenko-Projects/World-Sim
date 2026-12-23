@@ -132,6 +132,7 @@ import re
 from dataclasses import dataclass, field
 from typing import Dict, List, Optional, Tuple
 
+from world_sim.households import shadow_wage
 from world_sim.country_registry import FIRST_ENTRY
 from world_sim.governments import TAX_RATES, TOWN_COUNTY
 from world_sim.institutions import InstitutionsWorld
@@ -806,6 +807,7 @@ class ServicesWorld:
                         # Wage backbone: town's operative blended
                         # wage, + $25/day public-service overhead.
                         cost = biz.staff * _wage_for(self.cw, town) + 25.0
+                        shadow_wage(self, town, "services_public", getattr(biz, "entity_id", ""), cost - 25.0, biz.staff, "published_blended", "public_table")
                         self.gov.governments[f"town_{town.lower()}"].add_spending(cost)
                         biz.cost_total += cost
                         cost_town += cost

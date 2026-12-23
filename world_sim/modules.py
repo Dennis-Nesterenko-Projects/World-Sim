@@ -131,6 +131,7 @@ import random
 from dataclasses import dataclass, field
 from typing import Dict, List, Optional, Tuple
 
+from world_sim.households import shadow_wage
 from world_sim.emergent_generation import RESOURCE_PRICES, TRANSFORMS, WAGE_PER_DAY
 # The next three mirror market.py constants (DISTRIBUTOR_SEED =
 # 500.0 at :213, NICHE_MIN_UNFILLED_SHARE = 0.05 at :212,
@@ -1373,6 +1374,7 @@ class ModuleBook:
         comp.cash -= wage
         mod.wages_total += wage
         self.wages_total += wage
+        shadow_wage(self, getattr(mod, "town", ""), "modules", getattr(comp, "entity_id", ""), wage, MODULE_STAFF, "flat_wage")
         wages_by_town[mod.town] = wages_by_town.get(mod.town, 0.0) + wage
         profit = revenue - wage - input_cost
         # Drop causes: sustained loss, or sustained vanished need.

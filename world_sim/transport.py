@@ -113,6 +113,7 @@ import math
 from dataclasses import dataclass, field
 from typing import Dict, List, Optional, Tuple
 
+from world_sim.households import shadow_wage
 from world_sim.companies import Company, corporate_tax
 from world_sim.property import PropertyWorld
 from world_sim.country_registry import FIRST_ENTRY
@@ -683,6 +684,7 @@ class TransportWorld:
             comp.revenue_total += revenue
             acc.revenue_total += revenue
             acc.wages_total += wages
+            shadow_wage(self, acc.town, "accommodation", getattr(comp, "entity_id", ""), wages, comp.staff, "published_blended")
             acc.maint_total += maint
             acc.room_nights_delivered += delivered
             acc.room_nights_unmet += unmet
@@ -749,6 +751,7 @@ class TransportWorld:
             comp.cash -= wages + maint + fuel
             comp.wages_total += wages
             tc.wages_total += wages
+            shadow_wage(self, tc.town, "carriers", getattr(comp, "entity_id", ""), wages, comp.staff, "published_blended")
             tc.maint_total += maint
             tc.fuel_total += fuel
             # Tax is incremental: pass only today's margin increment.

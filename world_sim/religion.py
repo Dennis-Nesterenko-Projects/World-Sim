@@ -155,6 +155,7 @@ import hashlib
 from dataclasses import dataclass, field
 from typing import Dict, List, Optional, Tuple
 
+from world_sim.households import shadow_wage
 from world_sim.economy import EconomyWorld
 from world_sim.services import TOWNS, TOWN_POPULATION
 
@@ -678,6 +679,7 @@ class ReligionCultureWorld:
         maint = org.capacity * 0.01
         org.donations_total += donations
         org.wages_total += wages
+        shadow_wage(self, org.town, "religion", getattr(org, "entity_id", ""), wages, org.leaders_trained, "leader_wage_table")
         org.maint_total += maint
         org.cash += donations - wages - maint
         self._run_donations += donations

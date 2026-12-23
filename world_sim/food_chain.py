@@ -94,6 +94,7 @@ from __future__ import annotations
 from dataclasses import dataclass, field
 from typing import Dict, List, Optional, Tuple
 
+from world_sim.households import shadow_wage
 from world_sim.transport_leg import TransportLegWorld
 from world_sim.holders import HolderBook, HolderMove
 from world_sim.wage_service import published_blended_wage as _wage_for
@@ -725,6 +726,7 @@ class FoodChainWorld:
                             sponsor_cash_after=float(_comp.cash),
                             formed_reason="")
                         idle_wages += _paid
+                        shadow_wage(self, town, "food_idle_processor", getattr(_comp, "entity_id", ""), _paid, float(op.workforce), "published_blended_capped")
                 else:
                     # Holder lane: grain leaves the farm store and
                     # food lands on the shop shelf; the town grain

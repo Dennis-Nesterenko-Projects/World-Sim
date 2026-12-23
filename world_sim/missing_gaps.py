@@ -118,6 +118,7 @@ stated reason (both backbone identities are exact).
 """
 
 from __future__ import annotations
+from world_sim.households import shadow_wage
 from world_sim.neutral_gen import (
     TOWN_GRAIN,
     TOWN_IRON,
@@ -397,6 +398,7 @@ class MissingGapsWorld:
         factor = 1.0 if desired <= 0 else min(1.0, available / desired) if available < desired else 1.0
         home.allocations_total += allocation
         home.wages_total += wages * factor
+        shadow_wage(self, home.town, "care", getattr(home, "entity_id", ""), wages * factor, carers, "care_wage_table", "public_table")
         home.supplies_total += supplies * factor
         home.cash = home.cash + allocation - (wages + supplies) * factor
         if factor < 1.0:

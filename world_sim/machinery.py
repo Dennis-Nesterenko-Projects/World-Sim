@@ -324,6 +324,7 @@ and tamper probes by constructed orphans.
 """
 
 from __future__ import annotations
+from world_sim.households import shadow_wage
 from world_sim.neutral_gen import (
     CAPITAL_TOWN,
     TOWN_IRON,
@@ -1356,6 +1357,7 @@ class MachineryWorld:
             wage = mfr.staff * WAGE
             mfr.cash -= wage
             mfr.wages_total += wage
+            shadow_wage(self, mfr.town, "machinery", getattr(mfr, "entity_id", ""), wage, mfr.staff, "flat_wage")
             if mfr.cash < 0:
                 mfr.distress_days += 1
             else:

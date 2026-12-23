@@ -1525,6 +1525,13 @@ class CompaniesWorld:
                     "workforce": float(op.workforce),
                     "wage_rate": float(_wage_for(self.cw, op.town)),
                     "amount": float(wage_bill),
+                    # H1 E diagnostic: embedded wage term x
+                    # washout basis (basis - sold), never income.
+                    "e_embedded": float(getattr(op, "formation_wage_term", 0.0) or 0.0) * (float(output_basis) - float(sold_qty)),
+                    "margin": float(op.margin),
+                    "margin_without_wage": float(getattr(op, "margin_without_wage", 0.0) or 0.0),
+                    "basis": float(output_basis),
+                    "sold_qty": float(sold_qty),
                 })
                 # CAPITAL-POOL REPLACEMENT (washout): the
                 # construction earnings booking already credited

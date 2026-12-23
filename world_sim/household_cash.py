@@ -212,6 +212,13 @@ class HouseholdCashLedger:
         self.wage_flags: Dict[str, str] = dict(WAGE_FLAG_REASONS)
         self.anomalies: List[str] = []
         self.debit_rows: List[Dict[str, Any]] = []
+        # H1 shadow rows (panel dec. 6/9): tagged payer/payee/
+        # class/day/gross/WH/net rows, record only, no reader
+        # in the sim. Today + cumulative + settlement rows.
+        self.shadow_rows_today: List[Dict[str, Any]] = []
+        self.shadow_rows_cum: List[Dict[str, Any]] = []
+        self.shadow_settlement_today: List[Dict[str, Any]] = []
+        self.shadow_settlement_cum: Dict[str, Dict[str, float]] = {}
 
     def attach_housing(self, housing) -> None:
         """Attach the owning HousingWorld (register 6078-6080).
@@ -226,6 +233,34 @@ class HouseholdCashLedger:
                 "household cash ledger already attached to a "
                 "different HousingWorld")
         self._housing = housing
+
+    def record_shadow_wage(self, day, town, kind, employer_id,
+                           gross, withholding=0.0, fte=0.0,
+                           rate_source="", category="B",
+                           extra=None) -> None:
+        """H1 central recorder: one tagged shadow row from the
+        subtracted variable as paid. Net = gross - withholding
+        (destroyed WH stays visible, fix is H2). E rides in
+        extra as diagnostic only, never income. Record only."""
+        row = {"day": int(day), "town": str(town),
+               "kind": str(kind), "employer_id": str(employer_id),
+               "gross": float(gross),
+               "withholding": float(withholding),
+               "net": float(gross) - float(withholding),
+               "fte": float(fte), "rate_source": str(rate_source),
+               "category": str(category)}
+        if extra:
+            row.update(extra)
+        today = getattr(self, "shadow_rows_today", None)
+        if today is None:
+            today = self.shadow_rows_today = []
+            self.shadow_rows_cum = []
+        today.append(row)
+        self.shadow_rows_cum.append(row)
+
+    def begin_shadow_day(self) -> None:
+        self.shadow_rows_today = []
+        self.shadow_settlement_today = []
 
     def families_by_town(self) -> Dict[str, list]:
         """Live families by town, resolved at call time from the
@@ -1126,6 +1161,196 @@ class HouseholdCashWorld:
                     housing.ledger = self.ledger
                 self.ledger.attach_housing(housing)
         self.ledger._treasury_debitor = self._treasury_debitor
+        self._attach_shadow_sink()
+
+    # H1: layers carrying category-B recorder calls. Sink is
+    # the ledger; absent sink (standalone/earth) = no rows.
+    _SHADOW_SINK_LAYERS = frozenset({
+        "CompaniesWorld", "ConstructionWorld",
+        "UnifiedConstructionWorld", "ServicesWorld",
+        "TransportWorld", "MediaWorld", "CommunicationLayer",
+        "InsuranceWorld", "PropertyWorld", "GovernmentsWorld",
+        "JusticeWorld", "TradesWorld", "BorderCoreWorld",
+        "EducationWorld", "HealthWorld", "EmergencyWorld",
+        "SecurityForcesWorld", "MissingGapsWorld",
+        "InnovationWorld", "ReligionCultureWorld",
+        "InfrastructureWorld", "VehiclesWorld", "MachineryWorld",
+        "ModulesWorld", "SupplyChainWorld", "MarketWorld",
+        "FoodChainWorld"})
+
+    def _attach_shadow_sink(self) -> None:
+        if getattr(self, "_shadow_sink_attached", False):
+            return
+        self._shadow_sink_attached = True
+        for obj in self._walk():
+            if type(obj).__name__ in self._SHADOW_SINK_LAYERS:
+                try:
+                    obj.household_shadow_sink = self.ledger
+                except Exception:
+                    pass
+
+    def _shadow_settle_day(self, rent_before) -> None:
+        """H1 shadow settlement: FTE assignment + income/rent
+        shadow rows through the shared waterfall. Nothing cut,
+        nothing credited to any pre-existing cash; household
+        shadow cash/arrears are the only writes."""
+        from world_sim.households import settle_waterfall
+        housing = getattr(self, "_shadow_housing", None)
+        if housing is None:
+            housing = self._shadow_housing = \
+                self._find_obj("HousingWorld")
+        roster = getattr(housing, "household_roster", None) \
+            if housing is not None else None
+        if roster is None:
+            return
+        rows = list(getattr(self.ledger, "shadow_rows_today", []))
+        # Ops/proved/store shadow rows from companies bills+trace
+        # (already-recorded variables, never recomputed).
+        if self._companies is not None:
+            for bill in getattr(self._companies,
+                                "wage_payment_bills_today", []) or []:
+                self.ledger.record_shadow_wage(
+                    day=self.day, town=bill.get("town", ""),
+                    kind="ops_bill",
+                    employer_id=bill.get("employer_id", ""),
+                    gross=float(bill.get("amount", 0.0)),
+                    fte=float(bill.get("workforce", 0.0)),
+                    rate_source="published_blended",
+                    category="ops_shadow",
+                    extra={"e_embedded": float(
+                        bill.get("e_embedded", 0.0)),
+                        "margin": float(bill.get("margin", 0.0)),
+                        "margin_without_wage": float(bill.get(
+                            "margin_without_wage", 0.0))})
+            for kind, per_town in (getattr(
+                    self._companies, "wage_trace_today", {})
+                    or {}).items():
+                if kind in ("ops", "grid"):
+                    continue  # ops above; grid out by name (H1)
+                for town, rec in per_town.items():
+                    self.ledger.record_shadow_wage(
+                        day=self.day, town=town, kind=str(kind),
+                        employer_id="",
+                        gross=float(rec.get("gross", 0.0)),
+                        withholding=float(
+                            rec.get("withholding", 0.0)),
+                        rate_source="published_blended",
+                        category="proved_shadow")
+            for fac_kind in ("stores", "warehouses"):
+                for fac in getattr(self._companies, fac_kind,
+                                   []) or []:
+                    staff = float(getattr(fac, "staff", 0.0) or 0.0)
+                    if staff > 0:
+                        self.ledger.record_shadow_wage(
+                            day=self.day,
+                            town=str(getattr(fac, "town", "")),
+                            kind=f"{fac_kind}_staff",
+                            employer_id=str(getattr(
+                                fac, "entity_id", "")),
+                            gross=0.0, fte=staff,
+                            rate_source="employed_unpaid",
+                            category="employed_unpaid_shadow")
+        rows = list(getattr(self.ledger, "shadow_rows_today", []))
+        # Safety entitlement shadow rows from fund traces today.
+        fund_by = {}
+        for r in getattr(self.ledger,
+                         "fund_payment_traces_today", []) or []:
+            if isinstance(r, dict):
+                k = (str(r.get("town", "")), str(r.get("kind", "")))
+                fund_by[k] = fund_by.get(k, 0.0) + float(
+                    r.get("amount", 0.0) or 0.0)
+        for (town, kind), amount in sorted(fund_by.items()):
+            self.ledger.record_shadow_wage(
+                day=self.day, town=town, kind=f"safety_{kind}",
+                employer_id="", gross=amount,
+                rate_source="fund_entitlement_shadow",
+                category="safety_shadow")
+        rows = list(getattr(self.ledger, "shadow_rows_today", []))
+        income_by_town = {}
+        employers_by_town = {}
+        for r in rows:
+            if r.get("category") == "employed_unpaid_shadow":
+                employers_by_town.setdefault(r["town"], []).append(r)
+                continue
+            income_by_town[r["town"]] = (
+                income_by_town.get(r["town"], 0.0)
+                + float(r.get("net", 0.0)))
+            if float(r.get("fte", 0.0)) > 0:
+                employers_by_town.setdefault(r["town"], []).append(r)
+        rent_after = getattr(housing, "rent_total_by_town", {}) or {}
+        for town, town_hh in roster.by_town.items():
+            roster.assign_fte(town, employers_by_town.get(town, []))
+            working = sum(h.working for h in town_hh)
+            town_income = income_by_town.get(town, 0.0)
+            per_working = (town_income / working
+                           if working > 0 else 0.0)
+            rent_due = max(0.0, float(rent_after.get(town, 0.0))
+                           - float(rent_before.get(town, 0.0)))
+            stock = (getattr(housing, "stocks", {}) or {}).get(town)
+            pop_share = 1.0
+            if stock is not None:
+                denom = stock.rental_pop + stock.rental_family
+                pop_share = (stock.rental_pop / denom
+                             if denom > 0 else 1.0)
+            renters = [h for h in town_hh if h.tenure == "renter"]
+            renter_persons = sum(h.persons for h in renters)
+            landlord = (getattr(housing, "landlords", {})
+                        or {}).get(town)
+            landlord_id = str(getattr(landlord, "entity_id", ""))
+            landlord_open = getattr(
+                landlord, "status", "operating") == "operating"
+            # Fast path, same waterfall arithmetic as
+            # settle_waterfall: income credit, rent, arrears.
+            # Rows today for renters; cumulative aggregates only
+            # (per-household cum rows are a D20/memory blowup).
+            agg = self.ledger.shadow_settlement_cum
+            income_total = 0.0
+            for h in town_hh:
+                inc = per_working * h.working
+                if inc:
+                    h.cash += inc
+                    income_total += inc
+            for kind, due_total, paid_total in (
+                    ("income", income_total, income_total),):
+                slot = agg.setdefault(
+                    kind, {"due": 0.0, "paid": 0.0, "unpaid": 0.0})
+                slot["due"] += due_total
+                slot["paid"] += paid_total
+            for h in renters:
+                due = (rent_due * pop_share * h.persons
+                       / renter_persons if renter_persons > 0 else 0.0)
+                if due > 0:
+                    if landlord_open:
+                        paid = min(h.cash, due)
+                        h.cash -= paid
+                    else:
+                        paid = 0.0
+                    unpaid = due - paid
+                    h.arrears += unpaid
+                    self.ledger.shadow_settlement_today.append({
+                        "day": int(self.day),
+                        "household_id": h.household_id,
+                        "town": town, "kind": "rent",
+                        "payee_id": landlord_id, "due": due,
+                        "paid": paid, "unpaid": unpaid})
+                    slot = agg.setdefault(
+                        "rent", {"due": 0.0, "paid": 0.0,
+                                 "unpaid": 0.0})
+                    slot["due"] += due
+                    slot["paid"] += paid
+                    slot["unpaid"] += unpaid
+                if h.arrears > 0 and h.cash > 0:
+                    # Arrears claim excludes today's rent shortfall
+                    # already added above only insofar as cash
+                    # remains after rent (waterfall order).
+                    paid = min(h.cash, h.arrears)
+                    h.cash -= paid
+                    h.arrears -= paid
+                    slot = agg.setdefault(
+                        "arrears", {"due": 0.0, "paid": 0.0,
+                                    "unpaid": 0.0})
+                    slot["due"] += paid
+                    slot["paid"] += paid
 
     def places(self) -> List[str]:
         try:
@@ -1249,6 +1474,13 @@ class HouseholdCashWorld:
                                  None) or {}).items()} \
             if self._market is not None else {}
         self._attach_sink()
+        self.ledger.begin_shadow_day()
+        _housing0 = getattr(self, "_shadow_housing", None)
+        if _housing0 is None:
+            _housing0 = self._shadow_housing = \
+                self._find_obj("HousingWorld")
+        _rent_before = dict(getattr(
+            _housing0, "rent_total_by_town", {}) or {})
         self.base.step()
         self.day = int(getattr(self.base, "day", self.day + 1))
         self.ledger.begin_day(self.day)
@@ -1470,6 +1702,7 @@ class HouseholdCashWorld:
                     f"{town} {facility} by {-diff}")
         if self.reader is not None:
             self.reader.step(self.day)
+        self._shadow_settle_day(_rent_before)
         populations, sources = self._populations_and_sources()
         recipients = self._recipients_today()
         snap = collect_day(self.ledger, self.day, populations, recipients, sources)

@@ -93,6 +93,7 @@ from __future__ import annotations
 from dataclasses import dataclass, field
 from typing import Dict, List, Optional, Tuple
 
+from world_sim.households import shadow_wage
 from world_sim.companies import (
     Company, RECYCLING_RECOVERY_RATE, REFUSE_STREAMS)
 from world_sim.services import TOWN_POPULATION, TOWNS
@@ -511,6 +512,7 @@ class CommunicationLayer:
             comp.cash += revenue - wages - maintenance
             comp.revenue_total += revenue
             comp.wages_total += wages
+            shadow_wage(self, town, "telecom", getattr(comp, "entity_id", ""), wages, comp.staff, "published_blended")
             self.comp._levy_taxes(comp, revenue - wages - maintenance,
                                   wages, 0.0)
             comp.delivered_total += delivered

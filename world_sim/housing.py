@@ -274,6 +274,7 @@ from typing import Dict, List, Optional, Tuple
 from world_sim.companies import Company, corporate_tax
 from world_sim.families import FamiliesWorld
 from world_sim.household_cash import HouseholdCashLedger
+from world_sim.households import HouseholdRoster
 from world_sim.institutions import interest_rate
 from world_sim.services import TOWN_POPULATION, TOWNS
 
@@ -489,6 +490,10 @@ class HousingWorld:
         self.housing_factor_by_town: Dict[str, float] = {t: 1.0 for t in self.cw.towns}
         self.housing_grievance_by_town: Dict[str, float] = {t: 0.0 for t in self.cw.towns}
         self._init_stocks_and_landlords()
+        # H1 inert roster (panel dec. 4/9): day-0 occupied +
+        # unhoused households per stock town, age/tenure exact.
+        # Records only; no reader, no cash, roster follows.
+        self.household_roster = self._build_household_roster()
 
     def _next_id(self, prefix: str) -> str:
         self._counter += 1
@@ -661,10 +666,55 @@ class HousingWorld:
                     pass
 
     # -- one day ------------------------------------------------------
+    def _cohort_shares(self):
+        from world_sim.demographics import (
+            INITIAL_SHARES, WORKING_COHORTS)
+        return {"children": INITIAL_SHARES["children"],
+                "working": sum(INITIAL_SHARES[c]
+                               for c in WORKING_COHORTS),
+                "elderly": INITIAL_SHARES["elderly"]}
+
+    def _build_household_roster(self):
+        towns = {}
+        for town, stock in self.stocks.items():
+            tobj = self.cw.towns.get(town)
+            towns[town] = {
+                "population": float(getattr(tobj, "population", 0.0)),
+                "owner_pop": stock.owner_pop,
+                "rental_pop": stock.rental_pop,
+                "household_size": HOUSEHOLD_SIZE,
+                "cohort_shares": self._cohort_shares()}
+        return HouseholdRoster.build(towns)
+
+    def _roster_follow(self) -> None:
+        # H1 roster-follow: live pop/stock/family-overlay reads
+        # only; writes roster fields only, never drives the sim.
+        # Lazy rebuild for pre-H1 unpickled worlds (checkpoint
+        # HELD 6201: no checkpoint edits).
+        roster = getattr(self, "household_roster", None)
+        if roster is None:
+            roster = self.household_roster = \
+                self._build_household_roster()
+        roster.day = int(self.day)
+        for town, stock in self.stocks.items():
+            tobj = self.cw.towns.get(town)
+            fams = [f for f in self.families.values()
+                    if getattr(f, "town", "") == town]
+            roster.follow(
+                town, float(getattr(tobj, "population", 0.0)),
+                stock.owner_pop, stock.rental_pop, HOUSEHOLD_SIZE,
+                cohort_counts=None,
+                family_overlay={
+                    "families": float(len(fams)),
+                    "family_members": float(sum(
+                        len(getattr(f, "members", []) or [])
+                        for f in fams))})
+
     def step(self) -> None:
         self.fam.step()
         self.day = self.fam.day
         self._housing_step()
+        self._roster_follow()
         self._check_stocks_daily()
 
     def _check_stocks_daily(self) -> None:

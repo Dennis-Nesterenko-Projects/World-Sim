@@ -144,6 +144,7 @@ import hashlib
 from dataclasses import dataclass, field
 from typing import Dict, List, Optional, Tuple
 
+from world_sim.households import shadow_wage
 from world_sim.companies import Company, corporate_tax
 from world_sim.services import TOWNS, TOWN_POPULATION
 from world_sim.wage_service import published_blended_wage as _wage_for
@@ -996,6 +997,7 @@ class MediaWorld:
             m.sub_revenue_total += sub_rev
             m.ad_revenue_total += ad_rev
             m.wages_total += wages
+            shadow_wage(self, m.town, "media", getattr(comp, "entity_id", ""), wages, comp.staff, "published_blended")
             m.maint_total += maint
             profit_day = sub_rev + ad_rev - wages - maint
             tax = self._pay_tax(comp, profit_day)

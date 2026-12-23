@@ -115,6 +115,7 @@ import hashlib
 from dataclasses import dataclass, field
 from typing import Dict, List, Optional
 
+from world_sim.households import shadow_wage
 from world_sim.religion import ReligionCultureWorld
 from world_sim.services import TOWNS, TOWN_POPULATION
 
@@ -608,6 +609,7 @@ class InnovationWorld:
         lab.grants_total += grant
         lab.licensing_total += licensing
         lab.wages_total += wages
+        shadow_wage(self, lab.town, "innovation", getattr(lab, "entity_id", ""), wages, getattr(lab, "researchers", 0.0), "lab_wage_table")
         lab.maint_total += maint
         lab.cash += grant + licensing - wages - maint
         # Research: one active project at a time, cycling branches.

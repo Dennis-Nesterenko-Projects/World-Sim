@@ -96,6 +96,7 @@ import math
 from dataclasses import dataclass, field
 from typing import Dict, List, Optional, Tuple
 
+from world_sim.households import shadow_wage
 from world_sim.wiring import WiringWorld
 from world_sim.services import TOWNS, TOWN_POPULATION
 from world_sim.transport import ROUTE_DISTANCE, VEHICLE_SPECS, route_key
@@ -576,6 +577,7 @@ class EmergencyWorld:
         wages = st.trained * WAGE_TRAINED + sum(
             c.count for c in st.trainees) * WAGE_TRAINEE
         st.wages_total += wages
+        shadow_wage(self, st.town, "emergency", getattr(st, "entity_id", ""), wages, st.trained + sum(c.count for c in st.trainees), "role_wage_table", "public_table")
         st.cash -= wages
         maint = st.capacity * BASE_MAINT_PER_CAPACITY
         st.base_maint_total += maint

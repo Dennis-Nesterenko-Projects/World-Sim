@@ -36,6 +36,7 @@ system and no LLM call is implemented here.
 """
 
 from __future__ import annotations
+from world_sim.households import shadow_wage
 
 from dataclasses import dataclass, field
 from typing import Dict, List, Optional
@@ -356,6 +357,7 @@ class SupplyChainWorld:
                 company = self.companies[node.company_id]
                 self._set_cash(company.entity_id, company.cash - wage_bill,
                                day, f"wages for {node.name}")
+                shadow_wage(self, getattr(node, "town", ""), "lantern_supply", getattr(company, "entity_id", ""), wage_bill, sum(g.workers for g in groups), "group_wage_table")
 
         record.node_inventory = {nid: n.inventory.snapshot()
                                  for nid, n in self.nodes.items()}

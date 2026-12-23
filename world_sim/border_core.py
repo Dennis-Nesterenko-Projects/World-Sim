@@ -22,6 +22,7 @@ iteration is insertion-ordered, never set-iterated.
 """
 
 from __future__ import annotations
+from world_sim.households import shadow_wage
 from world_sim.neutral_gen import (
     PRIMARY_COUNTRY_ID,
     SECOND_BORDER_TOWN,
@@ -1843,6 +1844,7 @@ class BorderCoreWorld:
                 wage = published_blended_wage(self.cw, post["town"])
                 amount = staff * wage
                 self._customs_charge(crossing, country, amount, "wages")
+                shadow_wage(self, post["town"], "border_posts", "", amount, staff, "published_blended", "public_table")
 
     # -- tariffs ----------------------------------------------------------
     def _tariff_support(self, imp_country: str, good: str) -> dict:

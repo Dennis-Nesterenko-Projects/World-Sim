@@ -100,6 +100,7 @@ import math
 from dataclasses import dataclass, field
 from typing import Dict, List, Optional, Tuple
 
+from world_sim.households import shadow_wage
 from world_sim.emergency import EmergencyWorld, distance_km
 from world_sim.services import TOWNS, TOWN_POPULATION
 from world_sim.transport import ROUTE_DISTANCE, route_key
@@ -425,6 +426,7 @@ class HealthWorld:
                  + hosp.trained.get("support", 0.0) * WAGE["support"]
                  + sum(c.count for c in hosp.trainees) * WAGE["trainee"])
         hosp.wages_total += wages
+        shadow_wage(self, hosp.town, "hospitals", getattr(hosp, "entity_id", ""), wages, sum(hosp.trained.values()) + sum(c.count for c in hosp.trainees), "role_wage_table", "public_table")
         hosp.cash -= wages
         maint = hosp.beds * 0.10
         hosp.maint_total += maint
