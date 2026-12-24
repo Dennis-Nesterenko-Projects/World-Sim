@@ -942,28 +942,6 @@ class FoodChainWorld:
                 st.food_transfer_inter_town_out_cum = getattr(
                     st, "food_transfer_inter_town_out_cum", 0.0) \
                     + (ft_out - ft_out_spot) + out_debit
-                # Grid C+D fix (register 6269 bar 2, arrival
-                # cons->out transfer): a distributor-source leg
-                # draw incremented sold_total at draw, so the
-                # residual booked it as origin household
-                # consumption; the arrival row above books the
-                # same qty inter_out (dest inter_in). Counted
-                # twice. On arrival, reclassify exactly the
-                # distributor-source qty out of consumption:
-                # in-transit qty stays the cons placeholder,
-                # damaged qty stays cons (the loss), arrived
-                # qty is inter_out only. Holder mirror is a
-                # ledger move consumed->shipped (both sinks,
-                # holder nets unchanged; the pantry sale/consume
-                # moves at draw stand).
-                _ft_dist = ft_out - ft_out_spot
-                if _ft_dist > 0:
-                    st.food_consumed_hh_cum -= _ft_dist
-                    st.consumption_cum -= _ft_dist
-                    holders.moves.append(HolderMove(
-                        day=day, kind="transfer",
-                        seller="consumed", buyer="shipped",
-                        good="food", amount=_ft_dist))
                 if ft_out_spot > 0:
                     # Cover for the part the origin store did
                     # not debit (the shelf already fell by

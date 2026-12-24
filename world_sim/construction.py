@@ -3089,20 +3089,17 @@ class ConstructionWorld:
     def _grid_maint_is_off(self) -> bool:
         return bool(getattr(self, "_grid_maint_off", False))
 
-    # -- grid C+D: permit need term + pacing freeze -------------
-    # Register 6234 + tc3-recensus panel 2026-12-23. C: bounded
-    # need term, energy applications only, dial 0.25 one run.
-    # D: complete-but-deferred site freezes at duration, out of
-    # 2-site caps, daily open re-check, pacing pre-check at
-    # generator formation falls through to next viable type.
-    # _grid_c_off / _grid_d_off lazy flags restore parent exact
-    # per lane (anchor controls); no checkpoint surface (HELD).
+    # -- grid C: permit need term -------------------------------
+    # Register 6234 + tc3-recensus panel 2026-12-23; C+D bundle
+    # auto-split panel2 2026-12-23 (bounded D form attempt
+    # on-cell existence FAIL). C: bounded need term, energy
+    # applications only, dial 0.25 one run. D pacing freeze
+    # removed whole to its own design lane. _grid_c_off lazy
+    # flag restores parent exact (anchor control); no
+    # checkpoint surface (HELD).
 
     def _grid_c_is_off(self) -> bool:
         return bool(getattr(self, "_grid_c_off", False))
-
-    def _grid_d_is_off(self) -> bool:
-        return bool(getattr(self, "_grid_d_off", False))
 
     def _grid_need_term(self, app: PermitApplication) -> float:
         """0.25 x clamp(shortfall/demand, 0, 1); exactly 0 at
@@ -3116,18 +3113,11 @@ class ConstructionWorld:
         shortfall = max(0.0, demand - float(st.get("delivered", 0.0)))
         return 0.25 * max(0.0, min(1.0, shortfall / demand))
 
-    def _site_frozen(self, site) -> bool:
-        """Complete-but-deferred: built, pacing-deferred at open.
-        Frozen sites freeze at duration and leave 2-site caps."""
-        return (not self._grid_d_is_off()
-                and site.progress >= site.duration)
-
     def _pacing_block(self, inputs, effcap):
         """First mined input whose allocation ratio would fall
         below STARVED_RATIO, as (resource, ratio, supply,
         demand, added), else None. Same supply/demand sums as
-        _pacing_open_allowed; no side effects (formation
-        pre-check + open gate share this)."""
+        the parent inline open gate; no side effects."""
         mine_inputs = {r: q for r, q in inputs.items()
                        if r in MINE_OPERATION_RESOURCES}
         for resource, qty in mine_inputs.items():
@@ -3822,16 +3812,17 @@ class ConstructionWorld:
             return None
         if self._pending_town_kind(town, "generator") >= 2:
             return None
-        if sum(1 for stt in self.sites.values() if stt.town == town and stt.kind == "generator" and not self._site_frozen(stt)) >= 2:
+        if sum(1 for stt in self.sites.values() if stt.town == town and stt.kind == "generator") >= 2:
             return None
-        ranked = sorted(
-            ((self._generator_score(town, gtype), gtype)
-             for gtype in GENERATOR_TYPES),
-            key=lambda x: -x[0])
-        ranked = [(sc, g) for sc, g in ranked if sc > 0.0]
-        if not ranked:
+        best = None
+        best_score = 0.0
+        for gtype in GENERATOR_TYPES:
+            sc = self._generator_score(town, gtype)
+            if sc > best_score:
+                best_score = sc
+                best = gtype
+        if best is None:
             return None
-        best_score, best = ranked[0]
         # Generators are sized at least 15 MW: a 6 MW generator is
         # too small to be viable and scores too low on jobs/power
         # to ever be permitted, which would deadlock the grid.
@@ -3841,30 +3832,14 @@ class ConstructionWorld:
         if (led.employed_lab + led.employed_skilled + led.construction_lab
                 + led.construction_skilled + workforce > led.labour_pool + 1e-9):
             return None
-        # D pacing pre-check: walk ranked types, skip a type
-        # pacing would block at opening (or with no coal
-        # supplier), fall through to the next viable type.
-        # D-off: parent form, best type only.
-        candidates = ranked if not self._grid_d_is_off() else ranked[:1]
-        chosen = None
-        for cand_score, cand in candidates:
-            cand_spec = GENERATOR_TYPES[cand]
-            cand_inputs = ({"coal": cand_spec["fuel_per_output"]}
-                           if cand_spec["fuel"] == "coal" else {})
-            if (not self._grid_d_is_off()
-                    and self._pacing_block(cand_inputs, capacity) is not None):
-                continue
-            cand_suppliers = {}
-            if cand_spec["fuel"] == "coal":
-                sup = self.find_supplier("coal", town)
-                if sup is None:
-                    continue
-                cand_suppliers = {"coal": sup}
-            chosen = (cand_score, cand, cand_inputs, cand_suppliers)
-            break
-        if chosen is None:
-            return None
-        best_score, best, inputs, suppliers = chosen
+        spec = GENERATOR_TYPES[best]
+        inputs = {"coal": spec["fuel_per_output"]} if spec["fuel"] == "coal" else {}
+        suppliers = {}
+        if spec["fuel"] == "coal":
+            sup = self.find_supplier("coal", town)
+            if sup is None:
+                return None
+            suppliers = {"coal": sup}
         app = self._apply_for_permit(town, "energy", inputs, WHOLESALE_PRICE,
                                      round(best_score, 2), "Energy", suppliers,
                                      capacity, workforce, "generator", "coal" if best == "coal" else "",
@@ -5023,7 +4998,7 @@ class ConstructionWorld:
         if pending >= 2:
             return None
         if sum(1 for st in self.sites.values()
-               if st.town == town and st.output == output and st.kind == "enterprise" and not self._site_frozen(st)) >= 2:
+               if st.town == town and st.output == output and st.kind == "enterprise") >= 2:
             return None
         # Step 6 formation gates (R6-10 BLOCK default; hazards,
         # climate, water, then industry). Unattached towns pass.
@@ -5193,7 +5168,7 @@ class ConstructionWorld:
         if pending >= 1:
             return None
         if sum(1 for st in self.sites.values()
-               if st.town == town and st.resource == resource and st.kind == "mine" and not self._site_frozen(st)) >= 2:
+               if st.town == town and st.resource == resource and st.kind == "mine") >= 2:
             return None
         # Step 6 formation gates (R6-10 BLOCK default; hazards,
         # climate, water, then mine). Unattached towns pass.
@@ -5268,7 +5243,7 @@ class ConstructionWorld:
         if pending >= 2:
             return None
         if sum(1 for st in self.sites.values()
-               if st.town == town and st.resource == "grain" and st.kind == "farm" and not self._site_frozen(st)) >= 2:
+               if st.town == town and st.resource == "grain" and st.kind == "farm") >= 2:
             return None
         # Step 6 formation gates (R6-10 BLOCK default; hazards,
         # climate, water, then farm). Unattached towns pass.
@@ -5371,13 +5346,6 @@ class ConstructionWorld:
         town's warehouses (a real sale: clearing + delivery fee,
         settled in the market step) instead of drawing free from
         the country pool."""
-        # D freeze: complete-but-deferred site clamps at
-        # duration, daily open re-check only -- no materials,
-        # tools, wage, capital or stall accrual while frozen.
-        if self._site_frozen(site):
-            site.progress = site.duration
-            self._open_site(site)
-            return "frozen" if site.entity_id in self.sites else "advanced"
         site_country = self._country_of_town(site.town)
         # Capital-pool replacement: a site that reaches advance
         # with no sponsor assigned (constructed directly, e.g.

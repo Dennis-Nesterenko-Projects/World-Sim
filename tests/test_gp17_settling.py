@@ -108,7 +108,7 @@ def _fam_shares(fam, entity_id):
 def _pilot(seed, days=360, sink_disabled=False, successor_off=False,
            food_link_off=False, l3_off=False,
            sponsor_penalty_off=False, pinned_off=False,
-           grid_maint_off=False, grid_cd_off=False):
+           grid_maint_off=False, grid_c_off=False):
     """Pilot (canonical shape) + GP17 captures. Returns the world plus
     trust table, trade table, delivered/consumed counts, and 120-day
     snapshots of both digests (equal to the finals on a 120-day run).
@@ -184,15 +184,15 @@ def _pilot(seed, days=360, sink_disabled=False, successor_off=False,
         # live, matching the enabled pilot. No enabled md5
         # asserted, no new literal, no re-pin.
         cw._grid_maint_off = True
-    if grid_cd_off:
-        # Grid C+D fail panel (register 6267/6269): permit need
-        # term + pacing freeze move F5 trajectories by design.
-        # Pins stay exact only as anchors whose off-set also
-        # includes both C+D switches (both-off == parent exact,
-        # attribution cells). Controls isolating S1/wholesale
-        # run it on both sides. No enabled md5, no re-pin.
+    if grid_c_off:
+        # Grid C (register 6267/6269, auto-split panel2
+        # 2026-12-23): permit need term moves F5 trajectories
+        # by design; D pacing freeze split to own lane. Pins
+        # stay exact only as anchors whose off-set also
+        # includes _grid_c_off (off == parent exact). Controls
+        # isolating S1/wholesale run it on both sides. No
+        # enabled md5, no re-pin. Existence assert unchanged.
         cw._grid_c_off = True
-        cw._grid_d_off = True
     companies = f5.fertility._find_obj("CompaniesWorld")
     food = f5.spine.food
     # Births STOP (register 6199): cash captured at scan time,
@@ -433,11 +433,11 @@ def test_s2_faction_path_unchanged(pilot):
     anchor = _pilot(seed, sink_disabled=True, successor_off=True,
                     food_link_off=True, l3_off=True,
                     sponsor_penalty_off=True, pinned_off=True,
-                    grid_maint_off=True, grid_cd_off=True)
+                    grid_maint_off=True, grid_c_off=True)
     succ_control = _pilot(seed, sink_disabled=True, food_link_off=True,
                           l3_off=True, sponsor_penalty_off=True,
                           pinned_off=True, grid_maint_off=True,
-                          grid_cd_off=True)
+                          grid_c_off=True)
     control = _pilot(seed, sink_disabled=True)
     # (a) Anchor exact, both seeds, no S1 row and no paid store
     # food row at all -- while the enabled run has them, so an
@@ -666,7 +666,7 @@ def test_s6b_reader_break_fails_s7(monkeypatch):
             "S6b vacuous: parent traded 0 shares by 120d")
         anchor = _pilot(seed, days=120, successor_off=True, l3_off=True,
                         sponsor_penalty_off=True, pinned_off=True,
-                        grid_maint_off=True, grid_cd_off=True)
+                        grid_maint_off=True, grid_c_off=True)
         assert anchor["trade_md5"] == PARENT_TRADE_MD5_120[seed], (
             f"S6b: reader-off both-off diverged from parent "
             f"(seed {seed})")
@@ -675,7 +675,7 @@ def test_s6b_reader_break_fails_s7(monkeypatch):
             "S6b: grid maintenance row inside the maint-off anchor")
         live = _pilot(seed, days=120, l3_off=True,
                       sponsor_penalty_off=True, pinned_off=True,
-                      grid_maint_off=True, grid_cd_off=True)
+                      grid_maint_off=True, grid_c_off=True)
         rows = live["successor_rows"]
         assert rows, f"S6b: S1 links dead by 120d (seed {seed})"
         for r in rows:

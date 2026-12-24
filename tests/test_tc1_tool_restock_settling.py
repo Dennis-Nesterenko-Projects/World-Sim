@@ -25,7 +25,7 @@ TOL = 1e-6
 GOODS = ("lumber", "metal", "tools", "housing_material")
 
 
-def _pilot(days=360, seed=SEED, grid_cd_off=False):
+def _pilot(days=360, seed=SEED, grid_c_off=False):
     """TownsCapitalWorld pilot, same world/seed/day-22 coal event as
     runners/run_ten_year.py --pilot-only. Returns (world, samples,
     diag) with ops counts at days 30/60/360 and B1 diagnostics:
@@ -34,12 +34,11 @@ def _pilot(days=360, seed=SEED, grid_cd_off=False):
     stock per town/good at 360."""
     world = TownsCapitalWorld(seed=seed, expansion_mode="population_growth",
                               capital_town=TOWN_IRON)
-    if grid_cd_off:
+    if grid_c_off:
         # Grid C+D (6267): control baseline is parent-exact only
         # with C+D off; seeding-disabled alone leaves the
         # trajectory mover live in the control.
         world.cw._grid_c_off = True
-        world.cw._grid_d_off = True
     samples = {}
     diag = {"stalled_days": {}, "sites": {}, "stock": {}}
     seeded_metal = {}
@@ -231,7 +230,7 @@ def test_seeding_disabled_control_reproduces_baseline(
     # seeding-gated; feed inert in pilot/control, timber neutral).
     # Parent control toolmakers = 0 (16 is the parent SEEDED count).
     monkeypatch.setenv("TC1_DISABLE_SEEDING", "1")
-    world, samples, _diag = _pilot(grid_cd_off=True)
+    world, samples, _diag = _pilot(grid_c_off=True)
     cw = world.cw
     assert samples[30] == 18
     assert samples[60] == 20
