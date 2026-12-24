@@ -27,6 +27,7 @@ from world_sim import earth_world
 from world_sim.checkpoint import attach_land_ice, attach_ocean, attach_planet_stocks
 from world_sim.economy import EconomyWorld
 from world_sim.land_ice import LandIceWorld
+from world_sim.market import MarketWorld
 from world_sim.ocean import OceanWorld
 from world_sim.planet_stocks import PlanetStocks
 
@@ -39,19 +40,24 @@ class DoubleSeedError(EarthChainError):
     """fixture_cohorts was already seeded; a second seed voids loudly."""
 
 
-def _find_demographics(economy: EconomyWorld) -> Any:
-    """DemographicsWorld found by walking .base links, read-only."""
+def _find_in_chain(world: Any, name: str) -> Any:
+    """Named layer found by walking .base links, read-only."""
     seen = set()
-    current: Any = economy
+    current: Any = world
     while current is not None and id(current) not in seen:
         seen.add(id(current))
-        if type(current).__name__ == "DemographicsWorld":
+        if type(current).__name__ == name:
             return current
         current = getattr(current, "base", None)
     raise EarthChainError(
-        "DemographicsWorld not found in the chain; "
-        "the fixture-cohort seed cannot run"
+        f"{name} not found in the chain; "
+        "the earth chain cannot be built"
     )
+
+
+def _find_demographics(world: Any) -> Any:
+    """DemographicsWorld found by walking .base links, read-only."""
+    return _find_in_chain(world, "DemographicsWorld")
 
 
 def _seed_fixture_cohorts_once(demo: Any) -> None:
@@ -73,6 +79,7 @@ def _seed_fixture_cohorts_once(demo: Any) -> None:
 
 def build_earth_chain(
     seed: int = 20261024,
+    with_market: bool = True,
 ) -> Tuple[Any, Any, Any, List[Any], Any]:
     """Grid, fixture town cells, named chain, DemographicsWorld.
 
@@ -87,13 +94,27 @@ def build_earth_chain(
     government is invented, and _union_towns and cw.towns
     stay untouched. assert_cohorts_seeded then asserts on the
     fixture store; the assert stays check-only. Returns
-    (economy, env, grid, cells, demo) with day 1 ready.
+    (world, env, grid, cells, demo) with day 1 ready.
+
+    Earth MarketWorld lane (register 6264/6273): the outer
+    world is MarketWorld, whose chain is a strict superset of
+    the old EconomyWorld chain, so warehouses stock only via
+    market sales; stock creation without a sale is refused.
+    Fixture towns are measurement-only; wiring is not
+    grandfathering towns; no earth magnitude comes from F5.
+    The food layer is named-out: no FoodChainWorld, hunger
+    files present=False reason no_food_layer, never 0.0.
+    with_market=False builds the parent EconomyWorld chain
+    exact (the market-off anchor, restored whole).
     """
     earth_world.verify_manifest(earth_world.manifest())
     grid = earth_seed.generate_earth_grid(str(earth_seed.seed_dir()))
     cells = earth_world.town_cells(grid)
-    economy = EconomyWorld(seed=seed)
-    env = economy.base.base
+    world: Any = (
+        MarketWorld(seed=seed) if with_market
+        else EconomyWorld(seed=seed)
+    )
+    env = _find_in_chain(world, "EnvironmentWorld")
     planet = PlanetStocks(grid)
     ocean = OceanWorld(grid, planet)
     attach_planet_stocks(env, planet)
@@ -104,7 +125,7 @@ def build_earth_chain(
     # planet.land_ice, so OC-2 reads same-day meltwater.
     land_ice = LandIceWorld(grid, planet)
     attach_land_ice(env, land_ice)
-    demo = _find_demographics(economy)
+    demo = _find_demographics(world)
     _seed_fixture_cohorts_once(demo)
     earth_world.assert_cohorts_seeded(demo.fixture_cohorts)
-    return economy, env, grid, cells, demo
+    return world, env, grid, cells, demo
