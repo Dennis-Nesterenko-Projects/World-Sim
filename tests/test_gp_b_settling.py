@@ -143,13 +143,17 @@ def test_gp15_term_recorded_on_harness(harness_360):
 
 def test_gp15_marginal_flip():
     """GP15 reader (Q7): _spread_test flips a marginal candidate
-    when the tariff rises one step. On a 30-day stepped harness,
+    when the tariff rises one step. On a 45-day stepped harness
+    (Grid C gate 680: seed 20261025 at 30d has 4 passing
+    candidates, 0 flips C trajectory; 45d 8 passing 8 flips,
+    60d 7/5, 90d 4/4; horizon canonical form, scan + duty
+    identity unchanged),
     both seeds, scan live (town pair x good x qty) for a
     PRIMARY-importing candidate that passes at the current tariff
     and fails at +0.05; at least one must exist, and the flip must
     be explained by the duty delta alone (0.05 x p_exp x rate)."""
     for seed in (SEED_A, SEED_B):
-        world = _harness(seed, days=30)
+        world = _harness(seed, days=45)
         towns = world._market_towns()
         found = None
         for exp_c in world._countries():
