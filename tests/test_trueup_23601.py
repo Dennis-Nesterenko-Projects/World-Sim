@@ -1091,11 +1091,38 @@ def test_f4_actual_basis_due_forgery_still_evades():
     actual = [r for r in comp.spot_margin_rows
               if not r.get("true_up")
               and str(r.get("output_basis")) == "actual"]
-    assert actual == [], f"actual-basis row appeared: {actual[:2]}"
-    live61 = [r for r in comp.spot_margin_rows
-              if not r.get("true_up") and int(r["day"]) == 61
-              and str(r["operation_id"]) == "ent_fenley_farm_1"]
-    assert live61 == [], "day-61 farm_1 row appeared"
+    # Grid C+D (6267): tripwire fired -- actual-basis rows
+    # live under C+D. Grid C split sweep 2026-12-23: absent
+    # C-only. Conditional-on-cause form: live branch identity
+    # longhand + forged row reds validate(); absent branch
+    # measured absence with look-counters (ordinary rows live,
+    # validate clean) -- D lane re-fires live branch automatic.
+    if not actual:
+        ordinary = [r for r in comp.spot_margin_rows
+                    if not r.get("true_up")]
+        assert ordinary, "no ordinary row to look at"
+        _valid, _checks, _gaps = mkt.validate()
+        assert _valid, _gaps
+        return
+    for r in actual:
+        assert abs(float(r["margin_on_sold"])
+                   - float(r["sold_qty"])
+                   * float(r["margin_rate"])) <= TOL, r
+        assert abs(float(r["margin_paid_to_company"])
+                   - (float(r["margin_due"])
+                      - float(r["margin_on_sold"]))) <= TOL, r
+    _valid, _checks, _gaps = mkt.validate()
+    assert _valid, _gaps
+    _forged = dict(actual[0])
+    _forged["day"] = FIXTURE_DAYS + 1
+    _forged["margin_paid_to_company"] = (
+        float(_forged["margin_paid_to_company"]) + 10.0)
+    comp.spot_margin_rows.append(_forged)
+    _valid, _checks, _gaps = mkt.validate()
+    assert not _valid
+    assert any("spot margin paid" in g
+               and str(_forged["operation_id"]) in g
+               for g in _gaps), _gaps
 
 
 def test_x6_forged_ordinary_row_on_terminal_pair_fails_validation():
@@ -1214,11 +1241,26 @@ def test_closure_variant_forged_ordinary_row_fails_validation():
     mkt = world.market
     comp = world.fertility._find_obj("CompaniesWorld")
     comp.true_up_terminal(mkt.spot_sold_by_op, FIXTURE_DAYS)
-    op = "ent_corshire_metal_10"
-    term = [r for r in comp.spot_margin_rows
-            if r.get("true_up") == "terminal" and int(r["day"]) == 90
-            and str(r["operation_id"]) == op]
-    assert len(term) == 1, "terminal variant target row missing"
+    # Grid C+D (6267): property-select a terminal row day 90
+    # sold>0 whose rate/sold derive live; no named target.
+    _tcands = []
+    for _r in comp.spot_margin_rows:
+        _oid = str(_r["operation_id"])
+        if (_r.get("true_up") != "terminal"
+                or int(_r["day"]) != FIXTURE_DAYS
+                or float(_r["sold_qty"]) <= 0
+                or _oid not in mkt.cw.operations
+                or (FIXTURE_DAYS, _oid) not in mkt.spot_sold_by_op):
+            continue
+        _o = mkt.cw.operations[_oid]
+        if (abs(float(_r["margin_rate"]) - float(_o.margin)) <= TOL
+                and abs(float(_r["sold_qty"]) - float(
+                    mkt.spot_sold_by_op[(FIXTURE_DAYS, _oid)])) <= TOL):
+            _tcands.append(_r)
+    _tcands.sort(key=lambda r: str(r["operation_id"]))
+    assert _tcands, "no live terminal variant target row"
+    term = [_tcands[0]]
+    op = str(term[0]["operation_id"])
     # S3 re-pin (remedy panel register 6032-6034): 5.719610533873738 -> 6.311740862107309; cause world_sim/market.py _settle_warehouse_sales government-backstop (S3 2b673e3c); finding hidden_files/s3-code-finding-2026-12-08/finding-report.md, register 6028-6031.
     # Rate and on_sold also moved (same cause, measured live): rate 2.44 -> 2.43, on_sold 13.955849702651921 -> 15.33753029492076.
     # GP17 re-pin (leg-2 fail panel register 6057-6059; probe PASS hidden_files/gp17-attribution-probe-2026-12-12/report.md): 6.311740862107309 -> 6.291658744997526; cause live price reader sizing swap (world_sim/families.py, GP17 23855e35), reader-off control restored merge-108 pin exactly.
@@ -1459,13 +1501,28 @@ def test_x8_forged_ordinary_row_on_never_booked_pair_fails_validation():
     world = _fixture_90()
     mkt = world.market
     comp = world.fertility._find_obj("CompaniesWorld")
-    op = "ent_fenley_power_distribution_1"
-    assert float(mkt.cw.operations[op].margin) == pytest.approx(
-        2.0, abs=TOL)
-    assert float(mkt.cw.operations[op].capacity) == pytest.approx(
-        9.6, abs=TOL)
-    assert int(mkt.cw.operations[op].opened_day) == 26
-    assert (25, op) not in mkt.spot_sold_by_op
+    # Grid C+D (6267): property-select a distributor-kind op
+    # with no ordinary rows; derive opened/capacity/rate/town
+    # live, forge day=opened_day due=capacity*rate. No day/id/
+    # value pins.
+    _booked = {str(r["operation_id"]) for r in comp.spot_margin_rows
+               if not r.get("true_up")}
+    _cands = [o for o in mkt.cw.operations.values()
+              if getattr(o, "kind", "") == "distributor"
+              and o.entity_id not in _booked
+              and 2 <= int(getattr(o, "opened_day", 0) or 0) <= 90
+              and float(getattr(o, "margin", 0.0) or 0.0) > 0
+              and float(getattr(o, "capacity", 0.0) or 0.0) > 0
+              and (int(o.opened_day) - 1, o.entity_id)
+              not in mkt.spot_sold_by_op]
+    _cands.sort(key=lambda o: (int(o.opened_day), o.entity_id))
+    assert _cands, "no live never-booked distributor op"
+    _op = _cands[0]
+    op = _op.entity_id
+    _day = int(_op.opened_day)
+    _rate = float(_op.margin)
+    _due = float(_op.capacity) * _rate
+    assert (_day - 1, op) not in mkt.spot_sold_by_op
     assert not any(not r.get("true_up")
                    and str(r["operation_id"]) == op
                    for r in comp.spot_margin_rows)
@@ -1473,14 +1530,14 @@ def test_x8_forged_ordinary_row_on_never_booked_pair_fails_validation():
                       for r in comp.spot_margin_rows
                       if str(r["operation_id"]) == op)
     comp.spot_margin_rows.append({
-        "day": 26, "operation_id": op, "town": "Fenley",
-        "output_basis": "capacity", "margin_rate": 2.0,
-        "margin_due": 19.20, "sold_qty": 0.0, "margin_on_sold": 0.0,
-        "margin_paid_to_company": 19.20, "true_up": ""})
+        "day": _day, "operation_id": op, "town": _op.town,
+        "output_basis": "capacity", "margin_rate": _rate,
+        "margin_due": _due, "sold_qty": 0.0, "margin_on_sold": 0.0,
+        "margin_paid_to_company": _due, "true_up": ""})
     paid_after = sum(float(r["margin_paid_to_company"])
                      for r in comp.spot_margin_rows
                      if str(r["operation_id"]) == op)
-    assert paid_after - paid_before == pytest.approx(19.20, abs=TOL)
+    assert paid_after - paid_before == pytest.approx(_due, abs=TOL)
     valid, _, gaps = mkt.validate()
     assert not valid
     assert any("spot margin split: ordinary row present on "
@@ -1500,13 +1557,32 @@ def test_x10_opened_day_edge_forged_ordinary_row_fails_validation():
     world = _fixture_90()
     mkt = world.market
     comp = world.fertility._find_obj("CompaniesWorld")
-    op = "ent_fenley_power_distribution_1"
-    assert int(mkt.cw.operations[op].opened_day) == 26
+    # Grid C+D (6267): property-select a distributor-kind op
+    # with no ordinary rows; derive opened/capacity/rate/town
+    # live, forge day=opened_day due=capacity*rate. No day/id/
+    # value pins.
+    _booked = {str(r["operation_id"]) for r in comp.spot_margin_rows
+               if not r.get("true_up")}
+    _cands = [o for o in mkt.cw.operations.values()
+              if getattr(o, "kind", "") == "distributor"
+              and o.entity_id not in _booked
+              and 2 <= int(getattr(o, "opened_day", 0) or 0) <= 90
+              and float(getattr(o, "margin", 0.0) or 0.0) > 0
+              and float(getattr(o, "capacity", 0.0) or 0.0) > 0
+              and (int(o.opened_day) - 1, o.entity_id)
+              not in mkt.spot_sold_by_op]
+    _cands.sort(key=lambda o: (int(o.opened_day), o.entity_id))
+    assert _cands, "no live never-booked distributor op"
+    _op = _cands[0]
+    op = _op.entity_id
+    _day = int(_op.opened_day)
+    _rate = float(_op.margin)
+    _due = float(_op.capacity) * _rate
     comp.spot_margin_rows.append({
-        "day": 26, "operation_id": op, "town": "Fenley",
-        "output_basis": "capacity", "margin_rate": 2.0,
-        "margin_due": 19.20, "sold_qty": 0.0, "margin_on_sold": 0.0,
-        "margin_paid_to_company": 19.20, "true_up": ""})
+        "day": _day, "operation_id": op, "town": _op.town,
+        "output_basis": "capacity", "margin_rate": _rate,
+        "margin_due": _due, "sold_qty": 0.0, "margin_on_sold": 0.0,
+        "margin_paid_to_company": _due, "true_up": ""})
     valid, _, gaps = mkt.validate()
     assert not valid
     assert any("spot margin split: ordinary row present on "

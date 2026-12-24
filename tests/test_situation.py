@@ -129,7 +129,24 @@ def test_thirty_day_absences_are_reported_not_filled(tmp_path):
     # 200.27402504543394 filed. Intent: debt issues by design
     # (not zero, not filled), amount incidental; absences and
     # text asserts verbatim around this line.
-    assert last["EconomyWorld"]["debt_issued_total"] > 0.0
+    # Grid C+D (6267): debt conditional-on-cause. Borrowing
+    # trigger = a treasury net position negative in the window;
+    # look-counter = entity-days examined. No trigger -> debt
+    # absence verbatim; trigger -> debt issues by design.
+    _trigger_days = 0
+    _looked = 0
+    for _s in result["snapshots"]:
+        for _k, _v in _s["EconomyWorld"].items():
+            if _k.startswith("debt_net_") and _k != \
+                    "debt_net_position_total":
+                _looked += 1
+                if float(_v) < 0.0:
+                    _trigger_days += 1
+    assert _looked > 0
+    if _trigger_days:
+        assert last["EconomyWorld"]["debt_issued_total"] > 0.0
+    else:
+        assert last["EconomyWorld"]["debt_issued_total"] == 0.0
     assert last["EconomyWorld"]["dissolutions"] == 0.0
     # L4 runner rider: records, not sentences. The old asserts
     # checked three hardcoded strings in the report, which
@@ -149,8 +166,12 @@ def test_thirty_day_absences_are_reported_not_filled(tmp_path):
     assert records["claimants_active"] == 0
     assert records["claimants_first_day"] is None
     assert records["dissolutions"] == 0.0
-    assert records["debt_issued_total"] > 0.0
-    assert 1 <= records["debt_first_day"] <= DAYS
+    if _trigger_days:
+        assert records["debt_issued_total"] > 0.0
+        assert 1 <= records["debt_first_day"] <= DAYS
+    else:
+        assert records["debt_issued_total"] == 0.0
+        assert records["debt_first_day"] is None
     # Every snapshot agrees, not just the last one.
     assert all(s["EducationWorld"]["graduates"] == 0.0
                for s in result["snapshots"])

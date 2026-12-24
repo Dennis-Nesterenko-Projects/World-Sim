@@ -3089,6 +3089,47 @@ class ConstructionWorld:
     def _grid_maint_is_off(self) -> bool:
         return bool(getattr(self, "_grid_maint_off", False))
 
+    # -- grid C: permit need term -------------------------------
+    # Register 6234 + tc3-recensus panel 2026-12-23; C+D bundle
+    # auto-split panel2 2026-12-23 (bounded D form attempt
+    # on-cell existence FAIL). C: bounded need term, energy
+    # applications only, dial 0.25 one run. D pacing freeze
+    # removed whole to its own design lane. _grid_c_off lazy
+    # flag restores parent exact (anchor control); no
+    # checkpoint surface (HELD).
+
+    def _grid_c_is_off(self) -> bool:
+        return bool(getattr(self, "_grid_c_off", False))
+
+    def _grid_need_term(self, app: PermitApplication) -> float:
+        """0.25 x clamp(shortfall/demand, 0, 1); exactly 0 at
+        zero shortfall and for non-energy applications."""
+        if app.kind not in ("generator", "distributor", "power_line"):
+            return 0.0
+        demand = self.grid_demand(app.town)
+        if demand <= 0.0:
+            return 0.0
+        st = self.grid_state.get(app.town) or {}
+        shortfall = max(0.0, demand - float(st.get("delivered", 0.0)))
+        return 0.25 * max(0.0, min(1.0, shortfall / demand))
+
+    def _pacing_block(self, inputs, effcap):
+        """First mined input whose allocation ratio would fall
+        below STARVED_RATIO, as (resource, ratio, supply,
+        demand, added), else None. Same supply/demand sums as
+        the parent inline open gate; no side effects."""
+        mine_inputs = {r: q for r, q in inputs.items()
+                       if r in MINE_OPERATION_RESOURCES}
+        for resource, qty in mine_inputs.items():
+            demand = sum(o.base_effective_capacity * o.inputs.get(resource, 0.0)
+                         for o in self.operations.values())
+            supply = self._mine_supply(resource)
+            total = demand + effcap * qty
+            ratio = 1.0 if total <= 0 else min(1.0, supply / total)
+            if ratio < STARVED_RATIO:
+                return (resource, ratio, supply, demand, effcap * qty)
+        return None
+
     def _grid_maint_sponsor(self, obj, town):
         """(kind, id) payer, or None for a malformed stamp.
 
@@ -4105,7 +4146,9 @@ class ConstructionWorld:
         same_count = sum(1 for e in self.operations.values()
                          if e.town == app.town and e.sector == app.sector)
         saturation = -auth.precedent_fear * 0.05 if same_count >= 5 else 0.0
+        need = 0.0 if self._grid_c_is_off() else self._grid_need_term(app)
         score = (0.50
+                 + need
                  + economic * auth.economic_weight * 0.30
                  - risk * auth.safety_weight * 1.20
                  + applicant_influence * auth.political_weight * 0.40
@@ -4132,6 +4175,8 @@ class ConstructionWorld:
             "trust": round((auth.trust - 0.5) * 0.20, 3),
             "saturation": round(saturation, 3),
         }
+        if not self._grid_c_is_off():
+            breakdown["need"] = round(need, 3)
         if score >= 0.70:
             decision = "approved"
         elif score >= 0.55:
@@ -5646,27 +5691,23 @@ class ConstructionWorld:
         productivity_max = (TOOLS_PRODUCTIVITY_BOOST
                             if site.output == "tools" else 1.0)
         effcap = site.planned_capacity * productivity_max
-        for resource, qty in mine_inputs.items():
-            demand = sum(o.base_effective_capacity * o.inputs.get(resource, 0.0)
-                         for o in self.operations.values())
-            supply = self._mine_supply(resource)
-            total = demand + effcap * qty
-            ratio = 1.0 if total <= 0 else min(1.0, supply / total)
-            if ratio < STARVED_RATIO:
-                deferred = getattr(self, "_pacing_deferred", None)
-                if deferred is None:
-                    deferred = self._pacing_deferred = {}
-                deferred[site.output] = deferred.get(site.output, 0) + 1
-                self._pacing_deferred_total = (
-                    getattr(self, "_pacing_deferred_total", 0) + 1)
-                self.timeline.append(LogEntry(
-                    self.day, "construction_pacing_deferred", site.name,
-                    f"pacing: {site.output} open deferred in {site.town} -- "
-                    f"{resource} ratio would be {ratio:.2f} < {STARVED_RATIO} "
-                    f"(supply {supply:.1f}, demand {demand:.1f} + "
-                    f"{effcap * qty:.1f})",
-                    site.entity_id, site.town))
-                return False
+        block = self._pacing_block(inputs, effcap)
+        if block is not None:
+            resource, ratio, supply, demand, added = block
+            deferred = getattr(self, "_pacing_deferred", None)
+            if deferred is None:
+                deferred = self._pacing_deferred = {}
+            deferred[site.output] = deferred.get(site.output, 0) + 1
+            self._pacing_deferred_total = (
+                getattr(self, "_pacing_deferred_total", 0) + 1)
+            self.timeline.append(LogEntry(
+                self.day, "construction_pacing_deferred", site.name,
+                f"pacing: {site.output} open deferred in {site.town} -- "
+                f"{resource} ratio would be {ratio:.2f} < {STARVED_RATIO} "
+                f"(supply {supply:.1f}, demand {demand:.1f} + "
+                f"{added:.1f})",
+                site.entity_id, site.town))
+            return False
         return True
 
     def _open_site(self, site: CSite) -> None:

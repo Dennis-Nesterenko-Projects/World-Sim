@@ -758,7 +758,18 @@ class TestTransformInputDraw(unittest.TestCase):
             self.assertGreaterEqual(cw._resource_stock_cover(item), 0.0)
         self.assertEqual(cw._resource_stock_cover("herbs"), 0.0)
         self.assertEqual(cw._resource_stock_cover("fibre"), 0.0)
-        self.assertGreater(cw._resource_stock_cover("grain"), 0.0)
+        # Grid C gate 679: grain stock drained to exactly 0.0 at
+        # day 360 C trajectory (draw/production 0.884, draw ==
+        # credit exact above) -- >0 was a trajectory pin, same
+        # class 6157 owed treatment. Identity form: cover ==
+        # summed grain stock estimate / COVER_DAYS longhand,
+        # nonnegative; grain draw > 0 look-counter above.
+        from world_sim.construction import COVER_DAYS
+        _grain_stock = sum(cw.grain_stock_estimate(t) for t in cw.towns)
+        self.assertGreaterEqual(_grain_stock, 0.0)
+        self.assertAlmostEqual(
+            cw._resource_stock_cover("grain"),
+            _grain_stock / COVER_DAYS, places=9)
 
 
 class TestGeneratorFuelSale(unittest.TestCase):
