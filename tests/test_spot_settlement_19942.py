@@ -627,13 +627,32 @@ def test_spot_section_flags_x8_never_booked_split_gap(tmp_path):
         world.step()
     mkt = world.market
     comp = world.fertility._find_obj("CompaniesWorld")
-    op = "ent_fenley_power_distribution_1"
-    assert int(mkt.cw.operations[op].opened_day) == 26
+    # Grid C+D (6267): property-select a distributor-kind op
+    # with no ordinary rows; derive opened/capacity/rate/town
+    # live, forge day=opened_day due=capacity*rate. No day/id/
+    # value pins.
+    _booked = {str(r["operation_id"]) for r in comp.spot_margin_rows
+               if not r.get("true_up")}
+    _cands = [o for o in mkt.cw.operations.values()
+              if getattr(o, "kind", "") == "distributor"
+              and o.entity_id not in _booked
+              and 2 <= int(getattr(o, "opened_day", 0) or 0) <= 90
+              and float(getattr(o, "margin", 0.0) or 0.0) > 0
+              and float(getattr(o, "capacity", 0.0) or 0.0) > 0
+              and (int(o.opened_day) - 1, o.entity_id)
+              not in mkt.spot_sold_by_op]
+    _cands.sort(key=lambda o: (int(o.opened_day), o.entity_id))
+    assert _cands, "no live never-booked distributor op"
+    _op = _cands[0]
+    op = _op.entity_id
+    _day = int(_op.opened_day)
+    _rate = float(_op.margin)
+    _due = float(_op.capacity) * _rate
     comp.spot_margin_rows.append({
-        "day": 26, "operation_id": op, "town": "Fenley",
-        "output_basis": "capacity", "margin_rate": 2.0,
-        "margin_due": 19.20, "sold_qty": 0.0, "margin_on_sold": 0.0,
-        "margin_paid_to_company": 19.20, "true_up": ""})
+        "day": _day, "operation_id": op, "town": _op.town,
+        "output_basis": "capacity", "margin_rate": _rate,
+        "margin_due": _due, "sold_qty": 0.0, "margin_on_sold": 0.0,
+        "margin_paid_to_company": _due, "true_up": ""})
     rep = _spot_run(mkt, comp, tmp_path / "x8")
     assert rep["csv_margin_split_gaps"] >= 1
     assert any(r.get("operation_id") == op

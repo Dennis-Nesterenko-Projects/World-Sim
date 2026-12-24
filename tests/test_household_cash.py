@@ -532,10 +532,18 @@ def test_live_step_debits_family_to_store_on_published_rows():
         assert r["payer"].startswith("family:")
         assert r["payee"].startswith("store:")
         assert r["identity_gap"] == 0.0
-    # Family-paid total equals the published total; the pool pays 0.
+    # Family-paid + funded-partial base shortfall == published
+    # (Grid C+D 6267; shortfall recorded in
+    # food_reimbursement_rows, store bears it, 6151); pool 0.
     paid = sum(float(r["amount"]) for r in rows)
     pub = sum(world._market.household_store_purchases_by_town.values())
-    assert abs(paid - pub) <= 1e-6  # S2 retail increments: sum-order dust
+    _reimb = getattr(world._market, "food_reimbursement_rows", []) or []
+    _short = sum(float(_r["base_shortfall"]) for _r in _reimb)
+    _short_rows = sum(1 for _r in _reimb
+                      if float(_r["base_shortfall"]) > 1e-9)
+    assert abs(paid + _short - pub) <= 1e-6, (paid, _short, pub)
+    if _short > 1e-9:
+        assert _short_rows > 0
     assert not [r for r in world.ledger.debit_rows
                 if r["edge"] == EDGE_POOL_TO_STORE]
     assert world.reader.maxima["pool_to_store_vs_store_sales"] == 0.0

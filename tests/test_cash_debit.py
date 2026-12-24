@@ -94,11 +94,28 @@ def test_live_publish_wiring_family_to_store_rows_and_reader_identity():
     assert world._market.household_store_purchases
     by_town = dict(world._market.household_store_purchases_by_town)
     assert by_town
-    # Independent recomputation: per-town row totals == published.
+    # Independent recomputation (Grid C+D 6267): per-town
+    # paid + funded-partial base shortfall == published. The
+    # shortfall is recorded production state
+    # (food_reimbursement_rows base_shortfall, store bears it,
+    # 6151), filed with look-count, never netted silently.
+    _reimb = getattr(world._market, "food_reimbursement_rows", []) or []
+    _short_by_town = {}
+    _short_rows = 0
+    for _r in _reimb:
+        if float(_r["base_shortfall"]) > 1e-9:
+            _short_rows += 1
+            _short_by_town[_r["town"]] = (
+                _short_by_town.get(_r["town"], 0.0)
+                + float(_r["base_shortfall"]))
     for town, total in by_town.items():
         row_total = sum(float(r["amount"]) for r in rows
                         if r["town"] == town)
-        assert abs(row_total - total) <= 1e-6  # S2 retail increments: sum-order dust
+        assert abs(row_total + _short_by_town.get(town, 0.0)
+                   - total) <= 1e-6, (town, row_total, total)
+    if sum(_short_by_town.values()) > 1e-9:
+        assert _short_rows > 0
+        assert world.ledger.anomalies
     assert world.reader.maxima["family_to_store_vs_store_sales"] <= 1e-6
     ok, _checks, gaps = world.reader.validate()
     assert ok, gaps

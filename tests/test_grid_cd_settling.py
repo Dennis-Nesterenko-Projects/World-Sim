@@ -207,3 +207,119 @@ def test_checkpoint_held_no_new_fields():
     assert not hasattr(cw, "_grid_d_off")
     assert "frozen" not in CSite.__dataclass_fields__
     assert "need" not in PermitApplication.__dataclass_fields__
+
+
+def test_food_arrival_reclass_identity_and_tampers():
+    # Register 6269 bar 2: distributor-source leg qty counted
+    # once -- cons at draw reclassified to inter_out on arrival.
+    # Identity longhand per backbone town; mirror sum == transfer
+    # rows distributor qty == shipments delivered qty (independent
+    # records). Forged arrival (no draw) and double arrival break
+    # the rows-vs-shipments equality: named tamper bars.
+    from world_sim.f5_world import F5World
+    w = F5World(seed=20261024)
+    for _ in range(150):
+        w.step()
+    mkt = w.market
+    for town in w.food._backbone_towns():
+        st = w.food.town_state[town]
+        d_now = sum(float(d.stock) for d in mkt.distributors.values()
+                    if d.town == town and d.good == "food")
+        lhs = (st.food_produced_cum + st.seed_food
+               + getattr(st, "food_transfer_inter_town_in_cum", 0.0))
+        rhs = (st.food_consumed_hh_cum + st.food_consumed_inst_cum
+               + st.food_spoiled_cum + st.food_dist_spoiled_cum
+               + st.food_transfer_out_cum
+               + getattr(st, "food_transfer_inter_town_out_cum", 0.0)
+               + getattr(st, "food_dist_company_cum", 0.0)
+               + st.food_stock + d_now)
+        assert abs(lhs - rhs) <= 0.01, (town, lhs - rhs)
+    leg = w.food.base
+    rows = [r for r in leg.transfers
+            if r.get("kind") == "food_transfer"
+            and r.get("source") == "distributor_stock"]
+    assert rows, "no distributor-source arrival to look at"
+    row_qty = sum(float(r["qty"]) for r in rows)
+    ship_qty = sum(float(s.delivered_qty)
+                   for s in leg.shipments.values()
+                   if s.good == "food"
+                   and s.source == "distributor_stock")
+    mirror_qty = sum(float(m.amount) for m in w.food.holders.moves
+                     if m.seller == "consumed"
+                     and m.buyer == "shipped")
+    assert row_qty > 0
+    assert abs(row_qty - ship_qty) <= 1e-9
+    assert abs(mirror_qty - row_qty) <= 1e-9
+    # Tamper: arrival with no draw / double arrival.
+    forged = dict(rows[0])
+    leg.transfers.append(forged)
+    row_qty2 = sum(float(r["qty"]) for r in leg.transfers
+                   if r.get("kind") == "food_transfer"
+                   and r.get("source") == "distributor_stock")
+    assert abs(row_qty2 - ship_qty) > 1e-9
+    leg.transfers.pop()
+    # Draw with no arrival: in-transit shipments keep cons
+    # placeholder; identity above already closes with them.
+    in_transit = [s for s in leg.shipments.values()
+                  if s.good == "food"
+                  and s.source == "distributor_stock"
+                  and float(s.qty) > float(s.delivered_qty) + 1e-9]
+    assert isinstance(in_transit, list)
+
+
+def test_fire_priced_state_validate_roundtrip_resume():
+    # Register 6269 bar 3: spec carries priced_day + holders;
+    # validate recomputes as-of priced state. Pickle roundtrip
+    # + resume equality; premium forge reds.
+    import pickle
+    from world_sim.market import MarketWorld
+
+    def _mg(w):
+        seen, stack = set(), [w]
+        while stack:
+            o = stack.pop()
+            if id(o) in seen:
+                continue
+            seen.add(id(o))
+            if type(o).__name__ == "MissingGapsWorld":
+                return o
+            for v in vars(o).values() if hasattr(o, "__dict__") else []:
+                if hasattr(v, "__dict__"):
+                    stack.append(v)
+                elif isinstance(v, (list, tuple)):
+                    stack.extend(x for x in v
+                                 if hasattr(x, "__dict__"))
+                elif isinstance(v, dict):
+                    stack.extend(x for x in v.values()
+                                 if hasattr(x, "__dict__"))
+        return None
+
+    w = MarketWorld(seed=20261024)
+    for day in range(1, 41):
+        w.step()
+        if day >= 28:
+            ok, _c, gaps = w.validate()
+            assert ok, (day, gaps)
+    mg = _mg(w)
+    assert mg is not None and mg.fire_pricing
+    for spec in mg.fire_pricing.values():
+        assert "priced_day" in spec and "holders" in spec
+    # Resume equality: pickle at 35, restore, both to 40.
+    a = MarketWorld(seed=20261024)
+    for _ in range(35):
+        a.step()
+    b = pickle.loads(pickle.dumps(a))
+    for _ in range(5):
+        a.step()
+        b.step()
+    assert _mg(a).fire_pricing == _mg(b).fire_pricing
+    ok_a, _c, gaps_a = a.validate()
+    ok_b, _c, gaps_b = b.validate()
+    assert ok_a and ok_b and gaps_a == gaps_b == []
+    # Tamper: forged premium reds validate.
+    mg_a = _mg(a)
+    town = sorted(mg_a.fire_pricing)[0]
+    mg_a.fire_pricing[town]["premium_day"] += 1.0
+    ok, _c, gaps = a.validate()
+    assert not ok
+    assert any("fire pricing recomputation" in g for g in gaps)

@@ -417,7 +417,18 @@ def test_live_retail_existence_and_readers(live):
                 if r["edge"] == "family_to_government_tax"]
     assert tax_rows and all(r["kind"] == "retail_sales_tax"
                             for r in tax_rows)
-    assert abs(sum(r["amount"] for r in tax_rows) - tax_paid) <= TOL
+    # Grid C+D (6267): food final tax rides the same edge/kind
+    # (good=food). Retail identity filters retail goods; food
+    # tax identity asserted separately against its own rows.
+    _retail_tax = [r for r in tax_rows if r.get("good") != "food"]
+    _food_tax = [r for r in tax_rows if r.get("good") == "food"]
+    assert abs(sum(r["amount"] for r in _retail_tax)
+               - tax_paid) <= TOL
+    _food_tax_rows = getattr(m, "food_final_tax_rows", []) or []
+    assert abs(sum(r["amount"] for r in _food_tax)
+               - sum(float(r["tax"]) for r in _food_tax_rows)) <= TOL
+    if _food_tax_rows:
+        assert _food_tax, "food tax rows without ledger debit"
     assert w.reader.maxima[
         "family_to_government_tax_vs_retail_tax"] <= TOL
     ledger = [r for r in w.ledger.debit_rows
