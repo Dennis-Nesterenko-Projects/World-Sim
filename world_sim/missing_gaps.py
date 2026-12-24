@@ -788,7 +788,22 @@ class MissingGapsWorld:
         for town in current_places:
             records = by_town.get(town, [])
             count, window_total = self._fire_window_for(town, records, self.day)
-            spec = fire_price(count, window_total, self._holders(town))
+            _holders_now = self._holders(town)
+            spec = fire_price(count, window_total, _holders_now)
+            if spec is not None:
+                # Grid C+D fix (register 6269 bar 3): record the
+                # priced state. Layers after MissingGaps in the
+                # stack form/close holder businesses later the
+                # same day, so validate() recomputing with live
+                # holders races the stored premium (Wenland
+                # day 30/35: holders 3->4, 4->5 after pricing).
+                # As-of derivation from formed_day cannot see a
+                # same-day closure (no closed_day record), so
+                # the priced day + holders ride in the spec;
+                # validate recomputes the window as-of priced
+                # day from fire_history, never live state.
+                spec["priced_day"] = float(self.day)
+                spec["holders"] = float(_holders_now)
             prev_count = self._prev_fire_by_town.get(town, 0)
             new_records = records[prev_count:]
             self._prev_fire_by_town[town] = len(records)
@@ -926,9 +941,22 @@ class MissingGapsWorld:
         emerg = self._find_obj("EmergencyWorld")
         if emerg is not None:
             for town, spec in self.fire_pricing.items():
+                # As-of priced state (6269 bar 3): window and
+                # holders as priced, not live. Legacy specs
+                # without the keys (pre-fix checkpoint, manual
+                # fixture) fall back to the live recomputation.
+                _priced_day = spec.get("priced_day")
+                if _priced_day is None:
+                    _asof_day = self.day
+                    _asof_holders = self._holders(town)
+                else:
+                    _asof_day = int(_priced_day)
+                    _asof_holders = int(spec.get("holders", 0)) \
+                        or self._holders(town)
                 window = [r for r in getattr(emerg, "fire_history", [])
-                          if r.town == town and r.day > self.day - FIRE_WINDOW]
-                recomputed = fire_price(len(window), sum(r.damage for r in window), self._holders(town))
+                          if r.town == town
+                          and _asof_day - FIRE_WINDOW < r.day <= _asof_day]
+                recomputed = fire_price(len(window), sum(r.damage for r in window), _asof_holders)
                 if recomputed is None or abs(recomputed["premium_day"] - spec["premium_day"]) > 0.01:
                     gaps.append(f"fire pricing recomputation failed in {town}")
         checks.append(f"fire pricing: policies {tot['fire_policies']:.0f}, premiums "
