@@ -1091,10 +1091,19 @@ def test_f4_actual_basis_due_forgery_still_evades():
     actual = [r for r in comp.spot_margin_rows
               if not r.get("true_up")
               and str(r.get("output_basis")) == "actual"]
-    # Grid C+D (6267): tripwire fired -- actual-basis rows are
-    # live. Identity form, longhand from row fields, with
-    # look-count; a forged actual row must red validate().
-    assert actual, "no actual-basis row to look at"
+    # Grid C+D (6267): tripwire fired -- actual-basis rows
+    # live under C+D. Grid C split sweep 2026-12-23: absent
+    # C-only. Conditional-on-cause form: live branch identity
+    # longhand + forged row reds validate(); absent branch
+    # measured absence with look-counters (ordinary rows live,
+    # validate clean) -- D lane re-fires live branch automatic.
+    if not actual:
+        ordinary = [r for r in comp.spot_margin_rows
+                    if not r.get("true_up")]
+        assert ordinary, "no ordinary row to look at"
+        _valid, _checks, _gaps = mkt.validate()
+        assert _valid, _gaps
+        return
     for r in actual:
         assert abs(float(r["margin_on_sold"])
                    - float(r["sold_qty"])

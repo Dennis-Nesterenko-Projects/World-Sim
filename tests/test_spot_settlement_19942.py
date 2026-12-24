@@ -931,8 +931,12 @@ def test_f7f_compensating_2b_pair_caught(tmp_path):
     # stays as the structural invariant (writer deleted): a
     # nonzero 2b row appearing means the leg was re-wired and
     # this test must be re-ruled, never re-pinned.
+    # Grid C split sweep 2026-12-23: bare F5 food distributor
+    # absent at 200d C-only (0/0/0 @90/150/200, 1 @250, 3 @360
+    # probe), present C+D. Horizon = canonical 360, existence
+    # assert unchanged form, no conditional branch.
     world = F5World(seed=SEED)
-    for _ in range(200):
+    for _ in range(360):
         world.step()
     mkt = world.market
     comp = world.fertility._find_obj("CompaniesWorld")
