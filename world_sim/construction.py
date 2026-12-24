@@ -3089,17 +3089,30 @@ class ConstructionWorld:
     def _grid_maint_is_off(self) -> bool:
         return bool(getattr(self, "_grid_maint_off", False))
 
-    # -- grid C: permit need term -------------------------------
-    # Register 6234 + tc3-recensus panel 2026-12-23; C+D bundle
-    # auto-split panel2 2026-12-23 (bounded D form attempt
-    # on-cell existence FAIL). C: bounded need term, energy
-    # applications only, dial 0.25 one run. D pacing freeze
-    # removed whole to its own design lane. _grid_c_off lazy
-    # flag restores parent exact (anchor control); no
-    # checkpoint surface (HELD).
+    # -- grid C: permit need term; grid D: site freeze ----------
+    # Register 6234 (C) + 6271 (D design panel 2026-12-23).
+    # C: bounded need term, energy applications only, dial
+    # 0.25 one run. D: complete-but-deferred site freezes at
+    # duration, daily open re-check, no accrual; frozen sites
+    # count 2-site caps parent-form (cap-exclusion dropped to
+    # F panel, causal in cells twice); pacing fall-through
+    # dropped automatic bar 3 (pacing-only s25 store 0 on
+    # parent134 cells, freeze-only store >0). _grid_c_off /
+    # _grid_d_off lazy flags restore parent exact per lane
+    # (anchor controls); no checkpoint surface (HELD).
 
     def _grid_c_is_off(self) -> bool:
         return bool(getattr(self, "_grid_c_off", False))
+
+    def _grid_d_is_off(self) -> bool:
+        return bool(getattr(self, "_grid_d_off", False))
+
+    def _site_frozen(self, site) -> bool:
+        """Complete-but-deferred: built, pacing-deferred at
+        open. Frozen sites freeze at duration; caps still
+        count them parent-form (6271, cap-exclusion to F)."""
+        return (not self._grid_d_is_off()
+                and site.progress >= site.duration)
 
     def _grid_need_term(self, app: PermitApplication) -> float:
         """0.25 x clamp(shortfall/demand, 0, 1); exactly 0 at
@@ -5346,6 +5359,14 @@ class ConstructionWorld:
         town's warehouses (a real sale: clearing + delivery fee,
         settled in the market step) instead of drawing free from
         the country pool."""
+        # Grid D freeze (register 6271): complete-but-deferred
+        # site clamps at duration, daily open re-check only --
+        # no materials, tools, wage, capital or stall accrual
+        # while frozen.
+        if self._site_frozen(site):
+            site.progress = site.duration
+            self._open_site(site)
+            return "frozen" if site.entity_id in self.sites else "advanced"
         site_country = self._country_of_town(site.town)
         # Capital-pool replacement: a site that reaches advance
         # with no sponsor assigned (constructed directly, e.g.
