@@ -3854,8 +3854,12 @@ class ConstructionWorld:
             # household settle; units_cum is gross due units;
             # enterprise remainder filed, payer out of scope.
             _demand = st.get("demand", 0.0)
-            _pop_demand = (self.towns[op.town].population
-                           * POP_POWER_PER_CAPITA)
+            # pop demand = demand - enterprise demand (same
+            # live ratio, no new direct town read: inventory
+            # pin test_world_state_access).
+            _pop_demand = max(0.0, _demand
+                              - town_ent_demand_by_town.get(
+                                  op.town, 0.0))
             _hh_units = (delivered * _pop_demand / _demand
                          if _demand > 0 else 0.0)
             op.household_units_cum = float(getattr(
