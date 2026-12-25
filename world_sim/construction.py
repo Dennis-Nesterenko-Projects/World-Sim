@@ -188,6 +188,11 @@ WATER_PER_UNIT = 0.3
 # from market.DISTRIBUTOR_SEED (market.py:213) -- the
 # _form_distributor rule verbatim. Never re-valued (O7).
 DISTRIBUTOR_SPONSOR_MIN_CASH = 500.0
+# Grid F1 reserve dial (register 6275): 1/median(delivered/healthy_cap)
+# over post-D F0 surplus town-snapshots (healthy/demand incl wf0 > 1,
+# F5 both seeds 360+720 pooled, n=10, median 0.805883786363518).
+# One dial, one run, never iterated to closure/fleet (O7).
+GRID_F1_DIAL = 1.2408737052676229
 # --- production-scaling calibration constants (SETT item 14, A6) ---
 # PROBE values only: final values come from calibration runs filed
 # with spoilage-adjusted justification BEFORE the acceptance run.
@@ -3107,6 +3112,61 @@ class ConstructionWorld:
     def _grid_d_is_off(self) -> bool:
         return bool(getattr(self, "_grid_d_off", False))
 
+    # -- grid F1: delivered-arm formation gate ---------------
+    # Register 6275 (2-1, A dissent preserved): pauses new
+    # generator formation only when healthy/demand incl wf0
+    # > GRID_F1_DIAL AND delivered/demand >= 1-0.25 AND
+    # shortfall/demand <= 0.25 (parent need dial 0.25 named,
+    # no new constant; shortfall<=10 arm would duplicate
+    # the parent formation trigger exactly, biting 0
+    # town-days in post-D cells). Ratios incl/excl wf0 +
+    # wf0 share filed every claim. Protection: wf0 output
+    # vanishes -> delivered falls -> short -> gate opens.
+    # Cap-exclusion NOT in F1 (6275(3)); F2 not queued.
+    # _grid_f1_off lazy flag restores parent exact; no
+    # checkpoint surface (HELD).
+
+    def _grid_f1_is_off(self) -> bool:
+        return bool(getattr(self, "_grid_f1_off", False))
+
+    def _grid_f1_ratios(self, town: str):
+        """(healthy/demand incl wf0, staffed excl wf0,
+        delivered/demand, wf0 output share) or None."""
+        demand = self.grid_demand(town)
+        if demand <= 0.0:
+            return None
+        st = self.grid_state.get(town) or {}
+        delivered = float(st.get("delivered", 0.0))
+        healthy = 0.0
+        staffed = 0.0
+        gout = 0.0
+        wf0out = 0.0
+        for e in self.operations.values():
+            if e.town != town or e.kind != "generator":
+                continue
+            cap_h = float(e.capacity) * (0.5 + 0.5 * float(e.condition))
+            healthy += cap_h
+            out = float(getattr(e, "_grid_output", 0.0))
+            gout += out
+            if e.workforce > 0:
+                staffed += cap_h
+            else:
+                wf0out += out
+        return (healthy / demand, staffed / demand,
+                delivered / demand,
+                wf0out / gout if gout > 0 else None)
+
+    def _grid_f1_gate_closed(self, town: str) -> bool:
+        if self._grid_f1_is_off():
+            return False
+        r = self._grid_f1_ratios(town)
+        if r is None:
+            return False
+        healthy_ratio, _staffed, delivered_ratio, _wf0 = r
+        return (healthy_ratio > GRID_F1_DIAL
+                and delivered_ratio >= 1.0 - 0.25
+                and (1.0 - delivered_ratio) <= 0.25)
+
     def _site_frozen(self, site) -> bool:
         """Complete-but-deferred: built, pacing-deferred at
         open. Frozen sites freeze at duration; caps still
@@ -3818,6 +3878,8 @@ class ConstructionWorld:
         """Form a generator via permit when grid shortfall > 10.
         Type is chosen by score (resource, fuel cost, construction
         cost, demand), not hardcoded to one type."""
+        if self._grid_f1_gate_closed(town):
+            return None
         st = self.grid_state.get(town)
         demand = self.grid_demand(town)
         delivered = st["delivered"] if st else 0.0
