@@ -18,12 +18,20 @@ def test_h3_payroll_live_and_food_identity():
         # payroll existence: staff hired, company debited,
         # household income credited (proved form)
         assert agg["store_warehouse_payroll"]["due"] > 0, seed
-        assert agg["store_warehouse_payroll"]["paid"] == \
-            agg["store_warehouse_payroll"]["due"]
-        assert agg["employed_unpaid_fte"]["due"] == 0.0
+        # Prepaid-or-cut: due = paid + unpaid, paid > 0,
+        # unpaid filed employed-unpaid, never negative cash.
+        _pr = agg["store_warehouse_payroll"]
+        assert abs(_pr["due"] - _pr["paid"] - _pr["unpaid"]) \
+            <= 1e-6 * max(1.0, _pr["due"])
+        assert _pr["paid"] > 0
         rows = [r for r in w.ledger.shadow_rows_cum
-                if r["kind"] in ("stores_staff", "warehouses_staff")]
+                if r["kind"] in ("stores_staff", "warehouses_staff")
+                and r["category"] == "proved_shadow"]
         assert rows and all(r["gross"] > 0 for r in rows)
+        for c in w._companies.registry.companies.values():
+            if c.kind in ("store", "warehouse"):
+                assert c.cash >= -1e-9 or c.status == "closed", \
+                    (seed, c.town, c.kind, c.cash, c.status)
         assert {r["town"] for r in rows}  # per-town existence below
         for town in {r["town"] for r in rows}:
             assert sum(r["gross"] for r in rows
