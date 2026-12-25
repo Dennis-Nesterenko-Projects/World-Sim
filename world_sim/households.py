@@ -36,7 +36,7 @@ from typing import Any, Dict, List, Optional
 # then arrears (all cash, no rate dial), then discretionary in
 # this frozen step order. Power sits between rent and arrears only
 # when a grid ruling lands it (grid out of H1 by name).
-CLAIM_ORDER = ("rent", "arrears", "fares", "accommodation",
+CLAIM_ORDER = ("rent", "power", "arrears", "fares", "accommodation",
                "services", "media", "telecom", "transit", "food")
 TENURES = ("owner", "renter", "unhoused")
 AGE_BANDS = ("children", "working", "elderly")

@@ -114,7 +114,7 @@ def _hh(hid, tenure="renter", cash=0.0, arrears=0.0):
 
 
 def test_waterfall_order_prepaid_or_cut_arrears_pair():
-    assert CLAIM_ORDER[:2] == ("rent", "arrears")
+    assert CLAIM_ORDER[:3] == ("rent", "power", "arrears")
     hh = _hh("hh_0_0", arrears=5.0)
     rows = settle_waterfall(
         [hh], {"hh_0_0": 10.0},
