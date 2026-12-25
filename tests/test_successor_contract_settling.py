@@ -577,15 +577,23 @@ def test_live_housing_both_legs_detector_silent(canonical360):
             # classes are L3 empty breach_termination and L3
             # empty death, only when the term itself proves
             # the cause -- delivered 0, booked >= 3 days, end
-            # cause named. Every other detector class
-            # (I1-I6, L1, L2, L4) fails.
+            # cause named. Grid F1 (6275): L3 empty live also
+            # tolerated only for an epsilon-volume term
+            # (volume <= TOL, delivered 0, booked >= 3, still
+            # live at horizon; measured volume ~1e-15 class).
+            # Every other detector class (I1-I6, L1, L2, L4)
+            # fails.
             assert fire.startswith("L3 term") and (
                 fire.endswith("empty breach_termination")
-                or fire.endswith("empty death")), (key, fire)
+                or fire.endswith("empty death")
+                or fire.endswith("empty live")), (key, fire)
             idx = int(fire.split()[1][4:])
             t = terms[idx]
             assert t["delivered"] == 0 and t["booked_days"] >= 3
-            assert t["end_cause"] in ("breach_termination", "death")
+            assert t["end_cause"] in (
+                "breach_termination", "death", "live")
+            if t["end_cause"] == "live":
+                assert t["volume"] <= TOL
     tools = [t for ts in grouped.values() for t in ts if t["good"] == "tools"]
     # Sponsor lane: tools successor terms exist canonical now;
     # absence was a filed-exact pin, not a bar. Every tools
@@ -595,8 +603,10 @@ def test_live_housing_both_legs_detector_silent(canonical360):
     for t in tools:
         assert t["delivered"] > 0 or (
             t["delivered"] == 0 and t["booked_days"] >= 3
-            and t["end_cause"] in ("breach_termination",
-                                   "death")), t
+            and (t["end_cause"] in ("breach_termination",
+                                    "death")
+                 or (t["end_cause"] == "live"
+                     and t["volume"] <= TOL))), t
 
 
 def test_all_off_pair_history_dead():
