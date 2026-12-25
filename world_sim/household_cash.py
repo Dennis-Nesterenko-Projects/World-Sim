@@ -1075,6 +1075,10 @@ class HouseholdCashWorld:
     # alone = +income rung; both False = live billing.
     _income_off = False
     _payments_off = False
+    # Power paid leg (6279 Q4): _power_off True = parent
+    # (merge 138) exact form, power socket minted filed,
+    # paid 0. Both False = household power bill live.
+    _power_off = False
 
     def __init__(self, seed: int = 20261024, base: Any = None):
         if base is None:
@@ -1259,6 +1263,31 @@ class HouseholdCashWorld:
                 claw += [(comp, "cash"), (comp, "revenue_total")]
             out.append(("accommodation", acc.town, acc.company_id,
                         acc, "revenue_total", claw))
+        if not getattr(self, "_power_off", False):
+            # Power paid leg: town grid distributor (max one
+            # per town, may be absent = no entry, due 0 named
+            # in settle). Due = household_retail_cum diff
+            # ($6 x household delivered units, tariff frozen);
+            # unpaid clawed from provisional mint on op cash +
+            # counter and the mirrored Company cash/revenue
+            # (media/telecom precedent; revenue credited
+            # max(0, delta) in companies merge, over-claw
+            # measured in probe, never silently netted).
+            cw = getattr(self, "cw", None)
+            if cw is None and self._companies is not None:
+                cw = getattr(self._companies, "cw", None)
+            registry = getattr(self._companies, "registry", None)
+            for op in (getattr(cw, "operations", {}) or {}).values():
+                if getattr(op, "kind", "") != "distributor":
+                    continue
+                claw = [(op, "cash"), (op, "household_retail_cum")]
+                comp = (registry.company_for_source(op.entity_id)
+                        if registry is not None else None)
+                if comp is not None:
+                    claw += [(comp, "cash"),
+                             (comp, "revenue_total")]
+                out.append(("power", op.town, op.entity_id, op,
+                            "household_retail_cum", claw))
         return out
 
     def _bill_snapshot(self):
@@ -1724,6 +1753,26 @@ class HouseholdCashWorld:
             # from today's paid-channel store diffs; socket
             # name kept as mirror, free draw priced filed.
             _add("food"); _add("food_socket")
+            if not getattr(self, "_power_off", False):
+                _add("power"); _add("power_absent_town_days")
+            # Enterprise retail mint remainder, same breath:
+            # counter diff over distributor ops, paid 0 until
+            # enterprise payer lane. Wholesale $4 leg out.
+            _ent_now = {}
+            _cw = getattr(self, "cw", None)
+            if _cw is None and self._companies is not None:
+                _cw = getattr(self._companies, "cw", None)
+            for _op in (getattr(_cw, "operations", {})
+                        or {}).values():
+                if getattr(_op, "kind", "") == "distributor":
+                    _ent_now[id(_op)] = float(getattr(
+                        _op, "enterprise_retail_cum", 0.0))
+            _ent_prev = getattr(self, "_power_ent_prev", {})
+            if not getattr(self, "_power_off", False):
+                _add("power_enterprise_retail_minted", due=sum(
+                    v - _ent_prev.get(k, 0.0)
+                    for k, v in _ent_now.items()))
+            self._power_ent_prev = _ent_now
             _add("food_free_draw_priced",
                  due=self._food_free_draw_priced_today())
             for _k in ("fares","accommodation","services","media","telecom","transit"):
@@ -1796,6 +1845,55 @@ class HouseholdCashWorld:
                             "town": town, "kind": "rent",
                             "payee_id": landlord_id, "due": due,
                             "paid": paid, "unpaid": unpaid})
+                # Power paid leg, CLAIM_ORDER slot rent -> power
+                # -> arrears: $6 x household delivered units due
+                # to town distributor, split per persons,
+                # prepaid-or-cut blocked_by_cash, unpaid clawed
+                # from provisional mint (op + Company legs).
+                # Absent distributor = named due-0 row, never
+                # minted, never pooled. No arrears ledger, no
+                # disconnection (prepaid-or-cut form).
+                persons_t = sum(h.persons for h in town_hh)
+                power_entries = [b for b in bills
+                                 if b["town"] == town
+                                 and b["kind"] == "power"]
+                due_t = sum(b["due"] for b in power_entries)
+                paid_t = blocked = 0.0
+                if due_t > 0 and persons_t > 0:
+                    for h in town_hh:
+                        due = due_t * h.persons / persons_t
+                        paid = min(h.cash, due)
+                        h.cash -= paid; paid_t += paid
+                        if paid < due - 1e-12:
+                            blocked += 1
+                unpaid_t = due_t - paid_t
+                if due_t > 0:
+                    for b in power_entries:
+                        claw = unpaid_t * b["due"] / due_t
+                        for obj, attr in b["claw"]:
+                            setattr(obj, attr, float(getattr(
+                                obj, attr, 0.0) or 0.0) - claw)
+                if not getattr(self, "_power_off", False):
+                    s = _slot("power"); s["due"] += due_t
+                    s["paid"] += paid_t; s["unpaid"] += unpaid_t
+                    s["blocked_by_cash"] = s.get(
+                        "blocked_by_cash", 0.0) + blocked
+                    _absent = 0.0 if power_entries else 1.0
+                    if _absent:
+                        _slot("power_absent_town_days")["due"] += 1.0
+                    row = {"day": int(self.day), "town": town,
+                           "kind": "power",
+                           "payee_id": (power_entries[0]["payee_id"]
+                                        if power_entries else ""),
+                           "units": due_t / 6.0, "tariff": 6.0,
+                           "due": due_t, "paid": paid_t,
+                           "unpaid": unpaid_t, "clawed": unpaid_t,
+                           "blocked_by_cash": blocked,
+                           "absent_distributor": bool(_absent),
+                           "payees": len(power_entries)}
+                    self.ledger.h2_bill_rows_today.append(row)
+                    self.ledger.h2_bill_rows_cum.append(row)
+                for h in renters:
                     if h.arrears > 0 and h.cash > 0:
                         paid = min(h.cash, h.arrears)
                         h.cash -= paid; h.arrears -= paid
@@ -1824,7 +1922,6 @@ class HouseholdCashWorld:
                 for b in bills:
                     if b["town"] == town:
                         town_bills.setdefault(b["kind"], []).append(b)
-                persons_t = sum(h.persons for h in town_hh)
                 for kind in ("fares", "accommodation", "services",
                              "media", "telecom", "transit"):
                     entries = town_bills.get(kind, [])
