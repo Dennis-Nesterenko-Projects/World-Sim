@@ -3846,6 +3846,30 @@ class ConstructionWorld:
             wholesale_cost = allocated * WHOLESALE_PRICE
             wage = op.workforce * _wage_for(self, op.town)
             op.cash += retail_rev - wholesale_cost - wage
+            # Power paid leg (6279 Q4): household share of
+            # delivered = live pop-demand ratio (mirrors the
+            # enterprise pro-rata form, never fixed-mix).
+            # Lazy counters (checkpoint HELD): retail_cum is
+            # provisional mint, clawed to paid cumulative by
+            # household settle; units_cum is gross due units;
+            # enterprise remainder filed, payer out of scope.
+            _demand = st.get("demand", 0.0)
+            # pop demand = demand - enterprise demand (same
+            # live ratio, no new direct town read: inventory
+            # pin test_world_state_access).
+            _pop_demand = max(0.0, _demand
+                              - town_ent_demand_by_town.get(
+                                  op.town, 0.0))
+            _hh_units = (delivered * _pop_demand / _demand
+                         if _demand > 0 else 0.0)
+            op.household_units_cum = float(getattr(
+                op, "household_units_cum", 0.0)) + _hh_units
+            op.household_retail_cum = float(getattr(
+                op, "household_retail_cum", 0.0)) \
+                + _hh_units * RETAIL_PRICE
+            op.enterprise_retail_cum = float(getattr(
+                op, "enterprise_retail_cum", 0.0)) \
+                + (delivered - _hh_units) * RETAIL_PRICE
 
     def _generator_score(self, town: str, gtype: str) -> float:
         """Score a generator type for a town: (wholesale - fuel -
