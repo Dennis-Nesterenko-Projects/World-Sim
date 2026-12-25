@@ -310,6 +310,13 @@ from world_sim.country_registry import FIRST_ENTRY, get_registry
 GOV_SPLIT = FIRST_ENTRY.gov_split
 TOWN_COUNTY = FIRST_ENTRY.town_county
 WAGE_PER_DAY = 2.0
+# Store opening-seed principal: town government funds this at
+# store formation (seed row). H3 FAIL panel 2026-12-25: store
+# payroll debits only cash above this principal (inventory
+# principal senior to payroll); unpaid accrues junior arrears.
+# Existing seed amount named, no new dial. Sunset: re-ruled at
+# Step 3 FIRMS dispatch, never precedent for other kinds.
+STORE_SEED_PRINCIPAL = 1000.0
 # Distress grace period for market companies and waste haulers:
 # 10 days of negative cash before bankruptcy (utilities keep a
 # 5-day failure rule, as documented in their section).  The grace
@@ -3380,16 +3387,18 @@ class CompaniesWorld:
             # recorded as a "seed" row.
             _sgov = f"town_{town.lower()}"
             _sb, _sa = self.cw._debit_sponsor(
-                "government", _sgov, town, 1000.0)
+                "government", _sgov, town,
+                STORE_SEED_PRINCIPAL)
             self.cw.record_sponsor_decision(
                 day=self.day, site_id=comp.entity_id,
                 site_kind="store", town=town,
                 country_id=self.cw._country_of_town(town), permit_id="",
                 sponsor_id=_sgov, sponsor_kind="government",
                 rule_fired="government-primary", decision_kind="seed",
-                amount=1000.0, sponsor_cash_before=_sb,
+                amount=STORE_SEED_PRINCIPAL,
+                sponsor_cash_before=_sb,
                 sponsor_cash_after=_sa, formed_reason="")
-            comp.cash += 1000.0
+            comp.cash += STORE_SEED_PRINCIPAL
             self.stores.append(Store(
                 company_id=comp.entity_id, town=town,
                 formed_day=self.day))

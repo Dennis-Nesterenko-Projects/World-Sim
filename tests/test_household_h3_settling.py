@@ -55,6 +55,41 @@ def test_h3_payroll_live_and_food_identity():
         for r in getattr(w._market, "food_reimbursement_rows",
                          []) or []:
             assert r["family_debit"] == 0.0
+        # Floor + junior arrears (FAIL panel 2026-12-25):
+        # identity due = paid + delta-arrears, cum arrears
+        # unpaid = live per-company queue balance, floor
+        # invariant per store-day from filed rows.
+        arr = agg["store_payroll_arrears"]
+        assert abs(arr["due"] - arr["paid"] - arr["unpaid"]) \
+            <= 1e-6 * max(1.0, arr["due"])
+        stores = [c for c in w._companies.registry.companies.values()
+                  if c.kind == "store"]
+        bal = sum(a for c in stores
+                  for _d, a in getattr(c, "payroll_arrears_queue", []))
+        assert abs(bal - arr["unpaid"]) <= 1e-6 * max(1.0, bal)
+        for c in stores:
+            assert getattr(c, "payroll_arrears_max", 0.0) >= \
+                sum(a for _d, a in getattr(
+                    c, "payroll_arrears_queue", [])) - 1e-9
+        assert agg["store_would_have_closed"]["due"] == sum(
+            1 for c in stores
+            if getattr(c, "would_have_closed_day", None))
+        groups = {}
+        for r in w.ledger.shadow_rows_cum:
+            if r["kind"] == "stores_staff" and "floor" in r:
+                groups.setdefault(
+                    (r["day"], r["employer_id"]), []).append(r)
+        assert groups
+        for grows in groups.values():
+            r0 = grows[0]
+            assert r0["floor"] == 1000.0
+            paid_day = sum(r["gross"] for r in grows)
+            assert paid_day <= max(
+                r0["cash_before"] - r0["floor"], 0.0) + 1e-9
+            assert r0["cash_after"] >= min(
+                r0["cash_before"], r0["floor"]) - 1e-9
+            assert abs(r0["arrears_after"] - r0["arrears_before"]
+                       - r0["unpaid"] + r0["arrears_repaid"]) < 1e-9
         housing = w._find_obj("HousingWorld")
         hh = housing.household_roster.households
         assert hh and all(h.cash >= -1e-9 for h in hh)
@@ -84,6 +119,32 @@ def test_h3_food_checkout_scenario_teeth():
     assert row["facility_id"] == "scenario"
     assert abs(row["paid"] - row["store_credit"]
                - row["tax_credit"]) < 1e-6
+    # Floor/arrears teeth: cash $1010, arrears $100 senior to
+    # current payroll, repaid only above $1000 principal;
+    # current unpaid accrues junior. Closed comp debit 0.
+    comp = next(c for c in w._companies.registry.companies.values()
+                if c.kind == "store" and c.staff > 0
+                and c.status != "closed")
+    gross = comp.staff * 2.0
+    comp.cash = 1010.0
+    comp.payroll_arrears_queue = [(1, 100.0)]
+    comp.payroll_unpaid_streak = 0
+    w._shadow_settle_day(rent_before, bills=[])
+    assert abs(comp.cash - 1000.0) < 1e-9
+    assert abs(sum(a for _d, a in comp.payroll_arrears_queue)
+               - (90.0 + gross)) < 1e-9
+    repaid = [r for r in w.ledger.shadow_rows_cum
+              if r.get("rate_source") == "payroll_arrears"
+              and r["employer_id"] == str(comp.entity_id)]
+    assert repaid and abs(repaid[-1]["gross"] - 10.0) < 1e-9
+    assert repaid[-1]["payer_id"] == str(comp.entity_id)
+    assert repaid[-1]["payee"] == "household"
+    comp.status = "closed"
+    comp.cash = 5000.0
+    comp.payroll_arrears_queue = [(1, 50.0)]
+    w._shadow_settle_day(rent_before, bills=[])
+    assert comp.cash == 5000.0
+    assert comp.payroll_arrears_queue == [(1, 50.0)]
 
 def test_h3_payments_off_parent_form():
     w = _run(days=30, _payments_off=True)
@@ -94,3 +155,8 @@ def test_h3_payments_off_parent_form():
               if r["category"] == "employed_unpaid_shadow"]
     assert unpaid and sum(r["fte"] for r in unpaid) > 0
     assert not getattr(w.ledger, "h3_food_rows_cum", [])
+    # Payments off: no floor/arrears writes, parent form exact.
+    assert agg.get("store_payroll_arrears", {}).get(
+        "due", 0.0) == 0.0
+    for c in w._companies.registry.companies.values():
+        assert not getattr(c, "payroll_arrears_queue", [])

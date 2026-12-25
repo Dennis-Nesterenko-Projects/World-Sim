@@ -1376,21 +1376,106 @@ class HouseholdCashWorld:
                             and getattr(comp, "status", "") != "closed":
                         if _pay_live:
                             from world_sim.companies import (
-                                WAGE_PER_DAY)
+                                STORE_SEED_PRINCIPAL, WAGE_PER_DAY)
                             gross = staff * WAGE_PER_DAY
-                            # Prepaid-or-cut (H3 gate FAIL remedy):
-                            # payroll never drives company cash
-                            # negative -- an unfunded store seed
-                            # drained to bankruptcy before the
-                            # food link formed, then kept being
-                            # debited closed. Paid = cash on
-                            # hand; unpaid filed employed-unpaid,
-                            # household income = paid only.
-                            paid_gross = min(
-                                max(float(comp.cash), 0.0), gross)
+                            # Prepaid-or-cut kept. H3 FAIL panel
+                            # 2026-12-25 (binding 2-1): store
+                            # payroll debits only cash above the
+                            # $1000 opening-seed principal --
+                            # inventory principal senior to
+                            # payroll, realised margin funds it.
+                            # Unpaid accrues per-company junior
+                            # arrears (named holder, FIFO queue),
+                            # repaid only from cash above floor,
+                            # senior to current payroll, junior
+                            # to principal/inventory. Warehouse
+                            # payroll unchanged prepaid-or-cut
+                            # (asymmetry named, no floor/arrears).
+                            # Closed comp skipped above: debit 0,
+                            # arrears stranded + filed.
+                            _is_store = fac_kind == "stores"
+                            _floor = (STORE_SEED_PRINCIPAL
+                                      if _is_store else 0.0)
+                            _cash_before = float(comp.cash)
+                            _avail = max(_cash_before - _floor, 0.0)
+                            _queue = getattr(
+                                comp, "payroll_arrears_queue", None)
+                            if _queue is None:
+                                _queue = comp.payroll_arrears_queue = []
+                            _arrears_before = sum(
+                                amt for _d, amt in _queue)
+                            arrears_repaid = 0.0
+                            if _is_store and _avail > 0 and _queue:
+                                arrears_repaid = min(
+                                    _avail, _arrears_before)
+                                _left = arrears_repaid
+                                while _left > 1e-12 and _queue:
+                                    _qd, _qa = _queue[0]
+                                    if _qa <= _left + 1e-12:
+                                        _left -= _qa
+                                        _queue.pop(0)
+                                    else:
+                                        _queue[0] = (_qd, _qa - _left)
+                                        _left = 0.0
+                                comp.cash -= arrears_repaid
+                                _avail -= arrears_repaid
+                            paid_gross = min(_avail, gross)
                             comp.cash -= paid_gross
                             comp.wages_total = float(getattr(
-                                comp, "wages_total", 0.0)) + paid_gross
+                                comp, "wages_total", 0.0)) \
+                                + paid_gross + arrears_repaid
+                            unpaid_gross = gross - paid_gross
+                            if _is_store:
+                                if unpaid_gross > 1e-12:
+                                    _queue.append(
+                                        (int(self.day), unpaid_gross))
+                                    comp.payroll_unpaid_streak = int(
+                                        getattr(comp,
+                                                "payroll_unpaid_streak",
+                                                0)) + 1
+                                else:
+                                    comp.payroll_unpaid_streak = 0
+                                _bal = sum(a for _d, a in _queue)
+                                comp.payroll_arrears_max = max(
+                                    float(getattr(
+                                        comp, "payroll_arrears_max",
+                                        0.0)), _bal)
+                                # Would-have-closed counter
+                                # (dissent fallback, binding):
+                                # arrears > principal OR 90
+                                # consecutive unpaid days.
+                                # Measured Step 3 trigger, no
+                                # closure here.
+                                if not getattr(
+                                        comp, "would_have_closed_day",
+                                        None) and (
+                                        _bal > STORE_SEED_PRINCIPAL
+                                        or comp.payroll_unpaid_streak
+                                        >= 90):
+                                    comp.would_have_closed_day = \
+                                        int(self.day)
+                            _extra = {
+                                "unpaid": unpaid_gross,
+                                "cash_before": _cash_before,
+                                "floor": _floor,
+                                "arrears_before": _arrears_before,
+                                "arrears_repaid": arrears_repaid,
+                                "arrears_after": sum(
+                                    a for _d, a in _queue),
+                                "cash_after": float(comp.cash)}
+                            if arrears_repaid > 0:
+                                self.ledger.record_shadow_wage(
+                                    day=self.day,
+                                    town=str(getattr(fac, "town", "")),
+                                    kind=f"{fac_kind}_staff",
+                                    employer_id=str(comp.entity_id),
+                                    gross=arrears_repaid, fte=0.0,
+                                    rate_source="payroll_arrears",
+                                    category="proved_shadow",
+                                    extra=dict(
+                                        _extra,
+                                        payer_id=str(comp.entity_id),
+                                        payee="household"))
                             if paid_gross > 0:
                                 self.ledger.record_shadow_wage(
                                     day=self.day,
@@ -1401,19 +1486,18 @@ class HouseholdCashWorld:
                                     fte=staff * paid_gross / gross,
                                     rate_source="wage_per_day",
                                     category="proved_shadow",
-                                    extra={"unpaid": gross - paid_gross})
-                            if paid_gross < gross:
+                                    extra=dict(_extra))
+                            if unpaid_gross > 0:
                                 self.ledger.record_shadow_wage(
                                     day=self.day,
                                     town=str(getattr(fac, "town", "")),
                                     kind=f"{fac_kind}_staff",
                                     employer_id=str(comp.entity_id),
                                     gross=0.0,
-                                    fte=staff * (gross - paid_gross)
-                                    / gross,
+                                    fte=staff * unpaid_gross / gross,
                                     rate_source="employed_unpaid",
                                     category="employed_unpaid_shadow",
-                                    extra={"unpaid": gross - paid_gross})
+                                    extra=dict(_extra))
                         else:
                             self.ledger.record_shadow_wage(
                                 day=self.day,
@@ -1473,12 +1557,34 @@ class HouseholdCashWorld:
                          ("stores_staff", "warehouses_staff")]
             _pay_paid = sum(float(r.get("gross", 0.0))
                             for r in _pay_rows)
-            _pay_unpaid = sum(
+            _pay_unpaid_gross = sum(
                 float(r.get("unpaid", 0.0)) for r in _pay_rows
                 if r.get("category") == "employed_unpaid_shadow")
+            _arr_repaid = sum(
+                float(r.get("arrears_repaid", 0.0))
+                for r in _pay_rows
+                if r.get("rate_source") == "payroll_arrears")
+            _arr_accrued = sum(
+                float(r.get("unpaid", 0.0)) for r in _pay_rows
+                if r.get("kind") == "stores_staff"
+                and r.get("category") == "employed_unpaid_shadow")
+            # Identity: gross due = paid (current + arrears
+            # repaid) + delta-arrears; unpaid filed net.
             _add("store_warehouse_payroll",
-                 due=_pay_paid + _pay_unpaid, paid=_pay_paid,
-                 unpaid=_pay_unpaid)
+                 due=_pay_paid + _pay_unpaid_gross - _arr_repaid,
+                 paid=_pay_paid,
+                 unpaid=_pay_unpaid_gross - _arr_repaid)
+            # Junior arrears ledger: cum unpaid = live balance.
+            _add("store_payroll_arrears", due=_arr_accrued,
+                 paid=_arr_repaid,
+                 unpaid=_arr_accrued - _arr_repaid)
+            _whc = sum(
+                1 for _c in (getattr(getattr(
+                    self._companies, "registry", None),
+                    "companies", {}) or {}).values()
+                if getattr(_c, "would_have_closed_day", None)
+                == int(self.day))
+            _add("store_would_have_closed", due=float(_whc))
             # H3 food checkout: due filled in waterfall below
             # from today's paid-channel store diffs; socket
             # name kept as mirror, free draw priced filed.
