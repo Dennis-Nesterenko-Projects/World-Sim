@@ -314,8 +314,9 @@ WAGE_PER_DAY = 2.0
 # store formation (seed row). H3 FAIL panel 2026-12-25: store
 # payroll debits only cash above this principal (inventory
 # principal senior to payroll); unpaid accrues junior arrears.
-# Existing seed amount named, no new dial. Sunset: re-ruled at
-# Step 3 FIRMS dispatch, never precedent for other kinds.
+# Existing seed amount named, no new dial. Sunset discharged
+# Step 3 FIRMS panel 6284: 6282 form kept, never precedent
+# for other kinds (generators get no seed/floor).
 STORE_SEED_PRINCIPAL = 1000.0
 # Distress grace period for market companies and waste haulers:
 # 10 days of negative cash before bankruptcy (utilities keep a
@@ -664,6 +665,10 @@ class CompanyRegistry:
 
 class CompaniesWorld:
     """JusticeWorld plus companies, bracket taxes, utilities."""
+
+    # Step 3 FIRMS (6284): _firms_off True = parent form
+    # (grid generators bankruptcy-exempt, no estate rows).
+    _firms_off = False
 
     def __init__(self, seed: int = 20261024, countries=None):
         self.seed = seed
@@ -1744,16 +1749,22 @@ class CompaniesWorld:
         # members that their own corporation could have saved.)
         self._corp_cash_moves()
         # Distress / bankruptcy (proved in tests; may fire in run).
-        # Grid generator/distributor companies are exempt from
-        # bankruptcy: their cash is backbone grid cash (a live
-        # backbone operation backs them through source_id), and
-        # the backbone already has a maintenance fallback for
-        # them; closing a distributor would break the grid, not
-        # fix it. A market distributor carries no source_id: it
-        # is a standalone company and goes through distress
-        # like any other company (Gap 2).
+        # Step 3 FIRMS (6284): grid generators enter distress
+        # like every other firm -- sustained negative cash
+        # retires the plant (estate row in _bankrupt, salvage/
+        # displaced via _close_operation, replacement via
+        # try_form_generator + F1 gate). Grid distributor stays
+        # exempt, named utility-of-last-resort: its replacement
+        # is shortfall-gated and closure could strand the
+        # household power-paid leg with no re-formation;
+        # re-panel if its cash is negative >= grace days.
+        # A market distributor carries no source_id: standalone,
+        # distress like any other company (Gap 2).
         for comp in self.operating_companies():
-            if comp.kind in ("generator", "distributor") and comp.source_id:
+            if comp.kind == "distributor" and comp.source_id:
+                continue
+            if (comp.kind == "generator" and comp.source_id
+                    and getattr(self, "_firms_off", False)):
                 continue
             if comp.cash < 0:
                 comp.distress_days += 1
@@ -2098,6 +2109,30 @@ class CompaniesWorld:
         exchange layer, which delists it), listing removed there.
         """
         comp.status = "closed"
+        # Step 3 FIRMS estate filing (6284, generator only):
+        # negative cash is a filed write-off, never silent,
+        # minted, pooled, or treasury-credited. Company and
+        # operation ledgers both named (mirror delta means
+        # they diverge); balances persist on the closed
+        # company record, the operation record is deleted by
+        # _close_operation below. Lazy rows: checkpoint HELD.
+        if comp.kind == "generator" and comp.source_id:
+            _op = self.cw.operations.get(comp.source_id)
+            _op_cash = float(_op.cash) if _op is not None else 0.0
+            _rows = getattr(self, "firm_estate_rows_cum", None)
+            if _rows is None:
+                _rows = self.firm_estate_rows_cum = []
+            _rows.append({
+                "day": int(self.day), "town": str(comp.town),
+                "company_id": str(comp.entity_id),
+                "kind": str(comp.kind),
+                "source_id": str(comp.source_id),
+                "comp_cash": float(comp.cash),
+                "op_cash": _op_cash,
+                "comp_writeoff": -min(float(comp.cash), 0.0),
+                "op_writeoff": -min(_op_cash, 0.0),
+                "distress_days": int(comp.distress_days),
+                "reason": str(reason)})
         # Close the underlying backbone entity too, so it stops
         # generating margins/revenue and its workers are displaced
         # by the backbone's own closure machinery (not deleted).
