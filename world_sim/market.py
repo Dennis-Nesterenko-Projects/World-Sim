@@ -1566,6 +1566,32 @@ class MarketWorld:
         _pay(f"town_{town.lower()}", rates["town"], "town")
         return credits, skipped_by_level
 
+
+    def _store_arrears(self, buyer):
+        """(store Company, payroll arrears balance) or (None, 0).
+        H3 closure panel 2026-12-25: accrued wage arrears reserve
+        cash against NEW inventory buys (reorder cap
+        max(0, cash - arrears)); reserve = arrears balance itself,
+        no new constant. Queue exists only when household
+        payments live, so payments-off is parent-exact."""
+        comp = None
+        fac = getattr(buyer, "facility", None)
+        if fac is not None and getattr(fac, "kind", "") == "store":
+            comp = buyer._company()
+        elif getattr(buyer, "kind", "") == "store":
+            comp = buyer
+        if comp is None:
+            return None, 0.0
+        return comp, sum(
+            amt for _d, amt in getattr(
+                comp, "payroll_arrears_queue", []) or [])
+
+    def _reorder_cash(self, buyer) -> float:
+        comp, arrears = self._store_arrears(buyer)
+        if comp is None:
+            return float(buyer.cash)
+        return max(0.0, float(comp.cash) - arrears)
+
     def _transfer(self, buyer, seller, amount: float, town: str,
                   kind: str, row_extra=None) -> tuple:
         """Company -> company sale at `amount`, tax split to tiers.
@@ -1592,8 +1618,18 @@ class MarketWorld:
         if amount <= 0.0 or buyer is None or seller is None:
             return 0.0, 0.0
         paid = float(amount)
+        _reserve = {}
         if not isinstance(buyer, _GovernmentBuyer):
-            paid = min(float(amount), max(0.0, float(buyer.cash)))
+            _comp, _arr = self._store_arrears(buyer)
+            if _comp is not None and _arr > 0:
+                _cap = max(0.0, float(_comp.cash) - _arr)
+                _reserve = {"buyer_cash_before": float(_comp.cash),
+                            "arrears_before": _arr,
+                            "reorder_cap": _cap}
+                paid = min(float(amount), _cap)
+            else:
+                paid = min(float(amount),
+                           max(0.0, float(buyer.cash)))
         total_rate, rates = self._tax_rate_total(town)
         # Resale exemption (6139). _successor_off means the
         # pre-successor world exact, so it also disables the
@@ -1624,6 +1660,7 @@ class MarketWorld:
             "tier_credits": dict(_credits),
             "tier_skipped": dict(_skipped_levels),
             "exemption_disabled": _exemption_off,
+            **_reserve,
             **(row_extra or {})})
         self.mkt_paid_total += paid
         self.mkt_received_net_total += paid - tax
@@ -3088,7 +3125,7 @@ class MarketWorld:
                     if (_cap_buyer is not None
                             and not isinstance(_cap_buyer, _GovernmentBuyer)):
                         take = min(take, max(
-                            0.0, float(_cap_buyer.cash) / clearing))
+                            0.0, self._reorder_cash(_cap_buyer) / clearing))
                 # Lumber+metal fix-1 (credit-at-fill, re-rule Q4):
                 # a warehouse fill never exceeds the facility's
                 # remaining capacity at fill time, so fills ==
@@ -3377,7 +3414,7 @@ class MarketWorld:
                         and not getattr(self, "_tc1_pre_fix_control", False)):
                     delivered = min(
                         delivered,
-                        max(0.0, float(buyer_comp.cash) / c.price))
+                        max(0.0, self._reorder_cash(buyer_comp) / c.price))
                 shortfall = order - delivered
                 _seller_missed = order - min(order, avail)
                 _buyer_missed = min(order, avail) - delivered
@@ -3462,7 +3499,7 @@ class MarketWorld:
                         and not getattr(self, "_tc1_pre_fix_control", False)):
                     delivered = min(
                         delivered,
-                        max(0.0, float(buyer_comp.cash) / c.price))
+                        max(0.0, self._reorder_cash(buyer_comp) / c.price))
                 shortfall = order - delivered
                 _seller_missed = order - min(order, avail)
                 _buyer_missed = min(order, avail) - delivered
@@ -4006,7 +4043,7 @@ class MarketWorld:
                     if (_cap_buyer is not None
                             and not isinstance(_cap_buyer, _GovernmentBuyer)):
                         take = min(take, max(
-                            0.0, float(_cap_buyer.cash) / clearing))
+                            0.0, self._reorder_cash(_cap_buyer) / clearing))
                 # Lumber+metal fix-1 (credit-at-fill, re-rule Q4):
                 # a warehouse fill never exceeds the facility's
                 # remaining capacity at fill time, so fills ==
@@ -4070,7 +4107,7 @@ class MarketWorld:
                         _store_buyer.facility, good))
                     if _retail > 0:
                         take = min(take, max(
-                            0.0, float(_store_buyer.cash) / _retail))
+                            0.0, self._reorder_cash(_store_buyer) / _retail))
                     if take <= 0:
                         continue
                     paid, tax = self._transfer(
@@ -5559,7 +5596,7 @@ class MarketWorld:
                 room = self.cw.warehouse_capacity_remaining(store, good)
                 store_caps[store.entity_id] = {"shelf_room": room}
                 capacity = min(
-                    room, max(0.0, float(owner.cash) / c.price))
+                    room, max(0.0, self._reorder_cash(owner) / c.price))
                 avail = (min(dist.stock, handled_left())
                          if basis > 0 else 0.0)
                 qty, deliveries = self._sc_plan_tranche(
@@ -5589,7 +5626,7 @@ class MarketWorld:
                                       {"shelf_room": room})
                 qty = min(
                     dist.stock, handled_left(), room,
-                    max(0.0, float(owner.cash) / spot_price))
+                    max(0.0, self._reorder_cash(owner) / spot_price))
                 if qty <= 0:
                     continue
                 store_flow[store.entity_id][1] += settle_sell(

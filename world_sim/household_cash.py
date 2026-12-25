@@ -1397,17 +1397,26 @@ class HouseholdCashWorld:
                             _floor = (STORE_SEED_PRINCIPAL
                                       if _is_store else 0.0)
                             _cash_before = float(comp.cash)
-                            _avail = max(_cash_before - _floor, 0.0)
                             _queue = getattr(
                                 comp, "payroll_arrears_queue", None)
                             if _queue is None:
                                 _queue = comp.payroll_arrears_queue = []
                             _arrears_before = sum(
                                 amt for _d, amt in _queue)
+                            # H3 closure panel 2026-12-25 (2-1,
+                            # one attempt): arrears senior to
+                            # reorder -- market reorder spend
+                            # capped max(0, cash - arrears), so
+                            # reserved cash reaches payroll.
+                            # Arrears repayment debits reserved
+                            # cash below floor (arrears portion
+                            # only); current payroll still only
+                            # above floor. Warehouse unchanged.
                             arrears_repaid = 0.0
-                            if _is_store and _avail > 0 and _queue:
+                            if _is_store and _queue:
                                 arrears_repaid = min(
-                                    _avail, _arrears_before)
+                                    max(_cash_before, 0.0),
+                                    _arrears_before)
                                 _left = arrears_repaid
                                 while _left > 1e-12 and _queue:
                                     _qd, _qa = _queue[0]
@@ -1418,7 +1427,8 @@ class HouseholdCashWorld:
                                         _queue[0] = (_qd, _qa - _left)
                                         _left = 0.0
                                 comp.cash -= arrears_repaid
-                                _avail -= arrears_repaid
+                            _avail = max(
+                                float(comp.cash) - _floor, 0.0)
                             paid_gross = min(_avail, gross)
                             comp.cash -= paid_gross
                             comp.wages_total = float(getattr(
@@ -1442,16 +1452,24 @@ class HouseholdCashWorld:
                                         0.0)), _bal)
                                 # Would-have-closed counter
                                 # (dissent fallback, binding):
-                                # arrears > principal OR 90
-                                # consecutive unpaid days.
-                                # Measured Step 3 trigger, no
-                                # closure here.
+                                # arrears > principal OR oldest
+                                # arrears lot unpaid 90 days.
+                                # Age form, not current-unpaid
+                                # streak: under arrears-senior
+                                # ordering current wages settle
+                                # one day lagged via arrears, so
+                                # streak fires on a paying store;
+                                # lot age is the zombie measure
+                                # (floor form age 346d). Streak
+                                # still filed above.
+                                _oldest_age = (
+                                    int(self.day) - _queue[0][0]
+                                    if _queue else 0)
                                 if not getattr(
                                         comp, "would_have_closed_day",
                                         None) and (
                                         _bal > STORE_SEED_PRINCIPAL
-                                        or comp.payroll_unpaid_streak
-                                        >= 90):
+                                        or _oldest_age >= 90):
                                     comp.would_have_closed_day = \
                                         int(self.day)
                             _extra = {
@@ -1462,6 +1480,9 @@ class HouseholdCashWorld:
                                 "arrears_repaid": arrears_repaid,
                                 "arrears_after": sum(
                                     a for _d, a in _queue),
+                                "reorder_cap": max(
+                                    0.0, _cash_before
+                                    - _arrears_before),
                                 "cash_after": float(comp.cash)}
                             if arrears_repaid > 0:
                                 self.ledger.record_shadow_wage(
