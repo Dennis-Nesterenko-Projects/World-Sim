@@ -237,9 +237,20 @@ def validate_food(market, food, ledger=None):
                         f"{r.get('kind')!r} day {r.get('day')}")
     for r in reimb_rows:
         day, town = int(r["day"]), r["town"]
-        if not _close(r["family_debit"], float(r["store_credit"])
+        # H3: households pay checkout, family debit dies
+        # (0 exact, household_debit carries paid). Legacy
+        # rows carry family_debit only.
+        if "household_debit" in r:
+            debit = float(r["household_debit"])
+            if float(r.get("family_debit", 0.0)) != 0.0:
+                gaps.append(f"food validator: family debit "
+                            f"nonzero on household row "
+                            f"day {day} {town}")
+        else:
+            debit = float(r["family_debit"])
+        if not _close(debit, float(r["store_credit"])
                       + float(r["tax_credit"])):
-            gaps.append(f"food validator: family debit != store + "
+            gaps.append(f"food validator: debit != store + "
                         f"tax day {day} {town}")
         rates = sum(float(v) for v in
                     (r.get("tier_rates") or {}).values())
@@ -258,7 +269,7 @@ def validate_food(market, food, ledger=None):
                       float(r["dist_base"]) * rates):
             gaps.append(f"food validator: tax_due on whole diff "
                         f"(spot double-taxed?) day {day} {town}")
-        if float(r["family_debit"]) > float(r["due"]) + TOL:
+        if debit > float(r["due"]) + TOL:
             gaps.append(f"food validator: families overpaid day "
                         f"{day} {town}")
         if not _close(float(r["base"]) - float(r["store_credit"]),
