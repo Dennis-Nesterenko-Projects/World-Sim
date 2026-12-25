@@ -579,8 +579,13 @@ class CashDebitReader:
                 # food town-day must not fake a reader gap.
                 _unf = getattr(self.ledger,
                                "_store_unfunded_by_day_town", {}) or {}
+                # H3: food base is household-paid, not family;
+                # family rows reconcile retail only.
+                _fb = getattr(self.ledger,
+                              "_h3_food_base_by_day_town", {}) or {}
                 want = (store_diff.get(town, 0.0)
-                        - float(_unf.get((int(day), town), 0.0)))
+                        - float(_unf.get((int(day), town), 0.0))
+                        - float(_fb.get((int(day), town), 0.0)))
                 d = abs(amount - want)
                 self.maxima["family_to_store_vs_store_sales"] = max(
                     self.maxima["family_to_store_vs_store_sales"], d)

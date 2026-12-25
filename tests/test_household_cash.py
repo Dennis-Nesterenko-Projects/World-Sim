@@ -541,7 +541,9 @@ def test_live_step_debits_family_to_store_on_published_rows():
     _short = sum(float(_r["base_shortfall"]) for _r in _reimb)
     _short_rows = sum(1 for _r in _reimb
                       if float(_r["base_shortfall"]) > 1e-9)
-    assert abs(paid + _short - pub) <= 1e-6, (paid, _short, pub)
+    # H3: household food store_credit is the third term.
+    _hh = sum(float(_r.get("store_credit", 0.0)) for _r in _reimb)
+    assert abs(paid + _hh + _short - pub) <= 1e-6, (paid, _hh, _short, pub)
     if _short > 1e-9:
         assert _short_rows > 0
     assert not [r for r in world.ledger.debit_rows

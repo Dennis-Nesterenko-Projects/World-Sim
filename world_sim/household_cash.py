@@ -1277,6 +1277,38 @@ class HouseholdCashWorld:
                               "claw": claw})
         return bills
 
+    def _food_free_draw_priced_today(self) -> float:
+        """Remainder, same breath: today's free household food
+        draw (food_chain hh_direct units) priced at market
+        food clearing, filed never charged -- no seller bought
+        that stock, charging it would mint a payee. Solvency
+        claims stay gated until delivered checkout > 0."""
+        food = self._find_obj("FoodChainWorld") \
+            if not hasattr(self, "_food_obj") else self._food_obj
+        self._food_obj = food
+        if food is None or self._market is None:
+            return 0.0
+        price = {}
+        for r in reversed(getattr(self._market, "day_records",
+                                  []) or []):
+            if int(r.day) < int(self.day):
+                break
+            if r.good == "food" and int(r.day) == int(self.day):
+                price[r.town] = float(r.clearing_price or 0.0)
+        total = 0.0
+        for r in reversed(getattr(food, "food_day_rows", [])
+                          or []):
+            if int(r.get("day", -1)) < int(self.day):
+                break
+            if int(r.get("day", -1)) == int(self.day):
+                # hh_direct not published; draw minus paid
+                # shelf minus sales = free component.
+                free = max(0.0, float(r.get("hh_draw", 0.0))
+                           - float(r.get("paid_shelf", 0.0))
+                           - float(r.get("sale_household", 0.0)))
+                total += free * price.get(r.get("town", ""), 0.0)
+        return total
+
     def _shadow_settle_day(self, rent_before, bills=None) -> None:
         """H1 shadow settlement: FTE assignment + income/rent
         shadow rows through the shared waterfall. Nothing cut,
@@ -1324,20 +1356,47 @@ class HouseholdCashWorld:
                             rec.get("withholding", 0.0)),
                         rate_source="published_blended",
                         category="proved_shadow")
+            # H3: store/warehouse payroll unblocks. Staff sits
+            # on the registry Company (fac records carry none,
+            # so H2 employed-unpaid FTE read 0). Live: debit
+            # company cash staff x WAGE_PER_DAY, credit
+            # household income proved form, WH 0 named.
+            # Payments off: employed-unpaid shadow exact.
+            _pay_live = bills is not None
+            _reg = getattr(getattr(self._companies, "registry",
+                                   None), "companies", {}) or {}
             for fac_kind in ("stores", "warehouses"):
                 for fac in getattr(self._companies, fac_kind,
                                    []) or []:
-                    staff = float(getattr(fac, "staff", 0.0) or 0.0)
-                    if staff > 0:
-                        self.ledger.record_shadow_wage(
-                            day=self.day,
-                            town=str(getattr(fac, "town", "")),
-                            kind=f"{fac_kind}_staff",
-                            employer_id=str(getattr(
-                                fac, "entity_id", "")),
-                            gross=0.0, fte=staff,
-                            rate_source="employed_unpaid",
-                            category="employed_unpaid_shadow")
+                    comp = _reg.get(getattr(fac, "company_id", ""))
+                    staff = float(getattr(comp, "staff", 0.0)
+                                  or 0.0) if comp is not None else 0.0
+                    if staff > 0 and getattr(
+                            fac, "status", "") == "operating":
+                        if _pay_live:
+                            from world_sim.companies import (
+                                WAGE_PER_DAY)
+                            gross = staff * WAGE_PER_DAY
+                            comp.cash -= gross
+                            comp.wages_total = float(getattr(
+                                comp, "wages_total", 0.0)) + gross
+                            self.ledger.record_shadow_wage(
+                                day=self.day,
+                                town=str(getattr(fac, "town", "")),
+                                kind=f"{fac_kind}_staff",
+                                employer_id=str(comp.entity_id),
+                                gross=gross, fte=staff,
+                                rate_source="wage_per_day",
+                                category="proved_shadow")
+                        else:
+                            self.ledger.record_shadow_wage(
+                                day=self.day,
+                                town=str(getattr(fac, "town", "")),
+                                kind=f"{fac_kind}_staff",
+                                employer_id=str(comp.entity_id),
+                                gross=0.0, fte=staff,
+                                rate_source="employed_unpaid",
+                                category="employed_unpaid_shadow")
         rows = list(getattr(self.ledger, "shadow_rows_today", []))
         # Safety entitlement shadow rows from fund traces today.
         fund_by = {}
@@ -1384,7 +1443,19 @@ class HouseholdCashWorld:
             _add("employed_unpaid_fte", due=sum(
                 float(r.get("fte", 0.0)) for r in rows
                 if r.get("category") == "employed_unpaid_shadow"))
-            _add("food_socket", due=0.0)
+            _add("store_warehouse_payroll", due=sum(
+                float(r.get("gross", 0.0)) for r in rows
+                if r.get("kind") in ("stores_staff",
+                                     "warehouses_staff")),
+                paid=sum(float(r.get("gross", 0.0)) for r in rows
+                         if r.get("kind") in ("stores_staff",
+                                              "warehouses_staff")))
+            # H3 food checkout: due filled in waterfall below
+            # from today's paid-channel store diffs; socket
+            # name kept as mirror, free draw priced filed.
+            _add("food"); _add("food_socket")
+            _add("food_free_draw_priced",
+                 due=self._food_free_draw_priced_today())
             for _k in ("fares","accommodation","services","media","telecom","transit"):
                 _add(_k)
             self.ledger.h2_bill_rows_today = []
@@ -1522,6 +1593,108 @@ class HouseholdCashWorld:
                            "payees": len(entries)}
                     rows.append(row)
                     self.ledger.h2_bill_rows_cum.append(row)
+                # H3 food checkout, last in CLAIM_ORDER:
+                # households pay today's paid-channel store
+                # food diff (+ distributor-base tax) split per
+                # persons, prepaid-or-cut blocked_by_cash.
+                # Paid split pro-rata store/tax as the family
+                # form it replaces; unpaid borne by store,
+                # tax not charged. Delivered 0 = due 0 named
+                # absent, never need priced as due.
+                for entry in getattr(self, "_h3_food_today",
+                                     []) or []:
+                    if entry["town"] != town:
+                        continue
+                    due_t = float(entry["due"])
+                    if due_t <= 0 or persons_t <= 0:
+                        continue
+                    paid_t = blocked = 0.0
+                    for h in town_hh:
+                        due = due_t * h.persons / persons_t
+                        paid = min(h.cash, due)
+                        h.cash -= paid; paid_t += paid
+                        if paid < due - 1e-12:
+                            blocked += 1
+                    unpaid_t = due_t - paid_t
+                    for _k in ("food", "food_socket"):
+                        s = _slot(_k); s["due"] += due_t
+                        s["paid"] += paid_t
+                        s["unpaid"] += unpaid_t
+                        s["blocked_by_cash"] = s.get(
+                            "blocked_by_cash", 0.0) + blocked
+                    base = float(entry["base"])
+                    store_credit = (paid_t * base / due_t
+                                    if due_t > 0 else 0.0)
+                    tax_credit = paid_t - store_credit
+                    if self._market is not None and store_credit:
+                        _ad = self._market._tc1_store_buyer(
+                            f"store:{town}:{entry['facility']}")
+                        if _ad is not None:
+                            _ad.cash += store_credit
+                    funded_dist = (float(entry["dist_base"])
+                                   * paid_t / due_t
+                                   if due_t > 0 else 0.0)
+                    credits, skipped = ({}, {})
+                    if funded_dist > 0 and entry["rate"] > 0:
+                        credits, skipped = \
+                            self._market._pay_tax_split(
+                                town, "food_retail_tax",
+                                funded_dist, entry["tiers"])
+                    _fb = getattr(self.ledger,
+                                  "_h3_food_base_by_day_town",
+                                  None)
+                    if _fb is None:
+                        _fb = self.ledger.                            _h3_food_base_by_day_town = {}
+                    _fb[(int(self.day), town)] = (
+                        _fb.get((int(self.day), town), 0.0) + base)
+                    row = {"day": int(self.day), "town": town,
+                           "kind": "food",
+                           "facility_id": entry["facility"],
+                           "base": base,
+                           "dist_base": float(entry["dist_base"]),
+                           "funded_dist_base": funded_dist,
+                           "rate": float(entry["rate"]),
+                           "tier_credits": dict(credits),
+                           "tier_skipped": dict(skipped),
+                           "due": due_t, "paid": paid_t,
+                           "unpaid": unpaid_t,
+                           "store_credit": store_credit,
+                           "tax_credit": tax_credit,
+                           "blocked_by_cash": blocked,
+                           "payer": "household"}
+                    if not hasattr(self.ledger,
+                                   "h3_food_rows_cum"):
+                        self.ledger.h3_food_rows_cum = []
+                    self.ledger.h3_food_rows_cum.append(row)
+                    if self._market is not None:
+                        _rr = getattr(
+                            self._market,
+                            "food_reimbursement_rows", None)
+                        if _rr is None:
+                            _rr = self._market.\
+                                food_reimbursement_rows = []
+                        _rr.append({
+                            "day": int(self.day), "town": town,
+                            "facility_id": entry["facility"],
+                            "base": base,
+                            "dist_base": float(
+                                entry["dist_base"]),
+                            "funded_dist_base": funded_dist,
+                            "rate": float(entry["rate"]),
+                            "tier_rates": dict(entry["tiers"]),
+                            "tier_credits": dict(credits),
+                            "tier_skipped": dict(skipped),
+                            "tax_due": float(entry["tax_due"]),
+                            "due": due_t,
+                            "family_debit": 0.0,
+                            "household_debit": paid_t,
+                            "store_credit": store_credit,
+                            "tax_credit": tax_credit,
+                            "base_shortfall": base - store_credit,
+                            "unfunded_due": unpaid_t,
+                            "tax_not_charged": float(
+                                entry["tax_due"]) - tax_credit,
+                            "n_payers": len(town_hh)})
                 continue
             for h in renters:
                 due = (rent_due * pop_share * h.persons
@@ -1693,6 +1866,7 @@ class HouseholdCashWorld:
         if _budget is not None:
             _budget._h2_payments_live = _live
         _bill_before = self._bill_snapshot() if _live else {}
+        self._h3_food_today = []
         self.base.step()
         self.day = int(getattr(self.base, "day", self.day + 1))
         self.ledger.begin_day(self.day)
@@ -1777,7 +1951,32 @@ class HouseholdCashWorld:
                     - _retail_by_fac.get((town, facility), 0.0))
             if abs(diff) <= 1e-9:
                 diff = 0.0
-            if diff > 0.0 and self._market is not None and not getattr(
+            if diff > 0.0 and self._market is not None and _live \
+                    and not getattr(
+                        self._market, "_food_paid_leg_off", False):
+                # H3: household checkout replaces family
+                # town-tax; entry settled in waterfall (food
+                # last), store/tax credited there from paid.
+                _dist_after = {(str(t), str(f)): float(v)
+                               for (t, f), v in (getattr(
+                                   self._market,
+                                   "food_distributor_reimbursement",
+                                   None) or {}).items()}
+                _dist_base = min(diff, max(0.0, _dist_after.get(
+                    (town, facility), 0.0)
+                    - _dist_before.get((town, facility), 0.0)))
+                _rate, _tiers = self._market._tax_rate_total(town)
+                _tax_due = _dist_base * _rate
+                if not hasattr(self, "_h3_food_today"):
+                    self._h3_food_today = []
+                self._h3_food_today.append({
+                    "town": town, "facility": facility,
+                    "base": float(diff),
+                    "dist_base": float(_dist_base),
+                    "rate": float(_rate), "tiers": dict(_tiers),
+                    "tax_due": float(_tax_due),
+                    "due": float(diff + _tax_due)})
+            elif diff > 0.0 and self._market is not None and not getattr(
                     self._market, "_food_paid_leg_off", False):
                 # Food paid leg final tax + funded-partial
                 # (6139/6151, E0 correction 3). The publish diff

@@ -199,8 +199,15 @@ def test_live_shadow_existence_and_identities():
     # over settlement rows (opening cash zero).
     agg = ledger.shadow_settlement_cum
     income = agg.get("income", {}).get("paid", 0.0)
-    claims_paid = math.fsum(v["paid"] for k, v in agg.items()
-                            if k != "income")
+    # H3: payroll is income-side, food_socket mirrors food,
+    # free-draw priced is remainder -- none are claims paid.
+    claims_paid = math.fsum(
+        v["paid"] for k, v in agg.items()
+        if k not in ("income", "store_warehouse_payroll",
+                     "food_socket", "food_free_draw_priced",
+                     "employed_unpaid_fte",
+                     "withholding_destroyed",
+                     "power_interface_minted"))
     assert abs(totals["shadow_cash"]
                - (income - claims_paid)) < 1e-6
     # Employer credits = bill form: ops shadow gross equals the
