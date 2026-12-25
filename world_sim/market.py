@@ -5356,9 +5356,12 @@ class MarketWorld:
                 fac.stock[good] = float(fac.stock.get(good, 0.0)) + qty
                 fac.bought[good] = fac.bought.get(good, 0.0) + qty
                 fac.trade_bought_amount += paid
+                # Epsilon guard: stock_before can sit at
+                # -qty (fp residue), denominator 0.
+                _den = stock_before + qty
                 dist.cost_basis = (
                     (stock_before * basis_before + qty * price)
-                    / (stock_before + qty))
+                    / _den if _den > 1e-12 else basis_before)
                 basis_map = getattr(fac, "cost_basis", None)
                 if basis_map is None:
                     basis_map = fac.cost_basis = {}
@@ -5513,9 +5516,11 @@ class MarketWorld:
             store.stock[good] = store_stock_before + qty
             store.bought[good] = store.bought.get(good, 0.0) + qty
             store.trade_bought_amount += paid
+            _den = store_stock_before + qty
             store_basis_map[good] = (
                 (store_stock_before * store_basis_before
-                 + qty * price) / (store_stock_before + qty))
+                 + qty * price) / _den
+                if _den > 1e-12 else store_basis_before)
             dist.sold_total += qty
             dist.sold_value += qty * price
             dist.cash_ledger += paid - tax
