@@ -3348,8 +3348,31 @@ class CompaniesWorld:
         # capacity exact. Single-link controls keep the shelf.
         _shelf_off = _successor_off(self.cw)
         for town in self.cw.towns:
-            if any(s.town == town for s in self.stores):
-                continue
+            _town_stores = [s for s in self.stores
+                            if s.town == town]
+            _replacement = False
+            if _town_stores:
+                # H3 closure fallback (register 6282): a
+                # replacement may form only after an H3
+                # counter closure in this town (filed
+                # h3_closure_day, payments-live only, so
+                # payments-off parent form exact), no
+                # operating/building store, and a distributor
+                # present in town. Demand bar below unchanged.
+                if any(s.status in ("operating", "building")
+                       for s in _town_stores):
+                    continue
+                if not any(getattr(
+                        self.registry.companies.get(s.company_id),
+                        "h3_closure_day", None)
+                        for s in _town_stores):
+                    continue
+                if not any(
+                        c.kind == "distributor" and c.town == town
+                        and c.status != "closed"
+                        for c in self.registry.companies.values()):
+                    continue
+                _replacement = True
             share = float(getattr(
                 self.cw, "food_hunger_share_prev", {}).get(town, 0.0))
             need = float(town_population(self.cw.towns[town])) * 0.10
@@ -3399,6 +3422,12 @@ class CompaniesWorld:
                 sponsor_cash_before=_sb,
                 sponsor_cash_after=_sa, formed_reason="")
             comp.cash += STORE_SEED_PRINCIPAL
+            if _replacement:
+                # Floor dies for replacement (6282): payroll
+                # prepaid-or-cut senior, seed mint filed in
+                # sponsor row above, generation filed here.
+                comp.store_replacement = True
+                comp.store_generation = len(_town_stores) + 1
             self.stores.append(Store(
                 company_id=comp.entity_id, town=town,
                 formed_day=self.day))

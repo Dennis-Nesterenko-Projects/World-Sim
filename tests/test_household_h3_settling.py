@@ -83,19 +83,12 @@ def test_h3_payroll_live_and_food_identity():
         for grows in groups.values():
             r0 = grows[0]
             assert r0["floor"] == 1000.0
-            paid_day = sum(r["gross"] for r in grows)
-            # Arrears-senior (closure panel): arrears repaid
-            # may debit below floor, capped at cash_before;
-            # current portion only above floor after arrears.
-            assert r0["arrears_repaid"] <= max(
-                r0["cash_before"], 0.0) + 1e-9
-            assert paid_day - r0["arrears_repaid"] <= max(
-                r0["cash_before"] - r0["arrears_repaid"]
-                - r0["floor"], 0.0) + 1e-9
-            assert r0["cash_after"] >= -1e-9
-            assert abs(r0["reorder_cap"] - max(
-                0.0, r0["cash_before"]
-                - r0["arrears_before"])) < 1e-9
+            paid_day = sum(r["gross"] for r in grows
+                           if not r.get("estate"))
+            assert paid_day <= max(
+                r0["cash_before"] - r0["floor"], 0.0) + 1e-9
+            assert r0["cash_after"] >= min(
+                r0["cash_before"], r0["floor"]) - 1e-9
             assert abs(r0["arrears_after"] - r0["arrears_before"]
                        - r0["unpaid"] + r0["arrears_repaid"]) < 1e-9
         housing = w._find_obj("HousingWorld")
@@ -127,10 +120,9 @@ def test_h3_food_checkout_scenario_teeth():
     assert row["facility_id"] == "scenario"
     assert abs(row["paid"] - row["store_credit"]
                - row["tax_credit"]) < 1e-6
-    # Arrears-senior teeth: cash $1010, arrears $100 repaid
-    # from reserved cash below $1000 floor; current payroll
-    # above floor only (0 here), unpaid accrues junior.
-    # Closed comp debit 0.
+    # Floor/arrears teeth: cash $1010, arrears $100 senior to
+    # current payroll, repaid only above $1000 principal;
+    # current unpaid accrues junior. Closed comp debit 0.
     comp = next(c for c in w._companies.registry.companies.values()
                 if c.kind == "store" and c.staff > 0
                 and c.status != "closed")
@@ -139,29 +131,73 @@ def test_h3_food_checkout_scenario_teeth():
     comp.payroll_arrears_queue = [(1, 100.0)]
     comp.payroll_unpaid_streak = 0
     w._shadow_settle_day(rent_before, bills=[])
-    assert abs(comp.cash - 910.0) < 1e-9
+    assert abs(comp.cash - 1000.0) < 1e-9
     assert abs(sum(a for _d, a in comp.payroll_arrears_queue)
-               - gross) < 1e-9
+               - (90.0 + gross)) < 1e-9
     repaid = [r for r in w.ledger.shadow_rows_cum
               if r.get("rate_source") == "payroll_arrears"
               and r["employer_id"] == str(comp.entity_id)]
-    assert repaid and abs(repaid[-1]["gross"] - 100.0) < 1e-9
+    assert repaid and abs(repaid[-1]["gross"] - 10.0) < 1e-9
     assert repaid[-1]["payer_id"] == str(comp.entity_id)
     assert repaid[-1]["payee"] == "household"
-    # Reorder-bypass tamper red: store cash $100, arrears
-    # $60 reserve -> inventory transfer capped at $40,
-    # reserve row filed; arrears forge cannot spend reserve.
-    seller = next(c for c in w._companies.registry.companies.values()
-                  if c.kind == "warehouse")
+    # Closure teeth (6282 fallback): streak 89 + unpaid day
+    # -> counter fires actual closure; estate cash pays
+    # arrears claim, write-off identity, stock to loss,
+    # queue cleared only via estate+writeoff (erase tamper
+    # red), closed debit 0 after.
+    fac = w._companies.cw.facilities[comp.entity_id]
+    fac.status = "operating"
+    fac.stock["food"] = 7.0
+    comp.cash = 600.0
+    comp.payroll_arrears_queue = [(1, 540.0)]
+    comp.payroll_unpaid_streak = 89
+    comp.would_have_closed_day = None
+    w._shadow_settle_day(rent_before, bills=[])
+    assert comp.status == "closed" and fac.status == "closed"
+    assert comp.h3_closure_day == w.day
+    crow = w.ledger.h3_closure_rows_cum[-1]
+    assert abs(crow["arrears_at_closure"] - (540.0 + gross)) < 1e-9
+    assert abs(crow["estate_paid"] - (540.0 + gross)) < 1e-9
+    assert crow["writeoff"] == 0.0
+    assert abs(crow["estate_paid"] + crow["writeoff"]
+               - crow["arrears_at_closure"]) < 1e-9
+    assert fac.stock["food"] == 0.0 and fac.loss["food"] >= 7.0
+    assert comp.payroll_arrears_queue == []
+    assert abs(comp.cash - (600.0 - 540.0 - gross)) < 1e-9
+    # Write-off form: estate short -> remainder filed loss.
+    comp2 = next(c for c in w._companies.registry.companies.values()
+                 if c.kind == "store" and c is not comp
+                 and c.status != "closed")
+    fac2 = w._companies.cw.facilities[comp2.entity_id]
+    fac2.status = "operating"
+    comp2.cash = 100.0
+    comp2.payroll_arrears_queue = [(1, 540.0)]
+    comp2.payroll_unpaid_streak = 89
+    comp2.would_have_closed_day = None
+    gross2 = comp2.staff * 2.0
+    w._shadow_settle_day(rent_before, bills=[])
+    crow2 = w.ledger.h3_closure_rows_cum[-1]
+    assert comp2.status == "closed"
+    assert abs(crow2["estate_paid"] - 100.0) < 1e-9
+    assert abs(crow2["writeoff"]
+               - (540.0 + gross2 - 100.0)) < 1e-9
+    # Replacement teeth: floor dies, payroll senior --
+    # arrears repaid first, current paid, no floor hold.
+    comp.status = "operating"
+    fac.status = "operating"
+    for _st in w._companies.stores:
+        if _st.company_id == comp.entity_id:
+            _st.status = "operating"
+    comp.store_replacement = True
+    comp.staff = 3.0
     comp.cash = 100.0
     comp.payroll_arrears_queue = [(1, 60.0)]
-    paid, _tax = w._market._transfer(
-        comp, seller, 100.0, comp.town, "successor_store_sale")
-    assert abs(paid - 40.0) < 1e-9
-    assert abs(comp.cash - 60.0) < 1e-9
-    _rrow = w._market.transfer_tax_rows[-1]
-    assert _rrow["arrears_before"] == 60.0
-    assert _rrow["reorder_cap"] == 40.0
+    comp.payroll_unpaid_streak = 0
+    comp.would_have_closed_day = None
+    comp.h3_closure_day = None
+    w._shadow_settle_day(rent_before, bills=[])
+    assert abs(comp.cash - 34.0) < 1e-9
+    assert comp.payroll_arrears_queue == []
     comp.status = "closed"
     comp.cash = 5000.0
     comp.payroll_arrears_queue = [(1, 50.0)]

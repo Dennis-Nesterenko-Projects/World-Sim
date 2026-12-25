@@ -1394,29 +1394,30 @@ class HouseholdCashWorld:
                             # Closed comp skipped above: debit 0,
                             # arrears stranded + filed.
                             _is_store = fac_kind == "stores"
+                            # Closure fallback (6282): floor
+                            # kept for first store until counter
+                            # closure; floor dies for
+                            # replacement (prepaid-or-cut senior,
+                            # arrears ledger kept). Arrears-
+                            # senior reorder attempt STOPPED
+                            # 11d6b88b, reverted.
+                            _replacement = bool(getattr(
+                                comp, "store_replacement", False))
                             _floor = (STORE_SEED_PRINCIPAL
-                                      if _is_store else 0.0)
+                                      if _is_store
+                                      and not _replacement else 0.0)
                             _cash_before = float(comp.cash)
+                            _avail = max(_cash_before - _floor, 0.0)
                             _queue = getattr(
                                 comp, "payroll_arrears_queue", None)
                             if _queue is None:
                                 _queue = comp.payroll_arrears_queue = []
                             _arrears_before = sum(
                                 amt for _d, amt in _queue)
-                            # H3 closure panel 2026-12-25 (2-1,
-                            # one attempt): arrears senior to
-                            # reorder -- market reorder spend
-                            # capped max(0, cash - arrears), so
-                            # reserved cash reaches payroll.
-                            # Arrears repayment debits reserved
-                            # cash below floor (arrears portion
-                            # only); current payroll still only
-                            # above floor. Warehouse unchanged.
                             arrears_repaid = 0.0
-                            if _is_store and _queue:
+                            if _is_store and _avail > 0 and _queue:
                                 arrears_repaid = min(
-                                    max(_cash_before, 0.0),
-                                    _arrears_before)
+                                    _avail, _arrears_before)
                                 _left = arrears_repaid
                                 while _left > 1e-12 and _queue:
                                     _qd, _qa = _queue[0]
@@ -1427,8 +1428,7 @@ class HouseholdCashWorld:
                                         _queue[0] = (_qd, _qa - _left)
                                         _left = 0.0
                                 comp.cash -= arrears_repaid
-                            _avail = max(
-                                float(comp.cash) - _floor, 0.0)
+                                _avail -= arrears_repaid
                             paid_gross = min(_avail, gross)
                             comp.cash -= paid_gross
                             comp.wages_total = float(getattr(
@@ -1450,26 +1450,17 @@ class HouseholdCashWorld:
                                     float(getattr(
                                         comp, "payroll_arrears_max",
                                         0.0)), _bal)
-                                # Would-have-closed counter
-                                # (dissent fallback, binding):
-                                # arrears > principal OR oldest
-                                # arrears lot unpaid 90 days.
-                                # Age form, not current-unpaid
-                                # streak: under arrears-senior
-                                # ordering current wages settle
-                                # one day lagged via arrears, so
-                                # streak fires on a paying store;
-                                # lot age is the zombie measure
-                                # (floor form age 346d). Streak
-                                # still filed above.
-                                _oldest_age = (
-                                    int(self.day) - _queue[0][0]
-                                    if _queue else 0)
+                                # Closure trigger (6282 fallback):
+                                # existing counter becomes actual
+                                # -- arrears > principal OR 90
+                                # consecutive unpaid days. Fires
+                                # below after today's rows filed.
                                 if not getattr(
                                         comp, "would_have_closed_day",
                                         None) and (
                                         _bal > STORE_SEED_PRINCIPAL
-                                        or _oldest_age >= 90):
+                                        or comp.payroll_unpaid_streak
+                                        >= 90):
                                     comp.would_have_closed_day = \
                                         int(self.day)
                             _extra = {
@@ -1480,9 +1471,6 @@ class HouseholdCashWorld:
                                 "arrears_repaid": arrears_repaid,
                                 "arrears_after": sum(
                                     a for _d, a in _queue),
-                                "reorder_cap": max(
-                                    0.0, _cash_before
-                                    - _arrears_before),
                                 "cash_after": float(comp.cash)}
                             if arrears_repaid > 0:
                                 self.ledger.record_shadow_wage(
@@ -1519,6 +1507,121 @@ class HouseholdCashWorld:
                                     rate_source="employed_unpaid",
                                     category="employed_unpaid_shadow",
                                     extra=dict(_extra))
+                            if _is_store and getattr(
+                                    comp, "would_have_closed_day",
+                                    None) == int(self.day) and not getattr(
+                                    comp, "h3_closure_day", None):
+                                # Liquidation: estate cash pays
+                                # arrears wage claim first,
+                                # remainder write-off filed
+                                # household loss, never minted/
+                                # pooled. Stock disposition to
+                                # facility loss (identity kept),
+                                # staff released, debit 0 after.
+                                _bal_close = sum(
+                                    a for _d, a in _queue)
+                                _estate_paid = min(
+                                    max(float(comp.cash), 0.0),
+                                    _bal_close)
+                                _writeoff = _bal_close - _estate_paid
+                                comp.cash -= _estate_paid
+                                comp.wages_total = float(getattr(
+                                    comp, "wages_total", 0.0)) \
+                                    + _estate_paid
+                                _cwfac = (getattr(
+                                    getattr(self._companies, "cw",
+                                            None), "facilities", {})
+                                    or {}).get(comp.entity_id)
+                                _stock = dict(getattr(
+                                    _cwfac, "stock", {}) or {})
+                                if _cwfac is not None:
+                                    _loss = getattr(
+                                        _cwfac, "loss", None)
+                                    if _loss is None:
+                                        _loss = _cwfac.loss = {}
+                                    for _g, _q in _stock.items():
+                                        if _q:
+                                            _loss[_g] = (
+                                                _loss.get(_g, 0.0)
+                                                + _q)
+                                            _cwfac.stock[_g] = 0.0
+                                    _cwfac.status = "closed"
+                                _crow = {
+                                    "day": int(self.day),
+                                    "town": str(getattr(
+                                        fac, "town", "")),
+                                    "company_id": str(
+                                        comp.entity_id),
+                                    "generation": int(getattr(
+                                        comp, "store_generation",
+                                        1)),
+                                    "arrears_at_closure": _bal_close,
+                                    "estate_paid": _estate_paid,
+                                    "writeoff": _writeoff,
+                                    "stock_disposition": _stock,
+                                    "cash_after": float(comp.cash),
+                                    "staff_released": staff}
+                                _crows = getattr(
+                                    self.ledger,
+                                    "h3_closure_rows_cum", None)
+                                if _crows is None:
+                                    _crows = (self.ledger
+                                              .h3_closure_rows_cum) = []
+                                _crows.append(_crow)
+                                if _estate_paid > 0:
+                                    self.ledger.record_shadow_wage(
+                                        day=self.day,
+                                        town=_crow["town"],
+                                        kind="stores_staff",
+                                        employer_id=str(
+                                            comp.entity_id),
+                                        gross=_estate_paid, fte=0.0,
+                                        rate_source=(
+                                            "payroll_arrears"),
+                                        category="proved_shadow",
+                                        extra={
+                                            "unpaid": 0.0,
+                                            "cash_before": (
+                                                float(comp.cash)
+                                                + _estate_paid),
+                                            "floor": _floor,
+                                            "arrears_before": (
+                                                _bal_close),
+                                            "arrears_repaid": (
+                                                _estate_paid),
+                                            "arrears_after": 0.0,
+                                            "cash_after": float(
+                                                comp.cash),
+                                            "estate": True,
+                                            "payer_id": str(
+                                                comp.entity_id),
+                                            "payee": "household"})
+                                comp.payroll_arrears_queue = []
+                                comp.h3_closure_day = int(self.day)
+                                comp.status = "closed"
+                                fac.status = "closed"
+                                for _st in getattr(
+                                        self._companies, "stores",
+                                        []) or []:
+                                    if _st.company_id == \
+                                            comp.entity_id:
+                                        _st.status = "closed"
+                                _led = (getattr(
+                                    getattr(self._companies, "cw",
+                                            None), "ledgers", {})
+                                    or {}).get(_crow["town"])
+                                if _led is not None:
+                                    _led.employed_lab = max(
+                                        0.0, _led.employed_lab
+                                        - float(getattr(
+                                            comp, "staff_lab", 0.0)))
+                                    _led.employed_skilled = max(
+                                        0.0, _led.employed_skilled
+                                        - float(getattr(
+                                            comp, "staff_skilled",
+                                            0.0)))
+                                comp.staff = 0.0
+                                comp.workforce = 0.0
                         else:
                             self.ledger.record_shadow_wage(
                                 day=self.day,
@@ -1595,10 +1698,21 @@ class HouseholdCashWorld:
                  due=_pay_paid + _pay_unpaid_gross - _arr_repaid,
                  paid=_pay_paid,
                  unpaid=_pay_unpaid_gross - _arr_repaid)
-            # Junior arrears ledger: cum unpaid = live balance.
+            # Arrears ledger: cum unpaid = live balance;
+            # closure write-off filed, never minted.
+            _close_today = [r for r in getattr(
+                self.ledger, "h3_closure_rows_cum", []) or []
+                if r["day"] == int(self.day)]
+            _writeoff_today = sum(
+                r["writeoff"] for r in _close_today)
             _add("store_payroll_arrears", due=_arr_accrued,
                  paid=_arr_repaid,
-                 unpaid=_arr_accrued - _arr_repaid)
+                 unpaid=(_arr_accrued - _arr_repaid
+                         - _writeoff_today))
+            _add("store_arrears_writeoff",
+                 due=_writeoff_today)
+            _add("store_closures",
+                 due=float(len(_close_today)))
             _whc = sum(
                 1 for _c in (getattr(getattr(
                     self._companies, "registry", None),
