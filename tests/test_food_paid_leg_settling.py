@@ -241,6 +241,7 @@ def test_cant_pay_partial_store_bears_shortfall():
     fams = [NS(entity_id="family_0001", town=TOWN, cash=100.0),
             NS(entity_id="family_0002", town=TOWN, cash=180.88)]
     w._families_by_town = lambda: {TOWN: list(reversed(fams))}
+    w._payments_off = True  # H3: legacy family form = off-switch
     w.step()
     # Town cash 280.88 = exactly half the 561.76 due.
     row, = m.food_reimbursement_rows

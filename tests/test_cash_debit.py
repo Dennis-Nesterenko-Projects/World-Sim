@@ -111,8 +111,11 @@ def test_live_publish_wiring_family_to_store_rows_and_reader_identity():
     for town, total in by_town.items():
         row_total = sum(float(r["amount"]) for r in rows
                         if r["town"] == town)
-        assert abs(row_total + _short_by_town.get(town, 0.0)
-                   - total) <= 1e-6, (town, row_total, total)
+        # H3: household food store_credit third term.
+        _hh = sum(float(_r.get("store_credit", 0.0))
+                  for _r in _reimb if _r["town"] == town)
+        assert abs(row_total + _hh + _short_by_town.get(town, 0.0)
+                   - total) <= 1e-6, (town, row_total, _hh, total)
     if sum(_short_by_town.values()) > 1e-9:
         assert _short_rows > 0
         assert world.ledger.anomalies
