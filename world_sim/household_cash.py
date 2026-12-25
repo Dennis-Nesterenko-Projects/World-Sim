@@ -1070,6 +1070,11 @@ class HouseholdCashWorld:
     # apply_wage_trace_entry) but no setter; without this line
     # P1b is vacuous in-run and G2 cannot hold.
     wage_credit_to_families = True
+    # H2 (6279): _income_off/_payments_off parent-exact whole
+    # lane. Both True = H1 inert shadow exact; _payments_off
+    # alone = +income rung; both False = live billing.
+    _income_off = False
+    _payments_off = False
 
     def __init__(self, seed: int = 20261024, base: Any = None):
         if base is None:
@@ -1189,7 +1194,90 @@ class HouseholdCashWorld:
                 except Exception:
                     pass
 
-    def _shadow_settle_day(self, rent_before) -> None:
+    def _bill_layers(self):
+        layers = getattr(self, "_h2_layers", None)
+        if layers is None:
+            layers = self._h2_layers = {
+                name: self._find_obj(name) for name in (
+                    "ServicesWorld", "MediaWorld",
+                    "CommunicationLayer", "InfrastructureWorld",
+                    "TransportWorld", "BudgetLayer")}
+        return layers
+
+    def _bill_entries(self):
+        """Live bill payees with cumulative revenue counters.
+        Due today = counter diff; unpaid clawed back from the
+        provisional mint (cash + revenue counter), so layer
+        cash identities hold and paid = funded only."""
+        layers = self._bill_layers()
+        reg = {}
+        if self._companies is not None:
+            reg = getattr(getattr(self._companies, "registry", None),
+                          "companies", {}) or {}
+        out = []
+        svc = layers.get("ServicesWorld")
+        for biz in getattr(svc, "businesses", []) or []:
+            if getattr(biz, "funding", "market") == "market":
+                out.append(("services", biz.town, biz.entity_id,
+                            biz, "revenue_total",
+                            [(biz, "cash"), (biz, "revenue_total")]))
+        media = layers.get("MediaWorld")
+        for m in getattr(media, "companies", []) or []:
+            comp = reg.get(m.company_id)
+            claw = [(m, "sub_revenue_total")]
+            if comp is not None:
+                claw += [(comp, "cash"), (comp, "revenue_total")]
+            out.append(("media", m.town, m.company_id, m,
+                        "sub_revenue_total", claw))
+        comm = layers.get("CommunicationLayer")
+        for node in getattr(comm, "nodes", []) or []:
+            comp = reg.get(node.company_id)
+            claw = [(node, "billed_total")]
+            if comp is not None:
+                claw += [(comp, "cash"), (comp, "revenue_total")]
+            out.append(("telecom", node.town, node.company_id,
+                        node, "billed_total", claw))
+        infra = layers.get("InfrastructureWorld")
+        for fac in (getattr(infra, "facilities", {}) or {}).values():
+            if getattr(fac, "kind", "") == "transit":
+                out.append(("transit", fac.town, fac.key, fac,
+                            "revenue",
+                            [(fac, "cash"), (fac, "revenue")]))
+        trans = layers.get("TransportWorld")
+        for tc in getattr(trans, "companies", []) or []:
+            comp = reg.get(tc.company_id)
+            claw = [(tc, "revenue_total"),
+                    (tc, "fare_revenue_total")]
+            if comp is not None:
+                claw += [(comp, "cash"), (comp, "revenue_total")]
+            out.append(("fares", tc.town, tc.company_id, tc,
+                        "fare_revenue_total", claw))
+        for acc in getattr(trans, "accommodations", []) or []:
+            comp = reg.get(acc.company_id)
+            claw = [(acc, "revenue_total")]
+            if comp is not None:
+                claw += [(comp, "cash"), (comp, "revenue_total")]
+            out.append(("accommodation", acc.town, acc.company_id,
+                        acc, "revenue_total", claw))
+        return out
+
+    def _bill_snapshot(self):
+        return {id(e[3]): float(getattr(e[3], e[4], 0.0) or 0.0)
+                for e in self._bill_entries()}
+
+    def _bills_today(self, before):
+        bills = []
+        for kind, town, payee, obj, attr, claw in \
+                self._bill_entries():
+            due = float(getattr(obj, attr, 0.0) or 0.0) - \
+                before.get(id(obj), 0.0)
+            if due > 1e-12:
+                bills.append({"kind": kind, "town": str(town),
+                              "payee_id": str(payee), "due": due,
+                              "claw": claw})
+        return bills
+
+    def _shadow_settle_day(self, rent_before, bills=None) -> None:
         """H1 shadow settlement: FTE assignment + income/rent
         shadow rows through the shared waterfall. Nothing cut,
         nothing credited to any pre-existing cash; household
@@ -1277,6 +1365,31 @@ class HouseholdCashWorld:
                 + float(r.get("net", 0.0)))
             if float(r.get("fte", 0.0)) > 0:
                 employers_by_town.setdefault(r["town"], []).append(r)
+        if bills is not None:
+            agg0 = self.ledger.shadow_settlement_cum
+            def _add(kind, due=0.0, paid=0.0, unpaid=0.0):
+                s = agg0.setdefault(kind, {"due": 0.0, "paid": 0.0,
+                                           "unpaid": 0.0})
+                s["due"] += due; s["paid"] += paid
+                s["unpaid"] += unpaid
+            # Remainder ledger, same breath: WH destroyed,
+            # power interface minted (utilities gross proxy,
+            # tariff $4/$6 frozen, paid claim forbidden),
+            # store/warehouse employed-unpaid FTE, food socket.
+            _add("withholding_destroyed", due=sum(
+                float(r.get("withholding", 0.0)) for r in rows))
+            _add("power_interface_minted", due=sum(
+                float(r.get("gross", 0.0)) for r in rows
+                if r.get("kind") == "utilities"))
+            _add("employed_unpaid_fte", due=sum(
+                float(r.get("fte", 0.0)) for r in rows
+                if r.get("category") == "employed_unpaid_shadow"))
+            _add("food_socket", due=0.0)
+            for _k in ("fares","accommodation","services","media","telecom","transit"):
+                _add(_k)
+            self.ledger.h2_bill_rows_today = []
+            if not hasattr(self.ledger, "h2_bill_rows_cum"):
+                self.ledger.h2_bill_rows_cum = []
         rent_after = getattr(housing, "rent_total_by_town", {}) or {}
         for town, town_hh in roster.by_town.items():
             roster.assign_fte(town, employers_by_town.get(town, []))
@@ -1305,8 +1418,9 @@ class HouseholdCashWorld:
             # (per-household cum rows are a D20/memory blowup).
             agg = self.ledger.shadow_settlement_cum
             income_total = 0.0
+            _income_live = not getattr(self, "_income_off", False)
             for h in town_hh:
-                inc = per_working * h.working
+                inc = per_working * h.working if _income_live else 0.0
                 if inc:
                     h.cash += inc
                     income_total += inc
@@ -1316,6 +1430,99 @@ class HouseholdCashWorld:
                     kind, {"due": 0.0, "paid": 0.0, "unpaid": 0.0})
                 slot["due"] += due_total
                 slot["paid"] += paid_total
+            if bills is not None:
+                # H2 live waterfall: rent -> power socket (0,
+                # minted filed) -> arrears -> discretionary
+                # frozen order, prepaid-or-cut blocked_by_cash.
+                def _slot(kind):
+                    return agg.setdefault(
+                        kind, {"due": 0.0, "paid": 0.0,
+                               "unpaid": 0.0})
+                rent_paid_t = rent_unpaid_t = arrears_paid_t = 0.0
+                for h in renters:
+                    due = (rent_due * pop_share * h.persons
+                           / renter_persons
+                           if renter_persons > 0 else 0.0)
+                    if due > 0:
+                        paid = min(h.cash, due) if landlord_open else 0.0
+                        h.cash -= paid
+                        unpaid = due - paid
+                        h.arrears += unpaid
+                        rent_paid_t += paid; rent_unpaid_t += unpaid
+                        self.ledger.shadow_settlement_today.append({
+                            "day": int(self.day),
+                            "household_id": h.household_id,
+                            "town": town, "kind": "rent",
+                            "payee_id": landlord_id, "due": due,
+                            "paid": paid, "unpaid": unpaid})
+                    if h.arrears > 0 and h.cash > 0:
+                        paid = min(h.cash, h.arrears)
+                        h.cash -= paid; h.arrears -= paid
+                        arrears_paid_t += paid
+                # Arrears for non-renters (tenure moved).
+                for h in town_hh:
+                    if h.tenure != "renter" and h.arrears > 0 \
+                            and h.cash > 0 and landlord_open:
+                        paid = min(h.cash, h.arrears)
+                        h.cash -= paid; h.arrears -= paid
+                        arrears_paid_t += paid
+                s = _slot("rent"); s["due"] += rent_paid_t + rent_unpaid_t
+                s["paid"] += rent_paid_t; s["unpaid"] += rent_unpaid_t
+                s = _slot("arrears"); s["due"] += arrears_paid_t
+                s["paid"] += arrears_paid_t
+                if landlord is not None:
+                    # Provisional pop-rent mint: unpaid clawed
+                    # back, arrears paid credited. Tax already
+                    # levied in housing on provisional rent,
+                    # paid never due (named remainder).
+                    adj = arrears_paid_t - rent_unpaid_t
+                    landlord.cash += adj
+                    landlord.revenue_total = float(getattr(
+                        landlord, "revenue_total", 0.0)) + adj
+                town_bills = {}
+                for b in bills:
+                    if b["town"] == town:
+                        town_bills.setdefault(b["kind"], []).append(b)
+                persons_t = sum(h.persons for h in town_hh)
+                for kind in ("fares", "accommodation", "services",
+                             "media", "telecom", "transit"):
+                    entries = town_bills.get(kind, [])
+                    due_t = sum(b["due"] for b in entries)
+                    if due_t <= 0 or persons_t <= 0:
+                        continue
+                    paid_t = blocked = 0.0
+                    for h in town_hh:
+                        due = due_t * h.persons / persons_t
+                        paid = min(h.cash, due)
+                        h.cash -= paid; paid_t += paid
+                        if paid < due - 1e-12:
+                            blocked += 1
+                    unpaid_t = due_t - paid_t
+                    s = _slot(kind); s["due"] += due_t
+                    s["paid"] += paid_t; s["unpaid"] += unpaid_t
+                    s["blocked_by_cash"] = s.get(
+                        "blocked_by_cash", 0.0) + blocked
+                    if kind in ("media", "telecom"):
+                        s["subscription_lapse"] = s.get(
+                            "subscription_lapse", 0.0) + blocked
+                    for b in entries:
+                        claw = unpaid_t * b["due"] / due_t
+                        for obj, attr in b["claw"]:
+                            setattr(obj, attr, float(getattr(
+                                obj, attr, 0.0) or 0.0) - claw)
+                    rows = getattr(self.ledger,
+                                   "h2_bill_rows_today", None)
+                    if rows is None:
+                        rows = self.ledger.h2_bill_rows_today = []
+                        self.ledger.h2_bill_rows_cum = []
+                    row = {"day": int(self.day), "town": town,
+                           "kind": kind, "due": due_t,
+                           "paid": paid_t, "unpaid": unpaid_t,
+                           "blocked_by_cash": blocked,
+                           "payees": len(entries)}
+                    rows.append(row)
+                    self.ledger.h2_bill_rows_cum.append(row)
+                continue
             for h in renters:
                 due = (rent_due * pop_share * h.persons
                        / renter_persons if renter_persons > 0 else 0.0)
@@ -1481,6 +1688,11 @@ class HouseholdCashWorld:
                 self._find_obj("HousingWorld")
         _rent_before = dict(getattr(
             _housing0, "rent_total_by_town", {}) or {})
+        _live = not getattr(self, "_payments_off", False)
+        _budget = self._bill_layers().get("BudgetLayer")
+        if _budget is not None:
+            _budget._h2_payments_live = _live
+        _bill_before = self._bill_snapshot() if _live else {}
         self.base.step()
         self.day = int(getattr(self.base, "day", self.day + 1))
         self.ledger.begin_day(self.day)
@@ -1702,7 +1914,9 @@ class HouseholdCashWorld:
                     f"{town} {facility} by {-diff}")
         if self.reader is not None:
             self.reader.step(self.day)
-        self._shadow_settle_day(_rent_before)
+        self._shadow_settle_day(
+            _rent_before,
+            self._bills_today(_bill_before) if _live else None)
         populations, sources = self._populations_and_sources()
         recipients = self._recipients_today()
         snap = collect_day(self.ledger, self.day, populations, recipients, sources)

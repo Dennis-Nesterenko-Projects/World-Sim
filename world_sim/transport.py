@@ -200,6 +200,7 @@ class TransportCompany:
     staff_lab: float = 0.0
     staff_skilled: float = 0.0
     revenue_total: float = 0.0
+    fare_revenue_total: float = 0.0  # H2: pax fares only, freight excluded
     wages_total: float = 0.0
     maint_total: float = 0.0
     fuel_total: float = 0.0
@@ -603,6 +604,10 @@ class TransportWorld:
                         pax=0.0, goods=loaded_goods, company_id=tc.company_id))
                     revenue += loaded_goods * freight
                 if revenue > 0:
+                    tc.fare_revenue_total = getattr(
+                        tc, "fare_revenue_total", 0.0) + sum(
+                        amt * fare for amt in
+                        loaded_pax_by_purpose.values())
                     comp.cash += revenue
                     comp.revenue_total += revenue
                     tc.revenue_total += revenue

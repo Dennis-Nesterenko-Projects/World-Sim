@@ -266,6 +266,17 @@ class BudgetLayer:
 
     # -- income factor (before the backbone step) ---------------------
     def compute_income_factor(self, families) -> None:
+        # H2 (6279): income_factor_by_town dies when household
+        # payments are live; demand/rent read 1.0, cash gates bills.
+        if getattr(self, "_h2_payments_live", False):
+            for town in self.base.cw.towns:
+                self.income_factor_by_town[town] = 1.0
+            try:
+                self.base.svc.income_factor_by_town = dict(
+                    self.income_factor_by_town)
+            except Exception:
+                pass
+            return
         # Registry (phase 2): union towns, cw Town populations.
         for town, _tobj in self.base.cw.towns.items():
             fam_wealth = sum(f.cash + f.deposit for f in families
