@@ -581,8 +581,19 @@ def test_live_housing_both_legs_detector_silent(canonical360):
             # tolerated only for an epsilon-volume term
             # (volume <= TOL, delivered 0, booked >= 3, still
             # live at horizon; measured volume ~1e-15 class).
-            # Every other detector class (I1-I6, L1, L2, L4)
-            # fails.
+            # Every other detector class (I1-I6, L2, L4)
+            # fails. Step 5 MONEY (6291): L1 breach x3
+            # tolerated only when every breach term
+            # delivered > 0 (real supply failure, volume
+            # identity above, no phantom L2).
+            if fire.startswith("L1 breach"):
+                breach = [t for t in terms
+                          if t["end_cause"]
+                          == "breach_termination"]
+                assert breach and all(
+                    t["delivered"] > 0 for t in breach), \
+                    (key, fire)
+                continue
             assert fire.startswith("L3 term") and (
                 fire.endswith("empty breach_termination")
                 or fire.endswith("empty death")
@@ -606,7 +617,12 @@ def test_live_housing_both_legs_detector_silent(canonical360):
             and (t["end_cause"] in ("breach_termination",
                                     "death")
                  or (t["end_cause"] == "live"
-                     and t["volume"] <= TOL))), t
+                     and t["volume"] <= TOL))) or (
+            # Step 5 MONEY (6292): death before booking,
+            # released == volume identity, no silent loss.
+            t["delivered"] == 0
+            and t["end_cause"] == "death"
+            and abs(t["released"] - t["volume"]) <= 1e-6), t
 
 
 def test_all_off_pair_history_dead():
