@@ -5558,6 +5558,21 @@ class ConstructionWorld:
         wh_cost_est = sum(
             wh_need[k] * MAT_PRICES[k] * (1.0 + DELIVERY_FEE_RATE)
             for k in ("lumber", "metal", "tools", "housing_material"))
+        # Step 7 ECOLOGY (register 6297): timber scarcity
+        # binds construction. The environment layer publishes
+        # env_construction_multiplier_by_town daily (1.0 when
+        # timber is comfortable or unpublished); the premium
+        # on the warehouse material leg the sponsor funds is
+        # added to daily_cost, so sponsor debit == site
+        # capital_spent delta == daily row amount. _eco_off
+        # restores the parent daily_cost exact.
+        _eco_cm = 1.0
+        if not getattr(self, "_eco_off", False):
+            _eco_cm = float(getattr(
+                self, "env_construction_multiplier_by_town",
+                {}).get(site.town, 1.0) or 1.0)
+        eco_premium = max(0.0, _eco_cm - 1.0) * wh_cost_est
+        daily_cost += eco_premium
         # Capital-pool replacement: the stall check reads
         # the site's SPONSOR balance, not a pool. A company
         # sponsor must hold the full day's cost (daily + the
@@ -5714,6 +5729,11 @@ class ConstructionWorld:
                     sponsor_cash_before=_before, sponsor_cash_after=_after,
                     formed_reason=site.formed_reason)
         site.capital_spent += daily_cost
+        if eco_premium > 0.0:
+            self.eco_construction_premium_total = float(getattr(
+                self, "eco_construction_premium_total", 0.0)) + eco_premium
+            self.eco_construction_premium_sites = int(getattr(
+                self, "eco_construction_premium_sites", 0)) + 1
         shadow_wage(self, site.town, "construction_sites", getattr(site, "entity_id", ""), wage_daily, site.planned_workforce, "published_blended")
         site.progress += 1
         if site.progress >= site.duration:
