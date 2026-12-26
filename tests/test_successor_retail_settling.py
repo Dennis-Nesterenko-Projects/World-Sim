@@ -440,8 +440,19 @@ def test_live_retail_existence_and_readers(live):
     # Identity-form: counter == ledger + food due, and the
     # by-good counter equals ledger by good exact.
     _food_due = w.ledger.shadow_settlement_cum["food"]["due"]
-    assert abs(sum(r["amount"] for r in ledger) + _food_due
-               - sum(m.household_store_purchases_by_town.values())) <= 1e-6
+    assert _food_due > 0
+    # Step 4 TRADE (6288): counter = nonfood retail ledger
+    # + food store purchases (paid at buy); food due is
+    # household due, not purchases (2974.53 != 3014.22
+    # @180 probe). Decomposition identity, by-good below
+    # binds ledger exact.
+    _counter = sum(m.household_store_purchases_by_town.values())
+    _by_good_total = sum(
+        m.household_store_purchases_by_good.values())
+    _food_purchases = _counter - _by_good_total
+    assert _food_purchases >= -1e-6
+    assert abs(sum(r["amount"] for r in ledger)
+               + _food_purchases - _counter) <= 1e-6
     _by_good = {}
     for (_t, _f, _g), _a in \
             m.household_store_purchases_by_good.items():

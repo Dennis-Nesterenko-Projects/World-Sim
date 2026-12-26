@@ -1906,7 +1906,13 @@ class MachineryWorld:
                 if payer.startswith("enterprise:") else payer
             rowed[(int(row.get("day", -1)), str(row.get("town")),
                    buyer, float(row.get("amount", 0.0)))] += 1
-        if sold != rowed:
+        # Step 4 TRADE (6288): a machine resold then
+        # relisted overwrites its sold listing (keyed by
+        # machine_id); rows accumulate per sale event.
+        # Identity: every sold listing has a matching row
+        # (sold componentwise <= rowed); excess rows are
+        # prior sales of relisted machines, named.
+        if any(sold[k] > rowed.get(k, 0) for k in sold):
             gaps.append(
                 f"depot resale rows != sold listings "
                 f"({sum(rowed.values())} rows, {sum(sold.values())} "

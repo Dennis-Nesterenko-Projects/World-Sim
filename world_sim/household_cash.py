@@ -1769,9 +1769,29 @@ class HouseholdCashWorld:
                         _op, "enterprise_retail_cum", 0.0))
             _ent_prev = getattr(self, "_power_ent_prev", {})
             if not getattr(self, "_power_off", False):
+                # Step 4 TRADE (6287): minted provisional now
+                # funded by enterprise payer debit; paid =
+                # companies counter diff, absent-payee due
+                # filed separate, never pooled/destroyed.
+                _comp = self._companies
+                _tp = {a: float(getattr(_comp, a, 0.0) or 0.0)
+                       for a in ("trade_power_due_cum",
+                                 "trade_power_paid_cum",
+                                 "trade_power_absent_cum")}
+                _tp_prev = getattr(self, "_trade_power_prev",
+                                   {a: 0.0 for a in _tp})
+                _paid = (_tp["trade_power_paid_cum"]
+                         - _tp_prev["trade_power_paid_cum"])
                 _add("power_enterprise_retail_minted", due=sum(
                     v - _ent_prev.get(k, 0.0)
-                    for k, v in _ent_now.items()))
+                    for k, v in _ent_now.items()), paid=_paid)
+                _add("power_enterprise",
+                     due=_tp["trade_power_due_cum"]
+                     - _tp_prev["trade_power_due_cum"],
+                     paid=_paid,
+                     unpaid=_tp["trade_power_absent_cum"]
+                     - _tp_prev["trade_power_absent_cum"])
+                self._trade_power_prev = _tp
             self._power_ent_prev = _ent_now
             _add("food_free_draw_priced",
                  due=self._food_free_draw_priced_today())

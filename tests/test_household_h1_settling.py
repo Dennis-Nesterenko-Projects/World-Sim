@@ -207,7 +207,11 @@ def test_live_shadow_existence_and_identities():
                      "food_socket", "food_free_draw_priced",
                      "employed_unpaid_fte",
                      "withholding_destroyed",
-                     "power_interface_minted"))
+                     "power_interface_minted",
+                     # Step 4 TRADE (6288): firm claim, not
+                     # household; minted mirrors enterprise.
+                     "power_enterprise",
+                     "power_enterprise_retail_minted"))
     assert abs(totals["shadow_cash"]
                - (income - claims_paid)) < 1e-6
     # Employer credits = bill form: ops shadow gross equals the
