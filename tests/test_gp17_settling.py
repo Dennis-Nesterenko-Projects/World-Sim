@@ -111,7 +111,7 @@ def _pilot(seed, days=360, sink_disabled=False, successor_off=False,
            grid_maint_off=False, grid_c_off=False,
            grid_d_off=False, grid_f1_off=False, h2_off=False,
            firms_off=False, trade_off=False, money_off=False,
-           gov_off=False):
+           gov_off=False, eco_off=False):
     """Pilot (canonical shape) + GP17 captures. Returns the world plus
     trust table, trade table, delivered/consumed counts, and 120-day
     snapshots of both digests (equal to the finals on a 120-day run).
@@ -244,6 +244,12 @@ def _pilot(seed, days=360, sink_disabled=False, successor_off=False,
         # only as anchors whose off-set also includes
         # _gov_off (off == parent exact). No re-pin.
         world._companies._gov_off = True
+    if eco_off:
+        # Step 7 ECOLOGY (6297/6298): construction premium
+        # moves F5 trajectories by design; pins exact only
+        # as anchors whose off-set also includes _eco_off
+        # (off == parent exact). No enabled md5, no re-pin.
+        cw._eco_off = True
     companies = f5.fertility._find_obj("CompaniesWorld")
     food = f5.spine.food
     # Births STOP (register 6199): cash captured at scan time,
@@ -488,13 +494,13 @@ def test_s2_faction_path_unchanged(pilot):
                     grid_maint_off=True, grid_c_off=True,
                     grid_d_off=True,
                         grid_f1_off=True, h2_off=True,
-                    firms_off=True, trade_off=True, money_off=True, gov_off=True)
+                    firms_off=True, trade_off=True, money_off=True, gov_off=True, eco_off=True)
     succ_control = _pilot(seed, sink_disabled=True, food_link_off=True,
                           l3_off=True, sponsor_penalty_off=True,
                           pinned_off=True, grid_maint_off=True,
                           grid_c_off=True, grid_d_off=True,
                         grid_f1_off=True, h2_off=True,
-                          firms_off=True, trade_off=True, money_off=True, gov_off=True)
+                          firms_off=True, trade_off=True, money_off=True, gov_off=True, eco_off=True)
     control = _pilot(seed, sink_disabled=True)
     # (a) Anchor exact, both seeds, no S1 row and no paid store
     # food row at all -- while the enabled run has them, so an
@@ -726,7 +732,7 @@ def test_s6b_reader_break_fails_s7(monkeypatch):
                         grid_maint_off=True, grid_c_off=True,
                         grid_d_off=True,
                         grid_f1_off=True, h2_off=True,
-                        firms_off=True, trade_off=True, money_off=True, gov_off=True)
+                        firms_off=True, trade_off=True, money_off=True, gov_off=True, eco_off=True)
         assert anchor["trade_md5"] == PARENT_TRADE_MD5_120[seed], (
             f"S6b: reader-off both-off diverged from parent "
             f"(seed {seed})")
@@ -738,7 +744,7 @@ def test_s6b_reader_break_fails_s7(monkeypatch):
                       grid_maint_off=True, grid_c_off=True,
                       grid_d_off=True,
                         grid_f1_off=True, h2_off=True,
-                      firms_off=True, trade_off=True, money_off=True, gov_off=True)
+                      firms_off=True, trade_off=True, money_off=True, gov_off=True, eco_off=True)
         rows = live["successor_rows"]
         assert rows, f"S6b: S1 links dead by 120d (seed {seed})"
         for r in rows:
