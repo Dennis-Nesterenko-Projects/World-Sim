@@ -1243,12 +1243,15 @@ def test_closure_variant_forged_ordinary_row_fails_validation():
     comp.true_up_terminal(mkt.spot_sold_by_op, FIXTURE_DAYS)
     # Grid C+D (6267): property-select a terminal row day 90
     # sold>0 whose rate/sold derive live; no named target.
+    # Step 7 ECOLOGY (6298): epsilon sold rows (~1e-15)
+    # sort first and validator does not pair them; select
+    # sold>TOL identity-form, gap asserts verbatim.
     _tcands = []
     for _r in comp.spot_margin_rows:
         _oid = str(_r["operation_id"])
         if (_r.get("true_up") != "terminal"
                 or int(_r["day"]) != FIXTURE_DAYS
-                or float(_r["sold_qty"]) <= 0
+                or float(_r["sold_qty"]) <= TOL
                 or _oid not in mkt.cw.operations
                 or (FIXTURE_DAYS, _oid) not in mkt.spot_sold_by_op):
             continue
