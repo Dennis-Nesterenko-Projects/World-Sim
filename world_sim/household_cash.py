@@ -1079,6 +1079,10 @@ class HouseholdCashWorld:
     # (merge 138) exact form, power socket minted filed,
     # paid 0. Both False = household power bill live.
     _power_off = False
+    # Step 5 MONEY (6290): _money_off True = parent
+    # (merge 141) exact trajectory, market household
+    # due filed paid 0, anomaly parent form.
+    _money_off = False
 
     def __init__(self, seed: int = 20261024, base: Any = None):
         if base is None:
@@ -1797,6 +1801,7 @@ class HouseholdCashWorld:
                  due=self._food_free_draw_priced_today())
             for _k in ("fares","accommodation","services","media","telecom","transit"):
                 _add(_k)
+            _add("market_household")
             self.ledger.h2_bill_rows_today = []
             if not hasattr(self.ledger, "h2_bill_rows_cum"):
                 self.ledger.h2_bill_rows_cum = []
@@ -2075,6 +2080,76 @@ class HouseholdCashWorld:
                             "tax_not_charged": float(
                                 entry["tax_due"]) - tax_credit,
                             "n_payers": len(town_hh)})
+                # Step 5 MONEY (6290), last after food:
+                # households pay today's market fills to
+                # named sellers, persons pro-rata
+                # prepaid-or-cut. Paid pro-rata rows:
+                # seller net + tax split; absent seller
+                # due filed unpaid, never debited/pooled/
+                # minted; unpaid seller shortfall filed.
+                _money_entries = [e for e in getattr(
+                    self, "_money_today", []) or []
+                    if e["town"] == town]
+                if _money_entries and persons_t > 0:
+                    _regc = (getattr(getattr(
+                        self._companies, "registry", None),
+                        "companies", {}) or {})
+                    _due_all = sum(float(e["due"])
+                                   for e in _money_entries)
+                    _present = [e for e in _money_entries
+                                if e["seller_id"] in _regc]
+                    _due_t = sum(float(e["due"])
+                                 for e in _present)
+                    _paid_t = _blocked = 0.0
+                    if _due_t > 0 and not getattr(
+                            self, "_money_off", False):
+                        for h in town_hh:
+                            _due = (_due_t * h.persons
+                                    / persons_t)
+                            _paid = min(h.cash, _due)
+                            h.cash -= _paid
+                            _paid_t += _paid
+                            if _paid < _due - 1e-12:
+                                _blocked += 1
+                    _unpaid_t = _due_all - _paid_t
+                    _s = _slot("market_household")
+                    _s["due"] += _due_all
+                    _s["paid"] += _paid_t
+                    _s["unpaid"] += _unpaid_t
+                    _s["blocked_by_cash"] = _s.get(
+                        "blocked_by_cash", 0.0) + _blocked
+                    if not hasattr(self.ledger,
+                                   "money_rows_cum"):
+                        self.ledger.money_rows_cum = []
+                    for e in _money_entries:
+                        _share = (float(e["due"]) * _paid_t
+                                  / _due_t if _due_t > 0
+                                  and e in _present else 0.0)
+                        _net = _share * (1.0 - float(
+                            e["rate"]))
+                        _credits, _skipped = ({}, {})
+                        if _share > 0:
+                            _regc[e["seller_id"]].cash += _net
+                            if self._market is not None:
+                                _credits, _skipped = \
+                                    self._market._pay_tax_split(
+                                        town,
+                                        "household_market_tax",
+                                        _share, e["tiers"])
+                        self.ledger.money_rows_cum.append({
+                            **e, "paid": _share,
+                            "seller_net": _net,
+                            "tax_credits": dict(_credits),
+                            "tax_skipped": dict(_skipped),
+                            "unpaid": float(e["due"]) - _share})
+                    if _unpaid_t > 1e-9 and not getattr(
+                            self, "_money_off", False):
+                        self.ledger.anomalies.append(
+                            f"day {int(self.day)}: market "
+                            f"household unpaid "
+                            f"{_unpaid_t:.2f} in {town} after "
+                            "Step5 MONEY (seller shortfall "
+                            "filed)")
                 continue
             for h in renters:
                 due = (rent_due * pop_share * h.persons
@@ -2272,12 +2347,17 @@ class HouseholdCashWorld:
             self.wage_payment_traces_today = []
             self.wage_payment_traces_unresolved_today = []
         shadow_after = self._market_shadow_by_town()
+        _mrows = (getattr(self._market,
+                          "money_household_rows", None) or []
+                  ) if self._market is not None else []
+        _mcursor = int(getattr(self, "_money_cursor", 0))
+        self._money_today = list(_mrows[_mcursor:])
+        self._money_cursor = len(_mrows)
         for town in sorted(set(shadow_before) | set(shadow_after)):
             diff = shadow_after.get(town, 0.0) - shadow_before.get(town, 0.0)
-            if diff > 0.0:
-                # P3: the unconditional market debit is DELETED.
-                # Household spending no longer draws the pool; the
-                # shadow diff is recorded, never paid from the pool.
+            if diff > 0.0 and getattr(self, "_money_off", False):
+                # P3 parent form (6290 off): shadow recorded,
+                # never paid from the pool.
                 self.ledger.anomalies.append(
                     f"day {self.day}: market shadow +{diff:.2f} in {town} "
                     "unfunded after P3 (pool pays nothing)")

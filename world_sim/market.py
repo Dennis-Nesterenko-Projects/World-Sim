@@ -1356,6 +1356,27 @@ class MarketWorld:
                  "county": pol["county"], "town": pol["town_fee"]}
         return sum(rates.values()), rates
 
+    def _money_publish(self, day, town, good, writer,
+                       seller_id, seller_op_id, qty, clearing):
+        """Step 5 MONEY (6290): per-seller household market
+        row, lazy checkpoint HELD waiver0. Record only;
+        HouseholdCashWorld waterfall debits households and
+        credits seller net + tax split from paid."""
+        if qty <= 0 or clearing is None or clearing <= 0:
+            return
+        rate, tiers = self._tax_rate_total(town)
+        rows = getattr(self, "money_household_rows", None)
+        if rows is None:
+            rows = self.money_household_rows = []
+        rows.append({
+            "day": int(day), "town": str(town),
+            "good": str(good), "writer": str(writer),
+            "seller_id": str(seller_id or ""),
+            "seller_op_id": str(seller_op_id or ""),
+            "qty": float(qty), "clearing": float(clearing),
+            "due": float(qty) * float(clearing),
+            "rate": float(rate), "tiers": dict(tiers)})
+
     def _latest_package_for(self, policy: str) -> Optional[str]:
         govw = self._governments()
         if govw is None:
@@ -3197,6 +3218,11 @@ class MarketWorld:
                 if sc is not None:
                     key = (buyer_key, sc.entity_id)
                     pair_fulfilled[key] = pair_fulfilled.get(key, 0.0) + take
+                if buyer_key == "household":
+                    self._money_publish(
+                        day, town, good, "spot",
+                        sc.entity_id if sc is not None else "",
+                        eid, take, clearing)
                 # :19942: settle a company-buyer spot fill at the
                 # clearing price through _transfer (kind
                 # "spot_sale"). Household fills stay shadow: no
@@ -4025,6 +4051,11 @@ class MarketWorld:
                        "paid": 0.0, "tax": 0.0, "facility_id": "",
                        "tier_rates": {}}
                 if buyer_key == "household":
+                    self._money_publish(
+                        day, town, good, "phase4",
+                        dist_comp.entity_id
+                        if dist_comp is not None else "",
+                        dist.dist_id, take, clearing)
                     shadow += take * clearing
                     if good == "food" and take > 0:
                         _sr = getattr(self, "food_shadow_rows", None)

@@ -403,7 +403,15 @@ def test_live_market_shadow_identity():
     assert world.ledger.snapshot(30, {}, {}, {})["total_outflows"] == 0.0
     assert not [r for r in world.ledger.debit_rows
                 if r["edge"] == EDGE_POOL_TO_MARKET]
-    assert any("unfunded after P3" in a for a in world.ledger.anomalies)
+    # Step 5 MONEY (6290): shadow now paid by households to
+    # named sellers; identity form, never anomaly-text pin.
+    slot = world.ledger.shadow_settlement_cum["market_household"]
+    assert slot["due"] == pytest.approx(
+        world._market.mkt_shadow_total, rel=1e-6)
+    assert slot["due"] == pytest.approx(
+        slot["paid"] + slot["unpaid"], rel=1e-6)
+    assert slot["paid"] > 0.0 or any(
+        "Step5 MONEY" in a for a in world.ledger.anomalies)
     # Reader returns a copy: mutating it changes nothing live.
     by_town[TOWN_IRON] = 999999.0
     assert world._market.household_shadow_by_town()[TOWN_IRON] != 999999.0
