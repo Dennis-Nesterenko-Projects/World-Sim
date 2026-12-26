@@ -669,6 +669,9 @@ class CompaniesWorld:
     # Step 3 FIRMS (6284): _firms_off True = parent form
     # (grid generators bankruptcy-exempt, no estate rows).
     _firms_off = False
+    # Step 4 TRADE (6287): _trade_off True = parent form
+    # (enterprise power mint filed paid 0, no payer debit).
+    _trade_off = False
 
     def __init__(self, seed: int = 20261024, countries=None):
         self.seed = seed
@@ -1319,6 +1322,43 @@ class CompaniesWorld:
                     corp.cash += amt
                     corp.transfers_total += amt
 
+    def _trade_power_debit(self, op, comp) -> None:
+        """Step 4 TRADE (6287): enterprise power payer.
+        Debit payer Company cash by today's stamped
+        op.power_cost ($6 x enterprise delivered share)
+        where the town grid distributor payee exists;
+        absent payee due filed unpaid, never destroyed.
+        Distributor retail mint is then funded household
+        + enterprise; wholesale debit/receipt already in
+        grid delta. Full debit: distress handles negative.
+        Lazy rows/counters, checkpoint HELD waiver 0."""
+        due = float(getattr(op, "power_cost", 0.0) or 0.0)
+        if due <= 0.0 or getattr(self, "_trade_off", False):
+            return
+        payee = None
+        for _o in self.cw.operations.values():
+            if _o.kind == "distributor" and _o.town == op.town:
+                payee = _o; break
+        rows = getattr(self, "trade_power_rows_cum", None)
+        if rows is None:
+            rows = self.trade_power_rows_cum = []
+            self.trade_power_due_cum = 0.0
+            self.trade_power_paid_cum = 0.0
+            self.trade_power_absent_cum = 0.0
+        paid = due if payee is not None else 0.0
+        if paid:
+            comp.cash -= paid
+        self.trade_power_due_cum += due
+        self.trade_power_paid_cum += paid
+        self.trade_power_absent_cum += due - paid
+        rows.append({
+            "day": int(self.day), "town": str(op.town),
+            "payer_company_id": str(comp.entity_id),
+            "payer_op_id": str(op.entity_id),
+            "payee_op_id": str(payee.entity_id) if payee else "",
+            "units": due / 6.0, "tariff": 6.0,
+            "due": due, "paid": paid, "unpaid": due - paid})
+
     # -- daily merge after the backbone step ------------------------------
     def _merge_day(self) -> None:
         """Sweep today's backbone flows into company cash, levy
@@ -1662,6 +1702,7 @@ class CompaniesWorld:
                 self._record_wage_trace(
                     "ops", op.town, wage_bill, _withholding, False,
                     "margin-netted: wage bill already netted in operating margin, no separate cash outflow (construction.py:29-30, :3757)")
+                self._trade_power_debit(op, comp)
         # :23601 closure true-up: sales whose operation closed
         # before the next day's margin booking have no next-day row;
         # book the clawback rows here, after the loop netted

@@ -53,8 +53,13 @@ def test_power_live_identity_and_existence():
     assert abs(math.fsum(o.household_units_cum for o in ops)
                * 6.0 - s["due"]) <= 1e-6 * max(1.0, s["due"])
     # remainders filed same breath, paid 0
+    # Step 4 TRADE (6287) identity remedy: minted
+    # provisional funded by enterprise payer, paid > 0,
+    # due == paid (absent-payee filed separate key).
     assert agg["power_enterprise_retail_minted"]["due"] > 0
-    assert agg["power_enterprise_retail_minted"]["paid"] == 0.0
+    assert agg["power_enterprise_retail_minted"]["paid"] > 0
+    assert abs(agg["power_enterprise_retail_minted"]["due"]
+               - agg["power_enterprise_retail_minted"]["paid"]) <= 1e-6 * max(1.0, agg["power_enterprise_retail_minted"]["due"])
     assert agg["power_interface_minted"]["paid"] == 0.0
     housing = w._find_obj("HousingWorld")
     hh = housing.household_roster.households

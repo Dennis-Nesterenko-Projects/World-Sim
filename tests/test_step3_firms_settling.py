@@ -45,9 +45,11 @@ def test_generator_retirement_live_identity_existence():
         agg = w.ledger.shadow_settlement_cum
         assert agg["power"]["paid"] > 0
         assert agg["food"]["due"] > 0
-        # Remainder same breath, paid 0: no solvent claim.
+        # Step 4 TRADE (6287) identity remedy: minted
+        # provisional funded by enterprise payer.
         assert agg["power_enterprise_retail_minted"]["due"] > 0
-        assert agg["power_enterprise_retail_minted"]["paid"] == 0.0
+        assert agg["power_enterprise_retail_minted"]["paid"] > 0
+        assert abs(agg["power_enterprise_retail_minted"]["due"] - agg["power_enterprise_retail_minted"]["paid"]) <= 1e-6 * max(1.0, agg["power_enterprise_retail_minted"]["due"])
         for st in w._companies.cw.grid_state.values():
             assert st["delivered"] > 0
 
