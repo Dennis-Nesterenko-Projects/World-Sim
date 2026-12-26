@@ -335,7 +335,13 @@ def test_live_paid_link_existence_and_identities(live):
     reimb = [r for r in m.food_reimbursement_rows
              if r["dist_base"] > 0]
     assert reimb and sum(r["tax_credit"] for r in reimb) > 0
-    assert all(r["base_shortfall"] <= TOL for r in reimb)
+    # Step 4 TRADE (6288): base_shortfall = unpaid
+    # household share, legit > 0 cash-short; identity
+    # funded + shortfall == base longhand.
+    assert all(abs(r["base_shortfall"]
+                   - (r["base"] - r["store_credit"])) <= 1e-6
+               for r in reimb)
+    assert all(r["base_shortfall"] >= -TOL for r in reimb)
     assert abs(sum(r["dist_base"] for r in reimb)
                - sum(r["paid"] for r in sales)) <= 1e-6
     assert validate_food(m, food, w.ledger) == []
