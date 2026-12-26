@@ -37,13 +37,16 @@ same levy (companies.py _levy_taxes returns the withholding
 actually deducted, capped at cash). Net credited = gross -
 withholding. UNPROVED kinds hold wage inflow at ZERO and are
 flagged, never estimated:
-- ops (construction operations): the wage bill is already
-  netted in the operating margin (construction.py:29-30,
-  "margin already nets the $2/day wage"; construction.py:3757,
-  "margin already nets wage"). The bill never leaves company
-  cash as a separate outflow, so crediting it would invent
-  cash. Gross and withholding are recorded in the trace;
-  net credited is 0.0.
+- ops (construction operations): Lane B (register 6303)
+  proved. The withholding levy already debits company cash
+  to governments, so the employer un-nets and explicitly
+  debits net = gross - existing withholding atomically in
+  the companies step (company trajectory unchanged), and
+  the net credits a named family in the employer town via
+  the same per-payment path as the other proved kinds.
+  Closed employer / no households: net filed unpaid, no
+  legs. _lane_b_off restores the parent margin-netted
+  zero-credit form exact.
 - grid (generator/distributor): wage_bill_day is 0.0; wages
   sit inside backbone grid cash. Net credited is 0.0.
 - every other wage path (telecom via communication.py,
@@ -143,10 +146,44 @@ OUTFLOW_KINDS = (
 FUND_INFLOW_KINDS = ("welfare", "pension", "unemployment")
 
 # Wage kinds whose trace proves conservation in CompaniesWorld.
-PROVED_WAGE_KINDS = ("services", "utilities", "haulers")
+PROVED_WAGE_KINDS = ("services", "utilities", "haulers", "ops")
 
 # Wage kinds recorded in the trace with net credited 0.0.
-UNPROVED_WAGE_KINDS = ("ops", "grid")
+UNPROVED_WAGE_KINDS = ("grid",)
+
+# Lane B claim form (register 6303): zero absent/skipped/grid
+# is a zero-finding beside the ops credit, never a closure
+# claim; services 0 live rows, no services-credited claim.
+LANE_B_CLAIM = ("ops-wage-credited beside absent_due, "
+                "skipped-tax and grid zero-finding")
+
+
+def r3_identity(rows) -> dict:
+    """R3 longhand identity over market household money rows.
+
+    due = paid + unpaid_present + absent_due;
+    paid = seller_net + tax_credits + tax_skipped.
+    Absent seller due is named, never pooled into paid.
+    Returns sums + gaps (0.0 = identity holds)."""
+    due = paid = unpaid_present = absent = 0.0
+    net = credits = skipped = 0.0
+    for r in rows or []:
+        due += float(r.get("due", 0.0))
+        paid += float(r.get("paid", 0.0))
+        absent += float(r.get("absent_due", 0.0))
+        unpaid_present += float(r.get(
+            "unpaid_present",
+            float(r.get("unpaid", 0.0))
+            - float(r.get("absent_due", 0.0))))
+        net += float(r.get("seller_net", 0.0))
+        credits += sum((r.get("tax_credits") or {}).values())
+        skipped += sum((r.get("tax_skipped") or {}).values())
+    return {"due": due, "paid": paid,
+            "unpaid_present": unpaid_present,
+            "absent_due": absent, "seller_net": net,
+            "tax_credits": credits, "tax_skipped": skipped,
+            "due_gap": due - paid - unpaid_present - absent,
+            "paid_gap": paid - net - credits - skipped}
 
 WAGE_FLAG_REASONS = {
     "ops": "margin-netted: wage bill already netted in operating margin, no separate cash outflow (construction.py:29-30, :3757)",
@@ -763,6 +800,10 @@ class HouseholdCashLedger:
         withholding: float,
         proved: bool,
         reason: str,
+        net_credited=None,
+        unpaid: float = 0.0,
+        debit: float = 0.0,
+        unnet: float = 0.0,
     ) -> float:
         """Record one traced wage kind/town; credit net if proved.
 
@@ -772,8 +813,12 @@ class HouseholdCashLedger:
         """
         gross = float(gross)
         withholding = float(withholding)
-        if proved and kind in PROVED_WAGE_KINDS:
-            net = max(0.0, gross - withholding)
+        if (proved and kind in PROVED_WAGE_KINDS
+                and not (kind == "ops" and getattr(
+                    self, "lane_b_off", False))):
+            net = (float(net_credited)
+                   if net_credited is not None
+                   else max(0.0, gross - withholding))
         else:
             net = 0.0
             if kind not in self.wage_flags:
@@ -782,6 +827,9 @@ class HouseholdCashLedger:
             "gross": gross,
             "withholding": withholding,
             "net_credited": net,
+            "unpaid": float(unpaid),
+            "debit": float(debit),
+            "unnet": float(unnet),
             "proved": bool(proved),
             "reason": reason,
         }
@@ -794,6 +842,9 @@ class HouseholdCashLedger:
                 prior["gross"] += gross
                 prior["withholding"] += withholding
                 prior["net_credited"] += net
+                prior["unpaid"] = prior.get("unpaid", 0.0) + float(unpaid)
+                prior["debit"] = prior.get("debit", 0.0) + float(debit)
+                prior["unnet"] = prior.get("unnet", 0.0) + float(unnet)
                 prior["proved"] = bool(proved)
                 prior["reason"] = reason
         # T3: no pool exists; the net is recorded in the trace
@@ -816,6 +867,10 @@ class HouseholdCashLedger:
                     float(rec.get("withholding", 0.0)),
                     bool(rec.get("proved", False)),
                     str(rec.get("reason", "")),
+                    net_credited=rec.get("net_credited"),
+                    unpaid=float(rec.get("unpaid", 0.0)),
+                    debit=float(rec.get("debit", 0.0)),
+                    unnet=float(rec.get("unnet", 0.0)),
                 )
                 credited[f"{kind}|{town}"] = net
         return credited
@@ -854,6 +909,9 @@ class HouseholdCashLedger:
             for _row, _pend in zip(rows, pending):
                 if _row.get("employer_kind") not in PROVED_WAGE_KINDS:
                     continue
+                if (_row.get("employer_kind") == "ops"
+                        and getattr(self, "lane_b_off", False)):
+                    continue
                 _bill = None
                 for _cand in _bills:
                     if (str(_cand.get("employer_id", "")) == str(_row.get("employer_id", ""))
@@ -876,6 +934,16 @@ class HouseholdCashLedger:
                     continue
                 _net = max(0.0, float(_row.get("amount", 0.0))
                            - float(_bill.get("withholding", 0.0)))
+                if _row.get("employer_kind") == "ops":
+                    # Credit only the debited leg: closed /
+                    # no-household bills debit 0, credit 0,
+                    # net stays filed unpaid on the bill.
+                    _net = min(_net, float(
+                        _bill.get("debit", 0.0)))
+                    _pend["unpaid"] = float(
+                        _bill.get("unpaid", 0.0))
+                    _pend["debit"] = float(_bill.get("debit", 0.0))
+                    _pend["unnet"] = float(_bill.get("unnet", 0.0))
                 _fam.cash += _net
                 _pend["credited_to_family"] = _net
                 credited_total += _net
@@ -1088,6 +1156,11 @@ class HouseholdCashWorld:
     # power interface proxy due paid 0. Store seed sponsor
     # debit + successor food rows already live parent form.
     _lane_a_off = False
+    # Remainders Lane B (register 6303): _lane_b_off True =
+    # parent (merge145) exact: ops net credited 0, no
+    # un-net/debit/family-credit legs. R3 absent/skipped
+    # identity fields are record-only in both forms.
+    _lane_b_off = False
 
     def __init__(self, seed: int = 20261024, base: Any = None):
         if base is None:
@@ -2207,10 +2280,23 @@ class HouseholdCashWorld:
                             if _paid < _due - 1e-12:
                                 _blocked += 1
                     _unpaid_t = _due_all - _paid_t
+                    # Lane B R3 zero branch (6303): absent
+                    # seller due named per row/slot, never
+                    # pooled/minted/debited. Identity form:
+                    # due = paid + unpaid_present + absent_due
+                    # (unpaid slot keeps parent meaning,
+                    # absent included; unpaid_present is the
+                    # renamed remainder, absent split out).
+                    _absent_t = _due_all - _due_t
                     _s = _slot("market_household")
                     _s["due"] += _due_all
                     _s["paid"] += _paid_t
                     _s["unpaid"] += _unpaid_t
+                    _s["absent_due"] = _s.get(
+                        "absent_due", 0.0) + _absent_t
+                    _s["unpaid_present"] = _s.get(
+                        "unpaid_present", 0.0) + (
+                            _unpaid_t - _absent_t)
                     _s["blocked_by_cash"] = _s.get(
                         "blocked_by_cash", 0.0) + _blocked
                     if not hasattr(self.ledger,
@@ -2231,11 +2317,17 @@ class HouseholdCashWorld:
                                         town,
                                         "household_market_tax",
                                         _share, e["tiers"])
+                        _absent = (0.0 if e in _present
+                                   else float(e["due"]))
                         self.ledger.money_rows_cum.append({
                             **e, "paid": _share,
                             "seller_net": _net,
                             "tax_credits": dict(_credits),
                             "tax_skipped": dict(_skipped),
+                            "absent_due": _absent,
+                            "unpaid_present": (
+                                float(e["due"]) - _share
+                                - _absent),
                             "unpaid": float(e["due"]) - _share})
                     if _unpaid_t > 1e-9 and not getattr(
                             self, "_money_off", False):
@@ -2435,6 +2527,19 @@ class HouseholdCashWorld:
             _budget._h2_payments_live = _live
         _bill_before = self._bill_snapshot() if _live else {}
         self._h3_food_today = []
+        # Lane B: publish off-flag + live family towns to
+        # companies before the base step, so the ops debit
+        # gate (closed / no households -> unpaid, no legs)
+        # reads the same recipient existence the family
+        # credit below resolves against.
+        if self._companies is not None:
+            self._companies._lane_b_off = bool(
+                getattr(self, "_lane_b_off", False))
+            self._companies._lane_b_family_towns = {
+                str(t) for t, fams in
+                (self._families_by_town() or {}).items() if fams}
+        self.ledger.lane_b_off = bool(
+            getattr(self, "_lane_b_off", False))
         self.base.step()
         self.day = int(getattr(self.base, "day", self.day + 1))
         self.ledger.begin_day(self.day)
