@@ -1057,14 +1057,20 @@ class CompaniesWorld:
                 "high": pop * 0.009, "elite": pop * 0.001}
 
     def _levy_taxes(self, comp: Company, profit_day: float,
-                    wage_bill_day: float, flat_tax_day: float) -> float:
+                    wage_bill_day: float, flat_tax_day: float,
+                    withholding_in_wage_bill: bool = False) -> float:
         """Bracket profit tax + personal withholding for one company.
 
-        Returns the personal withholding actually deducted from
-        company cash (household-cash wage trace: the trace needs
+        Returns the personal withholding actually paid to
+        governments (household-cash wage trace: the trace needs
         the capped, actually-paid withholding, not the uncapped
-        formula amount). Existing callers ignore the return;
-        no deduction, rate, or cap changes here.
+        formula amount). Step 6 GOVERNANCE (register 6294):
+        proved callers whose gross wage already left company
+        cash pass withholding_in_wage_bill=True -- withholding
+        is part of gross (household net = gross - withholding,
+        treasuries +withholding), never a second debit on top.
+        Margin-netted callers keep the parent form. _gov_off
+        restores the parent second-debit trajectory exact.
 
         flat_tax_day is accepted for call-site compatibility and
         IGNORED: the flat tax the backbone took for this company
@@ -1126,15 +1132,24 @@ class CompaniesWorld:
         # derivation, not which paths are withheld on.
         withholding_total = 0.0
         if wage_bill_day > 0:
+            _in_gross = bool(withholding_in_wage_bill) and not getattr(
+                self, "_gov_off", False)
             tiers = self._tier_counts(comp.town)
             total = sum(tiers.values()) or 1.0
             workforce = float(getattr(comp, "workforce", 0.0) or 0.0)
             for tier in PERSONAL_INCOME_BY_TIER:
                 share = tiers.get(tier, 0.0) / total
                 amt = workforce * share * personal_daily_tax_per_worker(tier)
-                amt = min(amt, max(0.0, comp.cash))
+                if _in_gross:
+                    # Cap at the wage bill: net >= 0, and the
+                    # gross already left company cash today.
+                    amt = min(amt, max(0.0, wage_bill_day
+                                       - withholding_total))
+                else:
+                    amt = min(amt, max(0.0, comp.cash))
                 if amt > 0:
-                    comp.cash -= amt
+                    if not _in_gross:
+                        comp.cash -= amt
                     comp.taxes_total += amt
                     withholding_total += amt
                     self._pay_tax_to_governments(
@@ -1742,7 +1757,9 @@ class CompaniesWorld:
             comp.revenue_total += rev_day
             comp.wages_total += wage_day
             profit_day = rev_day - wage_day
-            _withholding = self._levy_taxes(comp, profit_day, wage_day, flat_day)
+            _withholding = self._levy_taxes(
+                comp, profit_day, wage_day, flat_day,
+                withholding_in_wage_bill=True)
             # Wage trace (household cash): wage_day leaves company
             # cash; withholding leaves to governments in the levy.
             self._record_wage_trace(
@@ -2474,7 +2491,8 @@ class CompaniesWorld:
                 # other companies (maintenance is a cost, so
                 # profit = revenue - wages - maintenance).
                 _withholding = self._levy_taxes(
-                    comp, revenue - wages - maintenance, wages, 0.0)
+                    comp, revenue - wages - maintenance, wages, 0.0,
+                    withholding_in_wage_bill=True)
                 # Wage trace (household cash): wages leave company
                 # cash; withholding leaves to governments in levy.
                 self._record_wage_trace(
@@ -3151,7 +3169,9 @@ class CompaniesWorld:
             hauler.revenue_total += fees_received
             self.refuse_hauled_total += hauled
             # Junk haulers pay bracket tax on hauling profit too.
-            _withholding = self._levy_taxes(comp, fees_received - wages, wages, 0.0)
+            _withholding = self._levy_taxes(
+                comp, fees_received - wages, wages, 0.0,
+                withholding_in_wage_bill=True)
             # Wage trace (household cash): wages leave company cash
             # (comp.cash -= wages above); withholding in the levy.
             self._record_wage_trace(

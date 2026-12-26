@@ -1698,12 +1698,21 @@ class HouseholdCashWorld:
                                            "unpaid": 0.0})
                 s["due"] += due; s["paid"] += paid
                 s["unpaid"] += unpaid
-            # Remainder ledger, same breath: WH destroyed,
-            # power interface minted (utilities gross proxy,
-            # tariff $4/$6 frozen, paid claim forbidden),
-            # store/warehouse employed-unpaid FTE, food socket.
-            _add("withholding_destroyed", due=sum(
-                float(r.get("withholding", 0.0)) for r in rows))
+            # Remainder ledger, same breath: Step 6 (6294)
+            # withholding is part of gross wage, paid to
+            # treasuries in the levy -- due = paid, never
+            # destroyed (key kept, identity form; _gov_off
+            # parent form due>0 paid0). Power interface
+            # minted (utilities gross proxy, tariff $4/$6
+            # frozen, paid claim forbidden), employed-unpaid
+            # FTE, food socket filed beside it.
+            _wh = sum(float(r.get("withholding", 0.0))
+                      for r in rows)
+            _gov_off = bool(getattr(
+                getattr(self, "_companies", None),
+                "_gov_off", False))
+            _add("withholding_destroyed", due=_wh,
+                 paid=0.0 if _gov_off else _wh)
             _add("power_interface_minted", due=sum(
                 float(r.get("gross", 0.0)) for r in rows
                 if r.get("kind") == "utilities"))
