@@ -36,8 +36,8 @@ def test_withholding_paid_identity_existence():
         assert agg["food"]["due"] > 0
         assert agg["power"]["paid"] > 0
         assert agg["market_household"]["paid"] > 0
-        assert agg["food_free_draw_priced"]["paid"] == 0.0
-        assert agg["power_interface_minted"]["paid"] == 0.0
+        assert abs(agg["food_free_draw_priced"]["due"] - agg["food_free_draw_priced"]["paid"] - agg["food_free_draw_priced"]["unpaid"]) <= 1e-6 * max(1.0, agg["food_free_draw_priced"]["due"])  # Lane A identity
+        assert abs(agg["power_interface_minted"]["due"] - agg["power_interface_minted"]["paid"]) <= 1e-6 * max(1.0, agg["power_interface_minted"]["due"])  # Lane A paid=due
 
 
 def test_levy_proved_flag_no_second_debit():

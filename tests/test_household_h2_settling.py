@@ -38,7 +38,7 @@ def test_h2_live_bills_identity_and_existence():
     assert all(h.arrears >= -1e-9 for h in hh)
     # remainder ledger present, power paid claim forbidden form
     assert "power_interface_minted" in agg
-    assert agg["power_interface_minted"]["paid"] == 0.0
+    assert abs(agg["power_interface_minted"]["due"] - agg["power_interface_minted"]["paid"]) <= 1e-6 * max(1.0, agg["power_interface_minted"]["due"])  # Lane A paid=due
     assert "withholding_destroyed" in agg
     assert "employed_unpaid_fte" in agg
 

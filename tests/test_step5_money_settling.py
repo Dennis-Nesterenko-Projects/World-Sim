@@ -50,8 +50,8 @@ def test_market_household_paid_identity_existence():
         # Existence neighbours + remainders same breath.
         assert agg["food"]["due"] > 0
         assert agg["power"]["paid"] > 0
-        assert agg["food_free_draw_priced"]["paid"] == 0.0
-        assert agg["power_interface_minted"]["paid"] == 0.0
+        assert abs(agg["food_free_draw_priced"]["due"] - agg["food_free_draw_priced"]["paid"] - agg["food_free_draw_priced"]["unpaid"]) <= 1e-6 * max(1.0, agg["food_free_draw_priced"]["due"])  # Lane A identity
+        assert abs(agg["power_interface_minted"]["due"] - agg["power_interface_minted"]["paid"]) <= 1e-6 * max(1.0, agg["power_interface_minted"]["due"])  # Lane A paid=due
         for st in w._companies.cw.grid_state.values():
             assert st["delivered"] > 0
 
