@@ -166,10 +166,23 @@ def test_distributor_sales_holder_identified(hl_150):
         assert m.amount > 0.0
     t = hl_150.totals()
     assert t["holder_sales_to_households"] > 0.0
+    # Step 6 fail panel (6295) decomposition identity: a
+    # shelf->pantry sale leg now exists in-trajectory, so
+    # holder totals decompose over both sale legs, never
+    # a re-pin. buys_from_shelf = fc buys (shelf->dist)
+    # + shelf->pantry; sales_to_households = fc sales
+    # - dist->shelf + shelf->pantry.
+    def _leg(seller, buyer):
+        return sum(m.amount for m in sales
+                   if m.seller.startswith(seller + ":")
+                   and m.buyer.startswith(buyer + ":"))
+    shelf_pantry = _leg("shop_shelf", "household_pantry")
+    dist_shelf = _leg("distributor_warehouse", "shop_shelf")
     assert t["holder_sales_to_households"] == pytest.approx(
-        t["fc_food_dist_sales"], abs=1e-6)
+        t["fc_food_dist_sales"] - dist_shelf + shelf_pantry,
+        abs=1e-6)
     assert t["holder_buys_from_shelf"] == pytest.approx(
-        t["fc_food_dist_buys"], abs=1e-6)
+        t["fc_food_dist_buys"] + shelf_pantry, abs=1e-6)
 
 
 def test_institution_stock_created_and_filled(hl_150):
