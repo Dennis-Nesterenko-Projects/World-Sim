@@ -31,8 +31,8 @@ def test_premium_paid_existence_identity():
         slot = agg["withholding_destroyed"]
         assert abs(slot["due"] - slot["paid"]) <= 1e-6 * slot["due"]
         # Remainders same breath: free/interface legs unpaid.
-        assert agg["food_free_draw_priced"]["paid"] == 0.0
-        assert agg["power_interface_minted"]["paid"] == 0.0
+        assert abs(agg["food_free_draw_priced"]["due"] - agg["food_free_draw_priced"]["paid"] - agg["food_free_draw_priced"]["unpaid"]) <= 1e-6 * max(1.0, agg["food_free_draw_priced"]["due"])  # Lane A identity
+        assert abs(agg["power_interface_minted"]["due"] - agg["power_interface_minted"]["paid"]) <= 1e-6 * max(1.0, agg["power_interface_minted"]["due"])  # Lane A paid=due
 
 
 def test_scenario_premium_identity():

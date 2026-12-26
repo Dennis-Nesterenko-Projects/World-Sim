@@ -43,7 +43,7 @@ def test_h3_payroll_live_and_food_identity():
                    - food["unpaid"]) <= 1e-6 * max(1.0, food["due"])
         assert agg["food_socket"]["due"] == food["due"]
         assert agg["food_free_draw_priced"]["due"] >= 0
-        assert agg["food_free_draw_priced"]["paid"] == 0.0
+        assert abs(agg["food_free_draw_priced"]["due"] - agg["food_free_draw_priced"]["paid"] - agg["food_free_draw_priced"]["unpaid"]) <= 1e-6 * max(1.0, agg["food_free_draw_priced"]["due"])  # Lane A identity
         for r in getattr(w.ledger, "h3_food_rows_cum", []):
             assert r["payer"] == "household"
             assert abs(r["due"] - r["paid"] - r["unpaid"]) \

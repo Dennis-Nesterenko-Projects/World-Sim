@@ -60,7 +60,7 @@ def test_power_live_identity_and_existence():
     assert agg["power_enterprise_retail_minted"]["paid"] > 0
     assert abs(agg["power_enterprise_retail_minted"]["due"]
                - agg["power_enterprise_retail_minted"]["paid"]) <= 1e-6 * max(1.0, agg["power_enterprise_retail_minted"]["due"])
-    assert agg["power_interface_minted"]["paid"] == 0.0
+    assert abs(agg["power_interface_minted"]["due"] - agg["power_interface_minted"]["paid"]) <= 1e-6 * max(1.0, agg["power_interface_minted"]["due"])  # Lane A paid=due
     housing = w._find_obj("HousingWorld")
     hh = housing.household_roster.households
     assert hh and all(h.cash >= -1e-9 for h in hh)
@@ -72,5 +72,5 @@ def test_power_off_parent_form():
     assert "power" not in agg
     assert not [r for r in getattr(
         w.ledger, "h2_bill_rows_cum", []) if r["kind"] == "power"]
-    assert agg["power_interface_minted"]["paid"] == 0.0
+    assert abs(agg["power_interface_minted"]["due"] - agg["power_interface_minted"]["paid"]) <= 1e-6 * max(1.0, agg["power_interface_minted"]["due"])  # Lane A paid=due
     assert agg["rent"]["due"] > 0

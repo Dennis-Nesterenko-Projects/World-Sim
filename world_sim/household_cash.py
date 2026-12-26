@@ -1083,6 +1083,11 @@ class HouseholdCashWorld:
     # (merge 141) exact trajectory, market household
     # due filed paid 0, anomaly parent form.
     _money_off = False
+    # Remainders Lane A (register 6300): _lane_a_off True =
+    # parent (merge144) exact: food free draw priced paid 0,
+    # power interface proxy due paid 0. Store seed sponsor
+    # debit + successor food rows already live parent form.
+    _lane_a_off = False
 
     def __init__(self, seed: int = 20261024, base: Any = None):
         if base is None:
@@ -1329,6 +1334,7 @@ class HouseholdCashWorld:
             if r.good == "food" and int(r.day) == int(self.day):
                 price[r.town] = float(r.clearing_price or 0.0)
         total = 0.0
+        by_town = {}
         for r in reversed(getattr(food, "food_day_rows", [])
                           or []):
             if int(r.get("day", -1)) < int(self.day):
@@ -1339,8 +1345,81 @@ class HouseholdCashWorld:
                 free = max(0.0, float(r.get("hh_draw", 0.0))
                            - float(r.get("paid_shelf", 0.0))
                            - float(r.get("sale_household", 0.0)))
-                total += free * price.get(r.get("town", ""), 0.0)
+                amt = free * price.get(r.get("town", ""), 0.0)
+                total += amt
+                town = str(r.get("town", ""))
+                by_town[town] = by_town.get(town, 0.0) + amt
+        self._lane_a_due_by_town = by_town
         return total
+
+    def _lane_a_sellers(self, town):
+        """Named operating store sellers in town, weight =
+        facility food stock (drawn stock already debited in
+        food_chain shelf_debit; weight allocates credit)."""
+        out = []
+        if self._companies is None:
+            return out
+        reg = (getattr(getattr(self._companies, "registry", None),
+                       "companies", {}) or {})
+        cw = getattr(self._companies, "cw", None)
+        facs = getattr(cw, "facilities", {}) or {}
+        for st in getattr(self._companies, "stores", []) or []:
+            if str(getattr(st, "town", "")) != str(town):
+                continue
+            if getattr(st, "status", "") != "operating":
+                continue
+            comp = reg.get(st.company_id)
+            if comp is None or getattr(comp, "status", "") == "closed":
+                continue
+            fac = facs.get(st.company_id)
+            stock = float((getattr(fac, "stock", {}) or {}).get(
+                "food", 0.0)) if fac is not None else 0.0
+            out.append((str(st.company_id), comp, max(stock, 0.0)))
+        return sorted(out, key=lambda e: e[0])
+
+    def _lane_a_food_leg(self, town, due, households, persons_t,
+                         sellers):
+        """R2: households pay free-draw due pro-rata persons,
+        paid_h=min(cash,due_h) never negative; seller credit
+        pro-rata stock weight (equal if stock all zero but
+        seller present); absent seller paid 0 unpaid filed."""
+        due = float(due)
+        cash_before = sum(float(h.cash) for h in households)
+        paid_t = blocked = 0.0
+        if due > 0 and persons_t > 0 and sellers:
+            for h in households:
+                due_h = due * h.persons / persons_t
+                paid = min(float(h.cash), due_h)
+                if paid < 0.0:
+                    paid = 0.0
+                h.cash -= paid
+                paid_t += paid
+                if paid < due_h - 1e-12:
+                    blocked += 1
+        unpaid_t = due - paid_t
+        credits = []
+        if paid_t > 0 and sellers:
+            wsum = sum(w for _i, _c, w in sellers)
+            for sid, comp, w in sellers:
+                share = (paid_t * w / wsum if wsum > 0
+                         else paid_t / len(sellers))
+                comp.cash += share
+                credits.append({"seller_id": sid, "credit": share,
+                                "stock_weight": w})
+        row = {"day": int(self.day), "town": str(town),
+               "kind": "food_free_draw", "due": due,
+               "paid": paid_t, "unpaid": unpaid_t,
+               "blocked_by_cash": blocked,
+               "absent_seller": not sellers,
+               "payer_cash_before": cash_before,
+               "payer_cash_after": sum(
+                   float(h.cash) for h in households),
+               "seller_credits": credits}
+        rows = getattr(self.ledger, "lane_a_food_rows_cum", None)
+        if rows is None:
+            rows = self.ledger.lane_a_food_rows_cum = []
+        rows.append(row)
+        return row
 
     def _shadow_settle_day(self, rent_before, bills=None) -> None:
         """H1 shadow settlement: FTE assignment + income/rent
@@ -1713,9 +1792,16 @@ class HouseholdCashWorld:
                 "_gov_off", False))
             _add("withholding_destroyed", due=_wh,
                  paid=0.0 if _gov_off else _wh)
-            _add("power_interface_minted", due=sum(
+            _iface_due = sum(
                 float(r.get("gross", 0.0)) for r in rows
-                if r.get("kind") == "utilities"))
+                if r.get("kind") == "utilities")
+            # Lane A R4: utilities wages already debit the
+            # utility company and credit household income
+            # (named transfer live); slot paid=due identity,
+            # no second debit. _lane_a_off: parent paid 0.
+            _add("power_interface_minted", due=_iface_due,
+                 paid=0.0 if getattr(
+                     self, "_lane_a_off", False) else _iface_due)
             _add("employed_unpaid_fte", due=sum(
                 float(r.get("fte", 0.0)) for r in rows
                 if r.get("category") == "employed_unpaid_shadow"))
@@ -2159,6 +2245,24 @@ class HouseholdCashWorld:
                             f"{_unpaid_t:.2f} in {town} after "
                             "Step5 MONEY (seller shortfall "
                             "filed)")
+                # Lane A R2, last after market: free food
+                # draw due (already added to slot due above)
+                # paid by households to named store sellers;
+                # unpaid arrears filed in slot + row.
+                if not getattr(self, "_lane_a_off", False):
+                    _due_a = float((getattr(
+                        self, "_lane_a_due_by_town", {}) or {}
+                    ).get(town, 0.0))
+                    if _due_a > 0:
+                        _row_a = self._lane_a_food_leg(
+                            town, _due_a, town_hh, persons_t,
+                            self._lane_a_sellers(town))
+                        _sa = _slot("food_free_draw_priced")
+                        _sa["paid"] += _row_a["paid"]
+                        _sa["unpaid"] += _row_a["unpaid"]
+                        _sa["blocked_by_cash"] = _sa.get(
+                            "blocked_by_cash", 0.0) + \
+                            _row_a["blocked_by_cash"]
                 continue
             for h in renters:
                 due = (rent_due * pop_share * h.persons
