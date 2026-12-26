@@ -433,8 +433,22 @@ def test_live_retail_existence_and_readers(live):
         "family_to_government_tax_vs_retail_tax"] <= TOL
     ledger = [r for r in w.ledger.debit_rows
               if r["edge"] == "family_to_store"]
-    assert abs(sum(r["amount"] for r in ledger)
+    # Step 3 FIRMS fail panel (6285): counter_town also books
+    # food store purchases (== household food due published at
+    # store buy); family_to_store ledger is nonfood retail.
+    # Parent identity was coincidental (food due 0 @180).
+    # Identity-form: counter == ledger + food due, and the
+    # by-good counter equals ledger by good exact.
+    _food_due = w.ledger.shadow_settlement_cum["food"]["due"]
+    assert abs(sum(r["amount"] for r in ledger) + _food_due
                - sum(m.household_store_purchases_by_town.values())) <= 1e-6
+    _by_good = {}
+    for (_t, _f, _g), _a in \
+            m.household_store_purchases_by_good.items():
+        _by_good[_g] = _by_good.get(_g, 0.0) + _a
+    for _g, _a in _by_good.items():
+        assert abs(_a - sum(r["amount"] for r in ledger
+                            if r.get("good") == _g)) <= 1e-6
     assert all(r["kind"] == "store_payment" for r in ledger)
     assert {r.get("good") for r in ledger} >= {"tools",
                                                "housing_material"}
