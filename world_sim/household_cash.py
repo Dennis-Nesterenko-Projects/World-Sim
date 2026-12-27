@@ -37,13 +37,19 @@ same levy (companies.py _levy_taxes returns the withholding
 actually deducted, capped at cash). Net credited = gross -
 withholding. UNPROVED kinds hold wage inflow at ZERO and are
 flagged, never estimated:
-- ops (construction operations): the wage bill is already
-  netted in the operating margin (construction.py:29-30,
-  "margin already nets the $2/day wage"; construction.py:3757,
-  "margin already nets wage"). The bill never leaves company
-  cash as a separate outflow, so crediting it would invent
-  cash. Gross and withholding are recorded in the trace;
-  net credited is 0.0.
+- ops (construction operations): Lane B (register 6303)
+  proved. The withholding levy already debits company cash
+  to governments, so the employer un-nets and explicitly
+  debits net = gross - existing withholding atomically in
+  the companies step (company trajectory unchanged), and
+  the net credits employer-town households workforce-share
+  split (register 6305 Q3/6306 remedy: weight = live
+  household members, per-employer sum = net, residual to
+  first weighted household by entity_id, no pool; whole-net
+  one-family concentration was the closure-churn locus).
+  Closed employer / no weighted households: net filed
+  unpaid, no legs. _lane_b_off restores the R3-merge
+  parent margin-netted zero-credit form exact.
 - grid (generator/distributor): wage_bill_day is 0.0; wages
   sit inside backbone grid cash. Net credited is 0.0.
 - every other wage path (telecom via communication.py,
@@ -143,16 +149,16 @@ OUTFLOW_KINDS = (
 FUND_INFLOW_KINDS = ("welfare", "pension", "unemployment")
 
 # Wage kinds whose trace proves conservation in CompaniesWorld.
-PROVED_WAGE_KINDS = ("services", "utilities", "haulers")
+PROVED_WAGE_KINDS = ("services", "utilities", "haulers", "ops")
 
 # Wage kinds recorded in the trace with net credited 0.0.
-UNPROVED_WAGE_KINDS = ("ops", "grid")
+UNPROVED_WAGE_KINDS = ("grid",)
 
-# Lane B R3 claim form (register 6305 Q2): zero
-# absent/skipped/grid is a zero-finding only, never a
-# closure claim; ops wage flow (R5) is held, not in this
-# extraction.
-R3_CLAIM = "absent_due, skipped-tax and grid zero-finding"
+# Lane B claim form (register 6305/6306): zero absent/skipped/grid
+# is a zero-finding beside the ops credit, never a closure
+# claim; services 0 live rows, no services-credited claim.
+LANE_B_CLAIM = ("ops-wage-credited beside absent_due, "
+                "skipped-tax and grid zero-finding")
 
 
 def r3_identity(rows) -> dict:
@@ -181,6 +187,10 @@ def r3_identity(rows) -> dict:
             "tax_credits": credits, "tax_skipped": skipped,
             "due_gap": due - paid - unpaid_present - absent,
             "paid_gap": paid - net - credits - skipped}
+
+# Lane B R3 claim form (register 6305 Q2): zero-finding only.
+R3_CLAIM = "absent_due, skipped-tax and grid zero-finding"
+
 
 WAGE_FLAG_REASONS = {
     "ops": "margin-netted: wage bill already netted in operating margin, no separate cash outflow (construction.py:29-30, :3757)",
@@ -797,6 +807,10 @@ class HouseholdCashLedger:
         withholding: float,
         proved: bool,
         reason: str,
+        net_credited=None,
+        unpaid: float = 0.0,
+        debit: float = 0.0,
+        unnet: float = 0.0,
     ) -> float:
         """Record one traced wage kind/town; credit net if proved.
 
@@ -806,8 +820,12 @@ class HouseholdCashLedger:
         """
         gross = float(gross)
         withholding = float(withholding)
-        if proved and kind in PROVED_WAGE_KINDS:
-            net = max(0.0, gross - withholding)
+        if (proved and kind in PROVED_WAGE_KINDS
+                and not (kind == "ops" and getattr(
+                    self, "lane_b_off", False))):
+            net = (float(net_credited)
+                   if net_credited is not None
+                   else max(0.0, gross - withholding))
         else:
             net = 0.0
             if kind not in self.wage_flags:
@@ -816,6 +834,9 @@ class HouseholdCashLedger:
             "gross": gross,
             "withholding": withholding,
             "net_credited": net,
+            "unpaid": float(unpaid),
+            "debit": float(debit),
+            "unnet": float(unnet),
             "proved": bool(proved),
             "reason": reason,
         }
@@ -828,6 +849,9 @@ class HouseholdCashLedger:
                 prior["gross"] += gross
                 prior["withholding"] += withholding
                 prior["net_credited"] += net
+                prior["unpaid"] = prior.get("unpaid", 0.0) + float(unpaid)
+                prior["debit"] = prior.get("debit", 0.0) + float(debit)
+                prior["unnet"] = prior.get("unnet", 0.0) + float(unnet)
                 prior["proved"] = bool(proved)
                 prior["reason"] = reason
         # T3: no pool exists; the net is recorded in the trace
@@ -850,6 +874,10 @@ class HouseholdCashLedger:
                     float(rec.get("withholding", 0.0)),
                     bool(rec.get("proved", False)),
                     str(rec.get("reason", "")),
+                    net_credited=rec.get("net_credited"),
+                    unpaid=float(rec.get("unpaid", 0.0)),
+                    debit=float(rec.get("debit", 0.0)),
+                    unnet=float(rec.get("unnet", 0.0)),
                 )
                 credited[f"{kind}|{town}"] = net
         return credited
@@ -883,10 +911,25 @@ class HouseholdCashLedger:
             dict(b) for b in unresolved]
         pending = [dict(r, credited_to_family=0.0) for r in rows]
         credited_total = 0.0
+        # R5 remedy split weights per town (6306): live
+        # household members; town-aggregate credit is exact
+        # per-employer (same weights all employers in town
+        # that day), residual to first weighted household.
+        _split_w = {}
+        for _t, _fams in (families_by_town or {}).items():
+            _ws = [(f, float(len(getattr(f, "members", []) or [])))
+                   for f in sorted(_fams or [], key=lambda f: str(
+                       getattr(f, "entity_id", "")))]
+            _ws = [(f, w) for f, w in _ws if w > 0]
+            _split_w[str(_t)] = (_ws, sum(w for _f, w in _ws))
+        _ops_town_net = {}
         if credit_families:
             _bills = [dict(b) for b in (bills or [])]
             for _row, _pend in zip(rows, pending):
                 if _row.get("employer_kind") not in PROVED_WAGE_KINDS:
+                    continue
+                if (_row.get("employer_kind") == "ops"
+                        and getattr(self, "lane_b_off", False)):
                     continue
                 _bill = None
                 for _cand in _bills:
@@ -910,9 +953,51 @@ class HouseholdCashLedger:
                     continue
                 _net = max(0.0, float(_row.get("amount", 0.0))
                            - float(_bill.get("withholding", 0.0)))
+                if _row.get("employer_kind") == "ops":
+                    # Credit only the debited leg: closed /
+                    # no-household bills debit 0, credit 0,
+                    # net stays filed unpaid on the bill.
+                    _net = min(_net, float(
+                        _bill.get("debit", 0.0)))
+                    _pend["unpaid"] = float(
+                        _bill.get("unpaid", 0.0))
+                    _pend["debit"] = float(_bill.get("debit", 0.0))
+                    _pend["unnet"] = float(_bill.get("unnet", 0.0))
+                    _ws, _wtot = _split_w.get(
+                        str(_row.get("town", "")), ([], 0.0))
+                    if _net > 0 and _wtot <= 0:
+                        _pend["unpaid"] += _net
+                        _net = 0.0
+                    _pend["split_recipients"] = len(_ws)
+                    _pend["split_top_share"] = (
+                        max((w for _f, w in _ws), default=0.0)
+                        / _wtot if _wtot > 0 else 0.0)
+                    _pend["split_weight"] = "household-members"
+                    _pend["split_weight_total"] = _wtot
+                    _pend["split_residual_family_id"] = (
+                        str(getattr(_ws[0][0], "entity_id", ""))
+                        if _ws else "")
+                    _town = str(_row.get("town", ""))
+                    _ops_town_net[_town] = (
+                        _ops_town_net.get(_town, 0.0) + _net)
+                    _pend["credited_to_family"] = _net
+                    credited_total += _net
+                    continue
                 _fam.cash += _net
                 _pend["credited_to_family"] = _net
                 credited_total += _net
+            for _town, _total in _ops_town_net.items():
+                if _total <= 0:
+                    continue
+                _ws, _wtot = _split_w.get(_town, ([], 0.0))
+                if _wtot <= 0:
+                    continue
+                _paid = 0.0
+                for _f, _w in _ws:
+                    _share = _total * _w / _wtot
+                    _f.cash += _share
+                    _paid += _share
+                _ws[0][0].cash += _total - _paid
         return {"rows": [dict(r) for r in rows],
                 "unresolved": [dict(b) for b in unresolved],
                 "pending": [dict(p) for p in pending],
@@ -1127,6 +1212,10 @@ class HouseholdCashWorld:
     # unpaid_present slot or row fields. Record-only in both
     # forms, zero flow; R5 ops wage flow held separately.
     _r3_off = False
+    # Remainders Lane B R5 remedy (register 6305 Q3/6306):
+    # _lane_b_off True = R3-merge parent form: ops net
+    # credited 0, no un-net/debit/family-credit legs.
+    _lane_b_off = False
 
     def __init__(self, seed: int = 20261024, base: Any = None):
         if base is None:
@@ -2497,6 +2586,21 @@ class HouseholdCashWorld:
             _budget._h2_payments_live = _live
         _bill_before = self._bill_snapshot() if _live else {}
         self._h3_food_today = []
+        # Lane B: publish off-flag + live family towns to
+        # companies before the base step, so the ops debit
+        # gate (closed / no households -> unpaid, no legs)
+        # reads the same recipient existence the family
+        # credit below resolves against.
+        if self._companies is not None:
+            self._companies._lane_b_off = bool(
+                getattr(self, "_lane_b_off", False))
+            self._companies._lane_b_family_towns = {
+                str(t) for t, fams in
+                (self._families_by_town() or {}).items()
+                if any(len(getattr(f, "members", []) or []) > 0
+                       for f in (fams or []))}
+        self.ledger.lane_b_off = bool(
+            getattr(self, "_lane_b_off", False))
         self.base.step()
         self.day = int(getattr(self.base, "day", self.day + 1))
         self.ledger.begin_day(self.day)

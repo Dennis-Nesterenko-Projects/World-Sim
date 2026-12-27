@@ -55,12 +55,17 @@ def test_live_r3_zero_identity_grid_bar(live):
             assert rec["gross"] == 0.0, (seed, town, rec)
             assert rec["net_credited"] == 0.0
             assert rec["proved"] is False
-        # zero R5 flow: ops stays parent form, unproved net 0
+        # R5 landed (merge147 lane): ops proved live beside
+        # absent/skipped/grid zero-finding above; identity per town
         ops = w._companies.wage_trace_cum["ops"]
         assert math.fsum(r["gross"] for r in ops.values()) > 0
+        assert math.fsum(r["net_credited"]
+                         for r in ops.values()) > 0
         for rec in ops.values():
-            assert rec["net_credited"] == 0.0, (seed, rec)
-            assert rec["proved"] is False
+            assert rec["proved"] is True, (seed, rec)
+            assert abs(rec["gross"] - rec["withholding"]
+                       - rec["net_credited"] - rec["unpaid"]
+                       ) <= TOL * max(rec["gross"], 1.0)
 
 
 def test_r3_off_parent_record_form():
