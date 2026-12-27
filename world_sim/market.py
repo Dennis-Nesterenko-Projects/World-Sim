@@ -152,9 +152,11 @@ Decisions report; nothing invented silently)
   the end of the previous day's market step (day 1 uses current
   values), the same one-day-lag pattern as the wage backbone.
 - TARIFF. tariff_schedule is never read (0%, excluded until the
-  border core). sheriff_policy has NO READER (its only in-engine
-  signal is a labelled grievance proxy; inventing a market cost
-  from it would be fabrication).
+  border core). sheriff_policy has NO MARKET-LAYER READER (its
+  market signal is a labelled grievance proxy; inventing a market
+  cost from it would be fabrication). Engine-wide reader exists:
+  courts detection reads sheriff_factor = sheriff_base x
+  sheriff_policy (cap 1.2), lane_d trace register 6314.
 
 MONEY DISCIPLINE
 ----------------

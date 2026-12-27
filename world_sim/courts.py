@@ -395,6 +395,12 @@ class JusticeWorld:
         self.fines_total: float = 0.0
         self.restitution_total: float = 0.0
         self.uncaught_losses: float = 0.0
+        # Lane D sheriff trace (register 6314): petty attempt rows
+        # (policy/base/factor/eff/prob/counterfactual) + petty
+        # decision $ rows (assessed=paid+unpaid, unpaid named).
+        # _lane_d_off = parent form exact (no rows recorded).
+        self._lane_d_off = False
+        self.lane_d_rows: List[Dict] = []
         self.reversed_permits: List[Dict] = []
         self.quick_started_entities: List[str] = []
 
@@ -422,6 +428,55 @@ class JusticeWorld:
     def _next_id(self, prefix: str) -> str:
         self._counter += 1
         return f"{prefix}_{self._counter:03d}"
+
+    def _lane_d_record(self, row: Dict) -> None:
+        if getattr(self, "_lane_d_off", False):
+            return
+        rows = getattr(self, "lane_d_rows", None)
+        if rows is None:
+            rows = self.lane_d_rows = []
+        rows.append(row)
+
+    def lane_d_trace(self) -> Dict:
+        rows = getattr(self, "lane_d_rows", []) or []
+        att = [r for r in rows if r["link"] == "attempt"]
+        dec = [r for r in rows if r["link"] == "petty_decision"]
+        def att_ok(r):
+            return (r["factor"] == min(1.2, r["base"] * r["policy"])
+                    and r["prob"] == detection_probability(r["eff"], r["factor"])
+                    and r["prob_lo"] == detection_probability(
+                        r["eff"], min(1.2, r["base"] * 0.8))
+                    and r["prob_hi"] == detection_probability(
+                        r["eff"], min(1.2, r["base"] * 1.2))
+                    and abs(r["delta"] - (r["prob_hi"] - r["prob_lo"])) <= 1e-9)
+        def dec_ok(r):
+            return all(abs(r[k + "_assessed"] - r[k + "_paid"]
+                           - r[k + "_unpaid"]) <= 1e-6
+                       for k in ("fine", "rest", "fee"))
+        outcomes: Dict[str, int] = {}
+        for r in dec:
+            outcomes[r["outcome"]] = outcomes.get(r["outcome"], 0) + 1
+        return {
+            "attempts": len(att),
+            "caught": sum(1 for r in att if r["caught"]),
+            "uncaught": sum(1 for r in att if not r["caught"]),
+            "factor_ne1_rows": sum(1 for r in att if r["factor"] != 1.0),
+            "policy_ne1_rows": sum(1 for r in att if r["policy"] != 1.0),
+            "delta_min": min((r["delta"] for r in att), default=0.0),
+            "decisions": len(dec), "outcomes": outcomes,
+            "fine_assessed": sum(r["fine_assessed"] for r in dec),
+            "fine_paid": sum(r["fine_paid"] for r in dec),
+            "fine_unpaid": sum(r["fine_unpaid"] for r in dec),
+            "rest_assessed": sum(r["rest_assessed"] for r in dec),
+            "rest_paid": sum(r["rest_paid"] for r in dec),
+            "rest_unpaid": sum(r["rest_unpaid"] for r in dec),
+            "fee_assessed": sum(r["fee_assessed"] for r in dec),
+            "fee_paid": sum(r["fee_paid"] for r in dec),
+            "fee_unpaid": sum(r["fee_unpaid"] for r in dec),
+            "fee_waived_spending": sum(r["fee_waived_spending"] for r in dec),
+            "proved": all(att_ok(r) for r in att)
+                      and all(dec_ok(r) for r in dec),
+        }
 
     # -- money ----------------------------------------------------------
     def _account(self, party: str, town: str) -> Tuple[str, str]:
@@ -843,8 +898,22 @@ class JusticeWorld:
                 victim = victim_biz.name if victim_biz is not None else f"Store — {town}"
                 from world_sim.governments import TOWN_COUNTY
                 sheriff = self.gov.sheriff_factor.get(TOWN_COUNTY.get(town, ""), 1.0)
-                prob = detection_probability(patrol_eff if town == TOWN_IRON else 0.0, sheriff)
+                eff = patrol_eff if town == TOWN_IRON else 0.0
+                prob = detection_probability(eff, sheriff)
                 caught = self.rng.random() < prob
+                _county = TOWN_COUNTY.get(town, "")
+                _gov = self.gov.governments.get(_county)
+                _policy = (_gov.policies.get("sheriff_policy", 1.0)
+                           if _gov is not None else 1.0)
+                _base = self.gov.sheriff_base.get(_county, 1.0)
+                _lo = detection_probability(eff, min(1.2, _base * 0.8))
+                _hi = detection_probability(eff, min(1.2, _base * 1.2))
+                self._lane_d_record({
+                    "day": self.day, "link": "attempt", "town": town,
+                    "county": _county, "policy": _policy, "base": _base,
+                    "factor": sheriff, "eff": eff, "prob": prob,
+                    "prob_lo": _lo, "prob_hi": _hi, "delta": _hi - _lo,
+                    "amount": amount, "caught": caught})
                 if caught:
                     self._dispute_counter += 1
                     dispute = Dispute(
@@ -1222,6 +1291,18 @@ class JusticeWorld:
                         f"{self.day - dispute.filed_day} days waiting; legitimacy "
                         f"{court.legitimacy:.2f}"))
                     self._record_verdict(dispute)
+                    if dispute.kind == "petty_crime":
+                        self._lane_d_record({
+                            "day": self.day, "link": "petty_decision",
+                            "town": dispute.town,
+                            "outcome": dispute.outcome,
+                            "fine_assessed": 0.0, "fine_paid": 0.0,
+                            "fine_unpaid": 0.0, "rest_assessed": 0.0,
+                            "rest_paid": 0.0, "rest_unpaid": 0.0,
+                            "fee_assessed": 0.0, "fee_paid": 0.0,
+                            "fee_unpaid": 0.0, "fee_waived_spending": 0.0,
+                            "payer": dispute.defendant,
+                            "fine_payee": "", "rest_payee": dispute.plaintiff})
                     heard += 1
                     continue
                 self._decide_case(court, dispute)
@@ -1258,11 +1339,14 @@ class JusticeWorld:
         else:
             from world_sim.governments import STATE_ID
             fee_gov = self.gov.governments[STATE_ID]
+        paid_fee = 0.0
+        waived_fee = 0.0
         if fee > 0:
             paid_fee = self._pay(dispute.plaintiff, fee_gov.name, fee, dispute.town)
             court.fees_total += paid_fee
             self.fees_total += paid_fee
         elif dispute.plaintiff_tier == "low":
+            waived_fee = base_fee
             fee_gov.add_spending(base_fee)  # waived fee, government bears cost
         # Representation effect, bounded.
         rep = 0.0
@@ -1323,6 +1407,19 @@ class JusticeWorld:
                         crime_id=dispute.entity_id))
                     dispute.outcome = "punished_petty"
                     dispute.amount_paid = paid_fine + paid_rest
+                    self._lane_d_record({
+                        "day": self.day, "link": "petty_decision",
+                        "town": dispute.town, "outcome": dispute.outcome,
+                        "fine_assessed": fine, "fine_paid": paid_fine,
+                        "fine_unpaid": fine - paid_fine,
+                        "rest_assessed": restitution, "rest_paid": paid_rest,
+                        "rest_unpaid": restitution - paid_rest,
+                        "fee_assessed": fee, "fee_paid": paid_fee,
+                        "fee_unpaid": fee - paid_fee,
+                        "fee_waived_spending": waived_fee,
+                        "payer": dispute.defendant,
+                        "fine_payee": fee_gov.name,
+                        "rest_payee": dispute.plaintiff})
                     self.events.append(CourtEvent(
                         self.day, "petty_punished", dispute.entity_id,
                         f"petty crime punished in {court.name}: fine ${paid_fine:,.0f} "
@@ -1330,6 +1427,19 @@ class JusticeWorld:
                         f"{detention_days} days, score {score:.2f}"))
             else:
                 dispute.outcome = "acquitted"
+                if not dispute.is_white_collar:
+                    self._lane_d_record({
+                        "day": self.day, "link": "petty_decision",
+                        "town": dispute.town, "outcome": dispute.outcome,
+                        "fine_assessed": 0.0, "fine_paid": 0.0,
+                        "fine_unpaid": 0.0, "rest_assessed": 0.0,
+                        "rest_paid": 0.0, "rest_unpaid": 0.0,
+                        "fee_assessed": fee, "fee_paid": paid_fee,
+                        "fee_unpaid": fee - paid_fee,
+                        "fee_waived_spending": waived_fee,
+                        "payer": dispute.defendant,
+                        "fine_payee": fee_gov.name,
+                        "rest_payee": dispute.plaintiff})
                 self.events.append(CourtEvent(
                     self.day, "crime_acquitted", dispute.entity_id,
                     f"crime case acquitted in {court.name}: score {score:.2f} < 0.50"))
@@ -1632,6 +1742,8 @@ class JusticeWorld:
                       f"(live {len(self.disputes)}, generated "
                       f"{self.disputes_total}); archived records are "
                       f"no longer individually retrievable")
+        if getattr(self, "lane_d_rows", None) and not self.lane_d_trace()["proved"]:
+            gaps.append("lane_d sheriff trace identity broken")
         # Transfer balance: in == out by construction in _pay.
         if abs(self.transfer_total_in - self.transfer_total_out) > 1e-6:
             gaps.append("court transfers do not conserve money")
