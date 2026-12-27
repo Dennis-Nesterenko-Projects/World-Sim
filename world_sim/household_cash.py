@@ -148,6 +148,40 @@ PROVED_WAGE_KINDS = ("services", "utilities", "haulers")
 # Wage kinds recorded in the trace with net credited 0.0.
 UNPROVED_WAGE_KINDS = ("ops", "grid")
 
+# Lane B R3 claim form (register 6305 Q2): zero
+# absent/skipped/grid is a zero-finding only, never a
+# closure claim; ops wage flow (R5) is held, not in this
+# extraction.
+R3_CLAIM = "absent_due, skipped-tax and grid zero-finding"
+
+
+def r3_identity(rows) -> dict:
+    """R3 longhand identity over market household money rows.
+
+    due = paid + unpaid_present + absent_due;
+    paid = seller_net + tax_credits + tax_skipped.
+    Absent seller due is named, never pooled into paid.
+    Returns sums + gaps (0.0 = identity holds)."""
+    due = paid = unpaid_present = absent = 0.0
+    net = credits = skipped = 0.0
+    for r in rows or []:
+        due += float(r.get("due", 0.0))
+        paid += float(r.get("paid", 0.0))
+        absent += float(r.get("absent_due", 0.0))
+        unpaid_present += float(r.get(
+            "unpaid_present",
+            float(r.get("unpaid", 0.0))
+            - float(r.get("absent_due", 0.0))))
+        net += float(r.get("seller_net", 0.0))
+        credits += sum((r.get("tax_credits") or {}).values())
+        skipped += sum((r.get("tax_skipped") or {}).values())
+    return {"due": due, "paid": paid,
+            "unpaid_present": unpaid_present,
+            "absent_due": absent, "seller_net": net,
+            "tax_credits": credits, "tax_skipped": skipped,
+            "due_gap": due - paid - unpaid_present - absent,
+            "paid_gap": paid - net - credits - skipped}
+
 WAGE_FLAG_REASONS = {
     "ops": "margin-netted: wage bill already netted in operating margin, no separate cash outflow (construction.py:29-30, :3757)",
     "grid": "wage_bill_day 0.0: wages inside backbone grid cash, no traceable outflow",
@@ -1088,6 +1122,11 @@ class HouseholdCashWorld:
     # power interface proxy due paid 0. Store seed sponsor
     # debit + successor food rows already live parent form.
     _lane_a_off = False
+    # Remainders Lane B R3 (register 6305 Q2): _r3_off True
+    # = parent (merge145) exact record form: no absent_due /
+    # unpaid_present slot or row fields. Record-only in both
+    # forms, zero flow; R5 ops wage flow held separately.
+    _r3_off = False
 
     def __init__(self, seed: int = 20261024, base: Any = None):
         if base is None:
@@ -2207,10 +2246,25 @@ class HouseholdCashWorld:
                             if _paid < _due - 1e-12:
                                 _blocked += 1
                     _unpaid_t = _due_all - _paid_t
+                    # Lane B R3 zero branch (6305 Q2): absent
+                    # seller due named per row/slot, never
+                    # pooled/minted/debited. Identity form:
+                    # due = paid + unpaid_present + absent_due
+                    # (unpaid slot keeps parent meaning,
+                    # absent included; unpaid_present is the
+                    # renamed remainder, absent split out).
+                    # Record-only; _r3_off = parent form.
+                    _absent_t = _due_all - _due_t
                     _s = _slot("market_household")
                     _s["due"] += _due_all
                     _s["paid"] += _paid_t
                     _s["unpaid"] += _unpaid_t
+                    if not getattr(self, "_r3_off", False):
+                        _s["absent_due"] = _s.get(
+                            "absent_due", 0.0) + _absent_t
+                        _s["unpaid_present"] = _s.get(
+                            "unpaid_present", 0.0) + (
+                                _unpaid_t - _absent_t)
                     _s["blocked_by_cash"] = _s.get(
                         "blocked_by_cash", 0.0) + _blocked
                     if not hasattr(self.ledger,
@@ -2231,12 +2285,20 @@ class HouseholdCashWorld:
                                         town,
                                         "household_market_tax",
                                         _share, e["tiers"])
-                        self.ledger.money_rows_cum.append({
+                        _absent = (0.0 if e in _present
+                                   else float(e["due"]))
+                        _row = {
                             **e, "paid": _share,
                             "seller_net": _net,
                             "tax_credits": dict(_credits),
                             "tax_skipped": dict(_skipped),
-                            "unpaid": float(e["due"]) - _share})
+                            "unpaid": float(e["due"]) - _share}
+                        if not getattr(self, "_r3_off", False):
+                            _row["absent_due"] = _absent
+                            _row["unpaid_present"] = (
+                                float(e["due"]) - _share
+                                - _absent)
+                        self.ledger.money_rows_cum.append(_row)
                     if _unpaid_t > 1e-9 and not getattr(
                             self, "_money_off", False):
                         self.ledger.anomalies.append(
