@@ -262,6 +262,97 @@ class EnvironmentWorld:
         # _lane_f_off = parent form exact (no rows recorded).
         self._lane_f_off = False
         self.lane_f_rows: List[Dict] = []
+        # Lane G (register 6321): tank-flow reader. Non-grid
+        # outflow recipient absent_uncredited, inflow
+        # natural_inflow; nominal_out (=outflow_requested) split
+        # actual_out + floor_shortfall (=floor_discard, unmet
+        # nominal outflow at zero stock, not consumption/sale/
+        # discarded stock); grid rows cell-stock readings.
+        # _lane_g_off = parent form exact.
+        self._lane_g_off = False
+        self.lane_g_rows: List[Dict] = []
+
+    def _lane_g_record(self, row: Dict) -> None:
+        if getattr(self, "_lane_g_off", False):
+            return
+        rows = getattr(self, "lane_g_rows", None)
+        if rows is None:
+            rows = self.lane_g_rows = []
+        rows.append(row)
+
+    def lane_g_trace(self) -> Dict:
+        rows = getattr(self, "lane_g_rows", []) or []
+        proved = bool(rows)
+        by_res = {}
+        for res in ("water", "timber", "soil"):
+            by_res[res] = {
+                "inflow_total": sum(r[res]["inflow"] for r in rows),
+                "outflow_total": sum(r[res]["outflow"] for r in rows),
+                "nominal_out_total": sum(
+                    r[res]["nominal_out"] for r in rows),
+                "outflow_requested_total": sum(
+                    r[res]["outflow_requested"] for r in rows),
+                "actual_out_total": sum(
+                    r[res]["actual_out"] for r in rows),
+                "floor_discard_total": sum(
+                    r[res]["floor_discard"] for r in rows),
+                "floor_shortfall_total": sum(
+                    r[res]["floor_shortfall"] for r in rows),
+                "floor_hits": sum(
+                    1 for r in rows if r[res]["floor_discard"] > 0),
+            }
+        for r in rows:
+            if r["branch"] == "grid":
+                if (r["recipient"] != "cell_reading"
+                        or r["source"] != "cell_stock"):
+                    proved = False
+                for res in ("water", "timber", "soil"):
+                    leg = r[res]
+                    if abs(leg["end"] - leg["cell_stock"]) > 1e-6:
+                        proved = False
+                    if (leg["inflow"] or leg["outflow"]
+                            or leg["nominal_out"] or leg["actual_out"]
+                            or leg["floor_discard"]
+                            or leg["floor_shortfall"]):
+                        proved = False
+            elif r["branch"] == "nongrid":
+                if (r["recipient"] != "absent_uncredited"
+                        or r["source"] != "natural_inflow"):
+                    proved = False
+                for res in ("water", "timber", "soil"):
+                    leg = r[res]
+                    raw = (leg["start"] + leg["inflow"]
+                           - leg["outflow_requested"])
+                    if abs(leg["end"] - (raw + leg["floor_discard"])) > 1e-6:
+                        proved = False
+                    if abs(leg["end"] - (leg["start"] + leg["inflow"]
+                                         - leg["actual_out"])) > 1e-6:
+                        proved = False
+                    if (leg["nominal_out"] != leg["outflow_requested"]
+                            or leg["outflow"] != leg["nominal_out"]
+                            or leg["floor_shortfall"]
+                            != leg["floor_discard"]
+                            or abs(leg["actual_out"]
+                                   - (leg["nominal_out"]
+                                      - leg["floor_shortfall"])) > 1e-6
+                            or leg["actual_out"] < 0):
+                        proved = False
+                    if leg["floor_discard"] < 0 or leg["end"] < 0:
+                        proved = False
+                    if leg["floor_discard"] > 0 and leg["end"] != 0.0:
+                        proved = False
+            else:
+                proved = False
+        return {
+            "proved": proved, "rows": len(rows),
+            "town_days": len(rows),
+            "grid_days": sum(1 for r in rows if r["branch"] == "grid"),
+            "nongrid_days": sum(
+                1 for r in rows if r["branch"] == "nongrid"),
+            "by_res": by_res,
+            "floor_discard_total": sum(
+                v["floor_discard_total"] for v in by_res.values()),
+        }
 
     def _lane_f_record(self, row: Dict) -> None:
         if getattr(self, "_lane_f_off", False):
@@ -471,6 +562,9 @@ class EnvironmentWorld:
             "end": te.pollution})
 
         # -- resources ---------------------------------------------------
+        _g_start = {"water": te.water, "timber": te.timber,
+                    "soil": te.soil}
+        _g_forest = te.eco.get("forest", 0.0)
         if cell is not None:
             # Step 3 retirement: per-town tanks become readings of
             # the cell stocks (aquifer / EC-3 forest / GE-5 soil).
@@ -491,6 +585,50 @@ class EnvironmentWorld:
             te.timber_scarcity = clamp(1.0 - te.timber / 5000.0, 0.0, 1.0)
         te.utility_multiplier = 1.0 + 0.5 * te.water_scarcity
         te.construction_multiplier = 1.0 + 0.4 * te.timber_scarcity
+        if cell is not None:
+            _g_legs = {
+                res: {"start": _g_start[res], "inflow": 0.0,
+                      "outflow": 0.0, "outflow_requested": 0.0,
+                      "nominal_out": 0.0, "actual_out": 0.0,
+                      "floor_discard": 0.0, "floor_shortfall": 0.0,
+                      "end": getattr(te, res),
+                      "cell_stock": stock}
+                for res, stock in (
+                    ("water", ps.aquifer_stock[cell]),
+                    ("timber", ps.forest_stock[cell]),
+                    ("soil", ps.soil_stock[cell]))}
+            self._lane_g_record({
+                "day": self.day, "town": town, "branch": "grid",
+                "cell": cell, "recipient": "cell_reading",
+                "source": "cell_stock",
+                "water_scarcity": te.water_scarcity,
+                "timber_scarcity": te.timber_scarcity, **_g_legs})
+        else:
+            _g_flows = {
+                "water": (rain * pop * WATER_INFLOW_PER_RAIN,
+                          pop * WATER_OUTFLOW_PER_CAPITA),
+                "timber": (_g_forest * TIMBER_INFLOW_FRACTION,
+                           ops["count"] * TIMBER_OUTFLOW_PER_OP),
+                "soil": (SOIL_INFLOW,
+                         SOIL_OUTFLOW + te.pollution * 0.001)}
+            _g_legs = {}
+            for _res, (_in, _out) in _g_flows.items():
+                _raw = _g_start[_res] + _in - _out
+                _short = -_raw if _raw < 0 else 0.0
+                _g_legs[_res] = {
+                    "start": _g_start[_res], "inflow": _in,
+                    "outflow": _out, "outflow_requested": _out,
+                    "nominal_out": _out,
+                    "actual_out": _out - _short,
+                    "floor_discard": _short,
+                    "floor_shortfall": _short,
+                    "end": getattr(te, _res), "cell_stock": None}
+            self._lane_g_record({
+                "day": self.day, "town": town, "branch": "nongrid",
+                "cell": None, "recipient": "absent_uncredited",
+                "source": "natural_inflow",
+                "water_scarcity": te.water_scarcity,
+                "timber_scarcity": te.timber_scarcity, **_g_legs})
         if te.timber_scarcity > 0.0:
             te.timber_scarce_days += 1
         te.health_factor = 1.0 + te.pollution / 400.0
@@ -686,6 +824,8 @@ class EnvironmentWorld:
                 gaps.append(f"weather {town}: negative counts")
         if getattr(self, "lane_f_rows", None) and not self.lane_f_trace()["proved"]:
             gaps.append("lane_f eco trace identity broken")
+        if getattr(self, "lane_g_rows", None) and not self.lane_g_trace()["proved"]:
+            gaps.append("lane_g tank trace identity broken")
         tot = self.totals()
         checks.append(f"environment totals: {tot}")
         checks.append(f"weather by town: {self.weather_by_town()}")
