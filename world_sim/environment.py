@@ -136,7 +136,8 @@ import math
 from dataclasses import dataclass, field
 from typing import Dict, List, Optional, Tuple
 
-from world_sim.disasters import disasters_of, housing_stocks_of
+from world_sim.disasters import (
+    KNOWN_KINDS, disasters_of, housing_stocks_of)
 from world_sim.land_ice import land_ice_of
 from world_sim.ocean import ocean_of
 from world_sim.planet_stocks import planet_stocks_of
@@ -271,6 +272,89 @@ class EnvironmentWorld:
         # _lane_g_off = parent form exact.
         self._lane_g_off = False
         self.lane_g_rows: List[Dict] = []
+        # Lane H2 (register 6325): daily earth-layer summary
+        # series. _lane_h_off = parent form exact (no rows, and
+        # earth_chain attaches no disasters layer).
+        self._lane_h_off = False
+        self.lane_h_rows: List[Dict] = []
+
+    def _lane_h_record(self, ps, land_ice, ocean, disasters) -> None:
+        if getattr(self, "_lane_h_off", False):
+            return
+        row: Dict = {"day": int(self.day)}
+        for name, layer in (("planet", ps), ("land_ice", land_ice),
+                            ("ocean", ocean),
+                            ("disasters", disasters)):
+            if layer is not None:
+                row[name] = layer.summary_record()
+        if len(row) == 1:
+            return
+        rows = getattr(self, "lane_h_rows", None)
+        if rows is None:
+            rows = self.lane_h_rows = []
+        rows.append(row)
+
+    def lane_h_trace(self) -> Dict:
+        rows = getattr(self, "lane_h_rows", []) or []
+        proved = bool(rows)
+
+        def no_lists(v) -> bool:
+            if isinstance(v, (list, tuple, set)):
+                return False
+            if isinstance(v, dict):
+                return all(no_lists(x) for x in v.values())
+            return True
+
+        def fp_ok(name, s) -> bool:
+            fp = s.get("fingerprint")
+            if not (isinstance(fp, str) and len(fp) == 32
+                    and all(c in "0123456789abcdef" for c in fp)):
+                return False
+            if name == "planet":
+                want = hashlib.md5(repr(sorted(
+                    s["families"].items())).encode("utf-8")).hexdigest()
+            else:
+                fields = {k: v for k, v in s.items()
+                          if k != "fingerprint"}
+                want = hashlib.md5(repr(sorted(
+                    fields.items())).encode("utf-8")).hexdigest()
+            return fp == want
+
+        layers = ("planet", "land_ice", "ocean", "disasters")
+        for i, r in enumerate(rows):
+            try:
+                if not set(r) <= {"day", *layers} or len(r) == 1:
+                    proved = False
+                if i and r["day"] != rows[i - 1]["day"] + 1:
+                    proved = False
+                if not no_lists(r):
+                    proved = False
+                for name in layers:
+                    if name not in r:
+                        continue
+                    s = r[name]
+                    sday = (s["families"]["day"] if name == "planet"
+                            else s["day"])
+                    if sday != r["day"] or not fp_ok(name, s):
+                        proved = False
+                if "disasters" in r:
+                    d = r["disasters"]
+                    if not set(d["by_kind"]) <= set(KNOWN_KINDS):
+                        proved = False
+                    if sum(d["by_kind"].values()) != d["events_total"]:
+                        proved = False
+            except (KeyError, TypeError, ValueError, AttributeError):
+                proved = False
+        return {
+            "proved": proved, "rows": len(rows),
+            "first_day": rows[0]["day"] if rows else None,
+            "last_day": rows[-1]["day"] if rows else None,
+            "layers": {n: sum(1 for r in rows if n in r)
+                       for n in layers},
+            "events_total": (rows[-1]["disasters"]["events_total"]
+                             if rows and "disasters" in rows[-1]
+                             else None),
+        }
 
     def _lane_g_record(self, row: Dict) -> None:
         if getattr(self, "_lane_g_off", False):
@@ -757,6 +841,9 @@ class EnvironmentWorld:
         if disasters is not None:
             disasters.step(day=self.day,
                            town_stocks=housing_stocks_of(self))
+        # Lane H2 (register 6325): daily summary series row,
+        # read-only, present layers only; no layer -> no row.
+        self._lane_h_record(ps, land_ice, ocean, disasters)
 
     def run(self, days: int) -> "EnvironmentWorld":
         for _ in range(days):
@@ -826,6 +913,8 @@ class EnvironmentWorld:
             gaps.append("lane_f eco trace identity broken")
         if getattr(self, "lane_g_rows", None) and not self.lane_g_trace()["proved"]:
             gaps.append("lane_g tank trace identity broken")
+        if getattr(self, "lane_h_rows", None) and not self.lane_h_trace()["proved"]:
+            gaps.append("lane_h summary series identity broken")
         tot = self.totals()
         checks.append(f"environment totals: {tot}")
         checks.append(f"weather by town: {self.weather_by_town()}")

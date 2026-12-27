@@ -513,6 +513,37 @@ class DisasterWorld:
         self._quake_today: Dict[int, float] = {}
         self._cell_to_town: Dict[int, str] = {}
 
+    def summary_record(self) -> dict:
+        """Lane H2 (register 6325): aggregate summary fields +
+        fingerprint, planet/land_ice/ocean pattern. Counts and
+        totals ONLY -- never track/cells_hit arrays, town
+        names/ids, or event ids."""
+        by_kind = {k: 0 for k in KNOWN_KINDS}
+        for ev in self.events:
+            by_kind[ev.kind] = by_kind.get(ev.kind, 0) + 1
+        fields = {
+            "by_kind": by_kind,
+            "events_total": len(self.events),
+            "cells_hit_total": sum(len(ev.cells_hit)
+                                   for ev in self.events),
+            "towns_hit_total": sum(len(ev.towns_hit)
+                                   for ev in self.events),
+            "displacement_total": sum(ev.displacement
+                                      for ev in self.events),
+            "loss_total": sum(float(r.get("amount", 0.0))
+                              for r in self.loss_events),
+            "loss_records_total": len(self.loss_events),
+            "output_penalty_total": sum(
+                self.output_penalty_by_town.values()),
+            "active_storms": len(self.storms),
+            "active_waves": len(self.waves),
+            "active_fires": len(self.fires),
+            "day": int(self.day),
+        }
+        fingerprint = hashlib.md5(
+            repr(sorted(fields.items())).encode("utf-8")).hexdigest()
+        return {**fields, "fingerprint": fingerprint}
+
     # -- helpers ------------------------------------------------------
     def _new_event(self, kind: str, day: int, magnitude: float = 0.0,
                    source_ids=None) -> DisasterEvent:
