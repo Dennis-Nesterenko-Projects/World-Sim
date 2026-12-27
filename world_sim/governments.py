@@ -968,6 +968,13 @@ class GovernmentsWorld:
         self.state_service_factor_by_country: Dict[str, float] = {
             cid: 1.0 for cid in self.registry.entries}
         self.grid_backing: float = 0.10  # unified world's line backing
+        # Lane E fiscal trace (register 6317): fixed/subsidy/wage
+        # debit rows (payee-absent uncredited named, wage shadow)
+        # + fiscal-end treasury snapshots (floor breaches named).
+        # _lane_e_off = parent form exact (no rows recorded).
+        self._lane_e_off = False
+        self.lane_e_rows: List[Dict] = []
+        self.lane_e_snapshots: List[Dict] = []
         self.subsidy_active: bool = False
         self.subsidy_active_by_country: Dict[str, bool] = {
             cid: False for cid in self.registry.entries}
@@ -985,6 +992,76 @@ class GovernmentsWorld:
         __init__ never ran the phase-2 code)."""
         reg = getattr(self, "registry", None)
         return reg if reg is not None else default_registry()
+
+    def _lane_e_record(self, row: Dict) -> None:
+        if getattr(self, "_lane_e_off", False):
+            return
+        rows = getattr(self, "lane_e_rows", None)
+        if rows is None:
+            rows = self.lane_e_rows = []
+        rows.append(row)
+
+    def lane_e_trace(self) -> Dict:
+        rows = getattr(self, "lane_e_rows", []) or []
+        snaps = getattr(self, "lane_e_snapshots", []) or []
+        fixed = [r for r in rows if r["link"] == "fixed"]
+        wage = [r for r in rows if r["link"] == "wage"]
+        def fixed_ok(r):
+            expect = r["nominal"] * (0.5 if r["austerity"] else 1.0)
+            if r["level"] == "town":
+                expect = r["nominal"]  # asymmetry filed, register 6317
+            return (abs(r["amount"] - expect) <= 1e-6
+                    and abs(r["amount"] - r["uncredited_named"]) <= 1e-6
+                    and r["credited_shadow"] == 0.0
+                    and r["payee"] == "absent_uncredited")
+        def wage_ok(r):
+            return (abs(r["amount"] - r["credited_shadow"]) <= 1e-6
+                    and r["uncredited_named"] == 0.0
+                    and r["payee"] == "households_shadow")
+        def country_ok(r):
+            if r["level"] != "country":
+                return True
+            return abs(r["amount"] - r["army_paid"] - r["grid_paid"]
+                       - r["subsidy_paid"]) <= 1e-6
+        by_level = {}
+        for lvl in ("country", "state", "county", "town"):
+            lr = [r for r in fixed if r["level"] == lvl]
+            by_level[lvl] = {
+                "rows": len(lr), "total": sum(r["amount"] for r in lr),
+                "austerity_rows": sum(1 for r in lr if r["austerity"]),
+                "neg_before_rows": sum(
+                    1 for r in lr if r["treasury_before"] < 0)}
+        gov_floor = {}
+        for snap in snaps:
+            g = gov_floor.setdefault(snap["gov"], {
+                "level": snap["level"], "min": snap["treasury"],
+                "neg_days": 0, "days": 0})
+            g["min"] = min(g["min"], snap["treasury"])
+            g["neg_days"] += 1 if snap["treasury"] < 0 else 0
+            g["days"] += 1
+        neg_before_govs = {r["gov"] for r in fixed
+                           if r["treasury_before"] < 0}
+        floor_ok = all(
+            gov_floor[g]["min"] < 0
+            for g in neg_before_govs if g in gov_floor)
+        return {
+            "fixed_rows": len(fixed),
+            "fixed_total": sum(r["amount"] for r in fixed),
+            "fixed_by_level": by_level,
+            "subsidy_days": sum(1 for r in fixed
+                                if r.get("subsidy_nominal", 0.0) > 0),
+            "subsidy_paid": sum(r.get("subsidy_paid", 0.0) for r in fixed),
+            "wage_rows": len(wage),
+            "wage_total": sum(r["amount"] for r in wage),
+            "uncredited_named_total": sum(
+                r["uncredited_named"] for r in rows),
+            "credited_shadow_total": sum(
+                r["credited_shadow"] for r in rows),
+            "gov_floor": gov_floor,
+            "proved": bool(rows) and floor_ok and all(
+                fixed_ok(r) and country_ok(r) for r in fixed)
+            and all(wage_ok(r) for r in wage),
+        }
 
     def _build_governments(self) -> None:
         # REGISTRY (D8 step 10, phase 2): one government set per
@@ -2885,7 +2962,15 @@ class GovernmentsWorld:
                 rate = sum(_wage_for(cw, t) for t in gov.towns) \
                     / len(gov.towns)
                 wage = gov.staff * rate
+                _tb = float(gov.treasury)
                 gov.add_spending(wage)
+                self._lane_e_record({
+                    "link": "wage", "day": self.day,
+                    "gov": gov.entity_id, "level": gov.level,
+                    "amount": float(wage), "staff": float(gov.staff),
+                    "treasury_before": _tb,
+                    "credited_shadow": float(wage), "uncredited_named": 0.0,
+                    "payee": "households_shadow"})
                 gov.wages_total += wage
                 shadow_wage(self, gov.towns[0] if gov.towns else "", "government", getattr(gov, "entity_id", "") if hasattr(gov, "entity_id") else "", wage, gov.staff, "published_blended_mean", "public_table")
 
@@ -3172,6 +3257,14 @@ class GovernmentsWorld:
         # is government trust only.
         for gov in self.governments.values():
             self._advance_government_trust(gov)
+        if not getattr(self, "_lane_e_off", False):
+            snaps = getattr(self, "lane_e_snapshots", None)
+            if snaps is None:
+                snaps = self.lane_e_snapshots = []
+            for gov in self.governments.values():
+                snaps.append({"day": self.day, "gov": gov.entity_id,
+                              "level": gov.level,
+                              "treasury": float(gov.treasury)})
 
     def _fiscal_step_country(self, entry, cw) -> None:
         towns = set(entry.towns)
@@ -3337,9 +3430,23 @@ class GovernmentsWorld:
             getattr(ln, "source_town", None) in towns
             for ln in cw.lines.values()) else 0.0
         country_spend = 200.0 + grid_spend + (400.0 if subsidy else 0.0)
-        if country.treasury < 0:
+        _nominal = country_spend
+        _aust = country.treasury < 0
+        _tb = float(country.treasury)
+        if _aust:
             country_spend *= 0.5
         country.add_spending(country_spend)
+        _f = 0.5 if _aust else 1.0
+        self._lane_e_record({
+            "link": "fixed", "day": self.day, "gov": country.entity_id,
+            "level": "country", "amount": float(country_spend),
+            "nominal": float(_nominal), "austerity": bool(_aust),
+            "treasury_before": _tb, "army_paid": 200.0 * _f,
+            "grid_paid": grid_spend * _f,
+            "subsidy_nominal": 400.0 if subsidy else 0.0,
+            "subsidy_paid": (400.0 if subsidy else 0.0) * _f,
+            "credited_shadow": 0.0, "uncredited_named": float(country_spend),
+            "payee": "absent_uncredited"})
         if subsidy:
             self.gov_events.append(GovEvent(
                 self.day, "country_subsidy", country.name,
@@ -3347,16 +3454,27 @@ class GovernmentsWorld:
                 f"town grievance effect -0.10 today"))
         state = self.governments[entry.state_id]
         state_spend = 250.0
-        if state.treasury < 0:
+        _aust = state.treasury < 0
+        _tb = float(state.treasury)
+        if _aust:
             state_spend *= 0.5
             self.state_service_factor_by_country[entry.country_id] = 0.5
         else:
             self.state_service_factor_by_country[entry.country_id] = 1.0
         state.add_spending(state_spend)
+        self._lane_e_record({
+            "link": "fixed", "day": self.day, "gov": state.entity_id,
+            "level": "state", "amount": float(state_spend),
+            "nominal": 250.0, "austerity": bool(_aust),
+            "treasury_before": _tb, "credited_shadow": 0.0,
+            "uncredited_named": float(state_spend),
+            "payee": "absent_uncredited"})
         for cid in entry.county_towns:
             gov = self.governments[cid]
             spend = 120.0
-            if gov.treasury < 0:
+            _aust = gov.treasury < 0
+            _tb = float(gov.treasury)
+            if _aust:
                 spend *= 0.5
                 # Austerity halves the BASES (the old code wrote the
                 # effective factors directly, which a policy refresh
@@ -3368,11 +3486,26 @@ class GovernmentsWorld:
                 # level (1.0 base, +0.05 per approved road, cap 1.2).
                 self.sheriff_base[cid] = 1.0
             gov.add_spending(spend)
+            self._lane_e_record({
+                "link": "fixed", "day": self.day, "gov": gov.entity_id,
+                "level": "county", "amount": float(spend),
+                "nominal": 120.0, "austerity": bool(_aust),
+                "treasury_before": _tb, "credited_shadow": 0.0,
+                "uncredited_named": float(spend),
+                "payee": "absent_uncredited"})
         # Effective factors = base x policy, refreshed every day so
         # a bargained policy change lands in the live factor.
         self._refresh_factors()
         for town in entry.towns:
-            self.governments[entry.town_government_id(town)].add_spending(30.0)
+            _tg = self.governments[entry.town_government_id(town)]
+            _tb = float(_tg.treasury)
+            _tg.add_spending(30.0)
+            self._lane_e_record({
+                "link": "fixed", "day": self.day, "gov": _tg.entity_id,
+                "level": "town", "amount": 30.0, "nominal": 30.0,
+                "austerity": False, "treasury_before": _tb,
+                "credited_shadow": 0.0, "uncredited_named": 30.0,
+                "payee": "absent_uncredited"})
 
 
     # -- one day --------------------------------------------------------
@@ -3458,6 +3591,8 @@ class GovernmentsWorld:
             checks.append(f"{gov.name}: ${gov.start_treasury:,.0f} + "
                           f"${gov.revenue_total:,.0f} - ${gov.spending_total:,.0f} "
                           f"= ${gov.treasury:,.0f}")
+        if getattr(self, "lane_e_rows", None) and not self.lane_e_trace()["proved"]:
+            gaps.append("lane_e fiscal trace identity broken")
         # Every town exactly one county / state / country, per
         # registry entry (first-entry checks read exactly as before).
         for entry in self._registry().entries.values():
