@@ -290,18 +290,26 @@ def test_live_wage_trace_present_kinds():
     assert world.validate()[0] is True
     cum = world._companies.wage_trace_cum
     assert cum["ops"][TOWN_IRON]["gross"] > 0.0
-    assert cum["ops"][TOWN_IRON]["net_credited"] == 0.0
-    assert cum["ops"][TOWN_IRON]["proved"] is False
+    # Lane B (6303): ops proved, net credited > 0, identity
+    # gross = withholding + net + unpaid (closed/no-household
+    # unpaid filed), debit == unnet == net.
+    _ops = cum["ops"][TOWN_IRON]
+    assert _ops["net_credited"] > 0.0
+    assert _ops["proved"] is True
+    assert abs(_ops["gross"] - _ops["withholding"]
+               - _ops["net_credited"] - _ops["unpaid"]) <= 1e-6
+    assert abs(_ops["debit"] - _ops["net_credited"]) <= 1e-6
+    assert abs(_ops["unnet"] - _ops["debit"]) <= 1e-6
     # Restated (panel ruling Q4, register 1660-1673): iterate only kinds
     # present in cum. Austerity removes service wage entries when paying
     # treasuries go negative, so "services" may be absent; it must be
     # absent only when a paying treasury is negative at day 30.
-    present_kinds = [k for k in ("services", "utilities", "haulers") if k in cum]
+    present_kinds = [k for k in ("services", "utilities", "haulers", "ops") if k in cum]
     assert present_kinds, "no traced wage kind present at day 30"
     for kind in present_kinds:
         for town, rec in cum[kind].items():
             assert rec["proved"] is True
-            assert rec["gross"] - rec["withholding"] - rec["net_credited"] == pytest.approx(0.0)
+            assert rec["gross"] - rec["withholding"] - rec["net_credited"] - rec.get("unpaid", 0.0) == pytest.approx(0.0, abs=1e-6)
             assert rec["net_credited"] > 0.0
     if "services" not in cum:
         assert world._governments is not None
@@ -325,17 +333,17 @@ def test_live_wage_trace_present_kinds():
     # rows, equal the proved trace nets town by town (G2, 1e-6).
     credited_by_town = {}
     for _pend in _pending_rows:
-        if _pend.get("employer_kind") not in ("services", "utilities", "haulers"):
+        if _pend.get("employer_kind") not in ("services", "utilities", "haulers", "ops"):
             continue
         _t = str(_pend.get("town", ""))
         credited_by_town[_t] = credited_by_town.get(_t, 0.0) + float(
             _pend.get("credited_to_family", 0.0))
     for town in sorted(set(credited_by_town) | {
-            t for kind in ("services", "utilities", "haulers")
+            t for kind in ("services", "utilities", "haulers", "ops")
             for t in cum.get(kind, {})}):
         expected = sum(
             rec["net_credited"]
-            for kind in ("services", "utilities", "haulers")
+            for kind in ("services", "utilities", "haulers", "ops")
             for t, rec in cum.get(kind, {}).items() if t == town)
         assert credited_by_town.get(town, 0.0) == pytest.approx(
             expected, abs=1e-6)

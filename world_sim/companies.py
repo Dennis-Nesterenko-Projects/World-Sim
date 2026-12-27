@@ -672,6 +672,11 @@ class CompaniesWorld:
     # Step 4 TRADE (6287): _trade_off True = parent form
     # (enterprise power mint filed paid 0, no payer debit).
     _trade_off = False
+    # Remainders Lane B R5 (register 6305 Q3/6306):
+    # _lane_b_off True = parent (merge146) exact: ops wage
+    # trace proved=False,
+    # net credited 0, no un-net/debit legs.
+    _lane_b_off = False
 
     def __init__(self, seed: int = 20261024, countries=None):
         self.seed = seed
@@ -1156,10 +1161,51 @@ class CompaniesWorld:
                         comp.town, amt, tier_key=f"personal_{tier}")
         return withholding_total
 
+    def _lane_b_ops_leg(self, comp, town: str, wage_bill: float,
+                        withholding: float) -> dict:
+        """Lane B R5 ops leg (register 6303), atomic.
+
+        Withholding levy is cash (ops _levy_taxes calls pass
+        no withholding_in_wage_bill: comp.cash debited,
+        governments credited, capped at cash) -> branch (i):
+        un-net == explicit debit == net credited
+        (gross - existing withholding), withholding leg
+        parent-identical, company cash unchanged by the leg.
+        Called AFTER the levy so tax caps read parent cash;
+        un-net+debit in one step before any closure reader.
+        Closed employer / explicit no-households town: no
+        legs, net filed unpaid. _lane_b_off: parent form.
+        Identity: gross = withholding + net_credited + unpaid.
+        """
+        gross = float(wage_bill); wh = float(withholding)
+        net_due = max(0.0, gross - wh)
+        unpaid = gross - wh - net_due
+        fam_towns = getattr(self, "_lane_b_family_towns", None)
+        if getattr(self, "_lane_b_off", False):
+            return {"net_due": net_due, "net_credited": 0.0,
+                    "unpaid": net_due + unpaid, "debit": 0.0,
+                    "unnet": 0.0, "proved": False,
+                    "reason": "margin-netted: wage bill already netted in operating margin, no separate cash outflow (construction.py:29-30, :3757)"}
+        if (getattr(comp, "status", "") == "closed"
+                or (fam_towns is not None
+                    and town not in fam_towns)):
+            return {"net_due": net_due, "net_credited": 0.0,
+                    "unpaid": net_due + unpaid, "debit": 0.0,
+                    "unnet": 0.0, "proved": True,
+                    "reason": "ops wage unpaid filed: closed employer or no households in town, no debit or credit leg"}
+        comp.cash += net_due
+        comp.cash -= net_due
+        return {"net_due": net_due, "net_credited": net_due,
+                "unpaid": unpaid, "debit": net_due,
+                "unnet": net_due, "proved": True,
+                "reason": "ops wage un-netted and debited net in same step; withholding levied cash in same call"}
+
     # -- household-cash wage trace (SETT item 13, first gate) --------
     def _record_wage_trace(self, kind: str, town: str, gross: float,
                            withholding: float, proved: bool,
-                           reason: str) -> None:
+                           reason: str, net_credited=None,
+                           unpaid: float = 0.0, debit: float = 0.0,
+                           unnet: float = 0.0) -> None:
         """Record one day's traced wage kind/town (record only).
 
         Today and cumulative stores accumulate gross, withholding,
@@ -1169,7 +1215,9 @@ class CompaniesWorld:
         pre-trace checkpoints gain them on first use. No cash,
         tax, or decision changes here.
         """
-        net = max(0.0, float(gross) - float(withholding)) if proved else 0.0
+        net = (float(net_credited) if net_credited is not None
+               else max(0.0, float(gross) - float(withholding))
+               if proved else 0.0)
         for attr in ("wage_trace_today", "wage_trace_cum"):
             store = getattr(self, attr, None)
             if store is None:
@@ -1182,6 +1230,9 @@ class CompaniesWorld:
                     "gross": float(gross),
                     "withholding": float(withholding),
                     "net_credited": net,
+                    "unpaid": float(unpaid),
+                    "debit": float(debit),
+                    "unnet": float(unnet),
                     "proved": bool(proved),
                     "reason": reason,
                 }
@@ -1189,6 +1240,9 @@ class CompaniesWorld:
                 prior["gross"] += float(gross)
                 prior["withholding"] += float(withholding)
                 prior["net_credited"] += net
+                prior["unpaid"] = prior.get("unpaid", 0.0) + float(unpaid)
+                prior["debit"] = prior.get("debit", 0.0) + float(debit)
+                prior["unnet"] = prior.get("unnet", 0.0) + float(unnet)
                 prior["proved"] = bool(proved)
                 prior["reason"] = reason
 
@@ -1583,7 +1637,7 @@ class CompaniesWorld:
                 # float, no rounding). Grid ops book no bill here
                 # (their wage_bill_day is 0.0); services, utilities,
                 # and haulers keep their own aggregate traces.
-                self.wage_payment_bills_today.append({
+                _ops_bill = {
                     "day": int(self.day),
                     "employer_id": str(comp.entity_id),
                     "employer_name": str(comp.name),
@@ -1599,7 +1653,8 @@ class CompaniesWorld:
                     "margin_without_wage": float(getattr(op, "margin_without_wage", 0.0) or 0.0),
                     "basis": float(output_basis),
                     "sold_qty": float(sold_qty),
-                })
+                }
+                self.wage_payment_bills_today.append(_ops_bill)
                 # CAPITAL-POOL REPLACEMENT (washout): the
                 # construction earnings booking already credited
                 # this company with (margin_due + draw_cost).
@@ -1711,12 +1766,23 @@ class CompaniesWorld:
                             "supplier_town": _d["supplier_town"],
                             "supplier_eid": _d["supplier_eid"],
                             "supplier_company_id": _sup.entity_id})
-                # Wage trace (household cash): ops wage bill is
-                # margin-netted, never a separate cash outflow;
-                # net credited stays 0.0, flagged, not estimated.
+                # Lane B R5 (register 6303): atomic
+                # un-net+debit net after the cash withholding
+                # levy; see _lane_b_ops_leg.
+                _leg = self._lane_b_ops_leg(
+                    comp, op.town, wage_bill, _withholding)
+                _ops_bill.update({
+                    "withholding": float(_withholding),
+                    "net_due": _leg["net_due"],
+                    "unpaid": _leg["unpaid"],
+                    "debit": _leg["debit"],
+                    "unnet": _leg["unnet"]})
                 self._record_wage_trace(
-                    "ops", op.town, wage_bill, _withholding, False,
-                    "margin-netted: wage bill already netted in operating margin, no separate cash outflow (construction.py:29-30, :3757)")
+                    "ops", op.town, wage_bill, _withholding,
+                    _leg["proved"], _leg["reason"],
+                    net_credited=_leg["net_credited"],
+                    unpaid=_leg["unpaid"], debit=_leg["debit"],
+                    unnet=_leg["unnet"])
                 self._trade_power_debit(op, comp)
         # :23601 closure true-up: sales whose operation closed
         # before the next day's margin booking have no next-day row;
