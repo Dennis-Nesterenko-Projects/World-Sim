@@ -285,6 +285,12 @@ class BorderCoreWorld:
         # Border-trade fix F2: cross-border distributor formations
         # + the seed mirror pair (validated: out must equal in).
         self.cb_distributors: List[dict] = []
+        # Lane C zero-finding trace (register 6311): guarded
+        # distributor-import attempts diverted by the successor
+        # guard, filed qty/$ beside spot-staged + unserved.
+        # _lane_c_off = parent form exact (no rows recorded).
+        self._lane_c_off = False
+        self.lane_c_rows: List[dict] = []
         self.cb_seed_out_total = 0.0
         self.cb_seed_in_total = 0.0
 
@@ -1104,6 +1110,30 @@ class BorderCoreWorld:
                 "value_dollars": value_dollars,
                 "value_exporter_currency": s.price_foreign * delivered})
 
+    def _lane_c_record(self, row: dict) -> None:
+        if getattr(self, "_lane_c_off", False):
+            return
+        rows = getattr(self, "lane_c_rows", None)
+        if rows is None:
+            rows = self.lane_c_rows = []
+        rows.append(row)
+
+    def lane_c_trace(self) -> dict:
+        rows = getattr(self, "lane_c_rows", []) or []
+        att = [r for r in rows if r["link"] == "guarded_attempt"]
+        return {
+            "attempts": len(att),
+            "filed_qty": sum(r["filed_qty"] for r in att),
+            "filed_usd": sum(r["filed_usd"] for r in att),
+            "spot_staged_qty": sum(r["spot_staged_qty"] for r in att),
+            "unserved_qty": sum(r["unserved_qty"] for r in att),
+            "cb_formation_skips": sum(
+                1 for r in rows if r["link"] == "cb_formation_skip"),
+            "proved": bool(att) and all(
+                abs(r["filed_qty"] - r["spot_staged_qty"]
+                    - r["unserved_qty"]) <= 1e-6 for r in att),
+        }
+
     def _successor_border_guarded(self, good: str) -> bool:
         """Successor S1 border guard (register 6137), one predicate
         for every site: the good is an S1 good and S1 is not
@@ -1440,8 +1470,27 @@ class BorderCoreWorld:
         if exporter is None:
             return "no_exporter_company"
         importer, kind = self._importer_company(imp_town, good)
+        _lc = None
+        if self._successor_border_guarded(good):
+            _dist = self._market()._distributor_for(imp_town, good)
+            if _dist is not None and _dist.status == "operating":
+                _lc = {"day": self.day, "link": "guarded_attempt",
+                       "town": imp_town, "good": good,
+                       "distributor_id": _dist.company_id,
+                       "filed_qty": qty,
+                       "landed_unit": priced["landed_unit"],
+                       "filed_usd": qty * priced["landed_unit"],
+                       "spot_staged_qty": 0.0,
+                       "unserved_qty": qty, "outcome": ""}
+        def _lc_done(outcome, staged_qty=0.0):
+            if _lc is not None:
+                _lc["outcome"] = outcome
+                _lc["spot_staged_qty"] = staged_qty
+                _lc["unserved_qty"] = _lc["filed_qty"] - staged_qty
+                self._lane_c_record(_lc)
+            return outcome
         if importer is None:
-            return "no_importer_company"
+            return _lc_done("no_importer_company")
         if kind == "spot" and self._successor_border_guarded(good):
             # Shortage includes household demand, so without this
             # cap a guarded shipment would stage household-sized
@@ -1458,14 +1507,14 @@ class BorderCoreWorld:
                       if str(lot.buyer) == str(importer.entity_id))
             qty = min(qty, own)
             if qty <= 0:
-                return "qty_zero"
+                return _lc_done("qty_zero")
         # Trader permit (exporter, routed in the exporting country).
         permit = self._trader_permit(exporter, exp_town, imp_c, good,
                                      priced["landed_unit"] * qty)
         if permit is None:
-            return "permit_refused_unattributed"
+            return _lc_done("permit_refused_unattributed")
         if permit.decision not in ("approved", "approved_with_conditions"):
-            return f"permit_{permit.decision}"
+            return _lc_done(f"permit_{permit.decision}")
         self._counter += 1
         sid = f"border_{self._counter:05d}"
         s = BorderShipment(
@@ -1505,6 +1554,7 @@ class BorderCoreWorld:
             "origin": exp_town, "dest": crossing.node_id,
             "shipment_id": sid, "qty": qty,
             "leg": 1, "carrier_country": exp_c, "border": True})
+        _lc_done(f"staged:{sid}", qty if kind == "spot" else 0.0)
         return f"staged:{sid}"
 
     def _trader_permit(self, exporter, exp_town: str, imp_c: str,
@@ -1675,6 +1725,12 @@ class BorderCoreWorld:
                 continue
             exp_c, exp_town, imp_c, imp_town, good = key
             if self._successor_border_guarded(good):
+                self._lane_c_record({
+                    "day": self.day, "link": "cb_formation_skip",
+                    "town": imp_town, "good": good,
+                    "filed_qty": 0.0, "landed_unit": 0.0,
+                    "filed_usd": 0.0, "spot_staged_qty": 0.0,
+                    "unserved_qty": 0.0, "outcome": "guarded"})
                 # No border-formed S1 distributor: it would have no
                 # premises, warehouse/store/storage gate, staff
                 # floor, or facility, and could block the domestic
@@ -2341,6 +2397,22 @@ class BorderCoreWorld:
                         break
                 if len(gaps) == _before:
                     checks.append("legacy tariff_schedule is 0.0")
+        _before = len(gaps)
+        # Lane C trace identity (register 6311): every guarded
+        # attempt row filed == spot staged + unserved, $ exact.
+        _before = len(gaps)
+        for r in getattr(self, "lane_c_rows", []) or []:
+            if abs(r["filed_qty"] - r["spot_staged_qty"]
+                   - r["unserved_qty"]) > 1e-6:
+                gaps.append(f"lane_c filed identity gap {r}")
+            if abs(r["filed_usd"]
+                   - r["filed_qty"] * r["landed_unit"]) > 1e-6:
+                gaps.append(f"lane_c filed usd gap {r}")
+            if r["spot_staged_qty"] > r["filed_qty"] + 1e-6:
+                gaps.append(f"lane_c spot over filed {r}")
+        if len(gaps) == _before:
+            checks.append("lane_c trace identity holds on "
+                          f"{len(getattr(self, 'lane_c_rows', []) or [])} rows")
         _before = len(gaps)
         # Successor border guard (register 6137): selection never
         # stages a guarded good to a distributor, so any such
