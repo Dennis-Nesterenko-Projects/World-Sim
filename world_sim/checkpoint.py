@@ -410,6 +410,20 @@ def attach_land_ice(world, land_ice):
     return world
 
 
+def attach_disasters(world, disasters):
+    """Attach a DisasterWorld to a world object, as
+    ``world.disasters``. Mirrors attach_land_ice: the disasters
+    layer rides the pickle path inside the world graph.
+    Persistence attachment only — the environment step reads it
+    via disasters_of, formation gates read ps.disasters, and
+    a world with no disasters simply has no ``disasters``
+    attribute (see disasters_of in world_sim/disasters.py).
+    Lane H (register 6323): checkpoint shape delta named for
+    Lane I; FORMAT_VERSION unchanged (pickle-ride pattern)."""
+    world.disasters = disasters
+    return world
+
+
 def save_checkpoint(checkpoint_dir, world, harness_state: dict,
                     seed: int = EXPECTED_SEED,
                     expansion_mode: str = EXPECTED_MODE,
