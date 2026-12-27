@@ -258,6 +258,85 @@ class EnvironmentWorld:
         self.env: Dict[str, TownEnvironment] = {}
         self._starved_prev: Dict[str, float] = {}
         self.starved_days_by_town: Dict[str, float] = {}
+        # Lane F (register 6319): eco harvest/rain/clamp reader.
+        # _lane_f_off = parent form exact (no rows recorded).
+        self._lane_f_off = False
+        self.lane_f_rows: List[Dict] = []
+
+    def _lane_f_record(self, row: Dict) -> None:
+        if getattr(self, "_lane_f_off", False):
+            return
+        rows = getattr(self, "lane_f_rows", None)
+        if rows is None:
+            rows = self.lane_f_rows = []
+        rows.append(row)
+
+    def lane_f_trace(self) -> Dict:
+        rows = getattr(self, "lane_f_rows", []) or []
+        eco = [r for r in rows if r.get("link") == "eco"]
+        pol = [r for r in rows if r.get("link") == "pollution"]
+        proved = bool(rows)
+        by_key = {}
+        for key, _cap, _rate in ECO_SPECS:
+            kr = [r for r in eco if r["key"] == key]
+            by_key[key] = {
+                "rows": len(kr),
+                "active_rows": sum(1 for r in kr if not r["collapsed"]),
+                "collapsed_rows": sum(1 for r in kr if r["collapsed"]),
+                "harvest_total": sum(r["harvest"] for r in kr),
+                "rain_bonus_total": sum(r["rain_bonus"] for r in kr),
+                "growth_total": sum(r["growth"] for r in kr),
+                "damage_total": sum(r["damage"] for r in kr),
+                "floor_discard_total": sum(r["floor_discard"] for r in kr),
+                "floor_hits": sum(1 for r in kr if r["floor_discard"] > 0),
+            }
+        for r in eco:
+            raw = (r["start"] + r["growth"] - r["harvest"]
+                   - r["damage"] + r["rain_bonus"])
+            if abs(r["end"] - (raw + r["floor_discard"])) > 1e-6:
+                proved = False
+            if r["floor_discard"] < 0 or r["end"] < 0:
+                proved = False
+            if r["harvest_recipient"] != "absent_uncredited":
+                proved = False
+            want_src = "natural_inflow" if r["rain_bonus"] > 0 else "none"
+            if r["rain_source"] != want_src:
+                proved = False
+            if r["collapsed"] and (r["start"] != r["end"] or r["harvest"]
+                                   or r["rain_bonus"] or r["growth"]):
+                proved = False
+        for r in pol:
+            if abs(r["clamped"] - (r["pre_clamp"] - r["discard_hi"]
+                                    + r["discard_lo"])) > 1e-6:
+                proved = False
+            if r["discard_hi"] < 0 or r["discard_lo"] < 0:
+                proved = False
+            if r["discard_hi"] > 0 and r["discard_lo"] > 0:
+                proved = False
+            if r["plume_overwrite"]:
+                if r["governing"] != "plume" or abs(
+                        r["end"] - r["plume_value"]) > 1e-6:
+                    proved = False
+                if abs(r["overwrite_qty"]
+                       - (r["plume_value"] - r["clamped"])) > 1e-6:
+                    proved = False
+            elif r["governing"] != "town_clamp" or abs(
+                    r["end"] - r["clamped"]) > 1e-6:
+                proved = False
+        return {
+            "proved": proved, "rows": len(rows),
+            "town_days": len(pol), "eco_rows": len(eco),
+            "by_key": by_key,
+            "harvest_total": sum(r["harvest"] for r in eco),
+            "rain_bonus_total": sum(r["rain_bonus"] for r in eco),
+            "floor_discard_total": sum(r["floor_discard"] for r in eco),
+            "clamp_lo_hits": sum(1 for r in pol if r["discard_lo"] > 0),
+            "clamp_hi_hits": sum(1 for r in pol if r["discard_hi"] > 0),
+            "discard_lo_total": sum(r["discard_lo"] for r in pol),
+            "discard_hi_total": sum(r["discard_hi"] for r in pol),
+            "plume_overwrite_days": sum(
+                1 for r in pol if r["plume_overwrite"]),
+        }
 
     def _event_once(self, key: str, text: str) -> None:
         if key not in self._first_events:
@@ -365,9 +444,12 @@ class EnvironmentWorld:
         # ONCE for the ocean carbon leg. The plume stock
         # (decayed/washed, capped) is NEVER the denominator.
         self.daily_emission_activity += add
-        te.pollution = clamp(
-            te.pollution + add - te.pollution * POLLUTION_DECAY
-            - rain * POLLUTION_WASHOUT, 0.0, 100.0)
+        _pre_clamp = (te.pollution + add
+                      - te.pollution * POLLUTION_DECAY
+                      - rain * POLLUTION_WASHOUT)
+        _clamped = clamp(_pre_clamp, 0.0, 100.0)
+        te.pollution = _clamped
+        _plume_value = None
         if cell is not None:
             # EC-5: today's emissions enter the cell plume field
             # (decay + washout already applied in ps.step()); the
@@ -375,6 +457,18 @@ class EnvironmentWorld:
             # computed below from this plume value.
             ps.add_plume(cell, add)
             te.pollution = ps.plume[cell]
+            _plume_value = te.pollution
+        self._lane_f_record({
+            "link": "pollution", "day": self.day, "town": town,
+            "add": add, "pre_clamp": _pre_clamp, "clamped": _clamped,
+            "discard_hi": _pre_clamp - 100.0 if _pre_clamp > 100.0 else 0.0,
+            "discard_lo": -_pre_clamp if _pre_clamp < 0.0 else 0.0,
+            "plume_overwrite": cell is not None,
+            "plume_value": _plume_value,
+            "overwrite_qty": (_plume_value - _clamped)
+                if _plume_value is not None else 0.0,
+            "governing": "plume" if cell is not None else "town_clamp",
+            "end": te.pollution})
 
         # -- resources ---------------------------------------------------
         if cell is not None:
@@ -406,6 +500,14 @@ class EnvironmentWorld:
         flood = rain >= FLOOD_RAIN or sum(te.rain_history[-3:]) >= FLOOD_3DAY
         for key, cap, rate in ECO_SPECS:
             if te.eco_collapsed[key]:
+                self._lane_f_record({
+                    "link": "eco", "day": self.day, "town": town,
+                    "key": key, "collapsed": True,
+                    "start": te.eco[key], "growth": 0.0, "harvest": 0.0,
+                    "damage": 0.0, "rain_bonus": 0.0,
+                    "floor_discard": 0.0, "end": te.eco[key],
+                    "harvest_recipient": "absent_uncredited",
+                    "rain_source": "none"})
                 continue
             stock = te.eco[key]
             growth = rate * stock * (1.0 - stock / cap) if cap > 0 else 0.0
@@ -422,8 +524,19 @@ class EnvironmentWorld:
             if in_drought and key in ("farmland", "water_body"):
                 damage += stock * 0.005
             rain_bonus = rain * 0.5 if key in ("farmland", "water_body") else 0.0
-            stock = max(0.0, stock + growth - harvest - damage + rain_bonus)
+            _start_stock = stock
+            _raw_stock = stock + growth - harvest - damage + rain_bonus
+            _floor_discard = -_raw_stock if _raw_stock < 0.0 else 0.0
+            stock = max(0.0, _raw_stock)
             te.eco[key] = stock
+            self._lane_f_record({
+                "link": "eco", "day": self.day, "town": town,
+                "key": key, "collapsed": False, "start": _start_stock,
+                "growth": growth, "harvest": harvest, "damage": damage,
+                "rain_bonus": rain_bonus, "floor_discard": _floor_discard,
+                "end": stock,
+                "harvest_recipient": "absent_uncredited",
+                "rain_source": "natural_inflow" if rain_bonus > 0 else "none"})
             if stock < cap * COLLAPSE_FRACTION:
                 te.eco_low_days[key] += 1
                 if te.eco_low_days[key] >= COLLAPSE_DAYS:
@@ -571,6 +684,8 @@ class EnvironmentWorld:
                     gaps.append(f"resource {town}/{res}: negative")
             if te.rain_days + te.storm_days < 0:
                 gaps.append(f"weather {town}: negative counts")
+        if getattr(self, "lane_f_rows", None) and not self.lane_f_trace()["proved"]:
+            gaps.append("lane_f eco trace identity broken")
         tot = self.totals()
         checks.append(f"environment totals: {tot}")
         checks.append(f"weather by town: {self.weather_by_town()}")
