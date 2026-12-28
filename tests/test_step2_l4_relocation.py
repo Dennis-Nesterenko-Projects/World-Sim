@@ -347,7 +347,7 @@ def test_l4_state_survives_a_real_checkpoint_round_trip(tmp_path):
         capital_town=CAPITAL_TOWN)
     assert info["day"] == w.day and info["size_bytes"] > 0
     meta = metadata_for(Path(info["path"]))
-    assert meta["format_version"] == FORMAT_VERSION == 2
+    assert meta["format_version"] == FORMAT_VERSION == 3
     verify_config(meta, seed=20261024,
                   expansion_mode=w.expansion_mode,
                   capital_town=CAPITAL_TOWN)

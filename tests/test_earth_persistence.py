@@ -215,17 +215,17 @@ def test_json_schema_v8_and_v1_refused(tmp_path):
             store.load(f"old{old_version}")
 
 
-def test_pickle_payload_keys_and_format_stay_2(tmp_path):
+def test_pickle_payload_keys_and_format_stay_3(tmp_path):
     holder = _Holder(30, make_grid())
     info = save_checkpoint(tmp_path / "ckpt", holder, {"run": "step2"},
                            seed=20261024, expansion_mode="population_growth",
                            capital_town=None, world_mode="earth")
-    assert FORMAT_VERSION == 2
-    assert metadata_for(Path(info["path"]))["format_version"] == 2
+    assert FORMAT_VERSION == 3
+    assert metadata_for(Path(info["path"]))["format_version"] == 3
     with open(info["path"], "rb") as fh:
         payload = pickle.load(fh)
     assert set(payload) == {"version", "world", "harness"}
-    assert payload["version"] == 2
+    assert payload["version"] == 3
 
 
 # ---------------------------------------------------------------- Q-5 grid record

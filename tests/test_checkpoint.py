@@ -107,7 +107,7 @@ def test_checkpoint_provenance_roundtrips(tmp_path):
     info = save_checkpoint(tmp_path / "ckpt", w, _harness_state_for(w),
                            provenance={"commit": "ce44a60deadbeef", "run_id": "run-1"})
     meta = metadata_for(Path(info["path"]))
-    assert meta["format_version"] == 2
+    assert meta["format_version"] == 3
     assert meta["commit"] == "ce44a60deadbeef"
     assert meta["run_id"] == "run-1"
     assert provenance_of(meta) == {"commit": "ce44a60deadbeef", "run_id": "run-1"}
@@ -134,10 +134,9 @@ def test_checkpoint_no_provenance_loads_unchanged(tmp_path):
     assert provenance_of(meta2) == {"commit": None, "run_id": None}
 
 
-def test_checkpoint_old_format_sidecar_loads_unchanged(tmp_path):
-    # An old-format sidecar carries no provenance keys at
-    # all; rewriting one over a fresh save must load
-    # exactly as before, with provenance reading None.
+def test_checkpoint_old_format_sidecar_refused(tmp_path):
+    # Lane I (register 6327): a format-version-2 sidecar
+    # (no sha256) is refused, never silently loaded.
     w = _world(5)
     info = save_checkpoint(tmp_path / "ckpt", w, _harness_state_for(w))
     sidecar = Path(info["sidecar"])
@@ -150,11 +149,12 @@ def test_checkpoint_old_format_sidecar_loads_unchanged(tmp_path):
     meta = metadata_for(Path(info["path"]))
     assert meta == old
     assert provenance_of(meta) == {"commit": None, "run_id": None}
-    verify_config(meta, seed=20261024, expansion_mode="population_growth",
-                  capital_town=CAPITAL_TOWN)
-    w2, _hs, meta2 = load_checkpoint(Path(info["path"]))
-    assert w2.day == 5
-    assert meta2 == old
+    with pytest.raises(CheckpointConfigError):
+        verify_config(meta, seed=20261024,
+                      expansion_mode="population_growth",
+                      capital_town=CAPITAL_TOWN)
+    with pytest.raises(CheckpointConfigError):
+        load_checkpoint(Path(info["path"]))
 
 
 def test_checkpoint_config_mismatch_refuses(tmp_path):
@@ -240,7 +240,7 @@ def test_migrate_v1_checkpoint_to_v2_roundtrip(tmp_path):
     assert info["day"] == 5
     assert metadata_for(pkl)["format_version"] == 1
     meta2 = metadata_for(Path(info["path"]))
-    assert meta2["format_version"] == 2
+    assert meta2["format_version"] == 3
     verify_config(meta2, seed=20261024, expansion_mode="population_growth",
                   capital_town=CAPITAL_TOWN)
     w2, hs, _meta2 = load_checkpoint(Path(info["path"]))
