@@ -562,6 +562,7 @@ class DepotDecision:
     session_day: int = 0
     status: str = "pending"  # pending | decided
     deferral_count: int = 0
+    last_deferral_day: int = -1
     vote_record_id: Optional[str] = None
     quorum_met: Optional[bool] = None
     decision: Optional[str] = None  # "accept" | "refuse"
@@ -1084,7 +1085,14 @@ class MachineryWorld:
             if cw is not None:
                 facility = cw.facilities.get(facility_id)
             if facility is None or facility.status != "operating":
-                decision.deferral_count += 1
+                # Count once per day, only a real non-operating
+                # facility, never in off mode (exact parent).
+                if (facility is not None
+                        and not getattr(self, "_depot_catchup_off",
+                                        False)
+                        and decision.last_deferral_day != self.day):
+                    decision.deferral_count += 1
+                    decision.last_deferral_day = self.day
                 continue
             machines = [m for m in self.machines.values()
                         if m.owner_kind == "depot"

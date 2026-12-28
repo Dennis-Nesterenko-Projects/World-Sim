@@ -661,3 +661,23 @@ def test_depot_catchup_off_restores_missed_session():
     world.day = decision.session_day + 5
     world._decide_depot_motions()
     assert decision.status == "pending"
+
+
+def test_depot_deferral_count_once_per_day_and_off_exact():
+    world, gov = _depot_world()
+    depot, m = _depot_with_machine(world, gov, condition=0.50,
+                                   age_days=30.0)
+    decision = world.depot_decisions[depot.entity_id]
+    depot.status = "closed"
+    world.day = decision.session_day
+    world._decide_depot_motions()
+    world._decide_depot_motions()
+    assert decision.deferral_count == 1
+    world.day = decision.session_day + 1
+    world._decide_depot_motions()
+    assert decision.deferral_count == 2
+    world._depot_catchup_off = True
+    world.day = decision.session_day + 2
+    world._decide_depot_motions()
+    assert decision.deferral_count == 2
+    assert decision.status == "pending"
