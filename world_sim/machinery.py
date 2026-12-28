@@ -1069,13 +1069,22 @@ class MachineryWorld:
         for facility_id, decision in list(self.depot_decisions.items()):
             if decision.status != "pending":
                 continue
-            if decision.session_day != self.day:
+            # Missed-session catch-up: a session day skipped
+            # (facility not operating that day) must not leave
+            # the motion pending forever while maint charges
+            # accrue unlawful. Decide on the first operating
+            # day at/after session_day; deferral counted.
+            if getattr(self, "_depot_catchup_off", False):
+                if decision.session_day != self.day:
+                    continue
+            elif decision.session_day > self.day:
                 continue
             cw = getattr(self, "cw", None)
             facility = None
             if cw is not None:
                 facility = cw.facilities.get(facility_id)
             if facility is None or facility.status != "operating":
+                decision.deferral_count += 1
                 continue
             machines = [m for m in self.machines.values()
                         if m.owner_kind == "depot"
@@ -1852,11 +1861,18 @@ class MachineryWorld:
             day = int(row.get("day", -1))
             lawful = False
             if decision is not None:
-                if decision.status == "pending" \
-                        and day <= decision.session_day:
+                # Provisionally lawful while pending (incl.
+                # deferred past session_day); accept lawful;
+                # refuse lawful only before decision_day.
+                if decision.status == "pending":
                     lawful = True
                 elif decision.status == "decided" \
                         and decision.decision == "accept":
+                    lawful = True
+                elif decision.status == "decided" \
+                        and decision.decision == "refuse" \
+                        and decision.decision_day is not None \
+                        and day < decision.decision_day:
                     lawful = True
             if not lawful:
                 gaps.append(

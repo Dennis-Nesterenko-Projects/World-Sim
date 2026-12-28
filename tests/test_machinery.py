@@ -632,3 +632,32 @@ def test_pickle_roundtrip_totals_identical():
         assert before[key] == after[key], key
     assert restored.day == w.day
     assert len(restored.machines) == len(w.machines)
+
+
+def test_depot_missed_session_catchup_decides():
+    world, gov = _depot_world()
+    depot, m = _depot_with_machine(world, gov, condition=0.50,
+                                   age_days=30.0)
+    decision = world.depot_decisions[depot.entity_id]
+    depot.status = "closed"
+    world.day = decision.session_day
+    world._decide_depot_motions()
+    assert decision.status == "pending"
+    assert decision.deferral_count == 1
+    depot.status = "operating"
+    world.day = decision.session_day + 5
+    world._decide_depot_motions()
+    assert decision.status == "decided"
+    assert decision.decision == "accept"
+    assert decision.decision_day == decision.session_day + 5
+
+
+def test_depot_catchup_off_restores_missed_session():
+    world, gov = _depot_world()
+    depot, m = _depot_with_machine(world, gov, condition=0.50,
+                                   age_days=30.0)
+    decision = world.depot_decisions[depot.entity_id]
+    world._depot_catchup_off = True
+    world.day = decision.session_day + 5
+    world._decide_depot_motions()
+    assert decision.status == "pending"
