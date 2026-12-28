@@ -864,7 +864,9 @@ class FoodChainWorld:
                             day, town, dist_id, _mine["store"])
                         holders.distributor_sale_to_company(
                             day, town, dist_id, _mine["company"])
-                        if _mine["household"] + _res:
+                        # BA1: float residual can land at
+                        # -1e-17; a non-positive sale is no sale.
+                        if _mine["household"] + _res > 0.0:
                             holders.distributor_sale(
                                 day, town, dist_id,
                                 _mine["household"] + _res)

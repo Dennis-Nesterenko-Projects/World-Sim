@@ -280,12 +280,11 @@ def test_store_formation_on_unmet_food_demand():
         fac = w.cw.facilities[st.company_id]
         assert fac.town == st.town
         assert fac.kind == "store"
-        # Successor S1 (register 6130/6136): 100.0 per good is the
-        # ruled design constant, so the live shelf pins all three
-        # goods exact. Food did not move; the both-off anchor below
-        # keeps the shelf gate load-bearing.
-        assert fac.capacity == {"food": 100.0, "tools": 100.0,
-                                "housing_material": 100.0}
+        # BA1: capacity assigned at formation for all 15 core
+        # goods, flat 100.0/good stated rule (re-pin, census
+        # expected-move companies capacity dict).
+        from world_sim.construction import CORE_GOODS
+        assert fac.capacity == {g: 100.0 for g in CORE_GOODS}
         assert fac.stock.get("food", 0.0) == 0.0
         assert fac.provisions == {"covered", "dry"}
         comp = w.registry.companies[st.company_id]
@@ -321,6 +320,9 @@ def test_store_capacity_both_off_anchor():
 
     off = CompaniesWorld(seed=20261024)
     off.cw._successor_off_flag = True
+    # BA1 control: parent exact needs ba1_off too (capacity
+    # all-core is BA1, successor shelf is S1).
+    off.cw._ba1_off_flag = True
     legacy_off = legacy_store(off)
     off.cw.food_hunger_share_prev = {t: 0.5 for t in off.cw.towns}
     off._step_stores()
@@ -334,8 +336,8 @@ def test_store_capacity_both_off_anchor():
     legacy_live = legacy_store(live)
     live.cw.food_hunger_share_prev = {t: 0.01 for t in live.cw.towns}
     live._step_stores()
-    assert legacy_live.capacity == {"food": 100.0, "tools": 100.0,
-                                    "housing_material": 100.0}
+    from world_sim.construction import CORE_GOODS
+    assert legacy_live.capacity == {g: 100.0 for g in CORE_GOODS}
 
 
 def test_store_formation_below_threshold():

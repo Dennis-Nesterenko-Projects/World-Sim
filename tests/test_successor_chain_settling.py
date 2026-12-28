@@ -485,6 +485,12 @@ def test_transport_guard_s1_facility_stock_excluded():
     assert created and created[-1][4] == "distributor"
     assert d.stock < 30.0
     d.stock = 30.0
+    # BA1: the backhaul debit migrated the legacy distributor
+    # to a facility; reset to legacy form for the contract
+    # site narrowness control.
+    if d.facility_id:
+        m.cw.facilities.pop(d.facility_id, None)
+        d.facility_id = ""
     created.clear()
     leg.created_today = {}
     leg._create_shipments()

@@ -248,6 +248,9 @@ class HolderBook:
             # Chain build: food joins the warehouse mirror (the
             # facility records are the authority; see begin_day).
             self._new(town, "warehouse_stock", "food")
+            # BA1: housing_material mirror record exists from
+            # construction (parent loop named it, no record).
+            self._new(town, "warehouse_stock", "housing_material")
             self._new(town, "shop_shelf", "food")
             self._new(town, "household_pantry", "food")
             self._new(town, "storage_reserve", "food",
@@ -380,7 +383,8 @@ class HolderBook:
                                 if f.town == town))
                         else:
                             rec.balance = float(
-                                cw.warehouse_stock_in_town(town, _g))
+                                self._kind_filtered_stock(
+                                    cw, town, _g))
         # Morning: the reserve stocks the store facilities for
         # the day (the shelf then mirrors the facility stock
         # exactly, so the distributor buy cap against the shelf is
@@ -428,6 +432,24 @@ class HolderBook:
     # STORAGE_REQUIREMENTS at d31e2f8f).  No cw reference is kept on
     # self: the book pickles with the world, so cw is passed per
     # call from the food step.
+    @staticmethod
+    def _kind_filtered_stock(cw, town, good):
+        """Kind-filtered facility sum: cw.warehouse_stock_in_town
+        when present, else the same predicate longhand (fake
+        cw objects in unit tests carry facilities only)."""
+        fn = getattr(cw, "warehouse_stock_in_town", None)
+        if fn is not None:
+            return float(fn(town, good))
+        from world_sim.construction import facility_can_hold
+        return float(sum(
+            float(getattr(f, "stock", {}).get(good, 0.0))
+            for f in getattr(cw, "facilities", {}).values()
+            if getattr(f, "town", None) == town
+            and getattr(f, "status", None) == "operating"
+            and getattr(f, "kind", None)
+            not in ("distributor", "store")
+            and facility_can_hold(f, good)))
+
     @staticmethod
     def _store_facilities(cw, town):
         """Store-kind facilities in `town`, entity_id order."""
@@ -1120,7 +1142,7 @@ class HolderBook:
                     if rec is None:
                         rec = self._new(town, "warehouse_stock", _g)
                     _expect = float(
-                        cw.warehouse_stock_in_town(town, _g))
+                        self._kind_filtered_stock(cw, town, _g))
                     rec.balance = _expect
                     if abs(float(rec.balance) - _expect) > HOLDER_TOL:
                         gaps.append(
