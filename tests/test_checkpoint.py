@@ -107,7 +107,7 @@ def test_checkpoint_provenance_roundtrips(tmp_path):
     info = save_checkpoint(tmp_path / "ckpt", w, _harness_state_for(w),
                            provenance={"commit": "ce44a60deadbeef", "run_id": "run-1"})
     meta = metadata_for(Path(info["path"]))
-    assert meta["format_version"] == 3
+    assert meta["format_version"] == 4
     assert meta["commit"] == "ce44a60deadbeef"
     assert meta["run_id"] == "run-1"
     assert provenance_of(meta) == {"commit": "ce44a60deadbeef", "run_id": "run-1"}
@@ -240,7 +240,7 @@ def test_migrate_v1_checkpoint_to_v2_roundtrip(tmp_path):
     assert info["day"] == 5
     assert metadata_for(pkl)["format_version"] == 1
     meta2 = metadata_for(Path(info["path"]))
-    assert meta2["format_version"] == 3
+    assert meta2["format_version"] == 4
     verify_config(meta2, seed=20261024, expansion_mode="population_growth",
                   capital_town=CAPITAL_TOWN)
     w2, hs, _meta2 = load_checkpoint(Path(info["path"]))

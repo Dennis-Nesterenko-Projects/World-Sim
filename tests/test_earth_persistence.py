@@ -220,12 +220,12 @@ def test_pickle_payload_keys_and_format_stay_3(tmp_path):
     info = save_checkpoint(tmp_path / "ckpt", holder, {"run": "step2"},
                            seed=20261024, expansion_mode="population_growth",
                            capital_town=None, world_mode="earth")
-    assert FORMAT_VERSION == 3
-    assert metadata_for(Path(info["path"]))["format_version"] == 3
+    assert FORMAT_VERSION == 4
+    assert metadata_for(Path(info["path"]))["format_version"] == 4
     with open(info["path"], "rb") as fh:
         payload = pickle.load(fh)
     assert set(payload) == {"version", "world", "harness"}
-    assert payload["version"] == 3
+    assert payload["version"] == 4
 
 
 # ---------------------------------------------------------------- Q-5 grid record

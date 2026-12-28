@@ -1300,9 +1300,11 @@ def run_long_run(days, output_dir, progress_path=None, seed=SEED,
             raise CheckpointConfigError(
                 f"checkpoint {pkl_path} has no verifiable sidecar metadata; "
                 "refusing to resume without a seed/mode/capital check")
+        from world_sim.checkpoint import expected_fingerprint as _expected_fp
         from world_sim.checkpoint import verify_config as _verify_config
         _verify_config(meta, seed=seed, expansion_mode="population_growth",
-                       capital_town=TOWN_IRON)
+                       capital_town=TOWN_IRON,
+                       fingerprint=_expected_fp(seed=seed, capital_town=TOWN_IRON))
         ckpt_day = int(meta.get("day", -1))
         if ckpt_day >= int(days):
             raise ValueError(

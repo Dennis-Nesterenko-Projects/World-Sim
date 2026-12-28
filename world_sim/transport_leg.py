@@ -567,16 +567,31 @@ class TransportLegWorld:
         if govw is not None:
             from world_sim.governments import STATE_ID, TOWN_COUNTY
             govs = govw.governments
+            # Register 6335: a known registry town pays its OWN
+            # entry tiers (market._pay_tax_split form); first-entry
+            # ids are only the unknown/settlement-town path below,
+            # whose recorded-drop behaviour is unchanged.
+            _entry = None
+            try:
+                _entry = get_registry(self.cw).entry_for_town(town)
+            except Exception:
+                _entry = None
+            if _entry is not None:
+                _tiers = ((_entry.government_id, rates["country"]),
+                          (_entry.state_id, rates["state"]),
+                          (_entry.town_county.get(town), rates["county"]),
+                          (f"town_{town.lower()}", rates["town"]))
+            else:
+                _tiers = ((FIRST_ENTRY.government_id, rates["country"]),
+                          (STATE_ID, rates["state"]),
+                          (TOWN_COUNTY.get(town), rates["county"]),
+                          (f"town_{town.lower()}", rates["town"]))
             # FT lane C6: each tier's credit is guarded
             # separately; a failed credit is RECORDED (never
             # silently dropped). The tax still leaves the seller
             # (net = amount - tax); a recorded drop fails the
             # leg validate loud (see validate()).
-            for _gid, _share in (
-                    (FIRST_ENTRY.government_id, rates["country"]),
-                    (STATE_ID, rates["state"]),
-                    (TOWN_COUNTY.get(town), rates["county"]),
-                    (f"town_{town.lower()}", rates["town"])):
+            for _gid, _share in _tiers:
                 try:
                     if _gid is None or _gid not in govs:
                         raise KeyError(_gid)

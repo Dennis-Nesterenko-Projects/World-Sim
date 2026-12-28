@@ -52,9 +52,13 @@ class F5DayRecord:
 class F5World:
     """FertilityWorld over SpineWorld, with the shared stock record."""
 
-    def __init__(self, seed: int = SEED):
+    def __init__(self, seed: int = SEED, countries=None):
+        # Many-town F5 (register 6333): countries pass-through to
+        # SpineWorld; None is the parent-exact first-entry world.
         self.seed = seed
-        self.fertility = FertilityWorld(seed=seed, base=SpineWorld(seed=seed))
+        self.countries = list(countries) if countries is not None else None
+        self.fertility = FertilityWorld(
+            seed=seed, base=SpineWorld(seed=seed, countries=countries))
         self.spine = self.fertility.base
         self.food = self.spine.food
         self.market = self.food._market()
