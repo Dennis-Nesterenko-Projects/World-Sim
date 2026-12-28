@@ -28,6 +28,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 from test_checkpoint import _harness_state_for, _world
 from world_sim.checkpoint import (
     FORMAT_VERSION,
+    expected_fingerprint,
     load_checkpoint,
     save_checkpoint,
     verify_config,
@@ -75,6 +76,8 @@ def test_old_dumps_checkpoint_loads_unchanged(tmp_path):
         "write_seconds": 0.0,
         "size_bytes": len(data),
         "sha256": hashlib.sha256(data).hexdigest(),
+        "country_fingerprint": expected_fingerprint(capital_town=TOWN_IRON),
+        "country_count": 1,
     }
     (ckpt_dir / "ckpt_day000005.json").write_text(json.dumps(meta, indent=2, sort_keys=True))
     verify_config(meta, seed=20261024, expansion_mode="population_growth",

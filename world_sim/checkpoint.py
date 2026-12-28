@@ -170,8 +170,8 @@ two-checkpoint-stores rule, stated here and in
     and it pickles inside the world graph (plain lists +
     str + int, protocol-4 streaming, payload keys
     unchanged: {"version", "world", "harness"}.
-    FORMAT_VERSION is 3 (Lane I, register 6327): the sidecar
-    carries a sha256 of the pickle bytes, verified before
+    FORMAT_VERSION is 4 (many-town F5, register 6333; Lane I
+    register 6327 sha256): the sidecar carries a sha256 of the pickle bytes, verified before
     unpickling; version 2 (disasters/lane_h_rows rode it
     silently) is refused, never reinterpreted;
     see Q-3 in the Step 2 tribunal rulings for the
@@ -235,7 +235,7 @@ import pickle
 import time
 from pathlib import Path
 
-FORMAT_VERSION = 3
+FORMAT_VERSION = 4
 DEFAULT_CHECKPOINT_EVERY = 30
 KEEP_CHECKPOINTS = 2
 
@@ -252,6 +252,64 @@ EXPECTED_CAPITAL = CAPITAL_TOWN
 WORLD_MODES = ("earth", "generated")
 
 
+def _country_set(world) -> list:
+    """Country set actually constructed: [[country_id, [towns]], ...]
+    in registry order, found by walking the world graph for a
+    published country_registry (bounded, cycle-safe). No registry
+    found = first-entry-only set. Register 6333."""
+    seen, stack = set(), [world]
+    while stack:
+        obj = stack.pop()
+        if id(obj) in seen or len(seen) > 4000:
+            continue
+        seen.add(id(obj))
+        reg = getattr(obj, "country_registry", None)
+        entries = getattr(reg, "entries", None)
+        if isinstance(entries, dict) and entries:
+            return [[e.country_id, list(e.towns)]
+                    for e in entries.values()]
+        countries = getattr(obj, "countries", None)
+        if isinstance(countries, (list, tuple)) and countries:
+            from world_sim.country_registry import FIRST_ENTRY
+            return [[FIRST_ENTRY.country_id, list(FIRST_ENTRY.towns)]] + [
+                [e.country_id, list(e.towns)] for e in countries]
+        for v in vars(obj).values() if hasattr(obj, "__dict__") else []:
+            if hasattr(v, "__dict__") or isinstance(v, (list, tuple, dict)):
+                stack.append(v)
+        if isinstance(obj, dict):
+            stack.extend(obj.values())
+        elif isinstance(obj, (list, tuple)):
+            stack.extend(obj)
+    from world_sim.country_registry import FIRST_ENTRY
+    return [[FIRST_ENTRY.country_id, list(FIRST_ENTRY.towns)]]
+
+
+def country_fingerprint(seed, expansion_mode, capital_town,
+                        world_mode, country_set) -> str:
+    """sha256 over seed+config+country-set (register 6333)."""
+    blob = json.dumps(
+        {"seed": int(seed), "expansion_mode": expansion_mode,
+         "capital_town": capital_town, "world_mode": world_mode,
+         "countries": country_set},
+        sort_keys=True, separators=(",", ":")).encode()
+    return hashlib.sha256(blob).hexdigest()
+
+
+def expected_fingerprint(countries=None, seed=20261024,
+                         expansion_mode="population_growth",
+                         capital_town=None, world_mode=None) -> str:
+    """Fingerprint a resume caller expects: countries=None is the
+    first-entry set, else first entry + the given extra entries."""
+    from world_sim.country_registry import FIRST_ENTRY
+    if capital_town is None:
+        capital_town = EXPECTED_CAPITAL
+    cs = [[FIRST_ENTRY.country_id, list(FIRST_ENTRY.towns)]]
+    for e in countries or []:
+        cs.append([e.country_id, list(e.towns)])
+    return country_fingerprint(seed, expansion_mode, capital_town,
+                               world_mode, cs)
+
+
 class CheckpointConfigError(ValueError):
     """Raised when a checkpoint's config does not match the run."""
 
@@ -265,7 +323,9 @@ def sidecar_filename(day: int) -> str:
 
 
 def _metadata(day: int, seed: int, expansion_mode: str, capital_town: str,
-              write_seconds: float = 0.0, world_mode: str | None = None) -> dict:
+              write_seconds: float = 0.0, world_mode: str | None = None,
+              fingerprint: str | None = None,
+              country_count: int | None = None) -> dict:
     if world_mode is not None and world_mode not in WORLD_MODES:
         raise CheckpointConfigError(
             f"unknown world_mode {world_mode!r}; refusing to write "
@@ -282,13 +342,16 @@ def _metadata(day: int, seed: int, expansion_mode: str, capital_town: str,
         "coal_event": None if world_mode == "earth" else "day-22",
         "world_mode": world_mode,
         "write_seconds": float(write_seconds),
+        "country_fingerprint": fingerprint,
+        "country_count": country_count,
     }
 
 
 def verify_config(metadata: dict, seed: int = EXPECTED_SEED,
                   expansion_mode: str = EXPECTED_MODE,
                   capital_town: str = EXPECTED_CAPITAL,
-                  world_mode: str | None = None) -> None:
+                  world_mode: str | None = None,
+                  fingerprint: str | None = None) -> None:
     """Refuse a config mismatch.  Call BEFORE loading the
     pickle, using the sidecar metadata.  This does not make
     an untrusted pickle safe; see the module header.
@@ -352,6 +415,10 @@ def verify_config(metadata: dict, seed: int = EXPECTED_SEED,
             raise CheckpointConfigError(
                 f"checkpoint capital {metadata.get('capital_town')} != run capital {capital_town}; "
                 "refusing to resume a different world")
+    if fingerprint is not None and metadata.get("country_fingerprint") != fingerprint:
+        raise CheckpointConfigError(
+            "checkpoint country-set fingerprint mismatch; "
+            "refusing to resume a different country set")
     if int(metadata.get("format_version", -1)) != FORMAT_VERSION:
         raise CheckpointConfigError(
             f"checkpoint format {metadata.get('format_version')} != {FORMAT_VERSION}; "
@@ -498,8 +565,12 @@ def save_checkpoint(checkpoint_dir, world, harness_state: dict,
     size_bytes = tmp_path.stat().st_size
     os.replace(tmp_path, checkpoint_dir / checkpoint_filename(day))
     write_seconds = time.perf_counter() - t0
+    _cs = _country_set(world)
+    _fp = country_fingerprint(seed, expansion_mode, capital_town,
+                              world_mode, _cs)
     metadata = _metadata(day, seed, expansion_mode, capital_town,
-                         write_seconds, world_mode)
+                         write_seconds, world_mode,
+                         fingerprint=_fp, country_count=len(_cs))
     metadata["size_bytes"] = size_bytes
     metadata["sha256"] = sha256
     if provenance is not None:
@@ -518,7 +589,8 @@ def save_checkpoint(checkpoint_dir, world, harness_state: dict,
     return {"path": str(checkpoint_dir / checkpoint_filename(day)),
             "sidecar": str(checkpoint_dir / sidecar_filename(day)),
             "day": day, "size_bytes": size_bytes, "sha256": sha256,
-            "write_seconds": write_seconds}
+            "write_seconds": write_seconds,
+            "country_fingerprint": _fp}
 
 
 def _sidecar_for(pkl_path: Path) -> dict | None:
@@ -609,6 +681,10 @@ def load_checkpoint(pkl_path):
             f"checkpoint format {meta.get('format_version')} != "
             f"{FORMAT_VERSION}; refusing to load an unknown "
             "checkpoint format")
+    if not meta.get("country_fingerprint"):
+        raise CheckpointConfigError(
+            f"checkpoint {pkl_path} sidecar carries no country-set "
+            "fingerprint; refusing to load unverified")
     sha256 = meta.get("sha256")
     size_bytes = meta.get("size_bytes")
     if not sha256 or size_bytes is None:
@@ -684,7 +760,7 @@ def migrate_checkpoint_v1_to_v2(pkl_path, out_dir,
                                 capital_town: str = EXPECTED_CAPITAL,
                                 world_mode: str | None = None,
                                 module_map=None) -> dict:
-    """Migrate one format-version-1 checkpoint to version 3.
+    """Migrate one format-version-1 checkpoint to version 4.
 
     Q3: the preserved LongRun day-1530 checkpoint is format
     version 1 with pre-rename ``vespera`` module references,
@@ -697,7 +773,7 @@ def migrate_checkpoint_v1_to_v2(pkl_path, out_dir,
     loads the pickle with the vespera -> world_sim remap,
     checks the payload version is 1 and the world day
     matches the sidecar, then re-saves with save_checkpoint
-    (format version 3, Lane I register 6327). The source
+    (format version 4, register 6333). The source
     pair is never modified.
     A sidecar that is not format version 1 is refused
     outright -- a v2/v3 checkpoint must never pass through

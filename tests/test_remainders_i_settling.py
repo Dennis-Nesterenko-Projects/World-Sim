@@ -46,8 +46,8 @@ def test_sha256_sidecar_and_clean_load(tmp_path):
     harness = {"monthly_rows": [], "timings": [(5, 0.01)]}
     info = save_checkpoint(tmp_path / "ckpt", w, harness)
     meta = metadata_for(Path(info["path"]))
-    assert FORMAT_VERSION == 3
-    assert meta["format_version"] == 3
+    assert FORMAT_VERSION == 4
+    assert meta["format_version"] == 4
     raw = Path(info["path"]).read_bytes()
     assert meta["sha256"] == hashlib.sha256(raw).hexdigest()
     assert meta["size_bytes"] == len(raw) == info["size_bytes"]
