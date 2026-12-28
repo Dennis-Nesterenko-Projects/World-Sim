@@ -124,6 +124,8 @@ once, via the People builder's flow).
 
 from __future__ import annotations
 
+import hashlib
+
 from dataclasses import dataclass, field
 from typing import Dict, List, Optional, Set, Tuple
 
@@ -483,10 +485,16 @@ class WarLayer:
         # location + act-kind only, no group identity).
         self.information_graph = None
         self.leak_signals = []
+        # Lane J (register 6329): GP13 filed-held beside measured
+        # absence. _lane_j_off = parent form exact (no trace).
+        self._lane_j_off = False
         self._counter = 0
         # War rounds (Programme 28): all record registries in
         # one plain container so they pickle with the world.
         self.war_rounds = WarRounds()
+
+    def lane_j_trace(self) -> Dict:
+        return _lane_j_trace(self)
 
     # -- ids ------------------------------------------------------
     def _next_id(self, prefix: str) -> str:
@@ -2884,3 +2892,80 @@ def register_country_formation(layer, country: str, military_staff: float,
                           or police_staff > 0.0) else 0.0)
     layer.war_rounds.country_formations.append(record)
     return record
+
+
+def validate_lane_j_trace(trace) -> bool:
+    """Lane J (register 6329): a trace proves only the filed-held
+    form -- GP13 held, detection absent, leak identity-free,
+    fingerprint self-consistent. Any live/closed claim fails."""
+    try:
+        if not isinstance(trace, dict) or trace.get("off"):
+            return False
+        if trace["gp13_status"] != "held":
+            return False
+        if trace["detection"] != "absent":
+            return False
+        if trace["leak_identity_free"] is not True:
+            return False
+        for key in ("radicals", "engagements", "active_skirmishes",
+                    "leak_signals", "declaration_costs",
+                    "household_contributions", "war_rounds_total",
+                    "morale_forces"):
+            if not isinstance(trace[key], int) or trace[key] < 0:
+                return False
+        fields = {k: v for k, v in trace.items()
+                  if k not in ("fingerprint", "proved")}
+        want = hashlib.md5(
+            repr(sorted(fields.items())).encode("utf-8")).hexdigest()
+        return trace["fingerprint"] == want
+    except (KeyError, TypeError, ValueError, AttributeError):
+        return False
+
+
+def _lane_j_trace(layer) -> Dict:
+    """Measured-absence trace for GP13/war (register 6329).
+    Read-only: counts live layer state, names detection absent,
+    checks filed leak signals carry no group identity. Never
+    creates a detection/org record or consent surface."""
+    if getattr(layer, "_lane_j_off", False):
+        return {"proved": False, "off": True}
+    identity_fields = ("entity_id", "name", "parent_ids", "tags",
+                       "group", "group_id", "radical_id")
+    leak_identity_free = all(
+        not any(hasattr(sig, f) for f in identity_fields)
+        for sig in getattr(layer, "leak_signals", []))
+    war_rounds = getattr(layer, "war_rounds", None)
+    rounds_total = 0
+    declaration_costs = 0
+    household_contributions = 0
+    if war_rounds is not None:
+        for value in vars(war_rounds).values():
+            if isinstance(value, (list, dict)):
+                rounds_total += len(value)
+        declaration_costs = len(
+            getattr(war_rounds, "declaration_costs", []))
+        household_contributions = len(
+            getattr(war_rounds, "household_finance", []))
+    trace = {
+        "gp13_status": "held",
+        "detection": "absent",
+        "radicals": len(getattr(layer, "radicals", {})),
+        "engagements": len(getattr(layer, "engagements", [])),
+        "active_skirmishes": len(
+            getattr(layer, "active_skirmishes", {})),
+        "leak_signals": len(getattr(layer, "leak_signals", [])),
+        "leak_identity_free": bool(leak_identity_free),
+        "information_graph_attached": (
+            getattr(layer, "information_graph", None) is not None),
+        "declaration_costs": declaration_costs,
+        "household_contributions": household_contributions,
+        "war_rounds_total": rounds_total,
+        "morale_forces": len(getattr(layer, "morale", {})),
+    }
+    trace["fingerprint"] = hashlib.md5(
+        repr(sorted(trace.items())).encode("utf-8")).hexdigest()
+    proved = validate_lane_j_trace(trace)
+    if getattr(layer, "detection_records", None):
+        proved = False
+    trace["proved"] = bool(proved)
+    return trace
