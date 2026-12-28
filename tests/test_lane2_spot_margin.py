@@ -295,3 +295,117 @@ def test_figures_parity_table_vs_market():
     for name, (cw, expected) in cases.items():
         assert _figures_permit_auth(cw) == expected, name
         assert _recorded_permit_auth(cw) == expected, name
+
+
+# -- breaker closure (registers 6342/6348/6357): link tampers at
+# validate() level + Kahan compensation checkpoint resume. Each
+# tamper asserts its named gap/diff; untampered control asserted
+# clean in the same test (specificity, not just sensitivity).
+
+def test_link_forged_permit_id_red():
+    mkt = _bare_closed_op_mkt(0.37)
+    _, _, gaps = mkt.validate()
+    assert not any("spot margin rate" in g for g in gaps)
+    mkt.cw.permits.append(_permit("permit-2", 0.41, 8.0))
+    mkt.cw.sponsor_decisions = [_found("site_t0_metal_9", "permit-2")]
+    _, _, gaps = mkt.validate()
+    assert any("spot margin rate mismatch" in g for g in gaps)
+
+
+def test_link_deleted_found_row_no_source_red():
+    mkt = _bare_closed_op_mkt(0.37)
+    mkt.cw.sponsor_decisions = []
+    _, _, gaps = mkt.validate()
+    assert any("spot margin rate: no rate source" in g for g in gaps)
+
+
+def test_link_ambiguous_found_rows_no_source_red():
+    mkt = _bare_closed_op_mkt(0.37)
+    mkt.cw.permits.append(_permit("permit-2", 0.41, 8.0))
+    mkt.cw.sponsor_decisions = [
+        _found("site_t0_metal_9", "permit-1"),
+        _found("site_t0_metal_9", "permit-2")]
+    _, _, gaps = mkt.validate()
+    assert any("spot margin rate: no rate source" in g for g in gaps)
+
+
+def test_closed_op_forged_due_and_on_sold_red():
+    mkt = _bare_closed_op_mkt(0.37)
+    _, _, gaps = mkt.validate()
+    assert not any("spot margin true-up due" in g for g in gaps)
+    assert not any("spot margin rate mismatch" in g for g in gaps)
+    mkt.cw.spot_margin_rows[0]["margin_due"] = 1.0
+    _, _, gaps = mkt.validate()
+    assert any("spot margin true-up due" in g for g in gaps)
+    mkt = _bare_closed_op_mkt(0.37)
+    mkt.cw.spot_margin_rows[0]["margin_on_sold"] += 1.0
+    _, _, gaps = mkt.validate()
+    assert any("spot margin rate mismatch" in g for g in gaps)
+
+
+def _transfer_mkt(n):
+    mkt = MarketWorld(seed=SEED)
+    buyer = SimpleNamespace(cash=1e12)
+    seller = SimpleNamespace(cash=0.0)
+    for i in range(n):
+        mkt._transfer(buyer, seller,
+                      31.41592653589793 + (i % 7) * 0.01,
+                      "t0", "spot_sale")
+    return mkt, buyer, seller
+
+
+def test_kahan_comp_pickle_resume_identity():
+    # Compensation state rides the checkpoint pickle (instance
+    # dict); resumed totals continue bit-identical to uninterrupted,
+    # identity holds across the resume boundary, per-kind too.
+    import pickle
+    mkt, buyer, seller = _transfer_mkt(2000)
+    assert any(getattr(mkt, a) != 0.0 for a in (
+        "_mkt_paid_comp", "_mkt_received_comp", "_mkt_tax_comp"))
+    resumed = pickle.loads(pickle.dumps(mkt))
+    for a in ("_mkt_paid_comp", "_mkt_received_comp",
+              "_mkt_tax_comp", "_mkt_paid_by_kind_comp",
+              "_mkt_received_by_kind_comp",
+              "_mkt_tax_by_kind_comp"):
+        assert getattr(resumed, a) == getattr(mkt, a), a
+    buyer2 = SimpleNamespace(cash=buyer.cash)
+    seller2 = SimpleNamespace(cash=seller.cash)
+    for i in range(2000):
+        amount = 17.17171717171717 + (i % 5) * 0.01
+        mkt._transfer(buyer, seller, amount, "t0", "spot_sale")
+        resumed._transfer(buyer2, seller2, amount, "t0", "spot_sale")
+    for a in ("mkt_paid_total", "mkt_received_net_total",
+              "mkt_tax_total", "mkt_paid_by_kind",
+              "mkt_received_by_kind", "mkt_tax_by_kind"):
+        assert getattr(resumed, a) == getattr(mkt, a), a
+    assert abs(resumed.mkt_paid_total
+               - (resumed.mkt_received_net_total
+                  + resumed.mkt_tax_total)) <= 1e-6
+    # Legacy pre-Lane2 checkpoint: comp attrs absent -> lazy 0.0,
+    # transfer still books (bounded pre-ckpt error named panel).
+    for a in ("_mkt_paid_comp", "_mkt_received_comp",
+              "_mkt_tax_comp", "_mkt_paid_by_kind_comp",
+              "_mkt_received_by_kind_comp",
+              "_mkt_tax_by_kind_comp"):
+        delattr(resumed, a)
+    paid, tax = resumed._transfer(
+        buyer2, seller2, 100.0, "t0", "spot_sale")
+    assert paid == 100.0 and tax > 0.0
+    assert hasattr(resumed, "_mkt_paid_comp")
+
+
+def test_kahan_comp_tamper_bites_identity():
+    # Comp itself is sub-ulp residual; a reset alone cannot move
+    # identity past tol. Sensitivity form: comp shifted by >>tol
+    # must move the identity diff by ~that shift on next transfer.
+    mkt, buyer, seller = _transfer_mkt(2000)
+    diff0 = abs(mkt.mkt_paid_total
+                - (mkt.mkt_received_net_total + mkt.mkt_tax_total))
+    assert diff0 <= 1e-6
+    mkt._mkt_paid_comp += 0.01
+    mkt._transfer(buyer, seller, 31.41592653589793,
+                  "t0", "spot_sale")
+    diff1 = abs(mkt.mkt_paid_total
+                - (mkt.mkt_received_net_total + mkt.mkt_tax_total))
+    assert diff1 > 1e-6
+    assert abs(diff1 - 0.01) < 1e-6
