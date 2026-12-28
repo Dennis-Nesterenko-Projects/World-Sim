@@ -4547,11 +4547,17 @@ class MarketWorld:
         """The distributor's CFacility (stock authority for
         SUCCESSOR_GOODS), migrating a legacy distributor
         exactly once: facility created holding the mirror
-        stock, basis 0 (basis-less stock never sells onward
-        at an invented price)."""
+        stock. Basis is the recorded legacy paid average
+        bought_value/bought_total when both > 0 (paid-basis
+        evidence, never invented); otherwise basis 0 and
+        basis-less stock never sells onward."""
         fid = getattr(d, "facility_id", "") or ""
         fac = self.cw.facilities.get(fid) if fid else None
         if fac is not None:
+            # Live path: facility created at formation with
+            # stock 0, basis-less stock arising later must
+            # still cure from recorded paid basis here.
+            self._successor_migration_cure(d, fac)
             return fac
         from world_sim.construction import CFacility
         fac = CFacility(
@@ -4570,7 +4576,30 @@ class MarketWorld:
         d.facility_id = fac.entity_id
         if not hasattr(d, "cost_basis"):
             d.cost_basis = 0.0
+        self._successor_migration_cure(d, fac)
         return fac
+
+    def _successor_migration_cure(self, d: Distributor, fac) -> None:
+        """Recorded-basis cure, creation + existing facility:
+        stock (mirror or facility authority) > 0, basis <= 0,
+        bought_total > 0, bought_value > 0, off-flag respected.
+        Syncs d.cost_basis and fac.cost_basis[good]. Zero
+        bought_value = gap stands, never invented."""
+        stock = max(float(getattr(d, "stock", 0.0)),
+                    float((getattr(fac, "stock", None) or {})
+                          .get(d.good, 0.0)))
+        if (stock > 0
+                and float(getattr(d, "cost_basis", 0.0)) <= 0
+                and not getattr(self, "_successor_migration_basis_off",
+                                False)
+                and float(getattr(d, "bought_total", 0.0)) > 0
+                and float(getattr(d, "bought_value", 0.0)) > 0):
+            d.cost_basis = (float(d.bought_value)
+                            / float(d.bought_total))
+            basis_map = getattr(fac, "cost_basis", None)
+            if basis_map is None:
+                basis_map = fac.cost_basis = {}
+            basis_map[d.good] = d.cost_basis
 
     def _successor_reconcile(self, d: Distributor, fac) -> None:
         """External stock exits (the transport leg draws
@@ -5399,6 +5428,25 @@ class MarketWorld:
             def settle_buy(wh, seller, qty, price, contract_id):
                 nonlocal buy_need
                 if qty <= 0:
+                    return 0.0
+                # WAC contamination guard: buying into
+                # basis-less stock dilutes zero basis into an
+                # invented average. Refuse, gap named;
+                # recorded-basis migration is the only cure.
+                if (dist.stock > 0
+                        and float(getattr(dist, "cost_basis", 0.0)) <= 0
+                        and not getattr(
+                            self, "_successor_migration_basis_off",
+                            False)):
+                    gaps = getattr(self, "successor_gaps", None)
+                    if gaps is None:
+                        gaps = self.successor_gaps = []
+                    gaps.append({
+                        "day": day, "town": town, "good": good,
+                        "distributor_id": dist.company_id,
+                        "stock": dist.stock,
+                        "reason": "basis-less stock refused "
+                                  "warehouse buy"})
                     return 0.0
                 basis_before = float(getattr(dist, "cost_basis", 0.0))
                 stock_before = dist.stock

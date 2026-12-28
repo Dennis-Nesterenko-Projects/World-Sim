@@ -490,3 +490,73 @@ def test_transport_guard_s1_facility_stock_excluded():
     leg._create_shipments()
     assert any(c[4] == "contract" for c in created)
     assert d.stock < 30.0
+
+
+def _legacy_distributor(m, bought_total, bought_value, stock=10.0):
+    d = Distributor(dist_id="mktdist_legacy",
+                    company_id="company_legacy", name="distributor",
+                    town=TOWN, good=GOOD, formed_day=1,
+                    status="operating", stock=stock, staff=2.0,
+                    staff_hired=2.0, cash_ledger=0.0,
+                    formation_path="legacy", cost_basis=0.0)
+    d.bought_total = bought_total
+    d.bought_value = bought_value
+    m.distributors[d.dist_id] = d
+    return d
+
+
+def test_migration_recorded_basis_from_bought_value():
+    m = MarketWorld(seed=20261024)
+    d = _legacy_distributor(m, bought_total=20.0, bought_value=300.0)
+    fac = m._successor_facility(d)
+    assert d.cost_basis == pytest.approx(15.0)
+    assert fac.cost_basis[GOOD] == pytest.approx(15.0)
+    assert fac.stock[GOOD] == pytest.approx(10.0)
+
+
+def test_migration_zero_bought_value_stays_basis_less():
+    m = MarketWorld(seed=20261024)
+    d = _legacy_distributor(m, bought_total=20.0, bought_value=0.0)
+    m._successor_facility(d)
+    assert d.cost_basis == 0.0
+
+
+def test_migration_basis_off_restores_zero():
+    m = MarketWorld(seed=20261024)
+    m._successor_migration_basis_off = True
+    d = _legacy_distributor(m, bought_total=20.0, bought_value=300.0)
+    m._successor_facility(d)
+    assert d.cost_basis == 0.0
+
+
+def test_migration_cure_existing_facility_live_path():
+    # Formation creates facility stock 0; basis-less stock
+    # arising later cures on the existing-facility path.
+    m = MarketWorld(seed=20261024)
+    d = _legacy_distributor(m, bought_total=0.0, bought_value=0.0,
+                            stock=0.0)
+    fac = m._successor_facility(d)
+    assert d.cost_basis == 0.0
+    d.stock = 10.0
+    fac.stock[GOOD] = 10.0
+    d.bought_total = 20.0
+    d.bought_value = 300.0
+    fac2 = m._successor_facility(d)
+    assert fac2 is fac
+    assert d.cost_basis == pytest.approx(15.0)
+    assert fac.cost_basis[GOOD] == pytest.approx(15.0)
+
+
+def test_migration_cure_existing_facility_off():
+    m = MarketWorld(seed=20261024)
+    d = _legacy_distributor(m, bought_total=0.0, bought_value=0.0,
+                            stock=0.0)
+    fac = m._successor_facility(d)
+    m._successor_migration_basis_off = True
+    d.stock = 10.0
+    fac.stock[GOOD] = 10.0
+    d.bought_total = 20.0
+    d.bought_value = 300.0
+    m._successor_facility(d)
+    assert d.cost_basis == 0.0
+    assert not (getattr(fac, "cost_basis", None) or {}).get(GOOD)
