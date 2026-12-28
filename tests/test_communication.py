@@ -68,3 +68,33 @@ def test_tech_unlock_in_run():
     unlocked = [t for t in w.comm.technologies.values()
                 if t.unlocked_day is not None]
     assert len(unlocked) == 0, "no tech tier unlocked in 75 days"
+
+
+def test_second_entry_towns_get_live_delay():
+    # Lane1 (Stage A panel 2026-12-28): delay/telecom loops iterate
+    # registry towns, not first-entry TOWNS; second-entry towns
+    # carry a live delay from the first stepped day.
+    from world_sim.country_registry import generate_second_entry
+    from world_sim.f5_world import F5World
+    w = F5World(seed=20261024,
+                countries=[generate_second_entry(20261024)])
+    reg = w.spine.base.cw.country_registry
+    towns = list(reg.towns_in_order())
+    assert len(towns) == 5
+    for _ in range(3):
+        w.step()
+    comm = w.fertility._find_obj("CommunicationLayer")
+    assert comm is not None
+    assert list(comm.delay_days) == towns
+    assert all(0 <= d <= 3 for d in comm.delay_days.values())
+    # Telecom demand pinned fallback resolves second-entry towns.
+    assert comm._telecom_demand(towns[3]) > 0
+    assert comm._telecom_demand(towns[4]) > 0
+
+
+def test_first_entry_delay_keys_exact():
+    from world_sim.families import FamiliesWorld
+    from world_sim.services import TOWNS
+    w = FamiliesWorld(seed=20261024)
+    w.step()
+    assert list(w.comm.delay_days) == list(TOWNS)

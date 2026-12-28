@@ -230,8 +230,21 @@ class CommunicationLayer:
 
     def _telecom_demand(self, town: str) -> float:
         ops = sum(1 for e in self.cw.operations.values() if e.town == town)
+        # Lane1 (Stage A panel 2026-12-28): pinned fallback from the
+        # town's own registry entry; TOWN_POPULATION is first-entry
+        # only and KeyErrors for second-entry towns. 1-entry value
+        # identical (same entry dict).
+        pinned = TOWN_POPULATION.get(town)
+        if pinned is None:
+            gov = getattr(self, "gov", None)
+            reg = gov._registry() if gov is not None \
+                and hasattr(gov, "_registry") else None
+            entry = reg.entry_for_town(town) if reg is not None \
+                and hasattr(reg, "entry_for_town") else None
+            pinned = entry.town_population[town] if entry is not None \
+                else 0.0
         return (live_town_population(self.cw, town, "telecom",
-                                     TOWN_POPULATION[town]) * 0.01
+                                     pinned) * 0.01
                 + ops * self.per_enterprise_demand)
 
     def _prereqs_met(self, tech: Technology) -> bool:
@@ -264,7 +277,7 @@ class CommunicationLayer:
                 comp = self.registry.companies[node.company_id]
                 comp.capacity *= 1.10
         elif tech.key == "recycling_efficiency":
-            for town in TOWNS:
+            for town in self._emission_towns():
                 disposal = self.comp.town_disposal.get(town, 0.0)
                 recovered = RECYCLING_RECOVERY_RATE * disposal
                 if recovered > 0:
@@ -452,8 +465,9 @@ class CommunicationLayer:
     def _emission_towns(self) -> List[str]:
         """GP5-r0: emission town universe = registry towns_in_order()
         (entry order; a 1-entry registry gives TOWNS exact order),
-        fallback TOWNS when the registry is unresolvable. Telecom
-        and delay loops stay TOWNS-only."""
+        fallback TOWNS when the registry is unresolvable. Lane1
+        (Stage A panel 2026-12-28): telecom, delay and recycling
+        loops use the same registry universe."""
         gov = getattr(self, "gov", None)
         reg = gov._registry() if gov is not None \
             and hasattr(gov, "_registry") else None
@@ -467,8 +481,14 @@ class CommunicationLayer:
 
     def step(self, day: int) -> None:
         self.day = day
+        towns = self._emission_towns()
+        # Lane1: every registry town carries a live delay from its
+        # first stepped day (init seeds first-entry TOWNS only;
+        # the registry may not resolve at construction).
+        for town in towns:
+            self.delay_days.setdefault(town, 1)
         # Telecom formation / operation (mirrors utilities).
-        for town in TOWNS:
+        for town in towns:
             ops_here = sum(1 for e in self.cw.operations.values()
                            if e.town == town)
             node = next((n for n in self.nodes if n.town == town), None)
@@ -554,7 +574,7 @@ class CommunicationLayer:
                 proj.lag_remaining = RESEARCH_LAG_DAYS
         # Delay + signals (after research, so a broadband unlock
         # today lowers today's delay, measurably).
-        for town in TOWNS:
+        for town in towns:
             node = next((n for n in self.nodes if n.town == town), None)
             share = 0.0
             if node is not None and node.status == "operating" \
