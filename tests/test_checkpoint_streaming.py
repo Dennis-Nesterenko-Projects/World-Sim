@@ -15,6 +15,7 @@ from world_sim.neutral_gen import (
     TOWN_IRON,
 )
 
+import hashlib
 import json
 import pickle
 import sys
@@ -53,7 +54,7 @@ def test_streamed_bytes_identical_to_dumps(tmp_path):
 
 
 def test_old_dumps_checkpoint_loads_unchanged(tmp_path):
-    """Format v2 is retained: a checkpoint written the old
+    """Format v3 (Lane I): a checkpoint written the old
     way (dumps + write) loads through the unchanged loader
     and verifies, and a streamed checkpoint has the same
     sidecar shape."""
@@ -73,6 +74,7 @@ def test_old_dumps_checkpoint_loads_unchanged(tmp_path):
         "coal_event": "day-22",
         "write_seconds": 0.0,
         "size_bytes": len(data),
+        "sha256": hashlib.sha256(data).hexdigest(),
     }
     (ckpt_dir / "ckpt_day000005.json").write_text(json.dumps(meta, indent=2, sort_keys=True))
     verify_config(meta, seed=20261024, expansion_mode="population_growth",

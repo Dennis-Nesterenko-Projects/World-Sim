@@ -169,8 +169,11 @@ two-checkpoint-stores rule, stated here and in
     ``attach_earth_grid`` (attribute ``world.earth_grid``)
     and it pickles inside the world graph (plain lists +
     str + int, protocol-4 streaming, payload keys
-    unchanged: {"version", "world", "harness"}, so
-    FORMAT_VERSION is 2 — bumped by the world_sim rename;
+    unchanged: {"version", "world", "harness"}.
+    FORMAT_VERSION is 3 (Lane I, register 6327): the sidecar
+    carries a sha256 of the pickle bytes, verified before
+    unpickling; version 2 (disasters/lane_h_rows rode it
+    silently) is refused, never reinterpreted;
     see Q-3 in the Step 2 tribunal rulings for the
     original version-1 ruling).  The grid restores from the
     checkpoint itself, never from the seed artifact.
@@ -225,13 +228,14 @@ from world_sim.neutral_gen import (
     TOWN_IRON,
 )
 
+import hashlib
 import json
 import os
 import pickle
 import time
 from pathlib import Path
 
-FORMAT_VERSION = 2
+FORMAT_VERSION = 3
 DEFAULT_CHECKPOINT_EVERY = 30
 KEEP_CHECKPOINTS = 2
 
@@ -419,9 +423,27 @@ def attach_disasters(world, disasters):
     a world with no disasters simply has no ``disasters``
     attribute (see disasters_of in world_sim/disasters.py).
     Lane H (register 6323): checkpoint shape delta named for
-    Lane I; FORMAT_VERSION unchanged (pickle-ride pattern)."""
+    Lane I (register 6327): FORMAT_VERSION 3 + sidecar
+    sha256 cover the ride; a dropped disasters layer is a
+    typed refusal, never a silent resume."""
     world.disasters = disasters
     return world
+
+
+class _HashingWriter:
+    """File wrapper hashing bytes as pickle streams them
+    (Lane I): sha256 without materialising the blob."""
+
+    def __init__(self, fh, hasher):
+        self._fh = fh
+        self._hasher = hasher
+
+    def write(self, data):
+        self._hasher.update(data)
+        return self._fh.write(data)
+
+    def flush(self):
+        return self._fh.flush()
 
 
 def save_checkpoint(checkpoint_dir, world, harness_state: dict,
@@ -448,8 +470,8 @@ def save_checkpoint(checkpoint_dir, world, harness_state: dict,
     no caller is modified to supply it, and no value
     is ever recorded from git or from an author (no
     author concept exists in code).  FORMAT_VERSION
-    is 2; sidecars without provenance load exactly
-    as before."""
+    is 3; the sidecar sha256 covers world+harness bytes
+    and is verified before unpickling on load."""
     if world_mode == "earth" and capital_town is not None:
         raise CheckpointConfigError(
             "earth checkpoints carry no capital_town; pass "
@@ -469,14 +491,17 @@ def save_checkpoint(checkpoint_dir, world, harness_state: dict,
     # unchanged; only the transient RAM spike goes away.
     # Atomic write: temp file in the same directory, then rename.
     tmp_path = checkpoint_dir / f".{checkpoint_filename(day)}.tmp"
+    hasher = hashlib.sha256()
     with open(tmp_path, "wb") as fh:
-        pickle.dump(payload, fh, protocol=4)
+        pickle.dump(payload, _HashingWriter(fh, hasher), protocol=4)
+    sha256 = hasher.hexdigest()
     size_bytes = tmp_path.stat().st_size
     os.replace(tmp_path, checkpoint_dir / checkpoint_filename(day))
     write_seconds = time.perf_counter() - t0
     metadata = _metadata(day, seed, expansion_mode, capital_town,
                          write_seconds, world_mode)
     metadata["size_bytes"] = size_bytes
+    metadata["sha256"] = sha256
     if provenance is not None:
         # Caller-supplied provenance only: commit and
         # run_id merge into the sidecar exactly as
@@ -492,7 +517,8 @@ def save_checkpoint(checkpoint_dir, world, harness_state: dict,
     prune_old(checkpoint_dir, keep=KEEP_CHECKPOINTS)
     return {"path": str(checkpoint_dir / checkpoint_filename(day)),
             "sidecar": str(checkpoint_dir / sidecar_filename(day)),
-            "day": day, "size_bytes": size_bytes, "write_seconds": write_seconds}
+            "day": day, "size_bytes": size_bytes, "sha256": sha256,
+            "write_seconds": write_seconds}
 
 
 def _sidecar_for(pkl_path: Path) -> dict | None:
@@ -565,27 +591,66 @@ def load_checkpoint(pkl_path):
     verified the sidecar config with verify_config()
     first, and MUST only load checkpoints from the
     user's own checkpoint directory (see header: pickle
-    is unsafe for untrusted files).  Returns
-    (world, harness_state, metadata)."""
+    is unsafe for untrusted files).  Lane I (register
+    6327): the sidecar sha256 + size are verified BEFORE
+    unpickling; a missing sidecar/sha, format version
+    other than FORMAT_VERSION, size/day mismatch, or
+    corrupt/truncated pickle is a typed refusal, never
+    a silent load.  Returns (world, harness_state,
+    metadata)."""
     pkl_path = Path(pkl_path)
     meta = _sidecar_for(pkl_path)
     if meta is None:
-        # No sidecar: derive the minimum metadata from the
-        # filename so the caller can still verify day, but
-        # seed/mode/capital cannot be verified -- the
-        # caller must refuse in that case.
-        try:
-            day = int(pkl_path.stem.split("day")[1])
-        except Exception:
-            day = -1
-        meta = {"format_version": FORMAT_VERSION, "day": day,
-                "seed": None, "expansion_mode": None, "capital_town": None,
-                "coal_event": "day-22"}
+        raise CheckpointConfigError(
+            f"checkpoint {pkl_path} has no sidecar metadata; "
+            "refusing to load without integrity verification")
+    if int(meta.get("format_version", -1)) != FORMAT_VERSION:
+        raise CheckpointConfigError(
+            f"checkpoint format {meta.get('format_version')} != "
+            f"{FORMAT_VERSION}; refusing to load an unknown "
+            "checkpoint format")
+    sha256 = meta.get("sha256")
+    size_bytes = meta.get("size_bytes")
+    if not sha256 or size_bytes is None:
+        raise CheckpointConfigError(
+            f"checkpoint {pkl_path} sidecar carries no "
+            "sha256/size_bytes; refusing to load unverified")
+    if pkl_path.stat().st_size != int(size_bytes):
+        raise CheckpointConfigError(
+            f"checkpoint {pkl_path} size "
+            f"{pkl_path.stat().st_size} != sidecar {size_bytes}; "
+            "refusing to load a tampered checkpoint")
+    hasher = hashlib.sha256()
     with open(pkl_path, "rb") as fh:
-        payload = pickle.load(fh)
+        for chunk in iter(lambda: fh.read(1024 * 1024), b""):
+            hasher.update(chunk)
+    if hasher.hexdigest() != sha256:
+        raise CheckpointConfigError(
+            f"checkpoint {pkl_path} sha256 mismatch; "
+            "refusing to load a tampered checkpoint")
+    try:
+        with open(pkl_path, "rb") as fh:
+            payload = pickle.load(fh)
+    except Exception as exc:
+        raise CheckpointConfigError(
+            f"checkpoint {pkl_path} is corrupt: {exc}") from exc
     if not isinstance(payload, dict) or "world" not in payload or "harness" not in payload:
-        raise ValueError(f"not a World-Sim checkpoint: {pkl_path}")
-    return payload["world"], payload["harness"], meta
+        raise CheckpointConfigError(
+            f"not a World-Sim checkpoint: {pkl_path}")
+    if int(payload.get("version", -1)) != FORMAT_VERSION:
+        raise CheckpointConfigError(
+            f"checkpoint payload version {payload.get('version')} "
+            f"!= {FORMAT_VERSION}; refusing to load")
+    if not isinstance(payload["harness"], dict):
+        raise CheckpointConfigError(
+            f"checkpoint {pkl_path} harness is not a dict; "
+            "refusing to load")
+    world = payload["world"]
+    if int(getattr(world, "day", -1)) != int(meta.get("day", -2)):
+        raise CheckpointConfigError(
+            f"checkpoint world day {getattr(world, 'day', None)} "
+            f"!= sidecar day {meta.get('day')}; refusing to load")
+    return world, payload["harness"], meta
 
 
 class _V1RemapUnpickler(pickle.Unpickler):
@@ -619,7 +684,7 @@ def migrate_checkpoint_v1_to_v2(pkl_path, out_dir,
                                 capital_town: str = EXPECTED_CAPITAL,
                                 world_mode: str | None = None,
                                 module_map=None) -> dict:
-    """Migrate one format-version-1 checkpoint to version 2.
+    """Migrate one format-version-1 checkpoint to version 3.
 
     Q3: the preserved LongRun day-1530 checkpoint is format
     version 1 with pre-rename ``vespera`` module references,
@@ -632,9 +697,10 @@ def migrate_checkpoint_v1_to_v2(pkl_path, out_dir,
     loads the pickle with the vespera -> world_sim remap,
     checks the payload version is 1 and the world day
     matches the sidecar, then re-saves with save_checkpoint
-    (format version 2). The source pair is never modified.
+    (format version 3, Lane I register 6327). The source
+    pair is never modified.
     A sidecar that is not format version 1 is refused
-    outright -- a v2 checkpoint must never pass through
+    outright -- a v2/v3 checkpoint must never pass through
     here, and verify_config is never weakened: un-migrated
     v1 sidecars are still refused by it. Only checkpoints
     from the user's own directory may be migrated (pickle
