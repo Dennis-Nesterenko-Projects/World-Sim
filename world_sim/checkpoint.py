@@ -254,32 +254,33 @@ WORLD_MODES = ("earth", "generated")
 
 def _country_set(world) -> list:
     """Country set actually constructed: [[country_id, [towns]], ...]
-    in registry order, found by walking the world graph for a
-    published country_registry (bounded, cycle-safe). No registry
-    found = first-entry-only set. Register 6333."""
+    sorted by country_id (towns order preserved), derived from the
+    registry the world actually built -- found by following the
+    wrapper chain (cw/base/fertility/spine/food/market/unified)
+    to a published country_registry, never from a caller claim.
+    No registry found = first-entry-only set (get_registry
+    fallback semantics). Register 6335."""
     seen, stack = set(), [world]
     while stack:
         obj = stack.pop()
-        if id(obj) in seen or len(seen) > 4000:
+        if obj is None or id(obj) in seen or len(seen) > 64:
             continue
         seen.add(id(obj))
-        reg = getattr(obj, "country_registry", None)
-        entries = getattr(reg, "entries", None)
-        if isinstance(entries, dict) and entries:
-            return [[e.country_id, list(e.towns)]
-                    for e in entries.values()]
-        countries = getattr(obj, "countries", None)
-        if isinstance(countries, (list, tuple)) and countries:
-            from world_sim.country_registry import FIRST_ENTRY
-            return [[FIRST_ENTRY.country_id, list(FIRST_ENTRY.towns)]] + [
-                [e.country_id, list(e.towns)] for e in countries]
-        for v in vars(obj).values() if hasattr(obj, "__dict__") else []:
-            if hasattr(v, "__dict__") or isinstance(v, (list, tuple, dict)):
-                stack.append(v)
-        if isinstance(obj, dict):
-            stack.extend(obj.values())
-        elif isinstance(obj, (list, tuple)):
-            stack.extend(obj)
+        for reg in (getattr(obj, "country_registry", None),
+                    getattr(obj, "registry", None), obj):
+            entries = getattr(reg, "entries", None)
+            if isinstance(entries, dict) and entries and all(
+                    hasattr(e, "country_id") and hasattr(e, "towns")
+                    for e in entries.values()):
+                return sorted(
+                    ([e.country_id, list(e.towns)]
+                     for e in entries.values()),
+                    key=lambda row: row[0])
+        for attr in ("cw", "base", "fertility", "spine", "food",
+                     "market", "unified"):
+            nxt = getattr(obj, attr, None)
+            if nxt is not None and hasattr(nxt, "__dict__"):
+                stack.append(nxt)
     from world_sim.country_registry import FIRST_ENTRY
     return [[FIRST_ENTRY.country_id, list(FIRST_ENTRY.towns)]]
 
@@ -297,15 +298,16 @@ def country_fingerprint(seed, expansion_mode, capital_town,
 
 def expected_fingerprint(countries=None, seed=20261024,
                          expansion_mode="population_growth",
-                         capital_town=None, world_mode=None) -> str:
+                         capital_town=EXPECTED_CAPITAL,
+                         world_mode=None) -> str:
     """Fingerprint a resume caller expects: countries=None is the
-    first-entry set, else first entry + the given extra entries."""
+    first-entry set, else first entry + the given extra entries.
+    capital_town=None is explicit (earth sidecars carry none)."""
     from world_sim.country_registry import FIRST_ENTRY
-    if capital_town is None:
-        capital_town = EXPECTED_CAPITAL
     cs = [[FIRST_ENTRY.country_id, list(FIRST_ENTRY.towns)]]
     for e in countries or []:
         cs.append([e.country_id, list(e.towns)])
+    cs.sort(key=lambda row: row[0])
     return country_fingerprint(seed, expansion_mode, capital_town,
                                world_mode, cs)
 
@@ -325,7 +327,7 @@ def sidecar_filename(day: int) -> str:
 def _metadata(day: int, seed: int, expansion_mode: str, capital_town: str,
               write_seconds: float = 0.0, world_mode: str | None = None,
               fingerprint: str | None = None,
-              country_count: int | None = None) -> dict:
+              country_ids: list | None = None) -> dict:
     if world_mode is not None and world_mode not in WORLD_MODES:
         raise CheckpointConfigError(
             f"unknown world_mode {world_mode!r}; refusing to write "
@@ -343,7 +345,7 @@ def _metadata(day: int, seed: int, expansion_mode: str, capital_town: str,
         "world_mode": world_mode,
         "write_seconds": float(write_seconds),
         "country_fingerprint": fingerprint,
-        "country_count": country_count,
+        "country_ids": country_ids,
     }
 
 
@@ -415,14 +417,34 @@ def verify_config(metadata: dict, seed: int = EXPECTED_SEED,
             raise CheckpointConfigError(
                 f"checkpoint capital {metadata.get('capital_town')} != run capital {capital_town}; "
                 "refusing to resume a different world")
-    if fingerprint is not None and metadata.get("country_fingerprint") != fingerprint:
-        raise CheckpointConfigError(
-            "checkpoint country-set fingerprint mismatch; "
-            "refusing to resume a different country set")
     if int(metadata.get("format_version", -1)) != FORMAT_VERSION:
         raise CheckpointConfigError(
             f"checkpoint format {metadata.get('format_version')} != {FORMAT_VERSION}; "
             "refusing to load an unknown checkpoint format")
+    # FORMAT4 country-set fingerprint (register 6335): missing
+    # refuses; explicit caller value must match exactly; legacy
+    # caller (fingerprint=None) accepts ONLY the default
+    # first-entry fingerprint for the sidecar seed/config
+    # (already validated against the caller above).
+    _sidecar_fp = metadata.get("country_fingerprint")
+    if not _sidecar_fp:
+        raise CheckpointConfigError(
+            "checkpoint sidecar carries no country-set fingerprint; "
+            "refusing to resume unverified")
+    if fingerprint is not None:
+        if _sidecar_fp != fingerprint:
+            raise CheckpointConfigError(
+                "checkpoint country-set fingerprint mismatch; "
+                "refusing to resume a different country set")
+    elif _sidecar_fp != expected_fingerprint(
+            seed=int(metadata.get("seed", seed)),
+            expansion_mode=metadata.get("expansion_mode"),
+            capital_town=metadata.get("capital_town"),
+            world_mode=sidecar_mode):
+        raise CheckpointConfigError(
+            "checkpoint country-set fingerprint is not the default "
+            "first-entry set; legacy caller must pass fingerprint "
+            "explicitly to resume a different country set")
 
 
 def attach_earth_grid(world, grid):
@@ -570,7 +592,8 @@ def save_checkpoint(checkpoint_dir, world, harness_state: dict,
                               world_mode, _cs)
     metadata = _metadata(day, seed, expansion_mode, capital_town,
                          write_seconds, world_mode,
-                         fingerprint=_fp, country_count=len(_cs))
+                         fingerprint=_fp,
+                         country_ids=[row[0] for row in _cs])
     metadata["size_bytes"] = size_bytes
     metadata["sha256"] = sha256
     if provenance is not None:
@@ -590,7 +613,8 @@ def save_checkpoint(checkpoint_dir, world, harness_state: dict,
             "sidecar": str(checkpoint_dir / sidecar_filename(day)),
             "day": day, "size_bytes": size_bytes, "sha256": sha256,
             "write_seconds": write_seconds,
-            "country_fingerprint": _fp}
+            "country_fingerprint": _fp,
+            "country_ids": [row[0] for row in _cs]}
 
 
 def _sidecar_for(pkl_path: Path) -> dict | None:

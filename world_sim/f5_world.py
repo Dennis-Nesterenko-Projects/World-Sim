@@ -56,7 +56,7 @@ class F5World:
         # Many-town F5 (register 6333): countries pass-through to
         # SpineWorld; None is the parent-exact first-entry world.
         self.seed = seed
-        self.countries = countries
+        self.countries = list(countries) if countries is not None else None
         self.fertility = FertilityWorld(
             seed=seed, base=SpineWorld(seed=seed, countries=countries))
         self.spine = self.fertility.base

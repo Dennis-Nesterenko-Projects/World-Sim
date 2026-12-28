@@ -50,7 +50,7 @@ def test_harness_state_records_wrapper_type():
     assert state["wrapper"] == "HouseholdCashWorld"
     assert state["runner"] == "run_household_cash.py"
     assert state["seed"] == 20261024
-    assert state["format_version"] == 3
+    assert state["format_version"] == 4
 
 
 def test_resume_guard_rejects_missing_wrapper_record():
