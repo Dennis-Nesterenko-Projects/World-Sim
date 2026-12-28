@@ -1,0 +1,135 @@
+"""Lane2 spot-margin recorded-link join + Kahan transfer identity.
+
+Register 6341. Root (census 2026-12-28): closed-op margin authority
+was an ordinal permit join whose premise is false (site counter
+burns on failed attempts, queued permits build out of order), so
+rows booked at the op's own margin/capacity validated against a
+neighbour permit or no permit. Authority is now the recorded
+sponsor_decisions found-row link (site_id -> permit_id) written at
+site creation. Transfer totals use compensated summation so the
+1e-6 absolute identity holds after ~1e6 adds. Synthetic t0 ids
+only (name-scrub).
+"""
+import sys
+from pathlib import Path
+from types import SimpleNamespace
+
+sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
+
+from world_sim.market import (
+    MarketWorld, _kahan_add, _recorded_permit_auth)
+
+SEED = 20261024
+
+
+def _permit(pid, margin, capacity, status="approved"):
+    return SimpleNamespace(entity_id=pid, margin=margin,
+                           capacity=capacity, status=status)
+
+
+def _found(site_id, permit_id):
+    return SimpleNamespace(decision_kind="found", site_id=site_id,
+                           permit_id=permit_id)
+
+
+def _cw(permits, rows):
+    return SimpleNamespace(permits=permits, sponsor_decisions=rows)
+
+
+def test_recorded_link_tail_ordinal_resolves():
+    # Op ordinal 9 with a single permit: ordinal join had no source
+    # (counter burns); recorded link resolves exact margin/capacity.
+    cw = _cw([_permit("permit-1", 0.37, 13.0)],
+             [_found("site_t0_metal_9", "permit-1")])
+    assert _recorded_permit_auth(cw) == {
+        "ent_t0_metal_9": (0.37, 13.0)}
+
+
+def test_recorded_link_conditions_factor():
+    cw = _cw([_permit("permit-1", 0.37, 10.0,
+                      "approved_with_conditions")],
+             [_found("site_t0_metal_2", "permit-1")])
+    assert _recorded_permit_auth(cw)["ent_t0_metal_2"] == (0.37, 8.0)
+
+
+def test_recorded_link_sponsorless_absent():
+    cw = _cw([_permit("permit-1", 0.37, 13.0)],
+             [_found("site_t0_metal_9", "")])
+    assert _recorded_permit_auth(cw) == {}
+
+
+def test_recorded_link_ambiguous_absent():
+    cw = _cw([_permit("permit-1", 0.37, 13.0),
+              _permit("permit-2", 0.41, 8.0)],
+             [_found("site_t0_metal_9", "permit-1"),
+              _found("site_t0_metal_9", "permit-2")])
+    assert _recorded_permit_auth(cw) == {}
+
+
+def test_recorded_link_duplicate_same_permit_ok():
+    cw = _cw([_permit("permit-1", 0.37, 13.0)],
+             [_found("site_t0_metal_9", "permit-1"),
+              _found("site_t0_metal_9", "permit-1")])
+    assert _recorded_permit_auth(cw) == {
+        "ent_t0_metal_9": (0.37, 13.0)}
+
+
+def test_recorded_link_missing_or_unapproved_absent():
+    cw = _cw([_permit("permit-1", 0.37, 13.0, "denied")],
+             [_found("site_t0_metal_9", "permit-1"),
+              _found("site_t0_metal_8", "permit-gone")])
+    assert _recorded_permit_auth(cw) == {}
+
+
+def _bare_closed_op_mkt(rate):
+    mkt = MarketWorld(seed=SEED)
+    mkt.day = 10
+    mkt.cw.permits = [_permit("permit-1", 0.37, 13.0)]
+    mkt.cw.sponsor_decisions = [_found("site_t0_metal_9", "permit-1")]
+    mkt.spot_sold_by_op[(5, "ent_t0_metal_9")] = 10.0
+    mkt.cw.spot_margin_rows = [{
+        "day": 5, "operation_id": "ent_t0_metal_9", "town": "t0",
+        "output_basis": "", "margin_rate": rate,
+        "margin_due": 0.0, "sold_qty": 10.0,
+        "margin_on_sold": 10.0 * rate,
+        "margin_paid_to_company": -10.0 * rate,
+        "true_up": "closure"}]
+    return mkt
+
+
+def test_closed_op_row_validates_via_recorded_link():
+    _, _, gaps = _bare_closed_op_mkt(0.37).validate()
+    assert not any("spot margin rate" in g for g in gaps)
+
+
+def test_closed_op_forged_rate_still_red():
+    _, _, gaps = _bare_closed_op_mkt(0.41).validate()
+    assert any("spot margin rate field mismatch" in g for g in gaps)
+    assert any("spot margin rate mismatch" in g for g in gaps)
+
+
+def test_closed_op_sponsorless_no_source_red():
+    mkt = _bare_closed_op_mkt(0.37)
+    mkt.cw.sponsor_decisions = [_found("site_t0_metal_9", "")]
+    _, _, gaps = mkt.validate()
+    assert any("spot margin rate: no rate source" in g for g in gaps)
+
+
+def test_kahan_identity_holds_where_naive_breaks():
+    # Stage A shape: ~1e6-scale total, many small adds, split
+    # paid = net + tax per transfer. Naive accumulation drifts
+    # past 1e-6; compensated stays within it.
+    paid_n = net_n = tax_n = 0.0
+    paid = net = tax = 0.0
+    paid_c = net_c = tax_c = 0.0
+    for i in range(300000):
+        amount = 31.41592653589793 + (i % 7) * 0.01
+        fee = amount * 0.0987654321
+        paid_n += amount
+        net_n += amount - fee
+        tax_n += fee
+        paid, paid_c = _kahan_add(paid, paid_c, amount)
+        net, net_c = _kahan_add(net, net_c, amount - fee)
+        tax, tax_c = _kahan_add(tax, tax_c, fee)
+    assert abs(paid - (net + tax)) <= 1e-6
+    assert abs(paid_n - (net_n + tax_n)) > abs(paid - (net + tax))

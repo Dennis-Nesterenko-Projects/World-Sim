@@ -656,65 +656,68 @@ class _ServiceBuyer:
 
 
 # ---------------------------------------------------------------- world
-# :23601 fix 2 (register 3098-3122 Q1): independent rate/due/lifespan
-# sources for the margin-row readers. Margin is set once at creation
-# and never mutated; capacity is never mutated; opened_day is set once
-# at opening. The permit join below is exact by construction: sites
-# are created only from approved permits in _process_permits order,
-# the site counter is per (town, output) and increments only on a
-# successful _make_site, so the n-th site for (town, output) takes the
-# n-th approved permit in (decision_day, append) order. Farm ops join
-# the (town, "grain") permits (eid slug "farm", permit output "grain").
-def _permit_sources(cw):
-    """Approved permits grouped for the ordinal join.
-
-    Returns (groups, town_slugs): groups[(town_slug, output_slug)] is
-    the list of (decision_day, append_index, permit) in site-creation
-    order; town_slugs are the cw town slugs, longest first.
-    """
-    permits = list(getattr(cw, "permits", None) or [])
-    groups = {}
-    for idx, p in enumerate(permits):
-        if getattr(p, "status", None) not in ("approved",
-                                              "approved_with_conditions"):
-            continue
-        key = (_slug(str(p.town)), _slug(str(p.output)))
-        groups.setdefault(key, []).append((int(p.decision_day), idx, p))
-    for k in groups:
-        groups[k].sort(key=lambda t: (t[0], t[1]))
-    towns = getattr(cw, "towns", None) or {}
-    town_slugs = sorted((_slug(str(t)) for t in towns),
-                        key=len, reverse=True)
-    return groups, town_slugs
-
-
-def _permit_for(oid, groups, town_slugs):
-    """(margin, capacity) for an op id via the ordinal permit join.
+# :23601 fix 2 (register 3098-3122 Q1), Lane2 recorded-link join
+# (register 6341 Q1): independent rate/due/lifespan sources for the
+# margin-row readers. Margin is set once at creation and never
+# mutated; capacity is never mutated; opened_day is set once at
+# opening. The former ordinal permit join premise (n-th site takes
+# n-th approved permit) is FALSE: the site counter burns on failed
+# labour/sponsor attempts and queued permits build out of
+# (decision_day, append) order (spot-margin census 2026-12-28).
+# Closed-op authority is the recorded link instead: the
+# sponsor_decisions "found" row written at site creation records
+# site_id + permit_id, independent of the margin-row writer.
+def _recorded_permit_auth(cw):
+    """{op_id: (margin, capacity)} via the recorded found-row link.
 
     Capacity is scaled by 0.8 for approved_with_conditions, matching
-    _process_permits (cap = app.capacity * factor). Returns None when
-    the id does not parse or no permit joins (no-skip: the caller
-    records a named gap).
+    _process_permits (cap = app.capacity * factor). An op is absent
+    (caller records a named no-source gap, no fallback) when its
+    found rows carry no permit_id (sponsorless/direct/test site),
+    more than one distinct permit_id (ambiguous), or a permit that
+    is missing or not approved.
     """
-    if not isinstance(oid, str) or not oid.startswith("ent_"):
-        return None
-    rest = oid[4:]
-    for ts in town_slugs:
-        if not rest.startswith(ts + "_"):
+    permits = {}
+    for permit in list(getattr(cw, "permits", None) or []):
+        pid = str(getattr(permit, "entity_id", "") or "")
+        if pid:
+            permits[pid] = permit
+    linked = {}
+    for row in list(getattr(cw, "sponsor_decisions", None) or []):
+        if getattr(row, "decision_kind", None) != "found":
             continue
-        out_n = rest[len(ts) + 1:]
-        head, _, n = out_n.rpartition("_")
-        if not head or not n.isdigit():
-            return None
-        key_out = "grain" if head == "farm" else head
-        grp = groups.get((ts, key_out))
-        if not grp or int(n) < 1 or int(n) > len(grp):
-            return None
-        p = grp[int(n) - 1][2]
-        factor = 0.8 if getattr(p, "status", None) == \
+        site_id = str(getattr(row, "site_id", "") or "")
+        permit_id = str(getattr(row, "permit_id", "") or "")
+        if not site_id.startswith("site_") or not permit_id:
+            continue
+        op_id = "ent_" + site_id[len("site_"):]
+        linked.setdefault(op_id, set()).add(permit_id)
+    auth = {}
+    for op_id, permit_ids in linked.items():
+        if len(permit_ids) != 1:
+            continue
+        permit = permits.get(next(iter(permit_ids)))
+        if permit is None or getattr(permit, "status", None) not in (
+                "approved", "approved_with_conditions"):
+            continue
+        factor = 0.8 if permit.status == \
             "approved_with_conditions" else 1.0
-        return (float(p.margin), float(p.capacity) * factor)
-    return None
+        auth[op_id] = (float(permit.margin),
+                       float(permit.capacity) * factor)
+    return auth
+
+
+def _kahan_add(total, comp, value):
+    """One Neumaier/Kahan compensated addition: (total, comp).
+
+    Lane2 (register 6341 Q2): transfer totals accumulate ~1e6
+    naive adds to ~1e7, random-walk rounding breaks the 1e-6
+    absolute identity; compensated sums hold it to ~ulps.
+    """
+    y = value - comp
+    t = total + y
+    comp = (t - total) - y
+    return t, comp
 
 
 def _op_lifespans(cw):
@@ -1648,9 +1651,20 @@ class MarketWorld:
             "tier_skipped": dict(_skipped_levels),
             "exemption_disabled": _exemption_off,
             **(row_extra or {})})
-        self.mkt_paid_total += paid
-        self.mkt_received_net_total += paid - tax
-        self.mkt_tax_total += tax
+        # Lane2 Kahan (register 6341 Q2): compensation state is
+        # lazy getattr so pre-Lane2 checkpoints resume (comp resets
+        # 0; naive error already in totals stays bounded/named).
+        self.mkt_paid_total, self._mkt_paid_comp = _kahan_add(
+            self.mkt_paid_total,
+            float(getattr(self, "_mkt_paid_comp", 0.0) or 0.0), paid)
+        self.mkt_received_net_total, self._mkt_received_comp = \
+            _kahan_add(
+                self.mkt_received_net_total,
+                float(getattr(self, "_mkt_received_comp", 0.0) or 0.0),
+                paid - tax)
+        self.mkt_tax_total, self._mkt_tax_comp = _kahan_add(
+            self.mkt_tax_total,
+            float(getattr(self, "_mkt_tax_comp", 0.0) or 0.0), tax)
         _paid_by_kind = getattr(self, "mkt_paid_by_kind", None)
         if _paid_by_kind is None:
             _paid_by_kind = self.mkt_paid_by_kind = {}
@@ -1660,10 +1674,24 @@ class MarketWorld:
         _tax_by_kind = getattr(self, "mkt_tax_by_kind", None)
         if _tax_by_kind is None:
             _tax_by_kind = self.mkt_tax_by_kind = {}
-        _paid_by_kind[kind] = _paid_by_kind.get(kind, 0.0) + paid
-        _received_by_kind[kind] = (
-            _received_by_kind.get(kind, 0.0) + paid - tax)
-        _tax_by_kind[kind] = _tax_by_kind.get(kind, 0.0) + tax
+        _paid_comp = getattr(self, "_mkt_paid_by_kind_comp", None)
+        if _paid_comp is None:
+            _paid_comp = self._mkt_paid_by_kind_comp = {}
+        _received_comp = getattr(
+            self, "_mkt_received_by_kind_comp", None)
+        if _received_comp is None:
+            _received_comp = self._mkt_received_by_kind_comp = {}
+        _tax_comp = getattr(self, "_mkt_tax_by_kind_comp", None)
+        if _tax_comp is None:
+            _tax_comp = self._mkt_tax_by_kind_comp = {}
+        _paid_by_kind[kind], _paid_comp[kind] = _kahan_add(
+            _paid_by_kind.get(kind, 0.0), _paid_comp.get(kind, 0.0),
+            paid)
+        _received_by_kind[kind], _received_comp[kind] = _kahan_add(
+            _received_by_kind.get(kind, 0.0),
+            _received_comp.get(kind, 0.0), paid - tax)
+        _tax_by_kind[kind], _tax_comp[kind] = _kahan_add(
+            _tax_by_kind.get(kind, 0.0), _tax_comp.get(kind, 0.0), tax)
         if paid < amount - 1e-9:
             _backstop = getattr(self, "mkt_backstop_unpaid", None)
             if _backstop is None:
@@ -7346,10 +7374,11 @@ class MarketWorld:
         # :23601 fix 2 rate authority: NEVER the last ordinary-row
         # rate (F1 poisons it). For every row, ordinary or true-up:
         # the live operation's margin where the op is live, else the
-        # creation/permit margin via the ordinal join; no source is a
+        # creation/permit margin via the recorded found-row link
+        # (register 6341); no source is a
         # named gap (no-skip rule).
         live_ops = getattr(self.cw, "operations", None) or {}
-        _permit_groups, _permit_towns = _permit_sources(self.cw)
+        _permit_auth = _recorded_permit_auth(self.cw)
         _opened_map, _closed_map = _op_lifespans(self.cw)
         _cur_day = max(int(getattr(self, "day", 0) or 0),
                        int(getattr(self.cw, "day", 0) or 0))
@@ -7459,7 +7488,7 @@ class MarketWorld:
                         getattr(_live, "opened_day", None),
                         _cur_day, "current day")
                 else:
-                    _pf = _permit_for(oid, _permit_groups, _permit_towns)
+                    _pf = _permit_auth.get(oid)
                     _src_cache[oid] = (
                         (_pf[0] if _pf is not None else None),
                         (_pf[1] if _pf is not None else None),
@@ -7792,7 +7821,7 @@ class MarketWorld:
                     _end = _cur_day
                     _end_kind = "current day"
                 else:
-                    _pf = _permit_for(_oid, _permit_groups, _permit_towns)
+                    _pf = _permit_auth.get(_oid)
                     _a = _pf[0] if _pf is not None else None
                     _c = _pf[1] if _pf is not None else None
                     _start = _opened_map.get(_oid)
