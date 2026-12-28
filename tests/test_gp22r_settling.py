@@ -118,8 +118,8 @@ def _label_errors(markers, dead_names):
 
 def test_s1_fixpoint_census_equals_labelled_set_38():
     funcs, live, dead = _census()
-    assert len(funcs) == 92, len(funcs)
-    assert len(live) == 54, len(live)
+    assert len(funcs) == 95, len(funcs)  # Lane J register 6330 declared pin move
+    assert len(live) == 57, len(live)  # Lane J trace defs reachable
     assert len(dead) == 38, [d[0] for d in dead]
     markers = _markers(WAR.read_text(encoding="utf-8"))
     assert _label_errors(markers, [d[1] for d in dead]) == []
@@ -150,9 +150,9 @@ def test_s3_deterministic_both_seeds_md5_equal():
 def test_s4_def_counts_and_no_decorators_on_labelled():
     tree = ast.parse(WAR.read_text(encoding="utf-8"))
     funcs = _defs(tree)
-    assert len(funcs) == 92
-    assert sum(1 for f in funcs if f[3] == "function") == 57
-    assert sum(1 for f in funcs if f[3] == "method") == 35
+    assert len(funcs) == 95  # Lane J register 6330
+    assert sum(1 for f in funcs if f[3] == "function") == 59
+    assert sum(1 for f in funcs if f[3] == "method") == 36
     markers = _markers(WAR.read_text(encoding="utf-8"))
     labelled = {name for name, _, _ in markers}
     for q, n, ln, k, node in funcs:
