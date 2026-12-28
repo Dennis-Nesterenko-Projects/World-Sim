@@ -1748,7 +1748,16 @@ class TransportLegWorld:
                     value = qty * self._latest_clearing(home, d.good)
                     if cost is not None and value < cost:
                         continue
-                    d.stock -= qty
+                    # BA1: external exit debited through the
+                    # distributor facility exactly once.
+                    _debit = getattr(self.base, "_dist_debit", None)
+                    if _debit is not None:
+                        _debit(d, qty, 0.0, buyer_id="",
+                               seller_id=d.company_id,
+                               link="transport_exit", amount=0.0,
+                               reason="transport_exit", dest=home)
+                    else:
+                        d.stock -= qty
                     # Border-trade fix F1c: goods leaving a
                     # distributor's stock on a leg shipment are
                     # sold out of that distributor (the leg system
@@ -1937,7 +1946,18 @@ class TransportLegWorld:
                         if qty <= 0:
                             continue
                         if source == "distributor_stock":
-                            dist_seller.stock -= qty
+                            _debit = getattr(
+                                self.base, "_dist_debit", None)
+                            if _debit is not None:
+                                _debit(dist_seller, qty, 0.0,
+                                       buyer_id=c.buyer_id,
+                                       seller_id=c.seller_id,
+                                       link="transport_exit",
+                                       amount=0.0,
+                                       reason="transport_exit",
+                                       dest=dest)
+                            else:
+                                dist_seller.stock -= qty
                             # F1c (see backhaul path): a leg draw
                             # from distributor stock is a sale out
                             # of that distributor.
@@ -1971,7 +1991,14 @@ class TransportLegWorld:
                         qty = min(d.stock, need, cap)
                         if qty <= 0:
                             continue
-                        d.stock -= qty
+                        _debit = getattr(self.base, "_dist_debit", None)
+                        if _debit is not None:
+                            _debit(d, qty, 0.0, buyer_id="",
+                                   seller_id=d.company_id,
+                                   link="transport_exit", amount=0.0,
+                                   reason="transport_exit", dest=dest)
+                        else:
+                            d.stock -= qty
                         # F1c (see backhaul path): a leg draw
                         # from distributor stock is a sale out
                         # of that distributor.

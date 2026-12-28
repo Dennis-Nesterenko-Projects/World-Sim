@@ -816,7 +816,7 @@ def default_fuel_ledger() -> FuelLedger:
 # good and binds every buy. The table is created WHOLE (housing +
 # lumber + metal rows); the housing row is design-only on this
 # tree (no housing warehouse code exists here).
-STORAGE_REQUIREMENTS = {
+_PARENT_STORAGE_REQUIREMENTS = {
     # good -> kind -> provisions a facility of that kind must record
     # to hold the good. A yard records only {"fenced"} at formation,
     # so it meets no row and holds zero of every good.
@@ -891,6 +891,46 @@ STORAGE_REQUIREMENTS = {
 }
 
 
+# BA1 (bundle A lane 1): storage rows for all 15 core goods
+# (6 raw RESOURCE_PRICES + 9 transform TRANSFORMS). Provisions
+# per good/kind, every row meetable by that kind's formation
+# provisions (warehouse/store/distributor {covered,dry}, depot
+# {covered}; silo has no formation code, {dry} dry-bulk row for
+# grain/herbs/fibre/food only; yard rows stay parent-only, a
+# formed yard {fenced} meets none and holds zero). No cold or
+# fenced requirement is added: no formation path provisions
+# either, so such a row would be dead on arrival.
+CORE_GOODS = tuple(RESOURCE_PRICES) + tuple(TRANSFORMS)
+_SILO_GOODS = ("grain", "herbs", "fibre", "food")
+
+
+def _ba1_storage_requirements():
+    table = {g: {k: set(v) for k, v in rows.items()}
+             for g, rows in _PARENT_STORAGE_REQUIREMENTS.items()}
+    for good in CORE_GOODS:
+        rows = table.setdefault(good, {})
+        rows.setdefault("warehouse", {"covered", "dry"})
+        rows.setdefault("store", {"covered", "dry"})
+        rows.setdefault("distributor", {"covered", "dry"})
+        rows.setdefault("depot", {"covered"})
+        if good in _SILO_GOODS:
+            rows.setdefault("silo", {"dry"})
+    return table
+
+
+STORAGE_REQUIREMENTS = _ba1_storage_requirements()
+
+
+def _ba1_off(cw) -> bool:
+    """BA1 both-off attribution control: flag on the
+    ConstructionWorld (market/companies/holders read the same
+    flag). Off restores parent behaviour exact per path:
+    parent storage rows at cw-mediated readers, parent
+    warehouse/store capacity dicts, no non-successor
+    distributor facility or premises, parent mirrors."""
+    return bool(getattr(cw, "_ba1_off_flag", False))
+
+
 @dataclass
 class CFacility:
     """A located stock-holding facility (lumber+metal warehouse lane).
@@ -953,11 +993,14 @@ def _successor_off(cw) -> bool:
     return bool(getattr(cw, "_successor_off_flag", False))
 
 
-def facility_can_hold(facility: CFacility, good: str) -> bool:
+def facility_can_hold(facility: CFacility, good: str,
+                      ba1_off: bool = False) -> bool:
     """True when the facility's recorded provisions meet the good's
     row in STORAGE_REQUIREMENTS for its kind. A good not listed for
-    the kind, or a kind with no row for the good, holds zero."""
-    rows = STORAGE_REQUIREMENTS.get(good)
+    the kind, or a kind with no row for the good, holds zero.
+    ba1_off reads the parent 5-core table (attribution control)."""
+    rows = (_PARENT_STORAGE_REQUIREMENTS if ba1_off
+            else STORAGE_REQUIREMENTS).get(good)
     if rows is None:
         return False
     required = rows.get(facility.kind)
@@ -1428,7 +1471,8 @@ class ConstructionWorld:
                 for fac in sorted(
                         (f for f in self.facilities.values()
                          if f.status == "operating"
-                         and facility_can_hold(f, good)
+                         and facility_can_hold(
+                             f, good, ba1_off=_ba1_off(self))
                          and self._country_of_town(f.town) == cid),
                         key=lambda f: f.entity_id):
                     if qty <= 0.0:
@@ -1871,29 +1915,32 @@ class ConstructionWorld:
         # (register 6132) reverts to the parent kind-blind
         # inclusion exact; single-link controls keep it live.
         _kind_off = _successor_off(self)
+        _off = _ba1_off(self)
         return sorted(
             (f for f in self.facilities.values()
              if f.town == town and f.status == "operating"
              and (_kind_off or f.kind not in ("distributor", "store"))
-             and facility_can_hold(f, good)),
+             and facility_can_hold(f, good, ba1_off=_off)),
             key=lambda f: f.entity_id)
 
     def warehouse_stock_in_town(self, town: str, good: str) -> float:
         """Total stock of `good` held by facilities in `town` that
         can hold it. No facility, or none that can hold it, is 0.0."""
         _kind_off = _successor_off(self)
+        _off = _ba1_off(self)
         return sum(
             float(f.stock.get(good, 0.0))
             for f in self.facilities.values()
             if f.town == town and f.status == "operating"
             and (_kind_off or f.kind not in ("distributor", "store"))
-            and facility_can_hold(f, good))
+            and facility_can_hold(f, good, ba1_off=_off))
 
     def warehouse_capacity_remaining(self, facility: CFacility,
                                      good: str) -> float:
         """Remaining capacity for `good` in one facility (<= 0 when
         full or when the facility cannot hold the good)."""
-        if not facility_can_hold(facility, good):
+        if not facility_can_hold(facility, good,
+                                 ba1_off=_ba1_off(self)):
             return 0.0
         return max(0.0, float(facility.capacity.get(good, 0.0))
                    - float(facility.stock.get(good, 0.0)))
@@ -1927,12 +1974,13 @@ class ConstructionWorld:
                 return 0.0
         drawn = 0.0
         _kind_off = _successor_off(self)
+        _off = _ba1_off(self)
         for fac in sorted(
                 (f for f in self.facilities.values()
                  if f.town == town and f.status == "operating"
                  and (_kind_off
                       or f.kind not in ("distributor", "store"))
-                 and facility_can_hold(f, good)),
+                 and facility_can_hold(f, good, ba1_off=_off)),
                 key=lambda f: f.entity_id):
             if drawn >= want:
                 break

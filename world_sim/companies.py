@@ -258,7 +258,8 @@ import random
 from dataclasses import dataclass, field
 from typing import Dict, List, Optional, Tuple
 
-from world_sim.construction import CFacility, _successor_off
+from world_sim.construction import (
+    CFacility, CORE_GOODS, _ba1_off, _successor_off)
 from world_sim.courts import JusticeWorld
 from world_sim.modules import ModuleBook
 from world_sim.services import SERVICE_NEEDS, TOWN_POPULATION, TOWNS
@@ -3341,16 +3342,29 @@ class CompaniesWorld:
             self.warehouses.append(Warehouse(
                 company_id=comp.entity_id, town=town,
                 formed_day=self.day))
+            # BA1: capacity assigned at formation for all 15
+            # core goods, flat 100.0/good stated capacity rule
+            # (WAREHOUSE_CAPACITY_UNITS); ba1_off = parent dict.
+            _wh_cap = ({"lumber": 100.0, "metal": 100.0,
+                        "tools": 100.0, "housing_material": 100.0}
+                       if _ba1_off(self.cw) else
+                       {g: 100.0 for g in CORE_GOODS})
             self.cw.facilities[comp.entity_id] = CFacility(
                 entity_id=comp.entity_id, town=town, kind="warehouse",
                 owner_id=comp.entity_id, owner_kind="company",
-                capacity={"lumber": 100.0, "metal": 100.0,
-                          "tools": 100.0, "housing_material": 100.0},
+                capacity=_wh_cap,
                 stock={}, provisions={"covered", "dry"},
                 formed_day=self.day)
             self.events.append(
                 f"day {self.day}: warehouse formed in {town} "
                 f"(unmet lumber+metal+tools+housing_material demand {demand:.1f} units)")
+        # BA1: legacy warehouse facilities gain all-core
+        # capacity exactly once (setdefault no-op thereafter).
+        if not _ba1_off(self.cw):
+            for _fac in self.cw.facilities.values():
+                if _fac.kind == "warehouse":
+                    for _g in CORE_GOODS:
+                        _fac.capacity.setdefault(_g, 100.0)
         # Premises, then operating.
         for wh in list(self.warehouses):
             comp = self.registry.companies[wh.company_id]
@@ -3593,12 +3607,18 @@ class CompaniesWorld:
             self.stores.append(Store(
                 company_id=comp.entity_id, town=town,
                 formed_day=self.day))
+            # BA1: store capacity all 15 core flat 100.0/good;
+            # ba1_off = parent shelf dict exact.
+            _store_cap = (
+                ({"food": 100.0} if _shelf_off else
+                 {"food": 100.0, "tools": 100.0,
+                  "housing_material": 100.0})
+                if _ba1_off(self.cw) else
+                {g: 100.0 for g in CORE_GOODS})
             self.cw.facilities[comp.entity_id] = CFacility(
                 entity_id=comp.entity_id, town=town, kind="store",
                 owner_id=comp.entity_id, owner_kind="company",
-                capacity=({"food": 100.0} if _shelf_off else
-                          {"food": 100.0, "tools": 100.0,
-                           "housing_material": 100.0}),
+                capacity=_store_cap,
                 stock={}, provisions={"covered", "dry"},
                 formed_day=self.day)
             self.events.append(
@@ -3611,6 +3631,11 @@ class CompaniesWorld:
             if _fac.kind == "store" and not _shelf_off:
                 _fac.capacity.setdefault("tools", 100.0)
                 _fac.capacity.setdefault("housing_material", 100.0)
+            # BA1: legacy store facilities gain all-core
+            # capacity exactly once.
+            if _fac.kind == "store" and not _ba1_off(self.cw):
+                for _g in CORE_GOODS:
+                    _fac.capacity.setdefault(_g, 100.0)
         # Premises, then operating.
         for st in list(self.stores):
             comp = self.registry.companies[st.company_id]

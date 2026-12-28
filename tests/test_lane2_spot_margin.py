@@ -282,6 +282,50 @@ def test_figures_parity_table_vs_market():
                                  site_id="site_t0_metal_1",
                                  permit_id="permit-1")]),
             {}),
+        "sponsorless_null": (
+            _cw([_permit("permit-1", 0.37, 13.0)],
+                [_found("site_t0_metal_1", None)]),
+            {}),
+        "sponsorless_whitespace": (
+            _cw([_permit("permit-1", 0.37, 13.0)],
+                [_found("site_t0_metal_1", "  ")]),
+            {}),
+        "sponsorless_sentinel": (
+            _cw([_permit("permit-1", 0.37, 13.0)],
+                [_found("site_t0_metal_1", "none")]),
+            {}),
+        "sponsorless_absent_attr": (
+            _cw([_permit("permit-1", 0.37, 13.0)],
+                [SimpleNamespace(decision_kind="found",
+                                 site_id="site_t0_metal_1")]),
+            {}),
+        "ambiguous_order_reversed": (
+            _cw([_permit("permit-2", 0.41, 8.0),
+                 _permit("permit-1", 0.37, 13.0)],
+                [_found("site_t0_metal_1", "permit-2"),
+                 _found("site_t0_metal_1", "permit-1")]),
+            {}),
+        "stale_permit_status_revoked": (
+            _cw([_permit("permit-1", 0.37, 13.0, "revoked")],
+                [_found("site_t0_metal_1", "permit-1")]),
+            {}),
+        "wrong_op_row_no_leak": (
+            _cw([_permit("permit-1", 0.37, 13.0)],
+                [_found("site_t0_metal_2", "permit-1")]),
+            {"ent_t0_metal_2": (0.37, 13.0)}),
+        "order_tiebreak_permits_and_rows_reversed": (
+            _cw([_permit("permit-2", 0.41, 10.0,
+                         "approved_with_conditions"),
+                 _permit("permit-1", 0.37, 13.0)],
+                [_found("site_t0_metal_8", "permit-2"),
+                 _found("site_t0_metal_9", "permit-1")]),
+            {"ent_t0_metal_9": (0.37, 13.0),
+             "ent_t0_metal_8": (0.41, 8.0)}),
+        "closed_tail_residual_beyond_permits": (
+            _cw([_permit("permit-1", 0.37, 13.0)],
+                [_found("site_t0_metal_42", "permit-1"),
+                 _found("site_t0_metal_43", "")]),
+            {"ent_t0_metal_42": (0.37, 13.0)}),
         "mixed_ops": (
             _cw([_permit("permit-1", 0.37, 13.0),
                  _permit("permit-2", 0.41, 10.0,
