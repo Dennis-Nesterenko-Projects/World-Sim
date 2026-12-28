@@ -172,11 +172,13 @@ def test_e3_delivered_queued_consumed_exact_both_seeds():
         for row in r["delivered"] + r["queued"]:
             by_day_kind.setdefault((row[0], row[4]), set()).add(row[5])
         assert all(len(v) == 1 for v in by_day_kind.values()), seed
-        # Second-country towns hold no delay_days key (telecom/delay
-        # loops TOWNS-only) yet emit at delay 1 via .get(town, 1).
+        # Lane1 (Stage A panel 2026-12-28): second-country towns
+        # carry a live delay_days key (registry telecom/delay loops).
         second = r["towns_by_country"][r["countries"][1]]
-        assert all(t not in r["delay_days"] for t in second), seed
-        assert set(r["delay_days"]) == set(TOWNS), seed
+        assert all(t in r["delay_days"] for t in second), seed
+        assert set(r["delay_days"]) == {
+            t for towns in r["towns_by_country"].values()
+            for t in towns}, seed
 
 
 def test_s4_determinism_md5():
