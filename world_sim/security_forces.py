@@ -1299,6 +1299,15 @@ class SecurityForcesWorld:
         passed, base_checks, base_gaps = self.base.validate()
         checks.extend(base_checks)
         gaps.extend(base_gaps)
+        # Lane J (register 6329): GP13 filed-held trace reader.
+        _layer = getattr(self, "war_layer", None)
+        if _layer is not None and not getattr(
+                _layer, "_lane_j_off", False):
+            if _layer.lane_j_trace()["proved"]:
+                checks.append(
+                    "lane_j GP13 filed-held beside measured absence")
+            else:
+                gaps.append("lane_j trace not proved")
         for force in self.forces.values():
             if not force.cash_identity_ok():
                 gaps.append(
