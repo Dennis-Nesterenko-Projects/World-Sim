@@ -7,63 +7,61 @@ from __future__ import annotations
 
 import csv
 
-from world_sim.emergent_generation import _slug
 
-
-# :23601 fix 2 (register 3098-3122 Q1): same sources as
-# MarketWorld.validate() -- permit join and timeline lifespans are
-# duplicated here, not imported from market.py, so the recomputation
-# stays an independent reader of the same live state.
-def _permit_sources(cw):
-    """Approved permits grouped for the ordinal join.
-
-    Returns (groups, town_slugs): groups[(town_slug, output_slug)] is
-    the list of (decision_day, append_index, permit) in site-creation
-    order; town_slugs are the cw town slugs, longest first.
-    """
-    permits = list(getattr(cw, "permits", None) or [])
-    groups = {}
-    for idx, p in enumerate(permits):
-        if getattr(p, "status", None) not in ("approved",
-                                              "approved_with_conditions"):
-            continue
-        key = (_slug(str(p.town)), _slug(str(p.output)))
-        groups.setdefault(key, []).append((int(p.decision_day), idx, p))
-    for k in groups:
-        groups[k].sort(key=lambda t: (t[0], t[1]))
-    towns = getattr(cw, "towns", None) or {}
-    town_slugs = sorted((_slug(str(t)) for t in towns),
-                        key=len, reverse=True)
-    return groups, town_slugs
-
-
-def _permit_for(oid, groups, town_slugs):
-    """(margin, capacity) for an op id via the ordinal permit join.
+# Lane2 rebuild (register 6366): recorded-link permit authority,
+# mirrored from world_sim/market.py _recorded_permit_auth, not
+# imported, so the recomputation stays an independent reader of
+# the same live state. The former ordinal permit join (n-th site
+# takes n-th approved permit) is deleted, not kept as a fallback:
+# its premise is false (site counter burns on failed attempts,
+# queued permits build out of order; spot-margin census
+# 2026-12-28), and it diverged from validate() on closed,
+# sponsorless, ambiguous and tail-ordinal ops.
+def _recorded_permit_auth(cw):
+    """{op_id: (margin, capacity)} via the recorded found-row link.
 
     Capacity is scaled by 0.8 for approved_with_conditions, matching
-    _process_permits (cap = app.capacity * factor). Returns None when
-    the id does not parse or no permit joins (no-skip: the caller
-    records a named gap).
+    _process_permits (cap = app.capacity * factor). An op is absent
+    (caller records a named no-source gap, no fallback) when its
+    sponsor_decisions found rows carry no permit_id
+    (sponsorless/direct/test site), more than one distinct
+    permit_id (ambiguous), or a permit that is missing or not
+    approved. Duplicate same-permit found rows are harmless.
+    Permit entity_id is unique in production (sole constructor
+    construction.py _apply_for_permit stamps
+    permit_<town>_<output>_<day>_<len(permits)> and appends;
+    permits is append-only), so the by-id dict below never
+    collides; a synthetic duplicate resolves last-wins exactly as
+    in market.py, never diverging from validate().
     """
-    if not isinstance(oid, str) or not oid.startswith("ent_"):
-        return None
-    rest = oid[4:]
-    for ts in town_slugs:
-        if not rest.startswith(ts + "_"):
+    permits = {}
+    for permit in list(getattr(cw, "permits", None) or []):
+        pid = str(getattr(permit, "entity_id", "") or "")
+        if pid:
+            permits[pid] = permit
+    linked = {}
+    for row in list(getattr(cw, "sponsor_decisions", None) or []):
+        if getattr(row, "decision_kind", None) != "found":
             continue
-        out_n = rest[len(ts) + 1:]
-        head, _, n = out_n.rpartition("_")
-        if not head or not n.isdigit():
-            return None
-        key_out = "grain" if head == "farm" else head
-        grp = groups.get((ts, key_out))
-        if not grp or int(n) < 1 or int(n) > len(grp):
-            return None
-        p = grp[int(n) - 1][2]
-        factor = 0.8 if getattr(p, "status", None) == \
+        site_id = str(getattr(row, "site_id", "") or "")
+        permit_id = str(getattr(row, "permit_id", "") or "")
+        if not site_id.startswith("site_") or not permit_id:
+            continue
+        op_id = "ent_" + site_id[len("site_"):]
+        linked.setdefault(op_id, set()).add(permit_id)
+    auth = {}
+    for op_id, permit_ids in linked.items():
+        if len(permit_ids) != 1:
+            continue
+        permit = permits.get(next(iter(permit_ids)))
+        if permit is None or getattr(permit, "status", None) not in (
+                "approved", "approved_with_conditions"):
+            continue
+        factor = 0.8 if permit.status == \
             "approved_with_conditions" else 1.0
-        return (float(p.margin), float(p.capacity) * factor)
-    return None
+        auth[op_id] = (float(permit.margin),
+                       float(permit.capacity) * factor)
+    return auth
 
 
 def _op_lifespans(cw):
@@ -246,8 +244,7 @@ def register(ctx):
             _leg_pair_2b_ord_r[_lk] = (
                 _leg_pair_2b_ord_r.get(_lk, 0.0) + _lb)
     _live_ops = {}
-    _permit_groups = {}
-    _permit_towns = []
+    _permit_auth = {}
     _opened_map = {}
     _closed_map = {}
     _cur_day = 0
@@ -255,7 +252,7 @@ def register(ctx):
         _cw = getattr(market, "cw", None)
         if _cw is not None:
             _live_ops = getattr(_cw, "operations", None) or {}
-            _permit_groups, _permit_towns = _permit_sources(_cw)
+            _permit_auth = _recorded_permit_auth(_cw)
             _opened_map, _closed_map = _op_lifespans(_cw)
             _cur_day = max(int(getattr(market, "day", 0) or 0),
                            int(getattr(_cw, "day", 0) or 0))
@@ -362,7 +359,7 @@ def register(ctx):
                     getattr(_live, "opened_day", None),
                     _cur_day, "current day")
             else:
-                _pf = _permit_for(_oid, _permit_groups, _permit_towns)
+                _pf = _permit_auth.get(_oid)
                 _src_cache[_oid] = (
                     (_pf[0] if _pf is not None else None),
                     (_pf[1] if _pf is not None else None),
@@ -661,7 +658,7 @@ def register(ctx):
                     _end = _cur_day
                     _end_kind = "current day"
                 else:
-                    _pf = _permit_for(_oid, _permit_groups, _permit_towns)
+                    _pf = _permit_auth.get(_oid)
                     _a = _pf[0] if _pf is not None else None
                     _c = _pf[1] if _pf is not None else None
                     _start = _opened_map.get(_oid)

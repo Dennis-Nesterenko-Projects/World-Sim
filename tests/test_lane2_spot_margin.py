@@ -1,6 +1,7 @@
 """Lane2 spot-margin recorded-link join + Kahan transfer identity.
 
-Register 6341. Root (census 2026-12-28): closed-op margin authority
+Register 6341 + 6366 rebuild (figures reader parity). Root
+(census 2026-12-28): closed-op margin authority
 was an ordinal permit join whose premise is false (site counter
 burns on failed attempts, queued permits build out of order), so
 rows booked at the op's own margin/capacity validated against a
@@ -16,6 +17,8 @@ from types import SimpleNamespace
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
+from runners.lane_figures.spot_settlement import (
+    _recorded_permit_auth as _figures_permit_auth)
 from world_sim.market import (
     MarketWorld, _kahan_add, _recorded_permit_auth)
 
@@ -23,8 +26,12 @@ SEED = 20261024
 
 
 def _permit(pid, margin, capacity, status="approved"):
+    # town/output/decision_day ride along so an ordinal-join
+    # tamper of the figures reader resolves (to the wrong permit)
+    # instead of crashing: the parity tests must go red on values.
     return SimpleNamespace(entity_id=pid, margin=margin,
-                           capacity=capacity, status=status)
+                           capacity=capacity, status=status,
+                           town="t0", output="metal", decision_day=1)
 
 
 def _found(site_id, permit_id):
@@ -33,7 +40,8 @@ def _found(site_id, permit_id):
 
 
 def _cw(permits, rows):
-    return SimpleNamespace(permits=permits, sponsor_decisions=rows)
+    return SimpleNamespace(permits=permits, sponsor_decisions=rows,
+                           towns={"t0": object()})
 
 
 def test_recorded_link_tail_ordinal_resolves():
@@ -133,3 +141,157 @@ def test_kahan_identity_holds_where_naive_breaks():
         tax, tax_c = _kahan_add(tax, tax_c, fee)
     assert abs(paid - (net + tax)) <= 1e-6
     assert abs(paid_n - (net_n + tax_n)) > abs(paid - (net + tax))
+
+
+# -- figures parity (register 6366 rebuild): the lane_figures
+# spot_settlement reader mirrors market._recorded_permit_auth as
+# an independent duplication; the deleted ordinal join diverged
+# from validate() on every case below except the clean control.
+
+def test_figures_clean_control():
+    cw = _cw([_permit("permit-1", 0.37, 13.0)],
+             [_found("site_t0_metal_1", "permit-1")])
+    assert _figures_permit_auth(cw) == {
+        "ent_t0_metal_1": (0.37, 13.0)}
+
+
+def test_figures_ordinal_shifted_closed_op():
+    # Op ordinal 1 linked to permit-2; the ordinal join returned
+    # permit-1 (the neighbour), the recorded link returns its own.
+    cw = _cw([_permit("permit-1", 0.11, 5.0),
+              _permit("permit-2", 0.37, 13.0)],
+             [_found("site_t0_metal_1", "permit-2")])
+    assert _figures_permit_auth(cw) == {
+        "ent_t0_metal_1": (0.37, 13.0)}
+
+
+def test_figures_tail_ordinal_resolves():
+    cw = _cw([_permit("permit-1", 0.37, 13.0)],
+             [_found("site_t0_metal_9", "permit-1")])
+    assert _figures_permit_auth(cw) == {
+        "ent_t0_metal_9": (0.37, 13.0)}
+
+
+def test_figures_sponsorless_absent_no_fallback():
+    # A permit exists at the op's ordinal position; sponsorless
+    # still means absent (named no-source gap at the caller),
+    # never an ordinal fallback.
+    cw = _cw([_permit("permit-1", 0.37, 13.0)],
+             [_found("site_t0_metal_1", "")])
+    assert _figures_permit_auth(cw) == {}
+
+
+def test_figures_ambiguous_absent():
+    cw = _cw([_permit("permit-1", 0.37, 13.0),
+              _permit("permit-2", 0.41, 8.0)],
+             [_found("site_t0_metal_1", "permit-1"),
+              _found("site_t0_metal_1", "permit-2")])
+    assert _figures_permit_auth(cw) == {}
+
+
+def test_figures_missing_or_unapproved_absent():
+    cw = _cw([_permit("permit-1", 0.37, 13.0, "denied"),
+              _permit("permit-2", 0.41, 8.0, "pending")],
+             [_found("site_t0_metal_1", "permit-1"),
+              _found("site_t0_metal_2", "permit-2"),
+              _found("site_t0_metal_3", "permit-gone")])
+    assert _figures_permit_auth(cw) == {}
+
+
+def test_figures_conditions_factor():
+    cw = _cw([_permit("permit-1", 0.37, 10.0,
+                      "approved_with_conditions")],
+             [_found("site_t0_metal_2", "permit-1")])
+    assert _figures_permit_auth(cw) == {
+        "ent_t0_metal_2": (0.37, 8.0)}
+
+
+def test_figures_duplicate_same_permit_found_rows_ok():
+    cw = _cw([_permit("permit-1", 0.37, 13.0)],
+             [_found("site_t0_metal_9", "permit-1"),
+              _found("site_t0_metal_9", "permit-1")])
+    assert _figures_permit_auth(cw) == {
+        "ent_t0_metal_9": (0.37, 13.0)}
+
+
+def test_figures_duplicate_permit_entity_id_last_wins_parity():
+    # #14: production entity_id is unique (sole constructor stamps
+    # len(permits), append-only), so this is synthetic only. Both
+    # readers resolve it last-wins identically; figures must never
+    # diverge from validate() on it.
+    cw = _cw([_permit("permit-1", 0.11, 5.0),
+              _permit("permit-1", 0.37, 13.0)],
+             [_found("site_t0_metal_1", "permit-1")])
+    assert _figures_permit_auth(cw) == {
+        "ent_t0_metal_1": (0.37, 13.0)}
+    assert _figures_permit_auth(cw) == _recorded_permit_auth(cw)
+
+
+def test_figures_parity_table_vs_market():
+    # Same fake cw through both readers, explicit expected value
+    # per case (equality alone would pass both-wrong).
+    cases = {
+        "clean": (
+            _cw([_permit("permit-1", 0.37, 13.0)],
+                [_found("site_t0_metal_1", "permit-1")]),
+            {"ent_t0_metal_1": (0.37, 13.0)}),
+        "ordinal_shifted": (
+            _cw([_permit("permit-1", 0.11, 5.0),
+                 _permit("permit-2", 0.37, 13.0)],
+                [_found("site_t0_metal_1", "permit-2")]),
+            {"ent_t0_metal_1": (0.37, 13.0)}),
+        "tail_ordinal": (
+            _cw([_permit("permit-1", 0.37, 13.0)],
+                [_found("site_t0_metal_9", "permit-1")]),
+            {"ent_t0_metal_9": (0.37, 13.0)}),
+        "sponsorless": (
+            _cw([_permit("permit-1", 0.37, 13.0)],
+                [_found("site_t0_metal_1", "")]),
+            {}),
+        "ambiguous": (
+            _cw([_permit("permit-1", 0.37, 13.0),
+                 _permit("permit-2", 0.41, 8.0)],
+                [_found("site_t0_metal_1", "permit-1"),
+                 _found("site_t0_metal_1", "permit-2")]),
+            {}),
+        "missing": (
+            _cw([], [_found("site_t0_metal_1", "permit-gone")]),
+            {}),
+        "unapproved": (
+            _cw([_permit("permit-1", 0.37, 13.0, "denied")],
+                [_found("site_t0_metal_1", "permit-1")]),
+            {}),
+        "conditions": (
+            _cw([_permit("permit-1", 0.37, 10.0,
+                         "approved_with_conditions")],
+                [_found("site_t0_metal_2", "permit-1")]),
+            {"ent_t0_metal_2": (0.37, 8.0)}),
+        "duplicate_found_rows": (
+            _cw([_permit("permit-1", 0.37, 13.0)],
+                [_found("site_t0_metal_9", "permit-1"),
+                 _found("site_t0_metal_9", "permit-1")]),
+            {"ent_t0_metal_9": (0.37, 13.0)}),
+        "duplicate_permit_entity_id": (
+            _cw([_permit("permit-1", 0.11, 5.0),
+                 _permit("permit-1", 0.37, 13.0)],
+                [_found("site_t0_metal_1", "permit-1")]),
+            {"ent_t0_metal_1": (0.37, 13.0)}),
+        "non_found_row_ignored": (
+            _cw([_permit("permit-1", 0.37, 13.0)],
+                [SimpleNamespace(decision_kind="daily",
+                                 site_id="site_t0_metal_1",
+                                 permit_id="permit-1")]),
+            {}),
+        "mixed_ops": (
+            _cw([_permit("permit-1", 0.37, 13.0),
+                 _permit("permit-2", 0.41, 10.0,
+                         "approved_with_conditions")],
+                [_found("site_t0_metal_9", "permit-1"),
+                 _found("site_t0_metal_8", "permit-2"),
+                 _found("site_t0_metal_7", "")]),
+            {"ent_t0_metal_9": (0.37, 13.0),
+             "ent_t0_metal_8": (0.41, 8.0)}),
+    }
+    for name, (cw, expected) in cases.items():
+        assert _figures_permit_auth(cw) == expected, name
+        assert _recorded_permit_auth(cw) == expected, name
