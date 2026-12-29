@@ -325,6 +325,10 @@ class COperation:
     # + wage term per unit. Diagnostic only, never income.
     margin_without_wage: float = 0.0
     formation_wage_term: float = 0.0
+    # BA2 producer finished-stock: link to the op's one
+    # CFacility kind="producer" record (stock authority).
+    # "" = not yet formed/migrated; no scalar stock mirror.
+    producer_facility_id: str = ""
 
     @property
     def tool_factor(self) -> float:
@@ -915,6 +919,14 @@ def _ba1_storage_requirements():
         rows.setdefault("depot", {"covered"})
         if good in _SILO_GOODS:
             rows.setdefault("silo", {"dry"})
+    # BA2 (bundle A lane 2): producer finished-stock rows for
+    # the 9 transform (market) goods only. Kind "producer" is
+    # distinct from warehouse/store/distributor/yard/depot/
+    # silo so kind-filtered mirrors/draws never sweep it.
+    # Provisions {covered, dry}: the op premises form.
+    for good in TRANSFORMS:
+        table.setdefault(good, {}).setdefault(
+            "producer", {"covered", "dry"})
     return table
 
 
@@ -929,6 +941,59 @@ def _ba1_off(cw) -> bool:
     warehouse/store capacity dicts, no non-successor
     distributor facility or premises, parent mirrors."""
     return bool(getattr(cw, "_ba1_off_flag", False))
+
+
+def _ba2_off(cw) -> bool:
+    """BA2 attribution control: flag on the ConstructionWorld
+    (market/transport/border read the same flag). Off restores
+    BA1-parent behaviour exact: supply = effective_capacity
+    flow, no producer facility formed/credited/debited, unsold
+    flow vanishes at day end. Set pre-step, never mid-run."""
+    return bool(getattr(cw, "_ba2_off_flag", False))
+
+
+# BA2 producer facility capacity rule, stated pre-build:
+# COVER_DAYS (30) x op nameplate capacity of the output good,
+# recorded at formation, never recomputed down, never below
+# held stock at migration. Capacity binds production credit;
+# overflow is a named loss row, never silent.
+PRODUCER_COVER_DAYS = COVER_DAYS
+
+
+def producer_facility_for(cw, op, owner_id=""):
+    """The op's one producer CFacility, formed/migrated once.
+
+    Born empty (no invented opening stock) at site opening or
+    first market touch for legacy/checkpoint ops. Returns None
+    under ba2_off or for non-market-good outputs (raw mine/
+    farm output is BA7/BA9/BA10 boundary, not BA2 stock)."""
+    if _ba2_off(cw) or op.output not in TRANSFORMS:
+        return None
+    fid = getattr(op, "producer_facility_id", "") or ""
+    fac = cw.facilities.get(fid) if fid else None
+    if fac is not None and getattr(fac, "kind", "") == "producer":
+        if owner_id and fac.owner_id == op.entity_id:
+            fac.owner_id = owner_id
+        return fac
+    entity_id = f"{op.entity_id}:producer:{op.output}"
+    existing = cw.facilities.get(entity_id)
+    if existing is not None and getattr(
+            existing, "kind", "") == "producer":
+        op.producer_facility_id = entity_id
+        if owner_id and existing.owner_id == op.entity_id:
+            existing.owner_id = owner_id
+        return existing
+    fac = CFacility(
+        entity_id=entity_id, town=op.town, kind="producer",
+        owner_id=owner_id or op.entity_id, owner_kind="company",
+        capacity={op.output: max(
+            PRODUCER_COVER_DAYS * float(op.capacity), 0.0)},
+        stock={}, provisions={"covered", "dry"},
+        formed_day=int(getattr(op, "opened_day", 0) or 0),
+        status="operating")
+    cw.facilities[fac.entity_id] = fac
+    op.producer_facility_id = fac.entity_id
+    return fac
 
 
 @dataclass
@@ -946,7 +1011,7 @@ class CFacility:
     """
     entity_id: str
     town: str
-    kind: str  # warehouse | depot | silo | store | yard | distributor
+    kind: str  # warehouse | depot | silo | store | yard | distributor | producer
     owner_id: str  # Company entity_id, or a government id
     owner_kind: str  # "company" | "government"
     capacity: Dict[str, float] = field(default_factory=dict)
@@ -1471,6 +1536,7 @@ class ConstructionWorld:
                 for fac in sorted(
                         (f for f in self.facilities.values()
                          if f.status == "operating"
+                         and f.kind != "producer"
                          and facility_can_hold(
                              f, good, ba1_off=_ba1_off(self))
                          and self._country_of_town(f.town) == cid),
@@ -1919,6 +1985,7 @@ class ConstructionWorld:
         return sorted(
             (f for f in self.facilities.values()
              if f.town == town and f.status == "operating"
+             and f.kind != "producer"
              and (_kind_off or f.kind not in ("distributor", "store"))
              and facility_can_hold(f, good, ba1_off=_off)),
             key=lambda f: f.entity_id)
@@ -1932,6 +1999,7 @@ class ConstructionWorld:
             float(f.stock.get(good, 0.0))
             for f in self.facilities.values()
             if f.town == town and f.status == "operating"
+            and f.kind != "producer"
             and (_kind_off or f.kind not in ("distributor", "store"))
             and facility_can_hold(f, good, ba1_off=_off))
 
@@ -1939,6 +2007,8 @@ class ConstructionWorld:
                                      good: str) -> float:
         """Remaining capacity for `good` in one facility (<= 0 when
         full or when the facility cannot hold the good)."""
+        if facility.kind == "producer":
+            return 0.0  # BA2: producer stock never warehouse room
         if not facility_can_hold(facility, good,
                                  ba1_off=_ba1_off(self)):
             return 0.0
@@ -1978,7 +2048,8 @@ class ConstructionWorld:
         for fac in sorted(
                 (f for f in self.facilities.values()
                  if f.town == town and f.status == "operating"
-                 and (_kind_off
+                 and f.kind != "producer"
+                and (_kind_off
                       or f.kind not in ("distributor", "store"))
                  and facility_can_hold(f, good, ba1_off=_off)),
                 key=lambda f: f.entity_id):
@@ -6051,6 +6122,10 @@ class ConstructionWorld:
             cash=dist_seed)
         self.operations[eid] = op
         self._supply_add(op)
+        # BA2: producer finished-stock facility formed with
+        # the op at site opening (op premises; no second
+        # premises charge, no sponsor gift), born empty.
+        producer_facility_for(self, op)
         self.timeline.append(LogEntry(
             self.day, "construction_opened", op.name,
             f"opened after {site.duration} days: capacity {op.capacity:.0f}, "
@@ -6115,6 +6190,37 @@ class ConstructionWorld:
 
     # -- closures / factions / academia --------------------------------------
     def _close_operation(self, op: COperation, reason: str) -> None:
+        # BA2 closure exit: remaining finished stock exits
+        # named before op deletion -- loss ledger with reason,
+        # facility closed, stock zero, identity holds. No free
+        # salvage transfer to a warehouse (draw = real sale).
+        if not _ba2_off(self):
+            _pfid = getattr(op, "producer_facility_id", "") or ""
+            _pfac = self.facilities.get(_pfid) if _pfid else None
+            if _pfac is None:
+                _pfac = self.facilities.get(
+                    f"{op.entity_id}:producer:{op.output}")
+            if _pfac is not None and _pfac.kind == "producer":
+                _pstock = float(_pfac.stock.get(op.output, 0.0))
+                if _pstock > 0:
+                    _pfac.loss[op.output] = (
+                        float(_pfac.loss.get(op.output, 0.0))
+                        + _pstock)
+                    _pfac.stock[op.output] = 0.0
+                _pfac.status = "closed"
+                _rows = getattr(
+                    self, "producer_closure_rows", None)
+                if _rows is None:
+                    _rows = self.producer_closure_rows = []
+                _rows.append({
+                    "day": int(getattr(self, "day", 0)),
+                    "town": op.town, "good": op.output,
+                    "link": "closure_exit", "qty": _pstock,
+                    "price": 0.0, "amount": 0.0,
+                    "buyer_id": "", "seller_id": _pfac.owner_id,
+                    "seller_op_id": op.entity_id,
+                    "facility_id": _pfac.entity_id,
+                    "reason": f"closure:{reason}"})
         self._supply_remove(op)
         del self.operations[op.entity_id]
         led = self.ledgers[op.town]

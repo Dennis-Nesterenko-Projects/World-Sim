@@ -1555,6 +1555,16 @@ class BorderCoreWorld:
         self.base.staged_flow[(exp_town, good, self.day)] = \
             self.base.staged_flow.get((exp_town, good, self.day), 0.0) \
             + qty
+        # BA2: border export staging debits named exporter
+        # producer ops pro-rata by held stock, exactly once
+        # (largest-producer attribution deleted for qty;
+        # exporter company remains shipment party/permit).
+        _stage = getattr(self._market(),
+                         "_producer_stage_debit", None)
+        if _stage is not None:
+            _stage(exp_town, good, qty, "border_export_stage",
+                   importer.entity_id,
+                   price=priced["p_exp"])
         # Register both legs in the registry route table at
         # staging, so the vehicles layer's _road distance equals
         # the freight distance (otherwise _distance_live falls

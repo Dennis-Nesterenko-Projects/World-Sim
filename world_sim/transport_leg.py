@@ -1797,6 +1797,14 @@ class TransportLegWorld:
                     shipper = self._largest_producer(town, good)
                     if shipper is None:
                         continue
+                    # BA2: staging debits named producer ops
+                    # pro-rata by held stock, exactly once;
+                    # staged_flow is guard/mirror only.
+                    _stage = getattr(
+                        self.base, "_producer_stage_debit", None)
+                    if _stage is not None:
+                        _stage(town, good, qty,
+                               "transport_stage", home)
                     self._new_shipment(
                         good, qty, town, home, shipper.entity_id,
                         shipper.name, "spot", "unsold_flow",
@@ -1967,6 +1975,13 @@ class TransportLegWorld:
                             self.staged_flow[(origin, good, self.day)] = \
                                 self.staged_flow.get(
                                     (origin, good, self.day), 0.0) + qty
+                            _stage = getattr(
+                                self.base,
+                                "_producer_stage_debit", None)
+                            if _stage is not None:
+                                _stage(origin, good, qty,
+                                       "transport_stage",
+                                       c.buyer_id)
                         self._new_shipment(
                             good, qty, origin, dest, c.seller_id,
                             c.seller_name, "contract", source,
@@ -2036,6 +2051,12 @@ class TransportLegWorld:
                                 (best_origin, good, self.day)] = \
                                 self.staged_flow.get(
                                     (best_origin, good, self.day), 0.0) + qty
+                            _stage = getattr(
+                                self.base,
+                                "_producer_stage_debit", None)
+                            if _stage is not None:
+                                _stage(best_origin, good, qty,
+                                       "transport_stage", dest)
                             self._new_shipment(
                                 good, qty, best_origin, dest,
                                 shipper.entity_id, shipper.name, "spot",
