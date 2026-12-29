@@ -585,16 +585,13 @@ class ExchangeWorld:
                 from world_sim.entity_purse import (
                     note_counter, note_payable, payable_row)
                 if _fee_paid > 0:
+                    # 6428/6429 literal XOR: refund xor payable
+                    # on same amount. Refund chosen; shortfall
+                    # payable above is separate leg. Tie-out:
+                    # cash delta 0 on paid portion, payable
+                    # outstanding = fee - _fee_paid only.
                     note_counter(self, "listing_fee_sink_blocked",
                                  _fee_paid)
-                    note_payable(self, payable_row(
-                        debtor_class="company",
-                        debtor_id=str(entity.entity_id),
-                        creditor_kind="government_unresolved",
-                        kind="listing_fee_sink", original=_fee_paid,
-                        incurred_day=int(self.day),
-                        source_leg_id=f"ba3:listing_fee_sink:{ticker}",
-                        town=str(entity.town)))
                     entity.cash += _fee_paid
         self.events.append(
             f"day {self.day}: LISTED {entity.name} as {ticker} at "

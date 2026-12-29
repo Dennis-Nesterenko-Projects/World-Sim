@@ -233,6 +233,11 @@ class Family:
     # lack the field on never-assigned families; no
     # FORMAT_VERSION bump.
     housing_status: str = ""
+    # BA3 6429 assignment records (emergent, checkpoint-persisted).
+    income_payer_id: str = ""
+    spending_payee_id: str = ""
+    spending_payee_by_kind: Dict[str, str] = field(default_factory=dict)
+    deposit_bank_id: str = ""
 
     def wealth(self, share_value: float) -> float:
         return self.cash + self.deposit + share_value
