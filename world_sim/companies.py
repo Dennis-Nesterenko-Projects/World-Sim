@@ -1407,7 +1407,14 @@ class CompaniesWorld:
             return
         payee = None
         for _o in self.cw.operations.values():
-            if _o.kind == "distributor" and _o.town == op.town:
+            # BA1 gate B1 identity: a grid distributor op that
+            # opened after today's grid step has no retail
+            # counter yet -- it delivered nothing today, so
+            # enterprise due files absent-payee, never paid
+            # against a mint that never accrued.
+            if (_o.kind == "distributor" and _o.town == op.town
+                    and getattr(_o, "enterprise_retail_cum",
+                                None) is not None):
                 payee = _o; break
         rows = getattr(self, "trade_power_rows_cum", None)
         if rows is None:
