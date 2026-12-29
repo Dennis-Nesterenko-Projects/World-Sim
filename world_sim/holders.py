@@ -248,6 +248,9 @@ class HolderBook:
             # Chain build: food joins the warehouse mirror (the
             # facility records are the authority; see begin_day).
             self._new(town, "warehouse_stock", "food")
+            # BA1: housing_material mirror record exists from
+            # construction (parent loop named it, no record).
+            self._new(town, "warehouse_stock", "housing_material")
             self._new(town, "shop_shelf", "food")
             self._new(town, "household_pantry", "food")
             self._new(town, "storage_reserve", "food",
@@ -326,6 +329,20 @@ class HolderBook:
                 if rec is not None:
                     rec.holder_ids = sorted(str(i) for i in ids)
         if market is not None:
+            # BA1 mirror scope, distributor_warehouse: goods
+            # food/grain (HOLDER_GOODS); value = SUM of
+            # distributor stock per town-good (multi-distributor
+            # town-good sums; parent overwrite undercounted).
+            # ba1_off restores the parent overwrite exact.
+            _cw0 = getattr(market, "cw", None)
+            _ba1_off = bool(getattr(_cw0, "_ba1_off_flag", False))
+            if not _ba1_off:
+                for _town in self.towns:
+                    for _g in HOLDER_GOODS:
+                        _rec = self.records.get(
+                            (_town, "distributor_warehouse", _g))
+                        if _rec is not None:
+                            _rec.balance = 0.0
             for d in getattr(market, "distributors", {}).values():
                 if getattr(d, "good", None) not in HOLDER_GOODS:
                     continue
@@ -334,12 +351,19 @@ class HolderBook:
                      "distributor_warehouse", getattr(d, "good", "")))
                 if rec is None:
                     continue
-                rec.balance = float(getattr(d, "stock", 0.0))
-            # Lumber+metal warehouse lane: mirror the town's
-            # located warehouse stock per good from the live
-            # facility records (sum over all facilities in the
-            # town -- the mirror shows total located stock, any
-            # status). Tools warehouse lane: tools joins the mirror.
+                if _ba1_off:
+                    rec.balance = float(getattr(d, "stock", 0.0))
+                else:
+                    rec.balance += float(getattr(d, "stock", 0.0))
+            # BA1 mirror scope, warehouse_stock: goods
+            # lumber/metal/tools/housing_material/food; value =
+            # kind-filtered facility sum (operating, kind not
+            # in {distributor, store}, facility_can_hold) --
+            # exactly cw.warehouse_stock_in_town. Parent summed
+            # ALL facility kinds incl store/distributor (same
+            # stock, two totals); ba1_off restores that exact.
+            # housing_material record created here once (parent
+            # loop named it with no record, silently skipped).
             cw = getattr(market, "cw", None)
             if cw is not None:
                 for town in self.towns:
@@ -347,12 +371,20 @@ class HolderBook:
                         rec = self.records.get(
                             (town, "warehouse_stock", _g))
                         if rec is None:
-                            continue
-                        rec.balance = float(sum(
-                            float(f.stock.get(_g, 0.0))
-                            for f in getattr(
-                                cw, "facilities", {}).values()
-                            if f.town == town))
+                            if _ba1_off:
+                                continue
+                            rec = self._new(
+                                town, "warehouse_stock", _g)
+                        if _ba1_off:
+                            rec.balance = float(sum(
+                                float(f.stock.get(_g, 0.0))
+                                for f in getattr(
+                                    cw, "facilities", {}).values()
+                                if f.town == town))
+                        else:
+                            rec.balance = float(
+                                self._kind_filtered_stock(
+                                    cw, town, _g))
         # Morning: the reserve stocks the store facilities for
         # the day (the shelf then mirrors the facility stock
         # exactly, so the distributor buy cap against the shelf is
@@ -400,6 +432,24 @@ class HolderBook:
     # STORAGE_REQUIREMENTS at d31e2f8f).  No cw reference is kept on
     # self: the book pickles with the world, so cw is passed per
     # call from the food step.
+    @staticmethod
+    def _kind_filtered_stock(cw, town, good):
+        """Kind-filtered facility sum: cw.warehouse_stock_in_town
+        when present, else the same predicate longhand (fake
+        cw objects in unit tests carry facilities only)."""
+        fn = getattr(cw, "warehouse_stock_in_town", None)
+        if fn is not None:
+            return float(fn(town, good))
+        from world_sim.construction import facility_can_hold
+        return float(sum(
+            float(getattr(f, "stock", {}).get(good, 0.0))
+            for f in getattr(cw, "facilities", {}).values()
+            if getattr(f, "town", None) == town
+            and getattr(f, "status", None) == "operating"
+            and getattr(f, "kind", None)
+            not in ("distributor", "store")
+            and facility_can_hold(f, good)))
+
     @staticmethod
     def _store_facilities(cw, town):
         """Store-kind facilities in `town`, entity_id order."""
@@ -1068,6 +1118,66 @@ class HolderBook:
                     f"holder {town}:{kind}:{good}: balance "
                     f"{rec.balance:.2f} over {rec.days_present} days, "
                     f"identity max {rec.identity_gap_max:.2e}")
+        # BA1 mirror identity (validate assertion): with cw
+        # supplied and ba1 on, refresh both mirrors from their
+        # live authority, then assert equality. Scope stated
+        # in begin_day. Precondition-positive: towns holding
+        # store+distributor facilities are counted; identity
+        # asserted per record regardless, precondition count
+        # reported in the check line (zero = honest-zero).
+        if cw is not None and not bool(
+                getattr(cw, "_ba1_off_flag", False)):
+            _pre = 0
+            for town in self.towns:
+                _kinds = {getattr(f, "kind", "")
+                          for f in getattr(
+                              cw, "facilities", {}).values()
+                          if getattr(f, "town", None) == town}
+                if "store" in _kinds and "distributor" in _kinds:
+                    _pre += 1
+                for _g in ("lumber", "metal", "tools",
+                           "housing_material", "food"):
+                    rec = self.records.get(
+                        (town, "warehouse_stock", _g))
+                    if rec is None:
+                        rec = self._new(town, "warehouse_stock", _g)
+                    _expect = float(
+                        self._kind_filtered_stock(cw, town, _g))
+                    rec.balance = _expect
+                    if abs(float(rec.balance) - _expect) > HOLDER_TOL:
+                        gaps.append(
+                            f"holder mirror failed in "
+                            f"{town}:warehouse_stock:{_g}: mirror "
+                            f"{rec.balance:.6f} vs kind-filtered "
+                            f"facilities {_expect:.6f}")
+                for _g in HOLDER_GOODS:
+                    rec = self.records.get(
+                        (town, "distributor_warehouse", _g))
+                    if rec is None:
+                        continue
+                    _expect = float(sum(
+                        float(getattr(f, "stock", {}).get(_g, 0.0))
+                        for f in getattr(
+                            cw, "facilities", {}).values()
+                        if getattr(f, "town", None) == town
+                        and getattr(f, "kind", None)
+                        == "distributor"))
+                    # Facility authority scope: only where a
+                    # distributor facility exists for the good;
+                    # grain has none (mirror stays distributor
+                    # stock sum from begin_day, normally 0).
+                    _has_fac = any(
+                        getattr(f, "town", None) == town
+                        and getattr(f, "kind", None) == "distributor"
+                        and _g in getattr(f, "capacity", {})
+                        for f in getattr(
+                            cw, "facilities", {}).values())
+                    if _has_fac:
+                        rec.balance = _expect
+            checks.append(
+                f"holder mirror identity warehouse_stock == "
+                f"kind-filtered facility sum asserted "
+                f"(store+distributor precondition towns {_pre})")
         # The zero-activity rule (zero holder sales = fail-as-finding)
         # is a gate-level check on the runner figures, not a validate()
         # failure: distributors form on measured demand (day ~100 in

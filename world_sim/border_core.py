@@ -1181,7 +1181,20 @@ class BorderCoreWorld:
                 and reg is not None
                 and reg.companies.get(dist.company_id) is not None
                 and dist.company_id == s.importer_id):
-            dist.stock += qty
+            # BA1: external credit routed through the
+            # distributor facility exactly once (capacity
+            # binds; refused excess is importer-owned stock
+            # named below, never silent overflow). Row
+            # buyer=importer distributor, seller=exporter.
+            _credit = getattr(market, "_dist_credit", None)
+            if _credit is not None:
+                credited = _credit(
+                    dist, qty, s.price_import,
+                    buyer_id=dist.company_id,
+                    seller_id=s.exporter_id, link="border_import")
+            else:
+                dist.stock += qty
+                credited = qty
             # Border-trade fix F2 mirror: border stock arrives
             # outside market buys, so it must count as bought or
             # the per-distributor stock identity (bought - sold -
@@ -1190,8 +1203,15 @@ class BorderCoreWorld:
             # domestic valuation of the incoming stock; the actual
             # landed payment is tracked on cash_ledger by the
             # settlement mirror below.
-            dist.bought_total += qty
-            dist.bought_value += qty * s.price_import
+            dist.bought_total += credited
+            dist.bought_value += credited * s.price_import
+            if credited < qty - 1e-9:
+                self.events.append(
+                    f"Day {self.day}: {s.shipment_id} delivered "
+                    f"{qty:.1f} to {s.importer_id} in {s.dest}; "
+                    f"{qty - credited:.1f} over distributor "
+                    f"facility capacity, held as importer-owned "
+                    f"stock")
             return
         lots = market.backlog.get((s.dest, s.good), [])
         remaining = qty
