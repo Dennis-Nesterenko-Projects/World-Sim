@@ -818,6 +818,28 @@ class FamiliesWorld:
         succession (len > 1 is required) and is
         reported as dormant by the package layer.
         """
+        # BA3 Q4 (6424): survivor selection abolished;
+        # unnamed survivor -> balance frozen retained in
+        # the named dissolving purse, never pooled/
+        # treasury/deleted. Dissolve/merge unfilled.
+        if not bool(getattr(getattr(self, "cw", None),
+                            "_ba3_off_flag", False)):
+            rows = getattr(self, "ba3_unfilled_rows", None)
+            if rows is None:
+                rows = self.ba3_unfilled_rows = []
+            for fam in list(self.families.values()):
+                if len(fam.members) <= MAX_MEMBERS_BEFORE_MERGE:
+                    rows.append({
+                        "day": int(getattr(self, "day", 0)),
+                        "town": str(getattr(fam, "town", "")),
+                        "kind": "family_dissolve_survivor",
+                        "family_id": str(fam.entity_id),
+                        "amount": float(fam.cash + fam.deposit),
+                        "reason": "survivor_unresolved_frozen",
+                        "source_leg_id": (
+                            f"ba3:dissolve:{fam.entity_id}:"
+                            f"{int(getattr(self, 'day', 0))}")})
+            return
         # Dissolution.
         for fam in list(self.families.values()):
             if len(fam.members) > 1 or fam.office:

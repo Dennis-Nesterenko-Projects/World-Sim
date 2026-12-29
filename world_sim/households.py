@@ -281,7 +281,9 @@ class HouseholdRoster:
 
 def settle_waterfall(households: List[Household],
                      income: Dict[str, float],
-                     claims: Dict[str, List[Dict[str, Any]]]
+                     claims: Dict[str, List[Dict[str, Any]]],
+                     ba3_off: bool = False,
+                     day: int = 0
                      ) -> List[Dict[str, Any]]:
     """End-of-day settlement waterfall, shared H1-shadow / H2-live
     form (panel dec. 3). Income credits first (wages credit after
@@ -298,6 +300,15 @@ def settle_waterfall(households: List[Household],
     order = {kind: i for i, kind in enumerate(CLAIM_ORDER)}
     for hh in households:
         inc = float(income.get(hh.household_id, 0.0))
+        if inc and not ba3_off:
+            # BA3 P3: shadow income credit abolished;
+            # income recorded as stopped, never credited.
+            rows.append({"household_id": hh.household_id,
+                         "town": hh.town, "kind": "income",
+                         "due": inc, "paid": 0.0,
+                         "unpaid": inc,
+                         "unpaid_reason": "shadow_income_stopped"})
+            inc = 0.0
         if inc:
             hh.cash += inc
             rows.append({"household_id": hh.household_id,
@@ -331,8 +342,23 @@ def settle_waterfall(households: List[Household],
                 hh.arrears += unpaid
             elif kind == "arrears":
                 hh.arrears -= paid
-            rows.append({"household_id": hh.household_id,
-                         "town": hh.town, "kind": kind,
-                         "payee_id": str(claim.get("payee_id", "")),
-                         "due": due, "paid": paid, "unpaid": unpaid})
+            _row = {"household_id": hh.household_id,
+                    "town": hh.town, "kind": kind,
+                    "payee_id": str(claim.get("payee_id", "")),
+                    "due": due, "paid": paid, "unpaid": unpaid}
+            if not ba3_off and unpaid > 0:
+                from world_sim.entity_purse import payable_row
+                _row["payable"] = payable_row(
+                    debtor_class="household",
+                    debtor_id=hh.household_id,
+                    creditor_id=str(claim.get("payee_id", "")),
+                    creditor_kind=(
+                        "" if claim.get("payee_id")
+                        else f"{kind}_payee_unresolved"),
+                    kind=kind, original=due, paid=paid,
+                    incurred_day=int(day),
+                    source_leg_id=(
+                        f"ba3:hh:{kind}:{hh.household_id}"),
+                    town=hh.town)
+            rows.append(_row)
     return rows

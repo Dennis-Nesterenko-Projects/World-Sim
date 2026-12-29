@@ -788,13 +788,22 @@ class HousingWorld:
             else:
                 stock.condition = max(0.10, stock.condition - CONDITION_DECAY)
             # Pop rental income (aggregate, see module docstring).
+            # BA3 P4 (6422): provisional landlord credit +
+            # tax-then-clawback abolished; rent_total stays
+            # the due measure, landlord cash+tax land only
+            # on household settlement (household_cash).
             pop_rent = stock.rental_pop * eff_rent
+            _ba3_off = bool(getattr(
+                getattr(self, "cw", None),
+                "_ba3_off_flag", False))
             if pop_rent > 0:
-                landlord.cash += pop_rent
-                landlord.revenue_total += pop_rent
+                if _ba3_off:
+                    landlord.cash += pop_rent
+                    landlord.revenue_total += pop_rent
                 self.rent_total_by_town[town] += pop_rent
             # Landlord profit tax on today's pop rent minus maintenance.
-            self._landlord_tax(landlord, pop_rent - maint_paid)
+            if _ba3_off:
+                self._landlord_tax(landlord, pop_rent - maint_paid)
             # Build projects in this town.
             self._step_builds(town, stock)
             # Housing factor for tomorrow (budgets hook).

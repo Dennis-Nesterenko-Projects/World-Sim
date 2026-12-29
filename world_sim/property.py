@@ -750,25 +750,68 @@ class PropertyWorld:
             if fam.tier in PERSONAL_INCOME_BY_TIER else 0.0
         tax = taxable * rate
         net = taxable - tax
-        fam.cash += net
-        self.housing.fam_rent_received[fam.entity_id] = \
-            self.housing.fam_rent_received.get(fam.entity_id, 0.0) + net
-        self.prop_rent_tax[fam.entity_id] = \
-            self.prop_rent_tax.get(fam.entity_id, 0.0) + tax
-        if tax > 0:
-            self._pay_personal_tax(fam, tax)
-        if fee > 0 and firm is not None:
-            fcomp = self.registry.companies[firm.company_id]
-            fcomp.cash += fee
-            fcomp.revenue_total += fee
-            firm.fees_total += fee
-            firm.fees_today += fee
+        _ba3_off = bool(getattr(
+            getattr(self, "cw", None), "_ba3_off_flag", False))
+        if _ba3_off:
+            fam.cash += net
+            self.housing.fam_rent_received[fam.entity_id] = \
+                self.housing.fam_rent_received.get(fam.entity_id, 0.0) + net
+            self.prop_rent_tax[fam.entity_id] = \
+                self.prop_rent_tax.get(fam.entity_id, 0.0) + tax
+            if tax > 0:
+                self._pay_personal_tax(fam, tax)
+            if fee > 0 and firm is not None:
+                fcomp = self.registry.companies[firm.company_id]
+                fcomp.cash += fee
+                fcomp.revenue_total += fee
+                firm.fees_total += fee
+                firm.fees_today += fee
+            lunit.rent_tax_total += tax
+            lunit.fees_total += fee
+        else:
+            # BA3 Q3 (6424): tenant unnamed, no landlord
+            # credit/tax/fee until settlement; one payable
+            # per property/day, creditor named landlord.
+            from world_sim.entity_purse import note_payable, payable_row
+            note_payable(self, payable_row(
+                debtor_class="household",
+                debtor_kind="property_tenant_unresolved",
+                creditor_class="family",
+                creditor_id=str(fam.entity_id),
+                kind="property_rent", original=net,
+                incurred_day=int(self.day),
+                source_leg_id=(
+                    f"ba3:property_rent:{lunit.unit_id}:"
+                    f"{int(self.day)}"),
+                town=str(lunit.town)))
         lunit.rent_gross_total += gross
-        lunit.rent_tax_total += tax
-        lunit.fees_total += fee
         # Maintenance, paid from family cash (firm arranges it
         # when managed, cost still from owner cash).
-        if fam.cash >= MAINTENANCE_PER_UNIT:
+        # BA3 Q4 (6424): counterparty unnamed -> unresolved
+        # payable, cash unchanged, unpaid days accrue.
+        if not bool(getattr(getattr(self, "cw", None),
+                            "_ba3_off_flag", False)):
+            from world_sim.entity_purse import (
+                accumulate_unpaid)
+            accumulate_unpaid(
+                self, due=MAINTENANCE_PER_UNIT, paid=0.0,
+                debtor_class="family",
+                debtor_id=str(fam.entity_id),
+                creditor_kind="maintenance_unresolved",
+                kind="property_maintenance",
+                incurred_day=int(self.day),
+                source_leg_id=(
+                    f"ba3:maintenance:{lunit.unit_id}"),
+                town=str(lunit.town))
+            lunit.unpaid_maintenance_days += 1
+            if lunit.unpaid_maintenance_days >= MAINTENANCE_UNPAID_LIMIT:
+                lunit.tenant_occupied = False
+                lunit.vacant_days = 0
+                lunit.unpaid_maintenance_days = 0
+                self.events.append(
+                    f"day {self.day}: tenant leaves {fam.name}'s landlord unit in "
+                    f"{lunit.town} after {MAINTENANCE_UNPAID_LIMIT} days of unpaid maintenance")
+        elif fam.cash >= MAINTENANCE_PER_UNIT:
             fam.cash -= MAINTENANCE_PER_UNIT
             self.prop_maintenance[fam.entity_id] = \
                 self.prop_maintenance.get(fam.entity_id, 0.0) + MAINTENANCE_PER_UNIT

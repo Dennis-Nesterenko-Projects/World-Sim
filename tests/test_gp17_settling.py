@@ -112,7 +112,8 @@ def _pilot(seed, days=360, sink_disabled=False, successor_off=False,
            grid_d_off=False, grid_f1_off=False, h2_off=False,
            firms_off=False, trade_off=False, money_off=False,
            gov_off=False, eco_off=False, lane_a_off=False,
-           lane_b_off=False, ba1_off=False, ba2_off=False):
+           lane_b_off=False, ba1_off=False, ba2_off=False,
+           ba3_off=False):
     """Pilot (canonical shape) + GP17 captures. Returns the world plus
     trust table, trade table, delivered/consumed counts, and 120-day
     snapshots of both digests (equal to the finals on a 120-day run).
@@ -137,6 +138,11 @@ def _pilot(seed, days=360, sink_disabled=False, successor_off=False,
         # BA2: producer finished-stock/carry move trajectories
         # by design; anchor off-set grows (ba1 precedent).
         market._ba2_off = True
+    if ba3_off:
+        # BA3: entity-class purses/payables/shadow-stop move
+        # trajectories by design; anchor off-set grows.
+        market._ba3_off = True
+        world._ba3_off = True
     if successor_off:
         # Register 6132 both-off control: one flag on the cw,
         # set before stepping; scan, links, kind-filter and
@@ -512,7 +518,7 @@ def test_s2_faction_path_unchanged(pilot):
     import math
     seed = pilot["seed"]
     anchor = _pilot(seed, sink_disabled=True, successor_off=True,
-                    ba1_off=True, ba2_off=True,
+                    ba1_off=True, ba2_off=True, ba3_off=True,
                     food_link_off=True, l3_off=True,
                     sponsor_penalty_off=True, pinned_off=True,
                     grid_maint_off=True, grid_c_off=True,
@@ -520,7 +526,7 @@ def test_s2_faction_path_unchanged(pilot):
                         grid_f1_off=True, h2_off=True,
                     firms_off=True, trade_off=True, money_off=True, gov_off=True, eco_off=True, lane_a_off=True, lane_b_off=True)
     succ_control = _pilot(seed, sink_disabled=True, ba1_off=True,
-                          ba2_off=True,
+                          ba2_off=True, ba3_off=True,
                           food_link_off=True,
                           l3_off=True, sponsor_penalty_off=True,
                           pinned_off=True, grid_maint_off=True,
@@ -754,7 +760,7 @@ def test_s6b_reader_break_fails_s7(monkeypatch):
         assert PARENT_TRADE_TOTALS_120[seed][0] > 0, (
             "S6b vacuous: parent traded 0 shares by 120d")
         anchor = _pilot(seed, days=120, successor_off=True,
-                        ba1_off=True, ba2_off=True, l3_off=True,
+                        ba1_off=True, ba2_off=True, ba3_off=True, l3_off=True,
                         sponsor_penalty_off=True, pinned_off=True,
                         grid_maint_off=True, grid_c_off=True,
                         grid_d_off=True,
@@ -766,7 +772,7 @@ def test_s6b_reader_break_fails_s7(monkeypatch):
         assert anchor["successor_rows"] == []
         assert anchor["maint_rows"] == [], (
             "S6b: grid maintenance row inside the maint-off anchor")
-        live = _pilot(seed, days=120, ba1_off=True, ba2_off=True,
+        live = _pilot(seed, days=120, ba1_off=True, ba2_off=True, ba3_off=True,
                       l3_off=True,
                       sponsor_penalty_off=True, pinned_off=True,
                       grid_maint_off=True, grid_c_off=True,

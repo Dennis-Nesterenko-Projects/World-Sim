@@ -1070,6 +1070,27 @@ class VehiclesWorld:
         """
         if fam is None or amount <= 0.0:
             return False
+        if not bool(getattr(getattr(self, "cw", None),
+                            "_ba3_off_flag", False)):
+            # BA3 Q5 (6424): own-cost is a payable, not a
+            # sink; fam.cash unchanged until named-payee
+            # settlement. Condition set by caller on True.
+            from world_sim.entity_purse import note_payable, payable_row
+            note_payable(self, payable_row(
+                debtor_class="family",
+                debtor_id=str(fam.entity_id),
+                creditor_kind="vehicle_own_cost_unresolved",
+                kind=str(kind), original=float(amount),
+                incurred_day=int(getattr(self, "day", 0)),
+                source_leg_id=(
+                    f"ba3:vehicle_own_cost:{vehicle_id}:"
+                    f"{kind}:{int(getattr(self, 'day', 0))}"),
+                town=str(getattr(fam, "town", ""))))
+            if kind == "vehicle_maint":
+                fam.vehicle_maint_total += amount
+            elif kind == "vehicle_repair":
+                fam.vehicle_repair_total += amount
+            return True
         if fam.cash < amount:
             return False
         fam.cash -= amount
@@ -1098,7 +1119,25 @@ class VehiclesWorld:
 
     def _family_buyer_for_town(self, town: str, price: float):
         """First under-cap family in town with cash >= price, else
-        None. Entity_id order."""
+        None. Entity_id order.
+
+        BA3 Q4 (6424): entity-order buyer selection
+        abolished; no pre-existing named buyer record, so
+        the sale is unfilled (None) and recorded."""
+        if not bool(getattr(getattr(self, "cw", None),
+                            "_ba3_off_flag", False)):
+            rows = getattr(self, "ba3_unfilled_rows", None)
+            if rows is None:
+                rows = self.ba3_unfilled_rows = []
+            rows.append({
+                "day": int(getattr(self, "day", 0)),
+                "town": str(town), "kind": "vehicle_buyer",
+                "amount": float(price),
+                "reason": "buyer_unresolved_unfilled",
+                "source_leg_id": (
+                    f"ba3:vehicle_buyer:{town}:"
+                    f"{int(getattr(self, 'day', 0))}")})
+            return None
         for fam in self._under_cap_families(town):
             if fam.cash >= price:
                 return fam
@@ -1307,6 +1346,23 @@ class VehiclesWorld:
             if not fams:
                 continue
             fam = next((f for f in fams if f.cash >= price), None)
+            if not bool(getattr(getattr(self, "cw", None),
+                                "_ba3_off_flag", False)):
+                # BA3 Q4: buyer selection abolished, order
+                # unfilled, no debit/credit/transfer.
+                rows = getattr(self, "ba3_unfilled_rows", None)
+                if rows is None:
+                    rows = self.ba3_unfilled_rows = []
+                rows.append({
+                    "day": int(getattr(self, "day", 0)),
+                    "town": str(town),
+                    "kind": "vehicle_order_buyer",
+                    "amount": float(price),
+                    "reason": "buyer_unresolved_unfilled",
+                    "source_leg_id": (
+                        f"ba3:vehicle_order:{town}:"
+                        f"{int(getattr(self, 'day', 0))}")})
+                continue
             if fam is None:
                 self._record_vehicle_shortfall(
                     fams[0], town, None, "vehicle_order_shortfall",

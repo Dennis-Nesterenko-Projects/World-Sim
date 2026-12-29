@@ -103,6 +103,9 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any, Dict, List, Optional
 
+from world_sim.entity_purse import (
+    accumulate_unpaid, allocate, get_payables, note_payable,
+    payable_gaps, payable_row)
 from world_sim.world_state import town_population
 from world_sim.wage_service import trace_rows_for_bills
 
@@ -263,6 +266,14 @@ class HouseholdCashLedger:
         self.shadow_rows_cum: List[Dict[str, Any]] = []
         self.shadow_settlement_today: List[Dict[str, Any]] = []
         self.shadow_settlement_cum: Dict[str, Dict[str, float]] = {}
+        # BA3 entity-class purses (6423/6424): payable
+        # store + tamper count + opening census. Off flag
+        # published by wrapper step / cw flag.
+        self._ba3_off = False
+        self.ba3_payables = get_payables(self)
+        self._ba3_payable_count = 0
+        self.ba3_opening: Dict[str, float] = {}
+        self.ba3_shadow_kinds: Dict[str, float] = {}
 
     def attach_housing(self, housing) -> None:
         """Attach the owning HousingWorld (register 6078-6080).
@@ -450,6 +461,21 @@ class HouseholdCashLedger:
         partial cover allowed, no family overdrawn, zero new
         scalars. Returns [(family, town, amount)]. Raises when
         no resolver is wired."""
+        if not getattr(self, "_ba3_off", False):
+            # BA3 (6423): bond no named buyer = unfilled,
+            # no debit/mint, recorded source-leg.
+            rows = getattr(self, "ba3_unfilled_rows", None)
+            if rows is None:
+                rows = self.ba3_unfilled_rows = []
+            rows.append({
+                "day": int(getattr(self, "day", 0)),
+                "towns": [str(t) for t in towns],
+                "kind": "war_bond_buyer",
+                "amount": float(target),
+                "reason": "bond_buyer_unresolved_unfilled",
+                "source_leg_id": (
+                    f"ba3:bond:{int(getattr(self, 'day', 0))}")})
+            return []
         fn = getattr(self, "_families_fn", None)
         if fn is None:
             raise ValueError(
@@ -637,6 +663,10 @@ class HouseholdCashLedger:
         moves; the safety net gates settle() on this answer
         (desired for family/treasury, 0 for retain).
         """
+        if not getattr(self, "_ba3_off", False):
+            # BA3 Q1 (6424): claimant unresolved, payable
+            # destination; settle gated to 0 upstream.
+            return "payable"
         fams: list = []
         try:
             fams = (self.families_by_town() or {}).get(str(town), []) or []
@@ -706,6 +736,29 @@ class HouseholdCashLedger:
         credited_total = 0.0
         treasury_total = 0.0
         unpaid_total = 0.0
+        if dest == "payable":
+            # BA3 Q1: no family credit, no source debit,
+            # one idempotent payable per town/kind/day.
+            # recipients diagnostic only, never divisor.
+            note_payable(self, payable_row(
+                debtor_class="fund",
+                debtor_id=f"fund:{kind}:{town}",
+                creditor_kind="fund_claimant_unresolved",
+                kind=f"fund_{kind}", original=desired,
+                incurred_day=day,
+                source_leg_id=f"ba3:fund:{town}:{kind}:{day}",
+                town=town))
+            unpaid_total = desired
+            self.fund_payment_traces_unpaid.append(
+                {"day": day, "town": town, "kind": kind,
+                 "desired": desired, "paid": 0.0,
+                 "unpaid": desired,
+                 "reason": "fund_claimant_unresolved",
+                 "recipients": float(recipients)})
+            return {"destination": "payable",
+                    "credited_total": 0.0,
+                    "treasury_total": 0.0,
+                    "unpaid_total": unpaid_total, "rows": []}
         if dest == "family":
             fams = []
             try:
@@ -978,10 +1031,40 @@ class HouseholdCashLedger:
                         str(getattr(_ws[0][0], "entity_id", ""))
                         if _ws else "")
                     _town = str(_row.get("town", ""))
-                    _ops_town_net[_town] = (
-                        _ops_town_net.get(_town, 0.0) + _net)
-                    _pend["credited_to_family"] = _net
-                    credited_total += _net
+                    if getattr(self, "_ba3_off", False):
+                        _ops_town_net[_town] = (
+                            _ops_town_net.get(_town, 0.0) + _net)
+                        _pend["credited_to_family"] = _net
+                        credited_total += _net
+                    else:
+                        # BA3 Q2: earner unresolved, payable
+                        # per town/day, net intact, no credit.
+                        _pend["credited_to_family"] = 0.0
+                        _pend["split_recipients"] = 0
+                        _pend["split_top_share"] = 0.0
+                        _pend["split_weight"] = "unresolved"
+                        _pend["split_weight_total"] = 0.0
+                        _pend["split_residual_family_id"] = ""
+                        if _net > 0:
+                            _prior = get_payables(self).rows.get(
+                                f"ba3:ops_wage:{_town}:{day}")
+                            _orig = (_net + float(
+                                _prior["original"])
+                                if _prior else _net)
+                            note_payable(self, payable_row(
+                                debtor_class="employer",
+                                debtor_id=str(_row.get(
+                                    "employer_id", "")) or _town,
+                                debtor_kind=(
+                                    "" if _row.get("employer_id")
+                                    else "ops_employer_unresolved"),
+                                creditor_kind=(
+                                    "ops_wage_earner_unresolved"),
+                                kind="ops_wage", original=_orig,
+                                incurred_day=int(day),
+                                source_leg_id=(
+                                    f"ba3:ops_wage:{_town}:{day}"),
+                                town=_town))
                     continue
                 _fam.cash += _net
                 _pend["credited_to_family"] = _net
@@ -1004,12 +1087,19 @@ class HouseholdCashLedger:
                 "credited_total": credited_total}
 
     def identities_ok(self, tol: float = 1e-6) -> bool:
-        # T3: no pools exist; the identity is vacuous.
-        return True
+        if getattr(self, "_ba3_off", False):
+            return True
+        # BA3 (6423): precondition-positive per class;
+        # opening census + payable schema/tamper gaps.
+        return not self.identity_gaps()
 
     def identity_gaps(self) -> Dict[str, float]:
-        # T3: no pools exist; no gaps.
-        return {}
+        if getattr(self, "_ba3_off", False):
+            return {}
+        gaps = payable_gaps(self)
+        if not getattr(self, "ba3_opening", None):
+            gaps["ba3_opening_absent"] = float("inf")
+        return gaps
 
     def p0_facts(self) -> Dict[str, Any]:
         """P0 baseline facts for the family-cash lane (re-panel).
@@ -1084,6 +1174,13 @@ class HouseholdCashLedger:
             "wage_flags": dict(self.wage_flags),
             "anomalies": list(self.anomalies),
             "debit_rows": [dict(r) for r in self.debit_rows],
+            "ba3_payables": get_payables(self).to_rows(),
+            "ba3_payable_count": int(
+                getattr(self, "_ba3_payable_count", 0)),
+            "ba3_opening": dict(
+                getattr(self, "ba3_opening", {}) or {}),
+            "ba3_shadow_kinds": dict(
+                getattr(self, "ba3_shadow_kinds", {}) or {}),
         }
 
     @classmethod
@@ -1105,6 +1202,15 @@ class HouseholdCashLedger:
         ledger.wage_flags = dict(state.get("wage_flags") or {})
         ledger.anomalies = list(state.get("anomalies") or [])
         ledger.debit_rows = [dict(r) for r in (state.get("debit_rows") or [])]
+        from world_sim.entity_purse import PayableLedger
+        ledger.ba3_payables = PayableLedger.from_rows(
+            state.get("ba3_payables") or [])
+        ledger._ba3_payable_count = int(
+            state.get("ba3_payable_count",
+                      len(ledger.ba3_payables.rows)))
+        ledger.ba3_opening = dict(state.get("ba3_opening") or {})
+        ledger.ba3_shadow_kinds = dict(
+            state.get("ba3_shadow_kinds") or {})
         return ledger
 
 
@@ -1216,6 +1322,9 @@ class HouseholdCashWorld:
     # _lane_b_off True = R3-merge parent form: ops net
     # credited 0, no un-net/debit/family-credit legs.
     _lane_b_off = False
+    # BA3 entity-class purses (6423/6424): _ba3_off True
+    # restores BA2-parent exact per path.
+    _ba3_off = False
 
     def __init__(self, seed: int = 20261024, base: Any = None):
         if base is None:
@@ -1515,13 +1624,17 @@ class HouseholdCashWorld:
         cash_before = sum(float(h.cash) for h in households)
         paid_t = blocked = 0.0
         if due > 0 and persons_t > 0 and sellers:
+            _shares = self._ba3_hh_due(households, due)
             for h in households:
-                due_h = due * h.persons / persons_t
+                due_h = _shares.get(h.household_id, 0.0)
                 paid = min(float(h.cash), due_h)
                 if paid < 0.0:
                     paid = 0.0
                 h.cash -= paid
                 paid_t += paid
+                self._ba3_hh_unpaid(
+                    h, "food_free_draw", due_h, paid,
+                    creditor_kind="store_seller")
                 if paid < due_h - 1e-12:
                     blocked += 1
         unpaid_t = due - paid_t
@@ -1548,6 +1661,33 @@ class HouseholdCashWorld:
             rows = self.ledger.lane_a_food_rows_cum = []
         rows.append(row)
         return row
+
+    def _ba3_hh_due(self, households, total):
+        """Persons-weighted due shares (6423 allocator);
+        parent arithmetic when ba3 off."""
+        if getattr(self, "_ba3_off", False):
+            persons_t = sum(h.persons for h in households)
+            return {h.household_id: (
+                float(total) * h.persons / persons_t
+                if persons_t > 0 else 0.0)
+                for h in households}
+        return allocate(float(total), [
+            (h.household_id, float(h.persons))
+            for h in households])
+
+    def _ba3_hh_unpaid(self, h, kind, due, paid,
+                       creditor_id="", creditor_kind=""):
+        if getattr(self, "_ba3_off", False):
+            return
+        accumulate_unpaid(
+            self.ledger, due=float(due), paid=float(paid),
+            debtor_class="household",
+            debtor_id=str(h.household_id),
+            creditor_id=str(creditor_id),
+            creditor_kind=str(creditor_kind),
+            kind=str(kind), incurred_day=int(self.day),
+            source_leg_id=f"ba3:hh:{kind}:{h.household_id}",
+            town=str(h.town))
 
     def _shadow_settle_day(self, rent_before, bills=None) -> None:
         """H1 shadow settlement: FTE assignment + income/rent
@@ -1602,7 +1742,8 @@ class HouseholdCashWorld:
             # company cash staff x WAGE_PER_DAY, credit
             # household income proved form, WH 0 named.
             # Payments off: employed-unpaid shadow exact.
-            _pay_live = bills is not None
+            _pay_live = (bills is not None
+                         and getattr(self, "_ba3_off", False))
             _reg = getattr(getattr(self._companies, "registry",
                                    None), "companies", {}) or {}
             for fac_kind in ("stores", "warehouses"):
@@ -2056,7 +2197,17 @@ class HouseholdCashWorld:
             # (per-household cum rows are a D20/memory blowup).
             agg = self.ledger.shadow_settlement_cum
             income_total = 0.0
-            _income_live = not getattr(self, "_income_off", False)
+            # BA3 P3 (6422): shadow income credit abolished,
+            # kinds censused named BA6 handoff.
+            _ba3_on = not getattr(self, "_ba3_off", False)
+            if _ba3_on:
+                for _r in rows:
+                    _k = str(_r.get("kind", ""))
+                    self.ledger.ba3_shadow_kinds[_k] = (
+                        self.ledger.ba3_shadow_kinds.get(_k, 0.0)
+                        + float(_r.get("net", 0.0)))
+            _income_live = (not getattr(self, "_income_off", False)
+                            and not _ba3_on)
             for h in town_hh:
                 inc = per_working * h.working if _income_live else 0.0
                 if inc:
@@ -2077,15 +2228,21 @@ class HouseholdCashWorld:
                         kind, {"due": 0.0, "paid": 0.0,
                                "unpaid": 0.0})
                 rent_paid_t = rent_unpaid_t = arrears_paid_t = 0.0
+                _rent_shares = self._ba3_hh_due(
+                    renters, rent_due * pop_share)
                 for h in renters:
-                    due = (rent_due * pop_share * h.persons
-                           / renter_persons
-                           if renter_persons > 0 else 0.0)
+                    due = _rent_shares.get(h.household_id, 0.0)
                     if due > 0:
                         paid = min(h.cash, due) if landlord_open else 0.0
                         h.cash -= paid
                         unpaid = due - paid
                         h.arrears += unpaid
+                        self._ba3_hh_unpaid(
+                            h, "rent", due, paid,
+                            creditor_id=landlord_id,
+                            creditor_kind=(
+                                "" if landlord_id
+                                else "landlord_unresolved"))
                         rent_paid_t += paid; rent_unpaid_t += unpaid
                         self.ledger.shadow_settlement_today.append({
                             "day": int(self.day),
@@ -2108,10 +2265,19 @@ class HouseholdCashWorld:
                 due_t = sum(b["due"] for b in power_entries)
                 paid_t = blocked = 0.0
                 if due_t > 0 and persons_t > 0:
+                    _shares = self._ba3_hh_due(town_hh, due_t)
                     for h in town_hh:
-                        due = due_t * h.persons / persons_t
+                        due = _shares.get(h.household_id, 0.0)
                         paid = min(h.cash, due)
                         h.cash -= paid; paid_t += paid
+                        self._ba3_hh_unpaid(
+                            h, "power", due, paid,
+                            creditor_id=(
+                                power_entries[0]["payee_id"]
+                                if power_entries else ""),
+                            creditor_kind=(
+                                "" if power_entries
+                                else "distributor_unresolved"))
                         if paid < due - 1e-12:
                             blocked += 1
                 unpaid_t = due_t - paid_t
@@ -2158,14 +2324,25 @@ class HouseholdCashWorld:
                 s = _slot("arrears"); s["due"] += arrears_paid_t
                 s["paid"] += arrears_paid_t
                 if landlord is not None:
-                    # Provisional pop-rent mint: unpaid clawed
-                    # back, arrears paid credited. Tax already
-                    # levied in housing on provisional rent,
-                    # paid never due (named remainder).
-                    adj = arrears_paid_t - rent_unpaid_t
-                    landlord.cash += adj
-                    landlord.revenue_total = float(getattr(
-                        landlord, "revenue_total", 0.0)) + adj
+                    if getattr(self, "_ba3_off", False):
+                        # Provisional pop-rent mint: unpaid
+                        # clawed back, arrears paid credited.
+                        adj = arrears_paid_t - rent_unpaid_t
+                        landlord.cash += adj
+                        landlord.revenue_total = float(getattr(
+                            landlord, "revenue_total", 0.0)) + adj
+                    else:
+                        # BA3 P4: no provisional credit in
+                        # housing; landlord cash+tax only on
+                        # actual settlement, partial pro-rata.
+                        adj = rent_paid_t + arrears_paid_t
+                        landlord.cash += adj
+                        landlord.revenue_total = float(getattr(
+                            landlord, "revenue_total", 0.0)) + adj
+                        _tax_fn = getattr(
+                            housing, "_landlord_tax", None)
+                        if _tax_fn is not None and adj > 0:
+                            _tax_fn(landlord, adj)
                 town_bills = {}
                 for b in bills:
                     if b["town"] == town:
@@ -2177,10 +2354,19 @@ class HouseholdCashWorld:
                     if due_t <= 0 or persons_t <= 0:
                         continue
                     paid_t = blocked = 0.0
+                    _shares = self._ba3_hh_due(town_hh, due_t)
                     for h in town_hh:
-                        due = due_t * h.persons / persons_t
+                        due = _shares.get(h.household_id, 0.0)
                         paid = min(h.cash, due)
                         h.cash -= paid; paid_t += paid
+                        self._ba3_hh_unpaid(
+                            h, kind, due, paid,
+                            creditor_id=(
+                                entries[0]["payee_id"]
+                                if entries else ""),
+                            creditor_kind=(
+                                "" if entries
+                                else f"{kind}_payee_unresolved"))
                         if paid < due - 1e-12:
                             blocked += 1
                     unpaid_t = due_t - paid_t
@@ -2224,10 +2410,15 @@ class HouseholdCashWorld:
                     if due_t <= 0 or persons_t <= 0:
                         continue
                     paid_t = blocked = 0.0
+                    _shares = self._ba3_hh_due(town_hh, due_t)
                     for h in town_hh:
-                        due = due_t * h.persons / persons_t
+                        due = _shares.get(h.household_id, 0.0)
                         paid = min(h.cash, due)
                         h.cash -= paid; paid_t += paid
+                        self._ba3_hh_unpaid(
+                            h, "food", due, paid,
+                            creditor_id=str(entry["facility"]),
+                            creditor_kind="store")
                         if paid < due - 1e-12:
                             blocked += 1
                     unpaid_t = due_t - paid_t
@@ -2326,12 +2517,18 @@ class HouseholdCashWorld:
                     _paid_t = _blocked = 0.0
                     if _due_t > 0 and not getattr(
                             self, "_money_off", False):
+                        _shares = self._ba3_hh_due(
+                            town_hh, _due_t)
                         for h in town_hh:
-                            _due = (_due_t * h.persons
-                                    / persons_t)
+                            _due = _shares.get(
+                                h.household_id, 0.0)
                             _paid = min(h.cash, _due)
                             h.cash -= _paid
                             _paid_t += _paid
+                            self._ba3_hh_unpaid(
+                                h, "market_household",
+                                _due, _paid,
+                                creditor_kind="market_seller")
                             if _paid < _due - 1e-12:
                                 _blocked += 1
                     _unpaid_t = _due_all - _paid_t
@@ -2415,9 +2612,10 @@ class HouseholdCashWorld:
                             "blocked_by_cash", 0.0) + \
                             _row_a["blocked_by_cash"]
                 continue
+            _rent_shares = self._ba3_hh_due(
+                renters, rent_due * pop_share)
             for h in renters:
-                due = (rent_due * pop_share * h.persons
-                       / renter_persons if renter_persons > 0 else 0.0)
+                due = _rent_shares.get(h.household_id, 0.0)
                 if due > 0:
                     if landlord_open:
                         paid = min(h.cash, due)
@@ -2523,10 +2721,44 @@ class HouseholdCashWorld:
         single payer (Wenland $278.12 unfunded day 274 while
         the town held $15,741.87) -- one family's cash is not
         the town's capacity."""
-        remaining = float(amount)
-        payers = []
         fams = (self._families_by_town() or {}).get(str(town), [])
         fams = sorted(fams, key=lambda f: str(getattr(f, "entity_id", "")))
+        if not getattr(self, "_ba3_off", False):
+            # BA3 (6423): family-measure food allocated
+            # members-pro-rata order-independent; unpaid
+            # share named payable, never entity-order fill.
+            shares = allocate(float(amount), [
+                (str(getattr(f, "entity_id", "")),
+                 float(len(getattr(f, "members", []) or [])))
+                for f in fams])
+            payers = []
+            paid_total = 0.0
+            for fam in fams:
+                share = shares.get(
+                    str(getattr(fam, "entity_id", "")), 0.0)
+                if share <= 0:
+                    continue
+                pay = min(max(0.0, float(
+                    getattr(fam, "cash", 0.0))), share)
+                if pay > 0:
+                    payers.append((fam, pay))
+                    paid_total += pay
+                accumulate_unpaid(
+                    self.ledger, due=share, paid=pay,
+                    debtor_class="family",
+                    debtor_id=str(getattr(fam, "entity_id", "")),
+                    creditor_kind="store_food",
+                    kind="family_food",
+                    incurred_day=int(self.day),
+                    source_leg_id=(
+                        f"ba3:family_food:{town}:"
+                        f"{getattr(fam, 'entity_id', '')}"),
+                    town=str(town))
+            if paid_total < float(amount) - 1e-12 and not partial:
+                return []
+            return payers
+        remaining = float(amount)
+        payers = []
         for fam in fams:
             if remaining <= 0:
                 break
@@ -2601,7 +2833,40 @@ class HouseholdCashWorld:
                        for f in (fams or []))}
         self.ledger.lane_b_off = bool(
             getattr(self, "_lane_b_off", False))
+        _ba3_off = bool(getattr(self, "_ba3_off", False))
+        self.ledger._ba3_off = _ba3_off
+        if self._companies is not None:
+            self._companies._ba3_off = _ba3_off
+        _cw = getattr(self, "cw", None)
+        if _cw is not None:
+            _cw._ba3_off_flag = _ba3_off
         self.base.step()
+        if not _ba3_off and not getattr(
+                self.ledger, "ba3_opening", None):
+            # P2 opening census: per class, never summed.
+            _housing = self._find_obj("HousingWorld")
+            _fam_list = list(
+                getattr(_housing, "families", {}).values())
+            if not _fam_list:
+                _fam_list = []
+            _fams = {"_all": _fam_list}
+            _roster = getattr(_housing, "household_roster",
+                              None) if _housing else None
+            self.ledger.ba3_opening = ({
+                "family_entities": float(sum(
+                    len(v) for v in _fams.values())),
+                "family_cash": float(sum(
+                    float(getattr(f, "cash", 0.0))
+                    for v in _fams.values() for f in v)),
+                "household_entities": float(len(
+                    getattr(_roster, "households", [])
+                    or [])),
+                "household_cash": float(sum(
+                    float(h.cash) for h in (
+                        getattr(_roster, "households", [])
+                        or []))),
+                "creation_writeoff": 0.0,
+            } if _fam_list else {})
         self.day = int(getattr(self.base, "day", self.day + 1))
         self.ledger.begin_day(self.day)
         if self._companies is not None:

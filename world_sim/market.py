@@ -1053,6 +1053,24 @@ class MarketWorld:
         else:
             cw._ba2_off_flag = bool(value)
 
+    # BA3 entity-class purse control (6423/6424): one flag
+    # on the cw, read by successor retail + wrapper alike.
+    # Off restores BA2-parent exact; set pre-step.
+    @property
+    def _ba3_off(self):
+        cw = self.__dict__.get("cw")
+        if cw is None:
+            return bool(self.__dict__.get("_ba3_off_bare", False))
+        return bool(getattr(cw, "_ba3_off_flag", False))
+
+    @_ba3_off.setter
+    def _ba3_off(self, value):
+        cw = self.__dict__.get("cw")
+        if cw is None:
+            self.__dict__["_ba3_off_bare"] = bool(value)
+        else:
+            cw._ba3_off_flag = bool(value)
+
     # -- state ------------------------------------------------------
     def _init_state(self) -> None:
         self.quality: Dict[str, float] = {}  # enterprise entity_id -> quality
@@ -1228,6 +1246,7 @@ class MarketWorld:
         self._producer_credited = set()
         self._producer_spoiled = set()
         self._ba2_off = False
+        self._ba3_off = False
         self._successor_wh_off = False
         self._successor_store_off = False
         self._successor_retail_off = False
@@ -5368,20 +5387,55 @@ class MarketWorld:
                     "unit_tax": basis * total_rate})
             if qty <= 0:
                 continue
-            # Food spread verbatim, funded cap only: families
-            # by entity_id, each paying min(cash, remaining)
-            # of the whole due (sale value + tax).
-            remaining = float(due)
+            # BA3 (6423): family-measure retail allocated
+            # members-pro-rata, order-independent; each
+            # family pays min(cash, share), unpaid share is
+            # a named payable, never re-spread by entity
+            # order. Off restores the entity-order spread.
             payers = []
-            for fam in fams:
-                if remaining <= 0:
-                    break
-                cash = float(getattr(fam, "cash", 0.0))
-                if cash <= 0:
-                    continue
-                pay = min(cash, remaining)
-                payers.append((fam, pay))
-                remaining -= pay
+            if getattr(self, "_ba3_off", False):
+                remaining = float(due)
+                for fam in fams:
+                    if remaining <= 0:
+                        break
+                    cash = float(getattr(fam, "cash", 0.0))
+                    if cash <= 0:
+                        continue
+                    pay = min(cash, remaining)
+                    payers.append((fam, pay))
+                    remaining -= pay
+            else:
+                from world_sim.entity_purse import (
+                    accumulate_unpaid, allocate)
+                shares = allocate(float(due), [
+                    (str(getattr(f, "entity_id", "")),
+                     float(len(getattr(f, "members", [])
+                               or [])))
+                    for f in fams])
+                for fam in fams:
+                    share = shares.get(
+                        str(getattr(fam, "entity_id", "")), 0.0)
+                    if share <= 0:
+                        continue
+                    pay = min(
+                        max(0.0, float(getattr(fam, "cash", 0.0))),
+                        share)
+                    if pay > 0:
+                        payers.append((fam, pay))
+                    accumulate_unpaid(
+                        self, due=share, paid=pay,
+                        debtor_class="family",
+                        debtor_id=str(getattr(
+                            fam, "entity_id", "")),
+                        creditor_class="company",
+                        creditor_id=str(getattr(
+                            owner, "entity_id", "")),
+                        kind="successor_retail",
+                        incurred_day=int(day),
+                        source_leg_id=(
+                            f"ba3:retail:{town}:{good}:"
+                            f"{getattr(fam, 'entity_id', '')}"),
+                        town=str(town))
             payments = getattr(self, "successor_retail_payments", None)
             if payments is None:
                 payments = self.successor_retail_payments = []

@@ -1182,6 +1182,14 @@ class CompaniesWorld:
         net_due = max(0.0, gross - wh)
         unpaid = gross - wh - net_due
         fam_towns = getattr(self, "_lane_b_family_towns", None)
+        if getattr(self, "_ba3_off", False):
+            # BA3 Q2 (6424): ops wage earner unresolved, no
+            # debit/credit leg; net filed unpaid, payable
+            # recorded by the ledger apply step.
+            return {"net_due": net_due, "net_credited": 0.0,
+                    "unpaid": net_due + unpaid, "debit": 0.0,
+                    "unnet": 0.0, "proved": True,
+                    "reason": "ba3 ops wage earner unresolved: no debit or credit leg, payable filed"}
         if getattr(self, "_lane_b_off", False):
             return {"net_due": net_due, "net_credited": 0.0,
                     "unpaid": net_due + unpaid, "debit": 0.0,

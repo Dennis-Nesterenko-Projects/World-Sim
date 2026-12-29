@@ -943,6 +943,17 @@ def _ba1_off(cw) -> bool:
     return bool(getattr(cw, "_ba1_off_flag", False))
 
 
+def _ba3_off(cw) -> bool:
+    """BA3 entity-class purse control: flag on the
+    ConstructionWorld (market/household_cash/housing/
+    property/vehicles/families read the same flag). Off
+    restores BA2-parent exact: fund equal-split, ops
+    members-split, shadow income credit, provisional
+    rent + clawback, entity-order buyer/survivor, vehicle
+    own-cost sink. Set pre-step, never mid-run."""
+    return bool(getattr(cw, "_ba3_off_flag", False))
+
+
 def _ba2_off(cw) -> bool:
     """BA2 attribution control: flag on the ConstructionWorld
     (market/transport/border read the same flag). Off restores
