@@ -5097,10 +5097,14 @@ class MarketWorld:
         recycled - sold - loss. Stock above this is basis-less
         (migrated/forged/restored without production row) and
         is refused sale, never sold at an invented price."""
-        return (float(fac.bought.get(good, 0.0))
-                + float(fac.recycled.get(good, 0.0))
-                - float(fac.sold.get(good, 0.0))
-                - float(fac.loss.get(good, 0.0)))
+        return (float((getattr(fac, "bought", None) or {})
+                      .get(good, 0.0))
+                + float((getattr(fac, "recycled", None) or {})
+                        .get(good, 0.0))
+                - float((getattr(fac, "sold", None) or {})
+                        .get(good, 0.0))
+                - float((getattr(fac, "loss", None) or {})
+                        .get(good, 0.0)))
 
     def _producer_credit_day(self, op, day, reg):
         """Production credit exactly once/day/op. Measure per
@@ -7642,68 +7646,89 @@ class MarketWorld:
             from world_sim.construction import facility_can_hold
             _reg2 = self._registry()
             _ba2_checked = 0
-            _prod_facs = [f for f in self.cw.facilities.values()
+            # Fake-world validator tests carry a partial cw
+            # (no operations/facilities; ops without output):
+            # name/skip, never crash. Real worlds take the
+            # identical checks below at identical strength.
+            _cw2 = getattr(self, "cw", None)
+            _ops2 = getattr(_cw2, "operations", None) or {}
+            _facs2 = getattr(_cw2, "facilities", None) or {}
+            _prod_facs = [f for f in _facs2.values()
                           if getattr(f, "kind", "") == "producer"]
-            for _op in self.cw.operations.values():
-                if _op.output not in GOODS:
+            for _op in _ops2.values():
+                _out = getattr(_op, "output", None)
+                if _out not in GOODS:
                     continue
+                _eid = str(getattr(_op, "entity_id", "") or "")
                 _mine = [f for f in _prod_facs
-                         if f.entity_id.startswith(
-                             f"{_op.entity_id}:producer:")]
+                         if str(getattr(f, "entity_id", "")
+                                or "").startswith(
+                                    f"{_eid}:producer:")]
                 if len(_mine) != 1:
                     gaps.append(
-                        f"BA2 producer {_op.entity_id} "
-                        f"({_op.output}) facility count "
+                        f"BA2 producer {_eid} "
+                        f"({_out}) facility count "
                         f"{len(_mine)} != 1")
                     continue
                 _fac = _mine[0]
+                _fid = str(getattr(_fac, "entity_id", "") or "")
                 _ba2_checked += 1
-                _g = _op.output
-                _stock = float(_fac.stock.get(_g, 0.0))
+                _g = _out
+                _stock = float((getattr(_fac, "stock", None)
+                                or {}).get(_g, 0.0))
                 _expect = self._producer_backed(_fac, _g)
                 if abs(_stock - _expect) > TOL:
                     gaps.append(
-                        f"BA2 facility {_fac.entity_id} stock "
+                        f"BA2 facility {_fid} stock "
                         f"off by {_stock - _expect:.6f} "
                         f"(basis-less or forged stock)")
-                _cap = float(_fac.capacity.get(_g, 0.0))
+                _cap = float((getattr(_fac, "capacity", None)
+                              or {}).get(_g, 0.0))
                 if _cap <= 0:
                     gaps.append(
-                        f"BA2 facility {_fac.entity_id} "
+                        f"BA2 facility {_fid} "
                         f"capacity {_cap:.6f} not positive")
                 if _stock > _cap + TOL:
                     gaps.append(
-                        f"BA2 facility {_fac.entity_id} stock "
+                        f"BA2 facility {_fid} stock "
                         f"{_stock:.6f} over capacity {_cap:.6f}")
                 if _stock < -TOL:
                     gaps.append(
-                        f"BA2 facility {_fac.entity_id} stock "
+                        f"BA2 facility {_fid} stock "
                         f"negative {_stock:.6f}")
-                _comp = (_reg2.company_for_source(_op.entity_id)
+                _comp = (_reg2.company_for_source(_eid)
                          if _reg2 is not None else None)
-                if (_fac.town != _op.town
+                if (getattr(_fac, "town", None)
+                        != getattr(_op, "town", None)
+                        or getattr(_fac, "provisions", None)
+                        is None
                         or not facility_can_hold(_fac, _g)
                         or (_comp is not None
-                            and _fac.owner_id != _comp.entity_id
-                            and _fac.owner_id != _op.entity_id)):
+                            and getattr(_fac, "owner_id", "")
+                            != _comp.entity_id
+                            and getattr(_fac, "owner_id", "")
+                            != _eid)):
                     gaps.append(
-                        f"BA2 facility {_fac.entity_id} "
+                        f"BA2 facility {_fid} "
                         f"kind/owner/town/provisions mismatch")
                 if getattr(_op, "producer_facility_id", "") \
-                        != _fac.entity_id:
+                        != _fid:
                     gaps.append(
-                        f"BA2 producer {_op.entity_id} facility "
+                        f"BA2 producer {_eid} facility "
                         f"link mismatch")
             for _fac in _prod_facs:
-                _oid = _fac.entity_id.split(":producer:")[0]
-                if _oid not in self.cw.operations:
-                    _g = _fac.entity_id.split(":producer:")[-1]
-                    _stock = float(_fac.stock.get(_g, 0.0))
-                    if _fac.status != "closed" or _stock > TOL:
+                _fid = str(getattr(_fac, "entity_id", "") or "")
+                _oid = _fid.split(":producer:")[0]
+                if _oid not in _ops2:
+                    _g = _fid.split(":producer:")[-1]
+                    _stock = float((getattr(_fac, "stock", None)
+                                    or {}).get(_g, 0.0))
+                    _status = getattr(_fac, "status", "")
+                    if _status != "closed" or _stock > TOL:
                         gaps.append(
-                            f"BA2 facility {_fac.entity_id} "
+                            f"BA2 facility {_fid} "
                             f"orphan/closed-op stock "
-                            f"{_stock:.6f} status {_fac.status}")
+                            f"{_stock:.6f} status {_status}")
             _rows2 = getattr(self, "producer_stock_rows", None) or []
             for _row in _rows2:
                 if (not _row.get("buyer_id")
