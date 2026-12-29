@@ -2479,15 +2479,25 @@ class ExpansionWorld:
                      and tc.status in ("operating", "distressed")
                      and (tc.company_id, origin, dest) in last_fare),
                     key=lambda tc: tc.company_id)
-                if carriers:
+                from world_sim.entity_purse import ba3_off as _b3e
+                if carriers and (_b3e(self) or len(carriers) == 1):
                     options.append((dest, carriers[0]))
             if not options:
                 counters["blocked_no_carrier"] += 1
                 continue
-            dest, tc = max(
-                options,
-                key=lambda od: (vacant_snap[od[0]] - moves_today[od[0]],
-                                -towns.index(od[0])))
+            from world_sim.entity_purse import ba3_off
+            if not ba3_off(self):
+                # 6425: carrier/dest order selection abolished;
+                # only exactly-one option moves.
+                if len(options) != 1:
+                    counters["blocked_no_carrier"] += 1
+                    continue
+                dest, tc = options[0]
+            else:
+                dest, tc = max(
+                    options,
+                    key=lambda od: (vacant_snap[od[0]] - moves_today[od[0]],
+                                    -towns.index(od[0])))
             fare_per_pax = float(last_fare[(tc.company_id, origin, dest)])
             members = len(fam.members)
             fare = fare_per_pax * members

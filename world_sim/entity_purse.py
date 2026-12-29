@@ -52,6 +52,17 @@ def ba3_off(obj: Any) -> bool:
     return False
 
 
+def note_counter(owner, name, amount=1.0):
+    d=getattr(owner,"ba3_remedy_counters",None)
+    if d is None:
+        d={}; 
+        try: owner.ba3_remedy_counters=d
+        except Exception: return d
+    d[name]=float(d.get(name,0.0))+float(amount); return d
+
+def exactly_one(items):
+    items=list(items); return items[0] if len(items)==1 else None
+
 def allocate(total: float,
              weighted: Iterable[Tuple[str, float]]
              ) -> Dict[str, float]:

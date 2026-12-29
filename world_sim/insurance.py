@@ -656,6 +656,23 @@ class InsuranceWorld:
                 existing.status = "operating"
 
     def _try_form_insurer(self, town: str) -> None:
+        from world_sim.entity_purse import ba3_off
+        if not ba3_off(self):
+            # 6425 Q4: sponsor order selection abolished,
+            # no pre-existing sponsor record -> unfilled.
+            from world_sim.entity_purse import (
+                note_counter, note_payable, payable_row)
+            note_counter(self, "insurance_sponsor_unfilled")
+            note_payable(self, payable_row(
+                debtor_kind="insurance_sponsor_unresolved",
+                debtor_class="company",
+                creditor_kind="insurer_seed_unresolved",
+                kind="insurance_seed_unfilled",
+                original=float(SEED_CAPITAL),
+                incurred_day=int(self.day),
+                source_leg_id=f"ba3:insurance_seed:{town}:{int(self.day)}",
+                town=str(town)))
+            return
         sponsors = [c for c in self.registry.companies.values()
                     if c.town == town and c.status == "operating"
                     and c.kind != "insurance" and c.cash >= SPONSOR_MIN_CASH]
@@ -784,6 +801,24 @@ class InsuranceWorld:
         self._sync_indexes()
         for loss in todays_losses:
             if not loss.holder_id:
+                from world_sim.entity_purse import ba3_off
+                if not ba3_off(self):
+                    # Equal-share town loss abolished: unresolved.
+                    from world_sim.entity_purse import (
+                        note_counter, note_payable, payable_row)
+                    note_counter(self, "insurance_equal_share_blocked",
+                                 float(loss.amount))
+                    note_payable(self, payable_row(
+                        debtor_kind="insurer_unresolved",
+                        debtor_class="company",
+                        creditor_kind="town_loss_holder_unresolved",
+                        kind="insurance_town_loss",
+                        original=float(loss.amount),
+                        incurred_day=int(self.day),
+                        source_leg_id=(
+                            f"ba3:insurance_town_loss:{loss.entity_id}"),
+                        town=str(loss.town)))
+                    continue
                 # Town-level loss (utility shortfall, construction
                 # stall): no single holder, so the loss is shared
                 # among insured holders in that town for that
@@ -825,6 +860,23 @@ class InsuranceWorld:
             if not matches:
                 continue
             matches.sort(key=lambda p: p.entity_id)
+            from world_sim.entity_purse import ba3_off
+            if not ba3_off(self) and len(matches) != 1:
+                from world_sim.entity_purse import (
+                    note_counter, note_payable, payable_row)
+                note_counter(self, "insurance_multi_match_blocked",
+                             float(loss.amount))
+                note_payable(self, payable_row(
+                    debtor_kind="insurer_unresolved",
+                    debtor_class="company",
+                    creditor_class=str(loss.holder_kind),
+                    creditor_id=str(loss.holder_id),
+                    kind="insurance_claim_ambiguous",
+                    original=float(loss.amount),
+                    incurred_day=int(self.day),
+                    source_leg_id=f"ba3:insurance_claim:{loss.entity_id}",
+                    town=str(loss.town)))
+                continue
             pol = matches[0]
             ins = next((i for i in self.insurers if i.company_id == pol.insurer_company_id), None)
             if ins is None or ins.status not in ("operating", "distressed"):
@@ -1019,8 +1071,11 @@ class InsuranceWorld:
             if budget is None:
                 gaps.append(f"{fam.name}: no household budget")
                 continue
-            expected = (fam.cash_start + budget.income_total
-                        - budget.spending_total - budget.tax_total
+            from world_sim.entity_purse import ba3_off as _b3v
+            _inc = budget.income_total if _b3v(self) else 0.0
+            _sp = budget.spending_total if _b3v(self) else 0.0
+            expected = (fam.cash_start + _inc
+                        - _sp - budget.tax_total
                         + fam.dividends_total - fam.share_purchases
                         + fam.share_sales
                         - self.housing.fam_down.get(fam.entity_id, 0.0)

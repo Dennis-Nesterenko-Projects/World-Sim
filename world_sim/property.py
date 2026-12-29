@@ -366,15 +366,22 @@ class PropertyWorld:
 
     # -- helpers ------------------------------------------------------
     def _firm_for_town(self, town: str, role: str) -> Optional[PropFirm]:
-        for f in self.firms:
-            if f.town == town and f.role == role and f.status in ("operating", "distressed"):
-                return f
-        return None
+        from world_sim.entity_purse import ba3_off, exactly_one
+        firms = [f for f in self.firms
+                 if f.town == town and f.role == role
+                 and f.status in ("operating", "distressed")]
+        if not ba3_off(self):
+            return exactly_one(firms)
+        return firms[0] if firms else None
 
     def _bank_for_town(self, town: str):
-        return next((i for i in self.inst.institutions
-                     if i.kind == "bank" and i.status == "operating"
-                     and i.town == town), None)
+        from world_sim.entity_purse import ba3_off, exactly_one
+        banks = [i for i in self.inst.institutions
+                 if i.kind == "bank" and i.status == "operating"
+                 and i.town == town]
+        if not ba3_off(self):
+            return exactly_one(banks)
+        return banks[0] if banks else None
 
     def _pay_tax(self, comp: Company, profit_day: float) -> float:
         """Corporate tax for a firm, incremental, capped at cash."""
@@ -451,6 +458,11 @@ class PropertyWorld:
         key = (town, role)
         self._proto[key] = self._proto.get(key, 0) + 1
         if self._proto[key] < PROTO_DAYS:
+            return
+        from world_sim.entity_purse import ba3_off
+        if not ba3_off(self):
+            from world_sim.entity_purse import note_counter
+            note_counter(self, "property_sponsor_unfilled")
             return
         # Sponsor: town landlord company first, else richest
         # operating company in town with enough cash.
@@ -1053,8 +1065,11 @@ class PropertyWorld:
             if budget is None:
                 gaps.append(f"{fam.name}: no household budget")
                 continue
-            expected = (fam.cash_start + budget.income_total
-                        - budget.spending_total - budget.tax_total
+            from world_sim.entity_purse import ba3_off as _b3v
+            _inc = budget.income_total if _b3v(self) else 0.0
+            _sp = budget.spending_total if _b3v(self) else 0.0
+            expected = (fam.cash_start + _inc
+                        - _sp - budget.tax_total
                         + fam.dividends_total - fam.share_purchases
                         + fam.share_sales
                         - self.housing.fam_down.get(fam.entity_id, 0.0)

@@ -1417,13 +1417,23 @@ class VehiclesWorld:
                 # Another operating operator may buy it; the vehicle
                 # stays in its current town and is dispatched from
                 # there, whoever owns it.
-                for cand in self.operators.values():
-                    if cand.status == "operating" \
-                            and cand.operator_id != v.owner_id \
-                            and cand.cash >= price:
-                        if fleet_count.get(cand.operator_id, 0) < MAX_FLEET:
-                            buyer_kind, buyer_id = "operator", cand.operator_id
-                            break
+                _cands = [cand for cand in self.operators.values()
+                          if cand.status == "operating"
+                          and cand.operator_id != v.owner_id
+                          and cand.cash >= price
+                          and fleet_count.get(cand.operator_id, 0) < MAX_FLEET]
+                _off_v = bool(getattr(getattr(self, "cw", None),
+                                      "_ba3_off_flag", False))
+                if _off_v:
+                    if _cands:
+                        buyer_kind = "operator"
+                        buyer_id = _cands[0].operator_id
+                elif len(_cands) == 1:
+                    buyer_kind = "operator"
+                    buyer_id = _cands[0].operator_id
+                elif _cands:
+                    from world_sim.entity_purse import note_counter
+                    note_counter(self, "vehicle_resale_buyer_unresolved")
             if buyer_kind is None:
                 continue
             seller_id = v.owner_id

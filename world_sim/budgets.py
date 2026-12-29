@@ -202,6 +202,9 @@ class BudgetLayer:
         owns the family cash/deposit accounts; this layer records
         the budget and makes the real tax and bank transfers."""
         from world_sim.companies import PERSONAL_INCOME_BY_TIER
+        from world_sim.entity_purse import ba3_off
+        if not ba3_off(getattr(self, "base", None)):
+            return self._family_day_ba3(family, members)
         budget = self.household[family.entity_id]
         daily_income = PERSONAL_INCOME_BY_TIER[family.tier] * members
         # Spending capped at available cash + today's income.
@@ -262,6 +265,111 @@ class BudgetLayer:
                 bank.deposits += deposit
                 budget.deposits_total += deposit
         return {"income": daily_income, "spending": spending,
+                "tax": tax, "savings": savings, "deposit": deposit}
+
+
+    def _family_day_ba3(self, family, members):
+        """6425: income mint/spending sink abolished.
+
+        Income = unresolved receivable payable (no credit),
+        spending = unresolved payable (no debit), tax paid
+        only from cash paired to governments, deposit only
+        exactly-one operating bank. Counters exercised.
+        """
+        from world_sim.companies import PERSONAL_INCOME_BY_TIER
+        from world_sim.entity_purse import (
+            accumulate_unpaid, exactly_one, note_counter)
+        budget = self.household[family.entity_id]
+        income = PERSONAL_INCOME_BY_TIER[family.tier] * members
+        spending = SPEND_RATE * income
+        tax_due = personal_daily_tax_per_worker(family.tier) * members
+        tax = min(tax_due, max(0.0, family.cash))
+        savings = income - spending - tax_due
+        day = int(getattr(self.base, "day", 0))
+        accumulate_unpaid(
+            self, due=income, paid=0.0, debtor_class="company",
+            debtor_kind="income_source_unresolved",
+            creditor_class="family",
+            creditor_id=str(family.entity_id),
+            kind="family_income", incurred_day=day,
+            source_leg_id=f"ba3:family_income:{family.entity_id}",
+            town=str(family.town))
+        accumulate_unpaid(
+            self, due=spending, paid=0.0, debtor_class="family",
+            debtor_id=str(family.entity_id),
+            creditor_kind="spending_payee_unresolved",
+            kind="family_spending", incurred_day=day,
+            source_leg_id=f"ba3:family_spending:{family.entity_id}",
+            town=str(family.town))
+        note_counter(self, "income_mint_blocked", income)
+        note_counter(self, "spending_sink_blocked", spending)
+        budget.income_total += income
+        budget.spending_total += spending
+        for kind, share in SPEND_SPLIT.items():
+            budget.spending_by_kind[kind] += spending * share
+        budget.tax_total += tax
+        budget.savings_total += savings
+        if tax_due > tax:
+            accumulate_unpaid(
+                self, due=tax_due - tax, paid=0.0,
+                debtor_class="family",
+                debtor_id=str(family.entity_id),
+                creditor_kind="government_tax_unresolved",
+                kind="family_tax_unpaid", incurred_day=day,
+                source_leg_id=f"ba3:family_tax:{family.entity_id}",
+                town=str(family.town))
+        if tax > 0:
+            family.cash -= tax
+            from world_sim.country_registry import get_registry, FIRST_ENTRY
+            town = family.town
+            _entry = get_registry(self.base.cw).entry_for_town(town)
+            if _entry is None:
+                county = {TOWN_IRON: COUNTY_IRON_ID,
+                          TOWN_TIMBER: COUNTY_IRON_ID,
+                          TOWN_GRAIN: COUNTY_GRAIN_ID}[town]
+                targets = [(FIRST_ENTRY.government_id, GOV_SPLIT["country"]),
+                           (STATE_ID, GOV_SPLIT["state"]),
+                           (county, GOV_SPLIT["county"]),
+                           (f"town_{town.lower()}", GOV_SPLIT["town"])]
+            else:
+                targets = [(_entry.government_id,
+                            _entry.gov_split["country"]),
+                           (_entry.state_id, _entry.gov_split["state"]),
+                           (_entry.town_county[town],
+                            _entry.gov_split["county"]),
+                           (_entry.town_government_id(town),
+                            _entry.gov_split["town"])]
+            for gid, share in targets:
+                gov = self.gov.governments.get(gid)
+                if gov is not None:
+                    gov.add_revenue(tax * share)
+                else:
+                    note_counter(self, "tax_sink_blocked", tax * share)
+                    accumulate_unpaid(
+                        self, due=tax * share, paid=0.0,
+                        debtor_class="family",
+                        debtor_id=str(family.entity_id),
+                        creditor_kind="government_unresolved",
+                        kind="family_tax_sink", incurred_day=day,
+                        source_leg_id=(
+                            f"ba3:family_tax_sink:{family.entity_id}:{gid}"),
+                        town=str(family.town))
+        deposit = 0.0
+        if savings > 0:
+            banks = [i for i in self.base.inst.institutions
+                     if i.kind == "bank" and i.status == "operating"
+                     and i.town == family.town]
+            bank = exactly_one(banks)
+            if bank is None:
+                note_counter(self, "deposit_bank_unresolved")
+            else:
+                deposit = min(0.5 * savings, max(0.0, family.cash))
+                family.cash -= deposit
+                family.deposit += deposit
+                bank.cash += deposit
+                bank.deposits += deposit
+                budget.deposits_total += deposit
+        return {"income": income, "spending": spending,
                 "tax": tax, "savings": savings, "deposit": deposit}
 
     # -- income factor (before the backbone step) ---------------------

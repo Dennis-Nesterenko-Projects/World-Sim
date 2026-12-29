@@ -384,9 +384,12 @@ class FamiliesWorld:
         return f"family_{self._counter:04d}"
 
     def _deposit_half(self, family: Family) -> None:
-        bank = next((i for i in self.inst.institutions
-                     if i.kind == "bank" and i.status == "operating"
-                     and i.town == family.town), None)
+        from world_sim.entity_purse import ba3_off, exactly_one
+        banks = [i for i in self.inst.institutions
+                 if i.kind == "bank" and i.status == "operating"
+                 and i.town == family.town]
+        bank = (banks[0] if banks else None) if ba3_off(self) \
+            else exactly_one(banks)
         if bank is not None and family.cash > 0:
             dep = 0.5 * family.cash
             family.cash -= dep
@@ -1146,8 +1149,11 @@ class FamiliesWorld:
             if budget is None:
                 gaps.append(f"{fam.name}: no household budget")
                 continue
-            expected = (fam.cash_start + budget.income_total
-                        - budget.spending_total - budget.tax_total
+            from world_sim.entity_purse import ba3_off as _off
+            _inc = budget.income_total if _off(self) else 0.0
+            _sp = budget.spending_total if _off(self) else 0.0
+            expected = (fam.cash_start + _inc
+                        - _sp - budget.tax_total
                         + fam.dividends_total - fam.share_purchases
                         + fam.share_sales
                         - fam.vehicle_purchase_total

@@ -213,12 +213,15 @@ def test_landlord_rent_personal_tax_not_corporate():
     rate = (personal_daily_tax_per_worker(fam.tier)
             / PERSONAL_INCOME_BY_TIER[fam.tier])
     tax = (gross - fee) * rate
-    assert abs(unit.fees_total - fee) < 1e-6
-    assert abs(unit.rent_tax_total - tax) < 1e-6
-    # Family received gross - fee - tax (personal rate, not 21% flat
-    # unless the tier rate happens to equal it — assert the tier rate).
-    assert abs((fam.cash - cash_before) - (gross - fee - tax)) < 1.0
-    assert abs((comp.cash - comp_cash_before) - fee) < 1e-6
+    # BA3 Q3: tenant unnamed, no credit/fee/tax; payable net.
+    assert unit.fees_total == 0.0 and unit.rent_tax_total == 0.0
+    assert fam.cash == cash_before
+    assert comp.cash == comp_cash_before
+    from world_sim.entity_purse import get_payables
+    rows = [r for r in get_payables(w).to_rows()
+            if r["kind"] == "property_rent"]
+    assert rows and abs(rows[-1]["original"]
+                        - (gross - fee - tax)) < 1e-6
 
 
 def test_landlord_vacancy_relet_managed_faster_than_unmanaged():

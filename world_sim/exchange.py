@@ -411,6 +411,15 @@ class ExchangeWorld:
                 return
             if amount >= 0:
                 corp.cash += amount
+            elif not __import__("world_sim.entity_purse",fromlist=["ba3_off"]).ba3_off(self):
+                # BA3 6425: no member water-fill; own cash only,
+                # shortfall caller-payable, counters.
+                from world_sim.entity_purse import note_counter
+                take = min(-amount, max(0.0, corp.cash))
+                corp.cash -= take
+                if -amount > take:
+                    note_counter(self, "dividend_water_fill_blocked",
+                                 -amount - take)
             else:
                 # Dividend payment: from corporation cash first,
                 # then member cash, so no single account goes
@@ -509,7 +518,26 @@ class ExchangeWorld:
         # member cash if corporation cash is short, so the fee
         # never drives corporation cash negative on its own.
         fee = 100.0
-        if is_corp:
+        from world_sim.entity_purse import ba3_off as _b3off
+        _fee_paid = fee
+        if not _b3off(self):
+            _fee_paid = min(fee, max(0.0, entity.cash))
+            entity.cash -= _fee_paid
+            if fee > _fee_paid:
+                from world_sim.entity_purse import (
+                    note_counter, note_payable, payable_row)
+                note_counter(self, "listing_fee_water_fill_blocked",
+                             fee - _fee_paid)
+                note_payable(self, payable_row(
+                    debtor_class="company",
+                    debtor_id=str(entity.entity_id),
+                    creditor_kind="listing_fee_payee_unresolved",
+                    kind="listing_fee_unpaid",
+                    original=fee - _fee_paid,
+                    incurred_day=int(self.day),
+                    source_leg_id=f"ba3:listing_fee:{ticker}",
+                    town=str(entity.town)))
+        elif is_corp:
             from_corp = min(fee, max(0.0, entity.cash))
             entity.cash -= from_corp
             remaining = fee - from_corp
@@ -530,12 +558,25 @@ class ExchangeWorld:
             self._country_registry().country_of_town(entity.town)
             or PRIMARY_COUNTRY_ID)
         if _ex is not None and _ex.status == "operating":
-            _ex.cash += fee
-            _ex.fees_total += fee
+            _ex.cash += _fee_paid
+            _ex.fees_total += _fee_paid
         else:
             gov = self.gov.governments.get(f"town_{entity.town.lower()}")
             if gov is not None:
-                gov.add_revenue(fee)
+                gov.add_revenue(_fee_paid)
+            elif _fee_paid > 0 and not _b3off(self):
+                from world_sim.entity_purse import (
+                    note_counter, note_payable, payable_row)
+                note_counter(self, "listing_fee_sink_blocked", _fee_paid)
+                note_payable(self, payable_row(
+                    debtor_class="company",
+                    debtor_id=str(entity.entity_id),
+                    creditor_kind="government_unresolved",
+                    kind="listing_fee_sink", original=_fee_paid,
+                    incurred_day=int(self.day),
+                    source_leg_id=f"ba3:listing_fee_sink:{ticker}",
+                    town=str(entity.town)))
+                entity.cash += _fee_paid  # unpaid: cash unchanged
         self.events.append(
             f"day {self.day}: LISTED {entity.name} as {ticker} at "
             f"${price:.2f} (cash ${entity.cash:,.2f}, profit "
@@ -617,6 +658,12 @@ class ExchangeWorld:
             return None
         value = shares * listing.price
         fee = 0.01 * value
+        from world_sim.entity_purse import ba3_off as _b3off3
+        if not _b3off3(self) and not seller_key.startswith("TREASURY:") \
+                and not self._holder_resolved(seller_key):
+            from world_sim.entity_purse import note_counter
+            note_counter(self, "trade_seller_sink_blocked", value)
+            return None
         # ECONOMIC INTEGRITY: seller cost basis before the trade
         # (average cost, for capital-gain tax).  Missing basis
         # (holdings created before this package, or in a test
@@ -915,6 +962,17 @@ class ExchangeWorld:
             listing.last_price = listing.price
             listing.price_history.append(listing.price)
 
+    def _holder_resolved(self, holder) -> bool:
+        if holder.startswith("FAM:"):
+            return getattr(self, "family_accounts", {}).get(holder[4:]) is not None
+        if holder.startswith("CORP:"):
+            return self.registry.corporations.get(holder[5:]) is not None
+        if holder.startswith("BANK:"):
+            return self._inst_by_id().get(holder[5:]) is not None
+        if holder.startswith("GOV:"):
+            return self.gov.governments.get(holder[4:]) is not None
+        return self.registry.companies.get(holder) is not None
+
     def _step_dividends(self, op_list=None, status_map=None) -> None:
         """Weekly dividends for profitable listed entities.
 
@@ -948,6 +1006,18 @@ class ExchangeWorld:
             if cash <= 1000.0 or profit <= 0:
                 continue
             total = 0.05 * (cash - 1000.0)
+            from world_sim.entity_purse import ba3_off as _b3off2
+            if not _b3off2(self):
+                # Own purse only, never member water-fill.
+                if listing.is_corporation:
+                    _corp = self.registry.corporations.get(
+                        listing.company_id)
+                    _avail = max(0.0, _corp.cash) if _corp else 0.0
+                else:
+                    _comp = self.registry.companies.get(
+                        listing.company_id)
+                    _avail = max(0.0, _comp.cash) if _comp else 0.0
+                total = min(total, _avail)
             held = self.holdings.get(listing.ticker, {})
             outstanding = sum(v for k, v in held.items()
                               if not k.startswith("TREASURY:"))
@@ -968,7 +1038,7 @@ class ExchangeWorld:
                 # and tax is tracked separately below.
                 _tax = amt * self._holder_tax_rate(holder)
                 _net = amt - _tax
-                if _tax > 0:
+                if _tax > 0 and (_b3off2(self) or self._holder_resolved(holder)):
                     try:
                         self.comp._pay_tax_to_governments(
                             listing.town, _tax, bracket_key="investment_income_tax")
@@ -976,16 +1046,20 @@ class ExchangeWorld:
                         pass
                     listing.dividends_tax_total += _tax
                     self.dividend_tax_total += _tax
+                _resolved = True
                 if holder.startswith("FAM:"):
-                    # HOOK (families layer): family dividends.
                     fam = getattr(self, "family_accounts", {}).get(holder[4:])
                     if fam is not None:
                         fam.cash += _net
                         fam.dividends_total += _net
+                    else:
+                        _resolved = False
                 elif holder.startswith("CORP:"):
                     corp = self.registry.corporations.get(holder[5:])
                     if corp is not None:
                         corp.cash += _net
+                    else:
+                        _resolved = False
                 elif holder.startswith("BANK:"):
                     # Phase reuse (Tier A item 9): the cached
                     # _inst_by_id dict replaces the per-holder
@@ -999,15 +1073,36 @@ class ExchangeWorld:
                         # sheet reconciles.
                         inst.cash += _net
                         inst.equity += _net
+                    else:
+                        _resolved = False
                 elif holder.startswith("GOV:"):
                     gov = self.gov.governments.get(holder[4:])
                     if gov is not None:
                         gov.add_revenue(_net)
+                    else:
+                        _resolved = False
                 else:
                     hc = self.registry.companies.get(holder)
                     if hc is not None:
                         hc.cash += _net
-                paid_total += amt
+                    else:
+                        _resolved = False
+                if _resolved or _b3off2(self):
+                    paid_total += amt
+                else:
+                    from world_sim.entity_purse import (
+                        note_counter, note_payable, payable_row)
+                    note_counter(self, "dividend_sink_blocked", amt)
+                    note_payable(self, payable_row(
+                        debtor_class="company",
+                        debtor_id=str(listing.company_id),
+                        creditor_kind="dividend_holder_unresolved",
+                        kind="dividend_unpaid", original=amt,
+                        incurred_day=int(self.day),
+                        source_leg_id=(
+                            f"ba3:dividend:{listing.ticker}:"
+                            f"{holder}:{int(self.day)}"),
+                        town=str(listing.town)))
             self._entity_add_cash(listing, -paid_total)
             if not listing.is_corporation:
                 comp_obj = self.registry.companies.get(listing.company_id)
