@@ -878,6 +878,24 @@ class InsuranceWorld:
                     town=str(loss.town)))
                 continue
             pol = matches[0]
+            from world_sim.entity_purse import ba3_off as _b3i
+            if not _b3i(self) and not getattr(
+                    pol, "insurer_company_id", None):
+                from world_sim.entity_purse import (
+                    note_counter, note_payable, payable_row)
+                note_counter(self, "insurance_multi_match_blocked",
+                             float(loss.amount))
+                note_payable(self, payable_row(
+                    debtor_kind="insurer_unresolved",
+                    debtor_class="company",
+                    creditor_class=str(loss.holder_kind),
+                    creditor_id=str(loss.holder_id),
+                    kind="insurance_claim_ambiguous",
+                    original=float(loss.amount),
+                    incurred_day=int(self.day),
+                    source_leg_id=f"ba3:insurance_claim:{loss.entity_id}",
+                    town=str(loss.town)))
+                continue
             ins = next((i for i in self.insurers if i.company_id == pol.insurer_company_id), None)
             if ins is None or ins.status not in ("operating", "distressed"):
                 continue

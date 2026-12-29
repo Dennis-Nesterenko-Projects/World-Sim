@@ -366,21 +366,25 @@ class PropertyWorld:
 
     # -- helpers ------------------------------------------------------
     def _firm_for_town(self, town: str, role: str) -> Optional[PropFirm]:
-        from world_sim.entity_purse import ba3_off, exactly_one
+        from world_sim.entity_purse import ba3_off, note_counter
         firms = [f for f in self.firms
                  if f.town == town and f.role == role
                  and f.status in ("operating", "distressed")]
         if not ba3_off(self):
-            return exactly_one(firms)
+            if firms:
+                note_counter(self, "property_firm_unresolved")
+            return None
         return firms[0] if firms else None
 
     def _bank_for_town(self, town: str):
-        from world_sim.entity_purse import ba3_off, exactly_one
+        from world_sim.entity_purse import ba3_off, note_counter
         banks = [i for i in self.inst.institutions
                  if i.kind == "bank" and i.status == "operating"
                  and i.town == town]
         if not ba3_off(self):
-            return exactly_one(banks)
+            if banks:
+                note_counter(self, "property_bank_unresolved")
+            return None
         return banks[0] if banks else None
 
     def _pay_tax(self, comp: Company, profit_day: float) -> float:

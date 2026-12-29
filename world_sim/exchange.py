@@ -418,8 +418,21 @@ class ExchangeWorld:
                 take = min(-amount, max(0.0, corp.cash))
                 corp.cash -= take
                 if -amount > take:
+                    from world_sim.entity_purse import (
+                        note_payable, payable_row)
                     note_counter(self, "dividend_water_fill_blocked",
                                  -amount - take)
+                    note_payable(self, payable_row(
+                        debtor_class="company",
+                        debtor_id=str(corp.entity_id),
+                        creditor_kind="dividend_holder_unresolved",
+                        kind="dividend_water_fill_unpaid",
+                        original=-amount - take,
+                        incurred_day=int(self.day),
+                        source_leg_id=(
+                            f"ba3:dividend_water_fill:"
+                            f"{corp.entity_id}:{int(self.day)}"),
+                        town=str(corp.town)))
             else:
                 # Dividend payment: from corporation cash first,
                 # then member cash, so no single account goes
@@ -564,19 +577,25 @@ class ExchangeWorld:
             gov = self.gov.governments.get(f"town_{entity.town.lower()}")
             if gov is not None:
                 gov.add_revenue(_fee_paid)
-            elif _fee_paid > 0 and not _b3off(self):
+            elif not _b3off(self):
+                # 6426 XOR: refund cash in full, payable is
+                # the shortfall leg only; never both on the
+                # same amount. Paid portion unpaid -> its
+                # payable replaces the debit, cash unchanged.
                 from world_sim.entity_purse import (
                     note_counter, note_payable, payable_row)
-                note_counter(self, "listing_fee_sink_blocked", _fee_paid)
-                note_payable(self, payable_row(
-                    debtor_class="company",
-                    debtor_id=str(entity.entity_id),
-                    creditor_kind="government_unresolved",
-                    kind="listing_fee_sink", original=_fee_paid,
-                    incurred_day=int(self.day),
-                    source_leg_id=f"ba3:listing_fee_sink:{ticker}",
-                    town=str(entity.town)))
-                entity.cash += _fee_paid  # unpaid: cash unchanged
+                if _fee_paid > 0:
+                    note_counter(self, "listing_fee_sink_blocked",
+                                 _fee_paid)
+                    note_payable(self, payable_row(
+                        debtor_class="company",
+                        debtor_id=str(entity.entity_id),
+                        creditor_kind="government_unresolved",
+                        kind="listing_fee_sink", original=_fee_paid,
+                        incurred_day=int(self.day),
+                        source_leg_id=f"ba3:listing_fee_sink:{ticker}",
+                        town=str(entity.town)))
+                    entity.cash += _fee_paid
         self.events.append(
             f"day {self.day}: LISTED {entity.name} as {ticker} at "
             f"${price:.2f} (cash ${entity.cash:,.2f}, profit "

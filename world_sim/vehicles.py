@@ -1428,9 +1428,6 @@ class VehiclesWorld:
                     if _cands:
                         buyer_kind = "operator"
                         buyer_id = _cands[0].operator_id
-                elif len(_cands) == 1:
-                    buyer_kind = "operator"
-                    buyer_id = _cands[0].operator_id
                 elif _cands:
                     from world_sim.entity_purse import note_counter
                     note_counter(self, "vehicle_resale_buyer_unresolved")

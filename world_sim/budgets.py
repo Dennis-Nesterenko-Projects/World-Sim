@@ -278,7 +278,7 @@ class BudgetLayer:
         """
         from world_sim.companies import PERSONAL_INCOME_BY_TIER
         from world_sim.entity_purse import (
-            accumulate_unpaid, exactly_one, note_counter)
+            accumulate_unpaid, note_counter)
         budget = self.household[family.entity_id]
         income = PERSONAL_INCOME_BY_TIER[family.tier] * members
         spending = SPEND_RATE * income
@@ -286,23 +286,43 @@ class BudgetLayer:
         tax = min(tax_due, max(0.0, family.cash))
         savings = income - spending - tax_due
         day = int(getattr(self.base, "day", 0))
+        # 6426: cash leg where named payer/receiver record
+        # exists; payable unresolved share only.
+        _comps = getattr(getattr(self, "registry", None),
+                         "companies", {}) or {}
+        _payer = _comps.get(getattr(family, "income_payer_id", None))
+        _inc_paid = 0.0
+        if _payer is not None:
+            _inc_paid = min(income, max(0.0, _payer.cash))
+            _payer.cash -= _inc_paid
+            family.cash += _inc_paid
         accumulate_unpaid(
-            self, due=income, paid=0.0, debtor_class="company",
+            self, due=income, paid=_inc_paid, debtor_class="company",
             debtor_kind="income_source_unresolved",
             creditor_class="family",
             creditor_id=str(family.entity_id),
             kind="family_income", incurred_day=day,
             source_leg_id=f"ba3:family_income:{family.entity_id}",
             town=str(family.town))
+        _payee = _comps.get(getattr(family, "spending_payee_id", None))
+        _sp_paid = 0.0
+        if _payee is not None:
+            _sp_paid = min(spending, max(0.0, family.cash))
+            family.cash -= _sp_paid
+            _payee.cash += _sp_paid
         accumulate_unpaid(
-            self, due=spending, paid=0.0, debtor_class="family",
+            self, due=spending, paid=_sp_paid, debtor_class="family",
             debtor_id=str(family.entity_id),
             creditor_kind="spending_payee_unresolved",
             kind="family_spending", incurred_day=day,
             source_leg_id=f"ba3:family_spending:{family.entity_id}",
             town=str(family.town))
-        note_counter(self, "income_mint_blocked", income)
-        note_counter(self, "spending_sink_blocked", spending)
+        if income > _inc_paid:
+            note_counter(self, "income_mint_blocked",
+                         income - _inc_paid)
+        if spending > _sp_paid:
+            note_counter(self, "spending_sink_blocked",
+                         spending - _sp_paid)
         budget.income_total += income
         budget.spending_total += spending
         for kind, share in SPEND_SPLIT.items():
@@ -319,7 +339,6 @@ class BudgetLayer:
                 source_leg_id=f"ba3:family_tax:{family.entity_id}",
                 town=str(family.town))
         if tax > 0:
-            family.cash -= tax
             from world_sim.country_registry import get_registry, FIRST_ENTRY
             town = family.town
             _entry = get_registry(self.base.cw).entry_for_town(town)
@@ -339,6 +358,11 @@ class BudgetLayer:
                             _entry.gov_split["county"]),
                            (_entry.town_government_id(town),
                             _entry.gov_split["town"])]
+            # 6426: debit only paired share; unpaired share
+            # cash unchanged + payable (no sink).
+            _paired = sum(s for g, s in targets
+                          if self.gov.governments.get(g) is not None)
+            family.cash -= tax * _paired
             for gid, share in targets:
                 gov = self.gov.governments.get(gid)
                 if gov is not None:
@@ -356,10 +380,14 @@ class BudgetLayer:
                         town=str(family.town))
         deposit = 0.0
         if savings > 0:
-            banks = [i for i in self.base.inst.institutions
-                     if i.kind == "bank" and i.status == "operating"
-                     and i.town == family.town]
-            bank = exactly_one(banks)
+            # 6426: named-record bank only; eligibility
+            # uniqueness is selection, never a party.
+            _bid = getattr(family, "deposit_bank_id", None)
+            bank = next((i for i in self.base.inst.institutions
+                         if _bid is not None
+                         and i.entity_id == _bid
+                         and i.kind == "bank"
+                         and i.status == "operating"), None)
             if bank is None:
                 note_counter(self, "deposit_bank_unresolved")
             else:

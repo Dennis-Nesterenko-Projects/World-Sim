@@ -27,8 +27,9 @@ def test_budget_income_mint_spending_sink_blocked():
              cash=100.0, deposit=0.0)
     out = layer.family_day(fam, members=2)
     assert out["income"] > 0
-    # cash only falls by paid tax, never rises by mint
-    assert fam.cash == 100.0 - out["tax"]
+    # 6426: gov missing -> tax leg cash unchanged, payable
+    assert fam.cash == 100.0
+    assert layer.ba3_remedy_counters["tax_sink_blocked"] > 0
     rows = {r["kind"]: r for r in get_payables(layer).to_rows()}
     assert rows["family_income"]["outstanding"] == out["income"]
     assert rows["family_income"]["debtor_kind"] == (

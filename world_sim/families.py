@@ -384,12 +384,19 @@ class FamiliesWorld:
         return f"family_{self._counter:04d}"
 
     def _deposit_half(self, family: Family) -> None:
-        from world_sim.entity_purse import ba3_off, exactly_one
+        from world_sim.entity_purse import ba3_off, note_counter
         banks = [i for i in self.inst.institutions
                  if i.kind == "bank" and i.status == "operating"
                  and i.town == family.town]
-        bank = (banks[0] if banks else None) if ba3_off(self) \
-            else exactly_one(banks)
+        if ba3_off(self):
+            bank = banks[0] if banks else None
+        else:
+            _bid = getattr(family, "deposit_bank_id", None)
+            bank = next((i for i in banks
+                         if _bid is not None
+                         and i.entity_id == _bid), None)
+            if bank is None and banks:
+                note_counter(self, "deposit_bank_unresolved")
         if bank is not None and family.cash > 0:
             dep = 0.5 * family.cash
             family.cash -= dep

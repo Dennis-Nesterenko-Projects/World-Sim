@@ -533,12 +533,14 @@ class HousingWorld:
     # equity only), and fall back to live scans for direct calls
     # outside a step, so direct-call semantics never change.
     def _bank_for_town(self, town: str):
-        from world_sim.entity_purse import ba3_off, exactly_one
+        from world_sim.entity_purse import ba3_off, note_counter
         banks = [i for i in self.inst.institutions
                  if i.kind == "bank" and i.status == "operating"
                  and i.town == town]
         if not ba3_off(self):
-            return exactly_one(banks)
+            if banks:
+                note_counter(self, "housing_bank_unresolved")
+            return None
         idx = getattr(self, "_step_banks_by_town", None)
         if idx is not None:
             return idx.get(town)

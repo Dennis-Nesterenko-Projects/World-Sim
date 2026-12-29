@@ -146,13 +146,18 @@ def test_g6_family_payers_spread_until_covered():
     # is covered; a town that together holds less pays nothing
     # (shortfall is an event, never invented cash).
     world = HouseholdCashWorld.__new__(HouseholdCashWorld)
-    fam1 = SimpleNamespace(entity_id="family_0001", town=TOWN_IRON, cash=10.0)
-    fam2 = SimpleNamespace(entity_id="family_0002", town=TOWN_IRON, cash=20.0)
-    fam3 = SimpleNamespace(entity_id="family_0003", town=TOWN_IRON, cash=100.0)
+    fam1 = SimpleNamespace(entity_id="family_0001", town=TOWN_IRON, cash=10.0, members=[1])
+    fam2 = SimpleNamespace(entity_id="family_0002", town=TOWN_IRON, cash=20.0, members=[1])
+    fam3 = SimpleNamespace(entity_id="family_0003", town=TOWN_IRON, cash=100.0, members=[1])
+    world.ledger = SimpleNamespace(); world.day = 1
     world._families_by_town = lambda: {TOWN_IRON: [fam3, fam1, fam2]}
     payers = world._family_payers_for_town(TOWN_IRON, 25.0)
-    assert [(f.entity_id, p) for f, p in payers] == [
-        ("family_0001", 10.0), ("family_0002", 15.0)]
+    # 6427 obsolete entity-order: equal members pro-rata
+    assert sorted((f.entity_id, round(p, 6)) for f, p in payers) == [
+        ("family_0001", round(25.0 / 3, 6)),
+        ("family_0002", round(25.0 / 3, 6)),
+        ("family_0003", round(25.0 / 3, 6))]
+    assert abs(sum(p for _, p in payers) - 25.0) <= 1e-9
     assert world._family_payers_for_town(TOWN_IRON, 200.0) == []
     assert world._family_payers_for_town("NoSuchTown", 25.0) == []
 

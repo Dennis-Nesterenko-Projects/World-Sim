@@ -264,13 +264,21 @@ def test_cant_pay_partial_store_bears_shortfall():
 def test_partial_spread_keeps_entity_order():
     from world_sim.household_cash import HouseholdCashWorld
     w = HouseholdCashWorld.__new__(HouseholdCashWorld)
-    fams = [NS(entity_id=f"family_000{i}", town=TOWN, cash=10.0)
+    fams = [NS(entity_id=f"family_000{i}", town=TOWN, cash=10.0,
+               members=[1])
             for i in (3, 1, 2)]
+    w.ledger = NS(); w.day = 1
     w._families_by_town = lambda: {TOWN: fams}
     assert w._family_payers_for_town(TOWN, 100.0) == []
     payers = w._family_payers_for_town(TOWN, 100.0, partial=True)
-    assert [f.entity_id for f, _ in payers] == [
+    # 6427 obsolete entity-order: members pro-rata shares,
+    # capped cash, total preserved, order-independent
+    assert sorted(f.entity_id for f, _ in payers) == [
         "family_0001", "family_0002", "family_0003"]
+    assert all(p == 10.0 for _, p in payers)
+    from world_sim.entity_purse import get_payables
+    rows = get_payables(w.ledger).to_rows()
+    assert rows and all(r["outstanding"] > 0 for r in rows)
 
 
 # -- live existence ----------------------------------------------
