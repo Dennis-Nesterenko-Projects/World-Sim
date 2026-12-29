@@ -447,7 +447,7 @@ class HolderBook:
             if getattr(f, "town", None) == town
             and getattr(f, "status", None) == "operating"
             and getattr(f, "kind", None)
-            not in ("distributor", "store")
+            not in ("distributor", "store", "producer")
             and facility_can_hold(f, good)))
 
     @staticmethod

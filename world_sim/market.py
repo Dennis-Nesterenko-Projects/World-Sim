@@ -493,6 +493,15 @@ class MarketDayRecord:
     spot_settled_tax: float = 0.0  # tax withheld on spot settlements
     spot_seller_received: float = 0.0  # seller cash, gross minus tax
     spot_unpaid_qty: float = 0.0  # company-buyer flow filled, no payment
+    # BA2 producer finished-stock town terms: opening +
+    # produced = sold(all market channels) + spoiled + loss
+    # (capacity overflow) + closing (pre transport/border
+    # staging; staging rows debit after the market day).
+    producer_opening: float = 0.0
+    producer_produced: float = 0.0
+    producer_closing: float = 0.0
+    producer_spoiled: float = 0.0
+    producer_loss: float = 0.0
     # identity gaps, all must be 0.0 at 1e-6
     gap_flow: float = 0.0
     gap_stock: float = 0.0
@@ -1025,6 +1034,25 @@ class MarketWorld:
         else:
             cw._ba1_off_flag = bool(value)
 
+    # BA2 attribution control: one flag on the cw, read by
+    # construction/market/transport/border alike. Off restores
+    # BA1-parent exact (supply = capacity flow, unsold
+    # vanishes); set pre-step, never toggled mid-run.
+    @property
+    def _ba2_off(self):
+        cw = self.__dict__.get("cw")
+        if cw is None:
+            return bool(self.__dict__.get("_ba2_off_bare", False))
+        return bool(getattr(cw, "_ba2_off_flag", False))
+
+    @_ba2_off.setter
+    def _ba2_off(self, value):
+        cw = self.__dict__.get("cw")
+        if cw is None:
+            self.__dict__["_ba2_off_bare"] = bool(value)
+        else:
+            cw._ba2_off_flag = bool(value)
+
     # -- state ------------------------------------------------------
     def _init_state(self) -> None:
         self.quality: Dict[str, float] = {}  # enterprise entity_id -> quality
@@ -1193,6 +1221,13 @@ class MarketWorld:
         self._ba1_off = False
         self.distributor_stock_rows: List[Dict[str, object]] = []
         self.distributor_stock_gaps: List[Dict[str, object]] = []
+        # BA2 producer finished-stock rows/gaps + once-a-day
+        # credit/spoilage guards (day, op_id).
+        self.producer_stock_rows: List[Dict[str, object]] = []
+        self.producer_stock_gaps: List[Dict[str, object]] = []
+        self._producer_credited = set()
+        self._producer_spoiled = set()
+        self._ba2_off = False
         self._successor_wh_off = False
         self._successor_store_off = False
         self._successor_retail_off = False
@@ -2016,6 +2051,13 @@ class MarketWorld:
         self._maintain_contracts(day, reg)
         # 2. Quality drift for producing enterprises.
         self._drift_quality(day)
+        # BA2: every market-good producer op resolves to its
+        # one producer facility (legacy ops migrate once, born
+        # empty) before any market day reads supply.
+        if not getattr(self, "_ba2_off", False):
+            for _op in list(self.cw.operations.values()):
+                if _op.output in GOODS:
+                    self._producer_facility(_op, reg)
         # 3. Per-town, per-good market day.
         for town in self._towns():
             for good in GOODS:
@@ -2545,9 +2587,26 @@ class MarketWorld:
         seller_ask: Dict[str, float] = {}
         seller_q: Dict[str, float] = {}
         seller_comp: Dict[str, object] = {}  # op entity_id -> Company
+        _prod_opening = 0.0
+        _prod_produced = 0.0
+        _prod_loss = 0.0
         for op in sellers:
             q = self.quality.get(op.entity_id, QUALITY_START)
-            seller_cap[op.entity_id] = op.effective_capacity
+            # BA2 supply = stock, not flow: opening finished
+            # stock + today's production credit. ba2_off =
+            # parent capacity flow exact.
+            if getattr(self, "_ba2_off", False):
+                seller_cap[op.entity_id] = op.effective_capacity
+            else:
+                _cr = self._producer_credit_day(op, day, reg)
+                if _cr is None:
+                    seller_cap[op.entity_id] = (
+                        op.effective_capacity)
+                else:
+                    _prod_opening += _cr[0]
+                    _prod_produced += _cr[1]
+                    _prod_loss += _cr[2]
+                    seller_cap[op.entity_id] = _cr[3]
             seller_q[op.entity_id] = q
             seller_ask[op.entity_id] = ref * (0.9 + 0.2 * q)
             if reg is not None:
@@ -3197,6 +3256,14 @@ class MarketWorld:
                         self, "_tc1_pre_fix_control", False):
                     break
                 seller_remaining[eid] = avail - take
+                # BA2 Phase3 spot debit (incl warehouse/store
+                # pro-rata fills; household shadow qty debits
+                # stock, amount shadow-named on the row).
+                self._producer_debit(
+                    eid, town, good, take, clearing or 0.0,
+                    buyer_key, "spot_fill",
+                    reason="household_shadow"
+                    if buyer_key == "household" else "")
                 flow_to_buyers += take
                 filled += take
                 qty -= take
@@ -3566,6 +3633,11 @@ class MarketWorld:
                 _buyer_missed = min(order, avail) - delivered
                 if delivered > 0:
                     seller_remaining[op_id] = avail - delivered
+                    # BA2 Phase1 contract debit, qty credited
+                    # to buyer, at contract price.
+                    self._producer_debit(
+                        op_id, town, good, delivered, c.price,
+                        c.buyer_id, "contract_delivery")
                     flow_to_buyers += delivered
                     paid, tax = self._transfer(
                         buyer_comp, seller_comp_obj,
@@ -3810,6 +3882,11 @@ class MarketWorld:
                 setattr(dist, "_handled_today",
                         getattr(dist, "_handled_today", 0.0) + take)
                 seller_remaining[eid] -= take
+                # BA2 Phase2 distributor surplus debit, paired
+                # qty-exact with the BA1 facility credit above.
+                self._producer_debit(
+                    eid, town, good, take, clearing,
+                    dist.company_id, "distributor_buy")
                 flow_to_distributor += take
                 buy_target -= take
                 if sc is not None:
@@ -3961,6 +4038,11 @@ class MarketWorld:
                 setattr(dist, "_handled_today",
                         getattr(dist, "_handled_today", 0.0) + take)
                 seller_remaining[eid] -= take
+                # BA2 Phase2-shortage food debit, paired
+                # qty-exact with the BA1 facility credit above.
+                self._producer_debit(
+                    eid, town, good, take, clearing,
+                    dist.company_id, "distributor_buy")
                 flow_to_distributor += take
                 _short_target -= take
                 key = (dist.company_id, sc.entity_id)
@@ -4452,6 +4534,29 @@ class MarketWorld:
                 self._transfer_needs_backlog_close[
                     (day, town, good, _b)] = 0.0
         unsold_flow = sum(seller_remaining.values())
+        # BA2 spoilage on producer closing stock, same
+        # SPOILAGE_RATE/form as distributor, exactly once.
+        # Unsold = closing stock, carries to next-day supply.
+        _prod_spoiled = 0.0
+        _prod_closing = 0.0
+        if not getattr(self, "_ba2_off", False):
+            _rate = SPOILAGE_RATE.get(good, 0.0)
+            _sguard = getattr(self, "_producer_spoiled", None)
+            if _sguard is None:
+                _sguard = self._producer_spoiled = set()
+            for _op in sellers:
+                _fac = self._producer_facility(_op, reg)
+                if _fac is None:
+                    continue
+                if _rate > 0 and (day, _op.entity_id) not in _sguard:
+                    _sguard.add((day, _op.entity_id))
+                    _sp = (float(_fac.stock.get(good, 0.0))
+                           * _rate)
+                    if _sp > 0:
+                        _prod_spoiled += self._producer_loss(
+                            _op, _sp, "spoilage", "spoiled")
+                _prod_closing += float(
+                    _fac.stock.get(good, 0.0))
         stock_close = dist.stock if dist is not None else 0.0
         # Household shadow from spot fills: household pair fills at
         # clearing (stock sales to households already added above).
@@ -4494,7 +4599,12 @@ class MarketWorld:
             spot_settled_cash=spot_settled_cash,
             spot_settled_tax=spot_settled_tax,
             spot_seller_received=spot_seller_received,
-            spot_unpaid_qty=spot_unpaid_qty)
+            spot_unpaid_qty=spot_unpaid_qty,
+            producer_opening=_prod_opening,
+            producer_produced=_prod_produced,
+            producer_closing=_prod_closing,
+            producer_spoiled=_prod_spoiled,
+            producer_loss=_prod_loss)
         # Flow identity: contract flow to a distributor buyer was
         # netted out of flow_to_buyers at fill time, so it appears
         # as its own term here. TC1: the pool buy is its own term
@@ -4937,6 +5047,212 @@ class MarketWorld:
         fac.capacity[d.good] = max(
             self._dist_capacity_rule(d),
             float(fac.stock.get(d.good, 0.0)))
+
+
+    # -- BA2 producer finished-stock (all 9 market goods) --
+    def _producer_facility(self, op, reg=None):
+        from world_sim.construction import producer_facility_for
+        owner = ""
+        if reg is not None:
+            comp = reg.company_for_source(op.entity_id)
+            if comp is not None:
+                owner = comp.entity_id
+        return producer_facility_for(self.cw, op, owner_id=owner)
+
+    def _producer_row(self, town, good, link, qty, price,
+                      buyer_id, seller_id, seller_op_id,
+                      facility_id, reason="", refused=0.0,
+                      **extra):
+        rows = getattr(self, "producer_stock_rows", None)
+        if rows is None:
+            rows = self.producer_stock_rows = []
+        row = {"day": int(getattr(self, "day", 0)),
+               "town": town, "good": good, "link": link,
+               "qty": float(qty), "price": float(price or 0.0),
+               "amount": float(qty) * float(price or 0.0),
+               "buyer_id": str(buyer_id or ""),
+               "seller_id": str(seller_id or ""),
+               "seller_op_id": str(seller_op_id or ""),
+               "facility_id": str(facility_id or ""),
+               "reason": str(reason or ""),
+               "refused": float(refused)}
+        row.update(extra)
+        rows.append(row)
+        return row
+
+    def _producer_gap(self, town, good, link, qty, reason,
+                      facility_id, seller_op_id=""):
+        gaps = getattr(self, "producer_stock_gaps", None)
+        if gaps is None:
+            gaps = self.producer_stock_gaps = []
+        gaps.append({"day": int(getattr(self, "day", 0)),
+                     "town": town, "good": good, "link": link,
+                     "qty": float(qty), "reason": reason,
+                     "facility_id": str(facility_id or ""),
+                     "seller_op_id": str(seller_op_id or "")})
+
+    @staticmethod
+    def _producer_backed(fac, good):
+        """Basis-backed stock: production (bought ledger) +
+        recycled - sold - loss. Stock above this is basis-less
+        (migrated/forged/restored without production row) and
+        is refused sale, never sold at an invented price."""
+        return (float((getattr(fac, "bought", None) or {})
+                      .get(good, 0.0))
+                + float((getattr(fac, "recycled", None) or {})
+                        .get(good, 0.0))
+                - float((getattr(fac, "sold", None) or {})
+                        .get(good, 0.0))
+                - float((getattr(fac, "loss", None) or {})
+                        .get(good, 0.0)))
+
+    def _producer_credit_day(self, op, day, reg):
+        """Production credit exactly once/day/op. Measure per
+        good (all 9): effective_capacity, today's measured
+        supply basis (food incl.; food physical caps still
+        bound Phase2-shortage/Phase3 fills, BA9 boundary).
+        Credit capped at capacity room; overflow is a named
+        loss. Returns (opening, produced, overflow, available)
+        where available = basis-backed opening + credited."""
+        fac = self._producer_facility(op, reg)
+        if fac is None:
+            return None
+        good = op.output
+        stock = float(fac.stock.get(good, 0.0))
+        guard = getattr(self, "_producer_credited", None)
+        if guard is None:
+            guard = self._producer_credited = set()
+        if (day, op.entity_id) in guard:
+            backed = min(stock, max(
+                0.0, self._producer_backed(fac, good)))
+            return (stock, 0.0, 0.0, backed)
+        guard.add((day, op.entity_id))
+        opening = stock
+        produced = max(0.0, float(op.effective_capacity))
+        room = max(0.0, float(fac.capacity.get(good, 0.0))
+                   - stock)
+        credited = min(produced, room)
+        overflow = produced - credited
+        fac.bought[good] = (float(fac.bought.get(good, 0.0))
+                            + produced)
+        if credited > 0:
+            fac.stock[good] = stock + credited
+        if overflow > 0:
+            fac.loss[good] = (float(fac.loss.get(good, 0.0))
+                              + overflow)
+        self._producer_row(
+            op.town, good, "production", produced, 0.0,
+            fac.owner_id, fac.owner_id, op.entity_id,
+            fac.entity_id,
+            reason="capacity_overflow" if overflow > TOL else "",
+            refused=overflow, credited=credited,
+            opening=opening)
+        if overflow > TOL:
+            self._producer_gap(op.town, good, "production",
+                               overflow, "capacity_overflow",
+                               fac.entity_id, op.entity_id)
+        stock = float(fac.stock.get(good, 0.0))
+        backed = min(stock, max(
+            0.0, self._producer_backed(fac, good)))
+        return (opening, produced, overflow, backed)
+
+    def _producer_debit(self, op_id, town, good, qty, price,
+                        buyer_id, link, reason=""):
+        """Sale debit exactly once per channel, debit = qty
+        credited to buyer. Sell past basis-backed available
+        derates + named gap, never negative, never basis-less."""
+        qty = float(qty)
+        if qty <= 0 or getattr(self, "_ba2_off", False):
+            return 0.0
+        op = self.cw.operations.get(op_id)
+        if op is not None:
+            fac = self._producer_facility(op)
+        else:
+            fac = self.cw.facilities.get(
+                f"{op_id}:producer:{good}")
+        if fac is None:
+            self._producer_gap(town, good, link, qty,
+                               "producer_facility_missing", "",
+                               op_id)
+            return 0.0
+        stock = float(fac.stock.get(good, 0.0))
+        backed = min(stock, max(
+            0.0, self._producer_backed(fac, good)))
+        take = min(qty, backed)
+        refused = qty - take
+        if take > 0:
+            fac.stock[good] = stock - take
+            fac.sold[good] = (float(fac.sold.get(good, 0.0))
+                              + take)
+        self._producer_row(
+            town, good, link, take, price, buyer_id,
+            fac.owner_id, op_id, fac.entity_id,
+            reason=reason or (
+                "basis_less_refused"
+                if refused > TOL and stock > backed + TOL
+                else "empty_refused" if refused > TOL else ""),
+            refused=refused)
+        if refused > TOL:
+            self._producer_gap(
+                town, good, link, refused,
+                "basis_less_refused"
+                if stock > backed + TOL else "empty_refused",
+                fac.entity_id, op_id)
+        return take
+
+    def _producer_loss(self, op, qty, link, reason):
+        fac = self._producer_facility(op)
+        if fac is None or qty <= 0:
+            return 0.0
+        good = op.output
+        stock = float(fac.stock.get(good, 0.0))
+        take = min(float(qty), max(0.0, stock))
+        if take > 0:
+            fac.stock[good] = stock - take
+            fac.loss[good] = (float(fac.loss.get(good, 0.0))
+                              + take)
+        self._producer_row(op.town, good, link, take, 0.0, "",
+                           fac.owner_id, op.entity_id,
+                           fac.entity_id, reason=reason)
+        return take
+
+    def _producer_stage_debit(self, town, good, qty, link,
+                              buyer_id, price=0.0):
+        """Transport/border staging debit: allocation pro-rata
+        over producer facilities in town/good by held stock
+        (entity_id order, last absorbs rounding), each named
+        op debited exactly once. staged_flow stays guard."""
+        qty = float(qty)
+        if qty <= 0 or getattr(self, "_ba2_off", False):
+            return 0.0
+        facs = sorted(
+            (f for f in self.cw.facilities.values()
+             if f.kind == "producer" and f.town == town
+             and f.status == "operating"
+             and float(f.stock.get(good, 0.0)) > 0),
+            key=lambda f: f.entity_id)
+        total = sum(float(f.stock.get(good, 0.0)) for f in facs)
+        if total <= 0:
+            self._producer_gap(town, good, link, qty,
+                               "producer_stock_empty", "")
+            return 0.0
+        want = min(qty, total)
+        debited = 0.0
+        for i, fac in enumerate(facs):
+            if i == len(facs) - 1:
+                share = want - debited
+            else:
+                share = (want * float(fac.stock.get(good, 0.0))
+                         / total)
+            if share <= 0:
+                continue
+            op_id = fac.entity_id.split(":producer:")[0]
+            debited += self._producer_debit(
+                op_id, town, good, share, price, buyer_id, link)
+        if qty - debited > TOL:
+            self._producer_gap(town, good, link, qty - debited,
+                               "stage_refused", "")
+        return debited
 
     def _successor_retail(self, town, good, day, items, reg) -> float:
         """Store -> household retail, atomic (register 6138).
@@ -7321,6 +7637,127 @@ class MarketWorld:
                         f"{_row.get('town')}:{_row.get('good')} "
                         f"link {_row.get('link')} missing "
                         f"buyer/seller id with no reason")
+        # BA2 producer finished-stock identity: one facility
+        # per market-good producer op, owner/capacity>0,
+        # stock <= capacity, bought+recycled-sold-loss == stock
+        # (production basis), basis-less excess named, closed
+        # stock zero, duplicate/orphan named, rows carry ids.
+        if not getattr(self, "_ba2_off", False):
+            from world_sim.construction import facility_can_hold
+            _reg2 = self._registry()
+            _ba2_checked = 0
+            # Fake-world validator tests carry a partial cw
+            # (no operations/facilities; ops without output):
+            # name/skip, never crash. Real worlds take the
+            # identical checks below at identical strength.
+            _cw2 = getattr(self, "cw", None)
+            _ops2 = getattr(_cw2, "operations", None) or {}
+            _facs2 = getattr(_cw2, "facilities", None) or {}
+            _prod_facs = [f for f in _facs2.values()
+                          if getattr(f, "kind", "") == "producer"]
+            for _op in _ops2.values():
+                _out = getattr(_op, "output", None)
+                if _out not in GOODS:
+                    continue
+                _eid = str(getattr(_op, "entity_id", "") or "")
+                _mine = [f for f in _prod_facs
+                         if str(getattr(f, "entity_id", "")
+                                or "").startswith(
+                                    f"{_eid}:producer:")]
+                if len(_mine) != 1:
+                    gaps.append(
+                        f"BA2 producer {_eid} "
+                        f"({_out}) facility count "
+                        f"{len(_mine)} != 1")
+                    continue
+                _fac = _mine[0]
+                _fid = str(getattr(_fac, "entity_id", "") or "")
+                _ba2_checked += 1
+                _g = _out
+                _stock = float((getattr(_fac, "stock", None)
+                                or {}).get(_g, 0.0))
+                _expect = self._producer_backed(_fac, _g)
+                if abs(_stock - _expect) > TOL:
+                    gaps.append(
+                        f"BA2 facility {_fid} stock "
+                        f"off by {_stock - _expect:.6f} "
+                        f"(basis-less or forged stock)")
+                _cap = float((getattr(_fac, "capacity", None)
+                              or {}).get(_g, 0.0))
+                if _cap <= 0:
+                    gaps.append(
+                        f"BA2 facility {_fid} "
+                        f"capacity {_cap:.6f} not positive")
+                if _stock > _cap + TOL:
+                    gaps.append(
+                        f"BA2 facility {_fid} stock "
+                        f"{_stock:.6f} over capacity {_cap:.6f}")
+                if _stock < -TOL:
+                    gaps.append(
+                        f"BA2 facility {_fid} stock "
+                        f"negative {_stock:.6f}")
+                _comp = (_reg2.company_for_source(_eid)
+                         if _reg2 is not None else None)
+                if (getattr(_fac, "town", None)
+                        != getattr(_op, "town", None)
+                        or getattr(_fac, "provisions", None)
+                        is None
+                        or not facility_can_hold(_fac, _g)
+                        or (_comp is not None
+                            and getattr(_fac, "owner_id", "")
+                            != _comp.entity_id
+                            and getattr(_fac, "owner_id", "")
+                            != _eid)):
+                    gaps.append(
+                        f"BA2 facility {_fid} "
+                        f"kind/owner/town/provisions mismatch")
+                if getattr(_op, "producer_facility_id", "") \
+                        != _fid:
+                    gaps.append(
+                        f"BA2 producer {_eid} facility "
+                        f"link mismatch")
+            for _fac in _prod_facs:
+                _fid = str(getattr(_fac, "entity_id", "") or "")
+                _oid = _fid.split(":producer:")[0]
+                if _oid not in _ops2:
+                    _g = _fid.split(":producer:")[-1]
+                    _stock = float((getattr(_fac, "stock", None)
+                                    or {}).get(_g, 0.0))
+                    _status = getattr(_fac, "status", "")
+                    if _status != "closed" or _stock > TOL:
+                        gaps.append(
+                            f"BA2 facility {_fid} "
+                            f"orphan/closed-op stock "
+                            f"{_stock:.6f} status {_status}")
+            _rows2 = getattr(self, "producer_stock_rows", None) or []
+            for _row in _rows2:
+                if (not _row.get("buyer_id")
+                        or not _row.get("seller_id")
+                        or not _row.get("seller_op_id")
+                        or not _row.get("facility_id")) \
+                        and not _row.get("reason"):
+                    gaps.append(
+                        f"BA2 stock row day {_row.get('day')} "
+                        f"{_row.get('town')}:{_row.get('good')} "
+                        f"link {_row.get('link')} missing id "
+                        f"with no reason")
+            _produced_n = sum(1 for r in _rows2
+                              if r.get("link") == "production"
+                              and float(r.get("qty", 0)) > 0)
+            _sold_n = sum(1 for r in _rows2
+                          if r.get("link") in (
+                              "spot_fill", "contract_delivery",
+                              "distributor_buy", "transport_stage",
+                              "border_export_stage")
+                          and float(r.get("qty", 0)) > 0)
+            _carry_n = sum(1 for r in self.day_records
+                           if float(getattr(
+                               r, "producer_closing", 0.0)) > 0)
+            checks.append(
+                f"BA2 producer facility identity checked on "
+                f"{_ba2_checked} producer ops (produced rows "
+                f"{_produced_n}, sold rows {_sold_n}, "
+                f"unsold-carry records {_carry_n})")
         # Successor S2 store identity (register 6138): bought +
         # recycled - sold - loss == stock per store facility and
         # successor good, retail sold being named household
