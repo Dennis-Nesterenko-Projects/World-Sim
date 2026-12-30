@@ -1145,26 +1145,17 @@ class VehiclesWorld:
         """First under-cap family in town with cash >= price, else
         None. Entity_id order.
 
-        BA3 Q4 (6424): entity-order buyer selection
-        abolished; no pre-existing named buyer record, so
-        the sale is unfilled (None) and recorded."""
-        if not bool(getattr(getattr(self, "cw", None),
-                            "_ba3_off_flag", False)):
-            rows = getattr(self, "ba3_unfilled_rows", None)
-            if rows is None:
-                rows = self.ba3_unfilled_rows = []
-            rows.append({
-                "day": int(getattr(self, "day", 0)),
-                "town": str(town), "kind": "vehicle_buyer",
-                "amount": float(price),
-                "reason": "buyer_unresolved_unfilled",
-                "source_leg_id": (
-                    f"ba3:vehicle_buyer:{town}:"
-                    f"{int(getattr(self, 'day', 0))}")})
-            return None
-        for fam in self._under_cap_families(town):
-            if fam.cash >= price:
-                return fam
+        6430 buyer assignment: under-cap town family
+        cash>=price, cash-desc capacity, entity_id tiebreak;
+        none = unfilled recorded counter.
+        """
+        _cands = [f for f in self._under_cap_families(town)
+                  if f.cash >= price]
+        if _cands:
+            return min(_cands, key=lambda f: (
+                -float(f.cash), str(f.entity_id)))
+        from world_sim.entity_purse import note_counter
+        note_counter(self, "vehicle_buyer_unresolved")
         return None
 
     def _record_vehicle_shortfall(self, fam, town: str,
@@ -1369,24 +1360,10 @@ class VehiclesWorld:
             fams = self._under_cap_families(town)
             if not fams:
                 continue
-            fam = next((f for f in fams if f.cash >= price), None)
-            if not bool(getattr(getattr(self, "cw", None),
-                                "_ba3_off_flag", False)):
-                # BA3 Q4: buyer selection abolished, order
-                # unfilled, no debit/credit/transfer.
-                rows = getattr(self, "ba3_unfilled_rows", None)
-                if rows is None:
-                    rows = self.ba3_unfilled_rows = []
-                rows.append({
-                    "day": int(getattr(self, "day", 0)),
-                    "town": str(town),
-                    "kind": "vehicle_order_buyer",
-                    "amount": float(price),
-                    "reason": "buyer_unresolved_unfilled",
-                    "source_leg_id": (
-                        f"ba3:vehicle_order:{town}:"
-                        f"{int(getattr(self, 'day', 0))}")})
-                continue
+            _cands = [f for f in fams if f.cash >= price]
+            fam = (min(_cands, key=lambda f: (
+                -float(f.cash), str(f.entity_id)))
+                if _cands else None)
             if fam is None:
                 self._record_vehicle_shortfall(
                     fams[0], town, None, "vehicle_order_shortfall",

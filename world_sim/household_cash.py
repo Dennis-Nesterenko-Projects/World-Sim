@@ -1621,8 +1621,8 @@ class HouseholdCashWorld:
         paid_t = blocked = 0.0
         if due > 0 and persons_t > 0 and sellers:
             _shares = self._ba3_hh_due(households, due)
-            for h in households:
-                due_h = _shares.get(h.household_id, 0.0)
+            for _i, h in enumerate(households):
+                due_h = _shares.get(str(getattr(h,'household_id','') or getattr(h,'entity_id','') or f"hh_idx_{_i}"), 0.0)
                 paid = min(float(h.cash), due_h)
                 if paid < 0.0:
                     paid = 0.0
@@ -1669,9 +1669,10 @@ class HouseholdCashWorld:
                 for h in households}
         return allocate(float(total), [
             (str(getattr(h, "household_id", "")
-                 or getattr(h, "entity_id", "")),
+                 or getattr(h, "entity_id", "")
+                 or f"hh_idx_{i}"),
              float(getattr(h, "persons", 0.0) or 0.0))
-            for h in households])
+            for i, h in enumerate(households)])
 
     def _ba3_hh_unpaid(self, h, kind, due, paid,
                        creditor_id="", creditor_kind=""):
@@ -1680,12 +1681,12 @@ class HouseholdCashWorld:
         accumulate_unpaid(
             self.ledger, due=float(due), paid=float(paid),
             debtor_class="household",
-            debtor_id=str(h.household_id),
+            debtor_id=str(getattr(h,'household_id','') or getattr(h,'entity_id','')),
             creditor_id=str(creditor_id),
             creditor_kind=str(creditor_kind),
             kind=str(kind), incurred_day=int(self.day),
-            source_leg_id=f"ba3:hh:{kind}:{h.household_id}",
-            town=str(h.town))
+            source_leg_id=f"ba3:hh:{kind}:{getattr(h,'household_id','') or getattr(h,'entity_id','')}",
+            town=str(getattr(h,"town","")))
 
     def _shadow_settle_day(self, rent_before, bills=None) -> None:
         """H1 shadow settlement: FTE assignment + income/rent
@@ -2227,7 +2228,7 @@ class HouseholdCashWorld:
                 _rent_shares = self._ba3_hh_due(
                     renters, rent_due * pop_share)
                 for h in renters:
-                    due = _rent_shares.get(h.household_id, 0.0)
+                    due = _rent_shares.get(str(getattr(h,'household_id','') or getattr(h,'entity_id','')), 0.0)
                     if due > 0:
                         paid = min(h.cash, due) if landlord_open else 0.0
                         h.cash -= paid
@@ -2263,7 +2264,7 @@ class HouseholdCashWorld:
                 if due_t > 0 and persons_t > 0:
                     _shares = self._ba3_hh_due(town_hh, due_t)
                     for h in town_hh:
-                        due = _shares.get(h.household_id, 0.0)
+                        due = _shares.get(str(getattr(h,'household_id','') or getattr(h,'entity_id','')), 0.0)
                         paid = min(h.cash, due)
                         h.cash -= paid; paid_t += paid
                         self._ba3_hh_unpaid(
@@ -2352,7 +2353,7 @@ class HouseholdCashWorld:
                     paid_t = blocked = 0.0
                     _shares = self._ba3_hh_due(town_hh, due_t)
                     for h in town_hh:
-                        due = _shares.get(h.household_id, 0.0)
+                        due = _shares.get(str(getattr(h,'household_id','') or getattr(h,'entity_id','')), 0.0)
                         paid = min(h.cash, due)
                         h.cash -= paid; paid_t += paid
                         self._ba3_hh_unpaid(
@@ -2408,7 +2409,7 @@ class HouseholdCashWorld:
                     paid_t = blocked = 0.0
                     _shares = self._ba3_hh_due(town_hh, due_t)
                     for h in town_hh:
-                        due = _shares.get(h.household_id, 0.0)
+                        due = _shares.get(str(getattr(h,'household_id','') or getattr(h,'entity_id','')), 0.0)
                         paid = min(h.cash, due)
                         h.cash -= paid; paid_t += paid
                         self._ba3_hh_unpaid(
@@ -2611,7 +2612,7 @@ class HouseholdCashWorld:
             _rent_shares = self._ba3_hh_due(
                 renters, rent_due * pop_share)
             for h in renters:
-                due = _rent_shares.get(h.household_id, 0.0)
+                due = _rent_shares.get(str(getattr(h,'household_id','') or getattr(h,'entity_id','')), 0.0)
                 if due > 0:
                     if landlord_open:
                         paid = min(h.cash, due)
@@ -2720,22 +2721,33 @@ class HouseholdCashWorld:
         fams = (self._families_by_town() or {}).get(str(town), [])
         fams = sorted(fams, key=lambda f: str(getattr(f, "entity_id", "")))
         if not getattr(self, "_ba3_off", False):
-            # BA3 (6423): family-measure food allocated
-            # members-pro-rata order-independent; unpaid
-            # share named payable, never entity-order fill.
-            shares = allocate(float(amount), [
-                (str(getattr(f, "entity_id", "")),
-                 float(len(getattr(f, "members", []) or [])))
-                for f in fams])
+            # 6430 buyer assignment: cash-desc capacity
+            # sequential id tiebreak, payable residual only.
+            _remaining = float(amount)
+            _paid_by = {}
+            for fam in sorted(fams, key=lambda f: (
+                    -float(getattr(f, "cash", 0.0)),
+                    str(getattr(f, "entity_id", "")))):
+                if _remaining <= 1e-12:
+                    break
+                _pay = min(max(0.0, float(getattr(
+                    fam, "cash", 0.0))), _remaining)
+                if _pay > 0:
+                    _paid_by[str(getattr(
+                        fam, "entity_id", ""))] = _pay
+                    _remaining -= _pay
             payers = []
             paid_total = 0.0
             for fam in fams:
-                share = shares.get(
+                pay = _paid_by.get(
                     str(getattr(fam, "entity_id", "")), 0.0)
+                share = pay
+                if _remaining > 1e-12 and fam is min(
+                        fams, key=lambda f: str(getattr(
+                            f, "entity_id", ""))):
+                    share += _remaining
                 if share <= 0:
                     continue
-                pay = min(max(0.0, float(
-                    getattr(fam, "cash", 0.0))), share)
                 if pay > 0:
                     payers.append((fam, pay))
                     paid_total += pay
