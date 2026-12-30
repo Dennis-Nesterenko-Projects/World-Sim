@@ -6244,8 +6244,14 @@ class MarketWorld:
                     capacity = min(
                         list(caps.values())
                         + [max(0.0, float(dist_comp.cash) / c.price)])
-                    avail = min(residual_left[wh.entity_id],
-                                float(wh.stock.get(good, 0.0)))
+                    # 6439: live contract claims first on seller
+                    # stock (docstring above); site-priority
+                    # residual caps spot only. BA3-off parent
+                    # exact residual form.
+                    avail = float(wh.stock.get(good, 0.0))
+                    if self._ba3_off:
+                        avail = min(residual_left[wh.entity_id],
+                                    avail)
                     qty, deliveries = self._sc_plan_tranche(
                         c, day, capacity, avail,
                         called=clearing is not None)
