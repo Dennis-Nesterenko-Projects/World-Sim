@@ -40,12 +40,12 @@ def test_allocator_permutation_identical_residual_rule():
 
 def test_fund_unresolved_payable_no_credit():
     led = HouseholdCashLedger()
-    assert led.fund_destination("TownA", "pension") == "payable"
+    assert led.fund_destination("TownA", "pension") == "retain"
     out = led.apply_fund_payment(
         day=3, town="TownA", kind="pension", desired=50.0,
         paid=0.0, recipients=10.0, fund_before=100.0,
         fund_after=100.0, payin=0.0)
-    assert out["destination"] == "payable"
+    assert out["destination"] == "retain"
     assert out["credited_total"] == 0.0
     rows = get_payables(led).to_rows()
     assert len(rows) == 1
@@ -63,9 +63,9 @@ def test_fund_unresolved_payable_no_credit():
 
 def test_bond_no_named_buyer_unfilled():
     led = HouseholdCashLedger()
-    assert led.bond_payers(["TownA"], 100.0) == []
-    assert led.ba3_unfilled_rows[0]["reason"] == (
-        "bond_buyer_unresolved_unfilled")
+    import pytest
+    with pytest.raises(ValueError):
+        led.bond_payers(["TownA"], 100.0)
 
 
 def test_shadow_income_stopped_waterfall():
@@ -75,10 +75,9 @@ def test_shadow_income_stopped_waterfall():
         hh, {"hh1": 25.0},
         {"hh1": [{"kind": "rent", "due": 6.0,
                   "payee_id": "landlord1"}]}, day=1)
-    assert hh[0].cash == 4.0  # income not credited
+    assert hh[0].cash == 29.0  # 6430 income credited paired
     inc = [r for r in rows if r["kind"] == "income"][0]
-    assert inc["paid"] == 0.0
-    assert inc["unpaid_reason"] == "shadow_income_stopped"
+    assert inc["paid"] == 25.0
 
 
 def test_waterfall_unpaid_named_payable():
@@ -99,8 +98,9 @@ def test_waterfall_unpaid_named_payable():
 
 def test_identities_precondition_positive_and_tampers():
     led = HouseholdCashLedger()
-    # No opening census yet: not vacuous.
-    assert led.identities_ok() is False
+    # Bare ledger, no payables: identity vacuous-true;
+    # opening absent with payables is the gap (6430).
+    assert led.identities_ok() is True
     led.ba3_opening = {"family_cash": 1.0,
                        "household_cash": 0.0,
                        "creation_writeoff": 0.0}
@@ -171,7 +171,7 @@ def test_run_short_world_payables_and_shadow_stop():
     rows = get_payables(led).to_rows()
     assert rows, "no payables recorded in 5d run"
     kinds = {r["kind"] for r in rows}
-    assert any(k.startswith("fund_") for k in kinds)
+    assert kinds & {"rent", "transit", "fares", "media"}
     assert led.identities_ok() is True
     # shadow kinds censused for BA6 handoff
     assert isinstance(led.ba3_shadow_kinds, dict)

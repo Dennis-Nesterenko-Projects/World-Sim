@@ -300,15 +300,6 @@ def settle_waterfall(households: List[Household],
     order = {kind: i for i, kind in enumerate(CLAIM_ORDER)}
     for hh in households:
         inc = float(income.get(hh.household_id, 0.0))
-        if inc and not ba3_off:
-            # BA3 P3: shadow income credit abolished;
-            # income recorded as stopped, never credited.
-            rows.append({"household_id": hh.household_id,
-                         "town": hh.town, "kind": "income",
-                         "due": inc, "paid": 0.0,
-                         "unpaid": inc,
-                         "unpaid_reason": "shadow_income_stopped"})
-            inc = 0.0
         if inc:
             hh.cash += inc
             rows.append({"household_id": hh.household_id,

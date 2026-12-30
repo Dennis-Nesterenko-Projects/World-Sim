@@ -104,7 +104,8 @@ from pathlib import Path
 from typing import Any, Dict, List, Optional
 
 from world_sim.entity_purse import (
-    accumulate_unpaid, allocate, get_payables, note_payable,
+    accumulate_unpaid, allocate, get_payables, note_counter,
+    note_payable,
     payable_gaps, payable_row)
 from world_sim.world_state import town_population
 from world_sim.wage_service import trace_rows_for_bills
@@ -461,21 +462,6 @@ class HouseholdCashLedger:
         partial cover allowed, no family overdrawn, zero new
         scalars. Returns [(family, town, amount)]. Raises when
         no resolver is wired."""
-        if not getattr(self, "_ba3_off", False):
-            # BA3 (6423): bond no named buyer = unfilled,
-            # no debit/mint, recorded source-leg.
-            rows = getattr(self, "ba3_unfilled_rows", None)
-            if rows is None:
-                rows = self.ba3_unfilled_rows = []
-            rows.append({
-                "day": int(getattr(self, "day", 0)),
-                "towns": [str(t) for t in towns],
-                "kind": "war_bond_buyer",
-                "amount": float(target),
-                "reason": "bond_buyer_unresolved_unfilled",
-                "source_leg_id": (
-                    f"ba3:bond:{int(getattr(self, 'day', 0))}")})
-            return []
         fn = getattr(self, "_families_fn", None)
         if fn is None:
             raise ValueError(
@@ -492,7 +478,10 @@ class HouseholdCashLedger:
                     continue
                 seen.add(entity_id)
                 candidates.append((entity_id, str(town), fam, cash))
-        candidates.sort(key=lambda item: item[0])
+        # 6430 buyer assignment: named cash>0 families in
+        # declaring towns, cash-desc capacity sequential,
+        # entity_id tiebreak; plan sorted id (permutation-id).
+        candidates.sort(key=lambda item: (-item[3], item[0]))
         remaining = float(target)
         plan = []
         for _entity_id, town, fam, cash in candidates:
@@ -501,6 +490,11 @@ class HouseholdCashLedger:
             amount = min(cash, remaining)
             plan.append((fam, town, amount))
             remaining -= amount
+        plan.sort(key=lambda x: str(getattr(x[0], "entity_id", "")))
+        note_counter(self, "bond_routed",
+                     sum(a for _f, _t, a in plan))
+        if remaining > 0:
+            note_counter(self, "bond_payable", remaining)
         return plan
 
     def record_family_bond(
@@ -663,10 +657,6 @@ class HouseholdCashLedger:
         moves; the safety net gates settle() on this answer
         (desired for family/treasury, 0 for retain).
         """
-        if not getattr(self, "_ba3_off", False):
-            # BA3 Q1 (6424): claimant unresolved, payable
-            # destination; settle gated to 0 upstream.
-            return "payable"
         fams: list = []
         try:
             fams = (self.families_by_town() or {}).get(str(town), []) or []
@@ -732,6 +722,17 @@ class HouseholdCashLedger:
                     "treasury_total": 0.0, "unpaid_total": 0.0,
                     "rows": []}
         dest = self.fund_destination(town, kind)
+        if dest == "retain" and desired > 0.0:
+            note_counter(self, "fund_payable", desired)
+            # 6430 residual: no claimant relation, payable only.
+            note_payable(self, payable_row(
+                debtor_class="fund",
+                debtor_id=f"fund:{kind}:{town}",
+                creditor_kind="fund_claimant_unresolved",
+                kind=f"fund_{kind}", original=desired,
+                incurred_day=day,
+                source_leg_id=f"ba3:fund:{town}:{kind}:{day}",
+                town=town))
         rows: List[Dict[str, Any]] = []
         credited_total = 0.0
         treasury_total = 0.0
@@ -769,10 +770,17 @@ class HouseholdCashLedger:
                 fams, key=lambda f: str(getattr(f, "entity_id", "")))
             n = len(fams)
             if n >= 1 and paid > 0.0:
-                share = paid / n
+                # 6430 claimant assignment: members-weighted
+                # (residence+membership relation), sorted id
+                # tiebreak only, paired fund debit upstream.
+                _w = [max(1.0, float(len(getattr(
+                    f, "members", []) or []))) for f in fams]
+                _wt = sum(_w)
+                _acc = 0.0
                 for i, fam in enumerate(fams):
-                    amount = (share if i < n - 1
-                              else paid - share * (n - 1))
+                    amount = (paid * _w[i] / _wt if i < n - 1
+                              else paid - _acc)
+                    _acc += amount
                     fam.cash += amount
                     row = {"day": day, "town": town, "kind": kind,
                            "family_id": str(getattr(
@@ -788,6 +796,7 @@ class HouseholdCashLedger:
                     {"type": "fund_payment_no_family",
                      "day": day, "town": town, "kind": kind,
                      "amount": paid})
+            note_counter(self, "fund_routed", credited_total)
             self.record_fund_payment(
                 day, town, kind, paid, fund_before, fund_after,
                 payin, payee=f"families:{town}",
@@ -1020,6 +1029,19 @@ class HouseholdCashLedger:
                         str(_row.get("town", "")), ([], 0.0))
                     if _net > 0 and _wtot <= 0:
                         _pend["unpaid"] += _net
+                        note_payable(self, payable_row(
+                            debtor_class="employer",
+                            debtor_id=str(_row.get(
+                                "employer_id", "")) or str(
+                                _row.get("town", "")),
+                            creditor_kind=(
+                                "ops_wage_earner_unresolved"),
+                            kind="ops_wage", original=_net,
+                            incurred_day=int(day),
+                            source_leg_id=(
+                                f"ba3:ops_wage:"
+                                f"{_row.get('town', '')}:{day}"),
+                            town=str(_row.get("town", ""))))
                         _net = 0.0
                     _pend["split_recipients"] = len(_ws)
                     _pend["split_top_share"] = (
@@ -1031,40 +1053,13 @@ class HouseholdCashLedger:
                         str(getattr(_ws[0][0], "entity_id", ""))
                         if _ws else "")
                     _town = str(_row.get("town", ""))
-                    if getattr(self, "_ba3_off", False):
-                        _ops_town_net[_town] = (
-                            _ops_town_net.get(_town, 0.0) + _net)
-                        _pend["credited_to_family"] = _net
-                        credited_total += _net
-                    else:
-                        # BA3 Q2: earner unresolved, payable
-                        # per town/day, net intact, no credit.
-                        _pend["credited_to_family"] = 0.0
-                        _pend["split_recipients"] = 0
-                        _pend["split_top_share"] = 0.0
-                        _pend["split_weight"] = "unresolved"
-                        _pend["split_weight_total"] = 0.0
-                        _pend["split_residual_family_id"] = ""
-                        if _net > 0:
-                            _prior = get_payables(self).rows.get(
-                                f"ba3:ops_wage:{_town}:{day}")
-                            _orig = (_net + float(
-                                _prior["original"])
-                                if _prior else _net)
-                            note_payable(self, payable_row(
-                                debtor_class="employer",
-                                debtor_id=str(_row.get(
-                                    "employer_id", "")) or _town,
-                                debtor_kind=(
-                                    "" if _row.get("employer_id")
-                                    else "ops_employer_unresolved"),
-                                creditor_kind=(
-                                    "ops_wage_earner_unresolved"),
-                                kind="ops_wage", original=_orig,
-                                incurred_day=int(day),
-                                source_leg_id=(
-                                    f"ba3:ops_wage:{_town}:{day}"),
-                                town=_town))
+                    # 6430 earner assignment: town families
+                    # members-weighted, employer debit in levy.
+                    _ops_town_net[_town] = (
+                        _ops_town_net.get(_town, 0.0) + _net)
+                    _pend["credited_to_family"] = _net
+                    credited_total += _net
+                    note_counter(self, "ops_routed", _net)
                     continue
                 _fam.cash += _net
                 _pend["credited_to_family"] = _net
@@ -1097,7 +1092,8 @@ class HouseholdCashLedger:
         if getattr(self, "_ba3_off", False):
             return {}
         gaps = payable_gaps(self)
-        if not getattr(self, "ba3_opening", None):
+        if not getattr(self, "ba3_opening", None) and \
+                getattr(get_payables(self), "rows", None):
             gaps["ba3_opening_absent"] = float("inf")
         return gaps
 
@@ -1672,7 +1668,9 @@ class HouseholdCashWorld:
                 if persons_t > 0 else 0.0)
                 for h in households}
         return allocate(float(total), [
-            (h.household_id, float(h.persons))
+            (str(getattr(h, "household_id", "")
+                 or getattr(h, "entity_id", "")),
+             float(getattr(h, "persons", 0.0) or 0.0))
             for h in households])
 
     def _ba3_hh_unpaid(self, h, kind, due, paid,
@@ -1742,8 +1740,7 @@ class HouseholdCashWorld:
             # company cash staff x WAGE_PER_DAY, credit
             # household income proved form, WH 0 named.
             # Payments off: employed-unpaid shadow exact.
-            _pay_live = (bills is not None
-                         and getattr(self, "_ba3_off", False))
+            _pay_live = bills is not None
             _reg = getattr(getattr(self._companies, "registry",
                                    None), "companies", {}) or {}
             for fac_kind in ("stores", "warehouses"):
@@ -2206,8 +2203,7 @@ class HouseholdCashWorld:
                     self.ledger.ba3_shadow_kinds[_k] = (
                         self.ledger.ba3_shadow_kinds.get(_k, 0.0)
                         + float(_r.get("net", 0.0)))
-            _income_live = (not getattr(self, "_income_off", False)
-                            and not _ba3_on)
+            _income_live = not getattr(self, "_income_off", False)
             for h in town_hh:
                 inc = per_working * h.working if _income_live else 0.0
                 if inc:

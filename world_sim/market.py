@@ -5407,11 +5407,49 @@ class MarketWorld:
             else:
                 from world_sim.entity_purse import (
                     accumulate_unpaid, allocate)
-                shares = allocate(float(due), [
-                    (str(getattr(f, "entity_id", "")),
-                     float(len(getattr(f, "members", [])
-                               or [])))
-                    for f in fams])
+                # 6430 capacity waterfill: members-weighted
+                # shares, unpaid re-spread weighted among
+                # families with remaining cash, payable only
+                # residual after all cash exhausted.
+                _weights = {
+                    str(getattr(f, "entity_id", "")): max(
+                        1.0, float(len(getattr(
+                            f, "members", []) or [])))
+                    for f in fams}
+                _paid_by = {str(getattr(f, "entity_id", "")): 0.0
+                            for f in fams}
+                _remaining = float(due)
+                for _round in range(len(fams) + 1):
+                    if _remaining <= 1e-12:
+                        break
+                    _solvent = [f for f in fams if float(
+                        getattr(f, "cash", 0.0)) - _paid_by[
+                            str(getattr(f, "entity_id", ""))]
+                        > 1e-12]
+                    if not _solvent:
+                        break
+                    _shares = allocate(_remaining, [
+                        (str(getattr(f, "entity_id", "")),
+                         _weights[str(getattr(
+                             f, "entity_id", ""))])
+                        for f in _solvent])
+                    _progress = 0.0
+                    for fam in _solvent:
+                        _fid = str(getattr(fam, "entity_id", ""))
+                        _cap = max(0.0, float(getattr(
+                            fam, "cash", 0.0)) - _paid_by[_fid])
+                        _pay = min(_cap, _shares.get(_fid, 0.0))
+                        _paid_by[_fid] += _pay
+                        _progress += _pay
+                    _remaining -= _progress
+                    if _progress <= 1e-12:
+                        break
+                shares = dict(_paid_by)
+                if _remaining > 1e-12 and fams:
+                    _first = min(fams, key=lambda f: str(
+                        getattr(f, "entity_id", "")))
+                    shares[str(getattr(
+                        _first, "entity_id", ""))] += _remaining
                 for fam in fams:
                     share = shares.get(
                         str(getattr(fam, "entity_id", "")), 0.0)
