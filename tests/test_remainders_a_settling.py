@@ -171,15 +171,19 @@ def test_successor_food_rows_live_r19_drops(live):
         assert sales and math.fsum(r["qty"] for r in sales) > 0, \
             seed
         towns = {r["town"] for r in sales}
-        # 6438 re-anchor: ops wage credit mover (matrix
-        # ops-off 3P, maint/tenant/both-off 3F). Exact towns
-        # per seed, store-sale event rows present.
+        # 6439 re-anchor: successor contract stock claim
+        # restores food store flow (6438: seed24 towns1
+        # sales2 epsilon qty). Exact towns/rows per seed,
+        # qty + paid material both seeds.
         if seed == 20261024:
-            assert len(towns) == 1 and len(sales) == 2, \
-                (seed, towns, len(sales))
+            assert towns == {"Corshire", "Wenland"} \
+                and len(sales) == 37, (seed, towns, len(sales))
+            assert math.fsum(r["qty"] for r in sales) > 700.0
         else:
-            assert len(towns) == 3, (seed, towns)
+            assert towns == {"Corshire", "Fenley", "Wenland"} \
+                and len(sales) == 393, (seed, towns, len(sales))
             assert math.fsum(r["qty"] for r in sales) > 1000.0
+        assert math.fsum(r.get("paid", 0.0) for r in sales) > 0
 
 
 def test_lane_a_off_parent_form():
