@@ -537,14 +537,22 @@ class HousingWorld:
         banks = [i for i in self.inst.institutions
                  if i.kind == "bank" and i.status == "operating"
                  and i.town == town]
-        if not ba3_off(self):
-            if banks:
-                note_counter(self, "housing_bank_unresolved")
+        if ba3_off(self):
+            idx = getattr(self, "_step_banks_by_town", None)
+            if idx is not None:
+                return idx.get(town)
+            return banks[0] if banks else None
+        if not banks:
             return None
-        idx = getattr(self, "_step_banks_by_town", None)
-        if idx is not None:
-            return idx.get(town)
-        return banks[0] if banks else None
+        assign = getattr(self, "_ba3_bank_assign", None)
+        if assign is None:
+            assign = self._ba3_bank_assign = {}
+        cur = next((i for i in banks if i.entity_id == assign.get(town)), None)
+        if cur is not None:
+            return cur
+        cur = min(banks, key=lambda i: (-float(getattr(i, "cash", 0.0)), str(i.entity_id)))
+        assign[town] = cur.entity_id
+        return cur
 
     def _bank_by_id(self, bank_id: str):
         idx = getattr(self, "_step_banks_by_id", None)
@@ -1197,10 +1205,11 @@ class HousingWorld:
                 gaps.append(f"{fam.name}: no household budget")
                 continue
             from world_sim.entity_purse import ba3_off as _b3v
-            _inc = budget.income_total if _b3v(self) else 0.0
-            _sp = budget.spending_total if _b3v(self) else 0.0
+            _inc = budget.income_total if _b3v(self) else float(getattr(budget,"income_paid_total",0.0))
+            _sp = budget.spending_total if _b3v(self) else float(getattr(budget,"spending_paid_total",0.0))
+            _tax = budget.tax_total if _b3v(self) else float(getattr(budget,"tax_paid_total",0.0))
             expected = (fam.cash_start + _inc
-                        - _sp - budget.tax_total
+                        - _sp - _tax
                         + fam.dividends_total - fam.share_purchases
                         + fam.share_sales
                         - self.fam_down.get(fam.entity_id, 0.0)

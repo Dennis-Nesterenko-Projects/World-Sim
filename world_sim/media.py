@@ -633,6 +633,7 @@ class MediaWorld:
         cands.sort(key=lambda c: (-c.cash, c.entity_id))
         sponsor = cands[0]
         sponsor.cash -= MEDIA_SEED
+        sponsor.sponsor_seed_out_total = float(getattr(sponsor, "sponsor_seed_out_total", 0.0)) + MEDIA_SEED
         medium = self._medium_for_town(town)
         name = f"{town} {medium.capitalize()} News"
         comp = Company(
@@ -689,6 +690,7 @@ class MediaWorld:
         cands.sort(key=lambda c: (-c.cash, c.entity_id))
         sponsor = cands[0]
         sponsor.cash -= MEDIA_SEED
+        sponsor.sponsor_seed_out_total = float(getattr(sponsor, "sponsor_seed_out_total", 0.0)) + MEDIA_SEED
         medium = self._medium_for_town(town)
         stance = niches[0]
         name = f"{town} {medium.capitalize()} News ({stance})"

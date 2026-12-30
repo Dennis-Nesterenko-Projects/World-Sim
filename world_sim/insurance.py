@@ -686,6 +686,7 @@ class InsuranceWorld:
         cause = max(sorted({l.loss_type for l in hist}),
                     key=lambda t: sum(1 for l in hist if l.loss_type == t)) if hist else "court"
         sponsor.cash -= SEED_CAPITAL
+        sponsor.sponsor_seed_out_total = float(getattr(sponsor, "sponsor_seed_out_total", 0.0)) + SEED_CAPITAL
         comp = Company(
             entity_id=self.registry._next_id("company"),
             name=f"{town} Insurance — {cause}", town=town,
@@ -1090,10 +1091,11 @@ class InsuranceWorld:
                 gaps.append(f"{fam.name}: no household budget")
                 continue
             from world_sim.entity_purse import ba3_off as _b3v
-            _inc = budget.income_total if _b3v(self) else 0.0
-            _sp = budget.spending_total if _b3v(self) else 0.0
+            _inc = budget.income_total if _b3v(self) else float(getattr(budget,"income_paid_total",0.0))
+            _sp = budget.spending_total if _b3v(self) else float(getattr(budget,"spending_paid_total",0.0))
+            _tax = budget.tax_total if _b3v(self) else float(getattr(budget,"tax_paid_total",0.0))
             expected = (fam.cash_start + _inc
-                        - _sp - budget.tax_total
+                        - _sp - _tax
                         + fam.dividends_total - fam.share_purchases
                         + fam.share_sales
                         - self.housing.fam_down.get(fam.entity_id, 0.0)

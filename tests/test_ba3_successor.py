@@ -147,21 +147,25 @@ def test_relocation_checkpoint_round_trip_state():
 
 
 def test_counters_property_vehicle_housing_unresolved():
+    # BA3 6435: assignment supersedes unresolved resolvers;
+    # named firm/bank returned, no unresolved counter.
     from world_sim.property import PropertyWorld
     from world_sim.housing import HousingWorld
     pw = PropertyWorld.__new__(PropertyWorld)
-    pw.firms = [NS(town="T", role="broker", status="operating")]
-    pw.inst = NS(institutions=[NS(kind="bank", status="operating",
-                                  town="T")])
-    assert pw._firm_for_town("T", "broker") is None
-    assert pw._bank_for_town("T") is None
-    assert pw.ba3_remedy_counters["property_firm_unresolved"] > 0
-    assert pw.ba3_remedy_counters["property_bank_unresolved"] > 0
+    firm = NS(town="T", role="broker", status="operating",
+              company_id="comp_1")
+    pw.firms = [firm]
+    pw.registry = NS(companies={"comp_1": NS(cash=100.0)})
+    bank = NS(kind="bank", status="operating", town="T",
+              entity_id="bank_1", cash=100.0)
+    pw.inst = NS(institutions=[bank])
+    assert pw._firm_for_town("T", "broker") is firm
+    assert pw._bank_for_town("T") is bank
+    assert not getattr(pw, "ba3_remedy_counters", {})
     hw = HousingWorld.__new__(HousingWorld)
-    hw.inst = NS(institutions=[NS(kind="bank", status="operating",
-                                  town="T")])
-    assert hw._bank_for_town("T") is None
-    assert hw.ba3_remedy_counters["housing_bank_unresolved"] > 0
+    hw.inst = NS(institutions=[bank])
+    assert hw._bank_for_town("T") is bank
+    assert not getattr(hw, "ba3_remedy_counters", {})
 
 
 def test_water_fill_shortfall_payable_counter():
@@ -198,8 +202,9 @@ def test_live_counters_maint_rent_property_sponsor():
         if c:
             found.update(c)
         stack.extend(vars(o).values())
+    # BA3 6435: sponsor assignment forms firms, counter gone.
+    assert found.get("property_sponsor_unfilled", 0.0) == 0.0
     for name in ("housing_maint_sink_blocked",
                  "family_rent_mint_blocked",
-                 "property_sponsor_unfilled",
                  "deposit_bank_unresolved"):
         assert found.get(name, 0.0) > 0, name

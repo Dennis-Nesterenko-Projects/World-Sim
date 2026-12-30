@@ -1162,10 +1162,11 @@ class FamiliesWorld:
                 gaps.append(f"{fam.name}: no household budget")
                 continue
             from world_sim.entity_purse import ba3_off as _off
-            _inc = budget.income_total if _off(self) else 0.0
-            _sp = budget.spending_total if _off(self) else 0.0
+            _inc = budget.income_total if _off(self) else float(getattr(budget,"income_paid_total",0.0))
+            _sp = budget.spending_total if _off(self) else float(getattr(budget,"spending_paid_total",0.0))
+            _tax = budget.tax_total if _off(self) else float(getattr(budget,"tax_paid_total",0.0))
             expected = (fam.cash_start + _inc
-                        - _sp - budget.tax_total
+                        - _sp - _tax
                         + fam.dividends_total - fam.share_purchases
                         + fam.share_sales
                         - fam.vehicle_purchase_total

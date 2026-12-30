@@ -137,6 +137,10 @@ class HouseholdBudget:
     tax_total: float = 0.0
     savings_total: float = 0.0  # income - spending - tax, cumulative
     deposits_total: float = 0.0  # cumulative deposited (gross)
+    # BA3 6435 paired book legs: cash actually moved.
+    income_paid_total: float = 0.0
+    spending_paid_total: float = 0.0
+    tax_paid_total: float = 0.0
     dividends_total: float = 0.0  # tracked on the family itself
 
 
@@ -396,6 +400,8 @@ class BudgetLayer:
             note_counter(self, "spending_sink_blocked", spending - _sp_paid)
         budget.income_total += income
         budget.spending_total += spending
+        budget.income_paid_total = float(getattr(budget,"income_paid_total",0.0))+_inc_paid
+        budget.spending_paid_total = float(getattr(budget,"spending_paid_total",0.0))+_sp_paid
         for kind, share in SPEND_SPLIT.items():
             budget.spending_by_kind[kind] += spending * share
         budget.tax_total += tax
@@ -434,6 +440,7 @@ class BudgetLayer:
             _paired = sum(s for g, s in targets
                           if self.gov.governments.get(g) is not None)
             family.cash -= tax * _paired
+            budget.tax_paid_total = float(getattr(budget,"tax_paid_total",0.0))+tax*_paired
             for gid, share in targets:
                 gov = self.gov.governments.get(gid)
                 if gov is not None:

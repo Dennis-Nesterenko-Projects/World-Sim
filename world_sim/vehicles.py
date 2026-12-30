@@ -1130,6 +1130,9 @@ class VehiclesWorld:
         _cands = [f for f in self._under_cap_families(town)
                   if f.cash >= price]
         if _cands:
+            if bool(getattr(getattr(self, "cw", None),
+                            "_ba3_off_flag", False)):
+                return _cands[0]
             return min(_cands, key=lambda f: (
                 -float(f.cash), str(f.entity_id)))
         from world_sim.entity_purse import note_counter
@@ -1150,6 +1153,15 @@ class VehiclesWorld:
         recs = getattr(self, "vehicle_shortfall_records", None)
         if recs is None:
             recs = self.vehicle_shortfall_records = []
+        _unfilled = getattr(self, "ba3_unfilled_rows", None)
+        if _unfilled is None:
+            _unfilled = self.ba3_unfilled_rows = []
+        _unfilled.append({
+            "day": int(getattr(self, "day", 0)), "town": town,
+            "kind": kind,
+            "family_id": fam.entity_id if fam is not None else "",
+            "amount": float(amount), "reason": reason,
+            "source_leg_id": f"ba3:vehicle_unfilled:{town}:{kind}:{int(getattr(self, chr(100)+chr(97)+chr(121), 0))}"})
         recs.append({
             "family_id": fam.entity_id if fam is not None else "none",
             "town": town,
@@ -1339,9 +1351,13 @@ class VehiclesWorld:
             if not fams:
                 continue
             _cands = [f for f in fams if f.cash >= price]
-            fam = (min(_cands, key=lambda f: (
-                -float(f.cash), str(f.entity_id)))
-                if _cands else None)
+            if bool(getattr(getattr(self, "cw", None),
+                            "_ba3_off_flag", False)):
+                fam = _cands[0] if _cands else None
+            else:
+                fam = (min(_cands, key=lambda f: (
+                    -float(f.cash), str(f.entity_id)))
+                    if _cands else None)
             if fam is None:
                 self._record_vehicle_shortfall(
                     fams[0], town, None, "vehicle_order_shortfall",

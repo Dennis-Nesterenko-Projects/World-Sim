@@ -205,7 +205,7 @@ def test_live_shadow_existence_and_identities():
         v["paid"] for k, v in agg.items()
         if k not in ("income", "store_warehouse_payroll",
                      "food_socket", "food_free_draw_priced",
-                     "employed_unpaid_fte",
+                     "employed_unpaid_fte", "store_payroll_arrears",
                      "withholding_destroyed",
                      "power_interface_minted",
                      # Step 4 TRADE (6288): firm claim, not

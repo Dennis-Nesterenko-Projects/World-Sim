@@ -1787,6 +1787,7 @@ class BorderCoreWorld:
                 cash_start=CB_SEED, formed_day=self.day)
             reg.add(comp)
             sponsor.cash -= CB_SEED
+            sponsor.sponsor_seed_out_total = float(getattr(sponsor, "sponsor_seed_out_total", 0.0)) + CB_SEED
             self._mirror_distributor_cash(sponsor.entity_id, -CB_SEED)
             self.cb_seed_out_total += CB_SEED
             self.cb_seed_in_total += CB_SEED

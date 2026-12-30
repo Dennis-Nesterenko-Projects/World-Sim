@@ -2069,7 +2069,9 @@ class ConstructionWorld:
             take = min(want - drawn, float(fac.stock.get(good, 0.0)))
             if take <= 0.0:
                 continue
-            fac.stock[good] = float(fac.stock.get(good, 0.0)) - take
+            _new_stock = float(fac.stock.get(good, 0.0)) - take
+            assert _new_stock >= -1e-9, _new_stock
+            fac.stock[good] = 0.0 if _new_stock < 0.0 else _new_stock
             fac.sold[good] = fac.sold.get(good, 0.0) + take
             _row = {
                 "day": self.day, "facility_id": fac.entity_id,

@@ -455,9 +455,25 @@ class TransportWorld:
             f"${ACCOM_SEED:,.2f} seed capital)")
 
     def _step_formation(self) -> None:
+        # BA3 6435: sponsor seed debits are paired book legs
+        # on the sponsor wrapper (backbone_out), never silent.
+        _before = {}
+        for _w in list(self.companies) + list(self.accommodations):
+            _c = self.registry.companies.get(_w.company_id)
+            if _c is not None:
+                _before[_w.company_id] = _c.cash
         for town in sorted(TOWNS):
             self._try_form_company(town)
             self._try_form_accom(town)
+        for _w in list(self.companies) + list(self.accommodations):
+            if True:
+                _c = self.registry.companies.get(_w.company_id)
+                if _c is not None:
+                    _d = _c.cash - _before.get(_w.company_id, _w.seed_capital)
+                    if _d < 0:
+                        _w.backbone_out_total += -_d
+                    elif _d > 0:
+                        _w.backbone_in_total += _d
         for tc in list(self.companies):
             if tc.status != "building":
                 continue
@@ -869,7 +885,8 @@ class TransportWorld:
                 continue
             expected = (tc.seed_capital + tc.revenue_total - tc.wages_total
                         - tc.maint_total - tc.fuel_total - tc.vehicle_cost_total
-                        - tc.taxes_total + tc.backbone_in_total - tc.backbone_out_total)
+                        - tc.taxes_total + tc.backbone_in_total - tc.backbone_out_total
+                        - float(getattr(comp, "sponsor_seed_out_total", 0.0)))
             if tc.status != "closed" and abs(comp.cash - expected) > 1.0:
                 gaps.append(f"{comp.name}: transport balance off by "
                             f"${comp.cash - expected:,.2f} (cash ${comp.cash:,.2f}, "
@@ -887,7 +904,8 @@ class TransportWorld:
                 continue
             expected = (acc.seed_capital + acc.revenue_total - acc.wages_total
                         - acc.maint_total - acc.taxes_total
-                        + acc.backbone_in_total - acc.backbone_out_total)
+                        + acc.backbone_in_total - acc.backbone_out_total
+                        - float(getattr(comp, "sponsor_seed_out_total", 0.0)))
             if acc.status != "closed" and abs(comp.cash - expected) > 1.0:
                 gaps.append(f"{comp.name}: accommodation balance off by "
                             f"${comp.cash - expected:,.2f} (cash ${comp.cash:,.2f}, "
