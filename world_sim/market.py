@@ -246,7 +246,8 @@ SUCCESSOR_BLOCK_REASONS = (
     "cond1", "existing", "warehouse_stock", "store_capacity",
     "no_sellers", "headroom", "no_clearing", "storage_rate")
 FORMATION_WAIT_REASONS = (
-    "no_flow", "headroom", "no_sellers", "no_sponsor")
+    "no_flow", "headroom", "no_sellers", "no_sponsor",
+    "pending_premises")
 # Tax incidence (register 6139): goods bought for resale in the
 # same form carry no _transfer tax; final consumption is taxed
 # once, buyer-borne (successor retail today); intermediate
@@ -3085,8 +3086,11 @@ class MarketWorld:
                         supply - demand, reg,
                         live_flow_surplus=_live_surplus)
                     if _scan["live_surplus"]:
-                        _formed = self._form_distributor(
-                            town, good, day, reg, _scan)
+                        _formed = (
+                            self._record_pending_wait(_scan)
+                            if self._formation_pending(town, good)
+                            else self._form_distributor(
+                                town, good, day, reg, _scan))
                         _scan["formed"] = _formed
                         self.niche_scans.append(_scan)
                         dist = self._distributor_for(town, good)
@@ -4733,6 +4737,31 @@ class MarketWorld:
             if d.town == town and d.good == good and d.status == "operating":
                 return d
         return None
+
+    def _formation_pending(self, town: str, good: str) -> bool:
+        """BA1: a distributor for (town, good) is already
+        operating or pending premises, so a niche pass is not
+        a formation attempt and not a sponsor/staff wait --
+        formation is already in progress. Call sites record
+        the named pending_premises wait on the scan and do
+        not call _form_distributor, whose silent guard return
+        otherwise reads as an unrecorded third outcome
+        (register 6433). Under _ba1_off the parent behaviour
+        stands: no suppression."""
+        if getattr(self, "_ba1_off", False):
+            return False
+        return any(
+            d.town == town and d.good == good
+            and d.status in ("operating", "pending")
+            for d in self.distributors.values())
+
+    def _record_pending_wait(self, scan) -> bool:
+        if not getattr(self, "_sponsor_off", False):
+            scan["wait_reason"] = "pending_premises"
+            self._sponsor_counter(
+                "formation_wait_counts",
+                FORMATION_WAIT_REASONS, "pending_premises")
+        return False
 
 
     # -- successor S1 wholesale (register 6125/6129/6130) --------
@@ -6971,21 +7000,16 @@ class MarketWorld:
                         and scan["cond4"])
                         or scan["formation_path"]
                         == "intermediation-shortage"):
-                    formed = self._form_distributor(
-                        town, good, day, reg, scan)
+                    formed = (
+                        self._record_pending_wait(scan)
+                        if self._formation_pending(town, good)
+                        else self._form_distributor(
+                            town, good, day, reg, scan))
                     scan["formed"] = formed
                 self.niche_scans.append(scan)
 
     def _form_distributor(self, town: str, good: str, day: int, reg,
                           scan: Dict[str, object]) -> bool:
-        # BA1: a pending (premises-building) distributor blocks
-        # a second formation for the same town-good; parent
-        # scan only saw operating distributors.
-        if not getattr(self, "_ba1_off", False) and any(
-                d.town == town and d.good == good
-                and d.status in ("operating", "pending")
-                for d in self.distributors.values()):
-            return False
         # Sponsor lane order (6202-6204), kept honest: job
         # condition first, then picker, then hire, then debit.
         # A headroom failure therefore takes no cash from
@@ -7000,6 +7024,14 @@ class MarketWorld:
                     "formation_wait_counts",
                     FORMATION_WAIT_REASONS, reason)
             return False
+
+        # BA1: a pending (premises-building) distributor blocks
+        # a second formation for the same town-good; parent
+        # scan only saw operating distributors. Named wait,
+        # never silent (register 6433): call sites suppress
+        # the attempt entirely, this guard covers direct calls.
+        if self._formation_pending(town, good):
+            return _wait("pending_premises")
 
         if not _off and _path != "warehouse-channel":
             # Job-existence condition, flow paths only. Zero is
