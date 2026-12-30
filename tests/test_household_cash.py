@@ -152,11 +152,14 @@ def test_g6_family_payers_spread_until_covered():
     world.ledger = SimpleNamespace(); world.day = 1
     world._families_by_town = lambda: {TOWN_IRON: [fam3, fam1, fam2]}
     payers = world._family_payers_for_town(TOWN_IRON, 25.0)
-    # 6427 obsolete entity-order: equal members pro-rata
-    assert sorted((f.entity_id, round(p, 6)) for f, p in payers) == [
-        ("family_0001", round(25.0 / 3, 6)),
-        ("family_0002", round(25.0 / 3, 6)),
-        ("family_0003", round(25.0 / 3, 6))]
+    # 6432 obsolete pro-rata form: 6430 cash-desc capacity
+    # assignment, fam3 (cash 100) covers 25 alone; input order
+    # permuted, result identical (attribute rule).
+    assert [(f.entity_id, p) for f, p in payers] == [("family_0003", 25.0)]
+    world._families_by_town = lambda: {TOWN_IRON: [fam1, fam2, fam3]}
+    assert [(f.entity_id, p) for f, p in
+            world._family_payers_for_town(TOWN_IRON, 25.0)] == [
+        ("family_0003", 25.0)]
     assert abs(sum(p for _, p in payers) - 25.0) <= 1e-9
     assert world._family_payers_for_town(TOWN_IRON, 200.0) == []
     assert world._family_payers_for_town("NoSuchTown", 25.0) == []

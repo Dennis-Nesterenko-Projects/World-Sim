@@ -77,8 +77,10 @@ PARENT_TRUST_MD5 = {20261024: "9e87b0ae3da0ec4e5d1c1992bce72f87",
 # control. Seed 20261024: 0 closures, 0 fires, pin exact enabled.
 # S2 now asserts the pin as the sink-disabled control anchor plus
 # fire/divergence/debit/direction invariants; no tolerance.
-BUILD_TRUST_MD5 = {20261024: "b5ed36ec763b92672e1e1ee84ae771e0",
-                   20261025: "1594fa88778f2ee34b69e40255ec1778"}
+# 6432 re-pin: repair sink removal (payable-unpaid, cash retained)
+# moved anchor trajectory; checker-derived both seeds.
+BUILD_TRUST_MD5 = {20261024: "774d8ba5b518ce057f918616a0a681b9",
+                   20261025: "27425f62c532dffd147adb85511a8ef2"}
 PARENT_TRADE_MD5 = {20261024: "2deca9cd5ac2c45bdb8a77837d3a2394",
                     20261025: "5b5097c320cb7aba5c2f726ff36fd27b"}
 PARENT_TRADE_TOTALS = {20261024: (19046, 298),
