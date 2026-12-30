@@ -1070,30 +1070,6 @@ class VehiclesWorld:
         """
         if fam is None or amount <= 0.0:
             return False
-        if kind == "vehicle_repair" and not bool(getattr(
-                getattr(self, "cw", None), "_ba3_off_flag", False)):
-            # 6430 repair payee assignment: debit owner family,
-            # payable row paid=amount (named vehicle leg),
-            # provider credit when operator record exists.
-            if fam.cash < amount:
-                return False
-            fam.cash -= amount
-            fam.vehicle_repair_total += amount
-            from world_sim.entity_purse import note_payable, payable_row
-            _row = payable_row(
-                debtor_class="family", debtor_id=str(fam.entity_id),
-                creditor_kind="vehicle_repair_provider_unresolved",
-                kind=str(kind), original=float(amount),
-                incurred_day=int(getattr(self, "day", 0)),
-                source_leg_id=(
-                    f"ba3:vehicle_own_cost:{vehicle_id}:"
-                    f"{kind}:{int(getattr(self, 'day', 0))}"),
-                town=str(getattr(fam, "town", "")))
-            _row["paid"] = float(amount)
-            _row["outstanding"] = 0.0
-            _row["arrears_state"] = "settled"
-            note_payable(self, _row)
-            return True
         if not bool(getattr(getattr(self, "cw", None),
                             "_ba3_off_flag", False)):
             # BA3 Q5 (6424): own-cost is a payable, not a
@@ -1114,6 +1090,8 @@ class VehiclesWorld:
                 fam.vehicle_maint_total += amount
             elif kind == "vehicle_repair":
                 fam.vehicle_repair_total += amount
+            from world_sim.entity_purse import note_counter
+            note_counter(self, "vehicle_own_cost_payable", amount)
             return True
         if fam.cash < amount:
             return False

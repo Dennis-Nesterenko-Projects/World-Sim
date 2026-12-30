@@ -41,6 +41,9 @@ def test_bond_cash_desc_permutation_identical():
         plan = led.bond_payers(["T"], 6000.0)
         plans.append([(f.entity_id,a) for f,_t,a in plan])
         assert led.ba3_remedy_counters["bond_routed"] == 6000.0
+        led.bond_payers(["T"], 20000.0)
+        assert led.ba3_remedy_counters["bond_unfilled"] == 5000.0
+        assert "bond_payable" not in led.ba3_remedy_counters
     assert plans[0] == plans[1] == [("fa",6000.0)]
 
 def test_shadow_income_credited_waterfall():
@@ -50,12 +53,13 @@ def test_shadow_income_credited_waterfall():
     assert hh[0].cash == 29.0
     assert [r for r in rows if r["kind"]=="income"][0]["paid"] == 25.0
 
-def test_vehicle_repair_debit_payable_paid():
+def test_vehicle_repair_payable_unpaid_cash_unchanged():
     from world_sim.vehicles import VehiclesWorld
     w = VehiclesWorld.__new__(VehiclesWorld); w.day=1; w.cw=NS()
     fam = NS(entity_id="f1",town="T",cash=100.0,
              vehicle_maint_total=0.0,vehicle_repair_total=0.0)
     assert w._family_own_cost(fam,15.0,"vehicle_repair","v1")
-    assert fam.cash == 85.0
+    assert fam.cash == 100.0
     row = get_payables(w).to_rows()[0]
-    assert row["paid"] == 15.0 and row["outstanding"] == 0.0
+    assert row["paid"] == 0.0 and row["outstanding"] == 15.0
+    assert w.ba3_remedy_counters["vehicle_own_cost_payable"] == 15.0

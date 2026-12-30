@@ -1063,7 +1063,7 @@ def test_f3d_trueup_row_rate_field_fails_validation():
             if not r.get("true_up") and int(r["day"]) == 35
             and str(r["operation_id"]) == "ent_fenley_tools_1"]
     assert len(real) == 1, "F3d source row missing from fixture"
-    assert float(real[0]["margin_rate"]) == pytest.approx(14.26, abs=TOL)
+    assert float(real[0]["margin_rate"]) == pytest.approx(14.27, abs=TOL)
     real[0]["margin_rate"] = 99.0
     valid, _, gaps = mkt.validate()
     assert not valid

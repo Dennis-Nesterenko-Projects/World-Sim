@@ -494,7 +494,8 @@ class HouseholdCashLedger:
         note_counter(self, "bond_routed",
                      sum(a for _f, _t, a in plan))
         if remaining > 0:
-            note_counter(self, "bond_payable", remaining)
+            # residual is unfilled target only, not a liability row
+            note_counter(self, "bond_unfilled", remaining)
         return plan
 
     def record_family_bond(
