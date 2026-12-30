@@ -531,8 +531,10 @@ class PropertyWorld:
         if sponsor is None:
             return
         sponsor.cash -= seed
-        sponsor.sponsor_seed_out_total = float(getattr(
-            sponsor, "sponsor_seed_out_total", 0.0)) + seed
+        from world_sim.entity_purse import ba3_off as _b3s
+        if not _b3s(self):
+            sponsor.sponsor_seed_out_total = float(getattr(
+                sponsor, "sponsor_seed_out_total", 0.0)) + seed
         name = f"{town} Property Management" if role == "management" \
             else f"{town} Realty"
         kind = "property_management" if role == "management" \

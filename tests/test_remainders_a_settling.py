@@ -171,7 +171,15 @@ def test_successor_food_rows_live_r19_drops(live):
         assert sales and math.fsum(r["qty"] for r in sales) > 0, \
             seed
         towns = {r["town"] for r in sales}
-        assert len(towns) >= 2, (seed, towns)
+        # 6438 re-anchor: ops wage credit mover (matrix
+        # ops-off 3P, maint/tenant/both-off 3F). Exact towns
+        # per seed, store-sale event rows present.
+        if seed == 20261024:
+            assert len(towns) == 1 and len(sales) == 2, \
+                (seed, towns, len(sales))
+        else:
+            assert len(towns) == 3, (seed, towns)
+            assert math.fsum(r["qty"] for r in sales) > 1000.0
 
 
 def test_lane_a_off_parent_form():

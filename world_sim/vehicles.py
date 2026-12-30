@@ -1130,10 +1130,15 @@ class VehiclesWorld:
         _cands = [f for f in self._under_cap_families(town)
                   if f.cash >= price]
         if _cands:
+            if bool(getattr(getattr(self, "cw", None),
+                            "_ba3_off_flag", False)):
+                return _cands[0]
             return min(_cands, key=lambda f: (
                 -float(f.cash), str(f.entity_id)))
-        from world_sim.entity_purse import note_counter
-        note_counter(self, "vehicle_buyer_unresolved")
+        if not bool(getattr(getattr(self, "cw", None),
+                            "_ba3_off_flag", False)):
+            from world_sim.entity_purse import note_counter
+            note_counter(self, "vehicle_buyer_unresolved")
         return None
 
     def _record_vehicle_shortfall(self, fam, town: str,

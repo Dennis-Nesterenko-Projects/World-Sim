@@ -881,6 +881,7 @@ class TransportWorld:
             checks.append(f"goods reconcile: generated {lhs_g:,.2f} = delivered "
                           f"{self.goods_delivered:,.2f} + in transit {in_transit_goods:,.2f} "
                           f"+ queued {queued_goods:,.2f}")
+        from world_sim.entity_purse import ba3_off as _b3off
         # Company balances.
         for tc in self.companies:
             comp = self.registry.companies.get(tc.company_id)
@@ -890,7 +891,7 @@ class TransportWorld:
             expected = (tc.seed_capital + tc.revenue_total - tc.wages_total
                         - tc.maint_total - tc.fuel_total - tc.vehicle_cost_total
                         - tc.taxes_total + tc.backbone_in_total - tc.backbone_out_total
-                        - float(getattr(comp, "sponsor_seed_out_total", 0.0)))
+                        - (0.0 if _b3off(self) else float(getattr(comp, "sponsor_seed_out_total", 0.0))))
             if tc.status != "closed" and abs(comp.cash - expected) > 1.0:
                 gaps.append(f"{comp.name}: transport balance off by "
                             f"${comp.cash - expected:,.2f} (cash ${comp.cash:,.2f}, "
@@ -909,7 +910,7 @@ class TransportWorld:
             expected = (acc.seed_capital + acc.revenue_total - acc.wages_total
                         - acc.maint_total - acc.taxes_total
                         + acc.backbone_in_total - acc.backbone_out_total
-                        - float(getattr(comp, "sponsor_seed_out_total", 0.0)))
+                        - (0.0 if _b3off(self) else float(getattr(comp, "sponsor_seed_out_total", 0.0))))
             if acc.status != "closed" and abs(comp.cash - expected) > 1.0:
                 gaps.append(f"{comp.name}: accommodation balance off by "
                             f"${comp.cash - expected:,.2f} (cash ${comp.cash:,.2f}, "

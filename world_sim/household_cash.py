@@ -481,7 +481,10 @@ class HouseholdCashLedger:
         # 6430 buyer assignment: named cash>0 families in
         # declaring towns, cash-desc capacity sequential,
         # entity_id tiebreak; plan sorted id (permutation-id).
-        candidates.sort(key=lambda item: (-item[3], item[0]))
+        if getattr(self, "_ba3_off", False):
+            candidates.sort(key=lambda item: item[0])
+        else:
+            candidates.sort(key=lambda item: (-item[3], item[0]))
         remaining = float(target)
         plan = []
         for _entity_id, town, fam, cash in candidates:
@@ -490,12 +493,12 @@ class HouseholdCashLedger:
             amount = min(cash, remaining)
             plan.append((fam, town, amount))
             remaining -= amount
-        plan.sort(key=lambda x: str(getattr(x[0], "entity_id", "")))
-        note_counter(self, "bond_routed",
-                     sum(a for _f, _t, a in plan))
-        if remaining > 0:
-            # residual is unfilled target only, not a liability row
-            note_counter(self, "bond_unfilled", remaining)
+        if not getattr(self, "_ba3_off", False):
+            plan.sort(key=lambda x: str(getattr(x[0], "entity_id", "")))
+            note_counter(self, "bond_routed",
+                         sum(a for _f, _t, a in plan))
+            if remaining > 0:
+                note_counter(self, "bond_unfilled", remaining)
         return plan
 
     def record_family_bond(
@@ -723,7 +726,7 @@ class HouseholdCashLedger:
                     "treasury_total": 0.0, "unpaid_total": 0.0,
                     "rows": []}
         dest = self.fund_destination(town, kind)
-        if dest == "retain" and desired > 0.0:
+        if dest == "retain" and desired > 0.0 and not getattr(self, "_ba3_off", False):
             note_counter(self, "fund_payable", desired)
             # 6430 residual: no claimant relation, payable only.
             note_payable(self, payable_row(
@@ -774,14 +777,24 @@ class HouseholdCashLedger:
                 # 6430 claimant assignment: members-weighted
                 # (residence+membership relation), sorted id
                 # tiebreak only, paired fund debit upstream.
-                _w = [max(1.0, float(len(getattr(
-                    f, "members", []) or []))) for f in fams]
-                _wt = sum(_w)
-                _acc = 0.0
-                for i, fam in enumerate(fams):
-                    amount = (paid * _w[i] / _wt if i < n - 1
+                if getattr(self, "_ba3_off", False):
+                    _share = paid / n
+                    _amounts = [_share if i < n - 1
+                                else paid - _share * (n - 1)
+                                for i in range(n)]
+                else:
+                    _w = [max(1.0, float(len(getattr(
+                        f, "members", []) or []))) for f in fams]
+                    _wt = sum(_w)
+                    _acc = 0.0
+                    _amounts = []
+                    for i in range(n):
+                        _a = (paid * _w[i] / _wt if i < n - 1
                               else paid - _acc)
-                    _acc += amount
+                        _acc += _a
+                        _amounts.append(_a)
+                for i, fam in enumerate(fams):
+                    amount = _amounts[i]
                     fam.cash += amount
                     row = {"day": day, "town": town, "kind": kind,
                            "family_id": str(getattr(
@@ -797,7 +810,8 @@ class HouseholdCashLedger:
                     {"type": "fund_payment_no_family",
                      "day": day, "town": town, "kind": kind,
                      "amount": paid})
-            note_counter(self, "fund_routed", credited_total)
+            if not getattr(self, "_ba3_off", False):
+                note_counter(self, "fund_routed", credited_total)
             self.record_fund_payment(
                 day, town, kind, paid, fund_before, fund_after,
                 payin, payee=f"families:{town}",
