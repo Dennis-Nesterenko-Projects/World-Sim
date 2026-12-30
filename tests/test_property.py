@@ -213,10 +213,12 @@ def test_landlord_rent_personal_tax_not_corporate():
     rate = (personal_daily_tax_per_worker(fam.tier)
             / PERSONAL_INCOME_BY_TIER[fam.tier])
     tax = (gross - fee) * rate
-    # BA3 Q3: tenant unnamed, no credit/fee/tax; payable net.
+    # BA3 6436: rent payable net (tenant named); maintenance
+    # cash-settled fam -> management firm, paired $0.20 legs.
     assert unit.fees_total == 0.0 and unit.rent_tax_total == 0.0
-    assert fam.cash == cash_before
-    assert comp.cash == comp_cash_before
+    assert abs(fam.cash - (cash_before - 0.20)) < 1e-9
+    assert abs(comp.cash - (comp_cash_before + 0.20)) < 1e-9
+    assert abs(unit.maintenance_total - 0.20) < 1e-9
     from world_sim.entity_purse import get_payables
     rows = [r for r in get_payables(w).to_rows()
             if r["kind"] == "property_rent"]

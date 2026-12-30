@@ -274,6 +274,7 @@ class LandlordUnit:
     rent_tax_total: float = 0.0
     fees_total: float = 0.0
     maintenance_total: float = 0.0
+    tenant_household_id: str = ""
 
 
 @dataclass
@@ -419,6 +420,11 @@ class PropertyWorld:
             (h for h in households
              if h.town == lunit.town and h.tenure == "renter"),
             key=lambda h: str(h.household_id))
+        claimed = {str(getattr(u, "tenant_household_id", "") or "")
+                   for u in getattr(self, "landlord_units", {}).values()
+                   if u is not lunit}
+        cands = [h for h in cands
+                 if str(h.household_id) not in claimed]
         if not cands:
             return ""
         suffix = "".join(ch for ch in str(lunit.unit_id) if ch.isdigit())
@@ -855,7 +861,16 @@ class PropertyWorld:
             _payee = (self.registry.companies.get(_firm.company_id)
                       if _firm is not None
                       else self.landlords.get(lunit.town))
-            _paid = 0.0  # payable form, named creditor below
+            _paid = 0.0
+            if _payee is not None:
+                _paid = min(MAINTENANCE_PER_UNIT,
+                            max(0.0, float(fam.cash)))
+                if _paid > 0.0:
+                    fam.cash -= _paid
+                    _payee.cash += _paid
+                    self.prop_maintenance[fam.entity_id] = \
+                        self.prop_maintenance.get(fam.entity_id, 0.0) + _paid
+                    lunit.maintenance_total += _paid
             accumulate_unpaid(
                 self, due=MAINTENANCE_PER_UNIT, paid=_paid,
                 debtor_class="family",
@@ -867,7 +882,9 @@ class PropertyWorld:
                 incurred_day=int(self.day),
                 source_leg_id=(f"ba3:maintenance:{lunit.unit_id}"),
                 town=str(lunit.town))
-            if _paid <= 0.0:
+            if _paid >= MAINTENANCE_PER_UNIT:
+                lunit.unpaid_maintenance_days = 0
+            if _paid < MAINTENANCE_PER_UNIT:
                 lunit.unpaid_maintenance_days += 1
                 if lunit.unpaid_maintenance_days >= MAINTENANCE_UNPAID_LIMIT:
                     lunit.tenant_occupied = False

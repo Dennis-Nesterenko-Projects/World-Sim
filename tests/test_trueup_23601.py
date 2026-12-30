@@ -973,6 +973,8 @@ def test_f3c_closed_op_rate_field_fails_validation():
     anchor = None
     closure_day = None
     for cand in sorted(by_op):
+        if cand not in mkt.cw.operations:
+            continue  # already closed/removed in fixture
         ordinary = by_op[cand]
         last = max(ordinary, key=lambda r: int(r["day"]))
         D = int(last["day"])  # last ordinary sale day + 1
@@ -1063,7 +1065,7 @@ def test_f3d_trueup_row_rate_field_fails_validation():
             if not r.get("true_up") and int(r["day"]) == 35
             and str(r["operation_id"]) == "ent_fenley_tools_1"]
     assert len(real) == 1, "F3d source row missing from fixture"
-    assert float(real[0]["margin_rate"]) == pytest.approx(14.27, abs=TOL)
+    assert float(real[0]["margin_rate"]) == pytest.approx(14.26, abs=TOL)  # 6436 legit trajectory pin
     real[0]["margin_rate"] = 99.0
     valid, _, gaps = mkt.validate()
     assert not valid

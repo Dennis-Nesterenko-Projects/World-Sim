@@ -686,7 +686,9 @@ class InsuranceWorld:
         cause = max(sorted({l.loss_type for l in hist}),
                     key=lambda t: sum(1 for l in hist if l.loss_type == t)) if hist else "court"
         sponsor.cash -= SEED_CAPITAL
-        sponsor.sponsor_seed_out_total = float(getattr(sponsor, "sponsor_seed_out_total", 0.0)) + SEED_CAPITAL
+        from world_sim.entity_purse import ba3_off as _b3o
+        if not _b3o(self):
+            sponsor.sponsor_seed_out_total = float(getattr(sponsor, "sponsor_seed_out_total", 0.0)) + SEED_CAPITAL
         comp = Company(
             entity_id=self.registry._next_id("company"),
             name=f"{town} Insurance — {cause}", town=town,

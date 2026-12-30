@@ -7144,7 +7144,9 @@ class MarketWorld:
         else:
             _before = float(sponsor.cash)
             sponsor.cash -= DISTRIBUTOR_SEED
-            sponsor.sponsor_seed_out_total = float(getattr(sponsor, "sponsor_seed_out_total", 0.0)) + DISTRIBUTOR_SEED
+            from world_sim.entity_purse import ba3_off as _b3o
+            if not _b3o(self):
+                sponsor.sponsor_seed_out_total = float(getattr(sponsor, "sponsor_seed_out_total", 0.0)) + DISTRIBUTOR_SEED
             _after = float(sponsor.cash)
         _record = getattr(self.cw, "record_sponsor_decision", None)
         if _record is not None:

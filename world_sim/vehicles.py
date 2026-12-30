@@ -1130,9 +1130,6 @@ class VehiclesWorld:
         _cands = [f for f in self._under_cap_families(town)
                   if f.cash >= price]
         if _cands:
-            if bool(getattr(getattr(self, "cw", None),
-                            "_ba3_off_flag", False)):
-                return _cands[0]
             return min(_cands, key=lambda f: (
                 -float(f.cash), str(f.entity_id)))
         from world_sim.entity_purse import note_counter
@@ -1156,12 +1153,14 @@ class VehiclesWorld:
         _unfilled = getattr(self, "ba3_unfilled_rows", None)
         if _unfilled is None:
             _unfilled = self.ba3_unfilled_rows = []
-        _unfilled.append({
-            "day": int(getattr(self, "day", 0)), "town": town,
-            "kind": kind,
-            "family_id": fam.entity_id if fam is not None else "",
-            "amount": float(amount), "reason": reason,
-            "source_leg_id": f"ba3:vehicle_unfilled:{town}:{kind}:{int(getattr(self, chr(100)+chr(97)+chr(121), 0))}"})
+        if not bool(getattr(getattr(self, "cw", None),
+                            "_ba3_off_flag", False)):
+            _unfilled.append({
+                "day": int(getattr(self, "day", 0)), "town": town,
+                "kind": kind,
+                "family_id": fam.entity_id if fam is not None else "",
+                "amount": float(amount), "reason": reason,
+                "source_leg_id": f"ba3:vehicle_unfilled:{town}:{kind}:{int(getattr(self, chr(100)+chr(97)+chr(121), 0))}"})
         recs.append({
             "family_id": fam.entity_id if fam is not None else "none",
             "town": town,

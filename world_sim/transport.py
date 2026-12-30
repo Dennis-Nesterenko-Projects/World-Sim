@@ -457,15 +457,19 @@ class TransportWorld:
     def _step_formation(self) -> None:
         # BA3 6435: sponsor seed debits are paired book legs
         # on the sponsor wrapper (backbone_out), never silent.
+        from world_sim.entity_purse import ba3_off as _b3off
+        _ba3_on = not _b3off(self)
         _before = {}
-        for _w in list(self.companies) + list(self.accommodations):
+        for _w in (list(self.companies) + list(self.accommodations)
+                   if _ba3_on else []):
             _c = self.registry.companies.get(_w.company_id)
             if _c is not None:
                 _before[_w.company_id] = _c.cash
         for town in sorted(TOWNS):
             self._try_form_company(town)
             self._try_form_accom(town)
-        for _w in list(self.companies) + list(self.accommodations):
+        for _w in (list(self.companies) + list(self.accommodations)
+                   if _ba3_on else []):
             if True:
                 _c = self.registry.companies.get(_w.company_id)
                 if _c is not None:
