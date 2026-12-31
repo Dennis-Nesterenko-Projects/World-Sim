@@ -2473,23 +2473,35 @@ class ExpansionWorld:
                 continue
             from world_sim.entity_purse import ba3_off
             if not ba3_off(self):
-                # 6426: named carrier+destination record
-                # only; eligibility uniqueness is selection.
-                _dest = getattr(fam, "relocation_destination_id", None)
-                _cid = getattr(fam, "relocation_carrier_id", None)
-                tc = next((c for c in self.trans.companies
-                           if _cid is not None
-                           and c.company_id == _cid
-                           and c.town == origin
-                           and c.status in ("operating", "distressed")
-                           and (_cid, origin, _dest) in last_fare),
-                          None)
-                if tc is None or _dest not in vacant_dests:
+                # 6442 assignment identity: dest/carrier
+                # assigned at relocation eligibility from
+                # existing towns/carriers, dest vacancy
+                # desc then carrier fare asc, entity_id
+                # tiebreak; record persisted on the family,
+                # fare leg paired below. No serving carrier
+                # -> named unresolved, no move, no mint.
+                _options = []
+                for _d in vacant_dests:
+                    _carriers = [tc for tc in self.trans.companies
+                                 if tc.town == origin
+                                 and tc.status in ("operating", "distressed")
+                                 and (tc.company_id, origin, _d) in last_fare]
+                    if _carriers:
+                        _options.append((_d, min(
+                            _carriers, key=lambda c: (
+                                float(last_fare[(c.company_id, origin, _d)]),
+                                str(c.company_id)))))
+                if not _options:
                     from world_sim.entity_purse import note_counter
                     note_counter(self, "relocation_unresolved")
                     counters["blocked_no_carrier"] += 1
                     continue
-                dest = _dest
+                dest, tc = max(
+                    _options,
+                    key=lambda od: (vacant_snap[od[0]] - moves_today[od[0]],
+                                    -towns.index(od[0])))
+                fam.relocation_destination_id = dest
+                fam.relocation_carrier_id = tc.company_id
             else:
                 options = []
                 for dest in vacant_dests:

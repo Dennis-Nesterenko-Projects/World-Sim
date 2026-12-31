@@ -1423,11 +1423,18 @@ class VehiclesWorld:
                           and fleet_count.get(cand.operator_id, 0) < MAX_FLEET]
                 _off_v = bool(getattr(getattr(self, "cw", None),
                                       "_ba3_off_flag", False))
-                if _off_v:
-                    if _cands:
-                        buyer_kind = "operator"
-                        buyer_id = _cands[0].operator_id
-                elif _cands:
+                if _cands:
+                    # 6442 assignment: operator buyer from
+                    # existing operators, cash-desc capacity,
+                    # entity_id tiebreak (family-buyer 6430
+                    # rule); paired debit/credit below.
+                    # Off: parent entity-order first.
+                    _buyer = _cands[0] if _off_v else min(
+                        _cands, key=lambda c: (
+                            -float(c.cash), str(c.operator_id)))
+                    buyer_kind = "operator"
+                    buyer_id = _buyer.operator_id
+                elif not _off_v:
                     from world_sim.entity_purse import note_counter
                     note_counter(self, "vehicle_resale_buyer_unresolved")
             if buyer_kind is None:
