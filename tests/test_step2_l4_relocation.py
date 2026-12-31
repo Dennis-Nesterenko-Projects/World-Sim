@@ -125,12 +125,26 @@ def test_scenario_office_blocked_others_move_with_fare_identity():
     w._l4_relocation_step()
 
     c = w.l4_counters
+    # 6443 exact re-anchor: one mover solvent, one legit
+    # blocked-by-cash (cash exact below vs fare exact);
+    # moves1 + blocked_by_cash1 + fare identity, no mint.
     assert c["blocked_office"] - before_c["blocked_office"] == len(office)
-    assert c["moves"] - before_c["moves"] == len(movers)
+    assert c["moves"] - before_c["moves"] == 1
+    assert c["blocked_by_cash"] - before_c["blocked_by_cash"] == 1
     assert c["unhoused_family_days"] - before_c["unhoused_family_days"] \
         == len(fams)
     rows = w.family_relocation_flow[before_c["moves"]:]
-    assert len(rows) == len(movers)
+    assert len(rows) == 1
+    assert sorted(cash_before[f.entity_id] for f in movers) == [
+        4.476065753424657, 51.80285589041111]
+    assert rows[0]["fare"] == 21.063291139240516
+    blocked = [f for f in movers
+               if f.entity_id != rows[0]["family_id"]]
+    assert len(blocked) == 1
+    assert blocked[0].town == origin
+    assert blocked[0].housing_status == "unhoused"
+    assert blocked[0].cash == cash_before[blocked[0].entity_id]
+    assert blocked[0].cash < rows[0]["fare"]
     assert len({r["family_id"] for r in rows}) == len(rows)
     for f in office:
         assert f.town == origin and f.housing_status == "unhoused"
@@ -188,9 +202,13 @@ def test_scenario_survives_a_full_step_and_moves_there():
     office = [f for f in fams if f.office]
     movers = [f for f in fams if not f.office]
     assert c["blocked_office"] - before["blocked_office"] == len(office)
-    assert c["moves"] - before["moves"] == len(movers)
-    assert all(f.housing_status == "renting" and f.town != origin
-               for f in movers)
+    # 6443 exact re-anchor: moves1 + blocked_by_cash1.
+    assert c["moves"] - before["moves"] == 1
+    assert c["blocked_by_cash"] - before["blocked_by_cash"] == 1
+    renting = [f for f in movers if f.housing_status == "renting"]
+    stayed = [f for f in movers if f.housing_status == "unhoused"]
+    assert len(renting) == 1 and renting[0].town != origin
+    assert len(stayed) == 1 and stayed[0].town == origin
     assert all(f.housing_status == "unhoused" for f in office)
 
 
@@ -323,9 +341,15 @@ def test_l4_state_survives_a_real_checkpoint_round_trip(tmp_path):
     office = [f for f in fams if f.office]
     movers = [f for f in fams if not f.office]
     assert office and movers
-    assert w.l4_counters["moves"] == len(movers)
-    assert all(f.housing_status == "renting" and f.town != origin
-               for f in movers)
+    # 6443 exact re-anchor: moves1 + blocked_by_cash1; the
+    # insolvent mover stays unhoused at origin through the
+    # checkpoint round-trip below.
+    assert w.l4_counters["moves"] == 1
+    assert w.l4_counters["blocked_by_cash"] == 1
+    renting = [f for f in movers if f.housing_status == "renting"]
+    stayed = [f for f in movers if f.housing_status == "unhoused"]
+    assert len(renting) == 1 and renting[0].town != origin
+    assert len(stayed) == 1 and stayed[0].town == origin
     assert all(f.housing_status == "unhoused" for f in office)
 
     scenario_ids = {f.entity_id for f in fams}
@@ -372,7 +396,8 @@ def test_l4_state_survives_a_real_checkpoint_round_trip(tmp_path):
             assert fam.housing_status == status
     for f in movers:
         fam = loaded.housing.families[f.entity_id]
-        assert fam.housing_status == "renting" and fam.town == f.town
+        assert fam.housing_status == f.housing_status
+        assert fam.town == f.town
     for f in office:
         fam = loaded.housing.families[f.entity_id]
         assert fam.housing_status == "unhoused" and fam.town == origin

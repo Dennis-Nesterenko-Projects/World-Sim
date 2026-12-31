@@ -19,10 +19,17 @@ def test_generator_retirement_live_identity_existence():
     for seed in (20261024, 20261025):
         w = _run(seed=seed)
         rows = getattr(w._companies, "firm_estate_rows_cum", [])
-        # 6439 re-anchor: estate existence restored both
-        # seeds (6438 seed25 exact empty). Exact row counts,
-        # identity asserts below both seeds.
-        assert len(rows) == (9 if seed == 20261024 else 3), seed
+        # 6443 re-anchor: assignment identity moves estate
+        # existence; exact row counts + writeoff sums per
+        # seed, identity asserts below both seeds. Census
+        # parent rows 23/15, remedy rows 10/12.
+        assert len(rows) == (10 if seed == 20261024 else 12), seed
+        assert math.fsum(r["comp_writeoff"] for r in rows) == (
+            390.2862425366924 if seed == 20261024
+            else 351.32564481407354), seed
+        assert math.fsum(r["op_writeoff"] for r in rows) == (
+            204.79334188176816 if seed == 20261024
+            else 275.4258522256509), seed
         gen = [c for c in w._companies.registry.companies.values()
                if c.kind == "generator"]
         closed = [c for c in gen if c.status == "closed"]
