@@ -162,17 +162,56 @@ def test_listing_fee_xor_refund_no_payable_same_amount():
     assert "literal XOR" in src
 
 def test_vehicle_resale_counter_firing_unnamed_buyer():
+    # 6444: 6442 assignment identity supersedes unnamed-buyer
+    # unresolved. Buyer assigned cash-desc/entity tiebreak
+    # from existing operators; paired debit/credit exact;
+    # no-candidate branch unresolved exact, nothing moves.
     from world_sim.vehicles import VehiclesWorld, SPECS
-    w = VehiclesWorld.__new__(VehiclesWorld); w.cw = NS(); w.day = 1
     spec = next(iter(SPECS))
-    v = NS(vehicle_id="v1", status="operating", location="T",
-           owner_kind="operator", owner_id="op1", town="T",
-           age_days=100.0, condition=0.5, spec=spec)
-    w.vehicles = {"v1": v}
-    w.operators = {
-        "op1": NS(operator_id="op1", status="operating", cash=0.0),
-        "op2": NS(operator_id="op2", status="operating", cash=1e9)}
-    w._family_buyer_for_town = lambda town, price: None
+
+    def _world(operators):
+        w = VehiclesWorld.__new__(VehiclesWorld)
+        w.cw = NS(); w.day = 1
+        w.resales = 0; w.resale_total = 0.0; w.events = []
+        v = NS(vehicle_id="v1", status="operating", location="T",
+               owner_kind="operator", owner_id="op1", town="T",
+               age_days=100.0, condition=0.5, spec=spec)
+        w.vehicles = {"v1": v}
+        w.operators = operators
+        w._family_buyer_for_town = lambda town, price: None
+        return w, v
+
+    def _op(oid, cash):
+        return NS(operator_id=oid, status="operating", cash=cash,
+                  sale_total=0.0, purchase_total=0.0)
+
+    # op3 listed before op2 but poorer: cash-desc picks op2.
+    w, v = _world({"op1": _op("op1", 0.0),
+                   "op3": _op("op3", 1000.0),
+                   "op2": _op("op2", 1e9)})
+    total_before = sum(o.cash for o in w.operators.values())
     w._resale()
-    assert w.ba3_remedy_counters["vehicle_resale_buyer_unresolved"] > 0
-    assert v.owner_id == "op1"  # unnamed buyer never selected
+    price = 175.5  # resale_price(spec, 100d, 0.5) exact
+    assert v.owner_kind == "operator" and v.owner_id == "op2"
+    assert w.operators["op1"].cash == price
+    assert w.operators["op1"].sale_total == price
+    assert w.operators["op2"].cash == 1e9 - price
+    assert w.operators["op2"].purchase_total == price
+    assert w.operators["op3"].cash == 1000.0
+    assert abs((w.operators["op1"].cash - 0.0)
+               - (1e9 - w.operators["op2"].cash)) <= 1e-6
+    assert sum(o.cash for o in w.operators.values()) == total_before
+    assert w.resales == 1 and w.resale_total == price
+    assert "vehicle_resale_buyer_unresolved" not in \
+        getattr(w, "ba3_remedy_counters", {})
+
+    # No candidate can afford price: unresolved exact, no move.
+    w, v = _world({"op1": _op("op1", 0.0),
+                   "op2": _op("op2", 100.0)})
+    w._resale()
+    assert w.ba3_remedy_counters[
+        "vehicle_resale_buyer_unresolved"] == 1.0
+    assert v.owner_kind == "operator" and v.owner_id == "op1"
+    assert w.operators["op1"].cash == 0.0
+    assert w.operators["op2"].cash == 100.0
+    assert w.resales == 0 and w.resale_total == 0.0

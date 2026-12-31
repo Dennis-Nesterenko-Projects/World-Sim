@@ -90,20 +90,48 @@ def _carrier(cid):
 
 
 def test_relocation_named_moves_unnamed_blocked_cash():
+    # 6444: 6442 assignment identity supersedes unnamed-carrier
+    # blocked. Dest/carrier assigned at eligibility (vacancy
+    # desc, fare asc, entity tiebreak), record persisted,
+    # fare paired exact; no-carrier branch unresolved exact.
     fam = NS(entity_id="f1", town="Origin", cash=100.0,
              members=[1, 2], office="", controls=[],
              housing_status="unhoused")
-    w = _relocation_world(fam, [_carrier("c1")])
+    # c2 listed first, pricier: fare-asc assigns c1.
+    w = _relocation_world(fam, [_carrier("c2"), _carrier("c1")])
+    w.trans.last_fare[("c2", "Origin", "Dest")] = 15.0
     w._l4_relocation_step()
-    # sole carrier unnamed: blocked, cash unchanged
-    assert fam.town == "Origin" and fam.cash == 100.0
-    assert w.ba3_remedy_counters["relocation_unresolved"] > 0
-    fam.relocation_destination_id = "Dest"
-    fam.relocation_carrier_id = "c1"
-    w._l4_relocation_step()
+    assert fam.relocation_destination_id == "Dest"
+    assert fam.relocation_carrier_id == "c1"
     assert fam.town == "Dest" and fam.cash == 80.0
     assert fam.housing_status == "renting"
-    assert w.registry.companies["c1"].cash == 20.0
+    assert w.l4_counters["moves"] == 1
+    assert w.l4_counters["blocked_by_cash"] == 0
+    comp = w.registry.companies["c1"]
+    assert comp.cash == 20.0 and comp.revenue_total == 20.0
+    assert abs((100.0 - fam.cash) - comp.cash) <= 1e-6
+    assert w.registry.companies["c2"].cash == 0.0
+    assert w.l4_fare_total == 20.0
+    assert len(w.family_relocation_flow) == 1
+    row = w.family_relocation_flow[0]
+    assert row["destination_id"] == "Dest"
+    assert row["company_id"] == "c1" and row["fare"] == 20.0
+    assert "relocation_unresolved" not in \
+        getattr(w, "ba3_remedy_counters", {})
+
+    # No serving carrier: unresolved/blocked exact, no move.
+    fam = NS(entity_id="f1", town="Origin", cash=100.0,
+             members=[1, 2], office="", controls=[],
+             housing_status="unhoused")
+    w = _relocation_world(fam, [])
+    w._l4_relocation_step()
+    assert w.ba3_remedy_counters["relocation_unresolved"] == 1.0
+    assert w.l4_counters["blocked_no_carrier"] == 1
+    assert w.l4_counters["moves"] == 0
+    assert fam.town == "Origin" and fam.cash == 100.0
+    assert not hasattr(fam, "relocation_destination_id")
+    assert not hasattr(fam, "relocation_carrier_id")
+    assert w.family_relocation_flow == []
 
 
 def test_relocation_cash_blocked_and_permutation():
