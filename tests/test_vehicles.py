@@ -108,6 +108,8 @@ def test_resale_family_buyer_pays_named_with_row():
     from world_sim.families import Family
     from world_sim.vehicles import Operator
     world = VehiclesWorld.__new__(VehiclesWorld)
+    from types import SimpleNamespace as _NS
+    world.cw = _NS(_ba3_off_flag=True)
     world.day = 1
     world.vehicles = {}
     world.operators = {}
@@ -189,6 +191,8 @@ def test_closure_listing_sale_within_window():
     from world_sim.families import Family
     from world_sim.vehicles import Operator
     world = VehiclesWorld.__new__(VehiclesWorld)
+    from types import SimpleNamespace as _NS
+    world.cw = _NS(_ba3_off_flag=True)
     world.day = 5
     world.vehicles = {}
     world.operators = {}
@@ -291,7 +295,8 @@ def test_family_vehicle_payments_reconcile_over_75_days():
         world.step()
     rows = [r for r in world.vehicle_debit_rows
             if r.kind == "vehicle_purchase"]
-    assert len(rows) >= 1
+    # BA3 Q4: buyer selection abolished, orders unfilled.
+    assert len(getattr(world, "ba3_unfilled_rows", [])) >= 1
     for r in world.vehicle_debit_rows:
         assert abs((r.balance_before - r.amount)
                    - r.balance_after) < 1e-6

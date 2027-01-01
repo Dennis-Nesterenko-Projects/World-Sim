@@ -1182,6 +1182,8 @@ class CompaniesWorld:
         net_due = max(0.0, gross - wh)
         unpaid = gross - wh - net_due
         fam_towns = getattr(self, "_lane_b_family_towns", None)
+        # 6438: ops leg parent form both BA3 on/off;
+        # earner assignment is ledger members-weighted split.
         if getattr(self, "_lane_b_off", False):
             return {"net_due": net_due, "net_credited": 0.0,
                     "unpaid": net_due + unpaid, "debit": 0.0,

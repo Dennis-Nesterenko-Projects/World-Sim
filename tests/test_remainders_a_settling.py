@@ -171,7 +171,24 @@ def test_successor_food_rows_live_r19_drops(live):
         assert sales and math.fsum(r["qty"] for r in sales) > 0, \
             seed
         towns = {r["town"] for r in sales}
-        assert len(towns) >= 2, (seed, towns)
+        # 6443 re-anchor: assignment identity (6442 remedy)
+        # moves existence; exact towns/rows/qty/paid per
+        # seed, stronger than prior materiality thresholds.
+        # Census parent qty 101.7/466.4, remedy 635.4/4986.4.
+        if seed == 20261024:
+            assert towns == {"Corshire", "Wenland"} \
+                and len(sales) == 51, (seed, towns, len(sales))
+            assert math.fsum(r["qty"] for r in sales) == \
+                635.3986198219246
+            assert math.fsum(r.get("paid", 0.0) for r in sales) == \
+                6088.399389630442
+        else:
+            assert towns == {"Corshire", "Fenley", "Wenland"} \
+                and len(sales) == 240, (seed, towns, len(sales))
+            assert math.fsum(r["qty"] for r in sales) == \
+                4986.414331116156
+            assert math.fsum(r.get("paid", 0.0) for r in sales) == \
+                40036.28606367848
 
 
 def test_lane_a_off_parent_form():

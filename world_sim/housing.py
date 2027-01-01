@@ -533,12 +533,26 @@ class HousingWorld:
     # equity only), and fall back to live scans for direct calls
     # outside a step, so direct-call semantics never change.
     def _bank_for_town(self, town: str):
-        idx = getattr(self, "_step_banks_by_town", None)
-        if idx is not None:
-            return idx.get(town)
-        return next((i for i in self.inst.institutions
-                     if i.kind == "bank" and i.status == "operating"
-                     and i.town == town), None)
+        from world_sim.entity_purse import ba3_off, note_counter
+        banks = [i for i in self.inst.institutions
+                 if i.kind == "bank" and i.status == "operating"
+                 and i.town == town]
+        if ba3_off(self):
+            idx = getattr(self, "_step_banks_by_town", None)
+            if idx is not None:
+                return idx.get(town)
+            return banks[0] if banks else None
+        if not banks:
+            return None
+        assign = getattr(self, "_ba3_bank_assign", None)
+        if assign is None:
+            assign = self._ba3_bank_assign = {}
+        cur = next((i for i in banks if i.entity_id == assign.get(town)), None)
+        if cur is not None:
+            return cur
+        cur = min(banks, key=lambda i: (-float(getattr(i, "cash", 0.0)), str(i.entity_id)))
+        assign[town] = cur.entity_id
+        return cur
 
     def _bank_by_id(self, bank_id: str):
         idx = getattr(self, "_step_banks_by_id", None)
@@ -780,21 +794,50 @@ class HousingWorld:
             landlord = self.landlords[town]
             landlord_units = stock.rental_pop + stock.rental_family + stock.vacant
             maint_due = landlord_units * MAINTENANCE_PER_UNIT
-            maint_paid = min(maint_due, max(0.0, landlord.cash))
-            landlord.cash -= maint_paid
+            _off_m = bool(getattr(getattr(self, "cw", None),
+                                  "_ba3_off_flag", False))
+            if _off_m:
+                maint_paid = min(maint_due, max(0.0, landlord.cash))
+                landlord.cash -= maint_paid
+            else:
+                # 6425: maint sink -> unresolved payable,
+                # landlord cash unchanged.
+                from world_sim.entity_purse import (
+                    accumulate_unpaid, note_counter)
+                maint_paid = 0.0
+                accumulate_unpaid(
+                    self, due=maint_due, paid=0.0,
+                    debtor_class="company",
+                    debtor_id=str(landlord.entity_id),
+                    creditor_kind="maintenance_payee_unresolved",
+                    kind="housing_maintenance",
+                    incurred_day=int(self.day),
+                    source_leg_id=f"ba3:housing_maintenance:{town}",
+                    town=str(town))
+                note_counter(self, "housing_maint_sink_blocked",
+                             maint_due)
             self.maintenance_total_by_town[town] += maint_paid
             if maint_paid < maint_due - 1e-9:
                 stock.condition = max(0.10, stock.condition - CONDITION_DECAY - CONDITION_DECAY_UNPAID)
             else:
                 stock.condition = max(0.10, stock.condition - CONDITION_DECAY)
             # Pop rental income (aggregate, see module docstring).
+            # BA3 P4 (6422): provisional landlord credit +
+            # tax-then-clawback abolished; rent_total stays
+            # the due measure, landlord cash+tax land only
+            # on household settlement (household_cash).
             pop_rent = stock.rental_pop * eff_rent
+            _ba3_off = bool(getattr(
+                getattr(self, "cw", None),
+                "_ba3_off_flag", False))
             if pop_rent > 0:
-                landlord.cash += pop_rent
-                landlord.revenue_total += pop_rent
+                if _ba3_off:
+                    landlord.cash += pop_rent
+                    landlord.revenue_total += pop_rent
                 self.rent_total_by_town[town] += pop_rent
             # Landlord profit tax on today's pop rent minus maintenance.
-            self._landlord_tax(landlord, pop_rent - maint_paid)
+            if _ba3_off:
+                self._landlord_tax(landlord, pop_rent - maint_paid)
             # Build projects in this town.
             self._step_builds(town, stock)
             # Housing factor for tomorrow (budgets hook).
@@ -822,7 +865,26 @@ class HousingWorld:
                 stock = self.stocks[fam.town]
                 eff_rent = stock.rent * (0.5 + 0.5 * stock.condition)
                 rent_paid = min(max(0.0, today_housing), eff_rent) if today_housing > 0 else 0.0
-                if rent_paid > 0:
+                _off_r = bool(getattr(getattr(self, "cw", None),
+                                      "_ba3_off_flag", False))
+                if rent_paid > 0 and not _off_r:
+                    # Spending is payable-form (6425); rent
+                    # credit would mint. Named payable instead.
+                    from world_sim.entity_purse import (
+                        accumulate_unpaid, note_counter)
+                    landlord = self.landlords[fam.town]
+                    accumulate_unpaid(
+                        self, due=rent_paid, paid=0.0,
+                        debtor_class="family",
+                        debtor_id=str(fam.entity_id),
+                        creditor_class="company",
+                        creditor_id=str(landlord.entity_id),
+                        kind="family_rent", incurred_day=int(self.day),
+                        source_leg_id=f"ba3:family_rent:{fam.entity_id}",
+                        town=str(fam.town))
+                    note_counter(self, "family_rent_mint_blocked",
+                                 rent_paid)
+                elif rent_paid > 0:
                     landlord = self.landlords[fam.town]
                     landlord.cash += rent_paid
                     landlord.revenue_total += rent_paid
@@ -1142,8 +1204,12 @@ class HousingWorld:
             if budget is None:
                 gaps.append(f"{fam.name}: no household budget")
                 continue
-            expected = (fam.cash_start + budget.income_total
-                        - budget.spending_total - budget.tax_total
+            from world_sim.entity_purse import ba3_off as _b3v
+            _inc = budget.income_total if _b3v(self) else float(getattr(budget,"income_paid_total",0.0))
+            _sp = budget.spending_total if _b3v(self) else float(getattr(budget,"spending_paid_total",0.0))
+            _tax = budget.tax_total if _b3v(self) else float(getattr(budget,"tax_paid_total",0.0))
+            expected = (fam.cash_start + _inc
+                        - _sp - _tax
                         + fam.dividends_total - fam.share_purchases
                         + fam.share_sales
                         - self.fam_down.get(fam.entity_id, 0.0)

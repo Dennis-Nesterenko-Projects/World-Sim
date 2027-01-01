@@ -312,7 +312,7 @@ class SafetyNetWorld:
             _dest = (_sink.fund_destination(town, "pension")
                      if _sink is not None else None)
             paid = fund.settle(
-                desired if _dest != "retain" else 0.0,
+                desired if _dest not in ("retain", "payable") else 0.0,
                 contribution=contribution)
             fund.contrib_by_town[town] = fund.contrib_by_town.get(town, 0.0) + contribution
             fund.payments_by_town[town] = fund.payments_by_town.get(town, 0.0) + paid
@@ -413,7 +413,7 @@ class SafetyNetWorld:
             _dest = (_sink.fund_destination(town, "unemployment")
                      if _sink is not None else None)
             paid = fund.settle(
-                desired if _dest != "retain" else 0.0,
+                desired if _dest not in ("retain", "payable") else 0.0,
                 contribution=contribution)
             fund.contrib_by_town[town] = fund.contrib_by_town.get(town, 0.0) + contribution
             fund.payments_by_town[town] = fund.payments_by_town.get(town, 0.0) + paid
@@ -453,7 +453,7 @@ class SafetyNetWorld:
             _dest = (_sink.fund_destination(town, "welfare")
                      if _sink is not None else None)
             paid = fund.settle(
-                desired if _dest != "retain" else 0.0,
+                desired if _dest not in ("retain", "payable") else 0.0,
                 allocation=allocation)
             fund.recipients_by_town[town] = recipients
             if _sink is not None:

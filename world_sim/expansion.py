@@ -2471,23 +2471,55 @@ class ExpansionWorld:
             if not vacant_dests:
                 counters["blocked_no_vacancy"] += 1
                 continue
-            options = []
-            for dest in vacant_dests:
-                carriers = sorted(
-                    (tc for tc in self.trans.companies
-                     if tc.town == origin
-                     and tc.status in ("operating", "distressed")
-                     and (tc.company_id, origin, dest) in last_fare),
-                    key=lambda tc: tc.company_id)
-                if carriers:
-                    options.append((dest, carriers[0]))
-            if not options:
-                counters["blocked_no_carrier"] += 1
-                continue
-            dest, tc = max(
-                options,
-                key=lambda od: (vacant_snap[od[0]] - moves_today[od[0]],
-                                -towns.index(od[0])))
+            from world_sim.entity_purse import ba3_off
+            if not ba3_off(self):
+                # 6442 assignment identity: dest/carrier
+                # assigned at relocation eligibility from
+                # existing towns/carriers, dest vacancy
+                # desc then carrier fare asc, entity_id
+                # tiebreak; record persisted on the family,
+                # fare leg paired below. No serving carrier
+                # -> named unresolved, no move, no mint.
+                _options = []
+                for _d in vacant_dests:
+                    _carriers = [tc for tc in self.trans.companies
+                                 if tc.town == origin
+                                 and tc.status in ("operating", "distressed")
+                                 and (tc.company_id, origin, _d) in last_fare]
+                    if _carriers:
+                        _options.append((_d, min(
+                            _carriers, key=lambda c: (
+                                float(last_fare[(c.company_id, origin, _d)]),
+                                str(c.company_id)))))
+                if not _options:
+                    from world_sim.entity_purse import note_counter
+                    note_counter(self, "relocation_unresolved")
+                    counters["blocked_no_carrier"] += 1
+                    continue
+                dest, tc = max(
+                    _options,
+                    key=lambda od: (vacant_snap[od[0]] - moves_today[od[0]],
+                                    -towns.index(od[0])))
+                fam.relocation_destination_id = dest
+                fam.relocation_carrier_id = tc.company_id
+            else:
+                options = []
+                for dest in vacant_dests:
+                    carriers = sorted(
+                        (tc for tc in self.trans.companies
+                         if tc.town == origin
+                         and tc.status in ("operating", "distressed")
+                         and (tc.company_id, origin, dest) in last_fare),
+                        key=lambda tc: tc.company_id)
+                    if carriers:
+                        options.append((dest, carriers[0]))
+                if not options:
+                    counters["blocked_no_carrier"] += 1
+                    continue
+                dest, tc = max(
+                    options,
+                    key=lambda od: (vacant_snap[od[0]] - moves_today[od[0]],
+                                    -towns.index(od[0])))
             fare_per_pax = float(last_fare[(tc.company_id, origin, dest)])
             members = len(fam.members)
             fare = fare_per_pax * members

@@ -55,8 +55,9 @@ def test_family_wealth_reconciliation():
     for fam in w.families.values():
         budget = w.budgets.household.get(fam.entity_id)
         assert budget is not None
-        expected = (fam.cash_start + budget.income_total
-                    - budget.spending_total - budget.tax_total
+        # BA3 6435: paired paid book legs.
+        expected = (fam.cash_start + budget.income_paid_total
+                    - budget.spending_paid_total - budget.tax_paid_total
                     + fam.dividends_total - fam.share_purchases
                     + fam.share_sales
                     - fam.vehicle_purchase_total

@@ -943,6 +943,17 @@ def _ba1_off(cw) -> bool:
     return bool(getattr(cw, "_ba1_off_flag", False))
 
 
+def _ba3_off(cw) -> bool:
+    """BA3 entity-class purse control: flag on the
+    ConstructionWorld (market/household_cash/housing/
+    property/vehicles/families read the same flag). Off
+    restores BA2-parent exact: fund equal-split, ops
+    members-split, shadow income credit, provisional
+    rent + clawback, entity-order buyer/survivor, vehicle
+    own-cost sink. Set pre-step, never mid-run."""
+    return bool(getattr(cw, "_ba3_off_flag", False))
+
+
 def _ba2_off(cw) -> bool:
     """BA2 attribution control: flag on the ConstructionWorld
     (market/transport/border read the same flag). Off restores
@@ -2058,7 +2069,11 @@ class ConstructionWorld:
             take = min(want - drawn, float(fac.stock.get(good, 0.0)))
             if take <= 0.0:
                 continue
-            fac.stock[good] = float(fac.stock.get(good, 0.0)) - take
+            _new_stock = float(fac.stock.get(good, 0.0)) - take
+            if not _ba3_off(self):
+                assert _new_stock >= -1e-9, _new_stock
+                _new_stock = 0.0 if _new_stock < 0.0 else _new_stock
+            fac.stock[good] = _new_stock
             fac.sold[good] = fac.sold.get(good, 0.0) + take
             _row = {
                 "day": self.day, "facility_id": fac.entity_id,

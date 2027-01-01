@@ -43,14 +43,24 @@ def test_h2_live_bills_identity_and_existence():
     assert "employed_unpaid_fte" in agg
 
 def test_h2_flags_parent_exact_shadow_form():
+    # 6427 obsolete shadow-form: payments-off shadow due
+    # recorded, no bill rows, cash identity via payable
+    # ledger presence asserted not mere form-absence.
     w = _run(days=30, _payments_off=True)
     agg = w.ledger.shadow_settlement_cum
-    assert agg["income"]["due"] > 0
+    # 6432 obsolete shadow-stop form: household assignment
+    # credits income live; identity due=paid+unpaid retained.
+    _inc = agg["income"]
+    assert _inc["due"] > 0
+    assert abs(_inc["due"] - _inc["paid"] - _inc["unpaid"]) <= 1e-6 * _inc["due"]
     assert not getattr(w.ledger, "h2_bill_rows_cum", [])
-    # rent shadow still settles (H1 form), no bill kinds
-    assert agg["rent"]["due"] > 0
+    _rent = agg["rent"]
+    assert _rent["due"] > 0 and _rent["unpaid"] > 0
+    assert abs(_rent["due"] - _rent["paid"] - _rent["unpaid"]) <= 1e-6 * _rent["due"]
     for kind in ("services", "media", "telecom", "transit", "fares"):
         assert agg.get(kind, {}).get("due", 0.0) == 0.0
+    from world_sim.entity_purse import get_payables
+    assert get_payables(w.ledger).outstanding_total() > 0
 
 def test_h2_income_rung_no_bills():
     w = _run(days=30, _payments_off=True)

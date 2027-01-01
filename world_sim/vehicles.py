@@ -1070,6 +1070,29 @@ class VehiclesWorld:
         """
         if fam is None or amount <= 0.0:
             return False
+        if not bool(getattr(getattr(self, "cw", None),
+                            "_ba3_off_flag", False)):
+            # BA3 Q5 (6424): own-cost is a payable, not a
+            # sink; fam.cash unchanged until named-payee
+            # settlement. Condition set by caller on True.
+            from world_sim.entity_purse import note_payable, payable_row
+            note_payable(self, payable_row(
+                debtor_class="family",
+                debtor_id=str(fam.entity_id),
+                creditor_kind="vehicle_own_cost_unresolved",
+                kind=str(kind), original=float(amount),
+                incurred_day=int(getattr(self, "day", 0)),
+                source_leg_id=(
+                    f"ba3:vehicle_own_cost:{vehicle_id}:"
+                    f"{kind}:{int(getattr(self, 'day', 0))}"),
+                town=str(getattr(fam, "town", ""))))
+            if kind == "vehicle_maint":
+                fam.vehicle_maint_total += amount
+            elif kind == "vehicle_repair":
+                fam.vehicle_repair_total += amount
+            from world_sim.entity_purse import note_counter
+            note_counter(self, "vehicle_own_cost_payable", amount)
+            return True
         if fam.cash < amount:
             return False
         fam.cash -= amount
@@ -1098,10 +1121,24 @@ class VehiclesWorld:
 
     def _family_buyer_for_town(self, town: str, price: float):
         """First under-cap family in town with cash >= price, else
-        None. Entity_id order."""
-        for fam in self._under_cap_families(town):
-            if fam.cash >= price:
-                return fam
+        None. Entity_id order.
+
+        6430 buyer assignment: under-cap town family
+        cash>=price, cash-desc capacity, entity_id tiebreak;
+        none = unfilled recorded counter.
+        """
+        _cands = [f for f in self._under_cap_families(town)
+                  if f.cash >= price]
+        if _cands:
+            if bool(getattr(getattr(self, "cw", None),
+                            "_ba3_off_flag", False)):
+                return _cands[0]
+            return min(_cands, key=lambda f: (
+                -float(f.cash), str(f.entity_id)))
+        if not bool(getattr(getattr(self, "cw", None),
+                            "_ba3_off_flag", False)):
+            from world_sim.entity_purse import note_counter
+            note_counter(self, "vehicle_buyer_unresolved")
         return None
 
     def _record_vehicle_shortfall(self, fam, town: str,
@@ -1118,6 +1155,17 @@ class VehiclesWorld:
         recs = getattr(self, "vehicle_shortfall_records", None)
         if recs is None:
             recs = self.vehicle_shortfall_records = []
+        _unfilled = getattr(self, "ba3_unfilled_rows", None)
+        if _unfilled is None:
+            _unfilled = self.ba3_unfilled_rows = []
+        if not bool(getattr(getattr(self, "cw", None),
+                            "_ba3_off_flag", False)):
+            _unfilled.append({
+                "day": int(getattr(self, "day", 0)), "town": town,
+                "kind": kind,
+                "family_id": fam.entity_id if fam is not None else "",
+                "amount": float(amount), "reason": reason,
+                "source_leg_id": f"ba3:vehicle_unfilled:{town}:{kind}:{int(getattr(self, chr(100)+chr(97)+chr(121), 0))}"})
         recs.append({
             "family_id": fam.entity_id if fam is not None else "none",
             "town": town,
@@ -1306,7 +1354,14 @@ class VehiclesWorld:
             fams = self._under_cap_families(town)
             if not fams:
                 continue
-            fam = next((f for f in fams if f.cash >= price), None)
+            _cands = [f for f in fams if f.cash >= price]
+            if bool(getattr(getattr(self, "cw", None),
+                            "_ba3_off_flag", False)):
+                fam = _cands[0] if _cands else None
+            else:
+                fam = (min(_cands, key=lambda f: (
+                    -float(f.cash), str(f.entity_id)))
+                    if _cands else None)
             if fam is None:
                 self._record_vehicle_shortfall(
                     fams[0], town, None, "vehicle_order_shortfall",
@@ -1361,13 +1416,27 @@ class VehiclesWorld:
                 # Another operating operator may buy it; the vehicle
                 # stays in its current town and is dispatched from
                 # there, whoever owns it.
-                for cand in self.operators.values():
-                    if cand.status == "operating" \
-                            and cand.operator_id != v.owner_id \
-                            and cand.cash >= price:
-                        if fleet_count.get(cand.operator_id, 0) < MAX_FLEET:
-                            buyer_kind, buyer_id = "operator", cand.operator_id
-                            break
+                _cands = [cand for cand in self.operators.values()
+                          if cand.status == "operating"
+                          and cand.operator_id != v.owner_id
+                          and cand.cash >= price
+                          and fleet_count.get(cand.operator_id, 0) < MAX_FLEET]
+                _off_v = bool(getattr(getattr(self, "cw", None),
+                                      "_ba3_off_flag", False))
+                if _cands:
+                    # 6442 assignment: operator buyer from
+                    # existing operators, cash-desc capacity,
+                    # entity_id tiebreak (family-buyer 6430
+                    # rule); paired debit/credit below.
+                    # Off: parent entity-order first.
+                    _buyer = _cands[0] if _off_v else min(
+                        _cands, key=lambda c: (
+                            -float(c.cash), str(c.operator_id)))
+                    buyer_kind = "operator"
+                    buyer_id = _buyer.operator_id
+                elif not _off_v:
+                    from world_sim.entity_purse import note_counter
+                    note_counter(self, "vehicle_resale_buyer_unresolved")
             if buyer_kind is None:
                 continue
             seller_id = v.owner_id

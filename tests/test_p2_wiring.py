@@ -98,7 +98,15 @@ def test_vehicle_repair_charges_owner_family():
     world._repair()
     assert v.status == "operating"
     assert v.condition == 0.85
-    assert fam.cash == 485.0
+    # 6432 obsolete sink form: Q5 payable-unpaid, cash unchanged,
+    # payable outstanding=amount, counter recorded.
+    assert fam.cash == 500.0
+    from world_sim.entity_purse import get_payables
+    _rows = get_payables(world).to_rows()
+    assert len(_rows) == 1
+    assert _rows[0]["paid"] == 0.0
+    assert _rows[0]["outstanding"] == 15.0
+    assert world.ba3_remedy_counters["vehicle_own_cost_payable"] == 15.0
 
 
 def test_hunger_share_raises_health_services_demand():

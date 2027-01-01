@@ -246,7 +246,8 @@ SUCCESSOR_BLOCK_REASONS = (
     "cond1", "existing", "warehouse_stock", "store_capacity",
     "no_sellers", "headroom", "no_clearing", "storage_rate")
 FORMATION_WAIT_REASONS = (
-    "no_flow", "headroom", "no_sellers", "no_sponsor")
+    "no_flow", "headroom", "no_sellers", "no_sponsor",
+    "pending_premises")
 # Tax incidence (register 6139): goods bought for resale in the
 # same form carry no _transfer tax; final consumption is taxed
 # once, buyer-borne (successor retail today); intermediate
@@ -1053,6 +1054,24 @@ class MarketWorld:
         else:
             cw._ba2_off_flag = bool(value)
 
+    # BA3 entity-class purse control (6423/6424): one flag
+    # on the cw, read by successor retail + wrapper alike.
+    # Off restores BA2-parent exact; set pre-step.
+    @property
+    def _ba3_off(self):
+        cw = self.__dict__.get("cw")
+        if cw is None:
+            return bool(self.__dict__.get("_ba3_off_bare", False))
+        return bool(getattr(cw, "_ba3_off_flag", False))
+
+    @_ba3_off.setter
+    def _ba3_off(self, value):
+        cw = self.__dict__.get("cw")
+        if cw is None:
+            self.__dict__["_ba3_off_bare"] = bool(value)
+        else:
+            cw._ba3_off_flag = bool(value)
+
     # -- state ------------------------------------------------------
     def _init_state(self) -> None:
         self.quality: Dict[str, float] = {}  # enterprise entity_id -> quality
@@ -1228,6 +1247,7 @@ class MarketWorld:
         self._producer_credited = set()
         self._producer_spoiled = set()
         self._ba2_off = False
+        self._ba3_off = False
         self._successor_wh_off = False
         self._successor_store_off = False
         self._successor_retail_off = False
@@ -3066,8 +3086,11 @@ class MarketWorld:
                         supply - demand, reg,
                         live_flow_surplus=_live_surplus)
                     if _scan["live_surplus"]:
-                        _formed = self._form_distributor(
-                            town, good, day, reg, _scan)
+                        _formed = (
+                            self._record_pending_wait(_scan)
+                            if self._formation_pending(town, good)
+                            else self._form_distributor(
+                                town, good, day, reg, _scan))
                         _scan["formed"] = _formed
                         self.niche_scans.append(_scan)
                         dist = self._distributor_for(town, good)
@@ -4715,6 +4738,31 @@ class MarketWorld:
                 return d
         return None
 
+    def _formation_pending(self, town: str, good: str) -> bool:
+        """BA1: a distributor for (town, good) is already
+        operating or pending premises, so a niche pass is not
+        a formation attempt and not a sponsor/staff wait --
+        formation is already in progress. Call sites record
+        the named pending_premises wait on the scan and do
+        not call _form_distributor, whose silent guard return
+        otherwise reads as an unrecorded third outcome
+        (register 6433). Under _ba1_off the parent behaviour
+        stands: no suppression."""
+        if getattr(self, "_ba1_off", False):
+            return False
+        return any(
+            d.town == town and d.good == good
+            and d.status in ("operating", "pending")
+            for d in self.distributors.values())
+
+    def _record_pending_wait(self, scan) -> bool:
+        if not getattr(self, "_sponsor_off", False):
+            scan["wait_reason"] = "pending_premises"
+            self._sponsor_counter(
+                "formation_wait_counts",
+                FORMATION_WAIT_REASONS, "pending_premises")
+        return False
+
 
     # -- successor S1 wholesale (register 6125/6129/6130) --------
     def _successor_facility(self, d: Distributor):
@@ -5368,20 +5416,72 @@ class MarketWorld:
                     "unit_tax": basis * total_rate})
             if qty <= 0:
                 continue
-            # Food spread verbatim, funded cap only: families
-            # by entity_id, each paying min(cash, remaining)
-            # of the whole due (sale value + tax).
-            remaining = float(due)
+            # BA3 (6423): family-measure retail allocated
+            # members-pro-rata, order-independent; each
+            # family pays min(cash, share), unpaid share is
+            # a named payable, never re-spread by entity
+            # order. Off restores the entity-order spread.
             payers = []
-            for fam in fams:
-                if remaining <= 0:
-                    break
-                cash = float(getattr(fam, "cash", 0.0))
-                if cash <= 0:
-                    continue
-                pay = min(cash, remaining)
-                payers.append((fam, pay))
-                remaining -= pay
+            if getattr(self, "_ba3_off", False):
+                remaining = float(due)
+                for fam in fams:
+                    if remaining <= 0:
+                        break
+                    cash = float(getattr(fam, "cash", 0.0))
+                    if cash <= 0:
+                        continue
+                    pay = min(cash, remaining)
+                    payers.append((fam, pay))
+                    remaining -= pay
+            else:
+                from world_sim.entity_purse import (
+                    accumulate_unpaid, allocate)
+                # 6430 buyer assignment: cash-desc capacity
+                # sequential, entity_id tiebreak, payable
+                # residual only after all cash exhausted.
+                _paid_by = {str(getattr(f, "entity_id", "")): 0.0
+                            for f in fams}
+                _remaining = float(due)
+                for fam in sorted(fams, key=lambda f: (
+                        -float(getattr(f, "cash", 0.0)),
+                        str(getattr(f, "entity_id", "")))):
+                    if _remaining <= 1e-12:
+                        break
+                    _fid = str(getattr(fam, "entity_id", ""))
+                    _pay = min(max(0.0, float(getattr(
+                        fam, "cash", 0.0))), _remaining)
+                    _paid_by[_fid] = _pay
+                    _remaining -= _pay
+                shares = dict(_paid_by)
+                if _remaining > 1e-12 and fams:
+                    _first = min(fams, key=lambda f: str(
+                        getattr(f, "entity_id", "")))
+                    shares[str(getattr(
+                        _first, "entity_id", ""))] += _remaining
+                for fam in fams:
+                    share = shares.get(
+                        str(getattr(fam, "entity_id", "")), 0.0)
+                    if share <= 0:
+                        continue
+                    pay = min(
+                        max(0.0, float(getattr(fam, "cash", 0.0))),
+                        share)
+                    if pay > 0:
+                        payers.append((fam, pay))
+                    accumulate_unpaid(
+                        self, due=share, paid=pay,
+                        debtor_class="family",
+                        debtor_id=str(getattr(
+                            fam, "entity_id", "")),
+                        creditor_class="company",
+                        creditor_id=str(getattr(
+                            owner, "entity_id", "")),
+                        kind="successor_retail",
+                        incurred_day=int(day),
+                        source_leg_id=(
+                            f"ba3:retail:{town}:{good}:"
+                            f"{getattr(fam, 'entity_id', '')}"),
+                        town=str(town))
             payments = getattr(self, "successor_retail_payments", None)
             if payments is None:
                 payments = self.successor_retail_payments = []
@@ -6144,8 +6244,14 @@ class MarketWorld:
                     capacity = min(
                         list(caps.values())
                         + [max(0.0, float(dist_comp.cash) / c.price)])
-                    avail = min(residual_left[wh.entity_id],
-                                float(wh.stock.get(good, 0.0)))
+                    # 6439: live contract claims first on seller
+                    # stock (docstring above); site-priority
+                    # residual caps spot only. BA3-off parent
+                    # exact residual form.
+                    avail = float(wh.stock.get(good, 0.0))
+                    if self._ba3_off:
+                        avail = min(residual_left[wh.entity_id],
+                                    avail)
                     qty, deliveries = self._sc_plan_tranche(
                         c, day, capacity, avail,
                         called=clearing is not None)
@@ -6900,21 +7006,16 @@ class MarketWorld:
                         and scan["cond4"])
                         or scan["formation_path"]
                         == "intermediation-shortage"):
-                    formed = self._form_distributor(
-                        town, good, day, reg, scan)
+                    formed = (
+                        self._record_pending_wait(scan)
+                        if self._formation_pending(town, good)
+                        else self._form_distributor(
+                            town, good, day, reg, scan))
                     scan["formed"] = formed
                 self.niche_scans.append(scan)
 
     def _form_distributor(self, town: str, good: str, day: int, reg,
                           scan: Dict[str, object]) -> bool:
-        # BA1: a pending (premises-building) distributor blocks
-        # a second formation for the same town-good; parent
-        # scan only saw operating distributors.
-        if not getattr(self, "_ba1_off", False) and any(
-                d.town == town and d.good == good
-                and d.status in ("operating", "pending")
-                for d in self.distributors.values()):
-            return False
         # Sponsor lane order (6202-6204), kept honest: job
         # condition first, then picker, then hire, then debit.
         # A headroom failure therefore takes no cash from
@@ -6929,6 +7030,14 @@ class MarketWorld:
                     "formation_wait_counts",
                     FORMATION_WAIT_REASONS, reason)
             return False
+
+        # BA1: a pending (premises-building) distributor blocks
+        # a second formation for the same town-good; parent
+        # scan only saw operating distributors. Named wait,
+        # never silent (register 6433): call sites suppress
+        # the attempt entirely, this guard covers direct calls.
+        if self._formation_pending(town, good):
+            return _wait("pending_premises")
 
         if not _off and _path != "warehouse-channel":
             # Job-existence condition, flow paths only. Zero is
@@ -7041,6 +7150,9 @@ class MarketWorld:
         else:
             _before = float(sponsor.cash)
             sponsor.cash -= DISTRIBUTOR_SEED
+            from world_sim.entity_purse import ba3_off as _b3o
+            if not _b3o(self):
+                sponsor.sponsor_seed_out_total = float(getattr(sponsor, "sponsor_seed_out_total", 0.0)) + DISTRIBUTOR_SEED
             _after = float(sponsor.cash)
         _record = getattr(self.cw, "record_sponsor_decision", None)
         if _record is not None:

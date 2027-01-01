@@ -233,6 +233,11 @@ class Family:
     # lack the field on never-assigned families; no
     # FORMAT_VERSION bump.
     housing_status: str = ""
+    # BA3 6429 assignment records (emergent, checkpoint-persisted).
+    income_payer_id: str = ""
+    spending_payee_id: str = ""
+    spending_payee_by_kind: Dict[str, str] = field(default_factory=dict)
+    deposit_bank_id: str = ""
 
     def wealth(self, share_value: float) -> float:
         return self.cash + self.deposit + share_value
@@ -384,9 +389,19 @@ class FamiliesWorld:
         return f"family_{self._counter:04d}"
 
     def _deposit_half(self, family: Family) -> None:
-        bank = next((i for i in self.inst.institutions
-                     if i.kind == "bank" and i.status == "operating"
-                     and i.town == family.town), None)
+        from world_sim.entity_purse import ba3_off, note_counter
+        banks = [i for i in self.inst.institutions
+                 if i.kind == "bank" and i.status == "operating"
+                 and i.town == family.town]
+        if ba3_off(self):
+            bank = banks[0] if banks else None
+        else:
+            _bid = getattr(family, "deposit_bank_id", None)
+            bank = next((i for i in banks
+                         if _bid is not None
+                         and i.entity_id == _bid), None)
+            if bank is None and banks:
+                note_counter(self, "deposit_bank_unresolved")
         if bank is not None and family.cash > 0:
             dep = 0.5 * family.cash
             family.cash -= dep
@@ -818,6 +833,16 @@ class FamiliesWorld:
         succession (len > 1 is required) and is
         reported as dormant by the package layer.
         """
+        # 6442 assignment identity: survivor assigned at
+        # dissolve/merge eligibility from existing
+        # same-town families, members desc, entity_id
+        # tiebreak (parent rule); paired transfer below,
+        # assignment recorded on the dissolving family.
+        # No survivor and no town government -> dormant
+        # retained purse + named unfilled row, never
+        # pooled/deleted. Off: parent form exact.
+        _ba3_on = not bool(getattr(getattr(self, "cw", None),
+                                   "_ba3_off_flag", False))
         # Dissolution.
         for fam in list(self.families.values()):
             if len(fam.members) > 1 or fam.office:
@@ -833,10 +858,15 @@ class FamiliesWorld:
             dest = same_town[0] if same_town else None
             dest_label = "treasury"
             if dest is not None:
+                if _ba3_on:
+                    fam.dissolve_survivor_id = dest.entity_id
                 moved = self._transfer_family_cash_to_family(fam, dest)
                 budget_dst = self.budgets.household.get(dest.entity_id)
                 if budget_dst is not None:
                     budget_dst.income_total += moved
+                    if _ba3_on:
+                        budget_dst.income_paid_total = float(
+                            getattr(budget_dst, "income_paid_total", 0.0)) + moved
                 dest_label = dest.name
             else:
                 gov = self.gov.governments.get(f"town_{fam.town.lower()}")
@@ -856,6 +886,20 @@ class FamiliesWorld:
                     # No surviving family and no town government:
                     # the family stays dormant with its cash (never
                     # to a pool); the record is NOT popped.
+                    if _ba3_on:
+                        rows = getattr(self, "ba3_unfilled_rows", None)
+                        if rows is None:
+                            rows = self.ba3_unfilled_rows = []
+                        rows.append({
+                            "day": int(getattr(self, "day", 0)),
+                            "town": str(getattr(fam, "town", "")),
+                            "kind": "family_dissolve_survivor",
+                            "family_id": str(fam.entity_id),
+                            "amount": float(transfer),
+                            "reason": "survivor_unresolved_frozen",
+                            "source_leg_id": (
+                                f"ba3:dissolve:{fam.entity_id}:"
+                                f"{int(getattr(self, 'day', 0))}")})
                     self.events.append(
                         f"day {self.day}: FAMILY DORMANT: {fam.name} "
                         f"({fam.town}, 1 member, ${transfer:,.2f}, no destination)")
@@ -863,6 +907,9 @@ class FamiliesWorld:
             budget = self.budgets.household.get(fam.entity_id)
             if budget is not None:
                 budget.spending_total += transfer
+                if _ba3_on:
+                    budget.spending_paid_total = float(
+                        getattr(budget, "spending_paid_total", 0.0)) + transfer
             self.events.append(
                 f"day {self.day}: FAMILY DISSOLVED: {fam.name} "
                 f"({fam.town}, 1 member, ${transfer:,.2f} to {dest_label})")
@@ -887,6 +934,8 @@ class FamiliesWorld:
                 continue
             survivors.sort(key=lambda g: (-len(g.members), g.entity_id))
             dest = survivors[0]
+            if _ba3_on:
+                fam.dissolve_survivor_id = dest.entity_id
             transfer = fam.cash + fam.deposit
             # Deposit withdrawal first (bank, if any).
             if fam.deposit > 0:
@@ -903,9 +952,15 @@ class FamiliesWorld:
             budget_src = self.budgets.household.get(fam.entity_id)
             if budget_src is not None:
                 budget_src.spending_total += transfer
+                if _ba3_on:
+                    budget_src.spending_paid_total = float(
+                        getattr(budget_src, "spending_paid_total", 0.0)) + transfer
             budget_dst = self.budgets.household.get(dest.entity_id)
             if budget_dst is not None:
                 budget_dst.income_total += transfer
+                if _ba3_on:
+                    budget_dst.income_paid_total = float(
+                        getattr(budget_dst, "income_paid_total", 0.0)) + transfer
             for member in list(fam.members):
                 if member.person_id == dest.head_person_id:
                     continue
@@ -1124,8 +1179,12 @@ class FamiliesWorld:
             if budget is None:
                 gaps.append(f"{fam.name}: no household budget")
                 continue
-            expected = (fam.cash_start + budget.income_total
-                        - budget.spending_total - budget.tax_total
+            from world_sim.entity_purse import ba3_off as _off
+            _inc = budget.income_total if _off(self) else float(getattr(budget,"income_paid_total",0.0))
+            _sp = budget.spending_total if _off(self) else float(getattr(budget,"spending_paid_total",0.0))
+            _tax = budget.tax_total if _off(self) else float(getattr(budget,"tax_paid_total",0.0))
+            expected = (fam.cash_start + _inc
+                        - _sp - _tax
                         + fam.dividends_total - fam.share_purchases
                         + fam.share_sales
                         - fam.vehicle_purchase_total

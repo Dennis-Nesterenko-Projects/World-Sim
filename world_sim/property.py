@@ -274,6 +274,7 @@ class LandlordUnit:
     rent_tax_total: float = 0.0
     fees_total: float = 0.0
     maintenance_total: float = 0.0
+    tenant_household_id: str = ""
 
 
 @dataclass
@@ -366,15 +367,74 @@ class PropertyWorld:
 
     # -- helpers ------------------------------------------------------
     def _firm_for_town(self, town: str, role: str) -> Optional[PropFirm]:
-        for f in self.firms:
-            if f.town == town and f.role == role and f.status in ("operating", "distressed"):
-                return f
-        return None
+        firms = [f for f in self.firms
+                 if f.town == town and f.role == role
+                 and f.status in ("operating", "distressed")]
+        if not firms:
+            return None
+        from world_sim.entity_purse import ba3_off
+        if ba3_off(self):
+            return firms[0]
+        assign = getattr(self, "_ba3_firm_assign", None)
+        if assign is None:
+            assign = self._ba3_firm_assign = {}
+        cur = next((f for f in firms
+                    if f.company_id == assign.get((town, role))), None)
+        if cur is not None:
+            return cur
+        def _cash(f):
+            c = self.registry.companies.get(f.company_id)
+            return float(c.cash) if c is not None else 0.0
+        cur = min(firms, key=lambda f: (-_cash(f), str(f.company_id)))
+        assign[(town, role)] = cur.company_id
+        return cur
 
     def _bank_for_town(self, town: str):
-        return next((i for i in self.inst.institutions
-                     if i.kind == "bank" and i.status == "operating"
-                     and i.town == town), None)
+        banks = [i for i in self.inst.institutions
+                 if i.kind == "bank" and i.status == "operating"
+                 and i.town == town]
+        if not banks:
+            return None
+        from world_sim.entity_purse import ba3_off
+        if ba3_off(self):
+            return banks[0]
+        assign = getattr(self, "_ba3_bank_assign", None)
+        if assign is None:
+            assign = self._ba3_bank_assign = {}
+        cur = next((i for i in banks
+                    if i.entity_id == assign.get(town)), None)
+        if cur is not None:
+            return cur
+        cur = min(banks, key=lambda i: (
+            -float(getattr(i, "cash", 0.0)), str(i.entity_id)))
+        assign[town] = cur.entity_id
+        return cur
+
+    def _tenant_household_id(self, lunit) -> str:
+        cur = str(getattr(lunit, "tenant_household_id", "") or "")
+        roster = getattr(self.housing, "household_roster", None)
+        households = list(getattr(roster, "households", []) or [])
+        if cur and any(h.household_id == cur for h in households):
+            return cur
+        cands = sorted(
+            (h for h in households
+             if h.town == lunit.town and h.tenure == "renter"),
+            key=lambda h: str(h.household_id))
+        claimed = {str(getattr(u, "tenant_household_id", "") or "")
+                   for u in getattr(self, "landlord_units", {}).values()
+                   if u is not lunit}
+        cands = [h for h in cands
+                 if str(h.household_id) not in claimed]
+        if not cands:
+            return ""
+        suffix = "".join(ch for ch in str(lunit.unit_id) if ch.isdigit())
+        idx = (int(suffix) if suffix else 0) % len(cands)
+        hid = str(cands[idx].household_id)
+        try:
+            lunit.tenant_household_id = hid
+        except Exception:
+            pass
+        return hid
 
     def _pay_tax(self, comp: Company, profit_day: float) -> float:
         """Corporate tax for a firm, incremental, capped at cash."""
@@ -452,6 +512,7 @@ class PropertyWorld:
         self._proto[key] = self._proto.get(key, 0) + 1
         if self._proto[key] < PROTO_DAYS:
             return
+        # BA3 6435: named sponsor assignment below.
         # Sponsor: town landlord company first, else richest
         # operating company in town with enough cash.
         seed = BROKER_SEED_CAPITAL if role == "broker" else SEED_CAPITAL
@@ -470,6 +531,10 @@ class PropertyWorld:
         if sponsor is None:
             return
         sponsor.cash -= seed
+        from world_sim.entity_purse import ba3_off as _b3s
+        if not _b3s(self):
+            sponsor.sponsor_seed_out_total = float(getattr(
+                sponsor, "sponsor_seed_out_total", 0.0)) + seed
         name = f"{town} Property Management" if role == "management" \
             else f"{town} Realty"
         kind = "property_management" if role == "management" \
@@ -750,25 +815,87 @@ class PropertyWorld:
             if fam.tier in PERSONAL_INCOME_BY_TIER else 0.0
         tax = taxable * rate
         net = taxable - tax
-        fam.cash += net
-        self.housing.fam_rent_received[fam.entity_id] = \
-            self.housing.fam_rent_received.get(fam.entity_id, 0.0) + net
-        self.prop_rent_tax[fam.entity_id] = \
-            self.prop_rent_tax.get(fam.entity_id, 0.0) + tax
-        if tax > 0:
-            self._pay_personal_tax(fam, tax)
-        if fee > 0 and firm is not None:
-            fcomp = self.registry.companies[firm.company_id]
-            fcomp.cash += fee
-            fcomp.revenue_total += fee
-            firm.fees_total += fee
-            firm.fees_today += fee
+        _ba3_off = bool(getattr(
+            getattr(self, "cw", None), "_ba3_off_flag", False))
+        if _ba3_off:
+            fam.cash += net
+            self.housing.fam_rent_received[fam.entity_id] = \
+                self.housing.fam_rent_received.get(fam.entity_id, 0.0) + net
+            self.prop_rent_tax[fam.entity_id] = \
+                self.prop_rent_tax.get(fam.entity_id, 0.0) + tax
+            if tax > 0:
+                self._pay_personal_tax(fam, tax)
+            if fee > 0 and firm is not None:
+                fcomp = self.registry.companies[firm.company_id]
+                fcomp.cash += fee
+                fcomp.revenue_total += fee
+                firm.fees_total += fee
+                firm.fees_today += fee
+            lunit.rent_tax_total += tax
+            lunit.fees_total += fee
+        else:
+            # BA3 Q3 (6424): tenant unnamed, no landlord
+            # credit/tax/fee until settlement; one payable
+            # per property/day, creditor named landlord.
+            from world_sim.entity_purse import note_payable, payable_row
+            _tenant_id = self._tenant_household_id(lunit)
+            note_payable(self, payable_row(
+                debtor_class="household",
+                debtor_id=_tenant_id,
+                debtor_kind=("" if _tenant_id else "property_tenant_unresolved"),
+                creditor_class="family",
+                creditor_id=str(fam.entity_id),
+                kind="property_rent", original=net,
+                incurred_day=int(self.day),
+                source_leg_id=(
+                    f"ba3:property_rent:{lunit.unit_id}:"
+                    f"{int(self.day)}"),
+                town=str(lunit.town)))
         lunit.rent_gross_total += gross
-        lunit.rent_tax_total += tax
-        lunit.fees_total += fee
         # Maintenance, paid from family cash (firm arranges it
         # when managed, cost still from owner cash).
-        if fam.cash >= MAINTENANCE_PER_UNIT:
+        # BA3 Q4 (6424): counterparty unnamed -> unresolved
+        # payable, cash unchanged, unpaid days accrue.
+        if not bool(getattr(getattr(self, "cw", None),
+                            "_ba3_off_flag", False)):
+            from world_sim.entity_purse import accumulate_unpaid
+            _firm = self._firm_for_town(lunit.town, "management")
+            _payee = (self.registry.companies.get(_firm.company_id)
+                      if _firm is not None
+                      else self.landlords.get(lunit.town))
+            _paid = 0.0
+            if _payee is not None:
+                _paid = min(MAINTENANCE_PER_UNIT,
+                            max(0.0, float(fam.cash)))
+                if _paid > 0.0:
+                    fam.cash -= _paid
+                    _payee.cash += _paid
+                    self.prop_maintenance[fam.entity_id] = \
+                        self.prop_maintenance.get(fam.entity_id, 0.0) + _paid
+                    lunit.maintenance_total += _paid
+            accumulate_unpaid(
+                self, due=MAINTENANCE_PER_UNIT, paid=_paid,
+                debtor_class="family",
+                debtor_id=str(fam.entity_id),
+                creditor_class="company",
+                creditor_id=str(_payee.entity_id) if _payee is not None else "",
+                creditor_kind=("" if _payee is not None else "maintenance_unresolved"),
+                kind="property_maintenance",
+                incurred_day=int(self.day),
+                source_leg_id=(f"ba3:maintenance:{lunit.unit_id}"),
+                town=str(lunit.town))
+            if _paid >= MAINTENANCE_PER_UNIT:
+                lunit.unpaid_maintenance_days = 0
+            if _paid < MAINTENANCE_PER_UNIT:
+                lunit.unpaid_maintenance_days += 1
+                if lunit.unpaid_maintenance_days >= MAINTENANCE_UNPAID_LIMIT:
+                    lunit.tenant_occupied = False
+                    lunit.vacant_days = 0
+                    lunit.unpaid_maintenance_days = 0
+                    self.events.append(
+                        f"day {self.day}: tenant leaves {fam.name} landlord unit in "
+                        f"{lunit.town} after {MAINTENANCE_UNPAID_LIMIT} days of unpaid maintenance")
+        elif fam.cash >= MAINTENANCE_PER_UNIT:
             fam.cash -= MAINTENANCE_PER_UNIT
             self.prop_maintenance[fam.entity_id] = \
                 self.prop_maintenance.get(fam.entity_id, 0.0) + MAINTENANCE_PER_UNIT
@@ -1010,8 +1137,12 @@ class PropertyWorld:
             if budget is None:
                 gaps.append(f"{fam.name}: no household budget")
                 continue
-            expected = (fam.cash_start + budget.income_total
-                        - budget.spending_total - budget.tax_total
+            from world_sim.entity_purse import ba3_off as _b3v
+            _inc = budget.income_total if _b3v(self) else float(getattr(budget,"income_paid_total",0.0))
+            _sp = budget.spending_total if _b3v(self) else float(getattr(budget,"spending_paid_total",0.0))
+            _tax = budget.tax_total if _b3v(self) else float(getattr(budget,"tax_paid_total",0.0))
+            expected = (fam.cash_start + _inc
+                        - _sp - _tax
                         + fam.dividends_total - fam.share_purchases
                         + fam.share_sales
                         - self.housing.fam_down.get(fam.entity_id, 0.0)

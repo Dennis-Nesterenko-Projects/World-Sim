@@ -169,9 +169,13 @@ def test_town_level_loss_shared_among_insured_holders():
     w._process_claims([LossEvent(entity_id="loss_town", day=5, town=TOWN_IRON,
                                  loss_type="utility_shortfall", amount=100.0,
                                  holder_kind="", holder_id="")])
-    # Share $50 each, minus $10 deductible = $40 each.
-    assert holders[0].cash == 140.0 and holders[1].cash == 140.0
-    assert comp.cash == 300.0 - 80.0
+    # BA3 6425: equal-share abolished, unresolved payable.
+    assert holders[0].cash == 100.0 and holders[1].cash == 100.0
+    assert comp.cash == 300.0
+    from world_sim.entity_purse import get_payables
+    rows = [r for r in get_payables(w).to_rows()
+            if r["kind"] == "insurance_town_loss"]
+    assert len(rows) == 1 and rows[0]["original"] == 100.0
 
 
 def test_unpriced_types_never_get_policies():

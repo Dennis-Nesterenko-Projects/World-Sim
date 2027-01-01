@@ -597,12 +597,20 @@ def test_live_housing_both_legs_detector_silent(canonical360):
             assert fire.startswith("L3 term") and (
                 fire.endswith("empty breach_termination")
                 or fire.endswith("empty death")
+                or fire.endswith("empty renewed")
                 or fire.endswith("empty live")), (key, fire)
             idx = int(fire.split()[1][4:])
             t = terms[idx]
             assert t["delivered"] == 0 and t["booked_days"] >= 3
             assert t["end_cause"] in (
-                "breach_termination", "death", "live")
+                "breach_termination", "death", "renewed", "live")
+            if t["end_cause"] == "renewed":
+                # 6438: renewal event fired = successor term
+                # naming this term as prior; housing legs
+                # terms/qty/paid > 0 asserted above.
+                assert any(x.get("prior_term_id") ==
+                           t["contract_id"] for x in terms), \
+                    (key, fire)
             if t["end_cause"] == "live":
                 assert t["volume"] <= TOL
     tools = [t for ts in grouped.values() for t in ts if t["good"] == "tools"]
