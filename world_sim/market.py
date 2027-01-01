@@ -3981,6 +3981,15 @@ class MarketWorld:
             affordable = max(0.0, dist_comp.cash / clearing)
             buy_target = min(surplus, cap_room, affordable,
                              self._dist_room(dist))
+            if good == "food" and not _ba4_off_market(self):
+                # BA4 remedy 6455 grid_d: Phase2 surplus food buy
+                # capped at realizable physical stock (same cap
+                # as Phase2-shortage), else buys exceed shelf
+                # backing and food identity breaks by exactly
+                # the unbacked qty. ba4_off = parent exact.
+                buy_target = min(buy_target, max(
+                    0.0, self._food_stock_cap(town)
+                    - flow_to_distributor_contract))
             for eid in sorted(seller_remaining,
                               key=lambda e: seller_ask[e] / seller_q[e]):
                 if buy_target <= 0:

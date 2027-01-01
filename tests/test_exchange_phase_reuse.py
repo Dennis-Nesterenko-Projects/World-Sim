@@ -17,6 +17,24 @@ def _run_exchange(days=30):
     w = ExchangeWorld(seed=20261024)
     for _ in range(days):
         w.step()
+    # BA4 remedy 6455 live-branch fixture: canonical
+    # listings0 (margin-mint profit abolished); disclosed
+    # eligible fixture companies incorporate/list/trade
+    # through live writers, phase reuse checked live.
+    from world_sim.companies import Company
+    from world_sim.neutral_gen import TOWN_IRON
+    assert len(w.listings) == 0
+    for i in range(6):
+        comp = Company(
+            entity_id=f"fixture_company_{i}",
+            name=f"fixture_company_{i}", town=TOWN_IRON,
+            kind="construction", sector="Tools", cash=5000.0,
+            profit_total=1000.0, workforce=20.0)
+        assert w.eligible(comp)
+        w.registry.add(comp)
+    w.step()
+    assert len(w.listings) > 0
+    assert len(w.trades_list) > 0
     return w
 
 

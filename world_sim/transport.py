@@ -888,10 +888,14 @@ class TransportWorld:
             if comp is None:
                 gaps.append(f"transport company {tc.company_id}: company missing")
                 continue
+            # BA4 remedy 6455: backbone delta already captures
+            # sponsor debits inside prop.step(); subtract only
+            # outside-window sponsor seed (media/border), never
+            # sponsor_seed_out_total a second time.
             expected = (tc.seed_capital + tc.revenue_total - tc.wages_total
                         - tc.maint_total - tc.fuel_total - tc.vehicle_cost_total
                         - tc.taxes_total + tc.backbone_in_total - tc.backbone_out_total
-                        - (0.0 if _b3off(self) else float(getattr(comp, "sponsor_seed_out_total", 0.0))))
+                        - (0.0 if _b3off(self) else float(getattr(comp, "sponsor_seed_outside_total", 0.0))))
             if tc.status != "closed" and abs(comp.cash - expected) > 1.0:
                 gaps.append(f"{comp.name}: transport balance off by "
                             f"${comp.cash - expected:,.2f} (cash ${comp.cash:,.2f}, "
@@ -910,7 +914,7 @@ class TransportWorld:
             expected = (acc.seed_capital + acc.revenue_total - acc.wages_total
                         - acc.maint_total - acc.taxes_total
                         + acc.backbone_in_total - acc.backbone_out_total
-                        - (0.0 if _b3off(self) else float(getattr(comp, "sponsor_seed_out_total", 0.0))))
+                        - (0.0 if _b3off(self) else float(getattr(comp, "sponsor_seed_outside_total", 0.0))))
             if acc.status != "closed" and abs(comp.cash - expected) > 1.0:
                 gaps.append(f"{comp.name}: accommodation balance off by "
                             f"${comp.cash - expected:,.2f} (cash ${comp.cash:,.2f}, "

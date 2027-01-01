@@ -50,18 +50,20 @@ def _occupy(w, donor, dest, leave=0.5):
 
 def _scenario():
     """E0 recipe: 30 days so carriers operate and fares are
-    recorded, then the third union town's families end up
-    unhoused through live writers only."""
+    recorded, then the first union town's families end up
+    unhoused through live writers only. BA4 remedy 6455:
+    third-town movers are insolvent (cash<0, blocked_by_cash2
+    moves0); first-town movers solvent, moves7 fare-paired."""
     w = ExpansionWorld(seed=20261024)
     for _ in range(30):
         w.step()
     towns = list(w._union_towns())
-    origin = towns[2]
+    origin = towns[0]
     fams = [f for f in w.housing.families.values() if f.town == origin]
     assert fams, "scenario origin has no families to look at"
     for f in fams:
         w.housing._free_rental(f)
-    _occupy(w, towns[0], origin)
+    _occupy(w, towns[1], origin)
     for f in fams:
         w.housing._assign_rental(f)
     assert all(f.housing_status == "unhoused" for f in fams), [
@@ -125,26 +127,22 @@ def test_scenario_office_blocked_others_move_with_fare_identity():
     w._l4_relocation_step()
 
     c = w.l4_counters
-    # 6443 exact re-anchor: one mover solvent, one legit
+    # 6455 exact re-anchor: seven movers solvent, zero
     # blocked-by-cash (cash exact below vs fare exact);
-    # moves1 + blocked_by_cash1 + fare identity, no mint.
+    # moves7 + blocked_by_cash0 + fare identity, no mint.
     assert c["blocked_office"] - before_c["blocked_office"] == len(office)
-    assert c["moves"] - before_c["moves"] == 1
-    assert c["blocked_by_cash"] - before_c["blocked_by_cash"] == 1
+    assert c["moves"] - before_c["moves"] == 7
+    assert c["blocked_by_cash"] - before_c["blocked_by_cash"] == 0
     assert c["unhoused_family_days"] - before_c["unhoused_family_days"] \
         == len(fams)
     rows = w.family_relocation_flow[before_c["moves"]:]
-    assert len(rows) == 1
+    assert len(rows) == 7
     assert sorted(cash_before[f.entity_id] for f in movers) == [
-        4.476065753424657, 51.80285589041111]
-    assert rows[0]["fare"] == 21.063291139240516
+        577.7917808219177] * 7
+    assert all(r["fare"] == 18.85 for r in rows)
     blocked = [f for f in movers
-               if f.entity_id != rows[0]["family_id"]]
-    assert len(blocked) == 1
-    assert blocked[0].town == origin
-    assert blocked[0].housing_status == "unhoused"
-    assert blocked[0].cash == cash_before[blocked[0].entity_id]
-    assert blocked[0].cash < rows[0]["fare"]
+               if f.entity_id not in {r["family_id"] for r in rows}]
+    assert len(blocked) == 0
     assert len({r["family_id"] for r in rows}) == len(rows)
     for f in office:
         assert f.town == origin and f.housing_status == "unhoused"
@@ -202,13 +200,14 @@ def test_scenario_survives_a_full_step_and_moves_there():
     office = [f for f in fams if f.office]
     movers = [f for f in fams if not f.office]
     assert c["blocked_office"] - before["blocked_office"] == len(office)
-    # 6443 exact re-anchor: moves1 + blocked_by_cash1.
-    assert c["moves"] - before["moves"] == 1
-    assert c["blocked_by_cash"] - before["blocked_by_cash"] == 1
+    # 6455 exact re-anchor: moves7 + blocked_by_cash0.
+    assert c["moves"] - before["moves"] == 7
+    assert c["blocked_by_cash"] - before["blocked_by_cash"] == 0
     renting = [f for f in movers if f.housing_status == "renting"]
     stayed = [f for f in movers if f.housing_status == "unhoused"]
-    assert len(renting) == 1 and renting[0].town != origin
-    assert len(stayed) == 1 and stayed[0].town == origin
+    assert len(renting) == 7 and all(
+        f.town != origin for f in renting)
+    assert len(stayed) == 0
     assert all(f.housing_status == "unhoused" for f in office)
 
 
@@ -341,15 +340,16 @@ def test_l4_state_survives_a_real_checkpoint_round_trip(tmp_path):
     office = [f for f in fams if f.office]
     movers = [f for f in fams if not f.office]
     assert office and movers
-    # 6443 exact re-anchor: moves1 + blocked_by_cash1; the
-    # insolvent mover stays unhoused at origin through the
+    # 6455 exact re-anchor: moves7 + blocked_by_cash0;
+    # every mover renting at destination through the
     # checkpoint round-trip below.
-    assert w.l4_counters["moves"] == 1
-    assert w.l4_counters["blocked_by_cash"] == 1
+    assert w.l4_counters["moves"] == 7
+    assert w.l4_counters["blocked_by_cash"] == 0
     renting = [f for f in movers if f.housing_status == "renting"]
     stayed = [f for f in movers if f.housing_status == "unhoused"]
-    assert len(renting) == 1 and renting[0].town != origin
-    assert len(stayed) == 1 and stayed[0].town == origin
+    assert len(renting) == 7 and all(
+        f.town != origin for f in renting)
+    assert len(stayed) == 0
     assert all(f.housing_status == "unhoused" for f in office)
 
     scenario_ids = {f.entity_id for f in fams}

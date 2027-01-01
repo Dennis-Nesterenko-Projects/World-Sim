@@ -127,14 +127,17 @@ def test_gp2_treaties_form_both_seeds(harness_360):
 
 
 def test_gp2_trade_zero_diagnostic(harness_360):
-    """Re-set trigger diagnostic: trade is 0 on the 360-day
-    harness, both seeds (settlements 0 rows, no deliveries)."""
+    """Re-set trigger diagnostic: settlements/deliveries/stake
+    0 on the 360-day harness both seeds; BA4 remedy 6455
+    exact permits/crossings reached (permit identity live,
+    precondition permits>0, never vacuous zero)."""
     for seed, world in harness_360.items():
         govw = _gov(world)
         assert world.settlements == []
         assert sum(s.delivered_qty for s in world.shipments.values()) == 0.0
-        assert len(world.permits) == 0
-        assert len(world.crossings) == 0
+        assert len(world.permits) == 1, seed
+        assert len(world.crossings) == (
+            2 if seed == 20261024 else 1), seed
         assert all(r.stake == 0.0 for r in govw.posture_records)
 
 

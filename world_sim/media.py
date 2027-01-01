@@ -635,7 +635,7 @@ class MediaWorld:
         sponsor.cash -= MEDIA_SEED
         from world_sim.entity_purse import ba3_off as _b3o
         if not _b3o(self):
-            sponsor.sponsor_seed_out_total = float(getattr(sponsor, "sponsor_seed_out_total", 0.0)) + MEDIA_SEED
+            sponsor.sponsor_seed_outside_total = float(getattr(sponsor, "sponsor_seed_outside_total", 0.0)) + MEDIA_SEED
         medium = self._medium_for_town(town)
         name = f"{town} {medium.capitalize()} News"
         comp = Company(
@@ -694,7 +694,7 @@ class MediaWorld:
         sponsor.cash -= MEDIA_SEED
         from world_sim.entity_purse import ba3_off as _b3o
         if not _b3o(self):
-            sponsor.sponsor_seed_out_total = float(getattr(sponsor, "sponsor_seed_out_total", 0.0)) + MEDIA_SEED
+            sponsor.sponsor_seed_outside_total = float(getattr(sponsor, "sponsor_seed_outside_total", 0.0)) + MEDIA_SEED
         medium = self._medium_for_town(town)
         stance = niches[0]
         name = f"{town} {medium.capitalize()} News ({stance})"

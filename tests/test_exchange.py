@@ -50,12 +50,31 @@ def test_bank_balance_with_share_trading():
                 f"!= deposits {inst.deposits} + equity {inst.equity}")
 
 
+def _seed_eligible(w):
+    # BA4 remedy 6455 live-branch fixture: margin-mint profit
+    # abolished, canonical profit_total max0 listings0 through
+    # day360. Disclosed fixture companies (eligible exact:
+    # cash5000 profit1000 workforce20) reach incorporation/
+    # listing/trading through live writers only.
+    seeded = []
+    for i in range(6):
+        comp = _company(f"fixture_company_{i}",
+                        f"fixture_company_{i}")
+        assert w.eligible(comp)
+        w.registry.add(comp)
+        seeded.append(comp)
+    assert len(seeded) == 6
+    w.step()
+    return seeded
+
+
 def test_exchange_run_short():
     w = ExchangeWorld(seed=20261024)
     w.run(30)
-    # By day 30 in the standard run, listings and trades exist
-    # (first listing day 21 in the full run) and the register
-    # reconciles for every listing.
+    assert len(w.listings) == 0
+    _seed_eligible(w)
+    # Listings and trades exist through live incorporation
+    # and the register reconciles for every listing.
     assert len(w.listings) > 0
     assert len(w.trades_list) > 0
     for listing in w.listings:
@@ -69,6 +88,8 @@ def test_run_listings_are_corporations_only():
     # directly.  No exception is used in this build.
     w = ExchangeWorld(seed=20261024)
     w.run(30)
+    assert len(w.listings) == 0
+    _seed_eligible(w)
     assert len(w.listings) > 0
     assert all(l.is_corporation for l in w.listings
                if l.status == "listed")
