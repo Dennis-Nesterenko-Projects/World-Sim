@@ -309,6 +309,16 @@ def test_tamper_trueup_row_fails_margin_identity():
     _, _, gaps = mkt.validate()
     assert any("spot margin" in g and "ent_fenley_metal_2" in g
                for g in gaps)
+    # 6453 every margin gap site sole-caught by exact
+    # message: per-row identity site and aggregate identity
+    # site; widening either tolerance removes its message.
+    assert any(g.startswith(
+        "day 5 ent_fenley_metal_2: spot margin paid 5.000000 "
+        "!= due 0.000000 - sold 6.000000") for g in gaps), gaps
+    assert any(g.startswith(
+        "spot margin aggregate identity: ent_fenley_metal_2 "
+        "paid 5.000000 != due 0.000000 - on_sold 6.000000")
+        for g in gaps), gaps
 
 
 def test_terminal_true_up_dedup(f5_90_terminal):

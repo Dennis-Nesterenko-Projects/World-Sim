@@ -467,6 +467,22 @@ def test_spot_section_flags_f2_qty_gap(tmp_path):
                for r in rep["csv_margin_qty_list"])
     assert rep["csv_margin_rate_gaps"] == 0
     assert rep["csv_margin_rate_field_gaps"] == 0
+    # 6453 sole catcher in validate() itself (the runner
+    # mirror alone masked the qty gap site): a forged
+    # ordinary row above expected qty fires the exact
+    # sold_qty mismatch gap; disabling that site goes red.
+    _qty2 = float(real[0]["sold_qty"]) + 1.0
+    comp.spot_margin_rows.append({
+        "day": 91, "operation_id": _f2op, "town": real[0]["town"],
+        "output_basis": "capacity", "margin_rate": _rate,
+        "margin_due": float(real[0]["margin_due"]),
+        "sold_qty": _qty2, "margin_on_sold": _qty2 * _rate,
+        "margin_paid_to_company": _qty2 * _rate,
+        "margin_unpaid_sold": 0.0, "true_up": ""})
+    _passed, _checks, _gaps = mkt.validate()
+    assert any(g.startswith(
+        f"spot margin sold_qty mismatch: day 90 op {_f2op} "
+        f"sold_qty {_qty2:.6f} != min(sold ") for g in _gaps), _gaps
 
 
 # :23601 fix 3 spot test (register 3123-3147 Q1) ---------------------
@@ -553,6 +569,39 @@ def test_spot_section_flags_x6_split_gap(tmp_path):
     assert rep["csv_margin_rate_field_gaps"] == 0
     assert rep["csv_margin_overnetted"] == 0
     assert rep["csv_true_up_qty_gaps"] == 0
+    # 6453 sole catcher in validate() itself: exact gap from
+    # the not-ran split branch above, plus exact gap from
+    # the ran/capacity split branch on a live pair, so
+    # disabling either split site goes red here.
+    _passed, _checks, _gaps = mkt.validate()
+    assert any(g.startswith(
+        f"spot margin split: true-up qty mismatch day 90 "
+        f"op {op} qty 0.000000 != sold ") for g in _gaps), _gaps
+    _tu34 = {str(r["operation_id"]) for r in comp.spot_margin_rows
+             if r.get("true_up") and int(r["day"]) == 34}
+    _live = [r for r in comp.spot_margin_rows
+             if not r.get("true_up") and int(r["day"]) == 35
+             and str(r.get("output_basis")) == "capacity"
+             and float(r["sold_qty"]) > 0
+             and str(r["operation_id"]) in mkt.cw.operations
+             and str(r["operation_id"]) not in _tu34]
+    _live.sort(key=lambda r: str(r["operation_id"]))
+    assert _live, "no live capacity pair for split ran branch"
+    _lr = _live[0]
+    _lop = str(_lr["operation_id"])
+    _lrate = float(_lr["margin_rate"])
+    comp.spot_margin_rows.append({
+        "day": 34, "operation_id": _lop, "town": _lr["town"],
+        "output_basis": "", "margin_rate": _lrate,
+        "margin_due": 0.0, "sold_qty": 999.0,
+        "margin_on_sold": 999.0 * _lrate,
+        "margin_paid_to_company": 999.0 * _lrate,
+        "margin_unpaid_sold": 0.0, "true_up": "terminal"})
+    _passed, _checks, _gaps = mkt.validate()
+    assert any(g.startswith(
+        f"spot margin split: true-up qty mismatch day 34 "
+        f"op {_lop} qty 999.000000 != sold-min(sold, capacity) ")
+        for g in _gaps), _gaps
 
 
 # :23601 fix 5 spot tests (panel 5 Q1) ------------------------------

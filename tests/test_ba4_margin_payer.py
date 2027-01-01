@@ -62,6 +62,20 @@ def test_capacity_mint_unsold_zero(f5):
         assert float(r["margin_paid_to_company"]) == 0.0
         assert float(r["margin_unsold_unpaid"]) == pytest.approx(
             float(r["margin_due"]), abs=TOL)
+    # 6453: unsold kept would credit sold0 rows; allocation
+    # sum on the sale day is exactly zero, due>0 precondition.
+    alloc_sum = {}
+    for a in f5.market.ba4_margin_allocations:
+        k = (int(a["day"]), str(a["seller_op_id"]))
+        alloc_sum[k] = alloc_sum.get(k, 0.0) + float(a["margin_paid"])
+    assert sum(1 for r in sold0
+               if abs(float(r["margin_due"])) > 0) > 0
+    for r in sold0:
+        assert float(r["margin_on_sold"]) == pytest.approx(
+            0.0, abs=TOL)
+        assert alloc_sum.get(
+            (int(r["day"]) - 1, str(r["operation_id"])),
+            0.0) == pytest.approx(0.0, abs=TOL)
 
 
 def test_paid_plus_unpaid_equals_on_sold_no_double(f5, f5b):
@@ -82,6 +96,61 @@ def test_paid_plus_unpaid_equals_on_sold_no_double(f5, f5b):
                 assert a["buyer_id"] != ""
                 assert "pool" not in a["buyer_id"]
             assert a["good"] and a["seller_id"] and a["day"] > 0
+        # 6453: margin_paid = paid_fraction x on_sold per
+        # allocation; row paid = allocation sum per sale
+        # day/op (double-charge breaks both); count/identity
+        # vs settlements + counters (carry-once, second
+        # entrant); buyer debit = fraction x price, once.
+        pos = [a for a in alloc
+               if a["margin_paid"] > 0 and a["margin_on_sold"] > 0]
+        assert pos, "precondition paid>0 on_sold>0 allocations"
+        for a in pos:
+            assert a["margin_paid"] == pytest.approx(
+                a["paid_fraction"] * a["margin_on_sold"], abs=TOL)
+            assert 0.0 < a["paid_fraction"] <= 1.0
+            assert a["amount_paid"] <= a["amount_requested"] + TOL
+            assert a["amount_paid"] == pytest.approx(
+                a["paid_fraction"] * a["amount_requested"], abs=TOL)
+        counters = w.market.cw.ba4_counters
+        assert len(alloc) == counters["allocation_rows"]
+        assert sum(1 for a in alloc if a["margin_paid"] > 0) == \
+            counters["allocation_paid_positive"]
+        sett = (list(w.market.spot_settlements)
+                + list(w.market.contract_settlements)
+                + list(w.market.distributor_settlements))
+        assert len(alloc) == len(sett), "one allocation per sale"
+        buyers = {str(r.get("buyer_id", "") or "") for r in sett}
+        assert {a["buyer_id"] for a in alloc} <= buyers
+        alloc_days = {}
+        for a in alloc:
+            alloc_days[int(a["day"])] = alloc_days.get(
+                int(a["day"]), 0) + 1
+        sett_days = {}
+        for r in sett:
+            sett_days[int(r["day"])] = sett_days.get(
+                int(r["day"]), 0) + 1
+        assert alloc_days == sett_days, "no carry-day allocation"
+        alloc_sum = {}
+        for a in alloc:
+            k = (int(a["day"]), str(a["seller_op_id"]))
+            alloc_sum[k] = alloc_sum.get(k, 0.0) + float(
+                a["margin_paid"])
+        checked = 0
+        for r in rows:
+            if r.get("true_up") or float(r["margin_rate"]) < 0:
+                continue
+            if float(r.get("distributor_2b_qty", 0.0)) > 0:
+                continue
+            paid = float(r["margin_paid_to_company"])
+            on_sold = float(r["margin_on_sold"])
+            if on_sold > 0:
+                assert paid <= on_sold + TOL
+            assert paid == pytest.approx(alloc_sum.get(
+                (int(r["day"]) - 1, str(r["operation_id"])), 0.0),
+                abs=TOL), (r["day"], r["operation_id"])
+            if paid > 0 and on_sold > 0:
+                checked += 1
+        assert checked > 0, "precondition paid>0 on_sold>0 rows"
     # 6448 B unit: household paid pro-rata, unpaid inside price.
     op = SimpleNamespace(entity_id="op1", margin=2.0, output="food",
                          town="t", price=10.0)
@@ -196,6 +265,19 @@ def test_carry_sold_once_writer_exact(f5):
     assert all(a["margin_paid"] + (
         a["margin_on_sold"] - a["margin_paid"]) == pytest.approx(
         a["margin_on_sold"], abs=TOL) for a in alloc)
+    # 6453 carry-once: allocation qty per sale day/op equals
+    # the sold union exactly, count equals the counter, and
+    # no allocation lands on a carry day with no sale.
+    assert sum(mkt.distributor_bought_2b_by_op.values()) == 0.0
+    assert len(alloc) == mkt.cw.ba4_counters["allocation_rows"]
+    alloc_qty = {}
+    for a in alloc:
+        k = (int(a["day"]), str(a["seller_op_id"]))
+        alloc_qty[k] = alloc_qty.get(k, 0.0) + float(a["qty"])
+    assert alloc_qty
+    for k, q in alloc_qty.items():
+        assert union.get(k, 0.0) > 0, k
+        assert q == pytest.approx(union[k], abs=TOL), k
 
 
 def test_2b_distributor_leg_paid_or_honest_zero(f5):
@@ -297,6 +379,11 @@ def test_shortfall_prorata_named_payable_no_duplicate():
     assert paid == pytest.approx(40.0, abs=TOL)
     assert buyer.cash == pytest.approx(0.0, abs=TOL)
     assert seller.cash == pytest.approx(paid - tax, abs=TOL)
+    # 6453: buyer debit once = paid; payer debit equals
+    # seller credit plus tax within 1e-6.
+    assert 40.0 - buyer.cash == pytest.approx(paid, abs=TOL)
+    assert (40.0 - buyer.cash) == pytest.approx(
+        seller.cash + tax, abs=TOL)
     rows = get_payables(mkt.cw).to_rows()
     assert len(rows) == 1
     assert rows[0]["kind"] == "sale_price"
@@ -312,6 +399,9 @@ def test_shortfall_prorata_named_payable_no_duplicate():
         "seller_op_id": "op1", "good": "food", "qty": 10.0,
         "clearing_price": 10.0, "amount_paid": paid}, op)
     assert a["margin_paid"] == pytest.approx(8.0, abs=TOL)
+    assert a["paid_fraction"] > 0 and a["margin_on_sold"] > 0
+    assert a["margin_paid"] == pytest.approx(
+        a["paid_fraction"] * a["margin_on_sold"], abs=TOL)
 
 
 def test_payer_none_zero_margin():
@@ -435,6 +525,19 @@ def test_basis_less_carry_paid_on_sold(f5):
         assert float(r["margin_paid_to_company"]) + float(
             r["margin_unpaid_sold"]) == pytest.approx(
             float(r["margin_on_sold"]), abs=TOL)
+    # 6453: row paid equals allocation sum, never capped at
+    # due and never inflated past the paid allocation.
+    alloc_sum = {}
+    for a in f5.market.ba4_margin_allocations:
+        k = (int(a["day"]), str(a["seller_op_id"]))
+        alloc_sum[k] = alloc_sum.get(k, 0.0) + float(a["margin_paid"])
+    over_ord = [r for r in over if not r.get("true_up")]
+    assert over_ord, "precondition ordinary basis-less rows"
+    for r in over_ord:
+        assert float(r["margin_paid_to_company"]) > 0
+        assert float(r["margin_paid_to_company"]) == pytest.approx(
+            alloc_sum.get((int(r["day"]) - 1,
+                           str(r["operation_id"])), 0.0), abs=TOL)
     # Unit zero-basis: due 0, sold paid in full, never capped.
     op = SimpleNamespace(entity_id="op1", margin=2.0, output="food",
                          town="t", price=10.0, capacity=0.0)
