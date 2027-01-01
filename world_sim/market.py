@@ -981,6 +981,33 @@ def _ba4_off_market(obj) -> bool:
     return bool(getattr(cw, "_ba4_off_flag", False))
 
 
+def ba4_allocation_row(day, kind, r, op):
+    """Margin component of paid price, pro-rata amount_paid/due.
+
+    Panel 6448 B: household buyer pays pro-rata like any named
+    buyer; only empty buyer_id (payer None) zeroes fraction.
+    Unpaid margin stays inside price payable, never duplicate."""
+    qty = float(r.get("qty", 0.0))
+    price = float(r.get("clearing_price", r.get("price", 0.0)) or 0.0)
+    req = qty * price
+    paid_amt = float(r.get("amount_paid", 0.0))
+    buyer = str(r.get("buyer_id", "") or "")
+    frac = (min(1.0, max(0.0, paid_amt / req)) if req > 0 else 0.0)
+    if not buyer:
+        frac = 0.0
+    return {
+        "day": int(day), "kind": kind, "buyer_id": buyer,
+        "seller_id": str(r.get("seller_id", "")),
+        "seller_op_id": str(r.get("seller_op_id", "")),
+        "good": str(r.get("good", "")), "qty": qty,
+        "margin_rate": float(op.margin),
+        "margin_on_sold": qty * float(op.margin),
+        "margin_paid": (qty * float(op.margin) * frac
+                        if op.margin >= 0 else qty * float(op.margin)),
+        "paid_fraction": frac, "amount_paid": paid_amt,
+        "amount_requested": req}
+
+
 class MarketWorld:
     """BailWorld + town markets, contracts, distributors."""
 
@@ -2169,6 +2196,11 @@ class MarketWorld:
         self.cw.distributor_bought_2b_prev_day = {
             eid: qty for (d, eid), qty in self.distributor_bought_2b_by_op.items()
             if d == day}
+        # Panel 6448 A: linked 2b sale rows for tomorrow's
+        # distributor-pays-producer settlement in companies.
+        self.cw.distributor_2b_settlements_prev_day = [
+            dict(r) for r in self.distributor_settlements_2b
+            if int(r.get("day", -1)) == int(day)]
         # BA4 P1 allocation of paid price: margin component
         # paid pro-rata, sale-row linked. No named buyer or
         # zero paid = zero margin. No second debit here.
@@ -2190,31 +2222,7 @@ class MarketWorld:
                         str(_r.get("seller_op_id", "")))
                     if _op is None:
                         continue
-                    _qty = float(_r.get("qty", 0.0))
-                    _price = float(_r.get(
-                        "clearing_price", _r.get("price", 0.0)) or 0.0)
-                    _req = _qty * _price
-                    _paid_amt = float(_r.get("amount_paid", 0.0))
-                    _buyer = str(_r.get("buyer_id", "") or "")
-                    _frac = (min(1.0, max(0.0, _paid_amt / _req))
-                             if _req > 0 else 0.0)
-                    if not _buyer or _buyer == "household":
-                        _frac = 0.0
-                    _alloc.append({
-                        "day": int(day), "kind": _kind,
-                        "buyer_id": _buyer,
-                        "seller_id": str(_r.get("seller_id", "")),
-                        "seller_op_id": str(_r.get("seller_op_id", "")),
-                        "good": str(_r.get("good", "")),
-                        "qty": _qty, "margin_rate": float(_op.margin),
-                        "margin_on_sold": _qty * float(_op.margin),
-                        "margin_paid": (
-                            _qty * float(_op.margin) * _frac
-                            if _op.margin >= 0 else
-                            _qty * float(_op.margin)),
-                        "paid_fraction": _frac,
-                        "amount_paid": _paid_amt,
-                        "amount_requested": _req})
+                    _alloc.append(ba4_allocation_row(day, _kind, _r, _op))
             _all = getattr(self, "ba4_margin_allocations", None)
             if _all is None:
                 _all = self.ba4_margin_allocations = []
@@ -2226,6 +2234,10 @@ class MarketWorld:
             _c["allocation_paid_positive"] = _c.get(
                 "allocation_paid_positive", 0) + sum(
                 1 for a in _alloc if a["margin_paid"] > 0)
+            _c["household_allocation_paid"] = _c.get(
+                "household_allocation_paid", 0) + sum(
+                1 for a in _alloc if a["buyer_id"] == "household"
+                and a["margin_paid"] > 0)
         self.cw.ba4_margin_alloc_prev_day = _alloc
 
     def _retry_deferred_warehouse_draws(self) -> None:

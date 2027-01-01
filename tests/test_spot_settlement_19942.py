@@ -426,7 +426,8 @@ def test_spot_section_flags_f2_qty_gap(tmp_path):
         _op = mkt.cw.operations[_oid]
         _s90 = float(mkt.spot_sold_by_op[(90, _oid)])
         if (float(_r["sold_qty"]) > 0
-                and _s90 > 1e-6
+                and _s90 - float(_r["sold_qty"]) > 1e-6
+                and _s90 <= float(_op.capacity) + TOL
                 and abs(float(_r["margin_due"])
                         - float(_op.capacity)
                         * float(_r["margin_rate"])) <= TOL
@@ -442,13 +443,14 @@ def test_spot_section_flags_f2_qty_gap(tmp_path):
     # gaps 0, validate True; rate gap was constructed-row cause
     # (hardcoded stale rate/qty vs live source row). Terminal row
     # rate/qty derived from the live source row + live sold qty.
-    copy = dict(real[0])
-    copy["day"] = 91
-    comp.spot_margin_rows.append(copy)
+    assert len(_cands) > 0
     _rate = float(real[0]["margin_rate"])
     _sold90 = float(mkt.spot_sold_by_op[(90, _f2op)])
     assert _sold90 > 0
-    _term_qty = _sold90 / 2.0
+    _term_qty = _sold90 - float(real[0]["sold_qty"])
+    copy = dict(real[0])
+    copy["day"] = 91
+    comp.spot_margin_rows.append(copy)
     assert _term_qty > 0
     _term_on_sold = _term_qty * _rate
     comp.spot_margin_rows.append({
@@ -597,6 +599,12 @@ def test_spot_section_flags_x7_true_up_due_gap(tmp_path):
     assert due == pytest.approx(capacity * rate, abs=TOL)
     assert paid + float(live.get("margin_unpaid_sold", 0.0)) == \
         pytest.approx(on_sold, abs=TOL)
+    assert len(_cands) > 0
+    assert op == str(_cands[0]["operation_id"])
+    _legs34 = sum(float(_src.get((34, op), 0.0)) for _src in (
+        mkt.spot_sold_by_op, mkt.contract_sold_by_op,
+        mkt.distributor_bought_by_op, mkt.distributor_bought_2b_by_op))
+    assert qty == pytest.approx(_legs34, abs=TOL)
     assert qty > 1000 * TOL
     _valid, _, _clean_gaps = mkt.validate()
     assert _valid and _clean_gaps == [], _clean_gaps
@@ -1263,10 +1271,14 @@ def test_distributor_2b_buy_is_recorded_not_netted():
     # Step until a live, margin-booked operation exists (none on
     # day 5: operations open over the first weeks).
     target = None
-    for _ in range(30):
+    for _ in range(90):
         world.step()
+        if not any(_c.kind == "distributor" for _c in comp.registry.companies.values()):
+            continue
         for op in cw.operations.values():
             if op.kind in ("generator", "distributor"):
+                continue
+            if float(op.margin) <= 0 or float(op.price) <= 0:
                 continue
             if comp.registry.company_for_source(op.entity_id) is None:
                 continue
@@ -1275,10 +1287,28 @@ def test_distributor_2b_buy_is_recorded_not_netted():
         if target is not None:
             break
     assert target is not None, "no live margin-booked operation in 30 days"
+    # Panel 6448 A: distributor pays producer full price incl
+    # margin; insufficient cash -> named payable, qty once.
+    prod_comp = comp.registry.company_for_source(target.entity_id)
+    dist_comp = None
+    for _c in comp.registry.companies.values():
+        if _c.kind == "distributor" and _c.entity_id != prod_comp.entity_id:
+            dist_comp = _c
+            break
+    assert dist_comp is not None, "no distributor company in fixture"
+    price = float(target.price) if float(target.price) > 0 else 10.0
+    amount = 10.0 * price
+    dist_comp.cash = amount / 2.0
     cw.spot_sold_prev_day = {}
     cw.contract_sold_prev_day = {}
     cw.distributor_bought_prev_day = {}
     cw.distributor_bought_2b_prev_day = {target.entity_id: 10.0}
+    cw.ba4_margin_alloc_prev_day = []
+    cw.distributor_2b_settlements_prev_day = [{
+        "day": int(comp.day) - 1, "buyer_id": dist_comp.entity_id,
+        "seller_id": prod_comp.entity_id,
+        "seller_op_id": target.entity_id, "good": target.output,
+        "qty": 10.0, "clearing_price": price}]
     before = len(comp.spot_margin_rows)
     comp._merge_day()
     rows = [r for r in comp.spot_margin_rows[before:]
@@ -1291,11 +1321,23 @@ def test_distributor_2b_buy_is_recorded_not_netted():
     assert float(row["sold_qty"]) == pytest.approx(10.0, abs=TOL)
     assert float(row["margin_on_sold"]) == pytest.approx(
         10.0 * float(row["margin_rate"]), abs=TOL)
-    # No allocation/payable leg: unpaid gap unclaimed, zero paid.
+    # Paid half price: margin paid half on_sold, never zero-pay.
     assert float(row["margin_paid_to_company"]) == pytest.approx(
-        0.0, abs=TOL)
+        float(row["margin_on_sold"]) / 2.0, abs=TOL)
     assert float(row["margin_unpaid_sold"]) == pytest.approx(
-        float(row["margin_on_sold"]), abs=TOL)
+        float(row["margin_on_sold"]) / 2.0, abs=TOL)
+    alloc = [a for a in getattr(cw, "ba4_2b_allocations", [])
+             if a["seller_op_id"] == target.entity_id]
+    assert len(alloc) == 1 and alloc[0]["qty"] == pytest.approx(10.0, abs=TOL)
+    assert alloc[0]["buyer_id"] == dist_comp.entity_id
+    assert alloc[0]["amount_paid"] == pytest.approx(amount / 2.0, abs=TOL)
+    from world_sim.entity_purse import get_payables
+    pays = [p for p in get_payables(cw).to_rows()
+            if p["kind"] == "distributor_2b_sale"
+            and p["debtor_id"] == dist_comp.entity_id
+            and p["creditor_id"] == prod_comp.entity_id]
+    assert len(pays) == 1
+    assert pays[0]["outstanding"] == pytest.approx(amount / 2.0, abs=TOL)
 
 
 def test_tamper_contract_leg_column_fails_validation():

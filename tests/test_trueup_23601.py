@@ -433,7 +433,9 @@ def test_forged_trueup_row_fails_validation():
     _pairs = [(d, o) for (d, o), q in sorted(mkt.spot_sold_by_op.items())
               if d == 50 and float(q) > 0 and o in mkt.cw.operations]
     assert _pairs, "no day-50 sold pair"
+    assert len(_pairs) > 0
     _fop = _pairs[0][1]
+    assert _fop == sorted(o for _d, o in _pairs)[0]
     sold = mkt.spot_sold_by_op[(50, _fop)]
     assert sold > 0
     comp = world.fertility._find_obj("CompaniesWorld")
@@ -638,7 +640,9 @@ def test_f2_shifted_duplicate_ordinary_row_fails_validation():
             continue
         _op = mkt.cw.operations[_oid]
         _s90 = float(mkt.spot_sold_by_op[(90, _oid)])
-        if (float(_r["sold_qty"]) > 0 and _s90 > 1e-6
+        if (float(_r["sold_qty"]) > 0
+                and _s90 - float(_r["sold_qty"]) > 1e-6
+                and _s90 <= float(_op.capacity) + TOL
                 and abs(float(_r["margin_due"])
                         - float(_op.capacity)
                         * float(_r["margin_rate"])) <= TOL
@@ -663,11 +667,16 @@ def test_f2_shifted_duplicate_ordinary_row_fails_validation():
         float(_op.margin), abs=TOL)
     assert float(real[0]["margin_due"]) == pytest.approx(
         float(_op.capacity) * float(real[0]["margin_rate"]), abs=TOL)
+    assert len(_cands) > 0
+    _rate = float(real[0]["margin_rate"])
+    _term_qty = float(sold) - float(real[0]["sold_qty"])
     copy = dict(real[0])
     copy["day"] = 91
+    copy["sold_qty"] = float(sold)
+    copy["margin_on_sold"] = float(sold) * _rate
+    copy["margin_paid_to_company"] = float(sold) * _rate
+    copy["margin_unpaid_sold"] = 0.0
     comp.spot_margin_rows.append(copy)
-    _rate = float(real[0]["margin_rate"])
-    _term_qty = float(sold) / 2.0
     assert _term_qty > 0
     _term_on_sold = _term_qty * _rate
     comp.spot_margin_rows.append({
@@ -900,6 +909,12 @@ def test_f3a_rate_field_only_ordinary_row_fails_validation():
     assert due == pytest.approx(capacity * rate, abs=TOL)
     assert paid + float(live.get("margin_unpaid_sold", 0.0)) == \
         pytest.approx(on_sold, abs=TOL)
+    assert len(_cands) > 0
+    assert op == str(_cands[0]["operation_id"])
+    _legs34 = sum(float(_src.get((34, op), 0.0)) for _src in (
+        mkt.spot_sold_by_op, mkt.contract_sold_by_op,
+        mkt.distributor_bought_by_op, mkt.distributor_bought_2b_by_op))
+    assert qty == pytest.approx(_legs34, abs=TOL)
     assert qty > 1000 * TOL
     _valid, _, _clean_gaps = mkt.validate()
     assert _valid and _clean_gaps == [], _clean_gaps
@@ -1007,6 +1022,13 @@ def test_f3c_closed_op_rate_field_fails_validation():
         if any(not r.get("true_up") and int(r["day"]) - 1 == D
                and str(r["operation_id"]) == cand for r in rows):
             continue
+        # Panel 6448 D attribution: BA2 orphan-facility gap is a
+        # genuine bite when op deleted; select anchor with zero
+        # producer facilities instead of masking facility state.
+        if any(str(getattr(_f, "entity_id", "")).startswith(
+                f"{cand}:producer:")
+               for _f in getattr(mkt.cw, "facilities", {}).values()):
+            continue
         margin = float(last["margin_rate"])
         op_id = cand
         anchor = (margin, float(last["margin_due"]) / margin,
@@ -1036,12 +1058,8 @@ def test_f3c_closed_op_rate_field_fails_validation():
         "contract_sold_qty": 0.0, "distributor_sold_qty": 0.0,
         "distributor_2b_qty": 0.0, "true_up": "closure"})
     del mkt.cw.operations[op_id]
-    for _fac in list(getattr(mkt.cw, "facilities", {}).values()):
-        if (str(getattr(_fac, "owner_id", "")) == op_id
-                or str(getattr(_fac, "entity_id", "")).startswith(op_id)):
-            _fac.status = "closed"
-            if hasattr(_fac, "stock"):
-                _fac.stock = {}
+    # Panel 6448 D: no facility close/stock masking. Forged bite
+    # below must fire on rate/due gaps alone, clean fixture exact.
     # #6 re-rule Q2 (2026-11-28): deleting the anchor op orphans its
     # live machine (machine_0031 on ent_fenley_iron_ore_1 -- and all
     # 3 constructible anchors own exactly one live machine each, so
@@ -1193,6 +1211,8 @@ def test_x6_forged_ordinary_row_on_terminal_pair_fails_validation():
     assert not valid
     assert any("spot margin split: ordinary row present on "
                "terminal/closure pair" in g
+               and "ent_corshire_metal_1" in g for g in gaps)
+    assert any("spot margin split: true-up qty mismatch" in g
                and "ent_corshire_metal_1" in g for g in gaps)
     assert not any("spot margin rate" in g for g in gaps)
     assert not any("spot margin over-netted" in g for g in gaps)
@@ -1374,6 +1394,12 @@ def test_mirror_deleted_ordinary_row_fails_validation():
     assert due == pytest.approx(capacity * rate, abs=TOL)
     assert paid + float(live.get("margin_unpaid_sold", 0.0)) == \
         pytest.approx(on_sold, abs=TOL)
+    assert len(_cands) > 0
+    assert op == str(_cands[0]["operation_id"])
+    _legs34 = sum(float(_src.get((34, op), 0.0)) for _src in (
+        mkt.spot_sold_by_op, mkt.contract_sold_by_op,
+        mkt.distributor_bought_by_op, mkt.distributor_bought_2b_by_op))
+    assert qty == pytest.approx(_legs34, abs=TOL)
     assert qty > 1000 * TOL
     _valid, _, _clean_gaps = mkt.validate()
     assert _valid and _clean_gaps == [], _clean_gaps
@@ -1439,6 +1465,12 @@ def test_x7_forged_trueup_row_nonzero_due_fails_validation():
     assert due == pytest.approx(capacity * rate, abs=TOL)
     assert paid + float(live.get("margin_unpaid_sold", 0.0)) == \
         pytest.approx(on_sold, abs=TOL)
+    assert len(_cands) > 0
+    assert op == str(_cands[0]["operation_id"])
+    _legs34 = sum(float(_src.get((34, op), 0.0)) for _src in (
+        mkt.spot_sold_by_op, mkt.contract_sold_by_op,
+        mkt.distributor_bought_by_op, mkt.distributor_bought_2b_by_op))
+    assert qty == pytest.approx(_legs34, abs=TOL)
     assert qty > 1000 * TOL
     _valid, _, _clean_gaps = mkt.validate()
     assert _valid and _clean_gaps == [], _clean_gaps
@@ -1507,6 +1539,12 @@ def test_x7c_forged_trueup_row_cap_rate_due_fails_validation():
     assert due == pytest.approx(capacity * rate, abs=TOL)
     assert paid + float(live.get("margin_unpaid_sold", 0.0)) == \
         pytest.approx(on_sold, abs=TOL)
+    assert len(_cands) > 0
+    assert op == str(_cands[0]["operation_id"])
+    _legs34 = sum(float(_src.get((34, op), 0.0)) for _src in (
+        mkt.spot_sold_by_op, mkt.contract_sold_by_op,
+        mkt.distributor_bought_by_op, mkt.distributor_bought_2b_by_op))
+    assert qty == pytest.approx(_legs34, abs=TOL)
     assert qty > 1000 * TOL
     _valid, _, _clean_gaps = mkt.validate()
     assert _valid and _clean_gaps == [], _clean_gaps

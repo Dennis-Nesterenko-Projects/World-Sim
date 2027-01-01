@@ -662,6 +662,137 @@ class CompanyRegistry:
         return self.companies.get(cid) if cid else None
 
 
+# ---------------------------------------------------------------- BA4
+# Panel 6448 remedy helpers. Each leg: named payer debit ==
+# named creditor credit (1e-6), insufficient cash -> named
+# payable (BA3 form), never mint, never generic pool.
+
+def _ba4_counter(cw, key, n=1):
+    c = getattr(cw, "ba4_counters", None)
+    if c is None:
+        c = cw.ba4_counters = {}
+    c[key] = c.get(key, 0) + n
+    return c[key]
+
+
+def ba4_pay_draw(cw, comp, sup, cost, day, town, item):
+    """Operator pays supplier draw cost from real cash.
+
+    Supplier None: zero debit, zero credit, zero payable.
+    Insufficient: paid = cash floor, remainder named payable
+    operator-debtor supplier-creditor kind input_draw.
+    Returns paid amount; debit == credit == paid."""
+    cost = float(cost)
+    if sup is None or cost <= 0.0:
+        return 0.0
+    paid = min(cost, max(0.0, float(comp.cash)))
+    comp.cash -= paid
+    sup.cash += paid
+    sup.revenue_total = float(getattr(sup, "revenue_total", 0.0)) + paid
+    if cost - paid > 1e-12:
+        from world_sim.entity_purse import accumulate_unpaid
+        accumulate_unpaid(
+            cw, due=cost, paid=paid,
+            debtor_class="company", debtor_id=comp.entity_id,
+            debtor_kind=getattr(comp, "kind", "company"),
+            creditor_class="company", creditor_id=sup.entity_id,
+            creditor_kind=getattr(sup, "kind", "company"),
+            kind="input_draw", incurred_day=int(day),
+            source_leg_id=f"ba4-draw:{comp.entity_id}:{sup.entity_id}:{item}",
+            town=town)
+        _ba4_counter(cw, "draw_payable")
+    _ba4_counter(cw, "draw_paid")
+    return paid
+
+
+def ba4_sponsor_subsidy(cw, comp, margin, margin_on_sold, debit_sponsor,
+                        sponsor_kind, sponsor_id, town):
+    """Mine/farm sponsor subsidy capped at |negative sold margin|.
+
+    Excess loss (margin below -|negative sold|) stays seller-borne:
+    comp cash rises by subsidy only, sponsor debit == subsidy.
+    Returns (subsidy, sponsor_before, sponsor_after)."""
+    cap = abs(min(0.0, float(margin_on_sold)))
+    subsidy = min(max(0.0, -float(margin)), cap)
+    if subsidy <= 0.0:
+        return 0.0, None, None
+    before, after = debit_sponsor(sponsor_kind, sponsor_id, town, subsidy)
+    comp.cash += subsidy
+    _ba4_counter(cw, "sponsor_subsidy")
+    return subsidy, before, after
+
+
+def ba4_settle_2b(cw, registry, op, comp, qty_cap, day):
+    """Distributor pays producer full price incl margin (2b leg).
+
+    Sale rows: cw.distributor_2b_settlements_prev_day, each linked
+    buyer_id (distributor company) / seller_id / seller_op_id /
+    qty / clearing_price. Qty settled once, capped at qty_cap
+    (the sold-map 2b qty already counted in sold_qty).
+    Insufficient distributor cash: paid pro-rata, remainder named
+    payable distributor-debtor producer-creditor, margin component
+    inside price (no duplicate margin payable).
+    Returns (margin_paid, allocation_rows)."""
+    rows = getattr(cw, "distributor_2b_settlements_prev_day", None) or []
+    remaining = float(qty_cap)
+    margin_paid = 0.0
+    alloc = []
+    for r in rows:
+        if remaining <= 1e-12:
+            break
+        if str(r.get("seller_op_id", "")) != op.entity_id:
+            continue
+        buyer_id = str(r.get("buyer_id", "") or "")
+        buyer = registry.companies.get(buyer_id) if registry else None
+        if buyer is None or not buyer_id:
+            continue
+        qty = min(float(r.get("qty", 0.0)), remaining)
+        if qty <= 0.0:
+            continue
+        price = float(r.get("clearing_price", r.get("price", 0.0)) or 0.0)
+        if price <= 0.0:
+            price = float(getattr(op, "price", 0.0) or 0.0)
+        amount = qty * price
+        if amount <= 0.0:
+            continue
+        paid = min(amount, max(0.0, float(buyer.cash)))
+        buyer.cash -= paid
+        comp.cash += paid
+        if amount - paid > 1e-12:
+            from world_sim.entity_purse import accumulate_unpaid
+            accumulate_unpaid(
+                cw, due=amount, paid=paid,
+                debtor_class="company", debtor_id=buyer_id,
+                debtor_kind=getattr(buyer, "kind", "distributor"),
+                creditor_class="company", creditor_id=comp.entity_id,
+                creditor_kind=getattr(comp, "kind", "company"),
+                kind="distributor_2b_sale", incurred_day=int(day),
+                source_leg_id=f"ba4-2b:{buyer_id}:{comp.entity_id}:{op.entity_id}",
+                town=op.town)
+            _ba4_counter(cw, "distributor_2b_payable")
+        frac = paid / amount if amount > 0 else 0.0
+        on_sold = qty * float(op.margin)
+        mpaid = on_sold * frac if op.margin >= 0 else on_sold
+        margin_paid += mpaid
+        alloc.append({
+            "day": int(r.get("day", day - 1)), "kind": "distributor_2b",
+            "buyer_id": buyer_id, "seller_id": comp.entity_id,
+            "seller_op_id": op.entity_id,
+            "good": str(r.get("good", op.output)),
+            "qty": qty, "margin_rate": float(op.margin),
+            "margin_on_sold": on_sold, "margin_paid": mpaid,
+            "paid_fraction": frac, "amount_paid": paid,
+            "amount_requested": amount})
+        remaining -= qty
+        _ba4_counter(cw, "distributor_2b_paid")
+    if alloc:
+        all_alloc = getattr(cw, "ba4_2b_allocations", None)
+        if all_alloc is None:
+            all_alloc = cw.ba4_2b_allocations = []
+        all_alloc.extend(alloc)
+    return margin_paid, alloc
+
+
 # ---------------------------------------------------------------- world
 
 class CompaniesWorld:
@@ -1612,13 +1743,15 @@ class CompaniesWorld:
                                 _paid_margin or 0.0) + float(
                                 _a.get("margin_paid", 0.0))
                             _alloc_qty += float(_a.get("qty", 0.0))
-                    if _paid_margin is None:
-                        # No named payer+paid allocation: zero.
-                        # 2b-only qty: distributor leg named in
-                        # row, unpaid gap unclaimed (6447 P1).
-                        margin = 0.0
-                    else:
-                        margin = _paid_margin
+                    margin = float(_paid_margin or 0.0)
+                    if _dist2b_qty > 0:
+                        # Panel 6448 A: distributor pays producer
+                        # full price incl margin; insufficient ->
+                        # named payable; qty sold once (cap).
+                        _m2b, _a2b = ba4_settle_2b(
+                            cw, self.registry, op, comp,
+                            _dist2b_qty, int(self.day))
+                        margin += _m2b
                     # Negative sold margin: seller bears full
                     # loss, never floored, unsold no offset.
                     if op.margin < 0 and sold_qty > 0:
@@ -1769,12 +1902,21 @@ class CompaniesWorld:
                     # the subsidy itself is added here (the live
                     # code's `margin + subsidy` receipt counted a
                     # margin leg the booking had not yet paid).
-                    subsidy = -margin  # BA4: capped at -paid sold
                     _sgov_kind = (op.sponsor_kind or "government")
                     _sgov_id = (op.sponsor_id
                                 or f"town_{op.town.lower()}")
-                    _sb, _sa = cw._debit_sponsor(
-                        _sgov_kind, _sgov_id, op.town, subsidy)
+                    if _ba4_off(cw):
+                        subsidy = -margin
+                        _sb, _sa = cw._debit_sponsor(
+                            _sgov_kind, _sgov_id, op.town, subsidy)
+                        comp.cash += subsidy
+                    else:
+                        # Panel 6448 C: cap = |negative sold|,
+                        # debit == credit, excess seller-borne.
+                        subsidy, _sb, _sa = ba4_sponsor_subsidy(
+                            cw, comp, margin, margin_on_sold,
+                            cw._debit_sponsor, _sgov_kind, _sgov_id,
+                            op.town)
                     cw.record_sponsor_decision(
                         day=self.day, site_id=op.entity_id,
                         site_kind=op.kind, town=op.town,
@@ -1786,7 +1928,6 @@ class CompaniesWorld:
                         sponsor_cash_before=_sb, sponsor_cash_after=_sa,
                         formed_reason=op.formed_reason)
                     self.mine_subsidies_total += subsidy
-                    comp.cash += subsidy
                     comp.revenue_total += max(0.0, margin + subsidy)
                     _withholding = self._levy_taxes(
                         comp, margin + subsidy, wage_bill,
@@ -1820,29 +1961,12 @@ class CompaniesWorld:
                         _cost = float(_d["cost"])
                         if _ba4_off(cw):
                             _paid_draw = _cost
+                            _sup.cash += _paid_draw
+                            _sup.revenue_total += _paid_draw
                         else:
-                            _paid_draw = min(
-                                _cost, max(0.0, float(comp.cash)))
-                            comp.cash -= _paid_draw
-                            if _cost - _paid_draw > 1e-12:
-                                from world_sim.entity_purse import (
-                                    accumulate_unpaid)
-                                accumulate_unpaid(
-                                    cw, due=_cost, paid=_paid_draw,
-                                    debtor_class="company",
-                                    debtor_id=comp.entity_id,
-                                    debtor_kind=comp.kind,
-                                    creditor_class="company",
-                                    creditor_id=_sup.entity_id,
-                                    creditor_kind=_sup.kind,
-                                    kind="input_draw",
-                                    incurred_day=int(self.day),
-                                    source_leg_id=(
-                                        f"ba4-draw:{comp.entity_id}:"
-                                        f"{_sup.entity_id}:{_item}"),
-                                    town=op.town)
-                        _sup.cash += _paid_draw
-                        _sup.revenue_total += _paid_draw
+                            _paid_draw = ba4_pay_draw(
+                                cw, comp, _sup, _cost, int(self.day),
+                                op.town, _item)
                         _t16_rows.append({
                             "day": int(self.day),
                             "operation_id": op.entity_id,
